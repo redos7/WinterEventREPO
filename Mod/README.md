@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.6.2.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.6.3.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -73,3 +73,6 @@ Visit and interaction keys can be rebound in the BepInEx configuration for winte
 
 ### 2.6.2 movement correction
 Measured stock walking speed2m/s (previous native bridge incorrectly used3),20ms motor state with sprint ramp and two-stage velocity response. Own authoritative motor state travels independently in bounded owner-only packets; client replays input from that state. Packet correction preserves position/velocity continuity, and native pose updates before the stock camera chain. Rust retains final position and collision authority. Both client and backend must be updated. This is not an implementation of base-game ragdoll, sliding or the campaign.
+
+### 2.6.3 stock camera/aim presentation
+Use the stock aim transform rather than final bob/noise-affected camera yaw to steer movement, and turn the local controller with that aim. Feed motor sprint progress and the recent-sprint flag to the original camera bob/zoom code; camera-animation preferences still apply. This client-only update works with the2.6.2backend and requires no server restart. Direct stock-controller comparison reproduced missing sprint FOV in2.6.2 and verified the restored camera response; this is not a claim of full base-game physics equivalence.
