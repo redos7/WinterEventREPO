@@ -203,6 +203,13 @@ namespace StarlightCabaret
             }
         }
         Vector3 RiderPoint()=>origin+track.At(CoachPosition)+track.Frame(CoachPosition)*(Vector3.up*footHeight+Berths[berth]);
+        public bool OccupiedBy(int id)
+        {
+            var session=Current;
+            if(session==null)return riding && actor==id;
+            for(int i=0;i<Berths.Length;i++)if(session.CustomProperties[Slot(i)] is int owner && owner==id)return true;
+            return false;
+        }
         public void Release()
         {
             if(berth>=0 && claimRoom!=null && claimRoom==Current)Change(claimRoom,Slot(berth),actor,0);
