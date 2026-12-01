@@ -68,7 +68,7 @@ def tree(k,mesh,center,angle):
         bucket=[hypot(x,y) for x,y,z in mesh.v if abs(z-h)<.125 and cos(atan2(y,x)-a)>.972]
         r=(max(bucket) if bucket else 1.35*(1-h/4.23))+.072
         point=(center[0]+r*cos(a+angle),center[1]+r*sin(a+angle),h+center[2])
-        points.append(point);bulb(k,p,point,i,.033 if i%5 else .040,'Tree lamp '+str((i//3)%8))
+        points.append(point);bulb(k,p,point,i,.041 if i%5 else .049,'Tree lamp '+str((i//3)%8))
     k.curve(p,[(x,y,z+.043) for x,y,z in points],.009,'Fir',5)
     for i in range(46):
         # Place each metal cap at a visible branch tip and hang its ornament below.

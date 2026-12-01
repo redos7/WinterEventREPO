@@ -84,14 +84,19 @@ namespace StarlightCabaret
             {
                 string name=(string)m["name"];
                 var selected=shader;
+                bool bulbSurface=VenuePracticalLights.IsAnimatedBulb(name);
                 bool unlitSurface=name=="Midwinter sky" || name=="Lunar surface" || name.StartsWith("Stellar ") || name.StartsWith("Sky ") || name.EndsWith(" radiance");
-                if(unlitSurface)
+                if(unlitSurface || bulbSurface)
                 {
                     var candidates=GraphicsSettings.currentRenderPipeline
                         ?new[]{"Universal Render Pipeline/Unlit","Unlit/Texture"}
                         :new[]{"Unlit/Texture","Universal Render Pipeline/Unlit"};
                     if(name=="Lunar surface" || name.StartsWith("Stellar ") || name=="Midwinter sky")candidates=GraphicsSettings.currentRenderPipeline?new[]{"Universal Render Pipeline/Unlit","Sprites/Default"}:new[]{"Sprites/Default","Unlit/Texture"};
                     if(name.StartsWith("Sky "))candidates=new[]{"Unlit/Transparent","Sprites/Default","Universal Render Pipeline/Unlit"};
+                    // A bulb's brightness has to read even with bloom and local lights disabled.
+                    if(bulbSurface)candidates=GraphicsSettings.currentRenderPipeline
+                        ?new[]{"Universal Render Pipeline/Unlit","Unlit/Color","Sprites/Default"}
+                        :new[]{"Unlit/Color","Sprites/Default"};
                     foreach(string candidate in candidates)
                     {
                         var unlit=Shader.Find(candidate);

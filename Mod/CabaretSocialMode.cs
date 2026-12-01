@@ -23,6 +23,17 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(RoundDirector),"Update"),HarmonyPrefix]
         static bool MissionOnly()=>!CabaretLevel.Selected;
 
+        [HarmonyPatch(typeof(AmbienceBreakers),nameof(AmbienceBreakers.Setup)),HarmonyPrefix]
+        static bool RandomAmbience(AmbienceBreakers __instance)
+        {
+            if(!CabaretLevel.Selected)return true;
+            __instance.StopAllCoroutines();
+            return false;
+        }
+
+        [HarmonyPatch(typeof(AmbienceBreakers),nameof(AmbienceBreakers.PlaySoundRPC)),HarmonyPrefix]
+        static bool RandomAmbiencePlayback()=>!CabaretLevel.Selected;
+
         [HarmonyPatch(typeof(RoundDirector),"StartRound"),HarmonyPrefix]
         static bool Quota(ref bool ___extractionPointsFetched,ref IEnumerator __result)
         {
