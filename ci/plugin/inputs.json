@@ -36,9 +36,9 @@
   "Mod/CabaretCartography.cs": "feabfb30f737864ea9ed60938a82604c70c19d4ac7c9d4d035f53369ba9272e2",
   "Mod/CabaretFootfalls.cs": "4cf2f9f0d4aa0c51fef32a38513138f4668f2c8c054fe280e012c135128ee611",
   "Mod/CabaretLevel.cs": "a58036bce302c2c67317c29de1111373c0e1fcc563c66c23d92e7fac0a7a6b3d",
-  "Mod/CabaretPlugin.cs": "a1a9d384cfd92abb849754a9ac1032271de34334db5519b4d618198e7fb9b0c3",
+  "Mod/CabaretPlugin.cs": "10ebd6caefd252114ab0987eb7abfe08cdc166ba300c100cd4a358ab98c572a3",
   "Mod/CabaretSeats.cs": "be6b8121e8e2fb31175cbf00b382df409aa345f599ee7720f5886b9afb72ad98",
-  "Mod/CabaretServerJoin.cs": "ee6a90c6305791a61fa2098f36744577090a7829049fae7e362efa9eb8449093",
+  "Mod/CabaretServerJoin.cs": "18cbf90a99ae81f2706ec3928b1c2faa2af7145e8e222c5a90250982165eda59",
   "Mod/CabaretSocialMode.cs": "22b0d8cc651f60dd98cba559fe49bc15c8aac13f27cb2784e5b4ba157103b9c6",
   "Mod/CandlelightEncore.cs": "5492d9db18e90082bf11fd0ac41d4a013763bbb6adb7e24037ead5cf6edb0772",
   "Mod/CourtyardSnow.cs": "23237e96fc33f9f48892591f0c532544ec8431fa92871ad199d83701ab8d769c",
@@ -47,7 +47,7 @@
   "Mod/MidnightPost.cs": "a340412f518783d9fd68d41fec5eb792ec047e9886c27089819ea02dbcc21d1d",
   "Mod/PostRules.cs": "386f0fe32346c337685e259e3f84157d6fb7c0bde8deaafacf0ec99b844233a7",
   "Mod/ScenicTrack.cs": "ae234b0eaceed75b5ca861f88f8e5378f2b7e71b20401eed6c5b09ac54c76bf5",
-  "Mod/StarlightCabaret.csproj": "cf1efa79c2346813583636d7b2c68abc898bd3137639e690b0f6bba187b0f18b",
+  "Mod/StarlightCabaret.csproj": "fa4f2f3c045b704204c9181f6139c17c60b9eeee416f9dffd082826dbbb94acd",
   "Mod/TrainMotion.cs": "a8b32cf142562f23b7f9d60fe75a552bf4dff2b2e8f0dcbec62f10ee986f8a20",
   "Mod/TrainSounds.cs": "61fd75b8883e9a30946861e1646a26033e9778d23029e44e9699f65db40050b8",
   "Mod/TrainVisuals.cs": "bcd0e71660a01212b0c72df4a6c4977e4b26de8fdc7f8077a3e73d0ec0ba508d",
@@ -55,5 +55,5 @@
   "Mod/VenuePracticalLights.cs": "395ce95216e222c4463e3d2bf481b8ea35ced224d0ad489a549cb8126c398ef3",
   "Mod/VenueSky.cs": "aae98f5788a6331cd3191fb1be3caf34706184ddff4b9b439b15f2306935d7b8",
   "Mod/WinterglassLine.cs": "e9b049829116f4b161c1b8fabd3a18e6251a449f56ad1d6fd930bd8638172a67",
-  "ci/plugin/StarlightCabaret.dll": "4a501b70387a9c46998430a7853405cde4bb7848ef10f717992c1ef31287839b"
+  "ci/plugin/StarlightCabaret.dll": "a484df561cbc434cad93b9cdcac5969842b236c5aff9b64fa6397dd4213fe1da"
 }
