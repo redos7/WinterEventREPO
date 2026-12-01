@@ -1,0 +1,21 @@
+name: Thunderstore package
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package mod
+        id: package
+        run: python3 ci/package.py >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StarlightCabaret-${{ steps.package.outputs.version }}
+          path: dist/StarlightCabaret-*.zip
+          if-no-files-found: error
+          compression-level: 0
