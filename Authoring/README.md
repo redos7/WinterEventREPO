@@ -6,6 +6,8 @@ The original Tripo exports are in Tripo/. Each contains a baked colour atlas. UV
 
 | Prop | Tripo task |
 | --- | --- |
+| Starfall Nordmann fir | b9297345-d5a7-41c6-8ef1-4125c7e43267 |
+| Starfall full-size steam locomotive | 1ec6f5ae-c236-45cc-8557-4f7cdbd2c14f |
 | Frostline iced cedar | 45211d24-ceb5-4f6f-9def-0ddf57108b53 |
 | Frostline silver birch | b3945185-6aa4-4a3b-a675-d25b676b073f |
 | Midwinter brass chamberstick | 699d69e9-a4c0-4289-93f3-560b025b2995 |
@@ -14,17 +16,17 @@ The original Tripo exports are in Tripo/. Each contains a baked colour atlas. UV
 | Earlier table lantern | e4f5460e-9ca8-4889-b00d-279bb1aced57 |
 | Parcel sleigh | 866e81a2-238a-41b1-887a-0bef05cea55e |
 | Ticket press | 44f47238-20f3-46ce-a6d3-5ff17269ede0 |
-| Locomotive, miniature and full-size | d37aee8c-7a1b-4552-a348-639cf4400f42 |
+| Winterglass miniature locomotive | d37aee8c-7a1b-4552-a348-639cf4400f42 |
 | Telescope | 5ee11b5b-f2c5-4a84-9151-c53396531995 |
 | Music-box carousel | ffb12516-09cd-4030-86e9-61485f834991 |
 | Stage ribbon microphone | 7e600d89-37f5-4e99-b32e-d228f81fc4b1 |
-| Decorated fir | 5ff5244c-8542-4877-85c1-d05811fa9f1b |
+| Earlier decorated fir | 5ff5244c-8542-4877-85c1-d05811fa9f1b |
 | Three-shade chandelier | d0316b93-eeb0-4652-808e-7d3f76f65fe7 |
 | Open excursion wagon | c28e81a3-b829-4050-835c-16ddee98916b |
 
 The editable kit also includes the first enclosed carriage study, Tripo task 7e9259b7-3810-4418-8a20-65961ab6bdaa. The open wagon gives all four riders a view of the grounds.
 
-The estate has 1,430.5 m² of modeled floors and courtyard. Authoring/winter_estate.py builds the south wing, snowy grounds and skyline. Authoring/midnight_post.py builds the archive and observatory. Authoring/winterglass.py builds the four-room station, signal apparatus, moving railway and keeper’s snowglobe. Authoring/event_clips.py adds seven standalone glTF clips for the chest, telescope, meteors, encore, railway departure, wind-up village and working light path. In R.E.P.O. the mod drives those props from room state and moves the lost-luggage collider with its screen. The GLB extras contain collision sizes, thirty arrival slots and all interaction coordinates.
+The estate has 1,914.5 m² of modeled floors and courtyard. Authoring/winter_estate.py builds the south wing, snowy grounds and skyline. Authoring/midnight_post.py builds the archive and observatory. Authoring/winterglass.py builds the four-room station, signal apparatus, moving railway and keeper’s snowglobe. Authoring/event_clips.py adds seven standalone glTF clips for the chest, telescope, meteors, encore, railway departure, wind-up village and working light path. In R.E.P.O. the mod drives those props from room state and moves the lost-luggage collider with its screen. The GLB extras contain collision sizes, thirty arrival slots and all interaction coordinates.
 
 Run from the source folder using Python 3:
 
@@ -38,6 +40,10 @@ To build the plugin with a .NET SDK capable of targeting netstandard2.1:
 
 The generated DLL embeds the map. The mod does not distribute any game assemblies. The preview images are offline renders of the generated geometry. The station previews show the train in transit and the icehouse signal aligned. The layout is a roof cutaway. The game adds moving snowfall, chimes and the fireside toasting fork.
 
-Authoring/express_yard.py builds the exterior rail yard beyond the east gate in the garden. The full-size engine shares a texture atlas with the Winterglass miniature. Mod/ExcursionTrain.cs assembles the engine, coach and headlight as a driven rigidbody and a separately guided passenger carriage. The host applies traction and braking forces, and peers receive timed motion samples. Four rider berths use room property compare-and-swap to resolve simultaneous boarding. TrainSounds.cs synthesizes spatial exhaust pulses and a departure whistle. The cabaret runner uses adjacent polygons for the inlays and the stage is a single stepped shell. The painted hero meshes undergo coplanar overlap trimming during import.
+Authoring/express_yard.py builds the exterior rail yard beyond the east gate in the garden. The full-size engine has its own Tripo bodywork. Authoring/starfall_express.py clips the fixed undercarriage and fits articulated spoked wheels, coupling rods, a pilot, coach lamps and a wreath. Mod/ExcursionTrain.cs assembles the engine, coach and headlight as a driven rigidbody and a separately guided passenger carriage. The host applies traction and braking forces, and peers receive timed motion samples. Four rider berths use room property compare-and-swap to resolve simultaneous boarding. TrainSounds.cs synthesizes spatial exhaust pulses and a departure whistle. The cabaret runner uses adjacent polygons for the inlays and the stage is a single stepped shell. The painted hero meshes undergo coplanar overlap trimming during import.
 
-The Frostline Circuit shares a closed, graded centreline between the track mesh and both train bodies. The route includes a station straight, a snow cutting, a trestle above Glasswater Creek and the northern birch grove. Each fire and candle has an animated wick- or ember-anchored mesh. The tree lights run on eight emissive circuits. The sky uses separate stellar, cloud, auroral and lunar surfaces, centred on the venue camera for the duration of its render.
+The Frostline Circuit shares a closed, graded centreline between the track mesh and both train bodies. The route includes a station straight, a snow cutting, a trestle above Glasswater Creek and the northern birch grove. Each fire and candle has an animated wick- or ember-anchored mesh. The tree lights run on eight emissive circuits. The sky uses a camera-centred star field with twelve independently animated banks, drifting aurora and cirrus layers, and an opaque, closed lunar mesh. Authoring/starfall_route.py builds the snow shed, ice arcade and bell crossing. Mod/CabaretLevel.cs registers the dedicated level. CabaretCartography.cs creates the native handheld map floor markers, rail outline and room volumes.
+
+## Sound editing
+
+AudioSources holds the six original stereo recordings and their Unity generator metadata. They were generated in the Unity 6.6 Editor using ElevenLabs Sound Effects V3. Run `python3 Authoring/prepare_audio.py` from the project root to reproduce the 29 one-shot steps, fire loop and departure whistle in `Audio/`. The mod embeds the mono 44.1 kHz, 16-bit WAV files. The soundcheck plays oak, snow, gravel and ice footsteps in order, followed by the fire and whistle.
