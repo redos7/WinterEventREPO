@@ -30,6 +30,7 @@ namespace StarlightCabaret
         static bool checkingServer;
         static bool requested;
         static bool returningToMenu;
+        internal static bool InEventRoom => requested && !returningToMenu && PhotonNetwork.InRoom;
         static AuthenticationValues previousAuth;
         static bool restoreAuth;
         static CabaretServerJoin attempt;
