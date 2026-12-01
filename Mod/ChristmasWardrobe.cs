@@ -32,6 +32,7 @@ namespace StarlightCabaret
         readonly Dictionary<PlayerCosmetics, (int preset, GameObject[] parts)> outfits = new();
         readonly List<PlayerCosmetics> expired = new();
         readonly HashSet<int> reported = new();
+        readonly HashSet<PlayerAvatarMenu> previews = new();
         readonly WardrobeModels models = new();
         readonly ManualLogSource log;
         readonly ConfigEntry<int> choice;
@@ -40,12 +41,20 @@ namespace StarlightCabaret
         internal ChristmasWardrobe(ConfigFile config, ManualLogSource log)
         {
             this.log = log;
+            foreach(var preview in UnityEngine.Object.FindObjectsByType<PlayerAvatarMenu>(FindObjectsInactive.Include,FindObjectsSortMode.None))previews.Add(preview);
             choice = config.Bind("Wardrobe", "Selected costume", 1, new ConfigDescription(
                 string.Join(", ", Options.Select((option, index) => $"{index + 1} {option.Name}")) + ". Applies at Starlight Cabaret.",
                 new AcceptableValueRange<int>(1, Options.Count)));
         }
 
         internal int Selected => choice.Value;
+
+        [HarmonyPatch(typeof(PlayerAvatarMenu), "OnEnable"), HarmonyPostfix]
+        static void TrackPreview(PlayerAvatarMenu __instance)
+        {
+            var wardrobe=CabaretPlugin.Active?.Wardrobe;
+            if(wardrobe!=null){wardrobe.previews.Add(__instance);wardrobe.nextCheck=0;}
+        }
 
         internal void Select(int index)
         {
@@ -108,6 +117,15 @@ namespace StarlightCabaret
                 }
                 Equip(target, preset);
             }
+            // ESC and expression previews are independent rigs, not PlayerAvatars.
+            // Never rely on the world costume being copied into a UI instance.
+            previews.RemoveWhere(p=>!p);
+            foreach(var preview in previews)
+            {
+                if(preview.worldAvatar||preview.iconMakerAvatar)continue;
+                var target=preview.GetComponentInChildren<PlayerCosmetics>(true);
+                if(target&&target.playerAvatarVisuals)Equip(target,choice.Value);
+            }
         }
 
         internal static int GuestPreset(int preset)=>NativeCabaretClient.Active||(GameplayManager.instance&&CosmeticsVisible(GameplayManager.instance))?preset:0;
@@ -158,7 +176,7 @@ namespace StarlightCabaret
         public void Dispose()
         {
             foreach (var target in new List<PlayerCosmetics>(outfits.Keys)) RemoveOutfit(target, true);
-            models.Dispose();
+            models.Dispose();previews.Clear();
         }
     }
 }

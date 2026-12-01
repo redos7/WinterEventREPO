@@ -16,9 +16,13 @@ namespace StarlightCabaret
         readonly RaycastHit[] hits=new RaycastHit[24];
         internal Vector3 Position,Velocity;
         internal bool Crouched,Ready;
+        Vector3 correction;
+        // Rendering continuity is separate from the corrected simulation. Do not
+        // snap the camera on each30/20Hz ACK or smooth the player's own input.
+        internal Vector3 VisualPosition => Position+correction;
         uint highestSent;
         int actor;
-        internal void Reset(){history.Clear();Ready=false;highestSent=0;}
+        internal void Reset(){history.Clear();Ready=false;highestSent=0;correction=Vector3.zero;}
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
@@ -64,18 +68,22 @@ namespace StarlightCabaret
             var sample=new Sample{Seq=seq,Move=Vector2.ClampMagnitude(move,1),Dt=Mathf.Clamp(dt,0,.05f),Jump=jump,Crouch=crouch,Sprint=sprint};
             if(history.Count>=128)history.RemoveAt(0);
             history.Add(sample);Step(sample);
+            correction*=Mathf.Exp(-12f*sample.Dt);
         }
         internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated)
         {
-            if(!Ready||player!=actor){history.Clear();actor=player;Ready=true;}
+            bool reset=!Ready||player!=actor;var visible=VisualPosition;
+            if(reset){history.Clear();actor=player;Ready=true;}
             // Expand the low16 sequence inside the bounded <128-input history window.
             uint expanded=(highestSent&0xffff0000u)|ack;
             if(expanded>highestSent&&expanded-highestSent>32768u)expanded-=65536u;
             if(highestSent>expanded&&highestSent-expanded>32768u)expanded+=65536u;
             history.RemoveAll(s=>s.Seq<=expanded);
             Position=position;Velocity=velocity;Crouched=crouch;
-            if(seated){history.Clear();return;}
+            if(seated){history.Clear();correction=Vector3.zero;return;}
             foreach(var sample in history)Step(sample);
+            var error=visible-Position;
+            correction=reset||error.sqrMagnitude>2.25f?Vector3.zero:Vector3.ClampMagnitude(error,.5f);
         }
     }
 }

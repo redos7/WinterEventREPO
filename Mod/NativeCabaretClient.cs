@@ -50,8 +50,10 @@ namespace StarlightCabaret
         uint inputSequence;
         bool pendingJump,predictionSupported,crouchToggle,predictionFrozen;
         readonly NativeMotionPrediction prediction=new NativeMotionPrediction();
+        static readonly AccessTools.FieldRef<PlayerAvatar,string> AvatarName=AccessTools.FieldRefAccess<PlayerAvatar,string>("playerName");
         Vector2 inputMove;bool inputCrouch,inputSprint;
         float standColliderHeight;Vector3 standColliderCenter,standColliderSize;
+        internal static string NameFor(int actor){if(!Active)return null;var p=Instance.state?["players"]?.FirstOrDefault(x=>(int)x["actor"]==actor);return (string)p?["name"];}
         internal static int CostumeFor(int actor){if(!Active)return 0;var p=Instance.state?["players"]?.FirstOrDefault(x=>(int)x["actor"]==actor);return (int?)p?["costume"]??0;}
         Vector3 bodyOffset;
         Rigidbody controlled;
@@ -116,7 +118,7 @@ namespace StarlightCabaret
             if(Time.unscaledTime-received>3){Fail("Native world state stopped arriving");return;}
             if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
             var pc=PlayerController.instance;
-            if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;if(pc.col is CapsuleCollider capsule){standColliderHeight=capsule.height;standColliderCenter=capsule.center;}else if(pc.col is BoxCollider box){standColliderSize=box.size;standColliderCenter=box.center;}}
+            if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;controlled.interpolation=RigidbodyInterpolation.None;if(pc.col is CapsuleCollider capsule){standColliderHeight=capsule.height;standColliderCenter=capsule.center;}else if(pc.col is BoxCollider box){standColliderSize=box.size;standColliderCenter=box.center;}}
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible;
             bool jumped=accepting&&SemiFunc.InputDown(InputKey.Jump);pendingJump|=jumped;
             if(InputManager.instance&&InputManager.instance.InputToggleGet(InputKey.Crouch))
@@ -147,13 +149,13 @@ namespace StarlightCabaret
                 if(actor==client.LocalPlayer.ActorNumber)
                 {
                     var pc=PlayerController.instance;bool crouched=predictionSupported?prediction.Crouched:(bool?)player["crouched"]==true;
-                    if(predictionSupported&&prediction.Ready){pos=prediction.Position;velocity=prediction.Velocity;}
+                    if(predictionSupported&&prediction.Ready){pos=prediction.VisualPosition;velocity=prediction.Velocity;}
                     Vector3 target=pos-bodyOffset+Vector3.up*(crouched?.35f:0);
                     var current=pc.rb.position;var final=predictionSupported?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
                     pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;pc.Crouching=crouched;pc.sprinting=inputSprint&&!crouched;
                     if(pc.col is CapsuleCollider capsule){capsule.height=crouched?Mathf.Max(capsule.radius*2,standColliderHeight-.7f):standColliderHeight;capsule.center=standColliderCenter-Vector3.up*(crouched?.35f:0);}else if(pc.col is BoxCollider box){var size=standColliderSize;size.y=crouched?Mathf.Max(.3f,size.y-.7f):size.y;box.size=size;box.center=standColliderCenter-Vector3.up*(crouched?.35f:0);}
                     PlayerAvatar.instance?.UpdateState(crouched,pc.sprinting,false,false,pc.moving);
-                    if(PlayerAvatar.instance){var avatar=PlayerAvatar.instance;avatar.transform.position=final;var rb=avatar.GetComponent<Rigidbody>();if(rb){rb.isKinematic=true;rb.position=final;}}
+                    if(PlayerAvatar.instance){var avatar=PlayerAvatar.instance;AvatarName(avatar)=(string)player["name"]??client.LocalPlayer.NickName;avatar.transform.position=final;var rb=avatar.GetComponent<Rigidbody>();if(rb){rb.isKinematic=true;rb.interpolation=RigidbodyInterpolation.None;rb.position=final;}}
                 }
                 else
                 {

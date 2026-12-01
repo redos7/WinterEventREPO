@@ -178,7 +178,7 @@ namespace StarlightCabaret
             var players = CabaretNetwork.Players.OrderBy(p => p.ActorNumber).ToArray();
             var body = popup.bodyTextMesh;
             var area = body.rectTransform;
-            const float rowHeight = 32f;
+            const float rowHeight = 36f;
             int capacity = Mathf.Max(1, Mathf.FloorToInt(area.rect.height / rowHeight));
             int pages = Mathf.Max(1, Mathf.CeilToInt((float)players.Length / capacity));
             page %= pages;
@@ -206,13 +206,14 @@ namespace StarlightCabaret
                 var player = visible[i];
                 if (!rows.TryGetValue(player.ActorNumber, out var row))
                 {
-                    string name = string.IsNullOrWhiteSpace(player.NickName) ? $"Player {player.ActorNumber}" : player.NickName;
+                    string name = NativeCabaretClient.Active?NativeCabaretClient.NameFor(player.ActorNumber):player.NickName;
+                    if(string.IsNullOrWhiteSpace(name))name=string.IsNullOrWhiteSpace(player.NickName)?$"Player {player.ActorNumber}":player.NickName;
                     if (player.IsLocal || NativeCabaretClient.Active)
                     {
                         row=new GameObject("Native player "+player.ActorNumber,typeof(RectTransform));row.transform.SetParent(area,false);
                         ((RectTransform)row.transform).sizeDelta=new Vector2(area.rect.width,rowHeight);
                         var portrait=new GameObject("Avatar",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();portrait.transform.SetParent(row.transform,false);portrait.texture=Portraits();portrait.raycastTarget=false;portrait.rectTransform.anchorMin=portrait.rectTransform.anchorMax=new Vector2(0,.5f);portrait.rectTransform.anchoredPosition=new Vector2(14,0);portrait.rectTransform.sizeDelta=new Vector2(26,26);
-                        var label=new GameObject("Player name",typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();label.transform.SetParent(row.transform,false);label.font=body.font;label.fontSize=body.fontSize;label.color=body.color;label.richText=false;label.text=name+(player.IsLocal?" (you)":"");label.alignment=TextAlignmentOptions.MidlineLeft;label.overflowMode=TextOverflowModes.Ellipsis;label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=new Vector2(34,0);label.rectTransform.offsetMax=Vector2.zero;
+                        var label=new GameObject("Player name",typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();label.transform.SetParent(row.transform,false);label.font=body.font;label.raycastTarget=false;label.fontSize=20;label.color=new Color(.87f,.90f,.92f,1);label.textWrappingMode=TextWrappingModes.NoWrap;label.margin=Vector4.zero;label.richText=false;label.text=name+(player.IsLocal?" (you)":"");label.alignment=TextAlignmentOptions.MidlineLeft;label.overflowMode=TextOverflowModes.Ellipsis;label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=new Vector2(34,0);label.rectTransform.offsetMax=Vector2.zero;
                     }
                     else
                     {
@@ -224,6 +225,8 @@ namespace StarlightCabaret
                     }
                     rows.Add(player.ActorNumber, row);
                 }
+                var nameLabel=(player.IsLocal||NativeCabaretClient.Active)?row.GetComponentInChildren<TextMeshProUGUI>():null;
+                if(nameLabel){string name=NativeCabaretClient.Active?NativeCabaretClient.NameFor(player.ActorNumber):player.NickName;if(string.IsNullOrWhiteSpace(name))name=string.IsNullOrWhiteSpace(player.NickName)?$"Player {player.ActorNumber}":player.NickName;nameLabel.text=name+(player.IsLocal?" (you)":"");}
                 var avatarImage=row.GetComponentInChildren<RawImage>();
                 if(avatarImage){int preset=NativeCabaretClient.Active?NativeCabaretClient.CostumeFor(player.ActorNumber):0;if(player.IsLocal&&preset==0)preset=CabaretPlugin.Active?.Wardrobe?.Selected??1;int index=Mathf.Clamp(preset-1,0,ChristmasWardrobe.Options.Count-1);avatarImage.uvRect=new Rect((float)index/ChristmasWardrobe.Options.Count,0,1f/ChristmasWardrobe.Options.Count,1);}
                 var rect = (RectTransform)row.transform;
