@@ -1,14 +1,15 @@
-"""Render the four exported wardrobe GLBs on locally supplied R.E.P.O. meshes in their rest pose.
+"""Render the exported wardrobe GLBs on locally supplied R.E.P.O. meshes in their rest pose.
 
 blender -b --python preview.py -- --fit path/to/gameplay-fit.json --atlas path/to/StockShellAtlas.png
-Pass --reverse for the rear view or --portraits for the five-tile game menu atlas. The game geometry is used
-only for the fitting render. All four costume meshes come from the shipping GLBs.
+Use --collection to choose a set, --reverse for a rear view, or --portraits for the complete
+game menu atlas. Costume geometry comes from the shipping GLBs.
 """
 import argparse
 import json
 import math
 from pathlib import Path
 import sys
+import tempfile
 
 import bpy
 from mathutils import Vector
@@ -16,12 +17,23 @@ from mathutils import Vector
 
 WARDROBE = Path(__file__).resolve().parents[2] / "Players" / "Christmas"
 FLOOR_OFFSET = .68642
-CHARACTERS = [
+ORIGINALS = [
     ("Kaspar", "Kaspar", "Nutcracker bandmaster"),
     ("Bram", "Bram", "Gingerbread baker"),
     ("Lucia", "Lucía", "Star chorister"),
     ("Sylvie", "Sylvie", "Sugar-plum ballerina"),
 ]
+WINTER = [
+    ("Otto", "Otto", "Clockwork toymaker"),
+    ("Finn", "Finn", "Yule stag herald"),
+    ("Lumi", "Lumi", "Aurora lamplighter"),
+    ("Alba", "Alba", "Poinsettia florist"),
+]
+CHRISTMAS_EVE = [
+    ("Noel", "Noël", "Father Christmas"),
+    ("Yelena", "Yelena", "Snow maiden"),
+]
+COLLECTIONS = {"original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
 
 
 def args():
@@ -29,6 +41,7 @@ def args():
     parser.add_argument("--fit", type=Path, required=True)
     parser.add_argument("--atlas", type=Path, help="Native body albedo corresponding to the supplied UVs")
     parser.add_argument("--wardrobe", type=Path, default=WARDROBE)
+    parser.add_argument("--collection", choices=COLLECTIONS, default="original")
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--reverse", action="store_true")
     view.add_argument("--portraits", action="store_true")
@@ -211,14 +224,8 @@ def ink(name, color, strength):
 
 
 def render_portraits(settings, parts):
-    tile_width = 1.04
-    cast = [(None, "Original", ""), *CHARACTERS]
-    # Center each bust between its crown and upper chest at the same scale.
-    elevations = (.14, -.05, .025, .06, .10)
-    for index, (spec, elevation) in enumerate(zip(cast, elevations)):
-        x = (index - 2) * tile_width
-        root = add_character(spec, settings.wardrobe, parts, x, 8, settings.atlas)
-        root.location.z = elevation
+    import OpenImageIO as oiio
+    import numpy as np
 
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Portrait charcoal")
@@ -234,18 +241,47 @@ def render_portraits(settings, parts):
     point_at(camera, (0,0,1.51))
     scene.camera = camera
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = tile_width * len(cast)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = settings.samples
     scene.cycles.use_denoising = True
-    scene.render.resolution_x = 128 * len(cast)
+    scene.render.resolution_x = 128
     scene.render.resolution_y = 128
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = "AgX"
-    scene.render.filepath = str((settings.output or settings.wardrobe / "SkinPortraits.png").resolve())
-    bpy.ops.render.render(write_still=True)
+    cast = [spec for collection in COLLECTIONS.values() for spec in collection]
+    pixels = []
+    with tempfile.TemporaryDirectory() as tmp:
+        scene.render.filepath = str(Path(tmp) / "portrait.png")
+        for spec in cast:
+            root = add_character(spec, settings.wardrobe, parts, 0, 8, settings.atlas)
+            bpy.context.view_layer.update()
+            # Keep the eyes and upper chest in every tile, and give wide antlers and tall hats room.
+            up = camera.rotation_euler.to_quaternion() @ Vector((0, 1, 0))
+            head = [o for o in root.children_recursive if o.type == 'MESH' and
+                    (o.name.split('.')[0] == 'Head' or o.name.startswith('player_head_top'))]
+            corners = [o.matrix_world @ Vector(p) for o in head for p in o.bound_box]
+            top = max(up.dot(p) for p in corners) + .055
+            bottom = .88
+            width = 2 * max(abs(p.x) for p in corners) + .06
+            camera.data.ortho_scale = max(top - bottom, width, .96)
+            center = top - camera.data.ortho_scale * .5
+            camera.location = Vector((0, -10, 2.56)) + up * (center - up.dot(Vector((0, 0, 1.51))))
+            bpy.ops.render.render(write_still=True)
+            tile = oiio.ImageInput.open(scene.render.filepath)
+            pixels.append(tile.read_image(format=oiio.UINT8))
+            tile.close()
+            for child in list(root.children_recursive):
+                bpy.data.objects.remove(child, do_unlink=True)
+            bpy.data.objects.remove(root, do_unlink=True)
+    path = str((settings.output or settings.wardrobe / "SkinPortraits.png").resolve())
+    atlas = oiio.ImageOutput.create(path)
+    if not atlas.open(path, oiio.ImageSpec(128 * len(cast), 128, 3, oiio.UINT8)):
+        raise RuntimeError(atlas.geterror())
+    if not atlas.write_image(np.concatenate(pixels, axis=1)):
+        raise RuntimeError(atlas.geterror())
+    atlas.close()
 
 
 def render(settings):
@@ -254,9 +290,14 @@ def render(settings):
     if settings.portraits:
         render_portraits(settings, parts)
         return
-    xs = [-1.82, -.61, .61, 1.82]
-    headings = [12, -8, 8, -13] if not settings.reverse else [151, 188, 161, 194]
-    for spec, x, heading in zip(CHARACTERS,xs,headings):
+    cast = COLLECTIONS[settings.collection]
+    duet = len(cast) == 2
+    xs = [-.75, .75] if duet else [-1.82, -.61, .61, 1.82]
+    if duet:
+        headings = [151, 199] if settings.reverse else [14, -23]
+    else:
+        headings = [151, 188, 161, 194] if settings.reverse else [12, -8, 8, -13]
+    for spec, x, heading in zip(cast,xs,headings):
         add_character(spec,settings.wardrobe,parts,x,heading,settings.atlas)
     studio()
     scene=bpy.context.scene
@@ -264,8 +305,9 @@ def render(settings):
     camera=bpy.context.object
     scene.camera=camera
     camera.data.type="ORTHO"
-    camera.data.ortho_scale=5.14
-    point_at(camera,(0,0,1.00))
+    width = 3.3 if duet else 5.14
+    camera.data.ortho_scale=width
+    point_at(camera,(0,0,1.04 if duet else 1.00))
     serif=editorial_font(["/System/Library/Fonts/Supplemental/STIXTwoText.ttf",
                           "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"])
     sans=editorial_font(["/System/Library/Fonts/Supplemental/Arial.ttf",
@@ -277,30 +319,36 @@ def render(settings):
     # Place the captions on their own strip so that neither the color of a
     # costume nor a shadow on the floor can reduce their contrast.
     strip_mesh = bpy.data.meshes.new("Caption field")
-    strip_mesh.from_pydata([(-2.58,-1.37,-1.01),(2.58,-1.37,-1.01),
-                            (2.58,-1.055,-1.01),(-2.58,-1.055,-1.01)],[],[(0,1,2,3)])
+    edge = width / 2 + .01
+    baseline = -1.235 if duet else -1.19
+    strip_mesh.from_pydata([(-edge,-1.53,-1.01),(edge,-1.53,-1.01),
+                            (edge,baseline+.135,-1.01),(-edge,baseline+.135,-1.01)],[],[(0,1,2,3)])
     strip = bpy.data.objects.new("Caption field", strip_mesh)
     labels.objects.link(strip)
     strip.parent = camera
     for ray in ("diffuse", "glossy", "shadow", "transmission", "volume_scatter"):
         setattr(strip, "visible_"+ray, False)
     strip_mesh.materials.append(ink("Pine ink", "183630", .83))
-    printed(camera,labels,"Collection","The Christmas Wardrobe",(-2.36,1.086),.170,paper,serif)
+    side = width / 2 - .21
+    title_y = 1.18 if duet else 1.086
+    title = "Christmas Eve" if duet else "The Christmas Wardrobe"
+    printed(camera,labels,"Collection",title,(-side,title_y),.170,paper,serif)
     edition="R.E.P.O.   /   REVERSE VIEW" if settings.reverse else "R.E.P.O.   /   STARLIGHT CABARET"
-    printed(camera,labels,"Imprint",edition,(2.36,1.115),.058,gold,sans,align="RIGHT",spacing=1.13)
-    for i,(_, name,role) in enumerate(CHARACTERS):
-        printed(camera,labels,name,name,(xs[i],-1.19),.152,paper,serif,"CENTER")
-        printed(camera,labels,role,role.upper(),(xs[i],-1.287),.056,gold,sans,"CENTER",1.13)
+    printed(camera,labels,"Imprint",edition,(side,title_y+.029),.058,gold,sans,align="RIGHT",spacing=1.13)
+    for i,(_, name,role) in enumerate(cast):
+        printed(camera,labels,name,name,(xs[i],baseline),.152,paper,serif,"CENTER")
+        printed(camera,labels,role,role.upper(),(xs[i],baseline-.097),.056,gold,sans,"CENTER",1.13)
     scene.render.engine="CYCLES"
     scene.cycles.samples=settings.samples
     scene.cycles.use_denoising=True
-    scene.render.resolution_x=2400
-    scene.render.resolution_y=1270
+    scene.render.resolution_x=1650 if duet else 2400
+    scene.render.resolution_y=1450 if duet else 1270
     scene.render.resolution_percentage=settings.scale
     scene.render.image_settings.file_format='PNG'
     scene.render.image_settings.color_mode='RGB'
     scene.view_settings.view_transform="AgX"
-    output=settings.output or settings.wardrobe / ("Reverse.png" if settings.reverse else "Lineup.png")
+    prefix = {"original": "", "winter": "Winter", "christmas-eve": "ChristmasEve"}[settings.collection]
+    output=settings.output or settings.wardrobe / (prefix + ("Reverse.png" if settings.reverse else "Lineup.png"))
     scene.render.filepath=str(output.resolve())
     bpy.ops.render.render(write_still=True)
 

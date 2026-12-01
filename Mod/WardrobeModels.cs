@@ -11,8 +11,7 @@ namespace StarlightCabaret
 {
     internal sealed class WardrobeModels : IDisposable
     {
-        static readonly string[] Names = { "Kaspar", "Bram", "Lucia", "Sylvie" };
-        readonly Costume[] cache = new Costume[Names.Length];
+        readonly Costume[] cache = new Costume[ChristmasWardrobe.Options.Count];
 
         sealed class Costume : IDisposable
         {
@@ -123,7 +122,8 @@ namespace StarlightCabaret
         internal GameObject[] Attach(int preset, Transform rig) => Attach(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket));
         GameObject[] Attach(int preset, Func<string,Transform> mountFor)
         {
-            var outfit=cache[preset-1]??=Load(Names[preset-1]);
+            int index = preset - 1;
+            var outfit = cache[index] ??= Load(ChristmasWardrobe.Options[index].Model);
             var roots=new List<GameObject>(outfit.Pieces.Count);
             try
             {
