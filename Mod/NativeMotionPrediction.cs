@@ -8,21 +8,23 @@ namespace StarlightCabaret
     // Reconcile every acknowledged motion frame, then replay only unacknowledged input.
     internal sealed class NativeMotionPrediction
     {
-        struct Sample { internal uint Seq; internal Vector2 Move; internal float Dt; internal bool Jump,Crouch,Sprint; }
+        struct Sample { internal uint Seq; internal Vector2 Move; internal float Dt,End; internal bool Jump,Crouch,Sprint; }
         internal delegate bool CollisionQuery(Vector3 center,float half,Vector3 delta,out RaycastHit hit);
         readonly CollisionQuery query;
         internal NativeMotionPrediction(CollisionQuery query=null){this.query=query;}
-        readonly List<Sample> history=new List<Sample>(128);
+        readonly List<Sample> history=new List<Sample>(1024);
         readonly RaycastHit[] hits=new RaycastHit[24];
         internal Vector3 Position,Velocity;
         internal bool Crouched,Ready;
-        Vector3 correction;
+        internal bool StockMotor; readonly NativeMovementMotor motor=new NativeMovementMotor();
+        Vector3 correction,correctionVelocity;
+        float elapsed,consumedTime;uint lastAck;ulong lastTick;bool hasAck;
         // Rendering continuity is separate from the corrected simulation. Do not
         // snap the camera on each30/20Hz ACK or smooth the player's own input.
         internal Vector3 VisualPosition => Position+correction;
         uint highestSent;
         int actor;
-        internal void Reset(){history.Clear();Ready=false;highestSent=0;correction=Vector3.zero;}
+        internal void Reset(){history.Clear();motor.Reset();Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;}
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
@@ -48,10 +50,13 @@ namespace StarlightCabaret
             float half=Crouched?.20f:.55f;
             bool grounded=Cast(Position,half,Vector3.down*.10f,out var floor)&&floor.normal.y>.5f;
             float speed=Crouched?1f:s.Sprint?5f:3f;
-            Velocity.x=s.Move.x*speed;Velocity.z=s.Move.y*speed;
+            Vector2 displacement=Vector2.zero;
+            if(StockMotor){displacement=motor.Advance(s.Move,Crouched,s.Sprint,s.Dt);Velocity.x=motor.Speed.x;Velocity.z=motor.Speed.y;}
+            else {Velocity.x=s.Move.x*speed;Velocity.z=s.Move.y*speed;}
             Velocity.y=grounded&&Velocity.y<=0?0:Velocity.y-9.81f*s.Dt;
             if(s.Jump&&grounded)Velocity.y=5f;
             var remaining=Velocity*s.Dt;
+            if(StockMotor){remaining.x=displacement.x;remaining.z=displacement.y;}
             for(int attempt=0;attempt<3&&remaining.sqrMagnitude>.0000001f;attempt++)
             {
                 if(!Cast(Position,half,remaining,out var hit)){Position+=remaining;break;}
@@ -65,25 +70,48 @@ namespace StarlightCabaret
         {
             if(!Ready)return;
             highestSent=seq;
-            var sample=new Sample{Seq=seq,Move=Vector2.ClampMagnitude(move,1),Dt=Mathf.Clamp(dt,0,.05f),Jump=jump,Crouch=crouch,Sprint=sprint};
-            if(history.Count>=128)history.RemoveAt(0);
-            history.Add(sample);Step(sample);
-            correction*=Mathf.Exp(-12f*sample.Dt);
+            var sample=new Sample{Seq=seq,Move=Vector2.ClampMagnitude(move,1),Dt=Mathf.Clamp(dt,0,.25f),Jump=jump,Crouch=crouch,Sprint=sprint};
+            elapsed+=sample.Dt;sample.End=elapsed;
+            if(history.Count>=1024)history.RemoveAt(0);
+            history.Add(sample);Integrate(sample);
+            // Critically damped error spring preserves both position AND velocity
+            // at an ACK. An exponential offset preserves only position: each packet
+            // instantly changes its derivative, visibly pumping walking speed.
+            float decay=Mathf.Exp(-12f*sample.Dt);
+            var change=(correctionVelocity+12f*correction)*sample.Dt;
+            correction=(correction+change)*decay;
+            correctionVelocity=(correctionVelocity-12f*change)*decay;
         }
-        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated)
+        void Integrate(Sample sample)
         {
-            bool reset=!Ready||player!=actor;var visible=VisualPosition;
+            // Same collision/gravity resolution at30/60/144FPS, including long frames.
+            int steps=Math.Max(1,(int)Math.Ceiling(sample.Dt/(1f/120)));
+            sample.Dt/=steps;
+            for(int i=0;i<steps;i++){Step(sample);sample.Jump=false;}
+        }
+        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null)
+        {
+            bool reset=!Ready||player!=actor;var visible=VisualPosition;var visibleVelocity=Velocity+correctionVelocity;
             if(reset){history.Clear();actor=player;Ready=true;}
-            // Expand the low16 sequence inside the bounded <128-input history window.
+            // Expand the low16 sequence inside the bounded <1024-input history window.
             uint expanded=(highestSent&0xffff0000u)|ack;
             if(expanded>highestSent&&expanded-highestSent>32768u)expanded-=65536u;
             if(highestSent>expanded&&highestSent-expanded>32768u)expanded+=65536u;
-            history.RemoveAll(s=>s.Seq<=expanded);
+            // A sequence identifies ONE render input sample, not every frame until
+            // the next30Hz packet. A repeated ACK still advances server simulation.
+            float through=consumedTime;
+            foreach(var sample in history)if(sample.Seq<=expanded)through=Mathf.Max(through,sample.End);
+            if(hasAck&&expanded==lastAck&&tick>lastTick)through=Mathf.Max(through,consumedTime+Mathf.Min(.3f,(tick-lastTick)/30f));
+            consumedTime=Mathf.Min(elapsed,through);lastAck=expanded;lastTick=tick;hasAck=true;
+            history.RemoveAll(s=>s.End<=consumedTime);
             Position=position;Velocity=velocity;Crouched=crouch;
-            if(seated){history.Clear();correction=Vector3.zero;return;}
-            foreach(var sample in history)Step(sample);
+            if(StockMotor&&motorState!=null)motor.Load(motorState);
+            if(seated){motor.Reset();history.Clear();correction=correctionVelocity=Vector3.zero;consumedTime=elapsed;return;}
+            foreach(var pending in history){var sample=pending;sample.Dt=Mathf.Min(sample.Dt,sample.End-consumedTime);Integrate(sample);}
             var error=visible-Position;
-            correction=reset||error.sqrMagnitude>2.25f?Vector3.zero:Vector3.ClampMagnitude(error,.5f);
+            bool snap=reset||error.sqrMagnitude>2.25f;
+            correction=snap?Vector3.zero:error;
+            correctionVelocity=snap?Vector3.zero:visibleVelocity-Velocity;
         }
     }
 }

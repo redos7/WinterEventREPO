@@ -7,3 +7,5 @@ pub mod engine;
 pub mod world;
 
 pub mod activities;
+
+pub mod motor;
