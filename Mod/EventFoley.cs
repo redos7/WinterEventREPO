@@ -33,7 +33,7 @@ namespace StarlightCabaret
                 var music=hall.Root.AddComponent<AudioSource>();
                 var native=ConstantMusic.instance?ConstantMusic.instance.GetComponent<AudioSource>():null;
                 if(native)music.outputAudioMixerGroup=native.outputAudioMixerGroup;
-                music.playOnAwake=false;music.clip=bells;music.loop=true;music.volume=.032f;music.Play();
+                music.playOnAwake=false;music.clip=bells;music.loop=true;music.volume=.042f;music.Play();
             }
             if(clips.TryGetValue("fire",out var fire))
             {
