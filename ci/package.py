@@ -25,7 +25,7 @@ if args.build:
     shutil.copyfile(mod / 'bin/Release/netstandard2.1' / dll.name, dll)
 
 sources = [p for p in mod.rglob('*.cs') if not {'bin', 'obj'}.intersection(p.parts)]
-inputs = sorted([project, dll, Path('Map/StarlightCabaret.glb'), *Path('Audio').glob('*.wav'), *sources])
+inputs = sorted([project, dll, Path('Map/StarlightCabaret.glb'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')
