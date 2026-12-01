@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.1.2")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.2.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -63,7 +63,7 @@ namespace StarlightCabaret
             }
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             Active=this;patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
-            patches.PatchAll(typeof(CabaretServerJoin));
+            patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(CabaretSocialMode));
             CabaretLevel.Register(RunManager.instance);
             CreateChimes();
             SceneManager.activeSceneChanged+=SceneChanged;
@@ -333,7 +333,17 @@ namespace StarlightCabaret
         void Update()
         {
             hint="";var pc=PlayerController.instance;
-            if(inside)EnsureNetworkDefaults();
+            if(inside)
+            {
+                EnsureNetworkDefaults();
+                hall.Practicals.Tick(Time.time);
+                if(EnvironmentDirector.Instance)
+                {
+                    EnvironmentDirector.Instance.OverrideAmbientColor(new Color(.30f,.30f,.34f));
+                    EnvironmentDirector.Instance.OverrideFogDistance(new Vector2(350,420));
+                    EnvironmentDirector.Instance.FarClipPlaneOverride(430);
+                }
+            }
             if(!pc || !pc.rb || !PlayerAvatar.instance || failed || !pc.isActiveAndEnabled || SemiFunc.IsSpectating())
             {
                 train?.Release();chairs?.Release();return;
@@ -364,11 +374,9 @@ namespace StarlightCabaret
             hall.StageLight.enabled=Show;
             int festival=Festival;
             ShowFestival(festival);
-            if(EnvironmentDirector.Instance){EnvironmentDirector.Instance.OverrideFogDistance(new Vector2(350,420));EnvironmentDirector.Instance.FarClipPlaneOverride(430);}
             hall.Snow.Tick(Time.time);
             line.Tick(PlayMusicNote);
             encore.Tick();
-            hall.Practicals.Tick(Time.time);
             post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint;return;}

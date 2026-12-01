@@ -1,0 +1,15 @@
+{
+    "asset": "068bf730ff47144e5863b226ff1e8514",
+    "fileName": "01a2318c-057b-7e5e-8fc5-1b9cb89fd80a.wav",
+    "prompt": "Distant winter lullaby played only on tiny silver sleigh bells and muted celesta. Sparse gentle original three note motif, long rests, soft velvety room decay. Slow intimate Christmas instrumental loop. No drums, voices or other instruments.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 20.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}

@@ -25,9 +25,10 @@ namespace StarlightCabaret
             if(!template)return;
             venue=UnityEngine.Object.Instantiate(template);
             venue.name=AssetName;venue.NarrativeName="Starlight Cabaret";venue.NarrativeNameLocalized=null;
+            venue.MusicPreset=null;venue.ConstantMusicPreset=null;
             venue.HasEnemies=false;venue.ModuleAmount=0;venue.ModulesSpecialAmount=0;
             venue.ModulesNormal1=new List<PrefabRef>();venue.status=Level.Status.Finalized;
-            venue.AmbientColor=new Color(.08f,.095f,.14f);venue.AmbientColorAdaptation=new Color(.12f,.14f,.20f);
+            venue.AmbientColor=new Color(.24f,.25f,.30f);venue.AmbientColorAdaptation=new Color(.29f,.30f,.34f);
             venue.FogColor=new Color(.022f,.035f,.065f);venue.FogStartDistance=350;venue.FogEndDistance=420;
             venue.BloomIntensity=.45f;venue.BloomThreshold=.94f;venue.VignetteIntensity=.14f;
             venue.ColorFilter=Color.white;venue.ColorTemperature=0;venue.LensDistortionIntensity=0;

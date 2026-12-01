@@ -7,7 +7,8 @@ namespace StarlightCabaret
     {
         AudioSource exhaust,whistle;
         AudioClip puff,departure;
-        internal AudioClip Whistle;
+        internal AudioClip Whistle,Rolling;
+        float runningVolume;
         Vector3 previousPosition;
         float wheelTravel,quietTime;
         bool armed=true;
@@ -50,6 +51,14 @@ namespace StarlightCabaret
         {
             float travel=Vector3.Distance(transform.position,previousPosition);previousPosition=transform.position;
             float dt=Time.deltaTime;if(dt<=0 || travel>1f)return;
+            if(Rolling)
+            {
+                var speed=Mathf.Clamp01(travel/dt/TrainMotion.Cruise);
+                runningVolume=Mathf.MoveTowards(runningVolume,speed,dt*2.4f);
+                exhaust.volume=.48f*Mathf.Sqrt(runningVolume);exhaust.pitch=.62f+.48f*runningVolume;
+                if(runningVolume>.01f && !exhaust.isPlaying){exhaust.clip=Rolling;exhaust.loop=true;exhaust.Play();}
+                if(runningVolume<=.01f && exhaust.isPlaying)exhaust.Stop();
+            }
             if(travel/dt<.09f)
             {
                 quietTime+=dt;
@@ -58,6 +67,7 @@ namespace StarlightCabaret
             }
             quietTime=0;
             if(armed){whistle.PlayOneShot(Whistle?Whistle:departure);armed=false;}
+            if(Rolling)return;
             wheelTravel+=travel;
             if(wheelTravel>.60f)
             {
