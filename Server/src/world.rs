@@ -190,6 +190,7 @@ pub enum Action {
         berth: usize,
     },
     Disembark,
+    Expression { weights: [u8; 32] },
     Costume {
         preset: u8,
     },
@@ -207,6 +208,7 @@ pub struct SavedRoom {
 struct Player {
     name: String,
     costume: u8,
+    expressions: [u8; 32],
     body: RigidBodyHandle,
     collider: ColliderHandle,
     last_seq: u32,
@@ -366,6 +368,7 @@ impl Room {
             Player {
                 name,
                 costume: 0,
+                expressions: [0; 32],
                 body,
                 collider,
                 last_seq: 0,
@@ -411,6 +414,11 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
         match action {
+            Action::Expression { weights } => {
+                if weights[0] != 0 || weights.iter().any(|w| *w > 100) { return Err("invalid_expression".into()); }
+                if p.expressions == weights { return Ok(()); }
+                self.players.get_mut(&actor).unwrap().expressions = weights;
+            }
             Action::Costume { preset } => {
                 if preset > MAX_COSTUME_PRESET {
                     return Err("invalid_costume".into());
@@ -689,7 +697,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 

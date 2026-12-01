@@ -546,7 +546,7 @@ public:
         if (op == "action") {
           const auto action = payload.at("value").value("action", "");
           if (action != "sit" && action != "stand" && action != "property" &&
-              action != "board" && action != "disembark" && action != "costume")
+              action != "board" && action != "disembark" && action != "costume" && action != "expression")
             return reject(handler, msg, req,
                           "Use the canonical native interaction API");
           if (++session.action_count > 10)
