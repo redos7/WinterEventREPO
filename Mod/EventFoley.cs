@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+
+namespace StarlightCabaret
+{
+    internal sealed class EventFoley : IDisposable
+    {
+        readonly Dictionary<Materials.Type,MaterialPreset> presets=new Dictionary<Materials.Type,MaterialPreset>();
+        readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
+        readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
+        public EventFoley(VenueModel hall)
+        {
+            var assembly=typeof(EventFoley).Assembly;
+            foreach(var name in assembly.GetManifestResourceNames().Where(n=>n.StartsWith("CabaretAudio.")))
+            {
+                using var source=assembly.GetManifestResourceStream(name);
+                var key=name.Substring("CabaretAudio.".Length);
+                key=Path.GetFileNameWithoutExtension(key);
+                using var reader=new BinaryReader(source,Encoding.UTF8);
+                var clip=ReadPcm(reader,key);
+                owned.Add(clip);clips.Add(key,clip);
+            }
+            CabaretGround.Install(hall);
+            var train=hall.Root.GetComponentInChildren<TrainSounds>(true);
+            if(train && clips.TryGetValue("whistle",out var whistle))train.Whistle=whistle;
+            if(clips.TryGetValue("fire",out var fire))
+            {
+                foreach(var name in new[]{"Hearth fire","Courtyard fire"})
+                {
+                    var emitter=hall.Root.transform.Find(name).gameObject.AddComponent<AudioSource>();
+                    emitter.playOnAwake=false;emitter.loop=true;emitter.spatialBlend=1;emitter.minDistance=1.5f;
+                    emitter.maxDistance=10;emitter.rolloffMode=AudioRolloffMode.Linear;emitter.volume=.22f;
+                    emitter.clip=fire;emitter.time=name=="Hearth fire"?0:fire.length*.43f;emitter.Play();
+                }
+            }
+        }
+        static AudioClip ReadPcm(BinaryReader r,string label)
+        {
+            string Four()=>Encoding.ASCII.GetString(r.ReadBytes(4));
+            if(Four()!="RIFF")throw new InvalidDataException(label);
+            r.ReadUInt32();if(Four()!="WAVE")throw new InvalidDataException(label);
+            int rate=0;
+            while(r.BaseStream.Position+8<=r.BaseStream.Length)
+            {
+                string id=Four();int size=r.ReadInt32();long next=r.BaseStream.Position+size+(size&1);
+                if(size<0 || next>r.BaseStream.Length)throw new InvalidDataException(label);
+                if(id=="fmt ")
+                {
+                    if(size<16 || r.ReadUInt16()!=1 || r.ReadUInt16()!=1)throw new InvalidDataException(label);
+                    rate=r.ReadInt32();r.ReadUInt32();r.ReadUInt16();
+                    if(r.ReadUInt16()!=16 || rate<8000 || rate>96000)throw new InvalidDataException(label);
+                }
+                else if(id=="data" && rate>0)
+                {
+                    var samples=new float[size/2];
+                    if(samples.Length==0 || size%2!=0)throw new InvalidDataException(label);
+                    for(int i=0;i<samples.Length;i++)samples[i]=r.ReadInt16()/32768f;
+                    var clip=AudioClip.Create(label,samples.Length,1,rate,false);
+                    clip.SetData(samples,0);return clip;
+                }
+                r.BaseStream.Position=next;
+            }
+            throw new InvalidDataException(label);
+        }
+        public MaterialPreset Footstep(Materials.Type kind)
+        {
+            if(presets.TryGetValue(kind,out var cached))return cached;
+            if(!Materials.Instance || Materials.Instance.MaterialList==null)return null;
+            var stock=Materials.Instance.MaterialList.FirstOrDefault(p=>p && p.Type==kind);
+            if(!stock)return null;
+            string prefix=kind.ToString().ToLowerInvariant()+"-";
+            var takes=clips.Where(p=>p.Key.StartsWith(prefix,StringComparison.Ordinal)).Select(p=>p.Value).ToArray();
+            var preset=stock;
+            if(takes.Length>0)
+            {
+                preset=UnityEngine.Object.Instantiate(stock);owned.Add(preset);
+                preset.FootstepLight.Sounds=takes;preset.FootstepMedium.Sounds=takes;preset.FootstepHeavy.Sounds=takes;
+                preset.RareFootstepLightMax=preset.RareFootstepMediumMax=preset.RareFootstepHeavyMax=0;
+            }
+            presets.Add(kind,preset);return preset;
+        }
+        public void Dispose(){foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
+    }
+}

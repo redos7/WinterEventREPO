@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Deterministic>true</Deterministic>
     <NuGetAudit>false</NuGetAudit>
     <CrossOverRoot>$(HOME)/Library/Application Support/CrossOver/Bottles/Steam/drive_c</CrossOverRoot>
@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="$(GameManaged)/UnityEngine*.dll;$(GameManaged)/Newtonsoft.Json.dll;$(GameManaged)/PhotonUnityNetworking.dll;$(GameManaged)/PhotonRealtime.dll;$(GameManaged)/Photon3Unity3D.dll;$(GameManaged)/Assembly-CSharp.dll;$(BepInExCore)/0Harmony.dll;$(BepInExCore)/BepInEx.dll"><Private>false</Private></Reference>
+    <EmbeddedResource Include="../Audio/*.wav" LogicalName="CabaretAudio.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Map/StarlightCabaret.glb" LogicalName="StarlightCabaret.glb" />
   </ItemGroup>
 </Project>

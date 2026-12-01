@@ -20,7 +20,8 @@ namespace StarlightCabaret
         {
             if(!manager || manager!=RunManager.instance || manager.levels==null)return;
             if(venue && manager.levels.Contains(venue))return;
-            var template=manager.levels.FirstOrDefault(l=>l && l.StartRooms!=null && l.StartRooms.Count>0);
+            var template=manager.levels.Where(l=>l && l.StartRooms!=null && l.StartRooms.Count>0)
+                .OrderByDescending(l=>l.status==Level.Status.Finalized).FirstOrDefault();
             if(!template)return;
             venue=UnityEngine.Object.Instantiate(template);
             venue.name=AssetName;venue.NarrativeName="Starlight Cabaret";venue.NarrativeNameLocalized=null;
