@@ -100,7 +100,11 @@ namespace StarlightCabaret
             steamTexture.Apply(false,true);
             steamMaterial=new Material(shader){mainTexture=steamTexture};
             var renderer=stack.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=steamMaterial;
-            renderer.renderMode=ParticleSystemRenderMode.Billboard;steam.Play();
+            renderer.renderMode=ParticleSystemRenderMode.Billboard;
+        }
+        void OnEnable()
+        {
+            if(steam && !steam.isPlaying)steam.Play();
         }
         void SetGear()
         {
