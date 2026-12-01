@@ -1,0 +1,5 @@
+**/bin/
+**/obj/
+/dist/
+/Server/target/
+/build-native/

@@ -115,30 +115,29 @@ namespace StarlightCabaret
 
         internal GameObject[] Attach(int preset, PlayerCosmetics target)
         {
-            var outfit = cache[preset-1] ??= Load(Names[preset-1]);
-            var roots = new List<GameObject>(outfit.Pieces.Count);
+            var roots=Attach(preset,socket=>target.cosmeticParents.FirstOrDefault(p=>p.parent&&p.parent.name==socket)?.parent);
+            var rig=target.playerAvatarVisuals;
+            if(rig&&rig.playerAvatar&&rig.playerAvatar==PlayerAvatar.instance)rig.ApplyLocalVisibilityBody();
+            return roots;
+        }
+        internal GameObject[] Attach(int preset, Transform rig) => Attach(preset,socket=>rig.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==socket));
+        GameObject[] Attach(int preset, Func<string,Transform> mountFor)
+        {
+            var outfit=cache[preset-1]??=Load(Names[preset-1]);
+            var roots=new List<GameObject>(outfit.Pieces.Count);
             try
             {
-                foreach (var piece in outfit.Pieces)
+                foreach(var piece in outfit.Pieces)
                 {
-                    var mount = target.cosmeticParents.FirstOrDefault(p => p.parent && p.parent.name == piece.Socket)?.parent;
-                    if (!mount) throw new InvalidDataException("Missing player costume attachment " + piece.Socket);
-                    var go = new GameObject(piece.Mesh.name);
-                    roots.Add(go);
-                    go.transform.SetParent(mount, false);
-                    go.layer = LayerMask.NameToLayer("PlayerVisuals");
-                    go.AddComponent<MeshFilter>().sharedMesh = piece.Mesh;
-                    go.AddComponent<MeshRenderer>().sharedMaterial = outfit.Finish;
+                    var mount=mountFor(piece.Socket);
+                    if(!mount)throw new InvalidDataException("Missing player costume attachment "+piece.Socket);
+                    var go=new GameObject("Christmas wardrobe • "+piece.Mesh.name);roots.Add(go);
+                    go.transform.SetParent(mount,false);go.layer=LayerMask.NameToLayer("PlayerVisuals");
+                    go.AddComponent<MeshFilter>().sharedMesh=piece.Mesh;go.AddComponent<MeshRenderer>().sharedMaterial=outfit.Finish;
                 }
-                var rig = target.playerAvatarVisuals;
-                if (rig && rig.playerAvatar && rig.playerAvatar == PlayerAvatar.instance) rig.ApplyLocalVisibilityBody();
                 return roots.ToArray();
             }
-            catch
-            {
-                foreach (var root in roots) Object.Destroy(root);
-                throw;
-            }
+            catch{foreach(var root in roots)Object.Destroy(root);throw;}
         }
 
         public void Dispose()

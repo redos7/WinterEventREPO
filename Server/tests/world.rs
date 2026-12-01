@@ -1,0 +1,185 @@
+use red_native_world::{
+    HUMAN_LIMIT,
+    engine::{Engine, Request},
+    world::{Input, Map, Room},
+};
+use std::sync::Arc;
+fn map() -> Map {
+    Map::read(include_bytes!("../data/cabaret.json")).unwrap()
+}
+fn room() -> Room {
+    let mut r = Room::new("native-test".into(), Arc::new(map()), 1).unwrap();
+    r.open = true;
+    r
+}
+#[test]
+fn exactly_30_humans_no_server_entity() {
+    let mut r = room();
+    for actor in 1..=HUMAN_LIMIT as i32 {
+        r.join(actor, format!("test-{actor}")).unwrap();
+    }
+    assert_eq!(r.len(), 30);
+    assert_eq!(r.join(31, "full".into()).unwrap_err(), "room_full");
+    let s = r.snapshot();
+    assert_eq!(s["players"].as_array().unwrap().len(), 30);
+    assert_eq!(s["capacity"], 30);
+    assert_eq!(s["authority"], "native_server");
+    assert!(
+        s["players"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|p| p["actor"].as_i64().unwrap() > 0)
+    );
+}
+#[test]
+fn closed_is_closed_and_actors_are_valid() {
+    let mut r = room();
+    r.open = false;
+    assert_eq!(r.join(1, "x".into()).unwrap_err(), "room_closed");
+    r.open = true;
+    assert_eq!(r.join(0, "server".into()).unwrap_err(), "invalid_actor");
+    assert_eq!(r.join(-1, "server".into()).unwrap_err(), "invalid_actor");
+}
+#[test]
+fn no_promotion_and_empty_world_keeps_state() {
+    let mut r = room();
+    r.join(1, "first".into()).unwrap();
+    r.join(2, "second".into()).unwrap();
+    for _ in 0..20 {
+        r.step();
+    }
+    r.leave(1).unwrap();
+    assert_eq!(r.snapshot()["authority"], "native_server");
+    r.leave(2).unwrap();
+    let tick = r.tick;
+    for _ in 0..30 {
+        r.step();
+    }
+    assert_eq!(r.tick, tick);
+    assert_eq!(r.snapshot()["paused_empty"], true);
+    r.join(3, "late".into()).unwrap();
+    assert_eq!(r.tick, tick);
+    assert_eq!(r.snapshot()["players"][0]["actor"], 3);
+}
+#[test]
+fn stale_and_invalid_input_rejected() {
+    let mut r = room();
+    r.join(1, "test".into()).unwrap();
+    let mut input = Input {
+        seq: 1,
+        direction: [1., 0.],
+        yaw: 0.,
+        jump: false,
+    };
+    r.input(1, input.clone()).unwrap();
+    assert_eq!(r.input(1, input.clone()).unwrap_err(), "stale_input");
+    input.seq = 2;
+    input.direction = [2., 0.];
+    assert_eq!(r.input(1, input.clone()).unwrap_err(), "invalid_input");
+    input.direction = [f32::NAN, 0.];
+    assert_eq!(r.input(1, input).unwrap_err(), "invalid_input");
+}
+#[test]
+fn actual_map_wall_prevents_tunneling() {
+    let mut r = room();
+    r.join(1, "walker".into()).unwrap();
+    for seq in 1..=600 {
+        r.input(
+            1,
+            Input {
+                seq,
+                direction: [1., 0.],
+                yaw: 0.,
+                jump: false,
+            },
+        )
+        .unwrap();
+        r.step();
+    }
+    let p = &r.snapshot()["players"][0]["position"];
+    let x = p[0].as_f64().unwrap();
+    let y = p[1].as_f64().unwrap();
+    assert!(x < 7.15, "walked through actual side wall: {x}");
+    assert!(y > 0.6 && y < 2., "bad ground collision: {y}");
+}
+#[test]
+fn released_input_expires() {
+    let mut r = room();
+    r.join(1, "walker".into()).unwrap();
+    r.input(
+        1,
+        Input {
+            seq: 1,
+            direction: [1., 0.],
+            yaw: 0.,
+            jump: false,
+        },
+    )
+    .unwrap();
+    for _ in 0..40 {
+        r.step();
+    }
+    assert!(
+        r.snapshot()["players"][0]["velocity"][0]
+            .as_f64()
+            .unwrap()
+            .abs()
+            < 0.01
+    );
+}
+#[test]
+fn protocol_and_privileged_payload_validation() {
+    let mut e = Engine::new(map());
+    let req: Request = serde_json::from_value(
+        serde_json::json!({"v":999,"id":7,"command":{"op":"create","room":"bad"}}),
+    )
+    .unwrap();
+    assert_eq!(e.handle(req)["error"], "protocol_mismatch");
+    assert!(e.rooms.is_empty());
+    assert!(serde_json::from_value::<Request>(serde_json::json!({"v":1,"id":8,"command":{"op":"join","room":"x","actor":1,"name":"x","master":true}})).is_err());
+}
+#[test]
+fn restored_world_has_no_phantom_connections() {
+    let mut r = room();
+    r.join(1, "old".into()).unwrap();
+    r.step();
+    let tick = r.tick;
+    let restored = Room::restore(r.saved(), Arc::new(map()), 2).unwrap();
+    assert_eq!(restored.len(), 0);
+    assert_eq!(restored.tick, tick);
+    assert_eq!(restored.epoch, 2);
+    assert_eq!(
+        restored.snapshot()["seats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v.as_i64().unwrap() != 0)
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn christmas_wardrobe_is_bounded_per_real_human() {
+    use red_native_world::world::Action;
+    let mut r = room();
+    r.join(1, "first".into()).unwrap();
+    r.join(2, "second".into()).unwrap();
+    for preset in 0..=4 {
+        r.action(1, Action::Costume { preset }).unwrap();
+        assert_eq!(r.snapshot()["players"][0]["costume"], preset);
+        assert_eq!(r.snapshot()["players"][1]["costume"], 0);
+    }
+    assert_eq!(
+        r.action(1, Action::Costume { preset: 5 }).unwrap_err(),
+        "invalid_costume"
+    );
+    assert_eq!(
+        r.action(3, Action::Costume { preset: 1 }).unwrap_err(),
+        "not_joined"
+    );
+    r.leave(1).unwrap();
+    r.join(3, "later".into()).unwrap();
+    assert_eq!(r.snapshot()["players"][1]["costume"], 0);
+}

@@ -17,8 +17,8 @@ namespace StarlightCabaret
         readonly MeshRenderer[] beamRenderers;
         readonly Vector3 engineHome,doorHome;
         int sounded;
-        static bool Online=>PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode;
-        static int Clock=>Online?PhotonNetwork.ServerTimestamp:Environment.TickCount;
+        static bool Online=>CabaretNetwork.Online;
+        static int Clock=>Online?CabaretNetwork.Timestamp:Environment.TickCount;
         public WinterglassLine(VenueModel hall)
         {
             stations=hall.RailStations;
@@ -36,7 +36,7 @@ namespace StarlightCabaret
         {
             foreach(string key in Keys)if(!current.ContainsKey(Prefix+key))pending[Prefix+key]=0;
         }
-        int Read(int id)=>Online?(PhotonNetwork.CurrentRoom.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
+        int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
         void Write(int id,int expected,int value,bool first=false)
         {
             if(!Online)
@@ -55,7 +55,7 @@ namespace StarlightCabaret
                 previous[Prefix+Keys[5]]=0;
                 for(int i=0;i<=3;i++)previous[Prefix+Keys[i]]=1;
             }
-            PhotonNetwork.CurrentRoom.SetCustomProperties(edit,previous);
+            CabaretNetwork.Room.SetCustomProperties(edit,previous);
         }
         public void RefreshGate()
         {
