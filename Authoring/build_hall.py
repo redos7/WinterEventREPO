@@ -102,7 +102,7 @@ def garland(p,a,b,sag,thick=.19):
             start=q-lateral*.015;tip=q+tangent*.27+lateral*random.uniform(.11,.24)+Vector((0,0,random.uniform(-.12,.14)))
             beam(p,start,tip,thick*.66,random.choice(['Leaf','Leaf','Fir','PineTips']),4,.012)
         if i%3==0:
-            loc=q+Vector((0,-.13,-.13));practical.bulb(sys.modules[__name__],p,loc,i//3,.046)
+            loc=q+Vector((0,-.13,-.13));practical.bulb(sys.modules[__name__],p,loc,i//3,.060)
         if i%8==0:jewel(p,q+Vector((-.06,-.09,.03)),.063,'Berry')
     bow(p,pos(.5)+Vector((0,-.17,.06)),.68)
 # Tiled room floor and perimeter. The only exterior opening is the entrance at y=-7.5.
