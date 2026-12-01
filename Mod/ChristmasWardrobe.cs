@@ -71,6 +71,11 @@ namespace StarlightCabaret
             nextCheck = now + .20f;
 
             bool online = PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode;
+            if (NativeCabaretClient.Active && now >= nextPublish)
+            {
+                NativeCabaretClient.Costume(choice.Value);
+                nextPublish = now + 1f;
+            }
             if (online && now >= nextPublish)
             {
                 var local = PhotonNetwork.LocalPlayer;
@@ -98,6 +103,14 @@ namespace StarlightCabaret
                 }
                 Equip(target, preset);
             }
+        }
+
+        internal static int GuestPreset(int preset)=>GameplayManager.instance&&CosmeticsVisible(GameplayManager.instance)?preset:0;
+        internal GameObject[] AttachGuest(int preset, Transform rig)
+        {
+            if(preset<1||preset>=Options.Count||!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))return Array.Empty<GameObject>();
+            try{return models.Attach(preset,rig);}
+            catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {Options[preset].Name}: {ex}");return Array.Empty<GameObject>();}
         }
 
         void Equip(PlayerCosmetics target, int preset)

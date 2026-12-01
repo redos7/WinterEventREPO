@@ -31,8 +31,8 @@ namespace StarlightCabaret
         int lastBeat=-1, lastMusic;
         float noteUntil, turn;
         string note="";
-        static bool Online => PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode;
-        static int Clock => Online?PhotonNetwork.ServerTimestamp:Environment.TickCount;
+        static bool Online => CabaretNetwork.Online;
+        static int Clock => Online?CabaretNetwork.Timestamp:Environment.TickCount;
         public MidnightPost(VenueModel hall)
         {
             this.hall=hall;
@@ -49,7 +49,7 @@ namespace StarlightCabaret
         {
             foreach(string key in Keys)if(!current.ContainsKey(Prefix+key))defaults[Prefix+key]=0;
         }
-        int Read(int id)=>Online?(PhotonNetwork.CurrentRoom.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
+        int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
         void Write(int id,int value,int expected,int timer=-1)
         {
             int now=Clock;
@@ -64,7 +64,7 @@ namespace StarlightCabaret
             string key=Prefix+Keys[id];
             var edit=new Props{{key,value}};
             if(timer>=0)edit[Prefix+Keys[timer]]=now;
-            PhotonNetwork.CurrentRoom.SetCustomProperties(edit,new Props{{key,expected}});
+            CabaretNetwork.Room.SetCustomProperties(edit,new Props{{key,expected}});
         }
         void Say(string text)
         {

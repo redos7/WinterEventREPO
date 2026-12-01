@@ -1,0 +1,333 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using BepInEx.Configuration;
+using ExitGames.Client.Photon;
+using HarmonyLib;
+using Newtonsoft.Json.Linq;
+using Photon.Pun;
+using Photon.Realtime;
+using Platforms;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+using Props = ExitGames.Client.Photon.Hashtable;
+
+namespace StarlightCabaret
+{
+    // Native authority client for the managed Event Server; offline/F5 visits remain available.
+    // The Rust backend, not this local viewing scene, owns every world decision.
+    internal sealed class NativeCabaretClient : MonoBehaviour, IConnectionCallbacks, IMatchmakingCallbacks, IOnEventCallback, ILobbyCallbacks
+    {
+        internal static NativeCabaretClient Instance;
+        internal static LoadBalancingClient Client => Instance?.client;
+        internal static bool Active => Instance && Instance.active && Instance.client?.InRoom == true;
+        internal static bool Viewing => Instance && Instance.viewing;
+        internal static bool Enabled => Instance&&Instance.enabledSetting.Value;
+        internal static bool ProtectSaves => Instance && Instance.protectSaves;
+        internal static int Timestamp => Active ? unchecked((int)(Instance.serverTick * (1000.0 / 30.0) + Mathf.Min(.25f, Time.unscaledTime - Instance.received) * 1000)) : 0;
+        ConfigEntry<bool> enabledSetting;
+        ConfigEntry<string> hostSetting,roomSetting;
+        ConfigEntry<int> portSetting;
+        LoadBalancingClient client;
+        ConnectionHandler keepAlive;
+        NativeCabaretVoice voice;
+        bool previousBackground,backgroundOwned;
+        bool requested,active,viewing,returning,protectSaves,choosing;
+        readonly Dictionary<string,RoomInfo> rooms=new Dictionary<string,RoomInfo>();
+        Vector2 roomScroll;
+        readonly List<Button> blockedButtons=new List<Button>();
+        readonly List<MenuSelectableElement> blockedOptions=new List<MenuSelectableElement>();
+        int generation;
+        string oldSave,mapHash,status="";
+        JObject state;
+        ulong epoch,serverTick,lastFullTick;
+        float received,nextInput,deadline;
+        uint inputSequence;
+        bool pendingJump;
+        Vector3 bodyOffset;
+        Rigidbody controlled;
+        readonly Dictionary<int,NativeGuestView> guests = new Dictionary<int,NativeGuestView>();
+
+        internal static void Install(CabaretPlugin plugin)
+        {
+            Instance=plugin.gameObject.AddComponent<NativeCabaretClient>();
+            Instance.enabledSetting=plugin.Config.Bind("Native server","Enabled",true,"Use the server-authoritative Event Server connection.");
+            Instance.hostSetting=plugin.Config.Bind("Native server","Host","repo.redos7.uk","Event Server NameServer host.");
+            Instance.portSetting=plugin.Config.Bind("Native server","Port",27000,"Event Server UDP NameServer port.");
+            Instance.roomSetting=plugin.Config.Bind("Native server","Room","","Native server-managed room.");
+            new Harmony("winterevent.native.client").PatchAll(typeof(NativeGameHooks));
+        }
+        internal static void AddButton(MenuPageMain menu)
+        {
+            if(!Instance)return;
+            if(Instance.returning){Instance.returning=false;Instance.protectSaves=false;}
+            if(!Instance.enabledSetting.Value)return;
+            var template=menu.tutorialButton.gameObject;
+            var staging=new GameObject("Native button staging");staging.SetActive(false);
+            var copy=Object.Instantiate(template,staging.transform,false);copy.SetActive(false);copy.name="Join Event Server";
+            foreach(var localizer in copy.GetComponentsInChildren<LocalizationChangedEvent>(true))Object.DestroyImmediate(localizer);
+            var rect=(RectTransform)copy.transform;rect.SetParent(template.transform.parent,false);rect.SetAsLastSibling();
+            if(!rect.parent.GetComponent<LayoutGroup>())
+            {
+                float bottom=rect.parent.GetComponentsInChildren<MenuButton>(false).Where(b=>b.transform.parent==rect.parent).Select(b=>((RectTransform)b.transform).localPosition.y).DefaultIfEmpty(((RectTransform)template.transform).localPosition.y).Min();
+                rect.localPosition=new Vector3(((RectTransform)template.transform).localPosition.x,bottom-((RectTransform)template.transform).rect.height-4f,rect.localPosition.z);
+            }
+            copy.GetComponent<MenuButton>().buttonTextString="Join Event Server";
+            var ui=copy.GetComponent<Button>();ui.onClick=new Button.ButtonClickedEvent();ui.onClick.AddListener(()=>Instance.Begin());
+            copy.SetActive(true);Object.Destroy(staging);
+        }
+        internal void Begin()
+        {
+            if(requested||!SemiFunc.IsMainMenu()||!enabledSetting.Value)return;
+            if(portSetting.Value<1||portSetting.Value>65533||string.IsNullOrWhiteSpace(hostSetting.Value)){status="Invalid native endpoint";return;}
+            var menu=Object.FindFirstObjectByType<MenuPageMain>();if(menu){foreach(var b in menu.GetComponentsInChildren<Button>(false))if(b.interactable){blockedButtons.Add(b);b.interactable=false;}foreach(var e in menu.GetComponentsInChildren<MenuSelectableElement>(false))if(e.interactable){blockedOptions.Add(e);e.interactable=false;}}
+            generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;deadline=Time.unscaledTime+20;
+            using(var hash=SHA256.Create())using(var stream=typeof(CabaretPlugin).Assembly.GetManifestResourceStream("StarlightCabaret.glb"))mapHash=BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
+            client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
+            previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
+            client.LoadBalancingPeer.DisconnectTimeout=30000;
+            keepAlive=gameObject.AddComponent<ConnectionHandler>();keepAlive.Client=client;keepAlive.KeepAliveInBackground=60000;keepAlive.StartFallbackSendAckThread();
+            var platform=PlatformManager.instance;
+            client.NickName=platform&&platform.IsInitialised()?platform.GetUsername():Environment.MachineName;
+            client.AuthValues=new AuthenticationValues();
+            client.AddressRewriter=(address,server)=>server==ServerConnection.NameServer?address:hostSetting.Value+address.Substring(address.LastIndexOf(':'));
+            var app=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
+            app.Server=hostSetting.Value;app.Port=portSetting.Value;app.UseNameServer=true;app.FixedRegion="europe";app.Protocol=ConnectionProtocol.Udp;app.AuthMode=AuthModeOption.Auth;app.EnableProtocolFallback=false;app.ProxyServer=null;
+            app.AppVersion=DataDirector.instance.PhotonVersionGet()+".native1";
+            status="Connecting to native server…";
+            if(!client.ConnectUsingSettings(app))Fail("Could not start native connection");
+        }
+        void Update()
+        {
+            client?.Service();
+            if(requested&&!active&&!choosing&&Time.unscaledTime>deadline){Fail("Native handshake timed out");return;}
+            if(!Active)return;
+            if(Time.unscaledTime-received>3){Fail("Native world state stopped arriving");return;}
+            if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
+            var pc=PlayerController.instance;
+            if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;}
+            bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible;
+            pendingJump|=accepting&&SemiFunc.InputDown(InputKey.Jump);
+            if(Time.unscaledTime>=nextInput)
+            {
+                nextInput=Time.unscaledTime+1f/30;
+                Vector2 movement=accepting?Vector2.ClampMagnitude(SemiFunc.InputMovement(),1):Vector2.zero;
+                float yaw=Camera.main?Camera.main.transform.eulerAngles.y:pc.transform.eulerAngles.y;
+                Vector3 move=Quaternion.Euler(0,yaw,0)*new Vector3(movement.x,0,movement.y);
+                Send(new JObject{{"op","input"},{"input",new JObject{{"seq",++inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",pendingJump}}}});pendingJump=false;
+            }
+            ApplyViews();
+        }
+        void ApplyViews()
+        {
+            if(!(state?["players"] is JArray players))return;
+            var live=new HashSet<int>();
+            foreach(JObject player in players)
+            {
+                int actor=(int)player["actor"];var pos=V(player["position"]);var velocity=V(player["velocity"]);
+                float elapsed=Mathf.Clamp(Time.unscaledTime-received,0,.12f);pos+=velocity*elapsed;
+                if(actor==client.LocalPlayer.ActorNumber)
+                {
+                    var pc=PlayerController.instance;Vector3 target=pos-bodyOffset;
+                    var current=pc.rb.position;var final=Vector3.Distance(current,target)>1.5f?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
+                    pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;
+                    PlayerAvatar.instance?.UpdateState(player["seat"].Type!=JTokenType.Null,false,false,false,pc.moving);
+                    if(PlayerAvatar.instance){var avatar=PlayerAvatar.instance;avatar.transform.position=final;var rb=avatar.GetComponent<Rigidbody>();if(rb){rb.isKinematic=true;rb.position=final;}}
+                }
+                else
+                {
+                    live.Add(actor);
+                    if(!guests.TryGetValue(actor,out var guest)){if(!PlayerAvatar.instance?.playerAvatarVisuals)continue;guest=NativeGuestView.Create(PlayerAvatar.instance.playerAvatarVisuals.gameObject);guests.Add(actor,guest);}
+                    guest.Set(pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],player["seat"].Type!=JTokenType.Null);
+                    guest.Costume((int?)player["costume"]??0);
+                }
+            }
+            foreach(int id in guests.Keys.Where(id=>!live.Contains(id)).ToArray()){Object.Destroy(guests[id].gameObject);guests.Remove(id);}
+        }
+        static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
+        internal static Transform FindGuest(int actor)=>Active&&Instance.guests.TryGetValue(actor,out var guest)?guest.transform:null;
+        internal static void Costume(int preset){if(Active)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","costume"},{"preset",preset}}}});}
+        void Send(JObject payload)
+        {
+            if(client?.InRoom!=true)return;
+            client.OpRaiseEvent(180,payload.ToString(Newtonsoft.Json.Formatting.None),new RaiseEventOptions{Receivers=ReceiverGroup.All},(string)payload["op"]=="input"?SendOptions.SendUnreliable:SendOptions.SendReliable);
+        }
+        internal static bool Change(Props values,Props expected)
+        {
+            if(!Active)return false;
+            if(values.Count==1)
+            {
+                foreach(var pair in values)
+                {
+                    if(pair.Key is string key&&key.StartsWith("StarlightCabaret.seat.")&&pair.Value is int owner&&int.TryParse(key.Substring("StarlightCabaret.seat.".Length),out int seat))
+                    {
+                        if(owner==CabaretNetwork.Actor){Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","sit"},{"seat",seat-1}}}});return true;}
+                        if(owner==0){Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","stand"}}}});return true;}
+                    }
+                }
+            }
+            // A native room never writes PUN properties. Send only one primary
+            // intent; derived timers/first-arrival values are set by Rust.
+            if(expected!=null)foreach(var pair in expected)if(pair.Key is string key&&values.ContainsKey(key))
+            {
+                if(key.StartsWith("StarlightCabaret.loop.seat")&&int.TryParse(key.Substring("StarlightCabaret.loop.seat".Length),out int berth))
+                {
+                    if(values[key] is int who&&(who==0||who==CabaretNetwork.Actor)){Instance.Send(new JObject{{"op","action"},{"value",who==0?new JObject{{"action","disembark"}}:new JObject{{"action","board"},{"berth",berth}}}});return true;}
+                    return false;
+                }
+                Instance.SendProperty(key,pair.Value,values[key]);return true;
+            }
+            if(values.Count==1)foreach(var pair in values)if(pair.Key is string key&&key=="StarlightCabaret.loop.direction"){Instance.SendProperty(key,null,pair.Value);return true;}
+            Instance.status="Unsupported native action";return false;
+        }
+        void SendProperty(string key,object expected,object value)=>Send(new JObject{{"op","action"},{"value",new JObject{{"action","property"},{"key",key},{"expected",expected==null?JValue.CreateNull():JToken.FromObject(expected)},{"value",JToken.FromObject(value)}}}});
+        void ApplyProperties()
+        {
+            var props=client.CurrentRoom.CustomProperties;
+            if(state["properties"] is JObject canonical)foreach(var pair in canonical)props[pair.Key]=pair.Value.Type==JTokenType.Array?pair.Value.Select(v=>(int)v).ToArray():pair.Value.Type==JTokenType.Boolean?(object)(bool)pair.Value:(int)pair.Value;
+            for(int i=0;i<30;i++)props["StarlightCabaret.seat."+(i+1)]=(int)state["seats"][i];
+            props["StarlightCabaret.post.lock"]=(int)state["stamp"];
+        }
+        IEnumerator Boot(int token)
+        {
+            protectSaves=true;oldSave=(string)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").GetValue(StatsManager.instance);
+            PhotonNetwork.Disconnect();float until=Time.unscaledTime+5;
+            while(PhotonNetwork.NetworkClientState!=ClientState.Disconnected&&PhotonNetwork.NetworkClientState!=ClientState.PeerCreated){if(token!=generation)yield break;if(Time.unscaledTime>until){Fail("Could not leave the previous PUN session");yield break;}yield return null;}
+            if(token!=generation)yield break;
+            GameManager.instance.SetConnectRandom(false);GameManager.instance.SetGameMode(0);GameManager.instance.localTest=true;
+            RunManager.instance.ResetProgress();StatsManager.instance.SaveFileCreate("NATIVE_VIEW",true);
+            CabaretLevel.Register(RunManager.instance);RunManager.instance.levelCurrent=RunManager.instance.levels.First(l=>l&&l.name=="Level - Starlight Cabaret");
+            viewing=true;status="Loading native Cabaret view…";SceneManager.LoadSceneAsync("Reload");
+        }
+        internal static bool LeaveRequested(){if(!Instance||!Instance.requested)return false;Instance.StartCoroutine(Instance.Leave(null));return true;}
+        void Fail(string error){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error));}
+        IEnumerator Leave(string error)
+        {
+            if(returning)yield break;returning=true;foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;choosing=false;rooms.Clear();
+            if(voice){voice.Close();voice=null;}
+            if(keepAlive){keepAlive.StopFallbackSendAckThread();keepAlive.Client=null;Object.Destroy(keepAlive);keepAlive=null;}
+            if(backgroundOwned){Application.runInBackground=previousBackground;backgroundOwned=false;}
+            if(client!=null){client.RemoveCallbackTarget(this);client.Disconnect();client.Service();client.LoadBalancingPeer.StopThread();client=null;}
+            foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();controlled=null;state=null;
+            if(StatsManager.instance&&oldSave!=null)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").SetValue(StatsManager.instance,oldSave);
+            yield return null;
+            if(RunManager.instance){GameManager.instance.SetGameMode(0);RunManager.instance.levelCurrent=RunManager.instance.levelMainMenu;if(error!=null)MenuManager.instance.PagePopUpScheduled("Native Event Server",Color.red,error,"OK",false);SceneManager.LoadSceneAsync("Reload");}
+        }
+        void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
+        void OnGUI(){if(!requested||!enabledSetting.Value)return;
+            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Event Server • choose a room");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){GUI.enabled=room.IsOpen&&room.PlayerCount<30;if(GUILayout.Button(room.Name+"   "+room.PlayerCount+"/30",GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("No open native rooms. The administrator controls admissions.");GUILayout.EndScrollView();if(GUILayout.Button("Back",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
+            GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"EVENT SERVER • "+(Active?client.CurrentRoom.PlayerCount+"/30 humans • ":"")+status);
+        }
+        public void OnConnected(){}
+        public void OnConnectedToMaster(){status="Loading native room list…";choosing=true;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");}
+        void JoinNativeRoom(string name){choosing=false;deadline=Time.unscaledTime+20;status="Joining native room…";if(!client.OpJoinRoom(new EnterRoomParams{RoomName=name,PlayerProperties=new Props{{(byte)255,client.NickName}}}))Fail("Could not request native room");}
+        public void OnJoinedLobby(){}
+        public void OnLeftLobby(){}
+        public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> stats){}
+        public void OnRoomListUpdate(List<RoomInfo> updates){foreach(var room in updates){if(room.RemovedFromList)rooms.Remove(room.Name);else if(room.CustomProperties["native_protocol"] is int p&&p==1)rooms[room.Name]=room;}if(choosing&&!string.IsNullOrWhiteSpace(roomSetting.Value)&&rooms.TryGetValue(roomSetting.Value,out var preferred)&&preferred.IsOpen)JoinNativeRoom(preferred.Name);}
+
+        public void OnJoinedRoom()
+        {
+            var p=client.CurrentRoom.CustomProperties;
+            if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
+            Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash}});
+        }
+        public void OnEvent(EventData data)
+        {
+            if(data.Sender!=0)return;
+            if(data.Code==183&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
+            if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
+            if(!(data.CustomData is string text)||text.Length>65536)return;
+            if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];}catch{}return;}
+            if(data.Code!=182)return;
+            try
+            {
+                var next=JObject.Parse(text);if((int)next["protocol"]!=1||(string)next["authority"]!="native_server"||(string)next["map"]["sha256"]!=mapHash)throw new InvalidOperationException("Invalid native snapshot");
+                ulong nextEpoch=(ulong)next["epoch"],tick=(ulong)next["tick"];
+                if(active&&nextEpoch!=epoch)throw new InvalidOperationException("Native world epoch changed; reconnect required");
+                if(active&&tick<lastFullTick)return;lastFullTick=tick;
+                if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat"})player[field]=current[field].DeepClone();}
+                if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
+                state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;received=Time.unscaledTime;ApplyProperties();status="Starlight Cabaret • server authority";
+                if(!active){active=true;StartCoroutine(Boot(generation));}
+            }
+            catch(Exception e){Fail(e.Message);}
+        }
+        void ApplyMotion(byte[] frame)
+        {
+            if(!active||frame.Length<37||BitConverter.ToUInt32(frame,0)!=0x3130434e)return;
+            ulong packetEpoch=BitConverter.ToUInt64(frame,4),tick=BitConverter.ToUInt64(frame,12);int count=frame[36];
+            if(packetEpoch!=epoch||tick<serverTick||count>30||frame.Length!=37+count*36)return;
+            // Validate every value before changing the live presentation state.
+            var updates=new List<JObject>();
+            for(int i=0,offset=37;i<count;i++,offset+=36)
+            {
+                int actor=BitConverter.ToInt32(frame,offset);float[] fields=new float[7];
+                for(int j=0;j<7;j++){fields[j]=BitConverter.ToSingle(frame,offset+4+j*4);if(float.IsNaN(fields[j])||float.IsInfinity(fields[j]))return;}
+                if(actor<=0)return;int seat=BitConverter.ToInt32(frame,offset+32);
+                updates.Add(new JObject{{"actor",actor},{"position",new JArray(fields[0],fields[1],fields[2])},{"velocity",new JArray(fields[3],fields[4],fields[5])},{"yaw",fields[6]},{"seat",seat<0?JValue.CreateNull():new JValue(seat)}});
+            }
+            foreach(var update in updates){var player=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)update["actor"]);if(player!=null)foreach(string field in new[]{"position","velocity","yaw","seat"})player[field]=update[field];}
+            client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
+            serverTick=tick;received=Time.unscaledTime;
+        }
+        public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail("Native transport disconnected: "+cause);}
+        public void OnJoinRoomFailed(short code,string error)=>Fail("Native join failed: "+error);
+        public void OnCreateRoomFailed(short code,string error)=>Fail(error);
+        public void OnJoinRandomFailed(short code,string error)=>Fail(error);
+        public void OnCreatedRoom()=>Fail("Unexpected client-created room");
+        public void OnLeftRoom(){}
+        public void OnFriendListUpdate(List<FriendInfo> friends){}
+        public void OnRegionListReceived(RegionHandler handler){}
+        public void OnCustomAuthenticationResponse(Dictionary<string,object> response){}
+        public void OnCustomAuthenticationFailed(string error)=>Fail(error);
+    }
+    internal sealed class NativeGuestView : MonoBehaviour
+    {
+        Vector3 target;Quaternion rotation;Animator[] animators;
+        internal static NativeGuestView Create(GameObject template)
+        {
+            var root=new GameObject("Native guest view");root.SetActive(false);
+            var visual=Object.Instantiate(template,root.transform,false);
+            foreach(var m in visual.GetComponentsInChildren<MonoBehaviour>(true))Object.DestroyImmediate(m);
+            foreach(var j in visual.GetComponentsInChildren<Joint>(true))Object.DestroyImmediate(j);
+            foreach(var c in visual.GetComponentsInChildren<Collider>(true))Object.DestroyImmediate(c);
+            foreach(var r in visual.GetComponentsInChildren<Rigidbody>(true))Object.DestroyImmediate(r);
+            foreach(var r in visual.GetComponentsInChildren<Renderer>(true)){r.enabled=true;r.forceRenderingOff=false;r.gameObject.layer=0;}
+            foreach(var t in visual.GetComponentsInChildren<Transform>(true))if(t.name.StartsWith("Christmas wardrobe • ")){t.gameObject.SetActive(false);Object.Destroy(t.gameObject);}
+            var view=root.AddComponent<NativeGuestView>();view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
+            visual.SetActive(true);root.SetActive(true);return view;
+        }
+        Transform rig;int preset=-1;GameObject[] outfit=Array.Empty<GameObject>();
+        internal void Costume(int selected){selected=ChristmasWardrobe.GuestPreset(selected);if(selected==preset)return;foreach(var part in outfit)if(part){part.SetActive(false);Object.Destroy(part);}outfit=Array.Empty<GameObject>();preset=selected;if(selected>0)outfit=CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected,rig)??Array.Empty<GameObject>();}
+        internal void Set(Vector3 pos,float yaw,Vector3 velocity,string name,bool seated)
+        {
+            gameObject.name="Native guest • "+name;target=pos;rotation=Quaternion.Euler(0,yaw,0);
+            foreach(var a in animators){a.SetBool("Moving",velocity.sqrMagnitude>.02f);a.SetBool("Crouching",seated);}
+            if(Vector3.Distance(transform.position,target)>2)transform.SetPositionAndRotation(target,rotation);
+        }
+        void LateUpdate(){transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
+    }
+    [HarmonyPatch]
+    internal static class NativeGameHooks
+    {
+        [HarmonyPatch(typeof(MenuPageMain),"Start"),HarmonyPostfix]static void Menu(MenuPageMain __instance)=>NativeCabaretClient.AddButton(__instance);
+        [HarmonyPatch(typeof(PlayerController),"FixedUpdate"),HarmonyPrefix]static bool LocalPhysics()=>!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
+        [HarmonyPatch(typeof(PlayerController),"Update"),HarmonyPostfix]
+        static void LocalView(PlayerController __instance){if(NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&__instance.rb)__instance.Kinematic(.2f);}
+        [HarmonyPatch(typeof(PlayerTumble),nameof(PlayerTumble.TumbleRequest)),HarmonyPrefix]static bool NativeTumble()=>!NativeCabaretClient.Viewing;
+        [HarmonyPatch(typeof(PlayerHealth),nameof(PlayerHealth.Hurt)),HarmonyPrefix]static bool NativeHurt()=>!NativeCabaretClient.Viewing;
+        [HarmonyPatch(typeof(PlayerHealth),nameof(PlayerHealth.Death)),HarmonyPrefix]static bool NativeDeath()=>!NativeCabaretClient.Viewing;
+        [HarmonyPatch(typeof(PlayerAvatar),nameof(PlayerAvatar.PlayerDeath)),HarmonyPrefix]static bool NativeAvatarDeath()=>!NativeCabaretClient.Viewing;
+        [HarmonyPatch(typeof(StatsManager),nameof(StatsManager.SaveGame)),HarmonyPrefix]static bool Save()=>!NativeCabaretClient.ProtectSaves;
+        [HarmonyPatch(typeof(RunManager),nameof(RunManager.LeaveToMainMenu)),HarmonyPrefix]
+        static bool Leave(ref IEnumerator __result){if(!NativeCabaretClient.LeaveRequested())return true;__result=Empty();return false;}
+        static IEnumerator Empty(){yield break;}
+        [HarmonyPatch(typeof(CabaretLevel),"get_Host"),HarmonyPrefix]static bool Host(ref bool __result){if(!NativeCabaretClient.Active)return true;__result=false;return false;}
+        [HarmonyPatch(typeof(Room),nameof(Room.SetCustomProperties)),HarmonyPrefix]static bool Properties(Room __instance,Props __0,Props __1,ref bool __result){if(!NativeCabaretClient.Active||!ReferenceEquals(__instance,NativeCabaretClient.Client.CurrentRoom))return true;__result=NativeCabaretClient.Change(__0,__1);return false;}
+    }
+}

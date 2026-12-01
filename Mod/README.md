@@ -4,11 +4,11 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.3.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.4.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
-Choose **Join Event Server** in the main menu to join the first open, visible lobby with space on `repo.redos7.uk:27000`. The game checks the server from the main menu and shows an error there if the server is unreachable or has no available lobby.
+Choose **Join Event Server** in the main menu and select an open room on `repo.redos7.uk:27000`. The normal 2.4.0 package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
-Launch modded R.E.P.O. In a playable lobby, the **host presses F5** to load Starlight Cabaret for the entire group. The event uses the game’s level transition, spawning, room volumes and handheld map. It is available on demand and normal missions retain their ordinary rotation. The host can press **F5** again, or use **E** at the brass-star door in the cloakroom, to bring everyone back to the lobby. Visiting again starts a fresh event. Lobby capacity comes from the group’s game configuration.
+F5 host visits remain available in ordinary offline/player-hosted games, separate from the native Event Server. The native social server is not a full REPO campaign rewrite: enemies, ragdoll and generic object/friend grabbing are not supported there.
 
 The cabaret disables distance fog and the dust particles that follow the local player, including while spectating.
 
@@ -32,7 +32,7 @@ Go through the east opening in the snowy courtyard fence. The green platform can
 
 From Cabaret, the first leg follows the station road to Frost Halt. The train pauses there for four seconds and then takes the long return through the cedar cutting, over Glasswater trestle and around the northern birch grove. The return passes through a lantern-lit timber snow shed, a blue-ice arcade and a crossing where three suspended bells swing and sound as the train passes. The locomotive and carriage follow the bends separately.
 
-The room host drives one rail-guided rigidbody with longitudinal traction and braking. The train body, benches and buffers have physical collision. A whistle sounds on departure and the rolling steam and rail recording changes pitch and volume with speed. Eight spoked wheels and two coupling rods follow distance traveled. Steam rises from the chimney under power, and the coach carries lit lanterns.
+On the native Event Server, Rust controls the rail-guided train; in ordinary hosted games the room host drives one rigidbody with longitudinal traction and braking. The train body, benches and buffers have physical collision. A whistle sounds on departure and the rolling steam and rail recording changes pitch and volume with speed. Eight spoked wheels and two coupling rods follow distance traveled. Steam rises from the chimney under power, and the coach carries lit lanterns.
 
 ## The Winterglass Line
 

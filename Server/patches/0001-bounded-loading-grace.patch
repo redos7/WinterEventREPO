@@ -1,0 +1,27 @@
+diff --git a/include/luxon/enet_peer.hpp b/include/luxon/enet_peer.hpp
+index 2096f32..df1348c 100644
+--- a/include/luxon/enet_peer.hpp
++++ b/include/luxon/enet_peer.hpp
+@@ -219,6 +219,22 @@ public:
+     );
+     ~EnetPeer();
+ 
++    // Host-controlled, bounded grace for game-scene loading. Increasing this
++    // once extends outstanding reliable deadlines by the same delta; repeated
++    // calls do not keep a dead transport alive indefinitely. No layout change.
++    void set_disconnect_grace(int timeout_ms, uint8_t max_resends) {
++        if (timeout_ms < 5000) timeout_ms = 5000;
++        if (timeout_ms > 60000) timeout_ms = 60000;
++        const int extra = timeout_ms - cfg_.disconnect_timeout_ms;
++        if (extra > 0) {
++            for (auto& command : sent_reliable_)
++                if (command.timeout_time != 0) command.timeout_time += extra;
++            cfg_.disconnect_timeout_ms = timeout_ms;
++        }
++        if (max_resends > 16) max_resends = 16;
++        if (max_resends > cfg_.max_resends) cfg_.max_resends = max_resends;
++    }
++
+     // Client mode
+     bool use(UdpSocket& sock);
+     bool connect(UdpSocket& sock, const std::string& host, uint16_t port);

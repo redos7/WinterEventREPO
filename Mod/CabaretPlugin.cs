@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.3.1")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.4.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -28,7 +28,7 @@ namespace StarlightCabaret
         internal ChristmasWardrobe Wardrobe;
         internal bool Seated(PlayerAvatar avatar)
         {
-            int id=Online && avatar.photonView && avatar.photonView.Owner!=null?avatar.photonView.Owner.ActorNumber:1;
+            int id=NativeCabaretClient.Active&&avatar==PlayerAvatar.instance?CabaretNetwork.Actor:Online && avatar.photonView && avatar.photonView.Owner!=null?avatar.photonView.Owner.ActorNumber:1;
             return chairs!=null && chairs.OccupiedBy(id) || train!=null && train.OccupiedBy(id);
         }
         bool inside, failed;
@@ -44,8 +44,8 @@ namespace StarlightCabaret
         float toastStart=-1f, toastResultUntil;
         string toastResult="";
         readonly AudioClip[] notes=new AudioClip[4];
-        bool Online => PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode;
-        int Actor => Online ? PhotonNetwork.LocalPlayer.ActorNumber : 1;
+        bool Online => CabaretNetwork.Online;
+        int Actor => Online ? CabaretNetwork.Actor : 1;
         void Awake()
         {
             visit=Config.Bind("Controls","Visit or return",KeyCode.F5,"Host control. Load the event from the lobby or return the group to the lobby.");
@@ -63,14 +63,14 @@ namespace StarlightCabaret
                 interactMigrated.Value=true;
             }
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
-            Active=this;patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
+            Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));
             patches.PatchAll(typeof(ChristmasWardrobe));
             CabaretLevel.Register(RunManager.instance);
             CreateChimes();
             SceneManager.activeSceneChanged+=SceneChanged;
-            Logger.LogInfo("Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
+            Logger.LogInfo(NativeCabaretClient.Enabled?"Starlight Cabaret ready. Use Join Event Server for the native server.":"Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
         }
         void SceneChanged(Scene oldScene,Scene newScene)
         {
@@ -142,6 +142,7 @@ namespace StarlightCabaret
         }
         void Travel(Vector3 to,Quaternion rotation)
         {
+            if(NativeCabaretClient.Active)return; // View logic cannot teleport an authoritative body.
             var pc=PlayerController.instance;
             var avatar=PlayerAvatar.instance;
             foreach(var body in new[]{pc.rb,avatar.GetComponent<Rigidbody>()})
@@ -156,8 +157,8 @@ namespace StarlightCabaret
         }
         internal void BeginVisit()
         {
-            if(!Online || !PhotonNetwork.IsMasterClient)return;
-            var room=PhotonNetwork.CurrentRoom;
+            if(NativeCabaretClient.Active || !Online || !PhotonNetwork.IsMasterClient)return;
+            var room=CabaretNetwork.Room;
             var defaults=new Properties();
             foreach(var entry in room.CustomProperties)
             {
@@ -171,9 +172,9 @@ namespace StarlightCabaret
         }
         void EnsureNetworkDefaults()
         {
-            if(!Online || !PhotonNetwork.IsMasterClient || Time.unscaledTime<nextDefaults)return;
+            if(NativeCabaretClient.Active || !Online || !PhotonNetwork.IsMasterClient || Time.unscaledTime<nextDefaults)return;
             nextDefaults=Time.unscaledTime+1;
-            var room=PhotonNetwork.CurrentRoom;var p=new Properties();
+            var room=CabaretNetwork.Room;var p=new Properties();
             for(int i=0;i<4;i++)
             {
                 string k=Prefix+"gift"+i;
@@ -191,17 +192,17 @@ namespace StarlightCabaret
             if(p.Count>0)room.SetCustomProperties(p);
         }
         float nextDefaults;
-        int ReadGift(int i) => Online ? (PhotonNetwork.CurrentRoom.CustomProperties[Prefix+"gift"+i] as int? ?? 0) : soloGifts[i];
+        int ReadGift(int i) => Online ? (CabaretNetwork.Room.CustomProperties[Prefix+"gift"+i] as int? ?? 0) : soloGifts[i];
         void WriteGift(int i,int expected,int value)
         {
-            if(Online)PhotonNetwork.CurrentRoom.SetCustomProperties(new Properties{{Prefix+"gift"+i,value}},new Properties{{Prefix+"gift"+i,expected}});
+            if(Online)CabaretNetwork.Room.SetCustomProperties(new Properties{{Prefix+"gift"+i,value}},new Properties{{Prefix+"gift"+i,expected}});
             else if(soloGifts[i]==expected)soloGifts[i]=value;
         }
-        bool Show => Online ? (PhotonNetwork.CurrentRoom.CustomProperties[Prefix+"light"] as bool? ?? true) : soloShow;
+        bool Show => Online ? (CabaretNetwork.Room.CustomProperties[Prefix+"light"] as bool? ?? true) : soloShow;
         void Cue()
         {
             bool prev=Show;
-            if(Online)PhotonNetwork.CurrentRoom.SetCustomProperties(new Properties{{Prefix+"light",!prev}},new Properties{{Prefix+"light",prev}});
+            if(Online)CabaretNetwork.Room.SetCustomProperties(new Properties{{Prefix+"light",!prev}},new Properties{{Prefix+"light",prev}});
             else soloShow=!prev;
         }
         void ArrangeGift(int i,int state)
@@ -215,9 +216,10 @@ namespace StarlightCabaret
             }
             if(state<0)
             {
+                if(NativeCabaretClient.Active&&-state!=Actor){var guest=NativeCabaretClient.FindGuest(-state);if(guest){g.position=guest.position+guest.forward*.65f+guest.right*.20f+Vector3.up*.22f;g.rotation=guest.rotation;return;}}
                 PlayerAvatar owner=null;
                 if(-state==Actor)owner=PlayerAvatar.instance;
-                else if(Online && PhotonNetwork.CurrentRoom.Players.TryGetValue(-state,out var user))owner=SemiFunc.PlayerAvatarGetFromPhotonPlayer(user);
+                else if(Online && CabaretNetwork.Room.Players.TryGetValue(-state,out var user))owner=SemiFunc.PlayerAvatarGetFromPhotonPlayer(user);
                 if(owner){var t=owner.transform;g.position=t.position+t.forward*.65f+t.right*.20f+Vector3.up*.22f;g.rotation=t.rotation;return;}
             }
             g.localPosition=giftHomes[i];
@@ -242,10 +244,10 @@ namespace StarlightCabaret
                 notes[n].SetData(pcm,0);
             }
         }
-        int Festival => Online ? (PhotonNetwork.CurrentRoom.CustomProperties[Prefix+"festival"] as int? ?? 0) : soloFestival;
+        int Festival => Online ? (CabaretNetwork.Room.CustomProperties[Prefix+"festival"] as int? ?? 0) : soloFestival;
         void ChangeFestival(int from,int to)
         {
-            if(Online)PhotonNetwork.CurrentRoom.SetCustomProperties(new Properties{{Prefix+"festival",to}},new Properties{{Prefix+"festival",from}});
+            if(Online)CabaretNetwork.Room.SetCustomProperties(new Properties{{Prefix+"festival",to}},new Properties{{Prefix+"festival",from}});
             else if(soloFestival==from)soloFestival=to;
         }
         void ShowFestival(int state)
@@ -393,7 +395,7 @@ namespace StarlightCabaret
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint;return;}
             if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}
-            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+"   Return the group to the lobby":"The host can return the group to the lobby";if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
+            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+"   Return the group to the lobby":(NativeCabaretClient.Active?"World controlled from the server panel":"The host can return the group to the lobby");if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?"   Dim the stage":"   Light the stage");if(pressed)Cue();return;}
             if(ToastMarshmallow(pos,input))return;
             if(UseFestival(pos,pressed,festival))return;
