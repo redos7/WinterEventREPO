@@ -1,0 +1,15 @@
+{
+    "asset": "068bf730ff47144e5863b226ff1e8514",
+    "fileName": "01a2313b-241a-73e8-8f07-fd548635d0cb.wav",
+    "prompt": "Single antique narrow-gauge Christmas steam train departure whistle. One short breath into one clear, sustained, warm three-note steam chord, then a natural taper into silence. Close field Foley, no bell, machinery, people or music.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 5.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}

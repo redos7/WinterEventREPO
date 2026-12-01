@@ -1,0 +1,15 @@
+{
+    "asset": "068bf730ff47144e5863b226ff1e8514",
+    "fileName": "01a2313a-f6a3-7512-b094-dfd84ea7a545.wav",
+    "prompt": "Small sheltered wood fire in a winter lodge. Steady cosy soft flame, irregular close twig crackles, sparse short pops. Even level, continuous seamless ambience. No people, music, wind or huge roaring flames.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 5.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}
