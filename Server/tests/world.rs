@@ -186,3 +186,22 @@ fn christmas_wardrobe_is_bounded_per_real_human() {
     r.join(3, "later".into()).unwrap();
     assert_eq!(r.snapshot()["players"][1]["costume"], 0);
 }
+
+#[test]
+fn expression_state_is_bounded_owned_and_visible_to_late_joiners() {
+    use red_native_world::world::Action;
+    let mut r=room();r.join(1,"first".into()).unwrap();
+    let mut weights=[0u8;32];weights[3]=100;
+    let rev=r.revision;r.action(1,Action::Expression{weights}).unwrap();
+    assert!(r.revision>rev);let rev=r.revision;
+    r.action(1,Action::Expression{weights}).unwrap();assert_eq!(r.revision,rev);
+    r.join(2,"late".into()).unwrap();
+    assert_eq!(r.snapshot()["players"][0]["expressions"][3],100);
+    assert_eq!(r.snapshot()["players"][1]["expressions"][3],0);
+    weights[3]=101;assert_eq!(r.action(1,Action::Expression{weights}).unwrap_err(),"invalid_expression");
+    assert_eq!(r.snapshot()["players"][0]["expressions"][3],100);
+    assert!(r.action(99,Action::Expression{weights:[0;32]}).is_err());
+    r.action(1,Action::Expression{weights:[0;32]}).unwrap();assert_eq!(r.snapshot()["players"][0]["expressions"][3],0);
+    r.leave(1).unwrap();r.join(3,"replacement".into()).unwrap();assert_eq!(r.snapshot()["players"][1]["expressions"][3],0);
+    assert!(serde_json::from_value::<Action>(serde_json::json!({"action":"expression","weights":[100]})).is_err());
+}

@@ -146,6 +146,7 @@ namespace StarlightCabaret
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
                 Send(new JObject{{"op","input"},{"input",command}});pendingJump=false;
             }
+            NativeExpressionSync.Tick();
             ApplyViews();
         }
         void ApplyViews()
@@ -185,6 +186,7 @@ namespace StarlightCabaret
                     }
                     guest.Set(pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null);
                     guest.Costume((int?)player["costume"]??0);
+                    guest.Expression(player["expressions"] as JArray);
                 }
             }
             foreach(int id in guests.Keys.Where(id=>!live.Contains(id)).ToArray()){if(guests[id])Object.Destroy(guests[id].gameObject);guests.Remove(id);}
@@ -192,6 +194,8 @@ namespace StarlightCabaret
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         internal static Transform FindGuest(int actor)=>Active&&Instance.guests.TryGetValue(actor,out var guest)&&guest&&guest.Valid?guest.transform:null;
         internal static void Costume(int preset){if(Active)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","costume"},{"preset",preset}}}});}
+        internal static bool SupportsExpressions=>Active&&Instance.state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==Client.LocalPlayer.ActorNumber)?["expressions"] is JArray;
+        internal static void Expressions(byte[] weights){if(SupportsExpressions)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","expression"},{"weights",new JArray(weights.Select(x=>(int)x))}}}});}
         void Send(JObject payload)
         {
             if(client?.InRoom!=true)return;
@@ -351,7 +355,8 @@ namespace StarlightCabaret
     }
     internal sealed class NativeGuestView : MonoBehaviour
     {
-        Vector3 target;Quaternion rotation;Animator[] animators;Transform talkHead;float talkAngle=45,talkLevel,talkUntil;
+        Vector3 target;Quaternion rotation;Animator[] animators;Transform talkHead;float talkAngle=45,talkLevel,talkUntil;NativeGuestExpression expression;
+        internal void Expression(JArray weights){expression?.Set(weights);}
         internal bool Valid=>this&&rig;
         internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
         internal static NativeGuestView Create(GameObject template)
@@ -359,13 +364,14 @@ namespace StarlightCabaret
             var root=new GameObject("Native guest view");root.SetActive(false);
             var visual=Object.Instantiate(template,root.transform,false);
             var talk=visual.GetComponent<PlayerAvatarTalkAnimation>();var mouth=talk&&talk.objectToRotate?talk.objectToRotate.transform:null;float angle=talk?talk.rotationMaxAngle:45;
+            var face=NativeGuestExpression.Capture(visual.GetComponent<PlayerExpression>());
             foreach(var m in visual.GetComponentsInChildren<MonoBehaviour>(true))Object.DestroyImmediate(m);
             foreach(var j in visual.GetComponentsInChildren<Joint>(true))Object.DestroyImmediate(j);
             foreach(var c in visual.GetComponentsInChildren<Collider>(true))Object.DestroyImmediate(c);
             foreach(var r in visual.GetComponentsInChildren<Rigidbody>(true))Object.DestroyImmediate(r);
-            foreach(var r in visual.GetComponentsInChildren<Renderer>(true)){r.enabled=true;r.forceRenderingOff=false;r.gameObject.layer=0;}
+            foreach(var r in visual.GetComponentsInChildren<Renderer>(true)){r.enabled=true;r.forceRenderingOff=false;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;r.gameObject.layer=0;}
             foreach(var t in visual.GetComponentsInChildren<Transform>(true))if(t.name.StartsWith("Christmas wardrobe • ")){t.gameObject.SetActive(false);Object.Destroy(t.gameObject);}
-            var view=root.AddComponent<NativeGuestView>();view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
+            var view=root.AddComponent<NativeGuestView>();view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
             visual.SetActive(true);root.SetActive(true);return view;
         }
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
@@ -376,7 +382,7 @@ namespace StarlightCabaret
             foreach(var a in animators){if(!a)continue;a.SetBool("Moving",velocity.sqrMagnitude>.02f);a.SetBool("Crouching",seated);}
             if(Vector3.Distance(transform.position,target)>2)transform.SetPositionAndRotation(target,rotation);
         }
-        void LateUpdate(){if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
+        void LateUpdate(){expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
     }
     [HarmonyPatch]
     internal static class NativeGameHooks
