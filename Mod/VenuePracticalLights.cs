@@ -99,9 +99,9 @@ namespace StarlightCabaret
                 bool tree=banks[i].name.StartsWith("Tree lamp ");
                 float phase=tree?(banks[i].name[banks[i].name.Length-1]-'0')*Mathf.PI/4:i*1.54f;
                 float band=Chase(t,phase);
-                float pulse=tree?.24f+1.75f*band*band+.16f*Chase(t*.61f,-phase*2):.89f+.19f*Mathf.Sin(t*.90f-phase);
+                float pulse=tree?.24f+1.75f*band*band+.16f*Chase(t*.61f,-phase*2):.10f+2.90f*Mathf.Pow(Chase(t*1.60f,phase),2);
                 if(banks[i].HasProperty("_EmissionColor"))banks[i].SetColor("_EmissionColor",emissions[i]*pulse);
-                banks[i].color=Color.Lerp(tints[i]*.53f,tints[i],Mathf.Clamp01(pulse*.80f));
+                banks[i].color=Color.Lerp(tints[i]*.16f,tints[i]*1.7f,Mathf.Clamp01(pulse*.8f));
             }
             for(int i=0;i<pools.Length;i++)
                 pools[i].intensity=intensities[i]*(pools[i].name.StartsWith("Tree bough ")? .42f+1.08f*Chase(t,i*2.1f):1+.16f*Flutter(t,i+23));
