@@ -158,7 +158,7 @@ impl Map {
         Vector::from_array(p) + Vector::from_array(self.origin)
     }
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
     pub seq: u32,
@@ -166,6 +166,10 @@ pub struct Input {
     pub yaw: f32,
     #[serde(default)]
     pub jump: bool,
+    #[serde(default)]
+    pub crouch: bool,
+    #[serde(default)]
+    pub sprint: bool,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
@@ -206,6 +210,8 @@ struct Player {
     body: RigidBodyHandle,
     collider: ColliderHandle,
     last_seq: u32,
+    applied_seq: u32,
+    crouched: bool,
     input: Option<Input>,
     input_tick: u64,
     seat: Option<usize>,
@@ -362,6 +368,8 @@ impl Room {
                 body,
                 collider,
                 last_seq: 0,
+                applied_seq: 0,
+                crouched: false,
                 input: None,
                 input_tick: self.tick,
                 seat: None,
@@ -567,6 +575,52 @@ impl Room {
                 track.frame(s),
             ));
         }
+        // Change the authoritative capsule without moving the player's feet.
+        // Expanding under a ceiling is forbidden; client posture cannot override this.
+        let posture: Vec<_> = self
+            .players
+            .iter()
+            .map(|(actor, p)| {
+                (
+                    *actor,
+                    p.input.as_ref().is_some_and(|i| i.crouch),
+                    p.crouched,
+                    p.body,
+                    p.collider,
+                    p.seat.is_some() || self.activities.berths.contains(actor),
+                )
+            })
+            .collect();
+        for (_actor, wanted, current, body, collider, seated) in posture {
+            if seated || wanted == current {
+                continue;
+            }
+            let target = self.physics.bodies[body].translation()
+                + Vector::Y * if wanted { -0.35 } else { 0.35 };
+            let shape = SharedShape::capsule_y(if wanted { 0.20 } else { 0.55 }, 0.30);
+            // Only the newly occupied head/upper-body volume is tested.
+            // The full standing capsule would report its existing floor contact.
+            let head = SharedShape::capsule_y(0.20, 0.30);
+            if !wanted
+                && self
+                    .physics
+                    .intersect_shape(
+                        Pose::from_translation(
+                            self.physics.bodies[body].translation() + Vector::Y * 0.70,
+                        ),
+                        head.as_ref(),
+                        QueryFilter::default().exclude_collider(collider),
+                    )
+                    .next()
+                    .is_some()
+            {
+                continue;
+            }
+            self.physics.colliders[collider].set_shape(shape);
+            self.physics.bodies[body].set_translation(target, true);
+            self.players.get_mut(&_actor).unwrap().crouched = wanted;
+            self.revision += 1;
+        }
         for (actor, p) in self.players.iter_mut() {
             if let Some(berth) = self.activities.berths.iter().position(|a| a == actor) {
                 let (pos, _) = self.activities.rider(&self.map, berth);
@@ -585,15 +639,22 @@ impl Room {
                 [0., 0.]
             };
             let mut velocity = self.physics.bodies[p.body].linvel();
-            velocity.x = direction[0] * 3.;
-            velocity.z = direction[1] * 3.;
+            let speed = if p.crouched {
+                1.0
+            } else if fresh && p.input.as_ref().is_some_and(|i| i.sprint) {
+                5.0
+            } else {
+                3.0
+            };
+            velocity.x = direction[0] * speed;
+            velocity.z = direction[1] * speed;
             if fresh && p.input.as_ref().is_some_and(|i| i.jump) {
                 let origin = self.physics.bodies[p.body].translation();
                 if self
                     .physics
                     .cast_ray(
                         &Ray::new(origin, Vector::NEG_Y),
-                        0.95,
+                        if p.crouched { 0.60 } else { 0.95 },
                         true,
                         QueryFilter::default().exclude_collider(p.collider),
                     )
@@ -607,6 +668,7 @@ impl Room {
         }
         self.physics.step();
         for p in self.players.values_mut() {
+            p.applied_seq = p.last_seq;
             let rb = &mut self.physics.bodies[p.body];
             let mut pos = rb.translation();
             let origin = self.map.origin;
@@ -629,7 +691,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.last_seq,"seat":p.seat})).collect::<Vec<_>>(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -678,5 +740,113 @@ mod terrain_regression {
                 mesh.name
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod posture_regression {
+    use super::*;
+    fn room() -> Room {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("posture".into(), map, 1).unwrap();
+        r.open = true;
+        r.join(1, "human".into()).unwrap();
+        for _ in 0..45 {
+            r.step();
+        }
+        r
+    }
+    #[test]
+    fn crouch_preserves_feet_and_stand_is_possible() {
+        let mut r = room();
+        let before = r.physics.bodies[r.players[&1].body].translation().y - 0.85;
+        r.input(
+            1,
+            Input {
+                seq: 1,
+                crouch: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        r.step();
+        assert_eq!(r.snapshot()["players"][0]["crouched"], true);
+        let feet = r.physics.bodies[r.players[&1].body].translation().y - 0.50;
+        assert!((feet - before).abs() < 0.08);
+        r.input(
+            1,
+            Input {
+                seq: 2,
+                crouch: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        r.step();
+        assert_eq!(r.snapshot()["players"][0]["crouched"], false);
+    }
+    #[test]
+    fn cannot_expand_capsule_through_low_ceiling() {
+        let mut r = room();
+        r.input(
+            1,
+            Input {
+                seq: 1,
+                crouch: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        r.step();
+        let pos = r.physics.bodies[r.players[&1].body].translation();
+        r.physics.colliders.insert(
+            ColliderBuilder::cuboid(2., 0.1, 2.)
+                .translation(pos + Vector::Y * 0.9)
+                .build(),
+        );
+        r.step(); // Publish the inserted ceiling into Rapier broad phase.
+        r.input(
+            1,
+            Input {
+                seq: 2,
+                crouch: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        r.step();
+        assert_eq!(r.snapshot()["players"][0]["crouched"], true);
+    }
+    #[test]
+    fn ack_refers_to_applied_input_and_sprint_is_server_bounded() {
+        let mut r = room();
+        r.input(
+            1,
+            Input {
+                seq: 1,
+                direction: [1., 0.],
+                sprint: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(r.snapshot()["players"][0]["ack"], 0);
+        r.step();
+        assert_eq!(r.snapshot()["players"][0]["ack"], 1);
+        let speed = r.snapshot()["players"][0]["velocity"][0].as_f64().unwrap();
+        assert!(speed > 4.5 && speed <= 5.01);
+        r.input(
+            1,
+            Input {
+                seq: 2,
+                direction: [1., 0.],
+                crouch: true,
+                sprint: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        r.step();
+        assert!(r.snapshot()["players"][0]["velocity"][0].as_f64().unwrap() <= 1.01);
     }
 }

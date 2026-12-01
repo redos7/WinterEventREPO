@@ -18,7 +18,8 @@ namespace StarlightCabaret
         readonly Dictionary<Speaker,int> speakers=new Dictionary<Speaker,int>();
         static readonly AccessTools.FieldRef<DataDirector,bool> Muted=AccessTools.FieldRefAccess<DataDirector,bool>("toggleMute");
         static readonly AccessTools.FieldRef<SessionManager,string> Device=AccessTools.FieldRefAccess<SessionManager,string>("micDeviceCurrent");
-        string selectedDevice;
+        string selectedDevice;float nextDeviceCheck;
+        internal string CaptureStatus=>!Client.InRoom?"Voice connecting":!recorder?"Microphone unavailable":recorder.IsCurrentlyTransmitting?"Speaking":recorder.TransmitEnabled?"Microphone ready":"Microphone muted";
         internal static NativeCabaretVoice Connect(GameObject owner,string host,int namePort,string room,string ticket)
         {
             var go=new GameObject("Native Cabaret voice");
@@ -28,12 +29,6 @@ namespace StarlightCabaret
             voice.Client.LoadBalancingPeer.DisconnectTimeout=30000;
             var settings=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
             settings.Server=host;settings.Port=namePort+1;settings.UseNameServer=false;settings.AppVersion=DataDirector.instance.PhotonVersionGet()+".native1";settings.Protocol=ExitGames.Client.Photon.ConnectionProtocol.Udp;settings.AuthMode=AuthModeOption.Auth;settings.EnableProtocolFallback=false;settings.ProxyServer=null;
-            // The private null-graphics probe never opens a microphone.
-            if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0)
-            {
-                voice.recorder=go.AddComponent<Recorder>();voice.recorder.RecordWhenJoined=true;voice.recorder.VoiceDetection=true;voice.recorder.VoiceDetectionThreshold=.01f;voice.recorder.TransmitEnabled=false;voice.recorder.SourceType=Recorder.InputSourceType.Microphone;voice.recorder.StopRecordingWhenPaused=false;
-                voice.PrimaryRecorder=voice.recorder;voice.AddRecorder(voice.recorder);
-            }
             if(!voice.ConnectUsingSettings(settings))Debug.LogWarning("[Native Cabaret] Voice connection could not start");
             return voice;
         }
@@ -45,13 +40,13 @@ namespace StarlightCabaret
         }
         protected override Speaker InstantiateSpeakerForRemoteVoice(int playerId,byte voiceId,object data)
         {
-            if(Client.CurrentRoom==null||!Client.CurrentRoom.Players.TryGetValue(playerId,out var player)||!(player.CustomProperties["native_game_actor"] is int actor)||!NativeCabaretClient.Client.CurrentRoom.Players.ContainsKey(actor))return null;
-            var go=new GameObject("Native voice • "+actor);go.transform.SetParent(transform,false);
-            var source=go.AddComponent<AudioSource>();source.spatialBlend=1;source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=1.5f;source.maxDistance=28;source.dopplerLevel=0;source.playOnAwake=false;
+            if(Client.CurrentRoom==null)return null;
+            var go=new GameObject("Native voice • "+playerId);go.transform.SetParent(transform,false);
+            var source=go.AddComponent<AudioSource>();source.mute=true;source.spatialBlend=1;source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=1.5f;source.maxDistance=28;source.dopplerLevel=0;source.playOnAwake=false;
             var template=Resources.FindObjectsOfTypeAll<PlayerVoiceChat>().FirstOrDefault(v=>v&&v.mixerMicrophoneSound);
             if(template)source.outputAudioMixerGroup=template.mixerMicrophoneSound;
             if(data is Props metadata&&metadata["volume"] is int gain)source.volume=Mathf.Clamp01(gain*.01f);
-            var speaker=go.AddComponent<Speaker>();speakers[speaker]=actor;
+            var speaker=go.AddComponent<Speaker>();speakers[speaker]=playerId;
             speaker.OnRemoteVoiceRemoveAction+=s=>{speakers.Remove(s);if(s)Destroy(s.gameObject);};return speaker;
         }
         protected override void Update()
@@ -60,17 +55,23 @@ namespace StarlightCabaret
             foreach(var entry in speakers.ToArray())
             {
                 if(!entry.Key){speakers.Remove(entry.Key);continue;}
-                var view=NativeCabaretClient.FindGuest(entry.Value);var source=entry.Key.GetComponent<AudioSource>();
+                int actor=0;if(Client.CurrentRoom!=null&&Client.CurrentRoom.Players.TryGetValue(entry.Value,out var peer)&&peer.CustomProperties["native_game_actor"] is int bound&&NativeCabaretClient.Client.CurrentRoom.Players.ContainsKey(bound))actor=bound;
+                var view=NativeCabaretClient.FindGuest(actor);var source=entry.Key.GetComponent<AudioSource>();
                 source.mute=!view||!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
                 if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;
             }
+            if(!recorder&&Time.unscaledTime>=nextDeviceCheck){nextDeviceCheck=Time.unscaledTime+2;
+                if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0){
+                    recorder=gameObject.AddComponent<Recorder>();recorder.RecordWhenJoined=true;recorder.VoiceDetection=true;recorder.VoiceDetectionThreshold=.005f;recorder.TransmitEnabled=false;recorder.SamplingRate=POpusCodec.Enums.SamplingRate.Sampling48000;recorder.SourceType=Recorder.InputSourceType.Microphone;recorder.MicrophoneType=Recorder.MicType.Unity;recorder.StopRecordingWhenPaused=false;
+                    PrimaryRecorder=recorder;if(!AddRecorder(recorder)){Debug.LogWarning("[Native Cabaret] Cannot initialize microphone recorder");Destroy(recorder);recorder=null;}else{recorder.RecordingEnabled=Client.InRoom;Debug.Log("[Native Cabaret] Microphone recorder initialized at48kHz");}
+                }}
             if(!recorder)return;
             bool allow=NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&DataDirector.instance&&!Muted(DataDirector.instance);
             if(DataDirector.instance&&DataDirector.instance.SettingValueFetch(DataDirector.Setting.PushToTalk)==1)allow&=SemiFunc.InputHold(InputKey.PushToTalk);
             recorder.TransmitEnabled=allow;
             if(SessionManager.instance)
             {
-                string device=Device(SessionManager.instance);if(device!=selectedDevice){selectedDevice=device;recorder.MicrophoneDevice=string.IsNullOrEmpty(device)?DeviceInfo.Default:new DeviceInfo(device);}
+                string device=Device(SessionManager.instance);if(device!=selectedDevice){selectedDevice=device;recorder.MicrophoneDevice=string.IsNullOrEmpty(device)||!Microphone.devices.Contains(device)?DeviceInfo.Default:new DeviceInfo(device);}
             }
             if(DataDirector.instance){int gain=DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume);if(!(recorder.UserData is Props current)||!(current["volume"] is int old)||old!=gain)recorder.UserData=new Props{{"volume",Mathf.Clamp(gain,0,100)}};}
         }

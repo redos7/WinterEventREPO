@@ -37,7 +37,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   Clock::time_point last_full{}, last_query{};
   struct Session {
     std::weak_ptr<server::Peer> peer;
-    bool ready = false, joining = false;
+    bool ready = false, joining = false, motion_ack = false;
     Clock::time_point since = Clock::now(), window = Clock::now();
     int input_count = 0, action_count = 0;
   };
@@ -61,13 +61,13 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   }
   // 37-byte header + 36 bytes per human: <=1117 bytes for 30. Motion
   // is independently sequenced/unreliable; lost frames never block controls.
-  void motion(const J &data) {
+  void motion(const J &data, bool acknowledged) {
     server::ser::ByteArray bytes;
     auto number = [&](uint64_t n, int count) {
       for (int i = 0; i < count; i++)
         bytes.push_back(static_cast<uint8_t>(n >> (8 * i)));
     };
-    number(0x3130434e, 4);
+    number(acknowledged ? 0x3230434e : 0x3130434e, 4);
     number(data.at("epoch").get<uint64_t>(), 8);
     number(data.at("tick").get<uint64_t>(), 8);
     for (const auto &x :
@@ -83,18 +83,24 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
         for (const auto &x : p.at(key))
           number(std::bit_cast<uint32_t>(x.get<float>()), 4);
       number(std::bit_cast<uint32_t>(p.at("yaw").get<float>()), 4);
+      if(acknowledged){
+        number(p.at("seat").is_null()?255:p.at("seat").get<uint32_t>(),1);
+        number((p.value("crouched",false)?1:0)|(p.value("riding",false)?2:0),1);
+        number(p.at("ack").get<uint32_t>()&0xffff,2);
+      }else{
       number(p.at("seat").is_null() ? uint32_t(-1)
                                     : p.at("seat").get<uint32_t>(),
              4);
+      }
     }
-    server::Event e{.code = 183,
+    server::Event e{.code = uint8_t(acknowledged?185:183),
                     .sender_actor_id = 0,
                     .delivery_mode = luxon::enet::EnetDeliveryMode::Unreliable,
                     .channel = 1,
                     .data = std::move(bytes)};
     std::unordered_set<int32_t> receivers;
     for (auto &[id, session] : sessions)
-      if (session.ready)
+      if (session.ready && session.motion_ack==acknowledged)
         receivers.insert(id);
     if (receivers.empty())
       return;
@@ -156,7 +162,8 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       set_visible(wantOpen);
     } else if (kind == "snapshot") {
       if (ok) {
-        motion(data);
+        motion(data,false);
+        motion(data,true);
         auto revision = data.at("revision").get<uint64_t>();
         if ((revision != full_revision &&
              Clock::now() - last_full > std::chrono::milliseconds(200)) ||
@@ -227,6 +234,9 @@ public:
     game->master_actor = -1;
     game->custom_props[std::string("server_name")] = room;
     game->custom_props[std::string("native_protocol")] = int32_t(1);
+    game->custom_props[std::string("native_motion_ack")] = true;
+    game->custom_props[std::string("native_crouch")] = true;
+    game->custom_props[std::string("native_costume_max")] = int32_t(10);
     game->lobby_props = {"server_name", "native_protocol", "native_map_sha256"};
   }
   void bridge_lost() { lost(); }
@@ -496,6 +506,7 @@ public:
           session.input_count = session.action_count = 0;
         }
         if (op == "hello") {
+          session.motion_ack=payload.value("motion_ack",false);
           if (payload.value("protocol", 0) != 1 ||
               payload.value("map_sha256", "") != map_hash)
             return reject(handler, msg, req,

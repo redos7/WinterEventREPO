@@ -21,6 +21,9 @@ fn main() {
                         direction: [angle * 0.7, (angle * 0.7).cos() * 0.5],
                         yaw: angle,
                         jump: n % 180 == 0,
+                        crouch: (n / 90 + a as u32) % 3 == 0,
+                        sprint: (n / 60 + a as u32) % 2 == 0,
+                        ..Default::default()
                     },
                 )
                 .unwrap();

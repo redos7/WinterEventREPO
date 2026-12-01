@@ -48,7 +48,11 @@ namespace StarlightCabaret
         ulong epoch,serverTick,lastFullTick;
         float received,nextInput,deadline;
         uint inputSequence;
-        bool pendingJump;
+        bool pendingJump,predictionSupported,crouchToggle,predictionFrozen;
+        readonly NativeMotionPrediction prediction=new NativeMotionPrediction();
+        Vector2 inputMove;bool inputCrouch,inputSprint;
+        float standColliderHeight;Vector3 standColliderCenter,standColliderSize;
+        internal static int CostumeFor(int actor){if(!Active)return 0;var p=Instance.state?["players"]?.FirstOrDefault(x=>(int)x["actor"]==actor);return (int?)p?["costume"]??0;}
         Vector3 bodyOffset;
         Rigidbody controlled;
         readonly Dictionary<int,NativeGuestView> guests = new Dictionary<int,NativeGuestView>();
@@ -88,7 +92,7 @@ namespace StarlightCabaret
             button.PlayChime();
             checkingButton = button;
             checkingButton.SetChecking(true);
-            generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;deadline=Time.unscaledTime+20;
+            generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
             mapHash=GetNativeMapHash();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
@@ -112,17 +116,24 @@ namespace StarlightCabaret
             if(Time.unscaledTime-received>3){Fail("Native world state stopped arriving");return;}
             if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
             var pc=PlayerController.instance;
-            if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;}
+            if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;if(pc.col is CapsuleCollider capsule){standColliderHeight=capsule.height;standColliderCenter=capsule.center;}else if(pc.col is BoxCollider box){standColliderSize=box.size;standColliderCenter=box.center;}}
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible;
-            pendingJump|=accepting&&SemiFunc.InputDown(InputKey.Jump);
+            bool jumped=accepting&&SemiFunc.InputDown(InputKey.Jump);pendingJump|=jumped;
+            if(InputManager.instance&&InputManager.instance.InputToggleGet(InputKey.Crouch))
+            {if(accepting&&SemiFunc.InputDown(InputKey.Crouch))crouchToggle=!crouchToggle;inputCrouch=crouchToggle;}
+            else inputCrouch=accepting&&SemiFunc.InputHold(InputKey.Crouch);
+            inputSprint=accepting&&SemiFunc.InputHold(InputKey.Sprint);
+            Vector2 movement=accepting?Vector2.ClampMagnitude(SemiFunc.InputMovement(),1):Vector2.zero;
+            float yaw=Camera.main?Camera.main.transform.eulerAngles.y:pc.transform.eulerAngles.y;
+            Vector3 move=Quaternion.Euler(0,yaw,0)*new Vector3(movement.x,0,movement.y);inputMove=new Vector2(move.x,move.z);
             if(Time.unscaledTime>=nextInput)
             {
                 nextInput=Time.unscaledTime+1f/30;
-                Vector2 movement=accepting?Vector2.ClampMagnitude(SemiFunc.InputMovement(),1):Vector2.zero;
-                float yaw=Camera.main?Camera.main.transform.eulerAngles.y:pc.transform.eulerAngles.y;
-                Vector3 move=Quaternion.Euler(0,yaw,0)*new Vector3(movement.x,0,movement.y);
-                Send(new JObject{{"op","input"},{"input",new JObject{{"seq",++inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",pendingJump}}}});pendingJump=false;
+                var command=new JObject{{"seq",++inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",pendingJump}};
+                if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
+                Send(new JObject{{"op","input"},{"input",command}});pendingJump=false;
             }
+            if(predictionSupported&&!predictionFrozen)prediction.Advance(inputSequence,inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint);
             ApplyViews();
         }
         void ApplyViews()
@@ -135,17 +146,20 @@ namespace StarlightCabaret
                 float elapsed=Mathf.Clamp(Time.unscaledTime-received,0,.12f);pos+=velocity*elapsed;
                 if(actor==client.LocalPlayer.ActorNumber)
                 {
-                    var pc=PlayerController.instance;Vector3 target=pos-bodyOffset;
-                    var current=pc.rb.position;var final=Vector3.Distance(current,target)>1.5f?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
-                    pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;
-                    PlayerAvatar.instance?.UpdateState(player["seat"].Type!=JTokenType.Null,false,false,false,pc.moving);
+                    var pc=PlayerController.instance;bool crouched=predictionSupported?prediction.Crouched:(bool?)player["crouched"]==true;
+                    if(predictionSupported&&prediction.Ready){pos=prediction.Position;velocity=prediction.Velocity;}
+                    Vector3 target=pos-bodyOffset+Vector3.up*(crouched?.35f:0);
+                    var current=pc.rb.position;var final=predictionSupported?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
+                    pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;pc.Crouching=crouched;pc.sprinting=inputSprint&&!crouched;
+                    if(pc.col is CapsuleCollider capsule){capsule.height=crouched?Mathf.Max(capsule.radius*2,standColliderHeight-.7f):standColliderHeight;capsule.center=standColliderCenter-Vector3.up*(crouched?.35f:0);}else if(pc.col is BoxCollider box){var size=standColliderSize;size.y=crouched?Mathf.Max(.3f,size.y-.7f):size.y;box.size=size;box.center=standColliderCenter-Vector3.up*(crouched?.35f:0);}
+                    PlayerAvatar.instance?.UpdateState(crouched,pc.sprinting,false,false,pc.moving);
                     if(PlayerAvatar.instance){var avatar=PlayerAvatar.instance;avatar.transform.position=final;var rb=avatar.GetComponent<Rigidbody>();if(rb){rb.isKinematic=true;rb.position=final;}}
                 }
                 else
                 {
                     live.Add(actor);
                     if(!guests.TryGetValue(actor,out var guest)){if(!PlayerAvatar.instance?.playerAvatarVisuals)continue;guest=NativeGuestView.Create(PlayerAvatar.instance.playerAvatarVisuals.gameObject);guests.Add(actor,guest);}
-                    guest.Set(pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],player["seat"].Type!=JTokenType.Null);
+                    guest.Set(pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null);
                     guest.Costume((int?)player["costume"]??0);
                 }
             }
@@ -239,12 +253,13 @@ namespace StarlightCabaret
         {
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
-            Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash}});
+            predictionSupported=p["native_motion_ack"] is bool supported&&supported;
+            Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported}});
         }
         public void OnEvent(EventData data)
         {
             if(data.Sender!=0)return;
-            if(data.Code==183&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
+            if((data.Code==183||data.Code==185)&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
             if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
             if(!(data.CustomData is string text)||text.Length>65536)return;
             if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];}catch{}return;}
@@ -255,16 +270,17 @@ namespace StarlightCabaret
                 ulong nextEpoch=(ulong)next["epoch"],tick=(ulong)next["tick"];
                 if(active&&nextEpoch!=epoch)throw new InvalidOperationException("Native world epoch changed; reconnect required");
                 if(active&&tick<lastFullTick)return;lastFullTick=tick;
-                if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat"})player[field]=current[field].DeepClone();}
+                if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})if(current[field]!=null)player[field]=current[field].DeepClone();}
                 if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
                 state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;received=Time.unscaledTime;ApplyProperties();status="Starlight Cabaret • server authority";
-                if(!active){active=true;StartCoroutine(Boot(generation));}
+                if(!active){active=true;if(predictionSupported){var own=next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);}StartCoroutine(Boot(generation));}
             }
             catch(Exception e){Fail(e.Message);}
         }
         void ApplyMotion(byte[] frame)
         {
-            if(!active||frame.Length<37||BitConverter.ToUInt32(frame,0)!=0x3130434e)return;
+            if(!active||frame.Length<37||(BitConverter.ToUInt32(frame,0)!=0x3130434e&&BitConverter.ToUInt32(frame,0)!=0x3230434e))return;
+            bool acknowledged=BitConverter.ToUInt32(frame,0)==0x3230434e;
             ulong packetEpoch=BitConverter.ToUInt64(frame,4),tick=BitConverter.ToUInt64(frame,12);int count=frame[36];
             if(packetEpoch!=epoch||tick<serverTick||count>30||frame.Length!=37+count*36)return;
             // Validate every value before changing the live presentation state.
@@ -273,10 +289,12 @@ namespace StarlightCabaret
             {
                 int actor=BitConverter.ToInt32(frame,offset);float[] fields=new float[7];
                 for(int j=0;j<7;j++){fields[j]=BitConverter.ToSingle(frame,offset+4+j*4);if(float.IsNaN(fields[j])||float.IsInfinity(fields[j]))return;}
-                if(actor<=0)return;int seat=BitConverter.ToInt32(frame,offset+32);
-                updates.Add(new JObject{{"actor",actor},{"position",new JArray(fields[0],fields[1],fields[2])},{"velocity",new JArray(fields[3],fields[4],fields[5])},{"yaw",fields[6]},{"seat",seat<0?JValue.CreateNull():new JValue(seat)}});
+                if(actor<=0)return;int seat=acknowledged?(frame[offset+32]==255?-1:frame[offset+32]):BitConverter.ToInt32(frame,offset+32);
+                bool crouched=acknowledged&&(frame[offset+33]&1)!=0;ushort ack=acknowledged?BitConverter.ToUInt16(frame,offset+34):(ushort)0;
+                if(acknowledged&&actor==client.LocalPlayer.ActorNumber){predictionFrozen=seat>=0||(frame[offset+33]&2)!=0;prediction.Authoritative(actor,new Vector3(fields[0],fields[1],fields[2]),new Vector3(fields[3],fields[4],fields[5]),crouched,ack,predictionFrozen);}
+                updates.Add(new JObject{{"actor",actor},{"position",new JArray(fields[0],fields[1],fields[2])},{"velocity",new JArray(fields[3],fields[4],fields[5])},{"yaw",fields[6]},{"seat",seat<0?JValue.CreateNull():new JValue(seat)},{"crouched",crouched}});
             }
-            foreach(var update in updates){var player=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)update["actor"]);if(player!=null)foreach(string field in new[]{"position","velocity","yaw","seat"})player[field]=update[field];}
+            foreach(var update in updates){var player=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)update["actor"]);if(player!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})player[field]=update[field];}
             client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
             serverTick=tick;received=Time.unscaledTime;
         }
@@ -307,8 +325,8 @@ namespace StarlightCabaret
             var view=root.AddComponent<NativeGuestView>();view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
             visual.SetActive(true);root.SetActive(true);return view;
         }
-        Transform rig;int preset=-1;GameObject[] outfit=Array.Empty<GameObject>();
-        internal void Costume(int selected){selected=ChristmasWardrobe.GuestPreset(selected);if(selected==preset)return;foreach(var part in outfit)if(part){part.SetActive(false);Object.Destroy(part);}outfit=Array.Empty<GameObject>();preset=selected;if(selected>0)outfit=CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected,rig)??Array.Empty<GameObject>();}
+        Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
+        internal void Costume(int selected){selected=ChristmasWardrobe.GuestPreset(selected);if(selected==preset&&(selected==0||outfit.Length>0||Time.unscaledTime<outfitRetry))return;outfitRetry=Time.unscaledTime+1;foreach(var part in outfit)if(part){part.SetActive(false);Object.Destroy(part);}outfit=Array.Empty<GameObject>();preset=selected;if(selected>0)outfit=CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected,rig)??Array.Empty<GameObject>();}
         internal void Set(Vector3 pos,float yaw,Vector3 velocity,string name,bool seated)
         {
             gameObject.name="Native guest • "+name;target=pos;rotation=Quaternion.Euler(0,yaw,0);

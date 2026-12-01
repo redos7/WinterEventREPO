@@ -12,9 +12,11 @@ namespace StarlightCabaret
         internal const float FogEnd = FogStart + 50f;
 
         readonly Vector3 origin;
-        struct SavedView { public Camera camera; public float far; public bool occlusion; }
+        struct SavedView { public Camera camera; public float far; public bool occlusion; public bool preview; public bool[] hidden; }
         readonly Stack<SavedView> views = new Stack<SavedView>();
         Transform[] layers;
+        Renderer[] skyRenderers;
+        readonly Stack<bool[]> masks = new Stack<bool[]>();
         bool active;
         Scene scene;
         bool previousFog;
@@ -31,7 +33,9 @@ namespace StarlightCabaret
         {
             layers = new[]{root.Find("Moon and aurora sky"), root.Find("Lunar mare"), root.Find("Winter star field"),
                 root.Find("Passing cirrus"), root.Find("Auroral curtains")};
-            foreach (var layer in layers) layer.localScale = Vector3.one * .80f;
+            var renderers=new List<Renderer>();
+            foreach (var layer in layers){layer.localScale = Vector3.one * .80f;renderers.AddRange(layer.GetComponentsInChildren<Renderer>(true));}
+            skyRenderers=renderers.ToArray();
         }
 
         public void Enable(bool on)
@@ -86,8 +90,11 @@ namespace StarlightCabaret
             SetController(localController);
         }
 
+        static bool PortraitCamera(Camera cam)=>cam&&((cam.targetTexture&&cam.targetTexture.name.IndexOf("Avatar",System.StringComparison.OrdinalIgnoreCase)>=0)||cam.GetComponentInParent<PlayerAvatarMenu>());
+
         void SetWorldCamera(Camera cam)
         {
+            if(PortraitCamera(cam))return;
             if (cam == worldCamera) return;
             if (worldCamera) worldCamera.farClipPlane = previousFar;
             worldCamera = cam;
@@ -116,12 +123,18 @@ namespace StarlightCabaret
         void EndSrp(ScriptableRenderContext context, Camera cam) => End(cam);
         void Begin(Camera cam)
         {
-            if (cam.cameraType != CameraType.Game || cam.orthographic || SceneManager.GetActiveScene() != scene) return;
-            ClearFog();
-            views.Push(new SavedView{camera = cam, far = cam.farClipPlane, occlusion = cam.useOcclusionCulling});
-            cam.farClipPlane = Mathf.Max(ViewDistance, cam.farClipPlane);
-            foreach (var layer in layers) layer.position = cam.transform.position;
-            cam.useOcclusionCulling = false;
+            if (!cam || cam.cameraType!=CameraType.Game || SceneManager.GetActiveScene()!=scene) return;
+            var main=worldCamera?worldCamera:Camera.main;
+            bool preview=cam!=main||PortraitCamera(cam);
+            bool[] hidden=masks.Count>0?masks.Pop():new bool[skyRenderers.Length];
+            for(int i=0;i<skyRenderers.Length;i++)if(skyRenderers[i]){hidden[i]=skyRenderers[i].forceRenderingOff;skyRenderers[i].forceRenderingOff=preview;}
+            views.Push(new SavedView{camera=cam,far=cam.farClipPlane,occlusion=cam.useOcclusionCulling,preview=preview,hidden=hidden});
+            // Avatar/expression/menu cameras keep their own short clipping range and
+            // never pull the world sky around a character rendered into a texture.
+            if(preview)return;
+            ClearFog();cam.farClipPlane=Mathf.Max(ViewDistance,cam.farClipPlane);
+            foreach(var layer in layers)layer.position=cam.transform.position;
+            cam.useOcclusionCulling=false;
         }
 
         void End(Camera cam)
@@ -137,7 +150,8 @@ namespace StarlightCabaret
                 state.camera.farClipPlane = state.far;
                 state.camera.useOcclusionCulling = state.occlusion;
             }
-            var parentView = views.Count == 0 ? null : views.Peek().camera;
+            if(state.hidden!=null){for(int i=0;i<skyRenderers.Length;i++)if(skyRenderers[i])skyRenderers[i].forceRenderingOff=state.hidden[i];masks.Push(state.hidden);}
+            var parentView = views.Count == 0 || views.Peek().preview ? null : views.Peek().camera;
             foreach (var layer in layers)
                 if (layer) layer.position = parentView ? parentView.transform.position : origin;
         }
