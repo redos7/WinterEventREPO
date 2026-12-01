@@ -7,6 +7,7 @@ using HarmonyLib;
 using Photon.Pun;
 using Photon.Realtime;
 using Platforms;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
@@ -26,7 +27,9 @@ namespace StarlightCabaret
 
         static readonly Dictionary<LoadBalancingClient, (string Host, Func<string, ServerConnection, string> Rewrite)>
             RedirectedClients = new Dictionary<LoadBalancingClient, (string, Func<string, ServerConnection, string>)>();
+        static bool checkingServer;
         static bool requested;
+        static bool returningToMenu;
         static AuthenticationValues previousAuth;
         static bool restoreAuth;
         static CabaretServerJoin attempt;
@@ -36,7 +39,6 @@ namespace StarlightCabaret
         bool awaitingList;
         bool connecting;
         bool finished;
-        bool returningToMenu;
 
         [HarmonyPatch(typeof(MenuPageMain), "Start"), HarmonyPostfix]
         static void AddMenuButton(MenuPageMain __instance)
@@ -68,7 +70,7 @@ namespace StarlightCabaret
             copy.GetComponent<MenuButton>().buttonTextString = ButtonText;
             var buttonUI = copy.GetComponent<Button>();
             buttonUI.onClick = new Button.ButtonClickedEvent();
-            buttonUI.onClick.AddListener(Begin);
+            buttonUI.onClick.AddListener(() => Begin(__instance, buttonUI));
             copy.SetActive(true);
             Object.Destroy(staging);
         }
@@ -76,6 +78,7 @@ namespace StarlightCabaret
         static void ResetRedirect()
         {
             requested = false;
+            returningToMenu = false;
             attempt = null;
             foreach (var entry in RedirectedClients)
             {
@@ -91,12 +94,63 @@ namespace StarlightCabaret
             }
         }
 
-        static void Begin()
+        static void Begin(MenuPageMain menu, Button button)
         {
-            if (requested || !SemiFunc.IsMainMenu())
+            if (checkingServer || requested || !SemiFunc.IsMainMenu())
                 return;
 
+            CabaretPlugin.Active.StartCoroutine(CheckServer(menu, button));
+        }
+
+        static IEnumerator CheckServer(MenuPageMain menu, Button button)
+        {
+            checkingServer = true;
+            button.interactable = false;
+            var label = button.GetComponentInChildren<TextMeshProUGUI>();
+            label.text = "Checking Event Server...";
+            var probe = new LobbyProbe();
+            string error = "The server took too long to respond.";
+            try
+            {
+                float deadline = Time.realtimeSinceStartup + TimeoutSeconds;
+                while (menu && menu.isActiveAndEnabled && SemiFunc.IsMainMenu() &&
+                    Time.realtimeSinceStartup < deadline)
+                {
+                    if (probe.Check(out error))
+                        break;
+
+                    error = "The server took too long to respond.";
+                    yield return null;
+                }
+            }
+            finally
+            {
+                try
+                {
+                    probe.Close();
+                }
+                finally
+                {
+                    checkingServer = false;
+                    if (button)
+                        button.interactable = true;
+                    if (label)
+                        label.text = ButtonText;
+                }
+            }
+
+            if (!menu || !menu.isActiveAndEnabled || !SemiFunc.IsMainMenu())
+                yield break;
+
+            if (error != null)
+            {
+                ShowError(error, schedule: false);
+                yield break;
+            }
+
             requested = true;
+            // Start the deadline before asking the game to transition into LobbyJoin.
+            CabaretPlugin.Active.StartCoroutine(WatchJoinTransition());
             RunManager.instance.ResetProgress();
             GameManager.instance.SetConnectRandom(true);
             GameManager.instance.SetLobbyType(GameManager.LobbyTypes.Public);
@@ -104,14 +158,114 @@ namespace StarlightCabaret
             var run = Traverse.Create(RunManager.instance);
             run.Field("waitToChangeScene").SetValue(true);
             run.Field("lobbyJoin").SetValue(true);
-            MenuManager.instance.PageCloseAll();
             RunManager.instance.ChangeLevel(true, false, RunManager.ChangeLevelType.LobbyMenu);
+        }
+
+        static IEnumerator WatchJoinTransition()
+        {
+            float deadline = Time.realtimeSinceStartup + TimeoutSeconds;
+            while (requested && !returningToMenu && (!attempt || !attempt.finished))
+            {
+                if (Time.realtimeSinceStartup >= deadline)
+                {
+                    FailJoin(attempt ? "The server took too long to respond." :
+                        "The lobby loading screen took too long.");
+                    yield break;
+                }
+                yield return null;
+            }
+        }
+
+        sealed class LobbyProbe : ILobbyCallbacks
+        {
+            readonly LoadBalancingClient client = new LoadBalancingClient(ConnectionProtocol.Udp);
+            bool started;
+            bool requestedLobby;
+            bool? hasRoom;
+
+            internal bool Check(out string error)
+            {
+                error = null;
+                try
+                {
+                    if (!started)
+                    {
+                        client.AddCallbackTarget(this);
+                        client.AuthValues = CreateAuth();
+                        client.AddressRewriter = RewriteAddress;
+                        var settings = EventSettings(PhotonNetwork.PhotonServerSettings.AppSettings);
+                        settings.AppVersion = DataDirector.instance.PhotonVersionGet();
+                        if (!client.ConnectUsingSettings(settings))
+                        {
+                            error = "Could not start the connection.";
+                            return true;
+                        }
+                        started = true;
+                    }
+
+                    client.Service();
+                    if (client.State == ClientState.Disconnected)
+                    {
+                        error = "Could not connect to the server. " + client.DisconnectedCause;
+                        return true;
+                    }
+                    if (!requestedLobby && client.State == ClientState.ConnectedToMasterServer)
+                    {
+                        requestedLobby = true;
+                        if (!client.OpJoinLobby(TypedLobby.Default))
+                        {
+                            error = "Could not request the lobby list.";
+                            return true;
+                        }
+                    }
+                    if (hasRoom == false)
+                        error = "No available lobbies were found.";
+                    return hasRoom.HasValue;
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                    error = "Could not check the server.";
+                    return true;
+                }
+            }
+
+            internal void Close()
+            {
+                if (!started || client.State == ClientState.Disconnected)
+                    return;
+
+                try
+                {
+                    client.Disconnect();
+                    client.Service();
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                }
+                finally
+                {
+                    if (client.State != ClientState.Disconnected)
+                        client.LoadBalancingPeer.StopThread();
+                }
+            }
+
+            public void OnRoomListUpdate(List<RoomInfo> rooms)
+            {
+                if (!hasRoom.HasValue)
+                    hasRoom = rooms.Any(IsAvailable);
+            }
+
+            public void OnJoinedLobby() { }
+            public void OnLeftLobby() { }
+            public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> lobbies) { }
         }
 
         [HarmonyPatch(typeof(NetworkConnect), "CreateLobby"), HarmonyPostfix]
         static void ReplaceLobbyCoroutine(NetworkConnect __instance, ref IEnumerator __result)
         {
-            if (!requested)
+            if (!requested || returningToMenu)
                 return;
 
             attempt = __instance.gameObject.AddComponent<CabaretServerJoin>();
@@ -127,10 +281,10 @@ namespace StarlightCabaret
 
         [HarmonyPatch(typeof(NetworkConnect), nameof(NetworkConnect.OnDisconnected)), HarmonyPrefix]
         static bool HandleDisconnect() => !requested || !attempt ||
-            (attempt.finished && !attempt.returningToMenu);
+            (attempt.finished && !returningToMenu);
 
         [HarmonyPatch(typeof(NetworkConnect), nameof(NetworkConnect.OnJoinedRoom)), HarmonyPrefix]
-        static bool IgnoreLateJoin() => !attempt || !attempt.returningToMenu;
+        static bool IgnoreLateJoin() => !returningToMenu;
 
         [HarmonyPatch(typeof(LoadBalancingClient), nameof(LoadBalancingClient.ConnectUsingSettings)), HarmonyPrefix]
         static void RedirectConnection(LoadBalancingClient __instance, ref AppSettings __0)
@@ -142,43 +296,46 @@ namespace StarlightCabaret
             if (!RedirectedClients.ContainsKey(__instance))
                 RedirectedClients.Add(__instance, (__instance.NameServerHost, __instance.AddressRewriter));
 
-            // Voice uses the same endpoint as gameplay. Keep the ports Luxon advertises.
-            __instance.AddressRewriter = (address, server) =>
-            {
-                int separator = address?.LastIndexOf(':') ?? -1;
-                return server != ServerConnection.NameServer && separator >= 0
-                    ? Host + address.Substring(separator)
-                    : address;
-            };
-            __0 = (__0 ?? PhotonNetwork.PhotonServerSettings.AppSettings).CopyTo(new AppSettings());
-            __0.Server = Host;
-            __0.Port = Port;
-            __0.UseNameServer = true;
-            __0.FixedRegion = "europe";
-            __0.Protocol = ConnectionProtocol.Udp;
-            __0.ProxyServer = null;
-            __0.AuthMode = AuthModeOption.Auth;
-            __0.EnableProtocolFallback = false;
+            __instance.AddressRewriter = RewriteAddress;
+            __0 = EventSettings(__0 ?? PhotonNetwork.PhotonServerSettings.AppSettings);
+        }
+
+        static string RewriteAddress(string address, ServerConnection server)
+        {
+            int separator = address?.LastIndexOf(':') ?? -1;
+            return server != ServerConnection.NameServer && separator >= 0
+                ? Host + address.Substring(separator)
+                : address;
+        }
+
+        static AppSettings EventSettings(AppSettings source)
+        {
+            var settings = source.CopyTo(new AppSettings());
+            settings.Server = Host;
+            settings.Port = Port;
+            settings.UseNameServer = true;
+            settings.FixedRegion = "europe";
+            settings.Protocol = ConnectionProtocol.Udp;
+            settings.ProxyServer = null;
+            settings.AuthMode = AuthModeOption.Auth;
+            settings.EnableProtocolFallback = false;
+            return settings;
+        }
+
+        static AuthenticationValues CreateAuth()
+        {
+            var platform = PlatformManager.instance;
+            return new AuthenticationValues(
+                platform && platform.IsInitialised() ? platform.GetPlatformUserId() : null);
         }
 
         IEnumerator Join()
         {
-            float deadline = Time.realtimeSinceStartup + TimeoutSeconds;
-            while (!IsDisconnected())
-            {
-                if (Time.realtimeSinceStartup >= deadline)
-                {
-                    Fail("Timed out waiting for the previous connection to close.");
-                    yield break;
-                }
+            while (!finished && !IsDisconnected())
                 yield return null;
-            }
 
-            StartConnection();
-            while (!finished && Time.realtimeSinceStartup < deadline)
-                yield return null;
             if (!finished)
-                Fail("The server took too long to respond.");
+                StartConnection();
         }
 
         static bool IsDisconnected() => PhotonNetwork.NetworkClientState == ClientState.Disconnected ||
@@ -190,9 +347,7 @@ namespace StarlightCabaret
             {
                 previousAuth = PhotonNetwork.AuthValues;
                 restoreAuth = true;
-                var platform = PlatformManager.instance;
-                PhotonNetwork.AuthValues = new AuthenticationValues(
-                    platform && platform.IsInitialised() ? platform.GetPlatformUserId() : null);
+                PhotonNetwork.AuthValues = CreateAuth();
                 connecting = true;
                 if (PhotonNetwork.ConnectUsingSettings(PhotonNetwork.PhotonServerSettings.AppSettings))
                     return;
@@ -225,12 +380,14 @@ namespace StarlightCabaret
             awaitingList = false;
             foreach (var room in roomList)
             {
-                if (!room.RemovedFromList && room.IsVisible && room.IsOpen &&
-                    (room.MaxPlayers == 0 || room.PlayerCount < room.MaxPlayers))
+                if (IsAvailable(room))
                     rooms.Enqueue(room.Name);
             }
             JoinNext();
         }
+
+        static bool IsAvailable(RoomInfo room) => !room.RemovedFromList && room.IsVisible &&
+            room.IsOpen && (room.MaxPlayers == 0 || room.PlayerCount < room.MaxPlayers);
 
         void JoinNext()
         {
@@ -266,16 +423,33 @@ namespace StarlightCabaret
 
         void Fail(string message)
         {
-            if (finished)
-                return;
-
-            finished = true;
-            returningToMenu = true;
-            var run = RunManager.instance;
-            run.StartCoroutine(ReturnToMenu(run, message));
+            if (!finished)
+                FailJoin(message);
         }
 
-        IEnumerator ReturnToMenu(RunManager run, string message)
+        static void FailJoin(string message)
+        {
+            if (returningToMenu)
+                return;
+
+            returningToMenu = true;
+            if (attempt)
+                attempt.finished = true;
+            var run = RunManager.instance;
+            CabaretPlugin.Active.StartCoroutine(ReturnToMenu(run, message));
+        }
+
+        static void ShowError(string message, bool schedule)
+        {
+            string detail = Host + ":" + Port + "\n" + message;
+            Debug.LogWarning("[Starlight Cabaret] " + detail);
+            if (schedule)
+                MenuManager.instance.PagePopUpScheduled("Event Server", Color.red, detail, "OK", false);
+            else
+                MenuManager.instance.PagePopUp("Event Server", Color.red, detail, "OK", false);
+        }
+
+        static IEnumerator ReturnToMenu(RunManager run, string message)
         {
             // Leave the Photon callback before disconnecting or changing scenes.
             yield return null;
@@ -298,10 +472,11 @@ namespace StarlightCabaret
                 ResetRedirect();
                 GameManager.instance.SetConnectRandom(false);
                 GameManager.instance.SetGameMode(0);
-                Traverse.Create(run).Field("waitToChangeScene").SetValue(false);
+                var state = Traverse.Create(run);
+                state.Field("waitToChangeScene").SetValue(false);
+                state.Field("lobbyJoin").SetValue(false);
                 run.levelCurrent = run.levelMainMenu;
-                MenuManager.instance.PagePopUpScheduled("Event Server", Color.red,
-                    Host + ":" + Port + "\n" + message, "OK", false);
+                ShowError(message, schedule: true);
                 SceneManager.LoadSceneAsync("Reload");
             }
         }
