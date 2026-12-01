@@ -7,6 +7,7 @@ namespace StarlightCabaret
     {
         AudioSource exhaust,whistle;
         AudioClip puff,departure;
+        internal AudioClip Whistle;
         Vector3 previousPosition;
         float wheelTravel,quietTime;
         bool armed=true;
@@ -56,7 +57,7 @@ namespace StarlightCabaret
                 return;
             }
             quietTime=0;
-            if(armed){whistle.PlayOneShot(departure);armed=false;}
+            if(armed){whistle.PlayOneShot(Whistle?Whistle:departure);armed=false;}
             wheelTravel+=travel;
             if(wheelTravel>.60f)
             {

@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.0.0")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.1.1")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -24,6 +24,12 @@ namespace StarlightCabaret
         VenueModel hall;
         CabaretSeats chairs;
         ExcursionTrain train;
+        internal EventFoley Foley;
+        internal bool Seated(PlayerAvatar avatar)
+        {
+            int id=Online && avatar.photonView && avatar.photonView.Owner!=null?avatar.photonView.Owner.ActorNumber:1;
+            return chairs!=null && chairs.OccupiedBy(id) || train!=null && train.OccupiedBy(id);
+        }
         bool inside, failed;
 
         string hint="";
@@ -56,7 +62,8 @@ namespace StarlightCabaret
                 interactMigrated.Value=true;
             }
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
-            Active=this;patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));
+            Active=this;patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
+            patches.PatchAll(typeof(CabaretServerJoin));
             CabaretLevel.Register(RunManager.instance);
             CreateChimes();
             SceneManager.activeSceneChanged+=SceneChanged;
@@ -71,7 +78,7 @@ namespace StarlightCabaret
         void Clear()
         {
             train?.Release();train=null;chairs?.Release();chairs=null;
-            hall?.Dispose();hall=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
+            Foley?.Dispose();Foley=null;hall?.Dispose();hall=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
             Array.Clear(soloGifts,0,soloGifts.Length);
         }
         void OnDestroy()
@@ -106,6 +113,10 @@ namespace StarlightCabaret
             PrepareVenue();if(hall==null)return;
             // Keep the level's native truck, network services and item sockets. The
             // generator uses event SpawnPoints for player placement before play opens.
+            foreach(var renderer in room.GetComponentsInChildren<Renderer>(true))renderer.forceRenderingOff=true;
+            foreach(var light in room.GetComponentsInChildren<Light>(true))light.enabled=false;
+            foreach(var floor in room.GetComponentsInChildren<DirtFinderMapFloor>(true))Destroy(floor);
+            foreach(var wall in room.GetComponentsInChildren<DirtFinderMapWall>(true))Destroy(wall);
             foreach(var point in room.GetComponentsInChildren<SpawnPoint>(true))Destroy(point);
             foreach(var slot in hall.Arrivals)
             {
@@ -113,6 +124,8 @@ namespace StarlightCabaret
                 spawn.transform.SetParent(hall.Root.transform,false);spawn.transform.localPosition=slot;
                 spawn.AddComponent<SpawnPoint>();
             }
+            Foley=new EventFoley(hall);
+            CabaretCartography.Install(hall,room);
             hall.SetVisible(true);inside=true;lastFestival=-1;toastStart=-1f;toastResultUntil=0;
             arrivalHintUntil=Time.unscaledTime+10f;
             Physics.SyncTransforms();
