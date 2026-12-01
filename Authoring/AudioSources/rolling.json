@@ -1,0 +1,15 @@
+{
+    "asset": "068bf730ff47144e5863b226ff1e8514",
+    "fileName": "01a2318b-c3c1-79a7-8ad8-f062391fd9bd.wav",
+    "prompt": "Continuous small steam locomotive rolling at steady speed. Close alternating cylinder chuffs, iron rod knocks, fine steam hiss and soft rhythmic rail clatter. Mechanical layers breathe and shift naturally. Seamless loop. No whistle, bells or music.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 5.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}

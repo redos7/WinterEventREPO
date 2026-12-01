@@ -27,6 +27,14 @@ namespace StarlightCabaret
             CabaretGround.Install(hall);
             var train=hall.Root.GetComponentInChildren<TrainSounds>(true);
             if(train && clips.TryGetValue("whistle",out var whistle))train.Whistle=whistle;
+            if(train && clips.TryGetValue("rolling",out var rolling))train.Rolling=rolling;
+            if(clips.TryGetValue("bells",out var bells))
+            {
+                var music=hall.Root.AddComponent<AudioSource>();
+                var native=ConstantMusic.instance?ConstantMusic.instance.GetComponent<AudioSource>():null;
+                if(native)music.outputAudioMixerGroup=native.outputAudioMixerGroup;
+                music.playOnAwake=false;music.clip=bells;music.loop=true;music.volume=.032f;music.Play();
+            }
             if(clips.TryGetValue("fire",out var fire))
             {
                 foreach(var name in new[]{"Hearth fire","Courtyard fire"})

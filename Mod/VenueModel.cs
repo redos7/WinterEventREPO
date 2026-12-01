@@ -69,7 +69,7 @@ namespace StarlightCabaret
         static Color Rgb(JToken a) => new Color((float)a[0], (float)a[1], (float)a[2]);
         Material[] CreateMaterials()
         {
-            var shader = Shader.Find("Standard") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Legacy Shaders/Diffuse");
+            var shader = GraphicsSettings.currentRenderPipeline ? Shader.Find("Universal Render Pipeline/Lit") : Shader.Find("Standard");
             if (!shader || !shader.isSupported)
             {
                 var candidate = Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(m => m && m.shader && m.shader.isSupported && (m.HasProperty("_BaseColor") || m.HasProperty("_Color")) && m.renderQueue < 2501);
@@ -89,12 +89,13 @@ namespace StarlightCabaret
             {
                 string name=(string)m["name"];
                 var selected=shader;
-                bool unlitSurface=name=="Midwinter sky" || name=="Lunar surface" || name.StartsWith("Sky ") || name.EndsWith(" radiance");
+                bool unlitSurface=name=="Midwinter sky" || name=="Lunar surface" || name.StartsWith("Stellar ") || name.StartsWith("Sky ") || name.EndsWith(" radiance");
                 if(unlitSurface)
                 {
                     var candidates=GraphicsSettings.currentRenderPipeline
                         ?new[]{"Universal Render Pipeline/Unlit","Unlit/Texture"}
                         :new[]{"Unlit/Texture","Universal Render Pipeline/Unlit"};
+                    if(name=="Lunar surface" || name.StartsWith("Stellar ") || name=="Midwinter sky")candidates=GraphicsSettings.currentRenderPipeline?new[]{"Universal Render Pipeline/Unlit","Sprites/Default"}:new[]{"Sprites/Default","Unlit/Texture"};
                     if(name.StartsWith("Sky "))candidates=new[]{"Unlit/Transparent","Sprites/Default","Universal Render Pipeline/Unlit"};
                     foreach(string candidate in candidates)
                     {
@@ -137,6 +138,14 @@ namespace StarlightCabaret
                     mat.EnableKeyword("_EMISSION");
                     mat.SetColor("_EmissionColor", unlitSurface?Color.white:linear * intensity);
                 }
+                // Camera-centred layers have overlapping bounds. Give each a fixed draw order
+                // ahead of the room geometry so the panorama cannot overpaint the stars.
+                if((name=="Midwinter sky" || name.StartsWith("Stellar ") || name=="Lunar surface") && mat.HasProperty("_Cull"))mat.SetInt("_Cull",0);
+                if(name=="Midwinter sky")mat.renderQueue=1000;
+                else if(name.StartsWith("Stellar "))mat.renderQueue=1001;
+                else if(name=="Lunar surface")mat.renderQueue=1002;
+                else if(name=="Sky aurora")mat.renderQueue=1003;
+                else if(name=="Sky cirrus")mat.renderQueue=1004;
                 return mat;
             }).ToArray();
         }
@@ -200,9 +209,12 @@ namespace StarlightCabaret
             WalkBounds=Rect.MinMaxRect((float)bounds[0],(float)bounds[1],(float)bounds[2],(float)bounds[3]);
             // Supply a local night bounce for the cabaret meshes.
             var nightProbe=new SphericalHarmonicsL2();
-            nightProbe.AddAmbientLight(new Color(.074f,.077f,.10f));
+            nightProbe.AddAmbientLight(new Color(.29f,.28f,.32f));
             var nightBounce=new MaterialPropertyBlock();
             nightBounce.CopySHCoefficientArraysFrom(new[]{nightProbe});
+            var fill=Child("Moonlit room fill").AddComponent<Light>();
+            fill.type=LightType.Directional;fill.color=new Color(.79f,.84f,1f);fill.intensity=.48f;
+            fill.transform.localRotation=Quaternion.Euler(48,-32,0);fill.shadows=LightShadows.None;
             var lightDefs=doc["extensions"]["KHR_lights_punctual"]["lights"];
             foreach(var n in doc["nodes"])
             {

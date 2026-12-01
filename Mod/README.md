@@ -1,10 +1,10 @@
 # Starlight Cabaret · Starfall Express
 
-Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. Look up through the east glazing, to the right of the stage, for the cratered moon and twinkling stars. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
+Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. Look up through the roof glazing above the right side of the stage, for the cratered moon and twinkling stars. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.1.2.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.2.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the main menu to join the first open, visible lobby with space on `repo.redos7.uk:27000`. If none is available, the game displays an error and returns to the main menu.
 
@@ -18,7 +18,7 @@ Approach any of the 30 main-room chairs, look at its cushion or back, and press 
 
 Walking animations trigger 29 individual footsteps generated in Unity AI. Listen for rubber soles on the oak boards, packed snow in the courtyard, shifting ballast beside the rails, and brittle ice in the icehouse. The trestle uses the wood recordings. The carpet runner and tiled rooms use the game’s original material sounds. Local and remote players use the game’s light, medium and heavy footstep mix. Footsteps stop while a player sits or rides.
 
-The lodge hearth and courtyard campfire each play a spatial crackle loop. A steam whistle sounds from the locomotive when it starts moving.
+A quiet sleigh-bell instrumental accompanies the social event. The event skips mission loot, extraction goals and stock level music. The lodge hearth and courtyard campfire each play a spatial crackle loop. A steam whistle sounds from the locomotive when it starts moving.
 
 ## Ride the Noël Express
 
@@ -26,7 +26,7 @@ Go through the east opening in the snowy courtyard fence. The green platform can
 
 From Cabaret, the first leg follows the station road to Frost Halt. The train pauses there for four seconds and then takes the long return through the cedar cutting, over Glasswater trestle and around the northern birch grove. The return passes through a lantern-lit timber snow shed, a blue-ice arcade and a crossing where three suspended bells swing and sound as the train passes. The locomotive and carriage follow the bends separately.
 
-The room host drives one rail-guided rigidbody with longitudinal traction and braking. The train body, benches and buffers have physical collision. A whistle sounds on departure and the exhaust cadence follows the distance traveled. Eight spoked wheels and two coupling rods follow distance traveled. Steam rises from the chimney under power, and the coach carries lit lanterns.
+The room host drives one rail-guided rigidbody with longitudinal traction and braking. The train body, benches and buffers have physical collision. A whistle sounds on departure and the rolling steam and rail recording changes pitch and volume with speed. Eight spoked wheels and two coupling rods follow distance traveled. Steam rises from the chimney under power, and the coach carries lit lanterns.
 
 ## The Winterglass Line
 
