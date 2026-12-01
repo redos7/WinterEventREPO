@@ -285,6 +285,8 @@ namespace StarlightCabaret
             }
             if(Tables.Count!=(int)extra["tables"] || Arrivals.Length!=(int)extra["seats"] || AudienceStars.Count!=Tables.Count || TableLights.Count!=Tables.Count || Gifts.Count!=4 || !StageLight || !BeaconLight || !ToastingFork || FestivalStations.Length!=3 || FestivalStars.Any(r=>!r))throw new InvalidDataException("Incomplete cabaret");
         }
+        public void RefreshVisibility(Transform controller, Camera camera) => sky.RefreshVisibility(controller, camera);
+
         public void SetVisible(bool visible)
         {
             sky.Enable(visible);
