@@ -4,9 +4,9 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.2.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.2.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
-Choose **Join Event Server** in the main menu to join the first open, visible lobby with space on `repo.redos7.uk:27000`. If none is available, the game displays an error and returns to the main menu.
+Choose **Join Event Server** in the main menu to join the first open, visible lobby with space on `repo.redos7.uk:27000`. The game checks the server from the main menu and shows an error there if the server is unreachable or has no available lobby.
 
 Launch modded R.E.P.O. In a playable lobby, the **host presses F5** to load Starlight Cabaret for the entire group. The event uses the game’s level transition, spawning, room volumes and handheld map. It is available on demand and normal missions retain their ordinary rotation. The host can press **F5** again, or use **E** at the brass-star door in the cloakroom, to bring everyone back to the lobby. Visiting again starts a fresh event. Lobby capacity comes from the group’s game configuration.
 
