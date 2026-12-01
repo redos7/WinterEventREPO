@@ -63,13 +63,17 @@
   "Mod/NativeVoicePresentation.cs": "cf4dc9b6a78288a71f8116df611440b656a60fae1c78191b0df782a6ac5f5e80",
   "Mod/PostRules.cs": "386f0fe32346c337685e259e3f84157d6fb7c0bde8deaafacf0ec99b844233a7",
   "Mod/ScenicTrack.cs": "ae234b0eaceed75b5ca861f88f8e5378f2b7e71b20401eed6c5b09ac54c76bf5",
-  "Mod/StarlightCabaret.csproj": "3276e76b4746784eb1f1af8d4f012d87de4e4d2aefc63c47c08fa7d61b7486a3",
+  "Mod/SkyArt/Lunar surface.png": "63822628d8b1613f1f65e8fff0b79eeb0097603fdc00c65c2a4fdcef80057298",
+  "Mod/SkyArt/Midwinter sky.png": "d4ea58a603a2854f8ee14bc51262741b9279dcd5b6b42974dd2e62595215b2bd",
+  "Mod/SkyArt/Sky aurora.png": "1caf7a230509cb20be0d23ef71ef7d4e7967370cbf1e72777b30deb5bd00e1c6",
+  "Mod/SkyArt/Sky cirrus.png": "6f71dedf69ebaffb71bbb1aebf4b700774598091f0f4ea1091dfcff8e9687b11",
+  "Mod/StarlightCabaret.csproj": "9a15420597877b45bcda371202bd0f13df46fd4348572e6ac6ce448e9448a391",
   "Mod/StaticGltf.cs": "32404b3936f8e6d0aa780c7141d49fb6cd2e0d8cb646164e2cb3d0bca472c1c5",
   "Mod/TrainMotion.cs": "a8b32cf142562f23b7f9d60fe75a552bf4dff2b2e8f0dcbec62f10ee986f8a20",
   "Mod/TrainSounds.cs": "61fd75b8883e9a30946861e1646a26033e9778d23029e44e9699f65db40050b8",
   "Mod/TrainVisuals.cs": "bcd0e71660a01212b0c72df4a6c4977e4b26de8fdc7f8077a3e73d0ec0ba508d",
-  "Mod/VenueModel.cs": "9e54fe71e0473bf6611e40c3e4d0ed3296c10fa2866c07bb6740764861b6d5f5",
-  "Mod/VenuePracticalLights.cs": "47455fd91ba1801d121d2d7fb0f6d6f5f5ebae0976f842059e43a9e06048c71d",
+  "Mod/VenueModel.cs": "2910a286ef4b776d43f6f7ff89b9065beafc34a286c3c80a7d039fc222d6be44",
+  "Mod/VenuePracticalLights.cs": "793cee4f965c1d73655163863cc07b7f184866cdc62f1a9c610bec12b13aaed5",
   "Mod/VenueSky.cs": "d6eb4257331f9034f255363e68ba2828209cee57c732ae77e52e7fae9ffe91c4",
   "Mod/WardrobeModels.cs": "39c815bd74370d877c352024d30729247df53762bb4aff5617a8cda730a78b04",
   "Mod/WinterglassLine.cs": "cfe29343aa1152782deeaa3a438821be43685220544df33ebbe64f4fd463cc87",
@@ -84,5 +88,5 @@
   "Players/Christmas/SkinPortraits.png": "32468982440e1fd2bfc094d9a305164b3e7fe1e461cbd06ef6491e66c5aa0309",
   "Players/Christmas/Sylvie.glb": "03001d498d4796c4f24ef5464c533be0ede3bdbb482a280d2106c560ead7c502",
   "Players/Christmas/Yelena.glb": "f0ba57c6125a1bec7f09d32b4a173389b84236dc50dbd588efdd245c31425101",
-  "ci/plugin/StarlightCabaret.dll": "169af4e5cef8559b35afda4ccb01094e08ac460a68a410e3b5969f63cffec10d"
+  "ci/plugin/StarlightCabaret.dll": "f308f60ed4976256bdb63ba53d2a0462bdfbc54e707df66177444aeae0e34002"
 }
