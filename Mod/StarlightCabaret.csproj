@@ -13,6 +13,7 @@
   <ItemGroup>
     <Reference Include="$(GameManaged)/UnityEngine*.dll;$(GameManaged)/Newtonsoft.Json.dll;$(GameManaged)/Unity.TextMeshPro.dll;$(GameManaged)/PhotonUnityNetworking.dll;$(GameManaged)/PhotonRealtime.dll;$(GameManaged)/Photon3Unity3D.dll;$(GameManaged)/PhotonVoice.dll;$(GameManaged)/PhotonVoice.API.dll;$(GameManaged)/Assembly-CSharp.dll;$(BepInExCore)/0Harmony.dll;$(BepInExCore)/BepInEx.dll"><Private>false</Private></Reference>
     <EmbeddedResource Include="../Audio/*.wav" LogicalName="CabaretAudio.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="JoinArt/*.png;JoinArt/*.wav" LogicalName="JoinArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Players/Christmas/*.glb" LogicalName="Wardrobe.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Players/Christmas/SkinPortraits.png" LogicalName="Wardrobe.SkinPortraits.png" />
     <EmbeddedResource Include="../Map/StarlightCabaret.glb" LogicalName="StarlightCabaret.glb" />
