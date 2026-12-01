@@ -140,7 +140,7 @@ for mesh_name,file in [('Frostline cedar','Frostline-Cedar'),('Frostline birch',
                        ('Tripo chair','Winterglass-Chair'),('Tripo chamberstick','Midwinter-Chamberstick'),('Carillon carved fireplace','Midwinter-Hearth'),
                        ('Winterglass ticket press','Winterglass-Press'),('Winterglass locomotive','Winterglass-Locomotive'),
                        ('Tripo parcel sleigh','Winterglass-Sleigh'),('Excursion engine','Starfall-Locomotive'),
-                       ('Excursion carriage','Noel-Open-Wagon'),('Cabaret ribbon microphone','Noel-Microphone'),
+                       ('Cabaret ribbon microphone','Noel-Microphone'),
                        ('Cabaret chandelier','Noel-Chandelier'),('Noel decorated fir','Starfall-Nordmann')]:
     mesh=next(m for m in doc['meshes'] if m['name']==mesh_name)
     pr=mesh['primitives'][0]
@@ -191,3 +191,7 @@ print(f'{area:.1f} square metres of modeled floor and courtyard. {len(seen)/scal
 actual=sum(triangles[n['mesh']] for n in nodes if 'mesh' in n)
 print(f'{len(seats)} seats / {len(tables)} tables with capacities {capacity} / 4 gifts. {actual:,} instanced triangles.')
 print('Verified table and seat access, all thirty arrival positions, all station triggers, locked and open keeper room, clue stations, seven animation clips and east platform access and baked Tripo atlases.')
+
+coach_rims=select('Coach wheel ')
+assert len(coach_rims)==4 and len({n['mesh'] for n in coach_rims})==1
+assert all(abs(n['translation'][1]-.511)<.001 for n in coach_rims)

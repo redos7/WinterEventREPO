@@ -13,7 +13,7 @@ namespace StarlightCabaret
         public void Bind(Transform root)
         {
             layers=new[]{root.Find("Moon and aurora sky"),root.Find("Lunar mare"),root.Find("Winter star field"),root.Find("Passing cirrus"),root.Find("Auroral curtains")};
-            foreach(var layer in layers)layer.localScale=Vector3.one*2.0f;
+            foreach(var layer in layers)layer.localScale=Vector3.one*.80f;
         }
         bool active;
         public VenueSky(Vector3 origin){this.origin=origin;}

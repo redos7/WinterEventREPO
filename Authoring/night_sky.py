@@ -3,7 +3,7 @@ from math import sin, cos, pi, exp, sqrt, asin, atan2
 from random import Random
 import struct, zlib
 
-MOON_BEARING, MOON_ELEVATION = .33, .596
+MOON_BEARING, MOON_ELEVATION = 1.21, 1.15
 
 def png(w,h,pixels,channels):
     def chunk(tag,b):
@@ -114,7 +114,7 @@ def build_sky(k):
                 phi=pi*.5*i/16;theta=2*pi*sector/96
                 u,v=sin(phi)*cos(theta),sin(phi)*sin(theta);nz=cos(phi)
                 norm=[u*r+v*h-nz*f for r,h,f in zip(right,up,d)]
-                pts.append(tuple(f*129+8.4*n for f,n in zip(d,norm)))
+                pts.append(tuple(f*129+10.1*n for f,n in zip(d,norm)))
                 p.source_normals.append(norm);p.source_uv.append(((u+1)/2,(1-v)/2))
             p.shape(pts,[(0,2,1)] if ring==0 else [(0,3,1)] if ring==31 else [(0,3,2,1)],mat)
     k.prototype(p);k.instances.append((p.name,p.name,(0,-15,0),0))
@@ -126,7 +126,7 @@ def stars(k):
         mat=k.paint('Stellar '+str(bank),('ccdffc','fff0cf','dcecff','e3ddff')[bank%4],0,1.8)
         for j in range(46):
             a=rng.random()*2*pi;e=asin(rng.uniform(.075,.994))
-            radius=142;size=rng.uniform(.075,.23)*(1.55 if j%7==0 else 1)
+            radius=142;size=rng.uniform(.22,.49)*(1.55 if j%7==0 else 1)
             centre=(radius*cos(a)*cos(e),radius*sin(a)*cos(e),radius*sin(e))
             right=(-sin(a),cos(a),0);up=(-cos(a)*sin(e),-sin(a)*sin(e),cos(e))
             shape=[]
