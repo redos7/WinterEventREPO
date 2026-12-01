@@ -18,7 +18,7 @@ namespace StarlightCabaret
         Vector3 approach;
         Rigidbody seatedBody;
         RigidbodyConstraints addedConstraints;
-        static Room Current=>PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode ? PhotonNetwork.CurrentRoom : null;
+        static Room Current=>CabaretNetwork.Online ? CabaretNetwork.Room : null;
 
         public CabaretSeats(VenueModel hall,Action<Vector3,Quaternion> travel)
         {
@@ -62,7 +62,7 @@ namespace StarlightCabaret
             if(owner is int held && held!=0){hint="Chair occupied";return true;}
             hint=key+"   Sit in chair "+(index+1);
             if(!pressed)return true;
-            int mine=network==null?1:PhotonNetwork.LocalPlayer.ActorNumber;
+            int mine=network==null?1:CabaretNetwork.Actor;
             if(network!=null && !Change(network,Keys[index],0,mine))return true;
             selected=index;room=network;actor=mine;deadline=Time.unscaledTime+4f;
             if(room==null)Sit(pc);
@@ -72,6 +72,7 @@ namespace StarlightCabaret
         void Sit(PlayerController pc)
         {
             var chair=hall.Seats[selected];
+            if(NativeCabaretClient.Active){seatedBody=pc.rb;var facingNative=Quaternion.LookRotation(-chair.forward,Vector3.up);if(CameraAim.Instance)CameraAim.Instance.SetPlayerAim(facingNative,true);return;}
             approach=pc.rb.position;
             footOffset=pc.col && pc.col.enabled ? Mathf.Clamp(approach.y-pc.col.bounds.min.y,0,1.25f) : .05f;
             var facing=Quaternion.LookRotation(-chair.forward,Vector3.up);
@@ -122,6 +123,7 @@ namespace StarlightCabaret
 
         bool TryStand(PlayerController pc,Transform chair)
         {
+            if(NativeCabaretClient.Active){Change(room,Keys[selected],actor,0);return true;}
             Vector3 floor=approach;floor.y=chair.position.y;
             if(!ClearFloor(floor,pc))
             {
