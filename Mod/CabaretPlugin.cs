@@ -1,0 +1,375 @@
+using System;
+using System.Linq;
+using BepInEx;
+using HarmonyLib;
+using BepInEx.Configuration;
+using Photon.Pun;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Properties = ExitGames.Client.Photon.Hashtable;
+
+namespace StarlightCabaret
+{
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.0.0")]
+    public sealed class CabaretPlugin : BaseUnityPlugin
+    {
+        const string Prefix="StarlightCabaret.v1.";
+        static readonly Vector3 Origin=new Vector3(0,0,-68);
+        internal static CabaretPlugin Active;
+        Harmony patches;
+        ConfigEntry<KeyCode> visit, use, journal;
+        MidnightPost post;
+        CandlelightEncore encore;
+        WinterglassLine line;
+        VenueModel hall;
+        CabaretSeats chairs;
+        ExcursionTrain train;
+        bool inside, failed;
+
+        string hint="";
+        float nextAction, arrivalHintUntil;
+        readonly int[] soloGifts=new int[4];
+        Vector3[] giftHomes;
+        Quaternion[] giftRotations;
+        bool soloShow=true;
+        int soloFestival, lastFestival=-1;
+        AudioSource chimes;
+        float toastStart=-1f, toastResultUntil;
+        string toastResult="";
+        readonly AudioClip[] notes=new AudioClip[4];
+        bool Online => PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode;
+        int Actor => Online ? PhotonNetwork.LocalPlayer.ActorNumber : 1;
+        void Awake()
+        {
+            visit=Config.Bind("Controls","Visit or return",KeyCode.F5,"Host control. Load the event from the lobby or return the group to the lobby.");
+            var migrated=Config.Bind("Migration","F5 default applied",false,"Records the one-time switch from the old F8 default.");
+            if(!migrated.Value)
+            {
+                if(visit.Value==KeyCode.F8)visit.Value=KeyCode.F5;
+                migrated.Value=true;
+            }
+            use=Config.Bind("Controls","Interact",KeyCode.E,"Interact with the venue, sit in a chair, or stand up.");
+            var interactMigrated=Config.Bind("Migration","E interaction default applied",false,"Records the one-time switch from the old G default.");
+            if(!interactMigrated.Value)
+            {
+                if(use.Value==KeyCode.G)use.Value=KeyCode.E;
+                interactMigrated.Value=true;
+            }
+            journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
+            Active=this;patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));
+            CabaretLevel.Register(RunManager.instance);
+            CreateChimes();
+            SceneManager.activeSceneChanged+=SceneChanged;
+            Logger.LogInfo("Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
+        }
+        void SceneChanged(Scene oldScene,Scene newScene)
+        {
+            if(inside && Online)
+                for(int i=0;i<4;i++)if(ReadGift(i)==-Actor)WriteGift(i,-Actor,0);
+            Clear();
+        }
+        void Clear()
+        {
+            train?.Release();train=null;chairs?.Release();chairs=null;
+            hall?.Dispose();hall=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
+            Array.Clear(soloGifts,0,soloGifts.Length);
+        }
+        void OnDestroy()
+        {
+            SceneManager.activeSceneChanged-=SceneChanged;
+            foreach(var note in notes)if(note)Destroy(note);
+            patches?.UnpatchSelf();Active=null;
+            Clear();
+        }
+        void PrepareVenue()
+        {
+            if(hall==null)
+            {
+                var root=new GameObject("Starlight Cabaret");root.SetActive(false);root.transform.position=Origin;
+                try
+                {
+                    hall=new VenueModel(root);
+                    post=new MidnightPost(hall);encore=new CandlelightEncore(hall);line=new WinterglassLine(hall);
+                    train=new ExcursionTrain(hall,Travel);
+                    root.AddComponent<TrainVisuals>().Bind(train);
+                    chairs=new CabaretSeats(hall,Travel);
+                    giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
+                    giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();
+                    root.SetActive(true);hall.SetVisible(false); Physics.SyncTransforms();
+                }
+                catch(Exception ex) {hall?.Dispose();hall=null;Destroy(root);failed=true;Logger.LogError(ex);return;}
+            }
+        }
+        internal void BuildEvent(StartRoom room)
+        {
+            if(hall!=null)return;
+            PrepareVenue();if(hall==null)return;
+            // Keep the level's native truck, network services and item sockets. The
+            // generator uses event SpawnPoints for player placement before play opens.
+            foreach(var point in room.GetComponentsInChildren<SpawnPoint>(true))Destroy(point);
+            foreach(var slot in hall.Arrivals)
+            {
+                var spawn=new GameObject("Cabaret guest arrival");
+                spawn.transform.SetParent(hall.Root.transform,false);spawn.transform.localPosition=slot;
+                spawn.AddComponent<SpawnPoint>();
+            }
+            hall.SetVisible(true);inside=true;lastFestival=-1;toastStart=-1f;toastResultUntil=0;
+            arrivalHintUntil=Time.unscaledTime+10f;
+            Physics.SyncTransforms();
+        }
+        void Recover()
+        {
+            train?.Release();chairs?.Release();
+            Travel(Origin+hall.Arrivals[(Actor-1)%hall.Arrivals.Length],Quaternion.identity);
+        }
+        void Travel(Vector3 to,Quaternion rotation)
+        {
+            var pc=PlayerController.instance;
+            var avatar=PlayerAvatar.instance;
+            foreach(var body in new[]{pc.rb,avatar.GetComponent<Rigidbody>()})
+            {
+                if(!body)continue;
+                if(!body.isKinematic){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
+                body.position=to;body.rotation=rotation;
+            }
+            pc.transform.SetPositionAndRotation(to,rotation);
+            avatar.transform.SetPositionAndRotation(to,rotation);
+            pc.OverrideTurnRotation(rotation,.12f);Physics.SyncTransforms();
+        }
+        void EnsureNetworkDefaults()
+        {
+            if(!Online || !PhotonNetwork.IsMasterClient || Time.unscaledTime<nextDefaults)return;
+            nextDefaults=Time.unscaledTime+1;
+            var room=PhotonNetwork.CurrentRoom;var p=new Properties();
+            for(int i=0;i<4;i++)
+            {
+                string k=Prefix+"gift"+i;
+                if(!room.CustomProperties.ContainsKey(k))p[k]=0;
+                else if(room.CustomProperties[k] is int owner && owner<0 && !room.Players.ContainsKey(-owner))
+                    room.SetCustomProperties(new Properties{{k,0}},new Properties{{k,owner}});
+            }
+            if(!room.CustomProperties.ContainsKey(Prefix+"light"))p[Prefix+"light"]=true;
+            if(!room.CustomProperties.ContainsKey(Prefix+"festival"))p[Prefix+"festival"]=0;
+            ExcursionTrain.Maintain(room,p);
+            CabaretSeats.Maintain(room,p);
+            MidnightPost.Defaults(p,room.CustomProperties);
+            CandlelightEncore.Defaults(p,room.CustomProperties);
+            WinterglassLine.Defaults(p,room.CustomProperties);
+            if(p.Count>0)room.SetCustomProperties(p);
+        }
+        float nextDefaults;
+        int ReadGift(int i) => Online ? (PhotonNetwork.CurrentRoom.CustomProperties[Prefix+"gift"+i] as int? ?? 0) : soloGifts[i];
+        void WriteGift(int i,int expected,int value)
+        {
+            if(Online)PhotonNetwork.CurrentRoom.SetCustomProperties(new Properties{{Prefix+"gift"+i,value}},new Properties{{Prefix+"gift"+i,expected}});
+            else if(soloGifts[i]==expected)soloGifts[i]=value;
+        }
+        bool Show => Online ? (PhotonNetwork.CurrentRoom.CustomProperties[Prefix+"light"] as bool? ?? true) : soloShow;
+        void Cue()
+        {
+            bool prev=Show;
+            if(Online)PhotonNetwork.CurrentRoom.SetCustomProperties(new Properties{{Prefix+"light",!prev}},new Properties{{Prefix+"light",prev}});
+            else soloShow=!prev;
+        }
+        void ArrangeGift(int i,int state)
+        {
+            var g=hall.Gifts[i];
+            g.localRotation=giftRotations[i];
+            if(state>0 && state<=hall.Tables.Count)
+            {
+                // Each parcel has a fixed corner, including when several move to the same table.
+                float a=i*Mathf.PI*.5f;g.localPosition=hall.Tables[state-1].localPosition+new Vector3(.31f*Mathf.Cos(a),.79f,.31f*Mathf.Sin(a));return;
+            }
+            if(state<0)
+            {
+                PlayerAvatar owner=null;
+                if(-state==Actor)owner=PlayerAvatar.instance;
+                else if(Online && PhotonNetwork.CurrentRoom.Players.TryGetValue(-state,out var user))owner=SemiFunc.PlayerAvatarGetFromPhotonPlayer(user);
+                if(owner){var t=owner.transform;g.position=t.position+t.forward*.65f+t.right*.20f+Vector3.up*.22f;g.rotation=t.rotation;return;}
+            }
+            g.localPosition=giftHomes[i];
+        }
+        void CreateChimes()
+        {
+            chimes=gameObject.AddComponent<AudioSource>();
+            chimes.playOnAwake=false;
+            chimes.spatialBlend=0;
+            const int sampleRate=22050;
+            float[] pitches={392f,494f,587f,784f};
+            for(int n=0;n<pitches.Length;n++)
+            {
+                var pcm=new float[sampleRate*2];
+                for(int i=0;i<pcm.Length;i++)
+                {
+                    float t=(float)i/sampleRate, phase=2*Mathf.PI*pitches[n]*t;
+                    pcm[i]=(.54f*Mathf.Sin(phase)+.23f*Mathf.Sin(phase*2.01f)*Mathf.Exp(-3*t)+
+                        .11f*Mathf.Sin(phase*2.72f)*Mathf.Exp(-5*t))*Mathf.Min(1,110*t)*Mathf.Exp(-3.8f*t);
+                }
+                notes[n]=AudioClip.Create("Winter bell "+n,pcm.Length,1,sampleRate,false);
+                notes[n].SetData(pcm,0);
+            }
+        }
+        int Festival => Online ? (PhotonNetwork.CurrentRoom.CustomProperties[Prefix+"festival"] as int? ?? 0) : soloFestival;
+        void ChangeFestival(int from,int to)
+        {
+            if(Online)PhotonNetwork.CurrentRoom.SetCustomProperties(new Properties{{Prefix+"festival",to}},new Properties{{Prefix+"festival",from}});
+            else if(soloFestival==from)soloFestival=to;
+        }
+        void ShowFestival(int state)
+        {
+            if(state==lastFestival)return;
+            hall.FestivalStars[0].enabled=state>=1;
+            hall.FestivalStars[1].enabled=state>=4;
+            hall.FestivalStars[2].enabled=hall.BeaconLight.enabled=state==5;
+            if(lastFestival>=0 && state>=2 && state<=5)
+                chimes.PlayOneShot(notes[new[]{0,2,1,3}[state-2]],.33f);
+            lastFestival=state;
+        }
+        bool UseFestival(Vector3 pos,bool pressed,int state)
+        {
+            var stations=hall.FestivalStations;
+            if(Vector3.Distance(pos,stations[0])<2f)
+            {
+                hint=state==0?use.Value+"   Assemble the brass star":state==5?use.Value+"   Begin a new lantern ceremony":
+                    state<4?"Star assembled  •  Ring low, high, middle in the bell room":"Star tuned  •  Light the courtyard beacon";
+                if(pressed && (state==0 || state==5))ChangeFestival(state,state==0?1:0);
+                return true;
+            }
+            int closest=-1;
+            float best=1.68f;
+            for(int i=0;i<3;i++)
+            {
+                float distance=Vector3.Distance(pos,stations[1]+Vector3.right*((i-1)*.92f));
+                if(distance<best){closest=i;best=distance;}
+            }
+            if(closest>=0)
+            {
+                string[] labels={"low","middle","high"};
+                if(state>=1 && state<=3)
+                {
+                    int target=state==1?0:state==2?2:1;
+                    hint=use.Value+"   Ring "+labels[closest]+"   •   Next note: "+labels[target];
+                    if(pressed)
+                    {
+                        if(closest==target)ChangeFestival(state,state+1);
+                        else {chimes.PlayOneShot(notes[closest],.24f);if(state!=1)ChangeFestival(state,1);}
+                    }
+                }
+                else
+                {
+                    hint=use.Value+"   Play "+labels[closest]+" bell"+(state==0?"   •   Start at the wrapping bench":"");
+                    if(pressed)chimes.PlayOneShot(notes[closest],.28f);
+                }
+                return true;
+            }
+            if(Vector3.Distance(pos,stations[2])<2.3f)
+            {
+                hint=state==4?use.Value+"   Light the courtyard star":state==5?"The courtyard star is lit":
+                    state==0?"An unlit star  •  Visit the wrapping bench":"An unlit star  •  Finish the bell melody";
+                if(pressed && state==4)ChangeFestival(4,5);
+                return true;
+            }
+            return false;
+        }
+        bool ToastMarshmallow(Vector3 pos,bool input)
+        {
+            bool nearby=Vector3.Distance(pos,hall.Firepit)<2.22f;
+            if(!nearby || !input)
+            {
+                toastStart=-1f;hall.ToastingFork.enabled=false;
+                return false;
+            }
+            float now=Time.unscaledTime;
+            bool held=Input.GetKey(use.Value);
+            if(toastStart<0 && Input.GetKeyDown(use.Value)){toastStart=now;toastResultUntil=0;}
+            hall.ToastingFork.enabled=toastStart>=0 && held;
+            if(toastStart>=0)
+            {
+                float time=now-toastStart;
+                if(!held)
+                {
+                    toastResult=time<1.5f?"A soft, snowy marshmallow":time<3.4f?"A golden toasted marshmallow":"A smoky, charred marshmallow";
+                    if(time>=1.5f && time<3.4f)chimes.PlayOneShot(notes[1],.18f);
+                    toastStart=-1;toastResultUntil=now+2.4f;
+                }
+                else
+                {
+                    hint=time<1.5f?"Toasting over the fire…":time<3.4f?"Golden! Release "+use.Value:"The marshmallow is charring";
+                    return true;
+                }
+            }
+            hint=now<toastResultUntil?toastResult:"Hold "+use.Value+"   Toast a marshmallow";
+            return true;
+        }
+        void FixedUpdate()=>train?.FixedStep();
+        void Update()
+        {
+            hint="";var pc=PlayerController.instance;
+            if(inside)EnsureNetworkDefaults();
+            if(!pc || !pc.rb || !PlayerAvatar.instance || failed || !pc.isActiveAndEnabled || SemiFunc.IsSpectating())
+            {
+                train?.Release();chairs?.Release();return;
+            }
+            line?.RefreshGate();
+            bool input=Cursor.lockState==CursorLockMode.Locked && !Cursor.visible;
+            if(!inside)
+            {
+                if(!input || !RunManager.instance || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated || !CabaretLevel.Host)return;
+                if(!SemiFunc.RunIsLobby() && !SemiFunc.RunIsLobbyMenu())return;
+                hint=visit.Value+"   Take the group to Starlight Cabaret";
+                if(Input.GetKeyDown(visit.Value))CabaretLevel.Switch(true);
+                return;
+            }
+            if(!LevelGenerator.Instance || !LevelGenerator.Instance.Generated)return;
+            if(hall==null)return;
+            var pos=pc.rb.position-Origin;
+            if(pos.y < -4f || pos.y > 11f || !hall.WalkBounds.Contains(new Vector2(pos.x,pos.z)))
+            {
+                for(int i=0;i<4;i++)if(ReadGift(i)==-Actor)WriteGift(i,-Actor,0);
+                Recover();
+                return;
+            }
+            bool pressed=input && Input.GetKeyDown(use.Value) && Time.unscaledTime>=nextAction;
+            if(pressed)nextAction=Time.unscaledTime+.35f;
+            int carried=-1;
+            for(int i=0;i<4;i++){int state=ReadGift(i);ArrangeGift(i,state);if(state==-Actor)carried=i;}
+            hall.StageLight.enabled=Show;
+            int festival=Festival;
+            ShowFestival(festival);
+            if(EnvironmentDirector.Instance){EnvironmentDirector.Instance.OverrideFogDistance(new Vector2(350,420));EnvironmentDirector.Instance.FarClipPlaneOverride(430);}
+            hall.Snow.Tick(Time.time);
+            line.Tick(PlayMusicNote);
+            encore.Tick();
+            hall.Practicals.Tick(Time.time);
+            post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);
+            if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
+            if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint;return;}
+            if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}
+            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+"   Return the group to the lobby":"The host can return the group to the lobby";if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
+            if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?"   Dim the stage":"   Light the stage");if(pressed)Cue();return;}
+            if(ToastMarshmallow(pos,input))return;
+            if(UseFestival(pos,pressed,festival))return;
+            if(line.Use(pos,pressed,use.Value,out var railHint)){hint=railHint;return;}
+            if(post.Use(pos,pressed,use.Value,out var postHint)){hint=postHint;return;}
+            if(input && chairs.Target(pc,pressed,use.Value,out seatHint)){hint=seatHint;return;}
+            if(carried>=0)
+            {
+                for(int i=0;i<hall.Tables.Count;i++)if(Vector3.Distance(pos,hall.Tables[i].localPosition+Vector3.up*.7f)<1.55f)
+                {hint=use.Value+"   Leave gift at this table";if(pressed)WriteGift(carried,-Actor,i+1);return;}
+                hint=use.Value+"   Return gift to the tree";if(pressed)WriteGift(carried,-Actor,0);return;
+            }
+            for(int i=0;i<4;i++)if(ReadGift(i)>=0 && Vector3.Distance(pc.rb.position,hall.Gifts[i].position+Vector3.up*.22f)<1.45f)
+            {hint=use.Value+"   Carry gift";if(pressed)WriteGift(i,ReadGift(i),-Actor);return;}
+            if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
+            if(Time.unscaledTime<arrivalHintUntil)hint="Stage ahead   •   "+journal.Value+" for the Midnight Post investigation";
+        }
+        void PlayMusicNote(int pitch) => chimes.PlayOneShot(notes[pitch],.24f);
+        void OnGUI()
+        {
+            if(inside)post?.Draw(journal.Value);
+            if(hint.Length==0)return;
+            float width=Mathf.Min(590,Screen.width-24);
+            GUI.Box(new Rect((Screen.width-width)/2,Screen.height-84,width,29),hint);
+        }
+    }
+}

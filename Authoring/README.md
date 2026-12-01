@@ -1,0 +1,43 @@
+# Model source
+
+Open Map/StarlightCabaret.glb in Blender or any glTF 2.0 editor. Scene units are metres. The source contains named room groups, instanced chairs, tables, place settings, portable parcels and punctual lights. All mesh and material data is embedded. The collision descriptions and interaction positions are stored in the glTF scene extras. The game plugin reads those extras directly.
+
+The original Tripo exports are in Tripo/. Each contains a baked colour atlas. UV seams and source normals are preserved when importing. The thirty chairs share a 3,774-triangle mesh and the twelve tabletop candles share a 4,553-triangle chamberstick mesh. Short connected edges are collapsed in local space while UV islands remain separate. The press, sleigh, locomotive, telescope and carousel keep their original Smart Mesh silhouettes.
+
+| Prop | Tripo task |
+| --- | --- |
+| Frostline iced cedar | 45211d24-ceb5-4f6f-9def-0ddf57108b53 |
+| Frostline silver birch | b3945185-6aa4-4a3b-a675-d25b676b073f |
+| Midwinter brass chamberstick | 699d69e9-a4c0-4289-93f3-560b025b2995 |
+| Carved stone fireplace | 61a25ac5-a4b3-43ad-8966-a24587e6fa51 |
+| Cabaret chair, repainted | b45aed73-7cef-438e-a0ed-475f5b4f81b8 |
+| Earlier table lantern | e4f5460e-9ca8-4889-b00d-279bb1aced57 |
+| Parcel sleigh | 866e81a2-238a-41b1-887a-0bef05cea55e |
+| Ticket press | 44f47238-20f3-46ce-a6d3-5ff17269ede0 |
+| Locomotive, miniature and full-size | d37aee8c-7a1b-4552-a348-639cf4400f42 |
+| Telescope | 5ee11b5b-f2c5-4a84-9151-c53396531995 |
+| Music-box carousel | ffb12516-09cd-4030-86e9-61485f834991 |
+| Stage ribbon microphone | 7e600d89-37f5-4e99-b32e-d228f81fc4b1 |
+| Decorated fir | 5ff5244c-8542-4877-85c1-d05811fa9f1b |
+| Three-shade chandelier | d0316b93-eeb0-4652-808e-7d3f76f65fe7 |
+| Open excursion wagon | c28e81a3-b829-4050-835c-16ddee98916b |
+
+The editable kit also includes the first enclosed carriage study, Tripo task 7e9259b7-3810-4418-8a20-65961ab6bdaa. The open wagon gives all four riders a view of the grounds.
+
+The estate has 1,430.5 m² of modeled floors and courtyard. Authoring/winter_estate.py builds the south wing, snowy grounds and skyline. Authoring/midnight_post.py builds the archive and observatory. Authoring/winterglass.py builds the four-room station, signal apparatus, moving railway and keeper’s snowglobe. Authoring/event_clips.py adds seven standalone glTF clips for the chest, telescope, meteors, encore, railway departure, wind-up village and working light path. In R.E.P.O. the mod drives those props from room state and moves the lost-luggage collider with its screen. The GLB extras contain collision sizes, thirty arrival slots and all interaction coordinates.
+
+Run from the source folder using Python 3:
+
+    python3 Authoring/build_hall.py
+    python3 Authoring/verify_map.py
+    python3 Authoring/verify_surfaces.py
+
+To build the plugin with a .NET SDK capable of targeting netstandard2.1:
+
+    dotnet build Mod/StarlightCabaret.csproj -c Release -p:GameManaged="/path/to/REPO_Data/Managed" -p:BepInExCore="/path/to/BepInEx/core"
+
+The generated DLL embeds the map. The mod does not distribute any game assemblies. The preview images are offline renders of the generated geometry. The station previews show the train in transit and the icehouse signal aligned. The layout is a roof cutaway. The game adds moving snowfall, chimes and the fireside toasting fork.
+
+Authoring/express_yard.py builds the exterior rail yard beyond the east gate in the garden. The full-size engine shares a texture atlas with the Winterglass miniature. Mod/ExcursionTrain.cs assembles the engine, coach and headlight as a driven rigidbody and a separately guided passenger carriage. The host applies traction and braking forces, and peers receive timed motion samples. Four rider berths use room property compare-and-swap to resolve simultaneous boarding. TrainSounds.cs synthesizes spatial exhaust pulses and a departure whistle. The cabaret runner uses adjacent polygons for the inlays and the stage is a single stepped shell. The painted hero meshes undergo coplanar overlap trimming during import.
+
+The Frostline Circuit shares a closed, graded centreline between the track mesh and both train bodies. The route includes a station straight, a snow cutting, a trestle above Glasswater Creek and the northern birch grove. Each fire and candle has an animated wick- or ember-anchored mesh. The tree lights run on eight emissive circuits. The sky uses separate stellar, cloud, auroral and lunar surfaces, centred on the venue camera for the duration of its render.

@@ -1,0 +1,157 @@
+using System;
+using System.Linq;
+using Photon.Pun;
+using Photon.Realtime;
+using UnityEngine;
+using Props = ExitGames.Client.Photon.Hashtable;
+
+namespace StarlightCabaret
+{
+    internal sealed class CabaretSeats
+    {
+        static readonly string[] Keys=Enumerable.Range(1,30).Select(i=>"StarlightCabaret.seat."+i).ToArray();
+        readonly VenueModel hall;
+        readonly Action<Vector3,Quaternion> travel;
+        int selected=-1,actor;
+        Room room;
+        float deadline,footOffset;
+        Vector3 approach;
+        Rigidbody seatedBody;
+        RigidbodyConstraints addedConstraints;
+        static Room Current=>PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode ? PhotonNetwork.CurrentRoom : null;
+
+        public CabaretSeats(VenueModel hall,Action<Vector3,Quaternion> travel)
+        {
+            this.hall=hall;
+            this.travel=travel;
+        }
+
+        public static void Maintain(Room room,Props missing)
+        {
+            foreach(string key in Keys)
+            {
+                if(!room.CustomProperties.ContainsKey(key))missing[key]=0;
+                else if(room.CustomProperties[key] is int owner && owner!=0 &&
+                    (!room.Players.TryGetValue(owner,out var player) || player.IsInactive))
+                    Change(room,key,owner,0);
+            }
+        }
+
+        static bool Change(Room room,string key,int before,int after)=>
+            room.SetCustomProperties(new Props{{key,after}},new Props{{key,before}});
+
+        public bool Target(PlayerController pc,bool pressed,KeyCode key,out string hint)
+        {
+            hint="";
+            Vector3 local=pc.rb.position-hall.Root.transform.position;
+            if(Mathf.Abs(local.x)>7.6f || Mathf.Abs(local.z)>7.6f || local.y>3)return false;
+            var cam=Camera.main;
+            if(!cam || !Physics.Raycast(cam.ViewportPointToRay(new Vector3(.5f,.5f,0)),out var hit,2.45f,
+                                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) ||
+                !hall.SeatHits.TryGetValue(hit.collider,out int index))return false;
+            var network=Current;
+            object owner=network?.CustomProperties[Keys[index]];
+            if(network!=null && !(owner is int)){hint="Preparing chairs…";return true;}
+            if(owner is int held && held!=0){hint="Chair occupied";return true;}
+            hint=key+"   Sit in chair "+(index+1);
+            if(!pressed)return true;
+            int mine=network==null?1:PhotonNetwork.LocalPlayer.ActorNumber;
+            if(network!=null && !Change(network,Keys[index],0,mine))return true;
+            selected=index;room=network;actor=mine;deadline=Time.unscaledTime+4f;
+            if(room==null)Sit(pc);
+            return true;
+        }
+
+        void Sit(PlayerController pc)
+        {
+            var chair=hall.Seats[selected];
+            approach=pc.rb.position;
+            footOffset=pc.col && pc.col.enabled ? Mathf.Clamp(approach.y-pc.col.bounds.min.y,0,1.25f) : .05f;
+            var facing=Quaternion.LookRotation(-chair.forward,Vector3.up);
+            // Leave a little space behind the player's collider for the upholstered back.
+            var position=chair.position-chair.forward*.11f+Vector3.up*(.51f+footOffset);
+            travel(position,facing);
+            if(CameraAim.Instance)CameraAim.Instance.SetPlayerAim(facing,true);
+            seatedBody=pc.rb;
+            var lockAxes=RigidbodyConstraints.FreezePositionX|RigidbodyConstraints.FreezePositionZ;
+            addedConstraints=lockAxes & ~seatedBody.constraints;
+            seatedBody.constraints|=lockAxes;
+            Hold(pc);
+        }
+
+        static void Hold(PlayerController pc)
+        {
+            pc.MoveMult(0,.15f);
+            pc.CrouchOverride(.15f);
+        }
+
+        public bool Tick(PlayerController pc,bool pressed,KeyCode key,out string hint)
+        {
+            hint="";
+            if(selected<0)return false;
+            if(room!=Current){Release();return false;}
+            var chair=hall.Seats[selected];
+            int owner=room==null?actor:room.CustomProperties[Keys[selected]] as int? ?? 0;
+            if(!seatedBody)
+            {
+                hint="Taking a seat…";
+                if(Vector3.Distance(pc.rb.position,chair.position+Vector3.up*.5f)>2.8f ||
+                   (owner!=0 && owner!=actor) || pressed || Time.unscaledTime>=deadline)Release();
+                else if(owner==actor)Sit(pc);
+                return true;
+            }
+            if(pc.rb!=seatedBody || owner!=actor || Vector3.Distance(pc.rb.position,chair.position)>2.2f)
+            {
+                Release();return false;
+            }
+            hint=key+"   Stand up";
+            if(pressed || SemiFunc.InputDown(InputKey.Jump) || SemiFunc.InputDown(InputKey.Tumble))
+            {
+                if(TryStand(pc,chair))return true;
+                hint="The aisle is occupied   •   "+key+" to try again";
+            }
+            Hold(pc);return true;
+        }
+
+        bool TryStand(PlayerController pc,Transform chair)
+        {
+            Vector3 floor=approach;floor.y=chair.position.y;
+            if(!ClearFloor(floor,pc))
+            {
+                bool found=false;
+                // Try both sides and the aisle behind the chair when another guest has moved in.
+                for(int ring=0;ring<3 && !found;ring++)
+                    for(int step=0;step<12 && !found;step++)
+                    {
+                        var offset=Quaternion.Euler(0,step*30,0)*chair.forward*(.9f+.4f*ring);
+                        floor=chair.position+offset;found=ClearFloor(floor,pc);
+                    }
+                if(!found)return false;
+            }
+            var dest=floor+Vector3.up*(footOffset+.025f);
+            var facing=Quaternion.Euler(0,pc.transform.eulerAngles.y,0);
+            Release();travel(dest,facing);return true;
+        }
+
+        bool ClearFloor(Vector3 floor,PlayerController pc)
+        {
+            Vector3 local=floor-hall.Root.transform.position;
+            if(Mathf.Abs(local.x)>7.12f || Mathf.Abs(local.z)>7.12f)return false;
+            var avatar=PlayerAvatar.instance.transform;
+            foreach(var c in Physics.OverlapCapsule(floor+Vector3.up*.34f,floor+Vector3.up*1.48f,
+                                                    .30f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                if(!c.transform.IsChildOf(pc.transform) && !c.transform.IsChildOf(avatar))return false;
+            return true;
+        }
+
+        public void Release()
+        {
+            if(selected<0)return;
+            if(seatedBody)seatedBody.constraints &= ~addedConstraints;
+            // Send even for pending requests. The ordered release follows the claim,
+            // and its owner check leaves the winner of a competing claim alone.
+            if(room!=null && room==Current)Change(room,Keys[selected],actor,0);
+            selected=-1;seatedBody=null;room=null;addedConstraints=0;
+        }
+    }
+}
