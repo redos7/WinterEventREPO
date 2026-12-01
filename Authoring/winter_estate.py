@@ -301,9 +301,12 @@ def build_estate(k):
     build_express(k,slab)
     import scenic_line
     line=scenic_line.build(k)
-    # Graze the courtyard snow, observatory apron, and Frost Halt from the painted moon's bearing.
-    for i,(x,y,z,r,power) in enumerate([(12,-39,9.5,29,92),(23,-26,7.7,23,55),(33,-54,6.0,21,66)]):
-        k.light('Moon shaft '+str(i),(x,y,z),power,(.46,.59,.86),.55,r)
+    from night_sky import MOON_BEARING,MOON_ELEVATION
+    direction=(cos(MOON_BEARING)*cos(MOON_ELEVATION),sin(MOON_BEARING)*cos(MOON_ELEVATION),sin(MOON_ELEVATION))
+    # Aim the same moon through the hall glazing and onto three outdoor walking surfaces.
+    for i,(x,y,z,d,r,power) in enumerate([(2,-24,.06,14,23,92),(15,-15,.10,11,19,55),(29,-43,.08,10,20,68),(3,-1,.10,8,13,29)]):
+        pos=tuple(c+d*v for c,v in zip((x,y,z),direction))
+        k.light('Moon shaft '+str(i),pos,power,(.54,.68,.94),.36,r)
     winter_landscape(k,rng)
     scenic_line.scenery(k)
     import starfall_route

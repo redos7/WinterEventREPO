@@ -6,7 +6,7 @@ from meshio_cabaret import Vector, accessor, read_glb
 
 PREFIXES=('15 |','16 |','17 |','21 |','22 |','23 |','25 |','26 |','31 |','32 |','33 |','34 |','35 |','36 |','Glasswater creek','Frostline','Lunar mare','Passing cirrus','Auroral curtains','01 |','02 |','03 |','05 |','06 |','07 |','12 |','13 |','14 |','Parcel ',
           'Cabaret ribbon microphone','Cabaret chandelier','Noel decorated fir',
-          'Tripo chamberstick','Carillon carved fireplace','Express platform button','Cabaret proscenium','Cabaret woven aisle','Noel Express permanent way','Excursion carriage')
+          'Tripo chamberstick','Carillon carved fireplace','Express platform button','Cabaret proscenium','Cabaret woven aisle','Noel Express permanent way','Excursion carriage','Excursion engine','Lantern snow shed','Blue ice arcade','Solstice bell crossing','Crossing bell ','Express wreath and lamps','Express fitted chassis','Express side rod ','Express coach fairy lights','Noel spoked driving wheel')
 TOL=.00015
 
 def overlaps(first,second):
