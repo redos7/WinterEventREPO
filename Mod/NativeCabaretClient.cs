@@ -26,6 +26,7 @@ namespace StarlightCabaret
     {
         internal static NativeCabaretClient Instance;
         ulong lastMotorTick;
+        float sprintPresentationUntil,inputYaw;
         internal static LoadBalancingClient Client => Instance?.client;
         internal static bool Active => Instance && Instance.active && Instance.client?.InRoom == true;
         internal static bool Viewing => Instance && Instance.viewing;
@@ -53,6 +54,7 @@ namespace StarlightCabaret
         uint inputSequence;
         bool pendingJump,predictionSupported,crouchToggle,predictionFrozen;
         readonly NativeMotionPrediction prediction=new NativeMotionPrediction();
+        static readonly AccessTools.FieldRef<PlayerController,bool> CanSlideView=AccessTools.FieldRefAccess<PlayerController,bool>("CanSlide");
         static readonly AccessTools.FieldRef<PlayerAvatar,string> AvatarName=AccessTools.FieldRefAccess<PlayerAvatar,string>("playerName");
         Vector2 inputMove;bool inputCrouch,inputSprint;
         float standColliderHeight;Vector3 standColliderCenter,standColliderSize;
@@ -97,7 +99,7 @@ namespace StarlightCabaret
             button.PlayChime();
             checkingButton = button;
             checkingButton.SetChecking(true);
-            generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
+            generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
             mapHash=GetNativeMapHash();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
@@ -129,7 +131,8 @@ namespace StarlightCabaret
             else inputCrouch=accepting&&SemiFunc.InputHold(InputKey.Crouch);
             inputSprint=accepting&&SemiFunc.InputHold(InputKey.Sprint);
             Vector2 movement=accepting?Vector2.ClampMagnitude(SemiFunc.InputMovement(),1):Vector2.zero;
-            float yaw=Camera.main?Camera.main.transform.eulerAngles.y:pc.transform.eulerAngles.y;
+            // Match stock aim: rendered camera includes bob/noise and must not steer the motor.
+            float yaw=pc.cameraGameObject?pc.cameraGameObject.transform.localRotation.eulerAngles.y:pc.transform.eulerAngles.y;inputYaw=yaw;
             Vector3 move=Quaternion.Euler(0,yaw,0)*new Vector3(movement.x,0,movement.y);inputMove=new Vector2(move.x,move.z);
             // One sequence per predicted render sample; packets may skip sequences.
             // Publishing the same sequence across several frames makes an ACK
@@ -159,7 +162,12 @@ namespace StarlightCabaret
                     if(predictionSupported&&prediction.Ready){pos=prediction.VisualPosition;velocity=prediction.Velocity;}
                     Vector3 target=pos-bodyOffset+Vector3.up*(crouched?.35f:0);
                     var current=pc.rb.position;var final=predictionSupported?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
-                    pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;pc.Crouching=crouched;pc.sprinting=inputSprint&&!crouched;
+                    var facing=Quaternion.Euler(0,inputYaw,0);pc.rb.rotation=facing;pc.transform.rotation=facing;
+                    pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;pc.Crouching=crouched;pc.sprinting=inputSprint&&!crouched&&!predictionFrozen;
+                    // Stock camera bob/zoom consume controller state, not motor velocity.
+                    pc.SprintSpeedLerp=pc.sprinting?(prediction.StockMotor?prediction.SprintProgress:Mathf.Min(1,pc.SprintSpeedLerp+10*Time.unscaledDeltaTime)):0;
+                    if(pc.sprinting&&pc.moving)sprintPresentationUntil=Time.unscaledTime+.5f;
+                    CanSlideView(pc)=!crouched&&!predictionFrozen&&Time.unscaledTime<sprintPresentationUntil;
                     if(pc.col is CapsuleCollider capsule){capsule.height=crouched?Mathf.Max(capsule.radius*2,standColliderHeight-.7f):standColliderHeight;capsule.center=standColliderCenter-Vector3.up*(crouched?.35f:0);}else if(pc.col is BoxCollider box){var size=standColliderSize;size.y=crouched?Mathf.Max(.3f,size.y-.7f):size.y;box.size=size;box.center=standColliderCenter-Vector3.up*(crouched?.35f:0);}
                     PlayerAvatar.instance?.UpdateState(crouched,pc.sprinting,false,false,pc.moving);
                     if(PlayerAvatar.instance){var avatar=PlayerAvatar.instance;AvatarName(avatar)=(string)player["name"]??client.LocalPlayer.NickName;avatar.transform.position=final;var rb=avatar.GetComponent<Rigidbody>();if(rb){rb.isKinematic=true;rb.interpolation=RigidbodyInterpolation.None;rb.position=final;}}

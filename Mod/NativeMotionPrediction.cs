@@ -16,6 +16,7 @@ namespace StarlightCabaret
         readonly RaycastHit[] hits=new RaycastHit[24];
         internal Vector3 Position,Velocity;
         internal bool Crouched,Ready;
+        internal float SprintProgress => motor.Sprint;
         internal bool StockMotor; readonly NativeMovementMotor motor=new NativeMovementMotor();
         Vector3 correction,correctionVelocity;
         float elapsed,consumedTime;uint lastAck;ulong lastTick;bool hasAck;
