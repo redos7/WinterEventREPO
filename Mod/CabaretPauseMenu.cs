@@ -17,7 +17,7 @@ namespace StarlightCabaret
         static readonly AccessTools.FieldRef<MenuManager, MenuPage> CurrentPage =
             AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
 
-        internal static bool Active => CabaretLevel.Selected && CabaretServerJoin.InEventRoom;
+        internal static bool Active => CabaretLevel.Selected && (CabaretServerJoin.InEventRoom || NativeCabaretClient.Active);
 
         [HarmonyPatch(typeof(MenuPageEsc), "Start"), HarmonyPostfix]
         static void Configure(MenuPageEsc __instance)
@@ -139,10 +139,13 @@ namespace StarlightCabaret
         public override void OnPlayerEnteredRoom(Player player) => Refresh();
         public override void OnPlayerLeftRoom(Player player) => Refresh();
 
+        float nextRefresh;
+        void Update(){if(NativeCabaretClient.Active && Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.5f;Refresh();}}
+
         void Refresh()
         {
             if (!popup) return;
-            var players = PhotonNetwork.PlayerList.OrderBy(p => p.ActorNumber).ToArray();
+            var players = CabaretNetwork.Players.OrderBy(p => p.ActorNumber).ToArray();
             var body = popup.bodyTextMesh;
             var area = body.rectTransform;
             const float rowHeight = 25f;
@@ -174,7 +177,7 @@ namespace StarlightCabaret
                 if (!rows.TryGetValue(player.ActorNumber, out var row))
                 {
                     string name = string.IsNullOrWhiteSpace(player.NickName) ? $"Player {player.ActorNumber}" : player.NickName;
-                    if (player.IsLocal)
+                    if (player.IsLocal || NativeCabaretClient.Active)
                     {
                         row = new GameObject("Local player", typeof(RectTransform));
                         row.transform.SetParent(area, false);
@@ -183,7 +186,7 @@ namespace StarlightCabaret
                         label.fontSize = body.fontSize;
                         label.color = body.color;
                         label.richText = false;
-                        label.text = name + " (you)";
+                        label.text = name + (player.IsLocal ? " (you)" : "");
                         label.alignment = TextAlignmentOptions.Midline;
                         label.overflowMode = TextOverflowModes.Ellipsis;
                         label.rectTransform.sizeDelta = new Vector2(area.rect.width, rowHeight);
