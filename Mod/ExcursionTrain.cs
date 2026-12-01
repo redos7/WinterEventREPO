@@ -1,0 +1,322 @@
+using System;
+using Photon.Pun;
+using Photon.Realtime;
+using UnityEngine;
+using Props=ExitGames.Client.Photon.Hashtable;
+
+namespace StarlightCabaret
+{
+    internal sealed class ExcursionTrain
+    {
+        const string Prefix="StarlightCabaret.loop.", Command=Prefix+"direction", Snapshot=Prefix+"motion";
+        const int TourViaFrost=-2;
+        const float DwellSeconds=4;
+        float dwellSince=-1;
+        bool sentContinuation;
+        const float Wheelbase=5.30f;
+        readonly ScenicTrack track;
+        readonly Rigidbody coachBody;
+        float progress;
+        public float TravelDistance=>progress;
+        public float DistanceSince(float previous)=>track.Delta(previous,progress);
+        // Opposing oak benches, with two places on each side of the open aisle.
+        static readonly Vector3[] Berths={
+            new Vector3(-.48f,1.25f,-1.03f),new Vector3(-.48f,1.25f,1.03f),
+            new Vector3(.48f,1.30f,-1.03f),new Vector3(.48f,1.30f,1.03f)};
+        readonly Vector3 origin;
+        readonly Rigidbody body;
+        readonly Transform controller;
+        readonly Transform[] platformButtons=new Transform[2];
+        readonly Vector3[] buttonBases=new Vector3[2];
+        readonly float[] buttonTimes={-10f,-10f};
+        float showOrderUntil;
+        string order="";
+        static readonly int[] Ends={1,-1};
+        readonly Action<Vector3,Quaternion> travel;
+        bool simulating, riding, pendingThrottle;
+        float throttlePressed;
+        float publishTime,lastSent=float.NaN,footHeight,claimUntil,remoteSpeed;
+        int soloDirection,berth=-1,actor,netStamp;
+        Room claimRoom;
+        PlayerController rider;
+        static Room Current=>PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode ? PhotonNetwork.CurrentRoom : null;
+        static string Slot(int index)=>Prefix+"seat"+index;
+        public static bool NeedsHost=>Current!=null && PhotonNetwork.IsMasterClient &&
+            (Current.CustomProperties.ContainsKey(Snapshot) || (Current.CustomProperties[Command] as int? ?? 0)!=0);
+        float CoachPosition=>track.Wrap(progress-Wheelbase);
+        int NextStop=>track.Ahead(progress,track.South) < track.Ahead(progress,0) ? -1:1;
+        int Departure=>Mathf.Abs(track.Delta(progress,0))<.35f?-1:Mathf.Abs(track.Delta(progress,track.South))<.35f?1:NextStop;
+        float Speed=>body.isKinematic?remoteSpeed:Vector3.Dot(body.linearVelocity,track.Heading(progress));
+        static bool Change(Room room,string key,int oldValue,int newValue)=>
+            room.SetCustomProperties(new Props{{key,newValue}},new Props{{key,oldValue}});
+
+        public ExcursionTrain(VenueModel hall,Action<Vector3,Quaternion> travel)
+        {
+            this.travel=travel;
+            var root=hall.Root.transform;
+            origin=root.position;track=new ScenicTrack(hall.ExpressPath,hall.ExpressSouthIndex);
+            var go=new GameObject("Noel Express rigidbody");
+            go.transform.SetParent(root,false);
+            go.transform.localPosition=track.At(0);
+            root.Find("Excursion engine").SetParent(go.transform,true);
+            var coach=new GameObject("Guided passenger carriage");
+            coach.transform.SetParent(root,false);
+            coach.transform.localPosition=track.At(-Wheelbase);
+            root.Find("Excursion carriage").SetParent(coach.transform,true);
+            coachBody=coach.AddComponent<Rigidbody>();coachBody.isKinematic=true;
+            coachBody.interpolation=RigidbodyInterpolation.Interpolate;
+            var headlamp=root.Find("Express headlamp");
+            headlamp.SetParent(go.transform,true);
+            headlamp.localRotation=Quaternion.Euler(8,180,0);
+            var light=headlamp.GetComponent<Light>();light.type=LightType.Spot;light.spotAngle=52;
+            platformButtons[0]=root.Find("Express platform button NOEL EXPRESS");
+            platformButtons[1]=root.Find("Express platform button FROST HALT");
+            for(int i=0;i<platformButtons.Length;i++)buttonBases[i]=platformButtons[i].localPosition;
+            controller=root.Find("Express reverser handle");
+            controller.SetParent(go.transform,true);
+            root.Find("Express reverser pedestal").SetParent(go.transform,true);
+            body=go.AddComponent<Rigidbody>();
+            body.mass=2400;body.useGravity=false;body.isKinematic=true;
+            body.constraints=RigidbodyConstraints.FreezeRotation;
+            body.interpolation=RigidbodyInterpolation.Interpolate;
+            go.AddComponent<TrainSounds>();
+            AddBox(go,0,1.08f,-.24f,1.40f,1.68f,4.97f);
+            AddBox(go,0,2.12f,1.59f,1.43f,1.03f,1.50f);
+            AddBox(coach,0,.77f,0,1.62f,.30f,4.42f);
+            foreach(float side in new[]{-.59f,.59f})AddBox(coach,side,1.06f,0,.36f,.29f,3.64f);
+            foreach(float end in new[]{-2.14f,2.14f})AddBox(coach,0,1.07f,end,1.62f,.42f,.095f);
+            AddBox(go,0,.45f,2.85f,.16f,.19f,.65f);
+            // This is a guided rail vehicle. Constrain it to the running line so a loaded
+            // coach cannot bottom out on its deck or fight undriven tyre contacts.
+            body.centerOfMass=new Vector3(0,.96f,2.12f);
+        }
+        static void AddBox(GameObject obj,float x,float y,float z,float w,float h,float d)
+        {
+            var c=obj.AddComponent<BoxCollider>();c.center=new Vector3(x,y,z);c.size=new Vector3(w,h,d);
+        }
+        public static void Maintain(Room room,Props props)
+        {
+            if(!room.CustomProperties.ContainsKey(Command))props[Command]=0;
+            for(int i=0;i<Berths.Length;i++)
+            {
+                string key=Slot(i);
+                if(!room.CustomProperties.ContainsKey(key))props[key]=0;
+                else if(room.CustomProperties[key] is int owner && owner!=0 &&
+                    (!room.Players.TryGetValue(owner,out var player)||player.IsInactive))Change(room,key,owner,0);
+            }
+        }
+        void Request(int direction)
+        {
+            var room=Current;
+            order=direction==TourViaFrost?"Frostline circuit via Frost Halt":direction<0?"Departing for Frost Halt":direction>0?"Departing for Cabaret":"Brake applied";
+            showOrderUntil=Time.unscaledTime+1.4f;
+            if(room==null)soloDirection=direction;
+            else room.SetCustomProperties(new Props{{Command,direction}});
+        }
+        void DepartFor(int station)=>Request(station<0?TourViaFrost:station);
+        void PlatformDwell(Room room,int command,float left,float speed)
+        {
+            if(command!=TourViaFrost || left>.055f || Mathf.Abs(speed)>.05f)
+            {
+                dwellSince=-1;sentContinuation=false;return;
+            }
+            if(dwellSince<0)dwellSince=Time.unscaledTime;
+            if(sentContinuation || Time.unscaledTime-dwellSince<DwellSeconds)return;
+            if(room==null){soloDirection=1;sentContinuation=true;}
+            else sentContinuation=Change(room,Command,TourViaFrost,1);
+        }
+        public void FixedStep()
+        {
+            var room=Current;
+            bool authority=room==null || PhotonNetwork.IsMasterClient;
+            int[] packet=room?.CustomProperties[Snapshot] as int[];
+            bool hasSample=packet!=null && packet.Length==4;
+            float dt=Time.fixedDeltaTime;
+            if(authority)
+            {
+                if(!simulating)
+                {
+                    body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+                    if(hasSample)
+                    {
+                        progress=track.Wrap(packet[1]*.001f);
+                        body.position=origin+track.At(progress);
+                        body.linearVelocity=track.Heading(progress)*(packet[2]*.001f);
+                    }
+                    lastSent=float.NaN;
+                }
+                progress=track.Project(body.position-origin,progress);
+                var heading=track.Heading(progress);float velocity=Speed;
+                int command=room==null?soloDirection:room.CustomProperties[Command] as int? ?? 0;
+                float target=command<0?track.South:0;
+                float left=track.Ahead(progress,target);
+                if(Mathf.Abs(track.Delta(progress,target))<.055f)left=0;
+                PlatformDwell(room,command,left,velocity);
+                float desired=command==0?0:Mathf.Min(TrainMotion.Cruise,Mathf.Min(left*2.3f,Mathf.Sqrt(2*TrainMotion.Brake*left)));
+                float drive=Mathf.Clamp((desired-velocity)/dt,-TrainMotion.Brake,TrainMotion.Traction);
+                var error=origin+track.At(progress)-body.position;
+                var sideVelocity=body.linearVelocity-heading*velocity;
+                body.AddForce(heading*drive+error*125f-sideVelocity*19f,ForceMode.Acceleration);
+                body.MoveRotation(track.Frame(progress));
+                if(room!=null && Time.unscaledTime>=publishTime &&
+                    (float.IsNaN(lastSent)||Mathf.Abs(velocity)>.004f||Mathf.Abs(track.Delta(progress,lastSent))>.001f))
+                {
+                    room.SetCustomProperties(new Props{{Snapshot,new[]{PhotonNetwork.ServerTimestamp,
+                        Mathf.RoundToInt(progress*1000),Mathf.RoundToInt(velocity*1000),1}}});
+                    lastSent=progress;publishTime=Time.unscaledTime+.15f;
+                }
+            }
+            else
+            {
+                if(simulating){body.collisionDetectionMode=CollisionDetectionMode.Discrete;body.isKinematic=true;}
+                if(hasSample)
+                {
+                    float age=Mathf.Clamp(PostRules.Age(PhotonNetwork.ServerTimestamp,packet[0]),0,.30f);
+                    remoteSpeed=age<.30f?packet[2]*.001f:0;
+                    float target=track.Wrap((packet[1]+age*packet[2])*.001f);
+                    float delta=track.Delta(progress,target);
+                    progress=netStamp==0 || Mathf.Abs(delta)>.9f?target:track.Wrap(progress+delta*(1-Mathf.Exp(-18*dt)));
+                    body.MovePosition(origin+track.At(progress));body.MoveRotation(track.Frame(progress));
+                    netStamp=packet[0];
+                }
+            }
+            coachBody.MovePosition(origin+track.At(CoachPosition));
+            coachBody.MoveRotation(track.Frame(CoachPosition));
+            for(int i=0;i<platformButtons.Length;i++)
+            {
+                float phase=Mathf.Clamp((Time.unscaledTime-buttonTimes[i])/.26f,0,1);
+                platformButtons[i].localPosition=buttonBases[i]-Vector3.up*(.053f*Mathf.Sin(phase*Mathf.PI));
+            }
+            var direction=room==null?soloDirection:room.CustomProperties[Command] as int? ?? 0;
+            controller.localRotation=Quaternion.Euler(Math.Sign(direction)*31,0,0);
+            simulating=authority;
+            if(riding && rider && rider.rb && rider.isActiveAndEnabled)
+            {
+                var anchor=RiderPoint();
+                if((rider.rb.position-anchor).sqrMagnitude>5){Release();return;}
+                rider.Kinematic(.10f);rider.rb.MovePosition(anchor+track.Heading(CoachPosition)*(Speed*dt));
+            }
+        }
+        Vector3 RiderPoint()=>origin+track.At(CoachPosition)+track.Frame(CoachPosition)*(Vector3.up*footHeight+Berths[berth]);
+        public void Release()
+        {
+            if(berth>=0 && claimRoom!=null && claimRoom==Current)Change(claimRoom,Slot(berth),actor,0);
+            berth=-1;riding=false;pendingThrottle=false;rider=null;claimRoom=null;
+        }
+        bool ClearAisle(PlayerController pc,Vector3 floor)
+        {
+            foreach(var c in Physics.OverlapCapsule(floor+Vector3.up*.39f,floor+Vector3.up*1.39f,.30f,
+                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                if(!c.transform.IsChildOf(pc.transform)&&!c.transform.IsChildOf(PlayerAvatar.instance.transform))return false;
+            return true;
+        }
+        public bool Use(PlayerController pc,bool input,bool pressed,KeyCode key,out string hint)
+        {
+            hint="";var room=Current;var local=pc.rb.position-origin;
+            var coach=track.At(CoachPosition);
+            var frame=track.Frame(CoachPosition);
+            var offsetInCoach=Quaternion.Inverse(frame)*(local-coach);
+            if(berth>=0)
+            {
+                if(room!=claimRoom){Release();return false;}
+                int owner=room==null?actor:room.CustomProperties[Slot(berth)] as int? ?? 0;
+                if(!riding)
+                {
+                    hint="Boarding the carriage…";
+                    if((owner!=0 && owner!=actor)||Mathf.Abs(Speed)>.12f||Time.unscaledTime>claimUntil||
+                       Mathf.Abs(offsetInCoach.z)>2.9f || Mathf.Abs(offsetInCoach.x)>2.8f){Release();return true;}
+                    if(owner!=actor)return true;
+                    footHeight=pc.col && pc.col.enabled?Mathf.Clamp(pc.rb.position.y-pc.col.bounds.min.y,0,1.1f):.10f;
+                    rider=pc;riding=true;
+                    var facing=Quaternion.LookRotation(frame*(Berths[berth].x>0?Vector3.left:Vector3.right));
+                    travel(RiderPoint(),facing);
+                    if(CameraAim.Instance)CameraAim.Instance.SetPlayerAim(facing,true);
+                    pc.Kinematic(.10f);
+                }
+                if(owner!=actor || rider!=pc){Release();return false;}
+                pc.MoveMult(0,.15f);pc.CrouchOverride(.15f);
+                if(input)
+                {
+                    if(Input.GetKeyDown(KeyCode.Space))Request(0);
+                    else if(Input.GetKeyDown(KeyCode.W))Request(-1);
+                    else if(Input.GetKeyDown(KeyCode.S))Request(1);
+                }
+                bool moving=Mathf.Abs(Speed)>.10f;
+                int departure=Departure;
+                string action=moving?"Apply brake":departure<0?"Take the Frostline circuit":"Depart for Cabaret";
+                hint=key+"   "+action+"     •     Hold "+key+" or Q to step off";
+                if(!input)pendingThrottle=false;
+                if(pressed)
+                {
+                    if(moving)Request(0);
+                    else {pendingThrottle=true;throttlePressed=Time.unscaledTime;}
+                }
+                bool dismount=input && Input.GetKeyDown(KeyCode.Q);
+                if(pendingThrottle)
+                {
+                    if(Input.GetKey(key) && Time.unscaledTime-throttlePressed>=.65f)
+                    {pendingThrottle=false;dismount=true;}
+                    else if(!Input.GetKey(key))
+                    {pendingThrottle=false;if(!dismount)DepartFor(departure);}
+                }
+                if(Time.unscaledTime<showOrderUntil)hint=order+"   •   "+hint;
+                if(dismount)
+                {
+                    pendingThrottle=false;Request(0);
+                    if(moving){hint="Braking   •   Q to step off when stopped";return true;}
+                    float berthZ=Berths[berth].z;
+                    foreach(float offset in new[]{0f,.82f,-.82f,1.60f,-1.60f})
+                    {
+                        var floor=origin+coach+frame*new Vector3(-1.88f,.10f,berthZ+offset);
+                        if(!ClearAisle(pc,floor))continue;
+                        Release();travel(floor+Vector3.up*(footHeight+.025f),Quaternion.LookRotation(frame*Vector3.left));return true;
+                    }
+                    hint="The platform is occupied";
+                }
+                return true;
+            }
+
+            foreach(int end in Ends)
+            {
+                float station=end>0?0:track.South;
+                var stop=track.At(station-Wheelbase);
+                if(Mathf.Abs(local.x-(stop.x-3.23f))>1.1f || Mathf.Abs(local.z-stop.z)>1.2f || Mathf.Abs(local.y-stop.y)>3f)continue;
+                bool docked=Mathf.Abs(track.Delta(progress,station))<.38f && Mathf.Abs(Speed)<.10f;
+                hint=key+(docked?"   Ring departure bell":"   Call the Noël Express");
+                if(pressed)
+                {
+                    buttonTimes[end>0?0:1]=Time.unscaledTime;
+                    if(docked)DepartFor(-end);else Request(end);
+                }
+                if(Time.unscaledTime<showOrderUntil)hint=order+"   •   "+hint;
+                return true;
+            }
+            var lever=controller.position;
+            if(Vector3.Distance(pc.rb.position,lever)<1.55f)
+            {
+                bool moving=Mathf.Abs(Speed)>.10f;
+                hint=key+(moving?"   Pull the brake":"   Throw the locomotive reverser");
+                if(pressed){if(moving)Request(0);else DepartFor(Departure);}
+                return true;
+            }
+            if(Mathf.Abs(offsetInCoach.x)<2.5f && Mathf.Abs(offsetInCoach.z)<2.38f && Mathf.Abs(offsetInCoach.y)<3.5f && Mathf.Abs(Speed)<.10f)
+            {
+                int best=-1;float distance=float.MaxValue;
+                for(int i=0;i<Berths.Length;i++)
+                {
+                    if(room!=null && !(room.CustomProperties[Slot(i)] is int who && who==0))continue;
+                    float d=(offsetInCoach-Berths[i]).sqrMagnitude;
+                    if(d<distance){best=i;distance=d;}
+                }
+                hint=best<0?"Carriage full or preparing":key+"   Board the Noël Express";
+                if(pressed && best>=0)
+                {
+                    actor=room==null?1:PhotonNetwork.LocalPlayer.ActorNumber;
+                    if(room==null || Change(room,Slot(best),0,actor)){berth=best;claimRoom=room;claimUntil=Time.unscaledTime+3;}
+                }
+                return true;
+            }
+            return false;
+        }
+    }
+}

@@ -1,0 +1,150 @@
+using UnityEngine;
+
+namespace StarlightCabaret
+{
+    internal sealed class TrainVisuals : MonoBehaviour
+    {
+        const float WheelRadius=.441f, CrankRadius=.201f;
+        readonly Transform[,] wheels=new Transform[2,4];
+        readonly Transform[] rods=new Transform[2];
+        readonly Vector3[] centres=new Vector3[2];
+        readonly Transform[] bells=new Transform[3];
+        readonly float[] ringStart={-10,-10,-10};
+        readonly bool[] approaching=new bool[3];
+        AudioClip bellTone;
+        readonly AudioSource[] voices=new AudioSource[3];
+        ExcursionTrain train;
+        Transform engine;
+        ParticleSystem steam;
+        Material steamMaterial;
+        Texture2D steamTexture;
+        float previous,angle,exhaustDistance;
+        public void Bind(ExcursionTrain locomotive)
+        {
+            train=locomotive;
+            engine=transform.Find("Noel Express rigidbody");
+            var coach=transform.Find("Guided passenger carriage");
+            foreach(var name in new[]{"Express fitted chassis","Express wreath and lamps"})
+                transform.Find(name).SetParent(engine,true);
+            foreach(var name in new[]{"Express coach fairy lights","Express carriage lantern"})
+                transform.Find(name).SetParent(coach,true);
+            for(int s=0;s<2;s++)
+            {
+                int side=2*s-1;
+                for(int i=0;i<4;i++)
+                {
+                    wheels[s,i]=transform.Find("Express wheel "+side+" "+i);
+                    wheels[s,i].SetParent(engine,true);
+                }
+                rods[s]=transform.Find("Express side rod "+side);
+                rods[s].SetParent(engine,true);
+                centres[s]=rods[s].localPosition;
+            }
+            bellTone=BellTone();
+            int index=0;
+            foreach(int marker in new[]{239,247,256})
+            {
+                var bell=transform.Find("Crossing bell "+marker);
+                bells[index]=bell;
+                var voice=bell.gameObject.AddComponent<AudioSource>();
+                voice.playOnAwake=false;voice.spatialBlend=1;voice.minDistance=3;voice.maxDistance=25;
+                voice.volume=.26f;voice.pitch=new[]{1f,1.25f,1.5f}[index];
+                voices[index++]=voice;
+            }
+            CreateExhaust();
+            previous=train.TravelDistance;
+            SetGear();
+        }
+        static AudioClip BellTone()
+        {
+            const int rate=22050;
+            var wave=new float[rate*2];
+            for(int i=0;i<wave.Length;i++)
+            {
+                float t=(float)i/rate, phase=t*2*Mathf.PI*440;
+                wave[i]=Mathf.Min(1,t*114)*(.41f*Mathf.Sin(phase)*Mathf.Exp(-t*2.5f)
+                    +.19f*Mathf.Sin(phase*2.71f)*Mathf.Exp(-t*5)
+                    +.12f*Mathf.Sin(phase*4.09f)*Mathf.Exp(-t*8));
+            }
+            var clip=AudioClip.Create("Solstice crossing bell",wave.Length,1,rate,false);
+            clip.SetData(wave,0);return clip;
+        }
+        void CreateExhaust()
+        {
+            string[] shaders={"Sprites/Default","Particles/Standard Unlit","Universal Render Pipeline/Particles/Unlit"};
+            Shader shader=null;
+            foreach(var candidate in shaders){shader=Shader.Find(candidate);if(shader && shader.isSupported)break;}
+            if(!shader || !shader.isSupported)return;
+            var stack=new GameObject("Chimney exhaust");stack.transform.SetParent(engine,false);
+            stack.transform.localPosition=new Vector3(0,3.39f,-1.29f);
+            steam=stack.AddComponent<ParticleSystem>();
+            steam.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=steam.main;main.playOnAwake=false;main.simulationSpace=ParticleSystemSimulationSpace.World;
+            main.startLifetime=1.28f;main.maxParticles=20;main.gravityModifier=-.07f;main.startSpeed=0;
+            var emission=steam.emission;emission.enabled=false;
+            var shape=steam.shape;shape.enabled=false;
+            var size=steam.sizeOverLifetime;size.enabled=true;
+            size.size=new ParticleSystem.MinMaxCurve(1,new AnimationCurve(new Keyframe(0,.28f),new Keyframe(.5f,.83f),new Keyframe(1,1.42f)));
+            var fade=steam.colorOverLifetime;fade.enabled=true;
+            var gradient=new Gradient();gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
+                new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(.53f,.11f),new GradientAlphaKey(.18f,.57f),new GradientAlphaKey(0,1)});
+            fade.color=gradient;
+            steamTexture=new Texture2D(48,48,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+            for(int y=0;y<48;y++)for(int x=0;x<48;x++)
+            {
+                float u=(x-23.5f)/23f,v=(y-23.5f)/23f;
+                float radius=Mathf.Sqrt(u*u+v*v);
+                float alpha=Mathf.Clamp01((1-radius+(.5f-Mathf.PerlinNoise(x*.095f,y*.095f))*.28f)*2.5f);
+                steamTexture.SetPixel(x,y,new Color(1,1,1,alpha*alpha));
+            }
+            steamTexture.Apply(false,true);
+            steamMaterial=new Material(shader){mainTexture=steamTexture};
+            var renderer=stack.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=steamMaterial;
+            renderer.renderMode=ParticleSystemRenderMode.Billboard;steam.Play();
+        }
+        void SetGear()
+        {
+            for(int s=0;s<2;s++)
+            {
+                float theta=angle+s*Mathf.PI*.5f;
+                var spin=Quaternion.AngleAxis(-theta*Mathf.Rad2Deg,Vector3.right);
+                for(int i=0;i<4;i++)wheels[s,i].localRotation=spin;
+                rods[s].localPosition=centres[s]+new Vector3(0,Mathf.Sin(theta),Mathf.Cos(theta))*CrankRadius;
+            }
+        }
+        void LateUpdate()
+        {
+            if(train==null)return;
+            float distance=train.DistanceSince(previous);
+            previous=train.TravelDistance;
+            angle=Mathf.Repeat(angle+distance/WheelRadius,Mathf.PI*2);
+            SetGear();
+            if(Mathf.Abs(distance)<1.4f)
+            {
+                exhaustDistance+=Mathf.Abs(distance);
+                if(steam && exhaustDistance>=.61f)
+                {
+                    exhaustDistance%=.61f;
+                    var p=new ParticleSystem.EmitParams{velocity=Vector3.up*1.12f+engine.right*(.12f*Mathf.Sin(angle)),
+                        startSize=.61f,startRotation=Mathf.Repeat(angle*73,360),startColor=new Color(.75f,.81f,.89f,.52f)};
+                    steam.Emit(p,1);
+                }
+            }
+            for(int i=0;i<bells.Length;i++)
+            {
+                bool near=(engine.position-bells[i].position).sqrMagnitude<75;
+                if(near && !approaching[i] && Mathf.Abs(distance)>.001f)
+                {ringStart[i]=Time.time;voices[i].PlayOneShot(bellTone);}
+                approaching[i]=near;
+                float age=Time.time-ringStart[i];
+                if(age<3)bells[i].localRotation=Quaternion.Euler(0,0,19*Mathf.Sin(age*8)*Mathf.Exp(-age*2));
+            }
+        }
+        void OnDestroy()
+        {
+            if(bellTone)Destroy(bellTone);
+            if(steamMaterial)Destroy(steamMaterial);
+            if(steamTexture)Destroy(steamTexture);
+        }
+    }
+}
