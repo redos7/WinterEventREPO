@@ -46,7 +46,8 @@ minimum1ms: SockSelector.run(0) means infinite blocking, NOT nonblocking polling
 
 ## Scope / verification
 
-Implemented: capsule movement/collision, chairs, ten selectable costumes,
+Implemented: capsule movement/collision, server-authoritative crouch/stand with
+ceiling clearance, sprint, chairs, ten selectable costumes,
 gifts, festival, Midnight Post, encore, Winterglass puzzles, train and timed
 kinematic colliders. Geometry includes323 oriented boxes and3 authored meshes
 (2439triangles) from this repository's GLB. Native physics is not a PhysX clone.
@@ -57,3 +58,18 @@ Model, real Photon SDK, multiroom/admin, voice transport, IPC/crash,30-member
 WAN admission/reentry and null-graphics client structural probes were checked.
 Real gameplay, microphones, visual rendering and FPS require manual testing.
 No game DLLs or private diagnostic patches are distributed in the server source.
+
+## Motion compatibility
+
+Clients negotiate `motion_ack` only when the room advertises
+`native_motion_ack=true`. Legacy clients keep event183 / NC01. Negotiated
+clients receive event185 / NC02 with the same bounded37+36*n byte length
+(max1117bytes for30 humans). Each player's last4bytes are: seat byte
+(255=standing), flags byte (bit0 crouched, bit1 train rider), and little-endian
+low16 of the input sequence actually applied by the physics step. The client
+reconstructs this sequence within a bounded128-sample window, corrects to the
+server pose and replays unacknowledged input for immediate presentation only.
+Clients never submit positions, posture dimensions or speed. Optional input
+`crouch` / `sprint` default false for legacy clients. Keep the server binary
+and client source in step: publishing a client artifact alone does not deploy
+the Rust executable or update its supported costume range.

@@ -71,6 +71,7 @@ fn stale_and_invalid_input_rejected() {
         direction: [1., 0.],
         yaw: 0.,
         jump: false,
+        ..Default::default()
     };
     r.input(1, input.clone()).unwrap();
     assert_eq!(r.input(1, input.clone()).unwrap_err(), "stale_input");
@@ -92,6 +93,7 @@ fn actual_map_wall_prevents_tunneling() {
                 direction: [1., 0.],
                 yaw: 0.,
                 jump: false,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -114,6 +116,7 @@ fn released_input_expires() {
             direction: [1., 0.],
             yaw: 0.,
             jump: false,
+            ..Default::default()
         },
     )
     .unwrap();
