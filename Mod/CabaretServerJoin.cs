@@ -262,17 +262,38 @@ namespace StarlightCabaret
             public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> lobbies) { }
         }
 
-        [HarmonyPatch(typeof(NetworkConnect), "CreateLobby"), HarmonyPostfix]
-        static void ReplaceLobbyCoroutine(NetworkConnect __instance, ref IEnumerator __result)
+        [HarmonyPatch(typeof(NetworkConnect), "Start"), HarmonyPrefix]
+        static bool StartEventConnection(NetworkConnect __instance)
         {
-            if (!requested || returningToMenu)
-                return;
+            if (!requested)
+                return true;
+            if (returningToMenu)
+                return false;
 
             attempt = __instance.gameObject.AddComponent<CabaretServerJoin>();
-            __result = attempt.Join();
+            Debug.Log("[Starlight Cabaret] Starting lobby connection to " + Host + ":" + Port);
+            try
+            {
+                var platform = PlatformManager.instance;
+                PhotonNetwork.NickName = platform && platform.IsInitialised()
+                    ? platform.GetUsername()
+                    : Environment.MachineName;
+                PhotonNetwork.AutomaticallySyncScene = false;
+                DataDirector.instance.PhotonSetVersion();
+                DataDirector.instance.PhotonSetAppId();
+                Object.Instantiate(__instance.punVoiceClient, Vector3.zero, Quaternion.identity);
+                PhotonNetwork.IsMessageQueueRunning = true;
+                PhotonNetwork.Disconnect();
+                __instance.StartCoroutine(attempt.Join());
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                attempt.Fail("Could not initialize the lobby connection.");
+            }
+            return false;
         }
 
-        // The original coroutine marks its own connect attempt. Our callback handles matchmaking instead.
         [HarmonyPatch(typeof(NetworkConnect), nameof(NetworkConnect.OnConnectedToMaster)), HarmonyPrefix]
         static bool UseCustomMatchmaking() => !requested;
 
@@ -289,15 +310,18 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(LoadBalancingClient), nameof(LoadBalancingClient.ConnectUsingSettings)), HarmonyPrefix]
         static void RedirectConnection(LoadBalancingClient __instance, ref AppSettings __0)
         {
-            if (!requested || (!ReferenceEquals(__instance, PhotonNetwork.NetworkingClient)
-                && __instance.ClientType != ClientAppType.Voice))
+            if (!requested || returningToMenu || __instance.ClientType != ClientAppType.Voice)
                 return;
 
-            if (!RedirectedClients.ContainsKey(__instance))
-                RedirectedClients.Add(__instance, (__instance.NameServerHost, __instance.AddressRewriter));
-
-            __instance.AddressRewriter = RewriteAddress;
+            ConfigureAddressRewriter(__instance);
             __0 = EventSettings(__0 ?? PhotonNetwork.PhotonServerSettings.AppSettings);
+        }
+
+        static void ConfigureAddressRewriter(LoadBalancingClient client)
+        {
+            if (!RedirectedClients.ContainsKey(client))
+                RedirectedClients.Add(client, (client.NameServerHost, client.AddressRewriter));
+            client.AddressRewriter = RewriteAddress;
         }
 
         static string RewriteAddress(string address, ServerConnection server)
@@ -348,8 +372,10 @@ namespace StarlightCabaret
                 previousAuth = PhotonNetwork.AuthValues;
                 restoreAuth = true;
                 PhotonNetwork.AuthValues = CreateAuth();
+                ConfigureAddressRewriter(PhotonNetwork.NetworkingClient);
+                var settings = EventSettings(PhotonNetwork.PhotonServerSettings.AppSettings);
                 connecting = true;
-                if (PhotonNetwork.ConnectUsingSettings(PhotonNetwork.PhotonServerSettings.AppSettings))
+                if (PhotonNetwork.ConnectUsingSettings(settings))
                     return;
             }
             catch (Exception exception)
