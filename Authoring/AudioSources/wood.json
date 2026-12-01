@@ -1,0 +1,15 @@
+{
+    "asset": "068bf730ff47144e5863b226ff1e8514",
+    "fileName": "01a2313a-35c1-778a-92d5-f6f26b39e2da.wav",
+    "prompt": "Four isolated footsteps of rubber-soled boots on varnished oak floorboards. Space each step one second apart with silence between contacts. Compact heel-to-toe knocks, a little hollow with a tiny board creak. Dry close Foley, no music or ambience.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 5.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}
