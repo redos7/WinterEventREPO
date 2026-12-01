@@ -1,24 +1,32 @@
-# Starlight Cabaret · The Frostline Circuit
+# Starlight Cabaret · Starfall Express
 
-A Christmas stand-up venue for R.E.P.O. A thirty-seat cabaret with twelve tables opens into a cloakroom, a ribbon workshop, a fireside bell lounge, and a snowy courtyard. Outside, lantern walks run between snow-covered spruce, a parcel sleigh, and a brass star beacon. Look southeast from the garden toward the clock tower for the moon. The archive has a raised book gallery. The observatory opens into an octagonal glass dome, and an uneven ice vault winds over the optical bench. From the courtyard you can watch clouds cross the cratered moon. In the main room, a band of light travels up the decorated fir while the tabletop candle flames bend gently at their wicks.
+Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. Look up through the east glazing, to the right of the stage, for the cratered moon and twinkling stars. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
-## Install and visit
+## Install and enter the level
 
-Import StarlightCabaret-1.7.0.zip as a local mod in r2modman or Thunderstore Mod Manager and launch modded R.E.P.O. Install the same version on every participating client. The ZIP contains the full map. To install manually, copy plugins/StarlightCabaret.dll to your profile's BepInEx/plugins directory and replace any earlier copy.
+Import **StarlightCabaret-2.1.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
-Press **F5** in a playable lobby or within seven metres of the mission truck's level point to visit. You arrive facing the stage. Turn around for the cloakroom, workshop, bell room and garden. Press **F5** in the venue to return to your departure point, or press **E** at the brass-star return door in the cloakroom. The existing lobby configuration determines player capacity. The venue is an optional annex within the current game scene.
+Choose **Join Event Server** in the main menu to join the first open, visible lobby with space on `repo.redos7.uk:27000`. If none is available, the game displays an error and returns to the main menu.
+
+Launch modded R.E.P.O. In a playable lobby, the **host presses F5** to load Starlight Cabaret for the entire group. The event uses the game’s level transition, spawning, room volumes and handheld map. It is available on demand and normal missions retain their ordinary rotation. The host can press **F5** again, or use **E** at the brass-star door in the cloakroom, to bring everyone back to the lobby. Visiting again starts a fresh event. Lobby capacity comes from the group’s game configuration.
 
 ## Take a seat
 
-Approach any of the 30 main-room chairs, look at its cushion or back, and press **E** to sit. Look around to watch the stage or talk to your table. Press **E** again to stand, or **F5** to leave directly. Everyone in a multiplayer room shares the same chair occupancy. Aim at the table itself for gifts and candlelight.
+Approach any of the 30 main-room chairs, look at its cushion or back, and press **E** to sit. Look around to watch the stage or talk to your table. Press **E** again to stand. Everyone in a multiplayer room shares the same chair occupancy. Aim at the table itself for gifts and candlelight.
+
+## Sound
+
+Walking animations trigger 29 individual footsteps generated in Unity AI. Listen for rubber soles on the oak boards, packed snow in the courtyard, shifting ballast beside the rails, and brittle ice in the icehouse. The trestle uses the wood recordings. The carpet runner and tiled rooms use the game’s original material sounds. Local and remote players use the game’s light, medium and heavy footstep mix. Footsteps stop while a player sits or rides.
+
+The lodge hearth and courtyard campfire each play a spatial crackle loop. A steam whistle sounds from the locomotive when it starts moving.
 
 ## Ride the Noël Express
 
 Go through the east opening in the snowy courtyard fence. The green platform canopy marks the cabaret stop. Press **E** beside the stopped open carriage to board. Four players can ride together. Press **E** again to depart. Press **E** while moving to brake. Hold **E** for a moment or press **Q** when stopped to step onto the path. **W** selects Frost Halt, **S** selects the cabaret, and **Space** applies the brake. All four riders can operate the train. On foot, press **E** at a platform pedestal to dispatch a parked train or call it from the other end. The red reverser between the coach and engine also accepts **E**.
 
-From Cabaret, the first leg follows the station road to Frost Halt. The train pauses there for four seconds and then takes the long return through the cedar cutting, over Glasswater trestle and around the northern birch grove. The locomotive and carriage follow the bends separately.
+From Cabaret, the first leg follows the station road to Frost Halt. The train pauses there for four seconds and then takes the long return through the cedar cutting, over Glasswater trestle and around the northern birch grove. The return passes through a lantern-lit timber snow shed, a blue-ice arcade and a crossing where three suspended bells swing and sound as the train passes. The locomotive and carriage follow the bends separately.
 
-The room host drives one rail-guided rigidbody with longitudinal traction and braking. The train body, benches and buffers have physical collision. A whistle sounds on departure and the exhaust cadence follows the distance traveled. Install 1.7.0 on the host and all riders.
+The room host drives one rail-guided rigidbody with longitudinal traction and braking. The train body, benches and buffers have physical collision. A whistle sounds on departure and the exhaust cadence follows the distance traveled. Eight spoked wheels and two coupling rods follow distance traveled. Steam rises from the chimney under power, and the coach carries lit lanterns.
 
 ## The Winterglass Line
 

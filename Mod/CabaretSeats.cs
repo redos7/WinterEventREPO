@@ -37,6 +37,13 @@ namespace StarlightCabaret
             }
         }
 
+        public bool OccupiedBy(int id)
+        {
+            var session=Current;
+            if(session==null)return seatedBody!=null && actor==id;
+            foreach(var key in Keys)if(session.CustomProperties[key] is int owner && owner==id)return true;
+            return false;
+        }
         static bool Change(Room room,string key,int before,int after)=>
             room.SetCustomProperties(new Props{{key,after}},new Props{{key,before}});
 
