@@ -3,7 +3,7 @@ from math import sin, cos, pi, exp, sqrt, asin, atan2
 from random import Random
 import struct, zlib
 
-MOON_BEARING, MOON_ELEVATION = 1.21, 1.15
+MOON_BEARING, MOON_ELEVATION = 1.21, 1.09
 
 def png(w,h,pixels,channels):
     def chunk(tag,b):

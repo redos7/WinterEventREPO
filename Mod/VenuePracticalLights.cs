@@ -53,6 +53,8 @@ namespace StarlightCabaret
         readonly Color[] starlight;
         readonly Light[] pools;
         readonly float[] intensities;
+        readonly Light[] hallLamps;
+        readonly float[] hallIntensities;
         readonly Transform moon,cirrus,aurora;
         float nextFrame;
         public VenuePracticalLights(GameObject root,Material[] materials)
@@ -63,13 +65,16 @@ namespace StarlightCabaret
             starts=sparks.Select(t=>t.localPosition).ToArray();
             stars=materials.Where(m=>m.name.StartsWith("Stellar ")).ToArray();
             starlight=stars.Select(m=>m.color).ToArray();
-            banks=materials.Where(m=>m.name.StartsWith("Filament ")||m.name.StartsWith("Tree lamp ")).ToArray();
+            banks=materials.Where(m=>IsAnimatedBulb(m.name)).ToArray();
             emissions=banks.Select(m=>m.HasProperty("_EmissionColor")?m.GetColor("_EmissionColor"):Color.black).ToArray();
             tints=banks.Select(m=>m.color).ToArray();
             pools=root.GetComponentsInChildren<Light>(true).Where(l=>l.name=="Hearth fire" || l.name=="Courtyard fire" || l.name.StartsWith("Tree bough ")).ToArray();
             intensities=pools.Select(l=>l.intensity).ToArray();
+            hallLamps=root.GetComponentsInChildren<Light>(true).Where(l=>l.name.StartsWith("Chandelier warm glass ") || l.name.StartsWith("Curtain wash ")).ToArray();
+            hallIntensities=hallLamps.Select(l=>l.intensity).ToArray();
             moon=root.transform.Find("Lunar mare");cirrus=root.transform.Find("Passing cirrus");aurora=root.transform.Find("Auroral curtains");
         }
+        internal static bool IsAnimatedBulb(string name)=>name.StartsWith("Filament ") || name.StartsWith("Tree lamp ");
         static float Flutter(float t,float seed)=>Mathf.PerlinNoise(t*1.8f,seed*3.1f)*2-1;
         public static float Candle(float t,int i)=>1+.08f*Flutter(t,i+.31f);
         static float Chase(float t,float phase)=>.5f+.5f*Mathf.Cos(t*1.36f-phase);
@@ -97,14 +102,19 @@ namespace StarlightCabaret
             for(int i=0;i<banks.Length;i++)
             {
                 bool tree=banks[i].name.StartsWith("Tree lamp ");
-                float phase=tree?(banks[i].name[banks[i].name.Length-1]-'0')*Mathf.PI/4:i*1.54f;
-                float band=Chase(t,phase);
-                float pulse=tree?.24f+1.75f*band*band+.16f*Chase(t*.61f,-phase*2):.10f+2.90f*Mathf.Pow(Chase(t*1.60f,phase),2);
-                if(banks[i].HasProperty("_EmissionColor"))banks[i].SetColor("_EmissionColor",emissions[i]*pulse);
-                banks[i].color=Color.Lerp(tints[i]*.16f,tints[i]*1.7f,Mathf.Clamp01(pulse*.8f));
+                float phase=tree?(banks[i].name[banks[i].name.Length-1]-'0')*Mathf.PI/4:i*Mathf.PI/2;
+                float band=Chase(tree?t:t*1.35f,phase);
+                float pulse=band*band;
+                if(banks[i].HasProperty("_EmissionColor"))banks[i].SetColor("_EmissionColor",emissions[i]*(.05f+2.5f*pulse));
+                var tint=tints[i];
+                var color=Color.Lerp(new Color(.06f,.035f,.02f),tint*1.65f,pulse);
+                color.a=tint.a;
+                banks[i].color=color;
             }
             for(int i=0;i<pools.Length;i++)
                 pools[i].intensity=intensities[i]*(pools[i].name.StartsWith("Tree bough ")? .42f+1.08f*Chase(t,i*2.1f):1+.16f*Flutter(t,i+23));
+            for(int i=0;i<hallLamps.Length;i++)
+                hallLamps[i].intensity=hallIntensities[i]*(.48f+1.04f*Chase(t,i*2.4f));
         }
     }
 }

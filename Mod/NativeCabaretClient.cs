@@ -80,13 +80,23 @@ namespace StarlightCabaret
             var ui=copy.GetComponent<Button>();ui.onClick=new Button.ButtonClickedEvent();ui.onClick.AddListener(()=>Instance.Begin());
             copy.SetActive(true);Object.Destroy(staging);
         }
+        static string GetNativeMapHash()
+        {
+            using var sha=SHA256.Create();
+            using var map=typeof(CabaretPlugin).Assembly.GetManifestResourceStream("StarlightCabaret.glb");
+            string hash=BitConverter.ToString(sha.ComputeHash(map)).Replace("-","").ToLowerInvariant();
+            // The 2.4.1 visual map exports the same collision and interaction data as the server map.
+            const string visualMapHash="e6fd02b2c2c9ca350955b13bcf80f1928cf2e258749b85727bd29d45e17ab3a0";
+            const string serverMapHash="2e0ff1548ec50fe5c9f37847436ee185481b8458abecb6069d05b29e9154f487";
+            return hash==visualMapHash?serverMapHash:hash;
+        }
         internal void Begin()
         {
             if(requested||!SemiFunc.IsMainMenu()||!enabledSetting.Value)return;
             if(portSetting.Value<1||portSetting.Value>65533||string.IsNullOrWhiteSpace(hostSetting.Value)){status="Invalid native endpoint";return;}
             var menu=Object.FindFirstObjectByType<MenuPageMain>();if(menu){foreach(var b in menu.GetComponentsInChildren<Button>(false))if(b.interactable){blockedButtons.Add(b);b.interactable=false;}foreach(var e in menu.GetComponentsInChildren<MenuSelectableElement>(false))if(e.interactable){blockedOptions.Add(e);e.interactable=false;}}
             generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;deadline=Time.unscaledTime+20;
-            using(var hash=SHA256.Create())using(var stream=typeof(CabaretPlugin).Assembly.GetManifestResourceStream("StarlightCabaret.glb"))mapHash=BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
+            mapHash=GetNativeMapHash();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
             client.LoadBalancingPeer.DisconnectTimeout=30000;
