@@ -1,0 +1,309 @@
+"""Render the four exported wardrobe GLBs on locally supplied R.E.P.O. meshes in their rest pose.
+
+blender -b --python preview.py -- --fit path/to/gameplay-fit.json --atlas path/to/StockShellAtlas.png
+Pass --reverse for the rear view or --portraits for the five-tile game menu atlas. The game geometry is used
+only for the fitting render. All four costume meshes come from the shipping GLBs.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import sys
+
+import bpy
+from mathutils import Vector
+
+
+WARDROBE = Path(__file__).resolve().parents[2] / "Players" / "Christmas"
+FLOOR_OFFSET = .68642
+CHARACTERS = [
+    ("Kaspar", "Kaspar", "Nutcracker bandmaster"),
+    ("Bram", "Bram", "Gingerbread baker"),
+    ("Lucia", "Lucía", "Star chorister"),
+    ("Sylvie", "Sylvie", "Sugar-plum ballerina"),
+]
+
+
+def args():
+    parser = argparse.ArgumentParser(__doc__)
+    parser.add_argument("--fit", type=Path, required=True)
+    parser.add_argument("--atlas", type=Path, help="Native body albedo corresponding to the supplied UVs")
+    parser.add_argument("--wardrobe", type=Path, default=WARDROBE)
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument("--reverse", action="store_true")
+    view.add_argument("--portraits", action="store_true")
+    parser.add_argument("--samples", default=48, type=int)
+    parser.add_argument("--scale", default=100, type=int)
+    parser.add_argument("--output", type=Path)
+    return parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+
+
+def linear_color(swatch):
+    srgb = [int(swatch[k:k+2], 16) / 255 for k in (0, 2, 4)]
+    return tuple(c / 12.92 if c < .04045 else ((c + .055)/1.055)**2.4 for c in srgb)
+
+
+def surface(name, color, roughness=.48, metal=0.0, emission=0):
+    mat = bpy.data.materials.get(name)
+    if mat:
+        return mat
+    mat = bpy.data.materials.new(name)
+    rgba = (*linear_color(color), 1)
+    mat.diffuse_color = rgba
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = rgba
+    bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Roughness"].default_value = roughness
+    if emission:
+        bsdf.inputs["Emission Color"].default_value = rgba
+        bsdf.inputs["Emission Strength"].default_value = emission
+    return mat
+
+
+def painted_shell(atlas):
+    shell = surface("White enamel", "e0dfd7", .41, .16)
+    if atlas is None:
+        return shell
+    nodes = shell.node_tree.nodes
+    if nodes.get("Native paint"):
+        return shell
+    texture = nodes.new("ShaderNodeTexImage")
+    texture.name = "Native paint"
+    texture.image = bpy.data.images.load(str(atlas), check_existing=True)
+    # Preset color index zero multiplies the native albedo by white.
+    shell.node_tree.links.new(texture.outputs["Color"], nodes.get("Principled BSDF").inputs["Base Color"])
+    return shell
+
+
+def add_reference(parts, parent, atlas):
+    shell = painted_shell(atlas)
+    dark = surface("Panel surround", "242629", .50, .20)
+    sclera = surface("Porcelain eye", "faf9ed", .26)
+    pupil = surface("Graphite pupil", "101418", .30)
+    led = surface("Health indicator", "76deaa", .36, .1, .20)
+    for part in parts:
+        key = part["mesh"]
+        if "normals" in part:
+            verts = part["vertices"]
+            vertex_indices = range(len(verts))
+        else:
+            # A position-only menu fitting reference can still provide smooth
+            # shading once coincident UV-seam vertices are joined.
+            rounded = [tuple(round(c, 6) for c in vert) for vert in part["vertices"]]
+            verts = list(dict.fromkeys(rounded))
+            lookup = {v:i for i,v in enumerate(verts)}
+            vertex_indices = [lookup[v] for v in rounded]
+        faces = [tuple(vertex_indices[j] for j in reversed(face)) for face in part["faces"]]
+        mesh = bpy.data.meshes.new(key)
+        mesh.from_pydata([(-x, -z, y + FLOOR_OFFSET) for x,y,z in verts], [], faces)
+        mesh.update()
+        obj = bpy.data.objects.new(key, mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.parent = parent
+        if part.get("material") == "Player Avatar - Body":
+            mat = shell
+        elif key.startswith("player_eye_"):
+            mat = sclera
+        elif key.startswith("player_iris_"):
+            mat = pupil
+        elif key == "player_health_LED":
+            mat = led
+        elif key.startswith("player_health"):
+            mat = dark
+        else:
+            mat = shell
+        mesh.materials.append(mat)
+        for poly in mesh.polygons:
+            poly.use_smooth = True
+        if "normals" in part:
+            mesh.normals_split_custom_set_from_vertices([(-x,-z,y) for x,y,z in part["normals"]])
+            uv = mesh.uv_layers.new(name="Native UV")
+            for polygon,face in zip(mesh.polygons,part["faces"]):
+                for loop,vertex in zip(polygon.loop_indices,reversed(face)):
+                    uv.data[loop].uv = part["uv"][vertex]
+        else:
+            mesh.set_sharp_from_angle(angle=math.radians(53))
+
+
+def add_character(spec, outfit_dir, parts, x, angle, atlas):
+    key, name, role = spec
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    add_reference(parts, root, atlas)
+    if key:
+        previous = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(outfit_dir / (key+".glb")))
+        for obj in set(bpy.data.objects) - previous:
+            if obj.parent is None:
+                obj.parent = root
+    root.location.x = x
+    root.rotation_euler.z = math.radians(angle)
+    return root
+
+
+def point_at(obj, target):
+    obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z","Y").to_euler()
+
+
+def area(name, loc, target, power, size, color):
+    bpy.ops.object.light_add(type="AREA",location=loc)
+    obj = bpy.context.object
+    obj.name = name
+    obj.data.shape = "DISK"
+    obj.data.size = size
+    obj.data.energy = power
+    obj.data.color = linear_color(color)
+    point_at(obj, target)
+
+
+def studio():
+    bpy.ops.mesh.primitive_plane_add(size=200)
+    floor = bpy.context.object
+    floor.name = "Deep pine cyclorama"
+    floor.location.z = -.003
+    floor.data.materials.append(surface("Pine sweep", "305652", .84))
+    area("Large warm softbox",(-2.5,-3.2,5.8),(0,0,.9),460,4.4,"fff2dc")
+    area("Cool fill",(3.2,-1.5,3.2),(0,0,.8),235,4.0,"e1f3ff")
+    area("Hair and enamel rim",(.3,2.0,4.0),(0,0,1.1),560,3.5,"ffe1b6")
+    scene = bpy.context.scene
+    scene.world = bpy.data.worlds.new("Soft studio ambience")
+    scene.world.use_nodes = True
+    bg = scene.world.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = (.43,.51,.51,1)
+    bg.inputs["Strength"].default_value = .20
+
+
+def editorial_font(paths):
+    for path in paths:
+        if Path(path).is_file():
+            return bpy.data.fonts.load(path, check_existing=True)
+    return None
+
+
+def printed(camera, collection, name, body, pos, size, mat, font, align="LEFT", spacing=1):
+    curve = bpy.data.curves.new(name, type="FONT")
+    curve.body = body
+    curve.size = size
+    curve.space_character = spacing
+    if font:
+        curve.font = font
+    curve.align_x = align
+    obj = bpy.data.objects.new(name, curve)
+    collection.objects.link(obj)
+    obj.parent = camera
+    obj.location = (*pos, -1)
+    # Camera-parented typography sits in a parallel orthographic plane.
+    for ray in ("diffuse", "glossy", "shadow", "transmission", "volume_scatter"):
+        setattr(obj, "visible_"+ray, False)
+    curve.materials.append(mat)
+
+
+def ink(name, color, strength):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    emission = nt.nodes.new("ShaderNodeEmission")
+    emission.inputs["Color"].default_value = (*linear_color(color),1)
+    emission.inputs["Strength"].default_value = strength
+    nt.links.new(emission.outputs["Emission"],nt.nodes["Material Output"].inputs["Surface"])
+    return mat
+
+
+def render_portraits(settings, parts):
+    tile_width = 1.04
+    cast = [(None, "Original", ""), *CHARACTERS]
+    # Center each bust between its crown and upper chest at the same scale.
+    elevations = (.14, -.05, .025, .06, .10)
+    for index, (spec, elevation) in enumerate(zip(cast, elevations)):
+        x = (index - 2) * tile_width
+        root = add_character(spec, settings.wardrobe, parts, x, 8, settings.atlas)
+        root.location.z = elevation
+
+    scene = bpy.context.scene
+    scene.world = bpy.data.worlds.new("Portrait charcoal")
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes.get("Background")
+    background.inputs["Color"].default_value = (*linear_color("343b40"), 1)
+    background.inputs["Strength"].default_value = .8
+    area("Softbox", (-2.4,-4,5.7), (0,0,1.55), 700, 5.5, "fff0da")
+    area("Fill", (2.8,-3,3.4), (0,0,1.55), 450, 5.0, "deedff")
+    area("Rim", (1,2.5,5.1), (0,0,1.55), 720, 5.0, "ffebc4")
+    bpy.ops.object.camera_add(location=(0,-10,2.56))
+    camera = bpy.context.object
+    point_at(camera, (0,0,1.51))
+    scene.camera = camera
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = tile_width * len(cast)
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = settings.samples
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 128 * len(cast)
+    scene.render.resolution_y = 128
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGB"
+    scene.view_settings.view_transform = "AgX"
+    scene.render.filepath = str((settings.output or settings.wardrobe / "SkinPortraits.png").resolve())
+    bpy.ops.render.render(write_still=True)
+
+
+def render(settings):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    parts = json.loads(settings.fit.read_text())
+    if settings.portraits:
+        render_portraits(settings, parts)
+        return
+    xs = [-1.82, -.61, .61, 1.82]
+    headings = [12, -8, 8, -13] if not settings.reverse else [151, 188, 161, 194]
+    for spec, x, heading in zip(CHARACTERS,xs,headings):
+        add_character(spec,settings.wardrobe,parts,x,heading,settings.atlas)
+    studio()
+    scene=bpy.context.scene
+    bpy.ops.object.camera_add(location=(0,-11,2.72))
+    camera=bpy.context.object
+    scene.camera=camera
+    camera.data.type="ORTHO"
+    camera.data.ortho_scale=5.14
+    point_at(camera,(0,0,1.00))
+    serif=editorial_font(["/System/Library/Fonts/Supplemental/STIXTwoText.ttf",
+                          "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"])
+    sans=editorial_font(["/System/Library/Fonts/Supplemental/Arial.ttf",
+                         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"])
+    paper=ink("Warm paper", "fff5de", 1.5)
+    gold=ink("Linen imprint", "eedbb9", 1.15)
+    labels=bpy.data.collections.new("Catalogue typography")
+    scene.collection.children.link(labels)
+    # Place the captions on their own strip so that neither the color of a
+    # costume nor a shadow on the floor can reduce their contrast.
+    strip_mesh = bpy.data.meshes.new("Caption field")
+    strip_mesh.from_pydata([(-2.58,-1.37,-1.01),(2.58,-1.37,-1.01),
+                            (2.58,-1.055,-1.01),(-2.58,-1.055,-1.01)],[],[(0,1,2,3)])
+    strip = bpy.data.objects.new("Caption field", strip_mesh)
+    labels.objects.link(strip)
+    strip.parent = camera
+    for ray in ("diffuse", "glossy", "shadow", "transmission", "volume_scatter"):
+        setattr(strip, "visible_"+ray, False)
+    strip_mesh.materials.append(ink("Pine ink", "183630", .83))
+    printed(camera,labels,"Collection","The Christmas Wardrobe",(-2.36,1.086),.170,paper,serif)
+    edition="R.E.P.O.   /   REVERSE VIEW" if settings.reverse else "R.E.P.O.   /   STARLIGHT CABARET"
+    printed(camera,labels,"Imprint",edition,(2.36,1.115),.058,gold,sans,align="RIGHT",spacing=1.13)
+    for i,(_, name,role) in enumerate(CHARACTERS):
+        printed(camera,labels,name,name,(xs[i],-1.19),.152,paper,serif,"CENTER")
+        printed(camera,labels,role,role.upper(),(xs[i],-1.287),.056,gold,sans,"CENTER",1.13)
+    scene.render.engine="CYCLES"
+    scene.cycles.samples=settings.samples
+    scene.cycles.use_denoising=True
+    scene.render.resolution_x=2400
+    scene.render.resolution_y=1270
+    scene.render.resolution_percentage=settings.scale
+    scene.render.image_settings.file_format='PNG'
+    scene.render.image_settings.color_mode='RGB'
+    scene.view_settings.view_transform="AgX"
+    output=settings.output or settings.wardrobe / ("Reverse.png" if settings.reverse else "Lineup.png")
+    scene.render.filepath=str(output.resolve())
+    bpy.ops.render.render(write_still=True)
+
+
+if __name__=="__main__":
+    render(args())
