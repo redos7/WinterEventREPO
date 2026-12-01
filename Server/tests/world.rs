@@ -166,13 +166,13 @@ fn christmas_wardrobe_is_bounded_per_real_human() {
     let mut r = room();
     r.join(1, "first".into()).unwrap();
     r.join(2, "second".into()).unwrap();
-    for preset in 0..=4 {
+    for preset in 0..=10 {
         r.action(1, Action::Costume { preset }).unwrap();
         assert_eq!(r.snapshot()["players"][0]["costume"], preset);
         assert_eq!(r.snapshot()["players"][1]["costume"], 0);
     }
     assert_eq!(
-        r.action(1, Action::Costume { preset: 5 }).unwrap_err(),
+        r.action(1, Action::Costume { preset: 11 }).unwrap_err(),
         "invalid_costume"
     );
     assert_eq!(

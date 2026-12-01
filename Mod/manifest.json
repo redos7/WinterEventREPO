@@ -1,8 +1,8 @@
 {
   "name": "StarlightCabaret",
-  "version_number": "2.4.1",
+  "version_number": "2.5.0",
   "website_url": "https://github.com/redos7/WinterEventREPO",
-  "description": "Christmas social world with 30 guests, server-owned native physics, persistent rooms, a rideable train and four player costumes.",
+  "description": "Christmas social world with 30 guests, server-owned native physics, persistent rooms, a rideable train and ten player costumes.",
   "dependencies": [
     "BepInEx-BepInExPack-5.4.2305"
   ]
