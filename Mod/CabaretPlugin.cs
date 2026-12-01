@@ -153,7 +153,7 @@ namespace StarlightCabaret
         }
         internal void BeginVisit()
         {
-            if(!Online || !PhotonNetwork.IsMasterClient)return;
+            if(NativeCabaretClient.Active || !Online || !PhotonNetwork.IsMasterClient)return;
             var room=CabaretNetwork.Room;
             var defaults=new Properties();
             foreach(var entry in room.CustomProperties)
@@ -168,7 +168,7 @@ namespace StarlightCabaret
         }
         void EnsureNetworkDefaults()
         {
-            if(!Online || !PhotonNetwork.IsMasterClient || Time.unscaledTime<nextDefaults)return;
+            if(NativeCabaretClient.Active || !Online || !PhotonNetwork.IsMasterClient || Time.unscaledTime<nextDefaults)return;
             nextDefaults=Time.unscaledTime+1;
             var room=CabaretNetwork.Room;var p=new Properties();
             for(int i=0;i<4;i++)

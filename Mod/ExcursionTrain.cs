@@ -41,7 +41,7 @@ namespace StarlightCabaret
         PlayerController rider;
         static Room Current=>CabaretNetwork.Online ? CabaretNetwork.Room : null;
         static string Slot(int index)=>Prefix+"seat"+index;
-        public static bool NeedsHost=>Current!=null && PhotonNetwork.IsMasterClient &&
+        public static bool NeedsHost=>!NativeCabaretClient.Active && Current!=null && PhotonNetwork.IsMasterClient &&
             (Current.CustomProperties.ContainsKey(Snapshot) || (Current.CustomProperties[Command] as int? ?? 0)!=0);
         float CoachPosition=>track.Wrap(progress-Wheelbase);
         int NextStop=>track.Ahead(progress,track.South) < track.Ahead(progress,0) ? -1:1;
@@ -134,7 +134,7 @@ namespace StarlightCabaret
         public void FixedStep()
         {
             var room=Current;
-            bool authority=room==null || PhotonNetwork.IsMasterClient;
+            bool authority=!NativeCabaretClient.Active && (room==null || PhotonNetwork.IsMasterClient);
             int[] packet=room?.CustomProperties[Snapshot] as int[];
             bool hasSample=packet!=null && packet.Length==4;
             float dt=Time.fixedDeltaTime;
