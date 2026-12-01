@@ -1,0 +1,679 @@
+use crate::{
+    HUMAN_LIMIT, PROTOCOL, TICK_HZ,
+    activities::{Activities, Track},
+};
+use rapier3d::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, sync::Arc};
+
+type Result<T> = std::result::Result<T, String>;
+#[derive(Clone, Deserialize)]
+pub struct BoxDef {
+    pub center: [f32; 3],
+    pub size: [f32; 3],
+    pub yaw: f32,
+}
+#[derive(Clone, Deserialize)]
+pub struct Seat {
+    pub index: usize,
+    pub position: [f32; 3],
+    pub rotation: [f32; 4],
+}
+#[derive(Clone, Deserialize)]
+pub struct MeshDef {
+    pub name: String,
+    pub vertices: Vec<[f32; 3]>,
+    pub triangles: Vec<[u32; 3]>,
+}
+#[derive(Clone, Deserialize)]
+pub struct Map {
+    pub schema: u16,
+    pub name: String,
+    pub source_commit: String,
+    pub glb_sha256: String,
+    pub origin: [f32; 3],
+    pub colliders: Vec<BoxDef>,
+    pub meshes: Vec<MeshDef>,
+    pub arrivals: Vec<[f32; 3]>,
+    pub bounds: [f32; 4],
+    pub seats: Vec<Seat>,
+    pub seal_buttons: Vec<[f32; 3]>,
+    pub microphone: [f32; 3],
+    pub telescope: [f32; 3],
+    pub post_clues: Vec<[f32; 3]>,
+    pub festival_stations: Vec<[f32; 3]>,
+    pub rail_stations: Vec<[f32; 3]>,
+    pub tables: Vec<[f32; 3]>,
+    pub gifts: Vec<[f32; 3]>,
+    pub express_path: Vec<[f32; 3]>,
+    pub express_south_index: usize,
+}
+impl Map {
+    pub fn read(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() > 16 * 1024 * 1024 {
+            return Err("map_too_large".into());
+        }
+        let m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        if m.schema != 1
+            || m.arrivals.len() != HUMAN_LIMIT
+            || m.seats.len() != HUMAN_LIMIT
+            || m.post_clues.len() != 3
+            || m.festival_stations.len() != 3
+            || m.rail_stations.len() != 6
+            || m.tables.len() != 12
+            || m.gifts.len() != 4
+            || m.express_path.len() < 4
+            || m.express_path.len() > 4096
+            || m.express_south_index >= m.express_path.len()
+            || m.colliders.is_empty()
+            || m.colliders.len() > 4096
+            || m.glb_sha256.len() != 64
+        {
+            return Err("unsupported_map".into());
+        }
+        if !m
+            .origin
+            .iter()
+            .chain(m.bounds.iter())
+            .all(|x| x.is_finite())
+            || m.bounds[0] >= m.bounds[2]
+            || m.bounds[1] >= m.bounds[3]
+        {
+            return Err("invalid_map_bounds".into());
+        }
+        if m.meshes.len() != 3 {
+            return Err("missing_collision_mesh".into());
+        }
+        for mesh in &m.meshes {
+            if mesh.vertices.len() > 100000
+                || mesh.vertices.is_empty()
+                || mesh.triangles.len() > 200000
+                || mesh.triangles.is_empty()
+                || !mesh.vertices.iter().flatten().all(|x| x.is_finite())
+                || mesh
+                    .triangles
+                    .iter()
+                    .flatten()
+                    .any(|i| *i as usize >= mesh.vertices.len())
+            {
+                return Err("invalid_collision_mesh".into());
+            }
+        }
+        for c in &m.colliders {
+            if !c.center.iter().chain(c.size.iter()).all(|x| x.is_finite())
+                || !c.yaw.is_finite()
+                || c.size.iter().any(|s| *s <= 0.)
+            {
+                return Err("invalid_map_collider".into());
+            }
+        }
+        if !m
+            .arrivals
+            .iter()
+            .chain(m.seal_buttons.iter())
+            .flatten()
+            .all(|x| x.is_finite())
+            || m.seal_buttons.len() != 3
+        {
+            return Err("invalid_map_points".into());
+        }
+        if !m
+            .post_clues
+            .iter()
+            .chain(m.festival_stations.iter())
+            .chain(m.rail_stations.iter())
+            .chain(m.tables.iter())
+            .chain(m.gifts.iter())
+            .chain(m.express_path.iter())
+            .flatten()
+            .chain(m.microphone.iter())
+            .chain(m.telescope.iter())
+            .all(|x| x.is_finite())
+            || m.express_path.iter().enumerate().any(|(i, p)| {
+                Vector::from_array(*p).distance(Vector::from_array(
+                    m.express_path[(i + 1) % m.express_path.len()],
+                )) < 0.001
+            })
+        {
+            return Err("invalid_activity_map".into());
+        }
+        for (i, s) in m.seats.iter().enumerate() {
+            if s.index != i
+                || !s
+                    .position
+                    .iter()
+                    .chain(s.rotation.iter())
+                    .all(|x| x.is_finite())
+            {
+                return Err("invalid_map_seats".into());
+            }
+        }
+        Ok(m)
+    }
+    fn point(&self, p: [f32; 3]) -> Vector {
+        Vector::from_array(p) + Vector::from_array(self.origin)
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Input {
+    pub seq: u32,
+    pub direction: [f32; 2],
+    pub yaw: f32,
+    #[serde(default)]
+    pub jump: bool,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Action {
+    Sit {
+        seat: usize,
+    },
+    Stand,
+    Stamp {
+        button: usize,
+    },
+    Property {
+        key: String,
+        expected: Value,
+        value: Value,
+    },
+    Board {
+        berth: usize,
+    },
+    Disembark,
+    Costume {
+        preset: u8,
+    },
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct SavedRoom {
+    pub room: String,
+    pub open: bool,
+    pub stamp: u8,
+    pub tick: u64,
+    #[serde(default)]
+    pub activities: Activities,
+}
+struct Player {
+    name: String,
+    costume: u8,
+    body: RigidBodyHandle,
+    collider: ColliderHandle,
+    last_seq: u32,
+    input: Option<Input>,
+    input_tick: u64,
+    seat: Option<usize>,
+    arrival: usize,
+}
+pub struct Room {
+    pub room: String,
+    pub open: bool,
+    pub tick: u64,
+    pub revision: u64,
+    pub epoch: u64,
+    pub map: Arc<Map>,
+    physics: PhysicsWorld,
+    players: BTreeMap<i32, Player>,
+    seats: [i32; HUMAN_LIMIT],
+    stamp: u8,
+    activities: Activities,
+    gate_body: RigidBodyHandle,
+    engine_body: RigidBodyHandle,
+    coach_body: RigidBodyHandle,
+}
+impl Room {
+    pub fn new(room: String, map: Arc<Map>, epoch: u64) -> Result<Self> {
+        if room.is_empty() || room.len() > 80 || room.chars().any(char::is_control) {
+            return Err("invalid_room".into());
+        }
+        let mut physics = PhysicsWorld::new();
+        physics.integration_parameters.dt = 1. / TICK_HZ as f32;
+        for b in &map.colliders {
+            physics.colliders.insert(
+                ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
+                    .translation(map.point(b.center))
+                    .rotation(Vector::new(0., b.yaw.to_radians(), 0.))
+                    .friction(0.7)
+                    .build(),
+            );
+        }
+        for mesh in &map.meshes {
+            physics.colliders.insert(
+                ColliderBuilder::trimesh(
+                    mesh.vertices.iter().map(|p| map.point(*p)).collect(),
+                    mesh.triangles.clone(),
+                )
+                .map_err(|e| format!("collision_mesh: {e}"))?
+                .friction(0.7)
+                .build(),
+            );
+        }
+        let gate_body = physics.bodies.insert(
+            RigidBodyBuilder::kinematic_position_based()
+                .translation(map.point([0., 1.39, -35.49]))
+                .build(),
+        );
+        physics.colliders.insert_with_parent(
+            ColliderBuilder::cuboid(1.38, 1.39, 0.355).build(),
+            gate_body,
+            &mut physics.bodies,
+        );
+        let engine_body = physics
+            .bodies
+            .insert(RigidBodyBuilder::kinematic_position_based().build());
+        let coach_body = physics
+            .bodies
+            .insert(RigidBodyBuilder::kinematic_position_based().build());
+        for (body, c, size) in [
+            (engine_body, [0., 1.08, -0.24], [1.40, 1.68, 4.97]),
+            (engine_body, [0., 2.12, 1.59], [1.43, 1.03, 1.50]),
+            (coach_body, [0., 0.94, 0.], [1.62, 0.30, 4.42]),
+        ] {
+            physics.colliders.insert_with_parent(
+                ColliderBuilder::cuboid(size[0] / 2., size[1] / 2., size[2] / 2.)
+                    .translation(Vector::from_array(c))
+                    .build(),
+                body,
+                &mut physics.bodies,
+            );
+        }
+        Ok(Self {
+            room,
+            open: false,
+            tick: 0,
+            revision: 1,
+            epoch,
+            map,
+            physics,
+            players: BTreeMap::new(),
+            seats: [0; HUMAN_LIMIT],
+            stamp: 0,
+            activities: Activities::default(),
+            gate_body,
+            engine_body,
+            coach_body,
+        })
+    }
+    pub fn restore(s: SavedRoom, map: Arc<Map>, epoch: u64) -> Result<Self> {
+        if s.stamp > 3 {
+            return Err("invalid_saved_stamp".into());
+        }
+        let mut r = Self::new(s.room, map, epoch)?;
+        r.open = s.open;
+        r.stamp = s.stamp;
+        s.activities.validate(&r.map)?;
+        r.activities = s.activities;
+        r.activities.restore();
+        r.activities.post[3] = r.stamp as i32;
+        r.tick = s.tick;
+        Ok(r)
+    }
+    pub fn saved(&self) -> SavedRoom {
+        SavedRoom {
+            room: self.room.clone(),
+            open: self.open,
+            stamp: self.stamp,
+            tick: self.tick,
+            activities: self.activities.clone(),
+        }
+    }
+    pub fn len(&self) -> usize {
+        self.players.len()
+    }
+    pub fn join(&mut self, actor: i32, name: String) -> Result<()> {
+        if !self.open {
+            return Err("room_closed".into());
+        }
+        if actor <= 0 {
+            return Err("invalid_actor".into());
+        }
+        if self.players.contains_key(&actor) {
+            return Err("actor_already_joined".into());
+        }
+        if self.players.len() >= HUMAN_LIMIT {
+            return Err("room_full".into());
+        }
+        if name.len() > 192 || name.chars().count() > 64 || name.chars().any(char::is_control) {
+            return Err("invalid_name".into());
+        }
+        let slot = (0..HUMAN_LIMIT)
+            .find(|i| self.players.values().all(|p| p.arrival != *i))
+            .ok_or("no_spawn")?;
+        let pos = self.map.point(self.map.arrivals[slot]) + Vector::Y * 0.4;
+        let (body, collider) = self.physics.insert(
+            RigidBodyBuilder::dynamic()
+                .translation(pos)
+                .lock_rotations()
+                .ccd_enabled(true)
+                .linear_damping(0.05),
+            ColliderBuilder::capsule_y(0.55, 0.3).mass(60.).friction(0.),
+        );
+        self.players.insert(
+            actor,
+            Player {
+                name,
+                costume: 0,
+                body,
+                collider,
+                last_seq: 0,
+                input: None,
+                input_tick: self.tick,
+                seat: None,
+                arrival: slot,
+            },
+        );
+        self.revision += 1;
+        Ok(())
+    }
+    pub fn leave(&mut self, actor: i32) -> Result<()> {
+        let p = self.players.remove(&actor).ok_or("not_joined")?;
+        if let Some(s) = p.seat {
+            self.seats[s] = 0;
+        }
+        self.activities.detach(actor);
+        self.physics.remove_body(p.body);
+        self.revision += 1;
+        Ok(())
+    }
+    pub fn input(&mut self, actor: i32, input: Input) -> Result<()> {
+        if !input.direction.iter().all(|x| x.is_finite())
+            || !input.yaw.is_finite()
+            || input.direction.iter().map(|x| x * x).sum::<f32>() > 1.001
+        {
+            return Err("invalid_input".into());
+        }
+        let p = self.players.get_mut(&actor).ok_or("not_joined")?;
+        if (input.seq.wrapping_sub(p.last_seq) as i32) <= 0 {
+            return Err("stale_input".into());
+        }
+        p.last_seq = input.seq;
+        p.input = Some(input);
+        p.input_tick = self.tick;
+        Ok(())
+    }
+    pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        let position = self.physics.bodies[p.body].translation();
+        match action {
+            Action::Costume { preset } => {
+                if preset > 4 {
+                    return Err("invalid_costume".into());
+                }
+                if p.costume == preset {
+                    return Ok(());
+                }
+                self.players.get_mut(&actor).unwrap().costume = preset;
+            }
+            Action::Sit { seat } => {
+                if seat >= HUMAN_LIMIT {
+                    return Err("invalid_seat".into());
+                }
+                if p.seat.is_some() || self.activities.berths.contains(&actor) {
+                    return Err("already_seated".into());
+                }
+                if self.seats[seat] != 0 {
+                    return Err("seat_occupied".into());
+                }
+                let target = self.map.point(self.map.seats[seat].position);
+                if position.distance(target) > 2.8 {
+                    return Err("out_of_reach".into());
+                }
+                self.seats[seat] = actor;
+                let p = self.players.get_mut(&actor).unwrap();
+                p.seat = Some(seat);
+                self.physics.bodies[p.body]
+                    .set_body_type(RigidBodyType::KinematicPositionBased, true);
+                self.physics.bodies[p.body].set_translation(target + Vector::Y * 1.4, true);
+                self.physics.bodies[p.body].set_linvel(Vector::ZERO, true);
+            }
+            Action::Stand => {
+                let seat = p.seat.ok_or("not_seated")?;
+                let target = self.clear_stand(actor, position)?;
+                let p = self.players.get_mut(&actor).unwrap();
+                p.seat = None;
+                self.seats[seat] = 0;
+                self.physics.bodies[p.body].set_body_type(RigidBodyType::Dynamic, true);
+                self.physics.bodies[p.body].set_translation(target, true);
+            }
+            Action::Stamp { button } => {
+                if button >= 3 {
+                    return Err("invalid_button".into());
+                }
+                if position.distance(self.map.point(self.map.seal_buttons[button])) > 2.8 {
+                    return Err("out_of_reach".into());
+                }
+                if self.activities.post[..3] != [1, 1, 1] {
+                    return Err("missing_clues".into());
+                }
+                if self.stamp < 3 {
+                    let correct = [1, 0, 2][self.stamp as usize];
+                    self.stamp = if button == correct { self.stamp + 1 } else { 0 };
+                }
+            }
+            Action::Property {
+                key,
+                expected,
+                value,
+            } => {
+                self.activities.intent(
+                    &self.map,
+                    actor,
+                    position - Vector::from_array(self.map.origin),
+                    self.tick,
+                    &key,
+                    &expected,
+                    &value,
+                )?;
+                self.stamp = self.activities.post[3] as u8;
+            }
+            Action::Board { berth } => {
+                if p.seat.is_some() {
+                    return Err("already_seated".into());
+                }
+                self.activities.board(
+                    &self.map,
+                    actor,
+                    position - Vector::from_array(self.map.origin),
+                    berth,
+                )?;
+                let p = self.players.get_mut(&actor).unwrap();
+                self.physics.bodies[p.body]
+                    .set_body_type(RigidBodyType::KinematicPositionBased, true);
+            }
+            Action::Disembark => {
+                if !self.activities.berths.contains(&actor) {
+                    return Err("not_aboard".into());
+                }
+                let target = self.clear_stand(actor, position)?;
+                self.activities.release(actor)?;
+                let p = &self.players[&actor];
+                self.physics.bodies[p.body].set_body_type(RigidBodyType::Dynamic, true);
+                self.physics.bodies[p.body].set_translation(target, true);
+            }
+        }
+        self.activities.post[3] = self.stamp as i32;
+        self.revision += 1;
+        Ok(())
+    }
+    fn clear_stand(&self, actor: i32, position: Vector) -> Result<Vector> {
+        let p = &self.players[&actor];
+        let shape = self.physics.colliders[p.collider].shape();
+        for ring in 0..4 {
+            for step in 0..16 {
+                let a = step as f32 * std::f32::consts::TAU / 16.;
+                let r = 1.1 + ring as f32 * 0.4;
+                let base = position + Vector::new(a.cos() * r, 2., a.sin() * r);
+                let Some((_, distance)) = self.physics.cast_ray(
+                    &Ray::new(base, Vector::NEG_Y),
+                    5.,
+                    true,
+                    QueryFilter::default().exclude_collider(p.collider),
+                ) else {
+                    continue;
+                };
+                let target = base - Vector::Y * distance + Vector::Y * 0.90;
+                let local = target - Vector::from_array(self.map.origin);
+                if local.x < self.map.bounds[0] + 0.4
+                    || local.x > self.map.bounds[2] - 0.4
+                    || local.z < self.map.bounds[1] + 0.4
+                    || local.z > self.map.bounds[3] - 0.4
+                {
+                    continue;
+                }
+                if self
+                    .physics
+                    .intersect_shape(
+                        Pose::from_translation(target),
+                        shape,
+                        QueryFilter::default().exclude_collider(p.collider),
+                    )
+                    .next()
+                    .is_none()
+                {
+                    return Ok(target);
+                }
+            }
+        }
+        Err("aisle_occupied".into())
+    }
+    pub fn step(&mut self) {
+        if self.players.is_empty() {
+            return;
+        }
+        self.tick += 1;
+        self.activities.step(&self.map, self.tick);
+        let age = if self.activities.rail[5] == 0 {
+            0.
+        } else {
+            Activities::clock(self.tick).wrapping_sub(self.activities.rail[5]) as f32 / 1000.
+        };
+        let t = ((age - 4.5) / 1.4).clamp(0., 1.);
+        let shift = 3.05 * t * t * (3. - 2. * t);
+        self.physics.bodies[self.gate_body]
+            .set_next_kinematic_translation(self.map.point([shift, 1.39, -35.49]));
+        let track = Track::new(&self.map);
+        for (handle, s) in [
+            (self.engine_body, self.activities.progress),
+            (self.coach_body, self.activities.progress - 5.30),
+        ] {
+            self.physics.bodies[handle].set_next_kinematic_position(Pose::from_parts(
+                track.at(s) + Vector::from_array(self.map.origin),
+                track.frame(s),
+            ));
+        }
+        for (actor, p) in self.players.iter_mut() {
+            if let Some(berth) = self.activities.berths.iter().position(|a| a == actor) {
+                let (pos, _) = self.activities.rider(&self.map, berth);
+                self.physics.bodies[p.body]
+                    .set_next_kinematic_translation(pos + Vector::from_array(self.map.origin));
+                continue;
+            }
+            if p.seat.is_some() {
+                self.physics.bodies[p.body].set_linvel(Vector::ZERO, true);
+                continue;
+            }
+            let fresh = self.tick.saturating_sub(p.input_tick) <= 9;
+            let direction = if fresh {
+                p.input.as_ref().map(|i| i.direction).unwrap_or([0., 0.])
+            } else {
+                [0., 0.]
+            };
+            let mut velocity = self.physics.bodies[p.body].linvel();
+            velocity.x = direction[0] * 3.;
+            velocity.z = direction[1] * 3.;
+            if fresh && p.input.as_ref().is_some_and(|i| i.jump) {
+                let origin = self.physics.bodies[p.body].translation();
+                if self
+                    .physics
+                    .cast_ray(
+                        &Ray::new(origin, Vector::NEG_Y),
+                        0.95,
+                        true,
+                        QueryFilter::default().exclude_collider(p.collider),
+                    )
+                    .is_some()
+                {
+                    velocity.y = 5.;
+                }
+                p.input.as_mut().unwrap().jump = false;
+            }
+            self.physics.bodies[p.body].set_linvel(velocity, true);
+        }
+        self.physics.step();
+        for p in self.players.values_mut() {
+            let rb = &mut self.physics.bodies[p.body];
+            let mut pos = rb.translation();
+            let origin = self.map.origin;
+            if !pos.is_finite() || pos.y < origin[1] - 15. {
+                pos = self.map.point(self.map.arrivals[p.arrival]) + Vector::Y * 0.4;
+                rb.set_linvel(Vector::ZERO, true);
+            }
+            pos.x = pos.x.clamp(
+                origin[0] + self.map.bounds[0] + 0.3,
+                origin[0] + self.map.bounds[2] - 0.3,
+            );
+            pos.z = pos.z.clamp(
+                origin[2] + self.map.bounds[1] + 0.3,
+                origin[2] + self.map.bounds[3] - 0.3,
+            );
+            if let Some(seat) = p.seat {
+                pos = self.map.point(self.map.seats[seat].position) + Vector::Y * 1.4;
+            }
+            rb.set_translation(pos, true);
+        }
+    }
+    pub fn snapshot(&self) -> Value {
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.last_seq,"seat":p.seat})).collect::<Vec<_>>(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+    }
+}
+
+#[cfg(test)]
+mod terrain_regression {
+    use super::*;
+    #[test]
+    fn authored_stage_ramp_and_road_are_real_collision_surfaces() {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let room = Room::new("geometry".into(), map.clone(), 1).unwrap();
+        let surfaces: Vec<_> = room
+            .physics
+            .colliders
+            .iter()
+            .filter(|(_, c)| c.shape().as_trimesh().is_some())
+            .collect();
+        assert_eq!(surfaces.len(), 3);
+        for ((_, collider), mesh) in surfaces.iter().zip(&map.meshes) {
+            let indices = *mesh
+                .triangles
+                .iter()
+                .find(|t| {
+                    let a = Vector::from_array(mesh.vertices[t[0] as usize]);
+                    let b = Vector::from_array(mesh.vertices[t[1] as usize]);
+                    let c = Vector::from_array(mesh.vertices[t[2] as usize]);
+                    let n = (b - a).cross(c - a);
+                    n.length() > 0.01 && n.y / n.length() > 0.7
+                })
+                .expect("walkable upward-facing triangle");
+            let mut center = Vector::ZERO;
+            for i in indices {
+                center += map.point(mesh.vertices[i as usize]) / 3.;
+            }
+            let distance = collider
+                .shape()
+                .cast_ray(
+                    collider.position(),
+                    &Ray::new(center + Vector::Y * 2., Vector::NEG_Y),
+                    4.,
+                    true,
+                )
+                .expect(&mesh.name);
+            assert!(
+                (0. ..=2.02).contains(&distance),
+                "{} contact at {distance}",
+                mesh.name
+            );
+        }
+    }
+}

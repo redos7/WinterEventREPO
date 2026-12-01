@@ -45,6 +45,7 @@ namespace StarlightCabaret
         static void AddMenuButton(MenuPageMain __instance)
         {
             ResetRedirect();
+            if(NativeCabaretClient.Enabled)return;
             var template = __instance.tutorialButton.gameObject;
             var staging = new GameObject("Event button setup");
             staging.SetActive(false);

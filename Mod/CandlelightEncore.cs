@@ -13,8 +13,8 @@ namespace StarlightCabaret
         readonly VenueModel hall;
         readonly float[] baseLight;
         int nextAttempt;
-        static bool Online=>PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode;
-        static int Now=>Online?PhotonNetwork.ServerTimestamp:Environment.TickCount;
+        static bool Online=>CabaretNetwork.Online;
+        static int Now=>Online?CabaretNetwork.Timestamp:Environment.TickCount;
         public CandlelightEncore(VenueModel hall)
         {
             this.hall=hall;baseLight=hall.TableLights.Select(l=>l.intensity).ToArray();
@@ -23,11 +23,11 @@ namespace StarlightCabaret
         {
             foreach(string key in Keys)if(!current.ContainsKey(key))defaults[key]=0;
         }
-        int Read(int i)=>Online?(PhotonNetwork.CurrentRoom.CustomProperties[Keys[i]] as int? ?? 0):solo[i];
+        int Read(int i)=>Online?(CabaretNetwork.Room.CustomProperties[Keys[i]] as int? ?? 0):solo[i];
         void Write(int i,int value,int old)
         {
             if(value==0)value=1;
-            if(Online)PhotonNetwork.CurrentRoom.SetCustomProperties(new Props{{Keys[i],value}},new Props{{Keys[i],old}});
+            if(Online)CabaretNetwork.Room.SetCustomProperties(new Props{{Keys[i],value}},new Props{{Keys[i],old}});
             else if(solo[i]==old)solo[i]=value;
         }
         static bool Fresh(int now,int stamp,int show)

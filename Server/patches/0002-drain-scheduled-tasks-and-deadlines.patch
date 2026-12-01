@@ -1,0 +1,44 @@
+diff --git a/src/server_manager.cpp b/src/server_manager.cpp
+index 2342870..ead04db 100644
+--- a/src/server_manager.cpp
++++ b/src/server_manager.cpp
+@@ -643,11 +643,18 @@ void ServerManager::run_scheduled_tasks() {
+     if (scheduled_tasks_.empty())
+         return;
+ 
+-    const auto& task = scheduled_tasks_.top();
+-    if (task.execution_time < startup_time_.get()) {
+-        auto callback = task.cb;
++    // A departure burst queues many already-due cleanup callbacks. Processing
++    // only one per socket-select iteration starves native simulation IPC for
++    // seconds when the sockets become quiet. Drain a bounded batch instead.
++    const auto budget_start = std::chrono::steady_clock::now();
++    for (unsigned count = 0; count < 64 && !scheduled_tasks_.empty(); ++count) {
++        if (scheduled_tasks_.top().execution_time > startup_time_.get())
++            break;
++        auto callback = scheduled_tasks_.top().cb;
+         scheduled_tasks_.pop();
+         callback();
++        if (std::chrono::steady_clock::now() - budget_start >= std::chrono::milliseconds(2))
++            break;
+     }
+ }
+ 
+@@ -678,7 +685,16 @@ bool ServerManager::run_once() {
+ #endif
+ 
+         // Run sock selector
+-        sock_selector_.run(125);
++        // Scheduled native/control work must not wait for the fixed idle
++        // socket timeout. SockSelector uses zero for an INFINITE wait, not a
++        // nonblocking poll: a due batch must use the smallest finite wait.
++        unsigned wait_ms = 125;
++        if (!scheduled_tasks_.empty()) {
++            const auto now_ms = startup_time_.get();
++            const auto due_ms = scheduled_tasks_.top().execution_time;
++            wait_ms = due_ms <= now_ms ? 1 : static_cast<unsigned>(std::min<uint64_t>(125, due_ms - now_ms));
++        }
++        sock_selector_.run(wait_ms);
+ 
+ #ifdef LUXON_SERVER_ENABLE_WEBSERVER
+         // End idle performance timer
