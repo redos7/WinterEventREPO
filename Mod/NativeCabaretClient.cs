@@ -158,9 +158,10 @@ namespace StarlightCabaret
                 float elapsed=Mathf.Clamp(Time.unscaledTime-received,0,.12f);pos+=velocity*elapsed;
                 if(actor==client.LocalPlayer.ActorNumber)
                 {
-                    var pc=PlayerController.instance;bool crouched=predictionSupported?prediction.Crouched:(bool?)player["crouched"]==true;
+                    var pc=PlayerController.instance;bool seated=player["seat"].Type!=JTokenType.Null;bool crouched=seated||(predictionSupported?prediction.Crouched:(bool?)player["crouched"]==true);
                     if(predictionSupported&&prediction.Ready){pos=prediction.VisualPosition;velocity=prediction.Velocity;}
-                    Vector3 target=pos-bodyOffset+Vector3.up*(crouched?.35f:0);
+                    if((bool?)player["riding"]==true&&CabaretPlugin.Active&&CabaretPlugin.Active.NativeRiderCenter(actor,out var riderCenter))pos=riderCenter;
+                    Vector3 target=pos-bodyOffset+Vector3.up*(crouched&&!seated?.35f:0);
                     var current=pc.rb.position;var final=predictionSupported?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
                     var facing=Quaternion.Euler(0,inputYaw,0);pc.rb.rotation=facing;pc.transform.rotation=facing;
                     pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;pc.Crouching=crouched;pc.sprinting=inputSprint&&!crouched&&!predictionFrozen;
@@ -222,7 +223,13 @@ namespace StarlightCabaret
         void ApplyProperties()
         {
             var props=client.CurrentRoom.CustomProperties;
-            if(state["properties"] is JObject canonical)foreach(var pair in canonical)props[pair.Key]=pair.Value.Type==JTokenType.Array?pair.Value.Select(v=>(int)v).ToArray():pair.Value.Type==JTokenType.Boolean?(object)(bool)pair.Value:(int)pair.Value;
+            if(state["properties"] is JObject canonical)foreach(var pair in canonical)
+            {
+                // Reliable world snapshots can arrive after newer unreliable motion.
+                // Never rewind the train to the older full-state sample.
+                if(pair.Key=="StarlightCabaret.loop.motion"&&pair.Value is JArray sample&&sample.Count==4&&props[pair.Key] is int[] current&&current.Length==4&&unchecked((int)sample[0]-current[0])<=0)continue;
+                props[pair.Key]=pair.Value.Type==JTokenType.Array?pair.Value.Select(v=>(int)v).ToArray():pair.Value.Type==JTokenType.Boolean?(object)(bool)pair.Value:(int)pair.Value;
+            }
             for(int i=0;i<30;i++)props["StarlightCabaret.seat."+(i+1)]=(int)state["seats"][i];
             props["StarlightCabaret.post.lock"]=(int)state["stamp"];
         }
@@ -299,7 +306,7 @@ namespace StarlightCabaret
                 if(active&&tick<lastFullTick)return;lastFullTick=tick;
                 if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})if(current[field]!=null)player[field]=current[field].DeepClone();}
                 if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
-                state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;received=Time.unscaledTime;ApplyProperties();status="Starlight Cabaret • server authority";
+                if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Starlight Cabaret • server authority";
                 if(!active){active=true;if(predictionSupported){var own=next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);}StartCoroutine(Boot(generation));}
             }
             catch(Exception e){Fail(e.Message);}
@@ -323,7 +330,7 @@ namespace StarlightCabaret
             }
             foreach(var update in updates){var player=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)update["actor"]);if(player!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})player[field]=update[field];}
             client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
-            serverTick=tick;received=Time.unscaledTime;
+            if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
         }
         public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail("Native transport disconnected: "+cause);}
         public void OnJoinRoomFailed(short code,string error)=>Fail("Native join failed: "+error);
@@ -338,18 +345,20 @@ namespace StarlightCabaret
     }
     internal sealed class NativeGuestView : MonoBehaviour
     {
-        Vector3 target;Quaternion rotation;Animator[] animators;
+        Vector3 target;Quaternion rotation;Animator[] animators;Transform talkHead;float talkAngle=45,talkLevel,talkUntil;
+        internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
         internal static NativeGuestView Create(GameObject template)
         {
             var root=new GameObject("Native guest view");root.SetActive(false);
             var visual=Object.Instantiate(template,root.transform,false);
+            var talk=visual.GetComponent<PlayerAvatarTalkAnimation>();var mouth=talk&&talk.objectToRotate?talk.objectToRotate.transform:null;float angle=talk?talk.rotationMaxAngle:45;
             foreach(var m in visual.GetComponentsInChildren<MonoBehaviour>(true))Object.DestroyImmediate(m);
             foreach(var j in visual.GetComponentsInChildren<Joint>(true))Object.DestroyImmediate(j);
             foreach(var c in visual.GetComponentsInChildren<Collider>(true))Object.DestroyImmediate(c);
             foreach(var r in visual.GetComponentsInChildren<Rigidbody>(true))Object.DestroyImmediate(r);
             foreach(var r in visual.GetComponentsInChildren<Renderer>(true)){r.enabled=true;r.forceRenderingOff=false;r.gameObject.layer=0;}
             foreach(var t in visual.GetComponentsInChildren<Transform>(true))if(t.name.StartsWith("Christmas wardrobe • ")){t.gameObject.SetActive(false);Object.Destroy(t.gameObject);}
-            var view=root.AddComponent<NativeGuestView>();view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
+            var view=root.AddComponent<NativeGuestView>();view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
             visual.SetActive(true);root.SetActive(true);return view;
         }
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
@@ -360,7 +369,7 @@ namespace StarlightCabaret
             foreach(var a in animators){a.SetBool("Moving",velocity.sqrMagnitude>.02f);a.SetBool("Crouching",seated);}
             if(Vector3.Distance(transform.position,target)>2)transform.SetPositionAndRotation(target,rotation);
         }
-        void LateUpdate(){transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
+        void LateUpdate(){if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
     }
     [HarmonyPatch]
     internal static class NativeGameHooks

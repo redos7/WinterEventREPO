@@ -13,6 +13,8 @@ namespace StarlightCabaret
     // Maintained Photon Voice audio transport. It is not a PUN game authority.
     internal sealed class NativeCabaretVoice:VoiceConnection
     {
+        internal static NativeCabaretVoice Current;
+        internal float LocalLevel=>recorder&&recorder.RecordingEnabled&&recorder.TransmitEnabled&&recorder.LevelMeter!=null?Mathf.Clamp01(recorder.LevelMeter.CurrentAvgAmp*(DataDirector.instance?DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume)*.01f:1)):0;
         string room;
         Recorder recorder;
         readonly Dictionary<Speaker,int> speakers=new Dictionary<Speaker,int>();
@@ -23,7 +25,7 @@ namespace StarlightCabaret
         internal static NativeCabaretVoice Connect(GameObject owner,string host,int namePort,string room,string ticket)
         {
             var go=new GameObject("Native Cabaret voice");
-            var voice=go.AddComponent<NativeCabaretVoice>();go.transform.SetParent(owner.transform,false);voice.room=room;
+            var voice=go.AddComponent<NativeCabaretVoice>();go.transform.SetParent(owner.transform,false);voice.room=room;Current=voice;
             voice.Client.AuthValues=new AuthenticationValues(ticket);
             voice.Client.AddressRewriter=(address,server)=>host+address.Substring(address.LastIndexOf(':'));
             voice.Client.LoadBalancingPeer.DisconnectTimeout=30000;
@@ -58,7 +60,7 @@ namespace StarlightCabaret
                 int actor=0;if(Client.CurrentRoom!=null&&Client.CurrentRoom.Players.TryGetValue(entry.Value,out var peer)&&peer.CustomProperties["native_game_actor"] is int bound&&NativeCabaretClient.Client.CurrentRoom.Players.ContainsKey(bound))actor=bound;
                 var view=NativeCabaretClient.FindGuest(actor);var source=entry.Key.GetComponent<AudioSource>();
                 source.mute=!view||!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
-                if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;
+                if(view){entry.Key.transform.position=view.position+Vector3.up*1.2f;view.GetComponent<NativeGuestView>()?.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}
             }
             if(!recorder&&Time.unscaledTime>=nextDeviceCheck){nextDeviceCheck=Time.unscaledTime+2;
                 if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0){
@@ -75,6 +77,6 @@ namespace StarlightCabaret
             }
             if(DataDirector.instance){int gain=DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume);if(!(recorder.UserData is Props current)||!(current["volume"] is int old)||old!=gain)recorder.UserData=new Props{{"volume",Mathf.Clamp(gain,0,100)}};}
         }
-        internal void Close(){StopFallbackSendAckThread();if(recorder){recorder.TransmitEnabled=false;recorder.RecordingEnabled=false;RemoveRecorder(recorder);recorder=null;}Client.Disconnect();Destroy(gameObject);}
+        internal void Close(){if(Current==this)Current=null;StopFallbackSendAckThread();if(recorder){recorder.TransmitEnabled=false;recorder.RecordingEnabled=false;RemoveRecorder(recorder);recorder=null;}Client.Disconnect();Destroy(gameObject);}
     }
 }

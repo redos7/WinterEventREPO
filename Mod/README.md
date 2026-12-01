@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.6.3.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.6.4.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -76,3 +76,27 @@ Measured stock walking speed2m/s (previous native bridge incorrectly used3),20ms
 
 ### 2.6.3 stock camera/aim presentation
 Use the stock aim transform rather than final bob/noise-affected camera yaw to steer movement, and turn the local controller with that aim. Feed motor sprint progress and the recent-sprint flag to the original camera bob/zoom code; camera-animation preferences still apply. This client-only update works with the2.6.2backend and requires no server restart. Direct stock-controller comparison reproduced missing sprint FOV in2.6.2 and verified the restored camera response; this is not a claim of full base-game physics equivalence.
+
+### 2.6.4 native voice presentation and chairs
+
+Native voice now drives the stock local preview/HUD mouth animation from the
+actual transmitting Recorder level; mute/PTT silence closes it. Remote visual
+rigs retain their talk hinge and use their identity-bound Speaker loudness.
+No second microphone capture or PUN authority avatar is created.
+
+Server-owned chair occupancy now also drives the stock crouched presentation,
+including camera height. A seated standing-capsule anchor must NOT receive the
+extra vertical compensation used for an actual crouched physics capsule.
+Standing restores normal posture. This is client-only; backend/world unchanged.
+
+Native train motion now keeps newer unreliable motion samples when a delayed
+reliable world snapshot arrives, and duplicate/old snapshots no longer reset
+the presentation clock. Server-assigned passengers use the interpolated carriage
+frame for rendering instead of snapping their camera at packet rate. The Rust
+server still owns movement, berth reservations, and boarding authorization.
+
+Validation notes: the private real-client probe uses a synthetic audio clip as
+Recorder input, verifies packets at a second peer, local mouth opening/mute,
+seated/standing presentation, stale train snapshots and timestamp wrap, and
+passenger-to-rendered-carriage alignment. It does not certify a physical
+microphone or normal-FPS visual smoothness on another machine.

@@ -203,6 +203,15 @@ namespace StarlightCabaret
                 rider.Kinematic(.10f);rider.rb.MovePosition(anchor+track.Heading(CoachPosition)*(Speed*dt));
             }
         }
+        // Render a server-assigned rider in the same interpolated carriage frame.
+        // Network pose remains authoritative; this is only the displayed anchor.
+        internal bool NativeRiderCenter(int id,out Vector3 center)
+        {
+            center=default;var room=Current;if(!NativeCabaretClient.Active||room==null)return false;
+            for(int i=0;i<Berths.Length;i++)if(room.CustomProperties[Slot(i)] is int owner&&owner==id)
+            {center=coachBody.transform.TransformPoint(Berths[i])+Vector3.up*.85f;return true;}
+            return false;
+        }
         Vector3 RiderPoint()=>origin+track.At(CoachPosition)+track.Frame(CoachPosition)*(Vector3.up*footHeight+Berths[berth]);
         public bool OccupiedBy(int id)
         {

@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.6.3")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.6.4")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -65,7 +65,7 @@ namespace StarlightCabaret
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(CabaretSocialMode));
-            patches.PatchAll(typeof(CabaretPauseMenu));
+            patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(NativeVoicePresentation));
             patches.PatchAll(typeof(ChristmasWardrobe));
             CabaretLevel.Register(RunManager.instance);
             CreateChimes();
@@ -336,6 +336,7 @@ namespace StarlightCabaret
             hint=now<toastResultUntil?toastResult:"Hold "+use.Value+"   Toast a marshmallow";
             return true;
         }
+        internal bool NativeRiderCenter(int actor,out Vector3 center){center=default;return train!=null&&train.NativeRiderCenter(actor,out center);}
         void FixedUpdate()=>train?.FixedStep();
         void LateUpdate()
         {
