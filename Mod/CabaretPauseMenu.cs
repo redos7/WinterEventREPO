@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using Photon.Pun;
+using Photon.Realtime;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+namespace StarlightCabaret
+{
+    [HarmonyPatch]
+    internal static class CabaretPauseMenu
+    {
+        static readonly AccessTools.FieldRef<MenuManager, MenuPage> CurrentPage =
+            AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
+
+        internal static bool Active => CabaretLevel.Selected && CabaretServerJoin.InEventRoom;
+
+        [HarmonyPatch(typeof(MenuPageEsc), "Start"), HarmonyPostfix]
+        static void Configure(MenuPageEsc __instance)
+        {
+            if (!Active) return;
+            var buttons = __instance.GetComponentsInChildren<MenuButton>(true);
+            var removed = new List<RectTransform>();
+            foreach (var button in buttons)
+            {
+                var click = button.GetComponent<Button>().onClick;
+                var confirmation = button.GetComponent<MenuButtonPopUp>();
+                if (button == __instance.customizeButton ||
+                    Calls(click, nameof(MenuPageEsc.ButtonEventSelfDestruct)) ||
+                    (confirmation && (Calls(confirmation.option1Event, nameof(MenuPageEsc.ButtonEventSelfDestruct)) ||
+                                      Calls(confirmation.option2Event, nameof(MenuPageEsc.ButtonEventSelfDestruct)))))
+                {
+                    if (button.gameObject.activeSelf) removed.Add((RectTransform)button.transform);
+                    foreach (var item in button.GetComponentsInChildren<MenuSelectableElement>(true))
+                        item.interactable = false;
+                    button.gameObject.SetActive(false);
+                }
+                else if (Calls(click, nameof(MenuPageEsc.ButtonEventContinue)))
+                    SetAction(button, "Player list", () => CabaretRoster.Open(__instance));
+            }
+            if (__instance.customizeHighlightObj) __instance.customizeHighlightObj.gameObject.SetActive(false);
+            foreach (var button in buttons.Where(b => b.isActiveAndEnabled))
+            {
+                var rect = (RectTransform)button.transform;
+                float gap = removed.Where(r => r.parent == rect.parent && r.anchoredPosition.y > rect.anchoredPosition.y)
+                    .Sum(r => r.rect.height + 2f);
+                rect.anchoredPosition += Vector2.up * gap;
+            }
+            __instance.GetComponent<MenuPage>().WireVerticalNavigation();
+        }
+
+        static bool Calls(UnityEventBase events, string method) =>
+            events != null && Enumerable.Range(0, events.GetPersistentEventCount())
+                .Any(i => events.GetPersistentMethodName(i) == method);
+
+        internal static void SetAction(MenuButton button, string label, UnityAction action)
+        {
+            foreach (var localizer in button.GetComponentsInChildren<LocalizationChangedEvent>(true))
+                UnityEngine.Object.DestroyImmediate(localizer);
+            button.buttonTextString = label;
+            button.GetComponentInChildren<TextMeshProUGUI>(true).text = label;
+            var ui = button.GetComponent<Button>();
+            ui.onClick = new Button.ButtonClickedEvent();
+            ui.onClick.AddListener(action);
+            button.ResizeToText();
+        }
+
+        [HarmonyPatch(typeof(MenuPageEsc), nameof(MenuPageEsc.PlayerGainSlidersUpdate)), HarmonyPrefix]
+        static bool ShowInlineRoster() => !Active;
+
+        [HarmonyPatch(typeof(MenuPageEsc), "Update"), HarmonyPrefix]
+        static bool HandleRosterBack()
+        {
+            var popup = MenuPagePopUp.instance;
+            if (!Active || !popup || !popup.GetComponent<CabaretRoster>()) return true;
+            if (CurrentPage(MenuManager.instance) == popup.GetComponent<MenuPage>() && SemiFunc.InputDown(InputKey.Back))
+                popup.ButtonEvent();
+            return false;
+        }
+
+        [HarmonyPatch(typeof(MenuManager), nameof(MenuManager.PageSwap)), HarmonyPrefix]
+        static bool AllowPage(MenuPageIndex menuPageIndex) => !Active ||
+            (menuPageIndex != MenuPageIndex.Color && menuPageIndex != MenuPageIndex.Cosmetics);
+
+        // Override the rendered appearance after the game's normal network ownership checks.
+        [HarmonyPatch(typeof(PlayerCosmetics), "SetupCosmeticsLogic"), HarmonyPrefix]
+        static void UseBaseModel(PlayerCosmetics __instance, ref int[] _cosmeticEquipped, out bool __state)
+        {
+            __state = __instance.previewCosmetics;
+            if (!Active) return;
+            _cosmeticEquipped = Array.Empty<int>();
+            __instance.previewCosmetics = false;
+        }
+
+        [HarmonyPatch(typeof(PlayerCosmetics), "SetupCosmeticsLogic"), HarmonyPostfix]
+        static void RestorePreview(PlayerCosmetics __instance, bool __state) => __instance.previewCosmetics = __state;
+
+        [HarmonyPatch(typeof(PlayerCosmetics), "SetupColorsLogic"), HarmonyPrefix]
+        static void UseBasePalette(ref int[] _colors)
+        {
+            if (Active) _colors = new int[_colors.Length];
+        }
+
+        [HarmonyPatch(typeof(PlayerCosmetics), "SetupColorsAllLogic"), HarmonyPrefix]
+        static void UseBaseColor(ref int _updatedColor)
+        {
+            if (Active) _updatedColor = 0;
+        }
+    }
+
+    internal sealed class CabaretRoster : MonoBehaviourPunCallbacks
+    {
+        static readonly AccessTools.FieldRef<MenuSliderPlayerMicGain, Player> RowPlayer =
+            AccessTools.FieldRefAccess<MenuSliderPlayerMicGain, Player>("playerPhoton");
+        readonly Dictionary<int, GameObject> rows = new Dictionary<int, GameObject>();
+        MenuPagePopUp popup;
+        GameObject sliderPrefab;
+        MenuButton next;
+        int page;
+
+        internal static void Open(MenuPageEsc menu)
+        {
+            MenuManager.instance.PagePopUp("Player list", Color.white, "", "Back", false);
+            var popup = MenuPagePopUp.instance;
+            var roster = popup.gameObject.AddComponent<CabaretRoster>();
+            roster.popup = popup;
+            roster.sliderPrefab = menu.playerMicrophoneVolumeSliderPrefab;
+            roster.next = Instantiate(popup.okButton, popup.okButton.transform.parent, false);
+            var rect = (RectTransform)roster.next.transform;
+            CabaretPauseMenu.SetAction(roster.next, "Next", () => { roster.page++; roster.Refresh(); });
+            rect.anchoredPosition += Vector2.right * (((RectTransform)popup.okButton.transform).rect.width + 12f);
+            roster.Refresh();
+        }
+
+        public override void OnPlayerEnteredRoom(Player player) => Refresh();
+        public override void OnPlayerLeftRoom(Player player) => Refresh();
+
+        void Refresh()
+        {
+            if (!popup) return;
+            var players = PhotonNetwork.PlayerList.OrderBy(p => p.ActorNumber).ToArray();
+            var body = popup.bodyTextMesh;
+            var area = body.rectTransform;
+            const float rowHeight = 25f;
+            int capacity = Mathf.Max(1, Mathf.FloorToInt(area.rect.height / rowHeight));
+            int pages = Mathf.Max(1, Mathf.CeilToInt((float)players.Length / capacity));
+            page %= pages;
+            var backControl = popup.okButton.GetComponent<MenuSelectableElement>();
+            var nextControl = next.GetComponent<MenuSelectableElement>();
+            nextControl.interactable = pages > 1;
+            next.gameObject.SetActive(pages > 1);
+            var backNav = backControl.navigation;
+            backNav.selectOnRight = pages > 1 ? nextControl : backControl;
+            backControl.navigation = backNav;
+            var nextNav = nextControl.navigation;
+            nextNav.selectOnLeft = backControl;
+            nextControl.navigation = nextNav;
+            var header = popup.GetComponent<MenuPage>();
+            header.menuHeader.text = pages == 1 ? "Player list" : $"Player list ({page + 1}/{pages})";
+            var visible = players.Skip(page * capacity).Take(capacity).ToArray();
+            foreach (var id in rows.Keys.Where(id => !visible.Any(p => p.ActorNumber == id)).ToArray())
+            {
+                rows[id].SetActive(false);
+                Destroy(rows[id]);
+                rows.Remove(id);
+            }
+            for (int i = 0; i < visible.Length; i++)
+            {
+                var player = visible[i];
+                if (!rows.TryGetValue(player.ActorNumber, out var row))
+                {
+                    string name = string.IsNullOrWhiteSpace(player.NickName) ? $"Player {player.ActorNumber}" : player.NickName;
+                    if (player.IsLocal)
+                    {
+                        row = new GameObject("Local player", typeof(RectTransform));
+                        row.transform.SetParent(area, false);
+                        var label = row.AddComponent<TextMeshProUGUI>();
+                        label.font = body.font;
+                        label.fontSize = body.fontSize;
+                        label.color = body.color;
+                        label.richText = false;
+                        label.text = name + " (you)";
+                        label.alignment = TextAlignmentOptions.Midline;
+                        label.overflowMode = TextOverflowModes.Ellipsis;
+                        label.rectTransform.sizeDelta = new Vector2(area.rect.width, rowHeight);
+                    }
+                    else
+                    {
+                        row = Instantiate(sliderPrefab, area, false);
+                        var slider = row.GetComponent<MenuSliderPlayerMicGain>();
+                        RowPlayer(slider) = player;
+                        slider.SliderNameSet(name);
+                        row.GetComponent<MenuSlider>().elementNameText.richText = false;
+                    }
+                    rows.Add(player.ActorNumber, row);
+                }
+                var rect = (RectTransform)row.transform;
+                rect.anchorMin = rect.anchorMax = new Vector2(.5f, 1f);
+                rect.anchoredPosition = new Vector2((rect.pivot.x - .5f) * rect.rect.width,
+                    -(i + .5f) * rowHeight + (rect.pivot.y - .5f) * rect.rect.height);
+            }
+            header.WireVerticalNavigation();
+        }
+    }
+}

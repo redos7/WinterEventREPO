@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.2.3")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.2.4")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -64,6 +64,7 @@ namespace StarlightCabaret
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             Active=this;patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(CabaretSocialMode));
+            patches.PatchAll(typeof(CabaretPauseMenu));
             CabaretLevel.Register(RunManager.instance);
             CreateChimes();
             SceneManager.activeSceneChanged+=SceneChanged;
