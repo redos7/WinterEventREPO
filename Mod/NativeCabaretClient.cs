@@ -176,15 +176,21 @@ namespace StarlightCabaret
                 else
                 {
                     live.Add(actor);
-                    if(!guests.TryGetValue(actor,out var guest)){if(!PlayerAvatar.instance?.playerAvatarVisuals)continue;guest=NativeGuestView.Create(PlayerAvatar.instance.playerAvatarVisuals.gameObject);guests.Add(actor,guest);}
+                    if(!guests.TryGetValue(actor,out var guest)||!guest||!guest.Valid)
+                    {
+                        if(guest)Object.Destroy(guest.gameObject);
+                        guests.Remove(actor);
+                        if(!PlayerAvatar.instance||!PlayerAvatar.instance.playerAvatarVisuals)continue;
+                        guest=NativeGuestView.Create(PlayerAvatar.instance.playerAvatarVisuals.gameObject);guests[actor]=guest;
+                    }
                     guest.Set(pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null);
                     guest.Costume((int?)player["costume"]??0);
                 }
             }
-            foreach(int id in guests.Keys.Where(id=>!live.Contains(id)).ToArray()){Object.Destroy(guests[id].gameObject);guests.Remove(id);}
+            foreach(int id in guests.Keys.Where(id=>!live.Contains(id)).ToArray()){if(guests[id])Object.Destroy(guests[id].gameObject);guests.Remove(id);}
         }
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
-        internal static Transform FindGuest(int actor)=>Active&&Instance.guests.TryGetValue(actor,out var guest)?guest.transform:null;
+        internal static Transform FindGuest(int actor)=>Active&&Instance.guests.TryGetValue(actor,out var guest)&&guest&&guest.Valid?guest.transform:null;
         internal static void Costume(int preset){if(Active)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","costume"},{"preset",preset}}}});}
         void Send(JObject payload)
         {
@@ -346,6 +352,7 @@ namespace StarlightCabaret
     internal sealed class NativeGuestView : MonoBehaviour
     {
         Vector3 target;Quaternion rotation;Animator[] animators;Transform talkHead;float talkAngle=45,talkLevel,talkUntil;
+        internal bool Valid=>this&&rig;
         internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
         internal static NativeGuestView Create(GameObject template)
         {
@@ -366,7 +373,7 @@ namespace StarlightCabaret
         internal void Set(Vector3 pos,float yaw,Vector3 velocity,string name,bool seated)
         {
             gameObject.name="Native guest • "+name;target=pos;rotation=Quaternion.Euler(0,yaw,0);
-            foreach(var a in animators){a.SetBool("Moving",velocity.sqrMagnitude>.02f);a.SetBool("Crouching",seated);}
+            foreach(var a in animators){if(!a)continue;a.SetBool("Moving",velocity.sqrMagnitude>.02f);a.SetBool("Crouching",seated);}
             if(Vector3.Distance(transform.position,target)>2)transform.SetPositionAndRotation(target,rotation);
         }
         void LateUpdate(){if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
