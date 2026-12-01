@@ -39,7 +39,7 @@ namespace StarlightCabaret
         int soloDirection,berth=-1,actor,netStamp;
         Room claimRoom;
         PlayerController rider;
-        static Room Current=>PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode ? PhotonNetwork.CurrentRoom : null;
+        static Room Current=>CabaretNetwork.Online ? CabaretNetwork.Room : null;
         static string Slot(int index)=>Prefix+"seat"+index;
         public static bool NeedsHost=>Current!=null && PhotonNetwork.IsMasterClient &&
             (Current.CustomProperties.ContainsKey(Snapshot) || (Current.CustomProperties[Command] as int? ?? 0)!=0);
@@ -98,7 +98,7 @@ namespace StarlightCabaret
         public static void ResetMotion(Props props)
         {
             props[Command]=0;
-            props[Snapshot]=new[]{PhotonNetwork.ServerTimestamp,0,0,1};
+            props[Snapshot]=new[]{CabaretNetwork.Timestamp,0,0,1};
         }
         public static void Maintain(Room room,Props props)
         {
@@ -167,7 +167,7 @@ namespace StarlightCabaret
                 if(room!=null && Time.unscaledTime>=publishTime &&
                     (float.IsNaN(lastSent)||Mathf.Abs(velocity)>.004f||Mathf.Abs(track.Delta(progress,lastSent))>.001f))
                 {
-                    room.SetCustomProperties(new Props{{Snapshot,new[]{PhotonNetwork.ServerTimestamp,
+                    room.SetCustomProperties(new Props{{Snapshot,new[]{CabaretNetwork.Timestamp,
                         Mathf.RoundToInt(progress*1000),Mathf.RoundToInt(velocity*1000),1}}});
                     lastSent=progress;publishTime=Time.unscaledTime+.15f;
                 }
@@ -177,7 +177,7 @@ namespace StarlightCabaret
                 if(simulating){body.collisionDetectionMode=CollisionDetectionMode.Discrete;body.isKinematic=true;}
                 if(hasSample)
                 {
-                    float age=Mathf.Clamp(PostRules.Age(PhotonNetwork.ServerTimestamp,packet[0]),0,.30f);
+                    float age=Mathf.Clamp(PostRules.Age(CabaretNetwork.Timestamp,packet[0]),0,.30f);
                     remoteSpeed=age<.30f?packet[2]*.001f:0;
                     float target=track.Wrap((packet[1]+age*packet[2])*.001f);
                     float delta=track.Delta(progress,target);
@@ -196,7 +196,7 @@ namespace StarlightCabaret
             var direction=room==null?soloDirection:room.CustomProperties[Command] as int? ?? 0;
             controller.localRotation=Quaternion.Euler(Math.Sign(direction)*31,0,0);
             simulating=authority;
-            if(riding && rider && rider.rb && rider.isActiveAndEnabled)
+            if(!NativeCabaretClient.Active && riding && rider && rider.rb && rider.isActiveAndEnabled)
             {
                 var anchor=RiderPoint();
                 if((rider.rb.position-anchor).sqrMagnitude>5){Release();return;}
@@ -277,6 +277,7 @@ namespace StarlightCabaret
                 {
                     pendingThrottle=false;Request(0);
                     if(moving){hint="Braking   •   Q to step off when stopped";return true;}
+                    if(NativeCabaretClient.Active){Change(room,Slot(berth),actor,0);return true;}
                     float berthZ=Berths[berth].z;
                     foreach(float offset in new[]{0f,.82f,-.82f,1.60f,-1.60f})
                     {
@@ -324,7 +325,7 @@ namespace StarlightCabaret
                 hint=best<0?"Carriage full or preparing":key+"   Board the Noël Express";
                 if(pressed && best>=0)
                 {
-                    actor=room==null?1:PhotonNetwork.LocalPlayer.ActorNumber;
+                    actor=room==null?1:CabaretNetwork.Actor;
                     if(room==null || Change(room,Slot(best),0,actor)){berth=best;claimRoom=room;claimUntil=Time.unscaledTime+3;}
                 }
                 return true;
