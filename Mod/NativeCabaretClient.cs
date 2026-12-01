@@ -39,6 +39,7 @@ namespace StarlightCabaret
         bool requested,active,viewing,returning,protectSaves,choosing;
         readonly Dictionary<string,RoomInfo> rooms=new Dictionary<string,RoomInfo>();
         Vector2 roomScroll;
+        CabaretJoinButton checkingButton;
         readonly List<Button> blockedButtons=new List<Button>();
         readonly List<MenuSelectableElement> blockedOptions=new List<MenuSelectableElement>();
         int generation;
@@ -66,19 +67,8 @@ namespace StarlightCabaret
             if(!Instance)return;
             if(Instance.returning){Instance.returning=false;Instance.protectSaves=false;}
             if(!Instance.enabledSetting.Value)return;
-            var template=menu.tutorialButton.gameObject;
-            var staging=new GameObject("Native button staging");staging.SetActive(false);
-            var copy=Object.Instantiate(template,staging.transform,false);copy.SetActive(false);copy.name="Join Event Server";
-            foreach(var localizer in copy.GetComponentsInChildren<LocalizationChangedEvent>(true))Object.DestroyImmediate(localizer);
-            var rect=(RectTransform)copy.transform;rect.SetParent(template.transform.parent,false);rect.SetAsLastSibling();
-            if(!rect.parent.GetComponent<LayoutGroup>())
-            {
-                float bottom=rect.parent.GetComponentsInChildren<MenuButton>(false).Where(b=>b.transform.parent==rect.parent).Select(b=>((RectTransform)b.transform).localPosition.y).DefaultIfEmpty(((RectTransform)template.transform).localPosition.y).Min();
-                rect.localPosition=new Vector3(((RectTransform)template.transform).localPosition.x,bottom-((RectTransform)template.transform).rect.height-4f,rect.localPosition.z);
-            }
-            copy.GetComponent<MenuButton>().buttonTextString="Join Event Server";
-            var ui=copy.GetComponent<Button>();ui.onClick=new Button.ButtonClickedEvent();ui.onClick.AddListener(()=>Instance.Begin());
-            copy.SetActive(true);Object.Destroy(staging);
+            var button = CabaretJoinButton.Create(menu);
+            button.Bind(() => Instance.Begin(button));
         }
         static string GetNativeMapHash()
         {
@@ -90,11 +80,14 @@ namespace StarlightCabaret
             const string serverMapHash="2e0ff1548ec50fe5c9f37847436ee185481b8458abecb6069d05b29e9154f487";
             return hash==visualMapHash?serverMapHash:hash;
         }
-        internal void Begin()
+        void Begin(CabaretJoinButton button)
         {
-            if(requested||!SemiFunc.IsMainMenu()||!enabledSetting.Value)return;
+            if (requested || !button.Control.IsInteractable() || !SemiFunc.IsMainMenu() || !enabledSetting.Value) return;
             if(portSetting.Value<1||portSetting.Value>65533||string.IsNullOrWhiteSpace(hostSetting.Value)){status="Invalid native endpoint";return;}
             var menu=Object.FindFirstObjectByType<MenuPageMain>();if(menu){foreach(var b in menu.GetComponentsInChildren<Button>(false))if(b.interactable){blockedButtons.Add(b);b.interactable=false;}foreach(var e in menu.GetComponentsInChildren<MenuSelectableElement>(false))if(e.interactable){blockedOptions.Add(e);e.interactable=false;}}
+            button.PlayChime();
+            checkingButton = button;
+            checkingButton.SetChecking(true);
             generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;deadline=Time.unscaledTime+20;
             mapHash=GetNativeMapHash();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
@@ -218,6 +211,8 @@ namespace StarlightCabaret
         IEnumerator Leave(string error)
         {
             if(returning)yield break;returning=true;foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;choosing=false;rooms.Clear();
+            if (checkingButton) checkingButton.SetChecking(false);
+            checkingButton = null;
             if(voice){voice.Close();voice=null;}
             if(keepAlive){keepAlive.StopFallbackSendAckThread();keepAlive.Client=null;Object.Destroy(keepAlive);keepAlive=null;}
             if(backgroundOwned){Application.runInBackground=previousBackground;backgroundOwned=false;}

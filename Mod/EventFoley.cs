@@ -46,7 +46,7 @@ namespace StarlightCabaret
                 }
             }
         }
-        static AudioClip ReadPcm(BinaryReader r,string label)
+        internal static AudioClip ReadPcm(BinaryReader r,string label)
         {
             string Four()=>Encoding.ASCII.GetString(r.ReadBytes(4));
             if(Four()!="RIFF")throw new InvalidDataException(label);
