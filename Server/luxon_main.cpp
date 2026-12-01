@@ -45,8 +45,9 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   bool belongs(const std::shared_ptr<server::Peer> &p) const {
     return p && p->persistent && p->persistent->app == game->lobby->app;
   }
-  void event(const J &data, int32_t actor = 0, uint8_t code = 182) {
+  void event(const J &data, int32_t actor = 0, uint8_t code = 182, bool unreliable = false) {
     server::Event e{.code = code, .sender_actor_id = 0, .data = data.dump()};
+    if(unreliable){e.delivery_mode=luxon::enet::EnetDeliveryMode::Unreliable;e.channel=1;}
     std::unordered_set<int32_t> receivers;
     if (actor)
       receivers.insert(actor);
@@ -78,6 +79,10 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       return;
     number(players.size(), 1);
     for (const auto &p : players) {
+      int owner=p.at("actor").get<int>();
+      auto session=sessions.find(owner);
+      if(acknowledged && session!=sessions.end() && session->second.ready && session->second.motion_ack)
+        event({{"epoch",data.at("epoch")},{"tick",data.at("tick")},{"player",p}},owner,186,true);
       number(p.at("actor").get<int32_t>(), 4);
       for (const auto *key : {"position", "velocity"})
         for (const auto &x : p.at(key))
@@ -235,6 +240,7 @@ public:
     game->custom_props[std::string("server_name")] = room;
     game->custom_props[std::string("native_protocol")] = int32_t(1);
     game->custom_props[std::string("native_motion_ack")] = true;
+    game->custom_props[std::string("native_motor")] = int32_t(1);
     game->custom_props[std::string("native_crouch")] = true;
     game->custom_props[std::string("native_costume_max")] = int32_t(10);
     game->lobby_props = {"server_name", "native_protocol", "native_map_sha256"};
