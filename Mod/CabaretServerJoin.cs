@@ -9,6 +9,7 @@ using Photon.Realtime;
 using Platforms;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 using Properties = ExitGames.Client.Photon.Hashtable;
 
@@ -20,7 +21,8 @@ namespace StarlightCabaret
         const string Host = "repo.redos7.uk";
         const int Port = 27000;
         const string ButtonText = "Join Event Server";
-        const float TimeoutSeconds = 30f;
+        const float TimeoutSeconds = 12f;
+        const float DisconnectGraceSeconds = 1f;
 
         static readonly Dictionary<LoadBalancingClient, (string Host, Func<string, ServerConnection, string> Rewrite)>
             RedirectedClients = new Dictionary<LoadBalancingClient, (string, Func<string, ServerConnection, string>)>();
@@ -34,25 +36,12 @@ namespace StarlightCabaret
         bool awaitingList;
         bool connecting;
         bool finished;
+        bool returningToMenu;
 
         [HarmonyPatch(typeof(MenuPageMain), "Start"), HarmonyPostfix]
         static void AddMenuButton(MenuPageMain __instance)
         {
-            requested = false;
-            attempt = null;
-            foreach (var entry in RedirectedClients)
-            {
-                entry.Key.NameServerHost = entry.Value.Host;
-                entry.Key.AddressRewriter = entry.Value.Rewrite;
-            }
-            RedirectedClients.Clear();
-            if (restoreAuth)
-            {
-                PhotonNetwork.AuthValues = previousAuth;
-                previousAuth = null;
-                restoreAuth = false;
-            }
-
+            ResetRedirect();
             var template = __instance.tutorialButton.gameObject;
             var staging = new GameObject("Event button setup");
             staging.SetActive(false);
@@ -82,6 +71,24 @@ namespace StarlightCabaret
             buttonUI.onClick.AddListener(Begin);
             copy.SetActive(true);
             Object.Destroy(staging);
+        }
+
+        static void ResetRedirect()
+        {
+            requested = false;
+            attempt = null;
+            foreach (var entry in RedirectedClients)
+            {
+                entry.Key.NameServerHost = entry.Value.Host;
+                entry.Key.AddressRewriter = entry.Value.Rewrite;
+            }
+            RedirectedClients.Clear();
+            if (restoreAuth)
+            {
+                PhotonNetwork.AuthValues = previousAuth;
+                previousAuth = null;
+                restoreAuth = false;
+            }
         }
 
         static void Begin()
@@ -119,7 +126,11 @@ namespace StarlightCabaret
         static bool HandleJoinFailure() => !requested;
 
         [HarmonyPatch(typeof(NetworkConnect), nameof(NetworkConnect.OnDisconnected)), HarmonyPrefix]
-        static bool HandleDisconnect() => !requested || !attempt || attempt.finished;
+        static bool HandleDisconnect() => !requested || !attempt ||
+            (attempt.finished && !attempt.returningToMenu);
+
+        [HarmonyPatch(typeof(NetworkConnect), nameof(NetworkConnect.OnJoinedRoom)), HarmonyPrefix]
+        static bool IgnoreLateJoin() => !attempt || !attempt.returningToMenu;
 
         [HarmonyPatch(typeof(LoadBalancingClient), nameof(LoadBalancingClient.ConnectUsingSettings)), HarmonyPrefix]
         static void RedirectConnection(LoadBalancingClient __instance, ref AppSettings __0)
@@ -153,8 +164,7 @@ namespace StarlightCabaret
         IEnumerator Join()
         {
             float deadline = Time.realtimeSinceStartup + TimeoutSeconds;
-            while (PhotonNetwork.NetworkClientState != ClientState.Disconnected &&
-                PhotonNetwork.NetworkClientState != ClientState.PeerCreated)
+            while (!IsDisconnected())
             {
                 if (Time.realtimeSinceStartup >= deadline)
                 {
@@ -164,22 +174,35 @@ namespace StarlightCabaret
                 yield return null;
             }
 
-            previousAuth = PhotonNetwork.AuthValues;
-            restoreAuth = true;
-            var platform = PlatformManager.instance;
-            PhotonNetwork.AuthValues = new AuthenticationValues(
-                platform && platform.IsInitialised() ? platform.GetPlatformUserId() : null);
-            connecting = true;
-            if (!PhotonNetwork.ConnectUsingSettings(PhotonNetwork.PhotonServerSettings.AppSettings))
-            {
-                Fail("Could not start the connection.");
-                yield break;
-            }
-
+            StartConnection();
             while (!finished && Time.realtimeSinceStartup < deadline)
                 yield return null;
             if (!finished)
                 Fail("The server took too long to respond.");
+        }
+
+        static bool IsDisconnected() => PhotonNetwork.NetworkClientState == ClientState.Disconnected ||
+            PhotonNetwork.NetworkClientState == ClientState.PeerCreated;
+
+        void StartConnection()
+        {
+            try
+            {
+                previousAuth = PhotonNetwork.AuthValues;
+                restoreAuth = true;
+                var platform = PlatformManager.instance;
+                PhotonNetwork.AuthValues = new AuthenticationValues(
+                    platform && platform.IsInitialised() ? platform.GetPlatformUserId() : null);
+                connecting = true;
+                if (PhotonNetwork.ConnectUsingSettings(PhotonNetwork.PhotonServerSettings.AppSettings))
+                    return;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+            }
+
+            Fail("Could not start the connection.");
         }
 
         public override void OnConnectedToMaster()
@@ -229,7 +252,11 @@ namespace StarlightCabaret
                 Fail("Could not join the lobby. " + message);
         }
 
-        public override void OnJoinedRoom() => finished = true;
+        public override void OnJoinedRoom()
+        {
+            if (!returningToMenu)
+                finished = true;
+        }
 
         public override void OnDisconnected(DisconnectCause cause)
         {
@@ -239,12 +266,44 @@ namespace StarlightCabaret
 
         void Fail(string message)
         {
+            if (finished)
+                return;
+
             finished = true;
-            MenuManager.instance.PagePopUpScheduled("Event Server", Color.red,
-                Host + ":" + Port + "\n" + message, "OK", false);
-            PhotonNetwork.Disconnect();
-            GameManager.instance.SetGameMode(0);
-            RunManager.instance.StartCoroutine(RunManager.instance.LeaveToMainMenu());
+            returningToMenu = true;
+            var run = RunManager.instance;
+            run.StartCoroutine(ReturnToMenu(run, message));
+        }
+
+        IEnumerator ReturnToMenu(RunManager run, string message)
+        {
+            // Leave the Photon callback before disconnecting or changing scenes.
+            yield return null;
+            try
+            {
+                PhotonNetwork.AutomaticallySyncScene = false;
+                PhotonNetwork.SceneLoadScopeCancelPending();
+                PhotonNetwork.IsMessageQueueRunning = true;
+                PhotonNetwork.Disconnect();
+
+                float deadline = Time.realtimeSinceStartup + DisconnectGraceSeconds;
+                while (!IsDisconnected() && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+
+                if (!IsDisconnected())
+                    PhotonNetwork.NetworkingClient.LoadBalancingPeer.StopThread();
+            }
+            finally
+            {
+                ResetRedirect();
+                GameManager.instance.SetConnectRandom(false);
+                GameManager.instance.SetGameMode(0);
+                Traverse.Create(run).Field("waitToChangeScene").SetValue(false);
+                run.levelCurrent = run.levelMainMenu;
+                MenuManager.instance.PagePopUpScheduled("Event Server", Color.red,
+                    Host + ":" + Port + "\n" + message, "OK", false);
+                SceneManager.LoadSceneAsync("Reload");
+            }
         }
     }
 }
