@@ -1,0 +1,49 @@
+using System;
+using UnityEngine;
+
+namespace StarlightCabaret
+{
+    internal sealed class ScenicTrack
+    {
+        readonly Vector3[] points;
+        readonly float[] distance;
+        public float Length=>distance[points.Length];
+        public readonly float South;
+        public ScenicTrack(Vector3[] knots,int south)
+        {
+            points=knots;distance=new float[knots.Length+1];
+            for(int i=0;i<points.Length;i++)distance[i+1]=distance[i]+Vector3.Distance(points[i],points[(i+1)%points.Length]);
+            South=distance[south];
+        }
+        public float Wrap(float s)=>Mathf.Repeat(s,Length);
+        public float Ahead(float s,float target)=>Wrap(target-s);
+        public float Delta(float a,float b)=>Mathf.Repeat(b-a+Length*.5f,Length)-Length*.5f;
+        int Segment(float s)
+        {
+            int i=Array.BinarySearch(distance,s);
+            return Mathf.Clamp(i<0?~i-1:i,0,points.Length-1);
+        }
+        Vector3 Point(int i)=>points[(i+points.Length)%points.Length];
+        public Vector3 At(float s)
+        {
+            s=Wrap(s);int i=Segment(s);
+            return Vector3.Lerp(Point(i),Point(i+1),(s-distance[i])/(distance[i+1]-distance[i]));
+        }
+        public Vector3 Heading(float s)=>(At(s+.55f)-At(s-.55f)).normalized;
+        public Quaternion Frame(float s)=>Quaternion.LookRotation(-Heading(s),Vector3.up);
+        public float Project(Vector3 position,float previous)
+        {
+            int index=Segment(Wrap(previous));float best=float.MaxValue,result=previous;
+            for(int j=-3;j<=3;j++)
+            {
+                int i=(index+j+points.Length)%points.Length;
+                var start=Point(i);var delta=Point(i+1)-start;
+                float t=Mathf.Clamp01(Vector3.Dot(position-start,delta)/delta.sqrMagnitude);
+                float square=(position-start-t*delta).sqrMagnitude;
+                if(square>=best)continue;
+                best=square;result=distance[i]+t*(distance[i+1]-distance[i]);
+            }
+            return Wrap(result);
+        }
+    }
+}
