@@ -20,12 +20,13 @@ namespace StarlightCabaret
 {
     // Opt-in development client. The ordinary 2.2.x connection path is unchanged.
     // The Rust backend, not this local viewing scene, owns every world decision.
-    internal sealed class NativeCabaretClient : MonoBehaviour, IConnectionCallbacks, IMatchmakingCallbacks, IOnEventCallback
+    internal sealed class NativeCabaretClient : MonoBehaviour, IConnectionCallbacks, IMatchmakingCallbacks, IOnEventCallback, ILobbyCallbacks
     {
         internal static NativeCabaretClient Instance;
         internal static LoadBalancingClient Client => Instance?.client;
         internal static bool Active => Instance && Instance.active && Instance.client?.InRoom == true;
         internal static bool Viewing => Instance && Instance.viewing;
+        internal static bool Enabled => Instance&&Instance.enabledSetting.Value;
         internal static bool ProtectSaves => Instance && Instance.protectSaves;
         internal static int Timestamp => Active ? unchecked((int)(Instance.serverTick * (1000.0 / 30.0) + Mathf.Min(.25f, Time.unscaledTime - Instance.received) * 1000)) : 0;
         ConfigEntry<bool> enabledSetting;
@@ -33,8 +34,13 @@ namespace StarlightCabaret
         ConfigEntry<int> portSetting;
         LoadBalancingClient client;
         ConnectionHandler keepAlive;
+        NativeCabaretVoice voice;
         bool previousBackground,backgroundOwned;
-        bool requested,active,viewing,returning,protectSaves;
+        bool requested,active,viewing,returning,protectSaves,choosing;
+        readonly Dictionary<string,RoomInfo> rooms=new Dictionary<string,RoomInfo>();
+        Vector2 roomScroll;
+        readonly List<Button> blockedButtons=new List<Button>();
+        readonly List<MenuSelectableElement> blockedOptions=new List<MenuSelectableElement>();
         int generation;
         string oldSave,mapHash,status="";
         JObject state;
@@ -49,10 +55,10 @@ namespace StarlightCabaret
         internal static void Install(CabaretPlugin plugin)
         {
             Instance=plugin.gameObject.AddComponent<NativeCabaretClient>();
-            Instance.enabledSetting=plugin.Config.Bind("Native experimental","Enabled",false,"Development Rust protocol. Not compatible with the ordinary server.");
-            Instance.hostSetting=plugin.Config.Bind("Native experimental","Host","127.0.0.1","Native test NameServer host.");
+            Instance.enabledSetting=plugin.Config.Bind("Native experimental","Enabled",true,"Native preview protocol. Use a separate profile; not compatible with the ordinary server.");
+            Instance.hostSetting=plugin.Config.Bind("Native experimental","Host","repo.redos7.uk","Native test NameServer host.");
             Instance.portSetting=plugin.Config.Bind("Native experimental","Port",28000,"Native test UDP NameServer port.");
-            Instance.roomSetting=plugin.Config.Bind("Native experimental","Room","RED Native Test","Native server-managed room.");
+            Instance.roomSetting=plugin.Config.Bind("Native experimental","Room","","Native server-managed room.");
             new Harmony("winterevent.native.client").PatchAll(typeof(NativeGameHooks));
         }
         internal static void AddButton(MenuPageMain menu)
@@ -62,7 +68,7 @@ namespace StarlightCabaret
             if(!Instance.enabledSetting.Value)return;
             var template=menu.tutorialButton.gameObject;
             var staging=new GameObject("Native button staging");staging.SetActive(false);
-            var copy=Object.Instantiate(template,staging.transform,false);copy.SetActive(false);copy.name="Native Event Server";
+            var copy=Object.Instantiate(template,staging.transform,false);copy.SetActive(false);copy.name="Join Native Event Server";
             foreach(var localizer in copy.GetComponentsInChildren<LocalizationChangedEvent>(true))Object.DestroyImmediate(localizer);
             var rect=(RectTransform)copy.transform;rect.SetParent(template.transform.parent,false);rect.SetAsLastSibling();
             if(!rect.parent.GetComponent<LayoutGroup>())
@@ -70,7 +76,7 @@ namespace StarlightCabaret
                 float bottom=rect.parent.GetComponentsInChildren<MenuButton>(false).Where(b=>b.transform.parent==rect.parent).Select(b=>((RectTransform)b.transform).localPosition.y).DefaultIfEmpty(((RectTransform)template.transform).localPosition.y).Min();
                 rect.localPosition=new Vector3(((RectTransform)template.transform).localPosition.x,bottom-((RectTransform)template.transform).rect.height-4f,rect.localPosition.z);
             }
-            copy.GetComponent<MenuButton>().buttonTextString="Native Event Server";
+            copy.GetComponent<MenuButton>().buttonTextString="Join Native Event Server";
             var ui=copy.GetComponent<Button>();ui.onClick=new Button.ButtonClickedEvent();ui.onClick.AddListener(()=>Instance.Begin());
             copy.SetActive(true);Object.Destroy(staging);
         }
@@ -78,7 +84,8 @@ namespace StarlightCabaret
         {
             if(requested||!SemiFunc.IsMainMenu()||!enabledSetting.Value)return;
             if(portSetting.Value<1||portSetting.Value>65533||string.IsNullOrWhiteSpace(hostSetting.Value)){status="Invalid native endpoint";return;}
-            generation++;requested=true;returning=false;active=false;viewing=false;state=null;inputSequence=0;deadline=Time.unscaledTime+20;
+            var menu=Object.FindFirstObjectByType<MenuPageMain>();if(menu){foreach(var b in menu.GetComponentsInChildren<Button>(false))if(b.interactable){blockedButtons.Add(b);b.interactable=false;}foreach(var e in menu.GetComponentsInChildren<MenuSelectableElement>(false))if(e.interactable){blockedOptions.Add(e);e.interactable=false;}}
+            generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;deadline=Time.unscaledTime+20;
             using(var hash=SHA256.Create())using(var stream=typeof(CabaretPlugin).Assembly.GetManifestResourceStream("StarlightCabaret.glb"))mapHash=BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
@@ -97,13 +104,13 @@ namespace StarlightCabaret
         void Update()
         {
             client?.Service();
-            if(requested&&!active&&Time.unscaledTime>deadline){Fail("Native handshake timed out");return;}
+            if(requested&&!active&&!choosing&&Time.unscaledTime>deadline){Fail("Native handshake timed out");return;}
             if(!Active)return;
             if(Time.unscaledTime-received>3){Fail("Native world state stopped arriving");return;}
             if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
             var pc=PlayerController.instance;
             if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;}
-            bool accepting=Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible;
+            bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible;
             pendingJump|=accepting&&SemiFunc.InputDown(InputKey.Jump);
             if(Time.unscaledTime>=nextInput)
             {
@@ -127,7 +134,8 @@ namespace StarlightCabaret
                 {
                     var pc=PlayerController.instance;Vector3 target=pos-bodyOffset;
                     var current=pc.rb.position;var final=Vector3.Distance(current,target)>1.5f?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
-                    pc.rb.position=final;pc.transform.position=final;
+                    pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;
+                    PlayerAvatar.instance?.UpdateState(player["seat"].Type!=JTokenType.Null,false,false,false,pc.moving);
                     if(PlayerAvatar.instance){var avatar=PlayerAvatar.instance;avatar.transform.position=final;var rb=avatar.GetComponent<Rigidbody>();if(rb){rb.isKinematic=true;rb.position=final;}}
                 }
                 else
@@ -197,7 +205,8 @@ namespace StarlightCabaret
         void Fail(string error){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error));}
         IEnumerator Leave(string error)
         {
-            if(returning)yield break;returning=true;generation++;active=false;requested=false;viewing=false;
+            if(returning)yield break;returning=true;foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;choosing=false;rooms.Clear();
+            if(voice){voice.Close();voice=null;}
             if(keepAlive){keepAlive.StopFallbackSendAckThread();keepAlive.Client=null;Object.Destroy(keepAlive);keepAlive=null;}
             if(backgroundOwned){Application.runInBackground=previousBackground;backgroundOwned=false;}
             if(client!=null){client.RemoveCallbackTarget(this);client.Disconnect();client.Service();client.LoadBalancingPeer.StopThread();client=null;}
@@ -207,9 +216,18 @@ namespace StarlightCabaret
             if(RunManager.instance){GameManager.instance.SetGameMode(0);RunManager.instance.levelCurrent=RunManager.instance.levelMainMenu;if(error!=null)MenuManager.instance.PagePopUpScheduled("Native Event Server",Color.red,error,"OK",false);SceneManager.LoadSceneAsync("Reload");}
         }
         void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
-        void OnGUI(){if(!requested||!enabledSetting.Value)return;GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"NATIVE DEVELOPMENT • "+(Active?client.CurrentRoom.PlayerCount+"/30 humans • ":"")+status);}
+        void OnGUI(){if(!requested||!enabledSetting.Value)return;
+            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Native Cabaret • choose a room");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){GUI.enabled=room.IsOpen&&room.PlayerCount<30;if(GUILayout.Button(room.Name+"   "+room.PlayerCount+"/30",GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("No open native rooms. The administrator controls admissions.");GUILayout.EndScrollView();if(GUILayout.Button("Back",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
+            GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"NATIVE PREVIEW • "+(Active?client.CurrentRoom.PlayerCount+"/30 humans • ":"")+status);
+        }
         public void OnConnected(){}
-        public void OnConnectedToMaster(){status="Joining native room…";if(!client.OpJoinRoom(new EnterRoomParams{RoomName=roomSetting.Value,PlayerProperties=new Props{{(byte)255,client.NickName}}}))Fail("Could not request native room");}
+        public void OnConnectedToMaster(){status="Loading native room list…";choosing=true;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");}
+        void JoinNativeRoom(string name){choosing=false;deadline=Time.unscaledTime+20;status="Joining native room…";if(!client.OpJoinRoom(new EnterRoomParams{RoomName=name,PlayerProperties=new Props{{(byte)255,client.NickName}}}))Fail("Could not request native room");}
+        public void OnJoinedLobby(){}
+        public void OnLeftLobby(){}
+        public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> stats){}
+        public void OnRoomListUpdate(List<RoomInfo> updates){foreach(var room in updates){if(room.RemovedFromList)rooms.Remove(room.Name);else if(room.CustomProperties["native_protocol"] is int p&&p==1)rooms[room.Name]=room;}if(choosing&&!string.IsNullOrWhiteSpace(roomSetting.Value)&&rooms.TryGetValue(roomSetting.Value,out var preferred)&&preferred.IsOpen)JoinNativeRoom(preferred.Name);}
+
         public void OnJoinedRoom()
         {
             var p=client.CurrentRoom.CustomProperties;
@@ -220,6 +238,7 @@ namespace StarlightCabaret
         {
             if(data.Sender!=0)return;
             if(data.Code==183&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
+            if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
             if(!(data.CustomData is string text)||text.Length>65536)return;
             if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];}catch{}return;}
             if(data.Code!=182)return;
@@ -295,6 +314,10 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(PlayerController),"FixedUpdate"),HarmonyPrefix]static bool LocalPhysics()=>!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
         [HarmonyPatch(typeof(PlayerController),"Update"),HarmonyPostfix]
         static void LocalView(PlayerController __instance){if(NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&__instance.rb)__instance.Kinematic(.2f);}
+        [HarmonyPatch(typeof(PlayerTumble),nameof(PlayerTumble.TumbleRequest)),HarmonyPrefix]static bool NativeTumble()=>!NativeCabaretClient.Viewing;
+        [HarmonyPatch(typeof(PlayerHealth),nameof(PlayerHealth.Hurt)),HarmonyPrefix]static bool NativeHurt()=>!NativeCabaretClient.Viewing;
+        [HarmonyPatch(typeof(PlayerHealth),nameof(PlayerHealth.Death)),HarmonyPrefix]static bool NativeDeath()=>!NativeCabaretClient.Viewing;
+        [HarmonyPatch(typeof(PlayerAvatar),nameof(PlayerAvatar.PlayerDeath)),HarmonyPrefix]static bool NativeAvatarDeath()=>!NativeCabaretClient.Viewing;
         [HarmonyPatch(typeof(StatsManager),nameof(StatsManager.SaveGame)),HarmonyPrefix]static bool Save()=>!NativeCabaretClient.ProtectSaves;
         [HarmonyPatch(typeof(RunManager),nameof(RunManager.LeaveToMainMenu)),HarmonyPrefix]
         static bool Leave(ref IEnumerator __result){if(!NativeCabaretClient.LeaveRequested())return true;__result=Empty();return false;}

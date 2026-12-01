@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.2.4")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.3.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -68,7 +68,7 @@ namespace StarlightCabaret
             CabaretLevel.Register(RunManager.instance);
             CreateChimes();
             SceneManager.activeSceneChanged+=SceneChanged;
-            Logger.LogInfo("Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
+            Logger.LogInfo(NativeCabaretClient.Enabled?"Starlight Cabaret native preview ready. Use Join Native Event Server.":"Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
         }
         void SceneChanged(Scene oldScene,Scene newScene)
         {
