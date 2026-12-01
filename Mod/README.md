@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.6.5.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.6.6.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -108,3 +108,12 @@ and reconstructed from the authoritative player list. Voice lookup and departure
 cleanup honor Unity object lifetime, not just dictionary key presence. This
 prevents a stale remote avatar reference from aborting the client frame while
 joining an occupied room during scene replacement. Offline/PUN mode unchanged.
+
+### 2.6.6 responsive local speech previews
+
+The expression and Esc previews now observe the existing capture stream with
+the stock 1024-sample loudness window instead of Recorder's 500ms level meter.
+Short syllables open/close the head promptly without changing the stock hinge
+animation, transmitted audio, microphone device, mute/PTT or remote voice.
+The observer is rebound on capture recreation and expires stopped audio.
+Client-only; no server restart or world changes.

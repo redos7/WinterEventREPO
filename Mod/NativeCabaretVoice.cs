@@ -14,7 +14,25 @@ namespace StarlightCabaret
     internal sealed class NativeCabaretVoice:VoiceConnection
     {
         internal static NativeCabaretVoice Current;
-        internal float LocalLevel=>recorder&&recorder.RecordingEnabled&&recorder.TransmitEnabled&&recorder.LevelMeter!=null?Mathf.Clamp01(recorder.LevelMeter.CurrentAvgAmp*(DataDirector.instance?DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume)*.01f:1)):0;
+        internal float LocalLevel=>recorder&&recorder.RecordingEnabled&&recorder.TransmitEnabled&&speechMeter!=null?Mathf.Clamp01(speechMeter.Level*(DataDirector.instance?DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume)*.01f:1)):0;
+        NativeSpeechMeter speechMeter;
+        LocalVoice meteredVoice;
+        void PhotonVoiceCreated(PhotonVoiceCreatedParams parameters)
+        {
+            PhotonVoiceRemoved();
+            var meter=new NativeSpeechMeter();
+            if(parameters.Voice is LocalVoiceAudioFloat floats) floats.AddPostProcessor(meter);
+            else if(parameters.Voice is LocalVoiceAudioShort shorts) shorts.AddPostProcessor(meter);
+            else { meter.Dispose();return; }
+            meteredVoice=parameters.Voice;speechMeter=meter;
+        }
+        void PhotonVoiceRemoved()
+        {
+            if(speechMeter==null)return;
+            if(meteredVoice is LocalVoiceAudioFloat floats) floats.RemoveProcessor(speechMeter);
+            else if(meteredVoice is LocalVoiceAudioShort shorts) shorts.RemoveProcessor(speechMeter);
+            speechMeter.Dispose();speechMeter=null;meteredVoice=null;
+        }
         string room;
         Recorder recorder;
         readonly Dictionary<Speaker,int> speakers=new Dictionary<Speaker,int>();
@@ -77,6 +95,6 @@ namespace StarlightCabaret
             }
             if(DataDirector.instance){int gain=DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume);if(!(recorder.UserData is Props current)||!(current["volume"] is int old)||old!=gain)recorder.UserData=new Props{{"volume",Mathf.Clamp(gain,0,100)}};}
         }
-        internal void Close(){if(Current==this)Current=null;StopFallbackSendAckThread();if(recorder){recorder.TransmitEnabled=false;recorder.RecordingEnabled=false;RemoveRecorder(recorder);recorder=null;}Client.Disconnect();Destroy(gameObject);}
+        internal void Close(){PhotonVoiceRemoved();if(Current==this)Current=null;StopFallbackSendAckThread();if(recorder){recorder.TransmitEnabled=false;recorder.RecordingEnabled=false;RemoveRecorder(recorder);recorder=null;}Client.Disconnect();Destroy(gameObject);}
     }
 }
