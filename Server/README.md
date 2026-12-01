@@ -46,7 +46,7 @@ minimum1ms: SockSelector.run(0) means infinite blocking, NOT nonblocking polling
 
 ## Scope / verification
 
-Implemented: capsule movement/collision, chairs, four selectable costumes,
+Implemented: capsule movement/collision, chairs, ten selectable costumes,
 gifts, festival, Midnight Post, encore, Winterglass puzzles, train and timed
 kinematic colliders. Geometry includes323 oriented boxes and3 authored meshes
 (2439triangles) from this repository's GLB. Native physics is not a PhysX clone.

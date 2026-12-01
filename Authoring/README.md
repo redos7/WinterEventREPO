@@ -50,8 +50,10 @@ AudioSources holds the six original stereo recordings and their Unity generator 
 
 ## Christmas player presets
 
-The four GLBs in `Players/Christmas/` contain the authored wearables. Each node's `extras.cosmeticParent` names its moving attachment on the R.E.P.O. player. The nodes have rest-pose translations for viewing the whole outfit in a glTF editor, and the mesh coordinates are local to each attachment. The plugin uses the live player's shell, eyes and limbs. Materials share one color and metallic/roughness palette per outfit, with an additional emissive palette for Lucía's candles.
+The ten GLBs in `Players/Christmas/` contain the authored wearables. Each node's `extras.cosmeticParent` names its moving attachment on the R.E.P.O. player. The nodes have rest-pose translations for viewing the whole outfit in a glTF editor, and the mesh coordinates are local to each attachment. The plugin uses the live player's shell, eyes and limbs. Each outfit shares a color palette and a metallic/roughness palette across its five pieces. Luminous details use an emissive palette.
 
 Rebuild the models with Blender 5.2 from the project root:
 
     blender -b --factory-startup --python-exit-code 1 -P Authoring/ChristmasWardrobe/build.py
+
+Append character names after `--` to export specific costumes, for example `-- Noel Yelena`. The fitting renderer in `Authoring/ChristmasWardrobe/preview.py` accepts `--collection winter` for Otto, Finn, Lumi and Alba, or `--collection christmas-eve` for Noël and Yelena. With `--portraits`, it renders all ten costumes in saved-preset order for the Esc menu.
