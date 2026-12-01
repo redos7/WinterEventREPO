@@ -7,9 +7,7 @@ using HarmonyLib;
 using Photon.Pun;
 using Photon.Realtime;
 using Platforms;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 using Properties = ExitGames.Client.Photon.Hashtable;
@@ -21,7 +19,6 @@ namespace StarlightCabaret
     {
         const string Host = "repo.redos7.uk";
         const int Port = 27000;
-        const string ButtonText = "Join Event Server";
         const float TimeoutSeconds = 12f;
         const float DisconnectGraceSeconds = 1f;
 
@@ -45,36 +42,9 @@ namespace StarlightCabaret
         static void AddMenuButton(MenuPageMain __instance)
         {
             ResetRedirect();
-            if(NativeCabaretClient.Enabled)return;
-            var template = __instance.tutorialButton.gameObject;
-            var staging = new GameObject("Event button setup");
-            staging.SetActive(false);
-            var copy = Object.Instantiate(template, staging.transform, false);
-            copy.SetActive(false);
-            copy.name = ButtonText;
-            foreach (var localizer in copy.GetComponentsInChildren<LocalizationChangedEvent>(true))
-                Object.DestroyImmediate(localizer);
-
-            var rect = (RectTransform)copy.transform;
-            rect.SetParent(template.transform.parent, false);
-            rect.SetAsLastSibling();
-            var templateRect = (RectTransform)template.transform;
-            if (!rect.parent.GetComponent<LayoutGroup>())
-            {
-                float bottom = rect.parent.GetComponentsInChildren<MenuButton>(false)
-                    .Where(button => button.transform.parent == rect.parent)
-                    .Select(button => ((RectTransform)button.transform).localPosition.y)
-                    .DefaultIfEmpty(templateRect.localPosition.y).Min();
-                rect.localPosition = new Vector3(templateRect.localPosition.x,
-                    bottom - templateRect.rect.height - 4f, templateRect.localPosition.z);
-            }
-
-            copy.GetComponent<MenuButton>().buttonTextString = ButtonText;
-            var buttonUI = copy.GetComponent<Button>();
-            buttonUI.onClick = new Button.ButtonClickedEvent();
-            buttonUI.onClick.AddListener(() => Begin(__instance, buttonUI));
-            copy.SetActive(true);
-            Object.Destroy(staging);
+            if (NativeCabaretClient.Enabled) return;
+            var button = CabaretJoinButton.Create(__instance);
+            button.Bind(() => Begin(__instance, button));
         }
 
         static void ResetRedirect()
@@ -96,20 +66,19 @@ namespace StarlightCabaret
             }
         }
 
-        static void Begin(MenuPageMain menu, Button button)
+        static void Begin(MenuPageMain menu, CabaretJoinButton button)
         {
-            if (checkingServer || requested || !SemiFunc.IsMainMenu())
+            if (checkingServer || requested || !button.Control.IsInteractable() || !SemiFunc.IsMainMenu())
                 return;
 
+            button.PlayChime();
             CabaretPlugin.Active.StartCoroutine(CheckServer(menu, button));
         }
 
-        static IEnumerator CheckServer(MenuPageMain menu, Button button)
+        static IEnumerator CheckServer(MenuPageMain menu, CabaretJoinButton button)
         {
             checkingServer = true;
-            button.interactable = false;
-            var label = button.GetComponentInChildren<TextMeshProUGUI>();
-            label.text = "Checking Event Server...";
+            button.SetChecking(true);
             var probe = new LobbyProbe();
             string error = "The server took too long to respond.";
             try
@@ -135,9 +104,7 @@ namespace StarlightCabaret
                 {
                     checkingServer = false;
                     if (button)
-                        button.interactable = true;
-                    if (label)
-                        label.text = ButtonText;
+                        button.SetChecking(false);
                 }
             }
 
