@@ -56,6 +56,8 @@ namespace StarlightCabaret
         readonly Light[] hallLamps;
         readonly float[] hallIntensities;
         readonly Transform moon,cirrus,aurora;
+        readonly Material[] veils;readonly Light[] candles;
+        Mesh auroraMesh;Vector3[] auroraRest,auroraWave;
         float nextFrame;
         public VenuePracticalLights(GameObject root,Material[] materials)
         {
@@ -72,7 +74,10 @@ namespace StarlightCabaret
             intensities=pools.Select(l=>l.intensity).ToArray();
             hallLamps=root.GetComponentsInChildren<Light>(true).Where(l=>l.name.StartsWith("Chandelier warm glass ") || l.name.StartsWith("Curtain wash ")).ToArray();
             hallIntensities=hallLamps.Select(l=>l.intensity).ToArray();
+            veils=materials.Where(m=>m.name=="Sky cirrus"||m.name=="Sky aurora").ToArray();
+            candles=root.GetComponentsInChildren<Light>(true).Where(l=>l.name.StartsWith("Table glow ")).ToArray();
             moon=root.transform.Find("Lunar mare");cirrus=root.transform.Find("Passing cirrus");aurora=root.transform.Find("Auroral curtains");
+            auroraMesh=aurora.GetComponent<MeshFilter>().sharedMesh;auroraMesh.MarkDynamic();auroraRest=auroraMesh.vertices;auroraWave=new Vector3[auroraRest.Length];
         }
         internal static bool IsAnimatedBulb(string name)=>name.StartsWith("Filament ") || name.StartsWith("Tree lamp ");
         static float Flutter(float t,float seed)=>Mathf.PerlinNoise(t*1.8f,seed*3.1f)*2-1;
@@ -85,6 +90,11 @@ namespace StarlightCabaret
             moon.localRotation=Quaternion.Euler(.95f*Mathf.Sin(t*.027f),1.25f*Mathf.Sin(t*.018f),0);
             cirrus.localRotation=Quaternion.Euler(0,Mathf.Repeat(t*.40f,360),0);
             aurora.localRotation=Quaternion.Euler(2*Mathf.Sin(t*.064f),6*Mathf.Sin(t*.025f),1.65f*Mathf.Sin(t*.043f));
+            foreach(var veil in veils){var offset=veil.name=="Sky cirrus"?new Vector2(t*.0018f,.006f*Mathf.Sin(t*.08f)):new Vector2(.003f*Mathf.Sin(t*.09f),.004f*Mathf.Sin(t*.13f));if(veil.HasProperty("_MainTex"))veil.SetTextureOffset("_MainTex",offset);if(veil.HasProperty("_BaseMap"))veil.SetTextureOffset("_BaseMap",offset);}
+            for(int i=0;i<auroraRest.Length;i++){var v=auroraRest[i];float a=Mathf.Atan2(v.z,v.x);float curtain=Mathf.Sin(a*9+t*.32f)+.4f*Mathf.Sin(a*17-t*.21f);v.y+=curtain*1.7f*Mathf.Clamp01(v.y/25);auroraWave[i]=v;}auroraMesh.vertices=auroraWave;
+            var cam=Camera.main;Light closest=null;float nearest=25;
+            if(cam)foreach(var candle in candles){float d=(candle.transform.position-cam.transform.position).sqrMagnitude;if(d<nearest){nearest=d;closest=candle;}}
+            foreach(var candle in candles){candle.shadows=candle==closest?LightShadows.Soft:LightShadows.None;candle.shadowStrength=.65f;candle.shadowBias=.035f;}
             for(int i=0;i<stars.Length;i++)
             {
                 float glow=.66f+.26f*Mathf.Sin(t*(1.09f+.061f*i)+i*2.41f)+.12f*Mathf.Sin(t*2.41f+i*.71f);
@@ -103,18 +113,18 @@ namespace StarlightCabaret
             {
                 bool tree=banks[i].name.StartsWith("Tree lamp ");
                 float phase=tree?(banks[i].name[banks[i].name.Length-1]-'0')*Mathf.PI/4:i*Mathf.PI/2;
-                float band=Chase(tree?t:t*1.35f,phase);
+                float band=.80f+.20f*Chase(t*.22f,phase);
                 float pulse=band*band;
-                if(banks[i].HasProperty("_EmissionColor"))banks[i].SetColor("_EmissionColor",emissions[i]*(.05f+2.5f*pulse));
+                if(banks[i].HasProperty("_EmissionColor"))banks[i].SetColor("_EmissionColor",emissions[i]*(.8f+.35f*pulse));
                 var tint=tints[i];
-                var color=Color.Lerp(new Color(.06f,.035f,.02f),tint*1.65f,pulse);
+                var color=Color.Lerp(new Color(.06f,.035f,.02f),tint*1.15f,pulse);
                 color.a=tint.a;
                 banks[i].color=color;
             }
             for(int i=0;i<pools.Length;i++)
-                pools[i].intensity=intensities[i]*(pools[i].name.StartsWith("Tree bough ")? .42f+1.08f*Chase(t,i*2.1f):1+.16f*Flutter(t,i+23));
+                pools[i].intensity=intensities[i]*(pools[i].name.StartsWith("Tree bough ")? .90f+.10f*Chase(t*.25f,i*2.1f):1+.16f*Flutter(t,i+23));
             for(int i=0;i<hallLamps.Length;i++)
-                hallLamps[i].intensity=hallIntensities[i]*(.48f+1.04f*Chase(t,i*2.4f));
+                hallLamps[i].intensity=hallIntensities[i]*(.88f+.12f*Chase(t*.20f,i*2.4f));
         }
     }
 }

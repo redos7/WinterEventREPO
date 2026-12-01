@@ -115,6 +115,8 @@ namespace StarlightCabaret
                     if(unlitSurface && selected==shader && mat.HasProperty("_EmissionMap"))
                         mat.SetTexture("_EmissionMap",texture);
                 }
+                using(var high=typeof(VenueModel).Assembly.GetManifestResourceStream("SkyArt."+name+".png"))
+                if(high!=null){using(var data=new MemoryStream()){high.CopyTo(data);var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name="High detail "+name,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4,ignoreMipmapLimit=true};owned.Add(tex);if(!ImageConversion.LoadImage(tex,data.ToArray(),false))throw new InvalidDataException("Invalid sky texture");if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);}}
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", albedo);
                 if (mat.HasProperty("_Color")) mat.SetColor("_Color", albedo);
                 if ((string)m["alphaMode"]=="BLEND")
@@ -169,11 +171,11 @@ namespace StarlightCabaret
             WalkBounds=Rect.MinMaxRect((float)bounds[0],(float)bounds[1],(float)bounds[2],(float)bounds[3]);
             // Supply a local night bounce for the cabaret meshes.
             var nightProbe=new SphericalHarmonicsL2();
-            nightProbe.AddAmbientLight(new Color(.29f,.28f,.32f));
+            nightProbe.AddAmbientLight(new Color(.045f,.038f,.065f));
             var nightBounce=new MaterialPropertyBlock();
             nightBounce.CopySHCoefficientArraysFrom(new[]{nightProbe});
             var fill=Child("Moonlit room fill").AddComponent<Light>();
-            fill.type=LightType.Directional;fill.color=new Color(.79f,.84f,1f);fill.intensity=.48f;
+            fill.type=LightType.Directional;fill.color=new Color(.79f,.84f,1f);fill.intensity=.075f;
             fill.transform.localRotation=Quaternion.Euler(48,-32,0);fill.shadows=LightShadows.None;
             var lightDefs=doc["extensions"]["KHR_lights_punctual"]["lights"];
             foreach(var n in doc["nodes"])
@@ -212,15 +214,19 @@ namespace StarlightCabaret
                     {
                         var q=n["rotation"];
                         go.transform.localRotation=new Quaternion(-(float)q[0],-(float)q[1],(float)q[2],(float)q[3]);
-                        lamp.type=LightType.Spot;
+                        lamp.type=LightType.Spot;lamp.intensity*=.45f;
                         lamp.spotAngle=2*Mathf.Rad2Deg*(float)d["spot"]["outerConeAngle"];
                         lamp.innerSpotAngle=2*Mathf.Rad2Deg*(float)d["spot"]["innerConeAngle"];
                         lamp.shadows=LightShadows.Soft;lamp.shadowStrength=.82f;
                     }
-                    if(name.StartsWith("Table glow ",StringComparison.Ordinal))TableLights.Add(lamp);
+                    if(name.StartsWith("Table glow ",StringComparison.Ordinal)){lamp.color=new Color(1f,.58f,.27f);lamp.intensity=1.65f;lamp.range=2.35f;TableLights.Add(lamp);}
                     if(name=="Festival beacon glow")BeaconLight=lamp;
                     if (name.StartsWith("Show |")) {StageLight=lamp;lamp.type=LightType.Spot;lamp.spotAngle=72f;lamp.innerSpotAngle=39f;lamp.range=6;lamp.intensity=5.3f;go.transform.localRotation=Quaternion.Euler(90,0,0);lamp.shadows=LightShadows.Soft;lamp.shadowStrength=.65f;}
                 }
+            }
+            for(int side=-1;side<=1;side+=2)for(int row=0;row<4;row++){
+                var go=Child("Garland amber pool "+side+" "+row);go.transform.localPosition=new Vector3(side*6.9f,3.45f,-5.445f+row*3.63f);
+                var light=go.AddComponent<Light>();light.type=LightType.Point;light.color=new Color(1f,.62f,.31f);light.intensity=.85f;light.range=2.9f;light.shadows=LightShadows.None;
             }
             var snow=Child("Courtyard snowfall");
             var flakes=new Mesh{name="Snow flurries"};owned.Add(flakes);

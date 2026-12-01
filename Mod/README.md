@@ -128,3 +128,9 @@ snapshots include expressions for existing and late joiners; remote eye/lid
 geometry displays the selected expression without any local input/physics script.
 Requires the updated native backend for expressions. Older backends remain
 compatible but do not advertise expression support.
+
+The venue now uses subdued night bounce and moon fill, amber garland light
+pools, warmer candlelight with a single nearby shadow-casting candle, and
+slower subtle bulb variation. Sky textures are higher resolution (4096px
+cloud/aurora layers), with drifting UVs and gently deforming auroral curtains.
+No collision/map authority data changed.
