@@ -118,7 +118,9 @@ namespace StarlightCabaret
                 if (mat.HasProperty("_Color")) mat.SetColor("_Color", albedo);
                 if ((string)m["alphaMode"]=="BLEND")
                 {
-                    albedo.a=(float)p["baseColorFactor"][3];mat.color=albedo;
+                    albedo.a=(float)p["baseColorFactor"][3];
+                    if(mat.HasProperty("_BaseColor"))mat.SetColor("_BaseColor",albedo);
+                    if(mat.HasProperty("_Color"))mat.SetColor("_Color",albedo);
                     if(mat.HasProperty("_Mode"))mat.SetFloat("_Mode",3);
                     if(mat.HasProperty("_Surface"))mat.SetFloat("_Surface",1);
                     mat.SetOverrideTag("RenderType","Transparent");

@@ -94,6 +94,11 @@ namespace StarlightCabaret
         {
             var c=obj.AddComponent<BoxCollider>();c.center=new Vector3(x,y,z);c.size=new Vector3(w,h,d);
         }
+        public static void ResetMotion(Props props)
+        {
+            props[Command]=0;
+            props[Snapshot]=new[]{PhotonNetwork.ServerTimestamp,0,0,1};
+        }
         public static void Maintain(Room room,Props props)
         {
             if(!room.CustomProperties.ContainsKey(Command))props[Command]=0;

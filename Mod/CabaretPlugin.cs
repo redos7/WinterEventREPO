@@ -136,6 +136,21 @@ namespace StarlightCabaret
             avatar.transform.SetPositionAndRotation(to,rotation);
             pc.OverrideTurnRotation(rotation,.12f);Physics.SyncTransforms();
         }
+        internal void BeginVisit()
+        {
+            if(!Online || !PhotonNetwork.IsMasterClient)return;
+            var room=PhotonNetwork.CurrentRoom;
+            var defaults=new Properties();
+            foreach(var entry in room.CustomProperties)
+            {
+                if(!(entry.Key is string key) || !key.StartsWith("StarlightCabaret.",StringComparison.Ordinal))continue;
+                if(entry.Value is int)defaults[key]=0;
+            }
+            defaults[Prefix+"light"]=true;
+            ExcursionTrain.ResetMotion(defaults);
+            room.SetCustomProperties(defaults);
+            nextDefaults=0;
+        }
         void EnsureNetworkDefaults()
         {
             if(!Online || !PhotonNetwork.IsMasterClient || Time.unscaledTime<nextDefaults)return;
