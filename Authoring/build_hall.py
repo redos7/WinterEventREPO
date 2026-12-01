@@ -236,6 +236,7 @@ def artwork(kind,file,name,pos,angle=0):
         p.v=[(x*.41,y*.41,height+(z-height)*.41) if z>height*.40 else (x*.82,y*.82,z)
              for x,y,z in p.v]
     if kind=='fir':
+        paint('Tripo painted fir','b9e3d2',.02)
         p.v=[(.79*x,.79*y,z) for x,y,z in p.v]
         p.source_normals=[Vector((x/.79,y/.79,z)).normalized() for x,y,z in p.source_normals]
     if kind=='carriage':
@@ -413,7 +414,7 @@ assert len(extras["arrivalSlots"])==30
 extras.update(estate)
 from surface_cleanup import trim_architecture
 for mesh in parts:
-    if mesh.name.startswith(('15 |','16 |','17 |','21 |','22 |','23 |','25 |','26 |','31 |','32 |','33 |','34 |','35 |','36 |','Glasswater creek')):
+    if mesh.name.startswith(('15 |','16 |','17 |','21 |','22 |','23 |','25 |','26 |','31 |','32 |','33 |','34 |','35 |','36 |','Glasswater creek','Lantern snow shed','Blue ice arcade','Solstice bell crossing','Crossing bell ','Express wreath and lamps','Express fitted chassis','Express side rod ','Express coach fairy lights','Noel spoked driving wheel')):
         trim_architecture(mesh)
 write_map(OUT/'StarlightCabaret.glb',parts,instances,materials,extras,lamps)
 

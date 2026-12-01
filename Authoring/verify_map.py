@@ -10,8 +10,9 @@ nodes=doc['nodes'];extra=doc['scenes'][0]['extras']
 def select(prefix):return [n for n in nodes if n['name'].startswith(prefix)]
 seats=select('Seat ');tables=select('Table ')
 tables=[t for t in tables if 'mesh' in t]
-assert len(seats)==30 and len(tables)==12 and len(select('Lantern '))==12
-assert len({n['mesh'] for n in seats})==1 and len({n['mesh'] for n in select('Lantern ')})==1
+table_lanterns=[n for n in select('Lantern ') if n['name'].split()[-1].isdigit()]
+assert len(seats)==30 and len(tables)==12 and len(table_lanterns)==12
+assert len({n['mesh'] for n in seats})==1 and len({n['mesh'] for n in table_lanterns})==1
 assert len(select('Parcel '))==4
 triangles={}
 for i,m in enumerate(doc['meshes']):
@@ -158,7 +159,7 @@ for name in ['Clockwork carousel','Music chest lid','Turning telescope']:assert 
 reach(-21.25,-12.85)
 assert len(select('Walk ramp archive'))==1 and len(select('22 | Octagonal'))==1
 assert len(select('Candle wick '))==12 and len(select('Hearth tongue '))==10 and len(select('Brazier tongue '))==10
-assert len(select('Moon and aurora sky'))==1 and len(select('Moon shaft '))==3
+assert len(select('Moon and aurora sky'))==1 and len(select('Moon shaft '))==4
 assert any('KHR_materials_unlit' in m.get('extensions',{}) for m in doc['materials'])
 assert len(select('Express reverser handle'))==1
 assert all(len(select(n))==1 for n in ('Passing cirrus','Auroral curtains','Lunar mare'))
@@ -168,6 +169,23 @@ assert all('baseColorTexture' in mats[n]['pbrMetallicRoughness'] for n in ('Wick
 circuits=[mats['Tree lamp '+str(i)] for i in range(8)]
 assert len(select('Tree bough '))==3 and all(m['emissiveFactor'] for m in circuits)
 assert len({n['mesh'] for n in select('Candle wick ')+select('Hearth tongue ')+select('Brazier tongue ')})==32
+assert len(select('Express wheel '))==8 and len({n['mesh'] for n in select('Express wheel ')})==1
+assert len(select('Express side rod '))==2 and len(select('Crossing bell '))==3
+assert all(len(select(name))==1 for name in ('Lantern snow shed','Blue ice arcade','Solstice bell crossing','Express fitted chassis','Express wreath and lamps','Express carriage lantern'))
+starfield=doc['meshes'][select('Winter star field')[0]['mesh']]
+assert len(starfield['primitives'])==12 and triangles[select('Winter star field')[0]['mesh']]==552*8
+assert set(mats['Stellar '+str(i)]['extensions']['KHR_materials_emissive_strength']['emissiveStrength'] for i in range(12))=={1.8}
+# Weld UV seams by position and ensure every lunar edge has exactly two incident faces.
+from collections import Counter
+moon=doc['meshes'][select('Lunar mare')[0]['mesh']]['primitives'][0]
+assert mats['Lunar surface'].get('alphaMode','OPAQUE')=='OPAQUE'
+moon_points=[tuple(round(x,3) for x in pos) for pos in accessor(doc,bin_data,moon['attributes']['POSITION'])]
+indices=[i for i, in accessor(doc,bin_data,moon['indices'])]
+edges=Counter()
+for i,j,k in zip(indices[::3],indices[1::3],indices[2::3]):
+    for a,b in ((i,j),(j,k),(k,i)):edges[tuple(sorted((moon_points[a],moon_points[b])))]+=1
+assert set(edges.values())=={2}
+print('Verified a watertight opaque moon, 552 stars on 12 circuits, eight driving wheels, two coupling rods and three lit rail landmarks.')
 area=sum((x1-x0)*(y1-y0) for x0,y0,x1,y1 in floors)
 print(f'{area:.1f} square metres of modeled floor and courtyard. {len(seen)/scale**2:.1f} square metres reached by the player-footprint test.')
 actual=sum(triangles[n['mesh']] for n in nodes if 'mesh' in n)

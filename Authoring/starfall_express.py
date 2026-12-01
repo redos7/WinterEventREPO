@@ -40,6 +40,8 @@ def build(k,x):
     p=k.Part('Excursion engine');k.paint('Tripo painted express','ffffff',.17)
     import_feature(k.ROOT/'Tripo/Starfall-Locomotive.glb',p,'express')
     cut_below(p,.925)
+    from surface_cleanup import trim_painted_faces
+    trim_painted_faces(p)
     p.v=[(a,b,z+.022) for a,b,z in p.v]
     k.prototype(p);k.instances.append((p.name,p.name,(x,cy,z0),pi/2))
     p=k.Part('Express fitted chassis')

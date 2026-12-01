@@ -18,18 +18,44 @@ def build(k):
             if i<94:
                 for a,b in [(3.74,1.93),(1.93,0)]:
                     coords=[at(j,side*off,5.84-off*.304) for j,off in [(i,a),(i+3,a),(i+3,b),(i,b)]]
-                    p.shape(coords,[(0,1,2),(0,2,3)],'Fresh snow')
+                    order=(3,2,1,0) if side>0 else (0,1,2,3)
+                    p.shape(coords,[order],'Fresh snow')
+                # Narrow, separately fitted boards form the visible timber ceiling.
+                for plank in range(11):
+                    lo=plank*.34+.006;hi=(plank+1)*.34-.006
+                    underside=[at(j,side*off,5.69-off*.304) for j,off in [(i,lo),(i+3,lo),(i+3,hi),(i,hi)]]
+                    p.shape(underside,[order],('Oak','OakLight','Chestnut')[(plank+i)%3])
+                for off in (0,1.92,3.72):
+                    if side<0 and off==0:continue
+                    k.beam(p,at(i,side*off,5.59-off*.304),at(i+3,side*off,5.59-off*.304),.058,'Chestnut',8)
             if i%2==0:
                 q=at(i,side*3.29,2.78)
-                k.jewel(p,q,.145,'Filament honey',(.8,.8,1.25),8)
+                k.lathe(p,(q[0],q[1],q[2]-.18),[(0,.13),(.045,.145),(.077,.096)],'Iron',8)
+                k.lathe(p,(q[0],q[1],q[2]+.14),[(0,.14),(.03,.16),(.10,.06)],'Bronze',8)
+                for j in range(4):
+                    xx=q[0]+.11*cos(j*pi/2);yy=q[1]+.11*sin(j*pi/2)
+                    k.beam(p,(xx,yy,q[2]-.11),(xx,yy,q[2]+.15),.014,'Bronze',5)
+                k.jewel(p,q,.116,'Filament honey',(.83,.83,1.17),8)
                 k.light('Snow shed oil lamp '+str((i,side)),q,55,(1,.61,.31),.20,4.6)
     p.finish()
     p=k.Part('Blue ice arcade')
+    k.paint('Clear blue fracture','4ba5b8',.17,.42)
+    k.paint('Ice edge','9be0e7',.12,.52)
     for n,i in enumerate((167,170,174,179,182)):
         pts=[at(i,3.55*cos(t*pi/10),.02+(5.21+.24*sin(n))*sin(t*pi/10)) for t in range(11)]
-        k.curve(p,pts,.21,'Glacier glass',5)
+        k.curve(p,pts,.19,'Glacier glass',6)
+        for j in (0,1,8,9):
+            q=pts[j];r=pts[j+1]
+            k.beam(p,(q[0]+.115,q[1]-.08,q[2]),(r[0]+.115,r[1]-.08,r[2]),.033,'Clear blue fracture',5)
+        for side in (-1,1):
+            for j in range(5):
+                # Separate fracture planes lean across the verge; the train envelope is clear.
+                off=side*(3.26+.19*j);base=at(i,off,0);height=.70+.28*((n*3+j)%6)
+                tip=at(i+((j%3)-1),off+side*(.18+.085*j),height)
+                k.beam(p,base,tip,.21 if j%2 else .27,'Clear blue fracture' if j%2 else 'Glacier glass',5,.016)
+                if j%2==0:k.beam(p,(base[0]+.2,base[1],base[2]),tip,.041,'Ice edge',5,.003)
         for j in (2,3,7,8):
-            q=pts[j];k.beam(p,q,(q[0]+.03,q[1],q[2]-.31-.1*(j%3)),.105,'Frost tips',5,.009)
+            q=pts[j];k.beam(p,q,(q[0]+.07,q[1],q[2]-.46-.105*(j%3)),.095,'Ice edge',5,.009)
         if n in (0,2,4):
             q=at(i,3.68,1.35);k.light('Ice arcade uplight '+str(n),q,72,(.34,.74,.97),.22,6)
     p.finish()

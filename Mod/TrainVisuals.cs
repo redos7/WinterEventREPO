@@ -126,7 +126,7 @@ namespace StarlightCabaret
                 {
                     exhaustDistance%=.61f;
                     var p=new ParticleSystem.EmitParams{velocity=Vector3.up*1.12f+engine.right*(.12f*Mathf.Sin(angle)),
-                        startSize=.61f,startRotation=Mathf.Repeat(angle*73,360),startColor=new Color(.75f,.81f,.89f,.52f)};
+                        startSize=.61f,rotation=Mathf.Repeat(angle*73,360),startColor=new Color(.75f,.81f,.89f,.52f)};
                     steam.Emit(p,1);
                 }
             }
