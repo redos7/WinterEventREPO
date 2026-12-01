@@ -47,3 +47,11 @@ The Frostline Circuit shares a closed, graded centreline between the track mesh 
 ## Sound editing
 
 AudioSources holds the six original stereo recordings and their Unity generator metadata. They were generated in the Unity 6.6 Editor using ElevenLabs Sound Effects V3. Run `python3 Authoring/prepare_audio.py` from the project root to reproduce the 29 one-shot steps, fire loop and departure whistle in `Audio/`. The mod embeds the mono 44.1 kHz, 16-bit WAV files. The soundcheck plays oak, snow, gravel and ice footsteps in order, followed by the fire and whistle.
+
+## Christmas player presets
+
+The four GLBs in `Players/Christmas/` contain the authored wearables. Each node's `extras.cosmeticParent` names its moving attachment on the R.E.P.O. player. The nodes have rest-pose translations for viewing the whole outfit in a glTF editor, and the mesh coordinates are local to each attachment. The plugin uses the live player's shell, eyes and limbs. Materials share one color and metallic/roughness palette per outfit, with an additional emissive palette for Lucía's candles.
+
+Rebuild the models with Blender 5.2 from the project root:
+
+    blender -b --factory-startup --python-exit-code 1 -P Authoring/ChristmasWardrobe/build.py

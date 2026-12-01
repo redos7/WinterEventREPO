@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.2.4")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.3.1")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -25,6 +25,7 @@ namespace StarlightCabaret
         CabaretSeats chairs;
         ExcursionTrain train;
         internal EventFoley Foley;
+        internal ChristmasWardrobe Wardrobe;
         internal bool Seated(PlayerAvatar avatar)
         {
             int id=Online && avatar.photonView && avatar.photonView.Owner!=null?avatar.photonView.Owner.ActorNumber:1;
@@ -65,6 +66,7 @@ namespace StarlightCabaret
             Active=this;patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));
+            patches.PatchAll(typeof(ChristmasWardrobe));
             CabaretLevel.Register(RunManager.instance);
             CreateChimes();
             SceneManager.activeSceneChanged+=SceneChanged;
@@ -78,6 +80,7 @@ namespace StarlightCabaret
         }
         void Clear()
         {
+            Wardrobe?.Dispose();Wardrobe=null;
             train?.Release();train=null;chairs?.Release();chairs=null;
             Foley?.Dispose();Foley=null;hall?.Dispose();hall=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
             Array.Clear(soloGifts,0,soloGifts.Length);
@@ -125,6 +128,7 @@ namespace StarlightCabaret
                 spawn.transform.SetParent(hall.Root.transform,false);spawn.transform.localPosition=slot;
                 spawn.AddComponent<SpawnPoint>();
             }
+            Wardrobe=new ChristmasWardrobe(Config,Logger);
             Foley=new EventFoley(hall);
             CabaretCartography.Install(hall,room);
             hall.SetVisible(true);inside=true;lastFestival=-1;toastStart=-1f;toastResultUntil=0;
@@ -342,6 +346,7 @@ namespace StarlightCabaret
             hint="";var pc=PlayerController.instance;
             if(inside)
             {
+                Wardrobe?.Tick();
                 EnsureNetworkDefaults();
                 hall.Practicals.Tick(Time.time);
                 if(EnvironmentDirector.Instance)
@@ -404,7 +409,7 @@ namespace StarlightCabaret
             for(int i=0;i<4;i++)if(ReadGift(i)>=0 && Vector3.Distance(pc.rb.position,hall.Gifts[i].position+Vector3.up*.22f)<1.45f)
             {hint=use.Value+"   Carry gift";if(pressed)WriteGift(i,ReadGift(i),-Actor);return;}
             if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
-            if(Time.unscaledTime<arrivalHintUntil)hint="Stage ahead   •   "+journal.Value+" for the Midnight Post investigation";
+            if(Time.unscaledTime<arrivalHintUntil)hint="Stage ahead   •   Esc for skins   •   "+journal.Value+" dispatch journal";
         }
         void PlayMusicNote(int pitch) => chimes.PlayOneShot(notes[pitch],.24f);
         void OnGUI()
