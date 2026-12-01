@@ -93,12 +93,12 @@ namespace StarlightCabaret
             foreach (var target in expired) RemoveOutfit(target, false);
             expired.Clear();
 
-            bool visible = GameplayManager.instance && CosmeticsVisible(GameplayManager.instance);
-            foreach (var avatar in SemiFunc.PlayerGetAll())
+            bool visible = NativeCabaretClient.Active || (GameplayManager.instance && CosmeticsVisible(GameplayManager.instance));
+            foreach (var avatar in SemiFunc.PlayerGetAll().Concat(new[]{PlayerAvatar.instance}).Where(a=>a).Distinct())
             {
                 if (!avatar) continue;
                 var target = avatar.playerCosmetics;
-                if (!target || !target.playerAvatarVisuals || target.playerAvatarVisuals.isMenuAvatar || AwaitingSetup(target)) continue;
+                if (!target || !target.playerAvatarVisuals || target.playerAvatarVisuals.isMenuAvatar || (AwaitingSetup(target)&&!NativeCabaretClient.Active)) continue;
                 int preset = 0;
                 if (visible)
                 {
@@ -110,10 +110,10 @@ namespace StarlightCabaret
             }
         }
 
-        internal static int GuestPreset(int preset)=>GameplayManager.instance&&CosmeticsVisible(GameplayManager.instance)?preset:0;
+        internal static int GuestPreset(int preset)=>NativeCabaretClient.Active||(GameplayManager.instance&&CosmeticsVisible(GameplayManager.instance))?preset:0;
         internal GameObject[] AttachGuest(int preset, Transform rig)
         {
-            if(preset<1||preset>Options.Count||!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))return Array.Empty<GameObject>();
+            if(preset<1||preset>Options.Count||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();
             try{return models.Attach(preset,rig);}
             catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {Options[preset - 1].Name}: {ex}");return Array.Empty<GameObject>();}
         }
