@@ -22,14 +22,31 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(MenuPageEsc), "Start"), HarmonyPostfix]
         static void Configure(MenuPageEsc __instance)
         {
-            if (!Active) return;
+            if (!CabaretLevel.Selected) return;
+            var wardrobe = CabaretPlugin.Active?.Wardrobe;
             var buttons = __instance.GetComponentsInChildren<MenuButton>(true);
+            if (!Active)
+            {
+                var resume = buttons.FirstOrDefault(b => Calls(b.GetComponent<Button>().onClick, nameof(MenuPageEsc.ButtonEventContinue)));
+                if (wardrobe != null && resume)
+                {
+                    var entry = UnityEngine.Object.Instantiate(resume, resume.transform.parent, false);
+                    SetSkinAction(entry, wardrobe);
+                    var resumeRect = (RectTransform)resume.transform;
+                    ((RectTransform)entry.transform).anchoredPosition = resumeRect.anchoredPosition;
+                    resumeRect.anchoredPosition += Vector2.up * 32f;
+                    __instance.GetComponent<MenuPage>().WireVerticalNavigation();
+                }
+                return;
+            }
             var removed = new List<RectTransform>();
             foreach (var button in buttons)
             {
                 var click = button.GetComponent<Button>().onClick;
                 var confirmation = button.GetComponent<MenuButtonPopUp>();
-                if (button == __instance.customizeButton ||
+                if (button == __instance.customizeButton && wardrobe != null)
+                    SetSkinAction(button, wardrobe);
+                else if (button == __instance.customizeButton ||
                     Calls(click, nameof(MenuPageEsc.ButtonEventSelfDestruct)) ||
                     (confirmation && (Calls(confirmation.option1Event, nameof(MenuPageEsc.ButtonEventSelfDestruct)) ||
                                       Calls(confirmation.option2Event, nameof(MenuPageEsc.ButtonEventSelfDestruct)))))
@@ -53,6 +70,16 @@ namespace StarlightCabaret
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();
         }
 
+        static void SetSkinAction(MenuButton button, ChristmasWardrobe wardrobe)
+        {
+            button.name = "Christmas skins";
+            button.colorNormal = Color.gray;
+            button.colorHover = Color.white;
+            var label = button.GetComponentInChildren<TextMeshProUGUI>();
+            label.margin = new Vector4(10, label.margin.y, 10, label.margin.w);
+            SetAction(button, "Skins", () => CabaretSkinPicker.Open(wardrobe));
+        }
+
         static bool Calls(UnityEventBase events, string method) =>
             events != null && Enumerable.Range(0, events.GetPersistentEventCount())
                 .Any(i => events.GetPersistentMethodName(i) == method);
@@ -73,10 +100,10 @@ namespace StarlightCabaret
         static bool ShowInlineRoster() => !Active;
 
         [HarmonyPatch(typeof(MenuPageEsc), "Update"), HarmonyPrefix]
-        static bool HandleRosterBack()
+        static bool HandlePopupBack()
         {
             var popup = MenuPagePopUp.instance;
-            if (!Active || !popup || !popup.GetComponent<CabaretRoster>()) return true;
+            if (!popup || (!popup.GetComponent<CabaretSkinPicker>() && !popup.GetComponent<CabaretRoster>())) return true;
             if (CurrentPage(MenuManager.instance) == popup.GetComponent<MenuPage>() && SemiFunc.InputDown(InputKey.Back))
                 popup.ButtonEvent();
             return false;

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -34,30 +33,28 @@ namespace StarlightCabaret
         public Vector3 Firepit;
         public MeshRenderer ToastingFork;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
-        readonly JObject doc;
-        readonly byte[] bin;
+        readonly StaticGltf model;
+        JObject doc => model.Document;
         readonly Material[] materials;
         readonly Mesh[] meshes;
         readonly Material[][] palettes;
         public VenueModel(GameObject root)
         {
             Root = root;sky=new VenueSky(root.transform.position);
-            using var stream = typeof(VenueModel).Assembly.GetManifestResourceStream("StarlightCabaret.glb");
-            using var input = new BinaryReader(stream);
-            if (input.ReadUInt32() != 0x46546C67 || input.ReadUInt32() != 2 || input.ReadUInt32() != stream.Length)
-                throw new InvalidDataException("Invalid cabaret model header");
-            int length = input.ReadInt32();
-            if (input.ReadUInt32() != 0x4E4F534A) throw new InvalidDataException("Missing glTF JSON");
-            doc = JObject.Parse(Encoding.UTF8.GetString(input.ReadBytes(length)));
-            length = input.ReadInt32();
-            if (input.ReadUInt32() != 0x004E4942) throw new InvalidDataException("Missing glTF buffer");
-            bin = input.ReadBytes(length);
             try
             {
+                model = new StaticGltf("StarlightCabaret.glb");
                 materials = CreateMaterials();
                 meshes = new Mesh[doc["meshes"].Count()];
                 palettes = new Material[meshes.Length][];
-                for (int i = 0; i < meshes.Length; i++) ReadMesh(i);
+                for (int i = 0; i < meshes.Length; i++)
+                {
+                    meshes[i] = new Mesh();
+                    owned.Add(meshes[i]);
+                    // Frames and frost carry the glazing in the game shader.
+                    model.FillMesh(meshes[i], i, false, "WindowGlass");
+                    palettes[i] = doc["meshes"][i]["primitives"].Select(p => materials[(int)p["material"]]).ToArray();
+                }
                 BuildRoom();
                 sky.Bind(Root.transform);
                 Practicals=new VenuePracticalLights(Root,materials);
@@ -78,9 +75,7 @@ namespace StarlightCabaret
             }
             var textures=doc["images"].Select(image =>
             {
-                var view=doc["bufferViews"][(int)image["bufferView"]];
-                var bytes=new byte[(int)view["byteLength"]];
-                Buffer.BlockCopy(bin,(int)view["byteOffset"],bytes,0,bytes.Length);
+                var bytes=model.ImageBytes(image);
                 var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=(string)image["name"],wrapMode=TextureWrapMode.Repeat};
                 owned.Add(tex);if(!ImageConversion.LoadImage(tex,bytes,false))throw new InvalidDataException("Unreadable surface texture");
                 return tex;
@@ -148,46 +143,6 @@ namespace StarlightCabaret
                 else if(name=="Sky cirrus")mat.renderQueue=1004;
                 return mat;
             }).ToArray();
-        }
-        (int start,int count,int stride) Access(int index, int requestedStride)
-        {
-            var a=doc["accessors"][index]; var view=doc["bufferViews"][(int)a["bufferView"]];
-            return ((int?)view["byteOffset"] ?? 0, (int)a["count"], (int?)view["byteStride"] ?? requestedStride);
-        }
-        Vector3[] Vectors(int accessor)
-        {
-            var (start,count,stride)=Access(accessor,12);
-            var a = new Vector3[count];
-            for (int i=0;i<count;i++,start+=stride)
-                a[i]=new Vector3(BitConverter.ToSingle(bin,start),BitConverter.ToSingle(bin,start+4),-BitConverter.ToSingle(bin,start+8));
-            return a;
-        }
-        void ReadMesh(int i)
-        {
-            var source=doc["meshes"][i];var prim=source["primitives"];
-            var mesh=new Mesh {name=(string)source["name"]};owned.Add(mesh);
-            var verts=Vectors((int)prim[0]["attributes"]["POSITION"]);
-            if (verts.Length>65535) mesh.indexFormat=IndexFormat.UInt32;
-            mesh.vertices=verts;mesh.normals=Vectors((int)prim[0]["attributes"]["NORMAL"]);
-            var (uvStart,uvCount,uvStride)=Access((int)prim[0]["attributes"]["TEXCOORD_0"],8);
-            var uv=new Vector2[uvCount];
-            for(int k=0;k<uvCount;k++,uvStart+=uvStride)uv[k]=new Vector2(BitConverter.ToSingle(bin,uvStart),1f-BitConverter.ToSingle(bin,uvStart+4));
-            mesh.uv=uv;
-            mesh.subMeshCount=prim.Count();var palette=new List<Material>();
-            for(int j=0;j<mesh.subMeshCount;j++)
-            {
-                var item=prim[j];int a=(int)item["indices"];
-                bool wide=(int)doc["accessors"][a]["componentType"]==5125;
-                var (p,n,stride)=Access(a,wide?4:2); var idx=new int[n];
-                for(int k=0;k<n;k++,p+=stride) idx[k]=wide?BitConverter.ToInt32(bin,p):BitConverter.ToUInt16(bin,p);
-                // Reflecting Z changes winding. Reverse each face to match the reflected outward normal.
-                for(int k=0;k<n;k+=3) (idx[k+1],idx[k+2])=(idx[k+2],idx[k+1]);
-                // The stock game can substitute an opaque shader for a missing transparent variant.
-                // Conservatory glazing is represented by its frames and etched frost in Unity.
-                if((string)doc["materials"][(int)item["material"]]["name"]=="WindowGlass")idx=Array.Empty<int>();
-                mesh.SetTriangles(idx,j,false);palette.Add(materials[(int)item["material"]]);
-            }
-            mesh.RecalculateBounds();meshes[i]=mesh;palettes[i]=palette.ToArray();
         }
         GameObject Child(string name)
         {

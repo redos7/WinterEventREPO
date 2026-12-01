@@ -1,0 +1,160 @@
+"""Build the four wearable GLBs with Blender in background mode."""
+import json
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+import bpy
+from mathutils import Matrix, Vector
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from mens import build_bram, build_kaspar
+from womens import build_lucia, build_sylvie
+from footwear import build_footwear
+
+OUTPUT = HERE.parents[1] / 'Players' / 'Christmas'
+FLOOR = -.68642
+# Rest-pose positions in Blender axes, relative to the native avatar origin.
+# The head cosmetic pivot is at the rear jaw hinge.
+ANCHORS = {
+    'Head': (0, .25404, .66808),
+    'Body': (0, 0, .19000),
+    'Waist': (0, 0, -.10200),
+    'LegLeft': (.1292435, 0, -.137741),
+    'LegRight': (-.1292435, 0, -.137741),
+}
+PARENTS = {'Head': 'Head Top', 'Body': 'Body Top', 'Waist': 'Body Bottom', 'LegLeft': 'Leg Left', 'LegRight': 'Leg Right'}
+BUILDERS = {'Kaspar': build_kaspar, 'Bram': build_bram, 'Lucia': build_lucia, 'Sylvie': build_sylvie}
+
+
+def fitting(socket):
+    if socket not in ('Head', 'Body'):
+        return Matrix.Identity(4)
+    # Set the millinery band into the curved enamel dome, clear of the eyes.
+    if socket == 'Head':
+        origin, scale = (0, 0, .933), (.457, .550, .54)
+    else:
+        origin, scale = (0, 0, .180), (.632, .790, .652)
+    return Matrix.Translation(Vector(origin) - Vector(ANCHORS[socket])) @ Matrix.Diagonal((*scale, 1))
+
+
+def gltf(v):
+    return (v[0], v[2], -v[1])
+
+
+def png(pixels):
+    """One constant texel per material, sampled at its center without mipmaps."""
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data))
+    rgb = bytes(c for pixel in pixels for c in pixel)
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', len(pixels), 1, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(b'\x00' + rgb)) + chunk(b'IEND', b''))
+
+
+def srgb(c):
+    v = 12.92 * c if c <= .0031308 else 1.055 * c ** (1 / 2.4) - .055
+    return round(255 * max(0, min(1, v)))
+
+
+def export(name):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    BUILDERS[name]()
+    build_footwear(name.lower())
+    deps = bpy.context.evaluated_depsgraph_get()
+    meshes = sorted((o for o in bpy.context.scene.objects if o.type == 'MESH'), key=lambda o: o.name)
+    assert {o['socket'] for o in meshes} == set(ANCHORS)
+    palette = sorted({s.material for o in meshes for s in o.material_slots}, key=lambda m: m.name)
+    paint_index = {m.name: i for i, m in enumerate(palette)}
+    swatches, metal_rough, lights = [], [], []
+    for material in palette:
+        shader = material.node_tree.nodes.get('Principled BSDF').inputs
+        swatches.append(tuple(srgb(c) for c in shader['Base Color'].default_value[:3]))
+        metal_rough.append((255, round(255 * shader['Roughness'].default_value),
+                           round(255 * shader['Metallic'].default_value)))
+        strength = shader['Emission Strength'].default_value
+        lights.append(tuple(srgb(c * strength) for c in shader['Emission Color'].default_value[:3]))
+
+    blob = bytearray()
+    views, accessors, parts, nodes = [], [], [], []
+    def store(data, target=None):
+        blob.extend(bytes(-len(blob) % 4))
+        view = {'buffer': 0, 'byteOffset': len(blob), 'byteLength': len(data)}
+        if target:
+            view['target'] = target
+        views.append(view)
+        blob.extend(data)
+        return len(views) - 1
+
+    def accessor(rows, fmt, kind, component, target, limits=False):
+        pack = struct.Struct('<' + fmt).pack
+        idx = store(b''.join(pack(*r) for r in rows), target)
+        entry = dict(bufferView=idx, componentType=component, count=len(rows), type=kind)
+        if limits:
+            entry.update(min=list(map(min, zip(*rows))), max=list(map(max, zip(*rows))))
+        accessors.append(entry)
+        return len(accessors) - 1
+
+    for socket, anchor in ANCHORS.items():
+        positions, normals, uvs, indices, seen = [], [], [], [], {}
+        for obj in (o for o in meshes if o['socket'] == socket):
+            evaluated = obj.evaluated_get(deps)
+            mesh = evaluated.to_mesh()
+            mesh.calc_loop_triangles()
+            xf = fitting(socket) @ evaluated.matrix_world
+            xn = xf.to_3x3().inverted().transposed()
+            coords = [gltf(xf @ v.co) for v in mesh.vertices]
+            local_materials = [paint_index[slot.material.name] for slot in evaluated.material_slots]
+            for tri in mesh.loop_triangles:
+                if tri.area <= 1e-12:
+                    continue
+                paint = local_materials[tri.material_index]
+                for loop_id in tri.loops:
+                    p = coords[mesh.loops[loop_id].vertex_index]
+                    n = gltf((xn @ mesh.corner_normals[loop_id].vector).normalized())
+                    key = (p, n, paint)
+                    if key not in seen:
+                        seen[key] = len(positions)
+                        positions.append(p)
+                        normals.append(n)
+                        uvs.append(((paint + .5) / len(palette), .5))
+                    indices.append((seen[key],))
+            evaluated.to_mesh_clear()
+        assert positions and max(i[0] for i in indices) < 65536
+        attrs = {'POSITION': accessor(positions, 'fff', 'VEC3', 5126, 34962, True),
+                 'NORMAL': accessor(normals, 'fff', 'VEC3', 5126, 34962),
+                 'TEXCOORD_0': accessor(uvs, 'ff', 'VEC2', 5126, 34962)}
+        primitive = dict(attributes=attrs, indices=accessor(indices, 'H', 'SCALAR', 5123, 34963), material=0)
+        parts.append(dict(name=f'{name} • {socket}', primitives=[primitive]))
+        ax, ay, az = anchor
+        nodes.append(dict(name=socket, mesh=len(parts) - 1, translation=gltf((ax, ay, az - FLOOR)),
+                          extras={'cosmeticParent': 'Cosmetic Parent - ' + PARENTS[socket]}))
+
+    pbr = dict(baseColorTexture={'index': 0}, metallicRoughnessTexture={'index': 1},
+               metallicFactor=1, roughnessFactor=1)
+    mat = dict(name=name + ' • costume finishes', pbrMetallicRoughness=pbr, doubleSided=True)
+    channels = [('Base color', swatches), ('Metallic roughness', metal_rough)]
+    if any(any(p) for p in lights):
+        mat.update(emissiveFactor=[1, 1, 1], emissiveTexture={'index': len(channels)})
+        channels.append(('Candle glow', lights))
+    images = [dict(name=label, bufferView=store(png(px)), mimeType='image/png') for label, px in channels]
+    doc = dict(asset={'version': '2.0', 'generator': 'Starlight Cabaret / Christmas Wardrobe'},
+               scene=0, scenes=[dict(name=name, nodes=list(range(len(nodes))))], meshes=parts, nodes=nodes,
+               accessors=accessors, buffers=[{'byteLength': len(blob)}], bufferViews=views,
+               materials=[mat], images=images, textures=[dict(source=i, sampler=0) for i in range(len(images))],
+               samplers=[dict(magFilter=9728, minFilter=9728, wrapS=33071, wrapT=33071)])
+    metadata = json.dumps(doc, separators=(',', ':')).encode()
+    metadata += b' ' * (-len(metadata) % 4)
+    blob.extend(bytes(-len(blob) % 4))
+    target = OUTPUT / (name + '.glb')
+    target.write_bytes(b'glTF' + struct.pack('<III4s', 2, 28 + len(metadata) + len(blob), len(metadata), b'JSON')
+                       + metadata + struct.pack('<I4s', len(blob), b'BIN\0') + blob)
+    print(f'{target.name}: {sum(a["count"] for a in accessors if a["type"] == "SCALAR") // 3:,} triangles, '
+          f'{len(palette)} finishes, {len(parts)} independently animated pieces')
+
+
+if __name__ == '__main__':
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    for costume in BUILDERS:
+        export(costume)
