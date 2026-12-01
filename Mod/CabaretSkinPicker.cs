@@ -8,20 +8,22 @@ namespace StarlightCabaret
     internal sealed class CabaretSkinPicker : MonoBehaviour
     {
         // Dimensions in the pause menu's native 720 × 405 canvas.
-        const float Width = 284f, RowHeight = 31f, Gap = 3f, ListTop = 84f;
-        static readonly Color Gold = new Color32(244, 206, 125, 255);
-        static readonly Color Paper = new Color32(222, 229, 224, 255);
-        static readonly Color Tile = new Color32(35, 46, 49, 255);
-        static readonly Color SelectedTile = new Color32(55, 74, 66, 255);
+        const float Width = 278f, RowHeight = 32f, Gap = 2f, ListTop = 80f;
+        const int CostumesPerPage = 5;
         readonly MenuButton[] rows = new MenuButton[ChristmasWardrobe.Options.Count];
-        readonly Image[] backgrounds = new Image[ChristmasWardrobe.Options.Count];
         readonly TextMeshProUGUI[] equipped = new TextMeshProUGUI[ChristmasWardrobe.Options.Count];
         Texture2D portraits;
         ChristmasWardrobe wardrobe;
+        MenuPagePopUp popup;
+        MenuButton turnPage;
+        TextMeshProUGUI pageNumber;
+        int pageIndex;
+
+        int PageCount => (rows.Length + CostumesPerPage - 1) / CostumesPerPage;
 
         internal static void Open(ChristmasWardrobe wardrobe)
         {
-            MenuManager.instance.PagePopUp("Christmas skins", Gold, "", "Back", false);
+            MenuManager.instance.PagePopUp("Christmas skins", Color.white, "", "Back", false);
             var popup = MenuPagePopUp.instance;
             var picker = popup.gameObject.AddComponent<CabaretSkinPicker>();
             picker.wardrobe = wardrobe;
@@ -30,26 +32,15 @@ namespace StarlightCabaret
 
         void Build(MenuPagePopUp popup)
         {
+            this.popup = popup;
             var page = popup.GetComponent<MenuPage>();
             popup.bodyTextMesh.raycastTarget = false;
-            // The stock popup draws a framed message box behind its body text.
-            var stockPanel = popup.transform.Find("Panel");
-            if (stockPanel) stockPanel.gameObject.SetActive(false);
-            var card = Graphic<Image>("Skin list panel", transform);
-            Place(card.rectTransform, -Width / 2 - 10, -123, Width + 20, 246);
-            card.color = new Color32(18, 26, 29, 255);
-            // Keep the game's selection outline and header above the panel.
+            // Stretch the native sliced dialog behind the five rows. Keep its sprite,
+            // tint and scaling, and the same header and footer typography as stock.
+            var panel = (RectTransform)popup.transform.Find("Panel");
+            panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 274f / panel.localScale.y);
             var selectionBox = page.GetComponentInChildren<MenuSelectionBox>(true);
-            if (selectionBox) card.transform.SetSiblingIndex(selectionBox.transform.GetSiblingIndex());
-
-            var header = page.menuHeader;
-            var headerGroup = (RectTransform)header.transform.parent;
-            headerGroup.anchoredPosition = Vector2.up * 103f;
-            header.fontSharedMaterial = header.font.material;
-            header.margin = Vector4.zero;
-            header.alignment = TextAlignmentOptions.Center;
-            header.fontSize = 18;
-            header.enableAutoSizing = false;
+            ((RectTransform)page.menuHeader.transform.parent).anchoredPosition = Vector2.up * 108f;
 
             using (var file = typeof(CabaretSkinPicker).Assembly.GetManifestResourceStream("Wardrobe.SkinPortraits.png"))
             using (var reader = new BinaryReader(file))
@@ -62,83 +53,118 @@ namespace StarlightCabaret
             for (int i = 0; i < rows.Length; i++) BuildRow(popup.okButton, i);
 
             var back = popup.okButton;
-            back.resizeButton = false;
+            if (PageCount > 1)
+            {
+                turnPage = Instantiate(back, transform, false);
+                turnPage.name = "Turn skin page";
+                PlaceFooter(turnPage, 20f);
+                CabaretPauseMenu.SetAction(turnPage, "Next page", () => ShowPage((pageIndex + 1) % PageCount));
+                pageNumber = Instantiate(popup.bodyTextMesh, transform, false);
+                pageNumber.name = "Skin page number";
+                Place(pageNumber.rectTransform, -20, -125, 40, 30);
+                pageNumber.fontSize = 16;
+                pageNumber.enableAutoSizing = false;
+                pageNumber.alignment = TextAlignmentOptions.Midline;
+            }
+            PlaceFooter(back, turnPage ? -132f : -56f);
             CabaretPauseMenu.SetAction(back, "Back", popup.ButtonEvent);
-            Place((RectTransform)back.transform, -35f, -118f, 70f, 26f);
-            var backText = back.GetComponentInChildren<TextMeshProUGUI>();
-            backText.fontSharedMaterial = backText.font.material;
-            backText.margin = Vector4.zero;
-            backText.enableAutoSizing = false;
-            backText.fontSize = 14;
-            backText.alignment = TextAlignmentOptions.Center;
-            back.colorNormal = Paper;
-            WireNavigation(back);
-            Refresh();
+            ShowPage((wardrobe.Selected - 1) / CostumesPerPage);
             if (selectionBox) selectionBox.transform.SetAsLastSibling();
+        }
+
+        static void PlaceFooter(MenuButton button, float x)
+        {
+            button.resizeButton = false;
+            Place((RectTransform)button.transform, x, -125f, 112f, 30f);
         }
 
         void BuildRow(MenuButton template, int index)
         {
             var row = rows[index] = Instantiate(template, transform, false);
-            row.name = "Skin " + index;
+            int preset = index + 1;
+            row.name = "Skin " + preset;
             row.resizeButton = false;
             row.customHoverArea = true;
             row.holdLogic = false;
-            row.colorHover = Color.white;
-            row.colorClick = Gold;
-            Place((RectTransform)row.transform, -Width / 2, ListTop - RowHeight - index * (RowHeight + Gap), Width, RowHeight);
+            int slot = index % CostumesPerPage;
+            Place((RectTransform)row.transform, -Width / 2, ListTop - RowHeight - slot * (RowHeight + Gap), Width, RowHeight);
             var option = ChristmasWardrobe.Options[index];
-            var title = option.Role.Length == 0 ? option.Name :
-                option.Name + "\n<size=9><color=#BACAC3>" + option.Role + "</color></size>";
-            CabaretPauseMenu.SetAction(row, title, () => { wardrobe.Select(index); Refresh(); });
+            CabaretPauseMenu.SetAction(row, option.Name, () => { wardrobe.Select(preset); Refresh(); });
 
             var label = row.GetComponentInChildren<TextMeshProUGUI>();
-            label.fontSharedMaterial = label.font.material;
             label.enableAutoSizing = false;
-            label.fontStyle = FontStyles.Normal;
-            label.fontSize = 14;
-            label.richText = true;
+            label.fontSize = 23;
             label.alignment = TextAlignmentOptions.MidlineLeft;
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.margin = new Vector4(36, 0, 58, 0);
+            label.margin = new Vector4(39, 0, 62, 12);
             label.raycastTarget = false;
 
-            var fill = backgrounds[index] = Graphic<Image>("Row background", row.transform);
-            fill.rectTransform.anchorMin = Vector2.zero;
-            fill.rectTransform.anchorMax = Vector2.one;
-            fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
-            fill.transform.SetAsFirstSibling();
+            var role = Instantiate(popup.bodyTextMesh, row.transform, false);
+            role.name = "Costume role";
+            Place(role.rectTransform, -Width / 2 + 39, -RowHeight / 2, Width - 104, 13);
+            role.margin = Vector4.zero;
+            role.enableAutoSizing = false;
+            role.fontSize = 14;
+            role.color = template.colorNormal;
+            role.alignment = TextAlignmentOptions.MidlineLeft;
+            role.textWrappingMode = TextWrappingModes.NoWrap;
+            role.text = option.Role;
 
-            var portrait = Graphic<RawImage>("Portrait", row.transform);
+            var portrait = new GameObject("Portrait", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            portrait.transform.SetParent(row.transform, false);
+            portrait.raycastTarget = false;
             Place(portrait.rectTransform, -Width / 2 + 2, -RowHeight / 2 + 1, RowHeight - 2, RowHeight - 2);
             portrait.texture = portraits;
             portrait.uvRect = new Rect((float)index / rows.Length, 0, 1f / rows.Length, 1);
 
-            var status = equipped[index] = Graphic<TextMeshProUGUI>("Equipped", row.transform);
-            Place(status.rectTransform, Width / 2 - 58, -RowHeight / 2, 50, RowHeight);
-            status.font = label.font;
-            status.fontSize = 10;
+            var status = equipped[index] = Instantiate(popup.bodyTextMesh, row.transform, false);
+            status.name = "Equipped";
+            Place(status.rectTransform, Width / 2 - 60, -RowHeight / 2, 56, RowHeight);
+            status.fontSize = 16;
+            status.enableAutoSizing = false;
             status.alignment = TextAlignmentOptions.MidlineRight;
             status.text = "Equipped";
-            status.color = Gold;
         }
 
         void Refresh()
         {
             for (int i = 0; i < rows.Length; i++)
             {
-                bool selected = i == wardrobe.Selected;
-                rows[i].colorNormal = selected ? Gold : Paper;
-                backgrounds[i].color = selected ? SelectedTile : Tile;
+                bool selected = i + 1 == wardrobe.Selected;
+                rows[i].colorNormal = selected ? popup.okButton.colorHover : popup.okButton.colorNormal;
                 equipped[i].enabled = selected;
             }
         }
 
-        void WireNavigation(MenuButton back)
+        void ShowPage(int index)
         {
-            var controls = new MenuSelectableElement[rows.Length + 1];
-            for (int i = 0; i < rows.Length; i++) controls[i] = rows[i].GetComponent<MenuSelectableElement>();
-            controls[rows.Length] = back.GetComponent<MenuSelectableElement>();
+            pageIndex = index;
+            int first = index * CostumesPerPage;
+            int end = Mathf.Min(first + CostumesPerPage, rows.Length);
+            // The game's focus search iterates registered selectables, including hidden rows.
+            for (int i = 0; i < rows.Length; i++)
+            {
+                bool visible = i >= first && i < end;
+                rows[i].GetComponent<MenuSelectableElement>().interactable = visible;
+                rows[i].gameObject.SetActive(visible);
+            }
+            if (turnPage)
+            {
+                pageNumber.text = $"{index + 1}/{PageCount}";
+                var title = index + 1 < PageCount ? "Next page" : (PageCount == 2 ? "Previous page" : "First page");
+                turnPage.buttonTextString = title;
+                turnPage.GetComponentInChildren<TextMeshProUGUI>().text = title;
+            }
+            WireNavigation(first, end);
+            Refresh();
+        }
+
+        void WireNavigation(int first, int end)
+        {
+            var back = popup.okButton.GetComponent<MenuSelectableElement>();
+            var controls = new MenuSelectableElement[1 + end - first];
+            for (int i = first; i < end; i++) controls[i - first] = rows[i].GetComponent<MenuSelectableElement>();
+            controls[controls.Length - 1] = back;
             for (int i = 0; i < controls.Length; i++)
             {
                 var nav = controls[i].navigation;
@@ -147,15 +173,16 @@ namespace StarlightCabaret
                 nav.selectOnLeft = nav.selectOnRight = controls[i];
                 controls[i].navigation = nav;
             }
-        }
-
-        static T Graphic<T>(string name, Transform parent) where T : MaskableGraphic
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var graphic = go.AddComponent<T>();
-            graphic.raycastTarget = false;
-            return graphic;
+            if (turnPage)
+            {
+                var paging = turnPage.GetComponent<MenuSelectableElement>();
+                var nav = back.navigation;
+                nav.selectOnRight = paging;
+                back.navigation = nav;
+                nav.selectOnLeft = back;
+                nav.selectOnDown = nav.selectOnRight = paging;
+                paging.navigation = nav;
+            }
         }
 
         static void Place(RectTransform rect, float x, float y, float width, float height)

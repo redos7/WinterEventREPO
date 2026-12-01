@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -13,9 +14,13 @@ namespace StarlightCabaret
     internal sealed class ChristmasWardrobe : IDisposable
     {
         const string Property = "StarlightCabaret.Wardrobe.v1";
-        internal static IReadOnlyList<(string Name, string Role)> Options { get; } = Array.AsReadOnly(new[] {
-            ("Original", ""), ("Kaspar", "Nutcracker Bandmaster"), ("Bram", "Gingerbread Baker"),
-            ("Lucía", "Star Chorister"), ("Sylvie", "Sugar-Plum Ballerina")
+        // Saved and network preset IDs start at 1. The portrait tiles follow this order.
+        internal static IReadOnlyList<(string Name, string Role, string Model)> Options { get; } = Array.AsReadOnly(new[] {
+            ("Kaspar", "Nutcracker Bandmaster", "Kaspar"), ("Bram", "Gingerbread Baker", "Bram"),
+            ("Lucía", "Star Chorister", "Lucia"), ("Sylvie", "Sugar-Plum Ballerina", "Sylvie"),
+            ("Otto", "Clockwork Toymaker", "Otto"), ("Finn", "Yule Stag Herald", "Finn"),
+            ("Lumi", "Aurora Lamplighter", "Lumi"), ("Alba", "Poinsettia Florist", "Alba"),
+            ("Noël", "Father Christmas", "Noel"), ("Yelena", "Snow Maiden", "Yelena")
         });
         static readonly AccessTools.FieldRef<GameplayManager, bool> CosmeticsVisible =
             AccessTools.FieldRefAccess<GameplayManager, bool>("cosmetics");
@@ -35,16 +40,16 @@ namespace StarlightCabaret
         internal ChristmasWardrobe(ConfigFile config, ManualLogSource log)
         {
             this.log = log;
-            choice = config.Bind("Wardrobe", "Selected costume", 0, new ConfigDescription(
-                "0 original, 1 Kaspar, 2 Bram, 3 Lucia, 4 Sylvie. Applies at Starlight Cabaret.",
-                new AcceptableValueRange<int>(0, Options.Count - 1)));
+            choice = config.Bind("Wardrobe", "Selected costume", 1, new ConfigDescription(
+                string.Join(", ", Options.Select((option, index) => $"{index + 1} {option.Name}")) + ". Applies at Starlight Cabaret.",
+                new AcceptableValueRange<int>(1, Options.Count)));
         }
 
         internal int Selected => choice.Value;
 
         internal void Select(int index)
         {
-            if (index < 0 || index >= Options.Count || index == Selected) return;
+            if (index < 1 || index > Options.Count || index == Selected) return;
             choice.Value = index;
             nextCheck = nextPublish = 0f;
             Tick();
@@ -99,7 +104,7 @@ namespace StarlightCabaret
                 {
                     if (avatar == PlayerAvatar.instance) preset = choice.Value;
                     else if (online && avatar.photonView && avatar.photonView.Owner?.CustomProperties[Property] is int remote &&
-                             remote > 0 && remote < Options.Count) preset = remote;
+                             remote > 0 && remote <= Options.Count) preset = remote;
                 }
                 Equip(target, preset);
             }
@@ -108,9 +113,9 @@ namespace StarlightCabaret
         internal static int GuestPreset(int preset)=>GameplayManager.instance&&CosmeticsVisible(GameplayManager.instance)?preset:0;
         internal GameObject[] AttachGuest(int preset, Transform rig)
         {
-            if(preset<1||preset>=Options.Count||!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))return Array.Empty<GameObject>();
+            if(preset<1||preset>Options.Count||!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))return Array.Empty<GameObject>();
             try{return models.Attach(preset,rig);}
-            catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {Options[preset].Name}: {ex}");return Array.Empty<GameObject>();}
+            catch(Exception ex){if(reported.Add(preset))log.LogError($"Could not equip remote {Options[preset - 1].Name}: {ex}");return Array.Empty<GameObject>();}
         }
 
         void Equip(PlayerCosmetics target, int preset)
@@ -132,7 +137,7 @@ namespace StarlightCabaret
             }
             catch (Exception ex)
             {
-                if (reported.Add(preset)) log.LogError($"Could not equip {Options[preset].Name}: {ex}");
+                if (reported.Add(preset)) log.LogError($"Could not equip {Options[preset - 1].Name}: {ex}");
             }
         }
 

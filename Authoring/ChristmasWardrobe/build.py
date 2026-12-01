@@ -1,4 +1,4 @@
-"""Build the four wearable GLBs with Blender in background mode."""
+"""Build the wearable GLBs with Blender. Pass character names after -- to export a subset."""
 import json
 import struct
 import sys
@@ -13,6 +13,10 @@ sys.path.insert(0, str(HERE))
 from mens import build_bram, build_kaspar
 from womens import build_lucia, build_sylvie
 from footwear import build_footwear
+from winter_men import build_finn, build_otto
+from winter_women import build_alba, build_lumi
+from father_christmas import build_noel
+from snow_maiden import build_yelena
 
 OUTPUT = HERE.parents[1] / 'Players' / 'Christmas'
 FLOOR = -.68642
@@ -26,7 +30,9 @@ ANCHORS = {
     'LegRight': (-.1292435, 0, -.137741),
 }
 PARENTS = {'Head': 'Head Top', 'Body': 'Body Top', 'Waist': 'Body Bottom', 'LegLeft': 'Leg Left', 'LegRight': 'Leg Right'}
-BUILDERS = {'Kaspar': build_kaspar, 'Bram': build_bram, 'Lucia': build_lucia, 'Sylvie': build_sylvie}
+ORIGINAL_BUILDERS = {'Kaspar': build_kaspar, 'Bram': build_bram, 'Lucia': build_lucia, 'Sylvie': build_sylvie}
+BUILDERS = {**ORIGINAL_BUILDERS, 'Otto': build_otto, 'Finn': build_finn, 'Lumi': build_lumi,
+            'Alba': build_alba, 'Noel': build_noel, 'Yelena': build_yelena}
 
 
 def fitting(socket):
@@ -61,7 +67,8 @@ def srgb(c):
 def export(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     BUILDERS[name]()
-    build_footwear(name.lower())
+    if name in ORIGINAL_BUILDERS:
+        build_footwear(name.lower())
     deps = bpy.context.evaluated_depsgraph_get()
     meshes = sorted((o for o in bpy.context.scene.objects if o.type == 'MESH'), key=lambda o: o.name)
     assert {o['socket'] for o in meshes} == set(ANCHORS)
@@ -156,5 +163,9 @@ def export(name):
 
 if __name__ == '__main__':
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    for costume in BUILDERS:
+    selected = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    unknown = set(selected).difference(BUILDERS)
+    if unknown:
+        raise ValueError(f'Unknown wardrobe models: {", ".join(sorted(unknown))}')
+    for costume in selected or BUILDERS:
         export(costume)
