@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.2.1")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.2.2")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -330,6 +330,12 @@ namespace StarlightCabaret
             return true;
         }
         void FixedUpdate()=>train?.FixedStep();
+        void LateUpdate()
+        {
+            if (!inside) return;
+            var player = PlayerController.instance;
+            hall.RefreshVisibility(player ? player.transform : null, Camera.main);
+        }
         void Update()
         {
             hint="";var pc=PlayerController.instance;
@@ -340,8 +346,8 @@ namespace StarlightCabaret
                 if(EnvironmentDirector.Instance)
                 {
                     EnvironmentDirector.Instance.OverrideAmbientColor(new Color(.30f,.30f,.34f));
-                    EnvironmentDirector.Instance.OverrideFogDistance(new Vector2(350,420));
-                    EnvironmentDirector.Instance.FarClipPlaneOverride(430);
+                    EnvironmentDirector.Instance.OverrideFogDistance(new Vector2(VenueSky.FogStart,VenueSky.FogEnd));
+                    EnvironmentDirector.Instance.FarClipPlaneOverride(VenueSky.ViewDistance);
                 }
             }
             if(!pc || !pc.rb || !PlayerAvatar.instance || failed || !pc.isActiveAndEnabled || SemiFunc.IsSpectating())
