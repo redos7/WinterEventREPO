@@ -4,11 +4,11 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.6.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.6.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
-Native movement reacts locally without waiting for a network round trip, then reconciles against server-applied input. Crouch and sprint use the game’s configured controls; the server validates posture clearance and movement speed. The player list includes your selected costume portrait. Avatar previews exclude the world sky. Voice remains bound to actual room members and tolerates late member metadata.
+Native movement reacts locally without waiting for a network round trip, then reconciles against server-applied input. Crouch and sprint use the game’s configured controls; the server validates posture clearance and movement speed. The player list includes your selected costume portrait. Server corrections are blended separately from immediate local input, rather than snapping the camera on each snapshot. Both the ESC and expression preview rigs wear the selected costume. Player-list names use canonical room identity and fit their row, including your own name. Avatar previews exclude the world sky. Voice remains bound to actual room members and tolerates late member metadata.
 
 F5 host visits remain available in ordinary offline/player-hosted games, separate from the native Event Server. The native social server is not a full REPO campaign rewrite: enemies, ragdoll and generic object/friend grabbing are not supported there.
 
