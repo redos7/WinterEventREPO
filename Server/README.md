@@ -73,3 +73,8 @@ Clients never submit positions, posture dimensions or speed. Optional input
 `crouch` / `sprint` default false for legacy clients. Keep the server binary
 and client source in step: publishing a client artifact alone does not deploy
 the Rust executable or update its supported costume range.
+
+## 2.6.2 motor contract
+Room property native_motor=1 enables owner-only event186 (unreliable channel1), carrying epoch/tick and one canonical player including9float motor state. NC01/NC02 stay bounded at1117bytes for30humans. Old clients ignore186; recommend2.6.2 for correct2m/s prediction. Motor runs20ms steps independently of30Hz server and rendering, preserving fractional phase and both filter states across ACK/replay. Source profile measured from loaded v0.5.4 PlayerController: walk2, sprint5, crouch1, friction10, sprintAcceleration10, mass2. This is ordinary horizontal motion, not full base-game sliding/ragdoll/energy semantics.
+
+Tests: cargo test; cargo run --example motor_trace emits1200 alternating-input/mixed-dt samples for comparison with client motor. Do not ship private game assemblies or decompiled source. Exact graphics/FPS certification must record actual frame intervals, not merely targetFrameRate.

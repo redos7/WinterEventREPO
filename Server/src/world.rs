@@ -212,6 +212,7 @@ struct Player {
     last_seq: u32,
     applied_seq: u32,
     crouched: bool,
+    motor: crate::motor::Motor,
     input: Option<Input>,
     input_tick: u64,
     seat: Option<usize>,
@@ -370,6 +371,7 @@ impl Room {
                 last_seq: 0,
                 applied_seq: 0,
                 crouched: false,
+                motor: Default::default(),
                 input: None,
                 input_tick: self.tick,
                 seat: None,
@@ -623,12 +625,14 @@ impl Room {
         }
         for (actor, p) in self.players.iter_mut() {
             if let Some(berth) = self.activities.berths.iter().position(|a| a == actor) {
+                p.motor=Default::default();
                 let (pos, _) = self.activities.rider(&self.map, berth);
                 self.physics.bodies[p.body]
                     .set_next_kinematic_translation(pos + Vector::from_array(self.map.origin));
                 continue;
             }
             if p.seat.is_some() {
+                p.motor=Default::default();
                 self.physics.bodies[p.body].set_linvel(Vector::ZERO, true);
                 continue;
             }
@@ -639,15 +643,9 @@ impl Room {
                 [0., 0.]
             };
             let mut velocity = self.physics.bodies[p.body].linvel();
-            let speed = if p.crouched {
-                1.0
-            } else if fresh && p.input.as_ref().is_some_and(|i| i.sprint) {
-                5.0
-            } else {
-                3.0
-            };
-            velocity.x = direction[0] * speed;
-            velocity.z = direction[1] * speed;
+            let delta=p.motor.advance(direction,p.crouched,fresh&&p.input.as_ref().is_some_and(|i|i.sprint),1./TICK_HZ as f32);
+            velocity.x=delta[0]*TICK_HZ as f32;
+            velocity.z=delta[1]*TICK_HZ as f32;
             if fresh && p.input.as_ref().is_some_and(|i| i.jump) {
                 let origin = self.physics.bodies[p.body].translation();
                 if self
@@ -691,7 +689,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -834,11 +832,14 @@ mod posture_regression {
         r.step();
         assert_eq!(r.snapshot()["players"][0]["ack"], 1);
         let speed = r.snapshot()["players"][0]["velocity"][0].as_f64().unwrap();
-        assert!(speed > 4.5 && speed <= 5.01);
+        assert!(speed >= 0.0 && speed < 1.0, "sprint must accelerate, not jump to5m/s: {speed}");
+        for seq in 2..32 {r.input(1,Input{seq,direction:[1.,0.],sprint:true,..Default::default()}).unwrap();r.step();}
+        let cruising=r.snapshot()["players"][0]["velocity"][0].as_f64().unwrap();
+        assert!(cruising>4.5&&cruising<=5.01,"server sprint reaches bounded5m/s: {cruising}");
         r.input(
             1,
             Input {
-                seq: 2,
+                seq: 32,
                 direction: [1., 0.],
                 crouch: true,
                 sprint: true,
@@ -847,6 +848,7 @@ mod posture_regression {
         )
         .unwrap();
         r.step();
+        for seq in 33..63 {r.input(1,Input{seq,direction:[1.,0.],crouch:true,..Default::default()}).unwrap();r.step();}
         assert!(r.snapshot()["players"][0]["velocity"][0].as_f64().unwrap() <= 1.01);
     }
 }

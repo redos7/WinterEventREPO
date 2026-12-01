@@ -20,9 +20,12 @@ namespace StarlightCabaret
 {
     // Native authority client for the managed Event Server; offline/F5 visits remain available.
     // The Rust backend, not this local viewing scene, owns every world decision.
+    // Publish the predicted pose before the stock camera Update chain samples it.
+    [DefaultExecutionOrder(-10000)]
     internal sealed class NativeCabaretClient : MonoBehaviour, IConnectionCallbacks, IMatchmakingCallbacks, IOnEventCallback, ILobbyCallbacks
     {
         internal static NativeCabaretClient Instance;
+        ulong lastMotorTick;
         internal static LoadBalancingClient Client => Instance?.client;
         internal static bool Active => Instance && Instance.active && Instance.client?.InRoom == true;
         internal static bool Viewing => Instance && Instance.viewing;
@@ -128,14 +131,18 @@ namespace StarlightCabaret
             Vector2 movement=accepting?Vector2.ClampMagnitude(SemiFunc.InputMovement(),1):Vector2.zero;
             float yaw=Camera.main?Camera.main.transform.eulerAngles.y:pc.transform.eulerAngles.y;
             Vector3 move=Quaternion.Euler(0,yaw,0)*new Vector3(movement.x,0,movement.y);inputMove=new Vector2(move.x,move.z);
+            // One sequence per predicted render sample; packets may skip sequences.
+            // Publishing the same sequence across several frames makes an ACK
+            // retire future input that the server has never received.
+            ++inputSequence;
+            if(predictionSupported&&!predictionFrozen)prediction.Advance(inputSequence,inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint);
             if(Time.unscaledTime>=nextInput)
             {
-                nextInput=Time.unscaledTime+1f/30;
-                var command=new JObject{{"seq",++inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",pendingJump}};
+                nextInput=Mathf.Max(nextInput+1f/30,Time.unscaledTime);
+                var command=new JObject{{"seq",inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",pendingJump}};
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
                 Send(new JObject{{"op","input"},{"input",command}});pendingJump=false;
             }
-            if(predictionSupported&&!predictionFrozen)prediction.Advance(inputSequence,inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint);
             ApplyViews();
         }
         void ApplyViews()
@@ -256,6 +263,7 @@ namespace StarlightCabaret
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
             predictionSupported=p["native_motion_ack"] is bool supported&&supported;
+            prediction.StockMotor=p["native_motor"] is int motorVersion&&motorVersion==1;lastMotorTick=0;
             Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported}});
         }
         public void OnEvent(EventData data)
@@ -265,6 +273,15 @@ namespace StarlightCabaret
             if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
             if(!(data.CustomData is string text)||text.Length>65536)return;
             if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];}catch{}return;}
+            if(data.Code==186&&active&&prediction.StockMotor){
+                try{var packet=JObject.Parse(text);ulong tick=(ulong)packet["tick"];var own=packet["player"];
+                    if((ulong)packet["epoch"]!=epoch||tick<=lastMotorTick||(int)own["actor"]!=client.LocalPlayer.ActorNumber)return;
+                    var motor=own["motor"].ToObject<float[]>();var pos=V(own["position"]);var vel=V(own["velocity"]);
+                    if(motor.Length!=9||motor[7]<0||motor[7]>=.02f||motor[6]<0||motor[6]>1||motor.Any(x=>float.IsNaN(x)||float.IsInfinity(x))||new[]{pos.x,pos.y,pos.z,vel.x,vel.y,vel.z}.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))return;
+                    lastMotorTick=tick;predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true;
+                    prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor);
+                }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
+            }
             if(data.Code!=182)return;
             try
             {
@@ -293,7 +310,7 @@ namespace StarlightCabaret
                 for(int j=0;j<7;j++){fields[j]=BitConverter.ToSingle(frame,offset+4+j*4);if(float.IsNaN(fields[j])||float.IsInfinity(fields[j]))return;}
                 if(actor<=0)return;int seat=acknowledged?(frame[offset+32]==255?-1:frame[offset+32]):BitConverter.ToInt32(frame,offset+32);
                 bool crouched=acknowledged&&(frame[offset+33]&1)!=0;ushort ack=acknowledged?BitConverter.ToUInt16(frame,offset+34):(ushort)0;
-                if(acknowledged&&actor==client.LocalPlayer.ActorNumber){predictionFrozen=seat>=0||(frame[offset+33]&2)!=0;prediction.Authoritative(actor,new Vector3(fields[0],fields[1],fields[2]),new Vector3(fields[3],fields[4],fields[5]),crouched,ack,predictionFrozen);}
+                if(acknowledged&&!prediction.StockMotor&&actor==client.LocalPlayer.ActorNumber){predictionFrozen=seat>=0||(frame[offset+33]&2)!=0;prediction.Authoritative(actor,new Vector3(fields[0],fields[1],fields[2]),new Vector3(fields[3],fields[4],fields[5]),crouched,ack,predictionFrozen,tick);}
                 updates.Add(new JObject{{"actor",actor},{"position",new JArray(fields[0],fields[1],fields[2])},{"velocity",new JArray(fields[3],fields[4],fields[5])},{"yaw",fields[6]},{"seat",seat<0?JValue.CreateNull():new JValue(seat)},{"crouched",crouched}});
             }
             foreach(var update in updates){var player=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)update["actor"]);if(player!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})player[field]=update[field];}
