@@ -65,6 +65,14 @@ def build():
             gain = min(.78 / peak, (.58 / peak) ** .62)
             write_clip(f"{surface}-{index:02d}", clip, gain)
 
+    for name in ("rolling", "bells"):
+        recording = mono(name)
+        overlap = round(.060 * RATE)
+        seam = [recording[-overlap+i] * (1-i/(overlap-1)) + recording[i] * i/(overlap-1)
+                for i in range(overlap)]
+        loop = recording[overlap:-overlap] + seam
+        write_clip(name, loop, .80 / max(map(abs, loop)))
+
     fire = slice_at(mono("fire"), .14, 4.93)
     overlap = round(.15 * RATE)
     blend = []

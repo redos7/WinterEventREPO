@@ -19,8 +19,8 @@ def cut_below(part,height):
         faces.extend((result[0],result[i],result[i+1]) for i in range(1,len(result)-1))
     part.f=faces;part.mi=[0]*len(faces)
 
-def wheel(k):
-    p=k.Part('Noel spoked driving wheel')
+def wheel(k, coach=False):
+    p=k.Part('Coach spoked wheel' if coach else 'Noel spoked driving wheel')
     radii=[(.349,-.070),(.397,-.078),(.441,-.058),(.441,.058),(.397,.078),(.349,.070)]
     for j,(r,x) in enumerate(radii):
         rr,xx=radii[(j+1)%len(radii)]
@@ -33,6 +33,8 @@ def wheel(k):
     k.beam(p,(-.103,0,0),(.103,0,0),.113,'Brass',12)
     for side in (-1,1):
         k.beam(p,(side*.050,.201,0),(side*.096,.201,0),.043,'Bronze',10)
+    if coach:
+        p.v=[tuple(c*.34/.441 for c in v) for v in p.v]
     return k.prototype(p)
 
 def build(k,x):
@@ -84,7 +86,29 @@ def build(k,x):
             k.jewel(p,(side*.808,y,z),.041,'Filament honey' if j%3 else 'Filament rose',n=8)
     k.prototype(p);k.instances.append((p.name,p.name,(x,cy,z0),0))
     k.light('Express headlamp',(x,cy-2.10,2.315),148,(1,.77,.45),.22,10)
-    k.artwork('carriage','Noel-Open-Wagon.glb','Excursion carriage',(x,coach,z0),pi/2)
+    # Passenger deck, opposing padded benches and open entrances share the physics dimensions.
+    p=k.Part('Excursion carriage')
+    k.block(p,(0,0,.75),(1.72,4.48,.18),'Cranberry',bevel=.045)
+    for j in range(17):
+        k.block(p,(0,(j-8)*.255,.856),(1.61,.248,.035),'OakLight' if j%3 else 'Oak',bevel=.006)
+    for side in (-1,1):
+        k.block(p,(side*.49,0,.655),(.14,4.15,.16),'Iron',bevel=.025)
+        for end in (-1,1):
+            k.block(p,(side*.59,end*1.06,1.03),(.44,1.70,.30),'Oak',bevel=.035)
+            k.block(p,(side*.59,end*1.06,1.205),(.46,1.72,.10),'Wine',bevel=.04)
+            k.block(p,(side*.80,end*1.06,1.39),(.10,1.72,.43),'Emerald',bevel=.045)
+            k.block(p,(side*.80,end*1.06,1.605),(.115,1.73,.034),'Brass',bevel=.012)
+        k.block(p,(side*.94,0,.55),(.25,.60,.09),'OakLight',bevel=.016)
+    for y in (-1.52,1.52):
+        k.beam(p,(-.66,y,.34),(.66,y,.34),.058,'Iron',12)
+    for y in (-2.14,2.14):
+        k.block(p,(0,y,1.08),(1.67,.095,.42),'Cranberry',bevel=.025)
+        k.block(p,(0,y,1.30),(1.69,.11,.035),'Brass',bevel=.012)
+        k.beam(p,(0,y,.60),(0,y*1.16,.60),.085,'Bronze',10)
+    k.prototype(p);k.instances.append((p.name,p.name,(x,coach,z0),0))
+    rim=wheel(k,coach=True)
+    for i in range(4):
+        k.instances.append((f'Coach wheel {i}',rim,(x+(-.59 if i%2==0 else .59),coach+(-1.52 if i<2 else 1.52),.171+.34),0))
     p=k.Part('Express coach fairy lights')
     for side in (-1,1):
         xx=side*.85

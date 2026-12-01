@@ -414,7 +414,7 @@ assert len(extras["arrivalSlots"])==30
 extras.update(estate)
 from surface_cleanup import trim_architecture
 for mesh in parts:
-    if mesh.name.startswith(('15 |','16 |','17 |','21 |','22 |','23 |','25 |','26 |','31 |','32 |','33 |','34 |','35 |','36 |','Glasswater creek','Lantern snow shed','Blue ice arcade','Solstice bell crossing','Crossing bell ','Express wreath and lamps','Express fitted chassis','Express side rod ','Express coach fairy lights','Noel spoked driving wheel')):
+    if mesh.name.startswith(('15 |','16 |','17 |','21 |','22 |','23 |','25 |','26 |','31 |','32 |','33 |','34 |','35 |','36 |','Glasswater creek','Lantern snow shed','Blue ice arcade','Solstice bell crossing','Crossing bell ','Excursion carriage','Express wreath and lamps','Express fitted chassis','Express side rod ','Express coach fairy lights','Noel spoked driving wheel')):
         trim_architecture(mesh)
 write_map(OUT/'StarlightCabaret.glb',parts,instances,materials,extras,lamps)
 

@@ -62,7 +62,8 @@ namespace StarlightCabaret
             var coach=new GameObject("Guided passenger carriage");
             coach.transform.SetParent(root,false);
             coach.transform.localPosition=track.At(-Wheelbase);
-            root.Find("Excursion carriage").SetParent(coach.transform,true);
+            var carriage=root.Find("Excursion carriage");
+            carriage.SetParent(coach.transform,false);carriage.localPosition=Vector3.up*.171f;carriage.localRotation=Quaternion.identity;
             coachBody=coach.AddComponent<Rigidbody>();coachBody.isKinematic=true;
             coachBody.interpolation=RigidbodyInterpolation.Interpolate;
             var headlamp=root.Find("Express headlamp");
@@ -82,9 +83,9 @@ namespace StarlightCabaret
             go.AddComponent<TrainSounds>();
             AddBox(go,0,1.08f,-.24f,1.40f,1.68f,4.97f);
             AddBox(go,0,2.12f,1.59f,1.43f,1.03f,1.50f);
-            AddBox(coach,0,.77f,0,1.62f,.30f,4.42f);
-            foreach(float side in new[]{-.59f,.59f})AddBox(coach,side,1.06f,0,.36f,.29f,3.64f);
-            foreach(float end in new[]{-2.14f,2.14f})AddBox(coach,0,1.07f,end,1.62f,.42f,.095f);
+            AddBox(coach,0,.94f,0,1.62f,.30f,4.42f);
+            foreach(float side in new[]{-.59f,.59f})AddBox(coach,side,1.23f,0,.36f,.29f,3.64f);
+            foreach(float end in new[]{-2.14f,2.14f})AddBox(coach,0,1.25f,end,1.62f,.42f,.095f);
             AddBox(go,0,.45f,2.85f,.16f,.19f,.65f);
             // This is a guided rail vehicle. Constrain it to the running line so a loaded
             // coach cannot bottom out on its deck or fight undriven tyre contacts.
