@@ -56,6 +56,10 @@ pub enum Command {
         action: Action,
     },
     Role { room: String, actor: i32, role: crate::world::StageRole },
+    /// Trusted control only: every prop back to its authored place.
+    PropsReset {
+        room: String,
+    },
     Snapshot {
         room: String,
     },
@@ -286,6 +290,11 @@ impl Engine {
                 Ok(ack)
             }
             Command::Role { room, actor, role } => { let r = self.room(&room)?; r.set_role(actor, role)?; Ok(r.snapshot()) },
+            Command::PropsReset { room } => {
+                let r = self.room(&room)?;
+                r.props_reset();
+                Ok(r.snapshot())
+            }
             Command::Snapshot { room } => Ok(self.room(&room)?.snapshot()),
             Command::Ping => {
                 Ok(json!({"protocol":PROTOCOL,"engine":"rust_rapier","epoch":self.epoch}))
