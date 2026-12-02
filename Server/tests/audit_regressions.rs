@@ -1,0 +1,330 @@
+//! Regressions found by reading the server rather than by its earlier tests:
+//! request decoding, the jump edge, and world revision during a broadcast.
+use red_native_world::{
+    engine::Engine,
+    world::{Action, Input, Map, Room, StageRole},
+};
+use serde_json::{Value, json};
+use std::{
+    io::{BufRead, BufReader, Write},
+    os::unix::net::UnixStream,
+    process::{Child, Command, Stdio},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+fn map() -> Map {
+    Map::read(include_bytes!("../data/cabaret.json")).unwrap()
+}
+/// One player standing on the floor after the spawn drop has settled.
+fn grounded() -> Room {
+    let mut r = Room::new("audit".into(), Arc::new(map()), 1).unwrap();
+    r.open = true;
+    r.join(1, "human".into()).unwrap();
+    for _ in 0..90 {
+        r.step();
+    }
+    assert!(vy(&r).abs() < 0.05, "fixture must rest on the floor");
+    r
+}
+fn vy(r: &Room) -> f64 {
+    r.snapshot()["players"][0]["velocity"][1].as_f64().unwrap()
+}
+fn y(r: &Room) -> f64 {
+    r.snapshot()["players"][0]["position"][1].as_f64().unwrap()
+}
+fn input(seq: u32, jump: bool) -> Input {
+    Input { seq, jump, ..Default::default() }
+}
+
+#[test]
+fn jump_survives_a_later_input_in_the_same_tick() {
+    let mut r = grounded();
+    r.input(1, input(1, true)).unwrap();
+    r.input(1, input(2, false)).unwrap();
+    r.step();
+    assert!(vy(&r) > 4., "press was overwritten before the step: vy={}", vy(&r));
+}
+
+#[test]
+fn repeated_jump_flag_is_one_press() {
+    // Reference: the flag in exactly one packet.
+    let mut single = grounded();
+    single.input(1, input(1, true)).unwrap();
+    single.step();
+    for seq in 2..=40 {
+        single.input(1, input(seq, false)).unwrap();
+        single.step();
+    }
+    // A client repeating it in three consecutive packets must fly the same arc.
+    let mut repeated = grounded();
+    for seq in 1..=40 {
+        repeated.input(1, input(seq, seq <= 3)).unwrap();
+        repeated.step();
+        if seq == 1 {
+            assert!(vy(&repeated) > 4.);
+        }
+    }
+    assert!((y(&single) - y(&repeated)).abs() < 1e-6);
+    assert!((vy(&single) - vy(&repeated)).abs() < 1e-6);
+}
+
+#[test]
+fn held_jump_flag_does_not_bounce_forever() {
+    let mut r = grounded();
+    let floor = y(&r);
+    let mut launches = 0;
+    let mut previous = 0.;
+    for seq in 1..=300 {
+        r.input(1, input(seq, true)).unwrap();
+        r.step();
+        if vy(&r) > 4. && previous <= 4. {
+            launches += 1;
+        }
+        previous = vy(&r);
+    }
+    assert_eq!(launches, 1);
+    assert!((y(&r) - floor).abs() < 0.05, "landed again");
+}
+
+#[test]
+fn a_new_press_after_release_jumps_again() {
+    let mut r = grounded();
+    r.input(1, input(1, true)).unwrap();
+    r.step();
+    for seq in 2..=60 {
+        r.input(1, input(seq, false)).unwrap();
+        r.step();
+    }
+    assert!(vy(&r).abs() < 0.05, "landed");
+    r.input(1, input(61, true)).unwrap();
+    r.step();
+    assert!(vy(&r) > 4.);
+}
+
+#[test]
+fn jump_pressed_while_seated_does_not_fire_on_standing() {
+    let mut r = grounded();
+    // Arrival 0 of the shipped map is 2.39 m from seat 24 (reach is 2.8 m).
+    (0..30)
+        .find(|s| r.action(1, Action::Sit { seat: *s }).is_ok())
+        .expect("a chair within reach of the first arrival");
+    r.input(1, input(1, true)).unwrap();
+    r.step();
+    r.input(1, input(2, false)).unwrap();
+    r.step();
+    r.action(1, Action::Stand).unwrap();
+    for seq in 3..=40 {
+        r.input(1, input(seq, false)).unwrap();
+        r.step();
+        assert!(vy(&r) < 1., "stored press fired after standing: vy={}", vy(&r));
+    }
+}
+
+#[test]
+fn airborne_press_is_not_stored_until_landing() {
+    let mut r = grounded();
+    r.input(1, input(1, true)).unwrap();
+    r.step();
+    r.input(1, input(2, false)).unwrap();
+    r.step();
+    // Second press at the top of the arc must be refused, not queued.
+    r.input(1, input(3, true)).unwrap();
+    r.step();
+    for seq in 4..=90 {
+        r.input(1, input(seq, false)).unwrap();
+        r.step();
+        assert!(vy(&r) < 4.9, "queued press fired later at seq {seq}");
+    }
+}
+
+#[test]
+fn broadcaster_camera_input_is_not_a_world_revision() {
+    let mut r = Room::new("screen".into(), Arc::new(map()), 1).unwrap();
+    r.open = true;
+    r.join(1, "operator".into()).unwrap();
+    r.join(2, "guest".into()).unwrap();
+    for _ in 0..60 {
+        r.step();
+    }
+    r.set_role(1, StageRole::Operator).unwrap();
+    r.action(1, Action::RoleBroadcast).unwrap();
+    let before = r.revision;
+    for seq in 1..=90u32 {
+        r.input(1, Input { seq, pitch: seq as f32 / 3., fov: 60., yaw: seq as f32, ..Default::default() }).unwrap();
+        r.input(2, Input { seq, ..Default::default() }).unwrap();
+        r.step();
+    }
+    assert_eq!(r.revision, before, "camera motion must not force full-state resends");
+    // The pose itself is still canonical for the periodic snapshot and the
+    // transport's small pose event.
+    let s = r.snapshot();
+    assert_eq!(s["stage_roles"]["broadcast"], 1);
+    assert_eq!(s["players"][0]["pitch"], 30.0);
+    assert_eq!(s["players"][0]["fov"], 60.0);
+    // Ownership changes remain revisions.
+    r.action(1, Action::RoleBroadcast).unwrap();
+    assert_eq!(r.revision, before + 1);
+}
+
+fn decode(bytes: Vec<u8>) -> Value {
+    serde_json::from_slice(&bytes).unwrap()
+}
+fn engine_with_player() -> Engine {
+    let mut e = Engine::new(map());
+    for (id, command) in [
+        (1, json!({"op":"create","room":"r"})),
+        (2, json!({"op":"open","room":"r","open":true})),
+        (3, json!({"op":"join","room":"r","actor":1,"name":"a"})),
+    ] {
+        let line = serde_json::to_vec(&json!({"v":1,"id":id,"command":command})).unwrap();
+        assert_eq!(decode(e.reply(&line, 65536))["ok"], true);
+    }
+    e
+}
+
+#[test]
+fn undecodable_player_payload_is_rejected_under_its_own_id() {
+    let mut e = engine_with_player();
+    let bad = [
+        json!({"op":"input","room":"r","actor":1,"input":{"seq":"x","direction":[0,0],"yaw":0}}),
+        json!({"op":"input","room":"r","actor":1,"input":{"seq":2,"direction":[0,0],"yaw":0,"lean":1}}),
+        json!({"op":"input","room":"r","actor":1,"input":{"seq":3,"direction":[0,0]}}),
+        json!({"op":"input","room":"r","actor":1,"input":null}),
+        json!({"op":"action","room":"r","actor":1,"action":{"action":"expression","weights":vec![0; 31]}}),
+        json!({"op":"action","room":"r","actor":1,"action":{"action":"sit","seat":-1}}),
+        json!({"op":"action","room":"r","actor":1,"action":{"action":"teleport"}}),
+        json!({"op":"action","room":"r","actor":1,"action":[1,2,3]}),
+    ];
+    for (n, command) in bad.into_iter().enumerate() {
+        let id = 100 + n as u64;
+        let line = serde_json::to_vec(&json!({"v":1,"id":id,"command":command})).unwrap();
+        let reply = decode(e.reply(&line, 65536));
+        assert_eq!(reply, json!({"v":1,"id":id,"ok":false,"error":"invalid_request"}));
+    }
+    // The world is untouched and still answers.
+    let line = br#"{"v":1,"id":200,"command":{"op":"snapshot","room":"r"}}"#;
+    let reply = decode(e.reply(line, 65536));
+    assert_eq!(reply["id"], 200);
+    assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 1);
+    assert_eq!(reply["data"]["players"][0]["ack"], 0);
+}
+
+#[test]
+fn only_an_unreadable_envelope_falls_back_to_id_zero() {
+    let mut e = Engine::new(map());
+    for line in [&b"not json\n"[..], b"{\"v\":1,\"command\":{\"op\":\"ping\"}}\n", b"[]\n", b"\n"] {
+        let reply = decode(e.reply(line, 65536));
+        assert_eq!(reply, json!({"v":1,"id":0,"ok":false,"error":"invalid_request"}));
+    }
+    // Trailing newline, as framed on the socket, is a normal request.
+    let reply = decode(e.reply(b"{\"v\":1,\"id\":9,\"command\":{\"op\":\"ping\"}}\n", 65536));
+    assert_eq!(reply["id"], 9);
+    assert_eq!(reply["ok"], true);
+}
+
+#[test]
+fn oversized_reply_is_an_error_for_that_request_only() {
+    let mut e = engine_with_player();
+    let line = br#"{"v":1,"id":7,"command":{"op":"status"}}"#;
+    let full = e.reply(line, 65536);
+    assert_eq!(decode(full.clone())["ok"], true);
+    let reply = decode(e.reply(line, full.len() - 1));
+    assert_eq!(reply, json!({"v":1,"id":7,"ok":false,"error":"response_too_large"}));
+    assert_eq!(decode(e.reply(line, full.len()))["ok"], true);
+}
+
+struct Server {
+    child: Child,
+    dir: std::path::PathBuf,
+}
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+/// The real executable on a private socket; nothing here touches a live world.
+fn server(tag: &str) -> (Server, UnixStream) {
+    // Unix socket paths are limited to ~104 bytes; keep the directory short.
+    let dir = std::path::PathBuf::from(format!("/tmp/rnw-{}-{tag}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let map_path = dir.join("map.json");
+    std::fs::write(&map_path, include_bytes!("../data/cabaret.json")).unwrap();
+    let child = Command::new(env!("CARGO_BIN_EXE_red-native-world"))
+        .arg(dir.join("state"))
+        .arg(&map_path)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let guard = Server { child, dir: dir.clone() };
+    let socket = dir.join("state/bridge.sock");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        if let Ok(stream) = UnixStream::connect(&socket) {
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            return (guard, stream);
+        }
+        assert!(Instant::now() < deadline, "server did not open its socket");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+fn call(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, line: &str) -> Value {
+    stream.write_all(line.as_bytes()).unwrap();
+    stream.write_all(b"\n").unwrap();
+    let mut reply = String::new();
+    assert!(reader.read_line(&mut reply).unwrap() > 0, "session closed after: {line}");
+    serde_json::from_str(&reply).unwrap()
+}
+
+#[test]
+fn real_process_keeps_the_shared_session_after_malformed_player_input() {
+    let (_server, mut stream) = server("bad");
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut ask = |line: &str| call(&mut stream, &mut reader, line);
+    assert_eq!(ask(r#"{"v":1,"id":1,"command":{"op":"create","room":"r"}}"#)["ok"], true);
+    assert_eq!(ask(r#"{"v":1,"id":2,"command":{"op":"open","room":"r","open":true}}"#)["ok"], true);
+    assert_eq!(ask(r#"{"v":1,"id":3,"command":{"op":"join","room":"r","actor":1,"name":"a"}}"#)["ok"], true);
+    assert_eq!(ask(r#"{"v":1,"id":4,"command":{"op":"join","room":"r","actor":2,"name":"b"}}"#)["ok"], true);
+    let reply = ask(r#"{"v":1,"id":5,"command":{"op":"input","room":"r","actor":1,"input":{"seq":"x","direction":[0,0],"yaw":0}}}"#);
+    assert_eq!(reply, json!({"v":1,"id":5,"ok":false,"error":"invalid_request"}));
+    let reply = ask(r#"{"v":1,"id":6,"command":{"op":"action","room":"r","actor":1,"action":{"action":"expression","weights":[1,2]}}}"#);
+    assert_eq!(reply, json!({"v":1,"id":6,"ok":false,"error":"invalid_request"}));
+    // Same connection, both players still present, the other one still plays.
+    let reply = ask(r#"{"v":1,"id":7,"command":{"op":"input","room":"r","actor":2,"input":{"seq":1,"direction":[0,0],"yaw":0}}}"#);
+    assert_eq!(reply["id"], 7);
+    assert_eq!(reply["ok"], true);
+    let reply = ask(r#"{"v":1,"id":8,"command":{"op":"snapshot","room":"r"}}"#);
+    assert_eq!(reply["id"], 8);
+    assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn real_process_answers_an_oversized_status_instead_of_dropping_everyone() {
+    let (_server, mut stream) = server("big");
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut id = 0u64;
+    let mut ask = |command: Value| {
+        id += 1;
+        let line = serde_json::to_string(&json!({"v":1,"id":id,"command":command})).unwrap();
+        call(&mut stream, &mut reader, &line)
+    };
+    for room in 0..5 {
+        let name = format!("room-{room}");
+        assert_eq!(ask(json!({"op":"create","room":name}))["ok"], true);
+        assert_eq!(ask(json!({"op":"open","room":name,"open":true}))["ok"], true);
+        for actor in 1..=30 {
+            let reply = ask(json!({"op":"join","room":name,"actor":actor,"name":format!("player-{actor}")}));
+            assert_eq!(reply["ok"], true, "{reply}");
+        }
+    }
+    let reply = ask(json!({"op":"status"}));
+    assert_eq!(reply["ok"], false);
+    assert_eq!(reply["error"], "response_too_large");
+    // Nobody was detached by it.
+    let reply = ask(json!({"op":"snapshot","room":"room-4"}));
+    assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 30);
+}

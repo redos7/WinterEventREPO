@@ -140,7 +140,12 @@ fn protocol_and_privileged_payload_validation() {
     .unwrap();
     assert_eq!(e.handle(req)["error"], "protocol_mismatch");
     assert!(e.rooms.is_empty());
-    assert!(serde_json::from_value::<Request>(serde_json::json!({"v":1,"id":8,"command":{"op":"join","room":"x","actor":1,"name":"x","master":true}})).is_err());
+    // A privileged extra field is refused, and refused under the caller's id:
+    // an anonymous id-0 reply makes the transport drop every room.
+    let line = br#"{"v":1,"id":8,"command":{"op":"join","room":"x","actor":1,"name":"x","master":true}}"#;
+    let reply: serde_json::Value = serde_json::from_slice(&e.reply(line, 65536)).unwrap();
+    assert_eq!(reply, serde_json::json!({"v":1,"id":8,"ok":false,"error":"invalid_request"}));
+    assert!(e.rooms.is_empty());
 }
 #[test]
 fn restored_world_has_no_phantom_connections() {

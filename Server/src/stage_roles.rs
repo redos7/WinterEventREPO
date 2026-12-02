@@ -29,7 +29,7 @@ impl Room {
         let p=self.players.get_mut(&actor).unwrap();
         if let Some(s)=p.seat.take(){self.seats[s]=0;}
         self.activities.detach(actor);
-        p.crouched=false;p.motor=Default::default();p.input=None;
+        p.crouched=false;p.motor=Default::default();p.input=None;p.jump_pending=false;p.jump_held=false;
         let rb=&mut self.physics.bodies[p.body];
         rb.set_body_type(if flying {RigidBodyType::KinematicPositionBased}else{RigidBodyType::Dynamic},true);
         rb.set_translation(pos,true);rb.set_linvel(Vector::ZERO,true);

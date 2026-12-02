@@ -34,10 +34,12 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   bool ready = false, initializing = false, wantOpen = true;
   uint64_t full_revision = 0;
   J lastWorld = J::object();
-  Clock::time_point last_full{}, last_query{};
+  Clock::time_point last_full{}, last_query{}, last_legacy_pose{};
+  std::string legacy_pose;
   struct Session {
     std::weak_ptr<server::Peer> peer;
-    bool ready = false, joining = false, motion_ack = false;
+    bool ready = false, joining = false, motion_ack = false,
+         camera_pose = false;
     Clock::time_point since = Clock::now(), window = Clock::now();
     int input_count = 0, action_count = 0;
   };
@@ -45,9 +47,16 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   bool belongs(const std::shared_ptr<server::Peer> &p) const {
     return p && p->persistent && p->persistent->app == game->lobby->app;
   }
-  void event(const J &data, int32_t actor = 0, uint8_t code = 182, bool unreliable = false) {
+  void event_to(const J &data, std::unordered_set<int32_t> receivers,
+                uint8_t code = 182, bool unreliable = false) {
+    if (receivers.empty())
+      return;
     server::Event e{.code = code, .sender_actor_id = 0, .data = data.dump()};
     if(unreliable){e.delivery_mode=luxon::enet::EnetDeliveryMode::Unreliable;e.channel=1;}
+    e.receivers = std::move(receivers);
+    game->broadcast_event(e);
+  }
+  void event(const J &data, int32_t actor = 0, uint8_t code = 182, bool unreliable = false) {
     std::unordered_set<int32_t> receivers;
     if (actor)
       receivers.insert(actor);
@@ -55,10 +64,45 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       for (auto &[id, s] : sessions)
         if (s.ready)
           receivers.insert(id);
-    if (receivers.empty())
+    event_to(data, std::move(receivers), code, unreliable);
+  }
+  // Projector camera pitch/FOV. The operator's look direction is not a world
+  // revision: negotiated clients get this ~90-byte unreliable event187 with
+  // every motion sample; position and yaw already travel in NC01/NC02. Clients
+  // that did not negotiate it keep the previous behaviour, a full snapshot at
+  // most five times per second while the pose changes, sent to them only.
+  void camera(const J &data, bool full_sent) {
+    auto roles = data.find("stage_roles");
+    int actor = roles == data.end() ? 0 : roles->value("broadcast", 0);
+    if (actor <= 0) {
+      legacy_pose.clear();
       return;
-    e.receivers = std::move(receivers);
-    game->broadcast_event(e);
+    }
+    for (const auto &p : data.at("players")) {
+      if (p.at("actor").get<int>() != actor)
+        continue;
+      J pose = {{"epoch", data.at("epoch")},
+                {"tick", data.at("tick")},
+                {"actor", actor},
+                {"pitch", p.value("pitch", 0.0)},
+                {"fov", p.value("fov", 75.0)}};
+      std::unordered_set<int32_t> negotiated, legacy;
+      for (auto &[id, s] : sessions)
+        if (s.ready)
+          (s.camera_pose ? negotiated : legacy).insert(id);
+      event_to(pose, std::move(negotiated), 187, true);
+      auto key = pose.at("pitch").dump() + "/" + pose.at("fov").dump();
+      if (full_sent) {
+        legacy_pose = std::move(key);
+        last_legacy_pose = Clock::now();
+      } else if (key != legacy_pose && Clock::now() - last_legacy_pose >
+                                           std::chrono::milliseconds(200)) {
+        legacy_pose = std::move(key);
+        last_legacy_pose = Clock::now();
+        event_to(data, std::move(legacy));
+      }
+      return;
+    }
   }
   // 37-byte header + 36 bytes per human: <=1117 bytes for 30. Motion
   // is independently sequenced/unreliable; lost frames never block controls.
@@ -170,13 +214,15 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
         motion(data,false);
         motion(data,true);
         auto revision = data.at("revision").get<uint64_t>();
-        if ((revision != full_revision &&
-             Clock::now() - last_full > std::chrono::milliseconds(200)) ||
-            Clock::now() - last_full > std::chrono::seconds(1)) {
+        bool full = (revision != full_revision &&
+                     Clock::now() - last_full > std::chrono::milliseconds(200)) ||
+                    Clock::now() - last_full > std::chrono::seconds(1);
+        if (full) {
           event(data);
           full_revision = revision;
           last_full = Clock::now();
         }
+        camera(data, full);
       } else
         lost();
     } else if (kind == "join" || kind == "action" || kind == "input") {
@@ -242,6 +288,7 @@ public:
     game->custom_props[std::string("native_motion_ack")] = true;
     game->custom_props[std::string("native_motor")] = int32_t(1);
     game->custom_props[std::string("native_crouch")] = true;
+    game->custom_props[std::string("native_camera_pose")] = true;
     game->custom_props[std::string("native_costume_max")] = int32_t(10);
     game->lobby_props = {"server_name", "native_protocol", "native_map_sha256"};
   }
@@ -515,6 +562,7 @@ public:
         }
         if (op == "hello") {
           session.motion_ack=payload.value("motion_ack",false);
+          session.camera_pose=payload.value("camera_pose",false);
           if (payload.value("protocol", 0) != 1 ||
               payload.value("map_sha256", "") != map_hash)
             return reject(handler, msg, req,

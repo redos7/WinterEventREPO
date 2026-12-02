@@ -52,7 +52,10 @@ namespace StarlightCabaret
         ulong epoch,serverTick,lastFullTick;
         float received,nextInput,deadline;
         uint inputSequence;
-        bool pendingJump,predictionSupported,crouchToggle,predictionFrozen;
+        bool predictionSupported,cameraPoseSupported,crouchToggle,predictionFrozen;
+        // Input is unreliable: a press rides three consecutive packets and the
+        // server acts on the flag's rising edge only.
+        int jumpPackets;
         readonly NativeMotionPrediction prediction=new NativeMotionPrediction();
         static readonly AccessTools.FieldRef<PlayerController,bool> CanSlideView=AccessTools.FieldRefAccess<PlayerController,bool>("CanSlide");
         static readonly AccessTools.FieldRef<PlayerAvatar,string> AvatarName=AccessTools.FieldRefAccess<PlayerAvatar,string>("playerName");
@@ -128,7 +131,7 @@ namespace StarlightCabaret
             StageRoles.Keys(accepting);
             bool flying=StageRoles.Flying;
             float vertical=flying&&accepting?((Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftControl)?1:0)):0;
-            bool jumped=!flying&&accepting&&SemiFunc.InputDown(InputKey.Jump);pendingJump|=jumped;
+            bool jumped=!flying&&accepting&&SemiFunc.InputDown(InputKey.Jump);if(jumped)jumpPackets=3;
             if(InputManager.instance&&InputManager.instance.InputToggleGet(InputKey.Crouch))
             {if(accepting&&SemiFunc.InputDown(InputKey.Crouch))crouchToggle=!crouchToggle;inputCrouch=crouchToggle;}
             else inputCrouch=accepting&&SemiFunc.InputHold(InputKey.Crouch);
@@ -146,10 +149,10 @@ namespace StarlightCabaret
             if(Time.unscaledTime>=nextInput)
             {
                 nextInput=Mathf.Max(nextInput+1f/30,Time.unscaledTime);
-                var command=new JObject{{"seq",inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",pendingJump}};
+                var command=new JObject{{"seq",inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",jumpPackets>0}};
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
                 if(StageRoles.Supported){command["vertical"]=vertical;float pitch=Camera.main?Mathf.DeltaAngle(0,Camera.main.transform.eulerAngles.x):0;command["pitch"]=Mathf.Clamp(pitch,-90,90);command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
-                Send(new JObject{{"op","input"},{"input",command}});pendingJump=false;
+                Send(new JObject{{"op","input"},{"input",command}});if(jumpPackets>0)jumpPackets--;
             }
             NativeExpressionSync.Tick();
             ApplyViews();
@@ -300,7 +303,10 @@ namespace StarlightCabaret
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
             predictionSupported=p["native_motion_ack"] is bool supported&&supported;
             prediction.StockMotor=p["native_motor"] is int motorVersion&&motorVersion==1;lastMotorTick=0;
-            Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported}});
+            cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
+            var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported}};
+            if(cameraPoseSupported)hello["camera_pose"]=true;
+            Send(hello);
         }
         public void OnEvent(EventData data)
         {
@@ -318,6 +324,14 @@ namespace StarlightCabaret
                     lastMotorTick=tick;predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true;
                     prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
+            }
+            if(data.Code==187){
+                // Operator camera pitch/FOV between full snapshots; position and yaw arrive with motion.
+                if(!active)return;
+                try{var packet=JObject.Parse(text);if((ulong)packet["epoch"]!=epoch)return;float pitch=(float)packet["pitch"],fov=(float)packet["fov"];
+                    if(float.IsNaN(pitch)||float.IsInfinity(pitch)||float.IsNaN(fov)||float.IsInfinity(fov))return;
+                    StageRoles.ObservePose((int)packet["actor"],Mathf.Clamp(pitch,-90,90),fov>0?Mathf.Clamp(fov,30,140):75,(ulong)packet["tick"]);
+                }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid camera pose: "+e.GetType().Name);}return;
             }
             if(data.Code!=182)return;
             try
