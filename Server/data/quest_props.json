@@ -427,5 +427,289 @@
    0.06,
    12.3
   ]
+ },
+ {
+  "kind": "food_cheese",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.08,
+   "radius": 0.2
+  },
+  "mass": 0.8,
+  "position": [
+   177.4,
+   0.08,
+   -55.2
+  ]
+ },
+ {
+  "kind": "food_bread",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.34,
+    0.16,
+    0.24
+   ]
+  },
+  "mass": 0.5,
+  "position": [
+   179.0,
+   0.08,
+   -55.3
+  ]
+ },
+ {
+  "kind": "food_pumpkin",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.15,
+   "radius": 0.2
+  },
+  "mass": 1.0,
+  "position": [
+   180.8,
+   0.15,
+   -55.2
+  ]
+ },
+ {
+  "kind": "food_fish",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.5,
+    0.08,
+    0.22
+   ]
+  },
+  "mass": 0.6,
+  "position": [
+   182.5,
+   0.04,
+   -55.3
+  ]
+ },
+ {
+  "kind": "food_flour",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.4,
+    0.25
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   183.2,
+   0.2,
+   -53.2
+  ]
+ },
+ {
+  "kind": "book_red",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.24
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   217.6,
+   0.1,
+   -54.2
+  ]
+ },
+ {
+  "kind": "book_green",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.24
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   219.2,
+   0.1,
+   -54.2
+  ]
+ },
+ {
+  "kind": "book_blue",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.24
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   220.8,
+   0.1,
+   -54.2
+  ]
+ },
+ {
+  "kind": "book_gold",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.24
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   222.4,
+   0.1,
+   -54.2
+  ]
+ },
+ {
+  "kind": "book_red",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.24
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   217.6,
+   0.1,
+   -53.2
+  ]
+ },
+ {
+  "kind": "book_green",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.24
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   219.2,
+   0.1,
+   -53.2
+  ]
+ },
+ {
+  "kind": "book_blue",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.24
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   220.8,
+   0.1,
+   -53.2
+  ]
+ },
+ {
+  "kind": "book_gold",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.24
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   222.4,
+   0.1,
+   -53.2
+  ]
+ },
+ {
+  "kind": "snowball",
+  "shape": {
+   "type": "sphere",
+   "radius": 0.16
+  },
+  "mass": 0.4,
+  "position": [
+   158.8,
+   0.16,
+   -76.4
+  ]
+ },
+ {
+  "kind": "snowball",
+  "shape": {
+   "type": "sphere",
+   "radius": 0.16
+  },
+  "mass": 0.4,
+  "position": [
+   159.6,
+   0.16,
+   -76.4
+  ]
+ },
+ {
+  "kind": "snowball",
+  "shape": {
+   "type": "sphere",
+   "radius": 0.16
+  },
+  "mass": 0.4,
+  "position": [
+   160.4,
+   0.16,
+   -76.4
+  ]
+ },
+ {
+  "kind": "snowball",
+  "shape": {
+   "type": "sphere",
+   "radius": 0.16
+  },
+  "mass": 0.4,
+  "position": [
+   161.2,
+   0.16,
+   -76.4
+  ]
+ },
+ {
+  "kind": "lantern",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.22,
+    0.36,
+    0.22
+   ]
+  },
+  "mass": 1.2,
+  "position": [
+   198.4,
+   0.18,
+   -75.6
+  ]
  }
 ]

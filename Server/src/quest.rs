@@ -51,7 +51,14 @@ pub enum PuzzleDef {
         all_hands: bool,
     },
     /// Each bin wants one prop kind; which bin wants which is drawn per run.
-    Sort { bins: Vec<Zone>, kinds: Vec<String> },
+    /// With `secret` the client shows which bin wants what only on the room's
+    /// board (put where part of the team cannot read it), not over the bins.
+    Sort {
+        bins: Vec<Zone>,
+        kinds: Vec<String>,
+        #[serde(default)]
+        secret: bool,
+    },
     /// Press a button that cannot be reached from the floor.
     Reach { button: [f32; 3] },
     /// A grid of tiles with one drawn safe path. Stepping (or jumping) over an
@@ -69,6 +76,80 @@ pub enum PuzzleDef {
     /// Everybody reaches the goal. Whoever (or whatever prop) drops below
     /// `fall_below` is put back where it started.
     Gather { goal: Zone, fall_below: f32 },
+    /// A wall of pipe pieces, row-major from the bottom left. A press turns
+    /// one a quarter. Water enters on the left of a drawn row and has to leave
+    /// on the right of another.
+    Pipes { tiles: Vec<[f32; 3]>, cols: usize, rows: usize },
+    /// A recipe: put the drawn kinds into the zone in the drawn order. A wrong
+    /// one spoils the dish and everything goes back to its shelf.
+    Order { zone: Zone, kinds: Vec<String>, length: usize },
+    /// Stand on the plates in the drawn numbers while one member pulls the lever.
+    Plates { plates: Vec<Zone>, lever: [f32; 3] },
+    /// Land a ball in the drawn targets in order. Nobody steps onto the field;
+    /// a ball that stops on it comes back.
+    Toss { targets: Vec<Zone>, kind: String, length: usize, field: Zone },
+    /// One symbol is called at a time and changes every `window` seconds:
+    /// press the frame that carries it, `length` times running.
+    Relay { buttons: Vec<[f32; 3]>, length: usize, window: u32 },
+    /// Marks that a client shows only by lantern light: press them in the drawn order.
+    Cellar { buttons: Vec<[f32; 3]>, length: usize },
+    /// The bells play a tune that is `first` notes long and grows by one each
+    /// round; ring it back after every playing.
+    Simon { bells: Vec<[f32; 3]>, rounds: usize, first: usize },
+    /// Played on the train, not in the wing. The team rides one round trip;
+    /// each sign along the line (fractions of the lap) carries a symbol, and
+    /// the symbols in the order they pass open the lock before the train is back.
+    Voyage { signs: Vec<f32>, symbols: usize },
+}
+const SIMON_NOTE: u64 = 27;
+const PIPE_OPEN: [u8; 3] = [0b0101, 0b0011, 0b0111];
+/// Openings of a pipe piece as bits east, north, west, south.
+fn pipe_open(shape: u8, turn: u8) -> u8 {
+    let (o, t) = (PIPE_OPEN[shape as usize % 3], turn % 4);
+    ((o << t) | (o >> (4 - t))) & 0b1111
+}
+/// Which pieces the water reaches when it enters the left side of row `enter`.
+fn pipe_flow(shape: &[u8], turn: &[u8], cols: usize, rows: usize, enter: usize) -> Vec<bool> {
+    let mut wet = vec![false; cols * rows];
+    let start = enter * cols;
+    if pipe_open(shape[start], turn[start]) & 4 == 0 {
+        return wet;
+    }
+    wet[start] = true;
+    let mut stack = vec![start];
+    while let Some(i) = stack.pop() {
+        let open = pipe_open(shape[i], turn[i]);
+        for (bit, dc, dr, back) in [(1u8, 1isize, 0isize, 4u8), (2, 0, 1, 8), (4, -1, 0, 1), (8, 0, -1, 2)] {
+            let (c, r) = ((i % cols) as isize + dc, (i / cols) as isize + dr);
+            if open & bit == 0 || c < 0 || r < 0 || c >= cols as isize || r >= rows as isize {
+                continue;
+            }
+            let j = r as usize * cols + c as usize;
+            if !wet[j] && pipe_open(shape[j], turn[j]) & back != 0 {
+                wet[j] = true;
+                stack.push(j);
+            }
+        }
+    }
+    wet
+}
+/// Shape and turn of the piece whose two openings are `mask`.
+fn pipe_piece(shape: &mut [u8], turn: &mut [u8], i: usize, mask: u8) {
+    let (s, t) = match mask {
+        5 => (0, 0),
+        10 => (0, 1),
+        3 => (1, 0),
+        6 => (1, 1),
+        12 => (1, 2),
+        9 => (1, 3),
+        _ => (2, 0),
+    };
+    shape[i] = s;
+    turn[i] = t;
+}
+fn pipe_done(shape: &[u8], turn: &[u8], wet: &[bool], cols: usize, leave: usize) -> bool {
+    let last = leave * cols + cols - 1;
+    wet[last] && pipe_open(shape[last], turn[last]) & 1 != 0
 }
 fn one() -> usize {
     1
@@ -120,7 +201,7 @@ impl QuestDef {
             && self.colliders.len() <= 2048
             && self.colliders.iter().all(|c| c.center.iter().chain(c.size.iter()).all(|x| x.is_finite()) && c.yaw.is_finite() && c.size.iter().all(|s| *s > 0.))
             && !self.rooms.is_empty()
-            && self.rooms.len() <= 16
+            && self.rooms.len() <= 32
             && self.rooms.iter().all(|r| {
                 !r.id.is_empty()
                     && r.id.len() <= 32
@@ -131,11 +212,11 @@ impl QuestDef {
                     && !r.title.chars().chain(r.hint.chars()).any(char::is_control)
                     && r.center.iter().chain(r.size.iter()).chain(r.board.iter()).all(|x| x.is_finite())
                     && r.size.iter().all(|x| *x > 1.)
-                    && inside(&r.center)
+                    // A room played on the train has no place of its own in the wing.
+                    && (matches!(r.puzzle, PuzzleDef::Voyage { .. }) || (inside(&r.center) && r.spawns.iter().all(inside)))
                     && r.spawns.len() >= 4
                     && r.spawns.len() <= 8
                     && (1..=r.spawns.len()).contains(&r.min)
-                    && r.spawns.iter().all(inside)
                     && (30..=3600).contains(&r.limit)
                     && r.hint_after <= r.limit
                     && r.props.iter().all(|i| *i < map.props.len() && inside(&map.props[*i].position))
@@ -144,13 +225,21 @@ impl QuestDef {
                         PuzzleDef::Sequence { buttons, length } => (2..=12).contains(&buttons.len()) && (2..=12).contains(length) && buttons.iter().all(inside),
                         PuzzleDef::Scale { zone: z, kind: k, picks } => zone(z) && kind(k, r) && *picks >= 1 && *picks <= r.props.iter().filter(|i| &map.props[**i].kind == k).count(),
                         PuzzleDef::Deliver { zone: z, kind: k, .. } => zone(z) && kind(k, r),
-                        PuzzleDef::Sort { bins, kinds } => (2..=8).contains(&bins.len()) && bins.len() == kinds.len() && bins.iter().all(zone) && kinds.iter().all(|k| kind(k, r)),
+                        PuzzleDef::Sort { bins, kinds, .. } => (2..=8).contains(&bins.len()) && bins.len() == kinds.len() && bins.iter().all(zone) && kinds.iter().all(|k| kind(k, r)),
                         PuzzleDef::Reach { button } => inside(button),
                         PuzzleDef::Floor { origin, cols, rows, tile, goal } => inside(origin) && (2..=9).contains(cols) && (2..=12).contains(rows) && (0.6..=3.).contains(tile) && zone(goal),
                         PuzzleDef::Boiler { valves } => (2..=6).contains(&valves.len()) && valves.iter().all(inside),
                         PuzzleDef::Memory { drawers } => (4..=24).contains(&drawers.len()) && drawers.len() % 2 == 0 && drawers.iter().all(inside),
                         PuzzleDef::Mirrors { mirrors, plates, source, receiver } => (3..=8).contains(&mirrors.len()) && plates.len() <= 4 && mirrors.iter().all(inside) && plates.iter().all(zone) && inside(source) && inside(receiver),
                         PuzzleDef::Gather { goal, fall_below } => zone(goal) && fall_below.is_finite(),
+                        PuzzleDef::Pipes { tiles, cols, rows } => (3..=8).contains(cols) && (2..=6).contains(rows) && tiles.len() == cols * rows && tiles.iter().all(inside),
+                        PuzzleDef::Order { zone: z, kinds, length } => zone(z) && (2..=8).contains(&kinds.len()) && (2..=kinds.len()).contains(length) && kinds.iter().all(|k| kind(k, r)),
+                        PuzzleDef::Plates { plates, lever } => (2..=4).contains(&plates.len()) && plates.iter().all(zone) && inside(lever),
+                        PuzzleDef::Toss { targets, kind: k, length, field } => (2..=8).contains(&targets.len()) && (2..=8).contains(length) && targets.iter().all(zone) && zone(field) && kind(k, r),
+                        PuzzleDef::Relay { buttons, length, window } => (3..=12).contains(&buttons.len()) && (2..=12).contains(length) && (3..=30).contains(window) && buttons.iter().all(inside),
+                        PuzzleDef::Cellar { buttons, length } => (3..=12).contains(&buttons.len()) && (2..=buttons.len()).contains(length) && buttons.iter().all(inside) && kind(&"lantern".to_string(), r),
+                        PuzzleDef::Simon { bells, rounds, first } => (3..=8).contains(&bells.len()) && (1..=8).contains(rounds) && (2..=6).contains(first) && bells.iter().all(inside),
+                        PuzzleDef::Voyage { signs, symbols } => (2..=8).contains(&signs.len()) && (3..=8).contains(symbols) && signs.iter().all(|f| *f > 0.02 && *f < 0.98) && signs.windows(2).all(|w| w[0] < w[1]),
                     }
             })
             && {
@@ -214,6 +303,15 @@ enum PuzzleState {
     Memory { symbols: Vec<u8>, matched: Vec<bool>, open: Vec<usize>, close_at: u64 },
     Mirrors { angle: Vec<u8>, target: Vec<u8>, lit: usize, held: u32 },
     Gather { inside: usize },
+    Pipes { shape: Vec<u8>, turn: Vec<u8>, wet: Vec<bool>, enter: usize, leave: usize, held: u32 },
+    Order { recipe: Vec<usize>, done: usize, used: Vec<usize> },
+    Plates { need: Vec<u8>, stand: Vec<u8>, pulled: bool },
+    Toss { order: Vec<usize>, hit: usize },
+    Relay { symbols: Vec<u8>, show: u8, until: u64, streak: usize, pressed: bool },
+    Cellar { symbols: Vec<u8>, code: Vec<u8>, entered: usize },
+    // `play_from` is the tick the tune starts sounding (0 while the team answers).
+    Simon { tune: Vec<usize>, round: usize, entered: usize, play_from: u64, cue: i32, beat: u32, rung: u32, last: usize },
+    Voyage { code: Vec<u8>, entered: usize, departed: bool },
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
 const BOILER_HOLD: u32 = 15;
@@ -248,6 +346,16 @@ impl Quest {
         self.seed ^= self.seed >> 27;
         ((self.seed.wrapping_mul(0x2545F4914F6CDD1D) >> 33) as usize) % below.max(1)
     }
+    /// The numbers 0..n in a drawn order.
+    fn shuffle(&mut self, n: usize) -> Vec<u8> {
+        let mut pool: Vec<u8> = (0..n as u8).collect();
+        let mut out = Vec::new();
+        while !pool.is_empty() {
+            let pick = self.random(pool.len());
+            out.push(pool.swap_remove(pick));
+        }
+        out
+    }
     fn members(&self, team: u8) -> Vec<i32> {
         self.teams.iter().filter(|(_, t)| **t == team).map(|(a, _)| *a).collect()
     }
@@ -256,6 +364,10 @@ impl Quest {
     }
 }
 impl Room {
+    /// A team is riding for its room: the train's direction is not anybody's to change.
+    pub(crate) fn quest_voyage(&self) -> bool {
+        self.map.quest.as_ref().is_some_and(|q| q.rooms.iter().zip(&self.quest.runs).any(|(def, run)| run.is_some() && matches!(def.puzzle, PuzzleDef::Voyage { .. })))
+    }
     fn quest_def(&self) -> Result<&QuestDef> {
         self.map.quest.as_ref().ok_or("quest_unavailable".into())
     }
@@ -423,6 +535,16 @@ impl Room {
                 if self.quest.running(team).is_some() {
                     return Err("team_is_playing".into());
                 }
+                if matches!(def.puzzle, PuzzleDef::Voyage { .. }) {
+                    // The ride starts from the home platform, with a place for everyone.
+                    let track = crate::activities::Track::new(&self.map);
+                    if self.activities.speed > 0.05 || track.delta(self.activities.progress, 0.).abs() > 0.3 {
+                        return Err("train_away".into());
+                    }
+                    if self.activities.berths.iter().filter(|b| **b == 0 || members.contains(b)).count() < members.len() {
+                        return Err("train_full".into());
+                    }
+                }
                 self.quest_start(team, index, &members);
             }
             QuestCommand::Hint { room } => {
@@ -572,10 +694,97 @@ impl Room {
                 PuzzleState::Mirrors { angle, target, lit: 0, held: 0 }
             }
             PuzzleDef::Gather { .. } => PuzzleState::Gather { inside: 0 },
+            PuzzleDef::Pipes { cols, rows, .. } => {
+                let (cols, rows) = (*cols, *rows);
+                let mut shape: Vec<u8> = (0..cols * rows).map(|_| self.quest.random(3) as u8).collect();
+                let mut turn = vec![0u8; cols * rows];
+                // Lay one way through first, so there is always an answer; the other pieces are whatever was drawn.
+                let enter = self.quest.random(rows);
+                let (mut row, mut from) = (enter, 4u8);
+                for col in 0..cols {
+                    let target = self.quest.random(rows);
+                    while row != target {
+                        let up = target > row;
+                        pipe_piece(&mut shape, &mut turn, row * cols + col, from | if up { 2 } else { 8 });
+                        row = if up { row + 1 } else { row - 1 };
+                        from = if up { 8 } else { 2 };
+                    }
+                    pipe_piece(&mut shape, &mut turn, row * cols + col, from | 1);
+                    from = 4;
+                }
+                let leave = row;
+                // Then turn every piece at random, again if the water still happens to arrive.
+                for _ in 0..40 {
+                    for t in turn.iter_mut() {
+                        *t = self.quest.random(4) as u8;
+                    }
+                    if !pipe_done(&shape, &turn, &pipe_flow(&shape, &turn, cols, rows, enter), cols, leave) {
+                        break;
+                    }
+                }
+                let wet = pipe_flow(&shape, &turn, cols, rows, enter);
+                PuzzleState::Pipes { shape, turn, wet, enter, leave, held: 0 }
+            }
+            PuzzleDef::Order { kinds, length, .. } => {
+                let recipe = self.quest.shuffle(kinds.len()).into_iter().take(*length).map(usize::from).collect();
+                PuzzleState::Order { recipe, done: 0, used: Vec::new() }
+            }
+            PuzzleDef::Plates { plates, .. } => {
+                // Everybody but the one at the lever has a plate to stand on.
+                let mut need = vec![0u8; plates.len()];
+                for _ in 0..members.len().saturating_sub(1).max(1) {
+                    need[self.quest.random(plates.len())] += 1;
+                }
+                PuzzleState::Plates { stand: vec![0; plates.len()], need, pulled: false }
+            }
+            PuzzleDef::Toss { targets, length, .. } => {
+                let mut order: Vec<usize> = Vec::new();
+                while order.len() < *length {
+                    let pick = self.quest.random(targets.len());
+                    if order.last() != Some(&pick) {
+                        order.push(pick);
+                    }
+                }
+                PuzzleState::Toss { order, hit: 0 }
+            }
+            PuzzleDef::Relay { buttons, window, .. } => PuzzleState::Relay {
+                symbols: self.quest.shuffle(buttons.len()),
+                show: self.quest.random(buttons.len()) as u8,
+                until: self.tick + (*window as u64 + 2) * TICK_HZ as u64,
+                streak: 0,
+                pressed: false,
+            },
+            PuzzleDef::Cellar { buttons, length } => PuzzleState::Cellar {
+                symbols: self.quest.shuffle(buttons.len()),
+                code: self.quest.shuffle(buttons.len()).into_iter().take(*length).collect(),
+                entered: 0,
+            },
+            PuzzleDef::Simon { bells, rounds, first } => {
+                let mut tune: Vec<usize> = Vec::new();
+                while tune.len() < first + rounds - 1 {
+                    let pick = self.quest.random(bells.len());
+                    if tune.last() != Some(&pick) {
+                        tune.push(pick);
+                    }
+                }
+                PuzzleState::Simon { tune, round: 0, entered: 0, play_from: self.tick + 60, cue: -1, beat: 0, rung: 0, last: 0 }
+            }
+            PuzzleDef::Voyage { signs, symbols } => PuzzleState::Voyage { code: (0..signs.len()).map(|_| self.quest.random(*symbols) as u8).collect(), entered: 0, departed: false },
         };
-        for (slot, who) in members.iter().enumerate() {
-            let p = def.spawns[slot];
-            self.warp(*who, map.point(p), Some(index));
+        if matches!(def.puzzle, PuzzleDef::Voyage { .. }) {
+            // Seats instead of a room, and the round trip begins.
+            for who in members {
+                if !self.activities.berths.contains(who) {
+                    let _ = self.quest_to_train(*who);
+                }
+            }
+            self.activities.direction = -2;
+            self.activities.dwell_ticks = 0;
+        } else {
+            for (slot, who) in members.iter().enumerate() {
+                let p = def.spawns[slot];
+                self.warp(*who, map.point(p), Some(index));
+            }
         }
         self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state });
     }
@@ -586,8 +795,9 @@ impl Room {
         if self.quest.results.len() > 128 {
             self.quest.results.remove(0);
         }
+        let aboard = self.map.quest.as_ref().is_some_and(|q| matches!(q.rooms[index].puzzle, PuzzleDef::Voyage { .. }));
         for who in self.quest.members(run.team) {
-            if self.players.get(&who).is_some_and(|p| p.wing == Some(index)) {
+            if self.players.get(&who).is_some_and(|p| p.wing == Some(index)) || (aboard && self.activities.berths.contains(&who)) {
                 self.quest_to_hall(who);
             }
         }
@@ -611,10 +821,16 @@ impl Room {
     /// A player presses button `button` of the room their team is running.
     fn quest_press(&mut self, actor: i32, button: usize) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        let index = p.wing.ok_or("not_in_room")?;
-        let position = self.physics.bodies[p.body].translation();
-        let team = *self.quest.teams.get(&actor).ok_or("no_team")?;
+        let team = self.quest.teams.get(&actor).copied();
         let map = self.map.clone();
+        // In a room of the wing, or riding with a team whose room is the train.
+        let index = match p.wing {
+            Some(index) => index,
+            None => team.and_then(|t| self.quest.running(t)).filter(|i| matches!(map.quest.as_ref().unwrap().rooms[*i].puzzle, PuzzleDef::Voyage { .. })).ok_or("not_in_room")?,
+        };
+        let team = team.ok_or("no_team")?;
+        let position = self.physics.bodies[p.body].translation();
+        let (tick, riding) = (self.tick, self.activities.berths.contains(&actor));
         let def = &map.quest.as_ref().unwrap().rooms[index];
         let run = self.quest.runs[index].as_mut().filter(|r| r.team == team).ok_or("room_idle")?;
         let near = |point: [f32; 3]| position.distance(map.point(point)) <= BUTTON_REACH;
@@ -677,6 +893,88 @@ impl Room {
                 angle[button] = (angle[button] + 1) % 4;
                 angle[next] = (angle[next] + 1) % 4;
             }
+            (PuzzleDef::Pipes { tiles, cols, rows }, PuzzleState::Pipes { shape, turn, wet, enter, .. }) => {
+                if !near(*tiles.get(button).ok_or("invalid_button")?) {
+                    return Err("out_of_reach".into());
+                }
+                turn[button] = (turn[button] + 1) % 4;
+                *wet = pipe_flow(shape, turn, *cols, *rows, *enter);
+            }
+            (PuzzleDef::Plates { lever, .. }, PuzzleState::Plates { need, stand, pulled }) => {
+                if button != 0 {
+                    return Err("invalid_button".into());
+                }
+                if !near(*lever) {
+                    return Err("out_of_reach".into());
+                }
+                if need == stand {
+                    *pulled = true;
+                } else {
+                    run.mistakes += 1;
+                }
+            }
+            (PuzzleDef::Relay { buttons, .. }, PuzzleState::Relay { symbols, show, streak, pressed, .. }) => {
+                if !near(*buttons.get(button).ok_or("invalid_button")?) {
+                    return Err("out_of_reach".into());
+                }
+                if symbols[button] != *show {
+                    *streak = 0;
+                    run.mistakes += 1;
+                } else if !*pressed {
+                    *pressed = true;
+                    *streak += 1;
+                }
+            }
+            (PuzzleDef::Cellar { buttons, .. }, PuzzleState::Cellar { symbols, code, entered }) => {
+                if !near(*buttons.get(button).ok_or("invalid_button")?) {
+                    return Err("out_of_reach".into());
+                }
+                if *entered < code.len() && symbols[button] == code[*entered] {
+                    *entered += 1;
+                } else {
+                    *entered = usize::from(symbols[button] == code[0]);
+                    run.mistakes += 1;
+                }
+            }
+            (PuzzleDef::Simon { bells, rounds, first }, PuzzleState::Simon { tune, round, entered, play_from, rung, last, .. }) => {
+                if !near(*bells.get(button).ok_or("invalid_button")?) {
+                    return Err("out_of_reach".into());
+                }
+                // While the bells are playing the tune nobody rings.
+                if *play_from != 0 {
+                    return Err("listen".into());
+                }
+                *rung += 1;
+                *last = button;
+                if *round < *rounds && tune[*entered] == button {
+                    *entered += 1;
+                    if *entered == first + *round {
+                        *round += 1;
+                        *entered = 0;
+                        if *round < *rounds {
+                            *play_from = tick + 40;
+                        }
+                    }
+                } else {
+                    *entered = 0;
+                    run.mistakes += 1;
+                    *play_from = tick + 40;
+                }
+            }
+            (PuzzleDef::Voyage { symbols, .. }, PuzzleState::Voyage { code, entered, .. }) => {
+                if button >= *symbols {
+                    return Err("invalid_button".into());
+                }
+                if !riding {
+                    return Err("not_aboard".into());
+                }
+                if *entered < code.len() && code[*entered] as usize == button {
+                    *entered += 1;
+                } else {
+                    *entered = usize::from(code[0] as usize == button);
+                    run.mistakes += 1;
+                }
+            }
             _ => return Err("no_buttons_here".into()),
         }
         Ok(())
@@ -712,6 +1010,7 @@ impl Room {
             };
             let mut changed = false;
             let mut solved = false;
+            let mut over = false;
             let mut next = None;
             // Players sent back to their own spawn this tick, and room props put back.
             let mut back: Vec<i32> = Vec::new();
@@ -746,7 +1045,7 @@ impl Room {
                         next = Some(PuzzleState::Deliver { placed: now, total: *total });
                     }
                 }
-                (PuzzleDef::Sort { bins, kinds }, PuzzleState::Sort { wants, placed, total }) => {
+                (PuzzleDef::Sort { bins, kinds, .. }, PuzzleState::Sort { wants, placed, total }) => {
                     let now: usize = bins.iter().zip(wants).map(|(bin, want)| settled(&kinds[*want], bin).len()).sum();
                     solved = now == *total;
                     if now != *placed {
@@ -819,6 +1118,119 @@ impl Room {
                         next = Some(PuzzleState::Gather { inside: now });
                     }
                 }
+                (PuzzleDef::Pipes { cols, .. }, PuzzleState::Pipes { shape, turn, wet, enter, leave, held }) => {
+                    let now = if pipe_done(shape, turn, wet, *cols, *leave) { held + 1 } else { 0 };
+                    solved = now >= TICK_HZ;
+                    if now != *held {
+                        next = Some(PuzzleState::Pipes { shape: shape.clone(), turn: turn.clone(), wet: wet.clone(), enter: *enter, leave: *leave, held: now });
+                    }
+                }
+                (PuzzleDef::Order { zone, kinds, .. }, PuzzleState::Order { recipe, done, used }) => {
+                    let (mut now, mut taken, mut spoiled) = (*done, used.clone(), false);
+                    for i in def.props.iter().copied().filter(|i| !used.contains(i)) {
+                        let body = &self.physics.bodies[self.props[i].body];
+                        if !zone.contains(&map, body.translation()) || body.linvel().length() >= 0.5 || self.prop_holders(i).next().is_some() {
+                            continue;
+                        }
+                        if now < recipe.len() && map.props[i].kind == kinds[recipe[now]] {
+                            taken.push(i);
+                            now += 1;
+                        } else {
+                            spoiled = true;
+                        }
+                    }
+                    if spoiled {
+                        back.push(0);
+                        restore.extend(def.props.iter().copied());
+                        now = 0;
+                        taken.clear();
+                    }
+                    solved = now == recipe.len();
+                    if now != *done || spoiled {
+                        changed = true;
+                        next = Some(PuzzleState::Order { recipe: recipe.clone(), done: now, used: taken });
+                    }
+                }
+                (PuzzleDef::Plates { plates, .. }, PuzzleState::Plates { need, stand, pulled }) => {
+                    let now: Vec<u8> = plates.iter().map(|plate| here.iter().filter(|(_, at)| plate.contains(&map, *at)).count() as u8).collect();
+                    solved = *pulled;
+                    if &now != stand {
+                        changed = true;
+                        next = Some(PuzzleState::Plates { need: need.clone(), stand: now, pulled: *pulled });
+                    }
+                }
+                (PuzzleDef::Toss { targets, kind, field, .. }, PuzzleState::Toss { order, hit }) => {
+                    let mut now = *hit;
+                    for i in def.props.iter().copied().filter(|i| &map.props[*i].kind == kind) {
+                        let body = &self.physics.bodies[self.props[i].body];
+                        let at = body.translation();
+                        if body.linvel().length() >= 0.5 || self.prop_holders(i).next().is_some() {
+                            continue;
+                        }
+                        if let Some(target) = targets.iter().position(|t| t.contains(&map, at)) {
+                            if now < order.len() && order[now] == target {
+                                now += 1;
+                            } else {
+                                now = 0;
+                                back.push(0);
+                            }
+                            restore.push(i);
+                        } else if field.contains(&map, at) {
+                            // A miss that stopped on the field comes back to be thrown again.
+                            restore.push(i);
+                        }
+                    }
+                    back.extend(here.iter().filter(|(_, at)| field.contains(&map, *at)).map(|(who, _)| *who));
+                    solved = now == order.len();
+                    if now != *hit {
+                        changed = true;
+                        next = Some(PuzzleState::Toss { order: order.clone(), hit: now });
+                    }
+                }
+                (PuzzleDef::Relay { buttons, length, window }, PuzzleState::Relay { symbols, show, until, streak, pressed }) => {
+                    solved = *streak >= *length;
+                    if self.tick >= *until && !solved {
+                        let n = buttons.len();
+                        // Any other symbol; which one follows from the clock, not from a stored sequence.
+                        let step = 1 + ((self.tick / 7).wrapping_mul(2654435761) >> 9) as usize % (n - 1);
+                        let missed = !*pressed && *streak > 0;
+                        if missed {
+                            back.push(0);
+                        }
+                        changed = true;
+                        next = Some(PuzzleState::Relay { symbols: symbols.clone(), show: ((*show as usize + step) % n) as u8, until: self.tick + *window as u64 * TICK_HZ as u64, streak: if missed { 0 } else { *streak }, pressed: false });
+                    }
+                }
+                (PuzzleDef::Cellar { .. }, PuzzleState::Cellar { code, entered, .. }) => solved = *entered >= code.len(),
+                (PuzzleDef::Simon { rounds, first, .. }, PuzzleState::Simon { tune, round, entered, play_from, cue, beat, rung, last }) => {
+                    solved = *round >= *rounds;
+                    if *play_from != 0 && !solved {
+                        let length = (first + *round) as u64;
+                        let note = self.tick.checked_sub(*play_from).map(|t| t / SIMON_NOTE);
+                        let (now, from) = match note {
+                            None => (-1, *play_from),
+                            Some(n) if n < length => (tune[n as usize] as i32, *play_from),
+                            Some(_) => (-1, 0),
+                        };
+                        let starts = now >= 0 && (self.tick - *play_from) % SIMON_NOTE == 0;
+                        if starts || now != *cue || from != *play_from {
+                            changed = true;
+                            next = Some(PuzzleState::Simon { tune: tune.clone(), round: *round, entered: *entered, play_from: from, cue: now, beat: *beat + u32::from(starts), rung: *rung, last: *last });
+                        }
+                    }
+                }
+                (PuzzleDef::Voyage { .. }, PuzzleState::Voyage { code, entered, departed }) => {
+                    solved = *entered >= code.len();
+                    let track = crate::activities::Track::new(&map);
+                    let home = self.activities.speed < 0.05 && track.delta(self.activities.progress, 0.).abs() < 0.3;
+                    if !*departed && !home {
+                        changed = true;
+                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: *entered, departed: true });
+                    } else if *departed && home {
+                        // Back at the platform: the lock had to be open by now.
+                        over = true;
+                    }
+                }
                 _ => {}
             }
             for i in restore {
@@ -857,7 +1269,7 @@ impl Room {
             }
             if solved {
                 self.quest_finish(index, Outcome::Solved);
-            } else if elapsed >= def.limit {
+            } else if over || elapsed >= def.limit {
                 self.quest_finish(index, Outcome::Timeout);
             }
         }
@@ -879,13 +1291,26 @@ impl Room {
                     PuzzleDef::Sequence { buttons, length } => json!({"type":"sequence","buttons":buttons.iter().map(point).collect::<Vec<_>>(),"length":length}),
                     PuzzleDef::Scale { zone: z, kind, .. } => json!({"type":"scale","zone":zone(z),"kind":kind}),
                     PuzzleDef::Deliver { zone: z, kind, all_hands } => json!({"type":"deliver","zone":zone(z),"kind":kind,"all_hands":all_hands}),
-                    PuzzleDef::Sort { bins, kinds } => json!({"type":"sort","bins":bins.iter().map(zone).collect::<Vec<_>>(),"kinds":kinds}),
+                    PuzzleDef::Sort { bins, kinds, secret } => json!({"type":"sort","bins":bins.iter().map(zone).collect::<Vec<_>>(),"kinds":kinds,"secret":secret}),
                     PuzzleDef::Reach { button } => json!({"type":"reach","button":point(button)}),
                     PuzzleDef::Floor { origin, cols, rows, tile, goal } => json!({"type":"floor","origin":point(origin),"cols":cols,"rows":rows,"tile":tile,"goal":zone(goal)}),
                     PuzzleDef::Boiler { valves } => json!({"type":"boiler","valves":valves.iter().map(point).collect::<Vec<_>>(),"band":[BOILER_BAND.start(), BOILER_BAND.end()],"hold":BOILER_HOLD}),
                     PuzzleDef::Memory { drawers } => json!({"type":"memory","drawers":drawers.iter().map(point).collect::<Vec<_>>()}),
                     PuzzleDef::Mirrors { mirrors, plates, source, receiver } => json!({"type":"mirrors","mirrors":mirrors.iter().map(point).collect::<Vec<_>>(),"plates":plates.iter().map(zone).collect::<Vec<_>>(),"source":point(source),"receiver":point(receiver)}),
                     PuzzleDef::Gather { goal, fall_below } => json!({"type":"gather","goal":zone(goal),"fall_below":fall_below}),
+                    PuzzleDef::Pipes { tiles, cols, rows } => json!({"type":"pipes","tiles":tiles.iter().map(point).collect::<Vec<_>>(),"cols":cols,"rows":rows}),
+                    PuzzleDef::Order { zone: z, kinds, length } => json!({"type":"order","zone":zone(z),"kinds":kinds,"length":length}),
+                    PuzzleDef::Plates { plates, lever } => json!({"type":"plates","plates":plates.iter().map(zone).collect::<Vec<_>>(),"lever":point(lever)}),
+                    PuzzleDef::Toss { targets, kind, length, field } => json!({"type":"toss","targets":targets.iter().map(zone).collect::<Vec<_>>(),"kind":kind,"length":length,"field":zone(field)}),
+                    PuzzleDef::Relay { buttons, length, window } => json!({"type":"relay","buttons":buttons.iter().map(point).collect::<Vec<_>>(),"length":length,"window":window}),
+                    PuzzleDef::Cellar { buttons, length } => json!({"type":"cellar","buttons":buttons.iter().map(point).collect::<Vec<_>>(),"length":length}),
+                    PuzzleDef::Simon { bells, rounds, first } => json!({"type":"simon","bells":bells.iter().map(point).collect::<Vec<_>>(),"rounds":rounds,"first":first}),
+                    PuzzleDef::Voyage { signs, symbols } => {
+                        // Where each sign hangs over the line, for clients to draw it.
+                        let track = crate::activities::Track::new(&self.map);
+                        let hung: Vec<_> = signs.iter().map(|f| (track.at(f * track.length) + origin + Vector::Y * 4.4).to_array().map(|x| round(x, 1e3))).collect();
+                        json!({"type":"voyage","signs":hung,"symbols":symbols})
+                    }
                 },
             })).collect::<Vec<_>>(),
         })
@@ -926,6 +1351,15 @@ impl Room {
                         PuzzleState::Memory { symbols, matched, open, .. } => json!({"drawers":symbols.iter().enumerate().map(|(i, s)| if matched[i] || open.contains(&i) { *s as i32 } else { -1 }).collect::<Vec<_>>(),"matched":matched.iter().filter(|m| **m).count()}),
                         PuzzleState::Mirrors { angle, lit, .. } => json!({"angle":angle,"lit":lit}),
                         PuzzleState::Gather { inside } => json!({"inside":inside}),
+                        PuzzleState::Pipes { shape, turn, wet, enter, leave, .. } => json!({"shape":shape,"turn":turn,"wet":wet.iter().map(|w| *w as u8).collect::<Vec<_>>(),"enter":enter,"leave":leave}),
+                        PuzzleState::Order { recipe, done, .. } => json!({"recipe":recipe,"done":done}),
+                        PuzzleState::Plates { need, stand, .. } => json!({"need":need,"stand":stand}),
+                        PuzzleState::Toss { order, hit } => json!({"order":order,"hit":hit}),
+                        PuzzleState::Relay { symbols, show, streak, .. } => json!({"symbols":symbols,"show":show,"streak":streak}),
+                        PuzzleState::Cellar { symbols, code, entered } => json!({"symbols":symbols,"code":code,"entered":entered}),
+                        // The tune itself is not told: only the bell that sounds now.
+                        PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last}),
+                        PuzzleState::Voyage { code, entered, departed } => json!({"code":code,"entered":entered,"departed":departed}),
                     };
                     // `started` lets clients count down between snapshots.
                     json!({"id":def.id,"team":run.team,"started":run.started,"remaining":def.limit.saturating_sub(elapsed),"mistakes":run.mistakes,"hint":if run.hint { Value::from(def.hint.clone()) } else { Value::Null },"state":state})

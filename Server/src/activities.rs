@@ -426,7 +426,10 @@ impl Activities {
         let desired = if self.direction == 0 {
             0.
         } else {
-            4.6_f32.min(left * 2.3).min((2. * 2.35 * left).sqrt())
+            // Brake along a curve gentler than the 2.35 m/s² the next line allows. On the limit
+            // itself a tick's lag carried the train past the platform, and with the whole lap
+            // "ahead" again it never stopped at a station at all.
+            4.6_f32.min((2. * 1.5 * left).sqrt())
         };
         let change = (desired - self.speed).clamp(-2.35 / 30., 1.25 / 30.);
         self.speed = (self.speed + change).max(0.);
