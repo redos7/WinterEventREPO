@@ -207,6 +207,11 @@ namespace StarlightCabaret
         internal static void ResetRolePrediction(){Instance?.prediction.Reset();}
         internal static JObject World=>Active?Instance.state:null;
         internal static void RoleAction(string action){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action}}}});}
+        // The quest evening (see QuestRooms): static room descriptions arrive once as a room property.
+        JObject questDefs;string questSource;uint ownWarp;bool ownWarpKnown;
+        internal static JObject QuestDefs{get{var self=Instance;if(!Active)return null;var source=self.client.CurrentRoom.CustomProperties["native_quest"] as string;if(source!=self.questSource){self.questSource=source;try{self.questDefs=string.IsNullOrEmpty(source)?null:JObject.Parse(source);}catch(Exception){self.questDefs=null;}}return self.questDefs;}}
+        internal static JObject Quest=>Active?Instance.state?["quest"] as JObject:null;
+        internal static void QuestAction(JObject value){if(Active&&QuestDefs!=null)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
         internal static void Drink(string action,int drink){if(Drinks?.Count==30)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"drink",drink}}}});}
@@ -327,6 +332,11 @@ namespace StarlightCabaret
                     var motor=own["motor"].ToObject<float[]>();var pos=V(own["position"]);var vel=V(own["velocity"]);
                     if(motor.Length!=9||motor[7]<0||motor[7]>=.02f||motor[6]<0||motor[6]>1||motor.Any(x=>float.IsNaN(x)||float.IsInfinity(x))||new[]{pos.x,pos.y,pos.z,vel.x,vel.y,vel.z}.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))return;
                     StageRoles.ObserveOwn(own as JObject);
+                    // A server teleport (into a quest room, back to the hall, an operator's jump): start prediction afresh there instead of gliding across the map.
+                    uint warp=(uint?)own["warp"]??0;if(ownWarpKnown&&warp!=ownWarp)prediction.Reset();ownWarp=warp;ownWarpKnown=true;
+                    // In the wing an operator's flight is bounded by the wing, not the estate.
+                    if(own["wing"]!=null&&own["wing"].Type==JTokenType.Integer&&QuestDefs?["bounds"] is JArray wing){prediction.FlightMin=new Vector3((float)wing[0]+.3f,.9f,(float)wing[1]+.3f);prediction.FlightMax=new Vector3((float)wing[2]-.3f,65,(float)wing[3]-.3f);}
+                    else if(state?["map"]?["bounds"] is JArray estate&&state["map"]["origin"] is JArray mo){var o=V(mo);prediction.FlightMin=o+new Vector3((float)estate[0]+.3f,.9f,(float)estate[1]+.3f);prediction.FlightMax=o+new Vector3((float)estate[2]-.3f,65,(float)estate[3]-.3f);}
                     lastMotorTick=tick;predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true;
                     prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;

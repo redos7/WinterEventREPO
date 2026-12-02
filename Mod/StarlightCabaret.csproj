@@ -20,5 +20,7 @@
     <EmbeddedResource Include="../Players/Christmas/*.glb" LogicalName="Wardrobe.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Players/Christmas/SkinPortraits.png" LogicalName="Wardrobe.SkinPortraits.png" />
     <EmbeddedResource Include="../Map/StarlightCabaret.glb" LogicalName="StarlightCabaret.glb" />
+    <EmbeddedResource Include="../Map/QuestWing.glb" LogicalName="QuestWing.glb" Condition="Exists('../Map/QuestWing.glb')" />
+    <EmbeddedResource Include="Quest/wing.json" LogicalName="QuestWing.json" Condition="Exists('Quest/wing.json')" />
   </ItemGroup>
 </Project>

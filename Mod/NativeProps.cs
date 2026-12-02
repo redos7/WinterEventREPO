@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using Photon.Pun;
@@ -23,6 +24,7 @@ namespace StarlightCabaret
             internal GameObject Root;internal Rigidbody Body;internal PhysGrabObject Grab;internal Collider Collider;internal bool Pushable;
             internal Vector3 FromPosition,ToPosition;internal Quaternion FromRotation=Quaternion.identity,ToRotation=Quaternion.identity;
             internal float Arrived,Span=.05f;internal ulong Tick;internal int Holder,Holders;internal bool Asleep,Placed;internal LineRenderer Beam;
+            internal string Kind;internal Vector3 Size;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
             internal Vector3 Position(float now)=>Vector3.Lerp(FromPosition,ToPosition,Mathf.Clamp01((now-Arrived)/Span));
             internal Quaternion Rotation(float now)=>Quaternion.Slerp(FromRotation,ToRotation,Mathf.Clamp01((now-Arrived)/Span));
         }
@@ -78,13 +80,40 @@ namespace StarlightCabaret
             // A prefab would carry these serialized; a component added in code has null events and throws on its first contact.
             foreach(var field in typeof(PhysGrabObjectImpactDetector).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic))
                 if(field.FieldType==typeof(UnityEngine.Events.UnityEvent)&&field.GetValue(impact)==null)field.SetValue(impact,new UnityEngine.Events.UnityEvent());
-            var item=new Item{Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false};
+            var item=new Item{Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Size=scale,Plain=renderer};
+            if(type=="capsule")item.Size=new Vector3(scale.x,scale.y*2,scale.z);else if(type=="cylinder")item.Size=new Vector3(scale.x,scale.y*2,scale.z);
+            // A weight says what it weighs: the scale puzzle is arithmetic, not guesswork.
+            if(kind=="weight")
+            {
+                var tag=new GameObject("Mass").AddComponent<TMPro.TextMeshPro>();tag.transform.SetParent(root.transform,false);tag.transform.localPosition=Vector3.up*(item.Size.y/2+.16f);
+                var font=Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(font)tag.font=font;
+                tag.rectTransform.sizeDelta=new Vector2(.7f,.22f);tag.alignment=TMPro.TextAlignmentOptions.Center;tag.enableAutoSizing=true;tag.fontSizeMin=.3f;tag.fontSizeMax=2.2f;tag.color=new Color(1f,.9f,.6f);tag.text=((float?)def["mass"]??1).ToString("0.0")+" кг";item.Tag=tag.transform;
+            }
             byCollider[collider]=item;impacts.Add(impact);
             var beam=new GameObject("Holder beam").AddComponent<LineRenderer>();beam.transform.SetParent(root.transform,false);beam.useWorldSpace=true;beam.positionCount=2;beam.startWidth=.035f;beam.endWidth=.012f;beam.material=BeamMaterial();beam.enabled=false;beam.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;item.Beam=beam;
             return item;
         }
         Material beamMaterial;
         Material BeamMaterial(){if(!beamMaterial){beamMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(1f,.62f,.18f,.55f)};owned.Add(beamMaterial);}return beamMaterial;}
+        static readonly Dictionary<string,(string asset,Color tint)> Models=new Dictionary<string,(string,Color)>
+        {
+            {"gift",("gift_parcel",Color.white)},{"trunk",("travel_trunk",Color.white)},{"chest",("travel_trunk",Color.white)},{"keg",("oak_keg",Color.white)},{"crate",("wooden_crate",Color.white)},
+            {"weight",("brass_weight",Color.white)},{"plank",("wooden_plank",Color.white)},
+            {"gear_1",("brass_gear",Color.white)},{"gear_2",("brass_gear",Color.white)},{"gear_3",("brass_gear",Color.white)},{"gear_4",("brass_gear",Color.white)},
+            {"parcel_red",("mail_parcel",new Color(1f,.42f,.38f))},{"parcel_green",("mail_parcel",new Color(.5f,.95f,.55f))},{"parcel_blue",("mail_parcel",new Color(.5f,.65f,1f))},{"parcel_gold",("mail_parcel",new Color(1f,.85f,.4f))},
+        };
+        // The wing's model file is decoded a little after the level appears; swap the plain shapes for the generated models when it is there.
+        void Dress()
+        {
+            var wing=QuestWing.Instance;if(!wing||!wing.Ready)return;
+            foreach(var item in items)
+            {
+                if(item.Modelled||!item.Root)continue;item.Modelled=true;
+                if(!Models.TryGetValue(item.Kind,out var model))continue;
+                var fitted=wing.PropModel(model.asset,item.Size,item.Root.transform,model.tint);
+                if(fitted&&item.Plain)item.Plain.enabled=false;
+            }
+        }
         // Wrapped parcels, snowballs, kegs, banded trunks and crates; anything else is plain brass-grey.
         Material Look(string kind,int index,Vector3 scale)
         {
@@ -156,7 +185,8 @@ namespace StarlightCabaret
                     }
                 }
             }
-            SyncGrab();
+            SyncGrab();Dress();
+            if(Camera.main)foreach(var item in items)if(item.Tag)item.Tag.rotation=Quaternion.LookRotation(item.Tag.position-Camera.main.transform.position,Vector3.up);
             float now=Time.unscaledTime;int me=CabaretNetwork.Actor;
             foreach(var item in items)
             {

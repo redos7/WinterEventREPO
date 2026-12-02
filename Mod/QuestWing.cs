@@ -1,0 +1,134 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object=UnityEngine.Object;
+namespace StarlightCabaret
+{
+    // The quest wing as the client sees it: Map/QuestWing.glb (room shells with
+    // their lighting baked in Blender, generated dressing models, glass), the
+    // same collision boxes the server uses so local prediction meets the same
+    // walls, and a few real lights for the things that move.
+    //
+    // The wing stands far east of the estate. Its shells only have inward faces,
+    // so from outside there is nothing to see, and players only ever get there
+    // by server teleport.
+    internal sealed class QuestWing : MonoBehaviour
+    {
+        internal static QuestWing Instance;
+        readonly List<Object> owned=new List<Object>();
+        readonly Dictionary<string,(Mesh mesh,Material material)> props=new Dictionary<string,(Mesh,Material)>();
+        internal bool Ready{get;private set;}
+        void Awake(){Instance=this;}
+        void OnDestroy(){if(Instance==this)Instance=null;foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
+        static bool Has(string resource)=>typeof(QuestWing).Assembly.GetManifestResourceInfo(resource)!=null;
+        internal void Build()
+        {
+            if(!Has("QuestWing.glb")||!Has("QuestWing.json")){Debug.LogWarning("[Native Cabaret] Quest wing assets are not in this build");return;}
+            StartCoroutine(Load());
+        }
+        IEnumerator Load()
+        {
+            JObject data;
+            using(var stream=typeof(QuestWing).Assembly.GetManifestResourceStream("QuestWing.json"))using(var reader=new StreamReader(stream,Encoding.UTF8))data=JObject.Parse(reader.ReadToEnd());
+            // Collision first: a team may be teleported in before the pictures are decoded.
+            var solid=new GameObject("Quest wing collision");solid.transform.SetParent(transform,false);
+            foreach(var c in data["colliders"])
+            {
+                var o=new GameObject("Wing box");o.transform.SetParent(solid.transform,false);o.transform.localPosition=V(c["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)c["yaw"],0);
+                o.AddComponent<BoxCollider>().size=V(c["size"]);
+            }
+            var lamps=new GameObject("Quest wing lamps");lamps.transform.SetParent(transform,false);
+            foreach(var l in data["lights"])
+            {
+                var o=new GameObject("Wing lamp");o.transform.SetParent(lamps.transform,false);o.transform.localPosition=V(l["position"]);
+                var lamp=o.AddComponent<Light>();lamp.type=LightType.Point;var c=(JArray)l["color"];lamp.color=new Color((float)c[0],(float)c[1],(float)c[2]);
+                lamp.intensity=1.15f*(float)l["power"];lamp.range=9f;lamp.shadows=LightShadows.None;
+            }
+            yield return null;
+            StaticGltf source;
+            try{source=new StaticGltf("QuestWing.glb");}
+            catch(Exception e){Debug.LogWarning("[Native Cabaret] Quest wing model unavailable: "+e.Message);yield break;}
+            var doc=source.Document;var meshes=new Dictionary<int,Mesh>();var materials=new Dictionary<int,Material>();
+            var visual=new GameObject("Quest wing");visual.transform.SetParent(transform,false);
+            var nodes=(JArray)doc["nodes"];int built=0;
+            foreach(var index in (JArray)doc["scenes"][(int?)doc["scene"]??0]["nodes"])
+            {
+                var node=(JObject)nodes[(int)index];if(node["mesh"]==null)continue;
+                int mi=(int)node["mesh"];string name=(string)node["name"]??"";
+                if(!meshes.TryGetValue(mi,out var mesh)){mesh=new Mesh();owned.Add(mesh);source.FillMesh(mesh,mi,false);mesh.RecalculateBounds();mesh.UploadMeshData(false);meshes[mi]=mesh;}
+                int material=(int?)doc["meshes"][mi]["primitives"][0]["material"]??-1;
+                if(!materials.TryGetValue(material,out var finish)){finish=Finish(source,material);materials[material]=finish;yield return null;}
+                if(name.StartsWith("Prop.",StringComparison.Ordinal)){props[name.Substring(5).Split('.')[0]]=(mesh,finish);continue;}
+                var go=new GameObject(name);go.transform.SetParent(visual.transform,false);
+                // glTF is right-handed; the loader mirrors z, so node transforms are mirrored the same way.
+                var t=node["translation"] as JArray;var r=node["rotation"] as JArray;var s=node["scale"] as JArray;
+                if(t!=null)go.transform.localPosition=new Vector3((float)t[0],(float)t[1],-(float)t[2]);
+                if(r!=null)go.transform.localRotation=new Quaternion(-(float)r[0],-(float)r[1],(float)r[2],(float)r[3]);
+                if(s!=null)go.transform.localScale=new Vector3((float)s[0],(float)s[1],(float)s[2]);
+                go.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterial=finish;
+                bool baked=finish.name.StartsWith("Baked.",StringComparison.Ordinal);
+                // Inward-facing shells would let the moon through from behind: make them block it both ways.
+                renderer.shadowCastingMode=baked?ShadowCastingMode.TwoSided:finish.name=="Glass"?ShadowCastingMode.Off:ShadowCastingMode.On;
+                renderer.receiveShadows=!baked;renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                if(++built%6==0)yield return null;
+            }
+            Ready=true;
+            Debug.Log("[Native Cabaret] Quest wing ready: "+built+" objects, "+props.Count+" prop models");
+        }
+        Material Finish(StaticGltf source,int index)
+        {
+            var doc=source.Document;var def=index>=0?doc["materials"][index]:null;string name=(string)def?["name"]??"Wing";
+            bool baked=name.StartsWith("Baked.",StringComparison.Ordinal),glass=name=="Glass";
+            Material mat;
+            if(baked)mat=new Material(Shader.Find("Unlit/Texture"));
+            else if(glass){mat=new Material(Shader.Find("Sprites/Default"));mat.color=new Color(.62f,.82f,.9f,.13f);}
+            else{mat=new Material(WardrobeModels.LitShader()){enableInstancing=true};if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.32f);if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",.32f);if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",.05f);}
+            mat.name=name;owned.Add(mat);
+            var texture=def?["pbrMetallicRoughness"]?["baseColorTexture"];
+            if(texture!=null&&!glass)
+            {
+                var image=doc["images"][(int)doc["textures"][(int)texture["index"]]["source"]];
+                var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=name+" colour",filterMode=FilterMode.Trilinear,anisoLevel=baked?4:2,wrapMode=TextureWrapMode.Clamp};owned.Add(tex);
+                if(ImageConversion.LoadImage(tex,source.ImageBytes(image),false))
+                {
+                    // Twelve room atlases uncompressed would be a quarter of a gigabyte of video memory.
+                    try{tex.Compress(true);}catch(Exception){}
+                    tex.Apply(true,true);
+                    if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
+                }
+                if(mat.HasProperty("_Color"))mat.SetColor("_Color",Color.white);
+            }
+            else if(!glass&&def?["pbrMetallicRoughness"]?["baseColorFactor"] is JArray f&&mat.HasProperty("_Color"))mat.SetColor("_Color",new Color((float)f[0],(float)f[1],(float)f[2],1));
+            return mat;
+        }
+        static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
+        /// A generated model for a prop kind, turned and stretched to fill a box of `size`; null when this build has none.
+        internal GameObject PropModel(string asset,Vector3 size,Transform parent,Color tint)
+        {
+            if(!props.TryGetValue(asset,out var model))return null;
+            var bounds=model.mesh.bounds;var extent=bounds.size;if(extent.x<1e-4f||extent.y<1e-4f||extent.z<1e-4f)return null;
+            // Generated models come in any orientation. Choose the quarter turns that make the
+            // model's proportions closest to the collision shape's before stretching it to fit.
+            Quaternion best=Quaternion.identity;float bestError=float.MaxValue;Vector3 bestExtent=extent;
+            foreach(var turn in new[]{Quaternion.identity,Quaternion.Euler(90,0,0),Quaternion.Euler(0,0,90),Quaternion.Euler(0,90,0),Quaternion.Euler(90,90,0),Quaternion.Euler(0,90,90)})
+            {
+                var a=turn*extent;a=new Vector3(Mathf.Abs(a.x),Mathf.Abs(a.y),Mathf.Abs(a.z));
+                var ratio=new Vector3(size.x/a.x,size.y/a.y,size.z/a.z);float mean=(ratio.x+ratio.y+ratio.z)/3;
+                float error=Mathf.Abs(Mathf.Log(ratio.x/mean))+Mathf.Abs(Mathf.Log(ratio.y/mean))+Mathf.Abs(Mathf.Log(ratio.z/mean));
+                if(error<bestError-1e-4f){bestError=error;best=turn;bestExtent=a;}
+            }
+            var fit=new GameObject("Fit");fit.transform.SetParent(parent,false);fit.transform.localScale=new Vector3(size.x/bestExtent.x,size.y/bestExtent.y,size.z/bestExtent.z);
+            var go=new GameObject("Model "+asset);go.transform.SetParent(fit.transform,false);go.transform.localRotation=best;go.transform.localPosition=-(best*bounds.center);
+            go.AddComponent<MeshFilter>().sharedMesh=model.mesh;var renderer=go.AddComponent<MeshRenderer>();
+            if(tint==Color.white)renderer.sharedMaterial=model.material;
+            else{var mat=new Material(model.material){name=model.material.name+" tinted"};if(mat.HasProperty("_Color"))mat.SetColor("_Color",tint);owned.Add(mat);renderer.sharedMaterial=mat;}
+            renderer.shadowCastingMode=ShadowCastingMode.On;
+            return fit;
+        }
+    }
+}

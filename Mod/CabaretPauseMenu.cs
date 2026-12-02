@@ -67,6 +67,20 @@ namespace StarlightCabaret
                     .Sum(r => r.rect.height + 2f);
                 rect.anchoredPosition += Vector2.up * gap;
             }
+            // Stage staff get their desk here: the host's quest control, the operator's camera list.
+            string role = NativeCabaretClient.Active && NativeCabaretClient.QuestDefs != null ? (string)StageRoles.Mine?["role"]?["kind"] : null;
+            if (role == "host" || role == "operator")
+            {
+                var shown = buttons.Where(b => b.isActiveAndEnabled).OrderBy(b => ((RectTransform)b.transform).anchoredPosition.y).ToArray();
+                if (shown.Length > 0)
+                {
+                    var lowest = (RectTransform)shown[0].transform;
+                    var entry = UnityEngine.Object.Instantiate(shown[0], lowest.parent, false);
+                    entry.name = "Quest desk";
+                    SetAction(entry, role == "host" ? "Квест" : "Камера", () => QuestConsole.Open(role));
+                    ((RectTransform)entry.transform).anchoredPosition = lowest.anchoredPosition + Vector2.down * (lowest.rect.height + 2f);
+                }
+            }
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();
         }
 
@@ -103,7 +117,7 @@ namespace StarlightCabaret
         static bool HandlePopupBack()
         {
             var popup = MenuPagePopUp.instance;
-            if (!popup || (!popup.GetComponent<CabaretSkinPicker>() && !popup.GetComponent<CabaretRoster>())) return true;
+            if (!popup || (!popup.GetComponent<CabaretSkinPicker>() && !popup.GetComponent<CabaretRoster>() && !popup.GetComponent<QuestConsole>())) return true;
             if (CurrentPage(MenuManager.instance) == popup.GetComponent<MenuPage>() && SemiFunc.InputDown(InputKey.Back))
                 popup.ButtonEvent();
             return false;

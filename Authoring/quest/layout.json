@@ -487,6 +487,36 @@
    "slot": 1
   },
   {
+   "name": "floor_part",
+   "room": "bridge",
+   "center": [
+    220,
+    -0.025,
+    12.35
+   ],
+   "size": [
+    6,
+    0.05,
+    4.699999999999999
+   ],
+   "material": "flagstone"
+  },
+  {
+   "name": "floor_part",
+   "room": "bridge",
+   "center": [
+    220,
+    -0.025,
+    21.65
+   ],
+   "size": [
+    6,
+    0.05,
+    4.699999999999999
+   ],
+   "material": "flagstone"
+  },
+  {
    "name": "pit",
    "room": "bridge",
    "center": [
@@ -511,28 +541,82 @@
  ],
  "dressing": [
   {
-   "asset": "wardrobe",
+   "asset": "armoire",
    "room": "wardrobe",
    "position": [
-    157.4,
+    157.3,
     0,
-    -21.55
+    -21.45
    ],
    "yaw": 180,
    "height": 2.5,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
-   "asset": "wardrobe",
+   "asset": "armoire",
    "room": "wardrobe",
    "position": [
-    162.6,
+    162.7,
     0,
-    -21.55
+    -21.45
    ],
    "yaw": 180,
    "height": 2.5,
-   "width": null
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "persian_rug",
+   "room": "wardrobe",
+   "position": [
+    160,
+    0.005,
+    -25
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 4.6,
+   "hang": false
+  },
+  {
+   "asset": "coat_rack",
+   "room": "wardrobe",
+   "position": [
+    156.5,
+    0,
+    -28.4
+   ],
+   "yaw": 45,
+   "height": 1.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "grandfather_clock",
+   "room": "wardrobe",
+   "position": [
+    163.65,
+    0,
+    -24.6
+   ],
+   "yaw": -90,
+   "height": 2.3,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "steamer_trunk_stack",
+   "room": "wardrobe",
+   "position": [
+    163.4,
+    0,
+    -28.3
+   ],
+   "yaw": -135,
+   "height": 1.1,
+   "width": null,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -544,7 +628,34 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 2.4
+   "width": 2.4,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "wardrobe",
+   "position": [
+    157.5,
+    4,
+    -25
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "wardrobe",
+   "position": [
+    162.5,
+    4,
+    -25
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "button_pedestal",
@@ -556,7 +667,8 @@
    ],
    "yaw": -90,
    "height": 1.0,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "button_pedestal",
@@ -568,7 +680,8 @@
    ],
    "yaw": -90,
    "height": 1.0,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "button_pedestal",
@@ -580,7 +693,8 @@
    ],
    "yaw": -90,
    "height": 1.0,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "button_pedestal",
@@ -592,7 +706,8 @@
    ],
    "yaw": -90,
    "height": 1.0,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "button_pedestal",
@@ -604,7 +719,8 @@
    ],
    "yaw": -90,
    "height": 1.0,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "button_pedestal",
@@ -616,19 +732,47 @@
    ],
    "yaw": -90,
    "height": 1.0,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "telegraph_desk",
    "room": "telegraph",
    "position": [
-    175.8,
+    175.75,
     0,
-    -22.6
+    -22.5
    ],
    "yaw": 90,
-   "height": 1.25,
-   "width": null
+   "height": 1.3,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "mail_sacks",
+   "room": "telegraph",
+   "position": [
+    175.8,
+    0,
+    -28.3
+   ],
+   "yaw": 60,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "grandfather_clock",
+   "room": "telegraph",
+   "position": [
+    181.2,
+    0,
+    -21.3
+   ],
+   "yaw": 180,
+   "height": 2.3,
+   "width": null,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -640,7 +784,34 @@
    ],
    "yaw": 90,
    "height": null,
-   "width": 2.4
+   "width": 2.4,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "telegraph",
+   "position": [
+    177.4,
+    4,
+    -25
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "telegraph",
+   "position": [
+    182.6,
+    4,
+    -25
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "platform_scale",
@@ -652,7 +823,8 @@
    ],
    "yaw": 180,
    "height": 2.0,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -664,19 +836,99 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 2.2
+   "width": 2.2,
+   "hang": false
   },
   {
    "asset": "storage_shelf",
    "room": "scale",
    "position": [
-    196.5,
+    196.4,
     0,
-    -24.0
+    -23.4
    ],
    "yaw": 90,
    "height": 2.4,
-   "width": null
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "flour_sack",
+   "room": "scale",
+   "position": [
+    196.6,
+    0,
+    -25.6
+   ],
+   "yaw": 0,
+   "height": 0.85,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "flour_sack",
+   "room": "scale",
+   "position": [
+    197.1,
+    0,
+    -25.2
+   ],
+   "yaw": 30,
+   "height": 0.7,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "flour_sack",
+   "room": "scale",
+   "position": [
+    196.5,
+    0,
+    -24.9
+   ],
+   "yaw": 60,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "steamer_trunk_stack",
+   "room": "scale",
+   "position": [
+    203.4,
+    0,
+    -25.5
+   ],
+   "yaw": -90,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "scale",
+   "position": [
+    200,
+    4,
+    -23.5
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "scale",
+   "position": [
+    200,
+    4,
+    -27.0
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "notice_board",
@@ -688,31 +940,99 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 2.2
+   "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "chest",
+   "position": [
+    220,
+    4,
+    -30.5
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "chest",
+   "position": [
+    220,
+    4,
+    -25.0
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "chest",
+   "position": [
+    220,
+    4,
+    -19.5
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "storage_shelf",
    "room": "warehouse",
    "position": [
-    163.5,
+    163.6,
     0,
-    -1.5
+    -1.6
    ],
    "yaw": -90,
    "height": 2.6,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "storage_shelf",
    "room": "warehouse",
    "position": [
-    163.5,
+    163.6,
     0,
-    1.5
+    1.0
    ],
    "yaw": -90,
    "height": 2.6,
-   "width": null
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "mail_sacks",
+   "room": "warehouse",
+   "position": [
+    156.7,
+    0,
+    3.2
+   ],
+   "yaw": 20,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "warehouse",
+   "position": [
+    156.5,
+    0,
+    -3.4
+   ],
+   "yaw": 0,
+   "height": 0.9,
+   "width": null,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -724,7 +1044,21 @@
    ],
    "yaw": 90,
    "height": null,
-   "width": 2.2
+   "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "warehouse",
+   "position": [
+    160,
+    6,
+    0
+   ],
+   "yaw": 0,
+   "height": 1.6200000000000003,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "mail_bin",
@@ -736,7 +1070,8 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 1.0
+   "width": 1.0,
+   "hang": false
   },
   {
    "asset": "mail_bin",
@@ -748,7 +1083,8 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 1.0
+   "width": 1.0,
+   "hang": false
   },
   {
    "asset": "mail_bin",
@@ -760,7 +1096,8 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 1.0
+   "width": 1.0,
+   "hang": false
   },
   {
    "asset": "mail_bin",
@@ -772,7 +1109,8 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 1.0
+   "width": 1.0,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -784,7 +1122,73 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 3.0
+   "width": 3.0,
+   "hang": false
+  },
+  {
+   "asset": "mail_sacks",
+   "room": "mail",
+   "position": [
+    175.7,
+    0,
+    -0.2
+   ],
+   "yaw": 80,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "mail_sacks",
+   "room": "mail",
+   "position": [
+    184.3,
+    0,
+    0.6
+   ],
+   "yaw": -70,
+   "height": 0.75,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "grandfather_clock",
+   "room": "mail",
+   "position": [
+    184.65,
+    0,
+    -2.6
+   ],
+   "yaw": -90,
+   "height": 2.3,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "mail",
+   "position": [
+    177.4,
+    4,
+    0
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "mail",
+   "position": [
+    182.6,
+    4,
+    0
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "clock_face",
@@ -796,7 +1200,34 @@
    ],
    "yaw": 180,
    "height": null,
-   "width": 1.6
+   "width": 1.6,
+   "hang": false
+  },
+  {
+   "asset": "workbench",
+   "room": "workshop",
+   "position": [
+    203.45,
+    0,
+    -0.6
+   ],
+   "yaw": -90,
+   "height": 1.5,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "grandfather_clock",
+   "room": "workshop",
+   "position": [
+    196.35,
+    0,
+    2.6
+   ],
+   "yaw": 90,
+   "height": 2.3,
+   "width": null,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -808,7 +1239,34 @@
    ],
    "yaw": 90,
    "height": null,
-   "width": 2.4
+   "width": 2.4,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "workshop",
+   "position": [
+    200,
+    4,
+    1.5
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "workshop",
+   "position": [
+    200,
+    4,
+    -2.0
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "valve_stand",
@@ -820,7 +1278,8 @@
    ],
    "yaw": 0,
    "height": 1.25,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "valve_stand",
@@ -832,7 +1291,8 @@
    ],
    "yaw": 0,
    "height": 1.25,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "valve_stand",
@@ -844,7 +1304,8 @@
    ],
    "yaw": 0,
    "height": 1.25,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "valve_stand",
@@ -856,7 +1317,8 @@
    ],
    "yaw": 0,
    "height": 1.25,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "boiler_tank",
@@ -864,11 +1326,51 @@
    "position": [
     220,
     0,
-    3.0
+    3.05
    ],
    "yaw": 180,
-   "height": 2.8,
-   "width": null
+   "height": 2.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wall_gauge",
+   "room": "boiler",
+   "position": [
+    223.93,
+    1.9,
+    0
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 0.7,
+   "hang": false
+  },
+  {
+   "asset": "wall_gauge",
+   "room": "boiler",
+   "position": [
+    217.8,
+    2.0,
+    3.93
+   ],
+   "yaw": 180,
+   "height": null,
+   "width": 0.6,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "boiler",
+   "position": [
+    223.4,
+    0,
+    3.3
+   ],
+   "yaw": 0,
+   "height": 0.9,
+   "width": null,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -880,7 +1382,47 @@
    ],
    "yaw": 90,
    "height": null,
-   "width": 2.4
+   "width": 2.4,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "boiler",
+   "position": [
+    220,
+    4,
+    0
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "floor",
+   "position": [
+    160,
+    5,
+    16.0
+   ],
+   "yaw": 0,
+   "height": 1.1200000000000003,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "floor",
+   "position": [
+    160,
+    5,
+    21.5
+   ],
+   "yaw": 0,
+   "height": 1.1200000000000003,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "notice_board",
@@ -892,7 +1434,8 @@
    ],
    "yaw": 0,
    "height": null,
-   "width": 2.6
+   "width": 2.6,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -904,7 +1447,60 @@
    ],
    "yaw": 90,
    "height": null,
-   "width": 2.2
+   "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "persian_rug",
+   "room": "memory",
+   "position": [
+    180,
+    0.005,
+    16.4
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 4.2,
+   "hang": false
+  },
+  {
+   "asset": "grandfather_clock",
+   "room": "memory",
+   "position": [
+    183.65,
+    0,
+    14.4
+   ],
+   "yaw": -90,
+   "height": 2.3,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "memory",
+   "position": [
+    180,
+    4,
+    17.8
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "memory",
+   "position": [
+    180,
+    4,
+    14.6
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "mirror_stand",
@@ -916,7 +1512,8 @@
    ],
    "yaw": 90,
    "height": 1.9,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "mirror_stand",
@@ -928,7 +1525,8 @@
    ],
    "yaw": 90,
    "height": 1.9,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "mirror_stand",
@@ -940,7 +1538,8 @@
    ],
    "yaw": -90,
    "height": 1.9,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "mirror_stand",
@@ -952,7 +1551,8 @@
    ],
    "yaw": -90,
    "height": 1.9,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "mirror_stand",
@@ -964,7 +1564,8 @@
    ],
    "yaw": 90,
    "height": 1.9,
-   "width": null
+   "width": null,
+   "hang": false
   },
   {
    "asset": "notice_board",
@@ -976,7 +1577,34 @@
    ],
    "yaw": 0,
    "height": null,
-   "width": 2.4
+   "width": 2.4,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "mirrors",
+   "position": [
+    200,
+    4,
+    14.5
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "mirrors",
+   "position": [
+    200,
+    4,
+    19.5
+   ],
+   "yaw": 0,
+   "height": 0.9200000000000002,
+   "width": null,
+   "hang": true
   },
   {
    "asset": "notice_board",
@@ -988,7 +1616,47 @@
    ],
    "yaw": 90,
    "height": null,
-   "width": 2.2
+   "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "bridge",
+   "position": [
+    220,
+    5,
+    12.3
+   ],
+   "yaw": 0,
+   "height": 1.0199999999999998,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "bridge",
+   "position": [
+    220,
+    5,
+    17
+   ],
+   "yaw": 0,
+   "height": 1.0199999999999998,
+   "width": null,
+   "hang": true
+  },
+  {
+   "asset": "pendant_lamp",
+   "room": "bridge",
+   "position": [
+    220,
+    5,
+    21.6
+   ],
+   "yaw": 0,
+   "height": 1.0199999999999998,
+   "width": null,
+   "hang": true
   }
  ],
  "lights": [
@@ -1122,10 +1790,10 @@
    "room": "warehouse",
    "position": [
     160,
-    5.2,
+    4.6,
     0
    ],
-   "power": 1.5,
+   "power": 1.6,
    "color": [
     1.0,
     0.78,
@@ -1135,11 +1803,11 @@
   {
    "room": "warehouse",
    "position": [
-    160,
-    2.6,
-    -3.0
+    157.5,
+    2.4,
+    -3.4
    ],
-   "power": 0.6,
+   "power": 0.5,
    "color": [
     1.0,
     0.78,
@@ -1220,7 +1888,7 @@
    "room": "floor",
    "position": [
     160,
-    4.3,
+    4.1,
     16.0
    ],
    "power": 1.2,
@@ -1234,7 +1902,7 @@
    "room": "floor",
    "position": [
     160,
-    4.3,
+    4.1,
     21.5
    ],
    "power": 1.0,
