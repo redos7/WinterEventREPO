@@ -276,6 +276,10 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       }
       map_hash = data.at("map").at("sha256");
       game->custom_props[std::string("native_map_sha256")] = map_hash;
+      // Static prop descriptions (kind, shape, mass) for clients that draw them.
+      if (data.contains("prop_defs") && !data.at("prop_defs").empty())
+        game->custom_props[std::string("native_prop_defs")] =
+            data.at("prop_defs").dump();
       ready = true;
       initializing = false;
       set_visible(wantOpen);

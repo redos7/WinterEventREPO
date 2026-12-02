@@ -38,7 +38,7 @@ namespace StarlightCabaret
             closest=default;float distance=movement.magnitude;if(distance<.00001f)return false;var direction=movement/distance;
             int count=Physics.CapsuleCastNonAlloc(center+Vector3.up*half,center-Vector3.up*half,.29f,direction,hits,distance+.015f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             float best=float.PositiveInfinity;
-            for(int i=0;i<count;i++)if(!Own(hits[i].collider)&&Vector3.Dot(hits[i].normal,direction)<-.0001f&&hits[i].distance<best){best=hits[i].distance;closest=hits[i];}
+            for(int i=0;i<count;i++)if(!Own(hits[i].collider)&&!NativeProps.Yields(hits[i].collider,hits[i].normal)&&Vector3.Dot(hits[i].normal,direction)<-.0001f&&hits[i].distance<best){best=hits[i].distance;closest=hits[i];}
             return best<float.PositiveInfinity;
         }
         void Step(Sample s)

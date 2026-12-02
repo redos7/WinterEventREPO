@@ -52,7 +52,7 @@ namespace StarlightCabaret
         ulong epoch,serverTick,lastFullTick;
         float received,nextInput,deadline;
         uint inputSequence;
-        bool predictionSupported,cameraPoseSupported,crouchToggle,predictionFrozen;
+        bool predictionSupported,cameraPoseSupported,propsSupported,crouchToggle,predictionFrozen;
         // Input is unreliable: a press rides three consecutive packets and the
         // server acts on the flag's rising edge only.
         int jumpPackets;
@@ -152,6 +152,8 @@ namespace StarlightCabaret
                 var command=new JObject{{"seq",inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",jumpPackets>0}};
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
                 if(StageRoles.Supported){command["vertical"]=vertical;float pitch=Camera.main?Mathf.DeltaAngle(0,Camera.main.transform.eulerAngles.x):0;command["pitch"]=Mathf.Clamp(pitch,-90,90);command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
+                // While holding a prop the stock grabber decides where it is pulled and how it is turned; the server bounds both.
+                if(propsSupported&&NativeProps.Aim(out var pull,out var turn)){command["pull"]=new JArray(pull.x,pull.y,pull.z);command["turn"]=new JArray(turn.x,turn.y,turn.z,turn.w);}
                 Send(new JObject{{"op","input"},{"input",command}});if(jumpPackets>0)jumpPackets--;
             }
             NativeExpressionSync.Tick();
@@ -205,6 +207,7 @@ namespace StarlightCabaret
         internal static void ResetRolePrediction(){Instance?.prediction.Reset();}
         internal static JObject World=>Active?Instance.state:null;
         internal static void RoleAction(string action){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action}}}});}
+        internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
         internal static void Drink(string action,int drink){if(Drinks?.Count==30)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"drink",drink}}}});}
         internal static void Costume(int preset){if(Active)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","costume"},{"preset",preset}}}});}
@@ -306,6 +309,8 @@ namespace StarlightCabaret
             cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
             var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported}};
             if(cameraPoseSupported)hello["camera_pose"]=true;
+            propsSupported=p["native_props"] is bool props&&props;
+            if(propsSupported)hello["props"]=true;
             Send(hello);
         }
         public void OnEvent(EventData data)
@@ -313,6 +318,7 @@ namespace StarlightCabaret
             if(data.Sender!=0)return;
             if((data.Code==183||data.Code==185)&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
             if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
+            if(data.Code==188){if(active&&data.CustomData is byte[] props)NativeProps.Observe(props,epoch);return;}
             if(!(data.CustomData is string text)||text.Length>65536)return;
             if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];}catch{}return;}
             if(data.Code==186&&active&&prediction.StockMotor){
