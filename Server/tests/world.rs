@@ -210,7 +210,8 @@ fn expression_state_is_bounded_owned_and_visible_to_late_joiners() {
 fn shared_drinks_have_exclusive_owner_and_visible_sips() {
     use red_native_world::world::Action;
     let mut m=map();
-    for i in 0..3 {m.arrivals[i]=[m.drinks[0][0]+i as f32*0.3,m.drinks[0][1]+1.,m.drinks[0][2]];}
+    // Distinct, non-overlapping capsules, all within reach of the same drink.
+    for i in 0..3 {m.arrivals[i]=[m.drinks[0][0]+i as f32*0.8,m.drinks[0][1]+1.,m.drinks[0][2]];}
     let mut r=Room::new("drinks".into(),Arc::new(m),1).unwrap();r.open=true;
     r.join(1,"first".into()).unwrap();r.join(2,"second".into()).unwrap();
     r.action(1,Action::DrinkTake{drink:0}).unwrap();

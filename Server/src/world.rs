@@ -363,8 +363,21 @@ impl Room {
         if name.len() > 192 || name.chars().count() > 64 || name.chars().any(char::is_control) {
             return Err("invalid_name".into());
         }
+        // An arrival reservation is not occupancy: guests may walk onto any anchor.
+        // Keep the entire vertical drop clear of other player capsules (2 * 0.3m
+        // radius plus 0.1m clearance), including crouched/seated players. Joining
+        // must never resolve an overlap by pushing an existing player away.
+        let clear = |slot: usize| {
+            let pos = self.map.point(self.map.arrivals[slot]);
+            self.players.values().all(|p| {
+                let delta = self.physics.bodies[p.body].translation() - pos;
+                delta.x * delta.x + delta.z * delta.z >= 0.7 * 0.7
+            })
+        };
         let slot = (0..HUMAN_LIMIT)
-            .find(|i| self.players.values().all(|p| p.arrival != *i))
+            .find(|i| self.players.values().all(|p| p.arrival != *i) && clear(*i))
+            // A previously assigned anchor is usable once its guest has moved.
+            .or_else(|| (0..HUMAN_LIMIT).find(|i| clear(*i)))
             .ok_or("no_spawn")?;
         let pos = self.map.point(self.map.arrivals[slot]) + Vector::Y * 0.4;
         let (body, collider) = self.physics.insert(
@@ -892,5 +905,56 @@ mod posture_regression {
         r.step();
         for seq in 33..63 {r.input(1,Input{seq,direction:[1.,0.],crouch:true,..Default::default()}).unwrap();r.step();}
         assert!(r.snapshot()["players"][0]["velocity"][0].as_f64().unwrap() <= 1.01);
+    }
+}
+
+#[cfg(test)]
+mod late_join_regression {
+    use super::*;
+    fn room() -> Room {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("late-join".into(), map, 1).unwrap();
+        r.open = true;
+        r
+    }
+    fn move_to_arrival(r: &mut Room, actor: i32, slot: usize) {
+        let pos = r.map.point(r.map.arrivals[slot]) + Vector::Y * 0.3;
+        let body = &mut r.physics.bodies[r.players[&actor].body];
+        body.set_translation(pos, true);
+        body.set_linvel(Vector::ZERO, true);
+    }
+    #[test]
+    fn late_join_does_not_push_incumbent_at_unused_arrival() {
+        let mut r = room();
+        r.join(1, "incumbent".into()).unwrap();
+        move_to_arrival(&mut r, 1, 1);
+        for _ in 0..90 { r.step(); }
+        let before = r.physics.bodies[r.players[&1].body].translation();
+        r.join(2, "late".into()).unwrap();
+        for _ in 0..180 {
+            r.step();
+            let delta = r.physics.bodies[r.players[&1].body].translation() - before;
+            assert!(delta.length() < 0.02, "late join displaced incumbent by {delta:?}");
+        }
+    }
+    #[test]
+    fn can_reuse_clear_reserved_arrival_when_unused_anchor_is_occupied() {
+        let mut r = room();
+        for actor in 1..HUMAN_LIMIT as i32 { r.join(actor, "human".into()).unwrap(); }
+        move_to_arrival(&mut r, 1, HUMAN_LIMIT - 1);
+        r.join(HUMAN_LIMIT as i32, "late".into()).unwrap();
+        assert_eq!(r.players[&(HUMAN_LIMIT as i32)].arrival, 0);
+    }
+    #[test]
+    fn no_clear_arrival_rejects_join_without_moving_existing_players() {
+        let mut r = room();
+        r.join(1, "incumbent".into()).unwrap();
+        // Collapse the fixture's spawn anchors to model every anchor being blocked.
+        let anchor = r.map.arrivals[0];
+        Arc::make_mut(&mut r.map).arrivals.fill(anchor);
+        let before = r.physics.bodies[r.players[&1].body].translation();
+        assert!(r.join(2, "late".into()).is_err());
+        assert_eq!(r.len(), 1);
+        assert_eq!(r.physics.bodies[r.players[&1].body].translation(), before);
     }
 }
