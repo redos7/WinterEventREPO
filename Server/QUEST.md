@@ -1,6 +1,6 @@
 # Quest evening
 
-Status: 2.10.0 (backend, client, twelve rooms).
+Status: 2.12.0 (backend, client, twenty rooms and the night run).
 
 An evening the host runs by hand: guests are dealt into teams, teams are sent
 one at a time into sealed puzzle rooms, every solved room moves the estate
@@ -11,7 +11,7 @@ sends button presses and ordinary movement.
 ## The wing
 
 The rooms stand in a separate block far east of the estate (`quest.bounds`,
-map-local `[150,-45,245,25]`). There is no door: a player gets in and out only
+map-local `[150,-85,245,25]`: three rows of rooms). There is no door: a player gets in and out only
 by server teleport, and each player carries `wing: Option<room>` which selects
 the bounds they are clamped to and where a fall respawns them. `warp` in the
 snapshot counts teleports so that a client can drop its movement prediction
@@ -70,6 +70,22 @@ back when a run starts) and `puzzle`:
 | `memory` | all pairs are found; two open drawers that differ close again and count a mistake |
 | `mirrors` | the beam reaches the receiver while the floor plates are stood on; each press turns that mirror and the next one a quarter |
 | `gather` | every member stands in the goal zone; a player or plank that falls below `fall_below` is put back |
+| `pipes` | water entering the wall on the left reaches the outlet on the right and holds for a second; a press turns one section a quarter (straight, elbow and tee sections; the drawn layout always has a way through) |
+| `order` | the drawn recipe is laid on the counter one ingredient at a time, in order; a wrong ingredient counts a mistake and puts every prop of the room back |
+| `plates` | the lever is pulled while exactly the drawn number of members stands on every plate (the counts leave one member free for the lever) |
+| `sort` with `secret` | as `sort`, but clients only write the catalogue out for a member standing on the gallery |
+| `toss` | a ball comes to rest in each tub of the drawn order; a ball in the wrong tub clears the count, a member who steps over the line is sent back, a ball lying on the field comes home |
+| `relay` | the frame carrying the called sign is pressed while it is called, `length` times running; the called sign changes every `window` seconds, a missed window or a wrong frame clears the run |
+| `cellar` | the marks whose signs are on the board are pressed in order; clients only draw a mark near the room's one `lantern` prop |
+| `simon` | the tune the bells play is rung back; it grows by a note for `rounds` rounds, a wrong bell replays the same tune, nobody rings while the bells play |
+| `voyage` | the team, seated on the express for one lap, presses the signs hanging over the line in the order it passes them, before the train is home again |
+
+The night run is not a room of the wing. Starting it needs the train parked at
+home (`train_away`) and berths for the whole team (`train_full`); the server
+seats the team and sends the train round the long way. Riders keep
+`wing: null`; their presses are matched to the room through their team, need a
+berth (`not_aboard`), and nobody can change the train's direction until the
+run ends (`voyage_running`). It ends unsolved when the train stops at home.
 
 Answers are drawn per run. They are part of the public room state
 (`quest.rooms[i].state`) because the puzzles are about cooperation, not
@@ -91,11 +107,14 @@ memory only: a backend restart ends the evening and returns nobody to a room.
 
 ## Checks
 
-`tests/quest.rs`: sixteen tests that play every room on foot (walking,
+`tests/quest.rs`: twenty-five tests that play every room on foot (walking,
 carrying, pressing) through the public action interface, including a failed
 attempt for each rule that sends a player back. The client side is checked in
 the real game by a private scenario: the host's desk through the Esc menu, a
-guest walking a code in, the operator's jump and follow, the train.
+guest walking a code in, the operator's jump and follow, the train, then each
+room of the second set entered and acted in (a pipe turned, a plate stood on,
+the called frame pressed, the first round of bells rung back) and the night
+run ridden and solved.
 
 ## Authoring
 

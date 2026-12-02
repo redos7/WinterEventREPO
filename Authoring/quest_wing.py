@@ -307,7 +307,7 @@ solids.append(dict(name='pipe_board', room='greenhouse', center=[c[0], 0.75 + (R
                    size=[COLS * TILE + 0.5, ROWS * TILE + 0.5, 0.06], material='stone_dark'))
 place('stone_fountain', 'greenhouse', [c[0] + 3.7, 0, c[2] + 2.5], -90, height=1.6, solid=(1.4, 1.4))
 place('potting_bench', 'greenhouse', [c[0] - 4.45, 0, c[2] + 0.4], 90, height=1.3, solid=(1.8, 0.8))
-for x, z, k in ((-4.3, -3.3, 2.1), (4.3, -3.3, 2.3), (-4.3, 3.2, 1.9), (2.6, -3.4, 1.6)):
+for x, z, k in ((-4.3, -3.3, 2.1), (4.3, -3.3, 2.3), (-4.3, 3.2, 1.9), (2.6, -3.4, 1.6), (-2.7, 3.3, 1.5), (-4.4, -1.5, 1.4), (4.4, 0.6, 1.7), (-2.4, -3.5, 1.3)):
     place('potted_palm', 'greenhouse', [c[0] + x, 0, c[2] + z], 40 * x, height=k, solid=(0.6, 0.6))
 place('notice_board', 'greenhouse', [c[0] + 4.93, 1.35, c[2] - 1.2], -90, width=2.4)
 lamp('greenhouse', [c[0] - 2.5, 3.7, c[2] - 0.4], 1.0, (0.86, 1.0, 0.82)); lamp('greenhouse', [c[0] + 2.5, 3.7, c[2] - 0.4], 1.0, (0.86, 1.0, 0.82))
@@ -325,6 +325,9 @@ place('kitchen_table', 'kitchen', [c[0] - 3.4, 0, c[2] + 0.4], 90, height=1.0, s
 place('storage_shelf', 'kitchen', [c[0] + 3.6, 0, c[2] + 1.4], -90, height=2.4, solid=(1.9, 0.7))
 place('oak_keg', 'kitchen', [c[0] + 3.4, 0, c[2] + 3.3], 0, height=0.9, solid=(0.6, 0.6))
 place('flour_sack', 'kitchen', [c[0] - 3.4, 0, c[2] + 3.3], 20, height=0.85, solid=(0.5, 0.5))
+place('wooden_crate', 'kitchen', [c[0] + 3.4, 0, c[2] - 3.3], 12, height=0.7, solid=(0.7, 0.7))
+place('wooden_crate', 'kitchen', [c[0] + 3.45, 0.7, c[2] - 3.35], -20, height=0.5)
+place('oak_keg', 'kitchen', [c[0] + 2.5, 0, c[2] - 3.45], 0, height=0.8, solid=(0.55, 0.55))
 place('notice_board', 'kitchen', [c[0] - 3.93, 1.35, c[2] - 2.0], 90, width=2.4)
 lamp('kitchen', [c[0], 3.3, c[2] + 1.0], 1.1, (1.0, 0.72, 0.45)); lamp('kitchen', [c[0], 3.3, c[2] - 2.2], 0.8)
 # One player has to lift each of these: the stock hold carries about 2.6 kg at most, and comfortably half of that.
@@ -332,7 +335,7 @@ FOOD = [('food_cheese', dict(type='cylinder', half_height=0.08, radius=0.2), 0.8
         ('food_pumpkin', dict(type='cylinder', half_height=0.15, radius=0.2), 1.0), ('food_fish', dict(type='box', size=[0.5, 0.08, 0.22]), 0.6),
         ('food_flour', dict(type='box', size=[0.3, 0.4, 0.25]), 1.0)]
 food = [prop(kind, shape, mass, [c[0] + x, (shape.get('half_height') or shape['size'][1] / 2), c[2] + z])
-        for (kind, shape, mass), (x, z) in zip(FOOD, ((-2.6, -3.2), (-1.0, -3.3), (0.8, -3.2), (2.5, -3.3), (3.2, -1.2)))]
+        for (kind, shape, mass), (x, z) in zip(FOOD, ((-2.6, -3.2), (-1.0, -3.3), (0.6, -3.2), (1.6, -3.3), (3.2, -1.2)))]
 room('kitchen', 'Кухня', c, [W, H, D], [c[0] - 3.9, 2.05, c[2] - 2.0, 90], row(c[0], c[2] - 1.4), 300, 150,
      'Рецепт на доске. Кладите продукты на стол у плиты строго по порядку и отпускайте. Не тот продукт — блюдо испорчено, всё вернётся на место.',
      dict(type='order', zone=zone(c[0], c[2] + 1.8, 1.8, 0.9, 0.5, 1.5), kinds=[f[0] for f in FOOD], length=4), food)
@@ -347,6 +350,9 @@ for i, x in enumerate((-3.0, 0.0, 3.0)):
 place('lever_stand', 'plates', [c[0], 0, c[2] + 3.3], 180, height=1.35, solid=(0.6, 0.6))
 place('platform_scale', 'plates', [c[0] + 4.1, 0, c[2] + 3.2], -135, height=2.0, solid=(0.9, 0.9))
 place('steamer_trunk_stack', 'plates', [c[0] - 4.2, 0, c[2] + 3.2], 135, height=1.1, solid=(0.9, 0.9))
+for x in (-1.1, -0.75, 0.8):
+    place('brass_weight', 'plates', [c[0] + x, 0, c[2] + 3.45], 30 * x, height=0.34 + 0.1 * abs(x))
+place('wall_gauge', 'plates', [c[0], 2.25, c[2] + 3.93], 180, width=0.7)
 place('notice_board', 'plates', [c[0] - 4.93, 1.35, c[2] + 0.6], 90, width=2.4)
 lamp('plates', [c[0] - 2.6, 3.3, c[2]], 0.9); lamp('plates', [c[0] + 2.6, 3.3, c[2]], 0.9)
 room('plates', 'Противовес', c, [W, H, D], [c[0] - 4.9, 2.05, c[2] + 0.6, 90], row(c[0], c[2] - 2.8), 240, 120,
@@ -387,9 +393,9 @@ tubs = []
 for i, (x, dz) in enumerate(((-2.4, 4.3), (0.0, 5.1), (2.4, 4.3), (-1.3, 6.0), (1.3, 6.0))):
     tx, tz = c[0] + x, LINE + dz
     # An open tub: four low walls and the floor, so a ball that lands in it stays.
-    for sx, sz, w, d in ((-0.42, 0, 0.06, 0.9), (0.42, 0, 0.06, 0.9), (0, -0.42, 0.9, 0.06), (0, 0.42, 0.9, 0.06)):
-        box([tx + sx, 0.3, tz + sz], [w, 0.6, d])
-    place('open_barrel', 'range', [tx, 0, tz], 30 * i, height=0.62)
+    for sx, sz, w, d in ((-0.42, 0, 0.06, 0.9), (0.42, 0, 0.06, 0.9), (0, -0.42, 0.78, 0.06), (0, 0.42, 0.78, 0.06)):
+        solid('tub', [tx + sx, 0.3, tz + sz], [w, 0.6, d], 'cabinet' if i % 2 else 'oak_beam', 'range')
+    solids.append(dict(name='tub_band', room='range', center=[tx, 0.56, tz], size=[0.94, 0.05, 0.94], material='trim_iron', hollow=0.80))
     tubs.append(zone(tx, tz, 0.78, 0.78, 0.0, 0.62))
 place('archery_target', 'range', [c[0] - 2.2, 0, z0 + D - 0.6], 180, height=1.7, solid=(1.0, 0.6))
 place('archery_target', 'range', [c[0] + 2.2, 0, z0 + D - 0.6], 180, height=1.7, solid=(1.0, 0.6))
@@ -409,8 +415,11 @@ frames = []
 for x, z, yaw in ((4.93, -1.6, -90), (4.93, 1.6, -90), (1.7, 3.93, 180), (3.4, 3.93, 180), (1.7, -3.93, 0), (3.4, -3.93, 0)):
     place('gilded_frame', 'photolab', [c[0] + x, 1.15, c[2] + z], yaw, width=0.9)
     frames.append([c[0] + x * 0.985, 1.5, c[2] + z * 0.985])
-place('tray_table', 'photolab', [c[0] - 4.3, 0, c[2] + 2.2], 90, height=1.0, solid=(1.8, 0.8))
+solid('bench', [c[0] - 4.45, 0.45, c[2] + 2.2], [0.8, 0.9, 1.8], 'cabinet', 'photolab')
+place('tray_table', 'photolab', [c[0] - 4.45, 0.9, c[2] + 2.2], 90, width=1.5)
 place('photo_enlarger', 'photolab', [c[0] - 4.3, 0, c[2] - 2.6], 90, height=1.5, solid=(0.8, 0.8))
+place('storage_shelf', 'photolab', [c[0] - 2.6, 0, c[2] + 3.6], 180, height=2.2, solid=(1.7, 0.6))
+place('workbench', 'photolab', [c[0] - 2.4, 0, c[2] - 3.5], 0, height=1.0, solid=(1.8, 0.8))
 place('notice_board', 'photolab', [c[0] - 4.93, 1.35, c[2] - 0.4], 90, width=2.4)
 lamp('photolab', [c[0] - 2.6, 3.3, c[2]], 0.8, (1.0, 0.3, 0.22)); lamp('photolab', [c[0] + 2.6, 3.3, c[2]], 0.8, (1.0, 0.3, 0.22))
 room('photolab', 'Фотолаборатория', c, [W, H, D], [c[0] - 4.9, 2.05, c[2] - 0.4, 90],
@@ -443,6 +452,9 @@ bells = []
 for x, z, yaw in ((-3.7, -0.6, 90), (-2.3, 3.0, 150), (0.0, 3.9, 180), (2.3, 3.0, -150), (3.7, -0.6, -90)):
     place('bell_frame', 'belfry', [c[0] + x, 0, c[2] + z], yaw, height=2.1, solid=(1.0, 0.8))
     bells.append([c[0] + x * 0.86, 1.2, c[2] + z * 0.86])
+place('wooden_crate', 'belfry', [c[0] - 4.3, 0, c[2] - 4.2], 25, height=0.7, solid=(0.7, 0.7))
+place('oak_keg', 'belfry', [c[0] + 4.3, 0, c[2] - 4.2], 0, height=0.9, solid=(0.6, 0.6))
+place('persian_rug', 'belfry', [c[0], 0.005, c[2] + 0.4], 0, width=4.2)
 place('notice_board', 'belfry', [c[0], 1.35, c[2] - D / 2 + 0.07], 0, width=2.4)
 lamp('belfry', [c[0], 5.0, c[2] + 1.5], 1.3, (0.9, 0.93, 1.0)); lamp('belfry', [c[0], 5.0, c[2] - 2.6], 0.9, (0.9, 0.93, 1.0))
 room('belfry', 'Звонница', c, [W, H, D], [c[0], 2.05, c[2] - D / 2 + 0.1, 0], row(c[0], c[2] - 3.2), 420, 210,
