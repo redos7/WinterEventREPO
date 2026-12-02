@@ -3,14 +3,20 @@ using System.Linq;
 using UnityEngine;
 namespace StarlightCabaret {
  internal sealed class StageProps:IDisposable {
-  readonly StagePropModels models=new StagePropModels();readonly Transform root,mic;readonly GameObject stand;readonly Material brass,cableMat;readonly LineRenderer wire;
+  readonly StagePropModels models=new StagePropModels();readonly Transform root,mic,booth;readonly Light boothKey,boothWash;readonly GameObject stand;readonly Material brass,cableMat;readonly LineRenderer wire;
   readonly Vector3[] rope=new Vector3[49],previous=new Vector3[49];int lastOwner=-1;float nextRope;
+  static readonly Vector3 BoothHome=new Vector3(-2.2f,.47f,4.85f);
+  Light Lamp(string name,Vector3 local,Color colour,float power,float range){var g=new GameObject(name);g.transform.SetParent(booth,false);g.transform.localPosition=local;var l=g.AddComponent<Light>();l.type=LightType.Point;l.color=colour;l.intensity=power;l.range=range;l.shadows=LightShadows.None;return l;}
   Transform Mount(string name,Vector3 pos){var g=new GameObject(name);g.transform.SetParent(root,false);g.transform.localPosition=pos;return g.transform;}
   GameObject Metal(string name,PrimitiveType type,Vector3 pos,Vector3 size,Transform parent){var g=GameObject.CreatePrimitive(type);g.name=name;UnityEngine.Object.Destroy(g.GetComponent<Collider>());g.transform.SetParent(parent,false);g.transform.localPosition=pos;g.transform.localScale=size;g.GetComponent<Renderer>().sharedMaterial=brass;return g;}
   internal StageProps(Transform root){this.root=root;
    var old=root.GetComponentsInChildren<Transform>(true).First(t=>t.name=="Cabaret ribbon microphone");old.GetComponent<MeshFilter>().sharedMesh=null;
    brass=new Material(WardrobeModels.LitShader()){color=new Color(.48f,.31f,.12f)};brass.SetFloat("_Metallic",.7f);brass.SetFloat("_Glossiness",.6f);
-   var booth=Mount("DJ booth",new Vector3(-4.4f,0,3.85f));models.Create(0,booth);
+   // The booth stands on the stage, audience's left of the microphone; on the Event Server it stands where the
+   // server puts the DJ (Frame), so the two can never disagree, whatever build the backend is.
+   booth=Mount("DJ booth",BoothHome);models.Create(0,booth);
+   boothKey=Lamp("DJ booth key light",new Vector3(0,2.15f,.75f),new Color(1f,.86f,.66f),1.5f,2.9f);
+   boothWash=Lamp("DJ booth wash",new Vector3(0,.5f,-1.0f),new Color(1f,.36f,.58f),1.0f,2.6f);
    for(int side=-1;side<=1;side+=2){var speaker=Mount("Cabaret loudspeaker",new Vector3(side*3.8f,0,4.5f));models.Create(2,speaker);}
    var baseMount=Mount("Portable microphone dock",new Vector3(0,.476f,4.95f));stand=baseMount.gameObject;
    Metal("Microphone stand base",PrimitiveType.Cylinder,Vector3.up*.025f,new Vector3(.32f,.025f,.32f),baseMount);
@@ -18,7 +24,16 @@ namespace StarlightCabaret {
    mic=Mount("Host handheld microphone",new Vector3(0,1.70f,4.95f));models.Create(1,mic);mic.localRotation=Quaternion.Euler(12,180,0);
    var cable=Mount("Microphone trailing cable",Vector3.zero);wire=cable.gameObject.AddComponent<LineRenderer>();cableMat=new Material(Shader.Find("Sprites/Default")){color=new Color(.035f,.028f,.032f)};wire.sharedMaterial=cableMat;wire.startWidth=wire.endWidth=.012f;wire.positionCount=rope.Length;wire.useWorldSpace=true;wire.numCornerVertices=2;wire.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
   }
-  internal void Frame(){int owner=(int?)NativeCabaretClient.World?["stage_roles"]?["microphone"]??0;var p=StageRoles.Player(owner);bool held=owner>0&&p!=null;
+  internal void Frame(){
+   // Booth: behind it the DJ, 0.85 m body centre above the floor it stands on and a metre back from the desk's middle.
+   var stage=NativeCabaretClient.World?["stage_roles"];var spot=stage?["dj_position"] as Newtonsoft.Json.Linq.JArray;
+   var home=spot!=null&&spot.Count==3?new Vector3((float)spot[0],(float)spot[1],(float)spot[2])-root.position+new Vector3(0,-.85f,-1.0f):BoothHome;
+   if((booth.localPosition-home).sqrMagnitude>1e-6f)booth.localPosition=home;
+   // The wash breathes while someone is playing; an empty booth keeps a low glow.
+   bool playing=NativeCabaretClient.World?["players"]?.Any(p=>(bool?)p["role"]?["at_desk"]==true)==true;float t=Time.time;
+   boothWash.intensity=playing?1.25f+.55f*Mathf.Sin(t*2.1f):.55f;boothWash.color=playing?Color.Lerp(new Color(1f,.30f,.55f),new Color(.35f,.75f,1f),.5f+.5f*Mathf.Sin(t*.37f)):new Color(1f,.42f,.5f);
+   boothKey.intensity=playing?1.7f:1.15f;
+   int owner=(int?)NativeCabaretClient.World?["stage_roles"]?["microphone"]??0;var p=StageRoles.Player(owner);bool held=owner>0&&p!=null;
    if(held){bool mine=owner==CabaretNetwork.Actor;var mount=mine?(Camera.main?Camera.main.transform:null):NativeCabaretClient.FindGuest(owner);if(mount){mic.position=mount.TransformPoint(mine?new Vector3(.22f,-.24f,.40f):new Vector3(.22f,1.10f,.32f));mic.rotation=mount.rotation*Quaternion.Euler(-20,180,0);}}
    else{mic.localPosition=new Vector3(0,1.70f,4.95f);mic.localRotation=Quaternion.Euler(12,180,0);}
    mic.gameObject.SetActive(!held||(bool?)p?["role"]?["hidden"]!=true);

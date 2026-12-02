@@ -1,12 +1,16 @@
 {
-  "source_sha256": "3ed31c6ad272c024aa6b99ea195318d1b4e8e7756acdca9863489066b283aa0b",
-  "runtime_sha256": "d38bda746c377c055b7b156528e8b84216b2f3f892eb074d18f66f2d8bf6a84e",
-  "source_triangles": 1917756,
-  "runtime_triangles": 12000,
-  "height": 1.05,
+  "source": "Meshy text-to-3d (meshy-t2.5, smart topology), rebuilt by Authoring/dj_booth/build.py",
+  "source_sha256": "6caf5c52190e2dfb706e5f59d8511e0e9e380e883f0ffd8556ea972bda82baac",
+  "runtime_sha256": "bca28df57d452cf95691230c0259ff01e7ed7985a1fc05ad0b31c6517e2be7cf",
+  "runtime_triangles": 13023,
+  "height": 1.34,
+  "size": [
+    1.81,
+    1.34,
+    1.13
+  ],
   "texture_size": [
     1024,
     1024
-  ],
-  "boundary_edges": 0
+  ]
 }
