@@ -17,7 +17,7 @@ import json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WALL = 0.3
-BOUNDS = [150, -45, 245, 25]
+BOUNDS = [150, -85, 245, 25]
 colliders, rooms, props, shells, solids, dressing, lights = [], [], [], [], [], [], []
 
 
@@ -70,7 +70,7 @@ def lamp(room, position, power=1.0, color=(1.0, 0.78, 0.52), fitting=True):
 
 
 # Rooms built around two roles (reader and presser, guide and walker, more valves than hands).
-MIN_TEAM = {'telegraph': 2, 'floor': 2, 'boiler': 2}
+MIN_TEAM = {'telegraph': 2, 'floor': 2, 'boiler': 2, 'plates': 2, 'library': 2, 'photolab': 2}
 
 
 def room(id, title, c, size, board, spawns, limit, hint_after, hint, puzzle, room_props=()):
@@ -294,6 +294,165 @@ lamp('bridge', [c[0], 4.2, z0 + 2.3], 1.0); lamp('bridge', [c[0], 4.2, c[2]], 0.
 room('bridge', 'Мост', c, [W, H, D], [c[0] - 2.9, 2.05, z0 + 2.3, 90], row(c[0], z0 + 1.0, step=1.3), 420, 210,
      'Доски ложатся в пазы по краям провала и держат человека. Донесите, уложите вдоль и переходите — на той стороне должны оказаться все.',
      dict(type='gather', goal=zone(c[0], z0 + 11.6, W - 0.4, 4.0, 0.0, 2.4), fall_below=-1.0), planks)
+
+
+# ===================== second set: two more rows south of the first =====================
+
+# 13. Greenhouse: a wall of pipes ---------------------------------------------
+c = [160, 0, -52]; W, H, D = 10, 4.5, 8
+shell('greenhouse', c, W, H, D, dict(floor='flagstone', wall='brick_white', trim='iron'))
+COLS, ROWS, TILE = 6, 4, 0.6
+tiles = [[c[0] - (COLS - 1) * TILE / 2 + col * TILE, 0.75 + r * TILE, c[2] + D / 2 - 0.12] for r in range(ROWS) for col in range(COLS)]
+solids.append(dict(name='pipe_board', room='greenhouse', center=[c[0], 0.75 + (ROWS - 1) * TILE / 2, c[2] + D / 2 - 0.04],
+                   size=[COLS * TILE + 0.5, ROWS * TILE + 0.5, 0.06], material='stone_dark'))
+place('stone_fountain', 'greenhouse', [c[0] + 3.7, 0, c[2] + 2.5], -90, height=1.6, solid=(1.4, 1.4))
+place('potting_bench', 'greenhouse', [c[0] - 4.45, 0, c[2] + 0.4], 90, height=1.3, solid=(1.8, 0.8))
+for x, z, k in ((-4.3, -3.3, 2.1), (4.3, -3.3, 2.3), (-4.3, 3.2, 1.9), (2.6, -3.4, 1.6)):
+    place('potted_palm', 'greenhouse', [c[0] + x, 0, c[2] + z], 40 * x, height=k, solid=(0.6, 0.6))
+place('notice_board', 'greenhouse', [c[0] + 4.93, 1.35, c[2] - 1.2], -90, width=2.4)
+lamp('greenhouse', [c[0] - 2.5, 3.7, c[2] - 0.4], 1.0, (0.86, 1.0, 0.82)); lamp('greenhouse', [c[0] + 2.5, 3.7, c[2] - 0.4], 1.0, (0.86, 1.0, 0.82))
+room('greenhouse', 'Оранжерея', c, [W, H, D], [c[0] + 4.9, 2.05, c[2] - 1.2, -90], row(c[0], c[2] - 2.2), 360, 180,
+     'Нажатие поворачивает секцию трубы на четверть. Вода входит слева и должна выйти справа, к фонтану; мокрые секции светятся.',
+     dict(type='pipes', tiles=tiles, cols=COLS, rows=ROWS))
+
+# 14. Kitchen: a recipe in order ----------------------------------------------
+c = [180, 0, -52]; W, H, D = 8, 4, 8
+shell('kitchen', c, W, H, D, dict(floor='tiles_check', wall='brick_red', trim='oak'))
+place('kitchen_stove', 'kitchen', [c[0], 0, c[2] + 3.35], 180, height=1.7, solid=(1.5, 0.9))
+# Low enough to set things on without lifting them over an edge: a held prop hangs a little below the hand.
+solid('counter', [c[0], 0.25, c[2] + 1.8], [1.8, 0.5, 0.9], 'cabinet', 'kitchen')
+place('kitchen_table', 'kitchen', [c[0] - 3.4, 0, c[2] + 0.4], 90, height=1.0, solid=(1.8, 0.9))
+place('storage_shelf', 'kitchen', [c[0] + 3.6, 0, c[2] + 1.4], -90, height=2.4, solid=(1.9, 0.7))
+place('oak_keg', 'kitchen', [c[0] + 3.4, 0, c[2] + 3.3], 0, height=0.9, solid=(0.6, 0.6))
+place('flour_sack', 'kitchen', [c[0] - 3.4, 0, c[2] + 3.3], 20, height=0.85, solid=(0.5, 0.5))
+place('notice_board', 'kitchen', [c[0] - 3.93, 1.35, c[2] - 2.0], 90, width=2.4)
+lamp('kitchen', [c[0], 3.3, c[2] + 1.0], 1.1, (1.0, 0.72, 0.45)); lamp('kitchen', [c[0], 3.3, c[2] - 2.2], 0.8)
+# One player has to lift each of these: the stock hold carries about 2.6 kg at most, and comfortably half of that.
+FOOD = [('food_cheese', dict(type='cylinder', half_height=0.08, radius=0.2), 0.8), ('food_bread', dict(type='box', size=[0.34, 0.16, 0.24]), 0.5),
+        ('food_pumpkin', dict(type='cylinder', half_height=0.15, radius=0.2), 1.0), ('food_fish', dict(type='box', size=[0.5, 0.08, 0.22]), 0.6),
+        ('food_flour', dict(type='box', size=[0.3, 0.4, 0.25]), 1.0)]
+food = [prop(kind, shape, mass, [c[0] + x, (shape.get('half_height') or shape['size'][1] / 2), c[2] + z])
+        for (kind, shape, mass), (x, z) in zip(FOOD, ((-2.6, -3.2), (-1.0, -3.3), (0.8, -3.2), (2.5, -3.3), (3.2, -1.2)))]
+room('kitchen', 'Кухня', c, [W, H, D], [c[0] - 3.9, 2.05, c[2] - 2.0, 90], row(c[0], c[2] - 1.4), 300, 150,
+     'Рецепт на доске. Кладите продукты на стол у плиты строго по порядку и отпускайте. Не тот продукт — блюдо испорчено, всё вернётся на место.',
+     dict(type='order', zone=zone(c[0], c[2] + 1.8, 1.8, 0.9, 0.5, 1.5), kinds=[f[0] for f in FOOD], length=4), food)
+
+# 15. Counterweight: people on plates ----------------------------------------
+c = [200, 0, -52]; W, H, D = 10, 4, 8
+shell('plates', c, W, H, D, dict(floor='marble', wall='panel_blue', trim='brass'))
+pads = []
+for i, x in enumerate((-3.0, 0.0, 3.0)):
+    pads.append(zone(c[0] + x, c[2] - 0.6, 1.6, 1.6, 0.0, 2.2))
+    solids.append(dict(name='plate', room='plates', center=[c[0] + x, 0.012, c[2] - 0.6], size=[1.6, 0.024, 1.6], material='brass', slot=i))
+place('lever_stand', 'plates', [c[0], 0, c[2] + 3.3], 180, height=1.35, solid=(0.6, 0.6))
+place('platform_scale', 'plates', [c[0] + 4.1, 0, c[2] + 3.2], -135, height=2.0, solid=(0.9, 0.9))
+place('steamer_trunk_stack', 'plates', [c[0] - 4.2, 0, c[2] + 3.2], 135, height=1.1, solid=(0.9, 0.9))
+place('notice_board', 'plates', [c[0] - 4.93, 1.35, c[2] + 0.6], 90, width=2.4)
+lamp('plates', [c[0] - 2.6, 3.3, c[2]], 0.9); lamp('plates', [c[0] + 2.6, 3.3, c[2]], 0.9)
+room('plates', 'Противовес', c, [W, H, D], [c[0] - 4.9, 2.05, c[2] + 0.6, 90], row(c[0], c[2] - 2.8), 240, 120,
+     'На доске — сколько человек должно стоять на каждой плите. Встаньте так, а тот, кто остался, тянет рычаг.',
+     dict(type='plates', plates=pads, lever=[c[0], 1.0, c[2] + 3.2]))
+
+# 16. Library: the catalogue is read from the gallery --------------------------
+c = [220, 0, -52]; W, H, D = 8, 5, 12
+shell('library', c, W, H, D, dict(floor='parquet', wall='damask_red', trim='oak'))
+z0 = c[2] - D / 2
+solid('gallery', [c[0], 2.6, z0 + 1.1], [W, 0.2, 2.2], 'oak_beam', 'library')
+solid('gallery_glass', [c[0], 2.7 + (H - 2.7) / 2, z0 + 2.25], [W, H - 2.7, 0.1], 'glass', 'library')
+BOOKS = ['book_red', 'book_green', 'book_blue', 'book_gold']
+desks = []
+for i, x in enumerate((-3.0, -1.0, 1.0, 3.0)):
+    place('bookshelf', 'library', [c[0] + x, 0, c[2] + D / 2 - 0.35], 180, height=2.6, solid=(1.6, 0.6))
+    solid('desk', [c[0] + x, 0.35, c[2] + D / 2 - 1.5], [1.3, 0.7, 0.8], 'cabinet', 'library')
+    desks.append(zone(c[0] + x, c[2] + D / 2 - 1.5, 1.3, 0.8, 0.7, 1.7))
+place('globe_stand', 'library', [c[0] + 3.3, 0, c[2] - 1.0], 0, height=1.3, solid=(0.6, 0.6))
+place('telegraph_desk', 'library', [c[0] - 3.3, 0, c[2] - 0.6], 90, height=1.3, solid=(2.0, 1.0))
+place('persian_rug', 'library', [c[0], 0.005, c[2] + 0.6], 90, width=4.4)
+place('notice_board', 'library', [c[0], 3.25, z0 + 0.07], 0, width=2.6)
+lamp('library', [c[0], 4.1, c[2] - 0.5], 1.1); lamp('library', [c[0], 4.1, c[2] + 3.6], 1.0); lamp('library', [c[0], 2.2, z0 + 1.1], 0.5, fitting=False)
+volumes = [prop(BOOKS[i % 4], dict(type='box', size=[0.3, 0.2, 0.24]), 1.0, [c[0] - 2.4 + (i % 4) * 1.6, 0.1, c[2] - 2.2 + (i // 4) * 1.0]) for i in range(8)]
+room('library', 'Библиотека', c, [W, H, D], [c[0], 3.9, z0 + 0.1, 0],
+     [[c[0] - 1.0, 0.9, z0 + 1.1], [c[0] - 1.0, 3.6, z0 + 1.1], [c[0] + 1.0, 0.9, z0 + 1.1], [c[0] + 1.0, 3.6, z0 + 1.1]], 360, 180,
+     'Каталог виден только с галереи: какой цвет на какой столик. Наверху читают, внизу раскладывают книги по столикам перед шкафами.',
+     dict(type='sort', bins=desks, kinds=BOOKS, secret=True), volumes)
+
+# 17. Range: snowballs into barrels from behind the line -----------------------
+c = [160, 0, -72]; W, H, D = 8, 4.5, 14
+shell('range', c, W, H, D, dict(floor='planks_light', wall='panel_oak', trim='iron'))
+z0 = c[2] - D / 2
+LINE = z0 + 4.0
+solids.append(dict(name='line', room='range', center=[c[0], 0.012, LINE], size=[W, 0.024, 0.12], material='brass'))
+tubs = []
+# Held at arm's length a ball reaches 3.3 m past the thrower: every tub stands further than that, so it has to fly.
+for i, (x, dz) in enumerate(((-2.4, 4.3), (0.0, 5.1), (2.4, 4.3), (-1.3, 6.0), (1.3, 6.0))):
+    tx, tz = c[0] + x, LINE + dz
+    # An open tub: four low walls and the floor, so a ball that lands in it stays.
+    for sx, sz, w, d in ((-0.42, 0, 0.06, 0.9), (0.42, 0, 0.06, 0.9), (0, -0.42, 0.9, 0.06), (0, 0.42, 0.9, 0.06)):
+        box([tx + sx, 0.3, tz + sz], [w, 0.6, d])
+    place('open_barrel', 'range', [tx, 0, tz], 30 * i, height=0.62)
+    tubs.append(zone(tx, tz, 0.78, 0.78, 0.0, 0.62))
+place('archery_target', 'range', [c[0] - 2.2, 0, z0 + D - 0.6], 180, height=1.7, solid=(1.0, 0.6))
+place('archery_target', 'range', [c[0] + 2.2, 0, z0 + D - 0.6], 180, height=1.7, solid=(1.0, 0.6))
+place('wooden_crate', 'range', [c[0] - 3.4, 0, z0 + 0.7], 15, height=0.7, solid=(0.7, 0.7))
+place('notice_board', 'range', [c[0], 1.5, z0 + 0.07], 0, width=2.6)
+lamp('range', [c[0], 3.7, z0 + 2.2], 1.0); lamp('range', [c[0], 3.7, LINE + 3.6], 1.2); lamp('range', [c[0], 3.7, z0 + D - 2.0], 0.8)
+balls = [prop('snowball', dict(type='sphere', radius=0.16), 0.4, [c[0] - 1.2 + i * 0.8, 0.16, z0 + 2.6]) for i in range(4)]
+room('range', 'Тир', c, [W, H, D], [c[0], 2.2, z0 + 0.1, 0], row(c[0], z0 + 1.4), 360, 180,
+     'Бросайте снежки из-за черты в бочки в том порядке, что на доске. Заступать нельзя; промахнулись — снежок вернётся.',
+     dict(type='toss', targets=tubs, kind='snowball', length=4, field=zone(c[0], (LINE + 0.35 + z0 + D) / 2, W, z0 + D - LINE - 0.35, -0.5, 4.4)), balls)
+
+# 18. Darkroom: the called sign changes -----------------------------------------
+c = [180, 0, -72]; W, H, D = 10, 4, 8
+shell('photolab', c, W, H, D, dict(floor='planks_dark', wall='stone_dark', trim='iron'))
+solid('glass', [c[0], H / 2, c[2]], [0.12, H, D], 'glass', 'photolab')
+frames = []
+for x, z, yaw in ((4.93, -1.6, -90), (4.93, 1.6, -90), (1.7, 3.93, 180), (3.4, 3.93, 180), (1.7, -3.93, 0), (3.4, -3.93, 0)):
+    place('gilded_frame', 'photolab', [c[0] + x, 1.15, c[2] + z], yaw, width=0.9)
+    frames.append([c[0] + x * 0.985, 1.5, c[2] + z * 0.985])
+place('tray_table', 'photolab', [c[0] - 4.3, 0, c[2] + 2.2], 90, height=1.0, solid=(1.8, 0.8))
+place('photo_enlarger', 'photolab', [c[0] - 4.3, 0, c[2] - 2.6], 90, height=1.5, solid=(0.8, 0.8))
+place('notice_board', 'photolab', [c[0] - 4.93, 1.35, c[2] - 0.4], 90, width=2.4)
+lamp('photolab', [c[0] - 2.6, 3.3, c[2]], 0.8, (1.0, 0.3, 0.22)); lamp('photolab', [c[0] + 2.6, 3.3, c[2]], 0.8, (1.0, 0.3, 0.22))
+room('photolab', 'Фотолаборатория', c, [W, H, D], [c[0] - 4.9, 2.05, c[2] - 0.4, 90],
+     [[c[0] - 2.5, 0.9, c[2] - 1], [c[0] + 2.5, 0.9, c[2] - 1], [c[0] - 2.5, 0.9, c[2] + 1], [c[0] + 2.5, 0.9, c[2] + 1]], 300, 150,
+     'На доске за стеклом горит знак и меняется каждые несколько секунд. Назовите его: по ту сторону нужно успеть нажать рамку с этим знаком. Пять подряд.',
+     dict(type='relay', buttons=frames, length=5, window=7))
+
+# 19. Dark cellar: marks seen by lantern light -----------------------------------
+c = [200, 0, -72]; W, H, D = 10, 3.5, 10
+shell('cellar', c, W, H, D, dict(floor='flagstone', wall='stone_dark', trim='iron'))
+marks = []
+for x in (-3.4, -1.1, 1.2, 3.5):
+    place('wine_rack', 'cellar', [c[0] + x, 0, c[2] + D / 2 - 0.4], 180, height=1.9, solid=(1.5, 0.6))
+    marks.append([c[0] + x, 1.25, c[2] + D / 2 - 0.78])
+for x, z in ((-4.3, 0.6), (4.3, 1.0), (-4.3, -2.4), (4.3, -2.2)):
+    place('oak_keg', 'cellar', [c[0] + x, 0, c[2] + z], 0, height=1.0, solid=(0.7, 0.7))
+    marks.append([c[0] + x * 0.9, 0.85, c[2] + z])
+place('wooden_crate', 'cellar', [c[0] + 2.4, 0, c[2] - 4.3], 20, height=0.7, solid=(0.7, 0.7))
+place('notice_board', 'cellar', [c[0], 1.35, c[2] - D / 2 + 0.07], 0, width=2.2)
+lamp('cellar', [c[0], 2.5, c[2] - D / 2 + 1.2], 0.3, (1.0, 0.7, 0.4), fitting=False)
+lantern = [prop('lantern', dict(type='box', size=[0.22, 0.36, 0.22]), 1.2, [c[0] - 1.6, 0.18, c[2] - 3.6])]
+room('cellar', 'Тёмный погреб', c, [W, H, D], [c[0], 2.05, c[2] - D / 2 + 0.1, 0], row(c[0], c[2] - 3.4), 360, 180,
+     'Фонарь один на всех. Знаки на бочках и стеллажах видны только в его свете: найдите знаки с доски и нажмите их по порядку.',
+     dict(type='cellar', buttons=marks, length=4), lantern)
+
+# 20. Belfry: the tune grows ------------------------------------------------------
+c = [220, 0, -72]; W, H, D = 10, 6, 10
+shell('belfry', c, W, H, D, dict(floor='stone', wall='brick_white', trim='oak'))
+bells = []
+for x, z, yaw in ((-3.7, -0.6, 90), (-2.3, 3.0, 150), (0.0, 3.9, 180), (2.3, 3.0, -150), (3.7, -0.6, -90)):
+    place('bell_frame', 'belfry', [c[0] + x, 0, c[2] + z], yaw, height=2.1, solid=(1.0, 0.8))
+    bells.append([c[0] + x * 0.86, 1.2, c[2] + z * 0.86])
+place('notice_board', 'belfry', [c[0], 1.35, c[2] - D / 2 + 0.07], 0, width=2.4)
+lamp('belfry', [c[0], 5.0, c[2] + 1.5], 1.3, (0.9, 0.93, 1.0)); lamp('belfry', [c[0], 5.0, c[2] - 2.6], 0.9, (0.9, 0.93, 1.0))
+room('belfry', 'Звонница', c, [W, H, D], [c[0], 2.05, c[2] - D / 2 + 0.1, 0], row(c[0], c[2] - 3.2), 420, 210,
+     'Колокола играют мелодию — повторите её в том же порядке, когда они стихнут. С каждым кругом мелодия длиннее на одну ноту.',
+     dict(type='simon', bells=bells, rounds=4, first=3))
+
+# 21. The finale is not a room: the team rides the express. The board stands on the home platform.
+room('voyage', 'Ночной рейс', [0, 0, -30], [4, 4, 4], [-3.2, 2.3, -28.9, 0], [[0, 0.9, 0]] * 8, 240, 60,
+     'Знаки висят над путями. Вводите их на замке посреди вагона в том порядке, в каком проезжаете, — до возвращения на перрон.',
+     dict(type='voyage', signs=[0.13, 0.29, 0.45, 0.62, 0.8], symbols=6))
 
 data = ROOT / 'Server/data'
 (data / 'quest.json').write_text(json.dumps(dict(bounds=BOUNDS, colliders=colliders, rooms=rooms), ensure_ascii=False, indent=1) + '\n')

@@ -644,10 +644,10 @@ fn quest_is_described_once_and_decodes_from_the_wire() {
     call(json!({"op":"create","room":"r"}));
     let opened = call(json!({"op":"open","room":"r","open":true}));
     let defs = &opened["data"]["quest_defs"];
-    assert_eq!(defs["rooms"].as_array().unwrap().len(), 12);
+    assert_eq!(defs["rooms"].as_array().unwrap().len(), 21);
     assert_eq!(defs["goal"], 12);
     assert!(serde_json::to_vec(defs).unwrap().len() < 12000, "descriptions fit a room property");
-    for id in ["wardrobe", "telegraph", "scale", "chest", "warehouse", "mail", "workshop", "boiler", "floor", "memory", "mirrors", "bridge"] {
+    for id in ["wardrobe", "telegraph", "scale", "chest", "warehouse", "mail", "workshop", "boiler", "floor", "memory", "mirrors", "bridge", "greenhouse", "kitchen", "plates", "library", "range", "photolab", "cellar", "belfry", "voyage"] {
         assert!(defs["rooms"].as_array().unwrap().iter().any(|r| r["id"] == id), "{id} missing");
     }
     assert_eq!(call(json!({"op":"join","room":"r","actor":1,"name":"a"}))["data"]["quest"]["teams"], json!([]));
@@ -658,4 +658,409 @@ fn quest_is_described_once_and_decodes_from_the_wire() {
     assert_eq!(call(act(json!({"action":"quest_press","button":0})))["error"], "not_in_room");
     assert_eq!(call(act(json!({"action":"role_goto","actor":2})))["error"], "operator_required");
     assert_eq!(call(act(json!({"action":"role_follow","actor":0})))["error"], "operator_required");
+}
+
+// ---------------------------------------------------------------- second set of rooms
+
+fn usizes(v: &Value) -> Vec<usize> {
+    v.as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as usize).collect()
+}
+/// One player in team 1, standing in `room`.
+fn solo(room: &str) -> Game {
+    let mut g = Game::new(1);
+    g.host(QuestCommand::Assign { actor: 1, team: 1 }).unwrap();
+    start(&mut g, 1, room);
+    g
+}
+/// Walk to within arm's reach of a point, coming from where the player stands.
+fn approach(g: &mut Game, actor: i32, point: [f32; 3], keep: f32) {
+    let at = g.at(actor);
+    let (dx, dz) = (at[0] - point[0], at[2] - point[2]);
+    let far = (dx * dx + dz * dz).sqrt().max(0.01);
+    if far > keep {
+        g.walk(actor, point[0] + dx / far * keep, point[2] + dz / far * keep);
+    }
+}
+
+#[test]
+fn greenhouse_water_runs_when_the_pipes_are_turned() {
+    let mut g = solo("greenhouse");
+    let def = g.def("greenhouse");
+    let (cols, rows) = (def["puzzle"]["cols"].as_u64().unwrap() as usize, def["puzzle"]["rows"].as_u64().unwrap() as usize);
+    let state = g.room("greenhouse")["state"].clone();
+    let (shape, turn) = (usizes(&state["shape"]), usizes(&state["turn"]));
+    let (enter, leave) = (state["enter"].as_u64().unwrap() as usize, state["leave"].as_u64().unwrap() as usize);
+    assert!(usizes(&state["wet"])[leave * cols + cols - 1] == 0 || g.result("greenhouse").is_none(), "drawn unsolved");
+    // Openings of a piece as bits east, north, west, south.
+    let open = |s: usize, t: usize| -> u8 {
+        let o = [0b0101u8, 0b0011, 0b0111][s];
+        ((o << t) | (o >> (4 - t))) & 15
+    };
+    // Find a way through by search: any piece that can offer the two openings a path needs.
+    fn search(cell: usize, from: u8, cols: usize, rows: usize, leave: usize, shape: &[usize], open: &dyn Fn(usize, usize) -> u8, seen: &mut Vec<bool>, path: &mut Vec<(usize, u8)>) -> bool {
+        seen[cell] = true;
+        let (c, r) = (cell % cols, cell / cols);
+        for (out, dc, dr, back) in [(1u8, 1isize, 0isize, 4u8), (2, 0, 1, 8), (8, 0, -1, 2)] {
+            let mask = from | out;
+            if !(0..4).any(|t| open(shape[cell], t) & mask == mask) {
+                continue;
+            }
+            if out == 1 && c == cols - 1 {
+                if r == leave {
+                    path.push((cell, mask));
+                    return true;
+                }
+                continue;
+            }
+            let (nc, nr) = (c as isize + dc, r as isize + dr);
+            if nc < 0 || nr < 0 || nc >= cols as isize || nr >= rows as isize {
+                continue;
+            }
+            let next = nr as usize * cols + nc as usize;
+            if !seen[next] && search(next, back, cols, rows, leave, shape, open, seen, path) {
+                path.push((cell, mask));
+                return true;
+            }
+        }
+        seen[cell] = false;
+        false
+    }
+    let mut path = Vec::new();
+    assert!(search(enter * cols, 4, cols, rows, leave, &shape, &open, &mut vec![false; cols * rows], &mut path), "the drawn wall has a way through");
+    assert_eq!(g.press(1, 0).unwrap_err(), "out_of_reach", "a piece is turned by hand, not from the door");
+    for (cell, mask) in path {
+        let want = (0..4).find(|t| open(shape[cell], *t) & mask == mask).unwrap();
+        let tile = p3(&def["puzzle"]["tiles"][cell]);
+        g.walk(1, tile[0], tile[2] - 0.75);
+        for _ in 0..(want + 4 - turn[cell]) % 4 {
+            g.press(1, cell).unwrap_or_else(|e| panic!("turn piece {cell}: {e}"));
+        }
+    }
+    g.wait(45);
+    assert_eq!(g.result("greenhouse").expect("finished")["outcome"], "solved");
+}
+
+#[test]
+fn kitchen_dish_is_spoiled_by_the_wrong_thing_and_made_in_order() {
+    let mut g = solo("kitchen");
+    let def = g.def("kitchen");
+    let kinds: Vec<String> = def["puzzle"]["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    let props = usizes(&def["props"]);
+    let shipped = map();
+    let of = |kind: &str| *props.iter().find(|i| shipped.props[**i].kind == kind).unwrap();
+    let (lo, hi) = (p3(&def["puzzle"]["zone"]["min"]), p3(&def["puzzle"]["zone"]["max"]));
+    let table = [(lo[0] + hi[0]) / 2., lo[1], (lo[2] + hi[2]) / 2.];
+    let recipe = usizes(&g.room("kitchen")["state"]["recipe"]);
+    assert_eq!(recipe.len(), 4);
+    // Something that is not first on the list.
+    let wrong = (0..kinds.len()).find(|k| *k != recipe[0]).unwrap();
+    let home = g.prop(of(&kinds[wrong]));
+    g.carry(1, of(&kinds[wrong]), table);
+    g.wait(30);
+    let room = g.room("kitchen");
+    assert_eq!((room["mistakes"].as_u64(), room["state"]["done"].as_u64()), (Some(1), Some(0)), "a wrong ingredient spoils the dish");
+    let back = g.prop(of(&kinds[wrong]));
+    assert!((back[0] - home[0]).abs() < 0.3 && (back[2] - home[2]).abs() < 0.3, "and goes back to its place: {back:?} vs {home:?}");
+    for (n, k) in recipe.iter().enumerate() {
+        // Each one beside the last, so the table does not become a pile.
+        g.carry(1, of(&kinds[*k]), [lo[0] + 0.3 + n as f32 * 0.4, table[1], table[2]]);
+        g.wait(20);
+        if n + 1 < recipe.len() {
+            assert_eq!(g.room("kitchen")["state"]["done"], n + 1, "ingredient {n} taken: prop at {:?}, zone {lo:?}..{hi:?}, room {}", g.prop(of(&kinds[*k])), g.room("kitchen"));
+        }
+    }
+    assert_eq!(g.result("kitchen").expect("finished")["outcome"], "solved");
+}
+
+#[test]
+fn counterweight_needs_people_on_plates_and_one_at_the_lever() {
+    let mut g = Game::new(3);
+    g.host(QuestCommand::Deal { size: 3 }).unwrap();
+    start(&mut g, 1, "plates");
+    let def = g.def("plates");
+    let need = usizes(&g.room("plates")["state"]["need"]);
+    assert_eq!(need.iter().sum::<usize>(), 2, "two stand, the third pulls");
+    let lever = p3(&def["puzzle"]["lever"]);
+    approach(&mut g, 3, lever, 1.2);
+    g.press(3, 0).unwrap();
+    assert_eq!(g.room("plates")["mistakes"], 1, "pulling before the plates are loaded is a mistake");
+    assert!(g.result("plates").is_none());
+    let mut walker = 1;
+    for (plate, count) in need.iter().enumerate() {
+        let (lo, hi) = (p3(&def["puzzle"]["plates"][plate]["min"]), p3(&def["puzzle"]["plates"][plate]["max"]));
+        for n in 0..*count {
+            assert!(g.walk(walker, (lo[0] + hi[0]) / 2. + n as f32 * 0.7 - 0.35 * (*count as f32 - 1.), (lo[2] + hi[2]) / 2.), "player {walker} reaches plate {plate}");
+            walker += 1;
+        }
+    }
+    g.wait(5);
+    assert_eq!(usizes(&g.room("plates")["state"]["stand"]), need);
+    g.press(3, 0).unwrap();
+    g.wait(3);
+    assert_eq!(g.result("plates").expect("finished")["outcome"], "solved");
+    assert_eq!(g.host(QuestCommand::Assign { actor: 3, team: 2 }).map(|_| ()), Ok(()));
+    assert_eq!(g.host(QuestCommand::Start { team: 2, room: "plates".into() }).unwrap_err(), "team_too_small");
+}
+
+#[test]
+fn library_books_go_where_the_gallery_reads_them() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    start(&mut g, 1, "library");
+    let def = g.def("library");
+    assert_eq!(def["puzzle"]["secret"], true, "the catalogue is not written over the desks");
+    assert!(g.at(2)[1] - g.at(1)[1] > 2.0, "one member starts on the gallery");
+    let kinds: Vec<String> = def["puzzle"]["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    let wants = usizes(&g.room("library")["state"]["wants"]);
+    let shipped = map();
+    for (n, i) in usizes(&def["props"]).into_iter().enumerate() {
+        let kind = kinds.iter().position(|k| *k == shipped.props[i].kind).unwrap();
+        let desk = wants.iter().position(|w| *w == kind).unwrap();
+        let (lo, hi) = (p3(&def["puzzle"]["bins"][desk]["min"]), p3(&def["puzzle"]["bins"][desk]["max"]));
+        // Two books a desk: side by side.
+        g.carry(1, i, [(lo[0] + hi[0]) / 2. + if n < 4 { -0.3 } else { 0.3 }, lo[1], (lo[2] + hi[2]) / 2.]);
+    }
+    g.wait(30);
+    assert_eq!(g.result("library").expect("finished")["outcome"], "solved", "{}", g.room("library"));
+}
+
+#[test]
+fn range_counts_balls_thrown_into_the_called_tubs() {
+    let mut g = solo("range");
+    let def = g.def("range");
+    let balls = usizes(&def["props"]);
+    let order = usizes(&g.room("range")["state"]["order"]);
+    let field = p3(&def["puzzle"]["field"]["min"]);
+    let line = field[2] - 0.35;
+    // Stepping over the line sends the thrower back and counts.
+    let spawn = g.at(1);
+    g.walk_into_trouble(1, spawn[0], line + 1.5, "range");
+    assert_eq!(g.room("range")["mistakes"], 1);
+    assert!(g.at(1)[2] < line, "sent back behind the line");
+    let centre = |target: usize| {
+        let (lo, hi) = (p3(&def["puzzle"]["targets"][target]["min"]), p3(&def["puzzle"]["targets"][target]["max"]));
+        [(lo[0] + hi[0]) / 2., 0., (lo[2] + hi[2]) / 2.]
+    };
+    // One throw, always the same swing, from `stand` straight up the room. Returns how far
+    // from the thrower the ball first came down.
+    fn throw(g: &mut Game, balls: &[usize], line: f32, stand: [f32; 2]) -> f32 {
+        let ball = *balls.iter().find(|b| g.prop(**b)[2] < line - 0.2).expect("a ball behind the line");
+        let b = g.prop(ball);
+        assert!(g.walk(1, b[0], b[2] - 1.1), "walk to the ball");
+        g.drive(1, Input { yaw: 0., pitch: 35., ..Default::default() });
+        g.r.action(1, Action::PropGrab { prop: ball, point: None }).unwrap();
+        let chest = move |at: [f32; 3]| Some([at[0], at[1] + 0.5, at[2] + 1.0]);
+        assert!(g.walk_with(1, stand[0], stand[1], chest), "carry the ball to {stand:?}");
+        let at = g.at(1);
+        let eye = [at[0], at[1] + 0.6, at[2]];
+        for _ in 0..40 {
+            g.drive(1, Input { yaw: 0., pull: Some([eye[0], eye[1], eye[2] + 1.1]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+        }
+        let pitch = -20f32;
+        for _ in 0..4 {
+            g.drive(1, Input { yaw: 0., pitch, pull: Some([eye[0], eye[1] - 3.4 * pitch.to_radians().sin(), eye[2] + 3.4 * pitch.to_radians().cos()]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+        }
+        g.r.action(1, Action::PropRelease).unwrap();
+        let (mut down, mut last) = (None, g.prop(ball));
+        for _ in 0..150 {
+            g.stand(1, 1);
+            let now = g.prop(ball);
+            // Falling, and then not: that is where it came down (or went into a tub).
+            if down.is_none() && last[1] - now[1] > 0.01 && now[1] < 0.75 {
+                down = Some(now[2] - at[2]);
+            }
+            last = now;
+        }
+        down.expect("the ball came down")
+    }
+    // Held out at arm's length a ball does not reach a tub: it has to fly.
+    let nearest = (0..5).map(|t| centre(t)[2]).fold(f32::MAX, f32::min);
+    assert!(nearest - line > 3.6, "tubs stand beyond a carried ball's reach");
+    // A sighting throw up the middle of the room; it stops on the field and comes back.
+    let reach = throw(&mut g, &balls, line, [spawn[0], line - 0.5]);
+    assert!(reach > 4.0, "the stock hold throws {reach:.2} m");
+    assert_eq!(g.room("range")["state"]["hit"], 0, "a miss costs nothing");
+    g.wait(30);
+    for (n, target) in order.iter().enumerate() {
+        let aim = centre(*target);
+        let (mut distance, mut landed) = (reach, false);
+        for _ in 0..5 {
+            // Stand as far behind the tub as the ball flies.
+            let far = throw(&mut g, &balls, line, [aim[0], (aim[2] - distance).min(line - 0.35)]);
+            let hit = g.room("range")["state"]["hit"].as_u64().unwrap_or(order.len() as u64) as usize;
+            if g.result("range").is_some() || hit == n + 1 {
+                landed = true;
+                break;
+            }
+            assert_eq!(hit, n, "a miss costs nothing: {}", g.room("range"));
+            distance = far;
+        }
+        assert!(landed, "tub {target} at {aim:?} is hit from behind the line (throws carry {distance:.2} m)");
+    }
+    assert_eq!(g.result("range").expect("finished")["outcome"], "solved");
+}
+
+#[test]
+fn darkroom_sign_is_pressed_while_it_is_called() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    start(&mut g, 1, "photolab");
+    let def = g.def("photolab");
+    let frames: Vec<[f32; 3]> = def["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
+    let centre = p3(&def["center"]);
+    assert!(g.at(1)[0] < centre[0] && g.at(2)[0] > centre[0], "the glass is between reader and presser");
+    let frame_of = |g: &Game, sign: u64| usizes(&g.room("photolab")["state"]["symbols"]).iter().position(|s| *s as u64 == sign).unwrap();
+    // A wrong frame breaks the run.
+    let sign = g.room("photolab")["state"]["show"].as_u64().unwrap();
+    let right = frame_of(&g, sign);
+    let wrong = (right + 1) % frames.len();
+    approach(&mut g, 2, frames[wrong], 1.3);
+    g.press(2, wrong).unwrap();
+    assert_eq!((g.room("photolab")["mistakes"].as_u64(), g.room("photolab")["state"]["streak"].as_u64()), (Some(1), Some(0)));
+    assert_eq!(g.press(1, right).unwrap_err(), "out_of_reach", "the reader cannot press through the glass");
+    let mut pressed = 0;
+    for _ in 0..40 {
+        if g.result("photolab").is_some() {
+            break;
+        }
+        let sign = g.room("photolab")["state"]["show"].as_u64().unwrap();
+        let frame = frame_of(&g, sign);
+        approach(&mut g, 2, frames[frame], 1.3);
+        if g.room("photolab")["state"]["show"].as_u64() == Some(sign) && g.press(2, frame).is_ok() {
+            pressed += 1;
+        }
+        // Until the next sign is called.
+        for _ in 0..240 {
+            if g.result("photolab").is_some() || g.room("photolab")["state"]["show"].as_u64() != Some(sign) {
+                break;
+            }
+            g.stand(2, 1);
+        }
+    }
+    assert_eq!(g.result("photolab").expect("finished")["outcome"], "solved", "pressed {pressed}");
+}
+
+#[test]
+fn cellar_marks_are_pressed_in_the_order_on_the_board() {
+    let mut g = solo("cellar");
+    let def = g.def("cellar");
+    let marks: Vec<[f32; 3]> = def["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
+    let shipped = map();
+    assert!(usizes(&def["props"]).iter().any(|i| shipped.props[*i].kind == "lantern"), "the cellar has its lantern");
+    let state = g.room("cellar")["state"].clone();
+    let (symbols, code) = (usizes(&state["symbols"]), usizes(&state["code"]));
+    assert_eq!(code.len(), 4);
+    let at_mark = |sign: usize| symbols.iter().position(|s| *s == sign).unwrap();
+    // The second mark first: wrong.
+    approach(&mut g, 1, marks[at_mark(code[1])], 1.2);
+    g.press(1, at_mark(code[1])).unwrap();
+    assert_eq!(g.room("cellar")["mistakes"], 1);
+    for sign in &code {
+        approach(&mut g, 1, marks[at_mark(*sign)], 1.2);
+        g.press(1, at_mark(*sign)).unwrap_or_else(|e| panic!("mark {sign}: {e} at {:?}", g.at(1)));
+    }
+    g.wait(3);
+    assert_eq!(g.result("cellar").expect("finished")["outcome"], "solved");
+}
+
+#[test]
+fn belfry_tune_is_heard_and_rung_back_as_it_grows() {
+    let mut g = solo("belfry");
+    let def = g.def("belfry");
+    let bells: Vec<[f32; 3]> = def["puzzle"]["bells"].as_array().unwrap().iter().map(p3).collect();
+    let mut spoiled = false;
+    for round in 0..4 {
+        // Listen: every new beat is one bell.
+        let (mut heard, mut beat) = (Vec::new(), g.room("belfry")["state"]["beat"].as_u64().unwrap());
+        for _ in 0..600 {
+            let s = g.room("belfry")["state"].clone();
+            if s["beat"].as_u64().unwrap() != beat {
+                beat = s["beat"].as_u64().unwrap();
+                heard.push(s["cue"].as_i64().unwrap() as usize);
+            }
+            if s["listening"] == true {
+                break;
+            }
+            g.stand(1, 1);
+        }
+        assert_eq!(heard.len(), 3 + round, "round {round} plays {} notes: {heard:?}", 3 + round);
+        if round == 1 && !spoiled {
+            // One wrong bell: the same tune is played again, no longer.
+            spoiled = true;
+            let wrong = (heard[0] + 1) % bells.len();
+            approach(&mut g, 1, bells[wrong], 1.2);
+            g.press(1, wrong).unwrap();
+            assert_eq!(g.room("belfry")["mistakes"], 1);
+            assert_eq!(g.press(1, wrong).unwrap_err(), "listen", "nobody rings while the bells play");
+            let mut again = Vec::new();
+            for _ in 0..600 {
+                let s = g.room("belfry")["state"].clone();
+                if s["beat"].as_u64().unwrap() != beat {
+                    beat = s["beat"].as_u64().unwrap();
+                    again.push(s["cue"].as_i64().unwrap() as usize);
+                }
+                if s["listening"] == true {
+                    break;
+                }
+                g.stand(1, 1);
+            }
+            assert_eq!(again, heard, "the tune is repeated after a mistake");
+        }
+        for bell in &heard {
+            approach(&mut g, 1, bells[*bell], 1.2);
+            g.press(1, *bell).unwrap_or_else(|e| panic!("ring {bell}: {e}"));
+        }
+        g.wait(2);
+    }
+    assert_eq!(g.result("belfry").expect("finished")["outcome"], "solved");
+}
+
+#[test]
+fn night_run_is_ridden_and_the_lock_opened_before_the_train_is_back() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    g.wait(5);
+    start(&mut g, 1, "voyage");
+    let def = g.def("voyage");
+    assert_eq!(def["puzzle"]["signs"].as_array().unwrap().len(), 5);
+    assert!(g.player(1)["riding"] == true && g.player(2)["riding"] == true, "the team rides");
+    assert!(g.player(1)["wing"].is_null(), "the train is in the estate, not in the wing");
+    g.wait(90);
+    let state = g.room("voyage")["state"].clone();
+    assert_eq!(state["departed"], true, "the round trip began by itself");
+    // Nobody stops or turns the train under a team.
+    let stop = Action::Property { key: "StarlightCabaret.loop.direction".into(), expected: Value::Null, value: json!(0) };
+    assert_eq!(g.r.action(1, stop).unwrap_err(), "voyage_running");
+    let code = usizes(&state["code"]);
+    assert_eq!(g.press(1, 9).unwrap_err(), "invalid_button");
+    g.press(2, (code[0] + 1) % 6).unwrap();
+    assert_eq!(g.room("voyage")["mistakes"], 1);
+    for (n, sign) in code.iter().enumerate() {
+        g.press(if n % 2 == 0 { 1 } else { 2 }, *sign).unwrap();
+    }
+    g.wait(3);
+    assert_eq!(g.result("voyage").expect("finished")["outcome"], "solved");
+    assert!(g.player(1)["riding"] != true && g.player(2)["riding"] != true, "the team is set down in the hall");
+    // A second team cannot start while the train is still out, and loses if it rides the lap without the code.
+    g.host(QuestCommand::Assign { actor: 1, team: 2 }).unwrap();
+    assert_eq!(g.host(QuestCommand::Start { team: 2, room: "voyage".into() }).unwrap_err(), "train_away");
+    let mut home = false;
+    for _ in 0..6000 {
+        g.wait(1);
+        if g.host(QuestCommand::Start { team: 2, room: "voyage".into() }).is_ok() {
+            home = true;
+            break;
+        }
+    }
+    assert!(home, "the train came back to the platform");
+    let mut over = false;
+    for _ in 0..7000 {
+        g.wait(1);
+        if let Some(result) = g.result("voyage").filter(|r| r["team"] == 2) {
+            assert_eq!(result["outcome"], "timeout", "back at the platform with the lock shut");
+            over = true;
+            break;
+        }
+    }
+    assert!(over, "the ride ends when the train is home");
 }
