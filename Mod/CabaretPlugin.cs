@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.6.7")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.6.8")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -31,6 +31,7 @@ namespace StarlightCabaret
             int id=NativeCabaretClient.Active&&avatar==PlayerAvatar.instance?CabaretNetwork.Actor:Online && avatar.photonView && avatar.photonView.Owner!=null?avatar.photonView.Owner.ActorNumber:1;
             return chairs!=null && chairs.OccupiedBy(id) || train!=null && train.OccupiedBy(id);
         }
+        CabaretDrinks drinks;
         bool inside, failed;
 
         string hint="";
@@ -80,6 +81,7 @@ namespace StarlightCabaret
         }
         void Clear()
         {
+            drinks?.Dispose();drinks=null;
             Wardrobe?.Dispose();Wardrobe=null;
             train?.Release();train=null;chairs?.Release();chairs=null;
             Foley?.Dispose();Foley=null;hall?.Dispose();hall=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
@@ -104,6 +106,8 @@ namespace StarlightCabaret
                     train=new ExcursionTrain(hall,Travel);
                     root.AddComponent<TrainVisuals>().Bind(train);
                     chairs=new CabaretSeats(hall,Travel);
+                    drinks=new CabaretDrinks(hall);
+                    root.AddComponent<DrinkPresentation>().Drinks=drinks;
                     giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
                     giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();
                     root.SetActive(true);hall.SetVisible(false); Physics.SyncTransforms();
@@ -394,7 +398,10 @@ namespace StarlightCabaret
             encore.Tick();
             post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
-            if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint;return;}
+            string drinkHint="";
+            if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
+            if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
+            if(drinkHint.Length>0)hint=drinkHint;
             if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}
             if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+"   Return the group to the lobby":(NativeCabaretClient.Active?"World controlled from the server panel":"The host can return the group to the lobby");if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?"   Dim the stage":"   Light the stage");if(pressed)Cue();return;}
@@ -412,7 +419,7 @@ namespace StarlightCabaret
             for(int i=0;i<4;i++)if(ReadGift(i)>=0 && Vector3.Distance(pc.rb.position,hall.Gifts[i].position+Vector3.up*.22f)<1.45f)
             {hint=use.Value+"   Carry gift";if(pressed)WriteGift(i,ReadGift(i),-Actor);return;}
             if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
-            if(Time.unscaledTime<arrivalHintUntil)hint="Stage ahead   •   Esc for skins   •   "+journal.Value+" dispatch journal";
+            if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint="Stage ahead   •   Esc for skins   •   "+journal.Value+" dispatch journal";
         }
         void PlayMusicNote(int pitch) => chimes.PlayOneShot(notes[pitch],.24f);
         void OnGUI()

@@ -55,12 +55,13 @@ namespace StarlightCabaret
         readonly float[] intensities;
         readonly Light[] hallLamps;
         readonly float[] hallIntensities;
-        readonly Transform moon,cirrus,aurora;
+        readonly Transform moon,cirrus,aurora,starField;
         readonly Material[] veils;readonly Light[] candles;
         Mesh auroraMesh;Vector3[] auroraRest,auroraWave;
-        float nextFrame;
+        float nextFrame,nextReflection;readonly ReflectionProbe reflection;int reflectionRender=-1;
         public VenuePracticalLights(GameObject root,Material[] materials)
         {
+            reflection=root.GetComponentInChildren<ReflectionProbe>();
             var nodes=root.GetComponentsInChildren<Transform>(true);
             flames=nodes.Where(t=>t.name.Contains(" tongue ") || t.name.StartsWith("Candle wick ")).Select((t,i)=>new Flame(t,i)).ToArray();
             sparks=nodes.Where(t=>t.name.Contains(" spark ")).ToArray();
@@ -76,7 +77,7 @@ namespace StarlightCabaret
             hallIntensities=hallLamps.Select(l=>l.intensity).ToArray();
             veils=materials.Where(m=>m.name=="Sky cirrus"||m.name=="Sky aurora").ToArray();
             candles=root.GetComponentsInChildren<Light>(true).Where(l=>l.name.StartsWith("Table glow ")).ToArray();
-            moon=root.transform.Find("Lunar mare");cirrus=root.transform.Find("Passing cirrus");aurora=root.transform.Find("Auroral curtains");
+            starField=root.transform.Find("Winter star field");moon=root.transform.Find("Lunar mare");cirrus=root.transform.Find("Passing cirrus");aurora=root.transform.Find("Auroral curtains");
             auroraMesh=aurora.GetComponent<MeshFilter>().sharedMesh;auroraMesh.MarkDynamic();auroraRest=auroraMesh.vertices;auroraWave=new Vector3[auroraRest.Length];
         }
         internal static bool IsAnimatedBulb(string name)=>name.StartsWith("Filament ") || name.StartsWith("Tree lamp ");
@@ -87,17 +88,20 @@ namespace StarlightCabaret
         {
             if(t<nextFrame)return;
             nextFrame=t+1/36f;
-            moon.localRotation=Quaternion.Euler(.95f*Mathf.Sin(t*.027f),1.25f*Mathf.Sin(t*.018f),0);
+            moon.localRotation=VenueSky.MoonPose;
+            // Capture only after the venue is visible, above its roof; amortize six faces.
+            if(Time.unscaledTime>=nextReflection&&(reflectionRender<0||reflection.IsFinishedRendering(reflectionRender))){reflectionRender=reflection.RenderProbe();nextReflection=Time.unscaledTime+20f;}
+            starField.localRotation=Quaternion.Euler(0,t*.035f,0);
             cirrus.localRotation=Quaternion.Euler(0,Mathf.Repeat(t*.40f,360),0);
             aurora.localRotation=Quaternion.Euler(2*Mathf.Sin(t*.064f),6*Mathf.Sin(t*.025f),1.65f*Mathf.Sin(t*.043f));
-            foreach(var veil in veils){var offset=veil.name=="Sky cirrus"?new Vector2(t*.0018f,.006f*Mathf.Sin(t*.08f)):new Vector2(.003f*Mathf.Sin(t*.09f),.004f*Mathf.Sin(t*.13f));if(veil.HasProperty("_MainTex"))veil.SetTextureOffset("_MainTex",offset);if(veil.HasProperty("_BaseMap"))veil.SetTextureOffset("_BaseMap",offset);}
-            for(int i=0;i<auroraRest.Length;i++){var v=auroraRest[i];float a=Mathf.Atan2(v.z,v.x);float curtain=Mathf.Sin(a*9+t*.32f)+.4f*Mathf.Sin(a*17-t*.21f);v.y+=curtain*1.7f*Mathf.Clamp01(v.y/25);auroraWave[i]=v;}auroraMesh.vertices=auroraWave;
+            foreach(var veil in veils){var offset=veil.name=="Sky cirrus"?new Vector2(t*.0018f,.006f*Mathf.Sin(t*.08f)):new Vector2(.018f*Mathf.Sin(t*.14f),.025f*Mathf.Sin(t*.23f));if(veil.HasProperty("_MainTex"))veil.SetTextureOffset("_MainTex",offset);if(veil.HasProperty("_BaseMap"))veil.SetTextureOffset("_BaseMap",offset);}
+            for(int i=0;i<auroraRest.Length;i++){var v=auroraRest[i];float a=Mathf.Atan2(v.z,v.x);float curtain=Mathf.Sin(a*9+t*.65f)+.4f*Mathf.Sin(a*17-t*.43f);v.y+=curtain*7.5f*Mathf.Clamp01(v.y/25);auroraWave[i]=v;}auroraMesh.vertices=auroraWave;
             var cam=Camera.main;Light closest=null;float nearest=25;
             if(cam)foreach(var candle in candles){float d=(candle.transform.position-cam.transform.position).sqrMagnitude;if(d<nearest){nearest=d;closest=candle;}}
             foreach(var candle in candles){candle.shadows=candle==closest?LightShadows.Soft:LightShadows.None;candle.shadowStrength=.65f;candle.shadowBias=.035f;}
             for(int i=0;i<stars.Length;i++)
             {
-                float glow=.66f+.26f*Mathf.Sin(t*(1.09f+.061f*i)+i*2.41f)+.12f*Mathf.Sin(t*2.41f+i*.71f);
+                float glow=.72f+.48f*Mathf.Sin(t*(1.09f+.061f*i)+i*2.41f)+.16f*Mathf.Sin(t*2.41f+i*.71f);
                 stars[i].color=starlight[i]*glow;
                 if(stars[i].HasProperty("_EmissionColor"))stars[i].SetColor("_EmissionColor",starlight[i]*glow*1.8f);
             }

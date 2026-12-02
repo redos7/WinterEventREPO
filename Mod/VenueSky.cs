@@ -7,6 +7,8 @@ namespace StarlightCabaret
 {
     internal sealed class VenueSky
     {
+        internal static readonly Vector3 MoonDirection=new Vector3(0,Mathf.Sin(.48f),Mathf.Cos(.48f));
+        internal static readonly Quaternion MoonPose=Quaternion.FromToRotation(new Vector3(Mathf.Cos(1.21f)*Mathf.Cos(1.09f),Mathf.Sin(1.09f),Mathf.Sin(1.21f)*Mathf.Cos(1.09f)),MoonDirection);
         internal const float ViewDistance = 430f;
         internal const float FogStart = ViewDistance + 10f;
         internal const float FogEnd = FogStart + 50f;
@@ -123,9 +125,9 @@ namespace StarlightCabaret
         void EndSrp(ScriptableRenderContext context, Camera cam) => End(cam);
         void Begin(Camera cam)
         {
-            if (!cam || cam.cameraType!=CameraType.Game || SceneManager.GetActiveScene()!=scene) return;
+            if (!cam || (cam.cameraType!=CameraType.Game&&cam.cameraType!=CameraType.Reflection) || SceneManager.GetActiveScene()!=scene) return;
             var main=worldCamera?worldCamera:Camera.main;
-            bool preview=cam!=main||PortraitCamera(cam);
+            bool preview=cam.cameraType!=CameraType.Reflection&&(cam!=main||PortraitCamera(cam));
             bool[] hidden=masks.Count>0?masks.Pop():new bool[skyRenderers.Length];
             for(int i=0;i<skyRenderers.Length;i++)if(skyRenderers[i]){hidden[i]=skyRenderers[i].forceRenderingOff;skyRenderers[i].forceRenderingOff=preview;}
             views.Push(new SavedView{camera=cam,far=cam.farClipPlane,occlusion=cam.useOcclusionCulling,preview=preview,hidden=hidden});

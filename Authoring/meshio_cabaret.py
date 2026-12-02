@@ -140,7 +140,7 @@ def surface_png(style):
             c=max(0,min(255,round(shade)));raw.extend((c,c,c))
     def chunk(tag,b):return struct.pack('>I',len(b))+tag+b+struct.pack('>I',zlib.crc32(tag+b))
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',size,size,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw,9))+chunk(b'IEND',b'')
-def write_map(path,parts,instances,materials,extras,lights):
+def write_map(path,parts,instances,materials,extras,lights,include_events=True):
     data=bytearray();views=[];acc=[];meshes=[];nodes=[];mt=[]
     def buf(rows,fmt,kind,num,target):
         rows=list(rows)
@@ -231,7 +231,7 @@ def write_map(path,parts,instances,materials,extras,lights):
             punctual[-1].update(type='spot',spot=dict(innerConeAngle=math.radians(16),outerConeAngle=math.radians(33)))
         nodes.append(node)
     from event_clips import add_event_clips
-    animations=add_event_clips(nodes,buf)
+    animations=add_event_clips(nodes,buf) if include_events else []
     while len(data)%4:data.append(0)
     doc=dict(animations=animations,asset=dict(version='2.0',generator='WinterEventREPO'),scene=0,scenes=[dict(name='Starlight Cabaret',nodes=list(range(len(nodes))),extras=extras)],nodes=nodes,meshes=meshes,materials=mt,accessors=acc,bufferViews=views,buffers=[dict(byteLength=len(data))],extensionsUsed=['KHR_lights_punctual','KHR_materials_emissive_strength','KHR_materials_unlit'],extensions={'KHR_lights_punctual':dict(lights=punctual)})
     doc.update(images=images,textures=textures,samplers=[dict(wrapS=10497,wrapT=10497,magFilter=9729,minFilter=9987)])
