@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.10.2</Version>
+    <Version>2.11.0</Version>
     <Deterministic>true</Deterministic>
     <NuGetAudit>false</NuGetAudit>
     <CrossOverRoot>$(HOME)/Library/Application Support/CrossOver/Bottles/Steam/drive_c</CrossOverRoot>

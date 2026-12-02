@@ -13,7 +13,9 @@ struct StageRoleState {
     #[serde(skip)]
     return_position: Option<Vector>,
 }
-const DJ_POSITION: [f32;3] = [-4.4,0.85,4.8];
+// On the stage, audience's left of the microphone, behind the booth and facing the hall.
+// (The deck's top is 0.47 m; a standing body's centre is 0.85 m above its feet.)
+const DJ_POSITION: [f32;3] = [-2.2,1.32,5.85];
 impl Room {
     fn role_clear(&self, actor:i32, pos:Vector) -> bool {
         self.players.iter().all(|(id,p)| *id==actor || {
