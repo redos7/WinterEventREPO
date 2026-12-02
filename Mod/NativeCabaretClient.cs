@@ -421,7 +421,18 @@ namespace StarlightCabaret
     internal static class NativeGameHooks
     {
         [HarmonyPatch(typeof(MenuPageMain),"Start"),HarmonyPostfix]static void Menu(MenuPageMain __instance)=>NativeCabaretClient.AddButton(__instance);
-        [HarmonyPatch(typeof(PlayerController),"FixedUpdate"),HarmonyPrefix]static bool LocalPhysics()=>!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
+        [HarmonyPatch(typeof(PlayerController), "FixedUpdate"), HarmonyPrefix]
+        static bool LocalPhysics(ref float ___InputDisableTimer)
+        {
+            if (!NativeCabaretClient.Viewing || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated)
+                return true;
+
+            // The server owns movement, but the stock grabber still waits for this
+            // local input lock to expire after loading or closing a menu.
+            if (GameDirector.instance && GameDirector.instance.currentState == GameDirector.gameState.Main && ___InputDisableTimer > 0f)
+                ___InputDisableTimer = Mathf.Max(0f, ___InputDisableTimer - Time.fixedDeltaTime);
+            return false;
+        }
         [HarmonyPatch(typeof(PlayerController),"Update"),HarmonyPostfix]
         static void LocalView(PlayerController __instance){if(NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&__instance.rb)__instance.Kinematic(.2f);}
         [HarmonyPatch(typeof(PlayerTumble),nameof(PlayerTumble.TumbleRequest)),HarmonyPrefix]static bool NativeTumble()=>!NativeCabaretClient.Viewing;
