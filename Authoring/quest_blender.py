@@ -25,6 +25,8 @@ ONLY = set(arg('--rooms', '').split(',')) - {''}
 PREVIEW = arg('--preview')
 SAMPLES = int(arg('--samples', '192'))
 SIZE = int(arg('--size', '2048'))
+OUT = arg('--out', 'Map/QuestWing.glb')
+PROPS = arg('--props', 'gift_parcel,mail_parcel,travel_trunk,oak_keg,wooden_crate,brass_weight,brass_gear,wooden_plank').split(',')
 layout = json.loads((ROOT / 'Authoring/quest/layout.json').read_text())
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -446,6 +448,12 @@ def build_solid(s, parts, glass):
                 block('drawer', (cx - 0.62, lo.y - 0.035, cz - 0.24), (cx + 0.62, lo.y, cz + 0.24), 'drawer', parts, bevel=0.012)
                 block('pull', (cx - 0.09, lo.y - 0.075, cz - 0.02), (cx + 0.09, lo.y - 0.035, cz + 0.02), 'brass', parts, bevel=0.008)
         return
+    if s.get('hollow'):
+        # A frame round an opening: four bars.
+        t = (size[0] - s['hollow']) / 2
+        for a, b in (((lo.x, lo.y, lo.z), (hi.x, lo.y + t, hi.z)), ((lo.x, hi.y - t, lo.z), (hi.x, hi.y, hi.z)), ((lo.x, lo.y, lo.z), (lo.x + t, hi.y, hi.z)), ((hi.x - t, lo.y, lo.z), (hi.x, hi.y, hi.z))):
+            block(s['name'], a, b, s['material'], parts)
+        return
     bevel = 0.0 if min(size) < 0.06 else 0.02
     block(s['name'], lo, hi, s['material'], parts, bevel=bevel)
 
@@ -489,6 +497,13 @@ def asset(name):
     ob['asset_size'] = list(hi - lo)
     # Textures are shown small in a room: 1024 is plenty and keeps the package light.
     for slot in ob.material_slots:
+        nt = slot.material.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if bsdf:
+            # The game shows the colour map only: normal and roughness maps would be dead weight in the package.
+            for socket in ('Normal', 'Roughness', 'Metallic'):
+                for link in list(bsdf.inputs[socket].links):
+                    nt.links.remove(link)
         slot.material.name = 'Lit.' + name
         for node in slot.material.node_tree.nodes:
             if node.type == 'TEX_IMAGE' and node.image and max(node.image.size) > 1024:
@@ -550,16 +565,17 @@ if PREVIEW:
     scene.cycles.samples = min(SAMPLES, 96)
     for name, room in rooms.items():
         c, (w, h, d) = P(room['shell']['center']), room['shell']['size']
-        cam_data = bpy.data.cameras.new('cam')
-        cam_data.lens = 16
-        cam = bpy.data.objects.new('cam', cam_data)
-        scene.collection.objects.link(cam)
-        cam.location = (c.x - w / 2 + 0.5, c.y - d / 2 + 0.5, min(h - 0.4, 1.9))
-        look = Vector((c.x + w * 0.2, c.y + d * 0.25, 1.1)) - cam.location
-        cam.rotation_euler = look.to_track_quat('-Z', 'Y').to_euler()
-        scene.camera = cam
-        scene.render.filepath = str(out / (name + '.png'))
-        bpy.ops.render.render(write_still=True)
+        for shot, (sx, sz) in enumerate(((-1, -1), (1, 1))):
+            cam_data = bpy.data.cameras.new('cam')
+            cam_data.lens = 15
+            cam = bpy.data.objects.new('cam', cam_data)
+            scene.collection.objects.link(cam)
+            cam.location = (c.x + sx * (w / 2 - 1.1), c.y + sz * (d / 2 - 1.1), min(h - 0.4, 1.75))
+            look = Vector((c.x - sx * w * 0.2, c.y - sz * d * 0.2, 1.0)) - cam.location
+            cam.rotation_euler = look.to_track_quat('-Z', 'Y').to_euler()
+            scene.camera = cam
+            scene.render.filepath = str(out / ('%s-%d.png' % (name, shot)))
+            bpy.ops.render.render(write_still=True)
         print('PREVIEW', name)
     raise SystemExit
 
@@ -607,7 +623,7 @@ for name, room in rooms.items():
     exported.append(bake(name, room))
     exported += room['dressing']
 # Models the client fits onto physics props (see NativeProps): exported once each, out of sight below the wing.
-for name in ('gift_parcel', 'mail_parcel', 'travel_trunk', 'oak_keg', 'wooden_crate', 'brass_weight', 'brass_gear', 'wooden_plank'):
+for name in [p for p in PROPS if p]:
     src = asset(name)
     if src is None:
         continue
@@ -633,7 +649,7 @@ bpy.ops.object.select_all(action='DESELECT')
 for o in exported:
     o.hide_set(False)
     o.select_set(True)
-target = ROOT / 'Map/QuestWing.glb'
+target = ROOT / OUT
 bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
                           export_image_format='JPEG', export_jpeg_quality=86, export_texcoords=True, export_normals=True,
                           export_materials='EXPORT', export_cameras=False, export_lights=False, export_extras=True)

@@ -51,13 +51,17 @@ namespace StarlightCabaret
                 lamp.intensity=1.15f*(float)l["power"];lamp.range=9f;lamp.shadows=LightShadows.None;
             }
             longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;
+            var visual=new GameObject("Quest wing");visual.transform.SetParent(transform,false);int built=0;
+            // The wing was built in two goes, each baked into its own file; the second is only in builds that have its rooms.
+            foreach(var file in new[]{"QuestWing.glb","QuestWing2.glb"})
+            {
+            if(!Has(file))continue;
             StaticGltf source;
-            try{source=new StaticGltf("QuestWing.glb");}
-            catch(Exception e){Debug.LogWarning("[Native Cabaret] Quest wing model unavailable: "+e.Message);yield break;}
-            longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);Debug.Log("[Native Cabaret] Quest wing file read in "+((Time.realtimeSinceStartup-mark)*1000).ToString("F0")+" ms");yield return null;mark=Time.realtimeSinceStartup;
+            try{source=new StaticGltf(file);}
+            catch(Exception e){Debug.LogWarning("[Native Cabaret] Quest wing model "+file+" unavailable: "+e.Message);continue;}
+            longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);Debug.Log("[Native Cabaret] "+file+" read in "+((Time.realtimeSinceStartup-mark)*1000).ToString("F0")+" ms");yield return null;mark=Time.realtimeSinceStartup;
             var doc=source.Document;var meshes=new Dictionary<int,Mesh>();var materials=new Dictionary<int,Material>();
-            var visual=new GameObject("Quest wing");visual.transform.SetParent(transform,false);
-            var nodes=(JArray)doc["nodes"];int built=0;
+            var nodes=(JArray)doc["nodes"];
             foreach(var index in (JArray)doc["scenes"][(int?)doc["scene"]??0]["nodes"])
             {
                 var node=(JObject)nodes[(int)index];if(node["mesh"]==null)continue;
@@ -87,6 +91,7 @@ namespace StarlightCabaret
                 renderer.shadowCastingMode=baked?ShadowCastingMode.TwoSided:finish.name=="Glass"?ShadowCastingMode.Off:ShadowCastingMode.On;
                 renderer.receiveShadows=!baked;renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
                 if(++built%6==0){longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;}
+            }
             }
             Ready=true;
             Debug.Log("[Native Cabaret] Quest wing ready: "+built+" objects, "+props.Count+" prop models in "+(Time.realtimeSinceStartup-began).ToString("F1")+" s, longest step "+(longest*1000).ToString("F0")+" ms");

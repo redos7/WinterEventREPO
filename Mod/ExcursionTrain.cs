@@ -35,6 +35,14 @@ namespace StarlightCabaret
             return made;
         }
         Rigidbody CarBody(int car)=>car==0?coachBody:trailing[car-1];
+        static ExcursionTrain current;
+        /// The carriage a point is in (or closest to): the quest's night-run lock hangs in the rider's own carriage.
+        internal static Transform CarNear(Vector3 point)
+        {
+            var train=current;if(train==null||!train.coachBody)return null;Transform best=null;float least=float.MaxValue;
+            for(int car=0;car<Cars;car++){var body=train.CarBody(car);if(!body||!body.gameObject.activeInHierarchy)continue;float d=(body.position-point).sqrMagnitude;if(d<least){least=d;best=body.transform;}}
+            return best;
+        }
         readonly ScenicTrack track;
         readonly Rigidbody coachBody;
         float progress;
@@ -107,7 +115,7 @@ namespace StarlightCabaret
             AddBox(coach,0,.94f,0,1.62f,.30f,4.42f);
             foreach(float side in new[]{-.59f,.59f})AddBox(coach,side,1.23f,0,.36f,.29f,3.64f);
             foreach(float end in new[]{-2.14f,2.14f})AddBox(coach,0,1.25f,end,1.62f,.42f,.095f);
-            firstCar=coach;venue=root;
+            firstCar=coach;venue=root;current=this;
             // One music box for the whole train, carried in the middle of it.
             var box=new GameObject("Carriage music");box.transform.SetParent(root,false);box.AddComponent<TrainMusic>();music=box.transform;
             AddBox(go,0,.45f,2.85f,.16f,.19f,.65f);
@@ -293,6 +301,8 @@ namespace StarlightCabaret
                 }
                 if(owner!=actor || rider!=pc){Release();return false;}
                 pc.MoveMult(0,.15f);pc.CrouchOverride(.15f);
+                // On the quest's night run the express drives itself and the use key belongs to the lock in the carriage.
+                if(QuestRooms.NightRun){pendingThrottle=false;hint="Ночной рейс   •   знаки над путями вводятся на замке";return true;}
                 if(input)
                 {
                     if(Input.GetKeyDown(KeyCode.Space))Request(0);
