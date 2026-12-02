@@ -18,6 +18,7 @@ namespace StarlightCabaret
         // the host seats waiting quest teams in the rest. Player-hosted visits keep the single carriage.
         const int Cars=5;const float CarSpacing=4.9f;
         readonly Rigidbody[] trailing=new Rigidbody[Cars-1];
+        readonly Transform music;
         static int Slots=>NativeCabaretClient.Active?Cars*4:Berths.Length;
         float CarPosition(int car)=>track.Wrap(progress-Wheelbase-car*CarSpacing);
         Rigidbody CarBody(int car)=>car==0?coachBody:trailing[car-1];
@@ -98,6 +99,8 @@ namespace StarlightCabaret
                 var copy=UnityEngine.Object.Instantiate(coach,root,false);copy.name="Guided passenger carriage "+(i+2);copy.transform.localPosition=track.At(-Wheelbase-(i+1)*CarSpacing);
                 trailing[i]=copy.GetComponent<Rigidbody>();copy.SetActive(false);
             }
+            // One music box for the whole train, carried in the middle of it.
+            var box=new GameObject("Carriage music");box.transform.SetParent(root,false);box.AddComponent<TrainMusic>();music=box.transform;
             AddBox(go,0,.45f,2.85f,.16f,.19f,.65f);
             // This is a guided rail vehicle. Constrain it to the running line so a loaded
             // coach cannot bottom out on its deck or fight undriven tyre contacts.
@@ -206,6 +209,7 @@ namespace StarlightCabaret
                 if(!shown)continue;float at=CarPosition(i+1);
                 trailing[i].MovePosition(origin+track.At(at));trailing[i].MoveRotation(track.Frame(at));
             }
+            if(music)music.position=origin+track.At(CarPosition(NativeCabaretClient.Active?2:0))+Vector3.up*1.6f;
             for(int i=0;i<platformButtons.Length;i++)
             {
                 float phase=Mathf.Clamp((Time.unscaledTime-buttonTimes[i])/.26f,0,1);
