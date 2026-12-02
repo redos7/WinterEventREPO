@@ -18,6 +18,7 @@ namespace StarlightCabaret
         internal static CabaretPlugin Active;
         Harmony patches;
         ConfigEntry<KeyCode> visit, use, journal;
+        internal static KeyCode UseKey=>Active!=null&&Active.use!=null?Active.use.Value:KeyCode.E;
         MidnightPost post;
         CandlelightEncore encore;
         WinterglassLine line;
@@ -110,6 +111,8 @@ namespace StarlightCabaret
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
                     root.AddComponent<StageRoles>().Bind(hall);
                     root.AddComponent<NativeProps>();
+                    root.AddComponent<QuestWing>().Build();
+                    root.AddComponent<QuestRooms>();
                     giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
                     giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();
                     root.SetActive(true);hall.SetVisible(false); Physics.SyncTransforms();

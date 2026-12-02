@@ -5,7 +5,7 @@ props) and what the Blender build needs (shells, solids, dressing, lights):
 
     python3 Authoring/quest_wing.py
       -> Server/data/quest.json, Server/data/quest_props.json
-      -> Authoring/quest/layout.json
+      -> Authoring/quest/layout.json, Mod/Quest/wing.json
     python3 Server/export_map.py . --props-only      (merges both into cabaret.json)
     blender -b -P Authoring/quest_blender.py         (builds Map/QuestWing.glb)
 
@@ -41,6 +41,7 @@ def shell(room, c, w, h, d, style, floor=True):
     box([cx, h / 2, cz - d / 2 - WALL / 2], [w + 2 * WALL, h, WALL])
     box([cx, h / 2, cz + d / 2 + WALL / 2], [w + 2 * WALL, h, WALL])
     shells.append(dict(room=room, center=[cx, 0, cz], size=[w, h, d], has_floor=floor, **style))
+    CEILING[room] = h
 
 
 def prop(kind, shape, mass, position, **extra):
@@ -48,13 +49,24 @@ def prop(kind, shape, mass, position, **extra):
     return len(props) - 1
 
 
-def place(asset, room, position, yaw=0.0, height=None, width=None):
-    """Dressing: a generated model set on the floor at `position`, scaled to a height or width."""
-    dressing.append(dict(asset=asset, room=room, position=position, yaw=yaw, height=height, width=width))
+CEILING = {}
 
 
-def lamp(room, position, power=1.0, color=(1.0, 0.78, 0.52)):
+def place(asset, room, position, yaw=0.0, height=None, width=None, solid=None, hang=False):
+    """Dressing: a generated model standing at `position` (or hanging from it), scaled to a
+    height or width. `solid=(w, d[, h])` also makes it a collision box of that footprint."""
+    dressing.append(dict(asset=asset, room=room, position=position, yaw=yaw, height=height, width=width, hang=hang))
+    if solid:
+        w, d = (solid[1], solid[0]) if round(abs(yaw)) % 180 == 90 else (solid[0], solid[1])
+        h = solid[2] if len(solid) > 2 else height
+        box([position[0], position[1] + h / 2, position[2]], [w, h, d])
+
+
+def lamp(room, position, power=1.0, color=(1.0, 0.78, 0.52), fitting=True):
     lights.append(dict(room=room, position=position, power=power, color=color))
+    if fitting:
+        top = CEILING[room]
+        place('pendant_lamp', room, [position[0], top, position[2]], 0, height=top - position[1] + 0.22, hang=True)
 
 
 def room(id, title, c, size, board, spawns, limit, hint_after, hint, puzzle, room_props=()):
@@ -73,8 +85,12 @@ def zone(cx, cz, w, d, y0, y1):
 # 1. Wardrobe -------------------------------------------------------------
 c = [160, 0, -25]; W, H, D = 8, 4, 8
 shell('wardrobe', c, W, H, D, dict(floor='parquet', wall='damask_red', trim='oak'))
-place('wardrobe', 'wardrobe', [c[0] - 2.6, 0, c[2] + 3.45], 180, height=2.5)
-place('wardrobe', 'wardrobe', [c[0] + 2.6, 0, c[2] + 3.45], 180, height=2.5)
+place('armoire', 'wardrobe', [c[0] - 2.7, 0, c[2] + 3.55], 180, height=2.5, solid=(1.5, 0.8))
+place('armoire', 'wardrobe', [c[0] + 2.7, 0, c[2] + 3.55], 180, height=2.5, solid=(1.5, 0.8))
+place('persian_rug', 'wardrobe', [c[0], 0.005, c[2]], 0, width=4.6)
+place('coat_rack', 'wardrobe', [c[0] - 3.5, 0, c[2] - 3.4], 45, height=1.9, solid=(0.6, 0.6))
+place('grandfather_clock', 'wardrobe', [c[0] + 3.65, 0, c[2] + 0.4], -90, height=2.3, solid=(0.7, 0.5))
+place('steamer_trunk_stack', 'wardrobe', [c[0] + 3.4, 0, c[2] - 3.3], -135, height=1.1, solid=(0.9, 0.9))
 place('notice_board', 'wardrobe', [c[0], 1.35, c[2] + 3.93], 180, width=2.4)
 for x in (-2.5, 2.5):
     lamp('wardrobe', [c[0] + x, 3.3, c[2]], 1.0)
@@ -91,7 +107,9 @@ for i in range(6):
     box([c[0] + 4.55, 0.45, z], [0.45, 0.9, 0.45])
     place('button_pedestal', 'telegraph', [c[0] + 4.55, 0, z], -90, height=1.0)
     buttons.append([c[0] + 4.5, 1.0, z])
-place('telegraph_desk', 'telegraph', [c[0] - 4.2, 0, c[2] + 2.4], 90, height=1.25)
+place('telegraph_desk', 'telegraph', [c[0] - 4.25, 0, c[2] + 2.5], 90, height=1.3, solid=(2.0, 1.0))
+place('mail_sacks', 'telegraph', [c[0] - 4.2, 0, c[2] - 3.3], 60, height=0.8, solid=(1.0, 1.0))
+place('grandfather_clock', 'telegraph', [c[0] + 1.2, 0, c[2] + 3.7], 180, height=2.3, solid=(0.7, 0.5))
 place('notice_board', 'telegraph', [c[0] - 4.93, 1.35, c[2] - 0.6], 90, width=2.4)
 lamp('telegraph', [c[0] - 2.6, 3.3, c[2]], 1.0); lamp('telegraph', [c[0] + 2.6, 3.3, c[2]], 1.0)
 room('telegraph', 'Телеграф', c, [W, H, D], [c[0] - 4.9, 2.05, c[2] - 0.6, 90],
@@ -105,7 +123,10 @@ shell('scale', c, W, H, D, dict(floor='stone', wall='brick_white', trim='iron'))
 solid('platform', [c[0], 0.075, c[2] + 2.0], [1.6, 0.15, 1.6], 'brass', 'scale')
 place('platform_scale', 'scale', [c[0], 0, c[2] + 3.3], 180, height=2.0)
 place('notice_board', 'scale', [c[0] + 2.4, 1.35, c[2] + 3.93], 180, width=2.2)
-place('storage_shelf', 'scale', [c[0] - 3.5, 0, c[2] + 1.0], 90, height=2.4)
+place('storage_shelf', 'scale', [c[0] - 3.6, 0, c[2] + 1.6], 90, height=2.4, solid=(1.9, 0.7))
+for i, (dx, dz, k) in enumerate(((-3.4, -0.6, 0.85), (-2.9, -0.2, 0.7), (-3.5, 0.1, 0.95))):
+    place('flour_sack', 'scale', [c[0] + dx, 0, c[2] + dz], 30 * i, height=k, solid=(0.5, 0.5))
+place('steamer_trunk_stack', 'scale', [c[0] + 3.4, 0, c[2] - 0.5], -90, height=1.0, solid=(0.9, 0.9))
 lamp('scale', [c[0], 3.3, c[2] + 1.5], 1.1); lamp('scale', [c[0], 3.3, c[2] - 2.0], 0.8)
 weights = []
 for i, mass in enumerate([0.5, 0.8, 1.1, 1.4, 1.7, 2.3]):
@@ -133,10 +154,12 @@ room('chest', 'Сундук', c, [W, H, D], [c[0], 2.3, c[2] + 7.9, 180], row(c[
 # 5. Warehouse ------------------------------------------------------------
 c = [160, 0, 0]; W, H, D = 8, 6, 8
 shell('warehouse', c, W, H, D, dict(floor='planks_light', wall='brick_red', trim='iron'))
-place('storage_shelf', 'warehouse', [c[0] + 3.5, 0, c[2] - 1.5], -90, height=2.6)
-place('storage_shelf', 'warehouse', [c[0] + 3.5, 0, c[2] + 1.5], -90, height=2.6)
+place('storage_shelf', 'warehouse', [c[0] + 3.6, 0, c[2] - 1.6], -90, height=2.6, solid=(1.9, 0.7))
+place('storage_shelf', 'warehouse', [c[0] + 3.6, 0, c[2] + 1.0], -90, height=2.6, solid=(1.9, 0.7))
+place('mail_sacks', 'warehouse', [c[0] - 3.3, 0, c[2] + 3.2], 20, height=0.8, solid=(1.0, 1.0))
+place('oak_keg', 'warehouse', [c[0] - 3.5, 0, c[2] - 3.4], 0, height=0.9, solid=(0.6, 0.6))
 place('notice_board', 'warehouse', [c[0] - 3.93, 1.35, c[2]], 90, width=2.2)
-lamp('warehouse', [c[0], 5.2, c[2]], 1.5); lamp('warehouse', [c[0], 2.6, c[2] - 3.0], 0.6)
+lamp('warehouse', [c[0], 4.6, c[2]], 1.6); lamp('warehouse', [c[0] - 2.5, 2.4, c[2] - 3.4], 0.5, fitting=False)
 crates = [prop('crate', dict(type='box', size=[0.6, 0.6, 0.6]), 2.0, [c[0] - 2.4 + i * 1.2, 0.3, c[2] - 2.8]) for i in range(5)]
 room('warehouse', 'Склад', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 1.0), 420, 210,
      'Кнопка под самым потолком. С пола не допрыгнуть — сложите из ящиков ступени.',
@@ -150,8 +173,11 @@ bins = []
 for i, x in enumerate((-3.6, -1.2, 1.2, 3.6)):
     bins.append(zone(c[0] + x, c[2] + 2.9, 1.2, 1.2, 0.0, 1.4))
     solids.append(dict(name='bin_mat', room='mail', center=[c[0] + x, 0.01, c[2] + 2.9], size=[1.2, 0.02, 1.2], material='mat', slot=i))
-    place('mail_bin', 'mail', [c[0] + x, 0, c[2] + 3.6], 180, width=1.0)
+    place('mail_bin', 'mail', [c[0] + x, 0, c[2] + 3.6], 180, width=1.0, solid=(1.0, 0.6, 0.8))
 place('notice_board', 'mail', [c[0], 1.9, c[2] + 3.93], 180, width=3.0)
+place('mail_sacks', 'mail', [c[0] - 4.3, 0, c[2] - 0.2], 80, height=0.8, solid=(1.0, 1.0))
+place('mail_sacks', 'mail', [c[0] + 4.3, 0, c[2] + 0.6], -70, height=0.75, solid=(1.0, 1.0))
+place('grandfather_clock', 'mail', [c[0] + 4.65, 0, c[2] - 2.6], -90, height=2.3, solid=(0.7, 0.5))
 lamp('mail', [c[0] - 2.6, 3.3, c[2]], 1.0); lamp('mail', [c[0] + 2.6, 3.3, c[2]], 1.0)
 parcels = [prop(kinds[i % 4], dict(type='box', size=[0.35, 0.35, 0.35]), 0.8,
                 [c[0] - 3.15 + (i % 4) * 2.1, 0.175, c[2] - 3.1 + (i // 4) * 0.9]) for i in range(8)]
@@ -168,12 +194,14 @@ for i, x in enumerate((-2.7, -0.9, 0.9, 2.7)):
     axles.append(zone(c[0] + x, c[2] + 2.9, 1.1, 1.1, 0.0, 1.4))
     solids.append(dict(name='axle_mat', room='workshop', center=[c[0] + x, 0.01, c[2] + 2.9], size=[1.1, 0.02, 1.1], material='mat', slot=i))
 place('clock_face', 'workshop', [c[0], 2.2, c[2] + 3.93], 180, width=1.6)
+place('workbench', 'workshop', [c[0] + 3.45, 0, c[2] - 0.6], -90, height=1.5, solid=(2.2, 0.9))
+place('grandfather_clock', 'workshop', [c[0] - 3.65, 0, c[2] + 2.6], 90, height=2.3, solid=(0.7, 0.5))
 place('notice_board', 'workshop', [c[0] - 3.93, 1.35, c[2]], 90, width=2.4)
 lamp('workshop', [c[0], 3.3, c[2] + 1.5], 1.1); lamp('workshop', [c[0], 3.3, c[2] - 2.0], 0.8)
 cogs = [prop(gears[i], dict(type='cylinder', half_height=0.06, radius=0.2 + 0.06 * i), 0.6 + 0.4 * i,
              [c[0] - 2.4 + i * 1.6, 0.06, c[2] - 3.0]) for i in range(4)]
 room('workshop', 'Часовая мастерская', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 1.2), 300, 150,
-     'На доске — какая шестерня на какую ось. Считайте зубья: положите каждую на свой круг и отпустите.',
+     'На доске — какая шестерня на какую ось: от самой малой до самой большой. Положите каждую на свой круг и отпустите.',
      dict(type='sort', bins=axles, kinds=gears), cogs)
 
 # 8. Boiler room ------------------------------------------------------------
@@ -184,7 +212,10 @@ for x, z in ((-2.8, -2.6), (2.8, -2.6), (-2.8, 2.6), (2.8, 2.6)):
     box([c[0] + x, 0.5, c[2] + z], [0.5, 1.0, 0.5])
     place('valve_stand', 'boiler', [c[0] + x, 0, c[2] + z], 0, height=1.25)
     valves.append([c[0] + x, 1.05, c[2] + z])
-place('boiler_tank', 'boiler', [c[0], 0, c[2] + 3.0], 180, height=2.8)
+place('boiler_tank', 'boiler', [c[0], 0, c[2] + 3.05], 180, height=2.9, solid=(1.8, 1.6))
+place('wall_gauge', 'boiler', [c[0] + 3.93, 1.9, c[2]], -90, width=0.7)
+place('wall_gauge', 'boiler', [c[0] - 2.2, 2.0, c[2] + 3.93], 180, width=0.6)
+place('oak_keg', 'boiler', [c[0] + 3.4, 0, c[2] + 3.3], 0, height=0.9, solid=(0.6, 0.6))
 place('notice_board', 'boiler', [c[0] - 3.93, 1.35, c[2]], 90, width=2.4)
 lamp('boiler', [c[0], 3.3, c[2]], 1.0, (1.0, 0.62, 0.38))
 room('boiler', 'Котельная', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 0.8), 300, 150,
@@ -197,7 +228,7 @@ shell('floor', c, W, H, D, dict(floor='planks_light', wall='panel_green', trim='
 z0 = c[2] - D / 2
 solid('gallery', [c[0], 2.6, z0 + 1.1], [W, 0.2, 2.2], 'oak_beam', 'floor')
 solid('gallery_glass', [c[0], 2.7 + (H - 2.7) / 2, z0 + 2.25], [W, H - 2.7, 0.1], 'glass', 'floor')
-lamp('floor', [c[0], 4.3, c[2] - 1.0], 1.2); lamp('floor', [c[0], 4.3, c[2] + 4.5], 1.0); lamp('floor', [c[0], 2.2, z0 + 1.1], 0.5)
+lamp('floor', [c[0], 4.1, c[2] - 1.0], 1.2); lamp('floor', [c[0], 4.1, c[2] + 4.5], 1.0); lamp('floor', [c[0], 2.2, z0 + 1.1], 0.5, fitting=False)
 place('notice_board', 'floor', [c[0], 3.25, z0 + 0.07], 0, width=2.6)
 room('floor', 'Скрипучий пол', c, [W, H, D], [c[0], 3.9, z0 + 0.1, 0],
      [[c[0] - 1.0, 0.9, z0 + 1.1], [c[0] - 1.0, 3.6, z0 + 1.1], [c[0] + 1.0, 0.9, z0 + 1.1], [c[0] + 1.0, 3.6, z0 + 1.1]], 360, 180,
@@ -210,6 +241,8 @@ shell('memory', c, W, H, D, dict(floor='tiles_check', wall='panel_oak', trim='br
 drawers = [[c[0] - 2.25 + col * 1.5, 0.65 + rowi * 0.6, c[2] + 3.75] for rowi in range(4) for col in range(4)]
 solid('cabinet', [c[0], 1.5, c[2] + 3.7], [6.6, 3.0, 0.6], 'cabinet', 'memory')
 place('notice_board', 'memory', [c[0] - 3.93, 1.35, c[2]], 90, width=2.2)
+place('persian_rug', 'memory', [c[0], 0.005, c[2] - 0.6], 90, width=4.2)
+place('grandfather_clock', 'memory', [c[0] + 3.65, 0, c[2] - 2.6], -90, height=2.3, solid=(0.7, 0.5))
 lamp('memory', [c[0], 3.3, c[2] + 0.8], 1.2); lamp('memory', [c[0], 3.3, c[2] - 2.4], 0.7)
 room('memory', 'Кладовая памяти', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 1.2), 300, 150,
      'Открывайте ящики по два: одинаковые остаются открытыми. Запоминайте вслух — память у команды общая.',
@@ -246,6 +279,9 @@ box([c[0], -0.2, (far + z0 + D + WALL) / 2], [W + 2 * WALL, 0.4, z0 + D + WALL -
 box([c[0], -0.2 - T, (near + gap0) / 2], [W, 0.4, gap0 - near])
 box([c[0], -0.2 - T, (gap1 + far) / 2], [W, 0.4, far - gap1])
 box([c[0], -3.2, c[2]], [W + 2 * WALL, 0.4, D])
+# The same two floor slabs, to be seen as well as stood on.
+solids.append(dict(name='floor_part', room='bridge', center=[c[0], -0.025, (z0 + near) / 2], size=[W, 0.05, near - z0], material='flagstone'))
+solids.append(dict(name='floor_part', room='bridge', center=[c[0], -0.025, (far + z0 + D) / 2], size=[W, 0.05, z0 + D - far], material='flagstone'))
 solids.append(dict(name='pit', room='bridge', center=[c[0], -1.5, (gap0 + gap1) / 2], size=[W, 3.0, gap1 - gap0], material='pit',
                    shelves=[near, gap0, gap1, far], thickness=T))
 planks = [prop('plank', dict(type='box', size=[0.8, T, 3.8]), 2.6, [c[0] - 1.8 + i * 1.8, T / 2, z0 + 2.3]) for i in range(3)]
@@ -262,4 +298,7 @@ out = ROOT / 'Authoring/quest'
 out.mkdir(exist_ok=True)
 (out / 'layout.json').write_text(json.dumps(dict(shells=shells, solids=solids, dressing=dressing, lights=lights,
                                                  boards=[dict(room=r['id'], board=r['board']) for r in rooms]), ensure_ascii=False, indent=1) + '\n')
+# The client meets the same walls and gets the same lamps (embedded in the mod as QuestWing.json).
+(ROOT / 'Mod/Quest').mkdir(exist_ok=True)
+(ROOT / 'Mod/Quest/wing.json').write_text(json.dumps(dict(colliders=colliders, lights=lights), separators=(',', ':')) + '\n')
 print(len(rooms), 'rooms,', len(colliders), 'collision boxes,', len(props), 'room props,', len(dressing), 'dressing placements')

@@ -280,6 +280,11 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       if (data.contains("prop_defs") && !data.at("prop_defs").empty())
         game->custom_props[std::string("native_prop_defs")] =
             data.at("prop_defs").dump();
+      // The quest wing: rooms, buttons and zones, for clients that draw them.
+      // Who may run the evening is decided in Rust from the admin-assigned role.
+      if (data.contains("quest_defs") && data.at("quest_defs").is_object())
+        game->custom_props[std::string("native_quest")] =
+            data.at("quest_defs").dump();
       ready = true;
       initializing = false;
       set_visible(wantOpen);
@@ -675,7 +680,7 @@ public:
         if (op == "action") {
           const auto action = payload.at("value").value("action", "");
           if (action != "sit" && action != "stand" && action != "property" &&
-              action != "board" && action != "disembark" && action != "costume" && action != "expression" && action != "drink_take" && action != "drink_sip" && action != "drink_return" && action != "role_primary" && action != "role_flight" && action != "role_broadcast" && action != "prop_grab" && action != "prop_release" && action != "prop_distance")
+              action != "board" && action != "disembark" && action != "costume" && action != "expression" && action != "drink_take" && action != "drink_sip" && action != "drink_return" && action != "role_primary" && action != "role_flight" && action != "role_broadcast" && action != "prop_grab" && action != "prop_release" && action != "prop_distance" && action != "quest" && action != "quest_press" && action != "role_goto" && action != "role_follow")
             return reject(handler, msg, req,
                           "Use the canonical native interaction API");
           if (++session.action_count > 10)
