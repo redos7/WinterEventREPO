@@ -50,6 +50,9 @@ pub struct Map {
     pub tables: Vec<[f32; 3]>,
     #[serde(default)]
     pub drinks: Vec<[f32; 3]>,
+    /// Server-simulated physics props (see props.rs). Absent in maps without them.
+    #[serde(default)]
+    pub props: Vec<PropDef>,
     pub gifts: Vec<[f32; 3]>,
     pub express_path: Vec<[f32; 3]>,
     pub express_south_index: usize,
@@ -145,6 +148,20 @@ impl Map {
         {
             return Err("invalid_activity_map".into());
         }
+        // A prop authored outside the playable volume would be "recovered" to the
+        // same place on every step.
+        if m.props.len() > MAX_PROPS
+            || !m.props.iter().all(|p| {
+                p.valid()
+                    && p.position[0] >= m.bounds[0]
+                    && p.position[0] <= m.bounds[2]
+                    && p.position[2] >= m.bounds[1]
+                    && p.position[2] <= m.bounds[3]
+                    && (-10. ..=70.).contains(&p.position[1])
+            })
+        {
+            return Err("invalid_map_props".into());
+        }
         for (i, s) in m.seats.iter().enumerate() {
             if s.index != i
                 || !s
@@ -206,6 +223,9 @@ pub enum Action {
     DrinkTake { drink: usize },
     DrinkSip { drink: usize },
     DrinkReturn { drink: usize },
+    PropGrab { prop: usize },
+    PropRelease,
+    PropDistance { distance: f32 },
     Expression { weights: [u8; 32] },
     Costume {
         preset: u8,
@@ -241,6 +261,7 @@ struct Player {
     // than one can arrive per tick, so the latest sample alone may not carry it.
     jump_pending: bool,
     jump_held: bool,
+    grab: Option<Grab>,
     seat: Option<usize>,
     arrival: usize,
 }
@@ -255,6 +276,7 @@ pub struct Room {
     players: BTreeMap<i32, Player>,
     seats: [i32; HUMAN_LIMIT],
     drinks: [Drink; HUMAN_LIMIT],
+    props: Vec<Prop>,
     broadcast: i32,
     microphone_owner: i32,
     stamp: u8,
@@ -319,6 +341,7 @@ impl Room {
                 &mut physics.bodies,
             );
         }
+        let props = Self::props_insert(&mut physics, &map);
         Ok(Self {
             room,
             open: false,
@@ -330,6 +353,7 @@ impl Room {
             players: BTreeMap::new(),
             seats: [0; HUMAN_LIMIT],
             drinks: [Drink::default(); HUMAN_LIMIT],
+            props,
             broadcast: 0,
             microphone_owner: 0,
             stamp: 0,
@@ -423,6 +447,7 @@ impl Room {
                 input_tick: self.tick,
                 jump_pending: false,
                 jump_held: false,
+                grab: None,
                 seat: None,
                 arrival: slot,
             },
@@ -500,6 +525,10 @@ impl Room {
                 if position.distance(self.map.point(*home)) > 2.8 { return Err("out_of_reach".into()); }
                 self.drinks[drink] = Drink::default();
             }
+            Action::PropGrab { prop } => self.prop_grab(actor, prop)?,
+            Action::PropRelease => self.prop_release(actor)?,
+            // Hold distance is not replicated state, so it is not a revision.
+            Action::PropDistance { distance } => return self.prop_distance(actor, distance),
             Action::Expression { weights } => {
                 if weights[0] != 0 || weights.iter().any(|w| *w > 100) { return Err("invalid_expression".into()); }
                 if p.expressions == weights { return Ok(()); }
@@ -531,6 +560,7 @@ impl Room {
                 self.seats[seat] = actor;
                 let p = self.players.get_mut(&actor).unwrap();
                 p.seat = Some(seat);
+                p.grab = None;
                 self.physics.bodies[p.body]
                     .set_body_type(RigidBodyType::KinematicPositionBased, true);
                 self.physics.bodies[p.body].set_translation(target + Vector::Y * 1.4, true);
@@ -587,6 +617,7 @@ impl Room {
                     berth,
                 )?;
                 let p = self.players.get_mut(&actor).unwrap();
+                p.grab = None;
                 self.physics.bodies[p.body]
                     .set_body_type(RigidBodyType::KinematicPositionBased, true);
             }
@@ -717,6 +748,12 @@ impl Room {
             self.players.get_mut(&_actor).unwrap().crouched = wanted;
             self.revision += 1;
         }
+        let mut held_props = [false; MAX_PROPS];
+        for p in self.players.values() {
+            if let Some(grab) = &p.grab {
+                held_props[grab.prop] = true;
+            }
+        }
         for (actor, p) in self.players.iter_mut() {
             // Consumed every step, so a press made while seated, riding or
             // flying cannot fire later.
@@ -754,22 +791,30 @@ impl Room {
             velocity.z=delta[1]*TICK_HZ as f32;
             if fresh && jump {
                 let origin = self.physics.bodies[p.body].translation();
-                if self
-                    .physics
-                    .cast_ray(
-                        &Ray::new(origin, Vector::NEG_Y),
-                        if p.crouched { 0.60 } else { 0.95 },
-                        true,
-                        QueryFilter::default().exclude_collider(p.collider),
-                    )
-                    .is_some()
-                {
+                let ground = self.physics.cast_ray(
+                    &Ray::new(origin, Vector::NEG_Y),
+                    if p.crouched { 0.60 } else { 0.95 },
+                    true,
+                    QueryFilter::default().exclude_collider(p.collider),
+                );
+                // A prop is ground only while nobody holds it and it is not
+                // itself falling. A held one can be flown up under the feet
+                // faster than the player drops, which made every press an
+                // air jump.
+                if ground.is_some_and(|(collider, _)| {
+                    self.props.iter().position(|prop| prop.collider == collider).is_none_or(|index| {
+                        !held_props[index]
+                            && self.physics.bodies[self.props[index].body].linvel().y.abs() < 1.
+                    })
+                }) {
                     velocity.y = 5.;
                 }
             }
             self.physics.bodies[p.body].set_linvel(velocity, true);
         }
+        self.props_hold();
         self.physics.step();
+        self.props_settle();
         for p in self.players.values_mut() {
             p.applied_seq = p.last_seq;
             let rb = &mut self.physics.bodies[p.body];
@@ -794,7 +839,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks[..self.map.drinks.len()],"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks[..self.map.drinks.len()],"props":self.props_snapshot(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -1010,3 +1055,4 @@ mod late_join_regression {
 }
 
 include!("stage_roles.rs");
+include!("props.rs");

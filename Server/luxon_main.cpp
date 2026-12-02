@@ -10,7 +10,9 @@
 #include "native_wire.hpp"
 #include "platform.hpp"
 #include <bit>
+#include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <chrono>
 #include <deque>
 #include <fcntl.h>
@@ -34,12 +36,14 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   bool ready = false, initializing = false, wantOpen = true;
   uint64_t full_revision = 0;
   J lastWorld = J::object();
-  Clock::time_point last_full{}, last_query{}, last_legacy_pose{};
+  Clock::time_point last_full{}, last_query{}, last_legacy_pose{},
+      last_prop_key{};
   std::string legacy_pose;
+  std::vector<uint32_t> prop_sent;
   struct Session {
     std::weak_ptr<server::Peer> peer;
     bool ready = false, joining = false, motion_ack = false,
-         camera_pose = false;
+         camera_pose = false, props = false;
     Clock::time_point since = Clock::now(), window = Clock::now();
     int input_count = 0, action_count = 0;
   };
@@ -156,6 +160,72 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     e.receivers = std::move(receivers);
     game->broadcast_event(e);
   }
+  // Server-simulated props, event188 "NP01", unreliable, to clients that sent
+  // props:true in hello. 22-byte header (magic, epoch, tick, props in world,
+  // entries here) then 24 bytes per prop: index, flags (bit0 asleep, bits1..
+  // holders), holder actor (low 16 bits), position 3xf32, rotation 4xi16/32767.
+  // Moving props and props whose holder/sleep state just changed go out with
+  // every motion sample; everything is repeated once a second so a lost
+  // datagram or a late capability cannot leave a stale pose. At most 40 props
+  // per event (982 bytes).
+  void props(const J &data) {
+    auto found = data.find("props");
+    if (found == data.end() || !found->is_array() || found->empty() ||
+        found->size() > 64)
+      return;
+    std::unordered_set<int32_t> receivers;
+    for (auto &[id, s] : sessions)
+      if (s.ready && s.props)
+        receivers.insert(id);
+    if (receivers.empty())
+      return;
+    bool key = Clock::now() - last_prop_key > std::chrono::seconds(1);
+    if (key)
+      last_prop_key = Clock::now();
+    if (prop_sent.size() != found->size())
+      prop_sent.assign(found->size(), 0xffffffffu), key = true;
+    std::vector<uint8_t> chosen;
+    for (size_t i = 0; i < found->size(); i++) {
+      const auto &p = found->at(i);
+      uint32_t state = (p.at(8).get<uint32_t>() & 0xffff) |
+                       (uint32_t(p.at(7).get<int32_t>() & 0xffff) << 16);
+      if (key || !(state & 1) || state != prop_sent[i])
+        chosen.push_back(uint8_t(i));
+      prop_sent[i] = state;
+    }
+    for (size_t first = 0; first < chosen.size(); first += 40) {
+      size_t count = std::min<size_t>(40, chosen.size() - first);
+      server::ser::ByteArray bytes;
+      auto number = [&](uint64_t n, int width) {
+        for (int i = 0; i < width; i++)
+          bytes.push_back(static_cast<uint8_t>(n >> (8 * i)));
+      };
+      number(0x3130504e, 4);
+      number(data.at("epoch").get<uint64_t>(), 8);
+      number(data.at("tick").get<uint64_t>(), 8);
+      number(found->size(), 1);
+      number(count, 1);
+      for (size_t k = 0; k < count; k++) {
+        const auto &p = found->at(chosen[first + k]);
+        number(chosen[first + k], 1);
+        number(p.at(8).get<uint32_t>() & 0xff, 1);
+        number(uint32_t(p.at(7).get<int32_t>()) & 0xffff, 2);
+        for (int axis = 0; axis < 3; axis++)
+          number(std::bit_cast<uint32_t>(p.at(axis).get<float>()), 4);
+        for (int axis = 3; axis < 7; axis++)
+          number(uint16_t(int16_t(std::lround(
+                     std::clamp(p.at(axis).get<double>(), -1.0, 1.0) * 32767.0))),
+                 2);
+      }
+      server::Event e{.code = 188,
+                      .sender_actor_id = 0,
+                      .delivery_mode = luxon::enet::EnetDeliveryMode::Unreliable,
+                      .channel = 1,
+                      .data = std::move(bytes)};
+      e.receivers = receivers;
+      game->broadcast_event(e);
+    }
+  }
   void request(J command, std::string kind,
                std::weak_ptr<server::Peer> peer = {}) {
     auto self = weak_from_this();
@@ -223,6 +293,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
           last_full = Clock::now();
         }
         camera(data, full);
+        props(data);
       } else
         lost();
     } else if (kind == "join" || kind == "action" || kind == "input") {
@@ -289,6 +360,7 @@ public:
     game->custom_props[std::string("native_motor")] = int32_t(1);
     game->custom_props[std::string("native_crouch")] = true;
     game->custom_props[std::string("native_camera_pose")] = true;
+    game->custom_props[std::string("native_props")] = true;
     game->custom_props[std::string("native_costume_max")] = int32_t(10);
     game->lobby_props = {"server_name", "native_protocol", "native_map_sha256"};
   }
@@ -403,6 +475,8 @@ public:
       command["open"] = wantOpen;
     } else if (action == "role") {
       command["op"]="role"; command["actor"]=req.at("actor"); command["role"]=req.at("role");
+    } else if (action == "props_reset") {
+      command["op"] = "props_reset";
     } else if (action == "delete" || action == "reset") {
       set_visible(false);
       command["op"] = action;
@@ -563,6 +637,7 @@ public:
         if (op == "hello") {
           session.motion_ack=payload.value("motion_ack",false);
           session.camera_pose=payload.value("camera_pose",false);
+          session.props=payload.value("props",false);
           if (payload.value("protocol", 0) != 1 ||
               payload.value("map_sha256", "") != map_hash)
             return reject(handler, msg, req,
@@ -596,7 +671,7 @@ public:
         if (op == "action") {
           const auto action = payload.at("value").value("action", "");
           if (action != "sit" && action != "stand" && action != "property" &&
-              action != "board" && action != "disembark" && action != "costume" && action != "expression" && action != "drink_take" && action != "drink_sip" && action != "drink_return" && action != "role_primary" && action != "role_flight" && action != "role_broadcast")
+              action != "board" && action != "disembark" && action != "costume" && action != "expression" && action != "drink_take" && action != "drink_sip" && action != "drink_return" && action != "role_primary" && action != "role_flight" && action != "role_broadcast" && action != "prop_grab" && action != "prop_release" && action != "prop_distance")
             return reject(handler, msg, req,
                           "Use the canonical native interaction API");
           if (++session.action_count > 10)
