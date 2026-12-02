@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="154" viewBox="0 0 100 154">
+  <title>Side elevation of the station workshop and roller housing</title>
+  <defs>
+    <pattern id="workshop-bricks" patternUnits="userSpaceOnUse" width="32" height="18" x="436" y="291">
+      <path fill="none" stroke="#2e2e2e" stroke-width="1.2" d="M0 0h32M0 9h32M8 0v9m16 0v9"/>
+    </pattern>
+    <radialGradient id="workshop-lamplight">
+      <stop stop-color="#d8d8d8" stop-opacity=".38"/><stop offset=".43" stop-color="#bbb" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#bbb" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="workshop-wall">
+      <rect x="436" y="282" width="63" height="154"/>
+    </clipPath>
+  </defs>
+
+  <!-- Level sill, beam and brick courses in the same side elevation as the train. -->
+  <g transform="translate(-399 -282)">
+    <rect x="436" y="282" width="63" height="154" fill="#393939"/>
+    <rect x="436" y="289" width="63" height="128" fill="url(#workshop-bricks)"/>
+    <path fill="#4b4b4b" d="M436 282h63v6h-63Z"/>
+    <path fill="#252525" d="M436 288h63v3h-63Z"/>
+
+    <!-- A rear iron stanchion stands alone in the open-sided canopy. -->
+    <path fill="#4b4b4b" d="M399 282h37v3h-37Zm5 2h5v152h-5Z"/>
+    <path fill="#777" d="M404 286h1.5v141H404Z"/>
+    <path fill="#646464" d="M402 282h9v5h-9Zm1 145h7v6h-7Z"/>
+    <path fill="#404040" d="M402 433h9v3h-9Z"/>
+
+    <!-- A divided clerestory and a small shaded inspection lamp. -->
+    <path fill="#242424" d="M469 301h25v26h-25Z"/>
+    <path fill="#929292" d="M472 304h8v9h-8Zm11 0h8v9h-8Z"/>
+    <path fill="#606060" d="M472 315h8v9h-8Zm11 0h8v9h-8Z"/>
+    <rect x="467" y="327" width="29" height="2" fill="#595959"/>
+    <ellipse cx="452" cy="320" rx="17" ry="25" fill="url(#workshop-lamplight)" clip-path="url(#workshop-wall)"/>
+    <rect x="451" y="289" width="2" height="16" fill="#888"/>
+    <path fill="#737373" d="M445 309q1-2 4-3l1-3h4l1 3q3 1 4 3Z"/>
+    <path fill="#e7e7e7" d="M445 309h14v2h-2q-1 3-5 3t-5-3h-2Z"/>
+
+    <path fill="#292929" d="M436 415h63v21h-63Z"/>
+    <path fill="#585858" d="M436 414h63v3h-63Z"/>
+
+    <!-- End plate of the overhead roll, directly above the edge-on moving strip. -->
+    <rect x="428" y="282" width="16" height="11" rx="1" fill="#383838"/>
+    <path fill="#777" d="M428 282h16v2h-16Zm3 9h10v2h-10Z"/>
+    <circle cx="436" cy="287.5" r="4" fill="#696969"/>
+    <circle cx="436" cy="287.5" r="1.7" fill="#b7b7b7"/>
+  </g>
+</svg>
