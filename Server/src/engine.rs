@@ -244,6 +244,7 @@ impl Engine {
                 // Static prop descriptions travel once, with the room opening;
                 // the transport publishes them as a room property.
                 s["prop_defs"] = r.prop_defs();
+                s["quest_defs"] = r.quest_defs();
                 self.dirty = true;
                 Ok(s)
             }

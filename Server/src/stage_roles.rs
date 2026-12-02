@@ -8,6 +8,8 @@ struct StageRoleState {
     hidden: bool,
     flying: bool,
     at_desk: bool,
+    // Operator: the player this camera keeps station behind, 0 for free flight.
+    follow: i32,
     #[serde(skip)]
     return_position: Option<Vector>,
 }
@@ -30,6 +32,9 @@ impl Room {
         if let Some(s)=p.seat.take(){self.seats[s]=0;}
         self.activities.detach(actor);
         p.crouched=false;p.motor=Default::default();p.input=None;p.jump_pending=false;p.jump_held=false;p.grab=None;
+        // Landing always happens in the estate: an operator does not materialise inside a quest room.
+        if !flying {p.wing=None;}
+        p.warp=p.warp.wrapping_add(1);
         let rb=&mut self.physics.bodies[p.body];
         rb.set_body_type(if flying {RigidBodyType::KinematicPositionBased}else{RigidBodyType::Dynamic},true);
         rb.set_translation(pos,true);rb.set_linvel(Vector::ZERO,true);
@@ -82,6 +87,34 @@ impl Room {
         let role=&mut self.players.get_mut(&actor).unwrap().role;
         role.flying=!flying;role.return_position=if flying {None}else{Some(previous)};
         self.revision+=1;Ok(())
+    }
+    /// Operator camera: jump to a player wherever they are (the wing included).
+    fn role_goto(&mut self,actor:i32,target:i32)->Result<()> {
+        let p=self.players.get(&actor).ok_or("not_joined")?;
+        if p.role.kind!=StageRole::Operator{return Err("operator_required".into());}
+        if target==actor{return Err("invalid_target".into());}
+        let other=self.players.get(&target).ok_or("target_not_joined")?;
+        let wing=other.wing;
+        let yaw=other.input.as_ref().map_or(0.,|i|i.yaw);
+        let pos=self.physics.bodies[other.body].translation()+Rotation::from_rotation_y(yaw.to_radians())*Vector::new(0.,0.,-2.)+Vector::Y*0.9;
+        let previous=self.physics.bodies[p.body].translation();
+        let (was_flying,saved)=(p.role.flying,p.role.return_position);
+        self.role_move(actor,pos,true);
+        let p=self.players.get_mut(&actor).unwrap();
+        p.wing=wing;p.role.flying=true;p.role.follow=0;
+        // The first jump remembers where to land; later jumps keep that point.
+        p.role.return_position=if was_flying{saved}else{Some(previous)};
+        self.revision+=1;Ok(())
+    }
+    fn role_follow(&mut self,actor:i32,target:i32)->Result<()> {
+        if target==0 {
+            let p=self.players.get_mut(&actor).ok_or("not_joined")?;
+            if p.role.kind!=StageRole::Operator{return Err("operator_required".into());}
+            p.role.follow=0;self.revision+=1;return Ok(());
+        }
+        self.role_goto(actor,target)?;
+        self.players.get_mut(&actor).unwrap().role.follow=target;
+        Ok(())
     }
     fn role_broadcast(&mut self,actor:i32)->Result<()> {
         if self.players.get(&actor).ok_or("not_joined")?.role.kind!=StageRole::Operator{return Err("operator_required".into());}

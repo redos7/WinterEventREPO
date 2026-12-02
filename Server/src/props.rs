@@ -387,14 +387,12 @@ impl Room {
                 continue;
             }
             let pos = body.translation();
+            let outside = |b: [f32; 4]| pos.x < origin[0] + b[0] - 2. || pos.x > origin[0] + b[2] + 2. || pos.z < origin[2] + b[1] - 2. || pos.z > origin[2] + b[3] + 2.;
             let lost = !pos.is_finite()
                 || !body.rotation().is_finite()
                 || pos.y < origin[1] - 15.
                 || pos.y > origin[1] + 80.
-                || pos.x < origin[0] + bounds[0] - 2.
-                || pos.x > origin[0] + bounds[2] + 2.
-                || pos.z < origin[2] + bounds[1] - 2.
-                || pos.z > origin[2] + bounds[3] + 2.;
+                || (outside(bounds) && self.map.quest.as_ref().is_none_or(|q| outside(q.bounds)));
             if lost {
                 body.set_position(prop.home, true);
                 body.set_linvel(Vector::ZERO, true);
@@ -493,6 +491,7 @@ mod props_recovery {
             friction: 0.6,
             restitution: 0.1,
         }];
+        map.quest = None;
         let mut r = Room::new("recovery".into(), Arc::new(map), 1).unwrap();
         r.open = true;
         r.join(1, "human".into()).unwrap();
