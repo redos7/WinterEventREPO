@@ -92,3 +92,17 @@ State is transient membership/presentation, not persisted world progression.
 ### Native table drinks
 
 Snapshots expose `drinks[30]` when the map contains the thirty original Place anchors. Each entry has owner (0 at the table), sips (0–3), canonical sip_tick and per-hold serial. Actions `drink_take`, `drink_sip`, `drink_return` take an integer `drink` index, never an actor ID. The transport inserts the authenticated actor. Pickup/return require 2.8m reach; pickup is exclusive and a player may hold only one drink. Sips are limited to one per two seconds. Return/refill and disconnect restore the original setting. These transient social props are not generic campaign item physics and do not modify SavedRoom. Older clients ignore the added snapshot field.
+
+### Late-join spawn clearance (2.6.8 backend hotfix)
+
+An arrival slot reservation is not physical occupancy. Joining checks every
+existing player's current XZ position against each candidate anchor with 0.7m
+clearance (two 0.3m capsule radii plus margin), including the spawn's vertical
+drop. Prefer unassigned clear anchors, then clear previously assigned anchors.
+If none is clear, reject with `no_spawn`; never reposition incumbents to admit
+a newcomer. Wire format and client version are unchanged.
+
+Regression coverage moves an incumbent onto the next unused arrival, checks
+180 simulation steps without displacement, exercises reuse of vacated anchors
+at capacity, and verifies blocked admission leaves existing players untouched.
+The drink ownership fixture uses non-overlapping capsules within shared reach.
