@@ -12,6 +12,7 @@ fn cube(size: f32, mass: f32, position: [f32; 3]) -> PropDef {
 fn room(props: Vec<PropDef>, players: i32) -> Room {
     let mut map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
     map.props = props;
+    map.quest = None;
     let mut r = Room::new("bench".into(), Arc::new(map), 1).unwrap();
     r.open = true;
     for a in 1..=players {

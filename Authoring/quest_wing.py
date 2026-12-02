@@ -1,0 +1,265 @@
+"""The quest wing, described once.
+
+Writes what the server needs (collision boxes, rooms, zones, buttons, room
+props) and what the Blender build needs (shells, solids, dressing, lights):
+
+    python3 Authoring/quest_wing.py
+      -> Server/data/quest.json, Server/data/quest_props.json
+      -> Authoring/quest/layout.json
+    python3 Server/export_map.py . --props-only      (merges both into cabaret.json)
+    blender -b -P Authoring/quest_blender.py         (builds Map/QuestWing.glb)
+
+Coordinates are map-local metres like the rest of the map; +y is up. The wing
+sits far east of the estate (the estate ends at x = 49) and nothing connects
+them: rooms are sealed boxes that players are teleported into.
+"""
+import json, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+WALL = 0.3
+BOUNDS = [150, -45, 245, 25]
+colliders, rooms, props, shells, solids, dressing, lights = [], [], [], [], [], [], []
+
+
+def box(center, size, yaw=0.0):
+    colliders.append(dict(center=[round(v, 3) for v in center], size=[round(v, 3) for v in size], yaw=yaw))
+
+
+def solid(name, center, size, material, room):
+    """A visible block that is also a collision box."""
+    box(center, size)
+    solids.append(dict(name=name, room=room, center=center, size=size, material=material))
+
+
+def shell(room, c, w, h, d, style, floor=True):
+    cx, _, cz = c
+    if floor:
+        box([cx, -0.2, cz], [w + 2 * WALL, 0.4, d + 2 * WALL])
+    box([cx, h + 0.2, cz], [w + 2 * WALL, 0.4, d + 2 * WALL])
+    box([cx - w / 2 - WALL / 2, h / 2, cz], [WALL, h, d + 2 * WALL])
+    box([cx + w / 2 + WALL / 2, h / 2, cz], [WALL, h, d + 2 * WALL])
+    box([cx, h / 2, cz - d / 2 - WALL / 2], [w + 2 * WALL, h, WALL])
+    box([cx, h / 2, cz + d / 2 + WALL / 2], [w + 2 * WALL, h, WALL])
+    shells.append(dict(room=room, center=[cx, 0, cz], size=[w, h, d], has_floor=floor, **style))
+
+
+def prop(kind, shape, mass, position, **extra):
+    props.append(dict(kind=kind, shape=shape, mass=mass, position=[round(v, 3) for v in position], **extra))
+    return len(props) - 1
+
+
+def place(asset, room, position, yaw=0.0, height=None, width=None):
+    """Dressing: a generated model set on the floor at `position`, scaled to a height or width."""
+    dressing.append(dict(asset=asset, room=room, position=position, yaw=yaw, height=height, width=width))
+
+
+def lamp(room, position, power=1.0, color=(1.0, 0.78, 0.52)):
+    lights.append(dict(room=room, position=position, power=power, color=color))
+
+
+def room(id, title, c, size, board, spawns, limit, hint_after, hint, puzzle, room_props=()):
+    rooms.append(dict(id=id, title=title, center=c, size=size, board=board, spawns=spawns, limit=limit,
+                      hint_after=hint_after, hint=hint, props=list(room_props), puzzle=puzzle))
+
+
+def row(cx, z, n=4, step=1.5, y=0.9):
+    return [[cx - step * (n - 1) / 2 + step * i, y, z] for i in range(n)]
+
+
+def zone(cx, cz, w, d, y0, y1):
+    return dict(min=[cx - w / 2, y0, cz - d / 2], max=[cx + w / 2, y1, cz + d / 2])
+
+
+# 1. Wardrobe -------------------------------------------------------------
+c = [160, 0, -25]; W, H, D = 8, 4, 8
+shell('wardrobe', c, W, H, D, dict(floor='parquet', wall='damask_red', trim='oak'))
+place('wardrobe', 'wardrobe', [c[0] - 2.6, 0, c[2] + 3.45], 180, height=2.5)
+place('wardrobe', 'wardrobe', [c[0] + 2.6, 0, c[2] + 3.45], 180, height=2.5)
+place('notice_board', 'wardrobe', [c[0], 1.35, c[2] + 3.93], 180, width=2.4)
+for x in (-2.5, 2.5):
+    lamp('wardrobe', [c[0] + x, 3.3, c[2]], 1.0)
+room('wardrobe', 'Гардеробная', c, [W, H, D], [c[0], 2.05, c[2] + 3.9, 180], row(c[0], c[2] - 2.5), 300, 150,
+     'Наденьте костюмы с доски (Esc → Skins), каждый свой, и вместе покажите эмоцию под ними.', dict(type='wardrobe'))
+
+# 2. Telegraph ------------------------------------------------------------
+c = [180, 0, -25]; W, H, D = 10, 4, 8
+shell('telegraph', c, W, H, D, dict(floor='planks_dark', wall='panel_green', trim='brass'))
+solid('glass', [c[0], H / 2, c[2]], [0.12, H, D], 'glass', 'telegraph')
+buttons = []
+for i in range(6):
+    z = c[2] - 2.5 + i * 1.0
+    box([c[0] + 4.55, 0.45, z], [0.45, 0.9, 0.45])
+    place('button_pedestal', 'telegraph', [c[0] + 4.55, 0, z], -90, height=1.0)
+    buttons.append([c[0] + 4.5, 1.0, z])
+place('telegraph_desk', 'telegraph', [c[0] - 4.2, 0, c[2] + 2.4], 90, height=1.25)
+place('notice_board', 'telegraph', [c[0] - 4.93, 1.35, c[2] - 0.6], 90, width=2.4)
+lamp('telegraph', [c[0] - 2.6, 3.3, c[2]], 1.0); lamp('telegraph', [c[0] + 2.6, 3.3, c[2]], 1.0)
+room('telegraph', 'Телеграф', c, [W, H, D], [c[0] - 4.9, 2.05, c[2] - 0.6, 90],
+     [[c[0] - 2.5, 0.9, c[2] - 1], [c[0] + 2.5, 0.9, c[2] - 1], [c[0] - 2.5, 0.9, c[2] + 1], [c[0] + 2.5, 0.9, c[2] + 1]], 300, 150,
+     'Шифр видно только с одной стороны стекла. Диктуйте номера по порядку — кнопки нажимает другая сторона.',
+     dict(type='sequence', buttons=buttons, length=6))
+
+# 3. Scale ----------------------------------------------------------------
+c = [200, 0, -25]; W, H, D = 8, 4, 8
+shell('scale', c, W, H, D, dict(floor='stone', wall='brick_white', trim='iron'))
+solid('platform', [c[0], 0.075, c[2] + 2.0], [1.6, 0.15, 1.6], 'brass', 'scale')
+place('platform_scale', 'scale', [c[0], 0, c[2] + 3.3], 180, height=2.0)
+place('notice_board', 'scale', [c[0] + 2.4, 1.35, c[2] + 3.93], 180, width=2.2)
+place('storage_shelf', 'scale', [c[0] - 3.5, 0, c[2] + 1.0], 90, height=2.4)
+lamp('scale', [c[0], 3.3, c[2] + 1.5], 1.1); lamp('scale', [c[0], 3.3, c[2] - 2.0], 0.8)
+weights = []
+for i, mass in enumerate([0.5, 0.8, 1.1, 1.4, 1.7, 2.3]):
+    r = 0.07 + 0.035 * mass
+    weights.append(prop('weight', dict(type='cylinder', half_height=round(r * 1.1, 3), radius=round(r, 3)), mass,
+                        [c[0] - 2.5 + i * 1.0, r * 1.1, c[2] - 3.0]))
+room('scale', 'Весы', c, [W, H, D], [c[0] + 2.4, 2.05, c[2] + 3.9, 180], row(c[0], c[2] - 1.2), 300, 150,
+     'На доске — нужный вес. Гири разные: на каждой выбита масса. Ставьте на платформу и не держите в руках.',
+     dict(type='scale', zone=zone(c[0], c[2] + 2.0, 1.6, 1.6, 0.1, 1.6), kind='weight', picks=3), weights)
+
+# 4. Chest ----------------------------------------------------------------
+c = [220, 0, -25]; W, H, D = 6, 4, 16
+shell('chest', c, W, H, D, dict(floor='flagstone', wall='stone_dark', trim='oak'))
+for z in (-2.5, 2.5):
+    solid('barrier', [c[0], 0.25, c[2] + z], [W, 0.5, 0.4], 'oak_beam', 'chest')
+solid('pedestal', [c[0], 0.1, c[2] + 6.5], [1.6, 0.2, 1.6], 'stone_carved', 'chest')
+place('notice_board', 'chest', [c[0], 1.6, c[2] + 7.93], 180, width=2.2)
+for z in (-5.5, 0.0, 5.5):
+    lamp('chest', [c[0], 3.3, c[2] + z], 0.9)
+chest = prop('chest', dict(type='box', size=[0.9, 0.5, 0.6]), 7.0, [c[0], 0.25, c[2] - 5.5])
+room('chest', 'Сундук', c, [W, H, D], [c[0], 2.3, c[2] + 7.9, 180], row(c[0], c[2] - 7.0, step=1.3), 360, 180,
+     'Сундук слишком тяжёл для одного: беритесь все вместе и несите через барьеры на постамент. Отпустил один — упал у всех.',
+     dict(type='deliver', zone=zone(c[0], c[2] + 6.5, 1.6, 1.6, 0.15, 1.7), kind='chest', all_hands=True), [chest])
+
+# 5. Warehouse ------------------------------------------------------------
+c = [160, 0, 0]; W, H, D = 8, 6, 8
+shell('warehouse', c, W, H, D, dict(floor='planks_light', wall='brick_red', trim='iron'))
+place('storage_shelf', 'warehouse', [c[0] + 3.5, 0, c[2] - 1.5], -90, height=2.6)
+place('storage_shelf', 'warehouse', [c[0] + 3.5, 0, c[2] + 1.5], -90, height=2.6)
+place('notice_board', 'warehouse', [c[0] - 3.93, 1.35, c[2]], 90, width=2.2)
+lamp('warehouse', [c[0], 5.2, c[2]], 1.5); lamp('warehouse', [c[0], 2.6, c[2] - 3.0], 0.6)
+crates = [prop('crate', dict(type='box', size=[0.6, 0.6, 0.6]), 2.0, [c[0] - 2.4 + i * 1.2, 0.3, c[2] - 2.8]) for i in range(5)]
+room('warehouse', 'Склад', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 1.0), 420, 210,
+     'Кнопка под самым потолком. С пола не допрыгнуть — сложите из ящиков ступени.',
+     dict(type='reach', button=[c[0], 5.2, c[2] + 3.8]), crates)
+
+# 6. Mail sorting ---------------------------------------------------------
+c = [180, 0, 0]; W, H, D = 10, 4, 8
+shell('mail', c, W, H, D, dict(floor='tiles_check', wall='panel_blue', trim='brass'))
+kinds = ['parcel_red', 'parcel_green', 'parcel_blue', 'parcel_gold']
+bins = []
+for i, x in enumerate((-3.6, -1.2, 1.2, 3.6)):
+    bins.append(zone(c[0] + x, c[2] + 2.9, 1.2, 1.2, 0.0, 1.4))
+    solids.append(dict(name='bin_mat', room='mail', center=[c[0] + x, 0.01, c[2] + 2.9], size=[1.2, 0.02, 1.2], material='mat', slot=i))
+    place('mail_bin', 'mail', [c[0] + x, 0, c[2] + 3.6], 180, width=1.0)
+place('notice_board', 'mail', [c[0], 1.9, c[2] + 3.93], 180, width=3.0)
+lamp('mail', [c[0] - 2.6, 3.3, c[2]], 1.0); lamp('mail', [c[0] + 2.6, 3.3, c[2]], 1.0)
+parcels = [prop(kinds[i % 4], dict(type='box', size=[0.35, 0.35, 0.35]), 0.8,
+                [c[0] - 3.15 + (i % 4) * 2.1, 0.175, c[2] - 3.1 + (i // 4) * 0.9]) for i in range(8)]
+room('mail', 'Сортировка почты', c, [W, H, D], [c[0], 2.55, c[2] + 3.9, 180], row(c[0], c[2] - 1.2), 240, 120,
+     'Над каждым лотком — цвет ленты. Разложите посылки по цветам и не держите их в руках.',
+     dict(type='sort', bins=bins, kinds=kinds), parcels)
+
+# 7. Clock workshop ---------------------------------------------------------
+c = [200, 0, 0]; W, H, D = 8, 4, 8
+shell('workshop', c, W, H, D, dict(floor='planks_dark', wall='panel_oak', trim='brass'))
+gears = ['gear_1', 'gear_2', 'gear_3', 'gear_4']
+axles = []
+for i, x in enumerate((-2.7, -0.9, 0.9, 2.7)):
+    axles.append(zone(c[0] + x, c[2] + 2.9, 1.1, 1.1, 0.0, 1.4))
+    solids.append(dict(name='axle_mat', room='workshop', center=[c[0] + x, 0.01, c[2] + 2.9], size=[1.1, 0.02, 1.1], material='mat', slot=i))
+place('clock_face', 'workshop', [c[0], 2.2, c[2] + 3.93], 180, width=1.6)
+place('notice_board', 'workshop', [c[0] - 3.93, 1.35, c[2]], 90, width=2.4)
+lamp('workshop', [c[0], 3.3, c[2] + 1.5], 1.1); lamp('workshop', [c[0], 3.3, c[2] - 2.0], 0.8)
+cogs = [prop(gears[i], dict(type='cylinder', half_height=0.06, radius=0.2 + 0.06 * i), 0.6 + 0.4 * i,
+             [c[0] - 2.4 + i * 1.6, 0.06, c[2] - 3.0]) for i in range(4)]
+room('workshop', 'Часовая мастерская', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 1.2), 300, 150,
+     'На доске — какая шестерня на какую ось. Считайте зубья: положите каждую на свой круг и отпустите.',
+     dict(type='sort', bins=axles, kinds=gears), cogs)
+
+# 8. Boiler room ------------------------------------------------------------
+c = [220, 0, 0]; W, H, D = 8, 4, 8
+shell('boiler', c, W, H, D, dict(floor='stone', wall='brick_red', trim='iron'))
+valves = []
+for x, z in ((-2.8, -2.6), (2.8, -2.6), (-2.8, 2.6), (2.8, 2.6)):
+    box([c[0] + x, 0.5, c[2] + z], [0.5, 1.0, 0.5])
+    place('valve_stand', 'boiler', [c[0] + x, 0, c[2] + z], 0, height=1.25)
+    valves.append([c[0] + x, 1.05, c[2] + z])
+place('boiler_tank', 'boiler', [c[0], 0, c[2] + 3.0], 180, height=2.8)
+place('notice_board', 'boiler', [c[0] - 3.93, 1.35, c[2]], 90, width=2.4)
+lamp('boiler', [c[0], 3.3, c[2]], 1.0, (1.0, 0.62, 0.38))
+room('boiler', 'Котельная', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 0.8), 300, 150,
+     'Каждый встаёт к своему вентилю. Давление растёт само — стравливайте понемногу и держите все стрелки в зелёном одновременно.',
+     dict(type='boiler', valves=valves))
+
+# 9. Creaking floor ---------------------------------------------------------
+c = [160, 0, 17]; W, H, D = 8, 5, 14
+shell('floor', c, W, H, D, dict(floor='planks_light', wall='panel_green', trim='oak'))
+z0 = c[2] - D / 2
+solid('gallery', [c[0], 2.6, z0 + 1.1], [W, 0.2, 2.2], 'oak_beam', 'floor')
+solid('gallery_glass', [c[0], 2.7 + (H - 2.7) / 2, z0 + 2.25], [W, H - 2.7, 0.1], 'glass', 'floor')
+lamp('floor', [c[0], 4.3, c[2] - 1.0], 1.2); lamp('floor', [c[0], 4.3, c[2] + 4.5], 1.0); lamp('floor', [c[0], 2.2, z0 + 1.1], 0.5)
+place('notice_board', 'floor', [c[0], 3.25, z0 + 0.07], 0, width=2.6)
+room('floor', 'Скрипучий пол', c, [W, H, D], [c[0], 3.9, z0 + 0.1, 0],
+     [[c[0] - 1.0, 0.9, z0 + 1.1], [c[0] - 1.0, 3.6, z0 + 1.1], [c[0] + 1.0, 0.9, z0 + 1.1], [c[0] + 1.0, 3.6, z0 + 1.1]], 360, 180,
+     'Карту безопасных плит видно только с галереи. Те, кто наверху, ведут голосом; те, кто внизу, идут по одной плите.',
+     dict(type='floor', origin=[c[0] - 3.0, 0, z0 + 2.6], cols=5, rows=7, tile=1.2, goal=zone(c[0], z0 + 12.4, 7.6, 2.6, 0.0, 2.2)))
+
+# 10. Memory pantry ---------------------------------------------------------
+c = [180, 0, 17]; W, H, D = 8, 4, 8
+shell('memory', c, W, H, D, dict(floor='tiles_check', wall='panel_oak', trim='brass'))
+drawers = [[c[0] - 2.25 + col * 1.5, 0.65 + rowi * 0.6, c[2] + 3.75] for rowi in range(4) for col in range(4)]
+solid('cabinet', [c[0], 1.5, c[2] + 3.7], [6.6, 3.0, 0.6], 'cabinet', 'memory')
+place('notice_board', 'memory', [c[0] - 3.93, 1.35, c[2]], 90, width=2.2)
+lamp('memory', [c[0], 3.3, c[2] + 0.8], 1.2); lamp('memory', [c[0], 3.3, c[2] - 2.4], 0.7)
+room('memory', 'Кладовая памяти', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 1.2), 300, 150,
+     'Открывайте ящики по два: одинаковые остаются открытыми. Запоминайте вслух — память у команды общая.',
+     dict(type='memory', drawers=drawers))
+
+# 11. Mirror gallery --------------------------------------------------------
+c = [200, 0, 17]; W, H, D = 10, 4, 10
+shell('mirrors', c, W, H, D, dict(floor='marble', wall='damask_blue', trim='brass'))
+path = [(-4.2, -4.2), (4.2, -4.2), (4.2, -1.4), (-4.2, -1.4), (-4.2, 1.4), (4.2, 1.4), (4.2, 4.2)]
+mirrors = [[c[0] + x, 1.4, c[2] + z] for x, z in path[1:-1]]
+for x, z in path[1:-1]:
+    box([c[0] + x, 0.6, c[2] + z], [0.5, 1.2, 0.5])
+    place('mirror_stand', 'mirrors', [c[0] + x, 0, c[2] + z], 90 if x > 0 else -90, height=1.9)
+plates = [zone(c[0] - 3.0, c[2] + 1.4, 1.2, 1.2, 0.0, 2.2), zone(c[0] + 3.0, c[2] + 1.4, 1.2, 1.2, 0.0, 2.2)]
+for i, x in enumerate((-3.0, 3.0)):
+    solids.append(dict(name='plate', room='mirrors', center=[c[0] + x, 0.01, c[2] + 1.4], size=[1.2, 0.02, 1.2], material='brass', slot=i))
+place('notice_board', 'mirrors', [c[0], 1.35, c[2] - 4.93], 0, width=2.4)
+lamp('mirrors', [c[0], 3.3, c[2] - 2.5], 0.7, (0.75, 0.82, 1.0)); lamp('mirrors', [c[0], 3.3, c[2] + 2.5], 0.7, (0.75, 0.82, 1.0))
+room('mirrors', 'Зеркальная галерея', c, [W, H, D], [c[0], 2.05, c[2] - 4.9, 0], row(c[0], c[2] - 3.0), 360, 180,
+     'Луч идёт от зеркала к зеркалу и гаснет на первом повёрнутом не так. Поворот одного зеркала поворачивает и следующее. Когда луч дойдёт — встаньте на обе латунные плиты.',
+     dict(type='mirrors', mirrors=mirrors, plates=plates, source=[c[0] + path[0][0], 1.4, c[2] + path[0][1]], receiver=[c[0] + path[-1][0], 1.4, c[2] + path[-1][1]]))
+
+# 12. Bridge (experimental) -------------------------------------------------
+# The gap is 2.4 m; each side has a 1.1 m shelf sunk by the plank thickness, so a
+# plank laid across lies flush with the floor and cannot be kicked into the pit.
+c = [220, 0, 17]; W, H, D = 6, 5, 14
+shell('bridge', c, W, H, D, dict(floor='flagstone', wall='stone_dark', trim='iron'), floor=False)
+z0 = c[2] - D / 2
+T = 0.12
+near, far = z0 + 4.7, z0 + 9.3              # floor ends / resumes
+gap0, gap1 = near + 1.1, far - 1.1          # the pit itself
+box([c[0], -0.2, (z0 - WALL + near) / 2], [W + 2 * WALL, 0.4, near - z0 + WALL])
+box([c[0], -0.2, (far + z0 + D + WALL) / 2], [W + 2 * WALL, 0.4, z0 + D + WALL - far])
+box([c[0], -0.2 - T, (near + gap0) / 2], [W, 0.4, gap0 - near])
+box([c[0], -0.2 - T, (gap1 + far) / 2], [W, 0.4, far - gap1])
+box([c[0], -3.2, c[2]], [W + 2 * WALL, 0.4, D])
+solids.append(dict(name='pit', room='bridge', center=[c[0], -1.5, (gap0 + gap1) / 2], size=[W, 3.0, gap1 - gap0], material='pit',
+                   shelves=[near, gap0, gap1, far], thickness=T))
+planks = [prop('plank', dict(type='box', size=[0.8, T, 3.8]), 2.6, [c[0] - 1.8 + i * 1.8, T / 2, z0 + 2.3]) for i in range(3)]
+place('notice_board', 'bridge', [c[0] - 2.93, 1.35, z0 + 2.3], 90, width=2.2)
+lamp('bridge', [c[0], 4.2, z0 + 2.3], 1.0); lamp('bridge', [c[0], 4.2, c[2]], 0.9); lamp('bridge', [c[0], 4.2, z0 + 11.6], 1.0)
+room('bridge', 'Мост', c, [W, H, D], [c[0] - 2.9, 2.05, z0 + 2.3, 90], row(c[0], z0 + 1.0, step=1.3), 420, 210,
+     'Доски ложатся в пазы по краям провала и держат человека. Донесите, уложите вдоль и переходите — на той стороне должны оказаться все.',
+     dict(type='gather', goal=zone(c[0], z0 + 11.6, W - 0.4, 4.0, 0.0, 2.4), fall_below=-1.0), planks)
+
+data = ROOT / 'Server/data'
+(data / 'quest.json').write_text(json.dumps(dict(bounds=BOUNDS, colliders=colliders, rooms=rooms), ensure_ascii=False, indent=1) + '\n')
+(data / 'quest_props.json').write_text(json.dumps(props, indent=1) + '\n')
+out = ROOT / 'Authoring/quest'
+out.mkdir(exist_ok=True)
+(out / 'layout.json').write_text(json.dumps(dict(shells=shells, solids=solids, dressing=dressing, lights=lights,
+                                                 boards=[dict(room=r['id'], board=r['board']) for r in rooms]), ensure_ascii=False, indent=1) + '\n')
+print(len(rooms), 'rooms,', len(colliders), 'collision boxes,', len(props), 'room props,', len(dressing), 'dressing placements')
