@@ -197,6 +197,12 @@ pub struct Input {
     pub pitch: f32,
     #[serde(default)]
     pub fov: f32,
+    /// While holding a prop: the stock grabber's pull point and target
+    /// orientation in world space. Bounded by the server (see props.rs).
+    #[serde(default)]
+    pub pull: Option<[f32; 3]>,
+    #[serde(default)]
+    pub turn: Option<[f32; 4]>,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
@@ -223,7 +229,12 @@ pub enum Action {
     DrinkTake { drink: usize },
     DrinkSip { drink: usize },
     DrinkReturn { drink: usize },
-    PropGrab { prop: usize },
+    PropGrab {
+        prop: usize,
+        /// Where the player's crosshair met the prop, in world space.
+        #[serde(default)]
+        point: Option<[f32; 3]>,
+    },
     PropRelease,
     PropDistance { distance: f32 },
     Expression { weights: [u8; 32] },
@@ -475,6 +486,11 @@ impl Room {
             || !input.fov.is_finite() || (input.fov!=0. && !(30. ..=140.).contains(&input.fov))
             || !input.pitch.is_finite() || input.pitch.abs() > 90.0
             || input.direction.iter().map(|x| x * x).sum::<f32>() > 1.001
+            || input.pull.is_some_and(|p| !p.iter().all(|x| x.is_finite()))
+            || input.turn.is_some_and(|q| {
+                !q.iter().all(|x| x.is_finite())
+                    || !(0.9..=1.1).contains(&q.iter().map(|x| x * x).sum::<f32>())
+            })
         {
             return Err("invalid_input".into());
         }
@@ -525,7 +541,7 @@ impl Room {
                 if position.distance(self.map.point(*home)) > 2.8 { return Err("out_of_reach".into()); }
                 self.drinks[drink] = Drink::default();
             }
-            Action::PropGrab { prop } => self.prop_grab(actor, prop)?,
+            Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
             Action::PropRelease => self.prop_release(actor)?,
             // Hold distance is not replicated state, so it is not a revision.
             Action::PropDistance { distance } => return self.prop_distance(actor, distance),

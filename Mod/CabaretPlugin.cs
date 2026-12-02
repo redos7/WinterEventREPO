@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.7.1")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.8.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -65,7 +65,7 @@ namespace StarlightCabaret
             }
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
-            patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(CabaretSocialMode));
+            patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
             patches.PatchAll(typeof(ChristmasWardrobe));
             CabaretLevel.Register(RunManager.instance);
@@ -109,6 +109,7 @@ namespace StarlightCabaret
                     drinks=new CabaretDrinks(hall);
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
                     root.AddComponent<StageRoles>().Bind(hall);
+                    root.AddComponent<NativeProps>();
                     giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
                     giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();
                     root.SetActive(true);hall.SetVisible(false); Physics.SyncTransforms();

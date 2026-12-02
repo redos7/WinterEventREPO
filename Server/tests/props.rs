@@ -96,8 +96,8 @@ fn maps_without_props_are_unchanged_and_authored_props_rest_asleep() {
 fn light_prop_is_lifted_follows_the_aim_and_is_released() {
     let mut r = room(vec![crate_ahead(1., 1.6)], 1);
     tick(&mut r, 1, &[(1, 0., 0.)]);
-    r.action(1, Action::PropGrab { prop: 0 }).unwrap();
-    assert_eq!(r.action(1, Action::PropGrab { prop: 0 }).unwrap_err(), "already_holding");
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
+    assert_eq!(r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap_err(), "already_holding");
     assert_eq!(player(&r, 0)["grab"], 0);
     let mut seq = hold(&mut r, 2, 75, &[(1, 0., 0.)]);
     let eye = [0., py(&r, 0) + 0.65, -68. + ARRIVAL_Z as f64];
@@ -139,11 +139,11 @@ fn heavy_prop_needs_two_holders() {
     // 32/mass m/s^2 per holder: 6.4 for 5 kg, below gravity alone, above it together.
     let mut r = room(vec![crate_ahead(5., 1.4)], 2);
     tick(&mut r, 1, &[(1, 0., -30.), (2, 0., -30.)]);
-    r.action(1, Action::PropGrab { prop: 0 }).unwrap();
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
     let mut seq = hold(&mut r, 2, 120, &[(1, 0., -30.), (2, 0., -30.)]);
     let alone = prop(&r, 0).pos[1];
     assert!(alone < 0.3, "one holder lifted 5 kg to {alone}");
-    r.action(2, Action::PropGrab { prop: 0 }).unwrap();
+    r.action(2, Action::PropGrab { prop: 0, point: None }).unwrap();
     seq = hold(&mut r, seq, 150, &[(1, 0., -30.), (2, 0., -30.)]);
     let p = prop(&r, 0);
     assert!(p.holders == 2 && p.pos[1] > 0.7, "two holders raised it only to {}", p.pos[1]);
@@ -157,20 +157,26 @@ fn heavy_prop_needs_two_holders() {
 fn grab_needs_reach_line_of_sight_and_a_free_slot() {
     let wall = PropDef { pushable: false, ..boxed("slab", [3., 2.4, 0.3], 400., [0., 1.2, ARRIVAL_Z + 1.2]) };
     let mut r = room(vec![crate_ahead(1., 2.2), wall, crate_ahead(1., 6.5)], 1);
-    assert_eq!(r.action(1, Action::PropGrab { prop: 0 }).unwrap_err(), "no_aim");
+    assert_eq!(r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap_err(), "no_aim");
     tick(&mut r, 1, &[(1, 0., 0.)]);
-    assert_eq!(r.action(1, Action::PropGrab { prop: 0 }).unwrap_err(), "prop_obstructed");
-    assert_eq!(r.action(1, Action::PropGrab { prop: 9 }).unwrap_err(), "invalid_prop");
+    assert_eq!(r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap_err(), "prop_obstructed");
+    assert_eq!(r.action(1, Action::PropGrab { prop: 9, point: None }).unwrap_err(), "invalid_prop");
     let mut r = room(vec![crate_ahead(1., 6.5)], 1);
     tick(&mut r, 1, &[(1, 0., 0.)]);
-    assert_eq!(r.action(1, Action::PropGrab { prop: 0 }).unwrap_err(), "out_of_reach");
+    assert_eq!(r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap_err(), "out_of_reach");
+    // Another player's body is not an obstacle, as with the stock grabber:
+    // player 2 stands exactly between player 1 and a crate further along the row.
+    let mut r = room(vec![boxed("crate", [0.4, 0.4, 0.4], 1., [-1.9, 0.2, ARRIVAL_Z])], 2);
+    tick(&mut r, 1, &[(1, 270., 0.), (2, 0., 0.)]);
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
+    assert_eq!(prop(&r, 0).holder, 1);
     // Five players stand within reach; the fifth finds the prop busy.
     let mut r = room(vec![crate_ahead(40., 1.6)], 5);
     tick(&mut r, 1, &[(1, 0., 0.), (2, 0., 0.), (3, 0., 0.), (4, 0., 0.), (5, 0., 0.)]);
     for actor in 1..=4 {
-        r.action(actor, Action::PropGrab { prop: 0 }).unwrap();
+        r.action(actor, Action::PropGrab { prop: 0, point: None }).unwrap();
     }
-    assert_eq!(r.action(5, Action::PropGrab { prop: 0 }).unwrap_err(), "prop_busy");
+    assert_eq!(r.action(5, Action::PropGrab { prop: 0, point: None }).unwrap_err(), "prop_busy");
     assert_eq!(prop(&r, 0).holders, 4);
 }
 
@@ -178,8 +184,8 @@ fn grab_needs_reach_line_of_sight_and_a_free_slot() {
 fn departure_seat_and_silent_input_release_the_hold() {
     let mut r = room(vec![crate_ahead(1., 1.6)], 2);
     tick(&mut r, 1, &[(1, 0., 0.), (2, 0., 0.)]);
-    r.action(1, Action::PropGrab { prop: 0 }).unwrap();
-    r.action(2, Action::PropGrab { prop: 0 }).unwrap();
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
+    r.action(2, Action::PropGrab { prop: 0, point: None }).unwrap();
     let revision = r.revision;
     r.leave(1).unwrap();
     assert_eq!(prop(&r, 0).holders, 1);
@@ -194,10 +200,10 @@ fn departure_seat_and_silent_input_release_the_hold() {
     assert!(r.revision > revision, "a dropped hold is visible state");
     // Sitting down lets go.
     tick(&mut r, 2, &[(2, 0., 0.)]);
-    r.action(2, Action::PropGrab { prop: 0 }).unwrap();
+    r.action(2, Action::PropGrab { prop: 0, point: None }).unwrap();
     (0..30).find(|s| r.action(2, Action::Sit { seat: *s }).is_ok()).expect("a chair within reach");
     assert_eq!(prop(&r, 0).holders, 0);
-    assert_eq!(r.action(2, Action::PropGrab { prop: 0 }).unwrap_err(), "already_seated");
+    assert_eq!(r.action(2, Action::PropGrab { prop: 0, point: None }).unwrap_err(), "already_seated");
 }
 
 #[test]
@@ -225,7 +231,7 @@ fn a_held_prop_cannot_be_ridden_or_jumped_off_in_the_air() {
     let plank = boxed("plank", [1.2, 0.15, 1.2], 1., [0., 0.075, ARRIVAL_Z + 1.2]);
     let mut r = room(vec![plank], 1);
     tick(&mut r, 1, &[(1, 0., 30.)]);
-    r.action(1, Action::PropGrab { prop: 0 }).unwrap();
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
     r.action(1, Action::PropDistance { distance: 1. }).unwrap();
     let floor = py(&r, 0);
     let mut highest = floor;
@@ -263,6 +269,104 @@ fn a_held_prop_cannot_be_ridden_or_jumped_off_in_the_air() {
 }
 
 #[test]
+fn stock_grabber_hints_are_bounded_by_the_server() {
+    // A claimed grab point cannot extend reach or see through things: it is
+    // pulled inside the prop before the server aims at it.
+    let wall = PropDef { pushable: false, ..boxed("slab", [3., 2.4, 0.3], 400., [0., 1.2, ARRIVAL_Z + 1.2]) };
+    let mut r = room(vec![crate_ahead(1., 2.2), wall, crate_ahead(1., 6.5)], 1);
+    tick(&mut r, 1, &[(1, 0., 0.)]);
+    let near_eye = Some([0., 1.4, -68. + ARRIVAL_Z + 0.5]);
+    assert_eq!(r.action(1, Action::PropGrab { prop: 0, point: near_eye }).unwrap_err(), "prop_obstructed");
+    assert_eq!(r.action(1, Action::PropGrab { prop: 2, point: near_eye }).unwrap_err(), "prop_obstructed");
+    assert!(r.action(1, Action::PropGrab { prop: 0, point: Some([f32::NAN, 0., 0.]) }).is_err());
+    let mut r = room(vec![crate_ahead(1., 6.5)], 1);
+    tick(&mut r, 1, &[(1, 0., 0.)]);
+    assert_eq!(r.action(1, Action::PropGrab { prop: 0, point: near_eye }).unwrap_err(), "out_of_reach");
+
+    // The pull point is the stock grabber's, but never beyond arm's length of the server's eye.
+    let mut r = room(vec![crate_ahead(1., 1.6)], 1);
+    tick(&mut r, 1, &[(1, 0., 0.)]);
+    r.action(1, Action::PropGrab { prop: 0, point: Some([0.15, 0.4, -68. + ARRIVAL_Z + 1.45]) }).unwrap();
+    let eye = [0., py(&r, 0) + 0.65, -68. + ARRIVAL_Z as f64];
+    for seq in 2..=120u32 {
+        r.input(1, Input { seq, pull: Some([0., eye[1] as f32, -68. + ARRIVAL_Z + 25.]), ..Default::default() }).unwrap();
+        r.step();
+    }
+    let p = prop(&r, 0);
+    let away = ((p.pos[0] - eye[0]).powi(2) + (p.pos[1] - eye[1]).powi(2) + (p.pos[2] - eye[2]).powi(2)).sqrt();
+    assert!(p.holder == 1 && away > 2.6 && away < 4.1, "pull point 25 m away moved the prop to {away:.2} m");
+    assert!(r.input(1, Input { seq: 500, pull: Some([f32::INFINITY, 0., 0.]), ..Default::default() }).is_err());
+    assert!(r.input(1, Input { seq: 500, turn: Some([0., 0., 0., 0.]), ..Default::default() }).is_err());
+
+    // The target orientation is the grabber's: a quarter turn about x is followed.
+    let mut r = room(vec![crate_ahead(1., 1.6)], 1);
+    tick(&mut r, 1, &[(1, 0., 0.)]);
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
+    let half = std::f32::consts::FRAC_PI_4;
+    for seq in 2..=120u32 {
+        r.input(1, Input { seq, turn: Some([half.sin(), 0., 0., half.cos()]), ..Default::default() }).unwrap();
+        r.step();
+    }
+    let p = prop(&r, 0);
+    assert!((p.rot[0].abs() - half.sin() as f64).abs() < 0.1 && (p.rot[3].abs() - half.cos() as f64).abs() < 0.1 && p.rot[1].abs() < 0.1, "turned to {:?}", p.rot);
+}
+
+#[test]
+fn shipped_props_stand_where_they_were_authored() {
+    // The props in the shipped map must not start inside furniture, on a slope
+    // or on top of each other's edges: after ten seconds each is asleep within
+    // 3 cm of its authored place (the stacked parcel included).
+    let map = base();
+    assert!(!map.props.is_empty(), "shipped map authors no props");
+    let authored: Vec<_> = map.props.iter().map(|p| p.position).collect();
+    let origin = map.origin;
+    let mut r = Room::new("shipped".into(), Arc::new(map), 1).unwrap();
+    r.open = true;
+    r.join(1, "visitor".into()).unwrap();
+    for _ in 0..300 {
+        r.step();
+    }
+    for (index, at) in authored.iter().enumerate() {
+        let p = prop(&r, index);
+        let off = (0..3).map(|k| (p.pos[k] - (at[k] + origin[k]) as f64).abs()).fold(0., f64::max);
+        assert!(off < 0.03, "prop {index} moved {off:.3} m from its authored place to {:?}", p.pos);
+        assert!(p.asleep, "prop {index} never came to rest");
+    }
+    // Nothing is within arm's reach of an arrival anchor: nobody spawns into a prop.
+    let map = base();
+    for a in &map.arrivals {
+        for p in &map.props {
+            let d = ((a[0] - p.position[0]).powi(2) + (a[2] - p.position[2]).powi(2)).sqrt();
+            assert!(d > 3., "prop {} is {d:.2} m from an arrival", p.kind);
+        }
+    }
+}
+
+#[test]
+fn round_props_stop_rolling() {
+    let ball = PropDef { shape: PropShape::Sphere { radius: 0.2 }, ..boxed("snowball", [0.4; 3], 0.5, [0., 0.2, ARRIVAL_Z + 1.2]) };
+    let mut r = room(vec![ball], 1);
+    let start = prop(&r, 0).pos[2];
+    // Walk into it at 2 m/s for half a second, then stand still.
+    for seq in 1..=15 {
+        r.input(1, Input { seq, direction: [0., 1.], ..Default::default() }).unwrap();
+        r.step();
+    }
+    let mut rested = None;
+    for t in 0..600u32 {
+        r.input(1, Input { seq: 16 + t, ..Default::default() }).unwrap();
+        r.step();
+        if prop(&r, 0).asleep {
+            rested = Some(t);
+            break;
+        }
+    }
+    let rolled = prop(&r, 0).pos[2] - start;
+    assert!(rolled > 0.3, "the kick must move the ball: {rolled}");
+    assert!(rested.is_some() && rolled < 6., "a nudged ball must come to rest nearby (rolled {rolled:.2} m, asleep after {rested:?} ticks)");
+}
+
+#[test]
 fn wire_actions_decode_and_authoring_is_validated() {
     let mut value: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
     value["props"] = json!([{"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"position":[0.0,0.2,-5.24]},
@@ -287,13 +391,22 @@ fn wire_actions_decode_and_authoring_is_validated() {
         serde_json::from_slice(&e.reply(&line, 65536)).unwrap()
     };
     assert_eq!(call(json!({"op":"create","room":"r"}))["ok"], true);
-    assert_eq!(call(json!({"op":"open","room":"r","open":true}))["ok"], true);
+    let opened = call(json!({"op":"open","room":"r","open":true}));
+    assert_eq!(opened["ok"], true);
+    // Static descriptions are published once, when the room opens.
+    assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"pushable":true}));
+    assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
+    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 4);
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
     assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 4);
+    assert!(joined["data"].get("prop_defs").is_none(), "descriptions are not repeated in every snapshot");
+    assert_eq!(call(json!({"op":"input","room":"r","actor":1,"input":{"seq":1,"direction":[0,0],"yaw":0,"pull":[0,1.5,-73.0],"turn":[0,0,0,1]}}))["ok"], true);
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":2,"point":[0,0,0]}}))["ok"], false);
     assert_eq!(joined["data"]["props"][0].as_array().unwrap().len(), 9);
-    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":0}}))["error"], "no_aim");
+    // Decoded and judged by the world (which has not stepped yet), not refused as malformed.
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":0}}))["error"], "out_of_reach");
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_release"}}))["error"], "not_holding");
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_distance","distance":1.5}}))["error"], "not_holding");
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":-1}}))["error"], "invalid_request");
-    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":0,"point":[0,0,0]}}))["error"], "invalid_request");
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":0,"force":9}}))["error"], "invalid_request");
 }

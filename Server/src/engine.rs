@@ -240,7 +240,10 @@ impl Engine {
                 let r = self.room(&room)?;
                 r.open = open;
                 r.revision += 1;
-                let s = r.snapshot();
+                let mut s = r.snapshot();
+                // Static prop descriptions travel once, with the room opening;
+                // the transport publishes them as a room property.
+                s["prop_defs"] = r.prop_defs();
                 self.dirty = true;
                 Ok(s)
             }

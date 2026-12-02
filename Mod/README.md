@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.7.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.8.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -175,3 +175,22 @@ New booth, microphone and loudspeaker models were generated in Tripo. Install
 
 Needs the matching 2.7.1 native backend for the projector change; 2.7.0 clients
 keep working against it with the previous projector update rate.
+
+### 2.8.0 things you can pick up
+
+Parcels, snowballs, a trunk, a keg and a big crate now have real physics on the
+Event Server: three parcels by the east wall of the lodge on the way out of the
+hall, and a play corner in the courtyard west of the star. Use the game's
+normal grab (hold the grab button on something within reach), the mouse wheel
+to pull it closer or push it away, and the rotate key to turn it. Let go to
+drop it with a little throw. Other players see who is holding what.
+
+Light things lift with one hand; the trunk needs two players pulling together.
+Walking into loose props shoves them along. The big crate does not move, but
+you can stand and stack on it. You cannot jump off something that is being
+held, including by you.
+
+The server decides where everything is, so everyone sees the same pile. What
+you hold follows your hand with a short network delay, as for a non-host
+player in the ordinary game. Needs the matching 2.8.0 backend; players on
+older versions do not see the props but can still bump into them.

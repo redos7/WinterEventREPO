@@ -1,0 +1,215 @@
+[
+ {
+  "kind": "gift",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.4,
+    0.4,
+    0.4
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   3.4,
+   0.2,
+   -12.6
+  ]
+ },
+ {
+  "kind": "gift",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.3,
+    0.3
+   ]
+  },
+  "mass": 0.6,
+  "position": [
+   3.9,
+   0.15,
+   -12.2
+  ]
+ },
+ {
+  "kind": "gift",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.5,
+    0.3,
+    0.4
+   ]
+  },
+  "mass": 1.4,
+  "position": [
+   3.6,
+   0.15,
+   -11.7
+  ],
+  "rotation": [
+   0,
+   0.2588,
+   0,
+   0.9659
+  ]
+ },
+ {
+  "kind": "gift",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.45,
+    0.45,
+    0.45
+   ]
+  },
+  "mass": 1.2,
+  "position": [
+   -9.4,
+   0.225,
+   -21.6
+  ]
+ },
+ {
+  "kind": "gift",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.35,
+    0.35,
+    0.35
+   ]
+  },
+  "mass": 0.8,
+  "position": [
+   -8.8,
+   0.175,
+   -21.9
+  ]
+ },
+ {
+  "kind": "gift",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.4,
+    0.4,
+    0.4
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   -8.3,
+   0.2,
+   -21.3
+  ]
+ },
+ {
+  "kind": "gift",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.3,
+    0.3,
+    0.3
+   ]
+  },
+  "mass": 0.6,
+  "position": [
+   -8.3,
+   0.55,
+   -21.3
+  ]
+ },
+ {
+  "kind": "snowball",
+  "shape": {
+   "type": "sphere",
+   "radius": 0.2
+  },
+  "mass": 0.5,
+  "position": [
+   -9.0,
+   0.2,
+   -20.9
+  ]
+ },
+ {
+  "kind": "snowball",
+  "shape": {
+   "type": "sphere",
+   "radius": 0.18
+  },
+  "mass": 0.4,
+  "position": [
+   -8.5,
+   0.18,
+   -20.7
+  ]
+ },
+ {
+  "kind": "snowball",
+  "shape": {
+   "type": "sphere",
+   "radius": 0.24
+  },
+  "mass": 0.7,
+  "position": [
+   -9.6,
+   0.24,
+   -20.8
+  ]
+ },
+ {
+  "kind": "trunk",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.9,
+    0.45,
+    0.5
+   ]
+  },
+  "mass": 5.0,
+  "position": [
+   -7.9,
+   0.225,
+   -22.3
+  ]
+ },
+ {
+  "kind": "keg",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.35,
+   "radius": 0.25
+  },
+  "mass": 12.0,
+  "position": [
+   -9.9,
+   0.35,
+   -21.4
+  ]
+ },
+ {
+  "kind": "crate",
+  "shape": {
+   "type": "box",
+   "size": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "mass": 120.0,
+  "position": [
+   -10.6,
+   0.5,
+   -20.6
+  ],
+  "pushable": false
+ }
+]

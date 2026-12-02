@@ -42,6 +42,17 @@ impl PropShape {
             | PropShape::Cylinder { half_height, radius } => vec![*half_height * 2., *radius * 2.],
         }
     }
+    fn rolls(&self) -> bool {
+        !matches!(self, PropShape::Box { .. })
+    }
+    fn half_extent(&self) -> Vector {
+        match *self {
+            PropShape::Box { size } => Vector::from_array(size) / 2.,
+            PropShape::Sphere { radius } => Vector::splat(radius),
+            PropShape::Capsule { half_height, radius } => Vector::new(radius, half_height + radius, radius),
+            PropShape::Cylinder { half_height, radius } => Vector::new(radius, half_height, radius),
+        }
+    }
     fn collider(&self) -> ColliderBuilder {
         match *self {
             PropShape::Box { size } => ColliderBuilder::cuboid(size[0] / 2., size[1] / 2., size[2] / 2.),
@@ -143,8 +154,10 @@ impl Room {
                     RigidBodyBuilder::dynamic()
                         .pose(home)
                         .ccd_enabled(true)
-                        .linear_damping(0.05)
-                        .angular_damping(0.05)
+                        // Round bodies have no rolling resistance in the solver: without
+                        // extra damping a nudged ball crosses the hall and never sleeps.
+                        .linear_damping(if def.shape.rolls() { 0.2 } else { 0.05 })
+                        .angular_damping(if def.shape.rolls() { 1.5 } else { 0.05 })
                         .dominance_group(if def.pushable { 0 } else { PROP_DOMINANCE }),
                     def.shape
                         .collider()
@@ -165,7 +178,7 @@ impl Room {
             .filter(move |(_, p)| p.grab.as_ref().is_some_and(|g| g.prop == prop))
             .map(|(actor, _)| *actor)
     }
-    fn prop_grab(&mut self, actor: i32, prop: usize) -> Result<()> {
+    fn prop_grab(&mut self, actor: i32, prop: usize, point: Option<[f32; 3]>) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let target = self.props.get(prop).ok_or("invalid_prop")?;
         if p.seat.is_some() || self.activities.berths.contains(&actor) {
@@ -181,16 +194,30 @@ impl Room {
             return Err("no_aim".into());
         };
         // Reach and line of sight are measured by the server from the player's
-        // eye to the prop; the grab point is where that ray meets its surface.
+        // eye. A client may say where its crosshair met the prop (the stock
+        // grabber holds a prop by that point); the claim is only a hint: it is
+        // pulled inside the prop's own extent before the server aims at it.
         let eye = self.eye(p);
         let body = &self.physics.bodies[target.body];
-        let toward = body.center_of_mass() - eye;
+        if point.is_some_and(|p| !p.iter().all(|x| x.is_finite())) {
+            return Err("invalid_point".into());
+        }
+        let extent = self.map.props[prop].shape.half_extent();
+        let aimed = point.map_or(body.center_of_mass(), |p| {
+            let local = body.rotation().inverse() * (Vector::from_array(p) - body.translation());
+            body.translation() + *body.rotation() * local.clamp(-extent, extent)
+        });
+        let toward = aimed - eye;
         let direction = toward.try_normalize().unwrap_or(Vector::Z);
+        // As with the stock grabber, other players' bodies do not block the
+        // line; walls, furniture and other props do.
+        let bodies: Vec<ColliderHandle> = self.players.values().map(|other| other.collider).collect();
+        let not_a_player = |handle: ColliderHandle, _: &Collider| !bodies.contains(&handle);
         let hit = self.physics.cast_ray(
             &Ray::new(eye, direction),
-            toward.length() + 0.01,
+            toward.length() + 0.05,
             true,
-            QueryFilter::default().exclude_collider(p.collider),
+            QueryFilter::default().predicate(&not_a_player),
         );
         let Some((collider, distance)) = hit else {
             return Err("out_of_reach".into());
@@ -222,7 +249,10 @@ impl Room {
         let throw = p.input.as_ref().map(|input| {
             let body = &self.physics.bodies[prop.body];
             let point = body.translation() + *body.rotation() * grab.local_point;
-            let puller = eye + aim(input.yaw, input.pitch) * grab.distance;
+            let puller = match input.pull {
+                Some(p) => eye + clamp_length(Vector::from_array(p) - eye, HOLD_MAX + 1.),
+                None => eye + aim(input.yaw, input.pitch) * grab.distance,
+            };
             clamp_length(puller - point, GRAB_FORCE_MAX) * (body.mass() * 1.5).max(1.) * 0.5
         });
         let body = prop.body;
@@ -276,7 +306,12 @@ impl Room {
                 continue;
             }
             let input = input.unwrap();
-            let puller = eye + aim(input.yaw, input.pitch) * grab.distance;
+            // The stock grabber's own pull point, kept within arm's length of
+            // the server's eye; otherwise the point along the aim.
+            let puller = match input.pull {
+                Some(p) => eye + clamp_length(Vector::from_array(p) - eye, HOLD_MAX + 1.),
+                None => eye + aim(input.yaw, input.pitch) * grab.distance,
+            };
             let mass = body.mass();
             let offset = puller - point;
             let pull = clamp_length(clamp_length(offset, GRAB_FORCE_MAX) * 10., GRAB_FORCE_MAX);
@@ -317,7 +352,10 @@ impl Room {
                 held[grab.prop] = true;
                 turn.push((
                     grab.prop,
-                    Rotation::from_rotation_y((input.yaw - grab.yaw).to_radians()) * grab.rotation,
+                    match input.turn {
+                        Some(q) => Rotation::from_xyzw(q[0], q[1], q[2], q[3]).normalize(),
+                        None => Rotation::from_rotation_y((input.yaw - grab.yaw).to_radians()) * grab.rotation,
+                    },
                 ));
             }
         }
@@ -396,6 +434,26 @@ impl Room {
         }
         self.revision += 1;
     }
+    /// Static description for clients: what to draw and how heavy it is.
+    pub fn prop_defs(&self) -> Value {
+        Value::Array(
+            self.map
+                .props
+                .iter()
+                .map(|def| {
+                    // Rounded: an f32 widened to f64 prints as 0.4000000059604645.
+                    let n = |x: f32| round(x, 1e4);
+                    let shape = match def.shape {
+                        PropShape::Box { size } => json!({"type":"box","size":[n(size[0]), n(size[1]), n(size[2])]}),
+                        PropShape::Sphere { radius } => json!({"type":"sphere","radius":n(radius)}),
+                        PropShape::Capsule { half_height, radius } => json!({"type":"capsule","half_height":n(half_height),"radius":n(radius)}),
+                        PropShape::Cylinder { half_height, radius } => json!({"type":"cylinder","half_height":n(half_height),"radius":n(radius)}),
+                    };
+                    json!({"kind":def.kind,"shape":shape,"mass":n(def.mass),"pushable":def.pushable})
+                })
+                .collect(),
+        )
+    }
     /// `[x,y,z, qx,qy,qz,qw, holder, flags]` per prop, in map order.
     /// flags: bit0 asleep, bits1.. number of holders.
     fn props_snapshot(&self) -> Vec<Value> {
@@ -446,7 +504,7 @@ mod props_recovery {
     fn held(r: &mut Room) {
         r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
         r.step();
-        r.action(1, Action::PropGrab { prop: 0 }).unwrap();
+        r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
     }
     #[test]
     fn lost_or_corrupt_prop_returns_home_and_is_let_go() {

@@ -1,6 +1,11 @@
 """Export owner-authored Cabaret collision metadata; never reads game assemblies."""
 import argparse,hashlib,json,pathlib,struct,subprocess
-p=argparse.ArgumentParser();p.add_argument('source_repo');p.add_argument('--drinks-only',action='store_true');p.add_argument('--ref',default='origin/main');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('source_repo');p.add_argument('--drinks-only',action='store_true');p.add_argument('--props-only',action='store_true');p.add_argument('--ref',default='origin/main');a=p.parse_args()
+# Physics props are authored by hand in data/props.json (see PROPS.md), not in the GLB.
+props=json.loads((pathlib.Path(__file__).parent/'data/props.json').read_text())
+if a.props_only:
+ path=pathlib.Path(__file__).parent/'data/cabaret.json';previous=json.loads(path.read_text());previous['props']=props
+ path.write_text(json.dumps(previous,separators=(',',':'))+'\n');print(len(props),'props');raise SystemExit
 commit=subprocess.check_output(['git','-C',a.source_repo,'rev-parse',a.ref],text=True).strip()
 data=subprocess.check_output(['git','-C',a.source_repo,'show',commit+':Map/StarlightCabaret.glb'])
 magic,version,length=struct.unpack_from('<III',data);assert (magic,version,length)==(0x46546c67,2,len(data))
@@ -47,5 +52,6 @@ assert len(output['arrivals'])==len(seats)==30
 path=pathlib.Path(__file__).parent/'data/cabaret.json'
 if a.drinks_only:
  previous=json.loads(path.read_text());previous['drinks']=output['drinks'];output=previous
+output['props']=props
 path.write_text(json.dumps(output,separators=(',',':'))+'\n')
 print(commit,output['glb_sha256'],len(output['colliders']),'colliders')
