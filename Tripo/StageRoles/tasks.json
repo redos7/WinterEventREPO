@@ -1,11 +1,11 @@
 {
   "DjBooth": {
-    "task": "c49f3a70-cbbd-49cf-a61d-454ca691df1e",
-    "model": "H3.1",
-    "credits": 55,
+    "source": "Meshy text-to-3d",
+    "model": "meshy-t2.5",
     "status": "ready",
-    "runtime_sha256": "d38bda746c377c055b7b156528e8b84216b2f3f892eb074d18f66f2d8bf6a84e",
-    "runtime": "Mod/StageProps/DjBooth.glb"
+    "runtime_sha256": "bca28df57d452cf95691230c0259ff01e7ed7985a1fc05ad0b31c6517e2be7cf",
+    "runtime": "Mod/StageProps/DjBooth.glb",
+    "note": "replaces the Tripo H3.1 booth (task c49f3a70-cbbd-49cf-a61d-454ca691df1e)"
   },
   "Microphone": {
     "task": "838e5032-946f-46c1-8e61-10b8f0269ab5",
