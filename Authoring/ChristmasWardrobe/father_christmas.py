@@ -4,7 +4,7 @@ from math import cos, pi, sin, tau
 from mathutils import Vector
 
 from footwear import SOLE, cuff, upper, welt
-from mens import Atelier, arc_points
+from mens import Atelier, arc_points, moving_detail
 from winter_men import ellipse, finished_box, paints
 
 
@@ -54,12 +54,13 @@ def cap(w,p):
             dx,dy,dz=v.co-base
             v.co=base+Vector((dx*cos(a)-dy*sin(a),dx*sin(a)+dy*cos(a),dz))
     center=Vector((-.578,-.055,.145))
-    w.orb('wool pompom core',center,(.119,.127,.131),p['fur'],22)
+    pompom=[w.orb('wool pompom core',center,(.119,.127,.131),p['fur'],22)]
     for j in range(9):
         a=j*tau/9
-        w.orb('pompom locks',center+Vector((.089*sin(a),-.091*cos(a),.028*cos(3*a))),
-              (.040,.042,.063),p['fur'],10)
-    w.orb('pompom tip',center+Vector((.003,.004,-.085)),(.059,.066,.060),p['fur'],12)
+        pompom.append(w.orb('pompom locks',center+Vector((.089*sin(a),-.091*cos(a),.028*cos(3*a))),
+              (.040,.042,.063),p['fur'],10))
+    pompom.append(w.orb('pompom tip',center+Vector((.003,.004,-.085)),(.059,.066,.060),p['fur'],12))
+    moving_detail(pompom,'pendant',points[-1])
 
 
 def trunk_radius(z):

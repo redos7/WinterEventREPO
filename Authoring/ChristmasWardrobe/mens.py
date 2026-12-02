@@ -24,6 +24,16 @@ def finish(name, rgb, metallic, roughness):
     return material
 
 
+def moving_detail(objects, motion, pivot, group=None, **extra):
+    """Export these surfaces together, rotating about a point in authoring space."""
+    for obj in objects:
+        obj['motion'] = motion
+        obj['motionGroup'] = group or motion
+        obj['motionPivot'] = tuple(pivot)
+        for label, value in extra.items():
+            obj[label] = value
+
+
 class Atelier:
     def __init__(self, name):
         self.name = name
@@ -195,6 +205,7 @@ def build_kaspar():
                        -.19 + .08 * t, .355 + .384 * t))
     def vane_width(t):
         return .071 * max(0, math.sin(PI * t)) ** .65
+    plume = []
     for side, cloth in ((1, scarlet), (-1, wine)):
         verts = []
         faces = []
@@ -210,15 +221,17 @@ def build_kaspar():
                     b = (a + 1) % 3
                     corners = [k - 3 + a, k - 3 + b, k + b, k + a]
                     faces.append(corners if side == 1 else corners[::-1])
-        w.mesh('cochineal feather vane', verts, faces, cloth, True)
+        plume.append(w.mesh('cochineal feather vane', verts, faces, cloth, True))
     for t in (.31, .45, .59, .73):
         start = feather(t)
         end = feather(t + .075)
         end.x += .76 * vane_width(t + .075)
-        w.cord('feather quill stitch', [start + Vector((0, -.016, 0)), end], .0045, ivory, 5)
-    w.cord('gold plume quill', [feather(i / 15) + Vector((0, -.019, 0))
-                                for i in range(15)], lambda t: .009 - .006 * t, gold, 6)
-    w.orb('plume collar', feather(.055), (.064, .064, .053), gold)
+        plume.append(w.cord('feather quill stitch', [start + Vector((0, -.016, 0)), end], .0045, ivory, 5))
+    plume.append(w.cord('gold plume quill', [feather(i / 15) + Vector((0, -.019, 0))
+                                            for i in range(15)], lambda t: .009 - .006 * t, gold, 6))
+    collar = feather(.055)
+    w.orb('plume collar', collar, (.064, .064, .053), gold)
+    moving_detail(plume, 'plume', collar, 'Plume')
 
     w.socket = 'Body'
     # Front hem ends at the belt, bifurcated swallowtails hang over the back.
