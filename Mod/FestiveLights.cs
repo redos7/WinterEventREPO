@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+namespace StarlightCabaret
+{
+    // Light for the lamps. The estate's bulbs are small unlit shapes that share a dozen
+    // materials: from across the hall they are dots, and they can only brighten together.
+    // This gives every bulb its own soft glow that twinkles on its own, and makes the tree
+    // the centre of the hall: a body under its branches, light from inside, sparkle through
+    // the needles, a star that shines, and slow programmes that run up the string.
+    //
+    // Bulbs are found in the venue's own meshes (anything painted "Tree lamp" or "Filament"),
+    // so a new garland in the map glows without being listed here, and lamps on the train
+    // travel with it. Everything is one mesh of camera-facing sprites rebuilt each frame.
+    [DefaultExecutionOrder(15700)]
+    internal sealed class FestiveLights : MonoBehaviour
+    {
+        enum Kind : byte { String, Tree, Dust, Mote, Halo, Ray }
+        struct Lamp
+        {
+            internal Transform Parent; internal Vector3 Local; internal Color Tint; internal float Size, Seed, Order; internal Kind Kind;
+        }
+        static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
+        {
+            {"Filament honey",Hex(0xffc477)},{"Filament pearl",Hex(0xfff3cb)},{"Filament rose",Hex(0xff8196)},{"Filament amber",Hex(0xffa44a)},
+            {"Tree lamp 0",Hex(0xffc17a)},{"Tree lamp 1",Hex(0xfff2c9)},{"Tree lamp 2",Hex(0xec9179)},{"Tree lamp 3",Hex(0xffdda0)},
+            {"Tree lamp 4",Hex(0x98caba)},{"Tree lamp 5",Hex(0xffe2b0)},{"Tree lamp 6",Hex(0xe58884)},{"Tree lamp 7",Hex(0xfff0c4)},
+        };
+        static Color Hex(int rgb) => new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1);
+        const float Tall = 4.3f;          // the tree's height above its base
+        const int DustCount = 300, MoteCount = 44;
+        readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        Lamp[] lamps = Array.Empty<Lamp>();
+        Mesh mesh; Vector3[] vertices; Color32[] colours; MeshRenderer glowRenderer;
+        // The tree, measured from its own lamps: foot, height of the star, canopy radius at the foot.
+        bool hasTree; Vector3 treeFoot, starAt; float treeRadius;
+        Light crown; Light[] ring = Array.Empty<Light>(); float crownPower;
+        internal static int Count => instance ? instance.lamps.Length : 0;
+        static FestiveLights instance;
+
+        void Awake()
+        {
+            instance = this;
+            try { Build(); }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Festive lights unavailable: " + e.GetType().Name + " " + e.Message); lamps = Array.Empty<Lamp>(); }
+        }
+        void OnDestroy() { if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
+
+        void Build()
+        {
+            var found = new List<Lamp>(); var tree = new List<int>();
+            foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
+            {
+                var renderer = filter.GetComponent<MeshRenderer>(); var source = filter.sharedMesh;
+                if (!renderer || !source || !source.isReadable) continue;
+                var paints = renderer.sharedMaterials; Vector3[] points = null;
+                for (int s = 0; s < paints.Length && s < source.subMeshCount; s++)
+                {
+                    var paint = paints[s]; if (!paint) continue;
+                    bool onTree = paint.name.StartsWith("Tree lamp ", StringComparison.Ordinal);
+                    if (!onTree && !paint.name.StartsWith("Filament ", StringComparison.Ordinal)) continue;
+                    points = points ?? source.vertices;
+                    Color tint = Palette.TryGetValue(paint.name, out var known) ? known : paint.color; tint.a = 1;
+                    foreach (var (centre, radius) in Bulbs(points, source.GetTriangles(s)))
+                    {
+                        // A bulb is a few centimetres; bigger shapes in these paints are fixtures (a lamp housing, the tree's star).
+                        if (onTree) tree.Add(found.Count);
+                        found.Add(new Lamp { Parent = filter.transform, Local = centre, Tint = tint, Size = onTree ? Mathf.Clamp(radius * 5.5f, .19f, .30f) : Mathf.Clamp(radius * 6f, .24f, .42f), Seed = found.Count * 1.618f, Kind = onTree ? Kind.Tree : Kind.String });
+                    }
+                }
+            }
+            // Order along each garland for travelling waves: position along its longer horizontal axis.
+            for (int i = 0; i < found.Count; i++) { var l = found[i]; var p = transform.InverseTransformPoint(l.Parent.TransformPoint(l.Local)); l.Order = (p.x + p.z) * .35f; found[i] = l; }
+            if (tree.Count >= 20) MeasureTree(found, tree);
+            lamps = found.ToArray();
+            if (lamps.Length == 0) return;
+
+            var sprite = new Texture2D(64, 64, TextureFormat.RGBA32, true) { name = "Lamp glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(sprite);
+            var pixels = new Color32[64 * 64];
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+            {
+                float d = Mathf.Sqrt((x - 31.5f) * (x - 31.5f) + (y - 31.5f) * (y - 31.5f)) / 31.5f;
+                // A hot centre and a long soft skirt, zero at the edge of the quad.
+                // A long soft skirt and a small hot centre; nothing at the edge of the quad.
+                float skirt = Mathf.Pow(Mathf.Clamp01(1 - d), 2.3f), core = Mathf.Exp(-(d / .17f) * (d / .17f));
+                pixels[y * 64 + x] = new Color(1, 1, 1, Mathf.Clamp01(.50f * skirt + .50f * core));
+            }
+            sprite.SetPixels32(pixels); sprite.Apply(true, true);
+            var shader = Shader.Find("Sprites/Default"); if (!shader || !shader.isSupported) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+            if (!shader) { lamps = Array.Empty<Lamp>(); return; }
+            var glow = new Material(shader) { name = "Festive glow", mainTexture = sprite, renderQueue = 3100 }; owned.Add(glow);
+            var go = new GameObject("Festive glow"); go.transform.SetParent(transform, false);
+            mesh = new Mesh { name = "Festive glow" }; mesh.MarkDynamic(); owned.Add(mesh);
+            int n = lamps.Length; vertices = new Vector3[n * 4]; colours = new Color32[n * 4];
+            var uv = new Vector2[n * 4]; var triangles = new int[n * 6];
+            for (int i = 0; i < n; i++)
+            {
+                uv[i * 4] = new Vector2(0, 0); uv[i * 4 + 1] = new Vector2(1, 0); uv[i * 4 + 2] = new Vector2(1, 1); uv[i * 4 + 3] = new Vector2(0, 1);
+                triangles[i * 6] = i * 4; triangles[i * 6 + 1] = i * 4 + 2; triangles[i * 6 + 2] = i * 4 + 1; triangles[i * 6 + 3] = i * 4; triangles[i * 6 + 4] = i * 4 + 3; triangles[i * 6 + 5] = i * 4 + 2;
+            }
+            mesh.vertices = vertices; mesh.uv = uv; mesh.colors32 = colours; mesh.triangles = triangles; mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2000);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            glowRenderer = go.AddComponent<MeshRenderer>(); glowRenderer.sharedMaterial = glow; glowRenderer.shadowCastingMode = ShadowCastingMode.Off; glowRenderer.receiveShadows = false;
+            glowRenderer.lightProbeUsage = LightProbeUsage.Off; glowRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            Debug.Log("[Starlight Cabaret] Festive lights: " + lamps.Count(l => l.Kind == Kind.String) + " garland lamps, " + lamps.Count(l => l.Kind == Kind.Tree) + " tree lamps" + (hasTree ? ", tree " + Tall.ToString("F1") + " m at " + treeFoot : ", no tree"));
+        }
+
+        // Group a paint's triangles into separate bulbs: centres that lie within a bulb's length of each other.
+        static IEnumerable<(Vector3 centre, float radius)> Bulbs(Vector3[] points, int[] triangles)
+        {
+            const float cell = .12f, reach = .085f;
+            var grid = new Dictionary<Vector3Int, List<int>>(); var sum = new List<Vector3>(); var count = new List<int>(); var far = new List<float>();
+            for (int t = 0; t + 2 < triangles.Length; t += 3)
+            {
+                var c = (points[triangles[t]] + points[triangles[t + 1]] + points[triangles[t + 2]]) / 3f;
+                var key = new Vector3Int(Mathf.FloorToInt(c.x / cell), Mathf.FloorToInt(c.y / cell), Mathf.FloorToInt(c.z / cell)); int home = -1;
+                for (int dx = -1; dx <= 1 && home < 0; dx++) for (int dy = -1; dy <= 1 && home < 0; dy++) for (int dz = -1; dz <= 1 && home < 0; dz++)
+                    if (grid.TryGetValue(key + new Vector3Int(dx, dy, dz), out var near))
+                        foreach (int k in near) if ((sum[k] / count[k] - c).sqrMagnitude < reach * reach) { home = k; break; }
+                if (home < 0)
+                {
+                    home = sum.Count; sum.Add(Vector3.zero); count.Add(0); far.Add(0);
+                    if (!grid.TryGetValue(key, out var list)) grid[key] = list = new List<int>();
+                    list.Add(home);
+                }
+                sum[home] += c; count[home]++;
+                far[home] = Mathf.Max(far[home], (sum[home] / count[home] - c).magnitude);
+            }
+            for (int k = 0; k < sum.Count; k++) if (count[k] >= 4) yield return (sum[k] / count[k], Mathf.Max(.03f, far[k]));
+        }
+
+        void MeasureTree(List<Lamp> found, List<int> tree)
+        {
+            var at = tree.Select(i => transform.InverseTransformPoint(found[i].Parent.TransformPoint(found[i].Local))).ToArray();
+            float top = at.Max(p => p.y);
+            // The star is painted like a lamp and sits alone above the string.
+            var star = Enumerable.Range(0, at.Length).Where(k => at[k].y > top - .34f).ToArray();
+            var body = Enumerable.Range(0, at.Length).Except(star).ToArray(); if (body.Length < 12) return;
+            var axis = new Vector3(body.Average(k => at[k].x), 0, body.Average(k => at[k].z));
+            float foot = body.Min(k => at[k].y) - .73f;
+            starAt = new Vector3(axis.x, star.Average(k => at[k].y), axis.z); treeFoot = new Vector3(axis.x, foot, axis.z);
+            // Lamps hang at the tips of the branches: the canopy's outline is a cone through them.
+            var spread = body.Select(k => new Vector2(at[k].x - axis.x, at[k].z - axis.z).magnitude / Mathf.Max(.12f, 1 - (at[k].y - foot) / Tall)).OrderBy(r => r).ToArray();
+            treeRadius = Mathf.Clamp(spread[spread.Length * 3 / 4], .9f, 1.9f); hasTree = true;
+            var parent = found[tree[0]].Parent;
+            for (int k = 0; k < at.Length; k++)
+            {
+                var l = found[tree[k]]; l.Order = Mathf.Clamp01((at[k].y - foot) / Tall);
+                if (Array.IndexOf(star, k) >= 0) l.Size = 0;   // replaced by the star's own light below
+                found[tree[k]] = l;
+            }
+            var random = new System.Random(1224);
+            float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
+            // Sparkle through the needles: small warm points inside the canopy, densest near the surface.
+            for (int i = 0; i < DustCount; i++)
+            {
+                float h = R(.5f, Tall * .95f), edge = treeRadius * (1 - h / Tall), r = edge * R(.80f, 1.08f) + .03f, a = R(0, Mathf.PI * 2);
+                var tint = i % 7 == 0 ? Hex(0xffd0d8) : i % 5 == 0 ? Hex(0xc8f0e4) : i % 3 == 0 ? Hex(0xfff6dc) : Hex(0xffd58a);
+                found.Add(new Lamp { Parent = transform, Local = treeFoot + new Vector3(r * Mathf.Cos(a), h, r * Mathf.Sin(a)), Tint = tint, Size = R(.05f, .105f), Seed = R(0, 100), Order = h / Tall, Kind = Kind.Dust });
+            }
+            // Slow glitter drifting down around it.
+            for (int i = 0; i < MoteCount; i++)
+                found.Add(new Lamp { Parent = transform, Local = new Vector3(R(.25f, 1.25f), R(0, 1), R(0, Mathf.PI * 2)), Tint = i % 3 == 0 ? Hex(0xfff3d0) : Hex(0xffcf7a), Size = R(.022f, .04f), Seed = R(0, 100), Kind = Kind.Mote });
+            // The star: a wide halo, a bright heart and eight rays.
+            found.Add(new Lamp { Parent = transform, Local = starAt, Tint = Hex(0xffe9b0), Size = .95f, Seed = 3.1f, Kind = Kind.Halo });
+            found.Add(new Lamp { Parent = transform, Local = starAt, Tint = Hex(0xfffbea), Size = .34f, Seed = 9.7f, Kind = Kind.Halo });
+            for (int i = 0; i < 4; i++) found.Add(new Lamp { Parent = transform, Local = starAt, Tint = Hex(0xfff1c6), Size = i % 2 == 0 ? 1.25f : .8f, Seed = i, Order = i * Mathf.PI / 4, Kind = Kind.Ray });
+            Body(parent);
+            // Light on the tree comes from around it, as from its own lamps: three slow colours that take turns with the string.
+            ring = new Light[3]; var hues = new[] { Hex(0xffb65c), Hex(0xff8f7a), Hex(0xffd9a0) };
+            for (int i = 0; i < 3; i++)
+            {
+                float a = i * Mathf.PI * 2 / 3 + 2.6f, r = treeRadius * (1 - (.22f + .22f * i)) + .75f;
+                ring[i] = Glow("Tree glow " + i, treeFoot + new Vector3(r * Mathf.Cos(a), Tall * (.22f + .22f * i), r * Mathf.Sin(a)), hues[i], 1.45f, 3.6f);
+            }
+            crown = Glow("Tree star light", starAt + Vector3.up * .05f, Hex(0xffe6b4), crownPower = 1.7f, 5.6f);
+            // The big star over the stage shines the same way.
+            var stage = new Vector3(0, 4.52f, 6.40f);
+            found.Add(new Lamp { Parent = transform, Local = stage, Tint = Hex(0xffd873), Size = 2.3f, Seed = 5.3f, Kind = Kind.Halo });
+            found.Add(new Lamp { Parent = transform, Local = stage, Tint = Hex(0xfff3c4), Size = .46f, Seed = 6.1f, Kind = Kind.Halo });
+            for (int i = 0; i < 4; i++) found.Add(new Lamp { Parent = transform, Local = stage, Tint = Hex(0xffeea8), Size = i % 2 == 0 ? 2.0f : 1.25f, Seed = i + 4, Order = i * Mathf.PI / 4 + .3f, Kind = Kind.Ray });
+        }
+        Light Glow(string name, Vector3 local, Color colour, float power, float range)
+        {
+            var go = new GameObject(name); go.transform.SetParent(transform, false); go.transform.localPosition = local;
+            var light = go.AddComponent<Light>(); light.type = LightType.Point; light.color = colour; light.intensity = power; light.range = range; light.shadows = LightShadows.None;
+            return light;
+        }
+
+        // The fir model is all branch and no depth: through it one sees the window. A dark tiered
+        // body under the branches gives it mass, in the same cut as the snowy firs outside.
+        void Body(Transform like)
+        {
+            var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>(); var random = new System.Random(77);
+            const int tiers = 9, teeth = 22;
+            for (int tier = 0; tier < tiers; tier++)
+            {
+                float low = Mathf.Lerp(.40f, Tall * .88f, tier / (float)tiers), high = Mathf.Min(Tall * .985f, low + Tall * .27f);
+                // Two skirts a tier, the inner one turned half a tooth, so the edge is ragged from every side.
+                for (int layer = 0; layer < 2; layer++)
+                {
+                    float wide = treeRadius * (1 - low / Tall) * (layer == 0 ? .84f : .74f); int apex = verts.Count;
+                    verts.Add(new Vector3(0, high - layer * .05f, 0)); uvs.Add(new Vector2(.5f, 1));
+                    for (int i = 0; i < teeth; i++)
+                    {
+                        float a = (i + tier * .37f + layer * .5f) / teeth * Mathf.PI * 2, jag = (float)random.NextDouble();
+                        float r = wide * (i % 2 == 0 ? .92f + .16f * jag : .66f + .12f * jag);
+                        verts.Add(new Vector3(r * Mathf.Cos(a), low - (i % 2 == 0 ? .06f + .12f * jag : 0) + layer * .07f, r * Mathf.Sin(a))); uvs.Add(new Vector2(i * 1.7f, 0));
+                    }
+                    for (int i = 0; i < teeth; i++) { tris.Add(apex); tris.Add(apex + 1 + (i + 1) % teeth); tris.Add(apex + 1 + i); }
+                }
+            }
+            var body = new Mesh { name = "Fir body" }; owned.Add(body); body.SetVertices(verts); body.SetUVs(0, uvs); body.SetTriangles(tris, 0); body.RecalculateNormals(); body.RecalculateBounds();
+            var go = new GameObject("Fir body"); go.transform.SetParent(transform, false); go.transform.localPosition = treeFoot;
+            go.AddComponent<MeshFilter>().sharedMesh = body; var renderer = go.AddComponent<MeshRenderer>();
+            // Needles: streaks of lighter green running down the boughs.
+            var needles = new Texture2D(64, 64, TextureFormat.RGB24, true) { name = "Fir needles", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear }; owned.Add(needles);
+            var px = new Color32[64 * 64]; var streak = new float[64];
+            for (int x = 0; x < 64; x++) streak[x] = (float)random.NextDouble();
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+            {
+                float n = .55f * streak[x] + .25f * streak[(x * 3 + y / 5) & 63] + .20f * (float)random.NextDouble(), tip = 1 - y / 63f;
+                var c = Color.Lerp(new Color(.030f, .105f, .058f), new Color(.105f, .30f, .13f), n * n) * (.72f + .5f * tip);
+                px[y * 64 + x] = new Color(c.r, c.g, c.b, 1);
+            }
+            needles.SetPixels32(px); needles.Apply(true, true);
+            var paint = new Material(WardrobeModels.LitShader()) { name = "Fir body" }; owned.Add(paint);
+            if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", needles); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", needles);
+            if (paint.HasProperty("_Color")) paint.SetColor("_Color", Color.white); if (paint.HasProperty("_BaseColor")) paint.SetColor("_BaseColor", Color.white);
+            if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", .06f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", .06f); if (paint.HasProperty("_Metallic")) paint.SetFloat("_Metallic", 0);
+            // Lit from inside by its own lamps: never a black shape, whatever stands between it and a light.
+            if (paint.HasProperty("_EmissionMap")) { paint.SetTexture("_EmissionMap", needles); paint.SetColor("_EmissionColor", new Color(.33f, .32f, .24f)); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            if (paint.HasProperty("_Cull")) paint.SetInt("_Cull", 0);
+            renderer.sharedMaterial = paint; renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
+        }
+
+        // Four slow programmes take turns on the tree; one lamp is never fully dark.
+        static float Programme(float t, float order, float seed)
+        {
+            const float each = 26f; float turn = t / each; int now = Mathf.FloorToInt(turn) & 3; float within = turn - Mathf.Floor(turn);
+            float mix = Mathf.SmoothStep(0, 1, Mathf.Clamp01((within - .88f) / .12f));
+            return Mathf.Lerp(One(now, t, order, seed), One((now + 1) & 3, t, order, seed), mix);
+        }
+        static float One(int programme, float t, float order, float seed)
+        {
+            switch (programme)
+            {
+                case 0: return .78f + .22f * Mathf.Sin(t * .9f + seed);                                                   // breathing, each lamp on its own
+                case 1: return .42f + .58f * Mathf.Pow(.5f + .5f * Mathf.Cos(Mathf.PI * 2 * (order * 2.5f - t * .22f)), 2f);  // bands climbing to the star
+                case 2: return .50f + .50f * Mathf.Pow(Mathf.Abs(Mathf.Sin(t * (1.1f + .13f * (seed % 5)) + seed * 3.7f)), 6f) + .25f * Mathf.Sin(t * .5f + seed); // twinkle
+                default: return .55f + .45f * (.5f + .5f * Mathf.Sin(t * 1.25f + Mathf.Floor(seed * 1.9f) % 3 * Mathf.PI * 2 / 3));  // three circuits taking turns
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (lamps.Length == 0 || !glowRenderer) return;
+            var cam = Camera.main; if (!cam || !glowRenderer.enabled) return;
+            float t = Time.time; Vector3 eye = cam.transform.position, right = cam.transform.right, up = cam.transform.up, home = transform.position;
+            float starPulse = .86f + .14f * Mathf.Sin(t * 1.7f) + .05f * Mathf.Sin(t * 4.3f);
+            for (int i = 0; i < lamps.Length; i++)
+            {
+                var lamp = lamps[i]; int v = i * 4; float size = lamp.Size, light = 1; Vector3 at;
+                if (size <= 0 || !lamp.Parent || !lamp.Parent.gameObject.activeInHierarchy) { vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = Vector3.zero; continue; }
+                Vector3 across = right, along = up; float length = 1;
+                switch (lamp.Kind)
+                {
+                    case Kind.Mote:
+                        // Local holds (radius, phase, angle): a slow fall with a sway, born again at the top.
+                        float fall = Mathf.Repeat(lamp.Local.y - t * (.035f + .02f * (lamp.Seed % 1)), 1), turn = lamp.Local.z + .35f * Mathf.Sin(t * .31f + lamp.Seed);
+                        float reach = lamp.Local.x * treeRadius * (1.15f - .55f * fall) + .25f;
+                        at = transform.TransformPoint(treeFoot + new Vector3(reach * Mathf.Cos(turn), fall * (Tall + .5f), reach * Mathf.Sin(turn)));
+                        light = Mathf.Sin(fall * Mathf.PI) * (.35f + .65f * Mathf.Pow(Mathf.Abs(Mathf.Sin(t * 2.3f + lamp.Seed * 5)), 3f));
+                        break;
+                    case Kind.Dust:
+                        at = lamp.Parent.TransformPoint(lamp.Local);
+                        light = .30f + .70f * Mathf.Pow(Mathf.Abs(Mathf.Sin(t * (.7f + .11f * (lamp.Seed % 7)) + lamp.Seed)), 4f); light *= .55f + .45f * Programme(t, lamp.Order, lamp.Seed);
+                        break;
+                    case Kind.Halo:
+                        at = lamp.Parent.TransformPoint(lamp.Local); light = (lamp.Size > 1.6f ? .20f : lamp.Size > .5f ? .34f : .95f) * starPulse; size *= .94f + .06f * starPulse;
+                        break;
+                    case Kind.Ray:
+                        at = lamp.Parent.TransformPoint(lamp.Local);
+                        float angle = lamp.Order + t * .11f; across = right * Mathf.Cos(angle) + up * Mathf.Sin(angle); along = up * Mathf.Cos(angle) - right * Mathf.Sin(angle);
+                        length = .055f; light = .78f * starPulse * (.8f + .2f * Mathf.Sin(t * .9f + lamp.Seed * 1.7f)); size *= .9f + .1f * starPulse;
+                        break;
+                    case Kind.Tree:
+                        at = lamp.Parent.TransformPoint(lamp.Local); light = Programme(t, lamp.Order, lamp.Seed);
+                        break;
+                    default:
+                        at = lamp.Parent.TransformPoint(lamp.Local);
+                        // Garlands: a slow wave along the string and each lamp's own small flicker.
+                        light = .70f + .22f * Mathf.Sin(lamp.Order * 2.2f - t * .8f) + .08f * Mathf.Sin(t * 2.6f + lamp.Seed * 4.1f);
+                        break;
+                }
+                float far = (at - eye).magnitude; if (far > 140f || light <= .01f) { vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = Vector3.zero; continue; }
+                // From across the hall a lamp would be thinner than a pixel of the game's picture: keep it a visible point.
+                if (lamp.Kind != Kind.Ray && lamp.Kind != Kind.Halo) size = Mathf.Max(size, far * (lamp.Kind == Kind.String ? .016f : lamp.Kind == Kind.Tree ? .0125f : .0048f));
+                size *= .82f + .18f * Mathf.Clamp01(light);
+                // Drawn a little toward the eye so the bulb's own shape does not cut the glow in half.
+                at += (eye - at) * Mathf.Min(.5f, .07f / Mathf.Max(.2f, far)); at -= home;
+                Vector3 a = across * size, b = along * size * length;
+                vertices[v] = at - a - b; vertices[v + 1] = at + a - b; vertices[v + 2] = at + a + b; vertices[v + 3] = at - a + b;
+                var tint = lamp.Tint; float alpha = Mathf.Clamp01(light) * (lamp.Kind == Kind.String || lamp.Kind == Kind.Tree ? .78f : 1f);
+                var colour = new Color32((byte)(tint.r * 255), (byte)(tint.g * 255), (byte)(tint.b * 255), (byte)(alpha * 255));
+                colours[v] = colours[v + 1] = colours[v + 2] = colours[v + 3] = colour;
+            }
+            mesh.vertices = vertices; mesh.colors32 = colours;
+            for (int i = 0; i < ring.Length; i++) if (ring[i]) ring[i].intensity = 1.45f * (.55f + .45f * Programme(t, .22f + .22f * i, i * 2.1f + 1));
+            if (crown) crown.intensity = crownPower * starPulse;
+        }
+    }
+}
