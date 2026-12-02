@@ -309,6 +309,8 @@ pub struct Room {
     gate_body: RigidBodyHandle,
     engine_body: RigidBodyHandle,
     coach_body: RigidBodyHandle,
+    // The trailing carriages (see activities::TRAIN_CARS).
+    car_bodies: Vec<RigidBodyHandle>,
 }
 impl Room {
     pub fn new(room: String, map: Arc<Map>, epoch: u64) -> Result<Self> {
@@ -366,6 +368,17 @@ impl Room {
                 &mut physics.bodies,
             );
         }
+        let car_bodies: Vec<RigidBodyHandle> = (1..crate::activities::TRAIN_CARS)
+            .map(|_| {
+                let body = physics.bodies.insert(RigidBodyBuilder::kinematic_position_based().build());
+                physics.colliders.insert_with_parent(
+                    ColliderBuilder::cuboid(1.62 / 2., 0.30 / 2., 4.42 / 2.).translation(Vector::new(0., 0.94, 0.)).build(),
+                    body,
+                    &mut physics.bodies,
+                );
+                body
+            })
+            .collect();
         let props = Self::props_insert(&mut physics, &map);
         let wing = map.quest.as_ref();
         for b in wing.iter().flat_map(|q| q.colliders.iter()) {
@@ -398,6 +411,7 @@ impl Room {
             gate_body,
             engine_body,
             coach_body,
+            car_bodies,
         })
     }
     pub fn restore(s: SavedRoom, map: Arc<Map>, epoch: u64) -> Result<Self> {
@@ -742,10 +756,8 @@ impl Room {
         self.physics.bodies[self.gate_body]
             .set_next_kinematic_translation(self.map.point([shift, 1.39, -35.49]));
         let track = Track::new(&self.map);
-        for (handle, s) in [
-            (self.engine_body, self.activities.progress),
-            (self.coach_body, self.activities.progress - 5.30),
-        ] {
+        let cars = self.car_bodies.iter().enumerate().map(|(i, body)| (*body, Activities::car_at(self.activities.progress, i + 1)));
+        for (handle, s) in [(self.engine_body, self.activities.progress), (self.coach_body, self.activities.progress - 5.30)].into_iter().chain(cars) {
             self.physics.bodies[handle].set_next_kinematic_position(Pose::from_parts(
                 track.at(s) + Vector::from_array(self.map.origin),
                 track.frame(s),

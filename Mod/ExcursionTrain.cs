@@ -14,6 +14,13 @@ namespace StarlightCabaret
         float dwellSince=-1;
         bool sentContinuation;
         const float Wheelbase=5.30f;
+        // On the Event Server the train has five carriages (twenty places): the first is boarded from the platform,
+        // the host seats waiting quest teams in the rest. Player-hosted visits keep the single carriage.
+        const int Cars=5;const float CarSpacing=4.9f;
+        readonly Rigidbody[] trailing=new Rigidbody[Cars-1];
+        static int Slots=>NativeCabaretClient.Active?Cars*4:Berths.Length;
+        float CarPosition(int car)=>track.Wrap(progress-Wheelbase-car*CarSpacing);
+        Rigidbody CarBody(int car)=>car==0?coachBody:trailing[car-1];
         readonly ScenicTrack track;
         readonly Rigidbody coachBody;
         float progress;
@@ -86,6 +93,11 @@ namespace StarlightCabaret
             AddBox(coach,0,.94f,0,1.62f,.30f,4.42f);
             foreach(float side in new[]{-.59f,.59f})AddBox(coach,side,1.23f,0,.36f,.29f,3.64f);
             foreach(float end in new[]{-2.14f,2.14f})AddBox(coach,0,1.25f,end,1.62f,.42f,.095f);
+            for(int i=0;i<trailing.Length;i++)
+            {
+                var copy=UnityEngine.Object.Instantiate(coach,root,false);copy.name="Guided passenger carriage "+(i+2);copy.transform.localPosition=track.At(-Wheelbase-(i+1)*CarSpacing);
+                trailing[i]=copy.GetComponent<Rigidbody>();copy.SetActive(false);
+            }
             AddBox(go,0,.45f,2.85f,.16f,.19f,.65f);
             // This is a guided rail vehicle. Constrain it to the running line so a loaded
             // coach cannot bottom out on its deck or fight undriven tyre contacts.
@@ -188,6 +200,12 @@ namespace StarlightCabaret
             }
             coachBody.MovePosition(origin+track.At(CoachPosition));
             coachBody.MoveRotation(track.Frame(CoachPosition));
+            for(int i=0;i<trailing.Length;i++)
+            {
+                bool shown=NativeCabaretClient.Active;if(trailing[i].gameObject.activeSelf!=shown)trailing[i].gameObject.SetActive(shown);
+                if(!shown)continue;float at=CarPosition(i+1);
+                trailing[i].MovePosition(origin+track.At(at));trailing[i].MoveRotation(track.Frame(at));
+            }
             for(int i=0;i<platformButtons.Length;i++)
             {
                 float phase=Mathf.Clamp((Time.unscaledTime-buttonTimes[i])/.26f,0,1);
@@ -208,16 +226,16 @@ namespace StarlightCabaret
         internal bool NativeRiderCenter(int id,out Vector3 center)
         {
             center=default;var room=Current;if(!NativeCabaretClient.Active||room==null)return false;
-            for(int i=0;i<Berths.Length;i++)if(room.CustomProperties[Slot(i)] is int owner&&owner==id)
-            {center=coachBody.transform.TransformPoint(Berths[i])+Vector3.up*.85f;return true;}
+            for(int i=0;i<Slots;i++)if(room.CustomProperties[Slot(i)] is int owner&&owner==id)
+            {center=CarBody(i/4).transform.TransformPoint(Berths[i%4])+Vector3.up*.85f;return true;}
             return false;
         }
-        Vector3 RiderPoint()=>origin+track.At(CoachPosition)+track.Frame(CoachPosition)*(Vector3.up*footHeight+Berths[berth]);
+        Vector3 RiderPoint()=>origin+track.At(CarPosition(berth/4))+track.Frame(CarPosition(berth/4))*(Vector3.up*footHeight+Berths[berth%4]);
         public bool OccupiedBy(int id)
         {
             var session=Current;
             if(session==null)return riding && actor==id;
-            for(int i=0;i<Berths.Length;i++)if(session.CustomProperties[Slot(i)] is int owner && owner==id)return true;
+            for(int i=0;i<Slots;i++)if(session.CustomProperties[Slot(i)] is int owner && owner==id)return true;
             return false;
         }
         public void Release()
@@ -235,8 +253,12 @@ namespace StarlightCabaret
         public bool Use(PlayerController pc,bool input,bool pressed,KeyCode key,out string hint)
         {
             hint="";var room=Current;var local=pc.rb.position-origin;
-            var coach=track.At(CoachPosition);
-            var frame=track.Frame(CoachPosition);
+            // A place given by the server (the host seats waiting teams) is taken up here like one the player chose.
+            if(berth<0&&NativeCabaretClient.Active&&room!=null)
+                for(int i=0;i<Slots;i++)if(room.CustomProperties[Slot(i)] is int seated&&seated==CabaretNetwork.Actor){berth=i;actor=seated;claimRoom=room;claimUntil=Time.unscaledTime+3;riding=false;break;}
+            float carAt=CarPosition(berth>=0?berth/4:0);
+            var coach=track.At(carAt);
+            var frame=track.Frame(carAt);
             var offsetInCoach=Quaternion.Inverse(frame)*(local-coach);
             if(berth>=0)
             {
@@ -250,7 +272,7 @@ namespace StarlightCabaret
                     if(owner!=actor)return true;
                     footHeight=pc.col && pc.col.enabled?Mathf.Clamp(pc.rb.position.y-pc.col.bounds.min.y,0,1.1f):.10f;
                     rider=pc;riding=true;
-                    var facing=Quaternion.LookRotation(frame*(Berths[berth].x>0?Vector3.left:Vector3.right));
+                    var facing=Quaternion.LookRotation(frame*(Berths[berth%4].x>0?Vector3.left:Vector3.right));
                     travel(RiderPoint(),facing);
                     if(CameraAim.Instance)CameraAim.Instance.SetPlayerAim(facing,true);
                     pc.Kinematic(.10f);
@@ -287,7 +309,7 @@ namespace StarlightCabaret
                     pendingThrottle=false;Request(0);
                     if(moving){hint="Braking   •   Q to step off when stopped";return true;}
                     if(NativeCabaretClient.Active){Change(room,Slot(berth),actor,0);return true;}
-                    float berthZ=Berths[berth].z;
+                    float berthZ=Berths[berth%4].z;
                     foreach(float offset in new[]{0f,.82f,-.82f,1.60f,-1.60f})
                     {
                         var floor=origin+coach+frame*new Vector3(-1.88f,.10f,berthZ+offset);

@@ -292,7 +292,8 @@ impl Room {
         self.warp(actor, pos, None);
     }
     fn quest_to_train(&mut self, actor: i32) -> Result<()> {
-        let berth = self.activities.berths.iter().position(|b| *b == 0).ok_or("train_full")?;
+        // Teams wait in the trailing carriages; the first one stays free for anyone boarding from the platform.
+        let berth = (4..crate::activities::BERTH_COUNT).chain(0..4).find(|b| self.activities.berths[*b] == 0).ok_or("train_full")?;
         let (pos, _) = self.activities.rider(&self.map, berth);
         self.warp(actor, pos + Vector::from_array(self.map.origin), None);
         self.activities.berths[berth] = actor;

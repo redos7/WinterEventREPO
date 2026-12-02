@@ -514,6 +514,40 @@ fn host_moves_teams_skips_resets_and_strikes_midnight() {
 }
 
 #[test]
+fn waiting_teams_fill_the_trailing_carriages() {
+    // Twenty-four guests in teams of four: five teams ride (twenty places), the sixth does not fit.
+    let mut g = Game::new(8);
+    for actor in 11..=26 {
+        g.r.join(actor, format!("guest{actor}")).unwrap();
+    }
+    g.wait(60);
+    g.host(QuestCommand::Deal { size: 4 }).unwrap();
+    for team in 1..=5 {
+        g.host(QuestCommand::Send { team, place: "train".into() }).unwrap_or_else(|e| panic!("team {team}: {e}"));
+    }
+    assert_eq!(g.host(QuestCommand::Send { team: 6, place: "train".into() }).unwrap_err(), "train_full");
+    g.wait(5);
+    let s = g.snap();
+    let riding = s["players"].as_array().unwrap().iter().filter(|p| p["riding"] == true).count();
+    assert_eq!(riding, 20);
+    // The first team sits in the second carriage: the first stays free for the platform until the rest are full.
+    assert_eq!(s["properties"]["StarlightCabaret.loop.seat4"], 1);
+    assert_eq!(s["properties"]["StarlightCabaret.loop.seat0"], 19, "the fifth team (actors 19-22) takes the first carriage last");
+    // Riders are spread along the train, not stacked in one carriage.
+    let seats: Vec<[f32; 3]> = [1, 5, 11, 15, 19].iter().map(|a| g.at(*a)).collect();
+    for pair in seats.windows(2) {
+        let apart = ((pair[0][0] - pair[1][0]).powi(2) + (pair[0][2] - pair[1][2]).powi(2)).sqrt();
+        assert!(apart > 3.0, "two teams share a carriage: {seats:?}");
+    }
+    // Sending the same team again does not double-book, and the hall frees its places.
+    g.host(QuestCommand::Send { team: 2, place: "train".into() }).unwrap();
+    g.host(QuestCommand::Send { team: 2, place: "hall".into() }).unwrap();
+    g.host(QuestCommand::Send { team: 6, place: "train".into() }).unwrap();
+    g.wait(5);
+    assert_eq!(g.snap()["players"].as_array().unwrap().iter().filter(|p| p["riding"] == true).count(), 20);
+}
+
+#[test]
 fn twelve_solved_rooms_strike_midnight_by_themselves() {
     let mut g = Game::new(1);
     g.host(QuestCommand::Deal { size: 1 }).unwrap();
