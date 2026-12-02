@@ -1,0 +1,99 @@
+# Quest evening
+
+Status: 2.9.0 (backend, client, twelve rooms).
+
+An evening the host runs by hand: guests are dealt into teams, teams are sent
+one at a time into sealed puzzle rooms, every solved room moves the estate
+clock one minute toward midnight, and at twelve the estate's own finale plays.
+Everything is judged by the server; a client only shows the public state and
+sends button presses and ordinary movement.
+
+## The wing
+
+The rooms stand in a separate block far east of the estate (`quest.bounds`,
+map-local `[150,-45,245,25]`). There is no door: a player gets in and out only
+by server teleport, and each player carries `wing: Option<room>` which selects
+the bounds they are clamped to and where a fall respawns them. `warp` in the
+snapshot counts teleports so that a client can drop its movement prediction
+instead of smoothing across the jump. A client older than 2.9.0 has no wing
+geometry; its player still stands on the server's floor but sees nothing.
+
+Players of one team are warped to the room's spawn points when the host starts
+it and back to the hall when it ends, whatever the outcome. Teams that have
+not played yet wait on the excursion train (five carriages, twenty berths; the
+first carriage is left for people boarding from the platform): dealing teams
+seats every team that fits as a whole, and the host can send a team to the
+hall or the train at any time between rooms.
+
+## Commands
+
+All of these are `{"action":"quest","command":{"do":…}}` and need the host
+stage role (`host_required` otherwise).
+
+| do | fields | effect |
+| --- | --- | --- |
+| `deal` | `size` 1–8 | split all guests into teams of `size` in actor order, seat them on the train |
+| `assign` | `actor`, `team` 0–8 | move one player (0 removes); refused while either team plays |
+| `rename` | `team`, `name` ≤24 | team name shown on boards and in the console |
+| `send` | `team`, `place` `hall`/`train` | move a resting team |
+| `start` | `team`, `room` | teleport the team in and start the clock; one team per room, one room per team |
+| `hint` | `room` | publish the room's hint now (it appears by itself after `hint_after` seconds) |
+| `skip` | `room` | end the run without a minute |
+| `finale` | | strike midnight now |
+| `reset` | | clear teams, runs, results and the clock; everyone in the wing returns to the hall |
+
+Players act with `{"action":"quest_press","button":n}` (within 2.2 m of the
+button, valve, drawer or mirror, in the room their team is running) and with
+the ordinary prop grab. Operators have `role_goto{actor}` (jump next to a
+player, into their room if they are in one) and `role_follow{actor}` (keep
+station two metres behind them; `actor:0` releases).
+
+## Rooms
+
+`quest.rooms[]` in the map: `id`, `title`, `center`, `size`, `board`
+(x,y,z,yaw of the wall board), `spawns`, `limit` and `hint_after` in seconds,
+`hint`, `props` (indices of the map props that belong to the room and are put
+back when a run starts) and `puzzle`:
+
+| type | solved when |
+| --- | --- |
+| `wardrobe` | the team wears exactly the drawn set of costumes and all show the drawn face at once, for a second |
+| `sequence` | the drawn code is pressed in order; a wrong button clears the entry and counts a mistake |
+| `scale` | released weights resting on the plate add up to the drawn target |
+| `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member, too much for fewer hands |
+| `sort` | every prop of each kind rests, released, in the bin drawn for that kind |
+| `reach` | the button is pressed (it is placed where only a built stair of crates reaches) |
+| `floor` | every walker (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included |
+| `boiler` | every valve's pressure stays inside 35–65 for fifteen seconds; pressure rises by itself, a press vents, a gauge that reaches 100 blows back to 50 and counts a mistake |
+| `memory` | all pairs are found; two open drawers that differ close again and count a mistake |
+| `mirrors` | the beam reaches the receiver while the floor plates are stood on; each press turns that mirror and the next one a quarter |
+| `gather` | every member stands in the goal zone; a player or plank that falls below `fall_below` is put back |
+
+Answers are drawn per run. They are part of the public room state
+(`quest.rooms[i].state`) because the puzzles are about cooperation, not
+secrecy from a packet sniffer: a board that only half the team can see is
+enforced by the room's geometry.
+
+## Snapshot
+
+```json
+"quest": {"minutes":3,"struck":0,
+  "teams":[{"id":1,"name":"Лисы","members":[4,7],"place":"telegraph"}],
+  "rooms":[{"id":"telegraph","team":1,"started":5321,"remaining":212,"mistakes":1,"hint":"","state":{…}}],
+  "results":[{"team":2,"room":"scale","outcome":"solved","seconds":141,"mistakes":0}]}
+```
+
+The static part (titles, geometry of buttons and zones, limits) is published
+once as the room property `native_quest`. Teams, runs and the clock live in
+memory only: a backend restart ends the evening and returns nobody to a room.
+
+## Authoring
+
+`Authoring/quest_wing.py` is the single source. It writes the server
+description (`Server/data/quest.json`, room props in `quest_props.json`), the
+client collision and lamps (`Mod/Quest/wing.json`) and the layout that
+`Authoring/quest_blender.py` turns into `Map/QuestWing.glb` with Blender: room
+shells, generated dressing models and one baked 2048² light texture per room.
+`python3 Server/export_map.py Server --props-only` merges it into
+`Server/data/cabaret.json`. `quest.valid()` refuses a map whose rooms overlap
+the estate, each other, or name props that do not exist.

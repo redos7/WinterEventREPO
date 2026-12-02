@@ -71,14 +71,17 @@ namespace StarlightCabaret
             string role = NativeCabaretClient.Active && NativeCabaretClient.QuestDefs != null ? (string)StageRoles.Mine?["role"]?["kind"] : null;
             if (role == "host" || role == "operator")
             {
-                var shown = buttons.Where(b => b.isActiveAndEnabled).OrderBy(b => ((RectTransform)b.transform).anchoredPosition.y).ToArray();
+                // Its own row in the slot the event menu frees (the stock self-destruct entry),
+                // or under the last button when a game update has moved things.
+                var shown = buttons.Where(b => b.isActiveAndEnabled).OrderByDescending(b => b.transform.localPosition.y).ToArray();
                 if (shown.Length > 0)
                 {
-                    var lowest = (RectTransform)shown[0].transform;
-                    var entry = UnityEngine.Object.Instantiate(shown[0], lowest.parent, false);
+                    var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
                     entry.name = "Quest desk";
                     SetAction(entry, role == "host" ? "Квест" : "Камера", () => QuestConsole.Open(role));
-                    ((RectTransform)entry.transform).anchoredPosition = lowest.anchoredPosition + Vector2.down * (lowest.rect.height + 2f);
+                    var slot = removed.FirstOrDefault(r => r.parent == entry.transform.parent);
+                    if (slot) entry.gameObject.AddComponent<MenuPin>().Follow = slot;
+                    else Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
                 }
             }
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();
@@ -97,6 +100,25 @@ namespace StarlightCabaret
         static bool Calls(UnityEventBase events, string method) =>
             events != null && Enumerable.Range(0, events.GetPersistentEventCount())
                 .Any(i => events.GetPersistentMethodName(i) == method);
+
+        // A stock button returns to where it was created whenever its text is resized; ours stay where they are put.
+        internal static void Pin(RectTransform button, Vector3 local)
+        {
+            var pin = button.GetComponent<MenuPin>() ?? button.gameObject.AddComponent<MenuPin>();
+            pin.Follow = null; pin.Local = local; button.localPosition = local;
+        }
+
+        // One type size for every label: the stock button shrinks long text into its original
+        // width, which reads as a different kind of button. Returns the width the label takes.
+        internal static float Fit(MenuButton button, float fontSize)
+        {
+            var text = button.GetComponentInChildren<TextMeshProUGUI>(true);
+            text.enableAutoSizing = false; text.fontSize = fontSize; text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.alignment = TextAlignmentOptions.Center; text.margin = Vector4.zero;
+            var rect = (RectTransform)button.transform; float width = text.GetPreferredValues(text.text).x;
+            rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
+            return width;
+        }
 
         internal static void SetAction(MenuButton button, string label, UnityAction action)
         {
@@ -150,6 +172,16 @@ namespace StarlightCabaret
         static void UseBaseColor(ref int _updatedColor)
         {
             if (Active) _updatedColor = 0;
+        }
+    }
+
+    internal sealed class MenuPin : MonoBehaviour
+    {
+        internal RectTransform Follow; internal Vector3 Local;
+        void LateUpdate()
+        {
+            var want = Follow ? Follow.localPosition : Local;
+            if (transform.localPosition != want) transform.localPosition = want;
         }
     }
 

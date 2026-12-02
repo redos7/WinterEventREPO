@@ -7,6 +7,7 @@ namespace StarlightCabaret
         const float WheelRadius=.441f, CrankRadius=.201f;
         readonly Transform[,] wheels=new Transform[2,4];
         readonly Transform[] coachWheels=new Transform[4];
+        readonly System.Collections.Generic.List<Transform> trailingWheels=new System.Collections.Generic.List<Transform>();
         float coachAngle;
         readonly Transform[] rods=new Transform[2];
         readonly Vector3[] centres=new Vector3[2];
@@ -52,6 +53,8 @@ namespace StarlightCabaret
                 wheel.localPosition=new Vector3(i%2==0?-.59f:.59f,.511f,i<2?-1.52f:1.52f);
                 coachWheels[i]=wheel;
             }
+            // Every further carriage is a copy of this dressed one; its wheels turn with the first's.
+            foreach(var car in train.Couple())for(int i=0;i<4;i++){var wheel=car.Find("Coach wheel "+i);if(wheel)trailingWheels.Add(wheel);}
             bellTone=BellTone();
             int index=0;
             foreach(int marker in new[]{239,247,256})
@@ -134,7 +137,9 @@ namespace StarlightCabaret
             float distance=train.DistanceSince(previous);
             previous=train.TravelDistance;
             coachAngle=Mathf.Repeat(coachAngle-distance/.34f,Mathf.PI*2);
-            foreach(var wheel in coachWheels)wheel.localRotation=Quaternion.AngleAxis(coachAngle*Mathf.Rad2Deg,Vector3.right);
+            var turn=Quaternion.AngleAxis(coachAngle*Mathf.Rad2Deg,Vector3.right);
+            foreach(var wheel in coachWheels)wheel.localRotation=turn;
+            foreach(var wheel in trailingWheels)if(wheel)wheel.localRotation=turn;
             angle=Mathf.Repeat(angle+distance/WheelRadius,Mathf.PI*2);
             SetGear();
             if(Mathf.Abs(distance)<1.4f)

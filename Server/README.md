@@ -146,3 +146,8 @@ executable on a private socket). Seven of them fail on the previous source.
 
 Server-simulated bodies held through the game's own grabber: authoring, hold
 model, wire format, measured cost and limits are in [PROPS.md](PROPS.md).
+
+## Quest evening (2.9.0)
+
+Teams, host commands, the sealed wing, twelve rooms and their rules are in
+[QUEST.md](QUEST.md).
