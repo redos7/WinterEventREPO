@@ -237,6 +237,10 @@ struct Player {
     motor: crate::motor::Motor,
     input: Option<Input>,
     input_tick: u64,
+    // A press is latched until the next step: inputs are unreliable and more
+    // than one can arrive per tick, so the latest sample alone may not carry it.
+    jump_pending: bool,
+    jump_held: bool,
     seat: Option<usize>,
     arrival: usize,
 }
@@ -417,6 +421,8 @@ impl Room {
                 motor: Default::default(),
                 input: None,
                 input_tick: self.tick,
+                jump_pending: false,
+                jump_held: false,
                 seat: None,
                 arrival: slot,
             },
@@ -452,9 +458,17 @@ impl Room {
             return Err("stale_input".into());
         }
         p.last_seq = input.seq;
+        // Clients may repeat the flag in consecutive packets to survive loss;
+        // only its rising edge is a new press.
+        if input.jump && !p.jump_held {
+            p.jump_pending = true;
+        }
+        p.jump_held = input.jump;
         p.input = Some(input);
         p.input_tick = self.tick;
-        if self.broadcast == actor { self.revision += 1; }
+        // Camera pitch/FOV ride the periodic snapshot and the transport's small
+        // pose event. They are not a world revision: bumping it here made the
+        // transport resend the whole state to everyone at its maximum rate.
         Ok(())
     }
     pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
@@ -704,6 +718,9 @@ impl Room {
             self.revision += 1;
         }
         for (actor, p) in self.players.iter_mut() {
+            // Consumed every step, so a press made while seated, riding or
+            // flying cannot fire later.
+            let jump = std::mem::take(&mut p.jump_pending);
             if p.role.flying {
                 let rb = &mut self.physics.bodies[p.body];
                 let v = if self.tick.saturating_sub(p.input_tick) <= 9 { p.input.as_ref().map(|i| Vector::new(i.direction[0],i.vertical,i.direction[1]).clamp_length_max(1.) * 6.).unwrap_or(Vector::ZERO) } else { Vector::ZERO };
@@ -735,7 +752,7 @@ impl Room {
             let delta=p.motor.advance(direction,p.crouched,fresh&&p.input.as_ref().is_some_and(|i|i.sprint),1./TICK_HZ as f32);
             velocity.x=delta[0]*TICK_HZ as f32;
             velocity.z=delta[1]*TICK_HZ as f32;
-            if fresh && p.input.as_ref().is_some_and(|i| i.jump) {
+            if fresh && jump {
                 let origin = self.physics.bodies[p.body].translation();
                 if self
                     .physics
@@ -749,7 +766,6 @@ impl Room {
                 {
                     velocity.y = 5.;
                 }
-                p.input.as_mut().unwrap().jump = false;
             }
             self.physics.bodies[p.body].set_linvel(velocity, true);
         }

@@ -1,6 +1,6 @@
 use red_native_world::{
     TICK_HZ,
-    engine::{Engine, Request},
+    engine::Engine,
     world::Map,
 };
 use std::{
@@ -88,14 +88,9 @@ fn session(
                 break;
             };
             let line = buffer.drain(..=end).collect::<Vec<_>>();
-            let reply = match serde_json::from_slice::<Request>(&line) {
-                Ok(r) => engine.handle(r),
-                Err(_) => serde_json::json!({"v":1,"id":0,"ok":false,"error":"invalid_request"}),
-            };
-            let bytes = serde_json::to_vec(&reply)?;
-            if bytes.len() > MAX_FRAME {
-                return Err("ipc_response_too_large".into());
-            }
+            // Undecodable or oversized exchanges are answered under their own
+            // id; they never end the shared session (see Engine::reply).
+            let bytes = engine.reply(&line, MAX_FRAME);
             if outgoing.len() == offset {
                 outgoing.clear();
                 offset = 0;

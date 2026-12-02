@@ -106,3 +106,38 @@ Regression coverage moves an incumbent onto the next unused arrival, checks
 180 simulation steps without displacement, exercises reuse of vacated anchors
 at capacity, and verifies blocked admission leaves existing players untouched.
 The drink ownership fixture uses non-overlapping capsules within shared reach.
+
+## 2.7.1 audit fixes
+
+Found by reading the server and reproducing each defect against the shipped
+binaries; the earlier suite had no jump press, no IPC-loop and no decode tests.
+
+**Undecodable player payload.** The transport embeds a player's `input` /
+`action` JSON verbatim, and the request types reject unknown or mistyped
+fields. Such a request used to be answered with `id:0`; the transport does not
+know that id, treats the bridge as broken and disconnects every player in
+every room. `Engine::reply` now answers `invalid_request` under the request's
+own id; only a line whose envelope has no readable id still gets `id:0`. A
+reply larger than the 64 KiB frame is likewise an error for that request
+(`response_too_large`) instead of the end of the shared session.
+
+**Jump.** Input is unreliable and several samples can arrive per 30 Hz step,
+while the step read only the newest one, so a press followed by another sample
+in the same tick was lost. The press is now latched until the next step, on
+the flag's rising edge only. Clients from 2.7.1 repeat the flag in three
+consecutive packets to survive loss; that is still one press. A press that
+cannot be honoured (airborne, seated, riding, flying) is dropped, not queued.
+
+**Projector camera.** Every input from the broadcasting operator advanced the
+world revision, so the transport resent the full JSON snapshot to everybody at
+its 5 Hz cap for as long as the screen was on. Camera pitch/FOV are no longer
+a revision. Rooms advertise `native_camera_pose=true`; clients that send
+`camera_pose:true` in `hello` receive event187, an unreliable ~90-byte
+`{epoch,tick,actor,pitch,fov}` with every motion sample (position and yaw
+already travel in NC01/NC02). Clients that did not negotiate it keep the old
+behaviour, addressed to them only. Measured with three SDK peers: a negotiated
+viewer went from 4.75 to 1.00 full snapshots per second while the operator
+pans and receives 19.5 pose events per second.
+
+Tests: `tests/audit_regressions.rs` (twelve, two of which start the real
+executable on a private socket). Seven of them fail on the previous source.

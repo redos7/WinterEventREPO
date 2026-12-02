@@ -177,6 +177,34 @@ impl Engine {
     fn room(&mut self, id: &str) -> Result<&mut Room> {
         self.rooms.get_mut(id).ok_or("room_not_found".into())
     }
+    /// One newline-delimited IPC request to one bounded reply.
+    ///
+    /// Player-supplied `input`/`action` JSON is embedded verbatim by the
+    /// transport, so a request that does not decode is an ordinary rejected
+    /// command for that caller. It must keep its own id: the transport treats
+    /// an unknown reply id as a broken bridge and disconnects every room.
+    pub fn reply(&mut self, line: &[u8], limit: usize) -> Vec<u8> {
+        #[derive(Deserialize)]
+        struct Head {
+            id: u64,
+        }
+        let failure = |id: u64, error: &str| {
+            serde_json::to_vec(&json!({"v":PROTOCOL,"id":id,"ok":false,"error":error}))
+                .expect("static reply")
+        };
+        let req = match serde_json::from_slice::<Request>(line) {
+            Ok(req) => req,
+            Err(_) => {
+                let id = serde_json::from_slice::<Head>(line).map_or(0, |h| h.id);
+                return failure(id, "invalid_request");
+            }
+        };
+        let id = req.id;
+        match serde_json::to_vec(&self.handle(req)) {
+            Ok(bytes) if bytes.len() <= limit => bytes,
+            _ => failure(id, "response_too_large"),
+        }
+    }
     pub fn handle(&mut self, req: Request) -> Value {
         let id = req.id;
         let result = if req.v != PROTOCOL {

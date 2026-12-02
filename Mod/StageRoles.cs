@@ -9,6 +9,10 @@ namespace StarlightCabaret {
  [DefaultExecutionOrder(16000)]
  internal sealed class StageRoles:MonoBehaviour {
   static JObject own;static int ownActor;static float nextKey;
+  // Newest event187 camera sample; snapshots remain the fallback when it is stale or absent.
+  static int poseActor;static float posePitch,poseFov,poseAt=-10;static ulong poseTick;
+  internal static void ObservePose(int actor,float pitch,float fov,ulong tick){if(actor==poseActor&&tick<=poseTick&&Time.unscaledTime-poseAt<1)return;poseActor=actor;posePitch=pitch;poseFov=fov;poseTick=tick;poseAt=Time.unscaledTime;}
+  internal static bool Pose(int actor,out float pitch,out float fov){pitch=posePitch;fov=poseFov;return actor>0&&actor==poseActor&&Time.unscaledTime-poseAt<.5f;}
   TextMeshProUGUI helpLabel;
   StageCurtains curtains;StageProps props;
   VenueModel hall;Camera broadcastCamera;RenderTexture picture;GameObject screen;Material screenMaterial;float nextFrame;
@@ -37,8 +41,8 @@ namespace StarlightCabaret {
   }
   void LateUpdate(){if(hall==null||!screen)return;props.Frame();int actor=(int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"]??0;var p=Player(actor);bool showing=NativeCabaretClient.Viewing&&actor>0&&p!=null;
    curtains.Tick(showing);screen.SetActive(showing);if(!showing||!Camera.main||Time.unscaledTime<nextFrame)return;nextFrame=Time.unscaledTime+1f/20;
-   broadcastCamera.CopyFrom(Camera.main);broadcastCamera.enabled=false;broadcastCamera.targetTexture=picture;broadcastCamera.aspect=16f/9;broadcastCamera.fieldOfView=(float?)p["fov"]>0?(float)p["fov"]:75;broadcastCamera.cullingMask&=~(1<<5);broadcastCamera.depth=-20;
-   Vector3 position=V(p["position"])+Vector3.up*.65f;Quaternion rotation=Quaternion.Euler((float?)p["pitch"]??0,(float?)p["yaw"]??0,0);
+   broadcastCamera.CopyFrom(Camera.main);broadcastCamera.enabled=false;broadcastCamera.targetTexture=picture;broadcastCamera.aspect=16f/9;bool live=Pose(actor,out float livePitch,out float liveFov);broadcastCamera.fieldOfView=live?liveFov:(float?)p["fov"]>0?(float)p["fov"]:75;broadcastCamera.cullingMask&=~(1<<5);broadcastCamera.depth=-20;
+   Vector3 position=V(p["position"])+Vector3.up*.65f;Quaternion rotation=Quaternion.Euler(live?livePitch:(float?)p["pitch"]??0,(float?)p["yaw"]??0,0);
    if(actor==CabaretNetwork.Actor){position=Camera.main.transform.position;rotation=Camera.main.transform.rotation;}
    broadcastCamera.transform.SetPositionAndRotation(position,rotation);
    // Do not recurse into the projector image in its own camera.
@@ -48,6 +52,6 @@ namespace StarlightCabaret {
    if(!helpLabel&&help.Length>0){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);}
    if(helpLabel){helpLabel.text=help;helpLabel.enabled=help.Length>0;}
   }
-  void OnDestroy(){props?.Dispose();curtains?.Dispose();if(picture){picture.Release();Destroy(picture);}if(screenMaterial)Destroy(screenMaterial);own=null;ownActor=0;}
+  void OnDestroy(){props?.Dispose();curtains?.Dispose();if(picture){picture.Release();Destroy(picture);}if(screenMaterial)Destroy(screenMaterial);own=null;ownActor=0;poseActor=0;poseAt=-10;}
  }
 }
