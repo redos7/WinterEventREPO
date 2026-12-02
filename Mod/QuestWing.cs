@@ -34,7 +34,7 @@ namespace StarlightCabaret
         }
         IEnumerator Load()
         {
-            JObject data;
+            JObject data;float began=Time.realtimeSinceStartup,mark=began,longest=0;
             using(var stream=typeof(QuestWing).Assembly.GetManifestResourceStream("QuestWing.json"))using(var reader=new StreamReader(stream,Encoding.UTF8))data=JObject.Parse(reader.ReadToEnd());
             // Collision first: a team may be teleported in before the pictures are decoded.
             var solid=new GameObject("Quest wing collision");solid.transform.SetParent(transform,false);
@@ -50,10 +50,11 @@ namespace StarlightCabaret
                 var lamp=o.AddComponent<Light>();lamp.type=LightType.Point;var c=(JArray)l["color"];lamp.color=new Color((float)c[0],(float)c[1],(float)c[2]);
                 lamp.intensity=1.15f*(float)l["power"];lamp.range=9f;lamp.shadows=LightShadows.None;
             }
-            yield return null;
+            longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;
             StaticGltf source;
             try{source=new StaticGltf("QuestWing.glb");}
             catch(Exception e){Debug.LogWarning("[Native Cabaret] Quest wing model unavailable: "+e.Message);yield break;}
+            longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);Debug.Log("[Native Cabaret] Quest wing file read in "+((Time.realtimeSinceStartup-mark)*1000).ToString("F0")+" ms");yield return null;mark=Time.realtimeSinceStartup;
             var doc=source.Document;var meshes=new Dictionary<int,Mesh>();var materials=new Dictionary<int,Material>();
             var visual=new GameObject("Quest wing");visual.transform.SetParent(transform,false);
             var nodes=(JArray)doc["nodes"];int built=0;
@@ -63,7 +64,16 @@ namespace StarlightCabaret
                 int mi=(int)node["mesh"];string name=(string)node["name"]??"";
                 if(!meshes.TryGetValue(mi,out var mesh)){mesh=new Mesh();owned.Add(mesh);source.FillMesh(mesh,mi,false);mesh.RecalculateBounds();mesh.UploadMeshData(false);meshes[mi]=mesh;}
                 int material=(int?)doc["meshes"][mi]["primitives"][0]["material"]??-1;
-                if(!materials.TryGetValue(material,out var finish)){finish=Finish(source,material);materials[material]=finish;yield return null;}
+                if(!materials.TryGetValue(material,out var finish)){
+                    // Decoding a picture and compressing it are each a visible fraction of a frame: one per frame, never both.
+                    finish=Finish(source,material,out var picture);materials[material]=finish;longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;
+                    if(picture)
+                    {
+                        // Twelve room atlases uncompressed would be a quarter of a gigabyte of video memory.
+                        try{picture.Compress(false);}catch(Exception){}
+                        picture.Apply(true,true);longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;
+                    }
+                }
                 if(name.StartsWith("Prop.",StringComparison.Ordinal)){props[name.Substring(5).Split('.')[0]]=(mesh,finish);continue;}
                 var go=new GameObject(name);go.transform.SetParent(visual.transform,false);
                 // glTF is right-handed; the loader mirrors z, so node transforms are mirrored the same way.
@@ -76,16 +86,16 @@ namespace StarlightCabaret
                 // Inward-facing shells would let the moon through from behind: make them block it both ways.
                 renderer.shadowCastingMode=baked?ShadowCastingMode.TwoSided:finish.name=="Glass"?ShadowCastingMode.Off:ShadowCastingMode.On;
                 renderer.receiveShadows=!baked;renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
-                if(++built%6==0)yield return null;
+                if(++built%6==0){longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;}
             }
             Ready=true;
-            Debug.Log("[Native Cabaret] Quest wing ready: "+built+" objects, "+props.Count+" prop models");
+            Debug.Log("[Native Cabaret] Quest wing ready: "+built+" objects, "+props.Count+" prop models in "+(Time.realtimeSinceStartup-began).ToString("F1")+" s, longest step "+(longest*1000).ToString("F0")+" ms");
         }
-        Material Finish(StaticGltf source,int index)
+        Material Finish(StaticGltf source,int index,out Texture2D picture)
         {
             var doc=source.Document;var def=index>=0?doc["materials"][index]:null;string name=(string)def?["name"]??"Wing";
             bool baked=name.StartsWith("Baked.",StringComparison.Ordinal),glass=name=="Glass";
-            Material mat;
+            Material mat;picture=null;
             // The game ships no unlit texture shader. A baked shell is the lit shader glowing with its
             // own picture: emission carries the baked light, and a dim copy as albedo lets a torch
             // or a room lamp still brighten the wall it points at.
@@ -107,9 +117,7 @@ namespace StarlightCabaret
                 var tex=new Texture2D(2,2,TextureFormat.RGB24,true){name=name+" colour",filterMode=FilterMode.Trilinear,anisoLevel=baked?4:2,wrapMode=TextureWrapMode.Clamp};owned.Add(tex);
                 if(ImageConversion.LoadImage(tex,source.ImageBytes(image),false))
                 {
-                    // Twelve room atlases uncompressed would be a quarter of a gigabyte of video memory.
-                    try{tex.Compress(true);}catch(Exception){}
-                    tex.Apply(true,true);
+                    picture=tex;
                     if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
                 }
                 var albedo=baked?new Color(.45f,.45f,.45f,1):Color.white;

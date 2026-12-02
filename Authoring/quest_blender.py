@@ -19,7 +19,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def arg(name, default=None):
     return argv[argv.index(name) + 1] if name in argv else default
-ASSETS = pathlib.Path(arg('--assets', '/Users/server/dpw-033-notes/meshy/all'))
+# Generated dressing models (GLB, one per asset name in quest_wing.py); they are not kept in the repository.
+ASSETS = pathlib.Path(arg('--assets', 'Authoring/quest/assets'))
 ONLY = set(arg('--rooms', '').split(',')) - {''}
 PREVIEW = arg('--preview')
 SAMPLES = int(arg('--samples', '192'))
