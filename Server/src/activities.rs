@@ -20,8 +20,15 @@ pub struct Activities {
     pub speed: f32,
     pub dwell_ticks: u16,
     #[serde(skip)]
-    pub berths: [i32; 4],
+    pub berths: [i32; BERTH_COUNT],
 }
+/// The train is the engine and five open carriages of four places each. The
+/// first carriage is boarded from the platform; the rest are where a host
+/// seats the teams that wait their turn.
+pub const TRAIN_CARS: usize = 5;
+pub const BERTH_COUNT: usize = TRAIN_CARS * 4;
+/// Distance along the track from one carriage centre to the next.
+pub const CAR_SPACING: f32 = 4.9;
 const BERTHS: [[f32; 3]; 4] = [
     [-0.48, 1.25, -1.03],
     [-0.48, 1.25, 1.03],
@@ -65,7 +72,7 @@ impl Activities {
                 *g = 0;
             }
         }
-        self.berths = [0; 4];
+        self.berths = [0; BERTH_COUNT];
     }
     pub fn clock(tick: u64) -> i32 {
         {
@@ -425,24 +432,28 @@ impl Activities {
         self.speed = (self.speed + change).max(0.);
         self.progress = (self.progress + self.speed / 30.).rem_euclid(track.length);
     }
+    /// Track position of carriage `car` (0 is the one behind the engine).
+    pub fn car_at(progress: f32, car: usize) -> f32 {
+        progress - 5.30 - car as f32 * CAR_SPACING
+    }
     pub fn rider(&self, map: &Map, berth: usize) -> (Vector, Rotation) {
         let track = Track::new(map);
-        let s = self.progress - 5.30;
+        let s = Self::car_at(self.progress, berth / 4);
         let q = track.frame(s);
         (
-            track.at(s) + q * Vector::from_array(BERTHS[berth]) + Vector::Y * 0.85,
+            track.at(s) + q * Vector::from_array(BERTHS[berth % 4]) + Vector::Y * 0.85,
             q,
         )
     }
     pub fn board(&mut self, map: &Map, actor: i32, pos: Vector, berth: usize) -> Result<()> {
-        if berth >= 4 || self.berths[berth] != 0 || self.berths.contains(&actor) {
+        if berth >= BERTH_COUNT || self.berths[berth] != 0 || self.berths.contains(&actor) {
             return Err("berth_unavailable".into());
         }
         if self.speed > 0.12 {
             return Err("train_moving".into());
         }
         let track = Track::new(map);
-        if pos.distance(track.at(self.progress - 5.30) + Vector::Y * 1.3) > 3.6 {
+        if pos.distance(track.at(Self::car_at(self.progress, berth / 4)) + Vector::Y * 1.3) > 3.6 {
             return Err("out_of_reach".into());
         }
         self.berths[berth] = actor;

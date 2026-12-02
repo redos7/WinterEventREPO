@@ -286,7 +286,7 @@ fn train_motion_occupancy_and_restore_are_native() {
     a.speed = 1.;
     assert_eq!(a.release(2).unwrap_err(), "train_moving");
     a.restore();
-    assert_eq!(a.berths, [0; 4]);
+    assert_eq!(a.berths, [0; 20]);
 }
 #[test]
 fn invalid_saved_state_and_metadata_fail_closed() {
