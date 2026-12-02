@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.10.0")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.10.1")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -110,6 +110,7 @@ namespace StarlightCabaret
                     drinks=new CabaretDrinks(hall);
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
                     root.AddComponent<StageRoles>().Bind(hall);
+                    root.AddComponent<FestiveLights>();
                     root.AddComponent<NativeProps>();
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
