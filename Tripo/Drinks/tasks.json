@@ -1,0 +1,13 @@
+{
+  "provider": "Tripo Studio",
+  "model": "H3.1",
+  "credits_per_model": 55,
+  "tasks": {
+    "Cocoa": "18d9952d-1166-4ecc-bfe1-051c72ef681d",
+    "Latte": "c4350db2-1368-4f0c-86a6-12090512cd1f",
+    "Tea": "d7402cec-32c6-494b-b5d4-a4def0724c46",
+    "MulledWine": "e494f453-2c1b-481b-8153-580d3b3da627",
+    "Sparkling": "c988b01c-e99d-4af5-9eaa-4d3c2719134a",
+    "Berry": "d64fea7f-1514-4cde-a90c-7c0cdcb6faff"
+  }
+}

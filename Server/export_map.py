@@ -1,6 +1,6 @@
 """Export owner-authored Cabaret collision metadata; never reads game assemblies."""
 import argparse,hashlib,json,pathlib,struct,subprocess
-p=argparse.ArgumentParser();p.add_argument('source_repo');p.add_argument('--ref',default='origin/main');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('source_repo');p.add_argument('--drinks-only',action='store_true');p.add_argument('--ref',default='origin/main');a=p.parse_args()
 commit=subprocess.check_output(['git','-C',a.source_repo,'rev-parse',a.ref],text=True).strip()
 data=subprocess.check_output(['git','-C',a.source_repo,'show',commit+':Map/StarlightCabaret.glb'])
 magic,version,length=struct.unpack_from('<III',data);assert (magic,version,length)==(0x46546c67,2,len(data))
@@ -12,7 +12,7 @@ for node in doc['nodes']:
  seats.append(dict(index=int(node['name'][5:])-1,position=[v[0],v[1],-v[2]],rotation=[-q[0],-q[1],q[2],q[3]]))
 output=dict(schema=1,name='Starlight Cabaret',source_commit=commit,glb_sha256=hashlib.sha256(data).hexdigest(),origin=[0,0,-68],colliders=extra['colliders'],arrivals=extra['arrivalSlots'],bounds=extra['accessibleBounds'],seats=sorted(seats,key=lambda s:s['index']),post_clues=extra['postClues'],seal_buttons=extra['sealButtons'],express_path=extra['expressPath'],rail_stations=extra['railStations'])
 output.update(microphone=extra['microphone'],telescope=extra['telescope'],festival_stations=extra['festivalStations'],express_south_index=extra['expressSouthIndex'])
-for prefix,key in [('Table ','tables'),('Parcel ','gifts')]:
+for prefix,key in [('Table ','tables'),('Parcel ','gifts'),('Place ','drinks')]:
  output[key]=[[n.get('translation',[0,0,0])[0],n.get('translation',[0,0,0])[1],-n.get('translation',[0,0,0])[2]] for n in doc['nodes'] if n.get('name','').startswith(prefix) and n['name'][len(prefix):].isdigit()]
 
 # The Unity view has three additional MeshColliders beyond extras.colliders:
@@ -44,5 +44,8 @@ output['meshes']=meshes
 assert len(meshes)==3
 
 assert len(output['arrivals'])==len(seats)==30
-path=pathlib.Path(__file__).parent/'data/cabaret.json';path.write_text(json.dumps(output,separators=(',',':'))+'\n')
+path=pathlib.Path(__file__).parent/'data/cabaret.json'
+if a.drinks_only:
+ previous=json.loads(path.read_text());previous['drinks']=output['drinks'];output=previous
+path.write_text(json.dumps(output,separators=(',',':'))+'\n')
 print(commit,output['glb_sha256'],len(output['colliders']),'colliders')

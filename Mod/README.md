@@ -1,10 +1,10 @@
 # Starlight Cabaret · Starfall Express
 
-Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. Look up through the roof glazing above the right side of the stage, for the cratered moon and twinkling stars. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
+Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.6.7.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.6.8.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -21,6 +21,10 @@ Inside Starlight Cabaret, press **Esc → Skins** and choose a portrait to equip
 ## Take a seat
 
 Approach any of the 30 main-room chairs, look at its cushion or back, and press **E** to sit. Look around to watch the stage or talk to your table. Press **E** again to stand. Everyone in a multiplayer room shares the same chair occupancy. Aim at the table itself for gifts and candlelight.
+
+## Table drinks (native Event Server)
+
+Thirty place settings share six Tripo-generated designs: cocoa with marshmallows, heart latte, lemon tea, mulled wine, sparkling wine and cranberry cocktail. Look at a drink within reach and press **E** to pick it up. **Right mouse button** takes a sip; return to that drink’s original table and press **E** to put it back and refill. Each serving has three sips. Other guests see the held vessel and drinking motion. Only one player can hold a particular drink; leaving returns it to its table. Drinks are social props without intoxication or gameplay buffs.
 
 ## Sound
 
@@ -134,3 +138,9 @@ pools, warmer candlelight with a single nearby shadow-casting candle, and
 slower subtle bulb variation. Sky textures are higher resolution (4096px
 cloud/aurora layers), with drifting UVs and gently deforming auroral curtains.
 No collision/map authority data changed.
+
+### 2.6.8 night sky and shared drinks
+
+- Lower entrance-facing moon; animated-only star field and stronger aurora motion.
+- Sky reflection probe and polished ice materials, without raising the general night fill.
+- Six optimized Tripo drink meshes replace all thirty table settings. Native server validates pickup, sip cooldown and return, and replicates ownership and sip timing.

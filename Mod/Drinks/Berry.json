@@ -1,0 +1,12 @@
+{
+  "source_sha256": "971b9512b7ca69fd74c2b3559c407fd7225f2af23ad74e6aca0f80fc5941dd57",
+  "runtime_sha256": "5bb577f3d305616942b554f2a9fb2bf0cab4220c3463a7984f8c3f2c94c1ca09",
+  "source_triangles": 1889264,
+  "runtime_triangles": 9002,
+  "height": 0.21,
+  "texture_size": [
+    1024,
+    1024
+  ],
+  "boundary_edges": 0
+}

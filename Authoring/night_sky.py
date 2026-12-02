@@ -12,7 +12,7 @@ def png(w,h,pixels,channels):
     scan=b''.join(b'\0'+pixels[i:i+stride] for i in range(0,len(pixels),stride))
     return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2 if channels==3 else 6,0,0,0))+chunk(b'IDAT',zlib.compress(scan,8))+chunk(b'IEND',b'')
 
-def panorama(w=2560,h=896):
+def panorama(w=2560,h=896,baked_stars=True):
     pix=bytearray(w*h*3);rng=Random(3517)
     angles=[-pi+2*pi*(i+.5)/w for i in range(w)]
     glows=[cos(a-MOON_BEARING) for a in angles]
@@ -30,7 +30,7 @@ def panorama(w=2560,h=896):
             grain=rng.random()*1.5+cloud*(6+7*rng.random())*(1-.8*dust)
             j=(row*w+i)*3
             pix[j:j+3]=bytes(int(v+halo+grain) for v in (8+33*haze+band,14+34*haze+2*band,30+40*haze+3*band))
-    for _ in range(2300):
+    for _ in range(2300 if baked_stars else 0):
         x=rng.randrange(w);y=rng.randrange(3,int(h*.88))
         power=rng.randrange(38,165);size=1 if power>100 else 0
         for dy in range(-size,size+1):
@@ -73,9 +73,9 @@ def veil(kind,w=1024,h=256):
         for x in range(w):
             a=x*2*pi/w-pi
             if kind=='Aurora':
-                ridge=.34+.13*sin(2*a)+.08*cos(5*a+.4)
+                ridge=.52+.13*sin(2*a)+.08*cos(5*a+.4)
                 d=e-ridge;fold=.36+.64*(.5+.5*cos(52*a+4*sin(9*a)+d*3))**2
-                alpha=(exp(-max(d,0)*9+min(d,0)*48)*fold*(.55+.45*cos(a-1.4))*108)
+                alpha=(exp(-max(d,0)*9+min(d,0)*48)*fold*(.55+.45*cos(a-1.4))*158)
                 pixels.extend((61+int(35*max(0,min(d*3,1))),146,149,min(255,max(0,int(alpha)))))
             else:
                 warp=.065*sin(3*a+.5)+.044*cos(7*a)

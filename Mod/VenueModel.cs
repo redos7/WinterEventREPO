@@ -132,6 +132,8 @@ namespace StarlightCabaret
                 }
                 if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", (float)p["metallicFactor"]);
                 float smoothness=1f-(float)p["roughnessFactor"];
+                if(name=="Ice blue"||name.IndexOf("ice",StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("water",StringComparison.OrdinalIgnoreCase)>=0)smoothness=Mathf.Max(smoothness,.93f);
+                else if(name=="TileA"||name=="TileB"||name=="TileC")smoothness=Mathf.Max(smoothness,.42f);
                 if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",smoothness);
                 if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",smoothness);
                 if (mat.HasProperty("_EmissionColor"))
@@ -176,7 +178,10 @@ namespace StarlightCabaret
             nightBounce.CopySHCoefficientArraysFrom(new[]{nightProbe});
             var fill=Child("Moonlit room fill").AddComponent<Light>();
             fill.type=LightType.Directional;fill.color=new Color(.79f,.84f,1f);fill.intensity=.075f;
-            fill.transform.localRotation=Quaternion.Euler(48,-32,0);fill.shadows=LightShadows.None;
+            fill.transform.localRotation=Quaternion.LookRotation(-VenueSky.MoonDirection);fill.shadows=LightShadows.Soft;fill.shadowStrength=.65f;
+            var reflection=Child("Moon and sky reflections").AddComponent<ReflectionProbe>();
+            reflection.transform.localPosition=new Vector3(0,15,-30);reflection.mode=ReflectionProbeMode.Realtime;reflection.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
+            reflection.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;reflection.resolution=256;reflection.size=new Vector3(350,100,350);reflection.intensity=.65f;reflection.boxProjection=false;reflection.nearClipPlane=.1f;reflection.farClipPlane=VenueSky.ViewDistance;
             var lightDefs=doc["extensions"]["KHR_lights_punctual"]["lights"];
             foreach(var n in doc["nodes"])
             {
@@ -192,7 +197,7 @@ namespace StarlightCabaret
                     }
                     var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterials=palettes[i];
                     renderer.lightProbeUsage=LightProbeUsage.CustomProvided;
-                    renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                    renderer.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
                     renderer.SetPropertyBlock(nightBounce);
                     if(name=="Lunar mare" || name=="Moon and aurora sky" || palettes[i].Any(m=>m.renderQueue>=2800))renderer.shadowCastingMode=ShadowCastingMode.Off;
                     if(name==(string)extra["stageMesh"] || name=="Frostline road deck")go.AddComponent<MeshCollider>().sharedMesh=meshes[i];

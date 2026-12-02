@@ -57,3 +57,11 @@ Rebuild the models with Blender 5.2 from the project root:
     blender -b --factory-startup --python-exit-code 1 -P Authoring/ChristmasWardrobe/build.py
 
 Append character names after `--` to export specific costumes, for example `-- Noel Yelena`. The fitting renderer in `Authoring/ChristmasWardrobe/preview.py` accepts `--collection winter` for Otto, Finn, Lumi and Alba, or `--collection christmas-eve` for Noël and Yelena. With `--portraits`, it renders all ten costumes in saved-preset order for the Esc menu.
+
+## Table drink assets
+
+`Tripo/Drinks/tasks.json` records six H3.1 generation jobs. `Mod/Drinks/*.json` records source/runtime SHA-256, triangle counts, physical heights and texture sizes. Raw multi-million-triangle downloads are archived privately; the distributable meshes retain their Tripo colour atlases and UV seams after MeshLab texture-aware decimation. Weld identical geometric vertices before decimation while retaining per-corner UVs; independently collapsing UV-chart borders creates visible cracks. Repair isolated non-manifold joins before optimization and close only small residual repair holes. Reject new boundary edges or non-manifold output, and enforce a 20k-triangle ceiling (the current six exports are approximately 9k each). MeshLab flips incoming GLB V coordinates; the exporter flips them back before writing GLB (the Unity reader performs its own standard conversion).
+
+Run `python Authoring/prepare_drinks.py /path/to/raw-exports` in an environment with NumPy, Pillow and PyMeshLab. Files are named Cocoa, Latte, Tea, MulledWine, Sparkling and Berry. Each model is metre-scaled with its base at zero. The plugin shares one mesh/material set per drink among five place settings.
+
+`python Server/export_map.py . --ref HEAD --drinks-only` adds only the thirty existing Place anchors; it deliberately preserves the collision-map hash used by older native clients. Drink ownership is transient, resets on disconnect, and does not replace saved world progression.

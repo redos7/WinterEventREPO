@@ -48,6 +48,8 @@ pub struct Map {
     pub festival_stations: Vec<[f32; 3]>,
     pub rail_stations: Vec<[f32; 3]>,
     pub tables: Vec<[f32; 3]>,
+    #[serde(default)]
+    pub drinks: Vec<[f32; 3]>,
     pub gifts: Vec<[f32; 3]>,
     pub express_path: Vec<[f32; 3]>,
     pub express_south_index: usize,
@@ -65,6 +67,7 @@ impl Map {
             || m.festival_stations.len() != 3
             || m.rail_stations.len() != 6
             || m.tables.len() != 12
+            || (!m.drinks.is_empty() && m.drinks.len() != HUMAN_LIMIT)
             || m.gifts.len() != 4
             || m.express_path.len() < 4
             || m.express_path.len() > 4096
@@ -127,6 +130,7 @@ impl Map {
             .chain(m.festival_stations.iter())
             .chain(m.rail_stations.iter())
             .chain(m.tables.iter())
+            .chain(m.drinks.iter())
             .chain(m.gifts.iter())
             .chain(m.express_path.iter())
             .flatten()
@@ -190,6 +194,9 @@ pub enum Action {
         berth: usize,
     },
     Disembark,
+    DrinkTake { drink: usize },
+    DrinkSip { drink: usize },
+    DrinkReturn { drink: usize },
     Expression { weights: [u8; 32] },
     Costume {
         preset: u8,
@@ -205,6 +212,9 @@ pub struct SavedRoom {
     #[serde(default)]
     pub activities: Activities,
 }
+#[derive(Clone, Copy, Serialize)]
+struct Drink { owner: i32, sips: u8, sip_tick: u64, serial: u64 }
+impl Default for Drink { fn default() -> Self { Self { owner:0, sips:3, sip_tick:0, serial:0 } } }
 struct Player {
     name: String,
     costume: u8,
@@ -230,6 +240,7 @@ pub struct Room {
     physics: PhysicsWorld,
     players: BTreeMap<i32, Player>,
     seats: [i32; HUMAN_LIMIT],
+    drinks: [Drink; HUMAN_LIMIT],
     stamp: u8,
     activities: Activities,
     gate_body: RigidBodyHandle,
@@ -302,6 +313,7 @@ impl Room {
             physics,
             players: BTreeMap::new(),
             seats: [0; HUMAN_LIMIT],
+            drinks: [Drink::default(); HUMAN_LIMIT],
             stamp: 0,
             activities: Activities::default(),
             gate_body,
@@ -390,6 +402,7 @@ impl Room {
             self.seats[s] = 0;
         }
         self.activities.detach(actor);
+        for d in &mut self.drinks { if d.owner == actor { *d = Drink::default(); } }
         self.physics.remove_body(p.body);
         self.revision += 1;
         Ok(())
@@ -414,6 +427,27 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
         match action {
+            Action::DrinkTake { drink } => {
+                let home = self.map.drinks.get(drink).ok_or("invalid_drink")?;
+                if position.distance(self.map.point(*home)) > 2.8 { return Err("out_of_reach".into()); }
+                if self.drinks[drink].owner != 0 { return Err("drink_occupied".into()); }
+                if self.drinks.iter().any(|d| d.owner == actor) { return Err("already_carrying_drink".into()); }
+                self.drinks[drink].owner = actor;
+            }
+            Action::DrinkSip { drink } => {
+                if drink >= self.map.drinks.len() { return Err("invalid_drink".into()); }
+                let d = &mut self.drinks[drink];
+                if d.owner != actor { return Err("not_drink_owner".into()); }
+                if d.sips == 0 { return Err("drink_empty".into()); }
+                if d.serial > 0 && self.tick.saturating_sub(d.sip_tick) < TICK_HZ as u64 * 2 { return Err("drink_cooldown".into()); }
+                d.sips -= 1; d.sip_tick = self.tick; d.serial += 1;
+            }
+            Action::DrinkReturn { drink } => {
+                let home = self.map.drinks.get(drink).ok_or("invalid_drink")?;
+                if self.drinks[drink].owner != actor { return Err("not_drink_owner".into()); }
+                if position.distance(self.map.point(*home)) > 2.8 { return Err("out_of_reach".into()); }
+                self.drinks[drink] = Drink::default();
+            }
             Action::Expression { weights } => {
                 if weights[0] != 0 || weights.iter().any(|w| *w > 100) { return Err("invalid_expression".into()); }
                 if p.expressions == weights { return Ok(()); }
@@ -697,7 +731,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"drinks":&self.drinks[..self.map.drinks.len()],"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 

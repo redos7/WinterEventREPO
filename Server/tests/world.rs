@@ -205,3 +205,39 @@ fn expression_state_is_bounded_owned_and_visible_to_late_joiners() {
     r.leave(1).unwrap();r.join(3,"replacement".into()).unwrap();assert_eq!(r.snapshot()["players"][1]["expressions"][3],0);
     assert!(serde_json::from_value::<Action>(serde_json::json!({"action":"expression","weights":[100]})).is_err());
 }
+
+#[test]
+fn shared_drinks_have_exclusive_owner_and_visible_sips() {
+    use red_native_world::world::Action;
+    let mut m=map();
+    for i in 0..3 {m.arrivals[i]=[m.drinks[0][0]+i as f32*0.3,m.drinks[0][1]+1.,m.drinks[0][2]];}
+    let mut r=Room::new("drinks".into(),Arc::new(m),1).unwrap();r.open=true;
+    r.join(1,"first".into()).unwrap();r.join(2,"second".into()).unwrap();
+    r.action(1,Action::DrinkTake{drink:0}).unwrap();
+    assert_eq!(r.action(2,Action::DrinkTake{drink:0}).unwrap_err(),"drink_occupied");
+    assert_eq!(r.action(2,Action::DrinkSip{drink:0}).unwrap_err(),"not_drink_owner");
+    assert_eq!(r.action(2,Action::DrinkReturn{drink:0}).unwrap_err(),"not_drink_owner");
+    r.action(1,Action::DrinkSip{drink:0}).unwrap();
+    r.join(3,"late".into()).unwrap();
+    let s=r.snapshot();assert_eq!(s["drinks"][0]["owner"],1);assert_eq!(s["drinks"][0]["sips"],2);assert_eq!(s["drinks"][0]["serial"],1);
+    assert_eq!(r.action(1,Action::DrinkSip{drink:0}).unwrap_err(),"drink_cooldown");
+    // Advance canonical clock without moving players away from the shared table.
+    r.tick+=60;r.action(1,Action::DrinkSip{drink:0}).unwrap();
+    r.tick+=60;r.action(1,Action::DrinkSip{drink:0}).unwrap();
+    r.tick+=60;assert_eq!(r.action(1,Action::DrinkSip{drink:0}).unwrap_err(),"drink_empty");
+    r.action(1,Action::DrinkReturn{drink:0}).unwrap();
+    assert_eq!(r.snapshot()["drinks"][0]["owner"],0);assert_eq!(r.snapshot()["drinks"][0]["sips"],3);
+    r.action(2,Action::DrinkTake{drink:0}).unwrap();r.leave(2).unwrap();
+    assert_eq!(r.snapshot()["drinks"][0]["owner"],0);
+}
+#[test]
+fn drinks_reject_remote_and_invalid_actions() {
+    use red_native_world::world::Action;
+    let mut m=map();m.arrivals[0]=[100.,2.,100.];
+    let mut r=Room::new("reach".into(),Arc::new(m),1).unwrap();r.open=true;r.join(1,"far".into()).unwrap();
+    assert_eq!(r.action(1,Action::DrinkTake{drink:0}).unwrap_err(),"out_of_reach");
+    assert_eq!(r.action(1,Action::DrinkTake{drink:30}).unwrap_err(),"invalid_drink");
+    assert_eq!(r.action(1,Action::DrinkSip{drink:30}).unwrap_err(),"invalid_drink");
+    assert_eq!(r.action(1,Action::DrinkReturn{drink:30}).unwrap_err(),"invalid_drink");
+    assert_eq!(r.action(8,Action::DrinkTake{drink:0}).unwrap_err(),"not_joined");
+}
