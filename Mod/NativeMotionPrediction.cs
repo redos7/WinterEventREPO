@@ -8,7 +8,7 @@ namespace StarlightCabaret
     // Reconcile every acknowledged motion frame, then replay only unacknowledged input.
     internal sealed class NativeMotionPrediction
     {
-        struct Sample { internal uint Seq; internal Vector2 Move; internal float Dt,End; internal bool Jump,Crouch,Sprint; }
+        struct Sample { internal uint Seq; internal Vector2 Move; internal float Dt,End,Vertical; internal bool Jump,Crouch,Sprint,Fly; }
         internal delegate bool CollisionQuery(Vector3 center,float half,Vector3 delta,out RaycastHit hit);
         readonly CollisionQuery query;
         internal NativeMotionPrediction(CollisionQuery query=null){this.query=query;}
@@ -17,6 +17,7 @@ namespace StarlightCabaret
         internal Vector3 Position,Velocity;
         internal bool Crouched,Ready;
         internal float SprintProgress => motor.Sprint;
+        internal Vector3 FlightMin=new Vector3(-100,.9f,-200),FlightMax=new Vector3(100,65,100);
         internal bool StockMotor; readonly NativeMovementMotor motor=new NativeMovementMotor();
         Vector3 correction,correctionVelocity;
         float elapsed,consumedTime;uint lastAck;ulong lastTick;bool hasAck;
@@ -42,6 +43,7 @@ namespace StarlightCabaret
         }
         void Step(Sample s)
         {
+            if(s.Fly){Crouched=false;Velocity=Vector3.ClampMagnitude(new Vector3(s.Move.x,s.Vertical,s.Move.y),1)*6;Position+=Velocity*s.Dt;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));return;}
             if(s.Crouch!=Crouched)
             {
                 // Check only the newly occupied head space when expanding, not the floor.
@@ -67,11 +69,11 @@ namespace StarlightCabaret
                 Velocity=Vector3.ProjectOnPlane(Velocity,hit.normal);
             }
         }
-        internal void Advance(uint seq,Vector2 move,float dt,bool jump,bool crouch,bool sprint)
+        internal void Advance(uint seq,Vector2 move,float dt,bool jump,bool crouch,bool sprint,bool fly=false,float vertical=0)
         {
             if(!Ready)return;
             highestSent=seq;
-            var sample=new Sample{Seq=seq,Move=Vector2.ClampMagnitude(move,1),Dt=Mathf.Clamp(dt,0,.25f),Jump=jump,Crouch=crouch,Sprint=sprint};
+            var sample=new Sample{Seq=seq,Move=Vector2.ClampMagnitude(move,1),Dt=Mathf.Clamp(dt,0,.25f),Jump=jump,Crouch=crouch,Sprint=sprint,Fly=fly,Vertical=vertical};
             elapsed+=sample.Dt;sample.End=elapsed;
             if(history.Count>=1024)history.RemoveAt(0);
             history.Add(sample);Integrate(sample);

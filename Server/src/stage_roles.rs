@@ -1,0 +1,92 @@
+// Trusted control commands assign roles; player actions cannot assign them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum StageRole { #[default] Guest, Dj, Operator, Host }
+#[derive(Clone, Debug, Default, Serialize)]
+struct StageRoleState {
+    kind: StageRole,
+    hidden: bool,
+    flying: bool,
+    at_desk: bool,
+    #[serde(skip)]
+    return_position: Option<Vector>,
+}
+const DJ_POSITION: [f32;3] = [-4.4,0.85,4.8];
+impl Room {
+    fn role_clear(&self, actor:i32, pos:Vector) -> bool {
+        self.players.iter().all(|(id,p)| *id==actor || {
+            let d=self.physics.bodies[p.body].translation()-pos;
+            d.x*d.x+d.z*d.z>=0.7*0.7
+        })
+    }
+    fn role_return_point(&self,actor:i32) -> Result<Vector> {
+        let p=self.players.get(&actor).ok_or("not_joined")?;
+        if let Some(pos)=p.role.return_position { if self.role_clear(actor,pos) {return Ok(pos);} }
+        self.map.arrivals.iter().map(|v|self.map.point(*v)+Vector::Y*0.4)
+            .find(|v|self.role_clear(actor,*v)).ok_or("no_spawn".into())
+    }
+    fn role_move(&mut self,actor:i32,pos:Vector,flying:bool) {
+        let p=self.players.get_mut(&actor).unwrap();
+        if let Some(s)=p.seat.take(){self.seats[s]=0;}
+        self.activities.detach(actor);
+        p.crouched=false;p.motor=Default::default();p.input=None;
+        let rb=&mut self.physics.bodies[p.body];
+        rb.set_body_type(if flying {RigidBodyType::KinematicPositionBased}else{RigidBodyType::Dynamic},true);
+        rb.set_translation(pos,true);rb.set_linvel(Vector::ZERO,true);
+        self.physics.colliders[p.collider].set_shape(SharedShape::capsule_y(0.55,0.3));
+        self.physics.colliders[p.collider].set_enabled(!flying);
+    }
+    pub fn set_role(&mut self,actor:i32,role:StageRole)->Result<()> {
+        let p=self.players.get(&actor).ok_or("not_joined")?;
+        if p.role.kind==role{return Ok(());}
+        if p.role.flying||p.role.at_desk {
+            let pos=self.role_return_point(actor)?;self.role_move(actor,pos,false);
+        }
+        if self.broadcast==actor{self.broadcast=0;}
+        if self.microphone_owner==actor{self.microphone_owner=0;}
+        self.players.get_mut(&actor).unwrap().role=StageRoleState{kind:role,..Default::default()};
+        self.revision+=1;Ok(())
+    }
+    fn role_primary(&mut self,actor:i32)->Result<()> {
+        let p=self.players.get(&actor).ok_or("not_joined")?;
+        match p.role.kind {
+            StageRole::Guest=>return Err("role_required".into()),
+            StageRole::Operator=>{self.players.get_mut(&actor).unwrap().role.hidden=!p.role.hidden;},
+            StageRole::Dj=>{
+                let active=p.role.at_desk;
+                let previous=self.physics.bodies[p.body].translation();
+                let pos=if active {self.role_return_point(actor)?} else {self.map.point(DJ_POSITION)};
+                if !self.role_clear(actor,pos){return Err("dj_place_occupied".into());}
+                self.role_move(actor,pos,false);
+                let role=&mut self.players.get_mut(&actor).unwrap().role;
+                role.at_desk=!active;role.return_position=if active {None}else{Some(previous)};
+            },
+            StageRole::Host=>{
+                if self.microphone_owner==actor {self.microphone_owner=0;}
+                else {
+                    if self.microphone_owner!=0{return Err("microphone_occupied".into());}
+                    if self.physics.bodies[p.body].translation().distance(self.map.point(self.map.microphone))>2.8{return Err("out_of_reach".into());}
+                    self.microphone_owner=actor;
+                }
+            }
+        }
+        self.revision+=1;Ok(())
+    }
+    fn role_flight(&mut self,actor:i32)->Result<()> {
+        let p=self.players.get(&actor).ok_or("not_joined")?;
+        if p.role.kind!=StageRole::Operator{return Err("operator_required".into());}
+        let flying=p.role.flying;
+        let previous=self.physics.bodies[p.body].translation();
+        let pos=if flying {self.role_return_point(actor)?}else{previous};
+        self.role_move(actor,pos,!flying);
+        let role=&mut self.players.get_mut(&actor).unwrap().role;
+        role.flying=!flying;role.return_position=if flying {None}else{Some(previous)};
+        self.revision+=1;Ok(())
+    }
+    fn role_broadcast(&mut self,actor:i32)->Result<()> {
+        if self.players.get(&actor).ok_or("not_joined")?.role.kind!=StageRole::Operator{return Err("operator_required".into());}
+        if self.broadcast!=0&&self.broadcast!=actor{return Err("screen_occupied".into());}
+        self.broadcast=if self.broadcast==actor{0}else{actor};
+        self.revision+=1;Ok(())
+    }
+}

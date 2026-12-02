@@ -127,7 +127,7 @@ namespace StarlightCabaret
         {
             if (!cam || (cam.cameraType!=CameraType.Game&&cam.cameraType!=CameraType.Reflection) || SceneManager.GetActiveScene()!=scene) return;
             var main=worldCamera?worldCamera:Camera.main;
-            bool preview=cam.cameraType!=CameraType.Reflection&&(cam!=main||PortraitCamera(cam));
+            bool preview=cam.cameraType!=CameraType.Reflection&&!cam.GetComponent<StageBroadcastCamera>()&&(cam!=main||PortraitCamera(cam));
             bool[] hidden=masks.Count>0?masks.Pop():new bool[skyRenderers.Length];
             for(int i=0;i<skyRenderers.Length;i++)if(skyRenderers[i]){hidden[i]=skyRenderers[i].forceRenderingOff;skyRenderers[i].forceRenderingOff=preview;}
             views.Push(new SavedView{camera=cam,far=cam.farClipPlane,occlusion=cam.useOcclusionCulling,preview=preview,hidden=hidden});

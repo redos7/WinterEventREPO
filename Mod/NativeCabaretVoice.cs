@@ -78,7 +78,9 @@ namespace StarlightCabaret
                 int actor=0;if(Client.CurrentRoom!=null&&Client.CurrentRoom.Players.TryGetValue(entry.Value,out var peer)&&peer.CustomProperties["native_game_actor"] is int bound&&NativeCabaretClient.Client.CurrentRoom.Players.ContainsKey(bound))actor=bound;
                 var view=NativeCabaretClient.FindGuest(actor);var source=entry.Key.GetComponent<AudioSource>();
                 source.mute=!view||!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
-                if(view){entry.Key.transform.position=view.position+Vector3.up*1.2f;var guest=view.GetComponent<NativeGuestView>();if(guest)guest.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}
+                var pa=entry.Key.GetComponent<StagePA>();if(!pa){pa=entry.Key.gameObject.AddComponent<StagePA>();pa.Bind(actor,source);}
+                if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;pa.Frame(actor);
+                if(view){var guest=view.GetComponent<NativeGuestView>();if(guest)guest.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}
             }
             if(!recorder&&Time.unscaledTime>=nextDeviceCheck){nextDeviceCheck=Time.unscaledTime+2;
                 if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0){

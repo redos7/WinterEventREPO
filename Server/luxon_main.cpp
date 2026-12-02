@@ -354,6 +354,8 @@ public:
         set_visible(false);
       command["op"] = "open";
       command["open"] = wantOpen;
+    } else if (action == "role") {
+      command["op"]="role"; command["actor"]=req.at("actor"); command["role"]=req.at("role");
     } else if (action == "delete" || action == "reset") {
       set_visible(false);
       command["op"] = action;
@@ -546,7 +548,7 @@ public:
         if (op == "action") {
           const auto action = payload.at("value").value("action", "");
           if (action != "sit" && action != "stand" && action != "property" &&
-              action != "board" && action != "disembark" && action != "costume" && action != "expression" && action != "drink_take" && action != "drink_sip" && action != "drink_return")
+              action != "board" && action != "disembark" && action != "costume" && action != "expression" && action != "drink_take" && action != "drink_sip" && action != "drink_return" && action != "role_primary" && action != "role_flight" && action != "role_broadcast")
             return reject(handler, msg, req,
                           "Use the canonical native interaction API");
           if (++session.action_count > 10)

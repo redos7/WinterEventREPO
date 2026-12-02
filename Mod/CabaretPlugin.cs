@@ -10,11 +10,11 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.6.8")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.7.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
-        static readonly Vector3 Origin=new Vector3(0,0,-68);
+        internal static readonly Vector3 Origin=new Vector3(0,0,-68);
         internal static CabaretPlugin Active;
         Harmony patches;
         ConfigEntry<KeyCode> visit, use, journal;
@@ -108,11 +108,12 @@ namespace StarlightCabaret
                     chairs=new CabaretSeats(hall,Travel);
                     drinks=new CabaretDrinks(hall);
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
+                    root.AddComponent<StageRoles>().Bind(hall);
                     giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
                     giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();
                     root.SetActive(true);hall.SetVisible(false); Physics.SyncTransforms();
                 }
-                catch(Exception ex) {hall?.Dispose();hall=null;Destroy(root);failed=true;Logger.LogError(ex);return;}
+                catch(Exception ex) {Clear();Destroy(root);failed=true;Logger.LogError(ex);return;}
             }
         }
         internal void BuildEvent(StartRoom room)

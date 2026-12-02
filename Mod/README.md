@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.6.8.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.7.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -144,3 +144,21 @@ No collision/map authority data changed.
 - Lower entrance-facing moon; animated-only star field and stronger aurora motion.
 - Sky reflection probe and polished ice materials, without raising the general night fill.
 - Six optimized Tripo drink meshes replace all thirty table settings. Native server validates pickup, sip cooldown and return, and replicates ownership and sip timing.
+
+### 2.7.0 stage roles
+
+Assign roles to connected players in the server admin panel. Roles last for the
+current connection; ordinary players cannot grant themselves stage powers.
+
+- DJ: **F** moves to the new wood-and-brass booth left of the stage or returns.
+  Speech at the booth plays through the hall loudspeakers.
+- Operator: **F** invisibility, **Q** flight, **Space/Ctrl** up/down, **R** live
+  scene-camera projection. Only one operator owns the screen at a time; the
+  curtains open automatically. Q again returns to the safe pre-flight position.
+- Host: **F** takes the stage microphone within reach or returns it. A trailing
+  cable follows the handheld microphone. The hall PA amplifies speech, with the
+  avatar-local voice reduced to35% to avoid doubling at full volume.
+
+The projector shares the operator's in-world viewpoint, not their desktop or UI.
+New booth, microphone and loudspeaker models were generated in Tripo. Install
+2.7.0 on all clients and the matching role-enabled native backend.

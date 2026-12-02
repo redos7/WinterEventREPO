@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.6.8</Version>
+    <Version>2.7.0</Version>
     <Deterministic>true</Deterministic>
     <NuGetAudit>false</NuGetAudit>
     <CrossOverRoot>$(HOME)/Library/Application Support/CrossOver/Bottles/Steam/drive_c</CrossOverRoot>
@@ -13,6 +13,7 @@
   <ItemGroup>
     <Reference Include="$(GameManaged)/UnityEngine*.dll;$(GameManaged)/Newtonsoft.Json.dll;$(GameManaged)/Unity.TextMeshPro.dll;$(GameManaged)/PhotonUnityNetworking.dll;$(GameManaged)/PhotonRealtime.dll;$(GameManaged)/Photon3Unity3D.dll;$(GameManaged)/PhotonVoice.dll;$(GameManaged)/PhotonVoice.API.dll;$(GameManaged)/Assembly-CSharp.dll;$(BepInExCore)/0Harmony.dll;$(BepInExCore)/BepInEx.dll"><Private>false</Private></Reference>
     <EmbeddedResource Include="../Audio/*.wav" LogicalName="CabaretAudio.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="StageProps/*.glb" LogicalName="StageProps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Drinks/*.glb" LogicalName="Drinks.%(Filename)%(Extension)" />
     <EmbeddedResource Include="SkyArt/*.png" LogicalName="SkyArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="JoinArt/*.png;JoinArt/*.wav" LogicalName="JoinArt.%(Filename)%(Extension)" />
