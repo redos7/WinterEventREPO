@@ -26,7 +26,7 @@ if args.build:
 
 sources = [p for p in mod.rglob('*.cs') if not {'bin', 'obj'}.intersection(p.parts)]
 join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").glob("*.glb"), *mod.joinpath("SkyArt").glob("*.png"), *mod.joinpath('JoinArt').glob('*.png'), *mod.joinpath('JoinArt').glob('*.wav')]
-inputs = sorted([project, dll, *join_art, Path('Map/StarlightCabaret.glb'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
+inputs = sorted([project, dll, *join_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), Path('Mod/Quest/wing.json'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')

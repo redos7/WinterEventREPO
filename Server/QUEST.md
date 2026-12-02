@@ -36,7 +36,7 @@ stage role (`host_required` otherwise).
 | `assign` | `actor`, `team` 0–8 | move one player (0 removes); refused while either team plays |
 | `rename` | `team`, `name` ≤24 | team name shown on boards and in the console |
 | `send` | `team`, `place` `hall`/`train` | move a resting team |
-| `start` | `team`, `room` | teleport the team in and start the clock; one team per room, one room per team |
+| `start` | `team`, `room` | teleport the team in and start the clock; one team per room, one room per team; `team_too_small` / `team_too_large` outside the room's limits |
 | `hint` | `room` | publish the room's hint now (it appears by itself after `hint_after` seconds) |
 | `skip` | `room` | end the run without a minute |
 | `finale` | | strike midnight now |
@@ -51,7 +51,9 @@ station two metres behind them; `actor:0` releases).
 ## Rooms
 
 `quest.rooms[]` in the map: `id`, `title`, `center`, `size`, `board`
-(x,y,z,yaw of the wall board), `spawns`, `limit` and `hint_after` in seconds,
+(x,y,z,yaw of the wall board), `spawns` (four to eight; their number is the
+largest team), `min` (the smallest team the puzzle works for, default 1: two
+for rooms built on two roles), `limit` and `hint_after` in seconds,
 `hint`, `props` (indices of the map props that belong to the room and are put
 back when a run starts) and `puzzle`:
 
@@ -86,6 +88,14 @@ enforced by the room's geometry.
 The static part (titles, geometry of buttons and zones, limits) is published
 once as the room property `native_quest`. Teams, runs and the clock live in
 memory only: a backend restart ends the evening and returns nobody to a room.
+
+## Checks
+
+`tests/quest.rs`: sixteen tests that play every room on foot (walking,
+carrying, pressing) through the public action interface, including a failed
+attempt for each rule that sends a player back. The client side is checked in
+the real game by a private scenario: the host's desk through the Esc menu, a
+guest walking a code in, the operator's jump and follow, the train.
 
 ## Authoring
 
