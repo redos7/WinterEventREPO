@@ -4,7 +4,7 @@ from math import cos, pi, sin, tau
 from mathutils import Vector
 
 from footwear import SOLE, cuff, upper, welt
-from mens import Atelier, arc_points, cylinder_point, fabric_panel, finish, front
+from mens import Atelier, arc_points, cylinder_point, fabric_panel, finish, front, moving_detail
 
 
 def paints(name, specifications):
@@ -173,10 +173,12 @@ def otto_jacket(w,p):
         disk_xz(w,'hub pin',(xx,.620,zz),[(0,rad*.23),(.006,rad*.23)],p['brass'],1)
     disk_xz(w,'key escutcheon',(0,.590,.319),[(0,.042),(.024,.042)],p['copper'],1)
     w.cord('wind-up spindle',[(0,.597,.320),(0,.696,.379)],.026,p['brass'])
+    bow=[]
     for s in (-1,1):
-        w.cord('butterfly winding key',arc_points(29,lambda t:(
+        bow.append(w.cord('butterfly winding key',arc_points(29,lambda t:(
             s*(.077-.076*cos(t*tau)),.699+.015*sin(t*tau),
-            .387+.048*sin(t*tau)+.046*(1-cos(t*tau)))),.018,p['brass'])
+            .387+.048*sin(t*tau)+.046*(1-cos(t*tau)))),.018,p['brass']))
+    moving_detail(bow,'key',(0,.696,.379),motionAxis=(0,.099,.059))
     for s in (-1,1):
         finished_box(w,'brass-bound case edge',(.024,.028,.282),(s*.213,.583,.25),.006,p['brass'])
 
@@ -381,9 +383,10 @@ def finn_mantle(w,p):
     cx,cy,cz=0,-.469,.210
     rows=[(-.043,.084),(-.048,.096),(-.041,.111),(-.024,.113),(-.012,.092),
           (.035,.076),(.078,.069),(.104,.047),(.111,.024)]
-    w.rings('spun sleigh bell',[[Vector((cx+r*sin(i*tau/28),cy-r*cos(i*tau/28),cz+z))
+    bell=w.rings('spun sleigh bell',[[Vector((cx+r*sin(i*tau/28),cy-r*cos(i*tau/28),cz+z))
              for i in range(28)] for z,r in rows],p['brass'],cap=False)
-    w.orb('bell clapper',(cx,cy,cz-.043),(.029,.029,.045),p['walnut'],14)
+    clapper=w.orb('bell clapper',(cx,cy,cz-.043),(.029,.029,.045),p['walnut'],14)
+    moving_detail([bell,clapper],'pendant',(0,-.452,.314))
     w.cord('bell hanger',[(0,-.452,.314),(0,-.463,.337),(0,-.444,.354)],.012,p['brass'])
     for s in (-1,1):
         a=s*.36

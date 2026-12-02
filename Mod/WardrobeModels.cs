@@ -12,11 +12,21 @@ namespace StarlightCabaret
     internal sealed class WardrobeModels : IDisposable
     {
         readonly Costume[] cache = new Costume[ChristmasWardrobe.Options.Count];
+        readonly WardrobeParticles particles = new();
+
+        sealed class Piece
+        {
+            internal string Socket;
+            internal Mesh Mesh;
+            internal WardrobeMotion.Kind Motion;
+            internal Vector3 Pivot, Axis;
+            internal int CandleIndex;
+        }
 
         sealed class Costume : IDisposable
         {
             internal readonly List<Object> Assets = new List<Object>();
-            internal readonly List<(string Socket, Mesh Mesh)> Pieces = new List<(string, Mesh)>();
+            internal readonly List<Piece> Pieces = new();
             internal Material Finish;
             public void Dispose()
             {
@@ -105,12 +115,28 @@ namespace StarlightCabaret
                     outfit.Assets.Add(mesh);
                     source.FillMesh(mesh, (int)node["mesh"], true);
                     mesh.UploadMeshData(true);
-                    outfit.Pieces.Add(((string)node["extras"]["cosmeticParent"], mesh));
+                    var extras = node["extras"];
+                    var motion = (string)extras["motion"];
+                    outfit.Pieces.Add(new Piece
+                    {
+                        Socket = (string)extras["cosmeticParent"],
+                        Mesh = mesh,
+                        Motion = motion == null ? WardrobeMotion.Kind.None :
+                            (WardrobeMotion.Kind)Enum.Parse(typeof(WardrobeMotion.Kind), motion, true),
+                        Pivot = SocketVector(extras["pivot"]),
+                        Axis = SocketVector(extras["axis"]),
+                        CandleIndex = (int?)extras["candleIndex"] ?? 0
+                    });
                 }
                 return outfit;
             }
             catch { outfit.Dispose(); throw; }
         }
+
+        // The model's node translations assemble its standalone preview. Wearable
+        // pivots use the same socket-local coordinates and X reflection as FillMesh.
+        static Vector3 SocketVector(JToken value) => value == null ? Vector3.zero :
+            new Vector3(-(float)value[0], (float)value[1], (float)value[2]);
 
         internal GameObject[] Attach(int preset, PlayerCosmetics target)
         {
@@ -123,25 +149,51 @@ namespace StarlightCabaret
         GameObject[] Attach(int preset, Func<string,Transform> mountFor)
         {
             int index = preset - 1;
-            var outfit = cache[index] ??= Load(ChristmasWardrobe.Options[index].Model);
-            var roots=new List<GameObject>(outfit.Pieces.Count);
+            string model = ChristmasWardrobe.Options[index].Model;
+            var outfit = cache[index] ??= Load(model);
+            var roots = new List<GameObject>();
             try
             {
-                foreach(var piece in outfit.Pieces)
+                foreach (var socket in outfit.Pieces.GroupBy(p => p.Socket))
                 {
-                    var mount=mountFor(piece.Socket);
-                    if(!mount)throw new InvalidDataException("Missing player costume attachment "+piece.Socket);
-                    var go=new GameObject("Christmas wardrobe • "+piece.Mesh.name);roots.Add(go);
-                    go.transform.SetParent(mount,false);go.layer=LayerMask.NameToLayer("PlayerVisuals");
-                    go.AddComponent<MeshFilter>().sharedMesh=piece.Mesh;go.AddComponent<MeshRenderer>().sharedMaterial=outfit.Finish;
+                    var mount = mountFor(socket.Key);
+                    if (!mount) throw new InvalidDataException("Missing player costume attachment " + socket.Key);
+                    var fixedPiece = socket.Single(p => p.Motion == WardrobeMotion.Kind.None);
+                    var root = new GameObject("Christmas wardrobe • " + fixedPiece.Mesh.name);
+                    roots.Add(root);
+                    root.transform.SetParent(mount, false);
+                    root.layer = LayerMask.NameToLayer("PlayerVisuals");
+                    AddRenderer(root, fixedPiece.Mesh, outfit.Finish);
+                    foreach (var piece in socket)
+                    {
+                        if (piece == fixedPiece) continue;
+                        var detail = new GameObject(piece.Mesh.name);
+                        detail.transform.SetParent(root.transform, false);
+                        detail.transform.localPosition = piece.Pivot;
+                        detail.layer = root.layer;
+                        AddRenderer(detail, piece.Mesh, outfit.Finish);
+                        detail.AddComponent<WardrobeMotion>().Configure(piece.Motion, piece.Axis, piece.CandleIndex);
+                    }
+                    particles.Attach(model, socket.Key, root);
                 }
                 return roots.ToArray();
             }
-            catch{foreach(var root in roots)Object.Destroy(root);throw;}
+            catch
+            {
+                foreach (var root in roots) { root.SetActive(false); Object.Destroy(root); }
+                throw;
+            }
+        }
+
+        static void AddRenderer(GameObject target, Mesh mesh, Material material)
+        {
+            target.AddComponent<MeshFilter>().sharedMesh = mesh;
+            target.AddComponent<MeshRenderer>().sharedMaterial = material;
         }
 
         public void Dispose()
         {
+            particles.Dispose();
             foreach (var outfit in cache) outfit?.Dispose();
             Array.Clear(cache, 0, cache.Length);
         }
