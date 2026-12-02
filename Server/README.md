@@ -142,8 +142,7 @@ pans and receives 19.5 pose events per second.
 Tests: `tests/audit_regressions.rs` (twelve, two of which start the real
 executable on a private socket). Seven of them fail on the previous source.
 
-## Physics props (branch red/server-physics, backend only)
+## Physics props (2.8.0)
 
-Server-simulated grabbable bodies: authoring, hold model, wire format, measured
-cost and limits are in [PROPS.md](PROPS.md). Not deployed: no client renders
-props and the shipped map authors none.
+Server-simulated bodies held through the game's own grabber: authoring, hold
+model, wire format, measured cost and limits are in [PROPS.md](PROPS.md).

@@ -36,7 +36,7 @@ fn main() {
         let mut r = room(vec![cube(0.4, mass, [0., 0.2, Z + 1.6])], 1);
         r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
         r.step();
-        r.action(1, Action::PropGrab { prop: 0 }).unwrap();
+        r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
         let (mut low, mut high, mut peak) = (f64::MAX, f64::MIN, f64::MIN);
         for seq in 2..=240u32 {
             r.input(1, Input { seq, ..Default::default() }).unwrap();
@@ -54,7 +54,7 @@ fn main() {
     let mut r = room(vec![cube(0.4, 1., [0., 0.2, Z + 1.6])], 1);
     r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
     r.step();
-    r.action(1, Action::PropGrab { prop: 0 }).unwrap();
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
     for seq in 2..=120u32 {
         r.input(1, Input { seq, yaw: (seq as f32 - 90.).max(0.) * 6., ..Default::default() }).unwrap();
         r.step();
@@ -100,7 +100,7 @@ fn main() {
         r.step();
         let mut holding = 0;
         for a in 1..=holders {
-            if (0..props).any(|i| r.action(a, Action::PropGrab { prop: i }).is_ok()) {
+            if (0..props).any(|i| r.action(a, Action::PropGrab { prop: i, point: None }).is_ok()) {
                 holding += 1;
             }
         }
