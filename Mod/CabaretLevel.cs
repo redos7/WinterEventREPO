@@ -14,6 +14,7 @@ namespace StarlightCabaret
         const string AssetName="Level - Starlight Cabaret";
         static Level venue;
         static readonly AccessTools.FieldRef<RunManager,Level> Override=AccessTools.FieldRefAccess<RunManager,Level>("debugLevel");
+        static readonly AccessTools.FieldRef<RunManager,bool> SkipLoadingUI=AccessTools.FieldRefAccess<RunManager,bool>("skipLoadingUI");
         public static bool Selected=>venue && RunManager.instance && RunManager.instance.levelCurrent==venue;
         public static bool Host=>SemiFunc.IsMasterClientOrSingleplayer();
         internal static void Register(RunManager manager)
@@ -51,6 +52,56 @@ namespace StarlightCabaret
         }
         [HarmonyPatch(typeof(RunManager),"Awake"),HarmonyPostfix]
         static void AfterAwake(RunManager __instance)=>Register(__instance);
+
+        // levelCurrent is the destination on both peers before the new generator exists.
+        static CabaretLoadingArt LoadingDestination(LoadingUI screen, bool disabled)
+        {
+            bool eventMap = Selected && !disabled && !SkipLoadingUI(RunManager.instance);
+            return CabaretLoadingArt.Select(screen, eventMap);
+        }
+
+        [HarmonyPatch(typeof(LoadingUI),"Awake"),HarmonyPostfix]
+        static void LoadingAwake(LoadingUI __instance, bool ___debugDisableLevelAnimation)
+            => LoadingDestination(__instance, ___debugDisableLevelAnimation);
+
+        [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.StartLoading)),HarmonyPrefix]
+        static void StartLoading(LoadingUI __instance, bool ___debugDisableLevelAnimation)
+            => LoadingDestination(__instance, ___debugDisableLevelAnimation);
+
+        [HarmonyPatch(typeof(LoadingUI),"LateUpdate"),HarmonyPrefix]
+        static void BeforeLoadingFrame(LoadingUI __instance, bool ___debugDisableLevelAnimation)
+            => LoadingDestination(__instance, ___debugDisableLevelAnimation);
+
+        [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.LevelAnimationStart)),HarmonyPostfix]
+        static void ShowLoadingArt(LoadingUI __instance, bool ___debugDisableLevelAnimation)
+        {
+            var art = LoadingDestination(__instance, ___debugDisableLevelAnimation);
+            // The native start method has just assigned this destination's stock sprites.
+            if (art && LevelGenerator.Instance && LevelGenerator.Instance.Level == venue)
+                art.ApplyScenery();
+        }
+
+        [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayTurn)),HarmonyPrefix]
+        static bool LoadingTurn(LoadingUI __instance, bool ___debugDisableLevelAnimation)
+        {
+            var art = LoadingDestination(__instance, ___debugDisableLevelAnimation);
+            if (!art) return true;
+            art.Whistle();
+            return false;
+        }
+
+        [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayRevUp)),HarmonyPrefix]
+        static bool LoadingRev(LoadingUI __instance, bool ___debugDisableLevelAnimation)
+            => !LoadingDestination(__instance, ___debugDisableLevelAnimation);
+
+        [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayCrash)),HarmonyPrefix]
+        static bool LoadingCrash(LoadingUI __instance, bool ___debugDisableLevelAnimation)
+            => !LoadingDestination(__instance, ___debugDisableLevelAnimation);
+
+        [HarmonyPatch(typeof(LoadingUI),nameof(LoadingUI.PlayTextName)),HarmonyPrefix]
+        static bool LoadingCaptionCue(LoadingUI __instance)
+            => !Selected || !string.IsNullOrEmpty(__instance.levelNameText.text);
+
         [HarmonyPatch(typeof(RunManager),"UpdateLevel"),HarmonyPrefix]
         static void BeforeNetworkLevel(RunManager __instance,string _levelName)
         {

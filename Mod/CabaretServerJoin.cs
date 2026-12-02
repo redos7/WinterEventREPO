@@ -17,7 +17,7 @@ namespace StarlightCabaret
     [HarmonyPatch]
     internal sealed class CabaretServerJoin : MonoBehaviourPunCallbacks
     {
-        const string Host = "repo.redos7.uk";
+        internal const string Host = "repo.redos7.uk";
         const int Port = 27000;
         const float TimeoutSeconds = 12f;
         const float DisconnectGraceSeconds = 1f;

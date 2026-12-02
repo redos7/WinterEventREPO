@@ -1,6 +1,6 @@
 # Quest evening
 
-Status: 2.9.0 (backend, client, twelve rooms).
+Status: 2.10.0 (backend, client, twelve rooms).
 
 An evening the host runs by hand: guests are dealt into teams, teams are sent
 one at a time into sealed puzzle rooms, every solved room moves the estate
@@ -15,7 +15,7 @@ map-local `[150,-45,245,25]`). There is no door: a player gets in and out only
 by server teleport, and each player carries `wing: Option<room>` which selects
 the bounds they are clamped to and where a fall respawns them. `warp` in the
 snapshot counts teleports so that a client can drop its movement prediction
-instead of smoothing across the jump. A client older than 2.9.0 has no wing
+instead of smoothing across the jump. A client older than 2.10.0 has no wing
 geometry; its player still stands on the server's floor but sees nothing.
 
 Players of one team are warped to the room's spawn points when the host starts

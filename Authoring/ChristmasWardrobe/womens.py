@@ -223,13 +223,19 @@ def crown_lucia():
             length = (.044,.070,.030)[j]
             m.tube([p-UP*length,p-UP*(length*.65),p], [.003,.009,.011],'Parchment',6)
         # Leaning silhouettes and nested teardrops keep the five flames individually readable.
+        flame = Meshwork()
         lean = Vector((.017*sin(i+1),.012,0))
         for size, tall, material_key, offset in ((.034,.113,'Flame',Vector((0,0,0))),
                                                   (.018,.071,'Candleheart',Vector((0,-.020,0)))):
             shape = [(0,.20),(.17,.81),(.37,1),(.65,.58),(1,.035)]
-            m.rings([[root + UP*(height+t*tall) + offset + lean*t*t +
+            flame.rings([[root + UP*(height+t*tall) + offset + lean*t*t +
                       elliptical(size*k,size*.72*k,j*tau/9,0) for j in range(9)] for t,k in shape],
                     material_key, True, True)
+        tongue = flame.done(f'Lucía · Candle {i+1}', 'Head')
+        tongue['motion'] = 'candle'
+        tongue['motionGroup'] = f'Candle {i+1}'
+        tongue['motionPivot'] = tuple(root + UP*height)
+        tongue['candleIndex'] = i
     spangle(m,(0,-.447,.041),0,.084,.090,'Champagne',8)
     m.bead((0,-.463,.041),(.023,.014,.023),'Cornflower')
     return m.done('Lucía · Candlemas wreath','Head')

@@ -103,15 +103,41 @@ def export(name):
         accessors.append(entry)
         return len(accessors) - 1
 
-    for socket, anchor in ANCHORS.items():
-        positions, normals, uvs, indices, seen = [], [], [], [], {}
+    # A named detail shares its socket's fitting but has its own attachment point.
+    # Keep each socket's static mesh first for previews and existing consumers.
+    groups = {}
+    for socket in ANCHORS:
+        groups[socket, ''] = []
         for obj in (o for o in meshes if o['socket'] == socket):
+            group = obj.get('motionGroup', obj.get('motion', ''))
+            groups.setdefault((socket, group), []).append(obj)
+
+    for (socket, group), objects in groups.items():
+        if not objects:
+            continue
+        node_name = f'{socket}.{group}' if group else socket
+        fit = fitting(socket)
+        pivot = Vector((0., 0., 0.))
+        extras = {'cosmeticParent': 'Cosmetic Parent - ' + PARENTS[socket]}
+        if group:
+            first = objects[0]
+            assert all(o['motion'] == first['motion'] and tuple(o['motionPivot']) == tuple(first['motionPivot'])
+                       for o in objects), f'Inconsistent motion for {node_name}'
+            pivot = fit @ Vector(first['motionPivot'])
+            extras.update(motion=first['motion'], pivot=gltf(pivot))
+            if 'motionAxis' in first:
+                axis = fit.to_3x3() @ Vector(first['motionAxis'])
+                extras['axis'] = gltf(axis.normalized())
+            if 'candleIndex' in first:
+                extras['candleIndex'] = first['candleIndex']
+        positions, normals, uvs, indices, seen = [], [], [], [], {}
+        for obj in objects:
             evaluated = obj.evaluated_get(deps)
             mesh = evaluated.to_mesh()
             mesh.calc_loop_triangles()
-            xf = fitting(socket) @ evaluated.matrix_world
+            xf = fit @ evaluated.matrix_world
             xn = xf.to_3x3().inverted().transposed()
-            coords = [gltf(xf @ v.co) for v in mesh.vertices]
+            coords = [gltf((xf @ v.co) - pivot) for v in mesh.vertices]
             local_materials = [paint_index[slot.material.name] for slot in evaluated.material_slots]
             for tri in mesh.loop_triangles:
                 if tri.area <= 1e-12:
@@ -133,10 +159,10 @@ def export(name):
                  'NORMAL': accessor(normals, 'fff', 'VEC3', 5126, 34962),
                  'TEXCOORD_0': accessor(uvs, 'ff', 'VEC2', 5126, 34962)}
         primitive = dict(attributes=attrs, indices=accessor(indices, 'H', 'SCALAR', 5123, 34963), material=0)
-        parts.append(dict(name=f'{name} • {socket}', primitives=[primitive]))
-        ax, ay, az = anchor
-        nodes.append(dict(name=socket, mesh=len(parts) - 1, translation=gltf((ax, ay, az - FLOOR)),
-                          extras={'cosmeticParent': 'Cosmetic Parent - ' + PARENTS[socket]}))
+        parts.append(dict(name=f'{name} • {node_name}', primitives=[primitive]))
+        ax, ay, az = ANCHORS[socket]
+        nodes.append(dict(name=node_name, mesh=len(parts) - 1,
+                          translation=gltf((ax + pivot.x, ay + pivot.y, az - FLOOR + pivot.z)), extras=extras))
 
     pbr = dict(baseColorTexture={'index': 0}, metallicRoughnessTexture={'index': 1},
                metallicFactor=1, roughnessFactor=1)
