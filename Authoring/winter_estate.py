@@ -8,7 +8,7 @@ def build_estate(k):
     for name, color, glow in [
         ('Fresh snow','aabbcf',.060), ('Ice blue','788da9',.012), ('Blue spruce','244451',0),
         ('Frost tips','9cadc1',.015), ('Hearth brick','80504c',0), ('Plaster','ab8880',0),
-        ('Petrol','31565c',0), ('Lit pane','dea175',.40), ('Pearl','fff0c9',1.25),
+        ('Charred firewood','292522',0), ('Petrol','31565c',0), ('Lit pane','dea175',.40), ('Pearl','fff0c9',1.25),
         ('Moon shadow','dfd8bf',1.0), ('Apron stone','73808d',0), ('Purple dusk','494364',.52),
         ('Blue dusk','263855',.60), ('Polar night','101b34',.8), ('Mountain','39465d',.018),
         ('Frost ridge','62738c',.032), ('Aurora','74959f',1.2), ('Frost star','bfcee0',1.02)
@@ -178,7 +178,7 @@ def build_estate(k):
     k.block(p,(11.15,-7.98,2.79),(1.1,.64,1.24),'Hearth brick',bevel=.045)
     k.solid('Chimney',(11.15,-8.20,1.2),(2.05,.95,2.10))
     for i in range(3):
-        k.beam(p,(10.81,-8.73+i*.07,.385),(11.45,-8.7+i*.06,.405),.063,'Chestnut',7)
+        k.beam(p,(10.81,-8.73+i*.07,.385),(11.45,-8.7+i*.06,.405),.063,'Charred firewood',7)
     k.practical.fire(k,p,(11.15,-8.70,.44),'Hearth',.34)
     k.light('Hearth fire',(11.05,-9.24,1.06),99,(1,.44,.19),.3,4.8)
     k.light('Stone mantel bounce',(10.54,-10.42,2.29),49,(1,.74,.53),.5,3.2)
@@ -241,7 +241,7 @@ def build_estate(k):
         k.block(p,(fx+.85*cos(a),fy+.85*sin(a),.31),(.36,.21,.20),'Apron stone',a+pi/2,.045)
     for i in range(7):
         a=i*2*pi/7
-        k.beam(p,(fx+.55*cos(a),fy+.55*sin(a),.31),(fx-.26*cos(a),fy-.26*sin(a),.49),.10,'Chestnut',7)
+        k.beam(p,(fx+.55*cos(a),fy+.55*sin(a),.31),(fx-.26*cos(a),fy-.26*sin(a),.49),.10,'Charred firewood',7)
     k.practical.fire(k,p,(fx,fy,.47),'Brazier',.38)
     k.solid('Fire bowl',(fx,fy,.25),(1.65,1.65,.5))
     k.light('Courtyard fire',(fx,fy,1.05),113,(1,.39,.16),.42,5.9)
