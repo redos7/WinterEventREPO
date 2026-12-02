@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.9.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.9.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -13,6 +13,8 @@ Native movement reacts locally without waiting for a network round trip, then re
 F5 host visits remain available in ordinary offline/player-hosted games, separate from the native Event Server. The native social server is not a full REPO campaign rewrite: enemies, ragdoll and generic object/friend grabbing are not supported there.
 
 During the Cabaret loading animation, the Noël Express passes the signal box and rolls under the Winterglass depot canopy. The entrance is shown side-on. After the gift wagon clears the platform wall, the narrow edge of the gate descends to the rail. A snow-capped clock tower rises above the arched ticket hall. Gas lamps hang from the iron-and-glass platform canopy, and a decorated fir stands at the far end. The upper caption reads **новогодний экспресс**. The current server or lobby name appears beneath it when available.
+
+In the lounge hearth and courtyard brazier, the flames curl upward above glowing fissures in the coals. Gusts carry the courtyard sparks downwind. The chambersticks and Lucía’s crown have a faint blue base and a warm, translucent flame.
 
 The cabaret disables distance fog and the dust particles that follow the local player, including while spectating.
 
