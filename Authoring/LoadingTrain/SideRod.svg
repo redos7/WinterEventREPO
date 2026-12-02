@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="12" viewBox="0 0 172 12">
+  <title>Coupling rod with three crankpin bolts</title>
+  <path fill="#c5c5c5" d="M6 3h160v6H6Z"/>
+  <g fill="#e2e2e2">
+    <circle cx="6" cy="6" r="6"/>
+    <circle cx="86" cy="6" r="6"/>
+    <circle cx="166" cy="6" r="6"/>
+  </g>
+  <g fill="#3b3b3b">
+    <path d="M2.5 6 4.25 3h3.5L9.5 6l-1.75 3h-3.5Z"/>
+    <path d="M82.5 6 84.25 3h3.5L89.5 6l-1.75 3h-3.5Z"/>
+    <path d="M162.5 6 164.25 3h3.5l1.75 3-1.75 3h-3.5Z"/>
+  </g>
+</svg>

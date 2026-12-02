@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="208" viewBox="0 0 176 104">
+  <title>Noël Express locomotive in profile</title>
+
+  <!-- Outside frame and axleboxes. The rotating drivers run immediately behind them. -->
+  <defs>
+    <g id="driver-box">
+      <path fill="#454545" d="M-10 73H10V77L4 80H-4L-10 77Z"/>
+      <path fill="#a0a0a0" d="M-10 74H-7L-4 76H4L7 74H10V76L5 79H-5L-10 76Z"/>
+      <path fill="#5d5d5d" d="M-3.5 78H3.5V85L2 86.5H-2L-3.5 85Z"/>
+      <circle cy="83.5" r="1.8" fill="#b6b6b6"/>
+    </g>
+  </defs>
+  <path fill="#777" d="M1 71H151V75H131V77H121V75H17V78H9V75H1Z"/>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#driver-box" transform="translate(29)"/>
+    <use xlink:href="#driver-box" transform="translate(69)"/>
+    <use xlink:href="#driver-box" transform="translate(109)"/>
+  </g>
+  <!-- The swing frame carries the leading axle independently of the pilot plow. -->
+  <path fill="#626262" d="M127 75H134L143 84 150 75H154L147 88V92L145 94H141L139 92V87Z"/>
+  <path fill="#979797" d="M128 75H132L141 84H139Z"/>
+  <circle cx="143" cy="90.5" r="1.8" fill="#bcbcbc"/>
+  <path fill="#dedede" d="M147 69H153L173 84V87H155V83H165L150 74H147Z"/>
+
+  <!-- A single flat boiler, with its dome, whistle and flared chimney. -->
+  <path fill="#eee" d="M59 42H67V37H65V34H70V42H82V37a8 8 0 0 1 16 0v5h32V23l-6-9V9h22v5l-6 9v19h8l3 3v22H59Z"/>
+  <path fill="#777" d="M58 66H148V69H58Z"/>
+  <path fill="#292929" d="M126 15h18l-2 3h-14ZM79 42h3v25h-3ZM117 42h3v25h-3Z"/>
+  <path fill="#e9e9e9" d="M150 47h7v8h-7Z"/>
+
+  <!-- The dark side window frames the semibot driving the train. -->
+  <path fill="#f5f5f5" d="M11 72V30H5v-5q4-4 12-4h34q7 0 13 4v5h-5v42Z"/>
+  <path fill="#141414" d="M17 49V36q0-4 4-4h27q4 0 4 4v13Z"/>
+  <path fill="#dedede" d="M25 49v-3h3v-4a6 6 0 0 1 12 0v4h3v3Z"/>
+  <path fill="#171717" d="M33 41h2v2h-2Zm4 0h2v2h-2Z"/>
+  <path fill="#3b3b3b" d="m35 53 2.1 5.1 5.6.4-4.3 3.6 1.4 5.4-4.8-3-4.8 3 1.4-5.4-4.3-3.6 5.6-.4Z"/>
+  <path fill="#eee" d="M7 69h145v4H7Z"/>
+</svg>
