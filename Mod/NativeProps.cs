@@ -39,6 +39,13 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         string built;ulong appliedFull;int sent=-1;float sentAt,nextDrop;
         internal static int Count=>instance?instance.items.Length:0;
+        /// Where the prop of a kind closest to a point is right now.
+        internal static bool Nearest(string kind,Vector3 to,out Vector3 at)
+        {
+            at=default;if(!instance)return false;float best=float.MaxValue;
+            foreach(var item in instance.items){if(item.Kind!=kind||!item.Root)continue;float d=(item.Root.transform.position-to).sqrMagnitude;if(d<best){best=d;at=item.Root.transform.position;}}
+            return best<float.MaxValue;
+        }
         /// Prediction walks through the sides of pushable props: the server lets a walking player shove them aside, so treating them as walls would stall the local view until the correction arrives. Their tops still carry weight.
         internal static bool Yields(Collider collider,Vector3 normal)=>instance&&collider&&normal.y<.5f&&instance.byCollider.TryGetValue(collider,out var item)&&item.Pushable;
         void Awake(){instance=this;}
@@ -89,6 +96,12 @@ namespace StarlightCabaret
                 var font=Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(font)tag.font=font;
                 tag.rectTransform.sizeDelta=new Vector2(.7f,.22f);tag.alignment=TMPro.TextAlignmentOptions.Center;tag.enableAutoSizing=true;tag.fontSizeMin=.3f;tag.fontSizeMax=2.2f;tag.color=new Color(1f,.9f,.6f);tag.text=((float?)def["mass"]??1).ToString("0.0")+" кг";item.Tag=tag.transform;
             }
+            // The cellar's one lantern is the room's light: it is carried, set down and fought over.
+            if(kind=="lantern")
+            {
+                var flame=new GameObject("Lantern flame").AddComponent<Light>();flame.transform.SetParent(root.transform,false);flame.transform.localPosition=Vector3.up*.05f;
+                flame.type=LightType.Point;flame.color=new Color(1f,.74f,.42f);flame.range=6.5f;flame.intensity=2.1f;flame.shadows=LightShadows.None;
+            }
             byCollider[collider]=item;impacts.Add(impact);
             var beam=new GameObject("Holder beam").AddComponent<LineRenderer>();beam.transform.SetParent(root.transform,false);beam.useWorldSpace=true;beam.positionCount=2;beam.startWidth=.035f;beam.endWidth=.012f;beam.material=BeamMaterial();beam.enabled=false;beam.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;item.Beam=beam;
             return item;
@@ -100,6 +113,9 @@ namespace StarlightCabaret
             {"gift",("gift_parcel",Color.white)},{"trunk",("travel_trunk",Color.white)},{"chest",("travel_trunk",Color.white)},{"keg",("oak_keg",Color.white)},{"crate",("wooden_crate",Color.white)},
             {"weight",("brass_weight",Color.white)},{"plank",("wooden_plank",Color.white)},
             {"gear_1",("brass_gear",Color.white)},{"gear_2",("brass_gear",Color.white)},{"gear_3",("brass_gear",Color.white)},{"gear_4",("brass_gear",Color.white)},
+            {"food_cheese",("cheese_wheel",Color.white)},{"food_bread",("bread_loaf",Color.white)},{"food_pumpkin",("pumpkin",Color.white)},{"food_fish",("fish_board",Color.white)},{"food_flour",("flour_sack",Color.white)},
+            {"book_red",("book_stack",new Color(1f,.42f,.38f))},{"book_green",("book_stack",new Color(.5f,.95f,.55f))},{"book_blue",("book_stack",new Color(.5f,.65f,1f))},{"book_gold",("book_stack",new Color(1f,.85f,.4f))},
+            {"lantern",("storm_lantern",Color.white)},
             {"parcel_red",("mail_parcel",new Color(1f,.42f,.38f))},{"parcel_green",("mail_parcel",new Color(.5f,.95f,.55f))},{"parcel_blue",("mail_parcel",new Color(.5f,.65f,1f))},{"parcel_gold",("mail_parcel",new Color(1f,.85f,.4f))},
         };
         // The wing's model file is decoded a little after the level appears; swap the plain shapes for the generated models when it is there.
@@ -123,6 +139,9 @@ namespace StarlightCabaret
             else if(kind=="snowball"){main=new Color(.93f,.95f,.98f);smooth=.1f;}
             else if(kind=="keg"||kind=="log"){main=new Color(.36f,.22f,.12f);smooth=.2f;}
             else if(kind=="crate"){main=new Color(.47f,.33f,.19f);ribbon=new Color(.30f,.20f,.11f);smooth=.15f;}
+            else if(kind.StartsWith("book_",StringComparison.Ordinal)){main=kind=="book_red"?new Color(.7f,.12f,.1f):kind=="book_green"?new Color(.12f,.45f,.2f):kind=="book_blue"?new Color(.15f,.3f,.7f):new Color(.8f,.62f,.2f);smooth=.3f;}
+            else if(kind.StartsWith("food_",StringComparison.Ordinal)){main=kind=="food_cheese"?new Color(.92f,.74f,.25f):kind=="food_pumpkin"?new Color(.9f,.45f,.1f):kind=="food_fish"?new Color(.6f,.68f,.72f):kind=="food_flour"?new Color(.86f,.82f,.72f):new Color(.7f,.48f,.25f);smooth=.15f;}
+            else if(kind=="lantern"){main=new Color(.75f,.58f,.25f);smooth=.5f;}
             else if(kind=="trunk"){main=new Color(.20f,.11f,.08f);ribbon=new Color(.62f,.48f,.2f);smooth=.35f;}
             if(ribbon.a>0)
             {

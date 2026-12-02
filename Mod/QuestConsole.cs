@@ -65,6 +65,8 @@ namespace StarlightCabaret
                 case "room_busy":return "Комната занята";
                 case "team_is_playing":return "Команда сейчас в комнате";
                 case "train_full":return "В поезде не хватает мест";
+                case "train_away":return "Поезд не на перроне — дождитесь его";
+                case "voyage_running":return "Идёт «Ночной рейс» — поезд занят";
                 case "too_many_teams":return "Получается больше восьми команд — увеличьте размер";
                 case "host_required":return "Нужна роль ведущего";
                 case "operator_required":return "Нужна роль оператора";
@@ -154,10 +156,13 @@ namespace StarlightCabaret
                     }
                     break;
             }
+            // The rooms view has no bottom button to spare, so its page turn is the last row of the list.
+            bool inline=view==View.Rooms&&lines.Count>capacity;if(inline)capacity--;
             int pages=Mathf.Max(1,Mathf.CeilToInt((float)lines.Count/capacity));page%=pages;
             popup.GetComponent<MenuPage>().menuHeader.text=pages==1?header:header+" ("+(page+1)+"/"+pages+")";
             int index=0;
             foreach(var line in lines.Skip(page*capacity).Take(capacity))Row(area,index++,line.text,line.buttons);
+            if(inline)Row(area,capacity,"Страница "+(page+1)+" из "+pages,new (string,UnityAction)[]{("Далее",()=>{page++;Refresh(true);})});
             // Bottom row: Back (the page's own button), the next view, and what the view needs.
             if(view==View.Camera){Bottom(more,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(second,null,null);Bottom(third,null,null);}
             else

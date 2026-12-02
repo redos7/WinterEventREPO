@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.11.0</Version>
+    <Version>2.12.0</Version>
     <Deterministic>true</Deterministic>
     <NuGetAudit>false</NuGetAudit>
     <CrossOverRoot>$(HOME)/Library/Application Support/CrossOver/Bottles/Steam/drive_c</CrossOverRoot>
@@ -23,6 +23,7 @@
     <EmbeddedResource Include="../Players/Christmas/SkinPortraits.png" LogicalName="Wardrobe.SkinPortraits.png" />
     <EmbeddedResource Include="../Map/StarlightCabaret.glb" LogicalName="StarlightCabaret.glb" />
     <EmbeddedResource Include="../Map/QuestWing.glb" LogicalName="QuestWing.glb" Condition="Exists('../Map/QuestWing.glb')" />
+    <EmbeddedResource Include="../Map/QuestWing2.glb" LogicalName="QuestWing2.glb" Condition="Exists('../Map/QuestWing2.glb')" />
     <EmbeddedResource Include="Quest/wing.json" LogicalName="QuestWing.json" Condition="Exists('Quest/wing.json')" />
   </ItemGroup>
 </Project>

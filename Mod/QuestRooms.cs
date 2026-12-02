@@ -21,15 +21,28 @@ namespace StarlightCabaret
         {
             internal string Id,Title,Type;internal JObject Def;internal Label Board;internal Label[] Marks=Array.Empty<Label>();
             internal Vector3[] Points=Array.Empty<Vector3>();internal LineRenderer Beam;internal Renderer[] Tiles=Array.Empty<Renderer>();internal int Limit;
+            // Signs: on the things that are pressed or over the track. Row: on the board. Pipes: one pivot per wall section.
+            internal SpriteRenderer[] Signs=Array.Empty<SpriteRenderer>(),Row=Array.Empty<SpriteRenderer>(),Backs=Array.Empty<SpriteRenderer>();
+            internal Transform[] Pivots=Array.Empty<Transform>();internal Renderer[][] Pipe=Array.Empty<Renderer[]>();internal GameObject[][] Arms=Array.Empty<GameObject[]>();internal Transform Inlet,Outlet;
+            internal Vector3[] Local=Array.Empty<Vector3>();internal Vector3 Centre,BoardAt,BoardNormal;
+            internal AudioSource[] Bells=Array.Empty<AudioSource>();internal Light[] Glow=Array.Empty<Light>();internal float[] Struck=Array.Empty<float>();internal int Beat=-1,Rung=-1;
         }
+        // Signs are drawn, not typed: the game's font has no such glyphs, and a picture reads from across a room.
+        static readonly string[] SignNames={"круг","треугольник","квадрат","крест","звезда","ромб","месяц","сердце"};
+        static readonly Dictionary<string,string> Food=new Dictionary<string,string>{{"food_cheese","СЫР"},{"food_bread","ХЛЕБ"},{"food_pumpkin","ТЫКВА"},{"food_fish","РЫБА"},{"food_flour","МУКА"}};
+        // A bell per note: A major pentatonic, so any tune the server draws sounds like one.
+        static readonly float[] BellHz={440f,493.9f,554.4f,659.3f,740f,880f,987.8f,1108.7f};
         static readonly string[] Letters={"A","B","C","D","E","F","G","H","J","K","L","M"};
         static readonly Dictionary<string,(string name,Color color)> Kinds=new Dictionary<string,(string,Color)>
         {
             {"parcel_red",("КРАСНЫЕ",new Color(.85f,.16f,.14f))},{"parcel_green",("ЗЕЛЁНЫЕ",new Color(.2f,.65f,.3f))},{"parcel_blue",("СИНИЕ",new Color(.25f,.45f,.9f))},{"parcel_gold",("ЗОЛОТЫЕ",new Color(.92f,.74f,.25f))},
+            {"book_red",("КРАСНЫЕ",new Color(.85f,.16f,.14f))},{"book_green",("ЗЕЛЁНЫЕ",new Color(.2f,.65f,.3f))},{"book_blue",("СИНИЕ",new Color(.25f,.45f,.9f))},{"book_gold",("ЗОЛОТЫЕ",new Color(.92f,.74f,.25f))},
             {"gear_1",("САМАЯ МАЛАЯ",new Color(.9f,.75f,.4f))},{"gear_2",("МАЛАЯ",new Color(.9f,.75f,.4f))},{"gear_3",("БОЛЬШАЯ",new Color(.9f,.75f,.4f))},{"gear_4",("САМАЯ БОЛЬШАЯ",new Color(.9f,.75f,.4f))},
         };
         internal static QuestRooms Instance;
-        View[] views=Array.Empty<View>();JObject built;Transform holder;TMP_FontAsset font;Material tileSafe,tilePlain,beamMaterial;
+        /// The local player's team is riding the night run right now.
+        internal static bool NightRun{get;private set;}
+        View[] views=Array.Empty<View>();JObject built;Transform holder;TMP_FontAsset font;Material tileSafe,tilePlain,beamMaterial,signMaterial,pipeDry,pipeWet;Sprite[] signs=Array.Empty<Sprite>();AudioClip[] bellClips=Array.Empty<AudioClip>();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         int minutes=-1,results=-1;ulong struck;string banner;float bannerUntil;Color bannerColor=Color.white;
         void Awake(){Instance=this;}
@@ -44,6 +57,78 @@ namespace StarlightCabaret
             return new Label{Text=text};
         }
         static void Set(Label label,string value,Color? color=null){if(label==null||!label.Text)return;if(color.HasValue&&label.Text.color!=color.Value)label.Text.color=color.Value;if(label.Last==value)return;label.Last=value;label.Text.text=value;}
+        // Which way a thing on a wall faces: straight out of the wall it hangs on, not toward the middle of the room.
+        static Vector3 Facing(Vector3 at,Vector3 toward){var d=new Vector3(toward.x-at.x,0,toward.z-at.z);if(d.sqrMagnitude<1e-4f)return Vector3.back;return Mathf.Abs(d.x)>Mathf.Abs(d.z)?new Vector3(Mathf.Sign(d.x),0,0):new Vector3(0,0,Mathf.Sign(d.z));}
+        static bool Inside(int sign,float x,float y)
+        {
+            switch(sign)
+            {
+                case 0:return x*x+y*y<.72f*.72f;
+                case 1:return y>-.62f&&Mathf.Abs(x)<(.8f-y)*.58f;
+                case 2:return Mathf.Abs(x)<.62f&&Mathf.Abs(y)<.62f;
+                case 3:return (Mathf.Abs(x)<.22f&&Mathf.Abs(y)<.8f)||(Mathf.Abs(y)<.22f&&Mathf.Abs(x)<.8f);
+                case 4:
+                {
+                    const float sector=Mathf.PI*2/5,outer=.9f,inner=.38f;float a=Mathf.Repeat(Mathf.Atan2(x,y),sector);if(a>sector/2)a=sector-a;float r=Mathf.Sqrt(x*x+y*y);
+                    float px=r*Mathf.Sin(a),py=r*Mathf.Cos(a),bx=inner*Mathf.Sin(sector/2),by=inner*Mathf.Cos(sector/2);
+                    return bx*(py-outer)-(by-outer)*px<0;
+                }
+                case 5:return Mathf.Abs(x)/.62f+Mathf.Abs(y)/.86f<1;
+                case 6:return x*x+y*y<.8f*.8f&&(x-.38f)*(x-.38f)+(y-.08f)*(y-.08f)>.66f*.66f;
+                default:{float hx=x*1.3f,hy=y*1.3f+.2f,a=hx*hx+hy*hy-1;return a*a*a-hx*hx*hy*hy*hy<0;}
+            }
+        }
+        void MakeSigns()
+        {
+            const int n=96;signs=new Sprite[SignNames.Length];
+            for(int s=0;s<signs.Length;s++)
+            {
+                var texture=new Texture2D(n,n,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,name="Quest sign "+SignNames[s]};owned.Add(texture);var pixels=new Color32[n*n];
+                for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+                {
+                    int hit=0;for(int sy=0;sy<3;sy++)for(int sx=0;sx<3;sx++)if(Inside(s,(x+(sx+.5f)/3f)/n*2-1,(y+(sy+.5f)/3f)/n*2-1))hit++;
+                    pixels[y*n+x]=new Color32(255,255,255,(byte)(hit*255/9));
+                }
+                texture.SetPixels32(pixels);texture.Apply(true);signs[s]=Sprite.Create(texture,new Rect(0,0,n,n),new Vector2(.5f,.5f),n);signs[s].name=texture.name;owned.Add(signs[s]);
+            }
+        }
+        SpriteRenderer Sign(string name,Vector3 at,Vector3 normal,float size)
+        {
+            var go=new GameObject(name);go.transform.SetParent(holder,true);go.transform.position=at+normal*.035f;go.transform.rotation=Quaternion.LookRotation(-normal,Vector3.up);go.transform.localScale=Vector3.one*size;
+            var renderer=go.AddComponent<SpriteRenderer>();renderer.sharedMaterial=signMaterial;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;renderer.enabled=false;return renderer;
+        }
+        static void Show(SpriteRenderer renderer,Sprite sprite,Color color){if(!renderer)return;if(renderer.sprite!=sprite)renderer.sprite=sprite;if(renderer.color!=color)renderer.color=color;bool on=sprite&&color.a>.01f;if(renderer.enabled!=on)renderer.enabled=on;}
+        // A row of signs across the lower half of a board; the text keeps the upper half.
+        SpriteRenderer[] BoardRow(View view,int count,float size)
+        {
+            var right=Quaternion.LookRotation(-view.BoardNormal,Vector3.up)*Vector3.right;float step=Mathf.Min(size*1.25f,1.8f/Mathf.Max(1,count));
+            view.Board.Text.rectTransform.sizeDelta=new Vector2(2.0f,.56f);view.Board.Text.transform.position+=Vector3.up*.25f;
+            return Enumerable.Range(0,count).Select(i=>Sign("Quest board sign • "+view.Id,view.BoardAt+right*((i-(count-1)/2f)*step)+Vector3.down*.27f,view.BoardNormal,Mathf.Min(size,step*.9f))).ToArray();
+        }
+        Material Metal(Color color,Color glow)
+        {
+            var mat=new Material(WardrobeModels.LitShader());owned.Add(mat);if(mat.HasProperty("_Color"))mat.SetColor("_Color",color);if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",.55f);if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.5f);
+            if(glow.maxColorComponent>0&&mat.HasProperty("_EmissionColor")){mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",glow);}
+            return mat;
+        }
+        GameObject Rod(Transform parent,Vector3 local,Vector3 along,float length,float radius)
+        {
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cylinder);Destroy(go.GetComponent<Collider>());go.name="Pipe";go.transform.SetParent(parent,false);go.transform.localPosition=local;
+            go.transform.localRotation=Quaternion.FromToRotation(Vector3.up,along);go.transform.localScale=new Vector3(radius*2,length/2,radius*2);
+            var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=pipeDry;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;return go;
+        }
+        // A struck bell: the hum, the note and the bright partials above it, each dying at its own rate.
+        AudioClip Bell(int index)
+        {
+            const int hz=22050;float f=BellHz[index%BellHz.Length];var samples=new float[(int)(hz*1.8f)];
+            var partial=new (float ratio,float gain,float decay)[]{(.5f,.22f,1.4f),(1f,.5f,2.2f),(1.19f,.2f,3.2f),(2f,.3f,3.0f),(2.76f,.16f,4.5f),(4.07f,.08f,7f)};
+            for(int i=0;i<samples.Length;i++)
+            {
+                float t=i/(float)hz,v=0;foreach(var p in partial)v+=p.gain*Mathf.Exp(-t*p.decay)*Mathf.Sin(2*Mathf.PI*f*p.ratio*t);
+                samples[i]=v*Mathf.Min(1,t*400)*Mathf.Min(1,(samples.Length-i)/(hz*.08f))*.7f;
+            }
+            var clip=AudioClip.Create("Quest bell "+index,samples.Length,1,hz,false);clip.SetData(samples,0);owned.Add(clip);return clip;
+        }
         void Build(JObject defs)
         {
             Clear();built=defs;
@@ -51,14 +136,16 @@ namespace StarlightCabaret
             holder=new GameObject("Quest rooms").transform;holder.SetParent(transform,false);
             font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);
             var lit=Shader.Find("Sprites/Default");
+            signMaterial=new Material(lit);owned.Add(signMaterial);pipeDry=Metal(new Color(.62f,.36f,.17f),Color.black);pipeWet=Metal(new Color(.35f,.55f,.75f),new Color(.1f,.55f,1.3f));MakeSigns();
             tileSafe=new Material(lit){color=new Color(.25f,1f,.45f,.5f)};tilePlain=new Material(lit){color=new Color(1f,.9f,.7f,.05f)};beamMaterial=new Material(lit){color=new Color(1f,.92f,.6f,.9f)};owned.Add(tileSafe);owned.Add(tilePlain);owned.Add(beamMaterial);
             var list=new List<View>();
             foreach(JObject room in (JArray)defs["rooms"])
             {
                 var puzzle=(JObject)room["puzzle"];var b=(JArray)room["board"];float yaw=(float)b[3]*Mathf.Deg2Rad;var normal=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
                 var view=new View{Id=(string)room["id"],Title=(string)room["title"],Type=(string)puzzle["type"],Def=room,Limit=(int)room["limit"]};
-                view.Board=Text("Quest board • "+view.Id,new Vector3((float)b[0],(float)b[1],(float)b[2]),normal,new Vector2(2.0f,1.05f),1.6f,new Color(.93f,.9f,.8f));
-                var centre=V(room["center"]);
+                view.BoardAt=new Vector3((float)b[0],(float)b[1],(float)b[2]);view.BoardNormal=normal;
+                view.Board=Text("Quest board • "+view.Id,view.BoardAt,normal,new Vector2(2.0f,1.05f),1.6f,new Color(.93f,.9f,.8f));
+                var centre=V(room["center"]);view.Centre=centre;
                 Label Mark(Vector3 at,float size=.5f)=>Text("Quest mark • "+view.Id,at,(new Vector3(centre.x,at.y,centre.z)-at).sqrMagnitude>.01f?(new Vector3(centre.x,at.y,centre.z)-at).normalized:Vector3.back,new Vector2(size*2.4f,size),size*6,Color.white);
                 switch(view.Type)
                 {
@@ -69,6 +156,56 @@ namespace StarlightCabaret
                     case "mirrors":
                         view.Points=puzzle["mirrors"].Select(V).ToArray();view.Marks=view.Points.Select(p=>Mark(p+Vector3.up*.95f,.35f)).ToArray();
                         var beam=new GameObject("Quest beam").AddComponent<LineRenderer>();beam.transform.SetParent(holder,false);beam.useWorldSpace=true;beam.startWidth=beam.endWidth=.045f;beam.sharedMaterial=beamMaterial;beam.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;beam.positionCount=0;view.Beam=beam;break;
+                    case "pipes":
+                    {
+                        view.Points=puzzle["tiles"].Select(V).ToArray();int count=view.Points.Length;view.Pivots=new Transform[count];view.Pipe=new Renderer[count][];view.Arms=new GameObject[count][];
+                        var face=Facing(view.Points[0],centre);var turn=Quaternion.LookRotation(-face,Vector3.up);float step=count>1?Vector3.Distance(view.Points[0],view.Points[1]):.6f,half=step/2;
+                        for(int i=0;i<count;i++)
+                        {
+                            var seat=new GameObject("Quest pipe seat").transform;seat.SetParent(holder,true);seat.position=view.Points[i];seat.rotation=turn;
+                            var pivot=new GameObject("Quest pipe").transform;pivot.SetParent(seat,false);view.Pivots[i]=pivot;
+                            // East, north and west arms; a section shows the ones its shape has and is turned as a whole.
+                            var arms=new[]{Rod(pivot,Vector3.right*half/2,Vector3.right,half,.06f),Rod(pivot,Vector3.up*half/2,Vector3.up,half,.06f),Rod(pivot,Vector3.left*half/2,Vector3.left,half,.06f)};
+                            var hub=GameObject.CreatePrimitive(PrimitiveType.Sphere);Destroy(hub.GetComponent<Collider>());hub.name="Pipe joint";hub.transform.SetParent(pivot,false);hub.transform.localScale=Vector3.one*.2f;hub.GetComponent<Renderer>().sharedMaterial=pipeDry;hub.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                            view.Arms[i]=arms;view.Pipe[i]=arms.Select(a=>a.GetComponent<Renderer>()).Concat(new[]{hub.GetComponent<Renderer>()}).ToArray();
+                        }
+                        // Where the water comes in and where it has to leave: two stubs that sit beside the rows the server drew.
+                        Transform Stub(string name){var t=new GameObject(name).transform;t.SetParent(holder,true);t.rotation=turn;Rod(t,Vector3.zero,Vector3.right,step*.7f,.075f);var cap=Rod(t,Vector3.zero,Vector3.right,.06f,.13f);cap.name="Flange";t.gameObject.SetActive(false);return t;}
+                        view.Inlet=Stub("Quest pipe inlet");view.Outlet=Stub("Quest pipe outlet");
+                        break;
+                    }
+                    case "plates":
+                    {
+                        view.Points=new[]{V(puzzle["lever"])};var marks=new List<Label>();
+                        // Read from the door and from the lever alike: every plate carries its number on both sides.
+                        foreach(var z in puzzle["plates"]){var lo=V(z["min"]);var hi=V(z["max"]);var at=new Vector3((lo.x+hi.x)/2,2.55f,(lo.z+hi.z)/2);foreach(var side in new[]{Vector3.back,Vector3.forward}){var m=Text("Quest mark • "+view.Id,at,side,new Vector2(1.3f,.7f),4.2f,Color.white);marks.Add(m);}}
+                        view.Marks=marks.ToArray();break;
+                    }
+                    case "toss":
+                        view.Marks=puzzle["targets"].Select((z,i)=>{var lo=V(z["min"]);var hi=V(z["max"]);var at=new Vector3((lo.x+hi.x)/2,hi.y+.5f,(lo.z+hi.z)/2);var m=Text("Quest mark • "+view.Id,at,Facing(at,view.BoardAt),new Vector2(.9f,.6f),4f,Color.white);Set(m,(i+1).ToString());return m;}).ToArray();break;
+                    case "relay":
+                        view.Points=puzzle["buttons"].Select(V).ToArray();view.Signs=view.Points.Select(p=>Sign("Quest sign • "+view.Id,p,Facing(p,centre),.46f)).ToArray();view.Row=BoardRow(view,1,.5f);break;
+                    case "cellar":
+                        view.Points=puzzle["buttons"].Select(V).ToArray();view.Signs=view.Points.Select(p=>Sign("Quest sign • "+view.Id,p,Facing(p,centre),.34f)).ToArray();view.Row=BoardRow(view,(int)puzzle["length"],.34f);break;
+                    case "simon":
+                    {
+                        view.Points=puzzle["bells"].Select(V).ToArray();int count=view.Points.Length;view.Struck=new float[count];
+                        if(bellClips.Length<count)bellClips=Enumerable.Range(0,count).Select(Bell).ToArray();
+                        view.Marks=view.Points.Select((p,i)=>{var m=Mark(p+Vector3.up*1.25f,.5f);Set(m,(i+1).ToString());return m;}).ToArray();
+                        view.Bells=view.Points.Select((p,i)=>{var go=new GameObject("Quest bell voice");go.transform.SetParent(holder,true);go.transform.position=p+Vector3.up*.4f;var a=go.AddComponent<AudioSource>();a.playOnAwake=false;a.loop=false;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=3;a.maxDistance=28;a.volume=.85f;a.clip=bellClips[i];return a;}).ToArray();
+                        view.Glow=view.Bells.Select(a=>{var l=a.gameObject.AddComponent<Light>();l.type=LightType.Point;l.color=new Color(1f,.82f,.45f);l.range=4.5f;l.intensity=0;l.shadows=LightShadows.None;return l;}).ToArray();
+                        break;
+                    }
+                    case "voyage":
+                    {
+                        // Signs hang over the line; the lock rides with the team (its buttons are placed in their carriage each frame).
+                        var hung=puzzle["signs"].Select(V).ToArray();int symbols=(int)puzzle["symbols"];
+                        view.Backs=hung.Select(p=>{var r=Sign("Quest track sign back",p,Vector3.back,2.3f);r.sortingOrder=0;return r;}).ToArray();
+                        view.Signs=hung.Select(p=>{var r=Sign("Quest track sign",p,Vector3.back,1.5f);r.sortingOrder=1;return r;}).ToArray();
+                        view.Local=Enumerable.Range(0,symbols).Select(i=>new Vector3(0,1.62f+(i/3)*.36f,(i%3-1)*.36f)).ToArray();view.Points=new Vector3[symbols];
+                        view.Row=view.Local.Select(p=>{var r=Sign("Quest lock sign",Vector3.zero,Vector3.back,.26f);r.sortingOrder=2;return r;}).ToArray();
+                        break;
+                    }
                     case "sort":
                         view.Marks=puzzle["bins"].Select(z=>{var lo=V(z["min"]);var hi=V(z["max"]);return Mark(new Vector3((lo.x+hi.x)/2,1.75f,hi.z+.25f),.34f);}).ToArray();break;
                     case "floor":
@@ -112,6 +249,22 @@ namespace StarlightCabaret
                 case "memory":return "Пар найдено: "+(int)state["matched"]/2+" из "+view.Points.Length/2;
                 case "mirrors":return "Луч прошёл "+(int)state["lit"]+" из "+view.Points.Length;
                 case "gather":return "На той стороне: "+(int)state["inside"];
+                case "pipes":return "Вода слева направо, к фонтану\nМокрых секций: "+state["wet"].Count(w=>(int)w==1);
+                case "order":
+                {
+                    var kinds=(JArray)view.Def["puzzle"]["kinds"];int done=(int)state["done"];
+                    return "Рецепт, по порядку:\n"+string.Join(" · ",state["recipe"].Select((k,i)=>{string name=Food.TryGetValue((string)kinds[(int)k],out var n)?n:(string)kinds[(int)k];return (i<done?"<color=#66FF80>":i==done?"<color=#FFD966>":"<color=#EDE6CC>")+(i+1)+" "+name+"</color>";}));
+                }
+                case "plates":return "Сколько человек на плите:\n<b>"+string.Join("  ·  ",state["need"].Select(n=>((int)n).ToString()))+"</b>\nПотом — рычаг";
+                case "toss":return "Бочки по порядку: <b>"+string.Join("  ",state["order"].Select(o=>((int)o+1).ToString()))+"</b>\nПопаданий "+(int)state["hit"]+" из "+((JArray)state["order"]).Count;
+                case "relay":return "Подряд "+(int)state["streak"]+" из "+(int)view.Def["puzzle"]["length"];
+                case "cellar":return "Найдено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
+                case "simon":
+                {
+                    int rounds=(int)view.Def["puzzle"]["rounds"],first=(int)view.Def["puzzle"]["first"],round=(int)state["round"];
+                    return "Круг "+Mathf.Min(round+1,rounds)+" из "+rounds+"\n"+((bool)state["listening"]?"Повторите: "+(int)state["entered"]+" из "+(first+round):"Слушайте колокола");
+                }
+                case "voyage":return (bool)state["departed"]?"Знаки над путями\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count:"Поезд отправляется";
             }
             return "";
         }
@@ -124,26 +277,120 @@ namespace StarlightCabaret
                 case "wardrobe":return "Костюмы и эмоция — на доске";
                 case "sequence":return "Введено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
                 case "scale":return "На весах "+((float)state["current"]).ToString("0.0")+" кг";
+                case "order":return "Положено "+(int)state["done"]+" из "+((JArray)state["recipe"]).Count;
+                case "plates":return "Встаньте по числам над плитами, потом рычаг";
+                case "toss":return "Попаданий "+(int)state["hit"]+" из "+((JArray)state["order"]).Count;
             }
             return Status(view,state);
         }
-        void Present(View view,JObject run,JObject quest,bool privileged)
+        static readonly Color Cream=new Color(.96f,.9f,.72f),Gold=new Color(1f,.82f,.35f),Green=new Color(.4f,1f,.5f),Hidden=new Color(1,1,1,0);
+        void Paint(Renderer[] parts,Material material){foreach(var r in parts)if(r&&r.sharedMaterial!=material)r.sharedMaterial=material;}
+        void Ring(View view,int bell){if(bell<0||bell>=view.Bells.Length)return;view.Struck[bell]=Time.time;var voice=view.Bells[bell];if(voice&&voice.isActiveAndEnabled){voice.Stop();voice.Play();}}
+        // staff: runs the evening or films it. inside: the local player is in this room (or aboard, for the night run).
+        void Present(View view,JObject run,JObject quest,bool staff,bool inside,Vector3 body)
         {
-            int team=(int?)run?["team"]??0;
+            int team=(int?)run?["team"]??0;bool privileged=staff||(inside&&body.y>2.2f);
             if(team==0)
             {
                 Set(view.Board,"<b>"+view.Title+"</b>\n<size=70%>свободно</size>");
-                foreach(var m in view.Marks)if(view.Type!="sequence")Set(m,"");
+                foreach(var m in view.Marks)if(view.Type!="sequence"&&view.Type!="toss"&&view.Type!="simon")Set(m,"");
                 if(view.Beam)view.Beam.positionCount=0;foreach(var t in view.Tiles)t.sharedMaterial=tilePlain;
+                foreach(var r in view.Signs)Show(r,null,Hidden);foreach(var r in view.Row)Show(r,null,Hidden);foreach(var r in view.Backs)Show(r,null,Hidden);
+                // An idle pipe wall is a tidy grid of straight runs.
+                for(int i=0;i<view.Pivots.Length;i++){view.Pivots[i].localRotation=Quaternion.identity;view.Arms[i][1].SetActive(false);view.Arms[i][2].SetActive(true);Paint(view.Pipe[i],pipeDry);}
+                if(view.Inlet)view.Inlet.gameObject.SetActive(false);if(view.Outlet)view.Outlet.gameObject.SetActive(false);
+                view.Beat=view.Rung=-1;foreach(var l in view.Glow)if(l)l.intensity=0;
                 return;
             }
-            var state=(JObject)run["state"];string hint=(string)run["hint"];
-            Set(view.Board,"<b>"+view.Title+"</b>  <size=70%>"+TeamName(quest,team)+" · "+Clock(Remaining(view,run))+"</size>\n"+Status(view,state)+(string.IsNullOrEmpty(hint)?"":"\n<size=60%><i>"+hint+"</i></size>"));
+            var state=(JObject)run["state"];string hint=(string)run["hint"];string status=Status(view,state);
+            bool secret=view.Type=="sort"&&(bool?)view.Def["puzzle"]["secret"]==true;
+            if(secret)
+            {
+                // The catalogue is this room's secret: it is written out only for someone standing on the gallery.
+                var names=(JArray)view.Def["puzzle"]["kinds"];var where=(JArray)state["wants"];
+                status+=privileged?"\n"+string.Join(" · ",where.Select((w,i)=>(i+1)+" "+(Kinds.TryGetValue((string)names[(int)w],out var k)?k.name:(string)names[(int)w]))):"\n<size=70%>Каталог читают с галереи</size>";
+            }
+            Set(view.Board,"<b>"+view.Title+"</b>  <size=70%>"+TeamName(quest,team)+" · "+Clock(Remaining(view,run))+"</size>\n"+status+(string.IsNullOrEmpty(hint)?"":"\n<size=60%><i>"+hint+"</i></size>"));
+            var eye=Camera.main?Camera.main.transform:null;
             switch(view.Type)
             {
+                case "pipes":
+                {
+                    var shape=(JArray)state["shape"];var turn=(JArray)state["turn"];var wet=(JArray)state["wet"];int cols=(int)view.Def["puzzle"]["cols"],count=view.Pivots.Length;
+                    for(int i=0;i<count&&i<shape.Count;i++)
+                    {
+                        int kind=(int)shape[i]%3;var arms=view.Arms[i];if(arms[1].activeSelf!=(kind>=1))arms[1].SetActive(kind>=1);if(arms[2].activeSelf!=(kind!=1))arms[2].SetActive(kind!=1);
+                        view.Pivots[i].localRotation=Quaternion.RotateTowards(view.Pivots[i].localRotation,Quaternion.Euler(0,0,90*((int)turn[i]%4)),540*Time.deltaTime);
+                        Paint(view.Pipe[i],(int)wet[i]==1?pipeWet:pipeDry);
+                    }
+                    if(count>=cols&&cols>1)
+                    {
+                        var along=view.Points[1]-view.Points[0];int enter=Mathf.Clamp((int)state["enter"]*cols,0,count-1),leave=Mathf.Clamp((int)state["leave"]*cols+cols-1,0,count-1);
+                        view.Inlet.position=view.Points[enter]-along*.86f;view.Outlet.position=view.Points[leave]+along*.86f;
+                        if(!view.Inlet.gameObject.activeSelf){view.Inlet.gameObject.SetActive(true);view.Outlet.gameObject.SetActive(true);}
+                        Paint(view.Inlet.GetComponentsInChildren<Renderer>(),pipeWet);Paint(view.Outlet.GetComponentsInChildren<Renderer>(),(int)wet[leave]==1?pipeWet:pipeDry);
+                    }
+                    break;
+                }
+                case "plates":
+                {
+                    var need=(JArray)state["need"];var stand=(JArray)state["stand"];
+                    for(int i=0;i<view.Marks.Length&&i/2<need.Count;i++){int n=(int)need[i/2],s=(int)stand[i/2];Set(view.Marks[i],"<b>"+n+"</b>\n<size=38%>стоит "+s+"</size>",s==n?Green:Color.white);}
+                    break;
+                }
+                case "relay":
+                {
+                    var symbols=(JArray)state["symbols"];int show=(int)state["show"];
+                    for(int i=0;i<view.Signs.Length&&i<symbols.Count;i++)Show(view.Signs[i],signs[(int)symbols[i]%signs.Length],Gold);
+                    // The called sign is for the reader's side of the glass only: the others have to be told.
+                    bool readers=staff||(inside&&Mathf.Sign(body.x-view.Centre.x)==Mathf.Sign(view.BoardAt.x-view.Centre.x));
+                    Show(view.Row[0],signs[show%signs.Length],readers?Color.white:Hidden);
+                    break;
+                }
+                case "cellar":
+                {
+                    var symbols=(JArray)state["symbols"];var code=(JArray)state["code"];int entered=(int)state["entered"];
+                    bool carried=NativeProps.Nearest("lantern",view.Centre,out var lantern);
+                    // Marks are only there in the lantern's light, wherever it is carried or left.
+                    for(int i=0;i<view.Signs.Length&&i<symbols.Count;i++){float glow=carried?Mathf.Clamp01((3.6f-Vector3.Distance(lantern,view.Points[i]))/1.2f):0;Show(view.Signs[i],signs[(int)symbols[i]%signs.Length],new Color(Gold.r,Gold.g,Gold.b,glow));}
+                    for(int i=0;i<view.Row.Length&&i<code.Count;i++)Show(view.Row[i],signs[(int)code[i]%signs.Length],i<entered?Green:Cream);
+                    break;
+                }
+                case "simon":
+                {
+                    int beat=(int)state["beat"],rung=(int)state["rung"],cue=(int)state["cue"];
+                    // The first state seen after joining is not news; after that every beat and every strike sounds once.
+                    if(view.Beat>=0&&beat!=view.Beat&&cue>=0)Ring(view,cue);
+                    if(view.Rung>=0&&rung!=view.Rung)Ring(view,(int)state["last"]);
+                    view.Beat=beat;view.Rung=rung;
+                    for(int i=0;i<view.Glow.Length;i++){float lift=Mathf.Exp(-(Time.time-view.Struck[i])*3.2f);if(view.Struck[i]<=0)lift=0;if(view.Glow[i])view.Glow[i].intensity=2.6f*lift;if(i<view.Marks.Length&&view.Marks[i].Text)view.Marks[i].Text.color=Color.Lerp(Color.white,Gold,Mathf.Clamp01(lift*1.5f));}
+                    break;
+                }
+                case "voyage":
+                {
+                    var code=(JArray)state["code"];int entered=(int)state["entered"];
+                    for(int i=0;i<view.Signs.Length&&i<code.Count;i++)
+                    {
+                        Show(view.Signs[i],signs[(int)code[i]%signs.Length],i<entered?Green:Gold);Show(view.Backs[i],signs[0],new Color(.03f,.04f,.09f,.88f));
+                        if(eye){var turn=Quaternion.LookRotation(view.Signs[i].transform.position-eye.position,Vector3.up);view.Signs[i].transform.rotation=turn;view.Backs[i].transform.rotation=turn;}
+                    }
+                    // The lock hangs in the middle of whichever carriage the local rider sits in.
+                    var car=inside?ExcursionTrain.CarNear(body):null;
+                    for(int i=0;i<view.Row.Length;i++)
+                    {
+                        if(!car||!eye){Show(view.Row[i],null,Hidden);view.Points[i]=Vector3.one*1e6f;continue;}
+                        view.Points[i]=car.TransformPoint(view.Local[i]);view.Row[i].transform.position=view.Points[i];view.Row[i].transform.rotation=Quaternion.LookRotation(view.Points[i]-eye.position,Vector3.up);
+                        Show(view.Row[i],signs[i%signs.Length],Cream);
+                    }
+                    break;
+                }
                 case "sort":
                     var kinds=(JArray)view.Def["puzzle"]["kinds"];var wants=(JArray)state["wants"];
-                    for(int i=0;i<view.Marks.Length&&i<wants.Count;i++){var k=Kinds.TryGetValue((string)kinds[(int)wants[i]],out var info)?info:((string)kinds[(int)wants[i]],Color.white);Set(view.Marks[i],k.Item1,k.Item2);}
+                    for(int i=0;i<view.Marks.Length&&i<wants.Count;i++)
+                    {
+                        var k=Kinds.TryGetValue((string)kinds[(int)wants[i]],out var info)?info:((string)kinds[(int)wants[i]],Color.white);
+                        if(secret)Set(view.Marks[i],privileged?(i+1)+"\n<size=55%>"+k.Item1+"</size>":(i+1).ToString(),privileged?k.Item2:Color.white);else Set(view.Marks[i],k.Item1,k.Item2);
+                    }
                     break;
                 case "boiler":
                     var pressure=(JArray)state["pressure"];var band=(JArray)view.Def["puzzle"]["band"];
@@ -170,22 +417,26 @@ namespace StarlightCabaret
         void Update()
         {
             var defs=NativeCabaretClient.QuestDefs;
-            if(defs==null){if(views.Length>0)Clear();return;}
+            if(defs==null){NightRun=false;if(views.Length>0)Clear();return;}
             if(!ReferenceEquals(defs,built)){try{Build(defs);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Quest rooms unavailable: "+e.GetType().Name+" "+e.Message);Clear();built=defs;return;}}
             var quest=NativeCabaretClient.Quest;if(quest==null||!(quest["rooms"] is JArray runs))return;
             var mine=StageRoles.Mine;int here=mine?["wing"]!=null&&mine["wing"].Type==JTokenType.Integer?(int)mine["wing"]:-1;
-            string role=(string)mine?["role"]?["kind"]??"guest";float y=PlayerController.instance&&PlayerController.instance.rb?PlayerController.instance.rb.position.y:0;
-            for(int i=0;i<views.Length&&i<runs.Count;i++)Present(views[i],(JObject)runs[i],quest,role!="guest"||(here==i&&y>2.2f));
+            string role=(string)mine?["role"]?["kind"]??"guest";
+Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerController.instance.rb.position:Vector3.zero;
+            // The night run is not a room: its team is wherever the train is.
+            NightRun=false;
+            if(here<0)for(int i=0;i<views.Length&&i<runs.Count;i++)if(views[i].Type=="voyage"&&Member(quest,(int?)runs[i]["team"]??0)){here=i;NightRun=true;break;}
+            for(int i=0;i<views.Length&&i<runs.Count;i++)Present(views[i],(JObject)runs[i],quest,role!="guest",here==i,body);
             Announce(quest);
             if(here<0||here>=views.Length)return;
             var view=views[here];var run=(JObject)runs[here];int team=(int?)run["team"]??0;if(team==0)return;
-            bool member=quest["teams"]?.Any(t=>(int)t["id"]==team&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
-            if(!member)return;
+            if(!Member(quest,team))return;
             // The running room in the game's own mission line.
             string hint=(string)run["hint"];
             SemiFunc.UIFocusText(view.Title+" · "+Clock(Remaining(view,run))+" · "+Progress(view,(JObject)run["state"]).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
             Press(view);
         }
+        static bool Member(JObject quest,int team)=>team!=0&&quest["teams"]?.Any(t=>(int)t["id"]==team&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
         // Something within arm's reach that can be pressed: say so in the item prompt and press on the use key.
         void Press(View view)
         {
@@ -199,7 +450,7 @@ namespace StarlightCabaret
             }
             if(best<0)return;
             var key=CabaretPlugin.UseKey;
-            string what=view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":"Нажать";
+            string what=view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
             SemiFunc.UIItemInfoText(null,"["+key+"]  "+what);
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked;
             if(accepting&&Input.GetKeyDown(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",best}});

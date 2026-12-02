@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.11.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.12.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -279,3 +279,41 @@ wash on the front that breathes while someone is playing.
 The place is decided by the server, and the booth is drawn where the server
 puts the DJ. Needs the 2.11.0 backend for the new place; against an older
 backend the new booth stands at the old spot.
+
+### 2.12.0 nine more quest rooms
+
+The quest wing grows from twelve rooms to twenty, and the evening gets a finale
+on rails. The host's desk lists them on two pages («Далее» is the last row of
+the list).
+
+- **Оранжерея** — a wall of copper pipe sections; each press turns one a
+  quarter, wet sections glow, and the water has to cross from the inlet to the
+  fountain's outlet.
+- **Кухня** — the board gives a recipe; the food is carried to the counter by
+  the stove in that order. A wrong ingredient spoils the dish and everything
+  goes back.
+- **Противовес** — three brass plates, each with the number of people it
+  wants; whoever is left pulls the lever.
+- **Библиотека** — the catalogue (which colour of books goes to which desk) is
+  only written out for someone standing on the gallery; the others carry.
+- **Тир** — snowballs thrown from behind the brass line into numbered tubs, in
+  the order on the board.
+- **Фотолаборатория** — a pane of glass splits the room: one side sees the
+  sign being called, the other has six frames with signs and a few seconds to
+  press the right one, five times running.
+- **Тёмный погреб** — one lantern for the whole team; the marks on the racks
+  and kegs are only there in its light.
+- **Звонница** — five bells play a tune and the team rings it back; every
+  round it is a note longer.
+- **Ночной рейс** — the team rides the express for one lap, reads the signs
+  hanging over the line and enters them on the lock in its carriage before the
+  train is home. While the run is on, the train drives itself and the use key
+  belongs to the lock.
+
+Signs are drawn pictures (circle, triangle, square, cross, star, diamond,
+crescent, heart), each also named in the prompt. Bells are synthesised and
+sound from where they hang.
+
+Needs the 2.12.0 backend (new rooms, and a train that now stops exactly at the
+station it is sent to). Against an older backend the new rooms simply are not
+offered.
