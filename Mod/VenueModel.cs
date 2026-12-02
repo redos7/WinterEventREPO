@@ -37,6 +37,7 @@ namespace StarlightCabaret
         JObject doc => model.Document;
         readonly Material[] materials;
         readonly Mesh[] meshes;
+        Material fireSurface, wickSurface;
         readonly Material[][] palettes;
         public VenueModel(GameObject root)
         {
@@ -54,10 +55,12 @@ namespace StarlightCabaret
                     // Frames and frost carry the glazing in the game shader.
                     model.FillMesh(meshes[i], i, false, "WindowGlass");
                     palettes[i] = doc["meshes"][i]["primitives"].Select(p => materials[(int)p["material"]]).ToArray();
+                    if (palettes[i].Length == 1 && (palettes[i][0] == fireSurface || palettes[i][0] == wickSurface))
+                        FlameSurface.ShapeVenueFlame(meshes[i], palettes[i][0] == wickSurface);
                 }
                 BuildRoom();
                 sky.Bind(Root.transform);
-                Practicals=new VenuePracticalLights(Root,materials);
+                Practicals=new VenuePracticalLights(Root, materials, fireSurface);
             }
             catch { Dispose(); throw; }
         }
@@ -83,6 +86,13 @@ namespace StarlightCabaret
             return doc["materials"].Select(m =>
             {
                 string name=(string)m["name"];
+                if (name == "Fire radiance" || name == "Wick radiance")
+                {
+                    bool candle = name == "Wick radiance";
+                    var surface = FlameSurface.CreateMaterial(candle, owned);
+                    if (candle) wickSurface = surface; else fireSurface = surface;
+                    if (surface) return surface;
+                }
                 var selected=shader;
                 bool bulbSurface=VenuePracticalLights.IsAnimatedBulb(name);
                 bool unlitSurface=name=="Midwinter sky" || name=="Lunar surface" || name.StartsWith("Stellar ") || name.StartsWith("Sky ") || name.EndsWith(" radiance");
@@ -141,6 +151,20 @@ namespace StarlightCabaret
                     float intensity = (float?)m["extensions"]?["KHR_materials_emissive_strength"]?["emissiveStrength"] ?? 0;
                     mat.EnableKeyword("_EMISSION");
                     mat.SetColor("_EmissionColor", unlitSurface?Color.white:linear * intensity);
+                }
+                if (name == "Ember skin" || name == "Charred firewood")
+                {
+                    bool wood = name == "Charred firewood";
+                    var bed = FlameSurface.LoadTexture(wood ? "Char" : "Coals", owned, true);
+                    foreach (var channel in new[] { "_MainTex", "_BaseMap", "_EmissionMap" })
+                    {
+                        if (!mat.HasProperty(channel)) continue;
+                        mat.SetTexture(channel, bed);
+                        mat.SetTextureScale(channel, new Vector2(5f, 5f));
+                    }
+                    if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", wood ? new Color(.48f, .30f, .19f) : new Color(.9f, .61f, .40f));
                 }
                 // Camera-centred layers have overlapping bounds. Give each a fixed draw order
                 // ahead of the room geometry so the panorama cannot overpaint the stars.

@@ -5,74 +5,160 @@ namespace StarlightCabaret
 {
     internal sealed class VenuePracticalLights
     {
+        static float Noise(float time, float seed) => 2f * Mathf.PerlinNoise(time, seed) - 1f;
+
+        // A fire's slow fluctuations drive both its light pool and the height of all its tongues.
+        static float Burn(float t, float seed) =>
+            .68f * Noise(t * 1.65f, seed) + .32f * Noise(t * 4.2f, seed + 5.3f);
+
+        const float HearthSeed = 4.37f, BrazierSeed = 29.61f;
+
         sealed class Flame
         {
             readonly Mesh mesh;
             readonly Vector3[] rest, vertices;
-            readonly float[] weights;
-            readonly float height, phase;
-            readonly bool candle;
-            public Flame(Transform transform,int index)
+            readonly (float Level, Vector3 Center, int[] Indices)[] rings;
+            readonly float height, seed, travelTime;
+            readonly Vector3 windAxis;
+            readonly bool candle, courtyard;
+            readonly int candleIndex;
+            readonly FlameSurface.Flipbook film;
+
+            public Flame(Transform transform, int index, Material animatedFire)
             {
-                mesh=transform.GetComponent<MeshFilter>().sharedMesh;
+                mesh = transform.GetComponent<MeshFilter>().sharedMesh;
                 mesh.MarkDynamic();
-                rest=mesh.vertices;vertices=new Vector3[rest.Length];
-                height=mesh.bounds.size.y;phase=index*1.61f;
-                weights=rest.Select(v=>Mathf.Clamp01((v.y-mesh.bounds.min.y)/height)).ToArray();
-                candle=transform.name.StartsWith("Candle wick ");
-                mesh.bounds=new Bounds(mesh.bounds.center,mesh.bounds.size+Vector3.one*height*.8f);
-            }
-            public void Update(float time)
-            {
-                float rate=candle?1.05f:1.72f;
-                float clock=time*rate;
-                float gust=.54f*Mathf.Sin(clock*2.4f+phase+.6f*Mathf.Sin(clock*.93f+phase))
-                          +.29f*Mathf.Sin(clock*4.13f-phase)+.17f*Mathf.Sin(clock*.72f+phase*.6f);
-                float drift=.62f*Mathf.Sin(clock*1.7f+phase)+.38f*Mathf.Sin(clock*3.13f+phase*.35f);
-                float stretch=(candle?.065f:.25f)*gust;
-                float span=height*(candle?.14f:.30f);
-                float wave=Mathf.Sin(time*(candle?3.4f:5.1f)+phase);
-                for(int i=0;i<rest.Length;i++)
+                rest = mesh.vertices;
+                vertices = new Vector3[rest.Length];
+                var bounds = mesh.bounds;
+                height = bounds.size.y;
+                candle = transform.name.StartsWith("Candle wick ");
+                courtyard = transform.name.StartsWith("Brazier ");
+                if (candle) candleIndex = int.Parse(transform.name.Substring("Candle wick ".Length)) - 1;
+                else if (animatedFire && transform.GetComponent<MeshRenderer>().sharedMaterial == animatedFire)
+                    film = new FlameSurface.Flipbook(mesh, index, animatedFire.mainTexture);
+                seed = 2.73f + index * 1.87f;
+                travelTime = candle ? .082f : .15f + height * .32f;
+                // The authored tongues have different yaw angles. A gust should still
+                // bend neighbouring tongues in the same direction across the fire bed.
+                windAxis = Quaternion.Inverse(transform.localRotation) * new Vector3(.94f, 0f, .34f);
+                rings = Enumerable.Range(0, rest.Length).GroupBy(i => rest[i].y).Select(ring =>
                 {
-                    float w=weights[i], tip=w*w;
-                    var p=rest[i];
-                    p.x+=span*(gust*tip+wave*.32f*w*(1-w));
-                    p.z+=span*drift*tip;
-                    p.y+=height*stretch*tip;
-                    vertices[i]=p;
+                    var indices = ring.ToArray();
+                    var ringBounds = new Bounds(rest[indices[0]], Vector3.zero);
+                    foreach (int i in indices) ringBounds.Encapsulate(rest[i]);
+                    return ((ring.Key - bounds.min.y) / height, ringBounds.center, indices);
+                }).ToArray();
+                bounds.Expand(Vector3.one * height * 1.25f);
+                mesh.bounds = bounds;
+            }
+
+            public void Update(float time, float hearthBurn, float brazierBurn, float outdoorWind)
+            {
+                float burn = candle ? Candle(time, candleIndex) - 1f : courtyard ? brazierBurn : hearthBurn;
+                float stretch = candle ? 1.15f * burn : .34f * burn + .27f * Noise(time * 2.53f, seed);
+                foreach (var ring in rings)
+                {
+                    float w = ring.Level;
+                    float strength = w * (.28f + .72f * w);
+                    // Sample the same disturbance progressively later towards the tip:
+                    // the belly swells first, then the hot gas carries the curl upwards.
+                    float rising = (time - w * travelTime) * (candle ? 4.3f : 3.4f);
+                    float curl = Noise(rising, seed + 3.3f);
+                    float cross = Noise(rising * 1.31f, seed + 7.7f);
+                    float expansion = Noise(rising * 1.17f, seed + 12.6f);
+                    float span = height * strength * (candle ? .14f : .39f);
+                    var bend = new Vector3(curl * span, height * strength * stretch, cross * span * .74f);
+                    if (courtyard) bend += windAxis * (outdoorWind * height * strength * .35f);
+                    float width = 1f + w * ((candle ? .105f : .35f) * expansion - .40f * stretch);
+                    foreach (int i in ring.Indices)
+                    {
+                        Vector3 v = rest[i];
+                        v.x = ring.Center.x + (v.x - ring.Center.x) * width + bend.x;
+                        v.z = ring.Center.z + (v.z - ring.Center.z) * width + bend.z;
+                        v.y += bend.y;
+                        vertices[i] = v;
+                    }
                 }
-                mesh.vertices=vertices;
+                mesh.SetVertices(vertices, 0, vertices.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+                film?.Animate(time);
             }
         }
+
+        sealed class Spark
+        {
+            readonly Transform ember;
+            readonly Vector3 origin, scale;
+            readonly bool courtyard;
+            readonly float seed, period;
+            int cycle = -1;
+            float duration, rise;
+            Vector3 drift;
+
+            public Spark(Transform transform, int index)
+            {
+                ember = transform;
+                origin = ember.localPosition;
+                scale = ember.localScale;
+                courtyard = ember.name.StartsWith("Brazier ");
+                seed = 2.41f + index * 1.618f;
+                period = 2.35f + .29f * (index % 7);
+            }
+
+            public void Update(float time, float outdoorWind)
+            {
+                float clock = time / period + seed;
+                int next = Mathf.FloorToInt(clock);
+                if (next != cycle)
+                {
+                    cycle = next;
+                    // Each fresh coal has its own mass, lifetime and escape angle.
+                    float sample = next * 1.83f + .27f;
+                    duration = .65f + .75f * Mathf.PerlinNoise(sample, seed);
+                    rise = (courtyard ? 1.24f : .61f) * (.63f + .62f * Mathf.PerlinNoise(sample, seed + 3.9f));
+                    drift = new Vector3(Noise(sample, seed + 7.1f), 0f, Noise(sample, seed + 9.8f)) * .34f;
+                }
+                float age = (clock - next) * period / duration;
+                if (age >= 1f) { ember.localScale = Vector3.zero; return; }
+                float lift = age * (1.4f - .4f * age);
+                float bend = age * age;
+                float swirl = Mathf.Sin(6f * age + seed + cycle);
+                Vector3 offset = drift * age + new Vector3(swirl * .10f, 0f, Mathf.Cos(seed + 5f * age) * .09f) * age;
+                if (courtyard) offset += new Vector3(.94f, 0f, .34f) * (.42f * outdoorWind * bend);
+                offset.y = rise * lift;
+                ember.localPosition = origin + offset;
+                ember.localRotation = Quaternion.Euler(24f * swirl, 0f, 35f * Mathf.Sin(seed + 4f * age));
+                float fade = Mathf.Clamp01(age * 13f) * (1f - Mathf.SmoothStep(0f, 1f, age));
+                ember.localScale = scale * (.84f * fade);
+            }
+        }
+
         readonly Flame[] flames;
-        readonly Transform[] sparks;
-        readonly Vector3[] starts;
+        readonly Spark[] sparks;
         readonly Material[] banks;
         readonly Color[] emissions,tints;
         readonly Material[] stars;
         readonly Color[] starlight;
-        readonly Light[] pools;
-        readonly float[] intensities;
+        readonly (Light Lamp, float Intensity, Color Tint, bool Tree, bool Hearth)[] pools;
         readonly Light[] hallLamps;
         readonly float[] hallIntensities;
         readonly Transform moon,cirrus,aurora,starField;
         readonly Material[] veils;readonly Light[] candles;
         Mesh auroraMesh;Vector3[] auroraRest,auroraWave;
         float nextFrame,nextReflection;readonly ReflectionProbe reflection;int reflectionRender=-1;
-        public VenuePracticalLights(GameObject root,Material[] materials)
+        public VenuePracticalLights(GameObject root, Material[] materials, Material animatedFire)
         {
             reflection=root.GetComponentInChildren<ReflectionProbe>();
             var nodes=root.GetComponentsInChildren<Transform>(true);
-            flames=nodes.Where(t=>t.name.Contains(" tongue ") || t.name.StartsWith("Candle wick ")).Select((t,i)=>new Flame(t,i)).ToArray();
-            sparks=nodes.Where(t=>t.name.Contains(" spark ")).ToArray();
-            starts=sparks.Select(t=>t.localPosition).ToArray();
+            flames=nodes.Where(t=>t.name.Contains(" tongue ") || t.name.StartsWith("Candle wick ")).Select((t,i)=>new Flame(t, i, animatedFire)).ToArray();
+            sparks=nodes.Where(t=>t.name.Contains(" spark ")).Select((t,i)=>new Spark(t,i)).ToArray();
             stars=materials.Where(m=>m.name.StartsWith("Stellar ")).ToArray();
             starlight=stars.Select(m=>m.color).ToArray();
             banks=materials.Where(m=>IsAnimatedBulb(m.name)).ToArray();
             emissions=banks.Select(m=>m.HasProperty("_EmissionColor")?m.GetColor("_EmissionColor"):Color.black).ToArray();
             tints=banks.Select(m=>m.color).ToArray();
-            pools=root.GetComponentsInChildren<Light>(true).Where(l=>l.name=="Hearth fire" || l.name=="Courtyard fire" || l.name.StartsWith("Tree bough ")).ToArray();
-            intensities=pools.Select(l=>l.intensity).ToArray();
+            pools=root.GetComponentsInChildren<Light>(true).Where(l=>l.name=="Hearth fire" || l.name=="Courtyard fire" || l.name.StartsWith("Tree bough "))
+                .Select(l => (l, l.intensity, l.color, l.name.StartsWith("Tree bough "), l.name == "Hearth fire")).ToArray();
             hallLamps=root.GetComponentsInChildren<Light>(true).Where(l=>l.name.StartsWith("Chandelier warm glass ") || l.name.StartsWith("Curtain wash ")).ToArray();
             hallIntensities=hallLamps.Select(l=>l.intensity).ToArray();
             veils=materials.Where(m=>m.name=="Sky cirrus"||m.name=="Sky aurora").ToArray();
@@ -81,8 +167,11 @@ namespace StarlightCabaret
             auroraMesh=aurora.GetComponent<MeshFilter>().sharedMesh;auroraMesh.MarkDynamic();auroraRest=auroraMesh.vertices;auroraWave=new Vector3[auroraRest.Length];
         }
         internal static bool IsAnimatedBulb(string name)=>name.StartsWith("Filament ") || name.StartsWith("Tree lamp ");
-        static float Flutter(float t,float seed)=>Mathf.PerlinNoise(t*1.8f,seed*3.1f)*2-1;
-        public static float Candle(float t,int i)=>1+.08f*Flutter(t,i+.31f);
+        public static float Candle(float t, int i)
+        {
+            float seed = i * 2.17f + .93f;
+            return 1f + .125f * Noise(t * 2.7f, seed) + .045f * Noise(t * 6.15f, seed + 7.3f);
+        }
         static float Chase(float t,float phase)=>.5f+.5f*Mathf.Cos(t*1.36f-phase);
         public void Tick(float t)
         {
@@ -105,14 +194,10 @@ namespace StarlightCabaret
                 stars[i].color=starlight[i]*glow;
                 if(stars[i].HasProperty("_EmissionColor"))stars[i].SetColor("_EmissionColor",starlight[i]*glow*1.8f);
             }
-            foreach(var flame in flames)flame.Update(t);
-            for(int i=0;i<sparks.Length;i++)
-            {
-                float phase=Mathf.Repeat(t*(.26f+.019f*(i%6))+i*.618f,1);
-                float lift=Mathf.Min(1,phase*1.82f);
-                sparks[i].localPosition=starts[i]+new Vector3(.12f*Mathf.Sin(5*lift+i)*lift,1.12f*lift,.15f*Mathf.Cos(lift*4+i)*lift);
-                sparks[i].localScale=Vector3.one*(.75f*Mathf.Max(0,Mathf.Sin(lift*Mathf.PI)));
-            }
+            float hearthBurn = Burn(t, HearthSeed), brazierBurn = Burn(t, BrazierSeed);
+            float outdoorWind = .22f + .84f * Noise(t * .63f, BrazierSeed + 1.7f);
+            foreach (var flame in flames) flame.Update(t, hearthBurn, brazierBurn, outdoorWind);
+            foreach (var spark in sparks) spark.Update(t, outdoorWind);
             for(int i=0;i<banks.Length;i++)
             {
                 bool tree=banks[i].name.StartsWith("Tree lamp ");
@@ -125,8 +210,21 @@ namespace StarlightCabaret
                 color.a=tint.a;
                 banks[i].color=color;
             }
-            for(int i=0;i<pools.Length;i++)
-                pools[i].intensity=intensities[i]*(pools[i].name.StartsWith("Tree bough ")? .90f+.10f*Chase(t*.25f,i*2.1f):1+.16f*Flutter(t,i+23));
+            for (int i = 0; i < pools.Length; i++)
+            {
+                var pool = pools[i];
+                if (pool.Tree)
+                {
+                    pool.Lamp.intensity = pool.Intensity * (.90f + .10f * Chase(t * .25f, i * 2.1f));
+                    continue;
+                }
+                float burn = pool.Hearth ? hearthBurn : brazierBurn;
+                pool.Lamp.intensity = pool.Intensity * (1f + .30f * burn);
+                Color color = pool.Tint;
+                color.g *= 1f + .18f * burn;
+                color.b *= 1f + .28f * burn;
+                pool.Lamp.color = color;
+            }
             for(int i=0;i<hallLamps.Length;i++)
                 hallLamps[i].intensity=hallIntensities[i]*(.88f+.12f*Chase(t*.20f,i*2.4f));
         }
