@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="8" height="146" viewBox="0 0 8 146">
+  <title>Roller shutter viewed edge-on</title>
+  <rect width="8" height="146" fill="#888"/>
+  <path fill="#c6c6c6" d="M0 0h2v137H0Z"/>
+  <path fill="#515151" d="M6.5 0H8v137H6.5Z"/>
+  <!-- Only the narrow section joints interrupt the upright steel edge. -->
+  <path fill="#424242" d="M0 20h8v2H0Zm0 25h8v2H0Zm0 25h8v2H0Zm0 25h8v2H0Zm0 25h8v2H0Z"/>
+  <path fill="#545454" d="M0 136h8v10H0Z"/>
+  <path fill="#c1c1c1" d="M0 136h8v2H0Z"/>
+  <path fill="#303030" d="M0 143h8v3H0Z"/>
+</svg>
