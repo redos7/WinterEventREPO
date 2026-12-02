@@ -4,7 +4,7 @@ from math import cos, pi, sin, tau
 from mathutils import Vector
 
 from footwear import SOLE, cuff, upper, welt
-from mens import Atelier, finish
+from mens import Atelier, finish, moving_detail
 from womens import Meshwork, UP, elliptical, material, radial, spangle
 
 
@@ -171,7 +171,8 @@ def storm_hem():
         m.tube([base+Vector((sign*x,0,z)) for x,z in ((.051,.118),(.053,.151),(.040,.182),
                                                        (.018,.197),(0,.197))],.005,'Burnished silver',6)
     m.tube([base+Vector((0,0,.191)),(.267,-.151,.213),(.244,-.162,.235)],.009,'Sled leather')
-    m.done('Lumi · six-pane solstice lantern','Waist')
+    lantern=m.done('Lumi · six-pane solstice lantern','Waist')
+    moving_detail([lantern],'pendant',(.244,-.162,.235))
 
 
 def parka_boot(socket):
