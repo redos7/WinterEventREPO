@@ -61,7 +61,7 @@
   "Mod/Drinks/Tea.glb": "4f9bc1b36406125ee3026ad88e57ec44b1c2286581fa232c3dd8b574873c960e",
   "Mod/EventFoley.cs": "55d901c82c3300f2ae877746750e5093a3ded6116ee776a7b7ea62935ea1e01a",
   "Mod/ExcursionTrain.cs": "feb48fa2b26f4d11f8b905ec104507c2aae91689ec1b18ddb234806dac1cd60e",
-  "Mod/FestiveLights.cs": "149c83cf4a4f71d21c73979521a75798926979f1a31cc7e5707aa240b832850f",
+  "Mod/FestiveLights.cs": "f8e3bc18a9a7149e7adfe3fafc13efabb155921b590545b2ad4afa1589a5c7ad",
   "Mod/FireArt/Candle.png": "14bf070cc6ff1d13e70ef9d5d6c838228431553834b5ce51919734d2ec0a5813",
   "Mod/FireArt/Char.png": "b70d8649c19fc40e89728ed557b540847a0f5a70007449f511d4550faa42c53e",
   "Mod/FireArt/Coals.png": "e5fb6ead53d01a98d154c86d972a91833f5e6f97c74ce5077ad6bfed8ce3dabd",
@@ -135,5 +135,5 @@
   "Players/Christmas/SkinPortraits.png": "32468982440e1fd2bfc094d9a305164b3e7fe1e461cbd06ef6491e66c5aa0309",
   "Players/Christmas/Sylvie.glb": "03001d498d4796c4f24ef5464c533be0ede3bdbb482a280d2106c560ead7c502",
   "Players/Christmas/Yelena.glb": "f0ba57c6125a1bec7f09d32b4a173389b84236dc50dbd588efdd245c31425101",
-  "ci/plugin/StarlightCabaret.dll": "d0822036f8e0447217ceea3175d701df0ba615f86e25e5c12d32ced111fe1954"
+  "ci/plugin/StarlightCabaret.dll": "07dfbd8c56e8642eb48831cff34a9eb046c7041b954a509489dd9721f8c98a2b"
 }

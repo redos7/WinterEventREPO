@@ -253,5 +253,10 @@ body under its branches, sparkle through the needles, slow glitter falling
 around it, warm coloured light on the floor and the curtain beside it, and a
 star that shines with slowly turning rays. Its string runs four programmes in
 turn (breathing, bands climbing to the star, twinkle, three circuits taking
-turns). The big star over the stage shines the same way. Client only; works
-with the 2.10.0 backend and in player-hosted visits.
+turns). The big star over the stage shines the same way.
+
+Across the estate every lantern and lamp has a soft glow of its own, and the
+rooms that read flat or dim beside their neighbours are lifted: the entrance
+wing and the station hall have warm corners, the platform, the ice arcade and
+the bell crossing are a little brighter. Client only; works with the 2.10.0
+backend and in player-hosted visits.

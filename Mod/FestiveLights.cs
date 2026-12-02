@@ -17,7 +17,7 @@ namespace StarlightCabaret
     [DefaultExecutionOrder(15700)]
     internal sealed class FestiveLights : MonoBehaviour
     {
-        enum Kind : byte { String, Tree, Dust, Mote, Halo, Ray }
+        enum Kind : byte { String, Tree, Dust, Mote, Halo, Ray, Lantern }
         struct Lamp
         {
             internal Transform Parent; internal Vector3 Local; internal Color Tint; internal float Size, Seed, Order; internal Kind Kind;
@@ -74,6 +74,7 @@ namespace StarlightCabaret
             // Order along each garland for travelling waves: position along its longer horizontal axis.
             for (int i = 0; i < found.Count; i++) { var l = found[i]; var p = transform.InverseTransformPoint(l.Parent.TransformPoint(l.Local)); l.Order = (p.x + p.z) * .35f; found[i] = l; }
             if (tree.Count >= 20) MeasureTree(found, tree);
+            Balance(found);
             lamps = found.ToArray();
             if (lamps.Length == 0) return;
 
@@ -105,6 +106,33 @@ namespace StarlightCabaret
             glowRenderer = go.AddComponent<MeshRenderer>(); glowRenderer.sharedMaterial = glow; glowRenderer.shadowCastingMode = ShadowCastingMode.Off; glowRenderer.receiveShadows = false;
             glowRenderer.lightProbeUsage = LightProbeUsage.Off; glowRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             Debug.Log("[Starlight Cabaret] Festive lights: " + lamps.Count(l => l.Kind == Kind.String) + " garland lamps, " + lamps.Count(l => l.Kind == Kind.Tree) + " tree lamps" + (hasTree ? ", tree " + Tall.ToString("F1") + " m at " + treeFoot : ", no tree"));
+        }
+
+        // The rest of the estate. Every lantern and lamp gets a soft glow of its own colour, and the few
+        // rooms that read flat or dim next to their neighbours are brought up: seen in the game's own
+        // frames, the entrance wing and the station hall were lit by one or two lamps from the ceiling.
+        static readonly (string name, float power, float range)[] Lift =
+        {
+            ("Entry amber", 1.15f, 1.35f), ("Cloakroom lamp", 1.25f, 1.15f), ("Station side", 1.7f, 1.45f), ("Platform apron", 1.35f, 1.2f),
+            ("Ticket office pendant", 1.2f, 1.1f), ("Ice arcade uplight", 1.6f, 1.35f), ("Bell crossing", 1.35f, 1.2f), ("Keepsake glow", 1.2f, 1.1f),
+        };
+        void Balance(List<Lamp> found)
+        {
+            foreach (var light in GetComponentsInChildren<Light>(true))
+            {
+                string name = light.name;
+                foreach (var lift in Lift) if (name.StartsWith(lift.name, StringComparison.Ordinal)) { light.intensity *= lift.power; light.range *= lift.range; }
+                bool fixture = name.IndexOf("lantern", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("lamp", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("pendant", StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.StartsWith("Chandelier", StringComparison.Ordinal) || name.IndexOf("marker", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!fixture || name.StartsWith("Tree ", StringComparison.Ordinal) || light.type != LightType.Point) continue;
+                var tint = Color.Lerp(light.color, Color.white, .25f); tint.a = 1;
+                found.Add(new Lamp { Parent = light.transform, Local = Vector3.zero, Tint = tint, Size = name.StartsWith("Chandelier", StringComparison.Ordinal) ? .38f : .5f, Seed = found.Count * .77f, Kind = Kind.Lantern });
+            }
+            if (!hasTree) return;
+            // Warm corners for the entrance wing and the station hall, so their walls have a light side and a dark one.
+            Glow("Entrance corner glow west", new Vector3(-5.3f, 1.7f, -9.1f), Hex(0xffa860), 1.35f, 3.6f);
+            Glow("Entrance corner glow east", new Vector3(5.3f, 1.7f, -12.9f), Hex(0xffb070), 1.35f, 3.6f);
+            Glow("Station hall glow", new Vector3(0.4f, 2.2f, -36.6f), Hex(0xffb878), 1.5f, 4.4f);
         }
 
         // Group a paint's triangles into separate bulbs: centres that lie within a bulb's length of each other.
@@ -289,6 +317,10 @@ namespace StarlightCabaret
                     case Kind.Tree:
                         at = lamp.Parent.TransformPoint(lamp.Local); light = Programme(t, lamp.Order, lamp.Seed);
                         break;
+                    case Kind.Lantern:
+                        // An oil flame behind glass: steady, with a slow uneven breath.
+                        at = lamp.Parent.position; light = .46f + .07f * Mathf.Sin(t * 1.9f + lamp.Seed * 3) + .04f * Mathf.Sin(t * 5.3f + lamp.Seed * 7);
+                        break;
                     default:
                         at = lamp.Parent.TransformPoint(lamp.Local);
                         // Garlands: a slow wave along the string and each lamp's own small flicker.
@@ -297,10 +329,11 @@ namespace StarlightCabaret
                 }
                 float far = (at - eye).magnitude; if (far > 140f || light <= .01f) { vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = Vector3.zero; continue; }
                 // From across the hall a lamp would be thinner than a pixel of the game's picture: keep it a visible point.
-                if (lamp.Kind != Kind.Ray && lamp.Kind != Kind.Halo) size = Mathf.Max(size, far * (lamp.Kind == Kind.String ? .016f : lamp.Kind == Kind.Tree ? .0125f : .0048f));
+                if (lamp.Kind == Kind.Lantern) size = Mathf.Max(size, far * .011f); else if (lamp.Kind != Kind.Ray && lamp.Kind != Kind.Halo) size = Mathf.Max(size, far * (lamp.Kind == Kind.String ? .016f : lamp.Kind == Kind.Tree ? .0125f : .0048f));
                 size *= .82f + .18f * Mathf.Clamp01(light);
                 // Drawn a little toward the eye so the bulb's own shape does not cut the glow in half.
-                at += (eye - at) * Mathf.Min(.5f, .07f / Mathf.Max(.2f, far)); at -= home;
+                // A lantern's flame sits inside its glass: its glow is drawn in front of the housing.
+                at += (eye - at) * Mathf.Min(.5f, (lamp.Kind == Kind.Lantern ? .34f : .07f) / Mathf.Max(.2f, far)); at -= home;
                 Vector3 a = across * size, b = along * size * length;
                 vertices[v] = at - a - b; vertices[v + 1] = at + a - b; vertices[v + 2] = at + a + b; vertices[v + 3] = at - a + b;
                 var tint = lamp.Tint; float alpha = Mathf.Clamp01(light) * (lamp.Kind == Kind.String || lamp.Kind == Kind.Tree ? .78f : 1f);
