@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="208" viewBox="0 0 116 104">
+  <title>Christmas parcel wagon in profile</title>
+
+  <!-- The parcels have only a front outline, a ribbon and a bow. -->
+  <g fill="none" stroke-linejoin="round" stroke-width="3">
+    <path stroke="#d6d6d6" d="M24 41c-7 0-13-3-12-7 2-5 10-2 12 7Zm0 0c0-7 7-13 11-10 4 4-4 9-11 10Z"/>
+    <path stroke="#eee" d="M55 29c-8-1-16-6-14-11 3-6 12 1 14 11Zm0 0c1-9 11-17 15-12 4 5-6 11-15 12Z"/>
+    <path stroke="#bdbdbd" d="M86 44c-6 0-12-4-11-7 2-4 9-1 11 7Zm0 0c1-7 7-12 11-9 3 4-5 9-11 9Z"/>
+  </g>
+  <path fill="#ccc" d="M10 40h28v20H10Z"/>
+  <path fill="#eee" d="M39 28h33v32H39Z"/>
+  <path fill="#b5b5b5" d="M73 43h30v17H73Z"/>
+  <path fill="#242424" d="M22 40h4v20h-4ZM10 45h28v3H10ZM53 28h5v32h-5ZM39 35h33v3H39ZM84 43h4v17h-4Z"/>
+
+  <!-- The leaf springs link each axlebox to two hangers on the wagon frame. -->
+  <defs>
+    <g id="wagon-spring">
+      <path fill="#535353" d="M-12 75H-8V80H-12ZM8 75H12V80H8Z"/>
+      <path fill="#aaa" d="M-12 78H-8Q0 85 8 78H12V80Q0 90 -12 80Z"/>
+      <path fill="#626262" d="M-4 82H4V89L2 91H-2L-4 89Z"/>
+      <circle cy="88" r="2" fill="#bebebe"/>
+    </g>
+  </defs>
+  <path fill="#777" d="M0 72H12V71H104V72H111V71H115V76H103V77H11V76H0Z"/>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#wagon-spring" transform="translate(23)"/>
+    <use xlink:href="#wagon-spring" transform="translate(90)"/>
+  </g>
+  <path fill="#dfdfdf" d="M4 54h105v4h-2v15H8V58H4Z"/>
+  <path fill="#555" d="M13 62h26v3H13Zm31 0h27v3H44Zm32 0h26v3H76Z"/>
+</svg>
