@@ -29,16 +29,16 @@ namespace StarlightCabaret
             {"gear_1",("САМАЯ МАЛАЯ",new Color(.9f,.75f,.4f))},{"gear_2",("МАЛАЯ",new Color(.9f,.75f,.4f))},{"gear_3",("БОЛЬШАЯ",new Color(.9f,.75f,.4f))},{"gear_4",("САМАЯ БОЛЬШАЯ",new Color(.9f,.75f,.4f))},
         };
         internal static QuestRooms Instance;
-        View[] views=Array.Empty<View>();JObject built;TMP_FontAsset font;Material tileSafe,tilePlain,beamMaterial;
+        View[] views=Array.Empty<View>();JObject built;Transform holder;TMP_FontAsset font;Material tileSafe,tilePlain,beamMaterial;
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         int minutes=-1,results=-1;ulong struck;string banner;float bannerUntil;Color bannerColor=Color.white;
         void Awake(){Instance=this;}
         void OnDestroy(){if(Instance==this)Instance=null;Clear();}
-        void Clear(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();foreach(Transform child in transform)Destroy(child.gameObject);views=Array.Empty<View>();built=null;minutes=results=-1;struck=0;}
+        void Clear(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();if(holder)Destroy(holder.gameObject);holder=null;views=Array.Empty<View>();built=null;minutes=results=-1;struck=0;}
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         Label Text(string name,Vector3 position,Vector3 normal,Vector2 size,float max,Color color)
         {
-            var go=new GameObject(name);go.transform.SetParent(transform,true);go.transform.position=position+normal*.03f;go.transform.rotation=Quaternion.LookRotation(-normal,Vector3.up);
+            var go=new GameObject(name);go.transform.SetParent(holder,true);go.transform.position=position+normal*.03f;go.transform.rotation=Quaternion.LookRotation(-normal,Vector3.up);
             var text=go.AddComponent<TextMeshPro>();if(font)text.font=font;text.rectTransform.sizeDelta=size;text.alignment=TextAlignmentOptions.Center;text.enableAutoSizing=true;text.fontSizeMin=.4f;text.fontSizeMax=max;
             text.color=color;text.richText=true;text.textWrappingMode=TextWrappingModes.Normal;text.overflowMode=TextOverflowModes.Truncate;text.text="";
             return new Label{Text=text};
@@ -47,6 +47,8 @@ namespace StarlightCabaret
         void Build(JObject defs)
         {
             Clear();built=defs;
+            // Everything this component shows lives under its own node: the component itself sits on the venue root.
+            holder=new GameObject("Quest rooms").transform;holder.SetParent(transform,false);
             font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);
             var lit=Shader.Find("Sprites/Default");
             tileSafe=new Material(lit){color=new Color(.25f,1f,.45f,.5f)};tilePlain=new Material(lit){color=new Color(1f,.9f,.7f,.05f)};beamMaterial=new Material(lit){color=new Color(1f,.92f,.6f,.9f)};owned.Add(tileSafe);owned.Add(tilePlain);owned.Add(beamMaterial);
@@ -66,14 +68,14 @@ namespace StarlightCabaret
                     case "memory":view.Points=puzzle["drawers"].Select(V).ToArray();view.Marks=view.Points.Select(p=>Mark(p-Vector3.forward*.06f,.42f)).ToArray();foreach(var m in view.Marks){m.Text.transform.rotation=Quaternion.LookRotation(Vector3.forward,Vector3.up);}break;
                     case "mirrors":
                         view.Points=puzzle["mirrors"].Select(V).ToArray();view.Marks=view.Points.Select(p=>Mark(p+Vector3.up*.95f,.35f)).ToArray();
-                        var beam=new GameObject("Quest beam").AddComponent<LineRenderer>();beam.transform.SetParent(transform,false);beam.useWorldSpace=true;beam.startWidth=beam.endWidth=.045f;beam.sharedMaterial=beamMaterial;beam.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;beam.positionCount=0;view.Beam=beam;break;
+                        var beam=new GameObject("Quest beam").AddComponent<LineRenderer>();beam.transform.SetParent(holder,false);beam.useWorldSpace=true;beam.startWidth=beam.endWidth=.045f;beam.sharedMaterial=beamMaterial;beam.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;beam.positionCount=0;view.Beam=beam;break;
                     case "sort":
                         view.Marks=puzzle["bins"].Select(z=>{var lo=V(z["min"]);var hi=V(z["max"]);return Mark(new Vector3((lo.x+hi.x)/2,1.75f,hi.z+.25f),.34f);}).ToArray();break;
                     case "floor":
                         int cols=(int)puzzle["cols"],rows=(int)puzzle["rows"];float tile=(float)puzzle["tile"];var origin=V(puzzle["origin"]);var tiles=new List<Renderer>();
                         for(int r=0;r<rows;r++)for(int c=0;c<cols;c++)
                         {
-                            var quad=GameObject.CreatePrimitive(PrimitiveType.Quad);Destroy(quad.GetComponent<Collider>());quad.name="Quest tile";quad.transform.SetParent(transform,true);
+                            var quad=GameObject.CreatePrimitive(PrimitiveType.Quad);Destroy(quad.GetComponent<Collider>());quad.name="Quest tile";quad.transform.SetParent(holder,true);
                             quad.transform.position=origin+new Vector3((c+.5f)*tile,.012f,(r+.5f)*tile);quad.transform.rotation=Quaternion.Euler(90,0,0);quad.transform.localScale=Vector3.one*(tile-.08f);
                             var renderer=quad.GetComponent<Renderer>();renderer.sharedMaterial=tilePlain;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;tiles.Add(renderer);
                         }
@@ -86,7 +88,7 @@ namespace StarlightCabaret
         // The one button that is not a generated model: big, red and out of reach.
         void Knob(Vector3 at,Vector3 centre)
         {
-            var go=GameObject.CreatePrimitive(PrimitiveType.Cylinder);Destroy(go.GetComponent<Collider>());go.name="Quest high button";go.transform.SetParent(transform,true);go.transform.position=at;
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cylinder);Destroy(go.GetComponent<Collider>());go.name="Quest high button";go.transform.SetParent(holder,true);go.transform.position=at;
             var toward=new Vector3(centre.x,at.y,centre.z)-at;go.transform.rotation=Quaternion.FromToRotation(Vector3.up,toward.sqrMagnitude>.01f?toward.normalized:Vector3.back);go.transform.localScale=new Vector3(.34f,.05f,.34f);
             var mat=new Material(WardrobeModels.LitShader());if(mat.HasProperty("_Color"))mat.SetColor("_Color",new Color(.8f,.08f,.06f));if(mat.HasProperty("_EmissionColor")){mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",new Color(.5f,.03f,.02f));}
             owned.Add(mat);go.GetComponent<Renderer>().sharedMaterial=mat;
@@ -112,6 +114,18 @@ namespace StarlightCabaret
                 case "gather":return "На той стороне: "+(int)state["inside"];
             }
             return "";
+        }
+        // What the mission line may say. The board is a thing in the room, and some rooms are built so
+        // that only part of the team can read it; the HUD is on everyone's screen, so it carries progress only.
+        string Progress(View view,JObject state)
+        {
+            switch(view.Type)
+            {
+                case "wardrobe":return "Костюмы и эмоция — на доске";
+                case "sequence":return "Введено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
+                case "scale":return "На весах "+((float)state["current"]).ToString("0.0")+" кг";
+            }
+            return Status(view,state);
         }
         void Present(View view,JObject run,JObject quest,bool privileged)
         {
@@ -169,7 +183,7 @@ namespace StarlightCabaret
             if(!member)return;
             // The running room in the game's own mission line.
             string hint=(string)run["hint"];
-            SemiFunc.UIFocusText(view.Title+" · "+Clock(Remaining(view,run))+" · "+Status(view,(JObject)run["state"]).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
+            SemiFunc.UIFocusText(view.Title+" · "+Clock(Remaining(view,run))+" · "+Progress(view,(JObject)run["state"]).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
             Press(view);
         }
         // Something within arm's reach that can be pressed: say so in the item prompt and press on the use key.

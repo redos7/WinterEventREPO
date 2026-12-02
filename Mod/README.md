@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.8.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.9.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -194,3 +194,40 @@ The server decides where everything is, so everyone sees the same pile. What
 you hold follows your hand with a short network delay, as for a non-host
 player in the ordinary game. Needs the matching 2.8.0 backend; players on
 older versions do not see the props but can still bump into them.
+
+### 2.9.0 the quest evening
+
+A new wing with twelve puzzle rooms on the Event Server. There is no door to
+it: the host sends a team in and the server brings it back.
+
+**Players.** The host deals everyone into teams. Teams that have not played
+yet wait on the excursion train, which now has five carriages and its own
+music box; a team that comes back from a room rests in the hall. Inside a room
+the board on the wall and the FOCUS line show the task, the time left and the
+hint when it comes. Things you can press show the usual prompt; press with the
+use key. Things you can carry are carried with the normal grab. Every solved
+room moves the clock one minute toward midnight, and at twelve the estate
+plays its finale.
+
+The rooms: Гардеробная (dress as the board says and make one face together),
+Телеграф (the code and the buttons are on different sides of a glass wall),
+Весы (hit an exact weight), Сундук (a chest that needs every hand), Склад
+(build stairs to a button under the ceiling), Сортировка почты and Часовая
+мастерская (put the right things in the right places), Котельная (keep every
+gauge in the green), Скрипучий пол (the safe path is visible only from the
+gallery), Кладовая памяти (find the pairs), Зеркальная галерея (lead a beam
+through mirrors that turn each other) and Мост (lay planks over a gap).
+
+**Host.** Esc → **Квест** opens the control desk: rooms with start, hint and
+skip; teams with deal, rename and send to the hall or the train; players with
+team assignment; reset and an early midnight. Anything that ends something
+asks once more on the same button, and a refused command says why.
+
+**Operator.** Esc → **Камера** lists everyone with the room they are in. «К
+нему» jumps next to a player, into their room if needed; «Следить» keeps the
+camera two metres behind them until released. Landing returns you to where you
+took off.
+
+Needs the matching 2.9.0 backend. Players on older versions are still moved by
+the server but have no wing to see, so everyone should update before the
+evening. The desk and the room texts are in Russian.

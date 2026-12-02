@@ -69,9 +69,13 @@ def lamp(room, position, power=1.0, color=(1.0, 0.78, 0.52), fitting=True):
         place('pendant_lamp', room, [position[0], top, position[2]], 0, height=top - position[1] + 0.22, hang=True)
 
 
+# Rooms built around two roles (reader and presser, guide and walker, more valves than hands).
+MIN_TEAM = {'telegraph': 2, 'floor': 2, 'boiler': 2}
+
+
 def room(id, title, c, size, board, spawns, limit, hint_after, hint, puzzle, room_props=()):
     rooms.append(dict(id=id, title=title, center=c, size=size, board=board, spawns=spawns, limit=limit,
-                      hint_after=hint_after, hint=hint, props=list(room_props), puzzle=puzzle))
+                      hint_after=hint_after, hint=hint, props=list(room_props), puzzle=puzzle, min=MIN_TEAM.get(id, 1)))
 
 
 def row(cx, z, n=4, step=1.5, y=0.9):

@@ -151,7 +151,10 @@ fn only_the_host_runs_the_evening_and_teams_are_dealt() {
     g.host(QuestCommand::Rename { team: 1, name: "Совы".into() }).unwrap();
     let teams = g.snap()["quest"]["teams"].clone();
     assert_eq!(teams.as_array().unwrap().len(), 2);
-    assert_eq!(teams[0], json!({"id":1,"name":"Совы","members":[1,2,3,4],"place":"hall"}));
+    assert_eq!(teams[0], json!({"id":1,"name":"Совы","members":[1,2,3,4],"place":"train"}), "teams that have not played wait on the train");
+    let seats = g.snap()["properties"].clone();
+    let berth = |actor: i64| (0..20).find(|i| seats[format!("StarlightCabaret.loop.seat{i}")] == json!(actor));
+    assert!((1..=8).all(|a| berth(a).is_some_and(|b| b >= 4)), "dealt teams sit in the trailing carriages: {seats}");
     assert_eq!(teams[1]["members"], json!([5, 6, 7, 8]), "the host is staff, not a player");
     g.host(QuestCommand::Assign { actor: 8, team: 1 }).unwrap();
     assert_eq!(g.snap()["quest"]["teams"][0]["members"], json!([1, 2, 3, 4, 8]));
@@ -161,6 +164,11 @@ fn only_the_host_runs_the_evening_and_teams_are_dealt() {
     assert_eq!(g.host(QuestCommand::Start { team: 1, room: "attic".into() }).unwrap_err(), "unknown_room");
     assert_eq!(g.host(QuestCommand::Assign { actor: 77, team: 1 }).unwrap_err(), "not_joined");
     assert_eq!(g.host(QuestCommand::Deal { size: 0 }).unwrap_err(), "invalid_size");
+    // A room built around two roles does not start for one player.
+    g.host(QuestCommand::Assign { actor: 8, team: 3 }).unwrap();
+    assert_eq!(g.host(QuestCommand::Start { team: 3, room: "telegraph".into() }).unwrap_err(), "team_too_small");
+    assert_eq!(g.def("telegraph")["min"], 2);
+    assert_eq!(g.def("wardrobe")["min"], 1);
 }
 
 #[test]

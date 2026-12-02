@@ -210,6 +210,8 @@ namespace StarlightCabaret
         // The quest evening (see QuestRooms): static room descriptions arrive once as a room property.
         JObject questDefs;string questSource;uint ownWarp;bool ownWarpKnown;
         internal static JObject QuestDefs{get{var self=Instance;if(!Active)return null;var source=self.client.CurrentRoom.CustomProperties["native_quest"] as string;if(source!=self.questSource){self.questSource=source;try{self.questDefs=string.IsNullOrEmpty(source)?null:JObject.Parse(source);}catch(Exception){self.questDefs=null;}}return self.questDefs;}}
+        // The server's last refusal (event 181), for an interface that has to say why nothing happened.
+        internal static string LastError;internal static float LastErrorAt=-100;
         internal static JObject Quest=>Active?Instance.state?["quest"] as JObject:null;
         internal static void QuestAction(JObject value){if(Active&&QuestDefs!=null)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
@@ -325,7 +327,7 @@ namespace StarlightCabaret
             if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
             if(data.Code==188){if(active&&data.CustomData is byte[] props)NativeProps.Observe(props,epoch);return;}
             if(!(data.CustomData is string text)||text.Length>65536)return;
-            if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];}catch{}return;}
+            if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];LastError=status;LastErrorAt=Time.unscaledTime;}catch{}return;}
             if(data.Code==186&&active&&prediction.StockMotor){
                 try{var packet=JObject.Parse(text);ulong tick=(ulong)packet["tick"];var own=packet["player"];
                     if((ulong)packet["epoch"]!=epoch||tick<=lastMotorTick||(int)own["actor"]!=client.LocalPlayer.ActorNumber)return;
