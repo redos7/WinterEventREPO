@@ -193,6 +193,8 @@ namespace StarlightCabaret
         }
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         internal static Transform FindGuest(int actor)=>Active&&Instance.guests.TryGetValue(actor,out var guest)&&guest&&guest.Valid?guest.transform:null;
+        internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
+        internal static void Drink(string action,int drink){if(Drinks?.Count==30)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"drink",drink}}}});}
         internal static void Costume(int preset){if(Active)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","costume"},{"preset",preset}}}});}
         internal static bool SupportsExpressions=>Active&&Instance.state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==Client.LocalPlayer.ActorNumber)?["expressions"] is JArray;
         internal static void Expressions(byte[] weights){if(SupportsExpressions)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","expression"},{"weights",new JArray(weights.Select(x=>(int)x))}}}});}

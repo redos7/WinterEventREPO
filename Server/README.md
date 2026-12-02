@@ -88,3 +88,7 @@ world revision for existing reliable snapshots; repeated values are no-ops.
 New players start neutral; old client snapshots remain compatible. Clients
 only send the action when canonical own state contains `expressions`.
 State is transient membership/presentation, not persisted world progression.
+
+### Native table drinks
+
+Snapshots expose `drinks[30]` when the map contains the thirty original Place anchors. Each entry has owner (0 at the table), sips (0–3), canonical sip_tick and per-hold serial. Actions `drink_take`, `drink_sip`, `drink_return` take an integer `drink` index, never an actor ID. The transport inserts the authenticated actor. Pickup/return require 2.8m reach; pickup is exclusive and a player may hold only one drink. Sips are limited to one per two seconds. Return/refill and disconnect restore the original setting. These transient social props are not generic campaign item physics and do not modify SavedRoom. Older clients ignore the added snapshot field.

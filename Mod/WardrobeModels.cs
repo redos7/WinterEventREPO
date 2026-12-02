@@ -26,7 +26,7 @@ namespace StarlightCabaret
             }
         }
 
-        static Shader LitShader()
+        internal static Shader LitShader()
         {
             var shader = Shader.Find(GraphicsSettings.currentRenderPipeline ? "Universal Render Pipeline/Lit" : "Standard");
             if (shader && shader.isSupported) return shader;
