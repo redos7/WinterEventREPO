@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="20" viewBox="0 0 768 20">
+  <title>Platform rail in side elevation</title>
+  <defs>
+    <pattern id="sleepers" width="36" height="20" patternUnits="userSpaceOnUse">
+      <rect x="6" y="6" width="15" height="7" fill="#424242"/>
+    </pattern>
+  </defs>
+  <rect width="768" height="20" fill="url(#sleepers)"/>
+  <rect y="2" width="768" height="4" fill="#777"/>
+</svg>
