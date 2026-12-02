@@ -18,9 +18,22 @@ namespace StarlightCabaret
         // the host seats waiting quest teams in the rest. Player-hosted visits keep the single carriage.
         const int Cars=5;const float CarSpacing=4.9f;
         readonly Rigidbody[] trailing=new Rigidbody[Cars-1];
+        readonly GameObject firstCar;readonly Transform venue;
         readonly Transform music;
         static int Slots=>NativeCabaretClient.Active?Cars*4:Berths.Length;
         float CarPosition(int car)=>track.Wrap(progress-Wheelbase-car*CarSpacing);
+        // The trailing carriages are copies of the first, made once it is fully dressed
+        // (TrainVisuals hangs its lantern, fairy lights and wheels on it), so each copy has them too.
+        internal Transform[] Couple()
+        {
+            var made=new Transform[trailing.Length];
+            for(int i=0;i<trailing.Length;i++)
+            {
+                var copy=UnityEngine.Object.Instantiate(firstCar,venue,false);copy.name="Guided passenger carriage "+(i+2);copy.transform.localPosition=track.At(-Wheelbase-(i+1)*CarSpacing);
+                trailing[i]=copy.GetComponent<Rigidbody>();copy.SetActive(false);made[i]=copy.transform;
+            }
+            return made;
+        }
         Rigidbody CarBody(int car)=>car==0?coachBody:trailing[car-1];
         readonly ScenicTrack track;
         readonly Rigidbody coachBody;
@@ -94,11 +107,7 @@ namespace StarlightCabaret
             AddBox(coach,0,.94f,0,1.62f,.30f,4.42f);
             foreach(float side in new[]{-.59f,.59f})AddBox(coach,side,1.23f,0,.36f,.29f,3.64f);
             foreach(float end in new[]{-2.14f,2.14f})AddBox(coach,0,1.25f,end,1.62f,.42f,.095f);
-            for(int i=0;i<trailing.Length;i++)
-            {
-                var copy=UnityEngine.Object.Instantiate(coach,root,false);copy.name="Guided passenger carriage "+(i+2);copy.transform.localPosition=track.At(-Wheelbase-(i+1)*CarSpacing);
-                trailing[i]=copy.GetComponent<Rigidbody>();copy.SetActive(false);
-            }
+            firstCar=coach;venue=root;
             // One music box for the whole train, carried in the middle of it.
             var box=new GameObject("Carriage music");box.transform.SetParent(root,false);box.AddComponent<TrainMusic>();music=box.transform;
             AddBox(go,0,.45f,2.85f,.16f,.19f,.65f);
@@ -205,6 +214,7 @@ namespace StarlightCabaret
             coachBody.MoveRotation(track.Frame(CoachPosition));
             for(int i=0;i<trailing.Length;i++)
             {
+                if(!trailing[i])continue;
                 bool shown=NativeCabaretClient.Active;if(trailing[i].gameObject.activeSelf!=shown)trailing[i].gameObject.SetActive(shown);
                 if(!shown)continue;float at=CarPosition(i+1);
                 trailing[i].MovePosition(origin+track.At(at));trailing[i].MoveRotation(track.Frame(at));

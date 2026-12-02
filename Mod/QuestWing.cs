@@ -26,7 +26,8 @@ namespace StarlightCabaret
         void Awake(){Instance=this;}
         void OnDestroy(){if(Instance==this)Instance=null;foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
         static bool Has(string resource)=>typeof(QuestWing).Assembly.GetManifestResourceInfo(resource)!=null;
-        internal void Build()
+        // Start, not construction: the venue root is assembled inactive, and a coroutine needs it live.
+        void Start()
         {
             if(!Has("QuestWing.glb")||!Has("QuestWing.json")){Debug.LogWarning("[Native Cabaret] Quest wing assets are not in this build");return;}
             StartCoroutine(Load());
@@ -85,7 +86,17 @@ namespace StarlightCabaret
             var doc=source.Document;var def=index>=0?doc["materials"][index]:null;string name=(string)def?["name"]??"Wing";
             bool baked=name.StartsWith("Baked.",StringComparison.Ordinal),glass=name=="Glass";
             Material mat;
-            if(baked)mat=new Material(Shader.Find("Unlit/Texture"));
+            // The game ships no unlit texture shader. A baked shell is the lit shader glowing with its
+            // own picture: emission carries the baked light, and a dim copy as albedo lets a torch
+            // or a room lamp still brighten the wall it points at.
+            if(baked)
+            {
+                mat=new Material(WardrobeModels.LitShader());
+                if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",0);if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",0);if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",0);
+                if(mat.HasProperty("_SpecularHighlights")){mat.SetFloat("_SpecularHighlights",0);mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");}
+                if(mat.HasProperty("_GlossyReflections")){mat.SetFloat("_GlossyReflections",0);mat.EnableKeyword("_GLOSSYREFLECTIONS_OFF");}
+                if(mat.HasProperty("_EnvironmentReflections")){mat.SetFloat("_EnvironmentReflections",0);mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");}
+            }
             else if(glass){mat=new Material(Shader.Find("Sprites/Default"));mat.color=new Color(.62f,.82f,.9f,.13f);}
             else{mat=new Material(WardrobeModels.LitShader()){enableInstancing=true};if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.32f);if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",.32f);if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",.05f);}
             mat.name=name;owned.Add(mat);
@@ -101,7 +112,9 @@ namespace StarlightCabaret
                     tex.Apply(true,true);
                     if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
                 }
-                if(mat.HasProperty("_Color"))mat.SetColor("_Color",Color.white);
+                var albedo=baked?new Color(.45f,.45f,.45f,1):Color.white;
+                if(mat.HasProperty("_Color"))mat.SetColor("_Color",albedo);if(mat.HasProperty("_BaseColor"))mat.SetColor("_BaseColor",albedo);
+                if(baked&&mat.HasProperty("_EmissionMap")){mat.SetTexture("_EmissionMap",tex);mat.SetColor("_EmissionColor",Color.white);mat.EnableKeyword("_EMISSION");mat.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;}
             }
             else if(!glass&&def?["pbrMetallicRoughness"]?["baseColorFactor"] is JArray f&&mat.HasProperty("_Color"))mat.SetColor("_Color",new Color((float)f[0],(float)f[1],(float)f[2],1));
             return mat;

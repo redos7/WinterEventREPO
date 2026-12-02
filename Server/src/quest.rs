@@ -70,6 +70,9 @@ pub enum PuzzleDef {
     /// `fall_below` is put back where it started.
     Gather { goal: Zone, fall_below: f32 },
 }
+fn one() -> usize {
+    1
+}
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct QuestRoomDef {
@@ -81,6 +84,10 @@ pub struct QuestRoomDef {
     pub size: [f32; 3],
     pub board: [f32; 4],
     pub spawns: Vec<[f32; 3]>,
+    /// Fewest players the puzzle can be solved with (two roles, or more
+    /// stations than one pair of hands); the most is the number of spawns.
+    #[serde(default = "one")]
+    pub min: usize,
     /// Seconds before the room ends unsolved, and before the hint appears.
     pub limit: u32,
     pub hint_after: u32,
@@ -127,6 +134,7 @@ impl QuestDef {
                     && inside(&r.center)
                     && r.spawns.len() >= 4
                     && r.spawns.len() <= 8
+                    && (1..=r.spawns.len()).contains(&r.min)
                     && r.spawns.iter().all(inside)
                     && (30..=3600).contains(&r.limit)
                     && r.hint_after <= r.limit
@@ -349,6 +357,20 @@ impl Room {
                 for (i, who) in guests.into_iter().enumerate() {
                     self.quest.teams.insert(who, (i / size as usize) as u8 + 1);
                 }
+                // Teams that have not played yet wait on the train; the hall is for those back
+                // from a room. A team that does not fit as a whole stays where it is.
+                for team in 1..=MAX_TEAMS as u8 {
+                    let members = self.quest.members(team);
+                    let room = self.activities.berths.iter().filter(|b| **b == 0 || members.contains(b)).count();
+                    if members.is_empty() || room < members.len() {
+                        continue;
+                    }
+                    for who in members {
+                        if !self.activities.berths.contains(&who) {
+                            let _ = self.quest_to_train(who);
+                        }
+                    }
+                }
             }
             QuestCommand::Rename { team, name } => {
                 if !team_ok(team) || name.chars().count() > 24 || name.chars().any(char::is_control) {
@@ -391,6 +413,9 @@ impl Room {
                 }
                 if members.len() > def.spawns.len() {
                     return Err("team_too_large".into());
+                }
+                if members.len() < def.min {
+                    return Err("team_too_small".into());
                 }
                 if self.quest.runs[index].is_some() {
                     return Err("room_busy".into());
@@ -847,7 +872,7 @@ impl Room {
             "goal": QUEST_GOAL,
             "bounds": [quest.bounds[0] + origin.x, quest.bounds[1] + origin.z, quest.bounds[2] + origin.x, quest.bounds[3] + origin.z],
             "rooms": quest.rooms.iter().map(|r| json!({
-                "id": r.id, "title": r.title, "limit": r.limit, "props": r.props,
+                "id": r.id, "title": r.title, "limit": r.limit, "props": r.props, "min": r.min, "max": r.spawns.len(),
                 "center": point(&r.center), "size": r.size, "board": [round(r.board[0] + origin.x, 1e3), round(r.board[1] + origin.y, 1e3), round(r.board[2] + origin.z, 1e3), round(r.board[3], 1e2)],
                 "puzzle": match &r.puzzle {
                     PuzzleDef::Wardrobe => json!({"type":"wardrobe"}),
