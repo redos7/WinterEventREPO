@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Carrying wheel with a pierced steel disc</title>
+  <path fill="#686868" fill-rule="evenodd" d="
+    M32 4a28 28 0 1 1 0 56 28 28 0 1 1 0-56Z
+    M32 9.5a6.2 6.2 0 1 1 0 12.4 6.2 6.2 0 1 1 0-12.4Z
+    M46.1 34a6.2 6.2 0 1 1 0 12.4 6.2 6.2 0 1 1 0-12.4Z
+    M17.9 34a6.2 6.2 0 1 1 0 12.4 6.2 6.2 0 1 1 0-12.4Z"/>
+  <circle cx="32" cy="32" r="29.25" fill="none" stroke="#d5d5d5" stroke-width="5.5"/>
+  <circle cx="32" cy="32" r="8.2" fill="#bfbfbf"/>
+  <circle cx="32" cy="32" r="3.3" fill="#353535"/>
+</svg>

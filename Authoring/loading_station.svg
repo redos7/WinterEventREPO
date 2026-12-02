@@ -1,0 +1,466 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1126" height="564" viewBox="0 0 1126 564">
+  <title>Winterglass terminal and locomotive shed</title>
+
+  <g id="winterglass-passenger-hall">
+    <defs>
+      <linearGradient id="wg276-brick" x2="0" y2="100%">
+        <stop stop-color="#3e3e3e"/><stop offset=".57" stop-color="#676767"/><stop offset="1" stop-color="#575757"/>
+      </linearGradient>
+      <pattern id="wg276-bond" width="30" height="14" patternUnits="userSpaceOnUse">
+        <path fill="none" stroke="#c9c9c9" opacity=".21" stroke-width="1"
+              d="M0 .5H30M0 7.5H30M4 .5V7M19 8V14"/>
+      </pattern>
+      <linearGradient id="wg276-glass" x1="0" y1="0" x2=".45" y2="1">
+        <stop stop-color="#646464"/><stop offset=".35" stop-color="#929292"/><stop offset="1" stop-color="#d1d1d1"/>
+      </linearGradient>
+      <linearGradient id="wg276-canopy" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#a8a8a8"/><stop offset=".65" stop-color="#d4d4d4"/><stop offset="1" stop-color="#9b9b9b"/>
+      </linearGradient>
+
+      <!-- A ticket-hall arch, with individual radial stones and short muntins
+           radiating from the center of its semicircular fanlight. -->
+      <g id="wg276-ticket-arch">
+        <path fill="#434343" d="M-33 86V34a33 33 0 0 1 66 0v52Z"/>
+        <path fill="#d0d0d0" d="M-32 85V33a32 32 0 0 1 64 0v52Z"/>
+        <path fill="#a1a1a1" d="M-31 42h7v3h-7Zm0 26h7v3h-7Zm55-26h7v3h-7Zm0 26h7v3h-7Z"/>
+        <path fill="#303030" d="M-25 81V33a25 25 0 0 1 50 0v48Z"/>
+        <path fill="url(#wg276-glass)" d="M-21 77V34a21 21 0 0 1 42 0v43Z"/>
+        <path fill="#c6c6c6" d="M-19 42h5l-7 14v-9Zm25-4h7L-7 77h-7Z"/>
+        <path fill="#dedede" d="M-17 24q3-7 11-10l1 6q-6 2-10 7Z"/>
+      </g>
+      <g id="wg276-window-frame">
+        <path fill="#4a4a4a" d="M-24 31h48v4h-48Z"/>
+        <g fill="none" stroke="#444" stroke-width="2.6">
+          <path d="M0 32-17 18M0 32V12M0 32l17-14"/>
+        </g>
+        <path fill="#444" d="M-1.5 34h3v45h-3ZM-21 58h42v3h-42Z"/>
+        <g fill="none" stroke="#858585" stroke-width="2">
+          <path d="M-30 24l6 2M-23 10l5 6M23 10l-5 6M30 24l-6 2"/>
+        </g>
+        <path fill="#ececec" stroke="#858585" stroke-width="1" d="M-5 0H5L3 10h-6Z"/>
+        <path fill="#313131" d="M-34 80h68v5h-68z"/>
+        <path fill="#a7a7a7" d="M-35 85h70v5h-70z"/>
+        <path fill="#e1e1e1" d="M-35 84h70v2h-70z"/>
+      </g>
+
+      <g id="wg276-iron-bracket" fill="none">
+        <path stroke="#363636" stroke-width="3.6" stroke-linejoin="round" d="M0 1v24h3Q7 9 26 4V1"/>
+        <path stroke="#4b4b4b" stroke-width="2.3" d="M4 16q9-5 6-10-3-3-5 .5-1 3 2 3m6-4q5 4 9-1"/>
+        <path stroke="#a4a4a4" stroke-linecap="round" stroke-width="1.6" d="M3 22Q8 9 23 5M5 15q7-5 4-9-2-2-3 0m8-1q4 2 6 0"/>
+        <path stroke="#c1c1c1" stroke-width="1.2" d="M1 3v13"/>
+      </g>
+      <g id="wg276-lamp">
+        <path fill="#313131" d="M-1.4 0h2.8v12l6 3v3H-7.4v-3l6-3Z"/>
+        <path fill="#f2f2f2" stroke="#3a3a3a" stroke-width="2.3" d="M-6.5 18h13L4 30H-4Z"/>
+        <path fill="none" stroke="#8a8a8a" stroke-width="1.3" d="M0 18v11"/>
+        <path fill="#363636" d="M-5 30H5l-3 3h-1v3h-2v-3Z"/>
+      </g>
+      <g id="wg276-swag">
+        <path fill="none" stroke="#393939" stroke-linecap="round" stroke-width="4.6" d="M0 0Q21 13 43 0"/>
+        <path fill="#444" d="m4 1 5 .5 3 5-7-3Zm10 4 5-1 4 5-7-2Zm10 1 7-3-3 5-5 1Zm10-2 6-4-2 5-6 2Z"/>
+        <g fill="#f4f4f4"><circle cx="12" cy="5" r="1.7"/><circle cx="31" cy="5" r="1.7"/></g>
+      </g>
+    </defs>
+
+    <!-- The tall, dark brick arcade sits on a common masonry plinth. -->
+    <path fill="url(#wg276-brick)" d="M499 278H920V452H499Z"/>
+    <path fill="url(#wg276-bond)" d="M499 278H920V423H499Z"/>
+    <path fill="#555" d="M514 390H920v6H514Z"/>
+    <path fill="#a5a5a5" d="M514 396H920v29H514Z"/>
+    <path fill="#d3d3d3" d="M514 396H920v3H514Z"/>
+    <path stroke="#757575" fill="none" stroke-width="2" d="M514 411H920m-384-12v12m35-12v12m36-12v12m37-12v12m36-12v12m38-12v12m38-12v12m36-12v12m38-12v12m40-12v12m37-12v12M553 412v12m37-12v12m37-12v12m37-12v12m36-12v12m37-12v12m37-12v12m37-12v12m38-12v12m38-12v12"/>
+
+    <g transform="translate(553 309) scale(.84 1)">
+      <use xlink:href="#wg276-ticket-arch"/>
+      <use xlink:href="#wg276-window-frame"/>
+    </g>
+    <g transform="translate(622 309) scale(.94 1)">
+      <use xlink:href="#wg276-ticket-arch"/>
+      <!-- The ticket clerk sits behind the left pane, above the speaking slot. -->
+      <path fill="#686868" d="M-21 36H20V76H-21Z"/>
+      <path fill="#888" d="M2 38H18V42H2ZM7 45H18V47H7Z"/>
+      <path fill="#363636" d="M-21 76V69Q-18 62-12 62H-7Q-2 62 3 72V76Z"/>
+      <path fill="#d5d5d5" stroke="#373737" stroke-width="1.5" d="M-18 62V52Q-18 46-12 46H-8Q-3 47-3 52V62Z"/>
+      <path fill="#404040" d="M-20 47Q-12 41-2 46L-4 50H-19Z"/>
+      <path fill="#272727" d="M-13 52H-10V56H-13ZM-7.5 52H-4.5V56H-7.5Z"/>
+      <path fill="#aaa" d="M-16 65 -11 69 -8 64 -9 72Z"/>
+      <path fill="#aaa" d="m4 74 8-6 8 1-6 6Z"/>
+      <use xlink:href="#wg276-window-frame"/>
+    </g>
+    <g transform="translate(783 309) scale(.94 1)">
+      <use xlink:href="#wg276-ticket-arch"/>
+      <path stroke="#606060" stroke-width="1.7" d="M11 34V44"/>
+      <path fill="#5c5c5c" d="m6 48 3-6h4l5 6Z"/>
+      <path fill="#efefef" d="M6 48H18Q17 53 12 53Q8 53 6 48Z"/>
+      <use xlink:href="#wg276-window-frame"/>
+    </g>
+    <g transform="translate(857 309) scale(1.06 1)">
+      <use xlink:href="#wg276-ticket-arch"/>
+      <!-- Strapped parcels waiting for the mail train. -->
+      <path fill="#737373" d="M-21 61H-1V76H-21ZM2 62H20V76H2Z"/>
+      <path fill="#aaa" stroke="#555" stroke-width="1.3" d="M5 53H18V62H5Z"/>
+      <path fill="#bfbfbf" d="M-14 61H-11V76H-14ZM10 62H13V76H10Z"/>
+      <path stroke="#646464" stroke-width="1.8" d="M12 53V62M5 56H18"/>
+      <use xlink:href="#wg276-window-frame"/>
+    </g>
+
+    <!-- The clerk's counter, a parcel scale, and the cutout in the service glass. -->
+    <path fill="#535353" d="M535 385v-4h5l1-5h6l2 5h6v4Zm68 0v-2h6l2-5h7v-4h7v5h6v4h10v2Z"/>
+    <path fill="#393939" d="M540 373h12l-3 3h-7Z"/>
+    <path stroke="#5c5c5c" fill="none" stroke-width="2" d="M617 377v-7a5 5 0 0 1 10 0v7"/>
+    <path fill="#242424" d="M522 386h63v6h-63Zm66 0h68v6h-68Z"/>
+    <path fill="#dbdbdb" d="M521 385h65v2h-65Zm66 0h70v2h-70Z"/>
+
+    <!-- The central entrance has a wider stone arch, a glazed transom and
+         two paneled doors flanking the axis of the clock tower. -->
+    <path fill="#353535" d="M657 424v-76a46 46 0 1 1 92 0v76Z"/>
+    <path fill="#d4d4d4" d="M660 422v-73a43 43 0 1 1 86 0v73Z"/>
+    <path fill="#525252" d="M667 422v-72a36 36 0 1 1 72 0v72Z"/>
+    <path fill="url(#wg276-glass)" d="M672 348a31 31 0 0 1 62 0Z"/>
+    <path fill="#d8d8d8" d="M674 343q5-15 19-20l2 6q-9 1-16 14Z"/>
+    <g stroke="#454545" fill="none" stroke-width="3">
+      <path d="M703 349 679 331M703 349v-30m0 30 24-18"/>
+    </g>
+    <path fill="#a5a5a5" d="M671 354h30v69h-30Zm34 0h30v69h-30Z"/>
+    <path fill="#333" d="M674 357h24v38h-24Zm34 0h24v38h-24Z"/>
+    <path fill="url(#wg276-glass)" d="M677 360h18v32h-18Zm34 0h18v32h-18Z"/>
+    <path fill="#e2e2e2" d="M677 382l12-22h6v3l-15 29h-3Zm34 1 12-23h6v3l-15 29h-3Z"/>
+    <path stroke="#545454" fill="none" stroke-width="2" d="M676 402h22v16h-22Zm31 0h23v16h-23Z"/>
+    <path fill="#323232" d="M696 394h3v12h-3Zm11 0h3v12h-3Z"/>
+    <path fill="#aaa" stroke="#686868" stroke-width="1" d="M696 303h14l-3 12h-8Z"/>
+    <path stroke="#777" stroke-width="2.2" d="m670 320 6 5m-13 10 7 3m65-18-6 5m13 10-7 3"/>
+    <path fill="#ececec" d="M655 420h96v4h-96Z"/>
+
+    <!-- The low pitched glass canopy projects under the center tower. -->
+    <path fill="#454545" d="M515 296 529 281H896L914 297v10H515Z"/>
+    <path fill="url(#wg276-canopy)" d="m521 296 10-12h363l13 12Z"/>
+    <g stroke="#777" fill="none" stroke-width="2">
+      <path d="m553 284-8 12m37-12-7 12m38-12-6 12m37-12-4 12m37-12-2 12m36-12v12m36-12 2 12m34-12 3 12m33-12 5 12m32-12 7 12m30-12 8 12"/>
+    </g>
+    <path fill="#eee" d="M528 281H897l4 4h-42l-6 2-18-2h-74l-7 2-10-2h-92l-7 2-12-2h-75l-5 2-13-2h-15Z"/>
+    <path fill="#292929" d="M514 297h400v7H514Z"/>
+    <path fill="#bdbdbd" d="M516 297h397v2H516Z"/>
+    <!-- Openwork brackets land on the masonry piers rather than the glass. -->
+    <use xlink:href="#wg276-iron-bracket" transform="translate(519 303)"/>
+    <use xlink:href="#wg276-iron-bracket" transform="translate(657 303) scale(-1 1)"/>
+    <use xlink:href="#wg276-iron-bracket" transform="translate(749 303)"/>
+    <use xlink:href="#wg276-iron-bracket" transform="translate(908 303) scale(-1 1)"/>
+    <use xlink:href="#wg276-lamp" x="585" y="301"/>
+    <use xlink:href="#wg276-lamp" x="819" y="301"/>
+    <use xlink:href="#wg276-swag" transform="translate(527 302) scale(1.23 1)"/>
+    <use xlink:href="#wg276-swag" transform="translate(593 302) scale(1.24 1)"/>
+    <use xlink:href="#wg276-swag" transform="translate(758 302) scale(1.22 1)"/>
+    <use xlink:href="#wg276-swag" transform="translate(832 302) scale(1.55 1)"/>
+
+    <!-- Free-standing stone pier at the front of the passenger-hall wall. -->
+    <path fill="#c9c9c9" d="M499 278h16v174h-16Z"/>
+    <path fill="#888" d="M512 278h4v174h-4Z"/>
+    <path fill="#595959" d="M499 295h3v157h-3Z"/>
+    <path fill="#a2a2a2" d="M501 349h14v3h-14Zm0 40h14v3h-14Z"/>
+    <path fill="#ddd" d="M499 286h19v12h-19Z"/>
+    <path fill="#757575" d="M499 295h19v3h-19Z"/>
+    <path fill="#b1b1b1" d="M499 428h18v24h-18Z"/>
+
+    <!-- Snow at the platform nosing and staggered joints in its stone face. -->
+    <path fill="#7d7d7d" d="M515 424h405v28H515Z"/>
+    <path fill="#ededed" d="M515 424h405v7h-29l-4 2-7-2h-97l-4 3-7-3H624l-4 2-8-2h-97Z"/>
+    <path fill="#505050" d="M515 432h405v4H515Z"/>
+    <path fill="none" stroke="#565656" stroke-width="2" d="M516 447h404M546 436v11m56-11v11m55-11v11m56-11v11m54-11v11m56-11v11m55-11v11M574 448v4m55-4v4m56-4v4m55-4v4m55-4v4m56-4v4m53-4v4"/>
+
+    <!-- Timber bench and a porter's hand trolley with one strapped mail trunk. -->
+    <g fill="#333">
+      <path d="M753 399h57v4h-57Zm0 7h57v3h-57Zm-4 6h64v4h-64Z"/>
+      <path d="M756 400h3v14h-3Zm47 0h3v14h-3Zm-48 15h5l-3 9h-5Zm47 0h5l4 9h-5Z"/>
+    </g>
+    <path fill="#363636" d="M832 389h7l7 22h41v4h-45l-7-22h-3Z"/>
+    <path fill="#6a6a6a" stroke="#383838" stroke-width="2" d="M847 392q0-4 4-4h24q5 0 5 4v18h-33Z"/>
+    <path fill="#b3b3b3" d="M849 392h29v3h-29Zm4-3h3v19h-3Zm18 0h3v19h-3Z"/>
+    <path fill="none" stroke="#363636" stroke-width="2.4" d="M858 389v-4q0-3 3-3h3q3 0 3 3v4"/>
+    <g fill="#353535">
+      <circle cx="846" cy="419" r="5.5"/><circle cx="880" cy="419" r="5.5"/>
+    </g>
+    <g fill="#adadad">
+      <circle cx="846" cy="419" r="2"/><circle cx="880" cy="419" r="2"/>
+    </g>
+  </g>
+
+  <g id="locomotive-shed-roofs" stroke-linejoin="round">
+    <defs>
+      <linearGradient id="station-slate" x2="0" y2="100%">
+        <stop stop-color="#313131"/><stop offset=".30" stop-color="#515151"/><stop offset=".75" stop-color="#686868"/><stop offset="1" stop-color="#434343"/>
+      </linearGradient>
+      <linearGradient id="cupola-metal" x1="0" x2="1" y1="0" y2="0">
+        <stop stop-color="#424242"/><stop offset=".31" stop-color="#bbb"/><stop offset=".50" stop-color="#898989"/><stop offset=".78" stop-color="#545454"/><stop offset="1" stop-color="#303030"/>
+      </linearGradient>
+      <linearGradient id="station-glass" x1="0" x2="1" y1="1" y2="0">
+        <stop stop-color="#989898"/><stop offset=".46" stop-color="#dedede"/><stop offset=".50" stop-color="#b7b7b7"/><stop offset="1" stop-color="#f6f6f6"/>
+      </linearGradient>
+      <pattern id="roof-slates" width="36" height="21" patternUnits="userSpaceOnUse" patternTransform="skewX(21)">
+        <path fill="none" stroke="#414141" stroke-width="1.8" d="M0 1H36M0 11.5H36M5 1V11M23 12V21"/>
+      </pattern>
+      <pattern id="brick-bonds" width="21" height="14" patternUnits="userSpaceOnUse">
+        <path fill="none" stroke="#aaa" stroke-width="1.3" d="M0 1H21M0 8H21M4 1V8M14 8V15"/>
+      </pattern>
+      <g id="pot-stack">
+        <path fill="#4c4c4c" stroke="#292929" stroke-width="2" d="M-12 0H12V56H-12Z"/>
+        <path fill="#8e8e8e" d="M-11 4H7V55H-11Z"/>
+        <path fill="none" stroke="#636363" stroke-width="2" d="M-10 19H7M-10 28H7M-10 37H7M-3 11V19M1 19V27M-4 28V36"/>
+        <path fill="#6b6b6b" stroke="#242424" stroke-width="2" d="M-15 0H15V9H-15Z"/>
+        <path fill="#eaeaea" d="M-16 0Q-10 -4 -4 -2Q4 -5 16 -1V3H-16Z"/>
+        <path fill="#b3b3b3" stroke="#3c3c3c" stroke-width="1.5" d="M-12 -12H-3L-4 0H-11ZM3 -12H12L11 0H4Z"/>
+        <path stroke="#eee" stroke-width="3" d="M-13 -13H-2M2 -13H13"/>
+      </g>
+      <g id="lantern-sash">
+        <path fill="#363636" d="M0 0H39V34H0Z"/>
+        <path fill="url(#station-glass)" d="M3 3H36V30H3Z"/>
+        <path fill="none" stroke="#626262" stroke-width="2.8" d="M19.5 2V31M2 15H37"/>
+        <path fill="#929292" d="M4 24 15 5H18L4 30ZM22 26 32 8H35L23 30H22Z"/>
+        <path fill="#eee" d="M3 4H7V12H3Z"/>
+      </g>
+      <g id="clock-hour">
+        <path fill="#363636" d="M-1.2 -26H1.2V-21.5H-1.2Z"/>
+      </g>
+    </defs>
+
+    <!-- The track and the roof ridge share one horizontal axis. The left verge is seen edge-on. -->
+    <use xlink:href="#pot-stack" transform="translate(515 135)"/>
+    <use xlink:href="#pot-stack" transform="translate(853 162) scale(.81)"/>
+    <path fill="url(#station-slate)" stroke="#212121" stroke-width="2.8" d="M398 166H815L865 279H398Z"/>
+    <path fill="url(#roof-slates)" d="M400 168H813L862 277H400Z"/>
+    <path fill="#eee" stroke="#343434" stroke-width="2" d="M397 164H491L523 162Q537 166 559 164H812L817 171H397Z"/>
+    <path fill="#d4d4d4" d="M461 172H498L502 176 489 176 482 179 472 177 466 178ZM759 171H810L814 177 794 177 789 179 773 177Z"/>
+    <path fill="#999" d="M398 273H866V282H398Z M499 282H866V287H499Z"/>
+    <path fill="#ddd" stroke="#2c2c2c" stroke-width="2" d="M397 274H866V280H397Z"/>
+    <path fill="#4a4a4a" d="M499 282H866V287H499Z"/>
+
+    <!-- The engine hall's raised roof lantern has a continuous bank of glazed iron sashes. -->
+    <path fill="#333" stroke="#202020" stroke-width="2" d="M494 199 506 181H637L652 199V238H506Z"/>
+    <path fill="#898989" d="M496 200 505 190 510 203V233L499 225Z"/>
+    <path fill="#242424" d="M508 200H650V237H508Z"/>
+    <use xlink:href="#lantern-sash" transform="translate(513 201)"/>
+    <use xlink:href="#lantern-sash" transform="translate(557 201)"/>
+    <use xlink:href="#lantern-sash" transform="translate(601 201)"/>
+    <path fill="#999" d="M507 235H650L658 240H511Z"/>
+    <path fill="#4e4e4e" d="M509 240H658V243H510Z"/>
+    <path fill="#f2f2f2" stroke="#3a3a3a" stroke-width="2" d="M490 199 505 179Q529 175 557 179L597 177 636 179 653 197H513L503 190 498 199Z"/>
+    <path fill="#b0b0b0" d="M512 195H651V201H511Z"/>
+
+    <!-- The waiting-room wing has its own hipped roof, dormer and snow-covered stone fascia. -->
+    <path fill="url(#station-slate)" stroke="#262626" stroke-width="2.5" d="M766 277 797 202H884L919 274V284H766Z"/>
+    <path fill="url(#roof-slates)" d="M771 272 800 205H882L916 273Z"/>
+    <path fill="#dadada" stroke="#373737" stroke-width="2" d="M793 204 798 198Q815 195 831 198L856 196 887 200 890 207H801Z"/>
+    <path fill="#757575" d="M881 208 886 208 916 271 911 271Z"/>
+    <path fill="#eee" stroke="#282828" stroke-width="2" d="M765 273H920V280H765Z"/>
+    <path fill="#626262" d="M765 281H920V285H765Z"/>
+    <path fill="#b7b7b7" stroke="#343434" stroke-width="2" d="M813 260V233Q813 216 836 212Q859 216 859 233V260Z"/>
+    <path fill="#f3f3f3" stroke="#414141" stroke-width="2.4" d="M808 235Q813 215 836 207Q859 215 864 235L859 235Q851 219 836 215Q821 220 813 235Z"/>
+    <path fill="#363636" d="M819 255V235Q820 225 836 221Q852 225 853 235V255Z"/>
+    <path fill="url(#station-glass)" d="M822 252V237Q824 230 833 226V252ZM838 226Q848 230 850 237V252H838Z"/>
+    <path fill="none" stroke="#595959" stroke-width="2.2" d="M821 239H851"/>
+    <path fill="#c5c5c5" stroke="#444" stroke-width="1.8" d="M810 256H862L865 261H808Z"/>
+
+    <!-- The cupola is centred on the public entrance and runs all the way down to its cornice. -->
+    <path fill="#bebebe" stroke="#303030" stroke-width="2.5" d="M655 158H751V280H655Z"/>
+    <path fill="#646464" d="M659 164H747V272H659Z"/>
+    <path fill="url(#brick-bonds)" d="M659 164H747V272H659Z"/>
+    <path fill="#d5d5d5" d="M655 159H665V278H655ZM741 159H751V278H741Z"/>
+    <path fill="#aaa" d="M655 180H665V184H655ZM655 205H665V209H655ZM655 230H665V234H655ZM655 255H665V259H655ZM741 180H751V184H741ZM741 205H751V209H741ZM741 230H751V234H741ZM741 255H751V259H741Z"/>
+    <path fill="#373737" stroke="#242424" stroke-width="3" d="M665 224V188Q665 158 703 155Q741 158 741 188V224Z"/>
+    <circle cx="703" cy="192" r="35" fill="#b7b7b7" stroke="#383838" stroke-width="2"/>
+    <circle cx="703" cy="192" r="30" fill="#f4f4f4" stroke="#3d3d3d" stroke-width="2.5"/>
+    <g transform="translate(703 192)">
+      <use xlink:href="#clock-hour"/><use xlink:href="#clock-hour" transform="rotate(30)"/>
+      <use xlink:href="#clock-hour" transform="rotate(60)"/><use xlink:href="#clock-hour" transform="rotate(90)"/>
+      <use xlink:href="#clock-hour" transform="rotate(120)"/><use xlink:href="#clock-hour" transform="rotate(150)"/>
+      <use xlink:href="#clock-hour" transform="rotate(180)"/><use xlink:href="#clock-hour" transform="rotate(210)"/>
+      <use xlink:href="#clock-hour" transform="rotate(240)"/><use xlink:href="#clock-hour" transform="rotate(270)"/>
+      <use xlink:href="#clock-hour" transform="rotate(300)"/><use xlink:href="#clock-hour" transform="rotate(330)"/>
+      <path fill="#242424" d="M-3 1 -17 -12 -18 -16 -13 -14 2 -2ZM-1 -2 13 -15 18 -18 15 -12 2 2Z"/>
+      <circle r="3.5" fill="#333"/>
+    </g>
+    <path fill="#b6b6b6" stroke="#444" stroke-width="2" d="M664 228H742V234H664Z"/>
+    <g fill="#3c3c3c" stroke="#c7c7c7" stroke-width="2">
+      <path d="M671 261V246Q677 235 683 246V261Z"/><path d="M690 261V245Q703 230 716 245V261Z"/><path d="M723 261V246Q729 235 735 246V261Z"/>
+    </g>
+    <path fill="none" stroke="#929292" stroke-width="2" d="M672 249H682M672 254H682M692 248H714M692 254H714M724 249H734M724 254H734"/>
+    <path fill="#e5e5e5" stroke="#333" stroke-width="2" d="M650 268H756L753 276H653Z"/>
+    <path fill="#6a6a6a" d="M654 277H752V283H654Z"/>
+
+    <!-- Snow breaks around the ribs of the bell-shaped copper cap rather than covering it uniformly. -->
+    <path fill="url(#cupola-metal)" stroke="#272727" stroke-width="2.8"
+          d="M646 151Q661 144 664 129Q666 106 687 96L692 87H714L719 96Q740 106 742 129Q744 144 760 151L754 158H652Z"/>
+    <path fill="#eee" stroke="#545454" stroke-width="1.5" d="M654 145Q664 134 666 118Q671 103 688 96L692 87H707Q687 104 683 119L695 112 686 124 674 127 670 138Z"/>
+    <path fill="#a5a5a5" d="M712 96Q728 113 729 129Q731 141 740 148H735Q725 138 724 125Q723 112 712 96Z"/>
+    <path fill="#c8c8c8" d="M699 100Q691 124 689 146H686Q687 122 699 100Z"/>
+    <path fill="#464646" d="M650 149H756L762 152 757 158H648L643 153Z"/>
+    <path fill="#e6e6e6" d="M644 150Q659 150 667 145L687 149 697 147 710 150 723 147 739 151 750 149 762 152 760 154H644Z"/>
+    <path fill="#939393" stroke="#333" stroke-width="2" d="M649 155H757V162H649Z"/>
+    <path fill="#373737" stroke="#191919" stroke-width="1.8" d="M687 91 690 79H716L719 91Z"/>
+    <path fill="#bbb" stroke="#282828" stroke-width="2" d="M693 80V69Q703 57 713 69V80Z"/>
+    <path fill="#444" d="M697 78V70Q699 66 701 66V78ZM705 66Q709 67 710 70V78Z"/>
+    <path fill="#eee" stroke="#333" stroke-width="1.6" d="M689 69 703 59 717 69Z"/>
+    <path fill="none" stroke="#bcbcbc" stroke-width="2.5" d="M703 60V48"/>
+    <circle cx="703" cy="48" r="3" fill="#d6d6d6"/>
+
+    <!-- A single broadside bay cut open below a straight eave. Its spar and
+         the head of the vertical door guide stay in the plane of the wall. -->
+    <path fill="#626262" d="M397 170H401V253H397Z"/>
+    <path fill="#999" d="M397 170H398.5V253H397Z"/>
+    <path fill="#313131" d="M398 252H501V274H398Z"/>
+    <path fill="#888" d="M398 252H501V255H398ZM398 270H501V274H398Z"/>
+    <path fill="#666" d="M399 255H402V270H399ZM431 255H434V270H431ZM464 255H467V270H464ZM495 255H499V270H495Z"/>
+    <!-- Alternating diagonal bars are contained between the two parallel flanges. -->
+    <path fill="none" stroke="#898989" stroke-width="2.6"
+          d="m402 268 14-12 15 12m3 0 14-12 16 12m3 0 14-12 14 12"/>
+    <path fill="#ccc" d="M397 274H502V277H397Z"/>
+    <path fill="#8c8c8c" d="M397 277H502V280H397Z"/>
+    <path fill="#3e3e3e" d="M398 280H502V282H398Z"/>
+    <g fill="#525252">
+      <circle cx="402" cy="278" r="1.2"/><circle cx="433" cy="278" r="1.2"/>
+      <circle cx="466" cy="278" r="1.2"/><circle cx="498" cy="278" r="1.2"/>
+    </g>
+    <!-- Only the fixed gearbox projects under the beam. The lift door is separate. -->
+    <path fill="#535353" stroke="#252525" stroke-width="1.5" d="M425 282H447V290H442V295H431V290H425Z"/>
+    <path fill="#a6a6a6" d="M427 283H445V285H427Z"/>
+    <path fill="#242424" d="M434 289H439V295H434Z"/>
+
+  </g>
+
+  <!-- Enamel station nameboard fixed to the canopy above the ticket-hall doors. -->
+  <g transform="translate(703 292)">
+    <path fill="#323232" stroke="#b9b9b9" stroke-width="2" stroke-linejoin="round"
+          d="M-56 -8H-12L-8 -11H8L12 -8H56L60 -4V9L56 13H-56L-60 9V-4Z"/>
+    <path fill="none" stroke="#858585" stroke-width="1" d="M-53 -5H53L56 -2V7L53 10H-53L-56 7V-2Z"/>
+    <circle cx="-52" cy="2" r="1.4" fill="#ddd"/><circle cx="52" cy="2" r="1.4" fill="#ddd"/>
+    <text x="0" y="6.8" text-anchor="middle" font-family="Georgia, serif" font-weight="bold"
+          font-size="12" letter-spacing="1.1" fill="#f3f3f3">WINTERGLASS</text>
+  </g>
+
+  <g
+   id="winterglass-station-fir" transform="translate(961 202)">
+    <defs>
+      <radialGradient id="we276-fir-glass" cx=".30" cy=".26" r=".77">
+        <stop stop-color="#fff"/><stop offset=".26" stop-color="#c2c2c2"/>
+        <stop offset=".69" stop-color="#898989"/><stop offset="1" stop-color="#535353"/>
+      </radialGradient>
+      <radialGradient id="we276-fir-lamplight">
+        <stop stop-color="#eee" stop-opacity=".38"/><stop offset="1" stop-color="#eee" stop-opacity="0"/>
+      </radialGradient>
+      <g id="we276-fir-ornament">
+        <circle cy="3.5" r="8" fill="url(#we276-fir-lamplight)"/>
+        <path fill="#777" d="M-1.6-2.7h3.2V.1h-3.2Z"/>
+        <path fill="url(#we276-fir-glass)" d="M-1.4-.1C-5.7 1.9-5 6.7-.2 9.2 4.8 6.5 5.1 2.2 1.5-.1Z"/>
+        <path fill="#f3f3f3" d="M-2.3 1.8q-1.5.8-1 2.3l1.1-.8.7-1.7Z"/>
+      </g>
+      <g id="we276-fir-picket">
+        <path fill="#666" d="m0-5 2.2 3.6L1.1.4v16.1h-2.2V.4l-1.1-1.8Z"/>
+        <path fill="#bdbdbd" d="m0-5 1 1.7-2.4 1.2Z"/>
+      </g>
+    </defs>
+
+    <!-- The split trunk shows through below the last skirt of branches. -->
+    <path fill="#303030" d="M-3 31 1 13 3 73 4 135 7 234l-3 4-12-1 3-48Z"/>
+    <path fill="#707070" d="m-2 187 3 18 1 27-3 3-2-2Z"/>
+    <path fill="#393939" d="M-62 244q16-7 30-5 13-6 26-2 18-4 35-1 21-3 36 4l-3 6q-24 4-61 3-37 1-63-3Z"/>
+
+    <!-- Rear sprays: long hanging tips and deep, uneven notches along each flank. -->
+    <path fill="#303030" d="
+      M0 6 Q2 21 11 31 L7 30 14 39 6 36 8 43 Q13 53 22 57 L16 56 22 63 15 61 18 67 9 63
+      Q12 75 28 84 L34 87 25 87 33 97 26 94 30 101 19 95 15 90
+      Q18 104 32 112 L41 117 33 116 43 126 35 124 38 132 26 125 21 120
+      Q26 132 43 142 L51 146 43 145 51 154 43 152 49 162 37 157 29 150
+      Q31 163 51 173 L62 177 53 178 62 185 54 184 60 193 47 189 39 183
+      Q45 195 58 201 L65 204 55 205 61 211 49 209 53 216 37 211 40 217 28 212 22 205
+      L25 213 14 209 9 202 8 212 3 209 0 216 -5 209 -11 215 -10 208 -19 216 -25 217 -23 211
+      -34 217 -33 212 -46 216 -41 209 -54 210 -48 204 -65 207 -59 202 -66 202
+      Q-51 196-43 187 L-39 182 -49 186 -47 181 -60 186 -56 179 -64 181
+      Q-51 173-43 171 -33 165-28 153 L-39 158 -36 151 -50 155 -46 150 -54 151
+      Q-36 140-28 128 L-23 119 -33 126 -30 119 -41 122 -37 116 -43 117
+      Q-29 109-22 95 L-20 90 -30 96 -28 90 -36 92 Q-22 83-15 70 L-13 64 -21 69 -19 63 -25 65
+      Q-14 55-9 43 L-17 48 -14 42 -18 44 Q-9 36-6 29 L-11 33 Q-3 20 0 6Z"/>
+
+    <!-- The near boughs dip under their own weight. Some tips turn back up. -->
+    <g fill="#505050">
+      <path d="M1 27q-4 8-11 13l4-1-5 7q9-4 13-13l3 6 1-6 5 7-3-9-4-6Z"/>
+      <path d="M-1 47q-8 11-18 15l5 1-6 6 10-4-3 7q11-7 15-18 4 8 13 13l-2-6 7 5-5-9q-9-4-14-14Z"/>
+      <path d="M2 71q6 10 16 13l10 6-5 1 6 6-10-3 4 7q-12-5-18-13l1 7-8-7-5 6 1-6-10 9 3-7-10 6 3-6-10 5
+               q4-4 7-8 9-3 18-13Z"/>
+      <path d="M-6 101q-12 14-23 18l-9 5 6-1-6 8 9-3-2 6 13-8-4 9q12-8 18-18l-1 5 9-8 3 9 3-7
+               q6 8 17 13l-3-7 11 6-4-7 8 3-5-7q-18-5-28-20Z"/>
+      <path d="M-10 132q-12 14-28 20l-13 6 8-1-7 8 13-3-3 6 14-7-3 7 10-6 1-5 6-1 7-9-2 7 10-11
+               q6 10 17 17l-2-8 9 7-2-7 11 7-3-7 11 4-5-6 11 2q-12-5-18-12-14-3-27-17Z"/>
+      <path d="M-11 163q-16 15-31 20l-20 6 8 1-6 6 16-4-5 8 14-6-2 6 15-7-4 8q13-6 22-18l1 7 8-11
+               q7 8 14 15l1-8 12 9-3-9 15 9-3-7 13 5-4-7 13 4-4-5 7 1q-12-6-21-14-16-5-28-18Z"/>
+      <path d="M-4 190q-9 11-20 16l-18 8 11-1-4 6 11-4-3 5q10-3 19-12l-3 7 11-9 1 5 5-7q7 8 14 10l-1-5
+               12 7-3-6 12 5-4-6 10 3-5-6q-19-4-38-19Z"/>
+    </g>
+
+    <!-- Piled snow catches individual boughs at different heights on the two sides. -->
+    <g fill="#aeaeae">
+      <path d="M1 18q-1 7-7 14l-3 3 6-2q4-4 5-10Z"/>
+      <path d="M2 33q4 5 9 6l3 4q-9 1-12-6Z"/>
+      <path d="M-2 43q-5 7-12 11l-5 6q5 1 10-2l4-1 6-8Z"/>
+      <path d="M4 54q5 4 14 6l4 6q-5 0-9-2-4 0-7-4Z"/>
+      <path d="M-1 69q-3 6-11 9l-6 5-9 3q5 3 13 0l5-1 5-5 6-3Z"/>
+      <path d="M6 77q6 3 11 4l5 5 8 2q0 4-6 3-7-2-11-5-7 0-10-5Z"/>
+      <path d="M-9 98q-3 7-13 12l-8 2-5 5q8 3 16-2l5-1 4-5 5-2 2-6Z"/>
+      <path d="M3 106q4 2 9 2l6 4 8 1 8 6q-5 3-14-1l-7-3q-8 1-12-6Z"/>
+      <path d="M-9 126q-5 8-11 10l-9 2-7 6-9 3-5 5q10 1 20-5l5-1 9-7 7-1 4-8Z"/>
+      <path d="M7 137q8 1 14 4l9 1 9 7 7 2q-4 4-12 1l-7-3q-6 1-13-4l-8-1Z"/>
+      <path d="M-16 163q-3 7-11 10l-10 2-7 5-7 1-8 5q8 3 17-1l7-1 7-5 6-1q11-6 11-12Z"/>
+      <path d="M8 158q6 6 14 7l8 6q13 2 23 10l9 3q-4 4-14 0l-7-2-9-6-7-1-10-7-8-3Z"/>
+      <path d="M1 190q-5 8-12 10l-8 3-7 6q9 1 16-5l7-1 6-8Z"/>
+      <path d="M17 199q8 4 14 4l10 6q-10 2-18-4l-7-2Z"/>
+    </g>
+    <g fill="#eaeaea">
+      <path d="M0 18q-2 8-7 14 5-2 7-7l2-2ZM4 34q3 3 6 4l2 3-6-2Z"/>
+      <path d="M-2 42q-4 7-12 11l-4 5q6-1 10-4l5-2 3-6ZM7 55q5 3 10 4l4 4q-7-1-12-4Z"/>
+      <path d="M-2 68q-3 5-10 8l-6 5-6 3q7 0 13-4l5-2 6-7Z"/>
+      <path d="M6 76q6 3 11 4l5 5 7 2q-5 1-11-3l-5-2-8-3Z"/>
+      <path d="M-9 97q-4 8-13 11l-8 3-3 4q8-1 13-5l6-1 6-6 3-2Z"/>
+      <path d="M5 104q6 3 10 2l5 5 8 1 5 5q-8-1-13-4l-6-2-10-4Z"/>
+      <path d="M-10 126q-4 7-11 9l-9 2-6 6-10 4-3 3q8-1 15-5l7-2 7-6 6-2 5-5Z"/>
+      <path d="M9 136q8 1 13 4l8 1 8 6 5 2-8-1-8-5-7-1-12-4Z"/>
+      <path d="M-17 163q-4 6-11 8l-9 2-8 6-7 1-5 4q8 0 14-4l7-1 7-5 6-1 6-6Z"/>
+      <path d="M10 158q5 5 13 6l8 6 9 3 9 6 9 4-9-2-12-7-8-2-8-6-10-5Z"/>
+      <path d="M0 188q-4 8-12 11l-8 3-4 5q6-1 13-6l6-1 7-9Z"/>
+    </g>
+    <g fill="none" stroke="#1e1e1e" stroke-width="2.2" stroke-linecap="round">
+      <path d="m-13 70 7-6m19 35 5 5m-37 30 6-6m33 30 8 7m-57 22 8-7m58 20 7 5"/>
+    </g>
+    <g fill="none" stroke="#8e8e8e" stroke-width="1.2" stroke-linecap="round">
+      <path d="M14 58Q9 66-5 72l-10 4M30 96q-11 13-38 22l-17 4M41 144q-16 16-50 24l-27 6"/>
+    </g>
+    <g fill="#e7e7e7">
+      <circle cx="4" cy="67.8" r="1.5"/><circle cx="11" cy="109.5" r="1.45"/>
+      <circle cx="-21" cy="121" r="1.45"/><circle cx="22" cy="157.5" r="1.6"/>
+      <circle cx="-25" cy="171.4" r="1.6"/>
+    </g>
+    <use xlink:href="#we276-fir-ornament" transform="translate(12 61) scale(.77)"/>
+    <use xlink:href="#we276-fir-ornament" transform="translate(-17 91) scale(.94)"/>
+    <use xlink:href="#we276-fir-ornament" transform="translate(24 113)"/>
+    <use xlink:href="#we276-fir-ornament" transform="translate(-30 147)"/>
+    <use xlink:href="#we276-fir-ornament" transform="translate(28 178) scale(1.12)"/>
+    <use xlink:href="#we276-fir-ornament" transform="translate(-9 199) scale(.85)"/>
+
+    <!-- Pressed tin star; one folded face catches the sky. -->
+    <path fill="#b7b7b7" d="m0-13 3.1 7.6 8.2.8-6.2 5.5L7 9-.1 4.6-7.4 9l1.8-8.2-6-5.4 8.3-.8Z"/>
+    <path fill="#f2f2f2" d="M0-13 .1-.9l3-4.5Zm.1 12.1L11.3-4.6 5.1.9ZM.1-.9-7.4 9l1.8-8.2Z"/>
+
+    <!-- A shallow bow of cast iron stands on snow beneath the sweeping lower limbs. -->
+    <path fill="#a5a5a5" d="M-60 240q11-5 24-4 11-3 23-1l12-2 21 2q17-2 31 1l11 3-10 3q-20-1-31 2-20-2-35 0-20 2-41-1Z"/>
+    <path fill="#e4e4e4" d="M-52 239q13-4 24-2l14-2 9 1 10-2 18 2q16-1 28 1l6 2q-15 1-28 0l-19 2-16-1-23 2-14-1Z"/>
+    <g fill="none" stroke="#616161" stroke-linecap="round">
+      <path stroke-width="2.8" d="M-62 227q61 12 123 0M-62 237q62 12 123 0"/>
+      <path stroke-width="1.6" d="M-55 240q4-12 12-9 6 1 6 12m2 .2q7-12 14-10 6 2 6 12m2 0q6-12 13-11 7 1 9 11m2 0q4-12 11-12 7-1 10 10m2-.5q4-12 11-13 6-1 10 9"/>
+    </g>
+    <path fill="none" stroke="#bcbcbc" stroke-width="1.6" stroke-linecap="round"
+          d="M-61 226.4q8 .6 18 2.8m16 2.2 15 1.1m32-.3 13-1.4m13-2 11-2.3"/>
+    <use xlink:href="#we276-fir-picket" transform="translate(-61 226)"/>
+    <use xlink:href="#we276-fir-picket" transform="translate(-36 230)"/>
+    <use xlink:href="#we276-fir-picket" transform="translate(-13 232.5)"/>
+    <use xlink:href="#we276-fir-picket" transform="translate(10 232.5)"/>
+    <use xlink:href="#we276-fir-picket" transform="translate(33 230)"/>
+    <use xlink:href="#we276-fir-picket" transform="translate(60 226)"/>
+  </g>
+</svg>
