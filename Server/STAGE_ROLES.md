@@ -1,0 +1,49 @@
+# Stage roles — 2.7.0
+
+Existing Rust/Rapier authority + Photon/Luxon + Photon Voice are retained.
+No new identity provider, UGS service, video service or extra paid backend.
+The trusted-LAN, same-origin/CSRF-protected admin panel sends a private IPC `role` command for an
+active actor; the public client action allowlist cannot assign a role.
+Assignments belong to the current connection, not a claimed nickname/Steam ID.
+
+- guest: no stage powers.
+- dj: F enters the physically clear booth on the audience's left, F returns.
+  PA eligibility also checks current distance to the booth.
+- operator: F toggles visual invisibility, Q toggles authoritative bounded
+  collision-free flight; Space/Ctrl ascends/descends. Turning flight off returns
+  to the saved safe position (or a clear arrival). R acquires/releases a single
+  shared projector. Removing role/disconnect releases it.
+- host: F takes the exclusive microphone within reach or returns it to its dock.
+  Host speech near the dock or while holding it is routed through hall speakers;
+  the avatar's original spatial source is reduced to 35% while amplified.
+
+The projector renders the shared scene from the operator's replicated position,
+yaw and pitch; it is not compressed video/screen sharing. No UI is captured.
+Camera rendering is capped at 20 Hz to a shared 1280×720 texture; the screen itself
+is excluded during its own capture. Curtains animate from canonical ownership.
+
+New assets were generated through the owner's authorized Tripo Chrome session.
+Task IDs are in Tripo/StageRoles/tasks.json. Raw GLBs remain private; runtime
+models are mesh-seam-aware decimated and atlas textures resized to 1024 pixels.
+`Authoring/prepare_stage_props.py` is the repeatable optimization script.
+
+Verification (2026-12-02):
+
+- 36 Rust tests pass, including admin-only roles, exclusive broadcast/microphone,
+  stale/invalid flight input, flight bounds, revocation, and late join.
+- 21 actual Direct3D11 role checks pass with independent SDK peers: grant/revoke,
+  flight and invisibility, DJ teleport, exclusive screen and remote camera pose/FOV,
+  microphone carry/cable, and both PA outputs contain decoded voice samples.
+- PA revocation silences speakers; DJ desk speech activates them. Test audio is
+  deterministic Opus, not the owner's live microphone. Feed it at its true 50 Hz:
+  once-per-render-frame starves playback when the test renderer runs at ~9 FPS.
+- Admin HTTP role round trips and CSRF rejection pass. Browser-rendered admin UI
+  was not verified; the attached browser rejected localhost navigation.
+- Flight trace has no backwards body/camera steps during ascent at ~9 rendered
+  FPS. Normal desktop 60/144 FPS visual smoothness remains unverified.
+- Inspected rendered desk, microphone/cable, opening/closing curtains and the
+  projector picture. Its dedicated camera preserves the animated night sky.
+
+Deployment preserves the collision map and saved progression. Never restart an
+occupied production room. Assignments are connection-scoped, not persistent
+nickname-based privileges. The operator stream is scene reconstruction, not video.

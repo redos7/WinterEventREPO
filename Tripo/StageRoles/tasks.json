@@ -1,0 +1,26 @@
+{
+  "DjBooth": {
+    "task": "c49f3a70-cbbd-49cf-a61d-454ca691df1e",
+    "model": "H3.1",
+    "credits": 55,
+    "status": "ready",
+    "runtime_sha256": "d38bda746c377c055b7b156528e8b84216b2f3f892eb074d18f66f2d8bf6a84e",
+    "runtime": "Mod/StageProps/DjBooth.glb"
+  },
+  "Microphone": {
+    "task": "838e5032-946f-46c1-8e61-10b8f0269ab5",
+    "model": "H3.1",
+    "credits": 55,
+    "status": "ready",
+    "runtime_sha256": "9196c016c3e8172d60b5017999a419969161846aa4501e67177c784d1e69f478",
+    "runtime": "Mod/StageProps/Microphone.glb"
+  },
+  "Speaker": {
+    "task": "330a3d5a-5895-4b19-91a2-98594098ad2a",
+    "model": "H3.1",
+    "credits": 55,
+    "status": "ready",
+    "runtime_sha256": "2c346c8120e08527f79d54c4a314a41a73ea35a1cda303614890a2fb2340ffc6",
+    "runtime": "Mod/StageProps/Speaker.glb"
+  }
+}

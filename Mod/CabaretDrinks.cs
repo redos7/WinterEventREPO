@@ -35,7 +35,7 @@ namespace StarlightCabaret
                 int owner=(int?)d?["owner"]??0;
                 if(owner==0){t.SetPositionAndRotation(homes[i],rotations[i]);vessels[i].SetActive(true);continue;}
                 bool mine=owner==CabaretNetwork.Actor;var mount=mine?(Camera.main?Camera.main.transform:null):NativeCabaretClient.FindGuest(owner);
-                vessels[i].SetActive(mount);if(!mount)continue;
+                bool hidden=(bool?)StageRoles.Player(owner)?["role"]?["hidden"]==true;vessels[i].SetActive(mount&&!hidden);if(!mount||hidden)continue;
                 int age=unchecked(NativeCabaretClient.Timestamp-(int)((long?)d?["sip_tick"]*1000/30??0));
                 float sip=(long?)d?["serial"]>0&&age>=0&&age<1700?Mathf.Sin(Mathf.PI*age/1700f):0;
                 // The guest root follows its feet; the first-person prop follows the camera.
