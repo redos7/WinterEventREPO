@@ -54,8 +54,7 @@ namespace StarlightCabaret
             if (kind == Kind.Candle)
             {
                 float time = Time.unscaledTime + flickerOffset;
-                WardrobeCandles.Animate(transform, candleIndex, velocity, time);
-                WardrobeCandles.Flicker(glow, time);
+                WardrobeCandles.Animate(transform, candleIndex, velocity, time, glow);
             }
             else if (kind == Kind.Key)
             {

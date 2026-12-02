@@ -18,6 +18,7 @@ namespace StarlightCabaret
         {
             internal string Socket;
             internal Mesh Mesh;
+            internal Material Finish;
             internal WardrobeMotion.Kind Motion;
             internal Vector3 Pivot, Axis;
             internal int CandleIndex;
@@ -27,7 +28,6 @@ namespace StarlightCabaret
         {
             internal readonly List<Object> Assets = new List<Object>();
             internal readonly List<Piece> Pieces = new();
-            internal Material Finish;
             public void Dispose()
             {
                 foreach (var asset in Assets)
@@ -85,7 +85,6 @@ namespace StarlightCabaret
                 var source = new StaticGltf("Wardrobe." + name + ".glb");
                 var doc = source.Document;
                 var mat = new Material(LitShader()) { name = name + " • finishes", enableInstancing = true };
-                outfit.Finish = mat;
                 outfit.Assets.Add(mat);
                 var definition = doc["materials"][0];
                 var pbr = definition["pbrMetallicRoughness"];
@@ -109,24 +108,36 @@ namespace StarlightCabaret
                     mat.SetColor("_EmissionColor", Color.white);
                     mat.EnableKeyword("_EMISSION");
                 }
+                Material candleFinish = null;
                 foreach (var node in doc["nodes"])
                 {
                     var mesh = new Mesh();
                     outfit.Assets.Add(mesh);
                     source.FillMesh(mesh, (int)node["mesh"], true);
-                    mesh.UploadMeshData(true);
                     var extras = node["extras"];
                     var motion = (string)extras["motion"];
-                    outfit.Pieces.Add(new Piece
+                    var piece = new Piece
                     {
                         Socket = (string)extras["cosmeticParent"],
                         Mesh = mesh,
+                        Finish = mat,
                         Motion = motion == null ? WardrobeMotion.Kind.None :
                             (WardrobeMotion.Kind)Enum.Parse(typeof(WardrobeMotion.Kind), motion, true),
                         Pivot = SocketVector(extras["pivot"]),
                         Axis = SocketVector(extras["axis"]),
                         CandleIndex = (int?)extras["candleIndex"] ?? 0
-                    });
+                    };
+                    if (piece.Motion == WardrobeMotion.Kind.Candle)
+                    {
+                        candleFinish ??= FlameSurface.CreateMaterial(true, outfit.Assets);
+                        if (candleFinish)
+                        {
+                            WardrobeCandles.Shape(mesh, piece.CandleIndex);
+                            piece.Finish = candleFinish;
+                        }
+                    }
+                    mesh.UploadMeshData(true);
+                    outfit.Pieces.Add(piece);
                 }
                 return outfit;
             }
@@ -163,7 +174,7 @@ namespace StarlightCabaret
                     roots.Add(root);
                     root.transform.SetParent(mount, false);
                     root.layer = LayerMask.NameToLayer("PlayerVisuals");
-                    AddRenderer(root, fixedPiece.Mesh, outfit.Finish);
+                    AddRenderer(root, fixedPiece.Mesh, fixedPiece.Finish);
                     foreach (var piece in socket)
                     {
                         if (piece == fixedPiece) continue;
@@ -171,7 +182,7 @@ namespace StarlightCabaret
                         detail.transform.SetParent(root.transform, false);
                         detail.transform.localPosition = piece.Pivot;
                         detail.layer = root.layer;
-                        AddRenderer(detail, piece.Mesh, outfit.Finish);
+                        AddRenderer(detail, piece.Mesh, piece.Finish);
                         detail.AddComponent<WardrobeMotion>().Configure(piece.Motion, piece.Axis, piece.CandleIndex);
                     }
                     particles.Attach(model, socket.Key, root);
