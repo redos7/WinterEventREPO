@@ -129,10 +129,40 @@ namespace StarlightCabaret
                 found.Add(new Lamp { Parent = light.transform, Local = Vector3.zero, Tint = tint, Size = name.StartsWith("Chandelier", StringComparison.Ordinal) ? .38f : .5f, Seed = found.Count * .77f, Kind = Kind.Lantern });
             }
             if (!hasTree) return;
-            // Warm corners for the entrance wing and the station hall, so their walls have a light side and a dark one.
-            Glow("Entrance corner glow west", new Vector3(-5.3f, 1.7f, -9.1f), Hex(0xffa860), 1.35f, 3.6f);
-            Glow("Entrance corner glow east", new Vector3(5.3f, 1.7f, -12.9f), Hex(0xffb070), 1.35f, 3.6f);
+            // The entrance wing was one lamp in the middle of the ceiling: every wall the same grey. Four brass
+            // wall lamps give it pools of warm light and shadow between them. (Positions are the wing's own walls.)
+            Sconce(found, new Vector3(-2.15f, 2.12f, -7.60f), Vector3.back); Sconce(found, new Vector3(2.15f, 2.12f, -7.60f), Vector3.back);
+            Sconce(found, new Vector3(-4.91f, 2.12f, -13.07f), Vector3.right); Sconce(found, new Vector3(4.91f, 2.12f, -13.07f), Vector3.left);
             Glow("Station hall glow", new Vector3(0.4f, 2.2f, -36.6f), Hex(0xffb878), 1.5f, 4.4f);
+            // The ice arcade stood in the dark under its own uplights: light from within the ice, low and cold.
+            foreach (float z in new[] { -10.5f, -4.2f, 2.0f }) Glow("Ice arcade glow " + z, new Vector3(-34.6f, 1.3f, z), new Color(.55f, .86f, 1f), 1.7f, 7.2f);
+        }
+
+        // A wall lamp: brass plate and arm, a warm glass, its light and its glow.
+        Material brass, glass;
+        void Sconce(List<Lamp> found, Vector3 at, Vector3 outward)
+        {
+            if (!brass)
+            {
+                brass = new Material(WardrobeModels.LitShader()) { name = "Sconce brass" }; owned.Add(brass);
+                var colour = new Color(.62f, .43f, .18f, 1);
+                if (brass.HasProperty("_Color")) brass.SetColor("_Color", colour); if (brass.HasProperty("_BaseColor")) brass.SetColor("_BaseColor", colour);
+                if (brass.HasProperty("_Metallic")) brass.SetFloat("_Metallic", .8f); if (brass.HasProperty("_Glossiness")) brass.SetFloat("_Glossiness", .55f); if (brass.HasProperty("_Smoothness")) brass.SetFloat("_Smoothness", .55f);
+                var shader = Shader.Find("Sprites/Default"); glass = new Material(shader ? shader : WardrobeModels.LitShader()) { name = "Sconce glass", color = new Color(1f, .82f, .52f, 1) }; owned.Add(glass);
+            }
+            var root = new GameObject("Entrance wall lamp"); root.transform.SetParent(transform, false); root.transform.localPosition = at; root.transform.localRotation = Quaternion.LookRotation(outward, Vector3.up);
+            void Part(PrimitiveType shape, Vector3 local, Vector3 scale, Material paint)
+            {
+                var part = GameObject.CreatePrimitive(shape); var collider = part.GetComponent<Collider>(); if (collider) Destroy(collider);
+                part.transform.SetParent(root.transform, false); part.transform.localPosition = local; part.transform.localScale = scale;
+                var renderer = part.GetComponent<Renderer>(); renderer.sharedMaterial = paint; renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            Part(PrimitiveType.Cube, new Vector3(0, 0, .015f), new Vector3(.11f, .24f, .03f), brass);
+            Part(PrimitiveType.Cube, new Vector3(0, -.05f, .09f), new Vector3(.025f, .025f, .15f), brass);
+            Part(PrimitiveType.Cylinder, new Vector3(0, -.035f, .16f), new Vector3(.075f, .012f, .075f), brass);
+            Part(PrimitiveType.Sphere, new Vector3(0, .05f, .16f), new Vector3(.105f, .15f, .105f), glass);
+            var light = Glow("Entrance wall lamp light", at + outward * .22f + Vector3.up * .05f, Hex(0xffb267), 1.25f, 3.9f);
+            found.Add(new Lamp { Parent = light.transform, Local = Vector3.zero, Tint = Hex(0xffd9a0), Size = .42f, Seed = found.Count * .77f, Kind = Kind.Lantern });
         }
 
         // Group a paint's triangles into separate bulbs: centres that lie within a bulb's length of each other.
