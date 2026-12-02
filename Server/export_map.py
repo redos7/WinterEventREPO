@@ -3,8 +3,16 @@ import argparse,hashlib,json,pathlib,struct,subprocess
 p=argparse.ArgumentParser();p.add_argument('source_repo');p.add_argument('--drinks-only',action='store_true');p.add_argument('--props-only',action='store_true');p.add_argument('--ref',default='origin/main');a=p.parse_args()
 # Physics props are authored by hand in data/props.json (see PROPS.md), not in the GLB.
 props=json.loads((pathlib.Path(__file__).parent/'data/props.json').read_text())
+# The quest wing (Authoring/quest_wing.py): its room props follow the estate's,
+# so the room definitions' prop indices are shifted past them.
+quest_path=pathlib.Path(__file__).parent/'data/quest.json';quest=None
+if quest_path.exists():
+ quest=json.loads(quest_path.read_text());base=len(props)
+ props=props+json.loads((pathlib.Path(__file__).parent/'data/quest_props.json').read_text())
+ for room in quest['rooms']:room['props']=[base+i for i in room['props']]
 if a.props_only:
  path=pathlib.Path(__file__).parent/'data/cabaret.json';previous=json.loads(path.read_text());previous['props']=props
+ if quest:previous['quest']=quest
  path.write_text(json.dumps(previous,separators=(',',':'))+'\n');print(len(props),'props');raise SystemExit
 commit=subprocess.check_output(['git','-C',a.source_repo,'rev-parse',a.ref],text=True).strip()
 data=subprocess.check_output(['git','-C',a.source_repo,'show',commit+':Map/StarlightCabaret.glb'])
@@ -53,5 +61,6 @@ path=pathlib.Path(__file__).parent/'data/cabaret.json'
 if a.drinks_only:
  previous=json.loads(path.read_text());previous['drinks']=output['drinks'];output=previous
 output['props']=props
+if quest:output['quest']=quest
 path.write_text(json.dumps(output,separators=(',',':'))+'\n')
 print(commit,output['glb_sha256'],len(output['colliders']),'colliders')

@@ -11,7 +11,7 @@ use std::{collections::BTreeMap, sync::Arc};
 const MAX_COSTUME_PRESET: u8 = 10;
 
 type Result<T> = std::result::Result<T, String>;
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 pub struct BoxDef {
     pub center: [f32; 3],
     pub size: [f32; 3],
@@ -53,6 +53,9 @@ pub struct Map {
     /// Server-simulated physics props (see props.rs). Absent in maps without them.
     #[serde(default)]
     pub props: Vec<PropDef>,
+    /// The quest wing and its rooms (see quest.rs). Absent in maps without it.
+    #[serde(default)]
+    pub quest: Option<QuestDef>,
     pub gifts: Vec<[f32; 3]>,
     pub express_path: Vec<[f32; 3]>,
     pub express_south_index: usize,
@@ -152,15 +155,14 @@ impl Map {
         // same place on every step.
         if m.props.len() > MAX_PROPS
             || !m.props.iter().all(|p| {
-                p.valid()
-                    && p.position[0] >= m.bounds[0]
-                    && p.position[0] <= m.bounds[2]
-                    && p.position[2] >= m.bounds[1]
-                    && p.position[2] <= m.bounds[3]
-                    && (-10. ..=70.).contains(&p.position[1])
+                let within = |b: [f32; 4]| p.position[0] >= b[0] && p.position[0] <= b[2] && p.position[2] >= b[1] && p.position[2] <= b[3];
+                p.valid() && (within(m.bounds) || m.quest.as_ref().is_some_and(|q| within(q.bounds))) && (-10. ..=70.).contains(&p.position[1])
             })
         {
             return Err("invalid_map_props".into());
+        }
+        if m.quest.as_ref().is_some_and(|q| !q.valid(&m)) {
+            return Err("invalid_map_quest".into());
         }
         for (i, s) in m.seats.iter().enumerate() {
             if s.index != i
@@ -237,6 +239,13 @@ pub enum Action {
     },
     PropRelease,
     PropDistance { distance: f32 },
+    /// Host only: run the quest evening.
+    Quest { command: QuestCommand },
+    /// Press a button in the room the player's team is running.
+    QuestPress { button: usize },
+    /// Operator only: fly to a player, or keep station behind one (0 stops).
+    RoleGoto { actor: i32 },
+    RoleFollow { actor: i32 },
     Expression { weights: [u8; 32] },
     Costume {
         preset: u8,
@@ -273,6 +282,10 @@ struct Player {
     jump_pending: bool,
     jump_held: bool,
     grab: Option<Grab>,
+    // Wing room the player is in; None is the estate. Changed only by `warp`.
+    wing: Option<usize>,
+    // Bumped on every teleport so a client knows not to smooth across it.
+    warp: u32,
     seat: Option<usize>,
     arrival: usize,
 }
@@ -288,6 +301,7 @@ pub struct Room {
     seats: [i32; HUMAN_LIMIT],
     drinks: [Drink; HUMAN_LIMIT],
     props: Vec<Prop>,
+    quest: Quest,
     broadcast: i32,
     microphone_owner: i32,
     stamp: u8,
@@ -353,6 +367,17 @@ impl Room {
             );
         }
         let props = Self::props_insert(&mut physics, &map);
+        let wing = map.quest.as_ref();
+        for b in wing.iter().flat_map(|q| q.colliders.iter()) {
+            physics.colliders.insert(
+                ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
+                    .translation(map.point(b.center))
+                    .rotation(Vector::new(0., b.yaw.to_radians(), 0.))
+                    .friction(0.7)
+                    .build(),
+            );
+        }
+        let quest = Quest::new(wing.map_or(0, |q| q.rooms.len()), epoch ^ 0x9E3779B97F4A7C15);
         Ok(Self {
             room,
             open: false,
@@ -365,6 +390,7 @@ impl Room {
             seats: [0; HUMAN_LIMIT],
             drinks: [Drink::default(); HUMAN_LIMIT],
             props,
+            quest,
             broadcast: 0,
             microphone_owner: 0,
             stamp: 0,
@@ -459,6 +485,8 @@ impl Room {
                 jump_pending: false,
                 jump_held: false,
                 grab: None,
+                wing: None,
+                warp: 0,
                 seat: None,
                 arrival: slot,
             },
@@ -474,6 +502,7 @@ impl Room {
             self.seats[s] = 0;
         }
         self.activities.detach(actor);
+        self.quest_leave(actor);
         for d in &mut self.drinks { if d.owner == actor { *d = Drink::default(); } }
         self.physics.remove_body(p.body);
         self.revision += 1;
@@ -515,11 +544,15 @@ impl Room {
     pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
-        if p.role.flying && !matches!(action,Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::Expression{..}|Action::Costume{..}) {return Err("land_before_interaction".into());}
+        if p.role.flying && !matches!(action,Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Expression{..}|Action::Costume{..}) {return Err("land_before_interaction".into());}
         match action {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
             Action::RoleBroadcast => return self.role_broadcast(actor),
+            Action::RoleGoto { actor: target } => return self.role_goto(actor, target),
+            Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
+            Action::Quest { command } => return self.quest_command(actor, command),
+            Action::QuestPress { button } => self.quest_press(actor, button)?,
             Action::DrinkTake { drink } => {
                 let home = self.map.drinks.get(drink).ok_or("invalid_drink")?;
                 if position.distance(self.map.point(*home)) > 2.8 { return Err("out_of_reach".into()); }
@@ -770,10 +803,30 @@ impl Room {
                 held_props[grab.prop] = true;
             }
         }
+        // Where everybody is, for operators keeping station behind a player.
+        let stations: Vec<(i32, Vector, f32, Option<usize>)> = self
+            .players
+            .iter()
+            .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), p.input.as_ref().map_or(0., |i| i.yaw), p.wing))
+            .collect();
         for (actor, p) in self.players.iter_mut() {
             // Consumed every step, so a press made while seated, riding or
             // flying cannot fire later.
             let jump = std::mem::take(&mut p.jump_pending);
+            if p.role.flying && p.role.follow != 0 {
+                if let Some((_, at, yaw, wing)) = stations.iter().find(|s| s.0 == p.role.follow) {
+                    // Two metres behind and a little above the followed player's heading.
+                    let behind = Rotation::from_rotation_y(yaw.to_radians()) * Vector::new(0., 0., -2.);
+                    if p.wing != *wing {
+                        p.wing = *wing;
+                        p.warp = p.warp.wrapping_add(1);
+                    }
+                    self.physics.bodies[p.body].set_next_kinematic_translation(*at + behind + Vector::Y * 0.9);
+                    p.motor = Default::default();
+                    continue;
+                }
+                p.role.follow = 0;
+            }
             if p.role.flying {
                 let rb = &mut self.physics.bodies[p.body];
                 let v = if self.tick.saturating_sub(p.input_tick) <= 9 { p.input.as_ref().map(|i| Vector::new(i.direction[0],i.vertical,i.direction[1]).clamp_length_max(1.) * 6.).unwrap_or(Vector::ZERO) } else { Vector::ZERO };
@@ -831,23 +884,24 @@ impl Room {
         self.props_hold();
         self.physics.step();
         self.props_settle();
+        self.quest_step();
         for p in self.players.values_mut() {
             p.applied_seq = p.last_seq;
             let rb = &mut self.physics.bodies[p.body];
             let mut pos = rb.translation();
             let origin = self.map.origin;
+            // A player is in the estate or in the wing, never between them.
+            let wing = p.wing.and_then(|room| self.map.quest.as_ref().map(|q| (q, room)));
             if !pos.is_finite() || pos.y < origin[1] - 15. {
-                pos = self.map.point(self.map.arrivals[p.arrival]) + Vector::Y * 0.4;
+                pos = match wing {
+                    Some((quest, room)) => self.map.point(quest.rooms[room].spawns[0]),
+                    None => self.map.point(self.map.arrivals[p.arrival]) + Vector::Y * 0.4,
+                };
                 rb.set_linvel(Vector::ZERO, true);
             }
-            pos.x = pos.x.clamp(
-                origin[0] + self.map.bounds[0] + 0.3,
-                origin[0] + self.map.bounds[2] - 0.3,
-            );
-            pos.z = pos.z.clamp(
-                origin[2] + self.map.bounds[1] + 0.3,
-                origin[2] + self.map.bounds[3] - 0.3,
-            );
+            let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
+            pos.x = pos.x.clamp(origin[0] + bounds[0] + 0.3, origin[0] + bounds[2] - 0.3);
+            pos.z = pos.z.clamp(origin[2] + bounds[1] + 0.3, origin[2] + bounds[3] - 0.3);
             if let Some(seat) = p.seat {
                 pos = self.map.point(self.map.seats[seat].position) + Vector::Y * 1.4;
             }
@@ -855,7 +909,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks[..self.map.drinks.len()],"props":self.props_snapshot(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks[..self.map.drinks.len()],"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -1072,3 +1126,4 @@ mod late_join_regression {
 
 include!("stage_roles.rs");
 include!("props.rs");
+include!("quest.rs");

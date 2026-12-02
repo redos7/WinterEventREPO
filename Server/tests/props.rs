@@ -32,6 +32,7 @@ fn crate_ahead(mass: f32, ahead: f32) -> PropDef {
 fn room(props: Vec<PropDef>, players: i32) -> Room {
     let mut map = base();
     map.props = props;
+    map.quest = None; // the shipped quest rooms refer to the shipped props
     let mut r = Room::new("props".into(), Arc::new(map), 1).unwrap();
     r.open = true;
     for actor in 1..=players {
@@ -369,6 +370,7 @@ fn round_props_stop_rolling() {
 #[test]
 fn wire_actions_decode_and_authoring_is_validated() {
     let mut value: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+    value.as_object_mut().unwrap().remove("quest");
     value["props"] = json!([{"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"position":[0.0,0.2,-5.24]},
         {"kind":"ball","shape":{"type":"sphere","radius":0.2},"mass":0.5,"position":[1.0,0.2,-5.24],"rotation":[0,0,0,1]},
         {"kind":"post","shape":{"type":"capsule","half_height":0.4,"radius":0.1},"mass":2.0,"position":[-1.0,0.6,-5.24]},
