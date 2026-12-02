@@ -174,6 +174,12 @@ pub struct Input {
     pub crouch: bool,
     #[serde(default)]
     pub sprint: bool,
+    #[serde(default)]
+    pub vertical: f32,
+    #[serde(default)]
+    pub pitch: f32,
+    #[serde(default)]
+    pub fov: f32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
@@ -182,6 +188,9 @@ pub enum Action {
         seat: usize,
     },
     Stand,
+    RolePrimary,
+    RoleFlight,
+    RoleBroadcast,
     Stamp {
         button: usize,
     },
@@ -218,6 +227,7 @@ impl Default for Drink { fn default() -> Self { Self { owner:0, sips:3, sip_tick
 struct Player {
     name: String,
     costume: u8,
+    role: StageRoleState,
     expressions: [u8; 32],
     body: RigidBodyHandle,
     collider: ColliderHandle,
@@ -241,6 +251,8 @@ pub struct Room {
     players: BTreeMap<i32, Player>,
     seats: [i32; HUMAN_LIMIT],
     drinks: [Drink; HUMAN_LIMIT],
+    broadcast: i32,
+    microphone_owner: i32,
     stamp: u8,
     activities: Activities,
     gate_body: RigidBodyHandle,
@@ -314,6 +326,8 @@ impl Room {
             players: BTreeMap::new(),
             seats: [0; HUMAN_LIMIT],
             drinks: [Drink::default(); HUMAN_LIMIT],
+            broadcast: 0,
+            microphone_owner: 0,
             stamp: 0,
             activities: Activities::default(),
             gate_body,
@@ -393,6 +407,7 @@ impl Room {
             Player {
                 name,
                 costume: 0,
+                role: StageRoleState::default(),
                 expressions: [0; 32],
                 body,
                 collider,
@@ -411,6 +426,8 @@ impl Room {
     }
     pub fn leave(&mut self, actor: i32) -> Result<()> {
         let p = self.players.remove(&actor).ok_or("not_joined")?;
+        if self.broadcast == actor { self.broadcast = 0; }
+        if self.microphone_owner == actor { self.microphone_owner = 0; }
         if let Some(s) = p.seat {
             self.seats[s] = 0;
         }
@@ -423,6 +440,9 @@ impl Room {
     pub fn input(&mut self, actor: i32, input: Input) -> Result<()> {
         if !input.direction.iter().all(|x| x.is_finite())
             || !input.yaw.is_finite()
+            || !input.vertical.is_finite() || input.vertical.abs() > 1.0
+            || !input.fov.is_finite() || (input.fov!=0. && !(30. ..=140.).contains(&input.fov))
+            || !input.pitch.is_finite() || input.pitch.abs() > 90.0
             || input.direction.iter().map(|x| x * x).sum::<f32>() > 1.001
         {
             return Err("invalid_input".into());
@@ -434,12 +454,17 @@ impl Room {
         p.last_seq = input.seq;
         p.input = Some(input);
         p.input_tick = self.tick;
+        if self.broadcast == actor { self.revision += 1; }
         Ok(())
     }
     pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
+        if p.role.flying && !matches!(action,Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::Expression{..}|Action::Costume{..}) {return Err("land_before_interaction".into());}
         match action {
+            Action::RolePrimary => return self.role_primary(actor),
+            Action::RoleFlight => return self.role_flight(actor),
+            Action::RoleBroadcast => return self.role_broadcast(actor),
             Action::DrinkTake { drink } => {
                 let home = self.map.drinks.get(drink).ok_or("invalid_drink")?;
                 if position.distance(self.map.point(*home)) > 2.8 { return Err("out_of_reach".into()); }
@@ -644,7 +669,7 @@ impl Room {
                     p.crouched,
                     p.body,
                     p.collider,
-                    p.seat.is_some() || self.activities.berths.contains(actor),
+                    p.role.flying || p.seat.is_some() || self.activities.berths.contains(actor),
                 )
             })
             .collect();
@@ -679,6 +704,15 @@ impl Room {
             self.revision += 1;
         }
         for (actor, p) in self.players.iter_mut() {
+            if p.role.flying {
+                let rb = &mut self.physics.bodies[p.body];
+                let v = if self.tick.saturating_sub(p.input_tick) <= 9 { p.input.as_ref().map(|i| Vector::new(i.direction[0],i.vertical,i.direction[1]).clamp_length_max(1.) * 6.).unwrap_or(Vector::ZERO) } else { Vector::ZERO };
+                let mut pos = rb.translation() + v / TICK_HZ as f32;
+                pos.y = pos.y.clamp(self.map.origin[1]+0.9,self.map.origin[1]+65.);
+                rb.set_next_kinematic_translation(pos);
+                p.motor = Default::default();
+                continue;
+            }
             if let Some(berth) = self.activities.berths.iter().position(|a| a == actor) {
                 p.motor=Default::default();
                 let (pos, _) = self.activities.rider(&self.map, berth);
@@ -744,7 +778,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"drinks":&self.drinks[..self.map.drinks.len()],"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks[..self.map.drinks.len()],"seats":self.seats,"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -958,3 +992,5 @@ mod late_join_regression {
         assert_eq!(r.physics.bodies[r.players[&1].body].translation(), before);
     }
 }
+
+include!("stage_roles.rs");

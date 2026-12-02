@@ -55,6 +55,7 @@ pub enum Command {
         actor: i32,
         action: Action,
     },
+    Role { room: String, actor: i32, role: crate::world::StageRole },
     Snapshot {
         room: String,
     },
@@ -256,6 +257,7 @@ impl Engine {
                 self.dirty = true;
                 Ok(ack)
             }
+            Command::Role { room, actor, role } => { let r = self.room(&room)?; r.set_role(actor, role)?; Ok(r.snapshot()) },
             Command::Snapshot { room } => Ok(self.room(&room)?.snapshot()),
             Command::Ping => {
                 Ok(json!({"protocol":PROTOCOL,"engine":"rust_rapier","epoch":self.epoch}))
