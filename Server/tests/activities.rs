@@ -289,6 +289,34 @@ fn train_motion_occupancy_and_restore_are_native() {
     assert_eq!(a.berths, [0; 20]);
 }
 #[test]
+fn train_stops_at_the_station_it_is_sent_to() {
+    let m = map();
+    let t = Track::new(&m);
+    // Sent home or south from anywhere on the line: it arrives once and stays.
+    for (direction, from, target) in [(1i8, 100f32, 0f32), (1, 250., 0.), (-1, 0., t.south), (-1, 200., t.south)] {
+        let mut a = Activities { direction, progress: from, ..Default::default() };
+        let mut travelled = 0.;
+        for tick in 1..6000 {
+            a.step(&m, tick);
+            travelled += a.speed / 30.;
+        }
+        assert!(a.speed == 0. && t.delta(a.progress, target).abs() < 0.06, "direction {direction} from {from}: at {} moving {}", a.progress, a.speed);
+        assert!((travelled - t.ahead(from, target)).abs() < 0.2, "no extra lap: {travelled} for {}", t.ahead(from, target));
+    }
+    // The round trip: south, a short stop, home, and then it waits there.
+    let mut a = Activities { direction: -2, ..Default::default() };
+    let (mut waited, mut left_south) = (0, false);
+    for tick in 1..6000 {
+        a.step(&m, tick);
+        if a.speed == 0. && t.delta(a.progress, t.south).abs() < 0.06 {
+            waited += 1;
+        }
+        left_south |= waited > 0 && a.speed > 1.;
+    }
+    assert!((115..=130).contains(&waited), "four seconds at the south platform: {waited} ticks");
+    assert!(left_south && a.direction == 1 && a.speed == 0. && t.delta(a.progress, 0.).abs() < 0.06, "home again: {} {}", a.progress, a.speed);
+}
+#[test]
 fn invalid_saved_state_and_metadata_fail_closed() {
     let m = map();
     let mut a = Activities::default();

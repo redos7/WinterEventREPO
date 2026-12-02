@@ -658,6 +658,9 @@ impl Room {
                 expected,
                 value,
             } => {
+                if key == "StarlightCabaret.loop.direction" && self.quest_voyage() {
+                    return Err("voyage_running".into());
+                }
                 self.activities.intent(
                     &self.map,
                     actor,
