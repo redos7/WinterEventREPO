@@ -1,5 +1,5 @@
 use crate::{
-    HUMAN_LIMIT, PROTOCOL, TICK_HZ,
+    HUMAN_LIMIT, MAP_SEATS, PROTOCOL, TICK_HZ,
     activities::{Activities, Track},
 };
 use rapier3d::prelude::*;
@@ -61,19 +61,46 @@ pub struct Map {
     pub express_south_index: usize,
 }
 impl Map {
+    /// Places to arrive for the guests the hall's own anchors cannot take: rows across the courtyard
+    /// before the doors, each clear of everything that stands there (whichever way a box is turned).
+    fn overflow(&mut self) {
+        let mut spots = Vec::new();
+        for row in 0..12 {
+            for i in 0..14 {
+                let (x, z) = (-7.8 + 1.2 * i as f32, -16.6 - 1.3 * row as f32);
+                let clear = self.colliders.iter().all(|c| {
+                    if c.center[1] - c.size[1] / 2. > 2.2 || c.center[1] + c.size[1] / 2. < 0.05 {
+                        return true;
+                    }
+                    let (s, k) = c.yaw.to_radians().sin_cos();
+                    let (dx, dz) = (x - c.center[0], z - c.center[2]);
+                    [(dx * k + dz * s, -dx * s + dz * k), (dx * k - dz * s, dx * s + dz * k)]
+                        .iter()
+                        .all(|(a, b)| a.abs() > c.size[0] / 2. + 0.5 || b.abs() > c.size[2] / 2. + 0.5)
+                });
+                // Nobody arrives within arm's reach of a prop either.
+                let apart = self.props.iter().all(|p| (p.position[0] - x).powi(2) + (p.position[2] - z).powi(2) > 3.2 * 3.2);
+                if clear && apart {
+                    spots.push([x, 0.55, z]);
+                }
+            }
+        }
+        let wanted = HUMAN_LIMIT.saturating_sub(self.arrivals.len());
+        self.arrivals.extend(spots.into_iter().take(wanted));
+    }
     pub fn read(bytes: &[u8]) -> Result<Self> {
         if bytes.len() > 16 * 1024 * 1024 {
             return Err("map_too_large".into());
         }
-        let m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        let mut m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         if m.schema != 1
-            || m.arrivals.len() != HUMAN_LIMIT
-            || m.seats.len() != HUMAN_LIMIT
+            || m.arrivals.len() != MAP_SEATS
+            || m.seats.len() != MAP_SEATS
             || m.post_clues.len() != 3
             || m.festival_stations.len() != 3
             || m.rail_stations.len() != 6
             || m.tables.len() != 12
-            || (!m.drinks.is_empty() && m.drinks.len() != HUMAN_LIMIT)
+            || (!m.drinks.is_empty() && m.drinks.len() != MAP_SEATS)
             || m.gifts.len() != 4
             || m.express_path.len() < 4
             || m.express_path.len() > 4096
@@ -175,6 +202,7 @@ impl Map {
                 return Err("invalid_map_seats".into());
             }
         }
+        m.overflow();
         Ok(m)
     }
     fn point(&self, p: [f32; 3]) -> Vector {
@@ -325,8 +353,8 @@ pub struct Room {
     #[cfg(test)]
     envelope_shove: Option<Vector>,
     players: BTreeMap<i32, Player>,
-    seats: [i32; HUMAN_LIMIT],
-    drinks: [Drink; HUMAN_LIMIT],
+    seats: [i32; MAP_SEATS],
+    drinks: [Drink; MAP_SEATS],
     props: Vec<Prop>,
     quest: Quest,
     broadcast: i32,
@@ -430,8 +458,8 @@ impl Room {
             #[cfg(test)]
             envelope_shove: None,
             players: BTreeMap::new(),
-            seats: [0; HUMAN_LIMIT],
-            drinks: [Drink::default(); HUMAN_LIMIT],
+            seats: [0; MAP_SEATS],
+            drinks: [Drink::default(); MAP_SEATS],
             props,
             quest,
             broadcast: 0,
@@ -497,10 +525,11 @@ impl Room {
                 delta.x * delta.x + delta.z * delta.z >= 0.7 * 0.7
             })
         };
-        let slot = (0..HUMAN_LIMIT)
+        let anchors = self.map.arrivals.len();
+        let slot = (0..anchors)
             .find(|i| self.players.values().all(|p| p.arrival != *i) && clear(*i))
             // A previously assigned anchor is usable once its guest has moved.
-            .or_else(|| (0..HUMAN_LIMIT).find(|i| clear(*i)))
+            .or_else(|| (0..anchors).find(|i| clear(*i)))
             .ok_or("no_spawn")?;
         let pos = self.map.point(self.map.arrivals[slot]) + Vector::Y * 0.4;
         let (body, collider) = self.physics.insert(
@@ -640,7 +669,7 @@ impl Room {
                 self.players.get_mut(&actor).unwrap().costume = preset;
             }
             Action::Sit { seat } => {
-                if seat >= HUMAN_LIMIT {
+                if seat >= MAP_SEATS {
                     return Err("invalid_seat".into());
                 }
                 if p.seat.is_some() || self.activities.berths.contains(&actor) {

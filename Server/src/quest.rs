@@ -460,10 +460,10 @@ impl Room {
     /// A clear arrival anchor in the hall, or any anchor if all are taken.
     fn hall_point(&self, actor: i32) -> Vector {
         let spot = |i: usize| self.map.point(self.map.arrivals[i]) + Vector::Y * 0.4;
-        (0..HUMAN_LIMIT)
+        (0..self.map.arrivals.len())
             .map(spot)
             .find(|pos| self.role_clear(actor, *pos))
-            .unwrap_or_else(|| spot(actor.unsigned_abs() as usize % HUMAN_LIMIT))
+            .unwrap_or_else(|| spot(actor.unsigned_abs() as usize % self.map.arrivals.len()))
     }
     fn quest_to_hall(&mut self, actor: i32) {
         let pos = self.hall_point(actor);
