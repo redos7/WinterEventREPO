@@ -21,6 +21,9 @@ const SNOW_GROW: f32 = 0.03;
 /// A snowball smaller than this is gone when it hits something hard.
 const SNOW_SOFT: f32 = 0.17;
 const SNOW_CRUMBLE_SPEED: f32 = 5.5;
+/// The snow it comes down on is not hard: one tossed (a tap of the use key, props.rs) comes down whole at over
+/// five metres a second from the height of a hand; one thrown in earnest bursts there too.
+const SNOW_CRUMBLE_ON_SNOW: f32 = 9.;
 /// Running into a snowman at this pace (a sprint is 5 m/s, a walk 2) breaks it.
 const SNOW_SMASH_PACE: f32 = 3.3;
 /// And anything thrown at it this fast.
@@ -510,7 +513,8 @@ impl Room {
                 changed |= self.snow.lumps[i].r != was;
             }
             // A small one that has just stopped dead against something is gone.
-            if held.is_empty() && r < SNOW_SOFT && before > SNOW_CRUMBLE_SPEED && speed < before * 0.55 {
+            let hard = if self.map.snowy(at.x, at.y - r, at.z) { SNOW_CRUMBLE_ON_SNOW } else { SNOW_CRUMBLE_SPEED };
+            if held.is_empty() && r < SNOW_SOFT && before > hard && speed < before * 0.55 {
                 // It caught whoever is nearest, if anybody is that near: one snowball, one person.
                 let away = |q: &Vector| Vector::new(q.x - at.x, 0., q.z - at.z).length();
                 let hit: Vec<i32> = people.iter().filter(|(_, q, _, _, half)| away(q) < r + 0.55 && (q.y - at.y).abs() < half + r + 0.25).min_by(|a, b| away(&a.1).total_cmp(&away(&b.1))).map(|(a, ..)| *a).into_iter().collect();
@@ -958,5 +962,84 @@ mod snow_regression {
         }
         assert!(r.players[&2].tumble.is_some() && r.snapshot()["players"][1]["tumbling"] == true, "guest 2 is knocked down");
         assert!(r.snow.lumps[heavy].state == LumpState::Loose, "the lump is a lump still");
+    }
+    #[test]
+    fn thrown_with_the_key_a_snowball_bursts_on_whom_it_hits_a_toss_does_not_and_a_lump_knocks_one_down() {
+        // Guest 2 four and a half metres west of guest 1, clear of the trees about the field.
+        let mut r = field(2, OPEN);
+        let me = r.physics.bodies[r.players[&1].body].translation();
+        r.warp(2, me + Vector::new(-4.5, 0., 0.), None);
+        for _ in 0..30 {
+            r.step();
+        }
+        let mut seq = 0;
+        let look = |r: &mut Room, seq: &mut u32, at: Vector| {
+            let to = at - r.eye(&r.players[&1]);
+            *seq += 1;
+            r.input(1, Input { seq: *seq, yaw: to.x.atan2(to.z).to_degrees(), pitch: (-to.y).atan2((to.x * to.x + to.z * to.z).sqrt()).to_degrees(), ..Default::default() }).unwrap();
+        };
+        // Taken, held out west a second, and thrown at guest 2's chest.
+        let throw = |r: &mut Room, seq: &mut u32, lump: usize, strength: f32| {
+            let prop = r.snow.lumps[lump].prop;
+            let at = lump_at(r, lump);
+            look(r, seq, at);
+            r.step();
+            r.action(1, Action::PropGrab { prop, point: None }).expect("within reach");
+            for _ in 0..30 {
+                *seq += 1;
+                r.input(1, Input { seq: *seq, yaw: -90., ..Default::default() }).unwrap();
+                r.step();
+            }
+            let two = r.physics.bodies[r.players[&2].body].translation();
+            look(r, seq, two);
+            r.step();
+            r.action(1, Action::PropThrow { strength }).unwrap();
+        };
+        r.action(1, Action::SnowMake).unwrap();
+        let ball = r.snow.lumps.iter().position(|l| l.state == LumpState::Loose).unwrap();
+        for _ in 0..30 {
+            r.step();
+        }
+        let serial = r.snow.serial;
+        throw(&mut r, &mut seq, ball, 1.);
+        for _ in 0..45 {
+            r.step();
+            if r.snow.serial > serial {
+                break;
+            }
+        }
+        assert!(r.snow.serial == serial + 1 && r.snow.lumps[ball].state == LumpState::Stock && r.snow.hit == vec![2], "thrown hard, it is gone in a puff on guest 2: hit {:?}", r.snow.hit);
+        assert!(r.players[&2].tumble.is_none() && r.players[&1].tumble.is_none(), "a snowball knocks nobody down");
+        // A tap of the key only tosses one: it comes down whole short of guest 2.
+        for _ in 0..(SNOW_MAKE_TICKS + 2) {
+            r.step();
+        }
+        r.action(1, Action::SnowMake).unwrap();
+        let ball = r.snow.lumps.iter().position(|l| l.state == LumpState::Loose && l.radius < SNOW_SOFT).unwrap();
+        for _ in 0..30 {
+            r.step();
+        }
+        let serial = r.snow.serial;
+        throw(&mut r, &mut seq, ball, 0.);
+        for _ in 0..60 {
+            r.step();
+        }
+        let lay = lump_at(&r, ball);
+        assert!(r.snow.serial == serial && r.snow.lumps[ball].state == LumpState::Loose && lay.distance(me) < 3.5, "tossed, it lies in the snow {:.1} m off", Vector::new(lay.x - me.x, 0., lay.z - me.z).length());
+        // A lump as big as one can carry, thrown as hard as one can at somebody a couple of metres off, knocks them over.
+        r.warp(2, me + Vector::new(-2.6, 0., 0.), None);
+        let ground = r.map.point([0., -0.31, 0.]).y;
+        let heavy = set_down(&mut r, 0.36, Vector::new(me.x - 1.1, ground + 0.37, me.z + 0.5));
+        for _ in 0..(THROW_EVERY as u32 + 30) {
+            r.step();
+        }
+        throw(&mut r, &mut seq, heavy, 1.);
+        for _ in 0..45 {
+            r.step();
+            if r.players[&2].tumble.is_some() {
+                break;
+            }
+        }
+        assert!(r.players[&2].tumble.is_some() && r.players[&1].tumble.is_none(), "guest 2 is knocked down, the thrower stands");
     }
 }
