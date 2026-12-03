@@ -5,6 +5,8 @@ namespace StarlightCabaret {
  internal sealed class StageProps:IDisposable {
   readonly StagePropModels models=new StagePropModels();readonly Transform root,mic,booth;readonly Light boothKey,boothWash;readonly GameObject stand;readonly Material brass,cableMat;readonly LineRenderer wire;
   readonly Vector3[] rope=new Vector3[49],previous=new Vector3[49];int lastOwner=-1;float nextRope;
+  // The booth's turntables and meters (2.17): the platters turn while somebody plays, the needles follow the DJ's sound.
+  readonly Transform[] platters=new Transform[2],needles=new Transform[2];readonly float[] swing=new float[2];float spin,turned;Light deskLamp;
   static readonly Vector3 BoothHome=new Vector3(-2.2f,.47f,4.85f);
   Light Lamp(string name,Vector3 local,Color colour,float power,float range){var g=new GameObject(name);g.transform.SetParent(booth,false);g.transform.localPosition=local;var l=g.AddComponent<Light>();l.type=LightType.Point;l.color=colour;l.intensity=power;l.range=range;l.shadows=LightShadows.None;return l;}
   Transform Mount(string name,Vector3 pos){var g=new GameObject(name);g.transform.SetParent(root,false);g.transform.localPosition=pos;return g.transform;}
@@ -14,7 +16,9 @@ namespace StarlightCabaret {
    brass=new Material(WardrobeModels.LitShader()){color=new Color(.48f,.31f,.12f)};brass.SetFloat("_Metallic",.7f);brass.SetFloat("_Glossiness",.6f);
    // The booth stands on the stage, audience's left of the microphone; on the Event Server it stands where the
    // server puts the DJ (Frame), so the two can never disagree, whatever build the backend is.
-   booth=Mount("DJ booth",BoothHome);models.Create(0,booth);
+   booth=Mount("DJ booth",BoothHome);var desk=models.Create(0,booth);
+   platters[0]=models.Part(0,"platter_l",desk);platters[1]=models.Part(0,"platter_r",desk);needles[0]=models.Part(0,"needle_l",desk);needles[1]=models.Part(0,"needle_r",desk);
+   var lampAt=models.Marker(0,"lamp_light");if(lampAt.HasValue){var g=new GameObject("DJ desk lamp");g.transform.SetParent(desk.transform,false);g.transform.localPosition=lampAt.Value;deskLamp=g.AddComponent<Light>();deskLamp.type=LightType.Point;deskLamp.color=new Color(1f,.82f,.55f);deskLamp.intensity=.7f;deskLamp.range=1.4f;deskLamp.shadows=LightShadows.None;}
    boothKey=Lamp("DJ booth key light",new Vector3(0,2.15f,.75f),new Color(1f,.86f,.66f),1.5f,2.9f);
    boothWash=Lamp("DJ booth wash",new Vector3(0,.5f,-1.0f),new Color(1f,.36f,.58f),1.0f,2.6f);
    for(int side=-1;side<=1;side+=2){var speaker=Mount("Cabaret loudspeaker",new Vector3(side*3.8f,0,4.5f));models.Create(2,speaker);}
@@ -33,6 +37,7 @@ namespace StarlightCabaret {
    bool playing=NativeCabaretClient.World?["players"]?.Any(p=>(bool?)p["role"]?["at_desk"]==true)==true;float t=Time.time;
    boothWash.intensity=playing?1.25f+.55f*Mathf.Sin(t*2.1f):.55f;boothWash.color=playing?Color.Lerp(new Color(1f,.30f,.55f),new Color(.35f,.75f,1f),.5f+.5f*Mathf.Sin(t*.37f)):new Color(1f,.42f,.5f);
    boothKey.intensity=playing?1.7f:1.15f;
+   Deck(playing);
    int owner=(int?)NativeCabaretClient.World?["stage_roles"]?["microphone"]??0;var p=StageRoles.Player(owner);bool held=owner>0&&p!=null;
    if(held){bool mine=owner==CabaretNetwork.Actor;var mount=mine?(Camera.main?Camera.main.transform:null):NativeCabaretClient.FindGuest(owner);if(mount){mic.position=mount.TransformPoint(mine?new Vector3(.22f,-.24f,.40f):new Vector3(.22f,1.10f,.32f));mic.rotation=mount.rotation*Quaternion.Euler(-20,180,0);}}
    else{mic.localPosition=new Vector3(0,1.70f,4.95f);mic.localRotation=Quaternion.Euler(12,180,0);}
@@ -45,6 +50,18 @@ namespace StarlightCabaret {
    for(int iter=0;iter<6;iter++){rope[0]=a;rope[rope.Length-1]=b;for(int i=0;i<rope.Length-1;i++){var delta=rope[i+1]-rope[i];float length=delta.magnitude;if(length<.00001f)continue;var correction=delta*((length-segment)/length*.5f);if(i>0)rope[i]+=correction;if(i+1<rope.Length-1)rope[i+1]-=correction;}}
    for(int i=1;i<rope.Length-1;i++){if(Physics.Raycast(rope[i]+Vector3.up*.5f,Vector3.down,out var hit,1.5f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.normal.y>.5f&&rope[i].y<hit.point.y+.012f)rope[i].y=hit.point.y+.012f;}
    rope[0]=a;rope[rope.Length-1]=b;wire.SetPositions(rope);
+  }
+  void Deck(bool playing){
+   float dt=Time.deltaTime;
+   // 33⅓ turns a minute, clockwise from above; they run up in a second and run down in three.
+   spin=Mathf.MoveTowards(spin,playing?200f:0f,dt*(playing?200f:67f));turned=Mathf.Repeat(turned+spin*dt,360f);
+   for(int i=0;i<2;i++)if(platters[i])platters[i].localRotation=Quaternion.Euler(0,turned+i*137f,0);
+   // The meters read the DJ as everybody hears them (the same measure as the DJ's own level on the screen):
+   // quick to rise, slow to fall, the right a hair behind the left. At rest the needles lie to the hall's left.
+   int dj=0;var players=NativeCabaretClient.World?["players"] as Newtonsoft.Json.Linq.JArray;if(players!=null)foreach(var p in players)if((bool?)p["role"]?["at_desk"]==true){dj=(int?)p["actor"]??0;break;}
+   var voice=NativeCabaretVoice.Current;float level=dj>0&&voice?voice.LevelOf(dj):0,db=level>1e-4f?20*Mathf.Log10(level):-80,now=Mathf.InverseLerp(-54,0,db);
+   for(int i=0;i<2;i++){float want=now*(i==0?1f:.93f+.07f*Mathf.Sin(Time.time*5.3f));swing[i]=Mathf.Lerp(swing[i],want,1-Mathf.Exp(-dt*(want>swing[i]?(i==0?20f:16f):3.2f)));if(needles[i])needles[i].localRotation=Quaternion.Euler(0,0,Mathf.Lerp(48f,-48f,swing[i]));}
+   if(deskLamp)deskLamp.intensity=playing?.85f:.55f;
   }
   public void Dispose(){models.Dispose();if(brass)UnityEngine.Object.Destroy(brass);if(cableMat)UnityEngine.Object.Destroy(cableMat);}
  }
