@@ -1,0 +1,15 @@
+{
+    "asset": "abe89ba684f3d4017ad9dd33888833d9",
+    "fileName": "01a23d28-d3be-7420-991d-0bef4c7b83a6.wav",
+    "prompt": "Isolated Foley of rubber-soled winter boots walking slowly on a thick wool carpet runner. Six separate soft weighty muffled footfalls, faint fabric scuff at each toe, silence between steps. Very close dry recording, quiet studio, no other sounds, no music.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 5.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}

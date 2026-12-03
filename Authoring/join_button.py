@@ -1,11 +1,8 @@
-"""Generate the Join menu graphics and bell chime."""
+"""Generate Join menu graphics. prepare_audio.py exports the Unity AI chime."""
 
-from array import array
-from math import cos, exp, pi, sin, tau
+from math import cos, pi, sin
 from pathlib import Path
 from random import Random
-import sys
-import wave
 
 from PIL import Image, ImageDraw
 
@@ -74,34 +71,8 @@ def make_chevron():
     save_art(icon, "Chevron")
 
 
-def make_chime():
-    rate, duration = 44100, .52
-    notes = ((0.0, 659.25, .34), (.046, 987.77, .26), (.095, 1318.51, .20))
-    samples = array("h")
-    for index in range(round(rate * duration)):
-        time = index / rate
-        value = 0
-        for start, pitch, gain in notes:
-            age = time - start
-            if age < 0:
-                continue
-            phase = tau * pitch * age
-            attack = min(1, age / .004)
-            fundamental = sin(phase) * exp(-10 * age)
-            overtones = .31 * sin(2.01 * phase) * exp(-19 * age) + .13 * sin(3.86 * phase) * exp(-33 * age)
-            value += gain * attack * (fundamental + overtones)
-        tail = min(1, (duration - time) / .055)
-        samples.append(round(32767 * tail * value))
-    if sys.byteorder == "big":
-        samples.byteswap()
-    with wave.open(str(OUTPUT / "JoinChime.wav"), "wb") as file:
-        file.setparams((1, 2, rate, 0, "NONE", "not compressed"))
-        file.writeframes(samples.tobytes())
-
-
 if __name__ == "__main__":
     OUTPUT.mkdir(exist_ok=True)
     make_plate()
     make_snowflake()
     make_chevron()
-    make_chime()
