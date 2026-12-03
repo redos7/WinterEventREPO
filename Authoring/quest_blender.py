@@ -26,7 +26,9 @@ PREVIEW = arg('--preview')
 SAMPLES = int(arg('--samples', '192'))
 SIZE = int(arg('--size', '2048'))
 OUT = arg('--out', 'Map/QuestWing.glb')
-PROPS = arg('--props', 'gift_parcel,mail_parcel,travel_trunk,oak_keg,wooden_crate,brass_weight,brass_gear,wooden_plank').split(',')
+# (Every model NativeProps.Models names: a bake without one of them ships that prop as a plain grey shape.)
+PROPS = arg('--props', 'gift_parcel,mail_parcel,travel_trunk,oak_keg,wooden_crate,brass_weight,brass_gear,wooden_plank,'
+            'cheese_wheel,bread_loaf,pumpkin,fish_board,flour_sack,book_stack,storm_lantern').split(',')
 layout = json.loads((ROOT / 'Authoring/quest/layout.json').read_text())
 # What hangs flat on a wall and is there to be looked at (the room lint, quest_lint.py, checks the same list).
 WALL_PICTURES = {'landscape_painting', 'gilded_frame', 'railway_map', 'notice_board', 'clock_face', 'fish_board'}

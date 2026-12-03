@@ -31,29 +31,32 @@ namespace StarlightCabaret
         // What an old sign was made of; nothing else that happens to pass through those boxes is touched.
         static readonly string[] OldPaint = { "Petrol", "Pearl", "Ivory" };
 
-        // centre, the way it faces (degrees: 0 north/+z, 90 east/+x, 180 south, 270 west), width, height, lettered on
-        // both faces, what it says (null: the server's name), hung from above by rods of this length
-        static readonly (Vector3 at, int faces, float width, float height, bool both, string says, float rods)[] Boards =
+        // centre, the way it faces (degrees: 0 north/+z, 90 east/+x, 180 south, 270 west), width, height, whether it
+        // hangs out of doors (snow lies on it), what it says (null: the server's name), hung from above by rods of
+        // this length
+        static readonly (Vector3 at, int faces, float width, float height, bool outdoors, string says, float rods)[] Boards =
         {
             // The Noel Express platform: its name along both long edges of the canopy, the server's on both ends.
-            (new Vector3(28.10f, 2.60f, -17.10f), 90, 3.70f, .46f, false, "НОЭЛЬ-ЭКСПРЕСС", .16f),
-            (new Vector3(25.66f, 2.60f, -17.10f), 270, 3.70f, .46f, false, "НОЭЛЬ-ЭКСПРЕСС", .16f),
-            (new Vector3(26.94f, 2.56f, -19.66f), 180, 2.20f, .52f, false, null, .17f),
-            (new Vector3(26.94f, 2.56f, -14.54f), 0, 2.20f, .52f, false, null, .17f),
+            (new Vector3(28.10f, 2.60f, -17.10f), 90, 3.70f, .46f, true, "НОЭЛЬ-ЭКСПРЕСС", .16f),
+            (new Vector3(25.66f, 2.60f, -17.10f), 270, 3.70f, .46f, true, "НОЭЛЬ-ЭКСПРЕСС", .16f),
+            (new Vector3(26.94f, 2.56f, -19.66f), 180, 2.20f, .52f, true, null, .17f),
+            (new Vector3(26.94f, 2.56f, -14.54f), 0, 2.20f, .52f, true, null, .17f),
             // Frost Halt.
-            (new Vector3(28.10f, 2.60f, -42.70f), 90, 4.30f, .46f, false, "МОРОЗНЫЙ ПОЛУСТАНОК", .16f),
-            (new Vector3(25.66f, 2.60f, -42.70f), 270, 4.30f, .46f, false, "МОРОЗНЫЙ ПОЛУСТАНОК", .16f),
-            (new Vector3(26.94f, 2.56f, -45.26f), 180, 2.20f, .52f, false, null, .17f),
-            (new Vector3(26.94f, 2.56f, -40.14f), 0, 2.20f, .52f, false, null, .17f),
+            (new Vector3(28.10f, 2.60f, -42.70f), 90, 4.30f, .46f, true, "МОРОЗНЫЙ ПОЛУСТАНОК", .16f),
+            (new Vector3(25.66f, 2.60f, -42.70f), 270, 4.30f, .46f, true, "МОРОЗНЫЙ ПОЛУСТАНОК", .16f),
+            (new Vector3(26.94f, 2.56f, -45.26f), 180, 2.20f, .52f, true, null, .17f),
+            (new Vector3(26.94f, 2.56f, -40.14f), 0, 2.20f, .52f, true, null, .17f),
             // The Winterglass station, where the old boards hung.
-            (new Vector3(0f, 2.95f, -27.25f), 0, 5.75f, .82f, false, "ЗИМНЕЕ СТЕКЛО", 0f),
-            (new Vector3(-9f, 2.756f, -27.21f), 0, 2.57f, .61f, false, "КАССА", 0f),
-            (new Vector3(9f, 2.756f, -27.21f), 0, 2.91f, .61f, false, "ЛЕДНИК", 0f),
+            (new Vector3(0f, 2.95f, -27.25f), 0, 5.75f, .82f, true, "ЗИМНЕЕ СТЕКЛО", 0f),
+            (new Vector3(-9f, 2.756f, -27.21f), 0, 2.57f, .61f, true, "КАССА", 0f),
+            (new Vector3(9f, 2.756f, -27.21f), 0, 2.91f, .61f, true, "ЛЕДНИК", 0f),
             (new Vector3(-10.45f, 3.184f, -35.06f), 0, 2.43f, .59f, false, "КАССА", 0f),
             (new Vector3(0f, 2.62f, -27.78f), 180, 4.35f, .66f, false, "ПЛАТФОРМА 3", 0f),
-            // The hall: over its door, toward the room and toward the lobby.
-            (new Vector3(0f, 3.62f, -7.28f), 0, 2.50f, .92f, false, null, 0f),
-            (new Vector3(0f, 3.62f, -7.56f), 180, 2.50f, .92f, false, null, 0f),
+            // The hall's door. Toward the room the board stands on the edge of the lobby's roof, which comes through
+            // the glass there a hand's breadth (hung on the wall behind it, that edge ran across the lettering);
+            // toward the lobby, whose ceiling comes down to the door's head, a plate along the lintel.
+            (new Vector3(0f, 3.62f, -6.92f), 0, 2.50f, .92f, false, null, 0f),
+            (new Vector3(0f, 3.135f, -7.64f), 180, 2.50f, .27f, false, null, 0f),
         };
         const string Unnamed = "ЗВЁЗДНОЕ КАБАРЕ";
 
@@ -99,10 +102,10 @@ namespace StarlightCabaret
                     shape.Block("Brass", end, Flat(.035f, .10f), Flat(.035f, .10f), low, high);
                     if (b.rods > 0) shape.Block("Brass", at + (alongX ? Vector3.right : Vector3.forward) * (side * (w / 2 - .22f)), Flat(.03f, .03f), Flat(.03f, .03f), high + .035f, high + .035f + b.rods);
                 }
-                // Snow lies on it.
-                shape.Block("Fresh snow", at, Flat(w + .12f, .15f), Flat(w - .06f, .07f), high + .035f, high + .035f + Mathf.Min(.075f, h * .14f));
+                // Snow lies on it out of doors.
+                if (b.outdoors) shape.Block("Fresh snow", at, Flat(w + .12f, .15f), Flat(w - .06f, .07f), high + .035f, high + .035f + Mathf.Min(.075f, h * .14f));
                 var normal = Quaternion.Euler(0, b.faces, 0) * Vector3.forward;
-                var text = Letter(at + normal * .042f, normal, new Vector2(w - .26f, h - .13f), font, b.says == null && h > .8f);
+                var text = Letter(at + normal * .042f, normal, new Vector2(w - .26f, h - Mathf.Min(.13f, h * .33f)), font, b.says == null && h > .8f);
                 if (b.says == null) names.Add((text, h > .8f)); else text.text = b.says;
                 Hung++;
             }
