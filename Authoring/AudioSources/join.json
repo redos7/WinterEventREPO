@@ -1,0 +1,15 @@
+{
+    "asset": "a149de029dbe44be79834858f33f3aef",
+    "fileName": "01a23d29-9407-7c10-b883-f0112fd32fa1.wav",
+    "prompt": "Tiny cheerful winter game UI confirmation chime. A quick rising sparkle of three delicate music box tines in a bright major chord, soft rounded attack, muted tail. Crisp intimate and magical. Finished within half a second, silence after, clean and dry, no background.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 1.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}
