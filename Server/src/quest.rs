@@ -374,6 +374,9 @@ struct MapCoin {
 const COIN_EVERY: [u64; 2] = [5 * 60 * TICK_HZ as u64, 10 * 60 * TICK_HZ as u64];
 /// Walking this close picks it up (the capsule's middle to the coin).
 const COIN_REACH: f32 = 1.25;
+/// The grid the coins' ground is surveyed on, and the most one steps up or down between two cells of it.
+const COIN_CELL: f32 = 0.5;
+const COIN_STEP: f32 = 0.3;
 /// Everybody has this many tokens for the stall to begin with; a find in the hunt earns two more and a
 /// room solved one. Spending them takes nothing off the board.
 const TOKENS_AT_THE_DOOR: u32 = 3;
@@ -459,19 +462,22 @@ pub(crate) struct Quest {
     coin_round: u32,
     /// The last coin picked up: (round, by whom).
     coin_taken: (u32, i32),
+    /// Where coins may come out (see `coin_survey`), measured the first time one is wanted.
+    coin_ground: Option<Vec<Vector>>,
+    /// The coins draw from their own sequence: when and where one comes out changes nothing the rooms draw.
+    coin_seed: u64,
     /// People who had a team or a score and are not here now: after a restart, or gone for a moment.
     returning: Vec<SavedPerson>,
 }
 impl Quest {
     pub(crate) fn new(rooms: usize, seed: u64) -> Self {
-        Self { runs: (0..rooms).map(|_| None).collect(), seed: seed | 1, ..Default::default() }
+        Self { runs: (0..rooms).map(|_| None).collect(), seed: seed | 1, coin_seed: seed.rotate_left(29) ^ 0x9E37_79B9_7F4A_7C15 | 1, ..Default::default() }
     }
     fn random(&mut self, below: usize) -> usize {
-        // xorshift64*: unpredictable enough for puzzle answers, no dependency.
-        self.seed ^= self.seed >> 12;
-        self.seed ^= self.seed << 25;
-        self.seed ^= self.seed >> 27;
-        ((self.seed.wrapping_mul(0x2545F4914F6CDD1D) >> 33) as usize) % below.max(1)
+        xorshift(&mut self.seed, below)
+    }
+    fn coin_random(&mut self, below: usize) -> usize {
+        xorshift(&mut self.coin_seed, below)
     }
     /// The numbers 0..n in a drawn order.
     fn shuffle(&mut self, n: usize) -> Vec<u8> {
@@ -1197,13 +1203,14 @@ impl Room {
         let tick = self.tick.max(1);
         if self.quest.coin_next == 0 {
             let span = (COIN_EVERY[1] - COIN_EVERY[0]) as usize;
-            self.quest.coin_next = tick + COIN_EVERY[0] + self.quest.random(span) as u64;
+            self.quest.coin_next = tick + COIN_EVERY[0] + self.quest.coin_random(span) as u64;
         }
         if let Some((at, round)) = self.quest.coin.as_ref().map(|c| (c.at, c.round)) {
             let taker = self
                 .players
                 .iter()
-                .filter(|(_, p)| p.wing.is_none() && !p.role.flying && !matches!(p.role.kind, StageRole::Host | StageRole::Operator))
+                // Walked into: not reached from a chair or the train going by.
+                .filter(|(actor, p)| p.wing.is_none() && !p.role.flying && p.seat.is_none() && !self.activities.berths.contains(actor) && !matches!(p.role.kind, StageRole::Host | StageRole::Operator))
                 .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation().distance(at)))
                 .filter(|(_, d)| *d <= COIN_REACH)
                 .min_by(|a, b| a.1.total_cmp(&b.1))
@@ -1230,36 +1237,118 @@ impl Room {
             self.quest.coin_next = tick + 5 * TICK_HZ as u64;
         }
     }
-    /// A random open spot on the grounds: at ground level under the open sky, off the ice, out of the wing,
-    /// with nothing standing right against it.
+    /// A random spot of the coins' ground with nothing standing on it now (a prop, a snowman, somebody's
+    /// dropped cup), the coin a hand's breadth over the ground.
     fn coin_place(&mut self) -> Option<Vector> {
-        let [x0, z0, x1, z1] = self.map.bounds;
-        let wing = self.map.quest.as_ref().map(|q| q.bounds);
+        if self.quest.coin_ground.is_none() {
+            self.quest.coin_ground = Some(self.coin_survey());
+        }
+        let count = self.quest.coin_ground.as_ref().map_or(0, Vec::len);
+        if count == 0 {
+            return None;
+        }
         let people: Vec<ColliderHandle> = self.players.values().map(|p| p.collider).collect();
         let not_people = |handle: ColliderHandle, _: &Collider| !people.contains(&handle);
         for _ in 0..24 {
-            let x = x0 + 2. + (x1 - x0 - 4.).max(0.) * self.quest.random(10_000) as f32 / 10_000.;
-            let z = z0 + 2. + (z1 - z0 - 4.).max(0.) * self.quest.random(10_000) as f32 / 10_000.;
-            if wing.is_some_and(|w| x >= w[0] - 2. && x <= w[2] + 2. && z >= w[1] - 2. && z <= w[3] + 2.) {
-                continue;
-            }
-            if self.map.ice.iter().any(|ice| inside(&ice.outline, x, z)) {
-                continue;
-            }
+            let pick = self.quest.coin_random(count);
+            let at = self.quest.coin_ground.as_ref().unwrap()[pick];
             let filter = QueryFilter::default().exclude_sensors().predicate(&not_people);
-            let Some((_, fall)) = self.physics.cast_ray(&Ray::new(self.map.point([x, 40., z]), Vector::NEG_Y), 60., true, filter) else { continue };
-            let ground = 40. - fall;
-            if !(-0.8..=0.9).contains(&ground) {
-                continue;
-            }
-            let lift = self.map.point([x, ground + 0.45, z]);
-            let filter = QueryFilter::default().exclude_sensors().predicate(&not_people);
+            let lift = at + Vector::Y * 0.45;
             if [Vector::X, Vector::NEG_X, Vector::Z, Vector::NEG_Z].iter().any(|dir| self.physics.cast_ray(&Ray::new(lift, *dir), 0.7, true, filter).is_some()) {
                 continue;
             }
-            return Some(self.map.point([x, ground + 0.12, z]));
+            // Something lying flat on the spot (under the side rays) shows up as ground risen above the survey's.
+            let filter = QueryFilter::default().exclude_sensors().predicate(&not_people);
+            let Some((_, fall)) = self.physics.cast_ray(&Ray::new(at + Vector::Y * 1.5, Vector::NEG_Y), 2.5, true, filter) else { continue };
+            if (1.5 - fall).abs() > 0.08 {
+                continue;
+            }
+            return Some(at + Vector::Y * 0.12);
         }
         None
+    }
+    /// The ground coins come out on: what one walks to from the hall (`walk_survey`), off the ice and out of
+    /// the wing.
+    fn coin_survey(&self) -> Vec<Vector> {
+        let wing = self.map.quest.as_ref().map(|q| q.bounds);
+        let origin = Vector::from_array(self.map.origin);
+        self.walk_survey()
+            .into_iter()
+            .filter(|v| {
+                let local = *v - origin;
+                let in_wing = wing.is_some_and(|b| local.x >= b[0] - 2. && local.x <= b[2] + 2. && local.z >= b[1] - 2. && local.z <= b[3] + 2.);
+                !in_wing && !self.map.ice.iter().any(|ice| inside(&ice.outline, local.x, local.z))
+            })
+            .collect()
+    }
+    /// Wherever somebody on foot gets to from the hall, indoors or out: a flood over half-metre cells from
+    /// the arrival anchors, a stair's height up or down at a time and through no wall or fence, into cells
+    /// with room for a body all round and a head's height clear over them. Only what stands for good is
+    /// measured (props, the gate and the train come and go). World points on the ground.
+    fn walk_survey(&self) -> Vec<Vector> {
+        let [x0, z0, x1, z1] = self.map.bounds;
+        let (w, h) = (((x1 - x0) / COIN_CELL) as usize + 1, ((z1 - z0) / COIN_CELL) as usize + 1);
+        let cell = |k: usize| (x0 + (k % w) as f32 * COIN_CELL, z0 + (k / w) as f32 * COIN_CELL);
+        let fixed = || QueryFilter::only_fixed().exclude_sensors();
+        // From head height down: NaN where there is nothing to stand on, the ray starts inside something, or
+        // the ground is higher than one stands upright under that height.
+        const HEAD: f32 = 2.6;
+        let ground: Vec<f32> = (0..w * h)
+            .map(|k| {
+                let (x, z) = cell(k);
+                match self.physics.cast_ray(&Ray::new(self.map.point([x, HEAD, z]), Vector::NEG_Y), 6., true, fixed()) {
+                    Some((_, t)) if t >= 1.8 => HEAD - t,
+                    _ => f32::NAN,
+                }
+            })
+            .collect();
+        let neighbour = |k: usize, di: i32, dj: i32| -> Option<usize> {
+            let (i, j) = ((k % w) as i32 + di, (k / w) as i32 + dj);
+            (i >= 0 && j >= 0 && (i as usize) < w && (j as usize) < h).then(|| j as usize * w + i as usize)
+        };
+        // Room for a body: every cell around is ground within a step of this one, and a body a little wider
+        // than a guest's stands there touching nothing from a step's height up (a thin rail or the end of one
+        // falls between the vertical rays).
+        let body = SharedShape::capsule_y(0.36, 0.36);
+        let roomy = |k: usize| {
+            if ground[k].is_nan() || !(-1..=1).all(|dj| (-1..=1).all(|di| neighbour(k, di, dj).is_some_and(|n| (ground[n] - ground[k]).abs() <= COIN_STEP))) {
+                return false;
+            }
+            let (x, z) = cell(k);
+            let centre = self.map.point([x, ground[k] + COIN_STEP + 0.02 + 0.72, z]);
+            self.physics.intersect_shape(Pose::from_translation(centre), body.as_ref(), fixed()).next().is_none()
+        };
+        // Nothing between two cells at knee height (a fence the vertical rays fell either side of).
+        let open = |a: usize, b: usize| {
+            let ((xa, za), (xb, zb)) = (cell(a), cell(b));
+            let from = self.map.point([xa, ground[a].max(ground[b]) + 0.4, za]);
+            let toward = Vector::new(xb - xa, 0., zb - za) / COIN_CELL;
+            self.physics.cast_ray(&Ray::new(from, toward), COIN_CELL, true, fixed()).is_none()
+        };
+        let mut seen = vec![false; w * h];
+        let mut queue = std::collections::VecDeque::new();
+        for a in &self.map.arrivals {
+            let i = ((a[0] - x0) / COIN_CELL).round().clamp(0., (w - 1) as f32) as usize;
+            let j = ((a[2] - z0) / COIN_CELL).round().clamp(0., (h - 1) as f32) as usize;
+            let k = j * w + i;
+            if !seen[k] && roomy(k) {
+                seen[k] = true;
+                queue.push_back(k);
+            }
+        }
+        let mut out = Vec::new();
+        while let Some(k) = queue.pop_front() {
+            let (x, z) = cell(k);
+            out.push(self.map.point([x, ground[k], z]));
+            for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let Some(n) = neighbour(k, di, dj) else { continue };
+                if !seen[n] && roomy(n) && open(k, n) {
+                    seen[n] = true;
+                    queue.push_back(n);
+                }
+            }
+        }
+        out
     }
     /// Midnight: the estate's own finale effects are driven by these stamps.
     fn quest_strike(&mut self) {
@@ -1857,7 +1946,7 @@ impl Room {
             }
         }
         scores.sort_by(|a, b| b.1.points.cmp(&a.1.points).then(a.0.cmp(&b.0)));
-        let scores: Vec<Value> = scores.into_iter().map(|(actor, s, here)| json!({"actor":actor,"name":s.name,"points":s.points,"finds":s.finds,"rooms":s.rooms,"here":here})).collect();
+        let scores: Vec<Value> = scores.into_iter().map(|(actor, s, here)| json!({"actor":actor,"name":s.name,"points":s.points,"finds":s.finds,"rooms":s.rooms,"coins":s.coins,"here":here})).collect();
         let hunt = match &self.quest.hunt {
             None => Value::Null,
             Some(h) => {
@@ -1882,6 +1971,13 @@ impl Room {
         json!({"minutes":self.quest.minutes,"struck":self.quest.struck,"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
     }
 }
+/// xorshift64*: unpredictable enough for puzzle answers, no dependency.
+fn xorshift(seed: &mut u64, below: usize) -> usize {
+    *seed ^= *seed >> 12;
+    *seed ^= *seed << 25;
+    *seed ^= *seed >> 27;
+    ((seed.wrapping_mul(0x2545F4914F6CDD1D) >> 33) as usize) % below.max(1)
+}
 /// Whether (x, z) is inside the polygon (even-odd rule).
 fn inside(outline: &[[f32; 2]], x: f32, z: f32) -> bool {
     let mut odd = false;
@@ -1895,3 +1991,324 @@ fn inside(outline: &[[f32; 2]], x: f32, z: f32) -> bool {
     }
     odd
 }
+
+#[cfg(test)]
+mod coin_regression {
+    use super::*;
+    /// The shipped map, `guests` guests in from the hall, settled.
+    fn room(guests: i32) -> Room {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("coins".into(), map, 3).unwrap();
+        r.open = true;
+        for actor in 1..=guests {
+            r.join(actor, format!("guest{actor}")).unwrap();
+        }
+        for _ in 0..45 {
+            r.step();
+        }
+        r
+    }
+    fn at(r: &Room, actor: i32) -> Vector {
+        r.physics.bodies[r.players[&actor].body].translation()
+    }
+    /// One tick of `actor` walking toward (x, z); everybody else stands.
+    fn stride(r: &mut Room, actor: i32, x: f32, z: f32, seq: &mut u32) -> f32 {
+        let here = at(r, actor);
+        let (dx, dz) = (x - here.x, z - here.z);
+        let far = (dx * dx + dz * dz).sqrt();
+        *seq += 1;
+        let scale = far.max(1.);
+        r.input(actor, Input { seq: *seq, direction: [dx / scale, dz / scale], yaw: dx.atan2(dz).to_degrees(), ..Default::default() }).unwrap();
+        r.step();
+        far
+    }
+    /// Sets a coin down by hand at a world point on the ground, as `coin_step` would.
+    fn lay(r: &mut Room, at: Vector) -> u32 {
+        r.quest.coin_round += 1;
+        r.quest.coin = Some(MapCoin { at, round: r.quest.coin_round });
+        r.quest.coin_next = u64::MAX;
+        r.quest.coin_round
+    }
+    fn coins_of(r: &Room, actor: i32) -> u32 {
+        r.quest.scores.get(&actor).map_or(0, |s| s.coins)
+    }
+    /// Ground under a world (x, z), from head height.
+    fn ground(r: &Room, x: f32, z: f32) -> Vector {
+        let from = Vector::new(x, r.map.origin[1] + 2.6, z);
+        let (_, t) = r.physics.cast_ray(&Ray::new(from, Vector::NEG_Y), 6., true, QueryFilter::only_fixed().exclude_sensors()).unwrap();
+        from - Vector::Y * t
+    }
+    /// A route on foot over the coins' own grid between two of its cells (breadth first, four ways), as
+    /// world points: what the test walks, so a coin the survey calls reachable is walked to for real.
+    fn route(r: &Room, cells: &[Vector], from: Vector, to: Vector) -> Option<Vec<Vector>> {
+        let key = |v: Vector| (((v.x - r.map.origin[0]) / COIN_CELL).round() as i32, ((v.z - r.map.origin[2]) / COIN_CELL).round() as i32);
+        // Around the props where they stand now (the survey leaves them out: they are pushed about).
+        let people: Vec<ColliderHandle> = r.players.values().map(|p| p.collider).collect();
+        let not_people = |handle: ColliderHandle, _: &Collider| !people.contains(&handle);
+        let free = |v: &Vector| {
+            let knee = *v + Vector::Y * 0.4;
+            let filter = QueryFilter::default().exclude_sensors().predicate(&not_people);
+            [Vector::X, Vector::NEG_X, Vector::Z, Vector::NEG_Z].iter().all(|dir| r.physics.cast_ray(&Ray::new(knee, *dir), 0.45, true, filter).is_none())
+                && r.physics.cast_ray(&Ray::new(*v + Vector::Y * 1.8, Vector::NEG_Y), 1.75, true, filter).is_none()
+        };
+        let known: std::collections::HashMap<(i32, i32), Vector> = cells.iter().filter(|v| free(v) || v.distance(to) < 0.1).map(|v| (key(*v), *v)).collect();
+        let start = key(*known.values().min_by(|a, b| a.distance(from).total_cmp(&b.distance(from)))?);
+        let goal = key(to);
+        let mut came: std::collections::HashMap<(i32, i32), (i32, i32)> = std::collections::HashMap::new();
+        let mut queue = std::collections::VecDeque::from([start]);
+        came.insert(start, start);
+        while let Some(c) = queue.pop_front() {
+            if c == goal {
+                let mut path = vec![known[&c]];
+                let mut k = c;
+                while came[&k] != k {
+                    k = came[&k];
+                    if let Some(v) = known.get(&k) {
+                        path.push(*v);
+                    }
+                }
+                path.reverse();
+                return Some(path);
+            }
+            for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = (c.0 + d.0, c.1 + d.1);
+                if known.contains_key(&n) && !came.contains_key(&n) {
+                    came.insert(n, c);
+                    queue.push_back(n);
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn coins_come_out_on_ground_one_walks_to_indoors_and_out() {
+        let mut r = room(1);
+        let clock = std::time::Instant::now();
+        let cells = r.coin_survey();
+        println!("surveyed in {:?}", clock.elapsed());
+        assert!(cells.len() > 4000, "a good part of the estate is coin ground ({} cells)", cells.len());
+        let roofed = |r: &Room, v: Vector| r.physics.cast_ray(&Ray::new(v + Vector::Y * 2.2, Vector::Y), 30., true, QueryFilter::only_fixed().exclude_sensors()).is_some();
+        let indoors = cells.iter().filter(|v| roofed(&r, **v)).count();
+        println!("coin ground: {} cells, {} of them under a roof", cells.len(), indoors);
+        assert!(indoors > 100 && indoors < cells.len() - 1000, "indoors and out ({indoors} of {} under a roof)", cells.len());
+        let wing = r.map.quest.as_ref().unwrap().bounds;
+        for v in &cells {
+            let local = *v - Vector::from_array(r.map.origin);
+            assert!(!r.map.icy(v.x, v.y, v.z), "no coin on the ice at {local:?}");
+            assert!(local.x < wing[0] || local.x > wing[2] || local.z < wing[1] || local.z > wing[3], "no coin in the wing");
+            assert!((ground(&r, v.x, v.z).y - v.y).abs() < 0.01, "on the ground at {local:?}");
+        }
+        // Coins as they are drawn: each on that ground, nothing standing there, a hand's breadth up.
+        for _ in 0..300 {
+            let coin = r.coin_place().expect("a place is found");
+            let below = ground(&r, coin.x, coin.z);
+            assert!((coin.y - below.y - 0.12).abs() < 0.02, "a coin lies just over the ground: {coin:?} over {below:?}");
+            assert!(cells.iter().any(|g| g.distance(coin - Vector::Y * 0.12) < 0.01));
+        }
+    }
+
+    #[test]
+    fn a_coin_is_walked_to_from_the_hall_wherever_it_comes_out() {
+        let mut r = room(1);
+        let walkable = r.walk_survey();
+        let mut seq = 0;
+        let mut taken = 0;
+        for n in 0..25 {
+            let coin = loop {
+                let c = r.coin_place().unwrap();
+                // Far enough to be a walk across the estate, not a step.
+                if c.distance(at(&r, 1)) > 12. {
+                    break c;
+                }
+            };
+            let round = lay(&mut r, coin);
+            let me = at(&r, 1);
+            let path = route(&r, &walkable, me, coin - Vector::Y * 0.12).unwrap_or_else(|| panic!("coin {n} at {coin:?} has a route"));
+            'walk: for (k, point) in path.iter().enumerate() {
+                for _ in 0..90 {
+                    if r.quest.coin.is_none() {
+                        break 'walk;
+                    }
+                    if stride(&mut r, 1, point.x, point.z, &mut seq) < if k + 1 == path.len() { 0.2 } else { 0.45 } {
+                        continue 'walk;
+                    }
+                }
+                panic!("coin {n}: stuck at {:?} on the way to {point:?} (coin at {coin:?})", at(&r, 1));
+            }
+            for _ in 0..30 {
+                if r.quest.coin.is_none() {
+                    break;
+                }
+                r.step();
+            }
+            assert!(r.quest.coin.is_none(), "coin {n} at {coin:?} was taken by walking onto it (stood at {:?})", at(&r, 1));
+            assert_eq!(r.quest.coin_taken, (round, 1));
+            taken += 1;
+            assert_eq!(coins_of(&r, 1), taken);
+        }
+        assert_eq!(r.tokens(1), TOKENS_AT_THE_DOOR + 25, "a token a coin");
+    }
+
+    #[test]
+    fn a_coin_comes_out_every_five_to_ten_minutes_one_at_a_time() {
+        let mut r = room(1);
+        let start = r.tick;
+        while r.quest.coin.is_none() {
+            r.step();
+            assert!(r.tick - start <= COIN_EVERY[1] + 30, "a coin came out within ten minutes");
+        }
+        let first = r.tick - start;
+        assert!(first >= COIN_EVERY[0] - 1, "not before five minutes ({first} ticks)");
+        assert_eq!(r.snapshot()["quest"]["coin"]["round"], 1);
+        // Nobody walks over it: it stays, and no second one comes.
+        let lying = r.quest.coin.as_ref().unwrap().at;
+        for _ in 0..COIN_EVERY[1] + 60 {
+            r.step();
+        }
+        assert_eq!(r.quest.coin.as_ref().map(|c| (c.at, c.round)), Some((lying, 1)), "one coin at a time");
+        // Taken: the next one is drawn five to ten minutes on.
+        let body = r.players[&1].body;
+        r.physics.bodies[body].set_translation(lying + Vector::Y * 0.8, true);
+        r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+        r.step();
+        assert!(r.quest.coin.is_none());
+        r.step();
+        let wait = r.quest.coin_next - r.tick;
+        assert!((COIN_EVERY[0] - 1..=COIN_EVERY[1]).contains(&wait), "next in {wait} ticks");
+        // Nobody in: the clock stands (the room does not step), and nothing comes out for an empty room.
+        r.leave(1).unwrap();
+        let tick = r.tick;
+        for _ in 0..COIN_EVERY[1] {
+            r.step();
+        }
+        assert_eq!((r.tick, r.quest.coin.is_none()), (tick, true));
+    }
+
+    #[test]
+    fn walking_into_a_coin_takes_it_once_for_one_guest_only() {
+        let mut r = room(3);
+        let mut seq = 0;
+        // An open place in the courtyard, on the ground there.
+        let spot = r.coin_place().unwrap();
+        let round = lay(&mut r, spot);
+        let s = r.snapshot();
+        assert_eq!(s["quest"]["coin"]["round"], round);
+        let shown: Vec<f32> = (0..3).map(|k| s["quest"]["coin"]["at"][k].as_f64().unwrap() as f32).collect();
+        assert!(Vector::new(shown[0], shown[1], shown[2]).distance(spot) < 0.002, "clients are told where it is");
+        assert_eq!(s["players"].as_array().unwrap().iter().map(|p| p["tokens"].as_u64().unwrap()).collect::<Vec<_>>(), vec![3, 3, 3]);
+        // Guests 1 and 2 both arrive at it, 1 a stride ahead: 1 takes it, and only once.
+        for guest in [1, 2] {
+            let b = r.players[&guest].body;
+            let off = if guest == 1 { 1.6 } else { 2.4 };
+            r.physics.bodies[b].set_translation(spot + Vector::new(off, 0.8, 0.), true);
+            r.physics.bodies[b].set_linvel(Vector::ZERO, true);
+        }
+        let mut ticks = 0;
+        while r.quest.coin.is_some() {
+            stride(&mut r, 1, spot.x, spot.z, &mut seq);
+            ticks += 1;
+            assert!(ticks < 60, "walking into it takes it");
+        }
+        assert!(at(&r, 1).distance(spot) <= COIN_REACH + 0.01);
+        assert_eq!((coins_of(&r, 1), coins_of(&r, 2), coins_of(&r, 3)), (1, 0, 0));
+        assert_eq!(r.quest.coin_taken, (round, 1));
+        // Both walk over the spot for a while: nothing more is paid to anybody.
+        for _ in 0..90 {
+            stride(&mut r, 2, spot.x, spot.z, &mut seq);
+        }
+        assert_eq!((coins_of(&r, 1), coins_of(&r, 2)), (1, 0));
+        let s = r.snapshot();
+        assert!(s["quest"]["coin"].is_null(), "gone for everybody");
+        assert_eq!(s["quest"]["coin_taken"], json!({"round": round, "actor": 1}));
+        let tokens: Vec<u64> = s["players"].as_array().unwrap().iter().map(|p| p["tokens"].as_u64().unwrap()).collect();
+        assert_eq!(tokens, vec![4, 3, 3], "a token for the coin");
+        let line = s["quest"]["scores"].as_array().unwrap().iter().find(|l| l["actor"] == 1).unwrap().clone();
+        assert_eq!((line["coins"].as_u64(), line["points"].as_i64()), (Some(1), Some(0)), "on the board as a coin, not points");
+        // Two at the same coin in the same tick: the nearer one has it.
+        let round = lay(&mut r, spot);
+        for (guest, off) in [(2, 0.5), (3, 0.9)] {
+            let b = r.players[&guest].body;
+            r.physics.bodies[b].set_translation(spot + Vector::new(off, 0.8, 0.), true);
+            r.physics.bodies[b].set_linvel(Vector::ZERO, true);
+        }
+        r.step();
+        assert_eq!((coins_of(&r, 2), coins_of(&r, 3), r.quest.coin_taken), (1, 0, (round, 2)));
+    }
+
+    #[test]
+    fn the_host_the_seated_and_the_wing_do_not_pick_up_coins() {
+        let mut r = room(2);
+        let spot = r.coin_place().unwrap();
+        lay(&mut r, spot);
+        r.set_role(1, StageRole::Host).unwrap();
+        let b = r.players[&1].body;
+        r.physics.bodies[b].set_translation(spot + Vector::Y * 0.8, true);
+        for _ in 0..10 {
+            r.step();
+        }
+        assert!(r.quest.coin.is_some() && coins_of(&r, 1) == 0, "the host runs the evening, not the coins");
+        // A guest set into the wing over the coin's place (as a warp would) does not take it either.
+        r.players.get_mut(&2).unwrap().wing = Some(0);
+        let b = r.players[&2].body;
+        r.physics.bodies[b].set_translation(spot + Vector::Y * 0.8, true);
+        r.coin_step();
+        assert!(r.quest.coin.is_some() && coins_of(&r, 2) == 0);
+        r.players.get_mut(&2).unwrap().wing = None;
+        r.coin_step();
+        assert_eq!(coins_of(&r, 2), 1);
+    }
+
+    #[test]
+    fn coins_are_kept_by_name_across_a_dropped_connection_and_a_restart() {
+        let mut r = room(2);
+        for _ in 0..2 {
+            let spot = r.coin_place().unwrap();
+            lay(&mut r, spot);
+            let b = r.players[&1].body;
+            r.physics.bodies[b].set_translation(spot + Vector::Y * 0.8, true);
+            r.coin_step();
+        }
+        r.token_spend(1).unwrap();
+        assert_eq!((coins_of(&r, 1), r.tokens(1)), (2, 4));
+        let mark = r.evening_mark();
+        // Dropped and back under another actor number.
+        r.leave(1).unwrap();
+        r.join(11, "guest1".into()).unwrap();
+        assert_eq!((coins_of(&r, 11), r.tokens(11)), (2, 4));
+        assert_ne!(r.evening_mark(), 0);
+        let _ = mark;
+        // A restart: the checkpoint as written to disk, into a new room, people back in another order.
+        let saved: SavedRoom = serde_json::from_slice(&serde_json::to_vec(&r.saved()).unwrap()).unwrap();
+        let disk = serde_json::to_value(&saved).unwrap();
+        assert!(disk["evening"]["people"].as_array().unwrap().iter().any(|p| p["name"] == "guest1" && p["coins"] == 2 && p["spent"] == 1));
+        let mut again = Room::restore(saved, r.map.clone(), 9).unwrap();
+        again.open = true;
+        again.join(5, "guest2".into()).unwrap();
+        again.join(6, "guest1".into()).unwrap();
+        assert_eq!((coins_of(&again, 6), again.tokens(6), again.tokens(5)), (2, 4, 3));
+        let s = again.snapshot();
+        assert_eq!(s["quest"]["scores"].as_array().unwrap().iter().find(|l| l["name"] == "guest1").unwrap()["coins"], 2);
+        // A checkpoint from before coins existed still loads, as no coins.
+        let mut old = serde_json::to_value(r.saved()).unwrap();
+        for p in old["evening"]["people"].as_array_mut().unwrap() {
+            p.as_object_mut().unwrap().remove("coins");
+        }
+        let mut before = Room::restore(serde_json::from_value(old).unwrap(), r.map.clone(), 10).unwrap();
+        before.open = true;
+        before.join(1, "guest1".into()).unwrap();
+        assert_eq!(coins_of(&before, 1), 0);
+    }
+
+    #[test]
+    fn a_coin_found_nowhere_open_is_tried_again_shortly() {
+        let mut r = room(1);
+        r.quest.coin_ground = Some(Vec::new());
+        r.quest.coin_next = r.tick + 1;
+        r.step();
+        r.step();
+        assert!(r.quest.coin.is_none());
+        assert_eq!(r.quest.coin_next, r.tick - 1 + 5 * TICK_HZ as u64);
+    }
+}
+
