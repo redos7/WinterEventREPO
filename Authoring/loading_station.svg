@@ -76,16 +76,9 @@
     </g>
     <g transform="translate(622 309) scale(.94 1)">
       <use xlink:href="#wg276-ticket-arch"/>
-      <!-- The ticket clerk sits behind the left pane, above the speaking slot. -->
-      <path fill="#686868" d="M-21 36H20V76H-21Z"/>
-      <path fill="#888" d="M2 38H18V42H2ZM7 45H18V47H7Z"/>
-      <path fill="#363636" d="M-21 76V69Q-18 62-12 62H-7Q-2 62 3 72V76Z"/>
-      <path fill="#d5d5d5" stroke="#373737" stroke-width="1.5" d="M-18 62V52Q-18 46-12 46H-8Q-3 47-3 52V62Z"/>
-      <path fill="#404040" d="M-20 47Q-12 41-2 46L-4 50H-19Z"/>
-      <path fill="#272727" d="M-13 52H-10V56H-13ZM-7.5 52H-4.5V56H-7.5Z"/>
-      <path fill="#aaa" d="M-16 65 -11 69 -8 64 -9 72Z"/>
-      <path fill="#aaa" d="m4 74 8-6 8 1-6 6Z"/>
       <use xlink:href="#wg276-window-frame"/>
+      <!-- The open ticket window frames the native loading character. -->
+      <path fill="#000" d="M-23 35H23V76H-23Z"/>
     </g>
     <g transform="translate(783 309) scale(.94 1)">
       <use xlink:href="#wg276-ticket-arch"/>
@@ -104,10 +97,9 @@
       <use xlink:href="#wg276-window-frame"/>
     </g>
 
-    <!-- The clerk's counter, a parcel scale, and the cutout in the service glass. -->
-    <path fill="#535353" d="M535 385v-4h5l1-5h6l2 5h6v4Zm68 0v-2h6l2-5h7v-4h7v5h6v4h10v2Z"/>
+    <!-- The ticket counter and a parcel scale. -->
+    <path fill="#535353" d="M535 385v-4h5l1-5h6l2 5h6v4Z"/>
     <path fill="#393939" d="M540 373h12l-3 3h-7Z"/>
-    <path stroke="#5c5c5c" fill="none" stroke-width="2" d="M617 377v-7a5 5 0 0 1 10 0v7"/>
     <path fill="#242424" d="M522 386h63v6h-63Zm66 0h68v6h-68Z"/>
     <path fill="#dbdbdb" d="M521 385h65v2h-65Zm66 0h70v2h-70Z"/>
 
