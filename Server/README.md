@@ -372,3 +372,23 @@ Found with it and fixed for every prop: the throw of a release was measured from
 the distance the thing was first taken at whenever the last input before the release carried no pull point,
 and the stock grabber's never does. A thing held nearer or farther than it was taken was kicked off the place
 it was being set down on. The hold remembers where it was last pulled to (`Grab::pulled`).
+
+## Coins, tidying up and the snowy grounds (2.17.0)
+
+- **Map coins** (`quest.rs`): one coin at a time, laid every 5 to 10 minutes (`COIN_EVERY`, its own random
+  sequence so the puzzles draw as before) on a place one reaches on foot from the arrival anchors: a flood
+  over half-metre cells (`walk_survey`), a stair's height at a time, room for a body, never on ice or in the
+  wing. Taken by whoever comes within `COIN_REACH` (1.25 m) on foot (not seated, not riding). The snapshot
+  carries `quest.coin` and `quest.coin_taken {round, actor}`; scores and the evening's checkpoint carry
+  `coins`; `tokens = 3 + coins + 2 * finds + rooms - spent`.
+- **Tidying up** (`tidy.rs`): what players made (bought cups, loose lumps of snow) is removed `LITTER_TICKS`
+  (60 s) after it was last held or moved, with a puff (`snow.serial`); a full bought cup standing upright
+  on a table or counter keeps `CUP_TIDY_TICKS` (120 s). Authored props are never removed: a minute away from
+  home (0.5 m or tipped) and untouched, they are put back (quest props only while their room has no run).
+- **Terrain** (`export_map.py` from `Mod/Grounds/terrain.json`): the drifts, the embankment and the arcade's
+  gallery deck are triangle meshes in `meshes` (the drifts and the bank marked `snow`: one packs and rolls
+  snow on them); the client draws the very same triangles. The estate GLB is unchanged (map identity kept).
+  Gaps under 0.7 m between tree trunks are closed with thin `Tree gap` boxes (a guest wedged there was
+  thrown up). Props of the grounds standing on ground the estate lays higher (`layout.raised`, the station
+  apron at 0.0) stand on it, the stall's counter and serving places with them.
+

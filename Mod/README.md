@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.16.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.17.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -551,8 +551,38 @@ There are thirty-six lumps in a room, eighteen of them in the estate's six snowm
 loose lump nobody has touched for three minutes melts away, and when all are out a new snowball is
 made of the one that has lain longest with nobody by.
 
-The Event Server of 2.17 is needed. On an older one the snowmen stand as models, as before, and
-there is nothing to pack.
+**Coins.** Every five to ten minutes a coin turns up somewhere on the estate one can walk to from
+the hall, indoors or out (never on the ice, in the quest wing, on a chair or on the train). It is the
+game's own gold coin, turning slowly in a soft glow. Walk into it to take it: a glint, the game's
+chink, and it is gone for everybody. What one has shows as the game's own token stack (the column
+the shop shows for cosmetic boxes found), one golden token a coin. Coins are what the stall takes:
+everybody comes in with three, a coin found is one more, a find in the hunt two and a room solved
+one. The board counts the coins each guest found.
+
+**Tidying up.** What guests made (a cup bought at the stall, a snowball, a loose lump) is gone a
+minute after it was last touched, in a puff of snow; a full cup set down on a table or the counter
+waits two minutes. The estate's own things are never taken away: left a minute away from where they
+belong, they go back there (in a quest room only once its team has left it).
+
+**The winter stall and the DJ booth** are new models: a market stall with a snowy roof, icicles, an
+awning, a samovar that steams and a lantern that flickers over the counter, its sign reading «Зимняя
+лавка» and an easel with the menu; a DJ booth on the stage with two turntables whose records turn
+while somebody plays, a mixer, a lamp, a microphone, a crate of records and a pair of meters whose
+needles follow the DJ's level. The stall, the freight and the luggage cart by the station stand on
+the station's stone apron now, not 31 cm down in it.
+
+**Snow lying about.** Snow is banked against the walls and fences and lies in the lee of the trees,
+and the fields have low mounds; the line runs on a smooth snowy embankment instead of retaining
+walls; the ice arcade stands on a timber gallery and the snow shed's and bell crossing's posts on
+the bank's shoulders: nothing hangs in the air any more. One walks, slides and packs snow on just
+what one sees. The pond stays flat ice.
+
+**Fixed.** A quest room's own prompt (a lock's signs on the night run) is no longer covered by the
+venue's general one. A room the Event Server refuses (full) no longer throws an error in the game.
+The Event Server's status box is shown only while getting in.
+
+The Event Server of 2.17 is needed. On an older one the snowmen stand as models, as before, there
+is nothing to pack and no coins turn up.
 
 
 The Moon's surface is NASA's Lunar Reconnaissance Orbiter colour map (Scientific Visualization
