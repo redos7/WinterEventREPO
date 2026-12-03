@@ -16,6 +16,9 @@ namespace StarlightCabaret
     [DefaultExecutionOrder(15600)]
     internal sealed class QuestRooms : MonoBehaviour
     {
+        // The frame on which a room put its own prompt where the game says what one looks at; the plugin's general hint
+        // (the night run's note, say) must not write over it in its LateUpdate.
+        internal static int PromptFrame=-1;
         sealed class Label{internal TextMeshPro Text;internal string Last;}
         sealed class View
         {
@@ -502,7 +505,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             var pc=PlayerController.instance;if(!pc||!pc.rb)return;
             float reach=((float?)built?["hunt"]?["reach"]??1.9f)-.15f;var centre=body+Vector3.up*.9f;
             if(!hidden.Any(h=>Vector3.Distance(centre,h.At)<=reach))return;
-            var key=CabaretPlugin.UseKey;SemiFunc.UIItemInfoText(null,"["+key+"]  Забрать: "+HuntKinds[kind].what);
+            var key=CabaretPlugin.UseKey;PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+"]  Забрать: "+HuntKinds[kind].what);
             if(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&Input.GetKeyDown(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",0}});
         }
         static bool Member(JObject quest,int team)=>team!=0&&quest["teams"]?.Any(t=>(int)t["id"]==team&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
@@ -524,7 +527,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             if(best<0)return;
             var key=CabaretPlugin.UseKey;
             string what=view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
-            SemiFunc.UIItemInfoText(null,"["+key+"]  "+what);
+            PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+"]  "+what);
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked;
             if(accepting&&Input.GetKeyDown(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",best}});
         }
