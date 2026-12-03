@@ -78,6 +78,7 @@ pub struct Engine {
     pub rooms: BTreeMap<String, Room>,
     epoch: u64,
     dirty: bool,
+    evening: Vec<u64>,
     timings: Vec<u64>,
     steps: u64,
 }
@@ -91,6 +92,7 @@ impl Engine {
                 .unwrap()
                 .as_millis() as u64,
             dirty: false,
+            evening: Vec::new(),
             timings: Vec::new(),
             steps: 0,
         }
@@ -127,9 +129,11 @@ impl Engine {
     }
     pub fn save(&mut self, path: &Path) -> Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
-        if !self.dirty {
+        let evening: Vec<u64> = self.rooms.values().map(Room::evening_mark).collect();
+        if !self.dirty && evening == self.evening {
             return Ok(());
         }
+        self.evening = evening;
         let data = serde_json::to_vec(&Store {
             schema: 1,
             map_sha256: self.map.glb_sha256.clone(),

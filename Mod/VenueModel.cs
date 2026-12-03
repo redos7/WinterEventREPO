@@ -278,6 +278,17 @@ namespace StarlightCabaret
                 else if(label=="Chair back")
                     SeatHits.Add(collider,Array.IndexOf(Seats,Seats.OrderBy(t=>(t.localPosition-o.transform.localPosition).sqrMagnitude).First()));
             }
+            // What the server's map has beyond the GLB (Server/export_map.py writes both from one list): the plain
+            // between the buildings, tree trunks, the wider box of the hall's tree. Without them the local motor
+            // would walk where the server does not, and the two would pull against each other.
+            using(var more=typeof(VenueModel).Assembly.GetManifestResourceStream("VenueExtras.json"))
+            if(more!=null)using(var reader=new StreamReader(more))
+                foreach(var g in JObject.Parse(reader.ReadToEnd())["colliders"])
+                {
+                    string label=(string)g["name"];
+                    if((bool?)g["resize"]==true){var known=Root.transform.Find(label+" collision");var box=known?known.GetComponent<BoxCollider>():null;if(box)box.size=V(g["size"]);continue;}
+                    var o=Child(label+" collision");o.transform.localPosition=V(g["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);o.AddComponent<BoxCollider>().size=V(g["size"]);
+                }
             if(Tables.Count!=(int)extra["tables"] || Arrivals.Length!=(int)extra["seats"] || AudienceStars.Count!=Tables.Count || TableLights.Count!=Tables.Count || Gifts.Count!=4 || !StageLight || !BeaconLight || !ToastingFork || FestivalStations.Length!=3 || FestivalStars.Any(r=>!r))throw new InvalidDataException("Incomplete cabaret");
         }
         public void RefreshVisibility(Transform controller, Camera camera) => sky.RefreshVisibility(controller, camera);

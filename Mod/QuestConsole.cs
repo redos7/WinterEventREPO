@@ -13,7 +13,7 @@ namespace StarlightCabaret
     // role; the server checks the role again on every command.
     internal sealed class QuestConsole : MonoBehaviour
     {
-        enum View{Rooms,Teams,Players,Scores,Camera}
+        enum View{Rooms,Teams,Players,Scores,Camera,Deck}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         MenuPagePopUp popup;MenuButton template,more,second,third;RectTransform list;TextMeshProUGUI notice;float opened,type;CanvasGroup beneath;float beneathAlpha;Vector3 buttonsHome;
         View view;int page,team=1,size=4,hide=3;string signature;float nextRefresh,confirmUntil;string confirming;
@@ -25,9 +25,9 @@ namespace StarlightCabaret
         internal static void Open(string role)
         {
             bool host=role=="host";
-            MenuManager.instance.PagePopUp(host?"Квест":"Камера",Color.white,"","Назад",false);
+            MenuManager.instance.PagePopUp(host?"Квест":role=="dj"?"Диджей":"Оператор",Color.white,"","Назад",false);
             var popup=MenuPagePopUp.instance;var console=popup.gameObject.AddComponent<QuestConsole>();
-            console.popup=popup;console.template=popup.okButton;console.view=host?View.Rooms:View.Camera;
+            console.popup=popup;console.template=popup.okButton;console.view=host?View.Rooms:role=="dj"?View.Deck:View.Camera;
             console.Arrange();
             console.Refresh(true);
         }
@@ -55,6 +55,9 @@ namespace StarlightCabaret
         void OnDestroy(){if(beneath)beneath.alpha=beneathAlpha;}
         static void Do(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
         static void Role(string action,int actor)=>NativeCabaretClient.QuestAction(new JObject{{"action",action},{"actor",actor}});
+        // A line whose words change many times a second (the DJ's level, the track's clock) is rewritten in place:
+        // rebuilding the rows would take the button from under the pointer.
+        TextMeshProUGUI live;Func<string> liveText;
         static string Refusal(string code)
         {
             switch(code)
@@ -86,6 +89,7 @@ namespace StarlightCabaret
             float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
             string say=NativeCabaretClient.LastErrorAt>opened&&since<5?Refusal(NativeCabaretClient.LastError):"";
             if(notice&&notice.text!=say)notice.text=say;
+            if(live&&liveText!=null){string now=liveText();if(live.text!=now)live.text=now;}
         }
         // A destructive command asks once more on the same button instead of opening another page.
         void Confirmed(string key,Action action){if(confirming==key&&Time.unscaledTime<confirmUntil){confirming=null;action();}else{confirming=key;confirmUntil=Time.unscaledTime+3;}Refresh(true);}
@@ -108,10 +112,12 @@ namespace StarlightCabaret
             if(quest==null||defs==null||world==null){popup.bodyTextMesh.text="Квест недоступен на этом сервере";return;}
             var players=((JArray)world["players"]).Cast<JObject>().ToArray();var teams=((JArray)quest["teams"]).Cast<JObject>().ToArray();
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];
-            string now=view+"|"+page+"|"+team+"|"+size+"|"+hide+"|"+confirming+"|"+quest.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()+"|"+string.Join(",",players.Select(p=>(int)p["actor"]+":"+(string)p["role"]?["kind"]+":"+p["role"]?["follow"]));
+            if(view==View.Deck)DjDeck.Scan();
+            string now=view+"|"+page+"|"+team+"|"+size+"|"+hide+"|"+confirming+"|"+quest.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()+"|"+string.Join(",",players.Select(p=>(int)p["actor"]+":"+(string)p["role"]?["kind"]+":"+p["role"]?["follow"]+":"+p["wing"]))
+                +"|"+world["stage_roles"]?["broadcast"]+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Deck?"|"+DjDeck.Playing+"|"+DjDeck.Status+"|"+string.Join("/",DjDeck.Tracks.Select(t=>t.Title))+"|"+StageRoles.Amplified(CabaretNetwork.Actor):"");
             if(!force&&now==signature)return;signature=now;
             foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}
-            rows.Clear();popup.bodyTextMesh.text="";
+            rows.Clear();popup.bodyTextMesh.text="";live=null;liveText=null;int liveRow=-1;
             var area=list;int capacity=Capacity;
             var lines=new List<(string text,(string label,UnityAction action)[] buttons)>();
             string header;
@@ -145,7 +151,9 @@ namespace StarlightCabaret
                     {
                         int actor=(int)p["actor"];string role=(string)p["role"]?["kind"]??"guest";int current=TeamOf(teams,actor);
                         string tag=role=="guest"?(current==0?"без команды":"команда "+current):role=="host"?"ведущий":role=="operator"?"оператор":"диджей";
-                        lines.Add((Name(actor)+" — "+tag,new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","assign"},{"actor",actor},{"team",Mathf.Max(0,current-1)}})),("+",()=>Do(new JObject{{"do","assign"},{"actor",actor},{"team",Mathf.Min(8,current+1)}}))}));
+                        // Where they are, and a way to call them back: somebody lost in the grounds is one press away.
+                        string where=p["wing"]!=null&&p["wing"].Type==JTokenType.Integer?"в комнате":"";
+                        lines.Add((Name(actor)+" — "+tag+(where.Length>0?" · "+where:""),new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","assign"},{"actor",actor},{"team",Mathf.Max(0,current-1)}})),("+",()=>Do(new JObject{{"do","assign"},{"actor",actor},{"team",Mathf.Min(8,current+1)}})),("В зал",()=>Do(new JObject{{"do","home"},{"actor",actor}}))}));
                     }
                     break;
                 case View.Scores:
@@ -166,26 +174,66 @@ namespace StarlightCabaret
                     }
                     break;
                 }
-                default:
-                    header="Камера";int me=CabaretNetwork.Actor;int following=(int?)StageRoles.Mine?["role"]?["follow"]??0;
-                    lines.Add((following==0?"Свободный полёт":"Слежу за: "+Name(following),following==0?Array.Empty<(string,UnityAction)>():new (string,UnityAction)[]{("Отпустить",()=>Role("role_follow",0))}));
-                    foreach(var p in players.OrderBy(p=>(int)p["actor"]))
+                case View.Deck:
+                {
+                    // The DJ's desk: at the desk or not, what goes out (the microphone or a track), how loud, and the tracks.
+                    header="Диджей";bool desk=StageRoles.Amplified(CabaretNetwork.Actor);var voice=NativeCabaretVoice.Current;
+                    lines.Add((desk?"За пультом — зал слышит через колонки":"Не за пультом — зал не слышит",new (string,UnityAction)[]{(desk?"Отойти":"За пульт",()=>NativeCabaretClient.RoleAction("role_primary"))}));
+                    liveRow=lines.Count;
+                    liveText=()=>{var v=NativeCabaretVoice.Current;float level=StageRoles.MeterShown;string loud=level<.001f?"тишина":(20*Mathf.Log10(level)).ToString("F0")+" дБ";
+                        string source=DjDeck.Playing>=0&&DjDeck.Playing<DjDeck.Tracks.Count?"музыка · "+Clock((int)DjDeck.Position)+" / "+Clock((int)DjDeck.Length):!v?"голос не подключён":v.HasMicrophone?"микрофон":"микрофона нет";
+                        return "В эфир: "+source+" · уровень "+loud;};
+                    lines.Add((liveText(),DjDeck.Busy?new (string,UnityAction)[]{("Микрофон",()=>{DjDeck.Stop();Refresh(true);})}:Array.Empty<(string,UnityAction)>()));
+                    if(DjDeck.Status.Length>0)lines.Add(("  "+DjDeck.Status,Array.Empty<(string,UnityAction)>()));
+                    if(DjDeck.Tracks.Count==0)
                     {
-                        int actor=(int)p["actor"];if(actor==me)continue;int current=TeamOf(teams,actor);
-                        string where=p["wing"]!=null&&p["wing"].Type==JTokenType.Integer?(string)((JArray)defs["rooms"])[(int)p["wing"]]["title"]:"усадьба";
-                        lines.Add((Name(actor)+(current>0?" · к"+current:"")+" · "+where,new (string,UnityAction)[]{("К нему",()=>Role("role_goto",actor)),("Следить",()=>Role("role_follow",actor))}));
+                        lines.Add(("Музыки нет. Положите файлы ogg, mp3 или wav в папку:",new (string,UnityAction)[]{("Открыть папку",()=>Application.OpenURL(new Uri(DjDeck.Folder).AbsoluteUri))}));
+                        lines.Add(("  "+DjDeck.Folder,Array.Empty<(string,UnityAction)>()));
+                    }
+                    for(int i=0;i<DjDeck.Tracks.Count;i++)
+                    {
+                        int pick=i;var track=DjDeck.Tracks[i];bool on=DjDeck.Playing==i;
+                        lines.Add(((on?"▶ ":"")+(i+1)+". "+track.Title+(track.Seconds>0?" · "+Clock((int)track.Seconds):""),new (string,UnityAction)[]{(on?"Стоп":"Играть",()=>{if(on)DjDeck.Stop();else if(desk)DjDeck.Play(pick);else DjDeck.Status="Сначала встаньте за пульт";Refresh(true);})}));
                     }
                     break;
+                }
+                default:
+                {
+                    // The operator's desk: the stage screen, flight, and where to take the camera.
+                    header="Оператор";int me=CabaretNetwork.Actor;var mine=StageRoles.Mine;int following=(int?)mine?["role"]?["follow"]??0;
+                    bool flying=(bool?)mine?["role"]?["flying"]==true,hidden=(bool?)mine?["role"]?["hidden"]==true;int shown=(int?)world["stage_roles"]?["broadcast"]??0;
+                    string Where(JObject p)=>p?["wing"]!=null&&p["wing"].Type==JTokenType.Integer?(string)((JArray)defs["rooms"])[(int)p["wing"]]["title"]:"усадьба";
+                    lines.Add((shown==me?"ЭКРАН СЦЕНЫ: В ЭФИРЕ · "+Where(mine)+(mine?["wing"]!=null&&mine["wing"].Type==JTokenType.Integer?" · зал слышит комнату":""):shown>0?"Экран сцены занят: "+Name(shown):"Экран сцены: выключен",
+                        shown>0&&shown!=me?Array.Empty<(string,UnityAction)>():new (string,UnityAction)[]{(shown==me?"Снять с эфира":"В эфир",()=>NativeCabaretClient.RoleAction("role_broadcast"))}));
+                    lines.Add(("Полёт: "+(flying?"включён":"выключен")+" · меня "+(hidden?"не видно":"видно"),new (string,UnityAction)[]{(hidden?"Показаться":"Скрыться",()=>NativeCabaretClient.RoleAction("role_primary")),(flying?"Приземлиться":"Взлететь",()=>NativeCabaretClient.RoleAction("role_flight"))}));
+                    lines.Add((following==0?"Камера свободна":"Слежу за: "+Name(following),following==0?Array.Empty<(string,UnityAction)>():new (string,UnityAction)[]{("Отпустить",()=>Role("role_follow",0))}));
+                    // Rooms in play first: that is where the picture is.
+                    var going=(JArray)quest["rooms"];var places=(JArray)defs["rooms"];
+                    for(int i=0;i<places.Count&&i<going.Count;i++)
+                    {
+                        int playing=(int?)going[i]["team"]??0;if(playing==0)continue;
+                        var members=teams.FirstOrDefault(t=>(int)t["id"]==playing)?["members"] as JArray;int lead=members==null?0:members.Select(m=>(int)m).FirstOrDefault(a=>players.Any(p=>(int)p["actor"]==a&&p["wing"]!=null&&p["wing"].Type==JTokenType.Integer&&(int)p["wing"]==i));
+                        if(lead==0)continue;
+                        lines.Add(("Идёт: "+(string)places[i]["title"]+" — "+TeamLabel(teams,playing)+" · "+Clock((int?)going[i]["remaining"]??0),new (string,UnityAction)[]{("К команде",()=>Role("role_goto",lead)),("Следить",()=>Role("role_follow",lead))}));
+                    }
+                    foreach(var p in players.OrderBy(p=>(int)p["actor"]))
+                    {
+                        int actor=(int)p["actor"];if(actor==me)continue;int current=TeamOf(teams,actor);string kind=(string)p["role"]?["kind"]??"guest";
+                        lines.Add((Name(actor)+(kind=="host"?" · ведущий":kind=="dj"?" · диджей":kind=="operator"?" · оператор":current>0?" · к"+current:"")+" · "+Where(p),new (string,UnityAction)[]{("К нему",()=>Role("role_goto",actor)),("Следить",()=>Role("role_follow",actor))}));
+                    }
+                    break;
+                }
             }
             // The rooms view has no bottom button to spare, so its page turn is the last row of the list.
             bool inline=(view==View.Rooms||view==View.Scores)&&lines.Count>capacity;if(inline)capacity--;
             int pages=Mathf.Max(1,Mathf.CeilToInt((float)lines.Count/capacity));page%=pages;
             popup.GetComponent<MenuPage>().menuHeader.text=pages==1?header:header+" ("+(page+1)+"/"+pages+")";
             int index=0;
-            foreach(var line in lines.Skip(page*capacity).Take(capacity))Row(area,index++,line.text,line.buttons);
+            foreach(var line in lines.Skip(page*capacity).Take(capacity)){var label=Row(area,index,line.text,line.buttons);if(page*capacity+index==liveRow)live=label;index++;}
             if(inline)Row(area,capacity,"Страница "+(page+1)+" из "+pages,new (string,UnityAction)[]{("Далее",()=>{page++;Refresh(true);})});
             // Bottom row: Back (the page's own button), the next view, and what the view needs.
             if(view==View.Camera){Bottom(more,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(second,null,null);Bottom(third,null,null);}
+            else if(view==View.Deck){Bottom(more,DjDeck.Tracks.Count>1?"Следующий трек":null,()=>{if(StageRoles.Amplified(CabaretNetwork.Actor))DjDeck.Next();else DjDeck.Status="Сначала встаньте за пульт";Refresh(true);});Bottom(second,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(third,DjDeck.Tracks.Count>0?"Папка":null,()=>Application.OpenURL(new Uri(DjDeck.Folder).AbsoluteUri));}
             else
             {
                 Bottom(more,view==View.Rooms?"Команды":view==View.Teams?"Игроки":view==View.Players?"Очки":"Комнаты",()=>{view=view==View.Rooms?View.Teams:view==View.Teams?View.Players:view==View.Players?View.Scores:View.Rooms;page=0;Refresh(true);});
@@ -193,7 +241,9 @@ namespace StarlightCabaret
                 if(view==View.Rooms)Bottom(second,teams.Length==0?null:"Играет: "+TeamLabel(teams,team),()=>{team=NextTeam(teams,team);Refresh(true);});
                 else if(view==View.Scores)Bottom(second,confirming=="scores"?"Точно?":"Обнулить",()=>Confirmed("scores",()=>Do(new JObject{{"do","scores_reset"}})));
                 else Bottom(second,pages>1?"Далее":view==View.Teams?(confirming=="reset"?"Точно?":"Сброс"):null,pages>1?(UnityAction)(()=>{page++;Refresh(true);}):()=>Confirmed("reset",()=>Do(new JObject{{"do","reset"}})));
-                Bottom(third,view==View.Rooms?(confirming=="finale"?"Точно?":"Полночь"):null,()=>Confirmed("finale",()=>Do(new JObject{{"do","finale"}})));
+                // Players: everybody who has wandered off (not playing a room, not in the hall) comes back to the hall.
+                if(view==View.Players)Bottom(third,confirming=="gather"?"Точно?":"Собрать всех в зал",()=>Confirmed("gather",()=>Do(new JObject{{"do","gather"}})));
+                else Bottom(third,view==View.Rooms?(confirming=="finale"?"Точно?":"Полночь"):null,()=>Confirmed("finale",()=>Do(new JObject{{"do","finale"}})));
             }
             LayBottom();
             popup.GetComponent<MenuPage>().WireVerticalNavigation();
@@ -209,7 +259,7 @@ namespace StarlightCabaret
         static int TeamOf(JObject[] teams,int actor){foreach(var t in teams)if(((JArray)t["members"]).Any(m=>(int)m==actor))return (int)t["id"];return 0;}
         static int NextTeam(JObject[] teams,int current){if(teams.Length==0)return 1;var ids=teams.Select(t=>(int)t["id"]).OrderBy(x=>x).ToArray();int at=Array.IndexOf(ids,current);return ids[(at+1)%ids.Length];}
         static string TeamLabel(JObject[] teams,int id){string name=(string)teams.FirstOrDefault(t=>(int)t["id"]==id)?["name"];return string.IsNullOrEmpty(name)?"команда "+id:name;}
-        void Row(RectTransform area,int index,string text,(string label,UnityAction action)[] buttons)
+        TextMeshProUGUI Row(RectTransform area,int index,string text,(string label,UnityAction action)[] buttons)
         {
             var row=new GameObject("Quest row",typeof(RectTransform));row.transform.SetParent(area,false);rows.Add(row);
             var rect=(RectTransform)row.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1f);rect.sizeDelta=new Vector2(area.rect.width,RowHeight);rect.anchoredPosition=new Vector2(0,-(index+.5f)*RowHeight);
@@ -226,6 +276,7 @@ namespace StarlightCabaret
             }
             // Taller than the row: a glyph from a fallback font (the dash) is higher than the line and would otherwise count as overflow and cut the text.
             label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=new Vector2(0,-12);label.rectTransform.offsetMax=new Vector2(-right-6,12);
+            return label;
         }
     }
 }

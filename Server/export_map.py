@@ -11,10 +11,40 @@ if quest_path.exists():
  props=props+json.loads((pathlib.Path(__file__).parent/'data/quest_props.json').read_text())
  for room in quest['rooms']:room['props']=[base+i for i in room['props']]
 def dress(m):
+ """What the server's map has beyond the GLB's own colliders. The same list is written to
+ Mod/Venue/extras.json, which the client reads, so that prediction and authority stand on the same ground."""
+ import re
+ added=[]
  # The hall's tree is grown by the client (Mod/HallTree.cs): boughs out to 1.4 m and parcels round its foot.
  # The box in the GLB is the old narrow fir's; nobody should walk through the parcels.
  for c in m['colliders']:
-  if c.get('name')=='Fir':c['size']=[2.3,c['size'][1],2.3]
+  if c.get('name')=='Fir':c['size']=[2.3,c['size'][1],2.3];added.append(dict(c,resize=True))
+ m['colliders']=[c for c in m['colliders'] if c.get('name') not in ('Inner snowfield','Tree trunk')]
+ # The GLB floors the buildings and a ring of open snow round the estate, and nothing between them: in the
+ # gardens beside the hall, west of the courtyard and south of the station one walked off the edge and
+ # fell through the snow. The visible plain lies at -0.31 everywhere; this is the same plain to stand on.
+ ring=[c for c in m['colliders'] if c.get('name')=='Outer snowfield']
+ x0=max(c['center'][0]+c['size'][0]/2 for c in ring if c['center'][0]<-20 and c['size'][2]>50)
+ x1=min(c['center'][0]-c['size'][0]/2 for c in ring if c['center'][0]>20 and c['size'][2]>50)
+ z0=max(c['center'][2]+c['size'][2]/2 for c in ring if c['center'][2]<-40 and c['size'][0]>100)
+ z1=min(c['center'][2]-c['size'][2]/2 for c in ring if c['center'][2]>10 and c['size'][0]>100)
+ like=ring[0];plain=dict(name='Inner snowfield',center=[(x0+x1)/2,like['center'][1],(z0+z1)/2],size=[x1-x0,like['size'][1],z1-z0],yaw=0.0)
+ m['colliders'].append(plain);added.append(plain)
+ # Trees one can walk up to stand in the way, like the five in the courtyard that always did.
+ glb=(pathlib.Path(__file__).resolve().parents[1]/'Map/StarlightCabaret.glb').read_bytes()
+ size=struct.unpack_from('<I',glb,12)[0];nodes=json.loads(glb[20:20+size])['nodes'];b=m['bounds']
+ for node in nodes:
+  kind=re.match(r'(Winter spruce|Frostline cedar grove|Frostline birch grove)',node.get('name',''))
+  if not kind or 'mesh' not in node:continue
+  t=node.get('translation',[0,0,0]);x,z=t[0],-t[2]
+  if not (b[0]-2<x<b[2]+2 and b[1]-2<z<b[3]+2):continue
+  if any(c.get('name')=='Garden spruce' and abs(c['center'][0]-x)<.6 and abs(c['center'][2]-z)<.6 for c in m['colliders']):continue
+  width=.82 if kind.group(1)=='Winter spruce' else .6
+  trunk=dict(name='Tree trunk',center=[round(x,3),1.0,round(z,3)],size=[width,2.6,width],yaw=0.0)
+  m['colliders'].append(trunk);added.append(trunk)
+ out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
+ out.write_text(json.dumps(dict(colliders=added),separators=(',',':'))+'\n')
+ print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks, plain',plain['center'],plain['size'])
 if a.props_only:
  path=pathlib.Path(__file__).parent/'data/cabaret.json';previous=json.loads(path.read_text());previous['props']=props
  if quest:previous['quest']=quest

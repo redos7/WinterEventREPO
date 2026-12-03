@@ -55,7 +55,7 @@ namespace StarlightCabaret
         protected override void OnVoiceStateChanged(ClientState from,ClientState to)
         {
             base.OnVoiceStateChanged(from,to);
-            if(to==ClientState.ConnectedToMasterServer&&!string.IsNullOrEmpty(room))Client.OpJoinOrCreateRoom(new EnterRoomParams{RoomName=room,RoomOptions=new RoomOptions{IsVisible=false,MaxPlayers=30}});
+            if(to==ClientState.ConnectedToMasterServer&&!string.IsNullOrEmpty(room))Client.OpJoinOrCreateRoom(new EnterRoomParams{RoomName=room,RoomOptions=new RoomOptions{IsVisible=false,MaxPlayers=60}});
             if(to==ClientState.Disconnected)Debug.LogWarning("[Native Cabaret] Voice disconnected; game connection is independent");
         }
         protected override Speaker InstantiateSpeakerForRemoteVoice(int playerId,byte voiceId,object data)
@@ -79,7 +79,7 @@ namespace StarlightCabaret
                 var view=NativeCabaretClient.FindGuest(actor);var source=entry.Key.GetComponent<AudioSource>();
                 source.mute=!view||!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
                 var pa=entry.Key.GetComponent<StagePA>();if(!pa){pa=entry.Key.gameObject.AddComponent<StagePA>();pa.Bind(actor,source);}
-                if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;pa.Frame(actor);
+                if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;pa.Trim=LocalGain(actor)*HostGain(actor);pa.Frame(actor);
                 // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into
                 // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.
                 bool audible=Audible(actor);if(audible&&(!heard.TryGetValue(entry.Value,out bool was)||!was))Resync(entry.Value);heard[entry.Value]=audible;
@@ -88,14 +88,16 @@ namespace StarlightCabaret
                 if(!source.mute&&StageRoles.Amplified(actor))FestiveLights.Beat=Mathf.Max(FestiveLights.Beat,Mathf.Clamp01(entry.Key.CurrentAvgAmp*source.volume*6));
             }
             if(!recorder&&Time.unscaledTime>=nextDeviceCheck){nextDeviceCheck=Time.unscaledTime+2;
-                if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0){
-                    recorder=gameObject.AddComponent<Recorder>();recorder.RecordWhenJoined=true;recorder.VoiceDetection=true;recorder.VoiceDetectionThreshold=.005f;recorder.TransmitEnabled=false;recorder.SamplingRate=POpusCodec.Enums.SamplingRate.Sampling48000;recorder.SourceType=Recorder.InputSourceType.Microphone;recorder.MicrophoneType=Recorder.MicType.Unity;recorder.StopRecordingWhenPaused=false;
-                    PrimaryRecorder=recorder;if(!AddRecorder(recorder)){Debug.LogWarning("[Native Cabaret] Cannot initialize microphone recorder");Destroy(recorder);recorder=null;}else{recorder.RecordingEnabled=Client.InRoom;Debug.Log("[Native Cabaret] Microphone recorder initialized at48kHz");}
-                }}
+                if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0)MakeRecorder();}
+            // The DJ's deck: music goes out through this same recorder, and stops when the DJ leaves the desk.
+            bool atDesk=(string)StageRoles.Mine?["role"]?["kind"]=="dj"&&StageRoles.Amplified(CabaretNetwork.Actor);
+            DjDeck.Tick(atDesk);
             if(!recorder)return;
             if(StageRoles.Amplified(CabaretNetwork.Actor))FestiveLights.Beat=Mathf.Max(FestiveLights.Beat,Mathf.Clamp01(LocalLevel*6));
             bool allow=NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&DataDirector.instance&&!Muted(DataDirector.instance);
             if(DataDirector.instance&&DataDirector.instance.SettingValueFetch(DataDirector.Setting.PushToTalk)==1)allow&=SemiFunc.InputHold(InputKey.PushToTalk);
+            // Music is not the microphone: muting oneself or letting go of push-to-talk does not stop the track.
+            if(music)allow=NativeCabaretClient.Viewing&&atDesk;
             recorder.TransmitEnabled=allow;
             // The DJ's microphone carries music. The speech gate would chop its quiet passages and tails and a
             // speech bitrate would smear it, so for that role the capture goes out as it is: no voice detection
@@ -109,6 +111,47 @@ namespace StarlightCabaret
                 string device=Device(SessionManager.instance);if(device!=selectedDevice){selectedDevice=device;recorder.MicrophoneDevice=string.IsNullOrEmpty(device)||!Microphone.devices.Contains(device)?DeviceInfo.Default:new DeviceInfo(device);}
             }
             if(DataDirector.instance){int gain=DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume);if(!(recorder.UserData is Props current)||!(current["volume"] is int old)||old!=gain)recorder.UserData=new Props{{"volume",Mathf.Clamp(gain,0,100)}};}
+        }
+        // «Тише для себя»: kept by name for the session, as the list's slider sets it (1 is as they are, 0 silent).
+        static readonly Dictionary<string,float> localGain=new Dictionary<string,float>();
+        internal static float LocalGain(int actor){string name=NativeCabaretClient.NameFor(actor)??"";return localGain.TryGetValue(name,out float gain)?gain:1;}
+        internal static void SetLocalGain(int actor,float gain){localGain[NativeCabaretClient.NameFor(actor)??""]=Mathf.Clamp(gain,0,2);}
+        /// «Тише для всех»: the host's setting for a player, from the server (0..1).
+        internal static float HostGain(int actor)=>Mathf.Clamp01(((int?)StageRoles.Player(actor)?["gain"]??100)*.01f);
+        /// How loud somebody is right now, as I hear them (my own microphone for myself): 0..1.
+        internal float LevelOf(int actor)
+        {
+            if(actor==CabaretNetwork.Actor)return LocalLevel;
+            foreach(var entry in speakers)
+            {
+                if(!entry.Key||Client.CurrentRoom==null||!Client.CurrentRoom.Players.TryGetValue(entry.Value,out var peer)||!(peer.CustomProperties["native_game_actor"] is int bound)||bound!=actor)continue;
+                var source=entry.Key.GetComponent<AudioSource>();return source&&!source.mute?Mathf.Clamp01(entry.Key.CurrentAvgAmp):0;
+            }
+            return 0;
+        }
+        AudioClip music;AudioSource monitor;
+        internal bool PlayingMusic=>music;
+        void MakeRecorder()
+        {
+            recorder=gameObject.AddComponent<Recorder>();recorder.RecordWhenJoined=true;recorder.VoiceDetection=true;recorder.VoiceDetectionThreshold=.005f;recorder.TransmitEnabled=false;recorder.SamplingRate=POpusCodec.Enums.SamplingRate.Sampling48000;recorder.SourceType=Recorder.InputSourceType.Microphone;recorder.MicrophoneType=Recorder.MicType.Unity;recorder.StopRecordingWhenPaused=false;
+            PrimaryRecorder=recorder;if(!AddRecorder(recorder)){Debug.LogWarning("[Native Cabaret] Cannot initialize microphone recorder");Destroy(recorder);recorder=null;}else{recorder.RecordingEnabled=Client.InRoom;Debug.Log("[Native Cabaret] Microphone recorder initialized at48kHz");}
+        }
+        /// The DJ's deck puts a track on the air instead of the microphone (null: back to the microphone). Only for
+        /// the DJ at the desk. The same track plays here quietly, as nobody is sent their own sound back.
+        internal bool Music(AudioClip track)
+        {
+            if(track&&!((string)StageRoles.Mine?["role"]?["kind"]=="dj"&&StageRoles.Amplified(CabaretNetwork.Actor)))return false;
+            // A DJ with no microphone can still play music: the recorder is made for the track.
+            if(track&&!recorder)MakeRecorder();
+            if(!recorder)return false;
+            music=track;
+            if(track){recorder.LoopAudioClip=false;recorder.AudioClip=track;recorder.SourceType=Recorder.InputSourceType.AudioClip;}
+            else if(Microphone.devices.Length>0)recorder.SourceType=Recorder.InputSourceType.Microphone;
+            else recorder.TransmitEnabled=false;
+            if(!monitor){monitor=gameObject.AddComponent<AudioSource>();monitor.spatialBlend=0;monitor.volume=.3f;monitor.playOnAwake=false;monitor.loop=false;}
+            monitor.Stop();monitor.clip=track;if(track)monitor.Play();
+            Debug.Log("[Native Cabaret] DJ deck: "+(track?"on air «"+track.name+"», "+track.channels+" ch, "+track.length.ToString("F0")+" s":"back to the microphone"));
+            return true;
         }
         readonly Dictionary<int,bool> heard=new Dictionary<int,bool>();
         /// Whether the server lets me hear this player now: the same zone (the estate, or the same quest room), or I am
