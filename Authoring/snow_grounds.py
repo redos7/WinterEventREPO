@@ -54,7 +54,7 @@ RADIUS={'Bench':1.5,'LogSeat':1.4,'Campfire':2.2,'MarketStall':4.5,'FreightPile'
 circles=[(p['at'][0],p['at'][1],RADIUS.get(p['model'],1.5)*p.get('scale',1)) for p in layout['props']]
 circles+=[(x,z,.7) for x,z in layout['lamps']]
 # Where the tests set people down, the snowmen's own field, and where the snowfall's tests look for open snow.
-circles+=[(36.3,-23.6,4.),(17.3,-26.,4.),(-2.,-46.6,3.5),(-12.5,25.,3.),(27.4,-18.6,3.),(-40.,-22.,2.),(0.,32.,2.),(18.,-57.,2.)]
+circles+=[(36.3,-23.6,4.),(17.3,-26.,4.),(-2.,-46.6,3.5),(-12.5,25.,3.),(27.4,-18.6,3.),(-40.,-22.,2.),(-8.,32.,2.),(18.,-57.,2.)]
 # Moraine rocks (scenic_line.scenery).
 circles+=[(x,z,5.5) for x,z in [(-48,-42),(-53,-35),(-30,-70),(15,36),(46,16),(-18,35)]]
 # (and the strip of bare plain west of the trestle that the server's tests walk and jump on: world.rs stock_feel)
