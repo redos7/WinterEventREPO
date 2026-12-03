@@ -313,8 +313,8 @@ pub enum QuestCommand {
     Gain { actor: i32, gain: u8 },
     /// Send one player back to the hall, wherever they are.
     Home { actor: i32 },
-    /// Call in everybody who has wandered off: whoever is on foot outside the hall and not playing a room
-    /// (nor riding for one, nor flying a camera) is brought back to the hall.
+    /// Call in everybody who has wandered off: every guest on foot outside the hall and not playing a room
+    /// (nor riding for one) is brought back to the hall. Stage roles stay where they are.
     Gather,
     /// Have a player's connection closed. They may come back; this is for the one who will not stop.
     Remove { actor: i32 },
@@ -902,7 +902,9 @@ impl Room {
                     .iter()
                     .filter(|(who, p)| {
                         let at = self.physics.bodies[p.body].translation() - hall;
-                        p.wing.is_none() && !p.role.flying && !self.activities.berths.contains(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
+                        // Guests only: the host, the DJ and the operator are where their part of the evening has
+                        // them, landed or not; one of them is sent with `Home` when that is meant.
+                        p.role.kind == StageRole::Guest && p.wing.is_none() && !p.role.flying && !self.activities.berths.contains(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
                     })
                     .map(|(who, _)| *who)
                     .collect();

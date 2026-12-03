@@ -46,7 +46,12 @@ Players act with `{"action":"quest_press","button":n}` (within 2.2 m of the
 button, valve, drawer or mirror, in the room their team is running) and with
 the ordinary prop grab. Operators have `role_goto{actor}` (jump next to a
 player, into their room if they are in one) and `role_follow{actor}` (keep
-station two metres behind them; `actor:0` releases).
+station two metres behind them; `actor:0` releases). A follow is let go, and the
+camera stays where it is, when the server puts the followed player somewhere
+else: their room starting or ending, the host sending them to the hall or the
+train (a step back to their own spot in the room they play is followed). What
+moves a team moves its members only; `home` on the operator moves the camera,
+and `gather` calls in guests only.
 
 ## Rooms
 

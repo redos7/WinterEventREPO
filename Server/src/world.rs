@@ -1106,10 +1106,10 @@ impl Room {
             }
         }
         // Where everybody is, for operators keeping station behind a player.
-        let stations: Vec<(i32, Vector, f32, Option<usize>)> = self
+        let stations: Vec<(i32, Vector, f32, Option<usize>, u32)> = self
             .players
             .iter()
-            .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), p.input.as_ref().map_or(0., |i| i.yaw), p.wing))
+            .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), p.input.as_ref().map_or(0., |i| i.yaw), p.wing, p.warp))
             .collect();
         for (actor, p) in self.players.iter_mut() {
             // Consumed every step, so a press made while seated, riding or
@@ -1121,18 +1121,21 @@ impl Room {
                 p.tumble_pending = false;
             }
             if p.role.flying && p.role.follow != 0 {
-                if let Some((_, at, yaw, wing)) = stations.iter().find(|s| s.0 == p.role.follow) {
+                // The camera goes where the followed player walks, rides or is set back to their spot in the
+                // room they are playing. When the server puts them somewhere else (their room starts or ends,
+                // the host sends them to the hall or the train) it lets go and stays where it is: the operator
+                // is nobody's team-mate, and was carried out of every room a team left.
+                let kept = stations.iter().find(|s| s.0 == p.role.follow).filter(|s| s.3 == p.wing && (s.4 == p.role.follow_warp || s.3.is_some()));
+                if let Some((_, at, yaw, _, warp)) = kept {
+                    p.role.follow_warp = *warp;
                     // Two metres behind and a little above the followed player's heading.
                     let behind = Rotation::from_rotation_y(yaw.to_radians()) * Vector::new(0., 0., -2.);
-                    if p.wing != *wing {
-                        p.wing = *wing;
-                        p.warp = p.warp.wrapping_add(1);
-                    }
                     self.physics.bodies[p.body].set_next_kinematic_translation(*at + behind + Vector::Y * 0.9);
                     p.motor = Default::default();
                     continue;
                 }
                 p.role.follow = 0;
+                self.revision += 1;
             }
             if p.role.flying {
                 let rb = &mut self.physics.bodies[p.body];
