@@ -74,7 +74,7 @@ namespace StarlightCabaret
         }
         internal static void Install(VenueModel hall)
         {
-            var root=hall.Root.transform;Ice=hall.Icy;
+            var root=hall.Root.transform;Ice=hall.Icy;  // (the sound of ice is the pond's whatever the server: it is ice to look at)
             foreach(var c in root.GetComponentsInChildren<Collider>(true))
             {
                 var n=c.gameObject.name;

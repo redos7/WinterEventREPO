@@ -31,11 +31,13 @@ namespace StarlightCabaret
         internal static int Props { get; private set; }
         internal static int Trees { get; private set; }
         internal static int Lamps { get; private set; }
+        // The lanterns along the express's line, for whoever makes them answer the train (TrainRoute).
+        internal static readonly List<(Light light, Vector3 at, float level)> LineLights = new List<(Light, Vector3, float)>();
         internal static int RangeTriangles { get; private set; }
 
         void Awake()
         {
-            Props = Trees = Lamps = RangeTriangles = 0;
+            Props = Trees = Lamps = RangeTriangles = 0; LineLights.Clear();
             try { Build(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds unavailable: " + e.GetType().Name + " " + e.Message); }
         }
@@ -55,6 +57,7 @@ namespace StarlightCabaret
             Vector2 pond = new Vector2((float)layout["pond"]["at"][0], (float)layout["pond"]["at"][1]); float rx = (float)layout["pond"]["rx"], rz = (float)layout["pond"]["rz"];
             Pond(pond, rx, rz, layout["pond"]["shore"].Select(f => (float)f).ToArray(), lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
             LampPosts(lamps);
+            if (layout["line_lamps"] is JArray line) LineLanterns(line);
             var fronts = (JObject)layout["fronts"];
             foreach (var p in layout["props"])
             {
@@ -256,6 +259,34 @@ namespace StarlightCabaret
                 lamp.type = LightType.Point; lamp.color = new Color(1f, .66f, .36f); lamp.intensity = 2.3f; lamp.range = 7.5f; lamp.shadows = LightShadows.None; Lamps++;
             }
             if (lamps.Count > 0) Show("Grounds lamp posts", shape, true);
+        }
+
+        // Along the dark stretches of the express's line: a short iron post on the bank outside the track with a
+        // lantern on it. The post goes on down below its foot, so it stands on the bank however the bank falls away.
+        void LineLanterns(JArray places)
+        {
+            var shape = new ClockTower.Shape(); string glass = palette.ContainsKey("Lit pane") ? "Lit pane" : "Filament honey";
+            void Ring(string m, Vector3 foot, (float y, float r)[] profile, int sides, float phase = 0)
+            {
+                for (int j = 0; j + 1 < profile.Length; j++) for (int i = 0; i < sides; i++)
+                {
+                    float a = phase + i * Mathf.PI * 2 / sides, b = phase + (i + 1) * Mathf.PI * 2 / sides;
+                    Vector3 P(float t, (float y, float r) ring) => foot + new Vector3(Mathf.Cos(t) * ring.r, ring.y, Mathf.Sin(t) * ring.r);
+                    if (profile[j + 1].r < .001f) shape.Tri(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j])); else shape.Quad(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j + 1]), P(b, profile[j]));
+                }
+            }
+            foreach (var place in places)
+            {
+                var foot = new Vector3((float)place[0], (float)place[1], (float)place[2]);
+                Ring("Iron", foot, new[] { (-1.6f, .075f), (1.78f, .06f), (1.82f, .19f), (1.84f, 0f) }, 7);
+                Ring(glass, foot + Vector3.up * 1.82f, new[] { (0f, .13f), (.34f, .19f) }, 6);
+                Ring("Iron", foot + Vector3.up * 2.14f, new[] { (0f, .23f), (.08f, .22f), (.22f, .05f), (.30f, 0f) }, 6);
+                Ring("Fresh snow", foot + Vector3.up * 2.20f, new[] { (0f, .235f), (.05f, .21f), (.13f, .10f), (.17f, 0f) }, 6, .3f);
+                var lamp = new GameObject("Line lantern").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = foot + Vector3.up * 2.0f;
+                lamp.type = LightType.Point; lamp.color = new Color(1f, .68f, .38f); lamp.intensity = 1.5f; lamp.range = 6.5f; lamp.shadows = LightShadows.None;
+                LineLights.Add((lamp, foot + Vector3.up * 2.0f, lamp.intensity)); Lamps++;
+            }
+            if (places.Count > 0) Show("Line lanterns", shape, true);
         }
 
         // ---- generated models

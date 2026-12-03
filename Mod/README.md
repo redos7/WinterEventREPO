@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.13.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.16.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -26,7 +26,7 @@ Lucía’s five candle flames flicker at their wicks and lean as she moves. Kasp
 
 ## Take a seat
 
-Approach any of the 30 main-room chairs, look at its cushion or back, and press **E** to sit. Look around to watch the stage or talk to your table. Press **E** again to stand. Everyone in a multiplayer room shares the same chair occupancy. Aim at the table itself for gifts and candlelight.
+Approach any of the 30 main-room chairs, look at its cushion or back, and press **E** to sit. Look around to watch the stage or talk to your table. Press **E** again to stand. Everyone in a multiplayer room shares the same chair occupancy. Aim at the table itself for gifts and candlelight. Since 2.16 one sits out of doors too (on the Event Server): on the benches by the pond and in the gardens, two to a bench, and on the three logs round the fire in the north glade. Look at the bench or the log and press **E**.
 
 ## Table drinks (native Event Server)
 
@@ -469,6 +469,38 @@ spills. Empty cups go home and are refilled.
 and are there again after it restarts; a player whose connection drops returns to their team.
 
 Scenery models were generated with Meshy and prepared with `Authoring/grounds_props.py`.
+
+### 2.16.0 ice that is ice, somewhere to sit out of doors and a stall that sells
+
+**Ice.** The pond is slippery. One gets going on it slowly (a second and a half to walking pace
+instead of a third of a second), turns slowly, and with the keys let go glides on: two metres and more
+from a walk, six from a run. Fall on it with **Q** at a run and you cross most of the pond on your
+front. A cup or a crate pushed over the ice slides on as well. The shore is where it is drawn: the
+server and the picture are cut from the same outline. Footsteps on it sound like ice, and the plain
+round the buildings sounds like snow now, not like the game's default floor.
+
+**Benches and logs.** Eleven more places to sit: two on each of the four benches (by the pond, in the
+east garden, in the south-west corner) and one on each log by the fire, facing it.
+
+**The stall.** The Christmas market stall by the platform sells the six drinks. Walk up to its
+counter, look at it and press **E**: the game's own page opens with the six cups, each a token. The
+cup is set on the counter in front of you, a thing of the world like those on the tables: take it,
+sip it, throw it. Everybody has three tokens to begin with; a find in the hunt earns two more and a
+room solved one, and the scores on the board are not touched by spending. There is one cup of each
+kind: while somebody is carrying the mulled wine about, the stall has none to sell. A cup left
+lying goes back into stock.
+
+**The express by night.** The line was looked at all the way round, from the carriage and from the
+road. Its long stretches were dark, the snow outside the loop was bare, the engine carried one faint
+lamp and nothing answered the train as it passed. Now the engine has a headlamp with a shaft of light
+in the falling snow, its firebox glows under the cab, sparks fly from the chimney as it pulls away and
+snow is thrown up from its leading wheels at speed. Seventeen lanterns stand along the dark stretches
+and brighten as the train comes up to them; under the arches of the ice arcade the lights swell while
+it passes; high on the western bank the aurora flares for it, and once a lap a star falls. Spruces
+stand in twos and threes outside the loop. The lanterns are solid like the other lamp posts.
+
+The Event Server of 2.16 is needed for the ice, the seats and the stall; on an older one this client
+plays as 2.15 did.
 
 
 The Moon's surface is NASA's Lunar Reconnaissance Orbiter colour map (Scientific Visualization
