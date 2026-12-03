@@ -521,7 +521,14 @@ room lint (`Authoring/quest_lint.py`) now reports anything that stands before a 
 **Fixed.** The list of rooms of the Event Server still counted thirty to a room and greyed a room out
 from its thirtieth guest on, so the thirty-first could not walk in although the server takes sixty.
 It reads the room's own capacity now. Getting up from a bench puts one on the ground beside it (the
-left place could put one on top of the bench).
+left place could put one on top of the bench). A thing carried somewhere and set down could be drawn
+back where it had stood when one came in, for up to a second at a time and again and again: the
+room's small updates made the client take the positions of its last whole picture of the room once
+more. A whole picture is taken once now. Guests no longer stand with one arm held out where the
+flashlight used to be.
+
+**The prompt** at the foot of the screen («E   Сесть на скамейку» and the like) is shown where the
+game itself names what one is looking at, in the game's own type, not in a grey box of its own.
 
 The Event Server of 2.16 is needed for the ice, the seats and the stall; on an older one this client
 plays as 2.15 did.

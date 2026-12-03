@@ -676,6 +676,10 @@ impl Room {
             return Err("actor_already_joined".into());
         }
         if self.players.len() >= HUMAN_LIMIT {
+            // Who is taking the room when somebody is turned away (rare; a full house is worth one line).
+            let mut held: Vec<(i32, &str)> = self.players.iter().map(|(a, p)| (*a, p.name.as_str())).collect();
+            held.sort();
+            eprintln!("room_full: actor {actor} ({name}) turned away; {} in: {held:?}", held.len());
             return Err("room_full".into());
         }
         if name.len() > 192 || name.chars().count() > 64 || name.chars().any(char::is_control) {

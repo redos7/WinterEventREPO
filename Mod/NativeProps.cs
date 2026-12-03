@@ -37,7 +37,7 @@ namespace StarlightCabaret
         readonly HashSet<PhysGrabObjectImpactDetector> impacts=new HashSet<PhysGrabObjectImpactDetector>();
         internal static bool Owns(PhysGrabObjectImpactDetector detector)=>instance&&instance.impacts.Contains(detector);
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        string built;ulong appliedFull;int sent=-1;float sentAt,nextDrop;
+        string built;ulong appliedFull;JArray appliedFrom;int sent=-1;float sentAt,nextDrop;
         internal static int Count=>instance?instance.items.Length:0;
         /// The prop the local player holds and the server agrees they hold, or -1.
         internal static int InHand=>instance&&instance.sent>=0&&Mine()==instance.sent?instance.sent:-1;
@@ -62,12 +62,13 @@ namespace StarlightCabaret
         {
             foreach(var item in items)if(item.Root)Destroy(item.Root);
             foreach(var o in owned)if(o)Destroy(o);
-            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;
+            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;appliedFrom=null;
         }
         void Build(string source)
         {
             Clear();built=source;
-            var defs=JArray.Parse(source);if(defs.Count>96)throw new InvalidOperationException("Too many props");
+            // (As many as the prop stream can name: an index is one byte there.)
+            var defs=JArray.Parse(source);if(defs.Count>255)throw new InvalidOperationException("Too many props");
             var list=new List<Item>();
             for(int i=0;i<defs.Count;i++)list.Add(Create(i,(JObject)defs[i]));
             items=list.ToArray();
@@ -144,7 +145,7 @@ namespace StarlightCabaret
             var material=new Material(Shader.Find("Standard"));owned.Add(material);
             Color main=new Color(.55f,.53f,.5f);float smooth=.25f;Color ribbon=Color.clear;
             if(kind=="gift"){main=Wrapping[index%Wrapping.Length];ribbon=index%2==0?new Color(.86f,.72f,.32f):new Color(.92f,.92f,.9f);smooth=.45f;}
-            else if(kind=="snowball"){main=new Color(.93f,.95f,.98f);smooth=.1f;}
+            else if(kind.StartsWith("snow",StringComparison.Ordinal)){main=new Color(.93f,.95f,.98f);smooth=.1f;}
             else if(kind=="keg"||kind=="log"){main=new Color(.36f,.22f,.12f);smooth=.2f;}
             else if(kind=="crate"){main=new Color(.47f,.33f,.19f);ribbon=new Color(.30f,.20f,.11f);smooth=.15f;}
             else if(kind.StartsWith("book_",StringComparison.Ordinal)){main=kind=="book_red"?new Color(.7f,.12f,.1f):kind=="book_green"?new Color(.12f,.45f,.2f):kind=="book_blue"?new Color(.15f,.3f,.7f):new Color(.8f,.62f,.2f);smooth=.3f;}
@@ -197,13 +198,17 @@ namespace StarlightCabaret
                 catch(Exception e){Debug.LogWarning("[Native Cabaret] Props unavailable: "+e.GetType().Name+" "+e.Message);Clear();built=source;}
             }
             if(items.Length==0)return;
-            // Reliable snapshots carry every prop: the state for a late arrival and the repair for lost datagrams.
+            // Whole snapshots carry every prop: the state for a late arrival and the repair for lost datagrams.
+            // Each is applied once, and as of its own tick. (Patches move the room's tick on and leave this list
+            // as the last whole snapshot had it: taken again with every patch, as it was, it put whatever had
+            // moved since and come to rest back where that snapshot had it, until the prop stream's next
+            // repetition, a second later, and then again.)
             var world=NativeCabaretClient.World;
             if(world?["props"] is JArray all&&all.Count==items.Length&&world["tick"]!=null)
             {
-                ulong tick=(ulong)world["tick"];
-                if(tick!=appliedFull)
+                if(!ReferenceEquals(all,appliedFrom))
                 {
+                    appliedFrom=all;ulong tick=(ulong?)world["props_tick"]??(ulong)world["tick"];
                     appliedFull=tick;
                     for(int i=0;i<all.Count;i++)
                     {
