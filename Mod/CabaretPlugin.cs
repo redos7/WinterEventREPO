@@ -113,6 +113,7 @@ namespace StarlightCabaret
                     root.AddComponent<FestiveLights>();
                     root.AddComponent<ClockTower>();
                     root.AddComponent<NightSky>();
+                    root.AddComponent<MoonLight>();
                     root.AddComponent<NativeProps>();
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
