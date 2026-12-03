@@ -28,11 +28,14 @@
   <path fill="#292929" d="M126 15h18l-2 3h-14ZM79 42h3v25h-3ZM117 42h3v25h-3Z"/>
   <path fill="#e9e9e9" d="M150 47h7v8h-7Z"/>
 
-  <!-- The dark side window frames the semibot driving the train. -->
-  <path fill="#f5f5f5" d="M11 72V30H5v-5q4-4 12-4h34q7 0 13 4v5h-5v42Z"/>
-  <path fill="#141414" d="M17 49V36q0-4 4-4h27q4 0 4 4v13Z"/>
-  <path fill="#dedede" d="M25 49v-3h3v-4a6 6 0 0 1 12 0v4h3v3Z"/>
-  <path fill="#171717" d="M33 41h2v2h-2Zm4 0h2v2h-2Z"/>
-  <path fill="#3b3b3b" d="m35 53 2.1 5.1 5.6.4-4.3 3.6 1.4 5.4-4.8-3-4.8 3 1.4-5.4-4.3-3.6 5.6-.4Z"/>
+  <!-- Cab and the open side window. -->
+  <path fill="#eee" d="M7 71V11H62V71Z"/>
+  <path fill="#999" d="M7 11H62V15H7Z"/>
+  <path fill="#f5f5f5" d="M2 12V8Q6 4 16 4H53Q62 4 67 8V12Z"/>
+  <path fill="#000" d="M12 54V22Q12 17 17 17H52Q57 17 57 22V54Z"/>
+
+  <!-- The loading screen animates the game’s own player in this window. -->
+  <path fill="#aaa" d="M10 53H59V55H10Z"/>
+  <path fill="#393939" d="m35 55 2 4.8 5.2.4-4 3.3 1.3 5-4.5-2.8-4.5 2.8 1.3-5-4-3.3 5.2-.4Z"/>
   <path fill="#eee" d="M7 69h145v4H7Z"/>
 </svg>

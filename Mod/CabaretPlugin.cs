@@ -42,10 +42,8 @@ namespace StarlightCabaret
         Quaternion[] giftRotations;
         bool soloShow=true;
         int soloFestival, lastFestival=-1;
-        AudioSource chimes;
         float toastStart=-1f, toastResultUntil;
         string toastResult="";
-        readonly AudioClip[] notes=new AudioClip[4];
         bool Online => CabaretNetwork.Online;
         int Actor => Online ? CabaretNetwork.Actor : 1;
         void Awake()
@@ -70,7 +68,6 @@ namespace StarlightCabaret
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
             patches.PatchAll(typeof(ChristmasWardrobe));
             CabaretLevel.Register(RunManager.instance);
-            CreateChimes();
             SceneManager.activeSceneChanged+=SceneChanged;
             Logger.LogInfo(NativeCabaretClient.Enabled?"Starlight Cabaret ready. Use Join Event Server for the native server.":"Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
         }
@@ -91,7 +88,6 @@ namespace StarlightCabaret
         void OnDestroy()
         {
             SceneManager.activeSceneChanged-=SceneChanged;
-            foreach(var note in notes)if(note)Destroy(note);
             patches?.UnpatchSelf();Active=null;
             Clear();
         }
@@ -246,26 +242,6 @@ namespace StarlightCabaret
             }
             g.localPosition=giftHomes[i];
         }
-        void CreateChimes()
-        {
-            chimes=gameObject.AddComponent<AudioSource>();
-            chimes.playOnAwake=false;
-            chimes.spatialBlend=0;
-            const int sampleRate=22050;
-            float[] pitches={392f,494f,587f,784f};
-            for(int n=0;n<pitches.Length;n++)
-            {
-                var pcm=new float[sampleRate*2];
-                for(int i=0;i<pcm.Length;i++)
-                {
-                    float t=(float)i/sampleRate, phase=2*Mathf.PI*pitches[n]*t;
-                    pcm[i]=(.54f*Mathf.Sin(phase)+.23f*Mathf.Sin(phase*2.01f)*Mathf.Exp(-3*t)+
-                        .11f*Mathf.Sin(phase*2.72f)*Mathf.Exp(-5*t))*Mathf.Min(1,110*t)*Mathf.Exp(-3.8f*t);
-                }
-                notes[n]=AudioClip.Create("Winter bell "+n,pcm.Length,1,sampleRate,false);
-                notes[n].SetData(pcm,0);
-            }
-        }
         int Festival => Online ? (CabaretNetwork.Room.CustomProperties[Prefix+"festival"] as int? ?? 0) : soloFestival;
         void ChangeFestival(int from,int to)
         {
@@ -279,7 +255,7 @@ namespace StarlightCabaret
             hall.FestivalStars[1].enabled=state>=4;
             hall.FestivalStars[2].enabled=hall.BeaconLight.enabled=state==5;
             if(lastFestival>=0 && state>=2 && state<=5)
-                chimes.PlayOneShot(notes[new[]{0,2,1,3}[state-2]],.33f);
+                Foley.PlayNote(new[]{0,2,1,3}[state-2],.33f);
             lastFestival=state;
         }
         bool UseFestival(Vector3 pos,bool pressed,int state)
@@ -309,13 +285,13 @@ namespace StarlightCabaret
                     if(pressed)
                     {
                         if(closest==target)ChangeFestival(state,state+1);
-                        else {chimes.PlayOneShot(notes[closest],.24f);if(state!=1)ChangeFestival(state,1);}
+                        else {Foley.PlayNote(closest,.24f);if(state!=1)ChangeFestival(state,1);}
                     }
                 }
                 else
                 {
                     hint=use.Value+"   Колокол: "+labels[closest]+(state==0?"   •   Начните с упаковочного стола":"");
-                    if(pressed)chimes.PlayOneShot(notes[closest],.28f);
+                    if(pressed)Foley.PlayNote(closest,.28f);
                 }
                 return true;
             }
@@ -346,7 +322,7 @@ namespace StarlightCabaret
                 if(!held)
                 {
                     toastResult=time<1.5f?"Мягкий белый маршмеллоу":time<3.4f?"Золотистый поджаренный маршмеллоу":"Дымный обугленный маршмеллоу";
-                    if(time>=1.5f && time<3.4f)chimes.PlayOneShot(notes[1],.18f);
+                    if(time>=1.5f && time<3.4f)Foley.PlayNote(1,.18f);
                     toastStart=-1;toastResultUntil=now+2.4f;
                 }
                 else
@@ -441,7 +417,7 @@ namespace StarlightCabaret
             if(input&&Snowmen.Use(pc,pressed,use.Value,out var snowHint)){hint=snowHint;return;}
             if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint="Сцена впереди   •   Esc — костюмы   •   "+journal.Value+" — журнал депеш";
         }
-        void PlayMusicNote(int pitch) => chimes.PlayOneShot(notes[pitch],.24f);
+        void PlayMusicNote(int pitch) => Foley.PlayNote(pitch,.24f);
         // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked
         // for every frame, as the game asks, and gone a moment after. The plain box below is for when that is not there.
         bool promptShown;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
