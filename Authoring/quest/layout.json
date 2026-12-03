@@ -3056,7 +3056,7 @@
    "position": [
     184.93,
     1.15,
-    -73.6
+    -74.55
    ],
    "yaw": -90,
    "height": null,
@@ -3069,7 +3069,7 @@
    "position": [
     184.93,
     1.15,
-    -70.4
+    -72.0
    ],
    "yaw": -90,
    "height": null,
@@ -3080,7 +3080,20 @@
    "asset": "gilded_frame",
    "room": "photolab",
    "position": [
-    181.7,
+    184.93,
+    1.15,
+    -69.45
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 0.9,
+   "hang": false
+  },
+  {
+   "asset": "gilded_frame",
+   "room": "photolab",
+   "position": [
+    181.5,
     1.15,
     -68.07
    ],
@@ -3093,7 +3106,7 @@
    "asset": "gilded_frame",
    "room": "photolab",
    "position": [
-    183.4,
+    183.1,
     1.15,
     -68.07
    ],
@@ -3106,20 +3119,7 @@
    "asset": "gilded_frame",
    "room": "photolab",
    "position": [
-    181.7,
-    1.15,
-    -75.93
-   ],
-   "yaw": 0,
-   "height": null,
-   "width": 0.9,
-   "hang": false
-  },
-  {
-   "asset": "gilded_frame",
-   "room": "photolab",
-   "position": [
-    183.4,
+    182.3,
     1.15,
     -75.93
    ],
@@ -3225,10 +3225,10 @@
    "position": [
     196.6,
     0,
-    -67.4
+    -67.52
    ],
    "yaw": 180,
-   "height": 1.9,
+   "height": 1.5,
    "width": null,
    "hang": false
   },
@@ -3238,10 +3238,10 @@
    "position": [
     198.9,
     0,
-    -67.4
+    -67.52
    ],
    "yaw": 180,
-   "height": 1.9,
+   "height": 1.5,
    "width": null,
    "hang": false
   },
@@ -3251,10 +3251,10 @@
    "position": [
     201.2,
     0,
-    -67.4
+    -67.52
    ],
    "yaw": 180,
-   "height": 1.9,
+   "height": 1.5,
    "width": null,
    "hang": false
   },
@@ -3264,10 +3264,10 @@
    "position": [
     203.5,
     0,
-    -67.4
+    -67.52
    ],
    "yaw": 180,
-   "height": 1.9,
+   "height": 1.5,
    "width": null,
    "hang": false
   },
@@ -4061,7 +4061,7 @@
     2.5,
     -75.8
    ],
-   "power": 0.3,
+   "power": 0.2,
    "color": [
     1.0,
     0.7,
