@@ -9,7 +9,7 @@
 // about 3 kg, several holders add up, and a player cannot raise the prop they
 // are standing on.
 
-pub const MAX_PROPS: usize = 96;
+pub const MAX_PROPS: usize = 160;
 const PROP_MAX_HOLDERS: usize = 4;
 const GRAB_RANGE: f32 = 4.;
 const GRAB_RELEASE_DISTANCE: f32 = 10.;
@@ -136,6 +136,11 @@ struct Grab {
     yaw: f32,
     rotation: Rotation,
     force: Vector,
+    // Where it was last pulled to, from the holder's eye. The stock grabber stops saying where it pulls the
+    // moment it lets go, a frame before the release itself arrives: the throw of a release is measured from
+    // this, not from a point along the aim at the distance the thing was first taken at (which kicked a
+    // thing held nearer or farther than that off the place it was being set down on).
+    pulled: Option<Vector>,
 }
 fn clamp_length(v: Vector, max: f32) -> Vector {
     let length = v.length();
@@ -206,7 +211,8 @@ impl Room {
         if point.is_some_and(|p| !p.iter().all(|x| x.is_finite())) {
             return Err("invalid_point".into());
         }
-        let extent = self.map.props[prop].shape.half_extent();
+        // (A lump of snow is as big as it has grown, not as it is described: snow.rs.)
+        let extent = self.snow_extent(prop).unwrap_or_else(|| self.map.props[prop].shape.half_extent());
         let aimed = point.map_or(body.center_of_mass(), |p| {
             let local = body.rotation().inverse() * (Vector::from_array(p) - body.translation());
             body.translation() + *body.rotation() * local.clamp(-extent, extent)
@@ -233,19 +239,25 @@ impl Room {
             return Err("out_of_reach".into());
         }
         let point = eye + direction * distance;
+        let is_snow = self.snow_extent(prop).is_some();
         let grab = Grab {
             prop,
             // A light thing is held by its middle. Pulled by a point on its rim, a body of a few hundred
             // grams with next to no inertia swings under that point like a pendulum and ends upside
             // down: a cup would pour itself out on being picked up. Heavier props keep the point (a
             // plank lifted by its end lifts that end).
-            local_point: if body.mass() < LIGHT_PROP { Vector::ZERO } else { body.rotation().inverse() * (point - body.translation()) },
+            // (So is a lump of snow, whatever it weighs: a ball held by its skin rolls under the hand, and one
+            // could not set it on another.)
+            local_point: if body.mass() < LIGHT_PROP || is_snow { Vector::ZERO } else { body.rotation().inverse() * (point - body.translation()) },
             distance: distance.clamp(HOLD_MIN, HOLD_MAX),
             yaw: input.yaw,
             rotation: *body.rotation(),
             force: Vector::ZERO,
+            pulled: None,
         };
         self.players.get_mut(&actor).unwrap().grab = Some(grab);
+        // (A lump taken off a snowman comes off it.)
+        self.snow_grabbed(prop);
         Ok(())
     }
     /// Stock release: the remaining pull becomes a small throw.
@@ -257,9 +269,10 @@ impl Room {
         let throw = p.input.as_ref().map(|input| {
             let body = &self.physics.bodies[prop.body];
             let point = body.translation() + *body.rotation() * grab.local_point;
-            let puller = match input.pull {
-                Some(p) => eye + clamp_length(Vector::from_array(p) - eye, HOLD_MAX + 1.),
-                None => eye + aim(input.yaw, input.pitch) * grab.distance,
+            let puller = match (input.pull, grab.pulled) {
+                (Some(p), _) => eye + clamp_length(Vector::from_array(p) - eye, HOLD_MAX + 1.),
+                (None, Some(last)) => eye + last,
+                (None, None) => eye + aim(input.yaw, input.pitch) * grab.distance,
             };
             clamp_length(puller - point, GRAB_FORCE_MAX) * (body.mass() * 1.5).max(1.) * 0.5
         });
@@ -320,8 +333,13 @@ impl Room {
             // The stock grabber's own pull point, kept within arm's length of
             // the server's eye; otherwise the point along the aim.
             let puller = match input.pull {
-                Some(p) => eye + clamp_length(Vector::from_array(p) - eye, HOLD_MAX + 1.),
-                None => eye + aim(input.yaw, input.pitch) * grab.distance,
+                Some(p) => {
+                    let from_eye = clamp_length(Vector::from_array(p) - eye, HOLD_MAX + 1.);
+                    grab.pulled = Some(from_eye);
+                    eye + from_eye
+                }
+                // (A hold whose puller has gone quiet for a tick stays where it was.)
+                None => eye + grab.pulled.unwrap_or_else(|| aim(input.yaw, input.pitch) * grab.distance),
             };
             let mass = body.mass();
             let offset = puller - point;
@@ -454,6 +472,7 @@ impl Room {
             d.idle = 0;
         }
         self.stall_stock();
+        self.snow_reset();
         self.revision += 1;
     }
     /// Static description for clients: what to draw and how heavy it is.

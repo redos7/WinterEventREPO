@@ -436,6 +436,8 @@ namespace StarlightCabaret
                 ulong nextEpoch=(ulong)next["epoch"],tick=(ulong)next["tick"];
                 if(active&&nextEpoch!=epoch)throw new InvalidOperationException("Native world epoch changed; reconnect required");
                 if(active&&tick<lastFullTick)return;lastFullTick=tick;
+                // (The props in it are as of this tick, whatever patches do to the room's tick afterwards: NativeProps.)
+                next["props_tick"]=tick;
                 if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})if(current[field]!=null)player[field]=current[field].DeepClone();}
                 if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
                 if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Звёздное кабаре • миром управляет сервер";

@@ -324,3 +324,51 @@ the scores (and in the evening's checkpoint). Every player in a snapshot carries
 The rise backstop of the movement envelope is 3 m (was 2.3): a jump that brushes the top of something
 on its way up and is pressed again there builds on the first, and two such brushes in a row were seen
 to carry an honest random walker 2.5 m.
+
+## Snow (2.17.0)
+
+`src/snow.rs`. A room keeps `SNOW_LUMPS` (36) lumps of snow as props after the cups (`Map::first_lump`;
+`MAX_PROPS` is 160). A prop's shape is static on the wire, so a lump is described once as a sphere of
+`SNOW_BASE` (0.25 m) and its real size travels in the room's state:
+
+    "snow": {"first": 94, "lumps": [[r_cm, state, man], ...], "men": [null | {"lumps": [..], "yaw": deg, "authored": n}],
+             "serial": n, "puff": [x, y, z, size], "hit": [actor]}
+
+`state` is 0 in stock (fixed, out of sight under the edge of the map), 1 loose, 2 packed into the
+snowman `man`. The server replaces a lump's collider and mass whenever its radius has changed by a
+centimetre (`snow_mass(r) = max(0.3, 42 r^3)` kg). A lump is held by its middle whatever it weighs, and the
+point a client claims to hold it by is pulled inside its real size (`snow_extent`).
+
+- `snow_make` (action, no arguments): the player stands on snow (`map.snow`: rectangles with the
+  height of their top; `export_map.py` takes them from the snowfields and the courtyard), not on ice,
+  hands empty, on their feet. A lump of 0.10 m appears before them at the height of a hand (out of
+  stock, or, when the stock is empty, the loose lump that has lain longest with nobody by). Refusals: `busy`,
+  `no_snow_here`, `snow_cooldown` (1.5 s), `no_snow_left`.
+- A loose lump moving over snow grows by `SNOW_GROW` (0.03 m) a metre, to `SNOW_MAX` (0.55 m): pushed along,
+  or drawn along with the grab held low; not while its holder pulls it upward (a lump too heavy to come clear of
+  the ground at once would grow heavier under the hand). Let go on snow it keeps nine tenths of its pace a tick
+  (`SNOW_DRAG`), and under half a metre a second half of it (`SNOW_STICK`): it sits, and what is set on it or
+  leans on it does not roll it away.
+- A lump smaller than `SNOW_SOFT` (0.17 m) that was moving faster than 5.5 m/s and has just lost half
+  of that is gone: `serial` counts up, `puff` says where, `hit` names the one person within reach of
+  it, if any. Such a snowball never knocks anybody down.
+- A bigger lump carrying more than `SNOW_KNOCK` (3.2 kg m/s) into somebody on their feet tumbles them
+  (`Player::knocked`, the same tumble as the key's); not the one who held it last, for two seconds after
+  letting go.
+- A loose lump let go on the upper half of a bigger one, slower than 1.2 m/s, for 0.2 s is packed: fixed
+  there, drawn a little toward the middle and pressed in (it need not lie still: a ball let go on a ball is
+  rolling off at once). What has just come off a snowman does not stick again for three seconds. Two or more so are a
+  snowman (`men`), at most four tall. It is broken by a player moving faster than 3.3 m/s into it, by
+  a tumbling one, by any prop coming at it faster than 3 m/s, and by a grab on one of its lumps (that
+  lump and all above it come loose).
+- `map.snowmen` (from the `Snowman*` props of `Mod/Grounds/layout.json`, which are no longer static
+  colliders) are stood up of stock lumps when the room is made, and again when one has been broken,
+  its lumps have lain for two minutes and nobody is within reach.
+- A loose lump untouched for three minutes goes back into stock.
+
+`implemented` carries `"snow"`. The adapter passes `snow_make` and streams up to 255 props.
+
+Found with it and fixed for every prop: the throw of a release was measured from a point along the aim at
+the distance the thing was first taken at whenever the last input before the release carried no pull point,
+and the stock grabber's never does. A thing held nearer or farther than it was taken was kicked off the place
+it was being set down on. The hold remembers where it was last pulled to (`Grab::pulled`).
