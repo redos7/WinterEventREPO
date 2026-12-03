@@ -67,9 +67,14 @@ namespace StarlightCabaret
             if (!loaded || loaded.length < .5f || !voice) { Status = "Не удалось открыть: " + track.Title; if (loaded) UnityEngine.Object.Destroy(loaded); yield break; }
             loaded.name = track.Title; track.Seconds = loaded.length;
             if (!voice.Music(loaded)) { Status = "Музыку можно включить только диджею за пультом"; UnityEngine.Object.Destroy(loaded); yield break; }
-            if (clip) UnityEngine.Object.Destroy(clip);
+            Retire(clip);
             clip = loaded; Playing = index; startedAt = Time.unscaledTime; Status = "В эфире: " + track.Title;
         }
+
+        // The recorder goes on reading a track for a frame or two after it is told to stop (it restarts on its own
+        // next update), so a track is not destroyed under it: it is kept a couple of seconds and then let go.
+        static readonly List<(AudioClip clip, float at)> retired = new List<(AudioClip, float)>();
+        static void Retire(AudioClip old) { if (old) retired.Add((old, Time.unscaledTime + 2)); }
 
         /// Back to the microphone.
         internal static void Stop(string why = "")
@@ -79,7 +84,7 @@ namespace StarlightCabaret
             loading = null; loadingIndex = -1;
             if (Playing < 0 && !clip) { if (why.Length > 0) Status = why; return; }
             Playing = -1; if (voice) voice.Music(null);
-            if (clip) { UnityEngine.Object.Destroy(clip); clip = null; }
+            Retire(clip); clip = null;
             Status = why;
         }
 
@@ -87,6 +92,7 @@ namespace StarlightCabaret
         /// the DJ leaves the desk or loses the role.
         internal static void Tick(bool atDesk)
         {
+            for (int i = retired.Count - 1; i >= 0; i--) if (Time.unscaledTime >= retired[i].at) { if (retired[i].clip) UnityEngine.Object.Destroy(retired[i].clip); retired.RemoveAt(i); }
             if (!Busy) return;
             if (!atDesk) { Stop("Музыка остановлена: диджей отошёл от пульта"); return; }
             if (Playing >= 0 && clip && Time.unscaledTime - startedAt > clip.length + .25f) { if (Tracks.Count > 1) Next(); else Stop(); }

@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace StarlightCabaret
+{
+    // The grounds round the buildings. The estate model fenced the plain with thirty-eight eight-sided cones
+    // and left the fields between the houses and the railway as bare flat snow. This takes the cones out of the
+    // horizon mesh and raises one unbroken range in their place, and furnishes the fields: a frozen pond with a
+    // snow bank and a string of lamps south of the station, a fire with log seats in the north glade, a market
+    // stall and freight by the platform, a sleigh, benches, snowmen, lamp posts like the courtyard's own, and
+    // thirty more spruces in the corners. Where everything stands is Grounds/layout.json; the server's map takes
+    // its colliders from the same file (Server/export_map.py), so nobody walks through a snowman.
+    //
+    // Built in Awake, like everything on the venue root that has to be hidden and shown with it.
+    [DefaultExecutionOrder(15595)]
+    internal sealed class Grounds : MonoBehaviour
+    {
+        const string Horizon = "19 | Winter horizon";
+        // The middle of the plain (venue-local x, z); the range stands round it.
+        static readonly Vector2 Middle = new Vector2(0, -9);
+        readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        readonly Dictionary<string, Material> palette = new Dictionary<string, Material>();
+        readonly Dictionary<string, (Mesh mesh, Material paint)> models = new Dictionary<string, (Mesh, Material)>();
+        readonly List<(Light light, float level, float seed)> fires = new List<(Light, float, float)>();
+        MeshRenderer like; MaterialPropertyBlock bounce; float ground;
+        internal static int Props { get; private set; }
+        internal static int Trees { get; private set; }
+        internal static int Lamps { get; private set; }
+        internal static int RangeTriangles { get; private set; }
+
+        void Awake()
+        {
+            Props = Trees = Lamps = RangeTriangles = 0;
+            try { Build(); }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds unavailable: " + e.GetType().Name + " " + e.Message); }
+        }
+        void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
+
+        void Build()
+        {
+            var part = transform.Find(Horizon); like = part ? part.GetComponent<MeshRenderer>() : null; var filter = part ? part.GetComponent<MeshFilter>() : null;
+            if (!like || !filter || !filter.sharedMesh) throw new InvalidOperationException("horizon part not found");
+            foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in renderer.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
+            bounce = new MaterialPropertyBlock(); like.GetPropertyBlock(bounce);
+            JObject layout;
+            using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsLayout.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no layout"))) layout = JObject.Parse(reader.ReadToEnd());
+            ground = (float)layout["ground"];
+            Range(filter.sharedMesh);
+            var lamps = layout["lamps"].Select(l => new Vector2((float)l[0], (float)l[1])).ToList();
+            Vector2 pond = new Vector2((float)layout["pond"]["at"][0], (float)layout["pond"]["at"][1]); float rx = (float)layout["pond"]["rx"], rz = (float)layout["pond"]["rz"];
+            Pond(pond, rx, rz, lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
+            LampPosts(lamps);
+            var fronts = (JObject)layout["fronts"];
+            foreach (var p in layout["props"])
+            {
+                try
+                {
+                    string file = (string)p["model"]; float scale = (float?)p["scale"] ?? 1;
+                    Place(file, new Vector3((float)p["at"][0], ground, (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale); Props++;
+                }
+                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
+            }
+            Spruces((JArray)layout["trees"]);
+            Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces");
+        }
+
+        Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Fresh snow", out m) ? m : like.sharedMaterial;
+        MeshRenderer Show(string name, ClockTower.Shape shape, bool shadows)
+        {
+            var order = shape.T.Keys.ToList(); var mesh = shape.Bake(name, order); owned.Add(mesh); if (shape.V.Count > 65000) throw new InvalidDataException(name + " is too large");
+            var go = new GameObject(name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterials = order.Select(Paint).ToArray();
+            renderer.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off; renderer.receiveShadows = true;
+            renderer.lightProbeUsage = like.lightProbeUsage; renderer.reflectionProbeUsage = like.reflectionProbeUsage; if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
+            return renderer;
+        }
+        // A thin square bar from one point to another.
+        static void Rod(ClockTower.Shape shape, string m, Vector3 a, Vector3 b, float half)
+        {
+            var along = (b - a).normalized; var u = Vector3.Cross(along, Mathf.Abs(along.y) > .9f ? Vector3.right : Vector3.up).normalized * half; var v = Vector3.Cross(along, u).normalized * half;
+            var corner = new[] { u + v, u - v, -u - v, -u + v };
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p = corner[i], q = corner[(i + 1) % 4], n = Vector3.Cross(b - a, q - p);
+                if (Vector3.Dot(n, p + q) > 0) shape.Quad(m, a + p, b + p, b + q, a + q); else shape.Quad(m, a + q, b + q, b + p, a + p);
+            }
+        }
+        // The same number for the same place, every time: 0..1.
+        static float Hash(float a, float b) { float s = Mathf.Sin(a * 127.1f + b * 311.7f) * 43758.547f; return s - Mathf.Floor(s); }
+        // Smooth noise round a circle (period one turn), `waves` bumps to the turn.
+        static float Turned(float angle, int waves, float seed)
+        {
+            float u = Mathf.Repeat(angle / (Mathf.PI * 2), 1) * waves; int i = Mathf.FloorToInt(u); float f = u - i; f = f * f * (3 - 2 * f);
+            return Mathf.Lerp(Hash(i % waves, seed), Hash((i + 1) % waves, seed), f);
+        }
+
+        // ---- the range
+        void Range(Mesh horizon)
+        {
+            // The cones go: they are two materials of the horizon mesh, which also carries the plain.
+            var materials = like.sharedMaterials; int cut = 0;
+            for (int sub = 0; sub < horizon.subMeshCount && sub < materials.Length; sub++)
+                if (materials[sub] && (materials[sub].name == "Mountain" || materials[sub].name == "Frost ridge")) { cut += (int)horizon.GetIndexCount(sub) / 3; horizon.SetTriangles(Array.Empty<int>(), sub, false); }
+            if (cut == 0) throw new InvalidDataException("the horizon has no cones to replace");
+            const int Around = 132, Across = 7; var shape = new ClockTower.Shape();
+            // Fourteen summits stand out of the ridge; between them it sags into saddles.
+            var summits = new (float angle, float rise, float width)[14];
+            for (int k = 0; k < summits.Length; k++) summits[k] = ((k + Hash(k, 3.1f) * .7f) * Mathf.PI * 2 / summits.Length, 5.5f + 9.5f * Hash(k, 7.7f), .09f + .10f * Hash(k, 5.3f));
+            float Crest(float a)
+            {
+                float h = 8.2f + 3.4f * Turned(a, 9, 1.7f) + 1.6f * Turned(a, 23, 4.4f);
+                foreach (var s in summits) { float d = Mathf.DeltaAngle(a * Mathf.Rad2Deg, s.angle * Mathf.Rad2Deg) * Mathf.Deg2Rad / s.width; h += s.rise * Mathf.Exp(-d * d); }
+                // The moon stands in the north, twenty-seven degrees up; the range keeps its head down under it.
+                float north = Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90)); if (north < 40) h *= Mathf.Lerp(.55f, 1f, Mathf.SmoothStep(0, 1, north / 40));
+                return h;
+            }
+            // Where the foot of the range stands: a little outside the rectangle one can walk (so that nobody
+            // walks into a slope), its corners rounded, and nowhere quite the same distance twice.
+            float Foot(float a)
+            {
+                float cos = Mathf.Cos(a), sin = Mathf.Sin(a), x = (cos > 0 ? 49f : 46f) + 9f, z = (sin > 0 ? 42f : 61f) + 9f;
+                return Mathf.Pow(Mathf.Pow(Mathf.Abs(cos) / x, 8) + Mathf.Pow(Mathf.Abs(sin) / z, 8), -1f / 8) + 3.5f * Turned(a, 11, 8.8f);
+            }
+            var grid = new Vector3[Around, Across]; var crest = new float[Around];
+            float[] reach = { 0, .16f, .40f, .68f, 1f, 1.42f, 2.15f }, lift = { -.02f, .09f, .36f, .72f, 1f, .60f, -.03f };
+            for (int i = 0; i < Around; i++)
+            {
+                float a = i * Mathf.PI * 2 / Around; crest[i] = Crest(a); float foot = Foot(a), deep = 10.5f + 3.5f * Turned(a, 13, 2.9f);
+                for (int j = 0; j < Across; j++)
+                {
+                    // Every point is knocked a little out of line, so that no two faces lie alike.
+                    float knock = j == 0 || j == Across - 1 ? 0 : 1, turn = a + knock * (Hash(i, j + 11) - .5f) * .028f;
+                    float r = foot + reach[j] * deep + knock * (Hash(i + 31, j) - .5f) * 2.2f, y = ground - .2f + lift[j] * crest[i] * (1 + knock * (Hash(i, j + 57) - .5f) * .22f);
+                    grid[i, j] = new Vector3(Middle.x + r * Mathf.Cos(turn), y, Middle.y + r * Mathf.Sin(turn));
+                }
+            }
+            void Face(Vector3 a, Vector3 b, Vector3 c, float crestHere)
+            {
+                var n = Vector3.Cross(b - a, c - a); if (n.y < 0) { var swap = b; b = c; c = swap; n = -n; }
+                n.Normalize(); float height = (a.y + b.y + c.y) / 3 - ground, line = crestHere * (.50f + .16f * Hash(a.x + b.x, c.z));
+                // Snow lies above the line, and lower down wherever the slope is gentle enough to hold it.
+                float cap = Mathf.Max(a.y, Mathf.Max(b.y, c.y)) - ground;
+                shape.Tri(cap > crestHere * (.86f + .08f * Hash(b.x, a.z)) && crestHere > 12f ? "Fresh snow" : height > line || (n.y > .80f && height > crestHere * .18f) ? "Frost ridge" : "Mountain", a, b, c);
+            }
+            for (int i = 0; i < Around; i++)
+            {
+                int k = (i + 1) % Around; float here = (crest[i] + crest[k]) / 2;
+                for (int j = 0; j + 1 < Across; j++)
+                {
+                    Vector3 a = grid[i, j], b = grid[k, j], c = grid[k, j + 1], d = grid[i, j + 1];
+                    if ((i + j) % 2 == 0) { Face(a, b, c, here); Face(a, c, d, here); } else { Face(a, b, d, here); Face(b, c, d, here); }
+                }
+            }
+            RangeTriangles = shape.V.Count / 3; Show("Grounds range", shape, false);
+        }
+
+        // ---- the pond
+        void Pond(Vector2 at, float rx, float rz, List<Vector2> lamps)
+        {
+            var shape = new ClockTower.Shape(); const int Around = 64; float y = ground + .03f;
+            // The shore is not an oval drawn with compasses, and neither is anything on the ice.
+            float Shore(float a) => 1 + .17f * (Turned(a, 3, 12.5f) - .5f) + .10f * (Turned(a, 7, 3.3f) - .5f) + .05f * (Turned(a, 13, 8.1f) - .5f);
+            float Swept(float a) => .46f + .16f * (Turned(a, 5, 31f) - .5f);
+            float Frosted(float a) => .80f + .10f * (Turned(a, 9, 17f) - .5f);
+            Vector3 At(float a, float f, float up) => new Vector3(at.x + rx * f * Shore(a) * Mathf.Cos(a), up, at.y + rz * f * Shore(a) * Mathf.Sin(a));
+            var centre = new Vector3(at.x, y, at.y);
+            for (int i = 0; i < Around; i++)
+            {
+                float a = i * Mathf.PI * 2 / Around, b = (i + 1) * Mathf.PI * 2 / Around;
+                // Ice: dark in the middle, where it is swept; duller toward the shore, where the snow drifts over it.
+                shape.Tri("Deep glacial ice", centre, At(b, Swept(b), y), At(a, Swept(a), y));
+                shape.Quad("Frost ridge", At(a, Swept(a), y), At(b, Swept(b), y), At(b, Frosted(b), y), At(a, Frosted(a), y));
+                shape.Quad("Ice blue", At(a, Frosted(a), y), At(b, Frosted(b), y), At(b, 1f, y), At(a, 1f, y));
+                // The bank: snow shovelled off the ice into two rows of heaps, no two alike.
+                float ia = .11f + .24f * Turned(a, 17, 6.1f), ib = .11f + .24f * Turned(b, 17, 6.1f), oa = .08f + .34f * Turned(a, 11, 9.4f), ob = .08f + .34f * Turned(b, 11, 9.4f);
+                float wa = 1.25f + .10f * Turned(a, 6, 2.7f), wb = 1.25f + .10f * Turned(b, 6, 2.7f);
+                shape.Quad("Fresh snow", At(a, .985f, y - .03f), At(b, .985f, y - .03f), At(b, 1.06f, ground + ib), At(a, 1.06f, ground + ia));
+                shape.Quad("Fresh snow", At(a, 1.06f, ground + ia), At(b, 1.06f, ground + ib), At(b, 1.15f, ground + ob), At(a, 1.15f, ground + oa));
+                shape.Quad("Fresh snow", At(a, 1.15f, ground + oa), At(b, 1.15f, ground + ob), At(b, wb, ground - .02f), At(a, wa, ground - .02f));
+            }
+            // Drifts lying on the ice.
+            for (int k = 0; k < 6; k++)
+            {
+                float where = Hash(k, 41.3f) * Mathf.PI * 2, out2 = .25f + .5f * Hash(k, 13.7f), size = .5f + .8f * Hash(k, 5.9f); var mid = At(where, out2, y + .015f); const int Sides = 9;
+                Vector3 Edge(int q) { float t = q * Mathf.PI * 2 / Sides; float r = size * (.65f + .7f * Hash(k * 7 + q % Sides, 2.4f)); return mid + new Vector3(Mathf.Cos(t) * r * 1.5f, 0, Mathf.Sin(t) * r * .8f); }
+                for (int q = 0; q < Sides; q++) shape.Tri("Ice blue", mid, Edge(q + 1), Edge(q));
+            }
+            // What skates have left: loops and long curves, faint.
+            for (int k = 0; k < 8; k++)
+            {
+                float where = Hash(k, 21.4f) * Mathf.PI * 2, out2 = .34f * Hash(k, 2.2f), radius = 1.1f + 2.2f * Hash(k, 9.9f), from = Hash(k, 6.6f) * Mathf.PI * 2, sweep = Mathf.PI * (.6f + 1.1f * Hash(k, 3.8f));
+                var mid = At(where, out2, y + .028f); Vector3 last = default; const int Steps = 18;
+                for (int s = 0; s <= Steps; s++)
+                {
+                    float t = from + sweep * s / Steps; var p = mid + new Vector3(Mathf.Cos(t) * radius, 0, Mathf.Sin(t) * radius * .62f);
+                    // Nothing is cut into the snow at the shore.
+                    float f = Mathf.Sqrt(Mathf.Pow((p.x - at.x) / rx, 2) + Mathf.Pow((p.z - at.y) / rz, 2)); bool onIce = f < .70f;
+                    if (s > 0 && onIce) { var side = Vector3.Cross(Vector3.up, (p - last).normalized) * .03f; shape.Quad("Frost ridge", last + side, last - side, p - side, p + side); }
+                    last = p;
+                }
+            }
+            Show("Grounds pond", shape, false).receiveShadows = true;
+            // A string of coloured lamps from post to post round the ice.
+            if (lamps.Count < 3) return;
+            lamps = lamps.OrderBy(l => Mathf.Atan2(l.y - at.y, l.x - at.x)).ToList(); var festoon = new ClockTower.Shape(); int bulb = 0;
+            string[] colours = Enumerable.Range(0, 8).Select(i => "Tree lamp " + i).Where(palette.ContainsKey).ToArray(); if (colours.Length == 0) colours = new[] { "Filament honey" };
+            for (int i = 0; i < lamps.Count; i++)
+            {
+                Vector3 a = new Vector3(lamps[i].x, ground + 2.46f, lamps[i].y), b = new Vector3(lamps[(i + 1) % lamps.Count].x, ground + 2.46f, lamps[(i + 1) % lamps.Count].y);
+                float span = Vector3.Distance(a, b); if (span > 14f) continue; int steps = Mathf.Max(6, Mathf.RoundToInt(span / .46f)); Vector3 last = a;
+                for (int s = 1; s <= steps; s++)
+                {
+                    float u = s / (float)steps; var p = Vector3.Lerp(a, b, u) + Vector3.down * (span * .085f * 4 * u * (1 - u));
+                    Rod(festoon, "Iron", last, p, .009f);
+                    if (s < steps)
+                    {
+                        // A bulb hangs from the wire: eight faces, a point up and a point down.
+                        string colour = colours[bulb++ % colours.Length]; var c = p + Vector3.down * .07f; const float R = .036f, H = .058f;
+                        var ring = new[] { c + new Vector3(R, 0, 0), c + new Vector3(0, 0, R), c + new Vector3(-R, 0, 0), c + new Vector3(0, 0, -R) };
+                        for (int q = 0; q < 4; q++) { festoon.Tri(colour, c + Vector3.up * H * .7f, ring[(q + 1) % 4], ring[q]); festoon.Tri(colour, c + Vector3.down * H, ring[q], ring[(q + 1) % 4]); }
+                    }
+                    last = p;
+                }
+            }
+            Show("Grounds festoon", festoon, false).receiveShadows = false;
+        }
+
+        // ---- lamp posts, turned to the same profile as the courtyard's
+        void LampPosts(List<Vector2> lamps)
+        {
+            var shape = new ClockTower.Shape();
+            void Lathe(string m, Vector3 foot, (float y, float r)[] profile, int sides, float phase = 0)
+            {
+                for (int j = 0; j + 1 < profile.Length; j++) for (int i = 0; i < sides; i++)
+                {
+                    float a = phase + i * Mathf.PI * 2 / sides, b = phase + (i + 1) * Mathf.PI * 2 / sides;
+                    Vector3 P(float t, (float y, float r) ring) => foot + new Vector3(Mathf.Cos(t) * ring.r, ring.y, Mathf.Sin(t) * ring.r);
+                    if (profile[j + 1].r < .001f) shape.Tri(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j])); else shape.Quad(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j + 1]), P(b, profile[j]));
+                }
+            }
+            string glass = palette.ContainsKey("Lit pane") ? "Lit pane" : "Filament honey";
+            foreach (var l in lamps)
+            {
+                var foot = new Vector3(l.x, ground, l.y);
+                Lathe("Iron", foot, new[] { (0f, .28f), (.12f, .27f), (.22f, .15f), (.35f, .095f), (2.13f, .069f), (2.17f, .23f), (2.19f, 0f) }, 8);
+                Lathe(glass, foot + Vector3.up * 2.15f, new[] { (0f, .17f), (.40f, .235f) }, 6);
+                Lathe("Iron", foot + Vector3.up * 2.53f, new[] { (0f, .28f), (.09f, .27f), (.24f, .065f), (.34f, .025f), (.40f, 0f) }, 6);
+                Lathe("Fresh snow", foot + Vector3.up * 2.60f, new[] { (0f, .285f), (.06f, .26f), (.15f, .13f), (.20f, 0f) }, 6, .3f);
+                var lamp = new GameObject("Grounds lamp").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = foot + Vector3.up * 2.36f;
+                lamp.type = LightType.Point; lamp.color = new Color(1f, .66f, .36f); lamp.intensity = 2.3f; lamp.range = 7.5f; lamp.shadows = LightShadows.None; Lamps++;
+            }
+            if (lamps.Count > 0) Show("Grounds lamp posts", shape, true);
+        }
+
+        // ---- generated models
+        (Mesh mesh, Material paint) Model(string file)
+        {
+            if (models.TryGetValue(file, out var model)) return model;
+            var source = new StaticGltf("Grounds." + file + ".glb"); var doc = source.Document;
+            var mesh = new Mesh(); owned.Add(mesh); source.FillMesh(mesh, 0, false); mesh.name = "Grounds " + file; mesh.RecalculateBounds();
+            var pbr = doc["materials"][(int)doc["meshes"][0]["primitives"][0]["material"]]["pbrMetallicRoughness"];
+            var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
+            var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Grounds " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
+            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), true)) throw new InvalidDataException("Invalid colour map in " + file);
+            var paint = new Material(WardrobeModels.LitShader()) { name = "Grounds " + file }; owned.Add(paint);
+            if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
+            if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", .12f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", .12f); if (paint.HasProperty("_Metallic")) paint.SetFloat("_Metallic", 0);
+            // A fire glows of itself and a stall is lit from within; the rest only keep from going black in the dark.
+            Color glow = file == "Campfire" ? new Color(1.25f, .52f, .16f) : file == "MarketStall" ? new Color(.30f, .21f, .12f) : new Color(.035f, .04f, .055f);
+            if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", glow); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            return models[file] = (mesh, paint);
+        }
+        void Place(string file, Vector3 at, float yaw, float scale)
+        {
+            var model = Model(file); var go = new GameObject("Grounds " + file); go.transform.SetParent(transform, false);
+            go.transform.localRotation = Quaternion.Euler(0, yaw, 0); go.transform.localScale = Vector3.one * scale;
+            // Stood on the snow and pressed a finger into it.
+            go.transform.localPosition = at + Vector3.up * (-model.mesh.bounds.min.y * scale - .02f);
+            go.AddComponent<MeshFilter>().sharedMesh = model.mesh; var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterial = model.paint;
+            renderer.shadowCastingMode = ShadowCastingMode.On; renderer.receiveShadows = true; renderer.lightProbeUsage = like.lightProbeUsage; renderer.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
+            if (file == "Campfire") Fire(at + Vector3.up * .55f, new Color(1f, .52f, .20f), 3.0f, 10f);
+            else if (file == "MarketStall") Fire(at + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 1.75f, -1.9f) * scale, new Color(1f, .72f, .42f), 1.5f, 7f, .06f);
+        }
+        void Fire(Vector3 at, Color colour, float level, float range, float waver = .22f)
+        {
+            var lamp = new GameObject("Grounds firelight").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = at;
+            lamp.type = LightType.Point; lamp.color = colour; lamp.intensity = level; lamp.range = range; lamp.shadows = LightShadows.None; fires.Add((lamp, level, waver));
+        }
+        void Update()
+        {
+            float t = Time.time;
+            foreach (var f in fires) if (f.light) f.light.intensity = f.level * (1 - f.seed + f.seed * (.55f + .45f * Mathf.PerlinNoise(t * 3.1f, f.level * 7)) + f.seed * .25f * Mathf.Sin(t * 11.3f + f.level));
+        }
+
+        // ---- more of the estate's own spruces
+        void Spruces(JArray trees)
+        {
+            // One of each of the three sizes the estate was planted with.
+            var kinds = new MeshFilter[3];
+            foreach (Transform child in transform)
+            {
+                if (!child.name.StartsWith("Winter spruce", StringComparison.Ordinal)) continue;
+                var filter = child.GetComponent<MeshFilter>(); if (!filter || !filter.sharedMesh || filter.sharedMesh.subMeshCount < 3) continue;
+                float tall = filter.sharedMesh.bounds.size.y; int kind = tall < 4.1f ? 0 : tall < 5.6f ? 1 : 2; if (!kinds[kind]) kinds[kind] = filter;
+            }
+            if (kinds.Any(k => !k)) { Debug.LogWarning("[Starlight Cabaret] Grounds: the estate's spruces were not found"); return; }
+            foreach (var t in trees)
+            {
+                var source = kinds[Mathf.Clamp((int)t["kind"], 0, 2)]; var painted = source.GetComponent<MeshRenderer>(); if (!painted) continue;
+                var go = new GameObject("Grounds spruce"); go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3((float)t["at"][0], source.transform.localPosition.y, (float)t["at"][1]);
+                go.transform.localRotation = Quaternion.Euler(0, (float)t["turn"], 0); go.transform.localScale = source.transform.localScale * (float)t["scale"];
+                go.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh; var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterials = painted.sharedMaterials;
+                renderer.shadowCastingMode = painted.shadowCastingMode; renderer.receiveShadows = painted.receiveShadows; renderer.lightProbeUsage = painted.lightProbeUsage; renderer.reflectionProbeUsage = painted.reflectionProbeUsage;
+                var block = new MaterialPropertyBlock(); painted.GetPropertyBlock(block); if (!block.isEmpty) renderer.SetPropertyBlock(block); Trees++;
+            }
+        }
+    }
+}

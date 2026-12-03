@@ -145,9 +145,11 @@ namespace StarlightCabaret
             if(track&&!recorder)MakeRecorder();
             if(!recorder)return false;
             music=track;
-            if(track){recorder.LoopAudioClip=false;recorder.AudioClip=track;recorder.SourceType=Recorder.InputSourceType.AudioClip;}
+            if(track){recorder.LoopAudioClip=false;recorder.AudioClip=track;recorder.SourceType=Recorder.InputSourceType.AudioClip;recorder.RecordingEnabled=Client.InRoom;}
             else if(Microphone.devices.Length>0)recorder.SourceType=Recorder.InputSourceType.Microphone;
-            else recorder.TransmitEnabled=false;
+            // No microphone to go back to: the recorder that was made for the track goes with it. Left in place it
+            // would go on reading a track that is no longer there, and that error stops every voice in the room.
+            else{recorder.TransmitEnabled=false;recorder.RecordingEnabled=false;RemoveRecorder(recorder);if(PrimaryRecorder==recorder)PrimaryRecorder=null;Destroy(recorder);recorder=null;}
             if(!monitor){monitor=gameObject.AddComponent<AudioSource>();monitor.spatialBlend=0;monitor.volume=.3f;monitor.playOnAwake=false;monitor.loop=false;}
             monitor.Stop();monitor.clip=track;if(track)monitor.Play();
             Debug.Log("[Native Cabaret] DJ deck: "+(track?"on air «"+track.name+"», "+track.channels+" ch, "+track.length.ToString("F0")+" s":"back to the microphone"));

@@ -40,7 +40,7 @@ namespace StarlightCabaret
         void OnDestroy() { if (Instance == this) Instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
         // ---- flat-shaded geometry, one list of triangles per estate material
-        sealed class Shape
+        internal sealed class Shape
         {
             internal readonly List<Vector3> V = new List<Vector3>(); internal readonly List<Vector3> N = new List<Vector3>(); internal readonly List<Vector2> U = new List<Vector2>();
             internal readonly Dictionary<string, List<int>> T = new Dictionary<string, List<int>>();

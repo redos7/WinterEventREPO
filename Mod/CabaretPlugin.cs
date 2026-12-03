@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.14.0")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.15.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -114,6 +114,8 @@ namespace StarlightCabaret
                     root.AddComponent<ClockTower>();
                     root.AddComponent<NightSky>();
                     root.AddComponent<MoonLight>();
+                    root.AddComponent<Grounds>();
+                    root.AddComponent<Snowfall>();
                     root.AddComponent<NativeProps>();
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
@@ -405,7 +407,6 @@ namespace StarlightCabaret
             hall.StageLight.enabled=Show;
             int festival=Festival;
             ShowFestival(festival);
-            hall.Snow.Tick(Time.time);
             line.Tick(PlayMusicNote);
             encore.Tick();
             post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);

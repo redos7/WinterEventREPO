@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 const ARRIVAL_Z: f32 = -6.84;
 const SPRINT: f64 = 5.0;
-const JUMP: f64 = 1.27;
+const JUMP: f64 = 1.474;
 
 fn room(props: Vec<PropDef>, players: i32) -> Room {
     let mut map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
@@ -76,6 +76,7 @@ fn a_client_cannot_state_a_position_a_speed_or_a_longer_stride() {
 
 #[test]
 fn flooding_every_flag_never_outruns_a_sprint() {
+    for honest in [true, false] {
     let mut r = room(vec![], 1);
     let mut dice = Dice(7);
     let mut seq = 0u32;
@@ -92,7 +93,9 @@ fn flooding_every_flag_never_outruns_a_sprint() {
             r.input(1, Input {
                 seq,
                 direction: [angle.cos(), angle.sin()],
-                yaw: dice.next() * 360.,
+                // An honest client looks where its keys take it; a dishonest one may send any
+                // heading with any direction, and must gain nothing by it.
+                yaw: if honest { angle.cos().atan2(angle.sin()).to_degrees() } else { dice.next() * 360. },
                 sprint: true,
                 jump: dice.next() < 0.5,
                 crouch: dice.next() < 0.03,
@@ -109,10 +112,15 @@ fn flooding_every_flag_never_outruns_a_sprint() {
             fastest_second = fastest_second.max(flat(trail[n - 1], trail[n - 31]));
         }
     }
-    assert!(fastest_second > 4.0, "the fixture must actually be sprinting: {fastest_second:.2} m in its best second");
-    assert!(fastest_second <= SPRINT + 0.05, "covered {fastest_second:.2} m in one second");
-    assert!(fastest_step <= SPRINT + 0.6, "one step at {fastest_step:.2} m/s");
+    if honest {
+        assert!(fastest_second > 4.0, "the fixture must actually be sprinting: {fastest_second:.2} m in its best second");
+    }
+    // A sprint is 5 m/s, and crouching out of one is a slide that peaks at 5.4 for a moment (the
+    // stock game's own): nothing sent, however often or however turned, covers more ground.
+    assert!(fastest_second <= SPRINT + 0.25, "covered {fastest_second:.2} m in one second (honest heading: {honest})");
+    assert!(fastest_step <= SPRINT + 0.6, "one step at {fastest_step:.2} m/s (honest heading: {honest})");
     assert_eq!(r.envelope_trips, [0; 2], "ordinary running must never reach the envelope");
+    }
 }
 
 #[test]
@@ -139,8 +147,9 @@ fn a_guest_stays_on_the_ground_whatever_it_presses() {
     }
     assert!(jumps >= 20, "the fixture must actually be jumping: {jumps}");
     assert!(highest - floor <= JUMP + 0.08, "feet reached {:.2} m", highest - floor);
-    // A jump is 1.02 s in the air; pressing again is only heard on the ground.
-    assert!(jumps <= 1800 / 30 + 2, "{jumps} jumps in a minute: some were taken in the air");
+    // The stock jump is 0.69 s in the air, and a press is remembered for a quarter of a second, so
+    // a held key jumps again on landing; it is still only ever taken from the ground.
+    assert!(jumps <= 1800 / 20 + 2, "{jumps} jumps in a minute: some were taken in the air");
     assert!(air < 1800, "never came down");
     assert_eq!(r.envelope_trips, [0; 2], "ordinary jumping must never reach the envelope");
     // The operator's tools are refused to guests and to the other roles alike.
@@ -183,6 +192,7 @@ fn four_pairs_of_hands_cannot_raise_a_player_on_a_plank() {
     }
     assert!(holders >= 2, "the fixture needs helpers holding the plank: {holders}");
     let mut highest = stood;
+    let mut settled = 0.;
     for seq in 2..=600u32 {
         for actor in 2..=5 {
             let me = at(&r, actor as usize - 1);
@@ -193,8 +203,14 @@ fn four_pairs_of_hands_cannot_raise_a_player_on_a_plank() {
         r.input(1, Input { seq: seq + 100, ..Default::default() }).unwrap();
         r.step();
         highest = highest.max(feet(&r, 0));
+        if seq > 500 {
+            settled += (feet(&r, 0) - stood) / 100.;
+        }
     }
-    assert!(highest - stood <= 0.1, "{holders} holders raised a player {:.2} m", highest - stood);
+    // The plank rocks under them as the hands take hold (a hand's breadth, depending on where the
+    // hop landed), and that is all: they are not carried up, and they end where they stood.
+    assert!(highest - stood <= 0.2, "{holders} holders raised a player {:.2} m", highest - stood);
+    assert!(settled <= 0.05, "{holders} holders hold a player {settled:.2} m up");
     assert_eq!(r.envelope_trips, [0; 2], "the hold model alone must be enough here");
 }
 

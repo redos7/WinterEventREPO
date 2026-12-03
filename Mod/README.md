@@ -30,7 +30,7 @@ Approach any of the 30 main-room chairs, look at its cushion or back, and press 
 
 ## Table drinks (native Event Server)
 
-Thirty place settings share six Tripo-generated designs: cocoa with marshmallows, heart latte, lemon tea, mulled wine, sparkling wine and cranberry cocktail. Look at a drink within reach and press **E** to pick it up. **Right mouse button** takes a sip; return to that drink’s original table and press **E** to put it back and refill. Each serving has three sips. Other guests see the held vessel and drinking motion. Only one player can hold a particular drink; leaving returns it to its table. Drinks are social props without intoxication or gameplay buffs.
+Thirty place settings share six Tripo-generated designs: cocoa with marshmallows, heart latte, lemon tea, mulled wine, sparkling wine and cranberry cocktail. Since 2.15 every cup is a thing of the world like a gift or a crate: take it with the game's own grab, carry it, put it anywhere, knock it over. While it is in your hand, tap **E** for a sip (three to a cup) or hold **E** to throw what is left out in front of you. A cup that tips over spills by itself. An empty cup left alone is back on its table, full, twenty seconds later. Drinks are social props without intoxication or gameplay buffs.
 
 ## Sound
 
@@ -408,6 +408,67 @@ stage speakers.
 On an older backend this client plays as 2.13 did. A 2.13 client still plays on the new backend
 while the room is small enough for the old protocol (about thirty-five players) and is told to
 update beyond that.
+
+### 2.15.0 the grounds, the snowfall, the desks, the game's own movement and drinks one can spill
+
+**The grounds.** The fields round the buildings are furnished. South of the station there is a frozen
+pond with snow banked round it, six lamp posts and a string of coloured lamps between them, benches, a
+snowman, a sled and a signpost. In the north glade a fire burns between three log seats, with a
+woodpile and a snowman beside it. By the platform stand a Christmas market stall, a heap of freight
+and a porter's cart. A sleigh waits beside the hall; there are benches and snowmen in the gardens, a
+family of snowmen in the east field, a dozen more lamp posts like the courtyard's own and thirty more
+spruces in the corners. Everything new is solid.
+
+**The range.** The ring of cones on the horizon is gone. One unbroken range of rock and snow stands
+in its place, with white summits, its foot outside the walkable ground everywhere.
+
+**Ground everywhere.** In the gardens beside the hall, west of the courtyard and south of the station
+one could walk off the edge of the floor, fall through the snow and be put back. The plain is solid
+all the way now, and the trees have trunks: one walks round a spruce, not through it.
+
+**Snowfall.** It snowed over the courtyard only, a hundred and twenty-eight flakes in one box. Now it
+snows everywhere under the open sky: some four thousand flakes in three depths that travel with you,
+a wind that turns and gusts. It does not snow under roofs, canopies or the glass vault.
+
+**The operator's desk** (Esc → «Оператор»). The stage screen (put the picture on air, take it off;
+when the camera is in a quest room the hall hears that room), flight and invisibility, whom the camera
+follows, the rooms in play first with «К команде» and «Следить», then every player with the place
+they are in.
+
+**The DJ's deck** (Esc → «Диджей»). Music from files: put ogg, mp3 or wav into
+`BepInEx/config/StarlightCabaret/Music` and play them through the desk; the hall hears the track from
+the stage speakers, the DJ hears it quietly. The page shows whether you are at the desk, what goes
+out (microphone or track, with its clock) and how loud. Leaving the desk stops the music.
+
+**The player list** on the Event Server is the game's own list of sliders: a level bar for every
+voice, and the slider makes that player quieter or louder for you alone. The host's rows also carry
+«−» and «+» (quieter or louder for everybody, down to silence), «В зал» and «Выгнать».
+
+**The host** can call players home: «В зал» on a player's row and «Собрать всех в зал» under the
+player list bring in whoever is neither in a room in play nor in the hall.
+
+**Walking, running, jumping and Q.** On the Event Server the body now moves as it does in the game
+itself, measured against the stock controller and matched: the same start and stop, the same sprint
+that builds up, a jump of the same height and length (about a metre and a half up, two thirds of a
+second in the air) that forgives a press a quarter of a second early or late, the same crouch that
+takes half a second, and the slide when one crouches out of a sprint. **Q** is the game's tumble: the
+body falls and rolls on with the speed it had, the camera goes with it, and Jump, Q or the movement
+keys get you up again. The game's own effects come with all of it (the jump and landing of the
+camera, the sounds, the animation of other players). Sprinting still costs no stamina in the venue.
+This changes the conversation with the server, so the Event Server asks for 2.15: an older mod is
+told to update and is not let in.
+
+**Drinks are things.** A cup is no longer a picture on the table that one "takes" with a key. It
+stands there as a physical thing: grab it as you grab anything in the game, walk off with it, set it
+down on another table, drop it, push it over. In the hand, tap E to sip and hold E to throw the
+drink out: drops fly, whoever stands within three metres in front of you gets it in the face (their
+picture blurs for a moment), and a puddle stays on the floor for a while. A cup that falls over
+spills. Empty cups go home and are refilled.
+
+**The evening survives a restart.** Teams, scores, solved rooms and the clock are kept by the server
+and are there again after it restarts; a player whose connection drops returns to their team.
+
+Scenery models were generated with Meshy and prepared with `Authoring/grounds_props.py`.
 
 
 The Moon's surface is NASA's Lunar Reconnaissance Orbiter colour map (Scientific Visualization
