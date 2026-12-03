@@ -11,6 +11,7 @@ Writes Mod/Grounds/terrain.json, which Mod/Grounds.cs draws and collides with:
     (the snow shed's inner posts and the bell crossing's masts stand on the shoulders).
 The server collides with the very same triangles: Server/export_map.py copies every part marked collide into
 Server/data/cabaret.json, so run python3 Server/export_map.py . --props-only afterwards.
+Trees whose trunks the bank would bury are stood elsewhere by Authoring/bank_trees.py (see there for the order to run them).
 The estate model itself is not touched: its hash is the map's identity, and clients and the server compare it.
 Measure: the map's own, x east, y up, z north (scenic_line.py has x, north, height).
 With --plan PREFIX it also writes PREFIX-drifts.pgm (the snow's height seen from above) to look at.
