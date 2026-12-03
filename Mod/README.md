@@ -6,7 +6,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 Import **StarlightCabaret-2.16.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
-Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
+Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
 Native movement reacts locally without waiting for a network round trip, then reconciles against server-applied input. Crouch and sprint use the game’s configured controls; the server validates posture clearance and movement speed. The player list includes your selected costume portrait. Server corrections are blended separately from immediate local input, rather than snapping the camera on each snapshot. Both the ESC and expression preview rigs wear the selected costume. Player-list names use canonical room identity and fit their row, including your own name. Avatar previews exclude the world sky. Voice remains bound to actual room members and tolerates late member metadata.
 
@@ -498,6 +498,30 @@ snow is thrown up from its leading wheels at speed. Seventeen lanterns stand alo
 and brighten as the train comes up to them; under the arches of the ice arcade the lights swell while
 it passes; high on the western bank the aurora flares for it, and once a lap a star falls. Spruces
 stand in twos and threes outside the loop. The lanterns are solid like the other lamp posts.
+
+**Signs.** The estate's signs were lettering built out of little squares and sticks, in English. They
+are enamel boards now, a dark plate in a brass rim under a cap of snow, lettered in the game's own
+type and in Russian: «Ноэль-экспресс» and «Морозный полустанок» along both edges of the platform
+canopies, «Зимнее стекло», «Касса», «Ледник» and «Платформа 3» at the station. The name of the
+server one is on hangs over the hall's door (toward the room and toward the lobby) and on both ends of
+each platform canopy, as a station carries the name of its town. It is the name the server publishes
+in the game's server browser; a visit hosted by a player reads «Звёздное кабаре».
+
+**Russian throughout.** What the venue says on the screen is in Russian now: the prompts of the hall,
+the chairs, the train, the Midnight Post and its journal, the Winterglass line, the candlelight
+encore, the state of the connection to the Event Server and its list of rooms, and the button in the
+main menu («Сервер событий»).
+
+**Pictures hang clear.** In sixteen of the twenty quest rooms a pilaster of the wall ran straight
+through a painting, a map or the room's board (eighteen of them in all), four more had their tops
+among the ceiling beams, and a coat rack and a step ladder stood against two. A pilaster is no longer
+put where something hangs to be looked at, the four were lowered, the rack and the ladder moved; the
+room lint (`Authoring/quest_lint.py`) now reports anything that stands before a picture or against it.
+
+**Fixed.** The list of rooms of the Event Server still counted thirty to a room and greyed a room out
+from its thirtieth guest on, so the thirty-first could not walk in although the server takes sixty.
+It reads the room's own capacity now. Getting up from a bench puts one on the ground beside it (the
+left place could put one on top of the bench).
 
 The Event Server of 2.16 is needed for the ice, the seats and the stall; on an older one this client
 plays as 2.15 did.

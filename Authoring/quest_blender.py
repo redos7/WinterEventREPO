@@ -28,6 +28,9 @@ SIZE = int(arg('--size', '2048'))
 OUT = arg('--out', 'Map/QuestWing.glb')
 PROPS = arg('--props', 'gift_parcel,mail_parcel,travel_trunk,oak_keg,wooden_crate,brass_weight,brass_gear,wooden_plank').split(',')
 layout = json.loads((ROOT / 'Authoring/quest/layout.json').read_text())
+# What hangs flat on a wall and is there to be looked at (the room lint, quest_lint.py, checks the same list).
+WALL_PICTURES = {'landscape_painting', 'gilded_frame', 'railway_map', 'notice_board', 'clock_face', 'fish_board'}
+ASSET_SIZES = json.loads((ROOT / 'Authoring/quest/assets.json').read_text())
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -393,8 +396,21 @@ def build_shell(sh):
         for lo, hi in (((x0, y0, 0.14), (x0 + 0.02, y1, dado)), ((x1 - 0.02, y0, 0.14), (x1, y1, dado)),
                        ((x0, y0, 0.14), (x1, y0 + 0.02, dado)), ((x0, y1 - 0.02, 0.14), (x1, y1, dado))):
             block('wainscot', lo, hi, lower, parts)
-    # Pilasters in the corners and every ~2.6 m along the long walls break up flat runs.
+    # Pilasters in the corners and every ~2.6 m along the long walls break up flat runs. Not where a picture, a
+    # map or a board hangs: a pilaster stands 13 cm out of the wall and would run straight through it.
+    hung = []
+    for item in layout['dressing']:
+        if item['room'] != sh['room'] or item['asset'] not in WALL_PICTURES:
+            continue
+        m = ASSET_SIZES[item['asset']]
+        k = item['height'] / m['height'] if item.get('height') else item['width'] / max(m['width'], m['depth'])
+        wide = max(m['width'], m['depth']) * k
+        at = P(item['position'])
+        if round(abs(item['yaw'])) % 180 == 90:
+            hung.append((at.x, at.y - wide / 2, at.y + wide / 2))
     def pilaster(px, py):
+        if any(abs(px - x) < 0.5 and lo - 0.14 < py < hi + 0.14 for x, lo, hi in hung):
+            return
         block('pilaster', (px - 0.09, py - 0.09, 0), (px + 0.09, py + 0.09, h), trim, parts, bevel=0.012)
     for px in (x0 + 0.05, x1 - 0.05):
         for py in (y0 + 0.05, y1 - 0.05):

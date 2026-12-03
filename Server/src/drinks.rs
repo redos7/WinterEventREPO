@@ -389,13 +389,29 @@ mod drinks_regression {
         assert_eq!((s["players"][0]["seat"].as_u64(), s["seats"][seat].as_i64(), s["seats"][seat + 1].as_i64(), s["seats"].as_array().unwrap().len()), (Some(seat as u64), Some(1), Some(2), map.seats.len()));
         let sat = r.physics.bodies[r.players[&1].body].translation();
         assert!((sat - r.map.point(bench)).length() < 1.5, "sat at the bench: {sat:?}");
-        r.action(1, Action::Stand).unwrap();
-        for _ in 0..60 {
-            r.step();
+        // Both get up onto the ground: from neither place does one find oneself standing on the bench.
+        for actor in [1, 2] {
+            r.action(actor, Action::Stand).unwrap();
+            for _ in 0..60 {
+                r.step();
+            }
+            let p = &r.players[&actor];
+            let stood = r.physics.bodies[p.body].translation();
+            assert!(p.seat.is_none() && r.seats[seat + actor as usize - 1] == 0 && p.grounded && (stood.y - 0.85 - r.map.point([0., -0.31, 0.]).y).abs() < 0.1, "guest {actor} stood up on the ground: {stood:?}");
         }
-        let p = &r.players[&1];
-        let stood = r.physics.bodies[p.body].translation();
-        assert!(p.seat.is_none() && r.seats[seat] == 0 && p.grounded && (stood.y - 0.85 - r.map.point([0., -0.31, 0.]).y).abs() < 0.1, "stood up on the ground: {stood:?}");
+        // And from every seat out of doors, whoever sits there alone.
+        for seat in crate::MAP_SEATS..map.seats.len() {
+            let at = map.seats[seat].position;
+            let mut r = outdoors(1, [at[0] as f64 + 0.9, at[2] as f64 + 0.9]);
+            r.action(1, Action::Sit { seat }).unwrap_or_else(|e| panic!("seat {seat}: {e}"));
+            r.step();
+            r.action(1, Action::Stand).unwrap_or_else(|e| panic!("standing up from seat {seat}: {e}"));
+            for _ in 0..60 {
+                r.step();
+            }
+            let stood = r.physics.bodies[r.players[&1].body].translation();
+            assert!((stood.y - 0.85 - r.map.point([0., -0.31, 0.]).y).abs() < 0.1, "from seat {seat} one stood up at {stood:?}");
+        }
     }
     #[test]
     fn the_pond_is_ice_and_the_snow_is_not() {

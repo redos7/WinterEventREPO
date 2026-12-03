@@ -10,14 +10,14 @@ namespace StarlightCabaret
     {
         const string Prefix="StarlightCabaret.post.";
         static readonly string[] Keys={"letter","tag","atlas","lock","music","bearing","sky"};
-        static readonly string[] Buttons={"pine","bell","moon"};
+        static readonly string[] Buttons={"ель","колокол","луна"};
         static readonly string[] Evidence={
-            "The archivist’s letter says the noon mailbag carried a pine seal.",
-            "The sleigh tag records a bell seal on the first delivery at dawn.",
-            "The astronomer signed the midnight dispatch with a moon seal."
+            "В письме архивариуса сказано: полуденный мешок шёл под печатью с елью.",
+            "На бирке саней отмечена печать с колоколом — первая доставка, на рассвете.",
+            "Полуночную депешу астроном скрепил печатью с луной."
         };
-        static readonly string[] Labels={"Read the archivist’s letter","Examine the sleigh tag","Study the astronomer’s atlas"};
-        static readonly string[] Bearings={"Hearth","Crown","Comet"};
+        static readonly string[] Labels={"Прочесть письмо архивариуса","Осмотреть бирку на санях","Изучить атлас астронома"};
+        static readonly string[] Bearings={"Очаг","Корону","Комету"};
         static readonly int[] Tune={0,1,2,1,0,2,3,2,1,2,0,3};
         readonly VenueModel hall;
         readonly int[] solo=new int[7];
@@ -116,8 +116,8 @@ namespace StarlightCabaret
             hint="";
             if(Vector3.Distance(pos,new Vector3(-24.44f,1.81f,-12.80f))<1.55f)
             {
-                hint=key+"   Read the night clerk’s duplicate ledger";
-                if(pressed){if(Read(0)==0)Write(0,1,0);Say("Noon manifest • The clerk copied a pine seal beside the archivist’s signature.");}
+                hint=key+"   Прочесть копию книги ночного писаря";
+                if(pressed){if(Read(0)==0)Write(0,1,0);Say("Полуденная ведомость • Рядом с подписью архивариуса писарь оттиснул печать с елью.");}
                 return true;
             }
             for(int i=0;i<hall.PostClues.Length;i++)
@@ -131,11 +131,11 @@ namespace StarlightCabaret
             {
                 int bearing=Read(5),next=(bearing+1)%3;
                 bool shower=PostRules.Age(Clock,Read(6))<8.2f;
-                hint=shower?"Meteor watch   •   Look north through the glass or from the garden":key+"   Turn telescope to "+Bearings[next];
+                hint=shower?"Звездопад   •   Смотрите на север сквозь стекло или из сада":key+"   Навести телескоп на "+Bearings[next];
                 if(pressed && !shower)
                 {
                     Write(5,next,bearing,next==2?6:-1);
-                    Say(next==2?"Comet transit! A shower is crossing the northern sky.":"The brass tube turns toward "+Bearings[next]+".");
+                    Say(next==2?"Комета! Над северным небом идёт звездопад.":"Латунная труба поворачивается: теперь в ней "+new[]{"Очаг","Корона","Комета"}[next]+".");
                 }
                 return true;
             }
@@ -150,20 +150,20 @@ namespace StarlightCabaret
             if(progress==3)
             {
                 int old=Read(4);
-                hint=PostRules.Age(Clock,old)<7?"The clockwork carousel is playing":key+"   Wind the music box again";
+                hint=PostRules.Age(Clock,old)<7?"Заводная карусель играет":key+"   Завести музыкальную шкатулку ещё раз";
                 if(pressed && PostRules.Age(Clock,old)>=7)Write(4,Clock==0?1:Clock,old);
                 return true;
             }
             if(Read(0)+Read(1)+Read(2)<3)
             {
-                hint="Three missing dispatches   •   Search the archive, sleigh and star atlas";return true;
+                hint="Три пропавшие депеши   •   Ищите в архиве, на санях и в звёздном атласе";return true;
             }
-            hint=key+"   Stamp "+Buttons[button]+"   •   "+new[]{"Dawn","Noon","Midnight"}[progress]+" dispatch";
+            hint=key+"   Печать: "+Buttons[button]+"   •   депеша: "+new[]{"рассвет","полдень","полночь"}[progress];
             if(pressed)
             {
                 int next=PostRules.Stamp(progress,button);
                 Write(3,next,progress,next==3?4:-1);
-                Say(next==0?"The latch slipped. Begin again with the dawn dispatch.":next<3?"The seal fits. The next latch is ready.":"The last latch opens.");
+                Say(next==0?"Защёлка соскочила. Начните снова с рассветной депеши.":next<3?"Печать подошла. Следующая защёлка готова.":"Последняя защёлка открыта.");
             }
             return true;
         }
@@ -172,13 +172,13 @@ namespace StarlightCabaret
             if(journal)
             {
                 GUILayout.BeginArea(new Rect(20,24,Mathf.Min(440,Screen.width-40),255),GUI.skin.box);
-                GUILayout.Label("THE MIDNIGHT POST   •   Dispatch journal");
+                GUILayout.Label("ПОЛУНОЧНАЯ ПОЧТА   •   Журнал депеш");
                 GUILayout.Space(7);
                 for(int i=0;i<Evidence.Length;i++)
-                    GUILayout.Label(Read(i)==1?Evidence[i]:new[]{"Missing: the archive letter","Missing: the sleigh tag","Missing: the star atlas"}[i]);
+                    GUILayout.Label(Read(i)==1?Evidence[i]:new[]{"Не найдено: письмо из архива","Не найдено: бирка с саней","Не найдено: звёздный атлас"}[i]);
                 GUILayout.Space(7);
-                GUILayout.Label(Read(3)==3?"The lost music box has been recovered.":"Archive lock order: dawn, noon, midnight.");
-                GUILayout.Label(journalKey+"   Close journal");
+                GUILayout.Label(Read(3)==3?"Пропавшая музыкальная шкатулка найдена.":"Порядок на замке архива: рассвет, полдень, полночь.");
+                GUILayout.Label(journalKey+"   Закрыть журнал");
                 GUILayout.EndArea();
             }
             if(Time.unscaledTime<noteUntil)

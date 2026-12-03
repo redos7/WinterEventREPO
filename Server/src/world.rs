@@ -867,7 +867,8 @@ impl Room {
             }
             Action::Stand => {
                 let seat = p.seat.ok_or("not_seated")?;
-                let target = self.clear_stand(actor, position)?;
+                // (A seat's mark is half a metre under what one sits on.)
+                let target = self.clear_stand(actor, position, self.map.point(self.map.seats[seat].position).y + 0.4)?;
                 let p = self.players.get_mut(&actor).unwrap();
                 p.seat = None;
                 self.seats[seat] = 0;
@@ -927,7 +928,7 @@ impl Room {
                 if !self.activities.berths.contains(&actor) {
                     return Err("not_aboard".into());
                 }
-                let target = self.clear_stand(actor, position)?;
+                let target = self.clear_stand(actor, position, f32::INFINITY)?;
                 self.activities.release(actor)?;
                 let p = &self.players[&actor];
                 self.physics.bodies[p.body].set_body_type(RigidBodyType::Dynamic, true);
@@ -938,7 +939,9 @@ impl Room {
         self.revision += 1;
         Ok(())
     }
-    fn clear_stand(&self, actor: i32, position: Vector) -> Result<Vector> {
+    /// Somewhere free to stand near `position`, with the feet no higher than `below`: one gets up from a seat
+    /// onto the floor, not onto the bench one sat on, the next chair or a table.
+    fn clear_stand(&self, actor: i32, position: Vector, below: f32) -> Result<Vector> {
         let p = &self.players[&actor];
         let shape = self.physics.colliders[p.collider].shape();
         for ring in 0..4 {
@@ -955,6 +958,9 @@ impl Room {
                     continue;
                 };
                 let target = base - Vector::Y * distance + Vector::Y * 0.90;
+                if target.y - 0.90 > below {
+                    continue;
+                }
                 let local = target - Vector::from_array(self.map.origin);
                 if local.x < self.map.bounds[0] + 0.4
                     || local.x > self.map.bounds[2] - 0.4
