@@ -9,7 +9,7 @@
     "dj_records": "f1a5f903e219e0c4",
     "dj_turntable": "edac90eeaa4d7b78"
   },
-  "runtime_triangles": 18480,
+  "runtime_triangles": 18792,
   "size": [
     2.645,
     1.34,
@@ -27,6 +27,6 @@
     "platter_l",
     "platter_r"
   ],
-  "runtime_sha256": "7a69833201780fbe4ba736c17e5bd6ed7a4d8f8a6d20098a8ce92eac03d10bac",
-  "bytes": 1187688
+  "runtime_sha256": "900a7e3f0e11ce2f1d0b64d3917469f8ca25393d0b5716d61aed2ef70b456fa3",
+  "bytes": 1209560
 }
