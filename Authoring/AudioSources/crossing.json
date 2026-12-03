@@ -1,0 +1,15 @@
+{
+    "asset": "fd829135601f049dd8b744b982106652",
+    "fileName": "01a23d29-414d-7e12-8e86-a5a08603c800.wav",
+    "prompt": "One single strike of a suspended bronze railway station bell. Rounded clapper attack followed by a rich, warm resonant metallic ring fading completely into silence. Medium low pitch, outdoor close mic, isolated clean sound. One ding only, no repetition, train or ambience.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 3.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}

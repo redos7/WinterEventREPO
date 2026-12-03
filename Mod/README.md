@@ -12,7 +12,7 @@ Native movement reacts locally without waiting for a network round trip, then re
 
 F5 host visits remain available in ordinary offline/player-hosted games, separate from the native Event Server. The native social server is not a full REPO campaign rewrite: enemies, ragdoll and generic object/friend grabbing are not supported there.
 
-During the Cabaret loading animation, the Noël Express passes the signal box and rolls under the Winterglass depot canopy. The entrance is shown side-on. After the gift wagon clears the platform wall, the narrow edge of the gate descends to the rail. A snow-capped clock tower rises above the arched ticket hall. Gas lamps hang from the iron-and-glass platform canopy, and a decorated fir stands at the far end. The upper caption reads **новогодний экспресс**. The current server or lobby name appears beneath it when available.
+While the Cabaret loads, a semibot drives the Noël Express along an endless stretch of track through the snowy woods. Once the level is ready, the train passes the signal box and rolls under the Winterglass depot canopy, greeted by a second semibot in the ticket window. Both use the animated character from the game’s own loading screen. The entrance is shown side-on. After the gift wagon clears the platform wall, the narrow edge of the gate descends to the rail. A snow-capped clock tower rises above the arched ticket hall. Gas lamps hang from the iron-and-glass platform canopy, and a decorated fir stands at the far end. The upper caption reads **новогодний экспресс**. The current server or lobby name appears beneath it when available.
 
 In the lounge hearth and courtyard brazier, the flames curl upward above glowing fissures in the coals. Gusts carry the courtyard sparks downwind. The chambersticks and Lucía’s crown have a faint blue base and a warm, translucent flame.
 
@@ -34,9 +34,9 @@ Thirty place settings share six Tripo-generated designs: cocoa with marshmallows
 
 ## Sound
 
-Walking animations trigger 29 individual footsteps generated in Unity AI. Listen for rubber soles on the oak boards, packed snow in the courtyard, shifting ballast beside the rails, and brittle ice in the icehouse. The trestle uses the wood recordings. The carpet runner and tiled rooms use the game’s original material sounds. Local and remote players use the game’s light, medium and heavy footstep mix. Footsteps stop while a player sits or rides.
+Walking animations trigger 43 individual footsteps from six Unity AI recordings. Listen for rubber soles on the oak boards, packed snow in the courtyard, shifting ballast beside the rails, and brittle ice in the icehouse. The trestle uses the wood recordings. The carpet runner adds six muffled steps and the tiled rooms add eight crisp ones. Local and remote players use the game’s light, medium and heavy footstep mix. Footsteps stop while a player sits or rides.
 
-A quiet sleigh-bell instrumental accompanies the social event. The event skips mission loot, extraction goals and stock level music. The lodge hearth and courtyard campfire each play a spatial crackle loop. A steam whistle sounds from the locomotive when it starts moving.
+A quiet sleigh-bell instrumental accompanies the social event. The event skips mission loot, extraction goals and stock level music. The lodge hearth and courtyard campfire each play a spatial crackle loop. A steam whistle sounds from the locomotive when it starts moving. The crossing, Join button and playable bells use separate Unity AI recordings. The four playable notes share one handbell sample tuned to G4, B4, D5 and G5.
 
 ## Ride the Noël Express
 

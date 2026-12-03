@@ -20,6 +20,10 @@ STEPS = {
                (2.146, 2.565), (2.607, 3.025), (3.148, 3.59), (3.608, 4.125)],
     "ice": [(0.133, 0.420), (0.908, 1.285), (1.650, 1.930), (2.286, 2.626),
             (3.047, 3.433), (3.826, 4.650)],
+    "rug": [(0.141, 0.414), (0.795, 1.110), (1.490, 1.770),
+            (1.797, 2.120), (2.895, 3.180), (4.624, 4.980)],
+    "tile": [(0.301, 0.700), (0.904, 1.340), (1.550, 1.970), (2.120, 2.550),
+             (2.750, 3.160), (3.370, 3.800), (3.980, 4.380), (4.560, 4.980)],
 }
 
 
@@ -38,20 +42,41 @@ def fade(samples, attack, release):
     return samples
 
 
-def write_clip(name, samples, gain):
+def write_clip(name, samples, gain, folder=OUTPUT):
     data = bytearray(len(samples) * 2)
     for i, sample in enumerate(samples):
         value = round(32767 * sample * gain)
         if abs(value) >= 32767:
             raise ValueError(f"Clipping in {name} at sample {i}")
         struct.pack_into("<h", data, i * 2, value)
-    with wave.open(str(OUTPUT / (name + ".wav")), "wb") as out:
+    with wave.open(str(folder / (name + ".wav")), "wb") as out:
         out.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
         out.writeframes(data)
 
 
 def slice_at(samples, start, end):
     return samples[round(start * RATE):round(end * RATE)]
+
+
+def write_bells():
+    crossing = fade(slice_at(mono("crossing"), .129, 2.36), round(.004 * RATE), round(.14 * RATE))
+    write_clip("crossing", crossing, .38 / max(map(abs, crossing)))
+
+    # The strongest sustained partial of this take is 1581 Hz. Start at the main
+    # strike and shorten the decay after pitching down so successive notes stay clear.
+    bell = slice_at(mono("note"), .107, 1.20)
+    for index, hz in enumerate((392, 494, 587, 784)):
+        note = []
+        for i in range(2 * RATE):
+            pos = i * hz / 1581
+            j = int(pos)
+            sample = bell[j] + (bell[j + 1] - bell[j]) * (pos - j)
+            note.append(sample * math.exp(-2.7 * i / RATE))
+        fade(note, round(.005 * RATE), round(.08 * RATE))
+        write_clip(f"note-{index}", note, .72 / max(map(abs, note)))
+
+    chime = fade(slice_at(mono("join"), .021, .820), round(.003 * RATE), round(.06 * RATE))
+    write_clip("JoinChime", chime, .72 / max(map(abs, chime)), OUTPUT.parent / "Mod" / "JoinArt")
 
 
 def build():
@@ -63,6 +88,11 @@ def build():
             peak = max(map(abs, clip))
             # Partial normalization retains the difference between lighter and heavier contacts.
             gain = min(.78 / peak, (.58 / peak) ** .62)
+            # Carpet has a soft, broad attack. Tile has short, much sharper peaks.
+            if surface == "rug":
+                gain = .26 / peak
+            elif surface == "tile":
+                gain = .67 / peak
             write_clip(f"{surface}-{index:02d}", clip, gain)
 
     for name in ("rolling", "bells"):
@@ -86,6 +116,7 @@ def build():
     whistle = slice_at(mono("whistle"), .126, 3.67)
     fade(whistle, round(.008 * RATE), round(.09 * RATE))
     write_clip("whistle", whistle, .77 / max(map(abs, whistle)))
+    write_bells()
 
 
 if __name__ == "__main__":
