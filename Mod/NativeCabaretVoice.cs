@@ -80,6 +80,9 @@ namespace StarlightCabaret
                 source.mute=!view||!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
                 var pa=entry.Key.GetComponent<StagePA>();if(!pa){pa=entry.Key.gameObject.AddComponent<StagePA>();pa.Bind(actor,source);}
                 if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;pa.Frame(actor);
+                // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into
+                // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.
+                bool audible=Audible(actor);if(audible&&(!heard.TryGetValue(entry.Value,out bool was)||!was))Resync(entry.Value);heard[entry.Value]=audible;
                 if(view){var guest=view.GetComponent<NativeGuestView>();if(guest)guest.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}
                 // Whoever is on the hall's speakers drives the garlands.
                 if(!source.mute&&StageRoles.Amplified(actor))FestiveLights.Beat=Mathf.Max(FestiveLights.Beat,Mathf.Clamp01(entry.Key.CurrentAvgAmp*source.volume*6));
@@ -106,6 +109,31 @@ namespace StarlightCabaret
                 string device=Device(SessionManager.instance);if(device!=selectedDevice){selectedDevice=device;recorder.MicrophoneDevice=string.IsNullOrEmpty(device)||!Microphone.devices.Contains(device)?DeviceInfo.Default:new DeviceInfo(device);}
             }
             if(DataDirector.instance){int gain=DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume);if(!(recorder.UserData is Props current)||!(current["volume"] is int old)||old!=gain)recorder.UserData=new Props{{"volume",Mathf.Clamp(gain,0,100)}};}
+        }
+        readonly Dictionary<int,bool> heard=new Dictionary<int,bool>();
+        /// Whether the server lets me hear this player now: the same zone (the estate, or the same quest room), or I am
+        /// in the estate and their room is on the stage screen.
+        internal static bool Audible(int actor)
+        {
+            if(actor<=0)return false;var mine=StageRoles.Mine;var theirs=NativeCabaretClient.World?["players"]?.FirstOrDefault(p=>(int)p["actor"]==actor);if(mine==null||theirs==null)return true;
+            var here=mine["wing"];var there=theirs["wing"];bool inWing=here!=null&&here.Type==Newtonsoft.Json.Linq.JTokenType.Integer,theyInWing=there!=null&&there.Type==Newtonsoft.Json.Linq.JTokenType.Integer;
+            if(inWing!=theyInWing)return !inWing&&StageRoles.OnAir(actor);
+            return !inWing||(int)here==(int)there;
+        }
+        static readonly System.Reflection.FieldInfo RemoteVoices=AccessTools.Field(typeof(VoiceClient),"remoteVoices");
+        static System.Reflection.FieldInfo voiceStarted;
+        // The voice library keeps each remote voice's frames in a ring of 256 and takes a frame numbered far from the
+        // last one it had for an old one. After a silence of unknown length that verdict is a coin toss, and the
+        // voice may stay mute until its counter comes round. Told that the voice has not started, the library takes
+        // the next frame as the first.
+        void Resync(int voicePlayer)
+        {
+            try
+            {
+                if(!(RemoteVoices?.GetValue(VoiceClient) is System.Collections.IDictionary all)||!all.Contains(voicePlayer)||!(all[voicePlayer] is System.Collections.IDictionary voices))return;
+                foreach(var voice in voices.Values){voiceStarted=voiceStarted??AccessTools.Field(voice.GetType(),"started");voiceStarted?.SetValue(voice,false);}
+            }
+            catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice resync unavailable: "+e.GetType().Name);}
         }
         /// How the microphone is captured for a stage role: whether quiet input is gated out, and the Opus bitrate.
         internal static (bool gate,int bitrate) Profile(string role)=>role=="dj"?(false,128000):(true,30000);

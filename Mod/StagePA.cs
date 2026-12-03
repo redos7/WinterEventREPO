@@ -15,9 +15,10 @@ namespace StarlightCabaret {
     leftOut=new UnityAudioOut(left,speaker.PlayDelayConfig,new PALogger(),"cabaret-left",false);rightOut=new UnityAudioOut(right,speaker.PlayDelayConfig,new PALogger(),"cabaret-right",false);
     link=speaker.RemoteVoice;var info=link.VoiceInfo;leftOut.Start(info.SamplingRate,info.Channels,info.FrameDurationSamples);rightOut.Start(info.SamplingRate,info.Channels,info.FrameDurationSamples);link.FloatFrameDecoded+=FrameDecoded;
    }
-   if(link==null)return;leftOut.Service();rightOut.Service();bool active=StageRoles.Amplified(actor);float hall=0;
+   if(link==null)return;leftOut.Service();rightOut.Service();bool stage=StageRoles.Amplified(actor),active=stage||StageRoles.OnAir(actor);float hall=0;
    if(Camera.main){var p=Camera.main.transform.position-CabaretPlugin.Origin;hall=Mathf.Clamp01((6.7f-Mathf.Abs(p.x))*2)*Mathf.Clamp01((8.2f-Mathf.Abs(p.z))*2)*Mathf.Clamp01((5.7f-p.y)*2);}
-   left.volume=right.volume=active&&!avatar.mute?gain*.8f*hall:0;avatar.volume=active?gain*.35f:gain;
+   // Whoever holds the stage is also heard from where they stand, a little; a room on the air is too far to be.
+   left.volume=right.volume=active&&!avatar.mute?gain*(stage?.8f:.6f)*hall:0;avatar.volume=stage?gain*.35f:gain;
    left.transform.position=CabaretPlugin.Origin+new Vector3(-3.8f,1.1f,4.5f);right.transform.position=CabaretPlugin.Origin+new Vector3(3.8f,1.1f,4.5f);
   }
   void OnDestroy(){if(link!=null)link.FloatFrameDecoded-=FrameDecoded;leftOut?.Stop();rightOut?.Stop();link=null;}
