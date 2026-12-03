@@ -52,7 +52,7 @@ namespace StarlightCabaret
         ulong epoch,serverTick,lastFullTick;
         float received,nextInput,deadline;
         uint inputSequence;
-        bool predictionSupported,cameraPoseSupported,propsSupported,crouchToggle,predictionFrozen;
+        bool predictionSupported,cameraPoseSupported,propsSupported,compactMotion,patched,crouchToggle,predictionFrozen;
         // Input is unreliable: a press rides three consecutive packets and the
         // server acts on the flag's rising edge only.
         int jumpPackets;
@@ -319,6 +319,9 @@ namespace StarlightCabaret
             if(cameraPoseSupported)hello["camera_pose"]=true;
             propsSupported=p["native_props"] is bool props&&props;
             if(propsSupported)hello["props"]=true;
+            // A room of sixty: positions come packed (event 185 "NC03") and state as patches (event 189).
+            compactMotion=p["native_motion"] is int motionVersion&&motionVersion>=3;if(compactMotion)hello["motion"]=3;
+            patched=p["native_patch"] is bool patches&&patches;if(patched)hello["patch"]=true;
             Send(hello);
         }
         public void OnEvent(EventData data)
@@ -327,7 +330,14 @@ namespace StarlightCabaret
             if((data.Code==183||data.Code==185)&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
             if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
             if(data.Code==188){if(active&&data.CustomData is byte[] props)NativeProps.Observe(props,epoch);return;}
-            if(!(data.CustomData is string text)||text.Length>65536)return;
+            if((data.Code==189||data.Code==190)&&data.CustomData is byte[] packed)
+            {
+                if(packed.Length>1048576)return;string json=System.Text.Encoding.UTF8.GetString(packed);
+                if(data.Code==190)ApplyWhole(json);
+                else if(active)try{ApplyPatch(JObject.Parse(json));}catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid state patch: "+e.GetType().Name);}
+                return;
+            }
+            if(!(data.CustomData is string text)||text.Length>262144)return;
             if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];LastError=status;LastErrorAt=Time.unscaledTime;}catch{}return;}
             if(data.Code==186&&active&&prediction.StockMotor){
                 try{var packet=JObject.Parse(text);ulong tick=(ulong)packet["tick"];var own=packet["player"];
@@ -353,6 +363,12 @@ namespace StarlightCabaret
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid camera pose: "+e.GetType().Name);}return;
             }
             if(data.Code!=182)return;
+            ApplyWhole(text);
+        }
+        // The whole state of the room: event 182 as text from a server of the first protocol, event 190 as bytes
+        // from one that also sends patches (a Photon string ends at 32767 bytes; a full room is longer).
+        void ApplyWhole(string text)
+        {
             try
             {
                 var next=JObject.Parse(text);if((int)next["protocol"]!=1||(string)next["authority"]!="native_server"||(string)next["map"]["sha256"]!=mapHash)throw new InvalidOperationException("Invalid native snapshot");
@@ -367,8 +383,55 @@ namespace StarlightCabaret
             }
             catch(Exception e){Fail(e.Message);}
         }
+        // What changed in the room since the last patch or whole snapshot (event 189). Every value is the new value
+        // itself, so a patch that repeats what a whole snapshot already said does no harm. Positions, velocity and yaw
+        // are never here: they come with motion.
+        void ApplyPatch(JObject patch)
+        {
+            if((ulong)patch["epoch"]!=epoch||!(state?["players"] is JArray players))return;
+            ulong tick=(ulong)patch["tick"];if(tick<lastFullTick)return;lastFullTick=tick;
+            if(patch["set"] is JObject set)foreach(var pair in set)state[pair.Key]=pair.Value;
+            if(patch["left"] is JArray left)foreach(var gone in left){var who=players.FirstOrDefault(p=>(int)p["actor"]==(int)gone);if(who!=null)who.Remove();}
+            if(patch["players"] is JArray changed)foreach(var item in changed)
+            {
+                if(!(item is JObject delta))continue;int actor=(int)delta["actor"];
+                var player=players.FirstOrDefault(p=>(int)p["actor"]==actor) as JObject;
+                if(player==null){if(delta["position"]!=null&&delta["name"]!=null)players.Add(delta);continue;}
+                foreach(var field in delta)if(field.Key!="actor")player[field.Key]=field.Value;
+            }
+            state["tick"]=Math.Max(tick,serverTick);state["revision"]=patch["revision"];
+            if(tick>serverTick){received=Time.unscaledTime;serverTick=tick;}
+            ApplyProperties();
+        }
+        // Event 185 "NC03": the NC02 header, then 14 bytes a player (see the adapter): actor u16, position in
+        // centimetres from the map origin, velocity in quarter metres a second, yaw in 256ths of a turn, seat, flags.
+        void ApplyCompactMotion(byte[] frame)
+        {
+            ulong packetEpoch=BitConverter.ToUInt64(frame,4),tick=BitConverter.ToUInt64(frame,12);int count=frame[36];
+            if(packetEpoch!=epoch||tick<serverTick||count>80||frame.Length!=37+count*14||!(state?["map"]?["origin"] is JArray mo)||!(state["players"] is JArray players))return;
+            var origin=V(mo);
+            for(int i=0,offset=37;i<count;i++,offset+=14)
+            {
+                int actor=BitConverter.ToUInt16(frame,offset);if(actor<=0)continue;
+                JObject player=null;foreach(var p in players)if((int)p["actor"]==actor){player=p as JObject;break;}
+                if(player==null)continue;
+                Put(player,"position",origin.x+BitConverter.ToInt16(frame,offset+2)*.01f,origin.y+BitConverter.ToInt16(frame,offset+4)*.01f,origin.z+BitConverter.ToInt16(frame,offset+6)*.01f);
+                Put(player,"velocity",(sbyte)frame[offset+8]*.25f,(sbyte)frame[offset+9]*.25f,(sbyte)frame[offset+10]*.25f);
+                player["yaw"]=frame[offset+11]*(360f/256f);
+                int seat=frame[offset+12];player["seat"]=seat==255?JValue.CreateNull():new JValue(seat);player["crouched"]=(frame[offset+13]&1)!=0;
+            }
+            client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
+            if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
+        }
+        // Twenty samples a second for sixty people: the three numbers are written into the array that is there.
+        static void Put(JObject player,string field,float x,float y,float z)
+        {
+            if(player[field] is JArray a&&a.Count==3&&a[0] is JValue vx&&a[1] is JValue vy&&a[2] is JValue vz){vx.Value=x;vy.Value=y;vz.Value=z;}
+            else player[field]=new JArray(x,y,z);
+        }
         void ApplyMotion(byte[] frame)
         {
+            if(active&&frame.Length>=37&&BitConverter.ToUInt32(frame,0)==0x3330434e){ApplyCompactMotion(frame);return;}
             if(!active||frame.Length<37||(BitConverter.ToUInt32(frame,0)!=0x3130434e&&BitConverter.ToUInt32(frame,0)!=0x3230434e))return;
             bool acknowledged=BitConverter.ToUInt32(frame,0)==0x3230434e;
             ulong packetEpoch=BitConverter.ToUInt64(frame,4),tick=BitConverter.ToUInt64(frame,12);int count=frame[36];
