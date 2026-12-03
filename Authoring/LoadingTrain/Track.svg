@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="768" height="20" viewBox="0 0 768 20">
-  <title>Platform rail in side elevation</title>
+  <title>Twelve repeating sleepers with the rail head at y=2</title>
   <defs>
-    <pattern id="sleepers" width="36" height="20" patternUnits="userSpaceOnUse">
-      <rect x="6" y="6" width="15" height="7" fill="#424242"/>
+    <pattern id="sleepers" width="64" height="20" patternUnits="userSpaceOnUse">
+      <path fill="#4b4b4b" d="M10 6h25v8H10z"/>
+      <path fill="#363636" d="M10 11h25v3H10z"/>
+      <path fill="#777" d="M13 6h3v3h-3zm16 0h3v3h-3z"/>
     </pattern>
   </defs>
   <rect width="768" height="20" fill="url(#sleepers)"/>
-  <rect y="2" width="768" height="4" fill="#777"/>
+  <path fill="#747474" d="M0 2h768v4H0z"/>
+  <path fill="#c0c0c0" d="M0 2h768v1H0z"/>
 </svg>
