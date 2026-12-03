@@ -35,6 +35,10 @@ pub struct MeshDef {
     pub name: String,
     pub vertices: Vec<[f32; 3]>,
     pub triangles: Vec<[u32; 3]>,
+    /// Snow one packs a snowball on and a lump grows on (the drifts and the embankment of
+    /// Authoring/snow_grounds.py, whatever height they stand at; see snow.rs).
+    #[serde(default)]
+    pub snow: bool,
 }
 #[derive(Clone, Deserialize)]
 pub struct Map {
@@ -72,6 +76,9 @@ pub struct Map {
     pub snowmen: Vec<SnowmanDef>,
     #[serde(default)]
     pub snow: Vec<SnowGround>,
+    /// The tops of the meshes that are snow, seen from above (laid by lay_drifts in snow.rs).
+    #[serde(skip)]
+    pub drifts: SnowGrid,
     /// Where the snow lumps begin among the props: after the cups.
     #[serde(skip)]
     pub first_lump: usize,
@@ -131,6 +138,7 @@ impl Map {
         let mut m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         m.lay_cups();
         m.lay_snow();
+        m.lay_drifts();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
             || m.seats.len() < MAP_SEATS
@@ -162,7 +170,9 @@ impl Map {
         {
             return Err("invalid_map_bounds".into());
         }
-        if m.meshes.len() != 3 {
+        // The stage, the archive's ramp and the road deck from the GLB; then what the client builds about the
+        // grounds (Mod/Grounds/terrain.json: the drifts, the embankment, the gallery's deck).
+        if m.meshes.len() < 3 || m.meshes.len() > 16 {
             return Err("missing_collision_mesh".into());
         }
         for mesh in &m.meshes {
@@ -1444,7 +1454,8 @@ mod terrain_regression {
             .iter()
             .filter(|(_, c)| c.shape().as_trimesh().is_some())
             .collect();
-        assert_eq!(surfaces.len(), 3);
+        assert!(surfaces.len() >= 3);
+        assert_eq!(surfaces.len(), map.meshes.len());
         for ((_, collider), mesh) in surfaces.iter().zip(&map.meshes) {
             let indices = *mesh
                 .triangles
@@ -1475,6 +1486,90 @@ mod terrain_regression {
                 "{} contact at {distance}",
                 mesh.name
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod snow_ground {
+    //! The drifts, the embankment and the gallery's deck are what the client draws (Mod/Grounds/terrain.json,
+    //! Authoring/snow_grounds.py) and collides with; the server must stand people and things on the very same shapes.
+    use super::*;
+    fn terrain() -> Value {
+        serde_json::from_slice(include_bytes!("../../Mod/Grounds/terrain.json")).unwrap()
+    }
+    fn vertex(part: &Value, k: &Value) -> [f32; 3] {
+        let p = &part["vertices"][k.as_u64().unwrap() as usize];
+        [0, 1, 2].map(|i| p[i].as_f64().unwrap() as f32)
+    }
+    #[test]
+    fn what_is_drawn_is_what_is_stood_on() {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut room = Room::new("drifts".into(), map.clone(), 1).unwrap();
+        // (the broad phase that rays are cast against is laid by the first step, and a room steps with somebody in it)
+        room.open = true;
+        room.join(1, "looker".into()).unwrap();
+        room.step();
+        let looker = room.players[&1].collider;
+        let terrain = terrain();
+        let parts: Vec<&Value> = terrain["parts"].as_array().unwrap().iter().filter(|p| p["collide"] == true).collect();
+        assert!(parts.len() >= 3, "drifts, embankment and the gallery's deck");
+        for part in parts {
+            let name = part["name"].as_str().unwrap();
+            let mesh = map.meshes.iter().find(|m| m.name == name).unwrap_or_else(|| panic!("{name} is not in the server's map: run Server/export_map.py"));
+            assert_eq!(mesh.vertices.len(), part["vertices"].as_array().unwrap().len(), "{name}: the server's is not the one drawn");
+            assert_eq!(mesh.snow, part["snow"] == true, "{name}");
+            let triangles = part["triangles"].as_array().unwrap();
+            assert!(
+                room.physics.colliders.iter().any(|(_, c)| c.shape().as_trimesh().is_some_and(|t| t.vertices().len() == mesh.vertices.len() && t.vertices()[0] == map.point(mesh.vertices[0]))),
+                "{name}: the server does not collide with it"
+            );
+            let (mut checked, mut covered) = (0, 0);
+            for t in triangles.iter().step_by(triangles.len() / 60 + 1) {
+                let [a, b, c] = [0, 1, 2].map(|k| vertex(part, &t[k]));
+                let middle = [(a[0] + b[0] + c[0]) / 3., (a[1] + b[1] + c[1]) / 3., (a[2] + b[2] + c[2]) / 3.];
+                // (where it lies under the plain, the plain is what is stood on)
+                if middle[1] < -0.28 {
+                    continue;
+                }
+                let from = map.point([middle[0], middle[1] + 2., middle[2]]);
+                let (_, fall) = room.physics.cast_ray(&Ray::new(from, Vector::NEG_Y), 4., true, QueryFilter::default().exclude_sensors().exclude_collider(looker)).unwrap_or_else(|| panic!("{name}: nothing under {middle:?}"));
+                // (a trunk or a prop standing in the snow, or the bank of the line a little further on inside a
+                // curve, is met first: the snow lies round it or under it, it is not missing)
+                if fall < 1.97 {
+                    covered += 1;
+                    continue;
+                }
+                assert!((fall - 2.).abs() < 0.03, "{name}: at {middle:?} the ground is {:.3} m from where it is drawn", 2. - fall);
+                if mesh.snow {
+                    let foot = map.point(middle);
+                    assert!(map.snowy(foot.x, foot.y, foot.z), "{name}: {middle:?} is snow one packs a snowball on");
+                }
+                checked += 1;
+            }
+            assert!(checked > 10 && covered * 4 < checked, "{name}: only {checked} points above the plain ({covered} under something else)");
+        }
+    }
+    #[test]
+    fn one_stands_on_top_of_a_drift_and_of_the_embankment() {
+        let terrain = terrain();
+        for name in ["Grounds drifts", "Grounds embankment"] {
+            let part = terrain["parts"].as_array().unwrap().iter().find(|p| p["name"] == name).unwrap();
+            // The highest point that is not too steep to stand on: the top of a drift, the embankment's shoulder.
+            let top = part["vertices"].as_array().unwrap().iter().map(|v| [0, 1, 2].map(|i| v[i].as_f64().unwrap() as f32)).filter(|v| v[1] < 3.5 && v[0].abs() < 44. && v[2] > -66. && v[2] < 30.).max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
+            let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+            map["arrivals"][0] = json!([top[0], top[1] + 0.6, top[2]]);
+            let map = Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap());
+            let mut r = Room::new("drift".into(), map.clone(), 1).unwrap();
+            r.open = true;
+            r.join(1, "walker".into()).unwrap();
+            for _ in 0..90 {
+                r.step();
+            }
+            let feet = r.physics.bodies[r.players[&1].body].translation().y - r.players[&1].half();
+            let drawn = map.point(top).y;
+            assert!((feet - drawn).abs() < 0.12, "{name}: feet {feet:.2}, the snow drawn at {drawn:.2} ({top:?})");
+            assert!(map.snowy(map.point(top).x, feet, map.point(top).z), "{name}: one packs snow up there");
         }
     }
 }
