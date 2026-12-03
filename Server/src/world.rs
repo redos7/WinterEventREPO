@@ -13,6 +13,9 @@ const MAX_COSTUME_PRESET: u8 = 10;
 type Result<T> = std::result::Result<T, String>;
 #[derive(Clone, Debug, Deserialize)]
 pub struct BoxDef {
+    /// What it is in the authoring (a table, the stall's counter: tidy.rs knows what one sets a cup down on).
+    #[serde(default)]
+    pub name: String,
     pub center: [f32; 3],
     pub size: [f32; 3],
     pub yaw: f32,
@@ -1319,6 +1322,7 @@ impl Room {
         self.drinks_step();
         self.snow_step();
         self.quest_step();
+        self.props_tidy();
         // Things that hold nobody up for the purposes of the envelope: a prop in somebody's hands
         // and a flying camera operator.
         let mut airy: Vec<ColliderHandle> = self.players.values().filter(|p| p.role.flying).map(|p| p.collider).collect();
@@ -2009,6 +2013,7 @@ include!("stage_roles.rs");
 include!("props.rs");
 include!("drinks.rs");
 include!("snow.rs");
+include!("tidy.rs");
 include!("quest.rs");
 
 #[cfg(test)]

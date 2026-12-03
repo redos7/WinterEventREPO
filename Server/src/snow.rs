@@ -34,7 +34,6 @@ const SNOW_PACK_TICKS: u32 = (0.2 * TICK_HZ as f32) as u32;
 const SNOW_DRAG: f32 = 0.9;
 /// And of a pace under half a metre a second: it sits in the snow.
 const SNOW_STICK: f32 = 0.5;
-const SNOW_IDLE_TICKS: u32 = 180 * TICK_HZ;
 const SNOW_RESPAWN_TICKS: u32 = 120 * TICK_HZ;
 const SNOWMAN_TALLEST: usize = 4;
 
@@ -124,6 +123,9 @@ struct Snow {
     hit: Vec<i32>,
     #[serde(skip)]
     made: BTreeMap<i32, u64>,
+    // The tick of the last puff (tidy.rs spaces its own out so that clients see each).
+    #[serde(skip)]
+    puffed: u64,
     // For each of the map's snowmen, for how long it has been gone.
     #[serde(skip)]
     gone: Vec<u32>,
@@ -294,6 +296,7 @@ impl Room {
     }
     fn snow_puff(&mut self, at: Vector, size: f32, hit: Vec<i32>) {
         self.snow.serial += 1;
+        self.snow.puffed = self.tick;
         self.snow.puff = [at.x, at.y, at.z, size];
         self.snow.hit = hit;
         self.revision += 1;
@@ -448,15 +451,10 @@ impl Room {
                     self.snow.lumps[i].spent = TICK_HZ;
                 }
             }
-            // Let alone long enough with nobody by, it melts back into the stock.
-            let near = people.iter().any(|(_, q, ..)| q.distance(at) < 10.);
+            // How long it has lain (snow_take takes the longest lain when the stock is out). Lain untouched a
+            // minute, it melts away: tidy.rs.
             let l = &mut self.snow.lumps[i];
-            l.idle = if held.is_empty() && speed < 0.05 && !near { l.idle + 1 } else if held.is_empty() && speed < 0.05 { l.idle.min(20 * TICK_HZ + 1) } else { 0 };
-            if l.idle > SNOW_IDLE_TICKS {
-                self.snow_stock(i);
-                changed = true;
-                continue;
-            }
+            l.idle = if held.is_empty() && speed < 0.05 { l.idle + 1 } else { 0 };
             // Let go on the snow it does not roll far, and lying there it sits in it: what is set down on it or
             // leans against it does not send it off (one could not build on a lump that rolled away from under
             // the next). Somebody walking into it still rolls it along.
@@ -849,7 +847,7 @@ mod snow_regression {
         // It comes back when its lumps have melted and nobody is by.
         let far = r.map.point([def.at[0] - 30., 0.6, def.at[2] + 20.]);
         r.warp(1, far, None);
-        for _ in 0..(SNOW_IDLE_TICKS + SNOW_RESPAWN_TICKS + 120) {
+        for _ in 0..(LITTER_TICKS + SNOW_RESPAWN_TICKS + 120) {
             r.step();
         }
         assert!(r.snow.men.iter().flatten().any(|m| m.authored == 0 && m.lumps.len() == def.radii.len()), "the estate's snowman is built again");
