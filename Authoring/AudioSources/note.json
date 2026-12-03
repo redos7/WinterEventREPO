@@ -1,0 +1,15 @@
+{
+    "asset": "53996a1a2f9a94027b5be1cecff0ed76",
+    "fileName": "01a23d29-69b3-7975-addd-f91810417f88.wav",
+    "prompt": "One single musical note G4 on a tuned orchestral handbell. Soft felt mallet attack, sweet clear pure sustained pitch with a little silver shimmer decaying smoothly into silence. One strike only. Close dry isolated instrument sample. No other notes, no harmony, no backing.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 2.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}
