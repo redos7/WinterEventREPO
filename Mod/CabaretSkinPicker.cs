@@ -12,7 +12,7 @@ namespace StarlightCabaret
     {
         // Dimensions in the pause menu's native 720 × 405 canvas.
         const int Columns = 5;
-        const float CardWidth = 116f, CardHeight = 118f, Gap = 6f, GridTop = 108f, Portrait = 78f;
+        const float CardWidth = 116f, CardHeight = 120f, Gap = 6f, GridTop = 114f, Portrait = 72f;
         static readonly string[] Roles =
         {
             "Щелкунчик-капельмейстер", "Пряничный пекарь", "Звёздная хористка", "Балерина-драже", "Заводной игрушечник",
@@ -61,7 +61,7 @@ namespace StarlightCabaret
 
             var back = popup.okButton;
             back.resizeButton = false;
-            Place((RectTransform)back.transform, -56f, GridTop - rows * (CardHeight + Gap) - 36f, 112f, 30f);
+            Place((RectTransform)back.transform, -56f, GridTop - rows * (CardHeight + Gap) - 30f, 112f, 30f);
             CabaretPauseMenu.SetAction(back, "Назад", popup.ButtonEvent);
             WireNavigation();
             Refresh();
@@ -93,19 +93,19 @@ namespace StarlightCabaret
             portrait.texture = portraits;
             portrait.uvRect = new Rect((float)index / cards.Length, 0, 1f / cards.Length, 1);
 
-            // The button's own label is the name under the picture.
+            // The button's own label is the name. The game keeps a button's text at the foot of the button whatever is asked of it, so the name stays there and the role goes between it and the picture.
             var label = card.GetComponentInChildren<TextMeshProUGUI>();
             label.enableAutoSizing = false;
-            label.fontSize = 19;
+            label.fontSize = 17;
             label.alignment = TextAlignmentOptions.Center;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
             label.margin = Vector4.zero;
-            Inside(label.rectTransform, 0, 13, CardWidth, 20);
+            Inside(label.rectTransform, 0, 0, CardWidth, 22);
 
             var role = Instantiate(popup.bodyTextMesh, card.transform, false);
             role.name = "Costume role";
-            Inside(role.rectTransform, 0, 1, CardWidth, 13);
+            Inside(role.rectTransform, 0, 27, CardWidth, 13);
             role.margin = Vector4.zero;
             role.enableAutoSizing = true; role.fontSizeMin = 7; role.fontSizeMax = 10.5f;
             role.color = new Color(.72f, .76f, .8f, 1);
