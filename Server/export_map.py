@@ -51,9 +51,15 @@ def dress(m):
   """Where a point of a model (in its file's own measure: x to its right, z out of its front) stands on the grounds."""
   turn=math.radians(item['face']+layout['fronts'].get(item['model'],180));k=item.get('scale',1)
   return [round(item['at'][0]+k*(x*math.cos(turn)-z*math.sin(turn)),3),round(item['at'][1]+k*(-x*math.sin(turn)-z*math.cos(turn)),3)]
- m.pop('stall',None);stall=None
+ m.pop('stall',None);stall=None;snowmen=[]
  for item in layout['props']:
   w,tall,d=json.loads((grounds/(item['model']+'.json')).read_text())['size'];k=item.get('scale',1);part=layout['solid'].get(item['model'],[.88,.88]);yaw=float((item['face']+layout['fronts'].get(item['model'],180))%360)
+  if item['model'].startswith('Snowman'):
+   # Snowmen are not scenery any more: the server builds each of three lumps of snow (Server/src/snow.rs),
+   # and they are knocked about, taken apart and built again like any others.
+   snowmen.append(dict(at=[item['at'][0],floor,item['at'][1]],face=float(item['face']),radii=[.42,.31,.21] if item['model']=='SnowmanTall' else [.32,.23,.16]))
+   # (The client keeps the block a server from before 2.17 has there, for when it is on such a server.)
+   added.append(dict(name='Grounds '+item['model'],center=[item['at'][0],round(floor+tall*k/2,3),item['at'][1]],size=[round(w*k*part[0],3),round(tall*k,3),round(d*k*part[1],3)],yaw=yaw,unless='snow'));continue
   if item['model']=='MarketStall':
    # The stall is a hut with a counter before it and an awning over the counter, not one block: one walks up
    # to the counter, and what is bought stands on it. (Measured on the model: the counter's top is 0.75 m up
@@ -89,9 +95,13 @@ def dress(m):
    turn=math.radians(item['face']+180)
    seat=dict(index=len(m['seats']),position=[round(item['at'][0]+fz*side*k+fx*.04,3),round(floor+height*k-.5,3),round(item['at'][1]-fx*side*k+fz*.04,3)],rotation=[0,round(math.sin(turn/2),6),0,round(math.cos(turn/2),6)])
    m['seats'].append(seat);outdoor.append(dict(seat,face=item['face'],on=item['model']))
+ m['snowmen']=snowmen
+ # Ground that is snow (one packs a snowball on it, and a lump rolled over it grows): the plain round the
+ # buildings, the fields beyond it and the courtyard.
+ m['snow']=[dict(min=[round(c['center'][0]-c['size'][0]/2,3),round(c['center'][2]-c['size'][2]/2,3)],max=[round(c['center'][0]+c['size'][0]/2,3),round(c['center'][2]+c['size'][2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
- out.write_text(json.dumps(dict(colliders=added,ice=m['ice'],seats=outdoor,stall=stall),separators=(',',':'))+'\n')
- print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors')
+ out.write_text(json.dumps(dict(colliders=added,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow']),separators=(',',':'))+'\n')
+ print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')
  print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name'].startswith('Grounds ')),'on the grounds, plain',plain['center'],plain['size'])
 if a.props_only:
  path=pathlib.Path(__file__).parent/'data/cabaret.json';previous=json.loads(path.read_text());previous['props']=props

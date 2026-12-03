@@ -67,6 +67,14 @@ pub struct Map {
     #[serde(default)]
     pub quest: Option<QuestDef>,
     pub gifts: Vec<[f32; 3]>,
+    /// The estate's own snowmen and the ground that is snow (see snow.rs). Absent in maps without snow.
+    #[serde(default)]
+    pub snowmen: Vec<SnowmanDef>,
+    #[serde(default)]
+    pub snow: Vec<SnowGround>,
+    /// Where the snow lumps begin among the props: after the cups.
+    #[serde(skip)]
+    pub first_lump: usize,
     /// The market stall (see drinks.rs). Absent in maps without one.
     #[serde(default)]
     pub stall: Option<StallDef>,
@@ -122,6 +130,7 @@ impl Map {
         }
         let mut m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         m.lay_cups();
+        m.lay_snow();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
             || m.seats.len() < MAP_SEATS
@@ -296,6 +305,8 @@ pub enum Action {
     DrinkSplash { drink: usize },
     /// A cup of this kind from the market stall, for a token.
     DrinkBuy { kind: usize },
+    /// A snowball out of the snow at one's feet.
+    SnowMake,
     PropGrab {
         prop: usize,
         /// Where the player's crosshair met the prop, in world space.
@@ -365,6 +376,8 @@ struct Player {
     crouch_hold: f32,
     crouch_rest: f32,
     tumble: Option<Tumble>,
+    // Knocked down by something heavy (snow.rs): the speed it gives, taken up at the next step.
+    knocked: Option<Vector>,
     // A second after falling over or getting up before the key does anything again.
     tumble_lock: f32,
     grab: Option<Grab>,
@@ -506,6 +519,7 @@ pub struct Room {
     /// Who sits where: the hall's thirty chairs first, then whatever else the map has to sit on.
     seats: Vec<i32>,
     drinks: Vec<Drink>,
+    snow: Snow,
     props: Vec<Prop>,
     quest: Quest,
     broadcast: i32,
@@ -598,6 +612,7 @@ impl Room {
         }
         let quest = Quest::new(wing.map_or(0, |q| q.rooms.len()), epoch ^ 0x9E3779B97F4A7C15);
         let drinks = Self::drinks_new(&map);
+        let snow = Self::snow_new(&map);
         let seats = vec![0; map.seats.len()];
         let mut made = Self {
             room,
@@ -613,6 +628,7 @@ impl Room {
             players: BTreeMap::new(),
             seats,
             drinks,
+            snow,
             props,
             quest,
             broadcast: 0,
@@ -625,6 +641,7 @@ impl Room {
             car_bodies,
         };
         made.stall_stock();
+        made.snow_reset();
         Ok(made)
     }
     pub fn restore(s: SavedRoom, map: Arc<Map>, epoch: u64) -> Result<Self> {
@@ -738,6 +755,7 @@ impl Room {
                 crouch_hold: 0.,
                 crouch_rest: 0.,
                 tumble: None,
+                knocked: None,
                 tumble_lock: 0.,
                 stride: None,
                 footing: None,
@@ -823,6 +841,7 @@ impl Room {
             Action::DrinkSip { drink } => self.drink_sip(actor, drink)?,
             Action::DrinkSplash { drink } => self.drink_splash(actor, drink)?,
             Action::DrinkBuy { kind } => self.drink_buy(actor, kind)?,
+            Action::SnowMake => self.snow_make(actor)?,
             Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
             Action::PropRelease => self.prop_release(actor)?,
             // Hold distance is not replicated state, so it is not a revision.
@@ -1122,6 +1141,7 @@ impl Room {
             let fresh = self.tick.saturating_sub(p.input_tick) <= 9;
             let dt = 1. / TICK_HZ as f32;
             let tumble_key = std::mem::take(&mut p.tumble_pending);
+            let knocked = p.knocked.take().filter(|_| p.tumble.is_none());
             p.tumble_lock = (p.tumble_lock - dt).max(0.);
             p.stride = Some((self.physics.bodies[p.body].translation(), p.warp));
             // ---- lying where they fell
@@ -1188,14 +1208,14 @@ impl Room {
                 continue;
             }
             // ---- going down
-            if fresh && tumble_key && p.tumble_lock <= 0. {
+            if (fresh && tumble_key && p.tumble_lock <= 0.) || knocked.is_some() {
                 p.grab = None;
                 let rb = &mut self.physics.bodies[p.body];
                 let at = rb.translation();
                 let feet = at.y - p.half();
                 // It goes on at the pace it had, and turns over that way: twice the pace, about the
                 // axis across it. From a standstill it topples some way of its own.
-                let pace = Vector::new(p.motor.state[4], rb.linvel().y, p.motor.state[5]) * TUMBLE_CARRY;
+                let pace = Vector::new(p.motor.state[4], rb.linvel().y, p.motor.state[5]) * TUMBLE_CARRY + knocked.unwrap_or(Vector::ZERO);
                 let mut over = Vector::Y.cross(pace);
                 if over.length() < 0.001 {
                     let turn = (self.tick as f32 * 0.7 + actor.unsigned_abs() as f32 * 2.1) % std::f32::consts::TAU;
@@ -1297,6 +1317,7 @@ impl Room {
         self.physics.step();
         self.props_settle();
         self.drinks_step();
+        self.snow_step();
         self.quest_step();
         // Things that hold nobody up for the purposes of the envelope: a prop in somebody's hands
         // and a flying camera operator.
@@ -1406,7 +1427,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|self.physics.bodies[p.body].rotation().to_array()),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|self.physics.bodies[p.body].rotation().to_array()),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"snow":&self.snow,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -1987,6 +2008,7 @@ mod envelope_regression {
 include!("stage_roles.rs");
 include!("props.rs");
 include!("drinks.rs");
+include!("snow.rs");
 include!("quest.rs");
 
 #[cfg(test)]

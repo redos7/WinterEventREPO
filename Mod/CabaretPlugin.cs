@@ -119,6 +119,7 @@ namespace StarlightCabaret
                     root.AddComponent<Grounds>();
                     root.AddComponent<Snowfall>();
                     root.AddComponent<NativeProps>();
+                    root.AddComponent<Snowmen>().Bind(hall);
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
                     giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
@@ -359,7 +360,7 @@ namespace StarlightCabaret
         internal bool Icy(Vector3 world)=>hall!=null&&hall.Icy(world);
         internal bool NativeRiderCenter(int actor,out Vector3 center){center=default;return train!=null&&train.NativeRiderCenter(actor,out center);}
         void FixedUpdate()=>train?.FixedStep();
-        void LateUpdate()
+        void Tick()
         {
             if (!inside) return;
             var player = PlayerController.instance;
@@ -436,13 +437,40 @@ namespace StarlightCabaret
             for(int i=0;i<4;i++)if(ReadGift(i)>=0 && Vector3.Distance(pc.rb.position,hall.Gifts[i].position+Vector3.up*.22f)<1.45f)
             {hint=use.Value+"   Взять подарок";if(pressed)WriteGift(i,ReadGift(i),-Actor);return;}
             if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
+            if(input&&Snowmen.Use(pc,pressed,use.Value,out var snowHint)){hint=snowHint;return;}
             if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint="Сцена впереди   •   Esc — костюмы   •   "+journal.Value+" — журнал депеш";
         }
         void PlayMusicNote(int pitch) => chimes.PlayOneShot(notes[pitch],.24f);
+        // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked
+        // for every frame, as the game asks, and gone a moment after. The plain box below is for when that is not there.
+        bool promptShown;TMPro.TextMeshProUGUI promptType;string promptFrom,promptSet;
+        void LateUpdate(){Tick();ShowPrompt();}
+        void ShowPrompt()
+        {
+            promptShown=false;if(hint.Length==0)return;
+            try
+            {
+                var ui=ItemInfoUI.instance;if(!ui||!ui.isActiveAndEnabled||!PhysGrabber.instance)return;
+                if(!promptType)promptType=ui.GetComponent<TMPro.TextMeshProUGUI>();
+                if(hint!=promptFrom)
+                {
+                    // (The game's type has no bullet and may lack a long dash: set what it has.)
+                    promptFrom=hint;var font=promptType?promptType.font:null;var set=new System.Text.StringBuilder(hint.Length+8);
+                    foreach(char c in hint)
+                    {
+                        if(c==' '||font==null||font.HasCharacter(c)){set.Append(c);continue;}
+                        set.Append(c=='•'?"|":c=='—'||c=='–'?"-":c=='…'?"...":c=='«'||c=='»'?"\"":c=='ё'?"е":c=='Ё'?"Е":"");
+                    }
+                    promptSet=set.ToString();
+                }
+                ui.ItemInfoText(null,promptSet);promptShown=true;
+            }
+            catch(Exception){promptShown=false;}
+        }
         void OnGUI()
         {
             if(inside)post?.Draw(journal.Value);
-            if(hint.Length==0)return;
+            if(hint.Length==0||promptShown)return;
             float width=Mathf.Min(590,Screen.width-24);
             GUI.Box(new Rect((Screen.width-width)/2,Screen.height-84,width,29),hint);
         }

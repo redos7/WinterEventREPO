@@ -35,6 +35,18 @@ namespace StarlightCabaret
             }
             return false;
         }
+        // Snow one can pack a snowball on, as the server has it: rectangles seen from above, each with the height of its top.
+        readonly List<(Vector2 min,Vector2 max,float top)> snow = new List<(Vector2,Vector2,float)>();
+        public bool Snowy(Vector3 feet)
+        {
+            if(snow.Count==0||!Root)return false;var p=Root.transform.InverseTransformPoint(feet);
+            foreach(var field in snow)if(p.x>=field.min.x&&p.x<=field.max.x&&p.z>=field.min.y&&p.z<=field.max.y&&Mathf.Abs(p.y-field.top)<.2f)return !Icy(feet+Vector3.up*.05f);
+            return false;
+        }
+        // The estate's snowmen as one solid block each: what a server from before 2.17 has them as. A server that builds
+        // them of lumps of snow has no such blocks, and then neither has the prediction.
+        readonly List<BoxCollider> snowmenAsBlocks = new List<BoxCollider>();bool snowmenBuilt;
+        public void SnowmenStandBuilt(bool built){if(built==snowmenBuilt)return;snowmenBuilt=built;foreach(var box in snowmenAsBlocks)if(box)box.enabled=!built;}
         public readonly List<Transform> Gifts = new List<Transform>();
         public readonly List<Light> TableLights = new List<Light>();
         public readonly List<MeshRenderer> AudienceStars = new List<MeshRenderer>();
@@ -298,9 +310,10 @@ namespace StarlightCabaret
                 {
                     string label=(string)g["name"];
                     if((bool?)g["resize"]==true){var known=Root.transform.Find(label+" collision");var box=known?known.GetComponent<BoxCollider>():null;if(box)box.size=V(g["size"]);continue;}
-                    var o=Child(label+" collision");o.transform.localPosition=V(g["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var added=o.AddComponent<BoxCollider>();added.size=V(g["size"]);solid.Add((label,added));
+                    var o=Child(label+" collision");o.transform.localPosition=V(g["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var added=o.AddComponent<BoxCollider>();added.size=V(g["size"]);solid.Add((label,added));if((string)g["unless"]=="snow")snowmenAsBlocks.Add(added);
                 }
                 if(beyond["stall"] is JObject stall){Stall=V(stall["counter"]);var stock=V(stall["stock"]);StallHut=new Vector3(stock.x,Stall.Value.y,stock.z);}
+                if(beyond["snow"] is JArray fields)foreach(var field in fields)snow.Add((new Vector2((float)field["min"][0],(float)field["min"][1]),new Vector2((float)field["max"][0],(float)field["max"][1]),(float)field["top"]));
                 if(beyond["ice"] is JArray sheets)foreach(var sheet in sheets)ice.Add((sheet["outline"].Select(q=>new Vector2((float)q[0],(float)q[1])).ToArray(),(float)sheet["level"][0],(float)sheet["level"][1]));
                 // Seats out of doors follow the chairs. Each stands as the chairs do: half a metre under what one sits
                 // on, its back to where the sitter looks.
