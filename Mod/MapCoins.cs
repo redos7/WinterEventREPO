@@ -27,7 +27,7 @@ namespace StarlightCabaret
         GameObject coin; Transform turn, halo; Light glow; Vector3 at; int round = -1, takenRound; bool known, prepared, flash;
         Mesh mesh; Material[] paint; Quaternion edge = Quaternion.identity; Vector3 centre; float scale = 1; string model = "";
         ParticleSystem glints; Light burst; float burstAt = -9; Sound chink; AudioClip ding;
-        RectTransform counter; TextMeshProUGUI amount; int tokens = -1;
+        RectTransform counter; int tokens = -1;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
 
         // For the checks.
@@ -37,7 +37,7 @@ namespace StarlightCabaret
         internal static int Round => instance ? instance.round : -1;
         internal static string Model => instance ? instance.model : "";
         internal static string Voice => instance ? (instance.chink != null ? "game: " + (instance.chink.Sounds?.FirstOrDefault()?.name ?? "?") : instance.ding ? "chime" : "none") : "";
-        internal static string CounterText => instance && instance.amount ? instance.amount.GetParsedText() : "";
+        internal static string CounterText => instance && instance.stack ? Coins(instance.stack.Shown) : "";
         internal static bool CounterShown => instance && instance.counter && instance.counter.gameObject.activeInHierarchy;
         internal static RectTransform CounterRect => instance ? instance.counter : null;
         internal static int Glints { get; private set; }
@@ -200,42 +200,35 @@ namespace StarlightCabaret
             int a = Math.Abs(n) % 100, b = a % 10;
             return n + " " + (a >= 11 && a <= 14 ? "монет" : b == 1 ? "монета" : b >= 2 && b <= 4 ? "монеты" : "монет");
         }
-        // The purse is the game's own money line (CurrencyUI: the "$12K" that stands in the stack of the HUD's top
-        // left in the shop and the truck), copied with everything it was set up with and driven by CoinPurseUI: the
-        // same place, type, colours, slide in and out, shake and flash. The game hides its own line in a level; while
-        // the purse shows, the game's line is kept hidden so the two never stand on each other.
+        // The coins one has are a stack of the game's own tokens: the column the shop shows for the cosmetic boxes found
+        // (CosmeticTokenUI), copied with its token prefab and sounds and driven by CoinStackUI, one token a coin, each
+        // jumping in, gleaming and shaking as the game's do.
         void BuildCounter()
         {
-            var stock = CurrencyUI.instance; if (!stock || !stock.transform.parent) return;
-            var go = Instantiate(stock.gameObject, stock.transform.parent, false); go.name = "Map coin purse";
-            var copied = go.GetComponent<CurrencyUI>();
-            var purse = go.AddComponent<CoinPurseUI>();
+            var stock = CosmeticTokenUI.instance; if (!stock || !stock.transform.parent || !stock.tokenPrefab) return;
+            var go = Instantiate(stock.gameObject, stock.transform.parent, false); go.name = "Map coin stack";
+            foreach (var t in go.GetComponentsInChildren<CosmeticTokenUIElement>(true)) DestroyImmediate(t.gameObject);
+            var copied = go.GetComponent<CosmeticTokenUI>();
+            var stack = go.AddComponent<CoinStackUI>();
             foreach (var f in typeof(SemiUI).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
-                if (!f.IsLiteral && !f.IsInitOnly) f.SetValue(purse, f.GetValue(copied));
-            // The game's line has started: its hide offset already carries its place. Undo that, so the purse's own start adds it once.
-            purse.hidePosition = stock.hidePosition - stock.showPosition; purse.showPosition = stock.showPosition;
+                if (!f.IsLiteral && !f.IsInitOnly) f.SetValue(stack, f.GetValue(copied));
+            // The game's stack has started: its hide offset already carries its place. Undo that, so this one's start adds it once.
+            stack.hidePosition = stock.hidePosition - stock.showPosition; stack.showPosition = stock.showPosition;
+            stack.tokenPrefab = stock.tokenPrefab; stack.soundAdd = stock.soundAdd; stack.soundRemove = stock.soundRemove;
             DestroyImmediate(copied);
-            counter = (RectTransform)go.transform; amount = go.GetComponent<TextMeshProUGUI>() ?? go.GetComponentInChildren<TextMeshProUGUI>(); this.purse = purse;
-            Debug.Log("[Native Cabaret] Coin purse: the game's money line copied (" + (amount && amount.font ? amount.font.name : "?") + ") under " + stock.transform.parent.name);
+            counter = (RectTransform)go.transform; this.stack = stack;
+            Debug.Log("[Native Cabaret] Coin stack: the game's token stack copied under " + stock.transform.parent.name);
         }
-        CoinPurseUI purse;
+        CoinStackUI stack;
         void Counter(bool on)
         {
             if (on && !counter) BuildCounter();
             if (!counter) return;
             if (counter.gameObject.activeSelf != on) counter.gameObject.SetActive(on);
             if (!on) { tokens = -1; return; }
-            if (CurrencyUI.instance) CurrencyUI.instance.Hide();
             int now = NativeCabaretClient.Tokens;
-            if (now != tokens)
-            {
-                // As the game marks its money going up and down.
-                if (tokens >= 0 && purse) { purse.SemiUISpringShakeY(20f, 10f, .3f); purse.SemiUITextFlashColor(now > tokens ? Color.green : Color.red, .2f); purse.SemiUISpringScale(.4f, 5f, .2f); }
-                tokens = now; amount.text = Purse(now); amount.ForceMeshUpdate();
-            }
+            if (now != tokens) { tokens = now; stack.Want = now; }
         }
-        /// The purse's line, in the game's own money notation: the green sign, then the sum.
-        internal static string Purse(int n) => "<color=#558B2F>$</color>" + n;
 
         void Update()
         {
@@ -265,9 +258,66 @@ namespace StarlightCabaret
             if (halo && eye) { halo.position = turn.position; halo.rotation = Quaternion.LookRotation(halo.position - eye.transform.position, Vector3.up); halo.localScale = Vector3.one * Across * (3f + .25f * Mathf.Sin(now * 3.1f)); }
         }
     }
-    // The game's money line, showing the coins one has instead of the run's dollars (see MapCoins.BuildCounter).
-    internal sealed class CoinPurseUI : SemiUI
+    // The game's token stack (CosmeticTokenUI) with a token for every coin one has instead of the boxes found: the
+    // same build-up, overlap with the camera's tilt, gleam every ten seconds and sounds, from the game's own prefab.
+    internal sealed class CoinStackUI : SemiUI
     {
-        protected override void Update() { base.Update(); Show(); }
+        const int Most = 65;
+        internal GameObject tokenPrefab; internal Sound soundAdd, soundRemove;
+        internal int Want;
+        readonly List<CosmeticTokenUIElement> tokens = new List<CosmeticTokenUIElement>();
+        internal int Shown => tokens.Count;
+        float sheenTimer; int rarity = -1;
+        static readonly System.Reflection.FieldInfo Index = AccessTools.Field(typeof(CosmeticTokenUIElement), "index"), Rarity = AccessTools.Field(typeof(CosmeticTokenUIElement), "rarity"), Random = AccessTools.Field(typeof(CosmeticTokenUIElement), "positionMultRandom"), Kick = AccessTools.Field(typeof(SpringFloat), "springVelocity");
+        protected override void Update()
+        {
+            base.Update(); Show();
+            if (Want != tokens.Count) Build();
+            Sheen(); Overlap();
+        }
+        // The game's tokens come in the colours of the boxes' rarities; a coin takes the most golden of them.
+        int Golden(CosmeticTokenUIElement t)
+        {
+            if (rarity >= 0) return rarity;
+            int best = 0; float most = float.MinValue;
+            for (int i = 0; i < t.rarityColors.Length; i++) { var c = t.rarityColors[i]; float gold = c.r + c.g - 2 * c.b; if (gold > most) { most = gold; best = i; } }
+            return rarity = best;
+        }
+        void Build()
+        {
+            bool added = false;
+            while (tokens.Count < Want && tokens.Count < Most)
+            {
+                var previous = tokens.Count > 0 ? tokens[tokens.Count - 1] : null;
+                var t = Instantiate(tokenPrefab, transform).GetComponent<CosmeticTokenUIElement>();
+                Index.SetValue(t, tokens.Count); Rarity.SetValue(t, Enum.ToObject(Rarity.FieldType, Golden(t)));
+                t.Setup(previous); t.JumpSet(20f); t.SheenSet(.1f);
+                tokens.Add(t); if (previous) previous.JumpSet(10f); added = true;
+            }
+            if (added)
+            {
+                soundAdd?.Play(transform.position);
+                foreach (var t in tokens) if (t) { t.shakeAnimationX.Set(1f, 1f); t.shakeAnimationY.Set(1f, 1f); t.shakeAnimationRotation.Set(5f, 1f); }
+            }
+            while (tokens.Count > Want)
+            {
+                var last = tokens[tokens.Count - 1]; tokens.RemoveAt(tokens.Count - 1); if (last) Destroy(last.gameObject);
+                soundRemove?.Play(transform.position);
+                for (int k = 1; k <= 3; k++) { int i = tokens.Count - k; if (i >= 0 && tokens[i]) { tokens[i].JumpSet(20f / k); Kick.SetValue(tokens[i].positionSpring, UnityEngine.Random.Range(-20f, 20f)); } }
+                foreach (var t in tokens) if (t) { t.shakeAnimationX.Set(1f, 1f); t.shakeAnimationY.Set(1f, 1f); t.shakeAnimationRotation.Set(5f, 1f); }
+            }
+        }
+        void Sheen()
+        {
+            if (sheenTimer > 0) { sheenTimer -= Time.deltaTime; return; }
+            sheenTimer = 10f; int n = tokens.Count;
+            foreach (var t in tokens) if (t) { t.SheenSet(.1f + n * .05f); n--; }
+        }
+        void Overlap()
+        {
+            float tilt = CameraTilt.Instance ? -CameraTilt.Instance.tiltZresult * .5f : 0;
+            float step = Mathf.Min(.1f, 2f / Mathf.Max(1, Mathf.Min(tokens.Count, Most))), at = step;
+            foreach (var t in tokens) if (t) { t.positionTransformTargetNext.localPosition = new Vector2(tilt * at, 0); at += step + (float)Random.GetValue(t); }
+        }
     }
 }
