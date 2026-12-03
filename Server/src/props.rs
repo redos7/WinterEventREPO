@@ -28,6 +28,21 @@ const PROP_MAX_SPIN: f32 = 30.;
 // A non-pushable prop outranks player capsules in the solver: walking into it
 // stops the player instead of shoving it at walking speed.
 const PROP_DOMINANCE: i8 = 10;
+// A throw (the use key held and let go with something in the hand): the holder lets go and it leaves the way
+// they look. How hard is the client's to say (for how long the key was held, 0 to 1); what that is worth is the
+// server's. The lightest things leave at THROW_FAST; an arm sends a heavier one at (THROW_LIGHT/m)^0.75 of that
+// (a kilogram parcel 5.7 m/s, a 2 kg crate 3.4, a 5 kg trunk 1.7, a keg next to nothing), and a tap of the key
+// is a toss at a quarter of it. The thrower's own way and pace come on top, no more than a run's.
+const THROW_FAST: f32 = 14.;
+const THROW_LIGHT: f32 = 0.3;
+const THROW_TOSS: f32 = 0.25;
+const THROW_CARRY: f32 = 5.;
+/// One throw a half second: a client cannot fire off whatever comes to hand.
+const THROW_EVERY: u64 = TICK_HZ as u64 / 2;
+/// The pace a throw of this strength sends a thing of this mass at.
+fn throw_pace(mass: f32, strength: f32) -> f32 {
+    THROW_FAST * (THROW_LIGHT / mass.max(THROW_LIGHT)).powf(0.75) * (THROW_TOSS + (1. - THROW_TOSS) * strength.clamp(0., 1.))
+}
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -283,6 +298,36 @@ impl Room {
         if let Some(impulse) = throw {
             self.physics.bodies[body].apply_impulse(impulse, true);
         }
+        Ok(())
+    }
+    /// The use key let go after holding it: what is in the hand is thrown the way its holder looks.
+    fn prop_throw(&mut self, actor: i32, strength: f32) -> Result<()> {
+        if !strength.is_finite() {
+            return Err("invalid_strength".into());
+        }
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        let prop = p.grab.as_ref().ok_or("not_holding")?.prop;
+        if p.thrown.is_some_and(|t| self.tick.saturating_sub(t) < THROW_EVERY) {
+            return Err("throw_cooldown".into());
+        }
+        let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= 9) else {
+            return Err("no_aim".into());
+        };
+        let way = aim(input.yaw, input.pitch);
+        let carry = clamp_length(self.physics.bodies[p.body].linvel(), THROW_CARRY);
+        let p = self.players.get_mut(&actor).unwrap();
+        p.grab = None;
+        p.thrown = Some(self.tick);
+        let body = &mut self.physics.bodies[self.props[prop].body];
+        // The throw is what it leaves with, whatever the hold was giving it (a client cannot wave a thing about
+        // to have it thrown faster); the spin of the hold goes with the hand.
+        let velocity = way * throw_pace(body.mass(), strength) + carry;
+        if body.is_dynamic() {
+            body.set_linvel(velocity, true);
+            body.set_angvel(body.angvel() * 0.3, true);
+        }
+        // (A cup thrown full splashes where it comes down: drinks.rs.)
+        self.drink_thrown(prop, actor, velocity);
         Ok(())
     }
     fn prop_distance(&mut self, actor: i32, distance: f32) -> Result<()> {
@@ -603,5 +648,175 @@ mod props_recovery {
         assert!(!def.valid());
         def.mass = 50.;
         assert!(def.valid());
+    }
+}
+
+#[cfg(test)]
+mod throw_regression {
+    use super::*;
+    // An open stretch of the grounds south of the hall (map measure): level ground at 0, nothing standing on it
+    // for 24 m west.
+    const RANGE: [f32; 2] = [20., -50.];
+    const GROUND: f32 = 0.;
+    const WEST: f32 = -90.;
+    fn crate_of(mass: f32, size: f32, ahead: f32) -> PropDef {
+        PropDef {
+            kind: "crate".into(),
+            shape: PropShape::Box { size: [size; 3] },
+            mass,
+            position: [RANGE[0] - ahead, GROUND + size / 2. + 0.01, RANGE[1]],
+            rotation: prop_identity(),
+            pushable: true,
+            friction: 0.6,
+            restitution: 0.1,
+        }
+    }
+    /// Guest 1 at the range looking west over it, the others a metre apart behind.
+    fn range(props: Vec<PropDef>, guests: i32) -> Room {
+        let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+        for i in 0..guests as usize {
+            map["arrivals"][i] = json!([RANGE[0], 0.6, RANGE[1] + i as f32]);
+        }
+        let mut map = Map::read(&serde_json::to_vec(&map).unwrap()).unwrap();
+        map.props = props;
+        map.quest = None;
+        let mut r = Room::new("throw".into(), Arc::new(map), 1).unwrap();
+        r.open = true;
+        for actor in 1..=guests {
+            r.join(actor, format!("guest {actor}")).unwrap();
+        }
+        for _ in 0..60 {
+            r.step();
+        }
+        let feet = r.physics.bodies[r.players[&1].body].translation().y - r.players[&1].half();
+        assert!((feet - r.map.point([0., GROUND, 0.]).y).abs() < 0.1, "the range is level ground: feet at {feet}");
+        r
+    }
+    fn look(r: &mut Room, seq: &mut u32, at: Vector) {
+        let to = at - r.eye(&r.players[&1]);
+        let (yaw, pitch) = (to.x.atan2(to.z).to_degrees(), (-to.y).atan2((to.x * to.x + to.z * to.z).sqrt()).to_degrees());
+        *seq += 1;
+        r.input(1, Input { seq: *seq, yaw, pitch, ..Default::default() }).unwrap();
+    }
+    /// Takes the prop and holds it out a second, looking `yaw` and `pitch`.
+    fn take(r: &mut Room, seq: &mut u32, prop: usize, yaw: f32, pitch: f32) {
+        let at = r.physics.bodies[r.props[prop].body].translation();
+        look(r, seq, at);
+        r.step();
+        r.action(1, Action::PropGrab { prop, point: None }).unwrap_or_else(|e| panic!("taking prop {prop}: {e}"));
+        for _ in 0..30 {
+            *seq += 1;
+            r.input(1, Input { seq: *seq, yaw, pitch, ..Default::default() }).unwrap();
+            r.step();
+        }
+    }
+    /// Throws what guest 1 holds and follows it to where it first comes down: the pace it left with and how far
+    /// from where it was let go it came down (a thing that only slides: where it stopped).
+    fn throw(r: &mut Room, prop: usize, strength: f32) -> (f32, f32) {
+        let body = r.props[prop].body;
+        let from = r.physics.bodies[body].translation();
+        r.action(1, Action::PropThrow { strength }).unwrap();
+        assert!(r.players[&1].grab.is_none(), "a throw lets go");
+        let mut pace = r.physics.bodies[body].linvel();
+        let speed = pace.length();
+        for _ in 0..(3 * TICK_HZ) {
+            r.step();
+            let v = r.physics.bodies[body].linvel();
+            if (v - (pace + r.physics.gravity / TICK_HZ as f32)).length() > 1.5 {
+                break;
+            }
+            pace = v;
+        }
+        let to = r.physics.bodies[body].translation();
+        (speed, Vector::new(to.x - from.x, 0., to.z - from.z).length())
+    }
+    #[test]
+    fn light_things_fly_far_heavy_ones_barely_and_the_key_held_longer_throws_further() {
+        let mut flights = vec![];
+        for (mass, size) in [(0.3f32, 0.2f32), (1., 0.3), (2., 0.4), (5., 0.5)] {
+            let mut r = range(vec![crate_of(mass, size, 1.4)], 1);
+            let mut seq = 0;
+            take(&mut r, &mut seq, 0, WEST, -15.);
+            let (speed, far) = throw(&mut r, 0, 1.);
+            assert!((speed - throw_pace(mass, 1.)).abs() < 0.3, "{mass} kg left at {speed:.2} m/s, not {:.2}", throw_pace(mass, 1.));
+            eprintln!("{mass} kg thrown with the key held all the way: {speed:.1} m/s, came down {far:.1} m on");
+            flights.push((mass, speed, far));
+        }
+        assert!(flights.windows(2).all(|w| w[0].1 > w[1].1 && w[0].2 > w[1].2), "the heavier, the slower and the shorter: {flights:?}");
+        assert!(flights[0].1 > 13.5 && flights[0].1 < 14.5 && flights[0].2 > 12., "a snowball's weight flies: {:?}", flights[0]);
+        assert!(flights[3].1 < 2. && flights[3].2 < 1.5, "a 5 kg trunk barely: {:?}", flights[3]);
+        // A tap is a toss, held half a second a throw, held a second all one has.
+        let mut reach = vec![];
+        for strength in [0f32, 0.5, 1.] {
+            let mut r = range(vec![crate_of(0.3, 0.2, 1.4)], 1);
+            let mut seq = 0;
+            take(&mut r, &mut seq, 0, WEST, -10.);
+            let (speed, far) = throw(&mut r, 0, strength);
+            eprintln!("0.3 kg thrown at strength {strength}: {speed:.1} m/s, {far:.1} m");
+            reach.push(far);
+        }
+        assert!(reach[0] < 3. && reach[0] * 2. < reach[1] && reach[1] * 1.5 < reach[2], "short and long charges: {reach:?}");
+    }
+    #[test]
+    fn a_throw_needs_a_hold_is_bounded_and_spaced() {
+        let mut r = range(vec![crate_of(0.3, 0.2, 1.4), { let mut c = crate_of(0.3, 0.2, 1.4); c.position[2] += 0.6; c }], 2);
+        let mut seq = 0;
+        assert_eq!(r.action(1, Action::PropThrow { strength: 1. }).unwrap_err(), "not_holding");
+        assert_eq!(r.action(1, Action::PropThrow { strength: f32::NAN }).unwrap_err(), "invalid_strength");
+        // Held, waved about as fast as the hold lets a hand wave it, and thrown running the way it goes: no
+        // faster than the throw and a run's pace.
+        take(&mut r, &mut seq, 0, WEST, 0.);
+        let eye = r.eye(&r.players[&1]);
+        let mut fastest = 0f32;
+        for tick in 0..30 {
+            seq += 1;
+            let pull = eye + if tick % 4 < 2 { Vector::new(-3., 1., -2.) } else { Vector::new(-3., -1., 2.) };
+            r.input(1, Input { seq, yaw: WEST, direction: [0., 1.], sprint: true, pull: Some(pull.to_array()), ..Default::default() }).unwrap();
+            r.step();
+            fastest = fastest.max(r.physics.bodies[r.props[0].body].linvel().length());
+        }
+        // (Strength is a fraction: whatever a client says, it is taken as between none and all.)
+        r.action(1, Action::PropThrow { strength: 9. }).unwrap();
+        let left = r.physics.bodies[r.props[0].body].linvel();
+        let runner = r.physics.bodies[r.players[&1].body].linvel();
+        assert!(left.length() <= THROW_FAST + THROW_CARRY + 0.01, "waved at up to {fastest:.1} m/s and thrown at {:.1}", left.length());
+        assert!((left - clamp_length(runner, THROW_CARRY)).length() - THROW_FAST < 0.01, "the throw is 14 m/s on the runner's own {:.1}", runner.length());
+        assert_eq!(r.action(1, Action::PropThrow { strength: 1. }).unwrap_err(), "not_holding", "thrown, it is out of the hand");
+        // The next within half a second is refused, and the hold kept.
+        for _ in 0..3 {
+            seq += 1;
+            r.input(1, Input { seq, yaw: WEST, ..Default::default() }).unwrap();
+            r.step();
+        }
+        let second = r.physics.bodies[r.props[1].body].translation();
+        look(&mut r, &mut seq, second);
+        r.step();
+        r.action(1, Action::PropGrab { prop: 1, point: None }).unwrap();
+        assert_eq!(r.action(1, Action::PropThrow { strength: 1. }).unwrap_err(), "throw_cooldown");
+        assert_eq!(r.players[&1].grab.as_ref().map(|g| g.prop), Some(1));
+        for _ in 0..THROW_EVERY {
+            seq += 1;
+            r.input(1, Input { seq, yaw: WEST, ..Default::default() }).unwrap();
+            r.step();
+        }
+        r.action(1, Action::PropThrow { strength: -4. }).unwrap();
+        let toss = r.physics.bodies[r.props[1].body].linvel().length();
+        assert!((toss - throw_pace(0.3, 0.)).abs() < 0.3, "a strength below none is a toss: {toss:.2} m/s");
+        // Nobody else's hold is anybody's to throw.
+        assert_eq!(r.action(2, Action::PropThrow { strength: 1. }).unwrap_err(), "not_holding");
+        // On the wire it is an action with a strength, and nothing else.
+        assert!(serde_json::from_value::<Action>(json!({"action":"prop_throw","strength":0.5})).is_ok());
+        assert!(serde_json::from_value::<Action>(json!({"action":"prop_throw"})).is_err());
+        assert!(serde_json::from_value::<Action>(json!({"action":"prop_throw","strength":0.5,"speed":40})).is_err());
+        let mut e = crate::engine::Engine::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut call = |command: Value| -> Value {
+            let line = serde_json::to_vec(&json!({"v":1,"id":7,"command":command})).unwrap();
+            serde_json::from_slice(&e.reply(&line, 65536)).unwrap()
+        };
+        call(json!({"op":"create","room":"r"}));
+        call(json!({"op":"open","room":"r","open":true}));
+        let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
+        assert!(joined["data"]["implemented"].as_array().unwrap().contains(&json!("throw")), "the server says it takes throws");
+        assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_throw","strength":1}}))["error"], "not_holding");
     }
 }
