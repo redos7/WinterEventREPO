@@ -28,6 +28,10 @@ namespace StarlightCabaret
         readonly Dictionary<string, (Mesh mesh, Material paint)> models = new Dictionary<string, (Mesh, Material)>();
         readonly List<(Light light, float level, float seed)> fires = new List<(Light, float, float)>();
         MeshRenderer like; MaterialPropertyBlock bounce; float ground;
+        // Ground the estate model lays higher than the plain (the station's stone apron): what stands there stands on it,
+        // not 0.31 m down in it. Server/export_map.py reads the same list for the server's boxes and the stall's counter.
+        readonly List<(Vector2 min, Vector2 max, float top)> raised = new List<(Vector2, Vector2, float)>();
+        float GroundAt(float x, float z) { foreach (var r in raised) if (x >= r.min.x && x <= r.max.x && z >= r.min.y && z <= r.max.y) return r.top; return ground; }
         internal static int Props { get; private set; }
         internal static int Trees { get; private set; }
         internal static int Lamps { get; private set; }
@@ -52,6 +56,7 @@ namespace StarlightCabaret
             JObject layout;
             using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsLayout.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no layout"))) layout = JObject.Parse(reader.ReadToEnd());
             ground = (float)layout["ground"];
+            if (layout["raised"] is JArray raisedAreas) foreach (var r in raisedAreas) raised.Add((new Vector2((float)r["min"][0], (float)r["min"][1]), new Vector2((float)r["max"][0], (float)r["max"][1]), (float)r["top"]));
             Range(filter.sharedMesh);
             var lamps = layout["lamps"].Select(l => new Vector2((float)l[0], (float)l[1])).ToList();
             Vector2 pond = new Vector2((float)layout["pond"]["at"][0], (float)layout["pond"]["at"][1]); float rx = (float)layout["pond"]["rx"], rz = (float)layout["pond"]["rz"];
@@ -64,7 +69,7 @@ namespace StarlightCabaret
                 try
                 {
                     string file = (string)p["model"]; float scale = (float?)p["scale"] ?? 1;
-                    Place(file, new Vector3((float)p["at"][0], ground, (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale); Props++;
+                    Place(file, new Vector3((float)p["at"][0], GroundAt((float)p["at"][0], (float)p["at"][1]), (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale); Props++;
                 }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
             }

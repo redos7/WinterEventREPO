@@ -52,7 +52,10 @@ def dress(m):
   turn=math.radians(item['face']+layout['fronts'].get(item['model'],180));k=item.get('scale',1)
   return [round(item['at'][0]+k*(x*math.cos(turn)-z*math.sin(turn)),3),round(item['at'][1]+k*(-x*math.sin(turn)-z*math.cos(turn)),3)]
  m.pop('stall',None);stall=None;snowmen=[]
+ # Ground the estate model lays higher than the plain (the station's stone apron): what stands there stands on it.
+ raised=layout.get("raised",[]);ground=floor
  for item in layout['props']:
+  floor=next((r["top"] for r in raised if r["min"][0]<=item["at"][0]<=r["max"][0] and r["min"][1]<=item["at"][1]<=r["max"][1]),ground)
   w,tall,d=json.loads((grounds/(item['model']+'.json')).read_text())['size'];k=item.get('scale',1);part=layout['solid'].get(item['model'],[.88,.88]);yaw=float((item['face']+layout['fronts'].get(item['model'],180))%360)
   if item['model'].startswith('Snowman'):
    # Snowmen are not scenery any more: the server builds each of three lumps of snow (Server/src/snow.rs),
@@ -73,6 +76,7 @@ def dress(m):
    m['stall']=stall;continue
   box=dict(name='Grounds '+item['model'],center=[item['at'][0],round(floor+tall*k/2,3),item['at'][1]],size=[round(w*k*part[0],3),round(tall*k,3),round(d*k*part[1],3)],yaw=yaw)
   m['colliders'].append(box);added.append(box)
+ floor=ground
  for x,z in layout['lamps']:
   box=dict(name='Grounds lamp post',center=[x,round(floor+1.45,3),z],size=[.3,2.9,.3],yaw=0.0);m['colliders'].append(box);added.append(box)
  # Lanterns along the express's line (Authoring/line_dressing.py): each stands on the bank beside the track.

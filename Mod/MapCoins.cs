@@ -27,7 +27,7 @@ namespace StarlightCabaret
         GameObject coin; Transform turn, halo; Light glow; Vector3 at; int round = -1, takenRound; bool known, prepared, flash;
         Mesh mesh; Material[] paint; Quaternion edge = Quaternion.identity; Vector3 centre; float scale = 1; string model = "";
         ParticleSystem glints; Light burst; float burstAt = -9; Sound chink; AudioClip ding;
-        RectTransform counter; TextMeshProUGUI amount; Image icon; Color amountColour = Color.white; int tokens = -1; float pulse;
+        RectTransform counter; TextMeshProUGUI amount; int tokens = -1;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
 
         // For the checks.
@@ -37,7 +37,7 @@ namespace StarlightCabaret
         internal static int Round => instance ? instance.round : -1;
         internal static string Model => instance ? instance.model : "";
         internal static string Voice => instance ? (instance.chink != null ? "game: " + (instance.chink.Sounds?.FirstOrDefault()?.name ?? "?") : instance.ding ? "chime" : "none") : "";
-        internal static string CounterText => instance && instance.amount ? instance.amount.text : "";
+        internal static string CounterText => instance && instance.amount ? instance.amount.GetParsedText() : "";
         internal static bool CounterShown => instance && instance.counter && instance.counter.gameObject.activeInHierarchy;
         internal static RectTransform CounterRect => instance ? instance.counter : null;
         internal static int Glints { get; private set; }
@@ -193,59 +193,49 @@ namespace StarlightCabaret
             if (mine) SemiFunc.UIFocusText("Монета! +1 в кошелёк", Color.white, new Color(1f, .85f, .3f), 3f);
         }
 
-        // ---- what one has, bottom right, as the game shows its money
+        // ---- what one has, as the game shows its money
         internal static string Count(int n) => Coins(n);
         static string Coins(int n)
         {
             int a = Math.Abs(n) % 100, b = a % 10;
             return n + " " + (a >= 11 && a <= 14 ? "монет" : b == 1 ? "монета" : b >= 2 && b <= 4 ? "монеты" : "монет");
         }
+        // The purse is the game's own money line (CurrencyUI: the "$12K" that stands in the stack of the HUD's top
+        // left in the shop and the truck), copied with everything it was set up with and driven by CoinPurseUI: the
+        // same place, type, colours, slide in and out, shake and flash. The game hides its own line in a level; while
+        // the purse shows, the game's line is kept hidden so the two never stand on each other.
         void BuildCounter()
         {
-            var money = CurrencyUI.instance; TextMeshProUGUI like = money ? AccessTools.Field(typeof(CurrencyUI), "Text")?.GetValue(money) as TextMeshProUGUI : null;
-            if (!like) like = HaulUI.instance ? AccessTools.Field(typeof(HaulUI), "Text")?.GetValue(HaulUI.instance) as TextMeshProUGUI : null;
-            if (!like || !like.canvas) return;
-            var canvas = like.canvas.rootCanvas;
-            var go = new GameObject("Map coin counter", typeof(RectTransform)); go.transform.SetParent(canvas.transform, false); go.layer = like.gameObject.layer;
-            counter = (RectTransform)go.transform; counter.anchorMin = counter.anchorMax = counter.pivot = new Vector2(1, 0);
-            float h = like.fontSize * 1.25f; counter.sizeDelta = new Vector2(h * 7, h); counter.anchoredPosition = new Vector2(-h * .55f, h * .45f);
-            var text = new GameObject("Amount", typeof(RectTransform)); text.transform.SetParent(counter, false); text.layer = go.layer;
-            amount = text.AddComponent<TextMeshProUGUI>(); amount.font = like.font; amount.fontSharedMaterial = like.fontSharedMaterial; amount.fontSize = like.fontSize; amount.fontStyle = like.fontStyle;
-            amount.color = amountColour = like.color; amount.alignment = TextAlignmentOptions.BottomRight; amount.textWrappingMode = TextWrappingModes.NoWrap; amount.raycastTarget = false; amount.richText = true;
-            var t = (RectTransform)text.transform; t.anchorMin = Vector2.zero; t.anchorMax = Vector2.one; t.offsetMin = Vector2.zero; t.offsetMax = new Vector2(0, 0);
-            // A coin before the number, of the colours of the coin itself.
-            var tex = Disc("Map coin icon", 48, (x, y) =>
-            {
-                float d = Mathf.Sqrt(x * x + y * y); if (d > 1) return Color.clear;
-                float edgeAlpha = Mathf.Clamp01((1 - d) * 24);
-                var c = d > .78f ? new Color(.78f, .52f, .12f) : new Color(1f, .8f, .28f) * (1.05f - .25f * (y + 1) * .5f);
-                if (d < .78f && d > .62f) c *= .86f;
-                if ((x + .3f) * (x + .3f) + (y - .35f) * (y - .35f) < .05f) c = Color.Lerp(c, Color.white, .55f);
-                c.a = edgeAlpha; return c;
-            }, owned);
-            var sprite = Sprite.Create(tex, new Rect(0, 0, 48, 48), new Vector2(.5f, .5f)); owned.Add(sprite);
-            var pic = new GameObject("Coin", typeof(RectTransform)); pic.transform.SetParent(counter, false); pic.layer = go.layer;
-            icon = pic.AddComponent<Image>(); icon.sprite = sprite; icon.raycastTarget = false; icon.preserveAspect = true;
-            var p = (RectTransform)pic.transform; p.anchorMin = p.anchorMax = p.pivot = new Vector2(1, 0); p.sizeDelta = new Vector2(h * .8f, h * .8f);
-            Debug.Log("[Native Cabaret] Coin counter in the game's money style: " + (like.font ? like.font.name : "?") + " " + like.fontSize.ToString("F0") + " in " + canvas.name);
+            var stock = CurrencyUI.instance; if (!stock || !stock.transform.parent) return;
+            var go = Instantiate(stock.gameObject, stock.transform.parent, false); go.name = "Map coin purse";
+            var copied = go.GetComponent<CurrencyUI>();
+            var purse = go.AddComponent<CoinPurseUI>();
+            foreach (var f in typeof(SemiUI).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                if (!f.IsLiteral && !f.IsInitOnly) f.SetValue(purse, f.GetValue(copied));
+            // The game's line has started: its hide offset already carries its place. Undo that, so the purse's own start adds it once.
+            purse.hidePosition = stock.hidePosition - stock.showPosition; purse.showPosition = stock.showPosition;
+            DestroyImmediate(copied);
+            counter = (RectTransform)go.transform; amount = go.GetComponent<TextMeshProUGUI>() ?? go.GetComponentInChildren<TextMeshProUGUI>(); this.purse = purse;
+            Debug.Log("[Native Cabaret] Coin purse: the game's money line copied (" + (amount && amount.font ? amount.font.name : "?") + ") under " + stock.transform.parent.name);
         }
+        CoinPurseUI purse;
         void Counter(bool on)
         {
             if (on && !counter) BuildCounter();
             if (!counter) return;
             if (counter.gameObject.activeSelf != on) counter.gameObject.SetActive(on);
             if (!on) { tokens = -1; return; }
+            if (CurrencyUI.instance) CurrencyUI.instance.Hide();
             int now = NativeCabaretClient.Tokens;
-            if (tokens >= 0 && now > tokens) pulse = 1;
-            if (now != tokens) { tokens = now; amount.text = Coins(now); amount.ForceMeshUpdate(); }
-            // The coin sits just left of the words, however wide they are.
-            var icon = (RectTransform)this.icon.transform; float h = counter.sizeDelta.y;
-            icon.anchoredPosition = new Vector2(-amount.preferredWidth - h * .25f, h * .08f);
-            pulse = Mathf.Max(0, pulse - Time.unscaledDeltaTime * 1.6f);
-            float k = Mathf.Sin(pulse * Mathf.PI) * .35f;
-            counter.localScale = Vector3.one * (1 + k);
-            amount.color = Color.Lerp(amountColour, new Color(1f, .92f, .55f), pulse);
+            if (now != tokens)
+            {
+                // As the game marks its money going up and down.
+                if (tokens >= 0 && purse) { purse.SemiUISpringShakeY(20f, 10f, .3f); purse.SemiUITextFlashColor(now > tokens ? Color.green : Color.red, .2f); purse.SemiUISpringScale(.4f, 5f, .2f); }
+                tokens = now; amount.text = Purse(now); amount.ForceMeshUpdate();
+            }
         }
+        /// The purse's line, in the game's own money notation: the green sign, then the sum.
+        internal static string Purse(int n) => "<color=#558B2F>$</color>" + n;
 
         void Update()
         {
@@ -274,5 +264,10 @@ namespace StarlightCabaret
             var eye = Camera.main;
             if (halo && eye) { halo.position = turn.position; halo.rotation = Quaternion.LookRotation(halo.position - eye.transform.position, Vector3.up); halo.localScale = Vector3.one * Across * (3f + .25f * Mathf.Sin(now * 3.1f)); }
         }
+    }
+    // The game's money line, showing the coins one has instead of the run's dollars (see MapCoins.BuildCounter).
+    internal sealed class CoinPurseUI : SemiUI
+    {
+        protected override void Update() { base.Update(); Show(); }
     }
 }

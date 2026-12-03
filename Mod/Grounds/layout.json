@@ -1,5 +1,6 @@
 {
  "ground": -0.31,
+ "raised": [{"name": "station apron", "min": [13.5, -53.0], "max": [33.5, -14.0], "top": 0.0}],
  "pond": {
   "at": [
    2.0,
