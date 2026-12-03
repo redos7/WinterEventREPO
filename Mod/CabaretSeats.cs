@@ -9,7 +9,9 @@ namespace StarlightCabaret
 {
     internal sealed class CabaretSeats
     {
-        static readonly string[] Keys=Enumerable.Range(1,30).Select(i=>"StarlightCabaret.seat."+i).ToArray();
+        // One room property a seat: the hall's chairs first, then the benches and logs out of doors.
+        static readonly string[] Keys=Enumerable.Range(1,120).Select(i=>"StarlightCabaret.seat."+i).ToArray();
+        static int Count=VenueModel.Chairs;
         readonly VenueModel hall;
         readonly Action<Vector3,Quaternion> travel;
         int selected=-1,actor;
@@ -24,12 +26,14 @@ namespace StarlightCabaret
         {
             this.hall=hall;
             this.travel=travel;
+            Count=Mathf.Min(hall.Seats.Length,Keys.Length);
         }
 
         public static void Maintain(Room room,Props missing)
         {
-            foreach(string key in Keys)
+            for(int i=0;i<Count;i++)
             {
+                string key=Keys[i];
                 if(!room.CustomProperties.ContainsKey(key))missing[key]=0;
                 else if(room.CustomProperties[key] is int owner && owner!=0 &&
                     (!room.Players.TryGetValue(owner,out var player) || player.IsInactive))
@@ -41,7 +45,7 @@ namespace StarlightCabaret
         {
             var session=Current;
             if(session==null)return seatedBody!=null && actor==id;
-            foreach(var key in Keys)if(session.CustomProperties[key] is int owner && owner==id)return true;
+            for(int i=0;i<Count;i++)if(session.CustomProperties[Keys[i]] is int owner && owner==id)return true;
             return false;
         }
         static bool Change(Room room,string key,int before,int after)=>
@@ -50,17 +54,32 @@ namespace StarlightCabaret
         public bool Target(PlayerController pc,bool pressed,KeyCode key,out string hint)
         {
             hint="";
-            Vector3 local=pc.rb.position-hall.Root.transform.position;
-            if(Mathf.Abs(local.x)>7.6f || Mathf.Abs(local.z)>7.6f || local.y>3)return false;
             var cam=Camera.main;
             if(!cam || !Physics.Raycast(cam.ViewportPointToRay(new Vector3(.5f,.5f,0)),out var hit,2.45f,
-                                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) ||
-                !hall.SeatHits.TryGetValue(hit.collider,out int index))return false;
-            var network=Current;
+                                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))return false;
+            var network=Current;int index;
+            if(hall.SeatHits.TryGetValue(hit.collider,out index))
+            {
+                Vector3 local=pc.rb.position-hall.Root.transform.position;
+                if(Mathf.Abs(local.x)>7.6f || Mathf.Abs(local.z)>7.6f || local.y>3)return false;
+            }
+            else if(hall.SeatSets.TryGetValue(hit.collider,out var places))
+            {
+                // Of the places on a bench, the free one nearest to where one looks.
+                index=-1;float best=float.MaxValue;
+                foreach(int place in places)
+                {
+                    float d=(hall.Seats[place].position-hit.point).sqrMagnitude+(network?.CustomProperties[Keys[place]] is int taken && taken!=0?100:0);
+                    if(d<best){best=d;index=place;}
+                }
+                if(index<0)return false;
+            }
+            else return false;
+            bool outdoors=index>=VenueModel.Chairs;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?"бревно":"скамейку";
             object owner=network?.CustomProperties[Keys[index]];
-            if(network!=null && !(owner is int)){hint="Preparing chairs…";return true;}
-            if(owner is int held && held!=0){hint="Chair occupied";return true;}
-            hint=key+"   Sit in chair "+(index+1);
+            if(network!=null && !(owner is int)){hint=outdoors?"Минутку…":"Preparing chairs…";return true;}
+            if(owner is int held && held!=0){hint=outdoors?"Занято":"Chair occupied";return true;}
+            hint=outdoors?key+"   Сесть на "+thing:key+"   Sit in chair "+(index+1);
             if(!pressed)return true;
             int mine=network==null?1:CabaretNetwork.Actor;
             if(network!=null && !Change(network,Keys[index],0,mine))return true;
@@ -112,7 +131,7 @@ namespace StarlightCabaret
             {
                 Release();return false;
             }
-            hint=key+"   Stand up";
+            hint=selected>=VenueModel.Chairs?key+"   Встать":key+"   Stand up";
             if(pressed || SemiFunc.InputDown(InputKey.Jump) || SemiFunc.InputDown(InputKey.Tumble))
             {
                 if(TryStand(pc,chair))return true;
@@ -145,7 +164,7 @@ namespace StarlightCabaret
         bool ClearFloor(Vector3 floor,PlayerController pc)
         {
             Vector3 local=floor-hall.Root.transform.position;
-            if(Mathf.Abs(local.x)>7.12f || Mathf.Abs(local.z)>7.12f)return false;
+            if(selected<VenueModel.Chairs && (Mathf.Abs(local.x)>7.12f || Mathf.Abs(local.z)>7.12f))return false;
             var avatar=PlayerAvatar.instance.transform;
             foreach(var c in Physics.OverlapCapsule(floor+Vector3.up*.34f,floor+Vector3.up*1.48f,
                                                     .30f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))

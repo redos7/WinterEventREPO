@@ -11,6 +11,9 @@ pub const HUMAN_LIMIT: usize = match option_env!("RED_HUMAN_LIMIT") {
 /// Chairs at the tables, drinks on them and arrival anchors in the hall: what the map is built with.
 /// Guests beyond these arrive in the courtyard and stand.
 pub const MAP_SEATS: usize = 30;
+/// The hall's chairs and the benches and logs out of doors together: a seat is one byte on the wire, and
+/// 255 is "none".
+pub const MAX_SEATS: usize = 120;
 const fn parse_limit(text: &str) -> usize {
     let bytes = text.as_bytes();
     let (mut i, mut n) = (0, 0);

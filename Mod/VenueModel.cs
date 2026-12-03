@@ -13,8 +13,28 @@ namespace StarlightCabaret
     {
         public readonly GameObject Root;
         public readonly List<Transform> Tables = new List<Transform>();
-        public readonly Transform[] Seats = new Transform[30];
+        // The hall's thirty chairs, then whatever there is to sit on out of doors (benches, the logs by the fire).
+        public Transform[] Seats = new Transform[30];
+        public const int Chairs = 30;
         public readonly Dictionary<Collider,int> SeatHits = new Dictionary<Collider,int>();
+        // A bench is one thing to look at and two places to sit: the one nearer to where one looks is offered.
+        public readonly Dictionary<Collider,int[]> SeatSets = new Dictionary<Collider,int[]>();
+        public readonly Dictionary<int,string> SeatKinds = new Dictionary<int,string>();
+        // The market stall: where one stands at its counter, and the hut itself (both in the venue's own measure).
+        public Vector3? Stall;public Vector3 StallHut;
+        // Ice, as the server has it (Server/export_map.py writes one list for both): outlines seen from above, at a height.
+        readonly List<(Vector2[] outline,float low,float high)> ice = new List<(Vector2[],float,float)>();
+        public bool Icy(Vector3 world)
+        {
+            if(ice.Count==0||!Root)return false;var p=Root.transform.InverseTransformPoint(world);
+            foreach(var sheet in ice)
+            {
+                if(p.y<sheet.low||p.y>sheet.high)continue;var o=sheet.outline;bool inside=false;
+                for(int k=0,n=o.Length;k<n;k++){var a=o[k];var b=o[(k+1)%n];if((a.y>p.z)!=(b.y>p.z)&&p.x<a.x+(p.z-a.y)/(b.y-a.y)*(b.x-a.x))inside=!inside;}
+                if(inside)return true;
+            }
+            return false;
+        }
         public readonly List<Transform> Gifts = new List<Transform>();
         public readonly List<Light> TableLights = new List<Light>();
         public readonly List<MeshRenderer> AudienceStars = new List<MeshRenderer>();
@@ -272,12 +292,33 @@ namespace StarlightCabaret
             // would walk where the server does not, and the two would pull against each other.
             using(var more=typeof(VenueModel).Assembly.GetManifestResourceStream("VenueExtras.json"))
             if(more!=null)using(var reader=new StreamReader(more))
-                foreach(var g in JObject.Parse(reader.ReadToEnd())["colliders"])
+            {
+                var beyond=JObject.Parse(reader.ReadToEnd());var solid=new List<(string label,BoxCollider box)>();
+                foreach(var g in beyond["colliders"])
                 {
                     string label=(string)g["name"];
                     if((bool?)g["resize"]==true){var known=Root.transform.Find(label+" collision");var box=known?known.GetComponent<BoxCollider>():null;if(box)box.size=V(g["size"]);continue;}
-                    var o=Child(label+" collision");o.transform.localPosition=V(g["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);o.AddComponent<BoxCollider>().size=V(g["size"]);
+                    var o=Child(label+" collision");o.transform.localPosition=V(g["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var added=o.AddComponent<BoxCollider>();added.size=V(g["size"]);solid.Add((label,added));
                 }
+                if(beyond["stall"] is JObject stall){Stall=V(stall["counter"]);var stock=V(stall["stock"]);StallHut=new Vector3(stock.x,Stall.Value.y,stock.z);}
+                if(beyond["ice"] is JArray sheets)foreach(var sheet in sheets)ice.Add((sheet["outline"].Select(q=>new Vector2((float)q[0],(float)q[1])).ToArray(),(float)sheet["level"][0],(float)sheet["level"][1]));
+                // Seats out of doors follow the chairs. Each stands as the chairs do: half a metre under what one sits
+                // on, its back to where the sitter looks.
+                if(beyond["seats"] is JArray outdoor&&outdoor.Count>0)
+                {
+                    Array.Resize(ref Seats,Chairs+outdoor.Count);var sets=new Dictionary<Collider,List<int>>();
+                    foreach(var seat in outdoor)
+                    {
+                        int index=(int)seat["index"];string on=(string)seat["on"];if(index<Chairs||index>=Seats.Length)throw new InvalidDataException("Seat out of order");
+                        var o=Child("Seat "+(index+1));o.transform.localPosition=V(seat["position"]);o.transform.localRotation=Quaternion.Euler(0,(float)seat["face"]+180,0);Seats[index]=o.transform;SeatKinds[index]=on;
+                        BoxCollider nearest=null;float best=float.MaxValue;
+                        foreach(var item in solid){if(item.label!="Grounds "+on)continue;var d=item.box.transform.localPosition-o.transform.localPosition;d.y=0;if(d.sqrMagnitude<best){best=d.sqrMagnitude;nearest=item.box;}}
+                        if(nearest&&best<4){if(!sets.TryGetValue(nearest,out var list))sets[nearest]=list=new List<int>();list.Add(index);}
+                    }
+                    foreach(var pair in sets)SeatSets[pair.Key]=pair.Value.ToArray();
+                    if(Seats.Any(t=>!t))throw new InvalidDataException("Missing seat out of doors");
+                }
+            }
             if(Tables.Count!=(int)extra["tables"] || Arrivals.Length!=(int)extra["seats"] || AudienceStars.Count!=Tables.Count || TableLights.Count!=Tables.Count || Gifts.Count!=4 || !StageLight || !BeaconLight || !ToastingFork || FestivalStations.Length!=3 || FestivalStars.Any(r=>!r))throw new InvalidDataException("Incomplete cabaret");
         }
         public void RefreshVisibility(Transform controller, Camera camera) => sky.RefreshVisibility(controller, camera);

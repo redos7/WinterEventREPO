@@ -11,6 +11,9 @@ namespace StarlightCabaret
     internal sealed class NativeStockMotor
     {
         internal const float Step = .02f;
+        // On ice (ours, not the stock game's): this much of the gap closed a step instead of half, and with
+        // nothing asked this much of the speed kept a step instead of none.
+        internal const float IceGain = .035f, IceGlide = .985f;
         internal const int Size = 18;
         // 0,1 intent and 2,3 filtered (view's frame: x right, z forward); 4,5 velocity (world); 6 sprint
         // ramp; 7 phase; 8 idle; 9,10 slide as it began, 11,12 as it fades; 13 slide time left; 14 time since
@@ -25,7 +28,7 @@ namespace StarlightCabaret
         internal Vector2 Speed => new Vector2(S[4], S[5]);
 
         /// Advances by `dt`; returns how far the body is carried over the ground (world x, z).
-        internal Vector2 Advance(Vector2 keys, float yaw, bool crouch, bool sprint, bool grounded, float dt)
+        internal Vector2 Advance(Vector2 keys, float yaw, bool crouch, bool sprint, bool grounded, float dt, bool ice = false)
         {
             var displacement = Vector2.zero; float turn = yaw * (Mathf.PI / 180f), sin = Mathf.Sin(turn), cos = Mathf.Cos(turn); var s = S;
             while (dt > .000001f)
@@ -62,12 +65,14 @@ namespace StarlightCabaret
                 {
                     s[8] = 0; s[2] += (s[0] - s[2]) * .2f; s[3] += (s[1] - s[3]) * .2f;
                     float worldX = s[2] * cos + s[3] * sin, worldZ = -s[2] * sin + s[3] * cos;
-                    s[4] += (worldX - s[4]) * .5f; s[5] += (worldZ - s[5]) * .5f; s[17] = .1f;
+                    float gain = ice && grounded ? IceGain : .5f;
+                    s[4] += (worldX - s[4]) * gain; s[5] += (worldZ - s[5]) * gain; s[17] = .1f;
                 }
                 else
                 {
                     s[8] = 1; s[2] = 0; s[3] = 0;
-                    if (grounded) { s[4] = 0; s[5] = 0; }
+                    if (grounded && ice) { s[4] *= IceGlide; s[5] *= IceGlide; if (s[4] * s[4] + s[5] * s[5] < .0025f) { s[4] = 0; s[5] = 0; } }
+                    else if (grounded) { s[4] = 0; s[5] = 0; }
                     if (s[17] > 0) { s[17] -= Step; if (s[17] <= 0) { s[17] = 0; s[16] = 0; } }
                 }
             }

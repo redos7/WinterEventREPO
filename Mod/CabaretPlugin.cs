@@ -354,6 +354,7 @@ namespace StarlightCabaret
             hint=now<toastResultUntil?toastResult:"Hold "+use.Value+"   Toast a marshmallow";
             return true;
         }
+        internal bool Icy(Vector3 world)=>hall!=null&&hall.Icy(world);
         internal bool NativeRiderCenter(int actor,out Vector3 center){center=default;return train!=null&&train.NativeRiderCenter(actor,out center);}
         void FixedUpdate()=>train?.FixedStep();
         void LateUpdate()
@@ -413,6 +414,7 @@ namespace StarlightCabaret
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
             string drinkHint="";
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
+            if(drinks!=null&&input&&drinks.Stall(pc,pressed,use.Value,out var stallHint)){hint=stallHint;return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;
             if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}

@@ -19,6 +19,8 @@ namespace StarlightCabaret
         internal float SprintProgress => Stock2?walk.SprintRamp:motor.Sprint;
         internal Vector3 FlightMin=new Vector3(-100,.9f,-200),FlightMax=new Vector3(100,65,100);
         internal bool StockMotor; readonly NativeMovementMotor motor=new NativeMovementMotor();
+        // Whether feet at this place in the world stand on ice (set by the venue from the map's list).
+        internal Func<Vector3,bool> Ice;
         // The Event Server of 2.15 moves as the stock controller does (Server/src/world.rs, `Room::step`): the motor
         // in the view's frame, the stock jump with its remembered press and ledge, the crouch's two half-seconds.
         // Everything below mirrors that step, and is set from the server's own numbers at every acknowledgement.
@@ -65,7 +67,9 @@ namespace StarlightCabaret
                 if(!blocked){Position+=Vector3.up*(wanted?-.35f:.35f);Crouched=wanted;if(wanted)crouchHold=.5f;else crouchRest=.5f;}
             }
             float half=Crouched?.20f:.55f;bool wasSliding=walk.Sliding;
-            var over=walk.Advance(s.Keys,s.Yaw,Crouched,s.Sprint,grounded,dt);
+            // Ice is where the map says it is, for the server and for this alike (the feet are .85 under the middle, .50 crouched).
+            bool ice=grounded&&Ice!=null&&Ice(Position+Vector3.down*(half+.30f));
+            var over=walk.Advance(s.Keys,s.Yaw,Crouched,s.Sprint,grounded,dt,ice);
             if(live&&walk.Sliding&&!wasSliding)SlideBegan=true;
             Velocity.x=walk.S[4];Velocity.z=walk.S[5];
             float rise=Velocity.y;
