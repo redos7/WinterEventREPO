@@ -19,7 +19,7 @@ def dress(m):
  # The box in the GLB is the old narrow fir's; nobody should walk through the parcels.
  for c in m['colliders']:
   if c.get('name')=='Fir':c['size']=[2.3,c['size'][1],2.3];added.append(dict(c,resize=True))
- m['colliders']=[c for c in m['colliders'] if c.get('name') not in ('Inner snowfield','Tree trunk')]
+ m['colliders']=[c for c in m['colliders'] if c.get('name') not in ('Inner snowfield','Tree trunk','Tree gap')]
  # The GLB floors the buildings and a ring of open snow round the estate, and nothing between them: in the
  # gardens beside the hall, west of the courtyard and south of the station one walked off the edge and
  # fell through the snow. The visible plain lies at -0.31 everywhere; this is the same plain to stand on.
@@ -42,6 +42,16 @@ def dress(m):
   width=.82 if kind.group(1)=='Winter spruce' else .6
   trunk=dict(name='Tree trunk',center=[round(x,3),1.0,round(z,3)],size=[width,2.6,width],yaw=0.0)
   m['colliders'].append(trunk);added.append(trunk)
+ # Trunks closer together than a body is wide: nobody passes between them, and one who jumped into the gap was
+ # wedged there, climbed it and was thrown up out of it by the solver. A box from trunk to trunk closes the gap.
+ import math
+ trunks=[c for c in added if c['name']=='Tree trunk']
+ for i,a in enumerate(trunks):
+  for c in trunks[i+1:]:
+   dx,dz=c['center'][0]-a['center'][0],c['center'][2]-a['center'][2];d=math.hypot(dx,dz)
+   if d<.05 or d-(a['size'][0]+c['size'][0])/2>=.7:continue
+   gap=dict(name='Tree gap',center=[round(a['center'][0]+dx/2,3),1.0,round(a['center'][2]+dz/2,3)],size=[round(d,3),2.6,min(a['size'][0],c['size'][0])],yaw=round(math.degrees(math.atan2(-dz,dx)),2))
+   m['colliders'].append(gap);added.append(gap)
  # What the client stands about the grounds (Mod/Grounds.cs) from Mod/Grounds/layout.json: generated models,
  # lamp posts, more spruces. Each gets a box turned the way the model is turned and as wide as the solid part of it.
  grounds=pathlib.Path(__file__).resolve().parents[1]/'Mod/Grounds';layout=json.loads((grounds/'layout.json').read_text());floor=layout['ground']
@@ -100,13 +110,20 @@ def dress(m):
    seat=dict(index=len(m['seats']),position=[round(item['at'][0]+fz*side*k+fx*.04,3),round(floor+height*k-.5,3),round(item['at'][1]-fx*side*k+fz*.04,3)],rotation=[0,round(math.sin(turn/2),6),0,round(math.cos(turn/2),6)])
    m['seats'].append(seat);outdoor.append(dict(seat,face=item['face'],on=item['model']))
  m['snowmen']=snowmen
+ # Snow lying about the grounds, the embankment the line runs on and the gallery under the ice arcade
+ # (Authoring/snow_grounds.py; Mod/Grounds.cs draws Mod/Grounds/terrain.json and collides with it): the very same
+ # triangles to stand on, slide down and throw at. The drifts and the embankment are snow one packs a snowball on.
+ m['meshes']=[x for x in m['meshes'] if not x['name'].startswith('Grounds ')]
+ terrain=json.loads((grounds/'terrain.json').read_text())
+ for part in terrain['parts']:
+  if part.get('collide'):m['meshes'].append(dict(name=part['name'],vertices=part['vertices'],triangles=part['triangles'],snow=bool(part.get('snow'))))
  # Ground that is snow (one packs a snowball on it, and a lump rolled over it grows): the plain round the
  # buildings, the fields beyond it and the courtyard.
  m['snow']=[dict(min=[round(c['center'][0]-c['size'][0]/2,3),round(c['center'][2]-c['size'][2]/2,3)],max=[round(c['center'][0]+c['size'][0]/2,3),round(c['center'][2]+c['size'][2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
  out.write_text(json.dumps(dict(colliders=added,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow']),separators=(',',':'))+'\n')
  print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')
- print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name'].startswith('Grounds ')),'on the grounds, plain',plain['center'],plain['size'])
+ print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name']=='Tree gap'),'gaps between them closed,',sum(1 for c in added if c['name'].startswith('Grounds ')),'on the grounds, plain',plain['center'],plain['size'])
 if a.props_only:
  path=pathlib.Path(__file__).parent/'data/cabaret.json';previous=json.loads(path.read_text());previous['props']=props
  if quest:previous['quest']=quest

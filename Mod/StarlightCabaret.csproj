@@ -18,6 +18,7 @@
     <EmbeddedResource Include="Venue/extras.json" LogicalName="VenueExtras.json" />
     <EmbeddedResource Include="Grounds/*.glb" LogicalName="Grounds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Grounds/layout.json" LogicalName="GroundsLayout.json" />
+    <EmbeddedResource Include="Grounds/terrain.json" LogicalName="GroundsTerrain.json" />
     <EmbeddedResource Include="FireArt/*.png" LogicalName="FireArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Drinks/*.glb" LogicalName="Drinks.%(Filename)%(Extension)" />
     <EmbeddedResource Include="SkyArt/*.png" LogicalName="SkyArt.%(Filename)%(Extension)" />
