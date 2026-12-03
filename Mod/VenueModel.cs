@@ -35,12 +35,13 @@ namespace StarlightCabaret
             }
             return false;
         }
-        // Snow one can pack a snowball on, as the server has it: rectangles seen from above, each with the height of its top.
+        // Snow one can pack a snowball on, as the server has it: rectangles seen from above, each with the height of its top,
+        // and over them the drifts, the embankment and the gallery's deck (Grounds), at whatever height they stand.
         readonly List<(Vector2 min,Vector2 max,float top)> snow = new List<(Vector2,Vector2,float)>();
         public bool Snowy(Vector3 feet)
         {
             if(snow.Count==0||!Root)return false;var p=Root.transform.InverseTransformPoint(feet);
-            foreach(var field in snow)if(p.x>=field.min.x&&p.x<=field.max.x&&p.z>=field.min.y&&p.z<=field.max.y&&Mathf.Abs(p.y-field.top)<.2f)return !Icy(feet+Vector3.up*.05f);
+            foreach(var field in snow)if(p.x>=field.min.x&&p.x<=field.max.x&&p.z>=field.min.y&&p.z<=field.max.y&&(Mathf.Abs(p.y-field.top)<.2f||Grounds.OnDrift(feet)))return !Icy(feet+Vector3.up*.05f);
             return false;
         }
         // The estate's snowmen as one solid block each: what a server from before 2.17 has them as. A server that builds
