@@ -1467,3 +1467,110 @@ mod envelope_regression {
 include!("stage_roles.rs");
 include!("props.rs");
 include!("quest.rs");
+
+#[cfg(test)]
+mod grounds_survey {
+    use super::*;
+    /// Not a pass/fail test: where can somebody on foot get to from the hall, and where on that way is
+    /// there nothing to stand on (cargo test --release --lib grounds_survey -- --nocapture --ignored).
+    /// Cells are a quarter of a metre; a cell can be walked if a ray from head height finds something
+    /// to stand on no higher than a step.
+    #[test]
+    #[ignore]
+    fn where_can_one_walk_and_fall() {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let room = Room::new("survey".into(), map.clone(), 1).unwrap();
+        let b = map.bounds;
+        const CELL: f32 = 0.25;
+        let (w, h) = (((b[2] - b[0]) / CELL) as usize + 1, ((b[3] - b[1]) / CELL) as usize + 1);
+        // 0 hole, 1 walkable, 2 blocked
+        let mut kind = vec![0u8; w * h];
+        for j in 0..h {
+            for i in 0..w {
+                let (x, z) = (b[0] + i as f32 * CELL, b[1] + j as f32 * CELL);
+                let from = map.point([x, 1.9, z]);
+                let mut best = f32::MAX;
+                for (_, collider) in room.physics.colliders.iter() {
+                    if let Some(t) = collider.shape().cast_ray(collider.position(), &Ray::new(from, Vector::NEG_Y), 30., true) {
+                        best = best.min(t);
+                    }
+                }
+                kind[j * w + i] = if best == f32::MAX { 0 } else if 1.9 - best > 0.45 { 2 } else { 1 };
+            }
+        }
+        // Flood from the first arrival anchor, through walkable cells; a body is 0.3 m wide, so a cell
+        // next to a blocked one is not entered.
+        let start = map.arrivals[0];
+        let at = |x: f32, z: f32| (((x - b[0]) / CELL).round() as usize, ((z - b[1]) / CELL).round() as usize);
+        let mut seen = vec![false; w * h];
+        let mut queue = std::collections::VecDeque::new();
+        let (si, sj) = at(start[0], start[2]);
+        seen[sj * w + si] = true;
+        queue.push_back((si, sj));
+        let near_block = |i: usize, j: usize| {
+            for dj in -1i32..=1 {
+                for di in -1i32..=1 {
+                    let (ni, nj) = (i as i32 + di, j as i32 + dj);
+                    if ni >= 0 && nj >= 0 && (ni as usize) < w && (nj as usize) < h && kind[nj as usize * w + ni as usize] == 2 {
+                        return true;
+                    }
+                }
+            }
+            false
+        };
+        let mut edges: Vec<(usize, usize)> = Vec::new();
+        while let Some((i, j)) = queue.pop_front() {
+            for (di, dj) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+                let (ni, nj) = (i as i32 + di, j as i32 + dj);
+                if ni < 0 || nj < 0 || ni as usize >= w || nj as usize >= h {
+                    continue;
+                }
+                let (ni, nj) = (ni as usize, nj as usize);
+                if seen[nj * w + ni] {
+                    continue;
+                }
+                match kind[nj * w + ni] {
+                    1 if !near_block(ni, nj) => {
+                        seen[nj * w + ni] = true;
+                        queue.push_back((ni, nj));
+                    }
+                    0 => {
+                        seen[nj * w + ni] = true;
+                        edges.push((ni, nj));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // One character a metre: R reachable ground, ! a hole one can step into, . ground one cannot reach, # blocked, space hole out of reach.
+        println!("x from {} to {}", b[0], b[2]);
+        let mut j = h as i32 - 1;
+        while j >= 0 {
+            let mut line = String::new();
+            let mut i = 0;
+            while i < w {
+                let mut c = ' ';
+                for dj in 0..4 {
+                    for di in 0..4 {
+                        let (ci, cj) = (i + di, (j - dj).max(0) as usize);
+                        if ci >= w {
+                            continue;
+                        }
+                        let k = kind[cj * w + ci];
+                        let s = seen[cj * w + ci];
+                        let here = if k == 0 && s { '!' } else if k == 1 && s { 'R' } else if k == 2 { '#' } else if k == 1 { '.' } else { ' ' };
+                        let rank = |c: char| match c { '!' => 5, 'R' => 4, '#' => 3, '.' => 2, _ => 1 };
+                        if rank(here) > rank(c) {
+                            c = here;
+                        }
+                    }
+                }
+                line.push(c);
+                i += 4;
+            }
+            println!("{:>5.0} {line}", b[1] + j as f32 * CELL);
+            j -= 4;
+        }
+        println!("{} places where a walker steps off the ground", edges.len());
+    }
+}
