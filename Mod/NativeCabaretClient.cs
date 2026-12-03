@@ -268,6 +268,9 @@ namespace StarlightCabaret
         internal static void QuestAction(JObject value){if(Active&&QuestDefs!=null)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
+        // What this server says it does (a 2.16 client on an older server must not slide on ice the server does not have).
+        internal static bool Implements(string what){if(!Active)return false;var self=Instance;if(!ReferenceEquals(self.implementedFrom,self.state?["implemented"])){self.implementedFrom=self.state?["implemented"];self.implemented.Clear();if(self.implementedFrom is JArray list)foreach(var item in list)self.implemented.Add((string)item);}return self.implemented.Contains(what);}
+        JToken implementedFrom;readonly HashSet<string> implemented=new HashSet<string>();
         internal static void Buy(int kind){if(Drinks?.Count>=36)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","drink_buy"},{"kind",kind}}}});}
         // What one has to spend at the stall (the server counts: three to begin with, more for finds and rooms).
         internal static int Tokens{get{if(!Active)return 0;var own=Instance.state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==Instance.client.LocalPlayer.ActorNumber);return (int?)own?["tokens"]??0;}}
@@ -367,7 +370,7 @@ namespace StarlightCabaret
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
             predictionSupported=p["native_motion_ack"] is bool supported&&supported;
-            int motorVersion=p["native_motor"] is int version?version:0;prediction.StockMotor=motorVersion==1;prediction.Stock2=motorVersion>=2;prediction.Ice=world=>CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);lastMotorTick=0;
+            int motorVersion=p["native_motor"] is int version?version:0;prediction.StockMotor=motorVersion==1;prediction.Stock2=motorVersion>=2;prediction.Ice=world=>Implements("ice")&&CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);lastMotorTick=0;
             cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
             // motor 2: this client walks, jumps, slides and tumbles as the stock game does (and a server that does asks for it).
             var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported},{"motor",2}};
