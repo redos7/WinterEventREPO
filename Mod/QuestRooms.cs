@@ -107,7 +107,7 @@ namespace StarlightCabaret
         }
         Material Metal(Color color,Color glow)
         {
-            var mat=new Material(WardrobeModels.LitShader());owned.Add(mat);if(mat.HasProperty("_Color"))mat.SetColor("_Color",color);if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",.55f);if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.5f);
+            var mat=new Material(WardrobeModels.LitShader());owned.Add(mat);if(mat.HasProperty("_Color"))mat.SetColor("_Color",color);if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",.2f);if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.45f);
             if(glow.maxColorComponent>0&&mat.HasProperty("_EmissionColor")){mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",glow);}
             return mat;
         }
@@ -136,7 +136,7 @@ namespace StarlightCabaret
             holder=new GameObject("Quest rooms").transform;holder.SetParent(transform,false);
             font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);
             var lit=Shader.Find("Sprites/Default");
-            signMaterial=new Material(lit);owned.Add(signMaterial);pipeDry=Metal(new Color(.62f,.36f,.17f),Color.black);pipeWet=Metal(new Color(.35f,.55f,.75f),new Color(.1f,.55f,1.3f));MakeSigns();
+            signMaterial=new Material(lit);owned.Add(signMaterial);pipeDry=Metal(new Color(.80f,.47f,.22f),Color.black);pipeWet=Metal(new Color(.35f,.55f,.75f),new Color(.1f,.55f,1.3f));MakeSigns();
             tileSafe=new Material(lit){color=new Color(.25f,1f,.45f,.5f)};tilePlain=new Material(lit){color=new Color(1f,.9f,.7f,.05f)};beamMaterial=new Material(lit){color=new Color(1f,.92f,.6f,.9f)};owned.Add(tileSafe);owned.Add(tilePlain);owned.Add(beamMaterial);
             var list=new List<View>();
             foreach(JObject room in (JArray)defs["rooms"])
@@ -177,8 +177,8 @@ namespace StarlightCabaret
                     case "plates":
                     {
                         view.Points=new[]{V(puzzle["lever"])};var marks=new List<Label>();
-                        // Read from the door and from the lever alike: every plate carries its number on both sides.
-                        foreach(var z in puzzle["plates"]){var lo=V(z["min"]);var hi=V(z["max"]);var at=new Vector3((lo.x+hi.x)/2,2.55f,(lo.z+hi.z)/2);foreach(var side in new[]{Vector3.back,Vector3.forward}){var m=Text("Quest mark • "+view.Id,at,side,new Vector2(1.3f,.7f),4.2f,Color.white);marks.Add(m);}}
+                        // Read from the door and from the lever alike: the number over a plate turns to whoever looks at it.
+                        foreach(var z in puzzle["plates"]){var lo=V(z["min"]);var hi=V(z["max"]);var at=new Vector3((lo.x+hi.x)/2,2.35f,(lo.z+hi.z)/2);marks.Add(Text("Quest mark • "+view.Id,at,Vector3.back,new Vector2(1.7f,1.1f),8f,Color.white));}
                         view.Marks=marks.ToArray();break;
                     }
                     case "toss":
@@ -191,7 +191,7 @@ namespace StarlightCabaret
                     {
                         view.Points=puzzle["bells"].Select(V).ToArray();int count=view.Points.Length;view.Struck=new float[count];
                         if(bellClips.Length<count)bellClips=Enumerable.Range(0,count).Select(Bell).ToArray();
-                        view.Marks=view.Points.Select((p,i)=>{var m=Mark(p+Vector3.up*1.25f,.5f);Set(m,(i+1).ToString());return m;}).ToArray();
+                        view.Marks=view.Points.Select((p,i)=>{var m=Mark(p+Vector3.up*1.25f,.85f);Set(m,(i+1).ToString());return m;}).ToArray();
                         view.Bells=view.Points.Select((p,i)=>{var go=new GameObject("Quest bell voice");go.transform.SetParent(holder,true);go.transform.position=p+Vector3.up*.4f;var a=go.AddComponent<AudioSource>();a.playOnAwake=false;a.loop=false;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=3;a.maxDistance=28;a.volume=.85f;a.clip=bellClips[i];return a;}).ToArray();
                         view.Glow=view.Bells.Select(a=>{var l=a.gameObject.AddComponent<Light>();l.type=LightType.Point;l.color=new Color(1f,.82f,.45f);l.range=4.5f;l.intensity=0;l.shadows=LightShadows.None;return l;}).ToArray();
                         break;
@@ -249,7 +249,7 @@ namespace StarlightCabaret
                 case "memory":return "Пар найдено: "+(int)state["matched"]/2+" из "+view.Points.Length/2;
                 case "mirrors":return "Луч прошёл "+(int)state["lit"]+" из "+view.Points.Length;
                 case "gather":return "На той стороне: "+(int)state["inside"];
-                case "pipes":return "Вода слева направо, к фонтану\nМокрых секций: "+state["wet"].Count(w=>(int)w==1);
+                case "pipes":return "Воду к фонтану справа\nМокрых секций: "+state["wet"].Count(w=>(int)w==1);
                 case "order":
                 {
                     var kinds=(JArray)view.Def["puzzle"]["kinds"];int done=(int)state["done"];
@@ -278,7 +278,10 @@ namespace StarlightCabaret
                 case "sequence":return "Введено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
                 case "scale":return "На весах "+((float)state["current"]).ToString("0.0")+" кг";
                 case "order":return "Положено "+(int)state["done"]+" из "+((JArray)state["recipe"]).Count;
-                case "plates":return "Встаньте по числам над плитами, потом рычаг";
+                case "pipes":return "Мокрых секций: "+state["wet"].Count(w=>(int)w==1);
+                case "plates":return "По числам и рычаг";
+                case "simon":return "Круг "+Mathf.Min((int)state["round"]+1,(int)view.Def["puzzle"]["rounds"])+"/"+(int)view.Def["puzzle"]["rounds"]+" · "+((bool)state["listening"]?"повтор "+(int)state["entered"]+"/"+((int)view.Def["puzzle"]["first"]+(int)state["round"]):"слушайте");
+                case "voyage":return "Введено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
                 case "toss":return "Попаданий "+(int)state["hit"]+" из "+((JArray)state["order"]).Count;
             }
             return Status(view,state);
@@ -335,7 +338,11 @@ namespace StarlightCabaret
                 case "plates":
                 {
                     var need=(JArray)state["need"];var stand=(JArray)state["stand"];
-                    for(int i=0;i<view.Marks.Length&&i/2<need.Count;i++){int n=(int)need[i/2],s=(int)stand[i/2];Set(view.Marks[i],"<b>"+n+"</b>\n<size=38%>стоит "+s+"</size>",s==n?Green:Color.white);}
+                    for(int i=0;i<view.Marks.Length&&i<need.Count;i++)
+                    {
+                        int n=(int)need[i],s=(int)stand[i];Set(view.Marks[i],"<b>"+n+"</b>\n<size=34%>стоит "+s+"</size>",s==n?Green:Color.white);
+                        if(eye){var away=view.Marks[i].Text.transform.position-eye.position;away.y=0;if(away.sqrMagnitude>.01f)view.Marks[i].Text.transform.rotation=Quaternion.LookRotation(away,Vector3.up);}
+                    }
                     break;
                 }
                 case "relay":
@@ -441,12 +448,16 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
         void Press(View view)
         {
             var pc=PlayerController.instance;if(view.Points.Length==0||!pc||!pc.rb||!Camera.main)return;
-            Vector3 body=pc.rb.position;var look=Camera.main.transform;int best=-1;float bestScore=float.MaxValue;
+            // The server measures reach from the middle of the body, not from the feet: the top row of a wall is within it.
+            Vector3 body=pc.rb.position+Vector3.up*.9f;var look=Camera.main.transform;int best=-1;float bestScore=float.MaxValue;bool aimed=view.Type=="voyage";
             for(int i=0;i<view.Points.Length;i++)
             {
                 float distance=Vector3.Distance(body,view.Points[i]);if(distance>2.1f)continue;
                 // Prefer what is looked at; distance breaks ties (a wall of drawers is all "near").
-                float score=Vector3.Angle(look.forward,view.Points[i]-look.position)+distance*4;if(score<bestScore){bestScore=score;best=i;}
+                float angle=Vector3.Angle(look.forward,view.Points[i]-look.position);
+                // A rider mostly looks out at the line: the lock only answers when a sign of it is looked at, or the use key would enter one blind.
+                if(aimed&&angle>24f)continue;
+                float score=angle+distance*4;if(score<bestScore){bestScore=score;best=i;}
             }
             if(best<0)return;
             var key=CabaretPlugin.UseKey;

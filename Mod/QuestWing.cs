@@ -52,6 +52,10 @@ namespace StarlightCabaret
             }
             longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;
             var visual=new GameObject("Quest wing");visual.transform.SetParent(transform,false);int built=0;
+            // Rooms baked dark: the game's ambient light would leave their furniture standing out pale, so it is dimmed there
+            // (a lantern carried past still lights it, which is the point of such a room).
+            var dim=new List<(Vector2 min,Vector2 max,float albedo)>();var dimmed=new Dictionary<(Material,float),Material>();
+            if(data["dim"] is JArray zones)foreach(var z in zones)dim.Add((new Vector2((float)z["min"][0],(float)z["min"][1]),new Vector2((float)z["max"][0],(float)z["max"][1]),(float)z["albedo"]));
             // The wing was built in two goes, each baked into its own file; the second is only in builds that have its rooms.
             foreach(var file in new[]{"QuestWing.glb","QuestWing2.glb"})
             {
@@ -87,6 +91,12 @@ namespace StarlightCabaret
                 if(s!=null)go.transform.localScale=new Vector3((float)s[0],(float)s[1],(float)s[2]);
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterial=finish;
                 bool baked=finish.name.StartsWith("Baked.",StringComparison.Ordinal);
+                if(!baked&&finish.name!="Glass")foreach(var zone in dim)
+                {
+                    var at=go.transform.localPosition;if(at.x<zone.min.x||at.x>zone.max.x||at.z<zone.min.y||at.z>zone.max.y)continue;
+                    if(!dimmed.TryGetValue((finish,zone.albedo),out var dark)){dark=new Material(finish){name=finish.name};if(dark.HasProperty("_Color"))dark.SetColor("_Color",new Color(zone.albedo,zone.albedo,zone.albedo,1));owned.Add(dark);dimmed[(finish,zone.albedo)]=dark;}
+                    renderer.sharedMaterial=dark;break;
+                }
                 // Inward-facing shells would let the moon through from behind: make them block it both ways.
                 renderer.shadowCastingMode=baked?ShadowCastingMode.TwoSided:finish.name=="Glass"?ShadowCastingMode.Off:ShadowCastingMode.On;
                 renderer.receiveShadows=!baked;renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;

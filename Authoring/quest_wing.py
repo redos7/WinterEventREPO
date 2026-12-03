@@ -21,6 +21,9 @@ BOUNDS = [150, -85, 245, 25]
 colliders, rooms, props, shells, solids, dressing, lights = [], [], [], [], [], [], []
 
 
+dims = []
+
+
 def box(center, size, yaw=0.0):
     colliders.append(dict(center=[round(v, 3) for v in center], size=[round(v, 3) for v in size], yaw=yaw))
 
@@ -412,9 +415,9 @@ c = [180, 0, -72]; W, H, D = 10, 4, 8
 shell('photolab', c, W, H, D, dict(floor='planks_dark', wall='stone_dark', trim='iron'))
 solid('glass', [c[0], H / 2, c[2]], [0.12, H, D], 'glass', 'photolab')
 frames = []
-for x, z, yaw in ((4.93, -1.6, -90), (4.93, 1.6, -90), (1.7, 3.93, 180), (3.4, 3.93, 180), (1.7, -3.93, 0), (3.4, -3.93, 0)):
+for x, z, yaw in ((4.93, -2.55, -90), (4.93, 0.0, -90), (4.93, 2.55, -90), (1.5, 3.93, 180), (3.1, 3.93, 180), (2.3, -3.93, 0)):
     place('gilded_frame', 'photolab', [c[0] + x, 1.15, c[2] + z], yaw, width=0.9)
-    frames.append([c[0] + x * 0.985, 1.5, c[2] + z * 0.985])
+    frames.append([c[0] + x * 0.985, 1.64, c[2] + z * 0.985])
 solid('bench', [c[0] - 4.45, 0.45, c[2] + 2.2], [0.8, 0.9, 1.8], 'cabinet', 'photolab')
 place('tray_table', 'photolab', [c[0] - 4.45, 0.9, c[2] + 2.2], 90, width=1.5)
 place('photo_enlarger', 'photolab', [c[0] - 4.3, 0, c[2] - 2.6], 90, height=1.5, solid=(0.8, 0.8))
@@ -430,16 +433,18 @@ room('photolab', 'Фотолаборатория', c, [W, H, D], [c[0] - 4.9, 2.
 # 19. Dark cellar: marks seen by lantern light -----------------------------------
 c = [200, 0, -72]; W, H, D = 10, 3.5, 10
 shell('cellar', c, W, H, D, dict(floor='flagstone', wall='stone_dark', trim='iron'))
+# The game's ambient light reaches every model alike; in a room baked dark the furniture has to be dimmed to belong to it.
+dims.append(dict(min=[c[0] - W / 2, c[2] - D / 2], max=[c[0] + W / 2, c[2] + D / 2], albedo=0.36))
 marks = []
 for x in (-3.4, -1.1, 1.2, 3.5):
-    place('wine_rack', 'cellar', [c[0] + x, 0, c[2] + D / 2 - 0.4], 180, height=1.9, solid=(1.5, 0.6))
-    marks.append([c[0] + x, 1.25, c[2] + D / 2 - 0.78])
+    place('wine_rack', 'cellar', [c[0] + x, 0, c[2] + D / 2 - 0.52], 180, height=1.5, solid=(1.56, 1.0))
+    marks.append([c[0] + x, 1.0, c[2] + D / 2 - 1.09])
 for x, z in ((-4.3, 0.6), (4.3, 1.0), (-4.3, -2.4), (4.3, -2.2)):
     place('oak_keg', 'cellar', [c[0] + x, 0, c[2] + z], 0, height=1.0, solid=(0.7, 0.7))
     marks.append([c[0] + x * 0.9, 0.85, c[2] + z])
 place('wooden_crate', 'cellar', [c[0] + 2.4, 0, c[2] - 4.3], 20, height=0.7, solid=(0.7, 0.7))
 place('notice_board', 'cellar', [c[0], 1.35, c[2] - D / 2 + 0.07], 0, width=2.2)
-lamp('cellar', [c[0], 2.5, c[2] - D / 2 + 1.2], 0.3, (1.0, 0.7, 0.4), fitting=False)
+lamp('cellar', [c[0], 2.5, c[2] - D / 2 + 1.2], 0.2, (1.0, 0.7, 0.4), fitting=False)
 lantern = [prop('lantern', dict(type='box', size=[0.22, 0.36, 0.22]), 1.2, [c[0] - 1.6, 0.18, c[2] - 3.6])]
 room('cellar', 'Тёмный погреб', c, [W, H, D], [c[0], 2.05, c[2] - D / 2 + 0.1, 0], row(c[0], c[2] - 3.4), 360, 180,
      'Фонарь один на всех. Знаки на бочках и стеллажах видны только в его свете: найдите знаки с доски и нажмите их по порядку.',
@@ -475,5 +480,5 @@ out.mkdir(exist_ok=True)
                                                  boards=[dict(room=r['id'], board=r['board']) for r in rooms]), ensure_ascii=False, indent=1) + '\n')
 # The client meets the same walls and gets the same lamps (embedded in the mod as QuestWing.json).
 (ROOT / 'Mod/Quest').mkdir(exist_ok=True)
-(ROOT / 'Mod/Quest/wing.json').write_text(json.dumps(dict(colliders=colliders, lights=lights), separators=(',', ':')) + '\n')
+(ROOT / 'Mod/Quest/wing.json').write_text(json.dumps(dict(colliders=colliders, lights=lights, dim=dims), separators=(',', ':')) + '\n')
 print(len(rooms), 'rooms,', len(colliders), 'collision boxes,', len(props), 'room props,', len(dressing), 'dressing placements')
