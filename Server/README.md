@@ -297,3 +297,30 @@ They are grabbed, carried, thrown and pushed by the same code as every other pro
 - empty and alone for twenty seconds, or astray for two minutes, a cup is put back at its place full.
 
 `drink_take` and `drink_return` are gone with the picture they moved.
+
+## Ice, seats out of doors and the stall (2.16.0)
+
+`export_map.py` writes three more things into `data/cabaret.json` (and the same into
+`Mod/Venue/extras.json`, which the client reads, so that prediction and authority agree):
+
+- `ice`: sheets of ice as outlines seen from above with a height band for the feet. The pond's is the
+  very outline the client draws its shore with (`Mod/Grounds/layout.json`, `pond.shore`). On ice the
+  walk motor closes 3.5 % of the gap to the asked velocity a step instead of half (`motor::ICE_GAIN`)
+  and keeps 98.5 % of its speed a step when nothing is asked (`ICE_GLIDE`); a tumbling body and any
+  prop there rub with `ICE_FRICTION` (0.03). `Drive::ice` is part of the motor contract: the client's
+  port (`Mod/NativeStockMotor.cs`) takes the same flag from the same outline.
+- `seats`: the hall's thirty chairs, then two for every bench and one for every log seat of the
+  grounds. `sit`/`stand` take any of them (`MAX_SEATS` 120; a seat is one byte in the compact motion).
+- `stall`: where one stands at the market stall's counter, six places on the counter and where the
+  stock is kept. The stock is six more cups after the tables' thirty (one of each kind), fixed under
+  the stall's floor until bought. `drink_buy {kind}` takes a token, makes the cup dynamic and sets it
+  on the free place nearest the buyer; refusals are `out_of_reach`, `drink_out` (that cup is in
+  somebody's hand), `counter_full`, `no_tokens`. A bought cup left alone goes back into stock like a
+  table's cup goes back to its table.
+
+Tokens are not kept as a balance: `tokens = 3 + 2 * finds + rooms - spent`, with `spent` stored beside
+the scores (and in the evening's checkpoint). Every player in a snapshot carries `tokens`.
+
+The rise backstop of the movement envelope is 3 m (was 2.3): a jump that brushes the top of something
+on its way up and is pressed again there builds on the first, and two such brushes in a row were seen
+to carry an honest random walker 2.5 m.

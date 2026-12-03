@@ -69,6 +69,9 @@ def dress(m):
   m['colliders'].append(box);added.append(box)
  for x,z in layout['lamps']:
   box=dict(name='Grounds lamp post',center=[x,round(floor+1.45,3),z],size=[.3,2.9,.3],yaw=0.0);m['colliders'].append(box);added.append(box)
+ # Lanterns along the express's line (Authoring/line_dressing.py): each stands on the bank beside the track.
+ for x,y,z in layout.get('line_lamps',[]):
+  box=dict(name='Grounds line lantern',center=[x,round(y+1.15,3),z],size=[.24,2.5,.24],yaw=0.0);m['colliders'].append(box);added.append(box)
  for tree in layout['trees']:
   box=dict(name='Grounds spruce',center=[tree['at'][0],1.0,tree['at'][1]],size=[.82,2.6,.82],yaw=0.0);m['colliders'].append(box);added.append(box)
  # Ice: the pond, by the very outline the client draws its shore with (sixty-four radii in the layout). On it

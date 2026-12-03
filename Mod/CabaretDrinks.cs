@@ -260,7 +260,7 @@ namespace StarlightCabaret
         internal bool Stall(PlayerController pc,bool pressed,KeyCode key,out string hint)
         {
             hint="";var state=NativeCabaretClient.Drinks;
-            if(!hall.Stall.HasValue||state==null||state.Count<places.Length+Stock||!Camera.main)return false;
+            if(!hall.Stall.HasValue||state==null||state.Count<places.Length+Stock||!Camera.main||!NativeCabaretClient.Implements("stall"))return false;
             var counter=hall.Root.transform.TransformPoint(hall.Stall.Value);var hut=hall.Root.transform.TransformPoint(hall.StallHut);
             var to=counter-pc.rb.position;to.y=0;if(to.magnitude>2.3f)return false;
             // Facing the stall, not walking past with one's back to it.

@@ -75,7 +75,9 @@ namespace StarlightCabaret
                 if(index<0)return false;
             }
             else return false;
-            bool outdoors=index>=VenueModel.Chairs;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?"бревно":"скамейку";
+            bool outdoors=index>=VenueModel.Chairs;
+            // Out of doors one sits on the Event Server of 2.16 and later only (it keeps the places).
+            if(outdoors&&!NativeCabaretClient.Implements("outdoor_seats"))return false;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?"бревно":"скамейку";
             object owner=network?.CustomProperties[Keys[index]];
             if(network!=null && !(owner is int)){hint=outdoors?"Минутку…":"Preparing chairs…";return true;}
             if(owner is int held && held!=0){hint=outdoors?"Занято":"Chair occupied";return true;}
