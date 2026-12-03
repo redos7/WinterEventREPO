@@ -74,6 +74,7 @@ else:
 
 WALL_HUNG = {'notice_board', 'gilded_frame', 'wall_gauge', 'clock_face', 'pendant_lamp', 'persian_rug', 'landscape_painting', 'railway_map', 'tool_rack', 'step_ladder', 'brass_gear'}
 LEAFY = {'potted_palm'}  # collides with its pot; the fronds are air
+PICTURES = {'landscape_painting', 'gilded_frame', 'railway_map', 'notice_board', 'clock_face', 'fish_board'}
 problems = []
 def say(room, text):
     problems.append((room or '?', text))
@@ -202,6 +203,55 @@ for room, s in shells.items():
                 o = overlap(it['lo'], it['hi'], zone['min'], [zone['max'][0], max(zone['max'][1], 0.5), zone['max'][2]])
                 if o[0] > 0.05 and o[2] > 0.05 and it['lo'][1] < zone['max'][1]:
                     say(room, f"{it['asset']} stands {o[0]:.2f}x{o[2]:.2f} m inside a zone the puzzle judges at ({zone['min'][0]:.1f}, {zone['min'][2]:.1f})")
+    # pictures: nothing stands before them, nothing hangs across them, no pilaster runs through them
+    x0, x1, z0, z1 = c[0] - w / 2, c[0] + w / 2, c[2] - d / 2, c[2] + d / 2
+    board = next((b['board'] for b in layout['boards'] if b['room'] == room), None)
+    for it in here:
+        if it['asset'] not in PICTURES:
+            continue
+        lo, hi = it['lo'], it['hi']
+        gaps = {'west': lo[0] - x0, 'east': x1 - hi[0], 'south': lo[2] - z0, 'north': z1 - hi[2]}
+        wall = min(gaps, key=gaps.get)
+        along = 2 if wall in ('west', 'east') else 0          # the axis the picture is wide in
+        across = 0 if along == 2 else 2
+        area = max(0.01, (hi[along] - lo[along]) * (hi[1] - lo[1]))
+        where = f"{it['asset']} on the {wall} wall at ({(lo[0] + hi[0]) / 2:.1f}, {(lo[1] + hi[1]) / 2:.1f}, {(lo[2] + hi[2]) / 2:.1f})"
+        # the space a viewer looks through: from the picture a metre and a half into the room
+        v_lo, v_hi = list(lo), list(hi)
+        if wall in ('west', 'south'):
+            v_hi[across] = lo[across] + 1.5 + (hi[across] - lo[across])
+        else:
+            v_lo[across] = hi[across] - 1.5 - (hi[across] - lo[across])
+        for other in here:
+            if other is it or other['asset'] in ('persian_rug',):
+                continue
+            o = overlap(v_lo, v_hi, other['lo'], other['hi'])
+            if min(o) <= 0.02:
+                continue
+            hidden = o[along] * o[1] / area
+            touching = min(overlap(lo, hi, other['lo'], other['hi'])) > 0.01
+            if hidden > 0.03 or touching:
+                say(room, f"{where}: {other['asset']} {'runs into it and ' if touching else ''}hides {hidden * 100:.0f}% of it (top at {other['hi'][1]:.2f} m, picture from {lo[1]:.2f} to {hi[1]:.2f})")
+        for b_lo, b_hi in solid_boxes:
+            o = overlap(v_lo, v_hi, b_lo, b_hi)
+            if min(o) > 0.02 and o[along] * o[1] / area > 0.03:
+                say(room, f"{where}: a wall or pane of the room stands before {o[along] * o[1] / area * 100:.0f}% of it")
+        # what the room's own shell puts on that wall (Authoring/quest_blender.py): pilasters, the dado rail, the beams
+        if wall in ('west', 'east') and '--pilasters' in sys.argv:
+            # (The builder leaves out a pilaster where a picture hangs since 2.16; --pilasters shows which those are.)
+            n = max(1, round(d / 2.8))
+            for i in range(1, n):
+                pz = z0 + d * i / n
+                if lo[2] - 0.09 < pz < hi[2] + 0.09:
+                    say(room, f"{where}: a pilaster of the wall would run through it at z {pz:.2f} (the picture spans {lo[2]:.2f} to {hi[2]:.2f})")
+        if min(lo[0] - x0, x1 - hi[0]) < 0.16 and min(lo[2] - z0, z1 - hi[2]) < 0.16:
+            say(room, f"{where}: it runs into the corner pilaster")
+        if hi[1] > h - 0.22:
+            say(room, f"{where}: its top ({hi[1]:.2f} m) is among the ceiling beams ({h - 0.22:.2f} m)")
+        if board and it['asset'] != 'notice_board':
+            bx, by, bz, _ = board
+            if abs((lo[along] + hi[along]) / 2 - (bz if along == 2 else bx)) < (hi[along] - lo[along]) / 2 + 1.15 and abs((lo[across] + hi[across]) / 2 - (bx if along == 2 else bz)) < 0.6 and lo[1] < by + 0.65 and hi[1] > by - 0.65:
+                say(room, f"{where}: the room's own board (at {bx:.1f}, {by:.1f}, {bz:.1f}) is drawn across it")
     lamps = [l for l in layout['lights'] if l['room'] == room]
     report.append((room, w * d, len(here), len([i for i in here if i['asset'] not in WALL_HUNG]), footprint / (w * d) * 100, len(lamps), len({i['asset'] for i in here})))
 

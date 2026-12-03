@@ -21,7 +21,7 @@ namespace StarlightCabaret
             this.label = label;
         }
 
-        static string LobbyName()
+        internal static string LobbyName()
         {
             var room = CabaretNetwork.Room;
             if (room == null || !CabaretNetwork.Online) return string.Empty;

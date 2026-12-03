@@ -122,7 +122,7 @@ namespace StarlightCabaret
         void Begin(CabaretJoinButton button)
         {
             if (requested || !button.Control.IsInteractable() || !SemiFunc.IsMainMenu() || !enabledSetting.Value) return;
-            if(portSetting.Value<1||portSetting.Value>65533||string.IsNullOrWhiteSpace(hostSetting.Value)){status="Invalid native endpoint";return;}
+            if(portSetting.Value<1||portSetting.Value>65533||string.IsNullOrWhiteSpace(hostSetting.Value)){status="Неверный адрес сервера";return;}
             var menu=Object.FindFirstObjectByType<MenuPageMain>();if(menu){foreach(var b in menu.GetComponentsInChildren<Button>(false))if(b.interactable){blockedButtons.Add(b);b.interactable=false;}foreach(var e in menu.GetComponentsInChildren<MenuSelectableElement>(false))if(e.interactable){blockedOptions.Add(e);e.interactable=false;}}
             button.PlayChime();
             checkingButton = button;
@@ -140,7 +140,7 @@ namespace StarlightCabaret
             var app=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
             app.Server=hostSetting.Value;app.Port=portSetting.Value;app.UseNameServer=true;app.FixedRegion="europe";app.Protocol=ConnectionProtocol.Udp;app.AuthMode=AuthModeOption.Auth;app.EnableProtocolFallback=false;app.ProxyServer=null;
             app.AppVersion=DataDirector.instance.PhotonVersionGet()+".native1";
-            status="Connecting to native server…";
+            status="Подключение к серверу…";
             if(!client.ConnectUsingSettings(app))Fail("Could not start native connection");
         }
         void Update()
@@ -246,7 +246,7 @@ namespace StarlightCabaret
                         guest=NativeGuestView.Create(PlayerAvatar.instance.playerAvatarVisuals.gameObject);guests[actor]=guest;
                     }
                     bool fallen=(bool?)player["tumbling"]==true;
-                    guest.Set(fallen?pos+Vector3.down*.30f:pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null,fallen,player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true);
+                    guest.Set(fallen?pos+Vector3.down*.30f:pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null,fallen,player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true);guest.Hold(player["grab"]!=null&&player["grab"].Type!=JTokenType.Null);
                     guest.Costume((int?)player["costume"]??0);
                     guest.Expression(player["expressions"] as JArray);
                     guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
@@ -309,7 +309,7 @@ namespace StarlightCabaret
                 Instance.SendProperty(key,pair.Value,values[key]);return true;
             }
             if(values.Count==1)foreach(var pair in values)if(pair.Key is string key&&key=="StarlightCabaret.loop.direction"){Instance.SendProperty(key,null,pair.Value);return true;}
-            Instance.status="Unsupported native action";return false;
+            Instance.status="Сервер не знает такого действия";return false;
         }
         void SendProperty(string key,object expected,object value)=>Send(new JObject{{"op","action"},{"value",new JObject{{"action","property"},{"key",key},{"expected",expected==null?JValue.CreateNull():JToken.FromObject(expected)},{"value",JToken.FromObject(value)}}}});
         void ApplyProperties()
@@ -334,7 +334,7 @@ namespace StarlightCabaret
             GameManager.instance.SetConnectRandom(false);GameManager.instance.SetGameMode(0);GameManager.instance.localTest=true;
             RunManager.instance.ResetProgress();StatsManager.instance.SaveFileCreate("NATIVE_VIEW",true);
             CabaretLevel.Register(RunManager.instance);RunManager.instance.levelCurrent=RunManager.instance.levels.First(l=>l&&l.name=="Level - Starlight Cabaret");
-            viewing=true;status="Loading native Cabaret view…";SceneManager.LoadSceneAsync("Reload");
+            viewing=true;status="Загрузка мира…";SceneManager.LoadSceneAsync("Reload");
         }
         internal static bool LeaveRequested(){if(!Instance||!Instance.requested)return false;Instance.StartCoroutine(Instance.Leave(null));return true;}
         void Fail(string error){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error));}
@@ -354,12 +354,12 @@ namespace StarlightCabaret
         }
         void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
         void OnGUI(){if(!requested||!enabledSetting.Value)return;
-            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Event Server • choose a room");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){GUI.enabled=room.IsOpen&&room.PlayerCount<30;if(GUILayout.Button(room.Name+"   "+room.PlayerCount+"/30",GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("No open native rooms. The administrator controls admissions.");GUILayout.EndScrollView();if(GUILayout.Button("Back",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
-            GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"EVENT SERVER • "+(Active?client.CurrentRoom.PlayerCount+"/30 humans • ":"")+status);
+            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Сервер событий • выберите комнату");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("Открытых комнат нет. Вход открывает администратор.");GUILayout.EndScrollView();if(GUILayout.Button("Назад",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
+            GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"СЕРВЕР СОБЫТИЙ • "+(Active?client.CurrentRoom.PlayerCount+"/"+((int?)state?["capacity"]??60)+" игроков • ":"")+status);
         }
         public void OnConnected(){}
-        public void OnConnectedToMaster(){status="Loading native room list…";choosing=true;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");}
-        void JoinNativeRoom(string name){choosing=false;deadline=Time.unscaledTime+20;status="Joining native room…";if(!client.OpJoinRoom(new EnterRoomParams{RoomName=name,PlayerProperties=new Props{{(byte)255,client.NickName}}}))Fail("Could not request native room");}
+        public void OnConnectedToMaster(){status="Загрузка списка комнат…";choosing=true;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");}
+        void JoinNativeRoom(string name){choosing=false;deadline=Time.unscaledTime+20;status="Вход в комнату…";if(!client.OpJoinRoom(new EnterRoomParams{RoomName=name,PlayerProperties=new Props{{(byte)255,client.NickName}}}))Fail("Could not request native room");}
         public void OnJoinedLobby(){}
         public void OnLeftLobby(){}
         public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> stats){}
@@ -438,7 +438,7 @@ namespace StarlightCabaret
                 if(active&&tick<lastFullTick)return;lastFullTick=tick;
                 if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})if(current[field]!=null)player[field]=current[field].DeepClone();}
                 if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
-                if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Starlight Cabaret • server authority";
+                if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Звёздное кабаре • миром управляет сервер";
                 if(!active){active=true;if(predictionSupported){var own=next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);}StartCoroutine(Boot(generation));}
             }
             catch(Exception e){Fail(e.Message);}
@@ -535,6 +535,12 @@ namespace StarlightCabaret
             var visual=Object.Instantiate(template,root.transform,false);
             var talk=visual.GetComponent<PlayerAvatarTalkAnimation>();var mouth=talk&&talk.objectToRotate?talk.objectToRotate.transform:null;float angle=talk?talk.rotationMaxAngle:45;
             var face=NativeGuestExpression.Capture(visual.GetComponent<PlayerExpression>());
+            // The stock avatar's arms are posed by two of its scripts, which go with the rest below. Left as the copy
+            // found them, the left arm stays out in front holding a flashlight that is not there: both arms are put at
+            // the stock rest, and the right one is raised as the stock one is while its owner holds something.
+            var leftScript=visual.GetComponentInChildren<PlayerAvatarLeftArm>(true);var rightScript=visual.GetComponentInChildren<PlayerAvatarRightArm>(true);
+            Transform leftArm=leftScript?leftScript.leftArmTransform:null,rightArm=rightScript?rightScript.rightArmTransform:null,rightParent=rightScript?rightScript.rightArmParentTransform:null;
+            Vector3 leftRest=leftScript?leftScript.basePose:Vector3.zero,rightRest=rightScript?rightScript.basePose:Vector3.zero,rightHold=rightScript?rightScript.grabberPose:Vector3.zero;
             foreach(var m in visual.GetComponentsInChildren<MonoBehaviour>(true))Object.DestroyImmediate(m);
             foreach(var j in visual.GetComponentsInChildren<Joint>(true))Object.DestroyImmediate(j);
             foreach(var c in visual.GetComponentsInChildren<Collider>(true))Object.DestroyImmediate(c);
@@ -542,9 +548,15 @@ namespace StarlightCabaret
             foreach(var r in visual.GetComponentsInChildren<Renderer>(true)){r.enabled=true;r.forceRenderingOff=false;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;r.gameObject.layer=0;}
             foreach(var t in visual.GetComponentsInChildren<Transform>(true))if(t.name.StartsWith("Christmas wardrobe • ")){t.gameObject.SetActive(false);Object.Destroy(t.gameObject);}
             var view=root.AddComponent<NativeGuestView>();view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
+            if(leftArm)leftArm.localEulerAngles=leftRest;if(rightParent)rightParent.localRotation=Quaternion.identity;
+            if(rightArm){rightArm.localEulerAngles=rightRest;view.rightArm=rightArm;view.armRest=Quaternion.Euler(rightRest);view.armHold=Quaternion.Euler(rightHold);}
+            view.ArmsAtRest=leftArm&&rightArm;
             visual.SetActive(true);root.SetActive(true);return view;
         }
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
+        Transform rightArm;Quaternion armRest,armHold;float holding;bool holds;
+        internal bool ArmsAtRest{get;private set;}
+        internal void Hold(bool something){holds=something;}
         internal void Costume(int selected){selected=ChristmasWardrobe.GuestPreset(selected);if(selected==preset&&(selected==0||outfit.Length>0||Time.unscaledTime<outfitRetry))return;outfitRetry=Time.unscaledTime+1;foreach(var part in outfit)if(part){part.SetActive(false);Object.Destroy(part);}outfit=Array.Empty<GameObject>();preset=selected;if(selected>0)outfit=CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected,rig)??Array.Empty<GameObject>();}
         bool wasFallen,wasAir,wasSliding;float roll;Vector3 rollAxis=Vector3.right;
         internal void Set(Vector3 pos,float yaw,Vector3 velocity,string name,bool seated,bool fallen=false,bool carried=false)
@@ -572,7 +584,7 @@ namespace StarlightCabaret
             wasFallen=fallen;
             if(Vector3.Distance(transform.position,target)>2)transform.SetPositionAndRotation(target,rotation);
         }
-        void LateUpdate(){expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
+        void LateUpdate(){if(rightArm){holding=Mathf.MoveTowards(holding,holds?1:0,Time.unscaledDeltaTime*4f);rightArm.localRotation=Quaternion.Slerp(armRest,armHold,Mathf.SmoothStep(0,1,holding));}expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
     }
     [HarmonyPatch]
     internal static class NativeGameHooks

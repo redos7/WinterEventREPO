@@ -146,7 +146,7 @@ namespace StarlightCabaret
         void Request(int direction)
         {
             var room=Current;
-            order=direction==TourViaFrost?"Frostline circuit via Frost Halt":direction<0?"Departing for Frost Halt":direction>0?"Departing for Cabaret":"Brake applied";
+            order=direction==TourViaFrost?"Круг по Морозной линии через полустанок":direction<0?"Отправление на Морозный полустанок":direction>0?"Отправление к кабаре":"Тормоз включён";
             showOrderUntil=Time.unscaledTime+1.4f;
             if(room==null)soloDirection=direction;
             else room.SetCustomProperties(new Props{{Command,direction}});
@@ -288,7 +288,7 @@ namespace StarlightCabaret
                 int owner=room==null?actor:room.CustomProperties[Slot(berth)] as int? ?? 0;
                 if(!riding)
                 {
-                    hint="Boarding the carriage…";
+                    hint="Посадка в вагон…";
                     if((owner!=0 && owner!=actor)||Mathf.Abs(Speed)>.12f||Time.unscaledTime>claimUntil||
                        Mathf.Abs(offsetInCoach.z)>2.9f || Mathf.Abs(offsetInCoach.x)>2.8f){Release();return true;}
                     if(owner!=actor)return true;
@@ -311,8 +311,8 @@ namespace StarlightCabaret
                 }
                 bool moving=Mathf.Abs(Speed)>.10f;
                 int departure=Departure;
-                string action=moving?"Apply brake":departure<0?"Take the Frostline circuit":"Depart for Cabaret";
-                hint=key+"   "+action+"     •     Hold "+key+" or Q to step off";
+                string action=moving?"Затормозить":departure<0?"Поехать по Морозной линии":"Отправиться к кабаре";
+                hint=key+"   "+action+"     •     Держать "+key+" или Q — сойти";
                 if(!input)pendingThrottle=false;
                 if(pressed)
                 {
@@ -331,7 +331,7 @@ namespace StarlightCabaret
                 if(dismount)
                 {
                     pendingThrottle=false;Request(0);
-                    if(moving){hint="Braking   •   Q to step off when stopped";return true;}
+                    if(moving){hint="Тормозим   •   Q — сойти после остановки";return true;}
                     if(NativeCabaretClient.Active){Change(room,Slot(berth),actor,0);return true;}
                     float berthZ=Berths[berth%4].z;
                     foreach(float offset in new[]{0f,.82f,-.82f,1.60f,-1.60f})
@@ -340,7 +340,7 @@ namespace StarlightCabaret
                         if(!ClearAisle(pc,floor))continue;
                         Release();travel(floor+Vector3.up*(footHeight+.025f),Quaternion.LookRotation(frame*Vector3.left));return true;
                     }
-                    hint="The platform is occupied";
+                    hint="На перроне нет места";
                 }
                 return true;
             }
@@ -351,7 +351,7 @@ namespace StarlightCabaret
                 var stop=track.At(station-Wheelbase);
                 if(Mathf.Abs(local.x-(stop.x-3.23f))>1.1f || Mathf.Abs(local.z-stop.z)>1.2f || Mathf.Abs(local.y-stop.y)>3f)continue;
                 bool docked=Mathf.Abs(track.Delta(progress,station))<.38f && Mathf.Abs(Speed)<.10f;
-                hint=key+(docked?"   Ring departure bell":"   Call the Noël Express");
+                hint=key+(docked?"   Дать звонок к отправлению":"   Вызвать Ноэль-экспресс");
                 if(pressed)
                 {
                     buttonTimes[end>0?0:1]=Time.unscaledTime;
@@ -364,7 +364,7 @@ namespace StarlightCabaret
             if(Vector3.Distance(pc.rb.position,lever)<1.55f)
             {
                 bool moving=Mathf.Abs(Speed)>.10f;
-                hint=key+(moving?"   Pull the brake":"   Throw the locomotive reverser");
+                hint=key+(moving?"   Дёрнуть тормоз":"   Перевести реверс паровоза");
                 if(pressed){if(moving)Request(0);else DepartFor(Departure);}
                 return true;
             }
@@ -377,7 +377,7 @@ namespace StarlightCabaret
                     float d=(offsetInCoach-Berths[i]).sqrMagnitude;
                     if(d<distance){best=i;distance=d;}
                 }
-                hint=best<0?"Carriage full or preparing":key+"   Board the Noël Express";
+                hint=best<0?"Вагон полон или готовится":key+"   Сесть в Ноэль-экспресс";
                 if(pressed && best>=0)
                 {
                     actor=room==null?1:CabaretNetwork.Actor;
