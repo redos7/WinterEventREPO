@@ -394,7 +394,7 @@ impl Room {
         for index in 0..self.props.len() {
             let prop = &self.props[index];
             let body = &mut self.physics.bodies[prop.body];
-            if body.is_sleeping() {
+            if body.is_sleeping() || body.is_fixed() {
                 continue;
             }
             let pos = body.translation();
@@ -493,7 +493,8 @@ impl Room {
                     round(pos.x, 1e3), round(pos.y, 1e3), round(pos.z, 1e3),
                     round(rot.x, 1e4), round(rot.y, 1e4), round(rot.z, 1e4), round(rot.w, 1e4),
                     first,
-                    body.is_sleeping() as u32 | count << 1
+                    // (The stall's stock is fixed where it is kept: at rest, as far as anybody is concerned.)
+                    (body.is_sleeping() || body.is_fixed()) as u32 | count << 1
                 ])
             })
             .collect()

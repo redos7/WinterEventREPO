@@ -13,6 +13,7 @@ namespace StarlightCabaret
         const int Columns = 3, Kinds = 6;
         const float CardWidth = 150f, CardHeight = 118f, Gap = 6f, GridTop = 100f, Picture = 66f;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage, MenuPage> Under = HarmonyLib.AccessTools.FieldRefAccess<MenuPage, MenuPage>("pageUnderThisPage");
+        static readonly HarmonyLib.AccessTools.FieldRef<MenuManager, MenuPage> Current = HarmonyLib.AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
         static CabaretStallMenu shown;
         readonly MenuButton[] cards = new MenuButton[Kinds];
         readonly TextMeshProUGUI[] notes = new TextMeshProUGUI[Kinds];
@@ -24,7 +25,7 @@ namespace StarlightCabaret
             if (shown || !MenuManager.instance) return;
             // A pop-up stands on a page; in the middle of the game there is none, so the pause page is put under it
             // (unseen), and leaving the stall leaves both.
-            if (!MenuManager.instance.currentMenuPage) MenuManager.instance.PageOpen(MenuPageIndex.Escape);
+            if (!Current(MenuManager.instance)) MenuManager.instance.PageOpen(MenuPageIndex.Escape);
             MenuManager.instance.PagePopUp("Лавка", Color.white, "", "Назад", false);
             var popup = MenuPagePopUp.instance;
             var menu = popup.gameObject.AddComponent<CabaretStallMenu>();
