@@ -386,11 +386,16 @@ boughs and play their programmes as before.
 
 **The sky.** Some two thousand stars instead of a few hundred, with the winter constellations where
 they stand on a northern midnight (Orion, the Plough, Cassiopeia, the Pleiades, Sirius, the Pole
-Star), each twinkling on its own and more near the horizon; the Milky Way with its dark rift; a moon
-of a more believable size with a glow and seas; an aurora of irregular rays that runs from green to
+Star), each twinkling on its own and more near the horizon; the Milky Way with its dark rift; a large
+bright full moon with the real Moon's face; an aurora of irregular rays that runs from green to
 violet, keeps to the northern half of the sky and flares when a room is solved, a thing is found and
 at midnight; thin clouds; a far range of snowy mountains with a hamlet's lights instead of grey
 haze; and now and then a falling star.
+
+**Moonlight.** The moon lights the night: a cold key light from where it hangs, with shadows. Firs
+and lamp posts are drawn long across the snow, the ribs of the glass vault lie on the hall's floor,
+and pale shafts stand in the air under the vault. The game's shadow distance is widened while you are
+in the venue and put back when you leave; if you have shadows switched off, they stay off.
 
 **Sixty players.** A room takes sixty (the Event Server must run the matching backend). Positions
 arrive packed and state as small patches, so a full room costs each player about a quarter of a
@@ -403,3 +408,7 @@ stage speakers.
 On an older backend this client plays as 2.13 did. A 2.13 client still plays on the new backend
 while the room is small enough for the old protocol (about thirty-five players) and is told to
 update beyond that.
+
+
+The Moon's surface is NASA's Lunar Reconnaissance Orbiter colour map (Scientific Visualization
+Studio, CGI Moon Kit; public domain).

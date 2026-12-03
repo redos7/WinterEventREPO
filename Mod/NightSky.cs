@@ -157,27 +157,22 @@ namespace StarlightCabaret
             if (!surface && old.sharedMaterial.HasProperty("_BaseMap")) surface = old.sharedMaterial.GetTexture("_BaseMap");
             if (!surface) return;
             var dir = VenueSky.MoonDirection.normalized; var right = Vector3.Cross(Vector3.up, dir).normalized; var up = Vector3.Cross(dir, right);
-            Mesh Card(string name, float far, float half)
+            // A plate that faces the middle of the sky, at its own place, so that it can be turned about the line of sight.
+            Transform Plate(string name, float far, float half, Material paint)
             {
-                var m = new Mesh { name = name }; owned.Add(m); var c = dir * far;
-                m.vertices = new[] { c - right * half - up * half, c + right * half - up * half, c + right * half + up * half, c - right * half + up * half };
+                var m = new Mesh { name = name }; owned.Add(m);
+                m.vertices = new[] { new Vector3(-half, -half, 0), new Vector3(half, -half, 0), new Vector3(half, half, 0), new Vector3(-half, half, 0) };
                 m.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) }; m.triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 };
-                m.bounds = new Bounds(Vector3.zero, Vector3.one * 4000); return m;
+                m.bounds = new Bounds(Vector3.zero, Vector3.one * 4000);
+                var plate = Layer(dome, name, m, paint).transform; plate.localPosition = dir * far; plate.localRotation = Quaternion.LookRotation(dir, up);
+                return plate;
             }
-            // The glow in the air round it: tight and bright by the limb, wide and thin beyond.
-            var glow = new Texture2D(128, 128, TextureFormat.RGBA32, true) { name = "Moon glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(glow);
-            var px = new Color32[128 * 128];
-            for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++)
-            {
-                float d = Mathf.Sqrt((x - 63.5f) * (x - 63.5f) + (y - 63.5f) * (y - 63.5f)) / 63.5f;
-                px[y * 128 + x] = new Color(1, 1, 1, Mathf.Clamp01(.62f * Mathf.Exp(-d / .11f) + .20f * Mathf.Exp(-d / .34f)) * Mathf.Clamp01((1 - d) * 5));
-            }
-            glow.SetPixels32(px); glow.Apply(true, true);
-            var halo = new Material(shader) { name = "Moon glow", mainTexture = glow, color = new Color(.74f, .83f, 1f, 1f), renderQueue = 1001 }; owned.Add(halo);
-            Layer(dome, "Night sky moon glow", Card("Moon glow", 127, 127 * Mathf.Tan(24 * Mathf.Deg2Rad)), halo);
-            // Seven and a half degrees across: still a storybook moon, somewhat smaller than the map's.
-            var face = new Material(shader) { name = "Moon", mainTexture = surface, color = new Color(1f, .985f, .95f, 1f), renderQueue = 1005 }; owned.Add(face);   // over the aurora and the clouds: the moon outshines both
-            Layer(dome, "Night sky moon", Card("Moon", 125, 125 * Mathf.Tan(3.7f * Mathf.Deg2Rad)), face);
+            // Not the Moon of an almanac but of a winter's tale: large, full and bright, with the real Moon's face
+            // (NASA's LRO map, see Authoring/sky_art.py), and nothing else. Rays, a phase and haloes round it
+            // were all tried and all read as tricks: the disc alone is what looks like the Moon.
+            const float Size = 5f, Far = 125f; float half = Far * Mathf.Tan(Size * Mathf.Deg2Rad);
+            var face = new Material(shader) { name = "Moon", mainTexture = surface, color = new Color(1f, .99f, .96f, 1f), renderQueue = 1005 }; owned.Add(face);   // over the aurora and the clouds: the moon outshines both
+            Plate("Night sky moon", Far, half, face);
             var none = new Mesh { name = "No moon" }; owned.Add(none); filter.sharedMesh = none; MoonShown = true;
         }
 

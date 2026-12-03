@@ -403,22 +403,23 @@ namespace StarlightCabaret
             if(tick>serverTick){received=Time.unscaledTime;serverTick=tick;}
             ApplyProperties();
         }
-        // Event 185 "NC03": the NC02 header, then 14 bytes a player (see the adapter): actor u16, position in
-        // centimetres from the map origin, velocity in quarter metres a second, yaw in 256ths of a turn, seat, flags.
+        // Event 185 "NC03": the NC02 header, then 15 bytes a player (see the adapter): actor u16, position in
+        // centimetres from the map origin, velocity in quarter metres a second, yaw in 65536ths of a turn (the
+        // operator's picture on the stage screen pans by it), seat, flags.
         void ApplyCompactMotion(byte[] frame)
         {
             ulong packetEpoch=BitConverter.ToUInt64(frame,4),tick=BitConverter.ToUInt64(frame,12);int count=frame[36];
-            if(packetEpoch!=epoch||tick<serverTick||count>80||frame.Length!=37+count*14||!(state?["map"]?["origin"] is JArray mo)||!(state["players"] is JArray players))return;
+            if(packetEpoch!=epoch||tick<serverTick||count>76||frame.Length!=37+count*15||!(state?["map"]?["origin"] is JArray mo)||!(state["players"] is JArray players))return;
             var origin=V(mo);
-            for(int i=0,offset=37;i<count;i++,offset+=14)
+            for(int i=0,offset=37;i<count;i++,offset+=15)
             {
                 int actor=BitConverter.ToUInt16(frame,offset);if(actor<=0)continue;
                 JObject player=null;foreach(var p in players)if((int)p["actor"]==actor){player=p as JObject;break;}
                 if(player==null)continue;
                 Put(player,"position",origin.x+BitConverter.ToInt16(frame,offset+2)*.01f,origin.y+BitConverter.ToInt16(frame,offset+4)*.01f,origin.z+BitConverter.ToInt16(frame,offset+6)*.01f);
                 Put(player,"velocity",(sbyte)frame[offset+8]*.25f,(sbyte)frame[offset+9]*.25f,(sbyte)frame[offset+10]*.25f);
-                player["yaw"]=frame[offset+11]*(360f/256f);
-                int seat=frame[offset+12];player["seat"]=seat==255?JValue.CreateNull():new JValue(seat);player["crouched"]=(frame[offset+13]&1)!=0;
+                player["yaw"]=BitConverter.ToUInt16(frame,offset+11)*(360f/65536f);
+                int seat=frame[offset+13];player["seat"]=seat==255?JValue.CreateNull():new JValue(seat);player["crouched"]=(frame[offset+14]&1)!=0;
             }
             client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
             if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
