@@ -1,0 +1,222 @@
+"""Geometry lint of the quest wing as exported: python3 Authoring/quest_lint.py
+
+Reads Map/QuestWing*.glb (what the client draws), Authoring/quest/layout.json
+and Server/data/quest.json (what the server collides and judges) and reports
+models that stick through walls, float, run into each other, cover a board, a
+button or a spawn point, are drawn where nothing collides (or the reverse),
+and how full each room is.
+"""
+import json, math, pathlib, struct, sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+layout = json.loads((ROOT / 'Authoring/quest/layout.json').read_text())
+quest = json.loads((ROOT / 'Server/data/quest.json').read_text())
+shells = {s['room']: s for s in layout['shells']}
+
+
+def rotate(q, v):
+    x, y, z, w = q
+    ux, uy, uz = y * v[2] - z * v[1], z * v[0] - x * v[2], x * v[1] - y * v[0]
+    uux, uuy, uuz = y * uz - z * uy, z * ux - x * uz, x * uy - y * ux
+    return [v[0] + 2 * (w * ux + uux), v[1] + 2 * (w * uy + uuy), v[2] + 2 * (w * uz + uuz)]
+
+
+def nodes(path):
+    f = path.open('rb'); f.read(12); n = struct.unpack('<I', f.read(4))[0]; f.read(4)
+    d = json.loads(f.read(n))
+    for node in d['nodes']:
+        if 'mesh' not in node:
+            continue
+        mesh = d['meshes'][node['mesh']]
+        lo = [math.inf] * 3; hi = [-math.inf] * 3
+        for prim in mesh['primitives']:
+            a = d['accessors'][prim['attributes']['POSITION']]
+            t, r, s = node.get('translation', [0, 0, 0]), node.get('rotation', [0, 0, 0, 1]), node.get('scale', [1, 1, 1])
+            for cx in (a['min'][0], a['max'][0]):
+                for cy in (a['min'][1], a['max'][1]):
+                    for cz in (a['min'][2], a['max'][2]):
+                        p = rotate(r, [cx * s[0], cy * s[1], cz * s[2]])
+                        p = [p[0] + t[0], p[1] + t[1], -(p[2] + t[2])]  # the game mirrors z
+                        lo = [min(lo[i], p[i]) for i in range(3)]; hi = [max(hi[i], p[i]) for i in range(3)]
+        yield node.get('name', ''), mesh['name'], lo, hi, node.get('scale', [1, 1, 1])
+
+
+def room_of(lo, hi):
+    c = [(lo[i] + hi[i]) / 2 for i in range(3)]
+    for name, s in shells.items():
+        if abs(c[0] - s['center'][0]) <= s['size'][0] / 2 + 0.5 and abs(c[2] - s['center'][2]) <= s['size'][2] / 2 + 0.5:
+            return name
+    return None
+
+
+items = []
+if '--layout' in sys.argv:
+    # Before any baking: the same checks on what quest_wing.py has just laid out.
+    sizes = json.loads((ROOT / 'Authoring/quest/assets.json').read_text())
+    for d in layout['dressing']:
+        m = sizes[d['asset']]
+        k = d['height'] / m['height'] if d.get('height') else d['width'] / max(m['width'], m['depth'])
+        w, h, depth = m['width'] * k, m['height'] * k, m['depth'] * k
+        turn = round(abs(d['yaw'])) % 180
+        if turn == 90:
+            w, depth = depth, w
+        elif turn:
+            w = depth = (w * w + depth * depth) ** 0.5 * 0.8
+        x, y, z = d['position']
+        if d.get('hang'):
+            y -= h
+        items.append(dict(asset=d['asset'], lo=[x - w / 2, y, z - depth / 2], hi=[x + w / 2, y + h, z + depth / 2], scale=[k] * 3, room=d['room'], file='layout'))
+else:
+    for path in sorted((ROOT / 'Map').glob('QuestWing*.glb')):
+        for name, mesh, lo, hi, scale in nodes(path):
+            if mesh.startswith('Asset.'):
+                items.append(dict(asset=mesh[6:], lo=lo, hi=hi, scale=scale, room=room_of(lo, hi), file=path.name))
+
+WALL_HUNG = {'notice_board', 'gilded_frame', 'wall_gauge', 'clock_face', 'pendant_lamp', 'persian_rug', 'landscape_painting', 'railway_map', 'tool_rack', 'step_ladder', 'brass_gear'}
+LEAFY = {'potted_palm'}  # collides with its pot; the fronds are air
+problems = []
+def say(room, text):
+    problems.append((room or '?', text))
+
+by_room = {}
+for it in items:
+    by_room.setdefault(it['room'], []).append(it)
+
+colliders = quest['colliders']
+PROP_BASE = min((i for r in quest['rooms'] for i in r.get('props', [])), default=0)
+def collider_boxes(room):
+    s = shells[room]
+    out = []
+    for c in colliders:
+        if abs(c['center'][0] - s['center'][0]) < s['size'][0] / 2 - 0.05 and abs(c['center'][2] - s['center'][2]) < s['size'][2] / 2 - 0.05 and 0 < c['center'][1] < s['size'][1]:
+            w, h, d = c['size']
+            if round(abs(c.get('yaw', 0))) % 180 == 90:
+                w, d = d, w
+            out.append(([c['center'][0] - w / 2, c['center'][1] - h / 2, c['center'][2] - d / 2], [c['center'][0] + w / 2, c['center'][1] + h / 2, c['center'][2] + d / 2]))
+    return out
+
+def overlap(a_lo, a_hi, b_lo, b_hi):
+    return [min(a_hi[i], b_hi[i]) - max(a_lo[i], b_lo[i]) for i in range(3)]
+
+report = []
+for room, s in shells.items():
+    here = by_room.get(room, [])
+    c, (w, h, d) = s['center'], s['size']
+    solids = [x for x in layout['solids'] if x['room'] == room]
+    solid_boxes = [([x['center'][i] - x['size'][i] / 2 for i in range(3)], [x['center'][i] + x['size'][i] / 2 for i in range(3)]) for x in solids]
+    boxes = collider_boxes(room)
+    footprint = 0.0
+    for it in here:
+        lo, hi, a = it['lo'], it['hi'], it['asset']
+        size = [hi[i] - lo[i] for i in range(3)]
+        # through a wall, the floor or the ceiling
+        out = max(c[0] - w / 2 - lo[0], hi[0] - (c[0] + w / 2), c[2] - d / 2 - lo[2], hi[2] - (c[2] + d / 2))
+        if out > (0.45 if a in LEAFY else 0.04):
+            say(room, f'{a} goes {out:.2f} m through a wall')
+        if lo[1] < -0.04 and a != 'persian_rug':
+            say(room, f'{a} sinks {-lo[1]:.2f} m into the floor')
+        if hi[1] > h + 0.04:
+            say(room, f'{a} goes {hi[1] - h:.2f} m through the ceiling')
+        # floating: not on the floor, not on a wall, not hanging, not resting on anything
+        if a not in WALL_HUNG and lo[1] > 0.06:
+            rests = False
+            for b_lo, b_hi in solid_boxes + [(o['lo'], o['hi']) for o in here if o is not it]:
+                o = overlap(lo, hi, b_lo, b_hi)
+                if o[0] > 0.02 and o[2] > 0.02 and abs(lo[1] - b_hi[1]) < 0.08:
+                    rests = True
+            if not rests:
+                say(room, f'{a} floats {lo[1]:.2f} m above the floor with nothing under it at ({lo[0]:.1f}, {lo[2]:.1f})')
+        if a in WALL_HUNG and a not in ('pendant_lamp', 'persian_rug'):
+            gap = min(lo[0] - (c[0] - w / 2), (c[0] + w / 2) - hi[0], lo[2] - (c[2] - d / 2), (c[2] + d / 2) - hi[2])
+            if gap > 0.12:
+                say(room, f'{a} hangs {gap:.2f} m off any wall')
+        if a not in WALL_HUNG:
+            footprint += size[0] * size[2]
+            # drawn where nothing collides
+            if size[1] > 0.5 and size[0] * size[2] > 0.15 and a not in LEAFY:
+                covered = 0.0
+                for b_lo, b_hi in boxes:
+                    o = overlap(lo, hi, b_lo, b_hi)
+                    if o[0] > 0 and o[2] > 0 and o[1] > 0:
+                        covered = max(covered, o[0] * o[2] / (size[0] * size[2]))
+                if covered < 0.35:
+                    say(room, f'{a} at ({(lo[0] + hi[0]) / 2:.1f}, {(lo[2] + hi[2]) / 2:.1f}) is {size[0]:.1f}x{size[1]:.1f}x{size[2]:.1f} m but only {covered * 100:.0f}% of it collides (players walk through it)')
+    # models run into each other
+    for i, a in enumerate(here):
+        for b in here[i + 1:]:
+            if a['asset'] in WALL_HUNG or b['asset'] in WALL_HUNG:
+                continue
+            o = overlap(a['lo'], a['hi'], b['lo'], b['hi'])
+            if min(o) > 0.12:
+                small = min((a['hi'][0] - a['lo'][0]) * (a['hi'][2] - a['lo'][2]), (b['hi'][0] - b['lo'][0]) * (b['hi'][2] - b['lo'][2]))
+                if o[0] * o[2] > 0.25 * small:
+                    say(room, f"{a['asset']} and {b['asset']} run into each other ({o[0]:.2f}x{o[1]:.2f}x{o[2]:.2f} m shared) at ({max(a['lo'][0], b['lo'][0]):.1f}, {max(a['lo'][2], b['lo'][2]):.1f})")
+    # spawn points, buttons and the board must be clear
+    q = next((r for r in quest['rooms'] if r['id'] == room), None)
+    if q:
+        for sp in q['spawns']:
+            for it in here:
+                if it['asset'] in WALL_HUNG:
+                    continue
+                if it['lo'][0] - 0.3 < sp[0] < it['hi'][0] + 0.3 and it['lo'][2] - 0.3 < sp[2] < it['hi'][2] + 0.3 and it['lo'][1] < sp[1] + 0.85 and it['hi'][1] > sp[1] - 0.85:
+                    say(room, f"a team member is set down inside {it['asset']} at ({sp[0]:.1f}, {sp[2]:.1f})")
+        bx, by, bz, yaw = q['board']
+        nx, nz = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
+        for it in here:
+            if it['asset'] in ('notice_board', 'pendant_lamp', 'persian_rug'):
+                continue
+            # anything within 1.2 m in front of the board that stands higher than its lower edge hides it
+            cx, cz = (it['lo'][0] + it['hi'][0]) / 2, (it['lo'][2] + it['hi'][2]) / 2
+            ahead = (cx - bx) * nx + (cz - bz) * nz
+            side = abs((cx - bx) * nz - (cz - bz) * nx) - max(it['hi'][0] - it['lo'][0], it['hi'][2] - it['lo'][2]) / 2
+            if 0 < ahead < 1.2 and side < 0.9 and it['hi'][1] > by - 0.45:
+                say(room, f"{it['asset']} stands in front of the board ({ahead:.1f} m ahead, top at {it['hi'][1]:.1f} m)")
+    if q:
+        props = json.loads((ROOT / 'Server/data/quest_props.json').read_text())
+        for index in q.get('props', []):
+            pr = props[index - PROP_BASE]
+            px, py, pz = pr['position']
+            r = max(pr['shape'].get('size', [0.4, 0.4, 0.4])[0], pr['shape'].get('size', [0.4, 0.4, 0.4])[2]) / 2 if pr['shape']['type'] == 'box' else pr['shape'].get('radius', 0.2)
+            for it in here:
+                if it['asset'] in WALL_HUNG | LEAFY:
+                    continue
+                if it['lo'][0] - r < px < it['hi'][0] + r and it['lo'][2] - r < pz < it['hi'][2] + r and it['lo'][1] < py + 0.3 and it['hi'][1] > py - 0.3:
+                    say(room, f"{pr['kind']} starts inside {it['asset']} at ({px:.1f}, {pz:.1f})")
+        points = []
+        pz_ = q['puzzle']
+        for key in ('buttons', 'valves', 'drawers', 'mirrors', 'bells', 'tiles'):
+            points += pz_.get(key, [])
+        for key in ('button', 'lever'):
+            if key in pz_:
+                points.append(pz_[key])
+        for pt in points:
+            for it in here:
+                if it['asset'] in WALL_HUNG | {'button_pedestal', 'valve_stand', 'mirror_stand', 'bell_frame', 'gilded_frame', 'wine_rack', 'oak_keg', 'lever_stand'}:
+                    continue
+                if it['lo'][0] - 0.25 < pt[0] < it['hi'][0] + 0.25 and it['lo'][2] - 0.25 < pt[2] < it['hi'][2] + 0.25 and it['lo'][1] < pt[1] < it['hi'][1] + 0.2:
+                    say(room, f"{it['asset']} covers something to press at ({pt[0]:.1f}, {pt[1]:.1f}, {pt[2]:.1f})")
+        for zone in pz_.get('bins', []) + pz_.get('plates', []) + pz_.get('targets', []) + ([pz_['zone']] if 'zone' in pz_ else []):
+            for it in here:
+                if it['asset'] in WALL_HUNG | LEAFY | {'mail_bin', 'persian_rug'}:
+                    continue
+                o = overlap(it['lo'], it['hi'], zone['min'], [zone['max'][0], max(zone['max'][1], 0.5), zone['max'][2]])
+                if o[0] > 0.05 and o[2] > 0.05 and it['lo'][1] < zone['max'][1]:
+                    say(room, f"{it['asset']} stands {o[0]:.2f}x{o[2]:.2f} m inside a zone the puzzle judges at ({zone['min'][0]:.1f}, {zone['min'][2]:.1f})")
+    lamps = [l for l in layout['lights'] if l['room'] == room]
+    report.append((room, w * d, len(here), len([i for i in here if i['asset'] not in WALL_HUNG]), footprint / (w * d) * 100, len(lamps), len({i['asset'] for i in here})))
+
+# one model, very different sizes
+sizes = {}
+for it in items:
+    sizes.setdefault(it['asset'], []).append(it['scale'][0])
+for a, v in sorted(sizes.items()):
+    if max(v) / min(v) > 1.6:
+        say('*', f'{a} is used at scales {min(v):.2f} to {max(v):.2f}')
+
+print('room            floor m2  models  standing  floor covered  lamps  kinds')
+for room, area, n, standing, cover, lamps, kinds in report:
+    print(f'{room:14} {area:8.0f} {n:7} {standing:9} {cover:12.0f}% {lamps:6} {kinds:6}')
+print()
+for room, text in problems:
+    print(f'{room:12} {text}')
+print(f'\n{len(items)} placed models, {len(problems)} findings')

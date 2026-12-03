@@ -1,7 +1,23 @@
 //! Native authoritative Starlight Cabaret state. No Unity, Wine, PUN client or
 //! game DLL is loaded by this process. Photon transport stays in Luxon.
 pub const PROTOCOL: u16 = 1;
-pub const HUMAN_LIMIT: usize = 30;
+/// The most players one room takes. Thirty in every shipped build (the map seats thirty and one
+/// motion datagram carries thirty); the capacity bench alone is compiled with RED_HUMAN_LIMIT set.
+pub const HUMAN_LIMIT: usize = match option_env!("RED_HUMAN_LIMIT") {
+    Some(text) => parse_limit(text),
+    None => 30,
+};
+const fn parse_limit(text: &str) -> usize {
+    let bytes = text.as_bytes();
+    let (mut i, mut n) = (0, 0);
+    while i < bytes.len() {
+        assert!(bytes[i].is_ascii_digit(), "RED_HUMAN_LIMIT must be a number");
+        n = n * 10 + (bytes[i] - b'0') as usize;
+        i += 1;
+    }
+    assert!(n >= 1 && n <= 250, "RED_HUMAN_LIMIT out of range");
+    n
+}
 pub const TICK_HZ: u32 = 30;
 pub mod engine;
 pub mod world;

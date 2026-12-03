@@ -1,0 +1,332 @@
+{
+ "anvil_stump": {
+  "width": 0.9575,
+  "height": 0.832,
+  "depth": 0.5259
+ },
+ "archery_target": {
+  "width": 0.7593,
+  "height": 0.9517,
+  "depth": 0.4565
+ },
+ "armoire": {
+  "width": 0.7822,
+  "height": 0.9517,
+  "depth": 0.0537
+ },
+ "bell_frame": {
+  "width": 0.9565,
+  "height": 0.9253,
+  "depth": 0.5142
+ },
+ "boiler_tank": {
+  "width": 0.4941,
+  "height": 0.9521,
+  "depth": 0.5005
+ },
+ "book_stack": {
+  "width": 0.8965,
+  "height": 0.7705,
+  "depth": 0.9492
+ },
+ "bookshelf": {
+  "width": 0.5454,
+  "height": 0.9512,
+  "depth": 0.2607
+ },
+ "brass_gear": {
+  "width": 0.9458,
+  "height": 0.9497,
+  "depth": 0.1177
+ },
+ "brass_weight": {
+  "width": 0.3755,
+  "height": 0.9507,
+  "depth": 0.376
+ },
+ "bread_loaf": {
+  "width": 0.9517,
+  "height": 0.521,
+  "depth": 0.9175
+ },
+ "button_pedestal": {
+  "width": 0.4194,
+  "height": 0.9507,
+  "depth": 0.4204
+ },
+ "candelabra_stand": {
+  "width": 0.3291,
+  "height": 0.9507,
+  "depth": 0.3062
+ },
+ "cheese_wheel": {
+  "width": 0.9536,
+  "height": 0.3008,
+  "depth": 0.9507
+ },
+ "clock_face": {
+  "width": 0.9531,
+  "height": 0.9507,
+  "depth": 0.1099
+ },
+ "coal_bin": {
+  "width": 0.9194,
+  "height": 0.9512,
+  "depth": 0.7817
+ },
+ "coat_rack": {
+  "width": 0.4521,
+  "height": 0.9512,
+  "depth": 0.25
+ },
+ "crate_pile": {
+  "width": 0.8906,
+  "height": 0.6714,
+  "depth": 0.9565
+ },
+ "fish_board": {
+  "width": 0.5298,
+  "height": 0.0972,
+  "depth": 0.9512
+ },
+ "flour_sack": {
+  "width": 0.3657,
+  "height": 0.9512,
+  "depth": 0.3672
+ },
+ "gift_parcel": {
+  "width": 0.688,
+  "height": 0.9507,
+  "depth": 0.6816
+ },
+ "gilded_frame": {
+  "width": 0.8745,
+  "height": 0.9482,
+  "depth": 0.0229
+ },
+ "globe_stand": {
+  "width": 0.5327,
+  "height": 0.9517,
+  "depth": 0.5176
+ },
+ "grandfather_clock": {
+  "width": 0.2446,
+  "height": 0.9502,
+  "depth": 0.2354
+ },
+ "hand_truck": {
+  "width": 0.957,
+  "height": 0.584,
+  "depth": 0.3345
+ },
+ "hay_bales": {
+  "width": 0.9375,
+  "height": 0.9546,
+  "depth": 0.6089
+ },
+ "kitchen_stove": {
+  "width": 0.6636,
+  "height": 0.9512,
+  "depth": 0.4858
+ },
+ "kitchen_table": {
+  "width": 0.9565,
+  "height": 0.6699,
+  "depth": 0.5303
+ },
+ "landscape_painting": {
+  "width": 0.9521,
+  "height": 0.585,
+  "depth": 0.0156
+ },
+ "leather_armchair": {
+  "width": 0.7905,
+  "height": 0.9517,
+  "depth": 0.8599
+ },
+ "lever_stand": {
+  "width": 0.6304,
+  "height": 0.9512,
+  "depth": 0.5146
+ },
+ "mail_bin": {
+  "width": 0.9531,
+  "height": 0.8896,
+  "depth": 0.707
+ },
+ "mail_parcel": {
+  "width": 0.9487,
+  "height": 0.5493,
+  "depth": 0.6758
+ },
+ "mail_sacks": {
+  "width": 0.9517,
+  "height": 0.4585,
+  "depth": 0.5576
+ },
+ "marble_bust": {
+  "width": 0.4126,
+  "height": 0.9517,
+  "depth": 0.2964
+ },
+ "mirror_stand": {
+  "width": 0.5684,
+  "height": 0.9507,
+  "depth": 0.2271
+ },
+ "notice_board": {
+  "width": 0.9521,
+  "height": 0.7686,
+  "depth": 0.0293
+ },
+ "oak_keg": {
+  "width": 0.8491,
+  "height": 0.9512,
+  "depth": 0.7637
+ },
+ "open_barrel": {
+  "width": 0.958,
+  "height": 0.9521,
+  "depth": 0.5903
+ },
+ "pendant_lamp": {
+  "width": 0.4058,
+  "height": 0.9517,
+  "depth": 0.4058
+ },
+ "persian_rug": {
+  "width": 0.9443,
+  "height": 0.0151,
+  "depth": 0.7061
+ },
+ "photo_enlarger": {
+  "width": 0.666,
+  "height": 0.9521,
+  "depth": 0.3335
+ },
+ "platform_scale": {
+  "width": 0.2612,
+  "height": 0.9507,
+  "depth": 0.271
+ },
+ "potted_palm": {
+  "width": 0.9536,
+  "height": 0.728,
+  "depth": 0.9297
+ },
+ "potting_bench": {
+  "width": 0.9497,
+  "height": 0.6562,
+  "depth": 0.3784
+ },
+ "pumpkin": {
+  "width": 0.9531,
+  "height": 0.8945,
+  "depth": 0.9463
+ },
+ "railway_map": {
+  "width": 0.9565,
+  "height": 0.7036,
+  "depth": 0.0444
+ },
+ "side_table_vase": {
+  "width": 0.7886,
+  "height": 0.9526,
+  "depth": 0.7915
+ },
+ "steam_pipes": {
+  "width": 0.4126,
+  "height": 0.9517,
+  "depth": 0.3687
+ },
+ "steamer_trunk_stack": {
+  "width": 0.9507,
+  "height": 0.7666,
+  "depth": 0.8154
+ },
+ "step_ladder": {
+  "width": 0.2046,
+  "height": 0.9507,
+  "depth": 0.0532
+ },
+ "stone_fountain": {
+  "width": 0.8325,
+  "height": 0.9517,
+  "depth": 0.8267
+ },
+ "stone_pedestal": {
+  "width": 0.5073,
+  "height": 0.9526,
+  "depth": 0.519
+ },
+ "storage_shelf": {
+  "width": 0.8164,
+  "height": 0.9556,
+  "depth": 0.1909
+ },
+ "storm_lantern": {
+  "width": 0.3584,
+  "height": 0.9507,
+  "depth": 0.2827
+ },
+ "telegraph_desk": {
+  "width": 0.9497,
+  "height": 0.6943,
+  "depth": 0.4365
+ },
+ "tool_rack": {
+  "width": 0.9541,
+  "height": 0.7451,
+  "depth": 0.1016
+ },
+ "travel_trunk": {
+  "width": 0.9497,
+  "height": 0.7666,
+  "depth": 0.7241
+ },
+ "tray_table": {
+  "width": 0.9521,
+  "height": 0.2969,
+  "depth": 0.5825
+ },
+ "valve_stand": {
+  "width": 0.4497,
+  "height": 0.9512,
+  "depth": 0.2705
+ },
+ "wall_gauge": {
+  "width": 0.9541,
+  "height": 0.8936,
+  "depth": 0.1157
+ },
+ "wardrobe": {
+  "width": 0.5293,
+  "height": 0.9517,
+  "depth": 0.2671
+ },
+ "wine_rack": {
+  "width": 0.9497,
+  "height": 0.9019,
+  "depth": 0.6138
+ },
+ "wooden_bench": {
+  "width": 0.9521,
+  "height": 0.5435,
+  "depth": 0.396
+ },
+ "wooden_crate": {
+  "width": 0.9409,
+  "height": 0.9292,
+  "depth": 0.9409
+ },
+ "wooden_plank": {
+  "width": 0.9551,
+  "height": 0.3652,
+  "depth": 0.2256
+ },
+ "workbench": {
+  "width": 0.9517,
+  "height": 0.481,
+  "depth": 0.3545
+ }
+}

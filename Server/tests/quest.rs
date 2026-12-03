@@ -1073,3 +1073,99 @@ fn night_run_is_ridden_and_the_lock_opened_before_the_train_is_back() {
     }
     assert!(over, "the ride ends when the train is home");
 }
+
+#[test]
+fn every_hiding_place_of_the_hunt_can_be_used_and_reached() {
+    // Each authored spot: the server finds a surface under it, and a guest set down a step away
+    // (the way a seat or the train sets somebody down) ends up within reach of the thing.
+    let spots = map().quest.unwrap().hunt;
+    assert!(spots.len() >= 20, "the estate should offer plenty of hiding places: {}", spots.len());
+    let mut g = Game::new(1);
+    let places = g.r.hunt_places();
+    let origin = map().origin;
+    for (index, place) in places.iter().enumerate() {
+        let at = place.unwrap_or_else(|| panic!("nothing can lie at hiding place {index} ({}, {:?})", spots[index].area, spots[index].at));
+        assert!(at[1] - origin[1] < 2.2 && at[1] - origin[1] > -1.5, "place {index} ({}) lies at height {:.2}", spots[index].area, at[1] - origin[1]);
+        eprintln!("hiding place {index:2} {:22} lies at ({:6.2}, {:5.2}, {:6.2})", spots[index].area, at[0] - origin[0], at[1] - origin[1], at[2] - origin[2]);
+        // From any of four sides at least one approach must work.
+        let mut reached = false;
+        for (dx, dz) in [(0.9, 0.), (-0.9, 0.), (0., 0.9), (0., -0.9)] {
+            g.r.set_down(1, [at[0] + dx, at[1] + 1.0, at[2] + dz]);
+            g.wait(40);
+            let me = g.at(1);
+            let far = ((me[0] - at[0]).powi(2) + (me[1] - at[1]).powi(2) + (me[2] - at[2]).powi(2)).sqrt();
+            if far <= 1.9 {
+                reached = true;
+                break;
+            }
+        }
+        assert!(reached, "nobody can stand within reach of hiding place {index} ({}) at {at:?}", spots[index].area);
+    }
+}
+
+#[test]
+fn the_hunt_is_found_on_foot_scored_and_shown() {
+    let mut g = Game::new(2);
+    // Only the host starts it, and a guest far from everything is told nothing about where things lie.
+    assert_eq!(g.r.action(1, Action::Quest { command: QuestCommand::Hunt { count: 3 } }).unwrap_err(), "host_required");
+    assert_eq!(g.r.action(1, Action::QuestPress { button: 0 }).unwrap_err(), "not_in_room");
+    g.host(QuestCommand::Hunt { count: 3 }).unwrap();
+    assert_eq!(g.host(QuestCommand::Hunt { count: 1 }).unwrap_err(), "hunt_running");
+    g.wait(2);
+    let hunt = g.snap()["quest"]["hunt"].clone();
+    assert_eq!((hunt["round"].as_u64(), hunt["count"].as_u64(), hunt["running"].as_bool()), (Some(1), Some(3), Some(true)));
+    assert!(hunt["items"].as_array().unwrap().is_empty(), "nothing is revealed before anybody is near: {hunt}");
+    assert!(hunt["hint"].is_null() && hunt["kind"].as_u64().unwrap() < 6);
+    assert_eq!(g.r.action(1, Action::QuestPress { button: 0 }).unwrap_err(), "out_of_reach");
+    // Found the way players find things: the hint names the areas, and somebody goes to each place there and looks.
+    g.host(QuestCommand::HuntHint).unwrap();
+    let areas: Vec<String> = g.snap()["quest"]["hunt"]["hint"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
+    assert!(!areas.is_empty());
+    let spots = map().quest.unwrap().hunt;
+    let places = g.r.hunt_places();
+    let mut found = 0;
+    for (index, _) in spots.iter().enumerate().filter(|(_, s)| areas.contains(&s.area)) {
+        let at = places[index].unwrap();
+        for (dx, dz) in [(0.9, 0.), (-0.9, 0.), (0., 0.9), (0., -0.9)] {
+            g.r.set_down(1, [at[0] + dx, at[1] + 1.0, at[2] + dz]);
+            g.wait(40);
+            let shown = g.snap()["quest"]["hunt"]["items"].as_array().unwrap().clone();
+            let here = shown.iter().any(|i| (i[0].as_f64().unwrap() as f32 - at[0]).abs() < 0.05 && (i[2].as_f64().unwrap() as f32 - at[2]).abs() < 0.05);
+            if !here {
+                break; // nothing was hidden at this place
+            }
+            // Staff do not play, even standing on it.
+            assert_eq!(g.r.action(HOST, Action::QuestPress { button: 0 }).unwrap_err(), "staff_do_not_hunt");
+            if g.r.action(1, Action::QuestPress { button: 0 }).is_ok() {
+                found += 1;
+                break;
+            }
+        }
+    }
+    assert_eq!(found, 3, "all three were where the hint said");
+    let snap = g.snap();
+    let hunt = &snap["quest"]["hunt"];
+    assert_eq!(hunt["running"], false, "the round ends with the last find");
+    assert_eq!(hunt["found"].as_array().unwrap().len(), 3);
+    let scores = snap["quest"]["scores"].as_array().unwrap();
+    assert_eq!((scores[0]["actor"].as_i64(), scores[0]["points"].as_i64(), scores[0]["finds"].as_i64()), (Some(1), Some(30), Some(3)), "{scores:?}");
+    assert_eq!((scores[1]["actor"].as_i64(), scores[1]["points"].as_i64()), (Some(2), Some(0)), "everybody present is listed: {scores:?}");
+    // Points by hand, the screen switch, and somebody who leaves keeps their line.
+    g.host(QuestCommand::Score { actor: 2, delta: 7 }).unwrap();
+    assert_eq!(g.host(QuestCommand::Score { actor: 77, delta: 1 }).unwrap_err(), "not_joined");
+    assert_eq!(g.snap()["quest"]["board"], false);
+    g.host(QuestCommand::Board { show: true }).unwrap();
+    assert_eq!(g.snap()["quest"]["board"], true);
+    g.r.leave(1).unwrap();
+    let scores = g.snap()["quest"]["scores"].as_array().unwrap().clone();
+    assert_eq!((scores[0]["actor"].as_i64(), scores[0]["here"].as_bool(), scores[0]["points"].as_i64()), (Some(1), Some(false), Some(30)));
+    assert_eq!(scores[1]["points"], 7);
+    g.host(QuestCommand::ScoresReset).unwrap();
+    assert!(g.snap()["quest"]["scores"].as_array().unwrap().iter().all(|s| s["points"] == 0 && s["actor"] != 1));
+    // A round nobody finishes ends by the clock.
+    g.host(QuestCommand::Hunt { count: 2 }).unwrap();
+    g.wait(300 * 30 + 5);
+    assert_eq!(g.snap()["quest"]["hunt"]["running"], false);
+    // And a solved room pays its team.
+    g.host(QuestCommand::Assign { actor: 2, team: 1 }).unwrap();
+}

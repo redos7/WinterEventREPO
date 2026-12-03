@@ -1,6 +1,6 @@
 # Quest evening
 
-Status: 2.12.0 (backend, client, twenty rooms and the night run).
+Status: 2.13.0 (backend, client, twenty rooms, the night run, the hunt and scores).
 
 An evening the host runs by hand: guests are dealt into teams, teams are sent
 one at a time into sealed puzzle rooms, every solved room moves the estate
@@ -92,13 +92,39 @@ Answers are drawn per run. They are part of the public room state
 secrecy from a packet sniffer: a board that only half the team can see is
 enforced by the room's geometry.
 
+## The hunt and the scores
+
+Between rooms the host can hide things around the estate: `{"do":"hunt","count":1..8}`
+picks that many of the map's `quest.hunt` places (`at`, a point about chest
+height, and `area`, the name used in hints), preferring ones nobody stands
+near, and lets each thing drop onto whatever is under its place. One of six
+kinds is drawn for the round; clients name and draw it. A guest standing within
+1.9 m takes a thing with the ordinary `quest_press` (outside a room that action
+means this; staff do not play). `hunt_hint` publishes the areas that still
+hide something, `hunt_stop` ends the round, and it ends by itself with the
+last find or after five minutes.
+
+A client is told where a thing lies only after some player on foot has come
+within seven metres of it: the snapshot's `hunt.items` lists those and no
+others, so reading the packets does not find them.
+
+Scores are per player and live as long as the evening: ten points for a find,
+five to every member of a team for a solved room, `{"do":"score","actor":…,
+"delta":…}` by hand, `scores_reset` to clear. The snapshot's `scores` lists
+every guest present and everybody who has earned something, best first; a
+player who leaves keeps their line (`here:false`). `{"do":"board","show":true}`
+asks clients to put the scores on the stage screen.
+
 ## Snapshot
 
 ```json
 "quest": {"minutes":3,"struck":0,
   "teams":[{"id":1,"name":"Лисы","members":[4,7],"place":"telegraph"}],
   "rooms":[{"id":"telegraph","team":1,"started":5321,"remaining":212,"mistakes":1,"hint":"","state":{…}}],
-  "results":[{"team":2,"room":"scale","outcome":"solved","seconds":141,"mistakes":0}]}
+  "results":[{"team":2,"room":"scale","outcome":"solved","seconds":141,"mistakes":0}],
+  "scores":[{"actor":4,"name":"…","points":25,"finds":2,"rooms":1,"here":true}],
+  "hunt":{"round":3,"kind":1,"count":3,"running":true,"remaining":212,"items":[[x,y,z]],"found":[{"actor":4,"name":"…"}],"hint":null},
+  "board":false}
 ```
 
 The static part (titles, geometry of buttons and zones, limits) is published
@@ -107,7 +133,7 @@ memory only: a backend restart ends the evening and returns nobody to a room.
 
 ## Checks
 
-`tests/quest.rs`: twenty-five tests that play every room on foot (walking,
+`tests/quest.rs`: twenty-seven tests that play every room on foot (walking,
 carrying, pressing) through the public action interface, including a failed
 attempt for each rule that sends a player back. The client side is checked in
 the real game by a private scenario: the host's desk through the Esc menu, a
