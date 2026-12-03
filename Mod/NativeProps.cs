@@ -39,6 +39,14 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         string built;ulong appliedFull;int sent=-1;float sentAt,nextDrop;
         internal static int Count=>instance?instance.items.Length:0;
+        /// The prop the local player holds and the server agrees they hold, or -1.
+        internal static int InHand=>instance&&instance.sent>=0&&Mine()==instance.sent?instance.sent:-1;
+        /// A prop that brings its own model (a drink): where it is, how tall, and its plain shape put out of sight.
+        internal static Transform Claim(int index,out float height)
+        {
+            height=0;if(!instance||index<0||index>=instance.items.Length||!instance.items[index].Root)return null;
+            var item=instance.items[index];item.Modelled=true;if(item.Plain)item.Plain.enabled=false;height=item.Size.y;return item.Root.transform;
+        }
         /// Where the prop of a kind closest to a point is right now.
         internal static bool Nearest(string kind,Vector3 to,out Vector3 at)
         {
@@ -59,7 +67,7 @@ namespace StarlightCabaret
         void Build(string source)
         {
             Clear();built=source;
-            var defs=JArray.Parse(source);if(defs.Count>64)throw new InvalidOperationException("Too many props");
+            var defs=JArray.Parse(source);if(defs.Count>96)throw new InvalidOperationException("Too many props");
             var list=new List<Item>();
             for(int i=0;i<defs.Count;i++)list.Add(Create(i,(JObject)defs[i]));
             items=list.ToArray();

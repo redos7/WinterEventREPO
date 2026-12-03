@@ -78,11 +78,14 @@ impl Game {
         self.walk_with(actor, x, z, |_| None)
     }
     fn walk_with(&mut self, actor: i32, x: f32, z: f32, pull: impl Fn([f32; 3]) -> Option<[f32; 3]>) -> bool {
+        self.walk_near(actor, x, z, 0.15, pull)
+    }
+    fn walk_near(&mut self, actor: i32, x: f32, z: f32, near: f32, pull: impl Fn([f32; 3]) -> Option<[f32; 3]>) -> bool {
         for _ in 0..900 {
             let at = self.at(actor);
             let (dx, dz) = (x - at[0], z - at[2]);
             let far = (dx * dx + dz * dz).sqrt();
-            if far < 0.15 {
+            if far < near {
                 return true;
             }
             let scale = far.max(1.);
@@ -129,7 +132,9 @@ impl Game {
         };
         let (dx, dz) = (dest[0] - from[0], dest[2] - from[2]);
         let far = (dx * dx + dz * dz).sqrt().max(0.01);
-        assert!(self.walk_with(actor, dest[0] - dx / far * 1.6, dest[2] - dz / far * 1.6, ahead), "could not carry prop {index}");
+        // Where exactly the carrier stands does not matter, and in the library a cabinet's corner is
+        // three centimetres inside the spot: within a step of it will do.
+        assert!(self.walk_near(actor, dest[0] - dx / far * 1.6, dest[2] - dz / far * 1.6, 0.3, ahead), "could not carry prop {index}");
         for _ in 0..90 {
             self.drive(actor, Input { pull: Some([dest[0], dest[1] + 0.45, dest[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
         }

@@ -9,12 +9,16 @@
 // about 3 kg, several holders add up, and a player cannot raise the prop they
 // are standing on.
 
-pub const MAX_PROPS: usize = 64;
+pub const MAX_PROPS: usize = 96;
 const PROP_MAX_HOLDERS: usize = 4;
 const GRAB_RANGE: f32 = 4.;
 const GRAB_RELEASE_DISTANCE: f32 = 10.;
 const HOLD_MIN: f32 = 1.;
 const HOLD_MAX: f32 = 2.5;
+/// Ticks without input after which a hold is let go.
+const HOLD_SILENCE: u64 = TICK_HZ as u64;
+/// Below this mass (kg) a prop is held by its centre, not by the point the crosshair met.
+const LIGHT_PROP: f32 = 1.;
 const GRAB_SPRING: f32 = 0.9;
 const GRAB_DAMPING: f32 = 0.5;
 const GRAB_FORCE_CONSTANT: f32 = 4.;
@@ -231,7 +235,11 @@ impl Room {
         let point = eye + direction * distance;
         let grab = Grab {
             prop,
-            local_point: body.rotation().inverse() * (point - body.translation()),
+            // A light thing is held by its middle. Pulled by a point on its rim, a body of a few hundred
+            // grams with next to no inertia swings under that point like a pendulum and ends upside
+            // down: a cup would pour itself out on being picked up. Heavier props keep the point (a
+            // plank lifted by its end lifts that end).
+            local_point: if body.mass() < LIGHT_PROP { Vector::ZERO } else { body.rotation().inverse() * (point - body.translation()) },
             distance: distance.clamp(HOLD_MIN, HOLD_MAX),
             yaw: input.yaw,
             rotation: *body.rotation(),
@@ -288,7 +296,10 @@ impl Room {
         for (actor, p) in self.players.iter_mut() {
             let Some(grab) = p.grab.as_mut() else { continue };
             let prop = &self.props[grab.prop];
-            let stale = self.tick.saturating_sub(p.input_tick) > 9;
+            // A client that has gone silent cannot keep a hold, but a hitch is not silence: a frame
+            // that takes half a second (a loading stutter, a screenshot) used to drop whatever was in
+            // the hand, and a cup dropped is a drink spilt. A second without a word lets go.
+            let stale = self.tick.saturating_sub(p.input_tick) > HOLD_SILENCE;
             let input = p.input.as_ref();
             let eye = self.physics.bodies[p.body].translation()
                 + Vector::Y * if p.crouched { 0.35 } else { 0.65 };
@@ -429,6 +440,10 @@ impl Room {
             body.set_position(prop.home, true);
             body.set_linvel(Vector::ZERO, true);
             body.set_angvel(Vector::ZERO, true);
+        }
+        for d in &mut self.drinks {
+            d.sips = 3;
+            d.idle = 0;
         }
         self.revision += 1;
     }

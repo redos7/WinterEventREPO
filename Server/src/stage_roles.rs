@@ -33,14 +33,15 @@ impl Room {
         let p=self.players.get_mut(&actor).unwrap();
         if let Some(s)=p.seat.take(){self.seats[s]=0;}
         self.activities.detach(actor);
-        p.crouched=false;p.motor=Default::default();p.input=None;p.jump_pending=false;p.jump_held=false;p.grab=None;
+        if p.tumble.is_some(){crate::world::untumble(p,&mut self.physics);}
+        p.crouched=false;p.motor=Default::default();p.input=None;p.jump_pending=false;p.jump_held=false;p.jump_buffer=0.;p.tumble_pending=false;p.grab=None;
         // Landing always happens in the estate: an operator does not materialise inside a quest room.
         if !flying {p.wing=None;}
         p.warp=p.warp.wrapping_add(1);
         let rb=&mut self.physics.bodies[p.body];
         rb.set_body_type(if flying {RigidBodyType::KinematicPositionBased}else{RigidBodyType::Dynamic},true);
         rb.set_translation(pos,true);rb.set_linvel(Vector::ZERO,true);
-        self.physics.colliders[p.collider].set_shape(SharedShape::capsule_y(0.55,0.3));
+        crate::world::reshape(p,&mut self.physics,SharedShape::capsule_y(0.55,0.3));
         self.physics.colliders[p.collider].set_enabled(!flying);
     }
     pub fn set_role(&mut self,actor:i32,role:StageRole)->Result<()> {

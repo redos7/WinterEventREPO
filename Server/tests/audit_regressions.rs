@@ -128,14 +128,39 @@ fn airborne_press_is_not_stored_until_landing() {
     r.step();
     r.input(1, input(2, false)).unwrap();
     r.step();
-    // Second press at the top of the arc must be refused, not queued.
+    // A second press early in the arc is forgotten long before the feet come down (the stock
+    // controller remembers a press for a quarter of a second, and the jump lasts 0.69 s).
     r.input(1, input(3, true)).unwrap();
     r.step();
+    let mut before = vy(&r);
     for seq in 4..=90 {
         r.input(1, input(seq, false)).unwrap();
         r.step();
-        assert!(vy(&r) < 4.9, "queued press fired later at seq {seq}");
+        assert!(!(vy(&r) > 3. && before < 1.), "queued press fired later at seq {seq}");
+        before = vy(&r);
     }
+}
+
+#[test]
+fn a_press_just_before_landing_jumps_on_landing() {
+    // The other half of the stock rule: pressed within a quarter of a second of the ground, the jump
+    // is taken as the feet touch, without a second press.
+    let mut r = grounded();
+    r.input(1, input(1, true)).unwrap();
+    r.step();
+    let (mut seq, mut pressed, mut again) = (1, false, false);
+    let mut before = vy(&r);
+    for _ in 0..60 {
+        seq += 1;
+        // Coming down fast, an eighth of a second or so from the floor.
+        let press = !pressed && before < -6.5;
+        pressed |= press;
+        r.input(1, input(seq, press)).unwrap();
+        r.step();
+        again |= pressed && vy(&r) > 3. && before < 1.;
+        before = vy(&r);
+    }
+    assert!(pressed && again, "pressed in the air: {pressed}; jumped again on landing: {again}");
 }
 
 #[test]
