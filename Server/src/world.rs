@@ -288,6 +288,28 @@ struct Player {
     warp: u32,
     seat: Option<usize>,
     arrival: usize,
+    // Movement envelope (see `Room::step`): where the body was before this step's physics, the
+    // height of the feet the last time something held them up, and the teleport count it was taken at.
+    stride: Option<(Vector, u32)>,
+    footing: Option<(f32, u32)>,
+    envelope_logged: u64,
+}
+/// Nobody on foot covers ground faster than this, whatever pushed them: a sprint is 5 m/s and
+/// the express, the fastest thing that can shove a player, runs at 4.6.
+const ENVELOPE_SPEED: f32 = 10.;
+/// Nobody on foot gets their feet further above where they last stood than this. A jump takes
+/// them 1.27 m, and at the top of it a body pressed against a ledge rolls onto it over the
+/// rounded end of its capsule (0.3 m): 1.57 m is the highest thing an honest player mounts.
+const ENVELOPE_RISE: f32 = 1.75;
+/// The part of one step's movement the envelope lets through.
+pub fn envelope_stride(before: Vector, after: Vector) -> (Vector, bool) {
+    let limit = ENVELOPE_SPEED / TICK_HZ as f32;
+    let flat = Vector::new(after.x - before.x, 0., after.z - before.z);
+    if flat.length() <= limit || !flat.is_finite() {
+        return (after, false);
+    }
+    let kept = flat * (limit / flat.length());
+    (Vector::new(before.x + kept.x, after.y, before.z + kept.z), true)
 }
 pub struct Room {
     pub room: String,
@@ -297,6 +319,11 @@ pub struct Room {
     pub epoch: u64,
     pub map: Arc<Map>,
     physics: PhysicsWorld,
+    /// How many times the movement envelope had to hold a player back since the room was made:
+    /// a step longer than ENVELOPE_SPEED allows, and feet higher than ENVELOPE_RISE above their footing.
+    pub envelope_trips: [u64; 2],
+    #[cfg(test)]
+    envelope_shove: Option<Vector>,
     players: BTreeMap<i32, Player>,
     seats: [i32; HUMAN_LIMIT],
     drinks: [Drink; HUMAN_LIMIT],
@@ -399,6 +426,9 @@ impl Room {
             epoch,
             map,
             physics,
+            envelope_trips: [0; 2],
+            #[cfg(test)]
+            envelope_shove: None,
             players: BTreeMap::new(),
             seats: [0; HUMAN_LIMIT],
             drinks: [Drink::default(); HUMAN_LIMIT],
@@ -498,6 +528,9 @@ impl Room {
                 input_tick: self.tick,
                 jump_pending: false,
                 jump_held: false,
+                stride: None,
+                footing: None,
+                envelope_logged: 0,
                 grab: None,
                 wing: None,
                 warp: 0,
@@ -828,6 +861,7 @@ impl Room {
             // Consumed every step, so a press made while seated, riding or
             // flying cannot fire later.
             let jump = std::mem::take(&mut p.jump_pending);
+            p.stride = None;
             if p.role.flying && p.role.follow != 0 {
                 if let Some((_, at, yaw, wing)) = stations.iter().find(|s| s.0 == p.role.follow) {
                     // Two metres behind and a little above the followed player's heading.
@@ -870,6 +904,7 @@ impl Room {
                 [0., 0.]
             };
             let mut velocity = self.physics.bodies[p.body].linvel();
+            p.stride = Some((self.physics.bodies[p.body].translation(), p.warp));
             let delta=p.motor.advance(direction,p.crouched,fresh&&p.input.as_ref().is_some_and(|i|i.sprint),1./TICK_HZ as f32);
             velocity.x=delta[0]*TICK_HZ as f32;
             velocity.z=delta[1]*TICK_HZ as f32;
@@ -892,16 +927,90 @@ impl Room {
                     })
                 }) {
                     velocity.y = 5.;
+                    // Whatever a jump is taken from is footing (the top of a rail is under the
+                    // feet for one step only, too briefly for the probe after the solver to see it).
+                    p.footing = Some((origin.y - if p.crouched { 0.50 } else { 0.85 }, p.warp));
                 }
             }
             self.physics.bodies[p.body].set_linvel(velocity, true);
         }
         self.props_hold();
+        #[cfg(test)]
+        if let Some(v) = self.envelope_shove.take() {
+            for p in self.players.values() {
+                self.physics.bodies[p.body].set_linvel(v, true);
+            }
+        }
         self.physics.step();
         self.props_settle();
         self.quest_step();
-        for p in self.players.values_mut() {
+        // Things that hold nobody up for the purposes of the envelope: a prop in somebody's hands
+        // and a flying camera operator.
+        let mut airy: Vec<ColliderHandle> = self.players.values().filter(|p| p.role.flying).map(|p| p.collider).collect();
+        airy.extend(self.props.iter().enumerate().filter(|(i, _)| held_props[*i]).map(|(_, prop)| prop.collider));
+        let tick = self.tick;
+        let everyone: Vec<(i32, Vector)> = self.players.iter().map(|(a, p)| (*a, self.physics.bodies[p.body].translation())).collect();
+        for (actor, p) in self.players.iter_mut() {
             p.applied_seq = p.last_seq;
+            // The movement envelope. Positions are the server's own (a client sends where it wants to
+            // go, never where it is), so this is not a check of client claims: it is the rule that
+            // holds whatever the solver, a prop or a moving body did to a player this step. On foot,
+            // one step covers no more ground than ENVELOPE_SPEED allows, and the feet never get more
+            // than ENVELOPE_RISE above the last place something held them up.
+            let mut tripped = None;
+            match p.stride.take() {
+                // Put somewhere else by the server during this step (a room starting or ending, a wrong
+                // tile, a ball field): that is not movement, and wherever it was is the new footing.
+                Some((_, warp)) if warp != p.warp => p.footing = None,
+                Some((before, _)) => {
+                    let after = self.physics.bodies[p.body].translation();
+                    let (mut kept, fast) = envelope_stride(before, after);
+                    if fast {
+                        tripped = Some("speed");
+                    }
+                    let half = if p.crouched { 0.50 } else { 0.85 };
+                    let feet = kept.y - half;
+                    let probe = SharedShape::ball(0.27);
+                    let held_up = self
+                        .physics
+                        .intersect_shape(
+                            Pose::from_translation(Vector::new(kept.x, feet + 0.27 - 0.08, kept.z)),
+                            probe.as_ref(),
+                            QueryFilter::default().exclude_collider(p.collider).exclude_sensors(),
+                        )
+                        .any(|(collider, _)| !airy.contains(&collider));
+                    match p.footing {
+                        Some((_, warp)) if warp == p.warp && !held_up => {
+                            let floor = p.footing.unwrap().0;
+                            if feet > floor + ENVELOPE_RISE {
+                                kept.y = floor + ENVELOPE_RISE + half;
+                                let rb = &mut self.physics.bodies[p.body];
+                                let v = rb.linvel();
+                                if v.y > 0. {
+                                    rb.set_linvel(Vector::new(v.x, 0., v.z), true);
+                                }
+                                tripped = Some("rise");
+                            }
+                        }
+                        // Standing on something, just teleported, or first step on foot: this is the new footing.
+                        _ => p.footing = Some((feet, p.warp)),
+                    }
+                    if tripped.is_some() {
+                        self.physics.bodies[p.body].set_translation(kept, true);
+                    }
+                }
+                // Seated, riding or flying: wherever they get off is where they stand.
+                None => p.footing = None,
+            }
+            if let Some(kind) = tripped {
+                self.envelope_trips[usize::from(kind == "rise")] += 1;
+                if tick >= p.envelope_logged + 5 * TICK_HZ as u64 || p.envelope_logged == 0 {
+                    p.envelope_logged = tick.max(1);
+                    let at = self.physics.bodies[p.body].translation();
+                    let near = everyone.iter().filter(|(a, _)| a != actor).map(|(a, q)| (*a, (*q - at).length(), q.y - at.y)).min_by(|a, b| a.1.total_cmp(&b.1));
+                    eprintln!("movement_envelope: room {} actor {actor} {kind} at tick {tick} position {:.2} {:.2} {:.2} footing {:?} nearest {:?}", self.room, at.x, at.y, at.z, p.footing.map(|f| f.0), near);
+                }
+            }
             let rb = &mut self.physics.bodies[p.body];
             let mut pos = rb.translation();
             let origin = self.map.origin;
@@ -913,6 +1022,7 @@ impl Room {
                     None => self.map.point(self.map.arrivals[p.arrival]) + Vector::Y * 0.4,
                 };
                 rb.set_linvel(Vector::ZERO, true);
+                p.footing = None;
             }
             let bounds = wing.map_or(self.map.bounds, |(quest, _)| quest.bounds);
             pos.x = pos.x.clamp(origin[0] + bounds[0] + 0.3, origin[0] + bounds[2] - 0.3);
@@ -1136,6 +1246,192 @@ mod late_join_regression {
         assert!(r.join(2, "late".into()).is_err());
         assert_eq!(r.len(), 1);
         assert_eq!(r.physics.bodies[r.players[&1].body].translation(), before);
+    }
+}
+
+#[cfg(test)]
+mod envelope_regression {
+    use super::*;
+    fn room() -> Room {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("envelope".into(), map, 1).unwrap();
+        r.open = true;
+        r.join(1, "human".into()).unwrap();
+        for _ in 0..45 {
+            r.step();
+        }
+        r
+    }
+    fn feet(r: &Room) -> f32 {
+        let p = &r.players[&1];
+        r.physics.bodies[p.body].translation().y - if p.crouched { 0.5 } else { 0.85 }
+    }
+    #[test]
+    fn a_body_thrown_upward_by_anything_is_held_within_a_jump_of_its_footing() {
+        // Not something a client can ask for: the solver, a prop or a bug gives a walking body
+        // forty metres a second straight up. Unchecked that is an eighty-metre flight.
+        let mut r = room();
+        let floor = feet(&r);
+        let body = r.players[&1].body;
+        r.physics.bodies[body].set_linvel(Vector::new(0., 40., 0.), true);
+        let mut highest = floor;
+        for _ in 0..120 {
+            r.step();
+            highest = highest.max(feet(&r));
+        }
+        assert!(highest - floor > 1.0, "the fixture must actually be thrown: {:.2}", highest - floor);
+        assert!(highest - floor <= ENVELOPE_RISE + 0.01, "rose {:.2} m", highest - floor);
+        assert!(r.envelope_trips[1] > 0);
+        assert!((feet(&r) - floor).abs() < 0.05, "and comes back down: {:.2}", feet(&r) - floor);
+        // Thrown again and again it still goes nowhere, and afterwards an honest jump is untouched.
+        for _ in 0..10 {
+            r.physics.bodies[body].set_linvel(Vector::new(0., 40., 0.), true);
+            for _ in 0..3 {
+                r.step();
+                assert!(feet(&r) - floor <= ENVELOPE_RISE + 0.01);
+            }
+        }
+        for _ in 0..90 {
+            r.step();
+        }
+        let trips = r.envelope_trips;
+        let mut apex = floor;
+        for seq in 1..=60 {
+            r.input(1, Input { seq, jump: seq < 3, ..Default::default() }).unwrap();
+            r.step();
+            apex = apex.max(feet(&r));
+        }
+        assert!(apex - floor > 1.2 && apex - floor < 1.32, "an ordinary jump is {:.2} m", apex - floor);
+        assert_eq!(r.envelope_trips, trips, "an ordinary jump must not reach the envelope");
+    }
+    #[test]
+    fn a_body_displaced_sideways_in_one_step_keeps_only_a_stride_of_it() {
+        // The same from the side: something moves a walking body four metres within one step.
+        let mut r = room();
+        let body = r.players[&1].body;
+        let before = r.physics.bodies[body].translation();
+        r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
+        // Between the motor and the solver, as a collision response would.
+        r.envelope_shove = Some(Vector::new(120., 0., 0.));
+        r.step();
+        let after = r.physics.bodies[body].translation();
+        assert!((after.x - before.x - ENVELOPE_SPEED / TICK_HZ as f32).abs() < 0.02, "moved {:.2} m in one step", after.x - before.x);
+        assert!(r.envelope_trips[0] > 0);
+    }
+    #[test]
+    fn restless_guests_dropped_all_over_the_estate_never_reach_the_envelope() {
+        // The other half of the rule: it must never touch honest play. Twelve guests run, jump
+        // and crouch toward random places for ten minutes, and every twenty seconds each is set
+        // down somewhere new anywhere inside the estate's bounds (roofs, the stage, stairs, snow
+        // slopes, the platforms and the line included), three times over with different dice.
+        for seed in [2026u64, 7, 99] {
+            let mut r = room();
+            for actor in 2..=12 {
+                r.join(actor, format!("guest{actor}")).unwrap();
+            }
+            let mut dice = seed;
+            let mut next = move || {
+                dice = dice.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((dice >> 40) as f32) / (1u64 << 24) as f32
+            };
+            let (origin, bounds) = (r.map.origin, r.map.bounds);
+            let mut goals = vec![[0f32; 2]; 13];
+            let mut cells = std::collections::BTreeSet::new();
+            for step in 0..18000u32 {
+                for actor in 1..=12i32 {
+                    let mut spot = || [origin[0] + bounds[0] + 1. + next() * (bounds[2] - bounds[0] - 2.), origin[2] + bounds[1] + 1. + next() * (bounds[3] - bounds[1] - 2.)];
+                    if step % 600 == (actor as u32 * 47) % 600 {
+                        let [x, z] = spot();
+                        r.warp(actor, Vector::new(x, origin[1] + 9., z), None);
+                    }
+                    if step % 150 == (actor as u32 * 13) % 150 {
+                        goals[actor as usize] = spot();
+                    }
+                    let me = r.physics.bodies[r.players[&actor].body].translation();
+                    let to = Vector::new(goals[actor as usize][0] - me.x, 0., goals[actor as usize][1] - me.z);
+                    let heading = if to.length() > 0.3 { to.normalize() } else { Vector::ZERO };
+                    cells.insert(((me.x / 8.).floor() as i32, (me.z / 8.).floor() as i32));
+                    r.input(actor, Input { seq: step + 1, direction: [heading.x, heading.z], sprint: next() < 0.7, jump: next() < 0.15, crouch: next() < 0.05, ..Default::default() }).unwrap();
+                }
+                r.step();
+            }
+            assert!(cells.len() >= 100, "the guests must really have been all over the estate: {} eight-metre cells", cells.len());
+            // Being set down from the sky can leave a body inside a roof for a step, and the solver
+            // throwing it out sideways is exactly what the stride limit is for. Rising is never that.
+            assert_eq!(r.envelope_trips[1], 0, "honest play reached the rise limit (dice {seed})");
+            assert!(r.envelope_trips[0] <= 3, "the stride limit held somebody {} times (dice {seed})", r.envelope_trips[0]);
+        }
+    }
+    #[test]
+    fn standing_in_front_of_the_express_is_a_shove_not_a_flight() {
+        // The fastest thing that can push a walking body. Somebody stands on the line, three
+        // places along it, while the train makes its round trip.
+        let mut r = room();
+        r.join(2, "second".into()).unwrap();
+        r.join(3, "third".into()).unwrap();
+        let track = Track::new(&r.map);
+        let origin = Vector::from_array(r.map.origin);
+        let mut floors = Vec::new();
+        for (actor, s) in [(1, 25.), (2, 90.), (3, track.south + 40.)] {
+            let body = r.players[&actor].body;
+            r.physics.bodies[body].set_translation(track.at(s) + origin + Vector::Y * 1.2, true);
+        }
+        for _ in 0..60 {
+            r.step();
+        }
+        for actor in 1..=3 {
+            floors.push(r.physics.bodies[r.players[&actor].body].translation());
+        }
+        r.activities.direction = -2;
+        let (mut fastest, mut highest, mut moved) = (0f32, 0f32, 0f32);
+        for tick in 0..6000 {
+            let before: Vec<Vector> = (1..=3).map(|a| r.physics.bodies[r.players[&a].body].translation()).collect();
+            r.step();
+            for actor in 1..=3usize {
+                let now = r.physics.bodies[r.players[&(actor as i32)].body].translation();
+                let step = Vector::new(now.x - before[actor - 1].x, 0., now.z - before[actor - 1].z).length() * TICK_HZ as f32;
+                fastest = fastest.max(step);
+                highest = highest.max(now.y - floors[actor - 1].y);
+                moved = moved.max((now - floors[actor - 1]).length());
+            }
+            if tick > 600 && r.activities.speed == 0. && r.activities.direction == 1 {
+                break;
+            }
+        }
+        assert!(moved > 0.5, "the train must really have met somebody: {moved:.2} m");
+        assert!(fastest <= ENVELOPE_SPEED + 0.01, "shoved at {fastest:.2} m/s");
+        assert!(highest < 4.5, "carried {highest:.2} m up");
+        assert_eq!(r.envelope_trips[1], 0, "a shove is not a rise");
+        eprintln!("express shove: fastest {fastest:.2} m/s, highest {highest:.2} m, furthest {moved:.2} m, envelope trips {:?}", r.envelope_trips);
+    }
+    #[test]
+    fn an_operator_coming_down_from_the_sky_is_not_a_violation() {
+        let mut r = room();
+        let floor = feet(&r);
+        r.set_role(1, StageRole::Operator).unwrap();
+        r.action(1, Action::RoleFlight).unwrap();
+        for seq in 1..=90 {
+            r.input(1, Input { seq, vertical: 1., direction: [1., 0.], ..Default::default() }).unwrap();
+            r.step();
+        }
+        assert!(feet(&r) - floor > 10., "the operator must have flown up: {:.1}", feet(&r) - floor);
+        r.action(1, Action::RoleFlight).unwrap();
+        for _ in 0..90 {
+            r.step();
+        }
+        assert!((feet(&r) - floor).abs() < 0.3, "landed where the flight began: {:.2}", feet(&r) - floor);
+        // Losing the role in the air does not leave a walking body up there either.
+        r.action(1, Action::RoleFlight).unwrap();
+        for seq in 91..=150 {
+            r.input(1, Input { seq, vertical: 1., ..Default::default() }).unwrap();
+            r.step();
+        }
+        r.set_role(1, StageRole::Guest).unwrap();
+        for _ in 0..120 {
+            r.step();
+        }
+        assert!((feet(&r) - floor).abs() < 0.3, "a revoked operator is on the ground: {:.2}", feet(&r) - floor);
+        assert_eq!(r.envelope_trips, [0; 2]);
     }
 }
 
