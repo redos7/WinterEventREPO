@@ -268,7 +268,7 @@ namespace StarlightCabaret
             if(Vector3.Dot(looking.normalized,toward.normalized)<.45f)return false;
             if(Time.unscaledTime-boughtAt<6f&&boughtKind>=0){hint=Russian[boughtKind]+" — на прилавке, берите";return true;}
             int tokens=NativeCabaretClient.Tokens;
-            hint=key+"   Лавка: выбрать напиток   •   жетонов: "+tokens;
+            hint=key+"   Лавка: выбрать напиток   •   у вас "+MapCoins.Count(tokens);
             if(pressed&&!CabaretStallMenu.Shown)CabaretStallMenu.Open(this);
             return true;
         }

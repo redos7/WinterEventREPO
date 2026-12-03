@@ -190,10 +190,11 @@ namespace StarlightCabaret
                 var mixed = PlayerAvatar.instance ? PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true) : null; if (mixed) voice.outputAudioMixerGroup = mixed.outputAudioMixerGroup;
                 voice.Play(); Destroy(voice.gameObject, ding.length + .2f);
             }
-            if (mine) SemiFunc.UIFocusText("Монета! +1 жетон", Color.white, new Color(1f, .85f, .3f), 3f);
+            if (mine) SemiFunc.UIFocusText("Монета! +1 в кошелёк", Color.white, new Color(1f, .85f, .3f), 3f);
         }
 
         // ---- what one has, bottom right, as the game shows its money
+        internal static string Count(int n) => Coins(n);
         static string Coins(int n)
         {
             int a = Math.Abs(n) % 100, b = a % 10;

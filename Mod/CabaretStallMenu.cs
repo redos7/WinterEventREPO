@@ -118,11 +118,11 @@ namespace StarlightCabaret
         {
             refreshed = Time.unscaledTime;
             int tokens = NativeCabaretClient.Tokens;
-            purse.text = "Жетонов: " + tokens + "   •   напиток — 1 жетон";
+            purse.text = "В кошельке: " + MapCoins.Count(tokens) + "   •   напиток — 1 монета";
             for (int kind = 0; kind < Kinds; kind++)
             {
                 bool away = drinks.StallCupInHand(kind);
-                notes[kind].text = away ? "сейчас у другого гостя" : tokens > 0 ? "1 жетон" : "нет жетонов";
+                notes[kind].text = away ? "сейчас у другого гостя" : tokens > 0 ? "1 монета" : "нет монет";
                 notes[kind].color = away || tokens == 0 ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
             }
         }
