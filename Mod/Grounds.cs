@@ -53,7 +53,7 @@ namespace StarlightCabaret
             Range(filter.sharedMesh);
             var lamps = layout["lamps"].Select(l => new Vector2((float)l[0], (float)l[1])).ToList();
             Vector2 pond = new Vector2((float)layout["pond"]["at"][0], (float)layout["pond"]["at"][1]); float rx = (float)layout["pond"]["rx"], rz = (float)layout["pond"]["rz"];
-            Pond(pond, rx, rz, lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
+            Pond(pond, rx, rz, layout["pond"]["shore"].Select(f => (float)f).ToArray(), lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
             LampPosts(lamps);
             var fronts = (JObject)layout["fronts"];
             foreach (var p in layout["props"])
@@ -160,11 +160,12 @@ namespace StarlightCabaret
         }
 
         // ---- the pond
-        void Pond(Vector2 at, float rx, float rz, List<Vector2> lamps)
+        void Pond(Vector2 at, float rx, float rz, float[] shore, List<Vector2> lamps)
         {
             var shape = new ClockTower.Shape(); const int Around = 64; float y = ground + .03f;
             // The shore is not an oval drawn with compasses, and neither is anything on the ice.
-            float Shore(float a) => 1 + .17f * (Turned(a, 3, 12.5f) - .5f) + .10f * (Turned(a, 7, 3.3f) - .5f) + .05f * (Turned(a, 13, 8.1f) - .5f);
+            // (Its outline is written down in the layout, sixty-four radii round the turn: the server's ice ends where this does.)
+            float Shore(float a) { float u = Mathf.Repeat(a / (Mathf.PI * 2), 1) * shore.Length; int i = Mathf.FloorToInt(u) % shore.Length; return Mathf.Lerp(shore[i], shore[(i + 1) % shore.Length], u - Mathf.Floor(u)); }
             float Swept(float a) => .46f + .16f * (Turned(a, 5, 31f) - .5f);
             float Frosted(float a) => .80f + .10f * (Turned(a, 9, 17f) - .5f);
             Vector3 At(float a, float f, float up) => new Vector3(at.x + rx * f * Shore(a) * Mathf.Cos(a), up, at.y + rz * f * Shore(a) * Mathf.Sin(a));

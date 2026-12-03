@@ -428,6 +428,14 @@ impl Room {
             if !angular.is_finite() || angular.length() > PROP_MAX_SPIN {
                 body.set_angvel(if angular.is_finite() { clamp_length(angular, PROP_MAX_SPIN) } else { Vector::ZERO }, true);
             }
+            // A thing on the ice rubs on next to nothing: a cup or a crate pushed across the pond slides on.
+            let icy = self.map.icy(pos.x, pos.y - 0.1, pos.z);
+            let want = if icy { ICE_FRICTION } else { self.map.props[index].friction };
+            let collider = &mut self.physics.colliders[prop.collider];
+            if (collider.friction() - want).abs() > 0.0001 {
+                collider.set_friction(want);
+                collider.set_friction_combine_rule(if icy { CoefficientCombineRule::Min } else { CoefficientCombineRule::Average });
+            }
         }
     }
     /// Admin/host recovery: every prop back to its authored place.
@@ -445,6 +453,7 @@ impl Room {
             d.sips = 3;
             d.idle = 0;
         }
+        self.stall_stock();
         self.revision += 1;
     }
     /// Static description for clients: what to draw and how heavy it is.

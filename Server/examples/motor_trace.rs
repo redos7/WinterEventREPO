@@ -13,6 +13,7 @@ fn main() {
             crouch: phase % 7 == 3 || phase % 7 == 4,
             sprint: phase % 7 == 2 || phase % 7 == 3 || phase % 11 == 5,
             grounded: phase % 13 != 6,
+            ice: false,
         };
         let d = m.advance(drive, dt);
         println!("{}", serde_json::json!({"d":d,"s":m.state}));

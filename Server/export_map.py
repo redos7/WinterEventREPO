@@ -46,16 +46,48 @@ def dress(m):
  # lamp posts, more spruces. Each gets a box turned the way the model is turned and as wide as the solid part of it.
  grounds=pathlib.Path(__file__).resolve().parents[1]/'Mod/Grounds';layout=json.loads((grounds/'layout.json').read_text());floor=layout['ground']
  m['colliders']=[c for c in m['colliders'] if not c.get('name','').startswith('Grounds ')]
+ import math
+ def placed(item,x,z):
+  """Where a point of a model (in its file's own measure: x to its right, z out of its front) stands on the grounds."""
+  turn=math.radians(item['face']+layout['fronts'].get(item['model'],180));k=item.get('scale',1)
+  return [round(item['at'][0]+k*(x*math.cos(turn)-z*math.sin(turn)),3),round(item['at'][1]+k*(-x*math.sin(turn)-z*math.cos(turn)),3)]
+ m.pop('stall',None);stall=None
  for item in layout['props']:
-  w,tall,d=json.loads((grounds/(item['model']+'.json')).read_text())['size'];k=item.get('scale',1);part=layout['solid'].get(item['model'],[.88,.88])
-  box=dict(name='Grounds '+item['model'],center=[item['at'][0],round(floor+tall*k/2,3),item['at'][1]],size=[round(w*k*part[0],3),round(tall*k,3),round(d*k*part[1],3)],yaw=float((item['face']+layout['fronts'].get(item['model'],180))%360))
+  w,tall,d=json.loads((grounds/(item['model']+'.json')).read_text())['size'];k=item.get('scale',1);part=layout['solid'].get(item['model'],[.88,.88]);yaw=float((item['face']+layout['fronts'].get(item['model'],180))%360)
+  if item['model']=='MarketStall':
+   # The stall is a hut with a counter before it and an awning over the counter, not one block: one walks up
+   # to the counter, and what is bought stands on it. (Measured on the model: the counter's top is 0.75 m up
+   # and runs from 0.50 to 1.54 m out of the middle; the hut is 3 m wide.)
+   for label,x0,x1,y0,y1,z0,z1 in (('',-1.5,1.5,0,tall,-1.40,.50),(' counter',-1.5,1.5,0,.75,.50,1.54),(' awning',-1.6,1.6,1.95,tall,.50,1.62)):
+    at=placed(item,(x0+x1)/2,(z0+z1)/2);box=dict(name='Grounds MarketStall'+label,center=[at[0],round(floor+k*(y0+y1)/2,3),at[1]],size=[round(k*(x1-x0),3),round(k*(y1-y0),3),round(k*(z1-z0),3)],yaw=yaw)
+    m['colliders'].append(box);added.append(box)
+   spot=lambda x,z,y:(lambda at:[at[0],round(floor+k*y,3),at[1]])(placed(item,x,z))
+   stall=dict(counter=spot(0,2.0,.9),serve=[spot(x,1.36,.75) for x in (-1.15,-.69,-.23,.23,.69,1.15)],stock=[item['at'][0],round(floor-1.2,3),item['at'][1]])
+   m['stall']=stall;continue
+  box=dict(name='Grounds '+item['model'],center=[item['at'][0],round(floor+tall*k/2,3),item['at'][1]],size=[round(w*k*part[0],3),round(tall*k,3),round(d*k*part[1],3)],yaw=yaw)
   m['colliders'].append(box);added.append(box)
  for x,z in layout['lamps']:
   box=dict(name='Grounds lamp post',center=[x,round(floor+1.45,3),z],size=[.3,2.9,.3],yaw=0.0);m['colliders'].append(box);added.append(box)
  for tree in layout['trees']:
   box=dict(name='Grounds spruce',center=[tree['at'][0],1.0,tree['at'][1]],size=[.82,2.6,.82],yaw=0.0);m['colliders'].append(box);added.append(box)
+ # Ice: the pond, by the very outline the client draws its shore with (sixty-four radii in the layout). On it
+ # the walk is slow to start and slow to stop (Server/src/motor.rs), and things and fallen bodies slide.
+ pond=layout['pond'];n=len(pond['shore'])
+ m['ice']=[dict(outline=[[round(pond['at'][0]+pond['rx']*.985*k*math.cos(i*2*math.pi/n),3),round(pond['at'][1]+pond['rz']*.985*k*math.sin(i*2*math.pi/n),3)] for i,k in enumerate(pond['shore'])],level=[round(floor-.3,3),round(floor+.6,3)])]
+ # Somewhere to sit out of doors: two to a bench, one to a log by the fire. They follow the hall's thirty
+ # chairs in the list of seats. A seat's position is half a metre under what one sits on, as the chairs' are;
+ # the sitter looks the way the thing faces (0 is north, 90 east).
+ m['seats']=m['seats'][:30];outdoor=[]
+ for item in layout['props']:
+  places,height={'Bench':((-.42,.42),.47),'LogSeat':((0,),.56)}.get(item['model'],((),0))
+  face=math.radians(item['face']);fx,fz=math.sin(face),math.cos(face);k=item.get('scale',1)
+  for side in places:
+   turn=math.radians(item['face']+180)
+   seat=dict(index=len(m['seats']),position=[round(item['at'][0]+fz*side*k+fx*.04,3),round(floor+height*k-.5,3),round(item['at'][1]-fx*side*k+fz*.04,3)],rotation=[0,round(math.sin(turn/2),6),0,round(math.cos(turn/2),6)])
+   m['seats'].append(seat);outdoor.append(dict(seat,face=item['face'],on=item['model']))
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
- out.write_text(json.dumps(dict(colliders=added),separators=(',',':'))+'\n')
+ out.write_text(json.dumps(dict(colliders=added,ice=m['ice'],seats=outdoor,stall=stall),separators=(',',':'))+'\n')
+ print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors')
  print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name'].startswith('Grounds ')),'on the grounds, plain',plain['center'],plain['size'])
 if a.props_only:
  path=pathlib.Path(__file__).parent/'data/cabaret.json';previous=json.loads(path.read_text());previous['props']=props

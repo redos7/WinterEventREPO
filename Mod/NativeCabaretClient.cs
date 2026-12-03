@@ -268,7 +268,10 @@ namespace StarlightCabaret
         internal static void QuestAction(JObject value){if(Active&&QuestDefs!=null)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
-        internal static void Drink(string action,int drink){if(Drinks?.Count==30)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"drink",drink}}}});}
+        internal static void Buy(int kind){if(Drinks?.Count>=36)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","drink_buy"},{"kind",kind}}}});}
+        // What one has to spend at the stall (the server counts: three to begin with, more for finds and rooms).
+        internal static int Tokens{get{if(!Active)return 0;var own=Instance.state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==Instance.client.LocalPlayer.ActorNumber);return (int?)own?["tokens"]??0;}}
+        internal static void Drink(string action,int drink){if(Drinks?.Count>=30)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"drink",drink}}}});}
         internal static void Costume(int preset){if(Active)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","costume"},{"preset",preset}}}});}
         internal static bool SupportsExpressions=>Active&&Instance.state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==Client.LocalPlayer.ActorNumber)?["expressions"] is JArray;
         internal static void Expressions(byte[] weights){if(SupportsExpressions)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","expression"},{"weights",new JArray(weights.Select(x=>(int)x))}}}});}
@@ -316,7 +319,7 @@ namespace StarlightCabaret
                 if(pair.Key=="StarlightCabaret.loop.motion"&&pair.Value is JArray sample&&sample.Count==4&&props[pair.Key] is int[] current&&current.Length==4&&unchecked((int)sample[0]-current[0])<=0)continue;
                 props[pair.Key]=pair.Value.Type==JTokenType.Array?pair.Value.Select(v=>(int)v).ToArray():pair.Value.Type==JTokenType.Boolean?(object)(bool)pair.Value:(int)pair.Value;
             }
-            for(int i=0;i<30;i++)props["StarlightCabaret.seat."+(i+1)]=(int)state["seats"][i];
+            var seats=(JArray)state["seats"];for(int i=0;i<seats.Count;i++)props["StarlightCabaret.seat."+(i+1)]=(int)seats[i];
             props["StarlightCabaret.post.lock"]=(int)state["stamp"];
         }
         IEnumerator Boot(int token)
@@ -364,7 +367,7 @@ namespace StarlightCabaret
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
             predictionSupported=p["native_motion_ack"] is bool supported&&supported;
-            int motorVersion=p["native_motor"] is int version?version:0;prediction.StockMotor=motorVersion==1;prediction.Stock2=motorVersion>=2;lastMotorTick=0;
+            int motorVersion=p["native_motor"] is int version?version:0;prediction.StockMotor=motorVersion==1;prediction.Stock2=motorVersion>=2;prediction.Ice=world=>CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);lastMotorTick=0;
             cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
             // motor 2: this client walks, jumps, slides and tumbles as the stock game does (and a server that does asks for it).
             var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported},{"motor",2}};

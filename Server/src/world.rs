@@ -1,5 +1,5 @@
 use crate::{
-    HUMAN_LIMIT, MAP_SEATS, PROTOCOL, TICK_HZ,
+    HUMAN_LIMIT, MAP_SEATS, MAX_SEATS, PROTOCOL, TICK_HZ,
     activities::{Activities, Track},
 };
 use rapier3d::prelude::*;
@@ -22,6 +22,13 @@ pub struct Seat {
     pub index: usize,
     pub position: [f32; 3],
     pub rotation: [f32; 4],
+}
+/// A sheet of ice, in the map's own measure: its outline seen from above (x, z), at a height.
+#[derive(Clone, Deserialize)]
+pub struct IceDef {
+    pub outline: Vec<[f32; 2]>,
+    /// Feet between these two heights are on it.
+    pub level: [f32; 2],
 }
 #[derive(Clone, Deserialize)]
 pub struct MeshDef {
@@ -60,10 +67,28 @@ pub struct Map {
     #[serde(default)]
     pub quest: Option<QuestDef>,
     pub gifts: Vec<[f32; 3]>,
+    /// The market stall (see drinks.rs). Absent in maps without one.
+    #[serde(default)]
+    pub stall: Option<StallDef>,
+    /// Where the ground is ice (see motor.rs: slow to start, slow to stop). Absent in maps without any.
+    #[serde(default)]
+    pub ice: Vec<IceDef>,
     pub express_path: Vec<[f32; 3]>,
     pub express_south_index: usize,
 }
 impl Map {
+    /// Whether feet at this place in the world stand on ice.
+    pub fn icy(&self, x: f32, feet: f32, z: f32) -> bool {
+        let (x, y, z) = (x - self.origin[0], feet - self.origin[1], z - self.origin[2]);
+        self.ice.iter().any(|i| {
+            // Even-odd: how many edges a ray from the point toward +x crosses.
+            let n = i.outline.len();
+            y >= i.level[0] && y <= i.level[1] && (0..n).filter(|&k| {
+                let (a, b) = (i.outline[k], i.outline[(k + 1) % n]);
+                (a[1] > z) != (b[1] > z) && x < a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+            }).count() % 2 == 1
+        })
+    }
     /// Places to arrive for the guests the hall's own anchors cannot take: rows across the courtyard
     /// before the doors, each clear of everything that stands there (whichever way a box is turned).
     fn overflow(&mut self) {
@@ -99,13 +124,16 @@ impl Map {
         m.lay_cups();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
-            || m.seats.len() != MAP_SEATS
+            || m.seats.len() < MAP_SEATS
+            || m.seats.len() > MAX_SEATS
             || m.post_clues.len() != 3
             || m.festival_stations.len() != 3
             || m.rail_stations.len() != 6
             || m.tables.len() != 12
             || (!m.drinks.is_empty() && m.drinks.len() != MAP_SEATS)
             || m.gifts.len() != 4
+            || m.ice.len() > 16
+            || m.ice.iter().any(|i| i.outline.len() < 3 || i.outline.len() > 128 || !i.outline.iter().flatten().chain(&i.level).all(|x| x.is_finite()) || i.level[0] >= i.level[1])
             || m.express_path.len() < 4
             || m.express_path.len() > 4096
             || m.express_south_index >= m.express_path.len()
@@ -266,6 +294,8 @@ pub enum Action {
     DrinkSip { drink: usize },
     /// Throw what is in the cup one holds the way one looks.
     DrinkSplash { drink: usize },
+    /// A cup of this kind from the market stall, for a token.
+    DrinkBuy { kind: usize },
     PropGrab {
         prop: usize,
         /// Where the player's crosshair met the prop, in world space.
@@ -428,6 +458,8 @@ const TUMBLE_CARRY: f32 = 0.72;
 /// On its foot the body grips the ground and trips over it; on its side it slides.
 const TUMBLE_GRIP: f32 = 0.45;
 const TUMBLE_FRICTION: f32 = 0.26;
+/// What a fallen body or a thing of the world rubs with on ice.
+pub(crate) const ICE_FRICTION: f32 = 0.03;
 /// The stock tumble: a pill 0.6 m long and 0.4 m thick with a box 0.27 m square and 0.4 m tall in its
 /// lower end, which gives it a flat foot. Standing still it stays standing; thrown, it goes end over
 /// end on its corners and soon lies still.
@@ -469,7 +501,8 @@ pub struct Room {
     #[cfg(test)]
     envelope_shove: Option<Vector>,
     players: BTreeMap<i32, Player>,
-    seats: [i32; MAP_SEATS],
+    /// Who sits where: the hall's thirty chairs first, then whatever else the map has to sit on.
+    seats: Vec<i32>,
     drinks: Vec<Drink>,
     props: Vec<Prop>,
     quest: Quest,
@@ -563,7 +596,8 @@ impl Room {
         }
         let quest = Quest::new(wing.map_or(0, |q| q.rooms.len()), epoch ^ 0x9E3779B97F4A7C15);
         let drinks = Self::drinks_new(&map);
-        Ok(Self {
+        let seats = vec![0; map.seats.len()];
+        let mut made = Self {
             room,
             open: false,
             tick: 0,
@@ -575,7 +609,7 @@ impl Room {
             #[cfg(test)]
             envelope_shove: None,
             players: BTreeMap::new(),
-            seats: [0; MAP_SEATS],
+            seats,
             drinks,
             props,
             quest,
@@ -587,7 +621,9 @@ impl Room {
             engine_body,
             coach_body,
             car_bodies,
-        })
+        };
+        made.stall_stock();
+        Ok(made)
     }
     pub fn restore(s: SavedRoom, map: Arc<Map>, epoch: u64) -> Result<Self> {
         if s.stamp > 3 {
@@ -784,6 +820,7 @@ impl Room {
             Action::QuestPress { button } => self.quest_press(actor, button)?,
             Action::DrinkSip { drink } => self.drink_sip(actor, drink)?,
             Action::DrinkSplash { drink } => self.drink_splash(actor, drink)?,
+            Action::DrinkBuy { kind } => self.drink_buy(actor, kind)?,
             Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
             Action::PropRelease => self.prop_release(actor)?,
             // Hold distance is not replicated state, so it is not a revision.
@@ -804,7 +841,7 @@ impl Room {
             }
             Action::Sit { .. } if p.tumble.is_some() => return Err("tumbling".into()),
             Action::Sit { seat } => {
-                if seat >= MAP_SEATS {
+                if seat >= self.seats.len() {
                     return Err("invalid_seat".into());
                 }
                 if p.seat.is_some() || self.activities.berths.contains(&actor) {
@@ -1129,9 +1166,15 @@ impl Room {
                         p.tumble = Some(fallen);
                         self.physics.colliders[p.collider].set_friction(TUMBLE_FRICTION);
                     }
+                    // On ice a fallen body rubs on next to nothing and slides until it runs out of ice.
+                    let icy = self.map.icy(at.x, at.y - 0.30, at.z);
+                    let grip = if icy { ICE_FRICTION } else if fallen.upright { TUMBLE_GRIP } else { TUMBLE_FRICTION };
+                    if (self.physics.colliders[p.collider].friction() - grip).abs() > 0.0001 {
+                        self.physics.colliders[p.collider].set_friction(grip);
+                    }
                     let rb = &mut self.physics.bodies[p.body];
                     let slow = rb.linvel().length() < 0.5;
-                    rb.set_linear_damping(if slow { 4. } else { 0. });
+                    rb.set_linear_damping(if slow && !icy { 4. } else if slow { 0.8 } else { 0. });
                     rb.set_angular_damping(if slow { 6. } else { 1. });
                 }
                 continue;
@@ -1182,8 +1225,10 @@ impl Room {
             let (sin, cos) = yaw.to_radians().sin_cos();
             let keys = [direction[0] * cos - direction[1] * sin, direction[0] * sin + direction[1] * cos];
             let mut velocity = self.physics.bodies[p.body].linvel();
+            let at = self.physics.bodies[p.body].translation();
+            let ice = p.grounded && self.map.icy(at.x, at.y - p.half(), at.z);
             let delta = p.motor.advance(
-                crate::motor::Drive { keys, yaw, crouch: p.crouched, sprint: fresh && p.input.as_ref().is_some_and(|i| i.sprint), grounded: p.grounded },
+                crate::motor::Drive { keys, yaw, crouch: p.crouched, sprint: fresh && p.input.as_ref().is_some_and(|i| i.sprint), grounded: p.grounded, ice },
                 dt,
             );
             velocity.x = delta[0] * TICK_HZ as f32;
@@ -1353,7 +1398,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|self.physics.bodies[p.body].rotation().to_array()),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|self.physics.bodies[p.body].rotation().to_array()),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 

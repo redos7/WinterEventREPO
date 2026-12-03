@@ -9,6 +9,12 @@
 //! Sprinting ramps from 2 to 5 m/s over five steps. Crouching within half a second of a sprint is a
 //! slide: the sprint's velocity is carried on for half a second, fading, on top of the crawl.
 pub const STEP: f32 = 0.02;
+/// On ice the body's velocity closes this much of the gap to what the legs ask for every step, not half
+/// of it: getting going and turning take a good half-second. (A thing of our own; the stock game has no ice.)
+pub const ICE_GAIN: f32 = 0.035;
+/// And with nothing asked of it, the body keeps this much of its speed every step: it glides on for a
+/// couple of metres from a walk and half a dozen from a run.
+pub const ICE_GLIDE: f32 = 0.985;
 pub const STATE: usize = 18;
 #[derive(Clone, Debug)]
 pub struct Motor {
@@ -34,6 +40,8 @@ pub struct Drive {
     pub crouch: bool,
     pub sprint: bool,
     pub grounded: bool,
+    /// Standing on ice.
+    pub ice: bool,
 }
 impl Motor {
     pub fn sliding(&self) -> bool {
@@ -126,8 +134,9 @@ impl Motor {
                 }
                 // Out of the view's frame into the world, and half of the way there.
                 let world = [s[2] * cos + s[3] * sin, -s[2] * sin + s[3] * cos];
+                let gain = if drive.ice && drive.grounded { ICE_GAIN } else { 0.5 };
                 for k in 0..2 {
-                    s[4 + k] += (world[k] - s[4 + k]) * 0.5;
+                    s[4 + k] += (world[k] - s[4 + k]) * gain;
                 }
                 s[17] = 0.1;
             } else {
@@ -136,7 +145,15 @@ impl Motor {
                 s[3] = 0.;
                 // Nothing drives the body now. On the ground its own friction stops it within a step;
                 // in the air it keeps what little it had.
-                if drive.grounded {
+                if drive.grounded && drive.ice {
+                    // On ice nothing stops it at once.
+                    s[4] *= ICE_GLIDE;
+                    s[5] *= ICE_GLIDE;
+                    if s[4] * s[4] + s[5] * s[5] < 0.0025 {
+                        s[4] = 0.;
+                        s[5] = 0.;
+                    }
+                } else if drive.grounded {
                     s[4] = 0.;
                     s[5] = 0.;
                 }
@@ -173,6 +190,52 @@ mod tests {
             assert!((a.state[4] - b.state[4]).abs() < 0.001);
         }
         assert!(a.state[4].abs() < 0.001);
+    }
+    #[test]
+    fn ice_is_slow_to_start_and_slow_to_stop() {
+        let on = |x: f32, sprint: bool| Drive { keys: [x, 0.], sprint, grounded: true, ice: true, ..Default::default() };
+        let (mut m, mut dry) = (Motor::default(), Motor::default());
+        // Half a second of walking: the dry body is at its pace, the one on ice is little more than half-way.
+        for _ in 0..25 {
+            m.advance(on(1., false), STEP);
+            dry.advance(keys(1., 0., false), STEP);
+        }
+        assert!(dry.state[4] > 1.9 && m.state[4] > 0.5 && m.state[4] < 1.3, "{} {}", dry.state[4], m.state[4]);
+        // Given time it walks as fast as anywhere.
+        for _ in 0..250 {
+            m.advance(on(1., false), STEP);
+        }
+        assert!((m.state[4] - 2.).abs() < 0.02, "{}", m.state[4]);
+        // Keys let go: it glides between two and three metres and stops for good.
+        let mut far = 0.;
+        for _ in 0..500 {
+            far += m.advance(on(0., false), STEP)[0];
+        }
+        assert!(far > 2. && far < 3. && m.state[4] == 0., "glided {far}, speed {}", m.state[4]);
+        // From a run, half a dozen metres; and whatever the tick, the same way.
+        let (mut a, mut b) = (Motor::default(), Motor::default());
+        let (mut xa, mut xb) = (0., 0.);
+        for i in 0..600 {
+            let d = if i < 240 { on(1., true) } else { on(0., false) };
+            xa += a.advance(d, 1. / 30.)[0];
+            for _ in 0..4 {
+                xb += b.advance(d, 1. / 120.)[0];
+            }
+            if i == 239 {
+                assert!(a.state[4] > 4.8, "ran at {}", a.state[4]);
+                far = xa;
+            }
+        }
+        assert!((xa - xb).abs() < 0.002 && xa - far > 5.5 && xa - far < 7.5, "glided {} ({} against {})", xa - far, xa, xb);
+        // Turning on ice: a second after the keys ask for the other way, it is still going the first.
+        let mut t = Motor::default();
+        for _ in 0..300 {
+            t.advance(on(1., true), STEP);
+        }
+        for _ in 0..25 {
+            t.advance(on(-1., true), STEP);
+        }
+        assert!(t.state[4] > 0.5, "turned in half a second: {}", t.state[4]);
     }
     #[test]
     fn measured_walk_and_sprint_speed() {
