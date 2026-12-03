@@ -2071,9 +2071,9 @@ mod coin_regression {
         let people: Vec<ColliderHandle> = r.players.values().map(|p| p.collider).collect();
         let not_people = |handle: ColliderHandle, _: &Collider| !people.contains(&handle);
         let free = |v: &Vector| {
-            let knee = *v + Vector::Y * 0.4;
+            // At the knee and at the chest: a carriage standing at the platform has its floor at 0.8 m, over a knee.
             let filter = QueryFilter::default().exclude_sensors().predicate(&not_people);
-            [Vector::X, Vector::NEG_X, Vector::Z, Vector::NEG_Z].iter().all(|dir| r.physics.cast_ray(&Ray::new(knee, *dir), 0.45, true, filter).is_none())
+            [0.4, 1.0].iter().all(|up| [Vector::X, Vector::NEG_X, Vector::Z, Vector::NEG_Z].iter().all(|dir| r.physics.cast_ray(&Ray::new(*v + Vector::Y * *up, *dir), 0.45, true, filter).is_none()))
                 && r.physics.cast_ray(&Ray::new(*v + Vector::Y * 1.8, Vector::NEG_Y), 1.75, true, filter).is_none()
         };
         let known: std::collections::HashMap<(i32, i32), Vector> = cells.iter().filter(|v| free(v) || v.distance(to) < 0.1).map(|v| (key(*v), *v)).collect();
