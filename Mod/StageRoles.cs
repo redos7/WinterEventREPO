@@ -28,6 +28,11 @@ namespace StarlightCabaret {
    if(role=="operator"&&Input.GetKeyDown(KeyCode.R))action="role_broadcast";
    if(action!=null){nextKey=Time.unscaledTime+.25f;NativeCabaretClient.RoleAction(action);}
   }
+  /// Somebody in the quest room that the operator is showing on the stage screen: the hall hears that room
+  /// through its speakers (the server sends the hall that room's voices only while it is shown).
+  internal static bool OnAir(int actor){var stage=NativeCabaretClient.World?["stage_roles"];int shown=(int?)stage?["broadcast"]??0;if(shown<=0||actor<=0)return false;
+   var camera=Player(shown);var p=Player(actor);if(camera==null||p==null)return false;var there=camera["wing"];var here=p["wing"];
+   return there!=null&&here!=null&&there.Type==JTokenType.Integer&&here.Type==JTokenType.Integer&&(int)there==(int)here;}
   internal static bool Amplified(int actor){var p=Player(actor);if(p==null)return false;string role=(string)p["role"]?["kind"];Vector3 pos=V(p["position"]);var stage=NativeCabaretClient.World?["stage_roles"];
    if(role=="dj")return Vector3.Distance(pos,V(stage?["dj_position"]))<1.5f;
    if(role!="host")return false;if((int?)stage?["microphone"]==actor)return true;
