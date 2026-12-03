@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.12.0")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.13.0")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -111,6 +111,7 @@ namespace StarlightCabaret
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
                     root.AddComponent<StageRoles>().Bind(hall);
                     root.AddComponent<FestiveLights>();
+                    root.AddComponent<ClockTower>();
                     root.AddComponent<NativeProps>();
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
@@ -129,6 +130,9 @@ namespace StarlightCabaret
             // generator uses event SpawnPoints for player placement before play opens.
             foreach(var renderer in room.GetComponentsInChildren<Renderer>(true))renderer.forceRenderingOff=true;
             foreach(var light in room.GetComponentsInChildren<Light>(true))light.enabled=false;
+            // The truck stays for its services, unseen. Its green screen is a world-space canvas, not a renderer,
+            // and the game switches some of its lights and effects back on while it runs: a keeper holds all of it off.
+            {var keeper=room.gameObject.GetComponent<StockRoomMute>()??room.gameObject.AddComponent<StockRoomMute>();int extra=keeper.Apply();Logger.LogInfo("Stock start room put out of sight: "+extra+" more thing(s) beyond renderers and lights (its screen canvas among them)");}
             foreach(var floor in room.GetComponentsInChildren<DirtFinderMapFloor>(true))Destroy(floor);
             foreach(var wall in room.GetComponentsInChildren<DirtFinderMapWall>(true))Destroy(wall);
             foreach(var point in room.GetComponentsInChildren<SpawnPoint>(true))Destroy(point);

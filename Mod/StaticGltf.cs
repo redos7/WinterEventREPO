@@ -16,7 +16,7 @@ namespace StarlightCabaret
 
         internal StaticGltf(string resource)
         {
-            using var stream = typeof(StaticGltf).Assembly.GetManifestResourceStream(resource)
+            using var stream = Packed.Open(resource)
                 ?? throw new FileNotFoundException("Missing model", resource);
             using var input = new BinaryReader(stream);
             if (input.ReadUInt32() != 0x46546C67 || input.ReadUInt32() != 2 || input.ReadUInt32() != stream.Length)

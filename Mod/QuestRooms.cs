@@ -39,6 +39,16 @@ namespace StarlightCabaret
             {"book_red",("КРАСНЫЕ",new Color(.85f,.16f,.14f))},{"book_green",("ЗЕЛЁНЫЕ",new Color(.2f,.65f,.3f))},{"book_blue",("СИНИЕ",new Color(.25f,.45f,.9f))},{"book_gold",("ЗОЛОТЫЕ",new Color(.92f,.74f,.25f))},
             {"gear_1",("САМАЯ МАЛАЯ",new Color(.9f,.75f,.4f))},{"gear_2",("МАЛАЯ",new Color(.9f,.75f,.4f))},{"gear_3",("БОЛЬШАЯ",new Color(.9f,.75f,.4f))},{"gear_4",("САМАЯ БОЛЬШАЯ",new Color(.9f,.75f,.4f))},
         };
+        // What the host's hunt may be for: the model it is drawn with, its tint, and how it is named ("ищем …", "… найден").
+        internal static readonly (string asset,Color tint,string what,string name)[] HuntKinds=
+        {
+            ("gift_parcel",new Color(1f,.8f,.3f),"золотой подарок","Золотой подарок"),("brass_gear",Color.white,"латунную шестерню","Латунная шестерня"),
+            ("storm_lantern",Color.white,"старый фонарь","Старый фонарь"),("travel_trunk",Color.white,"потерянный саквояж","Потерянный саквояж"),
+            ("book_stack",new Color(1f,.6f,.5f),"стопку книг","Стопка книг"),("pumpkin",Color.white,"тыкву","Тыква"),
+        };
+        internal static (string asset,Color tint,string what,string name) HuntKind(JToken hunt)=>HuntKinds[Mathf.Clamp((int?)hunt?["kind"]??0,0,HuntKinds.Length-1)];
+        sealed class Stash{internal GameObject Root;internal Vector3 At;internal bool Modelled;internal int Kind;}
+        readonly List<Stash> hidden=new List<Stash>();int huntRound=-1,huntFound=-1;bool huntRunning;
         internal static QuestRooms Instance;
         /// The local player's team is riding the night run right now.
         internal static bool NightRun{get;private set;}
@@ -47,7 +57,7 @@ namespace StarlightCabaret
         int minutes=-1,results=-1;ulong struck;string banner;float bannerUntil;Color bannerColor=Color.white;
         void Awake(){Instance=this;}
         void OnDestroy(){if(Instance==this)Instance=null;Clear();}
-        void Clear(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();if(holder)Destroy(holder.gameObject);holder=null;views=Array.Empty<View>();built=null;minutes=results=-1;struck=0;}
+        void Clear(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();foreach(var h in hidden)if(h.Root)Destroy(h.Root);hidden.Clear();huntRound=huntFound=-1;huntRunning=false;if(holder)Destroy(holder.gameObject);holder=null;views=Array.Empty<View>();built=null;minutes=results=-1;struck=0;}
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         Label Text(string name,Vector3 position,Vector3 normal,Vector2 size,float max,Color color)
         {
@@ -435,6 +445,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             if(here<0)for(int i=0;i<views.Length&&i<runs.Count;i++)if(views[i].Type=="voyage"&&Member(quest,(int?)runs[i]["team"]??0)){here=i;NightRun=true;break;}
             for(int i=0;i<views.Length&&i<runs.Count;i++)Present(views[i],(JObject)runs[i],quest,role!="guest",here==i,body);
             Announce(quest);
+            Hunt(quest,here<0&&role!="host"&&role!="operator",body);
             if(here<0||here>=views.Length)return;
             var view=views[here];var run=(JObject)runs[here];int team=(int?)run["team"]??0;if(team==0)return;
             if(!Member(quest,team))return;
@@ -442,6 +453,56 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             string hint=(string)run["hint"];
             SemiFunc.UIFocusText(view.Title+" · "+Clock(Remaining(view,run))+" · "+Progress(view,(JObject)run["state"]).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
             Press(view);
+        }
+        // The host's hunt: things lie about the estate, and the server says where one is only once somebody
+        // has come near it. Each is drawn where it lies, glowing and turning; standing by it offers to take it.
+        void Hunt(JObject quest,bool playing,Vector3 body)
+        {
+            var hunt=quest["hunt"] as JObject;bool running=hunt!=null&&(bool?)hunt["running"]==true;
+            var shown=running?((JArray)hunt["items"]).Select(V).ToList():new List<Vector3>();int kind=Mathf.Clamp((int?)hunt?["kind"]??0,0,HuntKinds.Length-1);
+            for(int i=hidden.Count-1;i>=0;i--)if(hidden[i].Kind!=kind||!shown.Any(p=>(p-hidden[i].At).sqrMagnitude<.01f)){if(hidden[i].Root)Destroy(hidden[i].Root);hidden.RemoveAt(i);}
+            foreach(var at in shown)
+            {
+                if(hidden.Any(h=>(h.At-at).sqrMagnitude<.01f)||!holder)continue;
+                var root=new GameObject("Quest hunt item");root.transform.SetParent(holder,true);root.transform.position=at;
+                var glow=root.AddComponent<Light>();glow.type=LightType.Point;glow.color=new Color(1f,.82f,.4f);glow.range=4.5f;glow.intensity=1.8f;glow.shadows=LightShadows.None;
+                hidden.Add(new Stash{Root=root,At=at,Kind=kind});
+            }
+            foreach(var h in hidden)
+            {
+                if(!h.Root)continue;
+                if(!h.Modelled&&QuestWing.Instance&&QuestWing.Instance.Ready)
+                {
+                    h.Modelled=true;var info=HuntKinds[h.Kind];var model=QuestWing.Instance.PropModel(info.asset,Vector3.one*.5f,h.Root.transform,info.tint);
+                    if(!model){var plain=GameObject.CreatePrimitive(PrimitiveType.Cube);Destroy(plain.GetComponent<Collider>());plain.transform.SetParent(h.Root.transform,false);plain.transform.localScale=Vector3.one*.35f;var mat=new Material(WardrobeModels.LitShader());if(mat.HasProperty("_Color"))mat.SetColor("_Color",new Color(1f,.8f,.3f));owned.Add(mat);plain.GetComponent<Renderer>().sharedMaterial=mat;}
+                }
+                // Lying on the ground it would be one more prop: it hovers, turns and breathes light.
+                h.Root.transform.position=h.At+Vector3.up*(.12f+.07f*Mathf.Sin(Time.time*2.1f+h.At.x));h.Root.transform.rotation=Quaternion.Euler(0,Time.time*70f,0);
+            }
+            int round=(int?)hunt?["round"]??0;var found=hunt?["found"] as JArray;int count=(int?)hunt?["count"]??0;
+            if(huntRound<0){huntRound=round;huntFound=found?.Count??0;huntRunning=running;}
+            else
+            {
+                var info=HuntKinds[kind];
+                if(running&&(round!=huntRound||!huntRunning))Banner("ИЩЕМ: "+info.what.ToUpperInvariant(),new Color(1f,.85f,.35f),5);
+                else if(found!=null&&found.Count>huntFound&&round==huntRound)
+                {
+                    var last=found[found.Count-1];bool mine=(int)last["actor"]==CabaretNetwork.Actor;
+                    if(mine)Banner("НАЙДЕНО! +"+((int?)built?["hunt"]?["points"]??10),new Color(.4f,1f,.5f),3);
+                    else SemiFunc.UIFocusText(((string)last["name"]??"Игрок")+" — находка "+found.Count+" из "+count,Color.white,new Color(1f,.85f,.3f),4f);
+                }
+                else if(!running&&huntRunning&&round==huntRound&&(found?.Count??0)<count)SemiFunc.UIFocusText("Поиск окончен: найдено "+(found?.Count??0)+" из "+count,Color.white,new Color(1f,.85f,.3f),5f);
+                huntRound=round;huntFound=found?.Count??0;huntRunning=running;
+            }
+            if(!running||!playing)return;
+            var names=hunt["hint"] as JArray;// The mission line holds about two short lines: three places by name, the rest by count.
+            string where=names!=null&&names.Count>0?" · ищите: "+string.Join(", ",names.Take(3).Select(n=>(string)n))+(names.Count>3?" и ещё "+(names.Count-3):""):"";
+            SemiFunc.UIFocusText("Поиск · "+HuntKinds[kind].name+" · найдено "+(found?.Count??0)+" из "+count+" · "+Clock((int?)hunt["remaining"]??0)+where,Color.white,new Color(1f,.85f,.3f),1f);
+            var pc=PlayerController.instance;if(!pc||!pc.rb)return;
+            float reach=((float?)built?["hunt"]?["reach"]??1.9f)-.15f;var centre=body+Vector3.up*.9f;
+            if(!hidden.Any(h=>Vector3.Distance(centre,h.At)<=reach))return;
+            var key=CabaretPlugin.UseKey;SemiFunc.UIItemInfoText(null,"["+key+"]  Забрать: "+HuntKinds[kind].what);
+            if(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&Input.GetKeyDown(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",0}});
         }
         static bool Member(JObject quest,int team)=>team!=0&&quest["teams"]?.Any(t=>(int)t["id"]==team&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
         // Something within arm's reach that can be pressed: say so in the item prompt and press on the use key.

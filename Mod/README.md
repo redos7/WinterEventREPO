@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.12.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.13.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Join Event Server** in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -317,3 +317,47 @@ sound from where they hang.
 Needs the 2.12.0 backend (new rooms, and a train that now stops exactly at the
 station it is sent to). Against an older backend the new rooms simply are not
 offered.
+
+### 2.13.0 the hunt, the scores, a real clock and furnished rooms
+
+**The hunt.** A new event for the host (Esc → Квест → Очки → «Спрятать»):
+one to eight things are hidden around the estate and everybody goes looking.
+A hidden thing hovers, turns and glows; stand by it and press the use key.
+The host can give a hint (which parts of the estate still hide something) or
+stop the round; it ends by itself after five minutes. Where things lie is the
+server's secret until somebody has walked up to one.
+
+**Scores.** Ten points for a find, five to each member of a team for a solved
+room. The host's desk has a new «Очки» page: every player with points, finds
+and rooms, − and + to correct by hand, «Обнулить», and a switch that puts the
+table on the stage screen for the hall (the curtain opens for it as it does
+for the operator's picture).
+
+**The station clock.** The clock tower is rebuilt: boarded shaft with corner
+posts, dentilled cornice, flared snow roof, a lit lantern stage, a spire and
+two brass lanterns on the front. It has three dials, front and both sides,
+with Roman numerals, and they show the time of your own computer; the second
+hand ticks.
+
+**The DJ.** For a player with the DJ role the microphone is sent as it is: the
+speech gate that cuts quiet passages is off and the stream is 128 kbit/s
+instead of a speech rate. (The mod's voice channel never had noise suppression,
+echo cancelling or automatic gain; the gate was the only processing in it.)
+At the desk the DJ sees «Громкость в зал», a level meter in decibels with a
+peak mark and a red zone, and whether the microphone is live at all.
+
+**Quest rooms.** All twenty rooms are furnished: paintings and railway maps on
+the walls, armchairs, benches, candelabra, tool racks, steam pipes, a coal
+bin, an anvil, busts, hand trucks and crate piles (fifteen new models). The
+bare ones (Сундук, Скрипучий пол, Мост, Кладовая памяти, Мастерская,
+Зеркальная галерея) most of all. Models that players could walk through now
+collide at their real size, the bells stand square to the walls, boards no
+longer reach into ceilings and the greenhouse ferns stay inside the room.
+
+**Costumes.** The wardrobe (Esc → Skins) shows all ten costumes on one page as
+portrait cards with the role under each name.
+
+Stage role hints are in Russian. The mod is 25 MB smaller (the two large
+models are stored compressed).
+
+Needs the 2.13.0 backend.

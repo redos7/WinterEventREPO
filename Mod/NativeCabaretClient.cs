@@ -87,7 +87,7 @@ namespace StarlightCabaret
         static string GetNativeMapHash()
         {
             using var sha=SHA256.Create();
-            using var map=typeof(CabaretPlugin).Assembly.GetManifestResourceStream("StarlightCabaret.glb");
+            using var map=Packed.Open("StarlightCabaret.glb");
             string hash=BitConverter.ToString(sha.ComputeHash(map)).Replace("-","").ToLowerInvariant();
             // Both visual revisions export the same collision meshes, sockets and interactions.
             const string visualMapHash="e6fd02b2c2c9ca350955b13bcf80f1928cf2e258749b85727bd29d45e17ab3a0";

@@ -1338,13 +1338,104 @@
    "asset": "steamer_trunk_stack",
    "room": "wardrobe",
    "position": [
-    163.4,
+    163.25,
     0,
     -28.3
    ],
-   "yaw": -135,
+   "yaw": -90,
    "height": 1.1,
    "width": null,
+   "hang": false
+  },
+  {
+   "asset": "mirror_stand",
+   "room": "wardrobe",
+   "position": [
+    156.4,
+    0,
+    -23.7
+   ],
+   "yaw": 90,
+   "height": 1.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "leather_armchair",
+   "room": "wardrobe",
+   "position": [
+    156.7,
+    0,
+    -26.3
+   ],
+   "yaw": 90,
+   "height": 1.15,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "side_table_vase",
+   "room": "wardrobe",
+   "position": [
+    156.5,
+    0,
+    -25.1
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "coat_rack",
+   "room": "wardrobe",
+   "position": [
+    163.55,
+    0,
+    -22.5
+   ],
+   "yaw": -90,
+   "height": 1.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "wardrobe",
+   "position": [
+    163.6,
+    0,
+    -26.6
+   ],
+   "yaw": 0,
+   "height": 1.7,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "wardrobe",
+   "position": [
+    156.07,
+    1.75,
+    -27.6
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.5,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "wardrobe",
+   "position": [
+    163.93,
+    1.75,
+    -28.0
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.3,
    "hang": false
   },
   {
@@ -1481,12 +1572,103 @@
    "asset": "mail_sacks",
    "room": "telegraph",
    "position": [
-    175.8,
+    175.7,
     0,
-    -28.3
+    -28.0
    ],
-   "yaw": 60,
+   "yaw": 90,
    "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "telegraph",
+   "position": [
+    177.6,
+    1.7,
+    -21.07
+   ],
+   "yaw": 180,
+   "height": null,
+   "width": 1.9,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "telegraph",
+   "position": [
+    177.8,
+    0,
+    -28.6
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "telegraph",
+   "position": [
+    179.45,
+    0,
+    -21.5
+   ],
+   "yaw": 0,
+   "height": 1.7,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "hand_truck",
+   "room": "telegraph",
+   "position": [
+    179.25,
+    0,
+    -28.2
+   ],
+   "yaw": 90,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "telegraph",
+   "position": [
+    182.3,
+    1.75,
+    -28.93
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 1.8,
+   "hang": false
+  },
+  {
+   "asset": "side_table_vase",
+   "room": "telegraph",
+   "position": [
+    180.7,
+    0,
+    -28.5
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "leather_armchair",
+   "room": "telegraph",
+   "position": [
+    182.9,
+    0,
+    -21.6
+   ],
+   "yaw": 180,
+   "height": 1.15,
    "width": null,
    "hang": false
   },
@@ -1553,6 +1735,84 @@
    "yaw": 180,
    "height": 2.0,
    "width": null,
+   "hang": false
+  },
+  {
+   "asset": "crate_pile",
+   "room": "scale",
+   "position": [
+    203.1,
+    0,
+    -21.9
+   ],
+   "yaw": 180,
+   "height": 1.15,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "hand_truck",
+   "room": "scale",
+   "position": [
+    203.5,
+    0,
+    -23.7
+   ],
+   "yaw": -90,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "scale",
+   "position": [
+    196.55,
+    0,
+    -21.6
+   ],
+   "yaw": 0,
+   "height": 0.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "scale",
+   "position": [
+    197.35,
+    0,
+    -21.55
+   ],
+   "yaw": 0,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wall_gauge",
+   "room": "scale",
+   "position": [
+    196.07,
+    2.0,
+    -27.2
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 0.7,
+   "hang": false
+  },
+  {
+   "asset": "tool_rack",
+   "room": "scale",
+   "position": [
+    203.93,
+    1.5,
+    -27.6
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.5,
    "hang": false
   },
   {
@@ -1624,9 +1884,9 @@
    "asset": "steamer_trunk_stack",
    "room": "scale",
    "position": [
-    203.4,
+    203.3,
     0,
-    -25.5
+    -25.6
    ],
    "yaw": -90,
    "height": 1.0,
@@ -1670,6 +1930,149 @@
    "yaw": 180,
    "height": null,
    "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "chest",
+   "position": [
+    217.45,
+    0,
+    -29.4
+   ],
+   "yaw": 0,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "chest",
+   "position": [
+    217.4,
+    0,
+    -28.6
+   ],
+   "yaw": 0,
+   "height": 0.85,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_crate",
+   "room": "chest",
+   "position": [
+    222.55,
+    0,
+    -29.0
+   ],
+   "yaw": 10,
+   "height": 0.75,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "chest",
+   "position": [
+    217.35,
+    0,
+    -23.8
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "chest",
+   "position": [
+    222.65,
+    0,
+    -26.2
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "crate_pile",
+   "room": "chest",
+   "position": [
+    217.85,
+    0,
+    -21.0
+   ],
+   "yaw": 90,
+   "height": 1.1,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "marble_bust",
+   "room": "chest",
+   "position": [
+    217.5,
+    0,
+    -17.6
+   ],
+   "yaw": 180,
+   "height": 1.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "marble_bust",
+   "room": "chest",
+   "position": [
+    222.5,
+    0,
+    -17.6
+   ],
+   "yaw": 180,
+   "height": 1.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "chest",
+   "position": [
+    217.07,
+    1.7,
+    -31.0
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.6,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "chest",
+   "position": [
+    222.93,
+    1.8,
+    -24.4
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.9,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "chest",
+   "position": [
+    217.07,
+    1.8,
+    -19.4
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.6,
    "hang": false
   },
   {
@@ -1741,12 +2144,90 @@
    "asset": "mail_sacks",
    "room": "warehouse",
    "position": [
-    156.7,
+    156.9,
     0,
-    3.2
+    3.4
    ],
-   "yaw": 20,
+   "yaw": 0,
    "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "crate_pile",
+   "room": "warehouse",
+   "position": [
+    162.95,
+    0,
+    3.0
+   ],
+   "yaw": 180,
+   "height": 1.25,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "hand_truck",
+   "room": "warehouse",
+   "position": [
+    156.5,
+    0,
+    1.7
+   ],
+   "yaw": 90,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "warehouse",
+   "position": [
+    157.25,
+    0,
+    -3.5
+   ],
+   "yaw": 0,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "tool_rack",
+   "room": "warehouse",
+   "position": [
+    162.2,
+    1.5,
+    -3.93
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 1.6,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "warehouse",
+   "position": [
+    156.07,
+    3.5,
+    0
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 2.0,
+   "hang": false
+  },
+  {
+   "asset": "step_ladder",
+   "room": "warehouse",
+   "position": [
+    163.86,
+    0,
+    -3.2
+   ],
+   "yaw": -90,
+   "height": 3.2,
    "width": null,
    "hang": false
   },
@@ -1846,23 +2327,75 @@
    "room": "mail",
    "position": [
     180,
-    1.9,
+    1.85,
     3.93
    ],
    "yaw": 180,
    "height": null,
-   "width": 3.0,
+   "width": 2.5,
+   "hang": false
+  },
+  {
+   "asset": "hand_truck",
+   "room": "mail",
+   "position": [
+    175.6,
+    0,
+    -2.6
+   ],
+   "yaw": 90,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "mail",
+   "position": [
+    175.07,
+    1.7,
+    1.3
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.7,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "mail",
+   "position": [
+    184.93,
+    1.8,
+    -0.9
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.6,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "mail",
+   "position": [
+    182.1,
+    0,
+    -3.62
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
    "hang": false
   },
   {
    "asset": "mail_sacks",
    "room": "mail",
    "position": [
-    175.7,
+    175.65,
     0,
     -0.2
    ],
-   "yaw": 80,
+   "yaw": 90,
    "height": 0.8,
    "width": null,
    "hang": false
@@ -1871,11 +2404,11 @@
    "asset": "mail_sacks",
    "room": "mail",
    "position": [
-    184.3,
+    184.35,
     0,
-    0.6
+    0.8
    ],
-   "yaw": -70,
+   "yaw": -90,
    "height": 0.75,
    "width": null,
    "hang": false
@@ -1956,6 +2489,110 @@
    "yaw": 90,
    "height": 2.3,
    "width": null,
+   "hang": false
+  },
+  {
+   "asset": "anvil_stump",
+   "room": "workshop",
+   "position": [
+    203.3,
+    0,
+    -3.3
+   ],
+   "yaw": -90,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "tool_rack",
+   "room": "workshop",
+   "position": [
+    203.93,
+    1.55,
+    1.7
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.7,
+   "hang": false
+  },
+  {
+   "asset": "tool_rack",
+   "room": "workshop",
+   "position": [
+    196.07,
+    1.55,
+    -2.5
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.5,
+   "hang": false
+  },
+  {
+   "asset": "step_ladder",
+   "room": "workshop",
+   "position": [
+    196.14,
+    0,
+    1.5
+   ],
+   "yaw": 90,
+   "height": 3.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "workshop",
+   "position": [
+    196.45,
+    0,
+    -3.5
+   ],
+   "yaw": 0,
+   "height": 1.7,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_crate",
+   "room": "workshop",
+   "position": [
+    203.5,
+    0,
+    1.3
+   ],
+   "yaw": 0,
+   "height": 0.6,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "brass_gear",
+   "room": "workshop",
+   "position": [
+    203.93,
+    2.3,
+    -1.9
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 0.9,
+   "hang": false
+  },
+  {
+   "asset": "brass_gear",
+   "room": "workshop",
+   "position": [
+    203.93,
+    2.75,
+    -1.1
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 0.55,
    "hang": false
   },
   {
@@ -2102,6 +2739,84 @@
    "hang": false
   },
   {
+   "asset": "steam_pipes",
+   "room": "boiler",
+   "position": [
+    223.5,
+    0,
+    0.2
+   ],
+   "yaw": -90,
+   "height": 2.3,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "steam_pipes",
+   "room": "boiler",
+   "position": [
+    219.8,
+    0,
+    -3.55
+   ],
+   "yaw": 0,
+   "height": 2.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "coal_bin",
+   "room": "boiler",
+   "position": [
+    218.25,
+    0,
+    3.3
+   ],
+   "yaw": 180,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "coal_bin",
+   "room": "boiler",
+   "position": [
+    221.8,
+    0,
+    3.35
+   ],
+   "yaw": 180,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wall_gauge",
+   "room": "boiler",
+   "position": [
+    222.0,
+    2.0,
+    -3.93
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 0.6,
+   "hang": false
+  },
+  {
+   "asset": "tool_rack",
+   "room": "boiler",
+   "position": [
+    217.8,
+    1.5,
+    -3.93
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 1.4,
+   "hang": false
+  },
+  {
    "asset": "notice_board",
    "room": "boiler",
    "position": [
@@ -2158,12 +2873,181 @@
    "room": "floor",
    "position": [
     160,
-    3.25,
+    3.05,
     10.07
    ],
    "yaw": 0,
    "height": null,
-   "width": 2.6,
+   "width": 2.3,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "floor",
+   "position": [
+    156.38,
+    0,
+    14.2
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "floor",
+   "position": [
+    163.62,
+    0,
+    14.2
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "floor",
+   "position": [
+    156.38,
+    0,
+    19.4
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "floor",
+   "position": [
+    163.62,
+    0,
+    19.4
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "floor",
+   "position": [
+    156.07,
+    1.9,
+    16.8
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "floor",
+   "position": [
+    163.93,
+    1.9,
+    16.8
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "floor",
+   "position": [
+    163.93,
+    1.8,
+    21.9
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.5,
+   "hang": false
+  },
+  {
+   "asset": "persian_rug",
+   "room": "floor",
+   "position": [
+    160,
+    0.005,
+    22.3
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 4.0,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "floor",
+   "position": [
+    160,
+    0,
+    23.65
+   ],
+   "yaw": 180,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "leather_armchair",
+   "room": "floor",
+   "position": [
+    156.7,
+    0,
+    23.3
+   ],
+   "yaw": 180,
+   "height": 1.15,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "side_table_vase",
+   "room": "floor",
+   "position": [
+    163.4,
+    0,
+    23.4
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "coat_rack",
+   "room": "floor",
+   "position": [
+    163.55,
+    0,
+    10.6
+   ],
+   "yaw": 0,
+   "height": 1.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "steamer_trunk_stack",
+   "room": "floor",
+   "position": [
+    156.7,
+    0,
+    10.8
+   ],
+   "yaw": 90,
+   "height": 0.9,
+   "width": null,
    "hang": false
   },
   {
@@ -2202,6 +3086,97 @@
    ],
    "yaw": -90,
    "height": 2.3,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "leather_armchair",
+   "room": "memory",
+   "position": [
+    176.7,
+    0,
+    13.7
+   ],
+   "yaw": 0,
+   "height": 1.15,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "side_table_vase",
+   "room": "memory",
+   "position": [
+    177.8,
+    0,
+    13.5
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "memory",
+   "position": [
+    181.4,
+    0,
+    13.4
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "memory",
+   "position": [
+    183.6,
+    0,
+    19.3
+   ],
+   "yaw": 0,
+   "height": 1.7,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "memory",
+   "position": [
+    183.93,
+    1.8,
+    16.8
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.8,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "memory",
+   "position": [
+    179.6,
+    1.7,
+    13.07
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 1.6,
+   "hang": false
+  },
+  {
+   "asset": "marble_bust",
+   "room": "memory",
+   "position": [
+    176.45,
+    0,
+    19.6
+   ],
+   "yaw": 90,
+   "height": 1.8,
    "width": null,
    "hang": false
   },
@@ -2310,6 +3285,110 @@
    "hang": false
   },
   {
+   "asset": "persian_rug",
+   "room": "mirrors",
+   "position": [
+    200,
+    0.005,
+    17
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 3.6,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "mirrors",
+   "position": [
+    200,
+    0,
+    17
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "marble_bust",
+   "room": "mirrors",
+   "position": [
+    197.7,
+    0,
+    21.55
+   ],
+   "yaw": 180,
+   "height": 1.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "marble_bust",
+   "room": "mirrors",
+   "position": [
+    202.3,
+    0,
+    21.55
+   ],
+   "yaw": 180,
+   "height": 1.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "mirrors",
+   "position": [
+    200,
+    1.8,
+    21.93
+   ],
+   "yaw": 180,
+   "height": null,
+   "width": 2.4,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "mirrors",
+   "position": [
+    195.07,
+    1.9,
+    20.0
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.6,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "mirrors",
+   "position": [
+    204.93,
+    1.9,
+    14.2
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.5,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "mirrors",
+   "position": [
+    196.4,
+    0,
+    21.55
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
    "asset": "pendant_lamp",
    "room": "mirrors",
    "position": [
@@ -2346,6 +3425,84 @@
    "yaw": 90,
    "height": null,
    "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "bridge",
+   "position": [
+    217.5,
+    0,
+    23.4
+   ],
+   "yaw": 0,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_crate",
+   "room": "bridge",
+   "position": [
+    222.5,
+    0,
+    23.4
+   ],
+   "yaw": 12,
+   "height": 0.75,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "bridge",
+   "position": [
+    222.65,
+    0,
+    19.75
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "bridge",
+   "position": [
+    217.35,
+    0,
+    19.75
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "bridge",
+   "position": [
+    220,
+    1.9,
+    23.93
+   ],
+   "yaw": 180,
+   "height": null,
+   "width": 2.2,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "bridge",
+   "position": [
+    222.93,
+    1.8,
+    12.3
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.6,
    "hang": false
   },
   {
@@ -2417,12 +3574,12 @@
    "asset": "potted_palm",
    "room": "greenhouse",
    "position": [
-    155.7,
+    155.9,
     0,
-    -55.3
+    -55.1
    ],
-   "yaw": -172.0,
-   "height": 2.1,
+   "yaw": -164.0,
+   "height": 1.25,
    "width": null,
    "hang": false
   },
@@ -2430,12 +3587,51 @@
    "asset": "potted_palm",
    "room": "greenhouse",
    "position": [
-    164.3,
+    164.1,
+    0,
+    -55.1
+   ],
+   "yaw": 164.0,
+   "height": 1.3,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "potted_palm",
+   "room": "greenhouse",
+   "position": [
+    155.85,
+    0,
+    -48.9
+   ],
+   "yaw": -166.0,
+   "height": 1.2,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "potted_palm",
+   "room": "greenhouse",
+   "position": [
+    162.3,
     0,
     -55.3
    ],
-   "yaw": 172.0,
-   "height": 2.3,
+   "yaw": 92.0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "potted_palm",
+   "room": "greenhouse",
+   "position": [
+    156.95,
+    0,
+    -48.6
+   ],
+   "yaw": -122.0,
+   "height": 0.8,
    "width": null,
    "hang": false
   },
@@ -2445,76 +3641,89 @@
    "position": [
     155.7,
     0,
-    -48.8
+    -53.3
    ],
    "yaw": -172.0,
-   "height": 1.9,
+   "height": 0.85,
    "width": null,
    "hang": false
   },
   {
    "asset": "potted_palm",
+   "room": "greenhouse",
+   "position": [
+    164.25,
+    0,
+    -50.7
+   ],
+   "yaw": 170.0,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "potted_palm",
+   "room": "greenhouse",
+   "position": [
+    157.8,
+    0,
+    -55.35
+   ],
+   "yaw": -88.0,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "greenhouse",
+   "position": [
+    160.2,
+    0,
+    -55.65
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "side_table_vase",
    "room": "greenhouse",
    "position": [
     162.6,
     0,
-    -55.4
+    -48.6
    ],
-   "yaw": 104.0,
-   "height": 1.6,
+   "yaw": 0,
+   "height": 0.95,
    "width": null,
    "hang": false
   },
   {
-   "asset": "potted_palm",
+   "asset": "step_ladder",
    "room": "greenhouse",
    "position": [
-    157.3,
+    155.14,
     0,
-    -48.7
+    -50.1
    ],
-   "yaw": -108.0,
-   "height": 1.5,
+   "yaw": 90,
+   "height": 3.0,
    "width": null,
    "hang": false
   },
   {
-   "asset": "potted_palm",
+   "asset": "landscape_painting",
    "room": "greenhouse",
    "position": [
-    155.6,
-    0,
-    -53.5
+    155.07,
+    1.9,
+    -54.6
    ],
-   "yaw": -176.0,
-   "height": 1.4,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "potted_palm",
-   "room": "greenhouse",
-   "position": [
-    164.4,
-    0,
-    -51.4
-   ],
-   "yaw": 176.0,
-   "height": 1.7,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "potted_palm",
-   "room": "greenhouse",
-   "position": [
-    157.6,
-    0,
-    -55.5
-   ],
-   "yaw": -96.0,
-   "height": 1.3,
-   "width": null,
+   "yaw": 90,
+   "height": null,
+   "width": 1.7,
    "hang": false
   },
   {
@@ -2619,6 +3828,58 @@
    "yaw": 20,
    "height": 0.85,
    "width": null,
+   "hang": false
+  },
+  {
+   "asset": "coal_bin",
+   "room": "kitchen",
+   "position": [
+    181.6,
+    0,
+    -48.6
+   ],
+   "yaw": 180,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "flour_sack",
+   "room": "kitchen",
+   "position": [
+    177.25,
+    0,
+    -48.55
+   ],
+   "yaw": -30,
+   "height": 0.7,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "kitchen",
+   "position": [
+    176.07,
+    1.85,
+    -49.7
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.4,
+   "hang": false
+  },
+  {
+   "asset": "tool_rack",
+   "room": "kitchen",
+   "position": [
+    183.93,
+    1.5,
+    -53.2
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.5,
    "hang": false
   },
   {
@@ -2733,9 +3994,74 @@
     0,
     -48.8
    ],
-   "yaw": 135,
+   "yaw": 90,
    "height": 1.1,
    "width": null,
+   "hang": false
+  },
+  {
+   "asset": "steam_pipes",
+   "room": "plates",
+   "position": [
+    204.5,
+    0,
+    -52.6
+   ],
+   "yaw": -90,
+   "height": 2.3,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "hand_truck",
+   "room": "plates",
+   "position": [
+    195.6,
+    0,
+    -55.0
+   ],
+   "yaw": 90,
+   "height": 1.0,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "crate_pile",
+   "room": "plates",
+   "position": [
+    204.1,
+    0,
+    -55.2
+   ],
+   "yaw": 0,
+   "height": 1.1,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "plates",
+   "position": [
+    197.5,
+    1.7,
+    -55.93
+   ],
+   "yaw": 0,
+   "height": null,
+   "width": 1.7,
+   "hang": false
+  },
+  {
+   "asset": "wall_gauge",
+   "room": "plates",
+   "position": [
+    202.2,
+    2.2,
+    -48.07
+   ],
+   "yaw": 180,
+   "height": null,
+   "width": 0.6,
    "hang": false
   },
   {
@@ -2925,12 +4251,90 @@
    "room": "library",
    "position": [
     220,
-    3.25,
+    3.05,
     -57.93
    ],
    "yaw": 0,
    "height": null,
-   "width": 2.6,
+   "width": 2.3,
+   "hang": false
+  },
+  {
+   "asset": "leather_armchair",
+   "room": "library",
+   "position": [
+    223.3,
+    0,
+    -50.8
+   ],
+   "yaw": -90,
+   "height": 1.15,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "side_table_vase",
+   "room": "library",
+   "position": [
+    216.55,
+    0,
+    -50.4
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "library",
+   "position": [
+    216.4,
+    0,
+    -49.0
+   ],
+   "yaw": 0,
+   "height": 1.8,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "step_ladder",
+   "room": "library",
+   "position": [
+    223.86,
+    0,
+    -48.8
+   ],
+   "yaw": -90,
+   "height": 3.2,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "landscape_painting",
+   "room": "library",
+   "position": [
+    216.07,
+    2.0,
+    -54.6
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.8,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "library",
+   "position": [
+    223.93,
+    2.0,
+    -54.8
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.6,
    "hang": false
   },
   {
@@ -2996,6 +4400,84 @@
    "yaw": 15,
    "height": 0.7,
    "width": null,
+   "hang": false
+  },
+  {
+   "asset": "hay_bales",
+   "room": "range",
+   "position": [
+    156.55,
+    0,
+    -72.6
+   ],
+   "yaw": 90,
+   "height": 1.1,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "hay_bales",
+   "room": "range",
+   "position": [
+    163.45,
+    0,
+    -71.8
+   ],
+   "yaw": -90,
+   "height": 1.1,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "hay_bales",
+   "room": "range",
+   "position": [
+    160,
+    0,
+    -65.75
+   ],
+   "yaw": 180,
+   "height": 1.2,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "range",
+   "position": [
+    162.6,
+    0,
+    -78.5
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "tool_rack",
+   "room": "range",
+   "position": [
+    156.07,
+    1.5,
+    -76.6
+   ],
+   "yaw": 90,
+   "height": null,
+   "width": 1.5,
+   "hang": false
+  },
+  {
+   "asset": "railway_map",
+   "room": "range",
+   "position": [
+    163.93,
+    1.7,
+    -76.8
+   ],
+   "yaw": -90,
+   "height": null,
+   "width": 1.6,
    "hang": false
   },
   {
@@ -3164,6 +4646,45 @@
    ],
    "yaw": 180,
    "height": 2.2,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_crate",
+   "room": "photolab",
+   "position": [
+    184.4,
+    0,
+    -75.4
+   ],
+   "yaw": 10,
+   "height": 0.6,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "photolab",
+   "position": [
+    180.7,
+    0,
+    -68.6
+   ],
+   "yaw": 0,
+   "height": 0.85,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "side_table_vase",
+   "room": "photolab",
+   "position": [
+    179.3,
+    0,
+    -75.4
+   ],
+   "yaw": 0,
+   "height": 0.9,
    "width": null,
    "hang": false
   },
@@ -3337,6 +4858,45 @@
    "hang": false
   },
   {
+   "asset": "crate_pile",
+   "room": "cellar",
+   "position": [
+    196.3,
+    0,
+    -76.1
+   ],
+   "yaw": 0,
+   "height": 1.15,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "coal_bin",
+   "room": "cellar",
+   "position": [
+    204.2,
+    0,
+    -76.2
+   ],
+   "yaw": 0,
+   "height": 0.85,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "oak_keg",
+   "room": "cellar",
+   "position": [
+    203.3,
+    0,
+    -76.35
+   ],
+   "yaw": 0,
+   "height": 0.8,
+   "width": null,
+   "hang": false
+  },
+  {
    "asset": "notice_board",
    "room": "cellar",
    "position": [
@@ -3353,9 +4913,9 @@
    "asset": "bell_frame",
    "room": "belfry",
    "position": [
-    216.3,
+    216.05,
     0,
-    -72.6
+    -73.0
    ],
    "yaw": 90,
    "height": 2.1,
@@ -3366,11 +4926,11 @@
    "asset": "bell_frame",
    "room": "belfry",
    "position": [
-    217.7,
+    216.05,
     0,
-    -69.0
+    -70.0
    ],
-   "yaw": 150,
+   "yaw": 90,
    "height": 2.1,
    "width": null,
    "hang": false
@@ -3381,7 +4941,7 @@
    "position": [
     220.0,
     0,
-    -68.1
+    -68.0
    ],
    "yaw": 180,
    "height": 2.1,
@@ -3392,11 +4952,11 @@
    "asset": "bell_frame",
    "room": "belfry",
    "position": [
-    222.3,
+    223.95,
     0,
-    -69.0
+    -70.0
    ],
-   "yaw": -150,
+   "yaw": -90,
    "height": 2.1,
    "width": null,
    "hang": false
@@ -3405,12 +4965,51 @@
    "asset": "bell_frame",
    "room": "belfry",
    "position": [
-    223.7,
+    223.95,
     0,
-    -72.6
+    -73.0
    ],
    "yaw": -90,
    "height": 2.1,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "belfry",
+   "position": [
+    217.7,
+    0,
+    -76.6
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "step_ladder",
+   "room": "belfry",
+   "position": [
+    222.6,
+    0,
+    -67.14
+   ],
+   "yaw": 180,
+   "height": 4.2,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "candelabra_stand",
+   "room": "belfry",
+   "position": [
+    217.4,
+    0,
+    -67.5
+   ],
+   "yaw": 0,
+   "height": 1.8,
    "width": null,
    "hang": false
   },
@@ -4174,7 +5773,7 @@
    "room": "floor",
    "board": [
     160,
-    3.9,
+    3.7,
     10.1,
     0
    ]
@@ -4237,7 +5836,7 @@
    "room": "library",
    "board": [
     220,
-    3.9,
+    3.7,
     -57.9,
     0
    ]

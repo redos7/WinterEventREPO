@@ -81,6 +81,8 @@ namespace StarlightCabaret
                 var pa=entry.Key.GetComponent<StagePA>();if(!pa){pa=entry.Key.gameObject.AddComponent<StagePA>();pa.Bind(actor,source);}
                 if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;pa.Frame(actor);
                 if(view){var guest=view.GetComponent<NativeGuestView>();if(guest)guest.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}
+                // Whoever is on the hall's speakers drives the garlands.
+                if(!source.mute&&StageRoles.Amplified(actor))FestiveLights.Beat=Mathf.Max(FestiveLights.Beat,Mathf.Clamp01(entry.Key.CurrentAvgAmp*source.volume*6));
             }
             if(!recorder&&Time.unscaledTime>=nextDeviceCheck){nextDeviceCheck=Time.unscaledTime+2;
                 if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0){
@@ -88,15 +90,28 @@ namespace StarlightCabaret
                     PrimaryRecorder=recorder;if(!AddRecorder(recorder)){Debug.LogWarning("[Native Cabaret] Cannot initialize microphone recorder");Destroy(recorder);recorder=null;}else{recorder.RecordingEnabled=Client.InRoom;Debug.Log("[Native Cabaret] Microphone recorder initialized at48kHz");}
                 }}
             if(!recorder)return;
+            if(StageRoles.Amplified(CabaretNetwork.Actor))FestiveLights.Beat=Mathf.Max(FestiveLights.Beat,Mathf.Clamp01(LocalLevel*6));
             bool allow=NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&DataDirector.instance&&!Muted(DataDirector.instance);
             if(DataDirector.instance&&DataDirector.instance.SettingValueFetch(DataDirector.Setting.PushToTalk)==1)allow&=SemiFunc.InputHold(InputKey.PushToTalk);
             recorder.TransmitEnabled=allow;
+            // The DJ's microphone carries music. The speech gate would chop its quiet passages and tails and a
+            // speech bitrate would smear it, so for that role the capture goes out as it is: no voice detection
+            // (the only processing this recorder has: it is created without the stock noise suppression, echo
+            // cancelling and gain control) and a music bitrate. Either change restarts the recording once.
+            var profile=Profile((string)StageRoles.Mine?["role"]?["kind"]);
+            if(recorder.VoiceDetection!=profile.gate)recorder.VoiceDetection=profile.gate;
+            if(recorder.Bitrate!=profile.bitrate){recorder.Bitrate=profile.bitrate;Debug.Log("[Native Cabaret] Microphone profile: "+(profile.gate?"speech":"raw, no voice gate")+" at "+profile.bitrate/1000+" kbit/s");}
             if(SessionManager.instance)
             {
                 string device=Device(SessionManager.instance);if(device!=selectedDevice){selectedDevice=device;recorder.MicrophoneDevice=string.IsNullOrEmpty(device)||!Microphone.devices.Contains(device)?DeviceInfo.Default:new DeviceInfo(device);}
             }
             if(DataDirector.instance){int gain=DataDirector.instance.SettingValueFetch(DataDirector.Setting.MicVolume);if(!(recorder.UserData is Props current)||!(current["volume"] is int old)||old!=gain)recorder.UserData=new Props{{"volume",Mathf.Clamp(gain,0,100)}};}
         }
+        /// How the microphone is captured for a stage role: whether quiet input is gated out, and the Opus bitrate.
+        internal static (bool gate,int bitrate) Profile(string role)=>role=="dj"?(false,128000):(true,30000);
+        /// The microphone exists, and what it hears is being sent right now.
+        internal bool HasMicrophone=>recorder;
+        internal bool Live=>recorder&&recorder.RecordingEnabled&&recorder.TransmitEnabled;
         internal void Close(){PhotonVoiceRemoved();if(Current==this)Current=null;StopFallbackSendAckThread();if(recorder){recorder.TransmitEnabled=false;recorder.RecordingEnabled=false;RemoveRecorder(recorder);recorder=null;}Client.Disconnect();Destroy(gameObject);}
     }
 }

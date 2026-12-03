@@ -33,7 +33,7 @@ namespace StarlightCabaret
                 var music=hall.Root.AddComponent<AudioSource>();
                 var native=ConstantMusic.instance?ConstantMusic.instance.GetComponent<AudioSource>():null;
                 if(native)music.outputAudioMixerGroup=native.outputAudioMixerGroup;
-                music.playOnAwake=false;music.clip=bells;music.loop=true;music.volume=.042f;music.Play();
+                music.playOnAwake=false;music.clip=bells;music.loop=true;music.volume=.095f;music.Play();   // heard, not listened to: about -45 dB on the game's music slider
             }
             if(clips.TryGetValue("fire",out var fire))
             {
@@ -41,7 +41,7 @@ namespace StarlightCabaret
                 {
                     var emitter=hall.Root.transform.Find(name).gameObject.AddComponent<AudioSource>();
                     emitter.playOnAwake=false;emitter.loop=true;emitter.spatialBlend=1;emitter.minDistance=1.5f;
-                    emitter.maxDistance=10;emitter.rolloffMode=AudioRolloffMode.Linear;emitter.volume=.22f;
+                    emitter.maxDistance=14;emitter.rolloffMode=AudioRolloffMode.Linear;emitter.volume=.34f;
                     emitter.clip=fire;emitter.time=name=="Hearth fire"?0:fire.length*.43f;emitter.Play();
                 }
             }
