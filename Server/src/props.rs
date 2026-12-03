@@ -126,6 +126,8 @@ struct Prop {
     body: RigidBodyHandle,
     collider: ColliderHandle,
     home: Pose,
+    /// For how many ticks nobody has touched it (held it, or set it moving): tidy.rs.
+    still: u32,
 }
 struct Grab {
     prop: usize,
@@ -174,7 +176,7 @@ impl Room {
                         .friction(def.friction)
                         .restitution(def.restitution),
                 );
-                Prop { body, collider, home }
+                Prop { body, collider, home, still: 0 }
             })
             .collect()
     }
