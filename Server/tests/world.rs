@@ -13,16 +13,23 @@ fn room() -> Room {
     r
 }
 #[test]
-fn exactly_30_humans_no_server_entity() {
+fn exactly_the_limit_of_humans_no_server_entity() {
     let mut r = room();
     for actor in 1..=HUMAN_LIMIT as i32 {
         r.join(actor, format!("test-{actor}")).unwrap();
     }
-    assert_eq!(r.len(), 30);
-    assert_eq!(r.join(31, "full".into()).unwrap_err(), "room_full");
+    assert_eq!(r.len(), HUMAN_LIMIT);
+    assert_eq!(r.join(HUMAN_LIMIT as i32 + 1, "full".into()).unwrap_err(), "room_full");
     let s = r.snapshot();
-    assert_eq!(s["players"].as_array().unwrap().len(), 30);
-    assert_eq!(s["capacity"], 30);
+    assert_eq!(s["players"].as_array().unwrap().len(), HUMAN_LIMIT);
+    assert_eq!(s["capacity"], HUMAN_LIMIT);
+    // Everybody arrived somewhere of their own: the hall's anchors, then the courtyard's.
+    let at: Vec<[f64; 3]> = s["players"].as_array().unwrap().iter().map(|p| serde_json::from_value(p["position"].clone()).unwrap()).collect();
+    for (i, a) in at.iter().enumerate() {
+        for b in &at[i + 1..] {
+            assert!((a[0] - b[0]).hypot(a[2] - b[2]) > 0.69, "two guests arrived on one spot: {a:?} {b:?}");
+        }
+    }
     assert_eq!(s["authority"], "native_server");
     assert!(
         s["players"]

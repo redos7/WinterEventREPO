@@ -15,6 +15,8 @@ use std::{
     time::{Duration, Instant},
 };
 const MAX_FRAME: usize = 65536;
+/// A full room of sixty is some fifty kilobytes of state, more with long names: replies get room to spare.
+const MAX_REPLY: usize = 524288;
 static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 extern "C" fn stop(_: i32) {
     STOP.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -39,10 +41,25 @@ fn session(
         return Err("wrong_ipc_user".into());
     }
     stream.set_nonblocking(true)?;
+    // A full room's state is some fifty kilobytes, asked for twenty times a second. Through the 8 KB a
+    // local socket has by default it would pass in slices of one adapter tick each, and everything
+    // queued behind it (every player's input) would arrive seconds late.
+    for option in [libc::SO_SNDBUF, libc::SO_RCVBUF] {
+        let size: libc::c_int = 2 * 1024 * 1024;
+        unsafe {
+            libc::setsockopt(
+                stream.as_raw_fd(),
+                libc::SOL_SOCKET,
+                option,
+                &size as *const libc::c_int as *const libc::c_void,
+                std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+            );
+        }
+    }
     let mut buffer = Vec::new();
     let mut outgoing = Vec::new();
     let mut offset = 0;
-    let mut incoming = [0u8; 4096];
+    let mut incoming = [0u8; 65536];
     let step = Duration::from_secs_f64(1. / TICK_HZ as f64);
     let mut next = Instant::now();
     let mut saved = Instant::now();
@@ -83,20 +100,20 @@ fn session(
             outgoing.drain(..offset);
             offset = 0;
         }
-        for _ in 0..16 {
+        for _ in 0..256 {
             let Some(end) = buffer.iter().position(|b| *b == b'\n') else {
                 break;
             };
             let line = buffer.drain(..=end).collect::<Vec<_>>();
             // Undecodable or oversized exchanges are answered under their own
             // id; they never end the shared session (see Engine::reply).
-            let bytes = engine.reply(&line, MAX_FRAME);
+            let bytes = engine.reply(&line, MAX_REPLY);
             if outgoing.len() == offset {
                 outgoing.clear();
                 offset = 0;
                 last_write = Instant::now();
             }
-            if outgoing.len() + bytes.len() > 1048576 {
+            if outgoing.len() + bytes.len() > 4 * 1048576 {
                 return Err("ipc_backpressure_limit".into());
             }
             outgoing.extend_from_slice(&bytes);

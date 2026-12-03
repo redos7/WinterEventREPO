@@ -312,11 +312,12 @@ fn real_process_answers_an_oversized_status_instead_of_dropping_everyone() {
         let line = serde_json::to_string(&json!({"v":1,"id":id,"command":command})).unwrap();
         call(&mut stream, &mut reader, &line)
     };
-    for room in 0..5 {
+    // Sixteen full rooms: well past the half megabyte a reply may be.
+    for room in 0..16 {
         let name = format!("room-{room}");
         assert_eq!(ask(json!({"op":"create","room":name}))["ok"], true);
         assert_eq!(ask(json!({"op":"open","room":name,"open":true}))["ok"], true);
-        for actor in 1..=30 {
+        for actor in 1..=60 {
             let reply = ask(json!({"op":"join","room":name,"actor":actor,"name":format!("player-{actor}")}));
             assert_eq!(reply["ok"], true, "{reply}");
         }
@@ -326,5 +327,5 @@ fn real_process_answers_an_oversized_status_instead_of_dropping_everyone() {
     assert_eq!(reply["error"], "response_too_large");
     // Nobody was detached by it.
     let reply = ask(json!({"op":"snapshot","room":"room-4"}));
-    assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 30);
+    assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 60);
 }
