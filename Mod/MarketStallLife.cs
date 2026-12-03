@@ -20,7 +20,7 @@ namespace StarlightCabaret
 
         void Start()
         {
-            try { Build(); Built++; }
+            try { Build(); Built++; Debug.Log("[Starlight Cabaret] Stall dressed: flame " + (flame != null) + ", lantern " + (lantern != null) + ", steam " + (GetComponentInChildren<ParticleSystem>() != null) + ", lettering " + GetComponentsInChildren<TextMeshPro>().Length); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Stall dressing unavailable: " + e.GetType().Name + " " + e.Message); }
         }
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
