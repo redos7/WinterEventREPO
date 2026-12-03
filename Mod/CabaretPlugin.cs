@@ -112,6 +112,7 @@ namespace StarlightCabaret
                     root.AddComponent<StageRoles>().Bind(hall);
                     root.AddComponent<FestiveLights>();
                     root.AddComponent<ClockTower>();
+                    root.AddComponent<NightSky>();
                     root.AddComponent<NativeProps>();
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
