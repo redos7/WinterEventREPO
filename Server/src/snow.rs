@@ -49,6 +49,38 @@ pub struct SnowmanDef {
     pub face: f32,
     pub radii: Vec<f32>,
 }
+/// The tops of the snow meshes seen from above, every STEP metres (the map's own measure).
+#[derive(Clone, Default)]
+pub struct SnowGrid {
+    x0: f32,
+    z0: f32,
+    nx: usize,
+    nz: usize,
+    top: Vec<f32>,
+}
+impl SnowGrid {
+    const STEP: f32 = 0.25;
+    /// The height of the snow's top here, where there is any: between the four points of the grid
+    /// round it (on the embankment's slope the nearest alone can be a fifth of a metre out), or the
+    /// nearest where some of the four have no snow.
+    pub fn top(&self, x: f32, z: f32) -> Option<f32> {
+        if self.top.is_empty() {
+            return None;
+        }
+        let (fx, fz) = ((x - self.x0) / Self::STEP, (z - self.z0) / Self::STEP);
+        if fx < -0.5 || fz < -0.5 || fx > self.nx as f32 - 0.5 || fz > self.nz as f32 - 0.5 {
+            return None;
+        }
+        let at = |i: f32, j: f32| self.top[(j.clamp(0., self.nz as f32 - 1.) as usize) * self.nx + i.clamp(0., self.nx as f32 - 1.) as usize];
+        let (i, j) = (fx.floor(), fz.floor());
+        let (u, v) = (fx - i, fz - j);
+        let corners = [at(i, j), at(i + 1., j), at(i, j + 1.), at(i + 1., j + 1.)];
+        if corners.iter().all(|t| t.is_finite()) {
+            return Some((corners[0] * (1. - u) + corners[1] * u) * (1. - v) + (corners[2] * (1. - u) + corners[3] * u) * v);
+        }
+        Some(at(fx.round(), fz.round())).filter(|t| t.is_finite())
+    }
+}
 /// Ground that is snow: a rectangle seen from above and the height of its top.
 #[derive(Clone, Deserialize)]
 pub struct SnowGround {
@@ -157,10 +189,55 @@ impl Map {
         // (A map whose props were set by hand, as some tests do, has none.)
         self.props.len().saturating_sub(self.first_lump)
     }
-    /// Whether a point with its foot at this height (in the world) is on snow one can pack or roll on.
+    /// Whether a point with its foot at this height (in the world) is on snow one can pack or roll on:
+    /// the flat of a field, or the top of a drift or of the embankment over it.
     pub fn snowy(&self, x: f32, foot: f32, z: f32) -> bool {
         let (lx, ly, lz) = (x - self.origin[0], foot - self.origin[1], z - self.origin[2]);
-        self.snow.iter().any(|g| lx >= g.min[0] && lx <= g.max[0] && lz >= g.min[1] && lz <= g.max[1] && (ly - g.top).abs() < 0.14) && !self.icy(x, foot, z)
+        let drift = self.drifts.top(lx, lz).is_some_and(|top| (ly - top).abs() < 0.2);
+        self.snow.iter().any(|g| lx >= g.min[0] && lx <= g.max[0] && lz >= g.min[1] && lz <= g.max[1] && ((ly - g.top).abs() < 0.14 || drift)) && !self.icy(x, foot, z)
+    }
+    /// The tops of the meshes that are snow, drawn onto a grid seen from above (the highest where they overlap).
+    pub(crate) fn lay_drifts(&mut self) {
+        let mut grid = SnowGrid::default();
+        let tops: Vec<[f32; 3]> = self.meshes.iter().filter(|m| m.snow).flat_map(|m| m.vertices.iter().copied()).collect();
+        if tops.is_empty() || tops.len() > 400_000 || !tops.iter().flatten().all(|v| v.is_finite()) {
+            self.drifts = grid;
+            return;
+        }
+        let (x0, z0) = tops.iter().fold((f32::MAX, f32::MAX), |(x, z), v| (x.min(v[0]), z.min(v[2])));
+        let (x1, z1) = tops.iter().fold((f32::MIN, f32::MIN), |(x, z), v| (x.max(v[0]), z.max(v[2])));
+        grid.x0 = x0;
+        grid.z0 = z0;
+        grid.nx = (((x1 - x0) / SnowGrid::STEP).ceil() as usize + 1).min(2048);
+        grid.nz = (((z1 - z0) / SnowGrid::STEP).ceil() as usize + 1).min(2048);
+        grid.top = vec![f32::NEG_INFINITY; grid.nx * grid.nz];
+        for mesh in self.meshes.iter().filter(|m| m.snow) {
+            for t in &mesh.triangles {
+                let (Some(&a), Some(&b), Some(&c)) = (mesh.vertices.get(t[0] as usize), mesh.vertices.get(t[1] as usize), mesh.vertices.get(t[2] as usize)) else { continue };
+                let area = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+                if area.abs() < 1e-6 {
+                    continue;
+                }
+                let cell = |v: f32, o: f32, n: usize| (((v - o) / SnowGrid::STEP).max(0.) as usize).min(n - 1);
+                let (i0, i1) = (cell(a[0].min(b[0]).min(c[0]), x0, grid.nx), cell(a[0].max(b[0]).max(c[0]), x0, grid.nx) + 1);
+                let (j0, j1) = (cell(a[2].min(b[2]).min(c[2]), z0, grid.nz), cell(a[2].max(b[2]).max(c[2]), z0, grid.nz) + 1);
+                for j in j0..=j1.min(grid.nz - 1) {
+                    for i in i0..=i1.min(grid.nx - 1) {
+                        let (x, z) = (x0 + i as f32 * SnowGrid::STEP, z0 + j as f32 * SnowGrid::STEP);
+                        let u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / area;
+                        let v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / area;
+                        // (a little over the edges, so that no point between two triangles falls through)
+                        if u < -0.02 || v < -0.02 || u + v > 1.02 {
+                            continue;
+                        }
+                        let y = u * a[1] + v * b[1] + (1. - u - v) * c[1];
+                        let k = j * grid.nx + i;
+                        grid.top[k] = grid.top[k].max(y);
+                    }
+                }
+            }
+        }
+        self.drifts = grid;
     }
 }
 
