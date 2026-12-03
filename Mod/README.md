@@ -357,6 +357,20 @@ longer reach into ceilings and the greenhouse ferns stay inside the room.
 **Costumes.** The wardrobe (Esc → Skins) shows all ten costumes on one page as
 portrait cards with the role under each name.
 
+**Garlands.** The strings in the hall now run five programmes, twenty-two
+seconds each, fading one into the next: a steady warm glow, lights running
+along the wire, the four colour circuits taking turns, a sparkle and a slow
+tide through the hall. They also light the hall: sixteen soft lamps, one for
+each cluster of bulbs, take the colour and the level of the bulbs around them
+(the eight fixed amber lamps are gone), and while somebody is on the hall's
+speakers the strings flash with the loudness.
+
+**Fixed: the truck's green screen.** The level's own start room stays for the
+game's services and is hidden; its screen (a canvas, not a model) and a lamp
+the game switches on later were still seen inside the venue. Both are kept
+off now.
+
+The bell loop and the fires are a little louder (they were all but silent).
 Stage role hints are in Russian. The mod is 25 MB smaller (the two large
 models are stored compressed).
 
