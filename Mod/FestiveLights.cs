@@ -207,23 +207,43 @@ namespace StarlightCabaret
             var body = Enumerable.Range(0, at.Length).Except(star).ToArray(); if (body.Length < 12) return;
             var axis = new Vector3(body.Average(k => at[k].x), 0, body.Average(k => at[k].z));
             float foot = body.Min(k => at[k].y) - .73f;
-            starAt = new Vector3(axis.x, star.Average(k => at[k].y), axis.z); treeFoot = new Vector3(axis.x, foot, axis.z);
-            // Lamps hang at the tips of the branches: the canopy's outline is a cone through them.
-            var spread = body.Select(k => new Vector2(at[k].x - axis.x, at[k].z - axis.z).magnitude / Mathf.Max(.12f, 1 - (at[k].y - foot) / Tall)).OrderBy(r => r).ToArray();
-            treeRadius = Mathf.Clamp(spread[spread.Length * 3 / 4], .9f, 1.9f); hasTree = true;
             var parent = found[tree[0]].Parent;
-            for (int k = 0; k < at.Length; k++)
-            {
-                var l = found[tree[k]]; l.Order = Mathf.Clamp01((at[k].y - foot) / Tall);
-                if (Array.IndexOf(star, k) >= 0) l.Size = 0;   // replaced by the star's own light below
-                found[tree[k]] = l;
-            }
             var random = new System.Random(1224);
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
+            // The tree itself is grown here (HallTree); the map's lamps move onto its boughs.
+            Transform grown = null;
+            try { grown = HallTree.Raise(transform, owned); }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Hall tree unavailable: " + e.GetType().Name + " " + e.Message); }
+            if (grown)
+            {
+                treeFoot = grown.localPosition; starAt = treeFoot + HallTree.Star; treeRadius = HallTree.Radius; hasTree = true;
+                // Seats are dealt out at random, or each colour of lamp would take a band of the tree.
+                var seat = Enumerable.Range(0, body.Length).ToArray();
+                for (int k = seat.Length - 1; k > 0; k--) { int j = random.Next(k + 1); (seat[k], seat[j]) = (seat[j], seat[k]); }
+                for (int k = 0; k < body.Length; k++)
+                {
+                    var l = found[tree[body[k]]]; var where = HallTree.LampSeat(seat[k], body.Length);
+                    l.Parent = transform; l.Local = treeFoot + where; l.Order = Mathf.Clamp01(where.y / Tall); found[tree[body[k]]] = l;
+                }
+                foreach (int k in star) { var l = found[tree[k]]; l.Size = 0; found[tree[k]] = l; }
+            }
+            else
+            {
+                starAt = new Vector3(axis.x, star.Average(k => at[k].y), axis.z); treeFoot = new Vector3(axis.x, foot, axis.z);
+                // Lamps hang at the tips of the branches: the canopy's outline is a cone through them.
+                var spread = body.Select(k => new Vector2(at[k].x - axis.x, at[k].z - axis.z).magnitude / Mathf.Max(.12f, 1 - (at[k].y - foot) / Tall)).OrderBy(r => r).ToArray();
+                treeRadius = Mathf.Clamp(spread[spread.Length * 3 / 4], .9f, 1.9f); hasTree = true;
+                for (int k = 0; k < at.Length; k++)
+                {
+                    var l = found[tree[k]]; l.Order = Mathf.Clamp01((at[k].y - foot) / Tall);
+                    if (Array.IndexOf(star, k) >= 0) l.Size = 0;   // replaced by the star's own light below
+                    found[tree[k]] = l;
+                }
+            }
             // Sparkle through the needles: small warm points inside the canopy, densest near the surface.
             for (int i = 0; i < DustCount; i++)
             {
-                float h = R(.5f, Tall * .95f), edge = treeRadius * (1 - h / Tall), r = edge * R(.80f, 1.08f) + .03f, a = R(0, Mathf.PI * 2);
+                float h = R(grown ? HallTree.Low : .5f, Tall * .95f), edge = grown ? HallTree.Envelope(h) : treeRadius * (1 - h / Tall), r = edge * (grown ? R(.62f, 1.0f) : R(.80f, 1.08f)) + .03f, a = R(0, Mathf.PI * 2);
                 var tint = i % 7 == 0 ? Hex(0xffd0d8) : i % 5 == 0 ? Hex(0xc8f0e4) : i % 3 == 0 ? Hex(0xfff6dc) : Hex(0xffd58a);
                 found.Add(new Lamp { Parent = transform, Local = treeFoot + new Vector3(r * Mathf.Cos(a), h, r * Mathf.Sin(a)), Tint = tint, Size = R(.05f, .105f), Seed = R(0, 100), Order = h / Tall, Kind = Kind.Dust });
             }
@@ -234,7 +254,7 @@ namespace StarlightCabaret
             found.Add(new Lamp { Parent = transform, Local = starAt, Tint = Hex(0xffe9b0), Size = .95f, Seed = 3.1f, Kind = Kind.Halo });
             found.Add(new Lamp { Parent = transform, Local = starAt, Tint = Hex(0xfffbea), Size = .34f, Seed = 9.7f, Kind = Kind.Halo });
             for (int i = 0; i < 4; i++) found.Add(new Lamp { Parent = transform, Local = starAt, Tint = Hex(0xfff1c6), Size = i % 2 == 0 ? 1.25f : .8f, Seed = i, Order = i * Mathf.PI / 4, Kind = Kind.Ray });
-            Body(parent);
+            if (!grown) Body(parent);
             // Light on the tree comes from around it, as from its own lamps: three slow colours that take turns with the string.
             ring = new Light[3]; var hues = new[] { Hex(0xffb65c), Hex(0xff8f7a), Hex(0xffd9a0) };
             for (int i = 0; i < 3; i++)
