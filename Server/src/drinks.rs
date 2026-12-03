@@ -210,7 +210,6 @@ impl Room {
     /// After the physics step: who holds each cup, what a tipped cup has lost, and the tidying.
     fn drinks_step(&mut self) {
         let mut changed = false;
-        let tables = self.map.drinks.len();
         for i in 0..self.drinks.len() {
             let index = self.drinks[i].prop;
             let owner = self.prop_holders(index).min().unwrap_or(0);
@@ -237,28 +236,28 @@ impl Room {
                 d.hit.clear();
                 changed = true;
             }
-            if owner != 0 {
-                d.idle = 0;
-                continue;
-            }
-            d.idle += 1;
-            let astray = at.distance(prop.home.translation) > 0.6 || up.y < 0.9;
-            if (d.sips == 0 && d.idle > CUP_REFILL_TICKS) || (astray && d.idle > CUP_TIDY_TICKS) {
-                body.set_position(prop.home, true);
-                body.set_linvel(Vector::ZERO, true);
-                body.set_angvel(Vector::ZERO, true);
-                // The stall's cup goes back into stock, and stays there.
-                if i >= tables {
-                    body.set_body_type(RigidBodyType::Fixed, true);
-                }
-                d.sips = CUP_SIPS;
-                d.idle = 0;
-                changed = true;
-            }
+            // (When it goes back, and how: tidy.rs.)
+            d.idle = if owner != 0 { 0 } else { d.idle + 1 };
         }
         if changed {
             self.revision += 1;
         }
+    }
+    /// A cup back where it is kept, full: on its table, or the stall's into stock (fixed there, and out of sight).
+    fn cup_back(&mut self, drink: usize) {
+        let prop = &self.props[self.drinks[drink].prop];
+        let body = &mut self.physics.bodies[prop.body];
+        body.set_position(prop.home, true);
+        body.set_linvel(Vector::ZERO, true);
+        body.set_angvel(Vector::ZERO, true);
+        if drink >= self.map.drinks.len() {
+            body.set_body_type(RigidBodyType::Fixed, true);
+        }
+        let d = &mut self.drinks[drink];
+        d.sips = CUP_SIPS;
+        d.idle = 0;
+        d.tipped = 0;
+        self.revision += 1;
     }
 }
 
