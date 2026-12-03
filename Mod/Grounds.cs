@@ -34,10 +34,13 @@ namespace StarlightCabaret
         // The lanterns along the express's line, for whoever makes them answer the train (TrainRoute).
         internal static readonly List<(Light light, Vector3 at, float level)> LineLights = new List<(Light, Vector3, float)>();
         internal static int RangeTriangles { get; private set; }
+        internal static int TerrainTriangles { get; private set; }
+        // The snow one can pack a snowball on besides the flat fields: the drifts, the embankment, the gallery's deck.
+        static readonly List<Collider> snowSurfaces = new List<Collider>();
 
         void Awake()
         {
-            Props = Trees = Lamps = RangeTriangles = 0; LineLights.Clear();
+            Props = Trees = Lamps = RangeTriangles = TerrainTriangles = 0; LineLights.Clear(); snowSurfaces.Clear();
             try { Build(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds unavailable: " + e.GetType().Name + " " + e.Message); }
         }
@@ -69,7 +72,9 @@ namespace StarlightCabaret
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
             }
             Spruces((JArray)layout["trees"]);
-            Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces");
+            try { Terrain(); }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
+            Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
         }
 
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Fresh snow", out m) ? m : like.sharedMaterial;
@@ -100,6 +105,52 @@ namespace StarlightCabaret
         {
             float u = Mathf.Repeat(angle / (Mathf.PI * 2), 1) * waves; int i = Mathf.FloorToInt(u); float f = u - i; f = f * f * (3 - 2 * f);
             return Mathf.Lerp(Hash(i % waves, seed), Hash((i + 1) % waves, seed), f);
+        }
+
+        // ---- snow lying about, the embankment, the gallery under the ice arcade
+        // All of it from Authoring/snow_grounds.py, and the server collides with the very same triangles (export_map.py
+        // copies them into its map), so that one walks, slides and throws on what one sees. The retaining walls the
+        // estate model has under the line go (the embankment's slopes stand in their place); the model itself, whose
+        // hash is the map's identity, is not touched.
+        void Terrain()
+        {
+            JObject terrain;
+            using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsTerrain.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no terrain"))) terrain = JObject.Parse(reader.ReadToEnd());
+            foreach (var cut in terrain["cut"])
+            {
+                string name = (string)cut["part"], material = (string)cut["material"];
+                var part = transform.Find(name); var filter = part ? part.GetComponent<MeshFilter>() : null; var renderer = part ? part.GetComponent<MeshRenderer>() : null;
+                if (!filter || !filter.sharedMesh || !renderer) throw new InvalidDataException("no part " + name);
+                var mesh = filter.sharedMesh; var materials = renderer.sharedMaterials; int gone = 0;
+                for (int sub = 0; sub < mesh.subMeshCount && sub < materials.Length; sub++)
+                    if (materials[sub] && materials[sub].name == material) { gone += (int)mesh.GetIndexCount(sub) / 3; mesh.SetTriangles(Array.Empty<int>(), sub, false); }
+                if (gone == 0) throw new InvalidDataException(name + " has nothing of " + material);
+            }
+            foreach (var part in terrain["parts"])
+            {
+                string name = (string)part["name"];
+                var v = ((JArray)part["vertices"]).Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
+                var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add((int)q[0]); t.Add((int)q[1]); t.Add((int)q[2]); }
+                if (v.Length == 0 || t.Count == 0) continue;
+                var mesh = new Mesh { name = name, indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
+                mesh.vertices = v; mesh.SetTriangles(t, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+                var go = new GameObject(name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterial = Paint((string)part["material"]);
+                renderer.shadowCastingMode = (bool?)part["collide"] == true ? ShadowCastingMode.Off : ShadowCastingMode.On; renderer.receiveShadows = true;
+                renderer.lightProbeUsage = like.lightProbeUsage; renderer.reflectionProbeUsage = like.reflectionProbeUsage; if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
+                TerrainTriangles += t.Count / 3;
+                if ((bool?)part["collide"] != true) continue;
+                var solid = new GameObject(name + " collision"); solid.transform.SetParent(transform, false); solid.layer = go.layer;
+                var collider = solid.AddComponent<MeshCollider>(); collider.sharedMesh = mesh; owned.Add(solid);
+                if ((bool?)part["snow"] == true) { CabaretGround.Mark(collider, transform, Materials.Type.Snow); snowSurfaces.Add(collider); }
+            }
+        }
+        // Whether feet stand on the snow of a drift, the embankment or the gallery (the flat fields are VenueModel's).
+        internal static bool OnDrift(Vector3 feet)
+        {
+            var down = new Ray(feet + Vector3.up * .4f, Vector3.down);
+            foreach (var c in snowSurfaces) if (c && c.enabled && c.Raycast(down, out var hit, .8f) && Mathf.Abs(hit.point.y - feet.y) < .2f) return true;
+            return false;
         }
 
         // ---- the range
