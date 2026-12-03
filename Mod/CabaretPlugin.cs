@@ -464,6 +464,9 @@ namespace StarlightCabaret
                     }
                     promptSet=set.ToString();
                 }
+                // What one looks at speaks first: a quest room's button or lock sign writes this same line in its Update,
+                // and the venue's general prompt (the train's, a seat's) must not write over it after.
+                if(ui.messageTimer>0f&&promptType&&promptType.text!=promptSet&&!string.IsNullOrEmpty(promptType.text)){promptShown=true;return;}
                 ui.ItemInfoText(null,promptSet);promptShown=true;
             }
             catch(Exception){promptShown=false;}
