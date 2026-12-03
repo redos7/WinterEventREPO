@@ -34,6 +34,7 @@ namespace StarlightCabaret
         float GroundAt(float x, float z) { foreach (var r in raised) if (x >= r.min.x && x <= r.max.x && z >= r.min.y && z <= r.max.y) return r.top; return ground; }
         internal static int Props { get; private set; }
         internal static int Trees { get; private set; }
+        internal static int MovedTrees { get; private set; }
         internal static int Lamps { get; private set; }
         // The lanterns along the express's line, for whoever makes them answer the train (TrainRoute).
         internal static readonly List<(Light light, Vector3 at, float level)> LineLights = new List<(Light, Vector3, float)>();
@@ -44,7 +45,7 @@ namespace StarlightCabaret
 
         void Awake()
         {
-            Props = Trees = Lamps = RangeTriangles = TerrainTriangles = 0; LineLights.Clear(); snowSurfaces.Clear();
+            Props = Trees = MovedTrees = Lamps = RangeTriangles = TerrainTriangles = 0; LineLights.Clear(); snowSurfaces.Clear();
             try { Build(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds unavailable: " + e.GetType().Name + " " + e.Message); }
         }
@@ -77,9 +78,10 @@ namespace StarlightCabaret
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
             }
             Spruces((JArray)layout["trees"]);
+            if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
             try { Terrain(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
-            Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
+            Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
         }
 
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Fresh snow", out m) ? m : like.sharedMaterial;
@@ -385,6 +387,21 @@ namespace StarlightCabaret
         {
             float t = Time.time;
             foreach (var f in fires) if (f.light) f.light.intensity = f.level * (1 - f.seed + f.seed * (.55f + .45f * Mathf.PerlinNoise(t * 3.1f, f.level * 7)) + f.seed * .25f * Mathf.Sin(t * 11.3f + f.level));
+        }
+
+        // ---- trees of the estate model that the line's embankment would bury
+        // Its slopes rose over the trunks of spruces, birches and cedars that stood beside the line. The model is not
+        // touched (its hash is the map's identity): each such node, the same mesh, materials and turn, is stood where
+        // Authoring/bank_trees.py found room for it, off the bank, and the server's trunk stands there too (export_map.py).
+        // (Its height stays the model's: the tree's foot is where the model put it, under the plain's snow.)
+        void OffTheBank(JArray moved)
+        {
+            foreach (var m in moved)
+            {
+                var tree = transform.Find((string)m["node"]);
+                if (!tree) { Debug.LogWarning("[Starlight Cabaret] Grounds: no tree " + m["node"] + " to move off the bank"); continue; }
+                tree.localPosition = new Vector3((float)m["at"][0], tree.localPosition.y, (float)m["at"][1]); MovedTrees++;
+            }
         }
 
         // ---- more of the estate's own spruces
