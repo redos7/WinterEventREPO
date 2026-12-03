@@ -18,6 +18,7 @@ namespace StarlightCabaret {
    // server puts the DJ (Frame), so the two can never disagree, whatever build the backend is.
    booth=Mount("DJ booth",BoothHome);var desk=models.Create(0,booth);
    platters[0]=models.Part(0,"platter_l",desk);platters[1]=models.Part(0,"platter_r",desk);needles[0]=models.Part(0,"needle_l",desk);needles[1]=models.Part(0,"needle_r",desk);
+   Debug.Log("[Starlight Cabaret] DJ booth parts: platters "+platters.Count(p=>p)+", needles "+needles.Count(p=>p));
    var lampAt=models.Marker(0,"lamp_light");if(lampAt.HasValue){var g=new GameObject("DJ desk lamp");g.transform.SetParent(desk.transform,false);g.transform.localPosition=lampAt.Value;deskLamp=g.AddComponent<Light>();deskLamp.type=LightType.Point;deskLamp.color=new Color(1f,.82f,.55f);deskLamp.intensity=.7f;deskLamp.range=1.4f;deskLamp.shadows=LightShadows.None;}
    boothKey=Lamp("DJ booth key light",new Vector3(0,2.15f,.75f),new Color(1f,.86f,.66f),1.5f,2.9f);
    boothWash=Lamp("DJ booth wash",new Vector3(0,.5f,-1.0f),new Color(1f,.36f,.58f),1.0f,2.6f);
