@@ -346,10 +346,14 @@ namespace StarlightCabaret
             if(voice){voice.Close();voice=null;}
             if(keepAlive){keepAlive.StopFallbackSendAckThread();keepAlive.Client=null;Object.Destroy(keepAlive);keepAlive=null;}
             if(backgroundOwned){Application.runInBackground=previousBackground;backgroundOwned=false;}
-            if(client!=null){client.RemoveCallbackTarget(this);client.Disconnect();client.Service();client.LoadBalancingPeer.StopThread();client=null;}
+            // The client is let go of now and closed a frame later. A refusal (a full room) arrives inside Photon's walk over
+            // its callback targets; servicing the client from there (the Disconnect below dispatches) applied the queued
+            // removal of this target to the list being walked: InvalidOperationException in MatchMakingCallbacksContainer.
+            var closing=client;client=null;
             foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();controlled=null;state=null;
             if(StatsManager.instance&&oldSave!=null)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").SetValue(StatsManager.instance,oldSave);
             yield return null;
+            if(closing!=null){closing.RemoveCallbackTarget(this);closing.Disconnect();closing.Service();closing.LoadBalancingPeer.StopThread();}
             if(RunManager.instance){GameManager.instance.SetGameMode(0);RunManager.instance.levelCurrent=RunManager.instance.levelMainMenu;if(error!=null)MenuManager.instance.PagePopUpScheduled("Native Event Server",Color.red,error,"OK",false);SceneManager.LoadSceneAsync("Reload");}
         }
         void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
