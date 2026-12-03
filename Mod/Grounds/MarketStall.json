@@ -1,12 +1,32 @@
 {
-  "source_sha256": "cff9e2a8a2a1f262fd0fc61d292677505468a1dcbd5ecfd9d78f55a29024c88e",
-  "runtime_sha256": "2161435cc97b05f8d01730d3d3b21e376697a7c8a671524c6a16e98766260129",
-  "source_triangles": 23426,
-  "runtime_triangles": 18000,
-  "height": 3.3,
+  "source": "Meshy kit217/kit217b parts kitbashed by Authoring/kit217/build.py",
+  "body": "MarketStall",
+  "parts": {
+    "stall_frame": "957e531e7b84d1a1",
+    "stall_counter": "11e79a91545238a1",
+    "stall_shelf": "212057f551d040f7",
+    "stall_urn": "d7fc9c3fdffeb008",
+    "stall_awning": "b6f5112749d3f81a",
+    "stall_lantern": "f38252957353ee27",
+    "stall_signboard": "0d457b6243389ae3",
+    "stall_menu": "7019b7d59aae4c7a",
+    "stall_crates": "1d74cbe107a3adf8"
+  },
+  "runtime_triangles": 26423,
   "size": [
-    4.876,
-    3.3,
-    3.607
-  ]
+    4.746,
+    3.55,
+    3.116
+  ],
+  "height": 3.55,
+  "texture_size": [
+    2048,
+    2048
+  ],
+  "meshes": [
+    "MarketStall",
+    "stall_flame"
+  ],
+  "runtime_sha256": "d0b7d8e5b7cedfbe80612e00fe4d918374cc43a559f067061a3381920ef2d243",
+  "bytes": 1755456
 }
