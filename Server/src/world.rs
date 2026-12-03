@@ -288,6 +288,9 @@ pub struct SavedRoom {
     pub tick: u64,
     #[serde(default)]
     pub activities: Activities,
+    /// The quest evening (clock, teams, results, scores); absent when there is nothing to keep.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evening: Option<SavedEvening>,
 }
 #[derive(Clone, Copy, Serialize)]
 struct Drink { owner: i32, sips: u8, sip_tick: u64, serial: u64 }
@@ -321,6 +324,10 @@ struct Player {
     stride: Option<(Vector, u32)>,
     footing: Option<(f32, u32)>,
     envelope_logged: u64,
+    // Set by the host (see QuestCommand::Gain and ::Remove): how loud everybody hears this player, and
+    // whether the adapter is to close their connection.
+    gain: u8,
+    removed: bool,
 }
 /// Nobody on foot covers ground faster than this, whatever pushed them: a sprint is 5 m/s and
 /// the express, the fastest thing that can shove a player, runs at 4.6.
@@ -484,6 +491,9 @@ impl Room {
         r.activities.restore();
         r.activities.post[3] = r.stamp as i32;
         r.tick = s.tick;
+        if let Some(evening) = s.evening {
+            r.evening_restore(evening)?;
+        }
         Ok(r)
     }
     pub fn saved(&self) -> SavedRoom {
@@ -493,7 +503,16 @@ impl Room {
             stamp: self.stamp,
             tick: self.tick,
             activities: self.activities.clone(),
+            evening: self.evening_saved(),
         }
+    }
+    /// Changes when the evening's checkpoint would: the engine saves on it (solving a room or finding a
+    /// thing is nobody's command, and must still reach the disk).
+    pub fn evening_mark(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        serde_json::to_vec(&self.evening_saved()).unwrap_or_default().hash(&mut hasher);
+        hasher.finish()
     }
     pub fn len(&self) -> usize {
         self.players.len()
@@ -560,6 +579,8 @@ impl Room {
                 stride: None,
                 footing: None,
                 envelope_logged: 0,
+                gain: 100,
+                removed: false,
                 grab: None,
                 wing: None,
                 warp: 0,
@@ -567,6 +588,7 @@ impl Room {
                 arrival: slot,
             },
         );
+        self.evening_rejoin(actor);
         self.revision += 1;
         Ok(())
     }
@@ -578,7 +600,7 @@ impl Room {
             self.seats[s] = 0;
         }
         self.activities.detach(actor);
-        self.quest_leave(actor);
+        self.quest_leave(actor, &p.name);
         for d in &mut self.drinks { if d.owner == actor { *d = Drink::default(); } }
         self.physics.remove_body(p.body);
         self.revision += 1;
@@ -1063,7 +1085,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks[..self.map.drinks.len()],"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks[..self.map.drinks.len()],"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -1471,13 +1493,13 @@ include!("quest.rs");
 #[cfg(test)]
 mod grounds_survey {
     use super::*;
-    /// Not a pass/fail test: where can somebody on foot get to from the hall, and where on that way is
-    /// there nothing to stand on (cargo test --release --lib grounds_survey -- --nocapture --ignored).
+    /// Wherever somebody on foot can get to from the hall, there is something to stand on. (Before the
+    /// inner snowfield was added to the map there were 864 places to step off into nothing: the gardens
+    /// beside the hall, west of the courtyard and south of the station.) Run with --nocapture for the plan.
     /// Cells are a quarter of a metre; a cell can be walked if a ray from head height finds something
     /// to stand on no higher than a step.
     #[test]
-    #[ignore]
-    fn where_can_one_walk_and_fall() {
+    fn nobody_can_walk_off_the_ground() {
         let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
         let room = Room::new("survey".into(), map.clone(), 1).unwrap();
         let b = map.bounds;
@@ -1572,5 +1594,6 @@ mod grounds_survey {
             j -= 4;
         }
         println!("{} places where a walker steps off the ground", edges.len());
+        assert!(edges.is_empty(), "{} places inside the walkable bounds have no ground, the first at cell {:?}", edges.len(), edges.first());
     }
 }

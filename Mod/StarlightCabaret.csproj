@@ -15,6 +15,7 @@
     <EmbeddedResource Include="../Audio/*.wav" LogicalName="CabaretAudio.%(Filename)%(Extension)" />
     <EmbeddedResource Include="StageProps/*.glb" LogicalName="StageProps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="TreeDecor/*.glb" LogicalName="TreeDecor.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Venue/extras.json" LogicalName="VenueExtras.json" />
     <EmbeddedResource Include="FireArt/*.png" LogicalName="FireArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Drinks/*.glb" LogicalName="Drinks.%(Filename)%(Extension)" />
     <EmbeddedResource Include="SkyArt/*.png" LogicalName="SkyArt.%(Filename)%(Extension)" />
