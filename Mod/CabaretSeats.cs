@@ -79,9 +79,9 @@ namespace StarlightCabaret
             // Out of doors one sits on the Event Server of 2.16 and later only (it keeps the places).
             if(outdoors&&!NativeCabaretClient.Implements("outdoor_seats"))return false;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?"бревно":"скамейку";
             object owner=network?.CustomProperties[Keys[index]];
-            if(network!=null && !(owner is int)){hint=outdoors?"Минутку…":"Preparing chairs…";return true;}
-            if(owner is int held && held!=0){hint=outdoors?"Занято":"Chair occupied";return true;}
-            hint=outdoors?key+"   Сесть на "+thing:key+"   Sit in chair "+(index+1);
+            if(network!=null && !(owner is int)){hint="Минутку…";return true;}
+            if(owner is int held && held!=0){hint="Занято";return true;}
+            hint=outdoors?key+"   Сесть на "+thing:key+"   Сесть в кресло "+(index+1);
             if(!pressed)return true;
             int mine=network==null?1:CabaretNetwork.Actor;
             if(network!=null && !Change(network,Keys[index],0,mine))return true;
@@ -123,7 +123,7 @@ namespace StarlightCabaret
             int owner=room==null?actor:room.CustomProperties[Keys[selected]] as int? ?? 0;
             if(!seatedBody)
             {
-                hint="Taking a seat…";
+                hint="Садимся…";
                 if(Vector3.Distance(pc.rb.position,chair.position+Vector3.up*.5f)>2.8f ||
                    (owner!=0 && owner!=actor) || pressed || Time.unscaledTime>=deadline)Release();
                 else if(owner==actor)Sit(pc);
@@ -133,11 +133,11 @@ namespace StarlightCabaret
             {
                 Release();return false;
             }
-            hint=selected>=VenueModel.Chairs?key+"   Встать":key+"   Stand up";
+            hint=key+"   Встать";
             if(pressed || SemiFunc.InputDown(InputKey.Jump) || SemiFunc.InputDown(InputKey.Tumble))
             {
                 if(TryStand(pc,chair))return true;
-                hint="The aisle is occupied   •   "+key+" to try again";
+                hint="Проход занят   •   "+key+" — попробовать ещё раз";
             }
             Hold(pc);return true;
         }

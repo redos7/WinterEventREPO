@@ -58,7 +58,7 @@ namespace StarlightCabaret
                     button.gameObject.SetActive(false);
                 }
                 else if (Calls(click, nameof(MenuPageEsc.ButtonEventContinue)))
-                    SetAction(button, "Player list", () => CabaretRoster.Open(__instance));
+                    SetAction(button, "Игроки", () => CabaretRoster.Open(__instance));
             }
             if (__instance.customizeHighlightObj) __instance.customizeHighlightObj.gameObject.SetActive(false);
             foreach (var button in buttons.Where(b => b.isActiveAndEnabled))
@@ -95,7 +95,7 @@ namespace StarlightCabaret
             button.colorHover = Color.white;
             var label = button.GetComponentInChildren<TextMeshProUGUI>();
             label.margin = new Vector4(10, label.margin.y, 10, label.margin.w);
-            SetAction(button, "Skins", () => CabaretSkinPicker.Open(wardrobe));
+            SetAction(button, "Костюмы", () => CabaretSkinPicker.Open(wardrobe));
         }
 
         static bool Calls(UnityEventBase events, string method) =>
@@ -256,14 +256,14 @@ namespace StarlightCabaret
         internal static void Open(MenuPageEsc menu)
         {
             bool native = NativeCabaretClient.Active;
-            MenuManager.instance.PagePopUp(native ? "Игроки" : "Player list", Color.white, "", native ? "Назад" : "Back", false);
+            MenuManager.instance.PagePopUp("Игроки", Color.white, "", "Назад", false);
             var popup = MenuPagePopUp.instance;
             var roster = popup.gameObject.AddComponent<CabaretRoster>();
             roster.popup = popup;
             roster.sliderPrefab = menu.playerMicrophoneVolumeSliderPrefab;
             roster.next = Instantiate(popup.okButton, popup.okButton.transform.parent, false);
             var rect = (RectTransform)roster.next.transform;
-            CabaretPauseMenu.SetAction(roster.next, native ? "Далее" : "Next", () => { roster.page++; roster.Refresh(); });
+            CabaretPauseMenu.SetAction(roster.next, "Далее", () => { roster.page++; roster.Refresh(); });
             rect.anchoredPosition += Vector2.right * (((RectTransform)popup.okButton.transform).rect.width + 12f);
             if (native) roster.Arrange();
             roster.Refresh();
@@ -310,7 +310,7 @@ namespace StarlightCabaret
             nextNav.selectOnLeft = backControl;
             nextControl.navigation = nextNav;
             var header = popup.GetComponent<MenuPage>();
-            string caption = NativeCabaretClient.Active ? "Игроки · " + players.Length : "Player list";
+            string caption = NativeCabaretClient.Active ? "Игроки · " + players.Length : "Игроки";
             header.menuHeader.text = pages == 1 ? caption : $"{caption} ({page + 1}/{pages})";
             var visible = players.Skip(page * capacity).Take(capacity).ToArray();
             foreach (var id in rows.Keys.Where(id => !visible.Any(p => p.ActorNumber == id)).ToArray())

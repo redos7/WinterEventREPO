@@ -111,13 +111,13 @@ namespace StarlightCabaret
             if(closest==0)
             {
                 bool punched=Read(0)!=0;
-                hint=punched?"Ticket punched   •   Follow the silver beam in the icehouse":key+"   Punch the last passenger’s ticket";
+                hint=punched?"Билет пробит   •   Идите за серебряным лучом в леднике":key+"   Пробить билет последнего пассажира";
                 if(pressed && !punched)Write(0,0,1);
             }
             else if(closest<=3)
             {
                 bool live=Read(0)!=0;
-                hint=Read(5)!=0?"The moonlight signal is locked":live?key+"   Turn the prism   •   Follow its reflection":"The projector is dark   •   Visit the ticket parlour";
+                hint=Read(5)!=0?"Лунный сигнал закреплён":live?key+"   Повернуть призму   •   Следите за отражением":"Проектор не горит   •   Загляните в кассу";
                 if(pressed && live && Read(5)==0){int old=Read(closest);Write(closest,old,1-old);}
             }
             else if(closest==4)
@@ -125,14 +125,14 @@ namespace StarlightCabaret
                 bool ready=Read(5)!=0 || (Read(0)!=0 && Read(1)==1 && Read(2)==1 && Read(3)==1);
                 int last=Read(4);
                 bool moving=last!=0 && PostRules.Age(now,last)<12.3f;
-                hint=!ready?"The departure signal is dark   •   Follow the icehouse beam":moving?"The last train is calling at Platform 03":key+"   Ring the departure bell";
+                hint=!ready?"Сигнал отправления не горит   •   Идите за лучом в леднике":moving?"Последний поезд подходит к платформе 3":key+"   Дать звонок к отправлению";
                 if(pressed && ready && !moving)Write(4,last,now,Read(5)==0);
             }
             else
             {
                 if(Read(5)==0)return false;
                 int last=Read(6);bool winding=last!=0 && PostRules.Age(now,last)<12;
-                hint=winding?"Two lanterns stand beside the miniature cabaret. Someone waited here.":key+"   Wind the keeper’s snowglobe";
+                hint=winding?"У маленького кабаре стоят два фонаря. Здесь кого-то ждали.":key+"   Завести снежный шар смотрителя";
                 if(pressed && !winding)Write(6,last,now);
             }
             return true;
