@@ -17,6 +17,15 @@ struct Game {
     r: Room,
     seq: u32,
 }
+/// Every evening played here is ordinary play: walking, carrying, falling into the pit, being
+/// teleported and riding the train. None of it may ever reach the movement envelope.
+impl Drop for Game {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            assert_eq!(self.r.envelope_trips, [0; 2], "ordinary play tripped the movement envelope");
+        }
+    }
+}
 impl Game {
     fn new(guests: i32) -> Self {
         let mut r = Room::new("quest".into(), Arc::new(map()), 7).unwrap();

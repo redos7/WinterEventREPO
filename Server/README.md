@@ -151,3 +151,46 @@ model, wire format, measured cost and limits are in [PROPS.md](PROPS.md).
 
 Teams, host commands, the sealed wing, twelve rooms and their rules are in
 [QUEST.md](QUEST.md).
+
+## Movement authority and the envelope (2.12.1 backend)
+
+A client never says where it is. An input is a direction of length at most
+one, a yaw, and the jump, crouch and sprint flags; the wire format refuses
+anything else (`position`, `velocity`, a longer direction, a non-finite
+number), the adapter passes at most sixty inputs a second and only the newest
+one is walked each tick. The server's motor turns that into at most 2 m/s
+walking and 5 m/s sprinting, a jump is 5 m/s upward and only from something
+under the feet, the vertical axis is read for a camera operator alone, and
+`role_flight`, `role_goto` and `role_follow` need the operator role, which only
+the admin panel grants. Sprint has no stamina in the venue for anyone (the
+client turns it off there), so an "infinite stamina" cheat gains nothing.
+
+`tests/anticheat.rs` is a hostile client trying anyway: forged fields, four
+packets a tick with every flag set, the flight axis without the role, crouch
+flips in the air, four players pulling up a plank somebody stands on, a crate
+swung through a bystander.
+
+On top of that sits a rule that does not depend on any of it being right, the
+movement envelope in `Room::step`. Whatever the solver, a prop or a moving
+body did to a player on foot during a step:
+
+- the step covers no more ground than 10 m/s allows (a sprint is 5, the
+  express, the fastest thing that can shove somebody, 4.6);
+- the feet are never more than 1.75 m above the last place something held
+  them up (a jump is 1.27 m, and the tallest ledge a jump mounts is 1.57 m).
+  Footing is the ground under the feet after the solver, or whatever a jump
+  was granted from; a prop in somebody's hands and a flying operator are
+  not footing.
+
+Server teleports (rooms starting and ending, wrong tiles, seats, the train)
+are not movement and reset the footing. A hold is counted in
+`Room::envelope_trips` and written to the log as `movement_envelope: room …
+actor … speed|rise …`, at most once in five seconds per player; in honest
+play the rise limit is never reached (thirty player-hours of random running
+and jumping all over the estate in the unit tests, and every quest test
+asserts it on the way out).
+
+What the server cannot do: a modified client can still draw its own camera
+anywhere (everybody else sees its body where the server has it, and every
+interaction is judged from there), and in a player-hosted visit, without this
+backend, movement is the stock game's and is as trusting as the stock game.
