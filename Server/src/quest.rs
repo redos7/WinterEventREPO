@@ -308,6 +308,47 @@ pub enum QuestCommand {
     ScoresReset,
     /// Put the scores on the stage screen, or take them off.
     Board { show: bool },
+    /// How loud everybody hears a player, 0 (muted) to 100 (as they are). Clients turn the voice down by
+    /// it; a mute is also enforced where voices are relayed.
+    Gain { actor: i32, gain: u8 },
+    /// Send one player back to the hall, wherever they are.
+    Home { actor: i32 },
+    /// Call in everybody who has wandered off: whoever is on foot outside the hall and not playing a room
+    /// (nor riding for one, nor flying a camera) is brought back to the hall.
+    Gather,
+    /// Have a player's connection closed. They may come back; this is for the one who will not stop.
+    Remove { actor: i32 },
+}
+/// The evening as it is checkpointed (see `Room::saved`): the clock, team names, results, and people by
+/// name with their team and score. Actor numbers do not survive a restart, or even a reconnect; a name
+/// does, and whoever comes in under it takes the place back.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SavedEvening {
+    minutes: u8,
+    board: bool,
+    team_names: Vec<String>,
+    results: Vec<SavedResult>,
+    people: Vec<SavedPerson>,
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+struct SavedResult {
+    team: u8,
+    room: String,
+    /// 0 solved, 1 out of time, 2 skipped.
+    outcome: u8,
+    seconds: u32,
+    mistakes: u32,
+}
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+struct SavedPerson {
+    name: String,
+    team: u8,
+    points: i32,
+    finds: u32,
+    rooms: u32,
 }
 #[derive(Clone, Default)]
 struct Score {
@@ -392,6 +433,8 @@ pub(crate) struct Quest {
     hunt: Option<Hunt>,
     hunt_round: u32,
     board: bool,
+    /// People who had a team or a score and are not here now: after a restart, or gone for a moment.
+    returning: Vec<SavedPerson>,
 }
 impl Quest {
     pub(crate) fn new(rooms: usize, seed: u64) -> Self {
@@ -479,7 +522,96 @@ impl Room {
         self.physics.bodies[p.body].set_body_type(RigidBodyType::KinematicPositionBased, true);
         Ok(())
     }
-    pub(crate) fn quest_leave(&mut self, actor: i32) {
+    /// What of the evening is worth keeping across a restart, if anything.
+    pub(crate) fn evening_saved(&self) -> Option<SavedEvening> {
+        let quest = self.map.quest.as_ref()?;
+        let mut people = self.quest.returning.clone();
+        for (actor, p) in &self.players {
+            let team = self.quest.teams.get(actor).copied().unwrap_or(0);
+            let score = self.quest.scores.get(actor);
+            if team != 0 || score.is_some() {
+                people.push(SavedPerson { name: p.name.clone(), team, points: score.map_or(0, |s| s.points), finds: score.map_or(0, |s| s.finds), rooms: score.map_or(0, |s| s.rooms) });
+            }
+        }
+        // Scores of people who have left stay on the board, and in the checkpoint.
+        for (actor, s) in &self.quest.scores {
+            if !self.players.contains_key(actor) && !people.iter().any(|p| p.name == s.name) {
+                people.push(SavedPerson { name: s.name.clone(), team: 0, points: s.points, finds: s.finds, rooms: s.rooms });
+            }
+        }
+        let evening = SavedEvening {
+            minutes: self.quest.minutes,
+            board: self.quest.board,
+            team_names: self.quest.names.to_vec(),
+            results: self
+                .quest
+                .results
+                .iter()
+                .map(|r| SavedResult { team: r.team, room: quest.rooms[r.room].id.clone(), outcome: r.outcome as u8, seconds: r.seconds, mistakes: r.mistakes })
+                .collect(),
+            people,
+        };
+        (evening.minutes > 0 || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty())).then_some(evening)
+    }
+    pub(crate) fn evening_restore(&mut self, evening: SavedEvening) -> Result<()> {
+        if evening.minutes > QUEST_GOAL
+            || evening.team_names.len() > MAX_TEAMS
+            || evening.team_names.iter().any(|n| n.chars().count() > 24)
+            || evening.results.len() > 128
+            || evening.people.len() > 1024
+            || evening.people.iter().any(|p| p.team as usize > MAX_TEAMS || p.name.chars().count() > 64 || !(-9999..=9999).contains(&p.points))
+        {
+            return Err("invalid_saved_evening".into());
+        }
+        let Some(quest) = self.map.quest.as_ref() else { return Ok(()) };
+        self.quest.minutes = evening.minutes;
+        self.quest.board = evening.board;
+        for (slot, name) in evening.team_names.into_iter().enumerate() {
+            self.quest.names[slot] = name;
+        }
+        // A room that is no longer in the map takes its results with it.
+        self.quest.results = evening
+            .results
+            .into_iter()
+            .filter_map(|r| {
+                let room = quest.rooms.iter().position(|d| d.id == r.room)?;
+                let outcome = match r.outcome {
+                    0 => Outcome::Solved,
+                    1 => Outcome::Timeout,
+                    _ => Outcome::Skipped,
+                };
+                Some(QuestResult { team: r.team, room, outcome, seconds: r.seconds, mistakes: r.mistakes })
+            })
+            .collect();
+        self.quest.returning = evening.people;
+        Ok(())
+    }
+    /// Somebody has come in: if the evening knows the name, they have their team and their points back.
+    pub(crate) fn evening_rejoin(&mut self, actor: i32) {
+        let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
+        // A score left on the board by this name, from before they dropped out.
+        if let Some(old) = self.quest.scores.iter().find(|(a, s)| !self.players.contains_key(a) && s.name == name).map(|(a, _)| *a) {
+            if let Some(score) = self.quest.scores.remove(&old) {
+                self.quest.scores.insert(actor, score);
+            }
+        }
+        let Some(at) = self.quest.returning.iter().position(|p| p.name == name) else { return };
+        let person = self.quest.returning.swap_remove(at);
+        if (1..=MAX_TEAMS as u8).contains(&person.team) {
+            self.quest.teams.insert(actor, person.team);
+        }
+        if (person.points, person.finds, person.rooms) != (0, 0, 0) && !self.quest.scores.contains_key(&actor) {
+            self.quest.scores.insert(actor, Score { name, points: person.points, finds: person.finds, rooms: person.rooms });
+        }
+    }
+    pub(crate) fn quest_leave(&mut self, actor: i32, name: &str) {
+        // Their place in the team waits for them (the score stays on the board by itself).
+        if let Some(team) = self.quest.teams.get(&actor).copied() {
+            self.quest.returning.retain(|p| p.name != name);
+            if self.quest.returning.len() < 1024 {
+                self.quest.returning.push(SavedPerson { name: name.to_owned(), team, points: 0, finds: 0, rooms: 0 });
+            }
+        }
         self.quest.teams.remove(&actor);
         for p in self.players.values_mut() {
             if p.role.follow == actor {
@@ -690,6 +822,39 @@ impl Room {
             QuestCommand::Board { show } => {
                 self.quest_def()?;
                 self.quest.board = show;
+            }
+            QuestCommand::Gain { actor: who, gain } => {
+                if gain > 100 {
+                    return Err("invalid_gain".into());
+                }
+                self.players.get_mut(&who).ok_or("not_joined")?.gain = gain;
+            }
+            QuestCommand::Home { actor: who } => {
+                if !self.players.contains_key(&who) {
+                    return Err("not_joined".into());
+                }
+                self.quest_to_hall(who);
+            }
+            QuestCommand::Gather => {
+                let hall = self.map.point([0., 0., 0.]);
+                let stray: Vec<i32> = self
+                    .players
+                    .iter()
+                    .filter(|(who, p)| {
+                        let at = self.physics.bodies[p.body].translation() - hall;
+                        p.wing.is_none() && !p.role.flying && !self.activities.berths.contains(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
+                    })
+                    .map(|(who, _)| *who)
+                    .collect();
+                for who in stray {
+                    self.quest_to_hall(who);
+                }
+            }
+            QuestCommand::Remove { actor: who } => {
+                if who == actor {
+                    return Err("invalid_target".into());
+                }
+                self.players.get_mut(&who).ok_or("not_joined")?.removed = true;
             }
         }
         self.revision += 1;

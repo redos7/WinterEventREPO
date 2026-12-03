@@ -1169,3 +1169,117 @@ fn the_hunt_is_found_on_foot_scored_and_shown() {
     // And a solved room pays its team.
     g.host(QuestCommand::Assign { actor: 2, team: 1 }).unwrap();
 }
+
+#[test]
+fn the_host_turns_a_player_down_sends_them_home_and_shows_them_the_door() {
+    let mut g = Game::new(4);
+    assert_eq!(g.player(1)["gain"], 100);
+    assert_eq!(g.player(1)["removed"], false);
+    // Only the host may.
+    for command in [QuestCommand::Gain { actor: 2, gain: 0 }, QuestCommand::Home { actor: 2 }, QuestCommand::Remove { actor: 2 }] {
+        assert_eq!(g.r.action(1, Action::Quest { command }).unwrap_err(), "host_required");
+    }
+    g.host(QuestCommand::Gain { actor: 2, gain: 40 }).unwrap();
+    assert_eq!(g.player(2)["gain"], 40);
+    assert_eq!(g.player(3)["gain"], 100);
+    assert_eq!(g.host(QuestCommand::Gain { actor: 2, gain: 101 }).unwrap_err(), "invalid_gain");
+    assert_eq!(g.host(QuestCommand::Gain { actor: 99, gain: 10 }).unwrap_err(), "not_joined");
+    // Out of a running room and back to the hall, alone; the team plays on.
+    g.host(QuestCommand::Deal { size: 4 }).unwrap();
+    g.host(QuestCommand::Start { team: 1, room: "telegraph".into() }).unwrap();
+    g.wait(30);
+    assert!(g.player(2)["wing"].is_number() && g.player(3)["wing"].is_number());
+    g.host(QuestCommand::Home { actor: 2 }).unwrap();
+    g.wait(30);
+    assert!(g.player(2)["wing"].is_null(), "the player sent home is in the estate");
+    assert!(g.player(3)["wing"].is_number(), "the rest of the team is still in the room");
+    // The door: a mark for the adapter, never on oneself.
+    assert_eq!(g.host(QuestCommand::Remove { actor: HOST }).unwrap_err(), "invalid_target");
+    g.host(QuestCommand::Remove { actor: 4 }).unwrap();
+    assert_eq!(g.player(4)["removed"], true);
+    assert_eq!(g.player(3)["removed"], false);
+    // Whoever takes that actor number next is a new guest.
+    g.r.leave(4).unwrap();
+    g.r.join(4, "newcomer".into()).unwrap();
+    assert_eq!(g.player(4)["removed"], false);
+    assert_eq!(g.player(4)["gain"], 100);
+}
+
+#[test]
+fn the_evening_survives_a_restart_and_a_dropped_connection() {
+    let mut g = Game::new(4);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    g.host(QuestCommand::Rename { team: 1, name: "Совы".into() }).unwrap();
+    g.host(QuestCommand::Score { actor: 1, delta: 30 }).unwrap();
+    g.host(QuestCommand::Score { actor: 3, delta: 10 }).unwrap();
+    g.host(QuestCommand::Start { team: 2, room: "telegraph".into() }).unwrap();
+    g.wait(30);
+    g.host(QuestCommand::Skip { room: "telegraph".into() }).unwrap();
+    g.host(QuestCommand::Board { show: true }).unwrap();
+    g.wait(30);
+    let team_of = |snap: &Value, name: &str| -> i64 {
+        let actor = snap["players"].as_array().unwrap().iter().find(|p| p["name"] == name).map(|p| p["actor"].as_i64().unwrap()).unwrap();
+        snap["quest"]["teams"].as_array().unwrap().iter().find(|t| t["members"].as_array().unwrap().iter().any(|m| m.as_i64() == Some(actor))).map_or(0, |t| t["id"].as_i64().unwrap())
+    };
+    let points_of = |snap: &Value, name: &str| -> i64 { snap["quest"]["scores"].as_array().unwrap().iter().find(|s| s["name"] == name).map_or(0, |s| s["points"].as_i64().unwrap()) };
+    let before = g.snap();
+    assert_eq!((team_of(&before, "guest1"), team_of(&before, "guest3")), (1, 2));
+
+    // A dropped connection: the same name comes back under another actor number.
+    let mark = g.r.evening_mark();
+    g.r.leave(1).unwrap();
+    assert_ne!(g.r.evening_mark(), mark, "a change of the evening is noticed by the checkpoint");
+    g.r.join(41, "guest1".into()).unwrap();
+    let after = g.snap();
+    assert_eq!(team_of(&after, "guest1"), 1, "their place in the team waited for them");
+    assert_eq!(points_of(&after, "guest1"), 30, "and their points");
+    assert_eq!(after["quest"]["scores"].as_array().unwrap().iter().filter(|s| s["name"] == "guest1").count(), 1, "one line on the board, not two");
+
+    // A restart: the checkpoint as it is written to disk, read back into a new room.
+    let saved: red_native_world::world::SavedRoom = serde_json::from_slice(&serde_json::to_vec(&g.r.saved()).unwrap()).unwrap();
+    let mut r = Room::restore(saved, Arc::new(map()), 99).unwrap();
+    r.open = true;
+    let empty = r.snapshot();
+    assert_eq!(empty["quest"]["results"].as_array().unwrap().len(), 1, "results are kept");
+    assert_eq!(empty["quest"]["board"], true);
+    // People come back in another order, with other actor numbers; a stranger comes too.
+    r.join(7, "guest3".into()).unwrap();
+    r.join(8, "stranger".into()).unwrap();
+    r.join(9, "guest1".into()).unwrap();
+    r.join(10, "guest2".into()).unwrap();
+    let back = r.snapshot();
+    assert_eq!((team_of(&back, "guest1"), team_of(&back, "guest2"), team_of(&back, "guest3"), team_of(&back, "stranger")), (1, 1, 2, 0));
+    assert_eq!((points_of(&back, "guest1"), points_of(&back, "guest3"), points_of(&back, "stranger")), (30, 10, 0));
+    assert_eq!(back["quest"]["teams"].as_array().unwrap().iter().find(|t| t["id"] == 1).unwrap()["name"], "Совы");
+    // guest4 has not come back: the place is still kept in the next checkpoint.
+    let again = serde_json::to_value(r.saved()).unwrap();
+    assert!(again["evening"]["people"].as_array().unwrap().iter().any(|p| p["name"] == "guest4" && p["team"] == 2));
+    // An old checkpoint, written before any of this, still loads.
+    let mut old = serde_json::to_value(g.r.saved()).unwrap();
+    old.as_object_mut().unwrap().remove("evening");
+    assert!(Room::restore(serde_json::from_value(old).unwrap(), Arc::new(map()), 5).is_ok());
+}
+
+#[test]
+fn the_host_calls_in_whoever_has_wandered_off() {
+    let mut g = Game::new(4);
+    let origin = [0f32, 0., -68.];
+    let local = |at: [f32; 3]| [at[0] - origin[0], at[2] - origin[2]];
+    // Guests 3 and 4 play a room; guest 1 walks out of the hall through the south door; guest 2 stays.
+    g.host(QuestCommand::Assign { actor: 3, team: 1 }).unwrap();
+    g.host(QuestCommand::Assign { actor: 4, team: 1 }).unwrap();
+    g.host(QuestCommand::Start { team: 1, room: "telegraph".into() }).unwrap();
+    g.wait(30);
+    let home = g.at(1);
+    assert!(g.walk(1, origin[0] + home[0] - origin[0], origin[2] - 10.4), "guest 1 could not walk out of the hall from {:?}, got to {:?}", local(home), local(g.at(1)));
+    assert!(local(g.at(1))[1] < -7.6, "guest 1 is out of the hall");
+    let stayed = g.at(2);
+    assert_eq!(g.r.action(2, Action::Quest { command: QuestCommand::Gather }).unwrap_err(), "host_required");
+    g.host(QuestCommand::Gather).unwrap();
+    g.wait(30);
+    let back = local(g.at(1));
+    assert!(back[0].abs() < 7.5 && back[1].abs() < 7.5, "guest 1 was brought back into the hall: {back:?}");
+    let still = g.at(2);
+    assert!((still[0] - stayed[0]).abs() < 0.05 && (still[2] - stayed[2]).abs() < 0.05, "whoever was in the hall was left where they stood");
+    assert!(g.player(3)["wing"].is_number() && g.player(4)["wing"].is_number(), "the team in its room plays on");
+}
