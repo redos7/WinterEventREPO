@@ -237,8 +237,10 @@ asks once more on the same button, and a refused command says why.
 
 **Operator.** Esc → **Камера** lists everyone with the room they are in. «К
 нему» jumps next to a player, into their room if needed; «Следить» keeps the
-camera two metres behind them until released. Landing returns you to where you
-took off.
+camera two metres behind them until released, or until the server puts them
+somewhere else (their team's room starting or ending, the host sending them to
+the hall or the train): then the camera lets go and stays where it is. Landing
+returns you to where you took off and lets go too.
 
 Needs the matching 2.10.0 backend. Players on older versions are still moved by
 the server but have no wing to see, so everyone should update before the
