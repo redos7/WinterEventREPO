@@ -383,8 +383,8 @@ fn wire_actions_decode_and_authoring_is_validated() {
         {"kind":"keg","shape":{"type":"cylinder","half_height":0.3,"radius":0.25},"mass":80.0,"position":[2.0,0.4,-5.24],"pushable":false}]);
     let good = serde_json::to_vec(&value).unwrap();
     let map = Map::read(&good).unwrap();
-    // The four authored here, and after them the thirty cups the tables are laid with.
-    assert_eq!((map.first_cup, map.props.len()), (4, 34));
+    // The four authored here, and after them the thirty cups the tables are laid with and the six the stall keeps.
+    assert_eq!((map.first_cup, map.props.len()), (4, 40));
     for (field, bad) in [("mass", json!(0.01)), ("mass", json!(1e9)), ("position", json!([900.0, 0.2, 0.0])), ("position", json!([0.0, 500.0, 0.0])), ("rotation", json!([0, 0, 0, 0])), ("kind", json!("")), ("pushable", json!(false)), ("shape", json!({"type":"box","size":[0.0,1.0,1.0]})), ("shape", json!({"type":"mesh"}))] {
         let mut broken = value.clone();
         broken["props"][0][field] = bad.clone();
@@ -406,10 +406,12 @@ fn wire_actions_decode_and_authoring_is_validated() {
     // Static descriptions are published once, when the room opens.
     assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"pushable":true}));
     assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
-    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 34);
+    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 40);
     assert_eq!(opened["data"]["prop_defs"][4]["kind"], "drink_cocoa");
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
-    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 34);
+    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 40);
+    // The stall sells over the wire too (nobody stands at its counter here).
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_buy","kind":2}}))["error"], "out_of_reach");
     // Drinks are drunk and thrown from the hand: decoded, and judged by the world.
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_sip","drink":0}}))["error"], "not_holding_drink");
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_splash","drink":0}}))["error"], "not_holding_drink");

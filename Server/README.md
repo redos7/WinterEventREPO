@@ -176,7 +176,7 @@ body did to a player on foot during a step:
 
 - the step covers no more ground than 10 m/s allows (a sprint is 5, the
   express, the fastest thing that can shove somebody, 4.6);
-- the feet are never more than 2.3 m above the last place something held
+- the feet are never more than 3 m above the last place something held
   them up (a jump is 1.47 m since 2.15).
   Footing is the ground under the feet after the solver, or whatever a jump
   was granted from; a prop in somebody's hands and a flying operator are

@@ -424,7 +424,8 @@ mod drinks_regression {
         let (pace, on_ice, trips) = glide([middle[0] - 3., middle[1]]);
         assert!(pace > 1.2 && pace < 2.01 && on_ice > 1.5 && on_ice < 3.5 && trips == [0; 2], "on the pond: let go at {pace} m/s, glided {on_ice} m, trips {trips:?}");
         let (pace, on_snow, _) = glide([middle[0] - 3., middle[1] + 12.]);
-        assert!(pace > 1.95 && on_snow < 0.15, "on the snow: let go at {pace} m/s, went on {on_snow} m");
+        // (The stock walk takes a third of a metre to stop anywhere.)
+        assert!(pace > 1.95 && on_snow < 0.45 && on_ice > 4. * on_snow, "on the snow: let go at {pace} m/s, went on {on_snow} m (on the ice {on_ice} m)");
         // A crate on the ice rubs on next to nothing.
         let r = outdoors(1, [middle[0] as f64, middle[1] as f64]);
         assert!(r.map.icy(r.map.point([middle[0], 0., middle[1]]).x, r.map.point([0., -0.31, 0.]).y + 0.02, r.map.point([0., 0., middle[1]]).z) && !r.map.icy(r.map.point([middle[0], 0., 0.]).x, r.map.point([0., 2.0, 0.]).y, r.map.point([0., 0., middle[1]]).z), "ice is at the ground, not above it");
