@@ -186,7 +186,26 @@ pub struct QuestDef {
     pub bounds: [f32; 4],
     pub colliders: Vec<BoxDef>,
     pub rooms: Vec<QuestRoomDef>,
+    /// Places in the estate where the host's hunt may hide something.
+    #[serde(default)]
+    pub hunt: Vec<HuntSpot>,
 }
+/// Somewhere a hidden thing can lie: a point about chest height over the floor (or the table) it will rest on.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HuntSpot {
+    pub at: [f32; 3],
+    /// What the place is called, for the hint.
+    pub area: String,
+}
+/// How many different things the hunt can be for; clients name and draw them.
+const HUNT_KINDS: usize = 6;
+const HUNT_LIMIT: u32 = 300;
+/// A hidden thing is told to clients only once somebody has come this close to it.
+const HUNT_REVEAL: f32 = 7.;
+const HUNT_REACH: f32 = 1.9;
+const HUNT_POINTS: i32 = 10;
+const ROOM_POINTS: i32 = 5;
 impl QuestDef {
     pub(crate) fn valid(&self, map: &Map) -> bool {
         let b = self.bounds;
@@ -202,6 +221,8 @@ impl QuestDef {
             && self.colliders.iter().all(|c| c.center.iter().chain(c.size.iter()).all(|x| x.is_finite()) && c.yaw.is_finite() && c.size.iter().all(|s| *s > 0.))
             && !self.rooms.is_empty()
             && self.rooms.len() <= 32
+            && self.hunt.len() <= 64
+            && self.hunt.iter().all(|h| h.at.iter().all(|x| x.is_finite()) && !h.area.is_empty() && h.area.chars().count() <= 40)
             && self.rooms.iter().all(|r| {
                 !r.id.is_empty()
                     && r.id.len() <= 32
@@ -277,6 +298,39 @@ pub enum QuestCommand {
     Reset,
     /// Strike midnight now, whatever the clock says.
     Finale,
+    /// Hide `count` things around the estate for everybody to look for.
+    Hunt { count: u8 },
+    HuntStop,
+    /// Tell everybody which parts of the estate still hide something.
+    HuntHint,
+    /// Give or take points by hand.
+    Score { actor: i32, delta: i32 },
+    ScoresReset,
+    /// Put the scores on the stage screen, or take them off.
+    Board { show: bool },
+}
+#[derive(Clone, Default)]
+struct Score {
+    name: String,
+    points: i32,
+    finds: u32,
+    rooms: u32,
+}
+struct HuntItem {
+    spot: usize,
+    at: Vector,
+    /// Who picked it up (0: still hidden).
+    found: i32,
+    /// Somebody has been near enough for clients to be told where it is.
+    seen: bool,
+}
+struct Hunt {
+    kind: usize,
+    items: Vec<HuntItem>,
+    started: u64,
+    hint: bool,
+    /// Tick it ended at (0 while it runs).
+    over: u64,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Outcome {
@@ -334,6 +388,10 @@ pub(crate) struct Quest {
     minutes: u8,
     struck: u64,
     seed: u64,
+    scores: BTreeMap<i32, Score>,
+    hunt: Option<Hunt>,
+    hunt_round: u32,
+    board: bool,
 }
 impl Quest {
     pub(crate) fn new(rooms: usize, seed: u64) -> Self {
@@ -574,6 +632,65 @@ impl Room {
                 self.quest_def()?;
                 self.quest_strike();
             }
+            QuestCommand::Hunt { count } => {
+                let spots = self.quest_def()?.hunt.clone();
+                if self.quest.hunt.as_ref().is_some_and(|h| h.over == 0) {
+                    return Err("hunt_running".into());
+                }
+                if !(1..=8).contains(&count) {
+                    return Err("invalid_count".into());
+                }
+                // Where something can really lie right now: free air at the spot, a surface under it,
+                // and nobody close enough to be handed the find.
+                let people: Vec<Vector> = self.players.values().filter(|p| p.wing.is_none() && !p.role.flying).map(|p| self.physics.bodies[p.body].translation()).collect();
+                let mut open: Vec<(usize, Vector, bool)> = Vec::new();
+                for index in 0..spots.len() {
+                    let Some(at) = self.hunt_place(index) else { continue };
+                    open.push((index, at, people.iter().all(|p| p.distance(at) > HUNT_REVEAL + 3.)));
+                }
+                let mut items = Vec::new();
+                for far in [true, false] {
+                    let mut pool: Vec<_> = open.iter().filter(|o| o.2 == far && !items.iter().any(|i: &HuntItem| i.spot == o.0)).cloned().collect();
+                    while items.len() < count as usize && !pool.is_empty() {
+                        let pick = self.quest.random(pool.len());
+                        let (spot, at, _) = pool.swap_remove(pick);
+                        items.push(HuntItem { spot, at, found: 0, seen: false });
+                    }
+                }
+                if items.is_empty() {
+                    return Err("no_hiding_places".into());
+                }
+                self.quest.hunt_round += 1;
+                let kind = self.quest.random(HUNT_KINDS);
+                self.quest.hunt = Some(Hunt { kind, items, started: self.tick, hint: false, over: 0 });
+            }
+            QuestCommand::HuntStop => {
+                let tick = self.tick.max(1);
+                let hunt = self.quest.hunt.as_mut().filter(|h| h.over == 0).ok_or("hunt_idle")?;
+                hunt.over = tick;
+            }
+            QuestCommand::HuntHint => {
+                self.quest.hunt.as_mut().filter(|h| h.over == 0).ok_or("hunt_idle")?.hint = true;
+            }
+            QuestCommand::Score { actor: who, delta } => {
+                if !(-100..=100).contains(&delta) {
+                    return Err("invalid_score".into());
+                }
+                let name = self.players.get(&who).map(|p| p.name.clone());
+                let entry = match (self.quest.scores.get_mut(&who), name) {
+                    (Some(entry), _) => entry,
+                    (None, Some(name)) => self.quest.scores.entry(who).or_insert(Score { name, ..Default::default() }),
+                    (None, None) => return Err("not_joined".into()),
+                };
+                entry.points = (entry.points + delta).clamp(-9999, 9999);
+            }
+            QuestCommand::ScoresReset => {
+                self.quest.scores.clear();
+            }
+            QuestCommand::Board { show } => {
+                self.quest_def()?;
+                self.quest.board = show;
+            }
         }
         self.revision += 1;
         Ok(())
@@ -802,12 +919,66 @@ impl Room {
             }
         }
         if outcome == Outcome::Solved {
+            for who in self.quest.members(run.team) {
+                self.quest_award(who, ROOM_POINTS, false);
+            }
             self.quest.minutes = (self.quest.minutes + 1).min(QUEST_GOAL);
             if self.quest.minutes == QUEST_GOAL && self.quest.struck == 0 {
                 self.quest_strike();
             }
         }
         self.revision += 1;
+    }
+    fn quest_award(&mut self, actor: i32, points: i32, find: bool) {
+        let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
+        let entry = self.quest.scores.entry(actor).or_default();
+        entry.name = name;
+        entry.points = (entry.points + points).clamp(-9999, 9999);
+        if find {
+            entry.finds += 1;
+        } else {
+            entry.rooms += 1;
+        }
+    }
+    /// Where the thing hidden at a spot comes to lie: on whatever is under the spot, if the spot itself is in free air.
+    fn hunt_place(&self, index: usize) -> Option<Vector> {
+        let from = self.map.point(self.map.quest.as_ref()?.hunt.get(index)?.at);
+        let people: Vec<ColliderHandle> = self.players.values().map(|p| p.collider).collect();
+        let (_, fall) = self.physics.cast_ray(&Ray::new(from, Vector::NEG_Y), 3.5, true, QueryFilter::default().exclude_sensors().predicate(&|handle, _| !people.contains(&handle)))?;
+        (fall >= 0.3).then(|| from - Vector::Y * (fall - 0.3))
+    }
+    /// For the tests: where each authored hiding place would put its thing, and a way to set a guest down
+    /// in the estate as the server itself does. Neither is reachable from a request.
+    #[doc(hidden)]
+    pub fn hunt_places(&self) -> Vec<Option<[f32; 3]>> {
+        (0..self.map.quest.as_ref().map_or(0, |q| q.hunt.len())).map(|i| self.hunt_place(i).map(|v| v.to_array())).collect()
+    }
+    #[doc(hidden)]
+    pub fn set_down(&mut self, actor: i32, at: [f32; 3]) {
+        self.warp(actor, Vector::from_array(at), None);
+    }
+    /// Pick up what the hunt hid, if the player stands by one of its things.
+    fn hunt_take(&mut self, actor: i32) -> Result<()> {
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        if matches!(p.role.kind, StageRole::Host | StageRole::Operator) {
+            return Err("staff_do_not_hunt".into());
+        }
+        let position = self.physics.bodies[p.body].translation();
+        let tick = self.tick.max(1);
+        let hunt = self.quest.hunt.as_mut().filter(|h| h.over == 0).ok_or("not_in_room")?;
+        let item = hunt
+            .items
+            .iter_mut()
+            .filter(|i| i.found == 0 && i.at.distance(position) <= HUNT_REACH)
+            .min_by(|a, b| a.at.distance(position).total_cmp(&b.at.distance(position)))
+            .ok_or("out_of_reach")?;
+        item.found = actor;
+        item.seen = true;
+        if hunt.items.iter().all(|i| i.found != 0) {
+            hunt.over = tick;
+        }
+        self.quest_award(actor, HUNT_POINTS, true);
+        Ok(())
     }
     /// Midnight: the estate's own finale effects are driven by these stamps.
     fn quest_strike(&mut self) {
@@ -823,10 +994,14 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let team = self.quest.teams.get(&actor).copied();
         let map = self.map.clone();
-        // In a room of the wing, or riding with a team whose room is the train.
+        // In a room of the wing, or riding with a team whose room is the train; anywhere else in the
+        // estate the same key picks up what the hunt has hidden.
         let index = match p.wing {
             Some(index) => index,
-            None => team.and_then(|t| self.quest.running(t)).filter(|i| matches!(map.quest.as_ref().unwrap().rooms[*i].puzzle, PuzzleDef::Voyage { .. })).ok_or("not_in_room")?,
+            None => match team.and_then(|t| self.quest.running(t)).filter(|i| matches!(map.quest.as_ref().unwrap().rooms[*i].puzzle, PuzzleDef::Voyage { .. })) {
+                Some(index) => index,
+                None => return self.hunt_take(actor),
+            },
         };
         let team = team.ok_or("no_team")?;
         let position = self.physics.bodies[p.body].translation();
@@ -986,6 +1161,25 @@ impl Room {
         }
         let map = self.map.clone();
         let quest = map.quest.as_ref().unwrap();
+        if self.quest.hunt.as_ref().is_some_and(|h| h.over == 0) {
+            let people: Vec<Vector> = self.players.values().filter(|p| p.wing.is_none() && !p.role.flying).map(|p| self.physics.bodies[p.body].translation()).collect();
+            let tick = self.tick;
+            let hunt = self.quest.hunt.as_mut().unwrap();
+            let mut changed = false;
+            for item in hunt.items.iter_mut().filter(|i| !i.seen) {
+                if people.iter().any(|p| p.distance(item.at) <= HUNT_REVEAL) {
+                    item.seen = true;
+                    changed = true;
+                }
+            }
+            if tick.saturating_sub(hunt.started) >= HUNT_LIMIT as u64 * TICK_HZ as u64 {
+                hunt.over = tick;
+                changed = true;
+            }
+            if changed {
+                self.revision += 1;
+            }
+        }
         for index in 0..quest.rooms.len() {
             let Some(run) = self.quest.runs[index].as_ref() else { continue };
             let def = &quest.rooms[index];
@@ -1282,6 +1476,7 @@ impl Room {
         let zone = |z: &Zone| json!({"min":point(&z.min),"max":point(&z.max)});
         json!({
             "goal": QUEST_GOAL,
+            "hunt": {"spots": quest.hunt.len(), "kinds": HUNT_KINDS, "points": HUNT_POINTS, "room_points": ROOM_POINTS, "reach": HUNT_REACH},
             "bounds": [quest.bounds[0] + origin.x, quest.bounds[1] + origin.z, quest.bounds[2] + origin.x, quest.bounds[3] + origin.z],
             "rooms": quest.rooms.iter().map(|r| json!({
                 "id": r.id, "title": r.title, "limit": r.limit, "props": r.props, "min": r.min, "max": r.spawns.len(),
@@ -1372,6 +1567,36 @@ impl Room {
             .iter()
             .map(|r| json!({"team":r.team,"room":quest.rooms[r.room].id,"outcome":match r.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },"seconds":r.seconds,"mistakes":r.mistakes}))
             .collect();
-        json!({"minutes":self.quest.minutes,"struck":self.quest.struck,"teams":teams,"rooms":rooms,"results":results})
+        // Everybody who is here, and everybody who earned something and left.
+        let mut scores: Vec<(i32, Score, bool)> = self.quest.scores.iter().map(|(a, s)| (*a, s.clone(), self.players.contains_key(a))).collect();
+        for (actor, p) in &self.players {
+            if !self.quest.scores.contains_key(actor) && p.role.kind == StageRole::Guest {
+                scores.push((*actor, Score { name: p.name.clone(), ..Default::default() }, true));
+            }
+        }
+        scores.sort_by(|a, b| b.1.points.cmp(&a.1.points).then(a.0.cmp(&b.0)));
+        let scores: Vec<Value> = scores.into_iter().map(|(actor, s, here)| json!({"actor":actor,"name":s.name,"points":s.points,"finds":s.finds,"rooms":s.rooms,"here":here})).collect();
+        let hunt = match &self.quest.hunt {
+            None => Value::Null,
+            Some(h) => {
+                let running = h.over == 0;
+                let end = if running { self.tick } else { h.over };
+                let mut areas: Vec<&str> = h.items.iter().filter(|i| i.found == 0).map(|i| quest.hunt[i.spot].area.as_str()).collect();
+                areas.sort();
+                areas.dedup();
+                json!({
+                    "round": self.quest.hunt_round,
+                    "kind": h.kind,
+                    "count": h.items.len(),
+                    "running": running,
+                    "remaining": if running { HUNT_LIMIT.saturating_sub((end.saturating_sub(h.started) / TICK_HZ as u64) as u32) } else { 0 },
+                    // Only what somebody has already come close to: a client is never told where the rest lie.
+                    "items": h.items.iter().filter(|i| i.seen && i.found == 0 && running).map(|i| i.at.to_array().map(|x| round(x, 1e3))).collect::<Vec<_>>(),
+                    "found": h.items.iter().filter(|i| i.found != 0).map(|i| json!({"actor":i.found,"name":self.quest.scores.get(&i.found).map(|s| s.name.clone()).unwrap_or_default()})).collect::<Vec<_>>(),
+                    "hint": if h.hint && running { Value::from(areas) } else { Value::Null },
+                })
+            }
+        };
+        json!({"minutes":self.quest.minutes,"struck":self.quest.struck,"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board})
     }
 }

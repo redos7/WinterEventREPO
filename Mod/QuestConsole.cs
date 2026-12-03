@@ -13,10 +13,10 @@ namespace StarlightCabaret
     // role; the server checks the role again on every command.
     internal sealed class QuestConsole : MonoBehaviour
     {
-        enum View{Rooms,Teams,Players,Camera}
+        enum View{Rooms,Teams,Players,Scores,Camera}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         MenuPagePopUp popup;MenuButton template,more,second,third;RectTransform list;TextMeshProUGUI notice;float opened,type;CanvasGroup beneath;float beneathAlpha;Vector3 buttonsHome;
-        View view;int page,team=1,size=4;string signature;float nextRefresh,confirmUntil;string confirming;
+        View view;int page,team=1,size=4,hide=3;string signature;float nextRefresh,confirmUntil;string confirming;
         readonly List<GameObject> rows=new List<GameObject>();
         // The pop-up page is laid out for one sentence. A control desk needs a full list, so the
         // header goes up, the buttons go down and twelve compact rows take the middle of the screen
@@ -67,6 +67,9 @@ namespace StarlightCabaret
                 case "train_full":return "В поезде не хватает мест";
                 case "train_away":return "Поезд не на перроне — дождитесь его";
                 case "voyage_running":return "Идёт «Ночной рейс» — поезд занят";
+                case "hunt_running":return "Поиск уже идёт";
+                case "hunt_idle":return "Поиск сейчас не идёт";
+                case "no_hiding_places":return "Сейчас некуда прятать — попробуйте ещё раз";
                 case "too_many_teams":return "Получается больше восьми команд — увеличьте размер";
                 case "host_required":return "Нужна роль ведущего";
                 case "operator_required":return "Нужна роль оператора";
@@ -105,7 +108,7 @@ namespace StarlightCabaret
             if(quest==null||defs==null||world==null){popup.bodyTextMesh.text="Квест недоступен на этом сервере";return;}
             var players=((JArray)world["players"]).Cast<JObject>().ToArray();var teams=((JArray)quest["teams"]).Cast<JObject>().ToArray();
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];
-            string now=view+"|"+page+"|"+team+"|"+size+"|"+confirming+"|"+quest.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()+"|"+string.Join(",",players.Select(p=>(int)p["actor"]+":"+(string)p["role"]?["kind"]+":"+p["role"]?["follow"]));
+            string now=view+"|"+page+"|"+team+"|"+size+"|"+hide+"|"+confirming+"|"+quest.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()+"|"+string.Join(",",players.Select(p=>(int)p["actor"]+":"+(string)p["role"]?["kind"]+":"+p["role"]?["follow"]));
             if(!force&&now==signature)return;signature=now;
             foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}
             rows.Clear();popup.bodyTextMesh.text="";
@@ -145,6 +148,24 @@ namespace StarlightCabaret
                         lines.Add((Name(actor)+" — "+tag,new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","assign"},{"actor",actor},{"team",Mathf.Max(0,current-1)}})),("+",()=>Do(new JObject{{"do","assign"},{"actor",actor},{"team",Mathf.Min(8,current+1)}}))}));
                     }
                     break;
+                case View.Scores:
+                {
+                    header="Очки";var hunt=quest["hunt"] as JObject;bool running=hunt!=null&&(bool?)hunt["running"]==true;bool board=(bool?)quest["board"]==true;
+                    if(defs["hunt"]==null)lines.Add(("Этот сервер ещё не умеет вести очки",Array.Empty<(string,UnityAction)>()));
+                    else
+                    {
+                        if(running)lines.Add(("Поиск: "+QuestRooms.HuntKind(hunt).name+" · найдено "+((JArray)hunt["found"]).Count+" из "+(int)hunt["count"]+" · "+Clock((int?)hunt["remaining"]??0),new (string,UnityAction)[]{("Подсказка",()=>Do(new JObject{{"do","hunt_hint"}})),(confirming=="huntstop"?"Точно?":"Стоп",()=>Confirmed("huntstop",()=>Do(new JObject{{"do","hunt_stop"}})))}));
+                        else lines.Add(("Поиск предмета · спрятать "+hide,new (string,UnityAction)[]{("−",()=>{hide=Mathf.Max(1,hide-1);Refresh(true);}),("+",()=>{hide=Mathf.Min(8,hide+1);Refresh(true);}),("Спрятать",()=>Do(new JObject{{"do","hunt"},{"count",hide}}))}));
+                        lines.Add(("Экран сцены: очки "+(board?"показаны":"скрыты"),new (string,UnityAction)[]{(board?"Убрать":"Показать",()=>Do(new JObject{{"do","board"},{"show",!board}}))}));
+                        int rank=0;
+                        foreach(var entry in (JArray)quest["scores"])
+                        {
+                            int actor=(int)entry["actor"];rank++;string name=(string)entry["name"];if(string.IsNullOrWhiteSpace(name))name="Игрок "+actor;
+                            lines.Add((rank+". "+name+" — "+(int)entry["points"]+" оч. · находок "+(int)entry["finds"]+" · комнат "+(int)entry["rooms"]+((bool?)entry["here"]==false?" · вышел":""),new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",-1}})),("+",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",1}}))}));
+                        }
+                    }
+                    break;
+                }
                 default:
                     header="Камера";int me=CabaretNetwork.Actor;int following=(int?)StageRoles.Mine?["role"]?["follow"]??0;
                     lines.Add((following==0?"Свободный полёт":"Слежу за: "+Name(following),following==0?Array.Empty<(string,UnityAction)>():new (string,UnityAction)[]{("Отпустить",()=>Role("role_follow",0))}));
@@ -157,7 +178,7 @@ namespace StarlightCabaret
                     break;
             }
             // The rooms view has no bottom button to spare, so its page turn is the last row of the list.
-            bool inline=view==View.Rooms&&lines.Count>capacity;if(inline)capacity--;
+            bool inline=(view==View.Rooms||view==View.Scores)&&lines.Count>capacity;if(inline)capacity--;
             int pages=Mathf.Max(1,Mathf.CeilToInt((float)lines.Count/capacity));page%=pages;
             popup.GetComponent<MenuPage>().menuHeader.text=pages==1?header:header+" ("+(page+1)+"/"+pages+")";
             int index=0;
@@ -167,9 +188,10 @@ namespace StarlightCabaret
             if(view==View.Camera){Bottom(more,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(second,null,null);Bottom(third,null,null);}
             else
             {
-                Bottom(more,view==View.Rooms?"Команды":view==View.Teams?"Игроки":"Комнаты",()=>{view=view==View.Rooms?View.Teams:view==View.Teams?View.Players:View.Rooms;page=0;Refresh(true);});
+                Bottom(more,view==View.Rooms?"Команды":view==View.Teams?"Игроки":view==View.Players?"Очки":"Комнаты",()=>{view=view==View.Rooms?View.Teams:view==View.Teams?View.Players:view==View.Players?View.Scores:View.Rooms;page=0;Refresh(true);});
                 // Rooms: which team the start buttons send, and midnight. Teams: reset. Players: next page.
                 if(view==View.Rooms)Bottom(second,teams.Length==0?null:"Играет: "+TeamLabel(teams,team),()=>{team=NextTeam(teams,team);Refresh(true);});
+                else if(view==View.Scores)Bottom(second,confirming=="scores"?"Точно?":"Обнулить",()=>Confirmed("scores",()=>Do(new JObject{{"do","scores_reset"}})));
                 else Bottom(second,pages>1?"Далее":view==View.Teams?(confirming=="reset"?"Точно?":"Сброс"):null,pages>1?(UnityAction)(()=>{page++;Refresh(true);}):()=>Confirmed("reset",()=>Do(new JObject{{"do","reset"}})));
                 Bottom(third,view==View.Rooms?(confirming=="finale"?"Точно?":"Полночь"):null,()=>Confirmed("finale",()=>Do(new JObject{{"do","finale"}})));
             }

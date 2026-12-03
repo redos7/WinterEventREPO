@@ -20,7 +20,7 @@ namespace StarlightCabaret
         enum Kind : byte { String, Tree, Dust, Mote, Halo, Ray, Lantern }
         struct Lamp
         {
-            internal Transform Parent; internal Vector3 Local; internal Color Tint; internal float Size, Seed, Order; internal Kind Kind;
+            internal Transform Parent; internal Vector3 Local; internal Color Tint; internal float Size, Seed, Order; internal Kind Kind; internal byte Circuit;
         }
         static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
         {
@@ -37,6 +37,14 @@ namespace StarlightCabaret
         // The tree, measured from its own lamps: foot, height of the star, canopy radius at the foot.
         bool hasTree; Vector3 treeFoot, starAt; float treeRadius;
         Light crown; Light[] ring = Array.Empty<Light>(); float crownPower;
+        // The hall's garlands also light the hall: one soft lamp for every cluster of bulbs, taking the colour and
+        // the level of the bulbs around it, so the programme running along the strings plays over walls and tables.
+        Light[] pools = Array.Empty<Light>(); int[] poolOf = Array.Empty<int>(); Vector4[] poolSum = Array.Empty<Vector4>(); float[] poolPower = Array.Empty<float>();
+        /// How loud the stage is right now (0..1): the garlands answer the DJ. Set by the voice code.
+        internal static float Beat; float beat;
+        internal static int PoolCount => instance ? instance.pools.Length : 0;
+        internal static int StrandProgramme => Mathf.FloorToInt(Time.time / StrandEach) % 5;
+        const float StrandEach = 22f;
         internal static int Count => instance ? instance.lamps.Length : 0;
         static FestiveLights instance;
 
@@ -67,7 +75,7 @@ namespace StarlightCabaret
                     {
                         // A bulb is a few centimetres; bigger shapes in these paints are fixtures (a lamp housing, the tree's star).
                         if (onTree) tree.Add(found.Count);
-                        found.Add(new Lamp { Parent = filter.transform, Local = centre, Tint = tint, Size = onTree ? Mathf.Clamp(radius * 5.5f, .19f, .30f) : Mathf.Clamp(radius * 6f, .24f, .42f), Seed = found.Count * 1.618f, Kind = onTree ? Kind.Tree : Kind.String });
+                        found.Add(new Lamp { Parent = filter.transform, Local = centre, Tint = tint, Size = onTree ? Mathf.Clamp(radius * 5.5f, .19f, .30f) : Mathf.Clamp(radius * 6f, .24f, .42f), Seed = found.Count * 1.618f, Kind = onTree ? Kind.Tree : Kind.String, Circuit = (byte)(Mathf.Abs(paint.name.GetHashCode()) % 4) });
                     }
                 }
             }
@@ -76,6 +84,7 @@ namespace StarlightCabaret
             if (tree.Count >= 20) MeasureTree(found, tree);
             Balance(found);
             lamps = found.ToArray();
+            Pools();
             if (lamps.Length == 0) return;
 
             var sprite = new Texture2D(64, 64, TextureFormat.RGBA32, true) { name = "Lamp glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(sprite);
@@ -294,6 +303,54 @@ namespace StarlightCabaret
             renderer.sharedMaterial = paint; renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
         }
 
+        // Light from the garlands of the hall. Bulbs are gathered by where they hang (cells of three and a half
+        // metres under the glass roof); each cluster gets a lamp at its middle. The eight fixed amber lamps the
+        // model came with are replaced by these.
+        void Pools()
+        {
+            poolOf = Enumerable.Repeat(-1, lamps.Length).ToArray();
+            var cells = new Dictionary<(int, int), List<int>>();
+            for (int i = 0; i < lamps.Length; i++)
+            {
+                if (lamps[i].Kind != Kind.String || !lamps[i].Parent) continue;
+                var p = transform.InverseTransformPoint(lamps[i].Parent.TransformPoint(lamps[i].Local));
+                if (Mathf.Abs(p.x) > 8.6f || p.z < -7.6f || p.z > 8.6f || p.y < 1.8f || p.y > 8f) continue;   // the cabaret hall
+                var key = (Mathf.FloorToInt(p.x / 3.5f), Mathf.FloorToInt(p.z / 3.5f));
+                if (!cells.TryGetValue(key, out var list)) cells[key] = list = new List<int>();
+                list.Add(i);
+            }
+            var made = new List<Light>(); var power = new List<float>();
+            foreach (var cell in cells.Values.Where(c => c.Count >= 5).OrderByDescending(c => c.Count).Take(16))
+            {
+                Vector3 middle = Vector3.zero; foreach (int i in cell) middle += transform.InverseTransformPoint(lamps[i].Parent.TransformPoint(lamps[i].Local)); middle /= cell.Count;
+                var light = Glow("Garland glow " + made.Count, middle + Vector3.down * .45f, new Color(1f, .7f, .4f), 0, 6.2f);
+                foreach (int i in cell) poolOf[i] = made.Count;
+                made.Add(light); power.Add(Mathf.Lerp(.55f, 1.15f, Mathf.Clamp01(cell.Count / 22f)));
+            }
+            pools = made.ToArray(); poolPower = power.ToArray(); poolSum = new Vector4[pools.Length];
+            if (pools.Length == 0) return;
+            foreach (var old in GetComponentsInChildren<Light>(true)) if (old.name.StartsWith("Garland amber pool", StringComparison.Ordinal)) { old.intensity = 0; old.enabled = false; Destroy(old); }
+            Debug.Log("[Starlight Cabaret] Garland light: " + pools.Length + " lamps follow " + poolOf.Count(x => x >= 0) + " bulbs of the hall");
+        }
+        // Five programmes take turns on the strings, each fading into the next: a steady glow, lights running
+        // along the wire, the four colour circuits in turn, a sparkle, and a slow tide through the hall.
+        static float Strand(float t, float order, float seed, int circuit)
+        {
+            float turn = t / StrandEach; int now = Mathf.FloorToInt(turn) % 5; float within = turn - Mathf.Floor(turn);
+            float mix = Mathf.SmoothStep(0, 1, Mathf.Clamp01((within - .86f) / .14f));
+            return Mathf.Lerp(OneStrand(now, t, order, seed, circuit), OneStrand((now + 1) % 5, t, order, seed, circuit), mix);
+        }
+        static float OneStrand(int programme, float t, float order, float seed, int circuit)
+        {
+            switch (programme)
+            {
+                case 0: return .80f + .12f * Mathf.Sin(t * .7f + seed) + .05f * Mathf.Sin(t * 2.6f + seed * 4.1f);
+                case 1: return .26f + .74f * Mathf.Pow(.5f + .5f * Mathf.Cos(Mathf.PI * 2 * (order * .55f - t * .42f)), 3f);
+                case 2: return .20f + .80f * Mathf.Pow(.5f + .5f * Mathf.Cos(Mathf.PI * 2 * (t * .27f - circuit * .25f)), 2f);
+                case 3: return .38f + .62f * Mathf.Pow(Mathf.Abs(Mathf.Sin(t * (1.5f + .21f * (seed % 5)) + seed * 3.7f)), 8f) + .12f * Mathf.Sin(t * .6f + seed);
+                default: return .34f + .66f * (.5f + .5f * Mathf.Sin(order * .7f - t * 1.25f));
+            }
+        }
         // Four slow programmes take turns on the tree; one lamp is never fully dark.
         static float Programme(float t, float order, float seed)
         {
@@ -318,6 +375,9 @@ namespace StarlightCabaret
             var cam = Camera.main; if (!cam || !glowRenderer.enabled) return;
             float t = Time.time; Vector3 eye = cam.transform.position, right = cam.transform.right, up = cam.transform.up, home = transform.position;
             float starPulse = .86f + .14f * Mathf.Sin(t * 1.7f) + .05f * Mathf.Sin(t * 4.3f);
+            // Fast up, slow down: a beat reads as a flash that settles.
+            beat = Beat > beat ? Mathf.Lerp(beat, Beat, 1 - Mathf.Exp(-Time.deltaTime * 30)) : Mathf.Lerp(beat, Beat, 1 - Mathf.Exp(-Time.deltaTime * 4)); Beat = Mathf.Max(0, Beat - Time.deltaTime * 2.5f);
+            for (int k = 0; k < poolSum.Length; k++) poolSum[k] = Vector4.zero;
             for (int i = 0; i < lamps.Length; i++)
             {
                 var lamp = lamps[i]; int v = i * 4; float size = lamp.Size, light = 1; Vector3 at;
@@ -353,8 +413,9 @@ namespace StarlightCabaret
                         break;
                     default:
                         at = lamp.Parent.TransformPoint(lamp.Local);
-                        // Garlands: a slow wave along the string and each lamp's own small flicker.
-                        light = .70f + .22f * Mathf.Sin(lamp.Order * 2.2f - t * .8f) + .08f * Mathf.Sin(t * 2.6f + lamp.Seed * 4.1f);
+                        // Garlands: the programme of the moment, and the stage's loudness on top of it.
+                        light = Strand(t, lamp.Order, lamp.Seed, lamp.Circuit) * (1 + .45f * beat);
+                        if (poolOf[i] >= 0) { float w = Mathf.Clamp01(light); poolSum[poolOf[i]] += new Vector4(lamp.Tint.r * w, lamp.Tint.g * w, lamp.Tint.b * w, 1); }
                         break;
                 }
                 float far = (at - eye).magnitude; if (far > 140f || light <= .01f) { vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = Vector3.zero; continue; }
@@ -371,6 +432,15 @@ namespace StarlightCabaret
                 colours[v] = colours[v + 1] = colours[v + 2] = colours[v + 3] = colour;
             }
             mesh.vertices = vertices; mesh.colors32 = colours;
+            for (int k = 0; k < pools.Length; k++)
+            {
+                if (!pools[k] || poolSum[k].w < 1) continue;
+                var sum = poolSum[k]; float level = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)) / sum.w;   // 0..1: how much of the cluster is lit
+                var colour = new Color(sum.x, sum.y, sum.z) / Mathf.Max(.001f, Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)));
+                // A little more colour than the bulbs' average: mixed, four tints go to cream.
+                float grey = (colour.r + colour.g + colour.b) / 3; colour = new Color(Mathf.Clamp01(grey + (colour.r - grey) * 1.6f), Mathf.Clamp01(grey + (colour.g - grey) * 1.6f), Mathf.Clamp01(grey + (colour.b - grey) * 1.6f));
+                pools[k].color = colour; pools[k].intensity = 1.9f * poolPower[k] * (.18f + .82f * level);
+            }
             for (int i = 0; i < ring.Length; i++) if (ring[i]) ring[i].intensity = 1.45f * (.55f + .45f * Programme(t, .22f + .22f * i, i * 2.1f + 1));
             if (crown) crown.intensity = crownPower * starPulse;
         }

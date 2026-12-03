@@ -25,7 +25,7 @@ namespace StarlightCabaret
         internal bool Ready{get;private set;}
         void Awake(){Instance=this;}
         void OnDestroy(){if(Instance==this)Instance=null;foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
-        static bool Has(string resource)=>typeof(QuestWing).Assembly.GetManifestResourceInfo(resource)!=null;
+        static bool Has(string resource)=>Packed.Has(resource);
         // Start, not construction: the venue root is assembled inactive, and a coroutine needs it live.
         void Start()
         {

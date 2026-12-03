@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.12.0</Version>
+    <Version>2.13.0</Version>
     <Deterministic>true</Deterministic>
     <NuGetAudit>false</NuGetAudit>
     <CrossOverRoot>$(HOME)/Library/Application Support/CrossOver/Bottles/Steam/drive_c</CrossOverRoot>
@@ -21,9 +21,20 @@
     <EmbeddedResource Include="JoinArt/*.png;JoinArt/*.wav" LogicalName="JoinArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Players/Christmas/*.glb" LogicalName="Wardrobe.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Players/Christmas/SkinPortraits.png" LogicalName="Wardrobe.SkinPortraits.png" />
-    <EmbeddedResource Include="../Map/StarlightCabaret.glb" LogicalName="StarlightCabaret.glb" />
-    <EmbeddedResource Include="../Map/QuestWing.glb" LogicalName="QuestWing.glb" Condition="Exists('../Map/QuestWing.glb')" />
-    <EmbeddedResource Include="../Map/QuestWing2.glb" LogicalName="QuestWing2.glb" Condition="Exists('../Map/QuestWing2.glb')" />
     <EmbeddedResource Include="Quest/wing.json" LogicalName="QuestWing.json" Condition="Exists('Quest/wing.json')" />
   </ItemGroup>
+  <!-- The estate and the quest wing go in gzip-compressed (see Packed.cs): plain, they alone are fifty megabytes.
+       gzip -n leaves the name and time out, so the same model always packs to the same bytes. -->
+  <ItemGroup>
+    <PackedModel Include="../Map/StarlightCabaret.glb;../Map/QuestWing.glb;../Map/QuestWing2.glb" />
+  </ItemGroup>
+  <Target Name="PackModels" BeforeTargets="BeforeBuild" Inputs="@(PackedModel)" Outputs="@(PackedModel->'$(IntermediateOutputPath)packed/%(Filename)%(Extension).gz')">
+    <MakeDir Directories="$(IntermediateOutputPath)packed" />
+    <Exec Condition="Exists('%(PackedModel.FullPath)')" Command="gzip -9 -n -c &quot;%(PackedModel.FullPath)&quot; &gt; &quot;$(IntermediateOutputPath)packed/%(PackedModel.Filename)%(PackedModel.Extension).gz&quot;" />
+  </Target>
+  <Target Name="EmbedPackedModels" AfterTargets="PackModels" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)packed/%(PackedModel.Filename)%(PackedModel.Extension).gz" LogicalName="%(PackedModel.Filename)%(PackedModel.Extension).gz" Condition="Exists('%(PackedModel.FullPath)')" />
+    </ItemGroup>
+  </Target>
 </Project>
