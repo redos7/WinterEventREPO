@@ -526,6 +526,34 @@ left place could put one on top of the bench).
 The Event Server of 2.16 is needed for the ice, the seats and the stall; on an older one this client
 plays as 2.15 did.
 
+### 2.17.0 snow one can take in the hands
+
+**Snowballs.** Out of doors, standing on snow with empty hands, look down at it and press **E**: a
+snowball lies in front of you. It is a thing of the world like a cup or a parcel: take it with the
+grab, carry it, throw it. A snowball that hits something hard is gone in a puff of snow, and whoever
+it caught gets it in the face (and is not knocked down by it).
+
+**Lumps.** Pushed or dragged over snow a snowball grows, three centimetres for every metre, up to a
+lump as high as the hip, and grows heavy with it. On ice, on the paths under a roof and indoors it
+does not grow. A big lump thrown or rolled into somebody at speed knocks them down.
+
+**Snowmen.** Set a lump on a bigger one and leave it there for a moment: it sticks. Two or more
+standing so are a snowman, up to four lumps tall, and it stands fast. It gets a face of coal and a
+carrot, twigs for arms and buttons; one of three lumps gets a hat and a scarf as well. A snowman
+falls to its lumps again when somebody runs into it (walking into it does nothing), falls onto it
+with **Q**, throws something at it hard, or simply takes a lump off it with the grab.
+
+**The estate's own snowmen** are built of the same lumps now, three to each, and can be knocked
+down, taken apart and carried off like any others. Knocked about, they stand again when their lumps
+have lain untouched for a while and nobody is by.
+
+There are thirty-six lumps in a room, eighteen of them in the estate's six snowmen to begin with. A
+loose lump nobody has touched for three minutes melts away, and when all are out a new snowball is
+made of the one that has lain longest with nobody by.
+
+The Event Server of 2.17 is needed. On an older one the snowmen stand as models, as before, and
+there is nothing to pack.
+
 
 The Moon's surface is NASA's Lunar Reconnaissance Orbiter colour map (Scientific Visualization
 Studio, CGI Moon Kit; public domain).

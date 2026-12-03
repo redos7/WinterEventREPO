@@ -449,7 +449,7 @@ mod drinks_regression {
     #[test]
     fn the_cups_are_things_of_the_world() {
         let (r, first) = room(1);
-        assert_eq!(r.props.len(), first + 36, "thirty cups on the tables and six in the stall after the authored props");
+        assert_eq!(r.props.len() - r.map.lumps(), first + 36, "thirty cups on the tables and six in the stall after the authored props (and the snow after them)");
         let defs = r.prop_defs();
         assert_eq!(defs[first]["kind"], "drink_cocoa");
         assert_eq!(defs[first + 4]["kind"], "drink_sparkling");
