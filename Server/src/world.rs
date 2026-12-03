@@ -475,8 +475,10 @@ const ENVELOPE_SPEED: f32 = 10.;
 /// Nobody on foot gets their feet further above where they last stood than this. The stock jump
 /// takes them 1.47 m, and at the top of it a body pressed against a ledge rolls onto it over the
 /// rounded end of its capsule (0.3 m). Running up a ramp into the jump adds the ramp's own rise to
-/// the impulse, as it does in the stock game: 2.1 m from a steep one.
-const ENVELOPE_RISE: f32 = 2.3;
+/// the impulse, as it does in the stock game: 2.1 m from a steep one. A jump that brushes the top of
+/// something on its way up (a snowman, the back of a bench) and is pressed again there builds on the
+/// first in the same way; two such brushes in a row have been seen to take a guest 2.5 m.
+const ENVELOPE_RISE: f32 = 3.0;
 /// The part of one step's movement the envelope lets through.
 pub fn envelope_stride(before: Vector, after: Vector) -> (Vector, bool) {
     let limit = ENVELOPE_SPEED / TICK_HZ as f32;

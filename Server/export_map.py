@@ -57,8 +57,9 @@ def dress(m):
   if item['model']=='MarketStall':
    # The stall is a hut with a counter before it and an awning over the counter, not one block: one walks up
    # to the counter, and what is bought stands on it. (Measured on the model: the counter's top is 0.75 m up
-   # and runs from 0.50 to 1.54 m out of the middle; the hut is 3 m wide.)
-   for label,x0,x1,y0,y1,z0,z1 in (('',-1.5,1.5,0,tall,-1.40,.50),(' counter',-1.5,1.5,0,.75,.50,1.54),(' awning',-1.6,1.6,1.95,tall,.50,1.62)):
+   # and runs from 0.50 to 1.54 m out of the middle; the hut is 3 m wide.) The awning is cloth and stops nobody:
+   # a box there left a gap over the counter too low to stand in, and whoever jumped up was squeezed out of it.
+   for label,x0,x1,y0,y1,z0,z1 in (('',-1.5,1.5,0,tall,-1.40,.50),(' counter',-1.5,1.5,0,.75,.50,1.54)):
     at=placed(item,(x0+x1)/2,(z0+z1)/2);box=dict(name='Grounds MarketStall'+label,center=[at[0],round(floor+k*(y0+y1)/2,3),at[1]],size=[round(k*(x1-x0),3),round(k*(y1-y0),3),round(k*(z1-z0),3)],yaw=yaw)
     m['colliders'].append(box);added.append(box)
    spot=lambda x,z,y:(lambda at:[at[0],round(floor+k*y,3),at[1]])(placed(item,x,z))
