@@ -180,11 +180,11 @@ namespace StarlightCabaret
             moon.localRotation=VenueSky.MoonPose;
             // Capture only after the venue is visible, above its roof; amortize six faces.
             if(Time.unscaledTime>=nextReflection&&(reflectionRender<0||reflection.IsFinishedRendering(reflectionRender))){reflectionRender=reflection.RenderProbe();nextReflection=Time.unscaledTime+20f;}
-            starField.localRotation=Quaternion.Euler(0,t*.035f,0);
+            // The stars stand still: NightSky sets the constellations where the painted Milky Way expects them.
             cirrus.localRotation=Quaternion.Euler(0,Mathf.Repeat(t*.40f,360),0);
             aurora.localRotation=Quaternion.Euler(2*Mathf.Sin(t*.064f),6*Mathf.Sin(t*.025f),1.65f*Mathf.Sin(t*.043f));
             foreach(var veil in veils){var offset=veil.name=="Sky cirrus"?new Vector2(t*.0018f,.006f*Mathf.Sin(t*.08f)):new Vector2(.018f*Mathf.Sin(t*.14f),.025f*Mathf.Sin(t*.23f));if(veil.HasProperty("_MainTex"))veil.SetTextureOffset("_MainTex",offset);if(veil.HasProperty("_BaseMap"))veil.SetTextureOffset("_BaseMap",offset);}
-            for(int i=0;i<auroraRest.Length;i++){var v=auroraRest[i];float a=Mathf.Atan2(v.z,v.x);float curtain=Mathf.Sin(a*9+t*.65f)+.4f*Mathf.Sin(a*17-t*.43f);v.y+=curtain*7.5f*Mathf.Clamp01(v.y/25);auroraWave[i]=v;}auroraMesh.vertices=auroraWave;
+            for(int i=0;i<auroraRest.Length;i++){var v=auroraRest[i];float a=Mathf.Atan2(v.z,v.x);float curtain=Mathf.Sin(a*5+t*.31f+1.3f*Mathf.Sin(a*2+t*.07f))+.45f*Mathf.Sin(a*11-t*.43f);v.y+=curtain*4.5f*Mathf.Clamp01(v.y/25);auroraWave[i]=v;}auroraMesh.vertices=auroraWave;
             var cam=Camera.main;Light closest=null;float nearest=25;
             if(cam)foreach(var candle in candles){float d=(candle.transform.position-cam.transform.position).sqrMagnitude;if(d<nearest){nearest=d;closest=candle;}}
             foreach(var candle in candles){candle.shadows=candle==closest?LightShadows.Soft:LightShadows.None;candle.shadowStrength=.65f;candle.shadowBias=.035f;}

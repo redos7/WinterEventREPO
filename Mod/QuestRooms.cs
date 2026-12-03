@@ -488,6 +488,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
                 else if(found!=null&&found.Count>huntFound&&round==huntRound)
                 {
                     var last=found[found.Count-1];bool mine=(int)last["actor"]==CabaretNetwork.Actor;
+                    NightSky.Surge(.6f);
                     if(mine)Banner("НАЙДЕНО! +"+((int?)built?["hunt"]?["points"]??10),new Color(.4f,1f,.5f),3);
                     else SemiFunc.UIFocusText(((string)last["name"]??"Игрок")+" — находка "+found.Count+" из "+count,Color.white,new Color(1f,.85f,.3f),4f);
                 }
@@ -532,10 +533,10 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
         {
             int now=(int?)quest["minutes"]??0;var list=quest["results"] as JArray;int count=list?.Count??0;ulong strike=(ulong?)quest["struck"]??0;
             if(minutes<0){minutes=now;results=count;struck=strike;return;}
-            if(strike!=0&&struck==0)Banner("ПОЛНОЧЬ!",new Color(1f,.85f,.35f),7);
+            if(strike!=0&&struck==0){Banner("ПОЛНОЧЬ!",new Color(1f,.85f,.35f),7);NightSky.Surge(1);NightSky.Fall(true);}
             else if(count>results&&list!=null)
             {
-                var last=(JObject)list[count-1];string outcome=(string)last["outcome"];string title=views.FirstOrDefault(v=>v.Id==(string)last["room"])?.Title??"";
+                var last=(JObject)list[count-1];string outcome=(string)last["outcome"];if(outcome=="solved")NightSky.Surge(1);string title=views.FirstOrDefault(v=>v.Id==(string)last["room"])?.Title??"";
                 bool ours=quest["teams"]?.Any(t=>(int)t["id"]==(int)last["team"]&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
                 if(ours)Banner(outcome=="solved"?"РЕШЕНО":outcome=="timeout"?"ВРЕМЯ ВЫШЛО":"КОМНАТА ЗАКРЫТА",outcome=="solved"?new Color(.4f,1f,.5f):new Color(1f,.5f,.35f),4);
                 else if(outcome=="solved")SemiFunc.UIFocusText(TeamName(quest,(int)last["team"])+" прошла «"+title+"» — на часах "+now+" из "+((int?)built?["goal"]??12),Color.white,new Color(1f,.85f,.3f),5f);
