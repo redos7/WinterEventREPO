@@ -65,6 +65,10 @@ enum LumpState {
     Loose,
     Packed,
 }
+fn snow_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RED_SNOW_TRACE").is_some())
+}
 #[derive(Clone)]
 struct Lump {
     prop: usize,
@@ -490,6 +494,22 @@ impl Room {
                     }
                 }
             }
+            if snow_trace() && self.snow.lumps[i].state == LumpState::Loose {
+                // RED_SNOW_TRACE=1: what a loose lump near a bigger one sees each tick (why it did or did not stick).
+                for j in 0..self.snow.lumps.len() {
+                    let o = &self.snow.lumps[j];
+                    if j == i || o.state == LumpState::Stock || o.radius < r * 0.95 {
+                        continue;
+                    }
+                    let other = self.physics.bodies[self.props[o.prop].body].translation();
+                    let reach = r + o.radius;
+                    if at.distance(other) < reach * 1.5 {
+                        eprintln!("snow_trace tick {} lump {i} holders {:?} r {r:.2} held {} speed {speed:.2} apart_ticks {} rest {} | under {j} r {:.2} {:?} pace {:.2} holders {} dist/reach {:.2} dy/reach {:.2} under={}",
+                            self.tick, held, !held.is_empty(), self.snow.lumps[i].apart, self.snow.lumps[i].rest, o.radius, o.state, o.pace,
+                            self.prop_holders(o.prop).count(), at.distance(other) / reach, (at.y - other.y) / reach, under.map_or(-1, |u| u.0 as i64));
+                    }
+                }
+            }
             let l = &mut self.snow.lumps[i];
             l.rest = if under.is_some() { l.rest + 1 } else { 0 };
             if let Some((j, other)) = under.filter(|_| l.rest >= SNOW_PACK_TICKS) {
@@ -708,6 +728,47 @@ mod snow_regression {
             r.step();
             let v = r.physics.bodies[r.snow_body(ball)].linvel();
             assert!(Vector::new(v.x, 0., v.z).length() < 0.4, "let go, it leaves at {v:?}");
+        }
+    }
+    #[test]
+    fn a_lump_held_over_another_with_the_grab_and_let_go_sticks() {
+        // The game's way (SnowViewChecks): the middle is held over the base with the grab and let go there.
+        // Sizes as the in-game run had them (base 0.37 rolled up, middle 0.19), and the unit test's.
+        for (rb, rm) in [(0.37f32, 0.19f32), (0.42, 0.30), (0.19, 0.10)] {
+        let mut r = field(1, OPEN);
+        let me = r.physics.bodies[r.players[&1].body].translation();
+        let ground = r.map.point([0., -0.31, 0.]).y;
+        let base = set_down(&mut r, rb, Vector::new(me.x, ground + rb + 0.01, me.z + 1.7));
+        let middle = set_down(&mut r, rm, Vector::new(me.x + 0.9, ground + rm + 0.01, me.z + 0.6));
+        for _ in 0..60 {
+            r.step();
+        }
+        let prop = r.snow.lumps[middle].prop;
+        r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
+        r.step();
+        r.action(1, Action::PropGrab { prop, point: None }).expect("within reach");
+        let under = lump_at(&r, base);
+        let over = under + Vector::Y * (rb + rm + 0.06);
+        // Carried over it high, then lowered onto it (a straight pull from the ground drags it through the other).
+        for tick in 0..150u32 {
+            let to = if tick < 60 { over + Vector::Y * 0.5 } else { over };
+            r.input(1, Input { seq: 2 + tick, pull: Some(to.to_array()), ..Default::default() }).unwrap();
+            r.step();
+        }
+        let held = lump_at(&r, middle);
+        r.input(1, Input { seq: 400, ..Default::default() }).unwrap();
+        r.action(1, Action::PropRelease).unwrap();
+        let mut trace = vec![];
+        for tick in 0..90 {
+            r.step();
+            if tick % 3 == 0 {
+                let l = &r.snow.lumps[middle];
+                let b = &r.snow.lumps[base];
+                trace.push(format!("t{tick} mid {:?} rest {} at {:.2?} v {:.2} | base {:?} pace {:.2} at {:.2?}", l.state, l.rest, lump_at(&r, middle).to_array(), r.physics.bodies[r.snow_body(middle)].linvel().length(), b.state, b.pace, lump_at(&r, base).to_array()));
+            }
+        }
+        let built = r.snow.men.iter().flatten().filter(|m| m.authored < 0).cloned().collect::<Vec<_>>();
+        assert!(built.len() == 1 && built[0].lumps == vec![base, middle], "{rb}/{rm}: held at {:.2?} over {:.2?}, let go:\n{}", held.to_array(), under.to_array(), trace.join("\n"));
         }
     }
     #[test]

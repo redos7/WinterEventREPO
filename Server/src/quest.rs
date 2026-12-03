@@ -352,6 +352,9 @@ struct SavedPerson {
     /// Tokens spent at the stall (see `Room::tokens`).
     #[serde(default)]
     spent: u32,
+    /// Coins picked up off the grounds.
+    #[serde(default)]
+    coins: u32,
 }
 #[derive(Clone, Default)]
 struct Score {
@@ -360,7 +363,17 @@ struct Score {
     finds: u32,
     rooms: u32,
     spent: u32,
+    coins: u32,
 }
+/// A coin lying on the grounds for the first comer.
+struct MapCoin {
+    at: Vector,
+    round: u32,
+}
+/// A coin comes out on the grounds every five to ten minutes while anybody is in, one at a time.
+const COIN_EVERY: [u64; 2] = [5 * 60 * TICK_HZ as u64, 10 * 60 * TICK_HZ as u64];
+/// Walking this close picks it up (the capsule's middle to the coin).
+const COIN_REACH: f32 = 1.25;
 /// Everybody has this many tokens for the stall to begin with; a find in the hunt earns two more and a
 /// room solved one. Spending them takes nothing off the board.
 const TOKENS_AT_THE_DOOR: u32 = 3;
@@ -440,6 +453,12 @@ pub(crate) struct Quest {
     hunt: Option<Hunt>,
     hunt_round: u32,
     board: bool,
+    coin: Option<MapCoin>,
+    /// Tick the next coin comes out at (0: not yet drawn).
+    coin_next: u64,
+    coin_round: u32,
+    /// The last coin picked up: (round, by whom).
+    coin_taken: (u32, i32),
     /// People who had a team or a score and are not here now: after a restart, or gone for a moment.
     returning: Vec<SavedPerson>,
 }
@@ -542,13 +561,13 @@ impl Room {
             let team = self.quest.teams.get(actor).copied().unwrap_or(0);
             let score = self.quest.scores.get(actor);
             if team != 0 || score.is_some() {
-                people.push(SavedPerson { name: p.name.clone(), team, points: score.map_or(0, |s| s.points), finds: score.map_or(0, |s| s.finds), rooms: score.map_or(0, |s| s.rooms), spent: score.map_or(0, |s| s.spent) });
+                people.push(SavedPerson { name: p.name.clone(), team, points: score.map_or(0, |s| s.points), finds: score.map_or(0, |s| s.finds), rooms: score.map_or(0, |s| s.rooms), spent: score.map_or(0, |s| s.spent), coins: score.map_or(0, |s| s.coins) });
             }
         }
         // Scores of people who have left stay on the board, and in the checkpoint.
         for (actor, s) in &self.quest.scores {
             if !self.players.contains_key(actor) && !people.iter().any(|p| p.name == s.name) {
-                people.push(SavedPerson { name: s.name.clone(), team: 0, points: s.points, finds: s.finds, rooms: s.rooms, spent: s.spent });
+                people.push(SavedPerson { name: s.name.clone(), team: 0, points: s.points, finds: s.finds, rooms: s.rooms, spent: s.spent, coins: s.coins });
             }
         }
         let evening = SavedEvening {
@@ -612,14 +631,14 @@ impl Room {
         if (1..=MAX_TEAMS as u8).contains(&person.team) {
             self.quest.teams.insert(actor, person.team);
         }
-        if (person.points, person.finds, person.rooms, person.spent) != (0, 0, 0, 0) && !self.quest.scores.contains_key(&actor) {
-            self.quest.scores.insert(actor, Score { name, points: person.points, finds: person.finds, rooms: person.rooms, spent: person.spent });
+        if (person.points, person.finds, person.rooms, person.spent, person.coins) != (0, 0, 0, 0, 0) && !self.quest.scores.contains_key(&actor) {
+            self.quest.scores.insert(actor, Score { name, points: person.points, finds: person.finds, rooms: person.rooms, spent: person.spent, coins: person.coins });
         }
     }
     /// What somebody has left to spend at the stall.
     pub(crate) fn tokens(&self, actor: i32) -> u32 {
         let score = self.quest.scores.get(&actor);
-        (TOKENS_AT_THE_DOOR + score.map_or(0, |s| 2 * s.finds + s.rooms)).saturating_sub(score.map_or(0, |s| s.spent))
+        (TOKENS_AT_THE_DOOR + score.map_or(0, |s| 2 * s.finds + s.rooms + s.coins)).saturating_sub(score.map_or(0, |s| s.spent))
     }
     pub(crate) fn token_spend(&mut self, actor: i32) -> Result<()> {
         if self.tokens(actor) == 0 {
@@ -634,7 +653,7 @@ impl Room {
         if let Some(team) = self.quest.teams.get(&actor).copied() {
             self.quest.returning.retain(|p| p.name != name);
             if self.quest.returning.len() < 1024 {
-                self.quest.returning.push(SavedPerson { name: name.to_owned(), team, points: 0, finds: 0, rooms: 0, spent: 0 });
+                self.quest.returning.push(SavedPerson { name: name.to_owned(), team, points: 0, finds: 0, rooms: 0, spent: 0, coins: 0 });
             }
         }
         self.quest.teams.remove(&actor);
@@ -1170,6 +1189,78 @@ impl Room {
         self.quest_award(actor, HUNT_POINTS, true);
         Ok(())
     }
+    /// Coins on the grounds: one at a time, every five to ten minutes, to whoever walks over it first.
+    fn coin_step(&mut self) {
+        if self.players.is_empty() {
+            return;
+        }
+        let tick = self.tick.max(1);
+        if self.quest.coin_next == 0 {
+            let span = (COIN_EVERY[1] - COIN_EVERY[0]) as usize;
+            self.quest.coin_next = tick + COIN_EVERY[0] + self.quest.random(span) as u64;
+        }
+        if let Some((at, round)) = self.quest.coin.as_ref().map(|c| (c.at, c.round)) {
+            let taker = self
+                .players
+                .iter()
+                .filter(|(_, p)| p.wing.is_none() && !p.role.flying && !matches!(p.role.kind, StageRole::Host | StageRole::Operator))
+                .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation().distance(at)))
+                .filter(|(_, d)| *d <= COIN_REACH)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(actor, _)| actor);
+            if let Some(actor) = taker {
+                let name = self.players.get(&actor).map(|p| p.name.clone()).unwrap_or_default();
+                self.quest.scores.entry(actor).or_insert(Score { name, ..Default::default() }).coins += 1;
+                self.quest.coin = None;
+                self.quest.coin_taken = (round, actor);
+                self.quest.coin_next = 0;
+                self.revision += 1;
+            }
+            return;
+        }
+        if tick < self.quest.coin_next {
+            return;
+        }
+        if let Some(at) = self.coin_place() {
+            self.quest.coin_round += 1;
+            self.quest.coin = Some(MapCoin { at, round: self.quest.coin_round });
+            self.revision += 1;
+        } else {
+            // Nowhere open this time (the draws fell on roofs, ice or the wing): again in a few seconds.
+            self.quest.coin_next = tick + 5 * TICK_HZ as u64;
+        }
+    }
+    /// A random open spot on the grounds: at ground level under the open sky, off the ice, out of the wing,
+    /// with nothing standing right against it.
+    fn coin_place(&mut self) -> Option<Vector> {
+        let [x0, z0, x1, z1] = self.map.bounds;
+        let wing = self.map.quest.as_ref().map(|q| q.bounds);
+        let people: Vec<ColliderHandle> = self.players.values().map(|p| p.collider).collect();
+        let not_people = |handle: ColliderHandle, _: &Collider| !people.contains(&handle);
+        for _ in 0..24 {
+            let x = x0 + 2. + (x1 - x0 - 4.).max(0.) * self.quest.random(10_000) as f32 / 10_000.;
+            let z = z0 + 2. + (z1 - z0 - 4.).max(0.) * self.quest.random(10_000) as f32 / 10_000.;
+            if wing.is_some_and(|w| x >= w[0] - 2. && x <= w[2] + 2. && z >= w[1] - 2. && z <= w[3] + 2.) {
+                continue;
+            }
+            if self.map.ice.iter().any(|ice| inside(&ice.outline, x, z)) {
+                continue;
+            }
+            let filter = QueryFilter::default().exclude_sensors().predicate(&not_people);
+            let Some((_, fall)) = self.physics.cast_ray(&Ray::new(self.map.point([x, 40., z]), Vector::NEG_Y), 60., true, filter) else { continue };
+            let ground = 40. - fall;
+            if !(-0.8..=0.9).contains(&ground) {
+                continue;
+            }
+            let lift = self.map.point([x, ground + 0.45, z]);
+            let filter = QueryFilter::default().exclude_sensors().predicate(&not_people);
+            if [Vector::X, Vector::NEG_X, Vector::Z, Vector::NEG_Z].iter().any(|dir| self.physics.cast_ray(&Ray::new(lift, *dir), 0.7, true, filter).is_some()) {
+                continue;
+            }
+            return Some(self.map.point([x, ground + 0.12, z]));
+        }
+        None
+    }
     /// Midnight: the estate's own finale effects are driven by these stamps.
     fn quest_strike(&mut self) {
         let now = Activities::clock(self.tick);
@@ -1349,6 +1440,7 @@ impl Room {
         if self.map.quest.is_none() {
             return;
         }
+        self.coin_step();
         let map = self.map.clone();
         let quest = map.quest.as_ref().unwrap();
         if self.quest.hunt.as_ref().is_some_and(|h| h.over == 0) {
@@ -1787,6 +1879,19 @@ impl Room {
                 })
             }
         };
-        json!({"minutes":self.quest.minutes,"struck":self.quest.struck,"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board})
+        json!({"minutes":self.quest.minutes,"struck":self.quest.struck,"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
     }
+}
+/// Whether (x, z) is inside the polygon (even-odd rule).
+fn inside(outline: &[[f32; 2]], x: f32, z: f32) -> bool {
+    let mut odd = false;
+    let mut j = outline.len().wrapping_sub(1);
+    for i in 0..outline.len() {
+        let (a, b) = (outline[i], outline[j]);
+        if (a[1] > z) != (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0] {
+            odd = !odd;
+        }
+        j = i;
+    }
+    odd
 }

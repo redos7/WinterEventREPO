@@ -175,6 +175,9 @@ namespace StarlightCabaret
                 float smoothness=1f-(float)p["roughnessFactor"];
                 if(name=="Ice blue"||name.IndexOf("ice",StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("water",StringComparison.OrdinalIgnoreCase)>=0)smoothness=Mathf.Max(smoothness,.93f);
                 else if(name=="TileA"||name=="TileB"||name=="TileC")smoothness=Mathf.Max(smoothness,.42f);
+                // Snow is matte. The estate exported every snow surface at roughness 0.7, which the built-in shader turns
+                // into a wet sheen under the moon: from the yard the fields read as glazed ice. Real snow scatters.
+                else if(name.IndexOf("snow",StringComparison.OrdinalIgnoreCase)>=0||name=="Frost ridge"||name=="Frost tips"||name=="Frosted ballast")smoothness=.04f;
                 if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",smoothness);
                 if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",smoothness);
                 if (mat.HasProperty("_EmissionColor"))
