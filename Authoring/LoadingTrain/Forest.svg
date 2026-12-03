@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1536" height="224" viewBox="0 0 1536 224">
+  <title>Frostline woods and windswept snowbanks, seamless in side elevation</title>
+  <defs>
+    <g id="spruce">
+      <path fill="#262626" d="M-3 0v-22l-30 6 19-28-12 4 17-26-9 3L0-108l18 45-9-3 17 26-12-4 19 28-30-6V0Z"/>
+      <path fill="#484848" d="M0-108l11 28-11-9-9 5Zm-7 42-12 18 10-6 8-1 5-6-12 3 4-11Zm17 12 9 6-10-15-3-1Zm-23 12-15 21 17-10 8 1 6-7-16 3 4-10Z"/>
+      <path fill="#363636" d="M12-42l16 21-12-6-7-9Z"/>
+    </g>
+    <g id="copse">
+      <use xlink:href="#spruce" transform="translate(-63 0) scale(.57 .73)"/>
+      <use xlink:href="#spruce" transform="translate(62 5) scale(.86 .92)"/>
+      <use xlink:href="#spruce" transform="translate(31 -5) scale(.56 .76)"/>
+      <use xlink:href="#spruce" transform="translate(-19 3) scale(1.06 1.25)"/>
+      <use xlink:href="#spruce" transform="translate(8 11) scale(.63 .73)"/>
+    </g>
+  </defs>
+  <path fill="#171717" d="M0 172q107 0 216 10t235-12 269 3 341-4 244 5Q1410 172 1536 172v52H0Z"/>
+  <use xlink:href="#copse" transform="translate(130 196) scale(1.22)"/>
+  <use xlink:href="#spruce" transform="translate(266 210) scale(.56 .76)"/>
+  <use xlink:href="#copse" transform="translate(432 203) scale(-.83 .82)"/>
+  <use xlink:href="#spruce" transform="translate(539 204) scale(1.14 1.36)"/>
+  <use xlink:href="#spruce" transform="translate(590 204) scale(.65 .88)"/>
+  <use xlink:href="#copse" transform="translate(838 205) scale(.92 .9)"/>
+  <use xlink:href="#spruce" transform="translate(967 212) scale(.57 .67)"/>
+  <use xlink:href="#copse" transform="translate(1166 195) scale(-1.12 1.29)"/>
+  <use xlink:href="#copse" transform="translate(1302 190) scale(.71 .71)"/>
+  <use xlink:href="#spruce" transform="translate(1460 205) scale(.94 1.13)"/>
+  <path fill="#353535" d="M0 200C82 200 124 184 201 192S312 214 410 200 520 193 632 205 763 184 884 201 1016 204 1125 193 1267 179 1380 197Q1463 200 1536 200v24H0Z"/>
+  <path fill="#535353" d="M18 200q137-25 206-4l-65-4-57 7Zm364 4q69-17 122-9l-71 6Zm613 3q67-12 158-17l-95 14Zm206-21q75-9 159 8l-103-6Z"/>
+  <path fill="#202020" d="M0 213q158 0 242-5t200 3 307-1 254 1 297-4Q1442 213 1536 213v11H0Z"/>
+</svg>
