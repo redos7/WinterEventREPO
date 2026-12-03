@@ -1,0 +1,15 @@
+{
+    "asset": "f59ae7dd240c44fc0ba49b320cfc2224",
+    "fileName": "01a23d29-1787-72fa-a34e-aeff72f43b69.wav",
+    "prompt": "Six evenly spaced separate footsteps of rubber-soled boots walking on a hard glazed ceramic tile floor in an empty lodge. Distinct light heel taps with a small crisp sole slap, silence between steps. Close dry Foley. No squeaks, voices, ambience or music.",
+    "negativePrompt": "",
+    "model": "elevenlabs-sound-effects-v3",
+    "modelName": "ElevenLabs Sound Effects V3",
+    "customSeed": -1,
+    "w3CTraceId": "",
+    "feedback": 0,
+    "duration": 5.0,
+    "autoTrim": false,
+    "hasReference": false,
+    "voice": ""
+}
