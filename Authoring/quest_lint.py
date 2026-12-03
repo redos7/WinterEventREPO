@@ -263,6 +263,17 @@ for a, v in sorted(sizes.items()):
     if max(v) / min(v) > 1.6:
         say('*', f'{a} is used at scales {min(v):.2f} to {max(v):.2f}')
 
+if '--layout' not in sys.argv:
+    # Every model the client fits onto a physics prop (the names in Mod/NativeProps.cs) has to be in the bake:
+    # one left out ships that prop as a plain grey shape.
+    import re
+    wanted = set(re.findall(r'\{"[a-z_0-9]+",\("([a-z_]+)",', (ROOT / 'Mod/NativeProps.cs').read_text()))
+    baked = {name[5:] for path in sorted((ROOT / 'Map').glob('QuestWing*.glb')) for name, *_ in nodes(path) if name.startswith('Prop.')}
+    for missing in sorted(wanted - baked):
+        say('*', f'prop model {missing} is not in the bake (quest_blender.py --props)')
+    if not wanted:
+        say('*', 'no prop models are named in Mod/NativeProps.cs: this check reads nothing')
+
 print('room            floor m2  models  standing  floor covered  lamps  kinds')
 for room, area, n, standing, cover, lamps, kinds in report:
     print(f'{room:14} {area:8.0f} {n:7} {standing:9} {cover:12.0f}% {lamps:6} {kinds:6}')
