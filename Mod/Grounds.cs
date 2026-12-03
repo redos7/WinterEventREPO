@@ -302,8 +302,9 @@ namespace StarlightCabaret
             var paint = new Material(WardrobeModels.LitShader()) { name = "Grounds " + file }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
             if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", .12f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", .12f); if (paint.HasProperty("_Metallic")) paint.SetFloat("_Metallic", 0);
-            // A fire glows of itself and a stall is lit from within; the rest only keep from going black in the dark.
-            Color glow = file == "Campfire" ? new Color(1.25f, .52f, .16f) : file == "MarketStall" ? new Color(.30f, .21f, .12f) : new Color(.035f, .04f, .055f);
+            // A fire glows of itself and a stall is lit from within (less since 2.17: its lantern lights it, and its roof
+            // is under snow that should not glow); the rest only keep from going black in the dark.
+            Color glow = file == "Campfire" ? new Color(1.25f, .52f, .16f) : file == "MarketStall" ? new Color(.15f, .11f, .07f) : new Color(.035f, .04f, .055f);
             if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", glow); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
             return models[file] = (mesh, paint);
         }
@@ -316,7 +317,8 @@ namespace StarlightCabaret
             go.AddComponent<MeshFilter>().sharedMesh = model.mesh; var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterial = model.paint;
             renderer.shadowCastingMode = ShadowCastingMode.On; renderer.receiveShadows = true; renderer.lightProbeUsage = like.lightProbeUsage; renderer.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
             if (file == "Campfire") Fire(at + Vector3.up * .55f, new Color(1f, .52f, .20f), 3.0f, 10f);
-            else if (file == "MarketStall") Fire(at + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 1.75f, -1.9f) * scale, new Color(1f, .72f, .42f), 1.5f, 7f, .06f);
+            // The stall (2.17) brings its own lantern, steam and lettering.
+            else if (file == "MarketStall") go.AddComponent<MarketStallLife>();
         }
         void Fire(Vector3 at, Color colour, float level, float range, float waver = .22f)
         {

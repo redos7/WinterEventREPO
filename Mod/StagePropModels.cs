@@ -10,7 +10,7 @@ namespace StarlightCabaret
     internal sealed class StagePropModels : IDisposable
     {
         static readonly string[] Files={"DjBooth","Microphone","Speaker"};
-        readonly Mesh[] meshes=new Mesh[3];readonly Material[][] finishes=new Material[3][];
+        readonly Mesh[] meshes=new Mesh[3];readonly Material[][] finishes=new Material[3][];readonly StaticGltf[] sources=new StaticGltf[3];
         readonly List<Object> assets=new List<Object>();
         internal GameObject Create(int index,Transform parent)
         {
@@ -24,7 +24,7 @@ namespace StarlightCabaret
         }
         void Load(int index)
         {
-            var source=new StaticGltf("StageProps."+Files[index]+".glb");var doc=source.Document;
+            var source=sources[index]=new StaticGltf("StageProps."+Files[index]+".glb");var doc=source.Document;
             var mesh=new Mesh();assets.Add(mesh);source.FillMesh(mesh,0,false);mesh.UploadMeshData(true);meshes[index]=mesh;
             var materials=new List<Material>();
             foreach(var primitive in doc["meshes"][0]["primitives"])
@@ -41,6 +41,17 @@ namespace StarlightCabaret
             }
             finishes[index]=materials.ToArray();
         }
+        // The booth of 2.17 (Authoring/kit217/build.py) carries what moves as meshes of their own: each is made on the
+        // body that Create returned, at its pivot, in the body's finish. Null when the model has no such part.
+        internal Transform Part(int index,string name,GameObject body)
+        {
+            if(!meshes[index])Load(index);var mesh=KitNodes.Mesh(sources[index],name);var at=KitNodes.At(sources[index],name);if(!mesh||!at.HasValue)return null;assets.Add(mesh);
+            var go=new GameObject(name);go.transform.SetParent(body.transform,false);go.transform.localPosition=at.Value;go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            var renderer=go.AddComponent<MeshRenderer>();var like=body.GetComponent<MeshRenderer>();renderer.sharedMaterial=finishes[index][0];renderer.reflectionProbeUsage=like.reflectionProbeUsage;renderer.lightProbeUsage=like.lightProbeUsage;
+            var block=new MaterialPropertyBlock();like.GetPropertyBlock(block);if(!block.isEmpty)renderer.SetPropertyBlock(block);
+            return go.transform;
+        }
+        internal Vector3? Marker(int index,string name){if(!meshes[index])Load(index);return KitNodes.At(sources[index],name);}
         public void Dispose(){foreach(var asset in assets)if(asset)Object.Destroy(asset);assets.Clear();}
     }
 }
