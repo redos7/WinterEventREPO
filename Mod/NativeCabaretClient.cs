@@ -52,6 +52,10 @@ namespace StarlightCabaret
         JObject state;
         ulong epoch,serverTick,lastFullTick;
         float received,nextInput,deadline;
+        // A path that goes quiet for a few seconds (a home uplink, Wi-Fi, the relay) is not the end of the evening: the
+        // player is told and waits, and everything held back arrives when it comes back. Only a long silence ends it.
+        const float QuietNotice=2.5f,QuietGiveUp=45f;
+        float quietSince=-1,nextQuietNote,nextViewNote;int quietSpells;
         uint inputSequence;
         bool predictionSupported,cameraPoseSupported,propsSupported,compactMotion,patched,crouchToggle,predictionFrozen;
         // Input is unreliable: a press rides three consecutive packets and the
@@ -148,7 +152,14 @@ namespace StarlightCabaret
             client?.Service();
             if(requested&&!active&&!choosing&&Time.unscaledTime>deadline){Fail("Native handshake timed out");return;}
             if(!Active)return;
-            if(Time.unscaledTime-received>3){Fail("Native world state stopped arriving");return;}
+            float quiet=Time.unscaledTime-received;
+            if(quiet>QuietGiveUp){Fail("Native world state stopped arriving");return;}
+            if(quiet>QuietNotice)
+            {
+                if(quietSince<0){quietSince=received;quietSpells++;Debug.LogWarning("[Native Cabaret] the world has gone quiet ("+quiet.ToString("F1")+" s); waiting, not leaving");}
+                if(Time.unscaledTime>=nextQuietNote){nextQuietNote=Time.unscaledTime+1;try{SemiFunc.UIFocusText("Связь с сервером прервалась — ждём ("+Mathf.FloorToInt(quiet)+" с)",Color.white,new Color(1f,.72f,.3f),1.2f);}catch(Exception){}}
+            }
+            else if(quietSince>=0){Debug.Log("[Native Cabaret] the world is back after "+(received-quietSince).ToString("F1")+" s quiet (spell "+quietSpells+")");quietSince=-1;}
             if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
             var pc=PlayerController.instance;
             if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;controlled.interpolation=RigidbodyInterpolation.None;if(pc.col is CapsuleCollider capsule){standColliderHeight=capsule.height;standColliderCenter=capsule.center;}else if(pc.col is BoxCollider box){standColliderSize=box.size;standColliderCenter=box.center;}}
@@ -207,10 +218,13 @@ namespace StarlightCabaret
         void ApplyViews()
         {
             if(!(state?["players"] is JArray players))return;
-            var live=new HashSet<int>();
+            var live=new HashSet<int>();int drawn=0,others=0;
             foreach(JObject player in players)
             {
-                int actor=(int)player["actor"];var pos=V(player["position"]);var velocity=V(player["velocity"]);
+                int actor=(int)(player["actor"]??0);if(actor==0)continue;if(actor!=client.LocalPlayer.ActorNumber)others++;
+                // One player's bad record must not leave everybody after it undrawn.
+                try{
+                var pos=V(player["position"]);var velocity=V(player["velocity"]);
                 float elapsed=Mathf.Clamp(Time.unscaledTime-received,0,.12f);pos+=velocity*elapsed;
                 if(actor==client.LocalPlayer.ActorNumber)
                 {
@@ -250,10 +264,15 @@ namespace StarlightCabaret
                     guest.Costume((int?)player["costume"]??0);
                     guest.Expression(player["expressions"] as JArray);
                     guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
+                    if(guest.gameObject.activeSelf)drawn++;
                 }
+                }
+                catch(Exception e){if(viewFailures.Add(actor))Debug.LogWarning("[Native Cabaret] player "+actor+" could not be drawn: "+e);}
             }
+            if(Time.unscaledTime>=nextViewNote){nextViewNote=Time.unscaledTime+30;Debug.Log("[Native Cabaret] view: "+others+" others in the room, "+drawn+" drawn, quiet spells "+quietSpells+", last word "+((Time.unscaledTime-received)*1000).ToString("F0")+" ms ago"+(PlayerAvatar.instance&&PlayerAvatar.instance.playerAvatarVisuals?"":", no local avatar to copy"));}
             foreach(int id in guests.Keys.Where(id=>!live.Contains(id)).ToArray()){if(guests[id])Object.Destroy(guests[id].gameObject);guests.Remove(id);}
         }
+        readonly HashSet<int> viewFailures=new HashSet<int>();
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         internal static Transform FindGuest(int actor)=>Active&&Instance.guests.TryGetValue(actor,out var guest)&&guest&&guest.Valid?guest.transform:null;
         internal static void ResetRolePrediction(){Instance?.prediction.Reset();}
