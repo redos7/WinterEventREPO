@@ -33,10 +33,13 @@ def dress(m):
  # Trees one can walk up to stand in the way, like the five in the courtyard that always did.
  glb=(pathlib.Path(__file__).resolve().parents[1]/'Map/StarlightCabaret.glb').read_bytes()
  size=struct.unpack_from('<I',glb,12)[0];nodes=json.loads(glb[20:20+size])['nodes'];b=m['bounds']
+ # Trees of the model the line's embankment would bury stand elsewhere (Authoring/bank_trees.py; Mod/Grounds.cs
+ # stands the very same nodes there), and so do their trunks.
+ moved={t['node']:t['at'] for t in json.loads((pathlib.Path(__file__).resolve().parents[1]/'Mod/Grounds/layout.json').read_text()).get('moved_trees',[])}
  for node in nodes:
   kind=re.match(r'(Winter spruce|Frostline cedar grove|Frostline birch grove)',node.get('name',''))
   if not kind or 'mesh' not in node:continue
-  t=node.get('translation',[0,0,0]);x,z=t[0],-t[2]
+  t=node.get('translation',[0,0,0]);x,z=moved.get(node['name'],(t[0],-t[2]))
   if not (b[0]-2<x<b[2]+2 and b[1]-2<z<b[3]+2):continue
   if any(c.get('name')=='Garden spruce' and abs(c['center'][0]-x)<.6 and abs(c['center'][2]-z)<.6 for c in m['colliders']):continue
   width=.82 if kind.group(1)=='Winter spruce' else .6
