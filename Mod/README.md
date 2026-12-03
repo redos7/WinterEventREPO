@@ -34,9 +34,9 @@ Thirty place settings share six Tripo-generated designs: cocoa with marshmallows
 
 ## Sound
 
-Walking animations trigger 29 individual footsteps generated in Unity AI. Listen for rubber soles on the oak boards, packed snow in the courtyard, shifting ballast beside the rails, and brittle ice in the icehouse. The trestle uses the wood recordings. The carpet runner and tiled rooms use the game’s original material sounds. Local and remote players use the game’s light, medium and heavy footstep mix. Footsteps stop while a player sits or rides.
+Walking animations trigger 43 individual footsteps from six Unity AI recordings. Listen for rubber soles on the oak boards, packed snow in the courtyard, shifting ballast beside the rails, and brittle ice in the icehouse. The trestle uses the wood recordings. The carpet runner adds six muffled steps and the tiled rooms add eight crisp ones. Local and remote players use the game’s light, medium and heavy footstep mix. Footsteps stop while a player sits or rides.
 
-A quiet sleigh-bell instrumental accompanies the social event. The event skips mission loot, extraction goals and stock level music. The lodge hearth and courtyard campfire each play a spatial crackle loop. A steam whistle sounds from the locomotive when it starts moving.
+A quiet sleigh-bell instrumental accompanies the social event. The event skips mission loot, extraction goals and stock level music. The lodge hearth and courtyard campfire each play a spatial crackle loop. A steam whistle sounds from the locomotive when it starts moving. The crossing, Join button and playable bells use separate Unity AI recordings. The four playable notes share one handbell sample tuned to G4, B4, D5 and G5.
 
 ## Ride the Noël Express
 
