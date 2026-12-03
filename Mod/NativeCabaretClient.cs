@@ -359,7 +359,9 @@ namespace StarlightCabaret
         void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
         void OnGUI(){if(!requested||!enabledSetting.Value)return;
             if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Сервер событий • выберите комнату");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("Открытых комнат нет. Вход открывает администратор.");GUILayout.EndScrollView();if(GUILayout.Button("Назад",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
-            GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"СЕРВЕР СОБЫТИЙ • "+(Active?client.CurrentRoom.PlayerCount+"/"+((int?)state?["capacity"]??60)+" игроков • ":"")+status);
+            // Only while it is getting in: once in the room this box stood over the game's own top left all evening (the
+            // players and their count are on the pause menu's «Игроки» page).
+            if(!Active)GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"СЕРВЕР СОБЫТИЙ • "+status);
         }
         public void OnConnected(){}
         public void OnConnectedToMaster(){status="Загрузка списка комнат…";choosing=true;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");}
