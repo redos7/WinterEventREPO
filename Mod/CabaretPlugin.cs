@@ -122,6 +122,7 @@ namespace StarlightCabaret
                     root.AddComponent<Snowmen>().Bind(hall);
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
+                    root.AddComponent<MapCoins>();
                     giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
                     giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();
                     root.SetActive(true);hall.SetVisible(false); Physics.SyncTransforms();

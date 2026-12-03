@@ -374,6 +374,16 @@ struct MapCoin {
 const COIN_EVERY: [u64; 2] = [5 * 60 * TICK_HZ as u64, 10 * 60 * TICK_HZ as u64];
 /// Walking this close picks it up (the capsule's middle to the coin).
 const COIN_REACH: f32 = 1.25;
+/// For the in-game check only: RED_COIN_TEST=seconds,x,z (the map's own measure) brings a coin out every that
+/// many seconds at the coin ground nearest that place. Unset on the real server.
+fn coin_test() -> Option<(u64, [f32; 2])> {
+    static TEST: std::sync::OnceLock<Option<(u64, [f32; 2])>> = std::sync::OnceLock::new();
+    *TEST.get_or_init(|| {
+        let text = std::env::var("RED_COIN_TEST").ok()?;
+        let v: Vec<f32> = text.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+        (v.len() == 3 && v[0] > 0.).then(|| ((v[0] * TICK_HZ as f32) as u64, [v[1], v[2]]))
+    })
+}
 /// The grid the coins' ground is surveyed on, and the most one steps up or down between two cells of it.
 const COIN_CELL: f32 = 0.5;
 const COIN_STEP: f32 = 0.3;
@@ -1203,7 +1213,10 @@ impl Room {
         let tick = self.tick.max(1);
         if self.quest.coin_next == 0 {
             let span = (COIN_EVERY[1] - COIN_EVERY[0]) as usize;
-            self.quest.coin_next = tick + COIN_EVERY[0] + self.quest.coin_random(span) as u64;
+            self.quest.coin_next = match coin_test() {
+                Some((every, _)) => tick + every,
+                None => tick + COIN_EVERY[0] + self.quest.coin_random(span) as u64,
+            };
         }
         if let Some((at, round)) = self.quest.coin.as_ref().map(|c| (c.at, c.round)) {
             let taker = self
@@ -1249,9 +1262,21 @@ impl Room {
         }
         let people: Vec<ColliderHandle> = self.players.values().map(|p| p.collider).collect();
         let not_people = |handle: ColliderHandle, _: &Collider| !people.contains(&handle);
-        for _ in 0..24 {
-            let pick = self.quest.coin_random(count);
-            let at = self.quest.coin_ground.as_ref().unwrap()[pick];
+        let near: Vec<Vector> = coin_test().map_or(Vec::new(), |(_, [x, z])| {
+            let mut all = self.quest.coin_ground.clone().unwrap_or_default();
+            let to = self.map.point([x, 0., z]);
+            all.sort_by(|a, b| a.with_y(0.).distance(to.with_y(0.)).total_cmp(&b.with_y(0.).distance(to.with_y(0.))));
+            all.truncate(24);
+            all
+        });
+        for k in 0..24 {
+            let at = match near.get(k) {
+                Some(at) => *at,
+                None => {
+                    let pick = self.quest.coin_random(count);
+                    self.quest.coin_ground.as_ref().unwrap()[pick]
+                }
+            };
             let filter = QueryFilter::default().exclude_sensors().predicate(&not_people);
             let lift = at + Vector::Y * 0.45;
             if [Vector::X, Vector::NEG_X, Vector::Z, Vector::NEG_Z].iter().any(|dir| self.physics.cast_ray(&Ray::new(lift, *dir), 0.7, true, filter).is_some()) {
