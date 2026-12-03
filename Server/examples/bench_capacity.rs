@@ -2,8 +2,9 @@
 //!     RED_HUMAN_LIMIT=60 cargo run --release --example bench_capacity
 //! Everybody is on foot and busy (running, jumping, crouching all over the courtyard and the
 //! hall), a quest room runs and props are held. It reports what one server step costs and how
-//! much has to be sent, per player and in total, at the adapter's rates: the motion sample
-//! twenty times a second and a full snapshot when something other than movement changed.
+//! much would have to be sent if every change went out as a whole snapshot, as it did in the first
+//! protocol. With patches (see README, "Sixty to a room") a change costs about a hundred bytes; the
+//! measured figures for sixty real clients are in that section.
 use red_native_world::{
     HUMAN_LIMIT,
     world::{Action, Input, Map, QuestCommand, Room, StageRole},
@@ -81,8 +82,9 @@ fn main() {
     encodes.sort_unstable();
     let pick = |v: &Vec<u64>, q: f64| v[((v.len() - 1) as f64 * q) as usize] as f64 / 1e6;
     let seconds = (3600 - 300) as f64 / 30.;
-    // One motion sample: 37 bytes of header and 36 per player, to every player, twenty times a second.
-    let motion = 37 + 36 * HUMAN_LIMIT;
+    // One motion sample of the compact protocol: 37 bytes of header and 14 per player, to every player,
+    // twenty times a second. (The first protocol took 36 per player and thirty players to a datagram.)
+    let motion = 37 + 14 * HUMAN_LIMIT;
     let full_rate = (changed as f64 / seconds).min(5.) + 1.;
     let down = (motion as f64 * 20. + full as f64 * full_rate) * 8. / 1000.;
     println!(

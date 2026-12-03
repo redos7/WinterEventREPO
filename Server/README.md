@@ -4,7 +4,7 @@ The mod client and native server source live in this same repository. Rust/Rapie
 owns the Cabaret world; the C++ Luxon adapter only routes authenticated human
 inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
-There are 30 human slots; MasterClientId=-1 is an authority marker, not a player.
+There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
 ## Build
 
@@ -194,3 +194,42 @@ What the server cannot do: a modified client can still draw its own camera
 anywhere (everybody else sees its body where the server has it, and every
 interaction is judged from there), and in a player-hosted visit, without this
 backend, movement is the stock game's and is as trusting as the stock game.
+
+## Sixty to a room (2.14.0)
+
+`HUMAN_LIMIT` is 60. The map still seats thirty (`MAP_SEATS`: chairs, drinks, the hall's arrival
+anchors); guests beyond them arrive on anchors that `Map::read` lays out in rows across the courtyard,
+each clear of every collider and three metres from any prop.
+
+What limited a room to thirty was never the simulation (a step for sixty walking players is about
+0.2 ms) but three things between the world and the players:
+
+- **The motion datagram.** Thirty-six bytes a player filled one UDP packet at thirty. Clients that say
+  `motion:3` in hello get event 185 as "NC03": the same 37-byte header, then 14 bytes a player
+  (actor u16; position as i16 centimetres from the map origin; velocity as i8 quarter metres a second;
+  yaw in 256ths of a turn; seat; flags). Sixty players are 877 bytes; eighty fit a datagram. A
+  player's own exact state still comes to them alone (event 186).
+- **Whole snapshots.** A Photon string ends at 32767 bytes; the room's JSON passes that at about
+  thirty-eight players, and before that it was sent whole, to everybody, whenever anything changed.
+  Clients that say `patch:true` get the room whole as bytes (event 190) when they join and once in
+  twenty seconds, and otherwise event 189: only what changed, each value the new value itself, so a
+  patch may be applied twice or over a newer snapshot. A costume change is about ninety bytes.
+- **The pipe.** The adapter asks the world for its state twenty times a second over a local socket.
+  With the default 8 KB buffers a fifty-kilobyte answer went through in slices of one adapter tick,
+  the queue grew, and every player's input waited behind it for seconds. Both ends now ask for 2 MB.
+
+Clients of the first protocol (2.13 and older) are served as before while the room fits a Photon
+string; when it has outgrown one they are told to update (event 181) and let go.
+
+Measured with sixty real SDK clients, everybody walking and something changing twice a second: about
+240 kbit/s of payload a player (motion 138, own state 85, patches 1, whole snapshots 20) and 14 Mbit/s
+up from the server; the first protocol would have needed about 1.3 Mbit/s a player and 77 Mbit/s.
+The transport must be told as well: `MaxGamePeers` and `MaxConnections` in Luxon's `config.yml`, and
+the peer limits in its settings database (a player is a game peer and a voice peer).
+
+**Voice zones.** Who hears whom is decided by the adapter from where the world has people, through
+the voice room's interest groups: the estate is one zone and each quest room its own, so a team's
+answer is not overheard from the hall. While the operator shows a room on the stage screen, people in
+the estate are sent that room's voices too, and the client plays them through the hall's speakers.
+A client cannot subscribe itself to a zone or speak into one from outside: its sound is stamped with
+its own zone and its subscriptions are rewritten ten times a second.
