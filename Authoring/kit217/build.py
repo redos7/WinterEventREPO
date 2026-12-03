@@ -141,6 +141,16 @@ class Shape:
         c, s = Vector(centre), Vector(size) / 2; r = Matrix.Rotation(math.radians(turn), 3, 'Z')
         P = [c + r @ Vector((sx * s.x, sy * s.y, sz * s.z)) for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
         for q in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)): self.face([P[i] for i in q], colour)
+    def bar(self, a, b, width, colour):
+        """A square bar from a to b, at any slant."""
+        a, b = Vector(a), Vector(b); axis = (b - a).normalized()
+        p1 = axis.cross(Vector((0, 0, 1))); p1 = (p1 if p1.length > 1e-4 else Vector((1, 0, 0))).normalized(); p2 = axis.cross(p1).normalized()
+        if p1.cross(p2).dot(axis) < 0: p2 = -p2
+        h = width / 2; P = [(a if sz < 0 else b) + p1 * sx * h + p2 * sy * h for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
+        for q in ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)): self.face([P[i] for i in q], colour)
+    def plate(self, c, u, v, colour):
+        """A flat quad about c spanning +-u and +-v; it faces u x v."""
+        c, u, v = Vector(c), Vector(u), Vector(v); self.face([c - u - v, c + u - v, c + u + v, c - u + v], colour)
     def object(self, name, cells):
         uvs = []
         for uv, cell in zip(self.uv, self.cell):
@@ -355,8 +365,12 @@ def stall():
     # The awning without its curtain rod and the post at its end (it is held by the hut).
     awning = load('kit217/stall_awning.glb', 1800, keep=lambda c: c.z > -.22 and c.x < .40).fit(w=3.1, d=1.05, h=.62).place((0, -1.02, 1.80))
     lantern = load('kit217/stall_lantern.glb', 1200).fit(h=.46).place((1.30, -1.28, 1.33))
-    # The sign stands on the awning against the gable: its chains and the scroll they hung from go.
-    sign = load('kit217/stall_signboard.glb', 1000, keep=lambda c: c.z < .07).fit(w=1.05).place((0, -.60, 2.36))
+    # The sign stands on the awning's front slope, its foot in the snow (the cap is laid after it, up to it), so it
+    # reads as the stall's crest from the path; its chains and the scroll they hung from go, and two iron rods tie
+    # its back to the hut's king post behind (fixed to the awning's front edge it broke the snow and floated).
+    bm = bmesh.new(); bm.from_mesh(awning.ob.data); canvas = BVHTree.FromBMesh(bm); bm.free(); SIGN_Y = -1.25
+    foot = canvas.ray_cast(Vector((0, SIGN_Y, 5)), Vector((0, 0, -1)))[0].z
+    sign = load('kit217/stall_signboard.glb', 1000, keep=lambda c: c.z < .07).fit(w=.96).place((0, SIGN_Y, foot - .03))
     menu = load('kit217/stall_menu.glb', 900).fit(h=1.35).place((2.05, -1.55, 0), turn=-28)
     crates = load('kit217/stall_crates.glb', 1700).fit(h=.95).place((-1.98, -.35, 0), turn=12)
     parts = [frame, *counters, shelf, urn, awning, lantern, sign, menu, crates]
@@ -371,6 +385,13 @@ def stall():
     covers.box((c.x, face - .010, c.z), (pw, .014, ph), (.05, .16, .14))
     for dz in (-1, 1): covers.box((c.x, face - .014, c.z + dz * (ph / 2 + .012)), (pw + .05, .018, .026), brass)
     for dx in (-1, 1): covers.box((c.x + dx * (pw / 2 + .012), face - .014, c.z), (.026, .018, ph + .05), brass)
+    slo, shi = sign.bounds(); iron = (.06, .055, .05)
+    bm = bmesh.new(); bm.from_mesh(frame.ob.data); hut = BVHTree.FromBMesh(bm); bm.free()
+    post = hut.ray_cast(Vector((0, -3, slo[2] + .58)), Vector((0, 1, 0)))[0]
+    if post is not None:
+        for dx in (-1, 1):
+            back = Vector((dx * .30, shi[1] - .004, post.z)); covers.bar(back, post + Vector((dx * .03, .03, 0)), .016, iron)
+            covers.box(back + Vector((0, .006, 0)), (.055, .012, .055), iron)
     sign_face = marker('sign_face', (c.x, face - .02, c.z), normal=unity((0, -1, 0)), size=[round(pw - .10, 3), round(ph - .08, 3)])
     # The easel's chalk board, lettered by the game too.
     m0, m1 = menu.point((-.176, -.03, -.08)), menu.point((.176, -.03, .35))
@@ -443,18 +464,45 @@ def booth():
     t = -18; c = records.point((0, -.356, -.105)); s = .52 / .958
     proc.box(c, (.76 * s, .012, .22 * s), (.06, .15, .13), turn=t)
     for dz in (-1, 1): proc.box(records.point((0, -.362, -.105 + dz * .115)), (.78 * s, .012, .014), brass, turn=t)
-    # Meters: a brass case on the crest of the desk's front, two faces toward the hall (behind the crest the hall
-    # would not see them).
-    bm = bmesh.new(); bm.from_mesh(desk.ob.data); crest = BVHTree.FromBMesh(bm).ray_cast(Vector((0, -.36, 3)), Vector((0, 0, -1)))[0]; bm.free()
-    case = (.55, .38, .14); mc = Vector((0, -.36, crest.z + .075)); proc.box(mc, (.36, .06, .15), case)
-    needles = []
+    # Meters: a small cabinet on the crest of the desk's front in the desk's own dress (green enamel, brass, a
+    # walnut cap), two dials toward the hall (behind the crest the hall would not see them). Each dial has an arc
+    # of ticks over the needle's swing (48 degrees either side, Mod/StageProps.cs) with the loud end red, at the
+    # hall's right, where the needle goes when the DJ is loud.
+    bm = bmesh.new(); bm.from_mesh(desk.ob.data); tree = BVHTree.FromBMesh(bm); bm.free()
+    seat = max(tree.ray_cast(Vector((x, y, 3)), Vector((0, 0, -1)))[0].z for x in (-.2, 0, .2) for y in (-.40, -.36, -.32))
+    enamel, ink, red = (.05, .15, .13), (.10, .08, .07), (.70, .09, .06)
+    W, D, H, y0 = .40, .085, .165, -.36; z0 = seat + .014; mc = Vector((0, y0, z0 + H / 2))
+    proc.box((0, y0, seat + .007), (W + .03, D + .03, .014), brass)                       # plinth
+    proc.box(mc, (W, D, H), enamel)                                                      # body
+    proc.box((0, y0, z0 + H + .004), (W + .012, D + .012, .008), brass)                  # brass under the cap
+    proc.box((0, y0, z0 + H + .017), (W + .03, D + .03, .018), walnut)                   # walnut cap
+    for dx in (-1, 1):
+        proc.box((dx * (W / 2 + .002), y0, mc.z), (.008, D + .006, H), brass)            # brass corner strips
+        for dy in (-1, 1): proc.box((dx * (W / 2 - .02), y0 + dy * (D / 2 - .015), seat - .004), (.022, .022, .012), brass)  # feet
+    proc.box((0, y0 + D / 2 + .002, mc.z - .004), (W - .06, .006, H - .05), walnut)       # the DJ's side: a walnut panel
+    proc.box((0, y0 + D / 2 + .006, mc.z + .03), (.10, .004, .022), brass)                # with a little brass plate
+    front = y0 - D / 2; needles = []
     for side, name in ((-1, 'needle_l'), (1, 'needle_r')):
-        fc = mc + Vector((side * .088, -.031, 0)); proc.box(fc, (.150, .004, .115), cream)
-        proc.box(fc + Vector((.035, -.003, .035)), (.07, .002, .008), (.62, .10, .07))
-        n = Shape(sw); pv = fc + Vector((0, -.006, -.048))
-        n.face([pv + Vector((-.003, 0, 0)), pv + Vector((.003, 0, 0)), pv + Vector((.0012, 0, .092)), pv + Vector((-.0012, 0, .092))], black)
-        n.face([pv + Vector((-.0012, .001, .092)), pv + Vector((.0012, .001, .092)), pv + Vector((.003, .001, 0)), pv + Vector((-.003, .001, 0))], black)
+        fc = Vector((side * .094, front, mc.z + .006)); fw, fh = .150, .112
+        proc.plate(fc + Vector((0, -.001, 0)), (fw / 2, 0, 0), (0, 0, fh / 2), cream)
+        for dz in (-1, 1): proc.box(fc + Vector((0, -.004, dz * (fh / 2 + .006))), (fw + .024, .008, .012), brass)
+        for dx in (-1, 1): proc.box(fc + Vector((dx * (fw / 2 + .006), -.004, 0)), (.012, .008, fh + .024), brass)
+        pv = fc + Vector((0, -.0045, -fh / 2 + .014)); R = .074; face = fc.y - .0018
+        def arc(deg, r, lift=0.0):
+            t = math.radians(deg); return Vector((pv.x + r * math.sin(t), face - lift, pv.z + r * math.cos(t)))
+        for k in range(12):                                                              # the arc, the red end wider
+            a0, a1 = -48 + 8 * k, -40 + 8 * k; hot = a0 >= 24; r0, r1 = (R, R + .009) if hot else (R, R + .0024)
+            p = [arc(a0, r0), arc(a1, r0), arc(a1, r1), arc(a0, r1)]; proc.face(p, red if hot else ink)
+        for k in range(13):                                                              # ticks, the long ones every 24 degrees
+            deg = -48 + 8 * k; big = k % 3 == 0; t = math.radians(deg); side_ = Vector((math.cos(t), 0, -math.sin(t))) * (.0014 if big else .0009)
+            a, b = arc(deg, R + (.016 if big else .010), .0002), arc(deg, R + .0024, .0002)
+            proc.face([b - side_, b + side_, a + side_, a - side_], red if deg >= 24 else ink)
+        proc.plate(fc + Vector((0, -.0012, -fh / 2 + .022)), (.022, 0, 0), (0, 0, .0035), ink)   # the maker's line under the arc
+        n = Shape(sw); L = .082
+        n.face([pv + Vector((-.0028, 0, -.004)), pv + Vector((.0028, 0, -.004)), pv + Vector((.0009, 0, L)), pv + Vector((-.0009, 0, L))], black)
+        n.face([pv + Vector((-.0009, .001, L)), pv + Vector((.0009, .001, L)), pv + Vector((.0028, .001, -.004)), pv + Vector((-.0028, .001, -.004))], black)
         needles.append((n, pv, name))
+        proc.box(Vector((pv.x, pv.y - .003, pv.z)), (.014, .004, .014), black)              # the pivot's cap, in front of the needle's foot
     image = at.bake(sources, sw); mat = atlas_material('DJ booth', image, .5)
     body = join([desk.ob, decks[0][0].ob, decks[1][0].ob, mixer.ob, lamp_.ob, mic.ob, records.ob, proc.object('booth covers', at.cells)], 'DjBooth'); unify(body, mat)
     moving = []
