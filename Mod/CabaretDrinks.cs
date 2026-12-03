@@ -15,7 +15,7 @@ namespace StarlightCabaret
     internal sealed class CabaretDrinks : IDisposable
     {
         internal static readonly string[] Names={"Cocoa with marshmallows","Heart latte","Lemon tea","Mulled wine","Sparkling wine","Cranberry cocktail"};
-        static readonly string[] Russian={"Какао с маршмеллоу","Латте","Чай с лимоном","Глинтвейн","Игристое","Клюквенный коктейль"};
+        internal static readonly string[] Russian={"Какао с маршмеллоу","Латте","Чай с лимоном","Глинтвейн","Игристое","Клюквенный коктейль"};
         // What is in each: its colour, how high it stands in the vessel and how wide (metres, the model's own), and where the vessel's axis is.
         static readonly Color[] Liquid={new Color(.33f,.20f,.13f),new Color(.70f,.53f,.37f),new Color(.74f,.47f,.12f),new Color(.42f,.05f,.10f),new Color(.93f,.84f,.52f),new Color(.72f,.09f,.24f)};
         static readonly Vector3[] Surface={new Vector3(.002f,.136f,.055f),new Vector3(-.021f,.147f,.105f),new Vector3(-.017f,.123f,.080f),new Vector3(-.001f,.134f,.047f),new Vector3(-.001f,.222f,.029f),new Vector3(0,.158f,.054f)};
@@ -30,23 +30,27 @@ namespace StarlightCabaret
         readonly List<Spill> spills=new List<Spill>();
         Material wet,dark;Mesh disc;AudioClip splashSound,pourSound;
         float held=-1,wetUntil;int wetKind;bool thrown;
+        // The stall's stock: one cup of each kind after the tables' thirty (Server/src/drinks.rs).
+        internal const int Stock=6;readonly Texture2D[] pictures=new Texture2D[Stock];int boughtKind=-1;float boughtAt=-10;
         internal CabaretDrinks(VenueModel hall)
         {
             this.hall=hall;
             places=hall.Root.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("Place ",StringComparison.Ordinal)).OrderBy(t=>t.name).ToArray();
             if(places.Length!=30)throw new InvalidOperationException("Expected thirty tabletop drinks");
-            homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length];empties=new GameObject[places.Length];
-            riding=Enumerable.Repeat(-1,places.Length).ToArray();spilt=Enumerable.Repeat(-1,places.Length).ToArray();
+            homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock];empties=new GameObject[places.Length+Stock];
+            riding=Enumerable.Repeat(-1,places.Length+Stock).ToArray();spilt=Enumerable.Repeat(-1,places.Length+Stock).ToArray();
             for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;}
+            // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
+            for(int k=0;k<Stock;k++){vessels[places.Length+k]=models.Create(k,hall.Root.transform);vessels[places.Length+k].SetActive(false);}
         }
         // ---- what the server says, shown
         internal void Frame()
         {
-            var state=NativeCabaretClient.Drinks;bool live=state!=null&&state.Count==places.Length&&state[0] is JObject first&&first["prop"]!=null;
-            for(int i=0;i<places.Length;i++)
+            var state=NativeCabaretClient.Drinks;bool live=state!=null&&state.Count>=places.Length&&state[0] is JObject first&&first["prop"]!=null;
+            for(int i=0;i<vessels.Length;i++)
             {
                 var vessel=vessels[i];if(!vessel)continue;
-                var d=live?state[i]:null;int prop=(int?)d?["prop"]??-1;
+                var d=live&&i<state.Count?state[i]:null;int prop=(int?)d?["prop"]??-1;
                 float height=0;var root=prop>=0?NativeProps.Claim(prop,out height):null;
                 if(root)
                 {
@@ -58,24 +62,25 @@ namespace StarlightCabaret
                     }
                     vessel.SetActive(root.gameObject.activeInHierarchy);
                 }
+                else if(i>=places.Length){if(vessel.activeSelf)vessel.SetActive(false);riding[i]=-1;}
                 else if(vessel.transform.parent!=places[i])
                 {
                     // No server (a visit hosted by a player) or the props are not there yet: the cup stands at its place.
                     riding[i]=-1;float foot=vessel.GetComponent<MeshFilter>().sharedMesh.bounds.min.y;
                     vessel.transform.SetParent(places[i],false);vessel.transform.localPosition=Vector3.up*(-.01f-foot);vessel.transform.localRotation=Quaternion.identity;vessel.SetActive(true);
                 }
-                bool empty=live&&(int?)d["sips"]==0;
+                bool empty=d!=null&&(int?)d["sips"]==0;
                 if(empty&&!empties[i])empties[i]=Empty(i,vessel.transform);
                 if(empties[i]&&empties[i].activeSelf!=empty)empties[i].SetActive(empty);
                 // A drink that has left its cup since the last look.
                 int count=(int?)d?["spilt"]??0;
-                if(live&&spilt[i]>=0&&count>spilt[i]&&d["spill"] is JArray where&&where.Count==6)
+                if(d!=null&&spilt[i]>=0&&count>spilt[i]&&d["spill"] is JArray where&&where.Count==6)
                 {
                     bool flung=(bool?)d["thrown"]==true;var hit=d["hit"] as JArray;
                     Splash(i%6,new Vector3((float)where[0],(float)where[1],(float)where[2]),new Vector3((float)where[3],(float)where[4],(float)where[5]),flung);
                     if(hit!=null&&hit.Any(a=>(int)a==CabaretNetwork.Actor)){wetUntil=Time.unscaledTime+1.6f;wetKind=i%6;try{GameDirector.instance.CameraShake.Shake(2.5f,.35f);GameDirector.instance.CameraImpact.Shake(1.5f,.1f);}catch(Exception){}}
                 }
-                if(live)spilt[i]=count;else spilt[i]=-1;
+                if(d!=null)spilt[i]=count;else spilt[i]=-1;
             }
             // In the face: the world goes the colour of the drink for a moment.
             if(Time.unscaledTime<wetUntil){try{var c=Liquid[wetKind];PostProcessing.Instance.VignetteOverride(new Color(c.r*.6f,c.g*.6f,c.b*.6f),.75f,.35f,3f,2f,.1f,hall.Root);}catch(Exception){}}
@@ -237,9 +242,9 @@ namespace StarlightCabaret
         internal bool Use(PlayerController pc,bool input,bool pressed,KeyCode key,out string hint)
         {
             hint="";var state=NativeCabaretClient.Drinks;
-            if(state==null||state.Count!=places.Length||!input)return false;
+            if(state==null||state.Count<places.Length||!input)return false;
             int hand=NativeProps.InHand,mine=-1;
-            if(hand>=0)for(int i=0;i<places.Length;i++)if((int?)state[i]["prop"]==hand){mine=i;break;}
+            if(hand>=0)for(int i=0;i<state.Count&&i<vessels.Length;i++)if((int?)state[i]["prop"]==hand){mine=i;break;}
             if(mine<0){held=-1;return false;}
             int sips=(int?)state[mine]["sips"]??0;
             hint=Russian[mine%6]+(sips>0?"  •  "+key+": глоток (осталось "+sips+")  •  держать "+key+": выплеснуть":"  •  пусто — на столе наполнится снова");
@@ -248,6 +253,45 @@ namespace StarlightCabaret
             if(held>=0&&!thrown&&Input.GetKey(key)&&Time.unscaledTime-held>.45f){thrown=true;NativeCabaretClient.Drink("drink_splash",mine);}
             if(held>=0&&Input.GetKeyUp(key)){if(!thrown)NativeCabaretClient.Drink("drink_sip",mine);held=-1;}
             return true;
+        }
+        // ---- the market stall: a token for a cup of one's choice, set on the counter
+        internal bool StallCupInHand(int kind){var state=NativeCabaretClient.Drinks;int i=places.Length+kind;return state!=null&&i<state.Count&&((int?)state[i]["owner"]??0)!=0;}
+        internal void Bought(int kind){boughtKind=kind;boughtAt=Time.unscaledTime;}
+        internal bool Stall(PlayerController pc,bool pressed,KeyCode key,out string hint)
+        {
+            hint="";var state=NativeCabaretClient.Drinks;
+            if(!hall.Stall.HasValue||state==null||state.Count<places.Length+Stock||!Camera.main)return false;
+            var counter=hall.Root.transform.TransformPoint(hall.Stall.Value);var hut=hall.Root.transform.TransformPoint(hall.StallHut);
+            var to=counter-pc.rb.position;to.y=0;if(to.magnitude>2.3f)return false;
+            // Facing the stall, not walking past with one's back to it.
+            var eye=Camera.main.transform;var toward=hut-eye.position;toward.y=0;var looking=eye.forward;looking.y=0;
+            if(Vector3.Dot(looking.normalized,toward.normalized)<.45f)return false;
+            if(Time.unscaledTime-boughtAt<6f&&boughtKind>=0){hint=Russian[boughtKind]+" — на прилавке, берите";return true;}
+            int tokens=NativeCabaretClient.Tokens;
+            hint=key+"   Лавка: выбрать напиток   •   жетонов: "+tokens;
+            if(pressed&&!CabaretStallMenu.Shown)CabaretStallMenu.Open(this);
+            return true;
+        }
+        // A picture of a vessel for the stall's bill of fare, taken once from the model itself.
+        internal Texture2D Picture(int kind)
+        {
+            if(pictures[kind])return pictures[kind];
+            GameObject stage=null;RenderTexture target=null;var before=RenderTexture.active;
+            try
+            {
+                stage=new GameObject("Stall picture stage");stage.transform.position=hall.Root.transform.position+Vector3.down*300f;
+                var vessel=models.Create(kind,stage.transform);var bounds=vessel.GetComponent<MeshFilter>().sharedMesh.bounds;var centre=vessel.transform.TransformPoint(bounds.center);
+                var lamp=new GameObject("Lamp").AddComponent<Light>();lamp.transform.SetParent(stage.transform,false);lamp.type=LightType.Directional;lamp.intensity=1.5f;lamp.color=new Color(1f,.93f,.82f);lamp.shadows=LightShadows.None;lamp.transform.rotation=Quaternion.Euler(38,-32,0);
+                var cam=new GameObject("Camera").AddComponent<Camera>();cam.transform.SetParent(stage.transform,false);cam.enabled=false;cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(0,0,0,0);
+                cam.orthographic=true;cam.orthographicSize=Mathf.Max(bounds.size.x,bounds.size.y,bounds.size.z)*.62f;cam.nearClipPlane=.02f;cam.farClipPlane=4;cam.allowHDR=false;cam.allowMSAA=false;
+                cam.transform.position=centre+new Vector3(.38f,.34f,-.86f).normalized*1.5f;cam.transform.LookAt(centre);
+                target=RenderTexture.GetTemporary(192,192,24,RenderTextureFormat.ARGB32);cam.targetTexture=target;cam.Render();
+                RenderTexture.active=target;var picture=new Texture2D(192,192,TextureFormat.RGBA32,false){name="Stall picture "+kind,wrapMode=TextureWrapMode.Clamp};
+                picture.ReadPixels(new Rect(0,0,192,192),0,0);picture.Apply();cam.targetTexture=null;owned.Add(picture);pictures[kind]=picture;
+            }
+            catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Stall picture "+kind+": "+e.GetType().Name+" "+e.Message);}
+            finally{RenderTexture.active=before;if(target)RenderTexture.ReleaseTemporary(target);if(stage)UnityEngine.Object.DestroyImmediate(stage);}
+            return pictures[kind];
         }
         public void Dispose(){models.Dispose();foreach(var s in spills)s.Dispose();spills.Clear();foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
     }

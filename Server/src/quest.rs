@@ -349,6 +349,9 @@ struct SavedPerson {
     points: i32,
     finds: u32,
     rooms: u32,
+    /// Tokens spent at the stall (see `Room::tokens`).
+    #[serde(default)]
+    spent: u32,
 }
 #[derive(Clone, Default)]
 struct Score {
@@ -356,7 +359,11 @@ struct Score {
     points: i32,
     finds: u32,
     rooms: u32,
+    spent: u32,
 }
+/// Everybody has this many tokens for the stall to begin with; a find in the hunt earns two more and a
+/// room solved one. Spending them takes nothing off the board.
+const TOKENS_AT_THE_DOOR: u32 = 3;
 struct HuntItem {
     spot: usize,
     at: Vector,
@@ -535,13 +542,13 @@ impl Room {
             let team = self.quest.teams.get(actor).copied().unwrap_or(0);
             let score = self.quest.scores.get(actor);
             if team != 0 || score.is_some() {
-                people.push(SavedPerson { name: p.name.clone(), team, points: score.map_or(0, |s| s.points), finds: score.map_or(0, |s| s.finds), rooms: score.map_or(0, |s| s.rooms) });
+                people.push(SavedPerson { name: p.name.clone(), team, points: score.map_or(0, |s| s.points), finds: score.map_or(0, |s| s.finds), rooms: score.map_or(0, |s| s.rooms), spent: score.map_or(0, |s| s.spent) });
             }
         }
         // Scores of people who have left stay on the board, and in the checkpoint.
         for (actor, s) in &self.quest.scores {
             if !self.players.contains_key(actor) && !people.iter().any(|p| p.name == s.name) {
-                people.push(SavedPerson { name: s.name.clone(), team: 0, points: s.points, finds: s.finds, rooms: s.rooms });
+                people.push(SavedPerson { name: s.name.clone(), team: 0, points: s.points, finds: s.finds, rooms: s.rooms, spent: s.spent });
             }
         }
         let evening = SavedEvening {
@@ -605,16 +612,29 @@ impl Room {
         if (1..=MAX_TEAMS as u8).contains(&person.team) {
             self.quest.teams.insert(actor, person.team);
         }
-        if (person.points, person.finds, person.rooms) != (0, 0, 0) && !self.quest.scores.contains_key(&actor) {
-            self.quest.scores.insert(actor, Score { name, points: person.points, finds: person.finds, rooms: person.rooms });
+        if (person.points, person.finds, person.rooms, person.spent) != (0, 0, 0, 0) && !self.quest.scores.contains_key(&actor) {
+            self.quest.scores.insert(actor, Score { name, points: person.points, finds: person.finds, rooms: person.rooms, spent: person.spent });
         }
+    }
+    /// What somebody has left to spend at the stall.
+    pub(crate) fn tokens(&self, actor: i32) -> u32 {
+        let score = self.quest.scores.get(&actor);
+        (TOKENS_AT_THE_DOOR + score.map_or(0, |s| 2 * s.finds + s.rooms)).saturating_sub(score.map_or(0, |s| s.spent))
+    }
+    pub(crate) fn token_spend(&mut self, actor: i32) -> Result<()> {
+        if self.tokens(actor) == 0 {
+            return Err("no_tokens".into());
+        }
+        let name = self.players.get(&actor).ok_or("not_joined")?.name.clone();
+        self.quest.scores.entry(actor).or_insert(Score { name, ..Default::default() }).spent += 1;
+        Ok(())
     }
     pub(crate) fn quest_leave(&mut self, actor: i32, name: &str) {
         // Their place in the team waits for them (the score stays on the board by itself).
         if let Some(team) = self.quest.teams.get(&actor).copied() {
             self.quest.returning.retain(|p| p.name != name);
             if self.quest.returning.len() < 1024 {
-                self.quest.returning.push(SavedPerson { name: name.to_owned(), team, points: 0, finds: 0, rooms: 0 });
+                self.quest.returning.push(SavedPerson { name: name.to_owned(), team, points: 0, finds: 0, rooms: 0, spent: 0 });
             }
         }
         self.quest.teams.remove(&actor);

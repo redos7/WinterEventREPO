@@ -56,8 +56,10 @@ namespace StarlightCabaret
         Transform venue;
         Materials.Type kind;
         bool road,mainHall;
+        internal static System.Func<Vector3,bool> Ice;
         public Materials.Type At(Vector3 world)
         {
+            if(Ice!=null && Ice(world))return Materials.Type.Ice;
             if(!road && !mainHall)return kind;
             var p=venue.InverseTransformPoint(world);
             if(road)return p.x< -24 && p.y>2.6f ? Materials.Type.Wood : Materials.Type.Gravel;
@@ -72,12 +74,12 @@ namespace StarlightCabaret
         }
         internal static void Install(VenueModel hall)
         {
-            var root=hall.Root.transform;
+            var root=hall.Root.transform;Ice=hall.Icy;
             foreach(var c in root.GetComponentsInChildren<Collider>(true))
             {
                 var n=c.gameObject.name;
                 if(n=="Floor collision")Mark(c,root,Materials.Type.Wood,hall:true);
-                else if(n=="Courtyard floor collision")Mark(c,root,Materials.Type.Snow);
+                else if(n=="Courtyard floor collision" || n=="Inner snowfield collision" || n=="Outer snowfield collision")Mark(c,root,Materials.Type.Snow);
                 else if(n=="Frostline road deck")Mark(c,root,Materials.Type.Gravel,road:true);
                 else if(n=="Wing floor collision")
                 {
