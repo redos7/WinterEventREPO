@@ -1,6 +1,6 @@
 """The night sky's four pictures, drawn here (numpy; run with Blender's Python, which ships it):
 
-    Blender -b --python Authoring/sky_art.py [-- PREVIEW_DIR]
+    Blender -b --python Authoring/sky_art.py [-- [PREVIEW_DIR] [only=Lunar surface]]
 
 Writes Mod/SkyArt/{Midwinter sky,Sky aurora,Sky cirrus,Lunar surface}.png, which the client lays over the
 map's own small sky textures. The map (and its hash) is not touched.
@@ -14,7 +14,7 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / 'Mod/SkyArt'
-PREVIEW = pathlib.Path(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv and len(sys.argv) > sys.argv.index('--') + 1 else None
+PREVIEW = next((pathlib.Path(x) for x in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []) if not x.startswith('only=')), None)
 MOON_A, MOON_E = np.pi / 2, .48
 LATITUDE, SIDEREAL = np.radians(62.), 5.7  # where and when the stars are taken from: a northern midwinter midnight
 
@@ -85,9 +85,6 @@ def panorama(w=4096, h=1536):
     zenith = np.array([5, 8, 21], np.float32); mid = np.array([9, 15, 36], np.float32); low = np.array([40, 50, 78], np.float32)
     t = np.clip(up / 1.2, 0, 1)[..., None]
     sky = mid + (zenith - mid) * t ** .8 + (low - mid) * haze[..., None]
-    # The moon lights the air around it: a tight glow, a wide one, and the faint 22-degree ring of an icy night.
-    glow = 84 * np.exp(-theta / .085) + 38 * np.exp(-theta / .30) + 12 * np.exp(-theta / .9) + 7 * np.exp(-((theta - .384) / .016) ** 2)
-    sky += glow[..., None] * np.array([.78, .86, 1.0], np.float32)
     # The Milky Way: a band along the galactic plane, clumped, with a dark rift down its middle.
     b, l = galactic(a, e)
     p = d * 3.1
@@ -183,49 +180,45 @@ def cirrus(w=4096, h=1024):
 
 
 def lunar(n=1024):
-    rng = np.random.default_rng(8841)
+    """The near side of the Moon as it is: NASA's LRO colour map (CGI Moon Kit, Scientific Visualization
+    Studio, public domain) projected onto a disc: a full moon, evenly lit. MOON_MAP may name a larger
+    copy of the map than the one kept here."""
+    import bpy, os
+    source = os.environ.get('MOON_MAP') or str(ROOT / 'Authoring/sky/lroc_color_poles_1k.jpg')
+    image = bpy.data.images.load(source)
+    image.colorspace_settings.name = 'Non-Color'  # the file's own values, not scene-linear ones
+    w, h = image.size
+    world = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1, :, :3]
     v, u = np.meshgrid(1 - 2 * (np.arange(n, dtype=np.float32) + .5) / n, 2 * (np.arange(n, dtype=np.float32) + .5) / n - 1, indexing='ij')
     r2 = u * u + v * v; nz = np.sqrt(np.clip(1 - r2, 0, 1))
-    p = np.stack([u * 3.0 + 20, v * 3.0 + 20, nz * 3.0 + 20], -1)
-    rough = fbm(p * 2.0, 3, 6)
-    # Lit almost full, from a little to the right and above; the limb darkens gently.
-    light = np.clip(.22 * u + .08 * v + .97 * nz, 0, 1) ** .55
-    albedo = 216 + 30 * (rough - .5)
-    # The seas, roughly where they are on the real Moon (x right, y up, in units of the radius).
-    seas = ((-.28, .46, .30, .26, 62), (.22, .40, .17, .15, 58), (.42, .14, .21, .15, 60), (.71, .27, .085, .11, 56), (.62, -.08, .12, .15, 50), (.44, -.28, .085, .085, 46),
-            (-.62, .14, .26, .42, 54), (-.17, -.38, .20, .15, 50), (-.50, -.42, .10, .10, 52), (.02, .76, .46, .055, 40), (-.36, .02, .13, .13, 40), (.30, .02, .10, .08, 36))
-    warp_u = u + .20 * (fbm(p * 1.6 + 4, 21, 4) - .5); warp_v = v + .20 * (fbm(p * 1.6 + 9, 23, 4) - .5)
-    for cx, cy, rx, ry, depth in seas:
-        g = ((warp_u - cx) / rx) ** 2 + ((warp_v - cy) / ry) ** 2
-        albedo -= depth * .62 * (1 / (1 + np.exp(np.clip((g - 1) * 3.2, -30, 30))))
-    # Bright young craters with rays: Tycho far south, Copernicus, Kepler, Aristarchus.
-    for cx, cy, size, spokes, power in ((-.12, -.71, .62, 23, 26), (-.33, .16, .30, 13, 16), (-.60, .13, .22, 11, 14), (-.68, .40, .16, 9, 20)):
-        dx, dy = u - cx, v - cy; dist = np.sqrt(dx * dx + dy * dy); ang = np.arctan2(dy, dx)
-        spoke = (.5 + .5 * np.cos(spokes * ang + 2.2 * np.sin(5 * ang))) ** 5 * (.4 + 1.2 * rough)
-        albedo += power * (spoke * np.exp(-dist / (.42 * size)) * np.clip(dist / (.03 * size), 0, 1) + 1.2 * np.exp(-(dist / (.022 * size + .012)) ** 2))
-    field = albedo
-    # Small craters: a shadowed bowl and a lit far rim, soft, most of them tiny.
-    for _ in range(520):
-        cx, cy = rng.uniform(-.95, .95, 2)
-        if cx * cx + cy * cy > .9: continue
-        rad = .006 + .034 * rng.random() ** 3.2
-        x0, x1 = int((cx - rad * 1.6 + 1) / 2 * n), int((cx + rad * 1.6 + 1) / 2 * n) + 1; y0, y1 = int((1 - (cy + rad * 1.6)) / 2 * n), int((1 - (cy - rad * 1.6)) / 2 * n) + 1
-        x0, y0 = max(0, x0), max(0, y0); su, sv = u[y0:y1, x0:x1], v[y0:y1, x0:x1]
-        dx, dy = (su - cx) / rad, (sv - cy) / rad; dist = np.sqrt(dx * dx + dy * dy)
-        field[y0:y1, x0:x1] += -11 * np.exp(-2.6 * dist * dist) + (5 + 9 * dx + 3 * dy) * np.exp(-((dist - .95) * 4.5) ** 2)
-    shade = np.clip(field * light, 0, 255)
-    rgb = np.stack([shade * 1.0, shade * .985, shade * .94], -1)
-    # A soft edge, for the client's own moon disc (the map's moon uses the inside of the circle only).
+    lat = np.arcsin(np.clip(v, -1, 1)); lon = np.arctan2(u, np.maximum(nz, 1e-6))
+    # The map is plate carree with longitude 0 (the middle of the near side) at its centre.
+    x = (lon / (2 * np.pi) + .5) * w - .5; y = (.5 - lat / np.pi) * h - .5
+    x0 = np.floor(x).astype(np.int64); y0 = np.clip(np.floor(y).astype(np.int64), 0, h - 2); fx = (x - x0)[..., None]; fy = (y - y0)[..., None]
+    sample = (world[y0, x0 % w] * (1 - fx) + world[y0, (x0 + 1) % w] * fx) * (1 - fy) + (world[y0 + 1, x0 % w] * (1 - fx) + world[y0 + 1, (x0 + 1) % w] * fx) * fy
+    # The map is a dark grey thing (the Moon is as dark as asphalt); in the sky it is the brightest there is.
+    low, high = np.percentile(sample[r2 < .9], [1, 99.7])
+    surface = np.clip((sample - low * .55) / (high - low * .55), 0, 1) ** .82
+    # Bright: even its dark seas are light against the night.
+    surface = .34 + .66 * surface
+    # Full, and evenly lit as a full moon is: only a little darker towards the very edge.
+    light = .88 + .12 * np.sqrt(nz)
+    rgb = surface * light[..., None] * np.array([252, 249, 240], np.float32)
+    # A soft edge, for the client's moon disc.
     edge = np.clip((1 - np.sqrt(r2)) * n / 2 / 1.6, 0, 1)
     return np.clip(np.concatenate([rgb, (edge * 255)[..., None]], -1), 0, 255).astype(np.uint8)
 
 
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    art = {'Midwinter sky': panorama(), 'Sky aurora': aurora(), 'Sky cirrus': cirrus(), 'Lunar surface': lunar()}
+    only = [x for x in sys.argv[sys.argv.index('--') + 1:] if x.startswith('only=')] if '--' in sys.argv else []
+    makers = {'Midwinter sky': panorama, 'Sky aurora': aurora, 'Sky cirrus': cirrus, 'Lunar surface': lunar}
+    if only:
+        makers = {k: f for k, f in makers.items() if k in only[0][5:].split(',')}
+    art = {name: make() for name, make in makers.items()}
     for name, pixels in art.items():
         png(OUT / (name + '.png'), pixels)
-    if PREVIEW:
+    if PREVIEW and len(art) == 4:
         PREVIEW.mkdir(parents=True, exist_ok=True)
         sky = art['Midwinter sky'].astype(np.float32)
         for layer in ('Sky aurora', 'Sky cirrus'):

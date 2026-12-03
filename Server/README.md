@@ -205,10 +205,11 @@ What limited a room to thirty was never the simulation (a step for sixty walking
 0.2 ms) but three things between the world and the players:
 
 - **The motion datagram.** Thirty-six bytes a player filled one UDP packet at thirty. Clients that say
-  `motion:3` in hello get event 185 as "NC03": the same 37-byte header, then 14 bytes a player
+  `motion:3` in hello get event 185 as "NC03": the same 37-byte header, then 15 bytes a player
   (actor u16; position as i16 centimetres from the map origin; velocity as i8 quarter metres a second;
-  yaw in 256ths of a turn; seat; flags). Sixty players are 877 bytes; eighty fit a datagram. A
-  player's own exact state still comes to them alone (event 186).
+  yaw as u16, 65536 to the turn, fine enough for the operator's picture to pan smoothly; seat; flags).
+  Sixty players are 937 bytes; seventy-six fit a datagram. A player's own exact state still comes to
+  them alone (event 186).
 - **Whole snapshots.** A Photon string ends at 32767 bytes; the room's JSON passes that at about
   thirty-eight players, and before that it was sent whole, to everybody, whenever anything changed.
   Clients that say `patch:true` get the room whole as bytes (event 190) when they join and once in
@@ -222,7 +223,7 @@ Clients of the first protocol (2.13 and older) are served as before while the ro
 string; when it has outgrown one they are told to update (event 181) and let go.
 
 Measured with sixty real SDK clients, everybody walking and something changing twice a second: about
-240 kbit/s of payload a player (motion 138, own state 85, patches 1, whole snapshots 20) and 14 Mbit/s
+250 kbit/s of payload a player (motion 147, own state 85, patches 1, whole snapshots 20) and 15 Mbit/s
 up from the server; the first protocol would have needed about 1.3 Mbit/s a player and 77 Mbit/s.
 The transport must be told as well: `MaxGamePeers` and `MaxConnections` in Luxon's `config.yml`, and
 the peer limits in its settings database (a player is a game peer and a voice peer).

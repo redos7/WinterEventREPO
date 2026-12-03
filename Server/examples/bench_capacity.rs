@@ -82,9 +82,9 @@ fn main() {
     encodes.sort_unstable();
     let pick = |v: &Vec<u64>, q: f64| v[((v.len() - 1) as f64 * q) as usize] as f64 / 1e6;
     let seconds = (3600 - 300) as f64 / 30.;
-    // One motion sample of the compact protocol: 37 bytes of header and 14 per player, to every player,
+    // One motion sample of the compact protocol: 37 bytes of header and 15 per player, to every player,
     // twenty times a second. (The first protocol took 36 per player and thirty players to a datagram.)
-    let motion = 37 + 14 * HUMAN_LIMIT;
+    let motion = 37 + 15 * HUMAN_LIMIT;
     let full_rate = (changed as f64 / seconds).min(5.) + 1.;
     let down = (motion as f64 * 20. + full as f64 * full_rate) * 8. / 1000.;
     println!(
