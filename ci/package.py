@@ -25,7 +25,7 @@ if args.build:
     shutil.copyfile(mod / 'bin/Release/netstandard2.1' / dll.name, dll)
 
 sources = [p for p in mod.rglob('*.cs') if not {'bin', 'obj'}.intersection(p.parts)]
-join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").glob("*.glb"), *mod.joinpath("SkyArt").glob("*.png"), *mod.joinpath('JoinArt').glob('*.png'), *mod.joinpath('JoinArt').glob('*.wav')]
+join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").glob("*.glb"), *mod.joinpath("SkyArt").glob("*.png"), *mod.joinpath("TreeDecor").glob("*.glb"), *mod.joinpath("Grounds").glob("*.glb"), mod / "Grounds/layout.json", mod / "Venue/extras.json", *mod.joinpath('JoinArt').glob('*.png'), *mod.joinpath('JoinArt').glob('*.wav')]
 loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', 'Wheel', 'CarryingWheel', 'SideRod', 'Steam', 'Track', 'DepotDoor', 'DepotInterior')
 loading_art = [mod / 'LoadingArt' / (name + '.png') for name in loading_sprites]
 inputs = sorted([project, dll, *mod.joinpath("FireArt").glob("*.png"), *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])

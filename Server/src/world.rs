@@ -50,6 +50,9 @@ pub struct Map {
     pub tables: Vec<[f32; 3]>,
     #[serde(default)]
     pub drinks: Vec<[f32; 3]>,
+    /// Where the cups begin among the props (see drinks.rs): they are laid after the authored ones.
+    #[serde(skip)]
+    pub first_cup: usize,
     /// Server-simulated physics props (see props.rs). Absent in maps without them.
     #[serde(default)]
     pub props: Vec<PropDef>,
@@ -93,6 +96,7 @@ impl Map {
             return Err("map_too_large".into());
         }
         let mut m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        m.lay_cups();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
             || m.seats.len() != MAP_SEATS
@@ -221,6 +225,9 @@ pub struct Input {
     pub crouch: bool,
     #[serde(default)]
     pub sprint: bool,
+    /// The tumble key (Q in the stock game). Like `jump`, only its rising edge counts.
+    #[serde(default)]
+    pub tumble: bool,
     #[serde(default)]
     pub vertical: f32,
     #[serde(default)]
@@ -256,9 +263,9 @@ pub enum Action {
         berth: usize,
     },
     Disembark,
-    DrinkTake { drink: usize },
     DrinkSip { drink: usize },
-    DrinkReturn { drink: usize },
+    /// Throw what is in the cup one holds the way one looks.
+    DrinkSplash { drink: usize },
     PropGrab {
         prop: usize,
         /// Where the player's crosshair met the prop, in world space.
@@ -292,9 +299,6 @@ pub struct SavedRoom {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evening: Option<SavedEvening>,
 }
-#[derive(Clone, Copy, Serialize)]
-struct Drink { owner: i32, sips: u8, sip_tick: u64, serial: u64 }
-impl Default for Drink { fn default() -> Self { Self { owner:0, sips:3, sip_tick:0, serial:0 } } }
 struct Player {
     name: String,
     costume: u8,
@@ -312,6 +316,27 @@ struct Player {
     // than one can arrive per tick, so the latest sample alone may not carry it.
     jump_pending: bool,
     jump_held: bool,
+    tumble_pending: bool,
+    tumble_held: bool,
+    // The stock controller's footing and jump (see `Room::step`): whether something is underfoot (it
+    // stays true for a tenth of a second after the ground is gone, and is switched off for a tenth
+    // after a jump), the quarter-second for which a press and a ledge are each remembered, the
+    // tenth between jumps, and the gravity the last step applied.
+    grounded: bool,
+    // Whether what is underfoot is something to jump from.
+    launch: bool,
+    ground_hold: f32,
+    ground_off: f32,
+    coyote: f32,
+    jump_buffer: f32,
+    jump_cooldown: f32,
+    gravity: f32,
+    // Half a second down once crouched, half a second up once risen.
+    crouch_hold: f32,
+    crouch_rest: f32,
+    tumble: Option<Tumble>,
+    // A second after falling over or getting up before the key does anything again.
+    tumble_lock: f32,
     grab: Option<Grab>,
     // Wing room the player is in; None is the estate. Changed only by `warp`.
     wing: Option<usize>,
@@ -329,13 +354,97 @@ struct Player {
     gain: u8,
     removed: bool,
 }
+/// A player who has thrown themselves down (the stock game's tumble): a loose body that rolls where
+/// it was going until they get up.
+#[derive(Clone, Copy, Debug)]
+struct Tumble {
+    // How long the body has lain within half a metre of `rest`.
+    still: f32,
+    rest: Vector,
+    // Still on its foot, about to trip over it; once over, it slides on its side.
+    upright: bool,
+}
+/// A new shape for a player's body is a new collider. The engine keeps the points of a resting
+/// contact from step to step in the collider's own frame; handed only a new shape it goes on
+/// pressing with the old one's points, and a player who crouched from where they had been standing
+/// since they arrived was pushed back up out of the crouch.
+pub(crate) fn reshape(p: &mut Player, physics: &mut PhysicsWorld, shape: SharedShape) {
+    let Some(mut collider) = physics.remove_collider(p.collider) else { return };
+    collider.set_shape(shape);
+    p.collider = physics.insert_collider(collider, Some(p.body));
+}
+/// Back on their feet as far as the body goes: upright, not spinning, the stuff of a walker. The
+/// caller gives it its shape and its place.
+fn untumble(p: &mut Player, physics: &mut PhysicsWorld) {
+    p.tumble = None;
+    let rb = &mut physics.bodies[p.body];
+    rb.lock_rotations(true, true);
+    rb.set_rotation(Rotation::IDENTITY, true);
+    rb.set_angvel(Vector::ZERO, true);
+    rb.set_angular_damping(0.);
+    rb.set_linear_damping(0.);
+    rb.set_gravity_scale(1., true);
+    let c = &mut physics.colliders[p.collider];
+    c.set_friction(0.);
+    c.set_friction_combine_rule(CoefficientCombineRule::Min);
+    c.set_restitution(0.);
+}
+impl Player {
+    /// What the player's own client needs to go on from exactly here: the motor, then the footing and
+    /// the jump (grounded, its hold, its switch-off, the ledge and the press remembered, the pause
+    /// between jumps, the gravity last applied), the crouch's two half-seconds and the tumble's lock.
+    fn wire(&self) -> Vec<f32> {
+        let mut state = self.motor.state.to_vec();
+        state.extend([
+            f32::from(u8::from(self.grounded)),
+            self.ground_hold,
+            self.ground_off,
+            self.coyote,
+            self.jump_buffer,
+            self.jump_cooldown,
+            self.gravity,
+            self.crouch_hold,
+            self.crouch_rest,
+            self.tumble_lock,
+        ]);
+        state
+    }
+    /// From the middle of the body down to the feet.
+    fn half(&self) -> f32 {
+        if self.tumble.is_some() { 0.30 } else if self.crouched { 0.50 } else { 0.85 }
+    }
+}
+/// The stock jump is an impulse of 17 on a body of mass 2. Off the ground the controller adds 30 a
+/// second of its own to the engine's gravity (15 m/s² for that mass): 24.81 m/s² in all, which is
+/// why a jump there is over in seven tenths of a second.
+const JUMP_IMPULSE: f32 = 17.;
+const BODY_MASS: f32 = 2.;
+const GRAVITY: f32 = 9.81;
+const AIR_GRAVITY: f32 = GRAVITY + 30. / BODY_MASS;
+/// A tumbling body gets a force of 10 on the same mass.
+const TUMBLE_GRAVITY: f32 = GRAVITY + 10. / BODY_MASS;
+/// It goes down with seven tenths of the pace the walker had (measured: 1.34 of 2 m/s, 3.64 of 5).
+const TUMBLE_CARRY: f32 = 0.72;
+/// On its foot the body grips the ground and trips over it; on its side it slides.
+const TUMBLE_GRIP: f32 = 0.45;
+const TUMBLE_FRICTION: f32 = 0.26;
+/// The stock tumble: a pill 0.6 m long and 0.4 m thick with a box 0.27 m square and 0.4 m tall in its
+/// lower end, which gives it a flat foot. Standing still it stays standing; thrown, it goes end over
+/// end on its corners and soon lies still.
+fn tumble_shape() -> SharedShape {
+    SharedShape::compound(vec![
+        (Pose::IDENTITY, SharedShape::capsule_y(0.0975, 0.20)),
+        (Pose::from_translation(Vector::new(0., -0.097, 0.)), SharedShape::cuboid(0.135, 0.2005, 0.135)),
+    ])
+}
 /// Nobody on foot covers ground faster than this, whatever pushed them: a sprint is 5 m/s and
 /// the express, the fastest thing that can shove a player, runs at 4.6.
 const ENVELOPE_SPEED: f32 = 10.;
-/// Nobody on foot gets their feet further above where they last stood than this. A jump takes
-/// them 1.27 m, and at the top of it a body pressed against a ledge rolls onto it over the
-/// rounded end of its capsule (0.3 m): 1.57 m is the highest thing an honest player mounts.
-const ENVELOPE_RISE: f32 = 1.75;
+/// Nobody on foot gets their feet further above where they last stood than this. The stock jump
+/// takes them 1.47 m, and at the top of it a body pressed against a ledge rolls onto it over the
+/// rounded end of its capsule (0.3 m). Running up a ramp into the jump adds the ramp's own rise to
+/// the impulse, as it does in the stock game: 2.1 m from a steep one.
+const ENVELOPE_RISE: f32 = 2.3;
 /// The part of one step's movement the envelope lets through.
 pub fn envelope_stride(before: Vector, after: Vector) -> (Vector, bool) {
     let limit = ENVELOPE_SPEED / TICK_HZ as f32;
@@ -361,7 +470,7 @@ pub struct Room {
     envelope_shove: Option<Vector>,
     players: BTreeMap<i32, Player>,
     seats: [i32; MAP_SEATS],
-    drinks: [Drink; MAP_SEATS],
+    drinks: Vec<Drink>,
     props: Vec<Prop>,
     quest: Quest,
     broadcast: i32,
@@ -453,6 +562,7 @@ impl Room {
             );
         }
         let quest = Quest::new(wing.map_or(0, |q| q.rooms.len()), epoch ^ 0x9E3779B97F4A7C15);
+        let drinks = Self::drinks_new(&map);
         Ok(Self {
             room,
             open: false,
@@ -466,7 +576,7 @@ impl Room {
             envelope_shove: None,
             players: BTreeMap::new(),
             seats: [0; MAP_SEATS],
-            drinks: [Drink::default(); MAP_SEATS],
+            drinks,
             props,
             quest,
             broadcast: 0,
@@ -555,9 +665,10 @@ impl Room {
             RigidBodyBuilder::dynamic()
                 .translation(pos)
                 .lock_rotations()
-                .ccd_enabled(true)
-                .linear_damping(0.05),
-            ColliderBuilder::capsule_y(0.55, 0.3).mass(60.).friction(0.),
+                .ccd_enabled(true),
+            // Nothing rubs on a walker: the motor says how fast they go, and the ground's own friction
+            // must not take a twentieth of it.
+            ColliderBuilder::capsule_y(0.55, 0.3).mass(60.).friction(0.).friction_combine_rule(CoefficientCombineRule::Min),
         );
         self.players.insert(
             actor,
@@ -576,6 +687,20 @@ impl Room {
                 input_tick: self.tick,
                 jump_pending: false,
                 jump_held: false,
+                tumble_pending: false,
+                tumble_held: false,
+                grounded: false,
+                launch: false,
+                ground_hold: 0.,
+                ground_off: 0.,
+                coyote: 0.,
+                jump_buffer: 0.,
+                jump_cooldown: 0.,
+                gravity: GRAVITY,
+                crouch_hold: 0.,
+                crouch_rest: 0.,
+                tumble: None,
+                tumble_lock: 0.,
                 stride: None,
                 footing: None,
                 envelope_logged: 0,
@@ -601,7 +726,6 @@ impl Room {
         }
         self.activities.detach(actor);
         self.quest_leave(actor, &p.name);
-        for d in &mut self.drinks { if d.owner == actor { *d = Drink::default(); } }
         self.physics.remove_body(p.body);
         self.revision += 1;
         Ok(())
@@ -630,8 +754,15 @@ impl Room {
         // only its rising edge is a new press.
         if input.jump && !p.jump_held {
             p.jump_pending = true;
+            // The stock controller remembers a press for a quarter of a second: pressed a moment
+            // before landing, it jumps on landing.
+            p.jump_buffer = 0.25;
         }
         p.jump_held = input.jump;
+        if input.tumble && !p.tumble_held {
+            p.tumble_pending = true;
+        }
+        p.tumble_held = input.tumble;
         p.input = Some(input);
         p.input_tick = self.tick;
         // Camera pitch/FOV ride the periodic snapshot and the transport's small
@@ -651,27 +782,8 @@ impl Room {
             Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
             Action::Quest { command } => return self.quest_command(actor, command),
             Action::QuestPress { button } => self.quest_press(actor, button)?,
-            Action::DrinkTake { drink } => {
-                let home = self.map.drinks.get(drink).ok_or("invalid_drink")?;
-                if position.distance(self.map.point(*home)) > 2.8 { return Err("out_of_reach".into()); }
-                if self.drinks[drink].owner != 0 { return Err("drink_occupied".into()); }
-                if self.drinks.iter().any(|d| d.owner == actor) { return Err("already_carrying_drink".into()); }
-                self.drinks[drink].owner = actor;
-            }
-            Action::DrinkSip { drink } => {
-                if drink >= self.map.drinks.len() { return Err("invalid_drink".into()); }
-                let d = &mut self.drinks[drink];
-                if d.owner != actor { return Err("not_drink_owner".into()); }
-                if d.sips == 0 { return Err("drink_empty".into()); }
-                if d.serial > 0 && self.tick.saturating_sub(d.sip_tick) < TICK_HZ as u64 * 2 { return Err("drink_cooldown".into()); }
-                d.sips -= 1; d.sip_tick = self.tick; d.serial += 1;
-            }
-            Action::DrinkReturn { drink } => {
-                let home = self.map.drinks.get(drink).ok_or("invalid_drink")?;
-                if self.drinks[drink].owner != actor { return Err("not_drink_owner".into()); }
-                if position.distance(self.map.point(*home)) > 2.8 { return Err("out_of_reach".into()); }
-                self.drinks[drink] = Drink::default();
-            }
+            Action::DrinkSip { drink } => self.drink_sip(actor, drink)?,
+            Action::DrinkSplash { drink } => self.drink_splash(actor, drink)?,
             Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
             Action::PropRelease => self.prop_release(actor)?,
             // Hold distance is not replicated state, so it is not a revision.
@@ -690,6 +802,7 @@ impl Room {
                 }
                 self.players.get_mut(&actor).unwrap().costume = preset;
             }
+            Action::Sit { .. } if p.tumble.is_some() => return Err("tumbling".into()),
             Action::Sit { seat } => {
                 if seat >= MAP_SEATS {
                     return Err("invalid_seat".into());
@@ -858,17 +971,24 @@ impl Room {
             .map(|(actor, p)| {
                 (
                     *actor,
-                    p.input.as_ref().is_some_and(|i| i.crouch),
+                    // As the stock controller has it: one crouches standing on something, not in the air.
+                    p.input.as_ref().is_some_and(|i| i.crouch) && p.grounded,
                     p.crouched,
                     p.body,
                     p.collider,
-                    p.role.flying || p.seat.is_some() || self.activities.berths.contains(actor),
+                    p.role.flying || p.seat.is_some() || p.tumble.is_some() || self.activities.berths.contains(actor),
                 )
             })
             .collect();
         for (_actor, wanted, current, body, collider, seated) in posture {
-            if seated || wanted == current {
-                continue;
+            {
+                let p = self.players.get_mut(&_actor).unwrap();
+                p.crouch_hold = (p.crouch_hold - 1. / TICK_HZ as f32).max(0.);
+                p.crouch_rest = (p.crouch_rest - 1. / TICK_HZ as f32).max(0.);
+                // Once down, half a second down; once up, half a second up.
+                if seated || wanted == current || if wanted { p.crouch_rest > 0. } else { p.crouch_hold > 0. } {
+                    continue;
+                }
             }
             let target = self.physics.bodies[body].translation()
                 + Vector::Y * if wanted { -0.35 } else { 0.35 };
@@ -891,9 +1011,11 @@ impl Room {
             {
                 continue;
             }
-            self.physics.colliders[collider].set_shape(shape);
+            let p = self.players.get_mut(&_actor).unwrap();
+            reshape(p, &mut self.physics, shape);
             self.physics.bodies[body].set_translation(target, true);
-            self.players.get_mut(&_actor).unwrap().crouched = wanted;
+            p.crouched = wanted;
+            if wanted { p.crouch_hold = 0.5 } else { p.crouch_rest = 0.5 }
             self.revision += 1;
         }
         let mut held_props = [false; MAX_PROPS];
@@ -913,6 +1035,10 @@ impl Room {
             // flying cannot fire later.
             let jump = std::mem::take(&mut p.jump_pending);
             p.stride = None;
+            if p.role.flying || p.seat.is_some() || self.activities.berths.contains(actor) {
+                p.jump_buffer = 0.;
+                p.tumble_pending = false;
+            }
             if p.role.flying && p.role.follow != 0 {
                 if let Some((_, at, yaw, wing)) = stations.iter().find(|s| s.0 == p.role.follow) {
                     // Two metres behind and a little above the followed player's heading.
@@ -949,40 +1075,163 @@ impl Room {
                 continue;
             }
             let fresh = self.tick.saturating_sub(p.input_tick) <= 9;
-            let direction = if fresh {
-                p.input.as_ref().map(|i| i.direction).unwrap_or([0., 0.])
-            } else {
-                [0., 0.]
-            };
-            let mut velocity = self.physics.bodies[p.body].linvel();
+            let dt = 1. / TICK_HZ as f32;
+            let tumble_key = std::mem::take(&mut p.tumble_pending);
+            p.tumble_lock = (p.tumble_lock - dt).max(0.);
             p.stride = Some((self.physics.bodies[p.body].translation(), p.warp));
-            let delta=p.motor.advance(direction,p.crouched,fresh&&p.input.as_ref().is_some_and(|i|i.sprint),1./TICK_HZ as f32);
-            velocity.x=delta[0]*TICK_HZ as f32;
-            velocity.z=delta[1]*TICK_HZ as f32;
-            if fresh && jump {
-                let origin = self.physics.bodies[p.body].translation();
-                let ground = self.physics.cast_ray(
-                    &Ray::new(origin, Vector::NEG_Y),
-                    if p.crouched { 0.60 } else { 0.95 },
-                    true,
-                    QueryFilter::default().exclude_collider(p.collider),
-                );
-                // A prop is ground only while nobody holds it and it is not
-                // itself falling. A held one can be flown up under the feet
-                // faster than the player drops, which made every press an
-                // air jump.
-                if ground.is_some_and(|(collider, _)| {
-                    self.props.iter().position(|prop| prop.collider == collider).is_none_or(|index| {
-                        !held_props[index]
-                            && self.physics.bodies[self.props[index].body].linvel().y.abs() < 1.
-                    })
-                }) {
-                    velocity.y = 5.;
-                    // Whatever a jump is taken from is footing (the top of a rail is under the
-                    // feet for one step only, too briefly for the probe after the solver to see it).
-                    p.footing = Some((origin.y - if p.crouched { 0.50 } else { 0.85 }, p.warp));
+            // ---- lying where they fell
+            if let Some(mut fallen) = p.tumble {
+                let keys = fresh && p.input.as_ref().is_some_and(|i| i.direction[0].abs() + i.direction[1].abs() > 0.);
+                let at = self.physics.bodies[p.body].translation();
+                if at.distance(fallen.rest) <= 0.5 {
+                    fallen.still += dt;
+                } else {
+                    fallen.still = 0.;
+                    fallen.rest = at;
                 }
+                p.tumble = Some(fallen);
+                p.jump_buffer = 0.;
+                // Up again on the jump key or the tumble key, or on any walking key once the body has
+                // lain still for half a second; never within a second of going down.
+                if fresh && p.tumble_lock <= 0. && (jump || tumble_key || (keys && fallen.still > 0.5)) {
+                    let feet = at.y - 0.30;
+                    let roof = self
+                        .physics
+                        .intersect_shape(
+                            Pose::from_translation(Vector::new(at.x, feet + 1.40, at.z)),
+                            SharedShape::capsule_y(0.20, 0.30).as_ref(),
+                            QueryFilter::default().exclude_collider(p.collider),
+                        )
+                        .next()
+                        .is_some();
+                    untumble(p, &mut self.physics);
+                    p.crouched = roof;
+                    if roof { p.crouch_hold = 0.5 }
+                    reshape(p, &mut self.physics, SharedShape::capsule_y(if roof { 0.20 } else { 0.55 }, 0.30));
+                    let rb = &mut self.physics.bodies[p.body];
+                    rb.set_translation(Vector::new(at.x, feet + if roof { 0.50 } else { 0.85 }, at.z), true);
+                    rb.set_linvel(Vector::ZERO, true);
+                    p.tumble_lock = 1.;
+                    p.grounded = false;
+                    p.ground_hold = 0.;
+                    p.gravity = GRAVITY;
+                    self.revision += 1;
+                } else {
+                    // The stock body spins no faster than twenty radians a second, and once it is barely
+                    // moving it comes to rest instead of creeping on like a barrel.
+                    let rb = &mut self.physics.bodies[p.body];
+                    let spin = rb.angvel();
+                    if spin.length() > 20. {
+                        rb.set_angvel(spin.normalize() * 20., true);
+                    }
+                    if fallen.upright && (rb.rotation() * Vector::Y).y < 0.7 {
+                        fallen.upright = false;
+                        p.tumble = Some(fallen);
+                        self.physics.colliders[p.collider].set_friction(TUMBLE_FRICTION);
+                    }
+                    let rb = &mut self.physics.bodies[p.body];
+                    let slow = rb.linvel().length() < 0.5;
+                    rb.set_linear_damping(if slow { 4. } else { 0. });
+                    rb.set_angular_damping(if slow { 6. } else { 1. });
+                }
+                continue;
             }
+            // ---- going down
+            if fresh && tumble_key && p.tumble_lock <= 0. {
+                p.grab = None;
+                let rb = &mut self.physics.bodies[p.body];
+                let at = rb.translation();
+                let feet = at.y - p.half();
+                // It goes on at the pace it had, and turns over that way: twice the pace, about the
+                // axis across it. From a standstill it topples some way of its own.
+                let pace = Vector::new(p.motor.state[4], rb.linvel().y, p.motor.state[5]) * TUMBLE_CARRY;
+                let mut over = Vector::Y.cross(pace);
+                if over.length() < 0.001 {
+                    let turn = (self.tick as f32 * 0.7 + actor.unsigned_abs() as f32 * 2.1) % std::f32::consts::TAU;
+                    over = Vector::new(turn.cos(), 0., turn.sin());
+                }
+                let facing = p.input.as_ref().map_or(0., |i| i.yaw);
+                rb.lock_rotations(false, true);
+                rb.set_rotation(Rotation::from_rotation_y(facing.to_radians()), true);
+                rb.set_translation(Vector::new(at.x, feet + 0.30, at.z), true);
+                rb.set_linvel(pace, true);
+                rb.set_angvel(over * 2., true);
+                rb.set_angular_damping(1.);
+                rb.set_gravity_scale(TUMBLE_GRAVITY / GRAVITY, true);
+                reshape(p, &mut self.physics, tumble_shape());
+                let c = &mut self.physics.colliders[p.collider];
+                c.set_friction(TUMBLE_GRIP);
+                c.set_friction_combine_rule(CoefficientCombineRule::Min);
+                c.set_restitution(0.30);
+                p.tumble = Some(Tumble { still: 0., rest: at, upright: true });
+                p.tumble_lock = 1.;
+                p.crouched = false;
+                p.motor = Default::default();
+                p.jump_buffer = 0.;
+                p.grounded = false;
+                self.revision += 1;
+                continue;
+            }
+            // ---- on foot
+            let (direction, yaw) = if fresh {
+                p.input.as_ref().map(|i| (i.direction, i.yaw)).unwrap_or(([0., 0.], 0.))
+            } else {
+                ([0., 0.], 0.)
+            };
+            // The client sends where it wants to go in the world; the motor wants the keys.
+            let (sin, cos) = yaw.to_radians().sin_cos();
+            let keys = [direction[0] * cos - direction[1] * sin, direction[0] * sin + direction[1] * cos];
+            let mut velocity = self.physics.bodies[p.body].linvel();
+            let delta = p.motor.advance(
+                crate::motor::Drive { keys, yaw, crouch: p.crouched, sprint: fresh && p.input.as_ref().is_some_and(|i| i.sprint), grounded: p.grounded },
+                dt,
+            );
+            velocity.x = delta[0] * TICK_HZ as f32;
+            velocity.z = delta[1] * TICK_HZ as f32;
+            // The engine supplies plain gravity; the stock controller's extra pull in the air is added
+            // here. The engine cuts a tick into four and each part falls before it moves, so over a
+            // tick a body covers an eighth of a tick's gravity less than the smooth curve, and a
+            // pull put in before the tick would cover half a tick's pull less still. The body is given
+            // both back, so that a jump is the same parabola whatever the tick; `rise` is the speed
+            // that parabola has now.
+            // On the ground the body is left to the engine altogether (a body at rest must be let go
+            // to sleep: one kept awake at exactly no speed is pushed out of its own crouch).
+            let slack = |gravity: f32| if gravity > GRAVITY { (0.5 * (gravity - GRAVITY) + 0.125 * GRAVITY) * dt } else { 0. };
+            let mut rise = if p.grounded && velocity.y.abs() < 0.01 { velocity.y } else { velocity.y - slack(p.gravity) };
+            p.jump_cooldown = (p.jump_cooldown - dt).max(0.);
+            p.coyote = if p.grounded && p.launch { 0.25 } else if p.grounded { 0. } else { (p.coyote - dt).max(0.) };
+            if fresh && p.jump_buffer > 0. && p.coyote > 0. && p.jump_cooldown <= 0. {
+                let origin = self.physics.bodies[p.body].translation();
+                if p.grounded {
+                    rise = rise.max(0.);
+                }
+                // The impulse builds on whatever the body is already rising at: running up a ramp
+                // into a jump goes higher, as in the stock game. Brushing the lip of a ledge half-way
+                // up a jump counts as footing there too, and a second press would build on most of the
+                // first; no more is carried over than a steep ramp gives.
+                rise = rise.min(2.5);
+                // The impulse sets no speed; it closes half the gap to 17 (mass 2). The stock engine
+                // steps fifty times a second, its first step of a jump still under plain gravity, and
+                // each step falls before it moves; the smooth curve through those steps starts this
+                // much faster. Measured on the game's own controller: 1.474 m up, 0.68 s in the air.
+                rise += (JUMP_IMPULSE - rise) / BODY_MASS;
+                rise += crate::motor::STEP * (0.5 * AIR_GRAVITY - GRAVITY);
+                p.jump_buffer = 0.;
+                p.jump_cooldown = 0.1;
+                p.coyote = 0.;
+                p.grounded = false;
+                p.ground_hold = 0.;
+                p.ground_off = 0.1;
+                // Whatever a jump is taken from is footing (the top of a rail is under the
+                // feet for one step only, too briefly for the probe after the solver to see it).
+                p.footing = Some((origin.y - p.half(), p.warp));
+            }
+            let _ = jump;
+            p.jump_buffer = (p.jump_buffer - dt).max(0.);
+            p.gravity = if p.grounded { GRAVITY } else { AIR_GRAVITY };
+            // (Not through the body's gravity scale: changing that in the tick a collider changes its
+            // shape loses the new shape, and a crouch would be pushed back up.)
+            velocity.y = rise - (p.gravity - GRAVITY) * dt + slack(p.gravity);
             self.physics.bodies[p.body].set_linvel(velocity, true);
         }
         self.props_hold();
@@ -994,6 +1243,7 @@ impl Room {
         }
         self.physics.step();
         self.props_settle();
+        self.drinks_step();
         self.quest_step();
         // Things that hold nobody up for the purposes of the envelope: a prop in somebody's hands
         // and a flying camera operator.
@@ -1019,17 +1269,35 @@ impl Room {
                     if fast {
                         tripped = Some("speed");
                     }
-                    let half = if p.crouched { 0.50 } else { 0.85 };
+                    let half = p.half();
                     let feet = kept.y - half;
                     let probe = SharedShape::ball(0.27);
-                    let held_up = self
-                        .physics
-                        .intersect_shape(
-                            Pose::from_translation(Vector::new(kept.x, feet + 0.27 - 0.08, kept.z)),
-                            probe.as_ref(),
-                            QueryFilter::default().exclude_collider(p.collider).exclude_sensors(),
-                        )
-                        .any(|(collider, _)| !airy.contains(&collider));
+                    // What is under the feet: anything at all (`stood`), and anything that holds a body
+                    // up in its own right (`held_up`: not a prop in somebody's hands, not a flying
+                    // operator).
+                    let (mut stood, mut held_up) = (false, false);
+                    for (collider, _) in self.physics.intersect_shape(
+                        Pose::from_translation(Vector::new(kept.x, feet + 0.27 - 0.08, kept.z)),
+                        probe.as_ref(),
+                        QueryFilter::default().exclude_collider(p.collider).exclude_sensors(),
+                    ) {
+                        stood = true;
+                        held_up |= !airy.contains(&collider);
+                    }
+                    // The stock controller's footing: true while something is under the feet and for a
+                    // tenth of a second after; not for a tenth of a second after a jump.
+                    p.ground_off = (p.ground_off - 1. / TICK_HZ as f32).max(0.);
+                    p.ground_hold -= 1. / TICK_HZ as f32;
+                    if p.ground_off <= 0. && stood {
+                        p.ground_hold = 0.1;
+                        p.grounded = true;
+                        // A jump is taken from real footing only: a plank in a friend's hands can be
+                        // flown up under the feet faster than the jumper comes down.
+                        p.launch = held_up;
+                    }
+                    if p.ground_hold < 0. {
+                        p.grounded = false;
+                    }
                     match p.footing {
                         Some((_, warp)) if warp == p.warp && !held_up => {
                             let floor = p.footing.unwrap().0;
@@ -1085,7 +1353,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.motor.state,"crouched":p.crouched,"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks[..self.map.drinks.len()],"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|self.physics.bodies[p.body].rotation().to_array()),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -1138,6 +1406,151 @@ mod terrain_regression {
 }
 
 #[cfg(test)]
+mod stock_feel {
+    //! The walker against the game's own controller (v0.5.4, measured step by step in the venue):
+    //! what a jump is, when it may be taken, and the tumble.
+    use super::*;
+    fn room() -> Room {
+        let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+        // West of the trestle the plain is bare for forty-five metres.
+        map["arrivals"][0] = json!([-40.0, 0.24, -48.0]);
+        let mut r = Room::new("feel".into(), Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap()), 1).unwrap();
+        r.open = true;
+        r.join(1, "walker".into()).unwrap();
+        for _ in 0..60 {
+            r.step();
+        }
+        r
+    }
+    struct Walker { r: Room, seq: u32 }
+    impl Walker {
+        fn new() -> Self { Self { r: room(), seq: 0 } }
+        fn tick(&mut self, input: Input) {
+            self.seq += 1;
+            self.r.input(1, Input { seq: self.seq, ..input }).unwrap();
+            self.r.step();
+        }
+        fn at(&self) -> Vector { self.r.physics.bodies[self.r.players[&1].body].translation() }
+        fn feet(&self) -> f32 { self.at().y - self.r.players[&1].half() }
+        fn p(&self) -> &Player { &self.r.players[&1] }
+    }
+    const FORWARD: [f32; 2] = [0., 1.];
+    #[test]
+    fn the_stock_jump() {
+        let mut w = Walker::new();
+        let floor = w.feet();
+        let (mut apex, mut air, mut landed) = (0f32, 0, false);
+        for tick in 0..40 {
+            w.tick(Input { jump: tick < 3, ..Default::default() });
+            apex = apex.max(w.feet() - floor);
+            if w.feet() - floor > 0.02 && !landed { air += 1 } else if tick > 5 { landed = true }
+        }
+        assert!((apex - 1.474).abs() < 0.02, "1.474 m in the stock game; here {apex:.3}");
+        assert!((19..=22).contains(&air), "0.68 s in the air in the stock game; here {} ticks", air);
+    }
+    #[test]
+    fn a_running_jump_carries_as_far_as_the_stock_one() {
+        let mut w = Walker::new();
+        for _ in 0..45 {
+            w.tick(Input { direction: FORWARD, sprint: true, ..Default::default() });
+        }
+        let (from, floor) = (w.at().z, w.feet());
+        let mut far = 0.;
+        for tick in 0..30 {
+            w.tick(Input { direction: FORWARD, sprint: true, jump: tick < 3, ..Default::default() });
+            if w.feet() - floor > 0.02 { far = w.at().z - from }
+        }
+        // 3.26 m between leaving the ground and touching it again.
+        assert!((3.1..3.6).contains(&far), "a running jump covers {far:.2} m");
+    }
+    #[test]
+    fn a_ledge_is_remembered_for_a_quarter_of_a_second() {
+        let mut w = Walker::new();
+        // As if the ground had just gone from under the feet: nothing under them now.
+        let lift = |w: &mut Walker| {
+            let body = w.r.players[&1].body;
+            let at = w.r.physics.bodies[body].translation();
+            w.r.physics.bodies[body].set_translation(at + Vector::Y * 3., true);
+            w.r.players.get_mut(&1).unwrap().footing = None;
+        };
+        lift(&mut w);
+        for _ in 0..6 {
+            w.tick(Input::default());
+        }
+        assert!(!w.p().grounded && w.p().coyote > 0., "0.2 s off the ledge the footing is still remembered: {}", w.p().coyote);
+        let before = w.r.physics.bodies[w.p().body].linvel().y;
+        w.tick(Input { jump: true, ..Default::default() });
+        let after = w.r.physics.bodies[w.p().body].linvel().y;
+        assert!(after > before + 6., "a jump within the quarter-second is taken in the air: {before:.2} -> {after:.2}");
+        // A third of a second after that there is nothing left to jump from.
+        let mut w = Walker::new();
+        lift(&mut w);
+        for _ in 0..14 {
+            w.tick(Input::default());
+        }
+        let before = w.r.physics.bodies[w.p().body].linvel().y;
+        w.tick(Input { jump: true, ..Default::default() });
+        assert!(w.r.physics.bodies[w.p().body].linvel().y < before, "no jump out of thin air");
+    }
+    #[test]
+    fn a_tumble_goes_down_rolls_and_gets_up() {
+        let mut w = Walker::new();
+        for _ in 0..45 {
+            w.tick(Input { direction: FORWARD, sprint: true, ..Default::default() });
+        }
+        let from = w.at();
+        w.tick(Input { direction: FORWARD, sprint: true, tumble: true, ..Default::default() });
+        assert!(w.p().tumble.is_some() && w.r.snapshot()["players"][0]["tumbling"] == true, "the key throws the runner down");
+        assert_eq!(w.r.action(1, Action::Sit { seat: 0 }).unwrap_err(), "tumbling");
+        // The jump key and the tumble key do nothing for a second.
+        for tick in 0..28 {
+            w.tick(Input { jump: tick % 4 == 1, tumble: tick % 4 == 3, ..Default::default() });
+            assert!(w.p().tumble.is_some(), "up again after {} ticks", tick + 1);
+        }
+        for _ in 0..80 {
+            w.tick(Input::default());
+        }
+        let rolled = (w.at() - from).length();
+        // The stock body thrown down at a sprint lies still 2.6 m on, give or take a tumble.
+        assert!((1.0..4.5).contains(&rolled), "rolled {rolled:.2} m");
+        assert!(w.r.physics.bodies[w.p().body].linvel().length() < 0.05, "and lies still");
+        assert!(w.r.envelope_trips == [0; 2], "a tumble is not a breach of the envelope");
+        // Lying still, any walking key gets them up; so does the jump key.
+        w.tick(Input { direction: FORWARD, ..Default::default() });
+        assert!(w.p().tumble.is_none() && !w.p().crouched, "a walking key gets the body up");
+        let c = &w.r.physics.colliders[w.p().collider];
+        assert_eq!(c.shape().as_capsule().map(|c| (c.half_height(), c.radius)), Some((0.55, 0.3)), "upright again");
+        assert!((w.r.physics.bodies[w.p().body].rotation() * Vector::Y).y > 0.999);
+        for _ in 0..20 {
+            w.tick(Input::default());
+        }
+        assert!(w.feet().abs() - 0.31 < 0.05 && w.p().grounded, "standing on the snow: feet at {:.2}", w.feet());
+        // And the key does nothing again for a second after getting up.
+        let mut w2 = Walker::new();
+        w2.tick(Input { tumble: true, ..Default::default() });
+        for _ in 0..40 {
+            w2.tick(Input::default());
+        }
+        w2.tick(Input { jump: true, ..Default::default() });
+        assert!(w2.p().tumble.is_none());
+        w2.tick(Input::default());
+        w2.tick(Input { tumble: true, ..Default::default() });
+        assert!(w2.p().tumble.is_none(), "down again within a second of getting up");
+    }
+    #[test]
+    fn a_tumble_from_a_stand_stays_where_it_is() {
+        let mut w = Walker::new();
+        let from = w.at();
+        w.tick(Input { tumble: true, ..Default::default() });
+        for _ in 0..90 {
+            w.tick(Input::default());
+        }
+        assert!(w.p().tumble.is_some());
+        assert!((w.at() - from).length() < 0.75, "moved {:.2} m", (w.at() - from).length());
+    }
+}
+
+#[cfg(test)]
 mod posture_regression {
     use super::*;
     fn room() -> Room {
@@ -1149,6 +1562,32 @@ mod posture_regression {
             r.step();
         }
         r
+    }
+    #[test]
+    fn a_crouch_keeps_the_feet_where_they_are_however_it_is_taken() {
+        // From a walk, and the moment the walker has come to a stand (awake, not yet asleep): the
+        // body must go down by its own height and stay there, not be pushed back up.
+        for pause in [0, 6, 12, 20] {
+            let mut r = room();
+            let mut seq = 0;
+            let mut send = |r: &mut Room, direction: [f32; 2], crouch: bool| {
+                seq += 1;
+                r.input(1, Input { seq, direction, crouch, ..Default::default() }).unwrap();
+                r.step();
+            };
+            for _ in 0..20 {
+                send(&mut r, [0., 1.], false);
+            }
+            for _ in 0..pause {
+                send(&mut r, [0., 0.], false);
+            }
+            let stood = r.physics.bodies[r.players[&1].body].translation().y - 0.85;
+            for step in 0..12 {
+                send(&mut r, [0., 0.], true);
+                let feet = r.physics.bodies[r.players[&1].body].translation().y - 0.50;
+                assert!(r.players[&1].crouched && (feet - stood).abs() < 0.02, "pause {pause}, step {step}: feet at {feet}, stood at {stood}");
+            }
+        }
     }
     #[test]
     fn crouch_preserves_feet_and_stand_is_possible() {
@@ -1166,7 +1605,7 @@ mod posture_regression {
         r.step();
         assert_eq!(r.snapshot()["players"][0]["crouched"], true);
         let feet = r.physics.bodies[r.players[&1].body].translation().y - 0.50;
-        assert!((feet - before).abs() < 0.08);
+        assert!((feet - before).abs() < 0.08, "feet {feet} were {before}");
         r.input(
             1,
             Input {
@@ -1177,6 +1616,11 @@ mod posture_regression {
         )
         .unwrap();
         r.step();
+        // Once down, half a second down (the stock controller's rule), then up.
+        assert_eq!(r.snapshot()["players"][0]["crouched"], true);
+        for _ in 0..15 {
+            r.step();
+        }
         assert_eq!(r.snapshot()["players"][0]["crouched"], false);
     }
     #[test]
@@ -1352,7 +1796,8 @@ mod envelope_regression {
             r.step();
             apex = apex.max(feet(&r));
         }
-        assert!(apex - floor > 1.2 && apex - floor < 1.32, "an ordinary jump is {:.2} m", apex - floor);
+        // The stock controller at its fifty steps a second: 1.474 m.
+        assert!(apex - floor > 1.43 && apex - floor < 1.50, "an ordinary jump is {:.3} m", apex - floor);
         assert_eq!(r.envelope_trips, trips, "an ordinary jump must not reach the envelope");
     }
     #[test]
@@ -1488,6 +1933,7 @@ mod envelope_regression {
 
 include!("stage_roles.rs");
 include!("props.rs");
+include!("drinks.rs");
 include!("quest.rs");
 
 #[cfg(test)]

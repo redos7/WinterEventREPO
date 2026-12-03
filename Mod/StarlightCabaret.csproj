@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.14.0</Version>
+    <Version>2.15.0</Version>
     <Deterministic>true</Deterministic>
     <NuGetAudit>false</NuGetAudit>
     <CrossOverRoot>$(HOME)/Library/Application Support/CrossOver/Bottles/Steam/drive_c</CrossOverRoot>
@@ -16,6 +16,8 @@
     <EmbeddedResource Include="StageProps/*.glb" LogicalName="StageProps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="TreeDecor/*.glb" LogicalName="TreeDecor.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Venue/extras.json" LogicalName="VenueExtras.json" />
+    <EmbeddedResource Include="Grounds/*.glb" LogicalName="Grounds.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Grounds/layout.json" LogicalName="GroundsLayout.json" />
     <EmbeddedResource Include="FireArt/*.png" LogicalName="FireArt.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Drinks/*.glb" LogicalName="Drinks.%(Filename)%(Extension)" />
     <EmbeddedResource Include="SkyArt/*.png" LogicalName="SkyArt.%(Filename)%(Extension)" />

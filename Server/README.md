@@ -159,8 +159,8 @@ one, a yaw, and the jump, crouch and sprint flags; the wire format refuses
 anything else (`position`, `velocity`, a longer direction, a non-finite
 number), the adapter passes at most sixty inputs a second and only the newest
 one is walked each tick. The server's motor turns that into at most 2 m/s
-walking and 5 m/s sprinting, a jump is 5 m/s upward and only from something
-under the feet, the vertical axis is read for a camera operator alone, and
+walking and 5 m/s sprinting, a jump is the stock impulse (see "The stock
+controller" below) and only from something under the feet, the vertical axis is read for a camera operator alone, and
 `role_flight`, `role_goto` and `role_follow` need the operator role, which only
 the admin panel grants. Sprint has no stamina in the venue for anyone (the
 client turns it off there), so an "infinite stamina" cheat gains nothing.
@@ -176,8 +176,8 @@ body did to a player on foot during a step:
 
 - the step covers no more ground than 10 m/s allows (a sprint is 5, the
   express, the fastest thing that can shove somebody, 4.6);
-- the feet are never more than 1.75 m above the last place something held
-  them up (a jump is 1.27 m, and the tallest ledge a jump mounts is 1.57 m).
+- the feet are never more than 2.3 m above the last place something held
+  them up (a jump is 1.47 m since 2.15).
   Footing is the ground under the feet after the solver, or whatever a jump
   was granted from; a prop in somebody's hands and a flying operator are
   not footing.
@@ -234,3 +234,66 @@ answer is not overheard from the hall. While the operator shows a room on the st
 the estate are sent that room's voices too, and the client plays them through the hall's speakers.
 A client cannot subscribe itself to a zone or speak into one from outside: its sound is stamped with
 its own zone and its subscriptions are rewritten ten times a second.
+
+## Ground, trunks and scenery (2.15.0)
+
+`export_map.py` adds to the map what the estate model lacks (`dress`): one plain under the whole
+estate at the height of the visible snow (the model floored the buildings and an outer ring and
+nothing between them), a trunk for every spruce, cedar and birch one can walk up to, and a box for
+everything the client stands about the grounds from `Mod/Grounds/layout.json` (generated models, lamp
+posts, more spruces), each turned as its model is turned and as wide as the solid part of it. The same
+list goes to `Mod/Venue/extras.json`, which the client reads, so that prediction and authority stand
+on the same ground. `nobody_can_walk_off_the_ground` floods the walkable area from an arrival anchor
+at a quarter of a metre and fails if any reachable place has nothing underfoot.
+
+The host's commands gained `gain` (how loud everybody hears a player, 0 to 100), `home` (one player
+to the hall), `gather` (everybody who is neither in a room in play nor in the hall) and `remove`. The
+evening (teams, scores, results, the clock) is saved with the room and restored on restart; a player
+who drops and returns by the same name is put back in their team.
+
+
+
+## The stock controller (2.15.0)
+
+The venue moved like a simplified copy of the game: right top speeds, wrong everything else. 2.15
+replaces the motor with the stock controller's arithmetic, measured from the running game on open
+ground at a fixed sixty frames a second and replayed by `cargo run --release --example feel_trace`:
+
+- `motor.rs`: eighteen floats of state stepped at 20 ms. Intent and its two filters live in the
+  view's frame (turning the mouse turns them at once, as in the game), only the body's velocity has
+  inertia in the world. Walk 2, sprint 5 with the stock ramp, crouch 1, and the slide out of a
+  sprint (half a second, peak 5.4 m/s).
+- the jump: impulse 17 on a body of mass 2 under the stock extra gravity (24.81 m/s² in the air),
+  which is 1.47 m up and 0.68 s in the air; a press is remembered for a quarter of a second, the
+  ground for a quarter of a second after leaving it, a tenth of a second between jumps.
+- the crouch: only on the ground, half a second down and half a second before standing; the feet
+  stay where they are. The collider is replaced, not reshaped (Rapier keeps the contacts of a
+  resting body whose shape changes under it).
+- the tumble (`Input.tumble`, the Q key): the capsule becomes the stock tumble body (a short capsule
+  and a box, friction of the stock material), free to turn, gravity 14.81, entering with 0.72 of the
+  speed it had; one second before it can be left, then Jump or Q, or the movement keys once it has
+  lain still for half a second. It stands up crouched under a low roof.
+
+The room property is `native_motor=2`, the owner's state carries 28 floats (the motor's eighteen and
+the timers above) and players carry `tumbling` and `spin`. The client predicts with the same
+arithmetic (`Mod/NativeStockMotor.cs`; `PredictionProbe --motor2` compares 2400 steps of both to
+1e-6). A hello must say `motor: 2`; a client that does not is told to update and disconnected, since
+it would predict a different body. The envelope, the anticheat suite and the audit regressions run
+against the new numbers with their bounds kept (`stock_feel` in `world.rs` holds the measured
+curves).
+
+## Drinks as props (2.15.0)
+
+`drinks.rs`. The thirty cups are dynamic props laid after the map's own (`Map.first_cup`, kinds
+`drink_cocoa` … `drink_berry`, a cylinder each of the model's size, 300 g), so the prop limit is 96.
+They are grabbed, carried, thrown and pushed by the same code as every other prop. A snapshot's
+`drinks[i]` is `{prop, owner, sips, sip_tick, serial, spilt, spill, thrown, hit}`:
+
+- `drink_sip {drink}`: only for the player holding that cup, one per two seconds, three to a cup;
+- `drink_splash {drink}`: only in the hand; empties the cup, records where from and which way
+  (`spill`), and lists in `hit` the players within three metres inside a cone of twenty-five degrees;
+- a cup tipped past the horizontal for a third of a second (upside down, if it is held) spills what
+  it has without anybody asking;
+- empty and alone for twenty seconds, or astray for two minutes, a cup is put back at its place full.
+
+`drink_take` and `drink_return` are gone with the picture they moved.

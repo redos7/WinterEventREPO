@@ -222,7 +222,8 @@ namespace StarlightCabaret
                 hostTools = host; foreach (var t in tools) if (t) Destroy(t); tools.Clear();
                 if (host && template)
                 {
-                    float x = ((RectTransform)transform).rect.width * .5f + 6f;
+                    // To the right of the whole row: past the slider's own arrow and the little figure at its end.
+                    var row = ((RectTransform)transform).rect; float x = row.xMax + 30f;
                     var sample = template.GetComponentInChildren<TextMeshProUGUI>(true); float type = sample.enableAutoSizing ? sample.fontSizeMax : sample.fontSize;
                     foreach (var (text, action) in new (string, UnityEngine.Events.UnityAction)[] {
                         ("−", () => Host(new JObject { { "do", "gain" }, { "actor", actor }, { "gain", Mathf.Max(0, ((int?)StageRoles.Player(actor)?["gain"] ?? 100) - 20) } })),
@@ -232,7 +233,7 @@ namespace StarlightCabaret
                     {
                         var button = Instantiate(template, transform, false); button.maxWidth = float.PositiveInfinity; CabaretPauseMenu.SetAction(button, text, action);
                         var rect = (RectTransform)button.transform; rect.localScale = Vector3.one * .55f; float width = CabaretPauseMenu.Fit(button, type) * .55f;
-                        CabaretPauseMenu.Pin(rect, new Vector3(x + rect.pivot.x * width, (rect.pivot.y - .5f) * rect.sizeDelta.y * .55f, 0)); x += width + 8f; tools.Add(button.gameObject);
+                        CabaretPauseMenu.Pin(rect, new Vector3(x + rect.pivot.x * width, row.center.y + (rect.pivot.y - .5f) * rect.sizeDelta.y * .55f, 0)); x += width + 8f; tools.Add(button.gameObject);
                     }
                 }
             }
@@ -264,7 +265,21 @@ namespace StarlightCabaret
             var rect = (RectTransform)roster.next.transform;
             CabaretPauseMenu.SetAction(roster.next, native ? "Далее" : "Next", () => { roster.page++; roster.Refresh(); });
             rect.anchoredPosition += Vector2.right * (((RectTransform)popup.okButton.transform).rect.width + 12f);
+            if (native) roster.Arrange();
             roster.Refresh();
+        }
+
+        // The pop-up page is laid out for one sentence, and its body holds two rows. A room of sixty needs a list:
+        // the header goes up and gets smaller, the buttons go down, and seven rows take the middle of the screen
+        // (the same arrangement as the quest console).
+        RectTransform list; const float ListRow = 36f; const int ListCapacity = 7;
+        void Arrange()
+        {
+            var area = popup.bodyTextMesh.rectTransform;
+            list = new GameObject("Roster list", typeof(RectTransform)).GetComponent<RectTransform>(); list.SetParent(area, false);
+            list.anchorMin = list.anchorMax = new Vector2(.5f, 1f); list.pivot = new Vector2(.5f, 1f); list.sizeDelta = new Vector2(430f, ListCapacity * ListRow); list.anchoredPosition = new Vector2(0, 70f);
+            var title = popup.GetComponent<MenuPage>().menuHeader; title.rectTransform.anchoredPosition += Vector2.up * 66f; title.enableAutoSizing = false; title.fontSize *= .62f; title.textWrappingMode = TextWrappingModes.NoWrap;
+            popup.okButton.transform.localPosition += Vector3.down * 96f; next.transform.localPosition += Vector3.down * 96f;
         }
 
         public override void OnPlayerEnteredRoom(Player player) => Refresh();
@@ -277,10 +292,11 @@ namespace StarlightCabaret
         {
             if (!popup) return;
             var players = CabaretNetwork.Players.OrderBy(p => p.ActorNumber).ToArray();
+            bool hosting = (string)StageRoles.Mine?["role"]?["kind"] == "host";
             var body = popup.bodyTextMesh;
-            var area = body.rectTransform;
+            var area = list ? list : body.rectTransform;
             const float rowHeight = 36f;
-            int capacity = Mathf.Max(1, Mathf.FloorToInt(area.rect.height / rowHeight));
+            int capacity = list ? ListCapacity : Mathf.Max(1, Mathf.FloorToInt(area.rect.height / rowHeight));
             int pages = Mathf.Max(1, Mathf.CeilToInt((float)players.Length / capacity));
             page %= pages;
             var backControl = popup.okButton.GetComponent<MenuSelectableElement>();
@@ -344,7 +360,9 @@ namespace StarlightCabaret
                 if(avatarImage){int preset=NativeCabaretClient.Active?NativeCabaretClient.CostumeFor(player.ActorNumber):0;if(player.IsLocal&&preset==0)preset=CabaretPlugin.Active?.Wardrobe?.Selected??1;int index=Mathf.Clamp(preset-1,0,ChristmasWardrobe.Options.Count-1);avatarImage.uvRect=new Rect((float)index/ChristmasWardrobe.Options.Count,0,1f/ChristmasWardrobe.Options.Count,1);}
                 var rect = (RectTransform)row.transform;
                 rect.anchorMin = rect.anchorMax = new Vector2(.5f, 1f);
-                rect.anchoredPosition = new Vector2((rect.pivot.x - .5f) * rect.rect.width,
+                // The stock row is drawn left of its own middle (the portrait hangs out to the left); in the list it is
+                // put in the middle of the page, and a little left of that for the host, whose tools stand to its right.
+                rect.anchoredPosition = new Vector2((rect.pivot.x - .5f) * rect.rect.width + (list ? (hosting ? 65f : 106f) : 0f),
                     -(i + .5f) * rowHeight + (rect.pivot.y - .5f) * rect.rect.height);
             }
             header.WireVerticalNavigation();

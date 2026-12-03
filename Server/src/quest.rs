@@ -488,6 +488,11 @@ impl Room {
         p.input = None;
         p.jump_pending = false;
         p.jump_held = false;
+        p.jump_buffer = 0.;
+        p.tumble_pending = false;
+        if p.tumble.is_some() {
+            crate::world::untumble(p, &mut self.physics);
+        }
         p.crouched = false;
         p.wing = room;
         p.warp = p.warp.wrapping_add(1);
@@ -497,7 +502,7 @@ impl Room {
         body.set_body_type(if flying { RigidBodyType::KinematicPositionBased } else { RigidBodyType::Dynamic }, true);
         body.set_translation(pos, true);
         body.set_linvel(Vector::ZERO, true);
-        self.physics.colliders[p.collider].set_shape(SharedShape::capsule_y(0.55, 0.3));
+        crate::world::reshape(p, &mut self.physics, SharedShape::capsule_y(0.55, 0.3));
         self.revision += 1;
     }
     /// A clear arrival anchor in the hall, or any anchor if all are taken.

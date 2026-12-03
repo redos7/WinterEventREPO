@@ -1,0 +1,12 @@
+{
+  "source_sha256": "41c0e700ca3f66d5aef32bd3e187ec7654640b6bbd30203131352505604cd96b",
+  "runtime_sha256": "1fc61158a105bb9818029453f4633db155141c397e8de25b44e5c4833930fffb",
+  "source_triangles": 14514,
+  "runtime_triangles": 10000,
+  "height": 1.45,
+  "size": [
+    2.855,
+    1.45,
+    1.463
+  ]
+}

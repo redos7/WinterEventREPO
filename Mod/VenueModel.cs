@@ -27,7 +27,6 @@ namespace StarlightCabaret
         public int ExpressSouthIndex;
         public readonly MeshRenderer[] FestivalStars = new MeshRenderer[3];
         public Light BeaconLight;
-        public CourtyardSnow Snow;
         public VenuePracticalLights Practicals;
         readonly VenueSky sky;
         public Vector3 Firepit;
@@ -257,16 +256,6 @@ namespace StarlightCabaret
                 var go=Child("Garland amber pool "+side+" "+row);go.transform.localPosition=new Vector3(side*6.9f,3.45f,-5.445f+row*3.63f);
                 var light=go.AddComponent<Light>();light.type=LightType.Point;light.color=new Color(1f,.62f,.31f);light.intensity=.85f;light.range=2.9f;light.shadows=LightShadows.None;
             }
-            var snow=Child("Courtyard snowfall");
-            var flakes=new Mesh{name="Snow flurries"};owned.Add(flakes);
-            Snow=new CourtyardSnow(flakes);
-            snow.AddComponent<MeshFilter>().sharedMesh=flakes;
-            var weather=snow.AddComponent<MeshRenderer>();
-            weather.sharedMaterial=materials.First(m=>m.name=="Fresh snow");
-            weather.lightProbeUsage=LightProbeUsage.CustomProvided;
-            weather.reflectionProbeUsage=ReflectionProbeUsage.Off;
-            weather.SetPropertyBlock(nightBounce);
-            weather.shadowCastingMode=ShadowCastingMode.Off;weather.receiveShadows=false;
             if(Seats.Any(t=>!t))throw new InvalidDataException("Missing cabaret chair");
             foreach(var g in extra["colliders"])
             {

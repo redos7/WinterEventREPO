@@ -191,9 +191,14 @@ fn departure_seat_and_silent_input_release_the_hold() {
     r.leave(1).unwrap();
     assert_eq!(prop(&r, 0).holders, 1);
     assert!(r.revision > revision);
-    // No input for more than nine ticks: the hold cannot be kept by a silent client.
+    // A hitch is not silence: a third of a second without input keeps the hold...
     let revision = r.revision;
     for _ in 0..12 {
+        r.step();
+    }
+    assert_eq!(prop(&r, 0).holders, 1, "a stutter must not drop what is in the hand");
+    // ...and more than a second of it does not: the hold cannot be kept by a silent client.
+    for _ in 0..22 {
         r.step();
     }
     assert_eq!(prop(&r, 0).holders, 0);
@@ -335,8 +340,9 @@ fn shipped_props_stand_where_they_were_authored() {
     }
     // Nothing is within arm's reach of an arrival anchor: nobody spawns into a prop.
     let map = base();
+    // (The cups stand on the tables, out of anybody's way.)
     for a in &map.arrivals {
-        for p in &map.props {
+        for p in &map.props[..map.first_cup] {
             let d = ((a[0] - p.position[0]).powi(2) + (a[2] - p.position[2]).powi(2)).sqrt();
             assert!(d > 3., "prop {} is {d:.2} m from an arrival", p.kind);
         }
@@ -377,15 +383,17 @@ fn wire_actions_decode_and_authoring_is_validated() {
         {"kind":"keg","shape":{"type":"cylinder","half_height":0.3,"radius":0.25},"mass":80.0,"position":[2.0,0.4,-5.24],"pushable":false}]);
     let good = serde_json::to_vec(&value).unwrap();
     let map = Map::read(&good).unwrap();
-    assert_eq!(map.props.len(), 4);
+    // The four authored here, and after them the thirty cups the tables are laid with.
+    assert_eq!((map.first_cup, map.props.len()), (4, 34));
     for (field, bad) in [("mass", json!(0.01)), ("mass", json!(1e9)), ("position", json!([900.0, 0.2, 0.0])), ("position", json!([0.0, 500.0, 0.0])), ("rotation", json!([0, 0, 0, 0])), ("kind", json!("")), ("pushable", json!(false)), ("shape", json!({"type":"box","size":[0.0,1.0,1.0]})), ("shape", json!({"type":"mesh"}))] {
         let mut broken = value.clone();
         broken["props"][0][field] = bad.clone();
         assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "{field}={bad} accepted");
     }
     let mut broken = value.clone();
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 65]);
-    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 64 props accepted");
+    // Ninety-six in all, the thirty cups among them.
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 67]);
+    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 96 props accepted");
 
     let mut e = Engine::new(map);
     let mut call = |command: Value| -> Value {
@@ -398,9 +406,14 @@ fn wire_actions_decode_and_authoring_is_validated() {
     // Static descriptions are published once, when the room opens.
     assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"pushable":true}));
     assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
-    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 4);
+    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 34);
+    assert_eq!(opened["data"]["prop_defs"][4]["kind"], "drink_cocoa");
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
-    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 4);
+    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 34);
+    // Drinks are drunk and thrown from the hand: decoded, and judged by the world.
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_sip","drink":0}}))["error"], "not_holding_drink");
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_splash","drink":0}}))["error"], "not_holding_drink");
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_take","drink":0}}))["error"], "invalid_request");
     assert!(joined["data"].get("prop_defs").is_none(), "descriptions are not repeated in every snapshot");
     assert_eq!(call(json!({"op":"input","room":"r","actor":1,"input":{"seq":1,"direction":[0,0],"yaw":0,"pull":[0,1.5,-73.0],"turn":[0,0,0,1]}}))["ok"], true);
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":2,"point":[0,0,0]}}))["ok"], false);
