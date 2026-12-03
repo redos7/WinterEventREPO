@@ -10,9 +10,15 @@ if quest_path.exists():
  quest=json.loads(quest_path.read_text());base=len(props)
  props=props+json.loads((pathlib.Path(__file__).parent/'data/quest_props.json').read_text())
  for room in quest['rooms']:room['props']=[base+i for i in room['props']]
+def dress(m):
+ # The hall's tree is grown by the client (Mod/HallTree.cs): boughs out to 1.4 m and parcels round its foot.
+ # The box in the GLB is the old narrow fir's; nobody should walk through the parcels.
+ for c in m['colliders']:
+  if c.get('name')=='Fir':c['size']=[2.3,c['size'][1],2.3]
 if a.props_only:
  path=pathlib.Path(__file__).parent/'data/cabaret.json';previous=json.loads(path.read_text());previous['props']=props
  if quest:previous['quest']=quest
+ dress(previous)
  path.write_text(json.dumps(previous,separators=(',',':'))+'\n');print(len(props),'props');raise SystemExit
 commit=subprocess.check_output(['git','-C',a.source_repo,'rev-parse',a.ref],text=True).strip()
 data=subprocess.check_output(['git','-C',a.source_repo,'show',commit+':Map/StarlightCabaret.glb'])
@@ -62,5 +68,6 @@ if a.drinks_only:
  previous=json.loads(path.read_text());previous['drinks']=output['drinks'];output=previous
 output['props']=props
 if quest:output['quest']=quest
+dress(output)
 path.write_text(json.dumps(output,separators=(',',':'))+'\n')
 print(commit,output['glb_sha256'],len(output['colliders']),'colliders')

@@ -375,3 +375,31 @@ Stage role hints are in Russian. The mod is 25 MB smaller (the two large
 models are stored compressed).
 
 Needs the 2.13.0 backend.
+
+### 2.14.0 a real tree, a living sky and sixty to a room
+
+**The tree.** The hall's Christmas tree is grown anew: a trunk and nearly three hundred boughs in
+whorls, each a spray of three fronds so that it has depth from every side; glass balls and drops in
+five colours hung from the tips, a string of gold beads wound one way and a red ribbon the other, a
+velvet skirt, a gold star and heaps of parcels at the foot. The garland's lamps sit on the new
+boughs and play their programmes as before.
+
+**The sky.** Some two thousand stars instead of a few hundred, with the winter constellations where
+they stand on a northern midnight (Orion, the Plough, Cassiopeia, the Pleiades, Sirius, the Pole
+Star), each twinkling on its own and more near the horizon; the Milky Way with its dark rift; a moon
+of a more believable size with a glow and seas; an aurora of irregular rays that runs from green to
+violet, keeps to the northern half of the sky and flares when a room is solved, a thing is found and
+at midnight; thin clouds; a far range of snowy mountains with a hamlet's lights instead of grey
+haze; and now and then a falling star.
+
+**Sixty players.** A room takes sixty (the Event Server must run the matching backend). Positions
+arrive packed and state as small patches, so a full room costs each player about a quarter of a
+megabit a second. Guests 31 to 60 arrive in the courtyard; the tables still seat thirty.
+
+**Voice by zones.** A team in a quest room hears its own room only, and the hall does not overhear
+the answer. When the operator puts a room on the stage screen, the hall hears that room through the
+stage speakers.
+
+On an older backend this client plays as 2.13 did. A 2.13 client still plays on the new backend
+while the room is small enough for the old protocol (about thirty-five players) and is told to
+update beyond that.
