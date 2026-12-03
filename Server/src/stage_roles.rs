@@ -10,6 +10,10 @@ struct StageRoleState {
     at_desk: bool,
     // Operator: the player this camera keeps station behind, 0 for free flight.
     follow: i32,
+    // That player's `warp` when the camera took station: a change is the server putting them
+    // somewhere else, which the camera does not follow (see `Room::step`).
+    #[serde(skip)]
+    follow_warp: u32,
     #[serde(skip)]
     return_position: Option<Vector>,
 }
@@ -37,6 +41,9 @@ impl Room {
         p.crouched=false;p.motor=Default::default();p.input=None;p.jump_pending=false;p.jump_held=false;p.jump_buffer=0.;p.tumble_pending=false;p.grab=None;
         // Landing always happens in the estate: an operator does not materialise inside a quest room.
         if !flying {p.wing=None;}
+        // A camera that jumps or lands follows nobody: taking off again later must not snap it back to
+        // whoever it was behind before (role_follow sets the station again after its jump).
+        p.role.follow=0;
         p.warp=p.warp.wrapping_add(1);
         let rb=&mut self.physics.bodies[p.body];
         rb.set_body_type(if flying {RigidBodyType::KinematicPositionBased}else{RigidBodyType::Dynamic},true);
@@ -116,7 +123,9 @@ impl Room {
             p.role.follow=0;self.revision+=1;return Ok(());
         }
         self.role_goto(actor,target)?;
-        self.players.get_mut(&actor).unwrap().role.follow=target;
+        let warp=self.players[&target].warp;
+        let role=&mut self.players.get_mut(&actor).unwrap().role;
+        role.follow=target;role.follow_warp=warp;
         Ok(())
     }
     fn role_broadcast(&mut self,actor:i32)->Result<()> {

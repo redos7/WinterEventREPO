@@ -632,13 +632,15 @@ fn operator_jumps_to_players_and_keeps_station_behind_one() {
     }
     let (cam, at) = (g.at(10), g.at(1));
     assert!((cam[0] - at[0]).abs() < 0.3 && (at[2] - cam[2] - 2.0).abs() < 0.4, "camera {cam:?} lost {at:?}");
-    // The room ends: the camera follows the player back to the hall.
+    // The room ends: the team goes back to the hall, the camera lets go and stays in the room.
+    let wing = g.player(10)["wing"].clone();
     g.host(QuestCommand::Skip { room: "warehouse".into() }).unwrap();
     g.wait(3);
-    assert!(g.player(10)["wing"].is_null());
-    let (cam, at) = (g.at(10), g.at(1));
-    assert!(((cam[0] - at[0]).powi(2) + (cam[2] - at[2]).powi(2)).sqrt() < 3.0);
-    g.r.action(10, Action::RoleFollow { actor: 0 }).unwrap();
+    assert!(g.player(1)["wing"].is_null());
+    let p = g.player(10);
+    assert!(p["wing"] == wing && p["role"]["follow"] == 0 && p["role"]["flying"] == true, "the camera was carried off: {p}");
+    let still = g.at(10);
+    assert!((still[0] - cam[0]).abs() < 0.05 && (still[2] - cam[2]).abs() < 0.05, "the camera moved from {cam:?} to {still:?}");
     // Landing returns the operator to where they took off, in the estate.
     g.r.action(10, Action::RoleFlight).unwrap();
     g.wait(30);
@@ -646,6 +648,245 @@ fn operator_jumps_to_players_and_keeps_station_behind_one() {
     assert!(p["role"]["flying"] == false && p["wing"].is_null());
     let back = g.at(10);
     assert!((back[0] - home[0]).abs() < 0.5 && (back[2] - home[2]).abs() < 0.5, "landed at {back:?}, took off from {home:?}");
+}
+
+// ---------------------------------------------------------------- the crew when a team is moved
+
+/// The camera operator of the tests below.
+const CAMERA: i32 = 10;
+/// Guests 1 and 2 are team 1, waiting in the hall; the host (9) and a camera operator (10) are in no team.
+fn crew() -> Game {
+    let mut g = Game::new(2);
+    g.r.join(CAMERA, "camera".into()).unwrap();
+    g.wait(60);
+    g.r.set_role(CAMERA, StageRole::Operator).unwrap();
+    for actor in [1, 2] {
+        g.host(QuestCommand::Assign { actor, team: 1 }).unwrap();
+    }
+    g
+}
+/// Where somebody is, and how many times the server has put them anywhere.
+#[derive(Debug)]
+struct Spot {
+    at: [f32; 3],
+    wing: Value,
+    warp: Value,
+}
+fn spot(g: &Game, actor: i32) -> Spot {
+    let p = g.player(actor);
+    Spot { at: g.at(actor), wing: p["wing"].clone(), warp: p["warp"].clone() }
+}
+/// Neither put anywhere nor moved since `before`.
+fn stayed(g: &Game, actor: i32, before: &Spot) -> bool {
+    let now = spot(g, actor);
+    now.wing == before.wing && now.warp == before.warp && (0..3).all(|k| (now.at[k] - before.at[k]).abs() < 0.05)
+}
+/// In the estate and inside the hall's walls (what `gather` calls the hall).
+fn in_hall(g: &Game, actor: i32) -> bool {
+    let (at, origin) = (g.at(actor), p3(&g.snap()["map"]["origin"]));
+    g.player(actor)["wing"].is_null() && (at[0] - origin[0]).abs() < 7.5 && (at[2] - origin[2]).abs() < 7.5
+}
+#[derive(Clone, Copy, Debug)]
+enum Ending {
+    Solved,
+    Skipped,
+    Timeout,
+    Reset,
+}
+/// Team 1 (guests 1 and 2) is done with the wardrobe, one way or another. Where `watcher` was at the
+/// moment the room ended (until then a camera following a member rightly moves with them).
+fn end_wardrobe(g: &mut Game, ending: Ending, watcher: i32) -> Spot {
+    match ending {
+        Ending::Solved => {
+            let state = g.room("wardrobe")["state"].clone();
+            let mut weights = [0u8; 32];
+            weights[state["face"].as_u64().unwrap() as usize] = 100;
+            for (actor, costume) in [1, 2].into_iter().zip(state["costumes"].as_array().unwrap()) {
+                // (Both are no-ops when nothing changes.)
+                let _ = g.r.action(actor, Action::Costume { preset: costume.as_u64().unwrap() as u8 });
+                let _ = g.r.action(actor, Action::Expression { weights });
+            }
+        }
+        Ending::Skipped => g.host(QuestCommand::Skip { room: "wardrobe".into() }).unwrap(),
+        // Some three seconds short of the wardrobe's five minutes.
+        Ending::Timeout => g.wait(30 * 296),
+        Ending::Reset => g.host(QuestCommand::Reset).unwrap(),
+    }
+    // A command ends the room between two ticks, a solve or the clock inside one: either way this is the
+    // first look after it ended.
+    let mut ended = spot(g, watcher);
+    for _ in 0..200 {
+        if g.room("wardrobe")["team"] == 0 {
+            break;
+        }
+        g.wait(1);
+        ended = spot(g, watcher);
+    }
+    g.wait(30);
+    let outcome = match ending {
+        Ending::Solved => Some("solved"),
+        Ending::Skipped => Some("skipped"),
+        Ending::Timeout => Some("timeout"),
+        // A reset forgets the results too.
+        Ending::Reset => None,
+    };
+    assert_eq!(g.result("wardrobe").map(|r| r["outcome"].clone()), outcome.map(Value::from), "{ending:?}");
+    assert_eq!(g.room("wardrobe")["team"], 0, "{ending:?}: the room is free again");
+    ended
+}
+
+#[test]
+fn a_camera_stays_where_it_is_when_the_team_it_watches_is_done() {
+    for ending in [Ending::Solved, Ending::Skipped, Ending::Timeout, Ending::Reset] {
+        for following in [false, true] {
+            let case = format!("{ending:?}, the camera {}", if following { "following a member" } else { "flying on its own" });
+            let mut g = crew();
+            start(&mut g, 1, "wardrobe");
+            let room = g.player(1)["wing"].clone();
+            assert!(room.is_number());
+            if following {
+                g.r.action(CAMERA, Action::RoleFollow { actor: 1 }).unwrap();
+                for _ in 0..30 {
+                    g.drive(1, Input { direction: [0.6, 0.], yaw: 90., ..Default::default() });
+                }
+                g.stand(1, 5);
+                let (cam, at) = (g.at(CAMERA), g.at(1));
+                assert!(((cam[0] - at[0]).powi(2) + (cam[2] - at[2]).powi(2)).sqrt() < 2.5, "{case}: the camera is not with the player: {cam:?} {at:?}");
+                assert_eq!(g.player(CAMERA)["role"]["follow"], 1, "{case}");
+            } else {
+                // Into the room, then a little way off and up on its own.
+                g.r.action(CAMERA, Action::RoleGoto { actor: 2 }).unwrap();
+                for seq in 1..=10 {
+                    g.r.input(CAMERA, Input { seq, direction: [0., -1.], vertical: 0.5, ..Default::default() }).unwrap();
+                    g.wait(1);
+                }
+                g.wait(15);
+            }
+            assert_eq!(g.player(CAMERA)["wing"], room, "{case}: the camera is in the team's room");
+            let host = spot(&g, HOST);
+            let camera = end_wardrobe(&mut g, ending, CAMERA);
+            assert_eq!(camera.wing, room, "{case}: the camera was in the team's room when it ended");
+            for actor in [1, 2] {
+                assert!(in_hall(&g, actor), "{case}: member {actor} did not go back to the hall: {:?}", spot(&g, actor));
+            }
+            assert!(stayed(&g, CAMERA, &camera), "{case}: the camera was moved: {camera:?} -> {:?}", spot(&g, CAMERA));
+            let p = g.player(CAMERA);
+            assert!(p["role"]["flying"] == true && p["role"]["follow"] == 0, "{case}: {p}");
+            assert!(stayed(&g, HOST, &host), "{case}: the host was moved: {host:?} -> {:?}", spot(&g, HOST));
+            // Nor does it go anywhere later of itself.
+            g.wait(60);
+            assert!(stayed(&g, CAMERA, &camera), "{case}: the camera went off afterwards: {:?}", spot(&g, CAMERA));
+        }
+    }
+}
+
+#[test]
+fn a_camera_is_not_carried_off_with_a_team_and_goes_where_the_host_sends_it() {
+    let mut g = crew();
+    // Behind a guest in the hall when the host starts that guest's team: the team goes in, the camera stays.
+    g.r.action(CAMERA, Action::RoleFollow { actor: 1 }).unwrap();
+    g.stand(1, 10);
+    let camera = spot(&g, CAMERA);
+    start(&mut g, 1, "wardrobe");
+    assert!(g.player(1)["wing"].is_number() && g.player(2)["wing"].is_number(), "the team is in its room");
+    assert!(stayed(&g, CAMERA, &camera) && g.player(CAMERA)["role"]["follow"] == 0, "the camera went in with the team: {:?}", spot(&g, CAMERA));
+    g.host(QuestCommand::Skip { room: "wardrobe".into() }).unwrap();
+    // Behind a guest waiting on the train when the host calls the team to the hall.
+    g.host(QuestCommand::Send { team: 1, place: "train".into() }).unwrap();
+    g.wait(10);
+    assert_eq!(g.player(1)["riding"], true);
+    g.r.action(CAMERA, Action::RoleFollow { actor: 1 }).unwrap();
+    g.wait(10);
+    assert_eq!(g.player(CAMERA)["role"]["follow"], 1);
+    let camera = spot(&g, CAMERA);
+    g.host(QuestCommand::Send { team: 1, place: "hall".into() }).unwrap();
+    g.wait(10);
+    assert!(in_hall(&g, 1) && in_hall(&g, 2), "the team is in the hall");
+    assert!(stayed(&g, CAMERA, &camera) && g.player(CAMERA)["role"]["follow"] == 0, "the camera came along to the hall: {:?}", spot(&g, CAMERA));
+    // Behind a guest the host sends to the hall on their own.
+    g.host(QuestCommand::Send { team: 1, place: "train".into() }).unwrap();
+    g.wait(10);
+    g.r.action(CAMERA, Action::RoleFollow { actor: 2 }).unwrap();
+    g.wait(10);
+    let camera = spot(&g, CAMERA);
+    g.host(QuestCommand::Home { actor: 2 }).unwrap();
+    g.wait(10);
+    assert!(in_hall(&g, 2), "the guest is in the hall");
+    assert!(stayed(&g, CAMERA, &camera) && g.player(CAMERA)["role"]["follow"] == 0, "the camera came along with the guest: {:?}", spot(&g, CAMERA));
+    // The host moves the camera itself only by its own «В зал».
+    g.host(QuestCommand::Home { actor: CAMERA }).unwrap();
+    g.wait(10);
+    assert!(in_hall(&g, CAMERA) && g.player(CAMERA)["warp"] != camera.warp, "«В зал» on the camera's row brings it in: {:?}", spot(&g, CAMERA));
+    assert_eq!(g.player(CAMERA)["role"]["flying"], true, "and it is still up");
+}
+
+#[test]
+fn calling_everybody_in_brings_the_guests_and_leaves_the_host_and_the_crew() {
+    let mut g = Game::new(2);
+    g.r.join(CAMERA, "camera".into()).unwrap();
+    g.wait(60);
+    // Guest 1, the host and the camera operator out in the courtyard, at places guests arrive at when the
+    // hall is full (clear of everything); the operator on foot, as the host is.
+    let (yard, origin) = (map().arrivals[30..33].to_vec(), map().origin);
+    for (actor, a) in [1, HOST, CAMERA].into_iter().zip(&yard) {
+        g.r.set_down(actor, [origin[0] + a[0], origin[1] + a[1] + 0.4, origin[2] + a[2]]);
+    }
+    g.wait(60);
+    g.r.set_role(CAMERA, StageRole::Operator).unwrap();
+    for actor in [1, HOST, CAMERA] {
+        assert!(!in_hall(&g, actor) && g.player(actor)["wing"].is_null(), "{actor} is out in the yard: {:?}", spot(&g, actor));
+    }
+    let (host, camera, guest) = (spot(&g, HOST), spot(&g, CAMERA), spot(&g, 2));
+    g.host(QuestCommand::Gather).unwrap();
+    g.wait(30);
+    assert!(in_hall(&g, 1), "the guest in the yard was called in: {:?}", spot(&g, 1));
+    assert!(stayed(&g, 2, &guest), "the guest in the hall stayed where they stood");
+    assert!(stayed(&g, HOST, &host), "the host was called in by his own call: {:?}", spot(&g, HOST));
+    assert!(stayed(&g, CAMERA, &camera), "the camera operator on foot was called in: {:?}", spot(&g, CAMERA));
+    // Up in the air it is the same; «В зал» on the operator's row is what brings them in.
+    g.r.action(CAMERA, Action::RoleFlight).unwrap();
+    g.wait(10);
+    let camera = spot(&g, CAMERA);
+    g.host(QuestCommand::Gather).unwrap();
+    g.wait(10);
+    assert!(stayed(&g, CAMERA, &camera), "the flying camera was called in: {:?}", spot(&g, CAMERA));
+    g.host(QuestCommand::Home { actor: CAMERA }).unwrap();
+    g.wait(10);
+    assert!(in_hall(&g, CAMERA), "«В зал» brings the camera in: {:?}", spot(&g, CAMERA));
+    g.host(QuestCommand::Home { actor: HOST }).unwrap();
+    g.wait(10);
+    assert!(in_hall(&g, HOST), "and the host himself: {:?}", spot(&g, HOST));
+}
+
+#[test]
+fn a_camera_stays_on_a_player_set_back_in_their_room_and_lets_go_on_landing() {
+    let mut g = crew();
+    start(&mut g, 1, "floor");
+    g.r.action(CAMERA, Action::RoleFollow { actor: 1 }).unwrap();
+    g.wait(5);
+    // A wrong tile sends the walker back to their spawn: the same room, so the camera goes with them.
+    let def = g.def("floor");
+    let (origin, tile) = (p3(&def["puzzle"]["origin"]), def["puzzle"]["tile"].as_f64().unwrap() as f32);
+    let cols = def["puzzle"]["cols"].as_u64().unwrap() as usize;
+    let safe: Vec<bool> = g.room("floor")["state"]["safe"].as_array().unwrap().iter().map(|s| s == 1).collect();
+    let bad = (0..cols).find(|c| !safe[*c]).unwrap();
+    let (home, warp) = (g.at(1), g.player(1)["warp"].clone());
+    assert!(g.walk_into_trouble(1, origin[0] + (bad as f32 + 0.5) * tile, origin[2] + 0.5 * tile, "floor"), "a wrong tile was not noticed");
+    g.stand(1, 10);
+    assert!(g.player(1)["warp"] != warp && (g.at(1)[0] - home[0]).abs() < 0.3 && (g.at(1)[2] - home[2]).abs() < 0.3, "the walker was set back: {:?}", g.at(1));
+    let (cam, at) = (g.at(CAMERA), g.at(1));
+    assert_eq!(g.player(CAMERA)["role"]["follow"], 1, "the camera still follows the walker");
+    assert!(((cam[0] - at[0]).powi(2) + (cam[2] - at[2]).powi(2)).sqrt() < 2.5, "the camera is with the walker at the spawn: {cam:?} {at:?}");
+    // Landing lets go: taking off again later is not a jump back to whoever it was behind.
+    g.r.action(CAMERA, Action::RoleFlight).unwrap();
+    g.wait(10);
+    let p = g.player(CAMERA);
+    assert!(p["role"]["flying"] == false && p["role"]["follow"] == 0 && p["wing"].is_null(), "{p}");
+    let landed = g.at(CAMERA);
+    g.r.action(CAMERA, Action::RoleFlight).unwrap();
+    g.wait(30);
+    let (p, up) = (g.player(CAMERA), g.at(CAMERA));
+    assert!(p["role"]["flying"] == true && p["wing"].is_null() && (up[0] - landed[0]).abs() < 0.05 && (up[2] - landed[2]).abs() < 0.05, "took off at {landed:?}, now at {up:?} {}", p["wing"]);
 }
 
 #[test]
