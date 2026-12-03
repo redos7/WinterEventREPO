@@ -155,6 +155,12 @@ fn aim(yaw: f32, pitch: f32) -> Vector {
 fn round(value: f32, scale: f64) -> f64 {
     (value as f64 * scale).round() / scale
 }
+/// RED_PROP_TRACE=1: every moving prop's pose each tick, stamped with the wall clock, for measuring how far
+/// behind the server a client draws it (the probe stamps what it draws with the same clock).
+fn prop_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RED_PROP_TRACE").is_some())
+}
 impl Room {
     fn props_insert(physics: &mut PhysicsWorld, map: &Map) -> Vec<Prop> {
         map.props
@@ -418,6 +424,11 @@ impl Room {
                 continue;
             }
             let pos = body.translation();
+            if prop_trace() {
+                let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1e3);
+                let holders = self.players.values().filter(|p| p.grab.as_ref().is_some_and(|g| g.prop == index)).count();
+                eprintln!("PROPTRACE {ms:.1} {} {index} {:.4} {:.4} {:.4} {holders}", self.tick, pos.x, pos.y, pos.z);
+            }
             let outside = |b: [f32; 4]| pos.x < origin[0] + b[0] - 2. || pos.x > origin[0] + b[2] + 2. || pos.z < origin[2] + b[1] - 2. || pos.z > origin[2] + b[3] + 2.;
             let lost = !pos.is_finite()
                 || !body.rotation().is_finite()
