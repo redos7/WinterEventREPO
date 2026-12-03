@@ -411,9 +411,7 @@ namespace StarlightCabaret
                     StageRoles.ObserveOwn(own as JObject);
                     // A server teleport (into a quest room, back to the hall, an operator's jump): start prediction afresh there instead of gliding across the map.
                     uint warp=(uint?)own["warp"]??0;if(ownWarpKnown&&warp!=ownWarp)prediction.Reset();ownWarp=warp;ownWarpKnown=true;
-                    // In the wing an operator's flight is bounded by the wing, not the estate.
-                    if(own["wing"]!=null&&own["wing"].Type==JTokenType.Integer&&QuestDefs?["bounds"] is JArray wing){prediction.FlightMin=new Vector3((float)wing[0]+.3f,.9f,(float)wing[1]+.3f);prediction.FlightMax=new Vector3((float)wing[2]-.3f,65,(float)wing[3]-.3f);}
-                    else if(state?["map"]?["bounds"] is JArray estate&&state["map"]["origin"] is JArray mo){var o=V(mo);prediction.FlightMin=o+new Vector3((float)estate[0]+.3f,.9f,(float)estate[1]+.3f);prediction.FlightMax=o+new Vector3((float)estate[2]-.3f,65,(float)estate[3]-.3f);}
+                    FlightBounds(own,state?["map"]);
                     ownTumbling=(bool?)own["tumbling"]==true;
                     if(ownTumbling&&own["spin"] is JArray q&&q.Count==4)tumbleTurn=new Quaternion((float)q[0],(float)q[1],(float)q[2],(float)q[3]);
                     lastMotorTick=tick;predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true||ownTumbling;
@@ -431,6 +429,14 @@ namespace StarlightCabaret
             if(data.Code!=182)return;
             ApplyWhole(text);
         }
+        // Where an operator's flight is predicted to stay: the wing while the server has them in a quest room, the estate
+        // otherwise. A whole snapshot (one every twenty seconds) used to set the estate's whatever the wing said, and an
+        // operator up in a room saw the estate's edge until the next own frame put the wing back.
+        void FlightBounds(JToken own,JToken map)
+        {
+            if(own?["wing"]!=null&&own["wing"].Type==JTokenType.Integer&&QuestDefs?["bounds"] is JArray wing){prediction.FlightMin=new Vector3((float)wing[0]+.3f,.9f,(float)wing[1]+.3f);prediction.FlightMax=new Vector3((float)wing[2]-.3f,65,(float)wing[3]-.3f);}
+            else if(map?["bounds"] is JArray estate&&map["origin"] is JArray mo){var o=V(mo);prediction.FlightMin=o+new Vector3((float)estate[0]+.3f,.9f,(float)estate[1]+.3f);prediction.FlightMax=o+new Vector3((float)estate[2]-.3f,65,(float)estate[3]-.3f);}
+        }
         // The whole state of the room: event 182 as text from a server of the first protocol, event 190 as bytes
         // from one that also sends patches (a Photon string ends at 32767 bytes; a full room is longer).
         void ApplyWhole(string text)
@@ -438,7 +444,6 @@ namespace StarlightCabaret
             try
             {
                 var next=JObject.Parse(text);if((int)next["protocol"]!=1||(string)next["authority"]!="native_server"||(string)next["map"]["sha256"]!=mapHash)throw new InvalidOperationException("Invalid native snapshot");
-                if(next["map"]["bounds"] is JArray bounds && next["map"]["origin"] is JArray mapOrigin){var o=V(mapOrigin);prediction.FlightMin=o+new Vector3((float)bounds[0]+.3f,.9f,(float)bounds[1]+.3f);prediction.FlightMax=o+new Vector3((float)bounds[2]-.3f,65,(float)bounds[3]-.3f);}
                 ulong nextEpoch=(ulong)next["epoch"],tick=(ulong)next["tick"];
                 if(active&&nextEpoch!=epoch)throw new InvalidOperationException("Native world epoch changed; reconnect required");
                 if(active&&tick<lastFullTick)return;lastFullTick=tick;
@@ -447,6 +452,8 @@ namespace StarlightCabaret
                 if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})if(current[field]!=null)player[field]=current[field].DeepClone();}
                 if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
                 if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Звёздное кабаре • миром управляет сервер";
+                // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
+                if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber),next["map"]);
                 if(!active){active=true;if(predictionSupported){var own=next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);}StartCoroutine(Boot(generation));}
             }
             catch(Exception e){Fail(e.Message);}
