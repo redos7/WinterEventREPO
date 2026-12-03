@@ -8,7 +8,7 @@ namespace StarlightCabaret
     internal enum LoadingSprite
     {
         Foreground, Midground, Background, Engine, Wagon, Wheel, CarryingWheel, SideRod,
-        Steam, Track, DepotDoor, DepotInterior
+        Steam, Track, DepotDoor, DepotInterior, Forest
     }
 
     internal sealed class CabaretLoadingArt : MonoBehaviour
@@ -16,8 +16,8 @@ namespace StarlightCabaret
         static readonly string[] SpriteNames = Enum.GetNames(typeof(LoadingSprite));
         static readonly string[] VehicleBranches =
             { "TRUCK RIG", "___________________ hole back", "___________________ hole front", "[DEBRIS]" };
-        // The final station position in the native 720 by 400 loading canvas.
-        static readonly Vector2 StationCenter = new Vector2(56.777f, 70.38f);
+        // Keep the sleepers above the native Loading text and the two arrival captions.
+        const float RailY = 12f;
         readonly Texture2D[] textures = new Texture2D[SpriteNames.Length];
         readonly Sprite[] sprites = new Sprite[SpriteNames.Length];
         readonly CanvasGroup[] masks = new CanvasGroup[VehicleBranches.Length + 3];
@@ -71,8 +71,8 @@ namespace StarlightCabaret
             for (int i = 0; i < scenery.Length; i++)
                 MaskNativeGraphic(VehicleBranches.Length + i, scenery[i].gameObject);
             for (int i = 0; i < SpriteNames.Length; i++) LoadSprite(i);
-            var foreground = BuildStation(screen);
-            train = CabaretArrivalTrain.Attach(screen, this, foreground);
+            var layers = BuildStation(screen);
+            train = CabaretArrivalTrain.Attach(screen, this, layers, front.Find("TRUCK RIG"));
             if (!train) throw new InvalidOperationException("Train could not be attached");
         }
 
@@ -84,10 +84,9 @@ namespace StarlightCabaret
             ownsMask[index] = true;
         }
 
-        Image BuildStation(LoadingUI screen)
+        Image[] BuildStation(LoadingUI screen)
         {
-            // The arriving train passes scenery fixed to the canvas, beneath the title
-            // and screen fade. This same view is visible in the preceding idle state.
+            // Keep the railway out of the truck animator's shake/rotation hierarchy.
             station = (RectTransform)new GameObject("Cabaret Station", typeof(RectTransform)).transform;
             station.gameObject.SetActive(false);
             station.gameObject.layer = screen.gameObject.layer;
@@ -95,8 +94,8 @@ namespace StarlightCabaret
             station.SetSiblingIndex(screen.fadeBehindImage.transform.GetSiblingIndex() + 1);
             station.anchorMin = station.anchorMax = station.pivot = new Vector2(.5f, .5f);
             station.sizeDelta = Vector2.zero;
-            station.anchoredPosition = StationCenter;
-            Image foreground = null;
+            station.anchoredPosition = Vector2.up * RailY;
+            var layers = new Image[scenery.Length];
             for (int i = scenery.Length - 1; i >= 0; i--)
             {
                 var art = new GameObject(SpriteNames[i], typeof(RectTransform), typeof(Image));
@@ -104,18 +103,12 @@ namespace StarlightCabaret
                 var rect = (RectTransform)art.transform;
                 rect.SetParent(station, false);
                 rect.anchorMin = rect.anchorMax = rect.pivot = station.pivot;
-                rect.sizeDelta = scenery[i].rectTransform.rect.size;
-                rect.localScale = scenery[i].rectTransform.localScale;
-                rect.anchoredPosition = Vector2.zero;
-                var image = art.GetComponent<Image>();
+                var image = layers[i] = art.GetComponent<Image>();
                 image.sprite = sprites[i];
                 image.material = scenery[i].material;
-                image.preserveAspect = scenery[i].preserveAspect;
                 image.raycastTarget = false;
-                if (i == 0) foreground = image;
             }
-            station.gameObject.SetActive(true);
-            return foreground;
+            return layers;
         }
 
         void LoadSprite(int index)
