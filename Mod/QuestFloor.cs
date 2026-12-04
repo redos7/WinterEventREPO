@@ -24,10 +24,8 @@ namespace StarlightCabaret
         readonly AudioClip[] creaks;readonly AudioClip crack;
         // Where each player in the room last stood on the grid (tile index, or -1), and where they were.
         readonly Dictionary<int,(int tile,Vector3 at)> people=new Dictionary<int,(int,Vector3)>();
-        int mistakes=-1;bool rugDone;bool? marked;
-        // Walkers put back to the start (the panel they were on), and mistakes the server counted: the two come in separate
-        // words (the place with the motion, the count with the state) and are paired up within a second and a half.
-        readonly List<(int tile,bool mine,float at)> sentBack=new List<(int,bool,float)>();int owed;float owedAt;
+        // Falls seen so far in this run (-1 before the first word of one): the server names the panel of each wrong step.
+        int falls=-1;bool rugDone;bool? marked;
         internal static int Panels(QuestFloor floor)=>floor?.tiles.Length??0;
         /// For the checks: panels chalked right now (as the local player sees them) and panels that have given way.
         internal int Chalked=>tiles.Count(t=>t.Chalk&&t.Chalk.enabled);
@@ -43,12 +41,14 @@ namespace StarlightCabaret
             var lit=WardrobeModels.LitShader();
             var boards=new Material(lit){name="Quest floorboards",enableInstancing=true};owned.Add(boards);
             var planks=Planks(random);boards.mainTexture=planks;if(boards.HasProperty("_BaseMap"))boards.SetTexture("_BaseMap",planks);
-            if(boards.HasProperty("_Glossiness"))boards.SetFloat("_Glossiness",.16f);if(boards.HasProperty("_Smoothness"))boards.SetFloat("_Smoothness",.16f);if(boards.HasProperty("_Metallic"))boards.SetFloat("_Metallic",0);
+            // (The wing's own floors carry their lamp light baked in: lit only by the lamps and the night sky's reflection these
+            // boards came out slate grey beside them. Matte, the planks glowing a little with the room's light.)
+            Matte(boards,planks,Board);
             var gap=new Material(lit){name="Quest floor gaps",color=new Color(.05f,.035f,.025f)};owned.Add(gap);
             var sprites=Shader.Find("Sprites/Default");
             var glow=new Material(sprites){name="Quest floor glow",mainTexture=Radial(),color=new Color(1f,.72f,.38f,.34f)};owned.Add(glow);
             var chalk=new Material(sprites){name="Quest floor chalk",mainTexture=Chalk(random),color=new Color(1f,.95f,.86f,.82f)};owned.Add(chalk);
-            var brass=new Material(lit){name="Quest floor threshold",color=new Color(.72f,.55f,.24f)};if(brass.HasProperty("_Metallic"))brass.SetFloat("_Metallic",.7f);if(brass.HasProperty("_Glossiness"))brass.SetFloat("_Glossiness",.55f);owned.Add(brass);
+            var brass=new Material(lit){name="Quest floor threshold",color=new Color(.72f,.55f,.24f)};Matte(brass,null,new Color(.42f,.3f,.12f));if(brass.HasProperty("_Metallic"))brass.SetFloat("_Metallic",.7f);if(brass.HasProperty("_Glossiness"))brass.SetFloat("_Glossiness",.55f);owned.Add(brass);
             float wide=cols*size,deep=rows*size;
             // What shows in the gaps: the dark under the boards.
             Box("Quest floor under",new Vector3(wide/2,.004f,deep/2),new Vector3(wide+.03f,.008f,deep+.03f),gap,root);
@@ -62,7 +62,8 @@ namespace StarlightCabaret
                 // (Named as before: the checks count the room's tiles by this name.)
                 tile.Board=Box("Quest tile",new Vector3(0,.014f,0),new Vector3(size-.028f,.028f,size-.028f),boards,panel);
                 block.Clear();float shade=.82f+(float)random.NextDouble()*.26f;block.SetColor("_Color",new Color(shade,shade*(.97f+(float)random.NextDouble()*.05f),shade*(.92f+(float)random.NextDouble()*.08f)));
-                int quarter=random.Next(4);block.SetVector("_MainTex_ST",new Vector4(.5f,.5f,(quarter%2)*.5f,(quarter/2)*.5f));tile.Board.SetPropertyBlock(block);
+                int quarter=random.Next(4);var st=new Vector4(.5f,.5f,(quarter%2)*.5f,(quarter/2)*.5f);block.SetVector("_MainTex_ST",st);block.SetVector("_BaseMap_ST",st);
+                block.SetColor("_EmissionColor",Board*shade);tile.Board.SetPropertyBlock(block);
                 tile.Glow=Flat("Quest tile mark",size*1.05f,glow,panel,.0295f);tile.Chalk=Flat("Quest tile mark",size*.74f,chalk,panel,.0305f);
                 tile.Chalk.transform.localRotation=Quaternion.Euler(90,random.Next(360),0);
                 tile.Phase=(float)random.NextDouble()*10;tiles[r*cols+c]=tile;
@@ -76,6 +77,17 @@ namespace StarlightCabaret
                 a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=1.5f;a.maxDistance=20;a.dopplerLevel=0;voices[i]=a;
             }
             Idle();
+        }
+        static readonly Color Board=new Color(.8f,.74f,.64f);
+        /// No highlights or reflections (the night sky's blue at a low angle), and `glow` times `map` as emission.
+        static void Matte(Material m,Texture map,Color glow)
+        {
+            foreach(var name in new[]{"_Glossiness","_Smoothness","_GlossMapScale"})if(m.HasProperty(name))m.SetFloat(name,0);
+            if(m.HasProperty("_SpecularHighlights")){m.SetFloat("_SpecularHighlights",0);m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");}
+            if(m.HasProperty("_GlossyReflections")){m.SetFloat("_GlossyReflections",0);m.EnableKeyword("_GLOSSYREFLECTIONS_OFF");}
+            if(m.HasProperty("_EnvironmentReflections")){m.SetFloat("_EnvironmentReflections",0);m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");}
+            if(!m.HasProperty("_EmissionColor"))return;
+            m.EnableKeyword("_EMISSION");m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;m.SetColor("_EmissionColor",glow);if(map&&m.HasProperty("_EmissionMap"))m.SetTexture("_EmissionMap",map);
         }
         Renderer Box(string name,Vector3 at,Vector3 scale,Material material,Transform parent)
         {
@@ -91,13 +103,13 @@ namespace StarlightCabaret
 
         // ---- presentation
         /// Nobody in the room: plain boards at rest.
-        internal void Idle(){Mark(null,false);people.Clear();sentBack.Clear();owed=0;mistakes=-1;Animate();}
+        internal void Idle(){HideRug();Mark(null,false);people.Clear();falls=-1;Animate();}
         /// A run: the safe path for the gallery (`guide`), steps and slips of everybody on the floor.
-        internal void Present(JArray safe,bool guide,int mistakes,int room)
+        internal void Present(JArray safe,bool guide,JArray fell,int room)
         {
             HideRug();
             Mark(safe,guide);
-            var seen=new HashSet<int>();var jumped=new List<int>();
+            var seen=new HashSet<int>();
             var players=NativeCabaretClient.World?["players"] as JArray;int me=CabaretNetwork.Actor;
             if(players!=null)foreach(var p in players)
             {
@@ -107,20 +119,16 @@ namespace StarlightCabaret
                 seen.Add(actor);int tile=TileAt(at);
                 if(people.TryGetValue(actor,out var was))
                 {
-                    if((at-was.at).sqrMagnitude>2.2f*2.2f)jumped.Add(actor);
-                    else if(tile>=0&&tile!=was.tile)Step(tile,actor==me);
+                    // (Put back to the start is not a step: no creak on the way.)
+                    if(tile>=0&&tile!=was.tile&&(at-was.at).sqrMagnitude<1.6f*1.6f)Step(tile,actor==me);
                 }
-                // (A jump keeps the tile they were on: a fall is judged on it below.)
-                people[actor]=(jumped.Contains(actor)?was.tile:tile,at);
+                people[actor]=(tile,at);
             }
             foreach(var gone in people.Keys.Where(a=>!seen.Contains(a)).ToList())people.Remove(gone);
-            // A mistake: whoever was put back to the start about then went through the panel they stood on.
-            float now=Time.unscaledTime;
-            foreach(var actor in jumped){int tile=people[actor].tile;if(tile>=0)sentBack.Add((tile,actor==me,now));people[actor]=(-1,people[actor].at);}
-            if(this.mistakes>=0&&mistakes>this.mistakes){owed+=mistakes-this.mistakes;owedAt=now;}
-            this.mistakes=mistakes;
-            sentBack.RemoveAll(s=>now-s.at>1.5f);if(owed>0&&now-owedAt>1.5f)owed=0;
-            while(owed>0&&sentBack.Count>0){GiveWay(sentBack[0].tile,sentBack[0].mine);sentBack.RemoveAt(0);owed--;}
+            // A wrong step: the server names the panel (-1 beside the grid) and who went through it.
+            int count=fell!=null&&fell.Count==3?(int)fell[1]:-1;
+            if(falls>=0&&count>falls){int panel=(int)fell[0];if(panel>=0&&panel<tiles.Length)GiveWay(panel,(int)fell[2]==me);}
+            falls=count;
             Animate();
         }
         int TileAt(Vector3 at)

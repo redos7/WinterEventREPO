@@ -506,7 +506,8 @@ enum PuzzleState {
     // `strict`: a prop set down in the wrong bin is a mistake and goes back to its place.
     Sort { wants: Vec<usize>, placed: usize, total: usize, strict: bool },
     Reach { pressed: bool },
-    Floor { safe: Vec<bool>, arrived: usize },
+    // `fell`: the latest wrong step, [panel (-1 beside the grid), falls so far, actor], for the boards to give way.
+    Floor { safe: Vec<bool>, arrived: usize, fell: [i32; 3] },
     // `band`, `hold` (seconds): what the gauges must stay in, and for how long.
     Boiler { pressure: Vec<f32>, rate: Vec<f32>, steady: u32, band: [f32; 2], hold: u32 },
     // `peek`: ticks a mismatched pair stays open. A drawer out of play is `LOCKED` and counts as matched.
@@ -1131,7 +1132,7 @@ impl Room {
                         safe[row * cols + col] = true;
                     }
                 }
-                PuzzleState::Floor { safe, arrived: 0 }
+                PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0] }
             }
             PuzzleDef::Boiler { valves } => {
                 // The band to keep every gauge in, how long, and how fast they climb.
@@ -1912,8 +1913,9 @@ impl Room {
                     }
                 }
                 (PuzzleDef::Reach { .. }, PuzzleState::Reach { pressed }) => solved = *pressed,
-                (PuzzleDef::Floor { origin, cols, rows, tile, goal }, PuzzleState::Floor { safe, arrived }) => {
+                (PuzzleDef::Floor { origin, cols, rows, tile, goal }, PuzzleState::Floor { safe, arrived, fell }) => {
                     let corner = map.point(*origin);
+                    let mut dropped = None;
                     for (who, at) in &here {
                         // Height does not matter: a jump over a wrong tile is a step on it.
                         let (c, r) = (((at.x - corner.x) / tile).floor(), ((at.z - corner.z) / tile).floor());
@@ -1921,6 +1923,7 @@ impl Room {
                         // Beside the grid, along a wall, is off the path too: going round the grid is not crossing it.
                         if at.y < corner.y + 2.2 && in_rows && (!in_cols || !safe[r as usize * cols + c as usize]) {
                             back.push(*who);
+                            dropped = Some([if in_cols { (r as usize * cols + c as usize) as i32 } else { -1 }, fell[1] + 1, *who]);
                         }
                     }
                     // The walkers still in the room: one sent home or dropped is not waited for. With none left
@@ -1929,9 +1932,9 @@ impl Room {
                     let now = walkers.iter().filter(|a| here.iter().any(|(who, at)| who == *a && goal.contains(&map, *at))).count();
                     solved = !walkers.is_empty() && now == walkers.len();
                     stranded = walkers.is_empty();
-                    if now != *arrived {
+                    if now != *arrived || dropped.is_some() {
                         changed = true;
-                        next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: now });
+                        next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: now, fell: dropped.unwrap_or(*fell) });
                     }
                 }
                 (PuzzleDef::Boiler { .. }, PuzzleState::Boiler { pressure, rate, steady, band, hold }) => {
@@ -2281,7 +2284,7 @@ impl Room {
                         PuzzleState::Deliver { placed, total } => json!({"placed":placed,"total":total}),
                         PuzzleState::Sort { wants, placed, total, strict } => json!({"wants":wants,"placed":placed,"total":total,"strict":strict}),
                         PuzzleState::Reach { pressed } => json!({"pressed":pressed}),
-                        PuzzleState::Floor { safe, arrived } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived}),
+                        PuzzleState::Floor { safe, arrived, fell } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"fell":fell}),
                         PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold}),
                         // A closed drawer does not say what is inside; one out of play (easy) is -2.
                         PuzzleState::Memory { symbols, matched, open, .. } => json!({

@@ -384,6 +384,8 @@ fn creaking_floor_sends_a_wrong_step_back_and_lets_the_path_through() {
     g.wait(1);
     assert!((g.at(1)[2] - home[2]).abs() < 0.3 && (g.at(1)[0] - home[0]).abs() < 0.3, "not sent back: {:?}", g.at(1));
     assert_eq!(g.room("floor")["mistakes"], 1);
+    // The panel stepped on is named for the boards to give way: [panel, falls so far, actor].
+    assert_eq!(g.room("floor")["state"]["fell"], serde_json::json!([bad, 1, 1]), "the wrong step's panel is published");
     // Follow the drawn path: within a row walk along safe tiles, then step forward.
     let mut col = (0..cols).find(|c| safe[*c]).unwrap();
     let (x, z) = centre(col, 0);
