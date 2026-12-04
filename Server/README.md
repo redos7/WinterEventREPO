@@ -431,6 +431,29 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
   (world log `PROPTRACE`), to measure in the real game how far behind the server a client draws props.
   The 2.18 client draws the prop in its own hand from its own run of `props_hold` and everybody else's
   where the server has them now (Mod/NativeProps.cs); nothing changed on the wire.
+- **Snow breaks into pieces** (2.18.1, `snow.rs`): a broken lump with r at least `SNOW_SOFT` falls into two
+  to five lumps (on the average 2 + 10 (r - 0.2)), together about three quarters of its snow, none under a
+  packed snowball, set at the nearest clear spot within 75 degrees of the blow (never downward), flung out at
+  1-2 m/s with spin; for 0.5 s they do not break or knock anybody down, for 3 s they do not stick. They come
+  from stock, then the longest-lain loose lumps, then the broken lump itself (fewer pieces rather than none).
+  The puff tells how many pieces were made (2.18.0 clients ignore it). A lump on the pond's ice keeps 97% of
+  its pace a tick.
+- **Tumbling into somebody** (`tumble.rs`): a body thrown down (Q) that runs into a player on their feet
+  faster than `TUMBLE_HURT_SPEED` (2 m/s: between a walk and a sprint; the stock hurt collider's 4 m/s is
+  never reached by this body on flat ground) knocks them down, as the stock PlayerTumble's hurt collider does:
+  a line 0.5 m ahead along the way it goes, swept over the tick; both held for 0.15 s, then the one knocked
+  pushed away and the other back (5 on 2 kg), the knocked one's grab let go; the same body knocks nobody for
+  0.5 s; seated, riding and flying players are not knocked. Clients are told of each impact (`tumble_hits`,
+  serial, point, by, hit) and play the stock one. A body down sends its turn (`spin`, `whirl`) a few times a
+  second so clients draw it as the stock picture follows its body; lain still two seconds it turns up to
+  look the way its player looks (PlayerTumble.FixedUpdate).
+- **Player traces** (`RED_PLAYER_TRACE=1`): every player's place and speed each tick, each input as it comes
+  and each state the transport asks for, stamped with the wall clock (off unless asked for), to measure how
+  far behind a client draws the others. The 2.18 client draws walkers where the world has them by now (their
+  newest place carried on by its speed for its age) and sends its frame's input at the end of the frame.
+- **Quest levels** (`quest.rs`, QUEST.md): the host's `{"do":"difficulty","level":...}` between rooms; a room
+  keeps the level it started at; normal is 2.17's evening exactly. Rooms count the members in the room, not
+  the team (a member gone or sent home leaves a room solvable; the chest's weight follows the hands).
 - **Avatar colours** (`world.rs`, action `colors {colors}`): a player's colours in the game's own palette,
   two hex digits a colour part (SemiFunc.CosmeticType order) or two for the whole avatar, at most 48 parts.
   The server keeps them as said and passes them on in each player's `colors` ("" until said; a patch carries
