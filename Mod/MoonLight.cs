@@ -14,7 +14,7 @@ namespace StarlightCabaret
     [DefaultExecutionOrder(15760)]
     internal sealed class MoonLight : MonoBehaviour
     {
-        const float Power = .58f, Reach = 55f;
+        const float Power = .58f * NightLevels.Moonlight, Reach = 55f;
         static MoonLight instance;
         internal static float Shown => instance && instance.key && instance.key.enabled ? instance.key.intensity : 0;
         internal static int Shafts => instance ? instance.beams.Length : 0;
@@ -128,7 +128,7 @@ namespace StarlightCabaret
                 var side = Vector3.Cross(axis, eye - (from + to) * .5f).normalized * beam.Wide; int v = i * 4;
                 at[v] = from - side; at[v + 1] = from + side; at[v + 2] = to + side * 1.7f; at[v + 3] = to - side * 1.7f;
                 // Dust drifting through: each shaft swells and thins on its own.
-                float a = .060f * (.72f + .28f * Mathf.Sin(t * .23f + beam.Seed) * Mathf.Sin(t * .11f + beam.Seed * 1.7f));
+                float a = .060f * NightLevels.Moonlight * (.72f + .28f * Mathf.Sin(t * .23f + beam.Seed) * Mathf.Sin(t * .11f + beam.Seed * 1.7f));
                 Color32 c = new Color(.62f, .76f, 1f, a); tint[v] = tint[v + 1] = tint[v + 2] = tint[v + 3] = c;
             }
             mesh.vertices = at; mesh.colors32 = tint;

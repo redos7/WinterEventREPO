@@ -69,7 +69,7 @@ namespace StarlightCabaret
                     if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", colour);
                     if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss); if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", gloss); if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0);
                     // (Enough of its own colour not to go black under the night sky, as the grounds' models have.)
-                    if (m.HasProperty("_EmissionColor")) { m.SetColor("_EmissionColor", colour * .09f); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+                    if (m.HasProperty("_EmissionColor")) { m.SetColor("_EmissionColor", colour * .09f * NightLevels.Glow); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
                     return m;
                 }
                 trims = new[]
