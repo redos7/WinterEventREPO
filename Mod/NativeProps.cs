@@ -458,8 +458,9 @@ namespace StarlightCabaret
             {
                 if(Index<0)return;var it=item;Pose(out var was,out var wasTurned);Index=-1;item=null;
                 if(!smooth||!it.Root)return;
+                // (On screen it stays where it was, what was left of the last correction included.)
                 owner.Remote(it,out var at,out var turned);
-                it.Offset=was-at;it.Twist=wasTurned*Quaternion.Inverse(turned);
+                it.Offset+=was-at;it.Twist=it.Twist*wasTurned*Quaternion.Inverse(turned);
             }
             static Vector3 Eye(){var grabber=PhysGrabber.instance;var view=grabber&&grabber.playerAvatar&&grabber.playerAvatar.localCamera?grabber.playerAvatar.localCamera.GetOverrideTransform():null;return view?view.position:Camera.main?Camera.main.transform.position:Vector3.zero;}
             static bool Standing(Item item)
