@@ -81,6 +81,12 @@ namespace StarlightCabaret
         }
         void LateUpdate()
         {
+            // What this frame sends goes out here, once, at the end of the frame's scripts: its input (out at the next frame's
+            // Service, it waited for this one to be drawn, 17-20 ms, and the world, and everybody's picture of this player, were
+            // that much later) together with whatever an Update sent (a splash, a throw), so the world never has an action
+            // without the input it is aimed by. (Out the moment it was made, the input could be 300 ms old to the world when an
+            // action came after a long frame, and the world refused it: no_aim.)
+            if(client!=null)while(client.LoadBalancingPeer.SendOutgoingCommands()){}
             // After the game's own tumble has had its frame: its body is not left to this machine's physics.
             if(!tumbleShown||!PlayerAvatar.instance)return;var tumble=Tumble(PlayerAvatar.instance);var body=tumble?tumble.GetComponent<Rigidbody>():null;if(!body)return;
             body.isKinematic=true;float follow=1-Mathf.Exp(-20*Time.unscaledDeltaTime);
@@ -151,7 +157,8 @@ namespace StarlightCabaret
         }
         void Update()
         {
-            client?.Service();
+            // Only what has come: what goes, goes at the end of the frame (LateUpdate).
+            if(client!=null)while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
             if(requested&&!active&&!choosing&&Time.unscaledTime>deadline){Fail("Native handshake timed out");return;}
             if(!Active)return;
             float quiet=Time.unscaledTime-received;
@@ -213,9 +220,6 @@ namespace StarlightCabaret
                 // While holding a prop the stock grabber decides where it is pulled and how it is turned; the server bounds both.
                 if(propsSupported&&NativeProps.Aim(inputSequence,out var pull,out var turn)){command["pull"]=new JArray(pull.x,pull.y,pull.z);command["turn"]=new JArray(turn.x,turn.y,turn.z,turn.w);}
                 Send(new JObject{{"op","input"},{"input",command}});if(jumpPackets>0)jumpPackets--;
-                // Out now: queued after this frame's Service it waited for the next frame's (17-20 ms), and the world, and
-                // everybody's picture of this player, were that much later.
-                client.LoadBalancingPeer.SendOutgoingCommands();
             }
             NativeExpressionSync.Tick();
             SayColours();
