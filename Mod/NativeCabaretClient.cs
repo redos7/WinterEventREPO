@@ -276,6 +276,11 @@ namespace StarlightCabaret
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         internal static Transform FindGuest(int actor)=>Active&&Instance.guests.TryGetValue(actor,out var guest)&&guest&&guest.Valid?guest.transform:null;
         internal static void ResetRolePrediction(){Instance?.prediction.Reset();}
+        /// Where this player looks as the inputs say it (the yaw and pitch the server aims a throw by) and how fast the
+        /// prediction has this player going: what PropThrow needs to send the thing in the hand off as the server will.
+        internal static float InputYaw=>Instance?Instance.inputYaw:0;
+        internal static float InputPitch=>Camera.main?Mathf.Clamp(Mathf.DeltaAngle(0,Camera.main.transform.eulerAngles.x),-90,90):0;
+        internal static Vector3 OwnVelocity=>Instance&&Instance.predictionSupported?Instance.prediction.Velocity:Vector3.zero;
         internal static JObject World=>Active?Instance.state:null;
         internal static void RoleAction(string action){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action}}}});}
         // The quest evening (see QuestRooms): static room descriptions arrive once as a room property.
