@@ -324,6 +324,8 @@ namespace StarlightCabaret
         internal static Vector3 OwnVelocity=>Instance&&Instance.predictionSupported?Instance.prediction.Velocity:Vector3.zero;
         internal static JObject World=>Active?Instance.state:null;
         internal static void RoleAction(string action){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action}}}});}
+        /// The DJ desk's «now playing» for the hall (2.19 servers; DjDeck asks only a server that shows it).
+        internal static void DjTrack(string title,int decks,int fader){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","dj_track"},{"title",title},{"decks",decks},{"fader",fader}}}});}
         // The quest evening (see QuestRooms): static room descriptions arrive once as a room property.
         JObject questDefs;string questSource;uint ownWarp;bool ownWarpKnown;
         internal static JObject QuestDefs{get{var self=Instance;if(!Active)return null;var source=self.client.CurrentRoom.CustomProperties["native_quest"] as string;if(source!=self.questSource){self.questSource=source;try{self.questDefs=string.IsNullOrEmpty(source)?null:JObject.Parse(source);}catch(Exception){self.questDefs=null;}}return self.questDefs;}}
