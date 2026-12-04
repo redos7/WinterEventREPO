@@ -211,6 +211,9 @@ namespace StarlightCabaret
                 // While holding a prop the stock grabber decides where it is pulled and how it is turned; the server bounds both.
                 if(propsSupported&&NativeProps.Aim(inputSequence,out var pull,out var turn)){command["pull"]=new JArray(pull.x,pull.y,pull.z);command["turn"]=new JArray(turn.x,turn.y,turn.z,turn.w);}
                 Send(new JObject{{"op","input"},{"input",command}});if(jumpPackets>0)jumpPackets--;
+                // Out now: queued after this frame's Service it waited for the next frame's (17-20 ms), and the world, and
+                // everybody's picture of this player, were that much later.
+                client.LoadBalancingPeer.SendOutgoingCommands();
             }
             NativeExpressionSync.Tick();
             SayColours();
