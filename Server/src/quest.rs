@@ -55,6 +55,16 @@ impl Difficulty {
             Difficulty::Hard => None,
         }
     }
+    /// What an all-hands prop weighs for each member of the team. One holder accelerates a prop by about
+    /// 28.8/mass, so 2.6 kg a member is liftable by the whole team and by nobody fewer. Easy: lighter in the
+    /// hands (still too much for one fewer, up to four); hard: barely off the floor.
+    fn each_carries(self) -> f32 {
+        match self {
+            Difficulty::Easy => 2.3,
+            Difficulty::Normal => 2.6,
+            Difficulty::Hard => 2.75,
+        }
+    }
     /// Points to every member of a team for a solved room.
     fn points(self) -> i32 {
         match self {
@@ -1081,16 +1091,8 @@ impl Room {
             PuzzleDef::Deliver { kind, all_hands, .. } => {
                 let carried: Vec<usize> = def.props.iter().copied().filter(|i| &map.props[*i].kind == kind).collect();
                 if *all_hands {
-                    // One holder accelerates a prop by about 28.8/mass, so 2.6 kg per
-                    // member is liftable by the whole team and by nobody fewer. Easy: lighter in
-                    // the hands (still too much for one fewer, up to four); hard: barely off the floor.
-                    let each = match level {
-                        Difficulty::Easy => 2.3,
-                        Difficulty::Normal => 2.6,
-                        Difficulty::Hard => 2.75,
-                    };
                     for i in &carried {
-                        self.physics.colliders[self.props[*i].collider].set_mass(each * members.len() as f32);
+                        self.physics.colliders[self.props[*i].collider].set_mass(level.each_carries() * members.len() as f32);
                     }
                 }
                 PuzzleState::Deliver { placed: 0, total: carried.len() }
@@ -1802,6 +1804,8 @@ impl Room {
             // Players sent back to their own spawn this tick, and room props put back.
             let mut back: Vec<i32> = Vec::new();
             let mut restore: Vec<usize> = Vec::new();
+            // All-hands props whose weight is to follow the team (prop, mass).
+            let mut reweigh: Vec<(usize, f32)> = Vec::new();
             // Draws a run asks for that wait until it is free to change: hard's second load of the
             // plates (plate count, the load just done), the cellar's marks moved about (how many).
             let mut new_load: Option<(usize, Vec<u8>)> = None;
@@ -1829,7 +1833,21 @@ impl Room {
                         next = Some(PuzzleState::Scale { target: *target, current: total, held: now });
                     }
                 }
-                (PuzzleDef::Deliver { zone, kind, .. }, PuzzleState::Deliver { placed, total }) => {
+                (PuzzleDef::Deliver { zone, kind, all_hands }, PuzzleState::Deliver { placed, total }) => {
+                    // The weight follows the members in the room: one sent home (still in the team) or dropped
+                    // takes their share along (set once at the start, the rest could never lift it again), and
+                    // it is set again after a restart.
+                    if *all_hands {
+                        let mass = run.level.each_carries() * here.len().max(1) as f32;
+                        let colliders = &self.physics.colliders;
+                        reweigh.extend(
+                            def.props
+                                .iter()
+                                .copied()
+                                .filter(|i| &map.props[*i].kind == kind && (colliders[self.props[*i].collider].mass() - mass).abs() > 0.01)
+                                .map(|i| (i, mass)),
+                        );
+                    }
                     let now = settled(kind, zone).len();
                     solved = now == *total;
                     if now != *placed {
@@ -2071,6 +2089,9 @@ impl Room {
                     }
                 }
                 _ => {}
+            }
+            for (i, mass) in reweigh {
+                self.physics.colliders[self.props[i].collider].set_mass(mass);
             }
             for i in restore {
                 for p in self.players.values_mut() {
