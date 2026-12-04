@@ -379,6 +379,9 @@ namespace StarlightCabaret
             var pos=pc.rb.position-Origin;
             if(pos.y < -4f || pos.y > 11f || !hall.WalkBounds.Contains(new Vector2(pos.x,pos.z)))
             {
+                // The quest wing stands far east of the estate, outside its walk bounds, and is reached only by the server's
+                // teleport: there the use key still throws what is in the hand (the range's snowballs could only be dropped).
+                if(QuestRooms.InWing(pc.rb.position)){if(PropThrow.Use(input,use.Value,out var wingHint))hint=wingHint;return;}
                 for(int i=0;i<4;i++)if(ReadGift(i)==-Actor)WriteGift(i,-Actor,0);
                 Recover();
                 return;
