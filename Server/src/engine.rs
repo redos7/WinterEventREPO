@@ -174,7 +174,7 @@ impl Engine {
             room.step();
         }
         self.steps += 1;
-        if self.steps % 60 == 0 && self.rooms.values().any(|r| r.len() > 0) {
+        if self.steps % crate::ticks(2.) == 0 && self.rooms.values().any(|r| r.len() > 0) {
             self.dirty = true;
         }
         if self.timings.len() == 1024 {
@@ -311,7 +311,7 @@ impl Engine {
                 Ok(r.snapshot())
             }
             Command::Ping => {
-                Ok(json!({"protocol":PROTOCOL,"engine":"rust_rapier","epoch":self.epoch}))
+                Ok(json!({"protocol":PROTOCOL,"engine":crate::physics::ENGINE,"tick_hz":crate::TICK_HZ,"epoch":self.epoch}))
             }
             Command::Status => {
                 let mut samples = self.timings.clone();
@@ -324,7 +324,7 @@ impl Engine {
                     }
                 };
                 Ok(
-                    json!({"engine":"rust_rapier","unity":false,"epoch":self.epoch,"protocol":PROTOCOL,"physics_colliders":self.map.colliders.len(),"rooms":self.rooms.values().map(Room::snapshot).collect::<Vec<_>>(),"tick_samples":samples.len(),"step_p95_us":percentile(95),"step_p99_us":percentile(99),"step_max_us":samples.last().copied().unwrap_or(0)}),
+                    json!({"engine":crate::physics::ENGINE,"tick_hz":crate::TICK_HZ,"physics_errors":crate::physics::errors(),"unity":false,"epoch":self.epoch,"protocol":PROTOCOL,"physics_colliders":self.map.colliders.len(),"rooms":self.rooms.values().map(Room::snapshot).collect::<Vec<_>>(),"tick_samples":samples.len(),"step_p95_us":percentile(95),"step_p99_us":percentile(99),"step_max_us":samples.last().copied().unwrap_or(0)}),
                 )
             }
         }

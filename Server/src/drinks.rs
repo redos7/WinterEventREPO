@@ -202,7 +202,7 @@ impl Room {
             return Err("drink_empty".into());
         }
         let p = &self.players[&actor];
-        let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= 9) else {
+        let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH) else {
             return Err("no_aim".into());
         };
         let way = aim(input.yaw, input.pitch);
@@ -350,7 +350,7 @@ mod drinks_regression {
         for actor in 1..=guests {
             r.join(actor, format!("guest {actor}")).unwrap();
         }
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         (r, first)
@@ -367,7 +367,7 @@ mod drinks_regression {
         look(r, actor, *seq, at);
         r.step();
         r.action(actor, Action::PropGrab { prop, point: None }).unwrap_or_else(|e| panic!("taking the cup: {e}"));
-        for _ in 0..30 {
+        for _ in 0..crate::ticks(1.) {
             *seq += 1;
             look(r, actor, *seq, at + Vector::Y * 0.5);
             r.step();
@@ -385,7 +385,7 @@ mod drinks_regression {
         for actor in 1..=guests {
             r.join(actor, format!("guest {actor}")).unwrap();
         }
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         r
@@ -403,7 +403,7 @@ mod drinks_regression {
         assert_eq!(r.snapshot()["players"][0]["tokens"], 3);
         assert_eq!(r.action(1, Action::DrinkBuy { kind: 6 }).unwrap_err(), "invalid_drink");
         r.action(1, Action::DrinkBuy { kind: 3 }).unwrap();
-        for _ in 0..45 {
+        for _ in 0..crate::ticks(1.5) {
             r.step();
         }
         let cup = r.drinks[tables + 3].prop;
@@ -426,7 +426,7 @@ mod drinks_regression {
         r.action(2, Action::DrinkBuy { kind: 1 }).unwrap();
         r.action(2, Action::DrinkBuy { kind: 2 }).unwrap();
         assert_eq!(r.action(2, Action::DrinkBuy { kind: 4 }).unwrap_err(), "no_tokens");
-        for _ in 0..45 {
+        for _ in 0..crate::ticks(1.5) {
             r.step();
         }
         let stood: Vec<Vector> = (0..3).map(|k| r.physics.bodies[r.props[r.drinks[tables + k].prop].body].translation()).collect();
@@ -453,7 +453,7 @@ mod drinks_regression {
         r.action(1, Action::Sit { seat }).unwrap();
         assert_eq!(r.action(2, Action::Sit { seat }).unwrap_err(), "seat_occupied");
         r.action(2, Action::Sit { seat: seat + 1 }).unwrap();
-        for _ in 0..30 {
+        for _ in 0..crate::ticks(1.) {
             r.step();
         }
         let s = r.snapshot();
@@ -463,7 +463,7 @@ mod drinks_regression {
         // Both get up onto the ground: from neither place does one find oneself standing on the bench.
         for actor in [1, 2] {
             r.action(actor, Action::Stand).unwrap();
-            for _ in 0..60 {
+            for _ in 0..crate::ticks(2.) {
                 r.step();
             }
             let p = &r.players[&actor];
@@ -477,7 +477,7 @@ mod drinks_regression {
             r.action(1, Action::Sit { seat }).unwrap_or_else(|e| panic!("seat {seat}: {e}"));
             r.step();
             r.action(1, Action::Stand).unwrap_or_else(|e| panic!("standing up from seat {seat}: {e}"));
-            for _ in 0..60 {
+            for _ in 0..crate::ticks(2.) {
                 r.step();
             }
             let stood = r.physics.bodies[r.players[&1].body].translation();
@@ -494,14 +494,14 @@ mod drinks_regression {
         let glide = |at: [f32; 2]| {
             let mut r = outdoors(1, [at[0] as f64, at[1] as f64]);
             let mut seq = 0;
-            for _ in 0..45 {
+            for _ in 0..crate::ticks(1.5) {
                 seq += 1;
                 r.input(1, Input { seq, direction: [1., 0.], yaw: 90., ..Default::default() }).unwrap();
                 r.step();
             }
             let let_go = r.physics.bodies[r.players[&1].body].translation();
             let pace = r.physics.bodies[r.players[&1].body].linvel().x;
-            for _ in 0..150 {
+            for _ in 0..crate::ticks(5.) {
                 seq += 1;
                 r.input(1, Input { seq, yaw: 90., ..Default::default() }).unwrap();
                 r.step();
@@ -545,11 +545,11 @@ mod drinks_regression {
         assert_eq!(r.action(2, Action::DrinkSip { drink: 0 }).unwrap_err(), "not_holding_drink");
         r.action(1, Action::DrinkSip { drink: 0 }).unwrap();
         assert_eq!(r.action(1, Action::DrinkSip { drink: 0 }).unwrap_err(), "drink_cooldown");
-        r.tick += 60;
+        r.tick += crate::ticks(2.);
         r.action(1, Action::DrinkSip { drink: 0 }).unwrap();
-        r.tick += 60;
+        r.tick += crate::ticks(2.);
         r.action(1, Action::DrinkSip { drink: 0 }).unwrap();
-        r.tick += 60;
+        r.tick += crate::ticks(2.);
         assert_eq!(r.action(1, Action::DrinkSip { drink: 0 }).unwrap_err(), "drink_empty");
         assert_eq!(r.snapshot()["drinks"][0]["sips"], 0);
         assert_eq!(r.snapshot()["drinks"][0]["serial"], 3);
@@ -588,7 +588,7 @@ mod drinks_regression {
             b.set_position(Pose::from_translation(Vector::new(me.x - 1.0, ground + 0.15, me.z - 0.5 + k as f32 * 0.5)), true);
             b.set_linvel(Vector::ZERO, true);
         }
-        for _ in 0..30 {
+        for _ in 0..crate::ticks(1.) {
             r.step();
         }
         let mut seq = 0;
@@ -606,7 +606,7 @@ mod drinks_regression {
         }
         r.action(1, Action::PropThrow { strength: 0.5 }).unwrap();
         assert_eq!(r.snapshot()["drinks"][0]["sips"], 3, "in the air it is full still");
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
             if r.drinks[0].spilt > 0 {
                 break;
@@ -627,7 +627,7 @@ mod drinks_regression {
         let cup = r.physics.bodies[r.props[r.drinks[1].prop].body].translation();
         aim_at(&mut r, &mut seq, cup);
         r.action(1, Action::PropGrab { prop: r.drinks[1].prop, point: None }).expect("caught");
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             seq += 1;
             look(&mut r, 1, seq, me + Vector::new(-1.5, 0.6, 0.));
             r.step();
@@ -645,7 +645,7 @@ mod drinks_regression {
             aim_at(&mut r, &mut seq, two);
         }
         r.action(1, Action::PropThrow { strength: 1. }).unwrap();
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         assert_eq!(r.drinks[2].spilt, 0, "nothing in it, nothing splashes");
@@ -666,14 +666,14 @@ mod drinks_regression {
         };
         // Bought, taken, held over the counter and tossed at it; guest 2 buys that kind the tick after.
         r.action(1, Action::DrinkBuy { kind: 3 }).unwrap();
-        for _ in 0..45 {
+        for _ in 0..crate::ticks(1.5) {
             r.step();
         }
         let (drink, mut seq) = (tables + 3, 0);
         let cup = r.drinks[drink].prop;
         take(&mut r, 1, &mut seq, cup);
         let counter = r.map.point(stall.counter);
-        for _ in 0..20 {
+        for _ in 0..crate::ticks(20. / 30.) {
             seq += 1;
             look(&mut r, 1, seq, counter);
             r.step();
@@ -684,7 +684,7 @@ mod drinks_regression {
         r.action(2, Action::DrinkBuy { kind: 3 }).unwrap();
         let off = gone(&r, &f, cup);
         assert!(off < 1., "set up: fetched {off:.2} m from where it was going (it must be close enough to be taken for a landing)");
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let d = &r.drinks[drink];
@@ -701,7 +701,7 @@ mod drinks_regression {
         r.props_reset();
         let off = gone(&r, &f, cup);
         assert!(off < 1., "set up: put back {off:.2} m from where it was going");
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let d = &r.drinks[0];
@@ -795,7 +795,7 @@ mod drinks_regression {
         let body = r.props[first].body;
         let at = r.physics.bodies[body].translation();
         r.physics.bodies[body].set_position(Pose::from_parts(at + Vector::Y * 0.1, Rotation::from_rotation_z(1.6)), true);
-        for _ in 0..30 {
+        for _ in 0..crate::ticks(1.) {
             r.step();
         }
         let s = r.snapshot();

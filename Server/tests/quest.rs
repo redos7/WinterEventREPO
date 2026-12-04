@@ -39,8 +39,9 @@ impl Game {
         g.wait(60);
         g
     }
-    fn wait(&mut self, ticks: u32) {
-        for _ in 0..ticks {
+    /// `thirtieths`: how long, in thirtieths of a second (the 2.18 world's ticks, which these tests were written in).
+    fn wait(&mut self, thirtieths: u32) {
+        for _ in 0..red_native_world::ticks(thirtieths as f64 / 30.) {
             self.r.step();
         }
     }
@@ -81,7 +82,7 @@ impl Game {
         self.walk_near(actor, x, z, 0.15, pull)
     }
     fn walk_near(&mut self, actor: i32, x: f32, z: f32, near: f32, pull: impl Fn([f32; 3]) -> Option<[f32; 3]>) -> bool {
-        for _ in 0..900 {
+        for _ in 0..red_native_world::ticks(30.) {
             let at = self.at(actor);
             let (dx, dz) = (x - at[0], z - at[2]);
             let far = (dx * dx + dz * dz).sqrt();
@@ -95,7 +96,7 @@ impl Game {
     }
     /// Walk toward a point until the room has counted a mistake (a fall or a wrong tile).
     fn walk_into_trouble(&mut self, actor: i32, x: f32, z: f32, room: &str) -> bool {
-        for _ in 0..600 {
+        for _ in 0..red_native_world::ticks(20.) {
             if self.room(room)["mistakes"].as_u64().unwrap_or(0) > 0 {
                 return true;
             }
@@ -106,8 +107,8 @@ impl Game {
         }
         false
     }
-    fn stand(&mut self, actor: i32, ticks: u32) {
-        for _ in 0..ticks {
+    fn stand(&mut self, actor: i32, thirtieths: u32) {
+        for _ in 0..red_native_world::ticks(thirtieths as f64 / 30.) {
             self.drive(actor, Input::default());
         }
     }

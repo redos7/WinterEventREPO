@@ -44,6 +44,10 @@ pub struct Drive {
     pub ice: bool,
 }
 impl Motor {
+    /// Nothing asked of the legs (the stock VelocityIdle): the body is let alone and its Idle material holds it.
+    pub fn idle(&self) -> bool {
+        self.state[8] > 0.
+    }
     pub fn sliding(&self) -> bool {
         self.state[13] > 0.
     }
