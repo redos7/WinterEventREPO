@@ -407,6 +407,20 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
 - **Snowballs on snow** (`snow.rs`): snow is soft ground. A small snowball coming down on it bursts only
   above 9 m/s when it loses a quarter of its pace in a tick (on anything hard, as before, above 5.5 m/s
   when it stops dead): a toss lies whole, a hard throw bursts even skimming along.
+- **Snow breaks like the game's fragile things** (`snow.rs`): a loose lump of any size that nobody holds breaks
+  when a blow takes much of its pace off it at once, as the stock impact detector breaks a thing on the speed
+  one physics step takes off it (`62.5/fragility` m/s for the heavy break that shatters a Weak or Weak+
+  valuable; the mass drops out of its sum). For packed snow (`snow_break_pace`): against anything hard from
+  `5.5 sqrt(0.17/r)` m/s (5.5 for a snowball as before, 3.8 for a lump of 0.36 m) when the blow takes 45% of
+  its pace or it keeps under three quarters of it; coming down on snow (the ground's or another lump's) from
+  `9 sqrt(0.17/r)` m/s losing a quarter. Only what flies breaks: a lump held, or lying, rolling or sliding on
+  something (a ray down, not falling faster than 1 m/s) slower than `SNOW_ROLL` (6 m/s) does not. A heavy
+  lump flying into somebody faster than it breaks knocks them down and breaks over them (`hit`). A broken lump
+  goes back to stock; the estate's snowmen are stood up of stock lumps as before, so they come back of fresh
+  snow. Clients are told in `snow.puffs`, the last few (eight, three seconds) of every puff and break:
+  `{"n": serial, "at": [x, y, z], "size": r, "kind": 0 a puff | 1-3 a break light, medium, heavy, "v": [..], "hit": [actor]}`;
+  `serial`, `puff` and `hit` stay as 2.17 clients read them (the last one). `RED_SNOW_TRACE=1` logs every blow
+  that takes a fifth of a lump's pace.
 - **The operator's follow** (`world.rs`, `stage_roles.rs`, `quest.rs`; QUEST.md): a follow keeps station
   on walking, riding and the step back to one's own spot in the room one plays. When the server puts the
   followed player anywhere else (their `warp` count changed, or another region: a room starting or

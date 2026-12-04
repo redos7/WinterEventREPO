@@ -625,6 +625,15 @@ eleven at full strength. A thing just thrown is not to be grabbed again for a mo
 a sip, as before; held, the cup is thrown and splashes where it comes down, over whoever stands by. A
 snowball thrown hard bursts on the snow even skimming along it; tossed, it lies whole.
 
+**Snow breaks like the game's fragile things.** A lump of snow of any size, not just a snowball, thrown
+hard at a wall, at somebody or at the ground, or dropped onto stone, ice or a floor, breaks the way a vase
+does in the game: its bits hang a moment where it struck and fly apart, with the game's own crunch of ice
+and a puff of snow. The bigger the lump, the less it takes: a snowball must be thrown, a lump as big as one
+can carry breaks thrown at a wall or dropped from the height of the hand. Snow underneath is softer: there
+only a hard throw or a drop from over one's head breaks it. Rolled, pushed, carried or set down, a lump
+never breaks. A big lump that knocks somebody over breaks over them. The estate's snowmen stand again of
+fresh snow when their lumps are gone.
+
 **Drinks are liquids.** The drink in every cup is a liquid now, not a painted lid: its surface stays
 level however the cup is held, sloshes when the cup is moved, swung or set down hard and settles again,
 and drops with every sip until only the dregs are left. The garnish floats on it, hot drinks steam and
@@ -654,8 +663,8 @@ game took the seat it was given for one it had to claim, asked to get off again 
 train ran, and a rider let off could not work the lock. Leaving the estate no longer writes errors
 about the token stack into the log.
 
-The Event Server of 2.18 is needed for throwing, a thrown cup's splash and the operator staying put;
-on a 2.17 one the key does what it did there.
+The Event Server of 2.18 is needed for throwing, a thrown cup's splash, lumps of snow that break and the
+operator staying put; on a 2.17 one the key does what it did there.
 
 
 The Moon's surface is NASA's Lunar Reconnaissance Orbiter colour map (Scientific Visualization
