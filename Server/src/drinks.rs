@@ -186,6 +186,8 @@ impl Room {
         body.set_angvel(Vector::ZERO, true);
         let d = &mut self.drinks[drink];
         d.sips = CUP_SIPS;
+        // (One fetched out of the air is on the counter now, not coming down: its stop is no landing to spill it.)
+        d.flight = None;
         d.idle = 0;
         d.tipped = 0;
         d.bought = actor;
@@ -324,6 +326,7 @@ impl Room {
         }
         let d = &mut self.drinks[drink];
         d.sips = CUP_SIPS;
+        d.flight = None;
         d.idle = 0;
         d.tipped = 0;
         self.revision += 1;
@@ -648,6 +651,61 @@ mod drinks_regression {
         assert_eq!(r.drinks[2].spilt, 0, "nothing in it, nothing splashes");
         // The old splash out of a held cup is still taken from clients that send it.
         assert_eq!(r.action(1, Action::DrinkSplash { drink: 2 }).unwrap_err(), "not_holding_drink");
+    }
+    #[test]
+    fn a_cup_fetched_out_of_the_air_is_not_spilt_by_it() {
+        // A full cup in the air that the server sets down somewhere close to where it was going (bought again over
+        // the counter it was tossed at; put back on its table by the host's reset as it came down by it) has not come
+        // down: it stays full. (The stop used to be taken for the landing and the drink splashed out.)
+        let stall = Map::read(include_bytes!("../data/cabaret.json")).unwrap().stall.clone().expect("the map has a stall");
+        let mut r = outdoors(2, [stall.counter[0] as f64, stall.counter[2] as f64]);
+        let tables = r.map.drinks.len();
+        let gone = |r: &Room, f: &Flight, prop: usize| {
+            let now = r.physics.bodies[r.props[prop].body].translation();
+            now.distance(f.at + (f.pace + r.physics.gravity / TICK_HZ as f32) / TICK_HZ as f32)
+        };
+        // Bought, taken, held over the counter and tossed at it; guest 2 buys that kind the tick after.
+        r.action(1, Action::DrinkBuy { kind: 3 }).unwrap();
+        for _ in 0..45 {
+            r.step();
+        }
+        let (drink, mut seq) = (tables + 3, 0);
+        let cup = r.drinks[drink].prop;
+        take(&mut r, 1, &mut seq, cup);
+        let counter = r.map.point(stall.counter);
+        for _ in 0..20 {
+            seq += 1;
+            look(&mut r, 1, seq, counter);
+            r.step();
+        }
+        r.action(1, Action::PropThrow { strength: 0. }).unwrap();
+        r.step();
+        let f = r.drinks[drink].flight.clone().expect("tossed full, it is in the air");
+        r.action(2, Action::DrinkBuy { kind: 3 }).unwrap();
+        let off = gone(&r, &f, cup);
+        assert!(off < 1., "set up: fetched {off:.2} m from where it was going (it must be close enough to be taken for a landing)");
+        for _ in 0..60 {
+            r.step();
+        }
+        let d = &r.drinks[drink];
+        assert!(d.sips == CUP_SIPS && d.spilt == 0, "bought out of the air: {} sips, spilt {}", d.sips, d.spilt);
+        // A table's cup coming down by its own place when the host puts the props back.
+        let cup = r.drinks[0].prop;
+        let home = r.props[cup].home.translation;
+        let at = home + Vector::new(0.3, 0.4, 0.);
+        let b = r.props[cup].body;
+        r.physics.bodies[b].set_position(Pose::from_translation(at), true);
+        r.physics.bodies[b].set_linvel(Vector::new(-2., -1., 0.), true);
+        let f = Flight { thrower: 1, ticks: 1, at, pace: Vector::new(-2., -1., 0.) };
+        r.drinks[0].flight = Some(f.clone());
+        r.props_reset();
+        let off = gone(&r, &f, cup);
+        assert!(off < 1., "set up: put back {off:.2} m from where it was going");
+        for _ in 0..60 {
+            r.step();
+        }
+        let d = &r.drinks[0];
+        assert!(d.sips == CUP_SIPS && d.spilt == 0, "put back out of the air: {} sips, spilt {}", d.sips, d.spilt);
     }
     #[test]
     fn a_cup_is_carried_by_its_rim_without_flying_off() {
