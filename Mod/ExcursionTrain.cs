@@ -8,7 +8,7 @@ namespace StarlightCabaret
 {
     internal sealed class ExcursionTrain
     {
-        const string Prefix="StarlightCabaret.loop.", Command=Prefix+"direction", Snapshot=Prefix+"motion";
+        const string Prefix="StarlightCabaret.loop.", Command=Prefix+"direction", Snapshot=Prefix+"motion", DueKey=Prefix+"departure";
         const int TourViaFrost=-2;
         const float DwellSeconds=4;
         float dwellSince=-1;
@@ -163,8 +163,28 @@ namespace StarlightCabaret
             if(room==null){soloDirection=1;sentContinuation=true;}
             else sentContinuation=Change(room,Command,TourViaFrost,1);
         }
+        // The train's own timetable (2.18.3, kept by the Event Server): standing idle it sets off by itself on the Frost
+        // Line round. Half a minute before, the station bell rings at the engine and whoever is about the train (or in
+        // it) is told; one who comes in later is told the seconds that are left. Riders see the count in their hint.
+        int announced;float departureLeft=-1;
+        internal const float NoticeSeconds=30,NoticeRange=60;
+        void Timetable()
+        {
+            var room=Current;int due=NativeCabaretClient.Active&&room!=null?room.CustomProperties[DueKey] as int? ?? 0:0;
+            if(due==0){departureLeft=-1;return;}
+            float left=unchecked(due-CabaretNetwork.Timestamp)*.001f;departureLeft=left;
+            if(left>NoticeSeconds+.5f||left<=.5f||announced==due)return;
+            announced=due;var sounds=body.GetComponent<TrainSounds>();if(sounds)sounds.RingDeparture();
+            var pc=PlayerController.instance;var wing=StageRoles.Mine?["wing"];bool inWing=wing!=null&&wing.Type==Newtonsoft.Json.Linq.JTokenType.Integer;
+            // Told: a rider, or one about the train outside the hall (in the hall a show may be on: the bell is heard there, no text).
+            bool near=pc&&!inWing&&(OccupiedBy(CabaretNetwork.Actor)||(StagePA.Inside(pc.transform.position-CabaretPlugin.Origin)<.5f&&Vector3.Distance(pc.transform.position,body.position)<NoticeRange));
+            int seconds=Mathf.Clamp(Mathf.RoundToInt(left),1,(int)NoticeSeconds);
+            if(near)SemiFunc.UIFocusText("Поезд отправляется через "+seconds+" с",Color.white,new Color(1f,.85f,.45f),4f);
+            Debug.Log("[Starlight Cabaret] train: sets off by itself in "+seconds+" s; bell rung"+(near?", notice shown":", too far for the notice"));
+        }
         public void FixedStep()
         {
+            Timetable();
             var room=Current;
             bool authority=!NativeCabaretClient.Active && (room==null || PhotonNetwork.IsMasterClient);
             int[] packet=room?.CustomProperties[Snapshot] as int[];
@@ -333,6 +353,7 @@ namespace StarlightCabaret
                     {pendingThrottle=false;if(!dismount)DepartFor(departure);}
                 }
                 if(Time.unscaledTime<showOrderUntil)hint=order+"   •   "+hint;
+                else if(!moving&&departureLeft>0&&departureLeft<=NoticeSeconds+.5f)hint="Отправление через "+Mathf.CeilToInt(departureLeft)+" с   •   "+hint;
                 if(dismount)
                 {
                     pendingThrottle=false;Request(0);

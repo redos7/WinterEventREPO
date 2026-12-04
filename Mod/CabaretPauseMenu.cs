@@ -168,16 +168,54 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(PlayerCosmetics), "SetupCosmeticsLogic"), HarmonyPostfix]
         static void RestorePreview(PlayerCosmetics __instance, bool __state) => __instance.previewCosmetics = __state;
 
+        // The player's own colours on the player's own rigs (2.18.3). Up to 2.17 nobody else saw the colours chosen in the
+        // game, so in the event every rig was held at the palette's first colour. Since 2.18 the Event Server keeps
+        // them and the others draw this player in them; the rigs of the player's own (the avatar, the Esc menu's picture
+        // of it, the portrait an expression shows) were still held at the first colour, and the player saw a colour
+        // nobody else did. Where the server keeps colours those rigs wear the chosen ones, as in the stock game.
+        internal static bool OwnColours => NativeCabaretClient.Implements("colors");
+
         [HarmonyPatch(typeof(PlayerCosmetics), "SetupColorsLogic"), HarmonyPrefix]
         static void UseBasePalette(ref int[] _colors)
         {
-            if (Active) _colors = new int[_colors.Length];
+            if (Active && !OwnColours) _colors = new int[_colors.Length];
         }
 
         [HarmonyPatch(typeof(PlayerCosmetics), "SetupColorsAllLogic"), HarmonyPrefix]
         static void UseBaseColor(ref int _updatedColor)
         {
-            if (Active) _updatedColor = 0;
+            if (Active && !OwnColours) _updatedColor = 0;
+        }
+
+        static readonly AccessTools.FieldRef<PlayerCosmetics, int[]> RigColours = AccessTools.FieldRefAccess<PlayerCosmetics, int[]>("colorsEquipped");
+        static readonly AccessTools.FieldRef<MetaManager, int[]> ChosenColours = AccessTools.FieldRefAccess<MetaManager, int[]>("colorsEquipped");
+        static readonly Action<PlayerCosmetics, int[]> PaintRig = AccessTools.MethodDelegate<Action<PlayerCosmetics, int[]>>(AccessTools.Method(typeof(PlayerCosmetics), "SetupColorsLogic"));
+        static float nextPaint; static string painted;
+        /// Keeps the player's own rigs in the colours they should wear: whenever the choice changes, the server's word on
+        /// colours arrives after a rig was first painted, or a rig is made later. A rig the game has not painted yet
+        /// (its first setup is still to come) is left to the game, which paints it through the patches above.
+        internal static void KeepOwnColours()
+        {
+            if (!Active || Time.unscaledTime < nextPaint) return;
+            nextPaint = Time.unscaledTime + .25f;
+            var meta = MetaManager.instance; if (!meta || meta.colors == null || meta.colors.Count == 0) return;
+            bool own = OwnColours; var chosen = own ? ChosenColours(meta) : null; if (own && chosen == null) return;
+            int Want(int part) => !own || part >= chosen.Length || chosen[part] < 0 || chosen[part] >= meta.colors.Count ? 0 : chosen[part];
+            var rigs = new List<PlayerCosmetics>();
+            if (PlayerAvatar.instance && PlayerAvatar.instance.playerCosmetics) rigs.Add(PlayerAvatar.instance.playerCosmetics);
+            foreach (var menu in UnityEngine.Object.FindObjectsByType<PlayerAvatarMenu>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (menu && !menu.worldAvatar && !menu.iconMakerAvatar && menu.GetComponentInChildren<PlayerCosmetics>(true) is PlayerCosmetics rig && rig) rigs.Add(rig);
+            string said = null;
+            foreach (var rig in rigs)
+            {
+                var has = RigColours(rig); if (has == null || has.Length == 0 || has.All(c => c < 0)) continue;
+                bool same = true; for (int i = 0; i < has.Length && same; i++) same = has[i] == Want(i);
+                if (same) continue;
+                var want = new int[has.Length]; for (int i = 0; i < want.Length; i++) want[i] = Want(i);
+                try { PaintRig(rig, want); said = string.Join(",", want); }
+                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] own colours could not be put on «" + rig.name + "»: " + e.GetType().Name); }
+            }
+            if (said != null && said != painted) { painted = said; Debug.Log("[Starlight Cabaret] own rigs wear " + (own ? "the chosen colours " : "the event's base colour ") + said); }
         }
     }
 

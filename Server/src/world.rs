@@ -626,6 +626,8 @@ pub struct Room {
     coach_body: RigidBodyHandle,
     // The trailing carriages (see activities::TRAIN_CARS).
     car_bodies: Vec<RigidBodyHandle>,
+    /// The train's timetable: ticks of standing before it sets off by itself (0: never).
+    pub train_every: u64,
 }
 impl Room {
     pub fn new(room: String, map: Arc<Map>, epoch: u64) -> Result<Self> {
@@ -734,6 +736,7 @@ impl Room {
             dj_track_at: None,
             stamp: 0,
             activities: Activities::default(),
+            train_every: crate::activities::timetable_every(),
             gate_body,
             engine_body,
             coach_body,
@@ -1064,6 +1067,7 @@ impl Room {
                     position - Vector::from_array(self.map.origin),
                     berth,
                 )?;
+                self.activities.boarded_at = self.tick;
                 let p = self.players.get_mut(&actor).unwrap();
                 p.grab = None;
                 self.physics.bodies[p.body]
@@ -1083,6 +1087,49 @@ impl Room {
         self.activities.post[3] = self.stamp as i32;
         self.revision += 1;
         Ok(())
+    }
+    /// The train's own departures (activities::timetable): none is due while the night run has the
+    /// train or a waiting team sits in it; a due one waits for somebody getting in.
+    fn train_timetable(&mut self) {
+        let held = self.quest_voyage() || self.quest_team_aboard();
+        let due = self.activities.depart_at;
+        let boarding = due != 0 && self.tick >= due && self.boarding();
+        if !self.activities.timetable(&self.map, self.tick, self.train_every, held, boarding) {
+            return;
+        }
+        self.revision += 1;
+        let now = self.activities.depart_at;
+        if due == 0 && now != 0 {
+            eprintln!("train: sets off by itself in {} s (tick {})", (now - self.tick) / TICK_HZ as u64, self.tick);
+        } else if due != 0 && now == 0 && self.tick >= due && self.activities.direction == -2 {
+            eprintln!("train: sets off by the timetable on the Frost Line round (tick {}, {} s late for boarding)", self.tick, (self.tick - due) / TICK_HZ as u64);
+        }
+    }
+    /// Somebody is getting into the train: a place taken a moment ago and still settling, or somebody
+    /// without a place standing in a carriage.
+    fn boarding(&self) -> bool {
+        let a = &self.activities;
+        if a.boarded_at != 0 && self.tick.saturating_sub(a.boarded_at) < crate::activities::BOARDING_SETTLE {
+            return true;
+        }
+        let track = Track::new(&self.map);
+        let origin = Vector::from_array(self.map.origin);
+        let cars: Vec<_> = (0..crate::activities::TRAIN_CARS)
+            .map(|car| {
+                let s = Activities::car_at(a.progress, car);
+                (track.at(s) + origin, track.frame(s))
+            })
+            .collect();
+        self.players.iter().any(|(actor, p)| {
+            if p.wing.is_some() || p.role.flying || p.seat.is_some() || a.berths.contains(actor) {
+                return false;
+            }
+            let at = self.physics.bodies[p.body].translation();
+            cars.iter().any(|(centre, frame)| {
+                let local = frame.inverse() * (at - *centre);
+                local.x.abs() < 1.0 && local.z.abs() < 2.4 && (-0.2..2.6).contains(&local.y)
+            })
+        })
     }
     /// Somewhere free to stand near `position`, with the feet no higher than `below`: one gets up from a seat
     /// onto the floor, not onto the bench one sat on, the next chair or a table.
@@ -1136,6 +1183,7 @@ impl Room {
         }
         self.tick += 1;
         self.activities.step(&self.map, self.tick);
+        self.train_timetable();
         let age = if self.activities.rail[5] == 0 {
             0.
         } else {
@@ -2408,5 +2456,175 @@ mod grounds_survey {
         }
         println!("{} places where a walker steps off the ground", edges.len());
         assert!(edges.is_empty(), "{} places inside the walkable bounds have no ground, the first at cell {:?}", edges.len(), edges.first());
+    }
+}
+
+#[cfg(test)]
+mod train_timetable {
+    use super::*;
+    use crate::activities::{BOARDING_SETTLE, BOARDING_WAIT, NOTICE_TICKS};
+    fn room(every_s: u64, guests: i32) -> Room {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("timetable".into(), map, 1).unwrap();
+        r.open = true;
+        r.train_every = every_s * TICK_HZ as u64;
+        for actor in 1..=guests {
+            r.join(actor, format!("guest{actor}")).unwrap();
+        }
+        for _ in 0..45 {
+            r.step();
+        }
+        r
+    }
+    fn announced(r: &Room) -> i64 {
+        r.activities.properties(r.tick)["StarlightCabaret.loop.departure"].as_i64().unwrap()
+    }
+    fn put(r: &mut Room, actor: i32, at: Vector) {
+        let body = r.players[&actor].body;
+        r.physics.bodies[body].set_translation(at, true);
+        r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+    }
+    fn by_carriage(r: &Room, car: usize) -> Vector {
+        let track = Track::new(&r.map);
+        let s = Activities::car_at(r.activities.progress, car);
+        track.at(s) + Vector::from_array(r.map.origin) + track.frame(s) * Vector::new(-2.6, 1.2, 0.)
+    }
+    fn home(r: &Room) -> bool {
+        r.activities.speed == 0. && r.activities.idle(&r.map) && Track::new(&r.map).delta(r.activities.progress, 0.).abs() < 0.06
+    }
+    #[test]
+    fn the_train_sets_off_by_itself_makes_a_whole_lap_with_its_riders_and_comes_home() {
+        let mut r = room(40, 1);
+        assert!(home(&r), "the train stands at the cabaret's platform");
+        let due = r.activities.depart_at;
+        assert_eq!(due, 1 + 40 * TICK_HZ as u64, "standing idle from the first tick, it is due {} s on", 40);
+        assert_eq!(announced(&r), Activities::clock(due) as i64, "the clients are told when");
+        let at = by_carriage(&r, 0);
+        put(&mut r, 1, at);
+        r.step();
+        r.action(1, Action::Board { berth: 0 }).unwrap();
+        let mut left_at = 0;
+        while r.tick < due + 60 {
+            r.step();
+            if r.activities.direction == -2 && left_at == 0 {
+                left_at = r.tick;
+            }
+        }
+        assert_eq!(left_at, due, "it sets off on the tick it is due, not before");
+        assert_eq!(announced(&r), 0, "nothing more is due while it runs");
+        let map = r.map.clone();
+        let track = Track::new(&map);
+        // Counted from the platform: it has run for two seconds already.
+        let (mut travelled, mut stopped_at_halt, mut last) = (track.ahead(0., r.activities.progress), false, r.activities.progress);
+        let mut furthest_from_berth = 0f32;
+        for _ in 0..200 * TICK_HZ {
+            r.step();
+            travelled += track.ahead(last, r.activities.progress).min(1.);
+            last = r.activities.progress;
+            stopped_at_halt |= r.activities.speed == 0. && track.delta(last, track.south).abs() < 0.06;
+            assert!(r.activities.berths[0] == 1, "the rider rides the whole way");
+            let (seat, _) = r.activities.rider(&r.map, 0);
+            let at = r.physics.bodies[r.players[&1].body].translation() - Vector::from_array(r.map.origin);
+            furthest_from_berth = furthest_from_berth.max((at - seat).length());
+            if home(&r) && r.activities.direction == 1 {
+                break;
+            }
+        }
+        assert!(home(&r), "back at the cabaret's platform after {travelled:.1} m");
+        assert!(stopped_at_halt, "it stops at the Frost Halt on the way");
+        assert!((travelled - track.length).abs() < 1., "a whole lap: {travelled:.1} of {:.1} m", track.length);
+        assert!(furthest_from_berth < 0.5, "the rider stays in the berth: {furthest_from_berth:.2} m");
+        r.step();
+        let next = r.activities.depart_at;
+        assert!(next + 5 >= r.tick + 40 * TICK_HZ as u64 && next <= r.tick + 40 * TICK_HZ as u64, "home again, the next one is due a period on: {next} at tick {}", r.tick);
+        eprintln!("timetable lap: {travelled:.1} m in {} s", (r.tick - due) / TICK_HZ as u64);
+    }
+    #[test]
+    fn nothing_is_due_while_the_night_run_has_the_train_or_a_waiting_team_sits_in_it() {
+        let mut r = room(1, 2);
+        r.join(9, "host".into()).unwrap();
+        r.set_role(9, StageRole::Host).unwrap();
+        for actor in 1..=2 {
+            r.quest_command(9, QuestCommand::Assign { actor, team: 1 }).unwrap();
+        }
+        r.quest_command(9, QuestCommand::Send { team: 1, place: "train".into() }).unwrap();
+        for _ in 0..(NOTICE_TICKS + 300) {
+            r.step();
+            assert_eq!((r.activities.depart_at, r.activities.direction), (0, 0), "a waiting team in the train: nothing due");
+        }
+        r.quest_command(9, QuestCommand::Start { team: 1, room: "voyage".into() }).unwrap();
+        let (mut moved, mut ran) = (0f32, 0);
+        while r.quest_voyage() && ran < 300 * TICK_HZ {
+            assert_eq!(r.activities.depart_at, 0, "the night run has the train: nothing due");
+            assert_eq!(announced(&r), 0);
+            r.step();
+            moved = moved.max(r.activities.speed);
+            ran += 1;
+        }
+        assert!(moved > 3., "the night run drove the train");
+        eprintln!("night run held the timetable for {} s", ran / TICK_HZ);
+        if r.quest_voyage() {
+            r.quest_command(9, QuestCommand::Skip { room: "voyage".into() }).unwrap();
+        }
+        let _ = r.quest_command(9, QuestCommand::Send { team: 1, place: "hall".into() });
+        for _ in 0..(200 * TICK_HZ) {
+            r.step();
+            if r.activities.depart_at != 0 {
+                break;
+            }
+        }
+        assert!(r.activities.depart_at != 0, "the train the timetable's again once it stands idle");
+    }
+    #[test]
+    fn a_departure_waits_for_somebody_getting_in_and_one_on_the_line_is_shoved_not_run_over() {
+        let mut r = room(1, 3);
+        let due = r.activities.depart_at;
+        let map = r.map.clone();
+        let track = Track::new(&map);
+        let origin = Vector::from_array(r.map.origin);
+        // Somebody stands on the line ahead, between the cabaret and the Frost Halt.
+        put(&mut r, 3, track.at(15.) + origin + Vector::Y * 1.2);
+        while r.tick + 1 < due {
+            r.step();
+        }
+        // One takes a place on the very tick before it is due: it waits for the place to settle.
+        let at = by_carriage(&r, 0);
+        put(&mut r, 1, at);
+        r.action(1, Action::Board { berth: 1 }).unwrap();
+        let boarded = r.tick;
+        while r.activities.direction != -2 && r.tick < due + 200 {
+            r.step();
+        }
+        assert_eq!(r.tick, boarded + BOARDING_SETTLE, "it waits for the boarding to settle, then goes");
+        // Home again (the shoved one aside), somebody stands in a carriage without a place.
+        let (mut fastest, mut highest) = (0f32, 0f32);
+        let floor = r.physics.bodies[r.players[&3].body].translation().y;
+        for _ in 0..(200 * TICK_HZ) {
+            let before = r.physics.bodies[r.players[&3].body].translation();
+            r.step();
+            let now = r.physics.bodies[r.players[&3].body].translation();
+            fastest = fastest.max(Vector::new(now.x - before.x, 0., now.z - before.z).length() * TICK_HZ as f32);
+            highest = highest.max(now.y - floor);
+            if home(&r) && r.activities.direction == 1 {
+                break;
+            }
+        }
+        assert!(home(&r), "the lap was made");
+        assert!(fastest <= ENVELOPE_SPEED + 0.01 && highest < 4.5, "the one on the line was shoved ({fastest:.2} m/s, {highest:.2} m up), not run over");
+        r.action(1, Action::Disembark).unwrap();
+        let s = Activities::car_at(r.activities.progress, 0);
+        let deck = track.at(s) + origin + track.frame(s) * Vector::new(0., 1.95, 1.6);
+        let due = r.activities.depart_at;
+        assert!(due != 0);
+        while r.tick < due {
+            r.step();
+        }
+        let mut waited = 0;
+        while r.activities.direction != -2 && waited < BOARDING_WAIT + 30 {
+            put(&mut r, 2, deck);
+            r.step();
+            waited += 1;
+        }
+        assert_eq!(waited, BOARDING_WAIT, "one standing in a carriage holds it for at most {} s", BOARDING_WAIT / TICK_HZ as u64);
     }
 }
