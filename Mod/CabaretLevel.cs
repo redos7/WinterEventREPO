@@ -29,7 +29,7 @@ namespace StarlightCabaret
             venue.MusicPreset=null;venue.ConstantMusicPreset=null;
             venue.HasEnemies=false;venue.ModuleAmount=0;venue.ModulesSpecialAmount=0;
             venue.ModulesNormal1=new List<PrefabRef>();venue.status=Level.Status.Finalized;
-            venue.AmbientColor=NightLevels.Ambient;venue.AmbientColorAdaptation=NightLevels.AmbientAdapted;
+            venue.AmbientColor=NightLevels.AmbientIndoors;venue.AmbientColorAdaptation=NightLevels.AmbientIndoors;
             venue.FogColor=new Color(.022f,.035f,.065f);venue.FogStartDistance=VenueSky.FogStart;venue.FogEndDistance=VenueSky.FogEnd;
             venue.BloomIntensity=NightLevels.Bloom;venue.BloomThreshold=.94f;venue.VignetteIntensity=.14f;
             venue.ColorFilter=Color.white;venue.ColorTemperature=0;venue.LensDistortionIntensity=0;
