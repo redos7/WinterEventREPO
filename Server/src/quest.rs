@@ -2228,12 +2228,13 @@ impl Room {
                     // `started` lets clients count down between snapshots: `limit - (tick - started) / 30` with the
                     // room's authored limit is what is left. A level's other limit and the time mistakes cost (hard)
                     // move it, so that a client that knows nothing of levels counts down right as well (on easy it
-                    // shows the authored limit until less than that is left). Never before tick 0.
+                    // shows the authored limit until less than that is left). Never before tick 0, so a room
+                    // begun in a backend's first minute is told by `begun` (the real start), `limit` and `penalty`.
                     let shift = (run.limit as i64 - def.limit as i64 - run.penalty as i64) * TICK_HZ as i64;
                     let started = (run.started as i64 + shift).max(0);
                     let remaining = run.limit.saturating_sub(elapsed + run.penalty);
                     json!({"id":def.id,"team":run.team,"started":started,"remaining":remaining,"mistakes":run.mistakes,"hint":if run.hint { Value::from(def.hint.clone()) } else { Value::Null },"state":state,
-                        "level":run.level.name(),"limit":run.limit,"penalty":run.penalty})
+                        "level":run.level.name(),"begun":run.started,"limit":run.limit,"penalty":run.penalty})
                 }
             })
             .collect();
@@ -2295,6 +2296,80 @@ fn inside(outline: &[[f32; 2]], x: f32, z: f32) -> bool {
         j = i;
     }
     odd
+}
+
+#[cfg(test)]
+mod level_regression {
+    use super::*;
+    /// The shipped map, `guests` guests in team 1, a host (actor 9), the evening at `level`; the index of room `id`.
+    fn room(level: Difficulty, guests: i32, id: &str) -> (Room, usize) {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("levels".into(), map, 11).unwrap();
+        r.open = true;
+        for actor in 1..=guests {
+            r.join(actor, format!("guest{actor}")).unwrap();
+        }
+        r.join(9, "host".into()).unwrap();
+        r.set_role(9, StageRole::Host).unwrap();
+        r.quest_command(9, QuestCommand::Difficulty { level }).unwrap();
+        for actor in 1..=guests {
+            r.quest_command(9, QuestCommand::Assign { actor, team: 1 }).unwrap();
+        }
+        let index = r.quest_room(id).unwrap();
+        (r, index)
+    }
+
+    #[test]
+    fn the_mirrors_ask_for_the_trick_never_on_easy_and_always_on_hard() {
+        for level in [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard] {
+            let (mut r, index) = room(level, 1, "mirrors");
+            // How far the last mirror is off once the others are put right one after another from the first.
+            let mut off = [0; 4];
+            for _ in 0..40 {
+                r.quest_command(9, QuestCommand::Start { team: 1, room: "mirrors".into() }).unwrap();
+                let PuzzleState::Mirrors { angle, target, .. } = &r.quest.runs[index].as_ref().unwrap().state else { panic!("not the mirrors") };
+                let (mut a, n) = (angle.clone(), angle.len());
+                for i in 0..n - 1 {
+                    while a[i] != target[i] {
+                        a[i] = (a[i] + 1) % 4;
+                        a[i + 1] = (a[i + 1] + 1) % 4;
+                    }
+                }
+                off[((target[n - 1] + 4 - a[n - 1]) % 4) as usize] += 1;
+                r.quest_command(9, QuestCommand::Skip { room: "mirrors".into() }).unwrap();
+            }
+            match level {
+                Difficulty::Easy => assert_eq!(off, [40, 0, 0, 0], "easy: the sweep alone does it"),
+                Difficulty::Normal => assert!(off[0] > 5 && off[2] > 5 && off[1] + off[3] == 0, "normal: sometimes two quarters off, never one: {off:?}"),
+                Difficulty::Hard => assert_eq!(off, [0, 0, 40, 0], "hard: always two quarters off"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_mismatched_pair_shows_three_seconds_on_easy_and_under_one_on_hard() {
+        for (level, ticks) in [(Difficulty::Easy, 90), (Difficulty::Normal, 45), (Difficulty::Hard, 22)] {
+            let (mut r, index) = room(level, 1, "memory");
+            r.quest_command(9, QuestCommand::Start { team: 1, room: "memory".into() }).unwrap();
+            let map = r.map.clone();
+            let PuzzleDef::Memory { drawers } = &map.quest.as_ref().unwrap().rooms[index].puzzle else { panic!("not the pantry") };
+            let PuzzleState::Memory { symbols, .. } = &r.quest.runs[index].as_ref().unwrap().state else { panic!("not the pantry") };
+            let other = (1..symbols.len()).find(|d| symbols[*d] != symbols[0] && symbols[*d] != LOCKED).unwrap();
+            for d in [0, other] {
+                // A step in front of the drawer.
+                let body = r.players[&1].body;
+                r.physics.bodies[body].set_translation(map.point(drawers[d]) - Vector::Z, true);
+                r.quest_press(1, d).unwrap();
+            }
+            let opened = r.tick;
+            let shut = (0..200).find_map(|_| {
+                r.step();
+                matches!(&r.quest.runs[index].as_ref().unwrap().state, PuzzleState::Memory { open, .. } if open.is_empty()).then_some(r.tick - opened)
+            });
+            assert_eq!(shut, Some(ticks), "{level:?}");
+            assert_eq!(r.quest.runs[index].as_ref().unwrap().penalty, 0, "opening drawers that differ is never fined");
+        }
+    }
 }
 
 #[cfg(test)]
