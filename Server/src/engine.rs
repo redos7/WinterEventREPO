@@ -303,7 +303,13 @@ impl Engine {
                 r.props_reset();
                 Ok(r.snapshot())
             }
-            Command::Snapshot { room } => Ok(self.room(&room)?.snapshot()),
+            Command::Snapshot { room } => {
+                let r = self.room(&room)?;
+                if crate::world::player_trace() {
+                    eprintln!("PLAYERTRACE Q {:.1} {}", crate::world::wall_ms(), r.tick);
+                }
+                Ok(r.snapshot())
+            }
             Command::Ping => {
                 Ok(json!({"protocol":PROTOCOL,"engine":"rust_rapier","epoch":self.epoch}))
             }

@@ -220,8 +220,10 @@ namespace StarlightCabaret
         // ticks): when every sample of two whole seconds came 30 ms or more after the estimate, it steps up to the
         // quickest of them. Begun again with every room (Clear): a room left empty for a while, or a restarted world,
         // would otherwise have everybody's props drawn the most ahead for hours.
+        // (The motion datagrams, event 185, feed it too: the others on foot are drawn by it, NativeGuestView.)
         static double clock,clockAt,low=double.MaxValue,lowSince;static bool clocked;
-        static void Clock(ulong tick)
+        internal static void ClockReset(){clocked=false;}
+        internal static void Clock(ulong tick)
         {
             double now=Time.unscaledTimeAsDouble,seen=now-tick/30.0,crept=clock+(now-clockAt)*.003;
             if(!clocked){low=double.MaxValue;lowSince=now;}
@@ -230,7 +232,7 @@ namespace StarlightCabaret
             if(now-lowSince>=2){if(low>clock+.03){clock=low;clockAt=now;}low=double.MaxValue;lowSince=now;}
         }
         /// How old the server's pose of this tick is by now: since the server had it, and the way here (half a round trip).
-        static float Age(ulong tick)
+        internal static float Age(ulong tick)
         {
             if(!clocked)return 0;double now=Time.unscaledTimeAsDouble,crept=clock+(now-clockAt)*.003;
             float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
