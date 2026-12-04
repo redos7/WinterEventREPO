@@ -613,6 +613,10 @@ impl Room {
     pub(crate) fn quest_voyage(&self) -> bool {
         self.map.quest.as_ref().is_some_and(|q| q.rooms.iter().zip(&self.quest.runs).any(|(def, run)| run.is_some() && matches!(def.puzzle, PuzzleDef::Voyage { .. })))
     }
+    /// Somebody of a quest team sits in the train (the host seats the teams that wait their turn there).
+    pub(crate) fn quest_team_aboard(&self) -> bool {
+        self.activities.berths.iter().any(|b| *b != 0 && self.quest.teams.contains_key(b))
+    }
     fn quest_def(&self) -> Result<&QuestDef> {
         self.map.quest.as_ref().ok_or("quest_unavailable".into())
     }
