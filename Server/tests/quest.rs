@@ -2240,3 +2240,743 @@ fn the_host_calls_in_whoever_has_wandered_off() {
     assert!((still[0] - stayed[0]).abs() < 0.05 && (still[2] - stayed[2]).abs() < 0.05, "whoever was in the hall was left where they stood");
     assert!(g.player(3)["wing"].is_number() && g.player(4)["wing"].is_number(), "the team in its room plays on");
 }
+
+// ---------------------------------------------------------------- rooms first played here: chest, warehouse, mail, workshop, mirrors
+//
+// Played from what the players are shown (the room's description, the props as the clients are told them,
+// the room's walls and the run's public state), never from an answer the server keeps to itself, and
+// whatever the run drew. Each room prints the seconds it took in the room and the mistakes counted.
+
+/// Apart on the floor.
+fn flat(a: [f32; 3], b: [f32; 3]) -> f32 {
+    ((a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+fn zone_of(v: &Value) -> ([f32; 3], [f32; 3]) {
+    (p3(&v["min"]), p3(&v["max"]))
+}
+/// Walking toward a point at `pace` (1 is a walk), easing off over the last third of a metre.
+fn heading(at: [f32; 3], x: f32, z: f32, pace: f32) -> Input {
+    let (dx, dz) = (x - at[0], z - at[2]);
+    let far = (dx * dx + dz * dz).sqrt();
+    if far < 0.02 {
+        return Input::default();
+    }
+    let k = pace * (far * 3.).min(1.) / far;
+    Input { direction: [dx * k, dz * k], yaw: dx.atan2(dz).to_degrees(), ..Default::default() }
+}
+/// How the run ended, for the log: the seconds it took in the room and the mistakes counted.
+fn outcome(g: &Game, room: &str, how: &str) -> Value {
+    let result = g.result(room).unwrap_or_else(|| panic!("{room} ({how}) did not finish: {}", g.room(room)));
+    eprintln!("{room}, {how}: {} after {} s in the room, {} mistakes", result["outcome"], result["seconds"], result["mistakes"]);
+    result
+}
+/// Where a prop is and how it is turned.
+fn pose(g: &Game, index: usize) -> ([f32; 3], [f32; 4]) {
+    let s = g.snap();
+    let p = &s["props"][index];
+    ([0, 1, 2].map(|k| p[k].as_f64().unwrap() as f32), [3, 4, 5, 6].map(|k| p[k].as_f64().unwrap() as f32))
+}
+/// A point given in a prop's own frame, in the world.
+fn on_prop(at: [f32; 3], q: [f32; 4], local: [f32; 3]) -> [f32; 3] {
+    let cross = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let u = [q[0], q[1], q[2]];
+    let t = cross(u, local).map(|x| 2. * x);
+    let ut = cross(u, t);
+    [0, 1, 2].map(|k| at[k] + local[k] + q[3] * t[k] + ut[k])
+}
+/// The edges of a box prop as the clients are told them.
+fn box_size(g: &Game, index: usize) -> [f32; 3] {
+    p3(&g.r.prop_defs()[index]["shape"]["size"])
+}
+/// From a prop's middle up to its top as it stands, from the shape the clients are told.
+fn top_of(g: &Game, index: usize) -> f32 {
+    let shape = &g.r.prop_defs()[index]["shape"];
+    let f = |k: &str| shape[k].as_f64().unwrap_or(0.) as f32;
+    match shape["type"].as_str().unwrap() {
+        "box" => box_size(g, index)[1] / 2.,
+        "sphere" => f("radius"),
+        "capsule" => f("half_height") + f("radius"),
+        _ => f("half_height"),
+    }
+}
+
+/// A hand on a prop: whose, by which point of it (in the prop's own frame), and how far above where that
+/// point should be the hand is held to bear the weight. Nobody is told what a thing weighs (the chest's
+/// weight is set when the run starts): a holder whose load sags lifts higher, as one does.
+struct Grip {
+    actor: i32,
+    local: [f32; 3],
+    lift: f32,
+}
+impl Grip {
+    /// Take hold of a prop by the point `local` of it, looking at that point (on its top, where the line
+    /// from the eye meets the prop first).
+    fn take(g: &mut Game, actor: i32, prop: usize, local: [f32; 3]) -> Grip {
+        let (at, q) = pose(g, prop);
+        let point = on_prop(at, q, local);
+        let me = g.at(actor);
+        let yaw = (point[0] - me[0]).atan2(point[2] - me[2]).to_degrees();
+        g.drive(actor, Input { yaw, pitch: 35., ..Default::default() });
+        g.r.action(actor, Action::PropGrab { prop, point: Some(point) }).unwrap_or_else(|e| panic!("actor {actor} takes prop {prop} at {point:?} from {me:?}: {e}"));
+        // (A thing under a kilogram, as the clients are told its weight, is held by its middle.)
+        let light = g.r.prop_defs()[prop]["mass"].as_f64().unwrap() < 1.;
+        Grip { actor, local: if light { [0.; 3] } else { local }, lift: 0.3 }
+    }
+    /// The input that keeps this hand's point of the prop at `want`, the prop kept square; the walking
+    /// part is `walk`'s.
+    fn hold(&mut self, at: [f32; 3], q: [f32; 4], want: [f32; 3], walk: Input) -> Input {
+        let now = on_prop(at, q, self.local);
+        let low = want[1] - now[1];
+        // The weight is learnt near the height wanted: far below it the hand pulls with all it has anyway.
+        if low.abs() < 0.25 {
+            self.lift = (self.lift + 0.03 * low).clamp(0., 0.6);
+        }
+        Input { pull: Some([want[0], want[1] + self.lift, want[2]]), turn: Some([0., 0., 0., 1.]), ..walk }
+    }
+    /// The input for the tick before letting go: the hand on the point itself, so that letting go does
+    /// not throw what it held (a release throws whatever pull is left).
+    fn ease(&self, at: [f32; 3], q: [f32; 4]) -> Input {
+        Input { pull: Some(on_prop(at, q, self.local)), turn: Some([0., 0., 0., 1.]), ..Default::default() }
+    }
+}
+
+/// Carry a prop (taken by the middle of its top) to `dest`, where its middle should end up, and set it
+/// down there: lifted where it lies to `high`, carried a step ahead of the carrier at that height (over
+/// the furniture) to where they stand to set it down (`side`, a unit vector on the floor from `dest`
+/// toward them, 1.35 m off), held still over the spot, lowered onto it and let go without a throw.
+fn set_prop(g: &mut Game, actor: i32, prop: usize, dest: [f32; 3], side: [f32; 2], high: f32) {
+    let (from, _) = pose(g, prop);
+    let top = top_of(g, prop);
+    let me = g.at(actor);
+    let (dx, dz) = (me[0] - from[0], me[2] - from[2]);
+    let far = (dx * dx + dz * dz).sqrt().max(0.01);
+    assert!(g.walk(actor, from[0] + dx / far * 1.15, from[2] + dz / far * 1.15), "could not walk up to prop {prop} at {from:?}: at {:?}", g.at(actor));
+    g.stand(actor, 1);
+    let mut grip = Grip::take(g, actor, prop, [0., top, 0.]);
+    // (Where the hand is, from the prop's middle.)
+    let hand = grip.local;
+    let stand = [dest[0] + side[0] * 1.35, dest[2] + side[1] * 1.35];
+    let (mut phase, mut y, mut still, mut rest) = (0, high, 0, 0);
+    for tick in 0..1500 {
+        let (at, q) = pose(g, prop);
+        let me = g.at(actor);
+        let (centre, walk) = match phase {
+            // Up where it lies.
+            0 => {
+                if at[1] > high - 0.12 || tick > 120 {
+                    phase = 1;
+                }
+                ([from[0], high, from[2]], Input::default())
+            }
+            // Carried ahead to where the carrier stands to set it down; they wait for a load that sags.
+            1 => {
+                let (dx, dz) = (dest[0] - me[0], dest[2] - me[2]);
+                let far = (dx * dx + dz * dz).sqrt().max(0.01);
+                if flat(me, [stand[0], 0., stand[1]]) < 0.12 {
+                    phase = 2;
+                }
+                let ok = (at[1] - high).abs() < 0.2;
+                ([me[0] + dx / far * far.min(1.1), high, me[2] + dz / far * far.min(1.1)], heading(me, stand[0], stand[1], if ok { 1. } else { 0. }))
+            }
+            // Held still over the spot.
+            2 => {
+                still = if flat(at, dest) < 0.04 { still + 1 } else { 0 };
+                if still > 8 || tick > 1200 {
+                    phase = 3;
+                }
+                ([dest[0], high, dest[2]], Input::default())
+            }
+            // Down onto it (slowly for the last stretch), and left to rest there for a moment.
+            _ => {
+                y = (y - if y > dest[1] + 0.2 { 0.03 } else { 0.01 }).max(dest[1] - 0.04);
+                if y <= dest[1] - 0.04 {
+                    rest += 1;
+                }
+                if rest > 20 {
+                    break;
+                }
+                ([dest[0], y, dest[2]], Input::default())
+            }
+        };
+        let input = grip.hold(at, q, [centre[0] + hand[0], centre[1] + hand[1], centre[2] + hand[2]], walk);
+        g.drive(actor, input);
+    }
+    let (at, q) = pose(g, prop);
+    g.drive(actor, grip.ease(at, q));
+    g.r.action(actor, Action::PropRelease).unwrap();
+    g.stand(actor, 20);
+}
+
+// ---- sorting: the mail room and the clock workshop
+
+/// Every prop of a sorting room goes onto the bin the run wants its kind at, read from what the players
+/// see: the room's kinds and bins, the props' kinds and the run's `wants` (bin -> kind). Each prop is
+/// carried at head height straight to its own bin and set down there, never in another (a wrong bin
+/// may cost a mistake and send the prop back).
+fn play_sort(g: &mut Game, room: &str, actor: i32) -> Value {
+    let def = g.def(room);
+    let puzzle = &def["puzzle"];
+    assert_eq!(puzzle["type"], "sort");
+    let kinds: Vec<String> = puzzle["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    let bins: Vec<([f32; 3], [f32; 3])> = puzzle["bins"].as_array().unwrap().iter().map(zone_of).collect();
+    let centre = p3(&def["center"]);
+    let wants = usizes(&g.room(room)["state"]["wants"]);
+    assert_eq!(wants.len(), bins.len(), "a kind for every bin");
+    let told = g.r.prop_defs();
+    let props = usizes(&def["props"]);
+    let bin_of = |i: usize| {
+        let kind = kinds.iter().position(|k| told[i]["kind"] == k.as_str()).unwrap_or_else(|| panic!("prop {i} ({}) is of no kind the room sorts", told[i]["kind"]));
+        wants.iter().position(|w| *w == kind).unwrap_or_else(|| panic!("no bin wants kind {kind}: {wants:?}"))
+    };
+    let mut due = vec![0usize; bins.len()];
+    for i in &props {
+        due[bin_of(*i)] += 1;
+    }
+    let mut laid = vec![0usize; bins.len()];
+    for (n, &i) in props.iter().enumerate() {
+        let bin = bin_of(i);
+        let (lo, hi) = bins[bin];
+        // Side by side across the bin, in its front half (a tray may stand at its back).
+        let spacing = ((hi[0] - lo[0]) / due[bin] as f32).min(0.55);
+        let x = (lo[0] + hi[0]) / 2. + (laid[bin] as f32 - (due[bin] as f32 - 1.) / 2.) * spacing;
+        let mid = (lo[2] + hi[2]) / 2.;
+        let z = mid + (centre[2] - mid).signum() * (hi[2] - lo[2]) * 0.1;
+        laid[bin] += 1;
+        // Set down from the side of the room's middle, carried at head height over the workbench and the rest.
+        let (sx, sz) = (centre[0] - x, centre[2] - z);
+        let far = (sx * sx + sz * sz).sqrt();
+        set_prop(g, actor, i, [x, lo[1].max(centre[1]) + top_of(g, i), z], [sx / far, sz / far], centre[1] + 1.75);
+        if n + 1 < props.len() {
+            let now = g.room(room);
+            assert_eq!(now["mistakes"], 0, "prop {i} set down in bin {bin}: {now}");
+            assert_eq!(now["state"]["placed"], n + 1, "prop {i} rests in bin {bin} ({lo:?}..{hi:?}): it is at {:?}, room {now}", g.prop(i));
+        }
+    }
+    g.wait(30);
+    outcome(g, room, "sorted by one player")
+}
+
+#[test]
+fn mail_parcels_are_sorted_into_the_trays_their_colours_are_drawn_for() {
+    let mut g = solo("mail");
+    let result = play_sort(&mut g, "mail", 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
+
+#[test]
+fn workshop_gears_are_laid_on_the_axles_drawn_for_them() {
+    let mut g = solo("workshop");
+    let result = play_sort(&mut g, "workshop", 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
+
+// ---- the mirror gallery
+
+fn apart(a: [f32; 3], b: [f32; 3]) -> f32 {
+    (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()
+}
+/// Round the furniture in the middle of a room: along x where the player is, then along z.
+fn walk_round(g: &mut Game, actor: i32, x: f32, z: f32) {
+    let from = g.at(actor);
+    assert!(g.walk(actor, x, from[2]) && g.walk(actor, x, z), "actor {actor} could not walk from {from:?} to ({x}, {z}): at {:?}", g.at(actor));
+    g.stand(actor, 1);
+}
+
+/// The mirror gallery turned by the beam alone. The room shows each mirror's angle and how far the beam
+/// gets from the source (`lit`), never the angles it wants, so the players sweep from the source: each
+/// mirror is turned until the beam passes it. A turn of mirror i also turns mirror i+1 (the last one
+/// turns the first), so the sweep leaves everything right but the last mirror, and that one off by a
+/// half turn or not at all: the run starts from the answer turned by presses, every press adds two
+/// quarters to the sum of the angles, so what the angles are off by adds up to an even number, before
+/// the sweep and after it. A half turn of the last mirror alone is the presses x_j with
+/// x_j + x_{j-1} = 0 (mod 4) at every mirror but the last and 2 at it: with an odd number of mirrors,
+/// the last one once and, going back from the one before it, once, three times, once, three times...
+/// Then the plates (one a player, as many as there are) are stood on while it shines. The east side is
+/// the first player's, the west side the last one's. Returns the result and whether the last mirror
+/// needed the half turn.
+fn play_mirrors(g: &mut Game, players: &[i32]) -> (Value, bool) {
+    let def = g.def("mirrors");
+    let c = p3(&def["center"]);
+    let mirrors: Vec<[f32; 3]> = def["puzzle"]["mirrors"].as_array().unwrap().iter().map(p3).collect();
+    let plates: Vec<([f32; 3], [f32; 3])> = def["puzzle"]["plates"].as_array().unwrap().iter().map(zone_of).collect();
+    let n = mirrors.len();
+    let who = |m: usize| if mirrors[m][0] < c[0] { players[players.len() - 1] } else { players[0] };
+    let lit = |g: &Game| g.room("mirrors")["state"]["lit"].as_u64().unwrap() as usize;
+    let ended = |g: &Game| g.snap()["quest"]["results"].as_array().unwrap().iter().filter(|r| r["room"] == "mirrors").count();
+    let before = ended(g);
+    let mut turns = vec![0usize; n];
+    let mut turn = |g: &mut Game, m: usize| {
+        let actor = who(m);
+        // From the gallery's side of the stand, a metre off, unless it is in reach already.
+        if apart(g.at(actor), mirrors[m]) > 1.9 {
+            walk_round(g, actor, mirrors[m][0] + (c[0] - mirrors[m][0]).signum(), mirrors[m][2]);
+        }
+        g.press(actor, m).unwrap_or_else(|e| panic!("mirror {m}: {e}, the player at {:?}", g.at(actor)));
+        // (The beam is traced again after the tick.)
+        g.stand(actor, 1);
+        turns[m] += 1;
+    };
+    for m in 0..n - 1 {
+        let mut here = 0;
+        while lit(g) <= m {
+            assert!(here < 3, "mirror {m} went three quarters round and the beam never passed it: {}", g.room("mirrors"));
+            turn(g, m);
+            here += 1;
+        }
+    }
+    let swept = lit(g);
+    let trick = swept < n;
+    if trick {
+        assert!(n % 2 == 1 && swept == n - 1, "after the sweep only the last mirror can be off: {}", g.room("mirrors"));
+        let times = |j: usize| if j == n - 1 || (n - 2 - j) % 2 == 0 { 1 } else { 3 };
+        // In any order: each player turns what is nearest first.
+        let mut left: Vec<usize> = (0..n).collect();
+        while !left.is_empty() {
+            let k = (0..left.len()).min_by(|a, b| apart(g.at(who(left[*a])), mirrors[left[*a]]).total_cmp(&apart(g.at(who(left[*b])), mirrors[left[*b]]))).unwrap();
+            let m = left.remove(k);
+            for _ in 0..times(m) {
+                turn(g, m);
+            }
+        }
+    }
+    assert_eq!(lit(g), n, "the beam reaches the receiver after the turns {turns:?}: {}", g.room("mirrors"));
+    assert_eq!(g.room("mirrors")["mistakes"], 0, "turning mirrors is no mistake");
+    eprintln!("mirrors: the sweep left {swept} of {n} lit, turns {turns:?}{}", if trick { ", the last one set by the half-turn round" } else { "" });
+    // Onto the plates, each player the one nearest.
+    let mut free: Vec<usize> = (0..plates.len()).collect();
+    let middle = |p: usize| [(plates[p].0[0] + plates[p].1[0]) / 2., 0., (plates[p].0[2] + plates[p].1[2]) / 2.];
+    for &actor in players.iter().take(plates.len()) {
+        let at = g.at(actor);
+        let k = (0..free.len()).min_by(|a, b| flat(at, middle(free[*a])).total_cmp(&flat(at, middle(free[*b])))).unwrap();
+        let plate = middle(free.remove(k));
+        walk_round(g, actor, plate[0], plate[2]);
+    }
+    for _ in 0..90 {
+        if ended(g) > before {
+            break;
+        }
+        g.wait(1);
+    }
+    assert!(ended(g) > before, "the plates were stood on while it shone and nothing happened: {}", g.room("mirrors"));
+    (outcome(g, "mirrors", &format!("{} player(s){}", players.len(), if trick { ", half-turn round" } else { "" })), trick)
+}
+
+#[test]
+fn mirrors_are_set_by_the_beam_alone_and_a_lone_player_stands_on_one_plate() {
+    let mut g = solo("mirrors");
+    // A plate is no use while the beam is broken.
+    let plate = zone_of(&g.def("mirrors")["puzzle"]["plates"][0]);
+    walk_round(&mut g, 1, (plate.0[0] + plate.1[0]) / 2., (plate.0[2] + plate.1[2]) / 2.);
+    g.stand(1, 45);
+    assert_eq!(g.room("mirrors")["team"], 1, "standing on a plate in the dark solves nothing");
+    // Whatever the run draws: the sweep alone, or the sweep and the half-turn round (played here until
+    // both have come up).
+    let mut rounds = Vec::new();
+    for round in 0..8 {
+        if round > 0 {
+            start(&mut g, 1, "mirrors");
+        }
+        let (result, trick) = play_mirrors(&mut g, &[1]);
+        assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+        rounds.push(trick);
+        if rounds.contains(&true) && rounds.contains(&false) {
+            break;
+        }
+    }
+    assert!(rounds.contains(&true), "no run of eight needed the half turn of the last mirror: {rounds:?}");
+}
+
+#[test]
+fn mirrors_with_two_players_take_a_side_and_a_plate_each() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    let mut rounds = Vec::new();
+    for _ in 0..8 {
+        start(&mut g, 1, "mirrors");
+        let (result, trick) = play_mirrors(&mut g, &[1, 2]);
+        assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+        rounds.push(trick);
+        if rounds.contains(&true) && rounds.contains(&false) {
+            break;
+        }
+    }
+    assert!(rounds.contains(&true), "no run of eight needed the half turn of the last mirror: {rounds:?}");
+}
+
+// ---- the chest
+
+/// One tick in which each of these players sends input, as several clients do between two ticks
+/// (anybody not named keeps what they last sent).
+fn drive_all(g: &mut Game, inputs: Vec<(i32, Input)>) {
+    for (actor, input) in inputs {
+        g.seq += 1;
+        g.r.input(actor, Input { seq: g.seq, ..input }).unwrap();
+    }
+    g.r.step();
+}
+
+/// The chest room. The chest weighs 2.6 kg for every member of the team and one pair of hands lifts
+/// some 2.9 kg, so the whole team carries it, over the two low walls across the room, onto the pedestal.
+/// The carriers walk side by side behind it, each holding the lid above their own lane (all in the same
+/// ticks); they wait for it when it sags or lags, and jump each wall together once the chest is over it.
+/// How heavy it is nobody is told: the hands learn it as they lift.
+fn play_chest(g: &mut Game, team: &[i32]) -> Value {
+    let def = g.def("chest");
+    let chest = usizes(&def["props"])[0];
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let (lo, hi) = zone_of(&def["puzzle"]["zone"]);
+    let half = box_size(g, chest).map(|x| x / 2.);
+    let floor = c[1];
+    // The low walls across the room, as the players see them: [near face, far face, top].
+    let shipped = map();
+    let origin = shipped.origin;
+    let mut walls: Vec<[f32; 3]> = shipped
+        .quest
+        .as_ref()
+        .unwrap()
+        .colliders
+        .iter()
+        .filter(|b| {
+            let top = b.center[1] + b.size[1] / 2.;
+            b.size[0] > size[0] * 0.9 && top > 0.05 && top < 1.2 && (b.center[0] + origin[0] - c[0]).abs() < 0.5 && (b.center[2] + origin[2] - c[2]).abs() < size[2] / 2.
+        })
+        .map(|b| [b.center[2] + origin[2] - b.size[2] / 2., b.center[2] + origin[2] + b.size[2] / 2., b.center[1] + origin[1] + b.size[1] / 2.])
+        .collect();
+    walls.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(walls.len(), 2, "two low walls cross the chest room");
+    let (goal_x, goal_z) = ((lo[0] + hi[0]) / 2., (lo[2] + hi[2]) / 2.);
+    // Carried with its bottom some 0.4 m over the walls, its middle 1.4 m ahead of the carriers.
+    let high = walls.iter().map(|w| w[2]).fold(floor, f32::max) + half[1] + 0.4;
+    let behind = 1.4;
+    let (start, _) = pose(g, chest);
+    // Side by side, west to east as they stand; whoever has the way clear takes their place first.
+    let mut team: Vec<i32> = team.to_vec();
+    team.sort_by(|a, b| g.at(*a)[0].total_cmp(&g.at(*b)[0]));
+    let k = team.len();
+    let lane = |j: usize| start[0] + (j as f32 - (k as f32 - 1.) / 2.) * 0.8;
+    let mut order: Vec<usize> = (0..k).collect();
+    order.sort_by(|a, b| {
+        let (xa, xb) = (g.at(team[*a])[0], g.at(team[*b])[0]);
+        let (ea, eb) = (lane(*a) > xa, lane(*b) > xb);
+        eb.cmp(&ea).then(if ea { xb.total_cmp(&xa) } else { xa.total_cmp(&xb) })
+    });
+    for j in order {
+        assert!(g.walk(team[j], lane(j), start[2] - behind), "carrier {} could not get behind the chest: {:?}", team[j], g.at(team[j]));
+        g.stand(team[j], 1);
+    }
+    let mut grips: Vec<Grip> = (0..k).map(|j| Grip::take(g, team[j], chest, [((lane(j) - start[0]) * 0.75).clamp(-half[0] + 0.05, half[0] - 0.05), half[1], 0.])).collect();
+    // Where its middle should be: lifted where it lies, carried, lowered onto the pedestal.
+    let mut want = [start[0], high, start[2]];
+    let (mut phase, mut crossing, mut lowered, mut sag, mut released) = (0, None::<(usize, u32)>, 0, 0f32, false);
+    for tick in 0..3600 {
+        let (at, q) = pose(g, chest);
+        let feet: Vec<[f32; 3]> = team.iter().map(|a| g.at(*a)).collect();
+        let line = feet.iter().map(|f| f[2]).sum::<f32>() / k as f32;
+        let ok = (want[1] - at[1]).abs() < 0.15 && flat(at, want) < 0.3;
+        if phase == 1 {
+            sag = sag.max(want[1] - at[1]);
+        }
+        // Where the line walks to (None: it stands), how fast, and whether it jumps.
+        let (mut to, mut pace, mut jump) = (None, 0.4, false);
+        match phase {
+            0 => {
+                if at[1] > high - 0.1 {
+                    phase = 1;
+                }
+            }
+            1 => {
+                if let Some((w, since)) = crossing {
+                    jump = since == 0;
+                    (to, pace) = (Some(walls[w][1] + 0.6), 1.);
+                    let over = feet.iter().all(|f| f[2] > walls[w][1] + 0.35 && f[1] < floor + 0.95);
+                    crossing = if over || since > 60 { None } else { Some((w, since + 1)) };
+                } else if ok {
+                    match walls.iter().position(|w| line < w[1]) {
+                        // At a wall: once the chest is over it, over it go the carriers, at a walk.
+                        Some(w) if line + 0.5 >= walls[w][0] => {
+                            if at[2] - half[2] > walls[w][1] + 0.05 {
+                                crossing = Some((w, 0));
+                                (to, pace, jump) = (Some(walls[w][1] + 0.6), 1., true);
+                            }
+                        }
+                        Some(w) => to = Some((walls[w][0] - 0.45).min(goal_z - behind)),
+                        None => to = Some(goal_z - behind),
+                    }
+                }
+                want = [goal_x, high, (line + behind).min(goal_z)];
+                if crossing.is_none() && line >= goal_z - behind - 0.08 && flat(at, [goal_x, 0., goal_z]) < 0.06 {
+                    phase = 2;
+                }
+            }
+            _ => {
+                // Down until it rests on the pedestal, then let go of it together.
+                want[1] = (want[1] - 0.01).max(lo[1] - 0.05);
+                if want[1] <= lo[1] {
+                    lowered += 1;
+                }
+            }
+        }
+        if lowered > 20 {
+            let inputs = grips.iter().map(|grip| (grip.actor, grip.ease(at, q))).collect();
+            drive_all(g, inputs);
+            for grip in &grips {
+                g.r.action(grip.actor, Action::PropRelease).unwrap();
+            }
+            eprintln!("chest: set down after {tick} ticks of carrying, it sagged {sag:.2} m at most on the way");
+            released = true;
+            break;
+        }
+        let inputs = grips
+            .iter_mut()
+            .enumerate()
+            .map(|(j, grip)| {
+                let walk = to.map_or(Input::default(), |z| heading(feet[j], lane(j), z, pace));
+                let hand = [want[0] + grip.local[0], want[1] + grip.local[1], want[2] + grip.local[2]];
+                (grip.actor, grip.hold(at, q, hand, Input { jump, ..walk }))
+            })
+            .collect();
+        drive_all(g, inputs);
+    }
+    assert!(released, "the chest was not brought to the pedestal: it is at {:?} (wanted at {want:?}, phase {phase}), the carriers at {:?}", pose(g, chest).0, team.iter().map(|a| g.at(*a)).collect::<Vec<_>>());
+    for &actor in &team {
+        g.stand(actor, 1);
+    }
+    g.wait(30);
+    outcome(g, "chest", &format!("carried by {}", team.len()))
+}
+
+#[test]
+fn chest_is_carried_over_both_walls_onto_the_pedestal_by_a_lone_player() {
+    let mut g = solo("chest");
+    let result = play_chest(&mut g, &[1]);
+    assert_eq!(result["outcome"], "solved", "{result}");
+}
+
+#[test]
+fn chest_takes_both_pairs_of_hands_of_a_team_of_two() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    start(&mut g, 1, "chest");
+    let chest = usizes(&g.def("chest")["props"])[0];
+    let half = box_size(&g, chest).map(|x| x / 2.);
+    // One of the two alone pulls up with all they have: it does not leave the floor.
+    let (from, _) = pose(&g, chest);
+    assert!(g.walk(1, from[0], from[2] - 1.3));
+    g.stand(1, 1);
+    let grip = Grip::take(&mut g, 1, chest, [0., half[1], 0.]);
+    let mut highest = from[1];
+    for _ in 0..90 {
+        let (at, q) = pose(&g, chest);
+        highest = highest.max(at[1]);
+        let hand = on_prop(at, q, grip.local);
+        g.drive(1, Input { pull: Some([hand[0], hand[1] + 1.5, hand[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+    }
+    assert!(highest < from[1] + 0.1, "one of two lifted the chest from {:.2} to {highest:.2}", from[1]);
+    let (at, q) = pose(&g, chest);
+    g.drive(1, grip.ease(at, q));
+    g.r.action(1, Action::PropRelease).unwrap();
+    g.stand(1, 30);
+    // Both together carry it.
+    let result = play_chest(&mut g, &[1, 2]);
+    assert_eq!(result["outcome"], "solved", "{result}");
+}
+
+// ---- the warehouse
+
+/// The warehouse played as the room means it: the button is up under the ceiling by a wall, out of reach
+/// from the floor even at the top of a jump, so crates are carried under it and stacked into a column
+/// against that wall, as high as a jump from its top needs, with a stair of one crate less a step in
+/// front of it; the player goes up the stair jumping and presses the button at the top of the last jump.
+fn play_warehouse(g: &mut Game, actor: i32) -> Value {
+    let def = g.def("warehouse");
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let button = p3(&def["puzzle"]["button"]);
+    let crates = usizes(&def["props"]);
+    let edge = box_size(g, crates[0])[1];
+    let half = edge / 2.;
+    let floor = c[1];
+    // The wall the button is by, and the way from it into the room.
+    let walls = [
+        (c[0] + size[0] / 2. - button[0], [-1f32, 0f32]),
+        (button[0] - (c[0] - size[0] / 2.), [1., 0.]),
+        (c[2] + size[2] / 2. - button[2], [0., -1.]),
+        (button[2] - (c[2] - size[2] / 2.), [0., 1.]),
+    ];
+    let (gap, inward) = walls.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    // A column whose top plus a jump (the feet some 1.4 m up, the body's middle 0.85 m over them) comes
+    // within two metres of the button (it is pressed within 2.2 m of the body's middle).
+    let jump = 1.4 + 0.85;
+    let column = (1..=crates.len()).find(|n| floor + *n as f32 * edge + jump >= button[1] - 1.95).expect("a column of crates under the button reaches it");
+    let stair: Vec<usize> = (1..=column).rev().collect();
+    assert!(stair.iter().sum::<usize>() <= crates.len(), "{} crates make no stair up to a column of {column}", crates.len());
+    let foot = [button[0] + inward[0] * (half + 0.03 - gap), button[2] + inward[1] * (half + 0.03 - gap)];
+    let spot = |step: usize, level: usize| [foot[0] + inward[0] * step as f32 * (edge + 0.03), floor + half + level as f32 * edge, foot[1] + inward[1] * step as f32 * (edge + 0.03)];
+    let mut free = crates.clone();
+    for (step, height) in stair.iter().enumerate() {
+        for level in 0..*height {
+            let dest = spot(step, level);
+            // The nearest crate still on the floor, carried in over what is built already.
+            let k = (0..free.len()).min_by(|a, b| flat(g.prop(free[*a]), dest).total_cmp(&flat(g.prop(free[*b]), dest))).unwrap();
+            let prop = free.remove(k);
+            set_prop(g, actor, prop, dest, inward, dest[1].max(floor + half) + 0.45);
+            let laid = g.prop(prop);
+            assert!(flat(laid, dest) < 0.15 && (laid[1] - dest[1]).abs() < 0.08, "crate {prop} for step {step} level {level} lies at {laid:?}, not {dest:?}");
+        }
+    }
+    eprintln!("warehouse: a column of {column} crates against the wall and a stair of {stair:?}: {} of {} crates", stair.iter().sum::<usize>(), crates.len());
+    // Up the stair: walk into it, jump whenever on one's feet, and press at the top of a jump.
+    let last = spot(stair.len() - 1, 0);
+    assert!(g.walk(actor, last[0] + inward[0] * (half + 0.8), last[2] + inward[1] * (half + 0.8)), "could not walk up to the stair");
+    let (mut closest, mut highest, mut was) = (f32::MAX, 0f32, g.at(actor)[1]);
+    let mut pressed = false;
+    for _ in 0..600 {
+        let me = g.at(actor);
+        let far = apart(me, button);
+        closest = closest.min(far);
+        highest = highest.max(me[1]);
+        if far <= 2.1 {
+            g.press(actor, 0).unwrap_or_else(|e| panic!("the button at {button:?} from {me:?}: {e}"));
+            pressed = true;
+            break;
+        }
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(actor, Input { jump: steady, ..heading(me, foot[0], foot[1], 0.7) });
+    }
+    assert!(pressed, "the button stayed out of reach: the body's middle came {closest:.2} m from it at best and {:.2} m over the floor at most", highest - floor);
+    g.wait(5);
+    outcome(g, "warehouse", "a stair of crates")
+}
+
+#[test]
+fn warehouse_button_is_out_of_reach_from_the_floor() {
+    let mut g = solo("warehouse");
+    let button = p3(&g.def("warehouse")["puzzle"]["button"]);
+    // Right under it against the wall, jumping again and again.
+    assert!(g.walk(1, button[0], button[2] - 0.45));
+    let mut closest = f32::MAX;
+    let mut was = g.at(1)[1];
+    for _ in 0..150 {
+        let me = g.at(1);
+        closest = closest.min(apart(me, button));
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(1, Input { jump: steady, ..heading(me, button[0], button[2], 0.3) });
+    }
+    assert!(closest > 2.4, "the button is {closest:.2} m from the top of a jump off the floor");
+    assert_eq!(g.press(1, 0).unwrap_err(), "out_of_reach");
+}
+
+#[test]
+fn warehouse_button_is_pressed_from_the_top_of_a_stair_of_crates() {
+    let mut g = solo("warehouse");
+    let result = play_warehouse(&mut g, 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
+
+/// Not a rule to keep but a way round the room, shown for the audit: the crate pile in the corner by the
+/// button's wall (1.25 m high, furniture) is jumped onto from the floor, and a run along its top and a jump
+/// off its end toward the button bring the body's middle within reach. The room is solved without a
+/// crate moved. Run with `--ignored`; it fails once the room no longer allows it.
+#[test]
+#[ignore = "audit: the warehouse is solved off the crate pile without moving a crate"]
+fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
+    let mut g = solo("warehouse");
+    let def = g.def("warehouse");
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let button = p3(&def["puzzle"]["button"]);
+    let crates: Vec<(usize, [f32; 3])> = usizes(&def["props"]).into_iter().map(|i| (i, g.prop(i))).collect();
+    // The room's furniture a jump gets onto (a top between 1 and 1.6 m), the piece nearest the button:
+    // [x from, x to, z from, z to, top].
+    let shipped = map();
+    let o = shipped.origin;
+    let pile = shipped
+        .quest
+        .as_ref()
+        .unwrap()
+        .colliders
+        .iter()
+        .map(|b| [b.center[0] + o[0] - b.size[0] / 2., b.center[0] + o[0] + b.size[0] / 2., b.center[2] + o[2] - b.size[2] / 2., b.center[2] + o[2] + b.size[2] / 2., b.center[1] + o[1] + b.size[1] / 2.])
+        .filter(|b| (b[0] + b[1]) / 2. - c[0] < size[0] / 2. && c[0] - (b[0] + b[1]) / 2. < size[0] / 2. && ((b[2] + b[3]) / 2. - c[2]).abs() < size[2] / 2. && b[4] - c[1] > 1.0 && b[4] - c[1] < 1.6)
+        .min_by(|a, b| flat([(a[0] + a[1]) / 2., 0., (a[2] + a[3]) / 2.], button).total_cmp(&flat([(b[0] + b[1]) / 2., 0., (b[2] + b[3]) / 2.], button)))
+        .expect("furniture to stand on");
+    let mid = [(pile[0] + pile[1]) / 2., pile[4], (pile[2] + pile[3]) / 2.];
+    // Up onto it from the button's side, walking away from the button, to its far end.
+    let away = [mid[0] - button[0], mid[2] - button[2]];
+    let n = (away[0] * away[0] + away[1] * away[1]).sqrt();
+    let away = [away[0] / n, away[1] / n];
+    let reach = ((pile[1] - pile[0]) * away[0].abs() + (pile[3] - pile[2]) * away[1].abs()) / 2.;
+    assert!(g.walk(1, mid[0] - away[0] * (reach + 0.8), mid[2] - away[1] * (reach + 0.8)), "could not walk up to the pile");
+    let end = [mid[0] + away[0] * (reach - 0.45), mid[2] + away[1] * (reach - 0.45)];
+    let mut was = g.at(1)[1];
+    for _ in 0..120 {
+        let me = g.at(1);
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(1, Input { jump: steady && me[1] < pile[4], ..heading(me, end[0], end[1], 0.8) });
+    }
+    g.stand(1, 15);
+    assert!(g.at(1)[1] > pile[4] + 0.7, "up on the pile: {:?}", g.at(1));
+    // A run back along its top toward the button, a jump off its end, the button pressed in the air.
+    let (mut closest, mut jumped, mut pressed) = (f32::MAX, false, false);
+    let off = |x: f32, z: f32| x < pile[0] || x > pile[1] || z < pile[2] || z > pile[3];
+    for _ in 0..60 {
+        let me = g.at(1);
+        let far = apart(me, button);
+        closest = closest.min(far);
+        if far <= 2.2 && g.press(1, 0).is_ok() {
+            eprintln!("warehouse audit: pressed from {:.2} m, the body's middle {:.2} m over the floor", far, me[1] - c[1]);
+            pressed = true;
+            break;
+        }
+        let (dx, dz) = (button[0] - me[0], button[2] - me[2]);
+        let n = (dx * dx + dz * dz).sqrt();
+        // Off at the edge: a quarter of a metre further would be over the floor.
+        let jump = jumped || (me[1] > pile[4] + 0.7 && off(me[0] + dx / n * 0.25, me[2] + dz / n * 0.25));
+        g.drive(1, Input { direction: [dx / n, dz / n], yaw: dx.atan2(dz).to_degrees(), sprint: true, jump: jump && !jumped, ..Default::default() });
+        jumped |= jump;
+    }
+    assert!(pressed, "the button stayed out of reach off the pile: {closest:.2} m at best");
+    g.wait(5);
+    let result = outcome(&g, "warehouse", "off the crate pile");
+    assert_eq!(result["outcome"], "solved");
+    for (i, home) in crates {
+        assert!(flat(g.prop(i), home) < 0.05, "crate {i} was moved");
+    }
+}
+
+/// Not a rule to keep, shown for the audit: the chest's weight is set for the team when the run starts
+/// (2.6 kg a member) and stays so. A member the host sends home, or one whose connection drops, takes a
+/// pair of hands away but not their share of the weight: the rest cannot lift it any more and the run
+/// can only run out or be skipped. Run with `--ignored`; it fails once the weight follows who is left.
+#[test]
+#[ignore = "audit: a team that loses a member mid-run can no longer lift the chest"]
+fn chest_audit_is_too_heavy_for_the_rest_once_a_member_is_gone() {
+    for gone in ["sent home", "dropped"] {
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "chest");
+        if gone == "sent home" {
+            g.host(QuestCommand::Home { actor: 2 }).unwrap();
+        } else {
+            g.r.leave(2).unwrap();
+        }
+        g.wait(10);
+        assert_eq!(g.room("chest")["team"], 1, "the room plays on with one member ({gone})");
+        let chest = usizes(&g.def("chest")["props"])[0];
+        let half = box_size(&g, chest).map(|x| x / 2.);
+        let (from, _) = pose(&g, chest);
+        assert!(g.walk(1, from[0], from[2] - 1.3));
+        g.stand(1, 1);
+        let grip = Grip::take(&mut g, 1, chest, [0., half[1], 0.]);
+        let mut highest = from[1];
+        for _ in 0..120 {
+            let (at, q) = pose(&g, chest);
+            highest = highest.max(at[1]);
+            let hand = on_prop(at, q, grip.local);
+            g.drive(1, Input { pull: Some([hand[0], hand[1] + 1.5, hand[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+        }
+        eprintln!("chest audit, the other member {gone}: the one left lifted it from {:.2} to {highest:.2} at most", from[1]);
+        assert!(highest < from[1] + 0.1, "the member left lifted the chest ({gone}): {highest:.2}");
+    }
+}
