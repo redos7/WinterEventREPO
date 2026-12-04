@@ -12,7 +12,7 @@ nodes by name, so the moving parts are named to sort after it); the parts that m
 of their own, each about its own pivot, and node extras say where the pivots and the points of interest are,
 already in Unity's measure (Unity = Blender x, z, y; the front of everything is Blender -Y, Unity -Z).
 """
-import bpy, bmesh, json, hashlib, math, pathlib, random, sys
+import bpy, bmesh, json, hashlib, math, os, pathlib, random, sys
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
@@ -20,8 +20,9 @@ from mathutils.bvhtree import BVHTree
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def opt(name, default): return ARGS[ARGS.index(name) + 1] if name in ARGS else default
-KIT = pathlib.Path(opt('--kit', '/Users/server/dpw-033-notes/meshy'))
-PREVIEWS = pathlib.Path(opt('--previews', '/Users/server/dpw-033-notes/kit217-previews'))
+# The raw models and the preview renders live outside the repository (the models are not ours to publish).
+KIT = pathlib.Path(opt('--kit', os.environ.get('RED_KIT_DIR', 'kit217-models')))
+PREVIEWS = pathlib.Path(opt('--previews', os.environ.get('RED_KIT_PREVIEWS', 'kit217-previews')))
 ONLY = opt('--only', 'all')
 ATLAS, CELL, PAD = 2048, 512, 6
 rng = random.Random(217)
