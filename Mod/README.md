@@ -605,6 +605,18 @@ in.
 game, part by part (before, one saw every guest in one's own colours). A player on an older version is
 seen in the game's first colour.
 
+**Others without the delay.** A player walking or running is drawn where the world has them by now,
+not where they were when the last word about them left the server: a running player was drawn about a
+tenth of a second and half a metre behind (more on a slow line), now about half that, as near as the
+game itself shows its players, with no swing past a stop or a sharp turn. What one's own game sends
+goes out at the end of the frame it was made in, not a frame later.
+
+**The tumble (Q) as in the game.** A player who throws themselves down is drawn as the game draws a
+tumbling player: its own tumble clips, the body rolling over on the floor (it used to roll a quarter
+of a metre under it), lying on its side and, after two seconds of lying still, turning up onto its foot
+the way its player looks. Tumbling into somebody at a run knocks them down, as in the game, with its
+thump, shake and spark; tumbling at a walk does not.
+
 **Not thrown out when the server falls silent.** Three seconds without a word from the Event Server
 (a stalled line, a busy connection) threw one out to the menu with «Native world state stopped
 arriving». Now the screen says «Связь с сервером прервалась — ждём (N с)» and the game waits; it
@@ -646,6 +658,27 @@ the sparkling wine fizzes; the glasses are clear. In the hand it lies calm while
 an operator following one of its members was carried back to the hall with them (and into their next
 room). A follow now lets go when the server sends the followed player somewhere else, and the camera
 stays where it was; landing ends a follow too. The host's call to gather brings in the guests only.
+
+**The hall's sound system.** What is amplified in the hall (the DJ at the desk, the host on the
+stage, a quest room shown on the screen) comes from loudspeakers all round the room as in a cinema:
+the pair by the stage, more on the side posts and the back wall, each a few milliseconds later so the
+voice stays on the stage while the room sounds wide; the level is even over the whole hall. Out of
+doors it is heard over the whole estate as music from a building is heard: muffled, quieter and with
+more echo the further one goes, the slap of it off the buildings and a long dark tail. Not in the
+quest rooms. Nothing of it runs while nobody is amplified.
+
+**The station clock** is a turret sitting astride the station's ridge now, with its saddle, flashing
+and snow on the roof, instead of a block standing on the canopy that showed through it from below.
+
+**Quest levels.** The host sets the evening's level on the console between rooms: easy, normal or
+hard. Normal is the evening as it was; easy gives more time, shorter codes and tunes and forgives a
+slip; hard asks more of every room (longer codes, more rounds, tighter windows and limits, a fine for
+a mistake) and is worth more points. Boards and the mission line say the level. A room's team no
+longer gets stuck when one of them drops out or is sent home (the chest grows lighter with fewer
+hands; the wardrobe, the floor, the mirrors, the bridge and the counterweight count who is in the
+room); the telegraph's code is no longer readable from the buttons' side; the library's catalogue and
+the floor's path show only to whoever really stands on the gallery; the floor cannot be walked round
+along its walls; no snow falls in the wing's northern rooms.
 
 **A night under the moon.** The moon is the light out of doors: a cool silver-white light from where
 it hangs in the north, with long, sharp shadows of the firs, lamp posts, fences and houses across the
