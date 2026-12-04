@@ -202,6 +202,10 @@ fn grab_force_scale(body: &RigidBody, point: Vector, gain: f32, grabbers: f32, d
     let stiff = 1. + 0.5 * (sum + (2. * squares - sum * sum).max(0.).sqrt());
     1. / (gain * stiff * grabbers * (GRAB_DAMPING * dt + GRAB_SPRING * 20. * dt * dt)).max(1.)
 }
+fn grab_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RED_GRAB_TRACE").is_some())
+}
 /// The stock grabber's pull on a grab point toward where its holder pulls it to (PhysGrabObject.
 /// PhysicsGrabbingManipulation for a holder of grab strength 1): a spring with damping on that point, bounded by the
 /// force limit, eased off within the last ten centimetres and scaled down by `grab_force_scale`. An acceleration, before
@@ -486,11 +490,21 @@ impl Room {
         // weighs 2 kg there, and four pairs of hands would carry a friend up on a plank).
         let mut stood_on = [false; MAX_PROPS];
         if counts.iter().any(|c| *c > 0) {
-            // (Whatever the round end of the body rests on, an edge included: a ball as big as that end round it.)
-            let foot = SharedShape::ball(PLAYER_RADIUS + 0.02);
+            // (Whatever the round end of the body rests on, an edge included: a ball as big as that end round it. But
+            // only what reaches down under it, to within 12 cm of the soles: a thing carried low against the shins
+            // touches that ball too, and is not stood on.)
+            let round_end = SharedShape::ball(PLAYER_RADIUS + 0.02);
+            let sole = SharedShape::cuboid(PLAYER_RADIUS + 0.02, 0.085, PLAYER_RADIUS + 0.02);
             for p in self.players.values() {
-                let end = self.physics.bodies[p.body].translation() - Vector::Y * (p.half() - PLAYER_RADIUS);
-                for (c, _) in self.physics.intersect_shape(Pose::from_translation(end), foot.as_ref(), QueryFilter::default().exclude_collider(p.collider)) {
+                let at = self.physics.bodies[p.body].translation();
+                let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+                let under: Vec<ColliderHandle> = self
+                    .physics
+                    .intersect_shape(Pose::from_translation(at - Vector::Y * (p.half() - 0.035)), sole.as_ref(), filter)
+                    .map(|(c, _)| c)
+                    .collect();
+                let end = at - Vector::Y * (p.half() - PLAYER_RADIUS);
+                for (c, _) in self.physics.intersect_shape(Pose::from_translation(end), round_end.as_ref(), filter).filter(|(c, _)| under.contains(c)) {
                     if let Some(i) = self.props.iter().position(|prop| prop.collider == c) {
                         stood_on[i] = true;
                     }
@@ -543,6 +557,13 @@ impl Room {
             }
             let applied = grab.force.lerp(acceleration, 0.8);
             grab.force = acceleration;
+            // RED_GRAB_TRACE=1: every holder's pull, five times a second (why a thing does or does not come up).
+            if grab_trace() && self.tick % crate::ticks(0.2) == 0 {
+                eprintln!(
+                    "GRAB tick {} actor {actor} prop {} mass {mass:.2} holders {count} point {point:.2?} puller {puller:.2?} pull {acceleration:.2?} stood_on {} v {:.2?}",
+                    self.tick, grab.prop, stood_on[grab.prop], body.linvel()
+                );
+            }
             let sum = &mut sums[grab.prop];
             sum.twist += (point - body.center_of_mass()).cross(applied * mass);
             sum.pull += acceleration;
