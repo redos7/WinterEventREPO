@@ -36,3 +36,43 @@ fn room()->Room {let m=Map::read(include_bytes!("../data/cabaret.json")).unwrap(
  assert_eq!(r.action(2,Action::RolePrimary).unwrap_err(),"microphone_occupied");r.join(3,"late".into()).unwrap();assert_eq!(r.snapshot()["stage_roles"]["microphone"],1);
  r.leave(1).unwrap();r.action(2,Action::RolePrimary).unwrap();r.set_role(2,StageRole::Guest).unwrap();assert_eq!(r.snapshot()["stage_roles"]["microphone"],0);
 }
+// 2.19: the DJ desk says what the hall hears; the booth everybody sees shows it.
+fn track(title:&str,decks:u8,fader:u8)->Action{Action::DjTrack{title:title.into(),decks,fader}}
+#[test] fn dj_track_only_from_the_dj_at_the_desk(){
+ let mut r=room();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null,"the key is there (a client tells the feature by it), empty");
+ assert_eq!(r.action(1,track("Song",1,0)).unwrap_err(),"dj_required");
+ r.set_role(1,StageRole::Dj).unwrap();assert_eq!(r.action(1,track("Song",1,0)).unwrap_err(),"dj_desk_required");
+ r.action(1,Action::RolePrimary).unwrap();let before=r.revision;r.action(1,track("  Song  ",1,0)).unwrap();assert!(r.revision>before);
+ let t=&r.snapshot()["stage_roles"]["dj_track"];assert_eq!(t["title"],"Song");assert_eq!(t["actor"],1);assert_eq!(t["decks"],1);assert_eq!(t["fader"],0);
+ // Leaving the desk, losing the role and leaving the room each take the title down.
+ r.action(1,Action::RolePrimary).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
+ r.action(1,Action::RolePrimary).unwrap();for _ in 0..31{r.step();}r.action(1,track("Song",1,0)).unwrap();r.set_role(1,StageRole::Guest).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
+ r.set_role(1,StageRole::Dj).unwrap();r.action(1,Action::RolePrimary).unwrap();for _ in 0..31{r.step();}r.action(1,track("Song",1,0)).unwrap();r.leave(1).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
+}
+#[test] fn dj_track_is_bounded(){
+ let mut r=room();r.set_role(1,StageRole::Dj).unwrap();r.action(1,Action::RolePrimary).unwrap();
+ let long:String="я".repeat(red_native_world::world::DJ_TITLE_CHARS);r.action(1,track(&long,1,0)).unwrap();
+ assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["title"].as_str().unwrap().chars().count(),80,"80 letters of any alphabet fit (chars, not bytes)");
+ for _ in 0..31{r.step();}
+ assert_eq!(r.action(1,track(&(long.clone()+"я"),1,0)).unwrap_err(),"title_too_long");
+ assert_eq!(r.action(1,track("one\ntwo",1,0)).unwrap_err(),"invalid_title");
+ assert_eq!(r.action(1,track("evil\u{202e}txt",1,0)).unwrap_err(),"invalid_title");
+ assert_eq!(r.action(1,track("Song",4,0)).unwrap_err(),"invalid_dj_track");
+ assert_eq!(r.action(1,track("Song",1,101)).unwrap_err(),"invalid_dj_track");
+ assert!(serde_json::from_str::<Action>(r#"{"action":"dj_track","title":"x","volume":3}"#).is_err(),"unknown fields refused");
+ match serde_json::from_str::<Action>(r#"{"action":"dj_track","title":"x"}"#).unwrap(){Action::DjTrack{decks,fader,..}=>assert_eq!((decks,fader),(0,0)),_=>panic!()}
+}
+#[test] fn dj_track_is_rate_limited_but_silence_always_goes(){
+ let mut r=room();r.set_role(1,StageRole::Dj).unwrap();r.action(1,Action::RolePrimary).unwrap();
+ r.action(1,track("First",1,0)).unwrap();let rev=r.revision;
+ // The same state again is no change and no revision.
+ r.action(1,track("First",1,0)).unwrap();assert_eq!(r.revision,rev);
+ assert_eq!(r.action(1,track("First",3,40)).unwrap_err(),"dj_track_rate");
+ for _ in 0..29{r.step();}assert_eq!(r.action(1,track("First",3,40)).unwrap_err(),"dj_track_rate");
+ r.step();r.action(1,track("First",3,40)).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["fader"],40);
+ // Stopping is never refused, however soon.
+ r.action(1,track("",0,0)).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
+ let rev=r.revision;r.action(1,track("",0,0)).unwrap();assert_eq!(r.revision,rev,"silence twice is one change");
+ // A stop does not open a way round the limit: the next title waits its second too.
+ assert_eq!(r.action(1,track("Second",2,100)).unwrap_err(),"dj_track_rate");for _ in 0..30{r.step();}r.action(1,track("Second",2,100)).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["title"],"Second");
+}
