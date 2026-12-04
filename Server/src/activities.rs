@@ -1,7 +1,7 @@
 //! Server-owned Cabaret mechanisms. Clients submit bounded CAS intentions;
 //! proximity, transitions, ownership and clocks are decided here, never by PUN.
 use crate::world::Map;
-use rapier3d::prelude::*;
+use crate::physics::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
