@@ -403,8 +403,11 @@ namespace StarlightCabaret
         }
         public void RefreshVisibility(Transform controller, Camera camera) => sky.RefreshVisibility(controller, camera);
 
+        /// Whether the venue is drawn (SetVisible): lights switched on and off by others follow it (HallLightScenes).
+        public bool Visible { get; private set; } = true;
         public void SetVisible(bool visible)
         {
+            Visible = visible;
             sky.Enable(visible);
             foreach(var r in Root.GetComponentsInChildren<Renderer>())r.enabled=visible;
             foreach(var l in Root.GetComponentsInChildren<Light>())l.enabled=visible;
