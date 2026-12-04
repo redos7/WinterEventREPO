@@ -478,7 +478,7 @@ namespace StarlightCabaret
                 if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Звёздное кабаре • миром управляет сервер";
                 // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
                 if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber),next["map"]);
-                if(!active){active=true;if(predictionSupported){var own=next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);}StartCoroutine(Boot(generation));}
+                if(!active){active=true;quietSince=-1;if(predictionSupported){var own=next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);}StartCoroutine(Boot(generation));}
             }
             catch(Exception e){Fail(e.Message);}
         }
@@ -622,7 +622,7 @@ namespace StarlightCabaret
             var shown=visual.GetComponentsInChildren<Renderer>(false);if(shown.Length<5&&reported++<5)Debug.LogWarning("[Native Cabaret] a guest drawn from «"+template.name+"» shows only "+shown.Length+" renderers");
             return view;
         }
-        static int reported;
+        static int reported;bool placed;
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
         Transform rightArm;Quaternion armRest,armHold;float holding;bool holds;
         internal bool ArmsAtRest{get;private set;}
@@ -632,6 +632,10 @@ namespace StarlightCabaret
         internal void Set(Vector3 pos,float yaw,Vector3 velocity,string name,bool seated,bool fallen=false,bool carried=false)
         {
             gameObject.name="Native guest • "+name;target=pos;rotation=Quaternion.Euler(0,yaw,0);
+            // A guest just come in, or put somewhere else by the server (a quest room, the hall, the train), is there at
+            // once. Eased there (LateUpdate) it flew in from the world's middle, where its picture is made, or streaked
+            // across the estate from where it was: a fifth of a second, seen by everybody at every arrival.
+            if(!placed||(transform.position-pos).sqrMagnitude>9f){transform.position=pos;transform.rotation=rotation;placed=true;}
             // The stock avatar's own animator: a guest runs, slides, jumps, falls and tumbles as a player of the stock game is seen to.
             float pace=new Vector2(velocity.x,velocity.z).magnitude;bool air=!carried&&!seated&&!fallen&&Mathf.Abs(velocity.y)>1.2f,sliding=seated&&!carried&&pace>2.6f;
             foreach(var a in animators)
