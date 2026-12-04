@@ -42,7 +42,7 @@ namespace StarlightCabaret
             // whole screen) in this canvas's units, which are a 720-line screen's pixels.
             float promptSize=prompt?(prompt.enableAutoSizing?Mathf.Max(prompt.fontSize,prompt.fontSizeMax):prompt.fontSize):0;var promptCanvas=prompt?prompt.GetComponentsInParent<Canvas>(true).LastOrDefault():null;
             float canvasHeight=promptCanvas?((RectTransform)promptCanvas.transform).rect.height:0,promptUnits=promptSize>0&&canvasHeight>0?promptSize*720f/canvasHeight:0;
-            big=Mathf.Max(18,promptUnits>0?Mathf.Ceil(promptUnits*1.02f):22);small=Mathf.Ceil(big*.75f);
+            big=Mathf.Max(18,promptUnits>0?Mathf.Ceil(promptUnits*1.02f):22);small=Mathf.Ceil(big*.8f);
             Sizes="prompt "+promptSize.ToString("F1")+" on a "+canvasHeight.ToString("F0")+"-high canvas = "+promptUnits.ToString("F1")+" units; HUD title "+big+", small lines "+small;
             Debug.Log("[Starlight Cabaret] DJ HUD sizes: "+Sizes+" | "+Fonts);
             root=new GameObject("DJ level",typeof(RectTransform));root.layer=5;root.transform.SetParent(help.transform.parent,false);
@@ -77,7 +77,8 @@ namespace StarlightCabaret
             if(lacking.Length==0){Fonts="the prompt's face "+face.name+" has the whole alphabet";return face;}
             var chain=new List<TMP_FontAsset>();if(face.fallbackFontAssetTable!=null)chain.AddRange(face.fallbackFontAssetTable);
             try{if(TMP_Settings.fallbackFontAssets!=null)chain.AddRange(TMP_Settings.fallbackFontAssets);if(TMP_Settings.defaultFontAsset)chain.Add(TMP_Settings.defaultFontAsset);}catch(System.Exception){}
-            var cover=chain.FirstOrDefault(f=>f&&lacking.All(c=>f.HasCharacter(c,false,false)||f.atlasPopulationMode==AtlasPopulationMode.Dynamic&&f.HasCharacter(c,false,true)));
+            // (Looked up, never added: a face that cannot load its file would only log errors trying.)
+            var cover=chain.FirstOrDefault(f=>f&&lacking.All(c=>f.HasCharacter(c,false,false)));
             if(cover){Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; TMP's own fallback "+cover.name+" draws them";return face;}
             var all=Resources.FindObjectsOfTypeAll<TMP_FontAsset>().Where(f=>f&&f!=face).ToArray();
             var whole=all.FirstOrDefault(f=>f.atlasPopulationMode==AtlasPopulationMode.Static&&f.HasCharacters(Cyrillic,out uint[] _,false,false))??all.FirstOrDefault(f=>f.HasCharacters(Cyrillic,out uint[] _,false,false));
