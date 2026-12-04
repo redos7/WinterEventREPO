@@ -762,6 +762,7 @@ impl Room {
         };
         made.stall_stock();
         made.snow_reset();
+        made.kinematic_targets(true);
         Ok(made)
     }
     pub fn restore(s: SavedRoom, map: Arc<Map>, epoch: u64) -> Result<Self> {
@@ -776,6 +777,7 @@ impl Room {
         r.activities.restore();
         r.activities.post[3] = r.stamp as i32;
         r.tick = s.tick;
+        r.kinematic_targets(true);
         if let Some(evening) = s.evening {
             r.evening_restore(evening)?;
         }
@@ -1095,6 +1097,9 @@ impl Room {
                 p.grab = None;
                 self.physics.bodies[p.body]
                     .set_body_type(RigidBodyType::KinematicPositionBased, true);
+                // Put on the berth at once (see Room::kinematic_targets).
+                let (on, _) = self.activities.rider(&self.map, berth);
+                self.physics.bodies[p.body].set_translation(on + Vector::from_array(self.map.origin), true);
             }
             Action::Disembark => {
                 if !self.activities.berths.contains(&actor) {
@@ -1208,23 +1213,7 @@ impl Room {
         self.screen_step();
         self.activities.step(&self.map, self.tick);
         self.train_timetable();
-        let age = if self.activities.rail[5] == 0 {
-            0.
-        } else {
-            Activities::clock(self.tick).wrapping_sub(self.activities.rail[5]) as f32 / 1000.
-        };
-        let t = ((age - 4.5) / 1.4).clamp(0., 1.);
-        let shift = 3.05 * t * t * (3. - 2. * t);
-        self.physics.bodies[self.gate_body]
-            .set_next_kinematic_translation(self.map.point([shift, 1.39, -35.49]));
-        let track = Track::new(&self.map);
-        let cars = self.car_bodies.iter().enumerate().map(|(i, body)| (*body, Activities::car_at(self.activities.progress, i + 1)));
-        for (handle, s) in [(self.engine_body, self.activities.progress), (self.coach_body, self.activities.progress - 5.30)].into_iter().chain(cars) {
-            self.physics.bodies[handle].set_next_kinematic_position(Pose::from_parts(
-                track.at(s) + Vector::from_array(self.map.origin),
-                track.frame(s),
-            ));
-        }
+        self.kinematic_targets(false);
         // Change the authoritative capsule without moving the player's feet.
         // Expanding under a ceiling is forbidden; client posture cannot override this.
         let posture: Vec<_> = self
@@ -1413,9 +1402,9 @@ impl Room {
                     // Lain still for two seconds, the stock body turns to look the way its player looks, eased in over
                     // two more (PlayerTumble.FixedUpdate: PhysFollowRotation toward the camera, at most 5 on its unit
                     // inertia, at three a second); it ends up sitting the way the player faces, on its flat foot. The
-                    // stock body is 2 kg on that unit inertia and the torque lifts it onto its foot; this one weighs a
-                    // person (60 kg on 1.7) and the same torque does not stir it, so it is turned as the stock one
-                    // comes out: toward the look at three a second, at most 5 rad/s, and the ground lifts it as it turns.
+                    // stock body is 2 kg on that unit inertia and the torque lifts it onto its foot; this one is 2 kg on
+                    // its two shapes' own inertia, so it is turned as the stock one comes out instead: toward the look
+                    // at three a second, at most 5 rad/s, and the ground lifts it as it turns.
                     if fallen.still > 2. {
                         // Turned by hand meanwhile: the ground does not turn it back between two turns.
                         if fallen.look == 0. {
@@ -2375,6 +2364,7 @@ include!("props.rs");
 include!("drinks.rs");
 include!("snow.rs");
 include!("tumble.rs");
+include!("motion.rs");
 // (The game's own cases are PhysX's: on the Rapier way back they are not expected to hold.)
 #[cfg(all(test, not(feature = "rapier")))]
 include!("parity.rs");
