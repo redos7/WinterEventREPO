@@ -1,6 +1,6 @@
 # Quest evening
 
-Status: 2.13.0 (backend, client, twenty rooms, the night run, the hunt and scores).
+Status: 2.13.0 (backend, client, twenty rooms, the night run, the hunt and scores); 2.18: difficulty levels.
 
 An evening the host runs by hand: guests are dealt into teams, teams are sent
 one at a time into sealed puzzle rooms, every solved room moves the estate
@@ -23,7 +23,10 @@ it and back to the hall when it ends, whatever the outcome. Teams that have
 not played yet wait on the excursion train (five carriages, twenty berths; the
 first carriage is left for people boarding from the platform): dealing teams
 seats every team that fits as a whole, and the host can send a team to the
-hall or the train at any time between rooms.
+hall or the train at any time between rooms. A member who leaves a running
+room (sent to the hall with `home`, dropped, or back after a drop: in the
+team again by their name, but in the hall) is not waited for: the rooms count
+the members in the room.
 
 ## Commands
 
@@ -40,7 +43,8 @@ stage role (`host_required` otherwise).
 | `hint` | `room` | publish the room's hint now (it appears by itself after `hint_after` seconds) |
 | `skip` | `room` | end the run without a minute |
 | `finale` | | strike midnight now |
-| `reset` | | clear teams, runs, results and the clock; everyone in the wing returns to the hall |
+| `reset` | | clear teams, runs, results and the clock; everyone in the wing returns to the hall (the level stays) |
+| `difficulty` | `level` `easy`/`normal`/`hard` | the level rooms started from now on are played at; a running room keeps its own |
 
 Players act with `{"action":"quest_press","button":n}` (within 2.2 m of the
 button, valve, drawer or mirror, in the room their team is running) and with
@@ -64,26 +68,60 @@ back when a run starts) and `puzzle`:
 
 | type | solved when |
 | --- | --- |
-| `wardrobe` | the team wears exactly the drawn set of costumes and all show the drawn face at once, for a second |
-| `sequence` | the drawn code is pressed in order; a wrong button clears the entry and counts a mistake |
+| `wardrobe` | everyone in the room wears a different one of the drawn costumes (one a member: the whole set while all are there) and all show the drawn face at once, for a second |
+| `sequence` | the drawn code is pressed in order; a wrong button clears the entry and counts a mistake; clients write the code on the board for the board's side of the glass only (the buttons' side is told it) |
 | `scale` | released weights resting on the plate add up to the drawn target |
-| `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member, too much for fewer hands |
+| `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member in the room, too much for fewer hands (a member sent home or dropped takes their share along) |
 | `sort` | every prop of each kind rests, released, in the bin drawn for that kind |
 | `reach` | the button is pressed (it is placed where only a built stair of crates reaches) |
-| `floor` | every walker (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included |
+| `floor` | every walker in the room (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included, and so does going round the grid beside it; with no walker left the run ends as skipped; clients light the path for someone on the gallery |
 | `boiler` | every valve's pressure stays inside 35–65 for fifteen seconds; pressure rises by itself, a press vents, a gauge that reaches 100 blows back to 50 and counts a mistake |
 | `memory` | all pairs are found; two open drawers that differ close again and count a mistake |
-| `mirrors` | the beam reaches the receiver while the floor plates are stood on; each press turns that mirror and the next one a quarter |
-| `gather` | every member stands in the goal zone; a player or plank that falls below `fall_below` is put back |
+| `mirrors` | the beam reaches the receiver while the floor plates are stood on (one a person in the room, up to all); each press turns that mirror and the next one a quarter |
+| `gather` | everyone in the room stands in the goal zone; a player or plank that falls below `fall_below` is put back |
 | `pipes` | water entering the wall on the left reaches the outlet on the right and holds for a second; a press turns one section a quarter (straight, elbow and tee sections; the drawn layout always has a way through) |
 | `order` | the drawn recipe is laid on the counter one ingredient at a time, in order; a wrong ingredient counts a mistake and puts every prop of the room back |
-| `plates` | the lever is pulled while exactly the drawn number of members stands on every plate (the counts leave one member free for the lever) |
-| `sort` with `secret` | as `sort`, but clients only write the catalogue out for a member standing on the gallery |
+| `plates` | the lever is pulled while exactly the drawn number of members stands on every plate (the counts leave one member free for the lever; drawn again for the people in the room when one goes) |
+| `sort` with `secret` | as `sort`, but clients only write the catalogue out for a member standing on the gallery (over its deck and above 2.2 m: height alone is furniture) |
 | `toss` | a ball comes to rest in each tub of the drawn order; a ball in the wrong tub clears the count, a member who steps over the line is sent back, a ball lying on the field comes home |
 | `relay` | the frame carrying the called sign is pressed while it is called, `length` times running; the called sign changes every `window` seconds, a missed window or a wrong frame clears the run |
 | `cellar` | the marks whose signs are on the board are pressed in order; clients only draw a mark near the room's one `lantern` prop |
 | `simon` | the tune the bells play is rung back; it grows by a note for `rounds` rounds, a wrong bell replays the same tune, nobody rings while the bells play |
 | `voyage` | the team, seated on the express for one lap, presses the signs hanging over the line in the order it passes them, before the train is home again |
+
+## Levels
+
+The host sets the evening's level on the console (Teams view, «Уровень сложности»). A room takes the level
+it is started at and keeps it; results, the checkpoint and the snapshot carry it. Normal is every room as
+authored, draw for draw. Easy and hard change each puzzle through its own parameters:
+
+| | easy | hard |
+| --- | --- | --- |
+| every room | time ×1.5, the hint at half its authored time; a slip is forgiven where a puzzle has one: the mistake is counted, what was done stays done (codes, recipe, tubs, the relay's run, the night run) | time ×0.75, no hint unless the host gives it; every mistake takes 10 s off the clock (memory's mismatches excepted: they are how the pairs are learnt) |
+| `wardrobe` | | the face is held 3 s together, not 1 |
+| `sequence` | code 2 shorter | code 3 longer (12 at most) |
+| `scale` | a weight fewer in the target | a weight more |
+| `deliver` `all_hands` | 2.3 kg a member (still too heavy for one fewer, up to four) | 2.75 kg a member: barely off the floor |
+| `sort` | | a prop set down where another kind belongs is a mistake and goes back; the bins carry numbers only and the board the catalogue |
+| `floor` | at most one tile aside a row | aside in every row, as far as the floor goes |
+| `boiler` | band 30–70, held 10 s, gauges climb 2–5/s | band 40–60, held 20 s, 3–8/s |
+| `memory` | two pairs fewer (the last drawers are out of play, `-2`); a mismatch shows 3 s | a mismatch shows 0.75 s (1.5 at normal) |
+| `mirrors` | putting them right one after another always works | the last mirror always needs the parity trick (two quarters off) |
+| `pipes` | the way through runs along one row | it changes row in every column |
+| `order` | recipe a step shorter | a step longer |
+| `plates` | | a second load is drawn once the first is right |
+| `toss` | a tub fewer | a tub more |
+| `relay` | a sign fewer, 2 s more a sign | a sign more, 2 s less |
+| `cellar` | a mark fewer | a wrong mark moves the signs to other marks (the board's stay); the length stays, a 2.17 client draws that many |
+| `simon` | a round fewer, from a tune a note shorter | a round more |
+| `voyage` | the first signs only (two fewer) | each sign must be in the lock before the train passes the next, else the lock clears; the lap is the clock at every level |
+
+A solved room pays every member 3, 5 or 8 points (`quest_defs.levels`). The snapshot's `started` is moved so
+that `limit - (tick - started) / 30` with the room's authored `limit` is still what is left: a client without
+levels counts down right (on easy it shows the authored limit until less is left); a client with them uses
+`begun` (the real start), the run's `limit` and `penalty`. What a level drew that a 2.17 client reads from the
+room's definition comes with the state (`hold`, `band`, `pairs`, `length`, `window`, `rounds`, `first`,
+`round`, `strict`, `in_time`, `passed`); such a client shows the authored numbers there.
 
 The night run is not a room of the wing. Starting it needs the train parked at
 home (`train_away`) and berths for the whole team (`train_full`); the server
@@ -95,7 +133,10 @@ run ends (`voyage_running`). It ends unsolved when the train stops at home.
 Answers are drawn per run. They are part of the public room state
 (`quest.rooms[i].state`) because the puzzles are about cooperation, not
 secrecy from a packet sniffer: a board that only half the team can see is
-enforced by the room's geometry.
+enforced by the room's geometry, and where a clear glass or a gallery does not
+hide it by itself, by the client writing it out only on the reader's side (the
+telegraph's code, the photolab's called sign) or on the gallery's deck (the
+floor's path, the library's catalogue).
 
 ## The hunt and the scores
 
@@ -123,10 +164,11 @@ asks clients to put the scores on the stage screen.
 ## Snapshot
 
 ```json
-"quest": {"minutes":3,"struck":0,
+"quest": {"minutes":3,"struck":0,"difficulty":"normal",
   "teams":[{"id":1,"name":"Лисы","members":[4,7],"place":"telegraph"}],
-  "rooms":[{"id":"telegraph","team":1,"started":5321,"remaining":212,"mistakes":1,"hint":"","state":{…}}],
-  "results":[{"team":2,"room":"scale","outcome":"solved","seconds":141,"mistakes":0}],
+  "rooms":[{"id":"telegraph","team":1,"started":5321,"remaining":212,"mistakes":1,"hint":"","state":{…},
+             "level":"normal","begun":5321,"limit":300,"penalty":0}],
+  "results":[{"team":2,"room":"scale","outcome":"solved","seconds":141,"mistakes":0,"level":"normal"}],
   "scores":[{"actor":4,"name":"…","points":25,"finds":2,"rooms":1,"here":true}],
   "hunt":{"round":3,"kind":1,"count":3,"running":true,"remaining":212,"items":[[x,y,z]],"found":[{"actor":4,"name":"…"}],"hint":null},
   "board":false}
@@ -138,9 +180,14 @@ memory only: a backend restart ends the evening and returns nobody to a room.
 
 ## Checks
 
-`tests/quest.rs`: twenty-seven tests that play every room on foot (walking,
-carrying, pressing) through the public action interface, including a failed
-attempt for each rule that sends a player back. The client side is checked in
+`tests/quest.rs`: tests that play every room on foot (walking, carrying,
+pressing) through the public action interface, including a failed attempt for
+each rule that sends a player back, and all 21 rooms again at each level from
+what they show (the sort rooms, the mirrors, the chest and the warehouse with
+simulated hands and jumps); one test, ignored, shows the warehouse button
+reached off the corner crate pile without a crate moved (for the audit); what each level draws, room by room, and that a 2.17 client's
+clock stays right. `quest.rs` `level_regression`: the mirrors' parity trick and
+memory's peek per level. The client side is checked in
 the real game by a private scenario: the host's desk through the Esc menu, a
 guest walking a code in, the operator's jump and follow, the train, then each
 room of the second set entered and acted in (a pipe turned, a plate stood on,

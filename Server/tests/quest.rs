@@ -3,7 +3,7 @@
 //! passes when state is set from outside would not prove it can be solved.
 use red_native_world::{
     engine::Engine,
-    world::{Action, Input, Map, QuestCommand, Room, StageRole},
+    world::{Action, Difficulty, Input, Map, QuestCommand, Room, StageRole},
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -330,6 +330,30 @@ fn scale_wants_the_exact_weight_set_down() {
     }
     g.wait(90);
     assert_eq!(g.result("scale").expect("solved")["outcome"], "solved", "platform shows {}", g.room("scale"));
+}
+
+/// Going round the grid is not crossing it: a walker beside it, in the strip along a wall level with its rows, is
+/// sent back as from a wrong tile. (Those strips were never looked at: a walker could reach the goal round the
+/// grid with nobody guiding them.)
+#[test]
+fn creaking_floor_sends_back_a_walker_going_round_the_grid() {
+    for side in [-1f32, 1.] {
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "floor");
+        let puzzle = g.def("floor")["puzzle"].clone();
+        let (origin, tile) = (p3(&puzzle["origin"]), puzzle["tile"].as_f64().unwrap() as f32);
+        let cols = puzzle["cols"].as_u64().unwrap() as f32;
+        let home = g.at(1);
+        // Out from under the gallery, to the strip on that side (clear of the trunk and the coat rack), then on.
+        let x = if side < 0. { origin[0] - 0.5 } else { origin[0] + cols * tile + 0.5 };
+        assert!(g.walk(1, home[0], origin[2] - 0.7) && g.walk(1, x, origin[2] - 0.7), "could not reach the strip: {:?}", g.at(1));
+        assert_eq!(g.room("floor")["mistakes"], 0, "the way to the strip is not the floor");
+        assert!(g.walk_into_trouble(1, x, origin[2] + 0.6, "floor"), "a walker beside the grid was not noticed: {:?}", g.at(1));
+        g.wait(1);
+        assert!(apart(g.at(1), home) < 0.5, "not sent back: {:?}", g.at(1));
+        assert_eq!(g.room("floor")["mistakes"], 1);
+    }
 }
 
 #[test]
@@ -915,6 +939,740 @@ fn quest_is_described_once_and_decodes_from_the_wire() {
     assert_eq!(call(act(json!({"action":"role_follow","actor":0})))["error"], "operator_required");
 }
 
+// ---------------------------------------------------------------- difficulty levels
+
+const LEVELS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard];
+fn level_name(level: Difficulty) -> &'static str {
+    match level {
+        Difficulty::Easy => "easy",
+        Difficulty::Normal => "normal",
+        Difficulty::Hard => "hard",
+    }
+}
+/// `guests` players in team 1 (actors 1.., in spawn-slot order), the evening at `level`, `room` started.
+fn at_level(guests: i32, level: Difficulty, room: &str) -> Game {
+    let mut g = Game::new(guests);
+    g.host(QuestCommand::Difficulty { level }).unwrap();
+    for actor in 1..=guests {
+        g.host(QuestCommand::Assign { actor, team: 1 }).unwrap();
+    }
+    start(&mut g, 1, room);
+    assert_eq!(g.room(room)["level"], level_name(level), "{room} runs at the evening's level");
+    g
+}
+/// The room ended solved at its level; what it took goes to the log.
+fn solved(g: &mut Game, room: &str, level: Difficulty) -> Value {
+    for _ in 0..120 {
+        if g.result(room).is_some() {
+            break;
+        }
+        g.wait(1);
+    }
+    let result = g.result(room).unwrap_or_else(|| panic!("{room} at {level:?} is not finished: {}", g.room(room)));
+    assert_eq!((result["outcome"].as_str(), result["level"].as_str()), (Some("solved"), Some(level_name(level))), "{room} at {level:?}: {result}");
+    eprintln!("{room:10} {:6} solved in {:3} s, {} mistakes", level_name(level), result["seconds"], result["mistakes"]);
+    result
+}
+fn state_of(g: &Game, room: &str) -> Value {
+    g.room(room)["state"].clone()
+}
+
+fn play_wardrobe(g: &mut Game, members: &[i32]) {
+    let state = state_of(g, "wardrobe");
+    let mut weights = [0u8; 32];
+    weights[state["face"].as_u64().unwrap() as usize] = 100;
+    for (actor, costume) in members.iter().zip(state["costumes"].as_array().unwrap()) {
+        // (Both are no-ops when nothing changes.)
+        let _ = g.r.action(*actor, Action::Costume { preset: costume.as_u64().unwrap() as u8 });
+        let _ = g.r.action(*actor, Action::Expression { weights });
+    }
+}
+/// Actor 2 stands on the buttons' side of the glass and presses what the board says.
+fn play_telegraph(g: &mut Game) {
+    let buttons: Vec<[f32; 3]> = g.def("telegraph")["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
+    for b in usizes(&state_of(g, "telegraph")["code"]) {
+        assert!(g.walk(2, buttons[b][0] - 0.9, buttons[b][2]), "button {b} unreachable");
+        g.press(2, b).unwrap();
+    }
+}
+fn play_scale(g: &mut Game) {
+    let def = g.def("scale");
+    let weights = usizes(&def["props"]);
+    let masses = [0.5f32, 0.8, 1.1, 1.4, 1.7, 2.3];
+    let target = state_of(g, "scale")["target"].as_f64().unwrap() as f32;
+    // The fewest weights that make the target: only the sum is weighed.
+    let pick = (1u32..64).filter(|m| ((0..6).filter(|i| m >> i & 1 == 1).map(|i| masses[i]).sum::<f32>() - target).abs() < 0.01).min_by_key(|m| m.count_ones()).expect("the target is a sum of weights");
+    let (lo, hi) = (p3(&def["puzzle"]["zone"]["min"]), p3(&def["puzzle"]["zone"]["max"]));
+    let zc = (lo[2] + hi[2]) / 2.;
+    let chosen: Vec<usize> = (0..6).filter(|i| pick >> i & 1 == 1).collect();
+    // Three side by side; a fourth behind them, set down first so nothing is carried over a weight already down.
+    for (slot, i) in chosen.iter().enumerate().rev() {
+        let z = if chosen.len() <= 3 { zc } else if slot < 3 { zc - 0.3 } else { zc + 0.35 };
+        g.carry(1, weights[*i], [lo[0] + 0.35 + 0.45 * (slot % 3) as f32, lo[1] + 0.25, z]);
+    }
+    g.wait(90);
+}
+fn play_boiler(g: &mut Game, members: &[i32]) {
+    let valves: Vec<[f32; 3]> = g.def("boiler")["puzzle"]["valves"].as_array().unwrap().iter().map(p3).collect();
+    for (k, actor) in members.iter().enumerate() {
+        let (v, at) = (valves[k], g.at(*actor));
+        let (dx, dz) = (at[0] - v[0], at[2] - v[2]);
+        let far = (dx * dx + dz * dz).sqrt();
+        assert!(g.walk(*actor, v[0] + dx / far, v[2] + dz / far), "valve {k} unreachable");
+    }
+    let state = state_of(g, "boiler");
+    // Let off a little before the top of the band: one vent (14) still leaves the gauge in it.
+    let high = state["band"][1].as_f64().unwrap() as i64 - 3;
+    for _ in 0..30 * 90 {
+        let pressure: Vec<i64> = state_of(g, "boiler")["pressure"].as_array().map(|p| p.iter().map(|x| x.as_i64().unwrap()).collect()).unwrap_or_default();
+        for (i, p) in pressure.iter().enumerate() {
+            if *p > high {
+                g.press(members[i], i).unwrap();
+            }
+        }
+        g.wait(1);
+        if g.result("boiler").is_some() {
+            return;
+        }
+    }
+}
+/// The walker (actor 1) follows the drawn path; the guide (actor 2) stays on the gallery.
+fn play_floor(g: &mut Game) {
+    let def = g.def("floor");
+    let puzzle = &def["puzzle"];
+    let (origin, tile) = (p3(&puzzle["origin"]), puzzle["tile"].as_f64().unwrap() as f32);
+    let (cols, rows) = (puzzle["cols"].as_u64().unwrap() as usize, puzzle["rows"].as_u64().unwrap() as usize);
+    let safe: Vec<bool> = state_of(g, "floor")["safe"].as_array().unwrap().iter().map(|s| s == 1).collect();
+    let centre = |c: usize, r: usize| (origin[0] + (c as f32 + 0.5) * tile, origin[2] + (r as f32 + 0.5) * tile);
+    let home = g.at(1);
+    let mut col = (0..cols).find(|c| safe[*c]).unwrap();
+    let (x, z) = centre(col, 0);
+    assert!(g.walk(1, x, home[2]) && g.walk(1, x, z));
+    for row in 0..rows {
+        // Along this row to a tile whose forward neighbour is safe (or the last row), then a step forward.
+        let next = (0..cols).filter(|c| safe[row * cols + c] && (row + 1 == rows || safe[(row + 1) * cols + c])).min_by_key(|c| c.abs_diff(col)).expect("path continues");
+        let range: Vec<usize> = if next >= col { (col..=next).collect() } else { (next..=col).rev().collect() };
+        for c in range {
+            let (x, z) = centre(c, row);
+            assert!(g.walk(1, x, z));
+        }
+        col = next;
+        if row + 1 < rows {
+            let (x, z) = centre(col, row + 1);
+            assert!(g.walk(1, x, z));
+        }
+    }
+    let (x, _) = centre(col, 0);
+    g.walk(1, x, (p3(&puzzle["goal"]["min"])[2] + p3(&puzzle["goal"]["max"])[2]) / 2.);
+}
+/// Every drawer in play is looked into two at a time, then the pairs not found by luck are opened.
+fn play_memory(g: &mut Game) {
+    let drawers: Vec<[f32; 3]> = g.def("memory")["puzzle"]["drawers"].as_array().unwrap().iter().map(p3).collect();
+    let shown = |g: &Game, d: usize| g.room("memory")["state"]["drawers"][d].as_i64().unwrap_or(-3);
+    let open = |g: &mut Game, d: usize| -> i64 {
+        assert!(g.walk(1, drawers[d][0], drawers[d][2] - 1.0), "drawer {d} unreachable");
+        g.press(1, d).unwrap_or_else(|e| panic!("drawer {d}: {e}"));
+        shown(g, d)
+    };
+    let live: Vec<usize> = (0..drawers.len()).filter(|d| shown(g, *d) != -2).collect();
+    let mut seen = vec![-1i64; drawers.len()];
+    for pair in live.chunks(2) {
+        for d in pair {
+            if g.result("memory").is_none() {
+                seen[*d] = open(g, *d);
+            }
+        }
+    }
+    for symbol in 0..(live.len() / 2) as i64 {
+        let pair: Vec<usize> = live.iter().copied().filter(|d| seen[*d] == symbol).collect();
+        if g.result("memory").is_none() && shown(g, pair[0]) == -1 {
+            assert_eq!(pair.len(), 2, "symbol {symbol} lies in two drawers: {seen:?}");
+            open(g, pair[0]);
+            open(g, pair[1]);
+        }
+    }
+}
+fn play_bridge(g: &mut Game) {
+    let def = g.def("bridge");
+    let plank = usizes(&def["props"])[1];
+    let (c, goal) = (p3(&def["center"]), def["puzzle"]["goal"].clone());
+    // Stand on the near side, off to one side of where the plank will lie, push it out over the gap and lower it.
+    let from = g.prop(plank);
+    assert!(g.walk(1, from[0] - 1.3, from[2] - 0.6));
+    g.drive(1, Input { yaw: 65., pitch: 40., ..Default::default() });
+    g.r.action(1, Action::PropGrab { prop: plank, point: None }).unwrap();
+    assert!(g.walk_with(1, c[0] - 1.5, c[2] - 3.0, |at| Some([at[0] + 1.3, at[1] + 0.5, at[2] + 1.6])), "could not carry the plank to the edge");
+    for step in 0..150 {
+        let y = if step < 90 { 0.6 } else { 0.25 };
+        g.drive(1, Input { pull: Some([c[0], y, c[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+    }
+    g.r.action(1, Action::PropRelease).unwrap();
+    g.stand(1, 60);
+    let laid = g.prop(plank);
+    assert!(g.walk(1, laid[0], c[2] - 3.2));
+    g.walk(1, laid[0], (p3(&goal["min"])[2] + p3(&goal["max"])[2]) / 2.);
+}
+fn play_greenhouse(g: &mut Game) {
+    let def = g.def("greenhouse");
+    let (cols, rows) = (def["puzzle"]["cols"].as_u64().unwrap() as usize, def["puzzle"]["rows"].as_u64().unwrap() as usize);
+    let state = state_of(g, "greenhouse");
+    let (shape, turn) = (usizes(&state["shape"]), usizes(&state["turn"]));
+    let (enter, leave) = (state["enter"].as_u64().unwrap() as usize, state["leave"].as_u64().unwrap() as usize);
+    let mut path = Vec::new();
+    assert!(pipe_search(enter * cols, 4, cols, rows, leave, &shape, &mut vec![false; cols * rows], &mut path), "the drawn wall has a way through");
+    for (cell, mask) in path {
+        // The fewest quarter turns that give the piece both openings (none if it has them): the water may
+        // already run through before the last piece, and then the team is out of the room.
+        let presses = (0..4).find(|k| pipe_bits(shape[cell], (turn[cell] + k) % 4) & mask == mask).unwrap();
+        if presses == 0 || g.result("greenhouse").is_some() {
+            continue;
+        }
+        let tile = p3(&def["puzzle"]["tiles"][cell]);
+        g.walk(1, tile[0], tile[2] - 0.75);
+        for _ in 0..presses {
+            g.press(1, cell).unwrap_or_else(|e| panic!("turn piece {cell}: {e}"));
+        }
+    }
+}
+fn play_kitchen(g: &mut Game) {
+    let def = g.def("kitchen");
+    let kinds: Vec<String> = def["puzzle"]["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    let props = usizes(&def["props"]);
+    let shipped = map();
+    let of = |kind: &str| *props.iter().find(|i| shipped.props[**i].kind == kind).unwrap();
+    let (lo, hi) = (p3(&def["puzzle"]["zone"]["min"]), p3(&def["puzzle"]["zone"]["max"]));
+    let zc = (lo[2] + hi[2]) / 2.;
+    // Five places on the counter in two staggered rows. Things are brought from the room's south side: the far
+    // row is filled first, so nothing is carried over what is already down, each at the free place nearest the
+    // side it comes from.
+    let mut far: Vec<[f32; 3]> = [0.3, 0.9, 1.5].iter().map(|x| [lo[0] + x, lo[1], zc + 0.2]).collect();
+    let mut near: Vec<[f32; 3]> = [0.6, 1.2].iter().map(|x| [lo[0] + x, lo[1], zc - 0.2]).collect();
+    for k in usizes(&state_of(g, "kitchen")["recipe"]) {
+        let home = g.prop(of(&kinds[k]));
+        let row = if far.is_empty() { &mut near } else { &mut far };
+        let pick = (0..row.len()).min_by(|a, b| (row[*a][0] - home[0]).abs().total_cmp(&(row[*b][0] - home[0]).abs())).unwrap();
+        let place = row.remove(pick);
+        g.carry(1, of(&kinds[k]), place);
+        g.wait(20);
+    }
+}
+/// The last member pulls the lever; the others stand on the plates as the board says, load after load.
+fn play_plates(g: &mut Game, members: i32) {
+    let def = g.def("plates");
+    let lever = p3(&def["puzzle"]["lever"]);
+    approach(g, members, lever, 1.2);
+    for _ in 0..4 {
+        if g.result("plates").is_some() {
+            return;
+        }
+        let need = usizes(&state_of(g, "plates")["need"]);
+        let mut walker = 1;
+        for (plate, count) in need.iter().enumerate() {
+            let (lo, hi) = (p3(&def["puzzle"]["plates"][plate]["min"]), p3(&def["puzzle"]["plates"][plate]["max"]));
+            for n in 0..*count {
+                assert!(g.walk(walker, (lo[0] + hi[0]) / 2. + n as f32 * 0.7 - 0.35 * (*count as f32 - 1.), (lo[2] + hi[2]) / 2.), "player {walker} reaches plate {plate}");
+                walker += 1;
+            }
+        }
+        g.wait(5);
+        assert_eq!(usizes(&state_of(g, "plates")["stand"]), need);
+        g.press(members, 0).unwrap();
+        g.wait(5);
+    }
+}
+fn play_library(g: &mut Game) {
+    let def = g.def("library");
+    let kinds: Vec<String> = def["puzzle"]["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    let wants = usizes(&state_of(g, "library")["wants"]);
+    let shipped = map();
+    for (n, i) in usizes(&def["props"]).into_iter().enumerate() {
+        let kind = kinds.iter().position(|k| *k == shipped.props[i].kind).unwrap();
+        let desk = wants.iter().position(|w| *w == kind).unwrap();
+        let (lo, hi) = (p3(&def["puzzle"]["bins"][desk]["min"]), p3(&def["puzzle"]["bins"][desk]["max"]));
+        g.carry(1, i, [(lo[0] + hi[0]) / 2. + if n < 4 { -0.3 } else { 0.3 }, lo[1], (lo[2] + hi[2]) / 2.]);
+    }
+}
+/// One throw from `stand` straight up the range, always the same swing; how far from the thrower the ball first came down.
+fn throw_ball(g: &mut Game, balls: &[usize], line: f32, stand: [f32; 2]) -> f32 {
+    let ball = *balls.iter().find(|b| g.prop(**b)[2] < line - 0.2).expect("a ball behind the line");
+    let b = g.prop(ball);
+    assert!(g.walk(1, b[0], b[2] - 1.1), "walk to the ball");
+    g.drive(1, Input { yaw: 0., pitch: 35., ..Default::default() });
+    g.r.action(1, Action::PropGrab { prop: ball, point: None }).unwrap();
+    let chest = move |at: [f32; 3]| Some([at[0], at[1] + 0.5, at[2] + 1.0]);
+    assert!(g.walk_with(1, stand[0], stand[1], chest), "carry the ball to {stand:?}");
+    let at = g.at(1);
+    let eye = [at[0], at[1] + 0.6, at[2]];
+    for _ in 0..40 {
+        g.drive(1, Input { yaw: 0., pull: Some([eye[0], eye[1], eye[2] + 1.1]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+    }
+    let pitch = -20f32;
+    for _ in 0..4 {
+        g.drive(1, Input { yaw: 0., pitch, pull: Some([eye[0], eye[1] - 3.4 * pitch.to_radians().sin(), eye[2] + 3.4 * pitch.to_radians().cos()]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+    }
+    g.r.action(1, Action::PropRelease).unwrap();
+    let (mut down, mut last) = (None, g.prop(ball));
+    for _ in 0..150 {
+        g.stand(1, 1);
+        let now = g.prop(ball);
+        if down.is_none() && last[1] - now[1] > 0.01 && now[1] < 0.75 {
+            down = Some(now[2] - at[2]);
+        }
+        last = now;
+    }
+    down.expect("the ball came down")
+}
+fn play_range(g: &mut Game) {
+    let def = g.def("range");
+    let balls = usizes(&def["props"]);
+    let order = usizes(&state_of(g, "range")["order"]);
+    let line = p3(&def["puzzle"]["field"]["min"])[2] - 0.35;
+    let spawn = g.at(1);
+    let centre = |target: usize| {
+        let (lo, hi) = (p3(&def["puzzle"]["targets"][target]["min"]), p3(&def["puzzle"]["targets"][target]["max"]));
+        [(lo[0] + hi[0]) / 2., 0., (lo[2] + hi[2]) / 2.]
+    };
+    // A sighting throw up the middle, then each tub from as far behind it as the ball flies.
+    let reach = throw_ball(g, &balls, line, [spawn[0], line - 0.5]);
+    g.wait(30);
+    for (n, target) in order.iter().enumerate() {
+        let aim = centre(*target);
+        let (mut distance, mut landed) = (reach, false);
+        for _ in 0..6 {
+            let far = throw_ball(g, &balls, line, [aim[0], (aim[2] - distance).min(line - 0.35)]);
+            let hit = state_of(g, "range")["hit"].as_u64().unwrap_or(order.len() as u64) as usize;
+            if g.result("range").is_some() || hit == n + 1 {
+                landed = true;
+                break;
+            }
+            assert_eq!(hit, n, "a miss costs nothing: {}", g.room("range"));
+            distance = far;
+        }
+        assert!(landed, "tub {target} at {aim:?} is hit from behind the line");
+    }
+}
+fn play_photolab(g: &mut Game) {
+    let frames: Vec<[f32; 3]> = g.def("photolab")["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
+    let frame_of = |g: &Game, sign: u64| usizes(&state_of(g, "photolab")["symbols"]).iter().position(|s| *s as u64 == sign).unwrap();
+    for _ in 0..60 {
+        if g.result("photolab").is_some() {
+            return;
+        }
+        let sign = state_of(g, "photolab")["show"].as_u64().unwrap();
+        let frame = frame_of(g, sign);
+        approach(g, 2, frames[frame], 1.3);
+        if state_of(g, "photolab")["show"].as_u64() == Some(sign) {
+            let _ = g.press(2, frame);
+        }
+        // Until the next sign is called.
+        for _ in 0..400 {
+            if g.result("photolab").is_some() || state_of(g, "photolab")["show"].as_u64() != Some(sign) {
+                break;
+            }
+            g.stand(2, 1);
+        }
+    }
+}
+fn play_cellar(g: &mut Game) {
+    let marks: Vec<[f32; 3]> = g.def("cellar")["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
+    let state = state_of(g, "cellar");
+    let (symbols, code) = (usizes(&state["symbols"]), usizes(&state["code"]));
+    for sign in code {
+        let mark = symbols.iter().position(|s| *s == sign).unwrap();
+        approach(g, 1, marks[mark], 1.2);
+        g.press(1, mark).unwrap_or_else(|e| panic!("mark {sign}: {e}"));
+    }
+}
+/// Listen to each playing (every new beat is one bell), then ring it back.
+fn play_belfry(g: &mut Game) {
+    let bells: Vec<[f32; 3]> = g.def("belfry")["puzzle"]["bells"].as_array().unwrap().iter().map(p3).collect();
+    for _ in 0..12 {
+        if g.result("belfry").is_some() {
+            return;
+        }
+        let s = state_of(g, "belfry");
+        let (round, first) = (s["round"].as_u64().unwrap() as usize, s["first"].as_u64().unwrap() as usize);
+        let (mut heard, mut beat) = (Vec::new(), s["beat"].as_u64().unwrap());
+        for _ in 0..900 {
+            let s = state_of(g, "belfry");
+            if s["beat"].as_u64().unwrap() != beat {
+                beat = s["beat"].as_u64().unwrap();
+                heard.push(s["cue"].as_i64().unwrap() as usize);
+            }
+            if s["listening"] == true {
+                break;
+            }
+            g.stand(1, 1);
+        }
+        assert_eq!(heard.len(), first + round, "round {round} plays {} notes: {heard:?}", first + round);
+        for bell in &heard {
+            approach(g, 1, bells[*bell], 1.2);
+            g.press(1, *bell).unwrap_or_else(|e| panic!("ring {bell}: {e}"));
+        }
+        g.wait(2);
+    }
+}
+/// Both riders key the signs in as the train leaves.
+fn play_voyage(g: &mut Game) {
+    g.wait(90);
+    for (n, sign) in usizes(&state_of(g, "voyage")["code"]).iter().enumerate() {
+        g.press(if n % 2 == 0 { 1 } else { 2 }, *sign).unwrap();
+    }
+}
+
+/// Every room the shipped map has, solved by the simulated players at every level from what the room shows.
+fn play_at(level: Difficulty, room: &str) {
+    let (guests, members): (i32, &[i32]) = match room {
+        "telegraph" | "floor" | "library" | "photolab" | "voyage" | "chest" | "mirrors" => (2, &[1, 2]),
+        "plates" => (3, &[1, 2, 3]),
+        "boiler" | "wardrobe" => (4, &[1, 2, 3, 4]),
+        _ => (1, &[1]),
+    };
+    let mut g = at_level(guests, level, room);
+    match room {
+        "wardrobe" => play_wardrobe(&mut g, members),
+        "telegraph" => play_telegraph(&mut g),
+        "scale" => play_scale(&mut g),
+        "boiler" => play_boiler(&mut g, members),
+        "floor" => play_floor(&mut g),
+        "memory" => play_memory(&mut g),
+        "bridge" => play_bridge(&mut g),
+        "greenhouse" => play_greenhouse(&mut g),
+        "kitchen" => play_kitchen(&mut g),
+        "plates" => play_plates(&mut g, 3),
+        "library" => play_library(&mut g),
+        "range" => play_range(&mut g),
+        "photolab" => play_photolab(&mut g),
+        "cellar" => play_cellar(&mut g),
+        "belfry" => play_belfry(&mut g),
+        "voyage" => play_voyage(&mut g),
+        "mail" | "workshop" => {
+            play_sort(&mut g, room, 1);
+        }
+        "chest" => {
+            play_chest(&mut g, members);
+        }
+        "warehouse" => {
+            play_warehouse(&mut g, 1);
+        }
+        "mirrors" => {
+            // Easy never leaves the last mirror half a turn off, hard always does.
+            let (_, trick) = play_mirrors(&mut g, members);
+            match level {
+                Difficulty::Easy => assert!(!trick, "easy needed the half turn of the last mirror"),
+                Difficulty::Hard => assert!(trick, "hard did not need the half turn of the last mirror"),
+                Difficulty::Normal => {}
+            }
+        }
+        _ => unreachable!(),
+    }
+    let result = solved(&mut g, room, level);
+    // Played without a slip (memory's mismatches are how the pairs are learnt; a gauge can blow while the
+    // team walks to the valves one after another), and the team was paid for the level.
+    if room != "memory" && room != "boiler" {
+        assert_eq!(result["mistakes"], 0, "{room} at {level:?}");
+    }
+    let points = g.snap()["quest"]["scores"].as_array().unwrap().iter().find(|s| s["actor"] == 1).unwrap()["points"].clone();
+    assert_eq!(points, [3, 5, 8][level as usize], "{room} at {level:?} pays its level's points");
+}
+macro_rules! at_every_level {
+    ($($name:ident: $room:literal),* $(,)?) => {$(
+        #[test]
+        fn $name() {
+            for level in LEVELS {
+                play_at(level, $room);
+            }
+        }
+    )*};
+}
+/// Start `room` again and again (skipping it in between) and collect what `measure` reads off each draw.
+fn draws(g: &mut Game, room: &str, times: usize, measure: impl Fn(&Value) -> f32) -> Vec<f32> {
+    let mut out = Vec::new();
+    for n in 0..times {
+        if n > 0 {
+            g.host(QuestCommand::Skip { room: room.into() }).unwrap();
+            start(g, 1, room);
+        }
+        out.push(measure(&g.room(room)));
+    }
+    out
+}
+fn mean(v: &[f32]) -> f32 {
+    v.iter().sum::<f32>() / v.len() as f32
+}
+/// The fewest pipe pieces a way through the drawn wall can take (breadth first over piece and side entered).
+fn pipe_route(state: &Value, cols: usize, rows: usize) -> usize {
+    let shape = usizes(&state["shape"]);
+    let (enter, leave) = (state["enter"].as_u64().unwrap() as usize, state["leave"].as_u64().unwrap() as usize);
+    let mut seen = std::collections::HashSet::new();
+    let mut queue = std::collections::VecDeque::from([(enter * cols, 4u8, 1usize)]);
+    while let Some((cell, from, length)) = queue.pop_front() {
+        if !seen.insert((cell, from)) {
+            continue;
+        }
+        let (c, r) = (cell % cols, cell / cols);
+        for (out, dc, dr, back) in [(1u8, 1isize, 0isize, 4u8), (2, 0, 1, 8), (4, -1, 0, 1), (8, 0, -1, 2)] {
+            let mask = from | out;
+            if out == from || !(0..4).any(|t| pipe_bits(shape[cell], t) & mask == mask) {
+                continue;
+            }
+            if out == 1 && c == cols - 1 && r == leave {
+                return length;
+            }
+            let (nc, nr) = (c as isize + dc, r as isize + dr);
+            if nc >= 0 && nr >= 0 && nc < cols as isize && nr < rows as isize {
+                queue.push_back((nr as usize * cols + nc as usize, back, length + 1));
+            }
+        }
+    }
+    panic!("no way through {state}")
+}
+
+#[test]
+fn hard_is_harder_and_easy_easier_room_by_room() {
+    // What each level draws, room by room: [easy, normal, hard].
+    let mut seen: std::collections::BTreeMap<&str, Vec<Value>> = Default::default();
+    for level in LEVELS {
+        for (room, guests) in [("wardrobe", 2), ("telegraph", 2), ("boiler", 2), ("memory", 1), ("kitchen", 1), ("plates", 3), ("range", 1), ("photolab", 2), ("cellar", 1), ("belfry", 1), ("voyage", 2), ("mail", 1), ("library", 2)] {
+            let g = at_level(guests, level, room);
+            seen.entry(room).or_default().push(g.room(room));
+        }
+    }
+    let each = |room: &str, read: &dyn Fn(&Value) -> Value| -> Vec<Value> { seen[room].iter().map(read).collect() };
+    let len = |key: &'static str| move |r: &Value| json!(r["state"][key].as_array().unwrap().len());
+    // Time: half as long again, as authored, three quarters; the night run keeps the train's lap.
+    assert_eq!(each("telegraph", &|r| r["limit"].clone()), [json!(450), json!(300), json!(225)]);
+    assert_eq!(each("wardrobe", &|r| r["limit"].clone()), [json!(450), json!(300), json!(225)]);
+    assert_eq!(each("voyage", &|r| r["limit"].clone()), [json!(240), json!(240), json!(240)]);
+    // Lengths of codes, recipes, orders, runs and tunes.
+    assert_eq!(each("telegraph", &len("code")), [json!(4), json!(6), json!(9)], "telegraph code");
+    assert_eq!(each("kitchen", &len("recipe")), [json!(3), json!(4), json!(5)], "kitchen recipe");
+    assert_eq!(each("range", &len("order")), [json!(3), json!(4), json!(5)], "range order");
+    assert_eq!(each("cellar", &len("code")), [json!(3), json!(4), json!(4)], "cellar marks (hard moves them about instead)");
+    assert_eq!(each("voyage", &len("code")), [json!(3), json!(5), json!(5)], "night run signs");
+    assert_eq!(each("voyage", &|r| r["state"]["in_time"].clone()), [json!(false), json!(false), json!(true)]);
+    assert_eq!(each("photolab", &|r| json!([r["state"]["length"], r["state"]["window"]])), [json!([4, 9]), json!([5, 7]), json!([6, 5])], "relay run and window");
+    assert_eq!(each("belfry", &|r| json!([r["state"]["rounds"], r["state"]["first"]])), [json!([3, 2]), json!([4, 3]), json!([5, 3])], "bell rounds and first tune");
+    // Tolerances and holds.
+    assert_eq!(each("boiler", &|r| json!([r["state"]["band"], r["state"]["hold"]])), [json!([[30., 70.], 10]), json!([[35., 65.], 15]), json!([[40., 60.], 20])], "boiler band and hold");
+    assert_eq!(each("wardrobe", &|r| r["state"]["hold"].clone()), [json!(1), json!(1), json!(3)], "wardrobe hold");
+    assert_eq!(each("plates", &|r| r["state"]["rounds"].clone()), [json!(1), json!(1), json!(2)], "counterweight loads");
+    assert_eq!(each("mail", &|r| r["state"]["strict"].clone()), [json!(false), json!(false), json!(true)], "a wrong bin counts on hard");
+    assert_eq!(each("library", &|r| r["state"]["strict"].clone()), [json!(false), json!(false), json!(true)]);
+    // Memory: two pairs fewer on easy, the last drawers out of play.
+    assert_eq!(each("memory", &|r| json!([r["state"]["pairs"], r["state"]["drawers"].as_array().unwrap().iter().filter(|d| **d == -2).count()])), [json!([6, 4]), json!([8, 0]), json!([8, 0])]);
+    // The hint: at half the authored time on easy, as authored, never by itself on hard.
+    for (level, room) in LEVELS.iter().zip(&seen["telegraph"]) {
+        assert!(room["hint"].is_null(), "{level:?}: no hint at the start");
+    }
+
+    // Drawn layouts, over many draws: the scale's target, the floor's path, the pipes' way through.
+    let mut target = Vec::new();
+    let mut path = Vec::new();
+    let mut route = Vec::new();
+    for level in LEVELS {
+        let mut g = at_level(1, level, "scale");
+        target.push(mean(&draws(&mut g, "scale", 24, |r| r["state"]["target"].as_f64().unwrap() as f32)));
+        let mut g = at_level(2, level, "floor");
+        path.push(mean(&draws(&mut g, "floor", 24, |r| r["state"]["safe"].as_array().unwrap().iter().filter(|s| **s == 1).count() as f32)));
+        let mut g = at_level(1, level, "greenhouse");
+        let straight = draws(&mut g, "greenhouse", 24, |r| (r["state"]["enter"] == r["state"]["leave"]) as u8 as f32);
+        if level == Difficulty::Easy {
+            assert!(straight.iter().all(|s| *s == 1.), "an easy wall runs along one row");
+        }
+        route.push(mean(&draws(&mut g, "greenhouse", 24, |r| pipe_route(&r["state"], 6, 4) as f32)));
+    }
+    eprintln!("scale target {target:?}, floor path {path:?}, pipe way through {route:?}");
+    assert!(target[0] < target[1] && target[1] < target[2], "more weights to set down: {target:?}");
+    assert!(path[0] < path[1] && path[1] < path[2], "a longer way over the floor: {path:?}");
+    assert!(route[0] < route[1] && route[1] <= route[2], "a longer way for the water: {route:?}");
+}
+
+#[test]
+fn a_slip_is_forgiven_on_easy_and_costs_ten_seconds_on_hard() {
+    for level in LEVELS {
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Difficulty { level }).unwrap();
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        // Well into the backend's life, as an evening is: the published start of a hard room is minutes back.
+        g.wait(30 * 120);
+        g.host(QuestCommand::Start { team: 1, room: "telegraph".into() }).unwrap();
+        // The tick the room began at, as the server keeps it.
+        let begun = g.snap()["tick"].as_i64().unwrap();
+        g.wait(45);
+        let buttons: Vec<[f32; 3]> = g.def("telegraph")["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
+        let code = usizes(&state_of(&g, "telegraph")["code"]);
+        let wrong = (0..6).find(|b| *b != code[0] && *b != code[1]).unwrap();
+        for b in [code[0], wrong] {
+            assert!(g.walk(2, buttons[b][0] - 0.9, buttons[b][2]));
+            g.press(2, b).unwrap();
+        }
+        let room = g.room("telegraph");
+        let tick = g.snap()["tick"].as_i64().unwrap();
+        let (started, remaining) = (room["started"].as_i64().unwrap(), room["remaining"].as_i64().unwrap());
+        let elapsed = (tick - started) / 30;
+        match level {
+            Difficulty::Easy => assert_eq!((room["state"]["entered"].as_u64(), room["mistakes"].as_u64(), room["penalty"].as_u64()), (Some(1), Some(1), Some(0)), "easy keeps what was entered"),
+            Difficulty::Normal => assert_eq!((room["state"]["entered"].as_u64(), room["mistakes"].as_u64(), room["penalty"].as_u64()), (Some(0), Some(1), Some(0)), "normal starts over"),
+            Difficulty::Hard => assert_eq!((room["state"]["entered"].as_u64(), room["mistakes"].as_u64(), room["penalty"].as_u64()), (Some(0), Some(1), Some(10)), "hard starts over and fines"),
+        }
+        // What is left: the level's own limit, less the time gone, less the fines; told whole by `begun`.
+        let fine = room["penalty"].as_i64().unwrap();
+        assert_eq!(room["begun"].as_i64(), Some(begun));
+        assert_eq!(remaining, room["limit"].as_i64().unwrap() - (tick - begun) / 30 - fine, "{level:?}");
+        // A client counts down from the room's authored limit and the published start, whole seconds down (a
+        // start still ahead, on easy, is a negative time gone): it is told the same time. A 2.17 client counts
+        // no time gone before the start, so on easy it shows the authored five minutes until less is left.
+        let _ = elapsed;
+        assert_eq!(300 - (tick - started).div_euclid(30), remaining, "{level:?}: the clients' clock (tick {tick}, started {started})");
+        assert_eq!(300 - (tick - started).max(0) / 30, remaining.min(300), "{level:?}: a 2.17 client's clock");
+    }
+}
+
+#[test]
+fn hard_runs_out_of_time_sooner_and_tells_no_hint_by_itself() {
+    for level in LEVELS {
+        // Mail: four minutes and the hint at two, as authored.
+        let mut g = at_level(1, level, "mail");
+        let (limit, hint) = match level {
+            Difficulty::Easy => (360, Some(60)),
+            Difficulty::Normal => (240, Some(120)),
+            Difficulty::Hard => (180, None),
+        };
+        let begun = g.snap()["tick"].as_u64().unwrap() - 45;
+        let mut hinted = None;
+        for _ in 0..30 * 400 {
+            g.wait(15);
+            let now = (g.snap()["tick"].as_u64().unwrap() - begun) / 30;
+            if hinted.is_none() && g.result("mail").is_none() && g.room("mail")["hint"].is_string() {
+                hinted = Some(now);
+            }
+            if g.result("mail").is_some() {
+                let result = g.result("mail").unwrap();
+                assert_eq!((result["outcome"].as_str(), result["level"].as_str()), (Some("timeout"), Some(level_name(level))));
+                assert!((limit..=limit + 1).contains(&result["seconds"].as_u64().unwrap()), "{level:?}: out of time after {} s, not {limit}", result["seconds"]);
+                break;
+            }
+        }
+        assert!(g.result("mail").is_some(), "{level:?}: the room ran out of time");
+        match (hint, hinted) {
+            (Some(at), Some(seen)) => assert!(seen >= at && seen <= at + 1, "{level:?}: hint at {seen} s, not {at}"),
+            (None, None) => {}
+            _ => panic!("{level:?}: hint expected at {hint:?}, seen at {hinted:?}"),
+        }
+    }
+    // The host can still give it on hard.
+    let mut g = at_level(1, Difficulty::Hard, "mail");
+    g.host(QuestCommand::Hint { room: "mail".into() }).unwrap();
+    assert!(g.room("mail")["hint"].is_string());
+}
+
+#[test]
+fn the_level_is_the_hosts_and_a_running_room_keeps_its_own() {
+    let mut g = Game::new(4);
+    assert_eq!(g.snap()["quest"]["difficulty"], "normal", "an evening begins at normal");
+    assert_eq!(g.r.action(1, Action::Quest { command: QuestCommand::Difficulty { level: Difficulty::Hard } }).unwrap_err(), "host_required");
+    g.host(QuestCommand::Assign { actor: 1, team: 1 }).unwrap();
+    g.host(QuestCommand::Assign { actor: 2, team: 2 }).unwrap();
+    g.host(QuestCommand::Difficulty { level: Difficulty::Hard }).unwrap();
+    start(&mut g, 1, "cellar");
+    g.host(QuestCommand::Difficulty { level: Difficulty::Easy }).unwrap();
+    start(&mut g, 2, "memory");
+    let s = g.snap();
+    assert_eq!(s["quest"]["difficulty"], "easy");
+    assert_eq!((g.room("cellar")["level"].as_str(), g.room("memory")["level"].as_str()), (Some("hard"), Some("easy")), "each room keeps the level it started at");
+    // A wrong mark on hard moves the marks about.
+    let marks: Vec<[f32; 3]> = g.def("cellar")["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
+    let state = state_of(&g, "cellar");
+    let (symbols, code) = (usizes(&state["symbols"]), usizes(&state["code"]));
+    let wrong = symbols.iter().position(|s| !code.contains(s)).unwrap();
+    approach(&mut g, 1, marks[wrong], 1.2);
+    g.press(1, wrong).unwrap();
+    g.wait(2);
+    let after = state_of(&g, "cellar");
+    assert_eq!((after["entered"].as_u64(), g.room("cellar")["mistakes"].as_u64(), g.room("cellar")["penalty"].as_u64()), (Some(0), Some(1), Some(10)));
+    assert_ne!(usizes(&after["symbols"]), symbols, "the signs changed places");
+    assert_eq!(usizes(&after["code"]), code, "the board's signs stay");
+    play_cellar(&mut g);
+    solved(&mut g, "cellar", Difficulty::Hard);
+    // A reset keeps the host's level: it is a setting of the evening, not part of what is reset.
+    g.host(QuestCommand::Reset).unwrap();
+    assert_eq!(g.snap()["quest"]["difficulty"], "easy");
+}
+
+#[test]
+fn the_level_survives_a_restart_and_an_ordinary_evening_saves_as_before() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Assign { actor: 1, team: 1 }).unwrap();
+    // An ordinary evening's checkpoint says nothing of levels, so a server without them still reads it.
+    g.host(QuestCommand::Rename { team: 1, name: "Совы".into() }).unwrap();
+    let plain = serde_json::to_value(g.r.saved()).unwrap();
+    assert!(plain["evening"].get("difficulty").is_none(), "{}", plain["evening"]);
+    g.host(QuestCommand::Difficulty { level: Difficulty::Hard }).unwrap();
+    start(&mut g, 1, "wardrobe");
+    play_wardrobe(&mut g, &[1]);
+    solved(&mut g, "wardrobe", Difficulty::Hard);
+    let saved: red_native_world::world::SavedRoom = serde_json::from_slice(&serde_json::to_vec(&g.r.saved()).unwrap()).unwrap();
+    let disk = serde_json::to_value(&saved).unwrap();
+    assert_eq!((disk["evening"]["difficulty"].as_str(), disk["evening"]["results"][0]["level"].as_str()), (Some("hard"), Some("hard")));
+    let mut again = Room::restore(saved, Arc::new(map()), 99).unwrap();
+    again.open = true;
+    again.join(5, "guest1".into()).unwrap();
+    let s = again.snapshot();
+    assert_eq!((s["quest"]["difficulty"].as_str(), s["quest"]["results"][0]["level"].as_str()), (Some("hard"), Some("hard")));
+    assert_eq!(s["quest"]["scores"][0]["points"], 8, "a hard room paid eight");
+    // A checkpoint written before levels loads as normal.
+    let mut old = serde_json::to_value(g.r.saved()).unwrap();
+    old["evening"].as_object_mut().unwrap().remove("difficulty");
+    old["evening"]["results"][0].as_object_mut().unwrap().remove("level");
+    let before = Room::restore(serde_json::from_value(old).unwrap(), Arc::new(map()), 5).unwrap();
+    let s = before.snapshot();
+    assert_eq!((s["quest"]["difficulty"].as_str(), s["quest"]["results"][0]["level"].as_str()), (Some("normal"), Some("normal")));
+}
+
+#[test]
+fn the_level_is_set_and_shown_over_the_wire() {
+    let mut e = Engine::new(map());
+    let mut call = |command: Value| -> Value {
+        let line = serde_json::to_vec(&json!({"v":1,"id":3,"command":command})).unwrap();
+        serde_json::from_slice(&e.reply(&line, 65536)).unwrap()
+    };
+    call(json!({"op":"create","room":"r"}));
+    let opened = call(json!({"op":"open","room":"r","open":true}));
+    assert_eq!(opened["data"]["quest_defs"]["levels"], json!({"room_points":[3,5,8],"fine":10}));
+    assert!(serde_json::to_vec(&opened["data"]["quest_defs"]).unwrap().len() < 12000, "descriptions still fit a room property");
+    let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
+    assert_eq!(joined["data"]["quest"]["difficulty"], "normal");
+    let act = |a: Value| json!({"op":"action","room":"r","actor":1,"action":a});
+    assert_eq!(call(act(json!({"action":"quest","command":{"do":"difficulty","level":"hard"}})))["error"], "host_required");
+    assert_eq!(call(act(json!({"action":"quest","command":{"do":"difficulty","level":"insane"}})))["error"], "invalid_request");
+    assert_eq!(call(act(json!({"action":"quest","command":{"do":"difficulty"}})))["error"], "invalid_request");
+}
+
+at_every_level! {
+    wardrobe_at_every_level: "wardrobe",
+    telegraph_at_every_level: "telegraph",
+    scale_at_every_level: "scale",
+    boiler_at_every_level: "boiler",
+    floor_at_every_level: "floor",
+    memory_at_every_level: "memory",
+    bridge_at_every_level: "bridge",
+    greenhouse_at_every_level: "greenhouse",
+    kitchen_at_every_level: "kitchen",
+    plates_at_every_level: "plates",
+    library_at_every_level: "library",
+    range_at_every_level: "range",
+    photolab_at_every_level: "photolab",
+    cellar_at_every_level: "cellar",
+    belfry_at_every_level: "belfry",
+    voyage_at_every_level: "voyage",
+    chest_at_every_level: "chest",
+    warehouse_at_every_level: "warehouse",
+    mail_at_every_level: "mail",
+    workshop_at_every_level: "workshop",
+    mirrors_at_every_level: "mirrors",
+}
+
 // ---------------------------------------------------------------- second set of rooms
 
 fn usizes(v: &Value) -> Vec<usize> {
@@ -946,45 +1704,11 @@ fn greenhouse_water_runs_when_the_pipes_are_turned() {
     let (shape, turn) = (usizes(&state["shape"]), usizes(&state["turn"]));
     let (enter, leave) = (state["enter"].as_u64().unwrap() as usize, state["leave"].as_u64().unwrap() as usize);
     assert!(usizes(&state["wet"])[leave * cols + cols - 1] == 0 || g.result("greenhouse").is_none(), "drawn unsolved");
-    // Openings of a piece as bits east, north, west, south.
-    let open = |s: usize, t: usize| -> u8 {
-        let o = [0b0101u8, 0b0011, 0b0111][s];
-        ((o << t) | (o >> (4 - t))) & 15
-    };
-    // Find a way through by search: any piece that can offer the two openings a path needs.
-    fn search(cell: usize, from: u8, cols: usize, rows: usize, leave: usize, shape: &[usize], open: &dyn Fn(usize, usize) -> u8, seen: &mut Vec<bool>, path: &mut Vec<(usize, u8)>) -> bool {
-        seen[cell] = true;
-        let (c, r) = (cell % cols, cell / cols);
-        for (out, dc, dr, back) in [(1u8, 1isize, 0isize, 4u8), (2, 0, 1, 8), (8, 0, -1, 2)] {
-            let mask = from | out;
-            if !(0..4).any(|t| open(shape[cell], t) & mask == mask) {
-                continue;
-            }
-            if out == 1 && c == cols - 1 {
-                if r == leave {
-                    path.push((cell, mask));
-                    return true;
-                }
-                continue;
-            }
-            let (nc, nr) = (c as isize + dc, r as isize + dr);
-            if nc < 0 || nr < 0 || nc >= cols as isize || nr >= rows as isize {
-                continue;
-            }
-            let next = nr as usize * cols + nc as usize;
-            if !seen[next] && search(next, back, cols, rows, leave, shape, open, seen, path) {
-                path.push((cell, mask));
-                return true;
-            }
-        }
-        seen[cell] = false;
-        false
-    }
     let mut path = Vec::new();
-    assert!(search(enter * cols, 4, cols, rows, leave, &shape, &open, &mut vec![false; cols * rows], &mut path), "the drawn wall has a way through");
+    assert!(pipe_search(enter * cols, 4, cols, rows, leave, &shape, &mut vec![false; cols * rows], &mut path), "the drawn wall has a way through");
     assert_eq!(g.press(1, 0).unwrap_err(), "out_of_reach", "a piece is turned by hand, not from the door");
     for (cell, mask) in path {
-        let want = (0..4).find(|t| open(shape[cell], *t) & mask == mask).unwrap();
+        let want = (0..4).find(|t| pipe_bits(shape[cell], *t) & mask == mask).unwrap();
         let tile = p3(&def["puzzle"]["tiles"][cell]);
         g.walk(1, tile[0], tile[2] - 0.75);
         for _ in 0..(want + 4 - turn[cell]) % 4 {
@@ -993,6 +1717,40 @@ fn greenhouse_water_runs_when_the_pipes_are_turned() {
     }
     g.wait(45);
     assert_eq!(g.result("greenhouse").expect("finished")["outcome"], "solved");
+}
+/// Openings of a pipe piece as bits east, north, west, south.
+fn pipe_bits(s: usize, t: usize) -> u8 {
+    let o = [0b0101u8, 0b0011, 0b0111][s];
+    ((o << t) | (o >> (4 - t))) & 15
+}
+/// Find a way through by search: any piece that can offer the two openings a path needs.
+fn pipe_search(cell: usize, from: u8, cols: usize, rows: usize, leave: usize, shape: &[usize], seen: &mut Vec<bool>, path: &mut Vec<(usize, u8)>) -> bool {
+    seen[cell] = true;
+    let (c, r) = (cell % cols, cell / cols);
+    for (out, dc, dr, back) in [(1u8, 1isize, 0isize, 4u8), (2, 0, 1, 8), (8, 0, -1, 2)] {
+        let mask = from | out;
+        if !(0..4).any(|t| pipe_bits(shape[cell], t) & mask == mask) {
+            continue;
+        }
+        if out == 1 && c == cols - 1 {
+            if r == leave {
+                path.push((cell, mask));
+                return true;
+            }
+            continue;
+        }
+        let (nc, nr) = (c as isize + dc, r as isize + dr);
+        if nc < 0 || nr < 0 || nc >= cols as isize || nr >= rows as isize {
+            continue;
+        }
+        let next = nr as usize * cols + nc as usize;
+        if !seen[next] && pipe_search(next, back, cols, rows, leave, shape, seen, path) {
+            path.push((cell, mask));
+            return true;
+        }
+    }
+    seen[cell] = false;
+    false
 }
 
 #[test]
@@ -1528,4 +2286,815 @@ fn the_host_calls_in_whoever_has_wandered_off() {
     let still = g.at(2);
     assert!((still[0] - stayed[0]).abs() < 0.05 && (still[2] - stayed[2]).abs() < 0.05, "whoever was in the hall was left where they stood");
     assert!(g.player(3)["wing"].is_number() && g.player(4)["wing"].is_number(), "the team in its room plays on");
+}
+
+// ---------------------------------------------------------------- rooms first played here: chest, warehouse, mail, workshop, mirrors
+//
+// Played from what the players are shown (the room's description, the props as the clients are told them,
+// the room's walls and the run's public state), never from an answer the server keeps to itself, and
+// whatever the run drew. Each room prints the seconds it took in the room and the mistakes counted.
+
+/// Apart on the floor.
+fn flat(a: [f32; 3], b: [f32; 3]) -> f32 {
+    ((a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+fn zone_of(v: &Value) -> ([f32; 3], [f32; 3]) {
+    (p3(&v["min"]), p3(&v["max"]))
+}
+/// Walking toward a point at `pace` (1 is a walk), easing off over the last third of a metre.
+fn heading(at: [f32; 3], x: f32, z: f32, pace: f32) -> Input {
+    let (dx, dz) = (x - at[0], z - at[2]);
+    let far = (dx * dx + dz * dz).sqrt();
+    if far < 0.02 {
+        return Input::default();
+    }
+    let k = pace * (far * 3.).min(1.) / far;
+    Input { direction: [dx * k, dz * k], yaw: dx.atan2(dz).to_degrees(), ..Default::default() }
+}
+/// How the run ended, for the log: the seconds it took in the room and the mistakes counted.
+fn outcome(g: &Game, room: &str, how: &str) -> Value {
+    let result = g.result(room).unwrap_or_else(|| panic!("{room} ({how}) did not finish: {}", g.room(room)));
+    eprintln!("{room}, {how}: {} after {} s in the room, {} mistakes", result["outcome"], result["seconds"], result["mistakes"]);
+    result
+}
+/// Where a prop is and how it is turned.
+fn pose(g: &Game, index: usize) -> ([f32; 3], [f32; 4]) {
+    let s = g.snap();
+    let p = &s["props"][index];
+    ([0, 1, 2].map(|k| p[k].as_f64().unwrap() as f32), [3, 4, 5, 6].map(|k| p[k].as_f64().unwrap() as f32))
+}
+/// A point given in a prop's own frame, in the world.
+fn on_prop(at: [f32; 3], q: [f32; 4], local: [f32; 3]) -> [f32; 3] {
+    let cross = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let u = [q[0], q[1], q[2]];
+    let t = cross(u, local).map(|x| 2. * x);
+    let ut = cross(u, t);
+    [0, 1, 2].map(|k| at[k] + local[k] + q[3] * t[k] + ut[k])
+}
+/// The edges of a box prop as the clients are told them.
+fn box_size(g: &Game, index: usize) -> [f32; 3] {
+    p3(&g.r.prop_defs()[index]["shape"]["size"])
+}
+/// From a prop's middle up to its top as it stands, from the shape the clients are told.
+fn top_of(g: &Game, index: usize) -> f32 {
+    let shape = &g.r.prop_defs()[index]["shape"];
+    let f = |k: &str| shape[k].as_f64().unwrap_or(0.) as f32;
+    match shape["type"].as_str().unwrap() {
+        "box" => box_size(g, index)[1] / 2.,
+        "sphere" => f("radius"),
+        "capsule" => f("half_height") + f("radius"),
+        _ => f("half_height"),
+    }
+}
+
+/// A hand on a prop: whose, by which point of it (in the prop's own frame), and how far above where that
+/// point should be the hand is held to bear the weight. Nobody is told what a thing weighs (the chest's
+/// weight is set when the run starts): a holder whose load sags lifts higher, as one does.
+struct Grip {
+    actor: i32,
+    local: [f32; 3],
+    lift: f32,
+}
+impl Grip {
+    /// Take hold of a prop by the point `local` of it, looking at that point (on its top, where the line
+    /// from the eye meets the prop first).
+    fn take(g: &mut Game, actor: i32, prop: usize, local: [f32; 3]) -> Grip {
+        let (at, q) = pose(g, prop);
+        let point = on_prop(at, q, local);
+        let me = g.at(actor);
+        let yaw = (point[0] - me[0]).atan2(point[2] - me[2]).to_degrees();
+        g.drive(actor, Input { yaw, pitch: 35., ..Default::default() });
+        g.r.action(actor, Action::PropGrab { prop, point: Some(point) }).unwrap_or_else(|e| panic!("actor {actor} takes prop {prop} at {point:?} from {me:?}: {e}"));
+        // (A thing under a kilogram, as the clients are told its weight, is held by its middle.)
+        let light = g.r.prop_defs()[prop]["mass"].as_f64().unwrap() < 1.;
+        Grip { actor, local: if light { [0.; 3] } else { local }, lift: 0.3 }
+    }
+    /// The input that keeps this hand's point of the prop at `want`, the prop kept square; the walking
+    /// part is `walk`'s.
+    fn hold(&mut self, at: [f32; 3], q: [f32; 4], want: [f32; 3], walk: Input) -> Input {
+        let now = on_prop(at, q, self.local);
+        let low = want[1] - now[1];
+        // The weight is learnt near the height wanted: far below it the hand pulls with all it has anyway.
+        if low.abs() < 0.25 {
+            self.lift = (self.lift + 0.03 * low).clamp(0., 0.6);
+        }
+        Input { pull: Some([want[0], want[1] + self.lift, want[2]]), turn: Some([0., 0., 0., 1.]), ..walk }
+    }
+    /// The input for the tick before letting go: the hand on the point itself, so that letting go does
+    /// not throw what it held (a release throws whatever pull is left).
+    fn ease(&self, at: [f32; 3], q: [f32; 4]) -> Input {
+        Input { pull: Some(on_prop(at, q, self.local)), turn: Some([0., 0., 0., 1.]), ..Default::default() }
+    }
+}
+
+/// Carry a prop (taken by the middle of its top) to `dest`, where its middle should end up, and set it
+/// down there: lifted where it lies to `high`, carried a step ahead of the carrier at that height (over
+/// the furniture) to where they stand to set it down (`side`, a unit vector on the floor from `dest`
+/// toward them, 1.35 m off), held still over the spot, lowered onto it and let go without a throw.
+fn set_prop(g: &mut Game, actor: i32, prop: usize, dest: [f32; 3], side: [f32; 2], high: f32) {
+    let (from, _) = pose(g, prop);
+    let top = top_of(g, prop);
+    let me = g.at(actor);
+    let (dx, dz) = (me[0] - from[0], me[2] - from[2]);
+    let far = (dx * dx + dz * dz).sqrt().max(0.01);
+    assert!(g.walk(actor, from[0] + dx / far * 1.15, from[2] + dz / far * 1.15), "could not walk up to prop {prop} at {from:?}: at {:?}", g.at(actor));
+    g.stand(actor, 1);
+    let mut grip = Grip::take(g, actor, prop, [0., top, 0.]);
+    // (Where the hand is, from the prop's middle.)
+    let hand = grip.local;
+    let stand = [dest[0] + side[0] * 1.35, dest[2] + side[1] * 1.35];
+    let (mut phase, mut y, mut still, mut rest) = (0, high, 0, 0);
+    for tick in 0..1500 {
+        let (at, q) = pose(g, prop);
+        let me = g.at(actor);
+        let (centre, walk) = match phase {
+            // Up where it lies.
+            0 => {
+                if at[1] > high - 0.12 || tick > 120 {
+                    phase = 1;
+                }
+                ([from[0], high, from[2]], Input::default())
+            }
+            // Carried ahead to where the carrier stands to set it down; they wait for a load that sags.
+            1 => {
+                let (dx, dz) = (dest[0] - me[0], dest[2] - me[2]);
+                let far = (dx * dx + dz * dz).sqrt().max(0.01);
+                if flat(me, [stand[0], 0., stand[1]]) < 0.12 {
+                    phase = 2;
+                }
+                let ok = (at[1] - high).abs() < 0.2;
+                ([me[0] + dx / far * far.min(1.1), high, me[2] + dz / far * far.min(1.1)], heading(me, stand[0], stand[1], if ok { 1. } else { 0. }))
+            }
+            // Held still over the spot.
+            2 => {
+                still = if flat(at, dest) < 0.04 { still + 1 } else { 0 };
+                if still > 8 || tick > 1200 {
+                    phase = 3;
+                }
+                ([dest[0], high, dest[2]], Input::default())
+            }
+            // Down onto it (slowly for the last stretch), and left to rest there for a moment.
+            _ => {
+                y = (y - if y > dest[1] + 0.2 { 0.03 } else { 0.01 }).max(dest[1] - 0.04);
+                if y <= dest[1] - 0.04 {
+                    rest += 1;
+                }
+                if rest > 20 {
+                    break;
+                }
+                ([dest[0], y, dest[2]], Input::default())
+            }
+        };
+        let input = grip.hold(at, q, [centre[0] + hand[0], centre[1] + hand[1], centre[2] + hand[2]], walk);
+        g.drive(actor, input);
+    }
+    let (at, q) = pose(g, prop);
+    g.drive(actor, grip.ease(at, q));
+    g.r.action(actor, Action::PropRelease).unwrap();
+    g.stand(actor, 20);
+}
+
+// ---- sorting: the mail room and the clock workshop
+
+/// Every prop of a sorting room goes onto the bin the run wants its kind at, read from what the players
+/// see: the room's kinds and bins, the props' kinds and the run's `wants` (bin -> kind). Each prop is
+/// carried at head height straight to its own bin and set down there, never in another (a wrong bin
+/// may cost a mistake and send the prop back).
+fn play_sort(g: &mut Game, room: &str, actor: i32) -> Value {
+    let def = g.def(room);
+    let puzzle = &def["puzzle"];
+    assert_eq!(puzzle["type"], "sort");
+    let kinds: Vec<String> = puzzle["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    let bins: Vec<([f32; 3], [f32; 3])> = puzzle["bins"].as_array().unwrap().iter().map(zone_of).collect();
+    let centre = p3(&def["center"]);
+    let wants = usizes(&g.room(room)["state"]["wants"]);
+    assert_eq!(wants.len(), bins.len(), "a kind for every bin");
+    let told = g.r.prop_defs();
+    let props = usizes(&def["props"]);
+    let bin_of = |i: usize| {
+        let kind = kinds.iter().position(|k| told[i]["kind"] == k.as_str()).unwrap_or_else(|| panic!("prop {i} ({}) is of no kind the room sorts", told[i]["kind"]));
+        wants.iter().position(|w| *w == kind).unwrap_or_else(|| panic!("no bin wants kind {kind}: {wants:?}"))
+    };
+    let mut due = vec![0usize; bins.len()];
+    for i in &props {
+        due[bin_of(*i)] += 1;
+    }
+    let mut laid = vec![0usize; bins.len()];
+    for (n, &i) in props.iter().enumerate() {
+        let bin = bin_of(i);
+        let (lo, hi) = bins[bin];
+        // Side by side across the bin, in its front half (a tray may stand at its back).
+        let spacing = ((hi[0] - lo[0]) / due[bin] as f32).min(0.55);
+        let x = (lo[0] + hi[0]) / 2. + (laid[bin] as f32 - (due[bin] as f32 - 1.) / 2.) * spacing;
+        let mid = (lo[2] + hi[2]) / 2.;
+        let z = mid + (centre[2] - mid).signum() * (hi[2] - lo[2]) * 0.1;
+        laid[bin] += 1;
+        // Set down from the side of the room's middle, carried at head height over the workbench and the rest.
+        let (sx, sz) = (centre[0] - x, centre[2] - z);
+        let far = (sx * sx + sz * sz).sqrt();
+        set_prop(g, actor, i, [x, lo[1].max(centre[1]) + top_of(g, i), z], [sx / far, sz / far], centre[1] + 1.75);
+        if n + 1 < props.len() {
+            let now = g.room(room);
+            assert_eq!(now["mistakes"], 0, "prop {i} set down in bin {bin}: {now}");
+            assert_eq!(now["state"]["placed"], n + 1, "prop {i} rests in bin {bin} ({lo:?}..{hi:?}): it is at {:?}, room {now}", g.prop(i));
+        }
+    }
+    g.wait(30);
+    outcome(g, room, "sorted by one player")
+}
+
+#[test]
+fn mail_parcels_are_sorted_into_the_trays_their_colours_are_drawn_for() {
+    let mut g = solo("mail");
+    let result = play_sort(&mut g, "mail", 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
+
+#[test]
+fn workshop_gears_are_laid_on_the_axles_drawn_for_them() {
+    let mut g = solo("workshop");
+    let result = play_sort(&mut g, "workshop", 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
+
+// ---- the mirror gallery
+
+fn apart(a: [f32; 3], b: [f32; 3]) -> f32 {
+    (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()
+}
+/// Round the furniture in the middle of a room: along x where the player is, then along z.
+fn walk_round(g: &mut Game, actor: i32, x: f32, z: f32) {
+    let from = g.at(actor);
+    assert!(g.walk(actor, x, from[2]) && g.walk(actor, x, z), "actor {actor} could not walk from {from:?} to ({x}, {z}): at {:?}", g.at(actor));
+    g.stand(actor, 1);
+}
+
+/// The mirror gallery turned by the beam alone. The room shows each mirror's angle and how far the beam
+/// gets from the source (`lit`), never the angles it wants, so the players sweep from the source: each
+/// mirror is turned until the beam passes it. A turn of mirror i also turns mirror i+1 (the last one
+/// turns the first), so the sweep leaves everything right but the last mirror, and that one off by a
+/// half turn or not at all: the run starts from the answer turned by presses, every press adds two
+/// quarters to the sum of the angles, so what the angles are off by adds up to an even number, before
+/// the sweep and after it. A half turn of the last mirror alone is the presses x_j with
+/// x_j + x_{j-1} = 0 (mod 4) at every mirror but the last and 2 at it: with an odd number of mirrors,
+/// the last one once and, going back from the one before it, once, three times, once, three times...
+/// Then the plates (one a player, as many as there are) are stood on while it shines. The east side is
+/// the first player's, the west side the last one's. Returns the result and whether the last mirror
+/// needed the half turn.
+fn play_mirrors(g: &mut Game, players: &[i32]) -> (Value, bool) {
+    let def = g.def("mirrors");
+    let c = p3(&def["center"]);
+    let mirrors: Vec<[f32; 3]> = def["puzzle"]["mirrors"].as_array().unwrap().iter().map(p3).collect();
+    let plates: Vec<([f32; 3], [f32; 3])> = def["puzzle"]["plates"].as_array().unwrap().iter().map(zone_of).collect();
+    let n = mirrors.len();
+    let who = |m: usize| if mirrors[m][0] < c[0] { players[players.len() - 1] } else { players[0] };
+    let lit = |g: &Game| g.room("mirrors")["state"]["lit"].as_u64().unwrap() as usize;
+    let ended = |g: &Game| g.snap()["quest"]["results"].as_array().unwrap().iter().filter(|r| r["room"] == "mirrors").count();
+    let before = ended(g);
+    let mut turns = vec![0usize; n];
+    let mut turn = |g: &mut Game, m: usize| {
+        let actor = who(m);
+        // From the gallery's side of the stand, a metre off, unless it is in reach already.
+        if apart(g.at(actor), mirrors[m]) > 1.9 {
+            walk_round(g, actor, mirrors[m][0] + (c[0] - mirrors[m][0]).signum(), mirrors[m][2]);
+        }
+        g.press(actor, m).unwrap_or_else(|e| panic!("mirror {m}: {e}, the player at {:?}", g.at(actor)));
+        // (The beam is traced again after the tick.)
+        g.stand(actor, 1);
+        turns[m] += 1;
+    };
+    for m in 0..n - 1 {
+        let mut here = 0;
+        while lit(g) <= m {
+            assert!(here < 3, "mirror {m} went three quarters round and the beam never passed it: {}", g.room("mirrors"));
+            turn(g, m);
+            here += 1;
+        }
+    }
+    let swept = lit(g);
+    let trick = swept < n;
+    if trick {
+        assert!(n % 2 == 1 && swept == n - 1, "after the sweep only the last mirror can be off: {}", g.room("mirrors"));
+        let times = |j: usize| if j == n - 1 || (n - 2 - j) % 2 == 0 { 1 } else { 3 };
+        // In any order: each player turns what is nearest first.
+        let mut left: Vec<usize> = (0..n).collect();
+        while !left.is_empty() {
+            let k = (0..left.len()).min_by(|a, b| apart(g.at(who(left[*a])), mirrors[left[*a]]).total_cmp(&apart(g.at(who(left[*b])), mirrors[left[*b]]))).unwrap();
+            let m = left.remove(k);
+            for _ in 0..times(m) {
+                turn(g, m);
+            }
+        }
+    }
+    assert_eq!(lit(g), n, "the beam reaches the receiver after the turns {turns:?}: {}", g.room("mirrors"));
+    assert_eq!(g.room("mirrors")["mistakes"], 0, "turning mirrors is no mistake");
+    eprintln!("mirrors: the sweep left {swept} of {n} lit, turns {turns:?}{}", if trick { ", the last one set by the half-turn round" } else { "" });
+    // Onto the plates, each player the one nearest.
+    let mut free: Vec<usize> = (0..plates.len()).collect();
+    let middle = |p: usize| [(plates[p].0[0] + plates[p].1[0]) / 2., 0., (plates[p].0[2] + plates[p].1[2]) / 2.];
+    for &actor in players.iter().take(plates.len()) {
+        let at = g.at(actor);
+        let k = (0..free.len()).min_by(|a, b| flat(at, middle(free[*a])).total_cmp(&flat(at, middle(free[*b])))).unwrap();
+        let plate = middle(free.remove(k));
+        walk_round(g, actor, plate[0], plate[2]);
+    }
+    for _ in 0..90 {
+        if ended(g) > before {
+            break;
+        }
+        g.wait(1);
+    }
+    assert!(ended(g) > before, "the plates were stood on while it shone and nothing happened: {}", g.room("mirrors"));
+    (outcome(g, "mirrors", &format!("{} player(s){}", players.len(), if trick { ", half-turn round" } else { "" })), trick)
+}
+
+#[test]
+fn mirrors_are_set_by_the_beam_alone_and_a_lone_player_stands_on_one_plate() {
+    let mut g = solo("mirrors");
+    // A plate is no use while the beam is broken.
+    let plate = zone_of(&g.def("mirrors")["puzzle"]["plates"][0]);
+    walk_round(&mut g, 1, (plate.0[0] + plate.1[0]) / 2., (plate.0[2] + plate.1[2]) / 2.);
+    g.stand(1, 45);
+    assert_eq!(g.room("mirrors")["team"], 1, "standing on a plate in the dark solves nothing");
+    // Whatever the run draws: the sweep alone, or the sweep and the half-turn round (played here until
+    // both have come up).
+    let mut rounds = Vec::new();
+    for round in 0..8 {
+        if round > 0 {
+            start(&mut g, 1, "mirrors");
+        }
+        let (result, trick) = play_mirrors(&mut g, &[1]);
+        assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+        rounds.push(trick);
+        if rounds.contains(&true) && rounds.contains(&false) {
+            break;
+        }
+    }
+    assert!(rounds.contains(&true), "no run of eight needed the half turn of the last mirror: {rounds:?}");
+}
+
+#[test]
+fn mirrors_with_two_players_take_a_side_and_a_plate_each() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    let mut rounds = Vec::new();
+    for _ in 0..8 {
+        start(&mut g, 1, "mirrors");
+        let (result, trick) = play_mirrors(&mut g, &[1, 2]);
+        assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+        rounds.push(trick);
+        if rounds.contains(&true) && rounds.contains(&false) {
+            break;
+        }
+    }
+    assert!(rounds.contains(&true), "no run of eight needed the half turn of the last mirror: {rounds:?}");
+}
+
+// ---- the chest
+
+/// One tick in which each of these players sends input, as several clients do between two ticks
+/// (anybody not named keeps what they last sent).
+fn drive_all(g: &mut Game, inputs: Vec<(i32, Input)>) {
+    for (actor, input) in inputs {
+        g.seq += 1;
+        g.r.input(actor, Input { seq: g.seq, ..input }).unwrap();
+    }
+    g.r.step();
+}
+
+/// The chest room. The chest weighs 2.6 kg for every member of the team and one pair of hands lifts
+/// some 2.9 kg, so the whole team carries it, over the two low walls across the room, onto the pedestal.
+/// The carriers walk side by side behind it, each holding the lid above their own lane (all in the same
+/// ticks); they wait for it when it sags or lags, and jump each wall together once the chest is over it.
+/// How heavy it is nobody is told: the hands learn it as they lift.
+fn play_chest(g: &mut Game, team: &[i32]) -> Value {
+    let def = g.def("chest");
+    let chest = usizes(&def["props"])[0];
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let (lo, hi) = zone_of(&def["puzzle"]["zone"]);
+    let half = box_size(g, chest).map(|x| x / 2.);
+    let floor = c[1];
+    // The low walls across the room, as the players see them: [near face, far face, top].
+    let shipped = map();
+    let origin = shipped.origin;
+    let mut walls: Vec<[f32; 3]> = shipped
+        .quest
+        .as_ref()
+        .unwrap()
+        .colliders
+        .iter()
+        .filter(|b| {
+            let top = b.center[1] + b.size[1] / 2.;
+            b.size[0] > size[0] * 0.9 && top > 0.05 && top < 1.2 && (b.center[0] + origin[0] - c[0]).abs() < 0.5 && (b.center[2] + origin[2] - c[2]).abs() < size[2] / 2.
+        })
+        .map(|b| [b.center[2] + origin[2] - b.size[2] / 2., b.center[2] + origin[2] + b.size[2] / 2., b.center[1] + origin[1] + b.size[1] / 2.])
+        .collect();
+    walls.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(walls.len(), 2, "two low walls cross the chest room");
+    let (goal_x, goal_z) = ((lo[0] + hi[0]) / 2., (lo[2] + hi[2]) / 2.);
+    // Carried with its bottom some 0.4 m over the walls, its middle 1.4 m ahead of the carriers.
+    let high = walls.iter().map(|w| w[2]).fold(floor, f32::max) + half[1] + 0.4;
+    let behind = 1.4;
+    let (start, _) = pose(g, chest);
+    // Side by side, west to east as they stand; whoever has the way clear takes their place first.
+    let mut team: Vec<i32> = team.to_vec();
+    team.sort_by(|a, b| g.at(*a)[0].total_cmp(&g.at(*b)[0]));
+    let k = team.len();
+    let lane = |j: usize| start[0] + (j as f32 - (k as f32 - 1.) / 2.) * 0.8;
+    let mut order: Vec<usize> = (0..k).collect();
+    order.sort_by(|a, b| {
+        let (xa, xb) = (g.at(team[*a])[0], g.at(team[*b])[0]);
+        let (ea, eb) = (lane(*a) > xa, lane(*b) > xb);
+        eb.cmp(&ea).then(if ea { xb.total_cmp(&xa) } else { xa.total_cmp(&xb) })
+    });
+    for j in order {
+        assert!(g.walk(team[j], lane(j), start[2] - behind), "carrier {} could not get behind the chest: {:?}", team[j], g.at(team[j]));
+        g.stand(team[j], 1);
+    }
+    let mut grips: Vec<Grip> = (0..k).map(|j| Grip::take(g, team[j], chest, [((lane(j) - start[0]) * 0.75).clamp(-half[0] + 0.05, half[0] - 0.05), half[1], 0.])).collect();
+    // Where its middle should be: lifted where it lies, carried, lowered onto the pedestal.
+    let mut want = [start[0], high, start[2]];
+    let (mut phase, mut crossing, mut lowered, mut sag, mut released) = (0, None::<(usize, u32)>, 0, 0f32, false);
+    for tick in 0..3600 {
+        let (at, q) = pose(g, chest);
+        let feet: Vec<[f32; 3]> = team.iter().map(|a| g.at(*a)).collect();
+        let line = feet.iter().map(|f| f[2]).sum::<f32>() / k as f32;
+        let ok = (want[1] - at[1]).abs() < 0.15 && flat(at, want) < 0.3;
+        if phase == 1 {
+            sag = sag.max(want[1] - at[1]);
+        }
+        // Where the line walks to (None: it stands), how fast, and whether it jumps.
+        let (mut to, mut pace, mut jump) = (None, 0.4, false);
+        match phase {
+            0 => {
+                if at[1] > high - 0.1 {
+                    phase = 1;
+                }
+            }
+            1 => {
+                if let Some((w, since)) = crossing {
+                    jump = since == 0;
+                    (to, pace) = (Some(walls[w][1] + 0.6), 1.);
+                    let over = feet.iter().all(|f| f[2] > walls[w][1] + 0.35 && f[1] < floor + 0.95);
+                    crossing = if over || since > 60 { None } else { Some((w, since + 1)) };
+                } else if ok {
+                    match walls.iter().position(|w| line < w[1]) {
+                        // At a wall: once the chest is over it, over it go the carriers, at a walk.
+                        Some(w) if line + 0.5 >= walls[w][0] => {
+                            if at[2] - half[2] > walls[w][1] + 0.05 {
+                                crossing = Some((w, 0));
+                                (to, pace, jump) = (Some(walls[w][1] + 0.6), 1., true);
+                            }
+                        }
+                        Some(w) => to = Some((walls[w][0] - 0.45).min(goal_z - behind)),
+                        None => to = Some(goal_z - behind),
+                    }
+                }
+                want = [goal_x, high, (line + behind).min(goal_z)];
+                if crossing.is_none() && line >= goal_z - behind - 0.08 && flat(at, [goal_x, 0., goal_z]) < 0.06 {
+                    phase = 2;
+                }
+            }
+            _ => {
+                // Down until it rests on the pedestal, then let go of it together.
+                want[1] = (want[1] - 0.01).max(lo[1] - 0.05);
+                if want[1] <= lo[1] {
+                    lowered += 1;
+                }
+            }
+        }
+        if lowered > 20 {
+            let inputs = grips.iter().map(|grip| (grip.actor, grip.ease(at, q))).collect();
+            drive_all(g, inputs);
+            for grip in &grips {
+                g.r.action(grip.actor, Action::PropRelease).unwrap();
+            }
+            eprintln!("chest: set down after {tick} ticks of carrying, it sagged {sag:.2} m at most on the way");
+            released = true;
+            break;
+        }
+        let inputs = grips
+            .iter_mut()
+            .enumerate()
+            .map(|(j, grip)| {
+                let walk = to.map_or(Input::default(), |z| heading(feet[j], lane(j), z, pace));
+                let hand = [want[0] + grip.local[0], want[1] + grip.local[1], want[2] + grip.local[2]];
+                (grip.actor, grip.hold(at, q, hand, Input { jump, ..walk }))
+            })
+            .collect();
+        drive_all(g, inputs);
+    }
+    assert!(released, "the chest was not brought to the pedestal: it is at {:?} (wanted at {want:?}, phase {phase}), the carriers at {:?}", pose(g, chest).0, team.iter().map(|a| g.at(*a)).collect::<Vec<_>>());
+    for &actor in &team {
+        g.stand(actor, 1);
+    }
+    g.wait(30);
+    outcome(g, "chest", &format!("carried by {}", team.len()))
+}
+
+#[test]
+fn chest_is_carried_over_both_walls_onto_the_pedestal_by_a_lone_player() {
+    let mut g = solo("chest");
+    let result = play_chest(&mut g, &[1]);
+    assert_eq!(result["outcome"], "solved", "{result}");
+}
+
+#[test]
+fn chest_takes_both_pairs_of_hands_of_a_team_of_two() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    start(&mut g, 1, "chest");
+    let chest = usizes(&g.def("chest")["props"])[0];
+    let half = box_size(&g, chest).map(|x| x / 2.);
+    // One of the two alone pulls up with all they have: it does not leave the floor.
+    let (from, _) = pose(&g, chest);
+    assert!(g.walk(1, from[0], from[2] - 1.3));
+    g.stand(1, 1);
+    let grip = Grip::take(&mut g, 1, chest, [0., half[1], 0.]);
+    let mut highest = from[1];
+    for _ in 0..90 {
+        let (at, q) = pose(&g, chest);
+        highest = highest.max(at[1]);
+        let hand = on_prop(at, q, grip.local);
+        g.drive(1, Input { pull: Some([hand[0], hand[1] + 1.5, hand[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+    }
+    assert!(highest < from[1] + 0.1, "one of two lifted the chest from {:.2} to {highest:.2}", from[1]);
+    let (at, q) = pose(&g, chest);
+    g.drive(1, grip.ease(at, q));
+    g.r.action(1, Action::PropRelease).unwrap();
+    g.stand(1, 30);
+    // Both together carry it.
+    let result = play_chest(&mut g, &[1, 2]);
+    assert_eq!(result["outcome"], "solved", "{result}");
+}
+
+// ---- the warehouse
+
+/// The warehouse played as the room means it: the button is up under the ceiling by a wall, out of reach
+/// from the floor even at the top of a jump, so crates are carried under it and stacked into a column
+/// against that wall, as high as a jump from its top needs, with a stair of one crate less a step in
+/// front of it; the player goes up the stair jumping and presses the button at the top of the last jump.
+fn play_warehouse(g: &mut Game, actor: i32) -> Value {
+    let def = g.def("warehouse");
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let button = p3(&def["puzzle"]["button"]);
+    let crates = usizes(&def["props"]);
+    let edge = box_size(g, crates[0])[1];
+    let half = edge / 2.;
+    let floor = c[1];
+    // The wall the button is by, and the way from it into the room.
+    let walls = [
+        (c[0] + size[0] / 2. - button[0], [-1f32, 0f32]),
+        (button[0] - (c[0] - size[0] / 2.), [1., 0.]),
+        (c[2] + size[2] / 2. - button[2], [0., -1.]),
+        (button[2] - (c[2] - size[2] / 2.), [0., 1.]),
+    ];
+    let (gap, inward) = walls.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    // A column whose top plus a jump (the feet some 1.4 m up, the body's middle 0.85 m over them) comes
+    // within two metres of the button (it is pressed within 2.2 m of the body's middle).
+    let jump = 1.4 + 0.85;
+    let column = (1..=crates.len()).find(|n| floor + *n as f32 * edge + jump >= button[1] - 1.95).expect("a column of crates under the button reaches it");
+    let stair: Vec<usize> = (1..=column).rev().collect();
+    assert!(stair.iter().sum::<usize>() <= crates.len(), "{} crates make no stair up to a column of {column}", crates.len());
+    let foot = [button[0] + inward[0] * (half + 0.03 - gap), button[2] + inward[1] * (half + 0.03 - gap)];
+    let spot = |step: usize, level: usize| [foot[0] + inward[0] * step as f32 * (edge + 0.03), floor + half + level as f32 * edge, foot[1] + inward[1] * step as f32 * (edge + 0.03)];
+    let mut free = crates.clone();
+    for (step, height) in stair.iter().enumerate() {
+        for level in 0..*height {
+            let dest = spot(step, level);
+            // The nearest crate still on the floor, carried in over what is built already.
+            let k = (0..free.len()).min_by(|a, b| flat(g.prop(free[*a]), dest).total_cmp(&flat(g.prop(free[*b]), dest))).unwrap();
+            let prop = free.remove(k);
+            set_prop(g, actor, prop, dest, inward, dest[1].max(floor + half) + 0.45);
+            let laid = g.prop(prop);
+            assert!(flat(laid, dest) < 0.15 && (laid[1] - dest[1]).abs() < 0.08, "crate {prop} for step {step} level {level} lies at {laid:?}, not {dest:?}");
+        }
+    }
+    eprintln!("warehouse: a column of {column} crates against the wall and a stair of {stair:?}: {} of {} crates", stair.iter().sum::<usize>(), crates.len());
+    // Up the stair: walk into it, jump whenever on one's feet, and press at the top of a jump.
+    let last = spot(stair.len() - 1, 0);
+    assert!(g.walk(actor, last[0] + inward[0] * (half + 0.8), last[2] + inward[1] * (half + 0.8)), "could not walk up to the stair");
+    let (mut closest, mut highest, mut was) = (f32::MAX, 0f32, g.at(actor)[1]);
+    let mut pressed = false;
+    for _ in 0..600 {
+        let me = g.at(actor);
+        let far = apart(me, button);
+        closest = closest.min(far);
+        highest = highest.max(me[1]);
+        if far <= 2.1 {
+            g.press(actor, 0).unwrap_or_else(|e| panic!("the button at {button:?} from {me:?}: {e}"));
+            pressed = true;
+            break;
+        }
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(actor, Input { jump: steady, ..heading(me, foot[0], foot[1], 0.7) });
+    }
+    assert!(pressed, "the button stayed out of reach: the body's middle came {closest:.2} m from it at best and {:.2} m over the floor at most", highest - floor);
+    g.wait(5);
+    outcome(g, "warehouse", "a stair of crates")
+}
+
+#[test]
+fn warehouse_button_is_out_of_reach_from_the_floor() {
+    let mut g = solo("warehouse");
+    let button = p3(&g.def("warehouse")["puzzle"]["button"]);
+    // Right under it against the wall, jumping again and again.
+    assert!(g.walk(1, button[0], button[2] - 0.45));
+    let mut closest = f32::MAX;
+    let mut was = g.at(1)[1];
+    for _ in 0..150 {
+        let me = g.at(1);
+        closest = closest.min(apart(me, button));
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(1, Input { jump: steady, ..heading(me, button[0], button[2], 0.3) });
+    }
+    assert!(closest > 2.4, "the button is {closest:.2} m from the top of a jump off the floor");
+    assert_eq!(g.press(1, 0).unwrap_err(), "out_of_reach");
+}
+
+#[test]
+fn warehouse_button_is_pressed_from_the_top_of_a_stair_of_crates() {
+    let mut g = solo("warehouse");
+    let result = play_warehouse(&mut g, 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
+
+/// Not a rule to keep but a way round the room, shown for the audit: the crate pile in the corner by the
+/// button's wall (1.25 m high, furniture) is jumped onto from the floor, and a run along its top and a jump
+/// off its end toward the button bring the body's middle within reach. The room is solved without a
+/// crate moved. Run with `--ignored`; it fails once the room no longer allows it.
+#[test]
+#[ignore = "audit: the warehouse is solved off the crate pile without moving a crate"]
+fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
+    let mut g = solo("warehouse");
+    let def = g.def("warehouse");
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let button = p3(&def["puzzle"]["button"]);
+    let crates: Vec<(usize, [f32; 3])> = usizes(&def["props"]).into_iter().map(|i| (i, g.prop(i))).collect();
+    // The room's furniture a jump gets onto (a top between 1 and 1.6 m), the piece nearest the button:
+    // [x from, x to, z from, z to, top].
+    let shipped = map();
+    let o = shipped.origin;
+    let pile = shipped
+        .quest
+        .as_ref()
+        .unwrap()
+        .colliders
+        .iter()
+        .map(|b| [b.center[0] + o[0] - b.size[0] / 2., b.center[0] + o[0] + b.size[0] / 2., b.center[2] + o[2] - b.size[2] / 2., b.center[2] + o[2] + b.size[2] / 2., b.center[1] + o[1] + b.size[1] / 2.])
+        .filter(|b| (b[0] + b[1]) / 2. - c[0] < size[0] / 2. && c[0] - (b[0] + b[1]) / 2. < size[0] / 2. && ((b[2] + b[3]) / 2. - c[2]).abs() < size[2] / 2. && b[4] - c[1] > 1.0 && b[4] - c[1] < 1.6)
+        .min_by(|a, b| flat([(a[0] + a[1]) / 2., 0., (a[2] + a[3]) / 2.], button).total_cmp(&flat([(b[0] + b[1]) / 2., 0., (b[2] + b[3]) / 2.], button)))
+        .expect("furniture to stand on");
+    let mid = [(pile[0] + pile[1]) / 2., pile[4], (pile[2] + pile[3]) / 2.];
+    // Up onto it from the button's side, walking away from the button, to its far end.
+    let away = [mid[0] - button[0], mid[2] - button[2]];
+    let n = (away[0] * away[0] + away[1] * away[1]).sqrt();
+    let away = [away[0] / n, away[1] / n];
+    let reach = ((pile[1] - pile[0]) * away[0].abs() + (pile[3] - pile[2]) * away[1].abs()) / 2.;
+    assert!(g.walk(1, mid[0] - away[0] * (reach + 0.8), mid[2] - away[1] * (reach + 0.8)), "could not walk up to the pile");
+    let end = [mid[0] + away[0] * (reach - 0.45), mid[2] + away[1] * (reach - 0.45)];
+    let mut was = g.at(1)[1];
+    for _ in 0..120 {
+        let me = g.at(1);
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(1, Input { jump: steady && me[1] < pile[4], ..heading(me, end[0], end[1], 0.8) });
+    }
+    g.stand(1, 15);
+    assert!(g.at(1)[1] > pile[4] + 0.7, "up on the pile: {:?}", g.at(1));
+    // A run back along its top toward the button, a jump off its end, the button pressed in the air.
+    let (mut closest, mut jumped, mut pressed) = (f32::MAX, false, false);
+    let off = |x: f32, z: f32| x < pile[0] || x > pile[1] || z < pile[2] || z > pile[3];
+    for _ in 0..60 {
+        let me = g.at(1);
+        let far = apart(me, button);
+        closest = closest.min(far);
+        if far <= 2.2 && g.press(1, 0).is_ok() {
+            eprintln!("warehouse audit: pressed from {:.2} m, the body's middle {:.2} m over the floor", far, me[1] - c[1]);
+            pressed = true;
+            break;
+        }
+        let (dx, dz) = (button[0] - me[0], button[2] - me[2]);
+        let n = (dx * dx + dz * dz).sqrt();
+        // Off at the edge: a quarter of a metre further would be over the floor.
+        let jump = jumped || (me[1] > pile[4] + 0.7 && off(me[0] + dx / n * 0.25, me[2] + dz / n * 0.25));
+        g.drive(1, Input { direction: [dx / n, dz / n], yaw: dx.atan2(dz).to_degrees(), sprint: true, jump: jump && !jumped, ..Default::default() });
+        jumped |= jump;
+    }
+    assert!(pressed, "the button stayed out of reach off the pile: {closest:.2} m at best");
+    g.wait(5);
+    let result = outcome(&g, "warehouse", "off the crate pile");
+    assert_eq!(result["outcome"], "solved");
+    for (i, home) in crates {
+        assert!(flat(g.prop(i), home) < 0.05, "crate {i} was moved");
+    }
+}
+
+/// The chest weighs 2.6 kg for every member of the team. A member the host sends home, or one whose connection
+/// drops, takes their share along, and the one left carries it over both walls as a team of one does. (The
+/// weight used to be set when the run started and stay so: the rest could not lift it any more and the run
+/// could only run out or be skipped.)
+#[test]
+fn chest_gets_lighter_with_a_member_gone_and_the_one_left_carries_it() {
+    for gone in ["sent home", "dropped"] {
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "chest");
+        if gone == "sent home" {
+            g.host(QuestCommand::Home { actor: 2 }).unwrap();
+        } else {
+            g.r.leave(2).unwrap();
+        }
+        g.wait(10);
+        assert_eq!(g.room("chest")["team"], 1, "the room plays on with one member ({gone})");
+        let result = play_chest(&mut g, &[1]);
+        assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "the one left ({gone}): {result}");
+    }
+}
+
+/// The ways a member leaves a running room: the host sends them to the hall, their connection drops, or it
+/// drops and they come back (in their team again, by their name, but in the hall).
+const GONE: [&str; 3] = ["sent home", "dropped", "came back"];
+fn gone(g: &mut Game, actor: i32, how: &str) {
+    match how {
+        "sent home" => g.host(QuestCommand::Home { actor }).unwrap(),
+        "dropped" => g.r.leave(actor).unwrap(),
+        _ => {
+            g.r.leave(actor).unwrap();
+            g.r.join(actor + 10, format!("guest{actor}")).unwrap();
+            let teams = g.snap()["quest"]["teams"].clone();
+            let team = teams.as_array().unwrap().iter().find(|t| t["id"] == 1).unwrap().clone();
+            assert!(team["members"].as_array().unwrap().contains(&json!(actor + 10)), "back in the team: {team}");
+        }
+    }
+    g.wait(10);
+}
+/// How the room ended, once it has.
+fn ended(g: &mut Game, room: &str, how: &str) -> Value {
+    for _ in 0..300 {
+        if g.result(room).is_some() {
+            break;
+        }
+        g.wait(1);
+    }
+    outcome(g, room, how)
+}
+
+/// The rooms that wait for people count the members in the room, as the chest does: one sent to the hall, one
+/// who dropped, or one who came back to the hall is not waited for. (The wardrobe matched the costumes of the
+/// whole team, the floor waited for every walker of the team, the mirrors and the bridge for as many as the team
+/// has, and the plates' load was drawn once for the team: the rest could never finish, the run could only run
+/// out or be skipped.) The floor with no walker left ends at once: its guides cannot leave the gallery.
+#[test]
+fn rooms_play_on_with_a_member_gone() {
+    for how in GONE {
+        // The wardrobe: the two left wear two of the three costumes drawn and show the face.
+        let mut g = Game::new(3);
+        g.host(QuestCommand::Deal { size: 3 }).unwrap();
+        start(&mut g, 1, "wardrobe");
+        gone(&mut g, 3, how);
+        play_wardrobe(&mut g, &[1, 2]);
+        assert_eq!(ended(&mut g, "wardrobe", how)["outcome"], "solved", "the wardrobe, a member {how}");
+
+        // The floor: walkers 1 and 3, guide 2; the walker left crosses alone.
+        let mut g = Game::new(3);
+        g.host(QuestCommand::Deal { size: 3 }).unwrap();
+        start(&mut g, 1, "floor");
+        gone(&mut g, 3, how);
+        play_floor(&mut g);
+        assert_eq!(ended(&mut g, "floor", how)["outcome"], "solved", "the floor, a walker {how}");
+        // With the only walker gone the guide, behind the gallery's glass, is not kept waiting.
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "floor");
+        gone(&mut g, 1, how);
+        assert_eq!(ended(&mut g, "floor", how)["outcome"], "skipped", "the floor, its only walker {how}");
+
+        // The mirrors: the one left stands on one plate.
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "mirrors");
+        gone(&mut g, 2, how);
+        let (result, _) = play_mirrors(&mut g, &[1]);
+        assert_eq!(result["outcome"], "solved", "the mirrors, a member {how}");
+
+        // The bridge: the one left on the far side is everybody.
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "bridge");
+        gone(&mut g, 2, how);
+        play_bridge(&mut g);
+        assert_eq!(ended(&mut g, "bridge", how)["outcome"], "solved", "the bridge, a member {how}");
+
+        // The plates: the load is drawn again for two, one on a plate and one at the lever.
+        let mut g = Game::new(3);
+        g.host(QuestCommand::Deal { size: 3 }).unwrap();
+        start(&mut g, 1, "plates");
+        gone(&mut g, 3, how);
+        assert_eq!(usizes(&state_of(&g, "plates")["need"]).iter().sum::<usize>(), 1, "the load is for the two left ({how})");
+        play_plates(&mut g, 2);
+        assert_eq!(ended(&mut g, "plates", how)["outcome"], "solved", "the plates, a member {how}");
+    }
 }
