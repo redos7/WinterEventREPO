@@ -345,7 +345,8 @@ namespace StarlightCabaret
         {
             if(beneath)beneath.alpha=beneathAlpha;if(shown==this)shown=null;DjDeck.Save();
             // Put behind the desk while the page was up (E), the DJ still faces where they came from: the desk faces the hall.
-            if((bool?)StageRoles.Mine?["role"]?["at_desk"]==true&&PlayerController.instance)PlayerController.instance.OverrideTurnRotation(Quaternion.Euler(0,180,0),.12f);
+            // (On the Event Server the camera's aim is the player's facing, as a seat sets it.)
+            if((bool?)StageRoles.Mine?["role"]?["at_desk"]==true&&CameraAim.Instance)CameraAim.Instance.SetPlayerAim(Quaternion.Euler(0,180,0),true);
         }
 
         /// What the page shows, in words, for the probe (positions in menu units, and anything that overlaps).
