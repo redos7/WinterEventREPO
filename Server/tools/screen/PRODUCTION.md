@@ -8,7 +8,8 @@ Nothing here is applied by the code; these are the pieces to put in place at rel
   and talks to the fetcher only through `requests.json` / `status.json` there. Without a fetcher the host's
   queue says «Сервер видео не отвечает» and nothing else changes.
 - **Adapter** (`red-luxon-native`): must pass the `screen` action (repomods-luxon d904f53). Deploy it with the
-  world (`deploy_backend.py`).
+  world (`deploy_backend.py`). An adapter built before it drops every host command of the page (luxon.log:
+  `NATIVE DENIED op=253 reason=Use the canonical native interaction API`; the queue never fills).
 - **Fetcher** (`Server/tools/screen/screen_fetcher.py`, stdlib only, Python 3.9+): a LaunchAgent on this Mac.
   It downloads with `/opt/homebrew/bin/yt-dlp`, encodes with `/opt/homebrew/bin/ffmpeg`, and serves the segments
   on the WireGuard address only (`10.9.0.2:28090`), so nothing new is open on the Mac's other interfaces.
@@ -121,8 +122,11 @@ A film plugs into the screen as another source of the same segments; the client 
 
 ## Disk and CPU
 
-- Cache: sources (the YouTube files, kept for seeks) + segments (~1.7 Mbit/s: ~0.8 GB an hour of video). The
+- Cache: sources (the YouTube files, kept for seeks) + segments (picture ~1.9 Mbit/s + sound ~133 kbit/s, measured on a trailer: ~0.9 GB an hour of video). The
   fetcher keeps `cache_gb` and evicts the least recently wanted videos nobody has queued; it refuses new work
   below `min_free_gb`.
-- One encoder at a time: VP8 realtime at 720p30 uses ~3-4 cores for 3-5x real time on this M2 Pro (measured
-  with the rest of the Mac busy); it runs ahead of the playhead and then stops until a seek needs more.
+- One encoder at a time: VP8 realtime (cpu-used 8, 4 threads) costs 0.62 CPU-seconds per second of 720p24 video:
+  6.7x real time on a quiet Mac (first segment 3.1 s after the facts), but only 0.6-0.75x at load average 40-68 (seven
+  agents building and running games), when the screen holds everybody every few seconds. Keep heavy builds off the
+  live Mac while a video plays, or run the fetcher at nice 0. (VP8 token partitions `-slices 4` cost 20x the CPU here;
+  cpu-used 12 is no cheaper.) It runs ahead of the playhead and then stops until a seek needs more.
