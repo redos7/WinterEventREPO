@@ -6,6 +6,14 @@ inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
+## 2.19.0
+
+PhysX 4.1.2 (vendored physx-sys 0.8.2, `Server/vendor`) replaces Rapier as the world's engine; Rapier stays
+behind `--features rapier` for one release. The world steps at 50 Hz (Unity's 0.019999992 s) and every timer
+is kept in seconds (`ticks()`); the room tells clients `native_tick_hz`. New actions: `dj_track`, `screen`,
+`hall_lights` (the adapter must pass them). The stage screen needs `tools/screen/screen_fetcher.py` running
+beside the world (see `tools/screen/PRODUCTION.md`).
+
 ## Build
 
 `cargo test --release --locked --manifest-path Server/Cargo.toml`
