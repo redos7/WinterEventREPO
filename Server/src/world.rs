@@ -620,7 +620,8 @@ impl Room {
             return Err("invalid_room".into());
         }
         let mut physics = PhysicsWorld::new();
-        physics.integration_parameters.dt = 1. / TICK_HZ as f32;
+        // Unity's own step (physics::STEP), not a round fiftieth: what the game's bodies do, step for step.
+        physics.integration_parameters.dt = crate::physics::STEP;
         for b in &map.colliders {
             physics.colliders.insert(
                 ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
@@ -2284,6 +2285,8 @@ include!("props.rs");
 include!("drinks.rs");
 include!("snow.rs");
 include!("tumble.rs");
+#[cfg(test)]
+include!("parity.rs");
 include!("tidy.rs");
 include!("quest.rs");
 
