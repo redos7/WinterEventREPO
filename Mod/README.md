@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.18.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.18.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -592,6 +592,17 @@ The Event Server's status box is shown only while getting in.
 
 The Event Server of 2.17 is needed. On an older one the snowmen stand as models, as before, there
 is nothing to pack and no coins turn up.
+
+### 2.18.1 snow that breaks into pieces
+
+**Pieces.** A lump of snow bigger than a snowball breaks into real pieces now, more and more unequal
+the bigger it was: a lump of a quarter of a metre into two or three about a snowball's size, one as
+high as the knee into three or four, the biggest into four or five, the biggest of them still a lump.
+They fly out from where it broke along the blow and lie there; they are snow like any other, to take
+up, throw, roll and pack again. Together they keep about three quarters of its snow, the rest is the
+burst's powder; a snowball still only puffs. Snow lying on the pond's ice slows down on it instead of
+rolling across it like a ball. The estate's snowmen stand again from long-lain lumps when the pieces
+have used up the spare snow.
 
 ### 2.18.0 everybody in sight, things in the hand without the lag, throwing
 

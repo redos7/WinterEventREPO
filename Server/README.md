@@ -431,6 +431,13 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
   (world log `PROPTRACE`), to measure in the real game how far behind the server a client draws props.
   The 2.18 client draws the prop in its own hand from its own run of `props_hold` and everybody else's
   where the server has them now (Mod/NativeProps.cs); nothing changed on the wire.
+- **Snow breaks into pieces** (2.18.1, `snow.rs`): a broken lump with r at least `SNOW_SOFT` falls into two
+  to five lumps (on the average 2 + 10 (r - 0.2)), together about three quarters of its snow, none under a
+  packed snowball, set at the nearest clear spot within 75 degrees of the blow (never downward), flung out at
+  1-2 m/s with spin; for 0.5 s they do not break or knock anybody down, for 3 s they do not stick. They come
+  from stock, then the longest-lain loose lumps, then the broken lump itself (fewer pieces rather than none).
+  The puff tells how many pieces were made (2.18.0 clients ignore it). A lump on the pond's ice keeps 97% of
+  its pace a tick.
 - **Tumbling into somebody** (`tumble.rs`): a body thrown down (Q) that runs into a player on their feet
   faster than `TUMBLE_HURT_SPEED` (2 m/s: between a walk and a sprint; the stock hurt collider's 4 m/s is
   never reached by this body on flat ground) knocks them down, as the stock PlayerTumble's hurt collider does:
