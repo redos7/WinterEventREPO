@@ -533,8 +533,12 @@ namespace StarlightCabaret
                 if(holders==1)Confirmed=true;
                 if(!held&&asleep&&v.magnitude<.5f){End(owner,true);return;}
                 // Which input the server had applied by this tick, and which step here came after it went out.
-                int at=-1;
-                for(int i=0;i<ackTick.Length;i++)if(ackTick[i]==tick){uint seq=ackSeq[i];for(int j=0;j<sentSeq.Length;j++)if(sentSeq[j]==seq){at=sentStep[j];break;}break;}
+                // (An input the server took for more than one tick, the next one being late, is as many steps on.)
+                int at=-1;ulong since=tick;uint seq=0;bool known=false;
+                for(int i=0;i<ackTick.Length;i++)if(ackTick[i]==tick){seq=ackSeq[i];known=true;break;}
+                if(!known)return;
+                for(int i=0;i<ackTick.Length;i++)if(ackSeq[i]==seq&&ackTick[i]<since&&tick-ackTick[i]<8)since=ackTick[i];
+                for(int j=0;j<sentSeq.Length;j++)if(sentSeq[j]==seq){at=sentStep[j]+(int)(tick-since);break;}
                 if(at<first||at>=k||k-at>=steps.Length)return;
                 var s=steps[at%steps.Length];if(s.K!=at)return;
                 // Held here and there, or loose here and there; not a moment in between (a grab or a release on its way).
@@ -544,7 +548,9 @@ namespace StarlightCabaret
                 compared++;sum+=off;worst=Mathf.Max(worst,off);
                 if(Trace)Debug.Log("NATIVE PROPS hand tick "+tick+" step "+at+" of "+k+(s.Held?" held":" loose")+" off "+error.x.ToString("F3")+" "+error.y.ToString("F3")+" "+error.z.ToString("F3")+" turned "+turned.ToString("F1"));
                 if(off>1.5f){End(owner,false);return;}
-                if(off<.02f&&turned<3)return;
+                // Within a few centimetres it is left alone: that much comes of the server taking an input a tick early or late
+                // (a frame of the game's that came late), and the spring that pulls both to the hand takes it out by itself.
+                if(off<.04f&&turned<5)return;
                 corrected++;
                 // Back to the server's pose at that tick, and forward again over every step since, with the inputs each had.
                 Pose(out var was,out var wasTurned);
