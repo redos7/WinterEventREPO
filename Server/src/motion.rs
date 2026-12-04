@@ -256,6 +256,190 @@ mod motion_regression {
 }
 
 #[cfg(test)]
+mod replay_regression {
+    //! A room is one PhysX scene stepped by one thread with no workers: the same history replays bit for bit, on any
+    //! thread, beside other rooms. A room restored from worlds.json is built as a new one is (worlds.json keeps no
+    //! body, only the evening and the activities), so its bodies are in the same order as a new room's and two
+    //! restorations of one save replay alike.
+    use super::*;
+    fn map() -> Arc<Map> {
+        Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap())
+    }
+    /// Everything every body is (pose and speeds, to the bit) and what each player is doing, one number a tick.
+    fn state(r: &Room) -> u64 {
+        let mut h = 0xcbf29ce484222325u64;
+        let mut eat = |x: u32| {
+            h ^= x as u64;
+            h = h.wrapping_mul(0x100000001b3);
+        };
+        for (_, b) in r.physics.bodies.iter() {
+            let (t, q, v, w) = (b.translation(), *b.rotation(), b.linvel(), b.angvel());
+            for x in [t.x, t.y, t.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, w.x, w.y, w.z] {
+                eat(x.to_bits());
+            }
+        }
+        for (a, p) in &r.players {
+            eat(*a as u32);
+            eat(u32::from(p.tumble.is_some()) | u32::from(p.seat.is_some()) << 1 | u32::from(p.role.flying) << 2 | u32::from(p.crouched) << 3 | u32::from(p.grab.is_some()) << 4);
+        }
+        eat(r.activities.progress.to_bits());
+        h
+    }
+    /// What the scenario did at least once: knocked somebody down, sat, rode, flew, held a prop.
+    #[derive(Default, Debug, PartialEq, Clone, Copy)]
+    struct Seen {
+        tumbles: u32,
+        knocks: usize,
+        sat: bool,
+        rode: bool,
+        flew: bool,
+        held: bool,
+    }
+    /// Five players for 25 s: walking, sprinting, jumping, crouching and throwing themselves about at random (a seeded
+    /// generator), two running into each other and going down, one sitting down and getting up, one boarding the express
+    /// and riding it south, one operator flying and landing, one grabbing a prop and throwing it.
+    fn play(r: &mut Room, seed: u64) -> (Vec<u64>, Seen) {
+        let mut rng = seed;
+        let mut next = move || {
+            rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (rng >> 33) as u32
+        };
+        r.open = true;
+        for a in 1..=5 {
+            if !r.players.contains_key(&a) {
+                r.join(a, format!("p{a}")).unwrap();
+            }
+        }
+        let origin = Vector::from_array(r.map.origin);
+        let (mut out, mut seen) = (Vec::new(), Seen::default());
+        let mut told = Vec::new();
+        for tick in 0..crate::ticks(25.) as u32 {
+            let seq = tick + 1;
+            for a in 1..=5 {
+                let pick = next();
+                let mut i = Input { seq, yaw: (pick % 360) as f32, ..Default::default() };
+                i.direction = [((pick >> 9) % 3) as f32 - 1., ((pick >> 11) % 3) as f32 - 1.];
+                i.sprint = (pick >> 13) % 3 == 0;
+                i.jump = (pick >> 15) % 20 == 0;
+                i.crouch = (pick >> 17) % 25 == 0;
+                i.tumble = (pick >> 19) % 150 == 0;
+                if a == 4 {
+                    i.vertical = ((pick >> 21) % 3) as f32 - 1.;
+                }
+                if a <= 2 && (140..260).contains(&tick) {
+                    // The first runs at the second, who stands still, and throws itself down 1.3 m short.
+                    let gap = r.physics.bodies[r.players[&2].body].translation().z - r.physics.bodies[r.players[&1].body].translation().z;
+                    i = if a == 2 || tick < 150 { Input { seq, ..Default::default() } } else { Input { seq, direction: [0., 1.], sprint: true, tumble: gap <= 1.3, ..Default::default() } };
+                }
+                let _ = r.input(a, i);
+            }
+            let mut acted = |r: &mut Room, a: i32, act: Action| told.push(format!("{tick} {a} {:?}", r.action(a, act)));
+            match tick {
+                140 => {
+                    let at = r.physics.bodies[r.players[&2].body].translation();
+                    r.physics.bodies[r.players[&1].body].set_translation(at - Vector::Z * 5., true);
+                }
+                40 => {
+                    let track = Track::new(&r.map);
+                    let platform = track.at(Activities::car_at(r.activities.progress, 0)) + Vector::new(-2.5, 1.3, 0.);
+                    r.physics.bodies[r.players[&3].body].set_translation(platform + origin, true);
+                }
+                45 => acted(r, 3, Action::Board { berth: 0 }),
+                50 => r.activities.direction = -2,
+                60 => {
+                    r.set_role(4, StageRole::Operator).unwrap();
+                    acted(r, 4, Action::RoleFlight);
+                }
+                700 => acted(r, 4, Action::RoleFlight),
+                80 => {
+                    let seat = r.map.point(r.map.seats[0].position);
+                    r.physics.bodies[r.players[&5].body].set_translation(seat + Vector::new(0.8, 1.0, 0.), true);
+                }
+                90 => acted(r, 5, Action::Sit { seat: 0 }),
+                400 => acted(r, 5, Action::Stand),
+                500 => {
+                    let prop = r.props.iter().position(|p| r.physics.bodies[p.body].is_dynamic()).unwrap();
+                    let at = r.physics.bodies[r.props[prop].body].translation();
+                    r.physics.bodies[r.players[&2].body].set_translation(at + Vector::new(1.2, 0.9, 0.), true);
+                }
+                505 => {
+                    let prop = r.props.iter().position(|p| r.physics.bodies[p.body].is_dynamic()).unwrap();
+                    acted(r, 2, Action::PropGrab { prop, point: None });
+                }
+                560 => acted(r, 2, Action::PropThrow { strength: 1. }),
+                t if t > 900 && t % 50 == 0 => acted(r, 3, Action::Disembark),
+                _ => {}
+            }
+            r.step();
+            seen.tumbles += r.players.values().filter(|p| p.tumble.is_some()).count() as u32;
+            seen.knocks = r.tumble_hits.len().max(seen.knocks);
+            seen.sat |= r.players[&5].seat.is_some();
+            seen.rode |= r.activities.berths.contains(&3) && r.activities.speed > 1.;
+            seen.flew |= r.players[&4].role.flying;
+            seen.held |= r.players[&2].grab.is_some();
+            out.push(state(r));
+        }
+        out.push(told.iter().fold(0u64, |h, s| s.bytes().fold(h, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))));
+        assert_eq!(complaints(), 0, "PhysX said nothing on this thread");
+        (out, seen)
+    }
+    #[test]
+    fn a_room_replays_bit_for_bit_on_any_thread_beside_other_rooms() {
+        let (first, seen) = play(&mut Room::new("replay".into(), map(), 7).unwrap(), 1);
+        assert!(seen.tumbles > 0 && seen.knocks > 0 && seen.sat && seen.rode && seen.flew && seen.held, "the scenario did all it should: {seen:?}");
+        // The same room on another thread while a third room plays something else on a third.
+        let other = std::thread::spawn(|| play(&mut Room::new("other".into(), map(), 7).unwrap(), 2).0);
+        let again = std::thread::spawn(|| play(&mut Room::new("replay".into(), map(), 7).unwrap(), 1));
+        let (second, seen2) = again.join().unwrap();
+        let third = other.join().unwrap();
+        let apart = first.iter().zip(&second).position(|(a, b)| a != b);
+        assert!(apart.is_none() && first.len() == second.len() && seen == seen2, "the replay parted at tick {apart:?}");
+        assert!(third != first, "a different history is a different room");
+    }
+    #[test]
+    fn a_room_restored_from_its_save_is_built_as_a_new_one_and_replays_alike() {
+        // A room that has been lived in: people came and went, the express went south, the gate was opened.
+        let mut lived = Room::new("RED".into(), map(), 9).unwrap();
+        play(&mut lived, 3);
+        lived.leave(2).unwrap();
+        lived.activities.rail[5] = Activities::clock(lived.tick);
+        for _ in 0..crate::ticks(3.) {
+            lived.step();
+        }
+        let saved = serde_json::to_string(&lived.saved()).unwrap();
+        let keys: Vec<String> = serde_json::from_str::<Value>(&saved).unwrap().as_object().unwrap().keys().cloned().collect();
+        assert!(keys.iter().all(|k| ["room", "open", "stamp", "tick", "activities", "evening"].contains(&k.as_str())), "worlds.json keeps the 2.18 fields: {keys:?}");
+        let restore = || Room::restore(serde_json::from_str(&saved).unwrap(), map(), 9).unwrap();
+        let (mut one, mut two) = (restore(), restore());
+        // In the order a new room has its bodies, each where the save puts it (the express on the line, not at the
+        // origin), before anybody steps it.
+        let order = |r: &Room| r.physics.bodies.iter().map(|(h, b)| format!("{h:?} {:?}", b.body_type())).collect::<Vec<_>>();
+        let fresh = Room::new("RED".into(), map(), 9).unwrap();
+        assert_eq!(order(&one), order(&fresh), "a restored room's bodies are a new room's");
+        assert_eq!(state(&one), state(&two));
+        let track = Track::new(&one.map);
+        let coach = one.physics.bodies[one.coach_body].translation() - Vector::from_array(one.map.origin);
+        assert!(coach.distance(track.at(lived.activities.progress - 5.30)) < 1e-3, "the express is where it was left: {coach:?}");
+        let (a, _) = play(&mut one, 4);
+        let (b, _) = play(&mut two, 4);
+        assert!(a == b, "two restorations of one save part at tick {:?}", a.iter().zip(&b).position(|(x, y)| x != y));
+    }
+    #[test]
+    #[ignore = "a measurement: run with --ignored --nocapture"]
+    fn measure_whether_a_player_who_came_and_went_changes_what_the_others_do() {
+        // Without PhysX's enhanced determinism a scene does not promise the same result when other bodies were added
+        // or taken away before; a restored room never meets this (it is built anew), a live one does.
+        let mut quiet = Room::new("a".into(), map(), 1).unwrap();
+        let mut visited = Room::new("a".into(), map(), 1).unwrap();
+        visited.open = true;
+        visited.join(9, "visitor".into()).unwrap();
+        visited.leave(9).unwrap();
+        let (a, _) = play(&mut quiet, 5);
+        let (b, _) = play(&mut visited, 5);
+        println!("MEASURE history: after a visitor came and went the room parts at tick {:?} of {}", a.iter().zip(&b).position(|(x, y)| x != y), a.len());
+    }
+}
+#[cfg(test)]
 mod tumble_measure {
     use super::*;
     #[test]
