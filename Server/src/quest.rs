@@ -127,6 +127,7 @@ pub enum PuzzleDef {
     /// A grid of tiles with one drawn safe path. Stepping (or jumping) over an
     /// unsafe tile sends the player back. Members in even spawn slots walk and
     /// must all reach the goal; the others guide them from where they stand.
+    /// Walkers sent home or dropped no longer count; with none left the run ends.
     Floor { origin: [f32; 3], cols: usize, rows: usize, tile: f32, goal: Zone },
     /// Every gauge climbs at its own drawn rate and a press on its valve lets
     /// pressure off. Keep all of them in the band together.
@@ -1800,24 +1801,31 @@ impl Room {
             let mut changed = false;
             let mut solved = false;
             let mut over = false;
+            // Nobody left in the room who can finish it (the floor's walkers all gone): ends as skipped.
+            let mut stranded = false;
             let mut next = None;
             // Players sent back to their own spawn this tick, and room props put back.
             let mut back: Vec<i32> = Vec::new();
             let mut restore: Vec<usize> = Vec::new();
             // All-hands props whose weight is to follow the team (prop, mass).
             let mut reweigh: Vec<(usize, f32)> = Vec::new();
-            // Draws a run asks for that wait until it is free to change: hard's second load of the
-            // plates (plate count, the load just done), the cellar's marks moved about (how many).
-            let mut new_load: Option<(usize, Vec<u8>)> = None;
+            // Draws a run asks for that wait until it is free to change: a load of the plates (plate
+            // count, the load it replaces, whether it is hard's second round or the same round for another
+            // number of people), the cellar's marks moved about (how many).
+            let mut new_load: Option<(usize, Vec<u8>, bool)> = None;
             let mut new_marks: Option<usize> = None;
             let forgiving = run.forgiving();
             let here: Vec<(i32, Vector)> = members.iter().filter_map(|a| self.players.get(a).filter(|p| p.wing == Some(index)).map(|p| (*a, self.physics.bodies[p.body].translation()))).collect();
             match (&def.puzzle, &run.state) {
                 (PuzzleDef::Wardrobe, PuzzleState::Wardrobe { costumes, face, held, hold }) => {
-                    let mut worn: Vec<u8> = members.iter().filter_map(|a| self.players.get(a)).map(|p| p.costume).collect();
+                    // Everyone in the room wears a different one of the drawn costumes (as many were drawn as
+                    // there were members: the whole set while all are there) and shows the face. One sent home
+                    // or dropped takes theirs along; counted over the team, the rest could never match the set.
+                    let mut worn: Vec<u8> = here.iter().filter_map(|(a, _)| self.players.get(a)).map(|p| p.costume).collect();
                     worn.sort();
-                    let faces = members.iter().filter_map(|a| self.players.get(a)).all(|p| p.expressions[*face] >= 50);
-                    let now = if &worn == costumes && faces { held + 1 } else { 0 };
+                    worn.dedup();
+                    let faces = here.iter().filter_map(|(a, _)| self.players.get(a)).all(|p| p.expressions[*face] >= 50);
+                    let now = if !here.is_empty() && worn.len() == here.len() && worn.iter().all(|c| costumes.contains(c)) && faces { held + 1 } else { 0 };
                     solved = now >= *hold;
                     if now != *held {
                         next = Some(PuzzleState::Wardrobe { costumes: costumes.clone(), face: *face, held: now, hold: *hold });
@@ -1884,9 +1892,12 @@ impl Room {
                             back.push(*who);
                         }
                     }
-                    let walkers: Vec<i32> = run.slots.iter().step_by(2).copied().filter(|a| members.contains(a)).collect();
+                    // The walkers still in the room: one sent home or dropped is not waited for. With none left
+                    // the guides, behind the gallery's glass, cannot finish it.
+                    let walkers: Vec<i32> = run.slots.iter().step_by(2).copied().filter(|a| here.iter().any(|(who, _)| who == a)).collect();
                     let now = walkers.iter().filter(|a| here.iter().any(|(who, at)| who == *a && goal.contains(&map, *at))).count();
                     solved = !walkers.is_empty() && now == walkers.len();
+                    stranded = walkers.is_empty();
                     if now != *arrived {
                         changed = true;
                         next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: now });
@@ -1921,7 +1932,8 @@ impl Room {
                 (PuzzleDef::Mirrors { plates, .. }, PuzzleState::Mirrors { angle, target, lit, held }) => {
                     let shining = angle.iter().zip(target).take_while(|(a, t)| a == t).count();
                     let stood = plates.iter().filter(|plate| here.iter().any(|(_, at)| plate.contains(&map, *at))).count();
-                    let now = if shining == angle.len() && stood >= plates.len().min(members.len()) { held + 1 } else { 0 };
+                    // As many plates stood on as there are people in the room, up to all of them.
+                    let now = if shining == angle.len() && stood >= plates.len().min(here.len().max(1)) { held + 1 } else { 0 };
                     solved = now >= TICK_HZ;
                     if shining != *lit || now != *held {
                         changed = shining != *lit;
@@ -1932,8 +1944,9 @@ impl Room {
                     let floor = map.origin[1] + fall_below;
                     back.extend(here.iter().filter(|(_, at)| at.y < floor).map(|(who, _)| *who));
                     restore.extend(def.props.iter().copied().filter(|i| self.physics.bodies[self.props[*i].body].translation().y < floor));
+                    // Everyone in the room: one sent home or dropped is not waited for.
                     let now = here.iter().filter(|(_, at)| goal.contains(&map, *at)).count();
-                    solved = now == members.len();
+                    solved = !here.is_empty() && now == here.len();
                     if now != *inside {
                         changed = true;
                         next = Some(PuzzleState::Gather { inside: now });
@@ -1980,9 +1993,15 @@ impl Room {
                     let now: Vec<u8> = plates.iter().map(|plate| here.iter().filter(|(_, at)| plate.contains(&map, *at)).count() as u8).collect();
                     if *pulled && round + 1 < *rounds {
                         // This load is right and there is another to come: drawn below.
-                        new_load = Some((plates.len(), need.clone()));
+                        new_load = Some((plates.len(), need.clone(), true));
                     } else {
                         solved = *pulled;
+                        // The load is for the people in the room, one left free for the lever: one sent home or
+                        // dropped takes their place along (drawn once for the team, the rest could never stand
+                        // it and pull). Drawn again, same round, below.
+                        if !solved && need.iter().map(|n| *n as usize).sum::<usize>() != here.len().saturating_sub(1).max(1) {
+                            new_load = Some((plates.len(), need.clone(), false));
+                        }
                     }
                     if &now != stand {
                         changed = true;
@@ -2114,7 +2133,8 @@ impl Room {
                 }
                 changed = true;
             }
-            let load = new_load.map(|(plates, done)| self.plates_need(plates, members.len(), Some(&done)));
+            let people = here.len();
+            let load = new_load.map(|(plates, done, round)| (self.plates_need(plates, people, Some(&done)), round));
             let marks = new_marks.map(|n| self.quest.shuffle(n));
             let run = self.quest.runs[index].as_mut().unwrap();
             for _ in 0..mistakes {
@@ -2123,10 +2143,12 @@ impl Room {
             if let Some(state) = next {
                 run.state = state;
             }
-            if let (Some(load), PuzzleState::Plates { need, pulled, round, .. }) = (load, &mut run.state) {
+            if let (Some((load, next_round)), PuzzleState::Plates { need, pulled, round, .. }) = (load, &mut run.state) {
                 *need = load;
                 *pulled = false;
-                *round += 1;
+                if next_round {
+                    *round += 1;
+                }
                 changed = true;
             }
             if let (Some(marks), PuzzleState::Cellar { symbols, shuffle, .. }) = (marks, &mut run.state) {
@@ -2144,6 +2166,8 @@ impl Room {
             }
             if solved {
                 self.quest_finish(index, Outcome::Solved);
+            } else if stranded {
+                self.quest_finish(index, Outcome::Skipped);
             } else if over || out_of_time {
                 self.quest_finish(index, Outcome::Timeout);
             }
