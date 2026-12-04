@@ -17,6 +17,19 @@ struct StageRoleState {
     #[serde(skip)]
     return_position: Option<Vector>,
 }
+// What the DJ at the desk is playing, for the hall to see (Action::DjTrack). The DJ's client says it; the music
+// itself goes by voice. Kept bounded: the title is shown on everybody's booth, and each change is a revision.
+#[derive(Clone, Debug, Serialize)]
+pub struct DjTrack {
+    actor: i32,
+    title: String,
+    decks: u8,
+    fader: u8,
+}
+pub const DJ_TITLE_CHARS: usize = 80;
+// One change a second (TICK_HZ ticks) is plenty for a title and a crossfader seen across the hall; the client
+// sends the latest at most that often and puts right what was refused on its next send.
+const DJ_TRACK_TICKS: u64 = crate::TICK_HZ as u64;
 // On the stage, audience's left of the microphone, behind the booth and facing the hall.
 // (The deck's top is 0.47 m; a standing body's centre is 0.85 m above its feet.)
 const DJ_POSITION: [f32;3] = [-2.2,1.32,5.85];
@@ -59,6 +72,7 @@ impl Room {
         }
         if self.broadcast==actor{self.broadcast=0;}
         if self.microphone_owner==actor{self.microphone_owner=0;}
+        if self.dj_track.as_ref().is_some_and(|t|t.actor==actor){self.dj_track=None;}
         self.players.get_mut(&actor).unwrap().role=StageRoleState{kind:role,..Default::default()};
         self.revision+=1;Ok(())
     }
@@ -75,6 +89,8 @@ impl Room {
                 self.role_move(actor,pos,false);
                 let role=&mut self.players.get_mut(&actor).unwrap().role;
                 role.at_desk=!active;role.return_position=if active {None}else{Some(previous)};
+                // Away from the desk the hall hears no music: nothing is said to be playing.
+                if active&&self.dj_track.as_ref().is_some_and(|t|t.actor==actor){self.dj_track=None;}
             },
             StageRole::Host=>{
                 if self.microphone_owner==actor {self.microphone_owner=0;}
@@ -132,6 +148,25 @@ impl Room {
         if self.players.get(&actor).ok_or("not_joined")?.role.kind!=StageRole::Operator{return Err("operator_required".into());}
         if self.broadcast!=0&&self.broadcast!=actor{return Err("screen_occupied".into());}
         self.broadcast=if self.broadcast==actor{0}else{actor};
+        self.revision+=1;Ok(())
+    }
+    fn dj_track(&mut self,actor:i32,title:String,decks:u8,fader:u8)->Result<()> {
+        let p=self.players.get(&actor).ok_or("not_joined")?;
+        if p.role.kind!=StageRole::Dj{return Err("dj_required".into());}
+        if !p.role.at_desk{return Err("dj_desk_required".into());}
+        // A title is one line of text: control characters (a newline, a bidi override) are refused, not cleaned.
+        let title=title.trim().to_string();
+        if title.chars().count()>DJ_TITLE_CHARS{return Err("title_too_long".into());}
+        if title.chars().any(|c|c.is_control()||('\u{202a}'..='\u{202e}').contains(&c)||('\u{2066}'..='\u{2069}').contains(&c)){return Err("invalid_title".into());}
+        if decks>3||fader>100{return Err("invalid_dj_track".into());}
+        if title.is_empty(){
+            // Silence is always accepted: the hall must not go on showing a track that has stopped.
+            if self.dj_track.take().is_some(){self.revision+=1;}
+            return Ok(());
+        }
+        if let Some(t)=&self.dj_track{if t.actor==actor&&t.title==title&&t.decks==decks&&t.fader==fader{return Ok(());}}
+        if self.dj_track_at.is_some_and(|at|self.tick<at+DJ_TRACK_TICKS){return Err("dj_track_rate".into());}
+        self.dj_track=Some(DjTrack{actor,title,decks,fader});self.dj_track_at=Some(self.tick);
         self.revision+=1;Ok(())
     }
 }
