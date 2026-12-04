@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="66" viewBox="0 0 32 66">
+  <title>Winterglass hall door, hinge on the left</title>
+  <defs>
+    <linearGradient id="glass" x2=".45" y2="1">
+      <stop stop-color="#646464"/><stop offset="1" stop-color="#d1d1d1"/>
+    </linearGradient>
+  </defs>
+  <path fill="#333" d="M0 0H32V66H0Z"/>
+  <path fill="#a5a5a5" d="M0 0H30V66H0Z"/>
+  <path fill="#333" d="M3 3H27V41H3Z"/>
+  <path fill="url(#glass)" d="M6 6H24V38H6Z"/>
+  <path fill="#e2e2e2" d="M6 28L18 6H24V9L9 38H6Z"/>
+  <path stroke="#545454" fill="none" stroke-width="2" d="M5 48H26V63H5Z"/>
+  <path fill="#323232" d="M25 40H28V52H25Z"/>
+  <circle cx="26.5" cy="45" r="2" fill="#eee"/>
+</svg>

@@ -1,16 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="232" height="208" viewBox="0 0 116 104">
   <title>Christmas parcel wagon in profile</title>
 
-  <!-- The parcels have only a front outline, a ribbon and a bow. -->
+  <!-- Parcel bows match the wide bands on each box. -->
   <g fill="none" stroke-linejoin="round" stroke-width="3">
-    <path stroke="#d6d6d6" d="M24 41c-7 0-13-3-12-7 2-5 10-2 12 7Zm0 0c0-7 7-13 11-10 4 4-4 9-11 10Z"/>
-    <path stroke="#eee" d="M55 29c-8-1-16-6-14-11 3-6 12 1 14 11Zm0 0c1-9 11-17 15-12 4 5-6 11-15 12Z"/>
-    <path stroke="#bdbdbd" d="M86 44c-6 0-12-4-11-7 2-4 9-1 11 7Zm0 0c1-7 7-12 11-9 3 4-5 9-11 9Z"/>
+    <path stroke="#fff" d="M24 41c-7 0-13-3-12-7 2-5 10-2 12 7Zm0 0c0-7 7-13 11-10 4 4-4 9-11 10Z"/>
+    <path stroke="#ddd" d="M55 29c-8-1-16-6-14-11 3-6 12 1 14 11Zm0 0c1-9 11-17 15-12 4 5-6 11-15 12Z"/>
+    <path stroke="#fff" d="M86 44c-6 0-12-4-11-7 2-4 9-1 11 7Zm0 0c1-7 7-12 11-9 3 4-5 9-11 9Z"/>
   </g>
-  <path fill="#ccc" d="M10 40h28v20H10Z"/>
+  <path fill="#999" d="M10 40h28v20H10Z"/>
   <path fill="#eee" d="M39 28h33v32H39Z"/>
-  <path fill="#b5b5b5" d="M73 43h30v17H73Z"/>
-  <path fill="#242424" d="M22 40h4v20h-4ZM10 45h28v3H10ZM53 28h5v32h-5ZM39 35h33v3H39ZM84 43h4v17h-4Z"/>
+  <path fill="#888" d="M73 43h30v17H73Z"/>
+  <path fill="#fff" d="M22 40h4v20h-4ZM10 45h28v3H10ZM84 43h4v17h-4ZM73 47h30v3H73Z"/>
+  <path fill="#242424" d="M53 28h5v32h-5ZM39 35h33v4H39Z"/>
 
   <!-- The leaf springs link each axlebox to two hangers on the wagon frame. -->
   <defs>
@@ -27,5 +28,17 @@
     <use xlink:href="#wagon-spring" transform="translate(90)"/>
   </g>
   <path fill="#dfdfdf" d="M4 54h105v4h-2v15H8V58H4Z"/>
-  <path fill="#555" d="M13 62h26v3H13Zm31 0h27v3H44Zm32 0h26v3H76Z"/>
+  <path fill="#fff" d="M4 54h105v3H94q-4 3-8 0H69q-4 4-7 0H42q-4 3-7 0H18q-3 4-7 0H4Z"/>
+  <path fill="#505050" d="M8 70h99v3H8Z"/>
+  <!-- The evergreen chain runs across the wagon side above the chassis. -->
+  <path fill="none" stroke="#272727" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"
+        d="M11 59Q22 72 34 59Q45 72 57 59Q68 72 80 59Q91 72 103 59"/>
+  <g fill="#707070" stroke="#222" stroke-width="1">
+    <circle cx="11" cy="59" r="2.5"/><circle cx="34" cy="59" r="2.5"/>
+    <circle cx="57" cy="59" r="2.5"/><circle cx="80" cy="59" r="2.5"/><circle cx="103" cy="59" r="2.5"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="22.5" cy="65.5" r="2"/><circle cx="45.5" cy="65.5" r="2"/>
+    <circle cx="68.5" cy="65.5" r="2"/><circle cx="91.5" cy="65.5" r="2"/>
+  </g>
 </svg>
