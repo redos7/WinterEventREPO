@@ -244,22 +244,33 @@ namespace StarlightCabaret
             owned.Add(mat);go.GetComponent<Renderer>().sharedMaterial=mat;
         }
         static string Clock(int seconds)=>(seconds/60)+":"+(seconds%60).ToString("00");
-        int Remaining(View view,JObject run){ulong started=(ulong?)run["started"]??0;ulong tick=(ulong?)NativeCabaretClient.World?["tick"]??started;int elapsed=(int)((tick>started?tick-started:0)/30);return Mathf.Max(0,view.Limit-elapsed);}
+        // What is left of a run: its level's own limit from its real start, less what mistakes cost on hard. From a
+        // server without levels, the authored limit from `started`.
+        int Remaining(View view,JObject run)
+        {
+            ulong tick=(ulong?)NativeCabaretClient.World?["tick"]??0;
+            if(run["begun"]!=null&&run["limit"]!=null){ulong begun=(ulong)run["begun"];if(tick<begun)tick=begun;return Mathf.Max(0,(int)run["limit"]-(int)((tick-begun)/30)-((int?)run["penalty"]??0));}
+            ulong started=(ulong?)run["started"]??0;if(tick==0)tick=started;int elapsed=(int)((tick>started?tick-started:0)/30);return Mathf.Max(0,view.Limit-elapsed);
+        }
+        // How a room is told it is not played at normal: on its board and in the mission line.
+        static string LevelWords(JObject run)=>(string)run?["level"]=="hard"?"сложный уровень":(string)run?["level"]=="easy"?"лёгкий уровень":"";
+        static bool Hard(JObject run)=>(string)run?["level"]=="hard";
         static string TeamName(JObject quest,int team){var t=quest["teams"]?.FirstOrDefault(x=>(int)x["id"]==team);string name=(string)t?["name"];return string.IsNullOrEmpty(name)?"Команда "+team:name;}
-        // Short line under the room title: what the puzzle's public state says right now.
-        string Status(View view,JObject state)
+        // Short line under the room title: what the puzzle's public state says right now. A level's own numbers
+        // (`hold`, `band`, `pairs`, `length`, `rounds`, ...) come with the state; from a server without levels, from the room.
+        string Status(View view,JObject state,JObject run=null)
         {
             switch(view.Type)
             {
-                case "wardrobe":return "Костюмы: "+string.Join(", ",state["costumes"].Select(c=>ChristmasWardrobe.Options[Mathf.Clamp((int)c-1,0,ChristmasWardrobe.Options.Count-1)].Name))+"\nВсе вместе — эмоция № "+(int)state["face"];
+                case "wardrobe":{int hold=(int?)state["hold"]??1;return "Костюмы: "+string.Join(", ",state["costumes"].Select(c=>ChristmasWardrobe.Options[Mathf.Clamp((int)c-1,0,ChristmasWardrobe.Options.Count-1)].Name))+"\nВсе вместе — эмоция № "+(int)state["face"]+(hold>1?", держите "+hold+" с":"");}
                 case "sequence":return "Шифр: <b>"+string.Join("  ",state["code"].Select(c=>((int)c+1).ToString()))+"</b>\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
                 case "scale":return "Нужно ровно <b>"+((float)state["target"]).ToString("0.0")+" кг</b>\nНа весах "+((float)state["current"]).ToString("0.0")+" кг";
                 case "deliver":return "На постаменте "+(int)state["placed"]+" из "+(int)state["total"];
                 case "sort":return "Разложено "+(int)state["placed"]+" из "+(int)state["total"];
                 case "reach":return "Кнопка под потолком";
                 case "floor":return "Дошли "+(int)state["arrived"];
-                case "boiler":return "Держим "+(int)state["steady"]+" из "+((int?)view.Def["puzzle"]["hold"]??15)+" с";
-                case "memory":return "Пар найдено: "+(int)state["matched"]/2+" из "+view.Points.Length/2;
+                case "boiler":{var band=state["band"]??view.Def["puzzle"]["band"];return "Держим "+(int)state["steady"]+" из "+((int?)state["hold"]??(int?)view.Def["puzzle"]["hold"]??15)+" с"+(LevelWords(run).Length>0?"\nЗелёная зона: "+(int)(float)band[0]+"–"+(int)(float)band[1]:"");}
+                case "memory":return "Пар найдено: "+(int)state["matched"]/2+" из "+((int?)state["pairs"]??view.Points.Length/2);
                 case "mirrors":return "Луч прошёл "+(int)state["lit"]+" из "+view.Points.Length;
                 case "gather":return "На той стороне: "+(int)state["inside"];
                 case "pipes":return "Воду к фонтану справа\nМокрых секций: "+state["wet"].Count(w=>(int)w==1);
@@ -268,22 +279,22 @@ namespace StarlightCabaret
                     var kinds=(JArray)view.Def["puzzle"]["kinds"];int done=(int)state["done"];
                     return "Рецепт, по порядку:\n"+string.Join(" · ",state["recipe"].Select((k,i)=>{string name=Food.TryGetValue((string)kinds[(int)k],out var n)?n:(string)kinds[(int)k];return (i<done?"<color=#66FF80>":i==done?"<color=#FFD966>":"<color=#EDE6CC>")+(i+1)+" "+name+"</color>";}));
                 }
-                case "plates":return "Сколько человек на плите:\n<b>"+string.Join("  ·  ",state["need"].Select(n=>((int)n).ToString()))+"</b>\nПотом — рычаг";
+                case "plates":{int rounds=(int?)state["rounds"]??1;return (rounds>1?"Груз "+(((int?)state["round"]??0)+1)+" из "+rounds+". ":"")+"Сколько человек на плите:\n<b>"+string.Join("  ·  ",state["need"].Select(n=>((int)n).ToString()))+"</b>\nПотом — рычаг";}
                 case "toss":return "Бочки по порядку: <b>"+string.Join("  ",state["order"].Select(o=>((int)o+1).ToString()))+"</b>\nПопаданий "+(int)state["hit"]+" из "+((JArray)state["order"]).Count;
-                case "relay":return "Подряд "+(int)state["streak"]+" из "+(int)view.Def["puzzle"]["length"];
-                case "cellar":return "Найдено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
+                case "relay":return "Подряд "+(int)state["streak"]+" из "+((int?)state["length"]??(int)view.Def["puzzle"]["length"]);
+                case "cellar":return "Найдено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count+(Hard(run)?"\nОшибётесь — знаки поменяются местами":"");
                 case "simon":
                 {
-                    int rounds=(int)view.Def["puzzle"]["rounds"],first=(int)view.Def["puzzle"]["first"],round=(int)state["round"];
+                    int rounds=(int?)state["rounds"]??(int)view.Def["puzzle"]["rounds"],first=(int?)state["first"]??(int)view.Def["puzzle"]["first"],round=(int)state["round"];
                     return "Круг "+Mathf.Min(round+1,rounds)+" из "+rounds+"\n"+((bool)state["listening"]?"Повторите: "+(int)state["entered"]+" из "+(first+round):"Слушайте колокола");
                 }
-                case "voyage":return (bool)state["departed"]?"Знаки над путями\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count:"Поезд отправляется";
+                case "voyage":return (bool)state["departed"]?"Знаки над путями\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":""):"Поезд отправляется"+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":"");
             }
             return "";
         }
         // What the mission line may say. The board is a thing in the room, and some rooms are built so
         // that only part of the team can read it; the HUD is on everyone's screen, so it carries progress only.
-        string Progress(View view,JObject state)
+        string Progress(View view,JObject state,JObject run=null)
         {
             switch(view.Type)
             {
@@ -293,11 +304,15 @@ namespace StarlightCabaret
                 case "order":return "Положено "+(int)state["done"]+" из "+((JArray)state["recipe"]).Count;
                 case "pipes":return "Мокрых секций: "+state["wet"].Count(w=>(int)w==1);
                 case "plates":return "По числам и рычаг";
-                case "simon":return "Круг "+Mathf.Min((int)state["round"]+1,(int)view.Def["puzzle"]["rounds"])+"/"+(int)view.Def["puzzle"]["rounds"]+" · "+((bool)state["listening"]?"повтор "+(int)state["entered"]+"/"+((int)view.Def["puzzle"]["first"]+(int)state["round"]):"слушайте");
+                case "simon":
+                {
+                    int rounds=(int?)state["rounds"]??(int)view.Def["puzzle"]["rounds"],first=(int?)state["first"]??(int)view.Def["puzzle"]["first"];
+                    return "Круг "+Mathf.Min((int)state["round"]+1,rounds)+"/"+rounds+" · "+((bool)state["listening"]?"повтор "+(int)state["entered"]+"/"+(first+(int)state["round"]):"слушайте");
+                }
                 case "voyage":return "Введено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
                 case "toss":return "Попаданий "+(int)state["hit"]+" из "+((JArray)state["order"]).Count;
             }
-            return Status(view,state);
+            return Status(view,state,run);
         }
         static readonly Color Cream=new Color(.96f,.9f,.72f),Gold=new Color(1f,.82f,.35f),Green=new Color(.4f,1f,.5f),Hidden=new Color(1,1,1,0);
         void Paint(Renderer[] parts,Material material){foreach(var r in parts)if(r&&r.sharedMaterial!=material)r.sharedMaterial=material;}
@@ -305,7 +320,11 @@ namespace StarlightCabaret
         // staff: runs the evening or films it. inside: the local player is in this room (or aboard, for the night run).
         void Present(View view,JObject run,JObject quest,bool staff,bool inside,Vector3 body)
         {
-            int team=(int?)run?["team"]??0;bool privileged=staff||(inside&&body.y>2.2f);
+            int team=(int?)run?["team"]??0;
+            // On the gallery (the floor's, the library's): high up and over its deck, which runs 2.2 m deep along the
+            // room's low-z wall. Height alone let someone standing on furniture, or jumping off it, read what is the gallery's.
+            float gallery=view.Centre.z-((float?)view.Def["size"]?[2]??0f)/2f+2.3f;
+            bool privileged=staff||(inside&&body.y>2.2f&&body.z<gallery);
             if(team==0)
             {
                 Set(view.Board,"<b>"+view.Title+"</b>\n<size=70%>свободно</size>");
@@ -318,15 +337,24 @@ namespace StarlightCabaret
                 view.Beat=view.Rung=-1;foreach(var l in view.Glow)if(l)l.intensity=0;
                 return;
             }
-            var state=(JObject)run["state"];string hint=(string)run["hint"];string status=Status(view,state);
+            var state=(JObject)run["state"];string hint=(string)run["hint"];string status=Status(view,state,run);
+            // The telegraph's code is for the board's side of the glass only, as the photolab's called sign: the one at the
+            // buttons has to be told it (through clear glass it read from the buttons too, and one player did it alone).
+            if(view.Type=="sequence"&&!staff&&!(inside&&Mathf.Sign(body.x-view.Centre.x)==Mathf.Sign(view.BoardAt.x-view.Centre.x)))
+            {int cut=status.IndexOf('\n');status="Шифр виден только с той стороны стекла"+(cut<0?"":status.Substring(cut));}
             bool secret=view.Type=="sort"&&(bool?)view.Def["puzzle"]["secret"]==true;
-            if(secret)
+            // Hard: the bins carry their numbers only, and the board says which wants what.
+            bool strict=view.Type=="sort"&&(bool?)state["strict"]==true;
+            if(secret||strict)
             {
                 // The catalogue is this room's secret: it is written out only for someone standing on the gallery.
                 var names=(JArray)view.Def["puzzle"]["kinds"];var where=(JArray)state["wants"];
-                status+=privileged?"\n"+string.Join(" · ",where.Select((w,i)=>(i+1)+" "+(Kinds.TryGetValue((string)names[(int)w],out var k)?k.name:(string)names[(int)w]))):"\n<size=70%>Каталог читают с галереи</size>";
+                string catalogue=string.Join(" · ",where.Select((w,i)=>(i+1)+" "+(Kinds.TryGetValue((string)names[(int)w],out var k)?k.name:(string)names[(int)w])));
+                status+=privileged||!secret?"\n"+catalogue:"\n<size=70%>Каталог читают с галереи</size>";
             }
-            Set(view.Board,"<b>"+view.Title+"</b>  <size=70%>"+TeamName(quest,team)+" · "+Clock(Remaining(view,run))+"</size>\n"+status+(string.IsNullOrEmpty(hint)?"":"\n<size=60%><i>"+hint+"</i></size>"));
+            // The level, and on hard what the mistakes have cost so far.
+            string level=LevelWords(run);int fined=(int?)run["penalty"]??0;
+            Set(view.Board,"<b>"+view.Title+"</b>  <size=70%>"+TeamName(quest,team)+" · "+Clock(Remaining(view,run))+(level.Length>0?" · "+level:"")+(fined>0?" · штраф "+fined+" с":"")+"</size>\n"+status+(string.IsNullOrEmpty(hint)?"":"\n<size=60%><i>"+hint+"</i></size>"));
             var eye=Camera.main?Camera.main.transform:null;
             switch(view.Type)
             {
@@ -409,16 +437,17 @@ namespace StarlightCabaret
                     for(int i=0;i<view.Marks.Length&&i<wants.Count;i++)
                     {
                         var k=Kinds.TryGetValue((string)kinds[(int)wants[i]],out var info)?info:((string)kinds[(int)wants[i]],Color.white);
-                        if(secret)Set(view.Marks[i],privileged?(i+1)+"\n<size=55%>"+k.Item1+"</size>":(i+1).ToString(),privileged?k.Item2:Color.white);else Set(view.Marks[i],k.Item1,k.Item2);
+                        if(secret)Set(view.Marks[i],privileged?(i+1)+"\n<size=55%>"+k.Item1+"</size>":(i+1).ToString(),privileged?k.Item2:Color.white);else if(strict)Set(view.Marks[i],(i+1).ToString(),Color.white);else Set(view.Marks[i],k.Item1,k.Item2);
                     }
                     break;
                 case "boiler":
-                    var pressure=(JArray)state["pressure"];var band=(JArray)view.Def["puzzle"]["band"];
+                    var pressure=(JArray)state["pressure"];var band=(JArray)(state["band"]??view.Def["puzzle"]["band"]);
                     for(int i=0;i<view.Marks.Length&&i<pressure.Count;i++){int p=(int)pressure[i];bool ok=p>=(float)band[0]&&p<=(float)band[1];Set(view.Marks[i],p.ToString(),ok?new Color(.3f,1f,.45f):p>(float)band[1]?new Color(1f,.3f,.2f):new Color(.5f,.7f,1f));}
                     break;
                 case "memory":
                     var drawers=(JArray)state["drawers"];
-                    for(int i=0;i<view.Marks.Length&&i<drawers.Count;i++){int s=(int)drawers[i];Set(view.Marks[i],s<0?"":Letters[s%Letters.Length],new Color(1f,.86f,.45f));}
+                    // A drawer out of play at this level (easy) is crossed out.
+                    for(int i=0;i<view.Marks.Length&&i<drawers.Count;i++){int s=(int)drawers[i];Set(view.Marks[i],s==-2?"—":s<0?"":Letters[s%Letters.Length],s==-2?new Color(.55f,.5f,.45f):new Color(1f,.86f,.45f));}
                     break;
                 case "mirrors":
                     int lit=(int)state["lit"];var path=new List<Vector3>{V(view.Def["puzzle"]["source"])};
@@ -454,7 +483,8 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             if(!Member(quest,team))return;
             // The running room in the game's own mission line.
             string hint=(string)run["hint"];
-            SemiFunc.UIFocusText(view.Title+" · "+Clock(Remaining(view,run))+" · "+Progress(view,(JObject)run["state"]).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
+            string level=LevelWords(run);
+            SemiFunc.UIFocusText(view.Title+" · "+Clock(Remaining(view,run))+(level.Length>0?" · "+level:"")+" · "+Progress(view,(JObject)run["state"],run).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
             Press(view);
         }
         // The host's hunt: things lie about the estate, and the server says where one is only once somebody
