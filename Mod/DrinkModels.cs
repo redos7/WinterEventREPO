@@ -10,8 +10,12 @@ namespace StarlightCabaret
     internal sealed class DrinkModels : IDisposable
     {
         static readonly string[] Files={"Cocoa","Latte","Tea","MulledWine","Sparkling","Berry"};
-        readonly Mesh[] meshes=new Mesh[6];readonly Material[][] finishes=new Material[6][];
+        // How each drink catches the light: froth is matte, wine and tea shine.
+        static readonly float[] Shine={.55f,.32f,.9f,.88f,.92f,.9f};
+        readonly Mesh[] meshes=new Mesh[6];readonly Material[][] finishes=new Material[6][];readonly DrinkLiquid.Look[] liquids=new DrinkLiquid.Look[6];
         readonly List<Object> assets=new List<Object>();
+        readonly List<DrinkLiquid> poured=new List<DrinkLiquid>();
+        MaterialPropertyBlock night;
         internal GameObject Create(int index,Transform parent)
         {
             if(!meshes[index])Load(index);
@@ -19,28 +23,111 @@ namespace StarlightCabaret
             // Existing Place anchors sit 10 mm above the table; exported bases are zero.
             go.transform.localPosition=Vector3.up*(-.01f-meshes[index].bounds.min.y);
             go.AddComponent<MeshFilter>().sharedMesh=meshes[index];var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterials=finishes[index];renderer.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
-            var night=new SphericalHarmonicsL2();night.AddAmbientLight(new Color(.055f,.045f,.075f));var block=new MaterialPropertyBlock();block.CopySHCoefficientArraysFrom(new[]{night});renderer.lightProbeUsage=LightProbeUsage.CustomProvided;renderer.SetPropertyBlock(block);
+            renderer.lightProbeUsage=LightProbeUsage.CustomProvided;renderer.SetPropertyBlock(Night());
+            // What is in it (DrinkLiquid): full until the server says otherwise.
+            var liquid=go.AddComponent<DrinkLiquid>();liquid.Init(liquids[index]);poured.Add(liquid);
             return go;
         }
+        MaterialPropertyBlock Night()
+        {
+            if(night!=null)return night;
+            var sh=new SphericalHarmonicsL2();sh.AddAmbientLight(new Color(.055f,.045f,.075f));night=new MaterialPropertyBlock();night.CopySHCoefficientArraysFrom(new[]{sh});return night;
+        }
+        /// Every drink's liquid, once a frame (after the vessels are where the server has them).
+        internal void Frame()=>DrinkLiquid.Frame(poured);
         void Load(int index)
         {
             var source=new StaticGltf("Drinks."+Files[index]+".glb");var doc=source.Document;
-            var mesh=new Mesh();assets.Add(mesh);source.FillMesh(mesh,0,false);mesh.UploadMeshData(true);meshes[index]=mesh;
-            var materials=new List<Material>();
-            foreach(var primitive in doc["meshes"][0]["primitives"])
-            {
-                var definition=doc["materials"][(int)primitive["material"]];var pbr=definition["pbrMetallicRoughness"];
-                var mat=new Material(WardrobeModels.LitShader()){name=Files[index]+" finish",enableInstancing=true};assets.Add(mat);materials.Add(mat);
-                var image=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
-                var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name=Files[index]+" Tripo atlas",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp};assets.Add(tex);
-                if(!ImageConversion.LoadImage(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid drink atlas");
-                if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
-                if(mat.HasProperty("_Color"))mat.SetColor("_Color",Color.white);if(mat.HasProperty("_BaseColor"))mat.SetColor("_BaseColor",Color.white);
-                if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",index==3?.65f:index>=4?.18f:.03f);
-                if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",index>=4?.85f:.58f);if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",index>=4?.85f:.58f);
-            }
-            finishes[index]=materials.ToArray();
+            // Each Tripo model is one mesh in one material over one atlas (what the cut below assumes).
+            if(((JArray)doc["meshes"][0]["primitives"]).Count!=1)throw new InvalidDataException("A drink model in more than one material");
+            var model=new Mesh();source.FillMesh(model,0,false);
+            var primitive=doc["meshes"][0]["primitives"][0];
+            var definition=doc["materials"][(int)primitive["material"]];var pbr=definition["pbrMetallicRoughness"];
+            var mat=Lit(Files[index]+" finish");
+            var image=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
+            var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name=Files[index]+" Tripo atlas",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp};assets.Add(tex);
+            if(!ImageConversion.LoadImage(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid drink atlas");
+            Albedo(mat,tex,Color.white);
+            if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",index==3?.65f:index>=4?.18f:.03f);
+            Smooth(mat,index>=4?.85f:.58f);
+            // The painted drink and its garnish come out of the shell here (LiquidShape), read off the atlas once.
+            var shape=new LiquidShape(index);var pixels=tex.GetPixels32();int w=tex.width,h=tex.height;
+            shape.Cut(model.vertices,model.normals,model.uv,model.triangles,uv=>Texel(pixels,w,h,uv));
+            Object.Destroy(model);
+            var mesh=new Mesh{name="Tripo drink • "+Files[index]};assets.Add(mesh);
+            if(shape.Vertices.Length>65535)mesh.indexFormat=IndexFormat.UInt32;
+            mesh.vertices=shape.Vertices;mesh.normals=shape.Normals;mesh.uv=shape.Uv;
+            mesh.subMeshCount=shape.K.Glass?2:1;mesh.SetTriangles(shape.Opaque,0,false);if(shape.K.Glass)mesh.SetTriangles(shape.Clear,1,false);
+            mesh.RecalculateBounds();mesh.UploadMeshData(true);meshes[index]=mesh;
+            var glass=shape.K.Glass?Glass(Files[index]+" glass"):null;
+            finishes[index]=glass?new[]{mat,glass}:new[]{mat};
+            // The drink's own surface: its paint from above, as smooth as the drink is.
+            var paint=new Texture2D(LiquidShape.Paint,LiquidShape.Paint,TextureFormat.RGBA32,true){name=Files[index]+" drink surface",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp};assets.Add(paint);
+            paint.SetPixels32(shape.Painted);paint.Apply(true,true);
+            var surface=Lit(Files[index]+" drink");Albedo(surface,paint,Color.white);Smooth(surface,Shine[index]);if(surface.HasProperty("_Metallic"))surface.SetFloat("_Metallic",0);
+            Material body=null;
+            if(shape.K.Glass){body=Lit(Files[index]+" drink seen through the glass");Albedo(body,null,shape.Body);Smooth(body,.8f);if(body.HasProperty("_Metallic"))body.SetFloat("_Metallic",0);}
+            var dregs=Lit(Files[index]+" dregs");Albedo(dregs,null,shape.Dregs);Smooth(dregs,.7f);if(dregs.HasProperty("_Metallic"))dregs.SetFloat("_Metallic",0);
+            liquids[index]=new DrinkLiquid.Look{Shape=shape,Surface=surface,Body=body,Finish=mat,Raft=Raft(shape,Files[index]),Dregs=Dregs(shape,Files[index]),Remains=dregs,
+                Steam=shape.K.Air==1?Puff(ref steam,"Drink steam",false,3005):null,Bubble=shape.K.Air==2?Puff(ref bubble,"Drink bubble",true,3002):null,
+                SurfaceTriangles=LiquidShape.SurfaceTriangles(),BandTriangles=shape.K.Glass?LiquidShape.BandTriangles(LiquidShape.SurfaceVertices):null,Light=Night()};
         }
-        public void Dispose(){foreach(var asset in assets)if(asset)Object.Destroy(asset);assets.Clear();}
+        static Color Texel(Color32[] pixels,int w,int h,Vector2 uv)
+        {
+            float x=Mathf.Clamp(uv.x*w-.5f,0,w-1),y=Mathf.Clamp(uv.y*h-.5f,0,h-1);int x0=(int)x,y0=(int)y,x1=Mathf.Min(x0+1,w-1),y1=Mathf.Min(y0+1,h-1);float fx=x-x0,fy=y-y0;
+            return Color.Lerp(Color.Lerp(pixels[y0*w+x0],pixels[y0*w+x1],fx),Color.Lerp(pixels[y1*w+x0],pixels[y1*w+x1],fx),fy);
+        }
+        Material Lit(string name){var m=new Material(WardrobeModels.LitShader()){name=name,enableInstancing=true};assets.Add(m);return m;}
+        static void Albedo(Material m,Texture tex,Color c)
+        {
+            if(tex){if(m.HasProperty("_MainTex"))m.SetTexture("_MainTex",tex);if(m.HasProperty("_BaseMap"))m.SetTexture("_BaseMap",tex);}
+            if(m.HasProperty("_Color"))m.SetColor("_Color",c);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",c);
+        }
+        static void Smooth(Material m,float s){if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",s);if(m.HasProperty("_Smoothness"))m.SetFloat("_Smoothness",s);}
+        // Clear glass: the game's lit shader as the transparent kind (premultiplied: it keeps its highlights and
+        // reflections however little of it there is), nearly nothing of its own colour.
+        Material Glass(string name)
+        {
+            var m=Lit(name);Albedo(m,null,new Color(.92f,.96f,1f,.09f));Smooth(m,.96f);if(m.HasProperty("_Metallic"))m.SetFloat("_Metallic",0);
+            if(m.HasProperty("_Mode"))m.SetFloat("_Mode",3);if(m.HasProperty("_Surface"))m.SetFloat("_Surface",1);
+            m.SetOverrideTag("RenderType","Transparent");
+            if(m.HasProperty("_SrcBlend"))m.SetInt("_SrcBlend",(int)BlendMode.One);if(m.HasProperty("_DstBlend"))m.SetInt("_DstBlend",(int)BlendMode.OneMinusSrcAlpha);if(m.HasProperty("_ZWrite"))m.SetInt("_ZWrite",0);
+            m.DisableKeyword("_ALPHATEST_ON");m.DisableKeyword("_ALPHABLEND_ON");m.EnableKeyword("_ALPHAPREMULTIPLY_ON");m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue=(int)RenderQueue.Transparent;
+            return m;
+        }
+        // Unlit, blended, coloured by the particle or vertex: a soft puff of steam, or a bubble (a bright rim round a clear middle).
+        Material steam,bubble;
+        Material Puff(ref Material made,string name,bool ring,int queue)
+        {
+            if(made)return made;
+            var shader=new[]{"Sprites/Default","Legacy Shaders/Particles/Alpha Blended","Particles/Standard Unlit"};Shader found=null;foreach(var s in shader){var f=Shader.Find(s);if(f&&f.isSupported){found=f;break;}}
+            if(!found)return null;
+            const int N=32;var tex=new Texture2D(N,N,TextureFormat.RGBA32,true){name=name,wrapMode=TextureWrapMode.Clamp};assets.Add(tex);var px=new Color32[N*N];
+            for(int y=0;y<N;y++)for(int x=0;x<N;x++)
+            {
+                float d=Mathf.Sqrt((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/15.5f,a;
+                if(ring)a=d>1?0:Mathf.Clamp01(.35f+.65f*Mathf.Pow(d,3))*Mathf.Clamp01((1-d)*6);
+                else{float k=Mathf.Clamp01(1-d);a=k*k*k;}
+                px[y*N+x]=new Color(1,1,1,a);
+            }
+            tex.SetPixels32(px);tex.Apply(true,true);
+            made=new Material(found){name=name,mainTexture=tex,renderQueue=queue};assets.Add(made);return made;
+        }
+        Mesh Raft(LiquidShape shape,string name)
+        {
+            var f=shape.Raft;if(f==null)return null;
+            var mesh=new Mesh{name=name+" garnish",vertices=f.Vertices,normals=f.Normals,uv=f.Uv};mesh.SetTriangles(f.Triangles,0,true);mesh.UploadMeshData(true);assets.Add(mesh);return mesh;
+        }
+        // What an emptied cup keeps: a film of the drink over its bottom (a little way up a glass's narrow foot).
+        Mesh Dregs(LiquidShape shape,string name)
+        {
+            float y=shape.Bottom+.0012f;while(shape.R(y)<.008f&&y<shape.K.Level)y+=.001f;float r=shape.R(y)-.0004f;
+            const int N=24;var v=new Vector3[N+1];var n=new Vector3[N+1];var uv=new Vector2[N+1];var t=new int[N*3];
+            v[0]=new Vector3(shape.K.Axis,y,0);uv[0]=new Vector2(.5f,.5f);n[0]=Vector3.up;
+            for(int i=0;i<N;i++){float a=i*Mathf.PI*2/N;v[i+1]=new Vector3(shape.K.Axis+Mathf.Cos(a)*r,y,Mathf.Sin(a)*r);n[i+1]=Vector3.up;uv[i+1]=uv[0];t[i*3]=0;t[i*3+1]=1+(i+1)%N;t[i*3+2]=1+i;}
+            var mesh=new Mesh{name=name+" dregs",vertices=v,normals=n,uv=uv,triangles=t};mesh.RecalculateBounds();mesh.UploadMeshData(true);assets.Add(mesh);return mesh;
+        }
+        public void Dispose(){foreach(var asset in assets)if(asset)Object.Destroy(asset);assets.Clear();poured.Clear();}
     }
 }

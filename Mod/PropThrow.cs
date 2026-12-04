@@ -145,6 +145,19 @@ namespace StarlightCabaret
         {
             LastStrength = strength; Throws++;
             NativeCabaretClient.PropAction(new JObject { { "action", "prop_throw" }, { "strength", Math.Round(strength, 3) } });
+            // This player's own picture of the thing (NativeProps runs the prop in hand here) leaves the hand as the server
+            // sends it: the way the inputs look, at the pace props.rs gives a thing of its mass for this strength (throw_pace:
+            // 14 m/s for the lightest, by (0.3/mass)^0.75, a quarter of it for a tap), the thrower's own pace on top (at most
+            // 5 m/s). Told before the grabber lets go, so that NativeProps takes the let-go for the throw and sends no
+            // prop_release after it (the server has let go already and would answer not_holding).
+            float mass = NativeProps.HeldMass;
+            if (mass > 0)
+            {
+                float arm = 14f * Mathf.Pow(.3f / Mathf.Max(mass, .3f), .75f), pace = arm * (.25f + .75f * Mathf.Clamp01((float)Math.Round(strength, 3)));
+                var way = Quaternion.Euler(NativeCabaretClient.InputPitch, NativeCabaretClient.InputYaw, 0) * Vector3.forward;
+                // (props.rs throw_velocity: the run on top no faster than the arm could send that thing at full strength.)
+                NativeProps.Thrown(way * pace + Vector3.ClampMagnitude(NativeCabaretClient.OwnVelocity, Mathf.Min(5f, arm)));
+            }
             var grabber = PhysGrabber.instance; Vector3 from = grabber ? grabber.physGrabPointPullerPosition : Vector3.zero;
             if (grabber && grabber.grabbed)
             {
