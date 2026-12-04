@@ -22,11 +22,12 @@ namespace StarlightCabaret
         sealed class Item
         {
             internal GameObject Root;internal Rigidbody Body;internal PhysGrabObject Grab;internal Collider Collider;internal bool Pushable;
-            internal Vector3 FromPosition,ToPosition;internal Quaternion FromRotation=Quaternion.identity,ToRotation=Quaternion.identity;
-            internal float Arrived,Span=.05f;internal ulong Tick;internal int Holder,Holders;internal bool Asleep,Placed;internal LineRenderer Beam;
-            internal string Kind;internal Vector3 Size;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
-            internal Vector3 Position(float now)=>Vector3.Lerp(FromPosition,ToPosition,Mathf.Clamp01((now-Arrived)/Span));
-            internal Quaternion Rotation(float now)=>Quaternion.Slerp(FromRotation,ToRotation,Mathf.Clamp01((now-Arrived)/Span));
+            // The newest pose the server sent, as of its tick; how fast it went and turned from the one before (Span seconds earlier).
+            internal Vector3 ToPosition;internal Quaternion ToRotation=Quaternion.identity;internal ulong Tick;internal int Holder,Holders;internal bool Asleep,Placed;internal LineRenderer Beam;
+            internal Vector3 Velocity,Spin,Raw;internal bool Falling;internal float Span;
+            // Drawn: the base pose (Remote, or the Hand's own) plus what is left of the last correction, fading.
+            internal Vector3 Offset,Shown;internal Quaternion Twist=Quaternion.identity,ShownRotation=Quaternion.identity;
+            internal string Kind,Type;internal Vector3 Size;internal float Mass;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
         }
         static NativeProps instance;
         static readonly AccessTools.FieldRef<PhysGrabber,PhysGrabObject> Grabbed=AccessTools.FieldRefAccess<PhysGrabber,PhysGrabObject>("grabbedPhysGrabObject");
@@ -37,7 +38,7 @@ namespace StarlightCabaret
         readonly HashSet<PhysGrabObjectImpactDetector> impacts=new HashSet<PhysGrabObjectImpactDetector>();
         internal static bool Owns(PhysGrabObjectImpactDetector detector)=>instance&&instance.impacts.Contains(detector);
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        string built;ulong appliedFull;JArray appliedFrom;int sent=-1;float sentAt,nextDrop;
+        string built;ulong appliedFull;JArray appliedFrom;int sent=-1;float sentAt,nextDrop,throwing;
         internal static int Count=>instance?instance.items.Length:0;
         /// The prop the local player holds and the server agrees they hold, or -1.
         internal static int InHand=>instance&&instance.sent>=0&&Mine()==instance.sent?instance.sent:-1;
@@ -64,7 +65,7 @@ namespace StarlightCabaret
         {
             foreach(var item in items)if(item.Root)Destroy(item.Root);
             foreach(var o in owned)if(o)Destroy(o);
-            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;appliedFrom=null;
+            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;appliedFrom=null;hand.Index=-1;
         }
         void Build(string source)
         {
@@ -98,7 +99,7 @@ namespace StarlightCabaret
             // A prefab would carry these serialized; a component added in code has null events and throws on its first contact.
             foreach(var field in typeof(PhysGrabObjectImpactDetector).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic))
                 if(field.FieldType==typeof(UnityEngine.Events.UnityEvent)&&field.GetValue(impact)==null)field.SetValue(impact,new UnityEngine.Events.UnityEvent());
-            var item=new Item{Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Size=scale,Plain=renderer};
+            var item=new Item{Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Type=type,Size=scale,Mass=body.mass,Plain=renderer};
             if(type=="capsule")item.Size=new Vector3(scale.x,scale.y*2,scale.z);else if(type=="cylinder")item.Size=new Vector3(scale.x,scale.y*2,scale.z);
             // A weight says what it weighs: the scale puzzle is arithmetic, not guesswork.
             if(kind=="weight")
@@ -170,17 +171,40 @@ namespace StarlightCabaret
         {
             if(index<0||index>=items.Length)return;var item=items[index];
             if(item.Placed&&tick<=item.Tick)return;
-            float now=Time.unscaledTime;
-            if(!item.Placed||Vector3.Distance(item.ToPosition,position)>2){item.FromPosition=position;item.FromRotation=rotation;item.Span=.001f;}
-            else{item.FromPosition=item.Position(now);item.FromRotation=item.Rotation(now);item.Span=asleep?.05f:Mathf.Clamp(now-item.Arrived,.04f,.12f);}
-            item.ToPosition=position;item.ToRotation=rotation;item.Arrived=now;item.Tick=tick;item.Holder=holder;item.Holders=holders;item.Asleep=asleep;item.Placed=true;
+            // What is on screen before this sample stays on screen; the difference fades (Present).
+            bool shown=item.Placed&&hand.Index!=index;Vector3 wasAt=default;Quaternion wasTurned=Quaternion.identity;
+            if(shown)Remote(item,out wasAt,out wasTurned);
+            bool jump=!item.Placed||Vector3.Distance(item.ToPosition,position)>2;
+            // How fast it goes and turns, from this pose and the one before it: what carries the picture forward to now.
+            // (Not across a long gap: the 1 s repetition of a prop at rest, or a pose from before a bounce.)
+            Vector3 velocity=Vector3.zero,spin=Vector3.zero,raw=Vector3.zero;bool falling=false;float span=(tick-item.Tick)/30f;
+            if(!jump&&!asleep&&tick-item.Tick<=6)
+            {
+                // (A difference of two poses is the speed halfway between them; it is brought up to the newer one by how that
+                // speed was changing from the pair before.)
+                raw=(position-item.ToPosition)/span;bool paired=item.Raw!=Vector3.zero&&item.Span>0&&item.Span<=.2f;
+                var change=paired?(raw-item.Raw)/((span+item.Span)/2):Vector3.zero;
+                (rotation*Quaternion.Inverse(item.ToRotation)).ToAngleAxis(out float angle,out var axis);if(angle>180)angle-=360;
+                if(Mathf.Abs(angle)>.01f&&!float.IsNaN(axis.x)&&!float.IsInfinity(axis.x))spin=axis*(angle*Mathf.Deg2Rad/span);
+                // Thrown and in the air: it is drawn falling as it goes.
+                falling=holders==0&&item.Holders==0&&!item.Asleep&&paired&&change.y<-6;
+                velocity=raw+(falling?Gravity:Vector3.ClampMagnitude(change,20))*(span/2);
+                // Settling, it is not carried anywhere: what is left is the millimetre the poses are rounded to.
+                if(raw.sqrMagnitude<.0025f&&spin.sqrMagnitude<.0025f){velocity=spin=raw=Vector3.zero;falling=false;}
+            }
+            item.ToPosition=position;item.ToRotation=rotation;item.Tick=tick;item.Holder=holder;item.Holders=holders;item.Asleep=asleep;item.Placed=true;
+            item.Velocity=velocity;item.Spin=spin;item.Falling=falling;item.Span=span;item.Raw=raw;
+            if(hand.Index==index){hand.Server(this,item,tick,position,rotation,holder,holders,asleep);return;}
+            if(jump||!shown){item.Offset=Vector3.zero;item.Twist=Quaternion.identity;return;}
+            Remote(item,out var nowAt,out var nowTurned);
+            item.Offset+=wasAt-nowAt;item.Twist=item.Twist*wasTurned*Quaternion.Inverse(nowTurned);
         }
         /// Event188 NP01: moving props between full snapshots.
         internal static void Observe(byte[] frame,ulong epoch)
         {
             var self=instance;if(!self||frame.Length<22||BitConverter.ToUInt32(frame,0)!=0x3130504e||BitConverter.ToUInt64(frame,4)!=epoch)return;
             int count=frame[21];if(count>40||frame.Length!=22+count*24||frame[20]!=self.items.Length)return;
-            ulong tick=BitConverter.ToUInt64(frame,12);
+            ulong tick=BitConverter.ToUInt64(frame,12);Clock(tick);
             for(int o=22;o<frame.Length;o+=24)
             {
                 var position=new Vector3(BitConverter.ToSingle(frame,o+4),BitConverter.ToSingle(frame,o+8),BitConverter.ToSingle(frame,o+12));
@@ -188,6 +212,58 @@ namespace StarlightCabaret
                 float norm=rotation.x*rotation.x+rotation.y*rotation.y+rotation.z*rotation.z+rotation.w*rotation.w;
                 if(float.IsNaN(position.x+position.y+position.z)||float.IsInfinity(position.x+position.y+position.z)||norm<.9f||norm>1.1f)return;
                 self.Accept(frame[o],position,rotation.normalized,BitConverter.ToUInt16(frame,o+2),frame[o+1]>>1,(frame[o+1]&1)!=0,tick);
+            }
+        }
+        // The server's clock as seen from here: arrival time less the sample's tick, at its smallest (the sample that came
+        // quickest). It creeps up 3 ms a second so that a drift of the two clocks or a slower route is followed too.
+        static double clock,clockAt;static bool clocked;
+        static void Clock(ulong tick)
+        {
+            double now=Time.unscaledTimeAsDouble,seen=now-tick/30.0,crept=clock+(now-clockAt)*.003;
+            clock=!clocked||seen<crept?seen:crept;clockAt=now;clocked=true;
+        }
+        /// How old the server's pose of this tick is by now: since the server had it, and the way here (half a round trip).
+        static float Age(ulong tick)
+        {
+            if(!clocked)return 0;double now=Time.unscaledTimeAsDouble,crept=clock+(now-clockAt)*.003;
+            float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
+            return (float)Math.Max(0,now-crept-tick/30.0)+Mathf.Clamp(rtt/2000f,0,.1f);
+        }
+        const float MostAhead=.2f;
+        /// Where the server has a prop now, as far as this client can tell: its newest pose carried forward by its speed and
+        /// spin for as long as that pose is old (instead of drawn a sample behind it). A thrown one falls as it goes and stops
+        /// at what it would hit. One at rest is exactly where the server has it.
+        void Remote(Item item,out Vector3 position,out Quaternion rotation)
+        {
+            position=item.ToPosition;rotation=item.ToRotation;
+            if(item.Asleep||(item.Velocity==Vector3.zero&&item.Spin==Vector3.zero))return;
+            float t=Mathf.Min(Age(item.Tick),MostAhead);
+            var velocity=item.Velocity;
+            if(item.Falling)position+=Gravity*(t*t/2);
+            position+=velocity*t;
+            float turn=Mathf.Min(item.Spin.magnitude*t*Mathf.Rad2Deg,25);
+            if(turn>.01f)rotation=Quaternion.AngleAxis(turn,item.Spin.normalized)*rotation;
+            if((position-item.ToPosition).sqrMagnitude>4e-6f){var none=Vector3.zero;position=Clear(item,position,rotation,ref none,0,out _);}
+        }
+        void Base(Item item,out Vector3 position,out Quaternion rotation)
+        {
+            if(hand.Index>=0&&items[hand.Index]==item)hand.Pose(out position,out rotation);
+            else Remote(item,out position,out rotation);
+        }
+        // Draws every prop: its base pose plus what is left of the last correction (a tenth of a second to fade).
+        void Present()
+        {
+            float fade=Mathf.Exp(-Time.unscaledDeltaTime/.1f);
+            foreach(var item in items)
+            {
+                if(!item.Placed||!item.Root)continue;
+                Base(item,out var position,out var rotation);
+                if(item.Offset!=Vector3.zero){item.Offset*=fade;if(item.Offset.sqrMagnitude<1e-8f)item.Offset=Vector3.zero;}
+                if(item.Twist!=Quaternion.identity){item.Twist=Quaternion.Slerp(Quaternion.identity,item.Twist,fade);if(Quaternion.Angle(item.Twist,Quaternion.identity)<.01f)item.Twist=Quaternion.identity;}
+                position+=item.Offset;rotation=item.Twist*rotation;
+                if(position==item.Shown&&rotation==item.ShownRotation)continue;
+                item.Shown=position;item.ShownRotation=rotation;
+                if(item.Root.activeSelf)item.Root.transform.SetPositionAndRotation(position,rotation);
             }
         }
         void Update()
@@ -219,9 +295,11 @@ namespace StarlightCabaret
                     }
                 }
             }
-            SyncGrab();Dress();
+            SyncGrab();
+            hand.Advance(this,Time.unscaledDeltaTime);
+            Present();Dress();
             if(Camera.main)foreach(var item in items)if(item.Tag)item.Tag.rotation=Quaternion.LookRotation(item.Tag.position-Camera.main.transform.position,Vector3.up);
-            float now=Time.unscaledTime;int me=CabaretNetwork.Actor;
+            int me=CabaretNetwork.Actor;
             foreach(var item in items)
             {
                 bool remote=item.Holders>0&&item.Holder!=me&&item.Root.activeSelf;var mount=remote?NativeCabaretClient.FindGuest(item.Holder):null;
@@ -229,19 +307,18 @@ namespace StarlightCabaret
                 if(mount){item.Beam.SetPosition(0,mount.position+mount.rotation*new Vector3(.18f,1.05f,.25f));item.Beam.SetPosition(1,item.Root.transform.position);}
             }
         }
-        // The stock body would otherwise simulate locally the moment the level finished generating.
+        // The stock body would otherwise simulate locally the moment the level finished generating. The picture itself
+        // is placed every frame (Present); the kinematic body is kept with it for the grabber's aim and the walk.
         void FixedUpdate()
         {
-            float now=Time.unscaledTime;
             foreach(var item in items)
             {
                 if(!item.Root)continue;
-                if(item.Placed&&!item.Root.activeSelf){item.Root.transform.SetPositionAndRotation(item.ToPosition,item.ToRotation);item.Root.SetActive(true);}
+                if(item.Placed&&!item.Root.activeSelf){Base(item,out var position,out var rotation);item.Shown=position;item.ShownRotation=rotation;item.Root.transform.SetPositionAndRotation(position,rotation);item.Root.SetActive(true);}
                 if(!item.Root.activeSelf)continue;
                 item.Grab.OverrideKinematic(.5f);item.Body.isKinematic=true;
-                var position=item.Position(now);var rotation=item.Rotation(now);
-                if(Vector3.Distance(item.Body.position,position)>2){item.Body.position=position;item.Body.rotation=rotation;}
-                else{item.Body.MovePosition(position);item.Body.MoveRotation(rotation);}
+                if(Vector3.Distance(item.Body.position,item.Shown)>2){item.Body.position=item.Shown;item.Body.rotation=item.ShownRotation;}
+                else{item.Body.MovePosition(item.Shown);item.Body.MoveRotation(item.ShownRotation);}
             }
         }
         // Mirror the stock grabber's state to the server, and the server's refusal back to the grabber.
@@ -255,21 +332,40 @@ namespace StarlightCabaret
             }
             if(held!=sent)
             {
-                if(sent>=0&&Mine()==sent){NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});nextDrop=Time.unscaledTime+.4f;}
-                if(held>=0){var point=grabber.physGrabPoint.position;NativeCabaretClient.PropAction(new JObject{{"action","prop_grab"},{"prop",held},{"point",new JArray(point.x,point.y,point.z)}});sentAt=Time.unscaledTime;}
+                // (A throw lets go on the server by itself.)
+                if(sent>=0&&Mine()==sent&&Time.unscaledTime>throwing){NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});nextDrop=Time.unscaledTime+.4f;}
+                // Let go: the throw the server will give it, given here too, and its flight followed (only if the server had it
+                // in this hand: a grab it never confirmed has nothing to throw).
+                if(sent>=0&&hand.Index==sent)hand.Release(this,Mine()==sent||hand.Confirmed);
+                if(held>=0)
+                {
+                    var point=grabber.physGrabPoint.position;NativeCabaretClient.PropAction(new JObject{{"action","prop_grab"},{"prop",held},{"point",new JArray(point.x,point.y,point.z)}});sentAt=Time.unscaledTime;
+                    if(hand.Index>=0)hand.End(this,true);
+                    // Taken in hand: from now on it is simulated here (unless somebody else has it too).
+                    var item=items[held];
+                    if(item.Root.activeSelf&&item.Holders==0){Base(item,out var position,out var rotation);hand.Begin(this,item,held,point,position+item.Offset,item.Twist*rotation,item.Asleep?Vector3.zero:item.Velocity,item.Asleep?Vector3.zero:item.Spin);item.Offset=Vector3.zero;item.Twist=Quaternion.identity;}
+                }
                 sent=held;
             }
             // The server refused or ended the hold (out of reach from its point of view, too many holders, prop returned home): let go locally too.
-            else if(held>=0&&Time.unscaledTime-sentAt>.75f&&Mine()!=held){grabber.ReleaseObject(-1);sent=-1;}
+            else if(held>=0&&Time.unscaledTime-sentAt>.75f&&Mine()!=held){grabber.ReleaseObject(-1);sent=-1;if(hand.Index==held)hand.End(this,true);}
             // The reverse: nothing in hand here, but the server still has a hold (a tap released before the grab was confirmed). Drop it there.
-            if(held<0&&Mine()>=0&&Time.unscaledTime>=nextDrop){NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});nextDrop=Time.unscaledTime+.4f;}
+            if(held<0&&Mine()>=0&&Time.unscaledTime>=nextDrop&&Time.unscaledTime>throwing){NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});nextDrop=Time.unscaledTime+.4f;}
         }
         static int Mine(){var own=StageRoles.Mine;return own?["grab"]!=null&&own["grab"].Type==JTokenType.Integer?(int)own["grab"]:-1;}
-        /// The stock grabber's pull point and target orientation for the prop held by the local player.
-        internal static bool Aim(out Vector3 pull,out Quaternion turn)
+        /// The stock grabber's pull point and target orientation for the prop held by the local player. Called once for every
+        /// input sent (`seq`): which input went out before which step of the local simulation is how its steps are matched with
+        /// the server's ticks (Acked).
+        internal static bool Aim(uint seq,out Vector3 pull,out Quaternion turn)
         {
-            pull=default;turn=Quaternion.identity;var self=instance;var grabber=PhysGrabber.instance;
-            if(!self||self.sent<0||!grabber||!grabber.grabbed||!grabber.playerAvatar||!grabber.playerAvatar.localCamera)return false;
+            pull=default;turn=Quaternion.identity;var self=instance;if(!self)return false;
+            bool pulling=self.Pulling(out pull,out turn);self.hand.Sent(seq,pulling,pull,turn);
+            return pulling;
+        }
+        bool Pulling(out Vector3 pull,out Quaternion turn)
+        {
+            pull=default;turn=Quaternion.identity;var grabber=PhysGrabber.instance;
+            if(sent<0||!grabber||!grabber.grabbed||!grabber.playerAvatar||!grabber.playerAvatar.localCamera)return false;
             var view=grabber.playerAvatar.localCamera.GetOverrideTransform();if(!view)return false;
             pull=grabber.physGrabPointPullerPosition;
             // Same target the stock object would turn itself toward: its orientation at grab time relative to the camera, plus rotation input.
@@ -277,6 +373,256 @@ namespace StarlightCabaret
             if(forward.sqrMagnitude<1e-6f||up.sqrMagnitude<1e-6f)return false;
             turn=Quaternion.LookRotation(forward,up);
             return !(float.IsNaN(pull.x+pull.y+pull.z)||float.IsNaN(turn.x+turn.y+turn.z+turn.w));
+        }
+        /// The server's acknowledgement in its own-motion frame (event 186): the input `ack` was the newest it had applied by `tick`.
+        internal static void Acked(ulong tick,uint ack){if(instance)instance.hand.Acked(tick,ack);}
+        /// The prop in hand has just been thrown (a prop_throw gone out): the server sets it going at this velocity and lets go
+        /// of it, and so does this client's picture, at once. The grabber's own release that follows is then not a stock
+        /// release: no prop_release goes out after it.
+        internal static void Thrown(Vector3 velocity)
+        {
+            var self=instance;if(!self||self.sent<0)return;
+            self.throwing=Time.unscaledTime+.5f;self.hand.Thrown(velocity);
+        }
+        /// What the prop in this player's hand weighs on the server (a lump of snow by its size), or 0.
+        internal static float HeldMass=>instance&&instance.sent>=0&&instance.hand.Index==instance.sent?instance.hand.Mass:0;
+        /// For checks: how the prediction of the prop in hand agreed with the server.
+        internal static string HandReport=>instance?instance.hand.Report():"";
+        /// For checks: every comparison of the prediction with the server, in the log.
+        internal static bool Trace=false;
+
+        // ---- the prop in this player's own hand
+        //
+        // In the stock game the holder's own machine moves what it holds, so it follows the hand at once. Here the server
+        // does, so the prop would trail the hand by a round trip and more. Instead this client simulates the prop it holds
+        // exactly as the server does (props.rs props_hold: the stock grabber's spring, its limits, the turn toward the
+        // grabber's orientation; then gravity, damping and contacts with what is around it) and draws that. The server's
+        // poses still rule: each is compared with this simulation's own state at the same tick (the input acknowledgements
+        // say which), and where they disagree by more than a hair, the simulation is set back to the server's pose at that
+        // tick and run forward again over the inputs since; what that moves on screen fades. Let go, the prop's throw and
+        // flight are simulated the same way until it comes to rest, and then it is drawn from the server's poses again.
+        static readonly Vector3 Gravity=new Vector3(0,-9.81f,0);
+        const float Tick=1f/30,HoldMax=2.5f,GrabSpring=.9f,GrabDamping=.5f,GrabForceConstant=4,GrabForceMax=4,LightProp=1,PropMaxSpeed=40,PropMaxSpin=30;
+        readonly Hand hand=new Hand();
+        sealed class Hand
+        {
+            struct Step{internal int K;internal Vector3 P,V,W,F,Pull,Kick,Fling;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings;}
+            internal int Index=-1;internal bool Confirmed;
+            Item item;Vector3 p,v,w,force,local,inertia,pull,kick,flung,before;Quaternion q=Quaternion.identity,turn=Quaternion.identity,beforeTurn=Quaternion.identity;
+            bool held,pulling,rolls,contact,throwing;float flungAt,mass,friction,acc,loose;int k,first,mismatch;
+            readonly Step[] steps=new Step[128];
+            readonly uint[] sentSeq=new uint[256];readonly int[] sentStep=new int[256];int sentNext;
+            readonly ulong[] ackTick=new ulong[64];readonly uint[] ackSeq=new uint[64];int ackNext;
+            int compared,corrected;float worst,sum;
+            internal string Report()=>"compared "+compared+" corrected "+corrected+" mean "+(compared>0?sum/compared*100:0).ToString("F1")+" cm worst "+(worst*100).ToString("F1")+" cm";
+            // Every input that goes out (pull and turn while holding): the steps after it run on it, as the server's ticks after its arrival do.
+            internal void Sent(uint seq,bool pulling,Vector3 pull,Quaternion turn)
+            {
+                sentSeq[sentNext]=seq;sentStep[sentNext]=k;sentNext=(sentNext+1)%sentSeq.Length;
+                if(Index>=0&&held&&pulling){this.pull=pull;this.turn=turn;this.pulling=true;}
+            }
+            internal void Acked(ulong tick,uint seq){ackTick[ackNext]=tick;ackSeq[ackNext]=seq;ackNext=(ackNext+1)%ackTick.Length;}
+            internal float Mass=>mass;
+            internal void Thrown(Vector3 velocity){if(Index<0)return;throwing=true;flung=velocity;flungAt=Time.unscaledTime;}
+            internal void Pose(out Vector3 position,out Quaternion rotation)
+            {
+                // Between two steps it is carried on as the last step moved it, not held at that step: no step's lag on screen.
+                // (Not by its speed after the step: that has the step's fall in it and not the next step's lift, and a thing
+                // held still shook by half a centimetre thirty times a second.)
+                float ahead=acc/Tick;position=p+(p-before)*ahead;rotation=Quaternion.SlerpUnclamped(beforeTurn,q,1+ahead);
+            }
+            internal void Begin(NativeProps owner,Item item,int index,Vector3 grabPoint,Vector3 position,Quaternion rotation,Vector3 velocity,Vector3 spin)
+            {
+                Index=index;this.item=item;p=before=position;q=beforeTurn=rotation;v=velocity;w=spin;force=kick=flung=Vector3.zero;throwing=false;held=true;pulling=false;Confirmed=false;acc=loose=0;mismatch=0;first=k;
+                var scale=item.Collider?item.Collider.transform.lossyScale:item.Size;
+                bool snow=item.Kind=="snow_lump";mass=item.Mass;
+                if(snow){float r=owner.LumpRadius(index);if(r>0)mass=Mathf.Max(.3f,42*r*r*r);}
+                rolls=item.Type!="box";friction=snow?(.9f+.7f)/2:(.6f+.7f)/2;inertia=Inertia(item.Type,scale,mass);
+                // The server holds a light thing (and a lump of snow) by its middle, anything else by the point the grab met, kept inside it.
+                if(mass<LightProp||snow)local=Vector3.zero;
+                else{var half=Extent(item.Type,scale)*(snow?.55f:1);local=Quaternion.Inverse(q)*(grabPoint-p);local=Vector3.Max(-half,Vector3.Min(half,local));}
+                pull=p+q*local;turn=q;
+            }
+            internal void Release(NativeProps owner,bool confirmed)
+            {
+                if(Index<0)return;
+                if(!confirmed){End(owner,true);return;}
+                // Stock release, as props.rs prop_release: the remaining pull becomes a small throw, at the middle.
+                var eye=Eye();var point=p+q*local;var puller=eye+Vector3.ClampMagnitude(pull-eye,HoldMax+1);
+                // (A throw counts for the release that follows it at once; a refused one's hand opens later, as a stock release.)
+                if(throwing&&Time.unscaledTime-flungAt>.5f)throwing=false;
+                if(!throwing)kick+=Vector3.ClampMagnitude(puller-point,GrabForceMax)*Mathf.Max(mass*1.5f,1)*.5f/mass;
+                held=false;loose=0;
+            }
+            internal void End(NativeProps owner,bool smooth)
+            {
+                if(Index<0)return;var it=item;Pose(out var was,out var wasTurned);Index=-1;item=null;
+                if(!smooth||!it.Root)return;
+                owner.Remote(it,out var at,out var turned);
+                it.Offset=was-at;it.Twist=wasTurned*Quaternion.Inverse(turned);
+            }
+            static Vector3 Eye(){var grabber=PhysGrabber.instance;var view=grabber&&grabber.playerAvatar&&grabber.playerAvatar.localCamera?grabber.playerAvatar.localCamera.GetOverrideTransform():null;return view?view.position:Camera.main?Camera.main.transform.position:Vector3.zero;}
+            static bool Standing(Item item)
+            {
+                // props.rs: nobody lifts the thing they stand on (a ray down from the middle of the body, as the server casts it).
+                var pc=PlayerController.instance;if(!pc||!pc.col||!item.Collider)return false;
+                var from=pc.col.bounds.center;float reach=pc.Crouching?.70f:1.05f;
+                return item.Collider.Raycast(new Ray(from,Vector3.down),out _,reach);
+            }
+            internal void Advance(NativeProps owner,float dt)
+            {
+                if(Index<0)return;
+                if(!item.Root||!item.Root.activeSelf){End(owner,false);return;}
+                acc=Mathf.Min(acc+dt,.3f);
+                bool standing=held&&Standing(item);
+                while(acc>=Tick)
+                {
+                    acc-=Tick;
+                    // (A throw sets it going in the first step after the hand let go, as prop_throw does between two ticks.)
+                    bool flings=throwing&&!held;
+                    var s=new Step{K=k,Held=held,Pulling=pulling,Pull=pull,Turn=turn,Standing=standing,Kick=kick,Flings=flings,Fling=flung};kick=Vector3.zero;if(flings)throwing=false;
+                    Simulate(owner,ref s,p,q,v,w,force);
+                    before=p;beforeTurn=q;p=s.P;q=s.Q;v=s.V;w=s.W;force=s.F;steps[k%steps.Length]=s;k++;
+                    if(!held)loose+=Tick;
+                }
+                // Let go, it is followed until it lies still (as the server says) or for three seconds at most.
+                if(!held&&loose>3)End(owner,true);
+            }
+            /// One server tick of the prop (World.step: props_hold, the physics step, props_settle), from the state given.
+            void Simulate(NativeProps owner,ref Step s,Vector3 p,Quaternion q,Vector3 v,Vector3 w,Vector3 force)
+            {
+                // props.rs prop_throw: what it leaves with replaces what the hold gave it; most of the hold's spin goes with the hand.
+                if(s.Flings){v=s.Fling;w*=.3f;}
+                v+=s.Kick;
+                if(s.Held)
+                {
+                    var eye=Eye();var point=p+q*local;var puller=eye+Vector3.ClampMagnitude(s.Pull-eye,HoldMax+1);
+                    var offset=puller-point;
+                    var pulled=Vector3.ClampMagnitude(Vector3.ClampMagnitude(offset,GrabForceMax)*10,GrabForceMax);
+                    var acceleration=Vector3.ClampMagnitude(pulled*GrabSpring-(v+Vector3.Cross(w,point-p))*GrabDamping,GrabForceMax)*2/mass*GrabForceConstant;
+                    float near=Mathf.Min(offset.magnitude*10,1);acceleration*=near;
+                    float gain=2*GrabForceConstant*near/mass*(GrabDamping*Tick+GrabSpring*20*Tick*Tick);
+                    acceleration/=Mathf.Max(gain,1);
+                    var applied=Vector3.Lerp(force,acceleration,.8f);force=acceleration;
+                    if(applied.y>0&&s.Standing)applied.y=0;
+                    // The impulse at the grab point: a push and, off the middle, a twist.
+                    v+=applied*Tick;w+=Inverse(q,Vector3.Cross(point-p,applied*mass*Tick));
+                    v*=.967f;
+                    (s.Turn*Quaternion.Inverse(q)).ToAngleAxis(out float degrees,out var axis);
+                    float angle=degrees*Mathf.Deg2Rad;if(angle>Mathf.PI)angle-=2*Mathf.PI;
+                    if(float.IsNaN(axis.x)||float.IsInfinity(axis.x))axis=Vector3.zero;
+                    var desired=Vector3.ClampMagnitude(axis*angle*8,10);var spin=w*.7f;
+                    w=spin+Vector3.ClampMagnitude(desired-spin,60/(1+mass)*Tick);
+                }
+                else force=Vector3.zero;
+                // The physics step: four substeps of gravity (Rapier's solver), then contacts, then damping.
+                var next=p+v*Tick+Gravity*(.625f*Tick*Tick);v+=Gravity*Tick;
+                float turnBy=w.magnitude*Tick*Mathf.Rad2Deg;var nextTurn=turnBy>.0001f?(Quaternion.AngleAxis(turnBy,w.normalized)*q).normalized:q;
+                next=owner.Clear(item,next,nextTurn,ref v,friction,out contact);
+                v/=1+Tick*(rolls?.2f:.05f);w/=1+Tick*(rolls?1.5f:.05f);
+                v=Vector3.ClampMagnitude(v,PropMaxSpeed);w=Vector3.ClampMagnitude(w,PropMaxSpin);
+                s.P=next;s.Q=nextTurn;s.V=v;s.W=w;s.F=force;
+            }
+            Vector3 Inverse(Quaternion q,Vector3 torque){var local=Quaternion.Inverse(q)*torque;return q*new Vector3(local.x/inertia.x,local.y/inertia.y,local.z/inertia.z);}
+            internal void Server(NativeProps owner,Item it,ulong tick,Vector3 position,Quaternion rotation,int holder,int holders,bool asleep)
+            {
+                if(Index<0||it!=item)return;
+                int me=CabaretNetwork.Actor;
+                // Somebody else has hold of it as well (or instead): the server's picture of it is the one to draw.
+                if(holders>1||(holders==1&&holder!=me)){End(owner,true);return;}
+                if(holders==1)Confirmed=true;
+                if(!held&&asleep&&v.magnitude<.5f){End(owner,true);return;}
+                // Which input the server had applied by this tick, and which step here came after it went out.
+                int at=-1;
+                for(int i=0;i<ackTick.Length;i++)if(ackTick[i]==tick){uint seq=ackSeq[i];for(int j=0;j<sentSeq.Length;j++)if(sentSeq[j]==seq){at=sentStep[j];break;}break;}
+                if(at<first||at>=k||k-at>=steps.Length)return;
+                var s=steps[at%steps.Length];if(s.K!=at)return;
+                // Held here and there, or loose here and there; not a moment in between (a grab or a release on its way).
+                if(s.Held!=(holders==1)){if(++mismatch>25)End(owner,true);return;}
+                mismatch=0;
+                var error=position-s.P;float off=error.magnitude,turned=Quaternion.Angle(rotation,s.Q);
+                compared++;sum+=off;worst=Mathf.Max(worst,off);
+                if(Trace)Debug.Log("NATIVE PROPS hand tick "+tick+" step "+at+" of "+k+(s.Held?" held":" loose")+" off "+error.x.ToString("F3")+" "+error.y.ToString("F3")+" "+error.z.ToString("F3")+" turned "+turned.ToString("F1"));
+                if(off>1.5f){End(owner,false);return;}
+                if(off<.02f&&turned<3)return;
+                corrected++;
+                // Back to the server's pose at that tick, and forward again over every step since, with the inputs each had.
+                Pose(out var was,out var wasTurned);
+                s.P=position;s.Q=rotation;steps[at%steps.Length]=s;
+                var state=s;
+                for(int n=at+1;n<k;n++)
+                {
+                    var next=steps[n%steps.Length];
+                    Simulate(owner,ref next,state.P,state.Q,state.V,state.W,state.F);
+                    steps[n%steps.Length]=next;state=next;
+                }
+                // (What the newest step moved it by, as replayed.)
+                if(k-2>=first){var last=steps[(k-2)%steps.Length];before=last.P;beforeTurn=last.Q;}
+                p=state.P;q=state.Q;v=state.V;w=state.W;force=state.F;
+                Pose(out var now,out var nowTurned);
+                it.Offset+=was-now;it.Twist=it.Twist*wasTurned*Quaternion.Inverse(nowTurned);
+            }
+        }
+        static Vector3 Extent(string type,Vector3 scale)=>type=="sphere"?Vector3.one*(scale.x/2):type=="cylinder"?new Vector3(scale.x/2,scale.y,scale.z/2):type=="capsule"?new Vector3(scale.x/2,scale.y,scale.z/2):scale/2;
+        /// Principal moments of inertia, as the server's colliders have them (parry3d).
+        static Vector3 Inertia(string type,Vector3 scale,float mass)
+        {
+            if(type=="sphere"){float r=scale.x/2;return Vector3.one*(.4f*mass*r*r);}
+            if(type=="cylinder"||type=="capsule"){float r=scale.x/2,h=scale.y;float side=mass*(3*r*r+4*h*h)/12;return new Vector3(side,mass*r*r/2,side);}
+            return new Vector3(mass*(scale.y*scale.y+scale.z*scale.z)/12,mass*(scale.x*scale.x+scale.z*scale.z)/12,mass*(scale.x*scale.x+scale.y*scale.y)/12);
+        }
+        float LumpRadius(int index)
+        {
+            var snow=NativeCabaretClient.World?["snow"] as JObject;int first=(int?)snow?["first"]??-1;
+            if(first<0||index<first||!(snow["lumps"] is JArray lumps)||index-first>=lumps.Count||!(lumps[index-first] is JArray lump))return 0;
+            return (int)lump[0]*.01f;
+        }
+        // What a prop moved by this client (held, thrown, or carried forward to now) cannot pass through: the world and other
+        // props, as the server has them. Not players: the server has those where this client does not yet know.
+        static readonly Collider[] around=new Collider[32];static int solids=-1;
+        static int Solids()
+        {
+            if(solids!=-1)return solids;int layer=LayerMask.NameToLayer("PhysGrabObject"),mask=0;
+            for(int l=0;l<32;l++)if(layer<0||!Physics.GetIgnoreLayerCollision(layer,l))mask|=1<<l;
+            return solids=mask;
+        }
+        bool Solid(Collider c,Item self)
+        {
+            if(!c||c.isTrigger||c==self.Collider||c.transform.IsChildOf(self.Root.transform))return false;
+            var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
+            if(pc&&(c==pc.col||c.transform.IsChildOf(pc.transform)))return false;
+            return !(avatar&&c.transform.IsChildOf(avatar.transform));
+        }
+        /// The prop's shape at p, q pushed out of whatever it overlaps; what drove it in is taken off v, and as much again
+        /// times mu off its slide along the surface (Coulomb's friction; round things roll instead).
+        Vector3 Clear(Item item,Vector3 p,Quaternion q,ref Vector3 v,float mu,out bool contact)
+        {
+            contact=false;var c=item.Collider;if(!c)return p;var s=c.transform.lossyScale;int n,mask=Solids();
+            switch(item.Type)
+            {
+                case "sphere":n=Physics.OverlapSphereNonAlloc(p,s.x/2+.01f,around,mask,QueryTriggerInteraction.Ignore);break;
+                case "capsule":{float r=s.x/2;var axis=q*Vector3.up*Mathf.Max(0,s.y-r);n=Physics.OverlapCapsuleNonAlloc(p+axis,p-axis,r+.01f,around,mask,QueryTriggerInteraction.Ignore);break;}
+                case "cylinder":n=Physics.OverlapBoxNonAlloc(p,new Vector3(s.x/2+.01f,s.y+.01f,s.z/2+.01f),around,q,mask,QueryTriggerInteraction.Ignore);break;
+                default:n=Physics.OverlapBoxNonAlloc(p,s/2+Vector3.one*.01f,around,q,mask,QueryTriggerInteraction.Ignore);break;
+            }
+            bool rolls=item.Type!="box";
+            for(int pass=0;pass<3;pass++)
+            {
+                bool moved=false;
+                for(int i=0;i<n;i++)
+                {
+                    var other=around[i];if(!Solid(other,item))continue;
+                    if(!Physics.ComputePenetration(c,p,q,other,other.transform.position,other.transform.rotation,out var away,out float depth)||depth<=0)continue;
+                    p+=away*depth;moved=contact=true;
+                    float into=Vector3.Dot(v,away);if(into>=0)continue;
+                    v-=away*into;
+                    if(rolls)continue;
+                    var along=v-away*Vector3.Dot(v,away);float slide=along.magnitude,lose=-into*mu;
+                    v-=slide>lose?along*(lose/slide):along;
+                }
+                if(!moved)break;
+            }
+            return p;
         }
     }
     // The body is moved by the server, so contacts seen by the local copy are not
