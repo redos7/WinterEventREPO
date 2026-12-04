@@ -56,13 +56,15 @@ namespace StarlightCabaret {
    bool roofed=actor!=CabaretNetwork.Actor&&p["wing"]!=null&&p["wing"].Type==JTokenType.Integer;
    var renderer=screen.GetComponent<Renderer>();renderer.enabled=false;if(roofed)MoonLight.Indoors(true);try{broadcastCamera.Render();}finally{renderer.enabled=true;if(roofed)MoonLight.Indoors(false);}
   }
-  void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";string help=role=="operator"?"Оператор · F: невидимость · Q: полёт · R: трансляция на экран · Пробел/Ctrl: выше/ниже · Esc → Оператор":role=="dj"?"Диджей · F: за пульт / обратно · Esc → Диджей (музыка)":role=="host"?"Ведущий · F: взять / вернуть микрофон · Esc → Квест":"";
+  void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";string help=role=="operator"?"Оператор · F: невидимость · Q: полёт · R: трансляция на экран · Пробел/Ctrl: выше/ниже · Esc → Оператор":role=="dj"?(Amplified(CabaretNetwork.Actor)?"Пульт · [E] открыть · [Пробел] пуск/пауза · [N] следующий · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей · [E] у пульта: пульт · [F] за пульт"):role=="host"?"Ведущий · F: взять / вернуть микрофон · Esc → Квест":"";
    if(!helpLabel&&help.Length>0){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);}
    if(helpLabel){helpLabel.text=help;helpLabel.enabled=help.Length>0;}
    // At the desk the DJ sees what the hall is getting from the microphone.
    bool desk=role=="dj"&&Amplified(CabaretNetwork.Actor);
    if(desk&&!meter&&helpLabel)BuildMeter(helpLabel.transform.parent,helpLabel.font);
-   if(meter){if(meter.activeSelf!=desk)meter.SetActive(desk);if(desk)DriveMeter();}
+   // The desk's page has its own meter; over the game the DJ keeps this one.
+   bool showMeter=desk&&!DjDesk.Shown;
+   if(meter){if(meter.activeSelf!=showMeter)meter.SetActive(showMeter);if(showMeter)DriveMeter();}
   }
   GameObject meter;RectTransform meterFill,meterPeak;Image meterColour;TextMeshProUGUI meterValue;float meterShown,meterHeld,meterHeldAt;
   internal static float MeterShown{get;private set;}
@@ -80,14 +82,16 @@ namespace StarlightCabaret {
    meterPeak=Box("Peak",panel,new Vector2(12,8),new Vector2(3,16),new Color(1f,.95f,.8f,1));
   }
   void DriveMeter(){
-   var voice=NativeCabaretVoice.Current;bool live=voice&&voice.Live;float level=live?NativeVoicePresentation.LocalLevel:0;
+   // At the desk what goes out is the desk's mix (DjMixer): its level after the limiter, as the voice sends it.
+   var voice=NativeCabaretVoice.Current;bool live=voice&&voice.Live;var mix=DjMixer.Live;bool desk=mix!=null&&voice&&voice.PlayingMusic||mix!=null&&mix.Busy;
+   float level=live?(desk?mix.OutPeak:NativeVoicePresentation.LocalLevel):0;
    // The meter reads in decibels below full scale: -54 dB is the left end, 0 dB the right.
    float db=level>1e-4f?20*Mathf.Log10(level):-80,now=Mathf.InverseLerp(-54,0,db);
    meterShown=Mathf.Max(now,meterShown-Time.unscaledDeltaTime*.8f);if(meterShown>=meterHeld||Time.unscaledTime-meterHeldAt>1.2f){meterHeld=meterShown;meterHeldAt=Time.unscaledTime;}
    MeterShown=meterShown;
    meterFill.sizeDelta=new Vector2(MeterWidth*meterShown,12);meterPeak.anchoredPosition=new Vector2(12+MeterWidth*meterHeld-1.5f,8);
    meterColour.color=meterShown>.85f?new Color(1f,.28f,.2f):meterShown>.62f?new Color(1f,.8f,.25f):new Color(.35f,.9f,.45f);
-   string say=!voice?"НЕТ ГОЛОСОВОЙ СВЯЗИ":!voice.HasMicrophone?"НЕТ МИКРОФОНА":!live?"МИКРОФОН ВЫКЛЮЧЕН":db<-70?"тишина":Mathf.RoundToInt(db)+" дБ";
+   string say=!voice?"НЕТ ГОЛОСОВОЙ СВЯЗИ":!voice.HasMicrophone&&!desk?"НЕТ МИКРОФОНА":!live?(desk?"ТИШИНА":"МИКРОФОН ВЫКЛЮЧЕН"):db<-70?"тишина":Mathf.RoundToInt(db)+" дБ"+(mix!=null&&Time.unscaledTime-mix.ClippedAt<1.5f?" · ПИК":"");
    if(meterValue.text!=say)meterValue.text=say;meterValue.color=live?new Color(.9f,.83f,.65f):new Color(1f,.5f,.4f);
   }
   // ---- the evening's scores on the stage screen, when the host asks for them
