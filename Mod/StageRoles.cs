@@ -56,40 +56,16 @@ namespace StarlightCabaret {
    bool roofed=actor!=CabaretNetwork.Actor&&p["wing"]!=null&&p["wing"].Type==JTokenType.Integer;
    var renderer=screen.GetComponent<Renderer>();renderer.enabled=false;if(roofed)MoonLight.Indoors(true);try{broadcastCamera.Render();}finally{renderer.enabled=true;if(roofed)MoonLight.Indoors(false);}
   }
-  void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";string help=role=="operator"?"Оператор · F: невидимость · Q: полёт · R: трансляция на экран · Пробел/Ctrl: выше/ниже · Esc → Оператор":role=="dj"?"Диджей · F: за пульт / обратно · Esc → Диджей (музыка)":role=="host"?"Ведущий · F: взять / вернуть микрофон · Esc → Квест":"";
-   if(!helpLabel&&help.Length>0){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);}
-   if(helpLabel){helpLabel.text=help;helpLabel.enabled=help.Length>0;}
-   // At the desk the DJ sees what the hall is getting from the microphone.
-   bool desk=role=="dj"&&Amplified(CabaretNetwork.Actor);
-   if(desk&&!meter&&helpLabel)BuildMeter(helpLabel.transform.parent,helpLabel.font);
-   if(meter){if(meter.activeSelf!=desk)meter.SetActive(desk);if(desk)DriveMeter();}
+  void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";string help=role=="operator"?"Оператор · F: невидимость · Q: полёт · R: трансляция на экран · Пробел/Ctrl: выше/ниже · Esc → Оператор":role=="dj"?(Amplified(CabaretNetwork.Actor)?"Диджей за пультом · [E] пульт · [Пробел] пуск/пауза · [N] следующий · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей · [E] у пульта: пульт · [F] за пульт"):role=="host"?"Ведущий · F: взять / вернуть микрофон · Esc → Квест":"";
+   if(!helpLabel&&(help.Length>0||role=="dj")){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);}
+   // The DJ's help line and level are their HUD's (DjHud); the other roles keep the line here.
+   bool dj=role=="dj";
+   if(dj&&hud==null&&helpLabel)hud=new DjHud(helpLabel);
+   hud?.Frame(dj);
+   if(helpLabel&&!dj){helpLabel.text=help;helpLabel.enabled=help.Length>0;}
   }
-  GameObject meter;RectTransform meterFill,meterPeak;Image meterColour;TextMeshProUGUI meterValue;float meterShown,meterHeld,meterHeldAt;
-  internal static float MeterShown{get;private set;}
-  const float MeterWidth=300;
-  void BuildMeter(Transform canvas,TMP_FontAsset font){
-   RectTransform Box(string name,Transform parent,Vector2 at,Vector2 size,Color colour){var go=new GameObject(name,typeof(RectTransform),typeof(Image));go.layer=5;go.transform.SetParent(parent,false);var r=(RectTransform)go.transform;r.anchorMin=r.anchorMax=r.pivot=Vector2.zero;r.anchoredPosition=at;r.sizeDelta=size;var image=go.GetComponent<Image>();image.color=colour;image.raycastTarget=false;return r;}
-   TextMeshProUGUI Label(string name,Transform parent,Vector2 at,Vector2 size,float points,TextAlignmentOptions align){var go=new GameObject(name,typeof(RectTransform),typeof(TextMeshProUGUI));go.layer=5;go.transform.SetParent(parent,false);var t=go.GetComponent<TextMeshProUGUI>();if(font)t.font=font;t.fontSize=points;t.color=new Color(.9f,.83f,.65f);t.raycastTarget=false;t.alignment=align;t.textWrappingMode=TextWrappingModes.NoWrap;var r=t.rectTransform;r.anchorMin=r.anchorMax=r.pivot=Vector2.zero;r.anchoredPosition=at;r.sizeDelta=size;return t;}
-   var panel=Box("DJ level",canvas,new Vector2(24,100),new Vector2(MeterWidth+24,52),new Color(0,0,0,.55f));meter=panel.gameObject;
-   Label("Title",panel,new Vector2(12,28),new Vector2(200,20),15,TextAlignmentOptions.MidlineLeft).text="ГРОМКОСТЬ В ЗАЛ";
-   meterValue=Label("Value",panel,new Vector2(MeterWidth-168,28),new Vector2(180,20),15,TextAlignmentOptions.MidlineRight);
-   Box("Track",panel,new Vector2(12,10),new Vector2(MeterWidth,12),new Color(.16f,.16f,.18f,1));
-   // Where it starts to be too much.
-   Box("Loud",panel,new Vector2(12+MeterWidth*.85f,10),new Vector2(MeterWidth*.15f,12),new Color(.35f,.1f,.08f,1));
-   meterFill=Box("Fill",panel,new Vector2(12,10),new Vector2(0,12),Color.green);meterColour=meterFill.GetComponent<Image>();
-   meterPeak=Box("Peak",panel,new Vector2(12,8),new Vector2(3,16),new Color(1f,.95f,.8f,1));
-  }
-  void DriveMeter(){
-   var voice=NativeCabaretVoice.Current;bool live=voice&&voice.Live;float level=live?NativeVoicePresentation.LocalLevel:0;
-   // The meter reads in decibels below full scale: -54 dB is the left end, 0 dB the right.
-   float db=level>1e-4f?20*Mathf.Log10(level):-80,now=Mathf.InverseLerp(-54,0,db);
-   meterShown=Mathf.Max(now,meterShown-Time.unscaledDeltaTime*.8f);if(meterShown>=meterHeld||Time.unscaledTime-meterHeldAt>1.2f){meterHeld=meterShown;meterHeldAt=Time.unscaledTime;}
-   MeterShown=meterShown;
-   meterFill.sizeDelta=new Vector2(MeterWidth*meterShown,12);meterPeak.anchoredPosition=new Vector2(12+MeterWidth*meterHeld-1.5f,8);
-   meterColour.color=meterShown>.85f?new Color(1f,.28f,.2f):meterShown>.62f?new Color(1f,.8f,.25f):new Color(.35f,.9f,.45f);
-   string say=!voice?"НЕТ ГОЛОСОВОЙ СВЯЗИ":!voice.HasMicrophone?"НЕТ МИКРОФОНА":!live?"МИКРОФОН ВЫКЛЮЧЕН":db<-70?"тишина":Mathf.RoundToInt(db)+" дБ";
-   if(meterValue.text!=say)meterValue.text=say;meterValue.color=live?new Color(.9f,.83f,.65f):new Color(1f,.5f,.4f);
-  }
+  DjHud hud;
+  internal static float MeterShown{get;set;}
   // ---- the evening's scores on the stage screen, when the host asks for them
   GameObject board;TextMeshPro boardTitle,boardNote,boardLeft,boardRight;float boardNext;
   internal static string BoardText{get;private set;}="";

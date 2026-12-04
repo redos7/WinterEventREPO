@@ -13,7 +13,7 @@ namespace StarlightCabaret
     // role; the server checks the role again on every command.
     internal sealed class QuestConsole : MonoBehaviour
     {
-        enum View{Rooms,Teams,Players,Scores,Camera,Deck}
+        enum View{Rooms,Teams,Players,Scores,Camera}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         MenuPagePopUp popup;MenuButton template,more,second,third;RectTransform list;TextMeshProUGUI notice;float opened,type;CanvasGroup beneath;float beneathAlpha;Vector3 buttonsHome;
         View view;int page,team=1,size=4,hide=3;string signature;float nextRefresh,confirmUntil;string confirming;
@@ -25,9 +25,9 @@ namespace StarlightCabaret
         internal static void Open(string role)
         {
             bool host=role=="host";
-            MenuManager.instance.PagePopUp(host?"Квест":role=="dj"?"Диджей":"Оператор",Color.white,"","Назад",false);
+            MenuManager.instance.PagePopUp(host?"Квест":"Оператор",Color.white,"","Назад",false);
             var popup=MenuPagePopUp.instance;var console=popup.gameObject.AddComponent<QuestConsole>();
-            console.popup=popup;console.template=popup.okButton;console.view=host?View.Rooms:role=="dj"?View.Deck:View.Camera;
+            console.popup=popup;console.template=popup.okButton;console.view=host?View.Rooms:View.Camera;
             console.Arrange();
             console.Refresh(true);
         }
@@ -118,9 +118,8 @@ namespace StarlightCabaret
             if(quest==null||defs==null||world==null){popup.bodyTextMesh.text="Квест недоступен на этом сервере";return;}
             var players=((JArray)world["players"]).Cast<JObject>().ToArray();var teams=((JArray)quest["teams"]).Cast<JObject>().ToArray();
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];
-            if(view==View.Deck)DjDeck.Scan();
             string now=view+"|"+page+"|"+team+"|"+size+"|"+hide+"|"+confirming+"|"+quest.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()+"|"+string.Join(",",players.Select(p=>(int)p["actor"]+":"+(string)p["role"]?["kind"]+":"+p["role"]?["follow"]+":"+p["wing"]))
-                +"|"+world["stage_roles"]?["broadcast"]+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Deck?"|"+DjDeck.Playing+"|"+DjDeck.Status+"|"+string.Join("/",DjDeck.Tracks.Select(t=>t.Title))+"|"+StageRoles.Amplified(CabaretNetwork.Actor):"");
+                +"|"+world["stage_roles"]?["broadcast"]+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None);
             if(!force&&now==signature)return;signature=now;
             foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}
             rows.Clear();popup.bodyTextMesh.text="";live=null;liveText=null;int liveRow=-1;
@@ -187,29 +186,6 @@ namespace StarlightCabaret
                     }
                     break;
                 }
-                case View.Deck:
-                {
-                    // The DJ's desk: at the desk or not, what goes out (the microphone or a track), how loud, and the tracks.
-                    header="Диджей";bool desk=StageRoles.Amplified(CabaretNetwork.Actor);var voice=NativeCabaretVoice.Current;
-                    lines.Add((desk?"За пультом — зал слышит через колонки":"Не за пультом — зал не слышит",new (string,UnityAction)[]{(desk?"Отойти":"За пульт",()=>NativeCabaretClient.RoleAction("role_primary"))}));
-                    liveRow=lines.Count;
-                    liveText=()=>{var v=NativeCabaretVoice.Current;float level=StageRoles.MeterShown;string loud=level<.001f?"тишина":(20*Mathf.Log10(level)).ToString("F0")+" дБ";
-                        string source=DjDeck.Playing>=0&&DjDeck.Playing<DjDeck.Tracks.Count?"музыка · "+Clock((int)DjDeck.Position)+" / "+Clock((int)DjDeck.Length):!v?"голос не подключён":v.HasMicrophone?"микрофон":"микрофона нет";
-                        return "В эфир: "+source+" · уровень "+loud;};
-                    lines.Add((liveText(),DjDeck.Busy?new (string,UnityAction)[]{("Микрофон",()=>{DjDeck.Stop();Refresh(true);})}:Array.Empty<(string,UnityAction)>()));
-                    if(DjDeck.Status.Length>0)lines.Add(("  "+DjDeck.Status,Array.Empty<(string,UnityAction)>()));
-                    if(DjDeck.Tracks.Count==0)
-                    {
-                        lines.Add(("Музыки нет. Положите файлы ogg, mp3 или wav в папку:",new (string,UnityAction)[]{("Открыть папку",()=>Application.OpenURL(new Uri(DjDeck.Folder).AbsoluteUri))}));
-                        lines.Add(("  "+DjDeck.Folder,Array.Empty<(string,UnityAction)>()));
-                    }
-                    for(int i=0;i<DjDeck.Tracks.Count;i++)
-                    {
-                        int pick=i;var track=DjDeck.Tracks[i];bool on=DjDeck.Playing==i;
-                        lines.Add(((on?"▶ ":"")+(i+1)+". "+track.Title+(track.Seconds>0?" · "+Clock((int)track.Seconds):""),new (string,UnityAction)[]{(on?"Стоп":"Играть",()=>{if(on)DjDeck.Stop();else if(desk)DjDeck.Play(pick);else DjDeck.Status="Сначала встаньте за пульт";Refresh(true);})}));
-                    }
-                    break;
-                }
                 default:
                 {
                     // The operator's desk: the stage screen, flight, and where to take the camera.
@@ -246,7 +222,6 @@ namespace StarlightCabaret
             if(inline)Row(area,capacity,"Страница "+(page+1)+" из "+pages,new (string,UnityAction)[]{("Далее",()=>{page++;Refresh(true);})});
             // Bottom row: Back (the page's own button), the next view, and what the view needs.
             if(view==View.Camera){Bottom(more,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(second,null,null);Bottom(third,null,null);}
-            else if(view==View.Deck){Bottom(more,DjDeck.Tracks.Count>1?"Следующий трек":null,()=>{if(StageRoles.Amplified(CabaretNetwork.Actor))DjDeck.Next();else DjDeck.Status="Сначала встаньте за пульт";Refresh(true);});Bottom(second,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(third,DjDeck.Tracks.Count>0?"Папка":null,()=>Application.OpenURL(new Uri(DjDeck.Folder).AbsoluteUri));}
             else
             {
                 Bottom(more,view==View.Rooms?"Команды":view==View.Teams?"Игроки":view==View.Players?"Очки":"Комнаты",()=>{view=view==View.Rooms?View.Teams:view==View.Teams?View.Players:view==View.Players?View.Scores:View.Rooms;page=0;Refresh(true);});
