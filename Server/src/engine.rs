@@ -81,6 +81,8 @@ pub struct Engine {
     evening: Vec<u64>,
     timings: Vec<u64>,
     steps: u64,
+    /// The stage screen's fetcher (screen_video.rs), when the world has a state directory for it.
+    screen: Option<crate::world::ScreenLink>,
 }
 impl Engine {
     pub fn new(map: Map) -> Self {
@@ -95,6 +97,7 @@ impl Engine {
             evening: Vec::new(),
             timings: Vec::new(),
             steps: 0,
+            screen: None,
         }
     }
     pub fn load(&mut self, path: &Path) -> Result<()> {
@@ -181,6 +184,26 @@ impl Engine {
             self.timings.remove(0);
         }
         self.timings.push(start.elapsed().as_micros() as u64);
+        if self.steps % 15 == 0 {
+            self.screen_sync();
+        }
+    }
+    /// Hand the stage screen's queue to the fetcher through files in `dir` (see screen_video.rs).
+    pub fn attach_screen(&mut self, dir: std::path::PathBuf) -> std::io::Result<()> {
+        self.screen = Some(crate::world::ScreenLink::start(dir)?);
+        Ok(())
+    }
+    /// Twice a second: tell the fetcher what the queues hold, and the rooms what it has made of them.
+    pub fn screen_sync(&mut self) {
+        let Self { screen, rooms, .. } = self;
+        let Some(link) = screen.as_mut() else { return };
+        link.want(rooms.values().flat_map(|r| r.screen_wanted()).collect());
+        if let Some(status) = link.latest() {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_secs_f64());
+            for room in rooms.values_mut() {
+                room.screen_status(status, now);
+            }
+        }
     }
     fn room(&mut self, id: &str) -> Result<&mut Room> {
         self.rooms.get_mut(id).ok_or("room_not_found".into())
