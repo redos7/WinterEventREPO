@@ -354,7 +354,8 @@ namespace StarlightCabaret
                 hall.Practicals.Tick(Time.time);
                 if(EnvironmentDirector.Instance)
                 {
-                    EnvironmentDirector.Instance.OverrideAmbientColor(new Color(.30f,.30f,.34f));
+                    // The players' ambient: the sky's out of doors, as it was under a roof and in the wing (NightLevels).
+                    EnvironmentDirector.Instance.OverrideAmbientColor(Color.Lerp(NightLevels.AmbientIndoors,NightLevels.Ambient,MoonLight.Outdoors));
                     EnvironmentDirector.Instance.OverrideFogDistance(new Vector2(VenueSky.FogStart,VenueSky.FogEnd));
                     EnvironmentDirector.Instance.FarClipPlaneOverride(VenueSky.ViewDistance);
                 }
