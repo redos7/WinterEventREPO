@@ -2069,3 +2069,96 @@ fn chest_takes_both_pairs_of_hands_of_a_team_of_two() {
     let result = play_chest(&mut g, &[1, 2]);
     assert_eq!(result["outcome"], "solved", "{result}");
 }
+
+// ---- the warehouse
+
+/// The warehouse played as the room means it: the button is up under the ceiling by a wall, out of reach
+/// from the floor even at the top of a jump, so crates are carried under it and stacked into a column
+/// against that wall, as high as a jump from its top needs, with a stair of one crate less a step in
+/// front of it; the player goes up the stair jumping and presses the button at the top of the last jump.
+fn play_warehouse(g: &mut Game, actor: i32) -> Value {
+    let def = g.def("warehouse");
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let button = p3(&def["puzzle"]["button"]);
+    let crates = usizes(&def["props"]);
+    let edge = box_size(g, crates[0])[1];
+    let half = edge / 2.;
+    let floor = c[1];
+    // The wall the button is by, and the way from it into the room.
+    let walls = [
+        (c[0] + size[0] / 2. - button[0], [-1f32, 0f32]),
+        (button[0] - (c[0] - size[0] / 2.), [1., 0.]),
+        (c[2] + size[2] / 2. - button[2], [0., -1.]),
+        (button[2] - (c[2] - size[2] / 2.), [0., 1.]),
+    ];
+    let (gap, inward) = walls.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    // A column whose top plus a jump (the feet some 1.4 m up, the body's middle 0.85 m over them) comes
+    // within two metres of the button (it is pressed within 2.2 m of the body's middle).
+    let jump = 1.4 + 0.85;
+    let column = (1..=crates.len()).find(|n| floor + *n as f32 * edge + jump >= button[1] - 1.95).expect("a column of crates under the button reaches it");
+    let stair: Vec<usize> = (1..=column).rev().collect();
+    assert!(stair.iter().sum::<usize>() <= crates.len(), "{} crates make no stair up to a column of {column}", crates.len());
+    let foot = [button[0] + inward[0] * (half + 0.03 - gap), button[2] + inward[1] * (half + 0.03 - gap)];
+    let spot = |step: usize, level: usize| [foot[0] + inward[0] * step as f32 * (edge + 0.03), floor + half + level as f32 * edge, foot[1] + inward[1] * step as f32 * (edge + 0.03)];
+    let mut free = crates.clone();
+    for (step, height) in stair.iter().enumerate() {
+        for level in 0..*height {
+            let dest = spot(step, level);
+            // The nearest crate still on the floor, carried in over what is built already.
+            let k = (0..free.len()).min_by(|a, b| flat(g.prop(free[*a]), dest).total_cmp(&flat(g.prop(free[*b]), dest))).unwrap();
+            let prop = free.remove(k);
+            set_prop(g, actor, prop, dest, inward, dest[1].max(floor + half) + 0.45);
+            let laid = g.prop(prop);
+            assert!(flat(laid, dest) < 0.15 && (laid[1] - dest[1]).abs() < 0.08, "crate {prop} for step {step} level {level} lies at {laid:?}, not {dest:?}");
+        }
+    }
+    eprintln!("warehouse: a column of {column} crates against the wall and a stair of {stair:?}: {} of {} crates", stair.iter().sum::<usize>(), crates.len());
+    // Up the stair: walk into it, jump whenever on one's feet, and press at the top of a jump.
+    let last = spot(stair.len() - 1, 0);
+    assert!(g.walk(actor, last[0] + inward[0] * (half + 0.8), last[2] + inward[1] * (half + 0.8)), "could not walk up to the stair");
+    let (mut closest, mut highest, mut was) = (f32::MAX, 0f32, g.at(actor)[1]);
+    let mut pressed = false;
+    for _ in 0..600 {
+        let me = g.at(actor);
+        let far = apart(me, button);
+        closest = closest.min(far);
+        highest = highest.max(me[1]);
+        if far <= 2.1 {
+            g.press(actor, 0).unwrap_or_else(|e| panic!("the button at {button:?} from {me:?}: {e}"));
+            pressed = true;
+            break;
+        }
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(actor, Input { jump: steady, ..heading(me, foot[0], foot[1], 0.7) });
+    }
+    assert!(pressed, "the button stayed out of reach: the body's middle came {closest:.2} m from it at best and {:.2} m over the floor at most", highest - floor);
+    g.wait(5);
+    outcome(g, "warehouse", "a stair of crates")
+}
+
+#[test]
+fn warehouse_button_is_out_of_reach_from_the_floor() {
+    let mut g = solo("warehouse");
+    let button = p3(&g.def("warehouse")["puzzle"]["button"]);
+    // Right under it against the wall, jumping again and again.
+    assert!(g.walk(1, button[0], button[2] - 0.45));
+    let mut closest = f32::MAX;
+    let mut was = g.at(1)[1];
+    for _ in 0..150 {
+        let me = g.at(1);
+        closest = closest.min(apart(me, button));
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(1, Input { jump: steady, ..heading(me, button[0], button[2], 0.3) });
+    }
+    assert!(closest > 2.4, "the button is {closest:.2} m from the top of a jump off the floor");
+    assert_eq!(g.press(1, 0).unwrap_err(), "out_of_reach");
+}
+
+#[test]
+fn warehouse_button_is_pressed_from_the_top_of_a_stair_of_crates() {
+    let mut g = solo("warehouse");
+    let result = play_warehouse(&mut g, 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
