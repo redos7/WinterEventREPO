@@ -1,0 +1,399 @@
+// The stage screen (screen_video.rs): links, the host's commands, one playhead for everybody that holds while the
+// segments are being made, the screen held by one at a time, readiness, the fetcher's word checked, and the two files
+// the world and the fetcher talk through.
+use red_native_world::engine::Engine;
+use red_native_world::world::{Action, FetchStatus, FetchVideo, Map, Room, ScreenCommand, StageRole, youtube_id};
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+const ID: &str = "mN0zPOpADL4";
+const ID2: &str = "eRsGyueVLvQ";
+fn map() -> Map { Map::read(include_bytes!("../data/cabaret.json")).unwrap() }
+fn room() -> Room {
+    let mut r = Room::new("screen".into(), Arc::new(map()), 1).unwrap();
+    r.open = true;
+    for a in 1..=4 { r.join(a, format!("guest{a}")).unwrap(); }
+    r.set_role(1, StageRole::Host).unwrap();
+    r
+}
+fn cmd(r: &mut Room, actor: i32, command: Value) -> Result<(), String> {
+    let action: Action = serde_json::from_value(json!({"action": "screen", "command": command})).map_err(|e| format!("parse: {e}"))?;
+    r.action(actor, action)
+}
+fn resolved(id: &str, duration: f64, have: &[[u32; 2]]) -> FetchVideo {
+    FetchVideo { state: "ready".into(), title: format!("Video {id}"), duration, error: String::new(), key: format!("{id}-v1"), seg: 2., have: have.to_vec() }
+}
+fn now() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() }
+fn status(videos: &[(&str, FetchVideo)]) -> FetchStatus {
+    FetchStatus { base: "https://repo.redos7.uk/screen/".into(), alive: now(), videos: videos.iter().map(|(k, v)| (k.to_string(), v.clone())).collect() }
+}
+fn queue(r: &Room) -> Value { r.snapshot()["screen"]["queue"].clone() }
+fn play(r: &Room) -> Value { r.snapshot()["screen_play"].clone() }
+fn position(r: &Room) -> f64 { r.screen_position().unwrap().1 }
+fn steps(r: &mut Room, n: usize) { for _ in 0..n { r.step(); } }
+fn item(r: &Room, n: usize) -> u64 { queue(r)[n]["item"].as_u64().unwrap() }
+/// The host's command `what` for the n-th video in the queue.
+fn by(r: &mut Room, what: &str, n: usize) -> Result<(), String> { let i = item(r, n); cmd(r, 1, json!({"do": what, "item": i})) }
+/// A room with ID (231.5 s) and ID2 (60 s) queued; the fetcher has made ID's first 10 s and all of ID2.
+fn queued() -> Room {
+    let mut r = room();
+    cmd(&mut r, 1, json!({"do": "add", "link": format!("https://www.youtube.com/watch?v={ID}")})).unwrap();
+    cmd(&mut r, 1, json!({"do": "add", "link": format!("https://youtu.be/{ID2}")})).unwrap();
+    r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 5]])), (ID2, resolved(ID2, 60., &[[0, 30]]))]), now());
+    r
+}
+/// `queued`, with ID on the screen and running from 0 (its lead over).
+fn showing() -> Room {
+    let mut r = queued();
+    let first = item(&r, 0);
+    cmd(&mut r, 1, json!({"do": "show", "item": first})).unwrap();
+    let start = play(&r)["tick"].as_u64().unwrap();
+    while r.tick < start { r.step(); }
+    r
+}
+
+#[test]
+fn links_give_only_the_video_id() {
+    for link in [
+        format!("https://www.youtube.com/watch?v={ID}"),
+        format!("https://youtube.com/watch?v={ID}&t=42s"),
+        format!("http://m.youtube.com/watch?feature=share&v={ID}"),
+        format!("www.youtube.com/watch?list=PL123&v={ID}#t=3"),
+        format!("https://youtu.be/{ID}"),
+        format!("https://youtu.be/{ID}?si=AbCdEf"),
+        format!("https://www.youtube.com/shorts/{ID}"),
+        format!("https://youtube.com/shorts/{ID}?feature=share"),
+        format!("  https://www.youtube.com/watch?v={ID}\n"),
+    ] {
+        assert_eq!(youtube_id(&link).as_deref(), Some(ID), "{link}");
+    }
+    for link in [
+        "".to_string(),
+        ID.to_string(),
+        format!("https://www.youtube.com/watch?v={}", &ID[..10]),
+        format!("https://www.youtube.com/watch?v={ID}x"),
+        format!("https://www.youtube.com/watch?vv={ID}"),
+        format!("https://evilyoutube.com/watch?v={ID}"),
+        format!("https://youtube.com.evil.example/watch?v={ID}"),
+        format!("https://www.youtube.com/playlist?list={ID}"),
+        format!("https://www.youtube.com/embed/{ID}"),
+        format!("ftp://youtu.be/{ID}"),
+        format!("https://youtu.be/{ID} ; rm -rf ~"),
+        format!("https://youtu.be/$(touch x){ID}"),
+        format!("https://www.youtube.com/watch?v={}", "a".repeat(400)),
+        "javascript:alert(1)".to_string(),
+    ] {
+        assert_eq!(youtube_id(&link), None, "{link}");
+    }
+}
+
+#[test]
+fn only_the_host_runs_the_screen_and_the_queue_is_bounded() {
+    let mut r = room();
+    let link = json!({"do": "add", "link": format!("https://youtu.be/{ID}")});
+    for actor in [2, 3] {
+        assert_eq!(cmd(&mut r, actor, link.clone()).unwrap_err(), "host_required");
+    }
+    r.set_role(3, StageRole::Operator).unwrap();
+    assert_eq!(cmd(&mut r, 3, link.clone()).unwrap_err(), "host_required", "the YouTube queue is the host's");
+    cmd(&mut r, 1, link.clone()).unwrap();
+    assert_eq!(cmd(&mut r, 1, link).unwrap_err(), "already_queued");
+    assert_eq!(cmd(&mut r, 1, json!({"do": "add", "link": "https://vimeo.com/123"})).unwrap_err(), "invalid_link");
+    assert!(cmd(&mut r, 1, json!({"do": "add", "link": 5})).unwrap_err().starts_with("parse"), "only text");
+    assert!(cmd(&mut r, 1, json!({"do": "add", "link": "x", "shell": "y"})).unwrap_err().starts_with("parse"), "no other fields");
+    for n in 1..20 {
+        cmd(&mut r, 1, json!({"do": "add", "link": format!("https://youtu.be/{}{n:02}", &ID[..9])})).unwrap();
+    }
+    assert_eq!(queue(&r).as_array().unwrap().len(), 20);
+    assert_eq!(cmd(&mut r, 1, json!({"do": "add", "link": format!("https://youtu.be/{}zz", &ID[..9])})).unwrap_err(), "queue_full");
+    assert_eq!(cmd(&mut r, 1, json!({"do": "volume", "percent": 101})).unwrap_err(), "invalid_volume");
+    cmd(&mut r, 1, json!({"do": "volume", "percent": 35})).unwrap();
+    assert_eq!(r.snapshot()["screen"]["volume"], 35);
+    assert_eq!(cmd(&mut r, 1, json!({"do": "pause"})).unwrap_err(), "no_video");
+    assert_eq!(cmd(&mut r, 1, json!({"do": "show", "item": 999})).unwrap_err(), "unknown_item");
+    // Nothing but the id goes to the fetcher.
+    let wanted = r.screen_wanted();
+    assert_eq!(wanted.len(), 20);
+    assert!(wanted.iter().all(|w| w.id.len() == 11 && !w.screen && w.from.is_none()));
+}
+
+#[test]
+fn a_shown_video_waits_for_its_first_segments_then_starts_for_everybody_after_a_lead() {
+    let mut r = room();
+    cmd(&mut r, 1, json!({"do": "add", "link": format!("https://youtu.be/{ID}")})).unwrap();
+    let first = item(&r, 0);
+    assert_eq!(queue(&r)[0]["state"], "preparing");
+    // Shown at once, before the fetcher knows anything of it: the screen is the video's, held at 0.
+    cmd(&mut r, 1, json!({"do": "show", "item": first})).unwrap();
+    assert_eq!(play(&r)["waiting"], true);
+    assert_eq!(r.screen_wanted()[0].from, Some(0));
+    assert!(r.screen_wanted()[0].screen);
+    steps(&mut r, 90);
+    assert_eq!(position(&r), 0.);
+    // Facts known and 4 s made: not enough ahead yet.
+    r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 2]]))]), now());
+    steps(&mut r, 5);
+    assert_eq!(play(&r)["waiting"], true);
+    assert_eq!(queue(&r)[0]["made"], 1);
+    // 6 s made: it starts 1.5 s from now, at 0, for everybody alike.
+    r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 3]]))]), now());
+    let p = play(&r);
+    assert_eq!(p["waiting"], false);
+    assert_eq!(p["at"], 0.);
+    assert_eq!(p["tick"].as_u64().unwrap(), r.tick + 45);
+    assert_eq!(p["base"], "https://repo.redos7.uk/screen/");
+    assert_eq!(p["key"], format!("{ID}-v1"));
+    assert_eq!(p["have"], json!([[0, 3]]));
+    assert_eq!(p["owner"], "host");
+    steps(&mut r, 45);
+    assert_eq!(position(&r), 0.);
+    steps(&mut r, 30);
+    assert!((position(&r) - 1.).abs() < 1e-9);
+    // A video that is too short for six seconds ahead starts once it is all there.
+    let mut r = room();
+    cmd(&mut r, 1, json!({"do": "add", "link": format!("https://youtu.be/{ID}")})).unwrap();
+    let first = item(&r, 0);
+    cmd(&mut r, 1, json!({"do": "show", "item": first})).unwrap();
+    r.screen_status(&status(&[(ID, resolved(ID, 3.5, &[[0, 2]]))]), now());
+    assert_eq!(play(&r)["waiting"], false);
+}
+
+#[test]
+fn everybody_holds_when_the_playhead_reaches_what_is_not_made_and_goes_on_together() {
+    let mut r = showing();
+    // 10 s made: it runs to 9.75 s and holds there.
+    steps(&mut r, 30 * 9);
+    assert_eq!(play(&r)["waiting"], false);
+    steps(&mut r, 30);
+    let p = play(&r);
+    assert_eq!(p["waiting"], true, "held before the end of what is made");
+    let held = position(&r);
+    assert!((9.7..=10.).contains(&held), "{held}");
+    steps(&mut r, 60);
+    assert_eq!(position(&r), held);
+    // The fetcher catches up: on from the same place after a short lead.
+    r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 9]]))]), now());
+    let p = play(&r);
+    assert_eq!(p["waiting"], false);
+    assert_eq!(p["tick"].as_u64().unwrap(), r.tick + 15);
+    steps(&mut r, 15 + 30);
+    assert!((position(&r) - held - 1.).abs() < 1e-9);
+    // Everything made: it plays to its end without holding.
+    r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 116]]))]), now());
+    steps(&mut r, 30 * 200);
+    assert_eq!(play(&r)["waiting"], false);
+}
+
+#[test]
+fn one_playhead_for_everybody_pause_seek_next_stop() {
+    let mut r = showing();
+    r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 20], [60, 70]])), (ID2, resolved(ID2, 60., &[[0, 30]]))]), now());
+    steps(&mut r, 90);
+    assert!((position(&r) - 3.).abs() < 1e-9);
+    cmd(&mut r, 1, json!({"do": "pause"})).unwrap();
+    steps(&mut r, 600);
+    assert!((position(&r) - 3.).abs() < 1e-9, "a pause of any length holds the place");
+    assert_eq!(play(&r)["playing"], false);
+    cmd(&mut r, 1, json!({"do": "resume"})).unwrap();
+    assert_eq!(play(&r)["waiting"], false, "made ahead: no hold");
+    steps(&mut r, 15 + 30);
+    assert!((position(&r) - 4.).abs() < 1e-9);
+    cmd(&mut r, 1, json!({"do": "seek", "seconds": 10})).unwrap();
+    assert!((position(&r) - 14.).abs() < 1e-9);
+    steps(&mut r, 15);
+    cmd(&mut r, 1, json!({"do": "seek", "seconds": -100})).unwrap();
+    assert_eq!(position(&r), 0.);
+    assert_eq!(cmd(&mut r, 1, json!({"do": "seek", "seconds": 601})).unwrap_err(), "invalid_seek");
+    // Beyond what is made: everybody holds there, and the fetcher is told where it is wanted from.
+    cmd(&mut r, 1, json!({"do": "seek", "seconds": 50})).unwrap();
+    assert_eq!(play(&r)["waiting"], true);
+    assert!((position(&r) - 50.).abs() < 1e-9);
+    assert_eq!(r.screen_wanted().iter().find(|w| w.id == ID).unwrap().from, Some(25));
+    r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 20], [25, 29], [60, 70]]))]), now());
+    assert_eq!(play(&r)["waiting"], false);
+    // Into an island the fetcher made earlier.
+    cmd(&mut r, 1, json!({"do": "seek", "seconds": 72})).unwrap();
+    assert_eq!(play(&r)["waiting"], false);
+    assert!((position(&r) - 122.).abs() < 1e-9);
+    // Not past the end.
+    cmd(&mut r, 1, json!({"do": "seek", "seconds": 600})).unwrap();
+    assert!((position(&r) - 230.5).abs() < 1e-9);
+    cmd(&mut r, 1, json!({"do": "next"})).unwrap();
+    assert_eq!(play(&r)["item"], item(&r, 1));
+    assert_eq!(cmd(&mut r, 1, json!({"do": "next"})).unwrap_err(), "no_next_video");
+    cmd(&mut r, 1, json!({"do": "stop"})).unwrap();
+    assert_eq!(play(&r), Value::Null);
+    assert_eq!(queue(&r).as_array().unwrap().len(), 2, "stop leaves the queue alone");
+    by(&mut r, "show", 1).unwrap();
+    by(&mut r, "remove", 1).unwrap();
+    assert_eq!(play(&r), Value::Null, "removing the video on the screen takes it off");
+}
+
+#[test]
+fn a_video_that_ends_gives_way_to_the_next_playable_one_or_frees_the_screen() {
+    let mut r = queued();
+    cmd(&mut r, 1, json!({"do": "add", "link": format!("https://youtu.be/{}", "AAAAAAAAAAA")})).unwrap();
+    let mut gone = FetchVideo { state: "error".into(), error: "private".into(), ..Default::default() };
+    r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 116]])), (ID2, resolved(ID2, 60., &[[0, 30]])), ("AAAAAAAAAAA", gone.clone())]), now());
+    assert_eq!(queue(&r)[2]["state"], "error");
+    assert_eq!(queue(&r)[2]["error"], "private");
+    assert_eq!(by(&mut r, "show", 2).unwrap_err(), "video_error");
+    by(&mut r, "show", 1).unwrap();
+    steps(&mut r, 45 + 30 * 60);
+    assert_eq!(play(&r), Value::Null, "the last playable one ends: the screen is free");
+    by(&mut r, "show", 0).unwrap();
+    steps(&mut r, 45 + 30 * 232);
+    assert_eq!(play(&r)["item"], item(&r, 1), "the next one follows");
+    // An unknown reason reads "failed".
+    gone.error = "rm -rf".into();
+    r.screen_status(&status(&[("AAAAAAAAAAA", gone)]), now());
+    assert_eq!(queue(&r)[2]["error"], "failed");
+}
+
+#[test]
+fn the_screen_holds_one_thing_and_who_put_it_there_takes_it_off() {
+    let mut r = queued();
+    r.set_role(3, StageRole::Operator).unwrap();
+    // The operator's camera is on: the host's video waits its turn.
+    r.action(3, Action::RoleBroadcast).unwrap();
+    assert_eq!(by(&mut r, "show", 0).unwrap_err(), "screen_operator");
+    assert_eq!(cmd(&mut r, 1, json!({"do": "next"})).unwrap_err(), "screen_operator");
+    assert_eq!(r.snapshot()["stage_roles"]["broadcast"], 3);
+    r.action(3, Action::RoleBroadcast).unwrap();
+    by(&mut r, "show", 0).unwrap();
+    // The video is on: the operator's R is refused, paused or not; only the host takes it off.
+    assert_eq!(r.action(3, Action::RoleBroadcast).unwrap_err(), "screen_video");
+    cmd(&mut r, 1, json!({"do": "pause"})).unwrap();
+    assert_eq!(r.action(3, Action::RoleBroadcast).unwrap_err(), "screen_video");
+    assert_eq!(cmd(&mut r, 3, json!({"do": "stop"})).unwrap_err(), "host_required");
+    cmd(&mut r, 1, json!({"do": "stop"})).unwrap();
+    r.action(3, Action::RoleBroadcast).unwrap();
+    assert_eq!(r.snapshot()["stage_roles"]["broadcast"], 3);
+}
+
+#[test]
+fn the_host_going_does_not_stop_the_video_and_any_host_runs_it() {
+    let mut r = showing();
+    steps(&mut r, 30);
+    r.set_role(1, StageRole::Guest).unwrap();
+    assert_eq!(play(&r)["playing"], true);
+    assert_eq!(cmd(&mut r, 1, json!({"do": "pause"})).unwrap_err(), "host_required");
+    r.leave(1).unwrap();
+    steps(&mut r, 30);
+    assert!((position(&r) - 2.).abs() < 1e-9);
+    r.set_role(2, StageRole::Host).unwrap();
+    cmd(&mut r, 2, json!({"do": "pause"})).unwrap();
+    assert_eq!(play(&r)["playing"], false);
+}
+
+#[test]
+fn readiness_counts_the_players_here_for_the_video_on_the_screen() {
+    let mut r = queued();
+    let first = item(&r, 0);
+    assert_eq!(cmd(&mut r, 2, json!({"do": "ready", "item": first, "ok": true})).unwrap_err(), "not_on_screen");
+    assert_eq!(r.snapshot()["screen_ready"], Value::Null);
+    cmd(&mut r, 1, json!({"do": "show", "item": first})).unwrap();
+    let count = |r: &Room| { let s = r.snapshot()["screen_ready"].clone(); (s["ready"].as_u64().unwrap(), s["failed"].as_u64().unwrap(), s["players"].as_u64().unwrap()) };
+    assert_eq!(count(&r), (0, 0, 4));
+    for a in [1, 2, 3] { cmd(&mut r, a, json!({"do": "ready", "item": first, "ok": true})).unwrap(); }
+    cmd(&mut r, 4, json!({"do": "ready", "item": first, "ok": false})).unwrap();
+    assert_eq!(count(&r), (3, 1, 4));
+    let before = r.revision;
+    cmd(&mut r, 2, json!({"do": "ready", "item": first, "ok": true})).unwrap();
+    assert_eq!(r.revision, before, "the same word again changes nothing");
+    cmd(&mut r, 4, json!({"do": "ready", "item": first, "ok": true})).unwrap();
+    assert_eq!(count(&r), (4, 0, 4));
+    r.leave(3).unwrap();
+    assert_eq!(count(&r), (3, 0, 3));
+    // Shown again (or another one): everybody says it again.
+    cmd(&mut r, 1, json!({"do": "show", "item": first})).unwrap();
+    assert_eq!(count(&r), (0, 0, 3));
+}
+
+#[test]
+fn the_fetchers_word_is_checked() {
+    let mut r = room();
+    cmd(&mut r, 1, json!({"do": "add", "link": format!("https://youtu.be/{ID}")})).unwrap();
+    let first = item(&r, 0);
+    cmd(&mut r, 1, json!({"do": "show", "item": first})).unwrap();
+    for (label, v) in [
+        ("foreign key", FetchVideo { key: "otherVideo1-v1".into(), ..resolved(ID, 60., &[[0, 30]]) }),
+        ("path in key", FetchVideo { key: format!("{ID}-../x"), ..resolved(ID, 60., &[[0, 30]]) }),
+        ("no segment length", FetchVideo { seg: 0., ..resolved(ID, 60., &[[0, 30]]) }),
+        ("huge segments", FetchVideo { seg: 60., ..resolved(ID, 60., &[[0, 30]]) }),
+        ("no duration", resolved(ID, f64::NAN, &[[0, 30]])),
+    ] {
+        r.screen_status(&status(&[(ID, v)]), now());
+        assert_eq!(queue(&r)[0]["state"], "error", "{label}");
+        assert_eq!(play(&r)["waiting"], true, "{label}");
+    }
+    // Runs out of order, overlapping or past the end are cut down to what can be trusted.
+    r.screen_status(&status(&[(ID, resolved(ID, 60., &[[5, 3], [0, 4], [2, 9], [20, 99]]))]), now());
+    assert_eq!(play(&r)["have"], json!([[0, 4], [20, 30]]));
+    // A base that is not a plain http(s) folder is not passed on.
+    let mut s = status(&[(ID, resolved(ID, 60., &[[0, 30]]))]);
+    s.base = "javascript:alert(1)//".into();
+    r.screen_status(&s, now());
+    assert_eq!(play(&r)["base"], "");
+    s.base = "http://10.9.0.2:28090/screen/".into();
+    r.screen_status(&s, now());
+    assert_eq!(play(&r)["base"], "http://10.9.0.2:28090/screen/");
+    // A fetcher that has gone quiet is said to be missing.
+    assert_eq!(r.snapshot()["screen"]["fetcher"], true);
+    s.alive = now() - 60.;
+    r.screen_status(&s, now());
+    assert_eq!(r.snapshot()["screen"]["fetcher"], false);
+    // The video on the screen keeps its facts when a restarted fetcher has not got to it yet.
+    r.screen_status(&status(&[(ID, FetchVideo { state: "resolving".into(), ..Default::default() })]), now());
+    assert_eq!(queue(&r)[0]["state"], "ready");
+}
+
+#[test]
+fn the_world_and_the_fetcher_talk_through_two_files() {
+    let dir = std::env::temp_dir().join(format!("red-screen-link-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut engine = Engine::new(map());
+    engine.attach_screen(dir.clone()).unwrap();
+    let mut r = room();
+    cmd(&mut r, 1, json!({"do": "add", "link": format!("https://www.youtube.com/watch?v={ID}&list=x")})).unwrap();
+    engine.rooms.insert("screen".into(), r);
+    let wait = |engine: &mut Engine, test: &dyn Fn(&Engine) -> bool| {
+        for _ in 0..100 { engine.screen_sync(); if test(engine) { return true; } std::thread::sleep(std::time::Duration::from_millis(50)); }
+        false
+    };
+    let requests = dir.join("requests.json");
+    assert!(wait(&mut engine, &|_| std::fs::read_to_string(&requests).is_ok_and(|t| t.contains(ID))), "the world asks for the video");
+    let asked: Value = serde_json::from_str(&std::fs::read_to_string(&requests).unwrap()).unwrap();
+    assert_eq!(asked, json!({"schema": 2, "videos": [{"id": ID, "screen": false, "from": null}]}));
+    // A half-written or oversized status is not taken; a whole one is.
+    std::fs::write(dir.join("status.json"), b"{\"alive\": 1").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    engine.screen_sync();
+    assert_eq!(engine.rooms["screen"].snapshot()["screen"]["queue"][0]["state"], "preparing");
+    let body = json!({"schema": 2, "base": "http://127.0.0.1:28090/screen/", "alive": now(), "videos": {ID: {"state": "ready", "title": "A\u{7}title", "duration": 231.5, "key": format!("{ID}-v1"), "seg": 2.0, "have": [[0, 4]]}}});
+    std::fs::write(dir.join("status.json"), body.to_string()).unwrap();
+    assert!(wait(&mut engine, &|e| e.rooms["screen"].snapshot()["screen"]["queue"][0]["state"] == "ready"), "the world takes the fetcher's word");
+    assert_eq!(engine.rooms["screen"].snapshot()["screen"]["queue"][0]["title"], "A title");
+    // On the screen: the fetcher is told where.
+    let first = engine.rooms["screen"].snapshot()["screen"]["queue"][0]["item"].as_u64().unwrap();
+    cmd(engine.rooms.get_mut("screen").unwrap(), 1, json!({"do": "show", "item": first})).unwrap();
+    assert!(wait(&mut engine, &|_| std::fs::read_to_string(&requests).is_ok_and(|t| t.contains("\"screen\":true") && t.contains("\"from\":0"))));
+    // Removing the video tells the fetcher it is no longer needed.
+    cmd(engine.rooms.get_mut("screen").unwrap(), 1, json!({"do": "remove", "item": first})).unwrap();
+    assert!(wait(&mut engine, &|_| std::fs::read_to_string(&requests).is_ok_and(|t| !t.contains(ID))));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn screen_commands_parse_only_their_own_fields() {
+    for (text, ok) in [
+        (json!({"do": "seek", "seconds": 10}), true),
+        (json!({"do": "seek", "seconds": "10"}), false),
+        (json!({"do": "volume", "percent": 300}), false),
+        (json!({"do": "ready", "item": 1, "ok": true}), true),
+        (json!({"do": "ready", "item": -1, "ok": true}), false),
+        (json!({"do": "launch"}), false),
+    ] {
+        assert_eq!(serde_json::from_value::<ScreenCommand>(text.clone()).is_ok(), ok, "{text}");
+    }
+}
