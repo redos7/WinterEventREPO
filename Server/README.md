@@ -397,12 +397,13 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
 - **Throwing** (`props.rs`, action `prop_throw {strength}`): only while holding, one every `throw_cooldown`
   (0.5 s), the strength clamped to 0..1, a fresh aim needed. The pace is
   `14 m/s * (0.3 kg / mass)^0.75 * (0.25 + 0.75 * strength)` the way the thrower looks, on top of the
-  thrower's own pace (at most 5 m/s), and it replaces the hold's velocity, so waving a thing about does not
-  throw it faster: at full strength a snowball goes at 14 m/s, a 1 kg parcel 5.7, a 2 kg crate 3.4, a 5 kg
+  thrower's own pace (at most 5 m/s, and at most what a full-strength throw gives that mass:
+  `throw_velocity`), and it replaces the hold's velocity, so waving a thing about does not throw it faster: at full strength a snowball goes at 14 m/s, a 1 kg parcel 5.7, a 2 kg crate 3.4, a 5 kg
   trunk 1.7. No `prop_release` follows a throw. `throw` is in `implemented`; a client that does not find it
   there keeps the 2.17 use key.
 - **A thrown cup** (`drinks.rs`) splashes where it comes down (the first jolt of its pace beyond falling),
-  over whoever stands within 1.1 m; caught again in the air it keeps its drink.
+  over whoever stands within 1.1 m; caught again in the air it keeps its drink, and so does one the server
+  sets down itself while it flies (bought again, put back by the host or as litter).
 - **Snowballs on snow** (`snow.rs`): snow is soft ground. A small snowball coming down on it bursts only
   above 9 m/s when it loses a quarter of its pace in a tick (on anything hard, as before, above 5.5 m/s
   when it stops dead): a toss lies whole, a hard throw bursts even skimming along.
