@@ -256,8 +256,8 @@ namespace StarlightCabaret
                     {
                         if(guest)Object.Destroy(guest.gameObject);
                         guests.Remove(actor);
-                        if(!PlayerAvatar.instance||!PlayerAvatar.instance.playerAvatarVisuals)continue;
-                        guest=NativeGuestView.Create(PlayerAvatar.instance.playerAvatarVisuals.gameObject);guests[actor]=guest;
+                        var template=NativeGuestView.Template();if(!template)continue;
+                        guest=NativeGuestView.Create(template);guests[actor]=guest;
                     }
                     bool fallen=(bool?)player["tumbling"]==true;
                     guest.Set(fallen?pos+Vector3.down*.30f:pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null,fallen,player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true);guest.Hold(player["grab"]!=null&&player["grab"].Type!=JTokenType.Null);
@@ -556,10 +556,38 @@ namespace StarlightCabaret
         internal void Expression(JArray weights){expression?.Set(weights);}
         internal bool Valid=>this&&rig;
         internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
+        // What a guest is drawn from: the game's own avatar as it ships (Resources "PlayerAvatar"), not this player's own
+        // avatar as it is now. The own one carries whatever has been done to it here: the stock game draws it for
+        // shadows only on a layer of its own, cosmetics scale parts of it to nothing, other mods hide its meshes; a
+        // guest copied from it at the wrong moment could be drawn as nothing at all. The own avatar is the fallback.
+        static GameObject template;static bool templateTried;
+        internal static GameObject Template()
+        {
+            if(template)return template;
+            if(!templateTried)
+            {
+                templateTried=true;
+                try
+                {
+                    var prefab=Resources.Load<GameObject>("PlayerAvatar");var visuals=prefab?prefab.GetComponentInChildren<PlayerAvatarVisuals>(true):null;
+                    if(visuals){template=visuals.gameObject;Debug.Log("[Native Cabaret] guests are drawn from the game's own avatar «"+prefab.name+"/"+visuals.name+"»: "+visuals.GetComponentsInChildren<Renderer>(true).Length+" renderers");}
+                    else Debug.LogWarning("[Native Cabaret] the game's own avatar was not found ("+(prefab?"no visuals in it":"no Resources PlayerAvatar")+"); guests are drawn from the player's own");
+                }
+                catch(Exception e){Debug.LogWarning("[Native Cabaret] the game's own avatar could not be read: "+e.Message);}
+                if(template)return template;
+            }
+            return PlayerAvatar.instance&&PlayerAvatar.instance.playerAvatarVisuals?PlayerAvatar.instance.playerAvatarVisuals.gameObject:null;
+        }
         internal static NativeGuestView Create(GameObject template)
         {
             var root=new GameObject("Native guest view");root.SetActive(false);
             var visual=Object.Instantiate(template,root.transform,false);
+            // The copy stands on the guest's own spot. Whatever place the original had under its parent came along with it:
+            // the stock avatar's picture is put in the world by its own script every frame (just after a level loads it is
+            // still at the world's middle, metres from the player it belongs to), and the game's own prefab keeps the place
+            // it was made at. Every guest drawn from such a copy stood that far off its spot for as long as it was drawn.
+            var off=visual.transform.localPosition;visual.transform.localPosition=Vector3.zero;visual.transform.localRotation=Quaternion.identity;
+            if(off.sqrMagnitude>.04f&&reported++<5)Debug.Log("[Native Cabaret] a guest's picture would have stood "+off.magnitude.ToString("F2")+" m off its spot");
             var talk=visual.GetComponent<PlayerAvatarTalkAnimation>();var mouth=talk&&talk.objectToRotate?talk.objectToRotate.transform:null;float angle=talk?talk.rotationMaxAngle:45;
             var face=NativeGuestExpression.Capture(visual.GetComponent<PlayerExpression>());
             // The stock avatar's arms are posed by two of its scripts, which go with the rest below. Left as the copy
@@ -578,8 +606,11 @@ namespace StarlightCabaret
             if(leftArm)leftArm.localEulerAngles=leftRest;if(rightParent)rightParent.localRotation=Quaternion.identity;
             if(rightArm){rightArm.localEulerAngles=rightRest;view.rightArm=rightArm;view.armRest=Quaternion.Euler(rightRest);view.armHold=Quaternion.Euler(rightHold);}
             view.ArmsAtRest=leftArm&&rightArm;
-            visual.SetActive(true);root.SetActive(true);return view;
+            visual.SetActive(true);root.SetActive(true);
+            var shown=visual.GetComponentsInChildren<Renderer>(false);if(shown.Length<5&&reported++<5)Debug.LogWarning("[Native Cabaret] a guest drawn from «"+template.name+"» shows only "+shown.Length+" renderers");
+            return view;
         }
+        static int reported;
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
         Transform rightArm;Quaternion armRest,armHold;float holding;bool holds;
         internal bool ArmsAtRest{get;private set;}
