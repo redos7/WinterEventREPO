@@ -131,7 +131,7 @@ namespace StarlightCabaret
             button.PlayChime();
             checkingButton = button;
             checkingButton.SetChecking(true);
-            generation++;choosing=false;rooms.Clear();requested=true;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
+            generation++;choosing=false;rooms.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
             mapHash=GetNativeMapHash();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
@@ -261,7 +261,8 @@ namespace StarlightCabaret
                         guest=NativeGuestView.Create(template);guests[actor]=guest;
                     }
                     bool fallen=(bool?)player["tumbling"]==true;
-                    guest.Set(fallen?pos+Vector3.down*.30f:pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null,fallen,player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true);guest.Hold(player["grab"]!=null&&player["grab"].Type!=JTokenType.Null);
+                    if(fallen)guest.Turned(player["spin"] as JArray,player["whirl"] as JArray,state["tumble_hits"]!=null);
+                    guest.Set(fallen?pos:pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null,fallen,player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true);guest.Hold(player["grab"]!=null&&player["grab"].Type!=JTokenType.Null);
                     guest.Costume((int?)player["costume"]??0);guest.Colours((string)player["colors"]);
                     guest.Expression(player["expressions"] as JArray);
                     guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
@@ -270,10 +271,38 @@ namespace StarlightCabaret
                 }
                 catch(Exception e){if(viewFailures.Add(actor))Debug.LogWarning("[Native Cabaret] player "+actor+" could not be drawn: "+e);}
             }
+            Impacts();
             if(Time.unscaledTime>=nextViewNote){nextViewNote=Time.unscaledTime+30;Debug.Log("[Native Cabaret] view: "+others+" others in the room, "+drawn+" drawn, quiet spells "+quietSpells+", last word "+((Time.unscaledTime-received)*1000).ToString("F0")+" ms ago"+(PlayerAvatar.instance&&PlayerAvatar.instance.playerAvatarVisuals?"":", no local avatar to copy"));}
             foreach(int id in guests.Keys.Where(id=>!live.Contains(id)).ToArray()){if(guests[id])Object.Destroy(guests[id].gameObject);guests.Remove(id);}
         }
         readonly HashSet<int> viewFailures=new HashSet<int>();
+        // A tumbling body that ran into somebody and knocked them down (the server's tumble_hits): the stock impact,
+        // played once each where it happened (PlayerTumble.TumbleImpactRPC): its particles and its sound, the camera
+        // knocked and shaken by how near it is, and both of them still for 0.15 s.
+        uint hitsSeen;bool hitsKnown;int impactsShown;
+        void Impacts()
+        {
+            if(!(state?["tumble_hits"] is JArray hits))return;
+            uint newest=hitsSeen;
+            foreach(var hit in hits)
+            {
+                uint serial=(uint?)hit["serial"]??0;if(serial>newest)newest=serial;
+                // (Not those that were over before this player came in.)
+                if(!hitsKnown||serial<=hitsSeen||!(hit["at"] is JArray a)||a.Count!=3)continue;
+                int by=(int?)hit["by"]??0,who=(int?)hit["hit"]??0;
+                try
+                {
+                    var at=V(a);impactsShown++;
+                    var own=PlayerAvatar.instance?Tumble(PlayerAvatar.instance):null;
+                    if(own&&own.impactParticle){var puff=Object.Instantiate(own.impactParticle.gameObject,at,Quaternion.identity);puff.SetActive(true);foreach(var ps in puff.GetComponentsInChildren<ParticleSystem>(true))ps.Play(true);Object.Destroy(puff,4);}
+                    if(own&&own.impactSound!=null)own.impactSound.Play(at);
+                    if(GameDirector.instance){GameDirector.instance.CameraImpact.ShakeDistance(5,5,15,at,.1f);GameDirector.instance.CameraShake.ShakeDistance(3,5,15,at,.5f);}
+                    foreach(int one in new[]{by,who}){if(one==client.LocalPlayer.ActorNumber){if(PlayerAvatar.instance&&PlayerAvatar.instance.playerHealth)PlayerAvatar.instance.playerHealth.HurtFreezeOverride(.15f);}else if(guests.TryGetValue(one,out var g)&&g)g.Freeze(.15f);}
+                }
+                catch(Exception e){Debug.LogWarning("[Native Cabaret] tumble impact: "+e.GetType().Name+" "+e.Message);}
+            }
+            hitsSeen=newest;hitsKnown=true;
+        }
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         internal static Transform FindGuest(int actor)=>Active&&Instance.guests.TryGetValue(actor,out var guest)&&guest&&guest.Valid?guest.transform:null;
         internal static void ResetRolePrediction(){Instance?.prediction.Reset();}
@@ -682,37 +711,100 @@ namespace StarlightCabaret
         internal bool ArmsAtRest{get;private set;}
         internal void Hold(bool something){holds=something;}
         internal void Costume(int selected){selected=ChristmasWardrobe.GuestPreset(selected);if(selected==preset&&(selected==0||outfit.Length>0||Time.unscaledTime<outfitRetry))return;outfitRetry=Time.unscaledTime+1;foreach(var part in outfit)if(part){part.SetActive(false);Object.Destroy(part);}outfit=Array.Empty<GameObject>();preset=selected;if(selected>0)outfit=CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected,rig)??Array.Empty<GameObject>();}
-        bool wasFallen,wasAir,wasSliding;float roll;Vector3 rollAxis=Vector3.right;
-        internal void Set(Vector3 pos,float yaw,Vector3 velocity,string name,bool seated,bool fallen=false,bool carried=false)
+        bool wasFallen,wasAir,wasSliding,animSprinting,animTumbling,fallen,serverTurn,predicted,turnsSent;float roll,turnedAt=-1,fallenAt,followLerp,stillUntil;Vector3 rollAxis=Vector3.right,whirl,middle,middleShown;
+        Quaternion turned=Quaternion.identity,turn=Quaternion.identity,body=Quaternion.identity;
+        // A player who is down is drawn as the stock game draws one (PlayerAvatarVisuals while PlayerTumble is down): the
+        // picture stands at the tumbling body's follow point and is turned with the body. A server that says how the body
+        // is turned (spin) and how fast it turns (whirl, five times a second) has it turned as it is there, carried on
+        // between the two by the turning; the picture used to be turned about its feet and rolled through the floor.
+        // The follow point is read off the stock tumble of the player's own avatar (the game's "Player Tumble", a prefab of
+        // its own: the Resources avatar has none); 0.45 m below the middle of the body, unturned, as the game ships it.
+        static Vector3 followAt=new Vector3(0,-.45f,0);static Quaternion followTurn=Quaternion.identity;static bool followRead;
+        static Vector3 FollowAt{get{Follow();return followAt;}}static Quaternion FollowTurn{get{Follow();return followTurn;}}
+        static void Follow()
         {
-            gameObject.name="Native guest • "+name;target=pos;rotation=Quaternion.Euler(0,yaw,0);
+            if(followRead||!PlayerAvatar.instance)return;followRead=true;
+            try{var tumble=AccessTools.Field(typeof(PlayerAvatar),"tumble").GetValue(PlayerAvatar.instance) as PlayerTumble;if(tumble&&tumble.followPosition){var body=tumble.transform;followAt=Quaternion.Inverse(body.rotation)*(tumble.followPosition.position-body.position);followTurn=Quaternion.Inverse(body.rotation)*tumble.followPosition.rotation;Debug.Log("[Native Cabaret] a guest who is down is drawn at the stock tumble's follow point "+followAt.ToString("F3")+", turned "+followTurn.eulerAngles.ToString("F1"));}}
+            catch(Exception e){Debug.LogWarning("[Native Cabaret] the stock tumble's follow point could not be read: "+e.Message);}
+        }
+        internal void Turned(JArray spin,JArray turning,bool sent)
+        {
+            // (From a server that sends them they come with the state, up to a fifth of a second after the fall itself.)
+            turnsSent=sent;
+            if(spin==null||spin.Count!=4||turning==null||turning.Count!=3){if(!sent)serverTurn=false;return;}
+            var q=new Quaternion((float)spin[0],(float)spin[1],(float)spin[2],(float)spin[3]);var w=new Vector3((float)turning[0],(float)turning[1],(float)turning[2]);
+            float n=Mathf.Sqrt(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w);if(!(n>.5f&&n<2f)||float.IsNaN(w.x+w.y+w.z)||float.IsInfinity(w.x+w.y+w.z)){serverTurn=false;return;}
+            q=new Quaternion(q.x/n,q.y/n,q.z/n,q.w/n);
+            // A new word from the server (the same one stays in the state until the next).
+            if(!serverTurn||predicted||turnedAt<0||Quaternion.Dot(q,turned)<.999999f||w!=whirl){turned=q;whirl=w;turnedAt=Time.unscaledTime;}
+            serverTurn=true;predicted=false;
+        }
+        // The stock impact holds both players' pictures still for a moment (their animators stop: hurtFreeze).
+        internal void Freeze(float time){stillUntil=Time.unscaledTime+time;}
+        internal void Set(Vector3 pos,float yaw,Vector3 velocity,string name,bool seated,bool down=false,bool carried=false)
+        {
+            gameObject.name="Native guest • "+name;fallen=down;target=pos;rotation=Quaternion.Euler(0,yaw,0);
             // A guest just come in, or put somewhere else by the server (a quest room, the hall, the train), is there at
             // once. Eased there (LateUpdate) it flew in from the world's middle, where its picture is made, or streaked
             // across the estate from where it was: a fifth of a second, seen by everybody at every arrival.
-            if(!placed||(transform.position-pos).sqrMagnitude>9f){transform.position=pos;transform.rotation=rotation;placed=true;}
-            // The stock avatar's own animator: a guest runs, slides, jumps, falls and tumbles as a player of the stock game is seen to.
+            if(!placed||(transform.position-pos).sqrMagnitude>9f){transform.position=pos;transform.rotation=rotation;placed=true;middleShown=pos;}
             float pace=new Vector2(velocity.x,velocity.z).magnitude;bool air=!carried&&!seated&&!fallen&&Mathf.Abs(velocity.y)>1.2f,sliding=seated&&!carried&&pace>2.6f;
+            if(fallen)
+            {
+                if(!wasFallen)
+                {
+                    roll=0;rollAxis=Vector3.right;fallenAt=Time.unscaledTime;followLerp=0;body=rotation;middleShown=pos;
+                    // Until the server's word comes: the body goes down as the server throws it, upright and facing the way
+                    // the player looked, turning over the way it goes at twice its pace.
+                    if(turnsSent&&!serverTurn){turned=rotation;whirl=Vector3.Cross(Vector3.up,new Vector3(velocity.x,0,velocity.z))*2;turnedAt=Time.unscaledTime;serverTurn=predicted=true;}
+                }
+                middle=pos;
+                if(serverTurn){float age=Mathf.Clamp(Time.unscaledTime-turnedAt,0,.35f),w=whirl.magnitude;turn=w>1e-4f?Quaternion.AngleAxis(w*age*Mathf.Rad2Deg,whirl/w)*turned:turned;}
+                else
+                {
+                    // A server that does not say how the body is turned: it goes over the way it travels, and lies down.
+                    if(pace>.3f)rollAxis=Vector3.Cross(Vector3.up,new Vector3(velocity.x,0,velocity.z).normalized);
+                    roll=pace>.3f?roll+pace/.25f*Mathf.Rad2Deg*Time.unscaledDeltaTime:Mathf.MoveTowardsAngle(roll,Mathf.Round((roll-90)/360f)*360f+90,360*Time.unscaledDeltaTime);
+                    turn=Quaternion.AngleAxis(roll,rollAxis)*rotation;
+                }
+                target=pos+turn*FollowAt;rotation=turn*FollowTurn;
+            }
+            // The stock avatar's own animator, set as PlayerAvatarVisuals sets it: a guest runs, slides, jumps, falls and
+            // tumbles as a player of the stock game is seen to. Down, the tumble starts once the run is over, and its
+            // moving loop plays while the body moves or turns faster than one, at half that speed (from a half to 1.25).
+            float spinning=fallen?(serverTurn?whirl.magnitude:pace/.25f):0;bool moving=fallen&&(velocity.magnitude>1f||spinning>1f);
+            bool impulse=fallen&&!animSprinting&&!animTumbling;if(impulse)animTumbling=true;if(!fallen)animTumbling=false;
+            bool sprinting=pace>3.2f&&!seated&&!fallen&&!carried&&!animTumbling;
+            float speed=Time.unscaledTime<stillUntil?0:moving?Mathf.Clamp(Mathf.Max(velocity.magnitude,spinning)*.5f,.5f,1.25f):1;
             foreach(var a in animators)
             {
                 if(!a)continue;
-                a.SetBool("Moving",pace>.15f&&!fallen);a.SetBool("Crouching",seated||fallen);a.SetBool("Crawling",fallen);a.SetBool("Sprinting",pace>3.2f&&!seated&&!fallen&&!carried);
+                a.SetBool("Moving",pace>.15f&&!fallen);a.SetBool("Crouching",seated||fallen);a.SetBool("Crawling",fallen);a.SetBool("Sprinting",sprinting);
                 a.SetBool("Sliding",sliding);if(sliding&&!wasSliding)a.SetTrigger("SlidingImpulse");
                 a.SetBool("Jumping",air);a.SetBool("Falling",air&&velocity.y<-1.2f);if(air&&!wasAir&&velocity.y>0)a.SetTrigger("JumpingImpulse");
-                a.SetBool("Tumbling",fallen);a.SetBool("TumblingMove",fallen&&velocity.magnitude>1f);if(fallen&&!wasFallen)a.SetTrigger("TumblingImpulse");
+                a.SetBool("Tumbling",fallen);a.SetBool("TumblingMove",moving);if(impulse)a.SetTrigger("TumblingImpulse");
+                a.speed=speed;
             }
-            wasAir=air;wasSliding=sliding;
+            wasAir=air;wasSliding=sliding;animSprinting=sprinting;wasFallen=fallen;if(!fallen)serverTurn=predicted=false;
+            if(Vector3.Distance(transform.position,target)>2){transform.SetPositionAndRotation(target,rotation);middleShown=middle;body=turn;}
+        }
+        void LateUpdate()
+        {
+            if(rightArm){holding=Mathf.MoveTowards(holding,holds?1:0,Time.unscaledDeltaTime*4f);rightArm.localRotation=Quaternion.Slerp(armRest,armHold,Mathf.SmoothStep(0,1,holding));}
+            expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);
+            float dt=Time.unscaledDeltaTime;
             if(fallen)
             {
-                // Where the body is turned is not sent to everybody; it goes over the way it travels, and lies down.
-                if(!wasFallen){roll=0;rollAxis=Vector3.right;}
-                if(pace>.3f)rollAxis=Vector3.Cross(Vector3.up,new Vector3(velocity.x,0,velocity.z).normalized);
-                roll=pace>.3f?roll+pace/.25f*Mathf.Rad2Deg*Time.unscaledDeltaTime:Mathf.MoveTowardsAngle(roll,Mathf.Round((roll-90)/360f)*360f+90,360*Time.unscaledDeltaTime);
-                rotation=Quaternion.AngleAxis(roll,rollAxis)*rotation;
+                // The body as the server has it, eased over the network's steps; the picture at its follow point, and turned
+                // after it as the stock picture is: not at all for the first tenth of a second, then at up to fifty a second,
+                // reached in half a second (visualTumbleFollowLerp).
+                middleShown=Vector3.Lerp(middleShown,middle,1-Mathf.Exp(-25*dt));body=Quaternion.Slerp(body,turn,1-Mathf.Exp(-25*dt));
+                if(Time.unscaledTime-fallenAt>.1f){float rate=Mathf.Lerp(0,50,followLerp);followLerp=Mathf.Clamp01(followLerp+2*dt);transform.rotation=Quaternion.Lerp(transform.rotation,body*FollowTurn,Mathf.Clamp01(rate*dt));}
+                transform.position=middleShown+body*FollowAt;
+                return;
             }
-            wasFallen=fallen;
-            if(Vector3.Distance(transform.position,target)>2)transform.SetPositionAndRotation(target,rotation);
+            transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*dt));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*dt));
         }
-        void LateUpdate(){if(rightArm){holding=Mathf.MoveTowards(holding,holds?1:0,Time.unscaledDeltaTime*4f);rightArm.localRotation=Quaternion.Slerp(armRest,armHold,Mathf.SmoothStep(0,1,holding));}expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*Time.unscaledDeltaTime));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*Time.unscaledDeltaTime));}
     }
     [HarmonyPatch]
     internal static class NativeGameHooks
