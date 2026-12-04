@@ -91,8 +91,9 @@ namespace StarlightCabaret
             bool show=NativeCabaretClient.Viewing&&!DjDesk.Shown&&!(MenuManager.instance&&Page(MenuManager.instance));
             if(root.activeSelf!=show)root.SetActive(show);keys.enabled=show;if(!show){Says="";return;}
             var m=DjMixer.Live;bool desk=DjDeck.KeysActive,playing=m!=null&&m.Playing;int live=DjDeck.Live;var deck=m!=null?m[live]:null;var side=DjDeck.Sides[live];var voice=NativeCabaretVoice.Current;
-            Set(keys,desk?"Диджей за пультом · [E] пульт · [Пробел] пуск/пауза · [N] далее · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей · [E] у пульта: пульт · [F] за пульт");
-            Set(head,desk?"Диджей за пультом":"Диджей");
+            // The keys' line names the role once; the head says where the DJ is (no line says the same twice).
+            Set(keys,desk?"Диджей: [E] пульт · [Пробел] пуск/пауза · [N] далее · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей: [E] у пульта: пульт · [F] за пульт");
+            Set(head,desk?"За пультом":"Не за пультом");
             string titleSays=playing?DjDeck.Name(live)+" · "+DjDeck.OnAir:desk?(deck!=null&&deck.Clip&&side.Track!=null?DjDeck.Name(live)+" · "+side.Track.Title+" · пауза":"Ничего не играет — [E] пульт"):"Музыка остановлена — подойдите к пульту";
             Set(title,titleSays,46);title.color=playing?White:Amber;
             bool clock=deck!=null&&deck.Clip&&deck.Length>0&&(playing||desk);float at=clock?(float)deck.Seconds:0;
