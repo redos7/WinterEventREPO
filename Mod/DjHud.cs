@@ -37,7 +37,7 @@ namespace StarlightCabaret
         internal DjHud(TextMeshProUGUI help)
         {
             current=this;keys=help;keysFont=help.font;keysMaterial=help.fontSharedMaterial;keysSize=help.fontSize;keysColour=help.color;keysAlign=help.alignment;var k=help.rectTransform;keysMin=k.anchorMin;keysMax=k.anchorMax;keysPivot=k.pivot;keysAt=k.anchoredPosition;keysSizeDelta=k.sizeDelta;
-            var prompt=ItemInfoUI.instance?ItemInfoUI.instance.GetComponent<TextMeshProUGUI>():null;font=Alphabet(prompt?prompt.font:help.font,prompt?prompt.fontSharedMaterial:null,out material);
+            var prompt=ItemInfoUI.instance?ItemInfoUI.instance.GetComponent<TextMeshProUGUI>():null;font=Alphabet(prompt?prompt.font:help.font);material=prompt?prompt.fontSharedMaterial:null;
             // As large as the game's prompt: its size on its own canvas (a world-space canvas that its camera lays over the
             // whole screen) in this canvas's units, which are a 720-line screen's pixels.
             float promptSize=prompt?(prompt.enableAutoSizing?Mathf.Max(prompt.fontSize,prompt.fontSizeMax):prompt.fontSize):0;var promptCanvas=prompt?prompt.GetComponentsInParent<Canvas>(true).LastOrDefault():null;
@@ -65,32 +65,25 @@ namespace StarlightCabaret
             root.SetActive(false);
         }
 
-        /// The prompt's face for the HUD, with every Cyrillic letter: its own instance of the same face (made from the
-        /// face's font file, with its own atlas and the prompt's material settings), falling back to a face the game ships
-        /// with the whole alphabet (found by its character table) for the letters the face itself has not got. The
-        /// prompt's own face is not touched. (A copy of the asset would share the prompt's atlas and could not add glyphs.)
-        static TMP_FontAsset Alphabet(TMP_FontAsset face,Material look,out Material hudLook)
+        /// The prompt's face itself (its glyphs are in its atlas; it cannot load its font file in the game to make more,
+        /// so neither a copy nor a new instance of it can draw them), with every Cyrillic letter: the letters it lacks are
+        /// drawn by TMP's own fallback chain (the face's list, then TMP's global fallbacks and default face) when that has
+        /// them; if not, a face the game ships with the whole alphabet (found by its character table) joins the face's
+        /// fallbacks, which draws only letters that would otherwise not draw at all.
+        static TMP_FontAsset Alphabet(TMP_FontAsset face)
         {
-            hudLook=look;if(!face)return face;
-            // What the face cannot draw at all (it may add glyphs from its file as they are asked for).
-            var lacking=Cyrillic.Where(c=>!face.HasCharacter(c,false,true)).ToArray();
+            if(!face)return face;
+            var lacking=Cyrillic.Where(c=>!face.HasCharacter(c,false,false)).ToArray();
             if(lacking.Length==0){Fonts="the prompt's face "+face.name+" has the whole alphabet";return face;}
+            var chain=new List<TMP_FontAsset>();if(face.fallbackFontAssetTable!=null)chain.AddRange(face.fallbackFontAssetTable);
+            try{if(TMP_Settings.fallbackFontAssets!=null)chain.AddRange(TMP_Settings.fallbackFontAssets);if(TMP_Settings.defaultFontAsset)chain.Add(TMP_Settings.defaultFontAsset);}catch(System.Exception){}
+            var cover=chain.FirstOrDefault(f=>f&&lacking.All(c=>f.HasCharacter(c,false,false)||f.atlasPopulationMode==AtlasPopulationMode.Dynamic&&f.HasCharacter(c,false,true)));
+            if(cover){Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; TMP's own fallback "+cover.name+" draws them";return face;}
             var all=Resources.FindObjectsOfTypeAll<TMP_FontAsset>().Where(f=>f&&f!=face).ToArray();
-            var whole=all.FirstOrDefault(f=>f.atlasPopulationMode==AtlasPopulationMode.Static&&f.HasCharacters(Cyrillic,out uint[] _,false,false))
-                ??all.FirstOrDefault(f=>f.HasCharacters(Cyrillic,out uint[] _,false,false))
-                ??all.FirstOrDefault(f=>f.atlasPopulationMode==AtlasPopulationMode.Dynamic&&f.HasCharacters(Cyrillic,out uint[] _,false,true));
-            TMP_FontAsset own=null;
-            if(face.sourceFontFile)
-            {
-                own=TMP_FontAsset.CreateFontAsset(face.sourceFontFile,(int)face.faceInfo.pointSize,face.atlasPadding,face.atlasRenderMode,face.atlasWidth,face.atlasHeight,AtlasPopulationMode.Dynamic,true);
-                if(own){own.name=face.name+" (DJ HUD)";if(look){hudLook=new Material(look){name=look.name+" (DJ HUD)"};hudLook.SetTexture(ShaderUtilities.ID_MainTex,own.atlasTexture);own.material=hudLook;}}
-            }
-            var target=own?own:face;var fallbacks=new List<TMP_FontAsset>();if(whole)fallbacks.Add(whole);if(face.fallbackFontAssetTable!=null)fallbacks.AddRange(face.fallbackFontAssetTable.Where(f=>f&&f!=whole&&!fallbacks.Contains(f)));
-            // Without a font file to make an instance from, the face itself gets the fallback: only letters it would
-            // otherwise not draw at all come from it.
-            target.fallbackFontAssetTable=fallbacks;
-            Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; the HUD draws with "+(own?"its own instance of it":"the face itself")+", falling back to "+(whole?whole.name+" ("+whole.atlasPopulationMode+")":"nothing found")+" among "+all.Length+" faces";
-            return target;
+            var whole=all.FirstOrDefault(f=>f.atlasPopulationMode==AtlasPopulationMode.Static&&f.HasCharacters(Cyrillic,out uint[] _,false,false))??all.FirstOrDefault(f=>f.HasCharacters(Cyrillic,out uint[] _,false,false));
+            if(whole){var list=new List<TMP_FontAsset>{whole};if(face.fallbackFontAssetTable!=null)list.AddRange(face.fallbackFontAssetTable.Where(f=>f&&f!=whole));face.fallbackFontAssetTable=list;}
+            Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; "+(whole?whole.name+" joins its fallbacks":"no face with the whole alphabet found")+" (of "+all.Length+" faces)";
+            return face;
         }
 
         TextMeshProUGUI Text(string name,float x,float y,float width,float height,float size,Color colour,TextAlignmentOptions align,Transform parent=null)
@@ -144,7 +137,8 @@ namespace StarlightCabaret
             hud.check.gameObject.SetActive(true);hud.checkUntil=Time.unscaledTime+4;
             TMP_Text.OnMissingCharacter+=Missing;
             try{hud.check.text=line;hud.check.ForceMeshUpdate(true);}finally{TMP_Text.OnMissingCharacter-=Missing;}
-            if(!hud.font.HasCharacters(line.Replace(" ",""),out uint[] lacking,true,false))missing.AddRange(lacking.Select(c=>"«"+(char)c+"» (table)"));
+            // (What TMP draws is the answer: its missing-character report and the characters it drew. A table lookup would
+            // not see TMP's global fallbacks.)
             var info=hud.check.textInfo;for(int i=0,j=0;i<info.characterCount&&j<line.Length;i++,j++){var c=info.characterInfo[i];if(c.character!=line[j])missing.Add("«"+line[j]+"» drawn as «"+c.character+"»");}
             var drawn=Enumerable.Range(0,info.characterCount).Select(i=>info.characterInfo[i]).Where(c=>c.isVisible&&c.fontAsset).ToArray();
             string borrowed=new string(drawn.Where(c=>c.fontAsset!=hud.font).Select(c=>c.character).Distinct().ToArray());
