@@ -287,6 +287,17 @@ namespace StarlightCabaret
                         new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, 1) });
                 }
                 bits.gradient = snowBits;
+                // (Its smoke is the dust of broken things, grey: of snow it is powder snow.)
+                if (bits.particleSystemSmoke)
+                {
+                    var smoke = bits.particleSystemSmoke.main; var was = smoke.startColor;
+                    smoke.startColor = new Color(.88f, .92f, .98f, was.mode == ParticleSystemGradientMode.Color ? was.color.a : was.colorMax.a);
+                    var fade = bits.particleSystemSmoke.colorOverLifetime;
+                    if (fade.enabled && fade.color.mode == ParticleSystemGradientMode.Gradient && fade.color.gradient != null)
+                    {
+                        var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, fade.color.gradient.alphaKeys); fade.color = g;
+                    }
+                }
                 shape = new GameObject("Snow lump shape"); shape.transform.position = at; var ball = shape.AddComponent<SphereCollider>(); ball.isTrigger = true; ball.radius = size;
                 bits.colliderTransforms = new List<Transform> { shape.transform };
                 bits.DestroyParticles(velocity, Vector3.one, true);
