@@ -6,7 +6,7 @@
 //! protocol. With patches (see README, "Sixty to a room") a change costs about a hundred bytes; the
 //! measured figures for sixty real clients are in that section.
 use red_native_world::{
-    HUMAN_LIMIT,
+    HUMAN_LIMIT, TICK_HZ, ticks,
     world::{Action, Input, Map, QuestCommand, Room, StageRole},
 };
 use std::{sync::Arc, time::Instant};
@@ -53,9 +53,10 @@ fn main() {
     };
     let mut headings = vec![0f32; n as usize + 1];
     let mut revision = world.revision;
-    for tick in 1..=3600u32 {
+    let (total, warm, turn) = (ticks(120.) as u32, ticks(10.) as u32, ticks(3.) as u32);
+    for tick in 1..=total {
         for a in 1..n {
-            if tick % 90 == (a as u32 * 7) % 90 {
+            if tick % turn == (a as u32 * 7) % turn {
                 headings[a as usize] = next() * std::f32::consts::TAU;
             }
             let h = headings[a as usize];
@@ -63,11 +64,11 @@ fn main() {
         }
         let start = Instant::now();
         world.step();
-        if tick > 300 {
+        if tick > warm {
             steps.push(start.elapsed().as_nanos() as u64);
         }
-        // The adapter asks for the state twenty times a second.
-        if tick % 3 == 0 && tick > 300 {
+        // The adapter asks for the state after every tick (2.19; 2.18 asked twenty times a second).
+        if tick > warm {
             let start = Instant::now();
             let bytes = serde_json::to_vec(&world.snapshot()).unwrap();
             encodes.push(start.elapsed().as_nanos() as u64);
@@ -81,19 +82,25 @@ fn main() {
     steps.sort_unstable();
     encodes.sort_unstable();
     let pick = |v: &Vec<u64>, q: f64| v[((v.len() - 1) as f64 * q) as usize] as f64 / 1e6;
-    let seconds = (3600 - 300) as f64 / 30.;
-    // One motion sample of the compact protocol: 37 bytes of header and 15 per player, to every player,
-    // twenty times a second. (The first protocol took 36 per player and thirty players to a datagram.)
+    let seconds = (total - warm) as f64 / TICK_HZ as f64;
+    // One motion sample of the compact protocol: 37 bytes of header and 15 per player, to every player, once a tick
+    // (fifty a second; thirty and 2.18's twenty for comparison). (The first protocol took 36 per player and thirty
+    // players to a datagram.)
     let motion = 37 + 15 * HUMAN_LIMIT;
     let full_rate = (changed as f64 / seconds).min(5.) + 1.;
-    let down = (motion as f64 * 20. + full as f64 * full_rate) * 8. / 1000.;
+    let down_at = |rate: f64| (motion as f64 * rate + full as f64 * full_rate) * 8. / 1000.;
+    let down = down_at(TICK_HZ as f64);
     println!(
         "{}",
         serde_json::json!({
             "players": HUMAN_LIMIT,
-            "step_ms": {"median": pick(&steps, 0.5), "p99": pick(&steps, 0.99), "worst": pick(&steps, 1.0), "budget": 1000. / 30.},
+            "engine": red_native_world::physics::ENGINE,
+            "tick_hz": TICK_HZ,
+            "props": world.prop_defs().as_array().map_or(0, |p| p.len()),
+            "step_ms": {"median": pick(&steps, 0.5), "p99": pick(&steps, 0.99), "worst": pick(&steps, 1.0), "budget": 1000. / TICK_HZ as f64},
             "snapshot_encode_ms": {"median": pick(&encodes, 0.5), "p99": pick(&encodes, 0.99)},
-            "cpu_share_of_one_core": (pick(&steps, 0.5) * 30. + pick(&encodes, 0.5) * 20.) / 1000.,
+            "cpu_share_of_one_core": (pick(&steps, 0.5) * TICK_HZ as f64 + pick(&encodes, 0.5) * TICK_HZ as f64) / 1000.,
+            "kbit_per_second_down_per_player_at": {"50": down_at(50.), "30": down_at(30.), "20 (2.18)": down_at(20.)},
             "motion_datagram_bytes": motion,
             "fits_one_datagram": motion <= 1200,
             "full_snapshot_bytes": full,
