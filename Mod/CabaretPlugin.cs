@@ -115,6 +115,7 @@ namespace StarlightCabaret
                     root.AddComponent<Grounds>().Bind(hall);
                     root.AddComponent<Snowfall>();
                     root.AddComponent<NativeProps>();
+                    root.AddComponent<PropThrow>();
                     root.AddComponent<Snowmen>().Bind(hall);
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
@@ -394,6 +395,8 @@ namespace StarlightCabaret
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
             string drinkHint="";
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
+            // Whatever else is in the hand, the key throws.
+            if(PropThrow.Use(input,use.Value,out var throwHint)){hint=throwHint;return;}
             if(drinks!=null&&input&&drinks.Stall(pc,pressed,use.Value,out var stallHint)){hint=stallHint;return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;
@@ -438,6 +441,8 @@ namespace StarlightCabaret
                     foreach(char c in hint)
                     {
                         if(c==' '||font==null||font.HasCharacter(c)){set.Append(c);continue;}
+                        // (It has no small з, for one: the line is set in capitals, so a capital it has does as well.)
+                        char upper=char.ToUpperInvariant(c);if(upper!=c&&font.HasCharacter(upper)){set.Append(upper);continue;}
                         set.Append(c=='•'?"|":c=='—'||c=='–'?"-":c=='…'?"...":c=='«'||c=='»'?"\"":c=='ё'?"е":c=='Ё'?"Е":"");
                     }
                     promptSet=set.ToString();

@@ -238,7 +238,10 @@ namespace StarlightCabaret
             }
             catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Drink splash: "+e.GetType().Name+" "+e.Message);}
         }
-        // ---- the cup in one's hand: a tap of the key is a sip, holding it throws the drink
+        // ---- the cup in one's hand: a tap of the key is a sip; held, it gathers a throw of the cup, which splashes
+        // where it comes down (PropThrow; Server/src/drinks.rs). A 2.17 server has no throw: there holding the key
+        // throws the drink out of the cup.
+        const float SipWindow=.45f;
         internal bool Use(PlayerController pc,bool input,bool pressed,KeyCode key,out string hint)
         {
             hint="";var state=NativeCabaretClient.Drinks;
@@ -247,6 +250,13 @@ namespace StarlightCabaret
             if(hand>=0)for(int i=0;i<state.Count&&i<vessels.Length;i++)if((int?)state[i]["prop"]==hand){mine=i;break;}
             if(mine<0){held=-1;return false;}
             int sips=(int?)state[mine]["sips"]??0;
+            if(PropThrow.Available)
+            {
+                var gesture=PropThrow.Hand(input,key,sips>0?SipWindow:0);
+                if(gesture==PropThrow.Gesture.Tap&&sips>0)NativeCabaretClient.Drink("drink_sip",mine);
+                hint=Russian[mine%6]+(gesture==PropThrow.Gesture.Gathering?"  •  "+PropThrow.Gathering(key):sips>0?"  •  "+key+": глоток (осталось "+sips+")  •  держать "+key+": бросить":"  •  пусто  •  держать "+key+": бросить");
+                return true;
+            }
             hint=Russian[mine%6]+(sips>0?"  •  "+key+": глоток (осталось "+sips+")  •  держать "+key+": выплеснуть":"  •  пусто — на столе наполнится снова");
             if(sips<=0){held=-1;return true;}
             if(Input.GetKeyDown(key)){held=Time.unscaledTime;thrown=false;}
