@@ -44,7 +44,7 @@ namespace StarlightCabaret {
    screenMaterial=new Material(Shader.Find("Unlit/Texture")??Shader.Find("Sprites/Default"));screenMaterial.mainTexture=picture;screen.GetComponent<Renderer>().sharedMaterial=screenMaterial;screen.SetActive(false);
    var go=new GameObject("Operator projector camera");go.transform.SetParent(transform,false);go.AddComponent<StageBroadcastCamera>();broadcastCamera=go.AddComponent<Camera>();broadcastCamera.enabled=false;
   }
-  void LateUpdate(){if(hall==null||!screen)return;props.Frame();int actor=(int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"]??0;var p=Player(actor);bool showing=NativeCabaretClient.Viewing&&actor>0&&p!=null;
+  void LateUpdate(){if(hall==null||!screen)return;props.Frame();HallAcoustics.Tick();int actor=(int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"]??0;var p=Player(actor);bool showing=NativeCabaretClient.Viewing&&actor>0&&p!=null;
    bool scoring=Scores(showing);
    curtains.Tick(showing||scoring);screen.SetActive(showing);if(!showing||!Camera.main||Time.unscaledTime<nextFrame)return;nextFrame=Time.unscaledTime+1f/20;
    broadcastCamera.CopyFrom(Camera.main);broadcastCamera.enabled=false;broadcastCamera.targetTexture=picture;broadcastCamera.aspect=16f/9;bool live=Pose(actor,out float livePitch,out float liveFov);broadcastCamera.fieldOfView=live?liveFov:(float?)p["fov"]>0?(float)p["fov"]:75;broadcastCamera.cullingMask&=~(1<<5);broadcastCamera.depth=-20;

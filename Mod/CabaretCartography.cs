@@ -48,7 +48,9 @@ namespace StarlightCabaret
                 var box=g.AddComponent<BoxCollider>();box.size=new Vector3(floor.size.x,6.7f,floor.size.z);
                 box.isTrigger=true;
                 var volume=g.AddComponent<RoomVolume>();volume.Module=module;
-                if(roomTemplate)volume.ReverbPreset=roomTemplate.ReverbPreset;
+                // No reverb preset: the venue's rooms sound as HallAcoustics sets them, by where the listener is; the
+                // start room's preset stays the lobby's and the quest wing's, as before.
+                if(roomTemplate&&roomTemplate.ReverbPreset)HallAcoustics.Small=roomTemplate.ReverbPreset;
             }
             var path=hall.ExpressPath;
             for(int i=0;i<path.Length;i+=4)
