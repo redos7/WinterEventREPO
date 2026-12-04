@@ -1888,7 +1888,9 @@ impl Room {
                     for (who, at) in &here {
                         // Height does not matter: a jump over a wrong tile is a step on it.
                         let (c, r) = (((at.x - corner.x) / tile).floor(), ((at.z - corner.z) / tile).floor());
-                        if at.y < corner.y + 2.2 && c >= 0. && r >= 0. && (c as usize) < *cols && (r as usize) < *rows && !safe[r as usize * cols + c as usize] {
+                        let (in_rows, in_cols) = (r >= 0. && (r as usize) < *rows, c >= 0. && (c as usize) < *cols);
+                        // Beside the grid, along a wall, is off the path too: going round the grid is not crossing it.
+                        if at.y < corner.y + 2.2 && in_rows && (!in_cols || !safe[r as usize * cols + c as usize]) {
                             back.push(*who);
                         }
                     }

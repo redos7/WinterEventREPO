@@ -332,6 +332,30 @@ fn scale_wants_the_exact_weight_set_down() {
     assert_eq!(g.result("scale").expect("solved")["outcome"], "solved", "platform shows {}", g.room("scale"));
 }
 
+/// Going round the grid is not crossing it: a walker beside it, in the strip along a wall level with its rows, is
+/// sent back as from a wrong tile. (Those strips were never looked at: a walker could reach the goal round the
+/// grid with nobody guiding them.)
+#[test]
+fn creaking_floor_sends_back_a_walker_going_round_the_grid() {
+    for side in [-1f32, 1.] {
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "floor");
+        let puzzle = g.def("floor")["puzzle"].clone();
+        let (origin, tile) = (p3(&puzzle["origin"]), puzzle["tile"].as_f64().unwrap() as f32);
+        let cols = puzzle["cols"].as_u64().unwrap() as f32;
+        let home = g.at(1);
+        // Out from under the gallery, to the strip on that side (clear of the trunk and the coat rack), then on.
+        let x = if side < 0. { origin[0] - 0.5 } else { origin[0] + cols * tile + 0.5 };
+        assert!(g.walk(1, home[0], origin[2] - 0.7) && g.walk(1, x, origin[2] - 0.7), "could not reach the strip: {:?}", g.at(1));
+        assert_eq!(g.room("floor")["mistakes"], 0, "the way to the strip is not the floor");
+        assert!(g.walk_into_trouble(1, x, origin[2] + 0.6, "floor"), "a walker beside the grid was not noticed: {:?}", g.at(1));
+        g.wait(1);
+        assert!(apart(g.at(1), home) < 0.5, "not sent back: {:?}", g.at(1));
+        assert_eq!(g.room("floor")["mistakes"], 1);
+    }
+}
+
 #[test]
 fn creaking_floor_sends_a_wrong_step_back_and_lets_the_path_through() {
     let mut g = Game::new(2);
