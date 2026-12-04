@@ -626,9 +626,12 @@ a sip, as before; held, the cup is thrown and splashes where it comes down, over
 snowball thrown hard bursts on the snow even skimming along it; tossed, it lies whole.
 
 **Snow breaks like the game's fragile things.** A lump of snow of any size, not just a snowball, thrown
-hard at a wall, at somebody or at the ground, or dropped onto stone, ice or a floor, breaks the way a vase
-does in the game: its bits hang a moment where it struck and fly apart, with the game's own crunch of ice
-and a puff of snow. The bigger the lump, the less it takes: a snowball must be thrown, a lump as big as one
+hard at a wall, at somebody or at the ground, or dropped onto stone, ice or a floor, breaks when a vase
+would in the game, but bursts as snow does: a cloud of fine powder, glinting here and there, billows out,
+drifts and settles; clods of packed snow fly out, bounce, slide, come to rest and crumble; a little snow
+lies where it burst for a few seconds, and on whoever it broke over; with the thump and crunch of snow.
+A snowball is a quick puff and a few crumbs, a big lump a heavy burst with big clods, and everybody sees
+the same burst. The bigger the lump, the less it takes: a snowball must be thrown, a lump as big as one
 can carry breaks thrown at a wall or dropped from the height of the hand. Snow underneath is softer: there
 only a hard throw or a drop from over one's head breaks it. Rolled, pushed, carried or set down, a lump
 never breaks. A big lump that knocks somebody over breaks over them. The estate's snowmen stand again of
