@@ -25,6 +25,29 @@ namespace StarlightCabaret
             else if(parameters.Voice is LocalVoiceAudioShort shorts) shorts.AddPostProcessor(meter);
             else { meter.Dispose();return; }
             meteredVoice=parameters.Voice;speechMeter=meter;
+            if(parameters.Voice.Info.Bitrate>=64000)MusicCodec(parameters.Voice);
+        }
+        /// The DJ's stream is coded as music. Photon makes every Opus encoder for VoIP, which high-passes everything
+        /// under 60-100 Hz (the kick drum and the bass line) and leans the coding to speech. The encoder is replaced
+        /// under its own lock (it encodes inside it), so between two frames; the stream's format does not change and
+        /// every client, 2.17 too, decodes it as before.
+        internal static bool MusicCodec(LocalVoice voice)
+        {
+            try
+            {
+                var encoder=AccessTools.Field(typeof(LocalVoice),"encoder")?.GetValue(voice);var field=encoder==null?null:AccessTools.Field(encoder.GetType(),"encoder");
+                if(field==null||field.FieldType!=typeof(POpusCodec.OpusEncoder))return false;var info=voice.Info;
+                lock(encoder)
+                {
+                    var old=(POpusCodec.OpusEncoder)field.GetValue(encoder);
+                    // The wrapper hands its packet sink to the encoder once (its Output setter): the new one needs it too.
+                    var fresh=new POpusCodec.OpusEncoder((POpusCodec.Enums.SamplingRate)info.SamplingRate,(POpusCodec.Enums.Channels)info.Channels,info.Bitrate,POpusCodec.Enums.OpusApplicationType.Audio,(POpusCodec.Enums.Delay)(info.FrameDurationUs*2/1000)){Output=old?.Output};
+                    if(fresh.Output==null){fresh.Dispose();return false;}
+                    field.SetValue(encoder,fresh);old.Dispose();
+                }
+                Debug.Log("[Native Cabaret] Music coding: Opus audio at "+info.Bitrate/1000+" kbit/s, "+info.Channels+" ch");return true;
+            }
+            catch(Exception e){Debug.LogWarning("[Native Cabaret] Music coding unavailable, VoIP kept: "+e.GetType().Name+" "+e.Message);return false;}
         }
         void PhotonVoiceRemoved()
         {
@@ -63,8 +86,12 @@ namespace StarlightCabaret
             if(Client.CurrentRoom==null)return null;
             var go=new GameObject("Native voice • "+playerId);go.transform.SetParent(transform,false);
             var source=go.AddComponent<AudioSource>();source.mute=true;source.spatialBlend=1;source.rolloffMode=AudioRolloffMode.Linear;source.minDistance=1.5f;source.maxDistance=28;source.dopplerLevel=0;source.playOnAwake=false;
-            var template=Resources.FindObjectsOfTypeAll<PlayerVoiceChat>().FirstOrDefault(v=>v&&v.mixerMicrophoneSound);
-            if(template)source.outputAudioMixerGroup=template.mixerMicrophoneSound;
+            // Through the game's voice group, as the stock voices: the master and voice volume settings apply, and so
+            // does the room's reverb (HallAcoustics). The stock voice prefab is never loaded in the cabaret, so up to
+            // 2.17 a voice found no group and went straight to the output, past both settings and every room.
+            var group=AudioManager.instance?AudioManager.instance.MicrophoneSoundGroup:null;
+            if(!group){var template=Resources.FindObjectsOfTypeAll<PlayerVoiceChat>().FirstOrDefault(v=>v&&v.mixerMicrophoneSound);if(template)group=template.mixerMicrophoneSound;}
+            source.outputAudioMixerGroup=group;
             if(data is Props metadata&&metadata["volume"] is int gain)source.volume=Mathf.Clamp01(gain*.01f);
             var speaker=go.AddComponent<Speaker>();speakers[speaker]=playerId;
             speaker.OnRemoteVoiceRemoveAction+=s=>{speakers.Remove(s);if(s)Destroy(s.gameObject);};return speaker;
