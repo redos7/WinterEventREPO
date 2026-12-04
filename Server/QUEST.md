@@ -68,7 +68,7 @@ back when a run starts) and `puzzle`:
 | `wardrobe` | the team wears exactly the drawn set of costumes and all show the drawn face at once, for a second |
 | `sequence` | the drawn code is pressed in order; a wrong button clears the entry and counts a mistake |
 | `scale` | released weights resting on the plate add up to the drawn target |
-| `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member, too much for fewer hands |
+| `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member in the room, too much for fewer hands (a member sent home or dropped takes their share along) |
 | `sort` | every prop of each kind rests, released, in the bin drawn for that kind |
 | `reach` | the button is pressed (it is placed where only a built stair of crates reaches) |
 | `floor` | every walker (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included |
@@ -176,8 +176,10 @@ memory only: a backend restart ends the evening and returns nobody to a room.
 
 `tests/quest.rs`: tests that play every room on foot (walking, carrying,
 pressing) through the public action interface, including a failed attempt for
-each rule that sends a player back, and every room again at each level from
-what it shows; what each level draws, room by room, and that a 2.17 client's
+each rule that sends a player back, and all 21 rooms again at each level from
+what they show (the sort rooms, the mirrors, the chest and the warehouse with
+simulated hands and jumps); one test, ignored, shows the warehouse button
+reached off the corner crate pile without a crate moved (for the audit); what each level draws, room by room, and that a 2.17 client's
 clock stays right. `quest.rs` `level_regression`: the mirrors' parity trick and
 memory's peek per level. The client side is checked in
 the real game by a private scenario: the host's desk through the Esc menu, a
