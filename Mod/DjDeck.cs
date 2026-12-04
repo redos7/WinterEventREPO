@@ -173,6 +173,27 @@ namespace StarlightCabaret
         }
         internal static void MicToggle(){var m=Mixer;m.MicOn=!m.MicOn;dirty=true;}
 
+        // ---- what comes next, for the DJ's eyes (the dice are never thrown here: shuffle says so instead)
+        static string Clock(float seconds){int s=Mathf.Max(0,Mathf.RoundToInt(seconds));return s/60+":"+(s%60).ToString("00");}
+        internal static string NextTitle(out bool random)
+        {
+            random=false;var m=DjMixer.Live;int other=1-Live;var side=Sides[other];
+            if(side.Loading)return side.Coming?.Title;if(m!=null&&side.Fresh&&m[other].Clip)return side.Track?.Title;
+            if(Repeat==1&&Sides[Live].Track!=null)return Sides[Live].Track.Title;
+            if(Queue.Count>0){if(Shuffle&&Queue.Count>1){random=true;return null;}return Queue[0].Title;}
+            if(Repeat!=2||Tracks.Count==0)return null;if(Shuffle){random=true;return null;}
+            var current=Sides[Live].Track;int at=current==null?-1:Tracks.FindIndex(t=>t.Path==current.Path);return Tracks[(at+1)%Tracks.Count].Title;
+        }
+        /// Seconds until automix starts its crossfade (below 0: under way; NaN: none is coming).
+        internal static float MixIn{get{var m=DjMixer.Live;if(m==null||!AutoMix)return float.NaN;var d=m[Live];if(!d.Playing||!d.Clip)return float.NaN;return d.Length-(float)d.Seconds-Mathf.Max(Mathf.Min(FadeSeconds,d.Length/3),.05f);}}
+        internal static string NextLine()
+        {
+            var next=NextTitle(out bool random);string what=random?"любой из "+(Queue.Count>0?"очереди":"папки"):next;var m=DjMixer.Live;
+            if(!AutoMix)return "Автомикс выкл"+(what!=null?" · далее: "+what:"");
+            if(what==null)return m!=null&&m[Live].Playing?"Автомикс · дальше ничего: трек кончится через "+Clock(m[Live].Length-(float)m[Live].Seconds):"Автомикс вкл · очередь пуста";
+            float mix=MixIn;return "Далее: "+what+(float.IsNaN(mix)?" · автомикс вкл":mix>0?" · сведение через "+Clock(mix):" · сведение идёт");
+        }
+
         // ---- what the hall hears, by name
         internal static string OnAir{get{var m=DjMixer.Live;if(m==null||!(m.A.Playing||m.B.Playing))return "";return Sides[Live].Track?.Title??"";}}
 
