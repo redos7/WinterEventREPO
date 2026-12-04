@@ -112,7 +112,7 @@ namespace StarlightCabaret
                     root.AddComponent<Signboards>();
                     root.AddComponent<NightSky>();
                     root.AddComponent<MoonLight>();
-                    root.AddComponent<Grounds>();
+                    root.AddComponent<Grounds>().Bind(hall);
                     root.AddComponent<Snowfall>();
                     root.AddComponent<NativeProps>();
                     root.AddComponent<Snowmen>().Bind(hall);
