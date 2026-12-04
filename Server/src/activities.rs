@@ -76,7 +76,7 @@ impl Activities {
     }
     pub fn clock(tick: u64) -> i32 {
         {
-            let n = (tick as u128 * 1000 / 30) as u32 as i32;
+            let n = (tick as u128 * 1000 / crate::TICK_HZ as u128) as u32 as i32;
             if n == 0 { 1 } else { n }
         }
     }
@@ -416,7 +416,7 @@ impl Activities {
         };
         if self.direction == -2 && left == 0. && self.speed < 0.05 {
             self.dwell_ticks += 1;
-            if self.dwell_ticks >= 120 {
+            if self.dwell_ticks as u64 >= crate::ticks(4.) {
                 self.direction = 1;
                 self.dwell_ticks = 0;
             }
@@ -431,9 +431,9 @@ impl Activities {
             // "ahead" again it never stopped at a station at all.
             4.6_f32.min((2. * 1.5 * left).sqrt())
         };
-        let change = (desired - self.speed).clamp(-2.35 / 30., 1.25 / 30.);
+        let change = (desired - self.speed).clamp(-2.35 / crate::TICK_HZ as f32, 1.25 / crate::TICK_HZ as f32);
         self.speed = (self.speed + change).max(0.);
-        self.progress = (self.progress + self.speed / 30.).rem_euclid(track.length);
+        self.progress = (self.progress + self.speed / crate::TICK_HZ as f32).rem_euclid(track.length);
     }
     /// Track position of carriage `car` (0 is the one behind the engine).
     pub fn car_at(progress: f32, car: usize) -> f32 {

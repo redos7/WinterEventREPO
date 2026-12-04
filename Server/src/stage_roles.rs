@@ -48,7 +48,7 @@ impl Room {
         let rb=&mut self.physics.bodies[p.body];
         rb.set_body_type(if flying {RigidBodyType::KinematicPositionBased}else{RigidBodyType::Dynamic},true);
         rb.set_translation(pos,true);rb.set_linvel(Vector::ZERO,true);
-        crate::world::reshape(p,&mut self.physics,SharedShape::capsule_y(0.55,0.3));
+        crate::world::reshape(p,&mut self.physics,crate::world::standing());
         self.physics.colliders[p.collider].set_enabled(!flying);
     }
     pub fn set_role(&mut self,actor:i32,role:StageRole)->Result<()> {

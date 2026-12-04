@@ -165,7 +165,8 @@ pub enum PuzzleDef {
     /// the symbols in the order they pass open the lock before the train is back.
     Voyage { signs: Vec<f32>, symbols: usize },
 }
-const SIMON_NOTE: u64 = 27;
+/// A bell of the tune every nine tenths of a second.
+const SIMON_NOTE: u64 = crate::ticks(0.9);
 const PIPE_OPEN: [u8; 3] = [0b0101, 0b0011, 0b0111];
 /// Openings of a pipe piece as bits east, north, west, south.
 fn pipe_open(shape: u8, turn: u8) -> u8 {
@@ -645,7 +646,7 @@ impl Room {
         body.set_body_type(if flying { RigidBodyType::KinematicPositionBased } else { RigidBodyType::Dynamic }, true);
         body.set_translation(pos, true);
         body.set_linvel(Vector::ZERO, true);
-        crate::world::reshape(p, &mut self.physics, SharedShape::capsule_y(0.55, 0.3));
+        crate::world::reshape(p, &mut self.physics, crate::world::standing());
         self.revision += 1;
     }
     /// A clear arrival anchor in the hall, or any anchor if all are taken.
@@ -1267,7 +1268,7 @@ impl Room {
                         tune.push(pick);
                     }
                 }
-                PuzzleState::Simon { tune, round: 0, entered: 0, play_from: self.tick + 60, cue: -1, beat: 0, rung: 0, last: 0, rounds, first }
+                PuzzleState::Simon { tune, round: 0, entered: 0, play_from: self.tick + crate::ticks(2.), cue: -1, beat: 0, rung: 0, last: 0, rounds, first }
             }
             // Easy: the first signs only. Hard: every sign has to be in the lock before the train passes the next one.
             PuzzleDef::Voyage { signs, symbols } => PuzzleState::Voyage {
@@ -1717,13 +1718,13 @@ impl Room {
                         *round += 1;
                         *entered = 0;
                         if *round < *rounds {
-                            *play_from = tick + 40;
+                            *play_from = tick + crate::ticks(4. / 3.);
                         }
                     }
                 } else {
                     *entered = 0;
                     missed += 1;
-                    *play_from = tick + 40;
+                    *play_from = tick + crate::ticks(4. / 3.);
                 }
             }
             (PuzzleDef::Voyage { symbols, .. }, PuzzleState::Voyage { code, entered, .. }) => {
@@ -1918,7 +1919,7 @@ impl Room {
                     let now = if !blown && pressure.iter().all(|p| (band[0]..=band[1]).contains(p)) { steady + 1 } else { 0 };
                     solved = now >= hold * TICK_HZ;
                     // Gauges move every tick; publish them three times a second.
-                    changed = blown || self.tick % 10 == 0;
+                    changed = blown || self.tick % crate::ticks(1. / 3.) == 0;
                     if blown {
                         back.push(0);
                     }
@@ -2394,7 +2395,7 @@ mod level_regression {
 
     #[test]
     fn a_mismatched_pair_shows_three_seconds_on_easy_and_under_one_on_hard() {
-        for (level, ticks) in [(Difficulty::Easy, 90), (Difficulty::Normal, 45), (Difficulty::Hard, 22)] {
+        for (level, ticks) in [(Difficulty::Easy, crate::ticks(3.)), (Difficulty::Normal, crate::ticks(1.5)), (Difficulty::Hard, crate::ticks(0.75) - 1)] {
             let (mut r, index) = room(level, 1, "memory");
             r.quest_command(9, QuestCommand::Start { team: 1, room: "memory".into() }).unwrap();
             let map = r.map.clone();
@@ -2429,7 +2430,7 @@ mod coin_regression {
         for actor in 1..=guests {
             r.join(actor, format!("guest{actor}")).unwrap();
         }
-        for _ in 0..45 {
+        for _ in 0..crate::ticks(1.5) {
             r.step();
         }
         r
@@ -2562,7 +2563,7 @@ mod coin_regression {
                 }
                 panic!("coin {n}: stuck at {:?} on the way to {point:?} (coin at {coin:?})", at(&r, 1));
             }
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 if r.quest.coin.is_none() {
                     break;
                 }
@@ -2651,7 +2652,10 @@ mod coin_regression {
         assert_eq!(tokens, vec![4, 3, 3], "a token for the coin");
         let line = s["quest"]["scores"].as_array().unwrap().iter().find(|l| l["actor"] == 1).unwrap().clone();
         assert_eq!((line["coins"].as_u64(), line["points"].as_i64()), (Some(1), Some(0)), "on the board as a coin, not points");
-        // Two at the same coin in the same tick: the nearer one has it.
+        // Two at the same coin in the same tick: the nearer one has it. (Guest 1 is taken off the spot first: a body
+        // of the stock 2 kg standing on its Idle material is not shoved off it by one walking over it.)
+        let b = r.players[&1].body;
+        r.physics.bodies[b].set_translation(spot + Vector::new(-4., 0.9, 0.), true);
         let round = lay(&mut r, spot);
         for (guest, off) in [(2, 0.5), (3, 0.9)] {
             let b = r.players[&guest].body;
@@ -2670,7 +2674,7 @@ mod coin_regression {
         r.set_role(1, StageRole::Host).unwrap();
         let b = r.players[&1].body;
         r.physics.bodies[b].set_translation(spot + Vector::Y * 0.8, true);
-        for _ in 0..10 {
+        for _ in 0..crate::ticks(10. / 30.) {
             r.step();
         }
         assert!(r.quest.coin.is_some() && coins_of(&r, 1) == 0, "the host runs the evening, not the coins");

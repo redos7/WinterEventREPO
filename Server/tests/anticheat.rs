@@ -22,7 +22,7 @@ fn room(props: Vec<PropDef>, players: i32) -> Room {
     for actor in 1..=players {
         r.join(actor, format!("p{actor}")).unwrap();
     }
-    for _ in 0..90 {
+    for _ in 0..red_native_world::ticks(3.) {
         r.step();
     }
     r
@@ -83,7 +83,7 @@ fn flooding_every_flag_never_outruns_a_sprint() {
     let mut trail = vec![at(&r, 0)];
     let mut fastest_second = 0f64;
     let mut fastest_step = 0f64;
-    for step in 0..2400 {
+    for step in 0..red_native_world::ticks(80.) {
         // Up to four packets a tick, each a full-length direction, sprinting, with every other
         // flag thrown in: more packets and more flags must not be more distance.
         for _ in 0..1 + (dice.next() * 4.) as u32 {

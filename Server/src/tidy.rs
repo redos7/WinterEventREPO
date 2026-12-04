@@ -165,7 +165,7 @@ mod tidy_regression {
         for actor in 1..=guests {
             r.join(actor, format!("guest {actor}")).unwrap();
         }
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         r

@@ -53,14 +53,14 @@ fn no_promotion_and_empty_world_keeps_state() {
     let mut r = room();
     r.join(1, "first".into()).unwrap();
     r.join(2, "second".into()).unwrap();
-    for _ in 0..20 {
+    for _ in 0..red_native_world::ticks(20. / 30.) {
         r.step();
     }
     r.leave(1).unwrap();
     assert_eq!(r.snapshot()["authority"], "native_server");
     r.leave(2).unwrap();
     let tick = r.tick;
-    for _ in 0..30 {
+    for _ in 0..red_native_world::ticks(1.) {
         r.step();
     }
     assert_eq!(r.tick, tick);
@@ -127,7 +127,7 @@ fn released_input_expires() {
         },
     )
     .unwrap();
-    for _ in 0..40 {
+    for _ in 0..red_native_world::ticks(40. / 30.) {
         r.step();
     }
     assert!(

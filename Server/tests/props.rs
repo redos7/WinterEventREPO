@@ -38,7 +38,7 @@ fn room(props: Vec<PropDef>, players: i32) -> Room {
     for actor in 1..=players {
         r.join(actor, format!("p{actor}")).unwrap();
     }
-    for _ in 0..90 {
+    for _ in 0..red_native_world::ticks(3.) {
         r.step();
     }
     r
@@ -193,12 +193,12 @@ fn departure_seat_and_silent_input_release_the_hold() {
     assert!(r.revision > revision);
     // A hitch is not silence: a third of a second without input keeps the hold...
     let revision = r.revision;
-    for _ in 0..12 {
+    for _ in 0..red_native_world::ticks(4. / 10.) {
         r.step();
     }
     assert_eq!(prop(&r, 0).holders, 1, "a stutter must not drop what is in the hand");
     // ...and more than a second of it does not: the hold cannot be kept by a silent client.
-    for _ in 0..22 {
+    for _ in 0..red_native_world::ticks(22. / 30.) {
         r.step();
     }
     assert_eq!(prop(&r, 0).holders, 0);
@@ -330,7 +330,7 @@ fn shipped_props_stand_where_they_were_authored() {
     let mut r = Room::new("shipped".into(), Arc::new(map), 1).unwrap();
     r.open = true;
     r.join(1, "visitor".into()).unwrap();
-    for _ in 0..300 {
+    for _ in 0..red_native_world::ticks(10.) {
         r.step();
     }
     for (index, at) in authored.iter().enumerate() {
@@ -361,7 +361,7 @@ fn round_props_stop_rolling() {
         r.step();
     }
     let mut rested = None;
-    for t in 0..600u32 {
+    for t in 0..red_native_world::ticks(20.) as u32 {
         r.input(1, Input { seq: 16 + t, ..Default::default() }).unwrap();
         r.step();
         if prop(&r, 0).asleep {
