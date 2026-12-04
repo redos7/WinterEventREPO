@@ -350,6 +350,16 @@ pub enum Action {
     Colors {
         colors: String,
     },
+    /// DJ at the desk only: what the hall is hearing, for everybody to see (the booth's display). An empty title
+    /// says the music has stopped. `decks`: bit 0 deck A plays, bit 1 deck B; `fader`: the crossfader, 0 all A,
+    /// 100 all B. Bounded and rate-limited by the server (stage_roles.rs).
+    DjTrack {
+        title: String,
+        #[serde(default)]
+        decks: u8,
+        #[serde(default)]
+        fader: u8,
+    },
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -606,6 +616,9 @@ pub struct Room {
     quest: Quest,
     broadcast: i32,
     microphone_owner: i32,
+    dj_track: Option<DjTrack>,
+    /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
+    dj_track_at: Option<u64>,
     stamp: u8,
     activities: Activities,
     gate_body: RigidBodyHandle,
@@ -717,6 +730,8 @@ impl Room {
             quest,
             broadcast: 0,
             microphone_owner: 0,
+            dj_track: None,
+            dj_track_at: None,
             stamp: 0,
             activities: Activities::default(),
             gate_body,
@@ -872,6 +887,7 @@ impl Room {
         let p = self.players.remove(&actor).ok_or("not_joined")?;
         if self.broadcast == actor { self.broadcast = 0; }
         if self.microphone_owner == actor { self.microphone_owner = 0; }
+        if self.dj_track.as_ref().is_some_and(|t| t.actor == actor) { self.dj_track = None; }
         if let Some(s) = p.seat {
             self.seats[s] = 0;
         }
@@ -932,6 +948,7 @@ impl Room {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
             Action::RoleBroadcast => return self.role_broadcast(actor),
+            Action::DjTrack { title, decks, fader } => return self.dj_track(actor, title, decks, fader),
             Action::RoleGoto { actor: target } => return self.role_goto(actor, target),
             Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
             Action::Quest { command } => return self.quest_command(actor, command),
@@ -1615,7 +1632,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow","throw","colors"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow","throw","colors"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
