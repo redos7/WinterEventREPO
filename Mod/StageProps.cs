@@ -23,6 +23,15 @@ namespace StarlightCabaret {
    boothKey=Lamp("DJ booth key light",new Vector3(0,2.15f,.75f),new Color(1f,.86f,.66f),1.5f,2.9f);
    boothWash=Lamp("DJ booth wash",new Vector3(0,.5f,-1.0f),new Color(1f,.36f,.58f),1.0f,2.6f);
    for(int side=-1;side<=1;side+=2){var speaker=Mount("Cabaret loudspeaker",new Vector3(side*3.8f,0,4.5f));models.Create(2,speaker);}
+   // 2.18: the surrounds (StagePA.Hall), the stage's cabinet made small: each hangs on a brass arm from a side post or
+   // the back wall's bronze band, tipped down to the tables.
+   foreach(var channel in StagePA.Hall){if(channel.at.y<2)continue;var facing=StagePA.Facing(channel.at);
+    float wall=Mathf.Abs(channel.at.x)>6?7.21f-Mathf.Abs(channel.at.x):channel.at.z+7.32f,arm=wall-.1f;
+    var bracket=Mount("Cabaret wall loudspeaker",channel.at-facing*wall);bracket.localRotation=Quaternion.LookRotation(-facing);
+    Metal("Loudspeaker wall plate",PrimitiveType.Cube,new Vector3(0,0,-.01f),new Vector3(.13f,.24f,.02f),bracket);
+    Metal("Loudspeaker arm",PrimitiveType.Cylinder,new Vector3(0,0,-arm/2),new Vector3(.036f,arm/2,.036f),bracket).transform.localRotation=Quaternion.Euler(90,0,0);
+    var cabinet=new GameObject("Wall loudspeaker cabinet").transform;cabinet.SetParent(bracket,false);cabinet.localPosition=new Vector3(0,0,-wall);cabinet.localRotation=Quaternion.Euler(-12,0,0);cabinet.localScale=Vector3.one*.42f;
+    var pivot=new GameObject("Cabinet pivot").transform;pivot.SetParent(cabinet,false);pivot.localPosition=new Vector3(0,-.725f,0);models.Create(2,pivot);}
    var baseMount=Mount("Portable microphone dock",new Vector3(0,.476f,4.95f));stand=baseMount.gameObject;
    Metal("Microphone stand base",PrimitiveType.Cylinder,Vector3.up*.025f,new Vector3(.32f,.025f,.32f),baseMount);
    Metal("Microphone stand pole",PrimitiveType.Cylinder,Vector3.up*.60f,new Vector3(.025f,.60f,.025f),baseMount);
