@@ -5,9 +5,17 @@ namespace StarlightCabaret
     // The cadence comes from measured wheel travel on both the physical host and remote replicas.
     internal sealed class TrainSounds : MonoBehaviour
     {
-        AudioSource exhaust,whistle;
+        AudioSource exhaust,whistle,bell;
         AudioClip puff,departure;
-        internal AudioClip Whistle,Rolling;
+        internal AudioClip Whistle,Rolling,Bell;
+        float secondRing=-1;
+        /// The station bell before the train sets off by itself: rung twice, heard about the platform.
+        internal void RingDeparture()
+        {
+            if(!Bell)return;
+            if(!bell){bell=Source(.62f);bell.maxDistance=45;bell.minDistance=4;}
+            bell.PlayOneShot(Bell);secondRing=Time.time+Mathf.Min(Bell.length,2.2f)+.15f;
+        }
         float runningVolume;
         Vector3 previousPosition;
         float wheelTravel,quietTime;
@@ -49,6 +57,7 @@ namespace StarlightCabaret
         }
         void Update()
         {
+            if(secondRing>0&&Time.time>=secondRing){secondRing=-1;if(bell&&Bell)bell.PlayOneShot(Bell);}
             float travel=Vector3.Distance(transform.position,previousPosition);previousPosition=transform.position;
             float dt=Time.deltaTime;if(dt<=0 || travel>1f)return;
             if(Rolling)
