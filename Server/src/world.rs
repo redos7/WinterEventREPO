@@ -442,6 +442,8 @@ struct Tumble {
     rest: Vector,
     // Still on its foot, about to trip over it; once over, it slides on its side.
     upright: bool,
+    // How far it has eased into turning the way its player looks (see the lying branch of `Room::step`).
+    look: f32,
 }
 /// A new shape for a player's body is a new collider. The engine keeps the points of a resting
 /// contact from step to step in the collider's own frame; handed only a new shape it goes on
@@ -451,6 +453,10 @@ pub(crate) fn reshape(p: &mut Player, physics: &mut PhysicsWorld, shape: SharedS
     let Some(mut collider) = physics.remove_collider(p.collider) else { return };
     collider.set_shape(shape);
     p.collider = physics.insert_collider(collider, Some(p.body));
+}
+/// To so many parts of one (a body lying still sends the same numbers, and a patch carries no change of it).
+fn rounded<const N: usize>(v: [f32; N], parts: f32) -> [f32; N] {
+    v.map(|x| (x * parts).round() / parts)
 }
 /// Back on their feet as far as the body goes: upright, not spinning, the stuff of a walker. The
 /// caller gives it its shape and its place.
@@ -518,6 +524,18 @@ fn tumble_shape() -> SharedShape {
         (Pose::IDENTITY, SharedShape::capsule_y(0.0975, 0.20)),
         (Pose::from_translation(Vector::new(0., -0.097, 0.)), SharedShape::cuboid(0.135, 0.2005, 0.135)),
     ])
+}
+/// How far below its middle the tumble shape reaches, turned so.
+fn tumble_lowest(turn: Rotation) -> f32 {
+    let up = turn * Vector::Y;
+    let pill = -0.0975 * up.y.abs() - 0.20;
+    let foot = -0.097 * up.y
+        + [-1., 1.]
+            .iter()
+            .flat_map(|x| [-1., 1.].map(move |y| (*x, y)))
+            .flat_map(|(x, y)| [-1., 1.].map(move |z| (turn * Vector::new(x * 0.135, y * 0.2005, z * 0.135)).y))
+            .fold(f32::MAX, f32::min);
+    pill.min(foot)
 }
 /// Nobody on foot covers ground faster than this, whatever pushed them: a sprint is 5 m/s and
 /// the express, the fastest thing that can shove a player, runs at 4.6.
@@ -1274,6 +1292,44 @@ impl Room {
                     let slow = rb.linvel().length() < 0.5;
                     rb.set_linear_damping(if slow && !icy { 4. } else if slow { 0.8 } else { 0. });
                     rb.set_angular_damping(if slow { 6. } else { 1. });
+                    // Lain still for two seconds, the stock body turns to look the way its player looks, eased in over
+                    // two more (PlayerTumble.FixedUpdate: PhysFollowRotation toward the camera, at most 5 on its unit
+                    // inertia, at three a second); it ends up sitting the way the player faces, on its flat foot. The
+                    // stock body is 2 kg on that unit inertia and the torque lifts it onto its foot; this one weighs a
+                    // person (60 kg on 1.7) and the same torque does not stir it, so it is turned as the stock one
+                    // comes out: toward the look at three a second, at most 5 rad/s, and the ground lifts it as it turns.
+                    if fallen.still > 2. {
+                        // Turned by hand meanwhile: the ground does not turn it back between two turns.
+                        if fallen.look == 0. {
+                            rb.lock_rotations(true, true);
+                        }
+                        fallen.look = (fallen.look + 0.5 * dt).min(1.);
+                        let (yaw, pitch) = p.input.as_ref().map_or((0., 0.), |i| (i.yaw, i.pitch));
+                        let target = Rotation::from_rotation_y(yaw.to_radians()) * Rotation::from_rotation_x(pitch.to_radians());
+                        let turn = *rb.rotation();
+                        let mut delta = target * turn.inverse();
+                        if delta.w < 0. {
+                            delta = -delta;
+                        }
+                        let (axis, angle) = delta.to_axis_angle();
+                        let w = (axis * angle * 3.).clamp_length_max(5.) * fallen.look;
+                        if angle > 0.001 && w.is_finite() {
+                            // Turned about its middle its foot would go into the ground and the ground would shove it
+                            // aside (half a metre over the turn, and it toppled back); it is lifted by what the turn
+                            // lowers its lowest point instead, as a body rocking up onto its foot rises.
+                            let next = (Rotation::from_scaled_axis(w * dt) * turn).normalize();
+                            let lift = (tumble_lowest(turn) - tumble_lowest(next)).max(0.);
+                            rb.set_rotation(next, true);
+                            rb.set_translation(at + Vector::Y * lift, true);
+                        }
+                        rb.set_angvel(Vector::ZERO, true);
+                    } else {
+                        if fallen.look > 0. {
+                            rb.lock_rotations(false, true);
+                        }
+                        fallen.look = 0.;
+                    }
+                    p.tumble = Some(fallen);
                 }
                 continue;
             }
@@ -1308,7 +1364,7 @@ impl Room {
                 c.set_friction(TUMBLE_GRIP);
                 c.set_friction_combine_rule(CoefficientCombineRule::Min);
                 c.set_restitution(0.30);
-                p.tumble = Some(Tumble { still: 0., rest: at, upright: true });
+                p.tumble = Some(Tumble { still: 0., rest: at, upright: true, look: 0. });
                 // Knocked down by a tumbling body: down for the stock time at least, and held still first with the
                 // body that hit them (the speed and the turn it goes down with are given when the hold is over).
                 p.tumble_lock = std::mem::take(&mut p.knock_down).max(1.);
@@ -1399,11 +1455,10 @@ impl Room {
             }
         }
         self.physics.step();
-        // A body that is down and moving: how it is turned goes out five times a second (state goes out when the
-        // revision changes, at most that often), not only when something else happens to change.
-        if self.tick % 6 == 0
-            && self.players.values().any(|p| p.tumble.is_some() && (self.physics.bodies[p.body].linvel().length() > 0.05 || self.physics.bodies[p.body].angvel().length() > 0.1))
-        {
+        // A body that is down: how it is turned and how fast it turns go out five times a second (state goes out when
+        // the revision changes, at most that often), not only when something else happens to change; and once more
+        // when it has come to rest, or clients go on turning it with the last turning they had.
+        if self.tick % 6 == 0 && self.players.values().any(|p| p.tumble.is_some()) {
             self.revision += 1;
         }
         self.props_settle();
@@ -1519,7 +1574,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|self.physics.bodies[p.body].rotation().to_array()),"whirl":p.tumble.map(|_|self.physics.bodies[p.body].angvel().to_array()),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow","throw","colors"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow","throw","colors"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
