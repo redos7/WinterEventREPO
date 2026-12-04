@@ -63,7 +63,7 @@
   "Mod/CabaretLobbyCaption.cs": "b7bb5c43e57f53298ddf5c9ace85ace6541068e7163bed8cb083df99fee5bd83",
   "Mod/CabaretNetwork.cs": "10ed88e88287908b658d00f5f35e33ca152bbad3455935a578847ece048d0fa6",
   "Mod/CabaretPauseMenu.cs": "b82ceaef18b9882be30536bacd00e3b8b43623d3a94a0f059536af8b8de5584c",
-  "Mod/CabaretPlugin.cs": "2e7809c09968a647185e008df712cd4c3a56f24939fce36ca3e97c064dcafd75",
+  "Mod/CabaretPlugin.cs": "d33d49cf77f9e86b27cac133b4c27564606cdfb467ad7237836b5ff81e64fafe",
   "Mod/CabaretSeats.cs": "0725564fc37865bb142f8a7e3077c8ddc85b3554f0275b36d90dd3c89b866883",
   "Mod/CabaretServerJoin.cs": "5c0a9a8af4b3d0e1b7e3cee8e94a2faae6dd04ec64a604eb79ece0b4f3194a63",
   "Mod/CabaretSkinPicker.cs": "fe9222c07ca0563a6bd14f726348cbd7120e040890d06f89ba4534d0b5e3ec5a",
@@ -157,9 +157,9 @@
   "Mod/SkyArt/Midwinter sky.png": "1a7ff237dc7b8f2b1e5b4a26414b30c0e9077e593e1574a0fb55db76b8873299",
   "Mod/SkyArt/Sky aurora.png": "0f1df58f434b51f882885c0bbe3d845a87d8d2cfa7d89d881b03670625d7ca9d",
   "Mod/SkyArt/Sky cirrus.png": "7a94b5ef01bb54438156df58bc6b3ae53b19f87241d093493d7b8a0c7303b68a",
-  "Mod/SnowBurst.cs": "c146177a21b03e5bac03b05a7579ce624a78f6d88883833bc689a05909471c58",
+  "Mod/SnowBurst.cs": "af5f49d323e16e04f7614a577014ee818a20a61d6c40a88a9e74d86acd48830e",
   "Mod/Snowfall.cs": "2599bfa4d806d73cf245241fd095c9e2c1f50fe29f586fea63366ec6888ae3ea",
-  "Mod/Snowmen.cs": "dfeb41bdb5e37aa08d4394c64fc6e6e7e857bd6a7e28d90dda7a367a57c4f390",
+  "Mod/Snowmen.cs": "979240c775ddb1913b2a547de2eb72ff0069793af986cdc9ba5d5365418cd06b",
   "Mod/StageCurtains.cs": "398a254af78d805fc493c0acfaece76ea31bd66f536b8c59f0283db2a5d5e2f3",
   "Mod/StagePA.cs": "a8d07003af54b8d21881dc41e32dbd495aab3bd59ab37b615cf71c01910c9d03",
   "Mod/StagePropModels.cs": "449071ff2b2ed533b9d233883e6b360e3ecccd68e26f28e9455a998a74ba8d24",
@@ -168,7 +168,7 @@
   "Mod/StageProps/Speaker.glb": "03fb81d8f43a29d9f121487f9df7c5b7e4859a20d27894212e3cb909b995963f",
   "Mod/StageProps.cs": "39804c756a5badacbf4c6528679065e98ac1b77dad3af610b58163bb94f039af",
   "Mod/StageRoles.cs": "0afa9a1e8dbb00961260797c6ed9a75478d07c1c6156558db515ba294e83df1c",
-  "Mod/StarlightCabaret.csproj": "7226a814e755be812dcebeac37c0f6c1de00c24355166d183d1a5b0b83f7f08f",
+  "Mod/StarlightCabaret.csproj": "fa77feee1fbb8a65960843bad1ec7a9d8c1ad68b6ca168bc730fa0adf958cdcd",
   "Mod/StaticGltf.cs": "cf751c4bae636d10a389294f471e07f32b529f2628483fb707a19e938086c371",
   "Mod/StockRoomMute.cs": "14d035a0fd4c78469f2665aeffcfc3ab466a211db6db8086c5d7d2d782cb3f37",
   "Mod/TrainMotion.cs": "a8b32cf142562f23b7f9d60fe75a552bf4dff2b2e8f0dcbec62f10ee986f8a20",
@@ -198,5 +198,5 @@
   "Players/Christmas/SkinPortraits.png": "32468982440e1fd2bfc094d9a305164b3e7fe1e461cbd06ef6491e66c5aa0309",
   "Players/Christmas/Sylvie.glb": "03001d498d4796c4f24ef5464c533be0ede3bdbb482a280d2106c560ead7c502",
   "Players/Christmas/Yelena.glb": "f0ba57c6125a1bec7f09d32b4a173389b84236dc50dbd588efdd245c31425101",
-  "ci/plugin/StarlightCabaret.dll": "33134237a2541c22377bdc0803414a4393517c14214a6c06255d3072c933e22a"
+  "ci/plugin/StarlightCabaret.dll": "0afd26e5f82f9fe4ec59681eb9941d0b9abb8552e7f479b0fd7448edf5fa4f26"
 }
