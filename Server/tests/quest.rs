@@ -2989,3 +2989,88 @@ fn chest_gets_lighter_with_a_member_gone_and_the_one_left_carries_it() {
         assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "the one left ({gone}): {result}");
     }
 }
+
+/// The ways a member leaves a running room: the host sends them to the hall, their connection drops, or it
+/// drops and they come back (in their team again, by their name, but in the hall).
+const GONE: [&str; 3] = ["sent home", "dropped", "came back"];
+fn gone(g: &mut Game, actor: i32, how: &str) {
+    match how {
+        "sent home" => g.host(QuestCommand::Home { actor }).unwrap(),
+        "dropped" => g.r.leave(actor).unwrap(),
+        _ => {
+            g.r.leave(actor).unwrap();
+            g.r.join(actor + 10, format!("guest{actor}")).unwrap();
+            let teams = g.snap()["quest"]["teams"].clone();
+            let team = teams.as_array().unwrap().iter().find(|t| t["id"] == 1).unwrap().clone();
+            assert!(team["members"].as_array().unwrap().contains(&json!(actor + 10)), "back in the team: {team}");
+        }
+    }
+    g.wait(10);
+}
+/// How the room ended, once it has.
+fn ended(g: &mut Game, room: &str, how: &str) -> Value {
+    for _ in 0..300 {
+        if g.result(room).is_some() {
+            break;
+        }
+        g.wait(1);
+    }
+    outcome(g, room, how)
+}
+
+/// The rooms that wait for people count the members in the room, as the chest does: one sent to the hall, one
+/// who dropped, or one who came back to the hall is not waited for. (The wardrobe matched the costumes of the
+/// whole team, the floor waited for every walker of the team, the mirrors and the bridge for as many as the team
+/// has, and the plates' load was drawn once for the team: the rest could never finish, the run could only run
+/// out or be skipped.) The floor with no walker left ends at once: its guides cannot leave the gallery.
+#[test]
+fn rooms_play_on_with_a_member_gone() {
+    for how in GONE {
+        // The wardrobe: the two left wear two of the three costumes drawn and show the face.
+        let mut g = Game::new(3);
+        g.host(QuestCommand::Deal { size: 3 }).unwrap();
+        start(&mut g, 1, "wardrobe");
+        gone(&mut g, 3, how);
+        play_wardrobe(&mut g, &[1, 2]);
+        assert_eq!(ended(&mut g, "wardrobe", how)["outcome"], "solved", "the wardrobe, a member {how}");
+
+        // The floor: walkers 1 and 3, guide 2; the walker left crosses alone.
+        let mut g = Game::new(3);
+        g.host(QuestCommand::Deal { size: 3 }).unwrap();
+        start(&mut g, 1, "floor");
+        gone(&mut g, 3, how);
+        play_floor(&mut g);
+        assert_eq!(ended(&mut g, "floor", how)["outcome"], "solved", "the floor, a walker {how}");
+        // With the only walker gone the guide, behind the gallery's glass, is not kept waiting.
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "floor");
+        gone(&mut g, 1, how);
+        assert_eq!(ended(&mut g, "floor", how)["outcome"], "skipped", "the floor, its only walker {how}");
+
+        // The mirrors: the one left stands on one plate.
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "mirrors");
+        gone(&mut g, 2, how);
+        let (result, _) = play_mirrors(&mut g, &[1]);
+        assert_eq!(result["outcome"], "solved", "the mirrors, a member {how}");
+
+        // The bridge: the one left on the far side is everybody.
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "bridge");
+        gone(&mut g, 2, how);
+        play_bridge(&mut g);
+        assert_eq!(ended(&mut g, "bridge", how)["outcome"], "solved", "the bridge, a member {how}");
+
+        // The plates: the load is drawn again for two, one on a plate and one at the lever.
+        let mut g = Game::new(3);
+        g.host(QuestCommand::Deal { size: 3 }).unwrap();
+        start(&mut g, 1, "plates");
+        gone(&mut g, 3, how);
+        assert_eq!(usizes(&state_of(&g, "plates")["need"]).iter().sum::<usize>(), 1, "the load is for the two left ({how})");
+        play_plates(&mut g, 2);
+        assert_eq!(ended(&mut g, "plates", how)["outcome"], "solved", "the plates, a member {how}");
+    }
+}
