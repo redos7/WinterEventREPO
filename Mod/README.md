@@ -599,7 +599,11 @@ is nothing to pack and no coins turn up.
 far from their own spot as one stood from the middle of the world: some seventy metres off, out of
 sight. Depending on how one's game had loaded one saw nobody, or only those who had come in first.
 Guests are drawn now from the game's own avatar and stand on their own spot however late they come
-in. They wear the avatar's own colour for the time being (before, everybody wore one's own).
+in.
+
+**Everybody in their own colours.** Each player is seen by the others in the colours they chose in the
+game, part by part (before, one saw every guest in one's own colours). A player on an older version is
+seen in the game's first colour.
 
 **Not thrown out when the server falls silent.** Three seconds without a word from the Event Server
 (a stalled line, a busy connection) threw one out to the menu with «Native world state stopped

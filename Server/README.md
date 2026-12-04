@@ -417,6 +417,11 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
   (world log `PROPTRACE`), to measure in the real game how far behind the server a client draws props.
   The 2.18 client draws the prop in its own hand from its own run of `props_hold` and everybody else's
   where the server has them now (Mod/NativeProps.cs); nothing changed on the wire.
+- **Avatar colours** (`world.rs`, action `colors {colors}`): a player's colours in the game's own palette,
+  two hex digits a colour part (SemiFunc.CosmeticType order) or two for the whole avatar, at most 48 parts.
+  The server keeps them as said and passes them on in each player's `colors` ("" until said; a patch carries
+  them when they change); it does not read them. `colors` is in `implemented`, and the adapter passes the
+  action. Clients say them until the snapshot shows them (again after a reconnect).
 - **The adapter's limits** are buckets now: 45 inputs a second with 180 at a stretch, 10 actions a second
   with 40 at a stretch (it was sixty inputs and ten actions in each whole second). A line that stalled
   lets out a few seconds of inputs at once; those are taken, not refused, and inputs beyond the bucket
