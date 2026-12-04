@@ -1835,8 +1835,7 @@ impl Room {
                 }
                 (PuzzleDef::Deliver { zone, kind, all_hands }, PuzzleState::Deliver { placed, total }) => {
                     // The weight follows the members in the room: one sent home (still in the team) or dropped
-                    // takes their share along (set once at the start, the rest could never lift it again), and
-                    // it is set again after a restart.
+                    // takes their share along (set once at the start, the rest could never lift it again).
                     if *all_hands {
                         let mass = run.level.each_carries() * here.len().max(1) as f32;
                         let colliders = &self.physics.colliders;
