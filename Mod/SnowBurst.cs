@@ -10,6 +10,8 @@ namespace StarlightCabaret
     // glints in it; clods of packed snow, the lump's own snow, flung out under gravity, that bounce, slide, come to rest
     // and crumble; a dusting left lying where it burst that fades in a few seconds; and a dusting on whoever it caught.
     // All of it by the lump's size: a snowball is a quick puff and a few crumbs, a big lump a heavy burst with big clods.
+    // A lump the server has broken into pieces (2.18.1), real lumps that fly out of the burst, flings crumbs instead of
+    // clods: the pieces are its clods, and clods besides them would read as pieces one cannot take up.
     // Each part is one particle system shared by every burst (one draw each; its particles are its pool, capped), and
     // each burst's chance comes from the server's number for it, so that everybody sees the same burst.
     internal sealed class SnowBurst
@@ -223,7 +225,8 @@ namespace StarlightCabaret
         /// A lump of `size` (its radius) broken at `at` (`level` 1 to 3: light, medium, heavy), going `velocity`; level 0 is a
         /// puff, snow knocked about without a lump broken (a snowman falling to lumps): powder and crumbs only. `icy`: on the
         /// pond, whose ice is drawn 3 cm over the ground the clods come to rest on (Grounds.Pond): none so small it sinks from sight.
-        internal bool Burst(int n, Vector3 at, float size, int level, Vector3 velocity, bool icy = false)
+        /// `pieces`: how many real lumps it broke into (crumbs then, no clods).
+        internal bool Burst(int n, Vector3 at, float size, int level, Vector3 velocity, bool icy = false, int pieces = 0)
         {
             if (!powder) return false;
             Seed(n, size);
@@ -270,14 +273,16 @@ namespace StarlightCabaret
                 emit.startSize = R(.012f, .03f); emit.startLifetime = R(.8f, 2.2f); emit.startColor = new Color(.86f, .92f, 1f, R(.7f, 1f)); emit.randomSeed = Seed32();
                 glints.Emit(emit, 1);
             }
-            // The clods, flung out and up from where it burst, a little on the way it went.
-            int flung = level == 0 ? Mathf.RoundToInt(Mathf.Lerp(2, 5, big)) : Mathf.RoundToInt(Mathf.Lerp(4, 24, big) * weight * share);
+            // The clods, flung out and up from where it burst, a little on the way it went; crumbs only, fewer, round the
+            // real pieces of one the server broke into lumps.
+            bool crumbs = pieces > 0 && level > 0;
+            int flung = level == 0 ? Mathf.RoundToInt(Mathf.Lerp(2, 5, big)) : Mathf.RoundToInt(Mathf.Lerp(4, 24, big) * weight * share * (crumbs ? .6f : 1));
             emit = new ParticleSystem.EmitParams();
             for (int i = 0; i < flung; i++)
             {
                 var way = Round(); way.y = Mathf.Abs(way.y) * .75f + .2f; way.Normalize();
-                // The first few of a big one are big pieces, the rest small.
-                float piece = i < 3 && big > .35f && level > 0 ? R(.26f, .4f) : R(.08f, .2f + .1f * big);
+                // The first few of a big one are big pieces, the rest small; crumbs no bigger than a few centimetres.
+                float piece = crumbs ? R(.05f, .1f) * Mathf.Min(1, .3f / size) : i < 3 && big > .35f && level > 0 ? R(.26f, .4f) : R(.08f, .2f + .1f * big);
                 emit.position = at + way * size * R(.15f, .65f);
                 emit.velocity = way * (1.3f + 2.6f * big) * R(.45f, 1.1f) * (level == 0 ? .5f : 1) * (1.15f - piece) + drift;
                 emit.startSize = Mathf.Max(icy ? .04f : .012f, size * piece); emit.rotation3D = new Vector3(R(0, 360), R(0, 360), R(0, 360));
