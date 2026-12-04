@@ -636,7 +636,10 @@ shine like a rink under the moon and the lamps, and the hall's hearthstone floor
 trees no longer look wet. What is ice still is: the pond to its rim, the arcade's crystals, the
 icehouse's crystals and mirrors. The creek is frosted over.
 
-**Fixed.** Leaving the estate no longer writes errors about the token stack into the log.
+**Fixed.** A team seated on the express for the night run is no longer put off it as it moves off: the
+game took the seat it was given for one it had to claim, asked to get off again and again while the
+train ran, and a rider let off could not work the lock. Leaving the estate no longer writes errors
+about the token stack into the log.
 
 The Event Server of 2.18 is needed for throwing, a thrown cup's splash and the operator staying put;
 on a 2.17 one the key does what it did there.
