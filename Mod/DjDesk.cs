@@ -64,7 +64,7 @@ namespace StarlightCabaret
             BuildLists();
             // The bottom: Back (the page's own button) and what moves the evening on.
             template.resizeButton=true;template.transform.SetParent(layer,false);
-            bottom=new Strip(this,0,-H/2+20,.74f,Strip.Align.Centre);
+            bottom=Line("bottom",0,-H/2+20,.74f,Strip.Align.Centre);
             bottom.Use(template,"Назад",Close);
             bottom.Add("Пред.",()=>DjDeck.Prev());bottom.Add("Далее",()=>DjDeck.Next());bottom.Add("Стоп",()=>DjDeck.Stop("Музыка остановлена"));bottom.Add("",()=>{DjDeck.AutoMix=!DjDeck.AutoMix;DjDeck.Changed();});
             Labels();
@@ -72,6 +72,8 @@ namespace StarlightCabaret
         }
         TextMeshProUGUI Text(string name,float x,float y,float width,float height,float size,Color colour,TextAlignmentOptions align,Transform parent=null)
         {
+            // Middle by the font's line, not the letters' shapes: a line's baseline must not move with what it says.
+            align=align==TextAlignmentOptions.MidlineLeft?TextAlignmentOptions.Left:align==TextAlignmentOptions.MidlineRight?TextAlignmentOptions.Right:align==TextAlignmentOptions.Midline?TextAlignmentOptions.Center:align;
             var t=new GameObject(name,typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();t.transform.SetParent(parent?parent:layer,false);
             t.font=font;t.fontSize=size;t.color=colour;t.raycastTarget=false;t.richText=false;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Ellipsis;t.alignment=align;t.margin=Vector4.zero;
             // Taller than its line: a glyph from a fallback font is higher than the line and would count as overflow.
@@ -91,8 +93,11 @@ namespace StarlightCabaret
             internal enum Align{Left,Right,Centre}
             readonly DjDesk desk;readonly float x,y,scale;readonly Align align;readonly Transform parent;
             internal readonly List<MenuButton> Buttons=new List<MenuButton>();
+            /// The line's own words (a row's title, a header): set on the buttons' baseline.
+            internal readonly List<TextMeshProUGUI> Texts=new List<TextMeshProUGUI>();
+            internal readonly string Name;
             internal float Width{get;private set;}
-            internal Strip(DjDesk desk,float x,float y,float scale,Align align,Transform parent=null){this.desk=desk;this.x=x;this.y=y;this.scale=scale;this.align=align;this.parent=parent?parent:desk.layer;}
+            internal Strip(DjDesk desk,string name,float x,float y,float scale,Align align,Transform parent=null){this.desk=desk;Name=name;this.x=x;this.y=y;this.scale=scale;this.align=align;this.parent=parent?parent:desk.layer;}
             internal MenuButton Add(string label,UnityAction action){var b=Instantiate(desk.template,parent,false);b.name="DJ "+label;return Use(b,label,action);}
             internal MenuButton Use(MenuButton b,string label,UnityAction action)
             {
@@ -111,8 +116,31 @@ namespace StarlightCabaret
                     var r=(RectTransform)shown[i].transform;
                     CabaretPauseMenu.Pin(r,new Vector3(at+r.pivot.x*widths[i],y+(r.pivot.y-.5f)*r.sizeDelta.y*scale,0));at+=widths[i]+gap*scale;
                 }
+                Snap();
             }
+            /// One baseline for the line: each label's own (a word whose letters come from another font sits otherwise
+            /// higher or lower: CUE among Cyrillic words), measured from the made text and the button moved by the difference.
+            internal void Snap()
+            {
+                float target=float.NaN;
+                foreach(var b in Buttons.Where(b=>b.gameObject.activeSelf))
+                {
+                    float line=desk.Baseline(Label(b));if(float.IsNaN(line))continue;if(float.IsNaN(target)){target=line;continue;}
+                    var r=(RectTransform)b.transform;if(Mathf.Abs(target-line)>.01f)CabaretPauseMenu.Pin(r,r.localPosition+Vector3.up*(target-line));
+                }
+                if(float.IsNaN(target))return;
+                foreach(var t in Texts){if(!t||!t.isActiveAndEnabled)continue;float line=desk.Baseline(t);if(!float.IsNaN(line)&&Mathf.Abs(target-line)>.01f)t.rectTransform.anchoredPosition+=Vector2.up*(target-line);}
+            }
+            internal static TextMeshProUGUI Label(MenuButton b)=>b.GetComponentInChildren<TextMeshProUGUI>(true);
         }
+        /// A text's first baseline in the desk's layer (its mesh made now).
+        float Baseline(TextMeshProUGUI t)
+        {
+            if(!t||string.IsNullOrEmpty(t.text))return float.NaN;t.ForceMeshUpdate();var info=t.textInfo;if(info==null||info.lineCount==0||info.characterCount==0)return float.NaN;
+            return layer.InverseTransformPoint(t.rectTransform.TransformPoint(new Vector3(0,info.lineInfo[0].baseline,0))).y;
+        }
+        readonly List<Strip> strips=new List<Strip>(),rowStrips=new List<Strip>();
+        Strip Line(string name,float x,float y,float scale,Strip.Align align,Transform parent=null){var st=new Strip(this,name,x,y,scale,align,parent);(parent?rowStrips:strips).Add(st);return st;}
         Strip bottom;
 
         // ---- the settings' slider, made the desk's: no game setting behind it, the desk reads and sets it
@@ -177,7 +205,7 @@ namespace StarlightCabaret
         }
 
         // ---- the decks
-        sealed class DeckView{internal TextMeshProUGUI Title,Time,State;internal Knob Seek;internal Strip Keys;}
+        sealed class DeckView{internal TextMeshProUGUI Title,Time,State;internal SeekBar Seek;internal Strip Keys;}
         readonly DeckView[] decks=new DeckView[2];
         void BuildDeck(int d)
         {
@@ -186,12 +214,65 @@ namespace StarlightCabaret
             v.Title=Text("Title",x,top-6,Col-70,16,14,Ink,TextAlignmentOptions.MidlineLeft);
             v.State=Text("State",x+Col-70,top-6,70,16,11,Dim,TextAlignmentOptions.MidlineRight);
             v.Time=Text("Time",x,top-22,Col,13,11,Dim,TextAlignmentOptions.MidlineLeft);
-            v.Seek=Slider("Позиция",x,top-42,Col,20,1000,()=>{var m=DjDeck.Mixer[d];return m.Length>0?(float)(m.Seconds/m.Length):0;},f=>DjDeck.Seek(d,f*DjDeck.Mixer[d].Length),
-                ()=>{var m=DjDeck.Mixer[d];return m.Length>0?"−"+Clock(m.Length-(float)m.Seconds):"";},()=>{var m=DjDeck.Mixer[d];return m.Length>0?Clock((float)m.Seconds)+" / "+Clock(m.Length):"нет трека";});
-            v.Keys=new Strip(this,x,top-66,.56f,Strip.Align.Left);
-            v.Keys.Add("Пуск",()=>DjDeck.Toggle(d));v.Keys.Add("Cue",()=>DjDeck.Cue(d));v.Keys.Add("Слушать",()=>DjDeck.Listen(d));v.Keys.Add("Свести сюда",()=>DjDeck.MixTo(d));
+            // The position: the deck's whole width, the stock slider's own track and fill.
+            v.Seek=new SeekBar(this,d,x,top-42,Col,18);
+            v.Keys=Line("deck "+DjDeck.Name(d),x,top-66,.56f,Strip.Align.Left);
+            v.Keys.Add("Пуск",()=>DjDeck.Toggle(d));v.Keys.Add("CUE",()=>DjDeck.Cue(d));v.Keys.Add("Слушать",()=>DjDeck.Listen(d));v.Keys.Add("Свести сюда",()=>DjDeck.MixTo(d));
         }
         static string Clock(float seconds){int s=Mathf.Max(0,Mathf.RoundToInt(seconds));return s/60+":"+(s%60).ToString("00");}
+
+        // A deck's position over its whole width, in the stock slider's own dress (its track's and fill's sprite and
+        // colour, its pointer), the time over it light on the track and dark on the fill as the slider writes its
+        // value. Pressed and dragged with the mouse, with the menu's own hover, click and tick.
+        internal sealed class SeekBar
+        {
+            readonly DjDesk desk;readonly int deck;internal RectTransform Area;readonly RectTransform fillMask,pointer;readonly TextMeshProUGUI[] times=new TextMeshProUGUI[4];
+            bool dragging,hovering;float lastSet=-1,lastTick;
+            static readonly Color OnFill=new Color(.07f,.08f,.14f,1);
+            static Image Look(Transform t)=>t?t.GetComponent<Image>()??t.GetComponentInChildren<Image>(true):null;
+            Image Piece(string name,Transform parent,Image like,Color fallback)
+            {
+                var go=new GameObject(name,typeof(RectTransform),typeof(Image));go.transform.SetParent(parent,false);var image=go.GetComponent<Image>();image.raycastTarget=false;
+                if(like&&like.sprite){image.sprite=like.sprite;image.type=like.type;image.pixelsPerUnitMultiplier=like.pixelsPerUnitMultiplier;image.color=like.color;}else image.color=like?like.color:fallback;
+                return image;
+            }
+            internal SeekBar(DjDesk desk,int deck,float x,float y,float width,float height)
+            {
+                this.desk=desk;this.deck=deck;var stock=SliderSource()?.GetComponent<MenuSlider>();
+                var back=Piece("Seek "+DjDeck.Name(deck),desk.layer,Look(stock?stock.sliderBG:null),new Color(.12f,.16f,.30f,1));Area=back.rectTransform;Place(Area,x,y-height/2,width,height);
+                fillMask=new GameObject("Seek fill",typeof(RectTransform),typeof(RectMask2D)).GetComponent<RectTransform>();fillMask.SetParent(Area,false);Place(fillMask,0,0,0,height);
+                Place(Piece("Fill",fillMask,Look(stock?stock.settingsBar:null),new Color(1f,.58f,.12f,1)).rectTransform,0,0,width,height);
+                for(int i=0;i<4;i++)
+                {
+                    bool onFill=i>=2,right=i%2==1;
+                    times[i]=desk.Text(right?"Left":"Elapsed",right?width/2:6,height/2,width/2-6,height-2,12,onFill?OnFill:Ink,right?TextAlignmentOptions.Right:TextAlignmentOptions.Left,onFill?fillMask:Area);
+                }
+                pointer=Piece("Pointer",Area,Look(stock?stock.barPointer:null),Color.white).rectTransform;Place(pointer,0,-2,2,height+4);pointer.gameObject.SetActive(false);
+            }
+            /// Where the deck is, as a pointer dragging the bar to `at` (0..1) puts it.
+            internal void Set(float at)
+            {
+                var m=DjDeck.Mixer[deck];if(m.Length<=0||Mathf.Abs(at-lastSet)<.0005f)return;lastSet=at;DjDeck.Seek(deck,at*m.Length);
+                if(Time.unscaledTime-lastTick>.06f){lastTick=Time.unscaledTime;MenuManager.instance.MenuEffectClick(MenuManager.MenuClickEffectType.Tick,desk.page);}
+            }
+            internal void Frame(Camera eye)
+            {
+                var m=DjDeck.Mixer[deck];float length=m.Length,at=length>0?(float)(m.Seconds/length):0,width=Area.rect.width;
+                bool over=length>0&&RectTransformUtility.RectangleContainsScreenPoint(Area,Input.mousePosition,eye);
+                if(over&&!hovering)MenuManager.instance.MenuEffectHover();hovering=over;
+                if(over&&Input.GetMouseButtonDown(0)){dragging=true;lastSet=-1;MenuManager.instance.MenuEffectClick(MenuManager.MenuClickEffectType.Action,desk.page);}
+                if(dragging&&!Input.GetMouseButton(0))dragging=false;
+                if((over||dragging)&&RectTransformUtility.ScreenPointToLocalPointInRectangle(Area,Input.mousePosition,eye,out var local))
+                {
+                    float f=Mathf.Clamp01(local.x/width);pointer.gameObject.SetActive(true);pointer.anchoredPosition=new Vector2(f*width-1,-2);if(dragging){Set(f);at=f;}
+                }
+                else if(pointer.gameObject.activeSelf)pointer.gameObject.SetActive(false);
+                fillMask.sizeDelta=new Vector2(width*at,Area.rect.height);
+                string elapsed=length>0?Clock(at*length)+" / "+Clock(length):"нет трека",left=length>0?"−"+Clock(length-at*length):"";
+                for(int i=0;i<4;i++)DjDesk.Set(times[i],i%2==0?elapsed:left);
+            }
+        }
+        internal void DragSeek(int deck,float at)=>decks[deck].Seek.Set(at);
 
         // ---- the mixer
         Knob music,mic,duck,fader,fade,monitor;TextMeshProUGUI meterValue,talk,clip;Image meterFill,meterPeak,meterColour;Strip mixKeys;float meterShown,meterHeld,meterHeldAt;
@@ -209,14 +290,15 @@ namespace StarlightCabaret
             // What goes out, as the hall gets it (after the limiter): the level, its peak, and when the mix went over
             // full scale before the limiter caught it.
             float y=top-54;
-            Text("Out",left,y,64,12,11,Amber,TextAlignmentOptions.MidlineLeft).text="В ЗАЛ";
+            var outLabel=Text("Out",left,y,64,12,11,Amber,TextAlignmentOptions.MidlineLeft);outLabel.text="В ЗАЛ";
             Box("Meter track",left+64,y-6,MeterW,12,new Color(.16f,.16f,.18f,1));
             Box("Meter loud",left+64+MeterW*.85f,y-6,MeterW*.15f,12,new Color(.35f,.1f,.08f,1));
             meterFill=Box("Meter fill",left+64,y-6,0,12,Go);meterColour=meterFill;meterPeak=Box("Meter peak",left+64,y-8,3,16,new Color(1f,.95f,.8f,1));
             meterValue=Text("Meter value",left+64+MeterW+6,y,Col-64-MeterW-6,12,11,Ink,TextAlignmentOptions.MidlineLeft);
             clip=Text("Clip",left+64+MeterW-46,y+14,46,10,9,Hot,TextAlignmentOptions.MidlineRight);
-            mixKeys=new Strip(this,right,y,.56f,Strip.Align.Left);mixKeys.Add("",()=>DjDeck.MicToggle());
+            mixKeys=Line("mixer",right,y,.56f,Strip.Align.Left);mixKeys.Add("",()=>DjDeck.MicToggle());
             talk=Text("Talk",right+130,y,Col-130,12,11,Go,TextAlignmentOptions.MidlineLeft);
+            mixKeys.Texts.AddRange(new[]{outLabel,meterValue,talk});
         }
         static string Db(float gain)=>gain<1e-4f?"выкл":(20*Mathf.Log10(gain)>=0?"+":"−")+Mathf.Abs(20*Mathf.Log10(gain)).ToString("F0")+" дБ";
 
@@ -227,10 +309,10 @@ namespace StarlightCabaret
         {
             float left=-W/2+20,right=Gap/2,top=-38;
             libraryTitle=Text("Library",left,top,150,13,12,Amber,TextAlignmentOptions.MidlineLeft);
-            libraryKeys=new Strip(this,left+Col,top,.5f,Strip.Align.Right);
+            libraryKeys=Line("library header",left+Col,top,.5f,Strip.Align.Right);libraryKeys.Texts.Add(libraryTitle);
             libraryKeys.Add("Поиск",Search);libraryKeys.Add("Сброс",()=>{DjDeck.Filter="";libraryFrom=0;});libraryKeys.Add("Обновить",()=>DjDeck.Scan(true));libraryKeys.Add("Папка",DjDeck.OpenFolder);
             queueTitle=Text("Queue",right,top,120,13,12,Amber,TextAlignmentOptions.MidlineLeft);
-            queueKeys=new Strip(this,right+Col,top,.5f,Strip.Align.Right);
+            queueKeys=Line("queue header",right+Col,top,.5f,Strip.Align.Right);queueKeys.Texts.Add(queueTitle);
             queueKeys.Add("",()=>{DjDeck.Shuffle=!DjDeck.Shuffle;DjDeck.Changed();});queueKeys.Add("",()=>{DjDeck.Repeat=(DjDeck.Repeat+1)%3;DjDeck.Changed();});queueKeys.Add("Очистить",DjDeck.ClearQueue);
             libraryArea=Area("Library rows",left,top-10,Col);queueArea=Area("Queue rows",right,top-10,Col);
         }
@@ -253,9 +335,9 @@ namespace StarlightCabaret
             string now=libraryFrom+"|"+queueFrom+"|"+DjDeck.Filter+"|"+string.Join("/",shown.Skip(libraryFrom).Take(Rows).Select(t=>t.Title+t.Seconds.ToString("F0")))+"|"+string.Join("/",queue.Skip(queueFrom).Take(Rows).Select(t=>t.Title))+"|"+queue.Count+"|"+DjDeck.Tracks.Count
                 +"|"+DjDeck.Sides[0].Track?.Path+"|"+DjDeck.Sides[1].Track?.Path;
             if(now==listSignature)return;listSignature=now;
-            foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}rows.Clear();
+            foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}rows.Clear();rowStrips.Clear();
             libraryTitle.text=DjDeck.Filter.Length>0?"ПОИСК «"+DjDeck.Filter+"» · "+shown.Count+" из "+DjDeck.Tracks.Count:"БИБЛИОТЕКА · "+DjDeck.Tracks.Count;
-            libraryKeys.Show(1,DjDeck.Filter.Length>0);
+            libraryKeys.Show(1,DjDeck.Filter.Length>0);libraryKeys.Snap();
             if(DjDeck.Tracks.Count==0){Row(libraryArea,0,"Музыки нет: положите ogg, mp3 или wav в папку",null);Row(libraryArea,1,DjDeck.Folder,null);}
             else if(shown.Count==0)Row(libraryArea,0,"Ничего не нашлось",null);
             for(int i=0;i<Rows&&libraryFrom+i<shown.Count;i++)
@@ -263,8 +345,8 @@ namespace StarlightCabaret
                 var t=shown[libraryFrom+i];string on=DjDeck.Sides[0].Track==t?" [A]":DjDeck.Sides[1].Track==t?" [B]":"";
                 Row(libraryArea,i,t.Title+(t.Seconds>0?" · "+Clock(t.Seconds):"")+on,new (string,UnityAction)[]{("A",()=>DjDeck.Load(0,t)),("B",()=>DjDeck.Load(1,t)),("В очередь",()=>DjDeck.Enqueue(t))});
             }
-            if(libraryFrom+Rows<shown.Count||libraryFrom>0)libraryTitle.text+="  ("+(libraryFrom+1)+"–"+Mathf.Min(shown.Count,libraryFrom+Rows)+")";
-            queueTitle.text="ОЧЕРЕДЬ · "+queue.Count;
+            if(libraryFrom+Rows<shown.Count||libraryFrom>0)libraryTitle.text+="  ("+(libraryFrom+1)+"–"+Mathf.Min(shown.Count,libraryFrom+Rows)+")";libraryKeys.Snap();
+            queueTitle.text="ОЧЕРЕДЬ · "+queue.Count;queueKeys.Snap();
             if(queue.Count==0)Row(queueArea,0,DjDeck.Tracks.Count>0?"Пусто: «В очередь» у трека в библиотеке":"Пусто",null);
             for(int i=0;i<Rows&&queueFrom+i<queue.Count;i++)
             {
@@ -277,13 +359,14 @@ namespace StarlightCabaret
         {
             var row=new GameObject("DJ row",typeof(RectTransform));row.transform.SetParent(area,false);rows.Add(row);
             var rect=(RectTransform)row.transform;Place(rect,0,area.rect.height-(index+1)*RowH,area.rect.width,RowH);
-            float right=0;
+            float right=0;Strip strip=null;
             if(buttons!=null)
             {
-                var strip=new Strip(this,area.rect.width,RowH/2,.46f,Strip.Align.Right,row.transform);
+                strip=Line((area==libraryArea?"library":"queue")+" row "+(index+1),area.rect.width,RowH/2,.46f,Strip.Align.Right,row.transform);
                 foreach(var b in buttons)strip.Add(b.label,b.action);right=strip.Width+6;
             }
             var label=Text("Text",4,RowH/2,area.rect.width-right-6,RowH-2,12,Ink,TextAlignmentOptions.MidlineLeft,row.transform);label.text=text;
+            if(strip!=null){strip.Texts.Add(label);strip.Snap();}
         }
         void Wheel()
         {
@@ -299,7 +382,7 @@ namespace StarlightCabaret
         }
 
         // ---- every frame
-        float listsAt;
+        float listsAt,snapAt;
         void Update()
         {
             if(!popup)return;
@@ -307,6 +390,10 @@ namespace StarlightCabaret
             if(Current(MenuManager.instance)==page&&!Typing&&SemiFunc.InputDown(InputKey.Back)){Close();return;}
             var m=DjDeck.Mixer;
             foreach(var k in knobs)Drive(k);
+            var canvas=layer.GetComponentInParent<Canvas>();var eye=canvas&&canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;
+            foreach(var v in decks)v.Seek.Frame(eye);
+            // The mixer line's words change as it plays: their baseline is checked twice a second.
+            if(Time.unscaledTime>=snapAt){snapAt=Time.unscaledTime+.5f;mixKeys.Snap();}
             Wheel();
             if(Time.unscaledTime>=listsAt){listsAt=Time.unscaledTime+.25f;DjDeck.Scan();Lists();}
         }
@@ -350,6 +437,42 @@ namespace StarlightCabaret
             if((bool?)StageRoles.Mine?["role"]?["at_desk"]==true&&CameraAim.Instance)CameraAim.Instance.SetPlayerAim(Quaternion.Euler(0,180,0),true);
         }
 
+        /// How straight the page's lines are, measured on what is drawn, in pixels of a 1080-line screen: in each line of
+        /// buttons the labels' baselines and the middles of their capitals, the buttons' own middles and the gaps between
+        /// them; the line's own words against its buttons; the rows' buttons in columns; the slider rows of the two
+        /// mixer columns. For the probe: "worst baseline 0.0 centre 0.3 ..." and the worst line of each.
+        internal static string Alignment()
+        {
+            var d=shown;if(!d)return "closed";var canvas=d.layer.GetComponentInParent<Canvas>();var eye=canvas&&canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;float px=1080f/Screen.height;
+            Vector2 P(Vector3 world)=>RectTransformUtility.WorldToScreenPoint(eye,world)*px;
+            float Line(TextMeshProUGUI t){var i=t.textInfo;return i==null||i.lineCount==0?float.NaN:P(t.rectTransform.TransformPoint(new Vector3(0,i.lineInfo[0].baseline,0))).y;}
+            // The middle of the capitals: half way between the baseline and the tops of the letters drawn.
+            float Middle(TextMeshProUGUI t){var i=t.textInfo;if(i==null||i.characterCount==0)return float.NaN;float top=float.MinValue,base_=float.NaN;
+                for(int k=0;k<i.characterCount;k++){var c=i.characterInfo[k];if(!c.isVisible)continue;var w=P(t.rectTransform.TransformPoint(new Vector3(0,c.topLeft.y,0))).y;if(w>top)top=w;if(float.IsNaN(base_))base_=P(t.rectTransform.TransformPoint(new Vector3(0,c.baseLine,0))).y;}
+                return top==float.MinValue?float.NaN:(top+base_)/2;}
+            float Spread(IEnumerable<float> v){var a=v.Where(x=>!float.IsNaN(x)).ToArray();return a.Length<2?0:a.Max()-a.Min();}
+            var worst=new Dictionary<string,(float value,string line)>();void Note(string what,float value,string line){if(!worst.TryGetValue(what,out var w)||value>w.value)worst[what]=(value,line);}
+            var columns=new Dictionary<string,List<float>>();int lines=0;
+            foreach(var st in d.strips.Concat(d.rowStrips))
+            {
+                var bs=st.Buttons.Where(b=>b&&b.isActiveAndEnabled).OrderBy(b=>b.transform.position.x).ToArray();if(bs.Length==0)continue;lines++;
+                foreach(var b in bs)Strip.Label(b).ForceMeshUpdate();
+                var labels=bs.Select(Strip.Label).ToArray();var baselines=labels.Select(Line).ToArray();
+                Note("baseline",Spread(baselines),st.Name);Note("centre",Spread(labels.Select(Middle)),st.Name);
+                var rects=bs.Select(b=>{var c=new Vector3[4];((RectTransform)b.transform).GetWorldCorners(c);return (a:P(c[0]),b:P(c[2]));}).ToArray();
+                Note("rect",Spread(rects.Select(r=>(r.a.y+r.b.y)/2)),st.Name);
+                if(rects.Length>2)Note("gap",Spread(Enumerable.Range(1,rects.Length-1).Select(k=>rects[k].a.x-rects[k-1].b.x)),st.Name);
+                foreach(var t in st.Texts.Where(t=>t&&t.isActiveAndEnabled&&t.text.Length>0)){t.ForceMeshUpdate();Note("text",Mathf.Abs(Line(t)-baselines[0]),st.Name+" «"+t.name+"»");}
+                if(st.Name.Contains(" row ")){string area=st.Name.Substring(0,st.Name.IndexOf(" row "));for(int k=0;k<rects.Length;k++){string key=area+" column "+k;if(!columns.ContainsKey(key))columns[key]=new List<float>();columns[key].Add(rects[k].a.x);}}
+            }
+            foreach(var c in columns)Note("column",Spread(c.Value),c.Key);
+            // The mixer's slider rows: left and right on one line, the rows evenly apart.
+            var rows=d.knobs.Where(k=>k.S&&k.S.elementNameText).Select(k=>{k.S.elementNameText.ForceMeshUpdate();return Line(k.S.elementNameText);}).OrderByDescending(y=>y).ToArray();
+            var pairs=new List<float>();for(int k=0;k+1<rows.Length;k+=2){Note("baseline",Mathf.Abs(rows[k]-rows[k+1]),"mixer sliders row "+(k/2+1));pairs.Add((rows[k]+rows[k+1])/2);}
+            if(pairs.Count>2)Note("gap",Spread(Enumerable.Range(1,pairs.Count-1).Select(k=>pairs[k-1]-pairs[k])),"mixer sliders");
+            return "lines "+lines+" | "+string.Join(" | ",new[]{"baseline","centre","rect","gap","text","column"}.Where(worst.ContainsKey).Select(k=>k+" "+worst[k].value.ToString("F2")+" px ("+worst[k].line+")"));
+        }
+
         /// What the page shows, in words, for the probe (positions in menu units, and anything that overlaps).
         internal static string Describe()
         {
@@ -361,7 +484,7 @@ namespace StarlightCabaret
             int overlaps=0;var said=new List<string>();
             for(int i=0;i<boxes.Count;i++)for(int j=i+1;j<boxes.Count;j++){var a=boxes[i].rect;var b=boxes[j].rect;var o=Rect.MinMaxRect(Mathf.Max(a.xMin,b.xMin),Mathf.Max(a.yMin,b.yMin),Mathf.Min(a.xMax,b.xMax),Mathf.Min(a.yMax,b.yMax));
                 if(o.width>1&&o.height>1){overlaps++;if(said.Count<4)said.Add(boxes[i].name+"×"+boxes[j].name);}}
-            return "texts "+texts.Length+" buttons "+buttons.Length+" sliders "+d.knobs.Count(k=>k.S)+" overlaps "+overlaps+(said.Count>0?" ("+string.Join(", ",said)+")":"")+" | "+LastLayout;
+            return "texts "+texts.Length+" buttons "+buttons.Length+" sliders "+d.knobs.Count(k=>k.S)+" seekbars "+d.decks.Count(v=>v?.Seek!=null)+" overlaps "+overlaps+(said.Count>0?" ("+string.Join(", ",said)+")":"")+" | "+LastLayout;
         }
     }
 }
