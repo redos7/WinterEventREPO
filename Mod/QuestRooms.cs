@@ -249,8 +249,8 @@ namespace StarlightCabaret
         int Remaining(View view,JObject run)
         {
             ulong tick=(ulong?)NativeCabaretClient.World?["tick"]??0;
-            if(run["begun"]!=null&&run["limit"]!=null){ulong begun=(ulong)run["begun"];if(tick<begun)tick=begun;return Mathf.Max(0,(int)run["limit"]-(int)((tick-begun)/30)-((int?)run["penalty"]??0));}
-            ulong started=(ulong?)run["started"]??0;if(tick==0)tick=started;int elapsed=(int)((tick>started?tick-started:0)/30);return Mathf.Max(0,view.Limit-elapsed);
+            if(run["begun"]!=null&&run["limit"]!=null){ulong begun=(ulong)run["begun"];if(tick<begun)tick=begun;return Mathf.Max(0,(int)run["limit"]-(int)((tick-begun)/(ulong)NativeCabaretClient.TickHz)-((int?)run["penalty"]??0));}
+            ulong started=(ulong?)run["started"]??0;if(tick==0)tick=started;int elapsed=(int)((tick>started?tick-started:0)/(ulong)NativeCabaretClient.TickHz);return Mathf.Max(0,view.Limit-elapsed);
         }
         // How a room is told it is not played at normal: on its board and in the mission line.
         static string LevelWords(JObject run)=>(string)run?["level"]=="hard"?"сложный уровень":(string)run?["level"]=="easy"?"лёгкий уровень":"";

@@ -33,7 +33,10 @@ namespace StarlightCabaret
         internal static bool StockMovement => Instance && Instance.prediction.Stock2;
         internal static bool Enabled => Instance&&Instance.enabledSetting.Value;
         internal static bool ProtectSaves => Instance && Instance.protectSaves;
-        internal static int Timestamp => Active ? unchecked((int)(Instance.serverTick * (1000.0 / 30.0) + Mathf.Min(.25f, Time.unscaledTime - Instance.received) * 1000)) : 0;
+        // The world's rate, ticks a second: told by the room (native_tick_hz, from 2.19's world on); a room that does not
+        // say is a 2.18 world, at thirty.
+        internal static float TickHz=30f;
+        internal static int Timestamp => Active ? unchecked((int)(Instance.serverTick * (1000.0 / TickHz) + Mathf.Min(.25f, Time.unscaledTime - Instance.received) * 1000)) : 0;
         ConfigEntry<bool> enabledSetting;
         ConfigEntry<string> hostSetting,roomSetting;
         ConfigEntry<int> portSetting;
@@ -212,7 +215,8 @@ namespace StarlightCabaret
             }
             if(Time.unscaledTime>=nextInput)
             {
-                nextInput=Mathf.Max(nextInput+1f/30,Time.unscaledTime);
+                // An input a tick of the world's (thirty a second to a 2.18 world): each tick has a word of its own.
+                nextInput=Mathf.Max(nextInput+1f/Mathf.Clamp(TickHz,30,50),Time.unscaledTime);
                 var command=new JObject{{"seq",inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",jumpPackets>0}};
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
                 if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
@@ -455,6 +459,7 @@ namespace StarlightCabaret
         {
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
+            TickHz=p["native_tick_hz"] is int hz&&hz>0&&hz<=240?hz:30;
             predictionSupported=p["native_motion_ack"] is bool supported&&supported;
             int motorVersion=p["native_motor"] is int version?version:0;prediction.StockMotor=motorVersion==1;prediction.Stock2=motorVersion>=2;prediction.Ice=world=>Implements("ice")&&CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);lastMotorTick=0;
             cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
@@ -856,7 +861,7 @@ namespace StarlightCabaret
             if(!on){afoot=false;return;}
             if(afoot&&tick==sentTick)return;
             var was=afoot?Ahead(sent,sentSpeed,sentTick,sentBrake):(Vector3?)null;
-            float before=new Vector2(sentSpeed.x,sentSpeed.z).magnitude,pace=new Vector2(speed.x,speed.z).magnitude,rate=(pace-before)/Mathf.Max(1,tick-sentTick)*30;
+            float before=new Vector2(sentSpeed.x,sentSpeed.z).magnitude,pace=new Vector2(speed.x,speed.z).magnitude,rate=(pace-before)/Mathf.Max(1,tick-sentTick)*NativeCabaretClient.TickHz;
             // (Once slowing, slowing on at the rate seen while each word is slower than the last: a word late by a fifth of a
             // second near the end of a stop carried a slowing dash on at its last speed and 0.2 m past where it stopped.)
             sentBrake=afoot&&tick>sentTick&&before-pace>=.6f&&rate<-2?rate:afoot&&sentBrake<0&&pace<before?sentBrake:0;
