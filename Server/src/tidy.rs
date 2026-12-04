@@ -11,7 +11,8 @@
 
 /// A minute untouched.
 pub const LITTER_TICKS: u32 = 60 * TICK_HZ;
-/// Slower than this (m/s, rad/s) is lying still: a body at rest on the solver trembles a little.
+/// Slower than this (m/s, rad/s) is lying still: a body at rest on the solver trembles a little. (On PhysX every
+/// prop of the map dropped 0.3 m is under 0.025 m/s and 0.05 rad/s within 0.3 s and asleep, at 0, by 0.8 s.)
 const STILL_PACE: f32 = 0.08;
 const STILL_SPIN: f32 = 0.5;
 /// An authored prop farther than this from its place, or (a box or a cylinder: a ball has no up) tipped more

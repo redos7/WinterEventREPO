@@ -130,6 +130,8 @@ impl Game {
         assert!(self.walk(actor, from[0] + dx / far * 1.2, from[2] + dz / far * 1.2), "could not walk to prop {index}");
         self.drive(actor, Input { yaw: (-dx).atan2(-dz).to_degrees(), pitch: 30., ..Default::default() });
         self.r.action(actor, Action::PropGrab { prop: index, point: None }).unwrap_or_else(|e| panic!("grab prop {index}: {e}"));
+        let at = self.at(actor);
+        self.swing(actor, index, dest, 1.3, at[1] + 0.25, |g, hand| Input { pull: Some([hand[0], at[1] + 0.6, hand[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
         // Carry it in front at chest height, then hold it over the destination.
         let ahead = move |at: [f32; 3]| {
             let (dx, dz) = (dest[0] - at[0], dest[2] - at[2]);
@@ -146,6 +148,50 @@ impl Game {
         }
         self.r.action(actor, Action::PropRelease).unwrap();
         self.stand(actor, 60);
+    }
+    /// Turn round toward `toward` with a load held at arm's length (`reach`), the way one turns with something in
+    /// one's hands: the hand goes round the carrier from the load's side to the side it is to go, no faster than a
+    /// half turn a second, and waits for the load to come round. A carried thing collides with its holder (a 2 kg
+    /// body, as in the game), so it is never pulled through them. `hold` is the input that puts the hand at a point
+    /// (only its x and z are the swing's). It is lifted where it is first, to `up` (over what stands about).
+    fn swing(&mut self, actor: i32, prop: usize, toward: [f32; 3], reach: f32, up: f32, mut hold: impl FnMut(&Game, [f32; 3]) -> Input) {
+        let bearing = |from: [f32; 3], to: [f32; 3]| (to[0] - from[0]).atan2(to[2] - from[2]);
+        let me = self.at(actor);
+        let goal = bearing(me, toward);
+        let mut angle = bearing(me, self.prop(prop));
+        let off = |a: f32, b: f32| (a - b + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        let step = std::f32::consts::PI / red_native_world::TICK_HZ as f32;
+        let mut lifted = false;
+        // The turn still to make; caught on something on the way (a cabinet's side), the other way round.
+        let mut left = off(goal, angle);
+        let (mut snagged, mut flipped, mut still) = (0, false, self.prop(prop));
+        for tick in 0..red_native_world::ticks(8.) {
+            lifted = lifted || self.prop(prop)[1] >= up || tick > red_native_world::ticks(2.);
+            if lifted {
+                let turn = left.clamp(-step, step);
+                angle += turn;
+                left -= turn;
+            }
+            let hand = [me[0] + angle.sin() * reach, 0., me[2] + angle.cos() * reach];
+            let load = self.prop(prop);
+            if left.abs() < 0.01 && flat(load, hand) < 0.35 {
+                break;
+            }
+            // (Caught: held off the hand and not moving at all, which a load that only lags does.)
+            if apart(load, still) > 0.05 {
+                still = load;
+                snagged = 0;
+            }
+            snagged = if lifted && flat(load, hand) > 0.5 { snagged + 1 } else { 0 };
+            if snagged > red_native_world::ticks(0.4) && !flipped {
+                flipped = true;
+                let back = bearing(me, load);
+                left = off(goal, back) - off(goal, back).signum() * std::f32::consts::TAU;
+                angle = back;
+            }
+            let input = hold(self, hand);
+            self.drive(actor, Input { yaw: angle.to_degrees(), ..input });
+        }
     }
     fn defs(&self) -> Value {
         self.r.quest_defs()
@@ -504,22 +550,8 @@ fn bridge_is_crossed_on_planks_laid_in_their_slots() {
     assert!((g.at(1)[2] - home[2]).abs() < 0.5 && g.at(1)[1] > 0.5, "not put back after the fall: {:?}", g.at(1));
     assert_eq!(g.room("bridge")["mistakes"], 1);
     // Lay one plank across the middle of the gap, along the room.
-    // The way a player does it: stand on the near side, off to one side of where
-    // the plank will lie, push it out over the gap and lower it.
     let plank = planks[1];
-    let from = g.prop(plank);
-    assert!(g.walk(1, from[0] - 1.3, from[2] - 0.6));
-    g.drive(1, Input { yaw: 65., pitch: 40., ..Default::default() });
-    g.r.action(1, Action::PropGrab { prop: plank, point: None }).unwrap();
-    let side = c[0] - 1.5;
-    assert!(g.walk_with(1, side, c[2] - 3.0, |at| Some([at[0] + 1.3, at[1] + 0.5, at[2] + 1.6])), "could not carry the plank to the edge");
-    for step in 0..th(150) {
-        // Out over the gap at knee height, then down.
-        let y = if step < th(90) { 0.6 } else { 0.25 };
-        g.drive(1, Input { pull: Some([c[0], y, c[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
-    }
-    g.r.action(1, Action::PropRelease).unwrap();
-    g.stand(1, 60);
+    lay_plank(&mut g, 1, plank, c);
     let laid = g.prop(plank);
     assert!((laid[2] - c[2]).abs() < 0.45 && laid[1] > -0.2 && laid[1] < 0.15, "plank did not seat across the gap: {laid:?}");
     // Cross on it. The walk onto it must not push it into the pit.
@@ -1098,22 +1130,57 @@ fn play_memory(g: &mut Game) {
         }
     }
 }
+/// Lay a plank of the bridge across the gap (centre `c`) alone, the way one does it with a thing that heavy: a
+/// plank weighs 2.6 kg and the stock grabber pulls a held point at most 28.8/m m/s² (11.1 here, against gravity's
+/// 9.81), so one pair of hands holds it up only from right over it, and a plank pulled at from a step away drags
+/// along the floor and drops into the gap at its near edge. Taken by its middle from beside it, lifted where it lies,
+/// led along the room with the hand kept over it (moving on only as far as it keeps up) and the carrier a step to its
+/// side, out over the gap from the near edge, let down onto the slots and let go.
+fn lay_plank(g: &mut Game, actor: i32, plank: usize, c: [f32; 3]) {
+    let from = g.prop(plank);
+    // A step to the side of it, clear of its 3.8 m along the room.
+    let side = from[0] - 1.3;
+    assert!(g.walk(actor, side, from[2]), "could not walk up beside the plank: {:?}", g.at(actor));
+    g.drive(actor, Input { yaw: 90., pitch: 40., ..Default::default() });
+    g.r.action(actor, Action::PropGrab { prop: plank, point: None }).unwrap();
+    // The hand's way: up where it lies (the plank then hangs half a metre up), along the room to over the gap's
+    // middle, and down until the plank rests on the slots. The carrier stays on the floor before the edge.
+    let high = c[1] + 0.85;
+    let way = [[from[0], high, from[2]], [c[0], high, c[2]], [c[0], c[1] + 0.25, c[2]]];
+    let edge = c[2] - 2.7;
+    let mut hand = [from[0], from[1] + 0.35, from[2]];
+    let pace = 0.6 / red_native_world::TICK_HZ as f32;
+    for to in way {
+        for _ in 0..red_native_world::ticks(20.) {
+            let load = g.prop(plank);
+            let gap = apart(hand, to);
+            if gap < 0.01 && apart(load, [to[0], load[1], to[2]]) < 0.1 {
+                break;
+            }
+            // (It hangs some 0.35 m under the hand when held up; it is let catch up when further off than that.)
+            if flat(load, hand) < 0.2 && load[1] > hand[1] - 0.6 {
+                let k = (pace / gap.max(0.0001)).min(1.);
+                hand = [0, 1, 2].map(|i| hand[i] + (to[i] - hand[i]) * k);
+            }
+            let me = g.at(actor);
+            let walk = heading(me, side, hand[2].min(edge), 1.);
+            g.drive(actor, Input { pull: Some(hand), turn: Some([0., 0., 0., 1.]), ..walk });
+        }
+    }
+    // Let down onto the slots, held there a moment, then let go without a throw.
+    for _ in 0..th(30) {
+        g.drive(actor, Input { pull: Some(hand), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+    }
+    let (at, q) = pose(g, plank);
+    g.drive(actor, Input { pull: Some(on_prop(at, q, [0.; 3])), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+    g.r.action(actor, Action::PropRelease).unwrap();
+    g.stand(actor, 60);
+}
 fn play_bridge(g: &mut Game) {
     let def = g.def("bridge");
     let plank = usizes(&def["props"])[1];
     let (c, goal) = (p3(&def["center"]), def["puzzle"]["goal"].clone());
-    // Stand on the near side, off to one side of where the plank will lie, push it out over the gap and lower it.
-    let from = g.prop(plank);
-    assert!(g.walk(1, from[0] - 1.3, from[2] - 0.6));
-    g.drive(1, Input { yaw: 65., pitch: 40., ..Default::default() });
-    g.r.action(1, Action::PropGrab { prop: plank, point: None }).unwrap();
-    assert!(g.walk_with(1, c[0] - 1.5, c[2] - 3.0, |at| Some([at[0] + 1.3, at[1] + 0.5, at[2] + 1.6])), "could not carry the plank to the edge");
-    for step in 0..th(150) {
-        let y = if step < th(90) { 0.6 } else { 0.25 };
-        g.drive(1, Input { pull: Some([c[0], y, c[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
-    }
-    g.r.action(1, Action::PropRelease).unwrap();
-    g.stand(1, 60);
+    lay_plank(g, 1, plank, c);
     let laid = g.prop(plank);
     assert!(g.walk(1, laid[0], c[2] - 3.2));
     g.walk(1, laid[0], (p3(&goal["min"])[2] + p3(&goal["max"])[2]) / 2.);
@@ -2418,6 +2485,12 @@ fn set_prop(g: &mut Game, actor: i32, prop: usize, dest: [f32; 3], side: [f32; 2
             0 => {
                 if at[1] > high - 0.12 || tick > red_native_world::ticks(4.) {
                     phase = 1;
+                    // Turned round with it first, when where it goes is the other way.
+                    g.swing(actor, prop, dest, 1.1, high - 0.3, |g, at_hand| {
+                        let (at, q) = pose(g, prop);
+                        grip.hold(at, q, [at_hand[0] + hand[0], high + hand[1], at_hand[2] + hand[2]], Input::default())
+                    });
+                    continue;
                 }
                 ([from[0], high, from[2]], Input::default())
             }
@@ -2529,9 +2602,15 @@ fn apart(a: [f32; 3], b: [f32; 3]) -> f32 {
     (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()
 }
 /// Round the furniture in the middle of a room: along x where the player is, then along z.
+/// A teammate standing on that line along x is passed 0.6 m to the side of the turn: players are 2 kg bodies that
+/// push each other as in the game, and one standing still holds on its Idle friction (a walker shoves it at a few
+/// centimetres a second), so nobody walks a teammate across the room.
 fn walk_round(g: &mut Game, actor: i32, x: f32, z: f32) {
     let from = g.at(actor);
-    assert!(g.walk(actor, x, from[2]) && g.walk(actor, x, z), "actor {actor} could not walk from {from:?} to ({x}, {z}): at {:?}", g.at(actor));
+    let (lo, hi) = (from[0].min(x) - 0.45, from[0].max(x) + 0.45);
+    let blocked = g.snap()["players"].as_array().unwrap().iter().filter(|p| p["actor"] != actor).map(|p| p3(&p["position"])).any(|p| p[0] > lo && p[0] < hi && (p[2] - from[2]).abs() < 0.45 && (p[1] - from[1]).abs() < 1.);
+    let lane = if blocked { from[2] + if z < from[2] { -0.6 } else { 0.6 } } else { from[2] };
+    assert!(g.walk(actor, from[0], lane) && g.walk(actor, x, lane) && g.walk(actor, x, z), "actor {actor} could not walk from {from:?} to ({x}, {z}): at {:?}", g.at(actor));
     g.stand(actor, 1);
 }
 
