@@ -213,6 +213,7 @@ namespace StarlightCabaret
                 Send(new JObject{{"op","input"},{"input",command}});if(jumpPackets>0)jumpPackets--;
             }
             NativeExpressionSync.Tick();
+            SayColours();
             ApplyViews();
         }
         void ApplyViews()
@@ -261,7 +262,7 @@ namespace StarlightCabaret
                     }
                     bool fallen=(bool?)player["tumbling"]==true;
                     guest.Set(fallen?pos+Vector3.down*.30f:pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null,fallen,player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true);guest.Hold(player["grab"]!=null&&player["grab"].Type!=JTokenType.Null);
-                    guest.Costume((int?)player["costume"]??0);
+                    guest.Costume((int?)player["costume"]??0);guest.Colours((string)player["colors"]);
                     guest.Expression(player["expressions"] as JArray);
                     guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
                     if(guest.gameObject.activeSelf)drawn++;
@@ -288,6 +289,17 @@ namespace StarlightCabaret
         internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
         // What this server says it does (a 2.16 client on an older server must not slide on ice the server does not have).
+        // The avatar's colours (2.18): the others draw this player in the colours chosen in the game (MetaManager's, one a
+        // colour part), said once in and again when they change. A server that does not take them is not told.
+        float nextColours;string coloursSaid;
+        void SayColours()
+        {
+            if(Time.unscaledTime<nextColours)return;nextColours=Time.unscaledTime+2;
+            if(!Implements("colors"))return;
+            var code=NativeGuestView.ColourCode();if(code==null||code==coloursSaid)return;
+            coloursSaid=code;Send(new JObject{{"op","action"},{"value",new JObject{{"action","colors"},{"colors",code}}}});
+            Debug.Log("[Native Cabaret] own colours said: "+code);
+        }
         internal static bool Implements(string what){if(!Active)return false;var self=Instance;if(!ReferenceEquals(self.implementedFrom,self.state?["implemented"])){self.implementedFrom=self.state?["implemented"];self.implemented.Clear();if(self.implementedFrom is JArray list)foreach(var item in list)self.implemented.Add((string)item);}return self.implemented.Contains(what);}
         JToken implementedFrom;readonly HashSet<string> implemented=new HashSet<string>();
         internal static void Buy(int kind){if(Drinks?.Count>=36)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","drink_buy"},{"kind",kind}}}});}
@@ -561,6 +573,40 @@ namespace StarlightCabaret
     {
         Vector3 target;Quaternion rotation;Animator[] animators;Transform talkHead;float talkAngle=45,talkLevel,talkUntil;NativeGuestExpression expression;
         internal void Expression(JArray weights){expression?.Set(weights);}
+        // A player's colours, as the game tints its own avatars (PlayerMaterial.ColorSet): each part in the palette colour
+        // the player chose for it (two hex digits a part, SemiFunc.CosmeticType order; two digits alone for all of it).
+        // Nothing said (a 2.17 client) is the game's own default, the first colour, as the stock game gives one who has none.
+        sealed class Tint{internal Renderer renderer;internal int part;internal PlayerMaterial.TintType type;internal bool fresnel;internal Material own;}
+        Tint[] tints=Array.Empty<Tint>();string colours;static int tintsReported;
+        static readonly int AlbedoId=Shader.PropertyToID("_AlbedoColor"),EmissionId=Shader.PropertyToID("_EmissionColor"),FresnelId=Shader.PropertyToID("_FresnelColor");
+        static readonly AccessTools.FieldRef<MetaManager,int[]> Equipped=AccessTools.FieldRefAccess<MetaManager,int[]>("colorsEquipped");
+        internal static string ColourCode()
+        {
+            try
+            {
+                var meta=MetaManager.instance;var chosen=meta?Equipped(meta):null;int count=meta&&meta.colors!=null?meta.colors.Count:0;
+                if(chosen==null||chosen.Length==0||count==0)return null;
+                int Index(int i)=>i<0||i>=count||i>255?0:i;
+                bool same=chosen.All(c=>Index(c)==Index(chosen[0]));
+                var code=new System.Text.StringBuilder();foreach(var c in same?chosen.Take(1):chosen)code.Append(Index(c).ToString("x2"));
+                return code.ToString();
+            }
+            catch(Exception){return null;}
+        }
+        internal void Colours(string code)
+        {
+            code??="";if(code==colours)return;var palette=MetaManager.instance?MetaManager.instance.colors:null;if(palette==null||palette.Count==0)return;colours=code;
+            int Index(int part){try{int at=code.Length==2?0:part*2;if(at+2>code.Length)return 0;int i=Convert.ToInt32(code.Substring(at,2),16);return i<palette.Count?i:0;}catch(Exception){return 0;}}
+            foreach(var t in tints)
+            {
+                if(!t.renderer)continue;var semi=palette[Index(t.part)];if(!semi)continue;var c=semi.color;
+                if(!t.own){t.own=new Material(t.renderer.sharedMaterial);t.renderer.sharedMaterial=t.own;}
+                if(t.type!=PlayerMaterial.TintType.Emission)t.own.SetColor(AlbedoId,new Color(c.r,c.g,c.b,t.own.GetColor(AlbedoId).a));
+                if(t.type!=PlayerMaterial.TintType.Albedo)t.own.SetColor(EmissionId,new Color(c.r,c.g,c.b,t.own.GetColor(EmissionId).a));
+                if(t.fresnel)t.own.SetColor(FresnelId,c);
+            }
+        }
+        void OnDestroy(){foreach(var t in tints)if(t.own)Destroy(t.own);}
         internal bool Valid=>this&&rig;
         internal void Talk(float level){talkLevel=level;talkUntil=Time.unscaledTime+.25f;}
         // What a guest is drawn from: the game's own avatar as it ships (Resources "PlayerAvatar"), not this player's own
@@ -603,13 +649,17 @@ namespace StarlightCabaret
             var leftScript=visual.GetComponentInChildren<PlayerAvatarLeftArm>(true);var rightScript=visual.GetComponentInChildren<PlayerAvatarRightArm>(true);
             Transform leftArm=leftScript?leftScript.leftArmTransform:null,rightArm=rightScript?rightScript.rightArmTransform:null,rightParent=rightScript?rightScript.rightArmParentTransform:null;
             Vector3 leftRest=leftScript?leftScript.basePose:Vector3.zero,rightRest=rightScript?rightScript.basePose:Vector3.zero,rightHold=rightScript?rightScript.grabberPose:Vector3.zero;
+            // The parts the game tints with a player's colours (PlayerMaterial: which colour part, albedo or glow, the rim),
+            // read before the stock scripts go below.
+            var tints=visual.GetComponentsInChildren<PlayerMaterial>(true).Where(m=>m.tintable&&m.GetComponent<Renderer>()).Select(m=>new Tint{renderer=m.GetComponent<Renderer>(),part=(int)m.cosmeticType,type=m.tintType,fresnel=m.tintFresnel}).ToArray();
+            if(tintsReported++==0)Debug.Log("[Native Cabaret] a guest takes its colours on "+tints.Length+" parts");
             foreach(var m in visual.GetComponentsInChildren<MonoBehaviour>(true))Object.DestroyImmediate(m);
             foreach(var j in visual.GetComponentsInChildren<Joint>(true))Object.DestroyImmediate(j);
             foreach(var c in visual.GetComponentsInChildren<Collider>(true))Object.DestroyImmediate(c);
             foreach(var r in visual.GetComponentsInChildren<Rigidbody>(true))Object.DestroyImmediate(r);
             foreach(var r in visual.GetComponentsInChildren<Renderer>(true)){r.enabled=true;r.forceRenderingOff=false;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;r.gameObject.layer=0;}
             foreach(var t in visual.GetComponentsInChildren<Transform>(true))if(t.name.StartsWith("Christmas wardrobe • ")){t.gameObject.SetActive(false);Object.Destroy(t.gameObject);}
-            var view=root.AddComponent<NativeGuestView>();view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
+            var view=root.AddComponent<NativeGuestView>();view.tints=tints;view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
             if(leftArm)leftArm.localEulerAngles=leftRest;if(rightParent)rightParent.localRotation=Quaternion.identity;
             if(rightArm){rightArm.localEulerAngles=rightRest;view.rightArm=rightArm;view.armRest=Quaternion.Euler(rightRest);view.armHold=Quaternion.Euler(rightHold);}
             view.ArmsAtRest=leftArm&&rightArm;

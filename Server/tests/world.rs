@@ -219,3 +219,27 @@ fn expression_state_is_bounded_owned_and_visible_to_late_joiners() {
 }
 
 // The drinks are props now, and their tests stand beside them (src/drinks.rs).
+/// A player's avatar colours (2.18): kept as said, passed on in the snapshot, nonsense refused, a repeat no change.
+#[test]
+fn avatar_colours_are_kept_and_passed_on() {
+    use red_native_world::world::Action;
+    let mut r = room();
+    r.join(1, "a".into()).unwrap();
+    r.join(2, "b".into()).unwrap();
+    let colours = |r: &Room, actor: i64| r.snapshot()["players"].as_array().unwrap().iter().find(|p| p["actor"] == actor).unwrap()["colors"].clone();
+    assert_eq!(colours(&r, 1), "", "nothing said yet");
+    let whole: String = (0..33).map(|i| format!("{:02x}", (i * 7) % 40)).collect();
+    r.action(1, Action::Colors { colors: whole.to_ascii_uppercase() }).unwrap();
+    r.action(2, Action::Colors { colors: "0c".into() }).unwrap();
+    assert_eq!(colours(&r, 1), whole.as_str(), "kept as said (hex digits in small letters)");
+    assert_eq!(colours(&r, 2), "0c", "two digits for the whole avatar");
+    let revision = r.snapshot()["revision"].clone();
+    r.action(2, Action::Colors { colors: "0C".into() }).unwrap();
+    assert_eq!(r.snapshot()["revision"], revision, "the same colours again change nothing");
+    for bad in ["", "0", "0g", "zz", &"00".repeat(49), "0c 0d"] {
+        assert_eq!(r.action(1, Action::Colors { colors: bad.into() }).unwrap_err(), "invalid_colors", "{bad:?}");
+    }
+    assert_eq!(colours(&r, 1), whole.as_str(), "a refused change leaves the colours");
+    assert!(serde_json::from_value::<Action>(serde_json::json!({"action":"colors","colors":"0c","alpha":1})).is_err());
+    assert!(r.snapshot()["implemented"].as_array().unwrap().contains(&serde_json::json!("colors")), "the server says it takes colours");
+}
