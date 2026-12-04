@@ -1529,3 +1529,232 @@ fn the_host_calls_in_whoever_has_wandered_off() {
     assert!((still[0] - stayed[0]).abs() < 0.05 && (still[2] - stayed[2]).abs() < 0.05, "whoever was in the hall was left where they stood");
     assert!(g.player(3)["wing"].is_number() && g.player(4)["wing"].is_number(), "the team in its room plays on");
 }
+
+// ---------------------------------------------------------------- rooms first played here: chest, warehouse, mail, workshop, mirrors
+//
+// Played from what the players are shown (the room's description, the props as the clients are told them,
+// the room's walls and the run's public state), never from an answer the server keeps to itself, and
+// whatever the run drew. Each room prints the seconds it took in the room and the mistakes counted.
+
+/// Apart on the floor.
+fn flat(a: [f32; 3], b: [f32; 3]) -> f32 {
+    ((a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+fn zone_of(v: &Value) -> ([f32; 3], [f32; 3]) {
+    (p3(&v["min"]), p3(&v["max"]))
+}
+/// Walking toward a point at `pace` (1 is a walk), easing off over the last third of a metre.
+fn heading(at: [f32; 3], x: f32, z: f32, pace: f32) -> Input {
+    let (dx, dz) = (x - at[0], z - at[2]);
+    let far = (dx * dx + dz * dz).sqrt();
+    if far < 0.02 {
+        return Input::default();
+    }
+    let k = pace * (far * 3.).min(1.) / far;
+    Input { direction: [dx * k, dz * k], yaw: dx.atan2(dz).to_degrees(), ..Default::default() }
+}
+/// How the run ended, for the log: the seconds it took in the room and the mistakes counted.
+fn outcome(g: &Game, room: &str, how: &str) -> Value {
+    let result = g.result(room).unwrap_or_else(|| panic!("{room} ({how}) did not finish: {}", g.room(room)));
+    eprintln!("{room}, {how}: {} after {} s in the room, {} mistakes", result["outcome"], result["seconds"], result["mistakes"]);
+    result
+}
+/// Where a prop is and how it is turned.
+fn pose(g: &Game, index: usize) -> ([f32; 3], [f32; 4]) {
+    let s = g.snap();
+    let p = &s["props"][index];
+    ([0, 1, 2].map(|k| p[k].as_f64().unwrap() as f32), [3, 4, 5, 6].map(|k| p[k].as_f64().unwrap() as f32))
+}
+/// A point given in a prop's own frame, in the world.
+fn on_prop(at: [f32; 3], q: [f32; 4], local: [f32; 3]) -> [f32; 3] {
+    let cross = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let u = [q[0], q[1], q[2]];
+    let t = cross(u, local).map(|x| 2. * x);
+    let ut = cross(u, t);
+    [0, 1, 2].map(|k| at[k] + local[k] + q[3] * t[k] + ut[k])
+}
+/// The edges of a box prop as the clients are told them.
+fn box_size(g: &Game, index: usize) -> [f32; 3] {
+    p3(&g.r.prop_defs()[index]["shape"]["size"])
+}
+/// From a prop's middle up to its top as it stands, from the shape the clients are told.
+fn top_of(g: &Game, index: usize) -> f32 {
+    let shape = &g.r.prop_defs()[index]["shape"];
+    let f = |k: &str| shape[k].as_f64().unwrap_or(0.) as f32;
+    match shape["type"].as_str().unwrap() {
+        "box" => box_size(g, index)[1] / 2.,
+        "sphere" => f("radius"),
+        "capsule" => f("half_height") + f("radius"),
+        _ => f("half_height"),
+    }
+}
+
+/// A hand on a prop: whose, by which point of it (in the prop's own frame), and how far above where that
+/// point should be the hand is held to bear the weight. Nobody is told what a thing weighs (the chest's
+/// weight is set when the run starts): a holder whose load sags lifts higher, as one does.
+struct Grip {
+    actor: i32,
+    local: [f32; 3],
+    lift: f32,
+}
+impl Grip {
+    /// Take hold of a prop by the point `local` of it, looking at that point (on its top, where the line
+    /// from the eye meets the prop first).
+    fn take(g: &mut Game, actor: i32, prop: usize, local: [f32; 3]) -> Grip {
+        let (at, q) = pose(g, prop);
+        let point = on_prop(at, q, local);
+        let me = g.at(actor);
+        let yaw = (point[0] - me[0]).atan2(point[2] - me[2]).to_degrees();
+        g.drive(actor, Input { yaw, pitch: 35., ..Default::default() });
+        g.r.action(actor, Action::PropGrab { prop, point: Some(point) }).unwrap_or_else(|e| panic!("actor {actor} takes prop {prop} at {point:?} from {me:?}: {e}"));
+        // (A thing under a kilogram, as the clients are told its weight, is held by its middle.)
+        let light = g.r.prop_defs()[prop]["mass"].as_f64().unwrap() < 1.;
+        Grip { actor, local: if light { [0.; 3] } else { local }, lift: 0.3 }
+    }
+    /// The input that keeps this hand's point of the prop at `want`, the prop kept square; the walking
+    /// part is `walk`'s.
+    fn hold(&mut self, at: [f32; 3], q: [f32; 4], want: [f32; 3], walk: Input) -> Input {
+        let now = on_prop(at, q, self.local);
+        let low = want[1] - now[1];
+        // The weight is learnt near the height wanted: far below it the hand pulls with all it has anyway.
+        if low.abs() < 0.25 {
+            self.lift = (self.lift + 0.03 * low).clamp(0., 0.6);
+        }
+        Input { pull: Some([want[0], want[1] + self.lift, want[2]]), turn: Some([0., 0., 0., 1.]), ..walk }
+    }
+    /// The input for the tick before letting go: the hand on the point itself, so that letting go does
+    /// not throw what it held (a release throws whatever pull is left).
+    fn ease(&self, at: [f32; 3], q: [f32; 4]) -> Input {
+        Input { pull: Some(on_prop(at, q, self.local)), turn: Some([0., 0., 0., 1.]), ..Default::default() }
+    }
+}
+
+/// Carry a prop (taken by the middle of its top) to `dest`, where its middle should end up, and set it
+/// down there: lifted where it lies to `high`, carried a step ahead of the carrier at that height (over
+/// the furniture) to where they stand to set it down (`side`, a unit vector on the floor from `dest`
+/// toward them, 1.35 m off), held still over the spot, lowered onto it and let go without a throw.
+fn set_prop(g: &mut Game, actor: i32, prop: usize, dest: [f32; 3], side: [f32; 2], high: f32) {
+    let (from, _) = pose(g, prop);
+    let top = top_of(g, prop);
+    let me = g.at(actor);
+    let (dx, dz) = (me[0] - from[0], me[2] - from[2]);
+    let far = (dx * dx + dz * dz).sqrt().max(0.01);
+    assert!(g.walk(actor, from[0] + dx / far * 1.15, from[2] + dz / far * 1.15), "could not walk up to prop {prop} at {from:?}: at {:?}", g.at(actor));
+    g.stand(actor, 1);
+    let mut grip = Grip::take(g, actor, prop, [0., top, 0.]);
+    // (Where the hand is, from the prop's middle.)
+    let hand = grip.local;
+    let stand = [dest[0] + side[0] * 1.35, dest[2] + side[1] * 1.35];
+    let (mut phase, mut y, mut still, mut rest) = (0, high, 0, 0);
+    for tick in 0..1500 {
+        let (at, q) = pose(g, prop);
+        let me = g.at(actor);
+        let (centre, walk) = match phase {
+            // Up where it lies.
+            0 => {
+                if at[1] > high - 0.12 || tick > 120 {
+                    phase = 1;
+                }
+                ([from[0], high, from[2]], Input::default())
+            }
+            // Carried ahead to where the carrier stands to set it down; they wait for a load that sags.
+            1 => {
+                let (dx, dz) = (dest[0] - me[0], dest[2] - me[2]);
+                let far = (dx * dx + dz * dz).sqrt().max(0.01);
+                if flat(me, [stand[0], 0., stand[1]]) < 0.12 {
+                    phase = 2;
+                }
+                let ok = (at[1] - high).abs() < 0.2;
+                ([me[0] + dx / far * far.min(1.1), high, me[2] + dz / far * far.min(1.1)], heading(me, stand[0], stand[1], if ok { 1. } else { 0. }))
+            }
+            // Held still over the spot.
+            2 => {
+                still = if flat(at, dest) < 0.04 { still + 1 } else { 0 };
+                if still > 8 || tick > 1200 {
+                    phase = 3;
+                }
+                ([dest[0], high, dest[2]], Input::default())
+            }
+            // Down onto it (slowly for the last stretch), and left to rest there for a moment.
+            _ => {
+                y = (y - if y > dest[1] + 0.2 { 0.03 } else { 0.01 }).max(dest[1] - 0.04);
+                if y <= dest[1] - 0.04 {
+                    rest += 1;
+                }
+                if rest > 20 {
+                    break;
+                }
+                ([dest[0], y, dest[2]], Input::default())
+            }
+        };
+        let input = grip.hold(at, q, [centre[0] + hand[0], centre[1] + hand[1], centre[2] + hand[2]], walk);
+        g.drive(actor, input);
+    }
+    let (at, q) = pose(g, prop);
+    g.drive(actor, grip.ease(at, q));
+    g.r.action(actor, Action::PropRelease).unwrap();
+    g.stand(actor, 20);
+}
+
+// ---- sorting: the mail room and the clock workshop
+
+/// Every prop of a sorting room goes onto the bin the run wants its kind at, read from what the players
+/// see: the room's kinds and bins, the props' kinds and the run's `wants` (bin -> kind). Each prop is
+/// carried at head height straight to its own bin and set down there, never in another (a wrong bin
+/// may cost a mistake and send the prop back).
+fn play_sort(g: &mut Game, room: &str, actor: i32) -> Value {
+    let def = g.def(room);
+    let puzzle = &def["puzzle"];
+    assert_eq!(puzzle["type"], "sort");
+    let kinds: Vec<String> = puzzle["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+    let bins: Vec<([f32; 3], [f32; 3])> = puzzle["bins"].as_array().unwrap().iter().map(zone_of).collect();
+    let centre = p3(&def["center"]);
+    let wants = usizes(&g.room(room)["state"]["wants"]);
+    assert_eq!(wants.len(), bins.len(), "a kind for every bin");
+    let told = g.r.prop_defs();
+    let props = usizes(&def["props"]);
+    let bin_of = |i: usize| {
+        let kind = kinds.iter().position(|k| told[i]["kind"] == k.as_str()).unwrap_or_else(|| panic!("prop {i} ({}) is of no kind the room sorts", told[i]["kind"]));
+        wants.iter().position(|w| *w == kind).unwrap_or_else(|| panic!("no bin wants kind {kind}: {wants:?}"))
+    };
+    let mut due = vec![0usize; bins.len()];
+    for i in &props {
+        due[bin_of(*i)] += 1;
+    }
+    let mut laid = vec![0usize; bins.len()];
+    for (n, &i) in props.iter().enumerate() {
+        let bin = bin_of(i);
+        let (lo, hi) = bins[bin];
+        // Side by side across the bin, in its front half (a tray may stand at its back).
+        let spacing = ((hi[0] - lo[0]) / due[bin] as f32).min(0.55);
+        let x = (lo[0] + hi[0]) / 2. + (laid[bin] as f32 - (due[bin] as f32 - 1.) / 2.) * spacing;
+        let mid = (lo[2] + hi[2]) / 2.;
+        let z = mid + (centre[2] - mid).signum() * (hi[2] - lo[2]) * 0.1;
+        laid[bin] += 1;
+        // Set down from the side of the room's middle, carried at head height over the workbench and the rest.
+        let (sx, sz) = (centre[0] - x, centre[2] - z);
+        let far = (sx * sx + sz * sz).sqrt();
+        set_prop(g, actor, i, [x, lo[1].max(centre[1]) + top_of(g, i), z], [sx / far, sz / far], centre[1] + 1.75);
+        if n + 1 < props.len() {
+            let now = g.room(room);
+            assert_eq!(now["mistakes"], 0, "prop {i} set down in bin {bin}: {now}");
+            assert_eq!(now["state"]["placed"], n + 1, "prop {i} rests in bin {bin} ({lo:?}..{hi:?}): it is at {:?}, room {now}", g.prop(i));
+        }
+    }
+    g.wait(30);
+    outcome(g, room, "sorted by one player")
+}
+
+#[test]
+fn mail_parcels_are_sorted_into_the_trays_their_colours_are_drawn_for() {
+    let mut g = solo("mail");
+    let result = play_sort(&mut g, "mail", 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
+
+#[test]
+fn workshop_gears_are_laid_on_the_axles_drawn_for_them() {
+    let mut g = solo("workshop");
+    let result = play_sort(&mut g, "workshop", 1);
+    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+}
