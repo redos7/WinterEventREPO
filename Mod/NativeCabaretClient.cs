@@ -176,7 +176,7 @@ namespace StarlightCabaret
             StageRoles.Keys(accepting);
             bool flying=StageRoles.Flying;
             float vertical=flying&&accepting?((Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftControl)?1:0)):0;
-            bool jumped=!flying&&accepting&&SemiFunc.InputDown(InputKey.Jump);// (A jump goes out in the frame it is pressed, not at the next thirtieth: the server leaves the ground that much sooner after the picture does.)
+            bool jumped=!flying&&accepting&&!DjDeck.KeysActive&&SemiFunc.InputDown(InputKey.Jump);// (At the DJ desk the space bar is play/pause, not a jump.) (A jump goes out in the frame it is pressed, not at the next thirtieth: the server leaves the ground that much sooner after the picture does.)
             if(jumped){jumpPackets=3;nextInput=0;}
             if(prediction.Stock2&&!flying&&accepting&&SemiFunc.InputDown(InputKey.Tumble))
             {

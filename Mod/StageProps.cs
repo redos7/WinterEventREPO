@@ -6,7 +6,9 @@ namespace StarlightCabaret {
   readonly StagePropModels models=new StagePropModels();readonly Transform root,mic,booth;readonly Light boothKey,boothWash;readonly GameObject stand;readonly Material brass,cableMat;readonly LineRenderer wire;
   readonly Vector3[] rope=new Vector3[49],previous=new Vector3[49];int lastOwner=-1;float nextRope;
   // The booth's turntables and meters (2.17): the platters turn while somebody plays, the needles follow the DJ's sound.
-  readonly Transform[] platters=new Transform[2],needles=new Transform[2];readonly float[] swing=new float[2];float spin,turned;Light deskLamp;
+  readonly Transform[] platters=new Transform[2],needles=new Transform[2];readonly float[] swing=new float[2],spin=new float[2],turned=new float[2];Light deskLamp;
+  // 2.19: the mixer's crossfader and a small lit display on the desk's front, toward the hall: what is playing.
+  Transform faderKnob;TMPro.TextMeshPro display;Material glass,ivory;string displayed;float knob=.5f;
   static readonly Vector3 BoothHome=new Vector3(-2.2f,.47f,4.85f);
   Light Lamp(string name,Vector3 local,Color colour,float power,float range){var g=new GameObject(name);g.transform.SetParent(booth,false);g.transform.localPosition=local;var l=g.AddComponent<Light>();l.type=LightType.Point;l.color=colour;l.intensity=power;l.range=range;l.shadows=LightShadows.None;return l;}
   Transform Mount(string name,Vector3 pos){var g=new GameObject(name);g.transform.SetParent(root,false);g.transform.localPosition=pos;return g.transform;}
@@ -30,6 +32,7 @@ namespace StarlightCabaret {
    booth=Mount("DJ booth",BoothHome);var desk=models.Create(0,booth);
    platters[0]=models.Part(0,"platter_l",desk);platters[1]=models.Part(0,"platter_r",desk);needles[0]=models.Part(0,"needle_l",desk);needles[1]=models.Part(0,"needle_r",desk);
    Debug.Log("[Starlight Cabaret] DJ booth parts: platters "+platters.Count(p=>p)+", needles "+needles.Count(p=>p));
+   BuildDeskParts(desk.transform);
    var lampAt=models.Marker(0,"lamp_light");if(lampAt.HasValue){var g=new GameObject("DJ desk lamp");g.transform.SetParent(desk.transform,false);g.transform.localPosition=lampAt.Value;deskLamp=g.AddComponent<Light>();deskLamp.type=LightType.Point;deskLamp.color=new Color(1f,.82f,.55f);deskLamp.intensity=.7f;deskLamp.range=1.4f;deskLamp.shadows=LightShadows.None;}
    boothKey=Lamp("DJ booth key light",new Vector3(0,2.15f,.75f),new Color(1f,.86f,.66f),1.5f,2.9f);
    boothWash=Lamp("DJ booth wash",new Vector3(0,.5f,-1.0f),new Color(1f,.36f,.58f),1.0f,2.6f);
@@ -77,11 +80,38 @@ namespace StarlightCabaret {
    for(int i=1;i<rope.Length-1;i++){if(Physics.Raycast(rope[i]+Vector3.up*.5f,Vector3.down,out var hit,1.5f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.normal.y>.5f&&rope[i].y<hit.point.y+.012f)rope[i].y=hit.point.y+.012f;}
    rope[0]=a;rope[rope.Length-1]=b;wire.SetPositions(rope);
   }
+  // Measured on DjBooth.glb (the body's own space): the mixer's top is 0.967 m up between z -0.1 and 0.18 (the DJ's
+  // side is +z); the desk's front, toward the hall, is at z -0.49 in its middle 0.3 m and curves back to -0.42 at 0.6 m.
+  void BuildDeskParts(Transform body){
+   glass=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.025f,.035f,1),renderQueue=2000};
+   ivory=new Material(WardrobeModels.LitShader()){color=new Color(.86f,.80f,.66f)};ivory.SetFloat("_Glossiness",.5f);
+   var slot=Metal("Crossfader slot",PrimitiveType.Cube,new Vector3(0,.969f,.13f),new Vector3(.13f,.004f,.012f),body);slot.GetComponent<Renderer>().sharedMaterial=glass;
+   faderKnob=Part("Crossfader knob",PrimitiveType.Cube,new Vector3(0,.977f,.13f),new Vector3(.016f,.014f,.024f),body,ivory).transform;
+   Metal("Display frame",PrimitiveType.Cube,new Vector3(0,.80f,-.497f),new Vector3(.50f,.105f,.012f),body);
+   var face=Metal("Display glass",PrimitiveType.Cube,new Vector3(0,.80f,-.504f),new Vector3(.47f,.082f,.004f),body);face.GetComponent<Renderer>().sharedMaterial=glass;
+   var go=new GameObject("Now playing");go.transform.SetParent(body,false);go.transform.localPosition=new Vector3(0,.80f,-.508f);
+   display=go.AddComponent<TMPro.TextMeshPro>();var font=Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(font)display.font=font;
+   display.rectTransform.sizeDelta=new Vector2(.45f,.07f);display.enableAutoSizing=true;display.fontSizeMin=.15f;display.fontSizeMax=.5f;display.alignment=TMPro.TextAlignmentOptions.Center;
+   display.textWrappingMode=TMPro.TextWrappingModes.NoWrap;display.overflowMode=TMPro.TextOverflowModes.Overflow;display.richText=false;display.text="";
+  }
+  /// What the booth shows now (for the probe): the title on its display, the decks turning, the crossfader.
+  internal static string Shown{get;private set;}=""; 
   void Deck(bool playing){
    float dt=Time.deltaTime;
-   // 33⅓ turns a minute, clockwise from above; they run up in a second and run down in three.
-   spin=Mathf.MoveTowards(spin,playing?200f:0f,dt*(playing?200f:67f));turned=Mathf.Repeat(turned+spin*dt,360f);
-   for(int i=0;i<2;i++)if(platters[i])platters[i].localRotation=Quaternion.Euler(0,turned+i*137f,0);
+   // What the desk plays: the DJ's own mixer at once on the DJ's own screen, else what the server says (2.19's
+   // dj_track); from a 2.18 server only that somebody is at the desk, and both records turn as they did.
+   var stage=NativeCabaretClient.World?["stage_roles"] as Newtonsoft.Json.Linq.JObject;var mix=DjMixer.Live;int decks;float fader;string title;
+   if(DjDeck.KeysActive&&mix!=null){decks=(mix.A.Playing?1:0)|(mix.B.Playing?2:0);fader=mix.Fader;title=DjDeck.OnAir;}
+   else if(stage!=null&&stage.ContainsKey("dj_track")){var t=stage["dj_track"] as Newtonsoft.Json.Linq.JObject;decks=(int?)t?["decks"]??0;fader=((int?)t?["fader"]??50)/100f;title=(string)t?["title"]??"";}
+   else{decks=playing?3:0;fader=.5f;title="";}
+   // 33⅓ turns a minute, clockwise from above; each deck's record runs up in a second and down in three.
+   for(int i=0;i<2;i++){bool on=(decks>>i&1)!=0;spin[i]=Mathf.MoveTowards(spin[i],on?200f:0f,dt*(on?200f:67f));turned[i]=Mathf.Repeat(turned[i]+spin[i]*dt,360f);if(platters[i])platters[i].localRotation=Quaternion.Euler(0,turned[i]+i*137f,0);}
+   // The crossfader's knob slides to the deck the hall hears (a fade over seconds is seen moving).
+   knob=Mathf.Lerp(knob,fader,1-Mathf.Exp(-dt*12));if(faderKnob)faderKnob.localPosition=new Vector3(Mathf.Lerp(-.05f,.05f,knob),.977f,.13f);
+   // The display: the title, sliding along when it is longer than the glass.
+   string text=title.Length==0?"· · ·":title.Length<=26?title:(title+"   ·   "+title).Substring((int)(Time.time*4)%(title.Length+7),26);
+   if(display&&text!=displayed){displayed=text;display.text=text;display.color=title.Length==0?new Color(.35f,.3f,.22f):new Color(1f,.74f,.32f);}
+   Shown=(title.Length==0?"-":title)+" | decks "+decks+" | fader "+fader.ToString("F2")+" | spin "+spin[0].ToString("F0")+"/"+spin[1].ToString("F0")+" | knob x "+(faderKnob?faderKnob.localPosition.x.ToString("F3"):"none");
    // The meters read the DJ as everybody hears them (the same measure as the DJ's own level on the screen):
    // quick to rise, slow to fall, the right a hair behind the left. At rest the needles lie to the hall's left.
    int dj=0;var players=NativeCabaretClient.World?["players"] as Newtonsoft.Json.Linq.JArray;if(players!=null)foreach(var p in players)if((bool?)p["role"]?["at_desk"]==true){dj=(int?)p["actor"]??0;break;}
@@ -89,6 +119,6 @@ namespace StarlightCabaret {
    for(int i=0;i<2;i++){float want=now*(i==0?1f:.93f+.07f*Mathf.Sin(Time.time*5.3f));swing[i]=Mathf.Lerp(swing[i],want,1-Mathf.Exp(-dt*(want>swing[i]?(i==0?20f:16f):3.2f)));if(needles[i])needles[i].localRotation=Quaternion.Euler(0,0,Mathf.Lerp(48f,-48f,swing[i]));}
    if(deskLamp)deskLamp.intensity=playing?.85f:.55f;
   }
-  public void Dispose(){models.Dispose();if(brass)UnityEngine.Object.Destroy(brass);if(wood)UnityEngine.Object.Destroy(wood);if(cloth)UnityEngine.Object.Destroy(cloth);if(cableMat)UnityEngine.Object.Destroy(cableMat);}
+  public void Dispose(){models.Dispose();if(glass)UnityEngine.Object.Destroy(glass);if(ivory)UnityEngine.Object.Destroy(ivory);if(brass)UnityEngine.Object.Destroy(brass);if(wood)UnityEngine.Object.Destroy(wood);if(cloth)UnityEngine.Object.Destroy(cloth);if(cableMat)UnityEngine.Object.Destroy(cableMat);}
  }
 }
