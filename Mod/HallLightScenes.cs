@@ -299,11 +299,13 @@ namespace StarlightCabaret
             r.Back2 = Fixture("Hall scene back light R", LightType.Spot, new Vector3(2.3f, 4.05f, 6.85f), new Color(.72f, .82f, 1f), 14, 62, 30);
             r.Back1.transform.LookAt(transform.TransformPoint(new Vector3(-.6f, .9f, 4.4f))); r.Back2.transform.LookAt(transform.TransformPoint(new Vector3(.6f, .9f, 4.4f)));
             r.FollowSpot = Fixture("Hall scene follow spot", LightType.Spot, FollowFrom, new Color(1f, .93f, .80f), 30, 11f, 5f);
-            r.FollowSpot.shadows = LightShadows.Soft; r.FollowSpot.shadowStrength = .75f; r.FollowSpot.shadowBias = .03f;
+            // Its shadow map covers an 11° cone only: a low resolution is sharp enough there and keeps the concert's cost down.
+            r.FollowSpot.shadows = LightShadows.Soft; r.FollowSpot.shadowStrength = .75f; r.FollowSpot.shadowBias = .03f; r.FollowSpot.shadowResolution = LightShadowResolution.Low;
             r.Movers = MoverAt.Select((at, i) => Fixture("Hall scene mover " + i, LightType.Spot, at, Color.HSVToRGB(MoverHue[i], .85f, 1f), 18, 22, 10)).ToArray();
             // The washes and the floods point down from the vault, their cones no wider than the hall's floor: none of these
             // casts a shadow, and a lamp that reached past the walls would light the snow and the entrance wing through them.
-            r.Washes = new[] { -2.5f, 2.5f }.Select((x, i) => { var w = Fixture("Hall scene colour wash " + i, LightType.Spot, new Vector3(x, 6.0f, 1.0f), Color.white, 12, 90, 40); w.transform.localRotation = Quaternion.Euler(90, 0, 0); return w; }).ToArray();
+            // The slow dance's washes are pools on the dance floor, not the whole room: the tables stay in the candles' half-dark.
+            r.Washes = new[] { -2.2f, 2.2f }.Select((x, i) => { var w = Fixture("Hall scene colour wash " + i, LightType.Spot, new Vector3(x, 6.0f, 1.6f), Color.white, 12, 62, 24); w.transform.localRotation = Quaternion.Euler(90, 0, 0); return w; }).ToArray();
             r.Flood1 = Fixture("Hall scene flood 0", LightType.Spot, new Vector3(0, 5.9f, -.4f), new Color(1f, .9f, .76f), 14, 100, 55);
             r.Flood2 = Fixture("Hall scene flood 1", LightType.Spot, new Vector3(0, 5.9f, 3.0f), new Color(1f, .9f, .76f), 14, 100, 55);
             r.Flood1.transform.localRotation = r.Flood2.transform.localRotation = Quaternion.Euler(90, 0, 0);
@@ -416,7 +418,7 @@ namespace StarlightCabaret
             r.followAim = Vector3.SmoothDamp(r.followAim, aim, ref r.followSpeed, .2f, 40, Mathf.Max(dt, 1e-4f));
             FollowAim = r.followAim;
             r.FollowSpot.transform.LookAt(r.followAim);
-            Set(r.FollowSpot, 16f * level[Follow] * (FollowActor > 0 ? 1 : .6f));
+            Set(r.FollowSpot, 12f * level[Follow] * (FollowActor > 0 ? 1 : .6f));
             // Dancing: four coloured spots sweeping the floor, faster with the music, and the mirror ball down from the vault.
             float sweep = t * (.32f + .25f * music);
             for (int i = 0; i < r.Movers.Length; i++)
@@ -441,7 +443,7 @@ namespace StarlightCabaret
             {
                 float phase = t * .045f + i * .5f, k = Mathf.Repeat(phase, 1) * 3; int a = (int)k;
                 r.Washes[i].color = Color.Lerp(WashHues[a % 3], WashHues[(a + 1) % 3], Mathf.SmoothStep(0, 1, k - a));
-                Set(r.Washes[i], 7f * level[Colour]);
+                Set(r.Washes[i], 4.5f * level[Colour]);
             }
             Set(r.Flood1, 7f * level[Flood]); Set(r.Flood2, 7f * level[Flood]);
             Haze(r, cam, visible);
