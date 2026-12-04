@@ -20,7 +20,8 @@ const CUP_TIDY_TICKS: u32 = 120 * TICK_HZ;
 const STALL_REACH: f32 = 3.5;
 /// A cup thrown full (props.rs) splashes where it comes down: the first tick its pace changes by more than this
 /// beyond what falling does, or at the latest this long after it left the hand. Whoever stands this near
-/// where it came down is in the splash.
+/// where it came down is in the splash. (On PhysX at 50 Hz a cup in the air changes pace beyond falling by 0.04 a
+/// tick at most, its air damping, and 0.48 on the tick it leaves the hand; coming down on the snow, by 9.1.)
 const CUP_LANDING_JOLT: f32 = 1.5;
 const CUP_FLIGHT_TICKS: u32 = 4 * TICK_HZ;
 const SPLASH_LANDED_REACH: f32 = 1.1;
