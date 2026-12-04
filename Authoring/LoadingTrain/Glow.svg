@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">
+  <title>Point light with a soft white halo</title>
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="white"/><stop offset=".11" stop-color="white"/>
+      <stop offset=".22" stop-color="white" stop-opacity=".65"/>
+      <stop offset=".44" stop-color="white" stop-opacity=".29"/>
+      <stop offset=".76" stop-color="white" stop-opacity=".08"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="48" cy="48" r="48" fill="url(#light)"/>
+</svg>
