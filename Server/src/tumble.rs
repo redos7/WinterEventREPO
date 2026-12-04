@@ -333,7 +333,7 @@ mod tumble_regression {
         assert!(r.tumble_hits.iter().all(|h| h.by != h.hit) && r.players[&1].knocked.is_none(), "never by oneself");
     }
     #[test]
-    fn a_seated_player_is_not_knocked_down() {
+    fn a_seated_riding_or_flying_player_is_not_knocked_down() {
         let mut r = room(8.);
         let mut seq = 0;
         // Player 2 on the first outdoor seat; the body thrown at it at a sprint's speed.
@@ -365,6 +365,42 @@ mod tumble_regression {
             assert!(r.players[&2].tumble.is_none(), "a flying operator knocked down");
         }
         assert!(r.tumble_hits.is_empty());
+        // Nor is one riding the express (in a berth).
+        r.players.get_mut(&2).unwrap().role.flying = false;
+        r.activities.berths[0] = 2;
+        for _ in 0..10 {
+            let target = at(&r, 2);
+            let rb = &mut r.physics.bodies[r.players[&1].body];
+            rb.set_translation(target - Vector::new(0., 0.5, 0.6), true);
+            rb.set_linvel(Vector::new(0., 0., 4.), true);
+            tick(&mut r, &mut seq, &[(1, Input::default()), (2, Input::default())]);
+            assert!(r.players[&2].tumble.is_none(), "a rider knocked down");
+        }
+        assert!(r.tumble_hits.is_empty());
+        // On their feet again, the same body knocks them down: the cases above were spared, not missed.
+        r.activities.berths[0] = 0;
+        for _ in 0..10 {
+            let target = at(&r, 2);
+            let rb = &mut r.physics.bodies[r.players[&1].body];
+            rb.set_translation(target - Vector::new(0., 0.5, 0.6), true);
+            rb.set_linvel(Vector::new(0., 0., 4.), true);
+            tick(&mut r, &mut seq, &[(1, Input::default()), (2, Input::default())]);
+        }
+        assert!(!r.tumble_hits.is_empty(), "the body thrown at a standing player knocks them");
+    }
+    #[test]
+    fn a_body_lying_still_turns_to_look_the_way_its_player_looks() {
+        let mut r = room(30.);
+        let mut seq = run_at(&mut r, true, 20.);
+        // A quarter turn to the right, looking a little down.
+        let look = Input { yaw: 90., pitch: 10., ..Default::default() };
+        for _ in 0..(8 * TICK_HZ) {
+            tick(&mut r, &mut seq, &[(1, look.clone()), (2, Input::default())]);
+        }
+        let turn = *r.physics.bodies[r.players[&1].body].rotation();
+        let (up, forward) = (turn * Vector::Y, turn * Vector::Z);
+        assert!(r.players[&1].tumble.is_some(), "still down");
+        assert!(up.y > 0.9 && forward.x > 0.9, "after lying still it faces the way its player looks: up {up:?}, forward {forward:?}");
     }
     #[test]
     fn how_a_body_that_is_down_is_turned_goes_out_five_times_a_second() {
