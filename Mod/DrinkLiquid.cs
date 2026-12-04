@@ -29,7 +29,7 @@ namespace StarlightCabaret
         Look look;LiquidShape shape;Mesh mesh;MeshRenderer drawn;Renderer vessel;Transform raft;GameObject dregs;
         Vector3[] vertices,normals,side,sideNormals;Vector2[] uv;readonly float[] reach=new float[LiquidShape.ReachLength];
         // The slope of the surface off level (x and z of its normal over its y, in the world) and how fast it changes.
-        Vector2 tilt,spin;Vector3 middle,smoothed,up;Transform carrier;
+        Vector2 tilt,spin;Vector3 middle,rough,smoothed,up;Transform carrier;
         float fill=1,plane,builtFill=-1;Vector2 builtTilt;Quaternion builtTurn;bool built;int lastSips=3,order;
         static int count;
         internal void Init(Look look)
@@ -102,15 +102,21 @@ namespace StarlightCabaret
                 var v=(now-middle)/dt;
                 // A jump moves nothing in it: the cup set onto its prop when the server's props come (a few centimetres),
                 // back to its table, out of stock, or anything faster than a cup is ever carried or thrown.
-                if(t.parent!=carrier||(now-middle).sqrMagnitude>Mathf.Max(.0004f,(12*dt)*(12*dt))){carrier=t.parent;smoothed=Vector3.zero;spin=tilt=Vector2.zero;}
+                if(t.parent!=carrier||(now-middle).sqrMagnitude>Mathf.Max(.0004f,(12*dt)*(12*dt))){carrier=t.parent;rough=smoothed=Vector3.zero;spin=tilt=Vector2.zero;}
                 else
                 {
-                    // The prop moves in physics steps, not frames: smooth the speed a little before taking its change.
-                    var before=smoothed;smoothed=Vector3.Lerp(smoothed,v,1-Mathf.Exp(-dt/.035f));
-                    var dv=smoothed-before;float w=Omega();
-                    spin+=new Vector2(dv.x,dv.z)*(w*w/9.81f);
+                    // The prop moves in the server's steps (thirty a second, eased between), not smoothly: its speed is smoothed
+                    // twice (a low pass of the second order, about 5 Hz) before its change is taken, so that those steps do not
+                    // shake the drink (thirty times less) while a swing of the arm (a few hertz) still does.
+                    float ease=1-Mathf.Exp(-dt/.03f);var before=smoothed;rough=Vector3.Lerp(rough,v,ease);smoothed=Vector3.Lerp(smoothed,rough,ease);
+                    // A cup held still in the game is not quite still (the view sways, the prop eases between the server's
+                    // steps): a push under about a metre per second squared, or a turn under half a radian a second, moves the
+                    // drink less and less (with the square of it), so that it lies calm in the hand while a walk, a swing or a
+                    // knock still slosh it.
+                    var dv=smoothed-before;float w=Omega(),push=new Vector2(dv.x,dv.z).magnitude/dt,calm=push<1?push*push:1;
+                    spin+=new Vector2(dv.x,dv.z)*(calm*w*w/9.81f);
                     // Turned quickly, the walls drag the drink round with them for a moment.
-                    var lean=turned-up;tilt+=new Vector2(lean.x,lean.z)*.35f;
+                    var lean=turned-up;float rate=lean.magnitude/dt,steady=rate<.5f?rate*rate*4:1;tilt+=new Vector2(lean.x,lean.z)*(.35f*steady);
                     int steps=Mathf.CeilToInt(dt/.008f);float h=dt/steps,zeta=shape.K.Damping;
                     for(int i=0;i<steps;i++){spin+=(-w*w*tilt-2*zeta*w*spin)*h;tilt+=spin*h;}
                     if(tilt.sqrMagnitude>.36f)tilt=tilt.normalized*.6f;
