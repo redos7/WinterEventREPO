@@ -45,18 +45,24 @@ const SNOW_ROLL: f32 = 6.;
 const SNOW_SMASH_PACE: f32 = 3.3;
 /// And anything thrown at it this fast.
 const SNOW_SMASH_THROWN: f32 = 3.0;
+/// What a lump picks up pace at (m/s a second, over what gravity gives it) with somebody up against it, to have been
+/// pushed on by them (0.3 m/s in the 2.18 world's thirtieth of a second).
+const SNOW_SHOVE: f32 = 9.;
 /// What a lump must carry (kg m/s) to knock somebody down.
 const SNOW_KNOCK: f32 = 3.2;
 const SNOW_MAKE_TICKS: u64 = (1.5 * TICK_HZ as f32) as u64;
 /// For how long a lump has to lie on another to stick to it.
 const SNOW_PACK_TICKS: u32 = (0.2 * TICK_HZ as f32) as u32;
-/// What a loose lump lying on snow keeps of its pace a tick when nobody holds or pushes it: snow does not roll far.
+/// What a loose lump lying on snow keeps of its pace every thirtieth of a second (SNOW_DRAG_SPAN; whatever the world's
+/// rate, the same a second) when nobody holds or pushes it: snow does not roll far.
 const SNOW_DRAG: f32 = 0.9;
 /// And of a pace under half a metre a second: it sits in the snow.
 const SNOW_STICK: f32 = 0.5;
-/// What one lying on the ice keeps of its pace a tick: it slides and rolls on further than on snow, but a lump of snow is
-/// no ball, and comes to rest there too (a piece of a lump broken on the pond does not roll across it).
+/// What one lying on the ice keeps of its pace a thirtieth of a second: it slides and rolls on further than on snow, but a
+/// lump of snow is no ball, and comes to rest there too (a piece of a lump broken on the pond does not roll across it).
 const SNOW_ON_ICE: f32 = 0.97;
+/// The span the three above are of, seconds (the 2.18 world's tick, where they were set by eye in the game).
+const SNOW_DRAG_SPAN: f32 = 1. / 30.;
 const SNOW_RESPAWN_TICKS: u32 = 120 * TICK_HZ;
 const SNOWMAN_TALLEST: usize = 4;
 /// What the pieces of a broken lump keep of its snow together; the rest is the powder of the burst.
@@ -756,7 +762,7 @@ impl Room {
             // second, and does not knock its pusher down as one just let go does not its holder: squeezed between a
             // runner and a wall the physics can send it off faster than they run, back at them.
             let mut own = own;
-            if held.is_empty() && speed > before && blow.length() > 0.3 {
+            if held.is_empty() && speed > before && blow.length() > SNOW_SHOVE * dt {
                 let pusher = people.iter().find(|(_, q, _, _, half)| Vector::new(at.x - q.x, 0., at.z - q.z).length() < r + 0.5 && (q.y - at.y).abs() < half + r);
                 if let Some((actor, ..)) = pusher {
                     let l = &mut self.snow.lumps[i];
@@ -835,7 +841,7 @@ impl Room {
             let on_snow = self.map.snowy(at.x, at.y - r, at.z);
             let on_ice = !on_snow && grounded && self.map.icy(at.x, at.y - r, at.z);
             if held.is_empty() && flat > 0.02 && (on_snow || on_ice) {
-                let keep = if on_ice { SNOW_ON_ICE } else if flat < 0.5 { SNOW_STICK } else { SNOW_DRAG };
+                let keep = (if on_ice { SNOW_ON_ICE } else if flat < 0.5 { SNOW_STICK } else { SNOW_DRAG }).powf(dt / SNOW_DRAG_SPAN);
                 let body = &mut self.physics.bodies[self.props[prop].body];
                 let (v, w) = (body.linvel(), body.angvel());
                 body.set_linvel(Vector::new(v.x * keep, v.y, v.z * keep), false);
@@ -1873,5 +1879,55 @@ mod snow_regression {
         let told = drop(&mut r, next, 2.);
         let near: Vec<usize> = out.iter().copied().filter(|l| r.snow.lumps[*l].state == LumpState::Loose && lump_at(&r, *l).distance(Vector::new(told.at[0], told.at[1], told.at[2])) < 1.5).collect();
         assert!(told.pieces >= 4 && near.len() == told.pieces as usize && r.snow.lumps[next].state == LumpState::Stock, "{} pieces, {} of them taken from what lay about", told.pieces, near.len());
+    }
+    /// A measurement, not a check (`cargo test --release measure_snow -- --ignored --nocapture`): which paces break a lump
+    /// of each size (in steps of a twentieth of snow_break_pace, 0.6 to 1.6 of it: `x` broke), dropped onto the ice, onto
+    /// the snow and flown at the fence; how far one set going along the open snow and the ice goes before it lies still.
+    #[test]
+    #[ignore]
+    fn measure_snow() {
+        let secs = |s: f32| (s * TICK_HZ as f32).round() as u32;
+        let mut r = field(1, [37.5, -19.]);
+        let ice = ground(&r, 2., -50.);
+        let snow = ground(&r, BY_FENCE[0], BY_FENCE[1]);
+        let fall = |v: f32| v * v / (2. * GRAVITY);
+        let scan = |r: &mut Room, breaks: &mut dyn FnMut(&mut Room, f32) -> bool| {
+            let marks: String = (0..=20).map(|k| if breaks(r, 0.6 + 0.05 * k as f32) { 'x' } else { '.' }).collect();
+            let first = marks.find('x').map_or(f32::NAN, |k| 0.6 + 0.05 * k as f32);
+            format!("{marks} from x{first:.2}")
+        };
+        eprintln!("MEASURE tick_hz {}", TICK_HZ);
+        for radius in [0.10f32, 0.17, 0.25, 0.36, 0.45, 0.55] {
+            let (hard, soft) = (snow_break_pace(radius, false), snow_break_pace(radius, true));
+            let on_ice = scan(&mut r, &mut |r, k| let_go(r, radius, ice + Vector::Y * (radius + fall(k * hard)), Vector::ZERO));
+            let on_snow = scan(&mut r, &mut |r, k| let_go(r, radius, snow + Vector::Y * (radius + fall(k * soft)), Vector::ZERO));
+            let off = r.map.point([FENCE + radius + 0.3, 0., BY_FENCE[1]]);
+            let at = Vector::new(off.x, snow.y + radius + 0.5, off.z);
+            let fence = scan(&mut r, &mut |r, k| let_go(r, radius, at, Vector::new(-k * hard, 0., 0.)));
+            eprintln!("MEASURE r {radius:.2} hard {hard:.2} soft {soft:.2} | ice {on_ice} | snow {on_snow} | fence {fence}");
+        }
+        for (name, place) in [("snow", ground(&r, OPEN[0], OPEN[1])), ("ice", ice)] {
+            for v in [1f32, 2., 3., 5.] {
+                let radius = 0.25;
+                let lump = set_down(&mut r, radius, place + Vector::Y * (radius + 0.01));
+                for _ in 0..secs(1.) {
+                    r.step();
+                }
+                let start = lump_at(&r, lump);
+                let body = r.snow_body(lump);
+                r.physics.bodies[body].set_linvel(Vector::new(v, 0., 0.), true);
+                let mut still = 0.;
+                for t in 0..secs(8.) {
+                    r.step();
+                    if r.physics.bodies[body].linvel().length() < 0.05 {
+                        still = t as f32 / TICK_HZ as f32;
+                        break;
+                    }
+                }
+                let end = lump_at(&r, lump);
+                eprintln!("MEASURE roll on {name} r 0.25 at {v} m/s: {:.2} m in {still:.2} s, now r {:.3}", Vector::new(end.x - start.x, 0., end.z - start.z).length(), r.snow.lumps[lump].radius);
+                r.snow_stock(lump);
+            }
+        }
     }
 }
