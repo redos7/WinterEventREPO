@@ -58,6 +58,8 @@ namespace StarlightCabaret
         internal static int LastLevel { get; private set; }
         internal static float LastBreakAt { get; private set; }
         internal static string LastSounds { get; private set; } = "";
+        /// For the checks: how many real lumps the last lump broken fell into (2.18.1).
+        internal static int LastPieces { get; private set; }
 
         internal void Bind(VenueModel venue) { hall = venue; }
         void Awake() { instance = this; Shown = Puffs = Faces = Breaks = Bursts = Sounded = 0; }
@@ -214,8 +216,10 @@ namespace StarlightCabaret
                     drawn.shadowCastingMode = ShadowCastingMode.On; drawn.receiveShadows = true; drawn.lightProbeUsage = like.lightProbeUsage; drawn.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) drawn.SetPropertyBlock(bounce);
                     lump.Model = model.transform;
                 }
-                // Taken out of stock it is at once the size it is; after that it grows as one watches.
-                bool fresh = lump.State <= 0 && now > 0; lump.Shown = fresh || lump.State < 0 ? radius : Mathf.MoveTowards(lump.Shown, radius, dt * .35f); lump.State = now;
+                // Taken out of stock it is at once the size it is; after that it grows as one watches. So too one that has
+                // gone from where it lay to somewhere else at once: taken for a piece of a broken lump or for a snowball when
+                // the stock is out, it is another lump now.
+                bool fresh = lump.State <= 0 && now > 0 || lump.Seen && now > 0 && lump.Root && (lump.Root.position - lump.Last).sqrMagnitude > 4; lump.Shown = fresh || lump.State < 0 ? radius : Mathf.MoveTowards(lump.Shown, radius, dt * .35f); lump.State = now;
                 // (The plain shape is the collider the grabber aims at: it is as big as the lump too.)
                 if (lump.Body) lump.Body.localScale = Vector3.one * (lump.Shown * 2);
                 lump.Model.localScale = Vector3.one * lump.Shown;
@@ -254,7 +258,7 @@ namespace StarlightCabaret
                     var at = new Vector3((float)w[0], (float)w[1], (float)w[2]); float size = Mathf.Clamp((float?)p["size"] ?? .2f, .08f, .7f); int kind = (int?)p["kind"] ?? 0;
                     var v = p["v"] is JArray u && u.Count >= 3 ? new Vector3((float)u[0], (float)u[1], (float)u[2]) : Vector3.zero;
                     bool me = Caught(p["hit"] as JArray, n);
-                    if (kind > 0) Break(n, at, size, Mathf.Clamp(kind, 1, 3), v, me);
+                    if (kind > 0) BreakInto(n, at, size, Mathf.Clamp(kind, 1, 3), v, me, (int?)p["pieces"] ?? 0);
                     else { bool puffed = burst != null && burst.Burst(n, at, size, 0, v); Puff(at, size, me, puffed ? 0 : 1); }
                 }
             }
@@ -281,10 +285,12 @@ namespace StarlightCabaret
 
         // A lump broken on a blow (`level` 1 to 3: light, medium, heavy, as the stock game grades a break): a burst of
         // snow of its own, the game's snow sounds, the stock break's shake.
-        void Break(int n, Vector3 at, float size, int level, Vector3 velocity, bool inTheFace)
+        void Break(int n, Vector3 at, float size, int level, Vector3 velocity, bool inTheFace) => BreakInto(n, at, size, level, velocity, inTheFace, 0);
+        /// The same broken into `pieces` real lumps (2.18.1): those fly out of the burst, which flings only crumbs then.
+        void BreakInto(int n, Vector3 at, float size, int level, Vector3 velocity, bool inTheFace, int pieces)
         {
-            Breaks++; LastBreak = at; LastLevel = level; LastBreakAt = Time.unscaledTime; LastSounds = "";
-            bool shown = burst != null && burst.Burst(n, at, size, level, velocity, hall != null && hall.Icy(at + Vector3.down * size));
+            Breaks++; LastBreak = at; LastLevel = level; LastBreakAt = Time.unscaledTime; LastSounds = ""; LastPieces = pieces;
+            bool shown = burst != null && burst.Burst(n, at, size, level, velocity, hall != null && hall.Icy(at + Vector3.down * size), pieces);
             string sounds = ""; bool sounded = burst != null && burst.Sound(at, level, out sounds);
             if (shown) Bursts++; if (sounded) { Sounded++; LastSounds = sounds; }
             // The stock break's shake, by how hard (the destroy's own, ten, is for things of value).

@@ -3,9 +3,10 @@
 // A lump set on a bigger one sticks to it; two or three of them standing so are a snowman, and stand
 // fast. A snowman is broken by whoever runs or falls into it, by anything thrown at it hard, or simply
 // by taking a lump off it with the grab. A lump of any size thrown or dropped hard onto something breaks,
-// as the game's fragile things break (2.18; the client shows the stock shatter); a heavy one that hits
-// somebody knocks them down. The estate's own snowmen are built of the same lumps and come back when they
-// have been knocked about and nobody is by.
+// as the game's fragile things break (2.18; the client shows a burst of snow); a heavy one that hits
+// somebody knocks them down. One bigger than a snowball falls into pieces by its size, real lumps one can
+// take up again (2.18.1); a snowball only puffs. The estate's own snowmen are built of the same lumps and
+// come back when they have been knocked about and nobody is by.
 //
 // The lumps are props after the cups: a fixed number of them, kept out of sight (and fixed) until they
 // are wanted. A prop's shape is static on the wire, so a lump's size travels in the room's state
@@ -53,11 +54,35 @@ const SNOW_PACK_TICKS: u32 = (0.2 * TICK_HZ as f32) as u32;
 const SNOW_DRAG: f32 = 0.9;
 /// And of a pace under half a metre a second: it sits in the snow.
 const SNOW_STICK: f32 = 0.5;
+/// What one lying on the ice keeps of its pace a tick: it slides and rolls on further than on snow, but a lump of snow is
+/// no ball, and comes to rest there too (a piece of a lump broken on the pond does not roll across it).
+const SNOW_ON_ICE: f32 = 0.97;
 const SNOW_RESPAWN_TICKS: u32 = 120 * TICK_HZ;
 const SNOWMAN_TALLEST: usize = 4;
+/// What the pieces of a broken lump keep of its snow together; the rest is the powder of the burst.
+const SNOW_KEPT: f32 = 0.75;
+/// For how long a piece just broken off does not break again (it was the one blow), nor knock anybody down.
+const SNOW_PIECE_GRACE: u32 = TICK_HZ / 2;
 
 fn snow_mass(r: f32) -> f32 {
     (42. * r * r * r).max(0.3)
+}
+/// The radii a lump of radius `r` broken on a blow falls into, biggest first (2.18.1). A snowball (under SNOW_SOFT)
+/// only puffs: none. A bigger lump two to five, 2 + 10 (r - 0.2) on the average (0.25 m two or three, 0.45 m four or
+/// five), each a share of the snow the one before it had times q: much alike for a small lump (q 0.85, snowballs),
+/// the more unequal the bigger (q 0.5 for the biggest: a lump or two and some snowballs). Together SNOW_KEPT of it.
+/// None smaller than a snowball one packs (SNOW_MIN). `chance` (two numbers in 0..1) picks the count between its two
+/// nearest and the sizes a few per cent either way.
+fn snow_pieces(r: f32, chance: [f32; 2]) -> Vec<f32> {
+    if !(r >= SNOW_SOFT) {
+        return vec![];
+    }
+    let r = r.min(SNOW_MAX);
+    let n = ((2. + 10. * (r - 0.2) + chance[0]).floor() as usize).clamp(2, 5);
+    let q = 0.85 - 0.35 * (r - SNOW_SOFT) / (SNOW_MAX - SNOW_SOFT);
+    let shares: Vec<f32> = (0..n).map(|k| q.powi(k as i32) * (1. + 0.12 * (((chance[1] * 7.31 + k as f32 * 0.618) % 1.) - 0.5))).collect();
+    let whole = shares.iter().sum::<f32>();
+    shares.iter().map(|s| (r * (SNOW_KEPT * s / whole).cbrt() * 100.).round() / 100.).filter(|p| *p >= SNOW_MIN && *p < r).collect()
 }
 /// The pace from which a lump of this radius breaks, stopped short against something hard (or, `soft`, coming
 /// down on snow and losing a quarter of it).
@@ -149,6 +174,8 @@ struct Lump {
     // Ticks before it may stick to another again (what has just been knocked or taken off a snowman
     // does not at once make another where it falls).
     apart: u32,
+    // Ticks before it may break, a piece just broken off a lump (SNOW_PIECE_GRACE).
+    whole: u32,
     // Who held it last and for how many ticks it has been out of that hand: what one has just let go does
     // not knock oneself down (a lump drawn along comes on a step after its holder stops).
     holder: i32,
@@ -182,6 +209,8 @@ struct Puff {
     kind: u8,
     v: [f32; 3],
     hit: Vec<i32>,
+    /// How many pieces of it lie about as lumps (2.18.1): the client's burst flings crumbs then, not clods.
+    pieces: u8,
     #[serde(skip)]
     tick: u64,
 }
@@ -289,7 +318,7 @@ impl Map {
 impl Room {
     fn snow_new(map: &Map) -> Snow {
         let lumps = (0..map.lumps())
-            .map(|i| Lump { prop: map.first_lump + i, r: SNOW_BASE, state: LumpState::Stock, man: -1, radius: SNOW_BASE, shaped: SNOW_BASE, idle: 0, rest: 0, pace: 0., was: Vector::ZERO, grounded: true, spent: 0, shoved: 0, apart: 0, holder: 0, loosed: 0 })
+            .map(|i| Lump { prop: map.first_lump + i, r: SNOW_BASE, state: LumpState::Stock, man: -1, radius: SNOW_BASE, shaped: SNOW_BASE, idle: 0, rest: 0, pace: 0., was: Vector::ZERO, grounded: true, spent: 0, shoved: 0, apart: 0, whole: 0, holder: 0, loosed: 0 })
             .collect();
         Snow { first: map.first_lump, lumps, gone: vec![SNOW_RESPAWN_TICKS; map.snowmen.len()], ..Default::default() }
     }
@@ -347,6 +376,7 @@ impl Room {
         l.was = Vector::ZERO;
         l.grounded = true;
         l.shoved = 0;
+        l.whole = 0;
     }
     fn snow_loose(&mut self, lump: usize, velocity: Vector) {
         let body = self.snow_body(lump);
@@ -378,14 +408,27 @@ impl Room {
     }
     /// A lump out of stock; when there is none, the one that has lain about longest with nobody by.
     fn snow_take(&mut self) -> Option<usize> {
-        if let Some(i) = self.snow.lumps.iter().position(|l| l.state == LumpState::Stock) {
-            return Some(i);
+        let lump = self.snow_spare(&[], &[])?;
+        if self.snow.lumps[lump].state != LumpState::Stock {
+            self.snow_stock(lump);
         }
-        let oldest = (0..self.snow.lumps.len())
-            .filter(|&i| self.snow.lumps[i].state == LumpState::Loose && self.snow.lumps[i].idle > 20 * TICK_HZ && self.prop_holders(self.snow.lumps[i].prop).next().is_none())
-            .max_by_key(|&i| self.snow.lumps[i].idle)?;
-        self.snow_stock(oldest);
-        Some(oldest)
+        Some(lump)
+    }
+    /// Which lump snow_take would take, none of `taken`; the lumps of `not` (broken this tick, in stock by now) only
+    /// when there is nothing else at all.
+    fn snow_spare(&self, not: &[usize], taken: &[usize]) -> Option<usize> {
+        let lumps = &self.snow.lumps;
+        let free = |i: &usize| !taken.contains(i);
+        (0..lumps.len())
+            .filter(free)
+            .find(|i| lumps[*i].state == LumpState::Stock && !not.contains(i))
+            .or_else(|| (0..lumps.len()).filter(free).filter(|i| !not.contains(i) && self.snow_lain(*i)).max_by_key(|i| lumps[*i].idle))
+            .or_else(|| not.iter().copied().filter(free).find(|i| lumps[*i].state == LumpState::Stock))
+    }
+    /// Whether a lump lies about loose, untouched for long enough to be taken for another when the stock is out.
+    fn snow_lain(&self, lump: usize) -> bool {
+        let l = &self.snow.lumps[lump];
+        l.state == LumpState::Loose && l.idle > 20 * TICK_HZ && self.prop_holders(l.prop).next().is_none()
     }
     fn snow_slot(&mut self, man: Snowman) -> usize {
         match self.snow.men.iter().position(Option::is_none) {
@@ -402,7 +445,8 @@ impl Room {
     /// One of the estate's own snowmen, built where the map has it.
     fn snow_raise(&mut self, authored: usize) -> bool {
         let def = self.map.snowmen[authored].clone();
-        if self.snow.lumps.iter().filter(|l| l.state == LumpState::Stock).count() < def.radii.len() {
+        // (Out of stock; when the pieces of broken lumps have drawn it short, of what has lain about longest, as a snowball.)
+        if (0..self.snow.lumps.len()).filter(|i| self.snow.lumps[*i].state == LumpState::Stock || self.snow_lain(*i)).count() < def.radii.len() {
             return false;
         }
         let slot = self.snow_slot(Snowman { lumps: vec![], yaw: def.face, authored: authored as i32 });
@@ -423,10 +467,10 @@ impl Room {
         true
     }
     fn snow_puff(&mut self, at: Vector, size: f32, hit: Vec<i32>) {
-        self.snow_burst(at, size, 0, Vector::ZERO, hit);
+        self.snow_burst(at, size, 0, Vector::ZERO, hit, 0);
     }
-    /// A puff of snow (`kind` 0) or a lump broken (`kind` 1 to 3, how hard), told to clients.
-    fn snow_burst(&mut self, at: Vector, size: f32, kind: u8, velocity: Vector, hit: Vec<i32>) {
+    /// A puff of snow (`kind` 0) or a lump broken (`kind` 1 to 3, how hard, into `pieces`), told to clients.
+    fn snow_burst(&mut self, at: Vector, size: f32, kind: u8, velocity: Vector, hit: Vec<i32>, pieces: u8) {
         self.snow.serial += 1;
         self.snow.puffed = self.tick;
         self.snow.puff = [at.x, at.y, at.z, size];
@@ -438,8 +482,101 @@ impl Room {
             self.snow.puffs.remove(0);
         }
         let v = if velocity.is_finite() { velocity } else { Vector::ZERO };
-        self.snow.puffs.push(Puff { n: self.snow.serial, at: at.to_array(), size, kind, v: v.to_array(), hit, tick });
+        self.snow.puffs.push(Puff { n: self.snow.serial, at: at.to_array(), size, kind, v: v.to_array(), hit, pieces, tick });
         self.revision += 1;
+    }
+    /// A lump broken on a blow falls into pieces (2.18.1): lumps of their own, set round where it broke and flung out
+    /// from there the way the blow sent it (`away`: off what it came to), carrying on a little the way it went
+    /// (`velocity`), each a little its own way and spinning. Each is put where nothing is (no wall, ground, person or
+    /// thing, nor another piece) and in sight of where it broke (not through a wall or the ground); one that has no
+    /// such place is not made. For a moment they neither break again (it was the one blow) nor knock anybody down,
+    /// nor stick to anything for a while (they do not at once make a snowman where they fall, as a snowman's lumps
+    /// knocked off do not). They come out of stock; when it is out, the longest-lain lumps are taken, as for a
+    /// snowball, and last of all the broken lump itself (`not`: those broken this tick, in stock by now); with none of
+    /// these, fewer pieces. The broken lump (`broken`) is in stock already. How many there are.
+    fn snow_split(&mut self, broken: usize, at: Vector, size: f32, velocity: Vector, away: Vector, level: u8, not: &[usize]) -> u8 {
+        // Its chance from the number its puff will have.
+        let mut chance = (self.snow.serial + 1).wrapping_mul(2_654_435_761) ^ 0x9E37_79B9;
+        let mut roll = move || {
+            chance ^= chance << 13;
+            chance ^= chance >> 17;
+            chance ^= chance << 5;
+            (chance & 0xFF_FFFF) as f32 / 16_777_216.
+        };
+        let sizes = snow_pieces(size, [roll(), roll()]);
+        if sizes.is_empty() || !at.is_finite() {
+            return 0;
+        }
+        let away = away.try_normalize().unwrap_or(Vector::Y);
+        let side = (if away.y.abs() < 0.9 { Vector::Y } else { Vector::X }).cross(away).normalize();
+        let other = away.cross(side);
+        let carry = if velocity.is_finite() { clamp_length(velocity, 4.) * 0.5 } else { Vector::ZERO };
+        // (Its collider is still where it broke until the next step, as are those of the others broken this tick, and the
+        // pieces' where they lay before.)
+        let mut stale: Vec<ColliderHandle> = not.iter().chain([&broken]).map(|l| self.props[self.snow.lumps[*l].prop].collider).collect();
+        let first = roll() * std::f32::consts::TAU;
+        let mut placed: Vec<(usize, Vector, f32)> = Vec::new();
+        for (k, &p) in sizes.iter().enumerate() {
+            let taken: Vec<usize> = placed.iter().map(|(l, ..)| *l).collect();
+            let Some(lump) = self.snow_spare(not, &taken) else { break };
+            let mut skip = stale.clone();
+            skip.push(self.props[self.snow.lumps[lump].prop].collider);
+            let ball = SharedShape::ball(p + 0.01);
+            // Ways out over a cap round the way the blow sent it (a golden spiral, out to 75 degrees from it), each as far
+            // as it is clear of walls and the ground ("never down": what broke on a wall does not throw its pieces into
+            // the ground).
+            let ways: Vec<(Vector, f32)> = (0..16)
+                .map(|j| {
+                    let (turn, tilt) = (first + (k * 7 + j) as f32 * 2.399_96, 1.31 * ((j as f32 + 0.5) / 16.).sqrt());
+                    let mut way = away * tilt.cos() + (side * turn.cos() + other * turn.sin()) * tilt.sin();
+                    if way.y < 0.15 {
+                        way = Vector::new(way.x, 0.15, way.z).normalize();
+                    }
+                    let clear = self.physics.cast_ray(&Ray::new(at, way), 3. * size, true, QueryFilter::only_fixed().exclude_sensors().predicate(&|h, _| !stale.contains(&h))).map_or(f32::MAX, |(_, t)| t);
+                    (way, clear)
+                })
+                .collect();
+            // The nearest place to where it broke that is clear of everything and of the other pieces: from inside the
+            // lump it was, further out if need be (packed as they may be, the pieces take more room than the lump did:
+            // up to its own width from where it broke). The biggest go along the blow, the others round them.
+            let mut spot = None;
+            'out: for step in 0..12 {
+                let reach = ((size - p) * 0.7).max(p * 0.8) + step as f32 * size * 0.12;
+                for (way, clear) in &ways {
+                    let centre = at + *way * reach;
+                    if reach + p + 0.01 > *clear || placed.iter().any(|(_, q, s)| q.distance(centre) < p + s + 0.01) {
+                        continue;
+                    }
+                    if self.physics.intersect_shape(Pose::from_translation(centre), ball.as_ref(), QueryFilter::default().exclude_sensors()).any(|(h, _)| !skip.contains(&h)) {
+                        continue;
+                    }
+                    spot = Some((centre, *way));
+                    break 'out;
+                }
+            }
+            let Some((centre, way)) = spot else { continue };
+            if self.snow.lumps[lump].state != LumpState::Stock {
+                self.snow_stock(lump);
+            }
+            self.snow_size(lump, p);
+            // Thrown off by the blow, the small the faster, the harder the blow the faster (a metre or two a second).
+            let pop = (0.8 + 0.4 * level as f32) * (1.2 - 0.6 * p / size) * (0.85 + 0.3 * roll());
+            let spin = Vector::new(roll() - 0.5, roll() - 0.5, roll() - 0.5).try_normalize().unwrap_or(Vector::X) * pop / p * 0.6;
+            let v = carry + way * pop;
+            let body = self.snow_body(lump);
+            self.physics.bodies[body].set_position(Pose::from_translation(centre), true);
+            self.snow_loose(lump, v);
+            self.physics.bodies[body].set_angvel(spin, true);
+            let (holder, loosed) = (self.snow.lumps[broken].holder, self.snow.lumps[broken].loosed);
+            let l = &mut self.snow.lumps[lump];
+            (l.whole, l.spent, l.apart, l.grounded, l.holder, l.loosed) = (SNOW_PIECE_GRACE, SNOW_PIECE_GRACE, 3 * TICK_HZ, false, holder, loosed);
+            stale.push(self.props[self.snow.lumps[lump].prop].collider);
+            placed.push((lump, centre, p));
+        }
+        if !placed.is_empty() {
+            self.revision += 1;
+        }
+        placed.len() as u8
     }
     /// A snowball out of the snow at one's feet.
     fn snow_make(&mut self, actor: i32) -> Result<()> {
@@ -554,7 +691,8 @@ impl Room {
             })
             .collect();
         let mut knocked: Vec<(i32, Vector)> = Vec::new();
-        let mut gone: Vec<(usize, Vector, Vector, u8, Vec<i32>)> = Vec::new();
+        // (Which, where, its pace after the blow, the way the blow sent it, how hard, whom it caught.)
+        let mut gone: Vec<(usize, Vector, Vector, Vector, u8, Vec<i32>)> = Vec::new();
         for i in 0..self.snow.lumps.len() {
             if self.snow.lumps[i].state != LumpState::Loose {
                 continue;
@@ -570,6 +708,8 @@ impl Room {
             self.snow.lumps[i].spent = self.snow.lumps[i].spent.saturating_sub(1);
             self.snow.lumps[i].shoved = self.snow.lumps[i].shoved.saturating_sub(1);
             self.snow.lumps[i].apart = self.snow.lumps[i].apart.saturating_sub(1);
+            let piece = self.snow.lumps[i].whole > 0;
+            self.snow.lumps[i].whole = self.snow.lumps[i].whole.saturating_sub(1);
             match held.first() {
                 Some(actor) => (self.snow.lumps[i].holder, self.snow.lumps[i].loosed) = (*actor, 0),
                 None => self.snow.lumps[i].loosed = self.snow.lumps[i].loosed.saturating_add(1),
@@ -633,7 +773,7 @@ impl Room {
             // (Stone is no kinder than snow: what skims along it losing a quarter of its pace breaks there too, and what
             // hits a wall falling keeps its fall, so against anything hard the blow itself counts.)
             let stopped = speed < before * SNOW_SKIMMED || !soft && blow.length() > before * SNOW_STOPPED;
-            if held.is_empty() && !rolled && !shoved && before > needed && stopped {
+            if held.is_empty() && !rolled && !shoved && !piece && before > needed && stopped {
                 // How hard, as the stock game grades a break (light, medium, heavy at 3, 4 and 5 of its measure).
                 let level = 1 + (before > needed * 4. / 3.) as u8 + (before > needed * 5. / 3.) as u8;
                 // It caught whoever is nearest, if anybody is that near: one lump, one person. Come down on
@@ -654,7 +794,8 @@ impl Room {
                         }
                     }
                 }
-                gone.push((i, at, velocity, level, hit));
+                let away = if blow.length() > 0.1 { blow } else { -last };
+                gone.push((i, at, velocity, away, level, hit));
                 continue;
             }
             // A heavy one that comes at somebody knocks them down; flying at them hard enough to break, it breaks
@@ -675,9 +816,12 @@ impl Room {
                 if snow_trace() && !struck.is_empty() {
                     eprintln!("snow_trace tick {} lump {i} r {r:.2} knocks {struck:?} down at {speed:.2} m/s aloft {aloft} shoved {shoved} needs {needed:.2} at {:.2?}", self.tick, at.to_array());
                 }
-                if !struck.is_empty() && held.is_empty() && !shoved && aloft && speed > needed {
+                if !struck.is_empty() && held.is_empty() && !shoved && !piece && aloft && speed > needed {
                     let level = 1 + (speed > needed * 4. / 3.) as u8 + (speed > needed * 5. / 3.) as u8;
-                    gone.push((i, at, velocity * 0.4, level, struck));
+                    // (Its pieces come back off whom it broke on, and up.)
+                    let back = people.iter().filter(|(a, ..)| struck.contains(a)).map(|(_, q, ..)| Vector::new(at.x - q.x, 0., at.z - q.z)).fold(Vector::ZERO, |s, w| s + w);
+                    let away = back.try_normalize().unwrap_or(-velocity) + Vector::Y * 0.6;
+                    gone.push((i, at, velocity * 0.4, away, level, struck));
                     continue;
                 }
             }
@@ -687,9 +831,11 @@ impl Room {
             l.idle = if held.is_empty() && speed < 0.05 { l.idle + 1 } else { 0 };
             // Let go on the snow it does not roll far, and lying there it sits in it: what is set down on it or
             // leans against it does not send it off (one could not build on a lump that rolled away from under
-            // the next). Somebody walking into it still rolls it along.
-            if held.is_empty() && flat > 0.02 && self.map.snowy(at.x, at.y - r, at.z) {
-                let keep = if flat < 0.5 { SNOW_STICK } else { SNOW_DRAG };
+            // the next). Somebody walking into it still rolls it along. On the ice it slides on further (SNOW_ON_ICE).
+            let on_snow = self.map.snowy(at.x, at.y - r, at.z);
+            let on_ice = !on_snow && grounded && self.map.icy(at.x, at.y - r, at.z);
+            if held.is_empty() && flat > 0.02 && (on_snow || on_ice) {
+                let keep = if on_ice { SNOW_ON_ICE } else if flat < 0.5 { SNOW_STICK } else { SNOW_DRAG };
                 let body = &mut self.physics.bodies[self.props[prop].body];
                 let (v, w) = (body.linvel(), body.angvel());
                 body.set_linvel(Vector::new(v.x * keep, v.y, v.z * keep), false);
@@ -759,10 +905,18 @@ impl Room {
                 changed = true;
             }
         }
-        for (lump, at, velocity, level, hit) in gone {
-            let size = self.snow.lumps[lump].radius;
-            self.snow_stock(lump);
-            self.snow_burst(at, size, level, velocity, hit);
+        // Into stock, all of them first: a piece of one is not another broken this tick, unless nothing else is left.
+        let broke: Vec<usize> = gone.iter().map(|g| g.0).collect();
+        let sizes: Vec<f32> = broke.iter().map(|l| self.snow.lumps[*l].radius).collect();
+        for lump in &broke {
+            self.snow_stock(*lump);
+        }
+        for ((lump, at, velocity, away, level, hit), size) in gone.into_iter().zip(sizes) {
+            let pieces = self.snow_split(lump, at, size, velocity, away, level, &broke);
+            if snow_trace() {
+                eprintln!("snow_trace tick {} lump {lump} r {size:.2} broke at {:.2?} into {pieces} pieces", self.tick, at.to_array());
+            }
+            self.snow_burst(at, size, level, velocity, hit, pieces);
         }
         // A snowman is broken by whoever runs or falls into it, and by anything thrown at it hard.
         let mut broken: Vec<(usize, Vector, Vector)> = Vec::new();
@@ -1230,15 +1384,21 @@ mod snow_regression {
         }
     }
     /// The ground under a place of the map's own (x, z), where a ray from above meets it.
+    /// The lumps lying about loose.
+    fn loose(r: &Room) -> Vec<usize> {
+        (0..r.snow.lumps.len()).filter(|l| r.snow.lumps[*l].state == LumpState::Loose).collect()
+    }
     fn ground(r: &Room, x: f32, z: f32) -> Vector {
         let top = r.map.point([x, 6., z]);
         let (_, t) = r.physics.cast_ray(&Ray::new(top, Vector::NEG_Y), 12., true, QueryFilter::only_fixed().exclude_sensors()).unwrap();
         top - Vector::Y * t
     }
     /// A lump of this size let go with its middle at `at` (at rest, or flying at `velocity`): whether it broke within
-    /// two seconds (back in stock, the break told with its size). One that lies whole is put back.
+    /// two seconds (back in stock, the break told with its size). One that lies whole is put back, and so are the pieces
+    /// of one broken (they would lie where the next comes down).
     fn let_go(r: &mut Room, radius: f32, at: Vector, velocity: Vector) -> bool {
         let serial = r.snow.serial;
+        let out = loose(r);
         let lump = set_down(r, radius, at);
         let body = r.snow_body(lump);
         r.physics.bodies[body].set_linvel(velocity, true);
@@ -1251,6 +1411,9 @@ mod snow_regression {
         if r.snow.lumps[lump].state == LumpState::Stock {
             let told = r.snow.puffs.last().unwrap();
             assert!(r.snow.serial == serial + 1 && told.n == r.snow.serial && (1..=3).contains(&told.kind) && (told.size - radius).abs() < 0.011, "the break is told: kind {} size {}", told.kind, told.size);
+            for piece in loose(r).into_iter().filter(|l| !out.contains(l)) {
+                r.snow_stock(piece);
+            }
             return true;
         }
         assert_eq!(r.snow.serial, serial, "a lump that lies whole makes no puff");
@@ -1455,7 +1618,8 @@ mod snow_regression {
     }
     #[test]
     fn the_estates_snowman_knocked_over_and_its_lumps_broken_stands_again_of_lumps_out_of_stock() {
-        // The snowman by the pond, knocked over; each of its lumps then dropped onto the ice and broken.
+        // The snowman by the pond, knocked over; each of its lumps then dropped onto the ice and broken: the two bigger fall
+        // into pieces (2.18.1), the head (a snowball's size) only puffs.
         let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
         let def = map.snowmen[0].clone();
         let mut r = field(1, [def.at[0] + 3., def.at[2] + 3.]);
@@ -1466,19 +1630,26 @@ mod snow_regression {
             r.step();
         }
         let ice = ground(&r, 2., -50.);
+        let mut pieces = vec![];
         for (k, lump) in lumps.iter().enumerate() {
             if r.snow.lumps[*lump].state != LumpState::Loose {
                 continue;
             }
             let radius = r.snow.lumps[*lump].radius;
             let body = r.snow_body(*lump);
-            r.physics.bodies[body].set_translation(ice + Vector::new(k as f32 * 1.5, 3. + radius, 0.), true);
+            // (Four metres apart, each clear of the pieces of the one before.)
+            r.physics.bodies[body].set_translation(ice + Vector::new(k as f32 * 4. - 4., 3. + radius, 0.), true);
             r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+            let serial = r.snow.serial;
             for _ in 0..40 {
                 r.step();
             }
+            let told = r.snow.puffs.iter().find(|p| p.n > serial && p.kind > 0 && (p.size - radius).abs() < 0.011);
+            pieces.push((radius, told.map_or(-1, |p| p.pieces as i32)));
         }
-        assert!(lumps.iter().all(|l| r.snow.lumps[*l].state == LumpState::Stock), "its lumps broke on the ice");
+        // (A lump broken is back in stock, and may be a piece of the next.)
+        assert!(pieces.len() == 3 && pieces.iter().all(|(radius, n)| if *radius < SNOW_SOFT { *n == 0 } else { *n >= 2 }), "its lumps broke on the ice, the bigger into pieces, a head of a snowball's size only puffed: {pieces:?}");
+        assert_eq!(loose(&r).len(), pieces.iter().map(|p| p.1 as usize).sum::<usize>(), "the pieces lie about");
         assert!(r.snow.men.iter().flatten().all(|m| m.authored != 0), "it is gone");
         // Nobody by: it stands again, of lumps out of stock, as it stood; so do the others still.
         let far = r.map.point([def.at[0] - 30., 0.6, def.at[2] + 20.]);
@@ -1492,5 +1663,215 @@ mod snow_regression {
         }
         assert_eq!(r.snow.men.iter().flatten().filter(|m| m.authored >= 0).count(), r.map.snowmen.len(), "all the estate's snowmen stand");
         assert_eq!(r.snow.lumps.iter().filter(|l| l.state == LumpState::Packed).count(), r.map.snowmen.iter().map(|m| m.radii.len()).sum::<usize>());
+    }
+    #[test]
+    fn a_lump_breaks_into_pieces_by_its_size_and_they_keep_most_of_its_snow() {
+        let chances: Vec<[f32; 2]> = (0..10).flat_map(|a| (0..10).map(move |b| [a as f32 * 0.1 + 0.05, b as f32 * 0.1 + 0.05])).collect();
+        for radius in [0.10f32, 0.13, 0.16] {
+            assert!(chances.iter().all(|c| snow_pieces(radius, *c).is_empty()), "a snowball of {radius} m only puffs");
+        }
+        let mut table = vec![];
+        for (radius, few, many) in [(0.17f32, 2, 2), (0.25, 2, 3), (0.32, 3, 4), (0.45, 4, 5), (0.55, 5, 5)] {
+            let mut counts = BTreeMap::new();
+            for c in &chances {
+                let p = snow_pieces(radius, *c);
+                *counts.entry(p.len()).or_insert(0) += 1;
+                let kept = p.iter().map(|s| s * s * s).sum::<f32>() / (radius * radius * radius);
+                assert!(p.len() >= few && p.len() <= many && p.windows(2).all(|w| w[0] >= w[1]) && p.iter().all(|s| *s >= SNOW_MIN && *s < radius), "{radius} m into {p:?}");
+                assert!((0.62..0.88).contains(&kept), "{radius} m into {p:?} keeps {kept:.2} of its snow");
+                // A small lump falls into snowballs; a big one into lumps and snowballs, the biggest still a lump.
+                if radius <= 0.25 {
+                    assert!(p[0] <= 0.2, "{radius} m falls into snowballs: {p:?}");
+                }
+                if radius >= 0.45 {
+                    assert!(p[0] >= SNOW_SOFT && p[0] > 1.5 * p[p.len() - 1], "{radius} m falls into lumps and snowballs: {p:?}");
+                }
+            }
+            assert_eq!(counts.len(), if few == many { 1 } else { 2 }, "{radius} m: {counts:?}");
+            table.push(format!("{radius:.2} m: {:?} or {:?} ({counts:?} of 100)", snow_pieces(radius, [0.05, 0.5]), snow_pieces(radius, [0.95, 0.5])));
+        }
+        eprintln!("the pieces of a broken lump:\n{}", table.join("\n"));
+    }
+    /// A lump of this size let go at `at` flying at `velocity`, broken: what was told of it, and its pieces as they were the
+    /// moment it broke (which, where, how fast).
+    fn break_one(r: &mut Room, radius: f32, at: Vector, velocity: Vector) -> (Puff, Vec<(usize, Vector, Vector)>) {
+        let (serial, out) = (r.snow.serial, loose(r));
+        let lump = set_down(r, radius, at);
+        let body = r.snow_body(lump);
+        r.physics.bodies[body].set_linvel(velocity, true);
+        for _ in 0..60 {
+            r.step();
+            if r.snow.serial > serial {
+                break;
+            }
+        }
+        let told = r.snow.puffs.last().unwrap().clone();
+        assert!(r.snow.serial == serial + 1 && told.kind >= 1 && (told.size - radius).abs() < 0.011, "{radius} m let go at {:.2?} flying {:.2?} breaks", at.to_array(), velocity.to_array());
+        let pieces = loose(r).into_iter().filter(|l| !out.contains(l)).map(|l| (l, lump_at(r, l), r.physics.bodies[r.snow_body(l)].linvel())).collect();
+        (told, pieces)
+    }
+    #[test]
+    fn a_lump_broken_falls_into_lumps_flung_out_clear_of_everything_that_lie_by_whole_and_can_be_taken_up() {
+        let mut r = field(1, [37.5, -19.]);
+        let ice = ground(&r, 2., -50.);
+        let snow = ground(&r, BY_FENCE[0], BY_FENCE[1]);
+        let fall = |v: f32| v * v / (2. * GRAVITY);
+        let mut table = vec![];
+        // (Its size, dropped onto the ice or thrown at the fence, and how many pieces it falls into.)
+        for (radius, fence, few, many) in [(0.12f32, true, 0, 0), (0.16, false, 0, 0), (0.25, false, 2, 3), (0.45, false, 4, 5), (0.36, true, 3, 4), (0.45, true, 4, 5)] {
+            let hard = snow_break_pace(radius, false);
+            let (start, velocity, blown) = if fence {
+                let off = r.map.point([FENCE + radius + 0.3, 0., BY_FENCE[1]]);
+                (Vector::new(off.x, snow.y + radius + 0.5, off.z), Vector::new(-1.6 * hard, 0., 0.), Vector::X)
+            } else {
+                (ice + Vector::Y * (radius + fall(1.6 * hard)), Vector::ZERO, Vector::Y)
+            };
+            let (told, pieces) = break_one(&mut r, radius, start, velocity);
+            let at = Vector::new(told.at[0], told.at[1], told.at[2]);
+            let how = format!("{radius} m {}", if fence { "thrown at the fence" } else { "dropped onto the ice" });
+            assert!(told.pieces as usize == pieces.len() && pieces.len() >= few && pieces.len() <= many, "{how}: {} pieces told, {} made", told.pieces, pieces.len());
+            if pieces.is_empty() {
+                table.push(format!("{how}: a puff"));
+                continue;
+            }
+            // Where it was, each clear of everything and of the others (no wall, ground, person or thing), flung out from
+            // where it broke the way the blow sent it, spinning.
+            let lumps: Vec<ColliderHandle> = r.snow.lumps.iter().map(|l| r.props[l.prop].collider).collect();
+            let carry = clamp_length(Vector::new(told.v[0], told.v[1], told.v[2]), 4.) * 0.5;
+            let mut kept = 0.;
+            let mut along = 0.;
+            for (k, (l, centre, v)) in pieces.iter().enumerate() {
+                let p = r.snow.lumps[*l].radius;
+                kept += p * p * p / (radius * radius * radius);
+                let inside: Vec<_> = r.physics.intersect_shape(Pose::from_translation(*centre), &Ball::new(p), QueryFilter::default().exclude_sensors().predicate(&|h, _| !lumps.contains(&h))).map(|(h, _)| h).collect();
+                assert!(p < radius && centre.distance(at) <= 2. * radius + 0.02 && inside.is_empty(), "{how}: piece {k} ({p} m) {:.2} m from where it broke, in {inside:?}", centre.distance(at));
+                for (m, c) in pieces.iter().map(|(m, c, _)| (m, c)).skip(k + 1) {
+                    assert!(c.distance(*centre) >= p + r.snow.lumps[*m].radius, "{how}: pieces {l} and {m} in each other");
+                }
+                let out = *v - carry;
+                assert!(out.dot(*centre - at) > 0. && out.length() > 0.5 && r.physics.bodies[r.snow_body(*l)].angvel().length() > 0.5, "{how}: piece {k} flung out at {:.2?}, spinning", out.to_array());
+                along += out.normalize().dot(blown) / pieces.len() as f32;
+            }
+            assert!(along > 0.3 && (0.5..0.9).contains(&kept), "{how}: flung the way the blow sent it ({along:.2}), {kept:.2} of its snow kept");
+            // Three seconds on they lie by where it broke, on the ground (on the ice still rolling a little), still whole:
+            // loose lumps like any other.
+            let serial = r.snow.serial;
+            for _ in 0..3 * TICK_HZ {
+                r.step();
+            }
+            let lumps: Vec<ColliderHandle> = r.snow.lumps.iter().map(|l| r.props[l.prop].collider).collect();
+            let mut lie = vec![];
+            for (l, ..) in &pieces {
+                let (c, p) = (lump_at(&r, *l), r.snow.lumps[*l].radius);
+                let flat = Vector::new(c.x - at.x, 0., c.z - at.z).length();
+                let (_, down) = r.physics.cast_ray(&Ray::new(c + Vector::Y, Vector::NEG_Y), 4., true, QueryFilter::only_fixed().exclude_sensors().predicate(&|h, _| !lumps.contains(&h))).unwrap();
+                let over = c.y - p - (c.y + 1. - down);
+                let pace = r.physics.bodies[r.snow_body(*l)].linvel().length();
+                assert!(r.snow.lumps[*l].state == LumpState::Loose && pace < 0.5 && flat < 4. && over > -0.05 && over < 0.6, "{how}: piece {l} lies {flat:.2} m off, {over:.2} m over the ground, going {pace:.2} m/s");
+                lie.push(format!("{p:.2} m {flat:.1} m off{}", if pace > 0.05 { format!(" rolling {pace:.2} m/s") } else { String::new() }));
+            }
+            assert_eq!(r.snow.serial, serial, "{how}: no piece broke again");
+            table.push(format!("{how}: {} pieces, flung {along:.2} along the blow, {kept:.2} of its snow; lying {}", pieces.len(), lie.join(", ")));
+            if radius == 0.45 && fence {
+                // The biggest taken up with the grab and lifted, as any lump.
+                let (big, ..) = *pieces.iter().max_by(|a, b| r.snow.lumps[a.0].radius.total_cmp(&r.snow.lumps[b.0].radius)).unwrap();
+                let c = lump_at(&r, big);
+                r.warp(1, Vector::new(c.x + 1.3, snow.y + 1.0, c.z), None);
+                for _ in 0..15 {
+                    r.step();
+                }
+                let prop = r.snow.lumps[big].prop;
+                r.input(1, Input { seq: 900, ..Default::default() }).unwrap();
+                r.step();
+                r.action(1, Action::PropGrab { prop, point: None }).expect("a piece within reach can be taken");
+                for tick in 0..45u32 {
+                    r.input(1, Input { seq: 901 + tick, pull: Some((c + Vector::Y * 0.8).to_array()), ..Default::default() }).unwrap();
+                    r.step();
+                }
+                let up = lump_at(&r, big).y - c.y;
+                assert!(r.prop_holders(prop).any(|a| a == 1) && up > 0.3, "the biggest piece is held and lifted {up:.2} m");
+                r.input(1, Input { seq: 999, ..Default::default() }).unwrap();
+                r.action(1, Action::PropRelease).unwrap();
+            }
+            for (l, ..) in pieces {
+                r.snow_stock(l);
+            }
+        }
+        eprintln!("broken lumps:\n{}", table.join("\n"));
+    }
+    #[test]
+    fn a_piece_does_not_break_again_on_the_blow_it_came_of_but_later_breaks_as_any_lump() {
+        let mut r = field(1, [37.5, -19.]);
+        let ice = ground(&r, 2., -50.);
+        let fall = |v: f32| v * v / (2. * GRAVITY);
+        let hard = snow_break_pace(0.45, false);
+        let (_, pieces) = break_one(&mut r, 0.45, ice + Vector::Y * (0.45 + fall(1.6 * hard)), Vector::ZERO);
+        let (piece, ..) = *pieces.iter().max_by(|a, b| r.snow.lumps[a.0].radius.total_cmp(&r.snow.lumps[b.0].radius)).unwrap();
+        let p = r.snow.lumps[piece].radius;
+        let its = snow_break_pace(p, false);
+        // Sent straight back down at the ice at twice what breaks it, at once and again once its grace is over.
+        let mut whole = vec![];
+        for wait in [0, SNOW_PIECE_GRACE + 15] {
+            for _ in 0..wait {
+                r.step();
+            }
+            let c = lump_at(&r, piece);
+            let serial = r.snow.serial;
+            let body = r.snow_body(piece);
+            r.physics.bodies[body].set_translation(Vector::new(c.x, ice.y + p + 0.3, c.z), true);
+            r.physics.bodies[body].set_linvel(Vector::new(0., -2. * its, 0.), true);
+            for _ in 0..10 {
+                r.step();
+            }
+            whole.push(r.snow.serial == serial && r.snow.lumps[piece].state == LumpState::Loose);
+        }
+        assert_eq!(whole, vec![true, false], "a {p} m piece thrown down at the ice at {:.1} m/s: within its grace it lies whole, after it breaks", 2. * its);
+    }
+    #[test]
+    fn with_the_stock_out_a_broken_lump_takes_the_longest_lain_and_else_falls_into_fewer_pieces() {
+        let mut r = field(1, [37.5, -19.]);
+        let ice = ground(&r, 2., -50.);
+        let fall = |v: f32| v * v / (2. * GRAVITY);
+        // All the stock out, lying on the open field well away.
+        let mut out = vec![];
+        while r.snow.lumps.iter().any(|l| l.state == LumpState::Stock) {
+            let k = out.len() as f32;
+            let g = ground(&r, OPEN[0] + (k % 5.) * 1.3, OPEN[1] + (k / 5.).floor() * 1.3);
+            out.push(set_down(&mut r, 0.2, g + Vector::Y * 0.21));
+        }
+        for _ in 0..TICK_HZ {
+            r.step();
+        }
+        let drop = |r: &mut Room, lump: usize, x: f32| {
+            let hard = snow_break_pace(0.45, false);
+            r.snow_size(lump, 0.45);
+            let body = r.snow_body(lump);
+            r.physics.bodies[body].set_translation(ice + Vector::new(x, 0.45 + fall(1.6 * hard), 0.), true);
+            r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+            let serial = r.snow.serial;
+            for _ in 0..60 {
+                r.step();
+                if r.snow.serial > serial {
+                    break;
+                }
+            }
+            r.snow.puffs.last().unwrap().clone()
+        };
+        // Nothing in stock but itself and nothing lain long: it is its own one piece, the biggest; what lies about is left.
+        let big = out.pop().unwrap();
+        let was: Vec<Vector> = out.iter().map(|l| lump_at(&r, *l)).collect();
+        let told = drop(&mut r, big, -2.);
+        let one = r.snow.lumps[big].radius;
+        assert!(told.kind >= 1 && told.pieces == 1 && r.snow.lumps[big].state == LumpState::Loose && one >= SNOW_SOFT && one < 0.45, "the one piece is itself: {} pieces, {one} m {:?}", told.pieces, r.snow.lumps[big].state);
+        let moved: Vec<(usize, f32)> = out.iter().zip(&was).map(|(l, w)| (*l, lump_at(&r, *l).distance(*w))).filter(|m| m.1 >= 0.3).collect();
+        assert!(moved.is_empty(), "none of what lies about fresh is taken: moved {moved:?}");
+        // Twenty seconds on what lies untouched may be taken: the next falls into all its pieces, the longest lain of them.
+        for _ in 0..21 * TICK_HZ {
+            r.step();
+        }
+        let next = out.pop().unwrap();
+        let told = drop(&mut r, next, 2.);
+        let near: Vec<usize> = out.iter().copied().filter(|l| r.snow.lumps[*l].state == LumpState::Loose && lump_at(&r, *l).distance(Vector::new(told.at[0], told.at[1], told.at[2])) < 1.5).collect();
+        assert!(told.pieces >= 4 && near.len() == told.pieces as usize && r.snow.lumps[next].state == LumpState::Stock, "{} pieces, {} of them taken from what lay about", told.pieces, near.len());
     }
 }
