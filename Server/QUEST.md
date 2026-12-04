@@ -23,7 +23,10 @@ it and back to the hall when it ends, whatever the outcome. Teams that have
 not played yet wait on the excursion train (five carriages, twenty berths; the
 first carriage is left for people boarding from the platform): dealing teams
 seats every team that fits as a whole, and the host can send a team to the
-hall or the train at any time between rooms.
+hall or the train at any time between rooms. A member who leaves a running
+room (sent to the hall with `home`, dropped, or back after a drop: in the
+team again by their name, but in the hall) is not waited for: the rooms count
+the members in the room.
 
 ## Commands
 
@@ -65,20 +68,20 @@ back when a run starts) and `puzzle`:
 
 | type | solved when |
 | --- | --- |
-| `wardrobe` | the team wears exactly the drawn set of costumes and all show the drawn face at once, for a second |
+| `wardrobe` | everyone in the room wears a different one of the drawn costumes (one a member: the whole set while all are there) and all show the drawn face at once, for a second |
 | `sequence` | the drawn code is pressed in order; a wrong button clears the entry and counts a mistake |
 | `scale` | released weights resting on the plate add up to the drawn target |
 | `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member in the room, too much for fewer hands (a member sent home or dropped takes their share along) |
 | `sort` | every prop of each kind rests, released, in the bin drawn for that kind |
 | `reach` | the button is pressed (it is placed where only a built stair of crates reaches) |
-| `floor` | every walker (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included |
+| `floor` | every walker in the room (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included; with no walker left the run ends as skipped |
 | `boiler` | every valve's pressure stays inside 35–65 for fifteen seconds; pressure rises by itself, a press vents, a gauge that reaches 100 blows back to 50 and counts a mistake |
 | `memory` | all pairs are found; two open drawers that differ close again and count a mistake |
-| `mirrors` | the beam reaches the receiver while the floor plates are stood on; each press turns that mirror and the next one a quarter |
-| `gather` | every member stands in the goal zone; a player or plank that falls below `fall_below` is put back |
+| `mirrors` | the beam reaches the receiver while the floor plates are stood on (one a person in the room, up to all); each press turns that mirror and the next one a quarter |
+| `gather` | everyone in the room stands in the goal zone; a player or plank that falls below `fall_below` is put back |
 | `pipes` | water entering the wall on the left reaches the outlet on the right and holds for a second; a press turns one section a quarter (straight, elbow and tee sections; the drawn layout always has a way through) |
 | `order` | the drawn recipe is laid on the counter one ingredient at a time, in order; a wrong ingredient counts a mistake and puts every prop of the room back |
-| `plates` | the lever is pulled while exactly the drawn number of members stands on every plate (the counts leave one member free for the lever) |
+| `plates` | the lever is pulled while exactly the drawn number of members stands on every plate (the counts leave one member free for the lever; drawn again for the people in the room when one goes) |
 | `sort` with `secret` | as `sort`, but clients only write the catalogue out for a member standing on the gallery |
 | `toss` | a ball comes to rest in each tub of the drawn order; a ball in the wrong tub clears the count, a member who steps over the line is sent back, a ball lying on the field comes home |
 | `relay` | the frame carrying the called sign is pressed while it is called, `length` times running; the called sign changes every `window` seconds, a missed window or a wrong frame clears the run |
