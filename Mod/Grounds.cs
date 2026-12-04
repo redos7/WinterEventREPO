@@ -27,7 +27,9 @@ namespace StarlightCabaret
         readonly Dictionary<string, Material> palette = new Dictionary<string, Material>();
         readonly Dictionary<string, (Mesh mesh, Material paint)> models = new Dictionary<string, (Mesh, Material)>();
         readonly List<(Light light, float level, float seed)> fires = new List<(Light, float, float)>();
-        MeshRenderer like; MaterialPropertyBlock bounce; float ground;
+        MeshRenderer like; MaterialPropertyBlock bounce; float ground; VenueModel estate;
+        // The estate's own paints, for those no part of the model wears (Awake comes later: the venue is built switched off).
+        internal void Bind(VenueModel venue) { estate = venue; }
         // Ground the estate model lays higher than the plain (the station's stone apron): what stands there stands on it,
         // not 0.31 m down in it. Server/export_map.py reads the same list for the server's boxes and the stall's counter.
         readonly List<(Vector2 min, Vector2 max, float top)> raised = new List<(Vector2, Vector2, float)>();
@@ -56,6 +58,7 @@ namespace StarlightCabaret
             var part = transform.Find(Horizon); like = part ? part.GetComponent<MeshRenderer>() : null; var filter = part ? part.GetComponent<MeshFilter>() : null;
             if (!like || !filter || !filter.sharedMesh) throw new InvalidOperationException("horizon part not found");
             foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in renderer.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
+            if (estate != null) foreach (var m in estate.Paints) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
             bounce = new MaterialPropertyBlock(); like.GetPropertyBlock(bounce);
             JObject layout;
             using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsLayout.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no layout"))) layout = JObject.Parse(reader.ReadToEnd());
