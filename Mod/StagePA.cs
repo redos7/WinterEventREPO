@@ -20,12 +20,19 @@ namespace StarlightCabaret {
   // up into one ringing tone. Whole milliseconds: Unity's echo filter takes no fraction (29.98 reads back as 29).
   internal static readonly (string name,Vector3 at,float gain,float delay)[] Hall={
    ("front left",new Vector3(-3.8f,1.62f,4.5f),.62f,0),("front right",new Vector3(3.8f,1.62f,4.5f),.62f,0),
-   ("fill left",new Vector3(-1.6f,.8f,3.95f),.15f,0),("fill right",new Vector3(1.6f,.8f,3.95f),.15f,0),
+   ("fill left",new Vector3(-1.6f,.8f,3.95f),.10f,0),("fill right",new Vector3(1.6f,.8f,3.95f),.10f,0),
    ("side left",new Vector3(-6.96f,2.8f,0),.42f,11),("side right",new Vector3(6.96f,2.8f,0),.42f,16),
    ("side left back",new Vector3(-6.96f,2.8f,-3.66f),.42f,19),("side right back",new Vector3(6.96f,2.8f,-3.66f),.42f,24),
-   ("rear left",new Vector3(-4.4f,2.8f,-7.08f),.45f,27),("rear right",new Vector3(4.4f,2.8f,-7.08f),.45f,30)};
-  /// The subwoofers under the mains: one low-passed out between them (below 110 Hz nobody hears where it comes from).
-  internal static readonly Vector3 SubAt=new Vector3(0,.3f,4.5f);internal static float SubGain=.5f;
+   ("rear left",new Vector3(-4.4f,2.8f,-7.08f),.50f,27),("rear right",new Vector3(4.4f,2.8f,-7.08f),.50f,30)};
+  /// The subwoofers' sound: one low-passed out. The boxes stand under the mains, but below 110 Hz nobody hears where
+  /// bass comes from, so it sounds from the middle of the hall and reaches every seat alike: from the stage it made
+  /// the front tables' bass 4-5 dB heavier than the back's (measured).
+  internal static readonly Vector3 SubAt=new Vector3(0,.3f,0);internal static float SubGain=.35f;
+  /// The PA's level over the game's sliders: since the PA goes through the voice mixer group, the default master and
+  /// voice settings (-3 dB each) took 6 dB off 2.17's level and the hall's reverberation gave about 2 back; +3 dB on
+  /// the processed signal puts it back for every loudspeaker alike, in the hall and out of doors (a source's volume
+  /// stops at 1, and the estate's outs at the open door were already there). Measured, no clipping at the loudest seat.
+  internal static float Lift=1.41f;
   /// Where a wall cabinet faces: into the room.
   internal static Vector3 Facing(Vector3 at)=>Mathf.Abs(at.x)>6?new Vector3(-Mathf.Sign(at.x),0,0):Vector3.forward;
   /// The surround delays (the probe compares them off and other sets); how often a speaker had to be put back in step.
@@ -53,7 +60,7 @@ namespace StarlightCabaret {
    int n=Hall.Length+4;outs=new AudioSource[n];level=new float[n];slips=new int[n];delays=new AudioEchoFilter[n];delaySet=new float[n];
    // The fills throw only to the first tables (Unity's sources have no direction: anything more is only the front louder).
    for(int i=0;i<Hall.Length;i++)outs[i]=Hall[i].name.StartsWith("fill")?Create("Cabaret PA "+Hall[i].name,Hall[i].at,false,1.5f,7):Create("Cabaret PA "+Hall[i].name,Hall[i].at,false);
-   outs[Sub]=Create("Cabaret PA sub",SubAt,false,6,30);outs[Sub].spatialBlend=.5f;var low=outs[Sub].gameObject.AddComponent<AudioLowPassFilter>();low.cutoffFrequency=110;low.lowpassResonanceQ=1;
+   outs[Sub]=Create("Cabaret PA sub",SubAt,false,9,30);outs[Sub].spatialBlend=.5f;var low=outs[Sub].gameObject.AddComponent<AudioLowPassFilter>();low.cutoffFrequency=110;low.lowpassResonanceQ=1;
    outs[Direct]=Create("Estate PA direct",Vector3.zero,true);outs[Air]=Create("Estate PA air",Vector3.zero,true);outs[Slap]=Create("Estate PA echo",Vector3.zero,true);
    var info=link.VoiceInfo;channels=Mathf.Max(1,info.Channels);rate=info.SamplingRate;chain.Reset();
    var o=new UnityAudioOut(outs[0],speaker.PlayDelayConfig,new PALogger(),"cabaret-pa",false);o.Start(info.SamplingRate,info.Channels,info.FrameDurationSamples);
@@ -98,7 +105,10 @@ namespace StarlightCabaret {
     if(delays[i]){float want=DelayOverride!=null?DelayOverride[i]:Hall[i].delay;bool on=Delays&&want>0;if(delays[i].enabled!=on)delays[i].enabled=on;if(on&&delaySet[i]!=want)delays[i].delay=delaySet[i]=want;}}
    outs[Sub].transform.position=CabaretPlugin.Origin+SubAt;Level(Sub,programme*SubGain*inside);
    Estate(p,out var from,out float direct,out float air,out float slap,out float cutoff,out float spread);
-   Level(Direct,programme*direct*outside);Level(Air,programme*air*outside);Level(Slap,programme*slap*outside);
+   // Out of doors the law above is the level (Lift, on the signal, puts back what the volumes leave out). 2.18 stopped
+   // it at a volume of 1, which near the back door held the whole way from the door into the lobby (the DJ is at about
+   // 1.4 there: the door and the glass both carry, so the lobby stays as loud as the doorway, measured).
+   Level(Direct,programme*direct*outside/Lift);Level(Air,programme*air*outside/Lift);Level(Slap,programme*slap*outside/Lift);
    outs[Direct].transform.position=outs[Air].transform.position=CabaretPlugin.Origin+from;outs[Direct].spread=spread;
    // The slap-back comes from beyond the listener, away from the building.
    var away=p-from;away.y=0;outs[Slap].transform.position=CabaretPlugin.Origin+p+(away.sqrMagnitude>.01f?away.normalized:Vector3.back)*25+Vector3.up*2;
@@ -144,8 +154,9 @@ namespace StarlightCabaret {
   // 3.2 kHz, the consonants). Music (the DJ): only a 28 Hz high-pass. Then a slow leveller that follows turns, not
   // syllables (about 3 s to come up, under 1 s to come down: a quiet microphone and a loud one end up near the same
   // level, never more than 12 dB up or 10 down for speech, 10 up or 8 down for music, and nothing is raised while nobody
-  // speaks), a compressor (an even level inside a phrase) and a peak limiter under full scale: the loudspeakers' copies
-  // add up at some seats (by up to 2.4 times at the back), and nothing may clip there. Detectors run on 1 ms blocks.
+  // speaks), a compressor (an even level inside a phrase), a peak limiter at 0.69 and the PA's lift (+3 dB, Lift), so
+  // peaks end at 0.97: the loudspeakers' copies add up at some seats (by up to 2.4 times at the back), and nothing may
+  // clip there. Detectors run on 1 ms blocks.
   internal sealed class Chain {
    struct Biquad {public float b0,b1,b2,a1,a2,z1,z2;
     public float Run(float x){float y=b0*x+z1;z1=b1*x-a1*y+z2;z2=b2*x-a2*y;return y;}
@@ -164,7 +175,7 @@ namespace StarlightCabaret {
    internal void Run(float[] src,float[] dst,int channels,int rate,bool music){
     if(!ready||music!=asMusic||rate!=fs)Setup(music,rate);channels=Mathf.Clamp(channels,1,2);
     // music: target -17 dBFS, +10/-8 dB, slower down; speech: -20 dBFS, +12/-10 dB
-    float target=asMusic?-17:-20,up=asMusic?10:12,down=asMusic?8:10,gate=asMusic?-50:-48,threshold=asMusic?-12:-16,ratio=asMusic?1.8f:3,knee=asMusic?8:6,makeup=asMusic?1:3,ceiling=asMusic?.79f:.708f;
+    float target=asMusic?-17:-20,up=asMusic?10:12,down=asMusic?8:10,gate=asMusic?-50:-48,threshold=asMusic?-12:-16,ratio=asMusic?1.8f:3,knee=asMusic?8:6,makeup=asMusic?1:3,ceiling=.69f;
     int block=Mathf.Max(1,(int)(fs/1000))*channels;double rise=1-Math.Exp(-.001/3),fall=1-Math.Exp(-.001/(asMusic?1.5:.6)),slow=1-Math.Exp(-.001/.4),att=1-Math.Exp(-.001/.005),rel=1-Math.Exp(-.001/.12),back=1-Math.Exp(-1/(.06*fs));
     for(int s=0;s<src.Length;s+=block){int e=Math.Min(src.Length,s+block);double sq=0;
      for(int i=s;i<e;i++){float x=src[i];int c=channels==2?(i&1):0;for(int k=0;k<stages;k++)x=eq[c,k].Run(x);dst[i]=x;sq+=x*x;float a=Math.Abs(src[i]);if(a>InPeak)InPeak=a;InSquares+=src[i]*src[i];}
@@ -180,7 +191,7 @@ namespace StarlightCabaret {
      // the gain glides across the block; the limiter takes any peak that would pass the ceiling at once and lets go in 60 ms
      double from=gainNow,step=(g-from)/Math.Max(1,e-s);
      for(int i=s;i<e;i++){double y=dst[i]*(from+=step);if(Dynamics){double a=Math.Abs(y)*limit;if(a>ceiling)limit=ceiling/Math.Abs(y);y*=limit;limit+=(1-limit)*back;}
-      float v=(float)Math.Max(-.98,Math.Min(.98,y));dst[i]=v;float m=Math.Abs(v);if(m>OutPeak)OutPeak=m;OutSquares+=v*(double)v;}
+      float v=(float)Math.Max(-.98,Math.Min(.98,y*Lift));dst[i]=v;float m=Math.Abs(v);if(m>OutPeak)OutPeak=m;OutSquares+=v*(double)v;}
      gainNow=g;Count+=e-s;}}
    /// Mean square in and out, and the peaks, since the last call (dBFS); the probe's view of the levels.
    internal string Take(){double n=Math.Max(1,Count);string r="in "+(10*Math.Log10(InSquares/n+1e-12)).ToString("F1")+" dBFS (peak "+InPeak.ToString("F2")+") out "+(10*Math.Log10(OutSquares/n+1e-12)).ToString("F1")+" dBFS (peak "+OutPeak.ToString("F2")+"), leveller "+levelDb.ToString("F1")+" dB";InSquares=OutSquares=0;InPeak=OutPeak=0;Count=0;return r;}
