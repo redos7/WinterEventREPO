@@ -179,7 +179,7 @@ namespace StarlightCabaret
             StageRoles.Keys(accepting);
             bool flying=StageRoles.Flying;
             float vertical=flying&&accepting?((Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftControl)?1:0)):0;
-            bool jumped=!flying&&accepting&&SemiFunc.InputDown(InputKey.Jump);// (A jump goes out in the frame it is pressed, not at the next thirtieth: the server leaves the ground that much sooner after the picture does.)
+            bool jumped=!flying&&accepting&&!DjDeck.KeysActive&&SemiFunc.InputDown(InputKey.Jump);// (At the DJ desk the space bar is play/pause, not a jump.) (A jump goes out in the frame it is pressed, not at the next thirtieth: the server leaves the ground that much sooner after the picture does.)
             if(jumped){jumpPackets=3;nextInput=0;}
             if(prediction.Stock2&&!flying&&accepting&&SemiFunc.InputDown(InputKey.Tumble))
             {
@@ -328,6 +328,8 @@ namespace StarlightCabaret
         internal static Vector3 OwnVelocity=>Instance&&Instance.predictionSupported?Instance.prediction.Velocity:Vector3.zero;
         internal static JObject World=>Active?Instance.state:null;
         internal static void RoleAction(string action){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action}}}});}
+        /// The DJ desk's «now playing» for the hall (2.19 servers; DjDeck asks only a server that shows it).
+        internal static void DjTrack(string title,int decks,int fader){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","dj_track"},{"title",title},{"decks",decks},{"fader",fader}}}});}
         // The quest evening (see QuestRooms): static room descriptions arrive once as a room property.
         JObject questDefs;string questSource;uint ownWarp;bool ownWarpKnown;
         internal static JObject QuestDefs{get{var self=Instance;if(!Active)return null;var source=self.client.CurrentRoom.CustomProperties["native_quest"] as string;if(source!=self.questSource){self.questSource=source;try{self.questDefs=string.IsNullOrEmpty(source)?null:JObject.Parse(source);}catch(Exception){self.questDefs=null;}}return self.questDefs;}}
