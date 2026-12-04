@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.17.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.18.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -592,6 +592,54 @@ The Event Server's status box is shown only while getting in.
 
 The Event Server of 2.17 is needed. On an older one the snowmen stand as models, as before, there
 is nothing to pack and no coins turn up.
+
+### 2.18.0 everybody in sight, things in the hand without the lag, throwing
+
+**Everybody in sight.** A guest who came into the room after one's own game had loaded was drawn as
+far from their own spot as one stood from the middle of the world: some seventy metres off, out of
+sight. Depending on how one's game had loaded one saw nobody, or only those who had come in first.
+Guests are drawn now from the game's own avatar and stand on their own spot however late they come
+in. They wear the avatar's own colour for the time being (before, everybody wore one's own).
+
+**Not thrown out when the server falls silent.** Three seconds without a word from the Event Server
+(a stalled line, a busy connection) threw one out to the menu with «Native world state stopped
+arriving». Now the screen says «Связь с сервером прервалась — ждём (N с)» and the game waits; it
+gives up only after 45 seconds of silence, and when the server is heard again everything goes on.
+The server takes the rush of input a game sends after such a stall instead of turning it away.
+
+**Things in the hand without the lag.** What one holds with the grab follows the hand at once, as in
+the game itself: one's own game moves it as the server will and the server only corrects it. What
+others carry, throw or knock over is drawn where the server has it now, not a tenth of a second
+behind. Measured in the game, a held thing swung about trailed the hand by 0.34 s and 56 cm; now by
+0.05 s and 9 cm.
+
+**Throwing.** With a thing in the hand, hold **E**: a golden ring round the crosshair fills over a
+second and the grab beam crackles; let go and the thing flies the way one looks, the further the
+longer the key was held. The prompt line says «Отпустите E   Бросить», «изо всех сил» once the ring
+is full. Light things fly far and heavy ones barely: a snowball goes some three metres on a tap and
+eleven at full strength. A thing just thrown is not to be grabbed again for a moment. A cup: a tap is
+a sip, as before; held, the cup is thrown and splashes where it comes down, over whoever stands by. A
+snowball thrown hard bursts on the snow even skimming along it; tossed, it lies whole.
+
+**The camera operator stays put.** When a team solved, skipped or ran out of time in a quest room,
+an operator following one of its members was carried back to the hall with them (and into their next
+room). A follow now lets go when the server sends the followed player somewhere else, and the camera
+stays where it was; landing ends a follow too. The host's call to gather brings in the guests only.
+
+**A darker night.** The estate is about a third darker: the moonlight, the sky in the reflections,
+the faint glow of snow and stone, the pools of light round the lamps and the light on faces are all
+turned down, while bulbs, windows, garlands, candles and fires keep their brightness and bleed a
+little more light into the dark. The quest wing keeps its light (its rooms are read for clues).
+
+**Snow that is snow.** The plain, the drifts, the embankment and the icehouse wing's floor no longer
+shine like a rink under the moon and the lamps, and the hall's hearthstone floor and the groves'
+trees no longer look wet. What is ice still is: the pond to its rim, the arcade's crystals, the
+icehouse's crystals and mirrors. The creek is frosted over.
+
+**Fixed.** Leaving the estate no longer writes errors about the token stack into the log.
+
+The Event Server of 2.18 is needed for throwing, a thrown cup's splash and the operator staying put;
+on a 2.17 one the key does what it did there.
 
 
 The Moon's surface is NASA's Lunar Reconnaissance Orbiter colour map (Scientific Visualization

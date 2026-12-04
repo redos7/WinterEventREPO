@@ -157,8 +157,8 @@ Teams, host commands, the sealed wing, twelve rooms and their rules are in
 A client never says where it is. An input is a direction of length at most
 one, a yaw, and the jump, crouch and sprint flags; the wire format refuses
 anything else (`position`, `velocity`, a longer direction, a non-finite
-number), the adapter passes at most sixty inputs a second and only the newest
-one is walked each tick. The server's motor turns that into at most 2 m/s
+number), the adapter passes at most forty-five inputs a second (sixty before
+2.18) and only the newest one is walked each tick. The server's motor turns that into at most 2 m/s
 walking and 5 m/s sprinting, a jump is the stock impulse (see "The stock
 controller" below) and only from something under the feet, the vertical axis is read for a camera operator alone, and
 `role_flight`, `role_goto` and `role_follow` need the operator role, which only
@@ -392,3 +392,32 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
   thrown up). Props of the grounds standing on ground the estate lays higher (`layout.raised`, the station
   apron at 0.0) stand on it, the stall's counter and serving places with them.
 
+## Throwing, the operator's follow and props without the lag (2.18.0)
+
+- **Throwing** (`props.rs`, action `prop_throw {strength}`): only while holding, one every `throw_cooldown`
+  (0.5 s), the strength clamped to 0..1, a fresh aim needed. The pace is
+  `14 m/s * (0.3 kg / mass)^0.75 * (0.25 + 0.75 * strength)` the way the thrower looks, on top of the
+  thrower's own pace (at most 5 m/s), and it replaces the hold's velocity, so waving a thing about does not
+  throw it faster: at full strength a snowball goes at 14 m/s, a 1 kg parcel 5.7, a 2 kg crate 3.4, a 5 kg
+  trunk 1.7. No `prop_release` follows a throw. `throw` is in `implemented`; a client that does not find it
+  there keeps the 2.17 use key.
+- **A thrown cup** (`drinks.rs`) splashes where it comes down (the first jolt of its pace beyond falling),
+  over whoever stands within 1.1 m; caught again in the air it keeps its drink.
+- **Snowballs on snow** (`snow.rs`): snow is soft ground. A small snowball coming down on it bursts only
+  above 9 m/s when it loses a quarter of its pace in a tick (on anything hard, as before, above 5.5 m/s
+  when it stops dead): a toss lies whole, a hard throw bursts even skimming along.
+- **The operator's follow** (`world.rs`, `stage_roles.rs`, `quest.rs`; QUEST.md): a follow keeps station
+  on walking, riding and the step back to one's own spot in the room one plays. When the server puts the
+  followed player anywhere else (their `warp` count changed, or another region: a room starting or
+  ending, the host sending them to the hall or the train) the camera lets go and stays where it is. Any
+  jump or landing of the operator ends a follow. `gather` calls in guests only; `home` on the operator
+  still moves the camera.
+- **Prop traces** (`RED_PROP_TRACE=1`): every moving prop's pose is written each tick with the wall clock
+  (world log `PROPTRACE`), to measure in the real game how far behind the server a client draws props.
+  The 2.18 client draws the prop in its own hand from its own run of `props_hold` and everybody else's
+  where the server has them now (Mod/NativeProps.cs); nothing changed on the wire.
+- **The adapter's limits** are buckets now: 45 inputs a second with 180 at a stretch, 10 actions a second
+  with 40 at a stretch (it was sixty inputs and ten actions in each whole second). A line that stalled
+  lets out a few seconds of inputs at once; those are taken, not refused, and inputs beyond the bucket
+  are dropped without an error reply each. Joins and leaves are logged with the time, the actor, how long
+  they stayed and how long before leaving their last input came.
