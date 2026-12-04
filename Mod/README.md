@@ -30,7 +30,7 @@ Approach any of the 30 main-room chairs, look at its cushion or back, and press 
 
 ## Table drinks (native Event Server)
 
-Thirty place settings share six Tripo-generated designs: cocoa with marshmallows, heart latte, lemon tea, mulled wine, sparkling wine and cranberry cocktail. Since 2.15 every cup is a thing of the world like a gift or a crate: take it with the game's own grab, carry it, put it anywhere, knock it over. While it is in your hand, tap **E** for a sip (three to a cup) or hold **E** to throw what is left out in front of you. A cup that tips over spills by itself. An empty cup left alone is back on its table, full, twenty seconds later. Drinks are social props without intoxication or gameplay buffs.
+Thirty place settings share six Tripo-generated designs: cocoa with marshmallows, heart latte, lemon tea, mulled wine, sparkling wine and cranberry cocktail. Since 2.15 every cup is a thing of the world like a gift or a crate: take it with the game's own grab, carry it, put it anywhere, knock it over. While it is in your hand, tap **E** for a sip (three to a cup); hold **E** to wind up and let go to throw the cup, which splashes wherever it comes down (on whoever it lands by). A cup that tips over spills by itself. An empty cup left alone is back on its table, full, twenty seconds later. Drinks are social props without intoxication or gameplay buffs.
 
 ## Sound
 
