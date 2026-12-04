@@ -635,10 +635,15 @@ an operator following one of its members was carried back to the hall with them 
 room). A follow now lets go when the server sends the followed player somewhere else, and the camera
 stays where it was; landing ends a follow too. The host's call to gather brings in the guests only.
 
-**A darker night.** The estate is about a third darker: the moonlight, the sky in the reflections,
-the faint glow of snow and stone, the pools of light round the lamps and the light on faces are all
-turned down, while bulbs, windows, garlands, candles and fires keep their brightness and bleed a
-little more light into the dark. The quest wing keeps its light (its rooms are read for clues).
+**A night under the moon.** The moon is the light out of doors: a cool silver-white light from where
+it hangs in the north, with long, sharp shadows of the firs, lamp posts, fences and houses across the
+snow, and through the glass vault the ribs' shadows on the hall's floor. What it does not reach is lit
+only by the sky, low and blue: the shadows on the snow and the shadowed sides of walls are deep blue,
+not grey. The plain, the drifts and the embankment are a lighter snow that the moon makes read as
+snow; the sky in the reflections and the faint glow of snow and stone are turned down. Out of doors
+the light on faces is the sky's, bluer; under a roof it is as it was. Bulbs, windows, garlands,
+candles, fires and the lamps' pools keep their warmth and stand out against the blue. The quest wing
+keeps its light (its rooms are read for clues).
 
 **Snow that is snow.** The plain, the drifts, the embankment and the icehouse wing's floor no longer
 shine like a rink under the moon and the lamps, and the hall's hearthstone floor and the groves'
