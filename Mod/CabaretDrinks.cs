@@ -10,8 +10,8 @@ namespace StarlightCabaret
     internal sealed class DrinkPresentation : MonoBehaviour { internal CabaretDrinks Drinks;void LateUpdate(){Drinks?.Frame();} }
     // The drinks on the tables. On the Event Server each is a thing of the world (Server/src/drinks.rs): taken
     // with the game's own grab, carried, set down, knocked over, thrown. This only shows what the server says:
-    // the vessel rides the server's prop, an emptied cup looks empty, and a drink that leaves its cup (poured
-    // out, knocked over, or thrown at somebody) is seen and heard to.
+    // the vessel rides the server's prop, what is in it goes down sip by sip (a liquid: DrinkLiquid), and a drink
+    // that leaves its cup (poured out, knocked over, or thrown at somebody) is seen and heard to.
     internal sealed class CabaretDrinks : IDisposable
     {
         internal static readonly string[] Names={"Cocoa with marshmallows","Heart latte","Lemon tea","Mulled wine","Sparkling wine","Cranberry cocktail"};
@@ -23,12 +23,12 @@ namespace StarlightCabaret
         readonly Transform[] places;
         readonly Vector3[] homes;
         readonly Quaternion[] rotations;
-        readonly GameObject[] vessels,empties;
+        readonly GameObject[] vessels;readonly DrinkLiquid[] liquids;
         readonly int[] riding,spilt;
         readonly DrinkModels models=new DrinkModels();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly List<Spill> spills=new List<Spill>();
-        Material wet,dark;Mesh disc;AudioClip splashSound,pourSound;
+        AudioClip splashSound,pourSound;
         float held=-1,wetUntil;int wetKind;bool thrown;
         // The stall's stock: one cup of each kind after the tables' thirty (Server/src/drinks.rs).
         internal const int Stock=6;readonly Texture2D[] pictures=new Texture2D[Stock];int boughtKind=-1;float boughtAt=-10;
@@ -37,11 +37,12 @@ namespace StarlightCabaret
             this.hall=hall;
             places=hall.Root.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("Place ",StringComparison.Ordinal)).OrderBy(t=>t.name).ToArray();
             if(places.Length!=30)throw new InvalidOperationException("Expected thirty tabletop drinks");
-            homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock];empties=new GameObject[places.Length+Stock];
+            homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock];
             riding=Enumerable.Repeat(-1,places.Length+Stock).ToArray();spilt=Enumerable.Repeat(-1,places.Length+Stock).ToArray();
             for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;}
             // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
             for(int k=0;k<Stock;k++){vessels[places.Length+k]=models.Create(k,hall.Root.transform);vessels[places.Length+k].SetActive(false);}
+            liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();
         }
         // ---- what the server says, shown
         internal void Frame()
@@ -69,9 +70,7 @@ namespace StarlightCabaret
                     riding[i]=-1;float foot=vessel.GetComponent<MeshFilter>().sharedMesh.bounds.min.y;
                     vessel.transform.SetParent(places[i],false);vessel.transform.localPosition=Vector3.up*(-.01f-foot);vessel.transform.localRotation=Quaternion.identity;vessel.SetActive(true);
                 }
-                bool empty=d!=null&&(int?)d["sips"]==0;
-                if(empty&&!empties[i])empties[i]=Empty(i,vessel.transform);
-                if(empties[i]&&empties[i].activeSelf!=empty)empties[i].SetActive(empty);
+                liquids[i].Sips=d!=null?Mathf.Clamp((int?)d["sips"]??3,0,3):3;
                 // A drink that has left its cup since the last look.
                 int count=(int?)d?["spilt"]??0;
                 if(d!=null&&spilt[i]>=0&&count>spilt[i]&&d["spill"] is JArray where&&where.Count==6)
@@ -85,20 +84,7 @@ namespace StarlightCabaret
             // In the face: the world goes the colour of the drink for a moment.
             if(Time.unscaledTime<wetUntil){try{var c=Liquid[wetKind];PostProcessing.Instance.VignetteOverride(new Color(c.r*.6f,c.g*.6f,c.b*.6f),.75f,.35f,3f,2f,.1f,hall.Root);}catch(Exception){}}
             for(int k=spills.Count-1;k>=0;k--)if(!spills[k].Tick()){spills[k].Dispose();spills.RemoveAt(k);}
-        }
-        // An emptied cup: the painted drink is covered by the dark of the vessel's inside.
-        GameObject Empty(int index,Transform vessel)
-        {
-            if(!dark){dark=new Material(WardrobeModels.LitShader()){name="Empty cup"};owned.Add(dark);if(dark.HasProperty("_Color"))dark.SetColor("_Color",new Color(.05f,.04f,.04f));if(dark.HasProperty("_BaseColor"))dark.SetColor("_BaseColor",new Color(.05f,.04f,.04f));if(dark.HasProperty("_Glossiness"))dark.SetFloat("_Glossiness",.35f);if(dark.HasProperty("_Smoothness"))dark.SetFloat("_Smoothness",.35f);}
-            var s=Surface[index%6];var go=new GameObject("Empty");go.transform.SetParent(vessel,false);go.transform.localPosition=new Vector3(s.x,s.y+.003f,0);go.transform.localScale=new Vector3(s.z,1,s.z);
-            go.AddComponent<MeshFilter>().sharedMesh=Disc();var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=dark;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;return go;
-        }
-        Mesh Disc()
-        {
-            if(disc)return disc;const int N=24;var v=new Vector3[N+1];var n=new Vector3[N+1];var t=new int[N*3];
-            for(int i=0;i<N;i++){float a=i*Mathf.PI*2/N;v[i+1]=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));t[i*3]=0;t[i*3+1]=1+(i+1)%N;t[i*3+2]=1+i;}
-            for(int i=0;i<=N;i++)n[i]=Vector3.up;
-            disc=new Mesh{name="Drink surface",vertices=v,normals=n,triangles=t};disc.RecalculateBounds();owned.Add(disc);return disc;
+            models.Frame();
         }
         // ---- a drink out of its cup: drops in the air, a splash to hear, a puddle that dries
         // A drink leaving its cup: drops that fly as streaks, come down where the world is (floor, table, wall,
