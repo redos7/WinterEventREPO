@@ -1,4 +1,4 @@
-use rapier3d::prelude::*;
+use red_native_world::physics::*;
 use red_native_world::{
     activities::{Activities, Track},
     world::Map,
