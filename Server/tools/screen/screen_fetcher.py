@@ -35,7 +35,6 @@ ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
 PROFILE = 'v1'  # in every segment folder's name: a new encoding gets new folders, and nothing stale is served
 SEG = 2.0
 RATE, PACKET = 48000, 960  # Opus at 48 kHz, 20 ms packets
-PACKETS = int(SEG * RATE / PACKET)  # 100 a segment
 PREFETCH = 4  # segments made ahead of time for queued videos
 SERVED = re.compile(r'^/screen/([A-Za-z0-9_-]{11}-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$')
 ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked'}
@@ -119,6 +118,7 @@ class Video:
         self.title = ''
         self.duration = 0.
         self.fps = 30
+        self.seg = SEG  # seconds a segment: a whole number of frames (another source may cut longer ones)
         self.formats = None  # (video format id, audio format id)
         self.have = set()
         self.used = time.time()
@@ -195,10 +195,15 @@ class Run:
         self.first = None  # seconds to its first published segment
         dl = video.download
         pipes = k0 == 0 and not dl.complete
-        start = k0 * SEG
+        self.seg = seg = video.seg
+        # The run's first sample; a segment's sound is the packets from its edge to the next one's (whole 20 ms
+        # packets: where seg*RATE is not a multiple of them, each segment starts at the packet nearest its time).
+        self.s0 = round(k0 * seg * RATE)
+        start = k0 * seg
         a = fetcher.a
         argv = [a.ffmpeg, '-nostdin', '-hide_banner', '-v', 'error']
         fds = []
+        sound_skip = []
         if pipes:
             # From the start while the download is still coming: the growing files through pipes (ffmpeg would
             # otherwise look for the end of a file that is not there yet).
@@ -208,18 +213,23 @@ class Run:
                 argv += ['-i', 'pipe:%d' % r]
         else:
             # (No -ss at 0: ffmpeg 9 seeking an AAC source to 0 drops its first 21 ms, measured: the sound runs early.)
-            for f in dl.files:
-                argv += (['-ss', '%.3f' % start] if start > 0 else []) + ['-i', str(f)]
-        until = ['-t', '%.3f' % (limit * SEG)] if limit else []
-        gop = 'expr:gte(t,n_forced*%g)' % SEG
+            # The sound is seeked a second early and cut exactly on its output: an input seek of a sound lands up to
+            # a frame late (measured on the sync source: -ss 6 put every click 16 ms early and lost the first one).
+            v_src, a_src = dl.files
+            argv += (['-ss', '%.3f' % start] if start > 0 else []) + ['-i', str(v_src)]
+            pre = max(0., start - 1.)
+            argv += (['-ss', '%.3f' % pre] if pre > 0 else []) + ['-i', str(a_src)]
+            sound_skip = ['-ss', '%.3f' % (start - pre)] if start > 0 else []
+        until = ['-t', '%.3f' % (limit * seg)] if limit else []
+        gop = 'expr:gte(t,n_forced*%g)' % seg
         argv += until + ['-map', '0:v:0', '-an', '-sn', '-dn', '-map_metadata', '-1',
                  '-vf', "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=%d,format=yuv420p" % video.fps,
                  '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', str(a.cpu_used), '-threads', str(a.threads),
                  '-b:v', '%dk' % a.video_kbps, '-maxrate', '%dk' % int(a.video_kbps * 1.4), '-bufsize', '%dk' % int(a.video_kbps * 2),
                  '-force_key_frames', gop, '-auto-alt-ref', '0', '-lag-in-frames', '0',
-                 '-f', 'segment', '-segment_format', 'webm', '-segment_time', '%g' % SEG, '-segment_start_number', str(k0), '-reset_timestamps', '1',
+                 '-f', 'segment', '-segment_format', 'webm', '-segment_time', '%g' % seg, '-segment_start_number', str(k0), '-reset_timestamps', '1',
                  '-segment_list', str(self.tmp / 'list.csv'), '-segment_list_type', 'csv', str(self.tmp / 'v%05d.webm'),
-                 ] + until + ['-map', '1:a:0', '-vn', '-sn', '-dn', '-map_metadata', '-1', '-af', 'aresample=%d' % RATE, '-ac', '2', '-ar', str(RATE),
+                 ] + sound_skip + until + ['-map', '1:a:0', '-vn', '-sn', '-dn', '-map_metadata', '-1', '-af', 'aresample=%d' % RATE, '-ac', '2', '-ar', str(RATE),
                  '-c:a', 'libopus', '-b:a', '%dk' % a.audio_kbps, '-frame_duration', '20', '-application', 'audio', '-f', 'ogg', 'pipe:1']
         self.p = spawn(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=open(self.tmp / 'ffmpeg.log', 'wb'), pass_fds=[r for r, _ in fds])
         for i, (r, w) in enumerate(fds):
@@ -253,7 +263,7 @@ class Run:
             pass
 
     def sound(self):
-        """Ogg Opus from ffmpeg, cut into segments of PACKETS packets, each written as an .opk."""
+        """Ogg Opus from ffmpeg, cut at the segments' edges (Run.edge), each segment written as an .opk."""
         stream, preskip, packets, k = self.p.stdout, None, [], self.k0
         pending = b''
         headers = 0
@@ -275,7 +285,7 @@ class Run:
                             headers += 1
                         else:
                             packets.append(pending)
-                            if len(packets) == PACKETS:
+                            if len(packets) == self.edge(k + 1) - self.edge(k):
                                 self.write_sound(k, packets, preskip)
                                 packets, k = [], k + 1
                         pending = b''
@@ -285,11 +295,15 @@ class Run:
         except Exception as e:  # a broken stream ends the run; the scheduler starts another
             log(self.v.id, 'sound cut failed:', type(e).__name__, str(e)[:120])
 
+    def edge(self, k):
+        """The run's packet that segment k's sound starts with."""
+        return round((k * self.seg * RATE - self.s0) / PACKET)
+
     def write_sound(self, k, packets, preskip):
         if self.limit and k >= self.k0 + self.limit:
             return
-        start = k * PACKETS * PACKET - (preskip or 0)  # the first sample of the first packet, in the video's samples
-        body = struct.pack('<4sIIqqIHHI', b'RSO1', k, self.serial, start, self.k0 * PACKETS * PACKET, RATE, 2, PACKET, len(packets))
+        start = self.s0 + self.edge(k) * PACKET - (preskip or 0)  # the first sample of the first packet, in the video's samples
+        body = struct.pack('<4sIIqqIHHI', b'RSO1', k, self.serial, start, self.s0, RATE, 2, PACKET, len(packets))
         body += b''.join(struct.pack('<H', len(p)) + p for p in packets)
         self.publish('a%05d.opk' % k, body=body)
         self.done_a.add(k)
@@ -411,7 +425,7 @@ class Fetcher:
                 if v.state == 'error':
                     entry['error'] = v.error
                 elif v.state == 'ready':
-                    entry.update(duration=v.duration, key=v.key, seg=SEG, have=ranges(v.have)[:64])
+                    entry.update(duration=v.duration, key=v.key, seg=v.seg, have=ranges(v.have)[:64])
                 videos[vid] = entry
             body = {'schema': 2, 'alive': now, 'base': self.a.base_url, 'videos': videos}
             self.changed = False
@@ -509,7 +523,7 @@ class Fetcher:
             v = run.v
             made = sorted(run.done_v & run.done_a)
             took = time.time() - run.started
-            span = (made[-1] - made[0] + 1) * SEG if made else 0
+            span = (made[-1] - made[0] + 1) * v.seg if made else 0
             log(v.id, 'encoder from %d over (code %s): %d segments in %.1f s (%.1fx real time)%s' % (run.k0, run.ended, len(made), took, span / max(took, .1), ' stopped' if run.stopped else ''))
             if run.ended == 0 and not run.stopped and not run.limit:
                 # It reached the end: what it made is the video's length, and a half without the other is filled.
@@ -518,7 +532,7 @@ class Fetcher:
                     run.write_sound(k, [], 0)
                 end = max(last_v, 0)
                 if last_v >= 0:
-                    v.duration = min(v.duration, (end + 1) * SEG) if v.duration else (end + 1) * SEG
+                    v.duration = min(v.duration, (end + 1) * v.seg) if v.duration else (end + 1) * v.seg
                     v.have = {k for k in v.have if k <= end}
                     v.ended = True
                     self.changed = True
@@ -542,7 +556,7 @@ class Fetcher:
 
     # ---- the plan, four times a second
     def segments(self, v):
-        return int((v.duration + SEG - 1e-6) // SEG) if v.duration > 0 else 0
+        return int((v.duration + v.seg - 1e-6) // v.seg) if v.duration > 0 else 0
 
     def frontier(self, v, start):
         n = self.segments(v)

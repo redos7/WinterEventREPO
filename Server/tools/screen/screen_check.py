@@ -180,17 +180,23 @@ def youtube(args, s):
     return None
 
 
-def sync(args, s, tmp):
-    """A flash and a click every second (the click on the flash's frame); the segments must carry them together."""
-    local = tmp / 'local'
-    local.mkdir()
-    vid, seconds, fps = 'SyncCheck01', args.length, 25
-    # Picture: black, a white frame at every whole second. Sound: silence, a 10 ms click at every whole second.
+def make_sync_source(local, seconds=20, fps=25, vid='SyncCheck01'):
+    """A made-up video for the fetcher's --local: black with a white frame at every whole second, and a 10 ms click
+    at every whole second (on the flash's frame)."""
+    local = Path(local)
+    local.mkdir(parents=True, exist_ok=True)
     subprocess.run([FFMPEG, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=%d:d=%d' % (fps, seconds),
                     '-vf', "geq=lum='if(eq(mod(N,%d),0),235,16)':cb=128:cr=128" % fps, '-c:v', 'libx264', '-g', '50', '-f', 'mp4', str(local / (vid + '.v'))], check=True)
     subprocess.run([FFMPEG, '-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='if(lt(mod(t,1),0.01),0.8*sin(2*PI*1000*t),0)':s=48000:d=%d" % seconds,
                     '-ac', '2', '-c:a', 'aac', '-b:a', '192k', '-f', 'mp4', str(local / (vid + '.a'))], check=True)
-    (local / (vid + '.json')).write_text(json.dumps({'title': 'Sync check', 'duration': seconds, 'fps': fps}))
+    (local / (vid + '.json')).write_text(json.dumps({'title': 'Проверка синхронности', 'duration': seconds, 'fps': fps}))
+
+
+def sync(args, s, tmp):
+    """A flash and a click every second (the click on the flash's frame); the segments must carry them together."""
+    local = tmp / 'local'
+    vid, seconds, fps = 'SyncCheck01', args.length, 25
+    make_sync_source(local, seconds, fps, vid)
     s.want([{'id': vid, 'screen': True, 'from': args.start // 2}])
     n = (seconds + 1) // 2
     first = args.start // 2
@@ -234,7 +240,8 @@ def sync(args, s, tmp):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('--fetcher', required=True)
+    p.add_argument('--fetcher')
+    p.add_argument('--make-sync-source', metavar='DIR', help='only write the flash-and-click source (SyncCheck01) into DIR')
     p.add_argument('--id')
     p.add_argument('--sync', action='store_true')
     p.add_argument('--length', type=int, default=20)
@@ -246,6 +253,9 @@ def main():
     p.add_argument('--keep', action='store_true')
     p.add_argument('--verbose', action='store_true')
     args = p.parse_args()
+    if args.make_sync_source:
+        make_sync_source(args.make_sync_source, args.length)
+        return
     tmp = Path(tempfile.mkdtemp(prefix='screen-check-', dir='/tmp'))
     args.local = tmp / 'local' if args.sync else None
     if args.sync:
