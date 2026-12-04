@@ -10,13 +10,19 @@ namespace StarlightCabaret
     // cold, from where the moon stands (north, 27 degrees up), with shadows — the ribs of the glass vault on
     // the hall's floor, firs and lamp posts drawn long across the snow — and a few pale shafts of it in the
     // air under the vault. The game's shadow reach (twenty metres, hard) is widened while the venue is on
-    // and put back afterwards. In the quest wing, which has no sky, the moon is off.
+    // and put back afterwards. In the quest wing, which has no sky, the moon is off. How strong and what colour
+    // it is lives in NightLevels; so does the game's ambient for the players, which differs under a roof and
+    // out of doors (Outdoors, eased so that walking through a door does not switch it).
     [DefaultExecutionOrder(15760)]
     internal sealed class MoonLight : MonoBehaviour
     {
-        const float Power = .58f * NightLevels.Moonlight, Reach = 55f;
+        // The shadows reach across the fields one looks over from the yard (they ended at 55 m, mid-field).
+        const float Power = NightLevels.MoonKey, Reach = 70f;
         static MoonLight instance;
         internal static float Shown => instance && instance.key && instance.key.enabled ? instance.key.intensity : 0;
+        /// 1 when the camera is under the open sky, 0 under a roof (the hall, the station) or in the quest wing.
+        internal static float Outdoors => instance ? instance.outdoors : 0;
+        float outdoors;
         internal static int Shafts => instance ? instance.beams.Length : 0;
         Light key; readonly List<Light> spots = new List<Light>();
         bool widened; ShadowQuality hadShadows; float hadDistance; int hadCascades; ShadowResolution hadResolution; float nextCheck;
@@ -40,7 +46,7 @@ namespace StarlightCabaret
         void Build()
         {
             var fill = transform.Find("Moonlit room fill"); key = fill ? fill.GetComponent<Light>() : null; if (!key) return;
-            key.color = new Color(.56f, .70f, 1f); key.intensity = Power; key.shadows = LightShadows.Soft; key.shadowStrength = .88f;
+            key.color = NightLevels.MoonColour; key.intensity = Power; key.shadows = LightShadows.Soft; key.shadowStrength = NightLevels.MoonShadow;
             key.shadowBias = .06f; key.shadowNormalBias = .5f; key.shadowNearPlane = .3f;
             key.transform.localRotation = Quaternion.LookRotation(-VenueSky.MoonDirection);
             // The old pools of "moonlight" pointed elsewhere: two moons would cast two sets of shadows.
@@ -116,6 +122,11 @@ namespace StarlightCabaret
                 wing = x > (float)b[0] - 3 && x < (float)b[2] + 3 && z > (float)b[1] - 3 && z < (float)b[3] + 3;
             }
             wanted = viewing && !wing; if (key.enabled != wanted) key.enabled = wanted;
+            // Out of doors is where no roof (Snowfall's plan of them, the glass vault included) is over the camera;
+            // until that plan is drawn, or without it, everywhere counts as under a roof (the light on faces of 2.17).
+            bool open = wanted && Snowfall.Ready;
+            if (open) { var here = transform.InverseTransformPoint(cam.transform.position); open = Snowfall.TopAt(here.x, here.z) < here.y; }
+            outdoors = Mathf.MoveTowards(outdoors, open ? 1 : 0, Time.unscaledDeltaTime * 1.5f);
             foreach (var spot in spots) if (spot && spot.intensity != 0) spot.intensity = 0;
             if (Time.unscaledTime >= nextCheck) { nextCheck = Time.unscaledTime + 1; if (viewing) Widen(); else Narrow(); }
             if (mesh == null || !beamRenderer) return;
