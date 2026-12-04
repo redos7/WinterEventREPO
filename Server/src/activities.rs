@@ -21,6 +21,33 @@ pub struct Activities {
     pub dwell_ticks: u16,
     #[serde(skip)]
     pub berths: [i32; BERTH_COUNT],
+    /// The tick the train sets off by itself on its timetable (0: none due, it is running or held).
+    #[serde(skip)]
+    pub depart_at: u64,
+    /// The tick somebody last took a place aboard: a boarding still settling holds a departure.
+    #[serde(skip)]
+    pub boarded_at: u64,
+}
+/// The train's own timetable (2.18.3). Standing idle (braked, or arrived where it was sent) it sets
+/// off by itself on the Frost Line round: to the Frost Halt, a stop there, and on round to the
+/// cabaret, a whole lap from the cabaret's platform. It goes every `RED_TRAIN_EVERY` seconds of
+/// standing (600 unless set; 0 switches the timetable off) and is told `NOTICE_TICKS` before.
+pub const NOTICE_TICKS: u64 = 30 * 30;
+/// A boarding settles in this long (the client puts the body into the berth a moment after the seat).
+pub const BOARDING_SETTLE: u64 = 3 * 30;
+/// How long past its time a departure waits for somebody still getting in; then it goes (a body
+/// left on the line is shoved aside by the train, as ever).
+pub const BOARDING_WAIT: u64 = 30 * 30;
+pub fn timetable_every() -> u64 {
+    static EVERY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *EVERY.get_or_init(|| {
+        std::env::var("RED_TRAIN_EVERY")
+            .ok()
+            .and_then(|v| v.trim().parse::<f32>().ok())
+            .filter(|s| s.is_finite() && *s >= 0.)
+            .map(|s| (s * 30.).round() as u64)
+            .unwrap_or(600 * 30)
+    })
 }
 /// The train is the engine and five open carriages of four places each. The
 /// first carriage is boarded from the platform; the rest are where a host
@@ -121,6 +148,11 @@ impl Activities {
             put(&format!("rail.{key}"), json!(v));
         }
         put("loop.direction", json!(self.direction));
+        // When the train sets off by itself, on the same clock as the motion sample (0: not due).
+        put(
+            "loop.departure",
+            json!(if self.depart_at == 0 { 0 } else { Self::clock(self.depart_at) }),
+        );
         put(
             "loop.motion",
             json!([
@@ -434,6 +466,43 @@ impl Activities {
         let change = (desired - self.speed).clamp(-2.35 / 30., 1.25 / 30.);
         self.speed = (self.speed + change).max(0.);
         self.progress = (self.progress + self.speed / 30.).rem_euclid(track.length);
+    }
+    /// Standing with nowhere to go: braked, or arrived where it was sent. Not the stop at the Frost
+    /// Halt on the round, nor a train just ordered off (it goes on by itself).
+    pub fn idle(&self, map: &Map) -> bool {
+        if self.speed >= 0.05 {
+            return false;
+        }
+        let track = Track::new(map);
+        let arrived = |target: f32| track.delta(self.progress, target).abs() < 0.055;
+        match self.direction {
+            0 => true,
+            1 => arrived(0.),
+            -1 => arrived(track.south),
+            _ => false,
+        }
+    }
+    /// The timetable, once a tick (see `NOTICE_TICKS`). `held`: the train is not the timetable's now
+    /// (the night run has it, or waiting teams sit in it): nothing is due. `boarding`: somebody is
+    /// getting in, and a departure that is due waits for them up to `BOARDING_WAIT`. Whether what the
+    /// clients are told changed.
+    pub fn timetable(&mut self, map: &Map, tick: u64, every: u64, held: bool, boarding: bool) -> bool {
+        if every == 0 || held || !self.idle(map) {
+            let was = self.depart_at != 0;
+            self.depart_at = 0;
+            return was;
+        }
+        if self.depart_at == 0 {
+            self.depart_at = tick + every.max(NOTICE_TICKS);
+            return true;
+        }
+        if tick < self.depart_at || (boarding && tick < self.depart_at + BOARDING_WAIT) {
+            return false;
+        }
+        self.direction = -2;
+        self.dwell_ticks = 0;
+        self.depart_at = 0;
+        true
     }
     /// Track position of carriage `car` (0 is the one behind the engine).
     pub fn car_at(progress: f32, car: usize) -> f32 {
