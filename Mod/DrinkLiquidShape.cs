@@ -150,15 +150,21 @@ namespace StarlightCabaret
             if(first<0)return false;
             cx=ux*(first+last)*.5f;cz=uz*(first+last)*.5f;return true;
         }
-        internal bool Surface(Vector3 n,float d,float tuck,Vector3[] v,Vector2[] uv,Vector3[] side,Vector3[] sideNormals)
+        /// `reach` (kept by the caller, ReachLength long) is where the edge was last time in each sector, and the middle it was
+        /// measured from.
+        internal bool Surface(Vector3 n,float d,float tuck,Vector3[] v,Vector2[] uv,Vector3[] side,Vector3[] sideNormals,float[] reach=null)
         {
             if(!Middle(n,d,out float cx,out float cz))return false;
+            if(reach!=null&&(cx!=reach[Sectors]||cz!=reach[Sectors+1])){Array.Clear(reach,0,Sectors);reach[Sectors]=cx;reach[Sectors+1]=cz;}
             float level=Mathf.Clamp(d/n.y,Bottom,K.Lip),rUv=Mathf.Max(R(level),.004f),far=Mathf.Sqrt(cx*cx+cz*cz)+RadiusMost*1.05f;
             v[0]=Point(n,d,cx,cz);uv[0]=new Vector2(.5f+.5f*cx/rUv,.5f+.5f*cz/rUv);
             for(int j=0;j<Sectors;j++)
             {
-                float a=j*(Mathf.PI*2/Sectors),dx=Mathf.Cos(a),dz=Mathf.Sin(a),lo=0,hi=far;
-                for(int it=0;it<13;it++){float m=(lo+hi)*.5f;if(Inside(n,d,cx+dx*m,cz+dz*m))lo=m;else hi=m;}
+                float dx=sectorX[j],dz=sectorZ[j],lo=0,hi=far,last=reach!=null?reach[j]:0;
+                // A drink moving in its vessel mostly keeps its edge on the same bit of wall: if it is still within a sixth
+                // of a millimetre of where it was, it stays there (two looks at the wall where a search takes thirteen).
+                if(last>.001f&&Inside(n,d,cx+dx*(last-.00016f),cz+dz*(last-.00016f))&&!Inside(n,d,cx+dx*(last+.00016f),cz+dz*(last+.00016f)))lo=last;
+                else{for(int it=0;it<13;it++){float m=(lo+hi)*.5f;if(Inside(n,d,cx+dx*m,cz+dz*m))lo=m;else hi=m;}if(reach!=null)reach[j]=lo;}
                 for(int k=0;k<Rings;k++)
                 {
                     float x=cx+dx*lo*RingAt[k],z=cz+dz*lo*RingAt[k];
@@ -173,6 +179,15 @@ namespace StarlightCabaret
                 }
             }
             return true;
+        }
+        internal const int ReachLength=Sectors+2;
+        // How far down from the edge to the bottom each band of a glass's drink side is (a little closer together at the top).
+        static readonly float[] bandAt=new float[Bands+1];
+        static readonly float[] sectorX=new float[Sectors],sectorZ=new float[Sectors];
+        static LiquidShape()
+        {
+            for(int j=0;j<Sectors;j++){float a=j*(Mathf.PI*2/Sectors);sectorX[j]=Mathf.Cos(a);sectorZ[j]=Mathf.Sin(a);}
+            for(int b=0;b<=Bands;b++){float t=(float)b/Bands;bandAt[b]=t*t*(3-2*t)*.15f+t*.85f;}
         }
         Vector3 Point(Vector3 n,float d,float x,float z)=>new Vector3(x+K.Axis,Mathf.Clamp((d-n.x*x-n.z*z)/n.y,Bottom,K.Lip),z);
         /// Where the garnish rides the surface n·p = d (in the vessel's frame): where it lay on the painted drink, drawn
@@ -219,7 +234,7 @@ namespace StarlightCabaret
             float x=top.x-K.Axis,z=top.z,r=Mathf.Sqrt(x*x+z*z),dx=r>1e-5f?x/r:1,dz=r>1e-5f?z/r:0;
             for(int b=0;b<=Bands;b++)
             {
-                float t=(float)b/Bands,y=Mathf.Lerp(top.y,Bottom,t*t*(3-2*t)*.15f+t*.85f),w=Mathf.Max(0,R(y)+tuck);
+                float y=top.y+(Bottom-top.y)*bandAt[b],w=Mathf.Max(0,R(y)+tuck);
                 // At the top the side is where the surface met the wall (exactly, so the two close).
                 if(b==0){side[j*(Bands+1)]=top;normals[j*(Bands+1)]=new Vector3(dx,0,dz);continue;}
                 side[j*(Bands+1)+b]=new Vector3(dx*w+K.Axis,y,dz*w);normals[j*(Bands+1)+b]=new Vector3(dx,0,dz);
