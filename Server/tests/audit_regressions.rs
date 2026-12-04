@@ -21,7 +21,7 @@ fn grounded() -> Room {
     let mut r = Room::new("audit".into(), Arc::new(map()), 1).unwrap();
     r.open = true;
     r.join(1, "human".into()).unwrap();
-    for _ in 0..90 {
+    for _ in 0..red_native_world::ticks(3.) {
         r.step();
     }
     assert!(vy(&r).abs() < 0.05, "fixture must rest on the floor");
@@ -150,7 +150,7 @@ fn a_press_just_before_landing_jumps_on_landing() {
     r.step();
     let (mut seq, mut pressed, mut again) = (1, false, false);
     let mut before = vy(&r);
-    for _ in 0..60 {
+    for _ in 0..red_native_world::ticks(2.) {
         seq += 1;
         // Coming down fast, an eighth of a second or so from the floor.
         let press = !pressed && before < -6.5;
@@ -169,7 +169,7 @@ fn broadcaster_camera_input_is_not_a_world_revision() {
     r.open = true;
     r.join(1, "operator".into()).unwrap();
     r.join(2, "guest".into()).unwrap();
-    for _ in 0..60 {
+    for _ in 0..red_native_world::ticks(2.) {
         r.step();
     }
     r.set_role(1, StageRole::Operator).unwrap();

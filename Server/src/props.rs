@@ -228,7 +228,7 @@ impl Room {
         if self.prop_holders(prop).count() >= PROP_MAX_HOLDERS {
             return Err("prop_busy".into());
         }
-        let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= 9) else {
+        let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH) else {
             return Err("no_aim".into());
         };
         // Reach and line of sight are measured by the server from the player's
@@ -323,7 +323,7 @@ impl Room {
         if p.thrown.is_some_and(|t| self.tick.saturating_sub(t) < THROW_EVERY) {
             return Err("throw_cooldown".into());
         }
-        let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= 9) else {
+        let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH) else {
             return Err("no_aim".into());
         };
         let way = aim(input.yaw, input.pitch);
@@ -606,7 +606,7 @@ mod props_recovery {
         let mut r = Room::new("recovery".into(), Arc::new(map), 1).unwrap();
         r.open = true;
         r.join(1, "human".into()).unwrap();
-        for _ in 0..90 {
+        for _ in 0..crate::ticks(3.) {
             r.step();
         }
         r
@@ -705,7 +705,7 @@ mod throw_regression {
         for actor in 1..=guests {
             r.join(actor, format!("guest {actor}")).unwrap();
         }
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let feet = r.physics.bodies[r.players[&1].body].translation().y - r.players[&1].half();
@@ -724,7 +724,7 @@ mod throw_regression {
         look(r, seq, at);
         r.step();
         r.action(1, Action::PropGrab { prop, point: None }).unwrap_or_else(|e| panic!("taking prop {prop}: {e}"));
-        for _ in 0..30 {
+        for _ in 0..crate::ticks(1.) {
             *seq += 1;
             r.input(1, Input { seq: *seq, yaw, pitch, ..Default::default() }).unwrap();
             r.step();
@@ -797,7 +797,7 @@ mod throw_regression {
         take(&mut r, &mut seq, 0, WEST, 0.);
         let eye = r.eye(&r.players[&1]);
         let mut fastest = 0f32;
-        for tick in 0..30 {
+        for tick in 0..crate::ticks(1.) {
             seq += 1;
             let pull = eye + if tick % 4 < 2 { Vector::new(-3., 1., -2.) } else { Vector::new(-3., -1., 2.) };
             r.input(1, Input { seq, yaw: WEST, direction: [0., 1.], sprint: true, pull: Some(pull.to_array()), ..Default::default() }).unwrap();

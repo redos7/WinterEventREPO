@@ -993,7 +993,7 @@ mod snow_regression {
         for actor in 1..=guests {
             r.join(actor, format!("guest {actor}")).unwrap();
         }
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         r
@@ -1047,7 +1047,7 @@ mod snow_regression {
         let lump = r.snow.lumps.iter().position(|l| l.state == LumpState::Loose).expect("a snowball was made");
         let me = r.physics.bodies[r.players[&1].body].translation();
         assert!((r.snow.lumps[lump].radius - SNOW_MIN).abs() < 0.001 && lump_at(&r, lump).distance(me) < 1.2, "it is small and at hand");
-        for _ in 0..45 {
+        for _ in 0..crate::ticks(1.5) {
             r.step();
         }
         // On the ground now. It is taken with the grab even by a point a hand's breadth beside it (where a
@@ -1060,7 +1060,7 @@ mod snow_regression {
         r.action(1, Action::PropRelease).unwrap();
         // Rolled along (as a guest walking into it rolls it), it grows.
         let body = r.snow_body(lump);
-        for _ in 0..240 {
+        for _ in 0..crate::ticks(8.) {
             let v = r.physics.bodies[body].linvel();
             r.physics.bodies[body].set_linvel(Vector::new(2.0, v.y, 0.), true);
             r.step();
@@ -1082,7 +1082,7 @@ mod snow_regression {
             let mut r = field(1, OPEN);
             let me = r.physics.bodies[r.players[&1].body].translation();
             let ball = set_down(&mut r, radius, me + Vector::new(0., 0.2, 0.9));
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 r.step();
             }
             let prop = r.snow.lumps[ball].prop;
@@ -1092,7 +1092,7 @@ mod snow_regression {
             let held = me + Vector::new(0.4, 0.5, 1.5);
             let mut worst = 0f32;
             let mut fastest = 0f32;
-            for tick in 0..150u32 {
+            for tick in 0..crate::ticks(5.) as u32 {
                 r.input(1, Input { seq: 2 + tick, pull: Some(held.to_array()), ..Default::default() }).unwrap();
                 r.step();
                 if tick >= 60 {
@@ -1123,7 +1123,7 @@ mod snow_regression {
         let ground = r.map.point([0., -0.31, 0.]).y;
         let base = set_down(&mut r, rb, Vector::new(me.x, ground + rb + 0.01, me.z + 1.7));
         let middle = set_down(&mut r, rm, Vector::new(me.x + 0.9, ground + rm + 0.01, me.z + 0.6));
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let prop = r.snow.lumps[middle].prop;
@@ -1133,7 +1133,7 @@ mod snow_regression {
         let under = lump_at(&r, base);
         let over = under + Vector::Y * (rb + rm + 0.06);
         // Carried over it high, then lowered onto it (a straight pull from the ground drags it through the other).
-        for tick in 0..150u32 {
+        for tick in 0..crate::ticks(5.) as u32 {
             let to = if tick < 60 { over + Vector::Y * 0.5 } else { over };
             r.input(1, Input { seq: 2 + tick, pull: Some(to.to_array()), ..Default::default() }).unwrap();
             r.step();
@@ -1142,7 +1142,7 @@ mod snow_regression {
         r.input(1, Input { seq: 400, ..Default::default() }).unwrap();
         r.action(1, Action::PropRelease).unwrap();
         let mut trace = vec![];
-        for tick in 0..90 {
+        for tick in 0..crate::ticks(3.) {
             r.step();
             if tick % 3 == 0 {
                 let l = &r.snow.lumps[middle];
@@ -1161,12 +1161,12 @@ mod snow_regression {
         let place = r.map.point([OPEN[0] + 4., 0., OPEN[1]]);
         let men = r.snow.men.iter().flatten().count();
         let base = set_down(&mut r, 0.42, Vector::new(place.x, ground + 0.43, place.z));
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let at = lump_at(&r, base);
         let middle = set_down(&mut r, 0.30, Vector::new(at.x + 0.03, at.y + 0.42 + 0.31, at.z));
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let built = r.snow.men.iter().flatten().filter(|m| m.authored < 0).cloned().collect::<Vec<_>>();
@@ -1174,7 +1174,7 @@ mod snow_regression {
         assert!(r.snow.lumps[base].state == LumpState::Packed && r.physics.bodies[r.snow_body(middle)].is_fixed());
         let top = lump_at(&r, middle);
         let head = set_down(&mut r, 0.20, Vector::new(top.x, top.y + 0.30 + 0.21, top.z + 0.02));
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let man = r.snow.men.iter().flatten().find(|m| m.authored < 0).unwrap().clone();
@@ -1182,7 +1182,7 @@ mod snow_regression {
         // A small one will not carry a bigger one.
         let top = lump_at(&r, head);
         let big = set_down(&mut r, 0.34, Vector::new(top.x, top.y + 0.20 + 0.35, top.z));
-        for _ in 0..90 {
+        for _ in 0..crate::ticks(3.) {
             r.step();
         }
         assert!(r.snow.lumps[big].state == LumpState::Loose, "a bigger lump does not stick on a smaller");
@@ -1204,7 +1204,7 @@ mod snow_regression {
         let lumps = r.snow.men[man].clone().unwrap().lumps;
         let mut seq = 0;
         // Walking into it does nothing.
-        for _ in 0..120 {
+        for _ in 0..crate::ticks(4.) {
             seq += 1;
             r.input(1, Input { seq, direction: [1., 0.], yaw: 90., ..Default::default() }).unwrap();
             r.step();
@@ -1213,7 +1213,7 @@ mod snow_regression {
         // Back off and run at it.
         let back = r.map.point([def.at[0] - 4., 0.6, def.at[2]]);
         r.warp(1, back, None);
-        for _ in 0..90 {
+        for _ in 0..crate::ticks(3.) {
             seq += 1;
             r.input(1, Input { seq, direction: [1., 0.], yaw: 90., sprint: true, ..Default::default() }).unwrap();
             r.step();
@@ -1223,7 +1223,7 @@ mod snow_regression {
         }
         assert!(r.snow.men[man].is_none() && lumps.iter().all(|l| r.snow.lumps[*l].state == LumpState::Loose), "a sprint does");
         assert!(r.snapshot()["snow"]["serial"].as_u64().unwrap() >= 1, "and a puff of snow is told");
-        for _ in 0..90 {
+        for _ in 0..crate::ticks(3.) {
             r.step();
         }
         let scattered = lumps.iter().map(|l| lump_at(&r, *l)).collect::<Vec<_>>();
@@ -1246,7 +1246,7 @@ mod snow_regression {
         let body = r.snow_body(ball);
         r.physics.bodies[body].set_linvel(Vector::new(12., 1.0, 0.), true);
         let serial = r.snow.serial;
-        for _ in 0..40 {
+        for _ in 0..crate::ticks(40. / 30.) {
             r.step();
             if r.snow.serial > serial {
                 break;
@@ -1258,7 +1258,7 @@ mod snow_regression {
         let heavy = set_down(&mut r, 0.36, two + Vector::new(-3., 0.2, 0.));
         let body = r.snow_body(heavy);
         r.physics.bodies[body].set_linvel(Vector::new(7., 0.5, 0.), true);
-        for _ in 0..45 {
+        for _ in 0..crate::ticks(1.5) {
             r.step();
             if r.players[&2].tumble.is_some() {
                 break;
@@ -1274,7 +1274,7 @@ mod snow_regression {
         let mut r = field(2, OPEN);
         let me = r.physics.bodies[r.players[&1].body].translation();
         r.warp(2, me + Vector::new(-4.5, 0., 0.), None);
-        for _ in 0..30 {
+        for _ in 0..crate::ticks(1.) {
             r.step();
         }
         let mut seq = 0;
@@ -1290,7 +1290,7 @@ mod snow_regression {
             look(r, seq, at);
             r.step();
             r.action(1, Action::PropGrab { prop, point: None }).expect("within reach");
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 *seq += 1;
                 r.input(1, Input { seq: *seq, yaw: -90., ..Default::default() }).unwrap();
                 r.step();
@@ -1302,12 +1302,12 @@ mod snow_regression {
         };
         r.action(1, Action::SnowMake).unwrap();
         let ball = r.snow.lumps.iter().position(|l| l.state == LumpState::Loose).unwrap();
-        for _ in 0..30 {
+        for _ in 0..crate::ticks(1.) {
             r.step();
         }
         let serial = r.snow.serial;
         throw(&mut r, &mut seq, ball, 1.);
-        for _ in 0..45 {
+        for _ in 0..crate::ticks(1.5) {
             r.step();
             if r.snow.serial > serial {
                 break;
@@ -1321,12 +1321,12 @@ mod snow_regression {
         }
         r.action(1, Action::SnowMake).unwrap();
         let ball = r.snow.lumps.iter().position(|l| l.state == LumpState::Loose && l.radius < SNOW_SOFT).unwrap();
-        for _ in 0..30 {
+        for _ in 0..crate::ticks(1.) {
             r.step();
         }
         let serial = r.snow.serial;
         throw(&mut r, &mut seq, ball, 0.);
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let lay = lump_at(&r, ball);
@@ -1339,7 +1339,7 @@ mod snow_regression {
             r.step();
         }
         throw(&mut r, &mut seq, heavy, 1.);
-        for _ in 0..45 {
+        for _ in 0..crate::ticks(1.5) {
             r.step();
             if r.players[&2].tumble.is_some() {
                 break;
@@ -1354,7 +1354,7 @@ mod snow_regression {
             let mut r = field(1, OPEN);
             r.action(1, Action::SnowMake).unwrap();
             let ball = r.snow.lumps.iter().position(|l| l.state == LumpState::Loose).unwrap();
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 r.step();
             }
             let to = lump_at(&r, ball) - r.eye(&r.players[&1]);
@@ -1402,7 +1402,7 @@ mod snow_regression {
         let lump = set_down(r, radius, at);
         let body = r.snow_body(lump);
         r.physics.bodies[body].set_linvel(velocity, true);
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
             if r.snow.lumps[lump].state != LumpState::Loose {
                 break;
@@ -1461,14 +1461,14 @@ mod snow_regression {
         for radius in [0.25f32, 0.36, 0.45] {
             let off = r.map.point([FENCE + radius + 0.6, 0., BY_FENCE[1] + 1.]);
             let lump = set_down(&mut r, radius, Vector::new(off.x, snow.y + radius + 0.01, off.z));
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 r.step();
             }
             let body = r.snow_body(lump);
             r.physics.bodies[body].set_linvel(Vector::new(-5.5, 0., 0.), true);
             let serial = r.snow.serial;
             let mut fastest = 0f32;
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 r.step();
                 fastest = fastest.max(r.snow.lumps[lump].pace);
             }
@@ -1485,7 +1485,7 @@ mod snow_regression {
             let mut r = field(1, [FENCE + 4.5, BY_FENCE[1]]);
             let snow = ground(&r, FENCE + 2.9, BY_FENCE[1]);
             let lump = set_down(&mut r, radius, snow + Vector::Y * (radius + 0.01));
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 r.step();
             }
             let serial = r.snow.serial;
@@ -1511,7 +1511,7 @@ mod snow_regression {
             let me = r.physics.bodies[r.players[&1].body].translation();
             let ground = r.map.point([0., -0.31, 0.]).y;
             let lump = set_down(&mut r, radius, Vector::new(me.x, ground + radius + 0.01, me.z + 1.1));
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 r.step();
             }
             let to = lump_at(&r, lump) - r.eye(&r.players[&1]);
@@ -1519,7 +1519,7 @@ mod snow_regression {
             r.step();
             r.action(1, Action::PropGrab { prop: r.snow.lumps[lump].prop, point: None }).expect("within reach");
             let mut fastest = 0f32;
-            for k in 0..50u32 {
+            for k in 0..crate::ticks(50. / 30.) as u32 {
                 let me = r.physics.bodies[r.players[&1].body].translation();
                 let input = if sprint {
                     // Running east, the lump held out ahead.
@@ -1534,7 +1534,7 @@ mod snow_regression {
             }
             let serial = r.snow.serial;
             r.action(1, Action::PropThrow { strength }).unwrap();
-            for _ in 0..6 {
+            for _ in 0..crate::ticks(2. / 10.) {
                 r.step();
             }
             assert!(r.snow.lumps[lump].state == LumpState::Loose && r.snow.serial == serial, "{radius} m carried at up to {fastest:.1} m/s ({}) and thrown at strength {strength}: whole out of the hand", if sprint { "a sprint" } else { "a quick turn" });
@@ -1551,7 +1551,7 @@ mod snow_regression {
             let me = r.physics.bodies[r.players[&1].body].translation();
             let snow = ground(&r, FENCE + 2.2, BY_FENCE[1] + 0.8);
             let lump = set_down(&mut r, 0.32, Vector::new(me.x - 0.2, snow.y + 0.33, me.z + 0.8));
-            for _ in 0..30 {
+            for _ in 0..crate::ticks(1.) {
                 r.step();
             }
             let look = |r: &mut Room, seq: u32, at: Vector| {
@@ -1571,7 +1571,7 @@ mod snow_regression {
             }
             let (serial, from) = (r.snow.serial, lump_at(&r, lump));
             r.action(1, Action::PropThrow { strength }).unwrap();
-            for _ in 0..60 {
+            for _ in 0..crate::ticks(2.) {
                 r.step();
                 if r.snow.lumps[lump].state != LumpState::Loose {
                     break;
@@ -1593,7 +1593,7 @@ mod snow_regression {
         // Three dropped from three metres onto the ice side by side come down in the same tick.
         let serial = r.snow.serial;
         let lumps: Vec<usize> = [0.12f32, 0.25, 0.4].iter().enumerate().map(|(k, radius)| set_down(&mut r, *radius, ice + Vector::new(k as f32 * 1.2, 3. + radius, 0.))).collect();
-        for _ in 0..40 {
+        for _ in 0..crate::ticks(40. / 30.) {
             r.step();
         }
         assert!(lumps.iter().all(|l| r.snow.lumps[*l].state == LumpState::Stock) && r.snow.serial == serial + 3, "all three broke");
@@ -1626,7 +1626,7 @@ mod snow_regression {
         let man = r.snow.men.iter().position(|m| m.as_ref().is_some_and(|m| m.authored == 0)).unwrap();
         let lumps = r.snow.men[man].clone().unwrap().lumps;
         r.snow_part(man, 0, Vector::new(-2., 1.2, 0.));
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         let ice = ground(&r, 2., -50.);
@@ -1641,7 +1641,7 @@ mod snow_regression {
             r.physics.bodies[body].set_translation(ice + Vector::new(k as f32 * 4. - 4., 3. + radius, 0.), true);
             r.physics.bodies[body].set_linvel(Vector::ZERO, true);
             let serial = r.snow.serial;
-            for _ in 0..40 {
+            for _ in 0..crate::ticks(40. / 30.) {
                 r.step();
             }
             let told = r.snow.puffs.iter().find(|p| p.n > serial && p.kind > 0 && (p.size - radius).abs() < 0.011);
@@ -1699,7 +1699,7 @@ mod snow_regression {
         let lump = set_down(r, radius, at);
         let body = r.snow_body(lump);
         r.physics.bodies[body].set_linvel(velocity, true);
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
             if r.snow.serial > serial {
                 break;
@@ -1777,14 +1777,14 @@ mod snow_regression {
                 let (big, ..) = *pieces.iter().max_by(|a, b| r.snow.lumps[a.0].radius.total_cmp(&r.snow.lumps[b.0].radius)).unwrap();
                 let c = lump_at(&r, big);
                 r.warp(1, Vector::new(c.x + 1.3, snow.y + 1.0, c.z), None);
-                for _ in 0..15 {
+                for _ in 0..crate::ticks(0.5) {
                     r.step();
                 }
                 let prop = r.snow.lumps[big].prop;
                 r.input(1, Input { seq: 900, ..Default::default() }).unwrap();
                 r.step();
                 r.action(1, Action::PropGrab { prop, point: None }).expect("a piece within reach can be taken");
-                for tick in 0..45u32 {
+                for tick in 0..crate::ticks(1.5) as u32 {
                     r.input(1, Input { seq: 901 + tick, pull: Some((c + Vector::Y * 0.8).to_array()), ..Default::default() }).unwrap();
                     r.step();
                 }
@@ -1820,7 +1820,7 @@ mod snow_regression {
             let body = r.snow_body(piece);
             r.physics.bodies[body].set_translation(Vector::new(c.x, ice.y + p + 0.3, c.z), true);
             r.physics.bodies[body].set_linvel(Vector::new(0., -2. * its, 0.), true);
-            for _ in 0..10 {
+            for _ in 0..crate::ticks(10. / 30.) {
                 r.step();
             }
             whole.push(r.snow.serial == serial && r.snow.lumps[piece].state == LumpState::Loose);
@@ -1849,7 +1849,7 @@ mod snow_regression {
             r.physics.bodies[body].set_translation(ice + Vector::new(x, 0.45 + fall(1.6 * hard), 0.), true);
             r.physics.bodies[body].set_linvel(Vector::ZERO, true);
             let serial = r.snow.serial;
-            for _ in 0..60 {
+            for _ in 0..crate::ticks(2.) {
                 r.step();
                 if r.snow.serial > serial {
                     break;

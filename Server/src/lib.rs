@@ -25,7 +25,14 @@ const fn parse_limit(text: &str) -> usize {
     assert!(n >= 1 && n <= 250, "RED_HUMAN_LIMIT out of range");
     n
 }
+/// The world's rate: Unity's own (physics::STEP), so a body moves on the server step for step as for a host of the
+/// stock game. State goes out at the same rate.
 pub const TICK_HZ: u32 = 50;
+/// A span of the world's time in ticks. Timers are kept in ticks; written in seconds they keep their length whatever
+/// the rate (2.18 and before ticked 30 times a second).
+pub const fn ticks(seconds: f64) -> u64 {
+    (seconds * TICK_HZ as f64 + 0.5) as u64
+}
 pub mod engine;
 pub mod physics;
 pub mod world;

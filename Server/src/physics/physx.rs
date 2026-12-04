@@ -1770,19 +1770,12 @@ mod wrapper {
     use super::*;
     #[test]
     fn a_box_falls_onto_a_floor_and_rests() {
-        eprintln!("A sdk");
-        sdk();
-        eprintln!("B world");
         let mut w = PhysicsWorld::new();
-        eprintln!("C static");
         w.colliders.insert(ColliderBuilder::cuboid(5., 0.5, 5.).translation(Vector::new(0., -0.5, 0.)));
-        eprintln!("D body");
         let (b, _) = w.insert(RigidBodyBuilder::dynamic().translation(Vector::new(0., 1.5, 0.)), ColliderBuilder::cuboid(0.3, 0.3, 0.3).mass(2.));
-        eprintln!("E step");
         for _ in 0..200 {
             w.step();
         }
-        eprintln!("F done");
         let y = w.bodies[b].translation().y;
         assert!((y - 0.3).abs() < 0.01, "rests on the floor: {y}");
         assert!((w.bodies[b].mass() - 2.).abs() < 1e-4);

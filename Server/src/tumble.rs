@@ -16,7 +16,7 @@ const TUMBLE_HURT_HALF: f32 = 0.15;
 /// After an impact it is off for half a second (PlayerTumble.hurtColliderPauseTimer).
 const TUMBLE_HURT_PAUSE: f32 = 0.5;
 /// Both bodies are held still for 0.15 s (PhysGrabObject.FreezeForces): this many ticks after the one it begins in.
-const TUMBLE_IMPACT_HOLD: u32 = 4;
+const TUMBLE_IMPACT_HOLD: u32 = crate::ticks(0.15) as u32 - 1;
 /// Then each gets its speed back and a push of 5 on its 2 kg: the one knocked away from the other, the other back.
 const TUMBLE_IMPACT_PUSH: f32 = 2.5;
 /// What the hurt collider does to the one it knocks down (its player settings): they lie at least 2 s before a key
@@ -199,7 +199,7 @@ mod tumble_regression {
         r.open = true;
         r.join(1, "runner".into()).unwrap();
         r.join(2, "stander".into()).unwrap();
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             r.step();
         }
         r
@@ -222,7 +222,7 @@ mod tumble_regression {
     /// Runner 1 runs at stander 2 (`sprint` or a walk) and throws themselves down `from` metres short of them.
     fn run_at(r: &mut Room, sprint: bool, from: f32) -> u32 {
         let mut seq = 0;
-        for _ in 0..150 {
+        for _ in 0..crate::ticks(5.) {
             if at(r, 2).z - at(r, 1).z <= from {
                 break;
             }
@@ -239,7 +239,7 @@ mod tumble_regression {
         let serial = r.tumble_hits.last().map_or(0, |h| h.serial);
         let before = at(&r, 2);
         let mut knocked_at = None;
-        for t in 0..30 {
+        for t in 0..crate::ticks(1.) {
             tick(&mut r, &mut seq, &[(1, Input::default()), (2, Input::default())]);
             if r.players[&2].tumble.is_some() {
                 knocked_at = Some(t);
@@ -253,7 +253,7 @@ mod tumble_regression {
         assert!(r.snapshot()["players"][1]["tumbling"] == true && r.snapshot()["tumble_hits"][0]["hit"] == 2);
         // Both are held where they are for the stock 0.15 s, then go apart: the one knocked down away from the other.
         let (held1, held2) = (at(&r, 1), at(&r, 2));
-        for _ in 0..3 {
+        for _ in 0..TUMBLE_IMPACT_HOLD - 1 {
             tick(&mut r, &mut seq, &[(1, Input::default()), (2, Input::default())]);
             assert!(at(&r, 1).distance(held1) < 0.03 && at(&r, 2).distance(held2) < 0.03, "held: {:.3} {:.3}", at(&r, 1).distance(held1), at(&r, 2).distance(held2));
         }
@@ -261,7 +261,7 @@ mod tumble_regression {
             tick(&mut r, &mut seq, &[(1, Input::default()), (2, Input::default())]);
         }
         let (fly, back) = (r.physics.bodies[r.players[&2].body].linvel(), r.physics.bodies[r.players[&1].body].linvel());
-        for _ in 0..10 {
+        for _ in 0..crate::ticks(1. / 3.) {
             tick(&mut r, &mut seq, &[(1, Input::default()), (2, Input::default())]);
         }
         // Let go: the one knocked down at the stock hurt collider's 5 m/s and the impact's 2.5 on top, along the way the
@@ -270,10 +270,10 @@ mod tumble_regression {
         assert!(fly.z > 5. && fly.z < 8.5 && fly.y > 0., "the one knocked down flies off away from the runner: {fly:?}");
         assert!(back.z < 2. && back.z > -2.5, "the runner is thrown back: {back:?}");
         assert!(at(&r, 2).z - before.z > 1., "the one knocked down goes off away from the runner: {:.2} m", at(&r, 2).z - before.z);
-        assert!(knocked_at < 15, "within half a second of the press: {knocked_at} ticks");
+        assert!(knocked_at < crate::ticks(0.5), "within half a second of the press: {knocked_at} ticks");
         // Down for a while; a walking key gets them up once the stock time is over and the body has lain still.
         let mut up = None;
-        for t in 0..200 {
+        for t in 0..crate::ticks(200. / 30.) {
             let keys = Input { direction: FORWARD, ..Default::default() };
             tick(&mut r, &mut seq, &[(1, Input::default()), (2, keys)]);
             if r.players[&2].tumble.is_none() {
@@ -292,7 +292,7 @@ mod tumble_regression {
         let mut r = room(5.);
         let mut seq = run_at(&mut r, false, 0.9);
         let mut closest = f32::MAX;
-        for _ in 0..60 {
+        for _ in 0..crate::ticks(2.) {
             tick(&mut r, &mut seq, &[(1, Input::default()), (2, Input::default())]);
             closest = closest.min(apart(&r));
             assert!(r.players[&2].tumble.is_none(), "knocked down by a body at a walk");
@@ -408,7 +408,7 @@ mod tumble_regression {
         let mut seq = run_at(&mut r, true, 20.);
         let (revision, tick0) = (r.revision, r.tick);
         let mut turns = Vec::new();
-        for _ in 0..15 {
+        for _ in 0..crate::ticks(0.5) {
             tick(&mut r, &mut seq, &[(1, Input::default()), (2, Input::default())]);
             let s = r.snapshot();
             let me = &s["players"][0];
@@ -416,7 +416,7 @@ mod tumble_regression {
             turns.push(me["spin"].clone());
         }
         assert!(turns.windows(2).filter(|w| w[0] != w[1]).count() > 10, "the body turns as it rolls");
-        assert!(r.revision - revision >= (r.tick - tick0) / 6, "a new revision at least every sixth tick while it rolls: {} in {} ticks", r.revision - revision, r.tick - tick0);
+        assert!(r.revision - revision >= (r.tick - tick0) / crate::ticks(0.2), "a new revision at least five times a second while it rolls: {} in {} ticks", r.revision - revision, r.tick - tick0);
         assert!(r.snapshot()["players"][1]["spin"].is_null() && r.snapshot()["players"][1]["whirl"].is_null(), "nothing for one on their feet");
     }
 }
