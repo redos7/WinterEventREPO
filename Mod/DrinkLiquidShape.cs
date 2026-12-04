@@ -19,7 +19,7 @@ namespace StarlightCabaret
             /// and the height over which what is inside the vessel is garnish, not drink.
             internal float Axis,Level,Seam,Lip,Garnish;
             /// The inner wall from the bottom up to the lip as (height, radius) pairs. Under the seam the model has
-            /// none: it is the outer body less the wall's thickness (Authoring/drink_liquid.py measured both).
+            /// none: it is the outer body less the wall's thickness (both measured off the models' cross-sections).
             internal float[] Wall;
             /// A glass: its bowl (outer surface between these heights, and the inside) is clear and the drink seen through it.
             internal bool Glass;internal float ClearFrom,ClearTo;

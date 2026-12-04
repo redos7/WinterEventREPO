@@ -29,7 +29,7 @@ namespace StarlightCabaret
         Look look;LiquidShape shape;Mesh mesh;MeshRenderer drawn;Renderer vessel;Transform raft;GameObject dregs;
         Vector3[] vertices,normals,side,sideNormals;Vector2[] uv;
         // The slope of the surface off level (x and z of its normal over its y, in the world) and how fast it changes.
-        Vector2 tilt,spin;Vector3 middle,smoothed,up;
+        Vector2 tilt,spin;Vector3 middle,smoothed,up;Transform carrier;
         float fill=1,plane,builtFill=-1;Vector2 builtTilt;Quaternion builtTurn;bool built;int lastSips=3,order;
         static int count;
         internal void Init(Look look)
@@ -55,11 +55,13 @@ namespace StarlightCabaret
             // What is left in an emptied cup: a film of the drink at the bottom (and its name is what the checks look for).
             dregs=new GameObject("Empty");dregs.transform.SetParent(transform,false);dregs.AddComponent<MeshFilter>().sharedMesh=look.Dregs;
             var dr=dregs.AddComponent<MeshRenderer>();dr.sharedMaterial=look.Remains;Dress(dr);dregs.SetActive(false);
-            up=transform.up;middle=transform.TransformPoint(Middle());
+            up=transform.up;middle=transform.TransformPoint(Middle());carrier=transform.parent;
             if(shape.K.Air==1&&look.Steam)Steaming();
             if(shape.K.Air==2&&look.Bubble)Fizzing();
             Build();
         }
+        // The meshes are this cup's own (DrinkModels' assets are shared by kind).
+        void OnDestroy(){if(mesh)Destroy(mesh);if(fizz)Destroy(fizz);}
         void Dress(Renderer r)
         {
             r.shadowCastingMode=ShadowCastingMode.Off;r.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
@@ -98,8 +100,9 @@ namespace StarlightCabaret
             if(dt>0)
             {
                 var v=(now-middle)/dt;
-                // A jump (back to its table, out of stock) moves nothing in it.
-                if((now-middle).sqrMagnitude>.25f){smoothed=Vector3.zero;spin=tilt=Vector2.zero;}
+                // A jump moves nothing in it: the cup set onto its prop when the server's props come (a few centimetres),
+                // back to its table, out of stock, or anything faster than a cup is ever carried or thrown.
+                if(t.parent!=carrier||(now-middle).sqrMagnitude>Mathf.Max(.0004f,(12*dt)*(12*dt))){carrier=t.parent;smoothed=Vector3.zero;spin=tilt=Vector2.zero;}
                 else
                 {
                     // The prop moves in physics steps, not frames: smooth the speed a little before taking its change.
@@ -120,7 +123,7 @@ namespace StarlightCabaret
             if(bubbles)Fizz(eye,near<16&&fill>.02f&&(!vessel||vessel.isVisible));
             // Rebuilt only when something changed, and only if it can be seen; far off, less often.
             var turn=t.rotation;
-            bool changed=!built||fill!=builtFill||(tilt-builtTilt).sqrMagnitude>1e-8f||Quaternion.Dot(turn,builtTurn)<.9999999f;
+            bool changed=!built||fill!=builtFill||(tilt-builtTilt).sqrMagnitude>1e-8f||Mathf.Abs(Quaternion.Dot(turn,builtTurn))<.9999999f;
             if(!changed)return;
             if(!Unculled)
             {
