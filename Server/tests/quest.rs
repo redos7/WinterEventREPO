@@ -1758,3 +1758,136 @@ fn workshop_gears_are_laid_on_the_axles_drawn_for_them() {
     let result = play_sort(&mut g, "workshop", 1);
     assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
 }
+
+// ---- the mirror gallery
+
+fn apart(a: [f32; 3], b: [f32; 3]) -> f32 {
+    (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()
+}
+/// Round the furniture in the middle of a room: along x where the player is, then along z.
+fn walk_round(g: &mut Game, actor: i32, x: f32, z: f32) {
+    let from = g.at(actor);
+    assert!(g.walk(actor, x, from[2]) && g.walk(actor, x, z), "actor {actor} could not walk from {from:?} to ({x}, {z}): at {:?}", g.at(actor));
+    g.stand(actor, 1);
+}
+
+/// The mirror gallery turned by the beam alone. The room shows each mirror's angle and how far the beam
+/// gets from the source (`lit`), never the angles it wants, so the players sweep from the source: each
+/// mirror is turned until the beam passes it. A turn of mirror i also turns mirror i+1 (the last one
+/// turns the first), so the sweep leaves everything right but the last mirror, and that one off by a
+/// half turn or not at all: the run starts from the answer turned by presses, every press adds two
+/// quarters to the sum of the angles, so what the angles are off by adds up to an even number, before
+/// the sweep and after it. A half turn of the last mirror alone is the presses x_j with
+/// x_j + x_{j-1} = 0 (mod 4) at every mirror but the last and 2 at it: with an odd number of mirrors,
+/// the last one once and, going back from the one before it, once, three times, once, three times...
+/// Then the plates (one a player, as many as there are) are stood on while it shines. The east side is
+/// the first player's, the west side the last one's. Returns the result and whether the last mirror
+/// needed the half turn.
+fn play_mirrors(g: &mut Game, players: &[i32]) -> (Value, bool) {
+    let def = g.def("mirrors");
+    let c = p3(&def["center"]);
+    let mirrors: Vec<[f32; 3]> = def["puzzle"]["mirrors"].as_array().unwrap().iter().map(p3).collect();
+    let plates: Vec<([f32; 3], [f32; 3])> = def["puzzle"]["plates"].as_array().unwrap().iter().map(zone_of).collect();
+    let n = mirrors.len();
+    let who = |m: usize| if mirrors[m][0] < c[0] { players[players.len() - 1] } else { players[0] };
+    let lit = |g: &Game| g.room("mirrors")["state"]["lit"].as_u64().unwrap() as usize;
+    let ended = |g: &Game| g.snap()["quest"]["results"].as_array().unwrap().iter().filter(|r| r["room"] == "mirrors").count();
+    let before = ended(g);
+    let mut turns = vec![0usize; n];
+    let mut turn = |g: &mut Game, m: usize| {
+        let actor = who(m);
+        // From the gallery's side of the stand, a metre off, unless it is in reach already.
+        if apart(g.at(actor), mirrors[m]) > 1.9 {
+            walk_round(g, actor, mirrors[m][0] + (c[0] - mirrors[m][0]).signum(), mirrors[m][2]);
+        }
+        g.press(actor, m).unwrap_or_else(|e| panic!("mirror {m}: {e}, the player at {:?}", g.at(actor)));
+        // (The beam is traced again after the tick.)
+        g.stand(actor, 1);
+        turns[m] += 1;
+    };
+    for m in 0..n - 1 {
+        let mut here = 0;
+        while lit(g) <= m {
+            assert!(here < 3, "mirror {m} went three quarters round and the beam never passed it: {}", g.room("mirrors"));
+            turn(g, m);
+            here += 1;
+        }
+    }
+    let swept = lit(g);
+    let trick = swept < n;
+    if trick {
+        assert!(n % 2 == 1 && swept == n - 1, "after the sweep only the last mirror can be off: {}", g.room("mirrors"));
+        let times = |j: usize| if j == n - 1 || (n - 2 - j) % 2 == 0 { 1 } else { 3 };
+        // In any order: each player turns what is nearest first.
+        let mut left: Vec<usize> = (0..n).collect();
+        while !left.is_empty() {
+            let k = (0..left.len()).min_by(|a, b| apart(g.at(who(left[*a])), mirrors[left[*a]]).total_cmp(&apart(g.at(who(left[*b])), mirrors[left[*b]]))).unwrap();
+            let m = left.remove(k);
+            for _ in 0..times(m) {
+                turn(g, m);
+            }
+        }
+    }
+    assert_eq!(lit(g), n, "the beam reaches the receiver after the turns {turns:?}: {}", g.room("mirrors"));
+    assert_eq!(g.room("mirrors")["mistakes"], 0, "turning mirrors is no mistake");
+    eprintln!("mirrors: the sweep left {swept} of {n} lit, turns {turns:?}{}", if trick { ", the last one set by the half-turn round" } else { "" });
+    // Onto the plates, each player the one nearest.
+    let mut free: Vec<usize> = (0..plates.len()).collect();
+    let middle = |p: usize| [(plates[p].0[0] + plates[p].1[0]) / 2., 0., (plates[p].0[2] + plates[p].1[2]) / 2.];
+    for &actor in players.iter().take(plates.len()) {
+        let at = g.at(actor);
+        let k = (0..free.len()).min_by(|a, b| flat(at, middle(free[*a])).total_cmp(&flat(at, middle(free[*b])))).unwrap();
+        let plate = middle(free.remove(k));
+        walk_round(g, actor, plate[0], plate[2]);
+    }
+    for _ in 0..90 {
+        if ended(g) > before {
+            break;
+        }
+        g.wait(1);
+    }
+    assert!(ended(g) > before, "the plates were stood on while it shone and nothing happened: {}", g.room("mirrors"));
+    (outcome(g, "mirrors", &format!("{} player(s){}", players.len(), if trick { ", half-turn round" } else { "" })), trick)
+}
+
+#[test]
+fn mirrors_are_set_by_the_beam_alone_and_a_lone_player_stands_on_one_plate() {
+    let mut g = solo("mirrors");
+    // A plate is no use while the beam is broken.
+    let plate = zone_of(&g.def("mirrors")["puzzle"]["plates"][0]);
+    walk_round(&mut g, 1, (plate.0[0] + plate.1[0]) / 2., (plate.0[2] + plate.1[2]) / 2.);
+    g.stand(1, 45);
+    assert_eq!(g.room("mirrors")["team"], 1, "standing on a plate in the dark solves nothing");
+    // Whatever the run draws: the sweep alone, or the sweep and the half-turn round (played here until
+    // both have come up).
+    let mut rounds = Vec::new();
+    for round in 0..8 {
+        if round > 0 {
+            start(&mut g, 1, "mirrors");
+        }
+        let (result, trick) = play_mirrors(&mut g, &[1]);
+        assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+        rounds.push(trick);
+        if rounds.contains(&true) && rounds.contains(&false) {
+            break;
+        }
+    }
+    assert!(rounds.contains(&true), "no run of eight needed the half turn of the last mirror: {rounds:?}");
+}
+
+#[test]
+fn mirrors_with_two_players_take_a_side_and_a_plate_each() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    let mut rounds = Vec::new();
+    for _ in 0..8 {
+        start(&mut g, 1, "mirrors");
+        let (result, trick) = play_mirrors(&mut g, &[1, 2]);
+        assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
+        rounds.push(trick);
+        if rounds.contains(&true) && rounds.contains(&false) {
+            break;
+        }
+    }
+    assert!(rounds.contains(&true), "no run of eight needed the half turn of the last mirror: {rounds:?}");
+}
