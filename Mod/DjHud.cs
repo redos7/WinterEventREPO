@@ -28,7 +28,7 @@ namespace StarlightCabaret
         // The help line as the stage roles made it, given back when the role is no longer the DJ's.
         readonly TMP_FontAsset keysFont;readonly Material keysMaterial;readonly float keysSize;readonly Color keysColour;readonly TextAlignmentOptions keysAlign;readonly Vector2 keysMin,keysMax,keysPivot,keysAt,keysSizeDelta;bool own;
         // Type sizes in the HUD canvas's units (a 720-line screen's pixels): the title's and the small lines'.
-        readonly float big,small,meterAt,meterWidth;float shown,held,heldAt,keysHeight=-1,checkUntil;
+        readonly float big,small,meterAt,meterWidth;float shown,held,heldAt,keysHeight=-1,checkUntil;bool lampSized;
         internal static string Says{get;private set;}="";
         internal static string Fonts{get;private set;}="";
         internal static string Sizes{get;private set;}="";
@@ -37,7 +37,7 @@ namespace StarlightCabaret
         internal DjHud(TextMeshProUGUI help)
         {
             current=this;keys=help;keysFont=help.font;keysMaterial=help.fontSharedMaterial;keysSize=help.fontSize;keysColour=help.color;keysAlign=help.alignment;var k=help.rectTransform;keysMin=k.anchorMin;keysMax=k.anchorMax;keysPivot=k.pivot;keysAt=k.anchoredPosition;keysSizeDelta=k.sizeDelta;
-            var prompt=ItemInfoUI.instance?ItemInfoUI.instance.GetComponent<TextMeshProUGUI>():null;font=Alphabet(prompt?prompt.font:help.font);material=prompt?prompt.fontSharedMaterial:null;
+            var prompt=ItemInfoUI.instance?ItemInfoUI.instance.GetComponent<TextMeshProUGUI>():null;font=Alphabet(prompt?prompt.font:help.font,prompt?prompt.fontSharedMaterial:null,out material);
             // As large as the game's prompt: its size on its own canvas (a world-space canvas that its camera lays over the
             // whole screen) in this canvas's units, which are a 720-line screen's pixels.
             float promptSize=prompt?(prompt.enableAutoSizing?Mathf.Max(prompt.fontSize,prompt.fontSizeMax):prompt.fontSize):0;var promptCanvas=prompt?prompt.GetComponentsInParent<Canvas>(true).LastOrDefault():null;
@@ -48,8 +48,8 @@ namespace StarlightCabaret
             root=new GameObject("DJ level",typeof(RectTransform));root.layer=5;root.transform.SetParent(help.transform.parent,false);
             var r=(RectTransform)root.transform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(1,0);
             // From the bottom: the microphone and the level, what comes next, the progress line, the clock, the title, the head.
-            float line=small*1.3f,y=0;meterAt=Width*.40f;meterWidth=Width*.30f;
-            mic=Text("Mic",0,y,Width*.39f,line,small,Dim,TextAlignmentOptions.Left);
+            float line=small*1.3f,y=0;meterAt=Width*.46f;meterWidth=Width*.26f;
+            mic=Text("Mic",0,y,Width*.44f,line,small,Dim,TextAlignmentOptions.Left);
             Box("Level track",meterAt,y+line/2-4,meterWidth,8,new Color(.12f,.12f,.14f,.85f));Box("Level loud",meterAt+meterWidth*.85f,y+line/2-4,meterWidth*.15f,8,new Color(.4f,.1f,.08f,.9f));
             meterFill=Box("Level",meterAt,y+line/2-4,0,8,Color.green);meterColour=meterFill;meterHold=Box("Level peak",meterAt,y+line/2-6,2,12,new Color(1f,.95f,.8f,1));
             value=Text("Level value",meterAt+meterWidth+6,y,Width*.18f,line,small,Dim,TextAlignmentOptions.Left);peak=Text("Peak",Width*.86f,y,Width*.14f,line,small,Red,TextAlignmentOptions.Right);
@@ -65,21 +65,32 @@ namespace StarlightCabaret
             root.SetActive(false);
         }
 
-        /// The prompt's face, copied, falling back to a face the game ships that has the whole Cyrillic alphabet (found by
-        /// its own character table), so every letter draws in the HUD and the prompt itself is not touched.
-        static TMP_FontAsset Alphabet(TMP_FontAsset face)
+        /// The prompt's face for the HUD, with every Cyrillic letter: its own instance of the same face (made from the
+        /// face's font file, with its own atlas and the prompt's material settings), falling back to a face the game ships
+        /// with the whole alphabet (found by its character table) for the letters the face itself has not got. The
+        /// prompt's own face is not touched. (A copy of the asset would share the prompt's atlas and could not add glyphs.)
+        static TMP_FontAsset Alphabet(TMP_FontAsset face,Material look,out Material hudLook)
         {
-            if(!face)return face;
-            if(face.HasCharacters(Cyrillic,out uint[] lacking,false,false)){Fonts="the prompt's face "+face.name+" has the whole alphabet";return face;}
-            string misses=new string(lacking.Select(c=>(char)c).ToArray());
+            hudLook=look;if(!face)return face;
+            // What the face cannot draw at all (it may add glyphs from its file as they are asked for).
+            var lacking=Cyrillic.Where(c=>!face.HasCharacter(c,false,true)).ToArray();
+            if(lacking.Length==0){Fonts="the prompt's face "+face.name+" has the whole alphabet";return face;}
             var all=Resources.FindObjectsOfTypeAll<TMP_FontAsset>().Where(f=>f&&f!=face).ToArray();
             var whole=all.FirstOrDefault(f=>f.atlasPopulationMode==AtlasPopulationMode.Static&&f.HasCharacters(Cyrillic,out uint[] _,false,false))
                 ??all.FirstOrDefault(f=>f.HasCharacters(Cyrillic,out uint[] _,false,false))
                 ??all.FirstOrDefault(f=>f.atlasPopulationMode==AtlasPopulationMode.Dynamic&&f.HasCharacters(Cyrillic,out uint[] _,false,true));
-            var copy=Object.Instantiate(face);copy.name=face.name+" (DJ HUD)";
-            var fallbacks=new List<TMP_FontAsset>();if(whole)fallbacks.Add(whole);if(face.fallbackFontAssetTable!=null)fallbacks.AddRange(face.fallbackFontAssetTable.Where(f=>f&&f!=whole));copy.fallbackFontAssetTable=fallbacks;
-            Fonts="the prompt's face "+face.name+" lacks «"+misses+"»; the HUD's copy falls back to "+(whole?whole.name+" ("+whole.atlasPopulationMode+")":"nothing found")+" among "+all.Length+" faces";
-            return copy;
+            TMP_FontAsset own=null;
+            if(face.sourceFontFile)
+            {
+                own=TMP_FontAsset.CreateFontAsset(face.sourceFontFile,(int)face.faceInfo.pointSize,face.atlasPadding,face.atlasRenderMode,face.atlasWidth,face.atlasHeight,AtlasPopulationMode.Dynamic,true);
+                if(own){own.name=face.name+" (DJ HUD)";if(look){hudLook=new Material(look){name=look.name+" (DJ HUD)"};hudLook.SetTexture(ShaderUtilities.ID_MainTex,own.atlasTexture);own.material=hudLook;}}
+            }
+            var target=own?own:face;var fallbacks=new List<TMP_FontAsset>();if(whole)fallbacks.Add(whole);if(face.fallbackFontAssetTable!=null)fallbacks.AddRange(face.fallbackFontAssetTable.Where(f=>f&&f!=whole&&!fallbacks.Contains(f)));
+            // Without a font file to make an instance from, the face itself gets the fallback: only letters it would
+            // otherwise not draw at all come from it.
+            target.fallbackFontAssetTable=fallbacks;
+            Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; the HUD draws with "+(own?"its own instance of it":"the face itself")+", falling back to "+(whole?whole.name+" ("+whole.atlasPopulationMode+")":"nothing found")+" among "+all.Length+" faces";
+            return target;
         }
 
         TextMeshProUGUI Text(string name,float x,float y,float width,float height,float size,Color colour,TextAlignmentOptions align,Transform parent=null)
@@ -107,7 +118,7 @@ namespace StarlightCabaret
         /// A line set, shortened with "..." when it is wider than its box (measured, not counted), unless it wraps.
         void Set(TextMeshProUGUI t,string s,bool wraps=false)
         {
-            s=Fit(s);if(t.text==s)return;
+            s=Fit(s??"");if(t.text==s)return;
             if(!wraps){float room=t.rectTransform.rect.width;if(room>0&&t.GetPreferredValues(s).x>room){string cut=s;while(cut.Length>4&&t.GetPreferredValues(cut+"...").x>room)cut=cut.Substring(0,cut.Length-1);s=cut.TrimEnd()+"...";}}
             if(t.text!=s)t.text=s;
         }
@@ -135,8 +146,9 @@ namespace StarlightCabaret
             try{hud.check.text=line;hud.check.ForceMeshUpdate(true);}finally{TMP_Text.OnMissingCharacter-=Missing;}
             if(!hud.font.HasCharacters(line.Replace(" ",""),out uint[] lacking,true,false))missing.AddRange(lacking.Select(c=>"«"+(char)c+"» (table)"));
             var info=hud.check.textInfo;for(int i=0,j=0;i<info.characterCount&&j<line.Length;i++,j++){var c=info.characterInfo[i];if(c.character!=line[j])missing.Add("«"+line[j]+"» drawn as «"+c.character+"»");}
-            var faces=Enumerable.Range(0,info.characterCount).Select(i=>info.characterInfo[i]).Where(c=>c.isVisible&&c.fontAsset).Select(c=>c.fontAsset.name).Distinct();
-            return (missing.Count==0?"all drawn":"missing "+string.Join(", ",missing.Distinct()))+" | faces used: "+string.Join(", ",faces);
+            var drawn=Enumerable.Range(0,info.characterCount).Select(i=>info.characterInfo[i]).Where(c=>c.isVisible&&c.fontAsset).ToArray();
+            string borrowed=new string(drawn.Where(c=>c.fontAsset!=hud.font).Select(c=>c.character).Distinct().ToArray());
+            return (missing.Count==0?"all drawn":"missing "+string.Join(", ",missing.Distinct()))+" | from the fallback «"+borrowed+"» | faces used: "+string.Join(", ",drawn.Select(c=>c.fontAsset.name).Distinct());
         }
 
         /// Every frame, from the stage roles: `dj` the player has the DJ's role.
@@ -161,7 +173,7 @@ namespace StarlightCabaret
             Set(next,desk||playing?DjDeck.NextLine():DjDeck.Queue.Count>0?"В очереди: "+DjDeck.Queue.Count:"");
             Set(mic,desk&&m!=null?(!m.MicOn?"Микрофон выкл":m.Talking?"Говорите":m.HasMicrophone?"Микрофон вкл":"Микрофона нет"):voice&&voice.HasMicrophone?"Микрофон":"Микрофона нет");
             bool air=voice&&voice.Transmitting;if(lamp.gameObject.activeSelf!=air)lamp.gameObject.SetActive(air);
-            if(lampText.text.Length==0){Set(lampText,"В эфире");float w=lampText.preferredWidth+small;var lr=(RectTransform)lamp.transform;lr.sizeDelta=new Vector2(w,lr.sizeDelta.y);lr.anchoredPosition=new Vector2(Width-w,lr.anchoredPosition.y);lampText.rectTransform.sizeDelta=new Vector2(w,lampText.rectTransform.sizeDelta.y);}
+            if(!lampSized){lampSized=true;Set(lampText,"В эфире");float w=lampText.preferredWidth+small;var lr=(RectTransform)lamp.transform;lr.sizeDelta=new Vector2(w,lr.sizeDelta.y);lr.anchoredPosition=new Vector2(Width-w,lr.anchoredPosition.y);lampText.rectTransform.sizeDelta=new Vector2(w,lampText.rectTransform.sizeDelta.y);}
             // The level: at the desk what the desk sends (after its limiter); away, the DJ's own voice. -54 dB to 0 dB.
             float level=desk&&m!=null?(m.Busy&&voice&&voice.Live?m.OutPeak:0):NativeVoicePresentation.LocalLevel,db=level>1e-4f?20*Mathf.Log10(level):-80,now=Mathf.InverseLerp(-54,0,db);
             shown=Mathf.Max(now,shown-Time.unscaledDeltaTime*.8f);if(shown>=held||Time.unscaledTime-heldAt>1.2f){held=shown;heldAt=Time.unscaledTime;}StageRoles.MeterShown=shown;
