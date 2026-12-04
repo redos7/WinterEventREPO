@@ -51,6 +51,8 @@ namespace StarlightCabaret
         string oldSave,mapHash,status="";
         JObject state;
         ulong epoch,serverTick,lastFullTick;
+        // The tick the players' places in the state are of (a patch moves the room's tick on and carries no places).
+        ulong motionTick;
         float received,nextInput,deadline;
         // A path that goes quiet for a few seconds (a home uplink, Wi-Fi, the relay) is not the end of the evening: the
         // player is told and waits, and everything held back arrives when it comes back. Only a long silence ends it.
@@ -79,6 +81,12 @@ namespace StarlightCabaret
         }
         void LateUpdate()
         {
+            // What this frame sends goes out here, once, at the end of the frame's scripts: its input (out at the next frame's
+            // Service, it waited for this one to be drawn, 17-20 ms, and the world, and everybody's picture of this player, were
+            // that much later) together with whatever an Update sent (a splash, a throw), so the world never has an action
+            // without the input it is aimed by. (Out the moment it was made, the input could be 300 ms old to the world when an
+            // action came after a long frame, and the world refused it: no_aim.)
+            if(client!=null)while(client.LoadBalancingPeer.SendOutgoingCommands()){}
             // After the game's own tumble has had its frame: its body is not left to this machine's physics.
             if(!tumbleShown||!PlayerAvatar.instance)return;var tumble=Tumble(PlayerAvatar.instance);var body=tumble?tumble.GetComponent<Rigidbody>():null;if(!body)return;
             body.isKinematic=true;float follow=1-Mathf.Exp(-20*Time.unscaledDeltaTime);
@@ -149,7 +157,8 @@ namespace StarlightCabaret
         }
         void Update()
         {
-            client?.Service();
+            // Only what has come: what goes, goes at the end of the frame (LateUpdate).
+            if(client!=null)while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
             if(requested&&!active&&!choosing&&Time.unscaledTime>deadline){Fail("Native handshake timed out");return;}
             if(!Active)return;
             float quiet=Time.unscaledTime-received;
@@ -263,6 +272,8 @@ namespace StarlightCabaret
                     bool fallen=(bool?)player["tumbling"]==true;
                     if(fallen)guest.Turned(player["spin"] as JArray,player["whirl"] as JArray,state["tumble_hits"]!=null);
                     guest.Set(fallen?pos:pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null,fallen,player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true);guest.Hold(player["grab"]!=null&&player["grab"].Type!=JTokenType.Null);
+                    // On foot (not seated, riding, flying or fallen): drawn where the world has them by now (NativeGuestView.Afoot).
+                    guest.Afoot(!fallen&&player["seat"].Type==JTokenType.Null&&(bool?)player["riding"]!=true&&(bool?)player["role"]?["flying"]!=true,V(player["position"])-bodyOffset,velocity,motionTick);
                     guest.Costume((int?)player["costume"]??0);guest.Colours((string)player["colors"]);
                     guest.Expression(player["expressions"] as JArray);
                     guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
@@ -448,6 +459,7 @@ namespace StarlightCabaret
             int motorVersion=p["native_motor"] is int version?version:0;prediction.StockMotor=motorVersion==1;prediction.Stock2=motorVersion>=2;prediction.Ice=world=>Implements("ice")&&CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);lastMotorTick=0;
             cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
             // motor 2: this client walks, jumps, slides and tumbles as the stock game does (and a server that does asks for it).
+            NativeProps.ClockReset();motionTick=0;
             var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported},{"motor",2}};
             if(cameraPoseSupported)hello["camera_pose"]=true;
             propsSupported=p["native_props"] is bool props&&props;
@@ -520,6 +532,7 @@ namespace StarlightCabaret
                 next["props_tick"]=tick;
                 if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})if(current[field]!=null)player[field]=current[field].DeepClone();}
                 if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
+                if(!active||tick>=serverTick)motionTick=tick;
                 if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Звёздное кабаре • миром управляет сервер";
                 // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
                 if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber),next["map"]);
@@ -554,6 +567,7 @@ namespace StarlightCabaret
         {
             ulong packetEpoch=BitConverter.ToUInt64(frame,4),tick=BitConverter.ToUInt64(frame,12);int count=frame[36];
             if(packetEpoch!=epoch||tick<serverTick||count>76||frame.Length!=37+count*15||!(state?["map"]?["origin"] is JArray mo)||!(state["players"] is JArray players))return;
+            NativeProps.Clock(tick);motionTick=tick;
             var origin=V(mo);
             for(int i=0,offset=37;i<count;i++,offset+=15)
             {
@@ -593,6 +607,7 @@ namespace StarlightCabaret
                 updates.Add(new JObject{{"actor",actor},{"position",new JArray(fields[0],fields[1],fields[2])},{"velocity",new JArray(fields[3],fields[4],fields[5])},{"yaw",fields[6]},{"seat",seat<0?JValue.CreateNull():new JValue(seat)},{"crouched",crouched}});
             }
             foreach(var update in updates){var player=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)update["actor"]);if(player!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})player[field]=update[field];}
+            NativeProps.Clock(tick);motionTick=tick;
             client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
             if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
         }
@@ -806,9 +821,56 @@ namespace StarlightCabaret
                 middleShown=Vector3.Lerp(middleShown,middle,1-Mathf.Exp(-25*dt));body=Quaternion.Slerp(body,turn,1-Mathf.Exp(-25*dt));
                 if(Time.unscaledTime-fallenAt>.1f){float rate=Mathf.Lerp(0,50,followLerp);followLerp=Mathf.Clamp01(followLerp+2*dt);transform.rotation=Quaternion.Lerp(transform.rotation,body*FollowTurn,Mathf.Clamp01(rate*dt));}
                 transform.position=middleShown+body*FollowAt;
+                carried=false;
                 return;
             }
-            transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*dt));transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*dt));
+            if(afoot)
+            {
+                var at=Ahead(sent,sentSpeed,sentTick,sentBrake);
+                // Just on their feet (got up, got off): from where they were drawn. Put somewhere by Set (come in, sent elsewhere): there.
+                if(!carried)offset=transform.position-at;else if((transform.position-shown).sqrMagnitude>1e-6f)offset=Vector3.zero;
+                offset*=Mathf.Exp(-dt/Fade);if(offset.sqrMagnitude>4)offset=Vector3.zero;
+                transform.position=shown=at+offset;carried=true;
+            }
+            else{carried=false;transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*dt));}
+            transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*dt));
+        }
+        // On foot (2.18): drawn where the world has them by now, all but the last 20 ms. Eased toward the newest place the
+        // server sent (as before, and as everybody seated, riding, flying or fallen still is), a walker was drawn that
+        // word's age (the world's step, the transport, the way here, this frame: 50-140 ms) and the easing's 55 ms behind
+        // the world, 0.5-0.7 m behind a sprinting player, and jerkily (the word's age differs by a frame or two from one to
+        // the next). Now the newest place is carried on by the speed sent with it for as long as it is old by now (the
+        // server's clock as NativeProps keeps it, at the frame's start) less 20 ms, at most a fifth of a second (a path
+        // gone quiet leaves them standing). Carried on for all of it, a sprint turned square went half a metre wide of the
+        // corner before the next word told of the turn; 20 ms short, a third of a metre at the most. A word younger than
+        // that is drawn back along its speed (held at the place sent, a walker on a quick path stood until the word was
+        // old enough and then jumped on, every word). Slowing down (0.6 m/s less than the word before, which no step of a
+        // steady walk is), they are carried on slowing at the rate seen, no further than they would stop, for as long as
+        // each word is slower than the last: carried on at full speed, a sprint's stop went 0.2 m past where it ended. Up
+        // and down by the fall of a jump, never below the ground they left nor, going down, below the place sent. A new
+        // word is a new place to carry on from: the step from where the old one had got to is faded out (60 ms).
+        bool afoot,carried;ulong sentTick;Vector3 sent,sentSpeed,offset,shown;float sentBrake,ground=float.NaN;
+        const float MostAhead=.2f,Behind=.02f,Fade=.06f,AirGravity=9.81f+30f/2;
+        internal void Afoot(bool on,Vector3 at,Vector3 speed,ulong tick)
+        {
+            if(!on){afoot=false;return;}
+            if(afoot&&tick==sentTick)return;
+            var was=afoot?Ahead(sent,sentSpeed,sentTick,sentBrake):(Vector3?)null;
+            float before=new Vector2(sentSpeed.x,sentSpeed.z).magnitude,pace=new Vector2(speed.x,speed.z).magnitude,rate=(pace-before)/Mathf.Max(1,tick-sentTick)*30;
+            // (Once slowing, slowing on at the rate seen while each word is slower than the last: a word late by a fifth of a
+            // second near the end of a stop carried a slowing dash on at its last speed and 0.2 m past where it stopped.)
+            sentBrake=afoot&&tick>sentTick&&before-pace>=.6f&&rate<-2?rate:afoot&&sentBrake<0&&pace<before?sentBrake:0;
+            sent=at;sentSpeed=speed;sentTick=tick;if(Mathf.Abs(speed.y)<1.2f)ground=at.y;
+            if(was is Vector3 w)offset+=w-Ahead(sent,sentSpeed,sentTick,sentBrake);
+            afoot=true;
+        }
+        Vector3 Ahead(Vector3 at,Vector3 speed,ulong tick,float brake)
+        {
+            float t=Mathf.Min(NativeProps.Age(tick)-Behind,MostAhead),up=Mathf.Max(t,0),y=at.y+speed.y*up-(Mathf.Abs(speed.y)>1.2f?AirGravity*up*up/2:0);
+            var flat=new Vector2(speed.x,speed.z);float pace=flat.magnitude,run=pace*t;
+            if(brake<0&&pace>.05f&&t>0)run=t<pace/-brake?pace*t+brake*t*t/2:pace*pace/(-2*brake);
+            var way=pace>.05f?flat/pace:Vector2.zero;
+            return new Vector3(at.x+way.x*run,Mathf.Max(y,float.IsNaN(ground)?at.y:Mathf.Min(at.y,ground)),at.z+way.y*run);
         }
     }
     [HarmonyPatch]

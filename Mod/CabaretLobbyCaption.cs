@@ -1,5 +1,6 @@
 using System;
 using TMPro;
+using UnityEngine;
 
 namespace StarlightCabaret
 {
@@ -10,6 +11,7 @@ namespace StarlightCabaret
         bool richText, autoSize, parseEscapes;
         float fontSize, minSize, maxSize;
         FontStyles titleStyle, labelStyle;
+        Color titleColor;
         TextWrappingModes wrapping;
         TextOverflowModes overflow;
         string originalTitle, originalText, displayName, appliedText;
@@ -47,6 +49,8 @@ namespace StarlightCabaret
             {
                 const FontStyles caseStyles = FontStyles.UpperCase | FontStyles.LowerCase | FontStyles.SmallCaps;
                 titleStyle = title.fontStyle;
+                titleColor = title.color;
+                title.color = new Color(.8f, .8f, .8f, titleColor.a);
                 labelStyle = label.fontStyle;
                 title.fontStyle = titleStyle & ~caseStyles;
                 label.fontStyle = labelStyle & ~caseStyles;
@@ -90,6 +94,7 @@ namespace StarlightCabaret
             if (title)
             {
                 title.fontStyle = titleStyle;
+                title.color = titleColor;
                 if (title.text == ExpressTitle) title.text = originalTitle;
             }
             if (!label) return;

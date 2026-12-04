@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.18.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.18.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -12,7 +12,7 @@ Native movement reacts locally without waiting for a network round trip, then re
 
 F5 host visits remain available in ordinary offline/player-hosted games, separate from the native Event Server. The native social server is not a full REPO campaign rewrite: enemies, ragdoll and generic object/friend grabbing are not supported there.
 
-While the Cabaret loads, a semibot drives the Noël Express along an endless stretch of track through the snowy woods. Once the level is ready, the train passes the signal box and rolls under the Winterglass depot canopy, greeted by a second semibot in the ticket window. Both use the animated character from the game’s own loading screen. The entrance is shown side-on. After the gift wagon clears the platform wall, the narrow edge of the gate descends to the rail. A snow-capped clock tower rises above the arched ticket hall. Gas lamps hang from the iron-and-glass platform canopy, and a decorated fir stands at the far end. The upper caption reads **новогодний экспресс**. The current server or lobby name appears beneath it when available.
+While the Cabaret loads, a semibot drives the snow-capped Noël Express along an endless stretch of track through the woods. A wreath hangs on the boiler and lights twinkle on the gift wagon. Once the level is ready, the train rolls into Winterglass, where a second semibot greets it from the ticket window. Both use the animated character from the game’s own loading screen. The skylights and platform lamps come on in sequence, the hall doors open and the fir lights up. At the stop, the clock strikes midnight and silver fireworks bloom above the trees as the depot gate closes. The upper caption reads **новогодний экспресс**. The current server or lobby name appears beneath it when available.
 
 In the lounge hearth and courtyard brazier, the flames curl upward above glowing fissures in the coals. Gusts carry the courtyard sparks downwind. The chambersticks and Lucía’s crown have a faint blue base and a warm, translucent flame.
 
@@ -593,6 +593,17 @@ The Event Server's status box is shown only while getting in.
 The Event Server of 2.17 is needed. On an older one the snowmen stand as models, as before, there
 is nothing to pack and no coins turn up.
 
+### 2.18.1 snow that breaks into pieces
+
+**Pieces.** A lump of snow bigger than a snowball breaks into real pieces now, more and more unequal
+the bigger it was: a lump of a quarter of a metre into two or three about a snowball's size, one as
+high as the knee into three or four, the biggest into four or five, the biggest of them still a lump.
+They fly out from where it broke along the blow and lie there; they are snow like any other, to take
+up, throw, roll and pack again. Together they keep about three quarters of its snow, the rest is the
+burst's powder; a snowball still only puffs. Snow lying on the pond's ice slows down on it instead of
+rolling across it like a ball. The estate's snowmen stand again from long-lain lumps when the pieces
+have used up the spare snow.
+
 ### 2.18.0 everybody in sight, things in the hand without the lag, throwing
 
 **Everybody in sight.** A guest who came into the room after one's own game had loaded was drawn as
@@ -604,6 +615,18 @@ in.
 **Everybody in their own colours.** Each player is seen by the others in the colours they chose in the
 game, part by part (before, one saw every guest in one's own colours). A player on an older version is
 seen in the game's first colour.
+
+**Others without the delay.** A player walking or running is drawn where the world has them by now,
+not where they were when the last word about them left the server: a running player was drawn about a
+tenth of a second and half a metre behind (more on a slow line), now about half that, as near as the
+game itself shows its players, with no swing past a stop or a sharp turn. What one's own game sends
+goes out at the end of the frame it was made in, not a frame later.
+
+**The tumble (Q) as in the game.** A player who throws themselves down is drawn as the game draws a
+tumbling player: its own tumble clips, the body rolling over on the floor (it used to roll a quarter
+of a metre under it), lying on its side and, after two seconds of lying still, turning up onto its foot
+the way its player looks. Tumbling into somebody at a run knocks them down, as in the game, with its
+thump, shake and spark; tumbling at a walk does not.
 
 **Not thrown out when the server falls silent.** Three seconds without a word from the Event Server
 (a stalled line, a busy connection) threw one out to the menu with «Native world state stopped
@@ -626,9 +649,12 @@ a sip, as before; held, the cup is thrown and splashes where it comes down, over
 snowball thrown hard bursts on the snow even skimming along it; tossed, it lies whole.
 
 **Snow breaks like the game's fragile things.** A lump of snow of any size, not just a snowball, thrown
-hard at a wall, at somebody or at the ground, or dropped onto stone, ice or a floor, breaks the way a vase
-does in the game: its bits hang a moment where it struck and fly apart, with the game's own crunch of ice
-and a puff of snow. The bigger the lump, the less it takes: a snowball must be thrown, a lump as big as one
+hard at a wall, at somebody or at the ground, or dropped onto stone, ice or a floor, breaks when a vase
+would in the game, but bursts as snow does: a cloud of fine powder, glinting here and there, billows out,
+drifts and settles; clods of packed snow fly out, bounce, slide, come to rest and crumble; a little snow
+lies where it burst for a few seconds, and on whoever it broke over; with the thump and crunch of snow.
+A snowball is a quick puff and a few crumbs, a big lump a heavy burst with big clods, and everybody sees
+the same burst. The bigger the lump, the less it takes: a snowball must be thrown, a lump as big as one
 can carry breaks thrown at a wall or dropped from the height of the hand. Snow underneath is softer: there
 only a hard throw or a drop from over one's head breaks it. Rolled, pushed, carried or set down, a lump
 never breaks. A big lump that knocks somebody over breaks over them. The estate's snowmen stand again of
@@ -643,6 +669,27 @@ the sparkling wine fizzes; the glasses are clear. In the hand it lies calm while
 an operator following one of its members was carried back to the hall with them (and into their next
 room). A follow now lets go when the server sends the followed player somewhere else, and the camera
 stays where it was; landing ends a follow too. The host's call to gather brings in the guests only.
+
+**The hall's sound system.** What is amplified in the hall (the DJ at the desk, the host on the
+stage, a quest room shown on the screen) comes from loudspeakers all round the room as in a cinema:
+the pair by the stage, more on the side posts and the back wall, each a few milliseconds later so the
+voice stays on the stage while the room sounds wide; the level is even over the whole hall. Out of
+doors it is heard over the whole estate as music from a building is heard: muffled, quieter and with
+more echo the further one goes, the slap of it off the buildings and a long dark tail. Not in the
+quest rooms. Nothing of it runs while nobody is amplified.
+
+**The station clock** is a turret sitting astride the station's ridge now, with its saddle, flashing
+and snow on the roof, instead of a block standing on the canopy that showed through it from below.
+
+**Quest levels.** The host sets the evening's level on the console between rooms: easy, normal or
+hard. Normal is the evening as it was; easy gives more time, shorter codes and tunes and forgives a
+slip; hard asks more of every room (longer codes, more rounds, tighter windows and limits, a fine for
+a mistake) and is worth more points. Boards and the mission line say the level. A room's team no
+longer gets stuck when one of them drops out or is sent home (the chest grows lighter with fewer
+hands; the wardrobe, the floor, the mirrors, the bridge and the counterweight count who is in the
+room); the telegraph's code is no longer readable from the buttons' side; the library's catalogue and
+the floor's path show only to whoever really stands on the gallery; the floor cannot be walked round
+along its walls; no snow falls in the wing's northern rooms.
 
 **A night under the moon.** The moon is the light out of doors: a cool silver-white light from where
 it hangs in the north, with long, sharp shadows of the firs, lamp posts, fences and houses across the
