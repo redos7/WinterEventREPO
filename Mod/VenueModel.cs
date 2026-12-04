@@ -68,6 +68,9 @@ namespace StarlightCabaret
         readonly StaticGltf model;
         JObject doc => model.Document;
         readonly Material[] materials;
+        // Every paint of the estate, also one that none of its parts wears any more (the creek wears a frosted copy of
+        // the pond's ice): the grounds paint with these (Grounds.Bind).
+        internal IReadOnlyList<Material> Paints => materials;
         readonly Mesh[] meshes;
         Material fireSurface, wickSurface;
         readonly Material[][] palettes;
