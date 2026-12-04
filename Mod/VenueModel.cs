@@ -68,6 +68,9 @@ namespace StarlightCabaret
         readonly StaticGltf model;
         JObject doc => model.Document;
         readonly Material[] materials;
+        // Every paint of the estate, also one that none of its parts wears any more (the creek wears a frosted copy of
+        // the pond's ice): the grounds paint with these (Grounds.Bind).
+        internal IReadOnlyList<Material> Paints => materials;
         readonly Mesh[] meshes;
         Material fireSurface, wickSurface;
         readonly Material[][] palettes;
@@ -159,6 +162,8 @@ namespace StarlightCabaret
                 }
                 using(var high=typeof(VenueModel).Assembly.GetManifestResourceStream("SkyArt."+name+".png"))
                 if(high!=null){using(var data=new MemoryStream()){high.CopyTo(data);var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name="High detail "+name,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4,ignoreMipmapLimit=true};owned.Add(tex);if(!ImageConversion.LoadImage(tex,data.ToArray(),false))throw new InvalidDataException("Invalid sky texture");if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);}}
+                // The painted sky is turned down with the night (NightLevels); the moon and the stars are drawn over it.
+                if(name=="Midwinter sky")albedo=new Color(albedo.r*NightLevels.Sky,albedo.g*NightLevels.Sky,albedo.b*NightLevels.Sky,albedo.a);
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", albedo);
                 if (mat.HasProperty("_Color")) mat.SetColor("_Color", albedo);
                 if ((string)m["alphaMode"]=="BLEND")
@@ -174,16 +179,35 @@ namespace StarlightCabaret
                 }
                 if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", (float)p["metallicFactor"]);
                 float smoothness=1f-(float)p["roughnessFactor"];
-                if(name=="Ice blue"||name.IndexOf("ice",StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("water",StringComparison.OrdinalIgnoreCase)>=0)smoothness=Mathf.Max(smoothness,.93f);
-                else if(name=="TileA"||name=="TileB"||name=="TileC")smoothness=Mathf.Max(smoothness,.42f);
+                // Ice that is meant as ice shines: the pond's swept middle and the arcade's crystals (the creek's ice is
+                // given a frost-dulled copy in BuildRoom: only the pond is ice underfoot).
+                if(name=="Deep glacial ice"||name=="Ice edge")smoothness=Mathf.Max(smoothness,.93f);
+                // "Ice blue" is ice by name only. It is the colour of the plain, the drifts and the embankment, of the
+                // icehouse's floor and walls and a plinth in the courtyard: snow, packed snow and stone. Glazed (.93, as it
+                // was for anything with "ice" in its name) it made the fields shine like a rink. Where it is meant as ice
+                // (the icehouse's crystals, the optical bench's mirrors) BuildRoom gives it a glazed copy.
+                else if(name=="Ice blue")smoothness=.07f;
+                // Hearthstone, the courtyard's paving, the station's floors: honed stone. Polished (.42), with the night
+                // sky in the reflection probe, the hall's floor read as wet.
+                else if(name=="TileA"||name=="TileB"||name=="TileC")smoothness=Mathf.Max(smoothness,.28f);
                 // Snow is matte. The estate exported every snow surface at roughness 0.7, which the built-in shader turns
                 // into a wet sheen under the moon: from the yard the fields read as glazed ice. Real snow scatters.
-                else if(name.IndexOf("snow",StringComparison.OrdinalIgnoreCase)>=0||name=="Frost ridge"||name=="Frost tips"||name=="Frosted ballast")smoothness=.04f;
+                else if(name.IndexOf("snow",StringComparison.OrdinalIgnoreCase)>=0||name=="Frost ridge"||name=="Frost tips"||name=="Frosted ballast"||name=="Vein of ice")smoothness=.04f;
+                // The cedars and birches of the groves came from their generator at roughness 0.48: bark and snowy
+                // boughs with the sheen of lacquer.
+                else if(name=="Tripo painted cedar"||name=="Tripo painted birch")smoothness=.16f;
                 if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",smoothness);
                 if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",smoothness);
                 if (mat.HasProperty("_EmissionColor"))
                 {
                     float intensity = (float?)m["extensions"]?["KHR_materials_emissive_strength"]?["emissiveStrength"] ?? 0;
+                    // The plain, the drifts and the embankment are snow, and snow out of the moon is still lit by the whole
+                    // sky. Glazed, they had it from the reflection probe; matte, at the .012 the estate gave this paint as
+                    // ice, the side of a bank away from the moon went black. A little more than the other snow's (Fresh
+                    // snow .06), as this snow is darker.
+                    if(name=="Ice blue")intensity=Mathf.Max(intensity,.08f);
+                    // What only keeps a surface from going black is turned down with the night (NightLevels).
+                    if(intensity<=NightLevels.GlowUpTo&&!unlitSurface&&!bulbSurface)intensity*=NightLevels.Glow;
                     mat.EnableKeyword("_EMISSION");
                     mat.SetColor("_EmissionColor", unlitSurface?Color.white:linear * intensity);
                 }
@@ -232,7 +256,7 @@ namespace StarlightCabaret
             WalkBounds=Rect.MinMaxRect((float)bounds[0],(float)bounds[1],(float)bounds[2],(float)bounds[3]);
             // Supply a local night bounce for the cabaret meshes.
             var nightProbe=new SphericalHarmonicsL2();
-            nightProbe.AddAmbientLight(new Color(.045f,.038f,.065f));
+            nightProbe.AddAmbientLight(NightLevels.Bounce);
             var nightBounce=new MaterialPropertyBlock();
             nightBounce.CopySHCoefficientArraysFrom(new[]{nightProbe});
             var fill=Child("Moonlit room fill").AddComponent<Light>();
@@ -240,8 +264,30 @@ namespace StarlightCabaret
             fill.transform.localRotation=Quaternion.LookRotation(-VenueSky.MoonDirection);fill.shadows=LightShadows.Soft;fill.shadowStrength=.65f;
             var reflection=Child("Moon and sky reflections").AddComponent<ReflectionProbe>();
             reflection.transform.localPosition=new Vector3(0,15,-30);reflection.mode=ReflectionProbeMode.Realtime;reflection.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
-            reflection.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;reflection.resolution=256;reflection.size=new Vector3(350,100,350);reflection.intensity=.65f;reflection.boxProjection=false;reflection.nearClipPlane=.1f;reflection.farClipPlane=VenueSky.ViewDistance;
+            reflection.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;reflection.resolution=256;reflection.size=new Vector3(350,100,350);reflection.intensity=NightLevels.Reflections;reflection.boxProjection=false;reflection.nearClipPlane=.1f;reflection.farClipPlane=VenueSky.ViewDistance;
             var lightDefs=doc["extensions"]["KHR_lights_punctual"]["lights"];
+            // Ice blue where it is meant as ice (the icehouse's crystals and glacier ceiling, the optical bench's mirrors)
+            // keeps its glaze; the creek's ice is dulled by frost and snow (only the pond is ice one slides on), a little
+            // paler than the pond's, so that the creek still shows as a frozen stream under the snow.
+            Material Named(string wanted)=>materials.FirstOrDefault(x=>x&&x.name==wanted);
+            Material Copy(Material from,string called,float smooth)
+            {
+                if(!from)return null;var copy=new Material(from){name=called};owned.Add(copy);
+                if(copy.HasProperty("_Glossiness"))copy.SetFloat("_Glossiness",smooth);if(copy.HasProperty("_Smoothness"))copy.SetFloat("_Smoothness",smooth);
+                return copy;
+            }
+            Material iceBlue=Named("Ice blue"),glazed=Copy(iceBlue,"Ice blue glaze",.93f),creekIce=Named("Deep glacial ice"),frosted=Copy(creekIce,"Frosted creek ice",.12f);
+            if(frosted)
+            {
+                var dull=Color.Lerp(creekIce.color,iceBlue?iceBlue.color:creekIce.color,.55f);
+                if(frosted.HasProperty("_Color"))frosted.SetColor("_Color",dull);if(frosted.HasProperty("_BaseColor"))frosted.SetColor("_BaseColor",dull);
+            }
+            Material[] Paints(string node,Material[] palette)
+            {
+                if(glazed&&(node=="35 | Moonlight icehouse"||node.StartsWith("Prism mirror ",StringComparison.Ordinal)))return palette.Select(x=>x==iceBlue?glazed:x).ToArray();
+                if(frosted&&node=="Glasswater creek and moraine")return palette.Select(x=>x==creekIce?frosted:x).ToArray();
+                return palette;
+            }
             foreach(var n in doc["nodes"])
             {
                 string name=(string)n["name"];var go=Child(name);
@@ -254,7 +300,7 @@ namespace StarlightCabaret
                     {
                         go.AddComponent<MeshCollider>().sharedMesh=meshes[i];continue;
                     }
-                    var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterials=palettes[i];
+                    var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterials=Paints(name,palettes[i]);
                     renderer.lightProbeUsage=LightProbeUsage.CustomProvided;
                     renderer.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
                     renderer.SetPropertyBlock(nightBounce);
@@ -274,6 +320,10 @@ namespace StarlightCabaret
                     var d=lightDefs[(int)n["extensions"]["KHR_lights_punctual"]["light"]];
                     var lamp=go.AddComponent<Light>();lamp.type=LightType.Point;lamp.color=Rgb(d["color"]);lamp.range=(float)d["range"];
                     lamp.intensity=Mathf.Sqrt((float)d["intensity"])*.30f;lamp.shadows=LightShadows.None;
+                    // The blue lamps low over the fields and at the east casements stand for moonlight off the snow; the rest
+                    // are lamps, but for the two fires (NightLevels).
+                    if(name.StartsWith("Blue snow return ",StringComparison.Ordinal)||name.StartsWith("East casement",StringComparison.Ordinal))lamp.intensity*=NightLevels.Moonlight;
+                    else if(!name.EndsWith(" fire",StringComparison.Ordinal))lamp.intensity*=NightLevels.Lamps;
                     if(name.StartsWith("Moon shaft ",StringComparison.Ordinal))
                     {
                         var q=n["rotation"];

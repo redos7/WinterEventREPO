@@ -459,7 +459,7 @@ namespace StarlightCabaret
                 var colour = new Color(sum.x, sum.y, sum.z) / Mathf.Max(.001f, Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)));
                 // A little more colour than the bulbs' average: mixed, four tints go to cream.
                 float grey = (colour.r + colour.g + colour.b) / 3; colour = new Color(Mathf.Clamp01(grey + (colour.r - grey) * 1.6f), Mathf.Clamp01(grey + (colour.g - grey) * 1.6f), Mathf.Clamp01(grey + (colour.b - grey) * 1.6f));
-                pools[k].color = colour; pools[k].intensity = 1.9f * poolPower[k] * (.18f + .82f * level);
+                pools[k].color = colour; pools[k].intensity = 1.9f * NightLevels.Lamps * poolPower[k] * (.18f + .82f * level);
             }
             for (int i = 0; i < ring.Length; i++) if (ring[i]) ring[i].intensity = 1.45f * (.55f + .45f * Programme(t, .22f + .22f * i, i * 2.1f + 1));
             if (crown) crown.intensity = crownPower * starPulse;
