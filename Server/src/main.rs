@@ -179,6 +179,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut engine = Engine::new(map);
     let state = dir.join("worlds.json");
     engine.load(&state).map_err(|e| format!("state: {e}"))?;
+    // The stage screen's video files are made by a fetcher of their own (tools/screen); the world only talks to it
+    // through two small files here. Without it the queue says the fetcher is missing; the world runs on.
+    if let Err(e) = engine.attach_screen(dir.join("screen")) {
+        eprintln!("screen_link_unavailable: {e}");
+    }
     let path = dir.join("bridge.sock");
     if let Ok(meta) = fs::symlink_metadata(&path) {
         if !meta.file_type().is_socket() || meta.uid() != unsafe { libc::geteuid() } {
