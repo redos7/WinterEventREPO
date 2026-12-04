@@ -8,7 +8,8 @@ namespace StarlightCabaret
     internal enum LoadingSprite
     {
         Foreground, Midground, Background, Engine, Wagon, Wheel, CarryingWheel, SideRod,
-        Steam, Track, DepotDoor, DepotInterior, Forest
+        Steam, Track, DepotDoor, DepotInterior, Forest,
+        ClockHand, HallDoor, SashLight, Glow, Firework
     }
 
     internal sealed class CabaretLoadingArt : MonoBehaviour

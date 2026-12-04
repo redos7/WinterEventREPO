@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace StarlightCabaret
 {
-    internal sealed class CabaretArrivalTrain : MonoBehaviour
+    internal sealed partial class CabaretArrivalTrain : MonoBehaviour
     {
         // Origins are at the rear of each drawing. The wheel contact line is 202px
         // below the top of the engine and wagon artwork.
@@ -102,6 +102,7 @@ namespace StarlightCabaret
                  new Vector2(WagonLeft + wagon.rect.width / 2, WheelContactY - wagon.rect.height / 2));
             Draw("Locomotive", consist, engine, engine.rect.size,
                  new Vector2(EngineLeft + engine.rect.width / 2, WheelContactY - engine.rect.height / 2));
+            BuildHolidayArt(art);
             // The driver peeks over the sill at y=106 in the 352 x 208 engine.
             driver = InWindow("Driver semibot", consist, new Vector2(EngineLeft + 69f, WheelContactY - 106f),
                               new Vector2(90, 72), 1.25f, out driverHead);
@@ -246,6 +247,8 @@ namespace StarlightCabaret
             signalBox.enabled = interior.enabled = arriving;
             gateTravel.gameObject.SetActive(arriving);
             PoseCharacters(t);
+            PoseTrainLights(cruiseSeconds + t);
+            if (arriving) PoseStation(t);
             depot.rectTransform.anchoredPosition = signalBox.rectTransform.anchoredPosition =
                 new Vector2(wall, 0f) + new Vector2(563f - 499f, 436f - 282f) * StationScale;
             approach.sizeDelta = new Vector2(wall - left, 360f);
