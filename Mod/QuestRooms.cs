@@ -29,7 +29,13 @@ namespace StarlightCabaret
             internal Transform[] Pivots=Array.Empty<Transform>();internal Renderer[][] Pipe=Array.Empty<Renderer[]>();internal GameObject[][] Arms=Array.Empty<GameObject[]>();internal Transform Inlet,Outlet;
             internal Vector3[] Local=Array.Empty<Vector3>();internal Vector3 Centre,BoardAt,BoardNormal;
             internal AudioSource[] Bells=Array.Empty<AudioSource>();internal Light[] Glow=Array.Empty<Light>();internal float[] Struck=Array.Empty<float>();internal int Beat=-1,Rung=-1;
+            // 2.18.3: the creaking floor's boards and the wardrobe's torn photograph; places that offer nothing to press
+            // now (searched, or the half already found) and what pressing one is called.
+            internal int Index;internal QuestFloor Floor;internal QuestPhoto Photo;internal bool[] Off=Array.Empty<bool>();internal string[] Names=Array.Empty<string>();
         }
+        /// For the checks: the creaking floor and the wardrobe's photograph as drawn here.
+        internal static QuestFloor FloorView=>Instance?.views.FirstOrDefault(v=>v.Floor!=null)?.Floor;
+        internal static QuestPhoto PhotoView=>Instance?.views.FirstOrDefault(v=>v.Photo!=null)?.Photo;
         // Signs are drawn, not typed: the game's font has no such glyphs, and a picture reads from across a room.
         static readonly string[] SignNames={"круг","треугольник","квадрат","крест","звезда","ромб","месяц","сердце"};
         static readonly Dictionary<string,string> Food=new Dictionary<string,string>{{"food_cheese","СЫР"},{"food_bread","ХЛЕБ"},{"food_pumpkin","ТЫКВА"},{"food_fish","РЫБА"},{"food_flour","МУКА"}};
@@ -53,6 +59,12 @@ namespace StarlightCabaret
         sealed class Stash{internal GameObject Root;internal Vector3 At;internal bool Modelled;internal int Kind;}
         readonly List<Stash> hidden=new List<Stash>();int huntRound=-1,huntFound=-1;bool huntRunning;
         internal static QuestRooms Instance;
+        /// A world point inside the quest wing (its region from the server's description; false before there is one).
+        internal static bool InWing(Vector3 world)
+        {
+            var b=NativeCabaretClient.QuestDefs?["bounds"] as JArray;if(b==null||b.Count!=4)return false;
+            return world.x>(float)b[0]&&world.x<(float)b[2]&&world.z>(float)b[1]&&world.z<(float)b[3];
+        }
         /// The local player's team is riding the night run right now.
         internal static bool NightRun{get;private set;}
         View[] views=Array.Empty<View>();JObject built;Transform holder;TMP_FontAsset font;Material tileSafe,tilePlain,beamMaterial,signMaterial,pipeDry,pipeWet;Sprite[] signs=Array.Empty<Sprite>();AudioClip[] bellClips=Array.Empty<AudioClip>();
@@ -155,13 +167,23 @@ namespace StarlightCabaret
             foreach(JObject room in (JArray)defs["rooms"])
             {
                 var puzzle=(JObject)room["puzzle"];var b=(JArray)room["board"];float yaw=(float)b[3]*Mathf.Deg2Rad;var normal=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
-                var view=new View{Id=(string)room["id"],Title=(string)room["title"],Type=(string)puzzle["type"],Def=room,Limit=(int)room["limit"]};
+                var view=new View{Id=(string)room["id"],Title=(string)room["title"],Type=(string)puzzle["type"],Def=room,Limit=(int)room["limit"],Index=list.Count};
                 view.BoardAt=new Vector3((float)b[0],(float)b[1],(float)b[2]);view.BoardNormal=normal;
                 view.Board=Text("Quest board • "+view.Id,view.BoardAt,normal,new Vector2(2.0f,1.05f),1.6f,new Color(.93f,.9f,.8f));
                 var centre=V(room["center"]);view.Centre=centre;
                 Label Mark(Vector3 at,float size=.5f)=>Text("Quest mark • "+view.Id,at,(new Vector3(centre.x,at.y,centre.z)-at).sqrMagnitude>.01f?(new Vector3(centre.x,at.y,centre.z)-at).normalized:Vector3.back,new Vector2(size*2.4f,size),size*6,Color.white);
                 switch(view.Type)
                 {
+                    case "wardrobe":
+                        if(puzzle["photo"] is JObject photo)
+                        {
+                            // The board's words go over the frame; the places the half may be hidden are searched as buttons are pressed.
+                            view.Photo=new QuestPhoto(holder,photo,room["props"] as JArray,owned);
+                            var spots=(JArray)photo["spots"];view.Points=spots.Select(s=>V(s["at"])).ToArray();view.Names=spots.Select(s=>(string)s["name"]).ToArray();view.Off=new bool[view.Points.Length];
+                            view.Marks=view.Points.Select(p=>Mark(p+Vector3.up*.35f,.3f)).ToArray();
+                            view.Board.Text.rectTransform.sizeDelta=new Vector2(2.2f,.62f);view.Board.Text.transform.position+=Vector3.up*.86f;
+                        }
+                        break;
                     case "sequence":view.Points=puzzle["buttons"].Select(V).ToArray();view.Marks=view.Points.Select((p,i)=>{var m=Mark(p+Vector3.up*.55f);Set(m,(i+1).ToString());return m;}).ToArray();break;
                     case "reach":view.Points=new[]{V(puzzle["button"])};Knob(view.Points[0],centre);break;
                     case "boiler":view.Points=puzzle["valves"].Select(V).ToArray();view.Marks=view.Points.Select(p=>Mark(p+Vector3.up*.75f)).ToArray();break;
@@ -221,15 +243,7 @@ namespace StarlightCabaret
                     }
                     case "sort":
                         view.Marks=puzzle["bins"].Select(z=>{var lo=V(z["min"]);var hi=V(z["max"]);return Mark(new Vector3((lo.x+hi.x)/2,1.75f,hi.z+.25f),.34f);}).ToArray();break;
-                    case "floor":
-                        int cols=(int)puzzle["cols"],rows=(int)puzzle["rows"];float tile=(float)puzzle["tile"];var origin=V(puzzle["origin"]);var tiles=new List<Renderer>();
-                        for(int r=0;r<rows;r++)for(int c=0;c<cols;c++)
-                        {
-                            var quad=GameObject.CreatePrimitive(PrimitiveType.Quad);Destroy(quad.GetComponent<Collider>());quad.name="Quest tile";quad.transform.SetParent(holder,true);
-                            quad.transform.position=origin+new Vector3((c+.5f)*tile,.012f,(r+.5f)*tile);quad.transform.rotation=Quaternion.Euler(90,0,0);quad.transform.localScale=Vector3.one*(tile-.08f);
-                            var renderer=quad.GetComponent<Renderer>();renderer.sharedMaterial=tilePlain;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;tiles.Add(renderer);
-                        }
-                        view.Tiles=tiles.ToArray();break;
+                    case "floor":view.Floor=new QuestFloor(holder,puzzle,owned);break;
                 }
                 list.Add(view);
             }
@@ -262,7 +276,19 @@ namespace StarlightCabaret
         {
             switch(view.Type)
             {
-                case "wardrobe":{int hold=(int?)state["hold"]??1;return "Костюмы: "+string.Join(", ",state["costumes"].Select(c=>ChristmasWardrobe.Options[Mathf.Clamp((int)c-1,0,ChristmasWardrobe.Options.Count-1)].Name))+"\nВсе вместе — эмоция № "+(int)state["face"]+(hold>1?", держите "+hold+" с":"");}
+                case "wardrobe":
+                {
+                    int hold=(int?)state["hold"]??1;
+                    // The torn photograph says what to wear and which face to make; the board only says what to do.
+                    if(state["photo"] is JObject photo)
+                    {
+                        if((bool)photo["placed"])return "Повторите фотографию\nНаденьте костюмы со снимка и сделайте то же лицо"+(hold>1?" — держите "+hold+" с":"");
+                        if((bool)photo["found"])return "Повторите фотографию\nВторая половина найдена — поднесите её к раме";
+                        int clue=photo["clue"]?.Type==JTokenType.Integer?(int)photo["clue"]:-1;
+                        return "Повторите фотографию\nСнимок порван: вторая половина где-то в комнате"+(clue>=0&&clue<view.Names.Length?"\n<size=80%>Подсказка: "+view.Names[clue].ToLowerInvariant()+"</size>":"");
+                    }
+                    return "Костюмы: "+string.Join(", ",state["costumes"].Select(c=>ChristmasWardrobe.Options[Mathf.Clamp((int)c-1,0,ChristmasWardrobe.Options.Count-1)].Name))+"\nВсе вместе — эмоция № "+(int)state["face"]+(hold>1?", держите "+hold+" с":"");
+                }
                 case "sequence":return "Шифр: <b>"+string.Join("  ",state["code"].Select(c=>((int)c+1).ToString()))+"</b>\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
                 case "scale":return "Нужно ровно <b>"+((float)state["target"]).ToString("0.0")+" кг</b>\nНа весах "+((float)state["current"]).ToString("0.0")+" кг";
                 case "deliver":return "На постаменте "+(int)state["placed"]+" из "+(int)state["total"];
@@ -298,7 +324,9 @@ namespace StarlightCabaret
         {
             switch(view.Type)
             {
-                case "wardrobe":return "Костюмы и эмоция — на доске";
+                case "wardrobe":
+                    if(state["photo"] is JObject torn)return (bool)torn["placed"]?"Костюмы и лицо — как на снимке":(bool)torn["found"]?"Поднесите половину снимка к раме":"Найдите вторую половину снимка";
+                    return "Костюмы и эмоция — на доске";
                 case "sequence":return "Введено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
                 case "scale":return "На весах "+((float)state["current"]).ToString("0.0")+" кг";
                 case "order":return "Положено "+(int)state["done"]+" из "+((JArray)state["recipe"]).Count;
@@ -330,6 +358,7 @@ namespace StarlightCabaret
                 Set(view.Board,"<b>"+view.Title+"</b>\n<size=70%>свободно</size>");
                 foreach(var m in view.Marks)if(view.Type!="sequence"&&view.Type!="toss"&&view.Type!="simon")Set(m,"");
                 if(view.Beam)view.Beam.positionCount=0;foreach(var t in view.Tiles)t.sharedMaterial=tilePlain;
+                view.Floor?.Idle();view.Photo?.Idle();
                 foreach(var r in view.Signs)Show(r,null,Hidden);foreach(var r in view.Row)Show(r,null,Hidden);foreach(var r in view.Backs)Show(r,null,Hidden);
                 // An idle pipe wall is a tidy grid of straight runs.
                 for(int i=0;i<view.Pivots.Length;i++){view.Pivots[i].localRotation=Quaternion.identity;view.Arms[i][1].SetActive(false);view.Arms[i][2].SetActive(true);Paint(view.Pipe[i],pipeDry);}
@@ -459,8 +488,21 @@ namespace StarlightCabaret
                 case "floor":
                     // The safe path is only shown to someone standing on the gallery (or running the evening).
                     var safe=(JArray)state["safe"];
-                    for(int i=0;i<view.Tiles.Length&&i<safe.Count;i++)view.Tiles[i].sharedMaterial=privileged&&(int)safe[i]==1?tileSafe:tilePlain;
+                    view.Floor?.Present(safe,privileged,(int?)run["mistakes"]??0,view.Index);
                     break;
+                case "wardrobe":
+                {
+                    if(view.Photo==null)break;
+                    // The picture is taken by those who will see it: the team in the room and the staff.
+                    view.Photo.Present(state,staff||inside);
+                    var torn=state["photo"] as JObject;bool found=torn!=null&&(bool)torn["found"];var searched=torn?["searched"] as JArray;int clue=torn?["clue"]?.Type==JTokenType.Integer?(int)torn["clue"]:-1;
+                    for(int i=0;i<view.Points.Length;i++)
+                    {
+                        bool empty=searched!=null&&i<searched.Count&&(int)searched[i]==1;view.Off[i]=found||empty;
+                        if(i<view.Marks.Length)Set(view.Marks[i],empty&&!found?"пусто":i==clue?"?":"",i==clue?Gold:new Color(.75f,.72f,.66f));
+                    }
+                    break;
+                }
             }
         }
         void Update()
@@ -547,6 +589,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             Vector3 body=pc.rb.position+Vector3.up*.9f;var look=Camera.main.transform;int best=-1;float bestScore=float.MaxValue;bool aimed=view.Type=="voyage";
             for(int i=0;i<view.Points.Length;i++)
             {
+                if(i<view.Off.Length&&view.Off[i])continue;
                 float distance=Vector3.Distance(body,view.Points[i]);if(distance>2.1f)continue;
                 // Prefer what is looked at; distance breaks ties (a wall of drawers is all "near").
                 float angle=Vector3.Angle(look.forward,view.Points[i]-look.position);
@@ -556,7 +599,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             }
             if(best<0)return;
             var key=CabaretPlugin.UseKey;
-            string what=view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
+            string what=view.Type=="wardrobe"&&best<view.Names.Length?view.Names[best]:view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
             PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+"]  "+what);
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked;
             if(accepting&&Input.GetKeyDown(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",best}});
