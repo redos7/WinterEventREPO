@@ -68,7 +68,7 @@ namespace StarlightCabaret
             bottom.Use(template,"Назад",Close);
             bottom.Add("Пред.",()=>DjDeck.Prev());bottom.Add("Далее",()=>DjDeck.Next());bottom.Add("Стоп",()=>DjDeck.Stop("Музыка остановлена"));bottom.Add("",()=>{DjDeck.AutoMix=!DjDeck.AutoMix;DjDeck.Changed();});
             Labels();
-            Wire();
+            Wire();built=Time.unscaledTime;
         }
         TextMeshProUGUI Text(string name,float x,float y,float width,float height,float size,Color colour,TextAlignmentOptions align,Transform parent=null)
         {
@@ -179,6 +179,8 @@ namespace StarlightCabaret
             var r=(RectTransform)go.transform;float k=Mathf.Min(width/Mathf.Max(1,r.rect.width),tall/Mathf.Max(1,r.rect.height));r.localScale=Vector3.one*k;
             CabaretPauseMenu.Pin(r,new Vector3(x+r.pivot.x*r.rect.width*k,y+(r.pivot.y-.5f)*r.rect.height*k,0));
             if(s.elementNameText){s.elementNameText.richText=false;s.elementNameText.text=name;}
+            // The stock labels are centred by their letters' shapes: two rows' words would then sit on two baselines.
+            foreach(var t in new[]{s.elementNameText,s.segmentText,s.segmentMaskText})if(t)t.verticalAlignment=VerticalAlignmentOptions.Middle;
             var knob=new Knob{S=s,Steps=steps,Get=get,Set=set,Shows=shows,Name=label??(()=>name)};knobs.Add(knob);
             if(LastLayout.Length==0)LastLayout="slider "+source.name+" "+r.rect.width.ToString("F0")+"x"+r.rect.height.ToString("F0")+" scale "+k.ToString("F2");
             return knob;
@@ -382,7 +384,7 @@ namespace StarlightCabaret
         }
 
         // ---- every frame
-        float listsAt,snapAt;
+        float listsAt,snapAt,built;bool labelsEven;
         void Update()
         {
             if(!popup)return;
@@ -390,6 +392,14 @@ namespace StarlightCabaret
             if(Current(MenuManager.instance)==page&&!Typing&&SemiFunc.InputDown(InputKey.Back)){Close();return;}
             var m=DjDeck.Mixer;
             foreach(var k in knobs)Drive(k);
+            // The stock labels size themselves to their words (a long name shrinks): once they have, all six take the
+            // smallest, so the two columns' rows share their baselines.
+            if(!labelsEven&&Time.unscaledTime-built>.3f)
+            {
+                labelsEven=true;var names=knobs.Where(k=>k.S&&k.S.elementNameText).Select(k=>k.S.elementNameText).ToArray();
+                foreach(var t in names)t.ForceMeshUpdate();float size=names.Length>0?names.Min(t=>t.fontSize):0;
+                foreach(var t in names){t.enableAutoSizing=false;t.fontSize=size;}
+            }
             var canvas=layer.GetComponentInParent<Canvas>();var eye=canvas&&canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;
             foreach(var v in decks)v.Seek.Frame(eye);
             // The mixer line's words change as it plays: their baseline is checked twice a second.
@@ -447,9 +457,10 @@ namespace StarlightCabaret
             Vector2 P(Vector3 world)=>RectTransformUtility.WorldToScreenPoint(eye,world)*px;
             float Line(TextMeshProUGUI t){var i=t.textInfo;return i==null||i.lineCount==0?float.NaN:P(t.rectTransform.TransformPoint(new Vector3(0,i.lineInfo[0].baseline,0))).y;}
             // The middle of the capitals: half way between the baseline and the tops of the letters drawn.
-            float Middle(TextMeshProUGUI t){var i=t.textInfo;if(i==null||i.characterCount==0)return float.NaN;float top=float.MinValue,base_=float.NaN;
-                for(int k=0;k<i.characterCount;k++){var c=i.characterInfo[k];if(!c.isVisible)continue;var w=P(t.rectTransform.TransformPoint(new Vector3(0,c.topLeft.y,0))).y;if(w>top)top=w;if(float.IsNaN(base_))base_=P(t.rectTransform.TransformPoint(new Vector3(0,c.baseLine,0))).y;}
-                return top==float.MinValue?float.NaN:(top+base_)/2;}
+            // (The letters' tops by their median: an accent, Ё, or a full stop does not move it.)
+            float Middle(TextMeshProUGUI t){var i=t.textInfo;if(i==null||i.characterCount==0)return float.NaN;var tops=new List<float>();float base_=float.NaN;
+                for(int k=0;k<i.characterCount;k++){var c=i.characterInfo[k];if(!c.isVisible)continue;tops.Add(P(t.rectTransform.TransformPoint(new Vector3(0,c.topLeft.y,0))).y);if(float.IsNaN(base_))base_=P(t.rectTransform.TransformPoint(new Vector3(0,c.baseLine,0))).y;}
+                if(tops.Count==0)return float.NaN;tops.Sort();return (tops[tops.Count/2]+base_)/2;}
             float Spread(IEnumerable<float> v){var a=v.Where(x=>!float.IsNaN(x)).ToArray();return a.Length<2?0:a.Max()-a.Min();}
             var worst=new Dictionary<string,(float value,string line)>();void Note(string what,float value,string line){if(!worst.TryGetValue(what,out var w)||value>w.value)worst[what]=(value,line);}
             var columns=new Dictionary<string,List<float>>();int lines=0;
