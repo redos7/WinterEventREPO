@@ -1066,6 +1066,9 @@ fn photo_up(g: &mut Game, actor: i32) -> usize {
     let (dx, dz, dy) = (from[0] - me[0], from[2] - me[2], from[1] - me[1] - 0.65);
     g.drive(actor, Input { yaw: dx.atan2(dz).to_degrees(), pitch: (-dy).atan2((dx * dx + dz * dz).sqrt()).to_degrees(), ..Default::default() });
     g.r.action(actor, Action::PropGrab { prop, point: None }).unwrap_or_else(|e| panic!("take the half at {from:?} from {me:?}: {e}"));
+    // Lifted and turned toward the frame the way a 2 kg carrier turns with a load (the stock grabber on PhysX).
+    let at = g.at(actor);
+    g.swing(actor, prop, frame, 1.2, at[1] + 0.25, |g2, hand| Input { pull: Some([hand[0], at[1] + 0.6, hand[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
     // Carried before one at chest height to the frame, which takes it.
     let ahead = move |at: [f32; 3]| {
         let (dx, dz) = (frame[0] - at[0], frame[2] - at[2]);
@@ -1079,7 +1082,7 @@ fn photo_up(g: &mut Game, actor: i32) -> usize {
             break;
         }
         g.walk_near(actor, frame[0] + nx / far * 0.8, frame[2] + nz / far * 0.8, 0.3, ahead);
-        for _ in 0..30 {
+        for _ in 0..th(30) {
             g.drive(actor, Input { pull: Some([frame[0], frame[1] - 0.3, frame[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
         }
     }
