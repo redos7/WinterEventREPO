@@ -153,9 +153,10 @@ namespace StarlightCabaret
             float mass = NativeProps.HeldMass;
             if (mass > 0)
             {
-                float pace = 14f * Mathf.Pow(.3f / Mathf.Max(mass, .3f), .75f) * (.25f + .75f * Mathf.Clamp01((float)Math.Round(strength, 3)));
+                float arm = 14f * Mathf.Pow(.3f / Mathf.Max(mass, .3f), .75f), pace = arm * (.25f + .75f * Mathf.Clamp01((float)Math.Round(strength, 3)));
                 var way = Quaternion.Euler(NativeCabaretClient.InputPitch, NativeCabaretClient.InputYaw, 0) * Vector3.forward;
-                NativeProps.Thrown(way * pace + Vector3.ClampMagnitude(NativeCabaretClient.OwnVelocity, 5f));
+                // (props.rs throw_velocity: the run on top no faster than the arm could send that thing at full strength.)
+                NativeProps.Thrown(way * pace + Vector3.ClampMagnitude(NativeCabaretClient.OwnVelocity, Mathf.Min(5f, arm)));
             }
             var grabber = PhysGrabber.instance; Vector3 from = grabber ? grabber.physGrabPointPullerPosition : Vector3.zero;
             if (grabber && grabber.grabbed)
