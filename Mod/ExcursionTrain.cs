@@ -289,8 +289,13 @@ namespace StarlightCabaret
                 if(!riding)
                 {
                     hint="Посадка в вагон…";
-                    if((owner!=0 && owner!=actor)||Mathf.Abs(Speed)>.12f||Time.unscaledTime>claimUntil||
-                       Mathf.Abs(offsetInCoach.z)>2.9f || Mathf.Abs(offsetInCoach.x)>2.8f){Release();return true;}
+                    // A berth the Event Server says is this player's is simply taken up. The night run seats its team and
+                    // moves off in the same tick, and the body is put into the berth a moment after the seat is seen here:
+                    // left to the claim's tests (standing train, body by the berth) such a seat was given up, the client
+                    // asked to get off again and again while the train ran, and a rider let off was not aboard for the lock.
+                    bool given=NativeCabaretClient.Active&&owner==actor;
+                    if((owner!=0 && owner!=actor)||(!given&&(Mathf.Abs(Speed)>.12f||Time.unscaledTime>claimUntil||
+                       Mathf.Abs(offsetInCoach.z)>2.9f || Mathf.Abs(offsetInCoach.x)>2.8f))){Release();return true;}
                     if(owner!=actor)return true;
                     footHeight=pc.col && pc.col.enabled?Mathf.Clamp(pc.rb.position.y-pc.col.bounds.min.y,0,1.1f):.10f;
                     rider=pc;riding=true;
