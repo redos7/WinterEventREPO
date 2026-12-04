@@ -174,11 +174,23 @@ namespace StarlightCabaret
                 }
                 if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", (float)p["metallicFactor"]);
                 float smoothness=1f-(float)p["roughnessFactor"];
-                if(name=="Ice blue"||name.IndexOf("ice",StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("water",StringComparison.OrdinalIgnoreCase)>=0)smoothness=Mathf.Max(smoothness,.93f);
-                else if(name=="TileA"||name=="TileB"||name=="TileC")smoothness=Mathf.Max(smoothness,.42f);
+                // Ice that is meant as ice shines: the pond's swept middle and the arcade's crystals (the creek's ice is
+                // given a frost-dulled copy in BuildRoom: only the pond is ice underfoot).
+                if(name=="Deep glacial ice"||name=="Ice edge")smoothness=Mathf.Max(smoothness,.93f);
+                // "Ice blue" is ice by name only. It is the colour of the plain, the drifts and the embankment, of the
+                // icehouse's floor and walls and a plinth in the courtyard: snow, packed snow and stone. Glazed (.93, as it
+                // was for anything with "ice" in its name) it made the fields shine like a rink. Where it is meant as ice
+                // (the icehouse's crystals, the optical bench's mirrors) BuildRoom gives it a glazed copy.
+                else if(name=="Ice blue")smoothness=.07f;
+                // Hearthstone, the courtyard's paving, the station's floors: honed stone. Polished (.42), with the night
+                // sky in the reflection probe, the hall's floor read as wet.
+                else if(name=="TileA"||name=="TileB"||name=="TileC")smoothness=Mathf.Max(smoothness,.28f);
                 // Snow is matte. The estate exported every snow surface at roughness 0.7, which the built-in shader turns
                 // into a wet sheen under the moon: from the yard the fields read as glazed ice. Real snow scatters.
-                else if(name.IndexOf("snow",StringComparison.OrdinalIgnoreCase)>=0||name=="Frost ridge"||name=="Frost tips"||name=="Frosted ballast")smoothness=.04f;
+                else if(name.IndexOf("snow",StringComparison.OrdinalIgnoreCase)>=0||name=="Frost ridge"||name=="Frost tips"||name=="Frosted ballast"||name=="Vein of ice")smoothness=.04f;
+                // The cedars and birches of the groves came from their generator at roughness 0.48: bark and snowy
+                // boughs with the sheen of lacquer.
+                else if(name=="Tripo painted cedar"||name=="Tripo painted birch")smoothness=.16f;
                 if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",smoothness);
                 if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",smoothness);
                 if (mat.HasProperty("_EmissionColor"))
@@ -242,6 +254,28 @@ namespace StarlightCabaret
             reflection.transform.localPosition=new Vector3(0,15,-30);reflection.mode=ReflectionProbeMode.Realtime;reflection.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
             reflection.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;reflection.resolution=256;reflection.size=new Vector3(350,100,350);reflection.intensity=.65f;reflection.boxProjection=false;reflection.nearClipPlane=.1f;reflection.farClipPlane=VenueSky.ViewDistance;
             var lightDefs=doc["extensions"]["KHR_lights_punctual"]["lights"];
+            // Ice blue where it is meant as ice (the icehouse's crystals and glacier ceiling, the optical bench's mirrors)
+            // keeps its glaze; the creek's ice is dulled by frost and snow (only the pond is ice one slides on), a little
+            // paler than the pond's, so that the creek still shows as a frozen stream under the snow.
+            Material Named(string wanted)=>materials.FirstOrDefault(x=>x&&x.name==wanted);
+            Material Copy(Material from,string called,float smooth)
+            {
+                if(!from)return null;var copy=new Material(from){name=called};owned.Add(copy);
+                if(copy.HasProperty("_Glossiness"))copy.SetFloat("_Glossiness",smooth);if(copy.HasProperty("_Smoothness"))copy.SetFloat("_Smoothness",smooth);
+                return copy;
+            }
+            Material iceBlue=Named("Ice blue"),glazed=Copy(iceBlue,"Ice blue glaze",.93f),creekIce=Named("Deep glacial ice"),frosted=Copy(creekIce,"Frosted creek ice",.12f);
+            if(frosted)
+            {
+                var dull=Color.Lerp(creekIce.color,iceBlue?iceBlue.color:creekIce.color,.55f);
+                if(frosted.HasProperty("_Color"))frosted.SetColor("_Color",dull);if(frosted.HasProperty("_BaseColor"))frosted.SetColor("_BaseColor",dull);
+            }
+            Material[] Paints(string node,Material[] palette)
+            {
+                if(glazed&&(node=="35 | Moonlight icehouse"||node.StartsWith("Prism mirror ",StringComparison.Ordinal)))return palette.Select(x=>x==iceBlue?glazed:x).ToArray();
+                if(frosted&&node=="Glasswater creek and moraine")return palette.Select(x=>x==creekIce?frosted:x).ToArray();
+                return palette;
+            }
             foreach(var n in doc["nodes"])
             {
                 string name=(string)n["name"];var go=Child(name);
@@ -254,7 +288,7 @@ namespace StarlightCabaret
                     {
                         go.AddComponent<MeshCollider>().sharedMesh=meshes[i];continue;
                     }
-                    var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterials=palettes[i];
+                    var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterials=Paints(name,palettes[i]);
                     renderer.lightProbeUsage=LightProbeUsage.CustomProvided;
                     renderer.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
                     renderer.SetPropertyBlock(nightBounce);
