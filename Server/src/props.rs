@@ -305,11 +305,12 @@ impl Room {
             };
             clamp_length(puller - point, GRAB_FORCE_MAX) * (body.mass() * 1.5).max(1.) * 0.5
         });
-        let body = prop.body;
+        let (body, held) = (prop.body, grab.prop);
         self.players.get_mut(&actor).unwrap().grab = None;
         if let Some(impulse) = throw {
             self.physics.bodies[body].apply_impulse(impulse, true);
         }
+        self.snow_thrown(held);
         Ok(())
     }
     /// The use key let go after holding it: what is in the hand is thrown the way its holder looks.
@@ -338,8 +339,9 @@ impl Room {
             body.set_linvel(velocity, true);
             body.set_angvel(body.angvel() * 0.3, true);
         }
-        // (A cup thrown full splashes where it comes down: drinks.rs.)
+        // (A cup thrown full splashes where it comes down: drinks.rs; a lump of snow leaves the hand whole: snow.rs.)
         self.drink_thrown(prop, actor, velocity);
+        self.snow_thrown(prop);
         Ok(())
     }
     fn prop_distance(&mut self, actor: i32, distance: f32) -> Result<()> {
