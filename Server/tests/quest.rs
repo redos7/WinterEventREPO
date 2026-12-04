@@ -296,6 +296,14 @@ fn wardrobe_is_solved_by_costumes_and_a_shared_face() {
     }
     g.wait(60);
     assert_eq!(g.room("wardrobe")["team"], 1, "one member is not making the face");
+    // All four dressed and making the face while the photograph is still torn: it does not count yet.
+    g.r.action(4, Action::Expression { weights }).unwrap();
+    g.wait(60);
+    assert_eq!(g.room("wardrobe")["team"], 1, "nothing counts before the photograph is whole");
+    let _ = g.r.action(4, Action::Expression { weights: [0; 32] });
+    photo_up(&mut g, 1);
+    g.wait(30);
+    assert_eq!(g.room("wardrobe")["team"], 1, "the photograph whole, one member is not making the face");
     g.r.action(4, Action::Expression { weights }).unwrap();
     g.wait(40);
     let result = g.result("wardrobe").expect("solved");
@@ -428,6 +436,8 @@ fn creaking_floor_sends_a_wrong_step_back_and_lets_the_path_through() {
     g.wait(1);
     assert!((g.at(1)[2] - home[2]).abs() < 0.3 && (g.at(1)[0] - home[0]).abs() < 0.3, "not sent back: {:?}", g.at(1));
     assert_eq!(g.room("floor")["mistakes"], 1);
+    // The panel stepped on is named for the boards to give way: [panel, falls so far, actor].
+    assert_eq!(g.room("floor")["state"]["fell"], serde_json::json!([bad, 1, 1]), "the wrong step's panel is published");
     // Follow the drawn path: within a row walk along safe tiles, then step forward.
     let mut col = (0..cols).find(|c| safe[*c]).unwrap();
     let (x, z) = centre(col, 0);
@@ -638,6 +648,7 @@ fn twelve_solved_rooms_strike_midnight_by_themselves() {
     for round in 0..12 {
         assert_eq!(g.snap()["quest"]["struck"], 0, "struck early at {round}");
         start(&mut g, 1, "wardrobe");
+        photo_up(&mut g, 1);
         let state = g.room("wardrobe")["state"].clone();
         g.r.action(1, Action::Costume { preset: state["costumes"][0].as_u64().unwrap() as u8 }).ok();
         let mut weights = [0u8; 32];
@@ -760,6 +771,7 @@ enum Ending {
 fn end_wardrobe(g: &mut Game, ending: Ending, watcher: i32) -> Spot {
     match ending {
         Ending::Solved => {
+            photo_up(g, 1);
             let state = g.room("wardrobe")["state"].clone();
             let mut weights = [0u8; 32];
             weights[state["face"].as_u64().unwrap() as usize] = 100;
@@ -770,8 +782,8 @@ fn end_wardrobe(g: &mut Game, ending: Ending, watcher: i32) -> Spot {
             }
         }
         Ending::Skipped => g.host(QuestCommand::Skip { room: "wardrobe".into() }).unwrap(),
-        // Some three seconds short of the wardrobe's five minutes.
-        Ending::Timeout => g.wait(30 * 296),
+        // Some three seconds short of the wardrobe's six minutes.
+        Ending::Timeout => g.wait(30 * 356),
         Ending::Reset => g.host(QuestCommand::Reset).unwrap(),
     }
     // A command ends the room between two ticks, a solve or the clock inside one: either way this is the
@@ -1015,7 +1027,68 @@ fn state_of(g: &Game, room: &str) -> Value {
     g.room(room)["state"].clone()
 }
 
+/// The wardrobe's torn photograph put up (2.18.3): `actor` searches the room's places in turn until the hidden half
+/// turns up, takes it and carries it to the frame, where it goes up. Returns how many places were searched.
+fn photo_up(g: &mut Game, actor: i32) -> usize {
+    let def = g.def("wardrobe");
+    let photo = def["puzzle"]["photo"].clone();
+    let centre = p3(&def["center"]);
+    let prop = *usizes(&def["props"]).last().unwrap();
+    let found = |g: &Game| state_of(g, "wardrobe")["photo"]["found"] == true;
+    if state_of(g, "wardrobe")["photo"]["placed"] == true {
+        return 0;
+    }
+    let mut searched = 0;
+    for (i, spot) in photo["spots"].as_array().unwrap().iter().enumerate() {
+        if found(g) {
+            break;
+        }
+        // From the room's side of the place, within reach of it.
+        let at = p3(&spot["at"]);
+        let (dx, dz) = (centre[0] - at[0], centre[2] - at[2]);
+        let far = (dx * dx + dz * dz).sqrt().max(0.01);
+        assert!(g.walk_near(actor, at[0] + dx / far * 0.9, at[2] + dz / far * 0.9, 0.3, |_| None), "could not get to {}", spot["name"]);
+        g.press(actor, i).unwrap_or_else(|e| panic!("{}: {e}", spot["name"]));
+        searched += 1;
+        g.wait(2);
+    }
+    assert!(found(g), "the half was found in none of the places: {}", state_of(g, "wardrobe"));
+    // (A half found on top of something falls down first.)
+    g.wait(45);
+    let frame = p3(&photo["frame"]);
+    let from = g.prop(prop);
+    // Up to it from the room's side, stopping short of it (walked into, it is knocked away like anything light).
+    let (dx, dz) = (centre[0] - from[0], centre[2] - from[2]);
+    let far = (dx * dx + dz * dz).sqrt().max(0.01);
+    assert!(g.walk_near(actor, from[0] + dx / far * 1.3, from[2] + dz / far * 1.3, 0.3, |_| None), "could not get to the half at {from:?}");
+    let from = g.prop(prop);
+    let me = g.at(actor);
+    let (dx, dz, dy) = (from[0] - me[0], from[2] - me[2], from[1] - me[1] - 0.65);
+    g.drive(actor, Input { yaw: dx.atan2(dz).to_degrees(), pitch: (-dy).atan2((dx * dx + dz * dz).sqrt()).to_degrees(), ..Default::default() });
+    g.r.action(actor, Action::PropGrab { prop, point: None }).unwrap_or_else(|e| panic!("take the half at {from:?} from {me:?}: {e}"));
+    // Carried before one at chest height to the frame, which takes it.
+    let ahead = move |at: [f32; 3]| {
+        let (dx, dz) = (frame[0] - at[0], frame[2] - at[2]);
+        let far = (dx * dx + dz * dz).sqrt().max(0.01);
+        Some([at[0] + dx / far * 1.2, at[1] + 0.6, at[2] + dz / far * 1.2])
+    };
+    let (nx, nz) = (centre[0] - frame[0], centre[2] - frame[2]);
+    let far = (nx * nx + nz * nz).sqrt().max(0.01);
+    for _ in 0..3 {
+        if state_of(g, "wardrobe")["photo"]["placed"] == true {
+            break;
+        }
+        g.walk_near(actor, frame[0] + nx / far * 0.8, frame[2] + nz / far * 0.8, 0.3, ahead);
+        for _ in 0..30 {
+            g.drive(actor, Input { pull: Some([frame[0], frame[1] - 0.3, frame[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+        }
+    }
+    assert_eq!(state_of(g, "wardrobe")["photo"]["placed"], true, "the half did not go up in the frame: {} at {:?}", state_of(g, "wardrobe"), g.prop(prop));
+    assert!(g.player(actor)["grab"].is_null(), "up in the frame, it is out of the hand");
+    searched
+}
 fn play_wardrobe(g: &mut Game, members: &[i32]) {
+    photo_up(g, members[0]);
     let state = state_of(g, "wardrobe");
     let mut weights = [0u8; 32];
     weights[state["face"].as_u64().unwrap() as usize] = 100;
@@ -1515,7 +1588,7 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
     let len = |key: &'static str| move |r: &Value| json!(r["state"][key].as_array().unwrap().len());
     // Time: half as long again, as authored, three quarters; the night run keeps the train's lap.
     assert_eq!(each("telegraph", &|r| r["limit"].clone()), [json!(450), json!(300), json!(225)]);
-    assert_eq!(each("wardrobe", &|r| r["limit"].clone()), [json!(450), json!(300), json!(225)]);
+    assert_eq!(each("wardrobe", &|r| r["limit"].clone()), [json!(540), json!(360), json!(270)]);
     assert_eq!(each("voyage", &|r| r["limit"].clone()), [json!(240), json!(240), json!(240)]);
     // Lengths of codes, recipes, orders, runs and tunes.
     assert_eq!(each("telegraph", &len("code")), [json!(4), json!(6), json!(9)], "telegraph code");
@@ -1528,7 +1601,7 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
     assert_eq!(each("belfry", &|r| json!([r["state"]["rounds"], r["state"]["first"]])), [json!([3, 2]), json!([4, 3]), json!([5, 3])], "bell rounds and first tune");
     // Tolerances and holds.
     assert_eq!(each("boiler", &|r| json!([r["state"]["band"], r["state"]["hold"]])), [json!([[30., 70.], 10]), json!([[35., 65.], 15]), json!([[40., 60.], 20])], "boiler band and hold");
-    assert_eq!(each("wardrobe", &|r| r["state"]["hold"].clone()), [json!(1), json!(1), json!(3)], "wardrobe hold");
+    assert_eq!(each("wardrobe", &|r| r["state"]["hold"].clone()), [json!(1), json!(1), json!(4)], "wardrobe hold");
     assert_eq!(each("plates", &|r| r["state"]["rounds"].clone()), [json!(1), json!(1), json!(2)], "counterweight loads");
     assert_eq!(each("mail", &|r| r["state"]["strict"].clone()), [json!(false), json!(false), json!(true)], "a wrong bin counts on hard");
     assert_eq!(each("library", &|r| r["state"]["strict"].clone()), [json!(false), json!(false), json!(true)]);
@@ -3181,5 +3254,72 @@ fn rooms_play_on_with_a_member_gone() {
         assert_eq!(usizes(&state_of(&g, "plates")["need"]).iter().sum::<usize>(), 1, "the load is for the two left ({how})");
         play_plates(&mut g, 2);
         assert_eq!(ended(&mut g, "plates", how)["outcome"], "solved", "the plates, a member {how}");
+    }
+}
+
+/// The wardrobe's photograph (2.18.3): the drawn costumes stand in it in a drawn order, split between its halves;
+/// one half hangs, the other is hidden in one of the room's places. An empty place searched is told as searched; the
+/// right one brings the half out where it lay, as a thing to be taken; brought to the frame it goes up and is out of
+/// the hand. Where it was hidden is never told (but on easy, where the board says it).
+#[test]
+fn the_wardrobe_photograph_is_torn_found_and_put_up() {
+    let mut g = Game::new(3);
+    g.host(QuestCommand::Deal { size: 3 }).unwrap();
+    start(&mut g, 1, "wardrobe");
+    let state = state_of(&g, "wardrobe");
+    let photo = state["photo"].clone();
+    let mut order: Vec<u64> = photo["order"].as_array().unwrap().iter().map(|c| c.as_u64().unwrap()).collect();
+    order.sort();
+    assert_eq!(json!(order), state["costumes"], "the picture shows the drawn costumes: {photo}");
+    let left = photo["left"].as_u64().unwrap();
+    assert!((1..=2).contains(&left) && photo["hidden"].as_u64().unwrap() <= 1, "somebody stands on each half: {photo}");
+    assert!(photo["found"] == false && photo["placed"] == false && photo["clue"].is_null() && photo.get("spot").is_none(), "where it is hidden is not told: {photo}");
+    let def = g.def("wardrobe");
+    let spots = def["puzzle"]["photo"]["spots"].as_array().unwrap().clone();
+    let prop = *usizes(&def["props"]).last().unwrap();
+    let home = g.prop(prop);
+    assert!(home[1] < 0., "the half is out of sight under the floor: {home:?}");
+    // Out of reach of a place, nothing is searched.
+    assert_eq!(g.press(1, 10).unwrap_err(), "out_of_reach");
+    let index = photo_up(&mut g, 1) - 1;
+    let photo = state_of(&g, "wardrobe")["photo"].clone();
+    let searched: Vec<u64> = photo["searched"].as_array().unwrap().iter().map(|s| s.as_u64().unwrap()).collect();
+    assert!(searched[..index].iter().all(|s| *s == 1) && searched[index..].iter().all(|s| *s == 0), "the places searched before it are told empty: {photo}");
+    assert!(photo["found"] == true && photo["placed"] == true, "{photo}");
+    g.wait(5);
+    let at = g.prop(prop);
+    assert!((at[0] - home[0]).abs() < 0.01 && (at[2] - home[2]).abs() < 0.01 && at[1] < 0., "up in the frame, the card is out of the room again: {at:?}");
+    // Searching again does nothing; the whole team sees the same photograph (it is the room's).
+    let i = (index + 1) % spots.len();
+    let _ = g.press(1, i);
+    assert_eq!(state_of(&g, "wardrobe")["photo"], photo);
+    g.r.join(7, "late".into()).unwrap();
+    g.wait(2);
+    assert_eq!(g.room("wardrobe")["state"]["photo"], photo, "one come in late is told the same");
+    // The level rule and the result are as before: dressed and making the face, the room is solved.
+    play_wardrobe(&mut g, &[1, 2, 3]);
+    assert_eq!(solved(&mut g, "wardrobe", Difficulty::Normal)["outcome"], "solved");
+}
+
+/// Where the half is hidden follows the level: easy in a place one thinks of first (and the board says which),
+/// hard behind or on top of something, normal anywhere but there.
+#[test]
+fn the_wardrobe_photograph_hides_where_the_level_says() {
+    let raw: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+    let levels: Vec<u64> = raw["quest"]["rooms"].as_array().unwrap().iter().find(|r| r["id"] == "wardrobe").unwrap()["puzzle"]["photo"]["spots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["level"].as_u64().unwrap())
+        .collect();
+    for (level, allowed) in [(Difficulty::Easy, 0..=0u64), (Difficulty::Normal, 0..=1), (Difficulty::Hard, 2..=2)] {
+        for _ in 0..3 {
+            let mut g = at_level(1, level, "wardrobe");
+            let clue = state_of(&g, "wardrobe")["photo"]["clue"].clone();
+            let spot = photo_up(&mut g, 1) - 1;
+            assert!(allowed.contains(&levels[spot]), "{level:?} hid it at place {spot} (level {})", levels[spot]);
+            assert_eq!(clue, if level == Difficulty::Easy { json!(spot) } else { Value::Null }, "{level:?}: the clue");
+            assert!(state_of(&g, "wardrobe")["photo"]["clue"].is_null(), "found, the clue is not needed");
+        }
     }
 }
