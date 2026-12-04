@@ -2233,3 +2233,39 @@ fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
         assert!(flat(g.prop(i), home) < 0.05, "crate {i} was moved");
     }
 }
+
+/// Not a rule to keep, shown for the audit: the chest's weight is set for the team when the run starts
+/// (2.6 kg a member) and stays so. A member the host sends home, or one whose connection drops, takes a
+/// pair of hands away but not their share of the weight: the rest cannot lift it any more and the run
+/// can only run out or be skipped. Run with `--ignored`; it fails once the weight follows who is left.
+#[test]
+#[ignore = "audit: a team that loses a member mid-run can no longer lift the chest"]
+fn chest_audit_is_too_heavy_for_the_rest_once_a_member_is_gone() {
+    for gone in ["sent home", "dropped"] {
+        let mut g = Game::new(2);
+        g.host(QuestCommand::Deal { size: 2 }).unwrap();
+        start(&mut g, 1, "chest");
+        if gone == "sent home" {
+            g.host(QuestCommand::Home { actor: 2 }).unwrap();
+        } else {
+            g.r.leave(2).unwrap();
+        }
+        g.wait(10);
+        assert_eq!(g.room("chest")["team"], 1, "the room plays on with one member ({gone})");
+        let chest = usizes(&g.def("chest")["props"])[0];
+        let half = box_size(&g, chest).map(|x| x / 2.);
+        let (from, _) = pose(&g, chest);
+        assert!(g.walk(1, from[0], from[2] - 1.3));
+        g.stand(1, 1);
+        let grip = Grip::take(&mut g, 1, chest, [0., half[1], 0.]);
+        let mut highest = from[1];
+        for _ in 0..120 {
+            let (at, q) = pose(&g, chest);
+            highest = highest.max(at[1]);
+            let hand = on_prop(at, q, grip.local);
+            g.drive(1, Input { pull: Some([hand[0], hand[1] + 1.5, hand[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+        }
+        eprintln!("chest audit, the other member {gone}: the one left lifted it from {:.2} to {highest:.2} at most", from[1]);
+        assert!(highest < from[1] + 0.1, "the member left lifted the chest ({gone}): {highest:.2}");
+    }
+}
