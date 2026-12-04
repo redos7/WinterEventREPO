@@ -128,8 +128,30 @@ place('railway_map', 'wardrobe', [c[0] + 3.93, 1.75, c[2] - 3.0], -90, width=1.3
 place('notice_board', 'wardrobe', [c[0], 1.35, c[2] + 3.93], 180, width=2.4)
 for x in (-2.5, 2.5):
     lamp('wardrobe', [c[0] + x, 3.3, c[2]], 1.0)
-room('wardrobe', 'Гардеробная', c, [W, H, D], [c[0], 2.05, c[2] + 3.9, 180], row(c[0], c[2] - 2.5), 300, 150,
-     'Наденьте костюмы с доски (Esc → Skins), каждый свой, и вместе покажите эмоцию под ними.', dict(type='wardrobe'))
+# The costumes and the face are a group photograph on the notice board, torn in two (2.18.3): one half hangs in the
+# frame, the other is hidden in one of these places and is put up beside it (the prop is made at the end of the file).
+# Each place: where it is searched, where the half lies once found, what the prompt says, and how hard it is to
+# think of (0 the trunk and the coats, 1 anywhere else, 2 behind or on top of something).
+WARDROBE_SPOTS = [
+    # (Where the half is put down when found: the first of these that nobody stands on, every one clear of the furniture.)
+    ([c[0] + 3.25, 1.0, c[2] - 3.3], [[c[0] + 3.25, 1.16, c[2] - 3.3], [c[0] + 2.1, 0.06, c[2] - 3.3]], 'Открыть сундук', 0),
+    ([c[0] - 3.4, 1.3, c[2] - 3.4], [[c[0] - 2.65, 0.06, c[2] - 3.45], [c[0] - 3.4, 0.06, c[2] - 2.6]], 'Обыскать пальто на вешалке', 0),
+    ([c[0] - 2.9, 0.4, c[2] - 1.3], [[c[0] - 2.25, 0.06, c[2] - 1.3], [c[0] - 3.3, 0.06, c[2] - 2.25]], 'Заглянуть под кресло', 0),
+    ([c[0] - 2.7, 1.2, c[2] + 3.1], [[c[0] - 2.7, 0.06, c[2] + 2.6], [c[0] - 1.6, 0.06, c[2] + 2.3]], 'Открыть левый шкаф', 1),
+    ([c[0] + 2.7, 1.2, c[2] + 3.1], [[c[0] + 2.7, 0.06, c[2] + 2.6], [c[0] + 1.6, 0.06, c[2] + 2.3]], 'Открыть правый шкаф', 1),
+    ([c[0] + 3.35, 1.0, c[2] + 0.4], [[c[0] + 2.9, 0.06, c[2] + 0.4], [c[0] + 2.9, 0.06, c[2] + 1.4]], 'Открыть дверцу часов', 1),
+    ([c[0] - 3.15, 0.7, c[2] - 0.1], [[c[0] - 2.65, 0.06, c[2] - 0.1], [c[0] - 2.6, 0.06, c[2] + 0.8]], 'Выдвинуть ящик столика', 1),
+    ([c[0] + 2.2, 0.1, c[2] - 1.6], [[c[0] + 2.0, 0.08, c[2] - 1.4], [c[0] + 1.0, 0.08, c[2] - 1.4]], 'Приподнять край ковра', 1),
+    ([c[0] - 3.8, 2.2, c[2] - 2.25], [[c[0] - 3.55, 0.06, c[2] - 2.3], [c[0] - 2.7, 0.06, c[2] - 2.4]], 'Заглянуть за картину', 2),
+    ([c[0] - 3.3, 1.0, c[2] + 1.3], [[c[0] - 2.9, 0.06, c[2] + 1.3], [c[0] - 2.8, 0.06, c[2] + 2.1]], 'Заглянуть за зеркало', 2),
+    # (Over the front edge of the wardrobe's top, or of the clock's: found there, it tips off and falls to the floor.)
+    ([c[0] + 2.7, 2.5, c[2] + 3.5], [[c[0] + 2.7, 2.58, c[2] + 3.05], [c[0] + 2.7, 0.06, c[2] + 2.55]], 'Пошарить на шкафу', 2),
+    ([c[0] + 3.6, 2.3, c[2] + 0.4], [[c[0] + 3.3, 2.4, c[2] + 0.4], [c[0] + 2.9, 0.06, c[2] + 0.4]], 'Пошарить на часах', 2),
+]
+room('wardrobe', 'Гардеробная', c, [W, H, D], [c[0], 2.05, c[2] + 3.9, 180], row(c[0], c[2] - 2.5), 360, 180,
+     'Снимок на доске порван: найдите в комнате вторую половину и поднесите к раме. Потом наденьте костюмы со снимка (Esc → Skins), каждый свой, и сделайте такое же лицо.',
+     dict(type='wardrobe', photo=dict(frame=[c[0], 1.95, c[2] + 3.9], yaw=180,
+                                      spots=[dict(at=a, reveal=r, name=n, level=l) for a, r, n, l in WARDROBE_SPOTS])))
 
 # 2. Telegraph ------------------------------------------------------------
 c = [180, 0, -25]; W, H, D = 10, 4, 8
@@ -313,7 +335,8 @@ solid('gallery', [c[0], 2.6, z0 + 1.1], [W, 0.2, 2.2], 'oak_beam', 'floor')
 solid('gallery_glass', [c[0], 2.7 + (H - 2.7) / 2, z0 + 2.25], [W, H - 2.7, 0.1], 'glass', 'floor')
 lamp('floor', [c[0], 4.1, c[2] - 1.0], 1.2); lamp('floor', [c[0], 4.1, c[2] + 4.5], 1.0); lamp('floor', [c[0], 2.2, z0 + 1.1], 0.5, fitting=False)
 place('notice_board', 'floor', [c[0], 2.85, z0 + 0.07], 0, width=2.3)
-# The tiles take the middle six metres; the walls and the far end are a drawing room.
+# The tiles (2.18.3: seven by twelve of 0.84 m, from just past the gallery's edge to the drawing room at the far end)
+# leave a metre along each wall; the candelabra stand there.
 for z in (4.2, 9.4):
     place('candelabra_stand', 'floor', [c[0] - 3.62, 0, z0 + z], 0, height=1.8, solid=True)
     place('candelabra_stand', 'floor', [c[0] + 3.62, 0, z0 + z], 0, height=1.8, solid=True)
@@ -327,9 +350,10 @@ place('side_table_vase', 'floor', [c[0] + 3.4, 0, z0 + 13.4], 0, height=0.95, so
 place('coat_rack', 'floor', [c[0] + 3.55, 0, z0 + 0.6], 0, height=1.9, solid=(0.6, 0.6))
 place('steamer_trunk_stack', 'floor', [c[0] - 3.3, 0, z0 + 0.8], 90, height=0.9, solid=True)
 room('floor', 'Скрипучий пол', c, [W, H, D], [c[0], 3.7, z0 + 0.1, 0],
-     [[c[0] - 1.0, 0.9, z0 + 1.1], [c[0] - 1.0, 3.6, z0 + 1.1], [c[0] + 1.0, 0.9, z0 + 1.1], [c[0] + 1.0, 3.6, z0 + 1.1]], 360, 180,
+     [[c[0] - 1.0, 0.9, z0 + 1.1], [c[0] - 1.0, 3.6, z0 + 1.1], [c[0] + 1.0, 0.9, z0 + 1.1], [c[0] + 1.0, 3.6, z0 + 1.1]], 420, 210,
      'Карту безопасных плит видно только с галереи. Те, кто наверху, ведут голосом; те, кто внизу, идут по одной плите.',
-     dict(type='floor', origin=[c[0] - 3.0, 0, z0 + 2.6], cols=5, rows=7, tile=1.2, goal=zone(c[0], z0 + 12.4, 7.6, 2.6, 0.0, 2.2)))
+     # (The first row begins 0.65 m past the gallery's edge: from its glass the deck hides the floor nearer than that.)
+     dict(type='floor', origin=[c[0] - 2.94, 0, z0 + 2.85], cols=7, rows=12, tile=0.84, goal=zone(c[0], z0 + 13.44, 7.6, 1.02, 0.0, 2.2)))
 
 # 10. Memory pantry ---------------------------------------------------------
 c = [180, 0, 17]; W, H, D = 8, 4, 8
@@ -617,6 +641,11 @@ room('belfry', 'Звонница', c, [W, H, D], [c[0], 2.05, c[2] - D / 2 + 0.1
 room('voyage', 'Ночной рейс', [0, 0, -30], [4, 4, 4], [-3.2, 2.3, -28.9, 0], [[0, 0.9, 0]] * 8, 240, 60,
      'Знаки висят над путями. Вводите их на замке посреди вагона в том порядке, в каком проезжаете, — до возвращения на перрон.',
      dict(type='voyage', signs=[0.13, 0.29, 0.45, 0.62, 0.8], symbols=6))
+
+# The wardrobe photograph's hidden half (2.18.3): a half-photograph mounted on board, held fast under the wardrobe's
+# floor until it is found. Made
+# last, so that every other room's props keep their numbers.
+next(r for r in rooms if r['id'] == 'wardrobe')['props'].append(prop('photo_half', dict(type='box', size=[0.6, 0.05, 0.8]), 0.8, [160, -0.2, -25], friction=0.9, restitution=0.02))
 
 data = ROOT / 'Server/data'
 # Where the host's hunt may hide something: places in the estate a guest can walk to. Each is a point
