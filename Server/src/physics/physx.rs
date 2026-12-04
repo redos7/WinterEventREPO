@@ -1125,7 +1125,16 @@ impl Collider {
     pub fn set_mass(&mut self, m: f32) {
         if sane(m.is_finite() && m > 0., "mass") {
             self.desc.mass = Some(m);
+            self.reshare();
             self.mass_dirty = true;
+        }
+    }
+    /// The collider's mass shared out again among its shapes as they share its volume (what the body is given at
+    /// the next step comes from these shares).
+    fn reshare(&mut self) {
+        let (mass, total, n) = (self.mass(), self.shapes.iter().map(|s| s.1).sum::<f32>(), self.shapes.len() as f32);
+        for s in &mut self.shapes {
+            s.1 = if total > 0. { mass * s.1 / total } else { mass / n };
         }
     }
     pub fn mass(&self) -> f32 {
@@ -1798,5 +1807,20 @@ mod wrapper {
         let y = w.bodies[b].translation().y;
         assert!((y - 0.3).abs() < 0.01, "rests on the floor: {y}");
         assert!((w.bodies[b].mass() - 2.).abs() < 1e-4);
+    }
+    #[test]
+    fn a_collider_given_a_new_mass_gives_it_to_its_body() {
+        // (A quest room weighs its chest by the team that has to lift it.)
+        let mut w = PhysicsWorld::new();
+        let (b, c) = w.insert(RigidBodyBuilder::dynamic().translation(Vector::new(0., 3., 0.)), ColliderBuilder::cuboid(0.3, 0.3, 0.3).mass(7.));
+        w.step();
+        assert!((w.bodies[b].mass() - 7.).abs() < 1e-4);
+        w.colliders[c].set_mass(2.6);
+        w.step();
+        assert!((w.bodies[b].mass() - 2.6).abs() < 1e-4, "{}", w.bodies[b].mass());
+        let (b, c) = w.insert(RigidBodyBuilder::dynamic(), ColliderBuilder::compound(vec![(Pose::IDENTITY, SharedShape::ball(0.2)), (Pose::from_translation(Vector::Y), SharedShape::ball(0.2))]).mass(4.));
+        w.colliders[c].set_mass(1.);
+        w.step();
+        assert!((w.bodies[b].mass() - 1.).abs() < 1e-4, "{}", w.bodies[b].mass());
     }
 }

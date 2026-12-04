@@ -9,6 +9,11 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 
 const HOST: i32 = 9;
+/// A span written in thirtieths of a second (the 2.18 world's ticks, which these tests were written in), in ticks.
+fn th(thirtieths: u32) -> u32 {
+    red_native_world::ticks(thirtieths as f64 / 30.) as u32
+}
+const HZ: i64 = red_native_world::TICK_HZ as i64;
 fn map() -> Map {
     Map::read(include_bytes!("../data/cabaret.json")).unwrap()
 }
@@ -136,7 +141,7 @@ impl Game {
         // Where exactly the carrier stands does not matter, and in the library a cabinet's corner is
         // three centimetres inside the spot: within a step of it will do.
         assert!(self.walk_near(actor, dest[0] - dx / far * 1.6, dest[2] - dz / far * 1.6, 0.3, ahead), "could not carry prop {index}");
-        for _ in 0..90 {
+        for _ in 0..th(90) {
             self.drive(actor, Input { pull: Some([dest[0], dest[1] + 0.45, dest[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
         }
         self.r.action(actor, Action::PropRelease).unwrap();
@@ -210,14 +215,14 @@ fn a_room_is_reached_only_by_teleport_and_holds_its_team() {
     assert_eq!(g.host(QuestCommand::Send { team: 1, place: "hall".into() }).unwrap_err(), "team_is_playing");
     // The room is a sealed box: ten seconds of walking at every wall gets nowhere.
     for (actor, dir) in [(1, [1., 0.]), (2, [-1., 0.]), (3, [0., 1.]), (4, [0., -1.])] {
-        for _ in 0..300 {
+        for _ in 0..th(300) {
             g.drive(actor, Input { direction: dir, sprint: true, ..Default::default() });
         }
         let at = g.at(actor);
         assert!((at[0] - c[0]).abs() < size[0] / 2. && (at[2] - c[2]).abs() < size[2] / 2., "actor {actor} left the room: {at:?}");
     }
     // And nobody walks from the estate to the wing: the estate still ends where it did.
-    for _ in 0..600 {
+    for _ in 0..th(600) {
         g.drive(5, Input { direction: [1., 0.], sprint: true, ..Default::default() });
     }
     assert!(g.at(5)[0] < 49.5, "an estate player crossed toward the wing: {:?}", g.at(5));
@@ -426,7 +431,7 @@ fn boiler_needs_every_valve_tended() {
     }
     assert_eq!(g.press(1, 2).unwrap_err(), "out_of_reach", "a valve across the room");
     let mut solved = false;
-    for _ in 0..30 * 60 {
+    for _ in 0..th(30 * 60) {
         let pressure: Vec<i64> = g.room("boiler")["state"]["pressure"].as_array().map(|p| p.iter().map(|x| x.as_i64().unwrap()).collect()).unwrap_or_default();
         for (i, p) in pressure.iter().enumerate() {
             if *p > 57 {
@@ -508,9 +513,9 @@ fn bridge_is_crossed_on_planks_laid_in_their_slots() {
     g.r.action(1, Action::PropGrab { prop: plank, point: None }).unwrap();
     let side = c[0] - 1.5;
     assert!(g.walk_with(1, side, c[2] - 3.0, |at| Some([at[0] + 1.3, at[1] + 0.5, at[2] + 1.6])), "could not carry the plank to the edge");
-    for step in 0..150 {
+    for step in 0..th(150) {
         // Out over the gap at knee height, then down.
-        let y = if step < 90 { 0.6 } else { 0.25 };
+        let y = if step < th(90) { 0.6 } else { 0.25 };
         g.drive(1, Input { pull: Some([c[0], y, c[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
     }
     g.r.action(1, Action::PropRelease).unwrap();
@@ -652,7 +657,7 @@ fn operator_jumps_to_players_and_keeps_station_behind_one() {
     // Follow: the camera stays behind the player as they walk.
     g.r.action(10, Action::RoleFollow { actor: 1 }).unwrap();
     assert_eq!(g.player(10)["role"]["follow"], 1);
-    for _ in 0..60 {
+    for _ in 0..th(60) {
         g.drive(1, Input { direction: [0., 1.], yaw: 0., ..Default::default() });
     }
     let (cam, at) = (g.at(10), g.at(1));
@@ -740,7 +745,7 @@ fn end_wardrobe(g: &mut Game, ending: Ending, watcher: i32) -> Spot {
     // A command ends the room between two ticks, a solve or the clock inside one: either way this is the
     // first look after it ended.
     let mut ended = spot(g, watcher);
-    for _ in 0..200 {
+    for _ in 0..th(200) {
         if g.room("wardrobe")["team"] == 0 {
             break;
         }
@@ -771,7 +776,7 @@ fn a_camera_stays_where_it_is_when_the_team_it_watches_is_done() {
             assert!(room.is_number());
             if following {
                 g.r.action(CAMERA, Action::RoleFollow { actor: 1 }).unwrap();
-                for _ in 0..30 {
+                for _ in 0..th(30) {
                     g.drive(1, Input { direction: [0.6, 0.], yaw: 90., ..Default::default() });
                 }
                 g.stand(1, 5);
@@ -963,7 +968,7 @@ fn at_level(guests: i32, level: Difficulty, room: &str) -> Game {
 }
 /// The room ended solved at its level; what it took goes to the log.
 fn solved(g: &mut Game, room: &str, level: Difficulty) -> Value {
-    for _ in 0..120 {
+    for _ in 0..th(120) {
         if g.result(room).is_some() {
             break;
         }
@@ -1024,7 +1029,7 @@ fn play_boiler(g: &mut Game, members: &[i32]) {
     let state = state_of(g, "boiler");
     // Let off a little before the top of the band: one vent (14) still leaves the gauge in it.
     let high = state["band"][1].as_f64().unwrap() as i64 - 3;
-    for _ in 0..30 * 90 {
+    for _ in 0..th(30 * 90) {
         let pressure: Vec<i64> = state_of(g, "boiler")["pressure"].as_array().map(|p| p.iter().map(|x| x.as_i64().unwrap()).collect()).unwrap_or_default();
         for (i, p) in pressure.iter().enumerate() {
             if *p > high {
@@ -1103,8 +1108,8 @@ fn play_bridge(g: &mut Game) {
     g.drive(1, Input { yaw: 65., pitch: 40., ..Default::default() });
     g.r.action(1, Action::PropGrab { prop: plank, point: None }).unwrap();
     assert!(g.walk_with(1, c[0] - 1.5, c[2] - 3.0, |at| Some([at[0] + 1.3, at[1] + 0.5, at[2] + 1.6])), "could not carry the plank to the edge");
-    for step in 0..150 {
-        let y = if step < 90 { 0.6 } else { 0.25 };
+    for step in 0..th(150) {
+        let y = if step < th(90) { 0.6 } else { 0.25 };
         g.drive(1, Input { pull: Some([c[0], y, c[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
     }
     g.r.action(1, Action::PropRelease).unwrap();
@@ -1204,16 +1209,16 @@ fn throw_ball(g: &mut Game, balls: &[usize], line: f32, stand: [f32; 2]) -> f32 
     assert!(g.walk_with(1, stand[0], stand[1], chest), "carry the ball to {stand:?}");
     let at = g.at(1);
     let eye = [at[0], at[1] + 0.6, at[2]];
-    for _ in 0..40 {
+    for _ in 0..th(40) {
         g.drive(1, Input { yaw: 0., pull: Some([eye[0], eye[1], eye[2] + 1.1]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
     }
     let pitch = -20f32;
-    for _ in 0..4 {
+    for _ in 0..th(4) {
         g.drive(1, Input { yaw: 0., pitch, pull: Some([eye[0], eye[1] - 3.4 * pitch.to_radians().sin(), eye[2] + 3.4 * pitch.to_radians().cos()]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
     }
     g.r.action(1, Action::PropRelease).unwrap();
     let (mut down, mut last) = (None, g.prop(ball));
-    for _ in 0..150 {
+    for _ in 0..th(150) {
         g.stand(1, 1);
         let now = g.prop(ball);
         if down.is_none() && last[1] - now[1] > 0.01 && now[1] < 0.75 {
@@ -1266,7 +1271,7 @@ fn play_photolab(g: &mut Game) {
             let _ = g.press(2, frame);
         }
         // Until the next sign is called.
-        for _ in 0..400 {
+        for _ in 0..th(400) {
             if g.result("photolab").is_some() || state_of(g, "photolab")["show"].as_u64() != Some(sign) {
                 break;
             }
@@ -1294,7 +1299,7 @@ fn play_belfry(g: &mut Game) {
         let s = state_of(g, "belfry");
         let (round, first) = (s["round"].as_u64().unwrap() as usize, s["first"].as_u64().unwrap() as usize);
         let (mut heard, mut beat) = (Vec::new(), s["beat"].as_u64().unwrap());
-        for _ in 0..900 {
+        for _ in 0..th(900) {
             let s = state_of(g, "belfry");
             if s["beat"].as_u64().unwrap() != beat {
                 beat = s["beat"].as_u64().unwrap();
@@ -1511,7 +1516,7 @@ fn a_slip_is_forgiven_on_easy_and_costs_ten_seconds_on_hard() {
         let room = g.room("telegraph");
         let tick = g.snap()["tick"].as_i64().unwrap();
         let (started, remaining) = (room["started"].as_i64().unwrap(), room["remaining"].as_i64().unwrap());
-        let elapsed = (tick - started) / 30;
+        let elapsed = (tick - started) / HZ;
         match level {
             Difficulty::Easy => assert_eq!((room["state"]["entered"].as_u64(), room["mistakes"].as_u64(), room["penalty"].as_u64()), (Some(1), Some(1), Some(0)), "easy keeps what was entered"),
             Difficulty::Normal => assert_eq!((room["state"]["entered"].as_u64(), room["mistakes"].as_u64(), room["penalty"].as_u64()), (Some(0), Some(1), Some(0)), "normal starts over"),
@@ -1520,13 +1525,13 @@ fn a_slip_is_forgiven_on_easy_and_costs_ten_seconds_on_hard() {
         // What is left: the level's own limit, less the time gone, less the fines; told whole by `begun`.
         let fine = room["penalty"].as_i64().unwrap();
         assert_eq!(room["begun"].as_i64(), Some(begun));
-        assert_eq!(remaining, room["limit"].as_i64().unwrap() - (tick - begun) / 30 - fine, "{level:?}");
+        assert_eq!(remaining, room["limit"].as_i64().unwrap() - (tick - begun) / HZ - fine, "{level:?}");
         // A client counts down from the room's authored limit and the published start, whole seconds down (a
         // start still ahead, on easy, is a negative time gone): it is told the same time. A 2.17 client counts
         // no time gone before the start, so on easy it shows the authored five minutes until less is left.
         let _ = elapsed;
-        assert_eq!(300 - (tick - started).div_euclid(30), remaining, "{level:?}: the clients' clock (tick {tick}, started {started})");
-        assert_eq!(300 - (tick - started).max(0) / 30, remaining.min(300), "{level:?}: a 2.17 client's clock");
+        assert_eq!(300 - (tick - started).div_euclid(HZ), remaining, "{level:?}: the clients' clock (tick {tick}, started {started})");
+        assert_eq!(300 - (tick - started).max(0) / HZ, remaining.min(300), "{level:?}: a 2.17 client's clock");
     }
 }
 
@@ -1540,11 +1545,11 @@ fn hard_runs_out_of_time_sooner_and_tells_no_hint_by_itself() {
             Difficulty::Normal => (240, Some(120)),
             Difficulty::Hard => (180, None),
         };
-        let begun = g.snap()["tick"].as_u64().unwrap() - 45;
+        let begun = g.snap()["tick"].as_u64().unwrap() - th(45) as u64;
         let mut hinted = None;
-        for _ in 0..30 * 400 {
+        for _ in 0..th(30 * 400) {
             g.wait(15);
-            let now = (g.snap()["tick"].as_u64().unwrap() - begun) / 30;
+            let now = (g.snap()["tick"].as_u64().unwrap() - begun) / HZ as u64;
             if hinted.is_none() && g.result("mail").is_none() && g.room("mail")["hint"].is_string() {
                 hinted = Some(now);
             }
@@ -1867,16 +1872,16 @@ fn range_counts_balls_thrown_into_the_called_tubs() {
         assert!(g.walk_with(1, stand[0], stand[1], chest), "carry the ball to {stand:?}");
         let at = g.at(1);
         let eye = [at[0], at[1] + 0.6, at[2]];
-        for _ in 0..40 {
+        for _ in 0..th(40) {
             g.drive(1, Input { yaw: 0., pull: Some([eye[0], eye[1], eye[2] + 1.1]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
         }
         let pitch = -20f32;
-        for _ in 0..4 {
+        for _ in 0..th(4) {
             g.drive(1, Input { yaw: 0., pitch, pull: Some([eye[0], eye[1] - 3.4 * pitch.to_radians().sin(), eye[2] + 3.4 * pitch.to_radians().cos()]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
         }
         g.r.action(1, Action::PropRelease).unwrap();
         let (mut down, mut last) = (None, g.prop(ball));
-        for _ in 0..150 {
+        for _ in 0..th(150) {
             g.stand(1, 1);
             let now = g.prop(ball);
             // Falling, and then not: that is where it came down (or went into a tub).
@@ -1944,7 +1949,7 @@ fn darkroom_sign_is_pressed_while_it_is_called() {
             pressed += 1;
         }
         // Until the next sign is called.
-        for _ in 0..240 {
+        for _ in 0..th(240) {
             if g.result("photolab").is_some() || g.room("photolab")["state"]["show"].as_u64() != Some(sign) {
                 break;
             }
@@ -1986,7 +1991,7 @@ fn belfry_tune_is_heard_and_rung_back_as_it_grows() {
     for round in 0..4 {
         // Listen: every new beat is one bell.
         let (mut heard, mut beat) = (Vec::new(), g.room("belfry")["state"]["beat"].as_u64().unwrap());
-        for _ in 0..600 {
+        for _ in 0..th(600) {
             let s = g.room("belfry")["state"].clone();
             if s["beat"].as_u64().unwrap() != beat {
                 beat = s["beat"].as_u64().unwrap();
@@ -2007,7 +2012,7 @@ fn belfry_tune_is_heard_and_rung_back_as_it_grows() {
             assert_eq!(g.room("belfry")["mistakes"], 1);
             assert_eq!(g.press(1, wrong).unwrap_err(), "listen", "nobody rings while the bells play");
             let mut again = Vec::new();
-            for _ in 0..600 {
+            for _ in 0..th(600) {
                 let s = g.room("belfry")["state"].clone();
                 if s["beat"].as_u64().unwrap() != beat {
                     beat = s["beat"].as_u64().unwrap();
@@ -2059,7 +2064,7 @@ fn night_run_is_ridden_and_the_lock_opened_before_the_train_is_back() {
     g.host(QuestCommand::Assign { actor: 1, team: 2 }).unwrap();
     assert_eq!(g.host(QuestCommand::Start { team: 2, room: "voyage".into() }).unwrap_err(), "train_away");
     let mut home = false;
-    for _ in 0..6000 {
+    for _ in 0..th(6000) {
         g.wait(1);
         if g.host(QuestCommand::Start { team: 2, room: "voyage".into() }).is_ok() {
             home = true;
@@ -2068,7 +2073,7 @@ fn night_run_is_ridden_and_the_lock_opened_before_the_train_is_back() {
     }
     assert!(home, "the train came back to the platform");
     let mut over = false;
-    for _ in 0..7000 {
+    for _ in 0..th(7000) {
         g.wait(1);
         if let Some(result) = g.result("voyage").filter(|r| r["team"] == 2) {
             assert_eq!(result["outcome"], "timeout", "back at the platform with the lock shut");
@@ -2599,7 +2604,7 @@ fn play_mirrors(g: &mut Game, players: &[i32]) -> (Value, bool) {
         let plate = middle(free.remove(k));
         walk_round(g, actor, plate[0], plate[2]);
     }
-    for _ in 0..90 {
+    for _ in 0..th(90) {
         if ended(g) > before {
             break;
         }
@@ -2716,7 +2721,7 @@ fn play_chest(g: &mut Game, team: &[i32]) -> Value {
     // Where its middle should be: lifted where it lies, carried, lowered onto the pedestal.
     let mut want = [start[0], high, start[2]];
     let (mut phase, mut crossing, mut lowered, mut sag, mut released) = (0, None::<(usize, u32)>, 0, 0f32, false);
-    for tick in 0..3600 {
+    for tick in 0..th(3600) {
         let (at, q) = pose(g, chest);
         let feet: Vec<[f32; 3]> = team.iter().map(|a| g.at(*a)).collect();
         let line = feet.iter().map(|f| f[2]).sum::<f32>() / k as f32;
@@ -2813,7 +2818,7 @@ fn chest_takes_both_pairs_of_hands_of_a_team_of_two() {
     g.stand(1, 1);
     let grip = Grip::take(&mut g, 1, chest, [0., half[1], 0.]);
     let mut highest = from[1];
-    for _ in 0..90 {
+    for _ in 0..th(90) {
         let (at, q) = pose(&g, chest);
         highest = highest.max(at[1]);
         let hand = on_prop(at, q, grip.local);
@@ -2877,7 +2882,7 @@ fn play_warehouse(g: &mut Game, actor: i32) -> Value {
     assert!(g.walk(actor, last[0] + inward[0] * (half + 0.8), last[2] + inward[1] * (half + 0.8)), "could not walk up to the stair");
     let (mut closest, mut highest, mut was) = (f32::MAX, 0f32, g.at(actor)[1]);
     let mut pressed = false;
-    for _ in 0..600 {
+    for _ in 0..th(600) {
         let me = g.at(actor);
         let far = apart(me, button);
         closest = closest.min(far);
@@ -2904,7 +2909,7 @@ fn warehouse_button_is_out_of_reach_from_the_floor() {
     assert!(g.walk(1, button[0], button[2] - 0.45));
     let mut closest = f32::MAX;
     let mut was = g.at(1)[1];
-    for _ in 0..150 {
+    for _ in 0..th(150) {
         let me = g.at(1);
         closest = closest.min(apart(me, button));
         let steady = (me[1] - was).abs() < 0.003;
@@ -2957,7 +2962,7 @@ fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
     assert!(g.walk(1, mid[0] - away[0] * (reach + 0.8), mid[2] - away[1] * (reach + 0.8)), "could not walk up to the pile");
     let end = [mid[0] + away[0] * (reach - 0.45), mid[2] + away[1] * (reach - 0.45)];
     let mut was = g.at(1)[1];
-    for _ in 0..120 {
+    for _ in 0..th(120) {
         let me = g.at(1);
         let steady = (me[1] - was).abs() < 0.003;
         was = me[1];
@@ -2968,7 +2973,7 @@ fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
     // A run back along its top toward the button, a jump off its end, the button pressed in the air.
     let (mut closest, mut jumped, mut pressed) = (f32::MAX, false, false);
     let off = |x: f32, z: f32| x < pile[0] || x > pile[1] || z < pile[2] || z > pile[3];
-    for _ in 0..60 {
+    for _ in 0..th(60) {
         let me = g.at(1);
         let far = apart(me, button);
         closest = closest.min(far);
