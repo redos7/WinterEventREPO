@@ -441,6 +441,8 @@ namespace StarlightCabaret
                     foreach(char c in hint)
                     {
                         if(c==' '||font==null||font.HasCharacter(c)){set.Append(c);continue;}
+                        // (It has no small з, for one: the line is set in capitals, so a capital it has does as well.)
+                        char upper=char.ToUpperInvariant(c);if(upper!=c&&font.HasCharacter(upper)){set.Append(upper);continue;}
                         set.Append(c=='•'?"|":c=='—'||c=='–'?"-":c=='…'?"...":c=='«'||c=='»'?"\"":c=='ё'?"е":c=='Ё'?"Е":"");
                     }
                     promptSet=set.ToString();
