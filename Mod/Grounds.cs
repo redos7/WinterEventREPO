@@ -234,10 +234,11 @@ namespace StarlightCabaret
             for (int i = 0; i < Around; i++)
             {
                 float a = i * Mathf.PI * 2 / Around, b = (i + 1) * Mathf.PI * 2 / Around;
-                // Ice: dark in the middle, where it is swept; duller toward the shore, where the snow drifts over it.
+                // Ice: dark in the middle, where it is swept; duller toward the shore, where the snow drifts over it. Its
+                // rim keeps the glaze (Ice blue's glazed copy, VenueModel) all the way to the shore, where the ice ends.
                 shape.Tri("Deep glacial ice", centre, At(b, Swept(b), y), At(a, Swept(a), y));
                 shape.Quad("Frost ridge", At(a, Swept(a), y), At(b, Swept(b), y), At(b, Frosted(b), y), At(a, Frosted(a), y));
-                shape.Quad("Ice blue", At(a, Frosted(a), y), At(b, Frosted(b), y), At(b, 1f, y), At(a, 1f, y));
+                shape.Quad(palette.ContainsKey("Ice blue glaze") ? "Ice blue glaze" : "Ice blue", At(a, Frosted(a), y), At(b, Frosted(b), y), At(b, 1f, y), At(a, 1f, y));
                 // The bank: snow shovelled off the ice into two rows of heaps, no two alike.
                 float ia = .11f + .24f * Turned(a, 17, 6.1f), ib = .11f + .24f * Turned(b, 17, 6.1f), oa = .08f + .34f * Turned(a, 11, 9.4f), ob = .08f + .34f * Turned(b, 11, 9.4f);
                 float wa = 1.25f + .10f * Turned(a, 6, 2.7f), wb = 1.25f + .10f * Turned(b, 6, 2.7f);
