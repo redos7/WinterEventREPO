@@ -83,7 +83,7 @@ namespace StarlightCabaret
             var all=Resources.FindObjectsOfTypeAll<TMP_FontAsset>().Where(f=>f&&f!=face).ToArray();
             var whole=all.FirstOrDefault(f=>f.atlasPopulationMode==AtlasPopulationMode.Static&&f.HasCharacters(Cyrillic,out uint[] _,false,false))??all.FirstOrDefault(f=>f.HasCharacters(Cyrillic,out uint[] _,false,false));
             if(whole){var list=new List<TMP_FontAsset>{whole};if(face.fallbackFontAssetTable!=null)list.AddRange(face.fallbackFontAssetTable.Where(f=>f&&f!=whole));face.fallbackFontAssetTable=list;}
-            Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; "+(whole?whole.name+" joins its fallbacks":"no face with the whole alphabet found")+" (of "+all.Length+" faces)";
+            Fonts="the prompt's face "+face.name+" lacks «"+new string(lacking)+"»; "+(whole?whole.name+" joins its fallbacks":"left to TMP's own fallback chain ("+string.Join(", ",chain.Where(f=>f).Select(f=>f.name))+")")+" (of "+all.Length+" faces)";
             return face;
         }
 
