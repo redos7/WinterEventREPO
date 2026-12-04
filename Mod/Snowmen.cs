@@ -15,7 +15,10 @@ namespace StarlightCabaret
     // A lump is a prop like any other, held by the game's own grabber (NativeProps). This draws it: a ball of
     // packed snow of the size the server says, in the estate's own snow. What stands as a snowman gets a face of
     // coal and a carrot, twigs for arms, buttons, and, when it is three lumps high, a hat and a scarf. Where
-    // snow bursts there is a puff of it, and whoever a snowball caught gets it in the face.
+    // snow bursts there is a puff of it, and whoever a snowball caught gets it in the face. A lump thrown or
+    // dropped hard breaks (2.18) as the game's fragile things break: the stock shatter (PhysObjectParticles, the
+    // bits frozen a moment and flying on) in the colours of snow, the stock break and destroy sounds of the
+    // game's block of ice and the ground's own impact, with the puff of snow.
     [DefaultExecutionOrder(15510)]
     internal sealed class Snowmen : MonoBehaviour
     {
@@ -32,15 +35,28 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Mesh[] shapes; Material snow; Material[] trims, accents; MeshRenderer like; MaterialPropertyBlock bounce; bool ready, failed;
         ParticleSystem puffs; AudioClip thump; int serial = -1; float nextMake; int first = -1;
+        // What a break is made of: the game's own break particles, and the sounds of its block of ice (loaded in the background).
+        const string IceBlock = "valuables/05 wide/valuable arctic ice block";
+        GameObject shatter; ResourceRequest iceLoad; PhysAudio iceAudio; float icePitch = 1; bool iceTried, shatterFailed; Gradient snowBits;
+        readonly Materials.MaterialTrigger ground = new Materials.MaterialTrigger();
         List<GameObject> stood; bool stoodShown = true;
         /// For the checks: lumps on show, snowmen dressed, puffs seen, snow in one's own face.
         internal static int Shown { get; private set; }
         internal static int Standing => instance ? instance.men.Count : 0;
         internal static int Puffs { get; private set; }
         internal static int Faces { get; private set; }
+        /// For the checks: lumps seen breaking, and of those the ones shown with the stock shatter and with the stock sound;
+        /// the last one's place, level, the time it was shown and the sounds it made.
+        internal static int Breaks { get; private set; }
+        internal static int Shattered { get; private set; }
+        internal static int Sounded { get; private set; }
+        internal static Vector3 LastBreak { get; private set; }
+        internal static int LastLevel { get; private set; }
+        internal static float LastBreakAt { get; private set; }
+        internal static string LastSounds { get; private set; } = "";
 
         internal void Bind(VenueModel venue) { hall = venue; }
-        void Awake() { instance = this; Shown = Puffs = Faces = 0; }
+        void Awake() { instance = this; Shown = Puffs = Faces = Breaks = Shattered = Sounded = 0; }
         void OnDestroy()
         {
             if (instance == this) instance = null;
@@ -216,23 +232,114 @@ namespace StarlightCabaret
             }
             Shown = shown;
             Dress(state["men"] as JArray, list);
-            // A puff where snow has burst since the last look (not for what burst before one came).
+            LoadBreakSound();
+            // A puff where snow has burst since the last look (not for what burst before one came). A 2.18 server tells
+            // the last few, each numbered: every one not seen yet is shown, a lump broken as the stock break.
             int told = (int?)state["serial"] ?? 0;
-            if (serial >= 0 && told != serial && state["puff"] is JArray where && where.Count >= 4)
+            if (serial >= 0 && told > serial && state["puffs"] is JArray recent)
+            {
+                foreach (var p in recent.OfType<JObject>())
+                {
+                    int n = (int?)p["n"] ?? 0; if (n <= serial || n > told || !(p["at"] is JArray w) || w.Count < 3) continue;
+                    var at = new Vector3((float)w[0], (float)w[1], (float)w[2]); float size = Mathf.Clamp((float?)p["size"] ?? .2f, .08f, .7f); int kind = (int?)p["kind"] ?? 0;
+                    var v = p["v"] is JArray u && u.Count >= 3 ? new Vector3((float)u[0], (float)u[1], (float)u[2]) : Vector3.zero;
+                    bool me = p["hit"] is JArray hit && hit.Any(h => (int)h == CabaretNetwork.Actor);
+                    if (kind > 0) Break(at, size, Mathf.Clamp(kind, 1, 3), v, me); else Puff(at, size, me, 1);
+                }
+            }
+            else if (serial >= 0 && told != serial && state["puff"] is JArray where && where.Count >= 4)
             {
                 var at = new Vector3((float)where[0], (float)where[1], (float)where[2]); float size = Mathf.Clamp((float)where[3], .08f, .7f);
                 bool me = state["hit"] is JArray hit && hit.Any(h => (int)h == CabaretNetwork.Actor);
-                Puff(at, size, me);
+                Puff(at, size, me, 1);
             }
             serial = told;
         }
 
-        void Puff(Vector3 at, float size, bool inTheFace)
+        // A lump broken on a blow (`level` 1 to 3: light, medium, heavy, as the stock game grades a break).
+        void Break(Vector3 at, float size, int level, Vector3 velocity, bool inTheFace)
+        {
+            Breaks++; LastBreak = at; LastLevel = level; LastBreakAt = Time.unscaledTime; LastSounds = "";
+            bool shattered = Shatter(at, size, velocity), sounded = BreakSound(at, level);
+            if (shattered) Shattered++; if (sounded) Sounded++;
+            // The stock break's shake, by how hard (the destroy's own, ten, is for things of value).
+            try { if (GameDirector.instance && GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.ShakeDistance(level == 3 ? 5 : level == 2 ? 3 : 1, 1, 6, at, .1f); } catch (Exception) { }
+            // With it the snow's own puff, lighter where the stock bits fly, and its thud under the stock sound.
+            Puff(at, size, inTheFace, shattered ? .6f : 1, sounded ? .55f : 1);
+        }
+
+        // The stock shatter, as a fragile thing's DestroyObject makes it: the game's own break particles, shaped by what
+        // broke (here a ball of the lump's size, for the moment it takes), the bits frozen a moment and then flying on
+        // with the way it went, a puff of the stock smoke where it struck; coloured as snow.
+        bool Shatter(Vector3 at, float size, Vector3 velocity)
+        {
+            if (shatterFailed) return false;
+            GameObject shape = null;
+            try
+            {
+                if (!shatter) { shatter = Resources.Load<GameObject>("Phys Object Particles"); if (!shatter) throw new InvalidOperationException("the game has no Phys Object Particles"); }
+                var go = Instantiate(shatter, at, Quaternion.identity); go.name = "Snow lump broken"; Destroy(go, 6f);
+                var bits = go.GetComponent<PhysObjectParticles>(); if (!bits) throw new InvalidOperationException("Phys Object Particles has no PhysObjectParticles");
+                if (snowBits == null)
+                {
+                    snowBits = new Gradient();
+                    snowBits.SetKeys(new[] { new GradientColorKey(new Color(.97f, .98f, 1f), 0), new GradientColorKey(new Color(.82f, .88f, .97f), .45f), new GradientColorKey(new Color(.93f, .95f, 1f), 1) },
+                        new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, 1) });
+                }
+                bits.gradient = snowBits;
+                shape = new GameObject("Snow lump shape"); shape.transform.position = at; var ball = shape.AddComponent<SphereCollider>(); ball.isTrigger = true; ball.radius = size;
+                bits.colliderTransforms = new List<Transform> { shape.transform };
+                bits.DestroyParticles(velocity, Vector3.one, true);
+                // (Its volume as the stock detector measures it: the bounds in cubic centimetres, a ball's a little over half.)
+                float d = size * 200; bits.ImpactSmoke(5, at, d * d * d * .55f / 200000f);
+                return true;
+            }
+            catch (Exception e) { shatterFailed = true; Debug.LogWarning("[Starlight Cabaret] Snow: no stock shatter (" + e.GetType().Name + " " + e.Message + "): puffs only"); return false; }
+            finally { if (shape) DestroyImmediate(shape); }
+        }
+
+        void LoadBreakSound()
+        {
+            if (iceTried) return;
+            try
+            {
+                if (iceLoad == null) { iceLoad = Resources.LoadAsync<GameObject>(IceBlock); return; }
+                if (!iceLoad.isDone) return;
+                iceTried = true;
+                var valuable = iceLoad.asset is GameObject block ? block.GetComponent<ValuableObject>() : null;
+                if (valuable && valuable.audioPreset) { iceAudio = valuable.audioPreset; icePitch = valuable.audioPresetPitch; }
+                Debug.Log("[Starlight Cabaret] Snow: " + (iceAudio ? "breaks sound as the game's " + iceAudio.name : "no stock break sound (" + IceBlock + " not found): the thud only"));
+            }
+            catch (Exception e) { iceTried = true; Debug.LogWarning("[Starlight Cabaret] Snow: no stock break sound: " + e.GetType().Name + " " + e.Message); }
+        }
+
+        // The stock break's sounds: the thing's own break of that level and its destroy, and the ground's impact under it.
+        bool BreakSound(Vector3 at, int level)
+        {
+            bool played = false;
+            try
+            {
+                if (iceAudio)
+                {
+                    var hit = level == 3 ? iceAudio.breakHeavy : level == 2 ? iceAudio.breakMedium : iceAudio.breakLight;
+                    foreach (var sound in new[] { hit, iceAudio.destroy })
+                    {
+                        if (sound == null || sound.Sounds == null || sound.Sounds.Length == 0) continue;
+                        var voice = sound.Play(at); if (voice) { voice.pitch *= icePitch; played = true; LastSounds += (LastSounds.Length > 0 ? ", " : "") + (voice.clip ? voice.clip.name : "?"); }
+                    }
+                }
+                if (Materials.Instance) Materials.Instance.Impulse(at + Vector3.up * .1f, Vector3.down, level == 3 ? Materials.SoundType.Heavy : level == 2 ? Materials.SoundType.Medium : Materials.SoundType.Light, false, false, ground, Materials.HostType.Enemy);
+            }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow: break sound failed: " + e.GetType().Name + " " + e.Message); }
+            return played;
+        }
+
+        void Puff(Vector3 at, float size, bool inTheFace, float flakesBy, float loud = 1)
         {
             Puffs++;
             if (puffs)
             {
-                int flakes = Mathf.RoundToInt(14 + size * 70);
+                int flakes = Mathf.RoundToInt((14 + size * 70) * flakesBy);
                 for (int i = 0; i < flakes; i++)
                 {
                     var way = UnityEngine.Random.onUnitSphere; way.y = Mathf.Abs(way.y) * .9f + .1f;
@@ -254,7 +361,7 @@ namespace StarlightCabaret
             {
                 var voice = new GameObject("Snow thump").AddComponent<AudioSource>(); voice.transform.SetParent(transform, true); voice.transform.position = at;
                 voice.clip = thump; voice.spatialBlend = inTheFace ? .2f : 1; voice.minDistance = 1.5f; voice.maxDistance = 22; voice.rolloffMode = AudioRolloffMode.Linear;
-                voice.volume = Mathf.Clamp(.35f + size * 1.1f, .35f, .9f); voice.pitch = UnityEngine.Random.Range(.9f, 1.12f) * Mathf.Lerp(1.25f, .8f, Mathf.InverseLerp(.1f, .6f, size));
+                voice.volume = Mathf.Clamp(.35f + size * 1.1f, .35f, .9f) * loud; voice.pitch = UnityEngine.Random.Range(.9f, 1.12f) * Mathf.Lerp(1.25f, .8f, Mathf.InverseLerp(.1f, .6f, size));
                 var mixed = PlayerAvatar.instance ? PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true) : null; if (mixed) voice.outputAudioMixerGroup = mixed.outputAudioMixerGroup;
                 voice.Play(); Destroy(voice.gameObject, thump.length + .2f);
             }
