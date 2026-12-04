@@ -223,7 +223,9 @@ namespace StarlightCabaret
         internal bool HasMicrophone=>recorder;
         internal bool Live=>recorder&&recorder.RecordingEnabled&&recorder.TransmitEnabled;
         /// Frames are going out now (the DJ's HUD lamp).
-        internal bool Transmitting=>Live&&recorder.IsCurrentlyTransmitting;
+        /// (The voice's own flag goes on and off between frames; the lamp holds it for 0.4 s.)
+        internal bool Transmitting{get{if(Live&&recorder.IsCurrentlyTransmitting)transmittedAt=Time.unscaledTime;return Live&&Time.unscaledTime-transmittedAt<.4f;}}
+        float transmittedAt=-10;
         internal void Close(){DjMixer.Live?.MicStop();PhotonVoiceRemoved();if(Current==this)Current=null;StopFallbackSendAckThread();if(recorder){recorder.TransmitEnabled=false;recorder.RecordingEnabled=false;RemoveRecorder(recorder);recorder=null;}Client.Disconnect();Destroy(gameObject);}
     }
 }
