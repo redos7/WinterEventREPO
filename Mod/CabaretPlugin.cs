@@ -350,6 +350,7 @@ namespace StarlightCabaret
             if(inside)
             {
                 Wardrobe?.Tick();
+                CabaretPauseMenu.KeepOwnColours();
                 EnsureNetworkDefaults();
                 hall.Practicals.Tick(Time.time);
                 if(EnvironmentDirector.Instance)
