@@ -10,6 +10,17 @@ namespace StarlightCabaret {
   static readonly Vector3 BoothHome=new Vector3(-2.2f,.47f,4.85f);
   Light Lamp(string name,Vector3 local,Color colour,float power,float range){var g=new GameObject(name);g.transform.SetParent(booth,false);g.transform.localPosition=local;var l=g.AddComponent<Light>();l.type=LightType.Point;l.color=colour;l.intensity=power;l.range=range;l.shadows=LightShadows.None;return l;}
   Transform Mount(string name,Vector3 pos){var g=new GameObject(name);g.transform.SetParent(root,false);g.transform.localPosition=pos;return g.transform;}
+  // A subwoofer box in the stage cabinet's manner: dark lacquered wood, black cloth over the front, a brass frame round
+  // the cloth and a brass ring where the cone is.
+  internal const float SubHeight=.52f;Material wood,cloth;
+  void Subwoofer(Transform at){const float w=.56f,d=.5f,h=SubHeight;
+   Part("Subwoofer cabinet",PrimitiveType.Cube,new Vector3(0,h/2,.02f),new Vector3(w,h,d),at,wood);
+   Part("Subwoofer cloth",PrimitiveType.Cube,new Vector3(0,h/2,-d/2+.012f),new Vector3(w-.05f,h-.05f,.012f),at,cloth);
+   foreach(var y in new[]{.02f,h-.02f})Metal("Subwoofer trim",PrimitiveType.Cube,new Vector3(0,y,-d/2+.005f),new Vector3(w,.018f,.014f),at);
+   foreach(var x in new[]{-w/2+.01f,w/2-.01f})Metal("Subwoofer trim",PrimitiveType.Cube,new Vector3(x,h/2,-d/2+.005f),new Vector3(.018f,h,.014f),at);
+   Metal("Subwoofer ring",PrimitiveType.Cylinder,new Vector3(0,h/2,-d/2+.001f),new Vector3(.36f,.004f,.36f),at).transform.localRotation=Quaternion.Euler(90,0,0);
+}
+  GameObject Part(string name,PrimitiveType type,Vector3 pos,Vector3 size,Transform parent,Material material){var g=Metal(name,type,pos,size,parent);g.GetComponent<Renderer>().sharedMaterial=material;return g;}
   GameObject Metal(string name,PrimitiveType type,Vector3 pos,Vector3 size,Transform parent){var g=GameObject.CreatePrimitive(type);g.name=name;UnityEngine.Object.Destroy(g.GetComponent<Collider>());g.transform.SetParent(parent,false);g.transform.localPosition=pos;g.transform.localScale=size;g.GetComponent<Renderer>().sharedMaterial=brass;return g;}
   internal StageProps(Transform root){this.root=root;
    var old=root.GetComponentsInChildren<Transform>(true).First(t=>t.name=="Cabaret ribbon microphone");old.GetComponent<MeshFilter>().sharedMesh=null;
@@ -22,7 +33,12 @@ namespace StarlightCabaret {
    var lampAt=models.Marker(0,"lamp_light");if(lampAt.HasValue){var g=new GameObject("DJ desk lamp");g.transform.SetParent(desk.transform,false);g.transform.localPosition=lampAt.Value;deskLamp=g.AddComponent<Light>();deskLamp.type=LightType.Point;deskLamp.color=new Color(1f,.82f,.55f);deskLamp.intensity=.7f;deskLamp.range=1.4f;deskLamp.shadows=LightShadows.None;}
    boothKey=Lamp("DJ booth key light",new Vector3(0,2.15f,.75f),new Color(1f,.86f,.66f),1.5f,2.9f);
    boothWash=Lamp("DJ booth wash",new Vector3(0,.5f,-1.0f),new Color(1f,.36f,.58f),1.0f,2.6f);
-   for(int side=-1;side<=1;side+=2){var speaker=Mount("Cabaret loudspeaker",new Vector3(side*3.8f,0,4.5f));models.Create(2,speaker);}
+   // 2.18: the mains stand on their subwoofers, a ground stack either side of the stage (StagePA.SubAt).
+   wood=new Material(WardrobeModels.LitShader()){color=new Color(.16f,.09f,.055f)};wood.SetFloat("_Glossiness",.55f);cloth=new Material(WardrobeModels.LitShader()){color=new Color(.035f,.03f,.035f)};cloth.SetFloat("_Glossiness",.05f);
+   for(int side=-1;side<=1;side+=2){Subwoofer(Mount("Cabaret subwoofer",new Vector3(side*3.8f,0,4.5f)));var speaker=Mount("Cabaret loudspeaker",new Vector3(side*3.8f,SubHeight,4.5f));models.Create(2,speaker);}
+   // The front fills: the stage's cabinet made small, on the stage lip, tipped down to the front tables.
+   foreach(var channel in StagePA.Hall){if(!channel.name.StartsWith("fill"))continue;var fill=Mount("Cabaret front fill",new Vector3(channel.at.x,.47f,channel.at.z));
+    var cabinet=new GameObject("Front fill cabinet").transform;cabinet.SetParent(fill,false);cabinet.localRotation=Quaternion.Euler(-10,0,0);cabinet.localScale=Vector3.one*.3f;models.Create(2,cabinet);}
    // 2.18: the surrounds (StagePA.Hall), the stage's cabinet made small: each hangs on a brass arm from a side post or
    // the back wall's bronze band, tipped down to the tables.
    foreach(var channel in StagePA.Hall){if(channel.at.y<2)continue;var facing=StagePA.Facing(channel.at);
@@ -73,6 +89,6 @@ namespace StarlightCabaret {
    for(int i=0;i<2;i++){float want=now*(i==0?1f:.93f+.07f*Mathf.Sin(Time.time*5.3f));swing[i]=Mathf.Lerp(swing[i],want,1-Mathf.Exp(-dt*(want>swing[i]?(i==0?20f:16f):3.2f)));if(needles[i])needles[i].localRotation=Quaternion.Euler(0,0,Mathf.Lerp(48f,-48f,swing[i]));}
    if(deskLamp)deskLamp.intensity=playing?.85f:.55f;
   }
-  public void Dispose(){models.Dispose();if(brass)UnityEngine.Object.Destroy(brass);if(cableMat)UnityEngine.Object.Destroy(cableMat);}
+  public void Dispose(){models.Dispose();if(brass)UnityEngine.Object.Destroy(brass);if(wood)UnityEngine.Object.Destroy(wood);if(cloth)UnityEngine.Object.Destroy(cloth);if(cableMat)UnityEngine.Object.Destroy(cableMat);}
  }
 }
