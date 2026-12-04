@@ -642,7 +642,9 @@ only by the sky, low and blue: the shadows on the snow and the shadowed sides of
 not grey. The plain, the drifts and the embankment are a lighter snow that the moon makes read as
 snow; the sky in the reflections and the faint glow of snow and stone are turned down. Out of doors
 the light on faces is the sky's, bluer; under a roof it is as it was. Bulbs, windows, garlands,
-candles, fires and the lamps' pools keep their warmth and stand out against the blue. The quest wing
+candles, fires and the lamps' pools keep their warmth and stand out against the blue; the lamp posts
+and lanterns out on the snow throw a stronger pool than indoors, so it still reads warm on the
+moonlit snow. The quest wing
 keeps its light (its rooms are read for clues).
 
 **Snow that is snow.** The plain, the drifts, the embankment and the icehouse wing's floor no longer

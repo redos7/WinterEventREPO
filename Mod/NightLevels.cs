@@ -44,6 +44,11 @@ namespace StarlightCabaret
         // in the hall (not the candles on the tables, the stage's key light or the fires). Their bulbs are not dimmed.
         // Nearly as in 2.17 (2.18 at first .80): on moonlit snow a lamp's warm pool has to hold its own.
         internal const float Lamps = .95f;
+        // Lamp posts and lanterns out on the snow (the grounds' posts, the courtyard's lanterns, the line's lanterns and
+        // markers, the halts' lanterns, the snow shed's oil lamps). The moon now makes the snow round them bright and the
+        // snow is paler: at .95 their warm pools lost about half their warm ground (light audit, 2.18 moonlight) and the
+        // lamps stood out only as bulbs. Brighter than indoors and than 2.17, so a pool reads warm on moonlit snow.
+        internal const float LampsOutdoors = 1.35f;
         // The game's own ambient (EnvironmentDirector): it lights the players, their faces and what they carry, not the
         // venue. Out of doors it is the sky's, bluer and lower than the stock .30, .30, .34 (the moon lights faces now);
         // under a roof (the hall, the station) and in the quest wing it stays as it was.

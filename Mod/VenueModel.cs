@@ -16,6 +16,8 @@ namespace StarlightCabaret
         // The hall's thirty chairs, then whatever there is to sit on out of doors (benches, the logs by the fire).
         public Transform[] Seats = new Transform[30];
         public const int Chairs = 30;
+        // The map's lamps that stand out on the snow, lit at NightLevels.LampsOutdoors (the rest at NightLevels.Lamps).
+        static readonly string[] OutdoorLamps = {"Garden lantern","Frostline marker","FROST HALT lantern","NOEL EXPRESS lantern","Snow shed oil lamp"};
         public readonly Dictionary<Collider,int> SeatHits = new Dictionary<Collider,int>();
         // A bench is one thing to look at and two places to sit: the one nearer to where one looks is offered.
         public readonly Dictionary<Collider,int[]> SeatSets = new Dictionary<Collider,int[]>();
@@ -333,6 +335,7 @@ namespace StarlightCabaret
                     // the moon through them; the rest are lamps, but for the two fires (NightLevels).
                     if(name.StartsWith("Blue snow return ",StringComparison.Ordinal))lamp.intensity*=NightLevels.SnowReturn;
                     else if(name.StartsWith("East casement",StringComparison.Ordinal))lamp.intensity*=NightLevels.Moonlight;
+                    else if(OutdoorLamps.Any(o=>name.StartsWith(o,StringComparison.Ordinal)))lamp.intensity*=NightLevels.LampsOutdoors;
                     else if(!name.EndsWith(" fire",StringComparison.Ordinal))lamp.intensity*=NightLevels.Lamps;
                     if(name.StartsWith("Moon shaft ",StringComparison.Ordinal))
                     {
