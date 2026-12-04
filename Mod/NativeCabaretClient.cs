@@ -290,15 +290,19 @@ namespace StarlightCabaret
         internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
         // What this server says it does (a 2.16 client on an older server must not slide on ice the server does not have).
         // The avatar's colours (2.18): the others draw this player in the colours chosen in the game (MetaManager's, one a
-        // colour part), said once in and again when they change. A server that does not take them is not told.
-        float nextColours;string coloursSaid;
+        // colour part). Said whenever the server's word on this player differs from them: on coming in (to any room, again
+        // after a reconnect), when they change, and again if the server did not take them (a refused or lost action is
+        // tried again five seconds on). A server that does not take colours is not told.
+        float nextColours;string coloursLogged;
         void SayColours()
         {
             if(Time.unscaledTime<nextColours)return;nextColours=Time.unscaledTime+2;
             if(!Implements("colors"))return;
-            var code=NativeGuestView.ColourCode();if(code==null||code==coloursSaid)return;
-            coloursSaid=code;Send(new JObject{{"op","action"},{"value",new JObject{{"action","colors"},{"colors",code}}}});
-            Debug.Log("[Native Cabaret] own colours said: "+code);
+            var code=NativeGuestView.ColourCode();if(code==null)return;
+            int me=CabaretNetwork.Actor;var own=state?["players"]?.FirstOrDefault(p=>(int)p["actor"]==me);
+            if(own==null||(string)own["colors"]==code)return;
+            nextColours=Time.unscaledTime+5;Send(new JObject{{"op","action"},{"value",new JObject{{"action","colors"},{"colors",code}}}});
+            if(code!=coloursLogged){coloursLogged=code;Debug.Log("[Native Cabaret] own colours said: "+code);}
         }
         internal static bool Implements(string what){if(!Active)return false;var self=Instance;if(!ReferenceEquals(self.implementedFrom,self.state?["implemented"])){self.implementedFrom=self.state?["implemented"];self.implemented.Clear();if(self.implementedFrom is JArray list)foreach(var item in list)self.implemented.Add((string)item);}return self.implemented.Contains(what);}
         JToken implementedFrom;readonly HashSet<string> implemented=new HashSet<string>();
