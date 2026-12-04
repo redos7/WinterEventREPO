@@ -170,6 +170,8 @@ namespace StarlightCabaret
         {
             var s=k?.S;if(!s)return;string value=k.Shows(),name=k.Name();
             if(s.segmentText&&s.segmentText.text!=value)s.segmentText.text=value;
+            // (The copy drawn over the bar's filled part follows the text only in the slider's next frame.)
+            if(s.segmentMaskText&&s.segmentMaskText.text!=value)s.segmentMaskText.text=value;
             if(s.elementNameText&&s.elementNameText.text!=name)s.elementNameText.text=name;
         }
 
@@ -196,7 +198,7 @@ namespace StarlightCabaret
         void BuildMixer()
         {
             float left=-W/2+20,right=Gap/2,top=34;
-            Text("Mixer",left,top+14,Col,12,10,Amber,TextAlignmentOptions.MidlineLeft).text="МИКШЕР";
+            Text("Mixer",left,top+17,Col,12,10,Amber,TextAlignmentOptions.MidlineLeft).text="МИКШЕР";
             music=Slider("Музыка",left,top,Col,17,100,()=>DjDeck.Mixer.MusicLevel,f=>{DjDeck.Mixer.MusicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MusicGain(DjDeck.Mixer.MusicLevel)));
             mic=Slider("Микрофон",left,top-18,Col,17,100,()=>DjDeck.Mixer.MicLevel,f=>{DjDeck.Mixer.MicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MicGain(DjDeck.Mixer.MicLevel)));
             duck=Slider("Музыка под голос",left,top-36,Col,17,24,()=>DjDeck.Mixer.DuckDb/24f,f=>{DjDeck.Mixer.DuckDb=Mathf.Round(f*24);DjDeck.Changed();},()=>DjDeck.Mixer.DuckDb<.5f?"не тише":"−"+DjDeck.Mixer.DuckDb.ToString("F0")+" дБ");
@@ -318,7 +320,8 @@ namespace StarlightCabaret
                 Set(v.Title,title);v.Title.color=deck.Playing?Amber:Ink;
                 bool live=deck.Playing&&DjDeck.Live==d;
                 Set(v.State,side.Loading?"…":deck.Playing?(live?"В ЗАЛЕ":"ИГРАЕТ"):deck.Clip?"ПАУЗА":"");v.State.color=live?Go:deck.Playing?Amber:Dim;
-                Set(v.Time,deck.Clip?Clock((float)deck.Seconds)+" / "+Clock(deck.Length)+"   осталось "+Clock(deck.Length-(float)deck.Seconds)+(deck.CuePoint>0?"   cue "+Clock((float)(deck.CuePoint/deck.Clip.frequency)):""):"Загрузите трек: кнопка A или B у трека в библиотеке");
+                // (Elapsed, length and what is left are on the position slider.)
+                Set(v.Time,deck.Clip?(deck.Clip.frequency/1000f).ToString("0.#")+" кГц · "+(deck.Clip.channels>1?"стерео":"моно")+" · cue "+Clock((float)(deck.CuePoint/deck.Clip.frequency))+(side.Listen?" · в наушниках":""):"Загрузите трек: кнопка A или B у трека в библиотеке");
                 v.Keys.Say(0,deck.Playing?"Пауза":"Пуск");v.Keys.Say(2,side.Listen?"Слушаю":"Слушать");v.Keys.Show(3,deck.Clip&&!live);
             }
             // The meter: decibels below full scale, -54 at the left end, 0 at the right.
@@ -329,7 +332,7 @@ namespace StarlightCabaret
             Set(meterValue,!desk?"не за пультом":db<-70?"тишина":Mathf.RoundToInt(db)+" дБ"+(m.Reduction<.97f?" · лимитер "+(20*Mathf.Log10(Mathf.Max(m.Reduction,1e-4f))).ToString("F0"):""));
             Set(clip,Time.unscaledTime-m.ClippedAt<1.5f?"ПИК":"");
             mixKeys.Say(0,m.MicOn?"Микрофон: вкл":"Микрофон: выкл");
-            Set(talk,!m.MicOn?"":!m.HasMicrophone?"микрофона нет":!m.MicAllowed?"микрофон заглушён":m.Talking?"ГОВОРИТЕ · музыка тише":"");
+            Set(talk,!m.MicOn?"":!m.HasMicrophone?"микрофона нет":!m.MicAllowed?"микрофон заглушён":m.Talking?"ГОВОРИТЕ · музыка тише":"");talk.color=m.Talking?Go:Dim;
             bottom.Say(4,DjDeck.AutoMix?"Автомикс: да":"Автомикс: нет");
             queueKeys.Say(0,DjDeck.Shuffle?"Вперемешку":"По порядку");queueKeys.Say(1,DjDeck.Repeat==0?"Повтор: нет":DjDeck.Repeat==1?"Повтор: трек":"Повтор: всё");
             string say=!StageRoles.Supported?"Этот сервер не знает ролей":(string)StageRoles.Mine?["role"]?["kind"]!="dj"?"Пульт только для диджея":!desk?"Вы не за пультом — зал не слышит. Встаньте за пульт: F":DjDeck.Status;
@@ -338,7 +341,12 @@ namespace StarlightCabaret
         static void Set(TextMeshProUGUI t,string text){if(t&&t.text!=text)t.text=text;}
         void Labels(){bottom.Say(4,DjDeck.AutoMix?"Автомикс: да":"Автомикс: нет");queueKeys.Say(0,DjDeck.Shuffle?"Вперемешку":"По порядку");queueKeys.Say(1,"Повтор: всё");mixKeys.Say(0,"Микрофон: вкл");}
         TextMeshProUGUI status;
-        void OnDestroy(){if(beneath)beneath.alpha=beneathAlpha;if(shown==this)shown=null;DjDeck.Save();}
+        void OnDestroy()
+        {
+            if(beneath)beneath.alpha=beneathAlpha;if(shown==this)shown=null;DjDeck.Save();
+            // Put behind the desk while the page was up (E), the DJ still faces where they came from: the desk faces the hall.
+            if((bool?)StageRoles.Mine?["role"]?["at_desk"]==true&&PlayerController.instance)PlayerController.instance.OverrideTurnRotation(Quaternion.Euler(0,180,0),.12f);
+        }
 
         /// What the page shows, in words, for the probe (positions in menu units, and anything that overlaps).
         internal static string Describe()
