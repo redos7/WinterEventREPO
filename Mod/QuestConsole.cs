@@ -82,6 +82,12 @@ namespace StarlightCabaret
         }
         static string Clock(int seconds)=>(seconds/60)+":"+(seconds%60).ToString("00");
         static string Name(int actor){string name=NativeCabaretClient.NameFor(actor);return string.IsNullOrWhiteSpace(name)?"Игрок "+actor:name;}
+        // The evening's level, in the order −/+ steps through it; a server without levels says nothing of it.
+        static readonly string[] Levels={"easy","normal","hard"};
+        static readonly string[] LevelWords={"лёгкий","обычный","сложный"};
+        static int LevelOf(JToken level){int at=Array.IndexOf(Levels,(string)level);return at<0?1:at;}
+        // What a room line or a result adds when it is not played at normal.
+        static string LevelTag(JToken level)=>level==null||LevelOf(level)==1?"":" · "+LevelWords[LevelOf(level)];
         void Update()
         {
             if(!popup)return;
@@ -124,26 +130,33 @@ namespace StarlightCabaret
             switch(view)
             {
                 case View.Rooms:
-                    header="Комнаты · "+(int)quest["minutes"]+"/"+((int?)defs["goal"]??12);
+                    // The level the start buttons send teams in at (said only when it is not normal).
+                    header="Комнаты · "+(int)quest["minutes"]+"/"+((int?)defs["goal"]??12)+LevelTag(quest["difficulty"]);
                     var runs=(JArray)quest["rooms"];var roomDefs=(JArray)defs["rooms"];
                     for(int i=0;i<roomDefs.Count&&i<runs.Count;i++)
                     {
                         string id=(string)roomDefs[i]["id"],title=(string)roomDefs[i]["title"];var run=(JObject)runs[i];int playing=(int?)run["team"]??0;
                         int least=(int?)roomDefs[i]["min"]??1;
                         if(playing==0)lines.Add((title+" — свободна"+(least>1?" · от "+least+" игроков":""),new (string,UnityAction)[]{("Старт",()=>Do(new JObject{{"do","start"},{"team",team},{"room",id}}))}));
-                        else lines.Add((title+" — "+TeamLabel(teams,playing)+" · "+Clock((int?)run["remaining"]??0)+" · ош. "+((int?)run["mistakes"]??0),new (string,UnityAction)[]{("Подсказка",()=>Do(new JObject{{"do","hint"},{"room",id}})),(confirming=="skip"+id?"Точно?":"Пропуск",()=>Confirmed("skip"+id,()=>Do(new JObject{{"do","skip"},{"room",id}})))}));
+                        else lines.Add((title+" — "+TeamLabel(teams,playing)+" · "+Clock((int?)run["remaining"]??0)+" · ош. "+((int?)run["mistakes"]??0)+LevelTag(run["level"]),new (string,UnityAction)[]{("Подсказка",()=>Do(new JObject{{"do","hint"},{"room",id}})),(confirming=="skip"+id?"Точно?":"Пропуск",()=>Confirmed("skip"+id,()=>Do(new JObject{{"do","skip"},{"room",id}})))}));
                     }
                     break;
                 case View.Teams:
                     header="Команды";
                     lines.Add(("Раздать гостей по "+size,new (string,UnityAction)[]{("−",()=>{size=Mathf.Max(1,size-1);Refresh(true);}),("+",()=>{size=Mathf.Min(8,size+1);Refresh(true);}),(confirming=="deal"?"Точно?":"Раздать",()=>Confirmed("deal",()=>Do(new JObject{{"do","deal"},{"size",size}})))}));
+                    // The level of the rooms started from now on; a room already running keeps its own.
+                    if(quest["difficulty"]!=null)
+                    {
+                        int level=LevelOf(quest["difficulty"]);
+                        lines.Add(("Уровень сложности: "+LevelWords[level],new (string,UnityAction)[]{("−",()=>{if(level>0)Do(new JObject{{"do","difficulty"},{"level",Levels[level-1]}});}),("+",()=>{if(level<2)Do(new JObject{{"do","difficulty"},{"level",Levels[level+1]}});})}));
+                    }
                     foreach(var t in teams)
                     {
                         int id=(int)t["id"];string place=(string)t["place"];string where=place=="hall"?"зал":place=="train"?"поезд":((JArray)defs["rooms"]).FirstOrDefault(r=>(string)r["id"]==place)?["title"]?.ToString()??place;
                         lines.Add((TeamLabel(teams,id)+" ("+((JArray)t["members"]).Count+") · "+where,new (string,UnityAction)[]{("Имя",()=>Rename(id,(string)t["name"])),("В зал",()=>Do(new JObject{{"do","send"},{"team",id},{"place","hall"}})),("На поезд",()=>Do(new JObject{{"do","send"},{"team",id},{"place","train"}}))}));
                     }
                     var results=(JArray)quest["results"];
-                    foreach(var r in results.Reverse().Take(3))lines.Add(("  "+TeamLabel(teams,(int)r["team"])+" · "+(((JArray)defs["rooms"]).FirstOrDefault(x=>(string)x["id"]==(string)r["room"])?["title"])+" · "+((string)r["outcome"]=="solved"?"решено":(string)r["outcome"]=="timeout"?"время":"пропуск")+" · "+Clock((int)r["seconds"]),Array.Empty<(string,UnityAction)>()));
+                    foreach(var r in results.Reverse().Take(3))lines.Add(("  "+TeamLabel(teams,(int)r["team"])+" · "+(((JArray)defs["rooms"]).FirstOrDefault(x=>(string)x["id"]==(string)r["room"])?["title"])+" · "+((string)r["outcome"]=="solved"?"решено":(string)r["outcome"]=="timeout"?"время":"пропуск")+" · "+Clock((int)r["seconds"])+LevelTag(r["level"]),Array.Empty<(string,UnityAction)>()));
                     break;
                 case View.Players:
                     header="Игроки";
