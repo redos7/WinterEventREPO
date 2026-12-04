@@ -318,7 +318,7 @@ namespace StarlightCabaret
                 Lathe("Iron", foot + Vector3.up * 2.53f, new[] { (0f, .28f), (.09f, .27f), (.24f, .065f), (.34f, .025f), (.40f, 0f) }, 6);
                 Lathe("Fresh snow", foot + Vector3.up * 2.60f, new[] { (0f, .285f), (.06f, .26f), (.15f, .13f), (.20f, 0f) }, 6, .3f);
                 var lamp = new GameObject("Grounds lamp").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = foot + Vector3.up * 2.36f;
-                lamp.type = LightType.Point; lamp.color = new Color(1f, .66f, .36f); lamp.intensity = 2.3f; lamp.range = 7.5f; lamp.shadows = LightShadows.None; Lamps++;
+                lamp.type = LightType.Point; lamp.color = new Color(1f, .66f, .36f); lamp.intensity = 2.3f * NightLevels.Lamps; lamp.range = 7.5f; lamp.shadows = LightShadows.None; Lamps++;
             }
             if (lamps.Count > 0) Show("Grounds lamp posts", shape, true);
         }
@@ -345,7 +345,7 @@ namespace StarlightCabaret
                 Ring("Iron", foot + Vector3.up * 2.14f, new[] { (0f, .23f), (.08f, .22f), (.22f, .05f), (.30f, 0f) }, 6);
                 Ring("Fresh snow", foot + Vector3.up * 2.20f, new[] { (0f, .235f), (.05f, .21f), (.13f, .10f), (.17f, 0f) }, 6, .3f);
                 var lamp = new GameObject("Line lantern").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = foot + Vector3.up * 2.0f;
-                lamp.type = LightType.Point; lamp.color = new Color(1f, .68f, .38f); lamp.intensity = 1.5f; lamp.range = 6.5f; lamp.shadows = LightShadows.None;
+                lamp.type = LightType.Point; lamp.color = new Color(1f, .68f, .38f); lamp.intensity = 1.5f * NightLevels.Lamps; lamp.range = 6.5f; lamp.shadows = LightShadows.None;
                 LineLights.Add((lamp, foot + Vector3.up * 2.0f, lamp.intensity)); Lamps++;
             }
             if (places.Count > 0) Show("Line lanterns", shape, true);
@@ -366,7 +366,7 @@ namespace StarlightCabaret
             if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", .12f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", .12f); if (paint.HasProperty("_Metallic")) paint.SetFloat("_Metallic", 0);
             // A fire glows of itself and a stall is lit from within (less since 2.17: its lantern lights it, and its roof
             // is under snow that should not glow); the rest only keep from going black in the dark.
-            Color glow = file == "Campfire" ? new Color(1.25f, .52f, .16f) : file == "MarketStall" ? new Color(.15f, .11f, .07f) : new Color(.035f, .04f, .055f);
+            Color glow = file == "Campfire" ? new Color(1.25f, .52f, .16f) : file == "MarketStall" ? new Color(.15f, .11f, .07f) : new Color(.035f, .04f, .055f) * NightLevels.Glow;
             if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", glow); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
             return models[file] = (mesh, paint);
         }
