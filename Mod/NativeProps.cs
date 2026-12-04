@@ -177,8 +177,8 @@ namespace StarlightCabaret
             bool jump=!item.Placed||Vector3.Distance(item.ToPosition,position)>2;
             // How fast it goes and turns, from this pose and the one before it: what carries the picture forward to now.
             // (Not across a long gap: the 1 s repetition of a prop at rest, or a pose from before a bounce.)
-            Vector3 velocity=Vector3.zero,spin=Vector3.zero,raw=Vector3.zero;bool falling=false;float span=(tick-item.Tick)/30f;
-            if(!jump&&!asleep&&tick-item.Tick<=6)
+            Vector3 velocity=Vector3.zero,spin=Vector3.zero,raw=Vector3.zero;bool falling=false;float span=(tick-item.Tick)/NativeCabaretClient.TickHz;
+            if(!jump&&!asleep&&span<=.2f)
             {
                 // (A difference of two poses is the speed halfway between them; it is brought up to the newer one by how that
                 // speed was changing from the pair before.)
@@ -225,7 +225,7 @@ namespace StarlightCabaret
         internal static void ClockReset(){clocked=false;}
         internal static void Clock(ulong tick)
         {
-            double now=Time.unscaledTimeAsDouble,seen=now-tick/30.0,crept=clock+(now-clockAt)*.003;
+            double now=Time.unscaledTimeAsDouble,seen=now-tick/(double)NativeCabaretClient.TickHz,crept=clock+(now-clockAt)*.003;
             if(!clocked){low=double.MaxValue;lowSince=now;}
             clock=!clocked||seen<crept?seen:crept;clockAt=now;clocked=true;
             low=Math.Min(low,seen);
@@ -236,7 +236,7 @@ namespace StarlightCabaret
         {
             if(!clocked)return 0;double now=Time.unscaledTimeAsDouble,crept=clock+(now-clockAt)*.003;
             float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
-            return (float)Math.Max(0,now-crept-tick/30.0)+Mathf.Clamp(rtt/2000f,0,.1f);
+            return (float)Math.Max(0,now-crept-tick/(double)NativeCabaretClient.TickHz)+Mathf.Clamp(rtt/2000f,0,.1f);
         }
         const float MostAhead=.2f;
         /// Where the server has a prop now, as far as this client can tell: its newest pose carried forward by its speed and
@@ -411,13 +411,14 @@ namespace StarlightCabaret
         // tick and run forward again over the inputs since; what that moves on screen fades. Let go, the prop's throw and
         // flight are simulated the same way until it comes to rest, and then it is drawn from the server's poses again.
         static readonly Vector3 Gravity=new Vector3(0,-9.81f,0);
-        const float Tick=1f/30,HoldMax=2.5f,GrabSpring=.9f,GrabDamping=.5f,GrabForceConstant=4,GrabForceMax=4,LightProp=1,PropMaxSpeed=40,PropMaxSpin=30;
+        // One of the world's ticks (Server/src/physics, Unity's own step of 20 ms).
+        const float Tick=.02f,HeldDamping=.5f,HoldMax=2.5f,GrabSpring=.9f,GrabDamping=.5f,GrabForceConstant=4,GrabForceMax=4,LightProp=1,PropMaxSpeed=40,PropMaxSpin=30;
         readonly Hand hand=new Hand();
         sealed class Hand
         {
-            struct Step{internal int K;internal Vector3 P,V,W,F,Pull,Kick,Fling;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings;}
+            struct Step{internal int K;internal Vector3 P,V,W,F,T,Pull,Kick,Fling;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings;}
             internal int Index=-1;internal bool Confirmed;
-            Item item;Vector3 p,v,w,force,local,inertia,pull,kick,flung,before;Quaternion q=Quaternion.identity,turn=Quaternion.identity,beforeTurn=Quaternion.identity;
+            Item item;Vector3 p,v,w,force,torque,local,inertia,size,pull,kick,flung,before;Quaternion q=Quaternion.identity,turn=Quaternion.identity,beforeTurn=Quaternion.identity;
             bool held,pulling,rolls,contact,throwing;float flungAt,mass,friction,acc,loose;int k,first,mismatch;
             readonly Step[] steps=new Step[128];
             readonly uint[] sentSeq=new uint[256];readonly int[] sentStep=new int[256];int sentNext;
@@ -442,11 +443,13 @@ namespace StarlightCabaret
             }
             internal void Begin(NativeProps owner,Item item,int index,Vector3 grabPoint,Vector3 position,Quaternion rotation,Vector3 velocity,Vector3 spin)
             {
-                Index=index;this.item=item;p=before=position;q=beforeTurn=rotation;v=velocity;w=spin;force=kick=flung=Vector3.zero;throwing=false;held=true;pulling=false;Confirmed=false;acc=loose=0;mismatch=0;first=k;
+                Index=index;this.item=item;p=before=position;q=beforeTurn=rotation;v=velocity;w=spin;force=torque=kick=flung=Vector3.zero;throwing=false;held=true;pulling=false;Confirmed=false;acc=loose=0;mismatch=0;first=k;
                 var scale=item.Collider?item.Collider.transform.lossyScale:item.Size;
                 bool snow=item.Kind=="snow_lump";mass=item.Mass;
                 if(snow){float r=owner.LumpRadius(index);if(r>0)mass=Mathf.Max(.3f,42*r*r*r);}
                 rolls=item.Type!="box";friction=snow?(.9f+.7f)/2:(.6f+.7f)/2;inertia=Inertia(item.Type,scale,mass);
+                // (How big the stock grabber takes it to be: what its turn is weakened by.)
+                size=Extent(item.Type,scale)*2;
                 // The server holds a light thing (and a lump of snow) by its middle, anything else by the point the grab met, kept inside it.
                 if(mass<LightProp||snow)local=Vector3.zero;
                 else{var half=Extent(item.Type,scale)*(snow?.55f:1);local=Quaternion.Inverse(q)*(grabPoint-p);local=Vector3.Max(-half,Vector3.Min(half,local));}
@@ -475,12 +478,16 @@ namespace StarlightCabaret
                 it.Offset+=was-at;it.Twist=it.Twist*wasTurned*Quaternion.Inverse(turned);
             }
             static Vector3 Eye(){var grabber=PhysGrabber.instance;var view=grabber&&grabber.playerAvatar&&grabber.playerAvatar.localCamera?grabber.playerAvatar.localCamera.GetOverrideTransform():null;return view?view.position:Camera.main?Camera.main.transform.position:Vector3.zero;}
+            static readonly Collider[] near=new Collider[32];
+            static bool Among(int count,Collider c){for(int i=0;i<count;i++)if(near[i]==c)return true;return false;}
             static bool Standing(Item item)
             {
-                // props.rs: nobody lifts the thing they stand on (a ray down from the middle of the body, as the server casts it).
+                // props.rs: nobody lifts the thing they stand on: what touches a ball round the round end of the body and reaches
+                // under it, to within 12 cm of the soles (not a thing carried low against the shins).
                 var pc=PlayerController.instance;if(!pc||!pc.col||!item.Collider)return false;
-                var from=pc.col.bounds.center;float reach=pc.Crouching?.70f:1.05f;
-                return item.Collider.Raycast(new Ray(from,Vector3.down),out _,reach);
+                var b=pc.col.bounds;var feet=new Vector3(b.center.x,b.min.y,b.center.z);
+                if(!Among(Physics.OverlapSphereNonAlloc(feet+Vector3.up*.2f,.22f,near,~0,QueryTriggerInteraction.Ignore),item.Collider))return false;
+                return Among(Physics.OverlapBoxNonAlloc(feet+Vector3.up*.035f,new Vector3(.22f,.085f,.22f),near,Quaternion.identity,~0,QueryTriggerInteraction.Ignore),item.Collider);
             }
             internal void Advance(NativeProps owner,float dt)
             {
@@ -494,47 +501,89 @@ namespace StarlightCabaret
                     // (A throw sets it going in the first step after the hand let go, as prop_throw does between two ticks.)
                     bool flings=throwing&&!held;
                     var s=new Step{K=k,Held=held,Pulling=pulling,Pull=pull,Turn=turn,Standing=standing,Kick=kick,Flings=flings,Fling=flung};kick=Vector3.zero;if(flings)throwing=false;
-                    Simulate(owner,ref s,p,q,v,w,force);
-                    before=p;beforeTurn=q;p=s.P;q=s.Q;v=s.V;w=s.W;force=s.F;steps[k%steps.Length]=s;k++;
+                    Simulate(owner,ref s,p,q,v,w,force,torque);
+                    before=p;beforeTurn=q;p=s.P;q=s.Q;v=s.V;w=s.W;force=s.F;torque=s.T;steps[k%steps.Length]=s;k++;
                     if(!held)loose+=Tick;
                 }
                 // Let go, it is followed until it lies still (as the server says) or for three seconds at most.
                 if(!held&&loose>3)End(owner,true);
             }
             /// One server tick of the prop (World.step: props_hold, the physics step, props_settle), from the state given.
-            void Simulate(NativeProps owner,ref Step s,Vector3 p,Quaternion q,Vector3 v,Vector3 w,Vector3 force)
+            void Simulate(NativeProps owner,ref Step s,Vector3 p,Quaternion q,Vector3 v,Vector3 w,Vector3 force,Vector3 torque)
             {
                 // props.rs prop_throw: what it leaves with replaces what the hold gave it; most of the hold's spin goes with the hand.
                 if(s.Flings){v=s.Fling;w*=.3f;}
                 v+=s.Kick;
                 if(s.Held)
                 {
+                    // props.rs props_hold, the stock grabber's pull and turn (PhysGrabObject.PhysicsGrabbingManipulation). What it
+                    // gives is taken up in the physics step; the speed and the spin it takes off are taken off now.
                     var eye=Eye();var point=p+q*local;var puller=eye+Vector3.ClampMagnitude(s.Pull-eye,HoldMax+1);
                     var offset=puller-point;
                     var pulled=Vector3.ClampMagnitude(Vector3.ClampMagnitude(offset,GrabForceMax)*10,GrabForceMax);
                     var acceleration=Vector3.ClampMagnitude(pulled*GrabSpring-(v+Vector3.Cross(w,point-p))*GrabDamping,GrabForceMax)*2/mass*GrabForceConstant;
+                    if(acceleration.y>0&&s.Standing)acceleration.y=0;
                     float near=Mathf.Min(offset.magnitude*10,1);acceleration*=near;
-                    float gain=2*GrabForceConstant*near/mass*(GrabDamping*Tick+GrabSpring*20*Tick*Tick);
-                    acceleration/=Mathf.Max(gain,1);
+                    acceleration*=ForceScale(q,point-p,2*GrabForceConstant*near/mass);
                     var applied=Vector3.Lerp(force,acceleration,.8f);force=acceleration;
-                    if(applied.y>0&&s.Standing)applied.y=0;
-                    // The impulse at the grab point: a push and, off the middle, a twist.
-                    v+=applied*Tick;w+=Inverse(q,Vector3.Cross(point-p,applied*mass*Tick));
-                    v*=.967f;
-                    (s.Turn*Quaternion.Inverse(q)).ToAngleAxis(out float degrees,out var axis);
-                    float angle=degrees*Mathf.Deg2Rad;if(angle>Mathf.PI)angle-=2*Mathf.PI;
-                    if(float.IsNaN(axis.x)||float.IsInfinity(axis.x))axis=Vector3.zero;
-                    var desired=Vector3.ClampMagnitude(axis*angle*8,10);var spin=w*.7f;
-                    w=spin+Vector3.ClampMagnitude(desired-spin,60/(1+mass)*Tick);
+                    var twist=Vector3.Cross(point-p,applied*mass);
+                    var target=s.Turn;var error=target*Quaternion.Inverse(q);if(error.w<0)error=new Quaternion(-error.x,-error.y,-error.z,-error.w);
+                    error.ToAngleAxis(out float degrees,out var axis);
+                    var off=float.IsNaN(axis.x)||float.IsInfinity(axis.x)?Vector3.zero:axis*(degrees*Mathf.Deg2Rad);
+                    var turning=TurnToward(q,target);var eased=Vector3.Lerp(torque,turning,.9f);torque=turning;
+                    var spin=Vector3.zero;
+                    if(eased.magnitude>0){spin=Steady(q,w,eased,off,twist)*Tick;w*=.8f;}
+                    if(acceleration.magnitude>0)v*=.98f;
+                    // The pull's impulse at the grab point: a push and, off the middle, a twist; and the turn.
+                    v+=applied*Tick;w+=spin+Inverse(q,Vector3.Cross(point-p,applied*mass*Tick));
                 }
-                else force=Vector3.zero;
-                // The physics step: four substeps of gravity (Rapier's solver), then contacts, then damping.
-                var next=p+v*Tick+Gravity*(.625f*Tick*Tick);v+=Gravity*Tick;
+                else force=torque=Vector3.zero;
+                // The physics step as PhysX takes it: gravity, then damping (the stock 0.5 of a held thing), then contacts, then
+                // the move.
+                float linear=s.Held?HeldDamping:rolls?.2f:.05f,angular=s.Held?HeldDamping:rolls?1.5f:.05f;
+                v+=Gravity*Tick;v*=Mathf.Max(0,1-Tick*linear);w*=Mathf.Max(0,1-Tick*angular);
+                var next=p+v*Tick;
                 float turnBy=w.magnitude*Tick*Mathf.Rad2Deg;var nextTurn=turnBy>.0001f?(Quaternion.AngleAxis(turnBy,w.normalized)*q).normalized:q;
                 next=owner.Clear(item,next,nextTurn,ref v,friction,out contact);
-                v/=1+Tick*(rolls?.2f:.05f);w/=1+Tick*(rolls?1.5f:.05f);
                 v=Vector3.ClampMagnitude(v,PropMaxSpeed);w=Vector3.ClampMagnitude(w,PropMaxSpin);
-                s.P=next;s.Q=nextTurn;s.V=v;s.W=w;s.F=force;
+                s.P=next;s.Q=nextTurn;s.V=v;s.W=w;s.F=force;s.T=torque;
+            }
+            /// PhysGrabObject.GrabForceScaleGet for one holder: less pull the harder the grab point is to move.
+            float ForceScale(Quaternion q,Vector3 arm,float gain)
+            {
+                var r=Quaternion.Inverse(q)*arm;var k=new Vector3(inertia.x>0?mass/inertia.x:0,inertia.y>0?mass/inertia.y:0,inertia.z>0?mass/inertia.z:0);
+                float a=r.y*r.y*k.z+r.z*r.z*k.y,b=r.x*r.x*k.z+r.z*r.z*k.x,c=r.x*r.x*k.y+r.y*r.y*k.x,d=r.x*r.y*k.z,e=r.x*r.z*k.y,f=r.y*r.z*k.x;
+                float sum=a+b+c,squares=a*a+b*b+c*c+2*(d*d+e*e+f*f),stiff=1+.5f*(sum+Mathf.Sqrt(Mathf.Max(0,2*squares-sum*sum)));
+                return 1/Mathf.Max(1,gain*stiff*(GrabDamping*Tick+GrabSpring*20*Tick*Tick));
+            }
+            static float Angle(Vector3 a,Vector3 b)=>Mathf.Atan2(Vector3.Cross(a,b).magnitude,Vector3.Dot(a,b))*Mathf.Rad2Deg;
+            /// PhysGrabObject.GrabTorqueGet (grab strength 1, not turned by hand): an angular acceleration toward the target.
+            Vector3 TurnToward(Quaternion q,Quaternion target)
+            {
+                Vector3 forward=q*Vector3.forward,up=q*Vector3.up,wantForward=target*Vector3.forward,wantUp=target*Vector3.up,sum=Vector3.zero;
+                var across=Vector3.Cross(forward,wantForward);if(across.sqrMagnitude>0)sum+=across.normalized*Mathf.Min(Angle(forward,wantForward),60);
+                across=Vector3.Cross(up,wantUp);if(across.sqrMagnitude>0)sum+=across.normalized*Mathf.Min(Angle(up,wantUp),60);
+                sum=Vector3.ClampMagnitude(sum,60).normalized;
+                float heft=Mathf.Clamp01(mass)*(mass>1?.9f:1),off=Angle(forward,wantForward)/180+Angle(up,wantUp)/180;
+                sum*=off*15*heft*Tick*heft;
+                var rest=target*Quaternion.Inverse(q);
+                float left=2*Mathf.Atan2(new Vector3(rest.x,rest.y,rest.z).magnitude,Mathf.Abs(rest.w))*Mathf.Rad2Deg/30;
+                var result=sum*11*Mathf.Min(left,1);
+                float weight=Mathf.Max(mass*30,1)/7*mass*6/2,height=size.y*size.y;if(height>10)height*=2.5f;
+                result/=(1+(height+size.x*size.x+size.z*size.z)*4)/2;
+                return result*(6500/weight);
+            }
+            /// PhysGrabObject.GrabTorqueStableGet: what the body's own spin and the pull's twist will do over the step, taken off.
+            Vector3 Steady(Quaternion q,Vector3 w,Vector3 turning,Vector3 error,Vector3 twist)
+            {
+                float keep=Mathf.Clamp01(1-HeldDamping*Tick),magnitude=turning.magnitude;
+                if(keep<=.0001f||magnitude<=.0001f)return turning;
+                float along=Mathf.Max(0,Vector3.Dot(error,turning/magnitude));
+                var spinUp=Inverse(q,twist);
+                float stiffness=2*magnitude/Mathf.Max(along,.0001f),damped=stiffness*Tick*Tick*keep;
+                var coming=(w*.8f+spinUp*Tick)*keep;
+                var correction=Quaternion.Inverse(q)*(coming*(stiffness*Tick));
+                return (turning-q*correction)/(1+damped);
             }
             Vector3 Inverse(Quaternion q,Vector3 torque){var local=Quaternion.Inverse(q)*torque;return q*new Vector3(local.x/inertia.x,local.y/inertia.y,local.z/inertia.z);}
             internal void Server(NativeProps owner,Item it,ulong tick,Vector3 position,Quaternion rotation,int holder,int holders,bool asleep)
@@ -572,12 +621,12 @@ namespace StarlightCabaret
                 for(int n=at+1;n<k;n++)
                 {
                     var next=steps[n%steps.Length];
-                    Simulate(owner,ref next,state.P,state.Q,state.V,state.W,state.F);
+                    Simulate(owner,ref next,state.P,state.Q,state.V,state.W,state.F,state.T);
                     steps[n%steps.Length]=next;state=next;
                 }
                 // (What the newest step moved it by, as replayed.)
                 if(k-2>=first){var last=steps[(k-2)%steps.Length];before=last.P;beforeTurn=last.Q;}
-                p=state.P;q=state.Q;v=state.V;w=state.W;force=state.F;
+                p=state.P;q=state.Q;v=state.V;w=state.W;force=state.F;torque=state.T;
                 Pose(out var now,out var nowTurned);
                 it.Offset+=was-now;it.Twist=it.Twist*wasTurned*Quaternion.Inverse(nowTurned);
             }
