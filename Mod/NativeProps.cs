@@ -238,6 +238,14 @@ namespace StarlightCabaret
             float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
             return (float)Math.Max(0,now-crept-tick/30.0)+Mathf.Clamp(rtt/2000f,0,.1f);
         }
+        /// The server's tick now as far as this client can tell (fractional), -1 before the first sample: the stage
+        /// screen's playhead runs on it (ScreenVideo).
+        internal static double TickNow()
+        {
+            if(!clocked)return -1;double now=Time.unscaledTimeAsDouble,crept=clock+(now-clockAt)*.003;
+            float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
+            return (now-crept+Mathf.Clamp(rtt/2000f,0,.1f))*30;
+        }
         const float MostAhead=.2f;
         /// Where the server has a prop now, as far as this client can tell: its newest pose carried forward by its speed and
         /// spin for as long as that pose is old (instead of drawn a sample behind it). A thrown one falls as it goes and stops
