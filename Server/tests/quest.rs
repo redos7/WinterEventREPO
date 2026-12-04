@@ -1891,3 +1891,181 @@ fn mirrors_with_two_players_take_a_side_and_a_plate_each() {
     }
     assert!(rounds.contains(&true), "no run of eight needed the half turn of the last mirror: {rounds:?}");
 }
+
+// ---- the chest
+
+/// One tick in which each of these players sends input, as several clients do between two ticks
+/// (anybody not named keeps what they last sent).
+fn drive_all(g: &mut Game, inputs: Vec<(i32, Input)>) {
+    for (actor, input) in inputs {
+        g.seq += 1;
+        g.r.input(actor, Input { seq: g.seq, ..input }).unwrap();
+    }
+    g.r.step();
+}
+
+/// The chest room. The chest weighs 2.6 kg for every member of the team and one pair of hands lifts
+/// some 2.9 kg, so the whole team carries it, over the two low walls across the room, onto the pedestal.
+/// The carriers walk side by side behind it, each holding the lid above their own lane (all in the same
+/// ticks); they wait for it when it sags or lags, and jump each wall together once the chest is over it.
+/// How heavy it is nobody is told: the hands learn it as they lift.
+fn play_chest(g: &mut Game, team: &[i32]) -> Value {
+    let def = g.def("chest");
+    let chest = usizes(&def["props"])[0];
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let (lo, hi) = zone_of(&def["puzzle"]["zone"]);
+    let half = box_size(g, chest).map(|x| x / 2.);
+    let floor = c[1];
+    // The low walls across the room, as the players see them: [near face, far face, top].
+    let shipped = map();
+    let origin = shipped.origin;
+    let mut walls: Vec<[f32; 3]> = shipped
+        .quest
+        .as_ref()
+        .unwrap()
+        .colliders
+        .iter()
+        .filter(|b| {
+            let top = b.center[1] + b.size[1] / 2.;
+            b.size[0] > size[0] * 0.9 && top > 0.05 && top < 1.2 && (b.center[0] + origin[0] - c[0]).abs() < 0.5 && (b.center[2] + origin[2] - c[2]).abs() < size[2] / 2.
+        })
+        .map(|b| [b.center[2] + origin[2] - b.size[2] / 2., b.center[2] + origin[2] + b.size[2] / 2., b.center[1] + origin[1] + b.size[1] / 2.])
+        .collect();
+    walls.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    assert_eq!(walls.len(), 2, "two low walls cross the chest room");
+    let (goal_x, goal_z) = ((lo[0] + hi[0]) / 2., (lo[2] + hi[2]) / 2.);
+    // Carried with its bottom some 0.4 m over the walls, its middle 1.4 m ahead of the carriers.
+    let high = walls.iter().map(|w| w[2]).fold(floor, f32::max) + half[1] + 0.4;
+    let behind = 1.4;
+    let (start, _) = pose(g, chest);
+    // Side by side, west to east as they stand; whoever has the way clear takes their place first.
+    let mut team: Vec<i32> = team.to_vec();
+    team.sort_by(|a, b| g.at(*a)[0].total_cmp(&g.at(*b)[0]));
+    let k = team.len();
+    let lane = |j: usize| start[0] + (j as f32 - (k as f32 - 1.) / 2.) * 0.8;
+    let mut order: Vec<usize> = (0..k).collect();
+    order.sort_by(|a, b| {
+        let (xa, xb) = (g.at(team[*a])[0], g.at(team[*b])[0]);
+        let (ea, eb) = (lane(*a) > xa, lane(*b) > xb);
+        eb.cmp(&ea).then(if ea { xb.total_cmp(&xa) } else { xa.total_cmp(&xb) })
+    });
+    for j in order {
+        assert!(g.walk(team[j], lane(j), start[2] - behind), "carrier {} could not get behind the chest: {:?}", team[j], g.at(team[j]));
+        g.stand(team[j], 1);
+    }
+    let mut grips: Vec<Grip> = (0..k).map(|j| Grip::take(g, team[j], chest, [((lane(j) - start[0]) * 0.75).clamp(-half[0] + 0.05, half[0] - 0.05), half[1], 0.])).collect();
+    // Where its middle should be: lifted where it lies, carried, lowered onto the pedestal.
+    let mut want = [start[0], high, start[2]];
+    let (mut phase, mut crossing, mut lowered, mut sag, mut released) = (0, None::<(usize, u32)>, 0, 0f32, false);
+    for tick in 0..3600 {
+        let (at, q) = pose(g, chest);
+        let feet: Vec<[f32; 3]> = team.iter().map(|a| g.at(*a)).collect();
+        let line = feet.iter().map(|f| f[2]).sum::<f32>() / k as f32;
+        let ok = (want[1] - at[1]).abs() < 0.15 && flat(at, want) < 0.3;
+        if phase == 1 {
+            sag = sag.max(want[1] - at[1]);
+        }
+        // Where the line walks to (None: it stands), how fast, and whether it jumps.
+        let (mut to, mut pace, mut jump) = (None, 0.4, false);
+        match phase {
+            0 => {
+                if at[1] > high - 0.1 {
+                    phase = 1;
+                }
+            }
+            1 => {
+                if let Some((w, since)) = crossing {
+                    jump = since == 0;
+                    (to, pace) = (Some(walls[w][1] + 0.6), 1.);
+                    let over = feet.iter().all(|f| f[2] > walls[w][1] + 0.35 && f[1] < floor + 0.95);
+                    crossing = if over || since > 60 { None } else { Some((w, since + 1)) };
+                } else if ok {
+                    match walls.iter().position(|w| line < w[1]) {
+                        // At a wall: once the chest is over it, over it go the carriers, at a walk.
+                        Some(w) if line + 0.5 >= walls[w][0] => {
+                            if at[2] - half[2] > walls[w][1] + 0.05 {
+                                crossing = Some((w, 0));
+                                (to, pace, jump) = (Some(walls[w][1] + 0.6), 1., true);
+                            }
+                        }
+                        Some(w) => to = Some((walls[w][0] - 0.45).min(goal_z - behind)),
+                        None => to = Some(goal_z - behind),
+                    }
+                }
+                want = [goal_x, high, (line + behind).min(goal_z)];
+                if crossing.is_none() && line >= goal_z - behind - 0.08 && flat(at, [goal_x, 0., goal_z]) < 0.06 {
+                    phase = 2;
+                }
+            }
+            _ => {
+                // Down until it rests on the pedestal, then let go of it together.
+                want[1] = (want[1] - 0.01).max(lo[1] - 0.05);
+                if want[1] <= lo[1] {
+                    lowered += 1;
+                }
+            }
+        }
+        if lowered > 20 {
+            let inputs = grips.iter().map(|grip| (grip.actor, grip.ease(at, q))).collect();
+            drive_all(g, inputs);
+            for grip in &grips {
+                g.r.action(grip.actor, Action::PropRelease).unwrap();
+            }
+            eprintln!("chest: set down after {tick} ticks of carrying, it sagged {sag:.2} m at most on the way");
+            released = true;
+            break;
+        }
+        let inputs = grips
+            .iter_mut()
+            .enumerate()
+            .map(|(j, grip)| {
+                let walk = to.map_or(Input::default(), |z| heading(feet[j], lane(j), z, pace));
+                let hand = [want[0] + grip.local[0], want[1] + grip.local[1], want[2] + grip.local[2]];
+                (grip.actor, grip.hold(at, q, hand, Input { jump, ..walk }))
+            })
+            .collect();
+        drive_all(g, inputs);
+    }
+    assert!(released, "the chest was not brought to the pedestal: it is at {:?} (wanted at {want:?}, phase {phase}), the carriers at {:?}", pose(g, chest).0, team.iter().map(|a| g.at(*a)).collect::<Vec<_>>());
+    for &actor in &team {
+        g.stand(actor, 1);
+    }
+    g.wait(30);
+    outcome(g, "chest", &format!("carried by {}", team.len()))
+}
+
+#[test]
+fn chest_is_carried_over_both_walls_onto_the_pedestal_by_a_lone_player() {
+    let mut g = solo("chest");
+    let result = play_chest(&mut g, &[1]);
+    assert_eq!(result["outcome"], "solved", "{result}");
+}
+
+#[test]
+fn chest_takes_both_pairs_of_hands_of_a_team_of_two() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    start(&mut g, 1, "chest");
+    let chest = usizes(&g.def("chest")["props"])[0];
+    let half = box_size(&g, chest).map(|x| x / 2.);
+    // One of the two alone pulls up with all they have: it does not leave the floor.
+    let (from, _) = pose(&g, chest);
+    assert!(g.walk(1, from[0], from[2] - 1.3));
+    g.stand(1, 1);
+    let grip = Grip::take(&mut g, 1, chest, [0., half[1], 0.]);
+    let mut highest = from[1];
+    for _ in 0..90 {
+        let (at, q) = pose(&g, chest);
+        highest = highest.max(at[1]);
+        let hand = on_prop(at, q, grip.local);
+        g.drive(1, Input { pull: Some([hand[0], hand[1] + 1.5, hand[2]]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+    }
+    assert!(highest < from[1] + 0.1, "one of two lifted the chest from {:.2} to {highest:.2}", from[1]);
+    let (at, q) = pose(&g, chest);
+    g.drive(1, grip.ease(at, q));
+    g.r.action(1, Action::PropRelease).unwrap();
+    g.stand(1, 30);
+    // Both together carry it.
+    let result = play_chest(&mut g, &[1, 2]);
+    assert_eq!(result["outcome"], "solved", "{result}");
+}
