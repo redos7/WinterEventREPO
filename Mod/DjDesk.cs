@@ -166,7 +166,7 @@ namespace StarlightCabaret
                 k.Written=Value(s);
             }
         }
-        void Show(Knob k)
+        void Paint(Knob k)
         {
             var s=k?.S;if(!s)return;string value=k.Shows(),name=k.Name();
             if(s.segmentText&&s.segmentText.text!=value)s.segmentText.text=value;
@@ -312,7 +312,7 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             if(!popup)return;var m=DjDeck.Mixer;bool desk=DjDeck.KeysActive;
-            foreach(var k in knobs)Show(k);
+            foreach(var k in knobs)Paint(k);
             for(int d=0;d<2;d++)
             {
                 var v=decks[d];var deck=m[d];var side=DjDeck.Sides[d];
