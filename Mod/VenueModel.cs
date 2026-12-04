@@ -16,6 +16,8 @@ namespace StarlightCabaret
         // The hall's thirty chairs, then whatever there is to sit on out of doors (benches, the logs by the fire).
         public Transform[] Seats = new Transform[30];
         public const int Chairs = 30;
+        // The map's lamps that stand out on the snow, lit at NightLevels.LampsOutdoors (the rest at NightLevels.Lamps).
+        static readonly string[] OutdoorLamps = {"Garden lantern","Frostline marker","FROST HALT lantern","NOEL EXPRESS lantern","Snow shed oil lamp"};
         public readonly Dictionary<Collider,int> SeatHits = new Dictionary<Collider,int>();
         // A bench is one thing to look at and two places to sit: the one nearer to where one looks is offered.
         public readonly Dictionary<Collider,int[]> SeatSets = new Dictionary<Collider,int[]>();
@@ -164,6 +166,8 @@ namespace StarlightCabaret
                 if(high!=null){using(var data=new MemoryStream()){high.CopyTo(data);var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name="High detail "+name,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4,ignoreMipmapLimit=true};owned.Add(tex);if(!ImageConversion.LoadImage(tex,data.ToArray(),false))throw new InvalidDataException("Invalid sky texture");if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);}}
                 // The painted sky is turned down with the night (NightLevels); the moon and the stars are drawn over it.
                 if(name=="Midwinter sky")albedo=new Color(albedo.r*NightLevels.Sky,albedo.g*NightLevels.Sky,albedo.b*NightLevels.Sky,albedo.a);
+                // The plain, the drifts and the embankment: snow that the moon can make read as snow (NightLevels).
+                if(name=="Ice blue")albedo=NightLevels.PackedSnow.gamma;
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", albedo);
                 if (mat.HasProperty("_Color")) mat.SetColor("_Color", albedo);
                 if ((string)m["alphaMode"]=="BLEND")
@@ -256,7 +260,7 @@ namespace StarlightCabaret
             WalkBounds=Rect.MinMaxRect((float)bounds[0],(float)bounds[1],(float)bounds[2],(float)bounds[3]);
             // Supply a local night bounce for the cabaret meshes.
             var nightProbe=new SphericalHarmonicsL2();
-            nightProbe.AddAmbientLight(NightLevels.Bounce);
+            nightProbe.AddAmbientLight(NightLevels.SkyFill);
             var nightBounce=new MaterialPropertyBlock();
             nightBounce.CopySHCoefficientArraysFrom(new[]{nightProbe});
             var fill=Child("Moonlit room fill").AddComponent<Light>();
@@ -277,15 +281,22 @@ namespace StarlightCabaret
                 return copy;
             }
             Material iceBlue=Named("Ice blue"),glazed=Copy(iceBlue,"Ice blue glaze",.93f),creekIce=Named("Deep glacial ice"),frosted=Copy(creekIce,"Frosted creek ice",.12f);
+            // The packed snow was made lighter (NightLevels.PackedSnow); where this paint is not snow out on the grounds
+            // (the glazed ice, the station's walls, the courtyard's plinth, the creek's frost) it keeps the map's colour.
+            Material stone=Copy(iceBlue,"Ice blue stone",.07f);var mapIce=iceBlue?iceBlue.color:Color.white;
+            var mapIceFactor=doc["materials"].FirstOrDefault(m=>(string)m["name"]=="Ice blue")?["pbrMetallicRoughness"]?["baseColorFactor"];
+            if(mapIceFactor!=null)mapIce=Rgb(mapIceFactor).gamma;
+            foreach(var keep in new[]{glazed,stone})if(keep){if(keep.HasProperty("_Color"))keep.SetColor("_Color",mapIce);if(keep.HasProperty("_BaseColor"))keep.SetColor("_BaseColor",mapIce);}
             if(frosted)
             {
-                var dull=Color.Lerp(creekIce.color,iceBlue?iceBlue.color:creekIce.color,.55f);
+                var dull=Color.Lerp(creekIce.color,iceBlue?mapIce:creekIce.color,.55f);
                 if(frosted.HasProperty("_Color"))frosted.SetColor("_Color",dull);if(frosted.HasProperty("_BaseColor"))frosted.SetColor("_BaseColor",dull);
             }
             Material[] Paints(string node,Material[] palette)
             {
                 if(glazed&&(node=="35 | Moonlight icehouse"||node.StartsWith("Prism mirror ",StringComparison.Ordinal)))return palette.Select(x=>x==iceBlue?glazed:x).ToArray();
                 if(frosted&&node=="Glasswater creek and moraine")return palette.Select(x=>x==creekIce?frosted:x).ToArray();
+                if(stone&&(node=="31 | Winterglass station walls"||node=="18 | Snow court and lantern walks"))return palette.Select(x=>x==iceBlue?stone:x).ToArray();
                 return palette;
             }
             foreach(var n in doc["nodes"])
@@ -320,9 +331,11 @@ namespace StarlightCabaret
                     var d=lightDefs[(int)n["extensions"]["KHR_lights_punctual"]["light"]];
                     var lamp=go.AddComponent<Light>();lamp.type=LightType.Point;lamp.color=Rgb(d["color"]);lamp.range=(float)d["range"];
                     lamp.intensity=Mathf.Sqrt((float)d["intensity"])*.30f;lamp.shadows=LightShadows.None;
-                    // The blue lamps low over the fields and at the east casements stand for moonlight off the snow; the rest
-                    // are lamps, but for the two fires (NightLevels).
-                    if(name.StartsWith("Blue snow return ",StringComparison.Ordinal)||name.StartsWith("East casement",StringComparison.Ordinal))lamp.intensity*=NightLevels.Moonlight;
+                    // The blue lamps low over the fields stood in for moonlight off the snow, those at the east casements for
+                    // the moon through them; the rest are lamps, but for the two fires (NightLevels).
+                    if(name.StartsWith("Blue snow return ",StringComparison.Ordinal))lamp.intensity*=NightLevels.SnowReturn;
+                    else if(name.StartsWith("East casement",StringComparison.Ordinal))lamp.intensity*=NightLevels.Moonlight;
+                    else if(OutdoorLamps.Any(o=>name.StartsWith(o,StringComparison.Ordinal)))lamp.intensity*=NightLevels.LampsOutdoors;
                     else if(!name.EndsWith(" fire",StringComparison.Ordinal))lamp.intensity*=NightLevels.Lamps;
                     if(name.StartsWith("Moon shaft ",StringComparison.Ordinal))
                     {
