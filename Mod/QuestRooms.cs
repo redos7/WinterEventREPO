@@ -320,7 +320,11 @@ namespace StarlightCabaret
         // staff: runs the evening or films it. inside: the local player is in this room (or aboard, for the night run).
         void Present(View view,JObject run,JObject quest,bool staff,bool inside,Vector3 body)
         {
-            int team=(int?)run?["team"]??0;bool privileged=staff||(inside&&body.y>2.2f);
+            int team=(int?)run?["team"]??0;
+            // On the gallery (the floor's, the library's): high up and over its deck, which runs 2.2 m deep along the
+            // room's low-z wall. Height alone let someone standing on furniture, or jumping off it, read what is the gallery's.
+            float gallery=view.Centre.z-((float?)view.Def["size"]?[2]??0f)/2f+2.3f;
+            bool privileged=staff||(inside&&body.y>2.2f&&body.z<gallery);
             if(team==0)
             {
                 Set(view.Board,"<b>"+view.Title+"</b>\n<size=70%>свободно</size>");
@@ -334,6 +338,10 @@ namespace StarlightCabaret
                 return;
             }
             var state=(JObject)run["state"];string hint=(string)run["hint"];string status=Status(view,state,run);
+            // The telegraph's code is for the board's side of the glass only, as the photolab's called sign: the one at the
+            // buttons has to be told it (through clear glass it read from the buttons too, and one player did it alone).
+            if(view.Type=="sequence"&&!staff&&!(inside&&Mathf.Sign(body.x-view.Centre.x)==Mathf.Sign(view.BoardAt.x-view.Centre.x)))
+            {int cut=status.IndexOf('\n');status="Шифр виден только с той стороны стекла"+(cut<0?"":status.Substring(cut));}
             bool secret=view.Type=="sort"&&(bool?)view.Def["puzzle"]["secret"]==true;
             // Hard: the bins carry their numbers only, and the board says which wants what.
             bool strict=view.Type=="sort"&&(bool?)state["strict"]==true;

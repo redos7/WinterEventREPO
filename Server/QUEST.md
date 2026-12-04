@@ -69,12 +69,12 @@ back when a run starts) and `puzzle`:
 | type | solved when |
 | --- | --- |
 | `wardrobe` | everyone in the room wears a different one of the drawn costumes (one a member: the whole set while all are there) and all show the drawn face at once, for a second |
-| `sequence` | the drawn code is pressed in order; a wrong button clears the entry and counts a mistake |
+| `sequence` | the drawn code is pressed in order; a wrong button clears the entry and counts a mistake; clients write the code on the board for the board's side of the glass only (the buttons' side is told it) |
 | `scale` | released weights resting on the plate add up to the drawn target |
 | `deliver` | the named prop rests in the zone; with `all_hands` it weighs 2.6 kg per member in the room, too much for fewer hands (a member sent home or dropped takes their share along) |
 | `sort` | every prop of each kind rests, released, in the bin drawn for that kind |
 | `reach` | the button is pressed (it is placed where only a built stair of crates reaches) |
-| `floor` | every walker in the room (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included; with no walker left the run ends as skipped |
+| `floor` | every walker in the room (every second member; the others start on the gallery and guide) stands in the goal zone; a tile off the drawn path sends that player back, jumping over it included, and so does going round the grid beside it; with no walker left the run ends as skipped; clients light the path for someone on the gallery |
 | `boiler` | every valve's pressure stays inside 35–65 for fifteen seconds; pressure rises by itself, a press vents, a gauge that reaches 100 blows back to 50 and counts a mistake |
 | `memory` | all pairs are found; two open drawers that differ close again and count a mistake |
 | `mirrors` | the beam reaches the receiver while the floor plates are stood on (one a person in the room, up to all); each press turns that mirror and the next one a quarter |
@@ -82,7 +82,7 @@ back when a run starts) and `puzzle`:
 | `pipes` | water entering the wall on the left reaches the outlet on the right and holds for a second; a press turns one section a quarter (straight, elbow and tee sections; the drawn layout always has a way through) |
 | `order` | the drawn recipe is laid on the counter one ingredient at a time, in order; a wrong ingredient counts a mistake and puts every prop of the room back |
 | `plates` | the lever is pulled while exactly the drawn number of members stands on every plate (the counts leave one member free for the lever; drawn again for the people in the room when one goes) |
-| `sort` with `secret` | as `sort`, but clients only write the catalogue out for a member standing on the gallery |
+| `sort` with `secret` | as `sort`, but clients only write the catalogue out for a member standing on the gallery (over its deck and above 2.2 m: height alone is furniture) |
 | `toss` | a ball comes to rest in each tub of the drawn order; a ball in the wrong tub clears the count, a member who steps over the line is sent back, a ball lying on the field comes home |
 | `relay` | the frame carrying the called sign is pressed while it is called, `length` times running; the called sign changes every `window` seconds, a missed window or a wrong frame clears the run |
 | `cellar` | the marks whose signs are on the board are pressed in order; clients only draw a mark near the room's one `lantern` prop |
@@ -133,7 +133,10 @@ run ends (`voyage_running`). It ends unsolved when the train stops at home.
 Answers are drawn per run. They are part of the public room state
 (`quest.rooms[i].state`) because the puzzles are about cooperation, not
 secrecy from a packet sniffer: a board that only half the team can see is
-enforced by the room's geometry.
+enforced by the room's geometry, and where a clear glass or a gallery does not
+hide it by itself, by the client writing it out only on the reader's side (the
+telegraph's code, the photolab's called sign) or on the gallery's deck (the
+floor's path, the library's catalogue).
 
 ## The hunt and the scores
 
