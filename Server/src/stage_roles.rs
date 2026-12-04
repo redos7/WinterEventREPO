@@ -30,6 +30,8 @@ pub const DJ_TITLE_CHARS: usize = 80;
 // One change a second (TICK_HZ ticks) is plenty for a title and a crossfader seen across the hall; the client
 // sends the latest at most that often and puts right what was refused on its next send.
 const DJ_TRACK_TICKS: u64 = crate::TICK_HZ as u64;
+// How far from the desk's spot a DJ is heard through the hall's speakers (the mod's StageRoles.Amplified).
+const DJ_REACH: f32 = 1.5;
 // On the stage, audience's left of the microphone, behind the booth and facing the hall.
 // (The deck's top is 0.47 m; a standing body's centre is 0.85 m above its feet.)
 const DJ_POSITION: [f32;3] = [-2.2,1.32,5.85];
@@ -153,20 +155,59 @@ impl Room {
     fn dj_track(&mut self,actor:i32,title:String,decks:u8,fader:u8)->Result<()> {
         let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.kind!=StageRole::Dj{return Err("dj_required".into());}
-        if !p.role.at_desk{return Err("dj_desk_required".into());}
         // A title is one line of text: control characters (a newline, a bidi override) are refused, not cleaned.
         let title=title.trim().to_string();
         if title.chars().count()>DJ_TITLE_CHARS{return Err("title_too_long".into());}
         if title.chars().any(|c|c.is_control()||('\u{202a}'..='\u{202e}').contains(&c)||('\u{2066}'..='\u{2069}').contains(&c)){return Err("invalid_title".into());}
         if decks>3||fader>100{return Err("invalid_dj_track".into());}
         if title.is_empty(){
-            // Silence is always accepted: the hall must not go on showing a track that has stopped.
-            if self.dj_track.take().is_some(){self.revision+=1;}
+            // Silence is always accepted, wherever the DJ is: the hall must not go on showing a track that has stopped.
+            if self.dj_track.as_ref().is_some_and(|t|t.actor==actor){self.dj_track=None;self.revision+=1;}
             return Ok(());
         }
+        // At the desk: put there (F, E at the booth), or standing within its reach, as the clients amplify a DJ.
+        let near=(self.physics.bodies[p.body].translation()-self.map.point(DJ_POSITION)).length()<DJ_REACH;
+        if !p.role.at_desk&&!near{return Err("dj_desk_required".into());}
         if let Some(t)=&self.dj_track{if t.actor==actor&&t.title==title&&t.decks==decks&&t.fader==fader{return Ok(());}}
         if self.dj_track_at.is_some_and(|at|self.tick<at+DJ_TRACK_TICKS){return Err("dj_track_rate".into());}
         self.dj_track=Some(DjTrack{actor,title,decks,fader});self.dj_track_at=Some(self.tick);
         self.revision+=1;Ok(())
+    }
+}
+#[cfg(test)]
+mod dj_track_regression {
+    use super::*;
+    use std::sync::Arc;
+    fn room() -> Room {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("dj-track".into(), map, 1).unwrap();
+        r.open = true;
+        for a in 1..=2 { r.join(a, format!("dj{a}")).unwrap(); r.set_role(a, StageRole::Dj).unwrap(); }
+        r
+    }
+    fn stand(r: &mut Room, actor: i32, offset: Vector) {
+        let pos = r.map.point(DJ_POSITION) + offset;
+        let body = &mut r.physics.bodies[r.players[&actor].body];
+        body.set_translation(pos, true);
+        body.set_linvel(Vector::ZERO, true);
+    }
+    fn track(title: &str) -> Action { Action::DjTrack { title: title.into(), decks: 1, fader: 0 } }
+    #[test]
+    fn a_dj_who_walked_up_to_the_desk_is_shown_and_silence_comes_from_anywhere() {
+        let mut r = room();
+        // Walked up, not put there (no F): the clients amplify a DJ within reach of the desk, so the hall is told too.
+        stand(&mut r, 1, Vector::new(0., 0., -0.6));
+        assert!(!r.players[&1].role.at_desk);
+        r.action(1, track("Walked up")).unwrap();
+        assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["title"], "Walked up");
+        // Another DJ out of reach is refused, and their silence does not take the first one's title down.
+        stand(&mut r, 2, Vector::new(3., 0., -3.));
+        assert_eq!(r.action(2, track("Mine")).unwrap_err(), "dj_desk_required");
+        r.action(2, track("")).unwrap();
+        assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["title"], "Walked up");
+        // Walked away, the DJ's own silence is still taken.
+        stand(&mut r, 1, Vector::new(4., 0., -4.));
+        r.action(1, track("")).unwrap();
+        assert_eq!(r.snapshot()["stage_roles"]["dj_track"], serde_json::Value::Null);
     }
 }

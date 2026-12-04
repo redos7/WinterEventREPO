@@ -186,6 +186,8 @@ namespace StarlightCabaret
             if(!atDesk)
             {
                 if(m.A.Playing||m.B.Playing||Sides.Any(s=>s.Loading))Stop(wasAtDesk?"Музыка на паузе: диджей отошёл от пульта":"");
+                // The hall's display is taken down by the DJ who walked away (stepping off by F the server does it).
+                Report(false);
                 wasAtDesk=false;KeysActive=false;SaveSoon();return;
             }
             wasAtDesk=true;
@@ -228,13 +230,15 @@ namespace StarlightCabaret
         // ---- what is playing, told to the hall (the server's dj_track; a server without it is not asked)
         static string sentTitle;static int sentDecks=-1,sentFader=-1,unanswered;static float sentAt=-100;
         internal static bool ServerShowsTrack=>NativeCabaretClient.World?["stage_roles"] is JObject s&&s.ContainsKey("dj_track");
-        static void Report()
+        static void Report(bool here=true)
         {
             if(!ServerShowsTrack)return;var m=DjMixer.Live;
-            string title=OnAir;if(title.Length>80)title=title.Substring(0,79)+"…";
+            string title=here?OnAir:"";if(title.Length>80)title=title.Substring(0,79)+"…";
+            // Away from the desk there is only a title of one's own to take down.
+            if(!here&&(int?)(NativeCabaretClient.World["stage_roles"]["dj_track"] as JObject)?["actor"]!=CabaretNetwork.Actor)return;
             int decks=(m.A.Playing?1:0)|(m.B.Playing?2:0),fader=title.Length==0?0:Mathf.RoundToInt(m.Fader*20)*5;if(title.Length==0)decks=0;
             var shown=NativeCabaretClient.World["stage_roles"]["dj_track"] as JObject;
-            bool agrees=title.Length==0?shown==null:shown!=null&&(int?)shown["actor"]==CabaretNetwork.Actor&&(string)shown["title"]==title&&(int?)shown["decks"]==decks&&(int?)shown["fader"]==fader;
+            bool agrees=title.Length==0?shown==null||(int?)shown["actor"]!=CabaretNetwork.Actor:shown!=null&&(int?)shown["actor"]==CabaretNetwork.Actor&&(string)shown["title"]==title&&(int?)shown["decks"]==decks&&(int?)shown["fader"]==fader;
             if(agrees){unanswered=0;sentTitle=title;sentDecks=decks;sentFader=fader;return;}
             // At most one a second and a bit (the server's limit is one a second); a server that keeps not taking it is asked less.
             float wait=unanswered>4?10:1.2f;
