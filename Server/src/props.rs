@@ -3,11 +3,12 @@
 // a puzzle such as "the crate rests on the plate" must be decided by the
 // server. Clients render these bodies and may predict only their own hold.
 //
-// The hold model follows the stock grabber (spring 0.9, damping 0.5, force
-// constant 4, force limit 4, reach 4 m, hold distance 1-2.5 m): acceleration is
-// bounded by 32/mass, so one player cannot lift anything much heavier than
-// about 3 kg, several holders add up, and a player cannot raise the prop they
-// are standing on.
+// The hold is the stock grabber's (PhysGrabObject.PhysicsGrabbingManipulation, step for step at the game's own
+// 50 Hz): a spring of 0.9 with damping 0.5, force constant 4, force limit 4, reach 4 m, hold distance 1-2.5 m,
+// scaled down by how hard the grab point is to move (its inertia and the step), and the stock turn toward the
+// grabber's orientation with its stabiliser; a held thing has the stock 0.5 of damping and loses a fiftieth of its
+// speed and a fifth of its spin a step. Acceleration is bounded by 32/mass, so one player cannot lift anything much
+// heavier than about 3 kg, several holders add up, and a player cannot raise the prop they are standing on.
 
 pub const MAX_PROPS: usize = 160;
 const PROP_MAX_HOLDERS: usize = 4;
@@ -25,6 +26,10 @@ const GRAB_FORCE_CONSTANT: f32 = 4.;
 const GRAB_FORCE_MAX: f32 = 4.;
 const PROP_MAX_SPEED: f32 = 40.;
 const PROP_MAX_SPIN: f32 = 30.;
+/// A held thing's damping (the stock grabbed object's drag and angular drag).
+const HELD_DAMPING: f32 = 0.5;
+/// The stock game sweeps a valuable (continuous collision) only while it goes faster than this.
+const PROP_CCD_SPEED: f32 = 5.;
 // A non-pushable prop outranks player capsules in the solver: walking into it
 // stops the player instead of shoving it at walking speed.
 const PROP_DOMINANCE: i8 = 10;
@@ -85,6 +90,11 @@ impl PropShape {
             PropShape::Capsule { half_height, radius } => ColliderBuilder::capsule_y(half_height, radius),
             PropShape::Cylinder { half_height, radius } => ColliderBuilder::cylinder(half_height, radius),
         }
+    }
+    /// The free damping (linear, angular) of a thing nobody holds. Round bodies have no rolling resistance in the
+    /// solver: without more of it a nudged ball crosses the hall and never sleeps.
+    fn damping(&self) -> (f32, f32) {
+        if self.rolls() { (0.2, 1.5) } else { (0.05, 0.05) }
     }
 }
 fn prop_identity() -> [f32; 4] {
@@ -159,6 +169,8 @@ struct Grab {
     yaw: f32,
     rotation: Rotation,
     force: Vector,
+    // The stock grabber's last turning (currentTorqueForce), eased into the next.
+    torque: Vector,
     // Where it was last pulled to, from the holder's eye. The stock grabber stops saying where it pulls the
     // moment it lets go, a frame before the release itself arrives: the throw of a release is measured from
     // this, not from a point along the aim at the distance the thing was first taken at (which kicked a
@@ -168,6 +180,97 @@ struct Grab {
 fn clamp_length(v: Vector, max: f32) -> Vector {
     let length = v.length();
     if length > max && length > 0. { v * (max / length) } else { v }
+}
+/// The angle in degrees between two directions (the stock grabber's GrabAngleGet).
+fn grab_angle(a: Vector, b: Vector) -> f32 {
+    a.cross(b).length().atan2(a.dot(b)).to_degrees()
+}
+/// How much of its pull a grab point gets (PhysGrabObject.GrabForceScaleGet): less the harder that point is to move
+/// (off the middle of a body it turns it as well) and the stiffer the spring is for the step, so that it never
+/// overshoots within a step.
+fn grab_force_scale(body: &RigidBody, point: Vector, gain: f32, grabbers: f32, dt: f32) -> f32 {
+    let frame = *body.rotation() * body.inertia_rotation();
+    let r = frame.inverse() * (point - body.center_of_mass());
+    let (i, m) = (body.principal_inertia(), body.mass());
+    let k = Vector::new(if i.x > 0. { m / i.x } else { 0. }, if i.y > 0. { m / i.y } else { 0. }, if i.z > 0. { m / i.z } else { 0. });
+    let a = r.y * r.y * k.z + r.z * r.z * k.y;
+    let b = r.x * r.x * k.z + r.z * r.z * k.x;
+    let c = r.x * r.x * k.y + r.y * r.y * k.x;
+    let (d, e, f) = (r.x * r.y * k.z, r.x * r.z * k.y, r.y * r.z * k.x);
+    let sum = a + b + c;
+    let squares = a * a + b * b + c * c + 2. * (d * d + e * e + f * f);
+    let stiff = 1. + 0.5 * (sum + (2. * squares - sum * sum).max(0.).sqrt());
+    1. / (gain * stiff * grabbers * (GRAB_DAMPING * dt + GRAB_SPRING * 20. * dt * dt)).max(1.)
+}
+/// The stock grabber's pull on a grab point toward where its holder pulls it to (PhysGrabObject.
+/// PhysicsGrabbingManipulation for a holder of grab strength 1): a spring with damping on that point, bounded by the
+/// force limit, eased off within the last ten centimetres and scaled down by `grab_force_scale`. An acceleration, before
+/// it is eased into the last one. Not lifted (stood on), it does not pull upwards.
+fn grab_pull(body: &RigidBody, point: Vector, puller: Vector, grabbers: f32, lifted: bool, dt: f32) -> Vector {
+    let mass = body.mass();
+    let offset = puller - point;
+    let pull = clamp_length(clamp_length(offset, GRAB_FORCE_MAX) * 10., GRAB_FORCE_MAX);
+    let mut acceleration =
+        clamp_length(pull * GRAB_SPRING - body.velocity_at_point(point) * GRAB_DAMPING, GRAB_FORCE_MAX) * 2. / mass * GRAB_FORCE_CONSTANT;
+    if acceleration.y > 0. && !lifted {
+        acceleration.y = 0.;
+    }
+    let near = (offset.length() * 10.).min(1.);
+    acceleration *= near;
+    acceleration * grab_force_scale(body, point, 2. * GRAB_FORCE_CONSTANT * near / mass, grabbers, dt)
+}
+/// The stock turn toward the grabber's orientation (PhysGrabObject.GrabTorqueGet, grab strength 1, not turning it by
+/// hand): about the axes that take its forward and its up onto the target's, by as much as they are off, eased in
+/// over the last 30 degrees, weaker the heavier and the bigger it is. An angular acceleration.
+fn grab_torque(rotation: Rotation, mass: f32, target: Rotation, size: Vector, dt: f32) -> Vector {
+    let (forward, up) = (rotation * Vector::Z, rotation * Vector::Y);
+    let (want_forward, want_up) = (target * Vector::Z, target * Vector::Y);
+    let mut torque = Vector::ZERO;
+    let across = forward.cross(want_forward);
+    if across.length_squared() > 0. {
+        torque += across.normalize() * grab_angle(forward, want_forward).min(60.);
+    }
+    let across = up.cross(want_up);
+    if across.length_squared() > 0. {
+        torque += across.normalize() * grab_angle(up, want_up).min(60.);
+    }
+    let torque = clamp_length(torque, 60.).normalize_or_zero();
+    let heft = mass.clamp(0., 1.) * if mass > 1. { 0.9 } else { 1. };
+    let off = grab_angle(forward, want_forward) / 180. + grab_angle(up, want_up) / 180.;
+    let torque = torque * off * 15. * heft * dt * heft;
+    let mut rest = target * rotation.inverse();
+    if rest.w < 0. {
+        rest = -rest;
+    }
+    let left = (2. * Vector::new(rest.x, rest.y, rest.z).length().atan2(rest.w.abs())).to_degrees() / 30.;
+    let strength = 1.;
+    let mut result = torque * (strength + 10.) * left.min(1.);
+    let weight = (mass * 30.).max(1.) / 7. * mass * 6. / (1. + strength);
+    let mut height = size.y * size.y;
+    if height > 10. {
+        height *= 2.5;
+    }
+    result /= (1. + (height + size.x * size.x + size.z * size.z) * 4.) / (1. + strength);
+    result * (6500. / weight)
+}
+/// The stock stabiliser of that turn (PhysGrabObject.GrabTorqueStableGet): what the body's own spin and the pulls'
+/// twist will do over the step is taken off, so that it settles on the target instead of swinging past it.
+fn grab_torque_stable(body: &RigidBody, torque: Vector, error: Vector, twist: Vector, dt: f32) -> Vector {
+    let keep = (1. - body.angular_damping() * dt).clamp(0., 1.);
+    let magnitude = torque.length();
+    if keep <= 0.0001 || magnitude <= 0.0001 {
+        return torque;
+    }
+    let along = error.dot(torque / magnitude).max(0.);
+    let frame = *body.rotation() * body.inertia_rotation();
+    let local = frame.inverse() * twist;
+    let i = body.principal_inertia();
+    let spin_up = frame * Vector::new(if i.x > 0. { local.x / i.x } else { 0. }, if i.y > 0. { local.y / i.y } else { 0. }, if i.z > 0. { local.z / i.z } else { 0. });
+    let stiffness = 2. * magnitude / along.max(0.0001);
+    let damped = stiffness * dt * dt * keep;
+    let coming = (body.angvel() * 0.8 + spin_up * dt) * keep;
+    let correction = body.rotation().inverse() * (coming * (stiffness * dt));
+    (torque - *body.rotation() * correction) / (1. + damped)
 }
 /// Unity camera forward for a yaw/pitch in degrees (positive pitch looks down).
 fn aim(yaw: f32, pitch: f32) -> Vector {
@@ -191,11 +294,8 @@ impl Room {
                 let (body, collider) = physics.insert(
                     RigidBodyBuilder::dynamic()
                         .pose(home)
-                        .ccd_enabled(true)
-                        // Round bodies have no rolling resistance in the solver: without
-                        // extra damping a nudged ball crosses the hall and never sleeps.
-                        .linear_damping(if def.shape.rolls() { 0.2 } else { 0.05 })
-                        .angular_damping(if def.shape.rolls() { 1.5 } else { 0.05 })
+                        .linear_damping(def.shape.damping().0)
+                        .angular_damping(def.shape.damping().1)
                         .dominance_group(if def.pushable { 0 } else { PROP_DOMINANCE }),
                     def.shape
                         .collider()
@@ -282,6 +382,7 @@ impl Room {
             yaw: input.yaw,
             rotation: *body.rotation(),
             force: Vector::ZERO,
+            torque: Vector::ZERO,
             pulled: None,
         };
         self.players.get_mut(&actor).unwrap().grab = Some(grab);
@@ -352,12 +453,18 @@ impl Room {
         grab.distance = distance.clamp(HOLD_MIN, HOLD_MAX);
         Ok(())
     }
-    /// Pull every held prop toward its holders. Runs before the physics step.
+    /// How big a prop is as the stock grabber measures it (the bounds it was made with): a lump of snow is as big as
+    /// it has grown.
+    fn prop_size(&self, prop: usize) -> Vector {
+        self.snow_extent(prop).map_or_else(|| self.map.props[prop].shape.half_extent(), |e| e / 0.55) * 2.
+    }
+    /// The stock grabber's pull and turn on every held prop (PhysGrabObject.PhysicsGrabbingManipulation for holders
+    /// of grab strength 1, no rotate key, not a cart, a hinge, a melee item or a gun). Runs before the physics step.
     fn props_hold(&mut self) {
         if self.props.is_empty() {
             return;
         }
-        let dt = 1. / TICK_HZ as f32;
+        let dt = crate::physics::STEP;
         let mut dropped = false;
         let mut counts = [0u8; MAX_PROPS];
         for p in self.players.values() {
@@ -365,8 +472,32 @@ impl Room {
                 counts[g.prop] += 1;
             }
         }
-        let mut held = [false; MAX_PROPS];
-        let mut turn: Vec<(usize, Rotation)> = Vec::new();
+        // What the holders add up to on each prop: the turning, the turn still to make, the twist the pulls give it,
+        // and the pull.
+        #[derive(Clone, Copy, Default)]
+        struct Sum {
+            torque: Vector,
+            error: Vector,
+            twist: Vector,
+            pull: Vector,
+        }
+        let mut sums = [Sum::default(); MAX_PROPS];
+        // Nobody lifts a thing somebody stands on (the stock grabber spares only the holder's own footing; a player
+        // weighs 2 kg there, and four pairs of hands would carry a friend up on a plank).
+        let mut stood_on = [false; MAX_PROPS];
+        if counts.iter().any(|c| *c > 0) {
+            // (Whatever the round end of the body rests on, an edge included: a ball as big as that end round it.)
+            let foot = SharedShape::ball(PLAYER_RADIUS + 0.02);
+            for p in self.players.values() {
+                let end = self.physics.bodies[p.body].translation() - Vector::Y * (p.half() - PLAYER_RADIUS);
+                for (c, _) in self.physics.intersect_shape(Pose::from_translation(end), foot.as_ref(), QueryFilter::default().exclude_collider(p.collider)) {
+                    if let Some(i) = self.props.iter().position(|prop| prop.collider == c) {
+                        stood_on[i] = true;
+                    }
+                }
+            }
+        }
+        let sizes: Vec<Vector> = (0..self.props.len()).map(|i| if counts[i] > 0 { self.prop_size(i) } else { Vector::ZERO }).collect();
         for (actor, p) in self.players.iter_mut() {
             let Some(grab) = p.grab.as_mut() else { continue };
             let prop = &self.props[grab.prop];
@@ -391,6 +522,7 @@ impl Room {
                 continue;
             }
             let input = input.unwrap();
+            let count = counts[grab.prop] as f32;
             // The stock grabber's own pull point, kept within arm's length of
             // the server's eye; otherwise the point along the aim.
             let puller = match input.pull {
@@ -403,64 +535,60 @@ impl Room {
                 None => eye + grab.pulled.unwrap_or_else(|| aim(input.yaw, input.pitch) * grab.distance),
             };
             let mass = body.mass();
-            let offset = puller - point;
-            let pull = clamp_length(clamp_length(offset, GRAB_FORCE_MAX) * 10., GRAB_FORCE_MAX);
-            let mut acceleration = clamp_length(
-                pull * GRAB_SPRING - body.velocity_at_point(point) * GRAB_DAMPING,
-                GRAB_FORCE_MAX,
-            ) * 2. / mass
-                * GRAB_FORCE_CONSTANT;
-            let near = (offset.length() * 10.).min(1.);
-            acceleration *= near;
-            // Discrete-time stability bound, as in the stock grabber.
-            let gain = 2. * GRAB_FORCE_CONSTANT * near / mass
-                * counts[grab.prop] as f32
-                * (GRAB_DAMPING * dt + GRAB_SPRING * 20. * dt * dt);
-            acceleration /= gain.max(1.);
+            let acceleration = grab_pull(body, point, puller, count, !stood_on[grab.prop], dt);
             // A corrupt body state must not be fed back into the solver.
             if !acceleration.is_finite() {
                 grab.force = Vector::ZERO;
                 continue;
             }
-            let mut applied = grab.force.lerp(acceleration, 0.8);
+            let applied = grab.force.lerp(acceleration, 0.8);
             grab.force = acceleration;
-            // Nobody lifts the thing they stand on.
-            if applied.y > 0. {
-                let feet = self.physics.bodies[p.body].translation();
-                let under = self.physics.cast_ray(
-                    &Ray::new(feet, Vector::NEG_Y),
-                    if p.crouched { 0.70 } else { 1.05 },
-                    true,
-                    QueryFilter::default().exclude_collider(p.collider),
-                );
-                if under.is_some_and(|(collider, _)| collider == prop.collider) {
-                    applied.y = 0.;
-                }
+            let sum = &mut sums[grab.prop];
+            sum.twist += (point - body.center_of_mass()).cross(applied * mass);
+            sum.pull += acceleration;
+            let index = grab.prop;
+            // The orientation it is turned toward: the stock grabber's own (the client sends it), or as it was taken,
+            // turned with its holder.
+            let target = match input.turn {
+                Some(q) => Rotation::from_xyzw(q[0], q[1], q[2], q[3]).normalize(),
+                None => Rotation::from_rotation_y((input.yaw - grab.yaw).to_radians()) * grab.rotation,
+            };
+            let mut error = target * body.rotation().inverse();
+            if error.w < 0. {
+                error = -error;
             }
-            self.physics.bodies[prop.body].apply_impulse_at_point(applied * mass * dt, point, true);
-            if !held[grab.prop] {
-                held[grab.prop] = true;
-                turn.push((
-                    grab.prop,
-                    match input.turn {
-                        Some(q) => Rotation::from_xyzw(q[0], q[1], q[2], q[3]).normalize(),
-                        None => Rotation::from_rotation_y((input.yaw - grab.yaw).to_radians()) * grab.rotation,
-                    },
-                ));
+            let (axis, angle) = error.to_axis_angle();
+            if angle.is_finite() && axis.is_finite() {
+                sum.error += axis * angle / count;
             }
+            let torque = grab_torque(*body.rotation(), mass, target, sizes[index], dt);
+            if torque.is_finite() {
+                sum.torque += grab.torque.lerp(torque, 0.9);
+                grab.torque = torque;
+            }
+            self.physics.bodies[self.props[index].body].apply_impulse_at_point(applied * mass * dt, point, true);
         }
-        // Held props lose a little speed and turn toward the first holder's heading.
-        for (index, target) in turn {
+        for (index, sum) in sums.iter().enumerate().take(self.props.len()) {
             let body = &mut self.physics.bodies[self.props[index].body];
-            let mass = body.mass();
-            body.set_linvel(body.linvel() * 0.967, true);
-            let (axis, mut angle) = (target * body.rotation().inverse()).to_axis_angle();
-            if angle > std::f32::consts::PI {
-                angle -= std::f32::consts::TAU;
+            if counts[index] > 0 {
+                body.set_linear_damping(HELD_DAMPING);
+                body.set_angular_damping(HELD_DAMPING);
+            } else {
+                let (linear, angular) = self.map.props[index].shape.damping();
+                body.set_linear_damping(linear);
+                body.set_angular_damping(angular);
+                continue;
             }
-            let desired = clamp_length(axis * angle * 8., 10.);
-            let spin = body.angvel() * 0.7;
-            body.set_angvel(spin + clamp_length(desired - spin, 60. / (1. + mass) * dt), true);
+            if sum.torque.length() > 0. {
+                let torque = grab_torque_stable(body, sum.torque, sum.error, sum.twist, dt);
+                if torque.is_finite() {
+                    body.apply_angular_acceleration(torque, true);
+                }
+                body.set_angvel(body.angvel() * 0.8, true);
+            }
+            if sum.pull.length() > 0. {
+                body.set_linvel(body.linvel() * 0.98, true);
+            }
         }
         if dropped {
             self.revision += 1;
@@ -512,6 +640,9 @@ impl Room {
             if !angular.is_finite() || angular.length() > PROP_MAX_SPIN {
                 body.set_angvel(if angular.is_finite() { clamp_length(angular, PROP_MAX_SPIN) } else { Vector::ZERO }, true);
             }
+            // Swept only while fast, as the stock valuables are: a thrown thing does not pass through a wall, and the
+            // sweep's own contacts are not had for one at rest on a table.
+            body.enable_ccd(linear.is_finite() && linear.length() > PROP_CCD_SPEED);
             // A thing on the ice rubs on next to nothing: a cup or a crate pushed across the pond slides on.
             let icy = self.map.icy(pos.x, pos.y - 0.1, pos.z);
             let want = if icy { ICE_FRICTION } else { self.map.props[index].friction };

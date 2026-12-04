@@ -214,21 +214,26 @@ fn departure_seat_and_silent_input_release_the_hold() {
 
 #[test]
 fn walking_pushes_a_pushable_prop_and_is_stopped_by_a_fixed_one() {
+    // A player weighs the stock 2 kg and leans into what they walk at with up to 200 N: a 5 kg crate that may be pushed
+    // goes along; one that nobody may push is a wall, however light (the quest rooms' 2 kg crates).
     let walk = |pushable: bool| {
-        let def = PropDef { pushable, ..boxed("crate", [0.8, 0.8, 0.8], 100., [0., 0.4, ARRIVAL_Z + 1.5]) };
+        let def = PropDef { pushable, ..boxed("crate", [0.8, 0.8, 0.8], if pushable { 5. } else { 2. }, [0., 0.4, ARRIVAL_Z + 1.5]) };
         let mut r = room(vec![def], 1);
         let start = prop(&r, 0).pos[2];
-        for seq in 1..=90 {
+        for seq in 1..=red_native_world::ticks(3.) as u32 {
             r.input(1, Input { seq, direction: [0., 1.], ..Default::default() }).unwrap();
             r.step();
         }
         (prop(&r, 0).pos[2] - start, player(&r, 0)["position"][2].as_f64().unwrap() - (-68. + ARRIVAL_Z as f64))
     };
+    // (Shoved, not carried: a walking player's capsule has the stock PlayerMove material, no friction at all, so the
+    // crate ahead of it turns and slips aside after a third of a metre or so, as it does in the game.)
     let (moved, walked) = walk(true);
-    assert!(moved > 1.0 && walked > 1.5, "pushable crate moved {moved}, player walked {walked}");
+    assert!(moved > 0.25 && walked > 1.5, "pushable crate moved {moved}, player walked {walked}");
     let (moved, walked) = walk(false);
     assert!(moved.abs() < 0.02, "fixed crate moved {moved}");
-    assert!(walked < 0.85, "player walked through or pushed the fixed crate: {walked}");
+    // (Its near face is 1.1 m ahead; the stock capsule is 0.2 m round.)
+    assert!(walked < 0.95, "player walked through or pushed the fixed crate: {walked}");
 }
 
 #[test]
@@ -356,13 +361,14 @@ fn round_props_stop_rolling() {
     let mut r = room(vec![ball], 1);
     let start = prop(&r, 0).pos[2];
     // Walk into it at 2 m/s for half a second, then stand still.
-    for seq in 1..=15 {
+    let half = red_native_world::ticks(0.5) as u32;
+    for seq in 1..=half {
         r.input(1, Input { seq, direction: [0., 1.], ..Default::default() }).unwrap();
         r.step();
     }
     let mut rested = None;
     for t in 0..red_native_world::ticks(20.) as u32 {
-        r.input(1, Input { seq: 16 + t, ..Default::default() }).unwrap();
+        r.input(1, Input { seq: half + 1 + t, ..Default::default() }).unwrap();
         r.step();
         if prop(&r, 0).asleep {
             rested = Some(t);
@@ -425,8 +431,10 @@ fn wire_actions_decode_and_authoring_is_validated() {
     assert_eq!(call(json!({"op":"input","room":"r","actor":1,"input":{"seq":1,"direction":[0,0],"yaw":0,"pull":[0,1.5,-73.0],"turn":[0,0,0,1]}}))["ok"], true);
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":2,"point":[0,0,0]}}))["ok"], false);
     assert_eq!(joined["data"]["props"][0].as_array().unwrap().len(), 9);
-    // Decoded and judged by the world (which has not stepped yet), not refused as malformed.
-    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":0}}))["error"], "out_of_reach");
+    // Decoded and judged by the world (which has not stepped yet), not refused as malformed. (PhysX answers a ray
+    // before the first step, where Rapier's query pipeline was still empty: the crate a step ahead is in reach.)
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":0}}))["ok"], true);
+    assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_release"}}))["ok"], true);
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_release"}}))["error"], "not_holding");
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_distance","distance":1.5}}))["error"], "not_holding");
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":-1}}))["error"], "invalid_request");
