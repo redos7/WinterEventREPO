@@ -1,6 +1,6 @@
 # Quest evening
 
-Status: 2.13.0 (backend, client, twenty rooms, the night run, the hunt and scores).
+Status: 2.13.0 (backend, client, twenty rooms, the night run, the hunt and scores); 2.18: difficulty levels.
 
 An evening the host runs by hand: guests are dealt into teams, teams are sent
 one at a time into sealed puzzle rooms, every solved room moves the estate
@@ -40,7 +40,8 @@ stage role (`host_required` otherwise).
 | `hint` | `room` | publish the room's hint now (it appears by itself after `hint_after` seconds) |
 | `skip` | `room` | end the run without a minute |
 | `finale` | | strike midnight now |
-| `reset` | | clear teams, runs, results and the clock; everyone in the wing returns to the hall |
+| `reset` | | clear teams, runs, results and the clock; everyone in the wing returns to the hall (the level stays) |
+| `difficulty` | `level` `easy`/`normal`/`hard` | the level rooms started from now on are played at; a running room keeps its own |
 
 Players act with `{"action":"quest_press","button":n}` (within 2.2 m of the
 button, valve, drawer or mirror, in the room their team is running) and with
@@ -85,6 +86,40 @@ back when a run starts) and `puzzle`:
 | `simon` | the tune the bells play is rung back; it grows by a note for `rounds` rounds, a wrong bell replays the same tune, nobody rings while the bells play |
 | `voyage` | the team, seated on the express for one lap, presses the signs hanging over the line in the order it passes them, before the train is home again |
 
+## Levels
+
+The host sets the evening's level on the console (Teams view, «Уровень сложности»). A room takes the level
+it is started at and keeps it; results, the checkpoint and the snapshot carry it. Normal is every room as
+authored, draw for draw. Easy and hard change each puzzle through its own parameters:
+
+| | easy | hard |
+| --- | --- | --- |
+| every room | time ×1.5, the hint at half its authored time; a slip is forgiven where a puzzle has one: the mistake is counted, what was done stays done (codes, recipe, tubs, the relay's run, the night run) | time ×0.75, no hint unless the host gives it; every mistake takes 10 s off the clock (memory's mismatches excepted: they are how the pairs are learnt) |
+| `wardrobe` | | the face is held 3 s together, not 1 |
+| `sequence` | code 2 shorter | code 3 longer (12 at most) |
+| `scale` | a weight fewer in the target | a weight more |
+| `deliver` `all_hands` | 2.3 kg a member (still too heavy for one fewer, up to four) | 2.75 kg a member: barely off the floor |
+| `sort` | | a prop set down where another kind belongs is a mistake and goes back; the bins carry numbers only and the board the catalogue |
+| `floor` | at most one tile aside a row | aside in every row, as far as the floor goes |
+| `boiler` | band 30–70, held 10 s, gauges climb 2–5/s | band 40–60, held 20 s, 3–8/s |
+| `memory` | two pairs fewer (the last drawers are out of play, `-2`); a mismatch shows 3 s | a mismatch shows 0.75 s (1.5 at normal) |
+| `mirrors` | putting them right one after another always works | the last mirror always needs the parity trick (two quarters off) |
+| `pipes` | the way through runs along one row | it changes row in every column |
+| `order` | recipe a step shorter | a step longer |
+| `plates` | | a second load is drawn once the first is right |
+| `toss` | a tub fewer | a tub more |
+| `relay` | a sign fewer, 2 s more a sign | a sign more, 2 s less |
+| `cellar` | a mark fewer | a wrong mark moves the signs to other marks (the board's stay); the length stays, a 2.17 client draws that many |
+| `simon` | a round fewer, from a tune a note shorter | a round more |
+| `voyage` | the first signs only (two fewer) | each sign must be in the lock before the train passes the next, else the lock clears; the lap is the clock at every level |
+
+A solved room pays every member 3, 5 or 8 points (`quest_defs.levels`). The snapshot's `started` is moved so
+that `limit - (tick - started) / 30` with the room's authored `limit` is still what is left: a client without
+levels counts down right (on easy it shows the authored limit until less is left); a client with them uses
+`begun` (the real start), the run's `limit` and `penalty`. What a level drew that a 2.17 client reads from the
+room's definition comes with the state (`hold`, `band`, `pairs`, `length`, `window`, `rounds`, `first`,
+`round`, `strict`, `in_time`, `passed`); such a client shows the authored numbers there.
+
 The night run is not a room of the wing. Starting it needs the train parked at
 home (`train_away`) and berths for the whole team (`train_full`); the server
 seats the team and sends the train round the long way. Riders keep
@@ -123,10 +158,11 @@ asks clients to put the scores on the stage screen.
 ## Snapshot
 
 ```json
-"quest": {"minutes":3,"struck":0,
+"quest": {"minutes":3,"struck":0,"difficulty":"normal",
   "teams":[{"id":1,"name":"Лисы","members":[4,7],"place":"telegraph"}],
-  "rooms":[{"id":"telegraph","team":1,"started":5321,"remaining":212,"mistakes":1,"hint":"","state":{…}}],
-  "results":[{"team":2,"room":"scale","outcome":"solved","seconds":141,"mistakes":0}],
+  "rooms":[{"id":"telegraph","team":1,"started":5321,"remaining":212,"mistakes":1,"hint":"","state":{…},
+             "level":"normal","begun":5321,"limit":300,"penalty":0}],
+  "results":[{"team":2,"room":"scale","outcome":"solved","seconds":141,"mistakes":0,"level":"normal"}],
   "scores":[{"actor":4,"name":"…","points":25,"finds":2,"rooms":1,"here":true}],
   "hunt":{"round":3,"kind":1,"count":3,"running":true,"remaining":212,"items":[[x,y,z]],"found":[{"actor":4,"name":"…"}],"hint":null},
   "board":false}
@@ -138,9 +174,12 @@ memory only: a backend restart ends the evening and returns nobody to a room.
 
 ## Checks
 
-`tests/quest.rs`: twenty-seven tests that play every room on foot (walking,
-carrying, pressing) through the public action interface, including a failed
-attempt for each rule that sends a player back. The client side is checked in
+`tests/quest.rs`: tests that play every room on foot (walking, carrying,
+pressing) through the public action interface, including a failed attempt for
+each rule that sends a player back, and every room again at each level from
+what it shows; what each level draws, room by room, and that a 2.17 client's
+clock stays right. `quest.rs` `level_regression`: the mirrors' parity trick and
+memory's peek per level. The client side is checked in
 the real game by a private scenario: the host's desk through the Esc menu, a
 guest walking a code in, the operator's jump and follow, the train, then each
 room of the second set entered and acted in (a pipe turned, a plate stood on,
