@@ -4,10 +4,11 @@
 // again for half a second. Clients are told of each impact (`tumble_hits`) and play the stock one.
 
 /// The stock hurt collider is on while the body goes faster than 4 m/s. The stock body thrown down at a sprint
-/// starts at 4.0 m/s, right at that line, and keeps above 3 for half a second (measured in the stock game); here it
-/// starts at 3.6 and slows sooner (2.5 m/s a third of a second on), and at 4 nobody would ever be knocked over on
-/// flat ground. The line is put between a walk and a sprint instead: a body thrown down at a sprint knocks over
-/// whoever it reaches in its first metre or so, one thrown down at a walk (1.2 m/s at most) never does.
+/// starts at 4.0 m/s, right at that line, and keeps above 3 for half a second (measured in the stock game); here
+/// (PhysX, the 2 kg body) it goes 2.8 m/s after its first step and 1.6 a third of a second on, and at 4 nobody would
+/// ever be knocked over on flat ground. The line is put between a walk and a sprint instead: a body thrown down at a
+/// sprint knocks over whoever it reaches in its first metre or so, one thrown down at a walk (1.2 m/s at most) never
+/// does (motion.rs, `measure_how_fast_a_body_thrown_down_goes`).
 pub(crate) const TUMBLE_HURT_SPEED: f32 = 2.0;
 /// The stock hurt collider is a box 0.3 m across from the middle of the body 0.5 m forward, pointed the way the
 /// body goes; here the line from the middle forward (and on as far as the body goes in the tick) with 0.15 m round it.
