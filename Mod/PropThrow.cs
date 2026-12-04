@@ -26,11 +26,11 @@ namespace StarlightCabaret
         // The gold of the cabaret's own lamps: the stock overcharge colour says danger, this is play.
         static readonly Color Gold = new Color(1f, .78f, .34f);
         float pressedAt = -1, charge; int prop = -1, gatherFrame = -10, lastFrame = -10; bool wasDown, full;
-        GameObject ring; Image bar, back; Transform scaled; CanvasGroup fade; AnimationCurve fill, vibrance; readonly SpringFloat scale = new SpringFloat { speed = 40, damping = .5f }; bool tried;
+        GameObject ring; Image bar, back; Transform scaled; CanvasGroup fade; AnimationCurve fill, vibrance; readonly SpringFloat scale = new SpringFloat { speed = 40, damping = .5f }; float nextTry; int tries;
         AudioClip whoosh;
 
         /// For the checks: the use key as a check holds it down (null: the keyboard), and what was thrown last and how hard.
-        internal static bool? Holding;
+        internal static bool? Holding = null;
         internal static float Strength => instance ? instance.charge : 0;
         internal static float LastStrength { get; private set; } = -1;
         internal static int Throws { get; private set; }
@@ -95,7 +95,9 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             bool gathering = gatherFrame >= Time.frameCount - 1;
-            if (gathering && !Ring()) return;
+            // (Made as soon as there is a level with throws in it: looked for at the first press, the search through the
+            // scene stopped the game for a third of a second just as the key went down.)
+            if (!ring && tries < 10 && Time.unscaledTime >= nextTry && Available && LevelGenerator.Instance && LevelGenerator.Instance.Generated) Ring();
             if (!ring) return;
             if (gathering)
             {
@@ -115,13 +117,13 @@ namespace StarlightCabaret
         }
         // The game's overcharge ring round the crosshair, copied once and driven from here (the stock one is the
         // grabber's and shows its overcharge, which the cabaret never has).
-        bool Ring()
+        void Ring()
         {
-            if (ring) return true; if (tried) return false; tried = true;
+            tries++; nextTry = Time.unscaledTime + 2;
             try
             {
-                var stock = Resources.FindObjectsOfTypeAll<OverchargeRoundBarUI>().FirstOrDefault(o => o && o.gameObject.scene.IsValid() && o.roundBar && o.roundBarObject);
-                if (!stock) throw new InvalidOperationException("the game has no overcharge ring here");
+                var stock = FindFirstObjectByType<OverchargeRoundBarUI>(FindObjectsInactive.Include);
+                if (!stock || !stock.roundBar || !stock.roundBarObject) { if (tries >= 10) Debug.LogWarning("[Starlight Cabaret] Throw strength ring unavailable: the game has no overcharge ring here"); return; }
                 ring = Instantiate(stock.gameObject, stock.transform.parent, false); ring.name = "Throw strength";
                 var copy = ring.GetComponent<OverchargeRoundBarUI>();
                 bar = copy.roundBar; back = copy.roundBarBG; scaled = copy.roundBarObject.transform; fill = copy.ringFillCurve; vibrance = copy.colorVibranceCurve;
@@ -134,9 +136,8 @@ namespace StarlightCabaret
                 bar.color = Gold; bar.fillAmount = 0; bar.enabled = false; if (back) back.enabled = false; else back = bar;
                 scaled.localScale = Vector3.zero; ring.SetActive(true);
                 Debug.Log("[Starlight Cabaret] Throw: the strength shows on a copy of the game's overcharge ring (" + stock.transform.parent.name + ", active " + ring.activeInHierarchy + ")");
-                return true;
             }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Throw strength ring unavailable: " + e.GetType().Name + " " + e.Message); if (ring) Destroy(ring); ring = null; return false; }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Throw strength ring unavailable: " + e.GetType().Name + " " + e.Message); if (ring) Destroy(ring); ring = null; tries = 10; }
         }
 
         // ---- the throw
