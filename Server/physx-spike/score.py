@@ -90,6 +90,9 @@ def slide(rows):
         'stop s': stop['t'] if stop else float('nan'),
         'speed@1s': speed(min(rows, key=lambda r: abs(r['t'] - 1.0))),
         'speed@6s': speed(rows[-1]),
+        'final m': rows[-1]['x'] - x0,
+        'max spin': max(spin(r) for r in rows),
+        'settle s': settle(rows),
     }
 
 def walk(rows):
