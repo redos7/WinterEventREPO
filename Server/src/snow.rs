@@ -32,10 +32,10 @@ const SNOW_SOFT: f32 = 0.17;
 const SNOW_CRUMBLE_SPEED: f32 = 5.5;
 /// Snow under it is softer: one tossed (a tap of the use key, props.rs) comes down whole at over five metres a
 /// second from the height of a hand; one thrown in earnest bursts there too, even skimming along it (it need
-/// only lose a quarter of its pace, where against anything hard the blow must take half of it). A bigger lump
-/// in proportion (one of 0.36 m dropped from two metres).
+/// only lose a quarter of its pace, as on anything hard, where a blow taking nearly half of it also does). A
+/// bigger lump in proportion (one of 0.36 m dropped from two metres).
 const SNOW_CRUMBLE_ON_SNOW: f32 = 9.;
-/// What the blow must take of its pace against something hard, and what it keeps at most coming down on snow.
+/// What a blow must take of its pace against something hard, or what it keeps at most of it after the blow.
 const SNOW_STOPPED: f32 = 0.45;
 const SNOW_SKIMMED: f32 = 0.75;
 /// Rolled or pushed along the ground (a sprint is 5 m/s) a lump does not break: only one that flies does.
@@ -599,7 +599,9 @@ impl Room {
                 eprintln!("snow_trace tick {} lump {i} r {r:.2} blow {before:.2} -> {speed:.2} m/s {:.2?} below {below} soft {soft} aloft {aloft} needs {needed:.2} at {:.2?}",
                     self.tick, blow.to_array(), at.to_array());
             }
-            let stopped = if soft { speed < before * SNOW_SKIMMED } else { blow.length() > before * SNOW_STOPPED };
+            // (Stone is no kinder than snow: what skims along it losing a quarter of its pace breaks there too, and what
+            // hits a wall falling keeps its fall, so against anything hard the blow itself counts.)
+            let stopped = speed < before * SNOW_SKIMMED || !soft && blow.length() > before * SNOW_STOPPED;
             if held.is_empty() && !rolled && before > needed && stopped {
                 // How hard, as the stock game grades a break (light, medium, heavy at 3, 4 and 5 of its measure).
                 let level = 1 + (before > needed * 4. / 3.) as u8 + (before > needed * 5. / 3.) as u8;
@@ -1250,6 +1252,9 @@ mod snow_regression {
             let slow = let_go(&mut r, radius, at, Vector::new(-0.75 * hard, 0., 0.));
             let fast = let_go(&mut r, radius, at, Vector::new(-1.3 * hard, 0., 0.));
             assert!(!slow && fast, "{radius} m at the fence: at {:.1} m/s {slow}, at {:.1} m/s {fast}", 0.75 * hard, 1.3 * hard);
+            // Thrown down at the ice at a shallow angle (twenty degrees), it breaks skimming along it.
+            let skim = Vector::new(-(20f32.to_radians().cos()), -(20f32.to_radians().sin()), 0.) * 1.5 * hard;
+            assert!(let_go(&mut r, radius, ice + Vector::new(1.5, radius + 0.35, 0.), skim), "{radius} m skimming the ice at {:.1} m/s breaks", 1.5 * hard);
             table.push(format!("{radius:.2} m ({:.2} kg): {hard:.1} m/s on anything hard (a drop of {:.2} m), {soft:.1} on snow ({:.2} m)", snow_mass(radius), fall(hard), fall(soft)));
         }
         eprintln!("what breaks a lump:\n{}", table.join("\n"));
