@@ -91,7 +91,8 @@ namespace StarlightCabaret {
    var face=Metal("Display glass",PrimitiveType.Cube,new Vector3(0,.80f,-.504f),new Vector3(.47f,.082f,.004f),body);face.GetComponent<Renderer>().sharedMaterial=glass;
    var go=new GameObject("Now playing");go.transform.SetParent(body,false);go.transform.localPosition=new Vector3(0,.80f,-.508f);
    display=go.AddComponent<TMPro.TextMeshPro>();var font=Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(font)display.font=font;
-   display.rectTransform.sizeDelta=new Vector2(.45f,.07f);display.enableAutoSizing=true;display.fontSizeMin=.15f;display.fontSizeMax=.5f;display.alignment=TMPro.TextAlignmentOptions.Center;
+   // A fixed size (4 cm capitals): sized to its box the text came out a metre tall. Twenty letters fill the glass.
+   display.rectTransform.sizeDelta=new Vector2(.45f,.07f);display.enableAutoSizing=false;display.fontSize=.38f;display.alignment=TMPro.TextAlignmentOptions.Center;
    display.textWrappingMode=TMPro.TextWrappingModes.NoWrap;display.overflowMode=TMPro.TextOverflowModes.Overflow;display.richText=false;display.text="";
   }
   /// What the booth shows now (for the probe): the title on its display, the decks turning, the crossfader.
@@ -109,7 +110,7 @@ namespace StarlightCabaret {
    // The crossfader's knob slides to the deck the hall hears (a fade over seconds is seen moving).
    knob=Mathf.Lerp(knob,fader,1-Mathf.Exp(-dt*12));if(faderKnob)faderKnob.localPosition=new Vector3(Mathf.Lerp(-.05f,.05f,knob),.977f,.13f);
    // The display: the title, sliding along when it is longer than the glass.
-   string text=title.Length==0?"· · ·":title.Length<=26?title:(title+"   ·   "+title).Substring((int)(Time.time*4)%(title.Length+7),26);
+   string text=title.Length==0?"· · ·":title.Length<=20?title:(title+"   ·   "+title).Substring((int)(Time.time*4)%(title.Length+7),20);
    if(display&&text!=displayed){displayed=text;display.text=text;display.color=title.Length==0?new Color(.35f,.3f,.22f):new Color(1f,.74f,.32f);}
    Shown=(title.Length==0?"-":title)+" | decks "+decks+" | fader "+fader.ToString("F2")+" | spin "+spin[0].ToString("F0")+"/"+spin[1].ToString("F0")+" | knob x "+(faderKnob?faderKnob.localPosition.x.ToString("F3"):"none");
    // The meters read the DJ as everybody hears them (the same measure as the DJ's own level on the screen):
