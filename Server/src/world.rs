@@ -350,6 +350,15 @@ pub enum Action {
     Colors {
         colors: String,
     },
+    /// Host only: the main hall's lighting (hall_lights.rs).
+    HallLights {
+        #[serde(default)]
+        scene: Option<HallScene>,
+        #[serde(default)]
+        screen_auto: Option<bool>,
+        #[serde(default)]
+        brightness: Option<u8>,
+    },
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -363,6 +372,9 @@ pub struct SavedRoom {
     /// The quest evening (clock, teams, results, scores); absent when there is nothing to keep.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evening: Option<SavedEvening>,
+    /// The hall's lighting (hall_lights.rs); absent while it is the evening's own.
+    #[serde(default, skip_serializing_if = "HallLights::is_default")]
+    pub hall_lights: HallLights,
 }
 struct Player {
     name: String,
@@ -591,6 +603,7 @@ pub struct Room {
     quest: Quest,
     broadcast: i32,
     microphone_owner: i32,
+    hall: HallLightState,
     stamp: u8,
     activities: Activities,
     gate_body: RigidBodyHandle,
@@ -701,6 +714,7 @@ impl Room {
             quest,
             broadcast: 0,
             microphone_owner: 0,
+            hall: HallLightState::default(),
             stamp: 0,
             activities: Activities::default(),
             gate_body,
@@ -727,6 +741,7 @@ impl Room {
         if let Some(evening) = s.evening {
             r.evening_restore(evening)?;
         }
+        r.hall_lights_restore(s.hall_lights)?;
         Ok(r)
     }
     pub fn saved(&self) -> SavedRoom {
@@ -737,6 +752,7 @@ impl Room {
             tick: self.tick,
             activities: self.activities.clone(),
             evening: self.evening_saved(),
+            hall_lights: self.hall.now,
         }
     }
     /// Changes when the evening's checkpoint would: the engine saves on it (solving a room or finding a
@@ -918,6 +934,7 @@ impl Room {
             Action::RoleBroadcast => return self.role_broadcast(actor),
             Action::RoleGoto { actor: target } => return self.role_goto(actor, target),
             Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
+            Action::HallLights { scene, screen_auto, brightness } => return self.hall_lights(actor, scene, screen_auto, brightness),
             Action::Quest { command } => return self.quest_command(actor, command),
             Action::QuestPress { button } => self.quest_press(actor, button)?,
             Action::DrinkSip { drink } => self.drink_sip(actor, drink)?,
@@ -1591,7 +1608,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow","throw","colors"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"hall_lights":self.hall_lights_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow","throw","colors"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
@@ -2255,6 +2272,7 @@ mod envelope_regression {
 }
 
 include!("stage_roles.rs");
+include!("hall_lights.rs");
 include!("props.rs");
 include!("drinks.rs");
 include!("snow.rs");
