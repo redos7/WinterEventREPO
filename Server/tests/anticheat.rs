@@ -89,7 +89,7 @@ fn flooding_every_flag_never_outruns_a_sprint() {
         for _ in 0..1 + (dice.next() * 4.) as u32 {
             seq += 1;
             // Mostly straight runs (the fastest a body can go), with sudden turns.
-            let angle = if step % 300 < 240 { (step / 300) as f32 * 1.7 } else { dice.next() * 6.283 };
+            let angle = if step % red_native_world::ticks(10.) < red_native_world::ticks(8.) { (step / red_native_world::ticks(10.)) as f32 * 1.7 } else { dice.next() * 6.283 };
             r.input(1, Input {
                 seq,
                 direction: [angle.cos(), angle.sin()],
@@ -107,9 +107,10 @@ fn flooding_every_flag_never_outruns_a_sprint() {
         r.step();
         trail.push(at(&r, 0));
         let n = trail.len();
-        fastest_step = fastest_step.max(flat(trail[n - 1], trail[n - 2]) * 30.);
-        if n > 30 {
-            fastest_second = fastest_second.max(flat(trail[n - 1], trail[n - 31]));
+        fastest_step = fastest_step.max(flat(trail[n - 1], trail[n - 2]) * red_native_world::TICK_HZ as f64);
+        let second = red_native_world::ticks(1.) as usize;
+        if n > second {
+            fastest_second = fastest_second.max(flat(trail[n - 1], trail[n - 1 - second]));
         }
     }
     if honest {
@@ -128,18 +129,22 @@ fn a_guest_stays_on_the_ground_whatever_it_presses() {
     let mut r = room(vec![], 1);
     let floor = feet(&r, 0);
     let mut dice = Dice(11);
-    let (mut highest, mut jumps, mut rising, mut air) = (floor, 0, false, 0);
-    for seq in 1..=1800u32 {
+    let (mut highest, mut jumps, mut rising, mut air, mut last) = (floor, 0, false, 0, floor);
+    let minute = red_native_world::ticks(60.) as u32;
+    for seq in 1..=minute {
         // Stand still: the flight input an operator uses, a jump press on every other packet,
         // and the posture flipped at random to hunt for a free lift from the capsule change.
-        r.input(1, Input { seq, vertical: 1., jump: seq % 2 == 0, crouch: seq > 900 && dice.next() < 0.5, sprint: true, ..Default::default() }).unwrap();
+        r.input(1, Input { seq, vertical: 1., jump: seq % 2 == 0, crouch: seq > minute / 2 && dice.next() < 0.5, sprint: true, ..Default::default() }).unwrap();
         r.step();
         let vy = player(&r, 0)["velocity"][1].as_f64().unwrap();
         if vy > 3. && !rising {
             jumps += 1;
+            // Taken from the ground: the footing ball (0.15 m round the feet) was on it the step before.
+            assert!(last - floor <= 0.16, "a jump taken {:.2} m up in the air", last - floor);
         }
         rising = vy > 3.;
         let now = feet(&r, 0);
+        last = now;
         if now > floor + 0.05 {
             air += 1;
         }
@@ -149,8 +154,7 @@ fn a_guest_stays_on_the_ground_whatever_it_presses() {
     assert!(highest - floor <= JUMP + 0.08, "feet reached {:.2} m", highest - floor);
     // The stock jump is 0.69 s in the air, and a press is remembered for a quarter of a second, so
     // a held key jumps again on landing; it is still only ever taken from the ground.
-    assert!(jumps <= 1800 / 20 + 2, "{jumps} jumps in a minute: some were taken in the air");
-    assert!(air < 1800, "never came down");
+    assert!(air < minute, "never came down");
     assert_eq!(r.envelope_trips, [0; 2], "ordinary jumping must never reach the envelope");
     // The operator's tools are refused to guests and to the other roles alike.
     for role in [StageRole::Guest, StageRole::Host, StageRole::Dj] {
@@ -233,7 +237,7 @@ fn a_prop_swung_at_a_player_does_not_launch_them() {
         r.input(2, Input { seq, yaw, pitch, ..Default::default() }).unwrap();
         r.step();
         let now = at(&r, 0);
-        fastest = fastest.max(flat(now, last) * 30.);
+        fastest = fastest.max(flat(now, last) * red_native_world::TICK_HZ as f64);
         furthest = furthest.max(flat(now, start));
         highest = highest.max(feet(&r, 0));
         last = now;
@@ -246,11 +250,11 @@ fn a_prop_swung_at_a_player_does_not_launch_them() {
 #[test]
 fn the_envelope_keeps_one_step_inside_what_legs_and_a_train_can_do() {
     let before = Vector::new(1., 2., 3.);
-    let (same, tripped) = envelope_stride(before, before + Vector::new(0.2, 0.9, -0.2));
-    assert!(!tripped && same == before + Vector::new(0.2, 0.9, -0.2));
+    let (same, tripped) = envelope_stride(before, before + Vector::new(0.12, 0.9, -0.12));
+    assert!(!tripped && same == before + Vector::new(0.12, 0.9, -0.12));
     let (kept, tripped) = envelope_stride(before, before + Vector::new(3., 0.4, -4.));
     assert!(tripped);
     let moved = kept - before;
-    assert!((Vector::new(moved.x, 0., moved.z).length() - 10. / 30.).abs() < 1e-4, "one step is a third of a metre at most: {moved:?}");
+    assert!((Vector::new(moved.x, 0., moved.z).length() - 10. / red_native_world::TICK_HZ as f32).abs() < 1e-4, "one step is a fifth of a metre at most: {moved:?}");
     assert!((moved.x / moved.z + 0.75).abs() < 1e-4 && (moved.y - 0.4).abs() < 1e-4, "direction and height are kept: {moved:?}");
 }

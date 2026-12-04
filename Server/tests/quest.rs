@@ -2405,13 +2405,13 @@ fn set_prop(g: &mut Game, actor: i32, prop: usize, dest: [f32; 3], side: [f32; 2
     let hand = grip.local;
     let stand = [dest[0] + side[0] * 1.35, dest[2] + side[1] * 1.35];
     let (mut phase, mut y, mut still, mut rest) = (0, high, 0, 0);
-    for tick in 0..1500 {
+    for tick in 0..red_native_world::ticks(50.) {
         let (at, q) = pose(g, prop);
         let me = g.at(actor);
         let (centre, walk) = match phase {
             // Up where it lies.
             0 => {
-                if at[1] > high - 0.12 || tick > 120 {
+                if at[1] > high - 0.12 || tick > red_native_world::ticks(4.) {
                     phase = 1;
                 }
                 ([from[0], high, from[2]], Input::default())
@@ -2429,18 +2429,18 @@ fn set_prop(g: &mut Game, actor: i32, prop: usize, dest: [f32; 3], side: [f32; 2
             // Held still over the spot.
             2 => {
                 still = if flat(at, dest) < 0.04 { still + 1 } else { 0 };
-                if still > 8 || tick > 1200 {
+                if still > red_native_world::ticks(8. / 30.) || tick > red_native_world::ticks(40.) {
                     phase = 3;
                 }
                 ([dest[0], high, dest[2]], Input::default())
             }
             // Down onto it (slowly for the last stretch), and left to rest there for a moment.
             _ => {
-                y = (y - if y > dest[1] + 0.2 { 0.03 } else { 0.01 }).max(dest[1] - 0.04);
+                y = (y - if y > dest[1] + 0.2 { 0.9 } else { 0.3 } / red_native_world::TICK_HZ as f32).max(dest[1] - 0.04);
                 if y <= dest[1] - 0.04 {
                     rest += 1;
                 }
-                if rest > 20 {
+                if rest > red_native_world::ticks(20. / 30.) {
                     break;
                 }
                 ([dest[0], y, dest[2]], Input::default())

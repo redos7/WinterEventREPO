@@ -573,6 +573,11 @@ impl RigidBodyType {
         matches!(self, Self::KinematicPositionBased | Self::KinematicVelocityBased)
     }
 }
+/// A Rapier dominance as a PhysX dominance group. PhysX's default table lets an actor of a lower group push one of a
+/// higher group and not the other way round, the reverse of Rapier's; 0 (every body's) is the middle group.
+fn dominance(d: i8) -> u8 {
+    (15 - d as i32).clamp(0, 31) as u8
+}
 #[derive(Clone, Debug)]
 pub struct RigidBodyBuilder {
     kind: RigidBodyType,
@@ -828,6 +833,14 @@ impl RigidBody {
     pub fn principal_inertia(&self) -> Vector {
         self.inertia
     }
+    /// How the axes of that inertia are turned in the body (Unity's Rigidbody.inertiaTensorRotation).
+    pub fn inertia_rotation(&self) -> Rotation {
+        if !self.live() {
+            return Rotation::IDENTITY;
+        }
+        let q = unsafe { PxRigidBody_getCMassLocalPose(self.rb()) }.q;
+        Rotation::from_xyzw(q.x, q.y, q.z, q.w)
+    }
     pub fn center_of_mass(&self) -> Vector {
         if !self.live() {
             return self.pose.translation;
@@ -916,9 +929,14 @@ impl RigidBody {
     pub fn is_ccd_enabled(&self) -> bool {
         self.desc.ccd
     }
-    /// Kept for the words' sake: in PhysX a 2 kg player does not shove a 120 kg crate anyway.
+    /// Rapier's dominance: a body of a higher group is not pushed by one of a lower group through a contact (a prop
+    /// nobody may shove is a wall to a walking player, not a thing of its own mass). PhysX's dominance groups, the other
+    /// way round (see `dominance`).
     pub fn set_dominance_group(&mut self, d: i8) {
         self.desc.dominance = d;
+        if self.live() {
+            unsafe { PxActor_setDominanceGroup_mut(self.actor as *mut PxActor, dominance(d)) }
+        }
     }
     pub fn dominance_group(&self) -> i8 {
         self.desc.dominance
@@ -1227,6 +1245,7 @@ impl RigidBodySet {
             if d.gravity_scale != 1. {
                 PxActor_setActorFlag_mut(actor as *mut PxActor, PxActorFlag::eDISABLE_GRAVITY, true);
             }
+            PxActor_setDominanceGroup_mut(actor as *mut PxActor, dominance(d.dominance));
             PxScene_addActor_mut(self.scene, actor as *mut PxActor, std::ptr::null());
             b.actor = actor;
             b.pose = p;

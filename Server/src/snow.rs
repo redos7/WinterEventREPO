@@ -1095,7 +1095,7 @@ mod snow_regression {
             for tick in 0..crate::ticks(5.) as u32 {
                 r.input(1, Input { seq: 2 + tick, pull: Some(held.to_array()), ..Default::default() }).unwrap();
                 r.step();
-                if tick >= 60 {
+                if tick as u64 >= crate::ticks(2.) {
                     worst = worst.max(lump_at(&r, ball).distance(held));
                     fastest = fastest.max(r.physics.bodies[r.snow_body(ball)].linvel().length());
                 }
@@ -1134,7 +1134,7 @@ mod snow_regression {
         let over = under + Vector::Y * (rb + rm + 0.06);
         // Carried over it high, then lowered onto it (a straight pull from the ground drags it through the other).
         for tick in 0..crate::ticks(5.) as u32 {
-            let to = if tick < 60 { over + Vector::Y * 0.5 } else { over };
+            let to = if (tick as u64) < crate::ticks(2.) { over + Vector::Y * 0.5 } else { over };
             r.input(1, Input { seq: 2 + tick, pull: Some(to.to_array()), ..Default::default() }).unwrap();
             r.step();
         }
@@ -1523,10 +1523,10 @@ mod snow_regression {
                 let me = r.physics.bodies[r.players[&1].body].translation();
                 let input = if sprint {
                     // Running east, the lump held out ahead.
-                    Input { seq: 2 + k, direction: [1., 0.], yaw: 90., pitch: 5., sprint: k >= 10, pull: Some((me + Vector::new(1.1, 0.45, 0.)).to_array()), ..Default::default() }
+                    Input { seq: 2 + k, direction: [1., 0.], yaw: 90., pitch: 5., sprint: k as u64 >= crate::ticks(1. / 3.), pull: Some((me + Vector::new(1.1, 0.45, 0.)).to_array()), ..Default::default() }
                 } else {
                     // Standing, then turned round fast at the end: a hundred and twenty degrees in a fifth of a second.
-                    Input { seq: 2 + k, yaw: if k < 44 { 0. } else { 20. * (k - 43) as f32 }, pitch: 5., ..Default::default() }
+                    Input { seq: 2 + k, yaw: if (k as u64) < crate::ticks(44. / 30.) { 0. } else { 600. * (k as f32 / TICK_HZ as f32 - 43. / 30.) }, pitch: 5., ..Default::default() }
                 };
                 r.input(1, input).unwrap();
                 r.step();
