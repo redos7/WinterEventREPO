@@ -882,6 +882,17 @@ namespace StarlightCabaret
         // on a stack that is going, and Unity would complain once a token; a stack being taken down is already dark.
         [HarmonyPatch(typeof(CosmeticTokenUIElement),"OnDestroy"),HarmonyPrefix]
         static bool TokenFlash(CosmeticTokenUIElement __instance){var stack=__instance?__instance.transform.parent:null;return !stack||stack.gameObject.activeInHierarchy;}
+        // The game's own mute key (B, or whatever it is bound to in the game's settings) flips DataDirector.toggleMute
+        // only in a multiplayer game; the native world runs as a single-player one, where the same Update sets the flag
+        // back to false every frame: the key did nothing and nobody could mute themselves. Here it toggles as in a
+        // multiplayer game; the voice (NativeCabaretVoice) and the game's own HUD mark (ToggleMuteUI) read that flag.
+        [HarmonyPatch(typeof(DataDirector),"Update"),HarmonyPrefix]
+        static bool NativeMuteKey(ref bool ___toggleMute)
+        {
+            if(!NativeCabaretClient.Viewing)return true;
+            if(SemiFunc.InputDown(InputKey.ToggleMute)){___toggleMute=!___toggleMute;Debug.Log("[Native Cabaret] microphone "+(___toggleMute?"muted":"unmuted")+" by the game's mute key");}
+            return false;
+        }
         [HarmonyPatch(typeof(PlayerController), "FixedUpdate"), HarmonyPrefix]
         static bool LocalPhysics(ref float ___InputDisableTimer)
         {
