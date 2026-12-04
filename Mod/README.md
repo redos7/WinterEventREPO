@@ -4,7 +4,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.18.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.18.2.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -592,6 +592,19 @@ The Event Server's status box is shown only while getting in.
 
 The Event Server of 2.17 is needed. On an older one the snowmen stand as models, as before, there
 is nothing to pack and no coins turn up.
+
+### 2.18.2 the hall as a concert hall
+
+**The hall sounds like a hall.** Until now the hall had no sound of its own: what was said or played in
+it reached one's ears as if outdoors, with no walls to answer it. Now it answers as a concert hall does,
+with about one and a half seconds of reverberation, warm for the DJ's music and clear for the host's
+words; a voice across the room sounds across the room. The stage's loudspeakers stand on bass cabinets
+either side of it, with small cabinets in front for the near tables and the surrounds round the walls;
+the level is even over the whole hall. What is amplified is evened out, a quiet talker and a loud one,
+and never clips. The DJ's music is sent as music, not as speech: the bass comes through. Voices and the
+loudspeakers now follow the game's own volume settings (sound and voices). On a slow computer a voice
+through the loudspeakers is no longer heard twice for a moment. The quest wing and the estate outdoors
+sound as before.
 
 ### 2.18.1 snow that breaks into pieces
 
