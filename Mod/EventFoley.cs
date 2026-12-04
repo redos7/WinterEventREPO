@@ -33,6 +33,7 @@ namespace StarlightCabaret
             var train=hall.Root.GetComponentInChildren<TrainSounds>(true);
             if(train && clips.TryGetValue("whistle",out var whistle))train.Whistle=whistle;
             if(train && clips.TryGetValue("rolling",out var rolling))train.Rolling=rolling;
+            if(train && clips.TryGetValue("crossing",out var stationBell))train.Bell=stationBell;
             if(clips.TryGetValue("bells",out var bells))
             {
                 var music=hall.Root.AddComponent<AudioSource>();
