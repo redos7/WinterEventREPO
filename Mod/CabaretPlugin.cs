@@ -403,6 +403,7 @@ namespace StarlightCabaret
             if(drinkHint.Length>0)hint=drinkHint;
             if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}
             if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+"   Вернуть группу в лобби":(NativeCabaretClient.Active?"Миром управляют с панели сервера":"Вернуть группу в лобби может хозяин");if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
+            if(DjBooth(pc,pressed,out var boothHint)){hint=boothHint;return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?"   Погасить сцену":"   Осветить сцену");if(pressed)Cue();return;}
             if(ToastMarshmallow(pos,input))return;
             if(UseFestival(pos,pressed,festival))return;
@@ -420,6 +421,24 @@ namespace StarlightCabaret
             if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
             if(input&&Snowmen.Use(pc,pressed,use.Value,out var snowHint)){hint=snowHint;return;}
             if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint="Сцена впереди   •   Esc — костюмы   •   "+journal.Value+" — журнал депеш";
+        }
+        // The DJ's booth (2.19): E opens the desk, and puts a DJ who is not behind it there; a guest at the booth is told
+        // what is playing. The booth stands a metre in front of where the server puts the DJ (StageProps.Frame).
+        bool DjBooth(PlayerController pc,bool pressed,out string say)
+        {
+            say="";if(!NativeCabaretClient.Active||!StageRoles.Supported)return false;
+            var spot=StageRoles.V(NativeCabaretClient.World?["stage_roles"]?["dj_position"]);if(spot==Vector3.zero)return false;
+            var to=spot+new Vector3(0,-.85f,-1f)-pc.rb.position;to.y=0;
+            if((string)StageRoles.Mine?["role"]?["kind"]=="dj")
+            {
+                if(to.magnitude>2.4f)return false;
+                say=use.Value+"   Пульт диджея";
+                if(pressed&&!DjDesk.Shown){if(!StageRoles.Amplified(CabaretNetwork.Actor))NativeCabaretClient.RoleAction("role_primary");DjDesk.Show(true);}
+                return true;
+            }
+            string title=(string)(NativeCabaretClient.World?["stage_roles"]?["dj_track"] as Newtonsoft.Json.Linq.JObject)?["title"];
+            if(string.IsNullOrEmpty(title)||to.magnitude>2.6f)return false;
+            say="Играет: "+title;return true;
         }
         void PlayMusicNote(int pitch) => Foley.PlayNote(pitch,.24f);
         // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked

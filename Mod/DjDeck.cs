@@ -106,6 +106,9 @@ namespace StarlightCabaret
         internal static void Cue(int deck){var d=Mixer[deck];if(!d.Clip)return;if(d.Playing){d.Playing=false;d.Position=d.CuePoint;}else if(Math.Abs(d.Position-d.CuePoint)<1)d.Position=d.CuePoint;else d.CuePoint=d.Position;d.Ended=false;}
         internal static void Seek(int deck,float seconds){var d=Mixer[deck];if(!d.Clip)return;d.Seconds=Mathf.Clamp(seconds,0,Mathf.Max(0,d.Length-.05f));}
         internal static void Listen(int deck){Sides[deck].Listen=!Sides[deck].Listen;}
+        /// The DJ's «mix over»: this deck starts (if it was not playing) and the crossfader goes to it in FadeSeconds; the
+        /// deck it leaves plays on, as the DJ may want it back.
+        internal static void MixTo(int deck){var m=Mixer;if(!m[deck].Clip)return;bool other=m[1-deck].Playing;if(!m[deck].Playing)Start(deck);FadeTo(deck,other?FadeSeconds:0,false);}
 
         // ---- the crossfader: by hand, or moved over seconds by the desk
         static float fadeFrom,fadeTo,fadeStart,fadeLength;static int fadeStopping=-1;
@@ -211,12 +214,12 @@ namespace StarlightCabaret
         {
             KeysActive=StageRoles.Supported&&(string)StageRoles.Mine?["role"]?["kind"]=="dj";
             if(!KeysActive||DjDesk.Typing)return;
-            bool free=Cursor.lockState==CursorLockMode.Locked||DjDesk.Open;if(!free)return;
+            bool free=Cursor.lockState==CursorLockMode.Locked||DjDesk.Shown;if(!free)return;
             if(Input.GetKeyDown(KeyCode.Space))Toggle(Live);
             if(Input.GetKeyDown(KeyCode.N))Next();
             if(Input.GetKeyDown(KeyCode.M))MicToggle();
             // The arrows move the menu's selection while the desk's page is open; the sliders are there for the mouse.
-            if(DjDesk.Open)return;
+            if(DjDesk.Shown)return;
             float dx=(Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),dy=(Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0);
             if(dx!=0){SetFader(Mixer.Fader+dx*Time.unscaledDeltaTime*.8f);}
             if(dy!=0){Mixer.MusicLevel=Mathf.Clamp01(Mixer.MusicLevel+dy*Time.unscaledDeltaTime*.4f);dirty=true;}
