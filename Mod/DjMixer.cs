@@ -89,6 +89,7 @@ namespace StarlightCabaret
         internal void MicStop()=>mic.Stop();
         internal bool HasMicrophone=>mic.Running;
         /// One block of the microphone (mono, 48 kHz). False when there is none. The probe stands a voice in here.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         internal static bool MicInput(DjMixer mixer,float[] into)=>mixer.mic.Take(into);
 
         float micEnv,micGainNow,holdLeft,limitGain=1;
