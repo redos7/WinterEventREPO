@@ -1448,13 +1448,10 @@ impl Room {
                 // The impulse builds on whatever the body is already rising at: running up a ramp
                 // into a jump goes higher, as in the stock game. Brushing the lip of a ledge half-way
                 // up a jump counts as footing there too, and a second press would build on most of the
-                // first; no more is carried over than a steep ramp gives. (Standing, it is not still sinking
-                // into what holds it up.)
-                let mut rise = velocity.y;
-                if p.grounded {
-                    rise = rise.max(0.);
-                }
-                rise = rise.min(2.5);
+                // first; no more is carried over than a steep ramp gives. A jump pressed as the body comes
+                // down is taken once the footing ball (0.15 m round the feet) meets the ground, and the
+                // fall eats into it: the stock controller's own hop.
+                let rise = velocity.y.min(2.5);
                 impulse.y = (rise + (JUMP_IMPULSE - rise) / BODY_MASS - velocity.y) * BODY_MASS;
                 p.jump_buffer = 0.;
                 p.jump_cooldown = 0.1;
@@ -2240,7 +2237,7 @@ mod envelope_regression {
                 highest = highest.max(now.y - floors[actor - 1].y);
                 moved = moved.max((now - floors[actor - 1]).length());
             }
-            if tick > 600 && r.activities.speed == 0. && r.activities.direction == 1 {
+            if tick > crate::ticks(20.) && r.activities.speed == 0. && r.activities.direction == 1 {
                 break;
             }
         }

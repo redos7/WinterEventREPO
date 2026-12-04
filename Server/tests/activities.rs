@@ -12,10 +12,12 @@ fn edit(
     m: &Map,
     actor: i32,
     pos: [f32; 3],
-    tick: u64,
+    thirtieths: u64,
     key: &str,
     value: Value,
 ) -> Result<(), String> {
+    // (These were written in the ticks of the 2.18 world, thirty a second.)
+    let tick = red_native_world::ticks(thirtieths as f64 / 30.);
     let full = format!("StarlightCabaret.{key}");
     let old = a.properties(tick)[&full].clone();
     a.intent(m, actor, Vector::from_array(pos), tick, &full, &old, &value)
@@ -244,7 +246,8 @@ fn rail_gate_requires_puzzle_and_cooldown() {
         json!(999),
     )
     .unwrap();
-    assert_eq!(a.rail[6], 2033);
+    // (61 thirtieths of a second is tick 102 at 50 Hz: 2.04 s on the clock.)
+    assert_eq!(a.rail[6], 2040);
 }
 #[test]
 fn encore_clock_is_server_owned_and_requires_three_rows() {
@@ -272,7 +275,7 @@ fn train_motion_occupancy_and_restore_are_native() {
     let t = Track::new(&m);
     let platform = (t.at(-5.3) + Vector::new(-3.23, 1., 0.)).to_array();
     edit(&mut a, &m, 2, platform, 1, "loop.direction", json!(-2)).unwrap();
-    for tick in 1..1201 {
+    for tick in 1..1 + red_native_world::ticks(40.) {
         a.step(&m, tick);
     }
     assert!(a.progress > 0.);
@@ -296,9 +299,9 @@ fn train_stops_at_the_station_it_is_sent_to() {
     for (direction, from, target) in [(1i8, 100f32, 0f32), (1, 250., 0.), (-1, 0., t.south), (-1, 200., t.south)] {
         let mut a = Activities { direction, progress: from, ..Default::default() };
         let mut travelled = 0.;
-        for tick in 1..6000 {
+        for tick in 1..red_native_world::ticks(200.) {
             a.step(&m, tick);
-            travelled += a.speed / 30.;
+            travelled += a.speed / red_native_world::TICK_HZ as f32;
         }
         assert!(a.speed == 0. && t.delta(a.progress, target).abs() < 0.06, "direction {direction} from {from}: at {} moving {}", a.progress, a.speed);
         assert!((travelled - t.ahead(from, target)).abs() < 0.2, "no extra lap: {travelled} for {}", t.ahead(from, target));
@@ -306,14 +309,14 @@ fn train_stops_at_the_station_it_is_sent_to() {
     // The round trip: south, a short stop, home, and then it waits there.
     let mut a = Activities { direction: -2, ..Default::default() };
     let (mut waited, mut left_south) = (0, false);
-    for tick in 1..6000 {
+    for tick in 1..red_native_world::ticks(200.) {
         a.step(&m, tick);
         if a.speed == 0. && t.delta(a.progress, t.south).abs() < 0.06 {
             waited += 1;
         }
         left_south |= waited > 0 && a.speed > 1.;
     }
-    assert!((115..=130).contains(&waited), "four seconds at the south platform: {waited} ticks");
+    assert!((red_native_world::ticks(115. / 30.)..=red_native_world::ticks(130. / 30.)).contains(&waited), "four seconds at the south platform: {waited} ticks");
     assert!(left_south && a.direction == 1 && a.speed == 0. && t.delta(a.progress, 0.).abs() < 0.06, "home again: {} {}", a.progress, a.speed);
 }
 #[test]
