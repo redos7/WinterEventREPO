@@ -249,6 +249,8 @@ impl Engine {
                 // the transport publishes them as a room property.
                 s["prop_defs"] = r.prop_defs();
                 s["quest_defs"] = r.quest_defs();
+                // The world's rate (ticks a second): clients count the ticks they are told of by it.
+                s["tick_hz"] = json!(crate::TICK_HZ);
                 self.dirty = true;
                 Ok(s)
             }

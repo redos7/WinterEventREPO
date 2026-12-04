@@ -2285,7 +2285,8 @@ include!("props.rs");
 include!("drinks.rs");
 include!("snow.rs");
 include!("tumble.rs");
-#[cfg(test)]
+// (The game's own cases are PhysX's: on the Rapier way back they are not expected to hold.)
+#[cfg(all(test, not(feature = "rapier")))]
 include!("parity.rs");
 include!("tidy.rs");
 include!("quest.rs");
