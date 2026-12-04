@@ -422,7 +422,7 @@ namespace StarlightCabaret
             if(input&&Snowmen.Use(pc,pressed,use.Value,out var snowHint)){hint=snowHint;return;}
             if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint="Сцена впереди   •   Esc — костюмы   •   "+journal.Value+" — журнал депеш";
         }
-        // The DJ's booth (2.19): E opens the desk, and puts a DJ who is not behind it there; a guest at the booth is told
+        // The DJ's booth (2.19): E opens the desk and steps the DJ behind it (F's move); a guest at the booth is told
         // what is playing. The booth stands a metre in front of where the server puts the DJ (StageProps.Frame).
         bool DjBooth(PlayerController pc,bool pressed,out string say)
         {
@@ -433,7 +433,7 @@ namespace StarlightCabaret
             {
                 if(to.magnitude>2.4f)return false;
                 say=use.Value+"   Пульт диджея";
-                if(pressed&&!DjDesk.Shown){if(!StageRoles.Amplified(CabaretNetwork.Actor))NativeCabaretClient.RoleAction("role_primary");DjDesk.Show(true);}
+                if(pressed&&!DjDesk.Shown){if((bool?)StageRoles.Mine?["role"]?["at_desk"]!=true)NativeCabaretClient.RoleAction("role_primary");DjDesk.Show(true);}
                 return true;
             }
             string title=(string)(NativeCabaretClient.World?["stage_roles"]?["dj_track"] as Newtonsoft.Json.Linq.JObject)?["title"];
