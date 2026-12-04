@@ -1,0 +1,17 @@
+[package]
+name = "red-physx-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "2.19 spike: the native world's physics in PhysX 4.1 (Unity's engine) beside the current Rapier world"
+
+[dependencies]
+red-native-world = { path = ".." }
+# PhysX 4.1 (Embark's build of NVIDIA PhysX 4.1.1; Unity 6000.3 ships 4.1.2). BSD-3 PhysX, MIT/Apache bindings.
+physx-sys = "=0.8.2"
+rapier3d = { version = "0.36.1", features = ["enhanced-determinism"] }
+serde_json = "1.0.154"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
