@@ -16,7 +16,7 @@ namespace StarlightCabaret
     // and its edge. Only the DJ sees it; it is hidden while any menu page is up (the desk's page shows all of it).
     internal sealed class DjHud
     {
-        internal const float Width=330,Edge=24,KeysBottom=122,KeysHeight=40,Height=100;
+        internal const float Width=330,Edge=24,KeysBottom=160,KeysHeight=40,Height=100;
         static readonly AccessTools.FieldRef<MenuManager,MenuPage> Page=AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         static readonly Color White=new Color(.96f,.96f,.94f,1),Amber=new Color(1f,.82f,.38f,1),Dim=new Color(.78f,.80f,.84f,1),Red=new Color(.82f,.12f,.10f,1);
         readonly GameObject root;readonly TextMeshProUGUI keys,head,title,time,next,mic,value,peak,lampText;readonly Image lamp,progressFill,progressTrack,meterFill,meterHold,meterColour;readonly TMP_FontAsset font;
@@ -48,8 +48,11 @@ namespace StarlightCabaret
         TextMeshProUGUI Text(string name,float x,float y,float width,float height,float size,Color colour,TextAlignmentOptions align,Transform parent=null)
         {
             var go=new GameObject(name,typeof(RectTransform),typeof(TextMeshProUGUI));go.layer=5;go.transform.SetParent(parent?parent:root.transform,false);var t=go.GetComponent<TextMeshProUGUI>();
-            if(font)t.font=font;if(material)t.fontSharedMaterial=material;t.fontSize=size;t.color=colour;t.raycastTarget=false;t.richText=false;t.alignment=align;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Ellipsis;t.margin=Vector4.zero;
-            Place(t.rectTransform,x,y,width,height);return t;
+            if(font)t.font=font;if(material)t.fontSharedMaterial=material;t.fontSize=size;t.color=colour;t.raycastTarget=false;t.richText=false;t.alignment=align;t.textWrappingMode=TextWrappingModes.NoWrap;t.margin=Vector4.zero;
+            // Its line is taller than the line drawn (the prompt's face has a tall line): a box only as high as the letters
+            // would count the line as overflowing and draw nothing. So the box is taller, nothing is cut, and a long title
+            // is shortened here (Set).
+            t.overflowMode=TextOverflowModes.Overflow;Place(t.rectTransform,x,y-6,width,height+12);return t;
         }
         Image Box(string name,float x,float y,float width,float height,Color colour)
         {
@@ -61,10 +64,12 @@ namespace StarlightCabaret
         string Fit(string s)
         {
             s=s.ToUpperInvariant();if(!font)return s;var b=new StringBuilder(s.Length);
-            foreach(char c in s){if(c==' '||font.HasCharacter(c,true)){b.Append(c);continue;}b.Append(c=='•'||c=='·'?"|":c=='—'||c=='–'||c=='−'?"-":c=='…'?"...":c=='«'||c=='»'?"\"":c=='Ё'?"Е":"");}
+            foreach(char c in s){if(c==' '||font.HasCharacter(c,true)){b.Append(c);continue;}if(missing.Add(c))Debug.Log("[Starlight Cabaret] DJ HUD: the HUD's type has no «"+c+"»");
+                b.Append(c=='•'||c=='·'?"|":c=='—'||c=='–'||c=='−'?"-":c=='…'?"...":c=='«'||c=='»'?"\"":c=='Ё'?"Е":c=='Щ'?"Ш":c=='Ъ'?"Ь":c=='Й'?"И":"");}
             return b.ToString();
         }
-        void Set(TextMeshProUGUI t,string s){s=Fit(s);if(t.text!=s)t.text=s;}
+        void Set(TextMeshProUGUI t,string s,int longest=72){s=Fit(s);if(s.Length>longest)s=s.Substring(0,longest-3).TrimEnd()+"...";if(t.text!=s)t.text=s;}
+        static readonly System.Collections.Generic.HashSet<char> missing=new System.Collections.Generic.HashSet<char>();
         static string Clock(float seconds){int s=Mathf.Max(0,Mathf.RoundToInt(seconds));return s/60+":"+(s%60).ToString("00");}
 
         void Take()
@@ -86,14 +91,14 @@ namespace StarlightCabaret
             bool show=NativeCabaretClient.Viewing&&!DjDesk.Shown&&!(MenuManager.instance&&Page(MenuManager.instance));
             if(root.activeSelf!=show)root.SetActive(show);keys.enabled=show;if(!show){Says="";return;}
             var m=DjMixer.Live;bool desk=DjDeck.KeysActive,playing=m!=null&&m.Playing;int live=DjDeck.Live;var deck=m!=null?m[live]:null;var side=DjDeck.Sides[live];var voice=NativeCabaretVoice.Current;
-            Set(keys,desk?"Диджей за пультом · [E] пульт · [Пробел] пуск/пауза · [N] следующий · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей · [E] у пульта: пульт · [F] за пульт");
+            Set(keys,desk?"Диджей за пультом · [E] пульт · [Пробел] пуск/пауза · [N] далее · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей · [E] у пульта: пульт · [F] за пульт");
             Set(head,desk?"Диджей за пультом":"Диджей");
             string titleSays=playing?DjDeck.Name(live)+" · "+DjDeck.OnAir:desk?(deck!=null&&deck.Clip&&side.Track!=null?DjDeck.Name(live)+" · "+side.Track.Title+" · пауза":"Ничего не играет — [E] пульт"):"Музыка остановлена — подойдите к пульту";
-            Set(title,titleSays);title.color=playing?White:Amber;
+            Set(title,titleSays,46);title.color=playing?White:Amber;
             bool clock=deck!=null&&deck.Clip&&deck.Length>0&&(playing||desk);float at=clock?(float)deck.Seconds:0;
             Set(time,clock?Clock(at)+" / "+Clock(deck.Length)+"   −"+Clock(deck.Length-at):"");
             progressTrack.enabled=progressFill.enabled=clock;if(clock)((RectTransform)progressFill.transform).sizeDelta=new Vector2(Width*Mathf.Clamp01(at/deck.Length),3);
-            Set(next,desk||playing?DjDeck.NextLine():DjDeck.Queue.Count>0?"В очереди: "+DjDeck.Queue.Count:"");
+            Set(next,desk||playing?DjDeck.NextLine()+"":DjDeck.Queue.Count>0?"В очереди: "+DjDeck.Queue.Count:"");
             Set(mic,desk&&m!=null?(!m.MicOn?"Микрофон выкл":m.Talking?"Говорите":m.HasMicrophone?"Микрофон вкл":"Микрофона нет"):voice&&voice.HasMicrophone?"Микрофон":"Микрофона нет");
             bool air=voice&&voice.Transmitting;if(lamp.gameObject.activeSelf!=air)lamp.gameObject.SetActive(air);Set(lampText,"В эфире");
             // The level: at the desk what the desk sends (after its limiter); away, the DJ's own voice. -54 dB to 0 dB.
