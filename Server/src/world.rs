@@ -449,6 +449,16 @@ struct Tumble {
 /// contact from step to step in the collider's own frame; handed only a new shape it goes on
 /// pressing with the old one's points, and a player who crouched from where they had been standing
 /// since they arrived was pushed back up out of the crouch.
+/// RED_PLAYER_TRACE=1: every player's place and speed each tick, each input as it comes and each state the
+/// transport asks for, stamped with the wall clock, for measuring how far behind the world a client draws the
+/// others (the probe stamps what it draws with the same clock). Off unless asked for.
+pub(crate) fn player_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RED_PLAYER_TRACE").is_some())
+}
+pub(crate) fn wall_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1e3)
+}
 pub(crate) fn reshape(p: &mut Player, physics: &mut PhysicsWorld, shape: SharedShape) {
     let Some(mut collider) = physics.remove_collider(p.collider) else { return };
     collider.set_shape(shape);
@@ -888,6 +898,9 @@ impl Room {
             p.tumble_pending = true;
         }
         p.tumble_held = input.tumble;
+        if player_trace() {
+            eprintln!("PLAYERTRACE I {:.1} {} {actor} {}", wall_ms(), self.tick, input.seq);
+        }
         p.input = Some(input);
         p.input_tick = self.tick;
         // Camera pitch/FOV ride the periodic snapshot and the transport's small
@@ -1571,6 +1584,10 @@ impl Room {
                 pos = self.map.point(self.map.seats[seat].position) + Vector::Y * 1.4;
             }
             rb.set_translation(pos, true);
+            if player_trace() {
+                let v = rb.linvel();
+                eprintln!("PLAYERTRACE T {:.1} {tick} {actor} {:.4} {:.4} {:.4} {:.3} {:.3} {:.3} {}", wall_ms(), pos.x, pos.y, pos.z, v.x, v.y, v.z, p.applied_seq);
+            }
         }
     }
     pub fn snapshot(&self) -> Value {
