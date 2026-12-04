@@ -32,12 +32,12 @@ pub struct Activities {
 /// off by itself on the Frost Line round: to the Frost Halt, a stop there, and on round to the
 /// cabaret, a whole lap from the cabaret's platform. It goes every `RED_TRAIN_EVERY` seconds of
 /// standing (600 unless set; 0 switches the timetable off) and is told `NOTICE_TICKS` before.
-pub const NOTICE_TICKS: u64 = 30 * 30;
+pub const NOTICE_TICKS: u64 = crate::ticks(30.);
 /// A boarding settles in this long (the client puts the body into the berth a moment after the seat).
-pub const BOARDING_SETTLE: u64 = 3 * 30;
+pub const BOARDING_SETTLE: u64 = crate::ticks(3.);
 /// How long past its time a departure waits for somebody still getting in; then it goes (a body
 /// left on the line is shoved aside by the train, as ever).
-pub const BOARDING_WAIT: u64 = 30 * 30;
+pub const BOARDING_WAIT: u64 = crate::ticks(30.);
 pub fn timetable_every() -> u64 {
     static EVERY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *EVERY.get_or_init(|| {
@@ -45,8 +45,8 @@ pub fn timetable_every() -> u64 {
             .ok()
             .and_then(|v| v.trim().parse::<f32>().ok())
             .filter(|s| s.is_finite() && *s >= 0.)
-            .map(|s| (s * 30.).round() as u64)
-            .unwrap_or(600 * 30)
+            .map(|s| crate::ticks(s as f64))
+            .unwrap_or(crate::ticks(600.))
     })
 }
 /// The train is the engine and five open carriages of four places each. The

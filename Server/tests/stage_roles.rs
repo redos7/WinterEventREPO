@@ -3,7 +3,7 @@ use std::sync::Arc;
 fn room()->Room {let m=Map::read(include_bytes!("../data/cabaret.json")).unwrap();let mut r=Room::new("roles".into(),Arc::new(m),1).unwrap();r.open=true;for a in 1..=3{r.join(a,format!("guest{a}")).unwrap();}r}
 #[test] fn roles_are_admin_only_and_guest_actions_fail(){let mut r=room();assert!(r.action(1,Action::RolePrimary).is_err());assert!(r.action(1,Action::RoleFlight).is_err());assert!(r.action(1,Action::RoleBroadcast).is_err());assert!(serde_json::from_str::<Action>(r#"{"action":"role","role":"operator"}"#).is_err());assert!(r.set_role(999,StageRole::Operator).is_err());}
 #[test] fn screen_exclusive_and_revocation_releases_it(){let mut r=room();r.set_role(1,StageRole::Operator).unwrap();r.set_role(2,StageRole::Operator).unwrap();r.action(1,Action::RoleBroadcast).unwrap();assert!(r.action(2,Action::RoleBroadcast).is_err());assert_eq!(r.snapshot()["stage_roles"]["broadcast"],1);r.set_role(1,StageRole::Guest).unwrap();r.action(2,Action::RoleBroadcast).unwrap();r.leave(2).unwrap();assert_eq!(r.snapshot()["stage_roles"]["broadcast"],0);}
-#[test] fn flight_is_bounded_stops_on_stale_input_and_revokes(){let mut r=room();r.set_role(1,StageRole::Operator).unwrap();r.action(1,Action::RolePrimary).unwrap();r.action(1,Action::RoleFlight).unwrap();let before=r.snapshot()["players"][0]["position"][1].as_f64().unwrap();r.input(1,Input{seq:1,vertical:1.,..Default::default()}).unwrap();for _ in 0..30{r.step();}let middle=r.snapshot()["players"][0]["position"][1].as_f64().unwrap();assert!(middle>before+0.5&&middle<before+2.);for _ in 0..30{r.step();}assert_eq!(r.snapshot()["players"][0]["position"][1].as_f64().unwrap(),middle);r.set_role(1,StageRole::Guest).unwrap();assert_eq!(r.snapshot()["players"][0]["role"]["flying"],false);assert_eq!(r.snapshot()["players"][0]["role"]["hidden"],false);assert!((r.snapshot()["players"][0]["position"][1].as_f64().unwrap()-before).abs()<0.01);}
+#[test] fn flight_is_bounded_stops_on_stale_input_and_revokes(){let mut r=room();r.set_role(1,StageRole::Operator).unwrap();r.action(1,Action::RolePrimary).unwrap();r.action(1,Action::RoleFlight).unwrap();let before=r.snapshot()["players"][0]["position"][1].as_f64().unwrap();r.input(1,Input{seq:1,vertical:1.,..Default::default()}).unwrap();for _ in 0..red_native_world::TICK_HZ{r.step();}let middle=r.snapshot()["players"][0]["position"][1].as_f64().unwrap();assert!(middle>before+0.5&&middle<before+2.);for _ in 0..red_native_world::TICK_HZ{r.step();}assert_eq!(r.snapshot()["players"][0]["position"][1].as_f64().unwrap(),middle);r.set_role(1,StageRole::Guest).unwrap();assert_eq!(r.snapshot()["players"][0]["role"]["flying"],false);assert_eq!(r.snapshot()["players"][0]["role"]["hidden"],false);assert!((r.snapshot()["players"][0]["position"][1].as_f64().unwrap()-before).abs()<0.01);}
 #[test] fn dj_place_is_exclusive_and_other_players_stay_put(){let mut r=room();r.set_role(1,StageRole::Dj).unwrap();r.set_role(2,StageRole::Dj).unwrap();let before=r.snapshot()["players"][2]["position"].clone();r.action(1,Action::RolePrimary).unwrap();assert!(r.action(2,Action::RolePrimary).is_err());assert_eq!(r.snapshot()["players"][2]["position"],before);r.action(1,Action::RolePrimary).unwrap();r.action(2,Action::RolePrimary).unwrap();}
 #[test] fn dj_stands_on_the_stage_beside_the_microphone(){
     let mut r=room();r.set_role(1,StageRole::Dj).unwrap();r.action(1,Action::RolePrimary).unwrap();
@@ -46,14 +46,14 @@ fn track(title:&str,decks:u8,fader:u8)->Action{Action::DjTrack{title:title.into(
  let t=&r.snapshot()["stage_roles"]["dj_track"];assert_eq!(t["title"],"Song");assert_eq!(t["actor"],1);assert_eq!(t["decks"],1);assert_eq!(t["fader"],0);
  // Leaving the desk, losing the role and leaving the room each take the title down.
  r.action(1,Action::RolePrimary).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
- r.action(1,Action::RolePrimary).unwrap();for _ in 0..31{r.step();}r.action(1,track("Song",1,0)).unwrap();r.set_role(1,StageRole::Guest).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
- r.set_role(1,StageRole::Dj).unwrap();r.action(1,Action::RolePrimary).unwrap();for _ in 0..31{r.step();}r.action(1,track("Song",1,0)).unwrap();r.leave(1).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
+ r.action(1,Action::RolePrimary).unwrap();for _ in 0..red_native_world::TICK_HZ+1{r.step();}r.action(1,track("Song",1,0)).unwrap();r.set_role(1,StageRole::Guest).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
+ r.set_role(1,StageRole::Dj).unwrap();r.action(1,Action::RolePrimary).unwrap();for _ in 0..red_native_world::TICK_HZ+1{r.step();}r.action(1,track("Song",1,0)).unwrap();r.leave(1).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
 }
 #[test] fn dj_track_is_bounded(){
  let mut r=room();r.set_role(1,StageRole::Dj).unwrap();r.action(1,Action::RolePrimary).unwrap();
  let long:String="я".repeat(red_native_world::world::DJ_TITLE_CHARS);r.action(1,track(&long,1,0)).unwrap();
  assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["title"].as_str().unwrap().chars().count(),80,"80 letters of any alphabet fit (chars, not bytes)");
- for _ in 0..31{r.step();}
+ for _ in 0..red_native_world::TICK_HZ+1{r.step();}
  assert_eq!(r.action(1,track(&(long.clone()+"я"),1,0)).unwrap_err(),"title_too_long");
  assert_eq!(r.action(1,track("one\ntwo",1,0)).unwrap_err(),"invalid_title");
  assert_eq!(r.action(1,track("evil\u{202e}txt",1,0)).unwrap_err(),"invalid_title");
@@ -68,11 +68,11 @@ fn track(title:&str,decks:u8,fader:u8)->Action{Action::DjTrack{title:title.into(
  // The same state again is no change and no revision.
  r.action(1,track("First",1,0)).unwrap();assert_eq!(r.revision,rev);
  assert_eq!(r.action(1,track("First",3,40)).unwrap_err(),"dj_track_rate");
- for _ in 0..29{r.step();}assert_eq!(r.action(1,track("First",3,40)).unwrap_err(),"dj_track_rate");
+ for _ in 1..red_native_world::TICK_HZ{r.step();}assert_eq!(r.action(1,track("First",3,40)).unwrap_err(),"dj_track_rate");
  r.step();r.action(1,track("First",3,40)).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["fader"],40);
  // Stopping is never refused, however soon.
  r.action(1,track("",0,0)).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"],serde_json::Value::Null);
  let rev=r.revision;r.action(1,track("",0,0)).unwrap();assert_eq!(r.revision,rev,"silence twice is one change");
  // A stop does not open a way round the limit: the next title waits its second too.
- assert_eq!(r.action(1,track("Second",2,100)).unwrap_err(),"dj_track_rate");for _ in 0..30{r.step();}r.action(1,track("Second",2,100)).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["title"],"Second");
+ assert_eq!(r.action(1,track("Second",2,100)).unwrap_err(),"dj_track_rate");for _ in 0..red_native_world::TICK_HZ{r.step();}r.action(1,track("Second",2,100)).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["title"],"Second");
 }
