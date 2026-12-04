@@ -686,6 +686,10 @@ namespace StarlightCabaret
             // the stock rest, and the right one is raised as the stock one is while its owner holds something.
             var leftScript=visual.GetComponentInChildren<PlayerAvatarLeftArm>(true);var rightScript=visual.GetComponentInChildren<PlayerAvatarRightArm>(true);
             Transform leftArm=leftScript?leftScript.leftArmTransform:null,rightArm=rightScript?rightScript.rightArmTransform:null,rightParent=rightScript?rightScript.rightArmParentTransform:null;
+            // The grabber's claw: the stock arm shows it only while the grab beam is out (GrabberClawLogic) and hides it otherwise.
+            // Left as the copy found it, every guest carried it all the time, hanging 10 cm into the floor where it stood and
+            // further into it as it tumbled.
+            var claw=rightScript&&rightScript.grabberClawParent?rightScript.grabberClawParent.gameObject:null;if(claw)claw.SetActive(false);
             Vector3 leftRest=leftScript?leftScript.basePose:Vector3.zero,rightRest=rightScript?rightScript.basePose:Vector3.zero,rightHold=rightScript?rightScript.grabberPose:Vector3.zero;
             // The parts the game tints with a player's colours (PlayerMaterial: which colour part, albedo or glow, the rim),
             // read before the stock scripts go below.
@@ -699,7 +703,7 @@ namespace StarlightCabaret
             foreach(var t in visual.GetComponentsInChildren<Transform>(true))if(t.name.StartsWith("Christmas wardrobe • ")){t.gameObject.SetActive(false);Object.Destroy(t.gameObject);}
             var view=root.AddComponent<NativeGuestView>();view.tints=tints;view.expression=face;view.talkHead=mouth;view.talkAngle=angle;view.rig=visual.transform;view.animators=visual.GetComponentsInChildren<Animator>(true);foreach(var a in view.animators){a.enabled=true;a.fireEvents=false;}
             if(leftArm)leftArm.localEulerAngles=leftRest;if(rightParent)rightParent.localRotation=Quaternion.identity;
-            if(rightArm){rightArm.localEulerAngles=rightRest;view.rightArm=rightArm;view.armRest=Quaternion.Euler(rightRest);view.armHold=Quaternion.Euler(rightHold);}
+            view.claw=claw;if(rightArm){rightArm.localEulerAngles=rightRest;view.rightArm=rightArm;view.armRest=Quaternion.Euler(rightRest);view.armHold=Quaternion.Euler(rightHold);}
             view.ArmsAtRest=leftArm&&rightArm;
             visual.SetActive(true);root.SetActive(true);
             var shown=visual.GetComponentsInChildren<Renderer>(false);if(shown.Length<5&&reported++<5)Debug.LogWarning("[Native Cabaret] a guest drawn from «"+template.name+"» shows only "+shown.Length+" renderers");
@@ -707,7 +711,7 @@ namespace StarlightCabaret
         }
         static int reported;bool placed;
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
-        Transform rightArm;Quaternion armRest,armHold;float holding;bool holds;
+        Transform rightArm;Quaternion armRest,armHold;float holding;bool holds;GameObject claw;
         internal bool ArmsAtRest{get;private set;}
         internal void Hold(bool something){holds=something;}
         internal void Costume(int selected){selected=ChristmasWardrobe.GuestPreset(selected);if(selected==preset&&(selected==0||outfit.Length>0||Time.unscaledTime<outfitRetry))return;outfitRetry=Time.unscaledTime+1;foreach(var part in outfit)if(part){part.SetActive(false);Object.Destroy(part);}outfit=Array.Empty<GameObject>();preset=selected;if(selected>0)outfit=CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected,rig)??Array.Empty<GameObject>();}
@@ -790,6 +794,7 @@ namespace StarlightCabaret
         }
         void LateUpdate()
         {
+            if(claw&&claw.activeSelf!=holds)claw.SetActive(holds);
             if(rightArm){holding=Mathf.MoveTowards(holding,holds?1:0,Time.unscaledDeltaTime*4f);rightArm.localRotation=Quaternion.Slerp(armRest,armHold,Mathf.SmoothStep(0,1,holding));}
             expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);
             float dt=Time.unscaledDeltaTime;
