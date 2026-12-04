@@ -2162,3 +2162,74 @@ fn warehouse_button_is_pressed_from_the_top_of_a_stair_of_crates() {
     let result = play_warehouse(&mut g, 1);
     assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
 }
+
+/// Not a rule to keep but a way round the room, shown for the audit: the crate pile in the corner by the
+/// button's wall (1.25 m high, furniture) is jumped onto from the floor, and a run along its top and a jump
+/// off its end toward the button bring the body's middle within reach. The room is solved without a
+/// crate moved. Run with `--ignored`; it fails once the room no longer allows it.
+#[test]
+#[ignore = "audit: the warehouse is solved off the crate pile without moving a crate"]
+fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
+    let mut g = solo("warehouse");
+    let def = g.def("warehouse");
+    let (c, size) = (p3(&def["center"]), p3(&def["size"]));
+    let button = p3(&def["puzzle"]["button"]);
+    let crates: Vec<(usize, [f32; 3])> = usizes(&def["props"]).into_iter().map(|i| (i, g.prop(i))).collect();
+    // The room's furniture a jump gets onto (a top between 1 and 1.6 m), the piece nearest the button:
+    // [x from, x to, z from, z to, top].
+    let shipped = map();
+    let o = shipped.origin;
+    let pile = shipped
+        .quest
+        .as_ref()
+        .unwrap()
+        .colliders
+        .iter()
+        .map(|b| [b.center[0] + o[0] - b.size[0] / 2., b.center[0] + o[0] + b.size[0] / 2., b.center[2] + o[2] - b.size[2] / 2., b.center[2] + o[2] + b.size[2] / 2., b.center[1] + o[1] + b.size[1] / 2.])
+        .filter(|b| (b[0] + b[1]) / 2. - c[0] < size[0] / 2. && c[0] - (b[0] + b[1]) / 2. < size[0] / 2. && ((b[2] + b[3]) / 2. - c[2]).abs() < size[2] / 2. && b[4] - c[1] > 1.0 && b[4] - c[1] < 1.6)
+        .min_by(|a, b| flat([(a[0] + a[1]) / 2., 0., (a[2] + a[3]) / 2.], button).total_cmp(&flat([(b[0] + b[1]) / 2., 0., (b[2] + b[3]) / 2.], button)))
+        .expect("furniture to stand on");
+    let mid = [(pile[0] + pile[1]) / 2., pile[4], (pile[2] + pile[3]) / 2.];
+    // Up onto it from the button's side, walking away from the button, to its far end.
+    let away = [mid[0] - button[0], mid[2] - button[2]];
+    let n = (away[0] * away[0] + away[1] * away[1]).sqrt();
+    let away = [away[0] / n, away[1] / n];
+    let reach = ((pile[1] - pile[0]) * away[0].abs() + (pile[3] - pile[2]) * away[1].abs()) / 2.;
+    assert!(g.walk(1, mid[0] - away[0] * (reach + 0.8), mid[2] - away[1] * (reach + 0.8)), "could not walk up to the pile");
+    let end = [mid[0] + away[0] * (reach - 0.45), mid[2] + away[1] * (reach - 0.45)];
+    let mut was = g.at(1)[1];
+    for _ in 0..120 {
+        let me = g.at(1);
+        let steady = (me[1] - was).abs() < 0.003;
+        was = me[1];
+        g.drive(1, Input { jump: steady && me[1] < pile[4], ..heading(me, end[0], end[1], 0.8) });
+    }
+    g.stand(1, 15);
+    assert!(g.at(1)[1] > pile[4] + 0.7, "up on the pile: {:?}", g.at(1));
+    // A run back along its top toward the button, a jump off its end, the button pressed in the air.
+    let (mut closest, mut jumped, mut pressed) = (f32::MAX, false, false);
+    let off = |x: f32, z: f32| x < pile[0] || x > pile[1] || z < pile[2] || z > pile[3];
+    for _ in 0..60 {
+        let me = g.at(1);
+        let far = apart(me, button);
+        closest = closest.min(far);
+        if far <= 2.2 && g.press(1, 0).is_ok() {
+            eprintln!("warehouse audit: pressed from {:.2} m, the body's middle {:.2} m over the floor", far, me[1] - c[1]);
+            pressed = true;
+            break;
+        }
+        let (dx, dz) = (button[0] - me[0], button[2] - me[2]);
+        let n = (dx * dx + dz * dz).sqrt();
+        // Off at the edge: a quarter of a metre further would be over the floor.
+        let jump = jumped || (me[1] > pile[4] + 0.7 && off(me[0] + dx / n * 0.25, me[2] + dz / n * 0.25));
+        g.drive(1, Input { direction: [dx / n, dz / n], yaw: dx.atan2(dz).to_degrees(), sprint: true, jump: jump && !jumped, ..Default::default() });
+        jumped |= jump;
+    }
+    assert!(pressed, "the button stayed out of reach off the pile: {closest:.2} m at best");
+    g.wait(5);
+    let result = outcome(&g, "warehouse", "off the crate pile");
+    assert_eq!(result["outcome"], "solved");
+    for (i, home) in crates {
+        assert!(flat(g.prop(i), home) < 0.05, "crate {i} was moved");
+    }
+}
