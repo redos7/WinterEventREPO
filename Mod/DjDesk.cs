@@ -162,7 +162,8 @@ namespace StarlightCabaret
             else if(Time.unscaledTime>k.Hold)
             {
                 float want=Mathf.Clamp01(k.Get());int w=Mathf.RoundToInt(want*k.Steps);
-                if(w!=v||k.Written==int.MinValue){s.SetBar(want);}
+                // (SetBar writes its number as the value: painted over at once, not only in LateUpdate.)
+                if(w!=v||k.Written==int.MinValue){s.SetBar(want);Paint(k);}
                 k.Written=Value(s);
             }
         }
