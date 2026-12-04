@@ -621,6 +621,11 @@ eleven at full strength. A thing just thrown is not to be grabbed again for a mo
 a sip, as before; held, the cup is thrown and splashes where it comes down, over whoever stands by. A
 snowball thrown hard bursts on the snow even skimming along it; tossed, it lies whole.
 
+**Drinks are liquids.** The drink in every cup is a liquid now, not a painted lid: its surface stays
+level however the cup is held, sloshes when the cup is moved, swung or set down hard and settles again,
+and drops with every sip until only the dregs are left. The garnish floats on it, hot drinks steam and
+the sparkling wine fizzes; the glasses are clear. In the hand it lies calm while one stands still.
+
 **The camera operator stays put.** When a team solved, skipped or ran out of time in a quest room,
 an operator following one of its members was carried back to the hall with them (and into their next
 room). A follow now lets go when the server sends the followed player somewhere else, and the camera
@@ -636,7 +641,14 @@ shine like a rink under the moon and the lamps, and the hall's hearthstone floor
 trees no longer look wet. What is ice still is: the pond to its rim, the arcade's crystals, the
 icehouse's crystals and mirrors. The creek is frosted over.
 
-**Fixed.** Leaving the estate no longer writes errors about the token stack into the log.
+**Fixed.** A player who comes in, or whom the server sends somewhere (into a quest room, back to the
+hall, onto the train), is seen there at once; they used to fly in from the middle of the estate, or
+streak across it, for a fifth of a second. A cup bought again while it was in the air, or put back by
+the host while flying, no longer comes to the counter or its table empty. A heavy crate thrown on the
+run no longer goes off at a run's pace. A team seated on the express for the night run is no longer put off it as it moves off: the
+game took the seat it was given for one it had to claim, asked to get off again and again while the
+train ran, and a rider let off could not work the lock. Leaving the estate no longer writes errors
+about the token stack into the log.
 
 The Event Server of 2.18 is needed for throwing, a thrown cup's splash and the operator staying put;
 on a 2.17 one the key does what it did there.

@@ -43,6 +43,12 @@ const THROW_EVERY: u64 = TICK_HZ as u64 / 2;
 fn throw_pace(mass: f32, strength: f32) -> f32 {
     THROW_FAST * (THROW_LIGHT / mass.max(THROW_LIGHT)).powf(0.75) * (THROW_TOSS + (1. - THROW_TOSS) * strength.clamp(0., 1.))
 }
+/// What a throw sends a thing off at: its pace the way the thrower looks, and the thrower's own way and pace on top,
+/// at most a run's and never more than an arm could send that thing at (a crate nobody can push, thrown on the run,
+/// must not go rolling into people at a run's pace). Mod/PropThrow.cs draws the thrower's own picture by the same rule.
+fn throw_velocity(way: Vector, mass: f32, strength: f32, runner: Vector) -> Vector {
+    way * throw_pace(mass, strength) + clamp_length(runner, THROW_CARRY.min(throw_pace(mass, 1.)))
+}
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -320,14 +326,14 @@ impl Room {
             return Err("no_aim".into());
         };
         let way = aim(input.yaw, input.pitch);
-        let carry = clamp_length(self.physics.bodies[p.body].linvel(), THROW_CARRY);
+        let runner = self.physics.bodies[p.body].linvel();
         let p = self.players.get_mut(&actor).unwrap();
         p.grab = None;
         p.thrown = Some(self.tick);
         let body = &mut self.physics.bodies[self.props[prop].body];
         // The throw is what it leaves with, whatever the hold was giving it (a client cannot wave a thing about
         // to have it thrown faster); the spin of the hold goes with the hand.
-        let velocity = way * throw_pace(body.mass(), strength) + carry;
+        let velocity = throw_velocity(way, body.mass(), strength, runner);
         if body.is_dynamic() {
             body.set_linvel(velocity, true);
             body.set_angvel(body.angvel() * 0.3, true);
@@ -528,6 +534,7 @@ impl Room {
         for d in &mut self.drinks {
             d.sips = 3;
             d.idle = 0;
+            d.flight = None;
         }
         self.stall_stock();
         self.snow_reset();
@@ -742,6 +749,15 @@ mod throw_regression {
         (speed, Vector::new(to.x - from.x, 0., to.z - from.z).length())
     }
     #[test]
+    fn a_running_throw_of_something_heavy_is_no_faster_than_an_arm_sends_it() {
+        let (way, run) = (Vector::Z, Vector::new(5., 0., 0.));
+        let crate_ = throw_velocity(way, 120., 1., run);
+        assert!(crate_.length() <= 2. * throw_pace(120., 1.) + 1e-4, "a 120 kg crate thrown on the run leaves at {:.2} m/s", crate_.length());
+        assert!((throw_velocity(way, 0.3, 1., run) - (way * THROW_FAST + run)).length() < 1e-4, "a snowball takes the whole run");
+        assert!((throw_velocity(way, 1., 0., run) - (way * throw_pace(1., 0.) + run)).length() < 1e-4, "a parcel tossed on the run takes the whole run");
+        assert!((throw_velocity(way, 0.3, 1., run * 3.) - (way * THROW_FAST + run)).length() < 1e-4, "no more than a run's");
+    }
+    #[test]
     fn light_things_fly_far_heavy_ones_barely_and_the_key_held_longer_throws_further() {
         let mut flights = vec![];
         for (mass, size) in [(0.3f32, 0.2f32), (1., 0.3), (2., 0.4), (5., 0.5)] {
@@ -791,7 +807,7 @@ mod throw_regression {
         let left = r.physics.bodies[r.props[0].body].linvel();
         let runner = r.physics.bodies[r.players[&1].body].linvel();
         assert!(left.length() <= THROW_FAST + THROW_CARRY + 0.01, "waved at up to {fastest:.1} m/s and thrown at {:.1}", left.length());
-        assert!((left - clamp_length(runner, THROW_CARRY)).length() - THROW_FAST < 0.01, "the throw is 14 m/s on the runner's own {:.1}", runner.length());
+        assert!(((left - clamp_length(runner, THROW_CARRY)).length() - THROW_FAST).abs() < 0.01, "the throw is 14 m/s on the runner's own {:.1}", runner.length());
         assert_eq!(r.action(1, Action::PropThrow { strength: 1. }).unwrap_err(), "not_holding", "thrown, it is out of the hand");
         // The next within half a second is refused, and the hold kept.
         for _ in 0..3 {
