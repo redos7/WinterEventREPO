@@ -48,6 +48,8 @@ namespace StarlightCabaret
             height=0;if(!instance||index<0||index>=instance.items.Length||!instance.items[index].Root)return null;
             var item=instance.items[index];item.Modelled=true;if(item.Plain)item.Plain.enabled=false;height=item.Size.y;return item.Root.transform;
         }
+        /// What kind of thing a prop is ("" before the props are built).
+        internal static string KindOf(int index)=>instance&&index>=0&&index<instance.items.Length?instance.items[index].Kind??"":"";
         /// A prop that stands fast for now (a lump of snow in a snowman): prediction treats it as a wall, not as a thing to shove aside.
         internal static void Firm(int index,bool firm){if(instance&&index>=0&&index<instance.items.Length)instance.items[index].Pushable=!firm;}
         /// Where the prop of a kind closest to a point is right now.

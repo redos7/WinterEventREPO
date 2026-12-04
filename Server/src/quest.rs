@@ -99,8 +99,13 @@ impl Zone {
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PuzzleDef {
     /// Every member wears one of the drawn costumes (as a set) and all hold
-    /// the drawn expression together.
-    Wardrobe,
+    /// the drawn expression together. With `photo` (2.18.3) they are shown on a
+    /// torn photograph whose hidden half has to be found and put up first
+    /// (quest_photo.rs).
+    Wardrobe {
+        #[serde(default)]
+        photo: Option<PhotoDef>,
+    },
     /// Press the buttons in the drawn order. A wrong press starts over.
     Sequence { buttons: Vec<[f32; 3]>, length: usize },
     /// Put weights of exactly the drawn total on the platform.
@@ -307,7 +312,7 @@ impl QuestDef {
                     && r.hint_after <= r.limit
                     && r.props.iter().all(|i| *i < map.props.len() && inside(&map.props[*i].position))
                     && match &r.puzzle {
-                        PuzzleDef::Wardrobe => true,
+                        PuzzleDef::Wardrobe { photo } => photo.as_ref().is_none_or(|p| p.valid(&inside) && kind(&PHOTO_KIND.to_string(), r)),
                         PuzzleDef::Sequence { buttons, length } => (2..=12).contains(&buttons.len()) && (2..=12).contains(length) && buttons.iter().all(inside),
                         PuzzleDef::Scale { zone: z, kind: k, picks } => zone(z) && kind(k, r) && *picks >= 1 && *picks <= r.props.iter().filter(|i| &map.props[**i].kind == k).count(),
                         PuzzleDef::Deliver { zone: z, kind: k, .. } => zone(z) && kind(k, r),
@@ -494,15 +499,16 @@ struct QuestResult {
 }
 // What a run drew, and the parameters its level gave it where they differ from the room's definition.
 enum PuzzleState {
-    // `hold`: ticks the costumes and the face must be held together.
-    Wardrobe { costumes: Vec<u8>, face: usize, held: u32, hold: u32 },
+    // `hold`: ticks the costumes and the face must be held together. `photo`: the torn photograph (quest_photo.rs).
+    Wardrobe { costumes: Vec<u8>, face: usize, held: u32, hold: u32, photo: Option<Photo> },
     Sequence { code: Vec<usize>, entered: usize },
     Scale { target: f32, current: f32, held: u32 },
     Deliver { placed: usize, total: usize },
     // `strict`: a prop set down in the wrong bin is a mistake and goes back to its place.
     Sort { wants: Vec<usize>, placed: usize, total: usize, strict: bool },
     Reach { pressed: bool },
-    Floor { safe: Vec<bool>, arrived: usize },
+    // `fell`: the latest wrong step, [panel (-1 beside the grid), falls so far, actor], for the boards to give way.
+    Floor { safe: Vec<bool>, arrived: usize, fell: [i32; 3] },
     // `band`, `hold` (seconds): what the gauges must stay in, and for how long.
     Boiler { pressure: Vec<f32>, rate: Vec<f32>, steady: u32, band: [f32; 2], hold: u32 },
     // `peek`: ticks a mismatched pair stays open. A drawer out of play is `LOCKED` and counts as matched.
@@ -1060,7 +1066,7 @@ impl Room {
             Difficulty::Hard => hard,
         };
         let state = match &def.puzzle {
-            PuzzleDef::Wardrobe => {
+            PuzzleDef::Wardrobe { photo } => {
                 // As many distinct costumes as there are members, and one of the six stock faces.
                 let mut pool: Vec<u8> = (1..=MAX_COSTUME_PRESET).collect();
                 let mut costumes = Vec::new();
@@ -1069,8 +1075,10 @@ impl Room {
                     costumes.push(pool.swap_remove(pick));
                 }
                 costumes.sort();
-                // Hard: the face is held for three seconds together, not one.
-                PuzzleState::Wardrobe { costumes, face: 1 + self.quest.random(6), held: 0, hold: at(1, 1, 3) as u32 * TICK_HZ }
+                // Hard: the face is held for four seconds together, not one.
+                let face = 1 + self.quest.random(6);
+                let photo = photo.as_ref().map(|p| self.photo_draw(p, &costumes, level));
+                PuzzleState::Wardrobe { costumes, face, held: 0, hold: at(1, 1, 4) as u32 * TICK_HZ, photo }
             }
             PuzzleDef::Sequence { buttons, length } => {
                 let length = &at(*length, length.saturating_sub(2).max(2), (length + 3).min(12));
@@ -1129,7 +1137,7 @@ impl Room {
                         safe[row * cols + col] = true;
                     }
                 }
-                PuzzleState::Floor { safe, arrived: 0 }
+                PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0] }
             }
             PuzzleDef::Boiler { valves } => {
                 // The band to keep every gauge in, how long, and how fast they climb.
@@ -1593,8 +1601,17 @@ impl Room {
         let near = |point: [f32; 3]| position.distance(map.point(point)) <= BUTTON_REACH;
         // Mistakes made by this press (counted, and fined on hard, after the match).
         let mut missed = 0;
+        // Where the photograph's hidden half comes to light (the wardrobe's right place searched).
+        let mut reveal = None;
         let (forgiving, hard) = (run.forgiving(), run.level == Difficulty::Hard);
         match (&def.puzzle, &mut run.state) {
+            (PuzzleDef::Wardrobe { photo: Some(photo) }, PuzzleState::Wardrobe { photo: Some(drawn), .. }) => {
+                let spot = photo.spots.get(button).ok_or("invalid_button")?;
+                if !near(spot.at) {
+                    return Err("out_of_reach".into());
+                }
+                reveal = drawn.search(button).then(|| spot.reveal.clone());
+            }
             (PuzzleDef::Sequence { buttons, .. }, PuzzleState::Sequence { code, entered }) => {
                 if !near(*buttons.get(button).ok_or("invalid_button")?) {
                     return Err("out_of_reach".into());
@@ -1752,6 +1769,9 @@ impl Room {
         for _ in 0..missed {
             run.miss();
         }
+        if let Some(at) = reveal {
+            let _ = self.photo_reveal(&at);
+        }
         Ok(())
     }
     /// Judge every running room. Runs after the physics step.
@@ -1822,7 +1842,7 @@ impl Room {
             let forgiving = run.forgiving();
             let here: Vec<(i32, Vector)> = members.iter().filter_map(|a| self.players.get(a).filter(|p| p.wing == Some(index)).map(|p| (*a, self.physics.bodies[p.body].translation()))).collect();
             match (&def.puzzle, &run.state) {
-                (PuzzleDef::Wardrobe, PuzzleState::Wardrobe { costumes, face, held, hold }) => {
+                (PuzzleDef::Wardrobe { photo: framed }, PuzzleState::Wardrobe { costumes, face, held, hold, photo }) => {
                     // Everyone in the room wears a different one of the drawn costumes (as many were drawn as
                     // there were members: the whole set while all are there) and shows the face. One sent home
                     // or dropped takes theirs along; counted over the team, the rest could never match the set.
@@ -1830,10 +1850,20 @@ impl Room {
                     worn.sort();
                     worn.dedup();
                     let faces = here.iter().filter_map(|(a, _)| self.players.get(a)).all(|p| p.expressions[*face] >= 50);
-                    let now = if !here.is_empty() && worn.len() == here.len() && worn.iter().all(|c| costumes.contains(c)) && faces { held + 1 } else { 0 };
+                    // The photograph's half found and brought near the frame goes up in it; until the picture is whole
+                    // nothing counts (quest_photo.rs).
+                    let mut drawn = photo.clone();
+                    if let (Some(framed), Some(d)) = (framed, drawn.as_mut()) {
+                        if d.found && !d.placed && self.photo_at_frame(&def.props, framed) {
+                            d.placed = true;
+                            changed = true;
+                        }
+                    }
+                    let whole = drawn.as_ref().is_none_or(|d| d.placed);
+                    let now = if whole && !here.is_empty() && worn.len() == here.len() && worn.iter().all(|c| costumes.contains(c)) && faces { held + 1 } else { 0 };
                     solved = now >= *hold;
-                    if now != *held {
-                        next = Some(PuzzleState::Wardrobe { costumes: costumes.clone(), face: *face, held: now, hold: *hold });
+                    if now != *held || drawn != *photo {
+                        next = Some(PuzzleState::Wardrobe { costumes: costumes.clone(), face: *face, held: now, hold: *hold, photo: drawn });
                     }
                 }
                 (PuzzleDef::Sequence { .. }, PuzzleState::Sequence { code, entered }) => solved = *entered >= code.len(),
@@ -1888,8 +1918,9 @@ impl Room {
                     }
                 }
                 (PuzzleDef::Reach { .. }, PuzzleState::Reach { pressed }) => solved = *pressed,
-                (PuzzleDef::Floor { origin, cols, rows, tile, goal }, PuzzleState::Floor { safe, arrived }) => {
+                (PuzzleDef::Floor { origin, cols, rows, tile, goal }, PuzzleState::Floor { safe, arrived, fell }) => {
                     let corner = map.point(*origin);
+                    let mut dropped = None;
                     for (who, at) in &here {
                         // Height does not matter: a jump over a wrong tile is a step on it.
                         let (c, r) = (((at.x - corner.x) / tile).floor(), ((at.z - corner.z) / tile).floor());
@@ -1897,6 +1928,7 @@ impl Room {
                         // Beside the grid, along a wall, is off the path too: going round the grid is not crossing it.
                         if at.y < corner.y + 2.2 && in_rows && (!in_cols || !safe[r as usize * cols + c as usize]) {
                             back.push(*who);
+                            dropped = Some([if in_cols { (r as usize * cols + c as usize) as i32 } else { -1 }, fell[1] + 1, *who]);
                         }
                     }
                     // The walkers still in the room: one sent home or dropped is not waited for. With none left
@@ -1905,9 +1937,9 @@ impl Room {
                     let now = walkers.iter().filter(|a| here.iter().any(|(who, at)| who == *a && goal.contains(&map, *at))).count();
                     solved = !walkers.is_empty() && now == walkers.len();
                     stranded = walkers.is_empty();
-                    if now != *arrived {
+                    if now != *arrived || dropped.is_some() {
                         changed = true;
-                        next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: now });
+                        next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: now, fell: dropped.unwrap_or(*fell) });
                     }
                 }
                 (PuzzleDef::Boiler { .. }, PuzzleState::Boiler { pressure, rate, steady, band, hold }) => {
@@ -2179,6 +2211,7 @@ impl Room {
                 self.quest_finish(index, Outcome::Timeout);
             }
         }
+        self.photo_keep();
     }
     /// Static description for clients, published once with the room.
     pub fn quest_defs(&self) -> Value {
@@ -2196,7 +2229,7 @@ impl Room {
                 "id": r.id, "title": r.title, "limit": r.limit, "props": r.props, "min": r.min, "max": r.spawns.len(),
                 "center": point(&r.center), "size": r.size, "board": [round(r.board[0] + origin.x, 1e3), round(r.board[1] + origin.y, 1e3), round(r.board[2] + origin.z, 1e3), round(r.board[3], 1e2)],
                 "puzzle": match &r.puzzle {
-                    PuzzleDef::Wardrobe => json!({"type":"wardrobe"}),
+                    PuzzleDef::Wardrobe { photo } => json!({"type":"wardrobe","photo":photo.as_ref().map(|p| p.public(&point))}),
                     PuzzleDef::Sequence { buttons, length } => json!({"type":"sequence","buttons":buttons.iter().map(point).collect::<Vec<_>>(),"length":length}),
                     PuzzleDef::Scale { zone: z, kind, .. } => json!({"type":"scale","zone":zone(z),"kind":kind}),
                     PuzzleDef::Deliver { zone: z, kind, all_hands } => json!({"type":"deliver","zone":zone(z),"kind":kind,"all_hands":all_hands}),
@@ -2250,13 +2283,13 @@ impl Room {
                     // Old clients read the parameters a level changes from the room's definition; what
                     // the level drew is added here (`hold`, `band`, `pairs`, `length`, `rounds`, ...).
                     let state = match &run.state {
-                        PuzzleState::Wardrobe { costumes, face, hold, .. } => json!({"costumes":costumes,"face":face,"hold":hold / TICK_HZ}),
+                        PuzzleState::Wardrobe { costumes, face, hold, photo, .. } => json!({"costumes":costumes,"face":face,"hold":hold / TICK_HZ,"photo":photo.as_ref().map(Photo::public)}),
                         PuzzleState::Sequence { code, entered } => json!({"code":code,"entered":entered}),
                         PuzzleState::Scale { target, current, .. } => json!({"target":round(*target, 1e2),"current":round(*current, 1e2)}),
                         PuzzleState::Deliver { placed, total } => json!({"placed":placed,"total":total}),
                         PuzzleState::Sort { wants, placed, total, strict } => json!({"wants":wants,"placed":placed,"total":total,"strict":strict}),
                         PuzzleState::Reach { pressed } => json!({"pressed":pressed}),
-                        PuzzleState::Floor { safe, arrived } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived}),
+                        PuzzleState::Floor { safe, arrived, fell } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"fell":fell}),
                         PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold}),
                         // A closed drawer does not say what is inside; one out of play (easy) is -2.
                         PuzzleState::Memory { symbols, matched, open, .. } => json!({
@@ -2328,6 +2361,7 @@ impl Room {
         json!({"minutes":self.quest.minutes,"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
     }
 }
+include!("quest_photo.rs");
 /// xorshift64*: unpredictable enough for puzzle answers, no dependency.
 fn xorshift(seed: &mut u64, below: usize) -> usize {
     *seed ^= *seed >> 12;
