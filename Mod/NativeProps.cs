@@ -65,7 +65,7 @@ namespace StarlightCabaret
         {
             foreach(var item in items)if(item.Root)Destroy(item.Root);
             foreach(var o in owned)if(o)Destroy(o);
-            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;appliedFrom=null;hand.Index=-1;
+            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;appliedFrom=null;hand.Index=-1;clocked=false;
         }
         void Build(string source)
         {
@@ -215,12 +215,19 @@ namespace StarlightCabaret
             }
         }
         // The server's clock as seen from here: arrival time less the sample's tick, at its smallest (the sample that came
-        // quickest). It creeps up 3 ms a second so that a drift of the two clocks or a slower route is followed too.
-        static double clock,clockAt;static bool clocked;
+        // quickest). It creeps up 3 ms a second so that a drift of the two clocks or a slower route is followed too. The
+        // server's ticks can also fall behind the wall clock for good (a room with nobody in it stops; a long stall drops
+        // ticks): when every sample of two whole seconds came 30 ms or more after the estimate, it steps up to the
+        // quickest of them. Begun again with every room (Clear): a room left empty for a while, or a restarted world,
+        // would otherwise have everybody's props drawn the most ahead for hours.
+        static double clock,clockAt,low=double.MaxValue,lowSince;static bool clocked;
         static void Clock(ulong tick)
         {
             double now=Time.unscaledTimeAsDouble,seen=now-tick/30.0,crept=clock+(now-clockAt)*.003;
+            if(!clocked){low=double.MaxValue;lowSince=now;}
             clock=!clocked||seen<crept?seen:crept;clockAt=now;clocked=true;
+            low=Math.Min(low,seen);
+            if(now-lowSince>=2){if(low>clock+.03){clock=low;clockAt=now;}low=double.MaxValue;lowSince=now;}
         }
         /// How old the server's pose of this tick is by now: since the server had it, and the way here (half a round trip).
         static float Age(ulong tick)
@@ -460,6 +467,9 @@ namespace StarlightCabaret
                 if(!smooth||!it.Root)return;
                 // (On screen it stays where it was, what was left of the last correction included.)
                 owner.Remote(it,out var at,out var turned);
+                // A thing the server has put somewhere else altogether (the host putting the props back) is simply there,
+                // as others' props are (Accept): faded over a quarter second it would streak across the room.
+                if((was-at).sqrMagnitude>4){it.Offset=Vector3.zero;it.Twist=Quaternion.identity;return;}
                 it.Offset+=was-at;it.Twist=it.Twist*wasTurned*Quaternion.Inverse(turned);
             }
             static Vector3 Eye(){var grabber=PhysGrabber.instance;var view=grabber&&grabber.playerAvatar&&grabber.playerAvatar.localCamera?grabber.playerAvatar.localCamera.GetOverrideTransform():null;return view?view.position:Camera.main?Camera.main.transform.position:Vector3.zero;}
