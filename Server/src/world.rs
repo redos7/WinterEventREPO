@@ -2,7 +2,7 @@ use crate::{
     HUMAN_LIMIT, MAP_SEATS, MAX_SEATS, PROTOCOL, TICK_HZ,
     activities::{Activities, Track},
 };
-use rapier3d::prelude::*;
+use crate::physics::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
@@ -2283,12 +2283,7 @@ mod grounds_survey {
             for i in 0..w {
                 let (x, z) = (b[0] + i as f32 * CELL, b[1] + j as f32 * CELL);
                 let from = map.point([x, 1.9, z]);
-                let mut best = f32::MAX;
-                for (_, collider) in room.physics.colliders.iter() {
-                    if let Some(t) = collider.shape().cast_ray(collider.position(), &Ray::new(from, Vector::NEG_Y), 30., true) {
-                        best = best.min(t);
-                    }
-                }
+                let best = room.physics.cast_ray(&Ray::new(from, Vector::NEG_Y), 30., true, QueryFilter::default()).map_or(f32::MAX, |(_, t)| t);
                 kind[j * w + i] = if best == f32::MAX { 0 } else if 1.9 - best > 0.45 { 2 } else { 1 };
             }
         }

@@ -1743,7 +1743,7 @@ mod snow_regression {
             for (k, (l, centre, v)) in pieces.iter().enumerate() {
                 let p = r.snow.lumps[*l].radius;
                 kept += p * p * p / (radius * radius * radius);
-                let inside: Vec<_> = r.physics.intersect_shape(Pose::from_translation(*centre), &Ball::new(p), QueryFilter::default().exclude_sensors().predicate(&|h, _| !lumps.contains(&h))).map(|(h, _)| h).collect();
+                let inside: Vec<_> = r.physics.intersect_shape(Pose::from_translation(*centre), SharedShape::ball(p).as_ref(), QueryFilter::default().exclude_sensors().predicate(&|h, _| !lumps.contains(&h))).map(|(h, _)| h).collect();
                 assert!(p < radius && centre.distance(at) <= 2. * radius + 0.02 && inside.is_empty(), "{how}: piece {k} ({p} m) {:.2} m from where it broke, in {inside:?}", centre.distance(at));
                 for (m, c) in pieces.iter().map(|(m, c, _)| (m, c)).skip(k + 1) {
                     assert!(c.distance(*centre) >= p + r.snow.lumps[*m].radius, "{how}: pieces {l} and {m} in each other");

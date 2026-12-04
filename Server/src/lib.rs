@@ -25,8 +25,9 @@ const fn parse_limit(text: &str) -> usize {
     assert!(n >= 1 && n <= 250, "RED_HUMAN_LIMIT out of range");
     n
 }
-pub const TICK_HZ: u32 = 30;
+pub const TICK_HZ: u32 = 50;
 pub mod engine;
+pub mod physics;
 pub mod world;
 
 pub mod activities;

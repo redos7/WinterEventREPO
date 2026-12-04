@@ -4,11 +4,20 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+# The way back, for one release: the Rapier world of 2.18 under the 2.19 laws and rate
+# (cargo build --release --features rapier). See src/physics/mod.rs.
+rapier = ["dep:rapier3d"]
+
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-rapier3d = { version = "0.36.1", features = ["enhanced-determinism"] }
 libc = "0.2"
+# PhysX 4.1.2, the engine of the game itself: Embark's physx-sys 0.8.2 over NVIDIA's 4.1.2 sources (vendor/README.md).
+physx-sys = { path = "vendor/physx-sys" }
+# The vectors, turns and poses of both engines (Rapier's own).
+glamx = "0.3.1"
+rapier3d = { version = "0.36.1", features = ["enhanced-determinism"], optional = true }
 
 [profile.release]
 lto = "thin"

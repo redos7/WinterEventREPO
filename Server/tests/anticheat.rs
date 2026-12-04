@@ -5,7 +5,7 @@
 //! tricks in the air and props under somebody's feet. The fixture is the
 //! entrance hall floor in front of the first arrival anchors.
 use red_native_world::world::{Action, Input, Map, PropDef, PropShape, Room, StageRole, envelope_stride};
-use rapier3d::prelude::Vector;
+use red_native_world::physics::Vector;
 use serde_json::Value;
 use std::sync::Arc;
 
