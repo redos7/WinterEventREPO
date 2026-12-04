@@ -488,7 +488,7 @@ namespace StarlightCabaret
                 case "floor":
                     // The safe path is only shown to someone standing on the gallery (or running the evening).
                     var safe=(JArray)state["safe"];
-                    view.Floor?.Present(safe,privileged,(int?)run["mistakes"]??0,view.Index);
+                    view.Floor?.Present(safe,privileged,state["fell"] as JArray,view.Index);
                     break;
                 case "wardrobe":
                 {
