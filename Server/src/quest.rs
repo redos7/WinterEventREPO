@@ -2542,6 +2542,8 @@ mod coin_regression {
     #[test]
     fn a_coin_is_walked_to_from_the_hall_wherever_it_comes_out() {
         let mut r = room(1);
+        // A route across the estate, not the train: its own timetable (2.18.3) would set off during the long walk.
+        r.train_every = 0;
         let walkable = r.walk_survey();
         let mut seq = 0;
         let mut taken = 0;

@@ -13,7 +13,7 @@ fn room() -> Room {
     r
 }
 fn scene(s: HallScene) -> Action { Action::HallLights { scene: Some(s), screen_auto: None, brightness: None } }
-fn wait_a_second(r: &mut Room) { for _ in 0..30 { r.step(); } }
+fn wait_a_second(r: &mut Room) { for _ in 0..red_native_world::TICK_HZ { r.step(); } }
 const ALL: [(HallScene, &str); 6] = [
     (HallScene::Evening, "evening"), (HallScene::Concert, "concert"), (HallScene::Cinema, "cinema"),
     (HallScene::Dance, "dance"), (HallScene::SlowDance, "slow_dance"), (HallScene::FullLight, "full_light"),
@@ -57,7 +57,7 @@ fn every_scene_reaches_the_snapshot_and_bumps_the_revision() {
 fn one_change_a_second() {
     let mut r = room();
     r.action(1, scene(HallScene::Concert)).unwrap();
-    for _ in 0..29 { r.step(); }
+    for _ in 1..red_native_world::TICK_HZ { r.step(); }
     assert_eq!(r.action(1, scene(HallScene::Dance)).unwrap_err(), "hall_lights_too_fast");
     assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: Some(50) }).unwrap_err(), "hall_lights_too_fast");
     // Asking for what is already so is no change, and no refusal.

@@ -31,6 +31,8 @@ fn queue(r: &Room) -> Value { r.snapshot()["screen"]["queue"].clone() }
 fn play(r: &Room) -> Value { r.snapshot()["screen_play"].clone() }
 fn position(r: &Room) -> f64 { r.screen_position().unwrap().1 }
 fn steps(r: &mut Room, n: usize) { for _ in 0..n { r.step(); } }
+/// The world's ticks in a second (30 in 2.18, 50 from 2.19).
+const HZ: usize = red_native_world::TICK_HZ as usize;
 fn item(r: &Room, n: usize) -> u64 { queue(r)[n]["item"].as_u64().unwrap() }
 /// The host's command `what` for the n-th video in the queue.
 fn by(r: &mut Room, what: &str, n: usize) -> Result<(), String> { let i = item(r, n); cmd(r, 1, json!({"do": what, "item": i})) }
@@ -128,7 +130,7 @@ fn a_shown_video_waits_for_its_first_segments_then_starts_for_everybody_after_a_
     assert_eq!(play(&r)["waiting"], true);
     assert_eq!(r.screen_wanted()[0].from, Some(0));
     assert!(r.screen_wanted()[0].screen);
-    steps(&mut r, 90);
+    steps(&mut r, HZ * 3);
     assert_eq!(position(&r), 0.);
     // Facts known and 4 s made: not enough ahead yet.
     r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 2]]))]), now());
@@ -140,14 +142,14 @@ fn a_shown_video_waits_for_its_first_segments_then_starts_for_everybody_after_a_
     let p = play(&r);
     assert_eq!(p["waiting"], false);
     assert_eq!(p["at"], 0.);
-    assert_eq!(p["tick"].as_u64().unwrap(), r.tick + 45);
+    assert_eq!(p["tick"].as_u64().unwrap(), r.tick + (HZ * 3 / 2) as u64);
     assert_eq!(p["base"], "https://repo.redos7.uk/screen/");
     assert_eq!(p["key"], format!("{ID}-v1"));
     assert_eq!(p["have"], json!([[0, 3]]));
     assert_eq!(p["owner"], "host");
-    steps(&mut r, 45);
+    steps(&mut r, HZ * 3 / 2);
     assert_eq!(position(&r), 0.);
-    steps(&mut r, 30);
+    steps(&mut r, HZ);
     assert!((position(&r) - 1.).abs() < 1e-9);
     // A video that is too short for six seconds ahead starts once it is all there.
     let mut r = room();
@@ -162,25 +164,25 @@ fn a_shown_video_waits_for_its_first_segments_then_starts_for_everybody_after_a_
 fn everybody_holds_when_the_playhead_reaches_what_is_not_made_and_goes_on_together() {
     let mut r = showing();
     // 10 s made: it runs to 9.75 s and holds there.
-    steps(&mut r, 30 * 9);
+    steps(&mut r, HZ * 9);
     assert_eq!(play(&r)["waiting"], false);
-    steps(&mut r, 30);
+    steps(&mut r, HZ);
     let p = play(&r);
     assert_eq!(p["waiting"], true, "held before the end of what is made");
     let held = position(&r);
     assert!((9.7..=10.).contains(&held), "{held}");
-    steps(&mut r, 60);
+    steps(&mut r, HZ * 2);
     assert_eq!(position(&r), held);
     // The fetcher catches up: on from the same place after a short lead.
     r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 9]]))]), now());
     let p = play(&r);
     assert_eq!(p["waiting"], false);
-    assert_eq!(p["tick"].as_u64().unwrap(), r.tick + 15);
-    steps(&mut r, 15 + 30);
+    assert_eq!(p["tick"].as_u64().unwrap(), r.tick + (HZ / 2) as u64);
+    steps(&mut r, HZ / 2 + HZ);
     assert!((position(&r) - held - 1.).abs() < 1e-9);
     // Everything made: it plays to its end without holding.
     r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 116]]))]), now());
-    steps(&mut r, 30 * 200);
+    steps(&mut r, HZ * 200);
     assert_eq!(play(&r)["waiting"], false);
 }
 
@@ -188,19 +190,19 @@ fn everybody_holds_when_the_playhead_reaches_what_is_not_made_and_goes_on_togeth
 fn one_playhead_for_everybody_pause_seek_next_stop() {
     let mut r = showing();
     r.screen_status(&status(&[(ID, resolved(ID, 231.5, &[[0, 20], [60, 70]])), (ID2, resolved(ID2, 60., &[[0, 30]]))]), now());
-    steps(&mut r, 90);
+    steps(&mut r, HZ * 3);
     assert!((position(&r) - 3.).abs() < 1e-9);
     cmd(&mut r, 1, json!({"do": "pause"})).unwrap();
-    steps(&mut r, 600);
+    steps(&mut r, HZ * 20);
     assert!((position(&r) - 3.).abs() < 1e-9, "a pause of any length holds the place");
     assert_eq!(play(&r)["playing"], false);
     cmd(&mut r, 1, json!({"do": "resume"})).unwrap();
     assert_eq!(play(&r)["waiting"], false, "made ahead: no hold");
-    steps(&mut r, 15 + 30);
+    steps(&mut r, HZ / 2 + HZ);
     assert!((position(&r) - 4.).abs() < 1e-9);
     cmd(&mut r, 1, json!({"do": "seek", "seconds": 10})).unwrap();
     assert!((position(&r) - 14.).abs() < 1e-9);
-    steps(&mut r, 15);
+    steps(&mut r, HZ / 2);
     cmd(&mut r, 1, json!({"do": "seek", "seconds": -100})).unwrap();
     assert_eq!(position(&r), 0.);
     assert_eq!(cmd(&mut r, 1, json!({"do": "seek", "seconds": 601})).unwrap_err(), "invalid_seek");
@@ -239,10 +241,10 @@ fn a_video_that_ends_gives_way_to_the_next_playable_one_or_frees_the_screen() {
     assert_eq!(queue(&r)[2]["error"], "private");
     assert_eq!(by(&mut r, "show", 2).unwrap_err(), "video_error");
     by(&mut r, "show", 1).unwrap();
-    steps(&mut r, 45 + 30 * 60);
+    steps(&mut r, HZ * 3 / 2 + HZ * 60);
     assert_eq!(play(&r), Value::Null, "the last playable one ends: the screen is free");
     by(&mut r, "show", 0).unwrap();
-    steps(&mut r, 45 + 30 * 232);
+    steps(&mut r, HZ * 3 / 2 + HZ * 232);
     assert_eq!(play(&r)["item"], item(&r, 1), "the next one follows");
     // An unknown reason reads "failed".
     gone.error = "rm -rf".into();
@@ -274,12 +276,12 @@ fn the_screen_holds_one_thing_and_who_put_it_there_takes_it_off() {
 #[test]
 fn the_host_going_does_not_stop_the_video_and_any_host_runs_it() {
     let mut r = showing();
-    steps(&mut r, 30);
+    steps(&mut r, HZ);
     r.set_role(1, StageRole::Guest).unwrap();
     assert_eq!(play(&r)["playing"], true);
     assert_eq!(cmd(&mut r, 1, json!({"do": "pause"})).unwrap_err(), "host_required");
     r.leave(1).unwrap();
-    steps(&mut r, 30);
+    steps(&mut r, HZ);
     assert!((position(&r) - 2.).abs() < 1e-9);
     r.set_role(2, StageRole::Host).unwrap();
     cmd(&mut r, 2, json!({"do": "pause"})).unwrap();

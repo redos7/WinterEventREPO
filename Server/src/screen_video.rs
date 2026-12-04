@@ -17,10 +17,10 @@
 
 /// The most videos a queue holds.
 pub const SCREEN_QUEUE: usize = 20;
-/// The playhead starts this long after the segments are there, so that every client has fetched its first ones.
-const SCREEN_LEAD_TICKS: u64 = 45;
-/// After a seek or a stall, inside what is already made.
-const SCREEN_SEEK_LEAD_TICKS: u64 = 15;
+/// The playhead starts this long after the segments are there (1.5 s), so that every client has fetched its first ones.
+const SCREEN_LEAD_TICKS: u64 = crate::ticks(1.5);
+/// After a seek or a stall, inside what is already made (0.5 s).
+const SCREEN_SEEK_LEAD_TICKS: u64 = crate::ticks(0.5);
 /// How much must be made ahead of the playhead before it runs (or runs again after a stall), seconds.
 const SCREEN_AHEAD: f64 = 6.;
 /// The longest jump of one seek, seconds.
