@@ -605,6 +605,11 @@ namespace StarlightCabaret
     internal static class NativeGameHooks
     {
         [HarmonyPatch(typeof(MenuPageMain),"Start"),HarmonyPostfix]static void Menu(MenuPageMain __instance)=>NativeCabaretClient.AddButton(__instance);
+        // A token taken off the game's token stack leaves a little flash on the stack. When the whole stack is
+        // taken down (leaving the estate: the coin stack, or the game's own one) every token would hang its flash
+        // on a stack that is going, and Unity would complain once a token; a stack being taken down is already dark.
+        [HarmonyPatch(typeof(CosmeticTokenUIElement),"OnDestroy"),HarmonyPrefix]
+        static bool TokenFlash(CosmeticTokenUIElement __instance){var stack=__instance?__instance.transform.parent:null;return !stack||stack.gameObject.activeInHierarchy;}
         [HarmonyPatch(typeof(PlayerController), "FixedUpdate"), HarmonyPrefix]
         static bool LocalPhysics(ref float ___InputDisableTimer)
         {
