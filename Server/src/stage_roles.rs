@@ -149,6 +149,8 @@ impl Room {
     fn role_broadcast(&mut self,actor:i32)->Result<()> {
         if self.players.get(&actor).ok_or("not_joined")?.role.kind!=StageRole::Operator{return Err("operator_required".into());}
         if self.broadcast!=0&&self.broadcast!=actor{return Err("screen_occupied".into());}
+        // The host's video has the screen (screen_video.rs) until it is taken off.
+        if self.broadcast!=actor&&self.screen_busy(){return Err("screen_video".into());}
         self.broadcast=if self.broadcast==actor{0}else{actor};
         self.revision+=1;Ok(())
     }

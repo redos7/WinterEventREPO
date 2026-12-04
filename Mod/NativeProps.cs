@@ -222,7 +222,11 @@ namespace StarlightCabaret
         // would otherwise have everybody's props drawn the most ahead for hours.
         // (The motion datagrams, event 185, feed it too: the others on foot are drawn by it, NativeGuestView.)
         static double clock,clockAt,low=double.MaxValue,lowSince;static bool clocked;
-        internal static void ClockReset(){clocked=false;}
+        // The stage screen's clock (TickNow): the quickest arrival only, creeping 3 ms a second, raised only when a whole
+        // 10 s went by later than it by a quarter second. The props' clock above follows each 2 s window, so a client whose
+        // frames run slow for a while (a seek's decoding) draws the playhead up to a quarter second late (measured 270 ms).
+        static double screenClock,screenClockAt,screenLow=double.MaxValue,screenLowSince;static bool screenClocked;
+        internal static void ClockReset(){clocked=false;screenClocked=false;}
         internal static void Clock(ulong tick)
         {
             double now=Time.unscaledTimeAsDouble,seen=now-tick/(double)NativeCabaretClient.TickHz,crept=clock+(now-clockAt)*.003;
@@ -230,6 +234,11 @@ namespace StarlightCabaret
             clock=!clocked||seen<crept?seen:crept;clockAt=now;clocked=true;
             low=Math.Min(low,seen);
             if(now-lowSince>=2){if(low>clock+.03){clock=low;clockAt=now;}low=double.MaxValue;lowSince=now;}
+            double screenCrept=screenClock+(now-screenClockAt)*.003;
+            if(!screenClocked){screenLow=double.MaxValue;screenLowSince=now;}
+            screenClock=!screenClocked||seen<screenCrept?seen:screenCrept;screenClockAt=now;screenClocked=true;
+            screenLow=Math.Min(screenLow,seen);
+            if(now-screenLowSince>=10){if(screenLow>screenClock+.25){screenClock=screenLow;screenClockAt=now;}screenLow=double.MaxValue;screenLowSince=now;}
         }
         /// How old the server's pose of this tick is by now: since the server had it, and the way here (half a round trip).
         internal static float Age(ulong tick)
@@ -237,6 +246,14 @@ namespace StarlightCabaret
             if(!clocked)return 0;double now=Time.unscaledTimeAsDouble,crept=clock+(now-clockAt)*.003;
             float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
             return (float)Math.Max(0,now-crept-tick/(double)NativeCabaretClient.TickHz)+Mathf.Clamp(rtt/2000f,0,.1f);
+        }
+        /// The server's tick now as far as this client can tell (fractional), -1 before the first sample: the stage
+        /// screen's playhead runs on it (ScreenVideo).
+        internal static double TickNow()
+        {
+            if(!screenClocked)return -1;double now=Time.unscaledTimeAsDouble,crept=screenClock+(now-screenClockAt)*.003;
+            float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
+            return (now-crept+Mathf.Clamp(rtt/2000f,0,.1f))*30;
         }
         const float MostAhead=.2f;
         /// Where the server has a prop now, as far as this client can tell: its newest pose carried forward by its speed and

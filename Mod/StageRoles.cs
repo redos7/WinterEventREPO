@@ -43,10 +43,15 @@ namespace StarlightCabaret {
    picture=new RenderTexture(1280,720,16,RenderTextureFormat.ARGB32){name="Operator broadcast",antiAliasing=1};picture.Create();
    screenMaterial=new Material(Shader.Find("Unlit/Texture")??Shader.Find("Sprites/Default"));screenMaterial.mainTexture=picture;screen.GetComponent<Renderer>().sharedMaterial=screenMaterial;screen.SetActive(false);
    var go=new GameObject("Operator projector camera");go.transform.SetParent(transform,false);go.AddComponent<StageBroadcastCamera>();broadcastCamera=go.AddComponent<Camera>();broadcastCamera.enabled=false;
+   gameObject.AddComponent<ScreenVideo>().Bind(transform);
   }
   void LateUpdate(){if(hall==null||!screen)return;props.Frame();HallAcoustics.Tick();int actor=(int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"]??0;var p=Player(actor);bool showing=NativeCabaretClient.Viewing&&actor>0&&p!=null;
-   bool scoring=Scores(showing);
-   curtains.Tick(showing||scoring);screen.SetActive(showing);if(!showing||!Camera.main||Time.unscaledTime<nextFrame)return;nextFrame=Time.unscaledTime+1f/20;
+   // The host's video (ScreenVideo, 2.19) has the screen while it is on: its picture, or its loading card in front.
+   bool video=ScreenVideo.OnScreen&&!showing;
+   bool scoring=Scores(showing||video);
+   curtains.Tick(showing||scoring||video);screen.SetActive(showing||video&&ScreenVideo.Picture);
+   var wanted=video&&ScreenVideo.Picture?ScreenVideo.Picture:picture;if(screenMaterial.mainTexture!=wanted)screenMaterial.mainTexture=wanted;
+   if(!showing||!Camera.main||Time.unscaledTime<nextFrame)return;nextFrame=Time.unscaledTime+1f/20;
    broadcastCamera.CopyFrom(Camera.main);broadcastCamera.enabled=false;broadcastCamera.targetTexture=picture;broadcastCamera.aspect=16f/9;bool live=Pose(actor,out float livePitch,out float liveFov);broadcastCamera.fieldOfView=live?liveFov:(float?)p["fov"]>0?(float)p["fov"]:75;broadcastCamera.cullingMask&=~(1<<5);broadcastCamera.depth=-20;
    Vector3 position=V(p["position"])+Vector3.up*.65f;Quaternion rotation=Quaternion.Euler(live?livePitch:(float?)p["pitch"]??0,(float?)p["yaw"]??0,0);
    if(actor==CabaretNetwork.Actor){position=Camera.main.transform.position;rotation=Camera.main.transform.rotation;}
