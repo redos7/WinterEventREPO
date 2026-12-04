@@ -22,7 +22,8 @@ const SNOW_GROW: f32 = 0.03;
 const SNOW_SOFT: f32 = 0.17;
 const SNOW_CRUMBLE_SPEED: f32 = 5.5;
 /// The snow it comes down on is not hard: one tossed (a tap of the use key, props.rs) comes down whole at over
-/// five metres a second from the height of a hand; one thrown in earnest bursts there too.
+/// five metres a second from the height of a hand; one thrown in earnest bursts there too, even skimming along it
+/// (it need only lose a quarter of its pace, where against anything hard it stops dead).
 const SNOW_CRUMBLE_ON_SNOW: f32 = 9.;
 /// Running into a snowman at this pace (a sprint is 5 m/s, a walk 2) breaks it.
 const SNOW_SMASH_PACE: f32 = 3.3;
@@ -513,8 +514,8 @@ impl Room {
                 changed |= self.snow.lumps[i].r != was;
             }
             // A small one that has just stopped dead against something is gone.
-            let hard = if self.map.snowy(at.x, at.y - r, at.z) { SNOW_CRUMBLE_ON_SNOW } else { SNOW_CRUMBLE_SPEED };
-            if held.is_empty() && r < SNOW_SOFT && before > hard && speed < before * 0.55 {
+            let (hard, stop) = if self.map.snowy(at.x, at.y - r, at.z) { (SNOW_CRUMBLE_ON_SNOW, 0.75) } else { (SNOW_CRUMBLE_SPEED, 0.55) };
+            if held.is_empty() && r < SNOW_SOFT && before > hard && speed < before * stop {
                 // It caught whoever is nearest, if anybody is that near: one snowball, one person.
                 let away = |q: &Vector| Vector::new(q.x - at.x, 0., q.z - at.z).length();
                 let hit: Vec<i32> = people.iter().filter(|(_, q, _, _, half)| away(q) < r + 0.55 && (q.y - at.y).abs() < half + r + 0.25).min_by(|a, b| away(&a.1).total_cmp(&away(&b.1))).map(|(a, ..)| *a).into_iter().collect();
@@ -1041,5 +1042,41 @@ mod snow_regression {
             }
         }
         assert!(r.players[&2].tumble.is_some() && r.players[&1].tumble.is_none(), "guest 2 is knocked down, the thrower stands");
+    }
+    #[test]
+    fn over_open_snow_a_hard_throw_bursts_where_it_comes_down_and_a_toss_lies_whole() {
+        // Thrown west over the field: up, level and down at the snow as hard as one can, and tossed or thrown half-heartedly.
+        for (pitch, strength, bursts) in [(-12f32, 1f32, true), (0., 1., true), (10., 1., true), (-12., 0.25, false), (-12., 0., false), (0., 0.5, false)] {
+            let mut r = field(1, OPEN);
+            r.action(1, Action::SnowMake).unwrap();
+            let ball = r.snow.lumps.iter().position(|l| l.state == LumpState::Loose).unwrap();
+            for _ in 0..30 {
+                r.step();
+            }
+            let to = lump_at(&r, ball) - r.eye(&r.players[&1]);
+            r.input(1, Input { seq: 1, yaw: to.x.atan2(to.z).to_degrees(), pitch: (-to.y).atan2((to.x * to.x + to.z * to.z).sqrt()).to_degrees(), ..Default::default() }).unwrap();
+            r.step();
+            r.action(1, Action::PropGrab { prop: r.snow.lumps[ball].prop, point: None }).unwrap();
+            for seq in 2..32 {
+                r.input(1, Input { seq, yaw: -90., pitch, ..Default::default() }).unwrap();
+                r.step();
+            }
+            let (from, serial) = (lump_at(&r, ball), r.snow.serial);
+            r.action(1, Action::PropThrow { strength }).unwrap();
+            let mut last = from;
+            for _ in 0..(4 * TICK_HZ) {
+                r.step();
+                if r.snow.lumps[ball].state != LumpState::Loose {
+                    break;
+                }
+                last = lump_at(&r, ball);
+            }
+            let (far, radius) = (Vector::new(last.x - from.x, 0., last.z - from.z).length(), r.snow.lumps[ball].radius);
+            if bursts {
+                assert!(r.snow.serial == serial + 1 && r.snow.lumps[ball].state == LumpState::Stock && far > 3., "thrown {pitch} degrees as hard as one can it bursts where it comes down: {far:.1} m on");
+            } else {
+                assert!(r.snow.serial == serial && r.snow.lumps[ball].state == LumpState::Loose && radius < SNOW_SOFT, "strength {strength} {pitch} degrees: it lies whole {far:.1} m on, {radius:.2} m");
+            }
+        }
     }
 }
