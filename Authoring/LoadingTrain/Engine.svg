@@ -26,16 +26,35 @@
   <path fill="#eee" d="M59 42H67V37H65V34H70V42H82V37a8 8 0 0 1 16 0v5h32V23l-6-9V9h22v5l-6 9v19h8l3 3v22H59Z"/>
   <path fill="#777" d="M58 66H148V69H58Z"/>
   <path fill="#292929" d="M126 15h18l-2 3h-14ZM79 42h3v25h-3ZM117 42h3v25h-3Z"/>
-  <path fill="#e9e9e9" d="M150 47h7v8h-7Z"/>
+  <path fill="#777" d="M150 47h7v8h-7Z"/>
+  <path fill="#fff" d="M152 48h5v6h-5Z"/>
+  <path fill="#505050" d="M124 12h22v2h-22ZM130 34h10v3h-10Z"/>
+  <path fill="#fff" d="M124 9h22v2h-4q-2 3-4 0h-8q-2 2-3 0h-3Z"/>
+
+  <!-- Spruce wreath on the boiler, between the two hoops. -->
+  <g transform="translate(99 54)">
+    <circle r="8.7" fill="none" stroke="#272727" stroke-width="5.5"/>
+    <path fill="#272727" d="M-7-6l-5-1 2 5-3 2 4 4-2 3 6 1 1 4 4-2 4 2 1-4 6-1-2-3 4-4-3-2 2-5-5 1-2 2a6 6 0 1 1-10 0Z"/>
+    <g fill="#fff">
+      <circle cx="-9" r="1.6"/><circle cx="9" r="1.6"/>
+      <circle cx="-4" cy="8" r="1.5"/><circle cx="4" cy="8" r="1.5"/>
+    </g>
+    <path fill="#bcbcbc" stroke="#161616" stroke-width="1.3" stroke-linejoin="round" d="M0-9Q-10-14-9-7Q-9-4-3-7L-6-2L-2-3L0-7L2-3L6-2L3-7Q9-4 9-7Q10-14 0-9Z"/>
+    <circle cy="-9" r="2" fill="#fff" stroke="#161616" stroke-width="1.1"/>
+  </g>
 
   <!-- Cab and the open side window. -->
   <path fill="#eee" d="M7 71V11H62V71Z"/>
   <path fill="#999" d="M7 11H62V15H7Z"/>
-  <path fill="#f5f5f5" d="M2 12V8Q6 4 16 4H53Q62 4 67 8V12Z"/>
+  <path fill="#fff" d="M2 12V8Q6 4 16 4H53Q62 4 67 8V12Z"/>
+  <path fill="#505050" d="M2 12H67V8H60Q58 11 55 8H45Q43 10 40 8H21Q17 12 14 8H2Z"/>
   <path fill="#000" d="M12 54V22Q12 17 17 17H52Q57 17 57 22V54Z"/>
 
   <!-- The loading screen animates the game’s own player in this window. -->
   <path fill="#aaa" d="M10 53H59V55H10Z"/>
-  <path fill="#393939" d="m35 55 2 4.8 5.2.4-4 3.3 1.3 5-4.5-2.8-4.5 2.8 1.3-5-4-3.3 5.2-.4Z"/>
-  <path fill="#eee" d="M7 69h145v4H7Z"/>
+  <!-- Recessed trim beneath the driver's window. -->
+  <path fill="#777" d="M13 60H56V63H13Z"/>
+  <path fill="#fff" d="M13 63H56V64H13Z"/>
+  <path fill="#505050" d="M7 69h145v3H7Z"/>
+  <path fill="#eee" d="M7 72h145v1H7Z"/>
 </svg>

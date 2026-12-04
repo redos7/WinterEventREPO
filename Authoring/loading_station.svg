@@ -113,12 +113,27 @@
     <g stroke="#454545" fill="none" stroke-width="3">
       <path d="M703 349 679 331M703 349v-30m0 30 24-18"/>
     </g>
-    <path fill="#a5a5a5" d="M671 354h30v69h-30Zm34 0h30v69h-30Z"/>
-    <path fill="#333" d="M674 357h24v38h-24Zm34 0h24v38h-24Z"/>
-    <path fill="url(#wg276-glass)" d="M677 360h18v32h-18Zm34 0h18v32h-18Z"/>
-    <path fill="#e2e2e2" d="M677 382l12-22h6v3l-15 29h-3Zm34 1 12-23h6v3l-15 29h-3Z"/>
-    <path stroke="#545454" fill="none" stroke-width="2" d="M676 402h22v16h-22Zm31 0h23v16h-23Z"/>
-    <path fill="#323232" d="M696 394h3v12h-3Zm11 0h3v12h-3Z"/>
+    <!-- HallDoor.svg covers each half of this recess until the express arrives. -->
+    <g transform="translate(671 354)">
+      <defs>
+        <radialGradient id="hall-light" cy=".32" r=".72">
+          <stop stop-color="#fff"/><stop offset=".57" stop-color="#ddd"/><stop offset="1" stop-color="#777"/>
+        </radialGradient>
+      </defs>
+      <path fill="url(#hall-light)" d="M0 0H64V66H0Z"/>
+      <path fill="#585858" d="M0 0H5L14 9V47L0 66ZM64 0H59L50 9V47L64 66Z"/>
+      <path fill="#999" d="M5 0H59L50 9H14Z"/>
+      <path fill="#fafafa" d="M14 47H50L64 66H0Z"/>
+      <path fill="#777" d="M23 47H41L49 66H15Z"/>
+      <path stroke="#bbb" stroke-width="1.2" d="M24 47L18 66M40 47L46 66"/>
+      <path stroke="#555" stroke-width="2" d="M32 0V13"/>
+      <path fill="#555" d="M22 19L29 12H35L42 19Z"/>
+      <path fill="#fff" d="M25 19A7 7 0 0 0 39 19Z"/>
+      <path fill="#666" d="M43 24L37 33H40L34 41H38L32 48H54L48 41H51L46 33H49Z"/>
+      <path fill="none" stroke="#fff" stroke-width="1.6" d="M39 37L46 34M37 44L48 40"/>
+      <path fill="#555" d="M14 44H26V50H14ZM17 39H24V43H17Z"/>
+      <path stroke="#ddd" stroke-width="2" d="M20 44V50M21 39V43"/>
+    </g>
     <path fill="#aaa" stroke="#686868" stroke-width="1" d="M696 303h14l-3 12h-8Z"/>
     <path stroke="#777" stroke-width="2.2" d="m670 320 6 5m-13 10 7 3m65-18-6 5m13 10-7 3"/>
     <path fill="#ececec" d="M655 420h96v4h-96Z"/>
@@ -267,8 +282,7 @@
       <use xlink:href="#clock-hour" transform="rotate(180)"/><use xlink:href="#clock-hour" transform="rotate(210)"/>
       <use xlink:href="#clock-hour" transform="rotate(240)"/><use xlink:href="#clock-hour" transform="rotate(270)"/>
       <use xlink:href="#clock-hour" transform="rotate(300)"/><use xlink:href="#clock-hour" transform="rotate(330)"/>
-      <path fill="#242424" d="M-3 1 -17 -12 -18 -16 -13 -14 2 -2ZM-1 -2 13 -15 18 -18 15 -12 2 2Z"/>
-      <circle r="3.5" fill="#333"/>
+      <!-- ClockHand.svg pivots around this origin. -->
     </g>
     <path fill="#b6b6b6" stroke="#444" stroke-width="2" d="M664 228H742V234H664Z"/>
     <g fill="#3c3c3c" stroke="#c7c7c7" stroke-width="2">
