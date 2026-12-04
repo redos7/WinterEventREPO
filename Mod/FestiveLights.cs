@@ -40,6 +40,8 @@ namespace StarlightCabaret
         // The hall's garlands also light the hall: one soft lamp for every cluster of bulbs, taking the colour and
         // the level of the bulbs around it, so the programme running along the strings plays over walls and tables.
         Light[] pools = Array.Empty<Light>(); int[] poolOf = Array.Empty<int>(); Vector4[] poolSum = Array.Empty<Vector4>(); float[] poolPower = Array.Empty<float>();
+        // Which of the hall's lighting groups each sprite is in (HallLightScenes.Group: 0 elsewhere on the estate).
+        byte[] scene = Array.Empty<byte>();
         /// How loud the stage is right now (0..1): the garlands answer the DJ. Set by the voice code.
         internal static float Beat; float beat;
         internal static int PoolCount => instance ? instance.pools.Length : 0;
@@ -85,6 +87,7 @@ namespace StarlightCabaret
             Balance(found);
             lamps = found.ToArray();
             Pools();
+            scene = lamps.Select(l => HallLightScenes.Group((int)l.Kind, l.Parent ? transform.InverseTransformPoint(l.Parent.TransformPoint(l.Local)) : l.Local, l.Parent && l.Parent.name.StartsWith("Chandelier", StringComparison.Ordinal))).ToArray();
             if (lamps.Length == 0) return;
 
             var sprite = new Texture2D(64, 64, TextureFormat.RGBA32, true) { name = "Lamp glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(sprite);
@@ -435,9 +438,11 @@ namespace StarlightCabaret
                         at = lamp.Parent.TransformPoint(lamp.Local);
                         // Garlands: the programme of the moment, and the stage's loudness on top of it.
                         light = Strand(t, lamp.Order, lamp.Seed, lamp.Circuit) * (1 + .45f * beat);
+                        if (scene[i] == 1) light = HallLightScenes.GarlandBulb(light, t, lamp.Order, lamp.Seed, beat);
                         if (poolOf[i] >= 0) { float w = Mathf.Clamp01(light); poolSum[poolOf[i]] += new Vector4(lamp.Tint.r * w, lamp.Tint.g * w, lamp.Tint.b * w, 1); }
                         break;
                 }
+                if (scene[i] > 1) light = HallLightScenes.Sprite(scene[i], light);
                 float far = (at - eye).magnitude; if (far > 140f || light <= .01f) { vertices[v] = vertices[v + 1] = vertices[v + 2] = vertices[v + 3] = Vector3.zero; continue; }
                 // From across the hall a lamp would be thinner than a pixel of the game's picture: keep it a visible point.
                 if (lamp.Kind == Kind.Lantern) size = Mathf.Max(size, far * .011f); else if (lamp.Kind != Kind.Ray && lamp.Kind != Kind.Halo) size = Mathf.Max(size, far * (lamp.Kind == Kind.String ? .016f : lamp.Kind == Kind.Tree ? .0125f : .0048f));

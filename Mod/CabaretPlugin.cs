@@ -112,6 +112,7 @@ namespace StarlightCabaret
                     root.AddComponent<Signboards>();
                     root.AddComponent<NightSky>();
                     root.AddComponent<MoonLight>();
+                    root.AddComponent<HallLightScenes>().Bind(hall);
                     root.AddComponent<Grounds>().Bind(hall);
                     root.AddComponent<Snowfall>();
                     root.AddComponent<NativeProps>();
@@ -356,7 +357,7 @@ namespace StarlightCabaret
                 if(EnvironmentDirector.Instance)
                 {
                     // The players' ambient: the sky's out of doors, as it was under a roof and in the wing (NightLevels).
-                    EnvironmentDirector.Instance.OverrideAmbientColor(Color.Lerp(NightLevels.AmbientIndoors,NightLevels.Ambient,MoonLight.Outdoors));
+                    EnvironmentDirector.Instance.OverrideAmbientColor(Color.Lerp(HallLightScenes.Indoors(NightLevels.AmbientIndoors),NightLevels.Ambient,MoonLight.Outdoors));
                     EnvironmentDirector.Instance.OverrideFogDistance(new Vector2(VenueSky.FogStart,VenueSky.FogEnd));
                     EnvironmentDirector.Instance.FarClipPlaneOverride(VenueSky.ViewDistance);
                 }
