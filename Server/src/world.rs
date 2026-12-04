@@ -9,6 +9,8 @@ use std::{collections::BTreeMap, sync::Arc};
 
 // ID 0 is the native appearance sent by older clients. The chooser uses IDs 1 through 10.
 const MAX_COSTUME_PRESET: u8 = 10;
+/// The avatar's colour parts (the game's SemiFunc.CosmeticType has 33); room to grow.
+const MAX_COLOR_PARTS: usize = 48;
 
 type Result<T> = std::result::Result<T, String>;
 #[derive(Clone, Debug, Deserialize)]
@@ -342,6 +344,12 @@ pub enum Action {
     Costume {
         preset: u8,
     },
+    /// The avatar's colours in the game's own palette, so the others draw the player in them: an index in
+    /// the palette as two hex digits for each colour part (SemiFunc.CosmeticType order), or two digits for
+    /// the whole avatar. The server keeps them and passes them on; it does not read them.
+    Colors {
+        colors: String,
+    },
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -359,6 +367,8 @@ pub struct SavedRoom {
 struct Player {
     name: String,
     costume: u8,
+    /// The avatar's colours as the player's game has them (see Action::Colors); empty until said.
+    colors: String,
     role: StageRoleState,
     expressions: [u8; 32],
     body: RigidBodyHandle,
@@ -752,6 +762,7 @@ impl Room {
             Player {
                 name,
                 costume: 0,
+                colors: String::new(),
                 role: StageRoleState::default(),
                 expressions: [0; 32],
                 body,
@@ -852,7 +863,7 @@ impl Room {
     pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
-        if p.role.flying && !matches!(action,Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Expression{..}|Action::Costume{..}) {return Err("land_before_interaction".into());}
+        if p.role.flying && !matches!(action,Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
         match action {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
@@ -883,6 +894,16 @@ impl Room {
                     return Ok(());
                 }
                 self.players.get_mut(&actor).unwrap().costume = preset;
+            }
+            Action::Colors { colors } => {
+                if colors.is_empty() || colors.len() > 2 * MAX_COLOR_PARTS || colors.len() % 2 != 0 || !colors.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err("invalid_colors".into());
+                }
+                let colors = colors.to_ascii_lowercase();
+                if p.colors == colors {
+                    return Ok(());
+                }
+                self.players.get_mut(&actor).unwrap().colors = colors;
             }
             Action::Sit { .. } if p.tumble.is_some() => return Err("tumbling".into()),
             Action::Sit { seat } => {
@@ -1455,7 +1476,7 @@ impl Room {
         }
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|self.physics.bodies[p.body].rotation().to_array()),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"snow":&self.snow,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow","throw"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|self.physics.bodies[p.body].rotation().to_array()),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array()},"drinks":&self.drinks,"snow":&self.snow,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","snow","throw","colors"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
     }
 }
 
