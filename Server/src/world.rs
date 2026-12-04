@@ -361,6 +361,7 @@ pub enum Action {
         decks: u8,
         #[serde(default)]
         fader: u8,
+    },
     /// Host only: the main hall's lighting (hall_lights.rs).
     HallLights {
         #[serde(default)]
@@ -2645,7 +2646,7 @@ mod train_timetable {
             r.step();
         }
         let mut waited = 0;
-        while r.activities.direction != -2 && waited < BOARDING_WAIT + 30 {
+        while r.activities.direction != -2 && waited < BOARDING_WAIT + crate::ticks(1.) {
             put(&mut r, 2, deck);
             r.step();
             waited += 1;
