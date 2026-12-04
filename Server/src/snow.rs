@@ -144,6 +144,8 @@ struct Lump {
     grounded: bool,
     // Ticks before it may knock anybody down again.
     spent: u32,
+    // Ticks before it may break again after somebody pushed it on (what a person shoves is shoved, not thrown).
+    shoved: u32,
     // Ticks before it may stick to another again (what has just been knocked or taken off a snowman
     // does not at once make another where it falls).
     apart: u32,
@@ -287,7 +289,7 @@ impl Map {
 impl Room {
     fn snow_new(map: &Map) -> Snow {
         let lumps = (0..map.lumps())
-            .map(|i| Lump { prop: map.first_lump + i, r: SNOW_BASE, state: LumpState::Stock, man: -1, radius: SNOW_BASE, shaped: SNOW_BASE, idle: 0, rest: 0, pace: 0., was: Vector::ZERO, grounded: true, spent: 0, apart: 0, holder: 0, loosed: 0 })
+            .map(|i| Lump { prop: map.first_lump + i, r: SNOW_BASE, state: LumpState::Stock, man: -1, radius: SNOW_BASE, shaped: SNOW_BASE, idle: 0, rest: 0, pace: 0., was: Vector::ZERO, grounded: true, spent: 0, shoved: 0, apart: 0, holder: 0, loosed: 0 })
             .collect();
         Snow { first: map.first_lump, lumps, gone: vec![SNOW_RESPAWN_TICKS; map.snowmen.len()], ..Default::default() }
     }
@@ -344,6 +346,7 @@ impl Room {
         l.pace = 0.;
         l.was = Vector::ZERO;
         l.grounded = true;
+        l.shoved = 0;
     }
     fn snow_loose(&mut self, lump: usize, velocity: Vector) {
         let body = self.snow_body(lump);
@@ -512,6 +515,15 @@ impl Room {
         }
         self.revision += 1;
     }
+    /// A lump let go or thrown (props.rs): the pace it leaves the hand with is the hand's doing, not a blow (one carried
+    /// at a run or swung round and thrown would otherwise break at the hand).
+    pub(crate) fn snow_thrown(&mut self, prop: usize) {
+        let Some(lump) = self.snow.lumps.iter().position(|l| l.prop == prop) else { return };
+        let velocity = self.physics.bodies[self.props[prop].body].linvel();
+        let l = &mut self.snow.lumps[lump];
+        l.was = velocity;
+        l.pace = velocity.length();
+    }
     /// Whether what a lump has come down on is snow: the snow of the ground, or another lump.
     fn snow_under(&self, lump: usize, at: Vector, r: f32) -> bool {
         self.map.snowy(at.x, at.y - r, at.z)
@@ -527,6 +539,9 @@ impl Room {
         }
         let dt = 1. / TICK_HZ as f32;
         let mut changed = false;
+        // (Puffs older than three seconds are no longer told: the next state goes without them.)
+        let tick = self.tick;
+        self.snow.puffs.retain(|p| tick.saturating_sub(p.tick) < 3 * TICK_HZ as u64);
         // Where everybody is, how fast they go over the ground and whether they are down.
         let people: Vec<(i32, Vector, Vector, bool, f32)> = self
             .players
@@ -553,6 +568,7 @@ impl Room {
             let before = std::mem::replace(&mut self.snow.lumps[i].pace, speed);
             let last = std::mem::replace(&mut self.snow.lumps[i].was, velocity);
             self.snow.lumps[i].spent = self.snow.lumps[i].spent.saturating_sub(1);
+            self.snow.lumps[i].shoved = self.snow.lumps[i].shoved.saturating_sub(1);
             self.snow.lumps[i].apart = self.snow.lumps[i].apart.saturating_sub(1);
             match held.first() {
                 Some(actor) => (self.snow.lumps[i].holder, self.snow.lumps[i].loosed) = (*actor, 0),
@@ -562,11 +578,13 @@ impl Room {
             if !at.is_finite() {
                 continue;
             }
-            // Whether it lies, rolls or slides on something now (what comes down fast is not lying on what it is
-            // about to hit), and whether it did after the last step.
+            // Whether it lies, rolls or slides on something now (what comes at the ground under it faster than a metre a
+            // second is coming down on it, not rolling down a slope of it), and whether it did after the last step.
             let collider = self.props[prop].collider;
-            let grounded = velocity.y > -1.
-                && self.physics.cast_ray(&Ray::new(at, Vector::NEG_Y), r * 1.25 + 0.05, true, QueryFilter::default().exclude_sensors().exclude_collider(collider)).is_some();
+            let grounded = self
+                .physics
+                .cast_ray_and_get_normal(&Ray::new(at, Vector::NEG_Y), r * 1.25 + 0.05, true, QueryFilter::default().exclude_sensors().exclude_collider(collider))
+                .is_some_and(|(_, hit)| velocity.dot(hit.normal) > -1.);
             let aloft = !std::mem::replace(&mut self.snow.lumps[i].grounded, grounded);
             // Rolled over snow, it grows.
             let flat = Vector::new(velocity.x, 0., velocity.z).length();
@@ -594,15 +612,28 @@ impl Room {
             let soft = below && self.snow_under(i, at, r);
             let needed = snow_break_pace(r, soft);
             let rolled = !aloft && before < SNOW_ROLL;
-            if snow_trace() && held.is_empty() && before > 1.5 && speed < before * 0.8 {
-                // RED_SNOW_TRACE=1: every blow that takes a fifth of a lump's pace (why it did or did not break).
-                eprintln!("snow_trace tick {} lump {i} r {r:.2} blow {before:.2} -> {speed:.2} m/s {:.2?} below {below} soft {soft} aloft {aloft} needs {needed:.2} at {:.2?}",
+            // Run into or pushed on by somebody (it gained pace with somebody up against it), it is not thrown for a
+            // second, and does not knock its pusher down as one just let go does not its holder: squeezed between a
+            // runner and a wall the physics can send it off faster than they run, back at them.
+            let mut own = own;
+            if held.is_empty() && speed > before && blow.length() > 0.3 {
+                let pusher = people.iter().find(|(_, q, _, _, half)| Vector::new(at.x - q.x, 0., at.z - q.z).length() < r + 0.5 && (q.y - at.y).abs() < half + r);
+                if let Some((actor, ..)) = pusher {
+                    let l = &mut self.snow.lumps[i];
+                    (l.shoved, l.holder, l.loosed) = (TICK_HZ, *actor, 0);
+                    own = (*actor, true);
+                }
+            }
+            let shoved = self.snow.lumps[i].shoved > 0;
+            if snow_trace() && held.is_empty() && before > 1.5 && (speed < before * 0.8 || blow.length() > before * SNOW_STOPPED) {
+                // RED_SNOW_TRACE=1: every blow that takes a fifth of a lump's pace or turns it hard (why it did or did not break).
+                eprintln!("snow_trace tick {} lump {i} r {r:.2} blow {before:.2} -> {speed:.2} m/s {:.2?} below {below} soft {soft} aloft {aloft} shoved {shoved} needs {needed:.2} at {:.2?}",
                     self.tick, blow.to_array(), at.to_array());
             }
             // (Stone is no kinder than snow: what skims along it losing a quarter of its pace breaks there too, and what
             // hits a wall falling keeps its fall, so against anything hard the blow itself counts.)
             let stopped = speed < before * SNOW_SKIMMED || !soft && blow.length() > before * SNOW_STOPPED;
-            if held.is_empty() && !rolled && before > needed && stopped {
+            if held.is_empty() && !rolled && !shoved && before > needed && stopped {
                 // How hard, as the stock game grades a break (light, medium, heavy at 3, 4 and 5 of its measure).
                 let level = 1 + (before > needed * 4. / 3.) as u8 + (before > needed * 5. / 3.) as u8;
                 // It caught whoever is nearest, if anybody is that near: one lump, one person. Come down on
@@ -641,7 +672,10 @@ impl Room {
                     struck.push(*actor);
                 }
                 let needed = snow_break_pace(r, false);
-                if !struck.is_empty() && held.is_empty() && aloft && speed > needed {
+                if snow_trace() && !struck.is_empty() {
+                    eprintln!("snow_trace tick {} lump {i} r {r:.2} knocks {struck:?} down at {speed:.2} m/s aloft {aloft} shoved {shoved} needs {needed:.2} at {:.2?}", self.tick, at.to_array());
+                }
+                if !struck.is_empty() && held.is_empty() && !shoved && aloft && speed > needed {
                     let level = 1 + (speed > needed * 4. / 3.) as u8 + (speed > needed * 5. / 3.) as u8;
                     gone.push((i, at, velocity * 0.4, level, struck));
                     continue;
@@ -668,7 +702,8 @@ impl Room {
             if held.is_empty() && speed < 1.2 && self.snow.lumps[i].apart == 0 {
                 for j in 0..self.snow.lumps.len() {
                     let o = &self.snow.lumps[j];
-                    if j == i || o.state == LumpState::Stock || o.radius < r * 0.95 {
+                    // (Nor on one that has broken this tick and goes back to stock below.)
+                    if j == i || o.state == LumpState::Stock || o.radius < r * 0.95 || gone.iter().any(|g| g.0 == j) {
                         continue;
                     }
                     if o.state == LumpState::Loose && (self.prop_holders(o.prop).next().is_some() || o.pace > 0.2) {
@@ -1277,6 +1312,70 @@ mod snow_regression {
             let at = lump_at(&r, lump);
             assert!(r.snow.lumps[lump].state == LumpState::Loose && r.snow.serial == serial && fastest > snow_break_pace(radius, false), "{radius} m rolled into the fence at up to {fastest:.1} m/s lies whole by it: {:.2} m off", at.x - r.map.point([FENCE, 0., 0.]).x - radius);
             r.snow_stock(lump);
+        }
+    }
+    #[test]
+    fn a_lump_run_into_and_pushed_along_into_the_fence_lies_whole() {
+        // Guest 1 four metres east of the fence sprints west at it through a lump lying in the way, and on into the
+        // fence with the lump before them: whatever pace the run gives it, it was pushed, not thrown.
+        for radius in [0.12f32, 0.25, 0.36] {
+            let mut r = field(1, [FENCE + 4.5, BY_FENCE[1]]);
+            let snow = ground(&r, FENCE + 2.9, BY_FENCE[1]);
+            let lump = set_down(&mut r, radius, snow + Vector::Y * (radius + 0.01));
+            for _ in 0..30 {
+                r.step();
+            }
+            let serial = r.snow.serial;
+            let (mut fastest, mut fell) = (0f32, false);
+            for seq in 1..(3 * TICK_HZ) {
+                r.input(1, Input { seq, direction: [-1., 0.], yaw: -90., sprint: true, ..Default::default() }).unwrap();
+                r.step();
+                fastest = fastest.max(r.snow.lumps[lump].pace);
+                fell |= r.players[&1].tumble.is_some();
+            }
+            assert!(!fell, "{radius} m: the lump one pushes does not knock one down");
+            let at = lump_at(&r, lump);
+            assert!(r.snow.lumps[lump].state == LumpState::Loose && r.snow.serial == serial, "{radius} m run into and pushed at up to {fastest:.1} m/s: whole, {:.2} m off the fence ({:?}, {} puffs)", at.x - r.map.point([FENCE, 0., 0.]).x - radius, r.snow.lumps[lump].state, r.snow.serial - serial);
+            assert!(fastest > 1.5, "{radius} m: the run moved it ({fastest:.1} m/s)");
+        }
+    }
+    #[test]
+    fn a_lump_carried_at_a_run_or_swung_round_and_thrown_leaves_the_hand_whole() {
+        // Held out before one at a sprint, or swung round with a quick turn, and thrown as hard as one can or tossed: it
+        // leaves the hand whole whatever pace the hand gave it (it breaks only on what it comes to).
+        for (radius, strength, sprint) in [(0.12f32, 1f32, true), (0.25, 1., true), (0.36, 1., true), (0.36, 0., true), (0.12, 1., false), (0.25, 1., false)] {
+            let mut r = field(1, OPEN);
+            let me = r.physics.bodies[r.players[&1].body].translation();
+            let ground = r.map.point([0., -0.31, 0.]).y;
+            let lump = set_down(&mut r, radius, Vector::new(me.x, ground + radius + 0.01, me.z + 1.1));
+            for _ in 0..30 {
+                r.step();
+            }
+            let to = lump_at(&r, lump) - r.eye(&r.players[&1]);
+            r.input(1, Input { seq: 1, yaw: to.x.atan2(to.z).to_degrees(), pitch: (-to.y).atan2((to.x * to.x + to.z * to.z).sqrt()).to_degrees(), ..Default::default() }).unwrap();
+            r.step();
+            r.action(1, Action::PropGrab { prop: r.snow.lumps[lump].prop, point: None }).expect("within reach");
+            let mut fastest = 0f32;
+            for k in 0..50u32 {
+                let me = r.physics.bodies[r.players[&1].body].translation();
+                let input = if sprint {
+                    // Running east, the lump held out ahead.
+                    Input { seq: 2 + k, direction: [1., 0.], yaw: 90., pitch: 5., sprint: k >= 10, pull: Some((me + Vector::new(1.1, 0.45, 0.)).to_array()), ..Default::default() }
+                } else {
+                    // Standing, then turned round fast at the end: a hundred and twenty degrees in a fifth of a second.
+                    Input { seq: 2 + k, yaw: if k < 44 { 0. } else { 20. * (k - 43) as f32 }, pitch: 5., ..Default::default() }
+                };
+                r.input(1, input).unwrap();
+                r.step();
+                fastest = fastest.max(r.snow.lumps[lump].pace);
+            }
+            let serial = r.snow.serial;
+            r.action(1, Action::PropThrow { strength }).unwrap();
+            for _ in 0..6 {
+                r.step();
+            }
+            assert!(r.snow.lumps[lump].state == LumpState::Loose && r.snow.serial == serial, "{radius} m carried at up to {fastest:.1} m/s ({}) and thrown at strength {strength}: whole out of the hand", if sprint { "a sprint" } else { "a quick turn" });
+            assert!(fastest > snow_break_pace(radius, false) * 0.7, "{radius} m: the hand moved it at {fastest:.1} m/s, too slow to matter");
         }
     }
     #[test]
