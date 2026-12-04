@@ -160,8 +160,10 @@ namespace StarlightCabaret
             float gust = .28f + .55f * Mathf.Max(0, Mathf.Sin(t * .19f) * Mathf.Sin(t * .053f + 1.3f)) + .12f * Mathf.Sin(t * .9f);
             blown += new Vector3(Mathf.Cos(gustTurn), 0, Mathf.Sin(gustTurn)) * (gust * dt);
             var eye = transform.InverseTransformPoint(cam.transform.position);
-            // In the quest wing there is no sky.
-            if (NativeCabaretClient.QuestDefs?["bounds"] is Newtonsoft.Json.Linq.JArray b && b.Count == 4 && eye.x > (float)b[0] - 20 && eye.x < (float)b[2] + 20 && eye.z > (float)b[1] - 20 && eye.z < (float)b[3] + 20) { flakeRenderer.enabled = false; Falling = 0; return; }
+            // In the quest wing there is no sky. Its bounds are world coordinates (the map's origin added), so the camera is
+            // taken in the world too: against the venue's own frame, 68 m off along z, it snowed in the wing's northern rooms.
+            var seen = cam.transform.position;
+            if (NativeCabaretClient.QuestDefs?["bounds"] is Newtonsoft.Json.Linq.JArray b && b.Count == 4 && seen.x > (float)b[0] - 20 && seen.x < (float)b[2] + 20 && seen.z > (float)b[1] - 20 && seen.z < (float)b[3] + 20) { flakeRenderer.enabled = false; Falling = 0; return; }
             Vector3 right = transform.InverseTransformDirection(cam.transform.right), up = transform.InverseTransformDirection(cam.transform.up), forward = transform.InverseTransformDirection(cam.transform.forward);
             float rows = cam.targetTexture ? cam.targetTexture.height : cam.pixelHeight;
             float least = Mathf.Clamp(LeastRows * .5f * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad) / Mathf.Max(60f, rows * .5f), .0012f, .014f);
