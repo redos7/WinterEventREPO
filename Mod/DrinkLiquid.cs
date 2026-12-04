@@ -27,7 +27,7 @@ namespace StarlightCabaret
             internal int[] SurfaceTriangles,BandTriangles;internal MaterialPropertyBlock Light;
         }
         Look look;LiquidShape shape;Mesh mesh;MeshRenderer drawn;Renderer vessel;Transform raft;GameObject dregs;
-        Vector3[] vertices,normals,side,sideNormals;Vector2[] uv;
+        Vector3[] vertices,normals,side,sideNormals;Vector2[] uv;readonly float[] reach=new float[LiquidShape.ReachLength];
         // The slope of the surface off level (x and z of its normal over its y, in the world) and how fast it changes.
         Vector2 tilt,spin;Vector3 middle,smoothed,up;Transform carrier;
         float fill=1,plane,builtFill=-1;Vector2 builtTilt;Quaternion builtTurn;bool built;int lastSips=3,order;
@@ -121,14 +121,15 @@ namespace StarlightCabaret
             float near=(now-eye).sqrMagnitude;
             if(steam){bool on=fill>.02f&&near<64;var e=steam.emission;if(e.enabled!=on)e.enabled=on;}
             if(bubbles)Fizz(eye,near<16&&fill>.02f&&(!vessel||vessel.isVisible));
-            // Rebuilt only when something changed, and only if it can be seen; far off, less often.
+            // Rebuilt only when something changed enough to see (a sixteenth of a degree of slope, a sixth of a degree of
+            // turn), and only if it can be seen; beyond six metres every other frame, beyond twenty every fourth.
             var turn=t.rotation;
-            bool changed=!built||fill!=builtFill||(tilt-builtTilt).sqrMagnitude>1e-8f||Mathf.Abs(Quaternion.Dot(turn,builtTurn))<.9999999f;
+            bool changed=!built||fill!=builtFill||(tilt-builtTilt).sqrMagnitude>1e-6f||Mathf.Abs(Quaternion.Dot(turn,builtTurn))<.999999f;
             if(!changed)return;
-            if(!Unculled)
+            if(!Unculled&&built)
             {
-                if(vessel&&!vessel.isVisible&&built)return;
-                float far=(now-eye).sqrMagnitude;if(far>400&&built&&((frame+order)&3)!=0)return;
+                if(vessel&&!vessel.isVisible)return;
+                int every=near>400?4:near>36?2:1;if((frame+order)%every!=0)return;
             }
             Build();
         }
@@ -147,7 +148,7 @@ namespace StarlightCabaret
             var n=Quaternion.Inverse(t.rotation)*new Vector3(tilt.x,1,tilt.y).normalized;
             if(n.y<.2f){n.y=.2f;n=n.normalized;}
             bool any=volume>shape.Full*.004f;
-            if(any){plane=shape.Plane(n,volume,plane!=0?plane:shape.LevelOf(volume)*n.y,out _);any=shape.Surface(n,plane,shape.K.Glass?-.0006f:.0004f,vertices,uv,side,sideNormals);}
+            if(any){plane=shape.Plane(n,volume,plane!=0?plane:shape.LevelOf(volume)*n.y,out _);any=shape.Surface(n,plane,shape.K.Glass?-.0006f:.0004f,vertices,uv,side,sideNormals,reach);}
             if(drawn.enabled!=any)drawn.enabled=any;
             Float(n,any);seen=n;
             if(steam)steam.transform.localPosition=new Vector3(shape.K.Axis,any?Mathf.Clamp(plane/n.y,shape.Bottom,shape.K.Lip)+.004f:shape.Bottom,0);
