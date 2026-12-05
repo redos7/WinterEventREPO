@@ -1,0 +1,11 @@
+PASS public Photon join and compact snapshot
+PASS host role granted in isolated test room
+PASS Plex catalog visible
+PASS Plex item prepared
+PASS host shows film without operator
+PASS pause acknowledged
+PASS absolute one-hour seek acknowledged publicly
+PASS seek preserves pause
+PASS relative minus-one-minute seek
+PASS stop frees test screen
+Removed own empty test room Screen2223-check-1796498504
