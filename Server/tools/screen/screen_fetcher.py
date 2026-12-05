@@ -32,12 +32,12 @@ import argparse, http.server, json, os, random, re, shutil, signal, struct, subp
 from pathlib import Path
 from plex_library import PlexLibrary
 
-ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
+ID = re.compile(r'^(?:[A-Za-z0-9_-]{11}|plex[0-9]{10})$')
 PROFILE = 'v1'  # in every segment folder's name: a new encoding gets new folders, and nothing stale is served
 SEG = 2.0
 RATE, PACKET = 48000, 960  # Opus at 48 kHz, 20 ms packets
 PREFETCH = 4  # segments made ahead of time for queued videos
-SERVED = re.compile(r'^/screen/([A-Za-z0-9_-]{11}-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$')
+SERVED = re.compile(r'^/screen/((?:[A-Za-z0-9_-]{11}|plex[0-9]{10})-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$')
 ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked', 'plex_unavailable', 'plex_unsupported'}
 # yt-dlp's words for the refusals the host should read as such.
 REFUSALS = [

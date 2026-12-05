@@ -404,12 +404,12 @@ fn screen_commands_parse_only_their_own_fields() {
 fn plex_is_owned_by_operator_and_cannot_take_hosts_screen() {
     let mut r = queued();
     r.set_role(2, StageRole::Operator).unwrap();
-    let id = "P0000000042";
+    let id = "plex0000000042";
     let mut st = status(&[(id, resolved(id, 7200., &[[0, 30]]))]);
     st.films.insert(id.into(), "Фильм".into());
     r.screen_status(&st, now());
     assert_eq!(cmd(&mut r, 1, json!({"do":"film","id":id})).unwrap_err(), "operator_required");
-    assert!(cmd(&mut r, 2, json!({"do":"film","id":"P9999999999"})).is_err());
+    assert!(cmd(&mut r, 2, json!({"do":"film","id":"plex9999999999"})).is_err());
     cmd(&mut r, 2, json!({"do":"film","id":id})).unwrap();
     let film = item(&r, 2);
     by(&mut r, "show", 0).unwrap();
