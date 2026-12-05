@@ -70,10 +70,13 @@ namespace StarlightCabaret
                     riding[i]=-1;float foot=vessel.GetComponent<MeshFilter>().sharedMesh.bounds.min.y;
                     vessel.transform.SetParent(places[i],false);vessel.transform.localPosition=Vector3.up*(-.01f-foot);vessel.transform.localRotation=Quaternion.identity;vessel.SetActive(true);
                 }
-                liquids[i].Sips=d!=null?Mathf.Clamp((int?)d["sips"]??3,0,3):3;
-                // A drink that has left its cup since the last look.
                 int count=(int?)d?["spilt"]??0;
-                if(d!=null&&spilt[i]>=0&&count>spilt[i]&&d["spill"] is JArray where&&where.Count==6)
+                bool newSpill=d!=null&&spilt[i]>=0&&count>spilt[i];
+                int sips=(int?)d?["sips"]??3;
+                // Older worlds have the event counter but no cause for an already-empty cup.
+                bool emptyBySpill=(bool?)d?["spilled_empty"]??(sips==0&&(newSpill||liquids[i].SpilledEmpty));
+                liquids[i].SetContents(sips,emptyBySpill,d!=null&&spilt[i]<0);
+                if(newSpill&&d["spill"] is JArray where&&where.Count==6)
                 {
                     bool flung=(bool?)d["thrown"]==true;var hit=d["hit"] as JArray;
                     Splash(i%6,new Vector3((float)where[0],(float)where[1],(float)where[2]),new Vector3((float)where[3],(float)where[4],(float)where[5]),flung);
@@ -224,9 +227,8 @@ namespace StarlightCabaret
             }
             catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Drink splash: "+e.GetType().Name+" "+e.Message);}
         }
-        // ---- the cup in one's hand: a tap of the key is a sip; held, it gathers a throw of the cup, which splashes
-        // where it comes down (PropThrow; Server/src/drinks.rs). A 2.17 server has no throw: there holding the key
-        // throws the drink out of the cup.
+        // A tap takes a sip. Holding the key throws the cup, whose tilt and speed can spill it.
+        // On 2.17 worlds the same hold throws the contents directly.
         const float SipWindow=.45f;
         internal bool Use(PlayerController pc,bool input,bool pressed,KeyCode key,out string hint)
         {

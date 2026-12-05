@@ -61,7 +61,37 @@ namespace StarlightCabaret
         internal float Bottom,Full,RadiusMost;
         // The inner wall as a table over height, and the volume under each height.
         const int Steps=256;readonly float[] radius=new float[Steps+1],volume=new float[Steps+1];float step;
-        internal LiquidShape(int kind){K=Kinds[kind];Table();}
+        // The stock cocktail keeps its contents until one spill. A world-level plane in a tilted,
+        // nearly full bowl would otherwise hide most of the drink before the server empties it.
+        // Cache how far a surface of each volume can lean relative to these particular walls.
+        const int FillSteps=48;
+        readonly float[] maxLean=new float[FillSteps+1];
+        internal LiquidShape(int kind)
+        {
+            K=Kinds[kind];Table();
+            for(int i=0;i<=FillSteps;i++)
+            {
+                float v=Full*i/FillSteps,lo=0,hi=76*Mathf.Deg2Rad;
+                for(int j=0;j<13;j++)
+                {
+                    float a=(lo+hi)*.5f;
+                    var n=new Vector3(Mathf.Sin(a),Mathf.Cos(a),0);
+                    if(Volume(n,Brim(n,n.x))>=v)lo=a;else hi=a;
+                }
+                maxLean[i]=lo;
+            }
+        }
+        float Brim(Vector3 n,float horizontal)=>n.y*K.Lip-horizontal*R(K.Lip)-.0005f;
+        internal Vector3 ContainedNormal(Vector3 localUp,float fill)
+        {
+            float f=Mathf.Clamp01(fill)*FillSteps;
+            int i=Mathf.Min((int)f,FillSteps-1);
+            float limit=Mathf.Lerp(maxLean[i],maxLean[i+1],f-i),y=Mathf.Cos(limit);
+            if(localUp.y>=y)return localUp;
+            var across=new Vector3(localUp.x,0,localUp.z);
+            if(across.sqrMagnitude<1e-10f)return Vector3.up;
+            return across.normalized*Mathf.Sin(limit)+Vector3.up*y;
+        }
 
         // ---- the inner wall and the volume it holds
         void Table()
@@ -113,7 +143,7 @@ namespace StarlightCabaret
         internal float Plane(Vector3 n,float v,float guess,out bool brimful)
         {
             float s=Mathf.Sqrt(n.x*n.x+n.z*n.z);
-            float top=n.y*K.Lip-s*R(K.Lip)-.0005f,low=n.y*Bottom-s*RadiusMost;
+            float top=Brim(n,s),low=n.y*Bottom-s*RadiusMost;
             brimful=false;
             if(Volume(n,top)<=v){brimful=true;return top;}
             float d=Mathf.Clamp(guess,low,top),a=low,b=top;
