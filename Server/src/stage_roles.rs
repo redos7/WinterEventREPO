@@ -75,7 +75,9 @@ impl Room {
         if self.broadcast==actor{self.broadcast=0;}
         if self.microphone_owner==actor{self.microphone_owner=0;}
         if self.dj_track.as_ref().is_some_and(|t|t.actor==actor){self.dj_track=None;}
-        self.players.get_mut(&actor).unwrap().role=StageRoleState{kind:role,..Default::default()};
+        let p=self.players.get_mut(&actor).unwrap();
+        p.role=StageRoleState{kind:role,..Default::default()};
+        if !costume_allowed(p.costume,role) { p.costume=1; }
         self.revision+=1;Ok(())
     }
     fn role_primary(&mut self,actor:i32)->Result<()> {
@@ -211,5 +213,35 @@ mod dj_track_regression {
         stand(&mut r, 1, Vector::new(4., 0., -4.));
         r.action(1, track("")).unwrap();
         assert_eq!(r.snapshot()["stage_roles"]["dj_track"], serde_json::Value::Null);
+    }
+}
+
+/// Staff wardrobe IDs are stable; costumes 0–10 remain available to everyone.
+pub(crate) fn costume_allowed(preset:u8, role:StageRole)->bool {
+    match preset { 0..=10=>true, 11..=13=>role==StageRole::Dj, 14..=16=>role==StageRole::Operator, 17..=19=>role==StageRole::Host, _=>false }
+}
+
+#[cfg(test)]
+mod staff_wardrobe_tests {
+    use super::*;
+    use std::sync::Arc;
+    #[test]
+    fn staff_costumes_require_exact_role_and_are_removed_on_role_change() {
+        let map=Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut room=Room::new("wardrobe".into(),map,1).unwrap();room.open=true;room.join(1,"staff".into()).unwrap();
+        for (role,first) in [(StageRole::Dj,11),(StageRole::Operator,14),(StageRole::Host,17)] {
+            for preset in first..first+3 {
+                assert_eq!(room.action(1,Action::Costume{preset}).unwrap_err(),"costume_role_required");
+                room.set_role(1,role).unwrap();room.action(1,Action::Costume{preset}).unwrap();
+                assert_eq!(room.players[&1].costume,preset);
+                room.set_role(1,StageRole::Guest).unwrap();assert_eq!(room.players[&1].costume,1);
+            }
+        }
+        for role in [StageRole::Guest,StageRole::Dj,StageRole::Operator,StageRole::Host] {
+            room.set_role(1,role).unwrap();
+            for preset in 0..=10 {room.action(1,Action::Costume{preset}).unwrap();}
+            for preset in 11..=19 {assert_eq!(room.action(1,Action::Costume{preset}).is_ok(),costume_allowed(preset,role));}
+        }
+        assert!(room.action(1,Action::Costume{preset:20}).is_err());
     }
 }

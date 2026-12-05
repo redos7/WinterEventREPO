@@ -175,6 +175,7 @@ namespace StarlightCabaret
                     root.transform.SetParent(mount, false);
                     root.layer = LayerMask.NameToLayer("PlayerVisuals");
                     AddRenderer(root, fixedPiece.Mesh, fixedPiece.Finish);
+                    if (preset >= 11 && preset <= 13) root.AddComponent<StaffWardrobeGlow>();
                     foreach (var piece in socket)
                     {
                         if (piece == fixedPiece) continue;
