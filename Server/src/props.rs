@@ -327,7 +327,7 @@ impl Room {
         if p.seat.is_some() || self.activities.berths.contains(&actor) {
             return Err("already_seated".into());
         }
-        if p.grab.is_some() {
+        if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
             return Err("already_holding".into());
         }
         if self.prop_holders(prop).count() >= PROP_MAX_HOLDERS {

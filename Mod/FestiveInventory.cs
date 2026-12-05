@@ -1,0 +1,191 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace StarlightCabaret
+{
+    internal sealed partial class FestiveShop
+    {
+        const int Confetti=2, Marshmallow=3;
+        const float FireReach=2.22f, RoastSeconds=3f;
+
+        // Old rooms have only three prices and consume directly from the bag on 6/7/8.
+        internal static int StockKinds => Mathf.Min(Names.Length,(NativeCabaretClient.Festive?["prices"] as JArray)?.Count??0);
+        static JToken MyBag(JObject state)=>state?["bags"]?.FirstOrDefault(b=>(int)b["actor"]==CabaretNetwork.Actor);
+        static int Units(JToken bag,int kind)=>bag?["counts"] is JArray a && kind>=0 && kind<a.Count ? (int)a[kind] : 0;
+        internal static int Count(int kind)=>Units(MyBag(NativeCabaretClient.Festive),kind);
+        internal static bool BagFull=>MyBag(NativeCabaretClient.Festive)?["counts"] is JArray a && a.Sum(x=>(int)x)>=6;
+        static int Held(JToken bag)=>(int?)bag?["held"]??-1;
+        static bool Toasted(JToken bag)=>(bool?)bag?["toasted"]??false;
+        static int Cooked(JToken bag)=>(int?)bag?["cooked"]??0;
+        static ulong? RoastStart(JToken bag)=>(ulong?)bag?["roast_start"];
+        static float RoastProgress(ulong tick,ulong start)=>Mathf.Clamp01((tick>=start?tick-start:0)/(NativeCabaretClient.TickHz*RoastSeconds));
+        static Vector3 Vec(JToken t)=>new Vector3((float)t[0],(float)t[1],(float)t[2]);
+
+        sealed class HandView
+        {
+            internal int Kind;
+            internal GameObject Model;
+            internal bool Toasted;
+            internal float Colour=-1;
+            internal int Seen,CookedCount;
+        }
+        readonly Dictionary<int,HandView> hands=new Dictionary<int,HandView>();
+        readonly List<int> gone=new List<int>();
+        string bagNotice;float noticeUntil;int useFrame=-1,useKind;
+
+        string BagLabel(JObject state)
+        {
+            var bag=MyBag(state); var text=new StringBuilder(); int stock=StockKinds;
+            for(int k=0;k<stock;k++)
+            {
+                int count=Units(bag,k);
+                if(count==0)continue;
+                text.Append(k+6).Append("  ").Append(Names[k]).Append(" ×").Append(count);
+                if(k==Marshmallow&&Cooked(bag)>0)text.Append(" (готово: ").Append(Cooked(bag)).Append(')');
+                if(Held(bag)==k)text.Append(k==Marshmallow&&!Toasted(bag)&&!RoastStart(bag).HasValue?"  •  поднесите к огню":"  •  в руке");
+                text.Append('\n');
+                if(k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<count&&!Toasted(bag))
+                    text.Append("Shift+9  Взять поджаренный\n");
+            }
+            if(Time.unscaledTime<noticeUntil)text.Append(bagNotice);
+            return text.ToString();
+        }
+        void Notice(string msg){bagNotice=msg;noticeUntil=Time.unscaledTime+2;}
+
+        void Hotkeys(JObject state)
+        {
+            if(Cursor.lockState!=CursorLockMode.Locked||Cursor.visible||MenuManager.instance&&Current(MenuManager.instance)||
+               !PlayerController.instance||!PlayerController.instance.isActiveAndEnabled||!PlayerAvatar.instance||SemiFunc.IsSpectating()||Time.unscaledTime<nextKey)return;
+            var bag=MyBag(state);int stock=StockKinds;
+            for(int k=0;k<stock;k++)
+            {
+                if(!Input.GetKeyDown(KeyCode.Alpha6+k)||Units(bag,k)==0)continue;
+                bool pickCooked=k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<Units(bag,k)&&!Toasted(bag)&&
+                    (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+                bool stow=Held(bag)==k&&!pickCooked;
+                if(stock<=Marshmallow)NativeCabaretClient.FestiveAction("festive_use",k);
+                else if(!stow&&StageRoles.Flying)Notice("Сначала завершите полёт");
+                else if(k==Confetti&&Held(bag)>=0)Notice("Сначала уберите предмет из руки");
+                else if(!stow && (NativeProps.InHand>=0 || PhysGrabber.instance&&PhysGrabber.instance.grabbed))Notice("Сначала освободите руку");
+                else if(k==Confetti)Activate(k);
+                else if(!stow&&state["events"] is JArray events&&events.Any(e=>(int)e["actor"]==CabaretNetwork.Actor&&(int)e["kind"]==1&&(ulong)e["until"]>NativeCabaretClient.FestiveTick))
+                    Notice("Дождитесь, пока догорит огонь");
+                else NativeCabaretClient.FestiveAction("festive_use",k,stow?"stow":pickCooked?"equip_cooked":"equip");
+                nextKey=Time.unscaledTime+.25f;
+                break;
+            }
+        }
+        void Activate(int kind)
+        {
+            if(kind!=Marshmallow&&NativeCabaretClient.Festive?["events"] is JArray events)
+            {
+                var cooling=events.FirstOrDefault(e=>(int)e["actor"]==CabaretNetwork.Actor&&(ulong)e["until"]>NativeCabaretClient.FestiveTick);
+                if(cooling!=null){Notice("Дождитесь окончания эффекта");return;}
+            }
+            NativeCabaretClient.FestiveAction("festive_use",kind,"use");
+        }
+        static bool ClosestFire(JObject state,Vector3 at,out Vector3 fire)
+        {
+            float best=float.PositiveInfinity;fire=default;
+            if(state?["fires"] is JArray fires)foreach(var entry in fires)
+            {
+                if(!(entry is JArray xyz)||xyz.Count!=3)continue;
+                var p=Vec(xyz);float d=(p-at).sqrMagnitude;
+                if(d<best){best=d;fire=p;}
+            }
+            return best<=FireReach*FireReach;
+        }
+
+        // Only an owned item can claim the venue's interaction key. With empty hands the fires have no action.
+        internal bool Use(bool input,bool pressed,KeyCode key,out string hint)
+        {
+            hint="";if(!input||StockKinds<=Marshmallow||StageRoles.Flying||QuestRooms.PromptFrame>=Time.frameCount-1)return false;
+            var state=NativeCabaretClient.Festive;var bag=MyBag(state);int held=Held(bag);
+            if(held!=0&&held!=1&&held!=Marshmallow)return false;
+            if(held==Marshmallow&&!Toasted(bag))
+            {
+                ulong? start=RoastStart(bag);
+                if(start.HasValue){int pct=Mathf.FloorToInt(100*RoastProgress(NativeCabaretClient.FestiveTick,start.Value));hint="Маршмеллоу жарится  "+pct+"%   •   9  Убрать";return true;}
+                // The server measures reach from its capsule centre in world space.
+                var own=NativeCabaretClient.FestivePlayers?.FirstOrDefault(p=>(int)p["actor"]==CabaretNetwork.Actor);
+                if(!(own?["position"] is JArray pos)||!ClosestFire(state,Vec(pos),out _))return false;
+                hint=key+"   Поджарить маршмеллоу   •   9  Убрать";
+            }
+            else hint=key+"   "+(held==0?"Дёрнуть хлопушку":held==1?"Зажечь бенгальский огонь":"Съесть поджаренный маршмеллоу")+"   •   "+(held+6)+"  Убрать";
+            if(pressed&&Time.unscaledTime>=nextKey){useFrame=Time.frameCount;useKind=held;}
+            return true;
+        }
+
+        bool TryHandPose(int actor,out Vector3 grip,out Quaternion rotation)
+        {
+            grip=default;rotation=Quaternion.identity;
+            if(actor==CabaretNetwork.Actor)
+            {
+                var eye=Camera.main;if(!eye||!PlayerController.instance||!PlayerAvatar.instance||SemiFunc.IsSpectating())return false;
+                var t=eye.transform;grip=t.TransformPoint(.20f,-.24f,.46f);
+                rotation=t.rotation*Quaternion.Euler(20,0,12);
+                return true;
+            }
+            var guest=NativeCabaretClient.FindGuest(actor);
+            if(!guest||!guest.gameObject.activeInHierarchy)return false;
+            var rig=guest.GetComponent<NativeGuestView>();
+            grip=rig?rig.FestiveGrip():guest.TransformPoint(.27f,.45f,.27f);
+            rotation=guest.rotation*Quaternion.Euler(20,0,12);
+            return true;
+        }
+        void LateUpdate()
+        {
+            if(!active||!hall.Visible||!(NativeCabaretClient.Festive is JObject state)||!(state["bags"] is JArray bags))return;
+            // QuestRooms publishes its prompt late in Update. It owns even the very first frame looking at a puzzle.
+            if(useFrame==Time.frameCount && QuestRooms.PromptFrame!=useFrame && Held(MyBag(state))==useKind)
+            {Activate(useKind);nextKey=Time.unscaledTime+.3f;}
+            ulong tick=NativeCabaretClient.FestiveTick;
+            foreach(var bag in bags)
+            {
+                int actor=(int)bag["actor"],kind=Held(bag);
+                hands.TryGetValue(actor,out var view);
+                if(view!=null && view.Kind!=kind)
+                {
+                    // Stowing keeps cooked stock intact. Only a confirmed bite makes the eating sound.
+                    if(view.Kind==Marshmallow&&view.Toasted&&Cooked(bag)<view.CookedCount&&view.Model.activeSelf)art.CookSound(view.Model.transform.position,true);
+                    RemoveHand(actor);view=null;
+                }
+                if(kind!=0&&kind!=1&&kind!=Marshmallow)continue;
+                if(view==null)hands[actor]=view=new HandView{Kind=kind,Model=art.Model(kind,transform),Toasted=Toasted(bag)};
+                view.Seen=Time.frameCount;
+                bool shown=TryHandPose(actor,out var grip,out var rotation);
+                view.Model.SetActive(shown);
+                bool toasted=Toasted(bag);
+                if(shown)
+                {
+                    var start=RoastStart(bag);
+                    if(start.HasValue&&kind==Marshmallow)
+                    {
+                        ClosestFire(state,grip,out var fire);
+                        var to=fire-grip;
+                        if(to.sqrMagnitude>.001f)rotation=Quaternion.FromToRotation(rotation*Vector3.up,to.normalized)*rotation;
+                    }
+                    view.Model.transform.SetPositionAndRotation(grip,rotation);
+                    if(kind==Marshmallow)
+                    {
+                        float progress=toasted?1:start.HasValue?RoastProgress(tick,start.Value):0;
+                        if(progress!=view.Colour){art.Toast(view.Model,progress);view.Colour=progress;}
+                        if(toasted&&!view.Toasted&&Cooked(bag)>view.CookedCount)art.CookSound(grip,false);
+                    }
+                }
+                view.Toasted=toasted;view.CookedCount=Cooked(bag);
+            }
+            gone.Clear();
+            foreach(var pair in hands)if(pair.Value.Seen!=Time.frameCount)gone.Add(pair.Key);
+            foreach(int actor in gone)RemoveHand(actor);
+        }
+        void RemoveHand(int actor)
+        {
+            var go=hands[actor].Model;go.SetActive(false);Destroy(go);hands.Remove(actor);
+        }
+        void ClearHands(){foreach(var hand in hands.Values){hand.Model.SetActive(false);Destroy(hand.Model);}hands.Clear();noticeUntil=0;}
+    }
+}

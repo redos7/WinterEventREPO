@@ -140,6 +140,8 @@ def export(name):
             xn = xf.to_3x3().inverted().transposed()
             coords = [gltf((xf @ v.co) - pivot) for v in mesh.vertices]
             local_materials = [paint_index[slot.material.name] for slot in evaluated.material_slots]
+            if name in STAFF_BUILDERS and any(any(lights[k]) for k in local_materials):
+                extras['illuminated'] = True
             for tri in mesh.loop_triangles:
                 if tri.area <= 1e-12:
                     continue

@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.20.0")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.21.1")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -33,6 +33,7 @@ namespace StarlightCabaret
             return chairs!=null && chairs.OccupiedBy(id) || train!=null && train.OccupiedBy(id);
         }
         CabaretDrinks drinks;
+        FestiveShop festivities;
         bool inside, failed;
 
         string hint="";
@@ -42,8 +43,6 @@ namespace StarlightCabaret
         Quaternion[] giftRotations;
         bool soloShow=true;
         int soloFestival, lastFestival=-1;
-        float toastStart=-1f, toastResultUntil;
-        string toastResult="";
         bool Online => CabaretNetwork.Online;
         int Actor => Online ? CabaretNetwork.Actor : 1;
         void Awake()
@@ -79,7 +78,7 @@ namespace StarlightCabaret
         }
         void Clear()
         {
-            drinks?.Dispose();drinks=null;
+            drinks?.Dispose();drinks=null;festivities=null;
             Wardrobe?.Dispose();Wardrobe=null;
             train?.Release();train=null;chairs?.Release();chairs=null;
             Foley?.Dispose();Foley=null;hall?.Dispose();hall=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
@@ -106,7 +105,7 @@ namespace StarlightCabaret
                     chairs=new CabaretSeats(hall,Travel);
                     drinks=new CabaretDrinks(hall);
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
-                    root.AddComponent<FestiveShop>().Bind(hall);
+                    festivities=root.AddComponent<FestiveShop>();festivities.Bind(hall);
                     root.AddComponent<StageRoles>().Bind(hall);
                     root.AddComponent<FestiveLights>();
                     root.AddComponent<ClockTower>();
@@ -152,7 +151,7 @@ namespace StarlightCabaret
             Wardrobe=new ChristmasWardrobe(Config,Logger);
             Foley=new EventFoley(hall);
             CabaretCartography.Install(hall,room);
-            hall.SetVisible(true);inside=true;lastFestival=-1;toastStart=-1f;toastResultUntil=0;
+            hall.SetVisible(true);inside=true;lastFestival=-1;
             arrivalHintUntil=Time.unscaledTime+10f;
             Physics.SyncTransforms();
         }
@@ -307,36 +306,6 @@ namespace StarlightCabaret
             }
             return false;
         }
-        bool ToastMarshmallow(Vector3 pos,bool input)
-        {
-            bool nearby=Vector3.Distance(pos,hall.Firepit)<2.22f;
-            if(!nearby || !input)
-            {
-                toastStart=-1f;hall.ToastingFork.enabled=false;
-                return false;
-            }
-            float now=Time.unscaledTime;
-            bool held=Input.GetKey(use.Value);
-            if(toastStart<0 && Input.GetKeyDown(use.Value)){toastStart=now;toastResultUntil=0;}
-            hall.ToastingFork.enabled=toastStart>=0 && held;
-            if(toastStart>=0)
-            {
-                float time=now-toastStart;
-                if(!held)
-                {
-                    toastResult=time<1.5f?"Мягкий белый маршмеллоу":time<3.4f?"Золотистый поджаренный маршмеллоу":"Дымный обугленный маршмеллоу";
-                    if(time>=1.5f && time<3.4f)Foley.PlayNote(1,.18f);
-                    toastStart=-1;toastResultUntil=now+2.4f;
-                }
-                else
-                {
-                    hint=time<1.5f?"Жарится над огнём…":time<3.4f?"Золотистый! Отпустите "+use.Value:"Маршмеллоу подгорает";
-                    return true;
-                }
-            }
-            hint=now<toastResultUntil?toastResult:"Держать "+use.Value+"   Поджарить маршмеллоу";
-            return true;
-        }
         internal bool Icy(Vector3 world)=>hall!=null&&hall.Icy(world);
         internal bool NativeRiderCenter(int actor,out Vector3 center){center=default;return train!=null&&train.NativeRiderCenter(actor,out center);}
         void FixedUpdate()=>train?.FixedStep();
@@ -380,17 +349,21 @@ namespace StarlightCabaret
             if(!LevelGenerator.Instance || !LevelGenerator.Instance.Generated)return;
             if(hall==null)return;
             var pos=pc.rb.position-Origin;
+            bool pressed=input && Input.GetKeyDown(use.Value) && Time.unscaledTime>=nextAction;
+            if(pressed)nextAction=Time.unscaledTime+.35f;
             if(pos.y < -4f || pos.y > 11f || !hall.WalkBounds.Contains(new Vector2(pos.x,pos.z)))
             {
                 // The quest wing stands far east of the estate, outside its walk bounds, and is reached only by the server's
                 // teleport: there the use key still throws what is in the hand (the range's snowballs could only be dropped).
-                if(QuestRooms.InWing(pc.rb.position)){if(PropThrow.Use(input,use.Value,out var wingHint))hint=wingHint;return;}
+                if(QuestRooms.InWing(pc.rb.position)){
+                    if(festivities&&festivities.Use(input,pressed,use.Value,out var festiveHint))hint=festiveHint;
+                    else if(PropThrow.Use(input,use.Value,out var wingHint))hint=wingHint;
+                    return;
+                }
                 for(int i=0;i<4;i++)if(ReadGift(i)==-Actor)WriteGift(i,-Actor,0);
                 Recover();
                 return;
             }
-            bool pressed=input && Input.GetKeyDown(use.Value) && Time.unscaledTime>=nextAction;
-            if(pressed)nextAction=Time.unscaledTime+.35f;
             int carried=-1;
             for(int i=0;i<4;i++){int state=ReadGift(i);ArrangeGift(i,state);if(state==-Actor)carried=i;}
             hall.StageLight.enabled=Show;
@@ -404,6 +377,13 @@ namespace StarlightCabaret
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
             // Whatever else is in the hand, the key throws.
             if(PropThrow.Use(input,use.Value,out var throwHint)){hint=throwHint;return;}
+            if(festivities&&festivities.Use(input,pressed,use.Value,out var itemHint))
+            {
+                // E belongs to the held item. Continue servicing seat claims, stand-up inputs and train berths.
+                if(chairs.Tick(pc,false,use.Value,out _))hint=itemHint+"   •   Прыжок — встать";
+                else {train.Use(pc,input,false,use.Value,out _);hint=itemHint;}
+                return;
+            }
             if(drinks!=null&&input&&drinks.Stall(pc,pressed,use.Value,out var stallHint)){hint=stallHint;return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;
@@ -411,7 +391,6 @@ namespace StarlightCabaret
             if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+"   Вернуть группу в лобби":(NativeCabaretClient.Active?"Миром управляют с панели сервера":"Вернуть группу в лобби может хозяин");if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
             if(DjBooth(pc,pressed,out var boothHint)){hint=boothHint;return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?"   Погасить сцену":"   Осветить сцену");if(pressed)Cue();return;}
-            if(ToastMarshmallow(pos,input))return;
             if(UseFestival(pos,pressed,festival))return;
             if(line.Use(pos,pressed,use.Value,out var railHint)){hint=railHint;return;}
             if(post.Use(pos,pressed,use.Value,out var postHint)){hint=postHint;return;}

@@ -1,56 +1,165 @@
-// Small, server-owned consumables. No client-supplied price, position or lifetime.
-const FESTIVE_PRICES: [u32; 3] = [1, 2, 1];
+// Coin purchases and their hand state live with the authoritative room. Counts include
+// the selected unit: putting it away cannot add a second copy or evade the six-item cap.
+const FESTIVE_PRICES: [u32; 4] = [1, 2, 1, 1];
+const SPARKLER: usize = 1;
+const CONFETTI: usize = 2;
+const MARSHMALLOW: usize = 3;
+const FIRE_REACH: f32 = 2.22;
+const ROAST_SECONDS: f64 = 3.0;
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FestiveMode { Equip, EquipCooked, Stow, Use }
+
+#[derive(Default)]
+struct FestiveBag {
+    counts: [u8; FESTIVE_PRICES.len()],
+    held: Option<usize>,
+    // Cooked units are included in counts[MARSHMALLOW]; toasted describes only the one in hand.
+    cooked: u8,
+    toasted: bool,
+    roast_start: Option<u64>,
+}
+impl FestiveBag {
+    fn select(&mut self, kind: Option<usize>, toasted: bool) {
+        self.held = kind;
+        self.toasted = toasted;
+        self.roast_start = None;
+    }
+}
+
 #[derive(Default)]
 struct FestiveShop {
-    bags: BTreeMap<i32, [u8; 3]>,
+    bags: BTreeMap<i32, FestiveBag>,
     cooldown: BTreeMap<i32, u64>,
     events: Vec<FestiveEvent>,
     serial: u64,
 }
+impl FestiveShop {
+    fn sparkler_lit(&self, actor: i32, tick: u64) -> bool {
+        self.events.iter().any(|e| e.actor == actor && e.kind == SPARKLER && e.until > tick)
+    }
+    fn hand_busy(&self, actor: i32, tick: u64) -> bool {
+        self.bags.get(&actor).is_some_and(|b| b.held.is_some()) || self.sparkler_lit(actor, tick)
+    }
+}
 #[derive(serde::Serialize)]
 struct FestiveEvent { id: u64, actor: i32, kind: usize, at: [f32; 3], start: u64, until: u64 }
+
+impl Map {
+    fn near_fire(&self, at: Vector) -> bool {
+        self.fires.iter().any(|f| at.distance(self.point(*f)) <= FIRE_REACH)
+    }
+}
+
 impl Room {
     fn festive_buy(&mut self, actor: i32, kind: usize) -> Result<()> {
         let price = *FESTIVE_PRICES.get(kind).ok_or("invalid_festive")?;
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let stall = self.map.stall.as_ref().ok_or("no_stall")?;
         if p.seat.is_some() || p.tumble.is_some() || self.physics.bodies[p.body].translation().distance(self.map.point(stall.counter)) > STALL_REACH { return Err("out_of_reach".into()); }
-        if self.festive.bags.get(&actor).map_or(0, |b| b.iter().map(|n| *n as u32).sum::<u32>()) >= 6 { return Err("bag_full".into()); }
+        if self.festive.bags.get(&actor).is_some_and(|b| b.counts.iter().sum::<u8>() >= 6) { return Err("bag_full".into()); }
         if self.tokens(actor) < price { return Err("no_tokens".into()); }
         for _ in 0..price { self.token_spend(actor)?; }
-        self.festive.bags.entry(actor).or_default()[kind] += 1;
+        self.festive.bags.entry(actor).or_default().counts[kind] += 1;
         self.revision += 1;
         Ok(())
     }
-    fn festive_use(&mut self, actor: i32, kind: usize) -> Result<()> {
-        if kind >= 3 { return Err("invalid_festive".into()); }
+
+    fn festive_action(&mut self, actor: i32, kind: usize, mode: Option<FestiveMode>) -> Result<()> {
+        if kind >= FESTIVE_PRICES.len() { return Err("invalid_festive".into()); }
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.tumble.is_some() || p.role.flying { return Err("cannot_use".into()); }
-        if self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
-        if self.festive.events.len() >= 24 { return Err("festive_busy".into()); }
-        let bag = self.festive.bags.get_mut(&actor).ok_or("no_item")?;
-        if bag[kind] == 0 { return Err("no_item".into()); }
-        bag[kind] -= 1;
-        self.festive.serial += 1;
-        let until = self.tick + crate::ticks(if kind == 1 { 12. } else { 2.5 });
-        self.festive.events.push(FestiveEvent { id: self.festive.serial, actor, kind, at: (self.physics.bodies[p.body].translation() + Vector::Y * 0.7).to_array(), start: self.tick, until });
-        self.festive.cooldown.insert(actor, until);
+        let equipping = matches!(mode, Some(FestiveMode::Equip | FestiveMode::EquipCooked));
+        if equipping && self.festive.sparkler_lit(actor, self.tick) { return Err("festive_cooldown".into()); }
+        let b = self.festive.bags.get_mut(&actor).ok_or("no_item")?;
+        if !matches!(mode, Some(FestiveMode::Stow)) {
+            if b.counts[kind] == 0 { return Err("no_item".into()); }
+            if p.tumble.is_some() || p.role.flying || p.grab.is_some() { return Err("cannot_use".into()); }
+        }
+        match mode {
+            Some(FestiveMode::Stow) => {
+                if b.held != Some(kind) { return Err("not_holding_item".into()); }
+                b.select(None, false);
+            }
+            Some(FestiveMode::Equip | FestiveMode::EquipCooked) => {
+                if kind == CONFETTI { return Err("invalid_festive".into()); }
+                let want_cooked = matches!(mode, Some(FestiveMode::EquipCooked));
+                if want_cooked && (kind != MARSHMALLOW || b.cooked == 0) { return Err("no_item".into()); }
+                let toasted = kind == MARSHMALLOW && (want_cooked || b.cooked == b.counts[kind]);
+                if b.held == Some(kind) && b.toasted == toasted { return Ok(()); }
+                b.select(Some(kind), toasted);
+            }
+            Some(FestiveMode::Use) | None => {
+                // 2.20 sends popper/sparkler use directly from the bag. An empty hand can still
+                // honour that shortcut. Updated clients send mode=use for the selected unit.
+                let shortcut = kind != MARSHMALLOW && b.held.is_none() && (kind == CONFETTI || mode.is_none());
+                if b.held != Some(kind) && !shortcut { return Err("not_holding_item".into()); }
+                let at = self.physics.bodies[p.body].translation();
+                if kind == MARSHMALLOW && b.toasted {
+                    b.cooked -= 1;
+                    b.counts[kind] -= 1;
+                    b.select(None, false);
+                } else if kind == MARSHMALLOW {
+                    if !self.map.near_fire(at) { return Err("out_of_reach".into()); }
+                    if b.roast_start.is_some() { return Ok(()); }
+                    b.roast_start = Some(self.tick);
+                } else {
+                    if self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
+                    if self.festive.events.len() >= 24 { return Err("festive_busy".into()); }
+                    b.counts[kind] -= 1;
+                    b.select(None, false);
+                    self.festive.serial += 1;
+                    let until = self.tick + crate::ticks(if kind == SPARKLER { 12. } else { 2.5 });
+                    self.festive.events.push(FestiveEvent {
+                        id: self.festive.serial, actor, kind, at: (at + Vector::Y * 0.7).to_array(), start: self.tick, until,
+                    });
+                    self.festive.cooldown.insert(actor, until);
+                }
+            }
+        }
         self.revision += 1;
         Ok(())
     }
+
+    fn festive_step(&mut self) {
+        self.festive.events.retain(|e| e.until > self.tick);
+        for (actor, bag) in &mut self.festive.bags {
+            let Some(start) = bag.roast_start else { continue };
+            let near = self.players.get(actor).is_some_and(|p| {
+                !p.role.flying && p.tumble.is_none() && p.grab.is_none() &&
+                    self.map.near_fire(self.physics.bodies[p.body].translation())
+            });
+            if !near {
+                bag.roast_start = None;
+            } else if self.tick.saturating_sub(start) >= crate::ticks(ROAST_SECONDS) {
+                bag.cooked += 1;
+                bag.toasted = true;
+                bag.roast_start = None;
+            } else { continue; }
+            self.revision += 1;
+        }
+    }
+
     fn festive_leave(&mut self, actor: i32) {
-        // Unused goods are refunded before the existing persistent purse is saved.
         if let Some(bag) = self.festive.bags.remove(&actor) {
-            let refund: u32 = bag.iter().zip(FESTIVE_PRICES).map(|(n,p)| *n as u32 * p).sum();
+            // The old purse refunds unused goods. Toasted food has already been used.
+            let cost: u32 = bag.counts.iter().zip(FESTIVE_PRICES).map(|(n,p)| u32::from(*n) * p).sum();
+            let refund = cost - u32::from(bag.cooked) * FESTIVE_PRICES[MARSHMALLOW];
             if let Some(score) = self.quest.scores.get_mut(&actor) { score.spent = score.spent.saturating_sub(refund); }
         }
         self.festive.cooldown.remove(&actor);
         self.festive.events.retain(|e| e.actor != actor);
     }
     fn festive_snapshot(&self) -> Value {
-        json!({"bags":self.festive.bags.iter().map(|(a,b)| json!({"actor":a,"counts":b})).collect::<Vec<_>>(),"events":self.festive.events,"prices":FESTIVE_PRICES})
+        let bags: Vec<_> = self.festive.bags.iter().map(|(a,b)| json!({
+            "actor":a, "counts":b.counts, "held":b.held.map_or(-1,|k| k as i32),
+            "roast_start":b.roast_start, "toasted":b.toasted, "cooked":b.cooked
+        })).collect();
+        let fires: Vec<_> = self.map.fires.iter().map(|f| self.map.point(*f).to_array()).collect();
+        json!({"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires})
     }
 }
+
 #[cfg(test)]
 mod festive_tests {
     use super::*;
@@ -64,15 +173,15 @@ mod festive_tests {
         let mut r=room(); assert_eq!(r.tokens(1),3);
         r.action(1,Action::FestiveBuy{kind:1}).unwrap(); assert_eq!(r.tokens(1),1);
         assert_eq!(r.action(1,Action::FestiveBuy{kind:1}).unwrap_err(),"no_tokens");
-        assert_eq!(r.festive.bags[&1],[0,1,0]); assert_eq!(r.tokens(1),1);
+        assert_eq!(r.festive.bags[&1].counts,[0,1,0,0]); assert_eq!(r.tokens(1),1);
         assert!(r.action(1,Action::FestiveBuy{kind:99}).is_err()); assert_eq!(r.tokens(1),1);
     }
     #[test] fn use_is_consumed_once_and_rate_limited() {
         let mut r=room(); r.action(1,Action::FestiveBuy{kind:0}).unwrap(); r.action(1,Action::FestiveBuy{kind:0}).unwrap();
-        r.action(1,Action::FestiveUse{kind:0}).unwrap(); assert!(r.action(1,Action::FestiveUse{kind:0}).is_err());
-        assert_eq!(r.festive.bags[&1],[1,0,0]); assert_eq!(r.festive.events.len(),1);
-        r.tick+=crate::ticks(3.); r.action(1,Action::FestiveUse{kind:0}).unwrap();
-        r.tick+=crate::ticks(3.); assert_eq!(r.action(1,Action::FestiveUse{kind:0}).unwrap_err(),"no_item");
+        r.action(1,Action::FestiveUse{kind:0,mode:None}).unwrap(); assert!(r.action(1,Action::FestiveUse{kind:0,mode:None}).is_err());
+        assert_eq!(r.festive.bags[&1].counts,[1,0,0,0]); assert_eq!(r.festive.events.len(),1);
+        r.tick+=crate::ticks(3.); r.action(1,Action::FestiveUse{kind:0,mode:None}).unwrap();
+        r.tick+=crate::ticks(3.); assert_eq!(r.action(1,Action::FestiveUse{kind:0,mode:None}).unwrap_err(),"no_item");
     }
     #[test] fn distance_and_refund() {
         let mut r=room(); r.action(1,Action::FestiveBuy{kind:1}).unwrap();
@@ -84,14 +193,140 @@ mod festive_tests {
         let mut r=room(); r.quest.scores.entry(1).or_insert(Score { name:"Buyer".into(),..Default::default() }).coins=20;
         for _ in 0..6 {r.action(1,Action::FestiveBuy{kind:2}).unwrap();}
         let balance=r.tokens(1);assert_eq!(r.action(1,Action::FestiveBuy{kind:0}).unwrap_err(),"bag_full");assert_eq!(r.tokens(1),balance);
-        r.action(1,Action::FestiveUse{kind:2}).unwrap();r.leave(1).unwrap();r.join(2,"Buyer".into()).unwrap();
+        r.action(1,Action::FestiveUse{kind:2,mode:None}).unwrap();r.leave(1).unwrap();r.join(2,"Buyer".into()).unwrap();
         assert_eq!(r.tokens(2),22,"only the consumed item remains paid after reconnect");assert!(r.festive.events.is_empty());
     }
     #[test] fn global_effect_budget_and_expiry() {
         let mut r=room();r.action(1,Action::FestiveBuy{kind:0}).unwrap();
         for id in 0..24 { r.festive.events.push(FestiveEvent{id,actor:99,kind:0,at:[0.;3],start:0,until:1}); }
-        assert_eq!(r.action(1,Action::FestiveUse{kind:0}).unwrap_err(),"festive_busy");assert_eq!(r.festive.bags[&1][0],1);
-        r.step();assert!(r.festive.events.is_empty());r.action(1,Action::FestiveUse{kind:0}).unwrap();
+        assert_eq!(r.action(1,Action::FestiveUse{kind:0,mode:None}).unwrap_err(),"festive_busy");assert_eq!(r.festive.bags[&1].counts[0],1);
+        r.step();assert!(r.festive.events.is_empty());r.action(1,Action::FestiveUse{kind:0,mode:None}).unwrap();
     }
 
+    fn act(r: &mut Room, kind: usize, mode: &str) -> Result<()> {
+        let msg = json!({"action":"festive_use","kind":kind,"mode":mode});
+        r.action(1, serde_json::from_value(msg).unwrap())
+    }
+    fn move_to_fire(r: &mut Room, i: usize) {
+        let at = r.map.point(r.map.fires[i]);
+        r.physics.bodies[r.players[&1].body].set_translation(at + Vector::X, true);
+    }
+    #[test]
+    fn unlit_items_can_be_switched_and_stowed_without_spending() {
+        let mut r = room();
+        r.action(1, Action::FestiveBuy { kind: 0 }).unwrap();
+        r.action(1, Action::FestiveBuy { kind: 1 }).unwrap();
+        assert!(act(&mut r, 0, "use").is_err()); // new controls require an equipped item
+        act(&mut r, 0, "equip").unwrap();
+        assert_eq!(r.action(1, Action::PropGrab {prop:0, point:None}).unwrap_err(), "already_holding");
+        assert!(act(&mut r, 1, "stow").is_err()); // stale command cannot stow a different selection
+        act(&mut r, 1, "equip").unwrap();
+        act(&mut r, 1, "stow").unwrap();
+        assert_eq!(r.festive_snapshot()["bags"][0], json!({
+            "actor":1,"counts":[1,1,0,0],"held":-1,"cooked":0,"toasted":false,"roast_start":null
+        }));
+        act(&mut r, 1, "equip").unwrap();
+        act(&mut r, 1, "use").unwrap();
+        assert!(act(&mut r, 1, "stow").is_err());
+        assert!(act(&mut r, 0, "equip").is_err()); // lit sparkler stays in hand for its lifetime
+        assert_eq!(r.festive.events.len(),1);
+        r.tick += crate::ticks(12.); r.festive_step();
+        act(&mut r, 0, "equip").unwrap(); act(&mut r, 0, "use").unwrap();
+        assert!(act(&mut r, 0, "stow").is_err());
+        assert_eq!(r.festive.bags[&1].counts, [0;4]);
+    }
+
+    #[test]
+    fn roasting_requires_ownership_and_continuous_proximity_to_a_real_fire() {
+        let mut r = room();
+        assert!(act(&mut r, 3, "equip").is_err());
+        r.action(1, Action::FestiveBuy{kind:3}).unwrap();
+        assert_eq!(r.tokens(1),2);
+        assert!(act(&mut r, 3, "use").is_err());
+        act(&mut r, 3, "equip").unwrap();
+        assert_eq!(act(&mut r, 3, "use").unwrap_err(),"out_of_reach");
+        assert_eq!(r.festive_snapshot()["fires"].as_array().unwrap().len(),3);
+        for i in 0..r.map.fires.len() {
+            move_to_fire(&mut r,i);
+            act(&mut r, 3, "use").unwrap();
+            let start=r.tick;
+            r.tick += crate::ticks(ROAST_SECONDS)-1;
+            act(&mut r, 3, "use").unwrap();
+            assert_eq!(r.festive_snapshot()["bags"][0]["roast_start"],start);
+            assert_eq!(r.festive_snapshot()["bags"][0]["toasted"],false);
+            // Leaving even on the completion tick cannot cook remotely.
+            r.physics.bodies[r.players[&1].body].set_translation(Vector::ZERO, true);
+            r.tick += 1; r.festive_step();
+            assert_eq!(r.festive.bags[&1].roast_start,None);
+            assert_eq!(r.festive.bags[&1].cooked,0);
+            assert_eq!(r.festive.bags[&1].counts[3],1);
+        }
+        move_to_fire(&mut r,0); act(&mut r,3,"use").unwrap();
+        act(&mut r,3,"stow").unwrap();
+        r.tick += crate::ticks(ROAST_SECONDS); r.festive_step();
+        assert_eq!(r.festive.bags[&1].cooked,0);
+        assert_eq!(r.festive.bags[&1].held,None);
+    }
+
+    #[test]
+    fn a_finished_marshmallow_keeps_its_colour_in_the_bag_and_is_eaten_once() {
+        let mut r=room();
+        for _ in 0..2 { r.action(1,Action::FestiveBuy{kind:3}).unwrap(); }
+        act(&mut r,3,"equip").unwrap(); move_to_fire(&mut r,0); act(&mut r,3,"use").unwrap();
+        r.tick += crate::ticks(ROAST_SECONDS); r.festive_step();
+        assert_eq!(r.festive_snapshot()["bags"][0]["toasted"],true);
+        assert_eq!(r.festive.bags[&1].cooked,1); assert_eq!(r.festive.bags[&1].counts[3],2);
+        act(&mut r,3,"stow").unwrap();
+        r.physics.bodies[r.players[&1].body].set_translation(Vector::ZERO, true);
+        act(&mut r,3,"equip_cooked").unwrap(); assert!(r.festive.bags[&1].toasted);
+        act(&mut r,3,"use").unwrap(); assert!(act(&mut r,3,"use").is_err());
+        assert_eq!(r.festive.bags[&1].cooked,0); assert_eq!(r.festive.bags[&1].counts[3],1);
+        act(&mut r,3,"equip").unwrap();
+        assert!(!r.festive.bags[&1].toasted);
+        assert_eq!(act(&mut r,3,"use").unwrap_err(),"out_of_reach");
+    }
+    #[test]
+    fn leaving_refunds_only_unused_units_even_if_cooked_item_is_stowed() {
+        let mut r=room();
+        for _ in 0..2 { r.action(1,Action::FestiveBuy{kind:3}).unwrap(); }
+        act(&mut r,3,"equip").unwrap(); move_to_fire(&mut r,1); act(&mut r,3,"use").unwrap();
+        r.tick+=crate::ticks(ROAST_SECONDS); r.festive_step(); act(&mut r,3,"stow").unwrap();
+        r.leave(1).unwrap(); r.join(2,"Buyer".into()).unwrap();
+        assert_eq!(r.tokens(2),2);
+        assert!(r.festive.bags.is_empty());
+    }
+
+    #[test]
+    fn two_marshmallows_can_be_roasted_from_the_log_seats_before_either_is_eaten() {
+        let mut r = room();
+        let fire = r.map.point(r.map.fires[2]);
+        let logs: Vec<_> = r.map.seats.iter().filter(|s| r.map.point(s.position).distance(fire) < 3.).map(|s| s.index).collect();
+        assert_eq!(logs.len(), 3);
+        for _ in 0..2 { r.action(1, Action::FestiveBuy {kind:3}).unwrap(); }
+        assert!(act(&mut r,3,"equip_cooked").is_err());
+        // These are the real seated capsule positions, including the 1.4m body offset.
+        for (i, seat) in logs.into_iter().enumerate() {
+            let target = r.map.point(r.map.seats[seat].position);
+            let body = r.players[&1].body;
+            r.physics.bodies[body].set_translation(target, true);
+            r.action(1, Action::Sit {seat}).unwrap();
+            act(&mut r,3,"equip").unwrap();
+            if i < 2 {
+                assert!(!r.festive.bags[&1].toasted);
+                act(&mut r,3,"use").unwrap();
+                for _ in 0..crate::ticks(ROAST_SECONDS) { r.step(); }
+                assert_eq!(r.festive.bags[&1].cooked, (i + 1) as u8);
+                act(&mut r,3,"stow").unwrap();
+            } else {
+                // Only cooked ones remain: the ordinary shortcut serves one.
+                assert!(r.festive.bags[&1].toasted);
+                act(&mut r,3,"use").unwrap();
+                act(&mut r,3,"equip_cooked").unwrap();
+                act(&mut r,3,"use").unwrap();
+                assert_eq!(r.festive.bags[&1].counts[3],0);
+                assert_eq!(r.festive.bags[&1].cooked,0);
+            }
+            r.action(1,Action::Stand).unwrap();
+        }
+    }
 }

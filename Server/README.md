@@ -6,6 +6,14 @@ inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
+## Festive inventory and cooking in 2.21.1
+
+Run the new Rust world with its matching `data/cabaret.json`. A previous map without the three authored fire locations cannot provide cooking.
+
+The adapter used by the 2.20 shop forwards `festive_buy` and `festive_use`. A purchase takes a `kind`. Marshmallow skewers are kind 3 and cost one coin. The use action accepts the optional `mode` values `equip`, `equip_cooked`, `stow` and `use`. Without a mode the earlier shortcuts for kinds 0–2 still work with an empty hand. Equipping a skewer selects a raw one first. The snapshot supplies the world positions of the fires, each actor's counts, the cooked count, selected kind, selected cooked state and starting tick of a roast in progress.
+
+A bag holds six items in total, including the selected unit. The world checks fire proximity each physics tick during the three-second roast. Stowing, walking away, or losing the ability to cook cancels the attempt and leaves the skewer raw. A cooked unit can be stored and eaten later. The existing purse rules refund unused purchases on departure. Cooking or activating an item makes it ineligible for refund.
+
 ## 2.19.0
 
 PhysX 4.1.2 (vendored physx-sys 0.8.2, `Server/vendor`) replaces Rapier as the world's engine; Rapier stays

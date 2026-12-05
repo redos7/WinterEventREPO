@@ -47,6 +47,7 @@ namespace StarlightCabaret {
   internal float Trim=1;
   /// The processing's meters (the probe reads them).
   internal Chain Processing=>chain;
+  internal DjBeat Beat=>voiceReference.Meter;
   internal void Bind(int actor,AudioSource source){avatar=source;gain=source.volume;voiceReference=source.gameObject.AddComponent<NativeVoiceReference>();source.SetCustomCurve(AudioSourceCurveType.CustomRolloff,RoomLaw);}
   AudioSource Create(string label,Vector3 local,bool estate,float near=4,float far=24){var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.position=CabaretPlugin.Origin+local;var a=go.AddComponent<AudioSource>();a.outputAudioMixerGroup=avatar.outputAudioMixerGroup;a.spatialBlend=1;a.dopplerLevel=0;a.priority=255;a.playOnAwake=false;a.volume=0;
    // Out of doors the distance law is this class's own (Estate); in the hall the cabinets fall off gently with distance.
@@ -101,6 +102,15 @@ namespace StarlightCabaret {
    idle=active?0:idle+Time.unscaledDeltaTime;
    // The DJ's music is processed as music; the host and a room on the air as speech (the probe can ask for either).
    music=ProfileOverride!=0?ProfileOverride==2:(string)StageRoles.Player(actor)?["role"]?["kind"]=="dj";
+   // Tap the avatar's playback at the listener, after network buffering.
+   // On older servers the desk position and DJ role are the available cues.
+   bool playing=music&&stage&&active;
+   if(playing&&DjDeck.ServerShowsTrack){
+    var track=NativeCabaretClient.World["stage_roles"]["dj_track"] as JObject;
+    playing=(int?)track?["actor"]==actor&&((int?)track?["decks"]??0)!=0;
+   }
+   if(!playing)voiceReference.Meter=null;
+   else if(voiceReference.Meter==null)voiceReference.Meter=new DjBeat(AudioSettings.outputSampleRate);
    if(output==null){if(!active||speaker.RemoteVoice==null)return;Open(speaker);}
    else if(idle>6){Close();return;}
    output.Service();Keep();

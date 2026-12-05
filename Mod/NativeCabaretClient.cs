@@ -339,9 +339,17 @@ namespace StarlightCabaret
         internal static JObject Quest=>Active?Instance.state?["quest"] as JObject:null;
         internal static void QuestAction(JObject value){if(Active&&QuestDefs!=null)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
+        // The room can run longer than the signed millisecond timestamp; retain the server's tick width.
+        internal static ulong FestiveTick=>Active?Instance.serverTick+(ulong)(Mathf.Clamp(Time.unscaledTime-Instance.received,0,.25f)*TickHz):0;
         internal static JObject Festive=>Active?Instance.state?["festive"] as JObject:null;
         internal static JArray FestivePlayers=>Active?Instance.state?["players"] as JArray:null;
-        internal static void FestiveAction(string action,int kind){if(Active&&Implements("festive"))Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"kind",kind}}}});}
+        internal static void FestiveAction(string action,int kind,string mode=null)
+        {
+            if(!Active||!Implements("festive"))return;
+            var value=new JObject{{"action",action},{"kind",kind}};
+            if(mode!=null)value["mode"]=mode;
+            Instance.Send(new JObject{{"op","action"},{"value",value}});
+        }
         internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
         // What this server says it does (a 2.16 client on an older server must not slide on ice the server does not have).
         // The avatar's colours (2.18): the others draw this player in the colours chosen in the game (MetaManager's, one a
@@ -740,10 +748,17 @@ namespace StarlightCabaret
             return view;
         }
         static int reported;bool placed;
+        internal DjBeat MusicBeat;
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
         Transform rightArm;Quaternion armRest,armHold;float holding;bool holds;GameObject claw;
         internal bool ArmsAtRest{get;private set;}
         internal void Hold(bool something){holds=something;}
+        int festiveGripFrame=-10;
+        internal Vector3 FestiveGrip()
+        {
+            festiveGripFrame=Time.frameCount;
+            return claw?claw.transform.position:transform.TransformPoint(.27f,.45f,.27f);
+        }
         internal void Costume(int selected){selected=ChristmasWardrobe.GuestPreset(selected);if(selected==preset&&(selected==0||outfit.Length>0||Time.unscaledTime<outfitRetry))return;outfitRetry=Time.unscaledTime+1;foreach(var part in outfit)if(part){part.SetActive(false);Object.Destroy(part);}outfit=Array.Empty<GameObject>();preset=selected;if(selected>0)outfit=CabaretPlugin.Active?.Wardrobe?.AttachGuest(selected,rig)??Array.Empty<GameObject>();}
         bool wasFallen,wasAir,wasSliding,animSprinting,animTumbling,fallen,serverTurn,predicted,turnsSent;float roll,turnedAt=-1,fallenAt,followLerp,stillUntil;Vector3 rollAxis=Vector3.right,whirl,middle,middleShown;
         Quaternion turned=Quaternion.identity,turn=Quaternion.identity,body=Quaternion.identity;
@@ -825,7 +840,7 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             if(claw&&claw.activeSelf!=holds)claw.SetActive(holds);
-            if(rightArm){holding=Mathf.MoveTowards(holding,holds?1:0,Time.unscaledDeltaTime*4f);rightArm.localRotation=Quaternion.Slerp(armRest,armHold,Mathf.SmoothStep(0,1,holding));}
+            if(rightArm){holding=Mathf.MoveTowards(holding,holds||Time.frameCount-festiveGripFrame<=1?1:0,Time.unscaledDeltaTime*4f);rightArm.localRotation=Quaternion.Slerp(armRest,armHold,Mathf.SmoothStep(0,1,holding));}
             expression?.Apply();if(talkHead)NativeVoicePresentation.Animate(talkHead,talkAngle,Time.unscaledTime<talkUntil?talkLevel:0);
             float dt=Time.unscaledDeltaTime;
             if(fallen)
