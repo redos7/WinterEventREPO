@@ -1,0 +1,5 @@
+{
+  "ok": true,
+  "detail": "Motion comparison captured; stock=False yaw_checks=1038 bob_steering_mismatches=0",
+  "graphics": "Direct3D11"
+}

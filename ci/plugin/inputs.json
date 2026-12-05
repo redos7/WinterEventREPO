@@ -167,13 +167,13 @@
   "Mod/PostRules.cs": "386f0fe32346c337685e259e3f84157d6fb7c0bde8deaafacf0ec99b844233a7",
   "Mod/PropThrow.cs": "7b4974fbfdfe39f545949dbda206b6df75e087df1f2c00e6661af14bddad1c46",
   "Mod/Quest/wing.json": "00f08f433a7ca5a380f1539a50379cd35063926c665c827ee82c76df6231ec74",
-  "Mod/QuestConsole.cs": "48d3178ea75ed202805a4bf115f8b2db9aebf16c2ffbfa043054eee84ae11ab3",
+  "Mod/QuestConsole.cs": "dce30d63f969b4a2353b5ccdbeabd22893493b6c3b7a9d1f135975992174126b",
   "Mod/QuestFloor.cs": "75e3dae88d11eef9026ee5845f1c7b290fefc45caeace98ef862b66c8943fec7",
   "Mod/QuestPhoto.cs": "7b90ced08dc3858e49029b4008770fbacbb9cc804cfc688a207b4e9e53f2c947",
   "Mod/QuestRooms.cs": "c56ef79b59f472e9fcf10e2146ad8c7830264264808861468a812b699e3995f7",
   "Mod/QuestWing.cs": "98d89e11f0c951623fa853792f130a8a06c40ec9efb8a18b4ac446f838d69847",
   "Mod/ScenicTrack.cs": "ae234b0eaceed75b5ca861f88f8e5378f2b7e71b20401eed6c5b09ac54c76bf5",
-  "Mod/ScreenConsole.cs": "b5e1fb86c25cc4d8591eaeb6db73f547bdd1daa9a6497d9945dc392b22a4d0f4",
+  "Mod/ScreenConsole.cs": "29bec45cab8f9794c1183d9cacb770a12c74cbaa3512e07a6465c78017f7e683",
   "Mod/ScreenStream.cs": "93481dafe6a8fdafa02c40dff532e42e0d1a70d59dff7a5026ade864aa4ed859",
   "Mod/ScreenVideo.cs": "71884c46d0abcbc727160244ddd479dcf715b11cfba8edbd030a36df50004350",
   "Mod/Signboards.cs": "b9aae5ca5dd5c8eb15b2fc9a4086af82400486a0460a6150c8fc3c29856ac0b8",
@@ -239,5 +239,5 @@
   "Players/Christmas/Sylvie.glb": "03001d498d4796c4f24ef5464c533be0ede3bdbb482a280d2106c560ead7c502",
   "Players/Christmas/VinylDJ.glb": "3a824347638a7644987086faee334d8a6bae16b0e96cdb0fc62cfc5702d5eda5",
   "Players/Christmas/Yelena.glb": "f0ba57c6125a1bec7f09d32b4a173389b84236dc50dbd588efdd245c31425101",
-  "ci/plugin/StarlightCabaret.dll": "d50359f5af573f5a93ff8ba5054a85dc51c3217246fe5096018f3c50ee652dbc"
+  "ci/plugin/StarlightCabaret.dll": "c65cde94f4b635d22425ac2875ae9d60afdd9a14476e665a7313f7363af3a162"
 }

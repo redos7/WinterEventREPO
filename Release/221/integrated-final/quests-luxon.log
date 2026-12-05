@@ -1,0 +1,123 @@
+[2026-12-05 13:14:20.143] [ServerManager] [info] Using settings database!
+[2026-12-05 13:14:20.144] [ServerManager] [info] Config looks alright, setting up accordingly
+[2026-12-05 13:14:20.144] [ServerManager] [info] Initializing HTTP Server on port 5089
+[2026-12-05 13:14:20.144] [HTTPServer] [info] Listening on http://127.0.0.1:5089
+[2026-12-05 13:14:20.144] [ServerManager] [info] Setting up GameServer on port 28002
+[2026-12-05 13:14:20.144] [ServerManager] [info] Starting GameServer on port 28002
+[2026-12-05 13:14:20.144] [ServerManager] [info] Setting up MasterServer on port 28001
+[2026-12-05 13:14:20.144] [ServerManager] [info] Starting MasterServer on port 28001
+[2026-12-05 13:14:20.144] [ServerManager] [info] Setting up NameServer on port 28000
+[2026-12-05 13:14:20.144] [ServerManager] [info] Starting NameServer on port 28000
+[2026-12-05 13:14:58.417] [Peer 1@127.0.0.1:62829] [info] Peer 1 constructed with MasterServer handler
+[2026-12-05 13:14:58.418] [Peer 1@127.0.0.1:62829] [info] Connection init complete
+[2026-12-05 13:14:58.469] [Peer 1@127.0.0.1:62829] [info] Established encryption
+[2026-12-05 13:14:58.469] [ServerManager] [warning] Tick time budget exhausted! 1 servers deferred to next tick.
+[2026-12-05 13:14:58.510] [Peer 1@127.0.0.1:62829] [info] Client is using app 99515094-45b7-4c98-ab70-a448c548c83d (version v0.5.4.net3.native1)
+[2026-12-05 13:14:58.510] [Peer 1@127.0.0.1:62829] [info] Client has authenticated as: anon-0778BBC0DC4BEFB0F971DF68738D0F1C
+[2026-12-05 13:14:58.541] [Peer 1@127.0.0.1:62829] [info] Finding game: RED Native Test
+[2026-12-05 13:14:58.541] [Peer 1@127.0.0.1:62829] [info] Joining existing game: RED Native Test
+[2026-12-05 13:14:58.554] [Peer 1@127.0.0.1:62829] [info] Client is now disconnected
+[2026-12-05 13:14:58.554] [Peer 1@127.0.0.1:62829] [info] Client disconnected!
+[2026-12-05 13:14:58.581] [Peer 1@127.0.0.1:51320] [info] Peer 1 constructed with GameServer handler
+[2026-12-05 13:14:58.582] [Peer 1@127.0.0.1:51320] [info] Connection init complete
+[2026-12-05 13:14:58.594] [Peer 1@127.0.0.1:51320] [info] Established encryption
+[2026-12-05 13:14:58.601] [Peer 1@127.0.0.1:51320] [info] Client has authenticated as: anon-0778BBC0DC4BEFB0F971DF68738D0F1C
+[2026-12-05 13:14:58.623] [Peer 1@127.0.0.1:51320] [info] Successfully joined game: RED Native Test
+[2026-12-05 13:14:58.623] [Peer 1@127.0.0.1:51320] [info] Client successfully flooded with 0 events
+NATIVE 13:14:58 join actor=1 in
+[2026-12-05 13:14:59.631] [Peer 1@127.0.0.1:56175] [info] Peer 1 constructed with NameServer handler
+[2026-12-05 13:14:59.631] [Peer 1@127.0.0.1:56175] [info] Connection init complete
+[2026-12-05 13:14:59.646] [Peer 1@127.0.0.1:56175] [info] Established encryption
+[2026-12-05 13:14:59.646] [ServerManager] [warning] Tick time budget exhausted! 1 servers deferred to next tick.
+[2026-12-05 13:14:59.653] [Peer 1@127.0.0.1:56175] [info] Client is using app 99515094-45b7-4c98-ab70-a448c548c83d (version v0.5.4.net3.native1)
+[2026-12-05 13:14:59.653] [Peer 1@127.0.0.1:56175] [info] Client has authenticated as: anon-D43643D71583B8ACCC1F62E9B30EE1A4
+[2026-12-05 13:14:59.665] [Peer 1@127.0.0.1:56175] [info] Client is now disconnected
+[2026-12-05 13:14:59.665] [Peer 1@127.0.0.1:56175] [info] Client disconnected!
+[2026-12-05 13:14:59.686] [Peer 2@127.0.0.1:56544] [info] Peer 2 constructed with MasterServer handler
+[2026-12-05 13:14:59.686] [Peer 2@127.0.0.1:56544] [info] Connection init complete
+[2026-12-05 13:14:59.704] [Peer 2@127.0.0.1:56544] [info] Established encryption
+[2026-12-05 13:14:59.725] [Peer 2@127.0.0.1:56544] [info] Client has authenticated as: anon-D43643D71583B8ACCC1F62E9B30EE1A4
+[2026-12-05 13:14:59.741] [Peer 2@127.0.0.1:56544] [info] Joined lobby: custom
+[2026-12-05 13:14:59.830] [Peer 2@127.0.0.1:56544] [info] Finding game: RED Native Test
+[2026-12-05 13:14:59.830] [Peer 2@127.0.0.1:56544] [info] Joining existing game: RED Native Test
+[2026-12-05 13:14:59.836] [Peer 2@127.0.0.1:56544] [info] Client is now disconnected
+[2026-12-05 13:14:59.836] [Peer 2@127.0.0.1:56544] [info] Client disconnected!
+[2026-12-05 13:14:59.847] [Peer 2@127.0.0.1:49444] [info] Peer 2 constructed with GameServer handler
+[2026-12-05 13:14:59.847] [Peer 2@127.0.0.1:49444] [info] Connection init complete
+[2026-12-05 13:14:59.857] [Peer 2@127.0.0.1:49444] [info] Established encryption
+[2026-12-05 13:14:59.858] [ServerManager] [warning] Tick time budget exhausted! 1 servers deferred to next tick.
+[2026-12-05 13:14:59.864] [Peer 2@127.0.0.1:49444] [info] Client has authenticated as: anon-D43643D71583B8ACCC1F62E9B30EE1A4
+[2026-12-05 13:14:59.870] [Peer 2@127.0.0.1:49444] [info] Successfully joined game: RED Native Test
+[2026-12-05 13:14:59.871] [Peer 2@127.0.0.1:49444] [info] Client successfully flooded with 0 events
+NATIVE 13:14:59 join actor=2 in
+[2026-12-05 13:15:00.269] [Peer 3@127.0.0.1:56538] [info] Peer 3 constructed with MasterServer handler
+[2026-12-05 13:15:00.270] [Peer 3@127.0.0.1:56538] [info] Connection init complete
+[2026-12-05 13:15:00.468] [Peer 3@127.0.0.1:56538] [info] Established encryption
+[2026-12-05 13:15:00.468] [ServerManager] [warning] Tick time budget exhausted! 1 servers deferred to next tick.
+[2026-12-05 13:15:00.587] [Peer 3@127.0.0.1:56538] [info] Client is using app dfc40a01-c3a4-4395-9707-b71118816d2b (version v0.5.4.net3.native1)
+[2026-12-05 13:15:00.588] [Peer 3@127.0.0.1:56538] [info] Client has authenticated as: anon-812AC801A7AA4F007682C8587CF720C3
+[2026-12-05 13:15:00.600] [Peer 3@127.0.0.1:56538] [info] Finding game: RED Native Test_voice_
+[2026-12-05 13:15:00.600] [Peer 3@127.0.0.1:56538] [info] Joining newly created game: RED Native Test_voice_
+[2026-12-05 13:15:00.611] [Peer 3@127.0.0.1:56538] [info] Client is now disconnected
+[2026-12-05 13:15:00.611] [Peer 3@127.0.0.1:56538] [info] Client disconnected!
+[2026-12-05 13:15:00.637] [Peer 3@127.0.0.1:56603] [info] Peer 3 constructed with GameServer handler
+[2026-12-05 13:15:00.637] [Peer 3@127.0.0.1:56603] [info] Connection init complete
+[2026-12-05 13:15:00.651] [Peer 3@127.0.0.1:56603] [info] Established encryption
+[2026-12-05 13:15:00.789] [Peer 3@127.0.0.1:56603] [info] Client has authenticated as: anon-812AC801A7AA4F007682C8587CF720C3
+[2026-12-05 13:15:00.895] [Peer 3@127.0.0.1:56603] [info] Successfully joined game: RED Native Test_voice_
+[2026-12-05 13:15:00.895] [Peer 3@127.0.0.1:56603] [info] Client successfully flooded with 0 events
+NATIVE voice actor=2 speaks=1 hears=1 
+[2026-12-05 13:15:10.991] [Peer 4@127.0.0.1:52861] [info] Peer 4 constructed with MasterServer handler
+[2026-12-05 13:15:10.991] [Peer 4@127.0.0.1:52861] [info] Connection init complete
+[2026-12-05 13:15:11.143] [Peer 4@127.0.0.1:52861] [info] Established encryption
+[2026-12-05 13:15:11.260] [Peer 4@127.0.0.1:52861] [info] Client is using app 99515094-45b7-4c98-ab70-a448c548c83d (version v0.5.4.net3.native1)
+[2026-12-05 13:15:11.260] [Peer 4@127.0.0.1:52861] [info] Client has authenticated as: anon-F1A5809A03AA9E233A454B962787F743
+[2026-12-05 13:15:11.376] [Peer 4@127.0.0.1:52861] [info] Finding game: RED Native Test
+[2026-12-05 13:15:11.376] [Peer 4@127.0.0.1:52861] [info] Joining existing game: RED Native Test
+[2026-12-05 13:15:11.411] [Peer 4@127.0.0.1:52861] [info] Client is now disconnected
+[2026-12-05 13:15:11.411] [Peer 4@127.0.0.1:52861] [info] Client disconnected!
+[2026-12-05 13:15:11.512] [Peer 4@127.0.0.1:64022] [info] Peer 4 constructed with GameServer handler
+[2026-12-05 13:15:11.512] [Peer 4@127.0.0.1:64022] [info] Connection init complete
+[2026-12-05 13:15:11.592] [Peer 4@127.0.0.1:64022] [info] Established encryption
+[2026-12-05 13:15:11.592] [ServerManager] [warning] Tick time budget exhausted! 2 servers deferred to next tick.
+[2026-12-05 13:15:11.652] [Peer 4@127.0.0.1:64022] [info] Client has authenticated as: anon-F1A5809A03AA9E233A454B962787F743
+[2026-12-05 13:15:11.681] [Peer 4@127.0.0.1:64022] [info] Successfully joined game: RED Native Test
+[2026-12-05 13:15:11.682] [Peer 4@127.0.0.1:64022] [info] Client successfully flooded with 0 events
+NATIVE 13:15:11 join actor=3 in
+NATIVE net players=3 kbit/s whole=83.9248 patch=0.510231 compact_motion=10.0894 own=71.6299
+NATIVE voice actor=2 speaks=3 hears=3 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE net players=3 kbit/s whole=314.774 patch=7.00012 compact_motion=32.4355 own=214.786
+NATIVE voice actor=2 speaks=12 hears=12 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE voice actor=2 speaks=14 hears=14 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE voice actor=2 speaks=15 hears=15 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE voice actor=2 speaks=16 hears=16 
+NATIVE net players=3 kbit/s whole=328.755 patch=13.0831 compact_motion=32.4196 own=220.667
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE voice actor=2 speaks=17 hears=17 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE voice actor=2 speaks=18 hears=18 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE voice actor=2 speaks=19 hears=19 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE voice actor=2 speaks=20 hears=20 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE voice actor=2 speaks=21 hears=21 
+NATIVE voice actor=2 speaks=1 hears=1 
+NATIVE net players=3 kbit/s whole=351.543 patch=19.4516 compact_motion=32.3804 own=219.675
+[2026-12-05 13:18:25.186] [Peer 4@127.0.0.1:64022] [info] Client is now disconnected
+[2026-12-05 13:18:25.187] [Peer 4@127.0.0.1:64022] [info] Removing peer from game...
+[2026-12-05 13:18:25.187] [Peer 4@127.0.0.1:64022] [info] Client disconnected!
+NATIVE 13:18:25 leave actor=3 after 193 s, last input 193497 ms before
+[2026-12-05 13:18:25.315] [Peer 2@127.0.0.1:49444] [info] Client is now disconnected
+[2026-12-05 13:18:25.315] [Peer 2@127.0.0.1:49444] [info] Removing peer from game...
+[2026-12-05 13:18:25.315] [Peer 2@127.0.0.1:49444] [info] Client disconnected!
+NATIVE 13:18:25 leave actor=2 after 205 s, last input 21 ms before
+[2026-12-05 13:18:25.319] [Peer 3@127.0.0.1:56603] [info] Client is now disconnecting
+[2026-12-05 13:18:25.319] [Peer 3@127.0.0.1:56603] [info] Client is now disconnected
+[2026-12-05 13:18:25.319] [Peer 3@127.0.0.1:56603] [info] Removing peer from game...
+[2026-12-05 13:18:25.320] [ServerManager] [info] Game 'dfc40a01-c3a4-4395-9707-b71118816d2b' in app 'RED Native Test_voice_' is being deleted
+[2026-12-05 13:18:25.321] [Peer 3@127.0.0.1:56603] [info] Client disconnected!
