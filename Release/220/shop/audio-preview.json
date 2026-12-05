@@ -1,0 +1,128 @@
+{
+  "events": [
+    {
+      "event": "preview",
+      "action": "png",
+      "folder": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c",
+      "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "files": [
+        {
+          "source": "/Users/server/repomods-220-shop/Audio/shop-popper.wav",
+          "ok": true,
+          "error": null,
+          "page": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c/shop-popper.wav.html",
+          "details": {
+            "name": "shop-popper.wav",
+            "kind": "audio",
+            "ext": "wav",
+            "bytes": 128418,
+            "audio": {
+              "duration": 1.4550625,
+              "channels": 1,
+              "peakDbfs": -1.7,
+              "overs": 0,
+              "clips": 0,
+              "clippedSeconds": 0,
+              "clipTimes": [],
+              "leadingSilence": 0.031,
+              "trailingSilence": 0.794,
+              "statsRate": 44100,
+              "loopJump": 0,
+              "container": "wav",
+              "containerMismatch": false,
+              "integratedLufs": -27.3,
+              "ungatedLufs": -32.9,
+              "silenceThresholdDbfs": -60
+            }
+          },
+          "images": [
+            {
+              "view": "waveform",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c/shop-popper.wav.waveform.png",
+              "width": 1200,
+              "height": 240,
+              "bytes": 21788
+            },
+            {
+              "view": "loop",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c/shop-popper.wav.loop.png",
+              "width": 1200,
+              "height": 300,
+              "bytes": 21579
+            },
+            {
+              "view": "loudness",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c/shop-popper.wav.loudness.png",
+              "width": 1200,
+              "height": 240,
+              "bytes": 24937
+            }
+          ],
+          "timing": {
+            "pageReady": 111,
+            "embedded": 0,
+            "done": 19
+          }
+        },
+        {
+          "source": "/Users/server/repomods-220-shop/Audio/shop-sparkler.wav",
+          "ok": true,
+          "error": null,
+          "page": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c/shop-sparkler.wav.html",
+          "details": {
+            "name": "shop-sparkler.wav",
+            "kind": "audio",
+            "ext": "wav",
+            "bytes": 357198,
+            "audio": {
+              "duration": 4.0489375,
+              "channels": 1,
+              "peakDbfs": -6.8,
+              "overs": 0,
+              "clips": 0,
+              "clippedSeconds": 0,
+              "clipTimes": [],
+              "leadingSilence": 0.006,
+              "trailingSilence": 0.017,
+              "statsRate": 44100,
+              "loopJump": 0,
+              "container": "wav",
+              "containerMismatch": false,
+              "integratedLufs": -26.3,
+              "ungatedLufs": -26.3,
+              "silenceThresholdDbfs": -60
+            }
+          },
+          "images": [
+            {
+              "view": "waveform",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c/shop-sparkler.wav.waveform.png",
+              "width": 1200,
+              "height": 240,
+              "bytes": 41711
+            },
+            {
+              "view": "loop",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c/shop-sparkler.wav.loop.png",
+              "width": 1200,
+              "height": 300,
+              "bytes": 29388
+            },
+            {
+              "view": "loudness",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095927-4464df6c/shop-sparkler.wav.loudness.png",
+              "width": 1200,
+              "height": 240,
+              "bytes": 25316
+            }
+          ],
+          "timing": {
+            "pageReady": 115,
+            "embedded": 0,
+            "done": 27
+          }
+        }
+      ]
+    }
+  ]
+}

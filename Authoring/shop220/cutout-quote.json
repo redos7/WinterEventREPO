@@ -1,0 +1,23 @@
+{
+  "events": [
+    {
+      "event": "quoted",
+      "pointsCost": 1,
+      "worstCase": 2,
+      "flatPricing": false,
+      "provider": "Scenario",
+      "modelId": "851-labs-bg-removal",
+      "modelName": "851 Labs Background Removal",
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false
+    },
+    {
+      "event": "ticket",
+      "quoteId": "8f23d021",
+      "expires": "2026-12-05T08:11:00.6709950Z"
+    }
+  ]
+}

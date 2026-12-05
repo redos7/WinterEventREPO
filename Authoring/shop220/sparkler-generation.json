@@ -1,0 +1,91 @@
+{
+  "events": [
+    {
+      "event": "quoted",
+      "pointsCost": 6,
+      "worstCase": 8,
+      "flatPricing": false,
+      "provider": "Scenario",
+      "modelId": "elevenlabs-sound-effects-v3",
+      "modelName": "ElevenLabs Sound Effects V3",
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false
+    },
+    {
+      "event": "submitted",
+      "jobIds": [
+        "01a24533-fe7b-7981-9753-67442ee89440"
+      ],
+      "modelId": "elevenlabs-sound-effects-v3",
+      "modelName": "ElevenLabs Sound Effects V3",
+      "jobs": 1,
+      "pointsPreAuthorized": 6,
+      "waitSeconds": 300,
+      "outputTypes": [
+        null
+      ],
+      "approval": "limits",
+      "limitsGrantedVia": "agent"
+    },
+    {
+      "event": "status",
+      "jobId": "01a24533-fe7b-7981-9753-67442ee89440",
+      "state": "Waiting"
+    },
+    {
+      "event": "status",
+      "jobId": "01a24533-fe7b-7981-9753-67442ee89440",
+      "state": "Done"
+    },
+    {
+      "event": "done",
+      "jobId": "01a24533-fe7b-7981-9753-67442ee89440",
+      "assetId": "01a24534-1fdb-77fd-afb3-422c5d26e481",
+      "bytes": 357164,
+      "path": "Authoring/shop220/sparkler.wav",
+      "pointsCost": 3,
+      "format": "wav",
+      "sidecar": "Authoring/shop220/sparkler.wav.unityai.json"
+    },
+    {
+      "event": "summary",
+      "modelId": "elevenlabs-sound-effects-v3",
+      "modelName": "ElevenLabs Sound Effects V3",
+      "jobs": 1,
+      "failed": 0,
+      "charged": 3,
+      "chargeKnown": true,
+      "chargedJobs": 1,
+      "billingFailedJobs": 0,
+      "blockedJobs": 0,
+      "releasedJobs": 0,
+      "quoted": 6,
+      "worstCase": 8,
+      "pointsPreAuthorized": 6,
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "pointsAvailable": 632,
+      "pointsAllocated": 1000,
+      "balanceUnavailable": null,
+      "balanceTraceId": "5f8f3215ee28c61cff6c1e79cdda4ea8",
+      "limitsLeftToday": 960,
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false,
+      "balanceMayLag": false,
+      "preview": {
+        "args": [
+          "unity",
+          "ai",
+          "preview",
+          "/Users/server/repomods-220-shop/Authoring/shop220"
+        ],
+        "command": "unity ai preview /Users/server/repomods-220-shop/Authoring/shop220",
+        "fallback": "file:///Users/server/Library/Application%20Support/UnityHub/external-modules/ai/skills/unity-ai/preview/index.html?file=/Users/server/repomods-220-shop/Authoring/shop220/sparkler.wav&modelId=elevenlabs-sound-effects-v3&modelName=ElevenLabs%20Sound%20Effects%20V3&modality=Sound&pointsCost=3&prompt=Soft%20handheld%20festive%20sparkler%20fizz:%20delicate%20tiny%20crackling%20sparks%20and%20gentle%20airy%20sizzling%2C%20steady%20seamless%20texture.%20Dry%20close%20recording%2C%20no%20music%2C%20no%20voices%2C%20no%20loud%20explosion%2C%20restrained%20intimate%20celebration%20foley.&createdAt=2026-12-05T07:56:16.5518340%2B00:00&jobId=01a24533-fe7b-7981-9753-67442ee89440&assetId=01a24534-1fdb-77fd-afb3-422c5d26e481"
+      }
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+   Compiling red-native-world v0.1.0 (/Users/server/repomods-220-shop/Server)
+warning: method `complete` is never used
+   --> src/screen_video.rs:126:8
+    |
+124 | impl ScreenItem {
+    | --------------- method in this implementation
+125 |     fn segments(&self) -> u32 { if self.seg > 0. && self.duration > 0. { (self.duration / self.seg).ceil() as u32 } else { 0 } }
+126 |     fn complete(&self) -> bool { let n = self.segments(); n > 0 && self.have.iter().any(|r| r[0] == 0 && r[1] >= n) }
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `red-native-world` (lib) generated 1 warning
+warning: unused variable: `g`
+   --> tests/quest.rs:134:60
+    |
+134 | ...   self.swing(actor, index, dest, 1.3, at[1] + 0.25, |g, hand| Input { pull: Some([hand[0], at[1] + 0.6, hand[2]]), turn: Some([...
+    |                                                          ^ help: if this is intentional, prefix it with an underscore: `_g`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g2`
+    --> tests/quest.rs:1074:53
+     |
+1074 |     g.swing(actor, prop, frame, 1.2, at[1] + 0.25, |g2, hand| Input { pull: Some([hand[0], at[1] + 0.6, hand[2]]), turn: Some([0.,...
+     |                                                     ^^ help: if this is intentional, prefix it with an underscore: `_g2`
+
+warning: `red-native-world` (lib test) generated 1 warning (1 duplicate)
+warning: `red-native-world` (test "quest") generated 2 warnings (run `cargo fix --test "quest" -p red-native-world` to apply 2 suggestions)
+    Finished `release` profile [optimized] target(s) in 43.08s
+     Running unittests src/lib.rs (/tmp/red-220-floor-target/release/build/red-native-world/81dec183e85aece1/out/red_native_world-81dec183e85aece1)
+
+running 5 tests
+test world::festive_tests::bag_limit_and_unused_refund_survive_reconnect ... ok
+test world::festive_tests::distance_and_refund ... ok
+test world::festive_tests::prices_inventory_and_atomic_failure ... ok
+test world::festive_tests::use_is_consumed_once_and_rate_limited ... ok
+test world::festive_tests::global_effect_budget_and_expiry ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 112 filtered out; finished in 0.12s
+
+     Running unittests src/main.rs (/tmp/red-220-floor-target/release/build/red-native-world/1b3785b1cd45cab9/out/red_native_world-1b3785b1cd45cab9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/activities.rs (/tmp/red-220-floor-target/release/build/red-native-world/57f226de599b5465/out/activities-57f226de599b5465)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests/anticheat.rs (/tmp/red-220-floor-target/release/build/red-native-world/0184a42b829d97b5/out/anticheat-0184a42b829d97b5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+     Running tests/audit_regressions.rs (/tmp/red-220-floor-target/release/build/red-native-world/cb1e0cb4aad0d492/out/audit_regressions-cb1e0cb4aad0d492)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests/hall_lights.rs (/tmp/red-220-floor-target/release/build/red-native-world/460f42b591182f18/out/hall_lights-460f42b591182f18)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+     Running tests/props.rs (/tmp/red-220-floor-target/release/build/red-native-world/2825c0945993b91d/out/props-2825c0945993b91d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests/quest.rs (/tmp/red-220-floor-target/release/build/red-native-world/e42b446110662298/out/quest-e42b446110662298)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 75 filtered out; finished in 0.00s
+
+     Running tests/screen_video.rs (/tmp/red-220-floor-target/release/build/red-native-world/1c8acb15e19883c1/out/screen_video-1c8acb15e19883c1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running tests/stage_roles.rs (/tmp/red-220-floor-target/release/build/red-native-world/164f47d298c24d0f/out/stage_roles-164f47d298c24d0f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests/world.rs (/tmp/red-220-floor-target/release/build/red-native-world/40da26234bf246a1/out/world-40da26234bf246a1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+

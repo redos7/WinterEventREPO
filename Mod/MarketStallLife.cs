@@ -46,7 +46,7 @@ namespace StarlightCabaret
             var steam = KitNodes.At(source, "samovar_steam"); if (steam.HasValue) Steam(steam.Value);
             var font = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
             Letter(source, "sign_face", Title, font, new Color(.96f, .84f, .52f), 6f);
-            Letter(source, "menu_face", "<size=125%>МЕНЮ</size>\n<size=55%> </size>\n" + string.Join("\n", CabaretDrinks.Russian) + "\n<size=55%> </size>\n<size=80%>чашка — 1 монета</size>", font, new Color(.90f, .91f, .88f, .92f), 1f);
+            Letter(source, "menu_face", "<size=125%>МЕНЮ</size>\n<size=55%> </size>\n" + string.Join("\n", CabaretDrinks.Russian) + "\n<size=55%> </size>\n<size=80%>чашка — 1 монета\nХлопушка · Огни · Конфетти</size>", font, new Color(.90f, .91f, .88f, .92f), 1f);
         }
 
         GameObject Child(string name, Vector3 at) { var go = new GameObject(name); go.transform.SetParent(transform, false); go.transform.localPosition = at; return go; }

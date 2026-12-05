@@ -1,0 +1,23 @@
+{
+  "events": [
+    {
+      "event": "quoted",
+      "pointsCost": 12,
+      "worstCase": 68,
+      "flatPricing": false,
+      "provider": "Scenario",
+      "modelId": "gpt-image-2-5-sunburst",
+      "modelName": "GPT Image 2.5 Sunburst",
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false
+    },
+    {
+      "event": "ticket",
+      "quoteId": "f2dca7e4",
+      "expires": "2026-12-05T08:08:25.0422030Z"
+    }
+  ]
+}

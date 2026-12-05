@@ -1,0 +1,103 @@
+--- a/OutdoorViewChecks.cs
++++ b/OutdoorViewChecks.cs
+@@ -9,7 +9,7 @@
+  static object F(object o,string n)=>AccessTools.Field(o.GetType(),n).GetValue(o);
+  static void Pass(string s)=>Debug.Log("OUTDOOR PASS "+s);
+  static void Next(){stage++;at=Time.realtimeSinceStartup;}
+- static string Dir=>"Z:/Users/server/dpw-033-notes/outdoor216";
++ static string Dir=>"Z:/Users/server/.openclaw/workspace/tmp/220-shop";
+  internal static void Begin(object instance){owner=instance;began=at=Time.realtimeSinceStartup;actor=((LoadBalancingClient)F(owner,"client")).LocalPlayer.ActorNumber;System.IO.Directory.CreateDirectory(Dir);if(What=="snow")SnowViewChecks.Begin(instance);if(What=="sound")SoundViewChecks.Begin(instance);if(What=="screen")ScreenViewChecks.Begin(instance);if(What=="djdesk")DjDeskViewChecks.Begin(instance);if(What=="hall")HallViewChecks.Begin(instance);if(What=="snowbreak")SnowBreakViewChecks.Begin(instance);if(What=="proplag")PropLagViewChecks.Begin(instance);if(What=="motionlag")MotionLagViewChecks.Begin(instance);if(What=="net")NetViewChecks.Begin(instance);if(What=="coins")CoinViewChecks.Begin(instance);if(What=="operator")OperatorViewChecks.Begin(instance);if(What=="difficulty")DifficultyViewChecks.Begin(instance);if(What=="throw"||What=="throwcup")ThrowViewChecks.Begin(instance);if(What=="tumble")TumbleViewChecks.Begin(instance);Debug.Log("OUTDOOR begin "+What+" actor "+actor);}
+  static void View(string name,Vector3 from,Vector3 to){var cam=Camera.main;var pos=cam.transform.position;var rot=cam.transform.rotation;var oldTarget=cam.targetTexture;var old=RenderTexture.active;var rt=new RenderTexture(1280,720,24);var tex=new Texture2D(1280,720,TextureFormat.RGB24,false);
+   try{cam.transform.position=from;cam.transform.LookAt(to);cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1280,720),0,0);tex.Apply();System.IO.File.WriteAllBytes(Dir+"/"+name+".png",tex.EncodeToPNG());Debug.Log("OUTDOOR SHOT "+name);}
+@@ -113,55 +113,43 @@
+  static float lastMoving;
+  static GameObject cup;static bool holding;static int before;
+  static void Stall(object plugin,object hall,JObject state,JObject own,PlayerController pc,Transform root,KeyCode key,float age){
+-  var drinks=F(plugin,"drinks");var stall=(Vector3?)F(hall,"Stall");var hut=root.TransformPoint((Vector3)F(hall,"StallHut"));var native=Types.By("StarlightCabaret.NativeCabaretClient");var menu=Types.By("StarlightCabaret.CabaretStallMenu");
+-  int tokens=(int)AccessTools.Property(native,"Tokens").GetValue(null);var list=state["drinks"] as JArray;const int Kind=3;
+-  if(holding&&cup&&PhysGrabber.instance)PhysGrabber.instance.OverrideGrab(cup.GetComponent<PhysGrabObject>(),.25f);
++  var drinks=F(plugin,"drinks");var native=Types.By("StarlightCabaret.NativeCabaretClient");var menu=Types.By("StarlightCabaret.CabaretStallMenu");var fs=Types.By("StarlightCabaret.FestiveShop");
++  int tokens=(int)AccessTools.Property(native,"Tokens").GetValue(null);
++  Action<string,int> command=(a,k)=>AccessTools.Method(native,"FestiveAction").Invoke(null,new object[]{a,k});
++  Func<int,int> count=k=>(int)AccessTools.Method(fs,"Count").Invoke(null,new object[]{k});
+   switch(stage){
+-   case 0:{if(Time.realtimeSinceStartup-began<4)return;
+-    if(!stall.HasValue||list==null||list.Count!=36)throw new Exception("OUTDOOR no stall: "+(stall.HasValue?"counter known":"no counter")+", "+(list?.Count??0)+" cups");
+-    if(tokens!=3)throw new Exception("OUTDOOR a newcomer has "+tokens+" tokens");
+-    var method=AccessTools.Method(drinks.GetType(),"Stall");var args=new object[]{pc,false,key,null};bool offered=Looking(hut+Vector3.up*.6f,()=>(bool)method.Invoke(drinks,args));seen=(string)args[3];
+-    if(!offered||!seen.Contains("Лавка")){if(age>12)throw new Exception("OUTDOOR the stall does not offer itself: '"+seen+"' from "+Vector3.Distance(pc.rb.position,root.TransformPoint(stall.Value)).ToString("F1")+" m");return;}
+-    Pass("at the counter the prompt is: "+seen);
+-    // With one's back to it, nothing is offered.
+-    var away=new object[]{pc,false,key,null};if(Looking(pc.rb.position*2-hut+Vector3.up*1.5f,()=>(bool)method.Invoke(drinks,away)))throw new Exception("OUTDOOR the stall offers itself to somebody looking away");
+-    Pass("looking away from it, nothing is offered");
+-    View("stall-before",pc.rb.position+Vector3.up*1.6f+(pc.rb.position-hut).normalized*2.5f,hut+Vector3.up*.9f);
+-    before=(int)list[30+Kind]["serial"];args[1]=true;Looking(hut+Vector3.up*.6f,()=>(bool)method.Invoke(drinks,args));Next();break;}
+-   case 1:{bool shown=(bool)AccessTools.Property(menu,"Shown").GetValue(null);if(!shown){if(age>8)throw new Exception("OUTDOOR the stall's page did not open");return;}
+-    if(age<2f)return;
+-    var cards=Enumerable.Range(1,6).Select(i=>GameObject.Find("Drink "+i)).ToArray();if(cards.Any(c=>!c))throw new Exception("OUTDOOR the page has not six cards");
+-    foreach(var card in cards){var picture=card.transform.Find("Picture");if(!picture||!picture.GetComponent<UnityEngine.UI.RawImage>().texture)throw new Exception("OUTDOOR "+card.name+" has no picture");
+-     var label=card.GetComponent<MenuButton>().buttonTextString;var note=card.transform.Find("Price").GetComponent<TMPro.TMP_Text>().text;Debug.Log("OUTDOOR CARD "+card.name+" '"+label+"' '"+note+"' at "+((RectTransform)card.transform).anchoredPosition);
+-     if(string.IsNullOrEmpty(label)||!(note.Contains("жетон")||note.Contains("монет")))throw new Exception("OUTDOOR "+card.name+" reads '"+label+"' / '"+note+"'");}
+-    var purse=GameObject.Find("Purse").GetComponent<TMPro.TMP_Text>().text;if(!(purse.Contains("Жетонов: 3")||purse.Contains("В кошельке: 3 монеты")))throw new Exception("OUTDOOR the purse reads '"+purse+"'");
+-    Pass("the page shows six drinks with pictures and prices; the purse reads: "+purse);Screen("stall-menu");Next();break;}
+-   case 2:{if(age<1.2f)return;GameObject.Find("Drink "+(Kind+1)).GetComponent<UnityEngine.UI.Button>().onClick.Invoke();Next();break;}
+-   case 3:{var d=(JObject)list[30+Kind];if((int?)d["bought"]!=actor||tokens!=2||(int)d["serial"]==before){if(age>10)throw new Exception("OUTDOOR nothing was sold: "+d.ToString(Newtonsoft.Json.Formatting.None)+" tokens "+tokens);return;}
+-    if((bool)AccessTools.Property(menu,"Shown").GetValue(null)){if(age>10)throw new Exception("OUTDOOR the page stayed open after buying");return;}
+-    if(age<2.5f)return;
+-    var vessels=(GameObject[])F(drinks,"vessels");var vessel=vessels[30+Kind];
+-    try{var propsType=Types.By("StarlightCabaret.NativeProps");var self=AccessTools.Field(propsType,"instance").GetValue(null);var items=(Array)AccessTools.Field(propsType,"items").GetValue(self);var item=items.GetValue((int)d["prop"]);
+-     var world=AccessTools.Property(Types.By("StarlightCabaret.NativeCabaretClient"),"World").GetValue(null) as JObject;var whole=world?["props"] as JArray;
+-     Debug.Log("OUTDOOR NOTE ticks: prop 0 "+F(items.GetValue(0),"Tick")+", prop 58 "+F(items.GetValue(58),"Tick")+", prop 87 "+F(items.GetValue(87),"Tick")+", prop 88 "+F(items.GetValue(88),"Tick")+", prop 93 "+F(items.GetValue(93),"Tick")+"; server tick "+AccessTools.Field(owner.GetType(),"serverTick").GetValue(owner)+" state tick "+state["tick"]);
+-     Debug.Log("OUTDOOR NOTE prop "+d["prop"]+" of "+items.Length+": to "+((Vector3)F(item,"ToPosition")).ToString("F2")+" tick "+F(item,"Tick")+" asleep "+F(item,"Asleep")+" placed "+F(item,"Placed")+" root "+((GameObject)F(item,"Root")).transform.position.ToString("F2")+" active "+((GameObject)F(item,"Root")).activeSelf+" body "+((Rigidbody)F(item,"Body")).position.ToString("F2")+"; whole snapshot tick "+world?["tick"]+" says "+(whole!=null&&whole.Count>(int)d["prop"]?whole[(int)d["prop"]].ToString(Newtonsoft.Json.Formatting.None):"nothing")+"; drink "+d.ToString(Newtonsoft.Json.Formatting.None));}catch(Exception e){Debug.Log("OUTDOOR NOTE failed "+e.Message);}cup=vessel.transform.parent?vessel.transform.parent.gameObject:null;
+-    if(!cup||!cup.name.StartsWith("Native prop "+(int)d["prop"]+" ")||!vessel.activeInHierarchy){if(age>15)throw new Exception("OUTDOOR the bought cup is not shown: "+(cup?cup.name:"no parent")+" active "+vessel.activeInHierarchy);return;}
+-    var counter=root.TransformPoint(stall.Value);// (Measured from what the stall stands on: the counter spot is 0.9 m over it, the plain or the station apron.)
+-    float high=cup.transform.position.y-(counter.y-.9f);float off=new Vector2(cup.transform.position.x-counter.x,cup.transform.position.z-counter.z).magnitude;
+-    // (That it was sold comes by the reliable state; where the cup now stands comes with the next pose of it, up to a second later.)
+-    if((high<.7f||high>1.0f||off>2.2f||Vector3.Angle(cup.transform.up,Vector3.up)>5)&&age<12)return;
+-    if(high<.7f||high>1.0f||off>2.2f||Vector3.Angle(cup.transform.up,Vector3.up)>5)throw new Exception("OUTDOOR the cup is not standing on the counter: "+high.ToString("F2")+" m up, "+off.ToString("F2")+" m from where one stands, tipped "+Vector3.Angle(cup.transform.up,Vector3.up).ToString("F0"));
+-    if(cup.GetComponentsInChildren<Renderer>().Count(r=>r.enabled&&r.name=="Body")!=0)throw new Exception("OUTDOOR the plain cylinder is drawn");
+-    Pass("a token bought "+cup.name+": it stands on the counter "+high.ToString("F2")+" m up, "+Vector3.Distance(cup.transform.position,pc.rb.position).ToString("F2")+" m from the buyer; tokens left "+tokens);
+-    var hint=(string)F(plugin,"hint");Pass("after buying the prompt is: "+hint);
+-    View("stall-counter",pc.rb.position+Vector3.up*1.55f,cup.transform.position);View("stall-counter-close",cup.transform.position+(pc.rb.position-cup.transform.position).normalized*.9f+Vector3.up*.45f,cup.transform.position);
+-    holding=true;Next();break;}
+-   case 4:{var d=(JObject)list[30+Kind];if((int)d["owner"]!=actor){if(age>14)throw new Exception("OUTDOOR the bought cup could not be taken: owner "+d["owner"]);return;}
+-    if(age<1.5f)return;AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Drink").Invoke(null,new object[]{"drink_sip",30+Kind});Next();break;}
+-   case 5:{var d=(JObject)list[30+Kind];if((int)d["sips"]!=2){if(age>8)throw new Exception("OUTDOOR no sip from the bought cup: "+d.ToString(Newtonsoft.Json.Formatting.None));return;}
+-    Pass("taken with the game's own grab and drunk from: two sips left");View("stall-held",pc.rb.position+Vector3.up*1.5f+(pc.rb.position-hut).normalized*1.6f,cup.transform.position);Screen("stall-held-eye");
+-    holding=false;if(PhysGrabber.instance)PhysGrabber.instance.ReleaseObject(-1);Next();break;}
+-   case 6:{if(age<1.5f)return;Done=true;break;}
++   case 0: if(age<5)return;
++    if(!GameObject.Find("AI festive display rack"))throw new Exception("OUTDOOR missing AI rack");
++    Pass("generated Tripo display is loaded in the real game");
++    View("shop-front",root.TransformPoint(new Vector3(15.5f,2.0f,-25)),root.TransformPoint(new Vector3(20.5f,1.5f,-25)));
++    AccessTools.Method(menu,"Open").Invoke(null,new object[]{drinks});Next();break;
++   case 1: if(age<2)return;
++    for(int i=1;i<=9;i++){var card=GameObject.Find("Drink "+i);if(!card||!card.transform.Find("Picture"))throw new Exception("OUTDOOR missing card/picture "+i);}
++    if(tokens!=3)throw new Exception("OUTDOOR initial purse "+tokens);
++    Pass("nine cards have pictures, initial purse 3");Screen("shop-menu");Next();break;
++   case 2: if(age<1)return;GameObject.Find("Drink 7").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();Next();break;
++   case 3: if(count(0)!=1||tokens!=2){if(age>8)throw new Exception("OUTDOOR popper purchase not authoritative");return;}
++    if(age<.5f)return;Pass("popper purchase: one item, one coin deducted");GameObject.Find("Drink 8").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();Next();break;
++   case 4: if(count(1)!=1||tokens!=0){if(age>8)throw new Exception("OUTDOOR sparkler purchase not authoritative");return;}
++    Pass("sparkler purchase: one item, two coins deducted");command("festive_buy",2);MenuManager.instance.PageCloseAll();command("festive_use",1);Next();break;
++   case 5: if(age<1)return;
++    var obj=UnityEngine.Object.FindObjectOfType(fs) as Component;var pool=(Array)F(obj,"slots");var lit=pool.Cast<object>().FirstOrDefault(x=>((GameObject)F(x,"Root")).activeSelf);
++    if(lit==null||count(1)!=0||count(2)!=0||tokens!=0)throw new Exception("OUTDOOR use/economy invalid");
++    var fx=(ParticleSystem)F(lit,"Fx");var audio=(AudioSource)F(lit,"Sound");if(fx.particleCount==0||!audio.isPlaying)throw new Exception("OUTDOOR sparkler missing live sparks/sound");
++    if(!GameObject.Find("Festive bag HUD"))throw new Exception("OUTDOOR bag HUD is missing");
++    if(audio.outputAudioMixerGroup!=AudioManager.instance.SoundMasterGroup)throw new Exception("OUTDOOR wrong SFX mixer");
++    Screen("shop-bag-hud");Pass("sparkler consumed with live particles and generated sound; insufficient funds rejected; Cyrillic bag HUD and SFX route present");
++    var pos=((GameObject)F(lit,"Root")).transform.position;View("shop-sparkler",pos+new Vector3(-1.4f,.5f,-1),pos);command("festive_use",0);Next();break;
++   case 6: if(age<1)return;if(count(0)!=1)throw new Exception("OUTDOOR cooldown consumed popper");Pass("cooldown rejects spam without consuming");Next();break;
++   case 7: if(age<12)return;command("festive_use",0);Next();break;
++   case 8: if(age<.35f)return;
++    if(count(0)!=0) {if(age>5)throw new Exception("OUTDOOR popper not consumed");return;}
++    var inst=UnityEngine.Object.FindObjectOfType(fs) as Component;var slots=(Array)F(inst,"slots");var live=slots.Cast<object>().FirstOrDefault(x=>((GameObject)F(x,"Root")).activeSelf);
++    if(live==null||((ParticleSystem)F(live,"Fx")).particleCount<1)throw new Exception("OUTDOOR no confetti");
++    Pass("popper consumed and confetti visible");var atp=((GameObject)F(live,"Root")).transform.position;View("shop-confetti",atp+new Vector3(-1.4f,.6f,-1),atp);command("festive_use",0);Next();break;
++   case 9: if(age<4)return;
++    var cmp=UnityEngine.Object.FindObjectOfType(fs) as Component;var final=(Array)F(cmp,"slots");if(final.Length!=24||final.Cast<object>().Any(x=>((GameObject)F(x,"Root")).activeSelf))throw new Exception("OUTDOOR pool did not return to rest");
++    Pass("effects expired, fixed 24-slot pool, empty inventory cannot replay");Done=true;break;
+   }
+  }
+ }

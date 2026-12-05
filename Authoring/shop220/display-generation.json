@@ -1,0 +1,91 @@
+{
+  "events": [
+    {
+      "event": "quoted",
+      "pointsCost": 12,
+      "worstCase": 68,
+      "flatPricing": false,
+      "provider": "Scenario",
+      "modelId": "gpt-image-2-5-sunburst",
+      "modelName": "GPT Image 2.5 Sunburst",
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false
+    },
+    {
+      "event": "submitted",
+      "jobIds": [
+        "01a24531-d627-73ff-b7ec-ee96d87907a4"
+      ],
+      "modelId": "gpt-image-2-5-sunburst",
+      "modelName": "GPT Image 2.5 Sunburst",
+      "jobs": 1,
+      "pointsPreAuthorized": 12,
+      "waitSeconds": 300,
+      "outputTypes": [
+        null
+      ],
+      "approval": "limits",
+      "limitsGrantedVia": "agent"
+    },
+    {
+      "event": "status",
+      "jobId": "01a24531-d627-73ff-b7ec-ee96d87907a4",
+      "state": "Waiting"
+    },
+    {
+      "event": "status",
+      "jobId": "01a24531-d627-73ff-b7ec-ee96d87907a4",
+      "state": "Done"
+    },
+    {
+      "event": "done",
+      "jobId": "01a24531-d627-73ff-b7ec-ee96d87907a4",
+      "assetId": "01a24532-2597-7742-ab20-6a1f21008893",
+      "bytes": 1695292,
+      "path": "Authoring/shop220/display.png",
+      "pointsCost": 4,
+      "format": "png",
+      "sidecar": "Authoring/shop220/display.png.unityai.json"
+    },
+    {
+      "event": "summary",
+      "modelId": "gpt-image-2-5-sunburst",
+      "modelName": "GPT Image 2.5 Sunburst",
+      "jobs": 1,
+      "failed": 0,
+      "charged": 4,
+      "chargeKnown": true,
+      "chargedJobs": 1,
+      "billingFailedJobs": 0,
+      "blockedJobs": 0,
+      "releasedJobs": 0,
+      "quoted": 12,
+      "worstCase": 68,
+      "pointsPreAuthorized": 12,
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "pointsAvailable": 641,
+      "pointsAllocated": 1000,
+      "balanceUnavailable": null,
+      "balanceTraceId": "4eeb5d65653b090bf4661430193421db",
+      "limitsLeftToday": 967,
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false,
+      "balanceMayLag": true,
+      "preview": {
+        "args": [
+          "unity",
+          "ai",
+          "preview",
+          "/Users/server/repomods-220-shop/Authoring/shop220"
+        ],
+        "command": "unity ai preview /Users/server/repomods-220-shop/Authoring/shop220",
+        "fallback": "file:///Users/server/Library/Application%20Support/UnityHub/external-modules/ai/skills/unity-ai/preview/index.html?file=/Users/server/repomods-220-shop/Authoring/shop220/display.png&modelId=gpt-image-2-5-sunburst&modelName=GPT%20Image%202.5%20Sunburst&modality=Image&pointsCost=4&prompt=Single%20ornate%20tabletop%20festive%20merchandise%20display%20rack%20for%20a%20winter%20cabaret%20market%20stall.%20Dark%20walnut%20stepped%20shelves%2C%20antique%20brass%20edging%2C%20burgundy%20velvet%20backing%2C%20small%20gilded%20stars%20and%20a%20fir%20garland%20along%20top.%20Compact%20three-tier%20freestanding%20rack%2C%20empty%20shelves%20ready%20for%20goods%2C%20no%20words%2C%20no%20letters%2C%20no%20people%2C%20no%20floor.%20Stylized%20elegant%20game%20prop%2C%20clean%20readable%20silhouette%2C%20warm%20restrained%20palette%2C%20three-quarter%20view%2C%20entire%20object%20isolated%20on%20transparent%20background.&createdAt=2026-12-05T07:54:07.0858320%2B00:00&jobId=01a24531-d627-73ff-b7ec-ee96d87907a4&assetId=01a24532-2597-7742-ab20-6a1f21008893"
+      }
+    }
+  ]
+}

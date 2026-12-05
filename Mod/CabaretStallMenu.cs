@@ -10,14 +10,14 @@ namespace StarlightCabaret
     internal sealed class CabaretStallMenu : MonoBehaviour
     {
         // Dimensions in the menu's native 720 × 405 canvas.
-        const int Columns = 3, Kinds = 6;
-        const float CardWidth = 150f, CardHeight = 118f, Gap = 6f, GridTop = 100f, Picture = 66f;
+        const int Columns = 3, Kinds = 9;
+        const float CardWidth = 150f, CardHeight = 86f, Gap = 6f, GridTop = 126f, Picture = 43f;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage, MenuPage> Under = HarmonyLib.AccessTools.FieldRefAccess<MenuPage, MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager, MenuPage> Current = HarmonyLib.AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
         static CabaretStallMenu shown;
         readonly MenuButton[] cards = new MenuButton[Kinds];
         readonly TextMeshProUGUI[] notes = new TextMeshProUGUI[Kinds];
-        MenuPagePopUp popup; CabaretDrinks drinks; TextMeshProUGUI purse; CanvasGroup beneath; float beneathAlpha, refreshed;
+        MenuPagePopUp popup; CabaretDrinks drinks; TextMeshProUGUI purse; CanvasGroup beneath; float beneathAlpha, refreshed, nextBuy;
         internal static bool Shown => shown;
 
         internal static void Open(CabaretDrinks drinks)
@@ -42,12 +42,12 @@ namespace StarlightCabaret
             if (beneath) { beneathAlpha = beneath.alpha; beneath.alpha = 0; }
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
             var panel = (RectTransform)popup.transform.Find("Panel");
-            float rows = Mathf.Ceil(Kinds / (float)Columns), width = Columns * CardWidth + (Columns - 1) * Gap + 30f, height = rows * CardHeight + (rows - 1) * Gap + 118f;
+            float rows = Mathf.Ceil(Kinds / (float)Columns), width = Columns * CardWidth + (Columns - 1) * Gap + 30f, height = rows * CardHeight + (rows - 1) * Gap + 108f;
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width / panel.localScale.x);
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height / panel.localScale.y);
             var selectionBox = page.GetComponentInChildren<MenuSelectionBox>(true);
             var header = (RectTransform)page.menuHeader.transform.parent;
-            header.anchoredPosition = Vector2.up * (GridTop + 44f);
+            header.anchoredPosition = Vector2.up * (GridTop + 36f);
             page.menuHeader.enableAutoSizing = false; page.menuHeader.fontSize *= .7f; page.menuHeader.textWrappingMode = TextWrappingModes.NoWrap;
 
             // What one has to spend, under the title.
@@ -78,15 +78,15 @@ namespace StarlightCabaret
             card.holdLogic = false;
             float total = Columns * CardWidth + (Columns - 1) * Gap;
             Place((RectTransform)card.transform, -total / 2 + column * (CardWidth + Gap), GridTop - CardHeight - row * (CardHeight + Gap), CardWidth, CardHeight);
-            CabaretPauseMenu.SetAction(card, CabaretDrinks.Russian[kind], () => Buy(kind));
+            CabaretPauseMenu.SetAction(card, (kind < 6 ? CabaretDrinks.Russian[kind] : FestiveShop.Names[kind-6]), () => Buy(kind));
 
-            var picture = drinks.Picture(kind);
+            var picture = kind < 6 ? drinks.Picture(kind) : FestiveShop.Picture(kind-6);
             if (picture)
             {
                 var image = new GameObject("Picture", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
                 image.transform.SetParent(card.transform, false);
                 image.raycastTarget = false;
-                Inside(image.rectTransform, (CardWidth - Picture) / 2, CardHeight - Picture - 3, Picture, Picture);
+                Inside(image.rectTransform, (CardWidth - Picture) / 2, CardHeight - Picture - 2, Picture, Picture);
                 image.texture = picture;
             }
 
@@ -118,17 +118,20 @@ namespace StarlightCabaret
         {
             refreshed = Time.unscaledTime;
             int tokens = NativeCabaretClient.Tokens;
-            purse.text = "В кошельке: " + MapCoins.Count(tokens) + "   •   напиток — 1 монета";
+            purse.text = "В кошельке: " + MapCoins.Count(tokens) + "   •   праздничные вещи: клавиши 6 / 7 / 8";
             for (int kind = 0; kind < Kinds; kind++)
             {
-                bool away = drinks.StallCupInHand(kind);
-                notes[kind].text = away ? "сейчас у другого гостя" : tokens > 0 ? "1 монета" : "нет монет";
-                notes[kind].color = away || tokens == 0 ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
+                bool away = kind < 6 && drinks.StallCupInHand(kind);
+                int price = kind < 6 ? 1 : FestiveShop.Prices[kind-6];
+                notes[kind].text = away ? "сейчас у другого гостя" : tokens >= price ? price + " мон. " + (kind < 6 ? "" : " • с собой: " + FestiveShop.Count(kind-6)) : "нужно " + price + " мон.";
+                notes[kind].color = away || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
             }
         }
 
         void Buy(int kind)
         {
+            if(Time.unscaledTime<nextBuy)return;nextBuy=Time.unscaledTime+.4f;
+            if(kind>=6){if(NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-6])NativeCabaretClient.FestiveAction("festive_buy",kind-6);Refresh();return;}
             if (NativeCabaretClient.Tokens <= 0 || drinks.StallCupInHand(kind)) { Refresh(); return; }
             NativeCabaretClient.Buy(kind);
             drinks.Bought(kind);
