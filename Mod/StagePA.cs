@@ -37,6 +37,7 @@ namespace StarlightCabaret {
   internal static Vector3 Facing(Vector3 at)=>Mathf.Abs(at.x)>6?new Vector3(-Mathf.Sign(at.x),0,0):Vector3.forward;
   /// The surround delays (the probe compares them off and other sets); how often a speaker had to be put back in step.
   internal static bool Delays=true;internal static int[] DelayOverride=null;internal static int Resyncs;internal static int ProfileOverride;
+  NativeVoiceReference voiceReference;
   AudioSource avatar;float gain=1,idle,tone=8000;RemoteVoiceLink link;volatile UnityAudioOut output;volatile bool music;readonly Chain chain=new Chain();float[] work=new float[0];
   // delaySet: what each delay filter was last told; it is told again only when that changes (setting a delay restarts
   // the filter's line, and its reading back need not match a fraction of a millisecond).
@@ -46,7 +47,7 @@ namespace StarlightCabaret {
   internal float Trim=1;
   /// The processing's meters (the probe reads them).
   internal Chain Processing=>chain;
-  internal void Bind(int actor,AudioSource source){avatar=source;gain=source.volume;source.SetCustomCurve(AudioSourceCurveType.CustomRolloff,RoomLaw);}
+  internal void Bind(int actor,AudioSource source){avatar=source;gain=source.volume;voiceReference=source.gameObject.AddComponent<NativeVoiceReference>();source.SetCustomCurve(AudioSourceCurveType.CustomRolloff,RoomLaw);}
   AudioSource Create(string label,Vector3 local,bool estate,float near=4,float far=24){var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.position=CabaretPlugin.Origin+local;var a=go.AddComponent<AudioSource>();a.outputAudioMixerGroup=avatar.outputAudioMixerGroup;a.spatialBlend=1;a.dopplerLevel=0;a.priority=255;a.playOnAwake=false;a.volume=0;
    // Out of doors the distance law is this class's own (Estate); in the hall the cabinets fall off gently with distance.
    if(estate){a.rolloffMode=AudioRolloffMode.Custom;a.SetCustomCurve(AudioSourceCurveType.CustomRolloff,AnimationCurve.Constant(0,1,1));a.maxDistance=500;}
@@ -92,8 +93,11 @@ namespace StarlightCabaret {
    var ears=Ears();var p=ears?ears.position-CabaretPlugin.Origin:new Vector3(0,1.6f,0);float inside=Inside(p);
    // Whoever holds the stage is also heard from where they stand, a little, in the hall; a room on the air is too far to be.
    avatar.volume=stage?heard*.35f*inside:heard;
-   // In the hall a voice falls off as in a room (RoomLaw); elsewhere as it always has.
-   var law=inside>.5f?AudioRolloffMode.Custom:AudioRolloffMode.Linear;if(avatar.rolloffMode!=law)avatar.rolloffMode=law;
+   // Keep proximity conversations at their pre-2.19 distance law. The new hall curve combined with
+   // mixer attenuation made ordinary players 6-10 dB quieter at normal conversation distances.
+   // Only the stage performer's quiet direct voice keeps the hall curve; their PA remains unchanged.
+   if(voiceReference)voiceReference.Gain=!stage&&avatar.outputAudioMixerGroup?NativeVoiceReference.DefaultMixerLoss:1;
+   var law=stage&&inside>.5f?AudioRolloffMode.Custom:AudioRolloffMode.Linear;if(avatar.rolloffMode!=law)avatar.rolloffMode=law;
    idle=active?0:idle+Time.unscaledDeltaTime;
    // The DJ's music is processed as music; the host and a room on the air as speech (the probe can ask for either).
    music=ProfileOverride!=0?ProfileOverride==2:(string)StageRoles.Player(actor)?["role"]?["kind"]=="dj";
