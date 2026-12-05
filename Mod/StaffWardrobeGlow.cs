@@ -15,19 +15,28 @@ namespace StarlightCabaret
         float offset;
         DjBeat meter;
         int lastHit;
-        float flashUntil;
+        float hitAt = float.NegativeInfinity;
+        DjLampPalette lamps;
+        int[] channels;
+        Color32[] lights;
         bool dj;
 
         internal float Activity { get; private set; }
+        internal float PhotoFeed { get; private set; }
+        float shutterPhase;
 
-        internal void Configure(string costume, NativeGuestView owner)
+        internal void Configure(string costume, NativeGuestView owner, int[] beatChannels, Color32[] emitters)
         {
             properties = new MaterialPropertyBlock();
             model = costume;
             guest = owner;
+            channels = beatChannels;
+            lights = emitters;
             dj = model.EndsWith("DJ", System.StringComparison.Ordinal);
             offset = Mathf.Repeat(transform.GetInstanceID() * .031f, 6.28f);
         }
+
+        void OnDestroy() => lamps?.Release();
 
         internal void Track(Renderer surface) => surfaces.Add(surface);
 
@@ -47,15 +56,22 @@ namespace StarlightCabaret
                 {
                     meter = source;
                     lastHit = source?.Hits ?? 0;
-                    flashUntil = 0;
+                    // The first callback may precede the view binding by one frame.
+                    hitAt = lastHit == 1 && source.Windows <= 3 ? Time.unscaledTime : float.NegativeInfinity;
                 }
                 int hit = source?.Hits ?? 0;
                 if (hit != lastHit)
                 {
                     lastHit = hit;
-                    flashUntil = Time.unscaledTime + .046f;
+                    hitAt = Time.unscaledTime;
                 }
-                return Time.unscaledTime < flashUntil ? 1f : 0f;
+                float age = Time.unscaledTime - hitAt;
+                if (channels != null)
+                {
+                    lamps ??= new DjLampPalette(channels, lights, properties);
+                    lamps.Update(model, source, age, hit);
+                }
+                return age < .046f ? 1f : 0f;
             }
             var stage = NativeCabaretClient.World?["stage_roles"];
             if (model.EndsWith("Operator", System.StringComparison.Ordinal))
@@ -78,15 +94,48 @@ namespace StarlightCabaret
             switch (model)
             {
                 case "AuroraDJ":
-                    tint = Color.Lerp(new Color(.47f,1f,.93f), new Color(1f,.76f,.46f), wave)
-                        * (.68f + 1.85f * Activity);
+                    // Let the wave keep its brightness after the initial star glint.
+                    tint = Color.Lerp(new Color(.68f,1f,.96f), new Color(1f,.89f,.67f), wave)
+                        * (1.03f + .54f * Activity);
                     break;
                 case "VinylDJ":
-                    tint = new Color(.69f,1f,.86f) * (.62f + .24f * wave + 2.05f * Activity);
+                    tint = Color.white * (.98f + .1f * wave + .51f * Activity);
                     break;
                 case "PrismDJ":
-                    tint = Color.HSVToRGB(Mathf.Repeat(time / 12f, 1f), .46f, 1f)
-                        * (.85f + 1.53f * Activity);
+                    // Two short, differently coloured visor accents over the live spectrum.
+                    float echo = Mathf.Clamp01(1f - Mathf.Abs(time - hitAt - .155f) / .065f);
+                    tint = Color.Lerp(new Color(.75f, .92f, 1f), new Color(1f, .53f, 1f), echo)
+                        * (.88f + 1.15f * Activity + .81f * echo);
+                    break;
+                case "NyaDJ":
+                    tint = new Color(1f, .86f, .98f) * (1.19f + .12f * wave + .43f * Activity);
+                    break;
+                case "SirenDJ":
+                    tint = Color.Lerp(new Color(.64f, 1f, .98f), new Color(1f, .84f, .73f), wave)
+                        * (1.32f + .46f * Activity);
+                    break;
+                case "PunkDJ":
+                    // The separate bolt/headphone channels handle beats. A shared
+                    // flash would also pulse the lit locks between level changes.
+                    tint = Color.white * 1.4f;
+                    break;
+                case "IrisOperator":
+                    // One clock keeps the flash and the print rollers in step.
+                    shutterPhase = Mathf.Repeat(shutterPhase + dt * (.265f + .14f * Activity), 1f);
+                    float flash = Mathf.Clamp01(1f - Mathf.Abs(shutterPhase - .095f) / .039f);
+                    PhotoFeed = Mathf.SmoothStep(0, 1, (shutterPhase - .13f) / .23f)
+                        * (1 - Mathf.SmoothStep(0, 1, (shutterPhase - .74f) / .12f));
+                    tint = Color.white * (.46f + .55f * Activity + flash * flash * 2.6f);
+                    break;
+                case "DivaHost":
+                    tint = Color.Lerp(new Color(1f, .78f, .57f), new Color(1f, .98f, .89f), Activity)
+                        * (.81f + .42f * wave * wave + 1.76f * Activity);
+                    break;
+                case "PolarOperator":
+                    tint = new Color(.83f, .96f, 1f) * (.56f + .25f * wave + 1.35f * Activity);
+                    break;
+                case "SignalOperator":
+                    tint = Color.white * (.52f + .25f * wave + Activity * (1.1f + .33f * Mathf.Sin(time * 8)));
                     break;
                 case "FieldOperator":
                     tint = Color.white * (.35f + .66f * wave + Activity);

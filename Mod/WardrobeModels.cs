@@ -29,6 +29,8 @@ namespace StarlightCabaret
         {
             internal readonly List<Object> Assets = new List<Object>();
             internal readonly List<Piece> Pieces = new();
+            internal int[] Channels;
+            internal Color32[] Lights;
             public void Dispose()
             {
                 foreach (var asset in Assets)
@@ -133,6 +135,12 @@ namespace StarlightCabaret
                     if (shader && shader.isSupported)
                     {
                         swatches = palette.GetPixels32();
+                        if (definition["extras"]?["beatChannels"] is JArray channels)
+                        {
+                            if (channels.Count != swatches.Length) throw new InvalidDataException("Invalid DJ palette");
+                            outfit.Channels = channels.Values<int>().ToArray();
+                            outfit.Lights = swatches;
+                        }
                         palette.Apply(false, true);
                         lamps = new Material(shader) { name = name + " • lamps", mainTexture = palette };
                         outfit.Assets.Add(lamps);
@@ -216,7 +224,7 @@ namespace StarlightCabaret
                     if (!signal && ChristmasWardrobe.RequiredRole(preset) != null)
                     {
                         signal = root.AddComponent<StaffWardrobeGlow>();
-                        signal.Configure(model, mount.GetComponentInParent<NativeGuestView>());
+                        signal.Configure(model, mount.GetComponentInParent<NativeGuestView>(), outfit.Channels, outfit.Lights);
                     }
                     AddRenderer(root, fixedPiece, signal);
                     foreach (var piece in socket)

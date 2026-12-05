@@ -44,7 +44,7 @@
 +   var fixture=new JArray();client.CurrentRoom.Players.Clear();
 +   for(int i=0;i<60;i++) {int id=100+i;string name=i==0?"Очень длинное имя игрока <b>без разметки</b> ещё длиннее для проверки переполнения":"Гость "+(i+1);
 +    var player=(Player)Activator.CreateInstance(typeof(Player),System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic,null,new object[]{name,id,false},null);client.CurrentRoom.Players[id]=player;
-+    var person=(JObject)realState["players"][0].DeepClone();person["actor"]=id;person["name"]=name;person["costume"]=i%4==0?17+i%3:i%4==1?11+i%3:i%4==2?14+i%3:1+i%10;person["gain"]=100;person["role"]=new JObject{{"kind",i%4==0?"host":i%4==1?"dj":i%4==2?"operator":"guest"}};fixture.Add(person);
++    var person=(JObject)realState["players"][0].DeepClone();person["actor"]=id;person["name"]=name;person["costume"]=i%4==0?staffIds[12+(i/4)%6]:i%4==1?staffIds[(i/4)%6]:i%4==2?staffIds[6+(i/4)%6]:1+i%10;person["gain"]=100;person["role"]=new JObject{{"kind",i%4==0?"host":i%4==1?"dj":i%4==2?"operator":"guest"}};fixture.Add(person);
 +   }
 +   ((JObject)State)["players"]=fixture;AccessTools.Method(roster.GetType(),"Refresh").Invoke(roster,null);RosterNext();return;
 +  }
@@ -66,34 +66,34 @@
 +  if(rosterPhase==11){if(age<1)return;MenuManager.instance.PageOpen(MenuPageIndex.Escape);RosterNext();return;}
 +  if(rosterPhase==12){if(age<1)return;var esc=UnityEngine.Object.FindObjectOfType<MenuPageEsc>();Check(esc,"Esc reopened after fixture");var button=esc.GetComponentsInChildren<MenuButton>(false).First(b=>b.name=="Christmas skins");button.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();RosterNext();return;}
 +  if(rosterPhase==13){if(age<1)return;var popup=MenuPagePopUp.instance;var picker=popup?popup.GetComponent(Types.By("StarlightCabaret.CabaretSkinPicker")):null;if(!picker&&age<5)return;Check(picker,"final wardrobe opened through Esc button");((MenuButton[])F(picker,"tabs"))[1].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();RosterNext();return;}
-+  if(rosterPhase==14){if(age<.8f)return;var popup=MenuPagePopUp.instance;Check(popup,"wardrobe popup remains open after role tab");var image=popup.GetComponentsInChildren<UnityEngine.UI.RawImage>(false).FirstOrDefault(i=>i.name=="Portrait"&&i.texture);Check(image,"role card portrait texture exists");Check(image.texture.width==19*128,"final 19-tile atlas loaded in game");ScreenCapture.CaptureScreenshot(StaffOut+"picker-final.png");RosterNext();return;}
++  if(rosterPhase==14){if(age<.8f)return;var popup=MenuPagePopUp.instance;Check(popup,"wardrobe popup remains open after role tab");var image=popup.GetComponentsInChildren<UnityEngine.UI.RawImage>(false).FirstOrDefault(i=>i.name=="Portrait"&&i.texture);Check(image,"role card portrait texture exists");Check(image.texture.width==28*128,"final 28-tile atlas loaded in game");ScreenCapture.CaptureScreenshot(StaffOut+"picker-final.png");RosterNext();return;}
 +  if(rosterPhase==15){if(age<.8f)return;Done=true;}
 + }
 + static bool rgbSampled;static float rgbAt;static Color rgbBefore;
 + static Color StaffRGB(){var glow=UnityEngine.Object.FindObjectsOfType(Types.By("StarlightCabaret.StaffWardrobeGlow"),true).OfType<MonoBehaviour>().FirstOrDefault(c=>c.isActiveAndEnabled&&c.name.Contains("AuroraDJ"));Check(glow,"DJ emission component exists");var block=new MaterialPropertyBlock();glow.GetComponent<Renderer>().GetPropertyBlock(block,1);return block.GetColor("_Color");}
-+ static int staffIndex,staffPhase;static float staffAt;static object staffWardrobe;
++ static readonly int[] staffIds={11,12,13,20,21,26,14,15,16,22,23,27,17,18,19,24,25,28};static int staffIndex,staffPhase;static float staffAt;static object staffWardrobe;
 + static string StaffOut=Environment.GetEnvironmentVariable("RED_STAFF_OUT")??"Z:/Users/server/.openclaw/workspace/tmp/220-skins/";
 + static void StaffVerify(){
 +  float age=Time.realtimeSinceStartup-staffAt;
-+  var role=staffIndex<3?"dj":staffIndex<6?"operator":"host";
++  var role=staffIndex<6?"dj":staffIndex<12?"operator":"host";
 +  if(staffPhase==0){
 +   var plugin=UnityEngine.Object.FindObjectsOfType<BepInEx.BaseUnityPlugin>().First(p=>p.GetType().FullName=="StarlightCabaret.CabaretPlugin");
 +   staffWardrobe=AccessTools.PropertyGetter(plugin.GetType(),"Wardrobe")?.Invoke(plugin,null)??F(plugin,"Wardrobe");
 +   Grant(actor,role);staffPhase=1;staffAt=Time.realtimeSinceStartup;return;
 +  }
 +  if(staffPhase==1){if((string)Own["role"]["kind"]!=role||age<.5f)return;
-+   AccessTools.Method(staffWardrobe.GetType(),"Select").Invoke(staffWardrobe,new object[]{11+staffIndex});staffPhase=2;staffAt=Time.realtimeSinceStartup;return;
++   AccessTools.Method(staffWardrobe.GetType(),"Select").Invoke(staffWardrobe,new object[]{staffIds[staffIndex]});staffPhase=2;staffAt=Time.realtimeSinceStartup;return;
 +  }
-+  if(staffPhase==2){if(staffIndex==0&&age>.3f&&!rgbSampled){rgbBefore=StaffRGB();rgbSampled=true;rgbAt=Time.realtimeSinceStartup;return;}if(age<1.5f||staffIndex==0&&Time.realtimeSinceStartup-rgbAt<.7f)return; if(staffIndex==0){var rgbNow=StaffRGB();Check(((Vector4)rgbNow-(Vector4)rgbBefore).sqrMagnitude>.0001f,"headphone and garland RGB changes over distinct frames: "+rgbBefore+" -> "+rgbNow);}Check((int)Own["costume"]==11+staffIndex,"staff costume replicated "+(11+staffIndex));
-+   if(staffIndex%3==2)StaffGallery(staffIndex-2);
-+   staffIndex++;if(staffIndex<9){Grant(actor,staffIndex<3?"dj":staffIndex<6?"operator":"host");staffPhase=1;staffAt=Time.realtimeSinceStartup;return;}
++  if(staffPhase==2){if(staffIndex==0&&age>.3f&&!rgbSampled){rgbBefore=StaffRGB();rgbSampled=true;rgbAt=Time.realtimeSinceStartup;return;}if(age<1.5f||staffIndex==0&&Time.realtimeSinceStartup-rgbAt<.7f)return; if(staffIndex==0){var rgbNow=StaffRGB();Check(((Vector4)rgbNow-(Vector4)rgbBefore).sqrMagnitude>.0001f,"headphone and garland RGB changes over distinct frames: "+rgbBefore+" -> "+rgbNow);}Check((int)Own["costume"]==staffIds[staffIndex],"staff costume replicated "+(staffIds[staffIndex]));
++   if(staffIndex%6==5)StaffGallery(staffIndex-5);
++   staffIndex++;if(staffIndex<staffIds.Length){Grant(actor,staffIndex<6?"dj":staffIndex<12?"operator":"host");staffPhase=1;staffAt=Time.realtimeSinceStartup;return;}
 +   MenuManager.instance.PageOpen(MenuPageIndex.Escape);staffPhase=3;staffAt=Time.realtimeSinceStartup;return;
 +  }
 +  if(staffPhase==3){if(age<1)return;var esc=UnityEngine.Object.FindObjectOfType<MenuPageEsc>();esc.GetComponentsInChildren<MenuButton>(false).First(b=>b.name=="Christmas skins").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();staffPhase=4;staffIndex=0;staffAt=Time.realtimeSinceStartup;return;}
 +  if(staffPhase==4){if(age<.8f)return;var popup=MenuPagePopUp.instance;Check(popup,"staff picker opened");var picker=popup.GetComponent(Types.By("StarlightCabaret.CabaretSkinPicker"));
 +   var tabs=(MenuButton[])AccessTools.Field(picker.GetType(),"tabs").GetValue(picker);tabs[staffIndex].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
 +   staffPhase=5;staffAt=Time.realtimeSinceStartup;return;}
-+  if(staffPhase==5){if(age<.5f)return;var popup=MenuPagePopUp.instance;var cards=popup.GetComponentsInChildren<MenuButton>(false).Where(b=>b.name.StartsWith("Skin ")).ToArray();Check(cards.Length==(staffIndex==0?10:3),"role tab card count "+staffIndex);
++  if(staffPhase==5){if(age<.5f)return;var popup=MenuPagePopUp.instance;var cards=popup.GetComponentsInChildren<MenuButton>(false).Where(b=>b.name.StartsWith("Skin ")).ToArray();Check(cards.Length==(staffIndex==0?10:6),"role tab card count "+staffIndex);
 +   if(staffIndex==1){var before=(int)Own["costume"];cards[0].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();Check((int)AccessTools.PropertyGetter(staffWardrobe.GetType(),"Selected").Invoke(staffWardrobe,null)==before,"host cannot select DJ costume");}
 +   ScreenCapture.CaptureScreenshot(StaffOut+"picker-"+staffIndex+".png");staffIndex++;staffPhase=staffIndex<4?4:6;staffAt=Time.realtimeSinceStartup;return;
 +  }
@@ -114,10 +114,10 @@
 +  var gallery=new GameObject("Staff gallery");gallery.transform.position=new Vector3(0,40,0);
 +  var models=Activator.CreateInstance(Types.By("StarlightCabaret.WardrobeModels"),true);
 +  var attach=AccessTools.Method(models.GetType(),"Attach",new[]{typeof(int),typeof(Transform)});
-+  var reviewRigs=new Transform[3];
-+  for(int j=0;j<3;j++){
-+   var rig=reviewRigs[j]=CopyRig(source,gallery.transform);rig.localPosition=new Vector3((j-1)*1.2f,0,0);rig.localRotation=Quaternion.Euler(0,j==0?20:j==2?-20:0,0);rig.localScale=Vector3.one;
-+   var roots=(GameObject[])attach.Invoke(models,new object[]{first+j+11,rig});Check(roots.Length==5,"five fitted sockets for staff "+(first+j+11));foreach(var part in roots){var glow=part.GetComponent(Types.By("StarlightCabaret.StaffWardrobeGlow"));if(glow)AccessTools.Method(glow.GetType(),"LateUpdate").Invoke(glow,null);}
++  var reviewRigs=new Transform[6];
++  for(int j=0;j<6;j++){
++   var rig=reviewRigs[j]=CopyRig(source,gallery.transform);rig.localPosition=new Vector3((j-2.5f)*1.2f,0,0);rig.localRotation=Quaternion.Euler(0,j==0?20:j==5?-20:0,0);rig.localScale=Vector3.one;
++   var roots=(GameObject[])attach.Invoke(models,new object[]{staffIds[first+j],rig});Check(roots.Length==5,"five fitted sockets for staff "+(staffIds[first+j]));foreach(var part in roots){var glow=part.GetComponent(Types.By("StarlightCabaret.StaffWardrobeGlow"));if(glow)AccessTools.Method(glow.GetType(),"LateUpdate").Invoke(glow,null);}
 +  }
 +  var lamp=new GameObject("Gallery key");lamp.transform.SetParent(gallery.transform);lamp.transform.localPosition=new Vector3(-2,3,3);lamp.transform.LookAt(gallery.transform.position);var light=lamp.AddComponent<Light>();light.type=LightType.Point;light.range=12;light.intensity=1.4f;
 +  var fill=new GameObject("Gallery fill");fill.transform.SetParent(gallery.transform);fill.transform.localPosition=new Vector3(3,2,2);var fl=fill.AddComponent<Light>();fl.type=LightType.Point;fl.range=10;fl.intensity=1f;
@@ -126,12 +126,12 @@
 +  var rt=new RenderTexture(1200,800,24);cam.targetTexture=rt;cam.Render();var old=RenderTexture.active;RenderTexture.active=rt;var tex=new Texture2D(1200,800,TextureFormat.RGB24,false);tex.ReadPixels(new Rect(0,0,1200,800),0,0);tex.Apply();File.WriteAllBytes(StaffOut+"gallery-"+first+".png",tex.EncodeToPNG());RenderTexture.active=old;
 +  // Portraits use the same game shader, rig and costume as the review render.
 +  cam.orthographicSize=.60f;
-+  for(int j=0;j<3;j++) {
-+   for(int k=0;k<3;k++)reviewRigs[k].gameObject.SetActive(k==j);
++  for(int j=0;j<6;j++) {
++   for(int k=0;k<6;k++)reviewRigs[k].gameObject.SetActive(k==j);
 +   var active=reviewRigs[j];var head=active.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="Head Top")??active;
 +   var hb=new Bounds(head.position,Vector3.zero);foreach(var r in head.GetComponentsInChildren<Renderer>())hb.Encapsulate(r.bounds);
 +   float top=hb.max.y+.08f;var centre=new Vector3(active.position.x,top-.60f,active.position.z);cam.transform.position=centre+Vector3.forward*4;cam.transform.LookAt(centre);
-+   var pr=new RenderTexture(128,128,24);cam.targetTexture=pr;cam.Render();RenderTexture.active=pr;var tile=new Texture2D(128,128,TextureFormat.RGB24,false);tile.ReadPixels(new Rect(0,0,128,128),0,0);tile.Apply();File.WriteAllBytes(StaffOut+"portrait-"+(first+j+11)+".png",tile.EncodeToPNG());RenderTexture.active=old;cam.targetTexture=null;UnityEngine.Object.Destroy(tile);UnityEngine.Object.Destroy(pr);
++   var pr=new RenderTexture(128,128,24);cam.targetTexture=pr;cam.Render();RenderTexture.active=pr;var tile=new Texture2D(128,128,TextureFormat.RGB24,false);tile.ReadPixels(new Rect(0,0,128,128),0,0);tile.Apply();File.WriteAllBytes(StaffOut+"portrait-"+(staffIds[first+j])+".png",tile.EncodeToPNG());RenderTexture.active=old;cam.targetTexture=null;UnityEngine.Object.Destroy(tile);UnityEngine.Object.Destroy(pr);
 +  }
 +  cam.targetTexture=null;UnityEngine.Object.Destroy(rt);UnityEngine.Object.Destroy(tex);UnityEngine.Object.Destroy(camgo);UnityEngine.Object.Destroy(gallery);((IDisposable)models).Dispose();
 + }

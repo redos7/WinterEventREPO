@@ -2,6 +2,13 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## What's new in 2.22.0
+
+- Six costumes per stage role. The new performers include punk DJ Искра, instant photographer Ирис and jazz singer Дива. Vinyl now wears his headphones under the cap.
+- Each DJ reacts to the track differently. Aurora sends a wave along 22 bulbs. Vinyl alternates turquoise and amber between the two earcups and tape hubs. Prism pairs a double visor flash with a seven-band spectrum display. Ня has a pulsing heart and cat ears. Сирена sends a returning wave over the ribs of a shell. Искра’s seven mohawk locks light up one by one from front to back as the track gets louder. Her headphones and the lightning bolt on her jacket follow the beat.
+- Camera operators have focusing lenses, moving film reels, a broadcast meter, a radar sweep or an instant camera that feeds a miniature print after the flash. Live transmission lights up the operator's equipment.
+- Hosts wear a working pocket watch, swaying plumes and ribbons or orbiting planets. Jewellery brightens when the host speaks into the stage microphone.
+
 ## What's new in 2.21.3
 
 All six drinks now spill like the museum cocktail in R.E.P.O. Tilt a cup past about 66° or move it faster than 7 m/s and its remaining contents and floating garnish spill in one splash. This also works while holding a cup. Below those thresholds the surface can sway within the bowl, and you can still drink one sip at a time. Spilt cups refill on the usual cabaret schedule.
@@ -37,7 +44,7 @@ The client and the native world both need this update for the new inventory and 
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.21.3.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.22.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. Native server operators must also update the world server to enable presets 20–28. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -53,7 +60,7 @@ The cabaret disables distance fog and the dust particles that follow the local p
 
 ## Christmas wardrobe
 
-Inside Starlight Cabaret, press **Esc → Skins** and choose a portrait to equip that costume. The guest tab has ten characters, including Noël as Father Christmas and Yelena as the Snow Maiden. The DJ, operator and host tabs each have three more looks. You can preview every tab and equip the staff costumes for your assigned role. New players and players who previously selected Original start in Kaspar. Press **Back** or **Esc** to return to the pause menu. Your selection carries over to your next visit and is visible to guests with the same mod version and cosmetics enabled in ordinary hosted games. Native rooms always display the selected event costume.
+Inside Starlight Cabaret, press **Esc → Skins** and choose a portrait to equip that costume. The guest tab has ten characters, including Noël as Father Christmas and Yelena as the Snow Maiden. The DJ, operator and host tabs each have six more looks. You can preview every tab and equip the staff costumes for your assigned role. New players and players who previously selected Original start in Kaspar. Press **Back** or **Esc** to return to the pause menu. Your selection carries over to your next visit and is visible to guests with the same mod version and cosmetics enabled in ordinary hosted games. Native rooms always display the selected event costume.
 
 Lucía’s five candle flames flicker at their wicks and lean as she moves. Kaspar’s plume sways from its brass collar and settles after a stop. Finn’s bell, Lumi’s lantern and Noël’s pompom swing from their mounts. Otto’s winding key turns. Bram sheds a little flour, Sylvie’s shoes sparkle, Alba drops petals and Yelena kicks up ice crystals as they move.
 
