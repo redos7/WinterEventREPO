@@ -6,6 +6,12 @@ inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
+## Cocktail glass physics
+
+The world checks each cup after each physics step (50 Hz). As with the game’s Martini Glass, the first step where the cup’s up vector has a world Y component below 0.4 (about 66.4° from vertical) or the cup’s speed exceeds 7 m/s spills every remaining sip. This also applies in the hand. A cup can land upright after a gentle toss with its contents intact. The estate has no physics carts.
+
+The snapshot records the event once in `spilt`, with the position on the lip and a downward direction in `spill`. A thrown cup that spills wets bystanders near the spill, excluding the thrower. The additive flag `spilled_empty` remains set until the cup is refilled. It distinguishes a spilled cup from one emptied by sipping, including for guests who join later. The three-sip action, automatic return and older clients’ explicit `drink_splash` action remain available.
+
 ## Festive inventory and cooking in 2.21.1
 
 Run the new Rust world with its matching `data/cabaret.json`. A previous map without the three authored fire locations cannot provide cooking.
@@ -308,8 +314,7 @@ They are grabbed, carried, thrown and pushed by the same code as every other pro
 - `drink_sip {drink}`: only for the player holding that cup, one per two seconds, three to a cup;
 - `drink_splash {drink}`: only in the hand; empties the cup, records where from and which way
   (`spill`), and lists in `hit` the players within three metres inside a cone of twenty-five degrees;
-- a cup tipped past the horizontal for a third of a second (upside down, if it is held) spills what
-  it has without anybody asking;
+- an automatic spill empties the cup when the current motion exceeds the limits in “Cocktail glass physics” above;
 - empty and alone for twenty seconds, or astray for two minutes, a cup is put back at its place full.
 
 `drink_take` and `drink_return` are gone with the picture they moved.
@@ -417,9 +422,7 @@ it was being set down on. The hold remembers where it was last pulled to (`Grab:
   `throw_velocity`), and it replaces the hold's velocity, so waving a thing about does not throw it faster: at full strength a snowball goes at 14 m/s, a 1 kg parcel 5.7, a 2 kg crate 3.4, a 5 kg
   trunk 1.7. No `prop_release` follows a throw. `throw` is in `implemented`; a client that does not find it
   there keeps the 2.17 use key.
-- **A thrown cup** (`drinks.rs`) splashes where it comes down (the first jolt of its pace beyond falling),
-  over whoever stands within 1.1 m; caught again in the air it keeps its drink, and so does one the server
-  sets down itself while it flies (bought again, put back by the host or as litter).
+- **A thrown cup** can wet bystanders where the spill occurs. The current tilt and speed thresholds are described in “Cocktail glass physics” above.
 - **Snowballs on snow** (`snow.rs`): snow is soft ground. A small snowball coming down on it bursts only
   above 9 m/s when it loses a quarter of its pace in a tick (on anything hard, as before, above 5.5 m/s
   when it stops dead): a toss lies whole, a hard throw bursts even skimming along.
