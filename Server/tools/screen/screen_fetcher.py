@@ -628,9 +628,13 @@ class Fetcher:
                     return  # a seek into what is not downloaded yet: from the cache once it is all there
                 if v.failures >= 4:
                     return
-                if v.formats == ('plex', 'plex') and frontier > start + 30:
-                    return
-                self.run = Run(self, v, frontier, limit=30 if v.formats == ('plex', 'plex') else None)
+                limit = None
+                if v.formats == ('plex', 'plex'):
+                    # Refill in batches once less than 30 s remains; never encode past the 60 s horizon.
+                    if frontier >= start + 15:
+                        return
+                    limit = max(1, min(30, start + 30 - frontier))
+                self.run = Run(self, v, frontier, limit=limit)
                 return
             if run:
                 return
