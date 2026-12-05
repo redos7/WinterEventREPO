@@ -72,12 +72,13 @@ def build_staff(name):
     w.socket='Head'
     if role==0:
         # Head fitting is authored at hat scale then fitted to the stock dome.
-        w.cord('padded headband',[(.49*cos(pi*j/32),.03,.02+.49*sin(pi*j/32)) for j in range(33)],.05,p['dark'],12)
+        rise=.72 if variant==1 else .49
+        w.cord('padded headband',[(.49*cos(pi*j/32),.03,-.33+rise*sin(pi*j/32)) for j in range(33)],.05,p['dark'],12)
         for s in (-1,1):
-            w.orb('ear cushion',(s*.49,.015,.015),(.085,.15,.17),p['dark'])
-            w.orb('ear housing',(s*.55,.015,.015),(.055,.135,.15),p['trim'])
+            w.orb('ear cushion',(s*.49,.015,-.335),(.085,.15,.17),p['dark'])
+            w.orb('ear housing',(s*.55,.015,-.335),(.055,.135,.15),p['trim'])
             # Rims distinct by variant, all clean closed silhouettes.
-            w.cord('RGB headphone rim',[(s*.598,.015+.105*cos(tau*j/32),.015+.12*sin(tau*j/32)) for j in range(33)],.014,rgb)
+            w.cord('RGB headphone rim',[(s*.598,.015+.105*cos(tau*j/32),-.335+.12*sin(tau*j/32)) for j in range(33)],.014,rgb)
         if variant==1:w.lathe('watch cap',[(.12,.43,.35),(.26,.40,.32),(.37,.23,.19),(.40,.03,.03)],p['cloth'])
         if variant==2:w.cord('angular visor',[(-.36,-.26,.06),(0,-.41,.03),(.36,-.26,.06)],.035,p['metal'])
     elif role==1:
@@ -87,10 +88,10 @@ def build_staff(name):
         elif variant==1:
             w.lathe('director beret',[(.0,.46,.38),(.10,.56,.44),(.18,.48,.39),(.23,.08,.08)],p['cloth'],lambda x,y,z,a:(x+.12*z,y,z))
         else:
-            w.cord('production headset',[(.48*cos(pi*j/24),.08,.48*sin(pi*j/24)) for j in range(25)],.032,p['dark'])
-            w.orb('monitor earpad',(.49,.08,.0),(.07,.13,.14),p['dark'])
-        w.cord('talkback boom',[(.49,-.04,.0),(.38,-.32,-.04),(.22,-.43,-.06)],.014,p['metal'])
-        w.orb('talkback capsule',(.22,-.43,-.06),(.035,.03,.03),p['dark'])
+            w.cord('production headset',[(.48*cos(pi*j/24),.08,-.35+.48*sin(pi*j/24)) for j in range(25)],.032,p['dark'])
+            w.orb('monitor earpad',(.49,.08,-.35),(.07,.13,.14),p['dark'])
+        w.cord('talkback boom',[(.49,-.04,-.35),(.38,-.32,-.39),(.22,-.43,-.41)],.014,p['metal'])
+        w.orb('talkback capsule',(.22,-.43,-.41),(.035,.03,.03),p['dark'])
     else:
         if variant==1:
             w.lathe('ringmaster topper',[(0,.57,.47),(.04,.57,.47),(.06,.44,.36),(.40,.46,.37),(.43,.48,.39)],p['dark'])

@@ -85,7 +85,7 @@ namespace StarlightCabaret
             card.resizeButton = false;
             card.customHoverArea = true;
             card.holdLogic = false;
-            float total = Columns * CardWidth + (Columns - 1) * Gap;
+            float total = index < 10 ? Columns * CardWidth + (Columns - 1) * Gap : 3 * CardWidth + 2 * Gap;
             Place((RectTransform)card.transform, -total / 2 + column * (CardWidth + Gap), GridTop - CardHeight - row * (CardHeight + Gap), CardWidth, CardHeight);
             var option = ChristmasWardrobe.Options[index];
             CabaretPauseMenu.SetAction(card, option.Name, () => { wardrobe.Select(preset); Refresh(); });
