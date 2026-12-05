@@ -255,7 +255,7 @@ namespace StarlightCabaret
         {
             if(!screenClocked)return -1;double now=Time.unscaledTimeAsDouble,crept=screenClock+(now-screenClockAt)*.003;
             float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
-            return (now-crept+Mathf.Clamp(rtt/2000f,0,.1f))*30;
+            return (now-crept+Mathf.Clamp(rtt/2000f,0,.1f))*NativeCabaretClient.TickHz;
         }
         const float MostAhead=.2f;
         /// Where the server has a prop now, as far as this client can tell: its newest pose carried forward by its speed and

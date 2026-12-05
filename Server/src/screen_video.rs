@@ -36,6 +36,7 @@ const SCREEN_SEGMENT: std::ops::RangeInclusive<f64> = 0.5..=10.;
 pub enum ScreenCommand {
     /// Host: queue a YouTube link (youtube.com/watch?v=, youtu.be/, youtube.com/shorts/, m.youtube.com).
     Add { link: String },
+    Film { id: String },
     /// Host: put a queued video on the screen, from its beginning (it starts as soon as its first segments exist).
     Show { item: u32 },
     Pause,
@@ -57,6 +58,8 @@ pub enum ScreenCommand {
 /// What the fetcher says (status.json). Everything in it is checked before it reaches a client.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct FetchStatus {
+    #[serde(default)]
+    pub films: BTreeMap<String, String>,
     /// Where clients fetch segments: <base><key>/v<n>.webm and <base><key>/a<n>.opk.
     #[serde(default)]
     pub base: String,
@@ -88,7 +91,7 @@ pub struct FetchVideo {
     pub have: Vec<[u32; 2]>,
 }
 /// Why a video cannot be played, as the fetcher says it; anything else reads "failed".
-const SCREEN_ERRORS: [&str; 14] = ["live", "upcoming", "age_restricted", "private", "members_only", "unavailable", "too_long", "download_failed", "convert_failed", "no_space", "timeout", "failed", "no_formats", "geo_blocked"];
+const SCREEN_ERRORS: [&str; 16] = ["live", "upcoming", "age_restricted", "private", "members_only", "unavailable", "too_long", "download_failed", "convert_failed", "no_space", "timeout", "failed", "no_formats", "geo_blocked", "plex_unavailable", "plex_unsupported"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -96,10 +99,10 @@ enum ScreenState { Preparing, Ready, Error }
 /// Where a video comes from; who may run it follows from it (YouTube: the host; a film: the operator, later).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum ScreenSource { Youtube }
+enum ScreenSource { Youtube, Plex }
 impl ScreenSource {
-    fn role(self) -> StageRole { match self { ScreenSource::Youtube => StageRole::Host } }
-    fn refusal(self) -> &'static str { match self { ScreenSource::Youtube => "host_required" } }
+    fn role(self) -> StageRole { match self { ScreenSource::Youtube => StageRole::Host, ScreenSource::Plex => StageRole::Operator } }
+    fn refusal(self) -> &'static str { match self { ScreenSource::Youtube => "host_required", ScreenSource::Plex => "operator_required" } }
 }
 #[derive(Clone, Debug)]
 struct ScreenItem {
@@ -154,6 +157,7 @@ impl ScreenPlay {
 #[derive(Debug)]
 pub(crate) struct Screen {
     queue: Vec<ScreenItem>,
+    films: BTreeMap<String, String>,
     serial: u32,
     current: Option<ScreenPlay>,
     volume: u8,
@@ -162,7 +166,7 @@ pub(crate) struct Screen {
 }
 impl Default for Screen {
     fn default() -> Self {
-        Self { queue: Vec::new(), serial: 0, current: None, volume: SCREEN_DEFAULT_VOLUME, base: String::new(), fetcher_seen: false }
+        Self { queue: Vec::new(), films: BTreeMap::new(), serial: 0, current: None, volume: SCREEN_DEFAULT_VOLUME, base: String::new(), fetcher_seen: false }
     }
 }
 
@@ -255,13 +259,25 @@ impl Room {
             return Ok(());
         }
         // The queue is the host's (the one source for now); what is on the screen is run by its source's role.
-        let source = ScreenSource::Youtube;
+        let source = match &command {
+            ScreenCommand::Film { .. } => ScreenSource::Plex,
+            ScreenCommand::Add { .. } => ScreenSource::Youtube,
+            ScreenCommand::Show { item } | ScreenCommand::Remove { item } => self.screen.queue[self.screen_item(*item)?].source,
+            _ => self.screen.current.and_then(|c| self.screen.queue.iter().find(|i| i.item == c.item)).map(|i| i.source).unwrap_or(if kind == StageRole::Operator { ScreenSource::Plex } else { ScreenSource::Youtube }),
+        };
+        if let ScreenCommand::Show { .. } = command {
+            if let Some(current) = self.screen.current.and_then(|c| self.screen.queue.iter().find(|i| i.item == c.item)) {
+                if current.source.role() != kind { return Err(current.source.refusal().into()); }
+            }
+        }
         if kind != source.role() { return Err(source.refusal().into()); }
         let now = self.tick;
         match command {
             ScreenCommand::Ready { .. } => unreachable!(),
-            ScreenCommand::Add { link } => {
-                let id = youtube_id(&link).ok_or("invalid_link")?;
+            ScreenCommand::Add { link } | ScreenCommand::Film { id: link } => {
+                let id = if source == ScreenSource::Plex {
+                    if !self.screen.films.contains_key(&link) { return Err("unknown_film".into()); } link
+                } else { youtube_id(&link).ok_or("invalid_link")? };
                 if self.screen.queue.iter().any(|i| i.id == id) { return Err("already_queued".into()); }
                 if self.screen.queue.len() >= SCREEN_QUEUE { return Err("queue_full".into()); }
                 self.screen.serial += 1;
@@ -291,7 +307,7 @@ impl Room {
             }
             ScreenCommand::Next => {
                 let from = self.screen.current.and_then(|c| self.screen.queue.iter().position(|i| i.item == c.item));
-                let next = self.screen.queue.iter().enumerate().skip(from.map_or(0, |f| f + 1)).find(|(_, i)| i.state != ScreenState::Error).map(|(n, _)| n);
+                let next = self.screen.queue.iter().enumerate().skip(from.map_or(0, |f| f + 1)).find(|(_, i)| i.state != ScreenState::Error && i.source == source).map(|(n, _)| n);
                 match next {
                     Some(n) => self.screen_put(n)?,
                     None => return Err("no_next_video".into()),
@@ -345,7 +361,7 @@ impl Room {
         let duration = self.screen.queue[index].duration;
         if c.running() && duration > 0. && c.position(self.tick) >= duration {
             self.screen.current = None;
-            if let Some(next) = self.screen.queue.iter().enumerate().skip(index + 1).find(|(_, i)| i.state != ScreenState::Error).map(|(n, _)| n) {
+            if let Some(next) = self.screen.queue.iter().enumerate().skip(index + 1).find(|(_, i)| i.state != ScreenState::Error && i.source == self.screen.queue[index].source).map(|(n, _)| n) {
                 let _ = self.screen_put(next);
             }
             self.revision += 1;
@@ -366,7 +382,9 @@ impl Room {
     }
     /// What the fetcher has made of the queue; `now` in Unix seconds.
     pub fn screen_status(&mut self, status: &FetchStatus, now: f64) {
-        let mut changed = false;
+        let films: BTreeMap<String,String> = status.films.iter().filter(|(id,_)| id.len()==11 && id.starts_with('P') && id[1..].bytes().all(|b| b.is_ascii_digit())).take(2000).map(|(id,title)| (id.clone(),screen_title(title))).collect();
+        let mut changed = films != self.screen.films;
+        self.screen.films = films;
         let alive = status.alive.is_finite() && now - status.alive < SCREEN_FETCHER_STALE;
         let base = if screen_base_ok(&status.base) { status.base.clone() } else { String::new() };
         if base != self.screen.base { self.screen.base = base; changed = true; }
@@ -401,7 +419,7 @@ impl Room {
     fn screen_snapshot(&self) -> Value {
         let s = &self.screen;
         json!({
-            "fetcher": s.fetcher_seen, "volume": s.volume,
+            "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume,
             "queue": s.queue.iter().map(|i| json!({"item": i.item, "source": i.source, "id": i.id, "title": i.title, "duration": i.duration, "state": i.state, "error": i.error, "made": i.made()})).collect::<Vec<_>>(),
         })
     }

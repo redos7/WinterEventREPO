@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Events;
@@ -13,13 +14,16 @@ namespace StarlightCabaret {
   /// The link in the clipboard goes to the server as it is: the server takes the video's id out of it or refuses.
   internal static void Paste(){string link=(GUIUtility.systemCopyBuffer??"").Trim();if(link.Length>300)link=link.Substring(0,300);LastPaste=link;Do(new JObject{{"do","add"},{"link",link}});}
   internal static string LastPaste="";
+  static string filmFilter="";static int filmPage;
   static JObject Play=>NativeCabaretClient.World?["screen_play"] as JObject;
-  internal static string Signature(JObject world)=>world==null?"":world["screen"]?.ToString(Newtonsoft.Json.Formatting.None)+"|"+world["screen_ready"]?.ToString(Newtonsoft.Json.Formatting.None)+"|"+((world["screen_play"] as JObject)?["playing"])+((world["screen_play"] as JObject)?["waiting"])+((world["screen_play"] as JObject)?["item"])+"|"+world["stage_roles"]?["broadcast"];
+  internal static string Signature(JObject world)=>world==null?"":world["screen"]?.ToString(Newtonsoft.Json.Formatting.None)+"|"+world["screen_ready"]?.ToString(Newtonsoft.Json.Formatting.None)+"|"+((world["screen_play"] as JObject)?["playing"])+((world["screen_play"] as JObject)?["waiting"])+((world["screen_play"] as JObject)?["item"])+"|"+world["stage_roles"]?["broadcast"]+"|"+filmPage+"|"+filmFilter;
   /// Where the video on the screen is now, from the world's playhead and this client's clock.
   internal static double Position(JObject play){if(play==null)return 0;double at=(double?)play["at"]??0;ulong tick=(ulong?)play["tick"]??0;double ticks=NativeProps.TickNow();
-   if((bool?)play["playing"]!=true||(bool?)play["waiting"]==true||ticks<tick)return at;return Math.Min((double?)play["duration"]??0,at+(ticks-tick)/30.0);}
+   if((bool?)play["playing"]!=true||(bool?)play["waiting"]==true||ticks<tick)return at;return Math.Min((double?)play["duration"]??0,at+(ticks-tick)/(double)NativeCabaretClient.TickHz);}
   static string Why(string error){
    switch(error){
+    case "plex_unavailable":return "файл фильма недоступен на NAS";
+    case "plex_unsupported":return "Dolby Vision profile 5 пока не поддерживается";
     case "live":return "прямые трансляции не показываем";
     case "upcoming":return "трансляция ещё не началась";
     case "age_restricted":return "видео 18+, без входа в аккаунт не открыть";
@@ -40,7 +44,9 @@ namespace StarlightCabaret {
   internal static string Fill(List<(string text,(string label,UnityAction action)[] buttons)> lines,out int liveRow,out Func<string> liveText){
    var world=NativeCabaretClient.World;var screen=world?["screen"] as JObject;var play=Play;var ready=world?["screen_ready"] as JObject;liveRow=-1;liveText=null;
    if(screen==null){lines.Add(("Этот сервер ещё не умеет показывать видео",Array.Empty<(string,UnityAction)>()));return "Экран";}
+   bool film=(string)StageRoles.Mine?["role"]?["kind"]=="operator";
    var queue=(JArray)screen["queue"];int volume=(int?)screen["volume"]??80;int shown=(int?)world["stage_roles"]?["broadcast"]??0;
+   bool own=play==null||(((string)play["source"]=="plex")==film);
    if(play!=null){
     bool playing=(bool?)play["playing"]==true,waiting=(bool?)play["waiting"]==true;double duration=(double?)play["duration"]??0;string title=(string)play["title"];if(string.IsNullOrWhiteSpace(title))title="видео";
     liveRow=lines.Count;
@@ -52,7 +58,8 @@ namespace StarlightCabaret {
     lines.Add(("Готово у "+n+" из "+m+(failed>0?" · не грузится у "+failed:"")+" · громкость в зале "+volume+"%",new (string,UnityAction)[]{("Тише",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Max(0,volume-10)}})),("Громче",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Min(100,volume+10)}}))}));
    }
    else lines.Add((shown>0?"Экран сцены: трансляция оператора":"Экран сцены свободен · громкость в зале "+volume+"%",shown>0?Array.Empty<(string,UnityAction)>():new (string,UnityAction)[]{("Тише",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Max(0,volume-10)}})),("Громче",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Min(100,volume+10)}}))}));
-   lines.Add(("Скопируйте ссылку на YouTube и вставьте её сюда",new (string,UnityAction)[]{("Вставить ссылку",Paste)}));
+   if(!film)lines.Add(("YouTube · скопируйте ссылку и вставьте её сюда",new (string,UnityAction)[]{("Вставить ссылку",Paste)}));
+
    if((bool?)screen["fetcher"]!=true)lines.Add(("  Сервер видео не отвечает — ссылки подождут его",Array.Empty<(string,UnityAction)>()));
    if(queue.Count==0)lines.Add(("  Очередь пуста",Array.Empty<(string,UnityAction)>()));
    int current=(int?)play?["item"]??0;
@@ -61,13 +68,29 @@ namespace StarlightCabaret {
     double duration=(double?)q["duration"]??0;int made=(int?)q["made"]??0;
     string tail=state=="error"?" · нельзя: "+Why((string)q["error"]):state=="preparing"?" · узнаю…":made>=100?" · готово":" · готовится "+made+"%";
     var buttons=new List<(string,UnityAction)>();
-    if(state!="error"&&item!=current)buttons.Add(("Показать",()=>Do(new JObject{{"do","show"},{"item",item}})));
-    buttons.Add(("Убрать",()=>Do(new JObject{{"do","remove"},{"item",item}})));
+    if(state!="error"&&item!=current&&((string)q["source"]=="plex")==film)buttons.Add(("Показать",()=>Do(new JObject{{"do","show"},{"item",item}})));
+    if(((string)q["source"]=="plex")==film)buttons.Add(("Убрать",()=>Do(new JObject{{"do","remove"},{"item",item}})));
     lines.Add(((item==current?"▶ ":"")+(i+1)+". "+title+(duration>0?" · "+Clock(duration):"")+tail,buttons.ToArray()));
+   }
+   if(!own){for(int j=0;j<Math.Min(2,lines.Count);j++)lines[j]=(lines[j].text,Array.Empty<(string,UnityAction)>());}
+   if(film){
+    var films=screen["films"] as JObject;
+    lines.Add(("Plex · медиатека"+(filmFilter.Length>0?" · «"+filmFilter+"»":""),new (string,UnityAction)[]{("Поиск: вставить",()=>{filmFilter=(GUIUtility.systemCopyBuffer??"").Trim();if(filmFilter.Length>100)filmFilter=filmFilter.Substring(0,100);filmPage=0;}),("Сбросить",()=>{filmFilter="";filmPage=0;})}));
+    var matches=films?.Properties().Where(f=>((string)f.Value).IndexOf(filmFilter,StringComparison.OrdinalIgnoreCase)>=0).OrderBy(f=>(string)f.Value).ToArray();
+    if(matches==null||matches.Length==0)lines.Add((films==null||!films.HasValues?"Plex пока недоступен · проверьте подключение на сервере":"По этому названию фильмов нет",Array.Empty<(string,UnityAction)>()));
+    else {
+     int pages=(matches.Length+3)/4;filmPage=Mathf.Clamp(filmPage,0,pages-1);
+     lines.Add(("Фильмы · "+(filmPage+1)+" / "+pages,new (string,UnityAction)[]{("←",()=>filmPage=Math.Max(0,filmPage-1)),("→",()=>filmPage=Math.Min(pages-1,filmPage+1))}));
+     foreach(var f in matches.Skip(filmPage*4).Take(4)) {
+      string id=f.Name,title=(string)f.Value;
+      lines.Add((title,new (string,UnityAction)[]{("В очередь",()=>Do(new JObject{{"do","film"},{"id",id}}))}));
+     }
+    }
    }
    return "Экран";
   }
   internal static bool OnScreen=>Play!=null;
+  internal static bool CanControl=>Play==null||(((string)Play["source"]=="plex")==((string)StageRoles.Mine?["role"]?["kind"]=="operator"));
   internal static void Next()=>Do(new JObject{{"do","next"}});
   internal static void Stop()=>Do(new JObject{{"do","stop"}});
   /// The server's refusals of the screen's commands, in words; null for anything else.
@@ -79,6 +102,7 @@ namespace StarlightCabaret {
     case "video_error":return "Это видео показать нельзя";
     case "no_video":return "На экране ничего нет";
     case "no_next_video":return "Дальше в очереди ничего нет";
+    case "unknown_film":return "Фильм больше не доступен в медиатеке Plex";
     case "unknown_item":return "Этого видео уже нет в очереди";
     case "screen_operator":return "На экране трансляция оператора — её снимает оператор";
     case "screen_video":return "На экране видео ведущего — его снимает ведущий";

@@ -1,0 +1,88 @@
+"""Server-only Plex access. Credentials and NAS paths never enter the room snapshot."""
+import json
+import threading
+import time
+import unicodedata
+import urllib.request
+from pathlib import Path
+
+class PlexLibrary:
+    def __init__(self, env_file):
+        self.env_file = env_file
+        self.titles = {}
+        self.sources = {}
+        self.lock = threading.Lock()
+        if env_file:
+            threading.Thread(target=self.refresh, daemon=True).start()
+
+    def request(self, path):
+        env = {}
+        for line in Path(self.env_file).read_text().splitlines():
+            if '=' in line and not line.lstrip().startswith('#'):
+                k, v = line.split('=', 1)
+                env[k.strip()] = v.strip().strip('\"\'')
+        base = env.get('PLEX_BASE_URL', 'http://localhost:32400').rstrip('/')
+        req = urllib.request.Request(base + path, headers={'X-Plex-Token': env['PLEX_TOKEN'], 'Accept': 'application/json'})
+        with urllib.request.urlopen(req, timeout=20) as response:
+            return json.load(response)['MediaContainer']
+
+    def refresh(self):
+        while True:
+            try:
+                titles = {}
+                for section in self.request('/library/sections').get('Directory', []):
+                    if section.get('type') != 'movie':
+                        continue
+                    key = str(section['key'])
+                    if not key.isdigit():
+                        continue
+                    for film in self.request('/library/sections/' + key + '/all').get('Metadata', []):
+                        rk = str(film.get('ratingKey', ''))
+                        if rk.isdigit() and len(rk) <= 10:
+                            titles['P' + rk.zfill(10)] = str(film.get('title', 'Фильм')) + (' (' + str(film['year']) + ')' if film.get('year') else '')
+                with self.lock:
+                    self.titles = titles
+            except Exception:
+                pass  # Missing NAS/Plex must not stop YouTube or expose credentials in exception URLs.
+            time.sleep(60)
+
+    def catalog(self):
+        with self.lock:
+            return dict(self.titles)
+
+    def source(self, vid):
+        if vid not in self.catalog():
+            raise ValueError('unknown film')
+        md = self.request('/library/metadata/' + str(int(vid[1:])) )['Metadata'][0]
+        part = md['Media'][0]['Part'][0]
+        path = Path(part['file'])
+        if not path.is_file():
+            for form in ('NFD', 'NFC'):
+                other = Path(unicodedata.normalize(form, str(path)))
+                if other.is_file():
+                    path = other
+                    break
+        if not path.is_file():
+            raise ValueError('film unavailable on NAS')
+        streams = part.get('Stream', [])
+        audio = next((s for s in streams if s.get('streamType') == 2 and s.get('selected')), None)
+        if audio is None:
+            audio = next((s for s in streams if s.get('streamType') == 2), None)
+        video = next((s for s in streams if s.get('streamType') == 1), {})
+        # Refuse HDR until a tone-map profile is validated; don't show washed-out cinema.
+        if video.get('DOVIProfile') == 5:
+            raise ValueError('Dolby Vision profile 5 is not supported')
+        self.sources[vid] = video
+        return str(path), float(md['duration']) / 1000, int(audio['index']) if audio else None
+
+    def video_options(self, vid):
+        v = self.sources.get(vid, {})
+        width, height = int(v.get('width', 1920)), int(v.get('height', 1080))
+        hdr = v.get('colorTrc') in ('smpte2084', 'arib-std-b67')
+        if not hdr and width <= 1920:
+            return [], None
+        scale = min(1280 / width, 720 / height)
+        w, h = max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
+        tone = ':color_primaries=bt709:color_transfer=bt709:color_matrix=bt709' if hdr else ''
+        fmt = 'p010le' if int(v.get('bitDepth', 8)) > 8 else 'nv12'
+        return ['-hwaccel', 'videotoolbox', '-hwaccel_output_format', 'videotoolbox_vld'], f'scale_vt=w={w}:h={h}{tone},hwdownload,format={fmt},format=yuv420p,fps=24'
