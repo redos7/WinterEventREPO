@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a24533-fe7b-7981-9753-67442ee89440",
+  "assetId": "01a24534-1fdb-77fd-afb3-422c5d26e481",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "Soft handheld festive sparkler fizz: delicate tiny crackling sparks and gentle airy sizzling, steady seamless texture. Dry close recording, no music, no voices, no loud explosion, restrained intimate celebration foley.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Soft handheld festive sparkler fizz: delicate tiny crackling sparks and gentle airy sizzling, steady seamless texture. Dry close recording, no music, no voices, no loud explosion, restrained intimate celebration foley.",
+    "duration": 4,
+    "loop": true,
+    "output_format": "wav_mono"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a24533-fe7b-7981-9753-67442ee89440",
+    "format": "wav",
+    "sha256": "3b195fce6e5ec0829d72094508096bedfae2ec9c4cc6705fcd7c02de8ef594e4"
+  },
+  "pointsCost": 3,
+  "createdAt": "2026-12-05T07:56:16.5518340+00:00"
+}

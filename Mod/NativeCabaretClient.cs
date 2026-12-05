@@ -339,6 +339,9 @@ namespace StarlightCabaret
         internal static JObject Quest=>Active?Instance.state?["quest"] as JObject:null;
         internal static void QuestAction(JObject value){if(Active&&QuestDefs!=null)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
+        internal static JObject Festive=>Active?Instance.state?["festive"] as JObject:null;
+        internal static JArray FestivePlayers=>Active?Instance.state?["players"] as JArray:null;
+        internal static void FestiveAction(string action,int kind){if(Active&&Implements("festive"))Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action",action},{"kind",kind}}}});}
         internal static JArray Drinks=>Active?Instance.state?["drinks"] as JArray:null;
         // What this server says it does (a 2.16 client on an older server must not slide on ice the server does not have).
         // The avatar's colours (2.18): the others draw this player in the colours chosen in the game (MetaManager's, one a

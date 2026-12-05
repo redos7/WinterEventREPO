@@ -106,6 +106,7 @@ namespace StarlightCabaret
                     chairs=new CabaretSeats(hall,Travel);
                     drinks=new CabaretDrinks(hall);
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
+                    root.AddComponent<FestiveShop>().Bind(hall);
                     root.AddComponent<StageRoles>().Bind(hall);
                     root.AddComponent<FestiveLights>();
                     root.AddComponent<ClockTower>();
