@@ -594,6 +594,21 @@ impl Quest {
     fn random(&mut self, below: usize) -> usize {
         xorshift(&mut self.seed, below)
     }
+    fn floor_path(&mut self, cols: usize, rows: usize, level: Difficulty) -> Vec<bool> {
+                let mut safe = vec![false; cols * rows];
+                let mut col = self.random(cols);
+                let most = match level { Difficulty::Easy => 1, Difficulty::Normal => 2, Difficulty::Hard => cols };
+                for row in 0..rows {
+                    safe[row * cols + col] = true;
+                    let to = if level == Difficulty::Hard { (col + 1 + self.random(cols - 1)) % cols } else { self.random(cols) };
+                    let reach = if to > col { (to - col).min(most) as isize } else { -((col - to).min(most) as isize) };
+                    for _ in 0..reach.unsigned_abs() {
+                        col = (col as isize + reach.signum()) as usize;
+                        safe[row * cols + col] = true;
+                    }
+                }
+        safe
+    }
     fn coin_random(&mut self, below: usize) -> usize {
         xorshift(&mut self.coin_seed, below)
     }
@@ -1122,21 +1137,7 @@ impl Room {
             }
             PuzzleDef::Reach { .. } => PuzzleState::Reach { pressed: false },
             PuzzleDef::Floor { cols, rows, .. } => {
-                // One connected path from the first row to the last: sidestep a
-                // little, then step forward.
-                // Easy: a tile aside at most per row; hard: aside in every row, as far as the floor goes.
-                let mut safe = vec![false; cols * rows];
-                let mut col = self.quest.random(*cols);
-                let most = at(2, 1, *cols);
-                for row in 0..*rows {
-                    safe[row * cols + col] = true;
-                    let to = if level == Difficulty::Hard { (col + 1 + self.quest.random(cols - 1)) % cols } else { self.quest.random(*cols) };
-                    let reach = if to > col { (to - col).min(most) as isize } else { -((col - to).min(most) as isize) };
-                    for _ in 0..reach.unsigned_abs() {
-                        col = (col as isize + reach.signum()) as usize;
-                        safe[row * cols + col] = true;
-                    }
-                }
+                let safe = self.quest.floor_path(*cols, *rows, level);
                 PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0] }
             }
             PuzzleDef::Boiler { valves } => {
@@ -1831,6 +1832,7 @@ impl Room {
             let mut next = None;
             // Players sent back to their own spawn this tick, and room props put back.
             let mut back: Vec<i32> = Vec::new();
+            let mut floor_reset = None;
             let mut restore: Vec<usize> = Vec::new();
             // All-hands props whose weight is to follow the team (prop, mass).
             let mut reweigh: Vec<(usize, f32)> = Vec::new();
@@ -1937,6 +1939,11 @@ impl Room {
                     let now = walkers.iter().filter(|a| here.iter().any(|(who, at)| who == *a && goal.contains(&map, *at))).count();
                     solved = !walkers.is_empty() && now == walkers.len();
                     stranded = walkers.is_empty();
+                    if dropped.is_some() {
+                        // A new route resets all walkers together, without charging innocent players.
+                        floor_reset = Some((*cols, *rows, run.level, safe.clone(), walkers));
+                        solved = false;
+                    }
                     if now != *arrived || dropped.is_some() {
                         changed = true;
                         next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: now, fell: dropped.unwrap_or(*fell) });
@@ -2171,6 +2178,28 @@ impl Room {
                     self.warp(who, map.point(def.spawns[slot]), Some(index));
                 }
                 changed = true;
+            }
+            if let Some((cols, rows, level, previous, walkers)) = floor_reset {
+                let mut safe = self.quest.floor_path(cols, rows, level);
+                // Bounded retries, then a connected vertical route guaranteed to differ.
+                for _ in 0..16 {
+                    if safe != previous { break; }
+                    safe = self.quest.floor_path(cols, rows, level);
+                }
+                if safe == previous {
+                    safe.fill(false);
+                    let col = (0..cols).find(|c| (0..rows).any(|r| !previous[r * cols + c])).unwrap_or(0);
+                    for r in 0..rows { safe[r * cols + col] = true; }
+                }
+                for who in walkers {
+                    if let Some(slot) = slots.iter().position(|a| *a == who) {
+                        self.warp(who, map.point(def.spawns[slot]), Some(index));
+                    }
+                }
+                if let Some(PuzzleState::Floor { safe: path, arrived, .. }) = &mut next {
+                    *path = safe;
+                    *arrived = 0;
+                }
             }
             let people = here.len();
             let load = new_load.map(|(plates, done, round)| (self.plates_need(plates, people, Some(&done)), round));
