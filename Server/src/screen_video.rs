@@ -44,6 +44,8 @@ pub enum ScreenCommand {
     Resume,
     /// This many seconds forward (negative: back) from where the video is now.
     Seek { seconds: f32 },
+    /// Absolute position, bound to the item the host was looking at.
+    SeekTo { at: f64, item: u32 },
     /// The next playable video in the queue after the one on the screen (the first one when the screen is free).
     Next,
     /// Take a video out of the queue (off the screen too, if it is there).
@@ -303,6 +305,15 @@ impl Room {
                 let duration = self.screen.queue.iter().find(|i| i.item == c.item).map_or(0., |i| i.duration);
                 // Not past the last second: a seek is never the end of the video by itself.
                 let at = (c.position(now) + seconds as f64).clamp(0., (duration - 1.).max(0.));
+                self.screen.current = Some(ScreenPlay { tick: now, at, waiting: c.playing, ..c });
+                self.screen_flow();
+            }
+            ScreenCommand::SeekTo { at, item } => {
+                if !at.is_finite() || at < 0. { return Err("invalid_seek".into()); }
+                let c = self.screen.current.ok_or("no_video")?;
+                if c.item != item { return Err("unknown_item".into()); }
+                let duration = self.screen.queue.iter().find(|i| i.item == c.item).map_or(0., |i| i.duration);
+                let at = at.min((duration - 1.).max(0.));
                 self.screen.current = Some(ScreenPlay { tick: now, at, waiting: c.playing, ..c });
                 self.screen_flow();
             }
