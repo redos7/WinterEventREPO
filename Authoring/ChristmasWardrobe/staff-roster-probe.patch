@@ -1,0 +1,145 @@
+--- a/native-server/probe/RoleViewChecks.cs
++++ b/native-server/probe/RoleViewChecks.cs
+@@ -6,7 +6,7 @@
+  static float audioPeak;static int audioFrames;static object owner;static SocialViewChecks.Peer peer;static LoadBalancingClient client;static float started,phaseAt;static int phase,actor,djStep;static string control;static Vector3 before;static JToken State=>F(owner,"state") as JObject;
+  static object F(object o,string n)=>AccessTools.Field(o.GetType(),n).GetValue(o);
+  static JToken Own=>State["players"].First(p=>(int)p["actor"]==actor);
+- static void Check(bool ok,string why){if(!ok)throw new Exception("ROLE CHECK "+why);Debug.Log("ROLE PASS "+why);}
++ static void Check(bool ok,string why){if(!ok)throw new Exception("ROLE CHECK "+why);Debug.Log("ROLE PASS "+why);if(Environment.GetEnvironmentVariable("RED_STAFF_VERIFY")=="1"||Environment.GetEnvironmentVariable("RED_ROSTER_VERIFY")=="1")File.AppendAllText(StaffOut+"checks.log",why+"\n");}
+  internal static void Begin(object instance){owner=instance;client=(LoadBalancingClient)F(owner,"client");actor=client.LocalPlayer.ActorNumber;var args=Environment.GetCommandLineArgs();control=args[Array.IndexOf(args,"--red-role-control")+1];peer=new SocialViewChecks.Peer();started=phaseAt=Time.realtimeSinceStartup;GameplayViewChecks.StartRoleAudio(instance);}
+  internal static void Service(){peer?.C.Service();GameplayViewChecks.PumpRoleAudio();if(phase==10){foreach(var a in UnityEngine.Object.FindObjectsOfType<AudioSource>().Where(a=>a.name.StartsWith("Cabaret PA "))){var samples=new float[1024];a.GetOutputData(samples,0);audioPeak=Math.Max(audioPeak,samples.Max(x=>Math.Abs(x)));}audioFrames++;}}
+  static void Grant(int id,string role){string file=Path.Combine(control,"inbox",Guid.NewGuid()+".json");File.WriteAllText(file+".tmp",new JObject{{"action","role"},{"room",NativeViewProbe.ProbeRoom},{"app","99515094-45b7-4c98-ab70-a448c548c83d"},{"version","v0.5.4.net3.native1"},{"actor",id},{"role",role}}.ToString());File.Move(file+".tmp",file);}
+@@ -21,8 +21,133 @@
+   uint[] none;foreach(var t in texts)Check(t.font.HasCharacters(t.text,out none,true,true),"every glyph of «"+t.text+"» is in the font");
+   ScreenCapture.CaptureScreenshot("Z:/Users/server/dpw-033-notes/stage-roles/dj-console.png");}
+  static Vector3 V(JToken v)=>new Vector3((float)v[0],(float)v[1],(float)v[2]);
++ static int rosterPhase,rosterPeer;static float rosterAt;static Component roster;static System.Collections.Generic.Dictionary<int,Player> realPlayers;static JObject realState;
++ static System.Collections.IDictionary RosterRows=>(System.Collections.IDictionary)F(roster,"rows");
++ static GameObject RosterRow(int id)=>(GameObject)RosterRows[id];
++ static void RosterNext(){rosterPhase++;rosterAt=Time.realtimeSinceStartup;}
++ static void RosterVerify(){
++  float age=Time.realtimeSinceStartup-rosterAt;
++  if(rosterPhase==0){Grant(actor,"host");RosterNext();return;}
++  if(rosterPhase==1){if(age<1||(string)Own["role"]["kind"]!="host")return;MenuManager.instance.PageOpen(MenuPageIndex.Escape);RosterNext();return;}
++  if(rosterPhase==2){if(age<1)return;var esc=UnityEngine.Object.FindObjectOfType<MenuPageEsc>();AccessTools.Method(Types.By("StarlightCabaret.CabaretRoster"),"Open").Invoke(null,new object[]{esc});RosterNext();return;}
++  if(rosterPhase==3){if(age<1.2f)return;roster=MenuPagePopUp.instance.GetComponent(Types.By("StarlightCabaret.CabaretRoster"));Check(roster,"compact roster opens");Check(RosterRows.Count==((JArray)State["players"]).Count,"real roster membership");
++   foreach(System.Collections.DictionaryEntry e in RosterRows){var row=(GameObject)e.Value;int id=(int)e.Key;var name=row.transform.Find("Player name").GetComponent<TMPro.TextMeshProUGUI>();var role=row.transform.Find("Player role").GetComponent<TMPro.TextMeshProUGUI>();
++    Check(name.overflowMode==TMPro.TextOverflowModes.Ellipsis&&!name.richText,"names are bounded plain text");Check(role.text.Length>0,"role beside each name");Check(row.transform.Find("Avatar").GetComponent<RectTransform>().rect.width==22,"compact 22-unit portrait");
++    if(id==actor){Check(role.text.Contains("Ведущий")&&role.text.Contains("вы"),"own row identifies host");Check(!row.GetComponentInChildren<MenuSlider>(true).gameObject.activeSelf,"no useless own volume slider");}
++    else rosterPeer=id;
++   }
++   Check(rosterPeer>0,"another real player available for volume/moderation");var target=RosterRow(rosterPeer);var ms=target.GetComponentInChildren<MenuSlider>(true);
++   AccessTools.Field(typeof(MenuSlider),"currentValue").SetValue(ms,60);AccessTools.Field(typeof(MenuSlider),"settingsValue").SetValue(ms,.3f);
++   target.GetComponentsInChildren<MenuButton>().First(b=>b.GetComponentInChildren<TMPro.TextMeshProUGUI>().text=="−").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
++   RosterNext();return;
++  }
++  if(rosterPhase==4){if(age<1.2f)return;Check((int)State["players"].First(p=>(int)p["actor"]==rosterPeer)["gain"]==80,"host gain reaches server");
++   float gain=(float)AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretVoice"),"LocalGain").Invoke(null,new object[]{rosterPeer});Check(Mathf.Abs(gain-.6f)<.01f,"local listening volume retained");
++   Check(RosterRow(rosterPeer).transform.Find("Player role").GetComponent<TMPro.TextMeshProUGUI>().text.Contains("Всем 80%"),"global gain status remains visible");
++   ScreenCapture.CaptureScreenshot(StaffOut+"roster-real.png");
++   RosterRow(rosterPeer).GetComponentsInChildren<MenuButton>().First(b=>b.GetComponentInChildren<TMPro.TextMeshProUGUI>().text=="+").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();RosterNext();return;
++  }
++  if(rosterPhase==5){if(age<1)return;Check((int)State["players"].First(p=>(int)p["actor"]==rosterPeer)["gain"]==100,"host gain restored");
++   realPlayers=new System.Collections.Generic.Dictionary<int,Player>(client.CurrentRoom.Players);realState=(JObject)State.DeepClone();((MonoBehaviour)owner).enabled=false;
++   var fixture=new JArray();client.CurrentRoom.Players.Clear();
++   for(int i=0;i<60;i++) {int id=100+i;string name=i==0?"Очень длинное имя игрока <b>без разметки</b> ещё длиннее для проверки переполнения":"Гость "+(i+1);
++    var player=(Player)Activator.CreateInstance(typeof(Player),System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic,null,new object[]{name,id,false},null);client.CurrentRoom.Players[id]=player;
++    var person=(JObject)realState["players"][0].DeepClone();person["actor"]=id;person["name"]=name;person["costume"]=i%4==0?17+i%3:i%4==1?11+i%3:i%4==2?14+i%3:1+i%10;person["gain"]=100;person["role"]=new JObject{{"kind",i%4==0?"host":i%4==1?"dj":i%4==2?"operator":"guest"}};fixture.Add(person);
++   }
++   ((JObject)State)["players"]=fixture;AccessTools.Method(roster.GetType(),"Refresh").Invoke(roster,null);RosterNext();return;
++  }
++  if(rosterPhase==6){if(age<.8f)return;Check(RosterRows.Count==8,"60-player fixture shows eight tidy rows");Check(MenuPagePopUp.instance.GetComponent<MenuPage>().menuHeader.text.Contains("1/8"),"60 players paginate into eight pages");
++   foreach(System.Collections.DictionaryEntry e in RosterRows){var row=(GameObject)e.Value;foreach(var t in row.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false)){var corners=new Vector3[4];t.rectTransform.GetWorldCorners(corners);Check(corners.All(v=>v.x>=0&&v.x<=Screen.width&&v.y>=0&&v.y<=Screen.height),"roster text stays on screen: "+t.name);}}
++   var first=RosterRow(100).transform.Find("Player name").GetComponent<TMPro.TextMeshProUGUI>();first.ForceMeshUpdate();ScreenCapture.CaptureScreenshot(StaffOut+"roster-60-first.png");File.WriteAllText(StaffOut+"long-name.txt",first.text+"\npreferred="+first.GetPreferredValues(first.text).x+" width="+first.rectTransform.rect.width+" overflow="+first.isTextOverflowing+" truncated="+first.isTextTruncated+" characters="+first.textInfo.characterCount);Check(first.text.Contains("Очень длинное")&&first.GetPreferredValues(first.text).x>first.rectTransform.rect.width&&(first.isTextTruncated||first.textInfo.characterCount<first.text.Length),"long name is ellipsized within the name column");
++   rosterPhase=60;rosterAt=Time.realtimeSinceStartup;return;
++  }
++  if(rosterPhase==60){if(age<.4f)return;for(int i=0;i<7;i++)((MenuButton)F(roster,"next")).GetComponent<UnityEngine.UI.Button>().onClick.Invoke();rosterPhase=7;rosterAt=Time.realtimeSinceStartup;return;}
++  if(rosterPhase==7){if(age<.6f)return;Check(RosterRows.Count==4,"last page contains remaining four players");Check(MenuPagePopUp.instance.GetComponent<MenuPage>().menuHeader.text.Contains("8/8"),"last page marker");
++   ScreenCapture.CaptureScreenshot(StaffOut+"roster-60-last.png");rosterPhase=70;rosterAt=Time.realtimeSinceStartup;return;
++  }
++  if(rosterPhase==70){if(age<.4f)return;((MenuButton)F(roster,"previous")).GetComponent<UnityEngine.UI.Button>().onClick.Invoke();rosterPhase=8;rosterAt=Time.realtimeSinceStartup;return;}
++  if(rosterPhase==8){if(age<.6f)return;Check(MenuPagePopUp.instance.GetComponent<MenuPage>().menuHeader.text.Contains("7/8"),"previous-page control works");client.CurrentRoom.Players.Clear();((JObject)State)["players"]=new JArray();AccessTools.Method(roster.GetType(),"Refresh").Invoke(roster,null);RosterNext();return;}
++  if(rosterPhase==9){if(age<.6f)return;Check(RosterRows.Count==0&&MenuPagePopUp.instance.bodyTextMesh.text=="Пока никого нет","empty roster state");ScreenCapture.CaptureScreenshot(StaffOut+"roster-empty.png");rosterPhase=90;rosterAt=Time.realtimeSinceStartup;return;}
++  if(rosterPhase==90){if(age<.4f)return;
++   foreach(var e in realPlayers)client.CurrentRoom.Players[e.Key]=e.Value;AccessTools.Field(owner.GetType(),"state").SetValue(owner,realState);((MonoBehaviour)owner).enabled=true;rosterPhase=10;rosterAt=Time.realtimeSinceStartup;return;}
++  if(rosterPhase==10){if(age<1)return;if(MenuPagePopUp.instance)MenuPagePopUp.instance.ButtonEvent();RosterNext();return;}
++  if(rosterPhase==11){if(age<1)return;MenuManager.instance.PageOpen(MenuPageIndex.Escape);RosterNext();return;}
++  if(rosterPhase==12){if(age<1)return;var esc=UnityEngine.Object.FindObjectOfType<MenuPageEsc>();Check(esc,"Esc reopened after fixture");var button=esc.GetComponentsInChildren<MenuButton>(false).First(b=>b.name=="Christmas skins");button.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();RosterNext();return;}
++  if(rosterPhase==13){if(age<1)return;var popup=MenuPagePopUp.instance;var picker=popup?popup.GetComponent(Types.By("StarlightCabaret.CabaretSkinPicker")):null;if(!picker&&age<5)return;Check(picker,"final wardrobe opened through Esc button");((MenuButton[])F(picker,"tabs"))[1].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();RosterNext();return;}
++  if(rosterPhase==14){if(age<.8f)return;var popup=MenuPagePopUp.instance;Check(popup,"wardrobe popup remains open after role tab");var image=popup.GetComponentsInChildren<UnityEngine.UI.RawImage>(false).FirstOrDefault(i=>i.name=="Portrait"&&i.texture);Check(image,"role card portrait texture exists");Check(image.texture.width==19*128,"final 19-tile atlas loaded in game");ScreenCapture.CaptureScreenshot(StaffOut+"picker-final.png");RosterNext();return;}
++  if(rosterPhase==15){if(age<.8f)return;Done=true;}
++ }
++ static bool rgbSampled;static float rgbAt;static Color rgbBefore;
++ static Color StaffRGB(){var glow=UnityEngine.Object.FindObjectsOfType(Types.By("StarlightCabaret.StaffWardrobeGlow"),true).OfType<MonoBehaviour>().FirstOrDefault(c=>c.isActiveAndEnabled);Check(glow,"DJ emission component exists");var block=new MaterialPropertyBlock();glow.GetComponent<Renderer>().GetPropertyBlock(block);return block.GetColor("_EmissionColor");}
++ static int staffIndex,staffPhase;static float staffAt;static object staffWardrobe;
++ static string StaffOut=Environment.GetEnvironmentVariable("RED_STAFF_OUT")??"Z:/Users/server/.openclaw/workspace/tmp/220-skins/";
++ static void StaffVerify(){
++  float age=Time.realtimeSinceStartup-staffAt;
++  var role=staffIndex<3?"dj":staffIndex<6?"operator":"host";
++  if(staffPhase==0){
++   var plugin=UnityEngine.Object.FindObjectsOfType<BepInEx.BaseUnityPlugin>().First(p=>p.GetType().FullName=="StarlightCabaret.CabaretPlugin");
++   staffWardrobe=AccessTools.PropertyGetter(plugin.GetType(),"Wardrobe")?.Invoke(plugin,null)??F(plugin,"Wardrobe");
++   Grant(actor,role);staffPhase=1;staffAt=Time.realtimeSinceStartup;return;
++  }
++  if(staffPhase==1){if((string)Own["role"]["kind"]!=role||age<.5f)return;
++   AccessTools.Method(staffWardrobe.GetType(),"Select").Invoke(staffWardrobe,new object[]{11+staffIndex});staffPhase=2;staffAt=Time.realtimeSinceStartup;return;
++  }
++  if(staffPhase==2){if(staffIndex==0&&age>.3f&&!rgbSampled){rgbBefore=StaffRGB();rgbSampled=true;rgbAt=Time.realtimeSinceStartup;return;}if(age<1.5f||staffIndex==0&&Time.realtimeSinceStartup-rgbAt<.7f)return; if(staffIndex==0){var rgbNow=StaffRGB();Check(((Vector4)rgbNow-(Vector4)rgbBefore).sqrMagnitude>.0001f,"headphone and garland RGB changes over distinct frames: "+rgbBefore+" -> "+rgbNow);}Check((int)Own["costume"]==11+staffIndex,"staff costume replicated "+(11+staffIndex));
++   if(staffIndex%3==2)StaffGallery(staffIndex-2);
++   staffIndex++;if(staffIndex<9){Grant(actor,staffIndex<3?"dj":staffIndex<6?"operator":"host");staffPhase=1;staffAt=Time.realtimeSinceStartup;return;}
++   MenuManager.instance.PageOpen(MenuPageIndex.Escape);staffPhase=3;staffAt=Time.realtimeSinceStartup;return;
++  }
++  if(staffPhase==3){if(age<1)return;var esc=UnityEngine.Object.FindObjectOfType<MenuPageEsc>();esc.GetComponentsInChildren<MenuButton>(false).First(b=>b.name=="Christmas skins").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();staffPhase=4;staffIndex=0;staffAt=Time.realtimeSinceStartup;return;}
++  if(staffPhase==4){if(age<.8f)return;var popup=MenuPagePopUp.instance;Check(popup,"staff picker opened");var picker=popup.GetComponent(Types.By("StarlightCabaret.CabaretSkinPicker"));
++   var tabs=(MenuButton[])AccessTools.Field(picker.GetType(),"tabs").GetValue(picker);tabs[staffIndex].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
++   staffPhase=5;staffAt=Time.realtimeSinceStartup;return;}
++  if(staffPhase==5){if(age<.5f)return;var popup=MenuPagePopUp.instance;var cards=popup.GetComponentsInChildren<MenuButton>(false).Where(b=>b.name.StartsWith("Skin ")).ToArray();Check(cards.Length==(staffIndex==0?10:3),"role tab card count "+staffIndex);
++   if(staffIndex==1){var before=(int)Own["costume"];cards[0].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();Check((int)AccessTools.PropertyGetter(staffWardrobe.GetType(),"Selected").Invoke(staffWardrobe,null)==before,"host cannot select DJ costume");}
++   ScreenCapture.CaptureScreenshot(StaffOut+"picker-"+staffIndex+".png");staffIndex++;staffPhase=staffIndex<4?4:6;staffAt=Time.realtimeSinceStartup;return;
++  }
++  if(staffPhase==6){if(age<1)return;Grant(actor,"guest");staffPhase=7;staffAt=Time.realtimeSinceStartup;return;}
++  if(staffPhase==7){if(age<1.5f)return;Check((int)Own["costume"]==1,"revoked staff outfit falls back to guest");MenuPagePopUp.instance.ButtonEvent();staffPhase=8;}
++  if(staffPhase==8){RosterVerify();return;}
++ }
++ static Transform CopyRig(Transform original,Transform parent){
++  var go=new GameObject(original.name);go.transform.SetParent(parent,false);go.transform.localPosition=original.localPosition;go.transform.localRotation=original.localRotation;go.transform.localScale=original.localScale;
++  var renderer=original.GetComponent<Renderer>();Mesh mesh=null;
++  if(renderer is SkinnedMeshRenderer sk){mesh=new Mesh();sk.BakeMesh(mesh);}else if(original.GetComponent<MeshFilter>() is MeshFilter mf)mesh=mf.sharedMesh;
++  if(mesh&&renderer){go.AddComponent<MeshFilter>().sharedMesh=mesh;var drawn=go.AddComponent<MeshRenderer>();drawn.sharedMaterials=renderer.sharedMaterials;drawn.enabled=renderer.enabled;}
++  foreach(Transform child in original)if(!child.name.StartsWith("Christmas wardrobe"))CopyRig(child,go.transform);
++  go.SetActive(original.gameObject.activeSelf);return go.transform;
++ }
++ static void StaffGallery(int first){
++  var source=Resources.Load<GameObject>("PlayerAvatar").GetComponentInChildren<PlayerAvatarVisuals>(true).transform;
++  var gallery=new GameObject("Staff gallery");gallery.transform.position=new Vector3(0,40,0);
++  var models=Activator.CreateInstance(Types.By("StarlightCabaret.WardrobeModels"),true);
++  var attach=AccessTools.Method(models.GetType(),"Attach",new[]{typeof(int),typeof(Transform)});
++  var reviewRigs=new Transform[3];
++  for(int j=0;j<3;j++){
++   var rig=reviewRigs[j]=CopyRig(source,gallery.transform);rig.localPosition=new Vector3((j-1)*1.2f,0,0);rig.localRotation=Quaternion.Euler(0,j==0?20:j==2?-20:0,0);rig.localScale=Vector3.one;
++   var roots=(GameObject[])attach.Invoke(models,new object[]{first+j+11,rig});Check(roots.Length==5,"five fitted sockets for staff "+(first+j+11));foreach(var part in roots){var glow=part.GetComponent(Types.By("StarlightCabaret.StaffWardrobeGlow"));if(glow)AccessTools.Method(glow.GetType(),"LateUpdate").Invoke(glow,null);}
++  }
++  var lamp=new GameObject("Gallery key");lamp.transform.SetParent(gallery.transform);lamp.transform.localPosition=new Vector3(-2,3,3);lamp.transform.LookAt(gallery.transform.position);var light=lamp.AddComponent<Light>();light.type=LightType.Point;light.range=12;light.intensity=1.4f;
++  var fill=new GameObject("Gallery fill");fill.transform.SetParent(gallery.transform);fill.transform.localPosition=new Vector3(3,2,2);var fl=fill.AddComponent<Light>();fl.type=LightType.Point;fl.range=10;fl.intensity=1f;
++  var camgo=new GameObject("Staff review camera");var cam=camgo.AddComponent<Camera>();cam.transform.position=gallery.transform.position+new Vector3(0,.4f,5);cam.transform.LookAt(gallery.transform.position+Vector3.up*.35f);cam.orthographic=true;var bounds=new Bounds(gallery.transform.position,Vector3.zero);bool firstBounds=true;foreach(var r in gallery.GetComponentsInChildren<Renderer>()){if(firstBounds){bounds=r.bounds;firstBounds=false;}else bounds.Encapsulate(r.bounds);}
++  cam.transform.position=bounds.center+Vector3.forward*6;cam.transform.LookAt(bounds.center);cam.orthographicSize=Mathf.Max(bounds.extents.y+.12f,bounds.extents.x/1.5f+.12f);cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.08f,.10f,.13f);cam.cullingMask=~0;
++  var rt=new RenderTexture(1200,800,24);cam.targetTexture=rt;cam.Render();var old=RenderTexture.active;RenderTexture.active=rt;var tex=new Texture2D(1200,800,TextureFormat.RGB24,false);tex.ReadPixels(new Rect(0,0,1200,800),0,0);tex.Apply();File.WriteAllBytes(StaffOut+"gallery-"+first+".png",tex.EncodeToPNG());RenderTexture.active=old;
++  // Portraits use the same game shader, rig and costume as the review render.
++  cam.orthographicSize=.60f;
++  for(int j=0;j<3;j++) {
++   for(int k=0;k<3;k++)reviewRigs[k].gameObject.SetActive(k==j);
++   var active=reviewRigs[j];var head=active.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="Head Top")??active;
++   var hb=new Bounds(head.position,Vector3.zero);foreach(var r in head.GetComponentsInChildren<Renderer>())hb.Encapsulate(r.bounds);
++   float top=hb.max.y+.08f;var centre=new Vector3(active.position.x,top-.60f,active.position.z);cam.transform.position=centre+Vector3.forward*4;cam.transform.LookAt(centre);
++   var pr=new RenderTexture(128,128,24);cam.targetTexture=pr;cam.Render();RenderTexture.active=pr;var tile=new Texture2D(128,128,TextureFormat.RGB24,false);tile.ReadPixels(new Rect(0,0,128,128),0,0);tile.Apply();File.WriteAllBytes(StaffOut+"portrait-"+(first+j+11)+".png",tile.EncodeToPNG());RenderTexture.active=old;cam.targetTexture=null;UnityEngine.Object.Destroy(tile);UnityEngine.Object.Destroy(pr);
++  }
++  cam.targetTexture=null;UnityEngine.Object.Destroy(rt);UnityEngine.Object.Destroy(tex);UnityEngine.Object.Destroy(camgo);UnityEngine.Object.Destroy(gallery);((IDisposable)models).Dispose();
++ }
+  internal static void Frame(){if(owner==null||Done||peer.Snapshot==null)return;float age=Time.realtimeSinceStartup-phaseAt;if(phase==2&&PlayerController.instance){var pos=PlayerController.instance.rb.position;flightTrace.AppendLine(string.Join(",",Time.realtimeSinceStartup,Time.unscaledDeltaTime,pos.x,pos.y,pos.z,Camera.main?Camera.main.transform.position.y:0,FlyInput));}if(Time.realtimeSinceStartup-started>130)throw new Exception("Role scenario timed out phase "+phase);
+   var root=GameObject.Find("Starlight Cabaret");if(!root)return;
++
++  if(Environment.GetEnvironmentVariable("RED_STAFF_VERIFY")=="1"){StaffVerify();return;}
++  if(Environment.GetEnvironmentVariable("RED_ROSTER_VERIFY")=="1"){RosterVerify();return;}
+   switch(phase){
+    case 0:before=PlayerController.instance.rb.position;Grant(actor,"operator");Next();break;
+    case 1:if((string)Own["role"]["kind"]!="operator")return;Act("role_primary");Act("role_flight");Next();break;
