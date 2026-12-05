@@ -101,8 +101,9 @@ impl Game {
     }
     /// Walk toward a point until the room has counted a mistake (a fall or a wrong tile).
     fn walk_into_trouble(&mut self, actor: i32, x: f32, z: f32, room: &str) -> bool {
+        let before = self.room(room)["mistakes"].as_u64().unwrap_or(0);
         for _ in 0..red_native_world::ticks(20.) {
-            if self.room(room)["mistakes"].as_u64().unwrap_or(0) > 0 {
+            if self.room(room)["mistakes"].as_u64().unwrap_or(0) > before {
                 return true;
             }
             let at = self.at(actor);
@@ -414,6 +415,59 @@ fn creaking_floor_sends_back_a_walker_going_round_the_grid() {
         assert!(apart(g.at(1), home) < 0.5, "not sent back: {:?}", g.at(1));
         assert_eq!(g.room("floor")["mistakes"], 1);
     }
+}
+
+#[test]
+fn creaking_floor_repeated_mistakes_reset_both_walkers_without_charging_guide() {
+    let mut g = Game::new(4);
+    g.host(QuestCommand::Deal { size: 4 }).unwrap();
+    start(&mut g, 1, "floor");
+    let puzzle = g.def("floor")["puzzle"].clone();
+    let origin = p3(&puzzle["origin"]);
+    let tile = puzzle["tile"].as_f64().unwrap() as f32;
+    let cols = puzzle["cols"].as_u64().unwrap() as usize;
+    let rows = puzzle["rows"].as_u64().unwrap() as usize;
+    let homes = [g.at(1), g.at(3)];
+    let guide = g.at(2);
+    for attempt in 1..=3 {
+        let safe = g.room("floor")["state"]["safe"].as_array().unwrap().clone();
+        let good = (0..cols).find(|c| safe[*c] == 1).unwrap();
+        let bad = (0..cols).find(|c| safe[*c] == 0).unwrap();
+        let x = origin[0] + (good as f32 + 0.5) * tile;
+        assert!(g.walk(3, homes[1][0], origin[2] - 0.7) && g.walk(3, x, origin[2] - 0.7) && g.walk(3, x, origin[2] + tile * 0.5), "attempt {attempt} x{x} actor3 {:?} homes {:?} room {}", g.at(3), homes, g.room("floor"));
+        assert!(g.walk_into_trouble(1, origin[0] + (bad as f32 + 0.5) * tile, origin[2] + tile * 0.5, "floor"));
+        g.wait(1);
+        for (actor, home) in [(1, homes[0]), (3, homes[1])] {
+            assert!(apart(g.at(actor), home) < 0.5, "walker {actor} not reset on attempt {attempt}");
+        }
+        assert!(apart(g.at(2), guide) < 0.5, "guide was moved");
+        let room = g.room("floor");
+        assert_eq!(room["mistakes"], attempt, "only one mistake per offending step");
+        assert_eq!(room["state"]["arrived"], 0);
+        let next = room["state"]["safe"].as_array().unwrap();
+        assert_ne!(next, &safe);
+        let mut reached = vec![false; cols * rows];
+        let mut pending: Vec<usize> = (0..cols).filter(|c| next[*c] == 1).collect();
+        while let Some(i) = pending.pop() {
+            if reached[i] { continue; }
+            reached[i] = true;
+            for j in [i.checked_sub(cols), (i + cols < cols * rows).then_some(i + cols), (i % cols > 0).then(|| i - 1), (i % cols + 1 < cols).then_some(i + 1)].into_iter().flatten() {
+                if next[j] == 1 && !reached[j] { pending.push(j); }
+            }
+        }
+        assert!(((rows - 1) * cols..rows * cols).any(|i| reached[i]), "redrawn path disconnected");
+        assert!(g.result("floor").is_none());
+    }
+    play_floor_actor(&mut g, 3);
+    assert!(g.result("floor").is_none(), "one walker cannot finish for both");
+    assert_eq!(g.room("floor")["state"]["arrived"], 1);
+    let goal_edge = p3(&puzzle["goal"]["max"])[0] - 1.2;
+    let goal_z = g.at(3)[2];
+    assert!(g.walk(3, goal_edge, goal_z), "first walker makes room at the finish at {:?} target {goal_edge},{goal_z} room {}", g.at(3), g.room("floor"));
+    play_floor_actor(&mut g, 1);
+    g.wait(5);
+    assert_eq!(g.result("floor").expect("both walkers completed")["outcome"], "solved");
+    assert_eq!(g.result("floor").unwrap()["mistakes"], 3);
 }
 
 #[test]
@@ -1154,33 +1208,34 @@ fn play_boiler(g: &mut Game, members: &[i32]) {
     }
 }
 /// The walker (actor 1) follows the drawn path; the guide (actor 2) stays on the gallery.
-fn play_floor(g: &mut Game) {
+fn play_floor(g: &mut Game) { play_floor_actor(g, 1); }
+fn play_floor_actor(g: &mut Game, actor: i32) {
     let def = g.def("floor");
     let puzzle = &def["puzzle"];
     let (origin, tile) = (p3(&puzzle["origin"]), puzzle["tile"].as_f64().unwrap() as f32);
     let (cols, rows) = (puzzle["cols"].as_u64().unwrap() as usize, puzzle["rows"].as_u64().unwrap() as usize);
     let safe: Vec<bool> = state_of(g, "floor")["safe"].as_array().unwrap().iter().map(|s| s == 1).collect();
     let centre = |c: usize, r: usize| (origin[0] + (c as f32 + 0.5) * tile, origin[2] + (r as f32 + 0.5) * tile);
-    let home = g.at(1);
+    let home = g.at(actor);
     let mut col = (0..cols).find(|c| safe[*c]).unwrap();
     let (x, z) = centre(col, 0);
-    assert!(g.walk(1, x, home[2]) && g.walk(1, x, z));
+    assert!(g.walk(actor, home[0], origin[2] - 0.7) && g.walk(actor, x, origin[2] - 0.7) && g.walk(actor, x, z));
     for row in 0..rows {
         // Along this row to a tile whose forward neighbour is safe (or the last row), then a step forward.
         let next = (0..cols).filter(|c| safe[row * cols + c] && (row + 1 == rows || safe[(row + 1) * cols + c])).min_by_key(|c| c.abs_diff(col)).expect("path continues");
         let range: Vec<usize> = if next >= col { (col..=next).collect() } else { (next..=col).rev().collect() };
         for c in range {
             let (x, z) = centre(c, row);
-            assert!(g.walk(1, x, z));
+            assert!(g.walk(actor, x, z));
         }
         col = next;
         if row + 1 < rows {
             let (x, z) = centre(col, row + 1);
-            assert!(g.walk(1, x, z));
+            assert!(g.walk(actor, x, z));
         }
     }
     let (x, _) = centre(col, 0);
-    g.walk(1, x, (p3(&puzzle["goal"]["min"])[2] + p3(&puzzle["goal"]["max"])[2]) / 2.);
+    g.walk(actor, x, (p3(&puzzle["goal"]["min"])[2] + p3(&puzzle["goal"]["max"])[2]) / 2.);
 }
 /// Every drawer in play is looked into two at a time, then the pairs not found by luck are opened.
 fn play_memory(g: &mut Game) {

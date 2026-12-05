@@ -1,0 +1,24 @@
+Q2183 NOTE mode floor
+OUTDOOR PASS the SDK guest (actor 1) is in
+OUTDOOR PASS the game guides the floor from the gallery: (159.00, 2.70, -56.90)
+OUTDOOR PASS the game is a guest on the gallery
+OUTDOOR PASS the floor is 7 panels wide and 12 long (84 panels drawn, 0.84 m each)
+OUTDOOR PASS from the gallery the safe path is chalked: 30 of 30 safe panels
+Q2183 NOTE rugs in the floor room: 1, shown 0
+Q2183 NOTE the walker goes for wrong panel 2,0
+OUTDOOR PASS a wrong step: the walker is back at the start ([
+OUTDOOR PASS retry redraws the visible route 1
+OUTDOOR PASS gallery refreshes chalk after retry 1
+OUTDOOR PASS a wrong step: the walker is back at the start ([
+OUTDOOR PASS retry redraws the visible route 2
+OUTDOOR PASS gallery refreshes chalk after retry 2
+OUTDOOR PASS a wrong step: the walker is back at the start ([
+OUTDOOR PASS retry redraws the visible route 3
+OUTDOOR PASS gallery refreshes chalk after retry 3
+Q2183 NOTE the safe path is 22 steps
+OUTDOOR PASS guided along the 22-step path the walker crossed the floor: {
+OUTDOOR PASS now the game walks: it starts on the floor (159.00, 0.00, -56.90)
+OUTDOOR PASS from the floor a walker is shown no chalk (0 panels chalked)
+OUTDOOR PASS the walker on a safe panel stays
+Q2183 NOTE creaks heard 11
+NATIVE VIEW PASS Out of doors: difficulty checks passed in the real game
