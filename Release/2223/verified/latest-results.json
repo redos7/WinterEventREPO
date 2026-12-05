@@ -1,0 +1,57 @@
+{
+  "youtube": {
+    "case": "youtube",
+    "exit": 0,
+    "seconds": 73.1,
+    "result": {
+      "ok": true,
+      "detail": "Out of doors: screen checks passed in the real game",
+      "graphics": "Direct3D11"
+    },
+    "dll": "7674aa8230599495dd05fde3a9fe3191932a732bfee74cb6770562ce50bcd564"
+  },
+  "plex": {
+    "case": "plex",
+    "exit": 0,
+    "seconds": 75.6,
+    "result": {
+      "ok": true,
+      "detail": "Out of doors: screen checks passed in the real game",
+      "graphics": "Direct3D11"
+    },
+    "dll": "7674aa8230599495dd05fde3a9fe3191932a732bfee74cb6770562ce50bcd564"
+  },
+  "roles": {
+    "case": "roles",
+    "exit": 0,
+    "seconds": 77.9,
+    "result": {
+      "ok": true,
+      "detail": "Stage roles cross-peer and rendered checks passed",
+      "graphics": "Direct3D11"
+    },
+    "dll": "7674aa8230599495dd05fde3a9fe3191932a732bfee74cb6770562ce50bcd564"
+  },
+  "props": {
+    "case": "props",
+    "exit": 0,
+    "seconds": 48.7,
+    "result": {
+      "ok": true,
+      "detail": "Server-simulated props through the stock grabber: rendered and cross-peer checks passed",
+      "graphics": "Direct3D11"
+    },
+    "dll": "7674aa8230599495dd05fde3a9fe3191932a732bfee74cb6770562ce50bcd564"
+  },
+  "quests": {
+    "case": "quests",
+    "exit": 0,
+    "seconds": 234.9,
+    "result": {
+      "ok": true,
+      "detail": "Quest evening through the real game: host console, rooms, operator camera and train checks passed",
+      "graphics": "Direct3D11"
+    },
+    "dll": "7674aa8230599495dd05fde3a9fe3191932a732bfee74cb6770562ce50bcd564"
+  }
+}
