@@ -95,13 +95,14 @@ namespace StarlightCabaret
         {
             string text="";if(NativeCabaretClient.Active&&!(MenuManager.instance&&Current(MenuManager.instance)))for(int k=0;k<3;k++)if(Count(k)>0)text+=(k+6)+"  "+Names[k]+" ×"+Count(k)+"\n";
             if(!hud&&text.Length>0){
-                var font=Resources.FindObjectsOfTypeAll<TMP_FontAsset>().FirstOrDefault(f=>f&&f.atlasPopulationMode==AtlasPopulationMode.Static&&f.HasCharacters("ХлопушкаБенгальскийогоньСнежноеконфетти",out uint[] _,false,false));
+                var prompt=ItemInfoUI.instance?ItemInfoUI.instance.GetComponent<TextMeshProUGUI>():null;
+                var font=DjHud.Alphabet(prompt?prompt.font:Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Where(t=>t&&t.font).Select(t=>t.font).FirstOrDefault());
                 if(!font)return;
                 hudRoot=new GameObject("Festive bag HUD",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));hudRoot.transform.SetParent(transform,false);var canvas=hudRoot.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=15;var scaler=hudRoot.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
                 var go=new GameObject("Bag",typeof(RectTransform),typeof(TextMeshProUGUI));go.transform.SetParent(hudRoot.transform,false);hud=go.GetComponent<TextMeshProUGUI>();hud.font=font;hud.fontSize=17;hud.alignment=TextAlignmentOptions.TopRight;hud.raycastTarget=false;hud.color=new Color(1,.88f,.58f);hud.textWrappingMode=TextWrappingModes.NoWrap;
                 var r=hud.rectTransform;r.anchorMin=r.anchorMax=new Vector2(1,1);r.pivot=new Vector2(1,1);r.anchoredPosition=new Vector2(-24,-150);r.sizeDelta=new Vector2(300,85);
             }
-            if(hud){hud.text=text;hudRoot.SetActive(text.Length>0);}
+            if(hud){hud.text=text.ToUpperInvariant();hudRoot.SetActive(text.Length>0);}
         }
         void BuildIcons()
         {

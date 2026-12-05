@@ -70,7 +70,7 @@ namespace StarlightCabaret
         /// drawn by TMP's own fallback chain (the face's list, then TMP's global fallbacks and default face) when that has
         /// them; if not, a face the game ships with the whole alphabet (found by its character table) joins the face's
         /// fallbacks, which draws only letters that would otherwise not draw at all.
-        static TMP_FontAsset Alphabet(TMP_FontAsset face)
+        internal static TMP_FontAsset Alphabet(TMP_FontAsset face)
         {
             if(!face)return face;
             var lacking=Cyrillic.Where(c=>!face.HasCharacter(c,false,false)).ToArray();
