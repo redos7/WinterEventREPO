@@ -17,7 +17,7 @@ using UnityEngine.Rendering;
 public sealed class Probe : BaseUnityPlugin {
     const BindingFlags All=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;
     static string Output => Path.GetFullPath("FestiveCheck");
-    bool busy;
+    bool busy,passed;
     float offlineQuit=-100;
     Assembly mod;
     Type T(string name)=>mod.GetType("StarlightCabaret."+name,true);
@@ -120,11 +120,14 @@ public sealed class Probe : BaseUnityPlugin {
         var cards=(MenuButton[])Field(menu,"cards");
         Must(cards.Length==10 && cards.All(c=>c.GetComponentInChildren<UnityEngine.UI.RawImage>().texture!=null),"ten pictured shop cards");
         var names=cards.Select(x=>x.GetComponentInChildren<TMPro.TextMeshProUGUI>().text).ToArray();Debug.Log("FESTIVE MENU "+string.Join(" | ",names));
-        ScreenCapture.CaptureScreenshot(Path.Combine(Output,"menu.png")); yield return null;yield return null;
-        File.WriteAllText(Path.Combine(Output,"pass.txt"),"Offline R.E.P.O. model, icon, audio and menu checks passed.");Debug.Log("FESTIVE ALL PASS");
+        state=null;
+        Call(menu,"Leave");
+        hp.UnpatchSelf();
+        ((IDisposable)drinks).Dispose();Destroy(root);((IDisposable)venue).Dispose();yield return null;yield return null;
+        File.WriteAllText(Path.Combine(Output,"pass.txt"),"Offline R.E.P.O. model, icon, audio and menu checks passed.");passed=true;Debug.Log("FESTIVE ALL PASS");
     }
     IEnumerator Start(){
         var c=Check();while(true){bool more;try{more=c.MoveNext();}catch(Exception ex){Debug.LogError("FESTIVE FAIL "+ex);break;}if(!more)break;yield return c.Current;}
-        yield return null;busy=false;Application.Quit();
+        yield return null;busy=false;Application.Quit(passed?0:1);
     }
 }
