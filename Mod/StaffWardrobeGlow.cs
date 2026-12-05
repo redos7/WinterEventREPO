@@ -8,7 +8,7 @@ namespace StarlightCabaret
     internal sealed class StaffWardrobeGlow : MonoBehaviour
     {
         static readonly int LampTint = Shader.PropertyToID("_Color");
-        readonly List<Renderer> surfaces = new(3);
+        readonly List<(Renderer Renderer, int LampSlot)> surfaces = new(3);
         MaterialPropertyBlock properties;
         string model;
         NativeGuestView guest;
@@ -38,7 +38,7 @@ namespace StarlightCabaret
 
         void OnDestroy() => lamps?.Release();
 
-        internal void Track(Renderer surface) => surfaces.Add(surface);
+        internal void Track(Renderer surface, int lampSlot) => surfaces.Add((surface, lampSlot));
 
         // Broadcast and microphone belong to a particular actor, not everyone in that role.
         bool Owns(int actor)
@@ -153,10 +153,10 @@ namespace StarlightCabaret
             }
             tint.a = 1;
             properties.SetColor(LampTint, tint);
-            foreach (var surface in surfaces)
+            foreach (var (surface, lampSlot) in surfaces)
             {
                 if (!surface) continue;
-                surface.SetPropertyBlock(properties, 1);
+                surface.SetPropertyBlock(properties, lampSlot);
             }
         }
     }

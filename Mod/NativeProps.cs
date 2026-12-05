@@ -24,7 +24,7 @@ namespace StarlightCabaret
             internal GameObject Root;internal Rigidbody Body;internal PhysGrabObject Grab;internal Collider Collider;internal bool Pushable;
             // The newest pose the server sent, as of its tick; how fast it went and turned from the one before (Span seconds earlier).
             internal Vector3 ToPosition;internal Quaternion ToRotation=Quaternion.identity;internal ulong Tick;internal int Holder,Holders;internal bool Asleep,Placed;internal LineRenderer Beam;
-            internal Vector3 Velocity,Spin,Raw;internal bool Falling;internal float Span;
+            internal Vector3 Velocity,Spin,Raw;internal bool Falling,HandInterval;internal float Span;
             // Drawn: the base pose (Remote, or the Hand's own) plus what is left of the last correction, fading.
             internal Vector3 Offset,Shown;internal Quaternion Twist=Quaternion.identity,ShownRotation=Quaternion.identity;
             internal string Kind,Type;internal Vector3 Size;internal float Mass;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
@@ -67,7 +67,7 @@ namespace StarlightCabaret
         {
             foreach(var item in items)if(item.Root)Destroy(item.Root);
             foreach(var o in owned)if(o)Destroy(o);
-            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;appliedFrom=null;hand.Index=-1;clocked=false;
+            owned.Clear();items=Array.Empty<Item>();byCollider.Clear();impacts.Clear();built=null;sent=-1;appliedFull=0;appliedFrom=null;hand.Reset();clocked=false;aimFrame=-1;
         }
         void Build(string source)
         {
@@ -172,10 +172,19 @@ namespace StarlightCabaret
         void Accept(int index,Vector3 position,Quaternion rotation,int holder,int holders,bool asleep,ulong tick)
         {
             if(index<0||index>=items.Length)return;var item=items[index];
-            if(item.Placed&&tick<=item.Tick)return;
+            if(item.Placed&&tick<=item.Tick)
+            {
+                // Reliable snapshots and independent streams can cross. An old pose must never move the
+                // world base, but the hand can still match it to an unprocessed historical ACK.
+                if(tick<item.Tick&&hand.Index==index)hand.Sample(this,new Motion(tick,position,rotation,Vector3.zero,Vector3.zero,holder,holders,asleep,false),false);
+                return;
+            }
             // What is on screen before this sample stays on screen; the difference fades (Present).
             bool shown=item.Placed&&hand.Index!=index;Vector3 wasAt=default;Quaternion wasTurned=Quaternion.identity;
-            if(shown)Remote(item,out wasAt,out wasTurned);
+            // An observer may receive several ticks after a long render frame. A stop should
+            // converge from the last image that was actually drawn.
+            bool stopped=shown&&asleep&&!item.Asleep&&item.Root&&item.Root.activeSelf;
+            if(shown&&!stopped)Remote(item,out wasAt,out wasTurned);
             bool jump=!item.Placed||Vector3.Distance(item.ToPosition,position)>2;
             // How fast it goes and turns, from this pose and the one before it: what carries the picture forward to now.
             // (Not across a long gap: the 1 s repetition of a prop at rest, or a pose from before a bounce.)
@@ -194,10 +203,19 @@ namespace StarlightCabaret
                 // Settling, it is not carried anywhere: what is left is the millimetre the poses are rounded to.
                 if(raw.sqrMagnitude<.0025f&&spin.sqrMagnitude<.0025f){velocity=spin=raw=Vector3.zero;falling=false;}
             }
+            // NP01 and whole snapshots have no body velocity. Only infer it over a short, continuous interval
+            // with the same holder(s). A grab, release, warp or long gap is not a velocity sample.
+            bool continuous=!jump&&!asleep&&!item.Asleep&&span>0&&span<=.12f&&holder==item.Holder&&holders==item.Holders
+                &&raw.sqrMagnitude<=PropMaxSpeed*PropMaxSpeed&&spin.sqrMagnitude<=PropMaxSpin*PropMaxSpin;
+            // A lone displacement can be a teleport, snap or a contact inside the interval. Require a
+            // second compatible interval before using a pose derivative as the authoritative velocity.
+            bool infer=continuous&&item.HandInterval&&(raw-item.Raw).sqrMagnitude<=4&&(spin-item.Spin).sqrMagnitude<=4;
+            item.HandInterval=continuous;
             item.ToPosition=position;item.ToRotation=rotation;item.Tick=tick;item.Holder=holder;item.Holders=holders;item.Asleep=asleep;item.Placed=true;
             item.Velocity=velocity;item.Spin=spin;item.Falling=falling;item.Span=span;item.Raw=raw;
-            if(hand.Index==index){hand.Server(this,item,tick,position,rotation,holder,holders,asleep);return;}
+            if(hand.Index==index){hand.Sample(this,new Motion(tick,position,rotation,raw,spin,holder,holders,asleep,infer),jump);return;}
             if(jump||!shown){item.Offset=Vector3.zero;item.Twist=Quaternion.identity;return;}
+            if(stopped){item.Offset=item.Shown-position;item.Twist=item.ShownRotation*Quaternion.Inverse(rotation);return;}
             Remote(item,out var nowAt,out var nowTurned);
             item.Offset+=wasAt-nowAt;item.Twist=item.Twist*wasTurned*Quaternion.Inverse(nowTurned);
         }
@@ -228,7 +246,7 @@ namespace StarlightCabaret
         // 10 s went by later than it by a quarter second. The props' clock above follows each 2 s window, so a client whose
         // frames run slow for a while (a seek's decoding) draws the playhead up to a quarter second late (measured 270 ms).
         static double screenClock,screenClockAt,screenLow=double.MaxValue,screenLowSince;static bool screenClocked;
-        internal static void ClockReset(){clocked=false;screenClocked=false;}
+        internal static void ClockReset(){clocked=false;screenClocked=false;if(instance)instance.hand.Reset();}
         internal static void Clock(ulong tick)
         {
             double now=Time.unscaledTimeAsDouble,seen=now-tick/(double)NativeCabaretClient.TickHz,crept=clock+(now-clockAt)*.003;
@@ -243,11 +261,12 @@ namespace StarlightCabaret
             if(now-screenLowSince>=10){if(screenLow>screenClock+.25){screenClock=screenLow;screenClockAt=now;}screenLow=double.MaxValue;screenLowSince=now;}
         }
         /// How old the server's pose of this tick is by now: since the server had it, and the way here (half a round trip).
-        internal static float Age(ulong tick)
+        internal static float Age(ulong tick)=>clocked?SampleDelay(tick)+Transit():0;
+        static float Transit()=>Mathf.Clamp((NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0)/2000f,0,.1f);
+        static float SampleDelay(ulong tick)
         {
-            if(!clocked)return 0;double now=Time.unscaledTimeAsDouble,crept=clock+(now-clockAt)*.003;
-            float rtt=NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0;
-            return (float)Math.Max(0,now-crept-tick/(double)NativeCabaretClient.TickHz)+Mathf.Clamp(rtt/2000f,0,.1f);
+            double now=Time.unscaledTimeAsDouble,crept=clock+(now-clockAt)*.003;
+            return (float)Math.Max(0,now-crept-tick/(double)NativeCabaretClient.TickHz);
         }
         /// The server's tick now as far as this client can tell (fractional), -1 before the first sample: the stage
         /// screen's playhead runs on it (ScreenVideo).
@@ -265,7 +284,11 @@ namespace StarlightCabaret
         {
             position=item.ToPosition;rotation=item.ToRotation;
             if(item.Asleep||(item.Velocity==Vector3.zero&&item.Spin==Vector3.zero))return;
-            float t=Mathf.Min(Age(item.Tick),MostAhead);
+            // Compensate normal transit and one observed sample interval at full speed.
+            // If the next sample is overdue, progressively limit additional travel to one interval.
+            float interval=Mathf.Clamp(item.Span,Tick,.06f),delay=clocked?SampleDelay(item.Tick):0;
+            if(delay>interval){float late=delay-interval;delay=interval+interval*late/(interval+late);}
+            float t=clocked?Mathf.Min(Transit()+delay,MostAhead):0;
             var velocity=item.Velocity;
             if(item.Falling)position+=Gravity*(t*t/2);
             position+=velocity*t;
@@ -281,11 +304,12 @@ namespace StarlightCabaret
         // Draws every prop: its base pose plus what is left of the last correction (a tenth of a second to fade).
         void Present()
         {
-            float fade=Mathf.Exp(-Time.unscaledDeltaTime/.1f);
+            float movingFade=Mathf.Exp(-Time.unscaledDeltaTime/.1f),restFade=Mathf.Exp(-Time.unscaledDeltaTime/.035f);
             foreach(var item in items)
             {
                 if(!item.Placed||!item.Root)continue;
                 Base(item,out var position,out var rotation);
+                float fade=item.Asleep&&(hand.Index<0||items[hand.Index]!=item)?restFade:movingFade;
                 if(item.Offset!=Vector3.zero){item.Offset*=fade;if(item.Offset.sqrMagnitude<1e-8f)item.Offset=Vector3.zero;}
                 if(item.Twist!=Quaternion.identity){item.Twist=Quaternion.Slerp(Quaternion.identity,item.Twist,fade);if(Quaternion.Angle(item.Twist,Quaternion.identity)<.01f)item.Twist=Quaternion.identity;}
                 position+=item.Offset;rotation=item.Twist*rotation;
@@ -324,6 +348,7 @@ namespace StarlightCabaret
                 }
             }
             SyncGrab();
+            SampleAim();
             hand.Advance(this,Time.unscaledDeltaTime);
             Present();Dress();
             if(Camera.main)foreach(var item in items)if(item.Tag)item.Tag.rotation=Quaternion.LookRotation(item.Tag.position-Camera.main.transform.position,Vector3.up);
@@ -342,7 +367,13 @@ namespace StarlightCabaret
             foreach(var item in items)
             {
                 if(!item.Root)continue;
-                if(item.Placed&&!item.Root.activeSelf){Base(item,out var position,out var rotation);item.Shown=position;item.ShownRotation=rotation;item.Root.transform.SetPositionAndRotation(position,rotation);item.Root.SetActive(true);}
+                if(item.Placed&&!item.Root.activeSelf)
+                {
+                    Base(item,out var position,out var rotation);item.Shown=position;item.ShownRotation=rotation;
+                    item.Root.transform.SetPositionAndRotation(position,rotation);item.Root.SetActive(true);
+                    // PhysGrabObject.Awake enables interpolation. Present already draws the pose each frame.
+                    item.Body.interpolation=RigidbodyInterpolation.None;
+                }
                 if(!item.Root.activeSelf)continue;
                 item.Grab.OverrideKinematic(.5f);item.Body.isKinematic=true;
                 if(Vector3.Distance(item.Body.position,item.Shown)>2){item.Body.position=item.Shown;item.Body.rotation=item.ShownRotation;}
@@ -381,14 +412,21 @@ namespace StarlightCabaret
             if(held<0&&Mine()>=0&&Time.unscaledTime>=nextDrop&&Time.unscaledTime>throwing){NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});nextDrop=Time.unscaledTime+.4f;}
         }
         static int Mine(){var own=StageRoles.Mine;return own?["grab"]!=null&&own["grab"].Type==JTokenType.Integer?(int)own["grab"]:-1;}
-        /// The stock grabber's pull point and target orientation for the prop held by the local player. Called once for every
-        /// input sent (`seq`): which input went out before which step of the local simulation is how its steps are matched with
-        /// the server's ticks (Acked).
+        // The stock grabber publishes its pull in Update. Feed the local hold on every
+        // rendered frame, and retain the step preceding it for the input sent in LateUpdate.
+        int aimFrame=-1,aimStep;
+        bool hasAim;
+        Vector3 framePull;Quaternion frameTurn;
+        void SampleAim()
+        {
+            aimFrame=Time.frameCount;aimStep=hand.NextStep;
+            hasAim=Pulling(out framePull,out frameTurn);
+            if(hasAim)hand.Target(framePull,frameTurn);
+        }
         internal static bool Aim(uint seq,out Vector3 pull,out Quaternion turn)
         {
-            pull=default;turn=Quaternion.identity;var self=instance;if(!self)return false;
-            bool pulling=self.Pulling(out pull,out turn);self.hand.Sent(seq,pulling,pull,turn);
-            return pulling;
+            pull=default;turn=default;var self=instance;if(!self||self.aimFrame!=Time.frameCount)return false;
+            self.hand.Sent(seq,self.aimStep);pull=self.framePull;turn=self.frameTurn;return self.hasAim;
         }
         bool Pulling(out Vector3 pull,out Quaternion turn)
         {
@@ -403,7 +441,49 @@ namespace StarlightCabaret
             return !(float.IsNaN(pull.x+pull.y+pull.z)||float.IsNaN(turn.x+turn.y+turn.z+turn.w));
         }
         /// The server's acknowledgement in its own-motion frame (event 186): the input `ack` was the newest it had applied by `tick`.
-        internal static void Acked(ulong tick,uint ack){if(instance)instance.hand.Acked(tick,ack);}
+        internal static void Acked(ulong tick,uint ack)=>OwnerFrame(tick,ack,null);
+        internal static void OwnerFrame(ulong tick,uint ack,JToken prop)
+        {
+            var owner=instance;if(!owner)return;
+            var h=owner.hand;h.Acked(tick,ack);
+            if(h.Index>=0&&prop is JArray a&&ReadMotion(a,h.Index,tick,out var sample))
+            {
+                var it=owner.items[h.Index];
+                // Also refresh the base used by the collider and when prediction ends if NP01 was lost. The
+                // owner's record can supersede a same-tick pose-only record, never a fresher prop update.
+                bool jump=false;
+                if(!it.Placed||tick>=it.Tick)
+                {
+                    jump=it.Placed&&(sample.P-it.ToPosition).sqrMagnitude>4;
+                    if(!it.Placed||tick>it.Tick){it.Span=0;it.Raw=Vector3.zero;it.HandInterval=false;}
+                    it.ToPosition=sample.P;it.ToRotation=sample.Q;it.Tick=tick;it.Placed=true;it.Holder=sample.Holder;it.Holders=sample.Holders;it.Asleep=sample.Asleep;
+                    it.Velocity=sample.V;it.Spin=sample.W;it.Falling=false;
+                }
+                h.Sample(owner,sample,jump);
+            }
+            h.TryPending(owner);
+        }
+        readonly struct Motion
+        {
+            internal readonly ulong Tick;
+            internal readonly Vector3 P,V,W;internal readonly Quaternion Q;
+            internal readonly int Holder,Holders;internal readonly bool Asleep,HasVelocity,Exact;
+            internal Motion(ulong tick,Vector3 p,Quaternion q,Vector3 v,Vector3 w,int holder,int holders,bool asleep,bool velocity,bool exact=false)
+            {Tick=tick;P=p;Q=q;V=v;W=w;Holder=holder;Holders=holders;Asleep=asleep;HasVelocity=velocity;Exact=exact;}
+        }
+        static bool ReadMotion(JArray a,int index,ulong tick,out Motion motion)
+        {
+            motion=default;
+            if(a.Count!=16||a[0].Type!=JTokenType.Integer||(double)a[0]!=index||a[14].Type!=JTokenType.Integer||a[15].Type!=JTokenType.Integer)return false;
+            double id=(double)a[14],flags=(double)a[15];if(id<0||id>65535||flags<0||flags>9)return false;
+            for(int i=1;i<=13;i++){var type=a[i].Type;if(type!=JTokenType.Integer&&type!=JTokenType.Float)return false;float f=(float)a[i];if(float.IsNaN(f)||float.IsInfinity(f))return false;}
+            var p=new Vector3((float)a[1],(float)a[2],(float)a[3]);var q=new Quaternion((float)a[4],(float)a[5],(float)a[6],(float)a[7]);
+            var v=new Vector3((float)a[8],(float)a[9],(float)a[10]);var w=new Vector3((float)a[11],(float)a[12],(float)a[13]);
+            float norm=Quaternion.Dot(q,q);if(norm<.9f||norm>1.1f||v.sqrMagnitude>(PropMaxSpeed+.1f)*(PropMaxSpeed+.1f)||w.sqrMagnitude>(PropMaxSpin+.1f)*(PropMaxSpin+.1f))return false;
+            int holders=(int)flags>>1;bool asleep=((int)flags&1)!=0;
+            if((holders==0)!=(id==0))return false;
+            motion=new Motion(tick,p,q.normalized,asleep?Vector3.zero:v,asleep?Vector3.zero:w,(int)id,holders,asleep,true,true);return true;
+        }
         /// The prop in hand has just been thrown (a prop_throw gone out): the server sets it going at this velocity and lets go
         /// of it, and so does this client's picture, at once. The grabber's own release that follows is then not a stock
         /// release: no prop_release goes out after it.
@@ -435,22 +515,31 @@ namespace StarlightCabaret
         readonly Hand hand=new Hand();
         sealed class Hand
         {
-            struct Step{internal int K;internal Vector3 P,V,W,F,T,Pull,Kick,Fling;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings;}
+            struct Step{internal int K;internal Vector3 P,V,W,F,T,Pull,Kick,Fling,Eye;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings;}
             internal int Index=-1;internal bool Confirmed;
             Item item;Vector3 p,v,w,force,torque,local,inertia,size,pull,kick,flung,before;Quaternion q=Quaternion.identity,turn=Quaternion.identity,beforeTurn=Quaternion.identity;
             bool held,pulling,rolls,contact,throwing;float flungAt,mass,friction,acc,loose;int k,first,mismatch;
             readonly Step[] steps=new Step[128];
-            readonly uint[] sentSeq=new uint[256];readonly int[] sentStep=new int[256];int sentNext;
-            readonly ulong[] ackTick=new ulong[64];readonly uint[] ackSeq=new uint[64];int ackNext;
+            readonly uint[] sentSeq=new uint[256];readonly int[] sentStep=new int[256];int sentNext,sentCount;
+            readonly ulong[] ackTick=new ulong[64];readonly uint[] ackSeq=new uint[64];int ackNext,ackCount;
+            readonly Motion[] pending=new Motion[16];int pendingCount;
+            ulong processed,lastReceived,phaseStart,missingSince;
+            int lastHolder,lastHolders;bool lastAsleep;
+            internal void Reset(){Index=-1;item=null;pendingCount=0;sentNext=sentCount=ackNext=ackCount=0;processed=lastReceived=missingSince=0;}
+
             int compared,corrected;float worst,sum;
             internal string Report()=>"compared "+compared+" corrected "+corrected+" mean "+(compared>0?sum/compared*100:0).ToString("F1")+" cm worst "+(worst*100).ToString("F1")+" cm";
             // Every input that goes out (pull and turn while holding): the steps after it run on it, as the server's ticks after its arrival do.
-            internal void Sent(uint seq,bool pulling,Vector3 pull,Quaternion turn)
+            internal int NextStep=>k;
+            internal void Sent(uint seq,int step)
             {
-                sentSeq[sentNext]=seq;sentStep[sentNext]=k;sentNext=(sentNext+1)%sentSeq.Length;
-                if(Index>=0&&held&&pulling){this.pull=pull;this.turn=turn;this.pulling=true;}
+                sentSeq[sentNext]=seq;sentStep[sentNext]=step;sentNext=(sentNext+1)%sentSeq.Length;sentCount=Math.Min(sentCount+1,sentSeq.Length);
             }
-            internal void Acked(ulong tick,uint seq){ackTick[ackNext]=tick;ackSeq[ackNext]=seq;ackNext=(ackNext+1)%ackTick.Length;}
+            internal void Target(Vector3 pull,Quaternion turn)
+            {
+                if(Index>=0&&held){this.pull=pull;this.turn=turn;pulling=true;}
+            }
+            internal void Acked(ulong tick,uint seq){ackTick[ackNext]=tick;ackSeq[ackNext]=seq;ackNext=(ackNext+1)%ackTick.Length;ackCount=Math.Min(ackCount+1,ackTick.Length);}
             internal float Mass=>mass;
             internal void Thrown(Vector3 velocity){if(Index<0)return;throwing=true;flung=velocity;flungAt=Time.unscaledTime;}
             internal void Pose(out Vector3 position,out Quaternion rotation)
@@ -462,7 +551,8 @@ namespace StarlightCabaret
             }
             internal void Begin(NativeProps owner,Item item,int index,Vector3 grabPoint,Vector3 position,Quaternion rotation,Vector3 velocity,Vector3 spin)
             {
-                Index=index;this.item=item;p=before=position;q=beforeTurn=rotation;v=velocity;w=spin;force=torque=kick=flung=Vector3.zero;throwing=false;held=true;pulling=false;Confirmed=false;acc=loose=0;mismatch=0;first=k;
+                Index=index;this.item=item;p=before=position;q=beforeTurn=rotation;v=velocity;w=spin;force=torque=kick=flung=Vector3.zero;throwing=false;held=true;pulling=false;Confirmed=false;acc=loose=0;mismatch=0;first=k;processed=lastReceived=phaseStart=item.Tick;missingSince=0;pendingCount=0;sentNext=sentCount=0;
+                lastHolder=item.Holder;lastHolders=item.Holders;lastAsleep=item.Asleep;
                 var scale=item.Collider?item.Collider.transform.lossyScale:item.Size;
                 bool snow=item.Kind=="snow_lump";mass=item.Mass;
                 if(snow){float r=owner.LumpRadius(index);if(r>0)mass=Mathf.Max(.3f,42*r*r*r);}
@@ -487,7 +577,7 @@ namespace StarlightCabaret
             }
             internal void End(NativeProps owner,bool smooth)
             {
-                if(Index<0)return;var it=item;Pose(out var was,out var wasTurned);Index=-1;item=null;
+                if(Index<0)return;var it=item;Pose(out var was,out var wasTurned);Index=-1;item=null;pendingCount=0;missingSince=0;
                 if(!smooth||!it.Root)return;
                 // (On screen it stays where it was, what was left of the last correction included.)
                 owner.Remote(it,out var at,out var turned);
@@ -519,13 +609,13 @@ namespace StarlightCabaret
                     acc-=Tick;
                     // (A throw sets it going in the first step after the hand let go, as prop_throw does between two ticks.)
                     bool flings=throwing&&!held;
-                    var s=new Step{K=k,Held=held,Pulling=pulling,Pull=pull,Turn=turn,Standing=standing,Kick=kick,Flings=flings,Fling=flung};kick=Vector3.zero;if(flings)throwing=false;
+                    var s=new Step{K=k,Held=held,Pulling=pulling,Pull=pull,Turn=turn,Standing=standing,Eye=held?Eye():default,Kick=kick,Flings=flings,Fling=flung};kick=Vector3.zero;if(flings)throwing=false;
                     Simulate(owner,ref s,p,q,v,w,force,torque);
                     before=p;beforeTurn=q;p=s.P;q=s.Q;v=s.V;w=s.W;force=s.F;torque=s.T;steps[k%steps.Length]=s;k++;
                     if(!held)loose+=Tick;
                 }
                 // Let go, it is followed until it lies still (as the server says) or for three seconds at most.
-                if(!held&&loose>3)End(owner,true);
+                if(!held&&loose>3)End(owner,true);else TryPending(owner);
             }
             /// One server tick of the prop (World.step: props_hold, the physics step, props_settle), from the state given.
             void Simulate(NativeProps owner,ref Step s,Vector3 p,Quaternion q,Vector3 v,Vector3 w,Vector3 force,Vector3 torque)
@@ -537,7 +627,7 @@ namespace StarlightCabaret
                 {
                     // props.rs props_hold, the stock grabber's pull and turn (PhysGrabObject.PhysicsGrabbingManipulation). What it
                     // gives is taken up in the physics step; the speed and the spin it takes off are taken off now.
-                    var eye=Eye();var point=p+q*local;var puller=eye+Vector3.ClampMagnitude(s.Pull-eye,HoldMax+1);
+                    var eye=s.Eye;var point=p+q*local;var puller=eye+Vector3.ClampMagnitude(s.Pull-eye,HoldMax+1);
                     var offset=puller-point;
                     var pulled=Vector3.ClampMagnitude(Vector3.ClampMagnitude(offset,GrabForceMax)*10,GrabForceMax);
                     var acceleration=Vector3.ClampMagnitude(pulled*GrabSpring-(v+Vector3.Cross(w,point-p))*GrabDamping,GrabForceMax)*2/mass*GrabForceConstant;
@@ -605,37 +695,85 @@ namespace StarlightCabaret
                 return (turning-q*correction)/(1+damped);
             }
             Vector3 Inverse(Quaternion q,Vector3 torque){var local=Quaternion.Inverse(q)*torque;return q*new Vector3(local.x/inertia.x,local.y/inertia.y,local.z/inertia.z);}
-            internal void Server(NativeProps owner,Item it,ulong tick,Vector3 position,Quaternion rotation,int holder,int holders,bool asleep)
+            internal void Sample(NativeProps owner,Motion sample,bool jump)
             {
-                if(Index<0||it!=item)return;
-                int me=CabaretNetwork.Actor;
-                // Somebody else has hold of it as well (or instead): the server's picture of it is the one to draw.
-                if(holders>1||(holders==1&&holder!=me)){End(owner,true);return;}
-                if(holders==1)Confirmed=true;
-                if(!held&&asleep&&v.magnitude<.5f){End(owner,true);return;}
-                // Which input the server had applied by this tick, and which step here came after it went out.
-                // (An input the server took for more than one tick, the next one being late, is as many steps on.)
-                int at=-1;ulong since=tick;uint seq=0;bool known=false;
-                for(int i=0;i<ackTick.Length;i++)if(ackTick[i]==tick){seq=ackSeq[i];known=true;break;}
-                if(!known)return;
-                for(int i=0;i<ackTick.Length;i++)if(ackSeq[i]==seq&&ackTick[i]<since&&tick-ackTick[i]<8)since=ackTick[i];
-                for(int j=0;j<sentSeq.Length;j++)if(sentSeq[j]==seq){at=sentStep[j]+(int)(tick-since);break;}
-                if(at<first||at>=k||k-at>=steps.Length)return;
-                var s=steps[at%steps.Length];if(s.K!=at)return;
-                // Held here and there, or loose here and there; not a moment in between (a grab or a release on its way).
-                if(s.Held!=(holders==1)){if(++mismatch>25)End(owner,true);return;}
+                if(Index<0||sample.Tick<=processed||sample.Tick<phaseStart)return;
+                bool samePhase=sample.Holder==lastHolder&&sample.Holders==lastHolders&&sample.Asleep==lastAsleep;
+                if(sample.Tick>lastReceived)
+                {
+                    if(jump){item.Offset=Vector3.zero;item.Twist=Quaternion.identity;End(owner,false);return;}
+                    if(sample.Holders>1||(sample.Holders==1&&sample.Holder!=CabaretNetwork.Actor)){End(owner,true);return;}
+                    if(sample.Holders==1)Confirmed=true;
+                    if(!samePhase){phaseStart=sample.Tick;pendingCount=0;missingSince=0;}
+                    lastReceived=sample.Tick;lastHolder=sample.Holder;lastHolders=sample.Holders;lastAsleep=sample.Asleep;
+                }
+                else if(!samePhase)return; // a late record cannot resurrect a previous hold or a sleeping prop
+                // In tick order, retain up to sixteen distinct samples of this hand phase. This lets a
+                // steady lead of several prop updates match delayed ACKs without rewinding the world base.
+                int slot=pendingCount;
+                while(slot>0&&pending[slot-1].Tick>sample.Tick)slot--;
+                if(slot>0&&pending[slot-1].Tick==sample.Tick)
+                {
+                    if(sample.Exact)pending[slot-1]=sample;
+                }
+                else
+                {
+                    if(pendingCount==pending.Length)
+                    {
+                        if(slot==0)return;
+                        Array.Copy(pending,1,pending,0,--pendingCount);slot--;
+                    }
+                    Array.Copy(pending,slot,pending,slot+1,pendingCount-slot);pending[slot]=sample;pendingCount++;
+                }
+                TryPending(owner);
+            }
+            int MatchedStep(ulong tick)
+            {
+                ulong since=tick;uint seq=0;bool known=false;
+                for(int i=0;i<ackCount;i++)if(ackTick[i]==tick){seq=ackSeq[i];known=true;break;}
+                if(!known)return -1;
+                for(int i=0;i<ackCount;i++)if(ackSeq[i]==seq&&ackTick[i]<since&&tick-ackTick[i]<8)since=ackTick[i];
+                for(int j=0;j<sentCount;j++)if(sentSeq[j]==seq)return sentStep[j]+(int)(tick-since);
+                return -1;
+            }
+            internal void TryPending(NativeProps owner)
+            {
+                if(Index<0||pendingCount==0)return;
+                int selected=pendingCount-1,at=-1;
+                for(;selected>=0;selected--)
+                {
+                    at=MatchedStep(pending[selected].Tick);
+                    if(at>=first&&at<k&&k-at<steps.Length&&steps[at%steps.Length].K==at)break;
+                }
+                if(selected<0)
+                {
+                    // Don't replay a pose against an unrelated input after packet loss. If new poses keep
+                    // arriving without a match, let the server render a loose prop instead of inventing its flight.
+                    if(missingSince==0)missingSince=lastReceived;
+                    if(!held&&lastReceived>=missingSince+12)End(owner,true);
+                    return;
+                }
+                var it=item;var sample=pending[selected];ulong tick=sample.Tick;
+                pendingCount-=selected+1;Array.Copy(pending,selected+1,pending,0,pendingCount);
+                var s=steps[at%steps.Length];processed=tick;missingSince=0;
+                if(s.Held!=(sample.Holders==1)){if(++mismatch>25)End(owner,true);return;}
+                if(!held&&sample.Asleep){End(owner,true);return;}
                 mismatch=0;
+                var position=sample.P;var rotation=sample.Q;
                 var error=position-s.P;float off=error.magnitude,turned=Quaternion.Angle(rotation,s.Q);
                 compared++;sum+=off;worst=Mathf.Max(worst,off);
                 if(Trace)Debug.Log("NATIVE PROPS hand tick "+tick+" step "+at+" of "+k+(s.Held?" held":" loose")+" off "+error.x.ToString("F3")+" "+error.y.ToString("F3")+" "+error.z.ToString("F3")+" turned "+turned.ToString("F1"));
-                if(off>1.5f){End(owner,false);return;}
+                if(off>1.5f){it.Offset=Vector3.zero;it.Twist=Quaternion.identity;End(owner,false);return;}
                 // Within a few centimetres it is left alone: that much comes of the server taking an input a tick early or late
                 // (a frame of the game's that came late), and the spring that pulls both to the hand takes it out by itself.
-                if(off<.04f&&turned<5)return;
+                bool badVelocity=sample.HasVelocity&&((sample.V-s.V).sqrMagnitude>.5f*.5f||(sample.W-s.W).sqrMagnitude>1);
+                if(off<.04f&&turned<5&&!badVelocity)return;
                 corrected++;
                 // Back to the server's pose at that tick, and forward again over every step since, with the inputs each had.
                 Pose(out var was,out var wasTurned);
-                s.P=position;s.Q=rotation;steps[at%steps.Length]=s;
+                s.P=position;s.Q=rotation;
+                if(sample.HasVelocity){s.V=sample.V;s.W=sample.W;}
+                steps[at%steps.Length]=s;
                 var state=s;
                 for(int n=at+1;n<k;n++)
                 {
@@ -644,7 +782,7 @@ namespace StarlightCabaret
                     steps[n%steps.Length]=next;state=next;
                 }
                 // (What the newest step moved it by, as replayed.)
-                if(k-2>=first){var last=steps[(k-2)%steps.Length];before=last.P;beforeTurn=last.Q;}
+                if(k-2>=first){var last=steps[(k-2)%steps.Length];before=last.P;beforeTurn=last.Q;}else{before=state.P;beforeTurn=state.Q;}
                 p=state.P;q=state.Q;v=state.V;w=state.W;force=state.F;torque=state.T;
                 Pose(out var now,out var nowTurned);
                 it.Offset+=was-now;it.Twist=it.Twist*wasTurned*Quaternion.Inverse(nowTurned);

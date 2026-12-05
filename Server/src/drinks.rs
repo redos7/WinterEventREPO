@@ -624,7 +624,7 @@ mod drinks_regression {
         }
         let launch = r.physics.bodies[r.props[cup].body].translation();
         r.warp(2, launch + Vector::Z * 0.7, None);
-        r.action(1, Action::PropThrow { strength: 0.5 }).unwrap();
+        r.action(1, Action::PropThrow { strength: 0.5, aim: None }).unwrap();
         r.step();
         let d = r.snapshot()["drinks"][0].clone();
         let at = Vector::new(d["spill"][0].as_f64().unwrap() as f32, d["spill"][1].as_f64().unwrap() as f32, d["spill"][2].as_f64().unwrap() as f32);
@@ -637,7 +637,7 @@ mod drinks_regression {
         }
         let cup = r.drinks[1].prop;
         take(&mut r, 1, &mut seq, cup);
-        r.action(1, Action::PropThrow { strength: 0. }).unwrap();
+        r.action(1, Action::PropThrow { strength: 0., aim: None }).unwrap();
         let cup = r.physics.bodies[r.props[r.drinks[1].prop].body].translation();
         aim_at(&mut r, &mut seq, cup);
         r.action(1, Action::PropGrab { prop: r.drinks[1].prop, point: None }).expect("caught");
@@ -658,7 +658,7 @@ mod drinks_regression {
         for _ in 0..30 {
             aim_at(&mut r, &mut seq, two);
         }
-        r.action(1, Action::PropThrow { strength: 1. }).unwrap();
+        r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap();
         for _ in 0..crate::ticks(2.) {
             r.step();
         }
@@ -692,7 +692,7 @@ mod drinks_regression {
             look(&mut r, 1, seq, counter);
             r.step();
         }
-        r.action(1, Action::PropThrow { strength: 0. }).unwrap();
+        r.action(1, Action::PropThrow { strength: 0., aim: None }).unwrap();
         r.step();
         let f = r.drinks[drink].flight.clone().expect("tossed full, it is in the air");
         r.action(2, Action::DrinkBuy { kind: 3 }).unwrap();

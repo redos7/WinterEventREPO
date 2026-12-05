@@ -1,0 +1,9 @@
+Unity 6000.3.28f1 / StarlightCabaret, Version=2.22.1.0, Culture=neutral, PublicKeyToken=null
+Activation stock=Interpolate synchronized=None kinematic=True
+40ms regular cadence at 6m/s, x=0.24000m, correction=0.00000m
+box 140ms stale, before stop x=0.41143m, correction=0.17143m
+sphere 140ms stale, before stop x=0.41143m, correction=0.17143m
+cylinder 140ms stale, before stop x=0.41143m, correction=0.17143m
+Stop between renders, last drawn x=0.12m, correction=-0.12000m
+Residual after 101.7ms = 0.94cm
+PASS

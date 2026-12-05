@@ -297,6 +297,16 @@ pub struct Input {
     #[serde(default)]
     pub turn: Option<[f32; 4]>,
 }
+/// The look and the item observed when the use key was released. The server still computes
+/// speed, checks the current hold, and rejects a stale or future observation.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThrowAim {
+    pub prop: usize,
+    pub tick: u64,
+    pub yaw: f32,
+    pub pitch: f32,
+}
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
@@ -337,7 +347,7 @@ pub enum Action {
     PropRelease,
     /// Let go of what one holds by throwing it the way one looks, as hard as `strength` (0 to 1: how long
     /// the use key was held).
-    PropThrow { strength: f32 },
+    PropThrow { strength: f32, #[serde(default)] aim: Option<ThrowAim> },
     PropDistance { distance: f32 },
     /// Host only: run the quest evening.
     Quest { command: QuestCommand },
@@ -445,6 +455,9 @@ pub(crate) struct Player {
     // A second after falling over or getting up before the key does anything again.
     tumble_lock: f32,
     grab: Option<Grab>,
+    // Keep the last hand's body on the owner motion frame while its released flight is predicted.
+    // The tick belongs to this room. Nothing here survives a departure or world reset.
+    hand_prop: Option<(usize, u64)>,
     // The tick of the last throw (props.rs): one a half second.
     thrown: Option<u64>,
     // Wing room the player is in; None is the estate. Changed only by `warp`.
@@ -905,6 +918,7 @@ impl Room {
                 gain: 100,
                 removed: false,
                 grab: None,
+                hand_prop: None,
                 thrown: None,
                 wing: None,
                 warp: 0,
@@ -998,7 +1012,7 @@ impl Room {
             Action::SnowMake => self.snow_make(actor)?,
             Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
             Action::PropRelease => self.prop_release(actor)?,
-            Action::PropThrow { strength } => self.prop_throw(actor, strength)?,
+            Action::PropThrow { strength, aim } => self.prop_throw(actor, strength, aim)?,
             // Hold distance is not replicated state, so it is not a revision.
             Action::PropDistance { distance } => return self.prop_distance(actor, distance),
             Action::Expression { weights } => {
@@ -1222,6 +1236,12 @@ impl Room {
             return;
         }
         self.tick += 1;
+        // Sample before actions inside the step can drop a hold (timeout, tumble, seat or warp).
+        for p in self.players.values_mut() {
+            if let Some(grab) = &p.grab {
+                p.hand_prop = Some((grab.prop, self.tick));
+            }
+        }
         self.screen_step();
         self.activities.step(&self.map, self.tick);
         self.train_timetable();
@@ -1706,7 +1726,20 @@ impl Room {
         self.festive_step(); // Check the final corrected positions, including seated bodies.
     }
     pub fn snapshot(&self) -> Value {
-        json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","snow","throw","colors","screen"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
+        let props = self.props_snapshot();
+        let players = self.players.iter().map(|(actor,p)| {
+            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
+            // The adapter includes this player's row with its tick and applied input in event 186.
+            // Absent on idle rows and on older worlds. The shared NP01 prop layout does not change.
+            if let Some(hand) = self.hand_prop_sample(p, &props) {
+                row["hand_prop"] = hand;
+            }
+            row
+        }).collect();
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","snow","throw","throw_aim","colors","screen"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        state["players"] = Value::Array(players);
+        state["props"] = Value::Array(props);
+        state
     }
 }
 

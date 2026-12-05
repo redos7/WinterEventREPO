@@ -1,0 +1,13 @@
+Unity 6000.3.28f1 mod StarlightCabaret, Version=2.21.3.0, Culture=neutral, PublicKeyToken=null
+ack_first before=0.1997 after=0.6997 compared=1 corrected=1 accepted prop tick=100
+ack_late before=0.1997 after=0.1997 compared=0 corrected=0 accepted prop tick=100
+ack_late next matched tick compared=1 new pose=0.6997
+ack_late_repeated before=0.1997 after=0.1997 compared=0 corrected=0 accepted prop tick=100
+ack_late_repeated next matched tick compared=1 new pose=0.6997
+ack_lost before=0.1997 after=0.1997 compared=0 corrected=0 accepted prop tick=100
+ack_lost next matched tick compared=1 new pose=0.6997
+reversal step 0 compared=1 corrected=1 item.rawVel.x=-5.000 hand.v.x=4.975 hand.p.x=0.299 actual same-now x=-0.500
+reversal step 1 compared=2 corrected=2 item.rawVel.x=-5.000 hand.v.x=4.975 hand.p.x=0.099 actual same-now x=-0.500
+reversal step 2 compared=3 corrected=3 item.rawVel.x=-5.000 hand.v.x=4.975 hand.p.x=-0.101 actual same-now x=-0.500
+first tick after last correction dx=0.0994 actual dx=-0.1000
+PASS

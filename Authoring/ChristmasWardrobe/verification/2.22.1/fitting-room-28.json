@@ -1,0 +1,17 @@
+{
+  "client_sha256": "b4cf669c0b33af1d11335e13e4e179dad596fa109fa4f062f56572270d08a295",
+  "game": "R.E.P.O. 0.5.4",
+  "unity": "6000.3.28f1",
+  "runtime": "CrossOver, Direct3D 11, isolated offline copy",
+  "verified": "All 28 native wardrobe outfits attached at five sockets and rendered using the actual fitting-room camera. The contact sheet follows preset ID in row-major order.",
+  "texture": {
+    "width": 384,
+    "height": 400
+  },
+  "pixel_test": "Measured RGB difference > 30 (sum of absolute channel differences) from the bottom-left background corner; bounds use bottom-left origin. A complete isolated render was captured for each costume. No screenshots of a public game or production network were used.",
+  "renders": 28,
+  "min_visible_pixels": 24039,
+  "max_visible_pixels": 34812,
+  "native_menu_lifecycle": "After opening the native Escape page, duplicate open, immediate reopen on the native Back button in the same frame, and final close were checked. Native cameras and render textures were destroyed; raw assertions in fitting-room-close.txt.",
+  "native_menu_captures": "The guest (Lucía) and role-locked DJ (Искра) screenshots show the actual menu page on a 720×405 UI canvas rendered at 1280×720. The guest selection remains separate from the costume being inspected; locked costumes retain the native muted text and visible role badge."
+}

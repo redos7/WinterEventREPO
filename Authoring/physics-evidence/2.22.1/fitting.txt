@@ -1,0 +1,16 @@
+PASS double-open while page is open leaves exactly one picker
+PASS embedded historic mesh Kaspar
+PASS embedded historic mesh Lucia
+PASS tab guest 10 usable previews + hidden cards + focus
+PASS tab dj 6 usable previews + hidden cards + focus
+PASS tab operator 6 usable previews + hidden cards + focus
+PASS tab host 6 usable previews + hidden cards + focus
+PASS guest equip and retained selection
+PASS staff role gate dj allows own and rejects other
+PASS staff role gate operator allows own and rejects other
+PASS staff role gate host allows own and rejects other
+PASS two yaw directions and paused step / moving plume / returns to origin
+PASS native back closes preview camera and texture
+PASS rapid reopen preserves selected costume and second close releases camera and texture
+PASS ALL
+COMPLETE

@@ -1,0 +1,33 @@
+{
+  "scope": "Сетевые физические предметы в режиме «Сервер событий»",
+  "session_client": "2.20.0",
+  "stock_client_sha256": "efa2021e55853eacfdec86263842648d6de02b8aea643ea586defdb2012c5938",
+  "server_benchmark": {
+    "version": "2.21.1",
+    "players": 60,
+    "props": 131,
+    "p99_tick_ms": 0.334,
+    "tick_budget_ms": 20,
+    "excludes": [
+      "транспорт",
+      "клиент Unity",
+      "сохранения на диск"
+    ]
+  },
+  "offline_probes": {
+    "correction": "snapshots.txt",
+    "interpolation": "BodyOrder.csv",
+    "patched_activation": "activation.txt",
+    "note": "Каждый файл Offline*Probe.cs является отдельным тестовым плагином. В основной мод не входит."
+  },
+  "patch": {
+    "file": "disable-prop-interpolation.patch",
+    "fix": "Устраняет вторую интерполяцию сетевых Rigidbody. Сетевое предсказание остаётся без изменений.",
+    "built": [
+      "2.20.0 (C# 13)",
+      "2.21.1"
+    ],
+    "activation_verified": "2.21.1",
+    "installed": false
+  }
+}

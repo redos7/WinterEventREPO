@@ -1,0 +1,34 @@
+{
+  "version": "2.22.1",
+  "client_dll_sha256": "b4cf669c0b33af1d11335e13e4e179dad596fa109fa4f062f56572270d08a295",
+  "local_client_zip_sha256": "475f590661ef7055b1bd1f07fb275a558e2dfd11eab7a04bf2663d898333c1b0",
+  "server_zip_sha256": "5f4564647167bbbae5fc0a071290da34b451c5179957254136b8594cf64109ec",
+  "committed_client_build_inputs_verified": 254,
+  "ci_check": "Packaged from a clean git tree and checked each client ZIP member against the local output. ZIP time metadata can differ.",
+  "observer_test": [
+    "Residual after 101.7ms = 0.94cm",
+    "PASS"
+  ],
+  "server_build_and_tests": "server-release.json",
+  "assets": {
+    "Kaspar.glb": "2df6e725557370cdde0bafd4d538916b61598c461386953adb17ebf98cd6d5e1",
+    "Lucia.glb": "5f2b10d8cd60d257714be5bb4a357d893dd233b99a459a1eafc425e4b434678d",
+    "changed_portrait_ids": [
+      1,
+      3
+    ],
+    "costumes_checked": 28
+  },
+  "network_scope": "Offline game and local world IPC. No deployment or production multiplayer session.",
+  "unity_physics_assertions": {
+    "synthetic": 22,
+    "recorded_throw": 1,
+    "player_exit_code": 0,
+    "output": "unity-reconciliation.txt"
+  },
+  "role_and_rendering_tests": [
+    "role-access.json",
+    "fitting.txt",
+    "stage-and-tracks.txt"
+  ]
+}
