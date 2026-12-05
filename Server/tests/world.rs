@@ -186,11 +186,13 @@ fn christmas_wardrobe_is_bounded_per_real_human() {
         assert_eq!(r.snapshot()["players"][0]["costume"], preset);
         assert_eq!(r.snapshot()["players"][1]["costume"], 0);
     }
-    assert_eq!(
-        r.action(1, Action::Costume { preset: 11 }).unwrap_err(),
-        "costume_role_required"
-    );
-    assert_eq!(r.action(1, Action::Costume { preset: 20 }).unwrap_err(), "invalid_costume");
+    for preset in 11..=28 {
+        assert_eq!(
+            r.action(1, Action::Costume { preset }).unwrap_err(),
+            "costume_role_required"
+        );
+    }
+    assert_eq!(r.action(1, Action::Costume { preset: 29 }).unwrap_err(), "invalid_costume");
     assert_eq!(
         r.action(3, Action::Costume { preset: 1 }).unwrap_err(),
         "not_joined"
