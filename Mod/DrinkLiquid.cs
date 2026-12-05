@@ -20,7 +20,8 @@ namespace StarlightCabaret
         /// Rebuild every cup that changed, seen or not, near or far (the worst case, for measuring it).
         internal static bool Unculled;
         /// The server's count of sips left (0 to 3).
-        internal int Sips=3;
+        int Sips=3;
+        internal bool SpilledEmpty {get;private set;}
         internal sealed class Look
         {
             internal LiquidShape Shape;internal Material Surface,Body,Finish,Remains,Steam,Bubble;internal Mesh Raft,Dregs;
@@ -62,12 +63,33 @@ namespace StarlightCabaret
         }
         // The meshes are this cup's own (DrinkModels' assets are shared by kind).
         void OnDestroy(){if(mesh)Destroy(mesh);if(fizz)Destroy(fizz);}
+        // A spill is a single authoritative transition, even off camera. A last sip leaves
+        // the garnish behind; the cocktail's spill takes the floating garnish out with it.
+        internal void SetContents(int remaining,bool spilled,bool snap)
+        {
+            Sips=Mathf.Clamp(remaining,0,3);
+            spilled&=Sips==0;
+            if(!snap&&spilled==SpilledEmpty)return;
+            SpilledEmpty=spilled;fill=Sips/3f;lastSips=Sips;
+            tilt=spin=Vector2.zero;rough=smoothed=Vector3.zero;
+            middle=transform.TransformPoint(Middle());up=transform.up;carrier=transform.parent;
+            if(raft)raft.gameObject.SetActive(!spilled);
+            dregs.SetActive(!spilled&&Sips==0);
+            if(spilled)
+            {
+                drawn.enabled=false;
+                if(bubbles)bubbles.enabled=false;
+                if(steam){var e=steam.emission;e.enabled=false;steam.Clear();}
+            }
+            else Build();
+        }
         void Dress(Renderer r)
         {
             r.shadowCastingMode=ShadowCastingMode.Off;r.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
             r.lightProbeUsage=LightProbeUsage.CustomProvided;r.SetPropertyBlock(look.Light);
         }
-        Vector3 Middle()=>new Vector3(shape.K.Axis,shape.LevelOf(shape.Full*Mathf.Max(fill,.05f)),0);
+        // A fixed point on the bowl. A change of liquid level is not an acceleration of the cup.
+        Vector3 Middle()=>new Vector3(shape.K.Axis,shape.K.Level,0);
         /// A push to the surface (a sip, a knock): a slope speed in the world.
         internal void Kick(Vector2 by)=>spin+=by;
 
@@ -89,6 +111,7 @@ namespace StarlightCabaret
         }
         void Step(float dt,Vector3 eye,int frame)
         {
+            if(SpilledEmpty)return;
             var t=transform;
             // The level: a sip takes a moment to go down, a refill to come up; an emptying (thrown, knocked over) is quick.
             float target=Mathf.Clamp(Sips,0,3)/3f;
@@ -149,10 +172,8 @@ namespace StarlightCabaret
         {
             var t=transform;Rebuilt++;built=true;builtFill=fill;builtTilt=tilt;builtTurn=t.rotation;
             float volume=shape.Full*fill;
-            // Level in the world, sloshed: the plane's normal in the vessel's own frame. A cup turned past lying on its
-            // side keeps its drink only in the hand and only for the moment the server gives it: lean it with the cup.
-            var n=Quaternion.Inverse(t.rotation)*new Vector3(tilt.x,1,tilt.y).normalized;
-            if(n.y<.2f){n.y=.2f;n=n.normalized;}
+            // Let the surface lag behind the cup within the room left below the rim.
+            var n=shape.ContainedNormal(Quaternion.Inverse(t.rotation)*new Vector3(tilt.x,1,tilt.y).normalized,fill);
             bool any=volume>shape.Full*.004f;
             if(any){plane=shape.Plane(n,volume,plane!=0?plane:shape.LevelOf(volume)*n.y,out _);any=shape.Surface(n,plane,shape.K.Glass?-.0006f:.0004f,vertices,uv,side,sideNormals,reach);}
             if(drawn.enabled!=any)drawn.enabled=any;

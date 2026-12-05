@@ -445,7 +445,7 @@ impl Room {
             body.set_linvel(velocity, true);
             body.set_angvel(body.angvel() * 0.3, true);
         }
-        // (A cup thrown full splashes where it comes down: drinks.rs; a lump of snow leaves the hand whole: snow.rs.)
+        // Keep throw attribution if a drink spills in flight.
         self.drink_thrown(prop, actor, velocity);
         self.snow_thrown(prop);
         Ok(())
@@ -687,7 +687,8 @@ impl Room {
             body.set_angvel(Vector::ZERO, true);
         }
         for d in &mut self.drinks {
-            d.sips = 3;
+            d.sips = CUP_SIPS;
+            d.spilled_empty = false;
             d.idle = 0;
             d.flight = None;
         }
