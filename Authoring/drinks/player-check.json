@@ -1,0 +1,261 @@
+{
+  "version": "2.21.3",
+  "vesselsWithFloatingGarnish": 4,
+  "readings": [
+    {
+      "case": "Cocoa upright",
+      "volumeFraction": 1.0,
+      "target": 1.0
+    },
+    {
+      "case": "Latte upright",
+      "volumeFraction": 1.0,
+      "target": 1.0
+    },
+    {
+      "case": "Tea upright",
+      "volumeFraction": 1.0,
+      "target": 1.0
+    },
+    {
+      "case": "MulledWine upright",
+      "volumeFraction": 1.0,
+      "target": 1.0
+    },
+    {
+      "case": "Sparkling upright",
+      "volumeFraction": 1.0,
+      "target": 1.0
+    },
+    {
+      "case": "Berry upright",
+      "volumeFraction": 1.0,
+      "target": 1.0
+    },
+    {
+      "case": "Cocoa 65 deg",
+      "volumeFraction": 1.000033487151897,
+      "target": 1.0
+    },
+    {
+      "case": "Latte 65 deg",
+      "volumeFraction": 1.0000192522664388,
+      "target": 1.0
+    },
+    {
+      "case": "Tea 65 deg",
+      "volumeFraction": 1.0005220312929797,
+      "target": 1.0
+    },
+    {
+      "case": "MulledWine 65 deg",
+      "volumeFraction": 1.000147462597746,
+      "target": 1.0
+    },
+    {
+      "case": "Sparkling 65 deg",
+      "volumeFraction": 1.0000168547053174,
+      "target": 1.0
+    },
+    {
+      "case": "Berry 65 deg",
+      "volumeFraction": 1.0001406957929033,
+      "target": 1.0
+    },
+    {
+      "case": "Cocoa sips 2",
+      "volumeFraction": 0.66663782018438711,
+      "target": 0.66666666666666663
+    },
+    {
+      "case": "Latte sips 2",
+      "volumeFraction": 0.66662347442578662,
+      "target": 0.66666666666666663
+    },
+    {
+      "case": "Tea sips 2",
+      "volumeFraction": 0.66670472800309677,
+      "target": 0.66666666666666663
+    },
+    {
+      "case": "MulledWine sips 2",
+      "volumeFraction": 0.6665922497438892,
+      "target": 0.66666666666666663
+    },
+    {
+      "case": "Sparkling sips 2",
+      "volumeFraction": 0.66486616015069,
+      "target": 0.66666666666666663
+    },
+    {
+      "case": "Berry sips 2",
+      "volumeFraction": 0.66611109057388251,
+      "target": 0.66666666666666663
+    },
+    {
+      "case": "Cocoa sips 1",
+      "volumeFraction": 0.3323844530998612,
+      "target": 0.33333333333333331
+    },
+    {
+      "case": "Latte sips 1",
+      "volumeFraction": 0.33286714120368782,
+      "target": 0.33333333333333331
+    },
+    {
+      "case": "Tea sips 1",
+      "volumeFraction": 0.33202514950990092,
+      "target": 0.33333333333333331
+    },
+    {
+      "case": "MulledWine sips 1",
+      "volumeFraction": 0.33252264995041403,
+      "target": 0.33333333333333331
+    },
+    {
+      "case": "Sparkling sips 1",
+      "volumeFraction": 0.33285317578063411,
+      "target": 0.33333333333333331
+    },
+    {
+      "case": "Berry sips 1",
+      "volumeFraction": 0.33305485111640026,
+      "target": 0.33333333333333331
+    },
+    {
+      "case": "Cocoa refill after spill",
+      "volumeFraction": 0.99827054625767986,
+      "target": 1.0
+    },
+    {
+      "case": "Latte refill after spill",
+      "volumeFraction": 0.99997342592255634,
+      "target": 1.0
+    },
+    {
+      "case": "Tea refill after spill",
+      "volumeFraction": 0.99858814782106919,
+      "target": 1.0
+    },
+    {
+      "case": "MulledWine refill after spill",
+      "volumeFraction": 1.000096794135344,
+      "target": 1.0
+    },
+    {
+      "case": "Sparkling refill after spill",
+      "volumeFraction": 1.0002177548349171,
+      "target": 1.0
+    },
+    {
+      "case": "Berry refill after spill",
+      "volumeFraction": 1.0000275592892609,
+      "target": 1.0
+    }
+  ],
+  "passed": [
+    "Cocoa upright visible volume",
+    "Latte upright visible volume",
+    "Tea upright visible volume",
+    "MulledWine upright visible volume",
+    "Sparkling upright visible volume",
+    "Berry upright visible volume",
+    "Cocoa 65 deg visible volume",
+    "Latte 65 deg visible volume",
+    "Tea 65 deg visible volume",
+    "MulledWine 65 deg visible volume",
+    "Sparkling 65 deg visible volume",
+    "Berry 65 deg visible volume",
+    "Cocoa sips 2 visible volume",
+    "Latte sips 2 visible volume",
+    "Tea sips 2 visible volume",
+    "MulledWine sips 2 visible volume",
+    "Sparkling sips 2 visible volume",
+    "Berry sips 2 visible volume",
+    "Cocoa sips 1 visible volume",
+    "Latte sips 1 visible volume",
+    "Tea sips 1 visible volume",
+    "MulledWine sips 1 visible volume",
+    "Sparkling sips 1 visible volume",
+    "Berry sips 1 visible volume",
+    "Tripo drink • Cocoa last sip hides liquid",
+    "Tripo drink • Cocoa last sip garnish",
+    "Tripo drink • Cocoa last sip dregs",
+    "Tripo drink • Cocoa last sip steam",
+    "Tripo drink • Latte last sip hides liquid",
+    "Tripo drink • Latte last sip dregs",
+    "Tripo drink • Latte last sip steam",
+    "Tripo drink • Tea last sip hides liquid",
+    "Tripo drink • Tea last sip garnish",
+    "Tripo drink • Tea last sip dregs",
+    "Tripo drink • Tea last sip steam",
+    "Tripo drink • MulledWine last sip hides liquid",
+    "Tripo drink • MulledWine last sip garnish",
+    "Tripo drink • MulledWine last sip dregs",
+    "Tripo drink • MulledWine last sip steam",
+    "Tripo drink • Sparkling last sip hides liquid",
+    "Tripo drink • Sparkling last sip dregs",
+    "Tripo drink • Sparkling last sip bubbles",
+    "Tripo drink • Berry last sip hides liquid",
+    "Tripo drink • Berry last sip garnish",
+    "Tripo drink • Berry last sip dregs",
+    "no splash for regular sips or refill",
+    "Tripo drink • Cocoa spilled hides liquid",
+    "Tripo drink • Cocoa spilled garnish",
+    "Tripo drink • Cocoa spilled dregs",
+    "Tripo drink • Cocoa spilled steam",
+    "Tripo drink • Latte spilled hides liquid",
+    "Tripo drink • Latte spilled dregs",
+    "Tripo drink • Latte spilled steam",
+    "Tripo drink • Tea spilled hides liquid",
+    "Tripo drink • Tea spilled garnish",
+    "Tripo drink • Tea spilled dregs",
+    "Tripo drink • Tea spilled steam",
+    "Tripo drink • MulledWine spilled hides liquid",
+    "Tripo drink • MulledWine spilled garnish",
+    "Tripo drink • MulledWine spilled dregs",
+    "Tripo drink • MulledWine spilled steam",
+    "Tripo drink • Sparkling spilled hides liquid",
+    "Tripo drink • Sparkling spilled dregs",
+    "Tripo drink • Sparkling spilled bubbles",
+    "Tripo drink • Berry spilled hides liquid",
+    "Tripo drink • Berry spilled garnish",
+    "Tripo drink • Berry spilled dregs",
+    "one splash per spill",
+    "one sound per spill",
+    "repeated snapshot creates no splash or sound",
+    "Tripo drink • Cocoa spilled hides liquid",
+    "Tripo drink • Cocoa spilled garnish",
+    "Tripo drink • Cocoa spilled dregs",
+    "Tripo drink • Cocoa spilled steam",
+    "Tripo drink • Latte spilled hides liquid",
+    "Tripo drink • Latte spilled dregs",
+    "Tripo drink • Latte spilled steam",
+    "Tripo drink • Tea spilled hides liquid",
+    "Tripo drink • Tea spilled garnish",
+    "Tripo drink • Tea spilled dregs",
+    "Tripo drink • Tea spilled steam",
+    "Tripo drink • MulledWine spilled hides liquid",
+    "Tripo drink • MulledWine spilled garnish",
+    "Tripo drink • MulledWine spilled dregs",
+    "Tripo drink • MulledWine spilled steam",
+    "Tripo drink • Sparkling spilled hides liquid",
+    "Tripo drink • Sparkling spilled dregs",
+    "Tripo drink • Sparkling spilled bubbles",
+    "Tripo drink • Berry spilled hides liquid",
+    "Tripo drink • Berry spilled garnish",
+    "Tripo drink • Berry spilled dregs",
+    "late observer hears and sees no old splash",
+    "Cocoa refill after spill visible volume",
+    "Tripo drink • Cocoa restored garnish",
+    "Latte refill after spill visible volume",
+    "Tea refill after spill visible volume",
+    "Tripo drink • Tea restored garnish",
+    "MulledWine refill after spill visible volume",
+    "Tripo drink • MulledWine restored garnish",
+    "Sparkling refill after spill visible volume",
+    "Berry refill after spill visible volume",
+    "Tripo drink • Berry restored garnish"
+  ],
+  "failed": []
+}
