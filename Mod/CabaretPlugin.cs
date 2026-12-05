@@ -65,7 +65,7 @@ namespace StarlightCabaret
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(CabaretSocialMode));
-            patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
+            patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(CabaretUiAudio));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
             patches.PatchAll(typeof(ChristmasWardrobe));
             CabaretLevel.Register(RunManager.instance);
             SceneManager.activeSceneChanged+=SceneChanged;

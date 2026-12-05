@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.1.0-beta.1"
+  },
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a244d9-ed3a-7544-bd0c-ef73b41c044b",
+  "assetId": "01a244da-0dd6-7d51-9976-b89f1a56ef07",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "Elegant intimate winter cabaret interface, soft tactile walnut and muted glass, dry close sound, no reverb, no voices, no music. One gentle button confirmation tap with a tiny warm glass accent, immediate attack, short clean decay, restrained and pleasant.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Elegant intimate winter cabaret interface, soft tactile walnut and muted glass, dry close sound, no reverb, no voices, no music. One gentle button confirmation tap with a tiny warm glass accent, immediate attack, short clean decay, restrained and pleasant.",
+    "duration": 0.5,
+    "output_format": "wav"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a244d9-ed3a-7544-bd0c-ef73b41c044b",
+    "format": "wav"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-05T06:17:52.7095880+00:00"
+}
