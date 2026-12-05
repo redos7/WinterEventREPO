@@ -170,6 +170,9 @@ def export(name):
     pbr = dict(baseColorTexture={'index': 0}, metallicRoughnessTexture={'index': 1},
                metallicFactor=1, roughnessFactor=1)
     mat = dict(name=name + ' • costume finishes', pbrMetallicRoughness=pbr, doubleSided=True)
+    beat_channels = [m.get('beatChannel', -1) for m in palette]
+    if any(c >= 0 for c in beat_channels):
+        mat['extras'] = {'beatChannels': beat_channels}
     channels = [('Base color', swatches), ('Metallic roughness', metal_rough)]
     if any(any(p) for p in lights):
         mat.update(emissiveFactor=[1, 1, 1], emissiveTexture={'index': len(channels)})

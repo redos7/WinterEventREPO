@@ -5,20 +5,30 @@ from mens import arc_points, finish, moving_detail
 from winter_men import disk_xz, finished_box, ring_xz
 
 
-def diffuser(name, color, strength):
+def diffuser(name, color, strength, channel=None):
     mat = finish(name, color, .06, .25)
     shader = mat.node_tree.nodes['Principled BSDF'].inputs
     shader['Emission Color'].default_value = mat.diffuse_color
     shader['Emission Strength'].default_value = strength
+    if channel is not None:
+        mat['beatChannel'] = channel
     return mat
 
 
 def headphones(w, p, light, height, sections):
     # The widest part of the enamel head measures .554 in Head authoring space.
     w.socket = 'Head'
-    band = arc_points(37, lambda t: (.59*cos(pi*t), .027, -.31+height*sin(pi*t)))
-    w.cord('padded studio band', band, .053, p['trim'], 12)
-    w.cord('band piping', [(x, y-.05, z) for x,y,z in band], .013, p['metal'])
+    if height is None:
+        # Short slider rails disappear between the dome and the folded hat cuff.
+        # The rest of the band is hidden under the knit.
+        for side in (-1, 1):
+            rail = [(side*x,.023,z) for x,z in [(.582,-.236),(.572,-.115),(.54,-.023),(.488,.057)]]
+            w.cord('under-cap slider',rail,.028,p['trim'],10)
+            w.cord('slider inlay',[(x,y-.027,z) for x,y,z in rail],.008,p['metal'],6)
+    else:
+        band = arc_points(37, lambda t: (.59*cos(pi*t), .027, -.31+height*sin(pi*t)))
+        w.cord('padded studio band', band, .053, p['trim'], 12)
+        w.cord('band piping', [(x, y-.05, z) for x,y,z in band], .013, p['metal'])
     for s in (-1, 1):
         w.orb('padded monitor', (s*.56,.023,-.315), (.093,.16,.183), p['dark'], 16)
         # Fitted speaker shell, metal retaining ring, and inset face.
@@ -26,7 +36,7 @@ def headphones(w, p, light, height, sections):
             w.rings(label, [[(s*x, .023+r*cos(tau*j/sections), -.315+s*r*sin(tau*j/sections))
                              for j in range(sections)] for x,r in profile], mat, smooth=sections>8)
         cup('monitor shell', [(.585,.145),(.61,.163),(.678,.16),(.69,.135)], p['trim'])
-        cup('milky light ring', [(.65,.162),(.674,.163),(.681,.156)], light)
+        cup('milky light ring', [(.65,.162),(.674,.163),(.681,.156)], light[s] if isinstance(light, dict) else light)
         cup('brushed end cap', [(.679,.129),(.7,.112),(.702,.099)], p['dark'])
         cup('monitor badge', [(.702,.065),(.713,.057)], p['metal'])
 
@@ -53,7 +63,9 @@ def aurora(w, p):
         a = tau*j/22
         x,y,z = cable(a)
         w.orb('lamp ferrule', (x,y,z), (.014,.014,.019), p['metal'], 8)
-        w.orb('pear light', (x*1.017,y*1.017,z-.023), (.021,.021,.029), ice if j%2 else amber, 10)
+        # Two continuous runs around the sweater keep the wave visible from either side.
+        bulb = diffuser(f'Aurora / bulb {j:02d}', '76f4e7' if j%2 else 'ffbe55', 1, (j+5)%11)
+        w.orb('pear light', (x*1.017,y*1.017,z-.023), (.024,.024,.032), bulb, 10)
     for s in (-1,1):
         w.orb('quaver', (s*.069-.026,-.407,.181), (.046,.021,.032), pine)
         w.cord('quaver stem', [(s*.069+.011,-.413,.18),(s*.069+.011,-.418,.295+s*.015)], .012, pine)
@@ -81,7 +93,9 @@ def vinyl(w,p):
     copper = finish('Vinyl / oxblood leather', 'a54934', .14, .52)
     wax = finish('Vinyl / black lacquer','151222',.4,.24)
     groove = finish('Vinyl / pressed groove','58425f',.42,.31)
-    jade = diffuser('Vinyl / VU lamp','65f7d1',.82)
+    stereo = {-1: diffuser('Vinyl / left meter','56f6d0',1,0),
+               1: diffuser('Vinyl / right meter','ff9a47',1,1)}
+    jade = diffuser('Vinyl / centre meter','fadd99',.9)
     # Braided racing stripes and a ribbed hem wrap round the bomber.
     for s in (-1,1):
         for a in (.83,pi-.83):
@@ -98,10 +112,10 @@ def vinyl(w,p):
     finished_box(w,'tape window',(.14,.013,.05),(0,-.471,.289),.005,copper)
     for s in (-1,1):
         center = (s*.104,-.468,.29)
-        disk_xz(w,'take-up spool',center,[(0,.044),(.015,.041)],p['ivory'],segments=16)
+        disk_xz(w,'take-up spool',center,[(0,.047),(.015,.044)],stereo[s],segments=16)
         disk_xz(w,'spindle',(s*.104,-.483,.29),[(0,.019),(.008,.017)],wax,segments=8)
     for i in range(5):
-        finished_box(w,'deck key',(.045,.015,.02),((i-2)*.061,-.472,.216),.004,jade if i<3 else copper)
+        finished_box(w,'deck key',(.045,.015,.02),((i-2)*.061,-.472,.216),.004,jade if i==2 else stereo[-1 if i<2 else 1])
     disk_xz(w,'turntable surround',(0,.364,.259),[(0,.212),(.052,.222),(.062,.213)],p['trim'],1)
     # Circular grooves stay on the fixed platter. A coloured sector makes spin readable.
     disk_xz(w,'platter',(0,.427,.259),[(0,.207),(.012,.203)],wax,1)
@@ -110,11 +124,11 @@ def vinyl(w,p):
     pivot = (0,.444,.259)
     record=[w.orb('vinyl label',pivot,(.083,.012,.081),p['metal'],20),
             w.orb('spindle',(0,.459,.259),(.018,.012,.018),wax,10)]
-    for a in (.35,pi+.35):
+    for s,a in [(-1,.35),(1,pi+.35)]:
         for k in range(3):
             t=a+.087*k
             record.append(w.cord('specular streak',[(r*cos(t),.445,.259+r*sin(t)) for r in (.088,.19)],
-                                 .006 if k==0 else .003, jade if k==0 else p['trim'],6))
+                                 .009 if k==0 else .003, stereo[s] if k==0 else p['trim'],6))
     record.append(w.cord('label stripe',[(-.068,.459,.285),(.032,.459,.323)],.01,copper))
     moving_detail(record,'Disc',pivot,'VinylRecord',motionAxis=(0,1,0))
     w.orb('tonearm mount',(.226,.387,.37),(.044,.073,.042),p['trim'])
@@ -130,8 +144,8 @@ def vinyl(w,p):
         w.cord('rib seam',path,.009,groove,5)
     finished_box(w,'woven badge',(.181,.025,.117),(.04,-.454,.09),.01,wax)
     for j,h in enumerate([.035,.064,.09,.047,.062]):
-        w.cord('equalizer stitch',[(.04+.028*(j-2),-.473,.059),(.04+.028*(j-2),-.473,.059+h)],.008,jade,5)
-    headphones(w,p,jade,.837,28)
+        w.cord('equalizer stitch',[(.04+.028*(j-2),-.473,.059),(.04+.028*(j-2),-.473,.059+h)],.008,jade if j==2 else stereo[-1 if j<2 else 1],5)
+    headphones(w,p,stereo,None,28)
 
 
 def prism(w,p):
@@ -158,10 +172,13 @@ def prism(w,p):
         core.append(w.mesh('cut crystal facet',[start,end,(0,-.531,.289),(0,-.457,.289)],
                            [(0,1,2),(0,3,1),(1,3,2),(2,3,0)],mat))
     moving_detail(core,'Rotor',pivot,'PrismCore',motionAxis=(0,-1,0))
-    # Equaliser blades angle in the opposite direction on the rear yoke.
-    for j,h in enumerate([.065,.107,.148,.072,.122,.165,.095]):
-        x=(j-3)*.043
-        w.cord('rear spectrum bar',[(x,.429,.248),(x,.429,.248+h)],.014,blue if j<3 else violet,6)
+    # Five discrete cells on each of seven bands. All share the jacket draw pass.
+    for column,colour in enumerate(('32baff','38dcff','58f9ea','9ebaff','b58bff','e174fc','ff71cd')):
+        x=(column-3)*.048
+        for row in range(5):
+            channel=column*5+row
+            led=diffuser(f'Prism / spectrum {channel:02d}',colour,1,channel)
+            finished_box(w,'spectrum cell',(.036,.013,.027),(x,.436,.278+.035*row),.003,led)
     headphones(w,p,violet,.58,6)
     # The visor follows the forehead above the measured top of both irises.
     for s in (-1,1):

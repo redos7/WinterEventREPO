@@ -6,6 +6,10 @@ inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
+## Stage wardrobe in 2.22.0
+
+Update the world together with the client to enable costumes 20–28. The original costume IDs stay the same. Each of the three staff roles now has six outfits. The world checks the role on selection and removes a restricted outfit when that role is lost.
+
 ## Cocktail glass physics
 
 The world checks each cup after each physics step (50 Hz). As with the game’s Martini Glass, the first step where the cup’s up vector has a world Y component below 0.4 (about 66.4° from vertical) or the cup’s speed exceeds 7 m/s spills every remaining sip. This also applies in the hand. A cup can land upright after a gentle toss with its contents intact. The estate has no physics carts.

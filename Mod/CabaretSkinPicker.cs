@@ -1,23 +1,28 @@
 using System.IO;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace StarlightCabaret
 {
-    // The costume wardrobe, on the game's own pop-up page: all ten costumes at
-    // once as portrait cards, five to a row, each a stock menu button so that
-    // hover, click, gamepad focus and sound are the game's.
+    // Native buttons preserve the game's hover, click, gamepad focus and sounds.
+    // Each tab uses portrait order, even when the preset IDs are not contiguous.
     internal sealed class CabaretSkinPicker : MonoBehaviour
     {
         // Dimensions in the pause menu's native 720 × 405 canvas.
-        const int Columns = 5;
-        const float CardWidth = 116f, CardHeight = 120f, Gap = 6f, GridTop = 114f, Portrait = 72f;
+        const int GuestColumns = 5;
+        const float GridWidth = 604f;
+        static int Columns(int tab) => tab == 0 ? GuestColumns : Pages[tab].Length;
+        const float CardHeight = 120f, Gap = 6f, GridTop = 114f, Portrait = 72f;
         static readonly string[] Roles =
         {
             "Щелкунчик-капельмейстер", "Пряничный пекарь", "Звёздная хористка", "Балерина-драже", "Заводной игрушечник",
             "Олений глашатай", "Фонарщица сияния", "Цветочница", "Рождественский дед", "Снегурочка",
         };
+        static readonly int[][] Pages = Enumerable.Range(0, 4).Select(tab =>
+            Enumerable.Range(0, ChristmasWardrobe.Options.Count)
+                .Where(i => ChristmasWardrobe.Category(i + 1) == tab).ToArray()).ToArray();
         readonly MenuButton[] cards = new MenuButton[ChristmasWardrobe.Options.Count];
         readonly TextMeshProUGUI[] equipped = new TextMeshProUGUI[ChristmasWardrobe.Options.Count];
         readonly Image[] frames = new Image[ChristmasWardrobe.Options.Count];
@@ -45,7 +50,7 @@ namespace StarlightCabaret
             popup.bodyTextMesh.raycastTarget = false;
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
             var panel = (RectTransform)popup.transform.Find("Panel");
-            float width = Columns * CardWidth + (Columns - 1) * Gap + 30f, rows = 2, height = rows * CardHeight + (rows - 1) * Gap + 144f;
+            float width = GridWidth + 30f, rows = 2, height = rows * CardHeight + (rows - 1) * Gap + 144f;
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width / panel.localScale.x);
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height / panel.localScale.y);
             var selectionBox = page.GetComponentInChildren<MenuSelectionBox>(true);
@@ -80,41 +85,46 @@ namespace StarlightCabaret
         void BuildCard(MenuButton template, int index)
         {
             var card = cards[index] = Instantiate(template, transform, false);
-            int preset = index + 1, local = index < 10 ? index : (index-10)%3, column = local % Columns, row = local / Columns;
+            int preset = index + 1;
+            int tab = ChristmasWardrobe.Category(preset);
+            int columns = Columns(tab);
+            int local = System.Array.IndexOf(Pages[tab], index), column = local % columns, row = local / columns;
+            float cardWidth = (GridWidth - (columns - 1) * Gap) / columns;
             card.name = "Skin " + preset;
             card.resizeButton = false;
             card.customHoverArea = true;
             card.holdLogic = false;
-            float total = index < 10 ? Columns * CardWidth + (Columns - 1) * Gap : 3 * CardWidth + 2 * Gap;
-            Place((RectTransform)card.transform, -total / 2 + column * (CardWidth + Gap), GridTop - CardHeight - row * (CardHeight + Gap), CardWidth, CardHeight);
+            Place((RectTransform)card.transform, -GridWidth / 2 + column * (cardWidth + Gap), GridTop - CardHeight - row * (CardHeight + Gap), cardWidth, CardHeight);
             var option = ChristmasWardrobe.Options[index];
             CabaretPauseMenu.SetAction(card, option.Name, () => { wardrobe.Select(preset); Refresh(); });
 
             // A thin frame behind the picture: gold on the costume that is on.
             var frame = frames[index] = new GameObject("Frame", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             frame.transform.SetParent(card.transform, false); frame.transform.SetAsFirstSibling(); frame.raycastTarget = false;
-            Inside(frame.rectTransform, (CardWidth - Portrait) / 2 - 3, CardHeight - Portrait - 7, Portrait + 6, Portrait + 6);
+            Inside(frame.rectTransform, (cardWidth - Portrait) / 2 - 3, CardHeight - Portrait - 7, Portrait + 6, Portrait + 6);
 
             var portrait = new GameObject("Portrait", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
             portrait.transform.SetParent(card.transform, false);
             portrait.raycastTarget = false;
-            Inside(portrait.rectTransform, (CardWidth - Portrait) / 2, CardHeight - Portrait - 4, Portrait, Portrait);
+            Inside(portrait.rectTransform, (cardWidth - Portrait) / 2, CardHeight - Portrait - 4, Portrait, Portrait);
             portrait.texture = portraits;
             portrait.uvRect = new Rect((float)index / cards.Length, 0, 1f / cards.Length, 1);
 
             // The button's own label is the name. The game keeps a button's text at the foot of the button whatever is asked of it, so the name stays there and the role goes between it and the picture.
             var label = card.GetComponentInChildren<TextMeshProUGUI>();
-            label.enableAutoSizing = false;
+            label.enableAutoSizing = tab != 0;
+            label.fontSizeMin = 11;
+            label.fontSizeMax = 17;
             label.fontSize = 17;
             label.alignment = TextAlignmentOptions.Center;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
             label.margin = Vector4.zero;
-            Inside(label.rectTransform, 0, 0, CardWidth, 22);
+            Inside(label.rectTransform, 0, 0, cardWidth, 22);
 
             var role = Instantiate(popup.bodyTextMesh, card.transform, false);
             role.name = "Costume role";
-            Inside(role.rectTransform, 0, 27, CardWidth, 13);
+            Inside(role.rectTransform, 0, 27, cardWidth, 13);
             role.margin = Vector4.zero;
             role.enableAutoSizing = true; role.fontSizeMin = 7; role.fontSizeMax = 10.5f;
             role.color = new Color(.72f, .76f, .8f, 1);
@@ -125,7 +135,7 @@ namespace StarlightCabaret
 
             var status = equipped[index] = Instantiate(popup.bodyTextMesh, card.transform, false);
             status.name = "Equipped";
-            Inside(status.rectTransform, (CardWidth - Portrait) / 2, CardHeight - Portrait - 4, Portrait, 15);
+            Inside(status.rectTransform, (cardWidth - Portrait) / 2, CardHeight - Portrait - 4, Portrait, 15);
             status.margin = Vector4.zero;
             status.fontSize = 11;
             status.enableAutoSizing = false;
@@ -139,7 +149,7 @@ namespace StarlightCabaret
         {
             for (int i = 0; i < cards.Length; i++)
             {
-                int group = i < 10 ? 0 : 1+(i-10)/3;
+                int group = ChristmasWardrobe.Category(i + 1);
                 cards[i].gameObject.SetActive(group==category);
                 bool allowed=ChristmasWardrobe.Allowed(i+1);
                 bool selected = i + 1 == wardrobe.Selected && allowed;
@@ -156,22 +166,26 @@ namespace StarlightCabaret
         void WireNavigation()
         {
             var back = popup.okButton.GetComponent<MenuSelectableElement>();
-            int first=category==0?0:10+(category-1)*3, count=category==0?10:3;
-            for (int i=first;i<first+count;i++) {
-                var element=cards[i].GetComponent<MenuSelectableElement>(); int local=i-first,column=local%Columns;
-                var nav=element.navigation;
-                nav.selectOnLeft=column>0?cards[i-1].GetComponent<MenuSelectableElement>():element;
-                nav.selectOnRight=column<Columns-1&&local+1<count?cards[i+1].GetComponent<MenuSelectableElement>():element;
-                nav.selectOnUp=local>=Columns?cards[i-Columns].GetComponent<MenuSelectableElement>():tabs[category].GetComponent<MenuSelectableElement>();
-                nav.selectOnDown=local+Columns<count?cards[i+Columns].GetComponent<MenuSelectableElement>():back;
-                element.navigation=nav;
+            var page = Pages[category];
+            int columns = Columns(category);
+            MenuSelectableElement Card(int position) => cards[page[position]].GetComponent<MenuSelectableElement>();
+            for (int i = 0; i < page.Length; i++)
+            {
+                var element = Card(i);
+                int column = i % columns;
+                var nav = element.navigation;
+                nav.selectOnLeft = column > 0 ? Card(i - 1) : element;
+                nav.selectOnRight = column + 1 < columns && i + 1 < page.Length ? Card(i + 1) : element;
+                nav.selectOnUp = i >= columns ? Card(i - columns) : tabs[category].GetComponent<MenuSelectableElement>();
+                nav.selectOnDown = i + columns < page.Length ? Card(i + columns) : back;
+                element.navigation = nav;
             }
             for(int i=0;i<4;i++) {
                 var element=tabs[i].GetComponent<MenuSelectableElement>();var nav=element.navigation;
                 nav.selectOnLeft=tabs[(i+3)%4].GetComponent<MenuSelectableElement>();nav.selectOnRight=tabs[(i+1)%4].GetComponent<MenuSelectableElement>();
-                nav.selectOnDown=cards[first].GetComponent<MenuSelectableElement>();nav.selectOnUp=element;element.navigation=nav;
+                nav.selectOnDown=Card(0);nav.selectOnUp=element;element.navigation=nav;
             }
-            var last=back.navigation;last.selectOnUp=cards[first+count-1].GetComponent<MenuSelectableElement>();last.selectOnDown=last.selectOnLeft=last.selectOnRight=back;back.navigation=last;
+            var last=back.navigation;last.selectOnUp=Card(page.Length - 1);last.selectOnDown=last.selectOnLeft=last.selectOnRight=back;back.navigation=last;
         }
 
         static void Place(RectTransform rect, float x, float y, float width, float height)
