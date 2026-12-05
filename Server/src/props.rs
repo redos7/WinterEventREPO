@@ -135,7 +135,8 @@ impl PropDef {
             && !self.kind.chars().any(char::is_control)
             && self.position.iter().chain(self.rotation.iter()).all(|x| x.is_finite())
             && (0.98..=1.02).contains(&norm)
-            // Lighter bodies make the 30 Hz hold spring too stiff to integrate.
+            // Retain the authored minimum mass across the 50 Hz migration; changing it
+            // also changes grab acceleration and requires separate stock-parity validation.
             && (0.25..=500.).contains(&self.mass)
             // A fixed prop outranks players in the solver. It must be too heavy
             // to drag by hand (four holders give 128 N against 0.6*m*g of
