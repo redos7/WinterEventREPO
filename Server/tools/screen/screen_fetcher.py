@@ -700,11 +700,29 @@ class Fetcher:
     def serve(self, where):
         host, port = where.rsplit(':', 1)
         public = self.cache / 'public'
+        plex = self.plex
+        poster_lock = threading.Lock()
 
         class Segments(http.server.BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
 
             def answer(self, body):
+                poster = re.fullmatch(r'/screen/(plex[0-9]{10})-v1/poster.jpg', self.path.split('?')[0])
+                if poster:
+                    path = public / (poster.group(1) + '-v1') / 'poster.jpg'
+                    try:
+                        with poster_lock:
+                            if not path.exists() or time.time() - path.stat().st_mtime > 86400:
+                                data = plex.poster(poster.group(1))
+                                path.parent.mkdir(parents=True, exist_ok=True)
+                                tmp = path.with_suffix('.tmp'); tmp.write_bytes(data); tmp.replace(path)
+                            data = path.read_bytes()
+                        self.send_response(200); self.send_header('Content-Type', 'image/jpeg')
+                        self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'public, max-age=3600'); self.end_headers()
+                        if body: self.wfile.write(data)
+                    except Exception:
+                        self.send_response(404); self.send_header('Content-Length', '0'); self.end_headers()
+                    return
                 m = SERVED.match(self.path.split('?')[0])
                 path = public / m.group(1) / m.group(2) if m else None
                 try:

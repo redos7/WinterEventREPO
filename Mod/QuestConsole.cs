@@ -246,11 +246,14 @@ namespace StarlightCabaret
             }
             // The rooms view has no bottom button to spare, so its page turn is the last row of the list.
             bool inline=(view==View.Rooms||view==View.Scores||view==View.Screen)&&lines.Count>capacity;if(inline)capacity--;
-            int pages=Mathf.Max(1,Mathf.CeilToInt((float)lines.Count/capacity));page%=pages;
+            var starts=new List<int>{0};
+            if(view==View.Films){float used=0;for(int i=0;i<lines.Count;i++){float h=ScreenConsole.Poster(lines[i].text)!=null?36f:RowHeight;if(used+h>Capacity*RowHeight){starts.Add(i);used=0;}used+=h;}}
+            else for(int i=capacity;i<lines.Count;i+=capacity)starts.Add(i);
+            int pages=starts.Count;page%=pages;int first=starts[page],count=(page+1<pages?starts[page+1]:lines.Count)-first;
             popup.GetComponent<MenuPage>().menuHeader.text=(host?"ВЕДУЩИЙ · ":"ОПЕРАТОР · ")+(pages==1?header:header+" ("+(page+1)+"/"+pages+")");
             foreach(var tab in tabs){var text=tab.button.GetComponentInChildren<TextMeshProUGUI>(true);tab.button.customColors=true;tab.button.colorNormal=tab.view==view?new Color(1f,.84f,.42f):new Color(.7f,.76f,.82f);tab.button.colorHover=Color.white;tab.button.colorClick=new Color(1f,.84f,.42f);text.color=tab.button.colorNormal;}
-            int index=0;
-            foreach(var line in lines.Skip(page*capacity).Take(capacity)){var label=Row(area,index,line.text,line.buttons);if(page*capacity+index==liveRow)live=label;index++;}
+            int index=0;rowOffset=0;
+            foreach(var line in lines.Skip(first).Take(count)){var label=Row(area,index,line.text,line.buttons);if(first+index==liveRow)live=label;index++;}
             if(inline)Row(area,capacity,"Страница "+(page+1)+" из "+pages,new (string,UnityAction)[]{("Далее",()=>{page++;Refresh(true);})});
             // Bottom row: Back (the page's own button), the next view, and what the view needs.
             if(view==View.Camera){Bottom(more,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(second,null,null);Bottom(third,null,null);}
@@ -281,10 +284,11 @@ namespace StarlightCabaret
         static int TeamOf(JObject[] teams,int actor){foreach(var t in teams)if(((JArray)t["members"]).Any(m=>(int)m==actor))return (int)t["id"];return 0;}
         static int NextTeam(JObject[] teams,int current){if(teams.Length==0)return 1;var ids=teams.Select(t=>(int)t["id"]).OrderBy(x=>x).ToArray();int at=Array.IndexOf(ids,current);return ids[(at+1)%ids.Length];}
         static string TeamLabel(JObject[] teams,int id){string name=(string)teams.FirstOrDefault(t=>(int)t["id"]==id)?["name"];return string.IsNullOrEmpty(name)?"команда "+id:name;}
+        float rowOffset;
         TextMeshProUGUI Row(RectTransform area,int index,string text,(string label,UnityAction action)[] buttons)
         {
             var row=new GameObject("Quest row",typeof(RectTransform));row.transform.SetParent(area,false);rows.Add(row);
-            var rect=(RectTransform)row.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1f);rect.sizeDelta=new Vector2(area.rect.width,RowHeight);rect.anchoredPosition=new Vector2(0,-(index+.5f)*RowHeight);
+            var rect=(RectTransform)row.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1f);float rowHeight=view==View.Films&&ScreenConsole.Poster(text)!=null?36f:RowHeight;rect.sizeDelta=new Vector2(area.rect.width,rowHeight);rect.anchoredPosition=new Vector2(0,-rowOffset-rowHeight/2);rowOffset+=rowHeight;
             var shade=new GameObject("Row shade",typeof(RectTransform),typeof(Image));shade.transform.SetParent(row.transform,false);var shadeRect=(RectTransform)shade.transform;shadeRect.anchorMin=Vector2.zero;shadeRect.anchorMax=Vector2.one;shadeRect.offsetMin=shadeRect.offsetMax=Vector2.zero;var image=shade.GetComponent<Image>();image.color=new Color(.6f,.72f,.9f,index%2==0?.055f:.02f);image.raycastTarget=false;
             var label=new GameObject("Text",typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();label.transform.SetParent(row.transform,false);
             var body=popup.bodyTextMesh;label.font=body.font;label.fontSize=15;label.color=new Color(.87f,.90f,.92f,1);label.raycastTarget=false;label.richText=false;label.textWrappingMode=TextWrappingModes.NoWrap;label.overflowMode=TextOverflowModes.Ellipsis;label.alignment=TextAlignmentOptions.MidlineLeft;label.text=text;
@@ -299,6 +303,13 @@ namespace StarlightCabaret
             }
             // Taller than the row: a glyph from a fallback font (the dash) is higher than the line and would otherwise count as overflow and cut the text.
             label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=new Vector2(8,-12);label.rectTransform.offsetMax=new Vector2(-right-6,12);
+            string poster=view==View.Films?ScreenConsole.Poster(text):null;
+            if(poster!=null){
+                var picture=new GameObject("Film poster",typeof(RectTransform),typeof(RawImage),typeof(FilmPoster));picture.transform.SetParent(row.transform,false);
+                var pr=(RectTransform)picture.transform;pr.anchorMin=pr.anchorMax=new Vector2(0,.5f);pr.pivot=new Vector2(0,.5f);pr.sizeDelta=new Vector2(22,32);pr.anchoredPosition=new Vector2(8,0);
+                var raw=picture.GetComponent<RawImage>();raw.color=new Color(.2f,.22f,.25f);raw.raycastTarget=false;label.rectTransform.offsetMin=new Vector2(40,-12);
+                picture.GetComponent<FilmPoster>().Load(poster);
+            }
             return label;
         }
     }

@@ -88,6 +88,14 @@ namespace StarlightCabaret {
    }
    return film?"Фильмы · Plex":"Экран · YouTube";
   }
+  internal static string Poster(string title){
+   var screen=NativeCabaretClient.World?["screen"] as JObject;
+   var films=screen?["films"] as JObject;
+   var id=films?.Properties().FirstOrDefault(f=>(string)f.Value==title)?.Name;
+   string root=(string)screen?["poster_base"];
+   if(id==null||id.Length!=14||!id.StartsWith("plex")||!id.Skip(4).All(char.IsDigit)||string.IsNullOrEmpty(root))return null;
+   return root+id+"-v1/poster.jpg";
+  }
   internal static bool OnScreen=>Play!=null;
   internal static bool CanControl=>(string)StageRoles.Mine?["role"]?["kind"]=="host";
   internal static void Next()=>Do(new JObject{{"do","next"}});
