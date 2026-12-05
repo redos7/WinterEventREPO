@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "851-labs-bg-removal",
+  "orgId": "10170500054293",
+  "jobId": "01a24534-1a97-7b3f-95d7-01bccf05e358",
+  "assetId": "01a24534-3f64-7dea-93bd-63c578526bcd",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "modelName": "851 Labs Background Removal",
+  "modality": "Image",
+  "params": {
+    "threshold": 0.1,
+    "asset_id": "01a24534-125f-7a9d-8c11-cd5d19b0a7fe"
+  },
+  "inputs": [
+    {
+      "param": "asset_id",
+      "file": "display.png",
+      "assetId": "01a24534-125f-7a9d-8c11-cd5d19b0a7fe"
+    }
+  ],
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a24534-1a97-7b3f-95d7-01bccf05e358",
+    "format": "png",
+    "sha256": "8c30b2fcf233978989107bdfb253b34a6d755a529454c66bb6987aa5e14e1e8f"
+  },
+  "pointsCost": 1,
+  "createdAt": "2026-12-05T07:56:23.8657360+00:00"
+}
