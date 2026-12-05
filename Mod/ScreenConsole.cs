@@ -64,11 +64,11 @@ namespace StarlightCabaret {
    if(queue.Count==0)lines.Add(("  Очередь пуста",Array.Empty<(string,UnityAction)>()));
    int current=(int?)play?["item"]??0;
    for(int i=0;i<queue.Count;i++){
-    var q=(JObject)queue[i];int item=(int)q["item"];string state=(string)q["state"];string title=(string)q["title"];if(string.IsNullOrWhiteSpace(title))title="youtu.be/"+(string)q["id"];
+    var q=(JObject)queue[i];int item=(int)q["item"];string state=(string)q["state"];string title=(string)q["title"];if(string.IsNullOrWhiteSpace(title))title=(string)q["source"]=="plex"?((string)screen["films"]?[(string)q["id"]]??"Фильм Plex"):"youtu.be/"+(string)q["id"];
     double duration=(double?)q["duration"]??0;int made=(int?)q["made"]??0;
-    string tail=state=="error"?" · нельзя: "+Why((string)q["error"]):state=="preparing"?" · узнаю…":made>=100?" · готово":" · готовится "+made+"%";
+    string tail=state=="error"?" · нельзя: "+Why((string)q["error"]):state=="preparing"?" · узнаю…":(string)q["source"]=="plex"?" · поток по запросу":made>=100?" · готово":" · готовится "+made+"%";
     var buttons=new List<(string,UnityAction)>();
-    if(state!="error"&&item!=current&&((string)q["source"]=="plex")==film)buttons.Add(("Показать",()=>Do(new JObject{{"do","show"},{"item",item}})));
+    if(own&&state!="error"&&item!=current&&((string)q["source"]=="plex")==film)buttons.Add(("Показать",()=>Do(new JObject{{"do","show"},{"item",item}})));
     if(((string)q["source"]=="plex")==film)buttons.Add(("Убрать",()=>Do(new JObject{{"do","remove"},{"item",item}})));
     lines.Add(((item==current?"▶ ":"")+(i+1)+". "+title+(duration>0?" · "+Clock(duration):"")+tail,buttons.ToArray()));
    }
@@ -87,7 +87,7 @@ namespace StarlightCabaret {
      }
     }
    }
-   return "Экран";
+   return film?"Фильмы · Plex":"Экран · YouTube";
   }
   internal static bool OnScreen=>Play!=null;
   internal static bool CanControl=>Play==null||(((string)Play["source"]=="plex")==((string)StageRoles.Mine?["role"]?["kind"]=="operator"));
