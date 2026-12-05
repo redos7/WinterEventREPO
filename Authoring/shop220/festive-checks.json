@@ -45,7 +45,9 @@
       "Снежное конфетти",
       "Маршмеллоу"
     ],
-    "scope": "Actual R.E.P.O. assets, menu, VFX and foley with injected client snapshots. No two-client session or live listening test."
+    "scope": "Actual R.E.P.O. assets, menu, VFX and foley with injected client snapshots. No two-client session or live listening test.",
+    "exit_code": 0,
+    "environment_notes": "Steam and Unity Services were unavailable in the intentionally offline game. Stock menu InputManager emitted startup exceptions. All festive checks passed."
   },
   "release_server": {
     "passed": 277,
