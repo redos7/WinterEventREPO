@@ -1,0 +1,58 @@
+{
+  "source_candidate": "92d88eb",
+  "reference": "Server/tests/data/physx219-unity.csv",
+  "steps_per_case": 300,
+  "position_tolerance_mm": 2,
+  "cases": [
+    {
+      "case": "srv-stack0",
+      "max_position_error_mm": 0.0511,
+      "max_rotation_error_degrees": 0.0
+    },
+    {
+      "case": "srv-slide",
+      "max_position_error_mm": 0.0433,
+      "max_rotation_error_degrees": 0.0396
+    },
+    {
+      "case": "srv-throw",
+      "max_position_error_mm": 0.0,
+      "max_rotation_error_degrees": 0.0
+    },
+    {
+      "case": "srv-drop",
+      "max_position_error_mm": 0.0,
+      "max_rotation_error_degrees": 0.0
+    },
+    {
+      "case": "stock-grab",
+      "max_position_error_mm": 0.0003,
+      "max_rotation_error_degrees": 0.0396
+    },
+    {
+      "case": "srv-stack1",
+      "max_position_error_mm": 0.654,
+      "max_rotation_error_degrees": 0.1251
+    },
+    {
+      "case": "srv-stack2",
+      "max_position_error_mm": 1.1377,
+      "max_rotation_error_degrees": 0.1312
+    },
+    {
+      "case": "srv-ice",
+      "max_position_error_mm": 0.0631,
+      "max_rotation_error_degrees": 0.0396
+    },
+    {
+      "case": "srv-droptilt",
+      "max_position_error_mm": 1.4509,
+      "max_rotation_error_degrees": 0.4243
+    },
+    {
+      "case": "srv-walk",
+      "max_position_error_mm": 0.0213,
+      "max_rotation_error_degrees": null
+    }
+  ]
+}

@@ -1,0 +1,377 @@
+warning: method `complete` is never used
+   --> src/screen_video.rs:126:8
+    |
+124 | impl ScreenItem {
+    | --------------- method in this implementation
+125 |     fn segments(&self) -> u32 { if self.seg > 0. && self.duration > 0. { (self.duration / self.seg).ceil() as u32 } else { 0 } }
+126 |     fn complete(&self) -> bool { let n = self.segments(); n > 0 && self.have.iter().any(|r| r[0] == 0 && r[1] >= n) }
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `red-native-world` (lib) generated 1 warning
+warning: `red-native-world` (lib test) generated 1 warning (1 duplicate)
+warning: unused variable: `g`
+   --> tests/quest.rs:134:60
+    |
+134 | ...   self.swing(actor, index, dest, 1.3, at[1] + 0.25, |g, hand| Input { pull: Some([hand[0], at[1] + 0.6, hand[2]]), turn: Some([...
+    |                                                          ^ help: if this is intentional, prefix it with an underscore: `_g`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g2`
+    --> tests/quest.rs:1075:53
+     |
+1075 |     g.swing(actor, prop, frame, 1.2, at[1] + 0.25, |g2, hand| Input { pull: Some([hand[0], at[1] + 0.6, hand[2]]), turn: Some([0.,...
+     |                                                     ^^ help: if this is intentional, prefix it with an underscore: `_g2`
+
+warning: `red-native-world` (test "quest") generated 2 warnings (run `cargo fix --test "quest" -p red-native-world` to apply 2 suggestions)
+   Compiling red-native-world v0.1.0 (/Users/server/repomods-220-physics-resume/Server)
+    Finished `release` profile [optimized] target(s) in 13.14s
+     Running unittests src/lib.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/81dec183e85aece1/out/red_native_world-81dec183e85aece1)
+
+running 117 tests
+test motor::tests::crouching_out_of_a_sprint_is_a_slide ... ok
+test motor::tests::the_stock_start_and_stop_curves ... ok
+test motor::tests::stock_curve_and_partition ... ok
+test motor::tests::measured_walk_and_sprint_speed ... ok
+test motor::tests::ice_is_slow_to_start_and_slow_to_stop ... ok
+test motor::tests::the_view_turns_the_run_at_once ... ok
+test physics::physx::wrapper::a_collider_given_a_new_mass_gives_it_to_its_body ... ok
+test physics::physx::wrapper::a_box_falls_onto_a_floor_and_rests ... ok
+test world::dj_track_regression::a_dj_who_walked_up_to_the_desk_is_shown_and_silence_comes_from_anywhere ... ok
+test world::coin_regression::a_coin_found_nowhere_open_is_tried_again_shortly ... ok
+test world::drinks_regression::a_cup_is_carried_by_its_rim_without_flying_off ... ok
+test world::drinks_regression::a_cup_fetched_out_of_the_air_is_not_spilt_by_it ... ok
+test world::drinks_regression::a_cup_is_drunk_from_only_in_the_hand ... ok
+test world::drinks_regression::a_drink_thrown_wets_whoever_stands_in_the_way ... ok
+test world::coin_regression::coins_are_kept_by_name_across_a_dropped_connection_and_a_restart ... ok
+test world::coin_regression::walking_into_a_coin_takes_it_once_for_one_guest_only ... ok
+test world::drinks_regression::a_cup_knocked_over_is_empty_and_comes_back_full ... ok
+test world::drinks_regression::a_full_cup_thrown_splashes_where_it_comes_down_and_one_caught_keeps_its_drink ... ok
+test world::drinks_regression::the_cups_are_things_of_the_world ... ok
+test world::coin_regression::the_host_the_seated_and_the_wing_do_not_pick_up_coins ... ok
+test world::envelope_regression::a_body_displaced_sideways_in_one_step_keeps_only_a_stride_of_it ... ok
+test world::envelope_regression::a_body_thrown_upward_by_anything_is_held_within_a_jump_of_its_footing ... ok
+test world::envelope_regression::an_operator_coming_down_from_the_sky_is_not_a_violation ... ok
+test world::festive_tests::bag_limit_and_unused_refund_survive_reconnect ... ok
+test world::festive_tests::distance_and_refund ... ok
+test world::festive_tests::global_effect_budget_and_expiry ... ok
+test world::festive_tests::prices_inventory_and_atomic_failure ... ok
+test world::festive_tests::use_is_consumed_once_and_rate_limited ... ok
+test world::drinks_regression::the_pond_is_ice_and_the_snow_is_not ... ok
+test world::late_join_regression::can_reuse_clear_reserved_arrival_when_unused_anchor_is_occupied ... ok
+test world::late_join_regression::late_join_does_not_push_incumbent_at_unused_arrival ... ok
+test world::late_join_regression::no_clear_arrival_rejects_join_without_moving_existing_players ... ok
+test world::coin_regression::coins_come_out_on_ground_one_walks_to_indoors_and_out ... ok
+test world::envelope_regression::standing_in_front_of_the_express_is_a_shove_not_a_flight ... ok
+test world::level_regression::the_mirrors_ask_for_the_trick_never_on_easy_and_always_on_hard ... ok
+test world::level_regression::a_mismatched_pair_shows_three_seconds_on_easy_and_under_one_on_hard ... ok
+test world::motion_regression::a_new_or_restored_room_has_the_express_on_the_line_before_its_first_step ... ok
+test world::grounds_survey::nobody_can_walk_off_the_ground ... ok
+test world::motion_regression::boarding_rides_and_gets_off_at_a_stop ... ok
+test world::parity::a_held_crate_is_lifted_carried_and_let_go_as_in_the_game ... ok
+test world::motion_regression::one_seated_is_not_moved_by_who_walks_into_them_and_stands_up_on_the_floor ... ok
+test world::parity::a_shoved_crate_trips_on_the_floor_and_glides_on_ice_as_in_the_game ... ok
+test world::parity::a_stack_of_three_settles_as_in_the_game ... ok
+test world::parity::a_thrown_ball_flies_bounces_and_rolls_as_in_the_game ... ok
+test world::parity::dropped_crates_fall_bounce_and_settle_as_in_the_game ... ok
+test world::parity::a_player_walks_and_stops_as_the_stock_walker ... ok
+test world::parity::the_step_is_unitys ... ok
+test world::motion_regression::the_gate_shoves_at_its_own_pace_and_a_flying_operator_passes_through_and_lands ... ok
+test world::motion_regression::a_body_thrown_down_lies_on_the_ground_not_in_it ... ok
+test world::posture_regression::ack_refers_to_applied_input_and_sprint_is_server_bounded ... ok
+test world::posture_regression::cannot_expand_capsule_through_low_ceiling ... ok
+test world::posture_regression::crouch_preserves_feet_and_stand_is_possible ... ok
+test world::props_recovery::fixed_props_must_be_too_heavy_to_drag ... ok
+test world::props_recovery::speed_is_bounded_and_reset_restores_everything ... ok
+test world::posture_regression::a_crouch_keeps_the_feet_where_they_are_however_it_is_taken ... ok
+test world::replay_regression::measure_whether_a_player_who_came_and_went_changes_what_the_others_do ... ignored, a measurement: run with --ignored --nocapture
+test world::props_recovery::lost_or_corrupt_prop_returns_home_and_is_let_go ... ok
+test world::snow_ground::what_is_drawn_is_what_is_stood_on ... ok
+test world::snow_ground::one_stands_on_top_of_a_drift_and_of_the_embankment ... ok
+test world::snow_regression::a_lump_breaks_into_pieces_by_its_size_and_they_keep_most_of_its_snow ... ok
+test world::drinks_regression::a_token_buys_a_cup_over_the_counter ... ok
+test world::replay_regression::a_room_replays_bit_for_bit_on_any_thread_beside_other_rooms ... ok
+test world::snow_regression::a_big_lump_thrown_with_the_key_at_the_fence_breaks_and_one_tossed_lies_whole ... ok
+test world::snow_regression::a_lump_broken_falls_into_lumps_flung_out_clear_of_everything_that_lie_by_whole_and_can_be_taken_up ... ok
+test world::snow_regression::a_lump_of_any_size_breaks_thrown_or_dropped_hard_and_not_set_down ... ok
+test world::snow_regression::a_piece_does_not_break_again_on_the_blow_it_came_of_but_later_breaks_as_any_lump ... ok
+test world::snow_regression::a_lump_run_into_and_pushed_along_into_the_fence_lies_whole ... ok
+test world::snow_regression::a_lump_held_over_another_with_the_grab_and_let_go_sticks ... ok
+test world::replay_regression::a_room_restored_from_its_save_is_built_as_a_new_one_and_replays_alike ... ok
+test world::snow_regression::a_snowball_thrown_hard_is_gone_and_a_heavy_lump_knocks_one_down ... ok
+test world::snow_regression::a_snowball_is_packed_out_of_doors_and_grows_as_it_rolls ... ok
+test world::snow_regression::broken_lumps_are_told_each_with_its_size_kind_and_way_and_the_2_17_puff_is_the_last ... ok
+test world::snow_regression::measure_snow ... ignored
+test world::snow_regression::lumps_set_on_each_other_make_a_snowman_and_a_lump_taken_off_unmakes_it ... ok
+test world::drinks_regression::a_cup_waved_about_anyhow_stays_in_the_room ... ok
+test world::drinks_regression::one_sits_on_the_benches_and_the_logs ... ok
+test world::snow_regression::a_lump_carried_at_a_run_or_swung_round_and_thrown_leaves_the_hand_whole ... ok
+test world::snow_regression::the_estates_snowmen_stand_built_of_lumps ... ok
+test world::staff_wardrobe_tests::staff_costumes_require_exact_role_and_are_removed_on_role_change ... ok
+test world::snow_regression::thrown_with_the_key_a_snowball_bursts_on_whom_it_hits_a_toss_does_not_and_a_lump_knocks_one_down ... ok
+test world::snow_regression::with_the_stock_out_a_broken_lump_takes_the_longest_lain_and_else_falls_into_fewer_pieces ... ok
+test world::stock_feel::a_running_jump_carries_as_far_as_the_stock_one ... ok
+test world::stock_feel::a_ledge_is_remembered_for_a_quarter_of_a_second ... ok
+test world::snow_regression::a_snowball_in_the_hand_hangs_still ... ok
+test world::terrain_regression::authored_stage_ramp_and_road_are_real_collision_surfaces ... ok
+test world::throw_regression::a_running_throw_of_something_heavy_is_no_faster_than_an_arm_sends_it ... ok
+test world::stock_feel::a_tumble_from_a_stand_stays_where_it_is ... ok
+test world::stock_feel::the_stock_jump ... ok
+test world::throw_regression::a_throw_needs_a_hold_is_bounded_and_spaced ... ok
+test world::stock_feel::a_tumble_goes_down_rolls_and_gets_up ... ok
+test world::snow_regression::over_open_snow_a_hard_throw_bursts_where_it_comes_down_and_a_toss_lies_whole ... ok
+test world::tidy_regression::a_bought_cup_left_on_the_ground_is_gone_a_minute_after_in_a_puff ... ok
+test world::tidy_regression::a_quest_rooms_things_are_the_rooms_while_a_team_is_in_it ... ok
+test world::snow_regression::the_estates_snowman_knocked_over_and_its_lumps_broken_stands_again_of_lumps_out_of_stock ... ok
+test world::tidy_regression::a_tables_cup_left_on_the_floor_goes_back_to_its_table_in_a_minute ... ok
+test world::tidy_regression::a_thing_of_the_map_waits_while_somebody_stands_in_its_place ... ok
+test world::snow_regression::a_snowman_is_broken_by_a_runner_and_by_a_thing_thrown_and_comes_back ... ok
+test world::throw_regression::light_things_fly_far_heavy_ones_barely_and_the_key_held_longer_throws_further ... ok
+test world::tidy_regression::puffs_come_one_at_a_time_so_that_each_is_seen ... ok
+test world::tidy_regression::every_touch_starts_the_minute_again ... ok
+test world::tidy_regression::what_is_in_the_hand_is_never_litter ... ok
+test world::tumble_measure::measure_how_fast_a_body_thrown_down_goes ... ignored, a measurement: run with --ignored --nocapture
+test world::tumble_regression::a_body_knocks_nobody_for_half_a_second_after_an_impact_and_never_its_own_player ... ok
+test world::tumble_regression::a_body_lying_still_turns_to_look_the_way_its_player_looks ... ok
+test world::train_timetable::the_train_sets_off_by_itself_makes_a_whole_lap_with_its_riders_and_comes_home ... ok
+test world::tidy_regression::a_bought_cup_on_the_counter_or_a_table_waits_for_its_buyer ... ok
+test world::tumble_regression::a_seated_riding_or_flying_player_is_not_knocked_down ... ok
+test world::tumble_regression::a_sprinting_tumble_knocks_a_standing_player_down_and_they_get_up_later ... ok
+test world::tumble_regression::a_tumble_at_a_walk_does_not_knock_anybody_down ... ok
+test world::tumble_regression::how_a_body_that_is_down_is_turned_goes_out_five_times_a_second ... ok
+test world::train_timetable::nothing_is_due_while_the_night_run_has_the_train_or_a_waiting_team_sits_in_it ... ok
+test world::tidy_regression::a_snowball_left_lying_melts_in_a_minute_with_people_by_and_a_snowman_stands ... ok
+test world::train_timetable::a_departure_waits_for_somebody_getting_in_and_one_on_the_line_is_shoved_not_run_over ... ok
+test world::tidy_regression::a_thing_of_the_map_left_away_goes_home_in_a_minute_and_is_never_taken_away ... ok
+test world::coin_regression::a_coin_comes_out_every_five_to_ten_minutes_one_at_a_time ... ok
+test world::envelope_regression::restless_guests_dropped_all_over_the_estate_never_reach_the_envelope ... ok
+test world::coin_regression::a_coin_is_walked_to_from_the_hall_wherever_it_comes_out ... ok
+
+test result: ok. 114 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 10.20s
+
+     Running unittests src/main.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/1b3785b1cd45cab9/out/red_native_world-1b3785b1cd45cab9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/activities.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/57f226de599b5465/out/activities-57f226de599b5465)
+
+running 9 tests
+test festival_never_skips_the_melody ... ok
+test dispatch_clues_and_server_timestamps ... ok
+test rail_gate_requires_puzzle_and_cooldown ... ok
+test gift_ownership_and_departure_cleanup ... ok
+test stage_distance_and_compare_exchange ... ok
+test train_motion_occupancy_and_restore_are_native ... ok
+test encore_clock_is_server_owned_and_requires_three_rows ... ok
+test invalid_saved_state_and_metadata_fail_closed ... ok
+test train_stops_at_the_station_it_is_sent_to ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/anticheat.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/0184a42b829d97b5/out/anticheat-0184a42b829d97b5)
+
+running 6 tests
+test the_envelope_keeps_one_step_inside_what_legs_and_a_train_can_do ... ok
+test a_client_cannot_state_a_position_a_speed_or_a_longer_stride ... ok
+test a_prop_swung_at_a_player_does_not_launch_them ... ok
+test four_pairs_of_hands_cannot_raise_a_player_on_a_plank ... ok
+test a_guest_stays_on_the_ground_whatever_it_presses ... ok
+test flooding_every_flag_never_outruns_a_sprint ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/audit_regressions.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/cb1e0cb4aad0d492/out/audit_regressions-cb1e0cb4aad0d492)
+
+running 13 tests
+test only_an_unreadable_envelope_falls_back_to_id_zero ... ok
+test broadcaster_camera_input_is_not_a_world_revision ... ok
+test jump_survives_a_later_input_in_the_same_tick ... ok
+test oversized_reply_is_an_error_for_that_request_only ... ok
+test a_new_press_after_release_jumps_again ... ok
+test jump_pressed_while_seated_does_not_fire_on_standing ... ok
+test a_press_just_before_landing_jumps_on_landing ... ok
+test undecodable_player_payload_is_rejected_under_its_own_id ... ok
+test airborne_press_is_not_stored_until_landing ... ok
+test repeated_jump_flag_is_one_press ... ok
+test held_jump_flag_does_not_bounce_forever ... ok
+test real_process_keeps_the_shared_session_after_malformed_player_input ... ok
+test real_process_answers_an_oversized_status_instead_of_dropping_everyone ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.79s
+
+     Running tests/hall_lights.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/460f42b591182f18/out/hall_lights-460f42b591182f18)
+
+running 9 tests
+test only_the_host_changes_the_light ... ok
+test the_evening_light_until_the_host_says_otherwise ... ok
+test late_arrivals_see_the_same_light ... ok
+test one_change_a_second ... ok
+test brightness_and_the_screen_switch ... ok
+test the_light_survives_a_restart ... ok
+test every_scene_reaches_the_snapshot_and_bumps_the_revision ... ok
+test an_unchanged_light_is_left_out_of_the_save ... ok
+test the_wire_and_the_disk ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/props.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/2825c0945993b91d/out/props-2825c0945993b91d)
+
+running 11 tests
+test departure_seat_and_silent_input_release_the_hold ... ok
+test light_prop_is_lifted_follows_the_aim_and_is_released ... ok
+test heavy_prop_needs_two_holders ... ok
+test round_props_stop_rolling ... ok
+test maps_without_props_are_unchanged_and_authored_props_rest_asleep ... ok
+test walking_pushes_a_pushable_prop_and_is_stopped_by_a_fixed_one ... ok
+test shipped_props_stand_where_they_were_authored ... ok
+test grab_needs_reach_line_of_sight_and_a_free_slot ... ok
+test stock_grabber_hints_are_bounded_by_the_server ... ok
+test a_held_prop_cannot_be_ridden_or_jumped_off_in_the_air ... ok
+test wire_actions_decode_and_authoring_is_validated ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/quest.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/e42b446110662298/out/quest-e42b446110662298)
+
+running 75 tests
+test a_camera_is_not_carried_off_with_a_team_and_goes_where_the_host_sends_it ... ok
+test a_camera_stays_on_a_player_set_back_in_their_room_and_lets_go_on_landing ... ok
+test calling_everybody_in_brings_the_guests_and_leaves_the_host_and_the_crew ... ok
+test a_room_is_reached_only_by_teleport_and_holds_its_team ... ok
+test cellar_marks_are_pressed_in_the_order_on_the_board ... ok
+test boiler_needs_every_valve_tended ... ok
+test cellar_at_every_level ... ok
+test belfry_tune_is_heard_and_rung_back_as_it_grows ... ok
+test bridge_is_crossed_on_planks_laid_in_their_slots ... ok
+test counterweight_needs_people_on_plates_and_one_at_the_lever ... ok
+test chest_is_carried_over_both_walls_onto_the_pedestal_by_a_lone_player ... ok
+test creaking_floor_sends_back_a_walker_going_round_the_grid ... ok
+test boiler_at_every_level ... ok
+test every_hiding_place_of_the_hunt_can_be_used_and_reached ... ok
+test darkroom_sign_is_pressed_while_it_is_called ... ok
+test chest_takes_both_pairs_of_hands_of_a_team_of_two ... ok
+test greenhouse_water_runs_when_the_pipes_are_turned ... ok
+test a_slip_is_forgiven_on_easy_and_costs_ten_seconds_on_hard ... ok
+test creaking_floor_sends_a_wrong_step_back_and_lets_the_path_through ... ok
+test chest_gets_lighter_with_a_member_gone_and_the_one_left_carries_it ... ok
+test host_moves_teams_skips_resets_and_strikes_midnight ... ok
+test greenhouse_at_every_level ... ok
+test belfry_at_every_level ... ok
+test leaving_players_do_not_strand_a_room ... ok
+test kitchen_dish_is_spoiled_by_the_wrong_thing_and_made_in_order ... ok
+test hint_appears_and_time_runs_out ... ok
+test bridge_at_every_level ... ok
+test kitchen_at_every_level ... ok
+test library_books_go_where_the_gallery_reads_them ... ok
+test chest_at_every_level ... ok
+test memory_pairs_are_found_by_opening_drawers ... ok
+test floor_at_every_level ... ok
+test mirrors_are_set_by_the_beam_alone_and_a_lone_player_stands_on_one_plate ... ok
+test a_camera_stays_where_it_is_when_the_team_it_watches_is_done ... ok
+test only_the_host_runs_the_evening_and_teams_are_dealt ... ok
+test operator_jumps_to_players_and_keeps_station_behind_one ... ok
+test mail_parcels_are_sorted_into_the_trays_their_colours_are_drawn_for ... ok
+test mirrors_at_every_level ... ok
+test quest_is_described_once_and_decodes_from_the_wire ... ok
+test mirrors_with_two_players_take_a_side_and_a_plate_each ... ok
+test night_run_is_ridden_and_the_lock_opened_before_the_train_is_back ... ok
+test memory_at_every_level ... ok
+test library_at_every_level ... ok
+test range_counts_balls_thrown_into_the_called_tubs ... ok
+test scale_wants_the_exact_weight_set_down ... ok
+test plates_at_every_level ... ok
+test the_evening_survives_a_restart_and_a_dropped_connection ... ok
+test the_host_calls_in_whoever_has_wandered_off ... ok
+test the_host_turns_a_player_down_sends_them_home_and_shows_them_the_door ... ok
+test hard_is_harder_and_easy_easier_room_by_room ... ok
+test telegraph_at_every_level ... ok
+test the_level_is_set_and_shown_over_the_wire ... ok
+test the_level_is_the_hosts_and_a_running_room_keeps_its_own ... ok
+test hard_runs_out_of_time_sooner_and_tells_no_hint_by_itself ... ok
+test telegraph_takes_both_sides_of_the_glass ... ok
+test scale_at_every_level ... ok
+test photolab_at_every_level ... ok
+test waiting_teams_fill_the_trailing_carriages ... ok
+test the_level_survives_a_restart_and_an_ordinary_evening_saves_as_before ... ok
+test voyage_at_every_level ... ok
+test the_wardrobe_photograph_is_torn_found_and_put_up ... ok
+test warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved ... ignored, audit: the warehouse is solved off the crate pile without moving a crate
+test warehouse_button_is_out_of_reach_from_the_floor ... ok
+test wardrobe_is_solved_by_costumes_and_a_shared_face ... ok
+test the_hunt_is_found_on_foot_scored_and_shown ... ok
+test warehouse_button_is_pressed_from_the_top_of_a_stair_of_crates ... ok
+test range_at_every_level ... ok
+test wardrobe_at_every_level ... ok
+test workshop_gears_are_laid_on_the_axles_drawn_for_them ... ok
+test warehouse_at_every_level ... ok
+test the_wardrobe_photograph_hides_where_the_level_says ... ok
+test mail_at_every_level ... ok
+test twelve_solved_rooms_strike_midnight_by_themselves ... ok
+test workshop_at_every_level ... ok
+test rooms_play_on_with_a_member_gone ... ok
+
+test result: ok. 74 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 10.36s
+
+     Running tests/screen_video.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/1c8acb15e19883c1/out/screen_video-1c8acb15e19883c1)
+
+running 13 tests
+test links_give_only_the_video_id ... ok
+test screen_commands_parse_only_their_own_fields ... ok
+test only_the_host_runs_the_screen_and_the_queue_is_bounded ... ok
+test readiness_counts_the_players_here_for_the_video_on_the_screen ... ok
+test the_screen_holds_one_thing_and_who_put_it_there_takes_it_off ... ok
+test plex_is_owned_by_operator_and_cannot_take_hosts_screen ... ok
+test the_fetchers_word_is_checked ... ok
+test the_host_going_does_not_stop_the_video_and_any_host_runs_it ... ok
+test a_shown_video_waits_for_its_first_segments_then_starts_for_everybody_after_a_lead ... ok
+test one_playhead_for_everybody_pause_seek_next_stop ... ok
+test everybody_holds_when_the_playhead_reaches_what_is_not_made_and_goes_on_together ... ok
+test a_video_that_ends_gives_way_to_the_next_playable_one_or_frees_the_screen ... ok
+test the_world_and_the_fetcher_talk_through_two_files ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+
+     Running tests/stage_roles.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/164f47d298c24d0f/out/stage_roles-164f47d298c24d0f)
+
+running 11 tests
+test roles_are_admin_only_and_guest_actions_fail ... ok
+test dj_place_is_exclusive_and_other_players_stay_put ... ok
+test microphone_exclusive_disconnect_and_late_join ... ok
+test host_cannot_take_microphone_from_across_map ... ok
+test dj_stands_on_the_stage_beside_the_microphone ... ok
+test dj_track_is_bounded ... ok
+test dj_track_only_from_the_dj_at_the_desk ... ok
+test dj_track_is_rate_limited_but_silence_always_goes ... ok
+test flight_is_bounded_stops_on_stale_input_and_revokes ... ok
+test screen_exclusive_and_revocation_releases_it ... ok
+test flight_limits_and_untrusted_camera_input ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/world.rs (/tmp/red-220-physics-resume-target/release/build/red-native-world/40da26234bf246a1/out/world-40da26234bf246a1)
+
+running 11 tests
+test protocol_and_privileged_payload_validation ... ok
+test stale_and_invalid_input_rejected ... ok
+test exactly_the_limit_of_humans_no_server_entity ... ok
+test avatar_colours_are_kept_and_passed_on ... ok
+test closed_is_closed_and_actors_are_valid ... ok
+test expression_state_is_bounded_owned_and_visible_to_late_joiners ... ok
+test christmas_wardrobe_is_bounded_per_real_human ... ok
+test released_input_expires ... ok
+test no_promotion_and_empty_world_keeps_state ... ok
+test restored_world_has_no_phantom_connections ... ok
+test actual_map_wall_prevents_tunneling ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+   Doc-tests red_native_world
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

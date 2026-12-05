@@ -1,0 +1,23 @@
+
+running 7 tests
+parity srv-stack0: 0.0511 mm, 0.0000 deg (parts by 0.01 mm at step Some(1))
+parity srv-slide: 0.0433 mm, 0.0396 deg (parts by 0.01 mm at step Some(26))
+parity srv-throw: 0.0000 mm, 0.0000 deg (parts by 0.01 mm at step None)
+parity srv-drop: 0.0000 mm, 0.0000 deg (parts by 0.01 mm at step None)
+parity stock-grab: 0.0003 mm, 0.0396 deg (parts by 0.01 mm at step None)
+parity srv-stack1: 0.6540 mm, 0.1251 deg (parts by 0.01 mm at step Some(1))
+test world::parity::a_held_crate_is_lifted_carried_and_let_go_as_in_the_game ... ok
+parity srv-stack2: 1.1377 mm, 0.1312 deg (parts by 0.01 mm at step Some(1))
+test world::parity::a_stack_of_three_settles_as_in_the_game ... ok
+test world::parity::a_thrown_ball_flies_bounces_and_rolls_as_in_the_game ... ok
+parity srv-ice: 0.0631 mm, 0.0396 deg (parts by 0.01 mm at step Some(86))
+test world::parity::a_shoved_crate_trips_on_the_floor_and_glides_on_ice_as_in_the_game ... ok
+parity srv-droptilt: 1.4509 mm, 0.4243 deg (parts by 0.01 mm at step Some(28))
+test world::parity::dropped_crates_fall_bounce_and_settle_as_in_the_game ... ok
+train: sets off by itself in 600 s (tick 1)
+test world::parity::the_step_is_unitys ... ok
+parity srv-walk: 0.0213 mm
+test world::parity::a_player_walks_and_stops_as_the_stock_walker ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 110 filtered out; finished in 0.12s
+
