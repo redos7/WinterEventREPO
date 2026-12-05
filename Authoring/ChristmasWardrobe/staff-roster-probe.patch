@@ -70,7 +70,7 @@
 +  if(rosterPhase==15){if(age<.8f)return;Done=true;}
 + }
 + static bool rgbSampled;static float rgbAt;static Color rgbBefore;
-+ static Color StaffRGB(){var glow=UnityEngine.Object.FindObjectsOfType(Types.By("StarlightCabaret.StaffWardrobeGlow"),true).OfType<MonoBehaviour>().FirstOrDefault(c=>c.isActiveAndEnabled);Check(glow,"DJ emission component exists");var block=new MaterialPropertyBlock();glow.GetComponent<Renderer>().GetPropertyBlock(block);return block.GetColor("_EmissionColor");}
++ static Color StaffRGB(){var glow=UnityEngine.Object.FindObjectsOfType(Types.By("StarlightCabaret.StaffWardrobeGlow"),true).OfType<MonoBehaviour>().FirstOrDefault(c=>c.isActiveAndEnabled&&c.name.Contains("AuroraDJ"));Check(glow,"DJ emission component exists");var block=new MaterialPropertyBlock();glow.GetComponent<Renderer>().GetPropertyBlock(block,1);return block.GetColor("_Color");}
 + static int staffIndex,staffPhase;static float staffAt;static object staffWardrobe;
 + static string StaffOut=Environment.GetEnvironmentVariable("RED_STAFF_OUT")??"Z:/Users/server/.openclaw/workspace/tmp/220-skins/";
 + static void StaffVerify(){
