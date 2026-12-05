@@ -41,12 +41,11 @@ namespace StarlightCabaret {
    }
   }
   /// The page's rows; `live` is the row whose words change by the second (rewritten in place).
-  internal static string Fill(List<(string text,(string label,UnityAction action)[] buttons)> lines,out int liveRow,out Func<string> liveText){
+  internal static string Fill(List<(string text,(string label,UnityAction action)[] buttons)> lines,out int liveRow,out Func<string> liveText,bool film=false){
    var world=NativeCabaretClient.World;var screen=world?["screen"] as JObject;var play=Play;var ready=world?["screen_ready"] as JObject;liveRow=-1;liveText=null;
    if(screen==null){lines.Add(("Этот сервер ещё не умеет показывать видео",Array.Empty<(string,UnityAction)>()));return "Экран";}
-   bool film=(string)StageRoles.Mine?["role"]?["kind"]=="operator";
    var queue=(JArray)screen["queue"];int volume=(int?)screen["volume"]??80;int shown=(int?)world["stage_roles"]?["broadcast"]??0;
-   bool own=play==null||(((string)play["source"]=="plex")==film);
+   bool own=(string)StageRoles.Mine?["role"]?["kind"]=="host";
    if(play!=null){
     bool playing=(bool?)play["playing"]==true,waiting=(bool?)play["waiting"]==true;double duration=(double?)play["duration"]??0;string title=(string)play["title"];if(string.IsNullOrWhiteSpace(title))title="видео";
     liveRow=lines.Count;
@@ -90,7 +89,7 @@ namespace StarlightCabaret {
    return film?"Фильмы · Plex":"Экран · YouTube";
   }
   internal static bool OnScreen=>Play!=null;
-  internal static bool CanControl=>Play==null||(((string)Play["source"]=="plex")==((string)StageRoles.Mine?["role"]?["kind"]=="operator"));
+  internal static bool CanControl=>(string)StageRoles.Mine?["role"]?["kind"]=="host";
   internal static void Next()=>Do(new JObject{{"do","next"}});
   internal static void Stop()=>Do(new JObject{{"do","stop"}});
   /// The server's refusals of the screen's commands, in words; null for anything else.
