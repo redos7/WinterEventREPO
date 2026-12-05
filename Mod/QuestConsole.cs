@@ -36,7 +36,7 @@ namespace StarlightCabaret
         }
         void Arrange()
         {
-            var pageRoot=popup.GetComponent<MenuPage>();
+            var pageRoot=popup.GetComponent<MenuPage>();CabaretMenuPointer.OwnPage(pageRoot);
             list=new GameObject("Quest list",typeof(RectTransform)).GetComponent<RectTransform>();list.SetParent(popup.transform,false);
             list.anchorMin=list.anchorMax=new Vector2(.5f,.5f);list.pivot=new Vector2(.5f,1f);list.sizeDelta=new Vector2(ListWidth,Capacity*RowHeight);list.anchoredPosition=new Vector2(0,104);
             // A one-sentence pop-up can afford a huge title; over a list it would cover the first row.
