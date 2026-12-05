@@ -77,7 +77,7 @@ namespace StarlightCabaret
         static void Role(string action,int actor)=>NativeCabaretClient.QuestAction(new JObject{{"action",action},{"actor",actor}});
         // A line whose words change many times a second (the DJ's level, the track's clock) is rewritten in place:
         // rebuilding the rows would take the button from under the pointer.
-        TextMeshProUGUI live;Func<string> liveText;
+        TextMeshProUGUI live;Func<string> liveText;ScreenTimeline timeline;
         static string Refusal(string code)
         {
             switch(code)
@@ -112,10 +112,12 @@ namespace StarlightCabaret
         {
             if(!popup)return;
             if(Current(MenuManager.instance)!=popup.GetComponent<MenuPage>())return;
+            if(timeline)timeline.Frame();
             if(confirming!=null&&Time.unscaledTime>=confirmUntil&&!Input.GetMouseButton(0)){confirming=null;Refresh(true);}
             if(!Input.GetMouseButton(0)&&Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.35f;Refresh(false);}
             float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
             string say=NativeCabaretClient.LastErrorAt>opened&&since<5?Refusal(NativeCabaretClient.LastError):"";
+            if((view==View.Screen||view==View.Films)&&Time.unscaledTime<ScreenConsole.InputErrorUntil)say=ScreenConsole.InputError;
             if(notice&&notice.text!=say)notice.text=say;
             if(live&&liveText!=null){string now=liveText();if(live.text!=now)live.text=now;}
         }
@@ -144,7 +146,7 @@ namespace StarlightCabaret
                 +"|"+world["stage_roles"]?["broadcast"]+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Lights?"|"+HallLightScenes.Signature:"")+((view==View.Screen||view==View.Films)?"|"+ScreenConsole.Signature(world):"");
             if(!force&&now==signature)return;signature=now;
             foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}
-            rows.Clear();popup.bodyTextMesh.text="";live=null;liveText=null;int liveRow=-1;
+            rows.Clear();timeline=null;popup.bodyTextMesh.text="";live=null;liveText=null;int liveRow=-1;
             var area=list;int capacity=Capacity;
             var lines=new List<(string text,(string label,UnityAction action)[] buttons)>();
             string header;
@@ -245,24 +247,30 @@ namespace StarlightCabaret
                 }
             }
             // The rooms view has no bottom button to spare, so its page turn is the last row of the list.
-            bool inline=(view==View.Rooms||view==View.Scores||view==View.Screen)&&lines.Count>capacity;if(inline)capacity--;
-            var starts=new List<int>{0};
-            if(view==View.Films){float used=0;for(int i=0;i<lines.Count;i++){float h=ScreenConsole.Poster(lines[i].text)!=null?36f:RowHeight;if(used+h>Capacity*RowHeight){starts.Add(i);used=0;}used+=h;}}
-            else for(int i=capacity;i<lines.Count;i+=capacity)starts.Add(i);
+            bool media=view==View.Screen||view==View.Films;
+            int pinned=media&&ScreenConsole.OnScreen?4:0;
+            bool inline=(view==View.Rooms||view==View.Scores)&&lines.Count>capacity;if(inline)capacity--;
+            var starts=new List<int>{pinned};
+            float used=0,budget=(capacity-pinned)*RowHeight;
+            for(int i=pinned;i<lines.Count;i++){
+                float h=view==View.Films&&ScreenConsole.Poster(lines[i].text)!=null?36f:RowHeight;
+                if(used+h>budget){starts.Add(i);used=0;}used+=h;
+            }
             int pages=starts.Count;page%=pages;int first=starts[page],count=(page+1<pages?starts[page+1]:lines.Count)-first;
             popup.GetComponent<MenuPage>().menuHeader.text=(host?"ВЕДУЩИЙ · ":"ОПЕРАТОР · ")+(pages==1?header:header+" ("+(page+1)+"/"+pages+")");
             foreach(var tab in tabs){var text=tab.button.GetComponentInChildren<TextMeshProUGUI>(true);tab.button.customColors=true;tab.button.colorNormal=tab.view==view?new Color(1f,.84f,.42f):new Color(.7f,.76f,.82f);tab.button.colorHover=Color.white;tab.button.colorClick=new Color(1f,.84f,.42f);text.color=tab.button.colorNormal;}
             int index=0;rowOffset=0;
-            foreach(var line in lines.Skip(first).Take(count)){var label=Row(area,index,line.text,line.buttons);if(first+index==liveRow)live=label;index++;}
+            for(int i=0;i<pinned;i++){var line=lines[i];var label=Row(area,index++,line.text,line.buttons);if(i==liveRow)live=label;}
+            foreach(var line in lines.Skip(first).Take(count)){var label=Row(area,index,line.text,line.buttons);if(first+index-pinned==liveRow)live=label;index++;}
             if(inline)Row(area,capacity,"Страница "+(page+1)+" из "+pages,new (string,UnityAction)[]{("Далее",()=>{page++;Refresh(true);})});
             // Bottom row: Back (the page's own button), the next view, and what the view needs.
             if(view==View.Camera){Bottom(more,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(second,null,null);Bottom(third,null,null);}
             else
             {
-                Bottom(more,null,null);
+                Bottom(more,media&&pages>1?"← Страница":null,()=>{page=(page+pages-1)%pages;Refresh(true);});
                 // Rooms: which team the start buttons send, and midnight. Teams: reset. Players: next page.
                 if(view==View.Rooms)Bottom(second,teams.Length==0?null:"Играет: "+TeamLabel(teams,team),()=>{team=NextTeam(teams,team);Refresh(true);});
-                else if(view==View.Screen||view==View.Films)Bottom(second,pages>1?"Далее":"Следующее",pages>1?(UnityAction)(()=>{page++;Refresh(true);}):ScreenConsole.Next);
+                else if(view==View.Screen||view==View.Films)Bottom(second,pages>1?"Страница →":ScreenConsole.OnScreen?null:"Показать первое",pages>1?(UnityAction)(()=>{page++;Refresh(true);}):ScreenConsole.Next);
                 else if(view==View.Scores)Bottom(second,confirming=="scores"?"Точно?":"Обнулить",()=>Confirmed("scores",()=>Do(new JObject{{"do","scores_reset"}})));
                 else Bottom(second,pages>1?"Далее":view==View.Teams?(confirming=="reset"?"Точно?":"Сброс"):null,pages>1?(UnityAction)(()=>{page++;Refresh(true);}):()=>Confirmed("reset",()=>Do(new JObject{{"do","reset"}})));
                 // Players: everybody who has wandered off (not playing a room, not in the hall) comes back to the hall.
@@ -289,6 +297,9 @@ namespace StarlightCabaret
         {
             var row=new GameObject("Quest row",typeof(RectTransform));row.transform.SetParent(area,false);rows.Add(row);
             var rect=(RectTransform)row.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1f);float rowHeight=view==View.Films&&ScreenConsole.Poster(text)!=null?36f:RowHeight;rect.sizeDelta=new Vector2(area.rect.width,rowHeight);rect.anchoredPosition=new Vector2(0,-rowOffset-rowHeight/2);rowOffset+=rowHeight;
+            if(text=="@screen-timeline"){
+                timeline=row.AddComponent<ScreenTimeline>();timeline.Build(popup.bodyTextMesh.font);return null;
+            }
             var shade=new GameObject("Row shade",typeof(RectTransform),typeof(Image));shade.transform.SetParent(row.transform,false);var shadeRect=(RectTransform)shade.transform;shadeRect.anchorMin=Vector2.zero;shadeRect.anchorMax=Vector2.one;shadeRect.offsetMin=shadeRect.offsetMax=Vector2.zero;var image=shade.GetComponent<Image>();image.color=new Color(.6f,.72f,.9f,index%2==0?.055f:.02f);image.raycastTarget=false;
             var label=new GameObject("Text",typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();label.transform.SetParent(row.transform,false);
             var body=popup.bodyTextMesh;label.font=body.font;label.fontSize=15;label.color=new Color(.87f,.90f,.92f,1);label.raycastTarget=false;label.richText=false;label.textWrappingMode=TextWrappingModes.NoWrap;label.overflowMode=TextOverflowModes.Ellipsis;label.alignment=TextAlignmentOptions.MidlineLeft;label.text=text;

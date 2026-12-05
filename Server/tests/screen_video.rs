@@ -423,3 +423,25 @@ fn plex_is_owned_by_host_and_operator_cannot_control_it() {
     cmd(&mut r, 1, json!({"do":"pause"})).unwrap();
     assert_eq!(play(&r)["playing"], false);
 }
+
+#[test]
+fn absolute_seek_is_item_bound_role_checked_and_preserves_pause() {
+    let mut r = showing();
+    let first = item(&r, 0);
+    r.screen_status(&status(&[(ID, resolved(ID, 7200., &[[0, 5]]))]), now());
+    assert_eq!(cmd(&mut r, 2, json!({"do":"seek_to","at":3600,"item":first})).unwrap_err(), "host_required");
+    assert_eq!(cmd(&mut r, 1, json!({"do":"seek_to","at":-1,"item":first})).unwrap_err(), "invalid_seek");
+    cmd(&mut r, 1, json!({"do":"seek_to","at":3600,"item":first})).unwrap();
+    assert_eq!(position(&r), 3600.);
+    assert_eq!(play(&r)["waiting"], true);
+    assert_eq!(r.screen_wanted().iter().find(|w| w.id == ID).unwrap().from, Some(1800));
+    cmd(&mut r, 1, json!({"do":"pause"})).unwrap();
+    cmd(&mut r, 1, json!({"do":"seek_to","at":125,"item":first})).unwrap();
+    steps(&mut r, HZ);
+    assert_eq!(position(&r), 125.);
+    assert_eq!(play(&r)["playing"], false);
+    cmd(&mut r, 1, json!({"do":"seek_to","at":99999,"item":first})).unwrap();
+    assert_eq!(position(&r), 7199.);
+    by(&mut r, "show", 1).unwrap();
+    assert_eq!(cmd(&mut r, 1, json!({"do":"seek_to","at":10,"item":first})).unwrap_err(), "unknown_item");
+}
