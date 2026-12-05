@@ -1,7 +1,7 @@
 // The drinks on the tables are things of the world like any other (props.rs): one takes a cup with the
 // stock grabber, carries it, sets it down, knocks it over, throws it. What is in it is the server's to
-// know: three sips, gone at once if the cup is tipped past lying on its side or its holder throws the
-// drink out of it (a splash, and whoever stands in the way of it is told so). An empty cup left alone
+// know: three sips. A cup that moves too fast or tips too far loses all the remaining drink at once,
+// as does the base game's cocktail glass. An empty cup left alone
 // goes back to its table full, and so in time does a full one left lying about.
 
 /// The client's models, in the order the tables are laid: `Map::drinks[i]` is of kind `i % 6`.
@@ -18,13 +18,20 @@ const CUP_REFILL_TICKS: u32 = 20 * TICK_HZ;
 const CUP_TIDY_TICKS: u32 = 120 * TICK_HZ;
 /// One buys at the stall from this near its counter.
 const STALL_REACH: f32 = 3.5;
-/// A cup thrown full (props.rs) splashes where it comes down: the first tick its pace changes by more than this
-/// beyond what falling does, or at the latest this long after it left the hand. Whoever stands this near
-/// where it came down is in the splash. (On PhysX at 50 Hz a cup in the air changes pace beyond falling by 0.04 a
-/// tick at most, its air damping, and 0.48 on the tick it leaves the hand; coming down on the snow, by 9.1.)
+// ValuableCocktail checks the dot of the vessel's up vector with world up, and its rigidbody speed.
+// All Cabaret cups are ordinary props. The world does not implement the base game's C.A.R.T.
+const CUP_SPILL_UP: f32 = 0.4;
+const CUP_SPILL_SPEED: f32 = 7.;
+/// Height above the foot and inner radius of the lip, from LiquidShape.Kinds in the client (metres).
+const CUP_LIP: [(f32, f32); 6] = [(0.144, 0.0576), (0.150, 0.0998), (0.142, 0.0790), (0.140, 0.0494), (0.256, 0.0262), (0.166, 0.0575)];
+/// Stop crediting a throw once it lands, is caught, or gets returned to its place.
 const CUP_LANDING_JOLT: f32 = 1.5;
 const CUP_FLIGHT_TICKS: u32 = 4 * TICK_HZ;
-const SPLASH_LANDED_REACH: f32 = 1.1;
+const SPLASH_REACH_AROUND_CUP: f32 = 1.1;
+
+fn cup_spills(up_y: f32, velocity: Vector) -> bool {
+    up_y < CUP_SPILL_UP || velocity.length_squared() > CUP_SPILL_SPEED * CUP_SPILL_SPEED
+}
 
 /// The market stall: one cup of each kind in stock (out of sight under its floor, and fixed there), handed
 /// over the counter for a token. In the map's own measure.
@@ -45,6 +52,8 @@ struct Drink {
     /// Who holds it (the first of them), or 0.
     owner: i32,
     sips: u8,
+    /// Remains true until the next refill, including for clients joining after the spill.
+    spilled_empty: bool,
     sip_tick: u64,
     serial: u64,
     /// How many times it has been emptied on the floor, and the last of them: where (world), which
@@ -57,9 +66,6 @@ struct Drink {
     bought: i32,
     #[serde(skip)]
     idle: u32,
-    // For how many ticks it has been tipped far enough to run out.
-    #[serde(skip)]
-    tipped: u32,
     // Thrown full and not come down yet.
     #[serde(skip)]
     flight: Option<Flight>,
@@ -119,7 +125,7 @@ impl Room {
             return vec![];
         }
         (0..map.cups())
-            .map(|i| Drink { prop: map.first_cup + i, owner: 0, sips: CUP_SIPS, sip_tick: 0, serial: 0, spilt: 0, spill: [0.; 6], thrown: false, hit: vec![], bought: 0, idle: 0, tipped: 0, flight: None })
+            .map(|i| Drink { prop: map.first_cup + i, owner: 0, sips: CUP_SIPS, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill: [0.; 6], thrown: false, hit: vec![], bought: 0, idle: 0, flight: None })
             .collect()
     }
     fn drink_held(&self, actor: i32, drink: usize) -> Result<usize> {
@@ -187,10 +193,9 @@ impl Room {
         body.set_angvel(Vector::ZERO, true);
         let d = &mut self.drinks[drink];
         d.sips = CUP_SIPS;
-        // (One fetched out of the air is on the counter now, not coming down: its stop is no landing to spill it.)
         d.flight = None;
         d.idle = 0;
-        d.tipped = 0;
+        d.spilled_empty = false;
         d.bought = actor;
         d.serial += 1;
         self.revision += 1;
@@ -221,13 +226,14 @@ impl Room {
         hit.sort_unstable();
         let d = &mut self.drinks[drink];
         d.sips = 0;
+        d.spilled_empty = true;
         d.spilt += 1;
         d.spill = [from.x, from.y, from.z, way.x, way.y, way.z];
         d.thrown = true;
         d.hit = hit;
         Ok(())
     }
-    /// A cup has just been thrown (props.rs): if there is anything in it, it goes where the cup comes down.
+    /// Remember the thrower so a spill in flight can wet nearby players other than the thrower.
     fn drink_thrown(&mut self, prop: usize, actor: i32, pace: Vector) {
         let at = self.physics.bodies[self.props[prop].body].translation();
         if let Some(d) = self.drinks.iter_mut().find(|d| d.prop == prop && d.sips > 0) {
@@ -246,66 +252,55 @@ impl Room {
             let up = *body.rotation() * Vector::Y;
             let at = body.translation();
             let pace = body.linvel();
-            // A cup in flight: caught, it keeps its drink; come down (its pace jolted by whatever it met), the drink
-            // goes on the way it flew, splashing up from there. Put back by the server (it flew off the grounds), it is
-            // simply put back.
-            let mut landed: Option<(Flight, Vector)> = None;
-            if let Some(f) = self.drinks[i].flight.as_mut() {
-                let expected = f.pace + self.physics.gravity * dt;
-                f.ticks += 1;
-                if owner != 0 || at.distance(f.at + expected * dt) > 1. {
-                    self.drinks[i].flight = None;
-                } else if (pace - expected).length() > CUP_LANDING_JOLT || f.ticks > CUP_FLIGHT_TICKS {
-                    landed = Some((f.clone(), at));
-                    self.drinks[i].flight = None;
-                } else {
-                    f.at = at;
-                    f.pace = pace;
-                }
-            }
-            if let Some((f, at)) = landed.filter(|_| self.drinks[i].sips > 0) {
-                let ahead = Vector::new(f.pace.x, 0., f.pace.z).try_normalize().unwrap_or(Vector::ZERO);
-                let way = (ahead * 0.8 + Vector::Y * 0.45).normalize();
-                let mut hit: Vec<i32> = self
-                    .players
-                    .iter()
-                    .filter(|(other, q)| {
-                        let body = self.physics.bodies[q.body].translation();
-                        let half = q.half();
-                        **other != f.thrower
-                            && !q.role.flying
-                            && Vector::new(body.x - at.x, 0., body.z - at.z).length() < SPLASH_LANDED_REACH
-                            && at.y > body.y - half - 0.4
-                            && at.y < body.y + half + 0.4
-                    })
-                    .map(|(other, _)| *other)
-                    .collect();
-                hit.sort_unstable();
-                let d = &mut self.drinks[i];
-                d.sips = 0;
-                d.spilt += 1;
-                d.spill = [at.x, at.y, at.z, way.x, way.y, way.z];
-                d.thrown = true;
-                d.hit = hit;
-                changed = true;
-            }
             let d = &mut self.drinks[i];
             if d.owner != owner {
                 d.owner = owner;
                 changed = true;
             }
-            // Lying on its side for a third of a second, the drink runs out the way the mouth points. In
-            // the hand a cup swings about on the end of an arm and keeps its drink; turned right over
-            // there, it is poured out. (Tumbling through the air it is thrown, not poured.)
-            d.tipped = if d.flight.is_none() && up.y < if owner != 0 { -0.2 } else { 0.25 } { d.tipped + 1 } else { 0 };
-            if d.sips > 0 && d.tipped >= TICK_HZ / 3 {
-                let mouth = at + up * CUP_SHAPE[i % 6].0;
-                let way = Vector::new(up.x, 0., up.z).try_normalize().unwrap_or(Vector::ZERO);
+
+            // Landing may end throw attribution, but only the glass's current tilt and speed can spill it.
+            let mut thrower = None;
+            if let Some(f) = &mut d.flight {
+                let expected = f.pace + self.physics.gravity * dt;
+                f.ticks += 1;
+                if owner != 0 || at.distance(f.at + expected * dt) > 1. || f.ticks > CUP_FLIGHT_TICKS {
+                    d.flight = None;
+                } else {
+                    thrower = Some(f.thrower);
+                    if (pace - expected).length() > CUP_LANDING_JOLT {
+                        d.flight = None;
+                    } else {
+                        f.at = at;
+                        f.pace = pace;
+                    }
+                }
+            }
+            if d.sips > 0 && cup_spills(up.y, pace) {
+                let kind = i % CUP_KINDS.len();
+                let (lip_height, lip_radius) = CUP_LIP[kind];
+                // Lowest point on the circular lip. With the cup vertical, use the leading edge.
+                let radial = (up * up.y - Vector::Y).try_normalize()
+                    .or_else(|| (pace - up * pace.dot(up)).try_normalize())
+                    .unwrap_or_else(|| *body.rotation() * Vector::X);
+                let mouth = at + up * (lip_height - CUP_SHAPE[kind].0) + radial * lip_radius;
+                let way = (Vector::NEG_Y + radial * 0.3).normalize();
                 d.sips = 0;
+                d.spilled_empty = true;
                 d.spilt += 1;
-                d.spill = [mouth.x, mouth.y, mouth.z, way.x, -0.4, way.z];
-                d.thrown = false;
+                d.spill = [mouth.x, mouth.y, mouth.z, way.x, way.y, way.z];
+                d.thrown = thrower.is_some();
                 d.hit.clear();
+                if let Some(actor) = thrower {
+                    for (&other, q) in &self.players {
+                        if other == actor || q.role.flying { continue; }
+                        let delta = mouth - self.physics.bodies[q.body].translation();
+                        if delta.x * delta.x + delta.z * delta.z < SPLASH_REACH_AROUND_CUP.powi(2) && delta.y.abs() < q.half() + 0.4 {
+                            d.hit.push(other);
+                        }
+                    }
+                    d.hit.sort_unstable();
+                }
+                d.flight = None;
                 changed = true;
             }
             // (When it goes back, and how: tidy.rs.)
@@ -329,7 +324,7 @@ impl Room {
         d.sips = CUP_SIPS;
         d.flight = None;
         d.idle = 0;
-        d.tipped = 0;
+        d.spilled_empty = false;
         self.revision += 1;
     }
 }
@@ -574,6 +569,7 @@ mod drinks_regression {
         assert_eq!(r.action(1, Action::DrinkSip { drink: 0 }).unwrap_err(), "drink_empty");
         assert_eq!(r.snapshot()["drinks"][0]["sips"], 0);
         assert_eq!(r.snapshot()["drinks"][0]["serial"], 3);
+        assert_eq!(r.snapshot()["drinks"][0]["spilled_empty"], false);
     }
     #[test]
     fn a_drink_thrown_wets_whoever_stands_in_the_way() {
@@ -591,12 +587,13 @@ mod drinks_regression {
         assert_eq!(d["sips"], 0);
         assert_eq!(d["spilt"], 1);
         assert_eq!(d["thrown"], true);
+        assert_eq!(d["spilled_empty"], true);
         assert_eq!(d["hit"], json!([2]), "the one looked at, and nobody else");
         assert_eq!(r.action(1, Action::DrinkSplash { drink: 0 }).unwrap_err(), "drink_empty");
         assert_eq!(r.action(2, Action::DrinkSplash { drink: 1 }).unwrap_err(), "not_holding_drink");
     }
     #[test]
-    fn a_full_cup_thrown_splashes_where_it_comes_down_and_one_caught_keeps_its_drink() {
+    fn a_fast_throw_spills_at_launch_and_a_slow_catch_keeps_its_drink() {
         // Out of doors on the open snow: guest 1 with three of the tables' cups at their feet, guest 2 four
         // metres to the west.
         let mut r = outdoors(2, [-30., -30.]);
@@ -618,26 +615,22 @@ mod drinks_regression {
             look(r, 1, *seq, at);
             r.step();
         };
-        // Thrown at guest 2 half as hard as one can: it flies and splashes where it comes down, on guest 2.
+        // A half-strength throw is over 7 m/s. The bystander at the release point gets splashed immediately.
         let cup = r.drinks[0].prop;
         take(&mut r, 1, &mut seq, cup);
         let two = r.physics.bodies[r.players[&2].body].translation();
         for _ in 0..30 {
             aim_at(&mut r, &mut seq, two);
         }
+        let launch = r.physics.bodies[r.props[cup].body].translation();
+        r.warp(2, launch + Vector::Z * 0.7, None);
         r.action(1, Action::PropThrow { strength: 0.5 }).unwrap();
-        assert_eq!(r.snapshot()["drinks"][0]["sips"], 3, "in the air it is full still");
-        for _ in 0..crate::ticks(2.) {
-            r.step();
-            if r.drinks[0].spilt > 0 {
-                break;
-            }
-        }
+        r.step();
         let d = r.snapshot()["drinks"][0].clone();
         let at = Vector::new(d["spill"][0].as_f64().unwrap() as f32, d["spill"][1].as_f64().unwrap() as f32, d["spill"][2].as_f64().unwrap() as f32);
-        let flat = |p: Vector, q: Vector| Vector::new(p.x - q.x, 0., p.z - q.z).length();
         assert!(d["sips"] == 0 && d["spilt"] == 1 && d["thrown"] == true && d["hit"] == json!([2]), "it splashed on guest 2: {d}");
-        assert!(flat(at, two) < 1.5 && flat(at, me) > 2.5, "where it came down: {:.1} m from guest 2, {:.1} m from the thrower", flat(at, two), flat(at, me));
+        assert!(at.distance(launch) < 0.5 && d["spill"][4].as_f64().unwrap() < -0.9, "spilt from the lip, downwards, on the first step: {d}");
+        r.warp(2, two, None);
         // Tossed and caught again before it comes down, it keeps its drink.
         for _ in 0..THROW_EVERY {
             r.step();
@@ -727,6 +720,51 @@ mod drinks_regression {
         }
         let d = &r.drinks[0];
         assert!(d.sips == CUP_SIPS && d.spilt == 0, "put back out of the air: {} sips, spilt {}", d.sips, d.spilt);
+    }
+    #[test]
+    fn cocktail_spill_thresholds_are_strict_and_apply_while_held() {
+        assert!(!cup_spills(0.4, Vector::Y * 7.));
+        assert!(!cup_spills(0.41, Vector::NEG_Y * 6.99));
+        assert!(cup_spills(0.399, Vector::ZERO));
+        assert!(cup_spills(1., Vector::new(5., 0., 5.)));
+        assert!(cup_spills(1., Vector::NEG_Y * 7.01));
+
+        let (mut r, first) = room(1);
+        let mut seq = 0;
+        take(&mut r, 1, &mut seq, first);
+        r.action(1, Action::DrinkSip { drink: 0 }).unwrap();
+        let body = r.props[first].body;
+        let at = r.physics.bodies[body].translation();
+        let rotation = Rotation::from_rotation_z(0.399f32.acos());
+        r.physics.bodies[body].set_position(Pose::from_parts(at, rotation), true);
+        r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+        r.drinks_step();
+        let d = &r.drinks[0];
+        assert_eq!((d.owner, d.sips, d.spilt, d.thrown, d.spilled_empty), (1, 0, 1, false, true));
+        let up = rotation * Vector::Y;
+        let lip = at + up * (CUP_LIP[0].0 - CUP_SHAPE[0].0);
+        let radial = Vector::from_array([d.spill[0], d.spill[1], d.spill[2]]) - lip;
+        assert!((radial.length() - CUP_LIP[0].1).abs() < 1e-5 && radial.dot(up).abs() < 1e-5 && radial.y < 0.);
+        r.drinks_step();
+        assert_eq!(r.drinks[0].spilt, 1);
+        r.props_reset();
+        assert_eq!(r.snapshot()["drinks"][0]["spilled_empty"], false);
+    }
+
+    #[test]
+    fn an_upright_slow_throw_does_not_spill_on_a_jolt_or_a_timeout() {
+        let (mut r, first) = room(1);
+        for ticks in [0, CUP_FLIGHT_TICKS] {
+            let body = r.props[first].body;
+            let at = r.physics.bodies[body].translation();
+            r.physics.bodies[body].set_position(Pose::from_translation(at), true);
+            r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+            r.drinks[0].flight = Some(Flight { thrower: 1, ticks, at, pace: Vector::X * 5. });
+            r.drinks_step();
+            let d = &r.drinks[0];
+            assert_eq!((d.sips, d.spilt, d.spilled_empty), (3, 0, false));
+            assert!(d.flight.is_none());
+        }
     }
     #[test]
     fn a_cup_is_carried_by_its_rim_without_flying_off() {
@@ -823,6 +861,7 @@ mod drinks_regression {
         assert_eq!(s["drinks"][0]["sips"], 0, "tipped over, it has run out");
         assert_eq!(s["drinks"][0]["spilt"], 1);
         assert_eq!(s["drinks"][0]["thrown"], false);
+        assert_eq!(s["drinks"][0]["spilled_empty"], true);
         assert_eq!(s["drinks"][1]["sips"], 3, "its neighbour has not");
         // Twenty seconds on it stands on its table again, full.
         for _ in 0..(21 * TICK_HZ) {
@@ -830,6 +869,7 @@ mod drinks_regression {
         }
         let s = r.snapshot();
         assert_eq!(s["drinks"][0]["sips"], 3);
+        assert_eq!(s["drinks"][0]["spilled_empty"], false);
         let b = &r.physics.bodies[body];
         assert!((*b.rotation() * Vector::Y).y > 0.99 && b.translation().distance(r.props[first].home.translation) < 0.05);
     }
