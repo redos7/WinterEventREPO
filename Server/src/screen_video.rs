@@ -212,8 +212,8 @@ fn screen_base_ok(base: &str) -> bool {
 }
 /// <id>-<profile>: the id, a dash, 1-16 of a-z 0-9.
 fn screen_key_ok(key: &str, id: &str) -> bool {
-    key.len() > 12 && key.len() <= 28 && key.starts_with(id) && key.as_bytes()[11] == b'-'
-        && key[12..].bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+    key.len() > id.len()+1 && key.len() <= id.len()+17 && key.starts_with(id) && key.as_bytes()[id.len()] == b'-'
+        && key[id.len()+1..].bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 /// The runs of segments, checked: in order, apart, within the video, at most 64 of them.
 fn screen_have(have: &[[u32; 2]], segments: u32) -> Vec<[u32; 2]> {
@@ -382,7 +382,7 @@ impl Room {
     }
     /// What the fetcher has made of the queue; `now` in Unix seconds.
     pub fn screen_status(&mut self, status: &FetchStatus, now: f64) {
-        let films: BTreeMap<String,String> = status.films.iter().filter(|(id,_)| id.len()==11 && id.starts_with('P') && id[1..].bytes().all(|b| b.is_ascii_digit())).take(2000).map(|(id,title)| (id.clone(),screen_title(title))).collect();
+        let films: BTreeMap<String,String> = status.films.iter().filter(|(id,_)| id.len()==14 && id.starts_with("plex") && id[4..].bytes().all(|b| b.is_ascii_digit())).take(2000).map(|(id,title)| (id.clone(),screen_title(title))).collect();
         let mut changed = films != self.screen.films;
         self.screen.films = films;
         let alive = status.alive.is_finite() && now - status.alive < SCREEN_FETCHER_STALE;

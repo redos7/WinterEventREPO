@@ -39,7 +39,7 @@ class PlexLibrary:
                     for film in self.request('/library/sections/' + key + '/all').get('Metadata', []):
                         rk = str(film.get('ratingKey', ''))
                         if rk.isdigit() and len(rk) <= 10:
-                            titles['P' + rk.zfill(10)] = str(film.get('title', 'Фильм')) + (' (' + str(film['year']) + ')' if film.get('year') else '')
+                            titles['plex' + rk.zfill(10)] = str(film.get('title', 'Фильм')) + (' (' + str(film['year']) + ')' if film.get('year') else '')
                 with self.lock:
                     self.titles = titles
             except Exception:
@@ -53,7 +53,7 @@ class PlexLibrary:
     def source(self, vid):
         if vid not in self.catalog():
             raise ValueError('unknown film')
-        md = self.request('/library/metadata/' + str(int(vid[1:])) )['Metadata'][0]
+        md = self.request('/library/metadata/' + str(int(vid[4:])) )['Metadata'][0]
         part = md['Media'][0]['Part'][0]
         path = Path(part['file'])
         if not path.is_file():
