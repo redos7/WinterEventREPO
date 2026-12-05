@@ -284,7 +284,6 @@ namespace StarlightCabaret
         void BuildMixer()
         {
             float left=-W/2+20,right=Gap/2,top=34;
-            Text("Mixer",left,top+17,Col,12,10,Amber,TextAlignmentOptions.MidlineLeft).text="МИКШЕР";
             music=Slider("Музыка",left,top,Col,17,100,()=>DjDeck.Mixer.MusicLevel,f=>{DjDeck.Mixer.MusicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MusicGain(DjDeck.Mixer.MusicLevel)));
             mic=Slider("Микрофон",left,top-18,Col,17,100,()=>DjDeck.Mixer.MicLevel,f=>{DjDeck.Mixer.MicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MicGain(DjDeck.Mixer.MicLevel)));
             duck=Slider("Музыка под голос",left,top-36,Col,17,24,()=>DjDeck.Mixer.DuckDb/24f,f=>{DjDeck.Mixer.DuckDb=Mathf.Round(f*24);DjDeck.Changed();},()=>DjDeck.Mixer.DuckDb<.5f?"не тише":"−"+DjDeck.Mixer.DuckDb.ToString("F0")+" дБ");
