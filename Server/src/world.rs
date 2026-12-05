@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
 
-// ID 0 is the native appearance sent by older clients. The chooser uses IDs 1 through 10.
-const MAX_COSTUME_PRESET: u8 = 10;
+// ID 0 is the native appearance sent by older clients. The chooser uses IDs 1 through 19 (11–19 require a staff role).
+const MAX_COSTUME_PRESET: u8 = 19;
 /// The avatar's colour parts (the game's SemiFunc.CosmeticType has 33); room to grow.
 const MAX_COLOR_PARTS: usize = 48;
 
@@ -999,6 +999,7 @@ impl Room {
                 if preset > MAX_COSTUME_PRESET {
                     return Err("invalid_costume".into());
                 }
+                if !costume_allowed(preset, p.role.kind) { return Err("costume_role_required".into()); }
                 if p.costume == preset {
                     return Ok(());
                 }
