@@ -18,15 +18,13 @@ public sealed class Probe : BaseUnityPlugin {
     const BindingFlags All=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;
     static string Output => Path.GetFullPath("FestiveCheck");
     bool busy,passed;
-    float offlineQuit=-100;
     Assembly mod;
     Type T(string name)=>mod.GetType("StarlightCabaret."+name,true);
     static object Field(object o,string name)=>o.GetType().GetField(name,All).GetValue(o);
     static object Call(object o,string name,params object[] args)=>o.GetType().GetMethod(name,All).Invoke(o,args);
     static void Must(bool ok,string msg){if(!ok)throw new Exception(msg); Debug.Log("FESTIVE PASS "+msg);}
     void Awake(){
-        Application.logMessageReceived+=(m,d,t)=>{if(m=="Steam not initialized. Quitting game.")offlineQuit=Time.realtimeSinceStartup;};
-        Application.wantsToQuit+=()=> !busy||Time.realtimeSinceStartup-offlineQuit>.25f;
+        Application.wantsToQuit+=()=> !busy;
     }
     static void Capture(GameObject obj,string name) {
         var rend=obj.GetComponentInChildren<MeshRenderer>(); var b=rend.bounds;
@@ -82,7 +80,12 @@ public sealed class Probe : BaseUnityPlugin {
         // Open the real popup offline. Only the announced number of SKUs is supplied by the fixture.
         var hp=new Harmony("starlight.test.stock");hp.Patch(T("FestiveShop").GetProperty("StockKinds",All).GetGetMethod(true),prefix:new HarmonyMethod(typeof(Probe).GetMethod("Four",All)));
         var venue=Activator.CreateInstance(T("VenueModel"),All,null,new object[]{new GameObject("QA estate")},null);
-        Call(shop,"Bind",venue);Call(shop,"BuildDisplay");
+        Call(shop,"Bind",venue);
+        var stall=new GameObject("Stall mount fixture");
+        stall.transform.SetParent(((GameObject)Field(venue,"Root")).transform,false);
+        Call(shop,"MountDisplay",stall.transform);
+        Call(shop,"MountDisplay",stall.transform);
+        Must(stall.transform.childCount==1 && stall.GetComponentsInChildren<MeshRenderer>(true).Length>=9,"one rack with eight samples");
         Must(!((GameObject)Field(venue,"Root")).transform.Find("Toasting fork"), "old fork absent");
         var native=T("NativeCabaretClient");
         void Prop(Type t,string key,string prefix){hp.Patch(t.GetProperty(key,All).GetGetMethod(true),prefix:new HarmonyMethod(typeof(Probe).GetMethod(prefix,All)));}

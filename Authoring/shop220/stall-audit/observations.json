@@ -1,0 +1,809 @@
+{
+  "engine": "6000.3.28f1",
+  "backend": "Direct3D11",
+  "pipeline": "Built-in",
+  "pixelLights": 8,
+  "colorSpace": "Gamma",
+  "renderPath": "DeferredShading",
+  "moon": 0.56,
+  "ambient": [
+    0.2,
+    0.235,
+    0.32
+  ],
+  "materials": [
+    {
+      "name": "Grounds MarketStall",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "Off",
+      "emission": [
+        0.15,
+        0.11,
+        0.07
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.12,
+      "metallic": 0.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "RGB24",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.3418884,
+          1.755,
+          -92.9599
+        ],
+        "size": [
+          3.116224,
+          3.55,
+          4.745697
+        ]
+      }
+    },
+    {
+      "name": "Walnut brass velvet rack",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.3,
+      "metallic": 0.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "RGB24",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 16777215
+      },
+      "boundsWorld": {
+        "center": [
+          20.25,
+          1.264981,
+          -94.35
+        ],
+        "size": [
+          0.6520532,
+          0.96996206,
+          1.10000026
+        ]
+      }
+    },
+    {
+      "name": "Stall lantern flame",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        2.4,
+        1.35,
+        0.55
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.12,
+      "metallic": 0.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "RGB24",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.2204,
+          1.53002858,
+          -94.3001
+        ],
+        "size": [
+          0.0271997787,
+          0.07548012,
+          0.03140765
+        ]
+      }
+    },
+    {
+      "name": "Samovar steam",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 1,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.6399,
+          1.27910006,
+          -91.9497
+        ],
+        "size": [
+          1.90734863e-05,
+          2.002716e-05,
+          1.52587891e-05
+        ]
+      }
+    }
+  ],
+  "goods": [
+    {
+      "name": "Festive Popper",
+      "posLocal": [
+        20.0,
+        1.0775876,
+        -26.665
+      ],
+      "boundsWorld": {
+        "center": [
+          20.0,
+          1.09607708,
+          -94.66793
+        ],
+        "size": [
+          0.0858,
+          0.192154139,
+          0.11305204
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "posLocal": [
+        20.0,
+        1.03513718,
+        -26.455
+      ],
+      "boundsWorld": {
+        "center": [
+          20.0,
+          1.14068222,
+          -94.47172
+        ],
+        "size": [
+          0.0153745785,
+          0.281364262,
+          0.0598327443
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "posLocal": [
+        20.0,
+        1.04859483,
+        -26.245
+      ],
+      "boundsWorld": {
+        "center": [
+          20.0,
+          1.0647732,
+          -94.24757
+        ],
+        "size": [
+          0.0542858653,
+          0.12954627,
+          0.0971273556
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "posLocal": [
+        20.0,
+        1.04669785,
+        -26.035
+      ],
+      "boundsWorld": {
+        "center": [
+          19.9995232,
+          1.16098249,
+          -94.05637
+        ],
+        "size": [
+          0.0775281861,
+          0.321965,
+          0.12649256
+        ]
+      }
+    },
+    {
+      "name": "Festive Popper",
+      "posLocal": [
+        20.19,
+        1.27758753,
+        -26.665
+      ],
+      "boundsWorld": {
+        "center": [
+          20.19,
+          1.296077,
+          -94.66793
+        ],
+        "size": [
+          0.0858,
+          0.192154139,
+          0.11305204
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "posLocal": [
+        20.19,
+        1.2351371,
+        -26.455
+      ],
+      "boundsWorld": {
+        "center": [
+          20.19,
+          1.34068215,
+          -94.47172
+        ],
+        "size": [
+          0.0153745785,
+          0.281364262,
+          0.0598327443
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "posLocal": [
+        20.19,
+        1.24859476,
+        -26.245
+      ],
+      "boundsWorld": {
+        "center": [
+          20.19,
+          1.26477313,
+          -94.24757
+        ],
+        "size": [
+          0.0542858653,
+          0.12954627,
+          0.0971273556
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "posLocal": [
+        20.19,
+        1.2466979,
+        -26.035
+      ],
+      "boundsWorld": {
+        "center": [
+          20.1895237,
+          1.36098254,
+          -94.05637
+        ],
+        "size": [
+          0.0775281861,
+          0.321965,
+          0.12649256
+        ]
+      }
+    }
+  ],
+  "fixtures": [
+    {
+      "name": "Stall lantern light",
+      "at": [
+        19.2204,
+        1.5409,
+        -26.3001022
+      ],
+      "range": 6.5,
+      "casts": "None",
+      "intensity": 1.40581465
+    },
+    {
+      "name": "Stall inside light",
+      "at": [
+        20.85,
+        1.98,
+        -25.0
+      ],
+      "range": 3.4,
+      "casts": "None",
+      "intensity": 0.8688846
+    },
+    {
+      "name": "AI festive display rack",
+      "at": [
+        20.25,
+        0.78,
+        -26.3499985
+      ],
+      "range": 2.8,
+      "casts": "None",
+      "intensity": 0.6
+    }
+  ],
+  "lettering": [
+    {
+      "name": "Stall lettering sign_face",
+      "font": "Teko-VariableFont_wght SDF 1",
+      "size": 1.45,
+      "lines": 1,
+      "text": "ЗИМНЯЯ ЛАВКА",
+      "anchor": [
+        19.1888,
+        2.7382,
+        -24.986496
+      ],
+      "visibleGlyphs": 11,
+      "characterFonts": [
+        "Oswald-VariableFont_wght-Cyrillic_subset SDF"
+      ],
+      "overflow": false
+    },
+    {
+      "name": "Stall lettering menu_face",
+      "font": "Teko-VariableFont_wght SDF 1",
+      "size": 0.4,
+      "lines": 11,
+      "text": "<size=125%>МЕНЮ</size>\n<size=55%> </size>\nКакао с маршмеллоу\nЛатте\nЧай с лимоном\nГлинтвейн\nИгристое\nКлюквенный коктейль\n<size=55%> </size>\n<size=80%>чашка — 1 монета\nХлопушка · Огни · Конфетти</size>",
+      "anchor": [
+        18.9058037,
+        0.8466,
+        -27.0250854
+      ],
+      "visibleGlyphs": 106,
+      "characterFonts": [
+        "Oswald-VariableFont_wght-Cyrillic_subset SDF",
+        "Teko-VariableFont_wght SDF 1"
+      ],
+      "overflow": false
+    }
+  ],
+  "sample": {
+    "seconds": 2.70394278,
+    "lanternIntensity": [
+      1.25672948,
+      1.45442688
+    ],
+    "flameScaleY": [
+      0.8988185,
+      1.07675183
+    ],
+    "particleCount": [
+      0,
+      10
+    ],
+    "particleCap": 40
+  },
+  "fxCountAtCapture": 8,
+  "frames": [
+    {
+      "eyeLocal": [
+        13.9,
+        1.6,
+        -29.2
+      ],
+      "focusLocal": [
+        20.0,
+        1.5,
+        -25.05
+      ],
+      "verticalFOV": 55.0,
+      "captureId": "approach"
+    },
+    {
+      "eyeLocal": [
+        14.2,
+        1.59,
+        -25.0
+      ],
+      "focusLocal": [
+        20.1,
+        1.5,
+        -25.0
+      ],
+      "verticalFOV": 51.0,
+      "captureId": "facade"
+    },
+    {
+      "eyeLocal": [
+        17.55,
+        1.52,
+        -25.5
+      ],
+      "focusLocal": [
+        20.1,
+        1.24,
+        -25.55
+      ],
+      "verticalFOV": 64.0,
+      "captureId": "counter"
+    },
+    {
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        20.22,
+        1.18,
+        -26.32
+      ],
+      "verticalFOV": 43.0,
+      "captureId": "shelves"
+    },
+    {
+      "eyeLocal": [
+        19.35,
+        0.59,
+        -28.55
+      ],
+      "focusLocal": [
+        20.25,
+        0.82,
+        -26.4
+      ],
+      "verticalFOV": 43.0,
+      "captureId": "side-support"
+    },
+    {
+      "eyeLocal": [
+        17.9875622,
+        0.9866,
+        -26.53679
+      ],
+      "focusLocal": [
+        18.9058037,
+        0.8466,
+        -27.0250854
+      ],
+      "verticalFOV": 46.0,
+      "captureId": "menu-close"
+    },
+    {
+      "eyeLocal": [
+        17.8088017,
+        2.6782,
+        -24.986496
+      ],
+      "focusLocal": [
+        19.1888,
+        2.7382,
+        -24.986496
+      ],
+      "verticalFOV": 41.0,
+      "captureId": "sign-close"
+    },
+    {
+      "eyeLocal": [
+        18.05,
+        1.6,
+        -23.6
+      ],
+      "focusLocal": [
+        19.65,
+        1.45,
+        -23.9
+      ],
+      "verticalFOV": 46.0,
+      "captureId": "samovar"
+    },
+    {
+      "eyeLocal": [
+        17.55,
+        1.52,
+        -25.5
+      ],
+      "focusLocal": [
+        20.1,
+        1.24,
+        -25.55
+      ],
+      "verticalFOV": 64.0,
+      "captureId": "counter-local-lights-off"
+    },
+    {
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        20.22,
+        1.18,
+        -26.32
+      ],
+      "verticalFOV": 43.0,
+      "captureId": "shelves-samples-off"
+    },
+    {
+      "eyeLocal": [
+        18.05,
+        1.6,
+        -23.6
+      ],
+      "focusLocal": [
+        19.65,
+        1.45,
+        -23.9
+      ],
+      "verticalFOV": 46.0,
+      "captureId": "steam-on"
+    },
+    {
+      "eyeLocal": [
+        18.05,
+        1.6,
+        -23.6
+      ],
+      "focusLocal": [
+        19.65,
+        1.45,
+        -23.9
+      ],
+      "verticalFOV": 46.0,
+      "captureId": "steam-off"
+    },
+    {
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        19.2204,
+        1.52822876,
+        -26.3001022
+      ],
+      "verticalFOV": 32.0,
+      "captureId": "flame-on"
+    },
+    {
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        19.2204,
+        1.52822876,
+        -26.3001022
+      ],
+      "verticalFOV": 32.0,
+      "captureId": "flame-off"
+    },
+    {
+      "eyeLocal": [
+        17.55,
+        1.52,
+        -25.5
+      ],
+      "focusLocal": [
+        20.1,
+        1.24,
+        -25.55
+      ],
+      "verticalFOV": 64.0,
+      "captureId": "placement-study"
+    },
+    {
+      "eyeLocal": [
+        19.35,
+        0.59,
+        -28.55
+      ],
+      "focusLocal": [
+        20.25,
+        0.82,
+        -26.4
+      ],
+      "verticalFOV": 43.0,
+      "captureId": "placement-study-side"
+    }
+  ],
+  "buildParent": "7aeda08",
+  "modVersion": "2.21.1",
+  "dllSha256": "d60866132ed64a63ea8a587a765786287337bf4e2f1ad31fb182dfef31f58907",
+  "scope": "Offline R.E.P.O. player, scene assets and runtime components from shipped DLL, diagnostic camera, no network, no gameplay postprocessing. Venue origin (0,0,-68). Counter/interior/rack point lights at shipped settings, stock outdoor moon and ambient applied. placement-study* only uses a temporary group translation and shelf height offsets.",
+  "imageDifferences": {
+    "flame-on vs flame-off": {
+      "resolution": [
+        1440,
+        900
+      ],
+      "pixelCountMaxChannelDeltaAbove2": 527,
+      "diffBounds": [
+        706,
+        416,
+        733,
+        442
+      ]
+    },
+    "steam-on vs steam-off": {
+      "resolution": [
+        1440,
+        900
+      ],
+      "pixelCountMaxChannelDeltaAbove2": 17882,
+      "diffBounds": [
+        606,
+        126,
+        780,
+        554
+      ]
+    },
+    "shelves vs shelves-samples-off": {
+      "resolution": [
+        1440,
+        900
+      ],
+      "pixelCountMaxChannelDeltaAbove2": 20560,
+      "diffBounds": [
+        546,
+        262,
+        1026,
+        579
+      ]
+    },
+    "counter vs counter-local-lights-off": {
+      "resolution": [
+        1440,
+        900
+      ],
+      "pixelCountMaxChannelDeltaAbove2": 649009,
+      "diffBounds": [
+        0,
+        20,
+        1439,
+        899
+      ]
+    }
+  },
+  "geometry": {
+    "units": "metres unless noted, venue-local before world origin",
+    "shelfSamples": [
+      {
+        "row": 0,
+        "item": "Popper",
+        "lowestVertexY": 1.00476,
+        "shelfTopY": 1.02289,
+        "buriedCentimetres": 1.81
+      },
+      {
+        "row": 0,
+        "item": "Sparkler",
+        "lowestVertexY": 1.00085,
+        "shelfTopY": 1.02099,
+        "buriedCentimetres": 2.01
+      },
+      {
+        "row": 0,
+        "item": "Confetti",
+        "lowestVertexY": 1.00049,
+        "shelfTopY": 1.03523,
+        "buriedCentimetres": 3.47
+      },
+      {
+        "row": 0,
+        "item": "Marshmallow",
+        "lowestVertexY": 1.00615,
+        "shelfTopY": 1.02605,
+        "buriedCentimetres": 1.99
+      },
+      {
+        "row": 1,
+        "item": "Popper",
+        "lowestVertexY": 1.20476,
+        "shelfTopY": 1.29081,
+        "buriedCentimetres": 8.61
+      },
+      {
+        "row": 1,
+        "item": "Sparkler",
+        "lowestVertexY": 1.20085,
+        "shelfTopY": 1.28514,
+        "buriedCentimetres": 8.43
+      },
+      {
+        "row": 1,
+        "item": "Confetti",
+        "lowestVertexY": 1.20049,
+        "shelfTopY": 1.2837,
+        "buriedCentimetres": 8.32
+      },
+      {
+        "row": 1,
+        "item": "Marshmallow",
+        "lowestVertexY": 1.20615,
+        "shelfTopY": 1.28957,
+        "buriedCentimetres": 8.34
+      }
+    ],
+    "feet": [
+      {
+        "minGapToVisibleSurfaceCm": 78.08,
+        "pointsInBottom2cm": 11
+      },
+      {
+        "minGapToVisibleSurfaceCm": 5.19,
+        "pointsInBottom2cm": 14
+      },
+      {
+        "minGapToVisibleSurfaceCm": 78.0,
+        "pointsInBottom2cm": 16
+      },
+      {
+        "minGapToVisibleSurfaceCm": 65.65,
+        "pointsInBottom2cm": 16
+      }
+    ],
+    "assets": {
+      "Mod/Grounds/MarketStall.glb": {
+        "sha256": "d6a9b01fc2ffa96b1e27e5af91b272cb775fabf9cd05834e83ceb99b33334f16",
+        "trianglesPerMesh": [
+          26208,
+          12
+        ]
+      },
+      "Mod/StageProps/ShopDisplay.glb": {
+        "sha256": "a92552cf354874f5c42c68cf57ed667b0fa91439e5b4caaaca86db76decc7316",
+        "trianglesPerMesh": [
+          4304
+        ]
+      }
+    }
+  }
+}
