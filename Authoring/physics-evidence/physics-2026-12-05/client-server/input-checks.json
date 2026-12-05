@@ -1,0 +1,96 @@
+{
+  "game": "Unity 6000.3.28f1, StarlightCabaret 2.21.3; clip virtual sampling rates, 3m/s",
+  "target": {
+    "60": {
+      "when_sent": {
+        "beforeStock": {
+          "mean_error_m": 0.05,
+          "max_error_m": 0.05,
+          "n": 98
+        },
+        "lateProbe": {
+          "mean_error_m": 0.0,
+          "max_error_m": 0.0,
+          "n": 98
+        }
+      },
+      "all_frames": {
+        "beforeStock": {
+          "mean_error_m": 0.0581,
+          "max_error_m": 0.1,
+          "n": 117
+        },
+        "lateProbe": {
+          "mean_error_m": 0.0,
+          "max_error_m": 0.0,
+          "n": 117
+        }
+      }
+    },
+    "25": {
+      "when_sent": {
+        "beforeStock": {
+          "mean_error_m": 0.12,
+          "max_error_m": 0.12,
+          "n": 98
+        },
+        "lateProbe": {
+          "mean_error_m": 0.0,
+          "max_error_m": 0.0,
+          "n": 98
+        }
+      },
+      "all_frames": {
+        "beforeStock": {
+          "mean_error_m": 0.12,
+          "max_error_m": 0.12,
+          "n": 98
+        },
+        "lateProbe": {
+          "mean_error_m": 0.0,
+          "max_error_m": 0.0,
+          "n": 98
+        }
+      }
+    }
+  },
+  "server_world": {
+    "build": "macOS-arm64 2.21.3, PhysX 4.1.2",
+    "fixture": "validated, shipped map with one existing gift within 1.6 m of first spawn",
+    "five_authoritative_ticks": {
+      "input_before_throw": {
+        "ticks": [
+          58,
+          63
+        ],
+        "delta_m": [
+          0.557,
+          0.04,
+          0
+        ]
+      },
+      "throw_before_input": {
+        "ticks": [
+          57,
+          62
+        ],
+        "delta_m": [
+          0,
+          0.039,
+          0.557
+        ]
+      },
+      "last_input_missing": {
+        "ticks": [
+          56,
+          61
+        ],
+        "delta_m": [
+          0,
+          0.04,
+          0.557
+        ]
+      }
+    }
+  }
+}

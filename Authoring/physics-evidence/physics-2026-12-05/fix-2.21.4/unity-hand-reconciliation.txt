@@ -1,0 +1,30 @@
+Unity 6000.3.28f1 / StarlightCabaret, Version=2.21.4.0, Culture=neutral, PublicKeyToken=null
+PASS NP01 after ACK (comparisons=1, corrections=1, x=0.700, vx=4.990)
+PASS NP01 before ACK and duplicate after ACK (comparisons=1, corrections=1, x=0.700, vx=4.990)
+PASS missing ACK and stale ACK after a newer match (comparisons=1, corrections=1, x=0.700, vx=4.990)
+PASS missing prop event and changed velocity only (comparisons=1, corrections=1, x=0.000, vx=-4.995)
+PASS coarse then exact and same-tick duplicates (comparisons=1, corrections=1, x=0.000, vx=-4.995)
+PASS exact then coarse and stale owner frame (comparisons=1, corrections=1, x=-0.200, vx=-5.000)
+PASS newest input arriving before its local step (comparisons=1, corrections=1, x=-0.300, vx=-5.000)
+PASS legacy reversal after two consistent intervals (comparisons=3, corrections=2, x=-0.599, vx=-4.980)
+PASS single large displacement is not a velocity (comparisons=1, corrections=1, x=0.700, vx=4.990)
+PASS legacy gaps cannot become a velocity (comparisons=1, corrections=1, x=0.700, vx=4.990)
+PASS six consecutive matches while NP01 leads by 1 tick(s), legacy (comparisons=6, corrections=3, x=-0.360, vx=-1.992)
+PASS six consecutive matches while NP01 leads by 1 tick(s), owner frame (comparisons=6, corrections=3, x=-0.439, vx=-2.988)
+PASS six consecutive matches while NP01 leads by 2 tick(s), legacy (comparisons=6, corrections=3, x=-0.360, vx=-1.992)
+PASS six consecutive matches while NP01 leads by 2 tick(s), owner frame (comparisons=6, corrections=3, x=-0.439, vx=-2.988)
+PASS late owner frame cannot resurrect a pre-sleep phase (comparisons=0, corrections=0, x=0.200, vx=4.990)
+PASS late result after another player took ownership (comparisons=0, corrections=0, x=0.200, vx=4.990)
+PASS warp and late ACK (comparisons=0, corrections=0, x=0.200, vx=4.990)
+PASS other player takes prop (comparisons=0, corrections=0, x=0.200, vx=4.990)
+PASS server puts loose prop to sleep (comparisons=0, corrections=0, x=0.200, vx=4.990)
+PASS invalid exact velocity does not poison predictor (comparisons=1, corrections=1, x=0.700, vx=4.990)
+PASS wrong owner index is ignored (comparisons=0, corrections=0, x=0.200, vx=4.990)
+PASS lost ACKs across several new poses abandon loose prediction (comparisons=0, corrections=0, x=0.200, vx=4.990)
+Recorded cocoa throw starts at 111, impact at 136, initial velocity=(7.502, -1.790, 0.000)
+pose-only ACK+NP01 tick 136 cup 83 predicted v=(6.773, 0.000, 0.000) target=(1.455, 0.166, -0.002) angular=(0.000, 0.000, 0.000) target=(0.003, 0.012, -17.224)
+pose-only ACK+NP01 velocity error at impact=5.3204 m/s, angular error=17.2240 rad/s, position error 40ms later=0.2293 m
+owner 186 tick 136 cup 83 predicted v=(1.455, 0.166, -0.002) target=(1.455, 0.166, -0.002) angular=(0.003, 0.012, -17.224) target=(0.003, 0.012, -17.224)
+owner 186 velocity error at impact=0.0000 m/s, angular error=0.0000 rad/s, position error 40ms later=0.0182 m
+PASS recorded native-world throw, same floor and inputs, no NP01 on owner path
+PASS

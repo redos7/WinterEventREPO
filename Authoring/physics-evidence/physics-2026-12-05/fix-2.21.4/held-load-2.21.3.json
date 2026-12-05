@@ -1,0 +1,23 @@
+{
+  "binary_sha256": "4c3fd5f530c3b035a8268d62c06aa98bb7feefd831fb045302914e8a5af337fb",
+  "shipped_map_sha256": "878cc02221a117739975b4e1c5782f69378c488be707405a64dba4b2dc026c64",
+  "fixture_sha256": "4cdc8a1656b359a6c73b41c81539c1ae7afe4c38be4e4d1418280d35af78b5d7",
+  "players": 60,
+  "distinct_props_held_min": 60,
+  "owner_payloads_per_snapshot_min": 0,
+  "owner_payloads_per_snapshot_max": 0,
+  "props": 132,
+  "sample_count": 390,
+  "configured_hz": 50,
+  "measured_wall_hz": 49.886,
+  "scheduled_hz": 49.871,
+  "step_p99_us": 328,
+  "step_max_us": 684,
+  "snapshot_reply_median_bytes": 55193,
+  "batch_p50_ms": 2.324,
+  "batch_p99_ms": 2.977,
+  "batch_max_ms": 13.844,
+  "ack_age_p99_samples": 2,
+  "ack_age_max_samples": 2,
+  "physics_errors": 0
+}

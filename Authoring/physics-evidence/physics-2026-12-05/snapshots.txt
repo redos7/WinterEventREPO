@@ -1,0 +1,9 @@
+Assembly: StarlightCabaret, Version=2.20.0.0, Culture=neutral, PublicKeyToken=null
+before stop: 0.84 m; last authoritative x=0.00; v=6 m/s; sample 140 ms old
+box authoritative x=0.24 m; correction offset=0.6 m
+sphere authoritative x=0.24 m; correction offset=0.6 m
+cylinder authoritative x=0.24 m; correction offset=0.6 m
+constantMotionControl authoritative x=0.24 m; correction offset=0 m
+display after 0.1051979 s: 0.4495471 m
+display after 0.3067069 s: 0.2679344 m
+PASS

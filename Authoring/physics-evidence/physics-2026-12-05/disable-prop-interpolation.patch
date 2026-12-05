@@ -1,0 +1,17 @@
+--- a/Mod/NativeProps.cs
++++ b/Mod/NativeProps.cs
+@@ -342,7 +342,13 @@
+             foreach(var item in items)
+             {
+                 if(!item.Root)continue;
+-                if(item.Placed&&!item.Root.activeSelf){Base(item,out var position,out var rotation);item.Shown=position;item.ShownRotation=rotation;item.Root.transform.SetPositionAndRotation(position,rotation);item.Root.SetActive(true);}
++                if(item.Placed&&!item.Root.activeSelf)
++                {
++                    Base(item,out var position,out var rotation);item.Shown=position;item.ShownRotation=rotation;
++                    item.Root.transform.SetPositionAndRotation(position,rotation);item.Root.SetActive(true);
++                    // PhysGrabObject.Awake enables interpolation. Present already draws the pose each frame.
++                    item.Body.interpolation=RigidbodyInterpolation.None;
++                }
+                 if(!item.Root.activeSelf)continue;
+                 item.Grab.OverrideKinematic(.5f);item.Body.isKinematic=true;
+                 if(Vector3.Distance(item.Body.position,item.Shown)>2){item.Body.position=item.Shown;item.Body.rotation=item.ShownRotation;}

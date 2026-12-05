@@ -390,7 +390,10 @@ impl Room {
             torque: Vector::ZERO,
             pulled: None,
         };
-        self.players.get_mut(&actor).unwrap().grab = Some(grab);
+        let player = self.players.get_mut(&actor).unwrap();
+        // Record even a grab and release arriving between the same two physics steps.
+        player.hand_prop = Some((grab.prop, self.tick));
+        player.grab = Some(grab);
         // (A lump taken off a snowman comes off it.)
         self.snow_grabbed(prop);
         Ok(())
@@ -420,7 +423,7 @@ impl Room {
         Ok(())
     }
     /// The use key let go after holding it: what is in the hand is thrown the way its holder looks.
-    fn prop_throw(&mut self, actor: i32, strength: f32) -> Result<()> {
+    fn prop_throw(&mut self, actor: i32, strength: f32, bound: Option<ThrowAim>) -> Result<()> {
         if !strength.is_finite() {
             return Err("invalid_strength".into());
         }
@@ -432,7 +435,14 @@ impl Room {
         let Some(input) = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH) else {
             return Err("no_aim".into());
         };
-        let way = aim(input.yaw, input.pitch);
+        let way = if let Some(sample) = bound {
+            if sample.prop != prop { return Err("throw_prop_changed".into()); }
+            if sample.tick > self.tick || self.tick - sample.tick > HOLD_SILENCE { return Err("stale_throw_aim".into()); }
+            if !sample.yaw.is_finite() || sample.yaw.abs() > 360. || !sample.pitch.is_finite() || sample.pitch.abs() > 90. {
+                return Err("invalid_throw_aim".into());
+            }
+            aim(sample.yaw, sample.pitch)
+        } else { aim(input.yaw, input.pitch) };
         let runner = self.physics.bodies[p.body].linvel();
         let p = self.players.get_mut(&actor).unwrap();
         p.grab = None;
@@ -716,6 +726,26 @@ impl Room {
                 .collect(),
         )
     }
+    /// Owner's hand at the same tick as its input ACK: index, position, rotation, linear velocity
+    /// (m/s), angular velocity (rad/s), first holder and NP01 flags. Reuse the pose and ownership
+    /// already gathered for the prop stream. Only the two velocity vectors need a second read.
+    fn hand_prop_sample(&self, player: &Player, props: &[Value]) -> Option<Value> {
+        let (index, last_held) = player.hand_prop?;
+        // The client predicts at most three seconds of loose flight. A new grab replaces this one.
+        if self.tick.saturating_sub(last_held) > crate::ticks(3.) {
+            return None;
+        }
+        let pose = props.get(index)?.as_array()?;
+        let body = &self.physics.bodies[self.props[index].body];
+        let mut sample = Vec::with_capacity(16);
+        sample.push(Value::from(index));
+        sample.extend_from_slice(&pose[..7]);
+        for velocity in [body.linvel(), body.angvel()] {
+            sample.extend(velocity.to_array().map(|v| Value::from(round(v, 1e3))));
+        }
+        sample.extend_from_slice(&pose[7..9]);
+        Some(Value::Array(sample))
+    }
     /// `[x,y,z, qx,qy,qz,qw, holder, flags]` per prop, in map order.
     /// flags: bit0 asleep, bits1.. number of holders.
     fn props_snapshot(&self) -> Vec<Value> {
@@ -889,7 +919,7 @@ mod throw_regression {
     fn throw(r: &mut Room, prop: usize, strength: f32) -> (f32, f32) {
         let body = r.props[prop].body;
         let from = r.physics.bodies[body].translation();
-        r.action(1, Action::PropThrow { strength }).unwrap();
+        r.action(1, Action::PropThrow { strength, aim: None }).unwrap();
         assert!(r.players[&1].grab.is_none(), "a throw lets go");
         let mut pace = r.physics.bodies[body].linvel();
         let speed = pace.length();
@@ -941,11 +971,60 @@ mod throw_regression {
         assert!(reach[0] < 3. && reach[0] * 2. < reach[1] && reach[1] * 1.5 < reach[2], "short and long charges: {reach:?}");
     }
     #[test]
+    fn throw_aim_matches_the_release_even_if_the_last_input_is_late_or_lost() {
+        for delivery in 0..3 {
+            let mut r = range(vec![crate_of(0.3, 0.2, 1.4)], 1);
+            let mut seq = 0;
+            take(&mut r, &mut seq, 0, WEST, 0.);
+            let release = ThrowAim { prop: 0, tick: r.tick, yaw: 0., pitch: -10. };
+            let last = Input { seq: seq+1, yaw: 0., pitch: -10., ..Default::default() };
+            if delivery == 0 { r.input(1,last.clone()).unwrap(); }
+            r.action(1, Action::PropThrow { strength: 1., aim: Some(release) }).unwrap();
+            if delivery == 1 { r.input(1,last).unwrap(); }
+            let v = r.physics.bodies[r.props[0].body].linvel();
+            assert!(v.z > 13. && v.x.abs() < 0.05, "delivery {delivery}: {v:?}");
+        }
+    }
+
+    #[test]
+    fn late_throw_of_released_prop_cannot_throw_the_next_one_grabbed() {
+        let mut second=crate_of(0.3,0.2,1.4);second.position[2]+=0.6;
+        let mut r=range(vec![crate_of(0.3,0.2,1.4),second],1);let mut seq=0;
+        take(&mut r,&mut seq,0,WEST,0.);
+        let first=ThrowAim{prop:0,tick:r.tick,yaw:0.,pitch:0.};
+        r.action(1,Action::PropRelease).unwrap();
+        let at=r.physics.bodies[r.props[1].body].translation();look(&mut r,&mut seq,at);r.step();
+        r.action(1,Action::PropGrab{prop:1,point:None}).unwrap();
+        assert_eq!(r.action(1,Action::PropThrow{strength:1.,aim:Some(first)}).unwrap_err(),"throw_prop_changed");
+        assert_eq!(r.players[&1].grab.as_ref().map(|g|g.prop),Some(1));
+    }
+
+    #[test]
+    fn invalid_bound_throw_preserves_the_current_hold() {
+        let mut r = range(vec![crate_of(0.3, 0.2, 1.4)], 1);let mut seq=0;
+        take(&mut r,&mut seq,0,WEST,0.);
+        let valid=ThrowAim {prop:0,tick:r.tick,yaw:10.,pitch:5.};
+        for (sample,err) in [
+            (ThrowAim{prop:1,..valid.clone()},"throw_prop_changed"),
+            (ThrowAim{tick:r.tick+1,..valid.clone()},"stale_throw_aim"),
+            (ThrowAim{tick:r.tick-HOLD_SILENCE-1,..valid.clone()},"stale_throw_aim"),
+            (ThrowAim{yaw:f32::NAN,..valid.clone()},"invalid_throw_aim"),
+            (ThrowAim{pitch:-91.,..valid.clone()},"invalid_throw_aim"),
+        ] {
+            assert_eq!(r.action(1,Action::PropThrow{strength:1.,aim:Some(sample)}).unwrap_err(),err);
+            assert_eq!(r.players[&1].grab.as_ref().map(|g|g.prop),Some(0));
+        }
+        // A current-looking release cannot impersonate a live input stream.
+        for _ in 0..=INPUT_FRESH {r.step();}
+        let fresh=ThrowAim{tick:r.tick,..valid};
+        assert_eq!(r.action(1,Action::PropThrow{strength:1.,aim:Some(fresh)}).unwrap_err(),"no_aim");
+    }
+    #[test]
     fn a_throw_needs_a_hold_is_bounded_and_spaced() {
         let mut r = range(vec![crate_of(0.3, 0.2, 1.4), { let mut c = crate_of(0.3, 0.2, 1.4); c.position[2] += 0.6; c }], 2);
         let mut seq = 0;
-        assert_eq!(r.action(1, Action::PropThrow { strength: 1. }).unwrap_err(), "not_holding");
-        assert_eq!(r.action(1, Action::PropThrow { strength: f32::NAN }).unwrap_err(), "invalid_strength");
+        assert_eq!(r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap_err(), "not_holding");
+        assert_eq!(r.action(1, Action::PropThrow { strength: f32::NAN, aim: None }).unwrap_err(), "invalid_strength");
         // Held, waved about as fast as the hold lets a hand wave it, and thrown running the way it goes: no
         // faster than the throw and a run's pace.
         take(&mut r, &mut seq, 0, WEST, 0.);
@@ -959,12 +1038,12 @@ mod throw_regression {
             fastest = fastest.max(r.physics.bodies[r.props[0].body].linvel().length());
         }
         // (Strength is a fraction: whatever a client says, it is taken as between none and all.)
-        r.action(1, Action::PropThrow { strength: 9. }).unwrap();
+        r.action(1, Action::PropThrow { strength: 9., aim: None }).unwrap();
         let left = r.physics.bodies[r.props[0].body].linvel();
         let runner = r.physics.bodies[r.players[&1].body].linvel();
         assert!(left.length() <= THROW_FAST + THROW_CARRY + 0.01, "waved at up to {fastest:.1} m/s and thrown at {:.1}", left.length());
         assert!(((left - clamp_length(runner, THROW_CARRY)).length() - THROW_FAST).abs() < 0.01, "the throw is 14 m/s on the runner's own {:.1}", runner.length());
-        assert_eq!(r.action(1, Action::PropThrow { strength: 1. }).unwrap_err(), "not_holding", "thrown, it is out of the hand");
+        assert_eq!(r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap_err(), "not_holding", "thrown, it is out of the hand");
         // The next within half a second is refused, and the hold kept.
         for _ in 0..3 {
             seq += 1;
@@ -975,20 +1054,22 @@ mod throw_regression {
         look(&mut r, &mut seq, second);
         r.step();
         r.action(1, Action::PropGrab { prop: 1, point: None }).unwrap();
-        assert_eq!(r.action(1, Action::PropThrow { strength: 1. }).unwrap_err(), "throw_cooldown");
+        assert_eq!(r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap_err(), "throw_cooldown");
         assert_eq!(r.players[&1].grab.as_ref().map(|g| g.prop), Some(1));
         for _ in 0..THROW_EVERY {
             seq += 1;
             r.input(1, Input { seq, yaw: WEST, ..Default::default() }).unwrap();
             r.step();
         }
-        r.action(1, Action::PropThrow { strength: -4. }).unwrap();
+        r.action(1, Action::PropThrow { strength: -4., aim: None }).unwrap();
         let toss = r.physics.bodies[r.props[1].body].linvel().length();
         assert!((toss - throw_pace(0.3, 0.)).abs() < 0.3, "a strength below none is a toss: {toss:.2} m/s");
         // Nobody else's hold is anybody's to throw.
-        assert_eq!(r.action(2, Action::PropThrow { strength: 1. }).unwrap_err(), "not_holding");
-        // On the wire it is an action with a strength, and nothing else.
+        assert_eq!(r.action(2, Action::PropThrow { strength: 1., aim: None }).unwrap_err(), "not_holding");
+        // Old clients send only strength. Neither format accepts a client-supplied velocity.
         assert!(serde_json::from_value::<Action>(json!({"action":"prop_throw","strength":0.5})).is_ok());
+        assert!(serde_json::from_value::<Action>(json!({"action":"prop_throw","strength":1,"aim":{"prop":0,"tick":55,"yaw":90,"pitch":-10}})).is_ok());
+        assert!(serde_json::from_value::<Action>(json!({"action":"prop_throw","strength":1,"aim":{"prop":0,"tick":55,"yaw":90,"pitch":-10,"speed":90}})).is_err());
         assert!(serde_json::from_value::<Action>(json!({"action":"prop_throw"})).is_err());
         assert!(serde_json::from_value::<Action>(json!({"action":"prop_throw","strength":0.5,"speed":40})).is_err());
         let mut e = crate::engine::Engine::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
