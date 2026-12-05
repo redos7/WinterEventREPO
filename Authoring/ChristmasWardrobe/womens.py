@@ -11,6 +11,9 @@ PALETTE = {
     'Mistletoe': ('77a78b', .09, .45), 'Holly berry': ('af2943', .12, .27),
     'Old gold': ('bf873c', .64, .35), 'Champagne': ('ecc77c', .58, .28),
     'Parchment': ('eee0bb', .04, .70), 'Warm wax': ('ffe9a7', .01, .44),
+    'Soft wax': ('fce0a1', .01, .37), 'Wax lip': ('ffcf82', .01, .31),
+    'Melt pool': ('efac59', .0, .19), 'Set beeswax': ('f8dea8', .01, .40),
+    'Cotton wick': ('422722', .0, .87),
     'Flame': ('ffac42', .0, .37), 'Candleheart': ('fff2ae', .0, .32),
     'Midnight': ('192d54', .04, .70), 'Lapis': ('304d79', .09, .58),
     'Linen': ('fff2d8', .01, .72), 'Cornflower': ('93c5cb', .13, .43),
@@ -41,6 +44,10 @@ def material(key):
     if key in ('Flame', 'Candleheart'):
         shader.inputs['Emission Color'].default_value = (*linear, 1)
         shader.inputs['Emission Strength'].default_value = .8 if key == 'Flame' else 1.2
+    elif key in ('Soft wax', 'Wax lip', 'Melt pool'):
+        shader.inputs['Emission Color'].default_value = (1, .31, .048, 1)
+        shader.inputs['Emission Strength'].default_value = {
+            'Soft wax': .09, 'Wax lip': .29, 'Melt pool': .52}[key]
     return mat
 
 
@@ -214,14 +221,31 @@ def crown_lucia():
         rad = .044
         m.profile([(.053,.053,-.019),(.061,.061,0),(.073,.073,.015),(.075,.075,.025),
                    (.050,.050,.030)], 'Old gold', root, 14)
-        m.profile([(rad*.96,rad*.96,.017),(rad,rad,.04),(rad*.97,rad*.97,height-.017),
-                   (rad*.88,rad*.88,height)], 'Warm wax', root, 12)
+        # A shallow bowl of liquid wax inside an uneven, warm rim. The soot-dark
+        # tip meets the animated flame at its original pivot.
+        rows = []
+        for radius, level, uneven in ((.96,.017,0), (1,.04,0), (.99,height-.058,0),
+                                     (1,height-.028,.35), (1.04,height-.014,1),
+                                     (.86,height-.013,1), (.62,height-.023,.35),
+                                     (.10,height-.025,0)):
+            ring = []
+            for k in range(18):
+                a = tau*k/18
+                scallop = .006*sin(3*a+i) + .0035*cos(5*a-i)
+                ring.append(root + elliptical(rad*radius,rad*radius,a,level+uneven*scallop))
+            rows.append(ring)
+        bands = ('Warm wax','Warm wax','Soft wax','Wax lip','Wax lip','Melt pool','Melt pool')
+        m.rings(rows, lambda side,band: bands[band], True, True)
+        m.tube([root+UP*(height-.027), root+UP*(height-.008),
+                root+UP*height+radial(i)*.002], [.0045,.004,.0025], 'Cotton wick', 7)
         for j in range(3):
-            a = (j*2.07+i*.8)
-            r = radial(a)
-            p = root + r*rad*.97 + UP*(height-.012)
-            length = (.044,.070,.030)[j]
-            m.tube([p-UP*length,p-UP*(length*.65),p], [.003,.009,.011],'Parchment',6)
+            a = j*2.07 + i*.8
+            length = (.050,.095,.032)[(j+i)%3] * (.86+.25*sin(2*i+j))
+            points = []
+            for t in (0,.10,.31,.72,1):
+                r = radial(a + .20*sin(i+j+.5)*(1-t)**2)
+                points.append(root + r*rad*.98 + UP*(height-.018-length*(1-t)))
+            m.tube(points, [.0015,.009,.006,.0075,.012], 'Set beeswax', 8)
         # Leaning silhouettes and nested teardrops keep the five flames individually readable.
         flame = Meshwork()
         lean = Vector((.017*sin(i+1),.012,0))

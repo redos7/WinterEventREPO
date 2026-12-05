@@ -76,8 +76,14 @@ def export(name):
     palette = sorted({s.material for o in meshes for s in o.material_slots}, key=lambda m: m.name)
     paint_index = {m.name: i for i, m in enumerate(palette)}
     swatches, metal_rough, lights = [], [], []
+    opacities = [1.0]
+    surface_slots = []
     for material in palette:
         shader = material.node_tree.nodes.get('Principled BSDF').inputs
+        opacity = round(shader['Alpha'].default_value, 4)
+        if opacity not in opacities:
+            opacities.append(opacity)
+        surface_slots.append(opacities.index(opacity))
         swatches.append(tuple(srgb(c) for c in shader['Base Color'].default_value[:3]))
         metal_rough.append((255, round(255 * shader['Roughness'].default_value),
                            round(255 * shader['Metallic'].default_value)))
@@ -131,7 +137,7 @@ def export(name):
                 extras['axis'] = gltf(axis.normalized())
             if 'candleIndex' in first:
                 extras['candleIndex'] = first['candleIndex']
-        positions, normals, uvs, indices, seen = [], [], [], [], {}
+        positions, normals, uvs, indices, seen = [], [], [], {}, {}
         for obj in objects:
             evaluated = obj.evaluated_get(deps)
             mesh = evaluated.to_mesh()
@@ -146,6 +152,7 @@ def export(name):
                 if tri.area <= 1e-12:
                     continue
                 paint = local_materials[tri.material_index]
+                faces = indices.setdefault(surface_slots[paint], [])
                 for loop_id in tri.loops:
                     p = coords[mesh.loops[loop_id].vertex_index]
                     n = gltf((xn @ mesh.corner_normals[loop_id].vector).normalized())
@@ -155,14 +162,15 @@ def export(name):
                         positions.append(p)
                         normals.append(n)
                         uvs.append(((paint + .5) / len(palette), .5))
-                    indices.append((seen[key],))
+                    faces.append((seen[key],))
             evaluated.to_mesh_clear()
-        assert positions and max(i[0] for i in indices) < 65536
+        assert 0 < len(positions) <= 65536
         attrs = {'POSITION': accessor(positions, 'fff', 'VEC3', 5126, 34962, True),
                  'NORMAL': accessor(normals, 'fff', 'VEC3', 5126, 34962),
                  'TEXCOORD_0': accessor(uvs, 'ff', 'VEC2', 5126, 34962)}
-        primitive = dict(attributes=attrs, indices=accessor(indices, 'H', 'SCALAR', 5123, 34963), material=0)
-        parts.append(dict(name=f'{name} • {node_name}', primitives=[primitive]))
+        primitives = [dict(attributes=attrs, indices=accessor(faces, 'H', 'SCALAR', 5123, 34963),
+                           material=slot) for slot, faces in sorted(indices.items())]
+        parts.append(dict(name=f'{name} • {node_name}', primitives=primitives))
         ax, ay, az = ANCHORS[socket]
         nodes.append(dict(name=node_name, mesh=len(parts) - 1,
                           translation=gltf((ax + pivot.x, ay + pivot.y, az - FLOOR + pivot.z)), extras=extras))
@@ -177,11 +185,15 @@ def export(name):
     if any(any(p) for p in lights):
         mat.update(emissiveFactor=[1, 1, 1], emissiveTexture={'index': len(channels)})
         channels.append(('Candle glow', lights))
+    materials = [mat]
+    for opacity in opacities[1:]:
+        materials.append(dict(mat, name=name+' • sheer finish', alphaMode='BLEND',
+                              pbrMetallicRoughness=dict(pbr, baseColorFactor=[1,1,1,opacity])))
     images = [dict(name=label, bufferView=store(png(px)), mimeType='image/png') for label, px in channels]
     doc = dict(asset={'version': '2.0', 'generator': 'Starlight Cabaret / Christmas Wardrobe'},
                scene=0, scenes=[dict(name=name, nodes=list(range(len(nodes))))], meshes=parts, nodes=nodes,
                accessors=accessors, buffers=[{'byteLength': len(blob)}], bufferViews=views,
-               materials=[mat], images=images, textures=[dict(source=i, sampler=0) for i in range(len(images))],
+               materials=materials, images=images, textures=[dict(source=i, sampler=0) for i in range(len(images))],
                samplers=[dict(magFilter=9728, minFilter=9728, wrapS=33071, wrapT=33071)])
     metadata = json.dumps(doc, separators=(',', ':')).encode()
     metadata += b' ' * (-len(metadata) % 4)

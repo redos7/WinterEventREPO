@@ -366,7 +366,7 @@ mod replay_regression {
                     let prop = r.props.iter().position(|p| r.physics.bodies[p.body].is_dynamic()).unwrap();
                     acted(r, 2, Action::PropGrab { prop, point: None });
                 }
-                560 => acted(r, 2, Action::PropThrow { strength: 1. }),
+                560 => acted(r, 2, Action::PropThrow { strength: 1., aim: None }),
                 t if t > 900 && t % 50 == 0 => acted(r, 3, Action::Disembark),
                 _ => {}
             }

@@ -1,0 +1,10 @@
+native menu manager OK
+second open shares one page OK
+menu renders first portrait OK
+reopens before prior page is destroyed OK
+previous render texture released before new portrait OK
+previous camera disabled before new portrait OK
+prior native objects destroyed OK
+new portrait renders on reopened page OK
+last native camera and render texture destroyed after close OK
+no orphaned render textures OK

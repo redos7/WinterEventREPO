@@ -153,6 +153,8 @@ namespace StarlightCabaret
         }
 
         internal static int GuestPreset(int preset)=>NativeCabaretClient.Active||(GameplayManager.instance&&CosmeticsVisible(GameplayManager.instance))?preset:0;
+        // Inspection in the menu never equips or publishes a costume, including staff uniforms.
+        internal GameObject[] AttachPreview(int preset, Transform rig) => models.Attach(preset, rig);
         internal GameObject[] AttachGuest(int preset, Transform rig)
         {
             if(preset<1||preset>Options.Count||(!NativeCabaretClient.Active&&(!GameplayManager.instance||!CosmeticsVisible(GameplayManager.instance))))return Array.Empty<GameObject>();

@@ -67,7 +67,7 @@ namespace StarlightCabaret
         }
         internal static void Mark(Collider floor,Transform venue,Materials.Type kind,bool road=false,bool hall=false)
         {
-            var marker=floor.gameObject.AddComponent<CabaretGround>();
+            var marker=floor.GetComponent<CabaretGround>() ?? floor.gameObject.AddComponent<CabaretGround>();
             marker.venue=venue;marker.kind=kind;marker.road=road;marker.mainHall=hall;
             var surface=floor.gameObject.GetComponent<MaterialSurface>() ?? floor.gameObject.AddComponent<MaterialSurface>();
             surface.Type=kind;
@@ -75,11 +75,12 @@ namespace StarlightCabaret
         internal static void Install(VenueModel hall)
         {
             var root=hall.Root.transform;Ice=hall.Icy;  // (the sound of ice is the pond's whatever the server: it is ice to look at)
+            BoxCollider court=null,ice=null;
             foreach(var c in root.GetComponentsInChildren<Collider>(true))
             {
                 var n=c.gameObject.name;
                 if(n=="Floor collision")Mark(c,root,Materials.Type.Wood,hall:true);
-                else if(n=="Courtyard floor collision" || n=="Inner snowfield collision" || n=="Outer snowfield collision")Mark(c,root,Materials.Type.Snow);
+                else if(n=="Courtyard floor collision" || n=="Inner snowfield collision" || n=="Outer snowfield collision"){Mark(c,root,Materials.Type.Snow);if(n=="Courtyard floor collision")court=c as BoxCollider;}
                 else if(n=="Frostline road deck")Mark(c,root,Materials.Type.Gravel,road:true);
                 else if(n=="Wing floor collision")
                 {
@@ -87,11 +88,12 @@ namespace StarlightCabaret
                     var type=p.x>13 && p.z< -16 ? Materials.Type.Gravel :
                         p.x>=5 && p.x<=13 && p.z< -27 ? Materials.Type.Ice :
                         p.z< -27 || p.x>13 ? Materials.Type.Tile : Materials.Type.Wood;
-                    Mark(c,root,type);
+                    Mark(c,root,type);if(type==Materials.Type.Ice)ice=c as BoxCollider;
                 }
                 else if(n.StartsWith("Walk ramp ") || n=="06 | Cabaret stage" || n=="Archive upper landing collision")
                     Mark(c,root,Materials.Type.Wood);
             }
+            CourtyardTracks.Install(root,court,ice);
         }
     }
 }

@@ -1,0 +1,70 @@
+{
+  "version": "2.21.4",
+  "client_zip_sha256": "6c475e128618dd8b57fe835502ef9a0b6b48c75e9c40ea187b7b06d132e9c7f3",
+  "client_dll_sha256": "0bfd11a3c43c177d77d8038a49e4174933d5e63b0d64be2fa672162837edb0b4",
+  "world_zip_sha256": "4096983c2e07b7dcab1231dcad2e8d19fca3cafc0a393b6aba099e703fe59822",
+  "world_binary_sha256": "fd7162daafcf9d364ee5393ad2657ff08128b897722fae4715fce40b7cebbe18",
+  "map": "131 native prop instances on the shipped estate",
+  "server_tests": {
+    "passed": 286,
+    "failed": 0,
+    "ignored": 4,
+    "binary_sha256": "fd7162daafcf9d364ee5393ad2657ff08128b897722fae4715fce40b7cebbe18",
+    "commands": [
+      "cargo test --release --locked --offline",
+      "cargo build --release --locked --offline"
+    ],
+    "existing_warnings": [
+      "rust-objcopy could not strip the cached physx-sys build script",
+      "unused helper and unused test variables"
+    ]
+  },
+  "observer_test": {
+    "scenario": "140 ms stale sample, 6 m/s, server stop, box/sphere/cylinder, isolated Unity game",
+    "baseline_file": "observer-2.21.3.txt",
+    "fixed_file": "observer-2.21.4.txt",
+    "baseline_correction_m": 0.6,
+    "fixed_correction_m": 0.17143,
+    "healthy_40ms_offset_m": 0.0,
+    "2.21.3_settle": {
+      "elapsed_ms": 103.4,
+      "remaining_cm": 21.33
+    },
+    "2.21.4_settle": {
+      "elapsed_ms": 105.1,
+      "remaining_cm": 0.85
+    }
+  },
+  "collision_replay": {
+    "scenario": "Same recorded server throw on the same client, comparing pose-only vs owner-provided velocities. 40 ms after first impact, no further network samples.",
+    "file": "unity-hand-reconciliation.txt",
+    "pose_only_error_m": 0.2293,
+    "owner_state_error_m": 0.0182
+  },
+  "throw_order": {
+    "scenario": "90-degree turn, latest input before, after, or lost. All aimed along +X.",
+    "file": "throw-order.txt"
+  },
+  "limitations": "Isolated macOS arm64 world, local Unix IPC and real offline Unity game. Client frames were driven by test inputs. No production deployment or live Photon/WAN session.",
+  "input_test": {
+    "game_frames": 220,
+    "fresh_target_every_frame": true,
+    "transport_file": "grab-transport.txt",
+    "headless_game_exit_code": 0,
+    "other_run": "The graphics-enabled CrossOver launcher returned 1 after recording PASS. The headless repeat completed with 0."
+  },
+  "reconciliation_tests": {
+    "synthetic": 22,
+    "recorded_throw": 1,
+    "result": "PASS",
+    "file": "unity-hand-reconciliation.txt"
+  },
+  "stock_load": "world-load.json",
+  "simultaneous_holds": "held-load-2.21.4.json",
+  "held_load_comparison": {
+    "old_file": "held-load-2.21.3.json",
+    "new_file": "held-load-2.21.4.json",
+    "median_full_local_snapshot_size_delta_bytes": 5337,
+    "note": "Unix IPC full snapshot size across all players. This is not a Photon wire bandwidth estimate."
+  }
+}

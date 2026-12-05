@@ -222,6 +222,27 @@ def build_kaspar():
                     corners = [k - 3 + a, k - 3 + b, k + b, k + a]
                     faces.append(corners if side == 1 else corners[::-1])
         plume.append(w.mesh('cochineal feather vane', verts, faces, cloth, True))
+    # Narrow, overlapping barbs grow towards the tip. Each has two differently
+    # sloped faces so highlights travel down the edge as the wearer turns.
+    silk = finish('Kaspar / translucent carmine barbs', 'dc604e', .05, .29)
+    silk.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = .63
+    for side in (-1, 1):
+        verts, faces = [], []
+        for i in range(19):
+            t = .065 + i*.044 + (side+1)*.005
+            rise = .092 + .015 * math.sin(i*2.2)
+            def vane_point(h, span, depth):
+                return feather(h) + Vector((side*vane_width(h)*span, depth,
+                                            -.032*math.sin(PI*h)*span))
+            base = len(verts)
+            verts.extend((vane_point(t, .89, .007),
+                          vane_point(t+.035, .92, .009),
+                          vane_point(t+rise, 1.18+.065*math.sin(i), .014),
+                          vane_point(t+.041, 1.06, .006),
+                          vane_point(t+.041, 1.06, .014)))
+            for face in ((0,3,1),(1,3,2),(2,3,0),(0,1,4),(1,2,4),(2,0,4)):
+                faces.append(tuple(base+k for k in (face if side == 1 else face[::-1])))
+        plume.append(w.mesh('silk feather fringe', verts, faces, silk, True))
     for t in (.31, .45, .59, .73):
         start = feather(t)
         end = feather(t + .075)

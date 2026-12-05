@@ -1,0 +1,73 @@
+{
+  "scope": "Separate offline R.E.P.O. players with the shipping DLL. The wardrobe test harness suppresses the title-screen quit when Steam is unavailable.",
+  "results": {
+    "physics": {
+      "dll_sha256": "b4cf669c0b33af1d11335e13e4e179dad596fa109fa4f062f56572270d08a295",
+      "qa_sha256": "3341723658927de11b3886308510acacfc945ff4f5abb7103fead3e8bcab5e25",
+      "process_result": "Result 0",
+      "mod_loaded": true,
+      "passed": 23,
+      "complete": true,
+      "official_hand_trace_sha256": "17abe10478385f44466fc4860f34f690960a0a9eb0b68837642631c52373f491",
+      "ok": true,
+      "impact_diagnostics": [
+        "pose-only ACK+NP01 velocity error at impact=5.3204 m/s, angular error=17.2240 rad/s, position error 40ms later=0.2293 m",
+        "owner 186 velocity error at impact=0.0000 m/s, angular error=0.0000 rad/s, position error 40ms later=0.0182 m"
+      ]
+    },
+    "gallery": {
+      "dll_sha256": "b4cf669c0b33af1d11335e13e4e179dad596fa109fa4f062f56572270d08a295",
+      "qa_sha256": "a4c20707d4376575b0b954e599f42ddce0508434618ca279caba1abccf6803e2",
+      "process_result": "Result 0",
+      "mod_loaded": true,
+      "local_guest": "GALLERY local 28, remote 18, motion=30",
+      "movement_checks": 30,
+      "motion_images": 105,
+      "frequency_checks": 7,
+      "beat_checks": 12,
+      "light_maps": 6,
+      "rendered_images": 28,
+      "pass_gallery": true,
+      "pass_picker": true,
+      "ok": true
+    },
+    "picker": {
+      "dll_sha256": "b4cf669c0b33af1d11335e13e4e179dad596fa109fa4f062f56572270d08a295",
+      "qa_sha256": "f5979870bb62d262be28063f883e81799f6a3093a60727fd9f1214040167bfab",
+      "process_result": "Result 0",
+      "mod_loaded": true,
+      "tabs": [
+        "PICKER tab 0 Skin 1,Skin 2,Skin 3,Skin 4,Skin 5,Skin 6,Skin 7,Skin 8,Skin 9,Skin 10",
+        "PICKER tab 1 Skin 11,Skin 12,Skin 13,Skin 20,Skin 21,Skin 26",
+        "PICKER tab 2 Skin 14,Skin 15,Skin 16,Skin 22,Skin 23,Skin 27",
+        "PICKER tab 3 Skin 17,Skin 18,Skin 19,Skin 24,Skin 25,Skin 28"
+      ],
+      "pass_picker": true,
+      "ok": true
+    },
+    "fitting": {
+      "dll_sha256": "b4cf669c0b33af1d11335e13e4e179dad596fa109fa4f062f56572270d08a295",
+      "passed": [
+        "PASS double-open while page is open leaves exactly one picker",
+        "PASS embedded historic mesh Kaspar",
+        "PASS embedded historic mesh Lucia",
+        "PASS tab guest 10 usable previews + hidden cards + focus",
+        "PASS tab dj 6 usable previews + hidden cards + focus",
+        "PASS tab operator 6 usable previews + hidden cards + focus",
+        "PASS tab host 6 usable previews + hidden cards + focus",
+        "PASS guest equip and retained selection",
+        "PASS staff role gate dj allows own and rejects other",
+        "PASS staff role gate operator allows own and rejects other",
+        "PASS staff role gate host allows own and rejects other",
+        "PASS two yaw directions and paused step / moving plume / returns to origin",
+        "PASS native back closes preview camera and texture",
+        "PASS rapid reopen preserves selected costume and second close releases camera and texture",
+        "PASS ALL",
+        "COMPLETE"
+      ],
+      "runtime_result": "Result 0",
+      "failed": false,
+      "ok": true
+    }
+  }
+}

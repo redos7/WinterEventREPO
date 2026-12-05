@@ -440,3 +440,68 @@ fn wire_actions_decode_and_authoring_is_validated() {
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":-1}}))["error"], "invalid_request");
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"prop_grab","prop":0,"force":9}}))["error"], "invalid_request");
 }
+
+#[test]
+fn owner_hand_sample_matches_the_acked_step_and_stream_pose() {
+    let mut r = room(vec![crate_ahead(0.5, 1.4)], 2);
+    assert!(player(&r, 0).get("hand_prop").is_none());
+    tick(&mut r, 1, &[(1, 0., 0.), (2, 0., 0.)]);
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
+
+    let mut moved = false;
+    for seq in 2..=15 {
+        r.input(1, Input { seq, ..Default::default() }).unwrap();
+        let before = r.snapshot();
+        assert_eq!(before["players"][0]["ack"], seq - 1);
+        r.step();
+        let after = r.snapshot();
+        let own = &after["players"][0];
+        let motion = own["hand_prop"].as_array().unwrap();
+        let pose = after["props"][0].as_array().unwrap();
+        assert_eq!(after["tick"].as_u64().unwrap(), before["tick"].as_u64().unwrap() + 1);
+        assert_eq!(own["ack"], seq);
+        assert_eq!(motion.len(), 16);
+        assert_eq!(motion[0], 0);
+        assert_eq!(&motion[1..8], &pose[..7]);
+        assert_eq!(&motion[14..16], &pose[7..9]);
+        assert_eq!(motion[14], 1);
+        assert_eq!(motion[15].as_u64().unwrap() >> 1, 1);
+        assert!(motion[8..14].iter().all(|v| v.as_f64().is_some_and(f64::is_finite)));
+        moved |= motion[9].as_f64().unwrap().abs() > 0.2;
+        assert!(after["players"][1].get("hand_prop").is_none());
+    }
+    assert!(moved, "the lifting body has a vertical velocity on the owner frame");
+    r.action(2, Action::PropGrab { prop: 0, point: None }).unwrap();
+    let two = r.snapshot();
+    assert_eq!(two["players"][0]["hand_prop"], two["players"][1]["hand_prop"]);
+    assert_eq!(two["players"][1]["hand_prop"][15].as_u64().unwrap() >> 1, 2);
+}
+
+#[test]
+fn owner_hand_sample_covers_short_grabs_and_expires_after_release() {
+    let mut r = room(vec![crate_ahead(0.5, 1.4)], 1);
+    tick(&mut r, 1, &[(1, 0., 0.)]);
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
+    r.action(1, Action::PropRelease).unwrap(); // Both commands arrived between steps.
+    assert_eq!(player(&r, 0)["hand_prop"][14], 0);
+    for _ in 0..red_native_world::ticks(3.) { r.step(); }
+    let last = r.snapshot();
+    assert_eq!(last["players"][0]["hand_prop"][15], last["props"][0][8]);
+    r.step();
+    assert!(player(&r, 0).get("hand_prop").is_none());
+}
+
+#[test]
+fn new_hold_replaces_the_released_prop_on_the_owner_frame() {
+    let mut first = crate_ahead(0.5, 1.4);
+    first.position[0] = -0.6;
+    let mut second = crate_ahead(0.5, 1.4);
+    second.position[0] = 0.6;
+    let mut r = room(vec![first, second], 1);
+    tick(&mut r, 1, &[(1, 0., 0.)]);
+    r.action(1, Action::PropGrab { prop: 0, point: None }).unwrap();
+    r.action(1, Action::PropRelease).unwrap();
+    assert_eq!(player(&r, 0)["hand_prop"][0], 0);
+    r.action(1, Action::PropGrab { prop: 1, point: None }).unwrap();
+    assert_eq!(player(&r, 0)["hand_prop"][0], 1);
+}

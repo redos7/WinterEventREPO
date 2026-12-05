@@ -14,7 +14,8 @@ namespace StarlightCabaret {
   internal static void ObservePose(int actor,float pitch,float fov,ulong tick){if(actor==poseActor&&tick<=poseTick&&Time.unscaledTime-poseAt<1)return;poseActor=actor;posePitch=pitch;poseFov=fov;poseTick=tick;poseAt=Time.unscaledTime;}
   internal static bool Pose(int actor,out float pitch,out float fov){pitch=posePitch;fov=poseFov;return actor>0&&actor==poseActor&&Time.unscaledTime-poseAt<.5f;}
   TextMeshProUGUI helpLabel;
-  StageCurtains curtains;StageProps props;
+  StageCurtains curtains;StageProps props;StageEntranceLight entrance;
+  bool atMicrophone;float nextPerformerCheck;
   VenueModel hall;Camera broadcastCamera;RenderTexture picture;GameObject screen;Material screenMaterial;float nextFrame;
   internal static bool Supported=>NativeCabaretClient.World?["stage_roles"]!=null;
   internal static JObject Player(int actor)=>NativeCabaretClient.World?["players"]?.FirstOrDefault(p=>(int)p["actor"]==actor) as JObject;
@@ -38,7 +39,7 @@ namespace StarlightCabaret {
    if(role!="host")return false;if((int?)stage?["microphone"]==actor)return true;
    if((int?)stage?["microphone"]>0)return false;return Vector3.Distance(pos,CabaretPlugin.Origin+new Vector3(0,1.98f,4.95f))<1.4f;
   }
-  internal void Bind(VenueModel venue){hall=venue;curtains=new StageCurtains(transform);props=new StageProps(transform);
+  internal void Bind(VenueModel venue){if(hall!=null)return;hall=venue;entrance=new StageEntranceLight(transform,hall.Mic);curtains=new StageCurtains(transform);props=new StageProps(transform);
    screen=GameObject.CreatePrimitive(PrimitiveType.Quad);screen.name="Cabaret projection screen";Destroy(screen.GetComponent<Collider>());screen.transform.SetParent(transform,false);screen.transform.localPosition=new Vector3(0,2.48f,7.18f);screen.transform.localScale=new Vector3(6.6f,3.71f,1);
    picture=new RenderTexture(1280,720,16,RenderTextureFormat.ARGB32){name="Operator broadcast",antiAliasing=1};picture.Create();
    screenMaterial=new Material(Shader.Find("Unlit/Texture")??Shader.Find("Sprites/Default"));screenMaterial.mainTexture=picture;screen.GetComponent<Renderer>().sharedMaterial=screenMaterial;screen.SetActive(false);
@@ -49,7 +50,10 @@ namespace StarlightCabaret {
    // The host's video (ScreenVideo, 2.19) has the screen while it is on: its picture, or its loading card in front.
    bool video=ScreenVideo.OnScreen&&!showing;
    bool scoring=Scores(showing||video);
-   curtains.Tick(showing||scoring||video);screen.SetActive(showing||video&&ScreenVideo.Picture);
+   if(Time.unscaledTime>=nextPerformerCheck){atMicrophone=hall.StageLight.enabled&&PerformerAtMicrophone();nextPerformerCheck=Time.unscaledTime+.12f;}
+   bool open=showing||scoring||video||atMicrophone;
+   curtains.Tick(open);entrance.Tick(open,curtains.Aperture,Time.unscaledDeltaTime);
+   screen.SetActive(showing||video&&ScreenVideo.Picture);
    var wanted=video&&ScreenVideo.Picture?ScreenVideo.Picture:picture;if(screenMaterial.mainTexture!=wanted)screenMaterial.mainTexture=wanted;
    if(!showing||!Camera.main||Time.unscaledTime<nextFrame)return;nextFrame=Time.unscaledTime+1f/20;
    broadcastCamera.CopyFrom(Camera.main);broadcastCamera.enabled=false;broadcastCamera.targetTexture=picture;broadcastCamera.aspect=16f/9;bool live=Pose(actor,out float livePitch,out float liveFov);broadcastCamera.fieldOfView=live?liveFov:(float?)p["fov"]>0?(float)p["fov"]:75;broadcastCamera.cullingMask&=~(1<<5);broadcastCamera.depth=-20;
@@ -60,6 +64,31 @@ namespace StarlightCabaret {
    // A quest room has no sky: the moon is put out for the picture taken there.
    bool roofed=actor!=CabaretNetwork.Actor&&p["wing"]!=null&&p["wing"].Type==JTokenType.Integer;
    var renderer=screen.GetComponent<Renderer>();renderer.enabled=false;if(roofed)MoonLight.Indoors(true);try{broadcastCamera.Render();}finally{renderer.enabled=true;if(roofed)MoonLight.Indoors(false);}
+  }
+  bool PerformerAtMicrophone()
+  {
+   Vector3 mic=transform.TransformPoint(hall.Mic);
+   float reach=atMicrophone?1.6f:1.15f;
+   bool AtMark(Vector3 position){
+    Vector3 d=position-mic;
+    return d.y > -1.6f && d.y < 1.1f && d.x*d.x+d.z*d.z < reach*reach;
+   }
+   if(NativeCabaretClient.Viewing && NativeCabaretClient.World?["players"] is JArray players){
+    int holder=(int?)NativeCabaretClient.World["stage_roles"]?["microphone"]??0;
+    foreach(var player in players){
+     if(holder>0 && (int?)player["actor"]!=holder)continue;
+     if((bool?)player["role"]?["hidden"]==true || (bool?)player["role"]?["flying"]==true ||
+        (bool?)player["tumbling"]==true || (bool?)player["riding"]==true || player["seat"]?.Type==JTokenType.Integer)continue;
+     if(AtMark(V(player["position"])))return true;
+    }
+    return false;
+   }
+   var local=PlayerAvatar.instance;
+   if(local && local.isActiveAndEnabled && AtMark(local.transform.position))return true;
+   if(GameDirector.instance)foreach(var avatar in SemiFunc.PlayerGetAll()){
+    if(avatar && avatar!=local && avatar.isActiveAndEnabled && AtMark(avatar.transform.position))return true;
+   }
+   return false;
   }
   void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";string help=role=="operator"?"Оператор · F: невидимость · Q: полёт · R: трансляция на экран · Пробел/Ctrl: выше/ниже · Esc → Оператор":role=="dj"?(Amplified(CabaretNetwork.Actor)?"Диджей за пультом · [E] пульт · [Пробел] пуск/пауза · [N] следующий · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей · [E] у пульта: пульт · [F] за пульт"):role=="host"?"Ведущий · F: взять / вернуть микрофон · Esc → Квест":"";
    if(!helpLabel&&(help.Length>0||role=="dj")){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);}
@@ -104,6 +133,6 @@ namespace StarlightCabaret {
    BoardText=title+" | "+note+" | "+left.Replace("\n"," / ")+" | "+right.Replace("\n"," / ");
    return true;
   }
-  void OnDestroy(){props?.Dispose();curtains?.Dispose();if(picture){picture.Release();Destroy(picture);}if(screenMaterial)Destroy(screenMaterial);own=null;ownActor=0;poseActor=0;poseAt=-10;}
+  void OnDestroy(){props?.Dispose();entrance?.Dispose();curtains?.Dispose();if(picture){picture.Release();Destroy(picture);}if(screenMaterial)Destroy(screenMaterial);own=null;ownActor=0;poseActor=0;poseAt=-10;}
  }
 }
