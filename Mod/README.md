@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## What's new in 2.21.1
+
+A marshmallow on a skewer costs **1 coin** at the festive stall. Purchases go into the six-item festive bag. Press **6** for the party popper, **7** for the sparkler or **9** for the marshmallow. The same key returns the item to the bag. Press the interaction key (default **E**) to fire a held popper or light a held sparkler. Snow confetti still fires directly with **8**.
+
+With a raw marshmallow in hand, press **E** near a cooking fire and stay there for three seconds. Stepping away or putting the skewer away interrupts cooking and keeps the marshmallow raw. A toasted marshmallow can be eaten with **E** or put away for later. If both raw and toasted ones are in the bag, **9** selects a raw one and **Shift+9** selects a toasted one. A fire with empty hands no longer supplies a free marshmallow.
+
+The client and the native world both need this update for the new inventory and cooking. On an older world, the client keeps the original three festive items and their controls.
+
 ## What's new in 2.21
 
 - All nine staff costumes have new silhouettes, shoes, back details and matching portraits.
@@ -19,7 +27,7 @@ Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty gues
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.21.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.21.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -89,7 +97,7 @@ Players can perform different steps. Photon room properties synchronize the rail
 
 ## Around the estate
 
-- Hold **E** near the garden fire to toast a marshmallow. Release it when the prompt says golden.
+- Take a purchased marshmallow out with **9** before using a fire.
 - Press **E** at the stage microphone to toggle its spotlight. Speech uses the game’s usual voice chat.
 - Press **E** near a parcel under the indoor Christmas tree. Carry it to a cabaret table and press **E** to deliver it. Away from a table or activity, **E** returns the parcel to the tree.
 - The cabaret's twelve tables have thirty modeled seats in three staggered rows. The furniture has static collision. Snowfall is local visual weather.

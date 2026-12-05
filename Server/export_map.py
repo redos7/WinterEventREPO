@@ -32,7 +32,10 @@ def dress(m):
  m['colliders'].append(plain);added.append(plain)
  # Trees one can walk up to stand in the way, like the five in the courtyard that always did.
  glb=(pathlib.Path(__file__).resolve().parents[1]/'Map/StarlightCabaret.glb').read_bytes()
- size=struct.unpack_from('<I',glb,12)[0];nodes=json.loads(glb[20:20+size])['nodes'];b=m['bounds']
+ size=struct.unpack_from('<I',glb,12)[0];doc=json.loads(glb[20:20+size]);nodes=doc['nodes'];b=m['bounds']
+ # The garden brazier has an authored interaction point; the fireplace's lamp marks the indoor flame.
+ hearth=next(n['translation'] for n in nodes if n.get('name')=='Hearth fire')
+ m['fires']=[doc['scenes'][0]['extras']['firepit'],[hearth[0],hearth[1],-hearth[2]]]
  # Trees of the model the line's embankment would bury stand elsewhere (Authoring/bank_trees.py; Mod/Grounds.cs
  # stands the very same nodes there), and so do their trunks.
  moved={t['node']:t['at'] for t in json.loads((pathlib.Path(__file__).resolve().parents[1]/'Mod/Grounds/layout.json').read_text()).get('moved_trees',[])}
@@ -76,6 +79,7 @@ def dress(m):
    snowmen.append(dict(at=[item['at'][0],floor,item['at'][1]],face=float(item['face']),radii=[.42,.31,.21] if item['model']=='SnowmanTall' else [.32,.23,.16]))
    # (The client keeps the block a server from before 2.17 has there, for when it is on such a server.)
    added.append(dict(name='Grounds '+item['model'],center=[item['at'][0],round(floor+tall*k/2,3),item['at'][1]],size=[round(w*k*part[0],3),round(tall*k,3),round(d*k*part[1],3)],yaw=yaw,unless='snow'));continue
+  if item['model']=='Campfire':m['fires'].append([item['at'][0],round(floor+.55,3),item['at'][1]])
   if item['model']=='MarketStall':
    # The stall is a hut with a counter before it and an awning over the counter, not one block: one walks up
    # to the counter, and what is bought stands on it. (Measured on the model: the counter's top is 0.75 m up
