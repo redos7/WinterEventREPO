@@ -107,9 +107,8 @@ The env file supplies `PLEX_TOKEN` and optional `PLEX_BASE_URL` (default localho
 Inspect the service and config before restarting; production deployment remains a separate release step.
 
 The fetcher refreshes movie titles every minute. Only opaque movie IDs and titles enter status.json and the room;
-Plex token, upstream URLs and NAS file paths remain server-only. The operator's **Фильмы** tab lists titles,
-filters by a copied title fragment, pages through four films, and queues selected movies. The operator controls
-Plex playback; the host controls YouTube. Neither can replace or pause the other's active source.
+Plex token, upstream URLs and NAS file paths remain server-only. The host's **Фильмы** tab lists titles,
+filters by a copied title fragment, pages through four films, and queues selected movies. The host controls both Plex and YouTube; the operator controls only the camera.
 The operator must stop their camera broadcast before playing a movie.
 
 Films use the same VP8/WebM picture + stereo Opus audio pipeline as YouTube. Selected Plex audio stream is used;
