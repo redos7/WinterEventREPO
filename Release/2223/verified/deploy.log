@@ -1,0 +1,40 @@
+rooms {'Новогодний движ': True} humans+connections 0
+installed {'bin/red-native-world': 'ac48771123c9021bd4dd8fb0704485e94c3404fee6ae7d77713dca54600e1d3c', 'bin/red-luxon-native': 'a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf'}
+candidate {'bin/red-native-world': '3a38c6dab97b35e84bcb2f30b34bf39cfe7f6f1d14fd37609c5200a6d2543e37', 'bin/red-luxon-native': 'a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf'}
+backup /Users/server/repomods-luxon/backups/screen-controls-2223-20261205T212054
+{
+ "backup": "/Users/server/repomods-luxon/backups/screen-controls-2223-20261205T212054",
+ "installed": {
+  "bin/red-native-world": "3a38c6dab97b35e84bcb2f30b34bf39cfe7f6f1d14fd37609c5200a6d2543e37",
+  "bin/red-luxon-native": "a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf"
+ },
+ "expected": {
+  "bin/red-native-world": "3a38c6dab97b35e84bcb2f30b34bf39cfe7f6f1d14fd37609c5200a6d2543e37",
+  "bin/red-luxon-native": "a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf"
+ },
+ "previous": {
+  "bin/red-native-world": "ac48771123c9021bd4dd8fb0704485e94c3404fee6ae7d77713dca54600e1d3c",
+  "bin/red-luxon-native": "a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf"
+ },
+ "rooms": {
+  "\u041d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0434\u0432\u0438\u0436": {
+   "open": true,
+   "visible": true,
+   "worker_connected": true,
+   "players": 0
+  }
+ },
+ "progress_unchanged": true,
+ "map_sha256": "2e0ff1548ec50fe5c9f37847436ee185481b8458abecb6069d05b29e9154f487",
+ "connections": 0,
+ "limits": {
+  "MaxGamePeers": 61,
+  "MaxConnections": 260,
+  "settings": [
+   [
+    250,
+    61
+   ]
+  ]
+ }
+}

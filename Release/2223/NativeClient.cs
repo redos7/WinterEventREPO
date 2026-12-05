@@ -14,6 +14,7 @@ class NativeClient:IConnectionCallbacks,IMatchmakingCallbacks,IOnEventCallback,I
  public void OnEvent(EventData e){
  if((e.Code==190||e.Code==189)&&e.CustomData is byte[] data){var node=System.Text.Json.Nodes.JsonNode.Parse(data);
  if(e.Code==190)World=node;else if(node?["set"] is System.Text.Json.Nodes.JsonObject set)foreach(var kv in set)World[kv.Key]=kv.Value?.DeepClone();
+ if(e.Code==189&&node?["players"] is System.Text.Json.Nodes.JsonArray changes){foreach(var delta in changes){var player=World["players"].AsArray().FirstOrDefault(p=>(int)p["actor"]==(int)delta["actor"]);if(player!=null)foreach(var kv in delta.AsObject())player[kv.Key]=kv.Value?.DeepClone();}}
  Snapshot=JsonDocument.Parse(World.ToJsonString()).RootElement.Clone();}
  if(e.Code==181&&e.CustomData is string err)Error=JsonDocument.Parse(err).RootElement.GetProperty("error").GetString();
  }

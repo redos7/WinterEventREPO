@@ -1,0 +1,7 @@
+PASS public Photon join and compact snapshot
+FAIL host role granted in isolated test room; error=
+Removed own empty test room Screen2223-check-1796498465
+Traceback (most recent call last):
+  File "/tmp/screen-live-smoke.py", line 22, in <module>
+    result=proc.wait(timeout=100);assert result==0,'smoke failed'
+AssertionError: smoke failed

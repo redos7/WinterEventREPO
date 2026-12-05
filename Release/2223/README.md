@@ -18,3 +18,9 @@ Probe preflight: the default adapter build was older than production; all final 
 - Bridge resilience: 13/13. Adapter unchanged. Package manifest and DLL hash verified.
 - Visual reviews: removed unsupported pause glyphs; kept transport separate from browsing, made Next independent of pagination, removed the redundant bottom Next while a video plays. Final Plex page-two capture confirms the player stays visible, poster rows and buttons do not collide.
 - The previously documented 2.22.1 motion-yaw sampling issue is not changed or claimed fixed by this scoped UI release.
+
+## Production verification
+
+Published via successful Actions run 47558841281 (artifact 15948069985); downloaded public ZIP SHA-256 `3e932e95b13e5f9948c967d05bdce722bfb0e3059dfe7f9f570b46aa0550c5de`, embedded DLL matches the final tested hash above. Guarded deploy ran at zero connections, preserved progression and map identity, and kept the existing adapter. Backup: screen-controls-2223-20261205T212054.
+
+Public Photon smoke: 10/10 checks passed, including host-only Plex show, absolute 1-hour seek, preserved pause, relative −1-minute seek and stop. The separate test room was removed; the original room was not used for playback tests. The smoke probe now merges event189 player-field patches as well as root `set`; its first attempt timed out observing the already-granted role because it only merged root fields. This was a probe fix, not a client/server change.
