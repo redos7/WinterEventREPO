@@ -289,7 +289,7 @@ namespace StarlightCabaret
             var body=popup.bodyTextMesh;label.font=body.font;label.fontSize=15;label.color=new Color(.87f,.90f,.92f,1);label.raycastTarget=false;label.richText=false;label.textWrappingMode=TextWrappingModes.NoWrap;label.overflowMode=TextOverflowModes.Ellipsis;label.alignment=TextAlignmentOptions.MidlineLeft;label.text=text;
             const float scale=.62f;float right=0;
             // Buttons sit at the right end of the row, right to left; the text takes what is left.
-            foreach(var entry in buttons.Reverse())
+            foreach(var entry in Enumerable.Reverse(buttons))
             {
                 var button=Instantiate(template,row.transform,false);button.maxWidth=float.PositiveInfinity;CabaretPauseMenu.SetAction(button,entry.label,entry.action);
                 var b=(RectTransform)button.transform;b.localScale=Vector3.one*scale;float width=CabaretPauseMenu.Fit(button,type)*scale;
