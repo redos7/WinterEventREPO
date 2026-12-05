@@ -12,7 +12,7 @@ Reuse the existing authoritative Rust purse and native menu/GLB loader; no econo
 - Use consumes once, with per-player effect-duration cooldown. 24 concurrent effects globally; saturated pool refuses before consuming. Positions originate from the server. Snapshot event ids dedupe playback; late join does not replay old pops.
 - Unused inventory refunded on leaving before the existing purse persistence path saves it. Consumed goods stay paid; reconnect does not duplicate inventory or coins.
 - Client uses a constant 24-slot ParticleSystem/AudioSource pool, maximum 90 particles per slot, no dynamic lights on fireworks. One non-shadowed warm display light. SFX use the game's SoundMasterGroup, mono 3D linear attenuation to 12 m, conservative volumes .24/.16. Voice, DJ and movie routing unchanged.
-- Nine pictured cards fit the native popup, use native buttons and keyboard/gamepad grid navigation. Bag HUD uses a shipped static Cyrillic TMP font, no input interception. Item activation is currently keyboard 6/7/8; no new gamepad binding.
+- Nine pictured cards fit the native popup, use native buttons and keyboard/gamepad grid navigation. Bag HUD uses the shipped item-prompt TMP font and the existing DJ HUD Cyrillic fallback chain, no input interception. Item activation is currently keyboard 6/7/8; no new gamepad binding.
 - 400 ms buy-button debounce prevents rapid duplicate clicks; balances and counts are drawn from snapshots, not optimistic purchases.
 
 ## Generation provenance
@@ -27,7 +27,7 @@ Audio masters checked by Unity AI preview: popper 1.515 s, peak −1.7 dBFS, −
 - Adapter build: successful, profile3/presence dependencies included.
 - Existing drink regression: 11 tests pass.
 - Rust: 5 tests pass: atomic prices/insufficient funds, invalid kind, consume/cooldown, distance/refund, bag cap/reconnect accounting, global effect cap/expiry.
-- First real-game run: 8 functional checks passed. Visual review led to a fix pass: replace initial legacy GUI bag text with TMP; move display behind the lantern and stock its shelves; distinguish ice-blue product thumbnail.
+- First real-game run: 8 functional checks passed. Visual review led to a fix pass: replace initial legacy GUI bag text with TMP (final HUD-specific check required reusing the proven DJ fallback resolver; no single static face covered the requested mixed-case string); move display behind the lantern and stock its shelves; distinguish ice-blue product thumbnail.
 - Second diagnostic run clicked a second purchase within the deliberate 400 ms debounce. Corrected the probe to wait 500 ms; no product workaround. Final run evidence is reported separately.
 
 ## Craft references
