@@ -1,0 +1,39 @@
+{
+ "backup": "/Users/server/repomods-luxon/backups/plex-posters-2222-20261205T184814",
+ "installed": {
+  "bin/red-native-world": "ac48771123c9021bd4dd8fb0704485e94c3404fee6ae7d77713dca54600e1d3c",
+  "bin/red-luxon-native": "a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf",
+  "cabaret.json": "878cc02221a117739975b4e1c5782f69378c488be707405a64dba4b2dc026c64"
+ },
+ "expected": {
+  "bin/red-native-world": "ac48771123c9021bd4dd8fb0704485e94c3404fee6ae7d77713dca54600e1d3c",
+  "bin/red-luxon-native": "a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf",
+  "cabaret.json": "878cc02221a117739975b4e1c5782f69378c488be707405a64dba4b2dc026c64"
+ },
+ "previous": {
+  "bin/red-native-world": "96f13b82ab6d2ef10a8fd4264b50c31509e8b0a4244b247160445729f03ff8fd",
+  "bin/red-luxon-native": "a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf",
+  "cabaret.json": "e909ea0570e7061ace545903bdfd62924c9207b2dd4324e7ef1838f3f9ed6616"
+ },
+ "rooms": {
+  "\u041d\u043e\u0432\u043e\u0433\u043e\u0434\u043d\u0438\u0439 \u0434\u0432\u0438\u0436": {
+   "open": true,
+   "visible": true,
+   "worker_connected": true,
+   "players": 0
+  }
+ },
+ "progress_unchanged": true,
+ "map_sha256": "2e0ff1548ec50fe5c9f37847436ee185481b8458abecb6069d05b29e9154f487",
+ "connections": 0,
+ "limits": {
+  "MaxGamePeers": 61,
+  "MaxConnections": 260,
+  "settings": [
+   [
+    250,
+    61
+   ]
+  ]
+ }
+}

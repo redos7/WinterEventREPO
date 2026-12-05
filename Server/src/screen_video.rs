@@ -420,7 +420,7 @@ impl Room {
     fn screen_snapshot(&self) -> Value {
         let s = &self.screen;
         json!({
-            "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume,
+            "poster_base": s.base, "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume,
             "queue": s.queue.iter().map(|i| json!({"item": i.item, "source": i.source, "id": i.id, "title": i.title, "duration": i.duration, "state": i.state, "error": i.error, "made": i.made()})).collect::<Vec<_>>(),
         })
     }

@@ -1,0 +1,381 @@
+Mono path[0] = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/Managed'
+Mono config path = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/MonoBleedingEdge/etc'
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.28f1 (405e1800b434)
+[Subsystems] Discovering subsystems at path Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Apple M2 Pro (ID=0xf0803f0)
+    Vendor:   Unknown (ID=106b)
+    VRAM:     16384 MB
+    Driver:   31.0.0.0
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.131 seconds
+- Finished resetting the current domain, in  0.006 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Failed to query the ID3D11Device5 interface from the video device
+Dedicated video D3D11 device creation failed (error: 0x80004002). This device is used specifically for video decoding, we will use software video decoding instead.
+[Message:   BepInEx] BepInEx 5.4.23.5 - REPO (11/19/2026 3:58:08 AM)
+[Info   :   BepInEx] Running under Unity v6000.3.28.4218392
+[Info   :   BepInEx] CLR runtime version: 4.0.30319.42000
+[Info   :   BepInEx] Supports SRE: True
+[Info   :   BepInEx] System platform: Bits64, Windows
+[Message:   BepInEx] Preloader started
+[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 5.4.23.5]
+[Info   :   BepInEx] 1 patcher plugin loaded
+[Info   :   BepInEx] Patching [UnityEngine.CoreModule] with [BepInEx.Chainloader]
+[Message:   BepInEx] Preloader finished
+[Message:   BepInEx] Chainloader ready
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 3 plugins to load
+[Info   :   BepInEx] Loading [RED Dedicated Host 0.2.0]
+[Info   :RED Dedicated Host] Dedicated mode not enabled; game behavior unchanged.
+[Info   :   BepInEx] Loading [Starlight Cabaret 2.22.2]
+[Info   :Starlight Cabaret] Starlight Cabaret ready. Use Join Event Server for the native server.
+[Info   :   BepInEx] Loading [Native view integration diagnostic 0.1.0]
+FRAME COST timing 881 methods
+LOOP COST markers set
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Info   :Native view integration diagnostic] Native view test enabled; Unity is ONLY a client, backend is Rust.
+[Message:   BepInEx] Chainloader startup complete
+<RI> Initializing input.
+EnableMouseInPointer failed with the following error: Call not implemented.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+d3d11: QueryInterface(IDXGISwapChain2) failed (80004002).
+UnloadTime: 4.886500 ms
+Odin Serializer ArchitectureInfo initialization with defaults (all unaligned read/writes disabled).
+Odin Serializer detected whitelisted runtime platform WindowsPlayer and memory read test succeeded; enabling all unaligned memory read/writes.
+Unity - Installation ID: f641d913-50d4-41e4-7afe-361f31d11615
+Steamworks failed to initialize. Error: System.Exception: SteamApi_Init failed with NoSteamClient - error: Cannot create IPC pipe to Steam client process.  Steam is probably not running.
+  at Steamworks.SteamClient.Init (System.UInt32 appid, System.Boolean asyncCallbacks) [0x00110] in <ed54165c48524e3787d30b648882ce1c>:0 
+  at Platforms.Steam.SteamPlatform.Initialise () [0x00000] in Assets/Platforms/Steam/SteamPlatform.cs:18 
+VERSION: v0.5.4
+Commands Loaded (Chat): 8
+Commands Loaded (Debug): 26
+[MetaSave] MetaSave.es3 found
+FRAME COST 1 frames in 6.6 s = 0.2 fps, 6564 ms/frame; mod 22.2 ms/frame: NativeCabaretClient.Update 11.2 ms/frame (1); PhysGrabber.FixedUpdate 2.9 ms/frame (1); ToolBackAway.FixedUpdate 2.4 ms/frame (1); CabaretPlugin.FixedUpdate 2.3 ms/frame (1); CabaretPlugin.Update 1.1 ms/frame (1); PlayerAvatar.FixedUpdate 1.0 ms/frame (1); PlayerController.FixedUpdate 0.9 ms/frame (1); TutorialDirector.FixedUpdate 0.2 ms/frame (1); PlayerAvatarMenu.FixedUpdate 0.1 ms/frame (1); InputManager.FixedUpdate 0.1 ms/frame (1); ItemUpgradePlayerTumbleWingsLogic.FixedUpdate 0.1 ms/frame (1)
+LOOP COST per frame, ms (1 frames): EarlyUpdate.ScriptRunDelayedStartupFrame 1647.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 41.2; PreUpdate.NewInputUpdate 39.0; FixedUpdate.ScriptRunDelayedFixedFrameRate 32.7; FixedUpdate.PhysicsFixedUpdate 29.6; EarlyUpdate.InsightsUpdate 10.0; PreUpdate.SendMouseEvents 7.2; PreUpdate.UpdateVideo 1.7; TimeUpdate.(end) 1.7
+Log: Error - [2026-12-05 18:48:10.683] [528] (command_register_win.cpp:41): Unable to write first value to registry
+Unity - Player ID: eNxIXiC35dydyK1OUr0joU93Fu82
+[RemoteConfig] New settings loaded this session; update values accordingly.
+FRAME COST 427 frames in 5.0 s = 85.3 fps, 12 ms/frame; mod 1.6 ms/frame: PlayerAvatarVisuals.Update 0.1 ms/frame (486); PhysGrabber.Update 0.1 ms/frame (427); SemiUI.Update 0.1 ms/frame (14343); InventorySpot.Update 0.1 ms/frame (1203); LevelGenerator.Update 0.1 ms/frame (427); PlayerExpression.Update 0.1 ms/frame (486); PlayerSpringImpulse.Update 0.1 ms/frame (3835); PlayerAvatar.Update 0.0 ms/frame (427); PlayerEyes.Update 0.0 ms/frame (486); CameraAim.Update 0.0 ms/frame (427); MapShopScreen.Update 0.0 ms/frame (427); TumbleUI.Update 0.0 ms/frame (427)
+LOOP COST per frame, ms (429 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 6.2; Update.ScriptRunBehaviourUpdate 1.9; PostLateUpdate.FinishFrameRendering 1.5; PostLateUpdate.PlayerUpdateCanvases 0.5; Update.ScriptRunDelayedDynamicFrameRate 0.4; EarlyUpdate.ExecuteMainThreadJobs 0.3; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.2; FixedUpdate.PhysicsFixedUpdate 0.2; TimeUpdate.(end) 0.1
+FRAME COST 562 frames in 5.0 s = 112.2 fps, 9 ms/frame; mod 0.6 ms/frame: PlayerExpression.Update 0.0 ms/frame (562); InventorySpot.Update 0.0 ms/frame (1686); PlayerAvatarVisuals.Update 0.0 ms/frame (562); PlayerAvatar.Update 0.0 ms/frame (562); PlayerSpringImpulse.Update 0.0 ms/frame (4496); SemiUI.Update 0.0 ms/frame (19108); PlayerEyes.Update 0.0 ms/frame (562); PhysGrabber.Update 0.0 ms/frame (562); HaulUI.Update 0.0 ms/frame (562); CameraAim.Update 0.0 ms/frame (562); PlayerAvatarRightArm.Update 0.0 ms/frame (562); CurrencyUI.Update 0.0 ms/frame (562)
+LOOP COST per frame, ms (561 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 6.8; PostLateUpdate.FinishFrameRendering 0.7; Update.ScriptRunBehaviourUpdate 0.7; FixedUpdate.PhysicsFixedUpdate 0.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.1; TimeUpdate.(end) 0.1; PreLateUpdate.DirectorUpdateAnimationEnd 0.0; PreLateUpdate.DirectorUpdateAnimationBegin 0.0; PostLateUpdate.PlayerUpdateCanvases 0.0
+leaving photon
+Steam: Leaving lobby...
+Leave to Main Menu
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 44.850600 ms
+Unloading 518 unused Assets to reduce memory usage. Loaded Objects now: 29290.
+Total: 79.165100 ms (FindLiveObjects: 1.117100 ms CreateObjectMapping: 0.779000 ms MarkObjects: 74.844300 ms  DeleteObjects: 2.421900 ms)
+
+[InputManager] Switch to UI Inputs
+NATIVE VIEW requested
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=True
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Can't Generate Mesh, No Font Asset has been assigned.
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=True
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+[Native Cabaret] own colours said: 00
+[Native Cabaret] view: 0 others in the room, 0 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+UnloadTime: 17.882000 ms
+Unloading 116 unused Assets to reduce memory usage. Loaded Objects now: 30055.
+Total: 78.938400 ms (FindLiveObjects: 0.943900 ms CreateObjectMapping: 0.743400 ms MarkObjects: 76.479400 ms  DeleteObjects: 0.770700 ms)
+
+[InputManager] Switch to Player Inputs
+Unloading 3 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 6.320600 ms
+Unloading 2064 unused Assets to reduce memory usage. Loaded Objects now: 29802.
+Total: 78.735300 ms (FindLiveObjects: 1.042100 ms CreateObjectMapping: 0.797000 ms MarkObjects: 74.209500 ms  DeleteObjects: 2.685600 ms)
+
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+FRAME COST 313 frames in 5.0 s = 62.6 fps, 16 ms/frame; mod 2.5 ms/frame: NativeCabaretClient.Update 0.8 ms/frame (313); NativeCabaretClient.OnGUI 0.5 ms/frame (626); TruckMenuAnimated.Update 0.1 ms/frame (48); NativeCabaretVoice.Update 0.1 ms/frame (27); GameDirector.Update 0.1 ms/frame (305); PlayerExpression.Update 0.1 ms/frame (353); MenuPlayerHead.Update 0.1 ms/frame (48); MenuManager.Update 0.1 ms/frame (313); SemiUI.Update 0.0 ms/frame (10702); InventorySpot.Update 0.0 ms/frame (849); NativeCabaretClient.LateUpdate 0.0 ms/frame (313); PlayerAvatarVisuals.Update 0.0 ms/frame (354)
+LOOP COST per frame, ms (313 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 5.6; Update.ScriptRunBehaviourUpdate 5.0; EarlyUpdate.UpdatePreloading 2.1; PostLateUpdate.FinishFrameRendering 1.5; EarlyUpdate.ScriptRunDelayedStartupFrame 0.4; PostLateUpdate.PlayerUpdateCanvases 0.4; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.2; FixedUpdate.PhysicsFixedUpdate 0.1; PostLateUpdate.ScriptRunDelayedDynamicFrameRate 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] DJ booth parts: platters 2, needles 2
+[Starlight Cabaret] Clock tower: 700 triangles of the old block removed
+[Starlight Cabaret] Clock tower: 16 faces of the middle canopy's snow turned right side out
+[Starlight Cabaret] Clock tower built on the ridge (roof snow 5.49 there, 4.81 1.5 m down the slope): 6640 vertices, 3 dials showing 18:48:30
+[Starlight Cabaret] Grounds: a range of 1584 triangles, 22 props, 29 lamp posts, 45 more spruces, 20 trees of the estate off the bank, 58004 triangles of drifts, embankment and gallery
+[Starlight Cabaret] Signboards: 2860 triangles of the old lettering removed, 15 boards hung, 6 of them carry the server's name; type Teko-VariableFont_wght SDF 1
+[Starlight Cabaret] Hall tree: 295 boughs, 125 ornaments, 745 beads, 50974 triangles
+[Starlight Cabaret] Garland light: 16 lamps follow 158 bulbs of the hall
+[Starlight Cabaret] Festive lights: 723 garland lamps, 234 tree lamps, tree 4.3 m at (5.25, 0.00, 5.65)
+[Starlight Cabaret] Night sky: 2104 stars (54 named), moon with glow, 2 aurora curtains
+[Starlight Cabaret] Moonlight: key 0.56 with shadows to 70 m, 4 old spots put out, 6 shafts under the vault
+[Info   :Starlight Cabaret] Stock start room put out of sight: 1 more thing(s) beyond renderers and lights (its screen canvas among them)
+[Starlight Cabaret] Stall dressed: flame True, lantern True, steam True, lettering 2
+[Starlight Cabaret] Train route: headlamp (was Spot 2.80 to 10 m) with its shaft, firebox, sparks and snow spray, 17 lanterns along the line, 6 lights in the ice arcade
+[Starlight Cabaret] Hall light scenes: 43 hall lamps (3 house, 1 key, 2 wash, 12 candles, 8 tree, 1 amber, 16 pools), 12 scene fixtures
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Snow: lumps of the estate's own snow in 3 shapes, 12 modelled snowmen give way to built ones; bursts: powder lit (Particles/Standard Surface), clods of Fresh snow (Standard)
+[Native Cabaret] Creaking floor: no chalk shown here
+[Native Cabaret] Coin stack: the game's token stack copied under Game Hud
+[Native Cabaret] Map coin drawn as Surplus Valuable - Small / Coin ((1.155, 0.202, 1.000) -> 0.36 m across), sounds game: extraction point surplus spawn
+FRAME COST 107 frames in 6.4 s = 16.7 fps, 60 ms/frame; mod 14.7 ms/frame: QuestRooms.Update 9.5 ms/frame (1); Snowmen.Update 1.2 ms/frame (1); NativeProps.Update 0.7 ms/frame (1); MapCoins.Update 0.4 ms/frame (1); NativeCabaretClient.Update 0.4 ms/frame (107); CabaretPlugin.Update 0.3 ms/frame (107); StageRoles.LateUpdate 0.2 ms/frame (1); HallLightScenes.LateUpdate 0.1 ms/frame (1); CabaretPlugin.FixedUpdate 0.1 ms/frame (65); FestiveLights.LateUpdate 0.1 ms/frame (1); FestiveShop.Update 0.1 ms/frame (1); DrinkPresentation.LateUpdate 0.1 ms/frame (1)
+LOOP COST per frame, ms (106 frames): PostLateUpdate.ScriptRunDelayedDynamicFrameRate 32.1; Update.ScriptRunBehaviourUpdate 13.8; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.4; EarlyUpdate.ScriptRunDelayedStartupFrame 2.5; Update.ScriptRunDelayedDynamicFrameRate 1.8; PostLateUpdate.FinishFrameRendering 1.3; PreLateUpdate.ScriptRunBehaviourLateUpdate 1.2; PostLateUpdate.PlayerUpdateCanvases 1.0; EarlyUpdate.UpdatePreloading 1.0
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Native Cabaret] QuestWing.glb read in 216 ms
+[Starlight Cabaret] Stock start room: 1 thing(s) had come on and were put out: Light «Point Light»
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Throw ring: Throw strength[RectTransform CanvasGroup], Ringbar[RectTransform], Image (2)[RectTransform CanvasRenderer Image], Image (1)[RectTransform CanvasRenderer Image], Image[RectTransform CanvasRenderer Image]
+[Starlight Cabaret] Throw: the strength shows on a copy of the game's overcharge ring (Game Hud, active True)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+STOCK MOTOR {
+  "walk": 2.0,
+  "sprint": 5.0,
+  "crouch": 1.0,
+  "friction": 10.0,
+  "sprintAcceleration": 10.0,
+  "mass": 2.0,
+  "damping": 0.0,
+  "fixedDt": 0.0199999921,
+  "targetFPS": 120
+}
+OUTDOOR begin screen actor 2
+NATIVE VIEW body ready (0.00, -0.08, -74.84)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Starlight Cabaret] Snowfall: 4320 flakes; the plan of roofs was drawn from 1262029 triangles and 29 roof slabs in 4.0 s
+[Starlight Cabaret] Snowfall: the picture has 423 rows, view 70 degrees; least flake 8.6 mm across a metre away
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 95 frames in 5.0 s = 19.0 fps, 53 ms/frame; mod 12.6 ms/frame: CabaretPlugin.Update 3.0 ms/frame (95); FestiveLights.LateUpdate 1.5 ms/frame (95); Snowfall.LateUpdate 1.0 ms/frame (95); NativeCabaretClient.Update 0.7 ms/frame (95); Snowmen.Update 0.7 ms/frame (95); GameDirector.Update 0.7 ms/frame (95); PhysGrabObjectImpactDetector.FixedUpdate 0.4 ms/frame (30722); DrinkPresentation.LateUpdate 0.3 ms/frame (95); PhysGrabObject.Update 0.2 ms/frame (12714); PhysGrabObject.FixedUpdate 0.2 ms/frame (30722); LoadingUI.LateUpdate 0.2 ms/frame (95); StageRoles.LateUpdate 0.2 ms/frame (95)
+LOOP COST per frame, ms (95 frames): Update.ScriptRunDelayedDynamicFrameRate 30.1; Update.ScriptRunBehaviourUpdate 9.5; PreLateUpdate.ScriptRunBehaviourLateUpdate 4.2; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.4; PostLateUpdate.FinishFrameRendering 2.2; FixedUpdate.PhysicsFixedUpdate 1.4; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.3; PostLateUpdate.PlayerUpdateCanvases 0.7; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+SCREEN PASS Plex client is host
+SCREEN PASS Plex movie visible in room catalog
+[InputManager] Switch to UI Inputs
+FRAME COST 114 frames in 5.0 s = 22.8 fps, 44 ms/frame; mod 9.7 ms/frame: CabaretPlugin.Update 1.9 ms/frame (114); Snowfall.LateUpdate 1.9 ms/frame (114); FestiveLights.LateUpdate 1.5 ms/frame (114); NativeCabaretClient.Update 0.6 ms/frame (114); PhysGrabObjectImpactDetector.FixedUpdate 0.4 ms/frame (33500); NativeCabaretClient.LateUpdate 0.2 ms/frame (114); PhysGrabObject.FixedUpdate 0.2 ms/frame (33500); DrinkPresentation.LateUpdate 0.2 ms/frame (114); TruckScreenText.Update 0.2 ms/frame (114); StageRoles.LateUpdate 0.2 ms/frame (114); NativeProps.FixedUpdate 0.1 ms/frame (250); QuestRooms.Update 0.1 ms/frame (114)
+LOOP COST per frame, ms (114 frames): Update.ScriptRunDelayedDynamicFrameRate 25.0; Update.ScriptRunBehaviourUpdate 5.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 4.7; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.0; PostLateUpdate.FinishFrameRendering 2.1; FixedUpdate.PhysicsFixedUpdate 1.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.1; PostLateUpdate.PlayerUpdateCanvases 0.4; PostLateUpdate.ScriptRunDelayedDynamicFrameRate 0.3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] Quest wing ready: 318 objects, 15 prop models in 12.3 s, longest step 216 ms
+[Native Cabaret] Creaking floor: 1 rug(s) taken up off the grid
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+SCREEN PASS host console has Films tab
+SCREEN PASS host retains YouTube screen tab
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 320 frames in 5.0 s = 63.9 fps, 16 ms/frame; mod 7.5 ms/frame: Snowfall.LateUpdate 1.9 ms/frame (320); FestiveLights.LateUpdate 1.5 ms/frame (320); CabaretPlugin.Update 1.0 ms/frame (320); NativeCabaretClient.Update 0.3 ms/frame (320); DrinkPresentation.LateUpdate 0.2 ms/frame (320); MenuManager.Update 0.2 ms/frame (320); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33500); NativeCabaretClient.LateUpdate 0.1 ms/frame (320); QuestRooms.Update 0.1 ms/frame (320); StageRoles.LateUpdate 0.1 ms/frame (320); PhysGrabObject.Update 0.1 ms/frame (42880); Snowmen.Update 0.1 ms/frame (320)
+LOOP COST per frame, ms (320 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.1; Update.ScriptRunBehaviourUpdate 3.5; PostLateUpdate.FinishFrameRendering 2.3; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.2; FixedUpdate.PhysicsFixedUpdate 0.6; Update.ScriptRunDelayedDynamicFrameRate 0.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+SCREEN PASS film poster decoded beside title
+SCREEN PASS host Films page opens Plex library
+FRAME COST 355 frames in 5.0 s = 70.9 fps, 14 ms/frame; mod 7.1 ms/frame: Snowfall.LateUpdate 1.9 ms/frame (355); FestiveLights.LateUpdate 1.5 ms/frame (355); CabaretPlugin.Update 1.0 ms/frame (355); NativeCabaretClient.Update 0.3 ms/frame (355); DrinkPresentation.LateUpdate 0.2 ms/frame (355); NativeCabaretClient.LateUpdate 0.1 ms/frame (355); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33634); MenuManager.Update 0.1 ms/frame (355); QuestRooms.Update 0.1 ms/frame (355); StageRoles.LateUpdate 0.1 ms/frame (355); PhysGrabObject.Update 0.1 ms/frame (47570); Snowmen.Update 0.1 ms/frame (355)
+LOOP COST per frame, ms (355 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.3; Update.ScriptRunBehaviourUpdate 3.3; PostLateUpdate.FinishFrameRendering 2.3; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.3; FixedUpdate.PhysicsFixedUpdate 0.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; PostLateUpdate.PlayerUpdateCanvases 0.1; TimeUpdate.(end) 0.1; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[InputManager] Switch to Player Inputs
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Starlight Cabaret] Screen: item 1 plex0000000691-v1 from http://127.0.0.1:28090/screen/ (was -1 ; -41102, begun 1)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] view: 0 others in the room, 0 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Starlight Cabaret] Screen PA on: 14 loudspeakers from one ring of 96000 samples
+[Starlight Cabaret] Screen: first frame 2.6 s after it came on the screen
+SCREEN PASS Plex first frame within 30 seconds
+SCREEN PASS Plex owns screen
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 301 frames in 5.0 s = 60.2 fps, 17 ms/frame; mod 8.6 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (301); FestiveLights.LateUpdate 1.5 ms/frame (301); CabaretPlugin.Update 1.2 ms/frame (301); ScreenVideo.Update 0.6 ms/frame (301); NativeCabaretClient.Update 0.4 ms/frame (301); StageRoles.LateUpdate 0.3 ms/frame (301); NativeCabaretClient.LateUpdate 0.2 ms/frame (301); DrinkPresentation.LateUpdate 0.2 ms/frame (301); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); QuestRooms.Update 0.1 ms/frame (301); Snowmen.Update 0.1 ms/frame (301); PhysGrabObject.Update 0.1 ms/frame (40334)
+LOOP COST per frame, ms (301 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.1; Update.ScriptRunBehaviourUpdate 4.3; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.6; PostLateUpdate.FinishFrameRendering 2.3; FixedUpdate.PhysicsFixedUpdate 0.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.1; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 285 frames in 5.0 s = 56.8 fps, 18 ms/frame; mod 8.8 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (285); FestiveLights.LateUpdate 1.6 ms/frame (285); CabaretPlugin.Update 1.3 ms/frame (285); NativeCabaretClient.Update 0.5 ms/frame (285); ScreenVideo.Update 0.3 ms/frame (285); NativeCabaretClient.LateUpdate 0.2 ms/frame (285); DrinkPresentation.LateUpdate 0.2 ms/frame (285); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); QuestRooms.Update 0.2 ms/frame (285); StageRoles.LateUpdate 0.1 ms/frame (285); Snowmen.Update 0.1 ms/frame (285); PhysGrabObject.Update 0.1 ms/frame (38190)
+LOOP COST per frame, ms (285 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.8; Update.ScriptRunBehaviourUpdate 4.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.1; PostLateUpdate.FinishFrameRendering 2.5; FixedUpdate.PhysicsFixedUpdate 0.9; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.1; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 288 frames in 5.0 s = 57.5 fps, 17 ms/frame; mod 8.7 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (288); FestiveLights.LateUpdate 1.6 ms/frame (288); CabaretPlugin.Update 1.3 ms/frame (288); NativeCabaretClient.Update 0.5 ms/frame (288); ScreenVideo.Update 0.4 ms/frame (288); NativeCabaretClient.LateUpdate 0.2 ms/frame (288); DrinkPresentation.LateUpdate 0.2 ms/frame (288); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33634); QuestRooms.Update 0.2 ms/frame (288); StageRoles.LateUpdate 0.1 ms/frame (288); Snowmen.Update 0.1 ms/frame (288); PhysGrabObject.Update 0.1 ms/frame (38592)
+LOOP COST per frame, ms (288 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.8; Update.ScriptRunBehaviourUpdate 4.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.1; PostLateUpdate.FinishFrameRendering 2.4; FixedUpdate.PhysicsFixedUpdate 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.1; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+SCREEN PASS Plex movie frames advance
+SCREEN PASS Plex decoded audio reaches hall PA
+SCREEN SHOT plex220-playing media 132.03
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 358 frames in 5.0 s = 71.5 fps, 14 ms/frame; mod 7.2 ms/frame: Snowfall.LateUpdate 1.9 ms/frame (358); FestiveLights.LateUpdate 1.6 ms/frame (358); CabaretPlugin.Update 0.9 ms/frame (358); NativeCabaretClient.Update 0.3 ms/frame (358); ScreenVideo.Update 0.2 ms/frame (358); DrinkPresentation.LateUpdate 0.2 ms/frame (358); NativeCabaretClient.LateUpdate 0.1 ms/frame (358); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33500); QuestRooms.Update 0.1 ms/frame (358); StageRoles.LateUpdate 0.1 ms/frame (358); PhysGrabObject.Update 0.1 ms/frame (47972); Snowmen.Update 0.1 ms/frame (358)
+LOOP COST per frame, ms (358 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.6; Update.ScriptRunBehaviourUpdate 3.2; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.3; PostLateUpdate.FinishFrameRendering 2.0; FixedUpdate.PhysicsFixedUpdate 0.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; PostLateUpdate.PlayerUpdateCanvases 0.1; TimeUpdate.(end) 0.1; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 363 frames in 5.0 s = 72.4 fps, 14 ms/frame; mod 7.2 ms/frame: Snowfall.LateUpdate 1.9 ms/frame (363); FestiveLights.LateUpdate 1.6 ms/frame (363); CabaretPlugin.Update 1.0 ms/frame (363); NativeCabaretClient.Update 0.3 ms/frame (363); DrinkPresentation.LateUpdate 0.2 ms/frame (363); NativeCabaretClient.LateUpdate 0.1 ms/frame (363); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33634); QuestRooms.Update 0.1 ms/frame (363); StageRoles.LateUpdate 0.1 ms/frame (363); PhysGrabObject.Update 0.1 ms/frame (48642); Snowmen.Update 0.1 ms/frame (363); ScreenVideo.Update 0.1 ms/frame (363)
+LOOP COST per frame, ms (363 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.4; Update.ScriptRunBehaviourUpdate 3.2; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.3; PostLateUpdate.FinishFrameRendering 2.0; FixedUpdate.PhysicsFixedUpdate 0.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; PostLateUpdate.PlayerUpdateCanvases 0.1; TimeUpdate.(end) 0.1; PostLateUpdate.UpdateAudio 0.1
+SCREEN PASS Plex pause holds playhead
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 377 frames in 5.0 s = 75.3 fps, 13 ms/frame; mod 7.0 ms/frame: Snowfall.LateUpdate 1.9 ms/frame (377); FestiveLights.LateUpdate 1.5 ms/frame (377); CabaretPlugin.Update 0.9 ms/frame (377); NativeCabaretClient.Update 0.3 ms/frame (377); ScreenVideo.Update 0.2 ms/frame (377); DrinkPresentation.LateUpdate 0.1 ms/frame (377); NativeCabaretClient.LateUpdate 0.1 ms/frame (377); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33500); QuestRooms.Update 0.1 ms/frame (377); StageRoles.LateUpdate 0.1 ms/frame (377); PhysGrabObject.Update 0.1 ms/frame (50518); Snowmen.Update 0.1 ms/frame (377)
+LOOP COST per frame, ms (377 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.3; Update.ScriptRunBehaviourUpdate 3.1; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.2; PostLateUpdate.FinishFrameRendering 2.0; FixedUpdate.PhysicsFixedUpdate 0.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; PostLateUpdate.PlayerUpdateCanvases 0.1; TimeUpdate.(end) 0.1; PostLateUpdate.UpdateAudio 0.1
+SCREEN PASS Plex resumes moving playback
+[Starlight Cabaret] Screen: off
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+SCREEN PASS Plex stop frees screen
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] view: 0 others in the room, 0 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 321 frames in 5.0 s = 64.1 fps, 16 ms/frame; mod 7.5 ms/frame: Snowfall.LateUpdate 1.9 ms/frame (321); FestiveLights.LateUpdate 1.6 ms/frame (321); CabaretPlugin.Update 1.2 ms/frame (321); NativeCabaretClient.Update 0.4 ms/frame (321); StageRoles.LateUpdate 0.3 ms/frame (321); DrinkPresentation.LateUpdate 0.2 ms/frame (321); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33634); NativeCabaretClient.LateUpdate 0.1 ms/frame (321); QuestRooms.Update 0.1 ms/frame (321); PhysGrabObject.Update 0.1 ms/frame (43014); Snowmen.Update 0.1 ms/frame (321); PhysGrabObject.FixedUpdate 0.1 ms/frame (33634)
+LOOP COST per frame, ms (321 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.8; Update.ScriptRunBehaviourUpdate 3.4; PostLateUpdate.FinishFrameRendering 2.0; FixedUpdate.PhysicsFixedUpdate 0.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; PostLateUpdate.PlayerUpdateCanvases 0.1; TimeUpdate.(end) 0.1; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+[InputManager] Switch to UI Inputs
+NATIVE VIEW status=host_required active=True viewing=True generated=True
+NATIVE VIEW status=host_required active=True viewing=True generated=True
+[Warning:  HarmonyX] AccessTools.Property: Could not find property for type StarlightCabaret.NativeCabaretClient and name LastError
+SCREEN PASS operator cannot queue Plex movies
+NATIVE VIEW status=host_required active=True viewing=True generated=True
+NATIVE VIEW status=host_required active=True viewing=True generated=True
+SCREEN PASS operator has no Films tab
+PLEX CHECKS COMPLETE
+[InputManager] Switch to Player Inputs
+NATIVE VIEW status=host_required active=True viewing=True generated=True
+NATIVE VIEW PASS Out of doors: screen checks passed in the real game
+Save folder not found: C:/users/crossover/AppData/LocalLow/semiwork/REPO/saves/NATIVE_VIEW
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
