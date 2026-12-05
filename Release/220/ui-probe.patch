@@ -1,0 +1,108 @@
+--- a/native-server/probe/DjDeskViewChecks.cs
++++ b/native-server/probe/DjDeskViewChecks.cs
+@@ -10,7 +10,7 @@
+ // level meter, bytes sent). The booth (records, crossfader, display) and the server's «now playing» are read too.
+ static class DjDeskViewChecks {
+  static object owner;static int stage,me;static float began,at;static string control,folder,settingsFile,settingsBackup;static readonly List<string> failed=new List<string>();
+- static string Dir=>"Z:/Users/server/dpw-033-notes/djdesk219";
++ static string Dir=>"Z:/Users/server/dpw-033-notes/djdesk220";
+  static object F(object o,string n)=>AccessTools.Field(o.GetType(),n).GetValue(o);
+  static JObject State=>(JObject)F(owner,"state");
+  static JToken Player(int id)=>State?["players"]?.FirstOrDefault(p=>(int)p["actor"]==id);
+@@ -66,7 +66,7 @@
+  static long BytesSent(){try{var voice=Get(Recorder,"voice");return Convert.ToInt64(Get(voice,"FramesSentBytes"));}catch(Exception){return -1;}}
+  static long bytesFrom;static float bytesAt;
+  internal static void Begin(object instance){owner=instance;began=at=Time.realtimeSinceStartup;me=((LoadBalancingClient)F(owner,"client")).LocalPlayer.ActorNumber;var args=Environment.GetCommandLineArgs();control=args[Array.IndexOf(args,"--red-role-control")+1];Directory.CreateDirectory(Dir);
+-  var h=new Harmony("probe.djdesk219");var mixer=T("DjMixer");outBlock=AccessTools.Field(mixer,"outBlock");
++  var h=new Harmony("probe.djdesk220");h.Unpatch(AccessTools.Method(typeof(InputManager),"FixedUpdate"),AccessTools.Method(typeof(NativeDiagnosticNoInput),"Prefix"));var mixer=T("DjMixer");outBlock=AccessTools.Field(mixer,"outBlock");
+   h.Patch(AccessTools.Method(mixer,"RenderBlock"),postfix:new HarmonyMethod(typeof(DjDeskViewChecks),nameof(Tapped)));
+   h.Patch(AccessTools.Method(mixer,"MicInput"),prefix:new HarmonyMethod(typeof(DjDeskViewChecks),nameof(MicPrefix)));}
+  static void Screen(string name,int super=1){ScreenCapture.CaptureScreenshot(Dir+"/"+name+".png",super);Note("SCREEN "+name+" x"+super);}
+@@ -129,10 +129,31 @@
+    return S(t.transform.TransformPoint(new Vector3(c.origin,top,0))).y-S(t.transform.TransformPoint(new Vector3(c.origin,c.baseLine,0))).y;}
+   return float.NaN;}
+  static string Px(float px)=>px.ToString("F1")+" px ("+(px*720f/UnityEngine.Screen.height).ToString("F1")+" at 720p, "+(px*1080f/UnityEngine.Screen.height).ToString("F1")+" at 1080p)";
++ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
++ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetActiveWindow();
++ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point p);
++ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void mouse_event(uint flags,uint dx,uint dy,uint data,UIntPtr extra);
++ [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Point{public int x,y;}
++ static void SliderTrace(string name){var s=Sliders(name)[0];var r=(RectTransform)Get(s,"barSizeRectTransform");var p=(MenuPage)Get(s,"parentPage");Note("SLIDER TRACE "+name+" active "+s.isActiveAndEnabled+" focus "+Application.isFocused+" hover "+Get(s,"hovering")+" down "+Input.GetMouseButton(0)+" pointer "+SemiFunc.UIMousePosToUIPos()+" hold "+Get(MenuManager.instance,"mouseHoldPosition")+" local "+SemiFunc.UIMouseGetLocalPositionWithinRectTransform(r)+" size "+r.sizeDelta+" value "+Get(s,"settingsValue")+" parent "+(p?p.name:"null")+" active "+(p?Get(p,"isInteractable"):null)+" hasBar "+Get(s,"hasBar")+" mode "+SemiFunc.InputMode()+" id "+Get(s.GetComponent<MenuSelectableElement>(),"menuID")+" current "+Get(MenuManager.instance,"currentMenuID")+" target "+Get(MenuManager.instance,"currentMenuIDTransform")+" scroll "+Get(s,"menuScrollBox")+" scrollRect "+Get(s,"scrollRect")+" parentParent "+Get(p,"parentPage")+" pageActive "+Get(p,"pageActive")+" origin "+SemiFunc.UIGetRectTransformPositionOnScreen(r)+" rect "+r.rect+" scale "+r.lossyScale+" hoverNow "+SemiFunc.UIMouseHover(p,r,"-1",5,5));}
++ static void Pointer(RectTransform r,float fraction=.5f){var mp=r.GetComponentInParent<MenuPage>();var world=r.TransformPoint(new Vector3(r.rect.xMin+r.rect.width*fraction,r.rect.center.y,0));var ui=(Vector2)(world-mp.transform.position);var pos=SemiFunc.UIPositionToMousePosition(ui);var point=new Point{x=Mathf.RoundToInt(pos.x),y=UnityEngine.Screen.height-Mathf.RoundToInt(pos.y)};var h=GetActiveWindow();bool mapped=ClientToScreen(h,ref point),set=SetCursorPos(point.x,point.y);QueueMouse(pos,Input.GetMouseButton(0));Note("Win32 window "+h+" mapped "+mapped+" set "+set+" position "+point.x+","+point.y);Note("pointer "+r.name+" UI "+ui+" screen "+pos);}
++ static void QueueMouse(Vector2 position,bool down){
++  // Feed the game's newer input backend as well as Wine's legacy cursor polling.
++  // Position AND delta matter: the menu leaves keyboard navigation only on mouse delta.
++  var mouse=AccessTools.Property(AccessTools.TypeByName("UnityEngine.InputSystem.Mouse"),"current").GetValue(null);
++  var control=AccessTools.Property(mouse.GetType(),"position").GetValue(mouse);
++  var before=(Vector2)AccessTools.Method(control.GetType(),"ReadValue",Type.EmptyTypes).Invoke(control,null);
++  var stateType=AccessTools.TypeByName("UnityEngine.InputSystem.LowLevel.MouseState");var state=Activator.CreateInstance(stateType);
++  AccessTools.Field(stateType,"position").SetValue(state,position);AccessTools.Field(stateType,"delta").SetValue(state,position-before);AccessTools.Field(stateType,"buttons").SetValue(state,(ushort)(down?1:0));
++  var method=AccessTools.TypeByName("UnityEngine.InputSystem.InputSystem").GetMethods().First(m=>m.Name=="QueueStateEvent"&&m.IsGenericMethodDefinition);
++  method.MakeGenericMethod(stateType).Invoke(null,new object[]{mouse,state,-1d});
++ }
++ static void PointerButton(bool down){QueueMouse(Input.mousePosition,down);mouse_event(down?2u:4u,0,0,0,UIntPtr.Zero);}
++ static int searchStep,seekStep;
+  static int screenW=1280,screenH=720;static float sampleA,sampleB,sampleMid,musicAlone,rateAt;static long rateFrom=-1;static readonly List<string> fadeTrace=new List<string>();
+  internal static void Frame(){if(owner==null||OutdoorViewChecks.Done)return;float age=Time.realtimeSinceStartup-at;
+   if(Time.realtimeSinceStartup-began>330)throw new Exception("DJDESK timed out at stage "+stage);var root=GameObject.Find("Starlight Cabaret");if(!root||State==null)return;
+   var pc=PlayerController.instance;
++  if(stage==2&&Input.GetMouseButtonDown(0)){var b=Labelled("Поиск");Note("INPUT rawdown key "+InputManager.instance.KeyDown(InputKey.UIClick)+" unrestricted "+InputManager.instance.KeyDown(InputKey.UIClick,true)+" UI "+SemiFunc.InputUIClick()+" externalFree "+SemiFunc.NoExternalTextInputActive()+" textFree "+SemiFunc.NoTextInputsActive()+" disabled "+(b?Get(b,"disabled"):null)+" ownID "+(b?b.MenuID:"")+" current "+Get(MenuManager.instance,"currentMenuID")+" changed "+Get(MenuManager.instance,"currentTargetChangedThisFrame"));}
+   switch(stage){
+    case 0:{if(age<4)return;
+     folder=(string)Get(T("DjDeck"),"Folder");Directory.CreateDirectory(folder);foreach(var stale in Directory.GetFiles(folder,"DJ desk test*"))File.Delete(stale);
+@@ -149,9 +170,14 @@
+     Check(offered&&((string)args[2]).Contains("Пульт диджея"),"at the booth the prompt is «"+args[2]+"» and E was pressed");Next();break;}
+    case 2:{bool open=(bool)Get(T("DjDesk"),"Shown"),desk=(bool?)Player(me)?["role"]?["at_desk"]==true;if(!(open&&desk)){if(age>10)throw new Exception("DJDESK E: page "+open+", at the desk "+desk);return;}
+     if(age<1.5f)return;
++    if(searchStep==0){Pointer((RectTransform)Labelled("Поиск").transform);searchStep++;at=Time.realtimeSinceStartup;return;}
++    if(searchStep==1){Note("SEARCH mouse "+Input.mousePosition+" mapped "+SemiFunc.UIMousePosToUIPos()+" focus "+Application.isFocused+" ID "+Get(MenuManager.instance,"currentMenuID")+" actual bounds "+SemiFunc.UIGetRectTransformPositionOnScreen((RectTransform)Labelled("Поиск").transform));Screen("search-pointer");PointerButton(true);searchStep++;at=Time.realtimeSinceStartup;return;}
++    if(searchStep==2){PointerButton(false);searchStep++;at=Time.realtimeSinceStartup;return;}
++    if(searchStep==3){var input=MenuPagePopUpTextInput.instance;Check(input&&input.gameObject.activeInHierarchy,"pointer click through input device opens search prompt");Screen("dj-search");AccessTools.Field(typeof(MenuTextInput),"textCurrent").SetValue(input.menuTextInput,"test B");input.ButtonEventConfirm();searchStep++;at=Time.realtimeSinceStartup;return;}
++    if(searchStep==4){Check((string)Get(T("DjDeck"),"Filter")=="test B"&&RowButton(true,TitleB,"B")&&!RowButton(true,TitleA,"A"),"search filters library and returns to desk");Click(Labelled("Сброс"),"reset search");searchStep++;at=Time.realtimeSinceStartup;return;}
+     Check(true,"E at the booth opened the desk's page and put the DJ behind the desk");
+     var said=(string)Call("DjDesk","Describe");Note("PAGE "+said);Screen("djdesk-page-open");
+-    Judge(said.Contains(" overlaps 0")&&said.Contains(" sliders 6 seekbars 2 "),"the page: 6 sliders and 2 position bars, no buttons over each other ("+said.Split('|')[0].Trim()+")");
++    Judge(said.Contains(" overlaps 0")&&said.Contains(" sliders 8 seekbars 2 "),"the page: 8 sliders and 2 position bars, no buttons over each other ("+said.Split('|')[0].Trim()+")");
+     Judge(Hud==null||!Hud.gameObject.activeInHierarchy,"the DJ's HUD is hidden while the desk's page is up");
+     // Automix off for the hand-made part (it would put the next track on B by itself).
+     Click(Buttons.FirstOrDefault(b=>b.buttonTextString.StartsWith("Автомикс")),"automix");
+@@ -213,8 +239,17 @@
+    case 12:{if(age<.5f)return;
+     // Seek: B's position slider dragged to the middle.
+     // Deck B's position bar dragged to its middle (the bar's own drag, as the pointer gives it).
+-    AccessTools.Method(T("DjDesk"),"DragSeek").Invoke(UnityEngine.Object.FindObjectOfType(T("DjDesk")),new object[]{1,.5f});Note("drag deck B's position bar to 0.50");Next();break;}
+-   case 13:{if(age<.4f)return;double s=Seconds(1);Judge(s>11.5&&s<13.5,"deck B's position slider seeks: "+s.ToString("F1")+" s of 24");
++    if(seekStep==0){Pointer((RectTransform)Page.Find("Seek B"),.25f);seekStep++;at=Time.realtimeSinceStartup;return;}
++    if(seekStep==1){PointerButton(true);seekStep++;at=Time.realtimeSinceStartup;return;}
++    if(seekStep==2){Pointer((RectTransform)Page.Find("Seek B"),.5f);seekStep++;at=Time.realtimeSinceStartup;return;}
++    if(seekStep==3){PointerButton(false);Note("real pointer drags deck B position from 25% to 50%");Judge(Seconds(1)>11.5&&Seconds(1)<13.5,"real deck B pointer drag seeks to50%");Pointer((RectTransform)Get(Sliders("Наушники A")[0],"barSizeRectTransform"),.2f);seekStep++;at=Time.realtimeSinceStartup;return;}
++    if(seekStep==4){PointerButton(true);seekStep++;at=Time.realtimeSinceStartup;return;}
++    if(seekStep==5){SliderTrace("Наушники A");PointerButton(false);Pointer((RectTransform)Get(Sliders("Наушники B")[0],"barSizeRectTransform"),.75f);seekStep++;at=Time.realtimeSinceStartup;return;}
++    if(seekStep==6){PointerButton(true);seekStep++;at=Time.realtimeSinceStartup;return;}
++    SliderTrace("Наушники B");PointerButton(false);Next();break;}
++   case 13:{if(age<.4f)return;double s=Seconds(1);Judge(s>11.5&&s<17,"deck B's position slider continues after headphone edits: "+s.ToString("F1")+" s of 24");
++    var sides=(IList)Get(T("DjDeck"),"Sides");Note("HEADPHONES A "+Get(sides[0],"Headphones")+" B "+Get(sides[1],"Headphones")+" keyboardNav "+Get(MenuManager.instance,"isKeyboardNavigating"));Judge(Math.Abs(Convert.ToSingle(Get(sides[0],"Headphones"))-.2f)<.02f&&Math.Abs(Convert.ToSingle(Get(sides[1],"Headphones"))-.75f)<.02f,"independent headphone sliders A 20%, B 75%");
++    var host=UnityEngine.Object.FindObjectOfType(T("DjDeskHost"));var monitors=(AudioSource[])Get(host,"monitor");var before=Tone(660);Judge(monitors[1]&&Math.Abs(monitors[1].volume-.24f)<.02f,"deck B local headphone level is 75% times 50% master and 64% hall gain");Judge(Math.Abs(Db(before)-(-9.9f))<1,"headphone level leaves outgoing hall audio unchanged");
+     // The queue: B, then A; A up; B out; cleared.
+     Click(RowButton(true,TitleB,"В очередь"),"queue B");Click(RowButton(true,TitleA,"В очередь"),"queue A");Next();break;}
+    case 14:{if(age<.6f)return;string q=string.Join(",",Queue.Cast<object>().Select(Title));Judge(q==TitleB+","+TitleA,"queued B then A: "+q+" | rows "+QueueRows);
+--- a/native-server/probe/QuestViewChecks.cs
++++ b/native-server/probe/QuestViewChecks.cs
+@@ -282,7 +282,7 @@
+     if(step==1){
+      Check(rows.Length==12&&rows.Take(11).All(r=>r.Contains(" — свободна")&&r.EndsWith("[Старт]"))&&rows[11]=="Страница 1 из 2 [Далее]","rooms view lists eleven rooms free with a start button and a page-turn row: "+rows[11]);Apart(Popup,"rooms view");Whole("rooms view");
+      foreach(var t in Popup.GetComponentsInChildren<TextMeshProUGUI>(false))Glyphs(t,"console text");
+-     string header=Popup.GetComponent<MenuPage>().menuHeader.text;Check(header=="Комнаты · 0/12 (1/2)","console header shows the clock and the page: "+header);
++     string header=Popup.GetComponent<MenuPage>().menuHeader.text;Check(header=="ВЕДУЩИЙ · Комнаты · 0/12 (1/2)","console header shows the clock and the page: "+header);
+      Check(Click("Далее"),"page-turn button in the list");step=2;phaseAt=Time.realtimeSinceStartup;return;}
+     if(step==2){
+      Check(rows.Length==11&&rows.Take(10).All(r=>r.Contains(" — свободна")&&r.EndsWith("[Старт]"))&&rows[10]=="Страница 2 из 2 [Далее]"&&rows.Any(r=>r.StartsWith("Ночной рейс"))&&rows.Any(r=>r.StartsWith("Оранжерея"))&&rows.Any(r=>r.StartsWith("Противовес — свободна · от 2 игроков")),"second page lists the other ten rooms: "+string.Join(" / ",rows));
+@@ -307,7 +307,7 @@
+     Check(Click("Игроки"),"«Игроки» present");Next();break;}
+    case 10:{if(step==1){if(age<.5f)return;Check(Click("Очки"),"«Очки» present");step=2;phaseAt=Time.realtimeSinceStartup;return;}
+     if(step==2){if(age<1f)return;var scoreRows=Rows();Debug.Log("QUEST ROWS scores\n"+string.Join("\n",scoreRows));
+-     Check(Popup.GetComponent<MenuPage>().menuHeader.text=="Очки","scores view is titled");
++     Check(Popup.GetComponent<MenuPage>().menuHeader.text=="ВЕДУЩИЙ · Очки","scores view is titled");
+      Check(scoreRows.Length==4&&scoreRows[0]=="Поиск предмета · спрятать 3 [−|+|Спрятать]"&&scoreRows[1]=="Экран сцены: очки скрыты [Показать]"&&scoreRows.Skip(2).All(r=>r.Contains(" — 0 оч. · находок 0 · комнат 0")&&r.EndsWith("[−|+]")),"scores view offers the hunt, the screen switch and a line per guest: "+string.Join(" / ",scoreRows));
+      Apart(Popup,"scores view");Whole("scores view");foreach(var t in Popup.GetComponentsInChildren<TextMeshProUGUI>(false))Glyphs(t,"scores text");
+      Check(Popup.GetComponentsInChildren<MenuButton>(false).Any(b=>Label(b)=="Обнулить"),"bottom row offers to clear the scores");Screen("console-scores");
