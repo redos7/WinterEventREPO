@@ -64,8 +64,6 @@ namespace StarlightCabaret
         public Light BeaconLight;
         public VenuePracticalLights Practicals;
         readonly VenueSky sky;
-        public Vector3 Firepit;
-        public MeshRenderer ToastingFork;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         readonly StaticGltf model;
         JObject doc => model.Document;
@@ -247,7 +245,6 @@ namespace StarlightCabaret
         void BuildRoom()
         {
             var extra=doc["scenes"][0]["extras"];Exit=V(extra["exit"]);Mic=V(extra["microphone"]);
-            Firepit=V(extra["firepit"]);
             Telescope=V(extra["telescope"]);
             RailStations=extra["railStations"].Select(V).ToArray();
             PostClues=extra["postClues"].Select(V).ToArray();
@@ -301,7 +298,9 @@ namespace StarlightCabaret
             }
             foreach(var n in doc["nodes"])
             {
-                string name=(string)n["name"];var go=Child(name);
+                string name=(string)n["name"];
+                if(name=="Toasting fork")continue; // Legacy fixed skewer. Purchased food now travels with its owner.
+                var go=Child(name);
                 go.transform.localPosition=FromGltf(V(n["translation"]));
                 if (n["mesh"]!=null)
                 {
@@ -318,7 +317,6 @@ namespace StarlightCabaret
                     if(name=="Lunar mare" || name=="Moon and aurora sky" || palettes[i].Any(m=>m.renderQueue>=2800))renderer.shadowCastingMode=ShadowCastingMode.Off;
                     if(name==(string)extra["stageMesh"] || name=="Frostline road deck")go.AddComponent<MeshCollider>().sharedMesh=meshes[i];
                     if(name.StartsWith("Audience star ",StringComparison.Ordinal))AudienceStars.Add(renderer);
-                    if(name=="Toasting fork")ToastingFork=renderer;
                     if(name.StartsWith("Festival light ",StringComparison.Ordinal))
                         FestivalStars[int.Parse(name.Substring("Festival light ".Length))]=renderer;
                     if(name.StartsWith("Seat ",StringComparison.Ordinal))
@@ -399,7 +397,7 @@ namespace StarlightCabaret
                     if(Seats.Any(t=>!t))throw new InvalidDataException("Missing seat out of doors");
                 }
             }
-            if(Tables.Count!=(int)extra["tables"] || Arrivals.Length!=(int)extra["seats"] || AudienceStars.Count!=Tables.Count || TableLights.Count!=Tables.Count || Gifts.Count!=4 || !StageLight || !BeaconLight || !ToastingFork || FestivalStations.Length!=3 || FestivalStars.Any(r=>!r))throw new InvalidDataException("Incomplete cabaret");
+            if(Tables.Count!=(int)extra["tables"] || Arrivals.Length!=(int)extra["seats"] || AudienceStars.Count!=Tables.Count || TableLights.Count!=Tables.Count || Gifts.Count!=4 || !StageLight || !BeaconLight || FestivalStations.Length!=3 || FestivalStars.Any(r=>!r))throw new InvalidDataException("Incomplete cabaret");
         }
         public void RefreshVisibility(Transform controller, Camera camera) => sky.RefreshVisibility(controller, camera);
 
