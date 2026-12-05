@@ -1,0 +1,2 @@
+native_ready protocol=1 colliders=538 humans_only=true socket=/tmp/native-view-30lz346h/runtime/bridge.sock
+train: sets off by itself in 600 s (tick 1)

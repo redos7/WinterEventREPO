@@ -1,0 +1,18 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/Users/server/repomods-220-merge/Mod/NativePresence.cs(47,152): warning CS0618: 'TMP_Text.enableWordWrapping' is obsolete: 'The enabledWordWrapping property is now obsolete. Please use the textWrappingMode property instead.' [/Users/server/repomods-220-merge/Mod/StarlightCabaret.csproj]
+/Users/server/repomods-220-merge/Mod/MapCoins.cs(27,122): warning CS0169: The field 'MapCoins.flash' is never used [/Users/server/repomods-220-merge/Mod/StarlightCabaret.csproj]
+/Users/server/repomods-220-merge/Mod/StagePA.cs(39,125): warning CS0649: Field 'StagePA.ProfileOverride' is never assigned to, and will always have its default value 0 [/Users/server/repomods-220-merge/Mod/StarlightCabaret.csproj]
+/Users/server/repomods-220-merge/Mod/DrinkLiquid.cs(21,30): warning CS0649: Field 'DrinkLiquid.Unculled' is never assigned to, and will always have its default value false [/Users/server/repomods-220-merge/Mod/StarlightCabaret.csproj]
+  StarlightCabaret -> /Users/server/repomods-220-merge/Mod/bin/Release/netstandard2.1/StarlightCabaret.dll
+
+Build succeeded.
+
+/Users/server/repomods-220-merge/Mod/NativePresence.cs(47,152): warning CS0618: 'TMP_Text.enableWordWrapping' is obsolete: 'The enabledWordWrapping property is now obsolete. Please use the textWrappingMode property instead.' [/Users/server/repomods-220-merge/Mod/StarlightCabaret.csproj]
+/Users/server/repomods-220-merge/Mod/MapCoins.cs(27,122): warning CS0169: The field 'MapCoins.flash' is never used [/Users/server/repomods-220-merge/Mod/StarlightCabaret.csproj]
+/Users/server/repomods-220-merge/Mod/StagePA.cs(39,125): warning CS0649: Field 'StagePA.ProfileOverride' is never assigned to, and will always have its default value 0 [/Users/server/repomods-220-merge/Mod/StarlightCabaret.csproj]
+/Users/server/repomods-220-merge/Mod/DrinkLiquid.cs(21,30): warning CS0649: Field 'DrinkLiquid.Unculled' is never assigned to, and will always have its default value false [/Users/server/repomods-220-merge/Mod/StarlightCabaret.csproj]
+    4 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.53

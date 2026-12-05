@@ -1,0 +1,24 @@
+--- QuestViewChecks.cs
++++ QuestViewChecks.cs
+@@ -263,16 +263,16 @@
+     if(step==4){if(age<1.8f)return;var roster=Popup?Popup.GetComponent(T("CabaretRoster")):null;Check(roster,"the player list opens on the stock pop-up page");
+      var list=(System.Collections.IDictionary)AccessTools.Field(T("CabaretRoster"),"rows").GetValue(roster);Check(list.Count==((JArray)State["players"]).Count,"one row for every player in the room: "+list.Count+" of "+((JArray)State["players"]).Count);
+      rosterPeer=0;Screen("roster-host");
+-     foreach(System.Collections.DictionaryEntry e in list){int who=(int)e.Key;var row=(GameObject)e.Value;var slider=row.GetComponent<MenuSlider>();Check(slider&&slider.elementNameText,"row "+who+" is the game's own slider");
+-      string said=slider.elementNameText.text;var every=row.GetComponentsInChildren<MenuButton>(false).OrderBy(b=>b.transform.position.x).ToArray();var tools=every.Select(Label).Where(t=>t!="<"&&t!=">").ToArray();
+-      var bar=(RectTransform)row.transform;var corners=new Vector3[4];bar.GetWorldCorners(corners);Debug.Log("QUEST ROSTER "+who+": "+said+" ["+string.Join("|",every.Select(b=>Label(b)+"@"+b.transform.position.x.ToString("F1")))+"] row x "+corners[0].x.ToString("F1")+".."+corners[2].x.ToString("F1")+" y "+corners[0].y.ToString("F1")+".."+corners[2].y.ToString("F1")+" screen "+UnityEngine.Screen.width+"x"+UnityEngine.Screen.height);Glyphs(slider.elementNameText,"player list name");
+-      if(who==actor)Check(said.Contains("(вы)")&&said.Contains("ведущий")&&tools.Length==0,"my own row says it is me and the host, and has no tools: "+said);
++     foreach(System.Collections.DictionaryEntry e in list){int who=(int)e.Key;var row=(GameObject)e.Value;var slider=row.GetComponentInChildren<MenuSlider>(true);Check(slider&&slider.elementNameText,"row "+who+" contains the game's own volume slider");var name=row.transform.Find("Player name").GetComponent<TextMeshProUGUI>();var role=row.transform.Find("Player role").GetComponent<TextMeshProUGUI>();Check(name&&role&&row.GetComponentInChildren<RawImage>(),"row has separate name, role and portrait");
++      string said=name.text+" | "+role.text;var every=row.GetComponentsInChildren<MenuButton>(false).OrderBy(b=>b.transform.position.x).ToArray();var tools=every.Select(Label).Where(t=>t!="<"&&t!=">").ToArray();
++      var bar=(RectTransform)row.transform;var corners=new Vector3[4];bar.GetWorldCorners(corners);Debug.Log("QUEST ROSTER "+who+": "+said+" ["+string.Join("|",every.Select(b=>Label(b)+"@"+b.transform.position.x.ToString("F1")))+"] row x "+corners[0].x.ToString("F1")+".."+corners[2].x.ToString("F1")+" y "+corners[0].y.ToString("F1")+".."+corners[2].y.ToString("F1")+" screen "+UnityEngine.Screen.width+"x"+UnityEngine.Screen.height);Glyphs(name,"player list name");Glyphs(role,"player list role");
++      if(who==actor)Check(said.Contains("· вы")&&said.Contains("Ведущий")&&tools.Length==0,"my own row says it is me and the host, and has no tools: "+said);
+       else{Check(tools.SequenceEqual(new[]{"−","+","В зал","Выгнать"}),"another player's row carries the host's four tools: "+string.Join("|",tools));if(rosterPeer==0||who<rosterPeer)rosterPeer=who;}}
+      Check(rosterPeer>0,"there is somebody else in the list");Apart(Popup,"player list");Whole("player list");
+      ((GameObject)list[rosterPeer]).GetComponentsInChildren<MenuButton>(false).First(b=>Label(b)=="−").GetComponent<Button>().onClick.Invoke();step=5;phaseAt=Time.realtimeSinceStartup;return;}
+     if(step==5){if(age<1.6f)return;var roster=Popup.GetComponent(T("CabaretRoster"));var list=(System.Collections.IDictionary)AccessTools.Field(T("CabaretRoster"),"rows").GetValue(roster);var row=(GameObject)list[rosterPeer];
+      Check((int?)Player(State,rosterPeer)["gain"]==80,"the host's «−» reached the server: everybody hears "+rosterPeer+" at "+Player(State,rosterPeer)["gain"]+"%");
+-     string said=row.GetComponent<MenuSlider>().elementNameText.text;Check(said.Contains("всем 80%"),"and the row says so: "+said);Screen("roster-quieter");
++     string said=row.transform.Find("Player role").GetComponent<TextMeshProUGUI>().text;Check(said.Contains("Всем 80%"),"and the row says so: "+said);Screen("roster-quieter");
+      row.GetComponentsInChildren<MenuButton>(false).First(b=>Label(b)=="+").GetComponent<Button>().onClick.Invoke();step=6;phaseAt=Time.realtimeSinceStartup;return;}
+     if(step==6){if(age<1.6f)return;Check((int?)Player(State,rosterPeer)["gain"]==100,"«+» puts the player back to full: "+Player(State,rosterPeer)["gain"]);Popup.ButtonEvent();step=7;phaseAt=Time.realtimeSinceStartup;return;}
+     if(age<1.2f)return;var esc=UnityEngine.Object.FindObjectOfType<MenuPageEsc>();Check(esc&&esc.gameObject.activeInHierarchy,"Back returns to the Esc menu");esc.GetComponentsInChildren<MenuButton>(false).First(b=>b.name=="Quest desk").GetComponent<Button>().onClick.Invoke();Next();break;}

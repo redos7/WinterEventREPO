@@ -1,0 +1,11 @@
+--- SocialViewChecks.cs
++++ SocialViewChecks.cs
+@@ -36,7 +36,7 @@
+  internal LoadBalancingClient C=new LoadBalancingClient(ConnectionProtocol.Udp);internal JObject Snapshot;bool expressionSent;
+  internal Peer(){C.AddCallbackTarget(this);C.NickName="late-social-probe";C.AuthValues=new AuthenticationValues();C.ConnectUsingSettings(new AppSettings{AppIdRealtime="99515094-45b7-4c98-ab70-a448c548c83d",AppVersion="v0.5.4.net3.native1",UseNameServer=false,Server="127.0.0.1",Port=NativeViewProbe.ProbePort+1,Protocol=ConnectionProtocol.Udp});}
+  internal void Send(JObject p)=>C.OpRaiseEvent(180,p.ToString(),new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);
+- public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=NativeViewProbe.ProbeRoom});public void OnJoinedRoom()=>Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",2}});
++ public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=NativeViewProbe.ProbeRoom});public void OnJoinedRoom()=>Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",3}});
+  internal string Error;
+  public void OnEvent(EventData e){if(e.Code==181&&e.CustomData is string refused){Error=refused;Debug.Log("PEER REFUSED "+refused);}if(e.Code!=182||e.Sender!=0||!(e.CustomData is string s))return;Snapshot=JObject.Parse(s);if(!expressionSent){expressionSent=true;var w=new int[32];w[2]=100;Send(new JObject{{"op","action"},{"value",new JObject{{"action","expression"},{"weights",new JArray(w)}}}});}}
+  public void OnDisconnected(DisconnectCause c){}public void OnRegionListReceived(RegionHandler h){}public void OnCustomAuthenticationResponse(Dictionary<string,object>d){}public void OnCustomAuthenticationFailed(string e){}public void OnCreatedRoom(){}public void OnCreateRoomFailed(short c,string e){}public void OnJoinRoomFailed(short c,string e){}public void OnJoinRandomFailed(short c,string e){}public void OnFriendListUpdate(List<FriendInfo> f){}public void OnLeftRoom(){}

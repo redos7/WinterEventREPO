@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "detail": "System.Exception: PRESENCE FAIL authoritative attempt and joined arrive once\r\n  at PresenceChecks.Check (System.Boolean ok, System.String name) [0x0000e] in <0cc2bac0e9ce414fae33371565693f51>:0 \r\n  at PresenceChecks.Tick (System.Object o) [0x00090] in <0cc2bac0e9ce414fae33371565693f51>:0 \r\n  at NativeViewProbe.Update () [0x00528] in <0cc2bac0e9ce414fae33371565693f51>:0 ",
+  "graphics": "Direct3D11"
+}

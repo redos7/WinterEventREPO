@@ -1,0 +1,1496 @@
+Mono path[0] = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/Managed'
+Mono config path = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/MonoBleedingEdge/etc'
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.28f1 (405e1800b434)
+[Subsystems] Discovering subsystems at path Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Apple M2 Pro (ID=0xf0803f0)
+    Vendor:   Unknown (ID=106b)
+    VRAM:     16384 MB
+    Driver:   31.0.0.0
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.149 seconds
+- Finished resetting the current domain, in  0.008 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Failed to query the ID3D11Device5 interface from the video device
+Dedicated video D3D11 device creation failed (error: 0x80004002). This device is used specifically for video decoding, we will use software video decoding instead.
+[Message:   BepInEx] BepInEx 5.4.23.5 - REPO (11/19/2026 3:58:08 AM)
+[Info   :   BepInEx] Running under Unity v6000.3.28.4218392
+[Info   :   BepInEx] CLR runtime version: 4.0.30319.42000
+[Info   :   BepInEx] Supports SRE: True
+[Info   :   BepInEx] System platform: Bits64, Windows
+[Message:   BepInEx] Preloader started
+[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 5.4.23.5]
+[Info   :   BepInEx] 1 patcher plugin loaded
+[Info   :   BepInEx] Patching [UnityEngine.CoreModule] with [BepInEx.Chainloader]
+[Message:   BepInEx] Preloader finished
+[Message:   BepInEx] Chainloader ready
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 3 plugins to load
+[Info   :   BepInEx] Loading [RED Dedicated Host 0.2.0]
+[Info   :RED Dedicated Host] Dedicated mode not enabled; game behavior unchanged.
+[Info   :   BepInEx] Loading [Starlight Cabaret 2.20.0]
+[Info   :Starlight Cabaret] Starlight Cabaret ready. Use Join Event Server for the native server.
+[Info   :   BepInEx] Loading [Native view integration diagnostic 0.1.0]
+FRAME COST timing 876 methods
+LOOP COST markers set
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Info   :Native view integration diagnostic] Native view test enabled; Unity is ONLY a client, backend is Rust.
+[Message:   BepInEx] Chainloader startup complete
+<RI> Initializing input.
+EnableMouseInPointer failed with the following error: Call not implemented.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+d3d11: QueryInterface(IDXGISwapChain2) failed (80004002).
+UnloadTime: 5.880700 ms
+Odin Serializer ArchitectureInfo initialization with defaults (all unaligned read/writes disabled).
+Odin Serializer detected whitelisted runtime platform WindowsPlayer and memory read test succeeded; enabling all unaligned memory read/writes.
+Unity - Installation ID: f641d913-50d4-41e4-7afe-361f31d11615
+Steamworks failed to initialize. Error: System.Exception: SteamApi_Init failed with NoSteamClient - error: Cannot create IPC pipe to Steam client process.  Steam is probably not running.
+  at Steamworks.SteamClient.Init (System.UInt32 appid, System.Boolean asyncCallbacks) [0x00110] in <ed54165c48524e3787d30b648882ce1c>:0 
+  at Platforms.Steam.SteamPlatform.Initialise () [0x00000] in Assets/Platforms/Steam/SteamPlatform.cs:18 
+VERSION: v0.5.4
+Commands Loaded (Chat): 8
+Commands Loaded (Debug): 26
+[MetaSave] MetaSave.es3 found
+FRAME COST 1 frames in 8.1 s = 0.1 fps, 8090 ms/frame; mod 27.0 ms/frame: NativeCabaretClient.Update 14.7 ms/frame (1); PhysGrabber.FixedUpdate 3.3 ms/frame (1); ToolBackAway.FixedUpdate 3.1 ms/frame (1); CabaretPlugin.FixedUpdate 2.1 ms/frame (1); CabaretPlugin.Update 1.5 ms/frame (1); PlayerAvatar.FixedUpdate 0.9 ms/frame (1); PlayerController.FixedUpdate 0.6 ms/frame (1); TutorialDirector.FixedUpdate 0.3 ms/frame (1); ItemUpgradePlayerTumbleWingsLogic.FixedUpdate 0.2 ms/frame (1); InputManager.FixedUpdate 0.1 ms/frame (1); PlayerAvatarMenu.FixedUpdate 0.1 ms/frame (1)
+LOOP COST per frame, ms (1 frames): EarlyUpdate.ScriptRunDelayedStartupFrame 2077.5; PreUpdate.NewInputUpdate 52.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 50.7; FixedUpdate.ScriptRunDelayedFixedFrameRate 44.3; FixedUpdate.PhysicsFixedUpdate 20.3; EarlyUpdate.InsightsUpdate 12.6; PreUpdate.SendMouseEvents 9.0; PreUpdate.AIUpdate 2.3; TimeUpdate.(end) 2.2
+Log: Error - [2026-12-05 12:13:27.389] [864] (command_register_win.cpp:41): Unable to write first value to registry
+Unity - Player ID: eNxIXiC35dydyK1OUr0joU93Fu82
+[RemoteConfig] New settings loaded this session; update values accordingly.
+FRAME COST 389 frames in 5.0 s = 77.8 fps, 13 ms/frame; mod 2.7 ms/frame: PlayerAvatarVisuals.Update 0.1 ms/frame (442); PhysGrabber.Update 0.1 ms/frame (389); SemiUI.Update 0.1 ms/frame (13054); PlayerAvatar.Update 0.1 ms/frame (389); LevelGenerator.Update 0.1 ms/frame (389); InventorySpot.Update 0.1 ms/frame (1092); PlayerExpression.Update 0.1 ms/frame (442); CameraAim.Update 0.1 ms/frame (389); HaulUI.Update 0.1 ms/frame (389); PlayerEyes.Update 0.1 ms/frame (442); PlayerSpringImpulse.Update 0.1 ms/frame (3489); EnvironmentDirector.Update 0.1 ms/frame (389)
+LOOP COST per frame, ms (392 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 4.0; Update.ScriptRunBehaviourUpdate 3.2; PostLateUpdate.FinishFrameRendering 2.3; PostLateUpdate.PlayerUpdateCanvases 0.7; Update.ScriptRunDelayedDynamicFrameRate 0.6; EarlyUpdate.ExecuteMainThreadJobs 0.5; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.3; FixedUpdate.PhysicsFixedUpdate 0.3; TimeUpdate.(end) 0.2
+FRAME COST 579 frames in 5.0 s = 115.7 fps, 9 ms/frame; mod 1.3 ms/frame: PlayerAvatar.Update 0.1 ms/frame (579); PlayerExpression.Update 0.1 ms/frame (579); PlayerAvatarVisuals.Update 0.1 ms/frame (579); SemiUI.Update 0.1 ms/frame (19686); HaulUI.Update 0.1 ms/frame (579); InventorySpot.Update 0.0 ms/frame (1737); PhysGrabber.Update 0.0 ms/frame (579); CameraAim.Update 0.0 ms/frame (579); PlayerEyes.Update 0.0 ms/frame (579); PlayerSpringImpulse.Update 0.0 ms/frame (4632); CurrencyUI.Update 0.0 ms/frame (579); EnergyUI.Update 0.0 ms/frame (579)
+LOOP COST per frame, ms (579 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 4.6; Update.ScriptRunBehaviourUpdate 1.5; PostLateUpdate.FinishFrameRendering 1.3; FixedUpdate.PhysicsFixedUpdate 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.1; PreLateUpdate.DirectorUpdateAnimationEnd 0.1; PreLateUpdate.DirectorUpdateAnimationBegin 0.1; PostLateUpdate.PlayerUpdateCanvases 0.1
+leaving photon
+Steam: Leaving lobby...
+Leave to Main Menu
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 60.451900 ms
+Unloading 518 unused Assets to reduce memory usage. Loaded Objects now: 29290.
+Total: 99.506300 ms (FindLiveObjects: 2.345400 ms CreateObjectMapping: 2.159500 ms MarkObjects: 91.494100 ms  DeleteObjects: 3.502200 ms)
+
+[InputManager] Switch to UI Inputs
+NATIVE VIEW requested
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=False
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Can't Generate Mesh, No Font Asset has been assigned.
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=False
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+FRAME COST 343 frames in 5.0 s = 68.5 fps, 15 ms/frame; mod 2.4 ms/frame: NativeCabaretClient.OnGUI 0.6 ms/frame (686); NativeCabaretClient.Update 0.2 ms/frame (343); TruckMenuAnimated.Update 0.1 ms/frame (32); GameDirector.Update 0.1 ms/frame (343); InventorySpot.Update 0.1 ms/frame (1002); SemiUI.Update 0.1 ms/frame (11861); PlayerAvatar.Update 0.1 ms/frame (343); MenuPlayerHead.Update 0.1 ms/frame (32); HaulUI.Update 0.1 ms/frame (343); PlayerExpression.Update 0.0 ms/frame (397); MenuManager.Update 0.0 ms/frame (343); PhysGrabber.Update 0.0 ms/frame (343)
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+[Native Cabaret] own colours said: 00
+[Native Cabaret] guests are drawn from the game's own avatar «PlayerAvatar/Player Visuals»: 39 renderers
+[Native Cabaret] a guest takes its colours on 18 parts
+[Native Cabaret] view: 1 others in the room, 1 drawn, quiet spells 0, last word 0 ms ago
+LOOP COST per frame, ms (342 frames): Update.ScriptRunBehaviourUpdate 5.2; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.0; PostLateUpdate.FinishFrameRendering 2.1; EarlyUpdate.UpdatePreloading 0.9; EarlyUpdate.ScriptRunDelayedStartupFrame 0.4; PostLateUpdate.PlayerUpdateCanvases 0.4; FixedUpdate.PhysicsFixedUpdate 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+UnloadTime: 22.835900 ms
+Unloading 116 unused Assets to reduce memory usage. Loaded Objects now: 30056.
+Total: 90.954900 ms (FindLiveObjects: 1.117600 ms CreateObjectMapping: 1.120200 ms MarkObjects: 87.242300 ms  DeleteObjects: 1.473600 ms)
+
+[InputManager] Switch to Player Inputs
+Unloading 3 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 10.207100 ms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+Unloading 2064 unused Assets to reduce memory usage. Loaded Objects now: 29803.
+Total: 86.896800 ms (FindLiveObjects: 1.060800 ms CreateObjectMapping: 0.981000 ms MarkObjects: 81.386600 ms  DeleteObjects: 3.467400 ms)
+
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] DJ booth parts: platters 2, needles 2
+[Starlight Cabaret] Clock tower: 700 triangles of the old block removed
+[Starlight Cabaret] Clock tower: 16 faces of the middle canopy's snow turned right side out
+[Starlight Cabaret] Clock tower built on the ridge (roof snow 5.49 there, 4.81 1.5 m down the slope): 6640 vertices, 3 dials showing 12:13:49
+[Starlight Cabaret] Grounds: a range of 1584 triangles, 22 props, 29 lamp posts, 45 more spruces, 20 trees of the estate off the bank, 58004 triangles of drifts, embankment and gallery
+[Starlight Cabaret] Signboards: 2860 triangles of the old lettering removed, 15 boards hung, 6 of them carry the server's name; type Teko-VariableFont_wght SDF 1
+[Starlight Cabaret] Hall tree: 295 boughs, 125 ornaments, 745 beads, 50974 triangles
+[Starlight Cabaret] Garland light: 16 lamps follow 158 bulbs of the hall
+[Starlight Cabaret] Festive lights: 723 garland lamps, 234 tree lamps, tree 4.3 m at (5.25, 0.00, 5.65)
+[Starlight Cabaret] Night sky: 2104 stars (54 named), moon with glow, 2 aurora curtains
+[Starlight Cabaret] Moonlight: key 0.56 with shadows to 70 m, 4 old spots put out, 6 shafts under the vault
+[Info   :Starlight Cabaret] Stock start room put out of sight: 1 more thing(s) beyond renderers and lights (its screen canvas among them)
+[Starlight Cabaret] Stall dressed: flame True, lantern True, steam True, lettering 2
+[Starlight Cabaret] Train route: headlamp (was Spot 2.80 to 10 m) with its shaft, firebox, sparks and snow spray, 17 lanterns along the line, 6 lights in the ice arcade
+[Starlight Cabaret] Hall light scenes: 43 hall lamps (3 house, 1 key, 2 wash, 12 candles, 8 tree, 1 amber, 16 pools), 12 scene fixtures
+FRAME COST 186 frames in 7.2 s = 25.9 fps, 39 ms/frame; mod 3.9 ms/frame: NativeCabaretClient.Update 2.0 ms/frame (186); NativeCabaretVoice.Update 0.2 ms/frame (183); CabaretPlugin.Update 0.2 ms/frame (186); PlayerExpression.Update 0.2 ms/frame (352); LoadingUI.LateUpdate 0.1 ms/frame (185); CabaretPlugin.FixedUpdate 0.1 ms/frame (105); PlayerSpringImpulse.Update 0.1 ms/frame (2642); InventorySpot.Update 0.1 ms/frame (522); SemiUI.Update 0.1 ms/frame (5071); GameDirector.Update 0.1 ms/frame (178); NativeGuestView.LateUpdate 0.0 ms/frame (2); CameraTilt.Update 0.0 ms/frame (178)
+LOOP COST per frame, ms (184 frames): PostLateUpdate.ScriptRunDelayedDynamicFrameRate 21.9; Update.ScriptRunBehaviourUpdate 3.7; EarlyUpdate.UpdatePreloading 3.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.9; EarlyUpdate.ScriptRunDelayedStartupFrame 1.9; PostLateUpdate.FinishFrameRendering 1.7; PostLateUpdate.PlayerUpdateCanvases 0.8; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.5; Update.ScriptRunDelayedDynamicFrameRate 0.3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Snow: lumps of the estate's own snow in 3 shapes, 12 modelled snowmen give way to built ones; bursts: powder lit (Particles/Standard Surface), clods of Fresh snow (Standard)
+[Native Cabaret] Creaking floor: no chalk shown here
+[Native Cabaret] Coin stack: the game's token stack copied under Game Hud
+[Native Cabaret] Map coin drawn as Surplus Valuable - Small / Coin ((1.155, 0.202, 1.000) -> 0.36 m across), sounds game: extraction point surplus spawn
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Native Cabaret] QuestWing.glb read in 350 ms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Stock start room: 1 thing(s) had come on and were put out: Light «Point Light»
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Throw ring: Throw strength[RectTransform CanvasGroup], Ringbar[RectTransform], Image (2)[RectTransform CanvasRenderer Image], Image (1)[RectTransform CanvasRenderer Image], Image[RectTransform CanvasRenderer Image]
+[Starlight Cabaret] Throw: the strength shows on a copy of the game's overcharge ring (Game Hud, active True)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+STOCK MOTOR {
+  "walk": 2.0,
+  "sprint": 5.0,
+  "crouch": 1.0,
+  "friction": 10.0,
+  "sprintAcceleration": 10.0,
+  "mass": 2.0,
+  "damping": 0.0,
+  "fixedDt": 0.0199999921,
+  "targetFPS": 120
+}
+NATIVE VIEW body ready (-0.92, -0.15, -74.84)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 19 frames in 5.0 s = 3.8 fps, 266 ms/frame; mod 127.9 ms/frame: QuestRooms.Update 60.1 ms/frame (19); Snowmen.Update 13.5 ms/frame (19); CabaretPlugin.Update 10.2 ms/frame (19); GameDirector.Update 4.9 ms/frame (19); NativeProps.Update 4.8 ms/frame (19); NativeCabaretClient.Update 4.7 ms/frame (19); MapCoins.Update 3.2 ms/frame (19); FestiveLights.LateUpdate 2.2 ms/frame (19); StageRoles.LateUpdate 2.0 ms/frame (19); PhysGrabObjectImpactDetector.FixedUpdate 1.6 ms/frame (17565); DrinkPresentation.LateUpdate 1.4 ms/frame (19); Map.Update 1.3 ms/frame (19)
+LOOP COST per frame, ms (19 frames): Update.ScriptRunBehaviourUpdate 119.6; Update.ScriptRunDelayedDynamicFrameRate 108.3; PreLateUpdate.ScriptRunBehaviourLateUpdate 11.2; FixedUpdate.PhysicsFixedUpdate 6.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 6.1; PostLateUpdate.FinishFrameRendering 4.7; PostLateUpdate.PlayerUpdateCanvases 3.7; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.5; PostLateUpdate.ScriptRunDelayedDynamicFrameRate 1.5
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Starlight Cabaret] Snowfall: 4320 flakes; the plan of roofs was drawn from 1267016 triangles and 29 roof slabs in 5.1 s
+[Starlight Cabaret] Snowfall: the picture has 423 rows, view 70 degrees; least flake 8.6 mm across a metre away
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 124 frames in 5.1 s = 24.3 fps, 41 ms/frame; mod 11.4 ms/frame: CabaretPlugin.Update 2.4 ms/frame (124); FestiveLights.LateUpdate 1.6 ms/frame (124); Snowfall.LateUpdate 1.5 ms/frame (124); NativeCabaretClient.Update 1.3 ms/frame (124); PhysGrabObjectImpactDetector.FixedUpdate 0.4 ms/frame (34036); StageRoles.LateUpdate 0.2 ms/frame (124); DrinkPresentation.LateUpdate 0.2 ms/frame (124); PhysGrabObject.FixedUpdate 0.2 ms/frame (34036); TruckScreenText.Update 0.2 ms/frame (124); LoadingUI.LateUpdate 0.2 ms/frame (92); QuestRooms.Update 0.2 ms/frame (124); NativeProps.FixedUpdate 0.2 ms/frame (254)
+LOOP COST per frame, ms (124 frames): Update.ScriptRunDelayedDynamicFrameRate 16.9; Update.ScriptRunBehaviourUpdate 7.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.8; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 1.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.3; PostLateUpdate.PlayerUpdateCanvases 0.4; PreLateUpdate.ParticleSystemBeginUpdateAll 0.4
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] Quest wing ready: 318 objects, 15 prop models in 14.7 s, longest step 346 ms
+QUEST SHADER Unlit/Texture = NO
+QUEST SHADER Unlit/Color = NO
+QUEST SHADER Sprites/Default = yes
+QUEST SHADER Standard = yes
+QUEST SHADER Universal Render Pipeline/Unlit = NO
+QUEST SHADER Universal Render Pipeline/Lit = NO
+QUEST PASS twenty-one rooms published to the client
+QUEST PASS client carries the wing collision (332 boxes)
+QUEST PASS wing model built: 318 objects, 43 lamps
+QUEST PASS every room shell shows its baked texture (20 shells, Standard, 2048 px, DXT1)
+QUEST NOTE material Lit.oak_keg shader Standard colour RGBA(1.000, 1.000, 1.000, 1.000) texture 1024x1024 DXT1 mips 11 emission False gloss 0.32 metallic 0.05 scale (0.95, 0.95, 0.95) bounds (0.80, 0.90, 0.72)
+QUEST NOTE material Lit.oak_keg shader Standard colour RGBA(0.360, 0.360, 0.360, 1.000) texture 1024x1024 DXT1 mips 11 emission False gloss 0.32 metallic 0.05 scale (1.05, 1.05, 1.05) bounds (0.89, 1.00, 0.80)
+QUEST NOTE material Lit.wine_rack shader Standard colour RGBA(0.360, 0.360, 0.360, 1.000) texture 1024x1024 DXT1 mips 11 emission False gloss 0.32 metallic 0.05 scale (1.66, 1.66, 1.66) bounds (1.58, 1.50, 1.02)
+QUEST PASS every generated model in the wing carries its picture (294 objects) 
+QUEST PASS twenty-one room boards
+QUEST PASS Quest board • wardrobe has every glyph for «Гардеробная / свободно»
+QUEST PASS Quest board • telegraph has every glyph for «Телеграф / свободно»
+QUEST PASS Quest board • scale has every glyph for «Весы / свободно»
+QUEST PASS Quest board • chest has every glyph for «Сундук / свободно»
+QUEST PASS Quest board • warehouse has every glyph for «Склад / свободно»
+QUEST PASS Quest board • mail has every glyph for «Сортировка почты / свободно»
+QUEST PASS Quest board • workshop has every glyph for «Часовая мастерская / свободно»
+QUEST PASS Quest board • boiler has every glyph for «Котельная / свободно»
+QUEST PASS Quest board • floor has every glyph for «Скрипучий пол / свободно»
+QUEST PASS Quest board • memory has every glyph for «Кладовая памяти / свободно»
+QUEST PASS Quest board • mirrors has every glyph for «Зеркальная галерея / свободно»
+QUEST PASS Quest board • bridge has every glyph for «Мост / свободно»
+QUEST PASS Quest board • greenhouse has every glyph for «Оранжерея / свободно»
+QUEST PASS Quest board • kitchen has every glyph for «Кухня / свободно»
+QUEST PASS Quest board • plates has every glyph for «Противовес / свободно»
+QUEST PASS Quest board • library has every glyph for «Библиотека / свободно»
+QUEST PASS Quest board • range has every glyph for «Тир / свободно»
+QUEST PASS Quest board • photolab has every glyph for «Фотолаборатория / свободно»
+QUEST PASS Quest board • cellar has every glyph for «Тёмный погреб / свободно»
+QUEST PASS Quest board • belfry has every glyph for «Звонница / свободно»
+QUEST PASS Quest board • voyage has every glyph for «Ночной рейс / свободно»
+QUEST PASS evening starts with an empty clock and no teams
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] Creaking floor: 1 rug(s) taken up off the grid
+FRAME COST 104 frames in 5.0 s = 20.8 fps, 48 ms/frame; mod 11.5 ms/frame: CabaretPlugin.Update 2.1 ms/frame (104); Snowfall.LateUpdate 2.0 ms/frame (104); FestiveLights.LateUpdate 1.5 ms/frame (104); NativeCabaretClient.Update 1.2 ms/frame (104); PhysGrabObjectImpactDetector.FixedUpdate 0.5 ms/frame (33634); PhysGrabObject.FixedUpdate 0.2 ms/frame (33634); StageRoles.LateUpdate 0.2 ms/frame (104); QuestRooms.Update 0.2 ms/frame (104); DrinkPresentation.LateUpdate 0.2 ms/frame (104); NativeProps.Update 0.2 ms/frame (104); NativeProps.FixedUpdate 0.2 ms/frame (251); Snowmen.Update 0.1 ms/frame (104)
+LOOP COST per frame, ms (104 frames): Update.ScriptRunDelayedDynamicFrameRate 22.8; Update.ScriptRunBehaviourUpdate 6.7; PreLateUpdate.ScriptRunBehaviourLateUpdate 6.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.6; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 1.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.5; PostLateUpdate.PlayerUpdateCanvases 0.4; PreLateUpdate.ParticleSystemBeginUpdateAll 0.3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS no menu open before Esc
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[InputManager] Switch to UI Inputs
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS Esc menu opened in the event room
+QUEST PASS host sees «Квест» in the Esc menu: Игроки | Костюмы | Settings | Main Menu | Quit Game | Квест
+QUEST PASS Esc entry has every glyph for «Квест»
+QUEST PASS Esc menu: 6 buttons, none covering another, all on the canvas
+QUEST SCREEN esc-host
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS Esc menu offers the costumes
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS costumes open on the stock pop-up page
+QUEST PASS all ten costumes are on one page (10)
+QUEST PASS costume cards: 15 buttons, none covering another, all on the canvas
+QUEST PASS costume text has every glyph for «Костюмы»
+QUEST PASS costume text has every glyph for «Назад»
+QUEST PASS costume text has every glyph for «Kaspar»
+QUEST PASS costume text has every glyph for «Щелкунчик-капельмейстер»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Bram»
+QUEST PASS costume text has every glyph for «Пряничный пекарь»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Lucía»
+QUEST PASS costume text has every glyph for «Звёздная хористка»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Sylvie»
+QUEST PASS costume text has every glyph for «Балерина-драже»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Otto»
+QUEST PASS costume text has every glyph for «Заводной игрушечник»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Finn»
+QUEST PASS costume text has every glyph for «Олений глашатай»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Lumi»
+QUEST PASS costume text has every glyph for «Фонарщица сияния»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Alba»
+QUEST PASS costume text has every glyph for «Цветочница»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Noël»
+QUEST PASS costume text has every glyph for «Рождественский дед»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Yelena»
+QUEST PASS costume text has every glyph for «Снегурочка»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Гости»
+QUEST PASS costume text has every glyph for «DJ»
+QUEST PASS costume text has every glyph for «Оператор»
+QUEST PASS costume text has every glyph for «Ведущий»
+QUEST PASS page is titled: Костюмы
+QUEST PASS exactly one costume is marked as worn: Skin 10
+QUEST PASS Skin 1 has its portrait and its role in full: Щелкунчик-капельмейстер at 8.8 pt
+QUEST PASS Skin 2 has its portrait and its role in full: Пряничный пекарь at 10.4 pt
+QUEST PASS Skin 3 has its portrait and its role in full: Звёздная хористка at 10.4 pt
+QUEST PASS Skin 4 has its portrait and its role in full: Балерина-драже at 8.8 pt
+QUEST PASS Skin 5 has its portrait and its role in full: Заводной игрушечник at 10.4 pt
+QUEST PASS Skin 6 has its portrait and its role in full: Олений глашатай at 10.4 pt
+QUEST PASS Skin 7 has its portrait and its role in full: Фонарщица сияния at 10.4 pt
+QUEST PASS Skin 8 has its portrait and its role in full: Цветочница at 10.4 pt
+QUEST PASS Skin 9 has its portrait and its role in full: Рождественский дед at 10.4 pt
+QUEST PASS Skin 10 has its portrait and its role in full: Снегурочка at 10.4 pt
+QUEST PASS Skin 1: Portrait lies on its card (x:80.00, y:240.50, width:72.00, height:72.00) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: Frame lies on its card (x:77.00, y:237.50, width:78.00, height:78.00) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: Costume role lies on its card (x:58.00, y:223.50, width:116.00, height:13.00) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: Equipped lies on its card (x:80.00, y:240.50, width:72.00, height:15.00) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: its name «Kaspar» is on the card (116.00, 207.50) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: picture, then role, then name, none touching: name (x:98.43, y:195.32, width:35.14, height:24.36) role (x:84.20, y:223.50, width:63.60, height:13.00) picture (x:80.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 1 does not cover the title
+QUEST PASS Skin 1 is on the menu canvas (x:58.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 2: Portrait lies on its card (x:202.00, y:240.50, width:72.00, height:72.00) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: Frame lies on its card (x:199.00, y:237.50, width:78.00, height:78.00) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: Costume role lies on its card (x:180.00, y:223.50, width:116.00, height:13.00) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: Equipped lies on its card (x:202.00, y:240.50, width:72.00, height:15.00) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: its name «Bram» is on the card (238.00, 207.50) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: picture, then role, then name, none touching: name (x:224.71, y:195.32, width:26.57, height:24.36) role (x:212.25, y:223.53, width:51.49, height:12.95) picture (x:202.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 2 does not cover the title
+QUEST PASS Skin 2 is on the menu canvas (x:180.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 3: Portrait lies on its card (x:324.00, y:240.50, width:72.00, height:72.00) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: Frame lies on its card (x:321.00, y:237.50, width:78.00, height:78.00) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: Costume role lies on its card (x:302.00, y:223.50, width:116.00, height:13.00) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: Equipped lies on its card (x:324.00, y:240.50, width:72.00, height:15.00) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: its name «Lucía» is on the card (360.00, 207.50) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: picture, then role, then name, none touching: name (x:347.07, y:195.32, width:25.86, height:24.36) role (x:334.52, y:223.53, width:50.97, height:12.95) picture (x:324.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 3 does not cover the title
+QUEST PASS Skin 3 is on the menu canvas (x:302.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 4: Portrait lies on its card (x:446.00, y:240.50, width:72.00, height:72.00) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: Frame lies on its card (x:443.00, y:237.50, width:78.00, height:78.00) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: Costume role lies on its card (x:424.00, y:223.50, width:116.00, height:13.00) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: Equipped lies on its card (x:446.00, y:240.50, width:72.00, height:15.00) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: its name «Sylvie» is on the card (482.00, 208.50) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: picture, then role, then name, none touching: name (x:467.14, y:196.32, width:29.73, height:24.36) role (x:462.29, y:223.50, width:39.42, height:13.00) picture (x:446.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 4 does not cover the title
+QUEST PASS Skin 4 is on the menu canvas (x:424.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 5: Portrait lies on its card (x:568.00, y:240.50, width:72.00, height:72.00) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: Frame lies on its card (x:565.00, y:237.50, width:78.00, height:78.00) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: Costume role lies on its card (x:546.00, y:223.50, width:116.00, height:13.00) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: Equipped lies on its card (x:568.00, y:240.50, width:72.00, height:15.00) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: its name «Otto» is on the card (604.00, 207.50) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: picture, then role, then name, none touching: name (x:593.15, y:195.32, width:21.69, height:24.36) role (x:574.24, y:223.53, width:59.53, height:12.95) picture (x:568.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 5 does not cover the title
+QUEST PASS Skin 5 is on the menu canvas (x:546.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 6: Portrait lies on its card (x:80.00, y:114.50, width:72.00, height:72.00) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: Frame lies on its card (x:77.00, y:111.50, width:78.00, height:78.00) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: Costume role lies on its card (x:58.00, y:97.50, width:116.00, height:13.00) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: Equipped lies on its card (x:80.00, y:114.50, width:72.00, height:15.00) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: its name «Finn» is on the card (116.00, 81.50) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: picture, then role, then name, none touching: name (x:105.33, y:69.32, width:21.34, height:24.36) role (x:92.58, y:97.53, width:46.84, height:12.95) picture (x:80.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 6 does not cover the title
+QUEST PASS Skin 6 is on the menu canvas (x:58.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 7: Portrait lies on its card (x:202.00, y:114.50, width:72.00, height:72.00) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: Frame lies on its card (x:199.00, y:111.50, width:78.00, height:78.00) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: Costume role lies on its card (x:180.00, y:97.50, width:116.00, height:13.00) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: Equipped lies on its card (x:202.00, y:114.50, width:72.00, height:15.00) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: its name «Lumi» is on the card (238.00, 81.50) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: picture, then role, then name, none touching: name (x:226.88, y:69.32, width:22.24, height:24.36) role (x:211.67, y:97.53, width:52.67, height:12.95) picture (x:202.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 7 does not cover the title
+QUEST PASS Skin 7 is on the menu canvas (x:180.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 8: Portrait lies on its card (x:324.00, y:114.50, width:72.00, height:72.00) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: Frame lies on its card (x:321.00, y:111.50, width:78.00, height:78.00) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: Costume role lies on its card (x:302.00, y:97.50, width:116.00, height:13.00) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: Equipped lies on its card (x:324.00, y:114.50, width:72.00, height:15.00) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: its name «Alba» is on the card (360.00, 81.50) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: picture, then role, then name, none touching: name (x:348.63, y:69.32, width:22.75, height:24.36) role (x:343.71, y:97.53, width:32.57, height:12.95) picture (x:324.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 8 does not cover the title
+QUEST PASS Skin 8 is on the menu canvas (x:302.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 9: Portrait lies on its card (x:446.00, y:114.50, width:72.00, height:72.00) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: Frame lies on its card (x:443.00, y:111.50, width:78.00, height:78.00) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: Costume role lies on its card (x:424.00, y:97.50, width:116.00, height:13.00) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: Equipped lies on its card (x:446.00, y:114.50, width:72.00, height:15.00) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: its name «Noël» is on the card (482.00, 81.50) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: picture, then role, then name, none touching: name (x:470.75, y:69.32, width:22.49, height:24.36) role (x:453.31, y:97.53, width:57.38, height:12.95) picture (x:446.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 9 does not cover the title
+QUEST PASS Skin 9 is on the menu canvas (x:424.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 10: Portrait lies on its card (x:568.00, y:114.50, width:72.00, height:72.00) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: Frame lies on its card (x:565.00, y:111.50, width:78.00, height:78.00) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: Costume role lies on its card (x:546.00, y:97.50, width:116.00, height:13.00) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: Equipped lies on its card (x:568.00, y:114.50, width:72.00, height:15.00) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: its name «Yelena» is on the card (604.00, 81.50) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: picture, then role, then name, none touching: name (x:587.51, y:69.32, width:32.98, height:24.36) role (x:588.69, y:97.53, width:30.61, height:12.95) picture (x:568.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 10 does not cover the title
+QUEST PASS Skin 10 is on the menu canvas (x:546.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST SCREEN skins
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 216 frames in 5.0 s = 43.2 fps, 23 ms/frame; mod 9.6 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (216); FestiveLights.LateUpdate 1.6 ms/frame (216); CabaretPlugin.Update 1.4 ms/frame (216); NativeCabaretClient.Update 0.8 ms/frame (216); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (32562); DrinkPresentation.LateUpdate 0.2 ms/frame (216); QuestRooms.Update 0.2 ms/frame (216); StageRoles.LateUpdate 0.2 ms/frame (216); Snowmen.Update 0.1 ms/frame (216); MenuManager.Update 0.1 ms/frame (216); NativeCabaretClient.LateUpdate 0.1 ms/frame (216); PhysGrabObject.Update 0.1 ms/frame (28944)
+LOOP COST per frame, ms (216 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 6.7; Update.ScriptRunBehaviourUpdate 5.3; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.1; PostLateUpdate.FinishFrameRendering 2.8; FixedUpdate.PhysicsFixedUpdate 1.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; PostLateUpdate.PlayerUpdateCanvases 0.3; PostLateUpdate.UpdateCaptureScreenshot 0.2; PostLateUpdate.ScriptRunDelayedDynamicFrameRate 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS clicking a card puts that costume on: Skin 4
+QUEST SCREEN skins-selected
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS Back returns to the Esc menu
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] view: 2 others in the room, 2 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the player list opens on the stock pop-up page
+QUEST PASS one row for every player in the room: 3 of 3
+QUEST SCREEN roster-host
+QUEST PASS row 1 contains the game's own volume slider
+QUEST PASS row has separate name, role and portrait
+QUEST ROSTER 1: native-guest-probe | Гость [<@353.1|>@452.3|−@490.3|+@516.3|В зал@542.3|Выгнать@588.3] row x 48.3..668.3 y 287.8..319.8 screen 1280x720
+QUEST PASS player list name has every glyph for «native-guest-probe»
+QUEST PASS player list role has every glyph for «Гость»
+QUEST PASS another player's row carries the host's four tools: −|+|В зал|Выгнать
+QUEST PASS row 2 contains the game's own volume slider
+QUEST PASS row has separate name, role and portrait
+QUEST ROSTER 2: YURIYS-MAC-MINI | Ведущий · вы [] row x 48.3..668.3 y 255.8..287.8 screen 1280x720
+QUEST PASS player list name has every glyph for «YURIYS-MAC-MINI»
+QUEST PASS player list role has every glyph for «Ведущий · вы»
+QUEST PASS my own row says it is me and the host, and has no tools: YURIYS-MAC-MINI | Ведущий · вы
+QUEST PASS row 3 contains the game's own volume slider
+QUEST PASS row has separate name, role and portrait
+QUEST ROSTER 3: late-social-probe | Гость [<@353.1|>@452.3|−@490.3|+@516.3|В зал@542.3|Выгнать@588.3] row x 48.3..668.3 y 223.8..255.8 screen 1280x720
+QUEST PASS player list name has every glyph for «late-social-probe»
+QUEST PASS player list role has every glyph for «Гость»
+QUEST PASS another player's row carries the host's four tools: −|+|В зал|Выгнать
+QUEST PASS there is somebody else in the list
+QUEST PASS player list: 13 buttons, none covering another, all on the canvas
+QUEST PASS player list: every row text is shown whole
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 225 frames in 5.0 s = 45.0 fps, 22 ms/frame; mod 9.7 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (225); FestiveLights.LateUpdate 1.6 ms/frame (225); CabaretPlugin.Update 1.4 ms/frame (225); NativeCabaretClient.Update 0.9 ms/frame (225); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33098); DrinkPresentation.LateUpdate 0.2 ms/frame (225); QuestRooms.Update 0.2 ms/frame (225); StageRoles.LateUpdate 0.2 ms/frame (225); NativeRosterRow.Update 0.2 ms/frame (396); NativeCabaretClient.LateUpdate 0.2 ms/frame (225); Snowmen.Update 0.1 ms/frame (225); PhysGrabObject.FixedUpdate 0.1 ms/frame (33098)
+LOOP COST per frame, ms (225 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 6.0; Update.ScriptRunBehaviourUpdate 5.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.8; PostLateUpdate.FinishFrameRendering 2.9; FixedUpdate.PhysicsFixedUpdate 1.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; PostLateUpdate.PlayerUpdateCanvases 0.3; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateCaptureScreenshot 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the host's «−» reached the server: everybody hears 1 at 80%
+QUEST PASS and the row says so: Гость
+Всем 80%
+QUEST SCREEN roster-quieter
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS «+» puts the player back to full: 100
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS Back returns to the Esc menu
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 249 frames in 5.0 s = 49.8 fps, 20 ms/frame; mod 9.2 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (249); FestiveLights.LateUpdate 1.6 ms/frame (249); CabaretPlugin.Update 1.4 ms/frame (249); NativeCabaretClient.Update 0.8 ms/frame (249); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); DrinkPresentation.LateUpdate 0.2 ms/frame (249); QuestRooms.Update 0.2 ms/frame (249); StageRoles.LateUpdate 0.2 ms/frame (249); NativeCabaretClient.LateUpdate 0.1 ms/frame (249); Snowmen.Update 0.1 ms/frame (249); PhysGrabObject.Update 0.1 ms/frame (33366); MenuManager.Update 0.1 ms/frame (249)
+LOOP COST per frame, ms (249 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.2; Update.ScriptRunBehaviourUpdate 5.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.6; PostLateUpdate.FinishFrameRendering 2.8; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.2
+QUEST PASS quest console is the stock pop-up page
+QUEST SCREEN console-rooms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST ROWS rooms
+Гардеробная — свободна [Старт]
+Телеграф — свободна · от 2 игроков [Старт]
+Весы — свободна [Старт]
+Сундук — свободна [Старт]
+Склад — свободна [Старт]
+Сортировка почты — свободна [Старт]
+Часовая мастерская — свободна [Старт]
+Котельная — свободна · от 2 игроков [Старт]
+Скрипучий пол — свободна · от 2 игроков [Старт]
+Кладовая памяти — свободна [Старт]
+Зеркальная галерея — свободна [Старт]
+Страница 1 из 2 [Далее]
+QUEST PASS rooms view lists eleven rooms free with a start button and a page-turn row: Страница 1 из 2 [Далее]
+QUEST PASS rooms view: 20 buttons, none covering another, all on the canvas
+QUEST PASS rooms view: every row text is shown whole
+QUEST PASS console text has every glyph for «ВЕДУЩИЙ · Комнаты · 0/12 (1/2)»
+QUEST PASS console text has every glyph for «Гардеробная — свободна»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Телеграф — свободна · от 2 игроков»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Весы — свободна»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Сундук — свободна»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Склад — свободна»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Сортировка почты — свободна»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Часовая мастерская — свободна»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Котельная — свободна · от 2 игроков»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Скрипучий пол — свободна · от 2 игроков»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Кладовая памяти — свободна»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Зеркальная галерея — свободна»
+QUEST PASS console text has every glyph for «Старт»
+QUEST PASS console text has every glyph for «Страница 1 из 2»
+QUEST PASS console text has every glyph for «Далее»
+QUEST PASS console text has every glyph for «Назад»
+QUEST PASS console text has every glyph for «Полночь»
+QUEST PASS console text has every glyph for «Комнаты»
+QUEST PASS console text has every glyph for «Команды»
+QUEST PASS console text has every glyph for «Игроки»
+QUEST PASS console text has every glyph for «Очки»
+QUEST PASS console text has every glyph for «Свет»
+QUEST PASS console text has every glyph for «Экран»
+QUEST PASS console header shows the clock and the page: ВЕДУЩИЙ · Комнаты · 0/12 (1/2)
+QUEST CLICK Далее
+QUEST PASS page-turn button in the list
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST ROWS rooms
+Мост — свободна [Старт]
+Оранжерея — свободна [Старт]
+Кухня — свободна [Старт]
+Противовес — свободна · от 2 игроков [Старт]
+Библиотека — свободна · от 2 игроков [Старт]
+Тир — свободна [Старт]
+Фотолаборатория — свободна · от 2 игроков [Старт]
+Тёмный погреб — свободна [Старт]
+Звонница — свободна [Старт]
+Ночной рейс — свободна [Старт]
+Страница 2 из 2 [Далее]
+QUEST PASS second page lists the other ten rooms: Мост — свободна [Старт] / Оранжерея — свободна [Старт] / Кухня — свободна [Старт] / Противовес — свободна · от 2 игроков [Старт] / Библиотека — свободна · от 2 игроков [Старт] / Тир — свободна [Старт] / Фотолаборатория — свободна · от 2 игроков [Старт] / Тёмный погреб — свободна [Старт] / Звонница — свободна [Старт] / Ночной рейс — свободна [Старт] / Страница 2 из 2 [Далее]
+QUEST PASS rooms view page 2: 19 buttons, none covering another, all on the canvas
+QUEST PASS rooms view page 2: every row text is shown whole
+QUEST PASS console text page 2 has every glyph for «ВЕДУЩИЙ · Комнаты · 0/12 (2/2)»
+QUEST PASS console text page 2 has every glyph for «Мост — свободна»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Оранжерея — свободна»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Кухня — свободна»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Противовес — свободна · от 2 игроков»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Библиотека — свободна · от 2 игроков»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Тир — свободна»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Фотолаборатория — свободна · от 2 игроков»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Тёмный погреб — свободна»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Звонница — свободна»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Ночной рейс — свободна»
+QUEST PASS console text page 2 has every glyph for «Старт»
+QUEST PASS console text page 2 has every glyph for «Страница 2 из 2»
+QUEST PASS console text page 2 has every glyph for «Далее»
+QUEST PASS console text page 2 has every glyph for «Назад»
+QUEST PASS console text page 2 has every glyph for «Полночь»
+QUEST PASS console text page 2 has every glyph for «Комнаты»
+QUEST PASS console text page 2 has every glyph for «Команды»
+QUEST PASS console text page 2 has every glyph for «Игроки»
+QUEST PASS console text page 2 has every glyph for «Очки»
+QUEST PASS console text page 2 has every glyph for «Свет»
+QUEST PASS console text page 2 has every glyph for «Экран»
+QUEST SCREEN console-rooms-2
+QUEST CLICK Далее
+QUEST PASS page-turn wraps round
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST ROWS rooms
+Гардеробная — свободна [Старт]
+Телеграф — свободна · от 2 игроков [Старт]
+Весы — свободна [Старт]
+Сундук — свободна [Старт]
+Склад — свободна [Старт]
+Сортировка почты — свободна [Старт]
+Часовая мастерская — свободна [Старт]
+Котельная — свободна · от 2 игроков [Старт]
+Скрипучий пол — свободна · от 2 игроков [Старт]
+Кладовая памяти — свободна [Старт]
+Зеркальная галерея — свободна [Старт]
+Страница 1 из 2 [Далее]
+QUEST PASS back on the first page
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST CLICK Команды
+QUEST PASS «Команды» button present
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST ROWS teams
+Раздать гостей по 4 [−|+|Раздать]
+Уровень сложности: обычный [−|+]
+QUEST CLICK Раздать
+QUEST PASS «Раздать» present
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST CLICK Точно?
+QUEST PASS dealing asks once more on the same button
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 242 frames in 5.0 s = 48.3 fps, 21 ms/frame; mod 9.3 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (242); FestiveLights.LateUpdate 1.7 ms/frame (242); CabaretPlugin.Update 1.4 ms/frame (242); NativeCabaretClient.Update 0.8 ms/frame (242); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33634); DrinkPresentation.LateUpdate 0.2 ms/frame (242); QuestRooms.Update 0.2 ms/frame (242); StageRoles.LateUpdate 0.2 ms/frame (242); Snowmen.Update 0.1 ms/frame (242); MenuManager.Update 0.1 ms/frame (242); NativeCabaretClient.LateUpdate 0.1 ms/frame (242); PhysGrabObject.Update 0.1 ms/frame (32428)
+LOOP COST per frame, ms (242 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.9; Update.ScriptRunBehaviourUpdate 5.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.5; PostLateUpdate.FinishFrameRendering 2.8; FixedUpdate.PhysicsFixedUpdate 1.0; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.3; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateCaptureScreenshot 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS dealing put the two guests in team 1 and left the host out: [{"id":1,"members":[1,3],"name":"","place":"train"}]
+QUEST ROWS teams
+Раздать гостей по 4 [−|+|Раздать]
+Уровень сложности: обычный [−|+]
+команда 1 (2) · поезд [Имя|В зал|На поезд]
+QUEST PASS teams view shows team 1 waiting on the train, with rename and both send buttons
+QUEST PASS teams text has every glyph for «ВЕДУЩИЙ · Команды»
+QUEST PASS teams text has every glyph for «Раздать гостей по 4»
+QUEST PASS teams text has every glyph for «Раздать»
+QUEST PASS teams text has every glyph for «+»
+QUEST PASS teams text has every glyph for «−»
+QUEST PASS teams text has every glyph for «Уровень сложности: обычный»
+QUEST PASS teams text has every glyph for «+»
+QUEST PASS teams text has every glyph for «−»
+QUEST PASS teams text has every glyph for «команда 1 (2) · поезд»
+QUEST PASS teams text has every glyph for «На поезд»
+QUEST PASS teams text has every glyph for «В зал»
+QUEST PASS teams text has every glyph for «Имя»
+QUEST PASS teams text has every glyph for «Назад»
+QUEST PASS teams text has every glyph for «Сброс»
+QUEST PASS teams text has every glyph for «Комнаты»
+QUEST PASS teams text has every glyph for «Команды»
+QUEST PASS teams text has every glyph for «Игроки»
+QUEST PASS teams text has every glyph for «Очки»
+QUEST PASS teams text has every glyph for «Свет»
+QUEST PASS teams text has every glyph for «Экран»
+QUEST PASS teams view: 16 buttons, none covering another, all on the canvas
+QUEST PASS teams view: every row text is shown whole
+QUEST SCREEN console-teams
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST CLICK Имя @ команда 1
+QUEST PASS «Имя» on the team row
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS rename opens the stock text prompt
+QUEST PASS prompt text has every glyph for «Название команды 1»
+QUEST PASS prompt buttons are in the console's language
+QUEST SCREEN console-rename
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS rename reached the server
+QUEST ROWS renamed
+Раздать гостей по 4 [−|+|Раздать]
+Уровень сложности: обычный [−|+]
+Лисы (2) · поезд [Имя|В зал|На поезд]
+QUEST PASS console is back on top and shows the new name
+QUEST CLICK Игроки
+QUEST PASS «Игроки» present
+FRAME COST 224 frames in 5.0 s = 44.6 fps, 22 ms/frame; mod 9.9 ms/frame: Snowfall.LateUpdate 2.1 ms/frame (224); FestiveLights.LateUpdate 1.7 ms/frame (224); CabaretPlugin.Update 1.5 ms/frame (224); NativeCabaretClient.Update 0.9 ms/frame (224); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33634); DrinkPresentation.LateUpdate 0.2 ms/frame (224); Snowmen.Update 0.2 ms/frame (224); QuestRooms.Update 0.2 ms/frame (224); StageRoles.LateUpdate 0.2 ms/frame (224); NativeCabaretClient.LateUpdate 0.2 ms/frame (224); PhysGrabObject.FixedUpdate 0.1 ms/frame (33634); PhysGrabObject.Update 0.1 ms/frame (30016)
+LOOP COST per frame, ms (224 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.6; Update.ScriptRunBehaviourUpdate 5.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.2; PostLateUpdate.FinishFrameRendering 2.9; FixedUpdate.PhysicsFixedUpdate 1.3; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; TimeUpdate.(end) 0.3; PostLateUpdate.PlayerUpdateCanvases 0.2; PostLateUpdate.UpdateCaptureScreenshot 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST ROWS players
+native-guest-probe — команда 1 [−|+|В зал]
+YURIYS-MAC-MINI — ведущий [−|+|В зал]
+late-social-probe — команда 1 [−|+|В зал]
+QUEST PASS players view lists everyone with team or role
+QUEST PASS every player's row offers «В зал»
+QUEST PASS bottom row offers «Собрать всех в зал»
+QUEST PASS players view: 17 buttons, none covering another, all on the canvas
+QUEST PASS players view: every row text is shown whole
+QUEST SCREEN console-players
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST CLICK Очки
+QUEST PASS «Очки» present
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST ROWS scores
+Поиск предмета · спрятать 3 [−|+|Спрятать]
+Экран сцены: очки скрыты [Показать]
+1. native-guest-probe — 0 оч. · находок 0 · комнат 0 [−|+]
+2. late-social-probe — 0 оч. · находок 0 · комнат 0 [−|+]
+QUEST PASS scores view is titled
+QUEST PASS scores view offers the hunt, the screen switch and a line per guest: Поиск предмета · спрятать 3 [−|+|Спрятать] / Экран сцены: очки скрыты [Показать] / 1. native-guest-probe — 0 оч. · находок 0 · комнат 0 [−|+] / 2. late-social-probe — 0 оч. · находок 0 · комнат 0 [−|+]
+QUEST PASS scores view: 16 buttons, none covering another, all on the canvas
+QUEST PASS scores view: every row text is shown whole
+QUEST PASS scores text has every glyph for «ВЕДУЩИЙ · Очки»
+QUEST PASS scores text has every glyph for «Поиск предмета · спрятать 3»
+QUEST PASS scores text has every glyph for «Спрятать»
+QUEST PASS scores text has every glyph for «+»
+QUEST PASS scores text has every glyph for «−»
+QUEST PASS scores text has every glyph for «Экран сцены: очки скрыты»
+QUEST PASS scores text has every glyph for «Показать»
+QUEST PASS scores text has every glyph for «1. native-guest-probe — 0 оч. · находок 0 · комнат 0»
+QUEST PASS scores text has every glyph for «+»
+QUEST PASS scores text has every glyph for «−»
+QUEST PASS scores text has every glyph for «2. late-social-probe — 0 оч. · находок 0 · комнат 0»
+QUEST PASS scores text has every glyph for «+»
+QUEST PASS scores text has every glyph for «−»
+QUEST PASS scores text has every glyph for «Назад»
+QUEST PASS scores text has every glyph for «Обнулить»
+QUEST PASS scores text has every glyph for «Комнаты»
+QUEST PASS scores text has every glyph for «Команды»
+QUEST PASS scores text has every glyph for «Игроки»
+QUEST PASS scores text has every glyph for «Очки»
+QUEST PASS scores text has every glyph for «Свет»
+QUEST PASS scores text has every glyph for «Экран»
+QUEST PASS bottom row offers to clear the scores
+QUEST SCREEN console-scores
+QUEST CLICK + @ 1. nativ
+QUEST PASS a point by hand
+QUEST CLICK Показать
+QUEST PASS «Показать» present
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the switch reached the server and the row says so: Экран сцены: очки показаны [Убрать]
+QUEST PASS the hand-given point shows and sorts first: 1. native-guest-probe — 1 оч. · находок 0 · комнат 0 [−|+]
+QUEST PASS the score board hangs on the stage
+QUEST PASS board text: ОЧКИ ВЕЧЕРА | Часы усадьбы: 0 из 12 | <color=#8FA3C8>1.</color><pos=11%>native-guest-pro…<pos=84%><color=#FFD15A>1</color> / <color=#8FA3C8>2.</color><pos=11%>late-social-probe<pos=84%><color=#FFD15A>0</color> | 
+QUEST PASS stage board has every glyph for «ОЧКИ ВЕЧЕРА»
+QUEST PASS stage board «Title» is really drawn: 11 characters 0.33 m tall at 5.0
+QUEST PASS stage board has every glyph for «Часы усадьбы: 0 из 12»
+QUEST PASS stage board «Note» is really drawn: 21 characters 0.20 m tall at 2.4
+QUEST PASS stage board has every glyph for «1.native-guest-pro…1 / 2.late-social-probe0»
+QUEST PASS stage board «Left» is really drawn: 41 characters 1.13 m tall at 3.0
+QUEST CLICK Комнаты
+QUEST PASS «Комнаты» present (2.19: through «Свет» and «Экран»)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 230 frames in 5.0 s = 45.8 fps, 22 ms/frame; mod 9.9 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (230); FestiveLights.LateUpdate 1.7 ms/frame (230); CabaretPlugin.Update 1.4 ms/frame (230); NativeCabaretClient.Update 0.9 ms/frame (230); StageRoles.LateUpdate 0.5 ms/frame (230); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33634); DrinkPresentation.LateUpdate 0.2 ms/frame (230); QuestRooms.Update 0.2 ms/frame (230); NativeCabaretClient.LateUpdate 0.2 ms/frame (230); Snowmen.Update 0.1 ms/frame (230); MenuManager.Update 0.1 ms/frame (230); PhysGrabObject.Update 0.1 ms/frame (30820)
+LOOP COST per frame, ms (230 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 6.2; Update.ScriptRunBehaviourUpdate 5.3; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.7; PostLateUpdate.FinishFrameRendering 2.9; FixedUpdate.PhysicsFixedUpdate 1.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.2
+QUEST PASS rooms that need two roles say so: Телеграф — свободна · от 2 игроков [Старт]
+QUEST CLICK Старт @ Гардеробная
+QUEST PASS start button on the Гардеробная row
+[Native Cabaret] Wardrobe photograph: 2 in the studio (costumes 9,2, 1 on the left, face 5), figures 2.40 m tall, palms from the wing
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS wardrobe runs for team 1
+QUEST CLICK Старт @ Телеграф
+QUEST PASS start on a second room for the same team
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+QUEST PASS server refused the second room
+QUEST PASS console says why: «Команда сейчас в комнате»
+QUEST PASS refusal notice has every glyph for «Команда сейчас в комнате»
+QUEST SCREEN console-refusal
+QUEST CLICK Пропуск @ Гардеробная
+QUEST PASS skip button
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+[Native Cabaret] Wardrobe photograph taken and printed in 3150 ms (9,2|1|5, tones 0.11..0.79)
+QUEST PASS one press does not skip
+QUEST CLICK Точно? @ Гардеробная
+QUEST PASS skip asks once more on the same button
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+QUEST PASS confirmed skip closed the room
+QUEST CLICK Старт @ Телеграф
+QUEST PASS start button on the Телеграф row
+FRAME COST 184 frames in 5.0 s = 36.7 fps, 27 ms/frame; mod 16.2 ms/frame: QuestRooms.Update 6.4 ms/frame (184); Snowfall.LateUpdate 2.0 ms/frame (184); FestiveLights.LateUpdate 1.7 ms/frame (184); CabaretPlugin.Update 1.5 ms/frame (184); NativeCabaretClient.Update 0.8 ms/frame (184); PhysGrabObjectImpactDetector.FixedUpdate 0.3 ms/frame (33500); DrinkPresentation.LateUpdate 0.2 ms/frame (184); QuestConsole.Update 0.2 ms/frame (184); StageRoles.LateUpdate 0.2 ms/frame (184); MenuManager.Update 0.2 ms/frame (184); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500); Snowmen.Update 0.1 ms/frame (184)
+LOOP COST per frame, ms (184 frames): Update.ScriptRunBehaviourUpdate 11.8; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.1; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.3; PostLateUpdate.FinishFrameRendering 2.8; FixedUpdate.PhysicsFixedUpdate 1.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.9; PostLateUpdate.PlayerUpdateCanvases 0.4; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.2
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+QUEST PASS console start reached the server: telegraph runs for team 1
+QUEST PASS both members were teleported into the wing
+QUEST PASS member stands inside the telegraph room (182.50, 0.85, -94.00)
+QUEST ROWS running
+Гардеробная — свободна [Старт]
+Телеграф — Лисы · 4:59 · ош. 0 [Подсказка|Пропуск]
+Весы — свободна [Старт]
+Сундук — свободна [Старт]
+Склад — свободна [Старт]
+Сортировка почты — свободна [Старт]
+Часовая мастерская — свободна [Старт]
+Котельная — свободна · от 2 игроков [Старт]
+Скрипучий пол — свободна · от 2 игроков [Старт]
+Кладовая памяти — свободна [Старт]
+Зеркальная галерея — свободна [Старт]
+Страница 1 из 2 [Далее]
+QUEST PASS running room shows team, clock, hint and skip
+QUEST PASS running rooms view: 22 buttons, none covering another, all on the canvas
+QUEST PASS running rooms view: every row text is shown whole
+QUEST PASS bottom row names the team the start buttons send
+QUEST SCREEN console-running
+QUEST CLICK Подсказка @ Телеграф
+QUEST PASS hint button
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+QUEST PASS hint reached the room: Шифр видно только с одной стороны стекла. Диктуйте номера по порядку — кнопки нажимает другая сторона.
+QUEST PASS room board shows the running puzzle: <b>Телеграф</b>  <size=70%>Лисы · 4:58</size> / Шифр: <b>6  3  5  1  4  5</b> / Введено 0 из 6 / <size=60%><i>Шифр видно только с одной стороны стекла. Диктуйте номера по порядку — кнопки нажимает другая сторона.</i></size>
+QUEST PASS running board has every glyph for «Телеграф  Лисы · 4:58 / Шифр: 6  3  5  1  4  5 / Введено 0 из 6 / Шифр видно только с одной стороны стекла. Диктуйте номера по порядку — кнопки нажимает другая сторона.»
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+[Native Cabaret] view: 2 others in the room, 2 drawn, quiet spells 0, last word 20 ms ago
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+[InputManager] Switch to Player Inputs
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+NATIVE VIEW status=team_is_playing active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 227 frames in 5.1 s = 44.8 fps, 22 ms/frame; mod 9.5 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (227); FestiveLights.LateUpdate 1.7 ms/frame (227); CabaretPlugin.Update 1.4 ms/frame (227); NativeCabaretClient.Update 0.8 ms/frame (227); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33902); QuestRooms.Update 0.2 ms/frame (227); DrinkPresentation.LateUpdate 0.2 ms/frame (227); StageRoles.LateUpdate 0.2 ms/frame (227); Snowmen.Update 0.1 ms/frame (227); NativeCabaretClient.LateUpdate 0.1 ms/frame (227); PhysGrabObject.Update 0.1 ms/frame (30418); MenuManager.Update 0.1 ms/frame (227)
+LOOP COST per frame, ms (227 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 7.7; Update.ScriptRunBehaviourUpdate 5.1; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.2; PostLateUpdate.FinishFrameRendering 2.7; FixedUpdate.PhysicsFixedUpdate 1.0; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.3; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 82 frames in 5.0 s = 16.4 fps, 61 ms/frame; mod 11.7 ms/frame: CabaretPlugin.Update 2.1 ms/frame (82); Snowfall.LateUpdate 2.0 ms/frame (82); FestiveLights.LateUpdate 1.7 ms/frame (82); NativeCabaretClient.Update 1.4 ms/frame (82); PhysGrabObjectImpactDetector.FixedUpdate 0.6 ms/frame (33634); PhysGrabObject.FixedUpdate 0.3 ms/frame (33634); QuestRooms.Update 0.2 ms/frame (82); StageRoles.LateUpdate 0.2 ms/frame (82); NativeProps.FixedUpdate 0.2 ms/frame (251); DrinkPresentation.LateUpdate 0.2 ms/frame (82); NativeCabaretClient.LateUpdate 0.1 ms/frame (82); Snowmen.Update 0.1 ms/frame (82)
+LOOP COST per frame, ms (82 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 41.9; Update.ScriptRunBehaviourUpdate 6.9; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.8; PostLateUpdate.FinishFrameRendering 2.8; FixedUpdate.PhysicsFixedUpdate 2.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.8; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS skipped room is recorded and gives no minute
+QUEST PASS skipped team went back to the hall
+QUEST PASS local body really stands in the telegraph room after the teleport (182.50, 0.00, -94.00)
+QUEST PASS FOCUS line shows the room and progress but not the code the presser must not see: <b>FOCUS > </b>Телеграф · 4:58 · Введено 0 из 6
+QUEST PASS FOCUS line has every glyph for «FOCUS > Телеграф · 4:58 · Введено 0 из 6»
+QUEST PASS board shows the renamed team: <b>Телеграф</b>  <size=70%>Совы · 4:58</size> / Шифр виден только с той стороны стекла / Введено 0 из 6
+QUEST SCREEN room-telegraph-hud
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS stock item prompt offers the press: [E]  Нажать кнопку 4
+QUEST PASS item prompt has every glyph for «[E]  Нажать кнопку 4»
+QUEST SCREEN room-telegraph-prompt
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 402 frames in 5.0 s = 80.2 fps, 12 ms/frame; mod 6.1 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (402); CabaretPlugin.Update 0.9 ms/frame (402); NativeCabaretClient.Update 0.6 ms/frame (402); QuestRooms.Update 0.4 ms/frame (402); DrinkPresentation.LateUpdate 0.2 ms/frame (402); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33500); Snowmen.Update 0.1 ms/frame (402); StageRoles.LateUpdate 0.1 ms/frame (402); PhysGrabObject.Update 0.1 ms/frame (53868); NativeCabaretClient.LateUpdate 0.1 ms/frame (402); CameraBob.Update 0.1 ms/frame (402); PhysGrabObjectImpactDetector.Update 0.1 ms/frame (53868)
+LOOP COST per frame, ms (402 frames): Update.ScriptRunBehaviourUpdate 4.3; PreLateUpdate.ScriptRunBehaviourLateUpdate 2.5; PostLateUpdate.FinishFrameRendering 2.1; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.9; FixedUpdate.PhysicsFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.4; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateAllRenderers 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 431 frames in 5.0 s = 86.0 fps, 12 ms/frame; mod 5.5 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (431); CabaretPlugin.Update 0.8 ms/frame (431); NativeCabaretClient.Update 0.6 ms/frame (431); QuestRooms.Update 0.2 ms/frame (431); DrinkPresentation.LateUpdate 0.2 ms/frame (431); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33634); Snowmen.Update 0.1 ms/frame (431); StageRoles.LateUpdate 0.1 ms/frame (431); PhysGrabObject.Update 0.1 ms/frame (57754); NativeCabaretClient.LateUpdate 0.1 ms/frame (431); PhysGrabObjectImpactDetector.Update 0.1 ms/frame (57754); PlayerAvatarVisuals.Update 0.1 ms/frame (431)
+LOOP COST per frame, ms (431 frames): Update.ScriptRunBehaviourUpdate 3.8; PreLateUpdate.ScriptRunBehaviourLateUpdate 2.2; PostLateUpdate.FinishFrameRendering 2.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.0; FixedUpdate.PhysicsFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.4; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateAllRenderers 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 323 frames in 5.0 s = 64.5 fps, 16 ms/frame; mod 6.5 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (323); CabaretPlugin.Update 1.1 ms/frame (323); NativeCabaretClient.Update 0.7 ms/frame (323); QuestRooms.Update 0.3 ms/frame (323); Snowfall.LateUpdate 0.2 ms/frame (323); DrinkPresentation.LateUpdate 0.2 ms/frame (323); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); CameraBob.Update 0.2 ms/frame (323); StageRoles.LateUpdate 0.1 ms/frame (323); Snowmen.Update 0.1 ms/frame (323); PhysGrabObject.Update 0.1 ms/frame (43282); NativeCabaretClient.LateUpdate 0.1 ms/frame (323)
+LOOP COST per frame, ms (324 frames): Update.ScriptRunBehaviourUpdate 4.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.4; PreLateUpdate.ScriptRunBehaviourLateUpdate 2.5; PostLateUpdate.FinishFrameRendering 2.2; FixedUpdate.PhysicsFixedUpdate 0.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; PostLateUpdate.PlayerUpdateCanvases 0.4; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateAllRenderers 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS walking the code solved the room: [{"level":"normal","mistakes":0,"outcome":"skipped","room":"wardrobe","seconds":3,"team":1},{"level":"normal","mistakes":0,"outcome":"skipped","room":"telegraph","seconds":10,"team":1},{"level":"normal","mistakes":0,"outcome":"solved","room":"telegraph","seconds":14,"team":2}]
+QUEST PASS the clock gained a minute
+QUEST PASS solver was returned to the hall (-0.92, 0.00, -74.92)
+QUEST PASS big message says РЕШЕНО: РЕШЕНО
+QUEST SCREEN solved-banner
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[InputManager] Switch to UI Inputs
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS operator sees «Оператор» in the Esc menu: Оператор
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST ROWS camera
+Экран сцены: выключен [В эфир]
+Полёт: выключен · меня видно [Скрыться|Взлететь]
+Камера свободна []
+Идёт: Зеркальная галерея — Совы · 5:57 [К команде|Следить]
+native-guest-probe · к2 · Зеркальная галерея [К нему|Следить]
+late-social-probe · ведущий · усадьба [К нему|Следить]
+QUEST PASS operator's desk opens with the screen, flight and follow rows
+QUEST PASS the room in play is offered first
+QUEST PASS players are listed with their room and both buttons
+QUEST PASS camera view: 12 buttons, none covering another, all on the canvas
+QUEST PASS camera view: every row text is shown whole
+QUEST SCREEN console-camera
+QUEST CLICK В эфир @ Экран сцены
+QUEST PASS «В эфир» on the screen row
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 227 frames in 5.0 s = 45.4 fps, 22 ms/frame; mod 9.4 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (227); FestiveLights.LateUpdate 1.5 ms/frame (227); CabaretPlugin.Update 1.5 ms/frame (227); NativeCabaretClient.Update 0.9 ms/frame (227); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); StageRoles.LateUpdate 0.2 ms/frame (227); QuestRooms.Update 0.2 ms/frame (227); DrinkPresentation.LateUpdate 0.2 ms/frame (227); Snowmen.Update 0.1 ms/frame (227); NativeCabaretClient.LateUpdate 0.1 ms/frame (227); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500); PhysGrabObject.Update 0.1 ms/frame (30418)
+LOOP COST per frame, ms (227 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 5.4; Update.ScriptRunBehaviourUpdate 5.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.0; PostLateUpdate.FinishFrameRendering 2.9; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; PostLateUpdate.PlayerUpdateCanvases 0.3; PostLateUpdate.UpdateCaptureScreenshot 0.2; TimeUpdate.(end) 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the operator's picture is on the stage screen: 2
+QUEST PASS the desk says the screen is on air: ЭКРАН СЦЕНЫ: В ЭФИРЕ · усадьба [Снять с эфира]
+QUEST SCREEN console-on-air
+QUEST CLICK Снять с эфира @ ЭКРАН СЦЕНЫ
+QUEST PASS «Снять с эфира» on the screen row
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] view: 2 others in the room, 2 drawn, quiet spells 0, last word 0 ms ago
+QUEST PASS the screen is off again: Экран сцены: выключен [В эфир]
+QUEST CLICK К нему @ native-gue
+QUEST PASS «К нему» on the peer's row
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS operator jumped into the peer's room and flies
+QUEST PASS operator's local camera body is by the player (2.00 m)
+QUEST SCREEN operator-goto
+QUEST CLICK Следить @ native-gue
+QUEST PASS «Следить» on the peer's row
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 286 frames in 5.0 s = 57.2 fps, 17 ms/frame; mod 7.5 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (286); CabaretPlugin.Update 1.2 ms/frame (286); Snowfall.LateUpdate 0.9 ms/frame (286); NativeCabaretClient.Update 0.7 ms/frame (286); StageRoles.LateUpdate 0.3 ms/frame (286); QuestRooms.Update 0.2 ms/frame (286); DrinkPresentation.LateUpdate 0.2 ms/frame (286); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33634); QuestConsole.Update 0.1 ms/frame (286); Snowmen.Update 0.1 ms/frame (286); PhysGrabObject.Update 0.1 ms/frame (38324); NativeCabaretClient.LateUpdate 0.1 ms/frame (286)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+LOOP COST per frame, ms (293 frames): Update.ScriptRunBehaviourUpdate 4.7; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.4; PreLateUpdate.ScriptRunBehaviourLateUpdate 3.3; PostLateUpdate.FinishFrameRendering 2.5; FixedUpdate.PhysicsFixedUpdate 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+QUEST PASS follow is canonical
+QUEST PASS the desk shows who is followed: Экран сцены: выключен [В эфир] / Полёт: включён · меня видно [Скрыться|Приземлиться] / Слежу за: native-guest-probe [Отпустить]
+QUEST SCREEN console-follow
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[InputManager] Switch to Player Inputs
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS operator kept station on the walking player (2.38 m)
+QUEST SCREEN operator-follow
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 406 frames in 5.0 s = 81.2 fps, 12 ms/frame; mod 5.4 ms/frame: FestiveLights.LateUpdate 1.1 ms/frame (406); CabaretPlugin.Update 0.9 ms/frame (406); NativeCabaretClient.Update 0.6 ms/frame (406); DrinkPresentation.LateUpdate 0.2 ms/frame (406); QuestRooms.Update 0.2 ms/frame (406); Snowmen.Update 0.1 ms/frame (406); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33500); StageRoles.LateUpdate 0.1 ms/frame (406); PhysGrabObject.Update 0.1 ms/frame (54404); PhysGrabObjectImpactDetector.Update 0.1 ms/frame (54404); NativeCabaretClient.LateUpdate 0.1 ms/frame (406); PlayerAvatarVisuals.Update 0.1 ms/frame (501)
+QUEST PASS follow released
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+LOOP COST per frame, ms (407 frames): Update.ScriptRunBehaviourUpdate 3.9; PreLateUpdate.ScriptRunBehaviourLateUpdate 2.2; PostLateUpdate.FinishFrameRendering 1.9; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.7; FixedUpdate.PhysicsFixedUpdate 0.6; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PostLateUpdate.UpdateAllRenderers 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS revoked operator is back in the estate (-0.92, 0.00, -74.92)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS train publishes twenty berths
+QUEST PASS the game was seated in a trailing carriage, berth 4 of [0,0,0,0,2,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+QUEST PASS carriage music loops a thirty-second piece (30.00 s)
+QUEST PASS music has level and a clean loop seam (peak 0.50, seam 0.004)
+QUEST PASS carriage 2 is dressed like the first (6 renderers, 1 lights, wheels, lantern, fairy lights) at (29.41, 0.03, -80.21)
+QUEST PASS carriage 3 is dressed like the first (6 renderers, 1 lights, wheels, lantern, fairy lights) at (30.71, 0.15, -75.76)
+QUEST PASS carriage 4 is dressed like the first (6 renderers, 1 lights, wheels, lantern, fairy lights) at (35.07, 0.40, -73.59)
+QUEST PASS carriage 5 is dressed like the first (6 renderers, 1 lights, wheels, lantern, fairy lights) at (39.37, 0.76, -71.56)
+QUEST PASS seated body follows the server (29.03, 1.26, -81.30)
+QUEST SCREEN train-seated
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 225 frames in 5.0 s = 44.9 fps, 22 ms/frame; mod 9.1 ms/frame: Snowfall.LateUpdate 2.1 ms/frame (225); CabaretPlugin.Update 1.5 ms/frame (225); FestiveLights.LateUpdate 1.4 ms/frame (225); NativeCabaretClient.Update 0.9 ms/frame (225); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (30820); DrinkPresentation.LateUpdate 0.2 ms/frame (225); StageRoles.LateUpdate 0.2 ms/frame (225); QuestRooms.Update 0.2 ms/frame (225); Snowmen.Update 0.1 ms/frame (225); NativeCabaretClient.LateUpdate 0.1 ms/frame (225); PhysGrabObject.Update 0.1 ms/frame (30150); PhysGrabObject.FixedUpdate 0.1 ms/frame (30820)
+LOOP COST per frame, ms (222 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 7.3; Update.ScriptRunBehaviourUpdate 5.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.0; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 1.0; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+QUEST PASS the hunt runs: {
+  "count": 8,
+  "found": [],
+  "hint": [
+    "Вокзал",
+    "Двор",
+    "За залом",
+    "Кабаре-зал",
+    "Колокольный переезд",
+    "Ледник",
+    "Почтовый архив",
+    "Снежный навес"
+  ],
+  "items": [],
+  "kind": 0,
+  "remaining": 299,
+  "round": 1,
+  "running": true
+}
+QUEST PASS nothing is shown to a client before somebody is near
+QUEST PASS FOCUS line carries the hunt and the hint: <b>FOCUS > </b>Поиск · Золотой подарок · найдено 0 из 8 · 4:59 · ищите: Вокзал, Двор, За залом и ещё 5
+QUEST PASS hunt FOCUS has every glyph for «FOCUS > Поиск · Золотой подарок · найдено 0 из 8 · 4:59 · ищите: Вокзал, Двор, За залом и ещё 5»
+QUEST NOTE hunt banner: ИЩЕМ: ЗОЛОТОЙ ПОДАРОК
+QUEST SCREEN hunt-start
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+FRAME COST 199 frames in 5.0 s = 39.8 fps, 25 ms/frame; mod 10.5 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (199); CabaretPlugin.Update 1.8 ms/frame (199); FestiveLights.LateUpdate 1.6 ms/frame (199); NativeCabaretClient.Update 1.0 ms/frame (199); QuestRooms.Update 0.3 ms/frame (199); PhysGrabObjectImpactDetector.FixedUpdate 0.3 ms/frame (33500); StageRoles.LateUpdate 0.2 ms/frame (199); DrinkPresentation.LateUpdate 0.2 ms/frame (199); NativeCabaretClient.LateUpdate 0.2 ms/frame (199); Snowmen.Update 0.1 ms/frame (199); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500); PhysGrabObject.Update 0.1 ms/frame (26666)
+LOOP COST per frame, ms (198 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 6.4; Update.ScriptRunBehaviourUpdate 5.8; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.5; PostLateUpdate.FinishFrameRendering 3.1; FixedUpdate.PhysicsFixedUpdate 1.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.9; PostLateUpdate.PlayerUpdateCanvases 0.4; TimeUpdate.(end) 0.3; PostLateUpdate.UpdateAllRenderers 0.2
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+FRAME COST 204 frames in 5.0 s = 40.7 fps, 25 ms/frame; mod 10.4 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (204); CabaretPlugin.Update 1.6 ms/frame (204); FestiveLights.LateUpdate 1.6 ms/frame (204); NativeCabaretClient.Update 1.3 ms/frame (204); PhysGrabObjectImpactDetector.FixedUpdate 0.3 ms/frame (33500); QuestRooms.Update 0.2 ms/frame (204); DrinkPresentation.LateUpdate 0.2 ms/frame (204); StageRoles.LateUpdate 0.2 ms/frame (204); Snowmen.Update 0.2 ms/frame (204); NativeCabaretClient.LateUpdate 0.2 ms/frame (204); PlayerExpression.Update 0.1 ms/frame (204); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500)
+LOOP COST per frame, ms (205 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 6.2; Update.ScriptRunBehaviourUpdate 5.9; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.6; PostLateUpdate.FinishFrameRendering 2.9; FixedUpdate.PhysicsFixedUpdate 1.3; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.2
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+FRAME COST 219 frames in 5.0 s = 43.8 fps, 23 ms/frame; mod 9.7 ms/frame: Snowfall.LateUpdate 2.3 ms/frame (219); FestiveLights.LateUpdate 1.6 ms/frame (219); CabaretPlugin.Update 1.4 ms/frame (219); NativeCabaretClient.Update 1.0 ms/frame (219); QuestRooms.Update 0.3 ms/frame (219); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); DrinkPresentation.LateUpdate 0.2 ms/frame (219); StageRoles.LateUpdate 0.2 ms/frame (219); NativeCabaretClient.LateUpdate 0.1 ms/frame (219); Snowmen.Update 0.1 ms/frame (219); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500); PhysGrabObject.Update 0.1 ms/frame (29346)
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+LOOP COST per frame, ms (219 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 5.8; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.7; Update.ScriptRunBehaviourUpdate 5.2; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 1.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+QUEST NOTE hunt: the server showed an item at (9.00, 0.30, -93.50) when the game stood at (7.99, -0.02, -90.46)
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+[Native Cabaret] view: 2 others in the room, 2 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+QUEST PASS the thing is drawn where the server says, lit and modelled (2 shown)
+QUEST NOTE prompt «[E]  Забрать: золотой подарок» timer 0.100 enabled True active True hide -0.0199144 show 0.08008561 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.020
+QUEST PASS standing by it offers to take it: [E]  Забрать: золотой подарок
+QUEST PASS hunt prompt has every glyph for «[E]  Забрать: золотой подарок»
+QUEST SCREEN hunt-item
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+QUEST PASS the server gave the find to the game: [
+  {
+    "actor": 2,
+    "name": "YURIYS-MAC-MINI"
+  }
+]
+QUEST PASS ten points for a find (and five for each room solved before): {"actor":2,"coins":0,"finds":1,"here":true,"name":"YURIYS-MAC-MINI","points":15,"rooms":1}
+QUEST PASS big message: НАЙДЕНО! +10
+QUEST PASS the thing is gone once taken
+QUEST PASS FOCUS line counts the find: <b>FOCUS > </b>Поиск · Золотой подарок · найдено 1 из 8 · 4:44 · ищите: Вокзал, За залом, Кабаре-зал и ещё 4
+QUEST SCREEN hunt-found
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+FRAME COST 223 frames in 5.0 s = 44.5 fps, 22 ms/frame; mod 9.6 ms/frame: Snowfall.LateUpdate 2.3 ms/frame (223); FestiveLights.LateUpdate 1.6 ms/frame (223); CabaretPlugin.Update 1.4 ms/frame (223); NativeCabaretClient.Update 0.9 ms/frame (223); QuestRooms.Update 0.3 ms/frame (223); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33634); DrinkPresentation.LateUpdate 0.2 ms/frame (223); StageRoles.LateUpdate 0.2 ms/frame (223); Snowmen.Update 0.1 ms/frame (223); NativeCabaretClient.LateUpdate 0.1 ms/frame (223); PhysGrabObject.FixedUpdate 0.1 ms/frame (33634); PhysGrabObject.Update 0.1 ms/frame (29882)
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+LOOP COST per frame, ms (222 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.8; TimeUpdate.WaitForLastPresentationAndUpdateTime 5.2; Update.ScriptRunBehaviourUpdate 5.1; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.3; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateCaptureScreenshot 0.2
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+QUEST PASS the stage board follows the hunt and shows the points: ОЧКИ ВЕЧЕРА | Поиск: Золотой подарок · найдено 1 из 8 · 4:43 | <color=#8FA3C8>1.</color><pos=11%>YURIYS-MAC-MINI<pos=84%><color=#FFD15A>15</color> / <color=#8FA3C8>2.</color><pos=11%>native-guest-pro…<pos=84%><color=#FFD15A>6</color> | 
+QUEST PASS the score board hangs on the stage
+QUEST NOTE board part Panel MeshRenderer enabled True forcedOff False active True at (0.00, 2.48, 7.17) bounds (6.60, 3.71, 0.00) layer 0 material Sprites/Default / Sprites/Default
+QUEST NOTE board part Title MeshRenderer enabled True forcedOff False active True at (0.00, 3.90, 7.15) bounds (0.00, 0.00, 0.00) layer 0 material Teko-VariableFont_wght Atlas Material / TextMeshPro/Distance Field
+QUEST NOTE board part New Game Object MeshRenderer enabled True forcedOff False active True at (0.00, 3.90, 7.15) bounds (1.82, 0.33, 0.00) layer 0 material Teko-VariableFont_wght Atlas Material / TextMeshPro/Distance Field
+QUEST NOTE board part Note MeshRenderer enabled True forcedOff False active True at (0.00, 3.46, 7.15) bounds (2.53, 0.18, 0.00) layer 0 material Teko-VariableFont_wght Atlas Material / TextMeshPro/Distance Field
+QUEST NOTE board part New Game Object MeshRenderer enabled True forcedOff False active True at (0.00, 3.46, 7.15) bounds (2.41, 0.19, 0.00) layer 0 material Teko-VariableFont_wght Atlas Material / TextMeshPro/Distance Field
+QUEST NOTE board part Left MeshRenderer enabled True forcedOff False active True at (-1.58, 1.98, 7.15) bounds (2.62, 1.12, 0.00) layer 0 material Teko-VariableFont_wght Atlas Material / TextMeshPro/Distance Field
+QUEST NOTE board part Right MeshRenderer enabled True forcedOff False active True at (1.58, 1.98, 7.15) bounds (0.00, 0.00, 0.00) layer 0 material Teko-VariableFont_wght Atlas Material / TextMeshPro/Distance Field
+QUEST NOTE board text Title size 4.95 chars 11 truncated False rect (6.20, 0.62) colour RGBA(1.000, 0.820, 0.350, 1.000) font Teko-VariableFont_wght SDF 1
+QUEST PASS stage board «Title» is really drawn: 11 characters 0.33 m tall at 5.0
+QUEST NOTE board text Note size 2.40 chars 46 truncated False rect (6.20, 0.36) colour RGBA(0.800, 0.840, 0.900, 1.000) font Teko-VariableFont_wght SDF 1
+QUEST PASS stage board «Note» is really drawn: 46 characters 0.21 m tall at 2.4
+QUEST NOTE board text Left size 3.00 chars 40 truncated False rect (2.90, 2.40) colour RGBA(1.000, 1.000, 1.000, 1.000) font Teko-VariableFont_wght SDF 1
+QUEST PASS stage board «Left» is really drawn: 40 characters 1.12 m tall at 3.0
+QUEST NOTE board text Right size 3.00 chars 0 truncated False rect (2.90, 2.40) colour RGBA(1.000, 1.000, 1.000, 1.000) font Teko-VariableFont_wght SDF 1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS between rooms the game is in the estate
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 283 frames in 5.0 s = 56.6 fps, 18 ms/frame; mod 7.5 ms/frame: FestiveLights.LateUpdate 1.4 ms/frame (283); CabaretPlugin.Update 1.1 ms/frame (283); Snowfall.LateUpdate 0.8 ms/frame (283); NativeCabaretClient.Update 0.8 ms/frame (283); QuestRooms.Update 0.3 ms/frame (283); StageRoles.LateUpdate 0.3 ms/frame (283); DrinkPresentation.LateUpdate 0.2 ms/frame (283); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33232); Snowmen.Update 0.1 ms/frame (283); PhysGrabObject.Update 0.1 ms/frame (37922); NativeCabaretClient.LateUpdate 0.1 ms/frame (283); PhysGrabObject.FixedUpdate 0.1 ms/frame (33232)
+QUEST PASS greenhouse: board shows the running room: <b>Оранжерея</b>  <size=70%>Совы · 5:58</size> / Воду к фонтану справа / Мокрых секций: 0
+QUEST PASS greenhouse board has every glyph for «Оранжерея  Совы · 5:58 / Воду к фонтану справа / Мокрых секций: 0»
+QUEST PASS greenhouse: FOCUS line names the room: <b>FOCUS > </b>Оранжерея · 5:58 · Мокрых секций: 0
+QUEST PASS greenhouse FOCUS has every glyph for «FOCUS > Оранжерея · 5:58 · Мокрых секций: 0»
+QUEST SCREEN set2-greenhouse-hud
+LOOP COST per frame, ms (285 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.4; Update.ScriptRunBehaviourUpdate 4.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.4; PostLateUpdate.FinishFrameRendering 2.2; FixedUpdate.PhysicsFixedUpdate 0.9; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS pipe wall has a section per tile (24)
+QUEST PASS inlet stands left of the wall and outlet right of it
+QUEST PASS wet sections glow, dry ones do not (0 of 24)
+QUEST PASS section 0 shows the arms of its shape
+QUEST PASS section 1 shows the arms of its shape
+QUEST PASS section 2 shows the arms of its shape
+QUEST PASS section 3 shows the arms of its shape
+QUEST PASS section 4 shows the arms of its shape
+QUEST PASS section 5 shows the arms of its shape
+QUEST PASS section 6 shows the arms of its shape
+QUEST PASS section 7 shows the arms of its shape
+QUEST PASS section 8 shows the arms of its shape
+QUEST PASS section 9 shows the arms of its shape
+QUEST PASS section 10 shows the arms of its shape
+QUEST PASS section 11 shows the arms of its shape
+QUEST PASS section 12 shows the arms of its shape
+QUEST PASS section 13 shows the arms of its shape
+QUEST PASS section 14 shows the arms of its shape
+QUEST PASS section 15 shows the arms of its shape
+QUEST PASS section 16 shows the arms of its shape
+QUEST PASS section 17 shows the arms of its shape
+QUEST PASS section 18 shows the arms of its shape
+QUEST PASS section 19 shows the arms of its shape
+QUEST PASS section 20 shows the arms of its shape
+QUEST PASS section 21 shows the arms of its shape
+QUEST PASS section 22 shows the arms of its shape
+QUEST PASS section 23 shows the arms of its shape
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0157423 show 0.08425771 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.016
+QUEST NOTE greenhouse prompt live True body (159.70, 0.00, -117.29) cam (159.71, 1.49, -117.28) fwd (1.00, 0.00, 0.09) tile (159.70, 0.75, -116.12)
+QUEST SCREEN set2-greenhouse-prompt
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.03485581 show 0.0651442 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.035
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.01949629 show 0.08050371 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.019
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0177738 show 0.0822262 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.018
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0179671 show 0.0820329 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.018
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0161964 show 0.0838036 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.016
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0188314 show 0.08116861 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.019
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0167577 show 0.0832423 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0198955 show 0.0801045 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.020
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0200307 show 0.0799693 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.020
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0191129 show 0.08088709 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.019
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.017039 show 0.08296101 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.02119481 show 0.07880519 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.021
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.01627129 show 0.08372871 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.016
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.01786721 show 0.08213279 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.018
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0165665 show 0.08343351 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0169502 show 0.0830498 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.01553581 show 0.08446419 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.016
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0174117 show 0.0825883 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.015402 show 0.084598 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.015
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0173403 show 0.08265971 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0132865 show 0.0867135 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.013
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0142787 show 0.0857213 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.014
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.014118 show 0.085882 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.014
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0209821 show 0.0790179 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.021
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0146038 show 0.0853962 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.015
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0182446 show 0.0817554 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.018
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0153362 show 0.0846638 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.015
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0168421 show 0.0831579 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.0141473 show 0.0858527 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.014
+QUEST PASS stock prompt offers to turn the pipe, on screen now: [E]  Повернуть трубу
+QUEST SCREEN set2-greenhouse-prompt-2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 344 frames in 5.0 s = 68.8 fps, 15 ms/frame; mod 6.1 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (344); CabaretPlugin.Update 1.1 ms/frame (344); NativeCabaretClient.Update 0.7 ms/frame (344); QuestRooms.Update 0.3 ms/frame (344); DrinkPresentation.LateUpdate 0.2 ms/frame (344); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); Snowmen.Update 0.1 ms/frame (344); StageRoles.LateUpdate 0.1 ms/frame (344); PhysGrabObject.Update 0.1 ms/frame (46096); NativeCabaretClient.LateUpdate 0.1 ms/frame (344); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500); PhysGrabObjectImpactDetector.Update 0.1 ms/frame (46096)
+LOOP COST per frame, ms (348 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.5; Update.ScriptRunBehaviourUpdate 4.3; PostLateUpdate.FinishFrameRendering 1.9; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.8; FixedUpdate.PhysicsFixedUpdate 0.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; PostLateUpdate.PlayerUpdateCanvases 0.3; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the server turned the section a quarter
+QUEST PASS the section on the wall stands turned the same way (0°)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE prompt «[E]  Повернуть трубу» timer 0.100 enabled True active True hide -0.012878 show 0.08712199 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.013
+QUEST PASS a section is offered while standing under the top row (2.01 m from the body)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the top-row section turned for a player standing at the wall
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 297 frames in 5.0 s = 59.4 fps, 17 ms/frame; mod 6.8 ms/frame: FestiveLights.LateUpdate 1.4 ms/frame (297); CabaretPlugin.Update 1.2 ms/frame (297); NativeCabaretClient.Update 0.7 ms/frame (297); Snowfall.LateUpdate 0.5 ms/frame (297); QuestRooms.Update 0.3 ms/frame (297); DrinkPresentation.LateUpdate 0.2 ms/frame (297); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); StageRoles.LateUpdate 0.1 ms/frame (297); Snowmen.Update 0.1 ms/frame (297); PhysGrabObject.Update 0.1 ms/frame (39798); NativeCabaretClient.LateUpdate 0.1 ms/frame (297); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS between rooms the game is in the estate
+LOOP COST per frame, ms (291 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.3; Update.ScriptRunBehaviourUpdate 4.5; PostLateUpdate.FinishFrameRendering 2.1; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.1; FixedUpdate.PhysicsFixedUpdate 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.4; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS kitchen: board shows the running room: <b>Кухня</b>  <size=70%>Совы · 4:58</size> / Рецепт, по порядку: / <color=#FFD966>1 ТЫКВА</color> · <color=#EDE6CC>2 ХЛЕБ</color> · <color=#EDE6CC>3 СЫР</color> · <color=#EDE6CC>4 МУКА</color>
+QUEST PASS kitchen board has every glyph for «Кухня  Совы · 4:58 / Рецепт, по порядку: / 1 ТЫКВА · 2 ХЛЕБ · 3 СЫР · 4 МУКА»
+QUEST PASS kitchen: FOCUS line names the room: <b>FOCUS > </b>Кухня · 4:58 · Положено 0 из 4
+QUEST PASS kitchen FOCUS has every glyph for «FOCUS > Кухня · 4:58 · Положено 0 из 4»
+QUEST SCREEN set2-kitchen-hud
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE recipe names СЫР
+QUEST NOTE recipe names ХЛЕБ
+QUEST NOTE recipe names ТЫКВА
+QUEST NOTE recipe names МУКА
+QUEST PASS board lists a four-step recipe: <b>Кухня</b>  <size=70%>Совы · 4:58</size> / Рецепт, по порядку: / <color=#FFD966>1 ТЫКВА</color> · <color=#EDE6CC>2 ХЛЕБ</color> · <color=#EDE6CC>3 СЫР</color> · <color=#EDE6CC>4 МУКА</color>
+QUEST PASS FOCUS line counts steps: <b>FOCUS > </b>Кухня · 4:58 · Положено 0 из 4
+QUEST PASS food_cheese is in the kitchen as a generated model
+QUEST PASS food_bread is in the kitchen as a generated model
+QUEST PASS food_pumpkin is in the kitchen as a generated model
+QUEST PASS food_fish is in the kitchen as a generated model
+QUEST PASS food_flour is in the kitchen as a generated model
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 333 frames in 5.0 s = 66.3 fps, 15 ms/frame; mod 6.2 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (333); CabaretPlugin.Update 1.0 ms/frame (333); NativeCabaretClient.Update 0.7 ms/frame (333); Snowfall.LateUpdate 0.4 ms/frame (333); QuestRooms.Update 0.2 ms/frame (333); DrinkPresentation.LateUpdate 0.2 ms/frame (333); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33098); Snowmen.Update 0.1 ms/frame (333); StageRoles.LateUpdate 0.1 ms/frame (333); PhysGrabObject.Update 0.1 ms/frame (44622); NativeCabaretClient.LateUpdate 0.1 ms/frame (333); PhysGrabObject.FixedUpdate 0.1 ms/frame (33098)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+LOOP COST per frame, ms (333 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.8; Update.ScriptRunBehaviourUpdate 4.1; PostLateUpdate.FinishFrameRendering 2.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.4; FixedUpdate.PhysicsFixedUpdate 0.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+QUEST PASS between rooms the game is in the estate
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS plates: board shows the running room: <b>Противовес</b>  <size=70%>Совы · 3:58</size> / Сколько человек на плите: / <b>0  ·  0  ·  1</b> / Потом — рычаг
+QUEST PASS plates board has every glyph for «Противовес  Совы · 3:58 / Сколько человек на плите: / 0  ·  0  ·  1 / Потом — рычаг»
+QUEST PASS plates: FOCUS line names the room: <b>FOCUS > </b>Противовес · 3:58 · По числам и рычаг
+QUEST PASS plates FOCUS has every glyph for «FOCUS > Противовес · 3:58 · По числам и рычаг»
+QUEST SCREEN set2-plates-hud
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS each plate carries its number: <b>0</b> <size=34%>стоит 0</size> | <b>0</b> <size=34%>стоит 0</size> | <b>1</b> <size=34%>стоит 0</size>
+QUEST PASS plate mark has every glyph for «0 / стоит 0»
+QUEST PASS plate mark has every glyph for «0 / стоит 0»
+QUEST PASS plate mark has every glyph for «1 / стоит 0»
+QUEST PASS board gives the counts: <b>Противовес</b>  <size=70%>Совы · 3:57</size> / Сколько человек на плите: / <b>0  ·  0  ·  1</b> / Потом — рычаг
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 384 frames in 5.0 s = 76.6 fps, 13 ms/frame; mod 5.8 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (384); CabaretPlugin.Update 0.9 ms/frame (384); NativeCabaretClient.Update 0.6 ms/frame (384); QuestRooms.Update 0.3 ms/frame (384); DrinkPresentation.LateUpdate 0.2 ms/frame (384); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33634); Snowfall.LateUpdate 0.1 ms/frame (384); Snowmen.Update 0.1 ms/frame (384); StageRoles.LateUpdate 0.1 ms/frame (384); PhysGrabObject.Update 0.1 ms/frame (51456); NativeCabaretClient.LateUpdate 0.1 ms/frame (384); PhysGrabObjectImpactDetector.Update 0.1 ms/frame (51456)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+LOOP COST per frame, ms (388 frames): Update.ScriptRunBehaviourUpdate 4.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 3.7; PostLateUpdate.FinishFrameRendering 1.8; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.8; FixedUpdate.PhysicsFixedUpdate 0.6; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the server counts the game standing on plate 1
+QUEST PASS the plate's mark says who stands on it: <b>0</b> <size=34%>стоит 1</size>
+QUEST SCREEN set2-plates-standing
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] view: 2 others in the room, 2 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS between rooms the game is in the estate
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 328 frames in 5.0 s = 65.5 fps, 15 ms/frame; mod 6.5 ms/frame: FestiveLights.LateUpdate 1.4 ms/frame (328); CabaretPlugin.Update 1.0 ms/frame (328); NativeCabaretClient.Update 0.7 ms/frame (328); Snowfall.LateUpdate 0.5 ms/frame (328); QuestRooms.Update 0.3 ms/frame (328); DrinkPresentation.LateUpdate 0.2 ms/frame (328); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); Snowmen.Update 0.1 ms/frame (328); StageRoles.LateUpdate 0.1 ms/frame (328); PhysGrabObject.Update 0.1 ms/frame (43952); NativeCabaretClient.LateUpdate 0.1 ms/frame (328); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500)
+LOOP COST per frame, ms (327 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.5; Update.ScriptRunBehaviourUpdate 4.3; PostLateUpdate.FinishFrameRendering 2.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.7; FixedUpdate.PhysicsFixedUpdate 0.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS library: board shows the running room: <b>Библиотека</b>  <size=70%>Совы · 5:58</size> / Разложено 0 из 8 / 1 КРАСНЫЕ · 2 СИНИЕ · 3 ЗОЛОТЫЕ · 4 ЗЕЛЁНЫЕ
+QUEST PASS library board has every glyph for «Библиотека  Совы · 5:58 / Разложено 0 из 8 / 1 КРАСНЫЕ · 2 СИНИЕ · 3 ЗОЛОТЫЕ · 4 ЗЕЛЁНЫЕ»
+QUEST PASS library: FOCUS line names the room: <b>FOCUS > </b>Библиотека · 5:58 · Разложено 0 из 8
+QUEST PASS library FOCUS has every glyph for «FOCUS > Библиотека · 5:58 · Разложено 0 из 8»
+QUEST SCREEN set2-library-hud
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE library: the game stands on the gallery at (219.00, 2.70, -124.90)
+QUEST PASS from the gallery the catalogue is written out: <b>Библиотека</b>  <size=70%>Совы · 5:57</size> / Разложено 0 из 8 / 1 КРАСНЫЕ · 2 СИНИЕ · 3 ЗОЛОТЫЕ · 4 ЗЕЛЁНЫЕ
+QUEST PASS FOCUS line never carries the catalogue: <b>FOCUS > </b>Библиотека · 5:57 · Разложено 0 из 8
+QUEST PASS two book_red volumes with models
+QUEST PASS two book_green volumes with models
+QUEST PASS two book_blue volumes with models
+QUEST PASS two book_gold volumes with models
+QUEST PASS desk mark has every glyph for «1 / КРАСНЫЕ»
+QUEST PASS desk mark has every glyph for «2 / СИНИЕ»
+QUEST PASS desk mark has every glyph for «3 / ЗОЛОТЫЕ»
+QUEST PASS desk mark has every glyph for «4 / ЗЕЛЁНЫЕ»
+QUEST SCREEN set2-library-view
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS between rooms the game is in the estate
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 302 frames in 5.0 s = 60.3 fps, 17 ms/frame; mod 6.8 ms/frame: FestiveLights.LateUpdate 1.4 ms/frame (302); CabaretPlugin.Update 1.1 ms/frame (302); NativeCabaretClient.Update 0.7 ms/frame (302); Snowfall.LateUpdate 0.5 ms/frame (302); QuestRooms.Update 0.3 ms/frame (302); DrinkPresentation.LateUpdate 0.2 ms/frame (302); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (32830); Snowmen.Update 0.1 ms/frame (302); StageRoles.LateUpdate 0.1 ms/frame (302); PhysGrabObject.Update 0.1 ms/frame (40468); NativeCabaretClient.LateUpdate 0.1 ms/frame (302); PhysGrabObject.FixedUpdate 0.1 ms/frame (32830)
+LOOP COST per frame, ms (303 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.2; Update.ScriptRunBehaviourUpdate 4.4; PostLateUpdate.FinishFrameRendering 2.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.9; FixedUpdate.PhysicsFixedUpdate 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS range: board shows the running room: <b>Тир</b>  <size=70%>Совы · 5:58</size> / Бочки по порядку: <b>2  1  5  4</b> / Попаданий 0 из 4
+QUEST PASS range board has every glyph for «Тир  Совы · 5:58 / Бочки по порядку: 2  1  5  4 / Попаданий 0 из 4»
+QUEST PASS range: FOCUS line names the room: <b>FOCUS > </b>Тир · 5:58 · Попаданий 0 из 4
+QUEST PASS range FOCUS has every glyph for «FOCUS > Тир · 5:58 · Попаданий 0 из 4»
+QUEST SCREEN set2-range-hud
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS five numbered tubs
+QUEST PASS board calls the order: <b>Тир</b>  <size=70%>Совы · 5:57</size> / Бочки по порядку: <b>2  1  5  4</b> / Попаданий 0 из 4
+QUEST PASS four snowballs wait behind the line
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS between rooms the game is in the estate
+FRAME COST 312 frames in 5.0 s = 62.3 fps, 16 ms/frame; mod 6.6 ms/frame: FestiveLights.LateUpdate 1.4 ms/frame (312); CabaretPlugin.Update 1.0 ms/frame (312); NativeCabaretClient.Update 0.7 ms/frame (312); Snowfall.LateUpdate 0.5 ms/frame (312); QuestRooms.Update 0.2 ms/frame (312); DrinkPresentation.LateUpdate 0.2 ms/frame (312); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33232); Snowmen.Update 0.1 ms/frame (312); StageRoles.LateUpdate 0.1 ms/frame (312); PhysGrabObject.Update 0.1 ms/frame (41808); NativeCabaretClient.LateUpdate 0.1 ms/frame (312); PhysGrabObject.FixedUpdate 0.1 ms/frame (33232)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+LOOP COST per frame, ms (312 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.0; Update.ScriptRunBehaviourUpdate 4.2; PostLateUpdate.FinishFrameRendering 2.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.9; FixedUpdate.PhysicsFixedUpdate 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS photolab: board shows the running room: <b>Фотолаборатория</b>  <size=70%>Совы · 4:58</size> / Подряд 0 из 5
+QUEST PASS photolab board has every glyph for «Фотолаборатория  Совы · 4:58 / Подряд 0 из 5»
+QUEST PASS photolab: FOCUS line names the room: <b>FOCUS > </b>Фотолаборатория · 4:58 · Подряд 0 из 5
+QUEST PASS photolab FOCUS has every glyph for «FOCUS > Фотолаборатория · 4:58 · Подряд 0 из 5»
+QUEST SCREEN set2-photolab-hud
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS six frames carry six different signs: Quest sign ромб, Quest sign звезда, Quest sign круг, Quest sign крест, Quest sign квадрат, Quest sign треугольник
+QUEST PASS the called sign is hidden from the frame side of the glass
+QUEST NOTE photolab: the game is on the frame side at (182.50, 0.00, -141.00)
+QUEST SCREEN set2-photolab-view
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE prompt «[E]  Нажать рамку» timer 0.100 enabled True active True hide -0.016202 show 0.08379801 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.016
+QUEST NOTE prompt «[E]  Нажать рамку» timer 0.100 enabled True active True hide -0.016202 show 0.08379801 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.016
+QUEST PASS stock prompt offers the frame, on screen now: [E]  Нажать рамку live True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 336 frames in 5.0 s = 67.1 fps, 15 ms/frame; mod 6.2 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (336); CabaretPlugin.Update 1.0 ms/frame (336); NativeCabaretClient.Update 0.8 ms/frame (336); QuestRooms.Update 0.2 ms/frame (336); DrinkPresentation.LateUpdate 0.2 ms/frame (336); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33232); Snowmen.Update 0.1 ms/frame (336); StageRoles.LateUpdate 0.1 ms/frame (336); PhysGrabObject.Update 0.1 ms/frame (45024); NativeCabaretClient.LateUpdate 0.1 ms/frame (336); PlayerExpression.Update 0.1 ms/frame (336); PhysGrabObjectImpactDetector.Update 0.1 ms/frame (45024)
+LOOP COST per frame, ms (335 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 4.6; Update.ScriptRunBehaviourUpdate 4.5; PostLateUpdate.FinishFrameRendering 1.9; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.9; FixedUpdate.PhysicsFixedUpdate 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS pressing the called frame counted: <b>Фотолаборатория</b>  <size=70%>Совы · 4:54</size> / Подряд 1 из 5
+QUEST SCREEN set2-photolab-pressed
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS between rooms the game is in the estate
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 334 frames in 5.0 s = 66.7 fps, 15 ms/frame; mod 6.6 ms/frame: FestiveLights.LateUpdate 1.4 ms/frame (334); CabaretPlugin.Update 1.0 ms/frame (334); NativeCabaretClient.Update 0.7 ms/frame (334); Snowfall.LateUpdate 0.5 ms/frame (334); QuestRooms.Update 0.3 ms/frame (334); DrinkPresentation.LateUpdate 0.2 ms/frame (334); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33634); Snowmen.Update 0.1 ms/frame (334); StageRoles.LateUpdate 0.1 ms/frame (334); PhysGrabObject.Update 0.1 ms/frame (44756); NativeCabaretClient.LateUpdate 0.1 ms/frame (334); PhysGrabObject.FixedUpdate 0.1 ms/frame (33634)
+LOOP COST per frame, ms (335 frames): Update.ScriptRunBehaviourUpdate 4.3; PreLateUpdate.ScriptRunBehaviourLateUpdate 4.2; PostLateUpdate.FinishFrameRendering 2.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.6; FixedUpdate.PhysicsFixedUpdate 0.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS cellar: board shows the running room: <b>Тёмный погреб</b>  <size=70%>Совы · 5:58</size> / Найдено 0 из 4
+QUEST PASS cellar board has every glyph for «Тёмный погреб  Совы · 5:58 / Найдено 0 из 4»
+QUEST PASS cellar: FOCUS line names the room: <b>FOCUS > </b>Тёмный погреб · 5:58 · Найдено 0 из 4
+QUEST PASS cellar FOCUS has every glyph for «FOCUS > Тёмный погреб · 5:58 · Найдено 0 из 4»
+QUEST SCREEN set2-cellar-hud
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the cellar's one lantern is a model that carries a light
+QUEST PASS only the marks in the lantern's light are there: 1 lit, 7 dark
+QUEST PASS the board shows the four signs to find: Quest sign квадрат, Quest sign крест, Quest sign ромб, Quest sign звезда
+QUEST NOTE texture of wine_rack: mean RGBA(0.297, 0.233, 0.183, 1.000) name Lit.wine_rack colour; mesh 7972 verts, uv 7972 u 0.00..1.00 v 0.00..1.00 normals 7972 mean length 1.00 keywords  bounds (196.60, 0.75, -135.52) (1.58, 1.50, 1.02) shadows On layer 0
+QUEST NOTE texture of oak_keg: mean RGBA(0.222, 0.135, 0.088, 1.000) name Lit.oak_keg colour; mesh 6569 verts, uv 6569 u 0.00..0.99 v 0.00..1.00 normals 6569 mean length 1.00 keywords  bounds (195.70, 0.50, -139.40) (0.89, 1.00, 0.80) shadows On layer 0
+QUEST SCREEN set2-cellar-view
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS between rooms the game is in the estate
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 255 frames in 5.0 s = 51.0 fps, 20 ms/frame; mod 7.2 ms/frame: FestiveLights.LateUpdate 1.4 ms/frame (255); CabaretPlugin.Update 1.2 ms/frame (255); NativeCabaretClient.Update 0.9 ms/frame (255); Snowfall.LateUpdate 0.6 ms/frame (255); QuestRooms.Update 0.2 ms/frame (255); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (30016); DrinkPresentation.LateUpdate 0.2 ms/frame (255); Snowmen.Update 0.2 ms/frame (255); StageRoles.LateUpdate 0.1 ms/frame (255); PhysGrabObject.Update 0.1 ms/frame (34170); NativeCabaretClient.LateUpdate 0.1 ms/frame (255); PhysGrabObject.FixedUpdate 0.1 ms/frame (30016)
+LOOP COST per frame, ms (255 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 7.1; Update.ScriptRunBehaviourUpdate 4.8; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.4; PostLateUpdate.FinishFrameRendering 2.1; FixedUpdate.PhysicsFixedUpdate 0.9; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; TimeUpdate.(end) 0.2; PostLateUpdate.PlayerUpdateCanvases 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE heard bell 4
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS belfry: board shows the running room: <b>Звонница</b>  <size=70%>Совы · 6:58</size> / Круг 1 из 4 / Слушайте колокола
+QUEST PASS belfry board has every glyph for «Звонница  Совы · 6:58 / Круг 1 из 4 / Слушайте колокола»
+QUEST PASS belfry: FOCUS line names the room: <b>FOCUS > </b>Звонница · 6:58 · Круг 1/4 · слушайте
+QUEST PASS belfry FOCUS has every glyph for «FOCUS > Звонница · 6:58 · Круг 1/4 · слушайте»
+QUEST SCREEN set2-belfry-hud
+QUEST NOTE heard bell 5
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS five bells each have a voice
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] view: 2 others in the room, 2 drawn, quiet spells 0, last word 0 ms ago
+QUEST NOTE heard bell 2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS heard the whole tune of 3 notes: 4,5,2
+QUEST PASS the last bell struck is still sounding
+QUEST SCREEN set2-belfry-listening
+QUEST PASS board says it is the players' turn: <b>Звонница</b>  <size=70%>Совы · 6:56</size> / Круг 1 из 4 / Повторите: 0 из 3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 398 frames in 5.0 s = 79.6 fps, 13 ms/frame; mod 5.5 ms/frame: FestiveLights.LateUpdate 1.2 ms/frame (398); CabaretPlugin.Update 0.9 ms/frame (398); NativeCabaretClient.Update 0.6 ms/frame (398); QuestRooms.Update 0.2 ms/frame (398); DrinkPresentation.LateUpdate 0.2 ms/frame (398); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33500); Snowmen.Update 0.1 ms/frame (398); PhysGrabObject.Update 0.1 ms/frame (53332); StageRoles.LateUpdate 0.1 ms/frame (398); NativeCabaretClient.LateUpdate 0.1 ms/frame (398); PhysGrabObjectImpactDetector.Update 0.1 ms/frame (53332); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500)
+LOOP COST per frame, ms (398 frames): Update.ScriptRunBehaviourUpdate 4.0; PreLateUpdate.ScriptRunBehaviourLateUpdate 3.9; PostLateUpdate.FinishFrameRendering 1.7; FixedUpdate.PhysicsFixedUpdate 0.6; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.4; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE prompt «[E]  Ударить в колокол 4» timer 0.100 enabled True active True hide -0.0143961 show 0.0856039 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.014
+QUEST NOTE prompt «[E]  Ударить в колокол 4» timer 0.100 enabled True active True hide -0.0143961 show 0.0856039 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.014
+QUEST PASS stock prompt offers a bell, on screen now: [E]  Ударить в колокол 4 live True
+QUEST SCREEN set2-belfry-prompt
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 366 frames in 5.0 s = 73.0 fps, 14 ms/frame; mod 5.6 ms/frame: FestiveLights.LateUpdate 1.2 ms/frame (366); CabaretPlugin.Update 0.9 ms/frame (366); NativeCabaretClient.Update 0.7 ms/frame (366); QuestRooms.Update 0.3 ms/frame (366); DrinkPresentation.LateUpdate 0.2 ms/frame (366); PhysGrabObjectImpactDetector.FixedUpdate 0.1 ms/frame (33500); Snowmen.Update 0.1 ms/frame (366); PhysGrabObject.Update 0.1 ms/frame (49044); StageRoles.LateUpdate 0.1 ms/frame (366); NativeCabaretClient.LateUpdate 0.1 ms/frame (366); PhysGrabObjectImpactDetector.Update 0.1 ms/frame (49044); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500)
+LOOP COST per frame, ms (365 frames): Update.ScriptRunBehaviourUpdate 4.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 3.9; PostLateUpdate.FinishFrameRendering 1.7; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.0; FixedUpdate.PhysicsFixedUpdate 0.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.5; PostLateUpdate.PlayerUpdateCanvases 0.4; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE heard bell 4
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS ringing the tune back as heard finished the first round: {"beat":4,"cue":3,"entered":0,"first":3,"last":1,"listening":false,"round":1,"rounds":4,"rung":3}
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS train state is published
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 269 frames in 5.0 s = 53.8 fps, 19 ms/frame; mod 7.7 ms/frame: FestiveLights.LateUpdate 1.3 ms/frame (269); CabaretPlugin.Update 1.3 ms/frame (269); NativeCabaretClient.Update 0.9 ms/frame (269); Snowfall.LateUpdate 0.9 ms/frame (269); QuestRooms.Update 0.3 ms/frame (269); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); DrinkPresentation.LateUpdate 0.2 ms/frame (269); Snowmen.Update 0.2 ms/frame (269); StageRoles.LateUpdate 0.1 ms/frame (269); NativeCabaretClient.LateUpdate 0.1 ms/frame (269); PhysGrabObject.Update 0.1 ms/frame (36046); PhysGrabObject.FixedUpdate 0.1 ms/frame (33500)
+LOOP COST per frame, ms (267 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.0; Update.ScriptRunBehaviourUpdate 5.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.9; PostLateUpdate.FinishFrameRendering 2.3; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.4; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the whole team was seated on the express and nobody is in the wing
+QUEST PASS FOCUS line names the night run for a rider: <b>FOCUS > </b>Ночной рейс · 3:57 · Введено 0 из 5
+QUEST PASS night run FOCUS has every glyph for «FOCUS > Ночной рейс · 3:57 · Введено 0 из 5»
+QUEST PASS five signs hang over the line and show the drawn code: Quest sign треугольник, Quest sign звезда, Quest sign круг, Quest sign круг, Quest sign звезда
+QUEST PASS the lock's six signs hang within reach in the rider's own carriage: 1.52, 1.20, 0.90, 1.64, 1.35, 1.10
+QUEST PASS night run board has every glyph for «Ночной рейс  Совы · 3:57 / Знаки над путями / Введено 0 из 5»
+QUEST NOTE voyage board: <b>Ночной рейс</b>  <size=70%>Совы · 3:57</size> / Знаки над путями / Введено 0 из 5
+QUEST SCREEN voyage-seat
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 249 frames in 5.0 s = 49.7 fps, 20 ms/frame; mod 9.7 ms/frame: Snowfall.LateUpdate 2.5 ms/frame (249); FestiveLights.LateUpdate 1.5 ms/frame (249); CabaretPlugin.Update 1.4 ms/frame (249); NativeCabaretClient.Update 0.8 ms/frame (249); QuestRooms.Update 0.3 ms/frame (249); DrinkPresentation.LateUpdate 0.2 ms/frame (249); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33500); StageRoles.LateUpdate 0.2 ms/frame (249); NativeCabaretClient.LateUpdate 0.1 ms/frame (249); Snowmen.Update 0.1 ms/frame (249); PhysGrabObject.Update 0.1 ms/frame (33366); TrainRoute.LateUpdate 0.1 ms/frame (249)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+LOOP COST per frame, ms (249 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.9; Update.ScriptRunBehaviourUpdate 5.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.9; PostLateUpdate.FinishFrameRendering 2.4; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.6; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST NOTE prompt «[E]  Ввести знак: крест» timer 0.100 enabled True active True hide -0.0173105 show 0.0826895 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST NOTE prompt «[E]  Ввести знак: крест» timer 0.100 enabled True active True hide -0.0173105 show 0.0826895 hideEval 0 alpha 1 at (0.00, 10.00) dt 0.017
+QUEST PASS looking at a lock sign offers exactly that sign: [E]  Ввести знак: крест live True
+QUEST PASS the game really looks at the sign
+QUEST SCREEN voyage-lock-aimed
+QUEST PASS lock prompt has every glyph for «[E]  Ввести знак: крест»
+QUEST PASS seated body follows the moving train (29.17, 1.25, -104.75)
+QUEST SCREEN voyage-riding
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 233 frames in 5.0 s = 46.5 fps, 21 ms/frame; mod 9.6 ms/frame: Snowfall.LateUpdate 2.4 ms/frame (233); FestiveLights.LateUpdate 1.5 ms/frame (233); CabaretPlugin.Update 1.4 ms/frame (233); NativeCabaretClient.Update 0.9 ms/frame (233); QuestRooms.Update 0.3 ms/frame (233); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33098); DrinkPresentation.LateUpdate 0.2 ms/frame (233); StageRoles.LateUpdate 0.2 ms/frame (233); NativeCabaretClient.LateUpdate 0.1 ms/frame (233); Snowmen.Update 0.1 ms/frame (233); PhysGrabObject.FixedUpdate 0.1 ms/frame (33098); PhysGrabObject.Update 0.1 ms/frame (31222)
+LOOP COST per frame, ms (233 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 6.7; Update.ScriptRunBehaviourUpdate 4.9; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.3; PostLateUpdate.FinishFrameRendering 2.5; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateAllRenderers 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=not_aboard active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS entering the signs in order opened the lock: {"level":"normal","mistakes":0,"outcome":"solved","room":"voyage","seconds":12,"team":2}
+QUEST PASS the clock gained a minute for the night run
+QUEST PASS riders were set down
+QUEST PASS big message says РЕШЕНО after the night run: РЕШЕНО
+QUEST PASS signs and lock are gone once the run is over
+QUEST SCREEN voyage-solved
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 238 frames in 5.0 s = 47.4 fps, 21 ms/frame; mod 9.3 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (238); FestiveLights.LateUpdate 1.5 ms/frame (238); CabaretPlugin.Update 1.4 ms/frame (238); NativeCabaretClient.Update 0.8 ms/frame (238); QuestRooms.Update 0.2 ms/frame (238); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33634); DrinkPresentation.LateUpdate 0.2 ms/frame (238); StageRoles.LateUpdate 0.2 ms/frame (238); NativeCabaretClient.LateUpdate 0.1 ms/frame (238); Snowmen.Update 0.1 ms/frame (238); PhysGrabObject.Update 0.1 ms/frame (31892); PhysGrabObject.FixedUpdate 0.1 ms/frame (33634)
+LOOP COST per frame, ms (237 frames): Update.ScriptRunBehaviourUpdate 5.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 5.0; PreLateUpdate.ScriptRunBehaviourLateUpdate 4.9; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.3; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+QUEST CHECKS COMPLETE
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW PASS Quest evening through the real game: host console, rooms, operator camera and train checks passed
+Save folder not found: C:/users/crossover/AppData/LocalLow/semiwork/REPO/saves/NATIVE_VIEW
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.

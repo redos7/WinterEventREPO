@@ -1,0 +1,448 @@
+Mono path[0] = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/Managed'
+Mono config path = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/MonoBleedingEdge/etc'
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.28f1 (405e1800b434)
+[Subsystems] Discovering subsystems at path Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Apple M2 Pro (ID=0xf0803f0)
+    Vendor:   Unknown (ID=106b)
+    VRAM:     16384 MB
+    Driver:   31.0.0.0
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.147 seconds
+- Finished resetting the current domain, in  0.008 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Failed to query the ID3D11Device5 interface from the video device
+Dedicated video D3D11 device creation failed (error: 0x80004002). This device is used specifically for video decoding, we will use software video decoding instead.
+[Message:   BepInEx] BepInEx 5.4.23.5 - REPO (11/19/2026 3:58:08 AM)
+[Info   :   BepInEx] Running under Unity v6000.3.28.4218392
+[Info   :   BepInEx] CLR runtime version: 4.0.30319.42000
+[Info   :   BepInEx] Supports SRE: True
+[Info   :   BepInEx] System platform: Bits64, Windows
+[Message:   BepInEx] Preloader started
+[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 5.4.23.5]
+[Info   :   BepInEx] 1 patcher plugin loaded
+[Info   :   BepInEx] Patching [UnityEngine.CoreModule] with [BepInEx.Chainloader]
+[Message:   BepInEx] Preloader finished
+[Message:   BepInEx] Chainloader ready
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 3 plugins to load
+[Info   :   BepInEx] Loading [RED Dedicated Host 0.2.0]
+[Info   :RED Dedicated Host] Dedicated mode not enabled; game behavior unchanged.
+[Info   :   BepInEx] Loading [Starlight Cabaret 2.20.0]
+[Info   :Starlight Cabaret] Starlight Cabaret ready. Use Join Event Server for the native server.
+[Info   :   BepInEx] Loading [Native view integration diagnostic 0.1.0]
+FRAME COST timing 876 methods
+LOOP COST markers set
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Info   :Native view integration diagnostic] Native view test enabled; Unity is ONLY a client, backend is Rust.
+[Message:   BepInEx] Chainloader startup complete
+<RI> Initializing input.
+EnableMouseInPointer failed with the following error: Call not implemented.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+d3d11: QueryInterface(IDXGISwapChain2) failed (80004002).
+UnloadTime: 5.124700 ms
+Odin Serializer ArchitectureInfo initialization with defaults (all unaligned read/writes disabled).
+Odin Serializer detected whitelisted runtime platform WindowsPlayer and memory read test succeeded; enabling all unaligned memory read/writes.
+Unity - Installation ID: f641d913-50d4-41e4-7afe-361f31d11615
+Steamworks failed to initialize. Error: System.Exception: SteamApi_Init failed with NoSteamClient - error: Cannot create IPC pipe to Steam client process.  Steam is probably not running.
+  at Steamworks.SteamClient.Init (System.UInt32 appid, System.Boolean asyncCallbacks) [0x00110] in <ed54165c48524e3787d30b648882ce1c>:0 
+  at Platforms.Steam.SteamPlatform.Initialise () [0x00000] in Assets/Platforms/Steam/SteamPlatform.cs:18 
+VERSION: v0.5.4
+Commands Loaded (Chat): 8
+Commands Loaded (Debug): 26
+[MetaSave] MetaSave.es3 found
+FRAME COST 1 frames in 8.0 s = 0.1 fps, 7956 ms/frame; mod 28.2 ms/frame: NativeCabaretClient.Update 14.3 ms/frame (1); PhysGrabber.FixedUpdate 3.8 ms/frame (1); CabaretPlugin.FixedUpdate 2.6 ms/frame (1); ToolBackAway.FixedUpdate 2.3 ms/frame (1); CabaretPlugin.Update 1.9 ms/frame (1); PlayerAvatar.FixedUpdate 1.5 ms/frame (1); PlayerController.FixedUpdate 0.9 ms/frame (1); TutorialDirector.FixedUpdate 0.4 ms/frame (1); ItemUpgradePlayerTumbleWingsLogic.FixedUpdate 0.2 ms/frame (1); PlayerAvatarMenu.FixedUpdate 0.1 ms/frame (1); InputManager.FixedUpdate 0.1 ms/frame (1)
+LOOP COST per frame, ms (1 frames): EarlyUpdate.ScriptRunDelayedStartupFrame 1978.3; FixedUpdate.ScriptRunDelayedFixedFrameRate 57.4; PreUpdate.NewInputUpdate 55.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 49.4; FixedUpdate.PhysicsFixedUpdate 19.0; EarlyUpdate.InsightsUpdate 12.2; PreUpdate.SendMouseEvents 7.6; TimeUpdate.(end) 1.9; FixedUpdate.Physics2DFixedUpdate 1.9
+Log: Error - [2026-12-05 11:52:40.154] [1756] (command_register_win.cpp:41): Unable to write first value to registry
+Unity - Player ID: eNxIXiC35dydyK1OUr0joU93Fu82
+[RemoteConfig] New settings loaded this session; update values accordingly.
+FRAME COST 396 frames in 5.0 s = 79.1 fps, 13 ms/frame; mod 2.4 ms/frame: PlayerAvatarVisuals.Update 0.1 ms/frame (452); PhysGrabber.Update 0.1 ms/frame (396); SemiUI.Update 0.1 ms/frame (13289); LevelGenerator.Update 0.1 ms/frame (396); PlayerAvatar.Update 0.1 ms/frame (396); InventorySpot.Update 0.1 ms/frame (1116); PlayerExpression.Update 0.1 ms/frame (452); CameraAim.Update 0.1 ms/frame (396); PlayerEyes.Update 0.1 ms/frame (452); PlayerSpringImpulse.Update 0.1 ms/frame (3566); HaulUI.Update 0.1 ms/frame (396); EnvironmentDirector.Update 0.0 ms/frame (396)
+LOOP COST per frame, ms (398 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 4.5; Update.ScriptRunBehaviourUpdate 2.9; PostLateUpdate.FinishFrameRendering 2.1; PostLateUpdate.PlayerUpdateCanvases 0.7; Update.ScriptRunDelayedDynamicFrameRate 0.5; EarlyUpdate.ExecuteMainThreadJobs 0.5; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.3; FixedUpdate.PhysicsFixedUpdate 0.2; TimeUpdate.(end) 0.1
+FRAME COST 578 frames in 5.0 s = 115.4 fps, 9 ms/frame; mod 1.1 ms/frame: PlayerAvatar.Update 0.1 ms/frame (578); PlayerAvatarVisuals.Update 0.1 ms/frame (578); PlayerExpression.Update 0.1 ms/frame (578); SemiUI.Update 0.1 ms/frame (19652); HaulUI.Update 0.0 ms/frame (578); InventorySpot.Update 0.0 ms/frame (1734); PhysGrabber.Update 0.0 ms/frame (578); CameraAim.Update 0.0 ms/frame (578); PlayerSpringImpulse.Update 0.0 ms/frame (4624); PlayerEyes.Update 0.0 ms/frame (578); EnergyUI.Update 0.0 ms/frame (578); CurrencyUI.Update 0.0 ms/frame (578)
+LOOP COST per frame, ms (577 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 5.0; Update.ScriptRunBehaviourUpdate 1.4; PostLateUpdate.FinishFrameRendering 1.2; FixedUpdate.PhysicsFixedUpdate 0.2; TimeUpdate.(end) 0.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.1; PreLateUpdate.DirectorUpdateAnimationEnd 0.1; PreLateUpdate.DirectorUpdateAnimationBegin 0.1; PostLateUpdate.PlayerUpdateCanvases 0.1
+leaving photon
+Steam: Leaving lobby...
+Leave to Main Menu
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 59.725200 ms
+Unloading 518 unused Assets to reduce memory usage. Loaded Objects now: 29290.
+Total: 100.143200 ms (FindLiveObjects: 1.971600 ms CreateObjectMapping: 1.721200 ms MarkObjects: 93.480600 ms  DeleteObjects: 2.964800 ms)
+
+[InputManager] Switch to UI Inputs
+NATIVE VIEW requested
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=True
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Can't Generate Mesh, No Font Asset has been assigned.
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=True
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+[Native Cabaret] own colours said: 00
+[Native Cabaret] guests are drawn from the game's own avatar «PlayerAvatar/Player Visuals»: 39 renderers
+[Native Cabaret] a guest takes its colours on 18 parts
+[Native Cabaret] view: 1 others in the room, 1 drawn, quiet spells 0, last word 0 ms ago
+FRAME COST 336 frames in 5.1 s = 66.1 fps, 15 ms/frame; mod 3.0 ms/frame: NativeCabaretClient.Update 1.0 ms/frame (336); NativeCabaretClient.OnGUI 0.5 ms/frame (672); TruckMenuAnimated.Update 0.1 ms/frame (37); GameDirector.Update 0.1 ms/frame (336); SemiUI.Update 0.1 ms/frame (11668); InventorySpot.Update 0.1 ms/frame (954); PlayerAvatar.Update 0.1 ms/frame (336); MenuPlayerHead.Update 0.1 ms/frame (37); MenuManager.Update 0.0 ms/frame (336); HaulUI.Update 0.0 ms/frame (336); PlayerExpression.Update 0.0 ms/frame (383); PlayerSpringImpulse.Update 0.0 ms/frame (2963)
+LOOP COST per frame, ms (335 frames): Update.ScriptRunBehaviourUpdate 4.8; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.4; PostLateUpdate.FinishFrameRendering 1.9; EarlyUpdate.UpdatePreloading 1.0; EarlyUpdate.ScriptRunDelayedStartupFrame 0.5; PostLateUpdate.PlayerUpdateCanvases 0.4; FixedUpdate.PhysicsFixedUpdate 0.2; TimeUpdate.(end) 0.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.1
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+UnloadTime: 22.697900 ms
+Unloading 116 unused Assets to reduce memory usage. Loaded Objects now: 30056.
+Total: 96.085000 ms (FindLiveObjects: 1.540500 ms CreateObjectMapping: 0.917800 ms MarkObjects: 92.475900 ms  DeleteObjects: 1.149700 ms)
+
+[InputManager] Switch to Player Inputs
+Unloading 3 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 8.578200 ms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+Unloading 2064 unused Assets to reduce memory usage. Loaded Objects now: 29803.
+Total: 88.176100 ms (FindLiveObjects: 1.227200 ms CreateObjectMapping: 0.997100 ms MarkObjects: 81.537400 ms  DeleteObjects: 4.413700 ms)
+
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] DJ booth parts: platters 2, needles 2
+[Starlight Cabaret] Clock tower: 700 triangles of the old block removed
+[Starlight Cabaret] Clock tower: 16 faces of the middle canopy's snow turned right side out
+[Starlight Cabaret] Clock tower built on the ridge (roof snow 5.49 there, 4.81 1.5 m down the slope): 6640 vertices, 3 dials showing 11:53:02
+[Starlight Cabaret] Grounds: a range of 1584 triangles, 22 props, 29 lamp posts, 45 more spruces, 20 trees of the estate off the bank, 58004 triangles of drifts, embankment and gallery
+[Starlight Cabaret] Signboards: 2860 triangles of the old lettering removed, 15 boards hung, 6 of them carry the server's name; type Teko-VariableFont_wght SDF 1
+[Starlight Cabaret] Hall tree: 295 boughs, 125 ornaments, 745 beads, 50974 triangles
+[Starlight Cabaret] Garland light: 16 lamps follow 158 bulbs of the hall
+[Starlight Cabaret] Festive lights: 723 garland lamps, 234 tree lamps, tree 4.3 m at (5.25, 0.00, 5.65)
+[Starlight Cabaret] Night sky: 2104 stars (54 named), moon with glow, 2 aurora curtains
+[Starlight Cabaret] Moonlight: key 0.56 with shadows to 70 m, 4 old spots put out, 6 shafts under the vault
+[Info   :Starlight Cabaret] Stock start room put out of sight: 1 more thing(s) beyond renderers and lights (its screen canvas among them)
+[Starlight Cabaret] Stall dressed: flame True, lantern True, steam True, lettering 2
+[Starlight Cabaret] Train route: headlamp (was Spot 2.80 to 10 m) with its shaft, firebox, sparks and snow spray, 17 lanterns along the line, 6 lights in the ice arcade
+[Starlight Cabaret] Hall light scenes: 43 hall lamps (3 house, 1 key, 2 wash, 12 candles, 8 tree, 1 amber, 16 pools), 12 scene fixtures
+FRAME COST 174 frames in 6.7 s = 26.1 fps, 38 ms/frame; mod 2.4 ms/frame: NativeCabaretClient.Update 0.5 ms/frame (174); CabaretPlugin.Update 0.2 ms/frame (174); NativeCabaretVoice.Update 0.2 ms/frame (173); PlayerExpression.Update 0.1 ms/frame (330); LoadingUI.LateUpdate 0.1 ms/frame (172); InventorySpot.Update 0.1 ms/frame (492); CabaretPlugin.FixedUpdate 0.1 ms/frame (98); PlayerSpringImpulse.Update 0.1 ms/frame (2476); SemiUI.Update 0.1 ms/frame (4703); GameDirector.Update 0.1 ms/frame (166); NativeGuestView.LateUpdate 0.1 ms/frame (2); MenuManager.Update 0.1 ms/frame (174)
+LOOP COST per frame, ms (174 frames): PostLateUpdate.ScriptRunDelayedDynamicFrameRate 22.7; Update.ScriptRunBehaviourUpdate 3.7; EarlyUpdate.UpdatePreloading 3.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.1; EarlyUpdate.ScriptRunDelayedStartupFrame 1.9; PostLateUpdate.FinishFrameRendering 1.7; PostLateUpdate.PlayerUpdateCanvases 0.8; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.4; Update.ScriptRunDelayedDynamicFrameRate 0.4
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Snow: lumps of the estate's own snow in 3 shapes, 12 modelled snowmen give way to built ones; bursts: powder lit (Particles/Standard Surface), clods of Fresh snow (Standard)
+[Native Cabaret] Creaking floor: no chalk shown here
+[Native Cabaret] Coin stack: the game's token stack copied under Game Hud
+[Native Cabaret] Map coin drawn as Surplus Valuable - Small / Coin ((1.155, 0.202, 1.000) -> 0.36 m across), sounds game: extraction point surplus spawn
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Native Cabaret] QuestWing.glb read in 361 ms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Stock start room: 1 thing(s) had come on and were put out: Light «Point Light»
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Throw ring: Throw strength[RectTransform CanvasGroup], Ringbar[RectTransform], Image (2)[RectTransform CanvasRenderer Image], Image (1)[RectTransform CanvasRenderer Image], Image[RectTransform CanvasRenderer Image]
+[Starlight Cabaret] Throw: the strength shows on a copy of the game's overcharge ring (Game Hud, active True)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+STOCK MOTOR {
+  "walk": 2.0,
+  "sprint": 5.0,
+  "crouch": 1.0,
+  "friction": 10.0,
+  "sprintAcceleration": 10.0,
+  "mass": 2.0,
+  "damping": 0.0,
+  "fixedDt": 0.0199999921,
+  "targetFPS": 120
+}
+NATIVE VIEW body ready (-0.92, -0.14, -74.84)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 19 frames in 5.0 s = 3.8 fps, 265 ms/frame; mod 127.6 ms/frame: QuestRooms.Update 59.4 ms/frame (19); Snowmen.Update 12.7 ms/frame (19); CabaretPlugin.Update 9.2 ms/frame (19); NativeCabaretClient.Update 5.1 ms/frame (19); NativeProps.Update 5.1 ms/frame (19); GameDirector.Update 5.0 ms/frame (19); MapCoins.Update 3.0 ms/frame (19); FestiveLights.LateUpdate 2.2 ms/frame (19); StageRoles.LateUpdate 1.9 ms/frame (19); DrinkPresentation.LateUpdate 1.7 ms/frame (19); PhysGrabObjectImpactDetector.FixedUpdate 1.6 ms/frame (17697); Map.Update 1.5 ms/frame (19)
+LOOP COST per frame, ms (19 frames): Update.ScriptRunBehaviourUpdate 118.1; Update.ScriptRunDelayedDynamicFrameRate 110.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 11.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 5.9; FixedUpdate.PhysicsFixedUpdate 5.8; PostLateUpdate.FinishFrameRendering 4.7; PostLateUpdate.PlayerUpdateCanvases 3.3; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.2; PostLateUpdate.ScriptRunDelayedDynamicFrameRate 1.4
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Starlight Cabaret] Snowfall: 4320 flakes; the plan of roofs was drawn from 1267016 triangles and 29 roof slabs in 5.1 s
+[Starlight Cabaret] Snowfall: the picture has 423 rows, view 70 degrees; least flake 8.6 mm across a metre away
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 125 frames in 5.1 s = 24.7 fps, 40 ms/frame; mod 11.2 ms/frame: CabaretPlugin.Update 2.4 ms/frame (125); FestiveLights.LateUpdate 1.6 ms/frame (125); Snowfall.LateUpdate 1.5 ms/frame (125); NativeCabaretClient.Update 1.3 ms/frame (125); PhysGrabObjectImpactDetector.FixedUpdate 0.4 ms/frame (33902); TruckScreenText.Update 0.2 ms/frame (125); QuestRooms.Update 0.2 ms/frame (125); StageRoles.LateUpdate 0.2 ms/frame (125); LoadingUI.LateUpdate 0.2 ms/frame (95); DrinkPresentation.LateUpdate 0.2 ms/frame (125); PhysGrabObject.FixedUpdate 0.2 ms/frame (33902); LightManager.Update 0.2 ms/frame (125)
+LOOP COST per frame, ms (125 frames): Update.ScriptRunDelayedDynamicFrameRate 17.4; Update.ScriptRunBehaviourUpdate 7.0; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.5; PostLateUpdate.FinishFrameRendering 2.5; FixedUpdate.PhysicsFixedUpdate 1.5; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.2; PostLateUpdate.PlayerUpdateCanvases 0.4; PreLateUpdate.ParticleSystemBeginUpdateAll 0.3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] Quest wing ready: 318 objects, 15 prop models in 14.6 s, longest step 357 ms
+QUEST SHADER Unlit/Texture = NO
+QUEST SHADER Unlit/Color = NO
+QUEST SHADER Sprites/Default = yes
+QUEST SHADER Standard = yes
+QUEST SHADER Universal Render Pipeline/Unlit = NO
+QUEST SHADER Universal Render Pipeline/Lit = NO
+QUEST PASS twenty-one rooms published to the client
+QUEST PASS client carries the wing collision (332 boxes)
+QUEST PASS wing model built: 318 objects, 43 lamps
+QUEST PASS every room shell shows its baked texture (20 shells, Standard, 2048 px, DXT1)
+QUEST NOTE material Lit.oak_keg shader Standard colour RGBA(1.000, 1.000, 1.000, 1.000) texture 1024x1024 DXT1 mips 11 emission False gloss 0.32 metallic 0.05 scale (0.95, 0.95, 0.95) bounds (0.80, 0.90, 0.72)
+QUEST NOTE material Lit.oak_keg shader Standard colour RGBA(0.360, 0.360, 0.360, 1.000) texture 1024x1024 DXT1 mips 11 emission False gloss 0.32 metallic 0.05 scale (1.05, 1.05, 1.05) bounds (0.89, 1.00, 0.80)
+QUEST NOTE material Lit.wine_rack shader Standard colour RGBA(0.360, 0.360, 0.360, 1.000) texture 1024x1024 DXT1 mips 11 emission False gloss 0.32 metallic 0.05 scale (1.66, 1.66, 1.66) bounds (1.58, 1.50, 1.02)
+QUEST PASS every generated model in the wing carries its picture (294 objects) 
+QUEST PASS twenty-one room boards
+QUEST PASS Quest board • wardrobe has every glyph for «Гардеробная / свободно»
+QUEST PASS Quest board • telegraph has every glyph for «Телеграф / свободно»
+QUEST PASS Quest board • scale has every glyph for «Весы / свободно»
+QUEST PASS Quest board • chest has every glyph for «Сундук / свободно»
+QUEST PASS Quest board • warehouse has every glyph for «Склад / свободно»
+QUEST PASS Quest board • mail has every glyph for «Сортировка почты / свободно»
+QUEST PASS Quest board • workshop has every glyph for «Часовая мастерская / свободно»
+QUEST PASS Quest board • boiler has every glyph for «Котельная / свободно»
+QUEST PASS Quest board • floor has every glyph for «Скрипучий пол / свободно»
+QUEST PASS Quest board • memory has every glyph for «Кладовая памяти / свободно»
+QUEST PASS Quest board • mirrors has every glyph for «Зеркальная галерея / свободно»
+QUEST PASS Quest board • bridge has every glyph for «Мост / свободно»
+QUEST PASS Quest board • greenhouse has every glyph for «Оранжерея / свободно»
+QUEST PASS Quest board • kitchen has every glyph for «Кухня / свободно»
+QUEST PASS Quest board • plates has every glyph for «Противовес / свободно»
+QUEST PASS Quest board • library has every glyph for «Библиотека / свободно»
+QUEST PASS Quest board • range has every glyph for «Тир / свободно»
+QUEST PASS Quest board • photolab has every glyph for «Фотолаборатория / свободно»
+QUEST PASS Quest board • cellar has every glyph for «Тёмный погреб / свободно»
+QUEST PASS Quest board • belfry has every glyph for «Звонница / свободно»
+QUEST PASS Quest board • voyage has every glyph for «Ночной рейс / свободно»
+QUEST PASS evening starts with an empty clock and no teams
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] Creaking floor: 1 rug(s) taken up off the grid
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 109 frames in 5.0 s = 21.8 fps, 46 ms/frame; mod 11.2 ms/frame: CabaretPlugin.Update 2.1 ms/frame (109); Snowfall.LateUpdate 2.0 ms/frame (109); FestiveLights.LateUpdate 1.6 ms/frame (109); NativeCabaretClient.Update 1.3 ms/frame (109); PhysGrabObjectImpactDetector.FixedUpdate 0.5 ms/frame (33500); PhysGrabObject.FixedUpdate 0.2 ms/frame (33500); StageRoles.LateUpdate 0.2 ms/frame (109); DrinkPresentation.LateUpdate 0.2 ms/frame (109); QuestRooms.Update 0.2 ms/frame (109); NativeProps.Update 0.2 ms/frame (109); NativeProps.FixedUpdate 0.2 ms/frame (250); Snowmen.Update 0.1 ms/frame (109)
+LOOP COST per frame, ms (109 frames): Update.ScriptRunDelayedDynamicFrameRate 21.7; Update.ScriptRunBehaviourUpdate 6.6; PreLateUpdate.ScriptRunBehaviourLateUpdate 6.1; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.9; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 1.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.4; PostLateUpdate.PlayerUpdateCanvases 0.4; PreLateUpdate.ParticleSystemBeginUpdateAll 0.3
+QUEST PASS no menu open before Esc
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[InputManager] Switch to UI Inputs
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS Esc menu opened in the event room
+QUEST PASS host sees «Квест» in the Esc menu: Игроки | Костюмы | Settings | Main Menu | Quit Game | Квест
+QUEST PASS Esc entry has every glyph for «Квест»
+QUEST PASS Esc menu: 6 buttons, none covering another, all on the canvas
+QUEST SCREEN esc-host
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS Esc menu offers the costumes
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS costumes open on the stock pop-up page
+QUEST PASS all ten costumes are on one page (10)
+QUEST PASS costume cards: 15 buttons, none covering another, all on the canvas
+QUEST PASS costume text has every glyph for «Костюмы»
+QUEST PASS costume text has every glyph for «Назад»
+QUEST PASS costume text has every glyph for «Kaspar»
+QUEST PASS costume text has every glyph for «Щелкунчик-капельмейстер»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Bram»
+QUEST PASS costume text has every glyph for «Пряничный пекарь»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Lucía»
+QUEST PASS costume text has every glyph for «Звёздная хористка»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Sylvie»
+QUEST PASS costume text has every glyph for «Балерина-драже»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Otto»
+QUEST PASS costume text has every glyph for «Заводной игрушечник»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Finn»
+QUEST PASS costume text has every glyph for «Олений глашатай»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Lumi»
+QUEST PASS costume text has every glyph for «Фонарщица сияния»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Alba»
+QUEST PASS costume text has every glyph for «Цветочница»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Noël»
+QUEST PASS costume text has every glyph for «Рождественский дед»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Yelena»
+QUEST PASS costume text has every glyph for «Снегурочка»
+QUEST PASS costume text has every glyph for « НАДЕТ »
+QUEST PASS costume text has every glyph for «Гости»
+QUEST PASS costume text has every glyph for «DJ»
+QUEST PASS costume text has every glyph for «Оператор»
+QUEST PASS costume text has every glyph for «Ведущий»
+QUEST PASS page is titled: Костюмы
+QUEST PASS exactly one costume is marked as worn: Skin 4
+QUEST PASS Skin 1 has its portrait and its role in full: Щелкунчик-капельмейстер at 8.8 pt
+QUEST PASS Skin 2 has its portrait and its role in full: Пряничный пекарь at 10.4 pt
+QUEST PASS Skin 3 has its portrait and its role in full: Звёздная хористка at 10.4 pt
+QUEST PASS Skin 4 has its portrait and its role in full: Балерина-драже at 8.8 pt
+QUEST PASS Skin 5 has its portrait and its role in full: Заводной игрушечник at 10.4 pt
+QUEST PASS Skin 6 has its portrait and its role in full: Олений глашатай at 10.4 pt
+QUEST PASS Skin 7 has its portrait and its role in full: Фонарщица сияния at 10.4 pt
+QUEST PASS Skin 8 has its portrait and its role in full: Цветочница at 10.4 pt
+QUEST PASS Skin 9 has its portrait and its role in full: Рождественский дед at 10.4 pt
+QUEST PASS Skin 10 has its portrait and its role in full: Снегурочка at 10.4 pt
+QUEST PASS Skin 1: Portrait lies on its card (x:80.00, y:240.50, width:72.00, height:72.00) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: Frame lies on its card (x:77.00, y:237.50, width:78.00, height:78.00) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: Costume role lies on its card (x:58.00, y:223.50, width:116.00, height:13.00) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: Equipped lies on its card (x:80.00, y:240.50, width:72.00, height:15.00) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: its name «Kaspar» is on the card (116.00, 207.50) in (x:58.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 1: picture, then role, then name, none touching: name (x:98.43, y:195.32, width:35.14, height:24.36) role (x:84.20, y:223.50, width:63.60, height:13.00) picture (x:80.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 1 does not cover the title
+QUEST PASS Skin 1 is on the menu canvas (x:58.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 2: Portrait lies on its card (x:202.00, y:240.50, width:72.00, height:72.00) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: Frame lies on its card (x:199.00, y:237.50, width:78.00, height:78.00) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: Costume role lies on its card (x:180.00, y:223.50, width:116.00, height:13.00) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: Equipped lies on its card (x:202.00, y:240.50, width:72.00, height:15.00) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: its name «Bram» is on the card (238.00, 207.50) in (x:180.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 2: picture, then role, then name, none touching: name (x:224.71, y:195.32, width:26.57, height:24.36) role (x:212.25, y:223.53, width:51.49, height:12.95) picture (x:202.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 2 does not cover the title
+QUEST PASS Skin 2 is on the menu canvas (x:180.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 3: Portrait lies on its card (x:324.00, y:240.50, width:72.00, height:72.00) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: Frame lies on its card (x:321.00, y:237.50, width:78.00, height:78.00) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: Costume role lies on its card (x:302.00, y:223.50, width:116.00, height:13.00) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: Equipped lies on its card (x:324.00, y:240.50, width:72.00, height:15.00) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: its name «Lucía» is on the card (360.00, 207.50) in (x:302.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 3: picture, then role, then name, none touching: name (x:347.07, y:195.32, width:25.86, height:24.36) role (x:334.52, y:223.53, width:50.97, height:12.95) picture (x:324.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 3 does not cover the title
+QUEST PASS Skin 3 is on the menu canvas (x:302.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 4: Portrait lies on its card (x:446.00, y:240.50, width:72.00, height:72.00) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: Frame lies on its card (x:443.00, y:237.50, width:78.00, height:78.00) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: Costume role lies on its card (x:424.00, y:223.50, width:116.00, height:13.00) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: Equipped lies on its card (x:446.00, y:240.50, width:72.00, height:15.00) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: its name «Sylvie» is on the card (482.00, 207.50) in (x:424.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 4: picture, then role, then name, none touching: name (x:467.14, y:195.32, width:29.73, height:24.36) role (x:462.29, y:223.50, width:39.42, height:13.00) picture (x:446.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 4 does not cover the title
+QUEST PASS Skin 4 is on the menu canvas (x:424.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 5: Portrait lies on its card (x:568.00, y:240.50, width:72.00, height:72.00) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: Frame lies on its card (x:565.00, y:237.50, width:78.00, height:78.00) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: Costume role lies on its card (x:546.00, y:223.50, width:116.00, height:13.00) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: Equipped lies on its card (x:568.00, y:240.50, width:72.00, height:15.00) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: its name «Otto» is on the card (604.00, 207.50) in (x:546.00, y:196.50, width:116.00, height:120.00)
+QUEST PASS Skin 5: picture, then role, then name, none touching: name (x:593.15, y:195.32, width:21.69, height:24.36) role (x:574.24, y:223.53, width:59.53, height:12.95) picture (x:568.00, y:240.50, width:72.00, height:72.00)
+QUEST PASS Skin 5 does not cover the title
+QUEST PASS Skin 5 is on the menu canvas (x:546.00, y:196.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 6: Portrait lies on its card (x:80.00, y:114.50, width:72.00, height:72.00) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: Frame lies on its card (x:77.00, y:111.50, width:78.00, height:78.00) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: Costume role lies on its card (x:58.00, y:97.50, width:116.00, height:13.00) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: Equipped lies on its card (x:80.00, y:114.50, width:72.00, height:15.00) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: its name «Finn» is on the card (116.00, 81.50) in (x:58.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 6: picture, then role, then name, none touching: name (x:105.33, y:69.32, width:21.34, height:24.36) role (x:92.58, y:97.53, width:46.84, height:12.95) picture (x:80.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 6 does not cover the title
+QUEST PASS Skin 6 is on the menu canvas (x:58.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 7: Portrait lies on its card (x:202.00, y:114.50, width:72.00, height:72.00) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: Frame lies on its card (x:199.00, y:111.50, width:78.00, height:78.00) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: Costume role lies on its card (x:180.00, y:97.50, width:116.00, height:13.00) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: Equipped lies on its card (x:202.00, y:114.50, width:72.00, height:15.00) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: its name «Lumi» is on the card (238.00, 81.50) in (x:180.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 7: picture, then role, then name, none touching: name (x:226.88, y:69.32, width:22.24, height:24.36) role (x:211.67, y:97.53, width:52.67, height:12.95) picture (x:202.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 7 does not cover the title
+QUEST PASS Skin 7 is on the menu canvas (x:180.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 8: Portrait lies on its card (x:324.00, y:114.50, width:72.00, height:72.00) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: Frame lies on its card (x:321.00, y:111.50, width:78.00, height:78.00) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: Costume role lies on its card (x:302.00, y:97.50, width:116.00, height:13.00) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: Equipped lies on its card (x:324.00, y:114.50, width:72.00, height:15.00) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: its name «Alba» is on the card (360.00, 81.50) in (x:302.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 8: picture, then role, then name, none touching: name (x:348.63, y:69.32, width:22.75, height:24.36) role (x:343.71, y:97.53, width:32.57, height:12.95) picture (x:324.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 8 does not cover the title
+QUEST PASS Skin 8 is on the menu canvas (x:302.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 9: Portrait lies on its card (x:446.00, y:114.50, width:72.00, height:72.00) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: Frame lies on its card (x:443.00, y:111.50, width:78.00, height:78.00) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: Costume role lies on its card (x:424.00, y:97.50, width:116.00, height:13.00) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: Equipped lies on its card (x:446.00, y:114.50, width:72.00, height:15.00) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: its name «Noël» is on the card (482.00, 81.50) in (x:424.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 9: picture, then role, then name, none touching: name (x:470.75, y:69.32, width:22.49, height:24.36) role (x:453.31, y:97.53, width:57.38, height:12.95) picture (x:446.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 9 does not cover the title
+QUEST PASS Skin 9 is on the menu canvas (x:424.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST PASS Skin 10: Portrait lies on its card (x:568.00, y:114.50, width:72.00, height:72.00) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: Frame lies on its card (x:565.00, y:111.50, width:78.00, height:78.00) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: Costume role lies on its card (x:546.00, y:97.50, width:116.00, height:13.00) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: Equipped lies on its card (x:568.00, y:114.50, width:72.00, height:15.00) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: its name «Yelena» is on the card (604.00, 81.50) in (x:546.00, y:70.50, width:116.00, height:120.00)
+QUEST PASS Skin 10: picture, then role, then name, none touching: name (x:587.51, y:69.32, width:32.98, height:24.36) role (x:588.69, y:97.53, width:30.61, height:12.95) picture (x:568.00, y:114.50, width:72.00, height:72.00)
+QUEST PASS Skin 10 does not cover the title
+QUEST PASS Skin 10 is on the menu canvas (x:546.00, y:70.50, width:116.00, height:120.00) in (x:0.00, y:0.00, width:712.00, height:400.00)
+QUEST SCREEN skins
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 205 frames in 5.0 s = 41.0 fps, 24 ms/frame; mod 9.8 ms/frame: Snowfall.LateUpdate 2.0 ms/frame (205); FestiveLights.LateUpdate 1.6 ms/frame (205); CabaretPlugin.Update 1.5 ms/frame (205); NativeCabaretClient.Update 0.9 ms/frame (205); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (31490); DrinkPresentation.LateUpdate 0.2 ms/frame (205); QuestRooms.Update 0.2 ms/frame (205); StageRoles.LateUpdate 0.2 ms/frame (205); NativeCabaretClient.LateUpdate 0.1 ms/frame (205); Snowmen.Update 0.1 ms/frame (205); PhysGrabObject.FixedUpdate 0.1 ms/frame (31490); PhysGrabObject.Update 0.1 ms/frame (27470)
+LOOP COST per frame, ms (205 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 7.8; Update.ScriptRunBehaviourUpdate 5.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.8; PostLateUpdate.FinishFrameRendering 2.9; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; PostLateUpdate.PlayerUpdateCanvases 0.3; PostLateUpdate.ScriptRunDelayedDynamicFrameRate 0.3; PostLateUpdate.UpdateCaptureScreenshot 0.3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS clicking a card puts that costume on: Skin 7
+QUEST SCREEN skins-selected
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS Back returns to the Esc menu
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] view: 2 others in the room, 2 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+QUEST PASS the player list opens on the stock pop-up page
+QUEST PASS one row for every player in the room: 3 of 3
+QUEST SCREEN roster-host
+NATIVE VIEW FAIL System.Exception: QUEST CHECK row 1 is the game's own slider
+  at QuestViewChecks.Check (System.Boolean ok, System.String why) [0x0000e] in <d692ee6039d049eda3c0c0e828c8d717>:0 
+  at QuestViewChecks.Frame () [0x0167d] in <d692ee6039d049eda3c0c0e828c8d717>:0 
+  at NativeViewProbe.LateUpdate () [0x00043] in <d692ee6039d049eda3c0c0e828c8d717>:0 
+Save folder not found: C:/users/crossover/AppData/LocalLow/semiwork/REPO/saves/NATIVE_VIEW

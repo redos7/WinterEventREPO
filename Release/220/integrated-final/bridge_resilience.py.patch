@@ -1,0 +1,11 @@
+--- bridge_resilience.py
++++ bridge_resilience.py
+@@ -5,7 +5,7 @@
+ """
+ import argparse,json,pathlib,sqlite3,subprocess,tempfile,time
+ p=argparse.ArgumentParser();p.add_argument('--world-binary',required=True);p.add_argument('--luxon-binary',required=True);p.add_argument('--log',default='bridge-resilience');p.add_argument('--probe',default='BridgeResilience',help='probe project name; NativeProbe receives the world pid instead of the control directory');a=p.parse_args()
+-ROOT=pathlib.Path(__file__).resolve().parents[2];NATIVE=ROOT/'native-server';MAP='/Users/server/repomods-gameplay/Server/data/cabaret.json'
++ROOT=pathlib.Path('/Users/server/repomods-luxon');NATIVE=pathlib.Path('/tmp/220-final-bridge/native-server');MAP='/Users/server/repomods-220-merge/Server/data/cabaret.json'
+ with tempfile.TemporaryDirectory(prefix='red-native-',dir='/tmp') as d:
+  stage=pathlib.Path(d);config=(ROOT/'config.yml').read_text()
+  for old,new in [('27000','28000'),('27001','28001'),('27002','28002'),('62.238.48.69','127.0.0.1'),('192.168.50.82','127.0.0.1'),('5088','5089'),('MaxGamePeers: 31','MaxGamePeers: 61'),('MaxConnections: 120','MaxConnections: 260')]:config=config.replace(old,new)

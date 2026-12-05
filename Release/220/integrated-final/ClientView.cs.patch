@@ -1,0 +1,11 @@
+--- ClientView.cs
++++ ClientView.cs
+@@ -50,7 +50,7 @@
+  class Guest:IConnectionCallbacks,IMatchmakingCallbacks,IOnEventCallback{
+   public LoadBalancingClient C=new LoadBalancingClient(ConnectionProtocol.Udp);
+   public Guest(){C.AddCallbackTarget(this);C.NickName="native-guest-probe";C.AuthValues=new AuthenticationValues();C.ConnectUsingSettings(new AppSettings{AppIdRealtime="99515094-45b7-4c98-ab70-a448c548c83d",AppVersion="v0.5.4.net3.native1",UseNameServer=false,Server="127.0.0.1",Port=ProbePort+1,Protocol=ConnectionProtocol.Udp});}
+-  public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=ProbeRoom});public void OnJoinedRoom()=>C.OpRaiseEvent(180,new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",2}}.ToString(),new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);
++  public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=ProbeRoom});public void OnJoinedRoom()=>C.OpRaiseEvent(180,new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",3}}.ToString(),new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);
+   public void OnDisconnected(DisconnectCause c){}public void OnRegionListReceived(RegionHandler h){}public void OnCustomAuthenticationResponse(Dictionary<string,object>d){}public void OnCustomAuthenticationFailed(string e){}public void OnCreatedRoom(){}public void OnCreateRoomFailed(short c,string e){}public void OnJoinRoomFailed(short c,string e){}public void OnJoinRandomFailed(short c,string e){}public void OnFriendListUpdate(List<FriendInfo> f){}public void OnLeftRoom(){}public void OnEvent(EventData e){if(!JoinViewChecks.Enabled&&e.Code==184&&e.CustomData is string grant)GameplayViewChecks.StartAudio(JObject.Parse(grant));}
+  }
+ }

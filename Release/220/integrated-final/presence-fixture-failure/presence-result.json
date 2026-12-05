@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "detail": "System.ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.\r\nParameter name: index\r\n  at System.Collections.Generic.List`1[T].get_Item (System.Int32 index) [0x00009] in <b2ed3aa968d84284a17b07ec9195055c>:0 \r\n  at System.Collections.Generic.List`1[T].System.Collections.IList.get_Item (System.Int32 index) [0x00000] in <b2ed3aa968d84284a17b07ec9195055c>:0 \r\n  at PresenceChecks.Tick (System.Object o) [0x001e1] in <76d806966e434de498b5f08672bf9f28>:0 \r\n  at NativeViewProbe.Update () [0x0052d] in <76d806966e434de498b5f08672bf9f28>:0 ",
+  "graphics": "Direct3D11"
+}

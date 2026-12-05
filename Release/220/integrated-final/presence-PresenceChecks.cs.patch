@@ -1,0 +1,29 @@
+--- PresenceChecks.cs
++++ PresenceChecks.cs
+@@ -4,13 +4,19 @@
+  internal static void Event(EventData data){if(data.Code==191&&data.Sender==0&&data.CustomData is string s){var j=JObject.Parse(s);if((string)j["name"]=="late-social-probe"){events.Add(j);phases.Add((string)j["phase"]);Debug.Log("PRESENCE EVENT "+s);}}}
+  static void Check(bool ok,string name){if(!ok)throw new Exception("PRESENCE FAIL "+name);Debug.Log("PRESENCE PASS "+name);}
+  static int Rows(){var o=(Component)AccessTools.Field(T,"instance").GetValue(null);return o?o.transform.childCount:0;}
+- internal static bool Tick(object o){owner=o;peer?.C.Service();if(began==0){began=Time.realtimeSinceStartup;Check(Count==0,"initial snapshot does not announce existing players");peer=new SocialViewChecks.Peer();return false;}float age=Time.realtimeSinceStartup-began;
+- if(step==0&&age>4){Check(phases.SequenceEqual(new[]{"joining","joined"}),"authoritative attempt and joined arrive once");Check(Count==2&&Rows()==1,"connecting becomes one joined line");var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)peer.C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",3}};for(int i=0;i<8;i++)peer.Send(hello);peer.C.OpRaiseEvent(191,"{\"seq\":99999,\"actor\":4,\"name\":\"forged\",\"phase\":\"joined\"}",new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);step++;}
+- if(step==1&&age>7){Check(Count==2&&phases.Count==2,"duplicate hello and forged client event cannot announce");var last=events.Last();var notice=((IList)AccessTools.Field(T,"notices").GetValue(AccessTools.Field(T,"instance").GetValue(null)))[0];var at=AccessTools.Field(notice.GetType(),"at");float before=(float)at.GetValue(notice);AccessTools.Method(T,"Observe").Invoke(null,new object[]{last.ToString(),-1});Check((float)at.GetValue(notice)==before,"duplicate server sequence ignored");peer.C.Disconnect();step++;}
+- if(step==2&&age>10){Check(phases.Last()=="left"&&Count==3,"disconnect produces exactly one departure");peer=new SocialViewChecks.Peer();step++;}
+- if(step==3&&age>13){Check(phases.SequenceEqual(new[]{"joining","joined","left","joining","joined"}),"reconnect is a new authoritative lifecycle");Check(Rows()==1,"rapid reconnect coalesces its earlier line");ScreenCapture.CaptureScreenshot("Z:/Users/server/.openclaw/workspace/tmp/220-presence/presence.png");step++;}
+- if(step==4&&age>16){peer.C.Disconnect();step++;}
+- if(step==5&&age>23){Check(Count==6&&phases.Last()=="left","second departure arrives once");Check(Rows()==0,"notifications fade and remove themselves");return true;}return false;
++ internal static void Service()=>peer?.C.Service();
++ static float phaseAt;
++ static void Next(){step++;phaseAt=Time.realtimeSinceStartup;}
++ internal static bool Tick(object o){owner=o;peer?.C.Service();if(began==0){began=phaseAt=Time.realtimeSinceStartup;Check(Count==0,"initial snapshot does not announce existing players");peer=new SocialViewChecks.Peer();return false;}float age=Time.realtimeSinceStartup-phaseAt;
++ if(age>10)throw new Exception("PRESENCE phase timeout "+step+" events="+string.Join(",",phases));
++ if(step==0&&Count>=2){Check(phases.SequenceEqual(new[]{"joining","joined"}),"authoritative attempt and joined arrive once");Check(Count==2&&Rows()==1,"connecting becomes one joined line");var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)peer.C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",3}};for(int i=0;i<8;i++)peer.Send(hello);peer.C.OpRaiseEvent(191,"{\"seq\":99999,\"actor\":4,\"name\":\"forged\",\"phase\":\"joined\"}",new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);Next();}
++ else if(step==1&&age>1){Check(Count==2&&phases.Count==2,"duplicate hello and forged client event cannot announce");var last=events.Last();var notice=((IList)AccessTools.Field(T,"notices").GetValue(AccessTools.Field(T,"instance").GetValue(null)))[0];var at=AccessTools.Field(notice.GetType(),"at");float before=(float)at.GetValue(notice);AccessTools.Method(T,"Observe").Invoke(null,new object[]{last.ToString(),-1});Check((float)at.GetValue(notice)==before,"duplicate server sequence ignored");peer.C.Disconnect();Next();}
++ else if(step==2&&Count>=3){Check(phases.Last()=="left"&&Count==3,"disconnect produces exactly one departure");peer=new SocialViewChecks.Peer();Next();}
++ else if(step==3&&Count>=5){Check(phases.SequenceEqual(new[]{"joining","joined","left","joining","joined"}),"reconnect is a new authoritative lifecycle");Check(Rows()==1,"rapid reconnect coalesces its earlier line");ScreenCapture.CaptureScreenshot("Z:/Users/server/.openclaw/workspace/tmp/220-presence/presence.png");Next();}
++ else if(step==4&&age>2){peer.C.Disconnect();Next();}
++ else if(step==5&&Count>=6){Check(Count==6&&phases.Last()=="left","second departure arrives once");Next();}
++ else if(step==6&&age>6){Check(Count==6&&Rows()==0,"notifications fade and remove themselves");return true;}return false;
+  }
++
+ }
+ [HarmonyPatch]class PresenceObserve {static System.Reflection.MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"OnEvent");static void Prefix(EventData data)=>PresenceChecks.Event(data);}

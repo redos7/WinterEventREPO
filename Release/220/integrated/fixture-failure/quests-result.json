@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "detail": "System.Exception: QUEST CHECK row 1 is the game's own slider\r\n  at QuestViewChecks.Check (System.Boolean ok, System.String why) [0x0000e] in <d692ee6039d049eda3c0c0e828c8d717>:0 \r\n  at QuestViewChecks.Frame () [0x0167d] in <d692ee6039d049eda3c0c0e828c8d717>:0 \r\n  at NativeViewProbe.LateUpdate () [0x00043] in <d692ee6039d049eda3c0c0e828c8d717>:0 ",
+  "graphics": "Direct3D11"
+}

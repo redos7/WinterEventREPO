@@ -1,0 +1,566 @@
+Mono path[0] = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/Managed'
+Mono config path = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/MonoBleedingEdge/etc'
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.28f1 (405e1800b434)
+[Subsystems] Discovering subsystems at path Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Apple M2 Pro (ID=0xf0803f0)
+    Vendor:   Unknown (ID=106b)
+    VRAM:     16384 MB
+    Driver:   31.0.0.0
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.141 seconds
+- Finished resetting the current domain, in  0.007 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Failed to query the ID3D11Device5 interface from the video device
+Dedicated video D3D11 device creation failed (error: 0x80004002). This device is used specifically for video decoding, we will use software video decoding instead.
+[Message:   BepInEx] BepInEx 5.4.23.5 - REPO (11/19/2026 3:58:08 AM)
+[Info   :   BepInEx] Running under Unity v6000.3.28.4218392
+[Info   :   BepInEx] CLR runtime version: 4.0.30319.42000
+[Info   :   BepInEx] Supports SRE: True
+[Info   :   BepInEx] System platform: Bits64, Windows
+[Message:   BepInEx] Preloader started
+[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 5.4.23.5]
+[Info   :   BepInEx] 1 patcher plugin loaded
+[Info   :   BepInEx] Patching [UnityEngine.CoreModule] with [BepInEx.Chainloader]
+[Message:   BepInEx] Preloader finished
+[Message:   BepInEx] Chainloader ready
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 3 plugins to load
+[Info   :   BepInEx] Loading [RED Dedicated Host 0.2.0]
+[Info   :RED Dedicated Host] Dedicated mode not enabled; game behavior unchanged.
+[Info   :   BepInEx] Loading [Starlight Cabaret 2.20.0]
+[Info   :Starlight Cabaret] Starlight Cabaret ready. Use Join Event Server for the native server.
+[Info   :   BepInEx] Loading [Native view integration diagnostic 0.1.0]
+FRAME COST timing 876 methods
+LOOP COST markers set
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Info   :Native view integration diagnostic] Native view test enabled; Unity is ONLY a client, backend is Rust.
+[Message:   BepInEx] Chainloader startup complete
+<RI> Initializing input.
+EnableMouseInPointer failed with the following error: Call not implemented.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+d3d11: QueryInterface(IDXGISwapChain2) failed (80004002).
+UnloadTime: 5.805300 ms
+Odin Serializer ArchitectureInfo initialization with defaults (all unaligned read/writes disabled).
+Odin Serializer detected whitelisted runtime platform WindowsPlayer and memory read test succeeded; enabling all unaligned memory read/writes.
+Unity - Installation ID: f641d913-50d4-41e4-7afe-361f31d11615
+Steamworks failed to initialize. Error: System.Exception: SteamApi_Init failed with NoSteamClient - error: Cannot create IPC pipe to Steam client process.  Steam is probably not running.
+  at Steamworks.SteamClient.Init (System.UInt32 appid, System.Boolean asyncCallbacks) [0x00110] in <ed54165c48524e3787d30b648882ce1c>:0 
+  at Platforms.Steam.SteamPlatform.Initialise () [0x00000] in Assets/Platforms/Steam/SteamPlatform.cs:18 
+VERSION: v0.5.4
+Commands Loaded (Chat): 8
+Commands Loaded (Debug): 26
+[MetaSave] MetaSave.es3 found
+FRAME COST 1 frames in 8.3 s = 0.1 fps, 8295 ms/frame; mod 28.7 ms/frame: NativeCabaretClient.Update 14.7 ms/frame (1); PhysGrabber.FixedUpdate 3.5 ms/frame (1); CabaretPlugin.FixedUpdate 3.2 ms/frame (1); ToolBackAway.FixedUpdate 2.7 ms/frame (1); CabaretPlugin.Update 2.1 ms/frame (1); PlayerAvatar.FixedUpdate 1.1 ms/frame (1); PlayerController.FixedUpdate 0.7 ms/frame (1); TutorialDirector.FixedUpdate 0.3 ms/frame (1); ItemUpgradePlayerTumbleWingsLogic.FixedUpdate 0.2 ms/frame (1); PlayerAvatarMenu.FixedUpdate 0.1 ms/frame (1); InputManager.FixedUpdate 0.1 ms/frame (1)
+LOOP COST per frame, ms (1 frames): EarlyUpdate.ScriptRunDelayedStartupFrame 2047.8; FixedUpdate.ScriptRunDelayedFixedFrameRate 58.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 52.3; PreUpdate.NewInputUpdate 50.1; FixedUpdate.PhysicsFixedUpdate 20.1; EarlyUpdate.InsightsUpdate 12.6; PreUpdate.SendMouseEvents 7.4; TimeUpdate.(end) 2.0; PreUpdate.AIUpdate 1.8
+Log: Error - [2026-12-05 12:04:09.842] [464] (command_register_win.cpp:41): Unable to write first value to registry
+Unity - Player ID: eNxIXiC35dydyK1OUr0joU93Fu82
+[RemoteConfig] New settings loaded this session; update values accordingly.
+FRAME COST 389 frames in 5.0 s = 77.8 fps, 13 ms/frame; mod 2.7 ms/frame: PlayerAvatarVisuals.Update 0.1 ms/frame (442); SemiUI.Update 0.1 ms/frame (13053); PhysGrabber.Update 0.1 ms/frame (389); InventorySpot.Update 0.1 ms/frame (1089); LevelGenerator.Update 0.1 ms/frame (389); PlayerAvatar.Update 0.1 ms/frame (389); PlayerExpression.Update 0.1 ms/frame (442); CameraAim.Update 0.1 ms/frame (389); PlayerEyes.Update 0.1 ms/frame (442); HaulUI.Update 0.1 ms/frame (389); PlayerSpringImpulse.Update 0.1 ms/frame (3489); MapShopScreen.Update 0.0 ms/frame (389)
+LOOP COST per frame, ms (392 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 4.0; Update.ScriptRunBehaviourUpdate 3.2; PostLateUpdate.FinishFrameRendering 2.3; PostLateUpdate.PlayerUpdateCanvases 0.7; Update.ScriptRunDelayedDynamicFrameRate 0.6; EarlyUpdate.ExecuteMainThreadJobs 0.5; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.3; FixedUpdate.PhysicsFixedUpdate 0.3; TimeUpdate.(end) 0.2
+FRAME COST 586 frames in 5.0 s = 117.1 fps, 9 ms/frame; mod 1.3 ms/frame: PlayerAvatar.Update 0.1 ms/frame (586); PlayerExpression.Update 0.1 ms/frame (586); PlayerAvatarVisuals.Update 0.1 ms/frame (586); SemiUI.Update 0.1 ms/frame (19924); HaulUI.Update 0.1 ms/frame (586); InventorySpot.Update 0.0 ms/frame (1758); PhysGrabber.Update 0.0 ms/frame (586); CameraAim.Update 0.0 ms/frame (586); PlayerSpringImpulse.Update 0.0 ms/frame (4688); PlayerEyes.Update 0.0 ms/frame (586); CurrencyUI.Update 0.0 ms/frame (586); EnergyUI.Update 0.0 ms/frame (586)
+LOOP COST per frame, ms (586 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 4.5; Update.ScriptRunBehaviourUpdate 1.5; PostLateUpdate.FinishFrameRendering 1.3; FixedUpdate.PhysicsFixedUpdate 0.2; TimeUpdate.(end) 0.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.1; PreLateUpdate.DirectorUpdateAnimationEnd 0.1; PreLateUpdate.DirectorUpdateAnimationBegin 0.1; PostLateUpdate.PlayerUpdateCanvases 0.1
+leaving photon
+Steam: Leaving lobby...
+Leave to Main Menu
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 61.711100 ms
+Unloading 518 unused Assets to reduce memory usage. Loaded Objects now: 29290.
+Total: 100.875900 ms (FindLiveObjects: 1.997800 ms CreateObjectMapping: 1.683200 ms MarkObjects: 93.607900 ms  DeleteObjects: 3.583500 ms)
+
+[InputManager] Switch to UI Inputs
+NATIVE VIEW requested
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=False
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Can't Generate Mesh, No Font Asset has been assigned.
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=True
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+FRAME COST 349 frames in 5.0 s = 69.7 fps, 14 ms/frame; mod 2.4 ms/frame: NativeCabaretClient.OnGUI 0.6 ms/frame (698); NativeCabaretClient.Update 0.1 ms/frame (349); TruckMenuAnimated.Update 0.1 ms/frame (29); GameDirector.Update 0.1 ms/frame (349); SemiUI.Update 0.1 ms/frame (11997); InventorySpot.Update 0.1 ms/frame (1008); HaulUI.Update 0.1 ms/frame (349); PlayerAvatar.Update 0.1 ms/frame (349); MenuPlayerHead.Update 0.1 ms/frame (29); PlayerExpression.Update 0.1 ms/frame (403); MenuManager.Update 0.0 ms/frame (349); PhysGrabber.Update 0.0 ms/frame (349)
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+LOOP COST per frame, ms (348 frames): Update.ScriptRunBehaviourUpdate 5.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.8; PostLateUpdate.FinishFrameRendering 2.2; EarlyUpdate.UpdatePreloading 0.9; EarlyUpdate.ScriptRunDelayedStartupFrame 0.4; PostLateUpdate.PlayerUpdateCanvases 0.4; FixedUpdate.PhysicsFixedUpdate 0.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.2; TimeUpdate.(end) 0.2
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+[Native Cabaret] own colours said: 00
+[Native Cabaret] guests are drawn from the game's own avatar «PlayerAvatar/Player Visuals»: 39 renderers
+[Native Cabaret] a guest takes its colours on 18 parts
+[Native Cabaret] view: 1 others in the room, 1 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+UnloadTime: 24.567000 ms
+Unloading 116 unused Assets to reduce memory usage. Loaded Objects now: 30056.
+Total: 99.021900 ms (FindLiveObjects: 1.080100 ms CreateObjectMapping: 1.008000 ms MarkObjects: 95.858500 ms  DeleteObjects: 1.074300 ms)
+
+[InputManager] Switch to Player Inputs
+Unloading 3 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 7.979800 ms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+Unloading 2064 unused Assets to reduce memory usage. Loaded Objects now: 29803.
+Total: 90.705700 ms (FindLiveObjects: 1.258000 ms CreateObjectMapping: 0.958700 ms MarkObjects: 85.313100 ms  DeleteObjects: 3.174900 ms)
+
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] DJ booth parts: platters 2, needles 2
+[Starlight Cabaret] Clock tower: 700 triangles of the old block removed
+[Starlight Cabaret] Clock tower: 16 faces of the middle canopy's snow turned right side out
+[Starlight Cabaret] Clock tower built on the ridge (roof snow 5.49 there, 4.81 1.5 m down the slope): 6640 vertices, 3 dials showing 12:04:33
+[Starlight Cabaret] Grounds: a range of 1584 triangles, 22 props, 29 lamp posts, 45 more spruces, 20 trees of the estate off the bank, 58004 triangles of drifts, embankment and gallery
+[Starlight Cabaret] Signboards: 2860 triangles of the old lettering removed, 15 boards hung, 6 of them carry the server's name; type Teko-VariableFont_wght SDF 1
+[Starlight Cabaret] Hall tree: 295 boughs, 125 ornaments, 745 beads, 50974 triangles
+[Starlight Cabaret] Garland light: 16 lamps follow 158 bulbs of the hall
+[Starlight Cabaret] Festive lights: 723 garland lamps, 234 tree lamps, tree 4.3 m at (5.25, 0.00, 5.65)
+[Starlight Cabaret] Night sky: 2104 stars (54 named), moon with glow, 2 aurora curtains
+[Starlight Cabaret] Moonlight: key 0.56 with shadows to 70 m, 4 old spots put out, 6 shafts under the vault
+[Info   :Starlight Cabaret] Stock start room put out of sight: 1 more thing(s) beyond renderers and lights (its screen canvas among them)
+[Starlight Cabaret] Stall dressed: flame True, lantern True, steam True, lettering 2
+[Starlight Cabaret] Train route: headlamp (was Spot 2.80 to 10 m) with its shaft, firebox, sparks and snow spray, 17 lanterns along the line, 6 lights in the ice arcade
+[Starlight Cabaret] Hall light scenes: 43 hall lamps (3 house, 1 key, 2 wash, 12 candles, 8 tree, 1 amber, 16 pools), 12 scene fixtures
+FRAME COST 249 frames in 8.0 s = 31.0 fps, 32 ms/frame; mod 3.6 ms/frame: NativeCabaretClient.Update 1.7 ms/frame (249); PlayerExpression.Update 0.1 ms/frame (476); NativeCabaretVoice.Update 0.1 ms/frame (242); CabaretPlugin.Update 0.1 ms/frame (249); LoadingUI.LateUpdate 0.1 ms/frame (248); InventorySpot.Update 0.1 ms/frame (702); PlayerSpringImpulse.Update 0.1 ms/frame (3574); NativeCabaretClient.OnGUI 0.1 ms/frame (498); SemiUI.Update 0.1 ms/frame (6926); CabaretPlugin.FixedUpdate 0.1 ms/frame (136); GameDirector.Update 0.0 ms/frame (242); NativeGuestView.LateUpdate 0.0 ms/frame (2)
+LOOP COST per frame, ms (247 frames): PostLateUpdate.ScriptRunDelayedDynamicFrameRate 16.7; Update.ScriptRunBehaviourUpdate 3.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.6; EarlyUpdate.UpdatePreloading 2.5; PostLateUpdate.FinishFrameRendering 2.0; EarlyUpdate.ScriptRunDelayedStartupFrame 1.4; PostLateUpdate.PlayerUpdateCanvases 0.7; FixedUpdate.PhysicsFixedUpdate 0.6; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.5
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Snow: lumps of the estate's own snow in 3 shapes, 12 modelled snowmen give way to built ones; bursts: powder lit (Particles/Standard Surface), clods of Fresh snow (Standard)
+[Native Cabaret] Creaking floor: no chalk shown here
+[Native Cabaret] Coin stack: the game's token stack copied under Game Hud
+[Native Cabaret] Map coin drawn as Surplus Valuable - Small / Coin ((1.155, 0.202, 1.000) -> 0.36 m across), sounds game: extraction point surplus spawn
+[Starlight Cabaret] Stock start room: 18 thing(s) had come on and were put out: ParticleSystemRenderer «Particle System Bits», ParticleSystemRenderer «Particle System Bits Small», ParticleSystemRenderer «Particle System Smoke», ParticleSystemRenderer «Particle System Bits», ParticleSystemRenderer «Particle System Bits Small», ParticleSystemRenderer «Particle System Smoke»
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Native Cabaret] QuestWing.glb read in 302 ms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Stock start room: 1 thing(s) had come on and were put out: Light «Point Light»
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Throw ring: Throw strength[RectTransform CanvasGroup], Ringbar[RectTransform], Image (2)[RectTransform CanvasRenderer Image], Image (1)[RectTransform CanvasRenderer Image], Image[RectTransform CanvasRenderer Image]
+[Starlight Cabaret] Throw: the strength shows on a copy of the game's overcharge ring (Game Hud, active True)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+STOCK MOTOR {
+  "walk": 2.0,
+  "sprint": 5.0,
+  "crouch": 1.0,
+  "friction": 10.0,
+  "sprintAcceleration": 10.0,
+  "mass": 2.0,
+  "damping": 0.0,
+  "fixedDt": 0.0199999921,
+  "targetFPS": 120
+}
+OUTDOOR begin djdesk actor 2
+NATIVE VIEW body ready (-2.20, 0.29, -64.42)
+[Input Manager] Input layout switched from [] to [00000409].
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 15 frames in 5.0 s = 3.0 fps, 334 ms/frame; mod 167.2 ms/frame: QuestRooms.Update 81.5 ms/frame (15); Snowmen.Update 17.3 ms/frame (15); CabaretPlugin.Update 12.8 ms/frame (15); GameDirector.Update 6.6 ms/frame (15); NativeProps.Update 6.1 ms/frame (15); NativeCabaretClient.Update 5.9 ms/frame (15); MapCoins.Update 3.6 ms/frame (15); FestiveLights.LateUpdate 2.4 ms/frame (15); Map.Update 2.3 ms/frame (15); StageRoles.LateUpdate 2.3 ms/frame (15); DrinkPresentation.LateUpdate 2.2 ms/frame (15); PhysGrabObjectImpactDetector.FixedUpdate 1.9 ms/frame (17097)
+LOOP COST per frame, ms (15 frames): Update.ScriptRunBehaviourUpdate 167.0; Update.ScriptRunDelayedDynamicFrameRate 124.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 14.7; FixedUpdate.PhysicsFixedUpdate 7.6; FixedUpdate.ScriptRunBehaviourFixedUpdate 7.2; PostLateUpdate.FinishFrameRendering 5.3; PostLateUpdate.PlayerUpdateCanvases 3.9; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.2; FixedUpdate.ScriptRunDelayedFixedFrameRate 1.7
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Starlight Cabaret] Snowfall: 4320 flakes; the plan of roofs was drawn from 1267016 triangles and 29 roof slabs in 5.1 s
+[Starlight Cabaret] Snowfall: the picture has 423 rows, view 70 degrees; least flake 8.6 mm across a metre away
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Starlight Cabaret] DJ HUD sizes: prompt 15.0 on a 400-high canvas = 27.0 units; HUD title 28, small lines 23 | the prompt's face Teko-VariableFont_wght SDF 1 lacks «ЩЪзщъ»; left to TMP's own fallback chain (Oswald-VariableFont_wght-Cyrillic_subset SDF, NotoSansSC-VariableFont_wght SDF, NotoSansTC-VariableFont_wght SDF, NotoSansJP-VariableFont_wght SDF, NotoSansKR-VariableFont_wght SDF, NotoSansThai-VariableFont_wdth,wght SDF, NotoSansArabic-VariableFont_wdth,wght SDF, NotoColorEmoji Color, LiberationSans SDF) (of 11 faces)
+DJDESK PASS the library lists both test tracks (3 tracks)
+DJDESK PASS lengths read from the files' headers, before loading: A 24.00 s, B 24.00 s
+DJDESK at (-2.20, 1.15, -64.42), the booth 1.27 m away
+DJDESK PASS at the booth the prompt is «E   Пульт диджея» and E was pressed
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[2026-12-05T10:04:44] [Info] [LOGGER] [VoiceLogger] Disabling VoiceLogger duplicates at the scene root.
+[Native Cabaret] Microphone recorder initialized at48kHz
+[Native Cabaret] DJ desk: the desk's mix goes out (decks and microphone)
+[Native Cabaret] Microphone profile: raw, no voice gate at 128 kbit/s
+[InputManager] Switch to UI Inputs
+[Native Cabaret] Music coding: Opus audio at 128 kbit/s, 2 ch
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 104 frames in 5.0 s = 20.7 fps, 48 ms/frame; mod 13.7 ms/frame: CabaretPlugin.Update 2.2 ms/frame (104); FestiveLights.LateUpdate 1.5 ms/frame (104); Snowfall.LateUpdate 1.4 ms/frame (104); NativeCabaretClient.Update 1.2 ms/frame (104); StageRoles.Update 1.1 ms/frame (104); NativeCabaretVoice.Update 0.7 ms/frame (104); DjDesk.Update 0.5 ms/frame (5); PhysGrabObjectImpactDetector.FixedUpdate 0.5 ms/frame (32060); LoadingUI.LateUpdate 0.3 ms/frame (100); StageRoles.LateUpdate 0.3 ms/frame (104); PhysGrabObject.FixedUpdate 0.2 ms/frame (32060); DrinkPresentation.LateUpdate 0.2 ms/frame (104)
+LOOP COST per frame, ms (104 frames): Update.ScriptRunDelayedDynamicFrameRate 17.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 11.2; Update.ScriptRunBehaviourUpdate 10.1; PostLateUpdate.FinishFrameRendering 2.4; FixedUpdate.PhysicsFixedUpdate 1.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.3; PostLateUpdate.PlayerUpdateCanvases 0.8; PostLateUpdate.ScriptRunDelayedDynamicFrameRate 0.5
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK Win32 window 524394 mapped True set True position 807,617
+DJDESK pointer DJ Поиск UI (270.77, 164.50) screen (486.56, 296.10)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK SEARCH mouse (487.00, 295.00, 0.00) mapped (271.01, 163.89) focus True ID -75788 actual bounds (257.64, 157.00)
+DJDESK SCREEN search-pointer x1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK INPUT rawdown key True unrestricted True UI True externalFree True textFree True disabled False ownID -75788 current -75788 changed False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 65 frames in 5.0 s = 13.0 fps, 77 ms/frame; mod 15.8 ms/frame: CabaretPlugin.Update 2.8 ms/frame (65); Snowfall.LateUpdate 2.3 ms/frame (65); NativeCabaretClient.Update 2.1 ms/frame (65); FestiveLights.LateUpdate 1.6 ms/frame (65); MenuManager.Update 0.9 ms/frame (65); PhysGrabObjectImpactDetector.FixedUpdate 0.8 ms/frame (34160); TruckScreenText.Update 0.4 ms/frame (65); PhysGrabObject.FixedUpdate 0.4 ms/frame (34160); NativeProps.FixedUpdate 0.3 ms/frame (244); StageRoles.LateUpdate 0.3 ms/frame (65); DrinkPresentation.LateUpdate 0.2 ms/frame (65); QuestRooms.Update 0.2 ms/frame (65)
+LOOP COST per frame, ms (65 frames): Update.ScriptRunDelayedDynamicFrameRate 37.7; PreLateUpdate.ScriptRunBehaviourLateUpdate 13.9; Update.ScriptRunBehaviourUpdate 11.1; FixedUpdate.PhysicsFixedUpdate 3.0; PostLateUpdate.FinishFrameRendering 3.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 2.4; PostLateUpdate.PlayerUpdateCanvases 0.7; TimeUpdate.(end) 0.4
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS pointer click through input device opens search prompt
+DJDESK SCREEN dj-search x1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] Quest wing ready: 318 objects, 15 prop models in 16.7 s, longest step 302 ms
+[Native Cabaret] Creaking floor: 1 rug(s) taken up off the grid
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS search filters library and returns to desk
+DJDESK click reset search
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS E at the booth opened the desk's page and put the DJ behind the desk
+DJDESK PAGE texts 84 buttons 43 sliders 8 seekbars 2 overlaps 0 | slider Slider - Camera Smoothing 245x20 scale 0.70
+DJDESK SCREEN djdesk-page-open x1
+DJDESK PASS the page: 8 sliders and 2 position bars, no buttons over each other (texts 84 buttons 43 sliders 8 seekbars 2 overlaps 0)
+DJDESK PASS the DJ's HUD is hidden while the desk's page is up
+DJDESK click automix
+DJDESK click A on deck A
+DJDESK click B on deck B
+[Starlight Cabaret] DJ deck A: «DJ desk test A», 2 ch, 44100 Hz, 24.0 s
+[Starlight Cabaret] DJ deck B: «DJ desk test B», 1 ch, 48000 Hz, 24.0 s
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS automix off by its button
+DJDESK PASS deck A has the 44.1 kHz stereo track, B the 48 kHz mono one
+DJDESK click deck A play
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 220 frames in 5.0 s = 43.8 fps, 23 ms/frame; mod 10.4 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (220); FestiveLights.LateUpdate 1.6 ms/frame (220); CabaretPlugin.Update 1.5 ms/frame (220); NativeCabaretClient.Update 0.9 ms/frame (220); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (35140); QuestRooms.Update 0.2 ms/frame (220); DjDeskHost.Update 0.2 ms/frame (33); DjDesk.Update 0.2 ms/frame (220); DrinkPresentation.LateUpdate 0.2 ms/frame (220); StageRoles.LateUpdate 0.2 ms/frame (220); Snowmen.Update 0.1 ms/frame (220); NativeCabaretClient.LateUpdate 0.1 ms/frame (220)
+LOOP COST per frame, ms (220 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 6.3; Update.ScriptRunBehaviourUpdate 6.2; PostLateUpdate.FinishFrameRendering 2.5; Update.ScriptRunDelayedDynamicFrameRate 2.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.4; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK deck A alone: 440 Hz -9.9, 660 Hz -120.0, 300 Hz -120.0 dBFS, peak -9.9; source Factory, transmitting True/True, recorder bitrate 128000, voice 48000 Hz 2 ch 128000 bit/s level meter peak -9.9 dBFS
+DJDESK PASS deck A goes out at the music level: 440 Hz at -9.9 dBFS (want -9.9), 660 Hz (deck B, cued, not playing) -120.0
+DJDESK PASS a deck that is not playing sends nothing
+DJDESK PASS the voice sends the desk's mix: source Factory, transmitting True/True, recorder bitrate 128000, voice 48000 Hz 2 ch 128000 bit/s level meter peak -9.9 dBFS
+DJDESK PASS one Opus encode, 48 kHz stereo at the music bitrate: 48000 Hz 2 ch 128000 bit/s
+DJDESK PASS the server shows the hall what is playing: {"actor":2,"decks":1,"fader":0,"title":"DJ desk test A"}
+DJDESK BOOTH DJ desk test A | decks 1 | fader 0.00 | spin 200/0 | knob x -0.050
+DJDESK PASS the booth's display shows the title and deck A turns
+DJDESK SHOT booth-playing-a
+[Native Cabaret] view: 1 others in the room, 1 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 235 frames in 5.0 s = 46.9 fps, 21 ms/frame; mod 10.5 ms/frame: Snowfall.LateUpdate 2.3 ms/frame (235); FestiveLights.LateUpdate 1.6 ms/frame (235); CabaretPlugin.Update 1.5 ms/frame (235); NativeCabaretClient.Update 0.9 ms/frame (235); DjDeskHost.Update 0.4 ms/frame (235); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (33880); DrinkPresentation.LateUpdate 0.2 ms/frame (235); QuestRooms.Update 0.2 ms/frame (235); Snowmen.Update 0.2 ms/frame (235); StageRoles.LateUpdate 0.2 ms/frame (235); NightSky.Update 0.1 ms/frame (235); NativeCabaretClient.LateUpdate 0.1 ms/frame (235)
+LOOP COST per frame, ms (235 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 7.2; Update.ScriptRunBehaviourUpdate 6.4; PostLateUpdate.FinishFrameRendering 2.6; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.2; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS the desk hands the voice a 20 ms block 50 times a second: 49.9/s
+DJDESK voice bytes sent: 104 kbit/s; source Factory, transmitting True/True, recorder bitrate 128000, voice 48000 Hz 2 ch 128000 bit/s level meter peak -9.9 dBFS
+DJDESK drag DJ slider Сведение to 0.20
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS the crossfade time is 4 s, set by its slider
+DJDESK click mix over to B
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 263 frames in 5.0 s = 52.5 fps, 19 ms/frame; mod 10.2 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (263); FestiveLights.LateUpdate 1.6 ms/frame (263); CabaretPlugin.Update 1.4 ms/frame (263); NativeCabaretClient.Update 0.8 ms/frame (263); DjDeskHost.Update 0.4 ms/frame (263); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (35000); DrinkPresentation.LateUpdate 0.2 ms/frame (263); QuestRooms.Update 0.2 ms/frame (263); StageRoles.LateUpdate 0.2 ms/frame (263); Snowmen.Update 0.2 ms/frame (263); PhysGrabObject.Update 0.1 ms/frame (36820); PhysGrabObject.FixedUpdate 0.1 ms/frame (35000)
+LOOP COST per frame, ms (263 frames): Update.ScriptRunBehaviourUpdate 6.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.9; PostLateUpdate.FinishFrameRendering 2.5; FixedUpdate.PhysicsFixedUpdate 1.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.9; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.7; PostLateUpdate.PlayerUpdateCanvases 0.6; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK FADE 0.0s fader 0.01 -10/-59; 0.2s fader 0.06 -10/-31; 0.4s fader 0.11 -10/-26; 0.6s fader 0.15 -10/-23; 0.8s fader 0.20 -10/-20; 1.0s fader 0.25 -11/-19; 1.2s fader 0.29 -11/-17; 1.4s fader 0.34 -11/-16; 1.5s fader 0.39 -12/-15; 1.7s fader 0.44 -12/-14; 1.9s fader 0.48 -13/-13; 2.1s fader 0.54 -13/-12; 2.4s fader 0.59 -14/-12; 2.6s fader 0.64 -15/-11; 2.7s fader 0.69 -16/-11; 2.9s fader 0.73 -18/-11; 3.1s fader 0.78 -19/-10; 3.3s fader 0.82 -21/-10; 3.5s fader 0.87 -23/-10; 3.6s fader 0.91 -27/-10; 3.8s fader 0.96 -33/-10; 4.0s fader 1.00 -55/-10; 4.2s fader 1.00 -120/-10; 4.4s fader 1.00 -120/-10; 4.5s fader 1.00 -120/-10; 4.7s fader 1.00 -120/-10; 4.9s fader 1.00 -120/-10; 5.1s fader 1.00 -120/-10; 5.2s fader 1.00 -120/-10; 5.4s fader 1.00 -120/-10; 5.6s fader 1.00 -120/-10; 5.8s fader 1.00 -120/-10; 5.9s fader 1.00 -120/-10; 6.1s fader 1.00 -120/-10; 6.3s fader 1.00 -120/-10; 6.5s fader 1.00 -120/-10
+DJDESK PASS the crossfader is half way at 2 s of a 4 s fade: 0.50
+DJDESK PASS after the fade the hall hears B alone at the same level: 440 Hz -120.0, 660 Hz -9.9, 300 Hz -120.0 dBFS, peak -9.9
+DJDESK PASS a fade by the DJ's button leaves A playing (to come back to)
+DJDESK PASS the hall is told B is on now: {"actor":2,"decks":3,"fader":100,"title":"DJ desk test B"}
+DJDESK click deck A pause
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 281 frames in 5.0 s = 56.2 fps, 18 ms/frame; mod 9.7 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (281); FestiveLights.LateUpdate 1.6 ms/frame (281); CabaretPlugin.Update 1.3 ms/frame (281); NativeCabaretClient.Update 0.8 ms/frame (281); DjDeskHost.Update 0.4 ms/frame (281); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (35000); DrinkPresentation.LateUpdate 0.2 ms/frame (281); QuestRooms.Update 0.2 ms/frame (281); StageRoles.LateUpdate 0.1 ms/frame (281); Snowmen.Update 0.1 ms/frame (281); PhysGrabObject.Update 0.1 ms/frame (39340); NativeCabaretClient.LateUpdate 0.1 ms/frame (281)
+LOOP COST per frame, ms (281 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.7; Update.ScriptRunBehaviourUpdate 5.7; PostLateUpdate.FinishFrameRendering 2.3; FixedUpdate.PhysicsFixedUpdate 0.8; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+DJDESK TALK-OVER (microphone allowed True) music before -9.9 dBFS, while talking -21.9 (the voice -12.0); ducked to -12.0 dB; source Factory, transmitting True/True, recorder bitrate 128000, voice 48000 Hz 2 ch 128000 bit/s level meter peak -9.8 dBFS
+DJDESK PASS the music steps back 12 dB while the DJ talks: -12.0 dB
+DJDESK PASS the microphone goes out over the music at its level (0 dB at the slider's middle): -12.0 dBFS
+DJDESK SCREEN djdesk-page-talking x1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS after the DJ stops talking the music comes back: -10.1 vs -9.9 dBFS
+DJDESK drag DJ slider Музыка to 1.00
+DJDESK drag DJ slider Микрофон to 1.00
+DJDESK drag DJ slider Музыка под голос to 0.00
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK FULL music 1.00 mic 1.00 duck 0: 440 Hz -120.0, 660 Hz -10.4, 300 Hz -4.3 dBFS, peak -1.0, limiter -4.4 dB
+DJDESK PASS the limiter holds the stream under -1 dBFS (the sum would be +3.5 dBFS): peak -1.00 dBFS over the last second
+DJDESK PASS the desk says it is limiting: over full scale 0.0 s ago, gain -4.4 dB
+DJDESK PASS the page's peak lamp is lit: «ПИК»
+DJDESK SCREEN djdesk-page-limiting x1
+DJDESK drag DJ slider Музыка to 0.80
+DJDESK drag DJ slider Микрофон to 0.50
+DJDESK drag DJ slider Музыка под голос to 0.50
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 271 frames in 5.0 s = 54.1 fps, 18 ms/frame; mod 9.8 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (271); FestiveLights.LateUpdate 1.6 ms/frame (271); CabaretPlugin.Update 1.4 ms/frame (271); NativeCabaretClient.Update 0.7 ms/frame (271); DjDeskHost.Update 0.3 ms/frame (271); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (35000); DrinkPresentation.LateUpdate 0.2 ms/frame (271); QuestRooms.Update 0.2 ms/frame (271); StageRoles.LateUpdate 0.1 ms/frame (271); Snowmen.Update 0.1 ms/frame (271); PhysGrabObject.Update 0.1 ms/frame (37940); NativeCabaretClient.LateUpdate 0.1 ms/frame (271)
+LOOP COST per frame, ms (271 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.8; Update.ScriptRunBehaviourUpdate 5.7; PostLateUpdate.FinishFrameRendering 2.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.9; FixedUpdate.PhysicsFixedUpdate 0.9; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.5; PostLateUpdate.UpdateCaptureScreenshot 0.3; TimeUpdate.(end) 0.2
+DJDESK Win32 window 524394 mapped True set True position 1134,376
+DJDESK pointer Seek B UI (452.50, 298.50) screen (813.73, 537.30)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK Win32 window 524394 mapped True set True position 1282,376
+DJDESK pointer Seek B UI (535.00, 298.50) screen (962.25, 537.30)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK real pointer drags deck B position from 25% to 50%
+DJDESK PASS real deck B pointer drag seeks to50%
+DJDESK Win32 window 524394 mapped True set True position 564,449
+DJDESK pointer BarSize UI (135.92, 257.58) screen (243.79, 463.64)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK SLIDER TRACE Наушники A active True focus True hover False down True pointer (136.03, 257.22) hold (136.03, 257.22) local (18.35, 4.09) size (100.00, 10.00) value 1 parent Menu Page PopUp(Clone) active True hasBar True mode MouseAndKeyboard id -73918 current  target  scroll  scrollRect  parentParent Menu Page Esc(Clone) (MenuPage) pageActive True origin (121.92, 254.08) rect (x:0.00, y:0.00, width:100.00, height:10.00) scale (0.70, 0.70, 0.70) hoverNow False
+DJDESK Win32 window 524394 mapped True set True position 1245,449
+DJDESK pointer BarSize UI (514.42, 257.58) screen (925.20, 463.64)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK SLIDER TRACE Наушники B active True focus True hover False down True pointer (514.31, 257.22) hold (514.31, 257.22) local (68.11, 4.09) size (100.00, 10.00) value 1 parent Menu Page PopUp(Clone) active True hasBar True mode MouseAndKeyboard id -74380 current  target  scroll  scrollRect  parentParent Menu Page Esc(Clone) (MenuPage) pageActive True origin (461.92, 254.08) rect (x:0.00, y:0.00, width:100.00, height:10.00) scale (0.70, 0.70, 0.70) hoverNow False
+FRAME COST 191 frames in 5.0 s = 37.9 fps, 26 ms/frame; mod 10.5 ms/frame: Snowfall.LateUpdate 2.3 ms/frame (191); FestiveLights.LateUpdate 1.6 ms/frame (191); CabaretPlugin.Update 1.4 ms/frame (191); NativeCabaretClient.Update 0.8 ms/frame (191); DjDeskHost.Update 0.4 ms/frame (191); PhysGrabObjectImpactDetector.FixedUpdate 0.3 ms/frame (33880); DjDesk.Update 0.2 ms/frame (191); DrinkPresentation.LateUpdate 0.2 ms/frame (191); QuestRooms.Update 0.2 ms/frame (191); StageRoles.LateUpdate 0.2 ms/frame (191); Snowmen.Update 0.1 ms/frame (191); PhysGrabObject.FixedUpdate 0.1 ms/frame (33880)
+LOOP COST per frame, ms (191 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 13.1; Update.ScriptRunBehaviourUpdate 5.9; PostLateUpdate.FinishFrameRendering 2.5; FixedUpdate.PhysicsFixedUpdate 1.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.8; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS deck B's position slider continues after headphone edits: 16.0 s of 24
+DJDESK HEADPHONES A 1 B 1 keyboardNav False
+DJDESK FAIL independent headphone sliders A 20%, B 75%
+DJDESK FAIL deck B local headphone level is 75% times 50% master and 64% hall gain
+DJDESK PASS headphone level leaves outgoing hall audio unchanged
+DJDESK click queue B
+DJDESK click queue A
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS queued B then A: DJ desk test B,DJ desk test A | rows 1. DJ desk test B · 0:24 / 2. DJ desk test A · 0:24
+DJDESK click A up
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS A moved up: DJ desk test A,DJ desk test B
+DJDESK click B out
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS B taken out: DJ desk test A
+DJDESK SCREEN djdesk-page x1
+DJDESK ALIGNMENT lines 10 | baseline 0.00 px (library row 1) | centre 0.93 px (deck A) | rect 3.61 px (bottom) | gap 0.00 px (queue header) | text 0.00 px (library row 1 «Text») | column 0.00 px (library column 0)
+DJDESK PASS aligned: worst baseline spread 0.00 px (library row 1) (at most 1 px at 1080p)
+DJDESK PASS aligned: worst centre spread 0.93 px (deck A) (at most 1 px at 1080p)
+DJDESK PASS aligned: worst gap spread 0.00 px (queue header) (at most 1 px at 1080p)
+DJDESK PASS aligned: worst text spread 0.00 px (library row 1 «Text») (at most 1 px at 1080p)
+DJDESK PASS aligned: worst column spread 0.00 px (library column 0) (at most 1 px at 1080p)
+DJDESK PASS deck A's position bar spans the deck: 330 of the panel's 342 units (its margins 6 a side)
+DJDESK PASS deck B's position bar spans the deck: 330 of the panel's 342 units (its margins 6 a side)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK SCREEN djdesk-page-1440p x2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK click clear the queue
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS the queue is cleared
+DJDESK click queue A
+DJDESK click automix on
+[Starlight Cabaret] DJ deck A: «DJ desk test A», 2 ch, 44100 Hz, 24.0 s
+FRAME COST 266 frames in 5.0 s = 53.1 fps, 19 ms/frame; mod 10.0 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (266); FestiveLights.LateUpdate 1.6 ms/frame (266); CabaretPlugin.Update 1.4 ms/frame (266); NativeCabaretClient.Update 0.7 ms/frame (266); DjDeskHost.Update 0.3 ms/frame (266); DjDesk.Update 0.2 ms/frame (266); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (35140); DrinkPresentation.LateUpdate 0.2 ms/frame (266); QuestRooms.Update 0.2 ms/frame (266); StageRoles.LateUpdate 0.1 ms/frame (266); Snowmen.Update 0.1 ms/frame (266); PhysGrabObject.Update 0.1 ms/frame (37240)
+LOOP COST per frame, ms (266 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 6.6; Update.ScriptRunBehaviourUpdate 5.5; PostLateUpdate.FinishFrameRendering 2.4; FixedUpdate.PhysicsFixedUpdate 0.9; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateCaptureScreenshot 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] view: 1 others in the room, 1 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 286 frames in 5.0 s = 57.2 fps, 17 ms/frame; mod 9.8 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (286); FestiveLights.LateUpdate 1.6 ms/frame (286); CabaretPlugin.Update 1.3 ms/frame (286); NativeCabaretClient.Update 0.7 ms/frame (286); DjDeskHost.Update 0.3 ms/frame (286); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (35000); DrinkPresentation.LateUpdate 0.2 ms/frame (286); QuestRooms.Update 0.2 ms/frame (286); Snowmen.Update 0.1 ms/frame (286); StageRoles.LateUpdate 0.1 ms/frame (286); PhysGrabObject.Update 0.1 ms/frame (40040); NativeCabaretClient.LateUpdate 0.1 ms/frame (286)
+LOOP COST per frame, ms (286 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.6; Update.ScriptRunBehaviourUpdate 5.3; PostLateUpdate.FinishFrameRendering 2.4; FixedUpdate.PhysicsFixedUpdate 0.8; TimeUpdate.WaitForLastPresentationAndUpdateTime 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PostLateUpdate.UpdateAllRenderers 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 283 frames in 5.0 s = 56.6 fps, 18 ms/frame; mod 9.7 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (283); FestiveLights.LateUpdate 1.6 ms/frame (283); CabaretPlugin.Update 1.3 ms/frame (283); NativeCabaretClient.Update 0.7 ms/frame (283); DjDeskHost.Update 0.3 ms/frame (283); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (35000); DrinkPresentation.LateUpdate 0.2 ms/frame (283); QuestRooms.Update 0.2 ms/frame (283); StageRoles.LateUpdate 0.1 ms/frame (283); Snowmen.Update 0.1 ms/frame (283); PhysGrabObject.Update 0.1 ms/frame (39620); DjDesk.Update 0.1 ms/frame (283)
+LOOP COST per frame, ms (283 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 5.6; Update.ScriptRunBehaviourUpdate 5.3; PostLateUpdate.FinishFrameRendering 2.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 1.0; FixedUpdate.PhysicsFixedUpdate 0.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.6; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS automix took the queued track (the queue is empty)
+DJDESK PASS automix started A from its start: 4.0 s in, B stopped, the crossfader at A after 12.0 s
+DJDESK BOOTH DJ desk test A | decks 3 | fader 0.01 | spin 200/200 | knob x -0.047
+DJDESK SHOT booth-automix
+DJDESK SHOT booth-display
+DJDESK click queue B
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK SETTINGS {"music":0.8,"mic":0.5,"mic_on":true,"duck":12.0,"monitor":0.5,"headphones_A":1.0,"headphones_B":1.0,"fade":4.0,"auto":true,"shuffle":false,"repeat":2,"queue":["DJ desk test B.wav"],"lengths":{"DJ desk test A.wav|4233644":24.0,"DJ desk test B.wav|2304044":24.0,"Проба пера.wav|529244":6.0}}
+DJDESK PASS the desk keeps its levels, modes and queue in dj-desk.json
+[InputManager] Switch to Player Inputs
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS closing the page leaves the music playing
+DJDESK PASS after the page the DJ behind the desk faces the hall: camera looks along (0.00, 0.00, -1.00)
+DJDESK PAGE closed; meter over the game: True
+DJDESK SCREEN djdesk-game-at-desk x1
+DJDESK HUD playing at the desk: A · DJ DESK TEST A | 0:07 / 0:24   −0:17 | ДАЛЕЕ: DJ DESK TEST B · СВЕДЕНИЕ ЧЕРЕЗ 0:13 | МИКРОФОНА НЕТ | В ЭФИРЕ | -10 ДБ | keys: ДИДЖЕЙ: [E] ПУЛЬТ · [ПРОБЕЛ] ПУСК/ПАУЗА · [N] ДАЛЕЕ · [M] МИКРОФОН · [СТРЕЛКИ] КРОССФЕЙДЕР / МУЗЫКА · [F] ОТОЙТИ
+DJDESK PASS with the page closed the DJ's HUD is shown
+DJDESK PASS the HUD names the deck on air: «A · DJ DESK TEST A»
+DJDESK PASS the HUD's clock is the deck's: «0:07 / 0:24   −0:17» at 6.9 s
+DJDESK PASS the HUD says what comes next and when automix takes it: «ДАЛЕЕ: DJ DESK TEST B · СВЕДЕНИЕ ЧЕРЕЗ 0:13»
+DJDESK PASS the HUD's «В ЭФИРЕ» lamp is the voice's: lamp True, transmitting True
+DJDESK cameras: Reflection Probes Camera (off) mask -1 fov 60 depth 0; Operator projector camera (off) mask -1 fov 60 depth 0; Camera Overlay mask 32 ortho 200.00 into 1422x800 depth 1; Camera (off) mask -1 fov 32 into 320x320 depth 0; Camera Main mask 512820959 fov 70 into 752x423 depth 0; Dirt Finder Map Camera (off) mask 4096 ortho 2.25 into 200x200 depth 1; Glitch Camera Preview (off) mask -1 fov 70 depth 0; Camera Top mask 1073742144 fov 70 into 752x423 depth 1
+DJDESK the HUD Canvas rect (712, 400) scale (1.0000, 1.0000, 1.0000) at (0.00, 0.00, 0.00)
+DJDESK the HUD Canvas's corners on the screen (viewport): (0.00, 0.00, 0.00) to (1.00, 1.00, 0.00)
+DJDESK the HUD Canvas (WorldSpace, layer 5) is drawn by Camera Overlay into 1422x800
+DJDESK SIZES prompt 15.0 on a 400-high canvas = 27.0 units; HUD title 28, small lines 23 | prompt «E   Пульт диджея» capitals 16.8 px (16.8 at 720p, 25.2 at 1080p); HUD title 17.4 px (17.4 at 720p, 26.1 at 1080p), next line 13.0 px (13.0 at 720p, 19.6 at 1080p), keys 13.0 px (13.0 at 720p, 19.6 at 1080p)
+DJDESK PASS the HUD's title is as tall as the game's prompt: capitals 17.4 px (17.4 at 720p, 26.1 at 1080p) against the prompt's 16.8 px (16.8 at 720p, 25.2 at 1080p)
+DJDESK PASS the HUD's small lines are at least 70 % of the prompt: next 13.0 px (13.0 at 720p, 19.6 at 1080p), keys 13.0 px (13.0 at 720p, 19.6 at 1080p) against 16.8 px (16.8 at 720p, 25.2 at 1080p)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 230 frames in 5.0 s = 45.8 fps, 22 ms/frame; mod 10.3 ms/frame: Snowfall.LateUpdate 2.2 ms/frame (230); FestiveLights.LateUpdate 1.6 ms/frame (230); CabaretPlugin.Update 1.5 ms/frame (230); NativeCabaretClient.Update 0.8 ms/frame (230); DjDeskHost.Update 0.4 ms/frame (230); PhysGrabObjectImpactDetector.FixedUpdate 0.2 ms/frame (34720); DrinkPresentation.LateUpdate 0.2 ms/frame (230); QuestRooms.Update 0.2 ms/frame (230); StageRoles.LateUpdate 0.2 ms/frame (230); Snowmen.Update 0.1 ms/frame (230); PhysGrabObject.Update 0.1 ms/frame (32200); PhysGrabObject.FixedUpdate 0.1 ms/frame (34720)
+LOOP COST per frame, ms (230 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 7.5; Update.ScriptRunBehaviourUpdate 5.8; PostLateUpdate.FinishFrameRendering 2.5; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.1; FixedUpdate.PhysicsFixedUpdate 1.0; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.8; PostLateUpdate.PlayerUpdateCanvases 0.5; TimeUpdate.(end) 0.2; PreLateUpdate.ParticleSystemBeginUpdateAll 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK HUD talking: A · DJ DESK TEST A | 0:09 / 0:24   −0:15 | ДАЛЕЕ: DJ DESK TEST B · СВЕДЕНИЕ ЧЕРЕЗ 0:11 | ГОВОРИТЕ | В ЭФИРЕ | -10 ДБ | keys: ДИДЖЕЙ: [E] ПУЛЬТ · [ПРОБЕЛ] ПУСК/ПАУЗА · [N] ДАЛЕЕ · [M] МИКРОФОН · [СТРЕЛКИ] КРОССФЕЙДЕР / МУЗЫКА · [F] ОТОЙТИ
+DJDESK PASS talking at the desk: the HUD says «ГОВОРИТЕ», lamp True
+DJDESK SCREEN hud-talking x1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK HUD stopped at the desk: A · DJ DESK TEST A · ПАУЗА | 0:09 / 0:24   −0:15 | ДАЛЕЕ: DJ DESK TEST B · АВТОМИКС ВКЛ | МИКРОФОНА НЕТ |  | keys: ДИДЖЕЙ: [E] ПУЛЬТ · [ПРОБЕЛ] ПУСК/ПАУЗА · [N] ДАЛЕЕ · [M] МИКРОФОН · [СТРЕЛКИ] КРОССФЕЙДЕР / МУЗЫКА · [F] ОТОЙТИ
+DJDESK PASS nothing playing and no voice: the lamp is out (lamp False, transmitting False)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Starlight Cabaret] DJ deck B: «DJ desk test B», 1 ch, 48000 Hz, 24.0 s
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS playing again: the lamp is lit
+DJDESK FONTS the prompt's face Teko-VariableFont_wght SDF 1 lacks «ЩЪзщъ»; left to TMP's own fallback chain (Oswald-VariableFont_wght-Cyrillic_subset SDF, NotoSansSC-VariableFont_wght SDF, NotoSansTC-VariableFont_wght SDF, NotoSansJP-VariableFont_wght SDF, NotoSansKR-VariableFont_wght SDF, NotoSansThai-VariableFont_wdth,wght SDF, NotoSansArabic-VariableFont_wdth,wght SDF, NotoColorEmoji Color, LiberationSans SDF) (of 11 faces)
+DJDESK PASS in the HUD's type every letter of «Й Щ Ъ й щ ъ Ё ё — Подойдите к пульту» draws: all drawn | from the fallback «ЙЩЪйщъЁёПодитекпуль» | faces used: Oswald-VariableFont_wght-Cyrillic_subset SDF, Teko-VariableFont_wght SDF 1
+DJDESK PASS the HUD's Cyrillic comes from the same faces as the game's own prompt «E   Пульт диджея»: HUD Oswald-VariableFont_wght-Cyrillic_subset SDF | prompt Oswald-VariableFont_wght-Cyrillic_subset SDF
+DJDESK PASS in the HUD's type every letter of «АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ абвгдеёжзийклмнопрстуфхцчшщъыьэюя» draws: all drawn | from the fallback «АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя» | faces used: Oswald-VariableFont_wght-Cyrillic_subset SDF
+DJDESK PASS the HUD's Cyrillic comes from the same faces as the game's own prompt «E   Пульт диджея»: HUD Oswald-VariableFont_wght-Cyrillic_subset SDF | prompt Oswald-VariableFont_wght-Cyrillic_subset SDF
+DJDESK BOUNDS 16:9 1280x720: HUD (x:836, y:160, width:420, height:284), 43 other things drawn (218 graphics, 3 screen-sized left out; Stage role controls:ScreenSpaceOverlay 17, off 22, HUD Canvas:WorldSpace 57, no canvas (Starlight Cabaret) 113, no canvas (Level Generator) 5, Canvas:ScreenSpaceOverlay 4): Sheen (x:1113, y:28, width:7, height:113), Sheen Mask (x:1157, y:72, width:46, height:25), Graphic (x:1157, y:72, width:46, height:25), Sheen (x:1113, y:17, width:7, height:113), Sheen Mask (x:1157, y:61, width:46, height:25), Graphic (x:1157, y:61, width:46, height:25), Sheen (x:1113, y:6, width:7, height:113), Sheen Mask (x:1157, y:50, width:46, height:25), Graphic (x:1157, y:50, width:46, height:25), Number (x:1845, y:482, width:42, height:84), Chat Prefix Text  (x:8, y:-111, width:93, height:72), Item Valuable Box Value (x:239, y:-149, width:107, height:77), Timer UI Text Seconds (x:534, y:716, width:110, height:258), Numbers (x:596, y:-36, width:9, height:37)
+DJDESK PASS the HUD (16:9) overlaps nothing else drawn: none of 43
+DJDESK SCREEN hud-glyphs x1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 182 frames in 5.0 s = 36.2 fps, 28 ms/frame; mod 10.3 ms/frame: Snowfall.LateUpdate 2.1 ms/frame (182); FestiveLights.LateUpdate 1.6 ms/frame (182); CabaretPlugin.Update 1.6 ms/frame (182); NativeCabaretClient.Update 0.9 ms/frame (182); DjDeskHost.Update 0.5 ms/frame (182); PhysGrabObjectImpactDetector.FixedUpdate 0.3 ms/frame (34300); DrinkPresentation.LateUpdate 0.2 ms/frame (182); StageRoles.LateUpdate 0.2 ms/frame (182); QuestRooms.Update 0.2 ms/frame (182); PhysGrabObject.FixedUpdate 0.2 ms/frame (34300); Snowmen.Update 0.1 ms/frame (182); StageRoles.Update 0.1 ms/frame (182)
+LOOP COST per frame, ms (182 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 7.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 6.5; Update.ScriptRunBehaviourUpdate 5.8; PostLateUpdate.FinishFrameRendering 3.0; FixedUpdate.PhysicsFixedUpdate 1.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.9; PostLateUpdate.UpdateResolution 0.5; PostLateUpdate.PlayerUpdateCanvases 0.5; PostLateUpdate.UpdateCaptureScreenshot 0.3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK SCREEN SIZE 1280x800 (asked 1280x800)
+DJDESK BOUNDS 16:10 1280x800: HUD (x:787, y:178, width:467, height:315), 43 other things drawn (218 graphics, 3 screen-sized left out; Stage role controls:ScreenSpaceOverlay 17, off 22, HUD Canvas:WorldSpace 57, no canvas (Starlight Cabaret) 113, no canvas (Level Generator) 5, Canvas:ScreenSpaceOverlay 4): Sheen (x:1113, y:31, width:7, height:126), Sheen Mask (x:1157, y:80, width:46, height:28), Graphic (x:1157, y:80, width:46, height:28), Sheen (x:1113, y:19, width:7, height:126), Sheen Mask (x:1157, y:68, width:46, height:28), Graphic (x:1157, y:68, width:46, height:28), Sheen (x:1113, y:7, width:7, height:126), Sheen Mask (x:1157, y:56, width:46, height:28), Graphic (x:1157, y:56, width:46, height:28), Number (x:1845, y:536, width:42, height:93), Chat Prefix Text  (x:8, y:-123, width:93, height:80), Item Valuable Box Value (x:239, y:-166, width:107, height:86), Timer UI Text Seconds (x:534, y:795, width:110, height:287), Numbers (x:596, y:-40, width:9, height:41)
+DJDESK PASS the HUD (16:10) overlaps nothing else drawn: none of 43
+DJDESK SCREEN hud-16x10 x1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK SCREEN SIZE 1720x720 (asked 1720x720)
+DJDESK BOUNDS 21:9 1720x720: HUD (x:1276, y:160, width:420, height:243), 43 other things drawn (217 graphics, 3 screen-sized left out; Stage role controls:ScreenSpaceOverlay 16, off 22, HUD Canvas:WorldSpace 57, no canvas (Starlight Cabaret) 113, no canvas (Level Generator) 5, Canvas:ScreenSpaceOverlay 4): Sheen (x:1496, y:28, width:10, height:113), Sheen Mask (x:1555, y:72, width:62, height:25), Graphic (x:1555, y:72, width:62, height:25), Sheen (x:1496, y:17, width:10, height:113), Sheen Mask (x:1555, y:61, width:62, height:25), Graphic (x:1555, y:61, width:62, height:25), Sheen (x:1496, y:6, width:10, height:113), Sheen Mask (x:1555, y:50, width:62, height:25), Graphic (x:1555, y:50, width:62, height:25), Number (x:2480, y:482, width:56, height:84), Chat Prefix Text  (x:11, y:-111, width:125, height:72), Item Valuable Box Value (x:321, y:-149, width:144, height:77), Timer UI Text Seconds (x:717, y:716, width:148, height:258), Numbers (x:801, y:-36, width:12, height:37)
+DJDESK PASS the HUD (21:9) overlaps nothing else drawn: none of 43
+DJDESK SCREEN hud-21x9 x1
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 184 frames in 5.0 s = 36.8 fps, 27 ms/frame; mod 10.4 ms/frame: Snowfall.LateUpdate 2.1 ms/frame (184); CabaretPlugin.Update 1.6 ms/frame (184); FestiveLights.LateUpdate 1.6 ms/frame (184); NativeCabaretClient.Update 1.1 ms/frame (184); DjDeskHost.Update 0.4 ms/frame (184); PhysGrabObjectImpactDetector.FixedUpdate 0.3 ms/frame (35140); DrinkPresentation.LateUpdate 0.2 ms/frame (184); StageRoles.LateUpdate 0.2 ms/frame (184); QuestRooms.Update 0.2 ms/frame (184); PhysGrabObject.FixedUpdate 0.2 ms/frame (35140); Snowmen.Update 0.1 ms/frame (184); StageRoles.Update 0.1 ms/frame (184)
+LOOP COST per frame, ms (184 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 8.0; Update.ScriptRunBehaviourUpdate 5.9; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.4; PostLateUpdate.FinishFrameRendering 3.1; FixedUpdate.PhysicsFixedUpdate 1.2; FixedUpdate.ScriptRunBehaviourFixedUpdate 0.9; PostLateUpdate.PlayerUpdateCanvases 0.5; PostLateUpdate.UpdateCaptureScreenshot 0.4; TimeUpdate.(end) 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK SCREEN SIZE 1280x720 (back)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+DJDESK PASS away from the desk the music stops
+DJDESK HUD away: МУЗЫКА ОСТАНОВЛЕНА — ПОДОЙДИТЕ К ПУЛЬТУ |  | В ОЧЕРЕДИ: 1 | МИКРОФОНА НЕТ |  | keys: ДИДЖЕЙ: [E] У ПУЛЬТА: ПУЛЬТ · [F] ЗА ПУЛЬТ
+DJDESK PASS away the HUD says so: «МУЗЫКА ОСТАНОВЛЕНА — ПОДОЙДИТЕ К ПУЛЬТУ», lamp False
+DJDESK BOUNDS 16:9 away 1280x720: HUD (x:836, y:160, width:420, height:209), 43 other things drawn (215 graphics, 3 screen-sized left out; Stage role controls:ScreenSpaceOverlay 12, off 24, HUD Canvas:WorldSpace 57, no canvas (Starlight Cabaret) 113, no canvas (Level Generator) 5, Canvas:ScreenSpaceOverlay 4): Sheen (x:1113, y:28, width:7, height:113), Sheen Mask (x:1157, y:72, width:46, height:25), Graphic (x:1157, y:72, width:46, height:25), Sheen (x:1113, y:17, width:7, height:113), Sheen Mask (x:1157, y:61, width:46, height:25), Graphic (x:1157, y:61, width:46, height:25), Sheen (x:1113, y:6, width:7, height:113), Sheen Mask (x:1157, y:50, width:46, height:25), Graphic (x:1157, y:50, width:46, height:25), Number (x:1845, y:482, width:42, height:84), Chat Prefix Text  (x:8, y:-111, width:93, height:72), Item Valuable Box Value (x:239, y:-149, width:107, height:77), Timer UI Text Seconds (x:534, y:716, width:110, height:258), Numbers (x:596, y:-36, width:9, height:37)
+DJDESK PASS the HUD (16:9 away) overlaps nothing else drawn: none of 43
+DJDESK SCREEN hud-away x1
+DJDESK PASS and the hall's display is cleared: null
+NATIVE VIEW FAIL System.Exception: DJDESK CHECK 2 verdicts failed: independent headphone sliders A 20%, B 75%; deck B local headphone level is 75% times 50% master and 64% hall gain
+  at DjDeskViewChecks.Frame () [0x02edc] in <3bdbb8a58946442aa3e6744e1f554ec9>:0 
+  at OutdoorViewChecks.Frame () [0x000cf] in <3bdbb8a58946442aa3e6744e1f554ec9>:0 
+  at NativeViewProbe.LateUpdate () [0x0000f] in <3bdbb8a58946442aa3e6744e1f554ec9>:0 
+Save folder not found: C:/users/crossover/AppData/LocalLow/semiwork/REPO/saves/NATIVE_VIEW
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.

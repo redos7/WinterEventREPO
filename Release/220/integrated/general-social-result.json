@@ -1,0 +1,5 @@
+{
+  "ok": true,
+  "detail": "Rust-native scene loaded; no PUN game/host; server input moved local view; remote visual exists without gameplay components; voice transport joins; menu exit works",
+  "graphics": "Direct3D11"
+}

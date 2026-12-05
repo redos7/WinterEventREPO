@@ -1,0 +1,2 @@
+{"ok": true, "detail": "Server-simulated props through the stock grabber: rendered and cross-peer checks passed", "graphics": "Direct3D11"}
+Checks finished; Wine wrapper did not exit within15s. Cleaning up only this diagnostic in finally.

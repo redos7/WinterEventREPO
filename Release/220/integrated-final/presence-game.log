@@ -1,0 +1,526 @@
+Mono path[0] = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/Managed'
+Mono config path = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/MonoBleedingEdge/etc'
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.28f1 (405e1800b434)
+[Subsystems] Discovering subsystems at path Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Apple M2 Pro (ID=0xf0803f0)
+    Vendor:   Unknown (ID=106b)
+    VRAM:     16384 MB
+    Driver:   31.0.0.0
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.151 seconds
+- Finished resetting the current domain, in  0.007 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Failed to query the ID3D11Device5 interface from the video device
+Dedicated video D3D11 device creation failed (error: 0x80004002). This device is used specifically for video decoding, we will use software video decoding instead.
+[Message:   BepInEx] BepInEx 5.4.23.5 - REPO (11/19/2026 3:58:08 AM)
+[Info   :   BepInEx] Running under Unity v6000.3.28.4218392
+[Info   :   BepInEx] CLR runtime version: 4.0.30319.42000
+[Info   :   BepInEx] Supports SRE: True
+[Info   :   BepInEx] System platform: Bits64, Windows
+[Message:   BepInEx] Preloader started
+[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 5.4.23.5]
+[Info   :   BepInEx] 1 patcher plugin loaded
+[Info   :   BepInEx] Patching [UnityEngine.CoreModule] with [BepInEx.Chainloader]
+[Message:   BepInEx] Preloader finished
+[Message:   BepInEx] Chainloader ready
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 3 plugins to load
+[Info   :   BepInEx] Loading [RED Dedicated Host 0.2.0]
+[Info   :RED Dedicated Host] Dedicated mode not enabled; game behavior unchanged.
+[Info   :   BepInEx] Loading [Starlight Cabaret 2.20.0]
+[Info   :Starlight Cabaret] Starlight Cabaret ready. Use Join Event Server for the native server.
+[Info   :   BepInEx] Loading [Native view integration diagnostic 0.1.0]
+FRAME COST timing 876 methods
+LOOP COST markers set
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Info   :Native view integration diagnostic] Native view test enabled; Unity is ONLY a client, backend is Rust.
+[Message:   BepInEx] Chainloader startup complete
+<RI> Initializing input.
+EnableMouseInPointer failed with the following error: Call not implemented.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+d3d11: QueryInterface(IDXGISwapChain2) failed (80004002).
+UnloadTime: 5.622000 ms
+Odin Serializer ArchitectureInfo initialization with defaults (all unaligned read/writes disabled).
+Odin Serializer detected whitelisted runtime platform WindowsPlayer and memory read test succeeded; enabling all unaligned memory read/writes.
+Unity - Installation ID: f641d913-50d4-41e4-7afe-361f31d11615
+Steamworks failed to initialize. Error: System.Exception: SteamApi_Init failed with NoSteamClient - error: Cannot create IPC pipe to Steam client process.  Steam is probably not running.
+  at Steamworks.SteamClient.Init (System.UInt32 appid, System.Boolean asyncCallbacks) [0x00110] in <ed54165c48524e3787d30b648882ce1c>:0 
+  at Platforms.Steam.SteamPlatform.Initialise () [0x00000] in Assets/Platforms/Steam/SteamPlatform.cs:18 
+VERSION: v0.5.4
+Commands Loaded (Chat): 8
+Commands Loaded (Debug): 26
+[MetaSave] MetaSave.es3 found
+FRAME COST 1 frames in 8.1 s = 0.1 fps, 8053 ms/frame; mod 26.0 ms/frame: NativeCabaretClient.Update 13.0 ms/frame (1); CabaretPlugin.FixedUpdate 3.5 ms/frame (1); ToolBackAway.FixedUpdate 2.9 ms/frame (1); PhysGrabber.FixedUpdate 2.8 ms/frame (1); CabaretPlugin.Update 1.4 ms/frame (1); PlayerAvatar.FixedUpdate 0.9 ms/frame (1); PlayerController.FixedUpdate 0.7 ms/frame (1); TutorialDirector.FixedUpdate 0.4 ms/frame (1); InputManager.FixedUpdate 0.1 ms/frame (1); ItemUpgradePlayerTumbleWingsLogic.FixedUpdate 0.1 ms/frame (1); PlayerAvatarMenu.FixedUpdate 0.1 ms/frame (1)
+LOOP COST per frame, ms (1 frames): EarlyUpdate.ScriptRunDelayedStartupFrame 2012.1; FixedUpdate.ScriptRunBehaviourFixedUpdate 55.0; PreUpdate.NewInputUpdate 45.8; FixedUpdate.ScriptRunDelayedFixedFrameRate 39.1; FixedUpdate.PhysicsFixedUpdate 34.4; EarlyUpdate.InsightsUpdate 11.3; PreUpdate.SendMouseEvents 8.1; TimeUpdate.(end) 2.4; FixedUpdate.Physics2DFixedUpdate 2.3
+Log: Error - [2026-12-05 12:19:14.853] [528] (command_register_win.cpp:41): Unable to write first value to registry
+Unity - Player ID: eNxIXiC35dydyK1OUr0joU93Fu82
+[RemoteConfig] New settings loaded this session; update values accordingly.
+FRAME COST 383 frames in 5.0 s = 76.5 fps, 13 ms/frame; mod 2.7 ms/frame: SemiUI.Update 0.1 ms/frame (12849); PlayerAvatarVisuals.Update 0.1 ms/frame (435); PhysGrabber.Update 0.1 ms/frame (383); LevelGenerator.Update 0.1 ms/frame (383); PlayerAvatar.Update 0.1 ms/frame (383); InventorySpot.Update 0.1 ms/frame (1071); PlayerExpression.Update 0.1 ms/frame (435); CameraAim.Update 0.1 ms/frame (383); HaulUI.Update 0.1 ms/frame (383); PlayerSpringImpulse.Update 0.1 ms/frame (3434); PlayerEyes.Update 0.1 ms/frame (435); EnvironmentDirector.Update 0.1 ms/frame (383)
+LOOP COST per frame, ms (385 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 4.1; Update.ScriptRunBehaviourUpdate 3.2; PostLateUpdate.FinishFrameRendering 2.3; PostLateUpdate.PlayerUpdateCanvases 0.7; Update.ScriptRunDelayedDynamicFrameRate 0.6; EarlyUpdate.ExecuteMainThreadJobs 0.5; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.4; FixedUpdate.PhysicsFixedUpdate 0.3; TimeUpdate.(end) 0.2
+FRAME COST 580 frames in 5.0 s = 116.0 fps, 9 ms/frame; mod 1.2 ms/frame: PlayerAvatar.Update 0.1 ms/frame (580); PlayerAvatarVisuals.Update 0.1 ms/frame (580); SemiUI.Update 0.1 ms/frame (19720); PlayerExpression.Update 0.1 ms/frame (580); HaulUI.Update 0.1 ms/frame (580); InventorySpot.Update 0.0 ms/frame (1740); PhysGrabber.Update 0.0 ms/frame (580); CameraAim.Update 0.0 ms/frame (580); PlayerSpringImpulse.Update 0.0 ms/frame (4640); PlayerEyes.Update 0.0 ms/frame (580); EnergyUI.Update 0.0 ms/frame (580); CurrencyUI.Update 0.0 ms/frame (580)
+LOOP COST per frame, ms (580 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 4.4; Update.ScriptRunBehaviourUpdate 1.5; PostLateUpdate.FinishFrameRendering 1.3; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.2; FixedUpdate.PhysicsFixedUpdate 0.2; TimeUpdate.(end) 0.2; PreLateUpdate.DirectorUpdateAnimationEnd 0.1; PreLateUpdate.DirectorUpdateAnimationBegin 0.1; PostLateUpdate.PlayerUpdateCanvases 0.1
+leaving photon
+Steam: Leaving lobby...
+Leave to Main Menu
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 60.090400 ms
+Unloading 518 unused Assets to reduce memory usage. Loaded Objects now: 29290.
+Total: 99.074300 ms (FindLiveObjects: 1.878800 ms CreateObjectMapping: 1.683100 ms MarkObjects: 92.243800 ms  DeleteObjects: 3.264900 ms)
+
+[InputManager] Switch to UI Inputs
+NATIVE VIEW requested
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=False
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Can't Generate Mesh, No Font Asset has been assigned.
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=False
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+FRAME COST 342 frames in 5.0 s = 68.3 fps, 15 ms/frame; mod 2.5 ms/frame: NativeCabaretClient.OnGUI 0.6 ms/frame (684); NativeCabaretClient.Update 0.3 ms/frame (342); TruckMenuAnimated.Update 0.1 ms/frame (27); GameDirector.Update 0.1 ms/frame (342); SemiUI.Update 0.1 ms/frame (11767); PlayerAvatar.Update 0.1 ms/frame (342); MenuPlayerHead.Update 0.1 ms/frame (27); InventorySpot.Update 0.1 ms/frame (1011); HaulUI.Update 0.1 ms/frame (342); MenuManager.Update 0.1 ms/frame (342); PlayerExpression.Update 0.0 ms/frame (398); PhysGrabber.Update 0.0 ms/frame (342)
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+LOOP COST per frame, ms (342 frames): Update.ScriptRunBehaviourUpdate 5.1; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.9; PostLateUpdate.FinishFrameRendering 2.2; EarlyUpdate.UpdatePreloading 0.9; EarlyUpdate.ScriptRunDelayedStartupFrame 0.5; PostLateUpdate.PlayerUpdateCanvases 0.4; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.3; FixedUpdate.PhysicsFixedUpdate 0.3; TimeUpdate.(end) 0.2
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+[Native Cabaret] own colours said: 00
+[Native Cabaret] guests are drawn from the game's own avatar «PlayerAvatar/Player Visuals»: 39 renderers
+[Native Cabaret] a guest takes its colours on 18 parts
+[Native Cabaret] view: 1 others in the room, 1 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+UnloadTime: 25.090000 ms
+Unloading 116 unused Assets to reduce memory usage. Loaded Objects now: 30056.
+Total: 89.520000 ms (FindLiveObjects: 1.072300 ms CreateObjectMapping: 0.815800 ms MarkObjects: 86.539800 ms  DeleteObjects: 1.090900 ms)
+
+[InputManager] Switch to Player Inputs
+Unloading 3 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 9.277900 ms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+Unloading 2064 unused Assets to reduce memory usage. Loaded Objects now: 29803.
+Total: 89.881900 ms (FindLiveObjects: 1.175500 ms CreateObjectMapping: 0.973500 ms MarkObjects: 83.903800 ms  DeleteObjects: 3.828000 ms)
+
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] DJ booth parts: platters 2, needles 2
+[Starlight Cabaret] Clock tower: 700 triangles of the old block removed
+[Starlight Cabaret] Clock tower: 16 faces of the middle canopy's snow turned right side out
+[Starlight Cabaret] Clock tower built on the ridge (roof snow 5.49 there, 4.81 1.5 m down the slope): 6640 vertices, 3 dials showing 12:19:37
+[Starlight Cabaret] Grounds: a range of 1584 triangles, 22 props, 29 lamp posts, 45 more spruces, 20 trees of the estate off the bank, 58004 triangles of drifts, embankment and gallery
+[Starlight Cabaret] Signboards: 2860 triangles of the old lettering removed, 15 boards hung, 6 of them carry the server's name; type Teko-VariableFont_wght SDF 1
+[Starlight Cabaret] Hall tree: 295 boughs, 125 ornaments, 745 beads, 50974 triangles
+[Starlight Cabaret] Garland light: 16 lamps follow 158 bulbs of the hall
+[Starlight Cabaret] Festive lights: 723 garland lamps, 234 tree lamps, tree 4.3 m at (5.25, 0.00, 5.65)
+[Starlight Cabaret] Night sky: 2104 stars (54 named), moon with glow, 2 aurora curtains
+[Starlight Cabaret] Moonlight: key 0.56 with shadows to 70 m, 4 old spots put out, 6 shafts under the vault
+[Info   :Starlight Cabaret] Stock start room put out of sight: 1 more thing(s) beyond renderers and lights (its screen canvas among them)
+[Starlight Cabaret] Stall dressed: flame True, lantern True, steam True, lettering 2
+[Starlight Cabaret] Train route: headlamp (was Spot 2.80 to 10 m) with its shaft, firebox, sparks and snow spray, 17 lanterns along the line, 6 lights in the ice arcade
+[Starlight Cabaret] Hall light scenes: 43 hall lamps (3 house, 1 key, 2 wash, 12 candles, 8 tree, 1 amber, 16 pools), 12 scene fixtures
+FRAME COST 190 frames in 7.2 s = 26.5 fps, 38 ms/frame; mod 4.0 ms/frame: NativeCabaretClient.Update 2.0 ms/frame (190); CabaretPlugin.Update 0.2 ms/frame (190); NativeCabaretVoice.Update 0.2 ms/frame (185); PlayerExpression.Update 0.2 ms/frame (364); LoadingUI.LateUpdate 0.1 ms/frame (189); CabaretPlugin.FixedUpdate 0.1 ms/frame (110); PlayerSpringImpulse.Update 0.1 ms/frame (2733); InventorySpot.Update 0.1 ms/frame (537); SemiUI.Update 0.1 ms/frame (5298); NativeGuestView.LateUpdate 0.1 ms/frame (2); GameDirector.Update 0.1 ms/frame (185); NativeCabaretClient.OnGUI 0.1 ms/frame (380)
+LOOP COST per frame, ms (188 frames): PostLateUpdate.ScriptRunDelayedDynamicFrameRate 21.3; Update.ScriptRunBehaviourUpdate 3.8; EarlyUpdate.UpdatePreloading 3.2; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.6; PostLateUpdate.FinishFrameRendering 1.7; EarlyUpdate.ScriptRunDelayedStartupFrame 1.7; PostLateUpdate.PlayerUpdateCanvases 0.8; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.7; FixedUpdate.PhysicsFixedUpdate 0.3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Snow: lumps of the estate's own snow in 3 shapes, 12 modelled snowmen give way to built ones; bursts: powder lit (Particles/Standard Surface), clods of Fresh snow (Standard)
+[Native Cabaret] Creaking floor: no chalk shown here
+[Native Cabaret] Coin stack: the game's token stack copied under Game Hud
+[Native Cabaret] Map coin drawn as Surplus Valuable - Small / Coin ((1.155, 0.202, 1.000) -> 0.36 m across), sounds game: extraction point surplus spawn
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Native Cabaret] QuestWing.glb read in 290 ms
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Stock start room: 1 thing(s) had come on and were put out: Light «Point Light»
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=False
+[Starlight Cabaret] Throw ring: Throw strength[RectTransform CanvasGroup], Ringbar[RectTransform], Image (2)[RectTransform CanvasRenderer Image], Image (1)[RectTransform CanvasRenderer Image], Image[RectTransform CanvasRenderer Image]
+[Starlight Cabaret] Throw: the strength shows on a copy of the game's overcharge ring (Game Hud, active True)
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE PASS initial snapshot does not announce existing players
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 20 frames in 5.0 s = 4.0 fps, 251 ms/frame; mod 123.3 ms/frame: QuestRooms.Update 60.4 ms/frame (20); Snowmen.Update 12.4 ms/frame (20); CabaretPlugin.Update 9.6 ms/frame (20); NativeProps.Update 4.7 ms/frame (20); GameDirector.Update 4.5 ms/frame (20); NativeCabaretClient.Update 4.3 ms/frame (20); MapCoins.Update 2.9 ms/frame (20); FestiveLights.LateUpdate 2.1 ms/frame (20); PhysGrabObjectImpactDetector.FixedUpdate 1.6 ms/frame (17829); StageRoles.LateUpdate 1.6 ms/frame (20); DrinkPresentation.LateUpdate 1.4 ms/frame (20); PhysGrabObject.FixedUpdate 1.2 ms/frame (17829)
+LOOP COST per frame, ms (20 frames): Update.ScriptRunBehaviourUpdate 115.2; Update.ScriptRunDelayedDynamicFrameRate 101.7; PreLateUpdate.ScriptRunBehaviourLateUpdate 11.4; FixedUpdate.ScriptRunBehaviourFixedUpdate 5.3; FixedUpdate.PhysicsFixedUpdate 5.2; PostLateUpdate.FinishFrameRendering 4.2; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.7; PostLateUpdate.PlayerUpdateCanvases 3.0; PostLateUpdate.ScriptRunDelayedDynamicFrameRate 1.3
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE EVENT {"actor":3,"name":"late-social-probe","phase":"joining","seq":5}
+PRESENCE EVENT {"actor":3,"name":"late-social-probe","phase":"joined","seq":6}
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE PASS authoritative attempt and joined arrive once
+PRESENCE PASS connecting becomes one joined line
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+VENUE REVIEW camera=Camera Main rendering=DeferredShading pixelLights=8 textureLimit=0
+VENUE MATERIAL Grout shader=Standard
+VENUE MATERIAL TileC shader=Standard
+VENUE MATERIAL TileA shader=Standard
+VENUE MATERIAL TileB shader=Standard
+VENUE MATERIAL Walnut shader=Standard
+VENUE MATERIAL OakLight shader=Standard
+VENUE MATERIAL Bronze shader=Standard
+VENUE MATERIAL Oak shader=Standard
+VENUE MATERIAL Snow shader=Standard
+VENUE MATERIAL Chestnut shader=Standard
+VENUE MATERIAL WindowGlass shader=Standard
+VENUE MATERIAL Wine shader=Standard
+VENUE MATERIAL Brass shader=Standard
+VENUE MATERIAL Leaf shader=Standard
+VENUE MATERIAL Filament honey shader=Sprites/Default
+VENUE MATERIAL Berry shader=Standard
+VENUE MATERIAL PineTips shader=Standard
+VENUE MATERIAL Fir shader=Standard
+VENUE MATERIAL Filament pearl shader=Sprites/Default
+VENUE MATERIAL Filament rose shader=Sprites/Default
+VENUE MATERIAL Filament amber shader=Sprites/Default
+VENUE MATERIAL Cranberry shader=Standard
+VENUE MATERIAL Star (stage) shader=Standard
+VENUE MATERIAL Tripo painted microphone shader=Standard
+VENUE MATERIAL Tripo painted chandelier shader=Standard
+VENUE MATERIAL Emerald shader=Standard
+VENUE MATERIAL AmberGlass shader=Standard
+VENUE MATERIAL Tripo painted chamberstick shader=Standard
+VENUE MATERIAL Wick radiance shader=Sprites/Default
+VENUE MATERIAL Star shader=Standard
+VENUE MATERIAL Tripo painted chair shader=Standard
+VENUE MATERIAL Ivory shader=Standard
+VENUE MATERIAL Coffee shader=Standard
+VENUE MATERIAL Stemware shader=Standard
+VENUE MATERIAL Ruby shader=Standard
+VENUE MATERIAL Tripo painted fir shader=Standard
+VENUE MATERIAL Tree lamp 0 shader=Sprites/Default
+VENUE MATERIAL Tree lamp 1 shader=Sprites/Default
+VENUE MATERIAL Tree lamp 2 shader=Sprites/Default
+VENUE MATERIAL Tree lamp 3 shader=Sprites/Default
+VENUE LIGHT Moonlit room fill Directional power=0.56 range=10
+VENUE LIGHT Chandelier warm glass -3.66 Point power=1.836921 range=4.35
+VENUE LIGHT Chandelier warm glass 0 Point power=1.673017 range=4.35
+VENUE LIGHT Chandelier warm glass 3.66 Point power=1.884616 range=4.35
+VENUE LIGHT Show | microphone key Spot power=5.3 range=6
+VENUE LIGHT Curtain wash -1 Point power=1.094186 range=2.7
+VENUE LIGHT Curtain wash 1 Point power=1.098537 range=2.7
+VENUE LIGHT Table glow 01 Point power=1.632953 range=2.35
+VENUE LIGHT Table glow 02 Point power=1.621593 range=2.35
+VENUE LIGHT Table glow 03 Point power=1.61842 range=2.35
+VENUE LIGHT Table glow 04 Point power=1.677433 range=2.35
+VENUE LIGHT Table glow 05 Point power=1.640753 range=2.35
+VENUE LIGHT Table glow 06 Point power=1.608281 range=2.35
+VENUE LIGHT Table glow 07 Point power=1.650878 range=2.35
+VENUE LIGHT Table glow 08 Point power=1.749433 range=2.35
+VENUE LIGHT Table glow 09 Point power=1.580488 range=2.35
+VENUE LIGHT Table glow 10 Point power=1.726394 range=2.35
+VENUE LIGHT Table glow 11 Point power=1.643167 range=2.35
+VENUE LIGHT Table glow 12 Point power=1.587209 range=2.35
+VENUE LIGHT Tree bough 0 Point power=1.504406 range=2.85
+VENUE LIGHT Tree bough 1 Point power=1.410567 range=2.85
+VENUE LIGHT Tree bough 2 Point power=1.379413 range=2.85
+VENUE LIGHT Tree gold Point power=1.838195 range=3.3
+VENUE LIGHT Workshop pendant Point power=2.442535 range=6
+VENUE LIGHT Hearth fire Point power=2.595887 range=4.8
+VENUE LIGHT Stone mantel bounce Point power=1.60842 range=3.2
+VENUE LIGHT Bell room lamp Point power=2.343248 range=6.1
+VENUE LIGHT Cloakroom lamp Point power=2.76983 range=6.9
+VENUE LIGHT Garden lantern (-4, -15.5) Point power=2.039126 range=4.1
+VENUE LIGHT Garden lantern (4, -15.5) Point power=2.039126 range=4.1
+VENUE LIGHT Garden lantern (-7, -21.5) Point power=2.039126 range=4.1
+VENUE LIGHT Garden lantern (7, -21.5) Point power=2.039126 range=4.1
+VENUE LIGHT Garden lantern (-3.6, -25.9) Point power=2.039126 range=4.1
+VENUE LIGHT Garden lantern (3.6, -25.9) Point power=2.039126 range=4.1
+VENUE LIGHT Courtyard fire Point power=2.648581 range=5.9
+VENUE LIGHT Festival beacon glow Point power=2.568955 range=7
+VENUE LIGHT Observatory reading lamp Point power=1.558405 range=3.6
+VENUE LIGHT Archive shelf -24.3 Point power=1.416424 range=3.2
+VENUE LIGHT Archive shelf -22.1 Point power=1.416424 range=3.2
+VENUE LIGHT Archive stair lamp Point power=1.76493 range=4.2
+VENUE LIGHT Post desk lamp Point power=2.118415 range=5.8
+VENUE LIGHT Postal cabinet glow Point power=2.343248 range=6
+VENUE LIGHT Observatory chart Point power=1.963193 range=6.5
+VENUE LIGHT Observatory amber Point power=1.866696 range=5
+VENUE LIGHT Clock lantern Point power=1.2 range=6
+VENUE LIGHT Ticket office pendant Point power=3.057985 range=6.6
+VENUE LIGHT Platform apron Point power=3.735247 range=8.64
+VENUE LIGHT Station side -3.3 Point power=3.000381 range=6.960001
+VENUE LIGHT Station side 3.3 Point power=3.000381 range=6.960001
+VENUE LIGHT Prism inspection lamp Point power=1.672783 range=4.2
+VENUE LIGHT Ice underlight Point power=1.43494 range=3.2
+VENUE LIGHT Ice well (8, -32.8) Point power=1.319953 range=3.65
+VENUE LIGHT Ice well (8, -29.5) Point power=1.319953 range=3.65
+VENUE LIGHT Ice well (11, -29.5) Point power=1.319953 range=3.65
+VENUE LIGHT Glacial vault Point power=1.779824 range=6
+VENUE LIGHT Keepsake glow Point power=2.771044 range=5.5
+VENUE LIGHT Keeper blue Point power=1.656926 range=4.42
+VENUE LIGHT NOEL EXPRESS lantern Point power=3.232397 range=6.5
+VENUE LIGHT FROST HALT lantern Point power=3.232397 range=6.5
+VENUE LIGHT Moon shaft 0 Spot power=0 range=23
+VENUE LIGHT Moon shaft 1 Spot power=0 range=19
+VENUE LIGHT Moon shaft 2 Spot power=0 range=20
+VENUE LIGHT Moon shaft 3 Spot power=0 range=13
+VENUE LIGHT Frostline marker 88 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 119 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 145 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 171 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 199 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 225 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 260 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 285 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 305 Point power=2.6325 range=6.2
+VENUE LIGHT Frostline marker 331 Point power=2.6325 range=6.2
+VENUE LIGHT Blue snow return 0 Point power=0.3204177 range=8.6
+VENUE LIGHT Blue snow return 1 Point power=0.3204177 range=8.6
+VENUE LIGHT Blue snow return 2 Point power=0.3204177 range=8.6
+VENUE LIGHT Blue snow return 3 Point power=0.3204177 range=8.6
+VENUE LIGHT Blue snow return 4 Point power=0.3204177 range=8.6
+VENUE LIGHT Snow shed oil lamp (76, -1) Point power=2.421548 range=4.6
+VENUE LIGHT Snow shed oil lamp (76, 1) Point power=2.421548 range=4.6
+VENUE LIGHT Snow shed oil lamp (82, -1) Point power=2.421548 range=4.6
+VENUE LIGHT Snow shed oil lamp (82, 1) Point power=2.421548 range=4.6
+VENUE LIGHT Snow shed oil lamp (88, -1) Point power=2.421548 range=4.6
+VENUE LIGHT Snow shed oil lamp (88, 1) Point power=2.421548 range=4.6
+VENUE LIGHT Snow shed oil lamp (94, -1) Point power=2.421548 range=4.6
+VENUE LIGHT Snow shed oil lamp (94, 1) Point power=2.421548 range=4.6
+VENUE LIGHT Ice arcade uplight 0 Point power=3.11952 range=8.1
+VENUE LIGHT Ice arcade uplight 2 Point power=3.11952 range=8.1
+VENUE LIGHT Ice arcade uplight 4 Point power=3.11952 range=8.1
+VENUE LIGHT Bell crossing 239 Point power=2.481563 range=7.56
+VENUE LIGHT Bell crossing 247 Point power=2.481563 range=7.56
+VENUE LIGHT Bell crossing 256 Point power=2.481563 range=7.56
+VENUE LIGHT East casement 0 Point power=0.3824265 range=3.1
+VENUE LIGHT East casement 1 Point power=0.3824265 range=3.1
+VENUE LIGHT House amber Point power=1.558405 range=5.1
+VENUE LIGHT Entry amber Point power=1.792166 range=4.3875
+VENUE LIGHT Express headlamp Spot power=0.9002542 range=30
+VENUE LIGHT Express firebox glow Point power=0.5997138 range=4.2
+VENUE LIGHT Express carriage lantern Point power=1.541373 range=3
+VENUE LIGHT Express carriage lantern Point power=1.541373 range=3
+VENUE LIGHT Express carriage lantern Point power=1.541373 range=3
+VENUE LIGHT Express carriage lantern Point power=1.541373 range=3
+VENUE LIGHT Express carriage lantern Point power=1.541373 range=3
+VENUE LIGHT DJ desk lamp Point power=0.55 range=1.4
+VENUE LIGHT DJ booth key light Point power=1.15 range=2.9
+VENUE LIGHT DJ booth wash Point power=0.55 range=2.6
+VENUE LIGHT Clock tower lantern Point power=1.5 range=5.5
+VENUE LIGHT Clock tower lantern Point power=1.5 range=5.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Grounds lamp Point power=3.105 range=7.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Line lantern Point power=2.025 range=6.5
+VENUE LIGHT Stall lantern light Point power=1.321816 range=6.5
+VENUE LIGHT Stall inside light Point power=0.8509424 range=3.4
+VENUE LIGHT Grounds firelight Point power=2.833886 range=10
+VENUE LIGHT Tree glow 0 Point power=1.230413 range=3.6
+VENUE LIGHT Tree glow 1 Point power=1.449939 range=3.6
+VENUE LIGHT Tree glow 2 Point power=1.237607 range=3.6
+VENUE LIGHT Tree star light Point power=1.755789 range=5.6
+VENUE LIGHT Entrance wall lamp light Point power=1.25 range=3.9
+VENUE LIGHT Entrance wall lamp light Point power=1.25 range=3.9
+VENUE LIGHT Entrance wall lamp light Point power=1.25 range=3.9
+VENUE LIGHT Entrance wall lamp light Point power=1.25 range=3.9
+VENUE LIGHT Station hall glow Point power=1.5 range=4.4
+VENUE LIGHT Ice arcade glow -10.5 Point power=1.7 range=7.2
+VENUE LIGHT Ice arcade glow -4.2 Point power=1.7 range=7.2
+VENUE LIGHT Ice arcade glow 2 Point power=1.7 range=7.2
+VENUE LIGHT Garland glow 0 Point power=1.520263 range=6.2
+VENUE LIGHT Garland glow 1 Point power=1.428345 range=6.2
+VENUE LIGHT Garland glow 2 Point power=1.205588 range=6.2
+VENUE LIGHT Garland glow 3 Point power=1.227745 range=6.2
+VENUE LIGHT Garland glow 4 Point power=1.194228 range=6.2
+VENUE LIGHT Garland glow 5 Point power=1.254292 range=6.2
+VENUE LIGHT Garland glow 6 Point power=1.221164 range=6.2
+VENUE LIGHT Garland glow 7 Point power=1.158247 range=6.2
+VENUE LIGHT Garland glow 8 Point power=1.162373 range=6.2
+VENUE LIGHT Garland glow 9 Point power=1.210733 range=6.2
+VENUE LIGHT Garland glow 10 Point power=1.185838 range=6.2
+VENUE LIGHT Garland glow 11 Point power=1.189896 range=6.2
+VENUE LIGHT Garland glow 12 Point power=1.220004 range=6.2
+VENUE LIGHT Garland glow 13 Point power=1.154804 range=6.2
+VENUE LIGHT Garland glow 14 Point power=1.118104 range=6.2
+VENUE LIGHT Garland glow 15 Point power=1.135609 range=6.2
+VENUE LIGHT AI festive display rack Point power=0.6 range=2.8
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.265 range=9
+VENUE LIGHT Wing lamp Point power=0.92 range=9
+VENUE LIGHT Wing lamp Point power=1.035 range=9
+VENUE LIGHT Wing lamp Point power=1.035 range=9
+VENUE LIGHT Wing lamp Point power=1.035 range=9
+VENUE LIGHT Wing lamp Point power=1.84 range=9
+VENUE LIGHT Wing lamp Point power=0.575 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.265 range=9
+VENUE LIGHT Wing lamp Point power=0.92 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.38 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=0.575 range=9
+VENUE LIGHT Wing lamp Point power=1.38 range=9
+VENUE LIGHT Wing lamp Point power=0.8049999 range=9
+VENUE LIGHT Wing lamp Point power=0.8049999 range=9
+VENUE LIGHT Wing lamp Point power=0.8049999 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.035 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.265 range=9
+VENUE LIGHT Wing lamp Point power=0.92 range=9
+VENUE LIGHT Wing lamp Point power=1.035 range=9
+VENUE LIGHT Wing lamp Point power=1.035 range=9
+VENUE LIGHT Wing lamp Point power=1.265 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=0.575 range=9
+VENUE LIGHT Wing lamp Point power=1.15 range=9
+VENUE LIGHT Wing lamp Point power=1.38 range=9
+VENUE LIGHT Wing lamp Point power=0.92 range=9
+VENUE LIGHT Wing lamp Point power=0.92 range=9
+VENUE LIGHT Wing lamp Point power=0.92 range=9
+VENUE LIGHT Wing lamp Point power=0.23 range=9
+VENUE LIGHT Wing lamp Point power=1.495 range=9
+VENUE LIGHT Wing lamp Point power=1.035 range=9
+VENUE LIGHT Hall scene back light L Spot power=0 range=14
+VENUE LIGHT Hall scene back light R Spot power=0 range=14
+VENUE LIGHT Hall scene follow spot Spot power=0 range=30
+VENUE LIGHT Hall scene mover 0 Spot power=0 range=18
+VENUE LIGHT Hall scene mover 1 Spot power=0 range=18
+VENUE LIGHT Hall scene mover 2 Spot power=0 range=18
+VENUE LIGHT Hall scene mover 3 Spot power=0 range=18
+VENUE LIGHT Hall scene colour wash 0 Spot power=0 range=12
+VENUE LIGHT Hall scene colour wash 1 Spot power=0 range=12
+VENUE LIGHT Hall scene flood 0 Spot power=0 range=14
+VENUE LIGHT Hall scene flood 1 Spot power=0 range=14
+VENUE LIGHT Hall scene mirror ball dots Point power=0 range=9.8
+VENUE LIGHT Lantern flame Point power=2.1 range=6.5
+VENUE LIGHT Quest bell voice Point power=0 range=4.5
+VENUE LIGHT Quest bell voice Point power=0 range=4.5
+VENUE LIGHT Quest bell voice Point power=0 range=4.5
+VENUE LIGHT Quest bell voice Point power=0 range=4.5
+VENUE LIGHT Quest bell voice Point power=0 range=4.5
+VENUE LIGHT Map coin flash Point power=0 range=4.5
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE PASS duplicate hello and forged client event cannot announce
+PRESENCE PASS duplicate server sequence ignored
+PRESENCE EVENT {"actor":3,"name":"late-social-probe","phase":"left","seq":7}
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE PASS disconnect produces exactly one departure
+[Starlight Cabaret] Snowfall: 4320 flakes; the plan of roofs was drawn from 1267016 triangles and 29 roof slabs in 6.2 s
+[Starlight Cabaret] Snowfall: the picture has 423 rows, view 70 degrees; least flake 8.6 mm across a metre away
+PRESENCE EVENT {"actor":4,"name":"late-social-probe","phase":"joining","seq":8}
+PRESENCE EVENT {"actor":4,"name":"late-social-probe","phase":"joined","seq":9}
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE PASS reconnect is a new authoritative lifecycle
+PRESENCE PASS rapid reconnect coalesces its earlier line
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 95 frames in 5.0 s = 19.0 fps, 53 ms/frame; mod 11.7 ms/frame: CabaretPlugin.Update 2.4 ms/frame (95); NativeCabaretClient.Update 1.8 ms/frame (95); FestiveLights.LateUpdate 1.5 ms/frame (95); Snowfall.LateUpdate 1.3 ms/frame (95); PhysGrabObjectImpactDetector.FixedUpdate 0.4 ms/frame (27604); LoadingUI.LateUpdate 0.2 ms/frame (83); StageRoles.LateUpdate 0.2 ms/frame (95); PhysGrabObject.FixedUpdate 0.2 ms/frame (27604); DrinkPresentation.LateUpdate 0.2 ms/frame (95); LightManager.Update 0.2 ms/frame (95); QuestRooms.Update 0.2 ms/frame (95); NativeProps.FixedUpdate 0.2 ms/frame (206)
+LOOP COST per frame, ms (95 frames): PreLateUpdate.ScriptRunBehaviourLateUpdate 16.1; Update.ScriptRunDelayedDynamicFrameRate 15.8; Update.ScriptRunBehaviourUpdate 9.3; TimeUpdate.WaitForLastPresentationAndUpdateTime 3.5; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 1.8; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.3; PostLateUpdate.PlayerUpdateCanvases 0.5; PostLateUpdate.UpdateCaptureScreenshot 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE EVENT {"actor":4,"name":"late-social-probe","phase":"left","seq":10}
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE PASS second departure arrives once
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+FRAME COST 92 frames in 5.0 s = 18.4 fps, 54 ms/frame; mod 11.7 ms/frame: CabaretPlugin.Update 2.4 ms/frame (92); Snowfall.LateUpdate 2.0 ms/frame (92); FestiveLights.LateUpdate 1.5 ms/frame (92); NativeCabaretClient.Update 1.3 ms/frame (92); PhysGrabObjectImpactDetector.FixedUpdate 0.5 ms/frame (33500); TruckScreenText.Update 0.3 ms/frame (92); PhysGrabObject.FixedUpdate 0.2 ms/frame (33500); StageRoles.LateUpdate 0.2 ms/frame (92); DrinkPresentation.LateUpdate 0.2 ms/frame (92); NativeProps.FixedUpdate 0.2 ms/frame (250); QuestRooms.Update 0.2 ms/frame (92); NativeCabaretClient.LateUpdate 0.1 ms/frame (92)
+LOOP COST per frame, ms (92 frames): Update.ScriptRunDelayedDynamicFrameRate 29.9; Update.ScriptRunBehaviourUpdate 6.8; PreLateUpdate.ScriptRunBehaviourLateUpdate 5.4; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.4; PostLateUpdate.FinishFrameRendering 2.6; FixedUpdate.PhysicsFixedUpdate 2.0; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.6; PostLateUpdate.PlayerUpdateCanvases 0.2; TimeUpdate.(end) 0.2
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+[Native Cabaret] Quest wing ready: 318 objects, 15 prop models in 15.8 s, longest step 290 ms
+[Native Cabaret] Creaking floor: 1 rug(s) taken up off the grid
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+NATIVE VIEW status=Звёздное кабаре • миром управляет сервер active=True viewing=True generated=True
+PRESENCE PASS notifications fade and remove themselves
+NATIVE VIEW PASS Presence lifecycle/dedupe/authority/fade passed in real game
+Save folder not found: C:/users/crossover/AppData/LocalLow/semiwork/REPO/saves/NATIVE_VIEW
+[2026-12-05T10:19:56] [Info] [NativeCabaretVoice] [Native Cabaret voice] [PV] Remote voices cleared
+[2026-12-05T10:19:56] [Info] [NativeCabaretVoice] [Native Cabaret voice] OnVoiceStateChanged from Joined to Disconnecting
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
