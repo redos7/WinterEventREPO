@@ -1,0 +1,6 @@
+{
+  "ci/plugin/StarlightCabaret.dll": "e47a4cc5858d7c72ca1bbf4113811436ad49cfd99d9a3c04cf7f55bc8cf1aff2",
+  "Mod/bin/Release/netstandard2.1/StarlightCabaret.dll": "e47a4cc5858d7c72ca1bbf4113811436ad49cfd99d9a3c04cf7f55bc8cf1aff2",
+  "Server/target/release/red-native-world": "ac48771123c9021bd4dd8fb0704485e94c3404fee6ae7d77713dca54600e1d3c",
+  "dist/StarlightCabaret-2.22.2.zip": "e7092a52094ae662311281e53072f804564f11af532a0f29793b7ea3ec955715"
+}

@@ -15,7 +15,7 @@ class PlexLibrary:
         if env_file:
             threading.Thread(target=self.refresh, daemon=True).start()
 
-    def request(self, path):
+    def request(self, path, binary=False):
         env = {}
         for line in Path(self.env_file).read_text().splitlines():
             if '=' in line and not line.lstrip().startswith('#'):
@@ -24,7 +24,7 @@ class PlexLibrary:
         base = env.get('PLEX_BASE_URL', 'http://localhost:32400').rstrip('/')
         req = urllib.request.Request(base + path, headers={'X-Plex-Token': env['PLEX_TOKEN'], 'Accept': 'application/json'})
         with urllib.request.urlopen(req, timeout=20) as response:
-            return json.load(response)['MediaContainer']
+            return response.read(2_000_001) if binary else json.load(response)['MediaContainer']
 
     def refresh(self):
         while True:
@@ -49,6 +49,15 @@ class PlexLibrary:
     def catalog(self):
         with self.lock:
             return dict(self.titles)
+
+    def poster(self, vid):
+        if vid not in self.catalog():
+            raise ValueError('unknown film')
+        key = str(int(vid[4:]))
+        data = self.request('/photo/:/transcode?width=120&height=180&minSize=1&upscale=0&url=%2Flibrary%2Fmetadata%2F' + key + '%2Fthumb', binary=True)
+        if len(data) > 2_000_000 or not data.startswith(b'\xff\xd8'):
+            raise ValueError('invalid poster')
+        return data
 
     def source(self, vid):
         if vid not in self.catalog():

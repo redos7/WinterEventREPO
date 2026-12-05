@@ -131,3 +131,5 @@ leaving the screen on a still frame with no sound.
   agents building and running games), when the screen holds everybody every few seconds. Keep heavy builds off the
   live Mac while a video plays, or run the fetcher at nice 0. (VP8 token partitions `-slices 4` cost 20x the CPU here;
   cpu-used 12 is no cheaper.) It runs ahead of the playhead and then stops until a seek needs more.
+
+Posters (2.22.2): the world publishes poster_base; the fetcher proxies /screen/plex##########-v1/poster.jpg using server-only Plex credentials. JPEGs are resized to120×180 and cached for24h. Unknown film IDs and oversized/non-JPEG responses are rejected. Deploy BOTH the world (host authority) and fetcher (catalog/posters); updating the fetcher alone cannot change role checks.
