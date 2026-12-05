@@ -212,7 +212,7 @@ namespace StarlightCabaret
         void BuildDeck(int d)
         {
             float x=d==0?-W/2+20:Gap/2,top=H/2-60;var v=decks[d]=new DeckView();
-            Box("Deck "+DjDeck.Name(d),x-6,top-84,Col+12,90,new Color(1,1,1,.035f));
+            Box("Deck "+DjDeck.Name(d),x-6,top-91,Col+12,97,new Color(1,1,1,.035f));
             v.Title=Text("Title",x,top-6,Col-70,16,14,Ink,TextAlignmentOptions.MidlineLeft);
             v.State=Text("State",x+Col-70,top-6,70,16,11,Dim,TextAlignmentOptions.MidlineRight);
             v.Time=Text("Time",x,top-22,Col,13,11,Dim,TextAlignmentOptions.MidlineLeft);
@@ -220,6 +220,7 @@ namespace StarlightCabaret
             v.Seek=new SeekBar(this,d,x,top-42,Col,18);
             v.Keys=Line("deck "+DjDeck.Name(d),x,top-66,.56f,Strip.Align.Left);
             v.Keys.Add("Пуск",()=>DjDeck.Toggle(d));v.Keys.Add("CUE",()=>DjDeck.Cue(d));v.Keys.Add("Слушать",()=>DjDeck.Listen(d));v.Keys.Add("Свести сюда",()=>DjDeck.MixTo(d));
+            Slider("Наушники "+DjDeck.Name(d),x,top-84,Col,14,100,()=>DjDeck.Sides[d].Headphones,f=>{DjDeck.Sides[d].Headphones=f;DjDeck.Changed();},()=>Mathf.RoundToInt(DjDeck.Sides[d].Headphones*100)+"%");
         }
         static string Clock(float seconds){int s=Mathf.Max(0,Mathf.RoundToInt(seconds));return s/60+":"+(s%60).ToString("00");}
 
@@ -260,13 +261,14 @@ namespace StarlightCabaret
             internal void Frame(Camera eye)
             {
                 var m=DjDeck.Mixer[deck];float length=m.Length,at=length>0?(float)(m.Seconds/length):0,width=Area.rect.width;
-                bool over=length>0&&RectTransformUtility.RectangleContainsScreenPoint(Area,Input.mousePosition,eye);
+                var local=CabaretMenuPointer.Local(Area);
+                bool over=length>0&&Area.rect.Contains(local);
                 if(over&&!hovering)MenuManager.instance.MenuEffectHover();hovering=over;
                 if(over&&Input.GetMouseButtonDown(0)){dragging=true;lastSet=-1;MenuManager.instance.MenuEffectClick(MenuManager.MenuClickEffectType.Action,desk.page);}
                 if(dragging&&!Input.GetMouseButton(0))dragging=false;
-                if((over||dragging)&&RectTransformUtility.ScreenPointToLocalPointInRectangle(Area,Input.mousePosition,eye,out var local))
+                if(over||dragging)
                 {
-                    float f=Mathf.Clamp01(local.x/width);pointer.gameObject.SetActive(true);pointer.anchoredPosition=new Vector2(f*width-1,-2);if(dragging){Set(f);at=f;}
+                    float f=Mathf.Clamp01((local.x-Area.rect.xMin)/width);pointer.gameObject.SetActive(true);pointer.anchoredPosition=new Vector2(f*width-1,-2);if(dragging){Set(f);at=f;}
                 }
                 else if(pointer.gameObject.activeSelf)pointer.gameObject.SetActive(false);
                 fillMask.sizeDelta=new Vector2(width*at,Area.rect.height);
@@ -374,8 +376,8 @@ namespace StarlightCabaret
         {
             float wheel=Input.mouseScrollDelta.y;if(wheel==0)return;var canvas=layer.GetComponentInParent<Canvas>();var eye=canvas&&canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;
             int step=wheel>0?-1:1;
-            if(RectTransformUtility.RectangleContainsScreenPoint(libraryArea,Input.mousePosition,eye))libraryFrom+=step*2;
-            else if(RectTransformUtility.RectangleContainsScreenPoint(queueArea,Input.mousePosition,eye))queueFrom+=step*2;
+            if(libraryArea.rect.Contains(CabaretMenuPointer.Local(libraryArea)))libraryFrom+=step*2;
+            else if(queueArea.rect.Contains(CabaretMenuPointer.Local(queueArea)))queueFrom+=step*2;
         }
         void Wire()
         {
@@ -387,7 +389,7 @@ namespace StarlightCabaret
         float listsAt,snapAt,built;bool labelsEven;
         void Update()
         {
-            if(!popup)return;
+            if(!popup||Current(MenuManager.instance)!=page)return;
             // Esc: the game's own pop-ups do not close by it; this one does (from the pause menu, back to it).
             if(Current(MenuManager.instance)==page&&!Typing&&SemiFunc.InputDown(InputKey.Back)){Close();return;}
             var m=DjDeck.Mixer;
@@ -478,7 +480,7 @@ namespace StarlightCabaret
             }
             foreach(var c in columns)Note("column",Spread(c.Value),c.Key);
             // The mixer's slider rows: left and right on one line, the rows evenly apart.
-            var rows=d.knobs.Where(k=>k.S&&k.S.elementNameText).Select(k=>{k.S.elementNameText.ForceMeshUpdate();return Line(k.S.elementNameText);}).OrderByDescending(y=>y).ToArray();
+            var rows=d.knobs.Where(k=>k.S&&k.S.elementNameText&&!k.S.name.StartsWith("DJ slider Наушники ")).Select(k=>{k.S.elementNameText.ForceMeshUpdate();return Line(k.S.elementNameText);}).OrderByDescending(y=>y).ToArray();
             var pairs=new List<float>();for(int k=0;k+1<rows.Length;k+=2){Note("baseline",Mathf.Abs(rows[k]-rows[k+1]),"mixer sliders row "+(k/2+1));pairs.Add((rows[k]+rows[k+1])/2);}
             if(pairs.Count>2)Note("gap",Spread(Enumerable.Range(1,pairs.Count-1).Select(k=>pairs[k-1]-pairs[k])),"mixer sliders");
             return "lines "+lines+" | "+string.Join(" | ",new[]{"baseline","centre","rect","gap","text","column"}.Where(worst.ContainsKey).Select(k=>k+" "+worst[k].value.ToString("F2")+" px ("+worst[k].line+")"));

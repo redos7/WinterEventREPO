@@ -58,7 +58,7 @@ namespace StarlightCabaret
         internal static void OpenFolder(){Directory.CreateDirectory(Folder);Application.OpenURL(new Uri(Folder).AbsoluteUri);}
 
         // ---- the decks
-        internal sealed class Side{internal Track Track,Coming;internal bool Loading,Fresh,Listen;internal int Generation;internal string Error;}
+        internal sealed class Side{internal Track Track,Coming;internal bool Loading,Fresh,Listen;internal float Headphones=1f;internal int Generation;internal string Error;}
         internal static readonly Side[] Sides={new Side(),new Side()};
         internal static DjMixer Mixer{get{if(DjMixer.Live==null){DjMixer.Live=new DjMixer();Settings();Apply();}return DjMixer.Live;}}
         static DjDeskHost Host{get{if(!host){var go=new GameObject("Starlight Cabaret DJ desk");UnityEngine.Object.DontDestroyOnLoad(go);host=go.AddComponent<DjDeskHost>();}return host;}}
@@ -279,6 +279,7 @@ namespace StarlightCabaret
                 if(!File.Exists(SettingsFile))return;var j=JObject.Parse(File.ReadAllText(SettingsFile));
                 saved=j;
                 Shuffle=(bool?)j["shuffle"]??false;AutoMix=(bool?)j["auto"]??true;Repeat=Mathf.Clamp((int?)j["repeat"]??2,0,2);FadeSeconds=Mathf.Clamp((float?)j["fade"]??6,0,20);Monitor=Mathf.Clamp01((float?)j["monitor"]??.5f);
+                for(int i=0;i<2;i++)Sides[i].Headphones=Mathf.Clamp01((float?)j["headphones_"+Name(i)]??1f);
                 if(j["lengths"] is JObject l)foreach(var p in l.Properties())lengths[p.Name]=(float)p.Value;
                 if(j["queue"] is JArray q)pendingQueue=q.Select(x=>(string)x).ToList();
             }
@@ -295,7 +296,7 @@ namespace StarlightCabaret
             try
             {
                 var j=new JObject{{"music",m?.MusicLevel??(float?)saved?["music"]??.8f},{"mic",m?.MicLevel??(float?)saved?["mic"]??.5f},{"mic_on",m?.MicOn??(bool?)saved?["mic_on"]??true},{"duck",m?.DuckDb??(float?)saved?["duck"]??12},
-                    {"monitor",Monitor},{"fade",FadeSeconds},{"auto",AutoMix},{"shuffle",Shuffle},{"repeat",Repeat},
+                    {"monitor",Monitor},{"headphones_A",Sides[0].Headphones},{"headphones_B",Sides[1].Headphones},{"fade",FadeSeconds},{"auto",AutoMix},{"shuffle",Shuffle},{"repeat",Repeat},
                     {"queue",new JArray((pendingQueue??Queue.Select(t=>t.Name).ToList()).Cast<object>())},{"lengths",JObject.FromObject(lengths.Where(p=>Tracks.Any(t=>t.Name+"|"+t.Size==p.Key)).ToDictionary(p=>p.Key,p=>Math.Round(p.Value,2)))}};
                 saved=j;Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile));File.WriteAllText(SettingsFile+".tmp",j.ToString());
                 if(File.Exists(SettingsFile))File.Delete(SettingsFile);File.Move(SettingsFile+".tmp",SettingsFile);
@@ -324,7 +325,7 @@ namespace StarlightCabaret
             for(int i=0;i<2;i++)
             {
                 var d=m[i];var side=DjDeck.Sides[i];
-                float hall=DjMixer.FaderGain(i,m.Fader)*DjMixer.MusicGain(m.MusicLevel)*m.Ducked,level=DjDeck.Monitor*(side.Listen?1:hall);
+                float hall=DjMixer.FaderGain(i,m.Fader)*DjMixer.MusicGain(m.MusicLevel)*m.Ducked,level=DjDeck.Monitor*side.Headphones*(side.Listen?1:hall);
                 bool on=d.Playing&&d.Clip&&level>.001f;
                 if(!on){if(monitor[i]&&monitor[i].isPlaying)monitor[i].Stop();continue;}
                 if(!monitor[i]){monitor[i]=gameObject.AddComponent<AudioSource>();monitor[i].spatialBlend=0;monitor[i].playOnAwake=false;monitor[i].loop=false;monitor[i].dopplerLevel=0;}
