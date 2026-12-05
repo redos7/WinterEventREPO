@@ -392,6 +392,26 @@ mod drinks_regression {
         r
     }
     #[test]
+    fn every_market_serving_position_can_be_used() {
+        let stall = Map::read(include_bytes!("../data/cabaret.json")).unwrap().stall.unwrap();
+        assert_eq!(stall.serve.len(), CUP_KINDS.len());
+        for (kind, spot) in stall.serve.iter().enumerate() {
+            let mut room = outdoors(1, [stall.counter[0] as f64, spot[2] as f64]);
+            let drink = room.map.drinks.len() + kind;
+            room.action(1, Action::DrinkBuy { kind }).unwrap();
+            for _ in 0..crate::ticks(1.5) {
+                room.step();
+            }
+            let cup = room.drinks[drink].prop;
+            let at = room.physics.bodies[room.props[cup].body].translation();
+            assert!(at.distance(room.map.point(*spot)) < 0.2, "wrong serving position for {} at {at:?}", CUP_KINDS[kind]);
+            let mut seq = 0;
+            take(&mut room, 1, &mut seq, cup);
+            room.action(1, Action::DrinkSip { drink }).unwrap();
+            assert_eq!(room.drinks[drink].sips, 2);
+        }
+    }
+    #[test]
     fn a_token_buys_a_cup_over_the_counter() {
         let stall = Map::read(include_bytes!("../data/cabaret.json")).unwrap().stall.clone().expect("the map has a stall");
         let mut r = outdoors(2, [stall.counter[0] as f64, stall.counter[2] as f64]);

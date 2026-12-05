@@ -1,3 +1,9 @@
+"""Re-export the display geometry with Blender, then run:
+
+    python3 Authoring/shop220/stall_finishes.py ShopDisplay
+
+The second step restores the material response for the runtime GLB.
+"""
 import bpy, pathlib
 root=pathlib.Path(__file__).resolve().parents[2]
 bpy.ops.wm.read_factory_settings(use_empty=True)
