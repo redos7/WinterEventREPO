@@ -41,3 +41,13 @@ Scoped visual score after first fix pass: palette 4/5 (existing warm wood/brass 
 Gameplay includes the NativeCabaretClient patch from motion commit 14cbe49 for profile3. Adapter branch red/220-shop HEAD a9417ab merges presence3087595 and shop allowlist211f086. Parent can cherry-pick 211f086 onto its consolidated adapter (one allowlist hunk), preserving hall_lights/presence.
 
 Probe: apply OutdoorViewChecks.patch to a scratch copy of the current shared probe, build ClientView.csproj with the usual GameManaged/BepInExCore variables, install only while holding /tmp/red-stand.lock. Run client_view_test.py --graphics --outdoor-check stall --arrive=18.4,0.6,-25 --source <shop-tree> --world-binary <shop-world> --luxon-binary <shop-adapter>. Probe is diagnostic-only, not shipped. No production deployment.
+
+## Final verified checkpoint
+
+Product source 8791320 (after e858371). Final Direct3D11 real-game run **PASS**, 8 grouped assertions, including explicit Cyrillic bag HUD presence and correct SoundMasterGroup routing. Final contact sheet game-review.jpg inspected: nine distinct cards, blue snow-confetti thumbnail, rack clear of lantern and stocked, readable nonmodal bag text, live particles. Fixed-size pool returned to rest. Existing platform startup messages (Steam absent on isolated stand, Wine graphics/registry messages, legacy font messages before entering the cabaret) remain; no shop exception or missing-HUD issue in final run. No owner game/session was used.
+
+Tested DLL SHA256 `87895b8af3b0ee88d763f2afb7ee5d6df9b8857d29e4d04aef7048b6b2c3b592` (built at 8791320).
+World `/tmp/red-220-shop-world` SHA256 `699651fc154e7c94408239afd0bc3103fdd983279c2ad98ed5c448e5d775c7af`.
+Adapter `/tmp/red-shop-adapter-build/red-luxon-native` SHA256 `a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf`.
+
+Stand lock released. Final source still requires the parent's combined 2.20 regression and release packaging; this branch has not deployed anything. No 60-player stress run or human listening judgement claimed.
