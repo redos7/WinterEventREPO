@@ -1,0 +1,14 @@
+{
+  "passed": 286,
+  "failed": 0,
+  "ignored": 4,
+  "binary_sha256": "fd7162daafcf9d364ee5393ad2657ff08128b897722fae4715fce40b7cebbe18",
+  "commands": [
+    "cargo test --release --locked --offline",
+    "cargo build --release --locked --offline"
+  ],
+  "existing_warnings": [
+    "rust-objcopy could not strip the cached physx-sys build script",
+    "unused helper and unused test variables"
+  ]
+}

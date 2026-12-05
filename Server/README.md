@@ -1,10 +1,16 @@
 # Native Cabaret backend
 
-The mod client and native server source live in this same repository. Rust/Rapier
+The mod client and native server source live in this same repository. Rust with PhysX
 owns the Cabaret world; the C++ Luxon adapter only routes authenticated human
 inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
+
+## Physics sync in 2.22.1
+
+The Rust world includes the held or recently released object's pose and velocities with the player's applied input sequence. The transport must preserve the player row in owner event 186. Observers continue to use the existing NP01 stream. [The wire format and fallback](PROPS.md#wire) are documented for adapter maintainers.
+
+Worlds with the `throw_aim` capability accept a throw with a prop index, an observed server tick, yaw and pitch at release. The world validates the hold and freshness, then computes the launch speed and rotation from its own state. Existing clients can still send a strength-only throw. Use the existing production transport with the 50 Hz PhysX motor profile and support for prop actions. The older C++ adapter in this checkout advertises motor profile 1. It cannot host the current client, which requires profile 3. The world archive does not replace the transport.
 
 ## Stage wardrobe in 2.22.0
 

@@ -1,0 +1,8 @@
+R.E.P.O. Windows player in a disposable CrossOver bottle with outgoing IP blocked. The probe instantiated the actual embedded venue and called production bindings. Native-role samples used a local, never connected Photon room object. No live multiplayer session, saves or public service used.
+Final client SHA-256 b4cf669c0b33af1d11335e13e4e179dad596fa109fa4f062f56572270d08a295
+Unity 6000.3.28f1 engine Direct3D11 mod StarlightCabaret, Version=2.22.1.0, Culture=neutral, PublicKeyToken=null
+Authored floors snow=Center: (0.00, -0.17, -20.75), Extents: (13.50, 0.17, 6.75) ice=Center: (9.00, -0.12, -31.50), Extents: (4.00, 0.12, 4.00). Double install 1 renderer, 1024 quads. Two prints, paving and ordinary ice boots excluded, paired skate cuts, separate fade and expiry. All 28 outfit ids checked. Five ineligible native walker states excluded.
+Curtain real frames accumulated 1.825809s, aperture=1
+Double StageRoles.Bind leaves one non-colliding star at (0.00, 0.48, 5.25). Real curtain aperture reached 1; golden mask brightened, widened, faded during open hold, reappeared next open.
+Offline native role snapshot: free-stand performer, absent holder, holder at mark, hidden/flying rejection, distinct enter/exit radius all passed.
+PASS

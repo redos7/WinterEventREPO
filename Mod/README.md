@@ -2,6 +2,16 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## What's new in 2.22.1
+
+Physics sync now uses the stock grabber's pull point from the current frame. After a quick turn, the throw uses the aim from the moment you released the button. Held and recently released objects can recover their server position, rotation and velocities together after a collision or a lost motion packet. For other players' objects, the client limits how far a stale update can move the model and brings a confirmed stop to rest sooner.
+
+The fitting room lets you turn a costume and watch its accessories move as the character steps. Browse all four tabs to inspect any costume. Equipping a staff costume still requires its role. Kaspar's plume has translucent feather edges, and Lucía's five candles have sculpted wax drips and visible wicks.
+
+Boots leave fading prints on outdoor snow, and Yelena's skates leave grooves on ice. A performer approaching the stage microphone opens the curtains and triggers a brief gold star on the floor.
+
+Update the client and the Event Server world to **2.22.1** for all of these changes. Compatible older worlds keep their existing throw format and send pose-only corrections. No map or save migration is needed.
+
 ## What's new in 2.22.0
 
 - Six costumes per stage role. The new performers include punk DJ Искра, instant photographer Ирис and jazz singer Дива. Vinyl now wears his headphones under the cap.
@@ -44,7 +54,7 @@ The client and the native world both need this update for the new inventory and 
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.22.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. Native server operators must also update the world server to enable presets 20–28. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.22.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. Native server operators must also update the world server to enable presets 20–28. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 

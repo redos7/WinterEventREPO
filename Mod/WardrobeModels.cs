@@ -18,7 +18,7 @@ namespace StarlightCabaret
         {
             internal string Socket;
             internal Mesh Mesh;
-            internal Material Finish;
+            internal Material[] Finishes;
             internal WardrobeMotion.Kind Motion;
             internal Vector3 Pivot, Axis;
             internal int CandleIndex;
@@ -96,8 +96,9 @@ namespace StarlightCabaret
                 lamps.Add(indices[i + 1]);
                 lamps.Add(indices[i + 2]);
             }
-            mesh.subMeshCount = 2;
-            mesh.SetTriangles(lamps, 1, false);
+            int lampSlot = mesh.subMeshCount;
+            mesh.subMeshCount = lampSlot + 1;
+            mesh.SetTriangles(lamps, lampSlot, false);
         }
 
         static Costume Load(string name)
@@ -152,19 +153,46 @@ namespace StarlightCabaret
                         mat.EnableKeyword("_EMISSION");
                     }
                 }
+                // The wardrobe GLBs share one paint and roughness palette. Sheer
+                // primitives use the same lighting response with premultiplied alpha.
+                var finishes = new List<Material> { mat };
+                foreach (var surface in doc["materials"].Skip(1))
+                {
+                    if ((string)surface["alphaMode"] != "BLEND")
+                        throw new InvalidDataException("Unknown wardrobe finish " + surface["name"]);
+                    var sheer = new Material(mat) { name = (string)surface["name"] };
+                    outfit.Assets.Add(sheer);
+                    var opacity = (float)surface["pbrMetallicRoughness"]["baseColorFactor"][3];
+                    var tint = new Color(1f, 1f, 1f, opacity);
+                    if (sheer.HasProperty("_Color")) sheer.SetColor("_Color", tint);
+                    if (sheer.HasProperty("_BaseColor")) sheer.SetColor("_BaseColor", tint);
+                    if (sheer.HasProperty("_Mode")) sheer.SetFloat("_Mode", 3f);
+                    if (sheer.HasProperty("_Surface")) sheer.SetFloat("_Surface", 1f);
+                    if (sheer.HasProperty("_Blend")) sheer.SetFloat("_Blend", 1f);
+                    sheer.SetOverrideTag("RenderType", "Transparent");
+                    sheer.SetInt("_SrcBlend", (int)BlendMode.One);
+                    sheer.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                    sheer.SetInt("_ZWrite", 0);
+                    sheer.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    sheer.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+                    sheer.renderQueue = (int)RenderQueue.Transparent;
+                    finishes.Add(sheer);
+                }
                 Material candleFinish = null;
                 foreach (var node in doc["nodes"])
                 {
                     var mesh = new Mesh();
                     outfit.Assets.Add(mesh);
-                    source.FillMesh(mesh, (int)node["mesh"], true);
+                    int meshIndex = (int)node["mesh"];
+                    source.FillMesh(mesh, meshIndex, true);
                     var extras = node["extras"];
                     var motion = (string)extras["motion"];
                     var piece = new Piece
                     {
                         Socket = (string)extras["cosmeticParent"],
                         Mesh = mesh,
-                        Finish = mat,
+                        Finishes = doc["meshes"][meshIndex]["primitives"]
+                            .Select(primitive => finishes[(int)primitive["material"]]).ToArray(),
                         Motion = motion == null ? WardrobeMotion.Kind.None :
                             (WardrobeMotion.Kind)Enum.Parse(typeof(WardrobeMotion.Kind), motion, true),
                         Pivot = SocketVector(extras["pivot"]),
@@ -178,10 +206,15 @@ namespace StarlightCabaret
                         if (candleFinish)
                         {
                             WardrobeCandles.Shape(mesh, piece.CandleIndex);
-                            piece.Finish = candleFinish;
+                            piece.Finishes[0] = candleFinish;
                         }
                     }
-                    if (piece.Lamps) LampPass(mesh, swatches);
+                    if (piece.Lamps)
+                    {
+                        LampPass(mesh, swatches);
+                        Array.Resize(ref piece.Finishes, piece.Finishes.Length + 1);
+                        piece.Finishes[piece.Finishes.Length - 1] = piece.Lamps;
+                    }
                     mesh.UploadMeshData(true);
                     outfit.Pieces.Add(piece);
                 }
@@ -252,12 +285,8 @@ namespace StarlightCabaret
         {
             target.AddComponent<MeshFilter>().sharedMesh = piece.Mesh;
             var renderer = target.AddComponent<MeshRenderer>();
-            if (piece.Lamps)
-            {
-                renderer.sharedMaterials = new[] { piece.Finish, piece.Lamps };
-                signal.Track(renderer);
-            }
-            else renderer.sharedMaterial = piece.Finish;
+            renderer.sharedMaterials = piece.Finishes;
+            if (piece.Lamps) signal.Track(renderer, piece.Finishes.Length - 1);
         }
 
         public void Dispose()
