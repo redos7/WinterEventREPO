@@ -60,7 +60,7 @@ Rebuild the models with Blender 5.2 from the project root:
 
     blender -b --factory-startup --python-exit-code 1 -P Authoring/ChristmasWardrobe/build.py
 
-Append character names after `--` to export specific costumes, for example `-- Noel Yelena`. The fitting renderer in `Authoring/ChristmasWardrobe/preview.py` accepts `--collection winter` for Otto, Finn, Lumi and Alba, or `--collection christmas-eve` for Noël and Yelena. With `--portraits`, it renders all ten costumes in saved-preset order for the Esc menu.
+Append character names after `--` to export specific costumes, for example `-- Noel Yelena`. The fitting renderer in `Authoring/ChristmasWardrobe/preview.py` accepts `--collection winter` for Otto, Finn, Lumi and Alba, or `--collection christmas-eve` for Noël and Yelena. Staff collections `dj`, `operators`, and `hosts` add three role-only costumes each (see `ChristmasWardrobe/STAFF.md`). With `--portraits`, it renders all nineteen costumes in saved-preset order for the Esc menu.
 
 ## Table drink assets
 
