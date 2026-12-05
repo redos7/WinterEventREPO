@@ -69,7 +69,7 @@ class PlexLibrary:
         if audio is None:
             audio = next((s for s in streams if s.get('streamType') == 2), None)
         video = next((s for s in streams if s.get('streamType') == 1), {})
-        # Refuse HDR until a tone-map profile is validated; don't show washed-out cinema.
+        # DV profile 5 needs a different color conversion; other HDR uses the validated VideoToolbox path.
         if video.get('DOVIProfile') == 5:
             raise ValueError('Dolby Vision profile 5 is not supported')
         self.sources[vid] = video
