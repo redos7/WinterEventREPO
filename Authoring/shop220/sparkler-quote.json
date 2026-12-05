@@ -1,0 +1,23 @@
+{
+  "events": [
+    {
+      "event": "quoted",
+      "pointsCost": 6,
+      "worstCase": 8,
+      "flatPricing": false,
+      "provider": "Scenario",
+      "modelId": "elevenlabs-sound-effects-v3",
+      "modelName": "ElevenLabs Sound Effects V3",
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false
+    },
+    {
+      "event": "ticket",
+      "quoteId": "b91b0e3a",
+      "expires": "2026-12-05T08:10:13.6065260Z"
+    }
+  ]
+}
