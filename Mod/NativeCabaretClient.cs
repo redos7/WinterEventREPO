@@ -740,6 +740,7 @@ namespace StarlightCabaret
             return view;
         }
         static int reported;bool placed;
+        internal DjBeat MusicBeat;
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
         Transform rightArm;Quaternion armRest,armHold;float holding;bool holds;GameObject claw;
         internal bool ArmsAtRest{get;private set;}
