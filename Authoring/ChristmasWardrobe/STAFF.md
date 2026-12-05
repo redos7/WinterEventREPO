@@ -19,3 +19,9 @@ Rebuild with Blender `build.py --` followed by the model names in `staff.py`. `p
 DJ emission uses the existing emissive palette and a shared material property block per attachment. Only emissive texels (headphone diffusers and garland) shift hue smoothly over 14 seconds. This is smooth RGB, not claimed beat tracking.
 
 Server authority: staff outfits require the exact assigned role. Admin reassignment clears an incompatible outfit to preset 1; local rendering and publishing apply the same fallback. Stored preference is retained for when the assigned role returns. Menu has guest and three staff tabs; locked previews are browseable but cannot equip.
+
+## Compact player roster
+
+`CabaretRoster` presents eight rows per page (eight pages at the 60-player capacity), with 22-unit portrait tiles, a plain-text ellipsized nickname, a separate server role label, the game's own local voice-volume slider/voice meter, and the existing host controls. Global moderation gain is shown below the role rather than appended to a potentially long nickname. The local player's redundant self-volume slider is hidden. Previous/next controls and an empty-state message handle roster changes without overflowing.
+
+Create roster TMP labels as fresh GameObjects and copy only font/material/style. Do not instantiate the popup body-text GameObject: the roster list is its child, so that would recursively clone the list and all existing rows.
