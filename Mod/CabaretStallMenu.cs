@@ -10,13 +10,14 @@ namespace StarlightCabaret
     internal sealed class CabaretStallMenu : MonoBehaviour
     {
         // Dimensions in the menu's native 720 × 405 canvas.
-        const int Columns = 3, Kinds = 9;
+        const int Drinks = CabaretDrinks.Stock, DrinkColumns = 3;
+        int kinds, festiveColumns;
         const float CardWidth = 150f, CardHeight = 86f, Gap = 6f, GridTop = 126f, Picture = 43f;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage, MenuPage> Under = HarmonyLib.AccessTools.FieldRefAccess<MenuPage, MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager, MenuPage> Current = HarmonyLib.AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
         static CabaretStallMenu shown;
-        readonly MenuButton[] cards = new MenuButton[Kinds];
-        readonly TextMeshProUGUI[] notes = new TextMeshProUGUI[Kinds];
+        MenuButton[] cards;
+        TextMeshProUGUI[] notes;
         MenuPagePopUp popup; CabaretDrinks drinks; TextMeshProUGUI purse; CanvasGroup beneath; float beneathAlpha, refreshed, nextBuy;
         internal static bool Shown => shown;
 
@@ -36,13 +37,17 @@ namespace StarlightCabaret
         void Build(MenuPagePopUp popup)
         {
             this.popup = popup; shown = this;
+            festiveColumns = FestiveShop.StockKinds;
+            kinds = Drinks + festiveColumns;
+            cards = new MenuButton[kinds]; notes = new TextMeshProUGUI[kinds];
             var page = popup.GetComponent<MenuPage>();
             popup.bodyTextMesh.raycastTarget = false;
             var under = Under(page); beneath = under ? under.GetComponent<CanvasGroup>() : null;
             if (beneath) { beneathAlpha = beneath.alpha; beneath.alpha = 0; }
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
             var panel = (RectTransform)popup.transform.Find("Panel");
-            float rows = Mathf.Ceil(Kinds / (float)Columns), width = Columns * CardWidth + (Columns - 1) * Gap + 30f, height = rows * CardHeight + (rows - 1) * Gap + 108f;
+            int rows = festiveColumns > 0 ? 3 : 2, widest = Mathf.Max(DrinkColumns,festiveColumns);
+            float width = widest * CardWidth + (widest - 1) * Gap + 30f, height = rows * CardHeight + (rows - 1) * Gap + 108f;
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width / panel.localScale.x);
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height / panel.localScale.y);
             var selectionBox = page.GetComponentInChildren<MenuSelectionBox>(true);
@@ -57,7 +62,7 @@ namespace StarlightCabaret
             purse.margin = Vector4.zero; purse.enableAutoSizing = false; purse.fontSize = 13; purse.alignment = TextAlignmentOptions.Center;
             purse.textWrappingMode = TextWrappingModes.NoWrap; purse.raycastTarget = false; purse.color = new Color(1f, .86f, .4f, 1);
 
-            for (int i = 0; i < Kinds; i++) BuildCard(popup.okButton, i);
+            for (int i = 0; i < kinds; i++) BuildCard(popup.okButton, i);
 
             var back = popup.okButton;
             back.resizeButton = false;
@@ -71,16 +76,16 @@ namespace StarlightCabaret
         void BuildCard(MenuButton template, int kind)
         {
             var card = cards[kind] = Instantiate(template, transform, false);
-            int column = kind % Columns, row = kind / Columns;
-            card.name = "Drink " + (kind + 1);
+            int columns = kind < Drinks ? DrinkColumns : festiveColumns, column = kind < Drinks ? kind % DrinkColumns : kind - Drinks, row = kind < Drinks ? kind / DrinkColumns : 2;
+            card.name = "Stall item " + (kind + 1);
             card.resizeButton = false;
             card.customHoverArea = true;
             card.holdLogic = false;
-            float total = Columns * CardWidth + (Columns - 1) * Gap;
+            float total = columns * CardWidth + (columns - 1) * Gap;
             Place((RectTransform)card.transform, -total / 2 + column * (CardWidth + Gap), GridTop - CardHeight - row * (CardHeight + Gap), CardWidth, CardHeight);
-            CabaretPauseMenu.SetAction(card, (kind < 6 ? CabaretDrinks.Russian[kind] : FestiveShop.Names[kind-6]), () => Buy(kind));
+            CabaretPauseMenu.SetAction(card, (kind < Drinks ? CabaretDrinks.Russian[kind] : FestiveShop.Names[kind-Drinks]), () => Buy(kind));
 
-            var picture = kind < 6 ? drinks.Picture(kind) : FestiveShop.Picture(kind-6);
+            var picture = kind < Drinks ? drinks.Picture(kind) : FestiveShop.Picture(kind-Drinks);
             if (picture)
             {
                 var image = new GameObject("Picture", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
@@ -118,20 +123,21 @@ namespace StarlightCabaret
         {
             refreshed = Time.unscaledTime;
             int tokens = NativeCabaretClient.Tokens;
-            purse.text = "В кошельке: " + MapCoins.Count(tokens) + "   •   праздничные вещи: клавиши 6 / 7 / 8";
-            for (int kind = 0; kind < Kinds; kind++)
+            purse.text = "В кошельке: " + MapCoins.Count(tokens) + (festiveColumns==4 ? "   •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти" : festiveColumns==3 ? "   •   праздничные вещи: клавиши 6 / 7 / 8" : "");
+            bool full = FestiveShop.BagFull;
+            for (int kind = 0; kind < kinds; kind++)
             {
-                bool away = kind < 6 && drinks.StallCupInHand(kind);
-                int price = kind < 6 ? 1 : FestiveShop.Prices[kind-6];
-                notes[kind].text = away ? "сейчас у другого гостя" : tokens >= price ? price + " мон. " + (kind < 6 ? "" : " • с собой: " + FestiveShop.Count(kind-6)) : "нужно " + price + " мон.";
-                notes[kind].color = away || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
+                bool away = kind < Drinks && drinks.StallCupInHand(kind);
+                int price = kind < Drinks ? 1 : FestiveShop.Prices[kind-Drinks];
+                notes[kind].text = kind>=Drinks&&full ? "сумка полна (6 / 6)" : away ? "сейчас у другого гостя" : tokens >= price ? price + " мон. " + (kind < Drinks ? "" : " • с собой: " + FestiveShop.Count(kind-Drinks)) : "нужно " + price + " мон.";
+                notes[kind].color = kind>=Drinks&&full || away || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
             }
         }
 
         void Buy(int kind)
         {
             if(Time.unscaledTime<nextBuy)return;nextBuy=Time.unscaledTime+.4f;
-            if(kind>=6){if(NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-6])NativeCabaretClient.FestiveAction("festive_buy",kind-6);Refresh();return;}
+            if(kind>=Drinks){if(!FestiveShop.BagFull&&NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-Drinks])NativeCabaretClient.FestiveAction("festive_buy",kind-Drinks);Refresh();return;}
             if (NativeCabaretClient.Tokens <= 0 || drinks.StallCupInHand(kind)) { Refresh(); return; }
             NativeCabaretClient.Buy(kind);
             drinks.Bought(kind);
@@ -147,18 +153,21 @@ namespace StarlightCabaret
         void WireNavigation()
         {
             var back = popup.okButton.GetComponent<MenuSelectableElement>();
-            for (int i = 0; i < Kinds; i++)
+            for (int i = 0; i < kinds; i++)
             {
-                var element = cards[i].GetComponent<MenuSelectableElement>(); int column = i % Columns;
+                var element = cards[i].GetComponent<MenuSelectableElement>();
+                int start = i < Drinks ? (i / DrinkColumns) * DrinkColumns : Drinks;
+                int col = i-start, width = i < Drinks ? DrinkColumns : festiveColumns;
                 var nav = element.navigation;
-                nav.selectOnLeft = column > 0 ? cards[i - 1].GetComponent<MenuSelectableElement>() : element;
-                nav.selectOnRight = column < Columns - 1 && i + 1 < Kinds ? cards[i + 1].GetComponent<MenuSelectableElement>() : element;
-                nav.selectOnUp = i >= Columns ? cards[i - Columns].GetComponent<MenuSelectableElement>() : element;
-                nav.selectOnDown = i + Columns < Kinds ? cards[i + Columns].GetComponent<MenuSelectableElement>() : back;
+                nav.selectOnLeft = col > 0 ? cards[i-1].GetComponent<MenuSelectableElement>() : element;
+                nav.selectOnRight = col+1 < width ? cards[i+1].GetComponent<MenuSelectableElement>() : element;
+                nav.selectOnUp = start==0 ? element : cards[start==Drinks ? DrinkColumns + Mathf.Min(col,DrinkColumns-1) : i-DrinkColumns].GetComponent<MenuSelectableElement>();
+                nav.selectOnDown = start==0 ? cards[i+DrinkColumns].GetComponent<MenuSelectableElement>() :
+                    start==DrinkColumns && festiveColumns>0 ? cards[Drinks + Mathf.Min(col,festiveColumns-1)].GetComponent<MenuSelectableElement>() : back;
                 element.navigation = nav;
             }
             var last = back.navigation;
-            last.selectOnUp = cards[Kinds - Columns + 1].GetComponent<MenuSelectableElement>();
+            last.selectOnUp = cards[festiveColumns>0 ? Drinks + (festiveColumns-1)/2 : DrinkColumns+1].GetComponent<MenuSelectableElement>();
             last.selectOnDown = last.selectOnLeft = last.selectOnRight = back;
             back.navigation = last;
         }

@@ -60,6 +60,9 @@ pub struct Map {
     pub seal_buttons: Vec<[f32; 3]>,
     pub microphone: [f32; 3],
     pub telescope: [f32; 3],
+    /// Cooking points in map space, exported from the visible fires.
+    #[serde(default)]
+    pub fires: Vec<[f32; 3]>,
     pub post_clues: Vec<[f32; 3]>,
     pub festival_stations: Vec<[f32; 3]>,
     pub rail_stations: Vec<[f32; 3]>,
@@ -220,6 +223,7 @@ impl Map {
             .chain(m.rail_stations.iter())
             .chain(m.tables.iter())
             .chain(m.drinks.iter())
+            .chain(m.fires.iter())
             .chain(m.gifts.iter())
             .chain(m.express_path.iter())
             .flatten()
@@ -321,7 +325,7 @@ pub enum Action {
     /// A cup of this kind from the market stall, for a token.
     DrinkBuy { kind: usize },
     FestiveBuy { kind: usize },
-    FestiveUse { kind: usize },
+    FestiveUse { kind: usize, #[serde(default)] mode: Option<FestiveMode> },
     /// A snowball out of the snow at one's feet.
     SnowMake,
     PropGrab {
@@ -974,7 +978,7 @@ impl Room {
     pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
-        if p.role.flying && !matches!(action,Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
+        if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
         match action {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
@@ -989,8 +993,8 @@ impl Room {
             Action::DrinkSip { drink } => self.drink_sip(actor, drink)?,
             Action::DrinkSplash { drink } => self.drink_splash(actor, drink)?,
             Action::DrinkBuy { kind } => self.drink_buy(actor, kind)?,
-            Action::FestiveBuy { kind } => self.festive_buy(actor, kind)?,
-            Action::FestiveUse { kind } => self.festive_use(actor, kind)?,
+            Action::FestiveBuy { kind } => return self.festive_buy(actor, kind),
+            Action::FestiveUse { kind, mode } => return self.festive_action(actor, kind, mode),
             Action::SnowMake => self.snow_make(actor)?,
             Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
             Action::PropRelease => self.prop_release(actor)?,
@@ -1219,7 +1223,6 @@ impl Room {
         }
         self.tick += 1;
         self.screen_step();
-        self.festive.events.retain(|e| e.until > self.tick);
         self.activities.step(&self.map, self.tick);
         self.train_timetable();
         self.kinematic_targets(false);
@@ -1700,6 +1703,7 @@ impl Room {
                 eprintln!("PLAYERTRACE T {:.1} {tick} {actor} {:.4} {:.4} {:.4} {:.3} {:.3} {:.3} {}", wall_ms(), pos.x, pos.y, pos.z, v.x, v.y, v.z, p.applied_seq);
             }
         }
+        self.festive_step(); // Check the final corrected positions, including seated bodies.
     }
     pub fn snapshot(&self) -> Value {
         json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":self.players.iter().map(|(actor,p)|json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat})).collect::<Vec<_>>(),"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":self.props_snapshot(),"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","snow","throw","colors","screen"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]})
