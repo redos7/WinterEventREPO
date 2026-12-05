@@ -427,7 +427,7 @@ namespace StarlightCabaret
         void Fail(string error){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error));}
         IEnumerator Leave(string error)
         {
-            if(returning)yield break;returning=true;foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;choosing=false;rooms.Clear();
+            if(returning)yield break;NativePresence.Clear();returning=true;foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;choosing=false;rooms.Clear();
             if (checkingButton) checkingButton.SetChecking(false);
             checkingButton = null;
             if(voice){voice.Close();voice=null;}
@@ -460,6 +460,7 @@ namespace StarlightCabaret
 
         public void OnJoinedRoom()
         {
+            NativePresence.Clear();
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
             if(!(p["native_tick_hz"] is int hz)||hz!=(int)PhysicsTickHz||!(p["native_motor"] is int version)||version!=MotorProfile)
@@ -482,6 +483,7 @@ namespace StarlightCabaret
         public void OnEvent(EventData data)
         {
             if(data.Sender!=0)return;
+            if(data.Code==191){if(active&&data.CustomData is string presence)NativePresence.Observe(presence,client.LocalPlayer.ActorNumber);return;}
             if((data.Code==183||data.Code==185)&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
             if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
             if(data.Code==188){if(active&&data.CustomData is byte[] props)NativeProps.Observe(props,epoch);return;}
