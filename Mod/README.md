@@ -2,6 +2,10 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## What's new in 2.22.3
+
+The host's **Screen** and **Films** tabs have a pinned player: drag or click the timeline, jump ±10 seconds / ±1 minute, or choose **К времени…** and enter `mm:ss` or `h:mm:ss`. A seek keeps the current pause/play state. Playback controls stay visible while browsing queue/library pages. The exact-time and timeline controls require the 2.22.3 server world. Plex films remain host-controlled and show posters.
+
 ## What's new in 2.22.1
 
 Physics sync now uses the stock grabber's pull point from the current frame. After a quick turn, the throw uses the aim from the moment you released the button. Held and recently released objects can recover their server position, rotation and velocities together after a collision or a lost motion packet. For other players' objects, the client limits how far a stale update can move the model and brings a confirmed stop to rest sooner.
