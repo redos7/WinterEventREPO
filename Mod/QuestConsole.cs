@@ -14,7 +14,7 @@ namespace StarlightCabaret
     // role; the server checks the role again on every command.
     internal sealed class QuestConsole : MonoBehaviour
     {
-        enum View{Rooms,Teams,Players,Scores,Camera,Lights,Screen}
+        enum View{Rooms,Teams,Players,Scores,Camera,Lights,Screen,Films}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         MenuPagePopUp popup;MenuButton template,more,second,third;RectTransform list,chrome;TextMeshProUGUI notice;float opened,type;CanvasGroup beneath;float beneathAlpha;Vector3 buttonsHome;
@@ -62,7 +62,7 @@ namespace StarlightCabaret
         }
         void BuildTabs()
         {
-            var choices=host?new[]{(View.Rooms,"Комнаты"),(View.Teams,"Команды"),(View.Players,"Игроки"),(View.Scores,"Очки"),(View.Lights,"Свет"),(View.Screen,"Экран")}:new[]{(View.Camera,"Камеры"),(View.Screen,"Фильмы")};
+            var choices=host?new[]{(View.Rooms,"Комнаты"),(View.Teams,"Команды"),(View.Players,"Игроки"),(View.Scores,"Очки"),(View.Lights,"Свет"),(View.Screen,"Экран"),(View.Films,"Фильмы")}:new[]{(View.Camera,"Камеры")};
             float width=ListWidth/choices.Length;
             for(int i=0;i<choices.Length;i++)
             {
@@ -141,7 +141,7 @@ namespace StarlightCabaret
             var players=((JArray)world["players"]).Cast<JObject>().ToArray();var teams=((JArray)quest["teams"]).Cast<JObject>().ToArray();
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];
             string now=view+"|"+page+"|"+team+"|"+size+"|"+hide+"|"+confirming+"|"+quest.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()+"|"+string.Join(",",players.Select(p=>(int)p["actor"]+":"+(string)p["role"]?["kind"]+":"+p["role"]?["follow"]+":"+p["wing"]))
-                +"|"+world["stage_roles"]?["broadcast"]+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Lights?"|"+HallLightScenes.Signature:"")+(view==View.Screen?"|"+ScreenConsole.Signature(world):"");
+                +"|"+world["stage_roles"]?["broadcast"]+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Lights?"|"+HallLightScenes.Signature:"")+((view==View.Screen||view==View.Films)?"|"+ScreenConsole.Signature(world):"");
             if(!force&&now==signature)return;signature=now;
             foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}
             rows.Clear();popup.bodyTextMesh.text="";live=null;liveText=null;int liveRow=-1;
@@ -213,7 +213,8 @@ namespace StarlightCabaret
                     header=HallLightScenes.Page(lines,()=>Refresh(true));
                     break;
                 case View.Screen:
-                    header=ScreenConsole.Fill(lines,out liveRow,out liveText);
+                case View.Films:
+                    header=ScreenConsole.Fill(lines,out liveRow,out liveText,view==View.Films);
                     break;
                 default:
                 {
@@ -258,12 +259,12 @@ namespace StarlightCabaret
                 Bottom(more,null,null);
                 // Rooms: which team the start buttons send, and midnight. Teams: reset. Players: next page.
                 if(view==View.Rooms)Bottom(second,teams.Length==0?null:"Играет: "+TeamLabel(teams,team),()=>{team=NextTeam(teams,team);Refresh(true);});
-                else if(view==View.Screen)Bottom(second,pages>1?"Далее":"Следующее",pages>1?(UnityAction)(()=>{page++;Refresh(true);}):ScreenConsole.Next);
+                else if(view==View.Screen||view==View.Films)Bottom(second,pages>1?"Далее":"Следующее",pages>1?(UnityAction)(()=>{page++;Refresh(true);}):ScreenConsole.Next);
                 else if(view==View.Scores)Bottom(second,confirming=="scores"?"Точно?":"Обнулить",()=>Confirmed("scores",()=>Do(new JObject{{"do","scores_reset"}})));
                 else Bottom(second,pages>1?"Далее":view==View.Teams?(confirming=="reset"?"Точно?":"Сброс"):null,pages>1?(UnityAction)(()=>{page++;Refresh(true);}):()=>Confirmed("reset",()=>Do(new JObject{{"do","reset"}})));
                 // Players: everybody who has wandered off (not playing a room, not in the hall) comes back to the hall.
                 if(view==View.Players)Bottom(third,confirming=="gather"?"Точно?":"Собрать всех в зал",()=>Confirmed("gather",()=>Do(new JObject{{"do","gather"}})));
-                else if(view==View.Screen)Bottom(third,ScreenConsole.OnScreen?(confirming=="screenoff"?"Точно?":"Снять с экрана"):null,()=>Confirmed("screenoff",ScreenConsole.Stop));
+                else if(view==View.Screen||view==View.Films)Bottom(third,ScreenConsole.OnScreen?(confirming=="screenoff"?"Точно?":"Снять с экрана"):null,()=>Confirmed("screenoff",ScreenConsole.Stop));
                 else Bottom(third,view==View.Rooms?(confirming=="finale"?"Точно?":"Полночь"):null,()=>Confirmed("finale",()=>Do(new JObject{{"do","finale"}})));
             }
             LayBottom();

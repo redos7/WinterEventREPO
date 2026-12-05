@@ -1,7 +1,7 @@
 // The stage screen (2.19): streamed video on the hall's screen for everybody. The world keeps what is on the screen
 // and one playhead for the whole room (a position at a tick), so every client and everybody who comes in later
 // computes the same moment of the video. One thing at a time has the screen: the host's video (YouTube, from the
-// host's queue), the operator's Plex film (another source on the same layer), or the operator's camera; whoever
+// host's queue), the host's Plex film (another source on the same layer), or the operator's camera; whoever
 // put it on takes it off, and the others are refused with a reason.
 //
 // The pictures and the sound are made outside the world by the screen fetcher (tools/screen/screen_fetcher.py): it
@@ -11,7 +11,7 @@
 // segments exist. Both files are handled on a thread of their own (ScreenLink): the tick never waits on a disk, a
 // download or an encoder, and a fetcher that is missing, slow or dead only leaves the screen waiting for it.
 //
-// The world accepts an eleven-character YouTube id or an operator-selected id from the trusted Plex catalog;
+// The world accepts an eleven-character YouTube id or an host-selected id from the trusted Plex catalog;
 // no player-provided URL or filesystem path is handed to a process.
 // It waits for everybody (`waiting`) when the playhead would pass what has been made, and starts again once enough
 // is ready ahead: all the clients stop and start together instead of each running dry on its own.
@@ -97,13 +97,13 @@ const SCREEN_ERRORS: [&str; 16] = ["live", "upcoming", "age_restricted", "privat
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum ScreenState { Preparing, Ready, Error }
-/// Where a video comes from; who may run it follows from it (YouTube: the host; a film: the operator).
+/// Where a video comes from; who may run it follows from it (YouTube: the host; a film: the host).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum ScreenSource { Youtube, Plex }
 impl ScreenSource {
-    fn role(self) -> StageRole { match self { ScreenSource::Youtube => StageRole::Host, ScreenSource::Plex => StageRole::Operator } }
-    fn refusal(self) -> &'static str { match self { ScreenSource::Youtube => "host_required", ScreenSource::Plex => "operator_required" } }
+    fn role(self) -> StageRole { StageRole::Host }
+    fn refusal(self) -> &'static str { "host_required" }
 }
 #[derive(Clone, Debug)]
 struct ScreenItem {

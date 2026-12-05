@@ -401,25 +401,25 @@ fn screen_commands_parse_only_their_own_fields() {
 }
 
 #[test]
-fn plex_is_owned_by_operator_and_cannot_take_hosts_screen() {
+fn plex_is_owned_by_host_and_operator_cannot_control_it() {
     let mut r = queued();
     r.set_role(2, StageRole::Operator).unwrap();
     let id = "plex0000000042";
     let mut st = status(&[(id, resolved(id, 7200., &[[0, 30]]))]);
     st.films.insert(id.into(), "Фильм".into());
     r.screen_status(&st, now());
-    assert_eq!(cmd(&mut r, 1, json!({"do":"film","id":id})).unwrap_err(), "operator_required");
-    assert!(cmd(&mut r, 2, json!({"do":"film","id":"plex9999999999"})).is_err());
-    cmd(&mut r, 2, json!({"do":"film","id":id})).unwrap();
+    assert_eq!(cmd(&mut r, 2, json!({"do":"film","id":id})).unwrap_err(), "host_required");
+    assert!(cmd(&mut r, 1, json!({"do":"film","id":"plex9999999999"})).is_err());
+    cmd(&mut r, 1, json!({"do":"film","id":id})).unwrap();
     assert!(cmd(&mut r, 1, json!({"do":"add","link":format!("https://youtu.be/{id}")})).is_err());
     let film = item(&r, 2);
     by(&mut r, "show", 0).unwrap();
     assert!(cmd(&mut r, 2, json!({"do":"show","item":film})).is_err());
     cmd(&mut r, 1, json!({"do":"stop"})).unwrap();
     r.screen_status(&st, now());
-    cmd(&mut r, 2, json!({"do":"show","item":film})).unwrap();
+    cmd(&mut r, 1, json!({"do":"show","item":film})).unwrap();
     assert_eq!(play(&r)["source"], "plex");
-    assert!(cmd(&mut r, 1, json!({"do":"pause"})).is_err());
-    cmd(&mut r, 2, json!({"do":"pause"})).unwrap();
+    assert!(cmd(&mut r, 2, json!({"do":"pause"})).is_err());
+    cmd(&mut r, 1, json!({"do":"pause"})).unwrap();
     assert_eq!(play(&r)["playing"], false);
 }
