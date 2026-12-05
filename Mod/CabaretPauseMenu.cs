@@ -321,7 +321,7 @@ namespace StarlightCabaret
                 label.rectTransform.anchorMin=label.rectTransform.anchorMax=new Vector2(.5f,1);label.rectTransform.anchoredPosition=new Vector2(x,14);label.rectTransform.sizeDelta=new Vector2(width,20);
                 if(text=="Для всех")hostHeading=label;
             }
-            var title = popup.GetComponent<MenuPage>().menuHeader; title.rectTransform.anchoredPosition += Vector2.up * 66f; title.enableAutoSizing = false; title.fontSize *= .62f; title.textWrappingMode = TextWrappingModes.NoWrap;
+            var title = popup.GetComponent<MenuPage>().menuHeader; title.rectTransform.anchoredPosition += Vector2.up * 74f; title.enableAutoSizing = false; title.fontSize *= .62f; title.textWrappingMode = TextWrappingModes.NoWrap;
             popup.okButton.transform.localPosition += Vector3.down * 96f; next.transform.localPosition += Vector3.down * 96f; previous.transform.localPosition += Vector3.down * 96f;
         }
 
@@ -396,7 +396,8 @@ namespace StarlightCabaret
                         // Align the real native volume bar after its name slot; names and roles have their own stable columns.
                         var corners=new Vector3[4];slider.elementNameText.rectTransform.GetWorldCorners(corners);
                         float nameRight=volume.transform.InverseTransformPoint(corners[2]).x;
-                        vr.anchoredPosition=new Vector2(-nameRight*.8f,0);slider.elementNameText.enabled=false;
+                        float nameCenterY=volume.transform.InverseTransformPoint((corners[0]+corners[2])*.5f).y;
+                        vr.anchoredPosition=new Vector2(-nameRight*.8f,-nameCenterY*.8f);slider.elementNameText.enabled=false;
                         if(player.IsLocal)volume.SetActive(false);
                         var face=new GameObject("Avatar",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();face.transform.SetParent(row.transform,false);face.texture=Portraits();face.raycastTarget=false;
                         face.rectTransform.anchorMin=face.rectTransform.anchorMax=new Vector2(.5f,.5f);face.rectTransform.sizeDelta=new Vector2(22,22);face.rectTransform.anchoredPosition=new Vector2(-288,0);
