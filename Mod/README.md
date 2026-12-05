@@ -2,9 +2,17 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## What's new in 2.20
+
+- A festive shop display, party poppers (1 coin), 12-second sparklers (2 coins) and snow confetti (1 coin), with server-validated purchases and Unity AI sounds.
+- Nine role-restricted staff costumes, role tabs, player portraits and compact roster roles; joining and leaving notices.
+- Ordinary voice level restored; DJ desk pointer/slider and headphone monitoring fixes; screen/Plex synchronization improvements.
+- Host console navigation, repeated creaking-floor retries and synchronized walker resets; wardrobe puzzles only request guest-accessible costumes.
+- PhysX authority at 50 Hz, negotiated motor profile and validated trajectory parity. Cabaret menu confirmations use generated UI feedback; the optional new music master does not auto-play over the DJ.
+
 ## Install and enter the level
 
-Import **StarlightCabaret-2.19.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.20.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -593,7 +601,7 @@ The Event Server's status box is shown only while getting in.
 The Event Server of 2.17 is needed. On an older one the snowmen stand as models, as before, there
 is nothing to pack and no coins turn up.
 
-### 2.19.0 the game's own physics, the DJ desk, the stage screen, the hall's lights
+### 2.20.0 the game's own physics, the DJ desk, the stage screen, the hall's lights
 
 **The world moves the way the game does.** The Event Server now runs the same physics engine as the
 game itself (PhysX 4.1.2), fifty steps a second, and sends every step to every player. A player is the
