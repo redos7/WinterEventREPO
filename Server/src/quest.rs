@@ -1083,7 +1083,8 @@ impl Room {
         let state = match &def.puzzle {
             PuzzleDef::Wardrobe { photo } => {
                 // As many distinct costumes as there are members, and one of the six stock faces.
-                let mut pool: Vec<u8> = (1..=MAX_COSTUME_PRESET).collect();
+                // A puzzle must remain solvable by guests, including after staff roles change.
+                let mut pool: Vec<u8> = (1..=MAX_COSTUME_PRESET).filter(|preset| costume_allowed(*preset, StageRole::Guest)).collect();
                 let mut costumes = Vec::new();
                 for _ in 0..members.len().min(pool.len()) {
                     let pick = self.quest.random(pool.len());
@@ -2338,7 +2339,7 @@ impl Room {
                         PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, rounds, first, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last,"rounds":rounds,"first":first}),
                         PuzzleState::Voyage { code, entered, departed, passed, in_time } => json!({"code":code,"entered":entered,"departed":departed,"passed":passed,"in_time":in_time}),
                     };
-                    // `started` lets clients count down between snapshots: `limit - (tick - started) / 30` with the
+                    // `started` lets clients count down between snapshots: `limit - (tick - started) / TICK_HZ` with the
                     // room's authored limit is what is left. A level's other limit and the time mistakes cost (hard)
                     // move it, so that a client that knows nothing of levels counts down right as well (on easy it
                     // shows the authored limit until less than that is left). Never before tick 0, so a room
