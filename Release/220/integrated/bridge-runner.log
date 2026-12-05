@@ -1,0 +1,18 @@
+INFO room advertises native_camera_pose=True
+PASS nobody is disconnected by a malformed payload (sender down=False, bystanders down=False/False)
+PASS sender alone is told invalid_request (got invalid_request)
+PASS bystander keeps receiving world state afterwards
+PASS jump followed by another input in the same tick still jumps (rise 1,47 m)
+PASS flag repeated in three packets is exactly one jump (rise 1,47 m, back on floor True)
+PASS admin role assignment reaches the room
+PASS broadcast ownership is replicated
+INFO while the operator pans: negotiated viewer full snapshots 1,00/s (16583 bytes each), camera events 51,0/s; legacy viewer full snapshots 5,25/s, camera events 0,0/s
+PASS negotiated viewer is not sent the whole world for camera motion (1,00 full snapshots/s)
+PASS negotiated viewer follows pitch/FOV by small event (51,0/s, last pitch 0,19 vs sent 0,19, fov 60)
+PASS client that did not negotiate receives no event187
+PASS legacy viewer keeps its previous ~5/s pose updates (5,25/s, last pitch 0,19 vs sent 0,19)
+PASS camera events stop when nobody broadcasts
+PASS all three peers are still connected at the end
+RESULT 13/13
+
+world alive: True luxon alive: True

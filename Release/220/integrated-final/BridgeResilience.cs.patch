@@ -1,0 +1,11 @@
+--- BridgeResilience.cs
++++ BridgeResilience.cs
+@@ -30,7 +30,7 @@
+   // b negotiates the camera event (a second hello only updates capabilities); legacy does not.
+   bool advertised=b.C.CurrentRoom.CustomProperties["native_camera_pose"] is bool yes&&yes;
+   Console.WriteLine("INFO room advertises native_camera_pose="+advertised);
+-  b.Send(new{op="hello",protocol=1,map_sha256=(string)b.C.CurrentRoom.CustomProperties["native_map_sha256"],motion_ack=false,camera_pose=true,motor=2});
++  b.Send(new{op="hello",protocol=1,map_sha256=(string)b.C.CurrentRoom.CustomProperties["native_map_sha256"],motion_ack=false,camera_pose=true,motor=3});
+   Pump(3.5); // spawn drop settles
+   // 1. undecodable payloads from one player (BRIDGE_SKIP_MALFORMED=1 lets the
+   // later checks be measured against a build that fails this one)

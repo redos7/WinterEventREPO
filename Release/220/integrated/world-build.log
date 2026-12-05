@@ -1,0 +1,13 @@
+warning: method `complete` is never used
+   --> src/screen_video.rs:126:8
+    |
+124 | impl ScreenItem {
+    | --------------- method in this implementation
+125 |     fn segments(&self) -> u32 { if self.seg > 0. && self.duration > 0. { (self.duration / self.seg).ceil() as u32 } else { 0 } }
+126 |     fn complete(&self) -> bool { let n = self.segments(); n > 0 && self.have.iter().any(|r| r[0] == 0 && r[1] >= n) }
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `red-native-world` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.12s

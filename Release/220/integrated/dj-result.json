@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "detail": "System.Exception: DJDESK CHECK 2 verdicts failed: independent headphone sliders A 20%, B 75%; deck B local headphone level is 75% times 50% master and 64% hall gain\r\n  at DjDeskViewChecks.Frame () [0x02edc] in <3bdbb8a58946442aa3e6744e1f554ec9>:0 \r\n  at OutdoorViewChecks.Frame () [0x000cf] in <3bdbb8a58946442aa3e6744e1f554ec9>:0 \r\n  at NativeViewProbe.LateUpdate () [0x0000f] in <3bdbb8a58946442aa3e6744e1f554ec9>:0 ",
+  "graphics": "Direct3D11"
+}
