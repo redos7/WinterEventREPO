@@ -66,7 +66,7 @@ namespace StarlightCabaret
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(CabaretUiAudio));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
-            patches.PatchAll(typeof(ChristmasWardrobe));
+            patches.PatchAll(typeof(ChristmasWardrobe));patches.PatchAll(typeof(CabaretMenuPointer));patches.PatchAll(typeof(CabaretMenuSliderPointer));
             CabaretLevel.Register(RunManager.instance);
             SceneManager.activeSceneChanged+=SceneChanged;
             Logger.LogInfo(NativeCabaretClient.Enabled?"Starlight Cabaret ready. Use Join Event Server for the native server.":"Starlight Cabaret ready. Visit with "+visit.Value+" from the lobby as host.");
