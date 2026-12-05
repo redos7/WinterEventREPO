@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.1.0-beta.1"
+  },
+  "modelId": "elevenlabs-music-v2-5",
+  "orgId": "10170500054293",
+  "jobId": "01a244d9-f1a7-7783-87aa-525053c3c582",
+  "assetId": "01a244da-2423-725e-8d83-01e1de4dbe83",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "Original instrumental winter cabaret lounge theme. Warm felt piano, brushed drums, upright bass, delicate vibraphone. Intimate late-night small theater, elegant and welcoming, 90 BPM, restrained dynamics, no vocals, no dramatic stings. A complete short musical phrase with a clean ending.",
+  "modelName": "ElevenLabs Music v2.5",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Original instrumental winter cabaret lounge theme. Warm felt piano, brushed drums, upright bass, delicate vibraphone. Intimate late-night small theater, elegant and welcoming, 90 BPM, restrained dynamics, no vocals, no dramatic stings. A complete short musical phrase with a clean ending.",
+    "duration_seconds": 30,
+    "force_instrumental": true
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a244d9-f1a7-7783-87aa-525053c3c582",
+    "format": "mp3"
+  },
+  "pointsCost": 27,
+  "createdAt": "2026-12-05T06:17:59.9779480+00:00"
+}

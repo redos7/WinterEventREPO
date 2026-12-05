@@ -1,0 +1,40 @@
+--- a/ClientView.cs
++++ b/ClientView.cs
+@@ -9,6 +9,29 @@
+  void Awake(){var args=Environment.GetCommandLineArgs();int flag=Array.IndexOf(args,"--red-native-view-probe");if(flag<0){enabled=false;return;}Enabled=true;resultPath=args[flag+1];int pf=Array.IndexOf(args,"--red-native-probe-port");if(pf>=0)ProbePort=int.Parse(args[pf+1]);int rf=Array.IndexOf(args,"--red-native-probe-room");if(rf>=0)ProbeRoom=args[rf+1];MotionComparison.Enabled=args.Contains("--motion-comparison");MotionComparison.Stock=args.Contains("--stock-reference");MotionComparison.SprintTest=args.Contains("--sprint-reference");Native=Types.By("StarlightCabaret.NativeCabaretClient");FrameCost.Install(new Harmony("redos.nativeviewprobe.cost"));LoopCost.Install();if(Environment.GetEnvironmentVariable("RED_OLD_MOD")=="1"){foreach(var t in typeof(NativeViewProbe).Assembly.GetTypes())try{new Harmony("redos.nativeviewprobe").CreateClassProcessor(t).Patch();}catch(Exception e){Debug.Log("PROBE patch skipped for "+t.Name+": "+e.Message);}}else new Harmony("redos.nativeviewprobe").PatchAll(typeof(NativeViewProbe).Assembly);if(Environment.GetEnvironmentVariable("RED_FRAME_EXPERIMENT")=="1")gameObject.AddComponent<FrameExperiment>();gameObject.AddComponent<MotionLateTrace>();Application.runInBackground=true;Application.targetFrameRate=120;Logger.LogInfo("Native view test enabled; Unity is ONLY a client, backend is Rust.");}
+  object Get(string field)=>AccessTools.Field(Native,field).GetValue(instance);
+  static bool Flag(string property)=>(bool)AccessTools.PropertyGetter(Native,property).Invoke(null,null);
++ IEnumerator AudioChecks(){
++ yield return new WaitForSecondsRealtime(1);
++ var menu=MenuManager.instance;
++ menu.MenuEffectClick(MenuManager.MenuClickEffectType.Action,null,-1,-1,true,false);
++ var t=Types.By("StarlightCabaret.CabaretUiAudio");var a=menu.GetComponent(t);
++ if(!a){Result(false,"AUDIO missing UI component");yield break;}
++ var source=(AudioSource)AccessTools.Field(t,"source").GetValue(a);
++ yield return new WaitForSecondsRealtime(.08f);
++ bool played=source.isPlaying&&source.time>0;
++ bool routed=source.outputAudioMixerGroup==AudioManager.instance.SoundMasterGroup;
++ bool clip=source.clip&&source.clip.channels==1&&source.clip.length>.4f&&source.clip.length<.6f;
++ bool local=source.spatialBlend==0&&source.ignoreListenerPause&&!source.loop;
++ float v=source.volume;source.Stop();
++ menu.MenuEffectClick(MenuManager.MenuClickEffectType.Action,null,-1,0,true,false);
++ bool muted=!source.isPlaying;
++ menu.MenuEffectClick(MenuManager.MenuClickEffectType.Deny,null,-1,-1,true,false);
++ bool deny=!source.isPlaying;
++ yield return new WaitForSecondsRealtime(.12f);
++ menu.MenuEffectClick(MenuManager.MenuClickEffectType.Confirm,null,-1,-1,true,false);
++ bool confirm=source.isPlaying;
++ Debug.Log("AUDIO220 played="+played+" routed="+routed+" clip="+clip+" local="+local+" gain="+v+" zeroVolume="+muted+" denyUnchanged="+deny+" confirm="+confirm);
++ Result(played&&routed&&clip&&local&&v<=.3f&&muted&&deny&&confirm,"AUDIO220 eight runtime assertions; generated UI feedback only, music not autoplayed");
++ }
+  void Result(bool ok,string detail){if(done)return;done=true;File.WriteAllText(resultPath,new JObject{{"ok",ok},{"detail",detail},{"graphics",SystemInfo.graphicsDeviceType.ToString()}}.ToString());Debug.Log("NATIVE VIEW "+(ok?"PASS ":"FAIL ")+detail);Application.Quit();}
+  void LateUpdate(){if(LightAudit.Enabled)return;if(OutdoorViewChecks.Enabled){try{OutdoorViewChecks.Frame();}catch(Exception e){Result(false,e.InnerException!=null?e.InnerException.ToString():e.ToString());}return;}if(QuestViewChecks.Enabled){try{QuestViewChecks.Frame();}catch(Exception e){Result(false,e.ToString());}return;}if(PropViewChecks.Enabled){try{PropViewChecks.Frame();}catch(Exception e){Result(false,e.ToString());}return;}if(RoleViewChecks.Enabled){try{RoleViewChecks.Frame();}catch(Exception e){Result(false,e.ToString());}return;}if(JoinViewChecks.Enabled){try{JoinViewChecks.Frame();}catch(Exception e){Result(false,e.ToString());}return;}SocialViewChecks.Frame();
+  if(!Enabled||GameplayViewChecks.Began<=0)return;
+@@ -31,6 +54,7 @@
+    if(!Flag("Active")||!Flag("Viewing")||!generator||!generator.Generated||!pc||!pc.rb)return;
+    if(generatedAt==0){generatedAt=Time.realtimeSinceStartup;return;}if(Time.realtimeSinceStartup-generatedAt<1)return;
+    var client=(LoadBalancingClient)Get("client");if(PhotonNetwork.InRoom)throw new Exception("Viewing scene unexpectedly joined PUN");if(client.CurrentRoom.MasterClientId!=-1)throw new Exception("Human became master");if(!pc.rb.isKinematic&&!(MotionComparison.Active&&MotionComparison.Stock))throw new Exception("Local player physics still authoritative");
++   if(readyAt==0){readyAt=Time.realtimeSinceStartup;StartCoroutine(AudioChecks());}return;
+    if(readyAt==0){readyAt=Time.realtimeSinceStartup;initial=pc.rb.position;Debug.Log("STOCK MOTOR "+new JObject{{"walk",pc.MoveSpeed},{"sprint",pc.SprintSpeed},{"crouch",pc.CrouchSpeed},{"friction",pc.MoveFriction},{"sprintAcceleration",pc.SprintAcceleration},{"mass",pc.rb.mass},{"damping",pc.rb.linearDamping},{"fixedDt",Time.fixedDeltaTime},{"targetFPS",Application.targetFrameRate}});DriveUntil=readyAt+(RoleViewChecks.Enabled||PropViewChecks.Enabled||QuestViewChecks.Enabled||LightAudit.Enabled||OutdoorViewChecks.Enabled?0:JoinViewChecks.Enabled?2:SocialViewChecks.Enabled?1f:6);if(LightAudit.Enabled)LightAudit.Begin(instance);else if(OutdoorViewChecks.Enabled)OutdoorViewChecks.Begin(instance);else if(QuestViewChecks.Enabled)QuestViewChecks.Begin(instance);else if(PropViewChecks.Enabled)PropViewChecks.Begin(instance);else if(RoleViewChecks.Enabled)RoleViewChecks.Begin(instance);else if(JoinViewChecks.Enabled)JoinViewChecks.Begin(instance);else GameplayViewChecks.Begin(instance);MotionComparison.Begin(instance);Debug.Log("NATIVE VIEW body ready "+initial);return;}
+    if(LightAudit.Enabled){if(LightAudit.Done)Result(true,"Light audit frames captured");return;}if(OutdoorViewChecks.Enabled){if(OutdoorViewChecks.Done)Result(true,"Out of doors: "+OutdoorViewChecks.What+" checks passed in the real game");return;}if(QuestViewChecks.Enabled){if(QuestViewChecks.Done)Result(true,"Quest evening through the real game: host console, rooms, operator camera and train checks passed");return;}if(PropViewChecks.Enabled){if(PropViewChecks.Done)Result(true,"Server-simulated props through the stock grabber: rendered and cross-peer checks passed");return;}
+    if(RoleViewChecks.Enabled){if(RoleViewChecks.Done)Result(true,"Stage roles cross-peer and rendered checks passed");return;}
