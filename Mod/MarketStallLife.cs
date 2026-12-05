@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -16,10 +17,12 @@ namespace StarlightCabaret
         internal const string Title = "ЗИМНЯЯ ЛАВКА";
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Light lantern, inside; Transform flame; Vector3 flameScale; float seed;
+        TextMeshPro menu; int boardKinds = -1; float nextBoardCheck;
         internal static int Built { get; private set; }
 
         void Start()
         {
+            GetComponentInParent<FestiveShop>()?.MountDisplay(transform);
             try { Build(); Built++; Debug.Log("[Starlight Cabaret] Stall dressed: flame " + (flame != null) + ", lantern " + (lantern != null) + ", steam " + (GetComponentInChildren<ParticleSystem>() != null) + ", lettering " + GetComponentsInChildren<TextMeshPro>().Length); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Stall dressing unavailable: " + e.GetType().Name + " " + e.Message); }
         }
@@ -28,16 +31,38 @@ namespace StarlightCabaret
         void Build()
         {
             var source = new StaticGltf("Grounds.MarketStall.glb"); seed = UnityEngine.Random.value * 10;
-            var body = GetComponent<MeshRenderer>();
-            // The flame: the atlas's own warm swatch, made to glow.
-            var mesh = KitNodes.Mesh(source, "stall_flame"); var at = KitNodes.At(source, "stall_flame");
-            if (mesh && at.HasValue && body)
+            var glass = Part(source, "stall_glass", "Stall lantern glazing");
+            if (glass)
             {
-                owned.Add(mesh); var go = Child("Stall lantern flame", at.Value);
-                go.AddComponent<MeshFilter>().sharedMesh = mesh; var drawn = go.AddComponent<MeshRenderer>();
-                var hot = new Material(body.sharedMaterial) { name = "Stall lantern flame" }; owned.Add(hot);
-                if (hot.HasProperty("_EmissionColor")) { hot.SetColor("_EmissionColor", new Color(2.4f, 1.35f, .55f)); hot.EnableKeyword("_EMISSION"); hot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
-                drawn.sharedMaterial = hot; drawn.shadowCastingMode = ShadowCastingMode.Off; flame = go.transform; flameScale = flame.localScale;
+                var m = new Material(WardrobeModels.LitShader()) { name = "Clear lantern glass" }; owned.Add(m);
+                var tint = new Color(.74f, .84f, .85f, .10f);
+                if (m.HasProperty("_Color")) m.SetColor("_Color", tint);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", .68f);
+                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", .68f);
+                if (m.HasProperty("_Mode")) m.SetFloat("_Mode", 3);
+                if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1);
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.SetInt("_SrcBlend", (int)BlendMode.One); m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                m.SetInt("_ZWrite", 0); m.EnableKeyword("_ALPHAPREMULTIPLY_ON"); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.renderQueue = (int)RenderQueue.Transparent; glass.sharedMaterial = m;
+            }
+            var candle = Part(source, "stall_flame", "Stall lantern flame");
+            if (candle)
+            {
+                // The UV runs from wick to tip and stays with the flame as it flickers.
+                var ramp = new Texture2D(1, 8, TextureFormat.RGBA32, false) { name = "Candle flame gradient", wrapMode = TextureWrapMode.Clamp };
+                owned.Add(ramp);
+                ramp.SetPixels32(new[] { new Color32(115,64,50,255), new Color32(255,170,58,255), new Color32(255,239,172,255),
+                    new Color32(255,232,136,255), new Color32(255,203,84,255), new Color32(255,173,61,255),
+                    new Color32(248,140,43,255), new Color32(219,105,37,255) });
+                ramp.Apply(false, true);
+                var hot = new Material(WardrobeModels.LitShader()) { name = "Stall candle flame" }; owned.Add(hot);
+                if (hot.HasProperty("_Color")) hot.SetColor("_Color", Color.black);
+                if (hot.HasProperty("_BaseColor")) hot.SetColor("_BaseColor", Color.black);
+                hot.SetTexture("_EmissionMap", ramp); hot.SetColor("_EmissionColor", Color.white * 1.15f);
+                hot.EnableKeyword("_EMISSION"); hot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                candle.sharedMaterial = hot; flame = candle.transform; flameScale = flame.localScale;
             }
             // The lantern lights the counter and whoever stands at it; a weaker glow inside shows the dresser.
             var light = KitNodes.At(source, "lantern_light") ?? new Vector3(0, 1.75f, -1.9f);
@@ -46,7 +71,53 @@ namespace StarlightCabaret
             var steam = KitNodes.At(source, "samovar_steam"); if (steam.HasValue) Steam(steam.Value);
             var font = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
             Letter(source, "sign_face", Title, font, new Color(.96f, .84f, .52f), 6f);
-            Letter(source, "menu_face", "<size=125%>МЕНЮ</size>\n<size=55%> </size>\n" + string.Join("\n", CabaretDrinks.Russian) + "\n<size=55%> </size>\n<size=80%>чашка — 1 монета\nХлопушка · Огни · Конфетти</size>", font, new Color(.90f, .91f, .88f, .92f), 1f);
+            menu = Letter(source, "menu_face", "", font, new Color(.96f, .94f, .87f), .5f);
+            if (menu) menu.lineSpacing = -23f;
+            UpdateBoard();
+            // The venue can be hidden between Grounds.Awake and this Start. Create
+            // TMP's fallback submeshes before synchronizing the new renderers once.
+            var body = GetComponent<MeshRenderer>();
+            if (body && !body.enabled)
+            {
+                foreach (var text in GetComponentsInChildren<TextMeshPro>()) text.ForceMeshUpdate();
+                foreach (var draw in GetComponentsInChildren<Renderer>()) draw.enabled = false;
+                foreach (var lamp in GetComponentsInChildren<Light>()) lamp.enabled = false;
+            }
+        }
+
+        MeshRenderer Part(StaticGltf source, string node, string name)
+        {
+            var at = KitNodes.At(source, node);
+            if (!at.HasValue) return null;
+            var mesh = KitNodes.Mesh(source, node);
+            if (!mesh) return null;
+            owned.Add(mesh);
+            var go = Child(name, at.Value); go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var draw = go.AddComponent<MeshRenderer>(); draw.shadowCastingMode = ShadowCastingMode.Off; draw.receiveShadows = false;
+            return draw;
+        }
+
+        // A printed menu is also present before the server state arrives. Older rooms
+        // advertise only the original three items, just like their purchase window.
+        void UpdateBoard()
+        {
+            nextBoardCheck = Time.unscaledTime + 1f;
+            if (!menu) return;
+            int count = NativeCabaretClient.Festive?["prices"] == null ? FestiveShop.Names.Length : FestiveShop.StockKinds;
+            if (count == boardKinds) return;
+            boardKinds = count;
+            var text = new StringBuilder("<color=#FFE0A0>НАПИТКИ · 1 МОНЕТА</color>");
+            var line = "";
+            foreach (string name in CabaretDrinks.Russian)
+            {
+                if (line.Length > 0 && line.Length + name.Length + 3 <= 21) line += " · " + name;
+                else { if (line.Length > 0) text.Append('\n').Append(line); line = name; }
+            }
+            text.Append('\n').Append(line);
+            if (count > 0) text.Append("\n<color=#FFE0A0>С СОБОЙ · ЦЕНЫ В МОНЕТАХ</color>");
+            for (int k = 0; k < count; k++)
+                text.Append('\n').Append(FestiveShop.Names[k]).Append(" — ").Append(FestiveShop.Prices[k]);
+            menu.text = text.ToString();
         }
 
         GameObject Child(string name, Vector3 at) { var go = new GameObject(name); go.transform.SetParent(transform, false); go.transform.localPosition = at; return go; }
@@ -79,18 +150,20 @@ namespace StarlightCabaret
             puffs.Play();
         }
 
-        void Letter(StaticGltf source, string node, string says, TMP_FontAsset font, Color colour, float spacing)
+        TextMeshPro Letter(StaticGltf source, string node, string says, TMP_FontAsset font, Color colour, float spacing)
         {
-            var at = KitNodes.At(source, node); var normal = KitNodes.Normal(source, node); if (!at.HasValue || !normal.HasValue) return;
+            var at = KitNodes.At(source, node); var normal = KitNodes.Normal(source, node); if (!at.HasValue || !normal.HasValue) return null;
             var go = Child("Stall lettering " + node, at.Value + normal.Value * .006f); go.transform.localRotation = Quaternion.LookRotation(-normal.Value, Vector3.up);
             var text = go.AddComponent<TextMeshPro>(); if (font) text.font = font;
             text.rectTransform.sizeDelta = KitNodes.Size(source, node, new Vector2(.6f, .3f)); text.alignment = TextAlignmentOptions.Center;
             text.enableAutoSizing = true; text.fontSizeMin = .2f; text.fontSizeMax = 40f; text.color = colour; text.richText = true;
             text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Overflow; text.characterSpacing = spacing; text.margin = Vector4.zero; text.text = says;
+            return text;
         }
 
         void Update()
         {
+            if (Time.unscaledTime >= nextBoardCheck) UpdateBoard();
             float t = Time.time, n = Mathf.PerlinNoise(t * 3.1f, seed), quick = Mathf.Sin(t * 13.7f + seed) * .5f + .5f;
             if (lantern) lantern.intensity = 1.5f * (.78f + .22f * n + .06f * quick);
             if (inside) inside.intensity = .9f * (.9f + .1f * n);

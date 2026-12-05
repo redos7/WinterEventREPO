@@ -177,27 +177,99 @@ namespace StarlightCabaret
                 }finally{DestroyImmediate(body);}
             }} finally {RenderSettings.sun=previousSun;key.enabled=fill.enabled=false;RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(rt);Destroy(stage);}
         }
+        // Coordinates in metres on the stall mesh and the two velvet decks. Heights are measured
+        // at the actual contact patches (shop220/verify_stall_display.py), including the popper rim.
+        static readonly Vector3 RackOnCounter = new Vector3(.70f, .7481f, -.82f);
+        const float RackWidth = 1.10f, DisplayScale = .78f;
+        static readonly Vector3[,] DisplayFeet = {
+            { new Vector3(.315f,.28159f,-.20f), new Vector3(.105f,.28021f,-.20f), new Vector3(-.105f,.28002f,-.20f), new Vector3(-.315f,.28061f,-.20f) },
+            { new Vector3(.315f,.51127f,-.015f), new Vector3(.105f,.51148f,-.015f), new Vector3(-.105f,.51154f,-.015f), new Vector3(-.315f,.51149f,-.015f) }
+        };
+        Transform stallBody;
+        GameObject display;
+
+        internal void MountDisplay(Transform body)
+        {
+            stallBody=body;
+            BuildDisplay();
+        }
         void BuildDisplay()
         {
-            if(hall==null||!hall.Stall.HasValue)return;
+            if(display || !stallBody || art==null || hall==null || !hall.Stall.HasValue)return;
             try {
-                var src=new StaticGltf("StageProps.ShopDisplay.glb");var mesh=Own(new Mesh());src.FillMesh(mesh,0,false);var doc=src.Document;var mats=new List<Material>();
+                var src=new StaticGltf("StageProps.ShopDisplay.glb");
+                var mesh=Own(new Mesh{name="Festive display"});src.FillMesh(mesh,0,false);
+                var doc=src.Document;var mats=new List<Material>();
                 foreach(var primitive in doc["meshes"][0]["primitives"]){
-                    var pbr=doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];var mat=Own(new Material(WardrobeModels.LitShader()));mat.color=Color.white;
-                    if(pbr?["baseColorTexture"]!=null){var img=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];var tex=Own(new Texture2D(2,2));ImageConversion.LoadImage(tex,src.ImageBytes(img));mat.mainTexture=tex;}
-                    if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.3f);mats.Add(mat);
+                    var pbr=doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
+                    var mat=Own(new Material(WardrobeModels.LitShader()){name="Festive display",color=Color.white});
+                    if(pbr?["baseColorTexture"]!=null){
+                        var img=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
+                        var tex=Own(new Texture2D(2,2,TextureFormat.RGB24,true){name="Festive display colour",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp});
+                        if(!ImageConversion.LoadImage(tex,src.ImageBytes(img),true))throw new InvalidDataException("Invalid festive display atlas");
+                        mat.mainTexture=tex;
+                        if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
+                    }
+                    StallFinishes.Apply(src,primitive,mat,owned);mats.Add(mat);
                 }
-                var rack=new GameObject("AI festive display rack");rack.transform.SetParent(transform,false);rack.transform.localPosition=new Vector3(20.25f,.78f,-26.35f);rack.transform.localRotation=Quaternion.Euler(0,90,0);rack.transform.localScale=Vector3.one*(1.1f/mesh.bounds.size.x);
-                var body=new GameObject("Walnut brass velvet rack");body.transform.SetParent(rack.transform,false);body.transform.localPosition=new Vector3(-mesh.bounds.center.x,-mesh.bounds.min.y,-mesh.bounds.center.z);body.AddComponent<MeshFilter>().sharedMesh=mesh;body.AddComponent<MeshRenderer>().sharedMaterials=mats.ToArray();
-                for(int row=0;row<2;row++)for(int kind=0;kind<Names.Length;kind++){
-                    var goods=art.Model(kind,transform);goods.transform.localRotation=Quaternion.Euler(0,90,-9);
-                    goods.transform.localScale=Vector3.one*.78f;
-                    float foot=goods.GetComponent<Renderer>().bounds.min.y-goods.transform.position.y;
-                    goods.transform.localPosition=new Vector3(20.0f+row*.19f,1.0f+row*.20f-foot,-26.35f+(kind-1.5f)*.21f);
+                display=new GameObject("AI festive display rack");
+                var rack=display.transform;rack.SetParent(stallBody,false);rack.localPosition=RackOnCounter;
+                var body=new GameObject("Walnut brass velvet rack");body.transform.SetParent(rack,false);
+                var bounds=mesh.bounds;float scale=RackWidth/bounds.size.x;
+                body.transform.localScale=Vector3.one*scale;
+                body.transform.localPosition=new Vector3(-bounds.center.x,-bounds.min.y,-bounds.center.z)*scale;
+                body.AddComponent<MeshFilter>().sharedMesh=mesh;mesh.UploadMeshData(true);
+                body.AddComponent<MeshRenderer>().sharedMaterials=mats.ToArray();
+                for(int row=0;row<DisplayFeet.GetLength(0);row++)for(int kind=0;kind<Names.Length;kind++){
+                    var goods=art.Model(kind,rack);
+                    // The popper stands on its wide foil rim, keeping its pull cord off the velvet.
+                    var item=goods.GetComponent<MeshFilter>().sharedMesh.bounds;
+                    float bottom=kind==0?-item.max.y:item.min.y;
+                    if(kind==0)goods.transform.localRotation=Quaternion.Euler(0,0,180);
+                    goods.transform.localScale=Vector3.one*DisplayScale;
+                    goods.transform.localPosition=DisplayFeet[row,kind]-Vector3.up*(bottom*DisplayScale);
                 }
-                var lamp=rack.AddComponent<Light>();lamp.type=LightType.Point;lamp.range=2.8f;lamp.intensity=.6f;lamp.color=new Color(1,.72f,.38f);lamp.shadows=LightShadows.None;
-            }catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Festive display: "+e.Message);}
+                BuildSockets(rack);
+                if(!hall.Visible)foreach(var r in display.GetComponentsInChildren<Renderer>())r.enabled=false;
+            }catch(Exception e){
+                if(display){display.SetActive(false);Destroy(display);display=null;}
+                Debug.LogWarning("[Starlight Cabaret] Festive display: "+e.Message);
+            }
         }
-        void OnDestroy(){art?.Dispose();foreach(var o in owned)if(o)Destroy(o);if(icons!=null){foreach(var icon in icons)if(icon)Destroy(icon);icons=null;}}
+
+        // Four small brass holders keep the thin handles upright. Their open bores allow
+        // the ends of the wire and wooden skewer to rest directly on the velvet.
+        void BuildSockets(Transform rack)
+        {
+            const int sides=16;
+            var verts=new List<Vector3>();var faces=new List<int>();
+            for(int row=0;row<2;row++)foreach(int kind in new[]{1,3}){
+                var at=DisplayFeet[row,kind];
+                float bore=kind==1?.0031f:.0061f;
+                var profile=new[]{new Vector2(bore,0),new Vector2(.021f,0),new Vector2(.021f,.003f),
+                    new Vector2(bore+.004f,.010f),new Vector2(bore+.004f,.022f),new Vector2(bore,.022f)};
+                for(int j=0;j<profile.Length;j++){
+                    var p=profile[j];var q=profile[(j+1)%profile.Length];
+                    int first=verts.Count;
+                    for(int i=0;i<sides;i++){
+                        float angle=2*Mathf.PI*i/sides;
+                        var ray=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                        verts.Add(at+ray*p.x+Vector3.up*p.y);verts.Add(at+ray*q.x+Vector3.up*q.y);
+                        int a=first+2*i,b=first+2*((i+1)%sides);
+                        faces.Add(a);faces.Add(a+1);faces.Add(b);faces.Add(b);faces.Add(a+1);faces.Add(b+1);
+                    }
+                }
+            }
+            var mesh=Own(new Mesh{name="Display brass sockets"});
+            mesh.SetVertices(verts);mesh.SetTriangles(faces,0);mesh.RecalculateNormals();mesh.UploadMeshData(true);
+            var brass=Own(new Material(WardrobeModels.LitShader()){name="Brushed brass sockets",color=new Color32(166,119,63,255)});
+            if(brass.HasProperty("_BaseColor"))brass.SetColor("_BaseColor",brass.color);
+            if(brass.HasProperty("_Metallic"))brass.SetFloat("_Metallic",.67f);
+            if(brass.HasProperty("_Glossiness"))brass.SetFloat("_Glossiness",.44f);
+            if(brass.HasProperty("_Smoothness"))brass.SetFloat("_Smoothness",.44f);
+            var go=new GameObject("Brass stick holders");go.transform.SetParent(rack,false);
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;go.AddComponent<MeshRenderer>().sharedMaterial=brass;
+        }
+        void OnDestroy(){if(display)Destroy(display);art?.Dispose();foreach(var o in owned)if(o)Destroy(o);if(icons!=null){foreach(var icon in icons)if(icon)Destroy(icon);icons=null;}}
     }
 }

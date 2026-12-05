@@ -1,0 +1,1200 @@
+{
+  "hiddenAtBuild": true,
+  "visibilityRoundTrip": true,
+  "engine": "6000.3.28f1",
+  "backend": "Direct3D11",
+  "pipeline": "Built-in",
+  "pixelLights": 8,
+  "colorSpace": "Gamma",
+  "renderPath": "DeferredShading",
+  "moon": 0.56,
+  "ambient": [
+    0.2,
+    0.235,
+    0.32
+  ],
+  "materials": [
+    {
+      "name": "Grounds MarketStall",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Grounds MarketStall",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Grounds MarketStall finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "RGB24",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.3418884,
+          1.755,
+          -92.9599
+        ],
+        "size": [
+          3.116224,
+          3.55,
+          4.745697
+        ]
+      }
+    },
+    {
+      "name": "Walnut brass velvet rack",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Festive display",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Festive display finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "RGB24",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.68,
+          1.213081,
+          -93.7
+        ],
+        "size": [
+          0.652053058,
+          0.96996206,
+          1.1
+        ]
+      }
+    },
+    {
+      "name": "Festive Popper",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive foil",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.7,
+      "metallic": 0.52,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.10017,
+          -94.015
+        ],
+        "size": [
+          0.08580001,
+          0.18096,
+          0.08580002
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive wire",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.62,
+      "metallic": 0.52,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.14949,
+          -93.80499
+        ],
+        "size": [
+          0.01537458,
+          0.28236,
+          0.0158571359
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 3,
+      "material": "Festive fold",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.51,
+      "metallic": 0.12,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.0674,
+          -93.595
+        ],
+        "size": [
+          0.0542858765,
+          0.11856,
+          0.07956
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive bark",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.25,
+      "metallic": 0.02,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.4795227,
+          1.16549,
+          -93.38823
+        ],
+        "size": [
+          0.07752819,
+          0.31356,
+          0.07840629
+        ]
+      }
+    },
+    {
+      "name": "Festive Popper",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive foil",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.7,
+      "metallic": 0.52,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.32985,
+          -94.015
+        ],
+        "size": [
+          0.08580001,
+          0.18096,
+          0.08580002
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive wire",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.62,
+      "metallic": 0.52,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.38076007,
+          -93.80499
+        ],
+        "size": [
+          0.01537458,
+          0.28236,
+          0.0158571359
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 3,
+      "material": "Festive fold",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.51,
+      "metallic": 0.12,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.29892,
+          -93.595
+        ],
+        "size": [
+          0.0542858765,
+          0.11856,
+          0.07956
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive bark",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.25,
+      "metallic": 0.02,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.6645241,
+          1.39636993,
+          -93.38823
+        ],
+        "size": [
+          0.07752819,
+          0.31356,
+          0.07840629
+        ]
+      }
+    },
+    {
+      "name": "Brass stick holders",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Brushed brass sockets",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.44,
+      "metallic": 0.67,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.5725,
+          1.13494992,
+          -93.59499
+        ],
+        "size": [
+          0.227000073,
+          0.25328,
+          0.462
+        ]
+      }
+    },
+    {
+      "name": "Stall lantern glazing",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Clear lantern glass",
+      "keywords": [
+        "_ALPHAPREMULTIPLY_ON",
+        "_SURFACE_TYPE_TRANSPARENT"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.68,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.2200012,
+          1.435,
+          -94.3
+        ],
+        "size": [
+          0.145492285,
+          0.212,
+          0.168000013
+        ]
+      }
+    },
+    {
+      "name": "Stall lantern flame",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall candle flame",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        1.15,
+        1.15,
+        1.15
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.218,
+          1.47924685,
+          -94.2944946
+        ],
+        "size": [
+          0.03203876,
+          0.07849353,
+          0.03203876
+        ]
+      }
+    },
+    {
+      "name": "Samovar steam",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Steam puff",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 1,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.6399,
+          1.27910006,
+          -91.9497
+        ],
+        "size": [
+          1.90734863E-05,
+          2.002716E-05,
+          1.52587891E-05
+        ]
+      }
+    },
+    {
+      "name": "Stall lettering sign_face",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Teko-VariableFont_wght Atlas Material",
+      "keywords": [
+        "UNDERLAY_ON"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          19.1888,
+          2.7382,
+          -92.986496
+        ],
+        "size": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "New Game Object",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Teko-VariableFont_wght Atlas Material",
+      "keywords": [
+        "UNDERLAY_ON"
+      ],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          19.1888,
+          2.72415161,
+          -92.98685
+        ],
+        "size": [
+          1.29638863E-07,
+          0.09655893,
+          0.724993
+        ]
+      }
+    },
+    {
+      "name": "Stall lettering menu_face",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Teko-VariableFont_wght Atlas Material",
+      "keywords": [
+        "UNDERLAY_ON"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          18.8901157,
+          0.8484986,
+          -95.05459
+        ],
+        "size": [
+          0.08236355,
+          0.460710377,
+          0.15488565
+        ]
+      }
+    },
+    {
+      "name": "New Game Object",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Teko-VariableFont_wght Atlas Material",
+      "keywords": [
+        "UNDERLAY_ON"
+      ],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          18.90555,
+          0.8448368,
+          -95.02556
+        ],
+        "size": [
+          0.14446345,
+          0.4620862,
+          0.271665245
+        ]
+      }
+    }
+  ],
+  "goods": [
+    {
+      "name": "Festive Popper",
+      "estatePosition": [
+        19.48,
+        1.11889,
+        -26.015
+      ],
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.10017,
+          -94.015
+        ],
+        "size": [
+          0.08580001,
+          0.18096,
+          0.08580002
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "estatePosition": [
+        19.48,
+        1.04263,
+        -25.805
+      ],
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.14949,
+          -93.80499
+        ],
+        "size": [
+          0.01537458,
+          0.28236,
+          0.0158571359
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "estatePosition": [
+        19.48,
+        1.05102,
+        -25.5950012
+      ],
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.0674,
+          -93.595
+        ],
+        "size": [
+          0.0542858765,
+          0.11856,
+          0.07956
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "estatePosition": [
+        19.48,
+        1.04927,
+        -25.3850021
+      ],
+      "boundsWorld": {
+        "center": [
+          19.4795227,
+          1.16549,
+          -93.38823
+        ],
+        "size": [
+          0.07752819,
+          0.31356,
+          0.07840629
+        ]
+      }
+    },
+    {
+      "name": "Festive Popper",
+      "estatePosition": [
+        19.665,
+        1.34857,
+        -26.015
+      ],
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.32985,
+          -94.015
+        ],
+        "size": [
+          0.08580001,
+          0.18096,
+          0.08580002
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "estatePosition": [
+        19.665,
+        1.2739,
+        -25.805
+      ],
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.38076007,
+          -93.80499
+        ],
+        "size": [
+          0.01537458,
+          0.28236,
+          0.0158571359
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "estatePosition": [
+        19.665,
+        1.28254008,
+        -25.5950012
+      ],
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.29892,
+          -93.595
+        ],
+        "size": [
+          0.0542858765,
+          0.11856,
+          0.07956
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "estatePosition": [
+        19.665,
+        1.28014994,
+        -25.3850021
+      ],
+      "boundsWorld": {
+        "center": [
+          19.6645241,
+          1.39636993,
+          -93.38823
+        ],
+        "size": [
+          0.07752819,
+          0.31356,
+          0.07840629
+        ]
+      }
+    }
+  ],
+  "rackEstatePosition": [
+    19.68,
+    0.7281,
+    -25.6999969
+  ],
+  "rackColliders": 0,
+  "fixtures": [
+    {
+      "name": "Stall lantern light",
+      "at": [
+        19.218,
+        1.485,
+        -26.2969971
+      ],
+      "range": 6.5,
+      "casts": "None",
+      "intensity": 1.33401358
+    },
+    {
+      "name": "Stall inside light",
+      "at": [
+        20.85,
+        1.98,
+        -25.0
+      ],
+      "range": 3.4,
+      "casts": "None",
+      "intensity": 0.854091644
+    }
+  ],
+  "lettering": [
+    {
+      "name": "Stall lettering sign_face",
+      "font": "Teko-VariableFont_wght SDF 1",
+      "size": 1.45,
+      "lines": 1,
+      "text": "ЗИМНЯЯ ЛАВКА",
+      "anchor": [
+        19.1888,
+        2.7382,
+        -24.986496
+      ],
+      "visibleGlyphs": 11,
+      "characterFonts": [
+        "Oswald-VariableFont_wght-Cyrillic_subset SDF"
+      ],
+      "overflow": false
+    },
+    {
+      "name": "Stall lettering menu_face",
+      "font": "Teko-VariableFont_wght SDF 1",
+      "size": 0.4,
+      "lines": 10,
+      "text": "<color=#FFE0A0>НАПИТКИ · 1 МОНЕТА</color>\nКакао с маршмеллоу\nЛатте · Чай с лимоном\nГлинтвейн · Игристое\nКлюквенный коктейль\n<color=#FFE0A0>С СОБОЙ · ЦЕНЫ В МОНЕТАХ</color>\nХлопушка — 1\nБенгальский огонь — 2\nСнежное конфетти — 1\nМаршмеллоу — 1",
+      "anchor": [
+        18.9058037,
+        0.8466,
+        -27.0250854
+      ],
+      "visibleGlyphs": 160,
+      "characterFonts": [
+        "Oswald-VariableFont_wght-Cyrillic_subset SDF",
+        "Teko-VariableFont_wght SDF 1"
+      ],
+      "overflow": false
+    }
+  ],
+  "sample": {
+    "seconds": 2.70287132,
+    "lanternIntensity": [
+      1.20637584,
+      1.523014
+    ],
+    "flameScaleY": [
+      0.8530185,
+      1.13911366
+    ],
+    "particleCount": [
+      0,
+      10
+    ],
+    "particleCap": 40
+  },
+  "fxCountAtCapture": 9,
+  "stagedCupClearances": [
+    {
+      "kind": 0,
+      "rackClearanceX": 0.112442017
+    },
+    {
+      "kind": 1,
+      "rackClearanceX": 0.08495903
+    },
+    {
+      "kind": 2,
+      "rackClearanceX": 0.111392975
+    },
+    {
+      "kind": 3,
+      "rackClearanceX": 0.156879425
+    },
+    {
+      "kind": 4,
+      "rackClearanceX": 0.17309761
+    },
+    {
+      "kind": 5,
+      "rackClearanceX": 0.15234375
+    }
+  ],
+  "frames": [
+    {
+      "file": "approach.png",
+      "eyeLocal": [
+        13.9,
+        1.6,
+        -29.2
+      ],
+      "focusLocal": [
+        20.0,
+        1.5,
+        -25.05
+      ],
+      "verticalFOV": 55.0
+    },
+    {
+      "file": "facade.png",
+      "eyeLocal": [
+        14.2,
+        1.59,
+        -25.0
+      ],
+      "focusLocal": [
+        20.1,
+        1.5,
+        -25.0
+      ],
+      "verticalFOV": 51.0
+    },
+    {
+      "file": "counter.png",
+      "eyeLocal": [
+        17.55,
+        1.52,
+        -25.5
+      ],
+      "focusLocal": [
+        20.1,
+        1.24,
+        -25.55
+      ],
+      "verticalFOV": 64.0
+    },
+    {
+      "file": "shelves.png",
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        20.22,
+        1.18,
+        -26.32
+      ],
+      "verticalFOV": 43.0
+    },
+    {
+      "file": "side-support.png",
+      "eyeLocal": [
+        19.35,
+        0.59,
+        -28.55
+      ],
+      "focusLocal": [
+        20.25,
+        0.82,
+        -26.4
+      ],
+      "verticalFOV": 43.0
+    },
+    {
+      "file": "menu-close.png",
+      "eyeLocal": [
+        17.9875622,
+        0.9866,
+        -26.53679
+      ],
+      "focusLocal": [
+        18.9058037,
+        0.8466,
+        -27.0250854
+      ],
+      "verticalFOV": 46.0
+    },
+    {
+      "file": "sign-close.png",
+      "eyeLocal": [
+        17.8088017,
+        2.6782,
+        -24.986496
+      ],
+      "focusLocal": [
+        19.1888,
+        2.7382,
+        -24.986496
+      ],
+      "verticalFOV": 41.0
+    },
+    {
+      "file": "samovar.png",
+      "eyeLocal": [
+        18.05,
+        1.6,
+        -23.6
+      ],
+      "focusLocal": [
+        19.65,
+        1.45,
+        -23.9
+      ],
+      "verticalFOV": 46.0
+    },
+    {
+      "file": "counter-local-lights-off.png",
+      "eyeLocal": [
+        17.55,
+        1.52,
+        -25.5
+      ],
+      "focusLocal": [
+        20.1,
+        1.24,
+        -25.55
+      ],
+      "verticalFOV": 64.0
+    },
+    {
+      "file": "shelves-samples-off.png",
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        20.22,
+        1.18,
+        -26.32
+      ],
+      "verticalFOV": 43.0
+    },
+    {
+      "file": "steam-on.png",
+      "eyeLocal": [
+        18.05,
+        1.6,
+        -23.6
+      ],
+      "focusLocal": [
+        19.65,
+        1.45,
+        -23.9
+      ],
+      "verticalFOV": 46.0
+    },
+    {
+      "file": "steam-off.png",
+      "eyeLocal": [
+        18.05,
+        1.6,
+        -23.6
+      ],
+      "focusLocal": [
+        19.65,
+        1.45,
+        -23.9
+      ],
+      "verticalFOV": 46.0
+    },
+    {
+      "file": "flame-on.png",
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        19.2204,
+        1.53057754,
+        -26.3001022
+      ],
+      "verticalFOV": 32.0
+    },
+    {
+      "file": "flame-off.png",
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        19.2204,
+        1.53057754,
+        -26.3001022
+      ],
+      "verticalFOV": 32.0
+    },
+    {
+      "file": "service-six.png",
+      "eyeLocal": [
+        17.55,
+        1.52,
+        -25.5
+      ],
+      "focusLocal": [
+        20.1,
+        1.24,
+        -25.55
+      ],
+      "verticalFOV": 64.0
+    }
+  ]
+}

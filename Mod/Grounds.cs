@@ -357,16 +357,21 @@ namespace StarlightCabaret
             if (models.TryGetValue(file, out var model)) return model;
             var source = new StaticGltf("Grounds." + file + ".glb"); var doc = source.Document;
             var mesh = new Mesh(); owned.Add(mesh); source.FillMesh(mesh, 0, false); mesh.name = "Grounds " + file; mesh.RecalculateBounds();
-            var pbr = doc["materials"][(int)doc["meshes"][0]["primitives"][0]["material"]]["pbrMetallicRoughness"];
+            var primitive = doc["meshes"][0]["primitives"][0];
+            var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Grounds " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
             if (!ImageConversion.LoadImage(map, source.ImageBytes(image), true)) throw new InvalidDataException("Invalid colour map in " + file);
             var paint = new Material(WardrobeModels.LitShader()) { name = "Grounds " + file }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
+            if (file == "MarketStall")
+            {
+                StallFinishes.Apply(source, primitive, paint, owned);
+                return models[file] = (mesh, paint);
+            }
             if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", .12f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", .12f); if (paint.HasProperty("_Metallic")) paint.SetFloat("_Metallic", 0);
-            // A fire glows of itself and a stall is lit from within (less since 2.17: its lantern lights it, and its roof
-            // is under snow that should not glow); the rest only keep from going black in the dark.
-            Color glow = file == "Campfire" ? new Color(1.25f, .52f, .16f) : file == "MarketStall" ? new Color(.15f, .11f, .07f) : new Color(.035f, .04f, .055f) * NightLevels.Glow;
+            // Fire keeps its glow; the other grounds props retain their night fill.
+            Color glow = file == "Campfire" ? new Color(1.25f, .52f, .16f) : new Color(.035f, .04f, .055f) * NightLevels.Glow;
             if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", glow); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
             return models[file] = (mesh, paint);
         }
@@ -377,7 +382,9 @@ namespace StarlightCabaret
             // Stood on the snow and pressed a finger into it.
             go.transform.localPosition = at + Vector3.up * (-model.mesh.bounds.min.y * scale - .02f);
             go.AddComponent<MeshFilter>().sharedMesh = model.mesh; var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterial = model.paint;
-            renderer.shadowCastingMode = ShadowCastingMode.On; renderer.receiveShadows = true; renderer.lightProbeUsage = like.lightProbeUsage; renderer.reflectionProbeUsage = ReflectionProbeUsage.Off; if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
+            renderer.shadowCastingMode = ShadowCastingMode.On; renderer.receiveShadows = true; renderer.lightProbeUsage = like.lightProbeUsage;
+            renderer.reflectionProbeUsage = file == "MarketStall" ? ReflectionProbeUsage.BlendProbes : ReflectionProbeUsage.Off;
+            if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
             if (file == "Campfire") Fire(at + Vector3.up * .55f, new Color(1f, .52f, .20f), 3.0f, 10f);
             // The stall (2.17) brings its own lantern, steam and lettering.
             else if (file == "MarketStall") go.AddComponent<MarketStallLife>();
