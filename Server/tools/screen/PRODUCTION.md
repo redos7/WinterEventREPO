@@ -99,26 +99,28 @@ Segments never change once made (the fetcher never rewrites one, and a new encod
 so a long cache time is safe. Check from outside: `curl -sI https://repo.redos7.uk/screen/x` → 404, then
 after a video has been shown, a segment twice → `X-Cache: MISS`, then `HIT`.
 
-## Films from Plex (the operator's, next): the same layer, the same files
+## Plex integration (2.20)
 
-A film plugs into the screen as another source of the same segments; the client needs nothing new.
+Copy **both** `screen_fetcher.py` and `plex_library.py` into the service bin directory.
+Merge `"plex_env": "/absolute/path/to/server-only.env"` into the existing screen.json; preserve all existing options.
+The env file supplies `PLEX_TOKEN` and optional `PLEX_BASE_URL` (default localhost:32400). Never publish it.
+Inspect the service and config before restarting; production deployment remains a separate release step.
 
-- Files: `<base><rk>-<profile>/v<k>.webm` + `a<k>.opk`, published through the same `status.json` entry
-  (`state`, `title`, `duration`, `key`, `seg`, `have`). The world accepts any `seg` of 0.5-10 s; the client plays
-  any of them (two players taking turns, the next one held on its first frame; the sound is the clock).
-- Picture: VP8 WebM, at most 1280x720, segments of a whole number of frames with a key frame first: 6.006 s =
-  144 frames at 23.976, 6 s at 24/25 (`-force_key_frames expr:gte(t,n_forced*<seg>)` + the segment muxer, as
-  `Run` does with `video.seg`). H.264/MP4 is out (Unity under Wine: "Cannot read file").
-- Sound: Opus 48 kHz stereo in `.opk`, one encoder stream per run cut at the segments' edges in whole 20 ms
-  packets (`Run.edge`: where `seg` is not a multiple of 20 ms a segment starts at the packet nearest its time;
-  the header carries its exact first sample, so the client lays it where it belongs). The game's own Opus decoder
-  (Photon Voice) decodes it; no seams inside a run. 5.1/7.1 → stereo (the spike's matrix, C −3 dB) + limiter.
-  (The spike's exact-length Vorbis chunks are not needed: one format for both sources.)
-- Source: the film file on the NAS (Plex `Part.file`), one ffmpeg per (film, sound track) running ~60 s ahead
-  of the furthest segment asked for, as in the spike's `plex_segmenter.py`; 4K/HDR via videotoolbox + scale_vt.
-- Still to build: the world's `Film` source (operator role; `operator_required` for others), the operator's
-  page (catalog `/films.json`, posters through the edge), sound-track switch, subtitles (`s<k>.json` drawn by
-  the client), and the segmenter's status in the fetcher's `status.json` format.
+The fetcher refreshes movie titles every minute. Only opaque movie IDs and titles enter status.json and the room;
+Plex token, upstream URLs and NAS file paths remain server-only. The operator's **Фильмы** tab lists titles,
+filters by a copied title fragment, pages through four films, and queues selected movies. The operator controls
+Plex playback; the host controls YouTube. Neither can replace or pause the other's active source.
+The operator must stop their camera broadcast before playing a movie.
+
+Films use the same VP8/WebM picture + stereo Opus audio pipeline as YouTube. Selected Plex audio stream is used;
+NAS files are read in place, not copied. Encoder runs at most 60 seconds ahead and restarts at seeks.
+4K/HDR uses the spike-tested VideoToolbox scale/tone-map to Rec.709, with GPU frames retained until 720p.
+Dolby Vision profile 5 is explicitly refused, rather than displayed with incorrect colors.
+Audio-track selection, subtitle selection and posters are not implemented in this increment.
+
+Important: all three client screen-clock conversions use NativeCabaretClient.TickHz, not the former 30 Hz.
+On a 50 Hz world the old TickNow returned 60% of the real tick and never reached the scheduled start,
+leaving the screen on a still frame with no sound.
 
 ## Disk and CPU
 

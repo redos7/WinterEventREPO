@@ -30,14 +30,15 @@ edge's nginx caches it, see the 2.19 notes).
 """
 import argparse, http.server, json, os, random, re, shutil, signal, struct, subprocess, sys, threading, time
 from pathlib import Path
+from plex_library import PlexLibrary
 
-ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
+ID = re.compile(r'^(?:[A-Za-z0-9_-]{11}|plex[0-9]{10})$')
 PROFILE = 'v1'  # in every segment folder's name: a new encoding gets new folders, and nothing stale is served
 SEG = 2.0
 RATE, PACKET = 48000, 960  # Opus at 48 kHz, 20 ms packets
 PREFETCH = 4  # segments made ahead of time for queued videos
-SERVED = re.compile(r'^/screen/([A-Za-z0-9_-]{11}-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$')
-ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked'}
+SERVED = re.compile(r'^/screen/((?:[A-Za-z0-9_-]{11}|plex[0-9]{10})-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$')
+ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked', 'plex_unavailable', 'plex_unsupported'}
 # yt-dlp's words for the refusals the host should read as such.
 REFUSALS = [
     (re.compile(r'private video', re.I), 'private'),
@@ -133,6 +134,11 @@ class Download:
         self.dir = fetcher.cache / 'src' / video.id
         self.dir.mkdir(parents=True, exist_ok=True)
         self.files = [self.dir / 'v.src', self.dir / 'a.src']
+        if video.formats == ('plex', 'plex'):
+            self.files = [Path(video.plex_file), Path(video.plex_file)]
+            self.processes = [None, None]
+            self.complete, self.failed = True, False
+            return
         done = self.dir / 'complete'
         self.processes = [None, None]
         self.failed = False
@@ -216,20 +222,20 @@ class Run:
             # The sound is seeked a second early and cut exactly on its output: an input seek of a sound lands up to
             # a frame late (measured on the sync source: -ss 6 put every click 16 ms early and lost the first one).
             v_src, a_src = dl.files
-            argv += (['-ss', '%.3f' % start] if start > 0 else []) + ['-i', str(v_src)]
+            argv += (['-ss', '%.3f' % start] if start > 0 else []) + getattr(video, 'plex_hw', []) + ['-i', str(v_src)]
             pre = max(0., start - 1.)
             argv += (['-ss', '%.3f' % pre] if pre > 0 else []) + ['-i', str(a_src)]
             sound_skip = ['-ss', '%.3f' % (start - pre)] if start > 0 else []
         until = ['-t', '%.3f' % (limit * seg)] if limit else []
         gop = 'expr:gte(t,n_forced*%g)' % seg
         argv += until + ['-map', '0:v:0', '-an', '-sn', '-dn', '-map_metadata', '-1',
-                 '-vf', "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=%d,format=yuv420p" % video.fps,
+                 '-vf', (getattr(video, "plex_filter", None) or "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=%d,format=yuv420p" % video.fps),
                  '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', str(a.cpu_used), '-threads', str(a.threads),
                  '-b:v', '%dk' % a.video_kbps, '-maxrate', '%dk' % int(a.video_kbps * 1.4), '-bufsize', '%dk' % int(a.video_kbps * 2),
                  '-force_key_frames', gop, '-auto-alt-ref', '0', '-lag-in-frames', '0',
                  '-f', 'segment', '-segment_format', 'webm', '-segment_time', '%g' % seg, '-segment_start_number', str(k0), '-reset_timestamps', '1',
                  '-segment_list', str(self.tmp / 'list.csv'), '-segment_list_type', 'csv', str(self.tmp / 'v%05d.webm'),
-                 ] + sound_skip + until + ['-map', '1:a:0', '-vn', '-sn', '-dn', '-map_metadata', '-1', '-af', 'aresample=%d' % RATE, '-ac', '2', '-ar', str(RATE),
+                 ] + sound_skip + until + ['-map', ('1:%d' % video.plex_audio) if getattr(video, 'plex_audio', None) is not None else '1:a:0', '-vn', '-sn', '-dn', '-map_metadata', '-1', '-af', 'aresample=%d' % RATE, '-ac', '2', '-ar', str(RATE),
                  '-c:a', 'libopus', '-b:a', '%dk' % a.audio_kbps, '-frame_duration', '20', '-application', 'audio', '-f', 'ogg', 'pipe:1']
         self.p = spawn(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=open(self.tmp / 'ffmpeg.log', 'wb'), pass_fds=[r for r, _ in fds])
         for i, (r, w) in enumerate(fds):
@@ -358,6 +364,7 @@ class Run:
 class Fetcher:
     def __init__(self, a):
         self.a = a
+        self.plex = PlexLibrary(getattr(a, "plex_env", None))
         self.screen = Path(a.screen_dir)
         self.cache = Path(a.cache)
         for d in (self.screen, self.cache / 'public', self.cache / 'tmp', self.cache / 'src'):
@@ -427,7 +434,7 @@ class Fetcher:
                 elif v.state == 'ready':
                     entry.update(duration=v.duration, key=v.key, seg=v.seg, have=ranges(v.have)[:64])
                 videos[vid] = entry
-            body = {'schema': 2, 'alive': now, 'base': self.a.base_url, 'videos': videos}
+            body = {'films': self.plex.catalog(), 'schema': 2, 'alive': now, 'base': self.a.base_url, 'videos': videos}
             self.changed = False
             self.last_written = now
         write_json(self.screen / 'status.json', body)
@@ -435,7 +442,15 @@ class Fetcher:
     # ---- facts
     def resolve(self, v):
         try:
-            facts = self.facts(v.id)
+            if v.id in self.plex.catalog():
+                try:
+                    v.plex_file, duration, v.plex_audio = self.plex.source(v.id)
+                except ValueError as e:
+                    raise Refused('plex_unsupported' if 'Dolby Vision' in str(e) else 'plex_unavailable')
+                v.plex_hw, v.plex_filter = self.plex.video_options(v.id)
+                facts = (clean_title(self.plex.catalog()[v.id]), duration, 24, ('plex', 'plex'))
+            else:
+                facts = self.facts(v.id)
             with self.lock:
                 v.title, v.duration, v.fps, v.formats = facts
                 v.state = 'ready'
@@ -613,7 +628,9 @@ class Fetcher:
                     return  # a seek into what is not downloaded yet: from the cache once it is all there
                 if v.failures >= 4:
                     return
-                self.run = Run(self, v, frontier)
+                if v.formats == ('plex', 'plex') and frontier > start + 30:
+                    return
+                self.run = Run(self, v, frontier, limit=30 if v.formats == ('plex', 'plex') else None)
                 return
             if run:
                 return
@@ -653,8 +670,9 @@ class Fetcher:
             busy = {self.run.v.id} if self.run else set()
         known = {}
         for folder in (self.cache / 'public').iterdir():
-            if folder.is_dir() and re.match(r'^[A-Za-z0-9_-]{11}-', folder.name):
-                known.setdefault(folder.name[:11], []).append(folder)
+            match = re.match(r'^([A-Za-z0-9_-]{11}|plex[0-9]{10})-[a-z0-9]{1,16}$', folder.name)
+            if folder.is_dir() and match:
+                known.setdefault(match.group(1), []).append(folder)
         for folder in (self.cache / 'src').iterdir():
             if folder.is_dir() and ID.match(folder.name):
                 known.setdefault(folder.name, []).append(folder)
@@ -768,6 +786,7 @@ def main():
     p.add_argument('--video-kbps', type=int, default=1800)
     p.add_argument('--audio-kbps', type=int, default=128)
     p.add_argument('--nice', type=int, default=5, help='how far below normal the downloads and the encoder run')
+    p.add_argument('--plex-env', help='server-only env file containing PLEX_TOKEN and optional PLEX_BASE_URL')
     p.add_argument('--local', help='a folder of test sources (<id>.json, <id>.v, <id>.a) used instead of YouTube for those ids')
     p.add_argument('--yt-dlp', default='/opt/homebrew/bin/yt-dlp')
     p.add_argument('--ffmpeg', default='/opt/homebrew/bin/ffmpeg')

@@ -25,7 +25,7 @@ fn resolved(id: &str, duration: f64, have: &[[u32; 2]]) -> FetchVideo {
 }
 fn now() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() }
 fn status(videos: &[(&str, FetchVideo)]) -> FetchStatus {
-    FetchStatus { base: "https://repo.redos7.uk/screen/".into(), alive: now(), videos: videos.iter().map(|(k, v)| (k.to_string(), v.clone())).collect() }
+    FetchStatus { films: Default::default(), base: "https://repo.redos7.uk/screen/".into(), alive: now(), videos: videos.iter().map(|(k, v)| (k.to_string(), v.clone())).collect() }
 }
 fn queue(r: &Room) -> Value { r.snapshot()["screen"]["queue"].clone() }
 fn play(r: &Room) -> Value { r.snapshot()["screen_play"].clone() }
@@ -398,4 +398,28 @@ fn screen_commands_parse_only_their_own_fields() {
     ] {
         assert_eq!(serde_json::from_value::<ScreenCommand>(text.clone()).is_ok(), ok, "{text}");
     }
+}
+
+#[test]
+fn plex_is_owned_by_operator_and_cannot_take_hosts_screen() {
+    let mut r = queued();
+    r.set_role(2, StageRole::Operator).unwrap();
+    let id = "plex0000000042";
+    let mut st = status(&[(id, resolved(id, 7200., &[[0, 30]]))]);
+    st.films.insert(id.into(), "Фильм".into());
+    r.screen_status(&st, now());
+    assert_eq!(cmd(&mut r, 1, json!({"do":"film","id":id})).unwrap_err(), "operator_required");
+    assert!(cmd(&mut r, 2, json!({"do":"film","id":"plex9999999999"})).is_err());
+    cmd(&mut r, 2, json!({"do":"film","id":id})).unwrap();
+    assert!(cmd(&mut r, 1, json!({"do":"add","link":format!("https://youtu.be/{id}")})).is_err());
+    let film = item(&r, 2);
+    by(&mut r, "show", 0).unwrap();
+    assert!(cmd(&mut r, 2, json!({"do":"show","item":film})).is_err());
+    cmd(&mut r, 1, json!({"do":"stop"})).unwrap();
+    r.screen_status(&st, now());
+    cmd(&mut r, 2, json!({"do":"show","item":film})).unwrap();
+    assert_eq!(play(&r)["source"], "plex");
+    assert!(cmd(&mut r, 1, json!({"do":"pause"})).is_err());
+    cmd(&mut r, 2, json!({"do":"pause"})).unwrap();
+    assert_eq!(play(&r)["playing"], false);
 }
