@@ -1,0 +1,97 @@
+{
+  "events": [
+    {
+      "event": "preview",
+      "action": "png",
+      "folder": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095925-46abadd8",
+      "browser": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "files": [
+        {
+          "source": "/Users/server/repomods-220-shop/Authoring/shop220/display.glb",
+          "ok": true,
+          "error": null,
+          "page": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095925-46abadd8/display.glb.html",
+          "details": {
+            "name": "display.glb",
+            "kind": "model",
+            "ext": "glb",
+            "bytes": 1046808,
+            "mesh": {
+              "triangles": 4304,
+              "vertices": 3784,
+              "meshes": 1,
+              "materials": 1,
+              "bones": 0,
+              "skinned": 0
+            },
+            "bounds": [
+              1,
+              0.8818,
+              0.5928
+            ],
+            "animations": [],
+            "groundGap": -0.4409,
+            "camera": {
+              "fov": 40,
+              "yaw": 19.29,
+              "pitch": 15.81,
+              "distance": 2.0922,
+              "target": [
+                0,
+                0,
+                0
+              ]
+            },
+            "uv": {
+              "meshes": 1,
+              "withUv": 1,
+              "missing": [],
+              "outsideUnitSquare": 0,
+              "textureSpaces": 1
+            }
+          },
+          "images": [
+            {
+              "view": "view",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095925-46abadd8/display.glb.view.png",
+              "width": 1024,
+              "height": 768,
+              "bytes": 548998
+            },
+            {
+              "view": "turntable",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095925-46abadd8/display.glb.turntable.png",
+              "width": 1280,
+              "height": 480,
+              "bytes": 508100,
+              "angles": [
+                0.0,
+                45.0,
+                90.0,
+                135.0,
+                180.0,
+                225.0,
+                270.0,
+                315.0
+              ]
+            },
+            {
+              "view": "uv",
+              "path": "/Users/server/.openclaw/tmp/unity-ai-preview-server/png-20261205-095925-46abadd8/display.glb.uv.png",
+              "width": 1536,
+              "height": 768,
+              "bytes": 1546860
+            }
+          ],
+          "timing": {
+            "pageReady": 133,
+            "embedded": 0,
+            "viewer": 877,
+            "textures": 877,
+            "done": 1075
+          }
+        }
+      ]
+    }
+  ]
+}

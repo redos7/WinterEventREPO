@@ -1,0 +1,23 @@
+{
+  "events": [
+    {
+      "event": "quoted",
+      "pointsCost": 39,
+      "worstCase": 127,
+      "flatPricing": false,
+      "provider": "Scenario",
+      "modelId": "model3d-tripo3-1",
+      "modelName": "Tripo 3.1",
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false
+    },
+    {
+      "event": "ticket",
+      "quoteId": "cffd7e63",
+      "expires": "2026-12-05T08:09:48.0080200Z"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "events": [
+    {
+      "event": "quoted",
+      "pointsCost": 39,
+      "worstCase": 127,
+      "flatPricing": false,
+      "provider": "Scenario",
+      "modelId": "model3d-tripo3-1",
+      "modelName": "Tripo 3.1",
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false
+    },
+    {
+      "event": "uploaded",
+      "assetId": "01a24534-e879-77b1-84f6-bc4da9de42c9",
+      "path": "Authoring/shop220/display-cutout.png"
+    },
+    {
+      "event": "submitted",
+      "jobIds": [
+        "01a24535-180c-794f-85fe-66575dfe0143"
+      ],
+      "modelId": "model3d-tripo3-1",
+      "modelName": "Tripo 3.1",
+      "jobs": 1,
+      "pointsPreAuthorized": 39,
+      "waitSeconds": 720,
+      "outputTypes": [
+        null
+      ],
+      "approval": "limits",
+      "limitsGrantedVia": "agent"
+    },
+    {
+      "event": "status",
+      "jobId": "01a24535-180c-794f-85fe-66575dfe0143",
+      "state": "Waiting"
+    },
+    {
+      "event": "status",
+      "jobId": "01a24535-180c-794f-85fe-66575dfe0143",
+      "state": "Done"
+    },
+    {
+      "event": "done",
+      "jobId": "01a24535-180c-794f-85fe-66575dfe0143",
+      "assetId": "01a24536-84bb-704c-b0ee-aa0c462277ee",
+      "bytes": 1046808,
+      "path": "Authoring/shop220/display.glb",
+      "material": {
+        "roughnessMedian": 0.9,
+        "metallicMedian": 0.0,
+        "metalShare": 0.0,
+        "glossyShare": 0.0,
+        "samples": 3784
+      },
+      "pointsCost": 39,
+      "format": "glb",
+      "sidecar": "Authoring/shop220/display.glb.unityai.json"
+    },
+    {
+      "event": "summary",
+      "modelId": "model3d-tripo3-1",
+      "modelName": "Tripo 3.1",
+      "jobs": 1,
+      "failed": 0,
+      "charged": 39,
+      "chargeKnown": true,
+      "chargedJobs": 1,
+      "billingFailedJobs": 0,
+      "blockedJobs": 0,
+      "releasedJobs": 0,
+      "quoted": 39,
+      "worstCase": 127,
+      "pointsPreAuthorized": 39,
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "pointsAvailable": 592,
+      "pointsAllocated": 1000,
+      "balanceUnavailable": null,
+      "balanceTraceId": "af86419c518abc8634488bca6d4404dd",
+      "limitsLeftToday": 922,
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false,
+      "balanceMayLag": false,
+      "preview": {
+        "args": [
+          "unity",
+          "ai",
+          "preview",
+          "/Users/server/repomods-220-shop/Authoring/shop220"
+        ],
+        "command": "unity ai preview /Users/server/repomods-220-shop/Authoring/shop220",
+        "fallback": "file:///Users/server/Library/Application%20Support/UnityHub/external-modules/ai/skills/unity-ai/preview/index.html?file=/Users/server/repomods-220-shop/Authoring/shop220/display.glb&modelId=model3d-tripo3-1&modelName=Tripo%203.1&modality=Model3d&pointsCost=39&createdAt=2026-12-05T07:58:53.9083030%2B00:00&jobId=01a24535-180c-794f-85fe-66575dfe0143&assetId=01a24536-84bb-704c-b0ee-aa0c462277ee"
+      }
+    }
+  ]
+}

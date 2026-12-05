@@ -1,0 +1,91 @@
+{
+  "events": [
+    {
+      "event": "quoted",
+      "pointsCost": 6,
+      "worstCase": 8,
+      "flatPricing": false,
+      "provider": "Scenario",
+      "modelId": "elevenlabs-sound-effects-v3",
+      "modelName": "ElevenLabs Sound Effects V3",
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false
+    },
+    {
+      "event": "submitted",
+      "jobIds": [
+        "01a24532-d200-7466-9cbf-a108c5faef94"
+      ],
+      "modelId": "elevenlabs-sound-effects-v3",
+      "modelName": "ElevenLabs Sound Effects V3",
+      "jobs": 1,
+      "pointsPreAuthorized": 6,
+      "waitSeconds": 300,
+      "outputTypes": [
+        null
+      ],
+      "approval": "limits",
+      "limitsGrantedVia": "agent"
+    },
+    {
+      "event": "status",
+      "jobId": "01a24532-d200-7466-9cbf-a108c5faef94",
+      "state": "Waiting"
+    },
+    {
+      "event": "status",
+      "jobId": "01a24532-d200-7466-9cbf-a108c5faef94",
+      "state": "Done"
+    },
+    {
+      "event": "done",
+      "jobId": "01a24532-d200-7466-9cbf-a108c5faef94",
+      "assetId": "01a24533-04c1-7d02-9cde-5b8614808688",
+      "bytes": 133676,
+      "path": "Authoring/shop220/popper.wav",
+      "pointsCost": 2,
+      "format": "wav",
+      "sidecar": "Authoring/shop220/popper.wav.unityai.json"
+    },
+    {
+      "event": "summary",
+      "modelId": "elevenlabs-sound-effects-v3",
+      "modelName": "ElevenLabs Sound Effects V3",
+      "jobs": 1,
+      "failed": 0,
+      "charged": 2,
+      "chargeKnown": true,
+      "chargedJobs": 1,
+      "billingFailedJobs": 0,
+      "blockedJobs": 0,
+      "releasedJobs": 0,
+      "quoted": 6,
+      "worstCase": 8,
+      "pointsPreAuthorized": 6,
+      "org": "10170500054293",
+      "orgName": "redos7",
+      "pointsAvailable": 637,
+      "pointsAllocated": 1000,
+      "balanceUnavailable": null,
+      "balanceTraceId": "179cbb49fce0e7c8b3901839de47ebba",
+      "limitsLeftToday": 965,
+      "billingOrg": "10170500054293",
+      "billingOrgName": "redos7",
+      "billingOrgOverride": false,
+      "balanceMayLag": true,
+      "preview": {
+        "args": [
+          "unity",
+          "ai",
+          "preview",
+          "/Users/server/repomods-220-shop/Authoring/shop220"
+        ],
+        "command": "unity ai preview /Users/server/repomods-220-shop/Authoring/shop220",
+        "fallback": "file:///Users/server/Library/Application%20Support/UnityHub/external-modules/ai/skills/unity-ai/preview/index.html?file=/Users/server/repomods-220-shop/Authoring/shop220/popper.wav&modelId=elevenlabs-sound-effects-v3&modelName=ElevenLabs%20Sound%20Effects%20V3&modality=Sound&pointsCost=2&prompt=Single%20small%20festive%20paper%20party%20popper:%20a%20gentle%20crisp%20pop%20followed%20by%20light%20fluttering%20paper%20confetti.%20Dry%20close%20recording%2C%20no%20room%20echo%2C%20no%20voices%2C%20no%20music%2C%20no%20gunshot%2C%20restrained%20friendly%20party%20foley.&createdAt=2026-12-05T07:55:03.7593670%2B00:00&jobId=01a24532-d200-7466-9cbf-a108c5faef94&assetId=01a24533-04c1-7d02-9cde-5b8614808688"
+      }
+    }
+  ]
+}
