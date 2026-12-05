@@ -17,7 +17,7 @@ namespace StarlightCabaret
         enum View{Rooms,Teams,Players,Scores,Camera,Lights,Screen}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
-        MenuPagePopUp popup;MenuButton template,more,second,third;RectTransform list;TextMeshProUGUI notice;float opened,type;CanvasGroup beneath;float beneathAlpha;Vector3 buttonsHome;
+        MenuPagePopUp popup;MenuButton template,more,second,third;RectTransform list,chrome;TextMeshProUGUI notice;float opened,type;CanvasGroup beneath;float beneathAlpha;Vector3 buttonsHome;
         bool host;readonly List<(View view,MenuButton button)> tabs=new List<(View,MenuButton)>();
         View view;int page,team=1,size=4,hide=3;string signature;float nextRefresh,confirmUntil;string confirming;
         readonly List<GameObject> rows=new List<GameObject>();
@@ -41,6 +41,8 @@ namespace StarlightCabaret
             list.anchorMin=list.anchorMax=new Vector2(.5f,.5f);list.pivot=new Vector2(.5f,1f);list.sizeDelta=new Vector2(ListWidth,Capacity*RowHeight);list.anchoredPosition=new Vector2(0,104);
             // A one-sentence pop-up can afford a huge title; over a list it would cover the first row.
             var title=pageRoot.menuHeader;((RectTransform)title.transform.parent).anchoredPosition=Vector2.up*173;title.enableAutoSizing=false;title.fontSize*=.62f;title.textWrappingMode=TextWrappingModes.NoWrap;
+            chrome=new GameObject("Console navigation",typeof(RectTransform)).GetComponent<RectTransform>();chrome.SetParent(popup.transform,false);chrome.anchorMin=chrome.anchorMax=chrome.pivot=new Vector2(.5f,.5f);chrome.sizeDelta=Vector2.zero;chrome.anchoredPosition=Vector2.zero;
+            popup.okButton.transform.SetParent(chrome,false);
             buttonsHome=new Vector3(0,-174,0);
             var panel=popup.transform.Find("Panel") as RectTransform;if(panel){panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,640/panel.localScale.x);panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,396/panel.localScale.y);}
             popup.bodyTextMesh.raycastTarget=false;
@@ -64,7 +66,7 @@ namespace StarlightCabaret
             float width=ListWidth/choices.Length;
             for(int i=0;i<choices.Length;i++)
             {
-                var choice=choices[i];var b=Instantiate(template,popup.transform,false);b.maxWidth=float.PositiveInfinity;
+                var choice=choices[i];var b=Instantiate(template,chrome,false);b.maxWidth=float.PositiveInfinity;
                 CabaretPauseMenu.SetAction(b,choice.Item2,()=>{view=choice.Item1;page=0;confirming=null;Refresh(true);});
                 b.transform.localScale=Vector3.one*.65f;CabaretPauseMenu.Fit(b,type);
                 CabaretPauseMenu.Pin((RectTransform)b.transform,new Vector3(-ListWidth/2+width*(i+.5f),137,0));tabs.Add((choice.Item1,b));
