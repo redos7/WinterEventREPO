@@ -10,12 +10,12 @@ namespace StarlightCabaret {
  // players play it in step. The server checks the role and every value again.
  internal static class ScreenConsole {
   static void Do(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","screen"},{"command",command}});
-  static string Clock(double seconds){int s=Math.Max(0,(int)seconds);return s>=3600?(s/3600)+":"+(s/60%60).ToString("00")+":"+(s%60).ToString("00"):(s/60)+":"+(s%60).ToString("00");}
+  internal static string Clock(double seconds){int s=Math.Max(0,(int)seconds);return s>=3600?(s/3600)+":"+(s/60%60).ToString("00")+":"+(s%60).ToString("00"):(s/60)+":"+(s%60).ToString("00");}
   /// The link in the clipboard goes to the server as it is: the server takes the video's id out of it or refuses.
   internal static void Paste(){string link=(GUIUtility.systemCopyBuffer??"").Trim();if(link.Length>300)link=link.Substring(0,300);LastPaste=link;Do(new JObject{{"do","add"},{"link",link}});}
   internal static string LastPaste="";
   static string filmFilter="";static int filmPage;
-  static JObject Play=>NativeCabaretClient.World?["screen_play"] as JObject;
+  internal static JObject Play=>NativeCabaretClient.World?["screen_play"] as JObject;
   internal static string Signature(JObject world)=>world==null?"":world["screen"]?.ToString(Newtonsoft.Json.Formatting.None)+"|"+world["screen_ready"]?.ToString(Newtonsoft.Json.Formatting.None)+"|"+((world["screen_play"] as JObject)?["playing"])+((world["screen_play"] as JObject)?["waiting"])+((world["screen_play"] as JObject)?["item"])+"|"+world["stage_roles"]?["broadcast"]+"|"+filmPage+"|"+filmFilter;
   /// Where the video on the screen is now, from the world's playhead and this client's clock.
   internal static double Position(JObject play){if(play==null)return 0;double at=(double?)play["at"]??0;ulong tick=(ulong?)play["tick"]??0;double ticks=NativeProps.TickNow();
@@ -51,10 +51,12 @@ namespace StarlightCabaret {
     liveRow=lines.Count;
     liveText=()=>{var p=Play;if(p==null)return "Экран свободен";bool run=(bool?)p["playing"]==true,wait=(bool?)p["waiting"]==true;
      string state=!run?"пауза":wait?(Position(p)<.01?"загружается":"ждём загрузку"):"идёт";
-     return (run&&!wait?"▶ ":"❚❚ ")+title+" · "+Clock(Position(p))+" / "+Clock(duration)+" · "+state;};
-    lines.Add((liveText(),new (string,UnityAction)[]{(playing?"Пауза":"Дальше",()=>Do(new JObject{{"do",playing?"pause":"resume"}})),("−10 с",()=>Do(new JObject{{"do","seek"},{"seconds",-10}})),("+10 с",()=>Do(new JObject{{"do","seek"},{"seconds",10}}))}));
+     return title+" · "+Clock(Position(p))+" / "+Clock(duration)+" · "+state;};
+    lines.Add((liveText(),Array.Empty<(string,UnityAction)>()));
+    lines.Add(("@screen-timeline",Array.Empty<(string,UnityAction)>()));
+    lines.Add(("Перемотка",new (string,UnityAction)[]{("−1 мин",()=>Seek(-60)),("−10 с",()=>Seek(-10)),(playing?"Пауза":"Продолжить",()=>Do(new JObject{{"do",playing?"pause":"resume"}})),("+10 с",()=>Seek(10)),("+1 мин",()=>Seek(60)),("К времени…",PromptTime)}));
     int n=(int?)ready?["ready"]??0,m=(int?)ready?["players"]??0,failed=(int?)ready?["failed"]??0;
-    lines.Add(("Готово у "+n+" из "+m+(failed>0?" · не грузится у "+failed:"")+" · громкость в зале "+volume+"%",new (string,UnityAction)[]{("Тише",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Max(0,volume-10)}})),("Громче",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Min(100,volume+10)}}))}));
+    lines.Add(("Готово у "+n+" из "+m+(failed>0?" · не грузится у "+failed:"")+" · громкость в зале "+volume+"%",new (string,UnityAction)[]{("Тише",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Max(0,volume-10)}})),("Громче",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Min(100,volume+10)}})),("Следующее",Next)}));
    }
    else lines.Add((shown>0?"Экран сцены: трансляция оператора":"Экран сцены свободен · громкость в зале "+volume+"%",shown>0?Array.Empty<(string,UnityAction)>():new (string,UnityAction)[]{("Тише",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Max(0,volume-10)}})),("Громче",()=>Do(new JObject{{"do","volume"},{"percent",Mathf.Min(100,volume+10)}}))}));
    if(!film)lines.Add(("YouTube · скопируйте ссылку и вставьте её сюда",new (string,UnityAction)[]{("Вставить ссылку",Paste)}));
@@ -71,7 +73,7 @@ namespace StarlightCabaret {
     if(((string)q["source"]=="plex")==film)buttons.Add(("Убрать",()=>Do(new JObject{{"do","remove"},{"item",item}})));
     lines.Add(((item==current?"▶ ":"")+(i+1)+". "+title+(duration>0?" · "+Clock(duration):"")+tail,buttons.ToArray()));
    }
-   if(!own){for(int j=0;j<Math.Min(2,lines.Count);j++)lines[j]=(lines[j].text,Array.Empty<(string,UnityAction)>());}
+   if(!own){for(int j=0;j<Math.Min(4,lines.Count);j++)lines[j]=(lines[j].text,Array.Empty<(string,UnityAction)>());}
    if(film){
     var films=screen["films"] as JObject;
     lines.Add(("Plex · медиатека"+(filmFilter.Length>0?" · «"+filmFilter+"»":""),new (string,UnityAction)[]{("Поиск: вставить",()=>{filmFilter=(GUIUtility.systemCopyBuffer??"").Trim();if(filmFilter.Length>100)filmFilter=filmFilter.Substring(0,100);filmPage=0;}),("Сбросить",()=>{filmFilter="";filmPage=0;})}));
@@ -88,6 +90,21 @@ namespace StarlightCabaret {
    }
    return film?"Фильмы · Plex":"Экран · YouTube";
   }
+  internal static void Seek(float seconds){if(CanControl&&OnScreen)Do(new JObject{{"do","seek"},{"seconds",seconds}});}
+  internal static void SeekTo(double seconds,int item){if(CanControl&&Play!=null&&(int?)Play["item"]==item)Do(new JObject{{"do","seek_to"},{"at",seconds},{"item",item}});}
+  internal static bool ParseTime(string text,out double seconds){
+   seconds=0;var parts=(text??"").Trim().Split(':');if(parts.Length<1||parts.Length>3)return false;
+   for(int i=0;i<parts.Length;i++){if(!int.TryParse(parts[i],out int n)||n<0||(i>0&&n>=60))return false;seconds=seconds*60+n;}
+   return !double.IsInfinity(seconds);
+  }
+  static void PromptTime(){
+   var p=Play;if(p==null)return;int item=(int)p["item"];double duration=(double?)p["duration"]??0;
+   MenuManager.instance.PagePopUpTextInput("Перейти к времени",null,Color.white,"Время: мм:сс или ч:мм:сс (до "+Clock(duration)+")",null,Clock(Position(p)),"Перейти",null,false,12,true,text=>{
+    if(ParseTime(text,out double at)&&at<duration)SeekTo(at,item);
+    else {InputError="Введите время от 0:00 до "+Clock(Math.Max(0,duration-1));InputErrorUntil=Time.unscaledTime+6;}
+   },null);
+  }
+  internal static string InputError;internal static float InputErrorUntil;
   internal static string Poster(string title){
    var screen=NativeCabaretClient.World?["screen"] as JObject;
    var films=screen?["films"] as JObject;
