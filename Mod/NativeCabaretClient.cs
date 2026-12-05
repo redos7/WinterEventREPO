@@ -33,9 +33,10 @@ namespace StarlightCabaret
         internal static bool StockMovement => Instance && Instance.prediction.Stock2;
         internal static bool Enabled => Instance&&Instance.enabledSetting.Value;
         internal static bool ProtectSaves => Instance && Instance.protectSaves;
-        // The world's rate, ticks a second: told by the room (native_tick_hz, from 2.19's world on); a room that does not
-        // say is a 2.18 world, at thirty.
-        internal static float TickHz=30f;
+        // The fixed PhysX profile's rate; validated against the room before prediction starts.
+        internal const int MotorProfile=3;
+        internal const float PhysicsTickHz=50f;
+        internal static float TickHz=PhysicsTickHz;
         internal static int Timestamp => Active ? unchecked((int)(Instance.serverTick * (1000.0 / TickHz) + Mathf.Min(.25f, Time.unscaledTime - Instance.received) * 1000)) : 0;
         ConfigEntry<bool> enabledSetting;
         ConfigEntry<string> hostSetting,roomSetting;
@@ -179,7 +180,7 @@ namespace StarlightCabaret
             StageRoles.Keys(accepting);
             bool flying=StageRoles.Flying;
             float vertical=flying&&accepting?((Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftControl)?1:0)):0;
-            bool jumped=!flying&&accepting&&!DjDeck.KeysActive&&SemiFunc.InputDown(InputKey.Jump);// (At the DJ desk the space bar is play/pause, not a jump.) (A jump goes out in the frame it is pressed, not at the next thirtieth: the server leaves the ground that much sooner after the picture does.)
+            bool jumped=!flying&&accepting&&!DjDeck.KeysActive&&SemiFunc.InputDown(InputKey.Jump);// (At the DJ desk the space bar is play/pause, not a jump.) (A jump goes out in the frame it is pressed, not at the next tick: the server leaves the ground that much sooner after the picture does.)
             if(jumped){jumpPackets=3;nextInput=0;}
             if(prediction.Stock2&&!flying&&accepting&&SemiFunc.InputDown(InputKey.Tumble))
             {
@@ -215,8 +216,8 @@ namespace StarlightCabaret
             }
             if(Time.unscaledTime>=nextInput)
             {
-                // An input a tick of the world's (thirty a second to a 2.18 world): each tick has a word of its own.
-                nextInput=Mathf.Max(nextInput+1f/Mathf.Clamp(TickHz,30,50),Time.unscaledTime);
+                // At most one input per rendered frame, paced to the validated 50 Hz world.
+                nextInput=Mathf.Max(nextInput+1f/TickHz,Time.unscaledTime);
                 var command=new JObject{{"seq",inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",jumpPackets>0}};
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
                 if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
@@ -461,13 +462,15 @@ namespace StarlightCabaret
         {
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
-            TickHz=p["native_tick_hz"] is int hz&&hz>0&&hz<=240?hz:30;
+            if(!(p["native_tick_hz"] is int hz)||hz!=(int)PhysicsTickHz||!(p["native_motor"] is int version)||version!=MotorProfile)
+            {Fail("Несовместимая физика сервера: нужен профиль PhysX 50 Гц версии 2.20 или новее. Обновите мод и сервер вместе.");return;}
+            TickHz=PhysicsTickHz;
             predictionSupported=p["native_motion_ack"] is bool supported&&supported;
-            int motorVersion=p["native_motor"] is int version?version:0;prediction.StockMotor=motorVersion==1;prediction.Stock2=motorVersion>=2;prediction.Ice=world=>Implements("ice")&&CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);lastMotorTick=0;
+            prediction.StockMotor=false;prediction.Stock2=true;prediction.Ice=world=>Implements("ice")&&CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);lastMotorTick=0;
             cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
-            // motor 2: this client walks, jumps, slides and tumbles as the stock game does (and a server that does asks for it).
+            // Profile 3 explicitly negotiates the fixed-step PhysX predictor; profile 2 did not distinguish the old 30 Hz authority from PhysX.
             NativeProps.ClockReset();motionTick=0;
-            var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported},{"motor",2}};
+            var hello=new JObject{{"op","hello"},{"protocol",1},{"map_sha256",mapHash},{"motion_ack",predictionSupported},{"motor",MotorProfile}};
             if(cameraPoseSupported)hello["camera_pose"]=true;
             propsSupported=p["native_props"] is bool props&&props;
             if(propsSupported)hello["props"]=true;
