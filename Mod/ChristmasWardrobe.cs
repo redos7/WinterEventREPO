@@ -20,7 +20,10 @@ namespace StarlightCabaret
             ("Lucía", "Star Chorister", "Lucia"), ("Sylvie", "Sugar-Plum Ballerina", "Sylvie"),
             ("Otto", "Clockwork Toymaker", "Otto"), ("Finn", "Yule Stag Herald", "Finn"),
             ("Lumi", "Aurora Lamplighter", "Lumi"), ("Alba", "Poinsettia Florist", "Alba"),
-            ("Noël", "Father Christmas", "Noel"), ("Yelena", "Snow Maiden", "Yelena")
+            ("Noël", "Father Christmas", "Noel"), ("Yelena", "Snow Maiden", "Yelena"),
+            ("Аврора", "DJ · светлый свитер", "AuroraDJ"), ("Винил", "DJ · ретро-бомбер", "VinylDJ"), ("Призма", "DJ · неоновый футуризм", "PrismDJ"),
+            ("Репортёр", "Оператор · полевая съёмка", "FieldOperator"), ("Нуар", "Оператор · режиссёр", "NoirOperator"), ("Эфир", "Оператор · трансляция", "BroadcastOperator"),
+            ("Гала", "Ведущий · вечерний костюм", "GalaHost"), ("Конферансье", "Ведущий · парадный фрак", "RingmasterHost"), ("Звездочёт", "Ведущий · белое золото", "StarlightHost")
         });
         static readonly AccessTools.FieldRef<GameplayManager, bool> CosmeticsVisible =
             AccessTools.FieldRefAccess<GameplayManager, bool>("cosmetics");
@@ -48,6 +51,9 @@ namespace StarlightCabaret
         }
 
         internal int Selected => choice.Value;
+        internal static string RequiredRole(int preset) => preset <= 10 ? null : preset <= 13 ? "dj" : preset <= 16 ? "operator" : "host";
+        internal static bool Allowed(int preset) => RequiredRole(preset) == null || NativeCabaretClient.Active && RequiredRole(preset) == (string)StageRoles.Mine?["role"]?["kind"];
+        int Effective => Allowed(choice.Value) ? choice.Value : 1;
 
         [HarmonyPatch(typeof(PlayerAvatarMenu), "OnEnable"), HarmonyPostfix]
         static void TrackPreview(PlayerAvatarMenu __instance)
@@ -58,7 +64,7 @@ namespace StarlightCabaret
 
         internal void Select(int index)
         {
-            if (index < 1 || index > Options.Count || index == Selected) return;
+            if (index < 1 || index > Options.Count || index == Selected || !Allowed(index)) return;
             choice.Value = index;
             nextCheck = nextPublish = 0f;
             Tick();
@@ -87,14 +93,14 @@ namespace StarlightCabaret
             bool online = PhotonNetwork.InRoom && !PhotonNetwork.OfflineMode;
             if (NativeCabaretClient.Active && now >= nextPublish)
             {
-                NativeCabaretClient.Costume(choice.Value);
+                NativeCabaretClient.Costume(Effective);
                 nextPublish = now + 1f;
             }
             if (online && now >= nextPublish)
             {
                 var local = PhotonNetwork.LocalPlayer;
-                if (!(local.CustomProperties[Property] is int published) || published != choice.Value)
-                    local.SetCustomProperties(new Properties { { Property, choice.Value } });
+                if (!(local.CustomProperties[Property] is int published) || published != Effective)
+                    local.SetCustomProperties(new Properties { { Property, Effective } });
                 nextPublish = now + 1f;
             }
             foreach (var entry in outfits)
@@ -111,7 +117,7 @@ namespace StarlightCabaret
                 int preset = 0;
                 if (visible)
                 {
-                    if (avatar == PlayerAvatar.instance) preset = choice.Value;
+                    if (avatar == PlayerAvatar.instance) preset = Effective;
                     else if (online && avatar.photonView && avatar.photonView.Owner?.CustomProperties[Property] is int remote &&
                              remote > 0 && remote <= Options.Count) preset = remote;
                 }
@@ -124,7 +130,7 @@ namespace StarlightCabaret
             {
                 if(preview.worldAvatar||preview.iconMakerAvatar)continue;
                 var target=preview.GetComponentInChildren<PlayerCosmetics>(true);
-                if(target&&target.playerAvatarVisuals)Equip(target,choice.Value);
+                if(target&&target.playerAvatarVisuals)Equip(target,Effective);
             }
         }
 
