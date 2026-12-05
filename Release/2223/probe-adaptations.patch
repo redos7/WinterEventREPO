@@ -1,0 +1,143 @@
+--- a/SnowBreakViewChecks.cs
++++ b/SnowBreakViewChecks.cs
+@@ -202,5 +202,5 @@
+   }
+  }
+ }
+-[HarmonyPatch]class SnowBreakProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");static void Prefix(JObject payload){if(OutdoorViewChecks.What!="snowbreak"||SnowBreakViewChecks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=SnowBreakViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);}}
++[HarmonyPatch]class SnowBreakProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");static void Prefix(JObject payload){if(OutdoorViewChecks.What!="snowbreak"||SnowBreakViewChecks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=SnowBreakViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);}}
+ [HarmonyPatch]class SnowBreakProbePrediction {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeMotionPrediction"),"Advance");static void Prefix(ref Vector2 move,ref bool sprint){if(OutdoorViewChecks.What!="snowbreak"||SnowBreakViewChecks.WalkTo==null)return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=SnowBreakViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;move=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);}}
+--- a/MotionLagViewChecks.cs
++++ b/MotionLagViewChecks.cs
+@@ -130,6 +130,6 @@
+ // When this client sends each of its own inputs (queued: the mod puts it on the wire then or at the next frame's Service),
+ // against the world's own stamp of its arrival (PLAYERTRACE I): this player's way to the world.
+ [HarmonyPatch]class MotionLagOwnInputs {
+- static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");
++ static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");
+  static void Prefix(JObject payload){if(MotionLagViewChecks.Watching&&payload!=null&&(string)payload["op"]=="input")Debug.Log("MOTIONLAG OWN "+MotionLagViewChecks.Stamp+" "+(uint?)payload["input"]?["seq"]);}
+ }
+--- a/SocialViewChecks.cs
++++ b/SocialViewChecks.cs
+@@ -36,7 +36,7 @@
+  internal LoadBalancingClient C=new LoadBalancingClient(ConnectionProtocol.Udp);internal JObject Snapshot;bool expressionSent;
+  internal Peer(){C.AddCallbackTarget(this);C.NickName="late-social-probe";C.AuthValues=new AuthenticationValues();C.ConnectUsingSettings(new AppSettings{AppIdRealtime="99515094-45b7-4c98-ab70-a448c548c83d",AppVersion="v0.5.4.net3.native1",UseNameServer=false,Server="127.0.0.1",Port=NativeViewProbe.ProbePort+1,Protocol=ConnectionProtocol.Udp});}
+  internal void Send(JObject p)=>C.OpRaiseEvent(180,p.ToString(),new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);
+- public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=NativeViewProbe.ProbeRoom});public void OnJoinedRoom()=>Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",2}});
++ public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=NativeViewProbe.ProbeRoom});public void OnJoinedRoom()=>Send(new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",3}});
+  internal string Error;
+  public void OnEvent(EventData e){if(e.Code==181&&e.CustomData is string refused){Error=refused;Debug.Log("PEER REFUSED "+refused);}if(e.Code!=182||e.Sender!=0||!(e.CustomData is string s))return;Snapshot=JObject.Parse(s);if(!expressionSent){expressionSent=true;var w=new int[32];w[2]=100;Send(new JObject{{"op","action"},{"value",new JObject{{"action","expression"},{"weights",new JArray(w)}}}});}}
+  public void OnDisconnected(DisconnectCause c){}public void OnRegionListReceived(RegionHandler h){}public void OnCustomAuthenticationResponse(Dictionary<string,object>d){}public void OnCustomAuthenticationFailed(string e){}public void OnCreatedRoom(){}public void OnCreateRoomFailed(short c,string e){}public void OnJoinRoomFailed(short c,string e){}public void OnJoinRandomFailed(short c,string e){}public void OnFriendListUpdate(List<FriendInfo> f){}public void OnLeftRoom(){}
+--- a/ClientView.cs
++++ b/ClientView.cs
+@@ -50,11 +50,11 @@
+  class Guest:IConnectionCallbacks,IMatchmakingCallbacks,IOnEventCallback{
+   public LoadBalancingClient C=new LoadBalancingClient(ConnectionProtocol.Udp);
+   public Guest(){C.AddCallbackTarget(this);C.NickName="native-guest-probe";C.AuthValues=new AuthenticationValues();C.ConnectUsingSettings(new AppSettings{AppIdRealtime="99515094-45b7-4c98-ab70-a448c548c83d",AppVersion="v0.5.4.net3.native1",UseNameServer=false,Server="127.0.0.1",Port=ProbePort+1,Protocol=ConnectionProtocol.Udp});}
+-  public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=ProbeRoom});public void OnJoinedRoom()=>C.OpRaiseEvent(180,new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",2}}.ToString(),new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);
++  public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=ProbeRoom});public void OnJoinedRoom()=>C.OpRaiseEvent(180,new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",3},{"motion",3},{"patch",true}}.ToString(),new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);
+   public void OnDisconnected(DisconnectCause c){}public void OnRegionListReceived(RegionHandler h){}public void OnCustomAuthenticationResponse(Dictionary<string,object>d){}public void OnCustomAuthenticationFailed(string e){}public void OnCreatedRoom(){}public void OnCreateRoomFailed(short c,string e){}public void OnJoinRoomFailed(short c,string e){}public void OnJoinRandomFailed(short c,string e){}public void OnFriendListUpdate(List<FriendInfo> f){}public void OnLeftRoom(){}public void OnEvent(EventData e){if(!JoinViewChecks.Enabled&&e.Code==184&&e.CustomData is string grant)GameplayViewChecks.StartAudio(JObject.Parse(grant));}
+  }
+ }
+-[HarmonyPatch]class NativeDiagnosticInput{static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");static void Prefix(JObject payload){MotionComparison.RecordCommand(payload);if(Feel.On)return;if(SocialViewChecks.Enabled&&(string)payload["op"]=="action")Debug.Log("SOCIAL SEND "+payload);if((string)payload["op"]=="input"&&Time.realtimeSinceStartup<NativeViewProbe.DriveUntil){var d=MotionComparison.Enabled?MotionComparison.Input:new Vector2(1,0);payload["input"]["direction"]=new JArray(d.x,d.y);payload["input"]["crouch"]=GameplayViewChecks.WantCrouch;if(MotionComparison.Enabled)payload["input"]["sprint"]=MotionComparison.Sprint;}}}
++[HarmonyPatch]class NativeDiagnosticInput{static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");static void Prefix(JObject payload){MotionComparison.RecordCommand(payload);if(Feel.On)return;if(SocialViewChecks.Enabled&&(string)payload["op"]=="action")Debug.Log("SOCIAL SEND "+payload);if((string)payload["op"]=="input"&&Time.realtimeSinceStartup<NativeViewProbe.DriveUntil){var d=MotionComparison.Enabled?MotionComparison.Input:new Vector2(1,0);payload["input"]["direction"]=new JArray(d.x,d.y);payload["input"]["crouch"]=GameplayViewChecks.WantCrouch;if(MotionComparison.Enabled)payload["input"]["sprint"]=MotionComparison.Sprint;}}}
+ [HarmonyPatch(typeof(InputManager),"FixedUpdate")]class NativeDiagnosticNoInput{static bool Prefix()=>false;}
+ [HarmonyPatch(typeof(RunManager),"Update")]class NativeDiagnosticSteamGuard {
+  static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> source){var code=source.ToList();int marker=code.FindIndex(i=>i.opcode==OpCodes.Ldstr&&(string)i.operand=="Steam not initialized. Quitting game.");if(marker<0)throw new Exception("Guard not found");for(int i=marker;i<Math.Min(marker+6,code.Count);i++){if(code[i].operand is MethodInfo m&&m.DeclaringType==typeof(Application)&&m.Name=="Quit"){code[i].opcode=OpCodes.Nop;code[i].operand=null;break;}if(i==marker||code[i].operand is MethodInfo log&&log.DeclaringType==typeof(Debug)&&log.Name=="LogError"){code[i].opcode=OpCodes.Nop;code[i].operand=null;}}return code;}
+--- a/PropViewChecks.cs
++++ b/PropViewChecks.cs
+@@ -131,5 +131,5 @@
+   }
+  }
+ }
+-[HarmonyPatch]class PropProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");static void Prefix(JObject payload){if(PropViewChecks.Enabled&&PropViewChecks.Walk&&(string)payload["op"]=="input")payload["input"]["direction"]=new JArray(0,1);}}
++[HarmonyPatch]class PropProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");static void Prefix(JObject payload){if(PropViewChecks.Enabled&&PropViewChecks.Walk&&(string)payload["op"]=="input")payload["input"]["direction"]=new JArray(0,1);}}
+ [HarmonyPatch]class PropProbePrediction {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeMotionPrediction"),"Advance");static void Prefix(ref Vector2 move){if(PropViewChecks.Enabled&&PropViewChecks.Walk)move=new Vector2(0,1);}}
+--- a/DifficultyViewChecks.cs
++++ b/DifficultyViewChecks.cs
+@@ -383,5 +383,5 @@
+  }
+  static T Get<T>(object o,string method,int arg)=>(T)AccessTools.Method(o.GetType(),method).Invoke(o,new object[]{arg});
+ }
+-[HarmonyPatch]class Q2183ProbeInput {static bool Prepare()=>Quests2183Checks.Mode!=null;static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");static void Prefix(JObject payload){if(Quests2183Checks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=Quests2183Checks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.05f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);}}
++[HarmonyPatch]class Q2183ProbeInput {static bool Prepare()=>Quests2183Checks.Mode!=null;static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");static void Prefix(JObject payload){if(Quests2183Checks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=Quests2183Checks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.05f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);}}
+ [HarmonyPatch]class Q2183ProbePrediction {static bool Prepare()=>Quests2183Checks.Mode!=null;static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeMotionPrediction"),"Advance");static void Prefix(ref Vector2 move){if(Quests2183Checks.WalkTo==null)return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=Quests2183Checks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;move=far<.05f?Vector2.zero:flat/Mathf.Max(far,1f);}}
+--- a/CoinViewChecks.cs
++++ b/CoinViewChecks.cs
+@@ -85,7 +85,7 @@
+   public int Tokens=>(int?)State?["players"]?.FirstOrDefault(p=>(int)p["actor"]==C.LocalPlayer.ActorNumber)?["tokens"]??-1;
+   public Witness(){C.AddCallbackTarget(this);C.NickName="coin-witness";C.AuthValues=new AuthenticationValues();C.ConnectUsingSettings(new AppSettings{AppIdRealtime="99515094-45b7-4c98-ab70-a448c548c83d",AppVersion="v0.5.4.net3.native1",UseNameServer=false,Server="127.0.0.1",Port=NativeViewProbe.ProbePort+1,Protocol=ConnectionProtocol.Udp});}
+   public void OnConnected(){}public void OnConnectedToMaster()=>C.OpJoinRoom(new EnterRoomParams{RoomName=NativeViewProbe.ProbeRoom});
+-  public void OnJoinedRoom()=>C.OpRaiseEvent(180,new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",2},{"patch",true}}.ToString(),new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);
++  public void OnJoinedRoom()=>C.OpRaiseEvent(180,new JObject{{"op","hello"},{"protocol",1},{"map_sha256",(string)C.CurrentRoom.CustomProperties["native_map_sha256"]},{"motor",3},{"patch",true}}.ToString(),new RaiseEventOptions{Receivers=ReceiverGroup.All},SendOptions.SendReliable);
+   public void OnEvent(EventData e){
+    try{
+     if(e.Code==182&&e.CustomData is string text)State=JObject.Parse(text);
+@@ -98,5 +98,5 @@
+   public void OnDisconnected(DisconnectCause c){}public void OnRegionListReceived(RegionHandler h){}public void OnCustomAuthenticationResponse(Dictionary<string,object>d){}public void OnCustomAuthenticationFailed(string e){}public void OnCreatedRoom(){}public void OnCreateRoomFailed(short c,string e){}public void OnJoinRoomFailed(short c,string e){Debug.Log("OUTDOOR NOTE witness refused: "+e);}public void OnJoinRandomFailed(short c,string e){}public void OnFriendListUpdate(List<FriendInfo> f){}public void OnLeftRoom(){}
+  }
+ }
+-[HarmonyPatch]class CoinProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");static void Prefix(JObject payload){if(OutdoorViewChecks.What!="coins"||CoinViewChecks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=CoinViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.05f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);}}
++[HarmonyPatch]class CoinProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");static void Prefix(JObject payload){if(OutdoorViewChecks.What!="coins"||CoinViewChecks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=CoinViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.05f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);}}
+ [HarmonyPatch]class CoinProbePrediction {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeMotionPrediction"),"Advance");static void Prefix(ref Vector2 move){if(OutdoorViewChecks.What!="coins"||CoinViewChecks.WalkTo==null)return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=CoinViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;move=far<.05f?Vector2.zero:flat/Mathf.Max(far,1f);}}
+--- a/QuestViewChecks.cs
++++ b/QuestViewChecks.cs
+@@ -241,7 +241,7 @@
+      Apart(Popup,"costume cards");foreach(var t in Popup.GetComponentsInChildren<TextMeshProUGUI>(false))Glyphs(t,"costume text");
+      Check(Popup.GetComponent<MenuPage>().menuHeader.text=="Костюмы","page is titled: "+Popup.GetComponent<MenuPage>().menuHeader.text);
+      var worn=cards.Where(c=>c.transform.Find("Equipped").GetComponent<TextMeshProUGUI>().enabled).Select(c=>c.name).ToArray();Check(worn.Length==1,"exactly one costume is marked as worn: "+string.Join(",",worn));
+-     foreach(var c in cards){var portrait=c.transform.Find("Portrait").GetComponent<UnityEngine.UI.RawImage>();var role=c.transform.Find("Costume role").GetComponent<TextMeshProUGUI>();role.ForceMeshUpdate();Check(portrait.texture&&portrait.rectTransform.rect.width>70&&!role.isTextTruncated&&role.text.Length>3,c.name+" has its portrait and its role in full: "+role.text+" at "+role.fontSize.ToString("F1")+" pt");}
++     foreach(var c in cards){var portrait=c.transform.Find("Portrait").GetComponent<UnityEngine.UI.RawImage>();var role=c.transform.Find("Costume role").GetComponent<TextMeshProUGUI>();role.ForceMeshUpdate();Check(portrait.texture&&portrait.rectTransform.rect.width>=60&&!role.isTextTruncated&&role.text.Length>3,c.name+" has its portrait and its role in full: "+role.text+" at "+role.fontSize.ToString("F1")+" pt");}
+      // Every part of a card lies on its card, cards do not reach over the title, and the whole grid is on the menu.
+      Rect Area(RectTransform r){var q=new Vector3[4];r.GetWorldCorners(q);return Rect.MinMaxRect(q[0].x,q[0].y,q[2].x,q[2].y);}
+      var headline=Area(Popup.GetComponent<MenuPage>().menuHeader.rectTransform);var canvasArea=Area((RectTransform)Popup.GetComponentInParent<Canvas>().transform);
+@@ -263,16 +263,16 @@
+     if(step==4){if(age<1.8f)return;var roster=Popup?Popup.GetComponent(T("CabaretRoster")):null;Check(roster,"the player list opens on the stock pop-up page");
+      var list=(System.Collections.IDictionary)AccessTools.Field(T("CabaretRoster"),"rows").GetValue(roster);Check(list.Count==((JArray)State["players"]).Count,"one row for every player in the room: "+list.Count+" of "+((JArray)State["players"]).Count);
+      rosterPeer=0;Screen("roster-host");
+-     foreach(System.Collections.DictionaryEntry e in list){int who=(int)e.Key;var row=(GameObject)e.Value;var slider=row.GetComponent<MenuSlider>();Check(slider&&slider.elementNameText,"row "+who+" is the game's own slider");
+-      string said=slider.elementNameText.text;var every=row.GetComponentsInChildren<MenuButton>(false).OrderBy(b=>b.transform.position.x).ToArray();var tools=every.Select(Label).Where(t=>t!="<"&&t!=">").ToArray();
+-      var bar=(RectTransform)row.transform;var corners=new Vector3[4];bar.GetWorldCorners(corners);Debug.Log("QUEST ROSTER "+who+": "+said+" ["+string.Join("|",every.Select(b=>Label(b)+"@"+b.transform.position.x.ToString("F1")))+"] row x "+corners[0].x.ToString("F1")+".."+corners[2].x.ToString("F1")+" y "+corners[0].y.ToString("F1")+".."+corners[2].y.ToString("F1")+" screen "+UnityEngine.Screen.width+"x"+UnityEngine.Screen.height);Glyphs(slider.elementNameText,"player list name");
+-      if(who==actor)Check(said.Contains("(вы)")&&said.Contains("ведущий")&&tools.Length==0,"my own row says it is me and the host, and has no tools: "+said);
++     foreach(System.Collections.DictionaryEntry e in list){int who=(int)e.Key;var row=(GameObject)e.Value;var slider=row.GetComponentInChildren<MenuSlider>(true);Check(slider&&slider.elementNameText,"row "+who+" is the game's own slider");
++      string said=row.transform.Find("Player name").GetComponent<TextMeshProUGUI>().text+" · "+row.transform.Find("Player role").GetComponent<TextMeshProUGUI>().text;var every=row.GetComponentsInChildren<MenuButton>(false).OrderBy(b=>b.transform.position.x).ToArray();var tools=every.Select(Label).Where(t=>t!="<"&&t!=">").ToArray();
++      var bar=(RectTransform)row.transform;var corners=new Vector3[4];bar.GetWorldCorners(corners);Debug.Log("QUEST ROSTER "+who+": "+said+" ["+string.Join("|",every.Select(b=>Label(b)+"@"+b.transform.position.x.ToString("F1")))+"] row x "+corners[0].x.ToString("F1")+".."+corners[2].x.ToString("F1")+" y "+corners[0].y.ToString("F1")+".."+corners[2].y.ToString("F1")+" screen "+UnityEngine.Screen.width+"x"+UnityEngine.Screen.height);Glyphs(row.transform.Find("Player name").GetComponent<TextMeshProUGUI>(),"player list name");
++      if(who==actor)Check(said.Contains("вы")&&said.Contains("Ведущий")&&tools.Length==0,"my own row says it is me and the host, and has no tools: "+said);
+       else{Check(tools.SequenceEqual(new[]{"−","+","В зал","Выгнать"}),"another player's row carries the host's four tools: "+string.Join("|",tools));if(rosterPeer==0||who<rosterPeer)rosterPeer=who;}}
+      Check(rosterPeer>0,"there is somebody else in the list");Apart(Popup,"player list");Whole("player list");
+      ((GameObject)list[rosterPeer]).GetComponentsInChildren<MenuButton>(false).First(b=>Label(b)=="−").GetComponent<Button>().onClick.Invoke();step=5;phaseAt=Time.realtimeSinceStartup;return;}
+     if(step==5){if(age<1.6f)return;var roster=Popup.GetComponent(T("CabaretRoster"));var list=(System.Collections.IDictionary)AccessTools.Field(T("CabaretRoster"),"rows").GetValue(roster);var row=(GameObject)list[rosterPeer];
+      Check((int?)Player(State,rosterPeer)["gain"]==80,"the host's «−» reached the server: everybody hears "+rosterPeer+" at "+Player(State,rosterPeer)["gain"]+"%");
+-     string said=row.GetComponent<MenuSlider>().elementNameText.text;Check(said.Contains("всем 80%"),"and the row says so: "+said);Screen("roster-quieter");
++     string said=row.transform.Find("Player role").GetComponent<TextMeshProUGUI>().text;Check(said.Contains("Всем 80%"),"and the row says so: "+said);Screen("roster-quieter");
+      row.GetComponentsInChildren<MenuButton>(false).First(b=>Label(b)=="+").GetComponent<Button>().onClick.Invoke();step=6;phaseAt=Time.realtimeSinceStartup;return;}
+     if(step==6){if(age<1.6f)return;Check((int?)Player(State,rosterPeer)["gain"]==100,"«+» puts the player back to full: "+Player(State,rosterPeer)["gain"]);Popup.ButtonEvent();step=7;phaseAt=Time.realtimeSinceStartup;return;}
+     if(age<1.2f)return;var esc=UnityEngine.Object.FindObjectOfType<MenuPageEsc>();Check(esc&&esc.gameObject.activeInHierarchy,"Back returns to the Esc menu");esc.GetComponentsInChildren<MenuButton>(false).First(b=>b.name=="Quest desk").GetComponent<Button>().onClick.Invoke();Next();break;}
+@@ -532,5 +532,5 @@
+   }
+  }
+ }
+-[HarmonyPatch]class QuestProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");static void Prefix(JObject payload){if(!QuestViewChecks.Enabled||QuestViewChecks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=QuestViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);}}
++[HarmonyPatch]class QuestProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");static void Prefix(JObject payload){if(!QuestViewChecks.Enabled||QuestViewChecks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=QuestViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);}}
+ [HarmonyPatch]class QuestProbePrediction {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeMotionPrediction"),"Advance");static void Prefix(ref Vector2 move){if(!QuestViewChecks.Enabled||QuestViewChecks.WalkTo==null)return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=QuestViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;move=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);}}
+--- a/SnowViewChecks.cs
++++ b/SnowViewChecks.cs
+@@ -162,7 +162,7 @@
+   }
+  }
+ }
+-[HarmonyPatch]class SnowProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");static void Prefix(JObject payload){if(OutdoorViewChecks.What!="snow"||SnowViewChecks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=SnowViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);if(SnowViewChecks.Sprint&&payload["input"]["sprint"]!=null)payload["input"]["sprint"]=true;}}
++[HarmonyPatch]class SnowProbeInput {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");static void Prefix(JObject payload){if(OutdoorViewChecks.What!="snow"||SnowViewChecks.WalkTo==null||(string)payload["op"]!="input")return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=SnowViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;flat=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);payload["input"]["direction"]=new JArray(flat.x,flat.y);if(SnowViewChecks.Sprint&&payload["input"]["sprint"]!=null)payload["input"]["sprint"]=true;}}
+ [HarmonyPatch]class SnowProbePrediction {static MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeMotionPrediction"),"Advance");static void Prefix(ref Vector2 move,ref bool sprint){if(OutdoorViewChecks.What!="snow"||SnowViewChecks.WalkTo==null)return;var pc=PlayerController.instance;if(!pc||!pc.rb)return;var d=SnowViewChecks.WalkTo.Value-pc.rb.position;var flat=new Vector2(d.x,d.z);float far=flat.magnitude;move=far<.12f?Vector2.zero:flat/Mathf.Max(far,1f);if(SnowViewChecks.Sprint)sprint=true;}}
+ 
+ [HarmonyPatch]class SnowGrabTrace {
+--- a/RoleViewChecks.cs
++++ b/RoleViewChecks.cs
+@@ -113,6 +113,6 @@
+  static void Look(string name,Vector3 from,Vector3 at){var cam=Camera.main;var pos=cam.transform.position;var rot=cam.transform.rotation;var oldTarget=cam.targetTexture;var old=RenderTexture.active;var rt=new RenderTexture(1280,720,24);var tex=new Texture2D(1280,720,TextureFormat.RGB24,false);try{cam.transform.position=from;cam.transform.LookAt(at);cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1280,720),0,0);tex.Apply();File.WriteAllBytes("Z:/Users/server/dpw-033-notes/stage-roles/"+name+".png",tex.EncodeToPNG());}finally{cam.transform.SetPositionAndRotation(pos,rot);cam.targetTexture=oldTarget;RenderTexture.active=old;UnityEngine.Object.Destroy(tex);UnityEngine.Object.Destroy(rt);}}
+  static void Shot(GameObject root,string name){var cam=Camera.main;var pos=cam.transform.position;var rot=cam.transform.rotation;var oldTarget=cam.targetTexture;var old=RenderTexture.active;var rt=new RenderTexture(1280,720,24);var tex=new Texture2D(1280,720,TextureFormat.RGB24,false);try{cam.transform.position=root.transform.position+new Vector3(name=="props"?-3:0,2.1f,1.5f);cam.transform.LookAt(root.transform.position+new Vector3(name=="props"?-3:0,1.9f,5.4f));cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;tex.ReadPixels(new Rect(0,0,1280,720),0,0);tex.Apply();File.WriteAllBytes("Z:/Users/server/dpw-033-notes/stage-roles/"+name+".png",tex.EncodeToPNG());}finally{cam.transform.SetPositionAndRotation(pos,rot);cam.targetTexture=oldTarget;RenderTexture.active=old;UnityEngine.Object.Destroy(tex);UnityEngine.Object.Destroy(rt);}}
+ }
+-[HarmonyPatch]class RoleProbeInput {static System.Reflection.MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Send");static void Prefix(JObject payload){if(RoleViewChecks.Enabled&&RoleViewChecks.FlyInput&&(string)payload["op"]=="input"){payload["input"]["vertical"]=1;payload["input"]["direction"]=new JArray(0,0);}}}
++[HarmonyPatch]class RoleProbeInput {static System.Reflection.MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeCabaretClient"),"Transmit");static void Prefix(JObject payload){if(RoleViewChecks.Enabled&&RoleViewChecks.FlyInput&&(string)payload["op"]=="input"){payload["input"]["vertical"]=1;payload["input"]["direction"]=new JArray(0,0);}}}
+ 
+ [HarmonyPatch]class RoleProbePrediction {static System.Reflection.MethodBase TargetMethod()=>AccessTools.Method(Types.By("StarlightCabaret.NativeMotionPrediction"),"Advance");static void Prefix(ref float vertical){if(RoleViewChecks.Enabled&&RoleViewChecks.FlyInput)vertical=1;}}

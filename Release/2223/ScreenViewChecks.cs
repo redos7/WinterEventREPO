@@ -5,7 +5,7 @@ static class ScreenViewChecks {
  static Type T(string n)=>Types.By("StarlightCabaret."+n);
  static object F(object o,string n)=>AccessTools.Field(o.GetType(),n).GetValue(o);
  static JObject State=>(JObject)F(owner,"state");static JObject Play=>State?["screen_play"] as JObject;
- static string ID=>plex?"plex0000000011":"SyncCheck01";
+ static string ID=>plex?"plex0000000011":(Environment.GetEnvironmentVariable("RED_SCREEN_YOUTUBE")??"SyncCheck01");
  static void Check(bool ok,string why){if(!ok)throw new Exception("SCREEN UI FAIL "+why);Debug.Log("SCREEN UI PASS "+why);}
  static void Next(){stage++;at=Time.realtimeSinceStartup;}
  static void Command(JObject c)=>AccessTools.Method(T("NativeCabaretClient"),"QuestAction").Invoke(null,new object[]{new JObject{{"action","screen"},{"command",c}}});

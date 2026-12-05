@@ -7,3 +7,14 @@ Server `seek_to` binds the absolute position to the displayed item, checks host 
 Validation evidence will be recorded here after the final build. Runtime probe drives the real mouse through the game's input device for timeline and +10 s, then opens/confirms the stock text input and checks decoded playback at the new position; Plex additionally checks pinned controls across catalog pages. Local synthetic video uses the YouTube queue/playback path; Plex uses a real NAS film in the isolated stand, not the live room.
 
 UI references: Unity uGUI RectTransform/Basic Layout documentation; existing QuestConsole and DJ seek controls (no new framework or package).
+
+Probe preflight: the default adapter build was older than production; all final runs pin a copy of the installed adapter (SHA a3fe113ba5cef84554bbed340e2db7f05e4b2fdd1062a028db48b22978befbaf). Scratch SDK guests negotiate motor 3, and scripted input hooks Transmit. Existing wardrobe/roster probes were adapted to the already-shipped 61-unit portraits and separately labelled roster wrapper (stock slider is a child; role/gain text has its own label). Assertions still check the visible labels, host tools, replicated gain and layout. No wardrobe/roster production code was changed for this release. The first short-video +10-second assertion was corrected to start sufficiently before the end instead of ignoring the server's end clamp.
+
+## Final candidate results
+
+- Source candidate 65ae242; tested/package DLL SHA-256 `7674aa8230599495dd05fde3a9fe3191932a732bfee74cb6770562ce50bcd564`.
+- Rust: 287 passed, 4 ignored. Includes item-bound, host-only hour seek, paused seek, end clamp and stale-item rejection.
+- Game: 5/5 final scenarios passed (YouTube-path synthetic clip controls; real Plex film at one hour; roles; props; full host/quest/train sequence). See verified/latest-results.json; failed stale-probe attempts remain in results.jsonl.
+- Bridge resilience: 13/13. Adapter unchanged. Package manifest and DLL hash verified.
+- Visual reviews: removed unsupported pause glyphs; kept transport separate from browsing, made Next independent of pagination, removed the redundant bottom Next while a video plays. Final Plex page-two capture confirms the player stays visible, poster rows and buttons do not collide.
+- The previously documented 2.22.1 motion-yaw sampling issue is not changed or claimed fixed by this scoped UI release.

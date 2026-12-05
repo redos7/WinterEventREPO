@@ -1,0 +1,357 @@
+Mono path[0] = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/Managed'
+Mono config path = 'Z:/Users/server/repomods-luxon/native-client-diagnostic/game/MonoBleedingEdge/etc'
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.28f1 (405e1800b434)
+[Subsystems] Discovering subsystems at path Z:/Users/server/repomods-luxon/native-client-diagnostic/game/REPO_Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeClientWorkerJobs
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Apple M2 Pro (ID=0xf0803f0)
+    Vendor:   Unknown (ID=106b)
+    VRAM:     16384 MB
+    Driver:   31.0.0.0
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.127 seconds
+- Finished resetting the current domain, in  0.006 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Failed to query the ID3D11Device5 interface from the video device
+Dedicated video D3D11 device creation failed (error: 0x80004002). This device is used specifically for video decoding, we will use software video decoding instead.
+[Message:   BepInEx] BepInEx 5.4.23.5 - REPO (11/19/2026 3:58:08 AM)
+[Info   :   BepInEx] Running under Unity v6000.3.28.4218392
+[Info   :   BepInEx] CLR runtime version: 4.0.30319.42000
+[Info   :   BepInEx] Supports SRE: True
+[Info   :   BepInEx] System platform: Bits64, Windows
+[Message:   BepInEx] Preloader started
+[Info   :   BepInEx] Loaded 1 patcher method from [BepInEx.Preloader 5.4.23.5]
+[Info   :   BepInEx] 1 patcher plugin loaded
+[Info   :   BepInEx] Patching [UnityEngine.CoreModule] with [BepInEx.Chainloader]
+[Message:   BepInEx] Preloader finished
+[Message:   BepInEx] Chainloader ready
+[Message:   BepInEx] Chainloader started
+[Info   :   BepInEx] 3 plugins to load
+[Info   :   BepInEx] Loading [RED Dedicated Host 0.2.0]
+[Info   :RED Dedicated Host] Dedicated mode not enabled; game behavior unchanged.
+[Info   :   BepInEx] Loading [Starlight Cabaret 2.22.3]
+[Info   :Starlight Cabaret] Starlight Cabaret ready. Use Join Event Server for the native server.
+[Info   :   BepInEx] Loading [Native view integration diagnostic 0.1.0]
+FRAME COST timing 881 methods
+LOOP COST markers set
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabStarted and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name StartGrabbing and parameters 
+[Warning:  HarmonyX] AccessTools.Method: Could not find method for type PhysGrabber and name GrabLogic and parameters 
+[Info   :Native view integration diagnostic] Native view test enabled; Unity is ONLY a client, backend is Rust.
+[Message:   BepInEx] Chainloader startup complete
+<RI> Initializing input.
+EnableMouseInPointer failed with the following error: Call not implemented.
+Using Windows.Gaming.Input
+<RI> Input initialized.
+d3d11: QueryInterface(IDXGISwapChain2) failed (80004002).
+UnloadTime: 4.540700 ms
+Odin Serializer ArchitectureInfo initialization with defaults (all unaligned read/writes disabled).
+Odin Serializer detected whitelisted runtime platform WindowsPlayer and memory read test succeeded; enabling all unaligned memory read/writes.
+Unity - Installation ID: f641d913-50d4-41e4-7afe-361f31d11615
+Steamworks failed to initialize. Error: System.Exception: SteamApi_Init failed with NoSteamClient - error: Cannot create IPC pipe to Steam client process.  Steam is probably not running.
+  at Steamworks.SteamClient.Init (System.UInt32 appid, System.Boolean asyncCallbacks) [0x00110] in <ed54165c48524e3787d30b648882ce1c>:0 
+  at Platforms.Steam.SteamPlatform.Initialise () [0x00000] in Assets/Platforms/Steam/SteamPlatform.cs:18 
+VERSION: v0.5.4
+Commands Loaded (Chat): 8
+Commands Loaded (Debug): 26
+[MetaSave] MetaSave.es3 found
+FRAME COST 1 frames in 6.5 s = 0.2 fps, 6507 ms/frame; mod 37.4 ms/frame: NativeCabaretClient.Update 24.4 ms/frame (1); PhysGrabber.FixedUpdate 3.2 ms/frame (1); CabaretPlugin.FixedUpdate 3.0 ms/frame (1); CabaretPlugin.Update 2.1 ms/frame (1); ToolBackAway.FixedUpdate 2.1 ms/frame (1); PlayerAvatar.FixedUpdate 1.1 ms/frame (1); PlayerController.FixedUpdate 0.8 ms/frame (1); TutorialDirector.FixedUpdate 0.3 ms/frame (1); ItemUpgradePlayerTumbleWingsLogic.FixedUpdate 0.2 ms/frame (1); InputManager.FixedUpdate 0.1 ms/frame (1); PlayerAvatarMenu.FixedUpdate 0.1 ms/frame (1)
+LOOP COST per frame, ms (1 frames): EarlyUpdate.ScriptRunDelayedStartupFrame 1650.0; FixedUpdate.ScriptRunBehaviourFixedUpdate 41.2; PreUpdate.NewInputUpdate 34.8; FixedUpdate.ScriptRunDelayedFixedFrameRate 32.6; FixedUpdate.PhysicsFixedUpdate 16.4; EarlyUpdate.InsightsUpdate 9.2; PreUpdate.SendMouseEvents 6.8; PreUpdate.AIUpdate 1.9; PreUpdate.UpdateVideo 1.7
+Log: Error - [2026-12-05 21:10:46.827] [1824] (command_register_win.cpp:41): Unable to write first value to registry
+Unity - Player ID: eNxIXiC35dydyK1OUr0joU93Fu82
+[RemoteConfig] New settings loaded this session; update values accordingly.
+FRAME COST 429 frames in 5.0 s = 85.7 fps, 12 ms/frame; mod 1.6 ms/frame: PlayerAvatarVisuals.Update 0.1 ms/frame (488); PhysGrabber.Update 0.1 ms/frame (429); InventorySpot.Update 0.1 ms/frame (1209); LevelGenerator.Update 0.1 ms/frame (429); SemiUI.Update 0.1 ms/frame (14411); PlayerExpression.Update 0.1 ms/frame (488); PlayerSpringImpulse.Update 0.1 ms/frame (3851); PlayerAvatar.Update 0.0 ms/frame (429); PlayerEyes.Update 0.0 ms/frame (488); CameraAim.Update 0.0 ms/frame (429); MapShopScreen.Update 0.0 ms/frame (429); EnvironmentDirector.Update 0.0 ms/frame (429)
+LOOP COST per frame, ms (431 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 6.2; Update.ScriptRunBehaviourUpdate 2.0; PostLateUpdate.FinishFrameRendering 1.5; PostLateUpdate.PlayerUpdateCanvases 0.5; Update.ScriptRunDelayedDynamicFrameRate 0.4; EarlyUpdate.ExecuteMainThreadJobs 0.3; FixedUpdate.PhysicsFixedUpdate 0.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.2; TimeUpdate.(end) 0.1
+FRAME COST 566 frames in 5.0 s = 113.0 fps, 9 ms/frame; mod 0.6 ms/frame: PlayerAvatarVisuals.Update 0.0 ms/frame (566); PlayerExpression.Update 0.0 ms/frame (566); InventorySpot.Update 0.0 ms/frame (1698); PlayerSpringImpulse.Update 0.0 ms/frame (4528); PlayerAvatar.Update 0.0 ms/frame (566); SemiUI.Update 0.0 ms/frame (19244); HaulUI.Update 0.0 ms/frame (566); PhysGrabber.Update 0.0 ms/frame (566); PlayerEyes.Update 0.0 ms/frame (566); PlayerAvatarRightArm.Update 0.0 ms/frame (566); CameraAim.Update 0.0 ms/frame (566); CurrencyUI.Update 0.0 ms/frame (566)
+LOOP COST per frame, ms (566 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 6.8; PostLateUpdate.FinishFrameRendering 0.7; Update.ScriptRunBehaviourUpdate 0.7; FixedUpdate.PhysicsFixedUpdate 0.1; TimeUpdate.(end) 0.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.0; PreLateUpdate.DirectorUpdateAnimationEnd 0.0; PreLateUpdate.DirectorUpdateAnimationBegin 0.0; PostLateUpdate.PlayerUpdateCanvases 0.0
+leaving photon
+Steam: Leaving lobby...
+Leave to Main Menu
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 42.873500 ms
+Unloading 518 unused Assets to reduce memory usage. Loaded Objects now: 29290.
+Total: 84.192000 ms (FindLiveObjects: 1.172100 ms CreateObjectMapping: 0.815400 ms MarkObjects: 79.918500 ms  DeleteObjects: 2.283300 ms)
+
+[InputManager] Switch to UI Inputs
+NATIVE VIEW requested
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=True
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Can't Generate Mesh, No Font Asset has been assigned.
+NATIVE VIEW status=Подключение к серверу… active=False viewing=False generated=True
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unable to find a font file with the specified Family Name [LegacyRuntime] and Style [Regular].
+Unable to load font face for [LegacyRuntime]. Make sure "Include Font Data" is enabled in the Font Import Settings.
+Unloading 5 Unused Serialized files (Serialized files now loaded: 4)
+[Native Cabaret] own colours said: 00
+[Native Cabaret] guests are drawn from the game's own avatar «PlayerAvatar/Player Visuals»: 39 renderers
+[Native Cabaret] a guest takes its colours on 18 parts
+[Native Cabaret] view: 1 others in the room, 1 drawn, quiet spells 0, last word 0 ms ago
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+UnloadTime: 19.319900 ms
+Unloading 116 unused Assets to reduce memory usage. Loaded Objects now: 30056.
+Total: 81.290300 ms (FindLiveObjects: 1.000400 ms CreateObjectMapping: 0.763000 ms MarkObjects: 78.784300 ms  DeleteObjects: 0.738100 ms)
+
+[InputManager] Switch to Player Inputs
+Unloading 3 Unused Serialized files (Serialized files now loaded: 4)
+UnloadTime: 6.269500 ms
+Unloading 2064 unused Assets to reduce memory usage. Loaded Objects now: 29803.
+Total: 80.347600 ms (FindLiveObjects: 0.975900 ms CreateObjectMapping: 0.739100 ms MarkObjects: 75.924300 ms  DeleteObjects: 2.707300 ms)
+
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=False
+FRAME COST 304 frames in 5.0 s = 60.7 fps, 16 ms/frame; mod 2.6 ms/frame: NativeCabaretClient.Update 0.9 ms/frame (304); NativeCabaretClient.OnGUI 0.5 ms/frame (608); TruckMenuAnimated.Update 0.1 ms/frame (52); NativeCabaretVoice.Update 0.1 ms/frame (23); GameDirector.Update 0.1 ms/frame (297); PlayerExpression.Update 0.1 ms/frame (340); MenuManager.Update 0.1 ms/frame (304); MenuPlayerHead.Update 0.1 ms/frame (52); InventorySpot.Update 0.0 ms/frame (834); SemiUI.Update 0.0 ms/frame (10522); PlayerAvatarVisuals.Update 0.0 ms/frame (341); PhysGrabber.Update 0.0 ms/frame (297)
+LOOP COST per frame, ms (304 frames): TimeUpdate.WaitForLastPresentationAndUpdateTime 5.6; Update.ScriptRunBehaviourUpdate 5.4; EarlyUpdate.UpdatePreloading 2.1; PostLateUpdate.FinishFrameRendering 1.5; EarlyUpdate.ScriptRunDelayedStartupFrame 0.4; PostLateUpdate.PlayerUpdateCanvases 0.4; PreLateUpdate.ScriptRunBehaviourLateUpdate 0.2; FixedUpdate.PhysicsFixedUpdate 0.1; Update.ScriptRunDelayedDynamicFrameRate 0.1
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=False
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=False
+[Starlight Cabaret] DJ booth parts: platters 2, needles 2
+[Starlight Cabaret] Clock tower: 700 triangles of the old block removed
+[Starlight Cabaret] Clock tower: 16 faces of the middle canopy's snow turned right side out
+[Starlight Cabaret] Clock tower built on the ridge (roof snow 5.49 there, 4.81 1.5 m down the slope): 6640 vertices, 3 dials showing 21:11:06
+[Starlight Cabaret] Grounds: a range of 1584 triangles, 22 props, 29 lamp posts, 45 more spruces, 20 trees of the estate off the bank, 58004 triangles of drifts, embankment and gallery
+[Starlight Cabaret] Signboards: 2860 triangles of the old lettering removed, 15 boards hung, 6 of them carry the server's name; type Teko-VariableFont_wght SDF 1
+[Starlight Cabaret] Hall tree: 295 boughs, 125 ornaments, 745 beads, 50974 triangles
+[Starlight Cabaret] Garland light: 16 lamps follow 158 bulbs of the hall
+[Starlight Cabaret] Festive lights: 723 garland lamps, 234 tree lamps, tree 4.3 m at (5.25, 0.00, 5.65)
+[Starlight Cabaret] Night sky: 2104 stars (54 named), moon with glow, 2 aurora curtains
+[Starlight Cabaret] Moonlight: key 0.56 with shadows to 70 m, 4 old spots put out, 6 shafts under the vault
+[Info   :Starlight Cabaret] Stock start room put out of sight: 1 more thing(s) beyond renderers and lights (its screen canvas among them)
+[Starlight Cabaret] Stall dressed: flame True, lantern True, steam True, lettering 2
+[Starlight Cabaret] Train route: headlamp (was Spot 2.80 to 10 m) with its shaft, firebox, sparks and snow spray, 17 lanterns along the line, 6 lights in the ice arcade
+[Starlight Cabaret] Hall light scenes: 43 hall lamps (3 house, 1 key, 2 wash, 12 candles, 8 tree, 1 amber, 16 pools), 12 scene fixtures
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=False
+[Starlight Cabaret] Snow: lumps of the estate's own snow in 3 shapes, 12 modelled snowmen give way to built ones; bursts: powder lit (Particles/Standard Surface), clods of Fresh snow (Standard)
+[Native Cabaret] Creaking floor: no chalk shown here
+[Native Cabaret] Coin stack: the game's token stack copied under Game Hud
+[Native Cabaret] Map coin drawn as Surplus Valuable - Small / Coin ((1.155, 0.202, 1.000) -> 0.36 m across), sounds game: extraction point surplus spawn
+[Starlight Cabaret] Stock start room: 18 thing(s) had come on and were put out: ParticleSystemRenderer «Particle System Bits», ParticleSystemRenderer «Particle System Bits Small», ParticleSystemRenderer «Particle System Smoke», ParticleSystemRenderer «Particle System Bits», ParticleSystemRenderer «Particle System Bits Small», ParticleSystemRenderer «Particle System Smoke»
+FRAME COST 113 frames in 6.5 s = 17.4 fps, 58 ms/frame; mod 14.7 ms/frame: QuestRooms.Update 9.5 ms/frame (1); Snowmen.Update 1.2 ms/frame (1); NativeProps.Update 0.7 ms/frame (1); MapCoins.Update 0.4 ms/frame (1); NativeCabaretClient.Update 0.4 ms/frame (113); CabaretPlugin.Update 0.3 ms/frame (113); StageRoles.LateUpdate 0.2 ms/frame (1); HallLightScenes.LateUpdate 0.1 ms/frame (1); CabaretPlugin.FixedUpdate 0.1 ms/frame (68); FestiveLights.LateUpdate 0.1 ms/frame (1); FestiveShop.Update 0.1 ms/frame (1); DrinkPresentation.LateUpdate 0.1 ms/frame (1)
+LOOP COST per frame, ms (111 frames): PostLateUpdate.ScriptRunDelayedDynamicFrameRate 30.3; Update.ScriptRunBehaviourUpdate 14.0; TimeUpdate.WaitForLastPresentationAndUpdateTime 4.2; EarlyUpdate.ScriptRunDelayedStartupFrame 2.4; Update.ScriptRunDelayedDynamicFrameRate 1.7; PostLateUpdate.FinishFrameRendering 1.2; EarlyUpdate.UpdatePreloading 1.1; PreLateUpdate.ScriptRunBehaviourLateUpdate 1.1; PostLateUpdate.PlayerUpdateCanvases 0.9
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=False
+[Native Cabaret] QuestWing.glb read in 296 ms
+[Starlight Cabaret] Stock start room: 1 thing(s) had come on and were put out: Light «Point Light»
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=False
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=False
+[Starlight Cabaret] Throw ring: Throw strength[RectTransform CanvasGroup], Ringbar[RectTransform], Image (2)[RectTransform CanvasRenderer Image], Image (1)[RectTransform CanvasRenderer Image], Image[RectTransform CanvasRenderer Image]
+[Starlight Cabaret] Throw: the strength shows on a copy of the game's overcharge ring (Game Hud, active True)
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+STOCK MOTOR {
+  "walk": 2.0,
+  "sprint": 5.0,
+  "crouch": 1.0,
+  "friction": 10.0,
+  "sprintAcceleration": 10.0,
+  "mass": 2.0,
+  "damping": 0.0,
+  "fixedDt": 0.0199999921,
+  "targetFPS": 120
+}
+NATIVE VIEW body ready (-0.92, -0.12, -74.84)
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+[Starlight Cabaret] Snowfall: 4320 flakes; the plan of roofs was drawn from 1262029 triangles and 29 roof slabs in 4.0 s
+[Starlight Cabaret] Snowfall: the picture has 423 rows, view 70 degrees; least flake 8.6 mm across a metre away
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+PROP PASS shipped map carries thirteen estate props, forty-five quest-room props (forty-six from 2.18.3: the torn photograph's half), the thirty cups of the tables and the six of the stall (and from 2.17 on thirty-six lumps of snow)
+PROP PASS shipped prop 0 Native prop 0 • gift rests where the server has it (3.40, 0.20, -80.60)
+PROP PASS shipped prop 1 Native prop 1 • gift rests where the server has it (3.90, 0.15, -80.20)
+PROP PASS shipped prop 2 Native prop 2 • gift rests where the server has it (3.60, 0.15, -79.70)
+PROP PASS shipped prop 3 Native prop 3 • gift rests where the server has it (-9.40, 0.23, -89.60)
+PROP PASS shipped prop 4 Native prop 4 • gift rests where the server has it (-8.80, 0.18, -89.90)
+PROP PASS shipped prop 5 Native prop 5 • gift rests where the server has it (-8.30, 0.20, -89.30)
+PROP PASS shipped prop 6 Native prop 6 • gift rests where the server has it (-8.30, 0.55, -89.30)
+PROP PASS shipped prop 7 Native prop 7 • snowball rests where the server has it (-9.00, 0.20, -88.90)
+PROP PASS shipped prop 8 Native prop 8 • snowball rests where the server has it (-8.50, 0.18, -88.70)
+PROP PASS shipped prop 9 Native prop 9 • snowball rests where the server has it (-9.60, 0.24, -88.80)
+PROP PASS shipped prop 10 Native prop 10 • trunk rests where the server has it (-7.90, 0.23, -90.30)
+PROP PASS shipped prop 11 Native prop 11 • keg rests where the server has it (-9.90, 0.35, -89.40)
+PROP PASS shipped prop 12 Native prop 12 • crate rests where the server has it (-10.60, 0.50, -88.60)
+PROP PASS shipped prop 13 Native prop 13 • weight rests where the server has it (197.50, 0.10, -96.00)
+PROP PASS shipped prop 14 Native prop 14 • weight rests where the server has it (198.50, 0.11, -96.00)
+PROP PASS shipped prop 15 Native prop 15 • weight rests where the server has it (199.50, 0.12, -96.00)
+PROP PASS shipped prop 16 Native prop 16 • weight rests where the server has it (200.50, 0.13, -96.00)
+PROP PASS shipped prop 17 Native prop 17 • weight rests where the server has it (201.50, 0.14, -96.00)
+PROP PASS shipped prop 18 Native prop 18 • weight rests where the server has it (202.50, 0.17, -96.00)
+PROP PASS shipped prop 19 Native prop 19 • chest rests where the server has it (220.00, 0.25, -98.50)
+PROP PASS shipped prop 20 Native prop 20 • crate rests where the server has it (157.60, 0.30, -70.80)
+PROP PASS shipped prop 21 Native prop 21 • crate rests where the server has it (158.80, 0.30, -70.80)
+PROP PASS shipped prop 22 Native prop 22 • crate rests where the server has it (160.00, 0.30, -70.80)
+PROP PASS shipped prop 23 Native prop 23 • crate rests where the server has it (161.20, 0.30, -70.80)
+PROP PASS shipped prop 24 Native prop 24 • crate rests where the server has it (162.40, 0.30, -70.80)
+PROP PASS shipped prop 25 Native prop 25 • parcel_red rests where the server has it (176.85, 0.18, -71.10)
+PROP PASS shipped prop 26 Native prop 26 • parcel_green rests where the server has it (178.95, 0.18, -71.10)
+PROP PASS shipped prop 27 Native prop 27 • parcel_blue rests where the server has it (181.05, 0.18, -71.10)
+PROP PASS shipped prop 28 Native prop 28 • parcel_gold rests where the server has it (183.15, 0.18, -71.10)
+PROP PASS shipped prop 29 Native prop 29 • parcel_red rests where the server has it (176.85, 0.18, -70.20)
+PROP PASS shipped prop 30 Native prop 30 • parcel_green rests where the server has it (178.95, 0.18, -70.20)
+PROP PASS shipped prop 31 Native prop 31 • parcel_blue rests where the server has it (181.05, 0.18, -70.20)
+PROP PASS shipped prop 32 Native prop 32 • parcel_gold rests where the server has it (183.15, 0.18, -70.20)
+PROP PASS shipped prop 33 Native prop 33 • gear_1 rests where the server has it (197.60, 0.06, -71.00)
+PROP PASS shipped prop 34 Native prop 34 • gear_2 rests where the server has it (199.20, 0.06, -71.00)
+PROP PASS shipped prop 35 Native prop 35 • gear_3 rests where the server has it (200.80, 0.06, -71.00)
+PROP PASS shipped prop 36 Native prop 36 • gear_4 rests where the server has it (202.40, 0.06, -71.00)
+PROP PASS shipped prop 37 Native prop 37 • plank rests where the server has it (218.20, 0.06, -55.70)
+PROP PASS shipped prop 38 Native prop 38 • plank rests where the server has it (220.00, 0.06, -55.70)
+PROP PASS shipped prop 39 Native prop 39 • plank rests where the server has it (221.80, 0.06, -55.70)
+PROP PASS shipped prop 40 Native prop 40 • food_cheese rests where the server has it (177.40, 0.08, -123.20)
+PROP PASS shipped prop 41 Native prop 41 • food_bread rests where the server has it (179.00, 0.08, -123.30)
+PROP PASS shipped prop 42 Native prop 42 • food_pumpkin rests where the server has it (180.60, 0.15, -123.20)
+PROP PASS shipped prop 43 Native prop 43 • food_fish rests where the server has it (181.60, 0.04, -123.30)
+PROP PASS shipped prop 44 Native prop 44 • food_flour rests where the server has it (183.20, 0.20, -121.20)
+PROP PASS shipped prop 45 Native prop 45 • book_red rests where the server has it (217.60, 0.10, -122.20)
+PROP PASS shipped prop 46 Native prop 46 • book_green rests where the server has it (219.20, 0.10, -122.20)
+PROP PASS shipped prop 47 Native prop 47 • book_blue rests where the server has it (220.80, 0.10, -122.20)
+PROP PASS shipped prop 48 Native prop 48 • book_gold rests where the server has it (222.40, 0.10, -122.20)
+PROP PASS shipped prop 49 Native prop 49 • book_red rests where the server has it (217.60, 0.10, -121.20)
+PROP PASS shipped prop 50 Native prop 50 • book_green rests where the server has it (219.20, 0.10, -121.20)
+PROP PASS shipped prop 51 Native prop 51 • book_blue rests where the server has it (220.80, 0.10, -121.20)
+PROP PASS shipped prop 52 Native prop 52 • book_gold rests where the server has it (222.40, 0.10, -121.20)
+PROP PASS shipped prop 53 Native prop 53 • snowball rests where the server has it (158.80, 0.16, -144.40)
+PROP PASS shipped prop 54 Native prop 54 • snowball rests where the server has it (159.60, 0.16, -144.40)
+PROP PASS shipped prop 55 Native prop 55 • snowball rests where the server has it (160.40, 0.16, -144.40)
+PROP PASS shipped prop 56 Native prop 56 • snowball rests where the server has it (161.20, 0.16, -144.40)
+PROP PASS shipped prop 57 Native prop 57 • lantern rests where the server has it (198.40, 0.18, -143.60)
+PROP PASS shipped prop 58 Native prop 58 • photo_half rests where the server has it (160.00, -0.20, -93.00)
+PROP PASS shipped prop 59 Native prop 59 • drink_cocoa rests where the server has it (-5.13, 0.87, -65.45)
+PROP PASS shipped prop 60 Native prop 60 • drink_latte rests where the server has it (-6.00, 0.86, -65.47)
+PROP PASS shipped prop 61 Native prop 61 • drink_tea rests where the server has it (-5.54, 0.86, -65.99)
+PROP PASS shipped prop 62 Native prop 62 • drink_mulled rests where the server has it (-2.37, 0.88, -65.93)
+PROP PASS shipped prop 63 Native prop 63 • drink_sparkling rests where the server has it (-1.90, 0.92, -66.59)
+PROP PASS shipped prop 64 Native prop 64 • drink_berry rests where the server has it (2.44, 0.89, -65.76)
+PROP PASS shipped prop 65 Native prop 65 • drink_cocoa rests where the server has it (1.96, 0.87, -66.44)
+PROP PASS shipped prop 66 Native prop 66 • drink_latte rests where the server has it (5.04, 0.86, -65.63)
+PROP PASS shipped prop 67 Native prop 67 • drink_tea rests where the server has it (5.60, 0.86, -66.14)
+PROP PASS shipped prop 68 Native prop 68 • drink_mulled rests where the server has it (5.91, 0.88, -65.60)
+PROP PASS shipped prop 69 Native prop 69 • drink_sparkling rests where the server has it (-5.85, 0.92, -68.95)
+PROP PASS shipped prop 70 Native prop 70 • drink_berry rests where the server has it (-5.15, 0.89, -69.44)
+PROP PASS shipped prop 71 Native prop 71 • drink_cocoa rests where the server has it (-2.14, 0.87, -68.95)
+PROP PASS shipped prop 72 Native prop 72 • drink_latte rests where the server has it (-2.31, 0.86, -69.61)
+PROP PASS shipped prop 73 Native prop 73 • drink_tea rests where the server has it (-1.72, 0.86, -69.73)
+PROP PASS shipped prop 74 Native prop 74 • drink_mulled rests where the server has it (2.18, 0.88, -68.75)
+PROP PASS shipped prop 75 Native prop 75 • drink_sparkling rests where the server has it (1.78, 0.92, -69.55)
+PROP PASS shipped prop 76 Native prop 76 • drink_berry rests where the server has it (2.32, 0.89, -69.48)
+PROP PASS shipped prop 77 Native prop 77 • drink_cocoa rests where the server has it (5.96, 0.87, -68.81)
+PROP PASS shipped prop 78 Native prop 78 • drink_latte rests where the server has it (5.12, 0.86, -69.07)
+PROP PASS shipped prop 79 Native prop 79 • drink_tea rests where the server has it (-5.97, 0.86, -72.78)
+PROP PASS shipped prop 80 Native prop 80 • drink_mulled rests where the server has it (-5.50, 0.88, -73.31)
+PROP PASS shipped prop 81 Native prop 81 • drink_sparkling rests where the server has it (-5.16, 0.92, -72.63)
+PROP PASS shipped prop 82 Native prop 82 • drink_berry rests where the server has it (-2.22, 0.89, -72.25)
+PROP PASS shipped prop 83 Native prop 83 • drink_cocoa rests where the server has it (-1.90, 0.87, -72.97)
+PROP PASS shipped prop 84 Native prop 84 • drink_latte rests where the server has it (2.39, 0.86, -72.44)
+PROP PASS shipped prop 85 Native prop 85 • drink_tea rests where the server has it (2.08, 0.86, -73.14)
+PROP PASS shipped prop 86 Native prop 86 • drink_mulled rests where the server has it (5.08, 0.88, -72.38)
+PROP PASS shipped prop 87 Native prop 87 • drink_sparkling rests where the server has it (5.51, 0.92, -72.94)
+PROP PASS shipped prop 88 Native prop 88 • drink_berry rests where the server has it (5.90, 0.89, -72.28)
+PROP PASS shipped prop 89 Native prop 89 • drink_cocoa rests where the server has it (19.75, -1.20, -93.00)
+PROP PASS shipped prop 90 Native prop 90 • drink_latte rests where the server has it (20.05, -1.20, -93.00)
+PROP PASS shipped prop 91 Native prop 91 • drink_tea rests where the server has it (20.35, -1.20, -93.00)
+PROP PASS shipped prop 92 Native prop 92 • drink_mulled rests where the server has it (20.65, -1.20, -93.00)
+PROP PASS shipped prop 93 Native prop 93 • drink_sparkling rests where the server has it (20.95, -1.20, -93.00)
+PROP PASS shipped prop 94 Native prop 94 • drink_berry rests where the server has it (21.25, -1.20, -93.00)
+PROP PASS shipped prop 95 Native prop 95 • snow_lump rests where the server has it (11.60, -0.03, -114.00)
+PROP PASS shipped prop 96 Native prop 96 • snow_lump rests where the server has it (11.60, 0.44, -114.00)
+PROP PASS shipped prop 97 Native prop 97 • snow_lump rests where the server has it (11.60, 0.78, -114.00)
+PROP PASS shipped prop 98 Native prop 98 • snow_lump rests where the server has it (-5.20, 0.07, -39.40)
+PROP PASS shipped prop 99 Native prop 99 • snow_lump rests where the server has it (-5.20, 0.70, -39.40)
+PROP PASS shipped prop 100 Native prop 100 • snow_lump rests where the server has it (-5.20, 1.15, -39.40)
+PROP PASS shipped prop 101 Native prop 101 • snow_lump rests where the server has it (13.40, -0.03, -70.60)
+PROP PASS shipped prop 102 Native prop 102 • snow_lump rests where the server has it (13.40, 0.44, -70.60)
+PROP PASS shipped prop 103 Native prop 103 • snow_lump rests where the server has it (13.40, 0.78, -70.60)
+PROP PASS shipped prop 104 Native prop 104 • snow_lump rests where the server has it (38.00, 0.07, -96.00)
+PROP PASS shipped prop 105 Native prop 105 • snow_lump rests where the server has it (38.00, 0.70, -96.00)
+PROP PASS shipped prop 106 Native prop 106 • snow_lump rests where the server has it (38.00, 1.15, -96.00)
+PROP PASS shipped prop 107 Native prop 107 • snow_lump rests where the server has it (39.50, -0.03, -95.00)
+PROP PASS shipped prop 108 Native prop 108 • snow_lump rests where the server has it (39.50, 0.44, -95.00)
+PROP PASS shipped prop 109 Native prop 109 • snow_lump rests where the server has it (39.50, 0.78, -95.00)
+PROP PASS shipped prop 110 Native prop 110 • snow_lump rests where the server has it (36.80, -0.03, -94.40)
+PROP PASS shipped prop 111 Native prop 111 • snow_lump rests where the server has it (36.80, 0.44, -94.40)
+PROP PASS shipped prop 112 Native prop 112 • snow_lump rests where the server has it (36.80, 0.78, -94.40)
+PROP PASS shipped prop 113 Native prop 113 • snow_lump rests where the server has it (-39.80, -4.01, -136.00)
+PROP PASS shipped prop 114 Native prop 114 • snow_lump rests where the server has it (-39.10, -4.01, -136.00)
+PROP PASS shipped prop 115 Native prop 115 • snow_lump rests where the server has it (-38.40, -4.01, -136.00)
+PROP PASS shipped prop 116 Native prop 116 • snow_lump rests where the server has it (-37.70, -4.01, -136.00)
+PROP PASS shipped prop 117 Native prop 117 • snow_lump rests where the server has it (-37.00, -4.01, -136.00)
+PROP PASS shipped prop 118 Native prop 118 • snow_lump rests where the server has it (-36.30, -4.01, -136.00)
+PROP PASS shipped prop 119 Native prop 119 • snow_lump rests where the server has it (-44.00, -4.71, -136.00)
+PROP PASS shipped prop 120 Native prop 120 • snow_lump rests where the server has it (-43.30, -4.71, -136.00)
+PROP PASS shipped prop 121 Native prop 121 • snow_lump rests where the server has it (-42.60, -4.71, -136.00)
+PROP PASS shipped prop 122 Native prop 122 • snow_lump rests where the server has it (-41.90, -4.71, -136.00)
+PROP PASS shipped prop 123 Native prop 123 • snow_lump rests where the server has it (-41.20, -4.71, -136.00)
+PROP PASS shipped prop 124 Native prop 124 • snow_lump rests where the server has it (-40.50, -4.71, -136.00)
+PROP PASS shipped prop 125 Native prop 125 • snow_lump rests where the server has it (-39.80, -4.71, -136.00)
+PROP PASS shipped prop 126 Native prop 126 • snow_lump rests where the server has it (-39.10, -4.71, -136.00)
+PROP PASS shipped prop 127 Native prop 127 • snow_lump rests where the server has it (-38.40, -4.71, -136.00)
+PROP PASS shipped prop 128 Native prop 128 • snow_lump rests where the server has it (-37.70, -4.71, -136.00)
+PROP PASS shipped prop 129 Native prop 129 • snow_lump rests where the server has it (-37.00, -4.71, -136.00)
+PROP PASS shipped prop 130 Native prop 130 • snow_lump rests where the server has it (-36.30, -4.71, -136.00)
+PROP CHECKS COMPLETE
+FRAME COST 78 frames in 5.2 s = 15.0 fps, 67 ms/frame; mod 14.3 ms/frame: CabaretPlugin.Update 3.3 ms/frame (78); FestiveLights.LateUpdate 1.5 ms/frame (78); NativeCabaretClient.Update 1.2 ms/frame (78); Snowmen.Update 0.9 ms/frame (78); Snowfall.LateUpdate 0.9 ms/frame (78); GameDirector.Update 0.8 ms/frame (78); PhysGrabObjectImpactDetector.FixedUpdate 0.6 ms/frame (31402); DrinkPresentation.LateUpdate 0.3 ms/frame (78); LoadingUI.LateUpdate 0.3 ms/frame (78); PhysGrabObject.FixedUpdate 0.3 ms/frame (31402); NativeCabaretClient.LateUpdate 0.2 ms/frame (78); StageRoles.LateUpdate 0.2 ms/frame (78)
+LOOP COST per frame, ms (78 frames): Update.ScriptRunDelayedDynamicFrameRate 36.2; PreLateUpdate.ScriptRunBehaviourLateUpdate 10.6; Update.ScriptRunBehaviourUpdate 10.2; PostLateUpdate.FinishFrameRendering 2.2; TimeUpdate.WaitForLastPresentationAndUpdateTime 2.2; FixedUpdate.PhysicsFixedUpdate 1.7; FixedUpdate.ScriptRunBehaviourFixedUpdate 1.6; PostLateUpdate.PlayerUpdateCanvases 0.8; PreLateUpdate.ParticleSystemBeginUpdateAll 0.4
+NATIVE VIEW status=Загрузка мира… active=True viewing=True generated=True
+NATIVE VIEW PASS Server-simulated props through the stock grabber: rendered and cross-peer checks passed
+Save folder not found: C:/users/crossover/AppData/LocalLow/semiwork/REPO/saves/NATIVE_VIEW
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
