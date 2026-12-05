@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.UI;
 namespace StarlightCabaret
 {
     // The host's control desk and the operator's camera list, built from the
@@ -15,30 +16,34 @@ namespace StarlightCabaret
     {
         enum View{Rooms,Teams,Players,Scores,Camera,Lights,Screen}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
+        static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         MenuPagePopUp popup;MenuButton template,more,second,third;RectTransform list;TextMeshProUGUI notice;float opened,type;CanvasGroup beneath;float beneathAlpha;Vector3 buttonsHome;
+        bool host;readonly List<(View view,MenuButton button)> tabs=new List<(View,MenuButton)>();
         View view;int page,team=1,size=4,hide=3;string signature;float nextRefresh,confirmUntil;string confirming;
         readonly List<GameObject> rows=new List<GameObject>();
         // The pop-up page is laid out for one sentence. A control desk needs a full list, so the
         // header goes up, the buttons go down and twelve compact rows take the middle of the screen
         // (menu units: the menu canvas is about 667 by 375).
-        const float RowHeight=21f,ListWidth=430f,HeaderUp=66f,ListUp=70f,ButtonsDown=96f;const int Capacity=12;
+        const float RowHeight=19f,ListWidth=590f;const int Capacity=12;
         internal static void Open(string role)
         {
             bool host=role=="host";
             MenuManager.instance.PagePopUp(host?"Квест":"Оператор",Color.white,"","Назад",false);
             var popup=MenuPagePopUp.instance;var console=popup.gameObject.AddComponent<QuestConsole>();
-            console.popup=popup;console.template=popup.okButton;console.view=host?View.Rooms:View.Camera;
+            console.host=host;console.popup=popup;console.template=popup.okButton;console.view=host?View.Rooms:View.Camera;
             console.Arrange();
             console.Refresh(true);
         }
         void Arrange()
         {
-            var pageRoot=popup.GetComponent<MenuPage>();var area=popup.bodyTextMesh.rectTransform;
-            list=new GameObject("Quest list",typeof(RectTransform)).GetComponent<RectTransform>();list.SetParent(area,false);
-            list.anchorMin=list.anchorMax=new Vector2(.5f,1f);list.pivot=new Vector2(.5f,1f);list.sizeDelta=new Vector2(ListWidth,Capacity*RowHeight);list.anchoredPosition=new Vector2(0,ListUp);
+            var pageRoot=popup.GetComponent<MenuPage>();
+            list=new GameObject("Quest list",typeof(RectTransform)).GetComponent<RectTransform>();list.SetParent(popup.transform,false);
+            list.anchorMin=list.anchorMax=new Vector2(.5f,.5f);list.pivot=new Vector2(.5f,1f);list.sizeDelta=new Vector2(ListWidth,Capacity*RowHeight);list.anchoredPosition=new Vector2(0,104);
             // A one-sentence pop-up can afford a huge title; over a list it would cover the first row.
-            var title=pageRoot.menuHeader;title.rectTransform.anchoredPosition+=Vector2.up*HeaderUp;title.enableAutoSizing=false;title.fontSize*=.62f;title.textWrappingMode=TextWrappingModes.NoWrap;
-            buttonsHome=popup.okButton.transform.localPosition+Vector3.down*ButtonsDown;
+            var title=pageRoot.menuHeader;((RectTransform)title.transform.parent).anchoredPosition=Vector2.up*173;title.enableAutoSizing=false;title.fontSize*=.62f;title.textWrappingMode=TextWrappingModes.NoWrap;
+            buttonsHome=new Vector3(0,-174,0);
+            var panel=popup.transform.Find("Panel") as RectTransform;if(panel){panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,640/panel.localScale.x);panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,396/panel.localScale.y);}
+            popup.bodyTextMesh.raycastTarget=false;
             var sample=popup.okButton.GetComponentInChildren<TextMeshProUGUI>(true);type=sample.enableAutoSizing?sample.fontSizeMax:sample.fontSize;
             more=Instantiate(popup.okButton,popup.okButton.transform.parent,false);second=Instantiate(popup.okButton,popup.okButton.transform.parent,false);third=Instantiate(popup.okButton,popup.okButton.transform.parent,false);
             // The stock button shrinks a long label into a fixed width; here every label keeps the same size.
@@ -47,10 +52,23 @@ namespace StarlightCabaret
             notice=new GameObject("Quest notice",typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();notice.transform.SetParent(list,false);
             notice.font=popup.bodyTextMesh.font;notice.fontSize=14;notice.color=new Color(1f,.55f,.4f,1);notice.raycastTarget=false;notice.richText=false;notice.alignment=TextAlignmentOptions.Center;notice.textWrappingMode=TextWrappingModes.NoWrap;notice.text="";
             notice.rectTransform.anchorMin=new Vector2(0,0);notice.rectTransform.anchorMax=new Vector2(1,0);notice.rectTransform.pivot=new Vector2(.5f,1);notice.rectTransform.sizeDelta=new Vector2(0,18);notice.rectTransform.anchoredPosition=new Vector2(0,-3);
+            BuildTabs();
             opened=Time.unscaledTime;
             // The page underneath is only dimmed by the game; a full list over it would be unreadable.
             var under=Under(pageRoot);beneath=under?under.GetComponent<CanvasGroup>():null;
             if(beneath){beneathAlpha=beneath.alpha;beneath.alpha=0;}
+        }
+        void BuildTabs()
+        {
+            var choices=host?new[]{(View.Rooms,"Комнаты"),(View.Teams,"Команды"),(View.Players,"Игроки"),(View.Scores,"Очки"),(View.Lights,"Свет"),(View.Screen,"Экран")}:new[]{(View.Camera,"Камеры"),(View.Screen,"Фильмы")};
+            float width=ListWidth/choices.Length;
+            for(int i=0;i<choices.Length;i++)
+            {
+                var choice=choices[i];var b=Instantiate(template,popup.transform,false);b.maxWidth=float.PositiveInfinity;
+                CabaretPauseMenu.SetAction(b,choice.Item2,()=>{view=choice.Item1;page=0;confirming=null;Refresh(true);});
+                b.transform.localScale=Vector3.one*.65f;CabaretPauseMenu.Fit(b,type);
+                CabaretPauseMenu.Pin((RectTransform)b.transform,new Vector3(-ListWidth/2+width*(i+.5f),137,0));tabs.Add((choice.Item1,b));
+            }
         }
         void OnDestroy(){if(beneath)beneath.alpha=beneathAlpha;}
         static void Do(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
@@ -91,7 +109,9 @@ namespace StarlightCabaret
         void Update()
         {
             if(!popup)return;
-            if(Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.35f;Refresh(false);}
+            if(Current(MenuManager.instance)!=popup.GetComponent<MenuPage>())return;
+            if(confirming!=null&&Time.unscaledTime>=confirmUntil&&!Input.GetMouseButton(0)){confirming=null;Refresh(true);}
+            if(!Input.GetMouseButton(0)&&Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.35f;Refresh(false);}
             float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
             string say=NativeCabaretClient.LastErrorAt>opened&&since<5?Refusal(NativeCabaretClient.LastError):"";
             if(notice&&notice.text!=say)notice.text=say;
@@ -109,7 +129,7 @@ namespace StarlightCabaret
         {
             foreach(var b in new[]{popup.okButton,more,second,third})if(b.gameObject.activeSelf)CabaretPauseMenu.Fit(b,type);
             var shown=new[]{popup.okButton,more,second,third}.Where(b=>b.gameObject.activeSelf).Select(b=>(RectTransform)b.transform).ToArray();
-            const float gap=22f;float total=shown.Sum(r=>r.sizeDelta.x)+gap*(shown.Length-1),x=buttonsHome.x-total/2;
+            const float gap=18f;float total=shown.Sum(r=>r.sizeDelta.x)+gap*(shown.Length-1),x=buttonsHome.x-total/2;
             foreach(var r in shown){CabaretPauseMenu.Pin(r,new Vector3(x+r.pivot.x*r.sizeDelta.x,buttonsHome.y,buttonsHome.z));x+=r.sizeDelta.x+gap;}
         }
         void Refresh(bool force)
@@ -224,7 +244,8 @@ namespace StarlightCabaret
             // The rooms view has no bottom button to spare, so its page turn is the last row of the list.
             bool inline=(view==View.Rooms||view==View.Scores||view==View.Screen)&&lines.Count>capacity;if(inline)capacity--;
             int pages=Mathf.Max(1,Mathf.CeilToInt((float)lines.Count/capacity));page%=pages;
-            popup.GetComponent<MenuPage>().menuHeader.text=pages==1?header:header+" ("+(page+1)+"/"+pages+")";
+            popup.GetComponent<MenuPage>().menuHeader.text=(host?"ВЕДУЩИЙ · ":"ОПЕРАТОР · ")+(pages==1?header:header+" ("+(page+1)+"/"+pages+")");
+            foreach(var tab in tabs){var text=tab.button.GetComponentInChildren<TextMeshProUGUI>(true);tab.button.customColors=true;tab.button.colorNormal=tab.view==view?new Color(1f,.84f,.42f):new Color(.7f,.76f,.82f);tab.button.colorHover=Color.white;tab.button.colorClick=new Color(1f,.84f,.42f);text.color=tab.button.colorNormal;}
             int index=0;
             foreach(var line in lines.Skip(page*capacity).Take(capacity)){var label=Row(area,index,line.text,line.buttons);if(page*capacity+index==liveRow)live=label;index++;}
             if(inline)Row(area,capacity,"Страница "+(page+1)+" из "+pages,new (string,UnityAction)[]{("Далее",()=>{page++;Refresh(true);})});
@@ -232,7 +253,7 @@ namespace StarlightCabaret
             if(view==View.Camera){Bottom(more,pages>1?"Далее":null,()=>{page++;Refresh(true);});Bottom(second,null,null);Bottom(third,null,null);}
             else
             {
-                Bottom(more,view==View.Rooms?"Команды":view==View.Teams?"Игроки":view==View.Players?"Очки":view==View.Scores?"Свет":view==View.Lights?"Экран":"Комнаты",()=>{view=view==View.Rooms?View.Teams:view==View.Teams?View.Players:view==View.Players?View.Scores:view==View.Scores?View.Lights:view==View.Lights?View.Screen:View.Rooms;page=0;Refresh(true);});
+                Bottom(more,null,null);
                 // Rooms: which team the start buttons send, and midnight. Teams: reset. Players: next page.
                 if(view==View.Rooms)Bottom(second,teams.Length==0?null:"Играет: "+TeamLabel(teams,team),()=>{team=NextTeam(teams,team);Refresh(true);});
                 else if(view==View.Screen)Bottom(second,pages>1?"Далее":"Следующее",pages>1?(UnityAction)(()=>{page++;Refresh(true);}):ScreenConsole.Next);
@@ -261,6 +282,7 @@ namespace StarlightCabaret
         {
             var row=new GameObject("Quest row",typeof(RectTransform));row.transform.SetParent(area,false);rows.Add(row);
             var rect=(RectTransform)row.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1f);rect.sizeDelta=new Vector2(area.rect.width,RowHeight);rect.anchoredPosition=new Vector2(0,-(index+.5f)*RowHeight);
+            var shade=new GameObject("Row shade",typeof(RectTransform),typeof(Image));shade.transform.SetParent(row.transform,false);var shadeRect=(RectTransform)shade.transform;shadeRect.anchorMin=Vector2.zero;shadeRect.anchorMax=Vector2.one;shadeRect.offsetMin=shadeRect.offsetMax=Vector2.zero;var image=shade.GetComponent<Image>();image.color=new Color(.6f,.72f,.9f,index%2==0?.055f:.02f);image.raycastTarget=false;
             var label=new GameObject("Text",typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();label.transform.SetParent(row.transform,false);
             var body=popup.bodyTextMesh;label.font=body.font;label.fontSize=15;label.color=new Color(.87f,.90f,.92f,1);label.raycastTarget=false;label.richText=false;label.textWrappingMode=TextWrappingModes.NoWrap;label.overflowMode=TextOverflowModes.Ellipsis;label.alignment=TextAlignmentOptions.MidlineLeft;label.text=text;
             const float scale=.62f;float right=0;
@@ -273,7 +295,7 @@ namespace StarlightCabaret
                 right+=width+12;
             }
             // Taller than the row: a glyph from a fallback font (the dash) is higher than the line and would otherwise count as overflow and cut the text.
-            label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=new Vector2(0,-12);label.rectTransform.offsetMax=new Vector2(-right-6,12);
+            label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=new Vector2(8,-12);label.rectTransform.offsetMax=new Vector2(-right-6,12);
             return label;
         }
     }
