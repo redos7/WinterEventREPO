@@ -10,6 +10,13 @@ namespace StarlightCabaret
     internal static class CabaretMenuPointer
     {
         static readonly Vector3[] Corners=new Vector3[4];
+        // A persistent console is a page in its own right. Keep pageUnderThisPage for Back,
+        // but do not inherit Escape's inactive state when a nested search/text prompt returns.
+        internal static void OwnPage(MenuPage page)
+        {
+            AccessTools.Field(typeof(MenuPage),"parentPage").SetValue(page,page);
+            MenuManager.instance.PageSetCurrent(MenuPageIndex.PopUp,page);
+        }
         internal static Vector2 Local(RectTransform rect)
         {
             return Local(rect,SemiFunc.UIMousePosToUIPos());
