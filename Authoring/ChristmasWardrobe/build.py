@@ -17,6 +17,7 @@ from winter_men import build_finn, build_otto
 from winter_women import build_alba, build_lumi
 from father_christmas import build_noel
 from snow_maiden import build_yelena
+from staff import BUILDERS as STAFF_BUILDERS
 
 OUTPUT = HERE.parents[1] / 'Players' / 'Christmas'
 FLOOR = -.68642
@@ -32,7 +33,7 @@ ANCHORS = {
 PARENTS = {'Head': 'Head Top', 'Body': 'Body Top', 'Waist': 'Body Bottom', 'LegLeft': 'Leg Left', 'LegRight': 'Leg Right'}
 ORIGINAL_BUILDERS = {'Kaspar': build_kaspar, 'Bram': build_bram, 'Lucia': build_lucia, 'Sylvie': build_sylvie}
 BUILDERS = {**ORIGINAL_BUILDERS, 'Otto': build_otto, 'Finn': build_finn, 'Lumi': build_lumi,
-            'Alba': build_alba, 'Noel': build_noel, 'Yelena': build_yelena}
+            'Alba': build_alba, 'Noel': build_noel, 'Yelena': build_yelena, **STAFF_BUILDERS}
 
 
 def fitting(socket):

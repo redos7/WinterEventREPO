@@ -33,7 +33,8 @@ CHRISTMAS_EVE = [
     ("Noel", "Noël", "Father Christmas"),
     ("Yelena", "Yelena", "Snow maiden"),
 ]
-COLLECTIONS = {"original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
+STAFF = [(n,n,"Stage staff") for n in ["AuroraDJ","VinylDJ","PrismDJ","FieldOperator","NoirOperator","BroadcastOperator","GalaHost","RingmasterHost","StarlightHost"]]
+COLLECTIONS = {"original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE, "dj": STAFF[:3], "operators": STAFF[3:6], "hosts": STAFF[6:]}
 
 
 def args():
