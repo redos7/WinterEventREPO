@@ -411,6 +411,7 @@ fn plex_is_owned_by_operator_and_cannot_take_hosts_screen() {
     assert_eq!(cmd(&mut r, 1, json!({"do":"film","id":id})).unwrap_err(), "operator_required");
     assert!(cmd(&mut r, 2, json!({"do":"film","id":"plex9999999999"})).is_err());
     cmd(&mut r, 2, json!({"do":"film","id":id})).unwrap();
+    assert!(cmd(&mut r, 1, json!({"do":"add","link":format!("https://youtu.be/{id}")})).is_err());
     let film = item(&r, 2);
     by(&mut r, "show", 0).unwrap();
     assert!(cmd(&mut r, 2, json!({"do":"show","item":film})).is_err());

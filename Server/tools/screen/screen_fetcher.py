@@ -670,8 +670,9 @@ class Fetcher:
             busy = {self.run.v.id} if self.run else set()
         known = {}
         for folder in (self.cache / 'public').iterdir():
-            if folder.is_dir() and re.match(r'^[A-Za-z0-9_-]{11}-', folder.name):
-                known.setdefault(folder.name[:11], []).append(folder)
+            match = re.match(r'^([A-Za-z0-9_-]{11}|plex[0-9]{10})-[a-z0-9]{1,16}$', folder.name)
+            if folder.is_dir() and match:
+                known.setdefault(match.group(1), []).append(folder)
         for folder in (self.cache / 'src').iterdir():
             if folder.is_dir() and ID.match(folder.name):
                 known.setdefault(folder.name, []).append(folder)
