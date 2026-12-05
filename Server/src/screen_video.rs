@@ -1,7 +1,7 @@
 // The stage screen (2.19): streamed video on the hall's screen for everybody. The world keeps what is on the screen
 // and one playhead for the whole room (a position at a tick), so every client and everybody who comes in later
 // computes the same moment of the video. One thing at a time has the screen: the host's video (YouTube, from the
-// host's queue), later the operator's film (another source on the same layer), or the operator's camera; whoever
+// host's queue), the operator's Plex film (another source on the same layer), or the operator's camera; whoever
 // put it on takes it off, and the others are refused with a reason.
 //
 // The pictures and the sound are made outside the world by the screen fetcher (tools/screen/screen_fetcher.py): it
@@ -11,7 +11,8 @@
 // segments exist. Both files are handled on a thread of their own (ScreenLink): the tick never waits on a disk, a
 // download or an encoder, and a fetcher that is missing, slow or dead only leaves the screen waiting for it.
 //
-// The world reads nothing but the video's eleven-character id from a link and hands no player's text to any process.
+// The world accepts an eleven-character YouTube id or an operator-selected id from the trusted Plex catalog;
+// no player-provided URL or filesystem path is handed to a process.
 // It waits for everybody (`waiting`) when the playhead would pass what has been made, and starts again once enough
 // is ready ahead: all the clients stop and start together instead of each running dry on its own.
 
@@ -96,7 +97,7 @@ const SCREEN_ERRORS: [&str; 16] = ["live", "upcoming", "age_restricted", "privat
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum ScreenState { Preparing, Ready, Error }
-/// Where a video comes from; who may run it follows from it (YouTube: the host; a film: the operator, later).
+/// Where a video comes from; who may run it follows from it (YouTube: the host; a film: the operator).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum ScreenSource { Youtube, Plex }
@@ -258,7 +259,7 @@ impl Room {
             if changed { self.revision += 1; }
             return Ok(());
         }
-        // The queue is the host's (the one source for now); what is on the screen is run by its source's role.
+        // Each queue item and the active screen are controlled by their source's role.
         let source = match &command {
             ScreenCommand::Film { .. } => ScreenSource::Plex,
             ScreenCommand::Add { .. } => ScreenSource::Youtube,
