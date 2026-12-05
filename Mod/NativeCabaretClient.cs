@@ -63,6 +63,12 @@ namespace StarlightCabaret
         const float QuietNotice=2.5f,QuietGiveUp=45f;
         float quietSince=-1,nextQuietNote,nextViewNote;int quietSpells;
         uint inputSequence;
+        int inputFrame=-1;
+        float inputVertical;
+        readonly List<JObject> frameActions=new List<JObject>();
+        bool handEdge,throwAim;
+        double inputCredit=2,creditAt;
+        float throwYaw,throwPitch;
         bool predictionSupported,cameraPoseSupported,propsSupported,compactMotion,patched,crouchToggle,predictionFrozen;
         // Input is unreliable: a press rides three consecutive packets and the
         // server acts on the flag's rising edge only.
@@ -85,12 +91,11 @@ namespace StarlightCabaret
         }
         void LateUpdate()
         {
-            // What this frame sends goes out here, once, at the end of the frame's scripts: its input (out at the next frame's
-            // Service, it waited for this one to be drawn, 17-20 ms, and the world, and everybody's picture of this player, were
-            // that much later) together with whatever an Update sent (a splash, a throw), so the world never has an action
-            // without the input it is aimed by. (Out the moment it was made, the input could be 300 ms old to the world when an
-            // action came after a long frame, and the world refused it: no_aim.)
-            if(client!=null)while(client.LoadBalancingPeer.SendOutgoingCommands()){}
+            // By now the stock grabber and all Update handlers have sampled this frame.
+            if(client!=null){
+                if(Active)FlushFrame();
+                while(client.LoadBalancingPeer.SendOutgoingCommands()){}
+            }
             // After the game's own tumble has had its frame: its body is not left to this machine's physics.
             if(!tumbleShown||!PlayerAvatar.instance)return;var tumble=Tumble(PlayerAvatar.instance);var body=tumble?tumble.GetComponent<Rigidbody>():null;if(!body)return;
             body.isKinematic=true;float follow=1-Mathf.Exp(-20*Time.unscaledDeltaTime);
@@ -143,7 +148,7 @@ namespace StarlightCabaret
             button.PlayChime();
             checkingButton = button;
             checkingButton.SetChecking(true);
-            generation++;choosing=false;rooms.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
+            generation++;ResetFrame();inputCredit=2;creditAt=Time.unscaledTimeAsDouble;choosing=false;rooms.Clear();requested=true;hitsKnown=false;hitsSeen=0;returning=false;active=false;viewing=false;state=null;epoch=serverTick=lastFullTick=0;inputSequence=0;sprintPresentationUntil=0;prediction.Reset();predictionSupported=false;predictionFrozen=false;crouchToggle=false;deadline=Time.unscaledTime+20;
             mapHash=GetNativeMapHash();
             client=new LoadBalancingClient(ConnectionProtocol.Udp);client.AddCallbackTarget(this);
             previousBackground=Application.runInBackground;backgroundOwned=true;Application.runInBackground=true;
@@ -214,22 +219,38 @@ namespace StarlightCabaret
                 // The server has the last word on the tumble: up when it says up, and when it never said down.
                 if(ownTumbling)ShowTumble(true);else if(tumbleShown&&Time.unscaledTime-tumbleAsked>.6f)ShowTumble(false);
             }
-            if(Time.unscaledTime>=nextInput)
-            {
-                // At most one input per rendered frame, paced to the validated 50 Hz world.
-                nextInput=Mathf.Max(nextInput+1f/TickHz,Time.unscaledTime);
-                var command=new JObject{{"seq",inputSequence},{"direction",new JArray(move.x,move.z)},{"yaw",yaw},{"jump",jumpPackets>0}};
-                if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
-                if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
-                if(StageRoles.Supported){command["vertical"]=vertical;float pitch=Camera.main?Mathf.DeltaAngle(0,Camera.main.transform.eulerAngles.x):0;command["pitch"]=Mathf.Clamp(pitch,-90,90);command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
-                // While holding a prop the stock grabber decides where it is pulled and how it is turned; the server bounds both.
-                if(propsSupported&&NativeProps.Aim(inputSequence,out var pull,out var turn)){command["pull"]=new JArray(pull.x,pull.y,pull.z);command["turn"]=new JArray(turn.x,turn.y,turn.z,turn.w);}
-                Send(new JObject{{"op","input"},{"input",command}});if(jumpPackets>0)jumpPackets--;
-            }
+            inputVertical=vertical;inputFrame=Time.frameCount;
             NativeExpressionSync.Tick();
             SayColours();
             ApplyViews();
         }
+        void FlushFrame()
+        {
+            if(inputFrame!=Time.frameCount){ResetFrame();return;}
+            double now=Time.unscaledTimeAsDouble;
+            inputCredit=Math.Min(2,inputCredit+Math.Max(0,now-creditAt)*TickHz);creditAt=now;
+            bool due=Time.unscaledTime>=nextInput;
+            if(due||handEdge)
+            {
+                // Permit one immediate edge, but never build a burst after a slow frame or send
+                // at render frequency when the player alternates grab and release rapidly.
+                if(inputCredit<1-1e-6){inputFrame=-1;return;}
+                inputCredit=Math.Max(0,inputCredit-1);
+                nextInput=due?Mathf.Max(nextInput+1f/TickHz,Time.unscaledTime):Time.unscaledTime+1f/TickHz;
+                var command=new JObject{{"seq",inputSequence},{"direction",new JArray(inputMove.x,inputMove.y)},{"yaw",throwAim?throwYaw:handEdge?InputYaw:inputYaw},{"jump",jumpPackets>0}};
+                if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
+                if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
+                if(StageRoles.Supported){command["vertical"]=inputVertical;command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
+                command["pitch"]=throwAim?throwPitch:InputPitch;
+                if(propsSupported&&NativeProps.Aim(inputSequence,out var pull,out var turn)){command["pull"]=new JArray(pull.x,pull.y,pull.z);command["turn"]=new JArray(turn.x,turn.y,turn.z,turn.w);}
+                // On a grab, drop or throw, order this input before the action even on a legacy server.
+                Transmit(new JObject{{"op","input"},{"input",command}},handEdge);
+                if(jumpPackets>0)jumpPackets--;
+            }
+            foreach(var action in frameActions)Transmit(action,true);
+            ResetFrame();
+        }
+        void ResetFrame(){inputFrame=-1;handEdge=throwAim=false;frameActions.Clear();}
         void ApplyViews()
         {
             if(!(state?["players"] is JArray players))return;
@@ -324,7 +345,9 @@ namespace StarlightCabaret
         internal static void ResetRolePrediction(){Instance?.prediction.Reset();}
         /// Where this player looks as the inputs say it (the yaw and pitch the server aims a throw by) and how fast the
         /// prediction has this player going: what PropThrow needs to send the thing in the hand off as the server will.
-        internal static float InputYaw=>Instance?Instance.inputYaw:0;
+        internal static float InputYaw {
+            get {var pc=PlayerController.instance;return pc?(pc.cameraGameObject?pc.cameraGameObject.transform.localRotation.eulerAngles.y:pc.transform.eulerAngles.y):Instance?Instance.inputYaw:0;}
+        }
         internal static float InputPitch=>Camera.main?Mathf.Clamp(Mathf.DeltaAngle(0,Camera.main.transform.eulerAngles.x),-90,90):0;
         internal static Vector3 OwnVelocity=>Instance&&Instance.predictionSupported?Instance.prediction.Velocity:Vector3.zero;
         internal static JObject World=>Active?Instance.state:null;
@@ -338,7 +361,25 @@ namespace StarlightCabaret
         internal static string LastError;internal static float LastErrorAt=-100;
         internal static JObject Quest=>Active?Instance.state?["quest"] as JObject:null;
         internal static void QuestAction(JObject value){if(Active&&QuestDefs!=null)Instance.Send(new JObject{{"op","action"},{"value",value}});}
-        internal static void PropAction(JObject value){if(Active&&Instance.propsSupported)Instance.Send(new JObject{{"op","action"},{"value",value}});}
+        internal static void PropAction(JObject value)
+        {
+            if(!Active||!Instance.propsSupported)return;
+            string action=(string)value["action"];
+            if(action=="prop_grab"||action=="prop_release"||action=="prop_throw"||action=="snow_make")Instance.handEdge=true;
+            Instance.frameActions.Add(new JObject{{"op","action"},{"value",value}});
+        }
+        internal static JObject ThrowCommand(float strength,int prop,float yaw,float pitch,ulong tick,bool bound)
+        {
+            var action=new JObject{{"action","prop_throw"},{"strength",Math.Round(strength,3)}};
+            if(bound)action["aim"]=new JObject{{"prop",prop},{"tick",tick},{"yaw",yaw},{"pitch",pitch}};
+            return action;
+        }
+        internal static void ThrowProp(float strength,int prop,float yaw,float pitch)
+        {
+            if(!Active||!Instance.propsSupported)return;
+            Instance.throwAim=true;Instance.throwYaw=yaw;Instance.throwPitch=pitch;
+            PropAction(ThrowCommand(strength,prop,yaw,pitch,Math.Max(Instance.serverTick,Instance.lastMotorTick),Implements("throw_aim")));
+        }
         // The room can run longer than the signed millisecond timestamp; retain the server's tick width.
         internal static ulong FestiveTick=>Active?Instance.serverTick+(ulong)(Mathf.Clamp(Time.unscaledTime-Instance.received,0,.25f)*TickHz):0;
         internal static JObject Festive=>Active?Instance.state?["festive"] as JObject:null;
@@ -379,7 +420,19 @@ namespace StarlightCabaret
         void Send(JObject payload)
         {
             if(client?.InRoom!=true)return;
-            client.OpRaiseEvent(180,payload.ToString(Newtonsoft.Json.Formatting.None),new RaiseEventOptions{Receivers=ReceiverGroup.All},(string)payload["op"]=="input"?SendOptions.SendUnreliable:SendOptions.SendReliable);
+            if((string)payload["op"]=="action")
+            {
+                // Legacy cup splashes use the most recent input to aim. Other actions
+                // keep their original order with any grab or release already queued.
+                if((string)payload["value"]?["action"]=="drink_splash")handEdge=true;
+                if(handEdge||frameActions.Count!=0){frameActions.Add(payload);return;}
+            }
+            Transmit(payload,true);
+        }
+        void Transmit(JObject payload,bool reliable)
+        {
+            if(client?.InRoom!=true)return;
+            client.OpRaiseEvent(180,payload.ToString(Newtonsoft.Json.Formatting.None),new RaiseEventOptions{Receivers=ReceiverGroup.All},reliable?SendOptions.SendReliable:SendOptions.SendUnreliable);
         }
         internal static bool Change(Props values,Props expected)
         {
@@ -448,7 +501,7 @@ namespace StarlightCabaret
             // its callback targets; servicing the client from there (the Disconnect below dispatches) applied the queued
             // removal of this target to the list being walked: InvalidOperationException in MatchMakingCallbacksContainer.
             var closing=client;client=null;
-            foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();controlled=null;state=null;
+            foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();controlled=null;state=null;ResetFrame();
             if(StatsManager.instance&&oldSave!=null)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").SetValue(StatsManager.instance,oldSave);
             yield return null;
             if(closing!=null){closing.RemoveCallbackTarget(this);closing.Disconnect();closing.Service();closing.LoadBalancingPeer.StopThread();}
@@ -518,7 +571,7 @@ namespace StarlightCabaret
                     FlightBounds(own,state?["map"]);
                     ownTumbling=(bool?)own["tumbling"]==true;
                     if(ownTumbling&&own["spin"] is JArray q&&q.Count==4)tumbleTurn=new Quaternion((float)q[0],(float)q[1],(float)q[2],(float)q[3]);
-                    NativeProps.Acked(tick,(uint)own["ack"]);lastMotorTick=tick;predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true||ownTumbling;
+                    NativeProps.OwnerFrame(tick,(uint)own["ack"],own["hand_prop"]);lastMotorTick=tick;predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true||ownTumbling;
                     prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
             }

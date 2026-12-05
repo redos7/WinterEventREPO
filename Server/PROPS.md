@@ -1,26 +1,12 @@
 # Server-simulated physics props
 
-Status: shipped in 2.8.0 (backend, client and thirteen props in the map).
+The Rust world simulates each prop in PhysX at 50 Hz and decides the outcome of collisions, grabs and throws. On the client a stock `PhysGrabObject` supplies the grab point, pull point and orientation. Its kinematic body follows the displayed pose for aiming and collision queries.
 
-The clients' physics engine is not an authority in a native room. There is no
-player host, PhysX and Rapier do not produce the same results, and a rule such
-as "the crate rests on the plate" has to be decided where it cannot be faked.
-Props are therefore ordinary dynamic bodies in the room's Rapier world.
-
-The client does not get a second grab system. Each prop is built there as a
-stock `PhysGrabObject`, so the game's own grabber aims at it, draws its beam
-and runs push/pull and rotation input. A native room runs the game in its
-single-player mode, where that object would simulate locally; the server plays
-the part the host plays in an ordinary multiplayer game instead, and the local
-body is kept kinematic and follows the server's pose, exactly like a non-host
-client's copy. The grabber's grab point, pull point and target orientation are
-reported to the server, which applies the stock forces itself. A holder
-therefore sees their prop with roughly the latency a non-host player has in
-the stock game; it is not predicted locally.
+The client predicts a single-player hold and briefly follows the released prop. It reconciles that prediction against the server tick and applied input sequence. If another player joins the hold or takes the prop, the client displays server motion. Observers extrapolate recent samples, limit extra travel when packets are overdue, and settle to the server pose when the object sleeps.
 
 ## Authoring
 
-`props` in the map JSON, at most 64, hand-authored in `data/props.json` and
+`props` in the map JSON, at most 160, hand-authored in `data/props.json` and
 merged by `python3 export_map.py . --props-only` (a full export keeps them
 too). The array index is the prop's identity on the wire. Clients do not need
 the list in advance: the server publishes kind, shape, mass and pushability as
@@ -62,7 +48,7 @@ point) and `turn` (world quaternion) from the stock grabber.
 - The prop is pulled toward `pull` when the client sends it, kept within 3.5 m
   of the server's eye; otherwise toward a point `distance` (1–2.5 m) along
   the yaw/pitch aim. A client that stops sending input loses the hold after
-  nine ticks.
+  one second.
 - The pull is the stock grabber's spring (0.9), damping (0.5), force constant
   (4) and force limit (4), including its discrete stability bound. Acceleration
   is limited to about 28.8/mass m/s², so one player lifts up to roughly 2.9 kg
@@ -97,10 +83,29 @@ that are awake or whose holder/sleep state just changed are sent with every
 motion sample (about 20/s); everything is repeated once a second. A resting
 world costs one small event per second. Other clients receive nothing new.
 
+A world with hand reconciliation also puts an optional `hand_prop` array in the
+player row used by owner motion event 186. Its 16 values are
+`[index, px, py, pz, qx, qy, qz, qw, vx, vy, vz, wx, wy, wz, holder, flags]`.
+The position and rotation match that tick’s prop stream entry. Linear velocity
+is in world metres per second and angular velocity is in world radians per
+second. The holder and flags use the NP01 encoding above. The frame’s tick and
+the player’s applied input sequence (`ack`) apply to this sample together. The
+field tracks the prop currently in hand and remains available for up to three
+seconds after release. A subsequent grab switches it to the new prop. Older
+worlds may omit the field, and older clients can ignore it. NP01 is unchanged.
+Without this field the client pairs a prop pose with the input acknowledgement
+for the same tick in either arrival order. It estimates velocity only after
+successive, consistent pose samples. A gap or ownership change breaks that estimate.
+
+The `throw_aim` entry in the world's `implemented` array enables
+`prop_throw {strength, aim: {prop, tick, yaw, pitch}}`. Angles are in degrees.
+The world also accepts the original strength-only action. The client uses that
+format on an older world and sends its release aim in the preceding reliable input.
+
 Trusted control: IPC `{"op":"props_reset","room":...}`, reachable through the
 admin file-RPC as `{"action":"props_reset"}`.
 
-## Measured (examples/bench_props.rs, release build, this host)
+## Historical measurements (30 Hz backend)
 
 - 30 walking players, no props: tick p50 46 µs, p95 62 µs.
 - plus 64 resting props: p50 58 µs, p95 87 µs.
@@ -116,20 +121,17 @@ admin file-RPC as `{"action":"props_reset"}`.
   it weighs (a sprint moves a 100 kg crate at 4.6 m/s): the movement motor sets
   player velocity every tick. "Needs two people to push" is not expressible
   yet; use `pushable:false` for things that must not move.
-- 30 Hz simulation. Tall stacks and very fast small props are outside what was
+- Tall stacks and very fast small props are outside what was
   tested; props use continuous collision detection and speed limits (40 m/s,
   30 rad/s).
 - A prop can be pressed against another player, but the pull is at most 32 N
   per holder against a 60 kg body whose horizontal velocity the motor resets.
-- No breakage, value, cart, hinges, enemies or ragdoll. No rotation control
-  beyond the heading-relative hold.
+- Physical props have no general breakage, value or hinges.
 - Client prediction lets the player walk through the sides of pushable props
   (the server shoves them aside at walking speed, so a wall there would stall
   the view) and stands on their tops; fixed props are solid. Measured while
   walking a parcel 5 m across the floor at ~9 rendered FPS: worst view/server
   disagreement 0.56 m, no stall.
-- The holder's own prop is not predicted: it trails the hand by network
-  latency, as for a non-host player in the stock game.
 - The stock impact detector is attached (the grabber reads it) but its
   collision handling is switched off for these props: no stock impact sounds,
   particles or breakage.

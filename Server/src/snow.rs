@@ -1304,7 +1304,7 @@ mod snow_regression {
             let two = r.physics.bodies[r.players[&2].body].translation();
             look(r, seq, two);
             r.step();
-            r.action(1, Action::PropThrow { strength }).unwrap();
+            r.action(1, Action::PropThrow { strength, aim: None }).unwrap();
         };
         r.action(1, Action::SnowMake).unwrap();
         let ball = r.snow.lumps.iter().position(|l| l.state == LumpState::Loose).unwrap();
@@ -1372,7 +1372,7 @@ mod snow_regression {
                 r.step();
             }
             let (from, serial) = (lump_at(&r, ball), r.snow.serial);
-            r.action(1, Action::PropThrow { strength }).unwrap();
+            r.action(1, Action::PropThrow { strength, aim: None }).unwrap();
             let mut last = from;
             for _ in 0..(4 * TICK_HZ) {
                 r.step();
@@ -1539,7 +1539,7 @@ mod snow_regression {
                 fastest = fastest.max(r.snow.lumps[lump].pace);
             }
             let serial = r.snow.serial;
-            r.action(1, Action::PropThrow { strength }).unwrap();
+            r.action(1, Action::PropThrow { strength, aim: None }).unwrap();
             for _ in 0..crate::ticks(2. / 10.) {
                 r.step();
             }
@@ -1576,7 +1576,7 @@ mod snow_regression {
                 r.step();
             }
             let (serial, from) = (r.snow.serial, lump_at(&r, lump));
-            r.action(1, Action::PropThrow { strength }).unwrap();
+            r.action(1, Action::PropThrow { strength, aim: None }).unwrap();
             for _ in 0..crate::ticks(2.) {
                 r.step();
                 if r.snow.lumps[lump].state != LumpState::Loose {

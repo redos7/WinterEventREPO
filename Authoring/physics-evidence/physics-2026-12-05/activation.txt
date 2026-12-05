@@ -1,0 +1,4 @@
+Unity 6000.3.28f1; mod StarlightCabaret, Version=2.21.1.0, Culture=neutral, PublicKeyToken=null
+Stock Awake on same native prop: Interpolate
+Newly activated by patched NativeProps.FixedUpdate: None; kinematic=True
+PASS

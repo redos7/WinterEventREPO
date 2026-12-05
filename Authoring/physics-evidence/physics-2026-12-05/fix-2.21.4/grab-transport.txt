@@ -1,0 +1,11 @@
+input True {"op":"input","input":{"seq":20,"direction":[0.0,0.0],"yaw":90.0,"jump":false,"pitch":-10.0,"pull":[18.0,0.0,0.0],"turn":[0.0,0.0,0.0,1.0]}}
+action True {"op":"action","value":{"action":"prop_throw","strength":1.0}}
+input True {"op":"input","input":{"seq":21,"direction":[0.0,0.0],"yaw":90.0,"jump":false,"pitch":-10.0,"pull":[18.0,0.0,0.0],"turn":[0.0,0.0,0.0,1.0]}}
+action True {"op":"action","value":{"action":"prop_throw","strength":1.0,"aim":{"prop":0,"tick":101,"yaw":90.0,"pitch":-10.0}}}
+action True {"op":"action","value":{"action":"festive_buy"}}
+input True {"op":"input","input":{"seq":22,"direction":[0.0,0.0],"yaw":0.0,"jump":false,"pitch":0.00562160276,"pull":[18.0,0.0,0.0],"turn":[0.0,0.0,0.0,1.0]}}
+action True {"op":"action","value":{"action":"prop_release"}}
+action True {"op":"action","value":{"action":"festive_use"}}
+action True {"op":"action","value":{"action":"drink_sip"}}
+action True {"op":"action","value":{"action":"drink_splash"}}
+action True {"op":"action","value":{"action":"snow_make"}}
