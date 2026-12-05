@@ -1,0 +1,41 @@
+--- a/DifficultyViewChecks.cs
++++ b/DifficultyViewChecks.cs
+@@ -331,6 +331,7 @@
+  }
+  // ---- the floor
+  static Vector3 Tile(JToken puzzle,int col,int row){var o=V(puzzle["origin"]);float t=(float)puzzle["tile"];return o+new Vector3((col+.5f)*t,0,(row+.5f)*t);}
++ static int floorRetries; static string floorOldPath;
+  static void Floor(PlayerController pc,JToken own,float now,float age){
+   var room=Room("floor");var puzzle=room["puzzle"];var c=V(room["center"]);var run=Run("floor");var state=run["state"];int cols=(int)puzzle["cols"],rows=(int)puzzle["rows"];
+   var fv=FloorView;var eye=Camera.main.transform.position;
+@@ -345,8 +346,8 @@
+     var far=Tile(puzzle,cols/2,rows-1);View("floor-1-gallery",eye,Tile(puzzle,cols/2,rows/2));View("floor-1-gallery-far",eye,far);Screen("floor-1-gallery-screen");
+     // The walker first steps on a wrong panel of the first row.
+     var me=V(Player(1)["position"]);int bad=Enumerable.Range(0,cols).Where(x=>(int)state["safe"][x]==0).OrderBy(x=>Flat(Tile(puzzle,x,0),me)).First();
+-    guestTo=fellTile=Tile(puzzle,bad,0);fellSeen=-1;Note("the walker goes for wrong panel "+bad+",0");Next();return;}
+-   case 5:{if((int)run["mistakes"]<1){if(age>25)throw new Exception("Q2183 CHECK the walker on a wrong panel was not sent back: "+Player(1)["position"]);return;}
++    floorOldPath=state["safe"].ToString();guestTo=fellTile=Tile(puzzle,bad,0);fellSeen=-1;Note("the walker goes for wrong panel "+bad+",0");Next();return;}
++   case 5:{if((int)run["mistakes"]<floorRetries+1){if(age>25)throw new Exception("Q2183 CHECK the walker on a wrong panel was not sent back: "+Player(1)["position"]);return;}
+     guestTo=null;Next();return;}
+    case 6:{if(Get<int>(fv,"Fallen")<1){if(age>3)throw new Exception("Q2183 CHECK the wrong panel was not seen to give way");return;}
+     // The first row lies under the gallery's deck: the panel's drop is framed from the room, half a second in (down 0.2-1.5 s).
+@@ -354,6 +355,10 @@
+     if(!shot1)return;
+     if(age<2.5f)return;
+     Pass("a wrong step: the walker is back at the start ("+Player(1)["position"]+"), the panel gave way on the gallery's screen");
++    Check(state["safe"].ToString()!=floorOldPath,"retry redraws the visible route "+(floorRetries+1));
++    Check(Get<int>(fv,"Chalked")==state["safe"].Count(s=>(int)s==1),"gallery refreshes chalk after retry "+(floorRetries+1));
++    floorRetries++;
++    if(floorRetries<3){var meRetry=V(Player(1)["position"]);int badRetry=Enumerable.Range(0,cols).Where(x=>(int)state["safe"][x]==0).OrderBy(x=>Flat(Tile(puzzle,x,0),meRetry)).First();floorOldPath=state["safe"].ToString();guestTo=fellTile=Tile(puzzle,badRetry,0);fellSeen=-1;shot1=false;phase=5;at=now;return;}
+     // The safe path, as a guide calls it: along a row to a panel whose next one is safe, then a step forward.
+     route.Clear();int col=Enumerable.Range(0,cols).First(x=>(int)state["safe"][x]==1);var me=V(Player(1)["position"]);route.Add(new Vector3(Tile(puzzle,col,0).x,0,me.z));route.Add(Tile(puzzle,col,0));
+     bool Safe(int x,int r)=>(int)state["safe"][r*cols+x]==1;
+@@ -365,7 +370,7 @@
+      Check((string)result["outcome"]=="solved","guided along the "+route.Count+"-step path the walker crossed the floor: "+result);Next();return;}
+     var me=V(Player(1)["position"]);guestTo=route[leg];if(Flat(me,route[leg])<.16f)leg++;
+     if(leg==route.Count/2&&!shot2){shot2=true;View("floor-3-walker-guided",eye,me);Screen("floor-3-gallery-screen");}
+-    if(((int?)run["mistakes"]??0)>1)throw new Exception("Q2183 CHECK the walker on the safe path was sent back at "+me);
++    if(((int?)run["mistakes"]??0)>floorRetries)throw new Exception("Q2183 CHECK the walker on the safe path was sent back at "+me);
+     if(age>150)throw new Exception("Q2183 CHECK the walker took too long on the path, at leg "+leg);return;}
+    case 8:{Grant(actor,"host");peer=new SocialViewChecks.Peer();Next();return;}
+    case 9:{if(age<2f||Player(3)==null||(string)own["role"]?["kind"]!="host"){if(age>30)throw new Exception("Q2183 CHECK the SDK peer never came in");return;}
