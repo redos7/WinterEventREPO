@@ -8,8 +8,10 @@ namespace StarlightCabaret {
  internal sealed class NativeVoiceReference:MonoBehaviour {
   internal const float DefaultMixerLoss=1.9952623f; // +6 dB, the two default -3 dB buses
   internal volatile float Gain=1;
+  internal volatile DjBeat Meter;
   float applied=1;
   void OnAudioFilterRead(float[] data,int channels){
+   Meter?.Read(data,channels,1);
    float wanted=Gain;if(wanted==1&&applied==1)return;
    int width=channels>0?channels:1,frames=data.Length/width;if(frames==0)return;
    float step=(wanted-applied)/frames;

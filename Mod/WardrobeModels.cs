@@ -22,12 +22,15 @@ namespace StarlightCabaret
             internal WardrobeMotion.Kind Motion;
             internal Vector3 Pivot, Axis;
             internal int CandleIndex;
+            internal Material Lamps;
         }
 
         sealed class Costume : IDisposable
         {
             internal readonly List<Object> Assets = new List<Object>();
             internal readonly List<Piece> Pieces = new();
+            internal int[] Channels;
+            internal Color32[] Lights;
             public void Dispose()
             {
                 foreach (var asset in Assets)
@@ -52,7 +55,7 @@ namespace StarlightCabaret
             return shader;
         }
 
-        static Texture2D Palette(Costume outfit, StaticGltf model, JToken textureInfo, bool metalRoughness = false)
+        static Texture2D Palette(Costume outfit, StaticGltf model, JToken textureInfo, bool metalRoughness = false, bool readable = false)
         {
             var doc = model.Document;
             var texture = doc["textures"][(int)textureInfo["index"]];
@@ -73,8 +76,28 @@ namespace StarlightCabaret
             map.name = (string)image["name"];
             map.filterMode = FilterMode.Point;
             map.wrapMode = TextureWrapMode.Clamp;
-            map.Apply(false, true);
+            map.Apply(false, !readable);
             return map;
+        }
+
+        // Standard's emission variant can be stripped in the shipped player.
+        // Keep the opaque pass for depth and add only the lamp triangles to an
+        // unlit pass. Each triangle has a single palette entry in the exporter.
+        static void LampPass(Mesh mesh, Color32[] swatches)
+        {
+            var indices = mesh.triangles;
+            var uv = mesh.uv;
+            var lamps = new List<int>();
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                var c = swatches[Mathf.Clamp((int)(uv[indices[i]].x * swatches.Length), 0, swatches.Length - 1)];
+                if ((c.r | c.g | c.b) == 0) continue;
+                lamps.Add(indices[i]);
+                lamps.Add(indices[i + 1]);
+                lamps.Add(indices[i + 2]);
+            }
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(lamps, 1, false);
         }
 
         static Costume Load(string name)
@@ -102,11 +125,32 @@ namespace StarlightCabaret
                     if (mat.HasProperty("_GlossMapScale")) mat.SetFloat("_GlossMapScale", 1);
                     if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 1);
                 }
-                if (definition["emissiveTexture"] != null && mat.HasProperty("_EmissionMap"))
+                Material lamps = null;
+                Color32[] swatches = null;
+                if (definition["emissiveTexture"] != null)
                 {
-                    mat.SetTexture("_EmissionMap", Palette(outfit, source, definition["emissiveTexture"]));
-                    mat.SetColor("_EmissionColor", Color.white);
-                    mat.EnableKeyword("_EMISSION");
+                    bool staff = doc["nodes"].Any(n => (bool?)n["extras"]?["illuminated"] == true);
+                    var shader = staff ? Shader.Find("Sprites/Default") : null;
+                    var palette = Palette(outfit, source, definition["emissiveTexture"], readable: staff);
+                    if (shader && shader.isSupported)
+                    {
+                        swatches = palette.GetPixels32();
+                        if (definition["extras"]?["beatChannels"] is JArray channels)
+                        {
+                            if (channels.Count != swatches.Length) throw new InvalidDataException("Invalid DJ palette");
+                            outfit.Channels = channels.Values<int>().ToArray();
+                            outfit.Lights = swatches;
+                        }
+                        palette.Apply(false, true);
+                        lamps = new Material(shader) { name = name + " • lamps", mainTexture = palette };
+                        outfit.Assets.Add(lamps);
+                    }
+                    else if (mat.HasProperty("_EmissionMap"))
+                    {
+                        mat.SetTexture("_EmissionMap", palette);
+                        mat.SetColor("_EmissionColor", Color.white);
+                        mat.EnableKeyword("_EMISSION");
+                    }
                 }
                 Material candleFinish = null;
                 foreach (var node in doc["nodes"])
@@ -125,7 +169,8 @@ namespace StarlightCabaret
                             (WardrobeMotion.Kind)Enum.Parse(typeof(WardrobeMotion.Kind), motion, true),
                         Pivot = SocketVector(extras["pivot"]),
                         Axis = SocketVector(extras["axis"]),
-                        CandleIndex = (int?)extras["candleIndex"] ?? 0
+                        CandleIndex = (int?)extras["candleIndex"] ?? 0,
+                        Lamps = (bool?)extras["illuminated"] == true ? lamps : null
                     };
                     if (piece.Motion == WardrobeMotion.Kind.Candle)
                     {
@@ -136,6 +181,7 @@ namespace StarlightCabaret
                             piece.Finish = candleFinish;
                         }
                     }
+                    if (piece.Lamps) LampPass(mesh, swatches);
                     mesh.UploadMeshData(true);
                     outfit.Pieces.Add(piece);
                 }
@@ -163,6 +209,7 @@ namespace StarlightCabaret
             string model = ChristmasWardrobe.Options[index].Model;
             var outfit = cache[index] ??= Load(model);
             var roots = new List<GameObject>();
+            StaffWardrobeGlow signal = null;
             try
             {
                 foreach (var socket in outfit.Pieces.GroupBy(p => p.Socket))
@@ -174,8 +221,12 @@ namespace StarlightCabaret
                     roots.Add(root);
                     root.transform.SetParent(mount, false);
                     root.layer = LayerMask.NameToLayer("PlayerVisuals");
-                    AddRenderer(root, fixedPiece.Mesh, fixedPiece.Finish);
-                    if (preset >= 11 && preset <= 13) root.AddComponent<StaffWardrobeGlow>();
+                    if (!signal && ChristmasWardrobe.RequiredRole(preset) != null)
+                    {
+                        signal = root.AddComponent<StaffWardrobeGlow>();
+                        signal.Configure(model, mount.GetComponentInParent<NativeGuestView>(), outfit.Channels, outfit.Lights);
+                    }
+                    AddRenderer(root, fixedPiece, signal);
                     foreach (var piece in socket)
                     {
                         if (piece == fixedPiece) continue;
@@ -183,8 +234,8 @@ namespace StarlightCabaret
                         detail.transform.SetParent(root.transform, false);
                         detail.transform.localPosition = piece.Pivot;
                         detail.layer = root.layer;
-                        AddRenderer(detail, piece.Mesh, piece.Finish);
-                        detail.AddComponent<WardrobeMotion>().Configure(piece.Motion, piece.Axis, piece.CandleIndex);
+                        AddRenderer(detail, piece, signal);
+                        detail.AddComponent<WardrobeMotion>().Configure(piece.Motion, piece.Axis, piece.CandleIndex, signal);
                     }
                     particles.Attach(model, socket.Key, root);
                 }
@@ -197,10 +248,16 @@ namespace StarlightCabaret
             }
         }
 
-        static void AddRenderer(GameObject target, Mesh mesh, Material material)
+        static void AddRenderer(GameObject target, Piece piece, StaffWardrobeGlow signal)
         {
-            target.AddComponent<MeshFilter>().sharedMesh = mesh;
-            target.AddComponent<MeshRenderer>().sharedMaterial = material;
+            target.AddComponent<MeshFilter>().sharedMesh = piece.Mesh;
+            var renderer = target.AddComponent<MeshRenderer>();
+            if (piece.Lamps)
+            {
+                renderer.sharedMaterials = new[] { piece.Finish, piece.Lamps };
+                signal.Track(renderer);
+            }
+            else renderer.sharedMaterial = piece.Finish;
         }
 
         public void Dispose()

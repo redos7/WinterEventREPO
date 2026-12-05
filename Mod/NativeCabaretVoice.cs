@@ -110,7 +110,7 @@ namespace StarlightCabaret
                 // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into
                 // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.
                 bool audible=Audible(actor);if(audible&&(!heard.TryGetValue(entry.Value,out bool was)||!was))Resync(entry.Value);heard[entry.Value]=audible;
-                if(view){var guest=view.GetComponent<NativeGuestView>();if(guest)guest.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}
+                if(view){var guest=view.GetComponent<NativeGuestView>();if(guest){guest.MusicBeat=pa.Beat;guest.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}}
                 // Whoever is on the hall's speakers drives the garlands.
                 if(!source.mute&&StageRoles.Amplified(actor))FestiveLights.Beat=Mathf.Max(FestiveLights.Beat,Mathf.Clamp01(entry.Key.CurrentAvgAmp*source.volume*6));
             }

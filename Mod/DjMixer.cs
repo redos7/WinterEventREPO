@@ -16,6 +16,7 @@ namespace StarlightCabaret
         internal const int Rate=48000,Block=960; // 20 ms, the voice's frame
         internal const float Ceiling=.891f;       // -1 dBFS: room for the codec's own overshoot
         internal static DjMixer Live;
+        internal readonly DjBeat Beat = new DjBeat(Rate);
         internal sealed class Deck
         {
             internal AudioClip Clip;internal double Position;internal bool Playing,Ended;internal double CuePoint;internal float Peak;
@@ -107,6 +108,8 @@ namespace StarlightCabaret
             }
             Array.Clear(mix,0,mix.Length);
             A.Render(mix,Block,FaderGain(0,Fader));B.Render(mix,Block,FaderGain(1,Fader));
+            // Take the cue before the microphone, ducking and limiter.
+            Beat.Read(mix, 2, music);
             MusicPeak=Math.Max(A.Peak*FaderGain(0,Fader),B.Peak*FaderGain(1,Fader))*music;
             if(!open)Array.Clear(micBlock,0,Block);
             float micTarget=open?MicGain(MicLevel):0,duckTo=Mathf.Pow(10,-DuckDb/20);

@@ -33,8 +33,21 @@ CHRISTMAS_EVE = [
     ("Noel", "Noël", "Father Christmas"),
     ("Yelena", "Yelena", "Snow maiden"),
 ]
-STAFF = [(n,n,"Stage staff") for n in ["AuroraDJ","VinylDJ","PrismDJ","FieldOperator","NoirOperator","BroadcastOperator","GalaHost","RingmasterHost","StarlightHost"]]
-COLLECTIONS = {"original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE, "dj": STAFF[:3], "operators": STAFF[3:6], "hosts": STAFF[6:]}
+# Append in preset order. The role galleries regroup these IDs for display only.
+STAFF = [(model,name,role) for role, entries in [
+    ("DJ", [("AuroraDJ","Аврора"),("VinylDJ","Винил"),("PrismDJ","Призма")]),
+    ("Operator", [("FieldOperator","Репортёр"),("NoirOperator","Нуар"),("BroadcastOperator","Эфир")]),
+    ("Host", [("GalaHost","Гала"),("RingmasterHost","Конферансье"),("StarlightHost","Звездочёт")]),
+    ("DJ", [("NyaDJ","Ня"),("SirenDJ","Сирена")]),
+    ("Operator", [("PolarOperator","Полюс"),("SignalOperator","Импульс")]),
+    ("Host", [("MasqueradeHost","Маскарад"),("MaestroHost","Маэстро")]),
+    ("DJ", [("PunkDJ","Искра")]),
+    ("Operator", [("IrisOperator","Ирис")]),
+    ("Host", [("DivaHost","Дива")]),
+] for model,name in entries]
+COLLECTIONS = {"original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
+for key, role in (("dj","DJ"), ("operators","Operator"), ("hosts","Host")):
+    COLLECTIONS[key] = [spec for spec in STAFF if spec[2] == role]
 
 
 def args():
@@ -251,7 +264,7 @@ def render_portraits(settings, parts):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = "AgX"
-    cast = [spec for collection in COLLECTIONS.values() for spec in collection]
+    cast = ORIGINALS + WINTER + CHRISTMAS_EVE + STAFF
     pixels = []
     with tempfile.TemporaryDirectory() as tmp:
         scene.render.filepath = str(Path(tmp) / "portrait.png")
@@ -294,7 +307,10 @@ def render(settings):
     cast = COLLECTIONS[settings.collection]
     duet = len(cast) == 2
     xs = [-.75, .75] if duet else [-1.82, -.61, .61, 1.82]
-    if duet:
+    if len(cast) > 4:
+        xs = [(i-(len(cast)-1)/2)*1.21 for i in range(len(cast))]
+        headings = [(180+6*x if settings.reverse else -5*x) for x in xs]
+    elif duet:
         headings = [151, 199] if settings.reverse else [14, -23]
     else:
         headings = [151, 188, 161, 194] if settings.reverse else [12, -8, 8, -13]
@@ -306,7 +322,7 @@ def render(settings):
     camera=bpy.context.object
     scene.camera=camera
     camera.data.type="ORTHO"
-    width = 3.3 if duet else 5.14
+    width = 3.3 if duet else 1.21 * len(cast) + .3
     camera.data.ortho_scale=width
     point_at(camera,(0,0,1.04 if duet else 1.00))
     serif=editorial_font(["/System/Library/Fonts/Supplemental/STIXTwoText.ttf",
@@ -342,13 +358,13 @@ def render(settings):
     scene.render.engine="CYCLES"
     scene.cycles.samples=settings.samples
     scene.cycles.use_denoising=True
-    scene.render.resolution_x=1650 if duet else 2400
+    scene.render.resolution_x=1650 if duet else round(width * 2400 / 5.14)
     scene.render.resolution_y=1450 if duet else 1270
     scene.render.resolution_percentage=settings.scale
     scene.render.image_settings.file_format='PNG'
     scene.render.image_settings.color_mode='RGB'
     scene.view_settings.view_transform="AgX"
-    prefix = {"original": "", "winter": "Winter", "christmas-eve": "ChristmasEve"}[settings.collection]
+    prefix = {"original": "", "winter": "Winter", "christmas-eve": "ChristmasEve", "dj": "DJ", "operators": "Operators", "hosts": "Hosts"}[settings.collection]
     output=settings.output or settings.wardrobe / (prefix + ("Reverse.png" if settings.reverse else "Lineup.png"))
     scene.render.filepath=str(output.resolve())
     bpy.ops.render.render(write_still=True)
