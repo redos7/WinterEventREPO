@@ -10,25 +10,25 @@ using UnityEngine.UI;
 namespace StarlightCabaret
 {
     // A bounded pool, driven exclusively by authoritative event ids and world ticks.
-    internal sealed class FestiveShop : MonoBehaviour
+    internal sealed partial class FestiveShop : MonoBehaviour
     {
-        internal static readonly string[] Names={"Хлопушка","Бенгальский огонь","Снежное конфетти"};
-        internal static readonly int[] Prices={1,2,1};
-        sealed class Slot {internal GameObject Root,Prop;internal ParticleSystem Fx;internal AudioSource Sound;internal ulong Id,Until;internal int Actor,Kind;}
+        internal static readonly string[] Names={"Хлопушка","Бенгальский огонь","Снежное конфетти","Маршмеллоу"};
+        internal static readonly int[] Prices={1,2,1,1};
+        sealed class Slot {internal GameObject Root,Prop;internal ParticleSystem Fx;internal AudioSource Sound;internal ulong Id,Until;internal int Actor,Kind;internal float Remainder;}
         readonly Slot[] slots=new Slot[24];
         readonly HashSet<ulong> seen=new HashSet<ulong>();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        AudioClip pop,spark;Material particle,metal,red,ice;VenueModel hall;bool active;float nextKey;
+        AudioClip pop,spark,paper;Material[] particles;FestiveItemArt art;VenueModel hall;bool active;float nextKey;
         static Texture2D[] icons;
         GameObject hudRoot;TextMeshProUGUI hud;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
-        internal static int Count(int kind){var b=NativeCabaretClient.Festive?["bags"]?.FirstOrDefault(x=>(int)x["actor"]==CabaretNetwork.Actor);return (int?)b?["counts"]?[kind]??0;}
-        internal static Texture2D Picture(int kind)=>icons!=null?icons[kind]:null;
+        internal static Texture2D Picture(int kind)=>icons!=null&&kind>=0&&kind<icons.Length?icons[kind]:null;
         internal void Bind(VenueModel venue){hall=venue;}
         void Start()
         {
-            particle=Own(new Material(Shader.Find("Sprites/Default")));metal=Own(new Material(WardrobeModels.LitShader()));metal.color=new Color(.84f,.63f,.22f);red=Own(new Material(WardrobeModels.LitShader()));red.color=new Color(.48f,.045f,.08f);ice=Own(new Material(WardrobeModels.LitShader()));ice.color=new Color(.54f,.81f,.92f);
-            pop=Clip("shop-popper");spark=Clip("shop-sparkler");
+            pop=Clip("shop-popper");spark=Clip("shop-sparkler");paper=Clip("shop-paper");
+            art=new FestiveItemArt(transform,Clip("shop-toast"),Clip("shop-bite"));
+            particles=new[]{ParticlePaint(0),ParticlePaint(1),ParticlePaint(2)};
             for(int i=0;i<slots.Length;i++)slots[i]=MakeSlot(i);
             BuildIcons();
             BuildDisplay();
@@ -38,85 +38,144 @@ namespace StarlightCabaret
         Slot MakeSlot(int index)
         {
             var root=new GameObject("Festive pooled effect "+index);root.transform.SetParent(transform,false);
-            var fx=root.AddComponent<ParticleSystem>();var main=fx.main;main.playOnAwake=false;main.loop=false;main.maxParticles=90;main.simulationSpace=ParticleSystemSimulationSpace.World;main.startLifetime=.7f;main.startSpeed=2;main.startSize=.035f;main.gravityModifier=.4f;
+            var fx=root.AddComponent<ParticleSystem>();var main=fx.main;main.playOnAwake=false;main.loop=true;main.maxParticles=90;main.simulationSpace=ParticleSystemSimulationSpace.World;main.startLifetime=.7f;main.startSpeed=2;main.startSize=.035f;main.gravityModifier=.4f;
             var em=fx.emission;em.enabled=false;var sh=fx.shape;sh.enabled=false;
             var fade=fx.colorOverLifetime;fade.enabled=true;var g=new Gradient();g.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(1,.65f),new GradientAlphaKey(0,1)});fade.color=g;
-            fx.GetComponent<ParticleSystemRenderer>().sharedMaterial=particle;
-            var sound=root.AddComponent<AudioSource>();sound.playOnAwake=false;sound.spatialBlend=1;sound.minDistance=1;sound.maxDistance=12;sound.rolloffMode=AudioRolloffMode.Linear;sound.dopplerLevel=0;sound.priority=180;
-            // Reuse the game's SFX mixer, never the voice/music route.
-            if(AudioManager.instance)sound.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
-            var prop=GameObject.CreatePrimitive(PrimitiveType.Cylinder);Destroy(prop.GetComponent<Collider>());prop.transform.SetParent(root.transform,false);prop.transform.localPosition=Vector3.down*.13f;prop.GetComponent<Renderer>().sharedMaterial=metal;
+            fx.GetComponent<ParticleSystemRenderer>().sharedMaterial=particles[0];
+            var sound=root.AddComponent<AudioSource>();sound.playOnAwake=false;FestiveItemArt.ConfigureSound(sound);
+            var prop=art.Model(1,root.transform); // Hidden for the one-shot paper bursts.
             root.SetActive(false);return new Slot{Root=root,Prop=prop,Fx=fx,Sound=sound};
         }
         void Update()
         {
-            Hud();
-            if(!NativeCabaretClient.Active){if(active){foreach(var s in slots)if(s!=null)s.Root.SetActive(false);seen.Clear();}active=false;return;}active=true;
-            var state=NativeCabaretClient.Festive;if(state==null)return;
-            ulong tick=(ulong)Math.Max(0,NativeCabaretClient.Timestamp*NativeCabaretClient.TickHz/1000.0);
+            var state=NativeCabaretClient.Festive;
+            Hud(state);
+            if(state==null||!hall.Visible){
+                if(active){foreach(var s in slots)if(s!=null)s.Root.SetActive(false);seen.Clear();ClearHands();}
+                active=false;return;
+            }
+            active=true;ulong tick=NativeCabaretClient.FestiveTick;
+            Hotkeys(state);
             var events=state["events"] as JArray;
             if(events==null)return;
             // Retain ids only while the server carries them: bounded even during long evenings.
             var ids=new HashSet<ulong>(events.Select(e=>(ulong)e["id"]));seen.RemoveWhere(id=>!ids.Contains(id));
+            // Free expired slots before assigning a new one, even when the last snapshot had 24 effects.
+            foreach(var slot in slots)
+            {
+                if(slot!=null&&slot.Root.activeSelf&&(tick>=slot.Until||!ids.Contains(slot.Id)))
+                {slot.Sound.Stop();slot.Fx.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);slot.Root.SetActive(false);}
+            }
             foreach(var e in events)
             {
-                ulong id=(ulong)e["id"],until=(ulong)e["until"];if(until<=tick||seen.Contains(id))continue;seen.Add(id);
+                ulong id=(ulong)e["id"],until=(ulong)e["until"],start=(ulong)e["start"];
+                int kind=(int)e["kind"];if(kind<0||kind>2||until<=tick||!seen.Add(id))continue;
+                bool fresh=tick<=start||tick-start<NativeCabaretClient.TickHz*.5f;
+                if(kind!=1&&!fresh)continue;
                 var slot=slots.FirstOrDefault(s=>s!=null&&!s.Root.activeSelf);if(slot==null)continue;
-                slot.Id=id;slot.Actor=(int)e["actor"];slot.Kind=(int)e["kind"];slot.Until=until;
-                var at=(JArray)e["at"];slot.Root.transform.position=new Vector3((float)at[0],(float)at[1],(float)at[2]);slot.Root.SetActive(true);
-                slot.Prop.transform.localScale=slot.Kind==1?new Vector3(.012f,.15f,.012f):new Vector3(.07f,.12f,.07f);slot.Prop.GetComponent<Renderer>().sharedMaterial=slot.Kind==1?metal:red;
-                slot.Fx.Clear();slot.Fx.Play();slot.Sound.clip=slot.Kind==1?spark:pop;slot.Sound.loop=slot.Kind==1;slot.Sound.volume=slot.Kind==1?.16f:.24f;
-                // Late joins see an ongoing sparkler, never hear an old pop.
-                if(slot.Sound.clip&&(slot.Kind==1||tick-(ulong)e["start"]<NativeCabaretClient.TickHz*.5f))slot.Sound.Play();
-                if(slot.Kind!=1&&tick-(ulong)e["start"]<NativeCabaretClient.TickHz*.5f)Emit(slot,45);
+                slot.Id=id;slot.Actor=(int)e["actor"];slot.Kind=kind;slot.Until=until;slot.Remainder=0;
+                var at=(JArray)e["at"];slot.Root.transform.SetPositionAndRotation(new Vector3((float)at[0],(float)at[1],(float)at[2]),Quaternion.identity);
+                if(TryHandPose(slot.Actor,out var grip,out var facing))slot.Root.transform.SetPositionAndRotation(grip,facing);
+                slot.Prop.SetActive(kind==1);slot.Root.SetActive(true);
+                slot.Fx.GetComponent<ParticleSystemRenderer>().sharedMaterial=particles[kind];
+                var main=slot.Fx.main;main.gravityModifier=kind==2?.17f:kind==1?.35f:.42f;
+                slot.Fx.Clear();slot.Fx.Play();
+                slot.Sound.clip=kind==1?spark:kind==2?paper:pop;slot.Sound.loop=kind==1;
+                slot.Sound.volume=kind==1?.16f:kind==2?.24f:.27f;
+                if(slot.Sound.clip)slot.Sound.Play();
+                if(kind!=1)Emit(slot,kind==2?34:45);
             }
             foreach(var s in slots)
             {
-                if(s==null||!s.Root.activeSelf)continue;
-                if(tick>=s.Until||!ids.Contains(s.Id)){s.Sound.Stop();s.Fx.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);s.Root.SetActive(false);continue;}
-                if(s.Kind==1)
-                {
-                    var p=NativeCabaretClient.FestivePlayers?.FirstOrDefault(x=>(int)x["actor"]==s.Actor);var pos=p?["position"] as JArray;
-                    if(pos!=null){float yaw=(float?)p["yaw"]??0;s.Root.transform.position=new Vector3((float)pos[0],(float)pos[1]+.6f,(float)pos[2])+Quaternion.Euler(0,yaw,0)*new Vector3(.28f,0,.35f);}
-                    Emit(s,Mathf.Clamp(Mathf.RoundToInt(Time.deltaTime*45),1,4));
-                }
+                if(s==null||!s.Root.activeSelf||s.Kind!=1)continue;
+                if(TryHandPose(s.Actor,out var grip,out var facing))s.Root.transform.SetPositionAndRotation(grip,facing);
+                s.Remainder+=Mathf.Min(.15f,Time.deltaTime)*45;
+                int emit=(int)s.Remainder;s.Remainder-=emit;Emit(s,emit);
             }
-            if(Time.unscaledTime<nextKey||MenuManager.instance&&Current(MenuManager.instance))return;
-            for(int k=0;k<3;k++)if(Count(k)>0&&Input.GetKeyDown(KeyCode.Alpha6+k)){NativeCabaretClient.FestiveAction("festive_use",k);nextKey=Time.unscaledTime+.4f;}
         }
         void Emit(Slot s,int count)
         {
+            bool fire=s.Kind==1,snow=s.Kind==2;
+            Vector3 pos=s.Root.transform.TransformPoint(Vector3.up*(fire?.316f:snow?.09f:.14f));
             for(int i=0;i<count;i++)
             {
-                bool fire=s.Kind==1;var ep=new ParticleSystem.EmitParams{position=s.Root.transform.position,velocity=UnityEngine.Random.onUnitSphere*(fire?1.1f:2.5f)+Vector3.up*(fire?.1f:2),startLifetime=fire?.35f:1.8f,startSize=fire?.018f:.055f,startColor=fire?new Color(1,.72f,.2f):s.Kind==2?new Color(.72f,.9f,1):i%2==0?new Color(1,.72f,.25f):new Color(.75f,.14f,.22f)};s.Fx.Emit(ep,1);
+                var dir=UnityEngine.Random.onUnitSphere;
+                var ep=new ParticleSystem.EmitParams{
+                    position=pos,velocity=dir*UnityEngine.Random.Range(fire?.35f:.55f,fire?1.4f:snow?1.35f:2.35f)+Vector3.up*(fire?.12f:snow?1.05f:1.85f),
+                    startLifetime=UnityEngine.Random.Range(fire?.16f:.75f,fire?.40f:snow?1.95f:1.45f),
+                    startSize=UnityEngine.Random.Range(fire?.012f:snow?.044f:.033f,fire?.033f:snow?.086f:.065f),
+                    startColor=fire?(i%3==0?new Color(1,.93f,.69f):new Color(1,.64f,.23f)):
+                        snow?Color.Lerp(new Color(.59f,.82f,.96f),new Color(.9f,.97f,1),UnityEngine.Random.value):
+                        i%2==0?new Color(1,.72f,.25f):new Color(.78f,.16f,.26f),
+                    rotation=UnityEngine.Random.Range(0,360),angularVelocity=fire?0:UnityEngine.Random.Range(-200,200)
+                };
+                s.Fx.Emit(ep,1);
             }
         }
-        void Hud()
+
+        Material ParticlePaint(int kind)
         {
-            string text="";if(NativeCabaretClient.Active&&!(MenuManager.instance&&Current(MenuManager.instance)))for(int k=0;k<3;k++)if(Count(k)>0)text+=(k+6)+"  "+Names[k]+" ×"+Count(k)+"\n";
+            const int side=48;var pixels=new Color32[side*side];
+            for(int y=0;y<side;y++)for(int x=0;x<side;x++)
+            {
+                float u=(x+.5f)/side*2-1,v=(y+.5f)/side*2-1,r=Mathf.Sqrt(u*u+v*v),a=Mathf.Atan2(v,u);
+                float alpha;
+                if(kind==0)alpha=Mathf.Clamp01((.72f-Mathf.Abs(u))*22)*Mathf.Clamp01((.39f-Mathf.Abs(v))*22);
+                else if(kind==1)alpha=Mathf.Clamp01(1-r)*Mathf.Clamp01((.20f-Mathf.Min(Mathf.Abs(u),Mathf.Abs(v)))*10)+Mathf.Clamp01(1-3*r);
+                else{
+                    float k=Mathf.Round(a/(Mathf.PI/3))*(Mathf.PI/3);
+                    float along=r*Mathf.Cos(a-k),across=Mathf.Abs(r*Mathf.Sin(a-k));
+                    float twig=along>.36f&&along<.68f?Mathf.Abs(across-(along-.36f)*.63f):1;
+                    alpha=Mathf.Clamp01((.105f-Mathf.Min(across,twig))*16)*Mathf.Clamp01((.97f-r)*15);
+                }
+                pixels[y*side+x]=new Color(1,1,1,Mathf.Clamp01(alpha));
+            }
+            var tex=Own(new Texture2D(side,side,TextureFormat.RGBA32,true));tex.wrapMode=TextureWrapMode.Clamp;tex.SetPixels32(pixels);tex.Apply(true,true);
+            return Own(new Material(Shader.Find("Sprites/Default")){mainTexture=tex});
+        }
+        void Hud(JObject state)
+        {
+            string text=state!=null&&hall.Visible&&!(MenuManager.instance&&Current(MenuManager.instance))?BagLabel(state):"";
             if(!hud&&text.Length>0){
                 var prompt=ItemInfoUI.instance?ItemInfoUI.instance.GetComponent<TextMeshProUGUI>():null;
                 var font=DjHud.Alphabet(prompt?prompt.font:Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Where(t=>t&&t.font).Select(t=>t.font).FirstOrDefault());
                 if(!font)return;
                 hudRoot=new GameObject("Festive bag HUD",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));hudRoot.transform.SetParent(transform,false);var canvas=hudRoot.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=15;var scaler=hudRoot.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
                 var go=new GameObject("Bag",typeof(RectTransform),typeof(TextMeshProUGUI));go.transform.SetParent(hudRoot.transform,false);hud=go.GetComponent<TextMeshProUGUI>();hud.font=font;hud.fontSize=17;hud.alignment=TextAlignmentOptions.TopRight;hud.raycastTarget=false;hud.color=new Color(1,.88f,.58f);hud.textWrappingMode=TextWrappingModes.NoWrap;
-                var r=hud.rectTransform;r.anchorMin=r.anchorMax=new Vector2(1,1);r.pivot=new Vector2(1,1);r.anchoredPosition=new Vector2(-24,-150);r.sizeDelta=new Vector2(300,85);
+                var r=hud.rectTransform;r.anchorMin=r.anchorMax=new Vector2(1,1);r.pivot=new Vector2(1,1);r.anchoredPosition=new Vector2(-24,-150);r.sizeDelta=new Vector2(415,125);
             }
             if(hud){hud.text=text.ToUpperInvariant();hudRoot.SetActive(text.Length>0);}
         }
         void BuildIcons()
         {
-            icons=new Texture2D[3];
+            icons=new Texture2D[Names.Length];
             var stage=new GameObject("Shop icon studio");stage.transform.position=Vector3.down*350;
-            var camera=stage.AddComponent<Camera>();camera.enabled=false;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.055f,.035f,.045f,0);camera.orthographic=true;camera.orthographicSize=.24f;camera.nearClipPlane=.01f;camera.farClipPlane=3;camera.cullingMask=1<<30;
-            var light=stage.AddComponent<Light>();light.type=LightType.Point;light.range=3;light.intensity=2;light.color=new Color(1,.85f,.65f);light.cullingMask=1<<30;
-            var rt=RenderTexture.GetTemporary(128,128,16);var previous=RenderTexture.active;
-            try {for(int k=0;k<3;k++){
-                var body=GameObject.CreatePrimitive(PrimitiveType.Cylinder);body.layer=30;body.transform.position=stage.transform.position+Vector3.forward;body.transform.rotation=Quaternion.Euler(0,0,-25);body.transform.localScale=k==1?new Vector3(.012f,.17f,.012f):new Vector3(.12f,.16f,.12f);body.GetComponent<Renderer>().sharedMaterial=k==1?metal:k==2?ice:red;
-                var top=GameObject.CreatePrimitive(PrimitiveType.Sphere);top.layer=30;top.transform.position=body.transform.position+body.transform.up*.16f;top.transform.localScale=Vector3.one*(k==1?.065f:.13f);top.GetComponent<Renderer>().sharedMaterial=metal;
-                camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;var tex=new Texture2D(128,128,TextureFormat.RGBA32,false);tex.ReadPixels(new Rect(0,0,128,128),0,0);tex.Apply();icons[k]=tex;
-                DestroyImmediate(body);DestroyImmediate(top);
-            }} finally {RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(rt);Destroy(stage);}
+            var camera=stage.AddComponent<Camera>();camera.enabled=false;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=Color.clear;camera.orthographic=true;camera.nearClipPlane=.01f;camera.farClipPlane=3;camera.cullingMask=1<<30;camera.allowHDR=false;
+            // A point lamp alone can be culled by the game's lighting budget, leaving just the violet venue ambient.
+            // Both studio lights only reach the picture layer and are disabled before returning to game rendering.
+            Light StudioLight(string name,Vector3 angles,Color color,float intensity)
+            {
+                var l=new GameObject(name).AddComponent<Light>();l.transform.SetParent(stage.transform,false);
+                l.type=LightType.Directional;l.transform.localRotation=Quaternion.Euler(angles);
+                l.color=color;l.intensity=intensity;l.cullingMask=1<<30;l.shadows=LightShadows.None;l.renderMode=LightRenderMode.ForcePixel;
+                return l;
+            }
+            var key=StudioLight("Picture key",new Vector3(30,18,0),new Color(1,.94f,.87f),1.35f);
+            var fill=StudioLight("Picture fill",new Vector3(-16,-48,0),new Color(.84f,.91f,1),.48f);
+            var previousSun=RenderSettings.sun;
+            var ambient=new SphericalHarmonicsL2();ambient.AddAmbientLight(new Color(.32f,.32f,.32f));
+            var probe=new MaterialPropertyBlock();probe.CopySHCoefficientArraysFrom(new[]{ambient});
+            var rt=RenderTexture.GetTemporary(128,128,16,RenderTextureFormat.ARGB32);var previous=RenderTexture.active;camera.targetTexture=rt;
+            try {RenderSettings.sun=key;for(int k=0;k<Names.Length;k++){
+                var body=art.Model(k,stage.transform);body.layer=30;
+                try{
+                    body.transform.localRotation=Quaternion.Euler(12,-14,-28);
+                    var renderer=body.GetComponent<Renderer>();renderer.lightProbeUsage=LightProbeUsage.CustomProvided;renderer.SetPropertyBlock(probe);var bounds=renderer.bounds;
+                    body.transform.position+=stage.transform.position+Vector3.forward-bounds.center;
+                    camera.orthographicSize=Mathf.Max(bounds.extents.x,bounds.extents.y)*1.13f;
+                    camera.Render();RenderTexture.active=rt;var tex=new Texture2D(128,128,TextureFormat.RGBA32,false){name=Names[k],wrapMode=TextureWrapMode.Clamp};tex.ReadPixels(new Rect(0,0,128,128),0,0);tex.Apply(false);icons[k]=tex;
+                }finally{DestroyImmediate(body);}
+            }} finally {RenderSettings.sun=previousSun;key.enabled=fill.enabled=false;RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(rt);Destroy(stage);}
         }
         void BuildDisplay()
         {
@@ -130,12 +189,15 @@ namespace StarlightCabaret
                 }
                 var rack=new GameObject("AI festive display rack");rack.transform.SetParent(transform,false);rack.transform.localPosition=new Vector3(20.25f,.78f,-26.35f);rack.transform.localRotation=Quaternion.Euler(0,90,0);rack.transform.localScale=Vector3.one*(1.1f/mesh.bounds.size.x);
                 var body=new GameObject("Walnut brass velvet rack");body.transform.SetParent(rack.transform,false);body.transform.localPosition=new Vector3(-mesh.bounds.center.x,-mesh.bounds.min.y,-mesh.bounds.center.z);body.AddComponent<MeshFilter>().sharedMesh=mesh;body.AddComponent<MeshRenderer>().sharedMaterials=mats.ToArray();
-                for(int row=0;row<3;row++)for(int col=0;col<3;col++){
-                    var goods=GameObject.CreatePrimitive(PrimitiveType.Cylinder);goods.name="Festive merchandise sample";Destroy(goods.GetComponent<Collider>());goods.transform.SetParent(transform,false);goods.transform.localPosition=new Vector3(20.0f+row*.14f,1.02f+row*.2f,-26.35f+(col-1)*.24f);goods.transform.localScale=row==1?new Vector3(.012f,.12f,.012f):new Vector3(.07f,.09f,.07f);goods.GetComponent<Renderer>().sharedMaterial=row==0?red:row==1?metal:ice;
+                for(int row=0;row<2;row++)for(int kind=0;kind<Names.Length;kind++){
+                    var goods=art.Model(kind,transform);goods.transform.localRotation=Quaternion.Euler(0,90,-9);
+                    goods.transform.localScale=Vector3.one*.78f;
+                    float foot=goods.GetComponent<Renderer>().bounds.min.y-goods.transform.position.y;
+                    goods.transform.localPosition=new Vector3(20.0f+row*.19f,1.0f+row*.20f-foot,-26.35f+(kind-1.5f)*.21f);
                 }
                 var lamp=rack.AddComponent<Light>();lamp.type=LightType.Point;lamp.range=2.8f;lamp.intensity=.6f;lamp.color=new Color(1,.72f,.38f);lamp.shadows=LightShadows.None;
             }catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Festive display: "+e.Message);}
         }
-        void OnDestroy(){foreach(var o in owned)if(o)Destroy(o);if(icons!=null){foreach(var icon in icons)if(icon)Destroy(icon);icons=null;}}
+        void OnDestroy(){art?.Dispose();foreach(var o in owned)if(o)Destroy(o);if(icons!=null){foreach(var icon in icons)if(icon)Destroy(icon);icons=null;}}
     }
 }

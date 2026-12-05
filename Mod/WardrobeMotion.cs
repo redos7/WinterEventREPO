@@ -6,27 +6,31 @@ namespace StarlightCabaret
     [DefaultExecutionOrder(500)]
     internal sealed class WardrobeMotion : MonoBehaviour
     {
-        internal enum Kind { None, Plume, Pendant, Candle, Key }
+        internal enum Kind { None, Plume, Pendant, Candle, Key, Disc, Rotor, Lens, Reel, Needle, Clock, Sway, Orbit }
 
         Kind kind;
+        StaffWardrobeGlow signal;
+        Vector3 anchor;
         int candleIndex;
         Light glow;
         Vector3 restDirection, axle;
         Vector3 previousPosition, worldVelocity, tilt, angularVelocity;
-        float phase, keyAngle, flickerOffset;
+        float phase, angle, flickerOffset;
         bool sampled;
 
-        internal void Configure(Kind motion, Vector3 axis, int index)
+        internal void Configure(Kind motion, Vector3 axis, int index, StaffWardrobeGlow staff)
         {
             kind = motion;
+            signal = staff;
+            anchor = transform.localPosition;
+            axle = axis.normalized;
             if (kind == Kind.Candle)
             {
                 candleIndex = index;
                 glow = WardrobeCandles.AddGlow(gameObject, index);
                 flickerOffset = Mathf.Repeat(transform.parent.GetInstanceID() * .013f, 31f);
             }
-            else if (kind == Kind.Key) axle = axis.normalized;
-            else
+            else if (kind == Kind.Plume || kind == Kind.Pendant || kind == Kind.Sway)
                 restDirection = GetComponent<MeshFilter>().sharedMesh.bounds.center.normalized;
         }
 
@@ -42,6 +46,7 @@ namespace StarlightCabaret
             if (!sampled || dt <= 0f || dt > .20f || delta.magnitude > Mathf.Max(.6f, 12f * dt))
             {
                 worldVelocity = tilt = angularVelocity = Vector3.zero;
+                transform.localPosition = anchor;
                 transform.localRotation = Quaternion.identity;
                 transform.localScale = Vector3.one;
                 sampled = true;
@@ -56,13 +61,39 @@ namespace StarlightCabaret
                 float time = Time.unscaledTime + flickerOffset;
                 WardrobeCandles.Animate(transform, candleIndex, velocity, time, glow);
             }
-            else if (kind == Kind.Key)
-            {
-                keyAngle = Mathf.Repeat(keyAngle + (35f + 18f * velocity.magnitude) * dt, 360f);
-                transform.localRotation = Quaternion.AngleAxis(keyAngle, axle);
-            }
-            else
+            else if (kind == Kind.Plume || kind == Kind.Pendant || kind == Kind.Sway)
                 Swing(velocity, dt);
+            else
+                Mechanism(velocity.magnitude, dt);
+        }
+
+        void Mechanism(float speed, float dt)
+        {
+            float level = signal ? signal.Activity : 0;
+            float rate;
+            switch (kind)
+            {
+                case Kind.Lens:
+                    phase = Mathf.Repeat(phase + dt * (1.9f + 2.1f * level + .35f * speed), Mathf.PI * 2);
+                    float focus = .5f - .5f * Mathf.Cos(phase);
+                    transform.localPosition = anchor + axle * (.014f * focus * focus);
+                    return;
+                case Kind.Needle:
+                    float reading = Mathf.Clamp01(.13f + .13f * speed + .56f * level
+                        + (.07f + .13f * level) * Mathf.Sin(Time.unscaledTime * 8f));
+                    transform.localRotation = Quaternion.AngleAxis(Mathf.Lerp(-23f, 23f, reading), axle);
+                    return;
+                case Kind.Disc: rate = 115 + 10 * speed; break;
+                case Kind.Rotor: rate = -52 - 12 * speed; break;
+                case Kind.Reel: rate = 44 + 105 * level + 10 * speed; break;
+                case Kind.Orbit: rate = 24 + 20 * level + 7 * speed; break;
+                case Kind.Clock:
+                    transform.localRotation = Quaternion.AngleAxis(-6f * (Time.unscaledTime % 60), axle);
+                    return;
+                default: rate = 35 + 18 * speed; break; // Otto's winding key
+            }
+            angle = Mathf.Repeat(angle + rate * dt, 360f);
+            transform.localRotation = Quaternion.AngleAxis(angle, axle);
         }
 
         void Swing(Vector3 velocity, float dt)
@@ -72,7 +103,14 @@ namespace StarlightCabaret
             phase = Mathf.Repeat(phase + speed * 4.5f * dt, 2f * Mathf.PI);
             Vector3 target = Vector3.Cross(restDirection, -velocity) * (plume ? 8f : 5f);
             target.z += Mathf.Sin(phase) * Mathf.Min(speed, 3f) * (plume ? 1.8f : .9f);
-            target = Vector3.ClampMagnitude(target, plume ? 25f : 16f);
+            float limit = plume ? 25f : 16f;
+            if (signal)
+            {
+                // Keep the fan clear of the top hat and the ribbons outside the coat.
+                limit = kind == Kind.Sway ? 9f : 14f;
+                if (kind == Kind.Sway) target.x = Mathf.Max(target.x, 0);
+            }
+            target = Vector3.ClampMagnitude(target, limit);
 
             // A lightly damped spring lets the detail travel past rest when its
             // socket stops. Short integration steps keep the rebound stable at low FPS.
@@ -84,6 +122,7 @@ namespace StarlightCabaret
                 angularVelocity += ((target - tilt) * stiffness - angularVelocity * 9f) * step;
                 tilt += angularVelocity * step;
             }
+            if (signal) tilt = Vector3.ClampMagnitude(tilt, limit);
             transform.localRotation = Quaternion.AngleAxis(tilt.magnitude, tilt.normalized);
         }
     }

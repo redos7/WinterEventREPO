@@ -1,0 +1,63 @@
+{
+  "version": "2.21.1",
+  "unity": "6000.3.28f1",
+  "render_backend": "Direct3D 11",
+  "offline_player": {
+    "checks": [
+      "four runtime thumbnails",
+      "icon 0",
+      "icon 1",
+      "icon 2",
+      "icon 3",
+      "held model 0",
+      "held model 1",
+      "held model 2",
+      "held model 3",
+      "raw and toasted renders differ",
+      "bounded pool",
+      "loaded 3D audio popper",
+      "loaded 3D audio sparkler",
+      "loaded 3D audio paper",
+      "loaded 3D audio toast",
+      "loaded 3D audio bite",
+      "old fork absent",
+      "raw hand from snapshot",
+      "colour during roast",
+      "confirmed roast",
+      "stowed hand cleared",
+      "ready and bite cues, stow silent",
+      "three distinct effects, stale burst skipped",
+      "sound and particles 0",
+      "sound and particles 2",
+      "sound and particles 1",
+      "all effects expired",
+      "ten pictured shop cards"
+    ],
+    "menu": [
+      "Какао с маршмеллоу",
+      "Латте",
+      "Чай с лимоном",
+      "Глинтвейн",
+      "Игристое",
+      "Клюквенный коктейль",
+      "Хлопушка",
+      "Бенгальский огонь",
+      "Снежное конфетти",
+      "Маршмеллоу"
+    ],
+    "scope": "Actual R.E.P.O. assets, menu, VFX and foley with injected client snapshots. No two-client session or live listening test.",
+    "exit_code": 0,
+    "environment_notes": "Steam and Unity Services were unavailable in the intentionally offline game. Stock menu InputManager emitted startup exceptions. All festive checks passed."
+  },
+  "release_server": {
+    "passed": 277,
+    "failed": 0,
+    "ignored": 4,
+    "arch": "macOS arm64"
+  },
+  "sha256": {
+    "StarlightCabaret.dll": "d60866132ed64a63ea8a587a765786287337bf4e2f1ad31fb182dfef31f58907",
+    "red-native-world": "bf2cb7e3cbae393f05945ed4b610201b9806b918d897bf3954e36ddfabb4c187",
+    "cabaret.json": "878cc02221a117739975b4e1c5782f69378c488be707405a64dba4b2dc026c64"
+  }
+}

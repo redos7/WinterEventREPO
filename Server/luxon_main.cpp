@@ -680,6 +680,7 @@ public:
         if (op == "action") {
           const auto action = payload.at("value").value("action", "");
           if (action != "sit" && action != "stand" && action != "property" &&
+              action != "festive_buy" && action != "festive_use" &&
               action != "board" && action != "disembark" && action != "costume" && action != "expression" && action != "drink_take" && action != "drink_sip" && action != "drink_return" && action != "role_primary" && action != "role_flight" && action != "role_broadcast" && action != "prop_grab" && action != "prop_release" && action != "prop_distance" && action != "quest" && action != "quest_press" && action != "role_goto" && action != "role_follow")
             return reject(handler, msg, req,
                           "Use the canonical native interaction API");
