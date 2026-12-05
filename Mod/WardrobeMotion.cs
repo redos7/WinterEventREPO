@@ -6,7 +6,7 @@ namespace StarlightCabaret
     [DefaultExecutionOrder(500)]
     internal sealed class WardrobeMotion : MonoBehaviour
     {
-        internal enum Kind { None, Plume, Pendant, Candle, Key, Disc, Rotor, Lens, Reel, Needle, Clock, Sway, Orbit }
+        internal enum Kind { None, Plume, Pendant, Candle, Key, Disc, Rotor, Lens, Reel, Needle, Clock, Sway, Orbit, Metronome, Photo }
 
         Kind kind;
         StaffWardrobeGlow signal;
@@ -73,6 +73,9 @@ namespace StarlightCabaret
             float rate;
             switch (kind)
             {
+                case Kind.Photo:
+                    transform.localPosition = anchor + axle * (.103f * (signal ? signal.PhotoFeed : 0));
+                    return;
                 case Kind.Lens:
                     phase = Mathf.Repeat(phase + dt * (1.9f + 2.1f * level + .35f * speed), Mathf.PI * 2);
                     float focus = .5f - .5f * Mathf.Cos(phase);
@@ -87,6 +90,9 @@ namespace StarlightCabaret
                 case Kind.Rotor: rate = -52 - 12 * speed; break;
                 case Kind.Reel: rate = 44 + 105 * level + 10 * speed; break;
                 case Kind.Orbit: rate = 24 + 20 * level + 7 * speed; break;
+                case Kind.Metronome:
+                    transform.localRotation = Quaternion.AngleAxis(21f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2f), axle);
+                    return;
                 case Kind.Clock:
                     transform.localRotation = Quaternion.AngleAxis(-6f * (Time.unscaledTime % 60), axle);
                     return;
