@@ -45,7 +45,7 @@ namespace StarlightCabaret
             popup.bodyTextMesh.raycastTarget = false;
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
             var panel = (RectTransform)popup.transform.Find("Panel");
-            float width = Columns * CardWidth + (Columns - 1) * Gap + 30f, rows = 2, height = rows * CardHeight + (rows - 1) * Gap + 104f;
+            float width = Columns * CardWidth + (Columns - 1) * Gap + 30f, rows = 2, height = rows * CardHeight + (rows - 1) * Gap + 144f;
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width / panel.localScale.x);
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height / panel.localScale.y);
             var selectionBox = page.GetComponentInChildren<MenuSelectionBox>(true);
@@ -144,7 +144,7 @@ namespace StarlightCabaret
                 bool allowed=ChristmasWardrobe.Allowed(i+1);
                 bool selected = i + 1 == wardrobe.Selected && allowed;
                 equipped[i].text=allowed ? "<mark=#000000C0> НАДЕТ </mark>" : "<mark=#000000C0> НУЖНА РОЛЬ </mark>";
-                cards[i].colorNormal = selected ? popup.okButton.colorHover : popup.okButton.colorNormal;
+                cards[i].colorNormal = selected ? popup.okButton.colorHover : allowed ? popup.okButton.colorNormal : new Color(.25f,.27f,.30f,1);
                 equipped[i].enabled = selected || !allowed;
                 frames[i].color = selected ? new Color(1f, .8f, .32f, 1) : new Color(1, 1, 1, .12f);
             }
