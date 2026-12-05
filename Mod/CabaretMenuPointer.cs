@@ -9,19 +9,34 @@ namespace StarlightCabaret
     [HarmonyPatch(typeof(SemiFunc), nameof(SemiFunc.UIGetRectTransformPositionOnScreen))]
     internal static class CabaretMenuPointer
     {
+        static readonly Vector3[] Corners=new Vector3[4];
         internal static Vector2 Local(RectTransform rect)
         {
+            return Local(rect,SemiFunc.UIMousePosToUIPos());
+        }
+        internal static Vector2 Local(RectTransform rect,Vector2 pointer)
+        {
             var page=rect.GetComponentInParent<MenuPage>();
-            var pointer=SemiFunc.UIMousePosToUIPos();
             return rect.InverseTransformPoint(page.transform.position+new Vector3(pointer.x,pointer.y,0));
         }
+        internal static bool Ours(RectTransform rect)=>rect&&(rect.GetComponentInParent<DjDesk>()||rect.GetComponentInParent<QuestConsole>());
         [HarmonyPrefix]
         static bool Position(RectTransform rectTransform, ref Vector2 __result)
         {
-            if(!rectTransform||(!rectTransform.GetComponentInParent<DjDesk>()&&!rectTransform.GetComponentInParent<QuestConsole>()))return true;
+            if(!Ours(rectTransform))return true;
             var page=rectTransform.GetComponentInParent<MenuPage>();if(!page)return true;
-            var corners=new Vector3[4];rectTransform.GetWorldCorners(corners);
-            __result=corners[0]-page.transform.position;return false;
+            rectTransform.GetWorldCorners(Corners);
+            __result=Corners[0]-page.transform.position;return false;
+        }
+    }
+    [HarmonyPatch(typeof(SemiFunc),nameof(SemiFunc.UIMouseGetLocalPositionWithinRectTransform),new[]{typeof(RectTransform),typeof(Vector2)})]
+    internal static class CabaretMenuSliderPointer
+    {
+        [HarmonyPrefix]
+        static bool Position(RectTransform rectTransform,Vector2 mousePos,ref Vector2 __result)
+        {
+            if(!CabaretMenuPointer.Ours(rectTransform))return true;
+            __result=CabaretMenuPointer.Local(rectTransform,mousePos)-rectTransform.rect.min;return false;
         }
     }
 }
