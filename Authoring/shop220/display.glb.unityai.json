@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "model3d-tripo3-1",
+  "orgId": "10170500054293",
+  "jobId": "01a24535-180c-794f-85fe-66575dfe0143",
+  "assetId": "01a24536-84bb-704c-b0ee-aa0c462277ee",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "modelName": "Tripo 3.1",
+  "modality": "Model3d",
+  "params": {
+    "face_limit": 5000,
+    "pbr": false,
+    "reference_image": "01a24534-e879-77b1-84f6-bc4da9de42c9"
+  },
+  "inputs": [
+    {
+      "param": "reference_image",
+      "file": "display-cutout.png",
+      "assetId": "01a24534-e879-77b1-84f6-bc4da9de42c9"
+    }
+  ],
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a24535-180c-794f-85fe-66575dfe0143",
+    "material": {
+      "roughnessMedian": 0.9,
+      "metallicMedian": 0.0,
+      "metalShare": 0.0,
+      "glossyShare": 0.0,
+      "samples": 3784
+    },
+    "format": "glb",
+    "sha256": "e6282366beb704d4b0a0842533f9a3d0d738ada8494d33991ab2dec3314e9a79"
+  },
+  "pointsCost": 39,
+  "createdAt": "2026-12-05T07:58:53.9083030+00:00"
+}

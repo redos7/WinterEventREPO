@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "gpt-image-2-5-sunburst",
+  "orgId": "10170500054293",
+  "jobId": "01a24531-d627-73ff-b7ec-ee96d87907a4",
+  "assetId": "01a24532-2597-7742-ab20-6a1f21008893",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "Single ornate tabletop festive merchandise display rack for a winter cabaret market stall. Dark walnut stepped shelves, antique brass edging, burgundy velvet backing, small gilded stars and a fir garland along top. Compact three-tier freestanding rack, empty shelves ready for goods, no words, no letters, no people, no floor. Stylized elegant game prop, clean readable silhouette, warm restrained palette, three-quarter view, entire object isolated on transparent background.",
+  "modelName": "GPT Image 2.5 Sunburst",
+  "modality": "Image",
+  "params": {
+    "prompt": "Single ornate tabletop festive merchandise display rack for a winter cabaret market stall. Dark walnut stepped shelves, antique brass edging, burgundy velvet backing, small gilded stars and a fir garland along top. Compact three-tier freestanding rack, empty shelves ready for goods, no words, no letters, no people, no floor. Stylized elegant game prop, clean readable silhouette, warm restrained palette, three-quarter view, entire object isolated on transparent background.",
+    "background": "transparent",
+    "quality": "medium"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a24531-d627-73ff-b7ec-ee96d87907a4",
+    "format": "png",
+    "sha256": "f00ae7b5537a622e60d5b450d06ba6bd5651bc2817fff396ae0b57fe4f7199e8"
+  },
+  "pointsCost": 4,
+  "createdAt": "2026-12-05T07:54:07.0858320+00:00"
+}
