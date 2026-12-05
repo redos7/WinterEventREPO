@@ -47,7 +47,7 @@ namespace StarlightCabaret
         // ---- building
         void Build(MenuPagePopUp popup)
         {
-            this.popup=popup;shown=this;page=popup.GetComponent<MenuPage>();template=popup.okButton;font=popup.bodyTextMesh.font;
+            this.popup=popup;shown=this;page=popup.GetComponent<MenuPage>();CabaretMenuPointer.OwnPage(page);template=popup.okButton;font=popup.bodyTextMesh.font;
             var sample=template.GetComponentInChildren<TextMeshProUGUI>(true);type=sample.enableAutoSizing?sample.fontSizeMax:sample.fontSize;
             popup.bodyTextMesh.text="";popup.bodyTextMesh.raycastTarget=false;
             var under=Under(page);beneath=under?under.GetComponent<CanvasGroup>():null;if(beneath){beneathAlpha=beneath.alpha;beneath.alpha=0;}
