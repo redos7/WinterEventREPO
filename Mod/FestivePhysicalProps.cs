@@ -1,0 +1,175 @@
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace StarlightCabaret
+{
+    internal sealed partial class FestiveShop
+    {
+        static FestiveShop shop;
+        static JArray indexedItems;
+        static readonly Dictionary<int,JToken> byProp=new Dictionary<int,JToken>();
+        internal static bool PhysicalStock=>NativeCabaretClient.Implements("festive_props");
+        static JToken FindItem(int prop)
+        {
+            var items=NativeCabaretClient.Festive?["items"] as JArray;
+            if(!ReferenceEquals(items,indexedItems))
+            {
+                indexedItems=items;byProp.Clear();
+                if(items!=null)foreach(var item in items)byProp[(int)item["prop"]]=item;
+            }
+            return byProp.TryGetValue(prop,out var result)?result:null;
+        }
+        // Only physical items out of inventory can be aimed at, grabbed or used.
+        internal static JToken WorldItem(int prop)
+        {
+            var item=FindItem(prop);
+            return (int?)item?["owner"]==0?item:null;
+        }
+        internal static JToken StoredItem(int slot)
+        {
+            if(NativeCabaretClient.Festive?["items"] is JArray items)
+                foreach(var item in items)if((int)item["slot"]==slot&&(int)item["owner"]==CabaretNetwork.Actor)return item;
+            return null;
+        }
+        static bool Burning(JObject state,int prop)
+        {
+            if(state?["events"] is JArray events)
+                foreach(var e in events)if((int)e["kind"]==1&&(int?)e["prop"]==prop&&(ulong)e["until"]>NativeCabaretClient.FestiveTick)return true;
+            return false;
+        }
+        int takeProp=-1, orderedKind=-1, beforeOrder;
+        float takeUntil,orderUntil,requestAt=-10,reportedAt=-10;
+        readonly Dictionary<int,HandView> physicalViews=new Dictionary<int,HandView>();
+
+        void Awake(){shop=this;}
+        internal static void Order(int kind)
+        {
+            if(!shop||!PhysicalStock||(uint)kind>=Names.Length)return;
+            shop.orderedKind=kind;shop.beforeOrder=NativeCabaretClient.Tokens;shop.requestAt=Time.unscaledTime;
+            shop.orderUntil=Time.unscaledTime+4;
+            NativeCabaretClient.PropAction(new JObject{{"action","festive_buy"},{"kind",kind},{"physical",true}});
+        }
+        internal static void Transfer(int prop,int slot,bool store)
+        {
+            if(!shop||!PhysicalStock||slot<0||slot>=3)return;
+            var item=store?WorldItem(prop):StoredItem(slot);
+            if(item==null||(int)item["prop"]!=prop)return;
+            if(store)
+            {
+                if(NativeProps.InHand!=prop||StoredItem(slot)!=null)return;
+                if(Burning(NativeCabaretClient.Festive,prop)){shop.Notice("Дождитесь, пока бенгальский огонь догорит");return;}
+            }
+            else
+            {
+                if(PhysGrabber.instance&&PhysGrabber.instance.grabbed){shop.Notice("Сначала освободите руку");return;}
+                shop.takeProp=prop;shop.takeUntil=Time.unscaledTime+3;
+            }
+            shop.requestAt=Time.unscaledTime;
+            NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"mode",store?"store":"take"},{"kind",(int)item["kind"]},{"prop",prop},{"slot",slot}});
+        }
+        // A short press uses the same confirmed item. Holding gathers a stock prop throw, including a burning sparkler.
+        bool PhysicalUse(bool input,bool pressed,KeyCode key,out string hint)
+        {
+            hint="";int prop=NativeProps.InHand;
+            var item=prop<0?null:WorldItem(prop);
+            if(item==null||!input||StageRoles.Flying||QuestRooms.PromptFrame>=Time.frameCount-1)return false;
+            int kind=(int)item["kind"];
+            var state=NativeCabaretClient.Festive;
+            bool lit=kind==1&&Burning(state,prop);
+            ulong? roast=RoastStart(item);
+            bool canUse=!lit&&!roast.HasValue;
+            string action;
+            if(kind==Marshmallow&&!Toasted(item))
+            {
+                var root=NativeProps.Claim(prop,out _);
+                bool near=root&&ClosestFire(state,root.position,out _);
+                canUse=canUse&&near;
+                action=roast.HasValue?"Жарится  "+Mathf.FloorToInt(100*RoastProgress(NativeCabaretClient.FestiveTick,roast.Value))+"%":near?key+"  Поджарить":"Поднесите маршмеллоу к огню";
+            }
+            else action=lit?"Горит":key+"  "+(kind==0?"Дёрнуть хлопушку":kind==1?"Зажечь огонь":kind==Confetti?"Рассыпать конфетти":"Съесть маршмеллоу");
+            var gesture=PropThrow.Available?PropThrow.Hand(input,key,.45f):PropThrow.Gesture.None;
+            if(canUse&&(PropThrow.Available?gesture==PropThrow.Gesture.Tap:pressed))
+            {physicalUseFrame=Time.frameCount;physicalUseProp=prop;}
+            hint=gesture==PropThrow.Gesture.Gathering?PropThrow.Gathering(key):action+(PropThrow.Available?"   •   держать "+key+"  Бросить":"")+(lit?"":"   •   клавиша слота  Убрать");
+            return true;
+        }
+        int physicalUseFrame=-1,physicalUseProp=-1;
+        void CommitPhysicalUse()
+        {
+            if(physicalUseFrame!=Time.frameCount||physicalUseProp!=NativeProps.InHand||QuestRooms.PromptFrame==physicalUseFrame)return;
+            var item=WorldItem(physicalUseProp);if(item==null)return;
+            requestAt=Time.unscaledTime;
+            NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"mode","activate"},{"kind",(int)item["kind"]},{"prop",physicalUseProp}});
+        }
+        internal Transform PhysicalFestiveModel(int prop)
+        {
+            return WorldItem(prop)!=null&&physicalViews.TryGetValue(prop,out var view)&&view.Model&&view.Model.activeInHierarchy?view.Model.transform:null;
+        }
+        void PhysicalFrame(JObject state)
+        {
+            if(!(state?["items"] is JArray items))return;
+            CommitPhysicalUse();
+            ulong tick=NativeCabaretClient.FestiveTick;
+            foreach(var item in items)
+            {
+                int prop=(int)item["prop"],kind=(int)item["kind"];
+                if((int)item["owner"]!=0||(uint)kind>=Names.Length)continue;
+                var root=NativeProps.Claim(prop,out _);if(!root)continue;
+                if(!physicalViews.TryGetValue(prop,out var view)||!view.Model||view.Model.transform.parent!=root)
+                {
+                    if(view!=null&&view.Model)Destroy(view.Model);
+                    view=new HandView{Kind=kind,Model=art.Model(kind,root),Toasted=Toasted(item)};
+                    // The prop pose, like a drink's, is at the centre of its server collider.
+                    view.Model.transform.localPosition=-view.Model.GetComponent<MeshFilter>().sharedMesh.bounds.center;
+                    physicalViews[prop]=view;
+                }
+                if(kind==Marshmallow)
+                {
+                    var start=RoastStart(item);bool toasted=Toasted(item);
+                    float progress=toasted?1:start.HasValue?RoastProgress(tick,start.Value):0;
+                    if(progress!=view.Colour){art.Toast(view.Model,progress);view.Colour=progress;}
+                    if(root.gameObject.activeInHierarchy)
+                    {
+                        if(start.HasValue)art.RoastSteam(view.Model,progress,ref view.Steam);
+                        if(toasted&&!view.Toasted)art.CookSound(view.Model.transform.TransformPoint(0,.29f,0),false);
+                    }
+                    view.Toasted=toasted;
+                }
+            }
+            gone.Clear();
+            foreach(var pair in physicalViews)if(WorldItem(pair.Key)==null)gone.Add(pair.Key);
+            foreach(int prop in gone){var go=physicalViews[prop].Model;if(go){go.SetActive(false);Destroy(go);}physicalViews.Remove(prop);}
+            if(takeProp>=0)
+            {
+                if(Time.unscaledTime>takeUntil||Cursor.visible||Cursor.lockState!=CursorLockMode.Locked||!PlayerAvatar.instance||SemiFunc.IsSpectating()||PhysGrabber.instance&&PhysGrabber.instance.grabbed)takeProp=-1;
+                else if(WorldItem(takeProp)!=null&&NativeProps.GrabRetrieved(takeProp))takeProp=-1;
+            }
+            if(orderedKind>=0)
+            {
+                if(Time.unscaledTime>orderUntil)orderedKind=-1;
+                else if(NativeCabaretClient.Tokens<beforeOrder){Notice(Names[orderedKind]+" — возьмите с прилавка");orderedKind=-1;}
+            }
+            float errorAt=NativeCabaretClient.LastErrorAt;
+            if(errorAt>=requestAt&&errorAt-requestAt<3&&errorAt>reportedAt&&Time.unscaledTime-errorAt<2)
+            {
+                reportedAt=errorAt;
+                string msg=NativeCabaretClient.LastError switch{
+                    "festive_sold_out"=>"Товар пока закончился", "counter_full"=>"Сначала освободите прилавок",
+                    "slot_full"=>"Этот слот уже занят", "slot_changed"=>"Содержимое слота изменилось",
+                    "item_lit"=>"Дождитесь, пока огонь догорит", "drop_blocked"=>"Освободите место перед собой",
+                    "no_aim"=>"Посмотрите на свободное место перед собой", "already_holding"=>"Сначала освободите руку",
+                    "out_of_reach"=>"Подойдите ближе",
+                    "prop_busy"=>"Предмет держит другой игрок", "festive_cooldown"=>"Дождитесь окончания эффекта",
+                    "festive_busy"=>"Слишком много эффектов. Попробуйте ещё раз", "no_tokens"=>"Не хватает монет", _=>null
+                };
+                if(msg!=null)Notice(msg);
+            }
+        }
+        void ClearPhysicalViews()
+        {
+            foreach(var view in physicalViews.Values)if(view.Model){view.Model.SetActive(false);Destroy(view.Model);}
+            physicalViews.Clear();takeProp=orderedKind=-1;physicalUseFrame=-1;indexedItems=null;byProp.Clear();
+        }
+    }
+}

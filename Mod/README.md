@@ -2,6 +2,28 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## Festive sounds in 2.23.2
+
+Six new sounds made with Unity AI accompany the festive items. The party popper snaps and the confetti packet rustles. The sparkler has a short ignition and a separate crackling loop that follows its tip, including when thrown. Guests who arrive during a burn hear the remaining sizzle. The marshmallow has separate cues for the toasted crust and the bite. Keep the 2.23.0 Event Server world.
+
+## Festive materials and sparklers in 2.23.1
+
+Turn the festive items under a light to see the different finishes. Paper stays matte next to the popper's crimped gold foil. The sparkler has scratched wire and a coarse coating. The blue confetti packet catches pearly highlights along its embossed print. The marshmallow has a porous surface and darkens in patches on the wooden skewer as it toasts.
+
+A lit sparkler throws narrow white-hot sparks that cool to amber. Some split in flight. A moving wand leaves short trails behind it, including when thrown. A narrow band on the coating glows at the same point as the sparks. It leaves dark ash as it travels down the wire.
+
+This is a client visual update. Keep the **2.23.0 Event Server world** for the stock inventory, physics and cooking. No change to controls, map, or save data is needed.
+
+## Festive items in 2.23.0
+
+Buy a party popper, sparkler, snow confetti or marshmallow at the festive stall. Pick up the purchase from the counter with the usual grab control. Each item uses the same server physics as the cups. You can set it down, pass it to another guest or hold the interaction key and release to throw it.
+
+While holding the item, press a free R.E.P.O. inventory binding (defaults **1**, **2**, **3**) to store it in that slot. With your hand free, press the same binding to take it out. The game's slot shows the item icon. A toasted marshmallow stays toasted in storage. A burning sparkler stays in the world for its remaining burn time and can be dropped or thrown.
+
+Tap the interaction key (default **E**) to use the held item. Poppers shoot a cone of burgundy paper and gold streamers. Sparklers shed bright trails from a glowing point that moves down the wire. Snow confetti opens into a slow drift of pale flakes and glints. Hold a marshmallow near a cooking fire and tap **E** to start a three-second roast. Steam rises as it browns. Tap **E** again to eat it and scatter crumbs.
+
+Install the **2.23.0** client and Event Server world for physical purchases and stock inventory. On an older world the client uses its existing festive bag and the 6–9 shortcuts.
+
 ## What's new in 2.22.1
 
 Physics sync now uses the stock grabber's pull point from the current frame. After a quick turn, the throw uses the aim from the moment you released the button. Held and recently released objects can recover their server position, rotation and velocities together after a collision or a lost motion packet. For other players' objects, the client limits how far a stale update can move the model and brings a confirmed stop to rest sooner.
@@ -54,7 +76,7 @@ The client and the native world both need this update for the new inventory and 
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.22.1.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. Native server operators must also update the world server to enable presets 20–28. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.23.2.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. Native server operators should install the 2.23.0 world for physical festive items. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -124,7 +146,7 @@ Players can perform different steps. Photon room properties synchronize the rail
 
 ## Around the estate
 
-- Take a purchased marshmallow out with **9** before using a fire.
+- Hold a purchased marshmallow near a fire. On older worlds with the festive bag, select it with **9**.
 - Press **E** at the stage microphone to toggle its spotlight. Speech uses the game’s usual voice chat.
 - Press **E** near a parcel under the indoor Christmas tree. Carry it to a cabaret table and press **E** to deliver it. Away from a table or activity, **E** returns the parcel to the tree.
 - The cabaret's twelve tables have thirty modeled seats in three staggered rows. The furniture has static collision. Snowfall is local visual weather.

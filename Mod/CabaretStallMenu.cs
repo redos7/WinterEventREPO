@@ -123,13 +123,13 @@ namespace StarlightCabaret
         {
             refreshed = Time.unscaledTime;
             int tokens = NativeCabaretClient.Tokens;
-            purse.text = "В кошельке: " + MapCoins.Count(tokens) + (festiveColumns==4 ? "   •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти" : festiveColumns==3 ? "   •   праздничные вещи: клавиши 6 / 7 / 8" : "");
-            bool full = FestiveShop.BagFull;
+            purse.text = "В кошельке: " + MapCoins.Count(tokens) + (FestiveShop.PhysicalStock ? "   •   покупки ждут на прилавке" : festiveColumns==4 ? "   •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти" : festiveColumns==3 ? "   •   праздничные вещи: клавиши 6 / 7 / 8" : "");
+            bool physical=FestiveShop.PhysicalStock,full = !physical && FestiveShop.BagFull;
             for (int kind = 0; kind < kinds; kind++)
             {
                 bool away = kind < Drinks && drinks.StallCupInHand(kind);
                 int price = kind < Drinks ? 1 : FestiveShop.Prices[kind-Drinks];
-                notes[kind].text = kind>=Drinks&&full ? "сумка полна (6 / 6)" : away ? "сейчас у другого гостя" : tokens >= price ? price + " мон. " + (kind < Drinks ? "" : " • с собой: " + FestiveShop.Count(kind-Drinks)) : "нужно " + price + " мон.";
+                notes[kind].text = kind>=Drinks&&full ? "сумка полна (6 / 6)" : away ? "сейчас у другого гостя" : tokens >= price ? price + " мон. " + (kind < Drinks ? "" : physical ? " • на прилавок" : " • с собой: " + FestiveShop.Count(kind-Drinks)) : "нужно " + price + " мон.";
                 notes[kind].color = kind>=Drinks&&full || away || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
             }
         }
@@ -137,6 +137,7 @@ namespace StarlightCabaret
         void Buy(int kind)
         {
             if(Time.unscaledTime<nextBuy)return;nextBuy=Time.unscaledTime+.4f;
+            if(kind>=Drinks&&FestiveShop.PhysicalStock){if(NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-Drinks]){FestiveShop.Order(kind-Drinks);Leave();}else Refresh();return;}
             if(kind>=Drinks){if(!FestiveShop.BagFull&&NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-Drinks])NativeCabaretClient.FestiveAction("festive_buy",kind-Drinks);Refresh();return;}
             if (NativeCabaretClient.Tokens <= 0 || drinks.StallCupInHand(kind)) { Refresh(); return; }
             NativeCabaretClient.Buy(kind);

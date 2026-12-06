@@ -365,7 +365,8 @@ namespace StarlightCabaret
         {
             if(!Active||!Instance.propsSupported)return;
             string action=(string)value["action"];
-            if(action=="prop_grab"||action=="prop_release"||action=="prop_throw"||action=="snow_make")Instance.handEdge=true;
+            if(action=="prop_grab"||action=="prop_release"||action=="prop_throw"||action=="snow_make"||
+                (action=="festive_use"&&(string)value["mode"]=="take"))Instance.handEdge=true;
             Instance.frameActions.Add(new JObject{{"op","action"},{"value",value}});
         }
         internal static JObject ThrowCommand(float strength,int prop,float yaw,float pitch,ulong tick,bool bound)
