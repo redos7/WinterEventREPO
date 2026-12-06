@@ -177,14 +177,7 @@ impl Room {
             return Err("drink_out".into());
         }
         // On the counter where the buyer stands, or the nearest place to it that is free.
-        let cups: Vec<Vector> = self.drinks.iter().map(|d| self.physics.bodies[self.props[d.prop].body].translation()).collect();
-        let spot = stall
-            .serve
-            .iter()
-            .map(|s| self.map.point(*s))
-            .filter(|s| cups.iter().enumerate().all(|(i, c)| i == drink || c.distance(*s) > 0.22))
-            .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
-            .ok_or("counter_full")?;
+        let spot = self.stall_serving_spot(at, Some(index)).ok_or("counter_full")?;
         self.token_spend(actor)?;
         let body = &mut self.physics.bodies[self.props[index].body];
         body.set_body_type(RigidBodyType::Dynamic, true);
@@ -536,7 +529,7 @@ mod drinks_regression {
     #[test]
     fn the_cups_are_things_of_the_world() {
         let (r, first) = room(1);
-        assert_eq!(r.props.len() - r.map.lumps(), first + 36, "thirty cups on the tables and six in the stall after the authored props (and the snow after them)");
+        assert_eq!(r.map.first_lump, first + 36, "thirty cups on the tables and six in the stall after the authored props (and the snow after them)");
         let defs = r.prop_defs();
         assert_eq!(defs[first]["kind"], "drink_cocoa");
         assert_eq!(defs[first + 4]["kind"], "drink_sparkling");

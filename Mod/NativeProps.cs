@@ -27,7 +27,7 @@ namespace StarlightCabaret
             internal Vector3 Velocity,Spin,Raw;internal bool Falling,HandInterval;internal float Span;
             // Drawn: the base pose (Remote, or the Hand's own) plus what is left of the last correction, fading.
             internal Vector3 Offset,Shown;internal Quaternion Twist=Quaternion.identity,ShownRotation=Quaternion.identity;
-            internal string Kind,Type;internal Vector3 Size;internal float Mass;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
+            internal int Index;internal bool Festive;internal string Kind,Type;internal Vector3 Size;internal float Mass;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
         }
         static NativeProps instance;
         static readonly AccessTools.FieldRef<PhysGrabber,PhysGrabObject> Grabbed=AccessTools.FieldRefAccess<PhysGrabber,PhysGrabObject>("grabbedPhysGrabObject");
@@ -101,7 +101,9 @@ namespace StarlightCabaret
             // A prefab would carry these serialized; a component added in code has null events and throws on its first contact.
             foreach(var field in typeof(PhysGrabObjectImpactDetector).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic))
                 if(field.FieldType==typeof(UnityEngine.Events.UnityEvent)&&field.GetValue(impact)==null)field.SetValue(impact,new UnityEngine.Events.UnityEvent());
-            var item=new Item{Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Type=type,Size=scale,Mass=body.mass,Plain=renderer};
+            var festive=kind.StartsWith("festive_",StringComparison.Ordinal);
+            if(festive)renderer.enabled=false; // Mesh comes from FestiveItemArt.
+            var item=new Item{Index=index,Festive=festive,Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Type=type,Size=scale,Mass=body.mass,Plain=renderer};
             if(type=="capsule")item.Size=new Vector3(scale.x,scale.y*2,scale.z);else if(type=="cylinder")item.Size=new Vector3(scale.x,scale.y*2,scale.z);
             // A weight says what it weighs: the scale puzzle is arithmetic, not guesswork.
             if(kind=="weight")
@@ -367,6 +369,20 @@ namespace StarlightCabaret
             foreach(var item in items)
             {
                 if(!item.Root)continue;
+                // Item ownership and transforms travel on separate channels. Wait for a pose at least
+                // as new as the take or purchase before enabling a collider at its world location.
+                var unit=item.Festive?FestiveShop.WorldItem(item.Index):null;
+                if(item.Festive&&(unit==null||item.Tick<((ulong?)unit["world_tick"]??0)))
+                {
+                    if(item.Root.activeSelf)
+                    {
+                        var grabber=PhysGrabber.instance;
+                        if(grabber&&grabber.grabbed&&Grabbed(grabber)==item.Grab)
+                        {grabber.OverrideGrab(null,0f);grabber.ReleaseObject(-1);}
+                        item.Root.SetActive(false);
+                    }
+                    continue;
+                }
                 if(item.Placed&&!item.Root.activeSelf)
                 {
                     Base(item,out var position,out var rotation);item.Shown=position;item.ShownRotation=rotation;
@@ -410,6 +426,17 @@ namespace StarlightCabaret
             else if(held>=0&&Time.unscaledTime-sentAt>.75f&&Mine()!=held){grabber.ReleaseObject(-1);sent=-1;if(hand.Index==held)hand.End(this,true);}
             // The reverse: nothing in hand here, but the server still has a hold (a tap released before the grab was confirmed). Drop it there.
             if(held<0&&Mine()>=0&&Time.unscaledTime>=nextDrop&&Time.unscaledTime>throwing){NativeCabaretClient.PropAction(new JObject{{"action","prop_release"}});nextDrop=Time.unscaledTime+.4f;}
+        }
+        // Wait for both the confirmed take and its nearby physics pose. The normal stock override
+        // also honours the user's auto-hold preference and leaves normal release input in charge.
+        internal static bool GrabRetrieved(int index)
+        {
+            var self=instance;var grabber=PhysGrabber.instance;var eye=Camera.main;
+            if(!self||index<0||index>=self.items.Length||!grabber||!eye||grabber.grabbed||!grabber.playerAvatar||!grabber.playerAvatar.localCamera)return false;
+            var item=self.items[index];
+            if(!item.Festive||!item.Placed||!item.Root.activeInHierarchy||item.Holders!=0||
+                (item.Root.transform.position-eye.transform.position).sqrMagnitude>3f*3f)return false;
+            grabber.OverrideGrab(item.Grab,.25f);return true;
         }
         static int Mine(){var own=StageRoles.Mine;return own?["grab"]!=null&&own["grab"].Type==JTokenType.Integer?(int)own["grab"]:-1;}
         // The stock grabber publishes its pull in Update. Feed the local hold on every

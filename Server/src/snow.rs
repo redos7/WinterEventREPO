@@ -267,7 +267,7 @@ impl Map {
     }
     fn lumps(&self) -> usize {
         // (A map whose props were set by hand, as some tests do, has none.)
-        self.props.len().saturating_sub(self.first_lump)
+        self.props.iter().skip(self.first_lump).take_while(|p| p.kind == "snow_lump").count()
     }
     /// Whether a point with its foot at this height (in the world) is on snow one can pack or roll on:
     /// the flat of a field, or the top of a drift or of the embankment over it.

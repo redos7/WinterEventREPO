@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a24b4d-60b7-7214-8935-9190e8dd075b",
+  "assetId": "01a24b4d-93b1-78f6-bae7-ca174a23c7f9",
+  "approval": "yes",
+  "prompt": "Close-up of the moment a small marshmallow's sugar crust caramelizes. A soft, warm little sizzle with two or three sticky sugar bubbles ticking and settling. One very quiet, short dry foley cue with a natural end. No fire ambience, sparks, cooking pan, bite, music or speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Close-up of the moment a small marshmallow's sugar crust caramelizes. A soft, warm little sizzle with two or three sticky sugar bubbles ticking and settling. One very quiet, short dry foley cue with a natural end. No fire ambience, sparks, cooking pan, bite, music or speech.",
+    "duration": 1.0,
+    "output_format": "wav_mono",
+    "loop": false
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a24b4d-60b7-7214-8935-9190e8dd075b",
+    "format": "wav",
+    "sha256": "0f1f37f47416a49135b2c393703a9bf9149e315c1c27fad6f78477e289b8414f"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-06T12:21:46.4982360+00:00"
+}
