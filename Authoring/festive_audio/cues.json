@@ -1,0 +1,31 @@
+{
+  "model": "elevenlabs-sound-effects-v3",
+  "output_format": "wav_mono",
+  "cues": {
+    "popper": {
+      "duration": 1.5,
+      "prompt": "One small paper party popper at arm's length. Begin immediately with a bright dry spring snap and a round hollow cardboard pop, then a brief spray of tissue streamers unfurling with tiny fluttering ticks. Playful, light and close. A single event, fast decay, no echo, music, voices, or background."
+    },
+    "spark_ignite": {
+      "duration": 0.75,
+      "prompt": "The precise instant a handheld festive sparkler catches: a tiny scratchy tick, a bright soft fssht, and two very fine silver crackles in quick succession. Immediate onset, close and dry, a single short ignition. No lighter click, large pop, echo, music, speech, or ambience."
+    },
+    "spark_loop": {
+      "duration": 4.5,
+      "loop": true,
+      "prompt": "A small handheld sparkler already alight. Continuous fine shimmering sizzle underneath many tiny distinct, unevenly spaced crackles and occasional delicate double ticks. Intimate and bright, moderate dynamics, dry close-mic foley, steady throughout for a seamless loop. No ignition, fade, wind, fireworks booms, room, music, or voices."
+    },
+    "confetti": {
+      "duration": 1.5,
+      "prompt": "Shake a little open envelope of tissue-paper snow confetti once. Immediate soft paper flick, then a widening, airy shuffly patter of very light paper flakes tumbling apart and settling. Dry close-mic foley, gentle short tail, one gesture only. No bang, glitter chime, wind, crowd, music or speech."
+    },
+    "marsh_toast": {
+      "duration": 1.0,
+      "prompt": "Close-up of the moment a small marshmallow's sugar crust caramelizes. A soft, warm little sizzle with two or three sticky sugar bubbles ticking and settling. One very quiet, short dry foley cue with a natural end. No fire ambience, sparks, cooking pan, bite, music or speech."
+    },
+    "marshmallow": {
+      "duration": 0.85,
+      "prompt": "One small bite into a toasted marshmallow: a delicate brittle sugar shell gives with a tiny crisp snap, followed immediately by a soft pillowy muffled tear. A single close, dry, subtle food foley gesture, quick onset and clean finish. No chewing sequence, lip sounds, voice, music or ambience."
+    }
+  }
+}

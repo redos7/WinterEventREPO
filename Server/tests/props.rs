@@ -391,8 +391,8 @@ fn wire_actions_decode_and_authoring_is_validated() {
     let good = serde_json::to_vec(&value).unwrap();
     let map = Map::read(&good).unwrap();
     // The four authored here, after them the thirty cups the tables are laid with and the six the stall keeps,
-    // and after those the thirty-six lumps of snow.
-    assert_eq!((map.first_cup, map.first_lump, map.props.len()), (4, 40, 76));
+    // and after those the thirty-six lumps of snow and the festive stock.
+    assert_eq!((map.first_cup, map.first_lump, map.props.len()), (4, 40, 100));
     for (field, bad) in [("mass", json!(0.01)), ("mass", json!(1e9)), ("position", json!([900.0, 0.2, 0.0])), ("position", json!([0.0, 500.0, 0.0])), ("rotation", json!([0, 0, 0, 0])), ("kind", json!("")), ("pushable", json!(false)), ("shape", json!({"type":"box","size":[0.0,1.0,1.0]})), ("shape", json!({"type":"mesh"}))] {
         let mut broken = value.clone();
         broken["props"][0][field] = bad.clone();
@@ -416,11 +416,11 @@ fn wire_actions_decode_and_authoring_is_validated() {
     // Static descriptions are published once, when the room opens.
     assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"pushable":true}));
     assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
-    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 76);
+    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 100);
     assert_eq!(opened["data"]["prop_defs"][40]["kind"], "snow_lump");
     assert_eq!(opened["data"]["prop_defs"][4]["kind"], "drink_cocoa");
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
-    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 76);
+    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 100);
     // The stall sells over the wire too (nobody stands at its counter here).
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_buy","kind":2}}))["error"], "out_of_reach");
     // Drinks are drunk and thrown from the hand: decoded, and judged by the world.
