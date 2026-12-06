@@ -10,6 +10,8 @@ namespace StarlightCabaret
     {
         static readonly string[] Files={"Popper","Sparkler","Confetti","Marshmallow"};
         static readonly int ColorId=Shader.PropertyToID("_Color"), BaseId=Shader.PropertyToID("_BaseColor");
+        readonly FestiveSurfaces surfaces;
+        static readonly int BurnFront=Shader.PropertyToID("_BurnFront"), BurnLit=Shader.PropertyToID("_BurnLit");
         readonly Mesh[] meshes=new Mesh[Files.Length];
         readonly Material[][] finishes=new Material[Files.Length][];
         readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
@@ -17,18 +19,21 @@ namespace StarlightCabaret
         readonly AudioSource[] voices=new AudioSource[4];
         readonly AudioClip done,bite;
         readonly Transform owner;
-        int sugar=-1,spots=-1,voice;
+        readonly FestiveEffects effects;
+        int sugar=-1,spots=-1,grit=-1,voice;
 
-        internal FestiveItemArt(Transform owner,AudioClip done,AudioClip bite)
+        internal FestiveItemArt(Transform owner,AudioClip done,AudioClip bite,FestiveEffects effects)
         {
-            this.owner=owner;this.done=done;this.bite=bite;
+            surfaces=new FestiveSurfaces(assets);this.effects=effects;this.owner=owner;this.done=done;this.bite=bite;
         }
 
         void Load(int kind)
         {
             var source=new StaticGltf("StageProps.Festive"+Files[kind]+".glb");
             var mesh=new Mesh();assets.Add(mesh);
-            source.FillMesh(mesh,0,false);mesh.UploadMeshData(true);
+            source.FillMesh(mesh,0,false);
+            FestiveSurfaces.Unwrap(mesh);
+            mesh.UploadMeshData(true);
             var paints=new List<Material>();
             foreach(var part in source.Document["meshes"][0]["primitives"])
             {
@@ -36,14 +41,10 @@ namespace StarlightCabaret
                 string name=(string)def["name"];
                 var pbr=def["pbrMetallicRoughness"];var rgba=pbr["baseColorFactor"];
                 var color=new Color((float)rgba[0],(float)rgba[1],(float)rgba[2]).gamma;
-                var mat=new Material(WardrobeModels.LitShader()){name="Festive "+name,enableInstancing=true};assets.Add(mat);
-                if(mat.HasProperty(ColorId))mat.SetColor(ColorId,color);
-                if(mat.HasProperty(BaseId))mat.SetColor(BaseId,color);
-                if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",(float)pbr["metallicFactor"]);
-                float smooth=1-(float)pbr["roughnessFactor"];
-                if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",smooth);
-                if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",smooth);
-                if(kind==3){if(name=="sugar")sugar=paints.Count;else if(name=="dimple")spots=paints.Count;}
+                var mat=surfaces.Paint(name,color,(float)pbr["metallicFactor"],1-(float)pbr["roughnessFactor"]);
+                if(kind==1&&name=="grit"&&mat.HasProperty(BurnFront))grit=paints.Count;
+                if(kind==3&&name=="sugar")sugar=paints.Count;
+                else if(kind==3&&name=="dimple")spots=paints.Count;
                 paints.Add(mat);
             }
             finishes[kind]=paints.ToArray();meshes[kind]=mesh;
@@ -61,17 +62,34 @@ namespace StarlightCabaret
         {
             var renderer=model.GetComponent<MeshRenderer>();
             float t=Mathf.SmoothStep(0,1,progress);
-            Paint(sugar,Color.Lerp(new Color32(255,242,222,255),new Color32(220,153,88,255),t));
-            Paint(spots,Color.Lerp(new Color32(246,227,201,255),new Color32(145,81,41,255),t));
-            void Paint(int slot,Color c)
+            if(sugar>=0)
             {
-                if(slot<0)return;
-                tint.SetColor(ColorId,c);tint.SetColor(BaseId,c);renderer.SetPropertyBlock(tint,slot);
+                tint.Clear();surfaces.Roast(tint,t);renderer.SetPropertyBlock(tint,sugar);
             }
+            if(spots>=0)
+            {
+                tint.Clear();var c=Color.Lerp(new Color32(246,227,201,255),new Color32(145,81,41,255),t);
+                tint.SetColor(ColorId,c);tint.SetColor(BaseId,c);renderer.SetPropertyBlock(tint,spots);
+            }
+        }
+
+        internal void SparkHeat(GameObject model,float front,bool lit)
+        {
+            if(grit<0||!model)return; // The stock shader still has the moving particle core.
+            var renderer=model.GetComponent<MeshRenderer>();
+            if(!lit){renderer.SetPropertyBlock(null,grit);return;}
+            tint.Clear();tint.SetFloat(BurnFront,front);tint.SetFloat(BurnLit,1);
+            renderer.SetPropertyBlock(tint,grit);
+        }
+
+        internal void RoastSteam(GameObject model,float progress,ref float carry)
+        {
+            effects.Roasting(model.transform.TransformPoint(0,.30f,0),progress,ref carry);
         }
 
         internal void CookSound(Vector3 position,bool eating)
         {
+            effects.FoodCue(position,eating);
             var clip=eating?bite:done;if(!clip)return;
             var source=voices[voice];
             if(!source)
@@ -81,8 +99,12 @@ namespace StarlightCabaret
                 voices[voice]=source;
             }
             voice=(voice+1)%voices.Length;
-            source.transform.position=position;source.clip=clip;source.volume=eating?.27f:.22f;
-            source.pitch=UnityEngine.Random.Range(.96f,1.04f);source.Play();
+            source.Stop();source.transform.position=position;source.clip=clip;source.volume=eating?.27f:.22f;
+            source.pitch=UnityEngine.Random.Range(.96f,1.04f);source.timeSamples=0;source.Play();
+        }
+        internal void StopSounds()
+        {
+            foreach(var src in voices)if(src){src.Stop();src.clip=null;}
         }
 
         internal static void ConfigureSound(AudioSource source)

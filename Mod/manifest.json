@@ -1,6 +1,6 @@
 {
   "name": "StarlightCabaret",
-  "version_number": "2.22.1",
+  "version_number": "2.23.2",
   "website_url": "https://github.com/redos7/WinterEventREPO",
   "description": "Christmas social world with 30 guests, server-owned native physics, persistent rooms, a rideable train and 28 costumes including 18 animated staff outfits.",
   "dependencies": [

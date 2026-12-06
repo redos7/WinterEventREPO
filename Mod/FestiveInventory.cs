@@ -29,7 +29,7 @@ namespace StarlightCabaret
             internal int Kind;
             internal GameObject Model;
             internal bool Toasted;
-            internal float Colour=-1;
+            internal float Colour=-1,Steam;
             internal int Seen,CookedCount;
         }
         readonly Dictionary<int,HandView> hands=new Dictionary<int,HandView>();
@@ -103,6 +103,7 @@ namespace StarlightCabaret
         internal bool Use(bool input,bool pressed,KeyCode key,out string hint)
         {
             hint="";if(!input||StockKinds<=Marshmallow||StageRoles.Flying||QuestRooms.PromptFrame>=Time.frameCount-1)return false;
+            if(PhysicalStock&&PhysicalUse(input,pressed,key,out hint))return true;
             var state=NativeCabaretClient.Festive;var bag=MyBag(state);int held=Held(bag);
             if(held!=0&&held!=1&&held!=Marshmallow)return false;
             if(held==Marshmallow&&!Toasted(bag))
@@ -138,7 +139,9 @@ namespace StarlightCabaret
         }
         void LateUpdate()
         {
-            if(!active||!hall.Visible||!(NativeCabaretClient.Festive is JObject state)||!(state["bags"] is JArray bags))return;
+            if(!active||!hall.Visible||!(NativeCabaretClient.Festive is JObject state))return;
+            if(PhysicalStock)PhysicalFrame(state);
+            if(!(state["bags"] is JArray bags))return;
             // QuestRooms publishes its prompt late in Update. It owns even the very first frame looking at a puzzle.
             if(useFrame==Time.frameCount && QuestRooms.PromptFrame!=useFrame && Held(MyBag(state))==useKind)
             {Activate(useKind);nextKey=Time.unscaledTime+.3f;}
@@ -150,7 +153,7 @@ namespace StarlightCabaret
                 if(view!=null && view.Kind!=kind)
                 {
                     // Stowing keeps cooked stock intact. Only a confirmed bite makes the eating sound.
-                    if(view.Kind==Marshmallow&&view.Toasted&&Cooked(bag)<view.CookedCount&&view.Model.activeSelf)art.CookSound(view.Model.transform.position,true);
+                    if(view.Kind==Marshmallow&&view.Toasted&&Cooked(bag)<view.CookedCount&&view.Model.activeSelf)art.CookSound(view.Model.transform.TransformPoint(0,.29f,0),true);
                     RemoveHand(actor);view=null;
                 }
                 if(kind!=0&&kind!=1&&kind!=Marshmallow)continue;
@@ -173,7 +176,8 @@ namespace StarlightCabaret
                     {
                         float progress=toasted?1:start.HasValue?RoastProgress(tick,start.Value):0;
                         if(progress!=view.Colour){art.Toast(view.Model,progress);view.Colour=progress;}
-                        if(toasted&&!view.Toasted&&Cooked(bag)>view.CookedCount)art.CookSound(grip,false);
+                        if(start.HasValue)art.RoastSteam(view.Model,progress,ref view.Steam);
+                        if(toasted&&!view.Toasted&&Cooked(bag)>view.CookedCount)art.CookSound(view.Model.transform.TransformPoint(0,.29f,0),false);
                     }
                 }
                 view.Toasted=toasted;view.CookedCount=Cooked(bag);
@@ -186,6 +190,6 @@ namespace StarlightCabaret
         {
             var go=hands[actor].Model;go.SetActive(false);Destroy(go);hands.Remove(actor);
         }
-        void ClearHands(){foreach(var hand in hands.Values){hand.Model.SetActive(false);Destroy(hand.Model);}hands.Clear();noticeUntil=0;}
+        void ClearHands(){ClearPhysicalViews();foreach(var hand in hands.Values){hand.Model.SetActive(false);Destroy(hand.Model);}hands.Clear();noticeUntil=0;}
     }
 }

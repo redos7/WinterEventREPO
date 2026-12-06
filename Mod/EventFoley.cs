@@ -18,9 +18,10 @@ namespace StarlightCabaret
             var assembly=typeof(EventFoley).Assembly;
             foreach(var name in assembly.GetManifestResourceNames().Where(n=>n.StartsWith("CabaretAudio.")))
             {
+                var key=Path.GetFileNameWithoutExtension(name.Substring("CabaretAudio.".Length));
+                // The shop loads and owns its spatial clips (including archived fallback clips).
+                if(key.StartsWith("fx_festive_",StringComparison.Ordinal)||key.StartsWith("shop-",StringComparison.Ordinal))continue;
                 using var source=assembly.GetManifestResourceStream(name);
-                var key=name.Substring("CabaretAudio.".Length);
-                key=Path.GetFileNameWithoutExtension(key);
                 using var reader=new BinaryReader(source,Encoding.UTF8);
                 var clip=ReadPcm(reader,key);
                 owned.Add(clip);clips.Add(key,clip);

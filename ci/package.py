@@ -20,6 +20,18 @@ if not re.fullmatch(r'\d+\.\d+\.\d+', version) or version != ET.parse(project).f
 
 dll = Path('ci/plugin/StarlightCabaret.dll')
 record = dll.with_name('inputs.json')
+# Verify the embedded renderer was baked from the shaders in this checkout, even on CI hosts
+# without Unity. Rebuilding only the C# DLL must not bless a stale GPU program.
+shader_src = Path('Authoring/FestiveShaders')
+bundle = mod / 'FestiveShaders/starlight-festive-d3d11'
+bake_record = bundle.with_name('build.json')
+bake = json.loads(bake_record.read_text())
+if bake.get('editor') != '6000.3.28f1' or bake.get('target') != 'StandaloneWindows64/D3D11':
+    raise SystemExit('Bake with the R.E.P.O. 0.5.4 editor (6000.3.28f1) and Windows Direct3D 11 target.')
+shader_inputs = sorted(p for p in (shader_src/'Assets').rglob('*') if p.suffix in ('.shader','.cginc','.cs','.meta'))
+if (bake['bundle'] != hashlib.sha256(bundle.read_bytes()).hexdigest() or
+    bake['sources'] != {p.relative_to(shader_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in shader_inputs}):
+    raise SystemExit('Shader build is stale. Run python3 Authoring/FestiveShaders/build.py before packaging.')
 if args.build:
     subprocess.run(['dotnet', 'build', str(project), '-c', 'Release', '--no-incremental', '-p:UseSharedCompilation=false'], check=True)
     shutil.copyfile(mod / 'bin/Release/netstandard2.1' / dll.name, dll)
@@ -29,7 +41,7 @@ join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").g
 loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', 'Wheel', 'CarryingWheel', 'SideRod', 'Steam', 'Track', 'DepotDoor', 'DepotInterior', 'Forest',
                    'ClockHand', 'HallDoor', 'SashLight', 'Glow', 'Firework')
 loading_art = [mod / 'LoadingArt' / (name + '.png') for name in loading_sprites]
-inputs = sorted([project, dll, *mod.joinpath("FireArt").glob("*.png"), *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
+inputs = sorted([project, dll, bundle, bake_record, *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')
