@@ -324,7 +324,12 @@ impl Room {
     fn prop_grab(&mut self, actor: i32, prop: usize, point: Option<[f32; 3]>) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let target = self.props.get(prop).ok_or("invalid_prop")?;
-        if p.seat.is_some() || self.activities.berths.contains(&actor) {
+        let festive = self.festive.items.get(&prop);
+        if self.map.festive_kind(prop).is_some() {
+            if !festive.is_some_and(|i| i.owner == 0) { return Err("no_item".into()); }
+            if self.prop_holders(prop).next().is_some() { return Err("prop_busy".into()); }
+        }
+        if (p.seat.is_some() && festive.is_none()) || self.activities.berths.contains(&actor) {
             return Err("already_seated".into());
         }
         if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
@@ -394,6 +399,8 @@ impl Room {
         // Record even a grab and release arriving between the same two physics steps.
         player.hand_prop = Some((grab.prop, self.tick));
         player.grab = Some(grab);
+        // Even a release and re-grab between two physics steps interrupts a roast.
+        if let Some(item) = self.festive.items.get_mut(&prop) { item.roast_start = None; }
         // (A lump taken off a snowman comes off it.)
         self.snow_grabbed(prop);
         Ok(())
@@ -538,7 +545,7 @@ impl Room {
             if stale
                 || input.is_none()
                 || p.role.flying
-                || p.seat.is_some()
+                || (p.seat.is_some() && !self.festive.items.contains_key(&grab.prop))
                 || self.activities.berths.contains(actor)
                 || point.distance(eye) > GRAB_RELEASE_DISTANCE
             {
@@ -703,6 +710,7 @@ impl Room {
             d.flight = None;
         }
         self.stall_stock();
+        self.festive_reset_props();
         self.snow_reset();
         self.revision += 1;
     }

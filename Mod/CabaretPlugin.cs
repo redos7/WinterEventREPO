@@ -10,7 +10,7 @@ using Properties = ExitGames.Client.Photon.Hashtable;
 
 namespace StarlightCabaret
 {
-    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.22.1")]
+    [BepInPlugin("winterevent.starlightcabaret", "Starlight Cabaret", "2.23.2")]
     public sealed class CabaretPlugin : BaseUnityPlugin
     {
         const string Prefix="StarlightCabaret.v1.";
@@ -63,7 +63,7 @@ namespace StarlightCabaret
             }
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
-            patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(CabaretSocialMode));
+            patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(FestiveStockSlots));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(CabaretUiAudio));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
             patches.PatchAll(typeof(ChristmasWardrobe));patches.PatchAll(typeof(CabaretMenuPointer));patches.PatchAll(typeof(CabaretMenuSliderPointer));
             CabaretLevel.Register(RunManager.instance);
@@ -105,7 +105,7 @@ namespace StarlightCabaret
                     chairs=new CabaretSeats(hall,Travel);
                     drinks=new CabaretDrinks(hall);
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
-                    festivities=root.AddComponent<FestiveShop>();festivities.Bind(hall);
+                    festivities=root.AddComponent<FestiveShop>();festivities.Bind(hall);root.AddComponent<FestiveStockSlots>();
                     root.AddComponent<StageRoles>().Bind(hall);
                     root.AddComponent<FestiveLights>();
                     root.AddComponent<ClockTower>();
@@ -375,8 +375,6 @@ namespace StarlightCabaret
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
             string drinkHint="";
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
-            // Whatever else is in the hand, the key throws.
-            if(PropThrow.Use(input,use.Value,out var throwHint)){hint=throwHint;return;}
             if(festivities&&festivities.Use(input,pressed,use.Value,out var itemHint))
             {
                 // E belongs to the held item. Continue servicing seat claims, stand-up inputs and train berths.
@@ -384,6 +382,8 @@ namespace StarlightCabaret
                 else {train.Use(pc,input,false,use.Value,out _);hint=itemHint;}
                 return;
             }
+            // Drinks and festive items have a tap action. Other held props only throw.
+            if(PropThrow.Use(input,use.Value,out var throwHint)){hint=throwHint;return;}
             if(drinks!=null&&input&&drinks.Stall(pc,pressed,use.Value,out var stallHint)){hint=stallHint;return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;
