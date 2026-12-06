@@ -73,8 +73,8 @@ public sealed class Probe : BaseUnityPlugin {
             DestroyImmediate(m);
         }
         Must(((Array)Field(shop,"slots")).Length==24,"bounded pool");
-        foreach(var key in new[]{"popper","sparkler","paper","toast","bite"}){
-            var clip=Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(a=>a.name=="shop-"+key);
+        foreach(var key in new[]{"popper","spark_ignite","spark_loop","confetti","marsh_toast","marshmallow"}){
+            var clip=Resources.FindObjectsOfTypeAll<AudioClip>().FirstOrDefault(a=>a.name=="fx_festive_"+key);
             Must(clip && clip.channels==1 && clip.length>.05f, "loaded 3D audio "+key);
         }
         // Open the real popup offline. Only the announced number of SKUs is supplied by the fixture.
@@ -105,14 +105,14 @@ public sealed class Probe : BaseUnityPlugin {
         bag["held"]=3;bag["toasted"]=true; yield return null;yield return null;
         bag["held"]=-1;bag["toasted"]=false;bag["cooked"]=0;bag["counts"][3]=0; yield return null;yield return null;
         var sources=root.GetComponentsInChildren<AudioSource>(true);
-        Must(sources.Any(a=>a.clip && a.clip.name=="shop-toast")&&sources.Count(a=>a.clip&&a.clip.name=="shop-bite")==1,"ready and bite cues, stow silent");
+        Must(sources.Any(a=>a.clip && a.clip.name=="fx_festive_marsh_toast")&&sources.Count(a=>a.clip&&a.clip.name=="fx_festive_marshmallow")==1,"ready and bite cues, stow silent");
         events.Add(Event(1,0,250,375));events.Add(Event(2,2,250,375));events.Add(Event(3,1,250,850));events.Add(Event(4,0,100,258));
         yield return null; yield return null;
         var slots=((Array)Field(shop,"slots")).Cast<object>().Where(v=>((GameObject)Field(v,"Root")).activeSelf).ToArray();
         Must(slots.Length==3,"three distinct effects, stale burst skipped");
         foreach(var slot in slots){
             int k=(int)Field(slot,"Kind");var fx=(ParticleSystem)Field(slot,"Fx");var audio=(AudioSource)Field(slot,"Sound");
-            Must(audio.clip.name==new[]{"shop-popper","shop-sparkler","shop-paper"}[k] && audio.spatialBlend==1 && audio.loop==(k==1) && (k==1||fx.particleCount>0),"sound and particles "+k);
+            Must(audio.clip.name==new[]{"fx_festive_popper","fx_festive_spark_loop","fx_festive_confetti"}[k] && audio.spatialBlend==1 && audio.loop==(k==1) && (k==1||fx.particleCount>0),"sound and particles "+k);
         }
         clock=851;events.Clear();yield return null;yield return null;
         Must(!((Array)Field(shop,"slots")).Cast<object>().Any(v=>((GameObject)Field(v,"Root")).activeSelf),"all effects expired");

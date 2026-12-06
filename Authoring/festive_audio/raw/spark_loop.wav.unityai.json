@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a24b4c-9469-78b8-9033-3825a78a2ae3",
+  "assetId": "01a24b4c-b4dd-73a4-83ea-4c924ce20b04",
+  "approval": "yes",
+  "prompt": "A small handheld sparkler already alight. Continuous fine shimmering sizzle underneath many tiny distinct, unevenly spaced crackles and occasional delicate double ticks. Intimate and bright, moderate dynamics, dry close-mic foley, steady throughout for a seamless loop. No ignition, fade, wind, fireworks booms, room, music, or voices.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A small handheld sparkler already alight. Continuous fine shimmering sizzle underneath many tiny distinct, unevenly spaced crackles and occasional delicate double ticks. Intimate and bright, moderate dynamics, dry close-mic foley, steady throughout for a seamless loop. No ignition, fade, wind, fireworks booms, room, music, or voices.",
+    "duration": 4.5,
+    "output_format": "wav_mono",
+    "loop": true
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a24b4c-9469-78b8-9033-3825a78a2ae3",
+    "format": "wav",
+    "sha256": "6b94aab4e1433bb0018158d490a40d0bed3c714de77797ddcf4843a2da4335bd"
+  },
+  "pointsCost": 3,
+  "createdAt": "2026-12-06T12:20:49.6991130+00:00"
+}

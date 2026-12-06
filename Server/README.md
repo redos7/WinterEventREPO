@@ -6,6 +6,14 @@ inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
+## Physical festive items in 2.23.0
+
+Update the world and its clients together. The world advertises `festive_props` and appends reserved prop IDs after the existing drinks and snow. It uses the current transport's `festive_buy` and `festive_use` actions. Keep the existing production transport, map and save directory.
+
+An order with `physical: true` places one item at a free serving position on the counter. The world publishes purchased units in `festive.items`. Each row records `prop`, `kind`, `owner`, `slot`, `toasted`, `roast_start` and `world_tick`. The last field is the earliest valid motion sample after a unit appears in the world. A unit in the world has owner 0 and slot -1. A stored unit belongs to one actor and one stock inventory slot (0–2).
+
+`festive_use` accepts modes `store`, `take` and `activate` with the item's kind and prop ID. Storage and retrieval also carry the slot. These actions use the same grab and motion stream as drinks. The world checks possession, free space for retrieval, fire proximity while cooking, and sparkler burn time. Dropping a lit sparkler leaves it burning on the prop. Leaving the room drops stored physical purchases. Older clients' bag purchases and shortcuts retain their existing behaviour.
+
 ## Physics sync in 2.22.1
 
 The Rust world includes the held or recently released object's pose and velocities with the player's applied input sequence. The transport must preserve the player row in owner event 186. Observers continue to use the existing NP01 stream. [The wire format and fallback](PROPS.md#wire) are documented for adapter maintainers.

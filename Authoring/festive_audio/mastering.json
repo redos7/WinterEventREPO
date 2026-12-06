@@ -1,0 +1,145 @@
+{
+  "sample_rate": 44100,
+  "mono": true,
+  "tracks": {
+    "popper": {
+      "source_sha256": "c04c745a620c598d835caf41cdfbd3b409cc60bb261ef13dc3eaea84f23cf1cf",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 1.5151,
+      "region_s": [
+        0.0399,
+        0.2964
+      ],
+      "duration_s": 0.2565,
+      "gain_db": -0.16,
+      "active_rms_dbfs": -18.19,
+      "true_peak_dbtp": -1.7,
+      "sha256": "064a2bed31ef763e1aaa579a597a220a85983d862772cf6697637c2877b8c42c"
+    },
+    "spark_ignite": {
+      "source_sha256": "61b02a163eae337db92830065c2d5d9aa0feed9d304c34b8facf556c7a23419d",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 0.7576,
+      "region_s": [
+        0.0638,
+        0.7576
+      ],
+      "duration_s": 0.6937,
+      "gain_db": 22.97,
+      "active_rms_dbfs": -19.74,
+      "true_peak_dbtp": -2.2,
+      "sha256": "b09ce2d3581bcf6d86353ef1094847aa000c252269dc4f61c3a3afece80076bd"
+    },
+    "spark_loop": {
+      "source_sha256": "6b94aab4e1433bb0018158d490a40d0bed3c714de77797ddcf4843a2da4335bd",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 4.5192,
+      "region_s": [
+        0.008,
+        4.5192
+      ],
+      "loop": {
+        "crossfade_s": 0.125,
+        "end_margin_s": 0.21,
+        "seam_step_dbfs": -60.21
+      },
+      "duration_s": 3.9662,
+      "gain_db": 24.1,
+      "active_rms_dbfs": -23.68,
+      "true_peak_dbtp": -3.5,
+      "sha256": "ffb647f2d3762a0dd2021a0ac33616debe44bb25a1cc993981fd2caa3b2d3bcc"
+    },
+    "confetti": {
+      "source_sha256": "36ec11b62f5f7f686d72d3c85fe287e28956821215fb7eabd9dbd7589cc56e41",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 1.5151,
+      "region_s": [
+        0.6305,
+        1.4298
+      ],
+      "duration_s": 0.7993,
+      "gain_db": 4.29,
+      "active_rms_dbfs": -21.71,
+      "true_peak_dbtp": -2.0,
+      "sha256": "f12c1b37823eefa04ac8c7b07e79edfc9a475ef6cbb3c6fc87f6c8107147b60f"
+    },
+    "marsh_toast": {
+      "source_sha256": "0f1f37f47416a49135b2c393703a9bf9149e315c1c27fad6f78477e289b8414f",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 1.0449,
+      "region_s": [
+        0.1157,
+        0.9828
+      ],
+      "duration_s": 0.8671,
+      "gain_db": 19.57,
+      "active_rms_dbfs": -23.74,
+      "true_peak_dbtp": -3.0,
+      "sha256": "5d1fe6ed4d2800c740e50f27c9893fd6aafd4cbbe433515026be7a1afdfda5c0"
+    },
+    "marshmallow": {
+      "source_sha256": "7ace374dc9a77ce3bda180dba6ddd7cd0f8cf88cca8c5b8de9294bdc24ef0073",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 0.8882,
+      "region_s": [
+        0.1397,
+        0.6037
+      ],
+      "duration_s": 0.464,
+      "gain_db": 6.89,
+      "active_rms_dbfs": -21.93,
+      "true_peak_dbtp": -2.5,
+      "sha256": "181c59e6a37b3e350c804c0095bf4c9047d90cf15e4ab5d37635f36c77279500"
+    }
+  },
+  "audition": [
+    {
+      "start": 0.0,
+      "end": 0.257,
+      "title": "Хлопушка"
+    },
+    {
+      "start": 0.637,
+      "end": 1.33,
+      "title": "Бенгальский огонь — зажигание"
+    },
+    {
+      "start": 1.71,
+      "end": 9.643,
+      "title": "Бенгальский огонь — горение, два оборота"
+    },
+    {
+      "start": 10.023,
+      "end": 10.822,
+      "title": "Конфетти — раскрытие пакета"
+    },
+    {
+      "start": 11.202,
+      "end": 12.069,
+      "title": "Маршмеллоу — карамелизация"
+    },
+    {
+      "start": 12.449,
+      "end": 12.913,
+      "title": "Маршмеллоу — укус"
+    }
+  ]
+}
