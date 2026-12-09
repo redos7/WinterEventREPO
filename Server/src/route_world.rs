@@ -20,7 +20,8 @@ impl Room {
         let way = Vector::new(yaw.sin() * pitch.cos(), -pitch.sin(), yaw.cos() * pitch.cos());
         let eye = self.eye(p);
         let track = crate::activities::Track::new(&self.map);
-        let s = self.activities.progress;
+        let car = crate::route::aboard(&self.activities, &self.map, actor, at - origin).unwrap_or(0);
+        let s = crate::activities::Activities::car_at(self.activities.progress, car);
         let heading = (track.at(s + 0.55) - track.at(s - 0.55)).normalize();
         let train = heading * self.activities.speed;
         let lump = self.snow_take().ok_or("no_snow_left")?;

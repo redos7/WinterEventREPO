@@ -271,7 +271,7 @@ namespace StarlightCabaret
             Shed(s); lastS = s;
             if (nearVillage) Village(s);
             if (!Served) return;
-            if (pendingThrow > 0 && Time.frameCount >= pendingThrow) { pendingThrow = 0; Act("snowball"); }
+            if (pendingThrow > 0) { ProbeAim(); if (Time.frameCount >= pendingThrow) { pendingThrow = 0; Act("snowball"); } }
             React();
             Passenger();
         }
@@ -400,6 +400,15 @@ namespace StarlightCabaret
             Debug.Log("[Starlight Cabaret] Route: " + what + " asked at s " + train.TravelDistance.ToString("F1") + " speed " + Speed.ToString("F2"));
         }
 
+        // For the probe: looks where a throw at 12.5 m/s, with the train's speed added and the ball's fall, meets board 1 (as a player leads it).
+        void ProbeAim()
+        {
+            var cam = Camera.main; var pc = PlayerController.instance; if (!cam || !pc) return; var t = Targets[1]; var board = root.TransformPoint(Beside(t.x, t.y, t.z));
+            var eye = pc.rb.position + Vector3.up * .65f; int coach = Mathf.Max(0, Aboard());
+            var to = board - eye; var heading = root.TransformDirection(track.Heading(CoachS(coach))); float time = to.magnitude / 12.5f; var aim = to;
+            for (int i = 0; i < 20; i++) { aim = to / time - heading * Speed + Vector3.up * (9.81f * time / 2); time *= aim.magnitude / 12.5f; }
+            if (CameraAim.Instance) CameraAim.Instance.SetPlayerAim(Quaternion.LookRotation(aim), true);
+        }
         // For the stand's probe: what a passenger could do at this point of the line, and doing it as the key would.
         internal static string ProbePlan(float s)
         {
@@ -421,12 +430,7 @@ namespace StarlightCabaret
             if (what == "mail") { me.Act("mail"); return P + "mail"; }
             if (what.StartsWith("snowball"))
             {
-                // Looks where a throw at 12.5 m/s, with the train's speed added and the fall of the ball, meets board 1.
-                var cam = Camera.main; var t = Targets[1]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z)); var eye = cam.transform.position;
-                var to = board - eye; var heading = me.root.TransformDirection(me.track.Heading(me.train.TravelDistance)); float time = to.magnitude / 12.5f; var aim = to;
-                for (int i = 0; i < 20; i++) { aim = to / time - heading * me.Speed + Vector3.up * (9.81f * time / 2); time *= aim.magnitude / 12.5f; }
-                if (CameraAim.Instance) CameraAim.Instance.SetPlayerAim(Quaternion.LookRotation(aim), true);
-                me.pendingThrow = Time.frameCount + 12; return P + "balls";
+                me.pendingThrow = Time.frameCount + 10; me.ProbeAim(); return P + "balls";
             }
             me.Act("whistle"); return what == "whistle-village" ? P + "show" : P + "whistle";
         }

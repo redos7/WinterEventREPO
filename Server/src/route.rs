@@ -24,7 +24,7 @@ pub const MAIL_REACH: f32 = 2.6;
 pub const TARGETS: [(f32, f32, f32); 4] = [(221., -5.2, 1.6), (229., 5.4, 1.9), (237., -5.6, 1.7), (245., 5.0, 1.8)];
 /// A board's half size (wide, high, thick) and how near a burst must be to ring it.
 const BOARD: [f32; 3] = [0.42, 0.42, 0.06];
-const RING_REACH: f32 = 0.85;
+const RING_REACH: f32 = 1.0;
 const WHISTLE_EVERY: f32 = 4.;
 const SHOW_EVERY: f32 = 25.;
 const MAIL_REHANG: f32 = 40.;
