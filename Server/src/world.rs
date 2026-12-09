@@ -340,6 +340,9 @@ pub enum Action {
     DrinkBuy { kind: usize },
     FestiveBuy { kind: usize, #[serde(default)] physical: bool },
     FestiveUse { kind: usize, #[serde(default)] mode: Option<FestiveMode>, #[serde(default)] prop: Option<usize>, #[serde(default)] slot: Option<usize> },
+    /// Host only: put stall goods, free, into the carried bags of everybody / one team / one player (festive_gifts.rs).
+    /// `press` names the host's press; the same press sent twice gives once.
+    FestiveGift { kind: usize, #[serde(default = "gift_one")] count: u8, to: GiftTo, #[serde(default)] team: u8, #[serde(default)] actor: i32, press: u32 },
     /// A snowball out of the snow at one's feet.
     SnowMake,
     PropGrab {
@@ -407,6 +410,9 @@ pub struct SavedRoom {
     /// The hall's lighting (hall_lights.rs); absent while it is the evening's own.
     #[serde(default, skip_serializing_if = "HallLights::is_default")]
     pub hall_lights: HallLights,
+    /// The host's unused stall gifts by guest name (festive_gifts.rs); absent when there are none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub gifts: BTreeMap<String, [u8; 4]>,
 }
 pub(crate) struct Player {
     name: String,
@@ -819,6 +825,7 @@ impl Room {
             r.evening_restore(evening)?;
         }
         r.hall_lights_restore(s.hall_lights)?;
+        r.festive_gifts_restore(s.gifts);
         Ok(r)
     }
     pub fn saved(&self) -> SavedRoom {
@@ -830,6 +837,7 @@ impl Room {
             activities: self.activities.clone(),
             evening: self.evening_saved(),
             hall_lights: self.hall.now,
+            gifts: self.festive_gifts_saved(),
         }
     }
     /// Changes when the evening's checkpoint would: the engine saves on it (solving a room or finding a
@@ -838,6 +846,7 @@ impl Room {
         use std::hash::{Hash, Hasher};
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         serde_json::to_vec(&self.evening_saved()).unwrap_or_default().hash(&mut hasher);
+        serde_json::to_vec(&self.festive_gifts_saved()).unwrap_or_default().hash(&mut hasher);
         hasher.finish()
     }
     pub fn len(&self) -> usize {
@@ -944,6 +953,7 @@ impl Room {
             },
         );
         self.evening_rejoin(actor);
+        self.festive_gifts_rejoin(actor);
         self.revision += 1;
         Ok(())
     }
@@ -1015,7 +1025,7 @@ impl Room {
     pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
-        if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
+        if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::FestiveGift{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
         match action {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
@@ -1035,6 +1045,7 @@ impl Room {
             Action::FestiveUse { kind, mode: Some(mode @ (FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate)), prop, slot } =>
                 return self.festive_item_action(actor, kind, mode, prop.ok_or("invalid_prop")?, slot),
             Action::FestiveUse { kind, mode, .. } => return self.festive_action(actor, kind, mode),
+            Action::FestiveGift { kind, count, to, team, actor: target, press } => return self.festive_gift(actor, kind, count, to, team, target, press),
             Action::SnowMake => self.snow_make(actor)?,
             Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
             Action::PropRelease => self.prop_release(actor)?,
@@ -1821,7 +1832,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","snow","throw","throw_aim","colors","screen","tick_input"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","stall_gifts","snow","throw","throw_aim","colors","screen","tick_input"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["props"] = Value::Array(props);
         state
@@ -2574,6 +2585,7 @@ include!("props.rs");
 include!("drinks.rs");
 include!("festive.rs");
 include!("festive_props.rs");
+include!("festive_gifts.rs");
 include!("snow.rs");
 include!("tumble.rs");
 include!("motion.rs");
