@@ -377,7 +377,7 @@ namespace StarlightCabaret
                     int rounds=(int?)state["rounds"]??(int)view.Def["puzzle"]["rounds"],first=(int?)state["first"]??(int)view.Def["puzzle"]["first"],round=(int)state["round"];
                     return "Круг "+Mathf.Min(round+1,rounds)+" из "+rounds+"\n"+((bool)state["listening"]?"Повторите: "+(int)state["entered"]+" из "+(first+round):"Слушайте колокола");
                 }
-                case "voyage":return (bool)state["departed"]?"Знаки над путями\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":""):"Поезд отправляется"+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":"");
+                case "voyage":return (bool)state["departed"]?"Знаки над путями\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count+(state["near"]!=null?"\nЗнак — в замок, когда проехали":"")+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":""):"Поезд отправляется"+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":"");
             }
             return "";
         }
@@ -509,9 +509,11 @@ namespace StarlightCabaret
                 case "voyage":
                 {
                     var code=(JArray)state["code"];int entered=(int)state["entered"];
+                    // 2.25: a sign's symbol is readable only once the train is near it (the server's `near`, the same moment for all); a 2.24 world has no `near` and shows them all.
+                    int near=(int?)state["near"]??int.MaxValue;
                     for(int i=0;i<view.Signs.Length&&i<code.Count;i++)
                     {
-                        Show(view.Signs[i],signs[(int)code[i]%signs.Length],i<entered?Green:Gold);Show(view.Backs[i],signs[0],new Color(.03f,.04f,.09f,.88f));
+                        if(i<near)Show(view.Signs[i],signs[(int)code[i]%signs.Length],i<entered?Green:Gold);else Show(view.Signs[i],null,Hidden);Show(view.Backs[i],signs[0],new Color(.03f,.04f,.09f,.88f));
                         if(eye){var turn=Quaternion.LookRotation(view.Signs[i].transform.position-eye.position,Vector3.up);view.Signs[i].transform.rotation=turn;view.Backs[i].transform.rotation=turn;}
                     }
                     // The lock hangs in the middle of whichever carriage the local rider sits in.
