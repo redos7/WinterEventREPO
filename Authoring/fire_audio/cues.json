@@ -1,0 +1,52 @@
+{
+  "model": "elevenlabs-sound-effects-v3",
+  "output_format": "wav_mono",
+  "prompt_influence": 0.55,
+  "cues": {
+    "camp_loop": {
+      "duration": 7,
+      "loop": true,
+      "prompt": "A small outdoor wood campfire burning steadily, recorded close and dry. A soft gentle continuous roar of flame with irregular natural wood crackles and occasional small resin pops, evenly spread. Calm and cozy. Continuous ambience, no wind, no music, no voices, no birds, no footsteps."
+    },
+    "hearth_loop": {
+      "duration": 7,
+      "loop": true,
+      "prompt": "An indoor stone fireplace with a well-established log fire, close and dry. A deep soft warm roar of flame with gentle airflow, and only sparse quiet wood crackles and a rare soft ember tick. Calm, steady and even. Continuous ambience, no music, no voices, no clock, no rain."
+    },
+    "stove_loop": {
+      "duration": 5,
+      "loop": true,
+      "prompt": "Steady continuous low roar of a wood fire burning inside a closed cast-iron stove, heard close through the iron body. A constant muffled whooshing flame hum and soft draft, with faint regular tiny tick-tick of hot metal in the background. Even level throughout, no door, no clanks, no silence, no music, no voices.",
+      "rejected_prompt_t1_t2": "A closed cast-iron wood stove burning inside, heard up close. A low muffled steady hum of enclosed flame through the iron, a faint draft whoosh, and occasional small metallic ticks of the hot iron expanding. Steady and even. Continuous ambience, no music, no voices, no kettle.",
+      "prompt_influence": 0.7
+    },
+    "hiss": {
+      "duration": 1.2,
+      "prompt": "A lump of snow dropped onto a burning campfire. Immediate sharp loud water hiss with a burst of steam, decaying quickly into a soft fading sizzle. Close and dry, a single event, no music, no voices, no background."
+    },
+    "sizzle_big": {
+      "duration": 2.5,
+      "prompt": "A large wet lump of snow thrown onto a campfire, smothering it. Immediate heavy loud hiss and violent steam burst, a soft collapse of burning logs and embers shifting, then a long fading sizzle and steam. Close and dry, a single event, no music, no voices."
+    },
+    "feed": {
+      "duration": 1.5,
+      "prompt": "A wooden log tossed onto a campfire. Immediate dull wooden thump into glowing coals, a burst of bright crackles and sparks, then a soft whoosh of flame flaring up and settling. Close and dry, a single event, no music, no voices."
+    },
+    "snuff": {
+      "duration": 0.6,
+      "prompt": "A single candle flame blown out with one short soft breath: a tiny soft puff and a faint flutter, then silence. Very close, quiet and dry, a single event, no voice, no music."
+    },
+    "light": {
+      "duration": 0.8,
+      "prompt": "A candle wick catching fire from a sparkler: a tiny bright fsst ignition with two faint sparkle crackles, settling into a small steady flame. Very close and dry, a single short event, no music, no voices."
+    },
+    "catch_small": {
+      "duration": 1.0,
+      "prompt": "A marshmallow on a stick suddenly catching fire: a soft small whoomph of flame igniting, followed by a quick bubbly sugar sizzle and crackle. Close and dry, a single short event, no music, no voices."
+    },
+    "spark_fizzle": {
+      "duration": 0.8,
+      "prompt": "A burning handheld sparkler pushed into snow: an immediate sharp crackly fizzle and hiss that chokes out quickly into silence. Close and dry, a single short event, no music, no voices."
+    }
+  }
+}
