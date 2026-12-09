@@ -429,6 +429,9 @@ pub(crate) struct Player {
     jump_held: bool,
     // Its client's ticks, one per step (crate::commands), when it sends them.
     commands: crate::commands::Queue,
+    // Each step run on a guessed tick: its number and the player as the step began, so that a wrong guess can be
+    // undone once the tick comes (`undo_guess`).
+    guess_log: std::collections::VecDeque<(u32, Undo)>,
     tumble_pending: bool,
     tumble_held: bool,
     // The stock controller's footing and jump (see `Room::step`): whether something is underfoot (it
@@ -909,6 +912,7 @@ impl Room {
                 jump_pending: false,
                 jump_held: false,
                 commands: Default::default(),
+                guess_log: Default::default(),
                 tumble_pending: false,
                 tumble_held: false,
                 grounded: false,
@@ -988,6 +992,9 @@ impl Room {
         if let Some(commands) = &ticked {
             // The press rides the tick it was made in (taken at that step, below), not the packet.
             p.commands.receive(commands)?;
+            if let Some(index) = p.commands.undo.take() {
+                undo_guess(p, &mut self.physics, index);
+            }
         }
         // Clients may repeat the flag in consecutive packets to survive loss;
         // only its rising edge is a new press.
@@ -1265,12 +1272,72 @@ impl Room {
         self.tick += 1;
         // A client that sends its ticks: this step is the next of them (crate::commands), whatever its latest
         // packet said.
-        for p in self.players.values_mut() {
+        let dt = 1. / TICK_HZ as f32;
+        for (actor, p) in self.players.iter_mut() {
             // (Standing still on its feet with nothing asked: a step more or less of it changes nothing.)
             let at_rest = p.grounded && p.motor.idle() && !p.jump_pending && self.physics.bodies[p.body].linvel().length() < 0.05;
-            let taken = p.commands.take(at_rest);
+            // Walking on open level ground at the speed the legs ask for: a tick of it is the body carried on by its
+            // velocity for 20 ms, which the world can do itself (commands.rs: the queue then gives a tick back
+            // while walking). Not in the air, sliding, on ice, seated, riding, flying, down, about to jump, or
+            // brushing anything (a wall, a step, another player).
+            let steady = p.commands.active && {
+                let body = &self.physics.bodies[p.body];
+                let (v, at) = (body.linvel(), body.translation());
+                let flat = Vector::new(v.x, 0., v.z);
+                let carry = flat * dt;
+                p.grounded
+                    && p.tumble.is_none()
+                    && p.knocked.is_none()
+                    && p.seat.is_none()
+                    && !p.role.flying
+                    && !self.activities.berths.contains(actor)
+                    && !p.jump_pending
+                    && p.jump_buffer <= 0.
+                    && !p.tumble_pending
+                    && v.y.abs() < 0.05
+                    && !p.motor.idle()
+                    && !p.motor.sliding()
+                    && flat.length() > 0.2
+                    && carry.length() < 0.15
+                    && (Vector::new(p.motor.state[4], 0., p.motor.state[5]) - flat).length() < 0.05
+                    && !self.map.icy(at.x, at.y - p.half(), at.z)
+                    && {
+                        let shape = self.physics.colliders[p.collider].shape();
+                        let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+                        let lift = Vector::Y * 0.1;
+                        self.physics.intersect_shape(Pose::from_translation(at + lift), shape, filter).next().is_none()
+                            && self.physics.intersect_shape(Pose::from_translation(at + lift + carry), shape, filter).next().is_none()
+                    }
+            };
+            let guesses = p.commands.guesses;
+            let taken = p.commands.take(at_rest, steady);
+            if p.commands.guesses != guesses {
+                let rb = &self.physics.bodies[p.body];
+                let undo = Undo { at: rb.translation(), v: rb.linvel(), motor: p.motor.clone(), grounded: p.grounded, launch: p.launch, ground_hold: p.ground_hold, ground_off: p.ground_off, coyote: p.coyote, jump_buffer: p.jump_buffer, jump_cooldown: p.jump_cooldown, jump_pending: p.jump_pending, gravity: p.gravity, crouched: p.crouched, crouch_hold: p.crouch_hold, crouch_rest: p.crouch_rest, tumble_lock: p.tumble_lock, footing: p.footing, warp: p.warp };
+                p.guess_log.push_back((p.commands.executed, undo));
+                if p.guess_log.len() > 16 {
+                    p.guess_log.pop_front();
+                }
+            }
+            if let Some(m) = p.commands.merged {
+                // The tick run together with this one: the legs take it (the motor's own step, which also says how
+                // far it carries the body) and the body is carried that far before the step, as the client's own
+                // simulation of that tick did. The step's own stride (the envelope) is measured from there.
+                let rb = &mut self.physics.bodies[p.body];
+                let v = rb.linvel();
+                let (sin, cos) = m.yaw.to_radians().sin_cos();
+                let keys = [m.direction[0] * cos - m.direction[1] * sin, m.direction[0] * sin + m.direction[1] * cos];
+                p.motor.state[4] = v.x;
+                p.motor.state[5] = v.z;
+                let carried = p.motor.advance(crate::motor::Drive { keys, yaw: m.yaw, crouch: p.crouched, sprint: m.sprint, grounded: true, ice: false }, dt);
+                rb.set_translation(rb.translation() + Vector::new(carried[0], 0., carried[1]), true);
+                p.jump_cooldown = (p.jump_cooldown - dt).max(0.);
+                p.tumble_lock = (p.tumble_lock - dt).max(0.);
+                p.crouch_hold = (p.crouch_hold - dt).max(0.);
+                p.crouch_rest = (p.crouch_rest - dt).max(0.);
+            }
             if player_trace() && p.commands.active {
-                eprintln!("PLAYERTRACE C {} {} {} {} {:?}", self.tick, p.commands.executed, p.commands.real, at_rest, taken.map(|c| (c.direction, c.yaw, c.jump)));
+                eprintln!("PLAYERTRACE C {:.1} {} {} {} {} {} {} {} {} {:?}", wall_ms(), self.tick, p.commands.executed, p.commands.real, at_rest, p.commands.depth, u8::from(p.commands.merged.is_some()), p.commands.guesses, p.commands.rollbacks, taken.map(|c| (c.direction, c.yaw, c.jump)));
             }
             if let Some(command) = taken {
                 if let Some(input) = p.input.as_mut() {
@@ -1961,6 +2028,50 @@ mod snow_ground {
     }
 }
 
+/// The player as a step began (its own body and legs): what a step run on a wrong guess is undone to.
+#[derive(Clone, Debug)]
+struct Undo {
+    at: Vector,
+    v: Vector,
+    motor: crate::motor::Motor,
+    grounded: bool,
+    launch: bool,
+    ground_hold: f32,
+    ground_off: f32,
+    coyote: f32,
+    jump_buffer: f32,
+    jump_cooldown: f32,
+    jump_pending: bool,
+    gravity: f32,
+    crouched: bool,
+    crouch_hold: f32,
+    crouch_rest: f32,
+    tumble_lock: f32,
+    footing: Option<(f32, u32)>,
+    warp: u32,
+}
+
+/// (2.24 int) A step was run on a guessed tick that came otherwise (a press, a turn, keys let go): the player is put
+/// back as it was before that step (the guessed steps are the newest), so the ticks run again exactly as its client ran them (a press at a landing
+/// otherwise came a step late or after a step too many, and the hop was another: 35 cm in the stand at no delay).
+/// Others see the body go back by those steps. Not across a seat, a fall, a warp or a change of posture.
+fn undo_guess(p: &mut Player, physics: &mut PhysicsWorld, index: u32) {
+    let Some(at) = p.guess_log.iter().position(|g| g.0 == index) else { return };
+    let (_, u) = p.guess_log.drain(at..).next().unwrap();
+    if u.warp != p.warp || u.crouched != p.crouched || p.tumble.is_some() || p.seat.is_some() || p.role.flying {
+        return;
+    }
+    let rb = &mut physics.bodies[p.body];
+    rb.set_translation(u.at, true);
+    rb.set_linvel(u.v, true);
+    (p.motor, p.grounded, p.launch, p.ground_hold, p.ground_off, p.coyote) = (u.motor, u.grounded, u.launch, u.ground_hold, u.ground_off, u.coyote);
+    (p.jump_buffer, p.jump_cooldown, p.jump_pending, p.gravity) = (u.jump_buffer, u.jump_cooldown, u.jump_pending, u.gravity);
+    (p.crouch_hold, p.crouch_rest, p.tumble_lock, p.footing) = (u.crouch_hold, u.crouch_rest, u.tumble_lock, u.footing);
+    if player_trace() {
+        eprintln!("PLAYERTRACE U {:.1} undid the step guessed for tick {index}", wall_ms());
+    }
+}
+
 #[cfg(test)]
 mod stock_feel {
     //! The walker against the game's own controller (v0.5.4, measured step by step in the venue):
@@ -2029,6 +2140,91 @@ mod stock_feel {
         }
         let wire = b.p().wire();
         assert_eq!(wire[wire.len() - 1], 0.);
+    }
+    #[test]
+    fn a_deep_queue_drains_while_walking_without_moving_the_walker() {
+        // Sprinting straight with five ticks waiting (a client that once came late): the world runs two equal ticks
+        // in one step now and then until one is to spare, and the body is where the same ticks run one a step put it.
+        let (mut a, mut b) = (Walker::new(), Walker::new());
+        let mut path = vec![a.at()];
+        for _ in 0..260 {
+            a.tick(Input { direction: FORWARD, sprint: true, ..Default::default() });
+            path.push(a.at());
+        }
+        for tick in 0..240u32 {
+            b.seq += 1;
+            let runs = vec![[0., 1., 0., 0., 4., 6.]];
+            b.r.input(1, Input { seq: b.seq, direction: FORWARD, cmds: Some(crate::commands::Commands { first: 100 + tick, runs }), ..Default::default() }).unwrap();
+            b.r.step();
+            let ran = b.p().commands.executed - 100;
+            assert!((path[ran as usize + 1] - b.at()).length() < 0.01, "tick {tick} (ran {ran}): {:?} vs {:?}", path[ran as usize + 1], b.at());
+        }
+        let q = &b.p().commands;
+        assert!(q.merges >= 3 && q.executed - 100 >= 239 - 1, "merges {} executed {}", q.merges, q.executed - 100);
+    }
+    #[test]
+    fn a_late_release_in_the_air_is_put_right() {
+        // Sprinting, a jump, and the keys let go in the air just as six ticks are held up on the way (a path that
+        // stalls): the world runs them on a guess (still sprinting), and when they come it puts the player back to the
+        // first wrong guess and runs them as asked. Against the same ticks in time, tick for tick, a centimetre at most.
+        let (mut a, mut b) = (Walker::new(), Walker::new());
+        let command = |i: u32| if i < 30 { [0., 1., 0., 0., if i == 20 { 5. } else { 4. }, 1.] } else { [0., 0., 0., 0., 0., 1.] };
+        let send = |w: &mut Walker, from: u32, to: u32| {
+            w.seq += 1;
+            let runs = (from..to).map(command).collect();
+            w.r.input(1, Input { seq: w.seq, direction: FORWARD, cmds: Some(crate::commands::Commands { first: 100 + from, runs }), ..Default::default() }).unwrap();
+        };
+        let mut path = std::collections::HashMap::new();
+        for tick in 0..60u32 {
+            send(&mut a, tick.saturating_sub(1), tick + 1);
+            a.r.step();
+            path.insert(a.p().commands.executed, a.at());
+            // b: nothing reaches the world for ticks 29..35, then they all come at once.
+            if !(29..35).contains(&tick) {
+                send(&mut b, tick.saturating_sub(7), tick + 1);
+            }
+            b.r.step();
+        }
+        let (pa, pb) = (path[&b.p().commands.executed], b.at());
+        assert!(b.p().commands.guesses >= 5 && b.p().commands.rollbacks >= 1, "guessed {}", b.p().commands.guesses);
+        assert!((pa - pb).length() < 0.01, "in time {pa:?}, held up {pb:?}");
+    }
+    #[test]
+    fn hops_pressed_at_landing_in_ticks_that_come_just_late_go_as_in_time() {
+        // Sprinting until the queue is down to the tick it runs, then now and then a tick reaches the world just after
+        // the step it was due in (frames a little longer than steps): the world runs it on a guess and confirms or
+        // undoes it. A jump and two hops pressed at landing go, tick for tick, where the same ticks in time take them.
+        let presses = [90u32, 122, 154];
+        let command = |i: u32| [0., 1., 0., 0., if presses.contains(&i) { 5. } else { 4. }, 1.];
+        let mut a = Walker::new();
+        let mut path = vec![];
+        for tick in 0..220u32 {
+            a.seq += 1;
+            a.r.input(1, Input { seq: a.seq, direction: FORWARD, cmds: Some(crate::commands::Commands { first: 100 + tick.saturating_sub(1), runs: (tick.saturating_sub(1)..tick + 2).map(command).collect() }), ..Default::default() }).unwrap();
+            a.r.step();
+            path.push((a.p().commands.executed, a.at()));
+        }
+        let mut b = Walker::new();
+        let (mut checked, mut worst) = (0, 0f32);
+        for tick in 0..220u32 {
+            // From tick 80 on, every third packet is a step late (it comes with the next).
+            let late = tick >= 80 && tick % 3 == 0;
+            if !late {
+                b.seq += 1;
+                b.r.input(1, Input { seq: b.seq, direction: FORWARD, cmds: Some(crate::commands::Commands { first: 100 + tick.saturating_sub(5), runs: (tick.saturating_sub(5)..tick + 1).map(command).collect() }), ..Default::default() }).unwrap();
+            }
+            b.r.step();
+            let wire = b.p().wire();
+            if wire[wire.len() - 1] == 1. {
+                let done = wire[wire.len() - 2] as u32;
+                if let Some((_, at)) = path.iter().find(|(e, _)| *e == done) {
+                    worst = worst.max((*at - b.at()).length());
+                    checked += 1;
+                }
+            }
+        }
+        let q = &b.p().commands;
+        assert!(checked > 100 && worst < 0.01 && q.guesses >= 3 && q.rollbacks >= 1, "checked {checked}, worst {worst:.3} m; guesses {} undone {} merges {}", q.guesses, q.rollbacks, q.merges);
     }
     #[test]
     fn ticks_that_come_just_after_each_step_still_walk() {
