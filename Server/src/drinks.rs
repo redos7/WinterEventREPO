@@ -28,6 +28,8 @@ const CUP_LIP: [(f32, f32); 6] = [(0.144, 0.0576), (0.150, 0.0998), (0.142, 0.07
 const CUP_LANDING_JOLT: f32 = 1.5;
 const CUP_FLIGHT_TICKS: u32 = 4 * TICK_HZ;
 const SPLASH_REACH_AROUND_CUP: f32 = 1.1;
+/// How fast a drink runs over the lip of a tipped cup (m/s), besides the cup's own velocity.
+const SPILL_POUR_SPEED: f32 = 1.1;
 
 fn cup_spills(up_y: f32, velocity: Vector) -> bool {
     up_y < CUP_SPILL_UP || velocity.length_squared() > CUP_SPILL_SPEED * CUP_SPILL_SPEED
@@ -276,7 +278,9 @@ impl Room {
                     .or_else(|| (pace - up * pace.dot(up)).try_normalize())
                     .unwrap_or_else(|| *body.rotation() * Vector::X);
                 let mouth = at + up * (lip_height - CUP_SHAPE[kind].0) + radial * lip_radius;
-                let way = (Vector::NEG_Y + radial * 0.3).normalize();
+                // The drink's own velocity as it leaves the lip: the cup's (a thrown cup's drink flies on with it, and
+                // comes down about where it does) and the pour's over the lip. Clients before 2.25 take its direction.
+                let way = pace + (Vector::NEG_Y + radial * 0.3).normalize() * SPILL_POUR_SPEED;
                 d.sips = 0;
                 d.spilled_empty = true;
                 d.spilt += 1;
@@ -622,7 +626,12 @@ mod drinks_regression {
         let d = r.snapshot()["drinks"][0].clone();
         let at = Vector::new(d["spill"][0].as_f64().unwrap() as f32, d["spill"][1].as_f64().unwrap() as f32, d["spill"][2].as_f64().unwrap() as f32);
         assert!(d["sips"] == 0 && d["spilt"] == 1 && d["thrown"] == true && d["hit"] == json!([2]), "it splashed on guest 2: {d}");
-        assert!(at.distance(launch) < 0.5 && d["spill"][4].as_f64().unwrap() < -0.9, "spilt from the lip, downwards, on the first step: {d}");
+        // It leaves the lip at launch with the cup's velocity: it flies on with the cup, out along the throw (2.25; before, it
+        // was sent straight down from the hand and splashed at the thrower's feet).
+        let way = Vector::new(d["spill"][3].as_f64().unwrap() as f32, d["spill"][4].as_f64().unwrap() as f32, d["spill"][5].as_f64().unwrap() as f32);
+        let pace = r.physics.bodies[r.props[cup].body].linvel();
+        assert!(at.distance(launch) < 0.5, "spilt from the lip on the first step: {d}");
+        assert!(way.length() > 7. && (way - pace).length() < SPILL_POUR_SPEED + 0.5 && Vector::new(way.x, 0., way.z).normalize().dot(Vector::new(two.x - launch.x, 0., two.z - launch.z).normalize()) > 0.8, "the drink flies on with the cup toward guest 2: {way:?} against the cup's {pace:?}: {d}");
         r.warp(2, two, None);
         // Tossed and caught again before it comes down, it keeps its drink.
         for _ in 0..THROW_EVERY {
