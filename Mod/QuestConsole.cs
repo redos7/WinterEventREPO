@@ -35,7 +35,7 @@ namespace StarlightCabaret
         {
             bool host=role=="host";
             MenuManager.instance.PagePopUp(host?"Квест":"Оператор",Color.white,"","Назад",false);
-            var popup=MenuPagePopUp.instance;var console=popup.gameObject.AddComponent<QuestConsole>();
+            var popup=MenuPagePopUp.instance;var console=popup.gameObject.AddComponent<QuestConsole>();Shown=console;
             console.host=host;console.popup=popup;console.template=popup.okButton;console.view=host?lastHostView:View.Camera;console.page=lastPages.TryGetValue(console.view,out int left)?left:0;
             console.Arrange();
             console.Refresh(true);
@@ -84,6 +84,10 @@ namespace StarlightCabaret
         }
         void Show(View next){view=next;page=lastPages.TryGetValue(next,out int left)?left:0;confirming=null;Refresh(true);}
         void Turn(int step){if(pagesNow<2)return;page=(page+step+pagesNow)%pagesNow;Refresh(true);}
+        /// The desk on screen (null once closed): the role help line steps aside for it (its bottom row starts at «Назад»,
+        /// bottom left, where the line is).
+        internal static QuestConsole Shown;
+        internal static bool DeskOpen=>Shown&&Shown.isActiveAndEnabled;
         void OnDestroy(){if(beneath)beneath.alpha=beneathAlpha;}
         static void Do(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
         static void Role(string action,int actor)=>NativeCabaretClient.QuestAction(new JObject{{"action",action},{"actor",actor}});
