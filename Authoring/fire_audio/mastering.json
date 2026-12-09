@@ -1,0 +1,229 @@
+{
+  "sample_rate": 44100,
+  "mono": true,
+  "tracks": {
+    "camp_loop": {
+      "take": "camp_loop_t1.wav",
+      "source_sha256": "a3da0e6627826a8bb7297d238e7a08dc4cde7504d14e8a050ded01bae6491650",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 7.0269,
+      "limiter_reduction_db": 15.48,
+      "loop": {
+        "crossfade_s": 0.4,
+        "end_margin_s": 0.2,
+        "head_tail_corr": 0.0,
+        "seam_step_dbfs": -63.46,
+        "seam_rms_dbfs": -21.99,
+        "body_50ms_rms_mean_dbfs": -26.51,
+        "body_50ms_rms_std_db": 2.64,
+        "seam_level_jump_db": -6.83
+      },
+      "duration_s": 6.2269,
+      "gain_db": 11.95,
+      "active_rms_dbfs": -25.7,
+      "integrated_lufs": -26.4,
+      "true_peak_dbtp": -2.2,
+      "bytes": 549260,
+      "sha256": "3a15ec1e4e235799fcf3ff8727cd95fc5556b7286b239b3d08b46c7e196a4d9a"
+    },
+    "hearth_loop": {
+      "take": "hearth_loop_t2.wav",
+      "source_sha256": "dc86f3e274830a49b1c1ff1c6480d2c520e0ad3891cb582923387eecac44aa89",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 7.0269,
+      "limiter_reduction_db": 8.29,
+      "loop": {
+        "crossfade_s": 0.4,
+        "end_margin_s": 0.2,
+        "head_tail_corr": 0.0,
+        "seam_step_dbfs": -73.41,
+        "seam_rms_dbfs": -24.89,
+        "body_50ms_rms_mean_dbfs": -24.72,
+        "body_50ms_rms_std_db": 2.46,
+        "seam_level_jump_db": -2.0
+      },
+      "duration_s": 6.2269,
+      "gain_db": 4.52,
+      "active_rms_dbfs": -24.0,
+      "integrated_lufs": -25.3,
+      "true_peak_dbtp": -2.79,
+      "bytes": 549260,
+      "sha256": "5317828f7a1720fc45b3e9a25d6ca529d1c554622eb2a050de7cdaeeb427a9c4"
+    },
+    "stove_loop": {
+      "take": "stove_loop_t4.wav",
+      "source_sha256": "76984116b29b99d69bf87e805031442547b046ca577d2ef00ba8f3bd28765b76",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 5.0416,
+      "limiter_reduction_db": 4.43,
+      "loop": {
+        "crossfade_s": 0.3,
+        "end_margin_s": 0.2,
+        "head_tail_corr": 0.174,
+        "seam_step_dbfs": -58.94,
+        "seam_rms_dbfs": -25.83,
+        "body_50ms_rms_mean_dbfs": -24.61,
+        "body_50ms_rms_std_db": 2.25,
+        "seam_level_jump_db": 0.6
+      },
+      "duration_s": 4.3416,
+      "gain_db": 0.65,
+      "active_rms_dbfs": -24.0,
+      "integrated_lufs": -25.3,
+      "true_peak_dbtp": -3.74,
+      "bytes": 382976,
+      "sha256": "2ff61cae45aeb02103daf4455968eceeec41342ba8b6c83f29ef1d183089b8bc"
+    },
+    "hiss": {
+      "take": "hiss_t1.wav",
+      "source_sha256": "89a06809e1b58de5da08e718c788c75b7a4c5a463b00728528a08c08f5a8ed7e",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 1.2278,
+      "region_s": [
+        0.0339,
+        1.1934
+      ],
+      "duration_s": 1.1595,
+      "gain_db": 0.32,
+      "active_rms_dbfs": -19.67,
+      "integrated_lufs": -26.4,
+      "true_peak_dbtp": -2.2,
+      "bytes": 102310,
+      "sha256": "f4354893e78ecc9d0f48ebb5390088715b046e7b77138e9d7c7bbee46ba86d85"
+    },
+    "sizzle_big": {
+      "take": "sizzle_big_t2.wav",
+      "source_sha256": "399bb52df6e010e3f5d60ceb18b11085c1830be008d0f6de98655f52f7ef367e",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 2.5078,
+      "limiter_reduction_db": 1.94,
+      "region_s": [
+        0.0379,
+        2.239
+      ],
+      "duration_s": 2.2011,
+      "gain_db": -0.49,
+      "active_rms_dbfs": -19.7,
+      "integrated_lufs": -19.6,
+      "true_peak_dbtp": -2.2,
+      "bytes": 194182,
+      "sha256": "0eeaff127e2b10ac0cc89e58c192baab2b014f17e27e7efc71ed392e6a2205bf"
+    },
+    "feed": {
+      "take": "feed_t2.wav",
+      "source_sha256": "35bac24f5e120450e485e6ce3b79b3742db29b246cb1342dc8be4e4d0e13cd79",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 1.5151,
+      "region_s": [
+        0.0818,
+        1.1176
+      ],
+      "duration_s": 1.0358,
+      "gain_db": -1.0,
+      "active_rms_dbfs": -18.5,
+      "integrated_lufs": -25.1,
+      "true_peak_dbtp": -2.41,
+      "bytes": 91398,
+      "sha256": "bbfd95e66152f079876f3deea5f420b7bd5b53d35a51cbe18b4da61c9bcc5484"
+    },
+    "snuff": {
+      "take": "snuff_t1.wav",
+      "source_sha256": "1a636e5ea64e9473c8d7a43109970263db5588477a2f8455ee44ce34e6dc3afe",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 0.6269,
+      "region_s": [
+        0.1496,
+        0.6067
+      ],
+      "duration_s": 0.4571,
+      "gain_db": 7.24,
+      "active_rms_dbfs": -20.0,
+      "integrated_lufs": -24.5,
+      "true_peak_dbtp": -9.76,
+      "bytes": 40358,
+      "sha256": "5fd5efdf39a8ebe6773032c264137b1322b38f522962600cb60289da7d5c36ef"
+    },
+    "light": {
+      "take": "light_t1.wav",
+      "source_sha256": "ae4eea7da3f9f2eaee76c4485bed11026ff7f01012d7843407dd52e3dd009f91",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 0.8359,
+      "limiter_reduction_db": 1.82,
+      "region_s": [
+        0.0459,
+        0.8359
+      ],
+      "duration_s": 0.79,
+      "gain_db": -1.18,
+      "active_rms_dbfs": -20.57,
+      "integrated_lufs": -21.6,
+      "true_peak_dbtp": -2.5,
+      "bytes": 69726,
+      "sha256": "d5c16545ca5546b4da3f1f3c629d4c8ec7be4d49c79b56f349047b36cdd03cfb"
+    },
+    "catch_small": {
+      "take": "catch_small_t1.wav",
+      "source_sha256": "dbe499e0999bbfd7ece103d8cbefe55c45546513f83e7e9197fcfdc52df5b4de",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 1.0449,
+      "region_s": [
+        0.1417,
+        0.9819
+      ],
+      "duration_s": 0.8402,
+      "gain_db": 3.93,
+      "active_rms_dbfs": -19.0,
+      "integrated_lufs": -26.6,
+      "true_peak_dbtp": -4.35,
+      "bytes": 74150,
+      "sha256": "f298c2da75db239c0a6d471e4450cdcddf676e087fd9b53c95495ef979f35d04"
+    },
+    "spark_fizzle": {
+      "take": "spark_fizzle_t1.wav",
+      "source_sha256": "869b67b152835b58ab52b18588a1f50c84bb43e8959fe9056ca659c2c2c1a2c7",
+      "source": {
+        "sample_rate": "44100",
+        "channels": 1
+      },
+      "source_seconds": 0.8359,
+      "region_s": [
+        0.0379,
+        0.8102
+      ],
+      "duration_s": 0.7724,
+      "gain_db": 16.02,
+      "active_rms_dbfs": -19.18,
+      "integrated_lufs": -17.6,
+      "true_peak_dbtp": -2.2,
+      "bytes": 68166,
+      "sha256": "e3ad76850ab78f6a94aea19a2c62fb7bf648e2373d9bf6603855aeec7732d866"
+    }
+  }
+}
