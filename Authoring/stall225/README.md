@@ -1,0 +1,20 @@
+# Market stall 2.25 (procedural)
+
+`blender -b --python Authoring/stall225/build_stall.py -- --old <2.21 MarketStall.glb> [--out Mod/Grounds] [--previews DIR]`
+(Blender 5.3, Cycles CPU, about 2 min). `--old` is only read for the lantern's glass and flame meshes (their UV/ramp
+conventions are what `Mod/MarketStallLife.cs` expects); take it from git: `git show 09800d0:Mod/Grounds/MarketStall.glb`.
+
+* No generated or third-party parts: every piece is a box, beam, lathe or icosahedron in the script, each with a
+  procedural Cycles material (wood grain with edge wear, striped canvas, shingles, snow, ice, iron, brass, enamel,
+  painted panels, goods). One 2048 atlas = baked colour x ambient occlusion; the 512 linear finish map (R=A metal /
+  smoothness for Unity, G/B for glTF) is baked from per-material metal/roughness and embedded like
+  `shop220/stall_finishes.py` does. **Do not run `shop220/stall_finishes.py` on this model**: its colour thresholds
+  belong to the 2.21 atlas.
+* Meshes: `MarketStall` (body, mesh 0, one material), `stall_bell` (swings on a sale), `stall_bulbs` (garland,
+  extras `bulbs` = bulb centres in Unity measure), `stall_flame`, `stall_glass`. Markers: `lantern_light`,
+  `samovar_steam`, `sign_face`, `menu_face`, `bell_ring`.
+* Kept from 2.21: footprint (hut 3.0 x 1.9 m, counter 3.0 x 1.04 m, top exactly 0.75 m), the serving points, the
+  display rack's place (`FestiveShop.RackOnCounter`), the menu board's place and size. Moved: lantern (left front
+  post), samovar (-0.95, 0.80 behind the counter's front), sign (front gable, 1.36 x 0.34 m face).
+* Colliders: `Server/export_map.py` (hut to 2.30 m, six roof steps, two counter posts, crates, easel), regenerated
+  with `python3 Server/export_map.py . --props-only`.
