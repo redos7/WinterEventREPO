@@ -297,6 +297,9 @@ pub struct Input {
     pub pull: Option<[f32; 3]>,
     #[serde(default)]
     pub turn: Option<[f32; 4]>,
+    /// What each of the client's own ticks asked for (crate::commands), from a client the world told it takes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cmds: Option<crate::commands::Commands>,
 }
 /// The look and the item observed when the use key was released. The server still computes
 /// speed, checks the current hold, and rejects a stale or future observation.
@@ -424,6 +427,8 @@ pub(crate) struct Player {
     // than one can arrive per tick, so the latest sample alone may not carry it.
     jump_pending: bool,
     jump_held: bool,
+    // Its client's ticks, one per step (crate::commands), when it sends them.
+    commands: crate::commands::Queue,
     tumble_pending: bool,
     tumble_held: bool,
     // The stock controller's footing and jump (see `Room::step`): whether something is underfoot (it
@@ -547,6 +552,10 @@ impl Player {
             self.crouch_rest,
             self.tumble_lock,
         ]);
+        // (Only to a client that sends its ticks: older ones know the wire by its length.)
+        if self.commands.active {
+            state.extend(self.commands.wire());
+        }
         state
     }
     /// From the middle of the body down to the feet.
@@ -894,6 +903,7 @@ impl Room {
                 input_tick: self.tick,
                 jump_pending: false,
                 jump_held: false,
+                commands: Default::default(),
                 tumble_pending: false,
                 tumble_held: false,
                 grounded: false,
@@ -968,9 +978,15 @@ impl Room {
             return Err("stale_input".into());
         }
         p.last_seq = input.seq;
+        let mut input = input;
+        let ticked = input.cmds.take();
+        if let Some(commands) = &ticked {
+            // The press rides the tick it was made in (taken at that step, below), not the packet.
+            p.commands.receive(commands)?;
+        }
         // Clients may repeat the flag in consecutive packets to survive loss;
         // only its rising edge is a new press.
-        if input.jump && !p.jump_held {
+        if ticked.is_none() && input.jump && !p.jump_held {
             p.jump_pending = true;
             // The stock controller remembers a press for a quarter of a second: pressed a moment
             // before landing, it jumps on landing.
@@ -1242,6 +1258,29 @@ impl Room {
             return;
         }
         self.tick += 1;
+        // A client that sends its ticks: this step is the next of them (crate::commands), whatever its latest
+        // packet said.
+        for p in self.players.values_mut() {
+            // (Standing still on its feet with nothing asked: a step more or less of it changes nothing.)
+            let at_rest = p.grounded && p.motor.idle() && !p.jump_pending && self.physics.bodies[p.body].linvel().length() < 0.05;
+            if let Some(command) = p.commands.take(at_rest) {
+                if let Some(input) = p.input.as_mut() {
+                    input.direction = command.direction;
+                    input.yaw = command.yaw;
+                    input.vertical = command.vertical;
+                    input.crouch = command.crouch;
+                    input.sprint = command.sprint;
+                }
+                if command.jump {
+                    p.jump_pending = true;
+                    p.jump_buffer = 0.25;
+                }
+                // Asked nothing for long enough, the body stops as it does when packets stop.
+                if p.commands.real {
+                    p.input_tick = self.tick;
+                }
+            }
+        }
         // Sample before actions inside the step can drop a hold (timeout, tumble, seat or warp).
         for p in self.players.values_mut() {
             if let Some(grab) = &p.grab {
@@ -1742,7 +1781,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","snow","throw","throw_aim","colors","screen"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","snow","throw","throw_aim","colors","screen","tick_input"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["props"] = Value::Array(props);
         state
@@ -1924,6 +1963,32 @@ mod stock_feel {
         }
         assert!((apex - 1.474).abs() < 0.02, "1.474 m in the stock game; here {apex:.3}");
         assert!((crate::ticks(0.63)..=crate::ticks(0.73)).contains(&air), "0.68 s in the air in the stock game; here {} ticks", air);
+    }
+    #[test]
+    fn ticks_sent_ahead_are_run_one_a_step_and_jump_on_their_own_tick() {
+        // The same run (a sprint, a jump on the 30th tick) as the latest sample each step, and as numbered ticks
+        // that come two ahead of the world, each packet repeating the ones before: the world runs them one a
+        // step, so the two bodies go exactly alike.
+        let (mut a, mut b) = (Walker::new(), Walker::new());
+        let command = |i: u32| [0., 1., 0., 0., if i == 29 { 5. } else { 4. }, 1.];
+        for tick in 0..60u32 {
+            a.tick(Input { direction: FORWARD, sprint: true, jump: tick == 29, ..Default::default() });
+            b.seq += 1;
+            let runs = (tick.saturating_sub(2)..tick + 3).map(command).collect();
+            b.r.input(1, Input { seq: b.seq, direction: FORWARD, cmds: Some(crate::commands::Commands { first: 100 + tick.saturating_sub(2), runs }), ..Default::default() }).unwrap();
+            b.r.step();
+            assert!((a.at() - b.at()).length() < 1e-4, "tick {tick}: {:?} vs {:?}", a.at(), b.at());
+            let wire = b.p().wire();
+            assert_eq!(wire.len(), a.p().wire().len() + 2, "only a client that sends ticks gets their number");
+            assert_eq!(wire[wire.len() - 2], (100 + tick) as f32);
+        }
+        assert!(b.p().commands.stalls == 0 && b.p().commands.drops == 0);
+        // Past the last tick sent: the world goes on with what was asked last, and says it had no tick to run.
+        for _ in 0..3 {
+            b.r.step();
+        }
+        let wire = b.p().wire();
+        assert_eq!(wire[wire.len() - 1], 0.);
     }
     #[test]
     fn a_running_jump_carries_as_far_as_the_stock_one() {

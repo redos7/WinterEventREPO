@@ -40,3 +40,4 @@ pub mod world;
 pub mod activities;
 
 pub mod motor;
+pub mod commands;
