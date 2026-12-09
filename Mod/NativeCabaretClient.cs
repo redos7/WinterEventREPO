@@ -244,10 +244,10 @@ namespace StarlightCabaret
                 nextInput=due?Mathf.Max(nextInput+1f/TickHz,Time.unscaledTime):Time.unscaledTime+1f/TickHz;
                 var command=new JObject{{"seq",inputSequence},{"direction",new JArray(inputMove.x,inputMove.y)},{"yaw",throwAim?throwYaw:handEdge?InputYaw:inputYaw},{"jump",jumpPackets>0}};
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
-                if(prediction.Ticked&&prediction.Unacknowledged(out uint firstTick,tickRuns))
+                if(prediction.Ticked&&prediction.Unacknowledged(out uint firstTick,tickRuns,SendWindow()))
                 {
                     var runs=new JArray();foreach(var run in tickRuns)runs.Add(new JArray(run[0],run[1],run[2],run[3],run[4],run[5]));
-                    command["cmds"]=new JObject{{"first",firstTick},{"runs",runs}};sentCommand=ticks[ticks.Count-1].Index;
+                    command["cmds"]=new JObject{{"first",firstTick},{"runs",runs}};sentCommand=ticks[ticks.Count-1].Index;sentRing[sentAt++%sentRing.Length]=sentCommand;
                 }
                 if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
                 if(StageRoles.Supported){command["vertical"]=inputVertical;command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
@@ -261,6 +261,10 @@ namespace StarlightCabaret
             ResetFrame();
         }
         uint sentCommand;readonly List<float[]> tickRuns=new List<float[]>(8);
+        // The newest tick of each of the last four packets: every tick rides at least four packets (a lost one is in the
+        // next three), however many ticks a slow frame makes; ten at least, the world's 48 at most.
+        readonly uint[] sentRing=new uint[4];int sentAt;
+        int SendWindow(){var ticks=prediction.Commands;if(ticks.Count==0)return NativeMotionPrediction.MostSent;uint oldest=sentRing[sentAt%sentRing.Length];long span=(long)ticks[ticks.Count-1].Index-oldest;return (int)Math.Max(NativeMotionPrediction.MostSent,Math.Min(48,span));}
         void ResetFrame(){inputFrame=-1;handEdge=throwAim=false;frameActions.Clear();}
         void ApplyViews()
         {
