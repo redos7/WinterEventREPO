@@ -206,7 +206,7 @@ namespace StarlightCabaret
             dt=Mathf.Clamp(dt,0,5);if(jump)pressPending=true;
             while(dt>.000001f)
             {
-                if(phase<=0){Commands.Add(new Command{Index=++tickIndex,Move=Vector2.ClampMagnitude(move,1),Keys=Vector2.ClampMagnitude(keys,1),Yaw=yaw,Vertical=vertical,Jump=pressPending,Crouch=crouch,Sprint=sprint,Fly=fly});pressPending=false;if(Commands.Count>512)Commands.RemoveAt(0);}
+                if(phase<=0){Commands.Add(new Command{Index=++tickIndex,Move=Wire3(Vector2.ClampMagnitude(move,1)),Keys=Vector2.ClampMagnitude(keys,1),Yaw=WireYaw(yaw),Vertical=Wire3(vertical),Jump=pressPending,Crouch=crouch,Sprint=sprint,Fly=fly});pressPending=false;if(Commands.Count>512)Commands.RemoveAt(0);}
                 float h=Mathf.Min(dt,Step-phase);phase+=h;dt-=h;if(phase>=Step-.000001f)phase=0;
             }
         }
@@ -218,7 +218,7 @@ namespace StarlightCabaret
             {
                 if(phase<=0)
                 {
-                    var c=new Command{Index=++tickIndex,Move=s.Move,Keys=s.Keys,Yaw=s.Yaw,Vertical=s.Vertical,Jump=pressPending,Crouch=s.Crouch,Sprint=s.Sprint,Fly=s.Fly};
+                    var c=new Command{Index=++tickIndex,Move=Wire3(s.Move),Keys=s.Keys,Yaw=WireYaw(s.Yaw),Vertical=Wire3(s.Vertical),Jump=pressPending,Crouch=s.Crouch,Sprint=s.Sprint,Fly=s.Fly};
                     pressPending=false;Commands.Add(c);if(Commands.Count>512)Commands.RemoveAt(0);
                     Begin(c);skipEnd=false;
                 }
@@ -254,7 +254,16 @@ namespace StarlightCabaret
             return index;
         }
         /// The commands not yet acknowledged, oldest first, as runs of equal ones: [x, z, yaw, vertical, flags, count].
-        internal bool Unacknowledged(out uint first,List<float[]> runs,int most=48)
+        /// (2.24 int: the newest ten at most, i.e. each tick rides about ten packets in a row; the world cuts anything
+        /// above sixteen waiting to three anyway. With 48 a packet at 2 % loss and 120 ms grew past one datagram and
+        /// doubled the packets going up. Keys to 1/1000, look to 1/100 of a degree: what the world is sent is
+        /// what this client runs, and equal ticks make one run.)
+        internal const int MostSent=10;
+        // (Toward zero: a direction never grows past the length the world takes.)
+        internal static float Wire3(float x)=>(float)(Math.Truncate(x*1000.0)/1000.0);
+        internal static Vector2 Wire3(Vector2 v)=>new Vector2(Wire3(v.x),Wire3(v.y));
+        internal static float WireYaw(float x)=>(float)Math.Round(x,2);
+        internal bool Unacknowledged(out uint first,List<float[]> runs,int most=MostSent)
         {
             runs.Clear();first=0;int from=0;
             while(from<Commands.Count&&!After(Commands[from].Index,AckedCommand))from++;
@@ -339,6 +348,9 @@ namespace StarlightCabaret
             bool ticked=Stock2&&motorState!=null&&motorState.Length==Wire+2;
             // By the tick, only the own frame with the world's whole step answers (event 185 carries the place alone).
             if(Ticked&&!reset&&!seated&&motorState==null)return;
+            // (2.24 int) A step the world ran on a guess of a late tick, or with none at all, is not this client's tick:
+            // the prediction goes on as it is until a step that ran its own (the flag after the number).
+            if(ticked&&!reset&&motorState[Wire+1]==0)return;
             if(ticked)
             {
                 const float Step=NativeStockMotor.Step;
