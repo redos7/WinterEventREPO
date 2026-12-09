@@ -56,6 +56,8 @@ RADIUS={'Bench':.95,'LogSeat':1.4,'Campfire':2.2,'MarketStall':4.5,'FreightPile'
 SMALL={'Sled':(.75,.22,2.6),'Sleigh':(1.5,.34,4.),'Signpost':(.3,.2,2.),'FirewoodStack':(.8,.3,2.8)}
 circles=[(p['at'][0],p['at'][1],(SMALL[p['model']][0] if p['model'] in SMALL else RADIUS.get(p['model'],1.5))*p.get('scale',1)) for p in layout['props']]
 circles+=[(x,z,.3) for x,z in layout['lamps']]
+# (the embankment keeps clear of things by the radii it always had: its shape is the one the line was laid on)
+bank_clear=[(p['at'][0],p['at'][1],dict(RADIUS,Bench=1.5).get(p['model'],1.5)*p.get('scale',1)) for p in layout['props']]+[(x,z,.7) for x,z in layout['lamps']]
 # Where the tests set people down, the snowmen's own field, and where the snowfall's tests look for open snow.
 circles+=[(36.3,-23.6,4.),(17.3,-26.,4.),(-2.,-46.6,3.5),(-12.5,25.,3.),(27.4,-18.6,3.),(-40.,-22.,2.),(-8.,32.,2.),(18.,-57.,2.)]
 # Moraine rocks (scenic_line.scenery).
@@ -84,8 +86,11 @@ for i in range(N):
     for k,x,z in cells(min(a[0],b[0])-R,min(a[1],b[1])-R,max(a[0],b[0])+R,max(a[1],b[1])+R):
         d,t=seg_dist(x,z,a,b)
         if d<track[k][0]:track[k]=(d,i if t<.5 else (i+1)%N)
+# (round a bench the snow is cleared back further and falls away gently, a scoop not a pit: 2.25)
+FALL={(p['at'][0],p['at'][1]):3. for p in layout['props'] if p['model']=='Bench'}
 for cx,cz,r in circles:
-    for k,x,z in cells(cx-r-1.5,cz-r-1.5,cx+r+1.5,cz+r+1.5):mask[k]=min(mask[k],smooth(r,r+1.5,math.hypot(x-cx,z-cz)))
+    f=FALL.get((cx,cz),1.5)
+    for k,x,z in cells(cx-r-f,cz-r-f,cx+r+f,cz+r+f):mask[k]=min(mask[k],smooth(r,r+f,math.hypot(x-cx,z-cz)))
 for x0,z0,x1,z1 in rects:
     for k,x,z in cells(x0-1,z0-1,x1+1,z1+1):
         out=max(x0-x,x-x1,z0-z,z-z1);mask[k]=min(mask[k],smooth(0,.6,out))
@@ -105,7 +110,7 @@ for x0,z0,x1,z1 in inside_rects:
 def blocked(x,z):
     """Whether something stands here that a slope must not bury."""
     if any(x0<=x<=x1 and z0<=z<=z1 for x0,z0,x1,z1 in [rect(c,.2) for c in floors]):return True
-    if any(math.hypot(x-cx,z-cz)<r*.55 for cx,cz,r in circles[:len(layout['props'])+len(layout['lamps'])]):return True
+    if any(math.hypot(x-cx,z-cz)<r*.55 for cx,cz,r in bank_clear):return True
     return pond_f(x,z)<1.4
 def section(i):
     """None where there is no bank (the yard, the trestle); otherwise how high its top is and how far it reaches."""
@@ -203,7 +208,7 @@ def wall(a,b,out,H,seed,kind='wall'):
         if facing<0:
             hc=min(.85,.42*H)*a_*q
             h=windward_profile(d,hc,.30+.30*r,.55+.30*q,hc*7.5*r+1.)
-            h*=corner;base*=corner
+            h*=corner;base=0.   # (the wind keeps the foot of a windward wall scoured: the moat stays)
         else:
             hl=min(1.0,.40*H)*a_*q
             h=lee_profile(d,hl,.25,.5+.6*r,hl*5.5*r+.8,hl*1.4+.4)*corner
