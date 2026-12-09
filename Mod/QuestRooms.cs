@@ -271,6 +271,21 @@ namespace StarlightCabaret
         // How a room is told it is not played at normal: on its board and in the mission line.
         static string LevelWords(JObject run)=>(string)run?["level"]=="hard"?"сложный уровень":(string)run?["level"]=="easy"?"лёгкий уровень":"";
         static bool Hard(JObject run)=>(string)run?["level"]=="hard";
+        // 2.25: what a room wants, in a few words, on the mission line for its first seconds: the board that explains it is
+        // across the room, and a team arriving read only «Дошли 0» or «Мокрых секций: 3» there. Then the progress as before.
+        static readonly Dictionary<string,string> Goals=new Dictionary<string,string>
+        {
+            {"wardrobe","соберите снимок, оденьтесь как на нём"},{"telegraph","наберите шифр — его видно с той стороны стекла"},
+            {"scale","поставьте на весы ровно нужный вес"},{"chest","донесите сундук до постамента — все вместе"},
+            {"warehouse","нажмите кнопку под потолком"},{"mail","разложите посылки по лоткам"},{"workshop","наденьте шестерни на свои оси"},
+            {"boiler","держите все стрелки в зелёном"},{"floor","пройдите по безопасным плитам — их видно с галереи"},
+            {"memory","откройте все пары ящиков"},{"mirrors","доведите луч до приёмника"},{"bridge","переберитесь на ту сторону — все"},
+            {"greenhouse","проведите воду к фонтану"},{"kitchen","приготовьте блюдо по рецепту"},{"plates","встаньте на плиты по числам и потяните рычаг"},
+            {"library","расставьте книги по каталогу — он на галерее"},{"range","попадите снежками в бочки по порядку"},
+            {"photolab","жмите рамку со знаком, который назовут"},{"cellar","найдите в темноте знаки с доски"},
+            {"belfry","повторите мелодию колоколов"},{"voyage","введите знаки над путями на замке"},
+        };
+        static bool Opening(JObject run){ulong tick=(ulong?)NativeCabaretClient.World?["tick"]??0,begun=(ulong?)run?["begun"]??0;return begun>0&&tick<begun+12UL*(ulong)NativeCabaretClient.TickHz;}
         // 2.25: a step forward and a slip are heard and seen in the room, as the game's own menus sound them: the stock
         // confirm for a step (a digit in, a parcel set down, a pair found), the stock deny for a mistake, and the board
         // flashes green or red for half a second. Members in the room only; the first state seen of a run is not news.
@@ -575,7 +590,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             // The running room in the game's own mission line.
             string hint=(string)run["hint"];
             string level=LevelWords(run);
-            SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+(level.Length>0?" · "+level:"")+" · "+Progress(view,(JObject)run["state"],run).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
+            SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+(level.Length>0?" · "+level:"")+" · "+(Opening(run)&&Goals.TryGetValue(view.Id,out var goal)?"Цель: "+goal:Progress(view,(JObject)run["state"],run).Replace("\n"," · ")).Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
             Press(view);
         }
         // The host's hunt: things lie about the estate, and the server says where one is only once somebody
