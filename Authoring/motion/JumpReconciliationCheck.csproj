@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- See README.md for how to run it. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GameManaged Condition="'$(GameManaged)' == ''">$(GameRoot)/REPO_Data/Managed</GameManaged>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="JumpReconciliationCheck.cs" />
+    <Compile Include="../../Mod/NativeMotionPrediction.cs" />
+    <Compile Include="../../Mod/NativeMovementMotor.cs" />
+    <Compile Include="../../Mod/NativeStockMotor.cs" />
+    <Reference Include="UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;Assembly-CSharp"><HintPath>$(GameManaged)/%(Identity).dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+</Project>
