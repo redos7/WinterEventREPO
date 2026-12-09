@@ -27,6 +27,9 @@ pub struct Activities {
     /// The tick somebody last took a place aboard: a boarding still settling holds a departure.
     #[serde(skip)]
     pub boarded_at: u64,
+    /// What passengers did along the line (2.25, route.rs): not saved.
+    #[serde(skip)]
+    pub route: crate::route::Route,
 }
 /// The train's own timetable (2.18.3). Standing idle (braked, or arrived where it was sent) it sets
 /// off by itself on the Frost Line round: to the Frost Halt, a stop there, and on round to the
@@ -165,6 +168,7 @@ impl Activities {
         for (i, b) in self.berths.iter().enumerate() {
             put(&format!("loop.seat{i}"), json!(b));
         }
+        crate::route::put_all(&self.route, &mut p);
         p
     }
     fn near(pos: Vector, target: [f32; 3], range: f32) -> Result<()> {
@@ -404,6 +408,9 @@ impl Activities {
             }
             return Ok(());
         }
+        if let Some(name) = key.strip_prefix("StarlightCabaret.route.") {
+            return crate::route::intent(self, map, actor, pos, now, name, i);
+        }
         if key == "StarlightCabaret.loop.direction" {
             let direction = i.ok_or("invalid_direction")?;
             if ![-2, -1, 0, 1].contains(&direction) {
@@ -438,6 +445,7 @@ impl Activities {
     }
     pub fn step(&mut self, map: &Map, tick: u64) {
         self.encore_step(Self::clock(tick));
+        self.route.step(Self::clock(tick));
         let track = Track::new(map);
         let target = if self.direction < 0 { track.south } else { 0. };
         let left = track.ahead(self.progress, target);
