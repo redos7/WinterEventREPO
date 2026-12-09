@@ -38,10 +38,45 @@ namespace StarlightCabaret
         float elapsed,consumedTime;uint lastAck;ulong lastTick;bool hasAck;
         // Rendering continuity is separate from the corrected simulation. Do not
         // snap the camera on each30/20Hz ACK or smooth the player's own input.
-        internal Vector3 VisualPosition => Position+correction;
+        internal Vector3 VisualPosition => Shown()+correction;
+        // ---- On the express (2.25, a world that says "deck"; Server/src/motion.rs). Standing on one of its bodies the
+        // legs go over that floor (the stock controller's platformVelocity): the world adds the floor's pace to what
+        // they ask. Here the body is foreseen in that body's own frame: each frame it is put where it is in the carriage
+        // as the carriage now stands, moved and stopped by what it meets there (the carriage too, where it now is), and
+        // its place in the carriage kept; the world's answer says where in the carriage it is, and the picture is that
+        // place on the carriage as drawn. So the carriage's way through the estate never reaches the foresight: no
+        // drift, no pull back at every answer, nothing to put right when the train starts, turns or stops.
+        internal bool Decks;internal int Deck=-1;Vector3 local;float deckAir;
+        internal Func<int,Rigidbody> DeckBody;internal Func<Collider,int> DeckIndex;internal Func<int,Vector3,Vector3> DeckPace;
+        // (The prediction harness has no colliders: what is underfoot, and the floor's pose, come from it.)
+        internal Func<Vector3,int> DeckUnder;internal Func<int,Pose> DeckPose,DeckDrawn;
+        bool DeckFrame(out Vector3 at,out Quaternion turn,bool drawn=false)
+        {
+            at=default;turn=Quaternion.identity;if(!Decks||Deck<0)return false;
+            if(DeckPose!=null){var pose=drawn&&DeckDrawn!=null?DeckDrawn(Deck):DeckPose(Deck);at=pose.position;turn=pose.rotation;return true;}
+            var rb=DeckBody?.Invoke(Deck);if(!rb){Deck=-1;return false;}
+            if(drawn){at=rb.transform.position;turn=rb.transform.rotation;}else{at=rb.position;turn=rb.rotation;}
+            return true;
+        }
+        void DeckEnter(){if(DeckFrame(out var at,out var turn))Position=at+turn*local;}
+        void DeckLeave(){if(DeckFrame(out var at,out var turn))local=new Quaternion(-turn.x,-turn.y,-turn.z,turn.w)*(Position-at);}
+        Vector3 Shown()=>DeckFrame(out var at,out var turn,true)?at+turn*local:Position;
+        // A step onto another floor (or onto the ground): the pace over the old floor becomes the pace over the new one.
+        void DeckSwitch(int next)
+        {
+            if(next==Deck)return;
+            var was=Deck>=0&&DeckPace!=null?DeckPace(Deck,Position):Vector3.zero;var now=next>=0&&DeckPace!=null?DeckPace(next,Position):Vector3.zero;
+            Velocity.x+=was.x-now.x;Velocity.z+=was.z-now.z;Deck=next;deckAir=0;
+        }
+        void DeckFooting(bool stood,int under)
+        {
+            if(!Decks)return;
+            if(stood){DeckSwitch(under);deckAir=0;}
+            else if(Deck>=0){deckAir+=NativeStockMotor.Step;if(deckAir>=2f-.0001f)DeckSwitch(-1);}
+        }
         uint highestSent;
         int actor;
-        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;}
+        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;}
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
@@ -181,7 +216,7 @@ namespace StarlightCabaret
             if(floorContact){Velocity.y=floorLeft;floorContact=false;}
             const float Step=NativeStockMotor.Step;
             float half=Crouched?.30f:.65f,feet=Crouched?.50f:.85f;
-            bool stood=Footing(Position,half,feet);
+            bool stood=Footing(Position,half,feet,out int under);DeckFooting(stood,under);
             groundOff=Mathf.Max(0,groundOff-Step);groundHold-=Step;bool was=grounded;
             if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=true;}
             if(groundHold<0)grounded=false;
@@ -214,6 +249,8 @@ namespace StarlightCabaret
         {
             const float Step=NativeStockMotor.Step;
             float dt=s.Dt;if(s.Jump)pressPending=true;
+            DeckEnter();
+            try{
             while(dt>.000001f)
             {
                 if(phase<=0)
@@ -228,6 +265,7 @@ namespace StarlightCabaret
                 phase=0;
                 if(skipEnd)skipEnd=false;else if(!flyingTick)TickEnd();
             }
+            }finally{DeckLeave();}
         }
         bool flyingTick;
         // The world's step for one tick, as it begins (world.rs: the press, the posture, then the body).
@@ -271,12 +309,14 @@ namespace StarlightCabaret
         }
         readonly Collider[] touching=new Collider[16];
         /// Anything within 0.15 of the feet (world.rs: the stock PlayerCollisionGrounded ball).
-        bool Footing(Vector3 center,float half,float feet)
+        bool Footing(Vector3 center,float half,float feet,out int under)
         {
-            if(query!=null)return Cast(center,half,Vector3.down*.08f,out var floor)&&floor.normal.y>.5f;
+            under=-1;
+            if(query!=null){bool on=Cast(center,half,Vector3.down*.08f,out var floor)&&floor.normal.y>.5f;if(on&&DeckUnder!=null)under=DeckUnder(center+Vector3.down*feet);return on;}
             int count=Physics.OverlapSphereNonAlloc(center+Vector3.down*feet,.15f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-            for(int i=0;i<count;i++)if(!Own(touching[i]))return true;
-            return false;
+            bool stood=false;
+            for(int i=0;i<count;i++)if(!Own(touching[i])){stood=true;if(under<0&&DeckIndex!=null)under=DeckIndex(touching[i]);}
+            return stood;
         }
         void Step(Sample s)
         {
@@ -332,7 +372,7 @@ namespace StarlightCabaret
             sample.Dt/=steps;
             for(int i=0;i<steps;i++){Step(sample);sample.Jump=false;}
         }
-        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null)
+        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null,float[] deck=null)
         {
             bool reset=!Ready||player!=actor;bool wasGrounded=grounded;float wasFalling=Velocity.y;var visible=VisualPosition;var spring=correctionVelocity;var visibleVelocity=Velocity+spring;
             if(reset){history.Clear();actor=player;Ready=true;}
@@ -348,12 +388,19 @@ namespace StarlightCabaret
                 float present=phase;bool partial=present>0;
                 Commands.RemoveAll(c=>!After(c.Index,done));
                 Position=position;Velocity=velocity;Crouched=crouch;
+                // On the express: where in it, and how fast over its floor (the world's row; none: on the ground).
+                Deck=-1;
+                if(Decks&&!seated&&deck!=null&&deck.Length==8&&deck[0]>=0)
+                {
+                    Deck=(int)deck[0];local=new Vector3(deck[1],deck[2],deck[3]);
+                    if(DeckFrame(out var at,out var turn)){Position=at+turn*local;Velocity=new Vector3(deck[4],deck[5],deck[6]);deckAir=deck[7];}
+                }
                 int k=NativeStockMotor.Size;walk.Load(motorState);
                 grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];
                 crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=true;
                 phase=0;skipEnd=false;history.Clear();consumedTime=elapsed;lastTick=tick;hasAck=true;
                 // (The ticks go on being counted from where the frame is in one.)
-                if(seated){walk.Reset();correction=correctionVelocity=Vector3.zero;phase=present;return;}
+                if(seated){walk.Reset();correction=correctionVelocity=Vector3.zero;phase=present;Deck=-1;return;}
                 if(Commands.Count==0)
                 {
                     // The world has run the very tick the picture is in: its answer is where the body will be as that
@@ -366,6 +413,7 @@ namespace StarlightCabaret
                     Body(last&&partial?present:Step);
                     if(last&&partial)phase=present;else if(!flyingTick)TickEnd();
                 }
+                DeckLeave();
             }
             else
             {
@@ -396,7 +444,7 @@ namespace StarlightCabaret
             // A landing that the server's answer brought (after a long frame the answer can be ahead of the picture)
             // is a landing all the same.
             if(Stock2&&!reset&&!wasGrounded&&grounded&&wasFalling<-4f)Landed=-wasFalling;
-            var error=visible-Position;
+            var error=visible-Shown();
             bool snap=reset||error.sqrMagnitude>2.25f;
             correction=snap?Vector3.zero:error;
             // The spring carries the picture's speed over the correction only along the ground, and only a walk's worth

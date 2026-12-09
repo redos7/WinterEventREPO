@@ -209,6 +209,7 @@ namespace StarlightCabaret
             ++inputSequence;
             // A world that runs the client's own ticks one a step (Server/src/commands.rs) gets them numbered.
             prediction.Ticked=predictionSupported&&prediction.Stock2&&Implements("tick_input");
+            prediction.Decks=prediction.Ticked&&Implements("deck");
             if(predictionSupported&&!predictionFrozen)prediction.Advance(inputSequence,inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
             else if(predictionSupported)prediction.Pace(inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
             if(prediction.Stock2)
@@ -249,6 +250,7 @@ namespace StarlightCabaret
                     var runs=new JArray();foreach(var run in tickRuns)runs.Add(new JArray(run[0],run[1],run[2],run[3],run[4],run[5]));
                     command["cmds"]=new JObject{{"first",firstTick},{"runs",runs}};sentCommand=ticks[ticks.Count-1].Index;
                 }
+                if(prediction.Decks)command["deck"]=true;
                 if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
                 if(StageRoles.Supported){command["vertical"]=inputVertical;command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
                 command["pitch"]=throwAim?throwPitch:InputPitch;
@@ -543,7 +545,8 @@ namespace StarlightCabaret
             {Fail("Несовместимая физика сервера: нужен профиль PhysX 50 Гц версии 2.20 или новее. Обновите мод и сервер вместе.");return;}
             TickHz=PhysicsTickHz;
             predictionSupported=p["native_motion_ack"] is bool supported&&supported;
-            prediction.StockMotor=false;prediction.Stock2=true;prediction.Ice=world=>Implements("ice")&&CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);lastMotorTick=0;
+            prediction.StockMotor=false;prediction.Stock2=true;prediction.Ice=world=>Implements("ice")&&CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);
+            prediction.DeckBody=ExcursionTrain.DeckBody;prediction.DeckIndex=ExcursionTrain.DeckIndex;prediction.DeckPace=ExcursionTrain.DeckPace;lastMotorTick=0;
             cameraPoseSupported=p["native_camera_pose"] is bool pose&&pose;
             // Profile 3 explicitly negotiates the fixed-step PhysX predictor; profile 2 did not distinguish the old 30 Hz authority from PhysX.
             NativeProps.ClockReset();motionTick=0;
@@ -576,7 +579,7 @@ namespace StarlightCabaret
                 try{var packet=JObject.Parse(text);ulong tick=(ulong)packet["tick"];var own=packet["player"];
                     if((ulong)packet["epoch"]!=epoch||tick<=lastMotorTick||(int)own["actor"]!=client.LocalPlayer.ActorNumber)return;
                     var motor=own["motor"].ToObject<float[]>();var pos=V(own["position"]);var vel=V(own["velocity"]);
-                    if(motor.Length!=(prediction.Stock2?NativeMotionPrediction.Wire:9)&&!(prediction.Stock2&&motor.Length==NativeMotionPrediction.Wire+2)||motor[7]<0||motor[7]>=.02f||motor[6]<0||motor[6]>1||motor.Any(x=>float.IsNaN(x)||float.IsInfinity(x))||new[]{pos.x,pos.y,pos.z,vel.x,vel.y,vel.z}.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))return;
+                    if(motor.Length!=(prediction.Stock2?NativeMotionPrediction.Wire:9)&&!(prediction.Stock2&&(motor.Length==NativeMotionPrediction.Wire+2||motor.Length==NativeMotionPrediction.Wire+10))||motor[7]<0||motor[7]>=.02f||motor[6]<0||motor[6]>1||motor.Any(x=>float.IsNaN(x)||float.IsInfinity(x))||new[]{pos.x,pos.y,pos.z,vel.x,vel.y,vel.z}.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))return;
                     StageRoles.ObserveOwn(own as JObject);
                     // A server teleport (into a quest room, back to the hall, an operator's jump): start prediction afresh there instead of gliding across the map.
                     uint warp=(uint?)own["warp"]??0;if(ownWarpKnown&&warp!=ownWarp)prediction.Reset();ownWarp=warp;ownWarpKnown=true;
@@ -584,7 +587,9 @@ namespace StarlightCabaret
                     ownTumbling=(bool?)own["tumbling"]==true;
                     if(ownTumbling&&own["spin"] is JArray q&&q.Count==4)tumbleTurn=new Quaternion((float)q[0],(float)q[1],(float)q[2],(float)q[3]);
                     NativeProps.OwnerFrame(tick,(uint)own["ack"],own["hand_prop"]);lastMotorTick=tick;predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true||ownTumbling;
-                    prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor);
+                    float[] deck=null;if(motor.Length==NativeMotionPrediction.Wire+10){deck=motor.Skip(NativeMotionPrediction.Wire+2).ToArray();motor=motor.Take(NativeMotionPrediction.Wire+2).ToArray();}
+                    else if(own["deck"] is JArray d&&d.Count==8){deck=d.ToObject<float[]>();if(deck.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))deck=null;}
+                    prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
             }
             if(data.Code==187){
@@ -926,7 +931,7 @@ namespace StarlightCabaret
             }
             if(afoot)
             {
-                var at=Ahead(sent,sentSpeed,sentTick,sentBrake);
+                var at=World(sentDeck,Ahead(sent,sentSpeed,sentTick,sentBrake));
                 // Just on their feet (got up, got off): from where they were drawn. Put somewhere by Set (come in, sent elsewhere): there.
                 if(!carried)offset=transform.position-at;else if((transform.position-shown).sqrMagnitude>1e-6f)offset=Vector3.zero;
                 offset*=Mathf.Exp(-dt/Fade);if(offset.sqrMagnitude>4)offset=Vector3.zero;
@@ -955,15 +960,24 @@ namespace StarlightCabaret
         {
             if(!on){afoot=false;return;}
             if(afoot&&tick==sentTick)return;
-            var was=afoot?Ahead(sent,sentSpeed,sentTick,sentBrake):(Vector3?)null;
+            var was=afoot?World(sentDeck,Ahead(sent,sentSpeed,sentTick,sentBrake)):(Vector3?)null;
+            // (2.25) In one of the express's carriages: carried on in the carriage's own frame (where in it the world has
+            // them, at the express's place in the same word) and drawn on the carriage as drawn. Carried on in the
+            // estate's frame they were drawn where the carriage had gone by the word's age, and the carriage as drawn is
+            // smoothed on its own clock: a rider standing still slid about in it and stepped at each word.
+            int deck=ExcursionTrain.ToDeck(at,speed,out var inDeck,out var overDeck);
+            if(deck>=0){at=inDeck;speed=overDeck;}
+            if(deck!=sentDeck){ground=float.NaN;sentBrake=0;afoot=afoot&&deck==sentDeck;sentDeck=deck;}
             float before=new Vector2(sentSpeed.x,sentSpeed.z).magnitude,pace=new Vector2(speed.x,speed.z).magnitude,rate=(pace-before)/Mathf.Max(1,tick-sentTick)*NativeCabaretClient.TickHz;
             // (Once slowing, slowing on at the rate seen while each word is slower than the last: a word late by a fifth of a
             // second near the end of a stop carried a slowing dash on at its last speed and 0.2 m past where it stopped.)
             sentBrake=afoot&&tick>sentTick&&before-pace>=.6f&&rate<-2?rate:afoot&&sentBrake<0&&pace<before?sentBrake:0;
             sent=at;sentSpeed=speed;sentTick=tick;if(Mathf.Abs(speed.y)<1.2f)ground=at.y;
-            if(was is Vector3 w)offset+=w-Ahead(sent,sentSpeed,sentTick,sentBrake);
+            if(was is Vector3 w)offset+=w-World(sentDeck,Ahead(sent,sentSpeed,sentTick,sentBrake));
             afoot=true;
         }
+        int sentDeck=-1;
+        static Vector3 World(int deck,Vector3 p){var rb=deck>=0?ExcursionTrain.DeckBody(deck):null;return rb?rb.transform.position+rb.transform.rotation*p:p;}
         Vector3 Ahead(Vector3 at,Vector3 speed,ulong tick,float brake)
         {
             float t=Mathf.Min(NativeProps.Age(tick)-Behind,MostAhead),up=Mathf.Max(t,0),y=at.y+speed.y*up-(Mathf.Abs(speed.y)>1.2f?AirGravity*up*up/2:0);
