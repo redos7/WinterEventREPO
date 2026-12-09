@@ -553,7 +553,8 @@ namespace StarlightCabaret
                 case "floor":
                     // The safe path is only shown to someone standing on the gallery (or running the evening).
                     var safe=(JArray)state["safe"];
-                    view.Floor?.Present(safe,privileged,state["fell"] as JArray,view.Index);
+                    // Hard (2.25): the gallery's lamp lights `lamp_rows` rows from `lamp` (a 2.24 world sends none: all chalked).
+                    view.Floor?.Present(safe,privileged,state["fell"] as JArray,view.Index,(int?)state["lamp"]??-1,(int?)state["lamp_rows"]??3);
                     break;
                 case "wardrobe":
                 {
