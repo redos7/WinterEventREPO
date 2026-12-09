@@ -1461,26 +1461,29 @@ fn play_library(g: &mut Game) {
 }
 /// One throw from `stand` straight up the range, always the same swing; how far from the thrower the ball first came down.
 fn throw_ball(g: &mut Game, balls: &[usize], line: f32, stand: [f32; 2]) -> f32 {
+    throw_ball_by(g, 1, balls, line, stand)
+}
+fn throw_ball_by(g: &mut Game, actor: i32, balls: &[usize], line: f32, stand: [f32; 2]) -> f32 {
     let ball = *balls.iter().find(|b| g.prop(**b)[2] < line - 0.2).expect("a ball behind the line");
     let b = g.prop(ball);
-    assert!(g.walk(1, b[0], b[2] - 1.1), "walk to the ball");
-    g.drive(1, Input { yaw: 0., pitch: 35., ..Default::default() });
-    g.r.action(1, Action::PropGrab { prop: ball, point: None }).unwrap();
+    assert!(g.walk(actor, b[0], b[2] - 1.1), "walk to the ball");
+    g.drive(actor, Input { yaw: 0., pitch: 35., ..Default::default() });
+    g.r.action(actor, Action::PropGrab { prop: ball, point: None }).unwrap();
     let chest = move |at: [f32; 3]| Some([at[0], at[1] + 0.5, at[2] + 1.0]);
-    assert!(g.walk_with(1, stand[0], stand[1], chest), "carry the ball to {stand:?}");
-    let at = g.at(1);
+    assert!(g.walk_with(actor, stand[0], stand[1], chest), "carry the ball to {stand:?}");
+    let at = g.at(actor);
     let eye = [at[0], at[1] + 0.6, at[2]];
     for _ in 0..th(40) {
-        g.drive(1, Input { yaw: 0., pull: Some([eye[0], eye[1], eye[2] + 1.1]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+        g.drive(actor, Input { yaw: 0., pull: Some([eye[0], eye[1], eye[2] + 1.1]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
     }
     let pitch = -20f32;
     for _ in 0..th(4) {
-        g.drive(1, Input { yaw: 0., pitch, pull: Some([eye[0], eye[1] - 3.4 * pitch.to_radians().sin(), eye[2] + 3.4 * pitch.to_radians().cos()]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
+        g.drive(actor, Input { yaw: 0., pitch, pull: Some([eye[0], eye[1] - 3.4 * pitch.to_radians().sin(), eye[2] + 3.4 * pitch.to_radians().cos()]), turn: Some([0., 0., 0., 1.]), ..Default::default() });
     }
-    g.r.action(1, Action::PropRelease).unwrap();
+    g.r.action(actor, Action::PropRelease).unwrap();
     let (mut down, mut last) = (None, g.prop(ball));
     for _ in 0..th(150) {
-        g.stand(1, 1);
+        g.stand(actor, 1);
         let now = g.prop(ball);
         if down.is_none() && last[1] - now[1] > 0.01 && now[1] < 0.75 {
             down = Some(now[2] - at[2]);
@@ -1490,11 +1493,15 @@ fn throw_ball(g: &mut Game, balls: &[usize], line: f32, stand: [f32; 2]) -> f32 
     down.expect("the ball came down")
 }
 fn play_range(g: &mut Game) {
+    play_range_by(g, &[1]);
+}
+/// The tubs hit in order, the throwers taking turns (2.25: with two or more, a hit counts only from another hand).
+fn play_range_by(g: &mut Game, throwers: &[i32]) {
     let def = g.def("range");
     let balls = usizes(&def["props"]);
     let order = usizes(&state_of(g, "range")["order"]);
     let line = p3(&def["puzzle"]["field"]["min"])[2] - 0.35;
-    let spawn = g.at(1);
+    let spawn = g.at(throwers[0]);
     let centre = |target: usize| {
         let (lo, hi) = (p3(&def["puzzle"]["targets"][target]["min"]), p3(&def["puzzle"]["targets"][target]["max"]));
         [(lo[0] + hi[0]) / 2., 0., (lo[2] + hi[2]) / 2.]
@@ -1506,7 +1513,7 @@ fn play_range(g: &mut Game) {
         let aim = centre(*target);
         let (mut distance, mut landed) = (reach, false);
         for _ in 0..6 {
-            let far = throw_ball(g, &balls, line, [aim[0], (aim[2] - distance).min(line - 0.35)]);
+            let far = throw_ball_by(g, throwers[n % throwers.len()], &balls, line, [aim[0], (aim[2] - distance).min(line - 0.35)]);
             let hit = state_of(g, "range")["hit"].as_u64().unwrap_or(order.len() as u64) as usize;
             if g.result("range").is_some() || hit == n + 1 {
                 landed = true;
@@ -3668,4 +3675,63 @@ fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
     // Easy and normal chalk the whole path.
     let g = at_level(2, Difficulty::Normal, "floor");
     assert_eq!(state_of(&g, "floor")["lamp"], -1);
+}
+
+/// Land a ball in `target` as `actor` (from behind the line, `reach` the calibrating throw's length); the state
+/// once the hit (or the refusal) is booked.
+fn range_land(g: &mut Game, reach: f32, actor: i32, target: usize) -> Value {
+    let def = g.def("range");
+    let balls = usizes(&def["props"]);
+    let line = p3(&def["puzzle"]["field"]["min"])[2] - 0.35;
+    let (lo, hi) = (p3(&def["puzzle"]["targets"][target]["min"]), p3(&def["puzzle"]["targets"][target]["max"]));
+    let aim = [(lo[0] + hi[0]) / 2., 0., (lo[2] + hi[2]) / 2.];
+    let mut distance = reach;
+    let before = state_of(g, "range");
+    for _ in 0..6 {
+        let far = throw_ball_by(g, actor, &balls, line, [aim[0], (aim[2] - distance).min(line - 0.35)]);
+        let now = state_of(g, "range");
+        if now["hit"] != before["hit"] || now["refused"] != before["refused"] || g.result("range").is_some() {
+            return now;
+        }
+        distance = far;
+    }
+    panic!("tub {target} not hit by {actor}");
+}
+fn range_reach(g: &mut Game) -> f32 {
+    let def = g.def("range");
+    let line = p3(&def["puzzle"]["field"]["min"])[2] - 0.35;
+    let spawn = g.at(1);
+    let reach = throw_ball_by(g, 1, &usizes(&def["props"]), line, [spawn[0], line - 0.5]);
+    g.wait(30);
+    reach
+}
+
+#[test]
+fn range_hits_count_from_another_hand_each_time() {
+    let mut g = at_level(2, Difficulty::Normal, "range");
+    let order = usizes(&state_of(&g, "range")["order"]);
+    let reach = range_reach(&mut g);
+    let first = range_land(&mut g, reach, 1, order[0]);
+    assert_eq!((first["hit"].as_u64(), first["by"].clone()), (Some(1), json!([1])));
+    // The same hand again on the right tub: not counted, not a mistake, the ball comes back.
+    let again = range_land(&mut g, reach, 1, order[1]);
+    assert_eq!((again["hit"].as_u64(), again["refused"].as_u64()), (Some(1), Some(1)), "{again}");
+    assert_eq!(g.room("range")["mistakes"], 0);
+    let other = range_land(&mut g, reach, 2, order[1]);
+    assert_eq!((other["hit"].as_u64(), other["by"].clone()), (Some(2), json!([1, 2])));
+}
+
+#[test]
+fn range_on_hard_wants_every_hand_once_before_anyone_twice() {
+    let mut g = at_level(3, Difficulty::Hard, "range");
+    let order = usizes(&state_of(&g, "range")["order"]);
+    let reach = range_reach(&mut g);
+    assert_eq!(range_land(&mut g, reach, 1, order[0])["hit"], 1);
+    assert_eq!(range_land(&mut g, reach, 2, order[1])["hit"], 2);
+    // 1 is not the last hitter, but 3 has not thrown yet this round.
+    let early = range_land(&mut g, reach, 1, order[2]);
+    assert_eq!((early["hit"].as_u64(), early["refused"].as_u64()), (Some(2), Some(1)), "{early}");
+    assert_eq!(range_land(&mut g, reach, 3, order[2])["hit"], 3);
+    // A new round: anybody may open it.
+    assert_eq!(range_land(&mut g, reach, 1, order[3])["hit"], 4);
 }
