@@ -31,6 +31,7 @@ impl Room {
         self.snow_loose(lump, train + way * ROUTE_THROW_SPEED);
         self.snow.made.insert(actor, self.tick);
         self.activities.route.balls += 1;
+        eprintln!("route: snowball thrown by {actor} from the train at {:.1} m, yaw {:.0} pitch {:.0}, from {:.1?}", s, yaw.to_degrees(), pitch.to_degrees(), (eye - origin).to_array());
         self.revision += 1;
         Ok(())
     }

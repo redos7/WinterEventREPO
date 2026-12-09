@@ -484,6 +484,8 @@ impl Room {
         let local = at - self.map.point([0., 0., 0.]);
         if let Some(i) = self.activities.route.burst(&self.map, local, crate::activities::Activities::clock(self.tick)) {
             eprintln!("route: bell board {i} rung by a burst at {:.2} {:.2} {:.2}", local.x, local.y, local.z);
+        } else if self.activities.route.balls > 0 && crate::route::near_board(&self.map, local) < 12. {
+            eprintln!("route: a burst {:.1} m from a bell board, at {:.2} {:.2} {:.2}", crate::route::near_board(&self.map, local), local.x, local.y, local.z);
         }
         self.snow.serial += 1;
         self.snow.puffed = self.tick;
