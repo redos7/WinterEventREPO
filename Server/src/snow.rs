@@ -406,6 +406,9 @@ impl Room {
         body.set_angvel(Vector::ZERO, true);
         body.set_body_type(RigidBodyType::Fixed, true);
         body.set_translation(at, true);
+        if snow_trace() {
+            eprintln!("snow_trace tick {} lump {lump} fixed man {man} at {:.2?}", self.tick, at.to_array());
+        }
         let l = &mut self.snow.lumps[lump];
         l.state = LumpState::Packed;
         l.man = man as i32;
@@ -851,7 +854,11 @@ impl Room {
             // dead on the middle (a ball let go on a ball is rolling off it at once); it has to be on the upper
             // part of the other and not flying.
             let mut under: Option<(usize, Vector)> = None;
-            if held.is_empty() && speed < 1.2 && self.snow.lumps[i].apart == 0 {
+            // Let go out of a hand this very step (the first step out of it): set down, not knocked off. It may stick
+            // even within the three seconds after it was taken off a snowman (`apart`: what falls off one does not
+            // make another where it lands; a head lifted and set straight back is put there on purpose).
+            let set_down = self.snow.lumps[i].holder != 0 && self.snow.lumps[i].loosed == 1;
+            if held.is_empty() && speed < 1.2 && (self.snow.lumps[i].apart == 0 || set_down) {
                 for j in 0..self.snow.lumps.len() {
                     let o = &self.snow.lumps[j];
                     // (Nor on one that has broken this tick and goes back to stock below.)
@@ -893,7 +900,11 @@ impl Room {
             }
             let l = &mut self.snow.lumps[i];
             l.rest = if under.is_some() { l.rest + 1 } else { 0 };
-            if let Some((j, other)) = under.filter(|_| l.rest >= SNOW_PACK_TICKS) {
+            // Let go out of a hand right there (this is the first step out of it), it sticks at once: the hand
+            // set it down, the one who did sees it stay where it was let go (NativeProps.Hand pins it) and the
+            // snowman should be dressed with it then, not after it has lain a fifth of a second. What only
+            // rolls or falls onto another still has to lie on it SNOW_PACK_TICKS first.
+            if let Some((j, other)) = under.filter(|_| set_down || l.rest >= SNOW_PACK_TICKS) {
                 let reach = r + self.snow.lumps[j].radius;
                 // Where it lies, drawn a little toward the middle and pressed in.
                 let place = Vector::new(other.x + (at.x - other.x) * 0.3, other.y + reach * 0.86, other.z + (at.z - other.z) * 0.3);
@@ -1159,6 +1170,65 @@ mod snow_regression {
         let built = r.snow.men.iter().flatten().filter(|m| m.authored < 0).cloned().collect::<Vec<_>>();
         assert!(built.len() == 1 && built[0].lumps == vec![base, middle], "{rb}/{rm}: held at {:.2?} over {:.2?}, let go:\n{}", held.to_array(), under.to_array(), trace.join("\n"));
         }
+    }
+    #[test]
+    fn a_lump_let_go_at_rest_on_another_sticks_at_once_and_one_only_laid_there_after_a_fifth_of_a_second() {
+        let (rb, rm) = (0.37f32, 0.19f32);
+        let mut r = field(1, OPEN);
+        let me = r.physics.bodies[r.players[&1].body].translation();
+        let ground = r.map.point([0., -0.31, 0.]).y;
+        let base = set_down(&mut r, rb, Vector::new(me.x, ground + rb + 0.01, me.z + 1.7));
+        let middle = set_down(&mut r, rm, Vector::new(me.x + 0.9, ground + rm + 0.01, me.z + 0.6));
+        for _ in 0..crate::ticks(2.) {
+            r.step();
+        }
+        let prop = r.snow.lumps[middle].prop;
+        r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
+        r.step();
+        r.action(1, Action::PropGrab { prop, point: None }).expect("within reach");
+        let under = lump_at(&r, base);
+        let over = under + Vector::Y * (rb + rm + 0.02);
+        for tick in 0..crate::ticks(5.) as u32 {
+            let to = if (tick as u64) < crate::ticks(2.) { over + Vector::Y * 0.5 } else { over };
+            r.input(1, Input { seq: 2 + tick, pull: Some(to.to_array()), ..Default::default() }).unwrap();
+            r.step();
+        }
+        let speed = r.physics.bodies[r.snow_body(middle)].linvel().length();
+        r.input(1, Input { seq: 400, ..Default::default() }).unwrap();
+        r.action(1, Action::PropRelease).unwrap();
+        r.step();
+        assert!(r.snow.lumps[middle].state == LumpState::Packed, "set down still ({speed:.2} m/s) on the other, it is stuck in the first step after: {:?} at {:.2?} over {:.2?}", r.snow.lumps[middle].state, lump_at(&r, middle).to_array(), under.to_array());
+        // Taken off again and set straight back (within the three seconds after it came off): it sticks at once too.
+        r.input(1, Input { seq: 401, ..Default::default() }).unwrap();
+        r.action(1, Action::PropGrab { prop, point: None }).expect("within reach");
+        for tick in 0..crate::ticks(1.5) as u32 {
+            let to = if (tick as u64) < crate::ticks(0.6) { over + Vector::Y * 0.4 } else { over };
+            r.input(1, Input { seq: 402 + tick, pull: Some(to.to_array()), ..Default::default() }).unwrap();
+            r.step();
+        }
+        assert!(r.snow.lumps[middle].state == LumpState::Loose && r.snow.lumps[middle].apart > 0, "taken off: {:?} apart {}", r.snow.lumps[middle].state, r.snow.lumps[middle].apart);
+        r.input(1, Input { seq: 800, ..Default::default() }).unwrap();
+        r.action(1, Action::PropRelease).unwrap();
+        r.step();
+        assert!(r.snow.lumps[middle].state == LumpState::Packed, "set back within the three seconds: {:?} at {:.2?}", r.snow.lumps[middle].state, lump_at(&r, middle).to_array());
+        // Laid there with no hand (rolled or dropped on), it has to lie there first.
+        let mut r = field(1, OPEN);
+        let place = r.map.point([OPEN[0] + 4., 0., OPEN[1]]);
+        let base = set_down(&mut r, 0.42, Vector::new(place.x, ground + 0.43, place.z));
+        for _ in 0..crate::ticks(2.) {
+            r.step();
+        }
+        let at = lump_at(&r, base);
+        let middle = set_down(&mut r, 0.30, Vector::new(at.x + 0.03, at.y + 0.42 + 0.31, at.z));
+        let mut stuck = None;
+        for tick in 0..crate::ticks(2.) {
+            r.step();
+            if stuck.is_none() && r.snow.lumps[middle].state == LumpState::Packed {
+                stuck = Some(tick + 1);
+            }
+        }
+        let stuck = stuck.expect("it sticks");
+        assert!(stuck >= u64::from(SNOW_PACK_TICKS), "stuck after {stuck} ticks");
     }
     #[test]
     fn lumps_set_on_each_other_make_a_snowman_and_a_lump_taken_off_unmakes_it() {

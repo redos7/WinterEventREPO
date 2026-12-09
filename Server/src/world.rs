@@ -500,6 +500,11 @@ pub(crate) fn player_trace() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("RED_PLAYER_TRACE").is_some())
 }
+/// RED_PHYS_TRACE=1: see Room::phys_trace.
+pub(crate) fn phys_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RED_PHYS_TRACE").is_some())
+}
 pub(crate) fn wall_ms() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1e3)
 }
@@ -1730,6 +1735,37 @@ impl Room {
             }
         }
         self.festive_step(); // Check the final corrected positions, including seated bodies.
+        if phys_trace() {
+            self.phys_trace();
+        }
+    }
+    /// RED_PHYS_TRACE=1: the wall clock of every step whose physical results differ from the step before (a puff of
+    /// snow, a lump's state or snowman, a cup, a festive item or event, a knock-down), for the stand's latency checks.
+    fn phys_trace(&self) {
+        use std::collections::HashMap;
+        use std::sync::Mutex;
+        static LAST: std::sync::OnceLock<Mutex<HashMap<(String, &'static str), String>>> = std::sync::OnceLock::new();
+        let snow = serde_json::to_value(&self.snow).unwrap_or_default();
+        let lumps: Vec<String> = snow["lumps"].as_array().map_or(vec![], |l| l.iter().map(|x| format!("{}/{}", x[1], x[2])).collect());
+        let festive = self.festive_snapshot();
+        let keys: [(&'static str, String); 6] = [
+            ("puff", snow["serial"].to_string()),
+            ("lumps", lumps.join(",")),
+            ("men", snow["men"].to_string()),
+            ("drinks", serde_json::to_string(&self.drinks).unwrap_or_default()),
+            ("festive", format!("{}{}", festive["items"], festive["events"])),
+            ("tumble_hits", serde_json::to_string(&self.tumble_hits).unwrap_or_default()),
+        ];
+        let mut last = LAST.get_or_init(Default::default).lock().unwrap();
+        for (key, value) in keys {
+            let slot = last.entry((self.room.clone(), key)).or_default();
+            if *slot != value {
+                if !slot.is_empty() {
+                    eprintln!("PHYSTRACE {:.1} {} {key}", wall_ms(), self.tick);
+                }
+                *slot = value;
+            }
+        }
     }
     pub fn snapshot(&self) -> Value {
         let props = self.props_snapshot();
