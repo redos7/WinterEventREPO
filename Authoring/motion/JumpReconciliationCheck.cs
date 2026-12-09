@@ -1,0 +1,97 @@
+// Jump reconciliation check (2.24): the client's own prediction (Mod/NativeMotionPrediction.cs, compiled in) against a
+// stand-in for the world that takes input as Server/src/world.rs does (legacy: latest packet, a press latched on its rising
+// edge; ticked: one numbered command a step, the jitter buffer of Server/src/commands.rs), one step every 20 ms of wall time,
+// with frame timing, one-way delay, jitter and loss. The world's body is the same class stepped one whole tick at a time.
+// Measured: how far the picture (VisualPosition) is from the same input run with no network at all, around each jump.
+using System;using System.Collections.Generic;using System.Linq;using System.Reflection;using UnityEngine;using StarlightCabaret;
+namespace StarlightCabaret{static class NativeProps{internal static bool Yields(Collider c,Vector3 n)=>false;}class NativeCabaretClient{internal static float TickHz=50f;}}
+static class JumpReconciliationCheck{
+ // A flat floor at y=0 under a capsule whose feet are `half`+0.2 under its middle (Stock2 capsule radius .19).
+ static bool Floor(Vector3 c,float half,Vector3 d,out RaycastHit hit){hit=default;float bottom=c.y-half-.2f;if(d.y>=0)return false;float len=d.magnitude;if(len<1e-6f)return false;float along=bottom/(-d.y/len);if(along>len+.015f)return false;hit.distance=Mathf.Max(0,along);hit.normal=Vector3.up;hit.point=c+d/len*along;return true;}
+ static readonly BindingFlags All=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+ static T Get<T>(object o,string f)=>(T)o.GetType().GetField(f,All).GetValue(o);
+ static float[] Wire(NativeMotionPrediction p,bool ticked,uint executed,bool real){
+  var walk=Get<NativeStockMotor>(p,"walk");var w=new List<float>(walk.S);
+  w.AddRange(new[]{Get<bool>(p,"grounded")?1f:0f,Get<float>(p,"groundHold"),Get<float>(p,"groundOff"),Get<float>(p,"coyote"),Get<float>(p,"jumpBuffer"),Get<float>(p,"jumpCooldown"),9.81f,Get<float>(p,"crouchHold"),Get<float>(p,"crouchRest"),p.TumbleLock});
+  if(ticked){w.Add(executed&0xFFFFF);w.Add(real?1:0);}return w.ToArray();}
+ struct In{internal Vector2 Keys;internal bool Sprint,Jump;}
+ // The probe's own script (JumpTrace): standing, walking, running, running back, hops (one buffered), a short sprint.
+ static readonly (float a,float b,Vector2 m,bool sprint)[] Moves={(2f,3.8f,new Vector2(0,1),false),(4.6f,5.6f,new Vector2(0,1),true),(7f,7.9f,new Vector2(0,-1),true),(9f,10.9f,new Vector2(0,-1),false),(12.5f,13.2f,new Vector2(0,1),true)};
+ static readonly float[] Presses={1f,2.8f,5.1f,7.5f,9.3f,10.0f,10.55f,12.9f,14.5f};
+ static In Script(float t){var i=new In();foreach(var m in Moves)if(t>=m.a&&t<m.b){i.Keys=m.m;i.Sprint=m.sprint;}return i;}
+ class Packet{internal double At;internal uint Seq;internal In Input;internal bool Jump;internal uint First;internal List<(In i,bool jump,int count)> Runs;}
+ class Answer{internal double At;internal Vector3 P,V;internal bool Crouch;internal ushort Ack;internal ulong Tick;internal float[] Motor;}
+ // commands.rs, as it is.
+ class Queue{internal SortedDictionary<uint,(In i,bool jump)> Pending=new SortedDictionary<uint,(In,bool)>();internal uint? Next;internal (In i,bool jump) Last;internal uint Executed,ExecutedReal;internal bool Real,Carry,Active;internal int Starved,Stalls,Drops,Window,Shallowest;internal uint? NewestLate;internal HashSet<uint> SeenPress=new HashSet<uint>();
+  internal void Insert(uint i,(In,bool) c){if(Next.HasValue&&(int)(i-Next.Value)<0){if(c.Item2&&(int)(ExecutedReal-i)<0&&SeenPress.Add(i))Carry=true;return;}Pending[i]=c;}
+  void DropFront(){var f=Pending.First();Pending.Remove(f.Key);Carry|=f.Value.jump;Next=f.Key+1;Drops++;}
+  internal bool Grow,Shrink;internal int Grown;
+  static bool Idle((In i,bool jump) c)=>c.i.Keys==Vector2.zero&&!c.jump&&!c.i.Sprint;
+  internal (In i,bool jump) Take(bool rest){
+   if(!Next.HasValue&&Pending.Count<2){Real=false;return (Last.i,false);}
+   if(Pending.Count>16){while(Pending.Count>3)DropFront();Window=0;}
+   if(Window==0)Shallowest=int.MaxValue;Shallowest=Math.Min(Shallowest,Pending.Count);Window++;if(Window>=150){Shrink=Shallowest>=3;Window=0;}
+   if(rest&&Shrink&&Pending.Count>0&&Idle(Pending.First().Value)){Shrink=false;DropFront();}
+   if(Pending.Count>0){var f=Pending.First();Pending.Remove(f.Key);Next=f.Key+1;Executed=ExecutedReal=f.Key;NewestLate=null;Real=true;Starved=0;var c=f.Value;c.jump|=Carry;Carry=false;Last=c;return c;}
+   Real=false;Starved++;Stalls++;Grown++;
+   return (Last.i,false);}}
+ static int Main(string[] args){
+  System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+  bool ticked=args.Contains("--ticked");float rtt=Arg(args,"--rtt",0)/1000f;float loss=Arg(args,"--loss",0)/100f;float fps=Arg(args,"--fps",60);int seed=(int)Arg(args,"--seed",1);bool csv=args.Contains("--csv");
+  var rng=new System.Random(seed);float J()=>(float)rng.NextDouble()*.010f;
+  var start=new Vector3(0,.85f,0);
+  NativeMotionPrediction Make(bool t){var p=new NativeMotionPrediction(Floor){Stock2=true,Ticked=t};p.Authoritative(1,start,Vector3.zero,false,0,false,0,null);return p;}
+  var client=Make(ticked);var ideal=Make(ticked);var server=Make(false);
+  // (the server's body steps whole ticks from the tick's start)
+  var q=new Queue();In latest=default;bool held=false,latched=false;uint lastSeq=0,acked=0;ulong tick=0;
+  var toServer=new List<Packet>();var toClient=new List<Answer>();
+  double lastAnswerAt=0;double now=0,serverAt=rng.NextDouble()*.02;float sinceFrame=0;uint seq=0;int jumpPackets=0;double nextInput=0,credit=2,creditAt=0;uint sentCommand=0;
+  var rows=new List<string>();var errs=new List<(float t,Vector3 dev,Vector3 corr)>();
+  int press=0;var runs=new List<float[]>();
+  while(now<16){
+   float dt=fps>=50?1f/fps*(1+(float)(rng.NextDouble()-.5)*.1f):(float)(.03+rng.NextDouble()*.09);
+   // the world's steps up to the end of this frame
+   double frameEnd=now+dt;
+   while(serverAt<=frameEnd){
+    foreach(var p in toServer.Where(p=>p.At<=serverAt).OrderBy(p=>p.At).ToList()){toServer.Remove(p);if((int)(p.Seq-lastSeq)<=0)continue;lastSeq=p.Seq;latest=p.Input;
+     if(p.Runs!=null){q.Active=true;uint i=p.First;foreach(var r in p.Runs)for(int k=0;k<r.count;k++)q.Insert(i++,(r.i,r.jump));}
+     else{if(p.Jump&&!held)latched=true;held=p.Jump;}}
+    tick++;In use=latest;bool jump=false;
+    if(q.Active){bool rest=Get<bool>(server,"grounded")&&Get<NativeStockMotor>(server,"walk").S[8]>0&&server.Velocity.magnitude<.05f;var c=q.Take(rest);use=c.i;jump=c.jump;}else{jump=latched;latched=false;}
+    server.Advance((uint)tick,use.Keys,.02f,jump,false,use.Sprint,false,0,use.Keys,0);
+    acked=lastSeq;
+    // the answer: reliable, a lost one comes a round trip later
+    double back=rtt/2+J()+(rng.NextDouble()<loss?rtt+.02:0);
+    // (reliable and in order: one held back holds back the ones after it)
+    lastAnswerAt=Math.Max(lastAnswerAt,serverAt+back);
+    toClient.Add(new Answer{At=lastAnswerAt,P=server.Position,V=server.Velocity,Crouch=server.Crouched,Ack=(ushort)(acked&0xffff),Tick=tick,Motor=Wire(server,q.Active,q.Executed,q.Real)});
+    serverAt+=.02;}
+   now=frameEnd;
+   // frame start: what has come (185 then 186), then the keys
+   foreach(var a in toClient.Where(a=>a.At<=now).OrderBy(a=>a.Tick).ToList()){toClient.Remove(a);client.Authoritative(1,a.P,a.V,a.Crouch,a.Ack,false,a.Tick,null);client.Authoritative(1,a.P,a.V,a.Crouch,a.Ack,false,a.Tick,a.Motor);}
+   float t=(float)now;var input=Script(t);bool pressed=press<Presses.Length&&t>=Presses[press];if(pressed){press++;jumpPackets=3;nextInput=0;}
+   seq++;var before=client.VisualPosition;
+   client.Advance(seq,input.Keys,dt,pressed,false,input.Sprint,false,0,input.Keys,0);ideal.Advance(seq,input.Keys,dt,pressed,false,input.Sprint,false,0,input.Keys,0);
+   // sent at the end of the frame (NativeCabaretClient.FlushFrame)
+   credit=Math.Min(2,credit+(now-creditAt)*50);creditAt=now;bool due=now>=nextInput;var cmds=client.Commands;bool newTick=ticked&&cmds.Count>0&&cmds[cmds.Count-1].Index!=sentCommand;
+   if((due||newTick)&&credit>=1){credit-=1;nextInput=due?Math.Max(nextInput+.02,now):now+.02;var pk=new Packet{At=now+rtt/2+J(),Seq=seq,Input=input,Jump=jumpPackets>0};if(jumpPackets>0)jumpPackets--;
+    if(ticked&&client.Unacknowledged(out uint first,runs)){pk.First=first;pk.Runs=runs.Select(r=>(new In{Keys=new Vector2(r[0],r[1]),Sprint=((int)r[4]&4)!=0},((int)r[4]&1)!=0,(int)r[5])).ToList();sentCommand=cmds[cmds.Count-1].Index;}
+    if(rng.NextDouble()>=loss)toServer.Add(pk);}
+   var dev=client.VisualPosition-ideal.Position;var corr=client.VisualPosition-client.Position;errs.Add((t,dev,corr));
+   if(csv)rows.Add($"{t:F4},{dt:F4},{client.Position.x:F4},{client.Position.y:F4},{client.Position.z:F4},{client.VisualPosition.y:F4},{client.VisualPosition.z:F4},{ideal.Position.y:F4},{ideal.Position.z:F4},{server.Position.y:F4},{server.Position.z:F4},{dev.y:F4},{dev.z:F4}");
+  }
+  // per jump: worst and mean distance of the picture from the no-network run, vertical and along the run, in cm
+  Console.WriteLine($"mode={(ticked?"ticked":"legacy")} rtt={rtt*1000:F0}ms loss={loss*100:F0}% fps={(fps>=50?fps.ToString():"20-ish")} seed={seed} stalls={q.Stalls} drops={q.Drops} grown={q.Grown}");
+  float worstV=0,worstZ=0,worstC=0;double sumV=0,sumZ=0,sumC=0;int n=0;
+  string[] names={"standing","walking","running","run back","hop 1","hop 2","hop buf","sprint","stand end"};
+  for(int i=0;i<Presses.Length;i++){var w=errs.Where(e=>e.t>=Presses[i]&&e.t<Presses[i]+1f).ToList();if(w.Count==0)continue;float v=w.Max(e=>Mathf.Abs(e.dev.y)),z=w.Max(e=>Mathf.Abs(e.dev.z));worstV=Mathf.Max(worstV,v);worstZ=Mathf.Max(worstZ,z);sumV+=w.Average(e=>Mathf.Abs(e.dev.y));sumZ+=w.Average(e=>Mathf.Abs(e.dev.z));n++;
+   worstC=Mathf.Max(worstC,w.Max(e=>e.corr.magnitude));sumC+=w.Average(e=>e.corr.magnitude);
+   Console.WriteLine($"  {names[i],-9} picture-vs-local max vertical {v*100,5:F1} cm, along {z*100,5:F1} cm; correction max {w.Max(e=>e.corr.magnitude)*100,5:F1} cm");}
+  Console.WriteLine($"RESULT worst_vertical_cm={worstV*100:F1} worst_along_cm={worstZ*100:F1} mean_vertical_cm={sumV/n*100:F2} mean_along_cm={sumZ/n*100:F2} worst_corr_cm={worstC*100:F1} mean_corr_cm={sumC/n*100:F2}");
+  if(csv)System.IO.File.WriteAllText(args[Array.IndexOf(args,"--csv")+1],"t,dt,px,py,pz,visy,visz,idealy,idealz,srvy,srvz,devy,devz\n"+string.Join("\n",rows));
+  // By the tick the answer is the client's own tick: nothing to correct but a stall now and then (the world here is
+  // the client's own body).
+  if(ticked&&sumC/n>.01){Console.WriteLine("FAIL: a mean correction of "+(sumC/n*100).ToString("F2")+" cm around the jumps");return 1;}
+  return 0;}
+ static float Arg(string[] a,string k,float d){int i=Array.IndexOf(a,k);return i>=0&&i+1<a.Length?float.Parse(a[i+1],System.Globalization.CultureInfo.InvariantCulture):d;}
+}
