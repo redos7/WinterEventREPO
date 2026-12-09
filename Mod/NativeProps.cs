@@ -188,6 +188,11 @@ namespace StarlightCabaret
             bool stopped=shown&&asleep&&!item.Asleep&&item.Root&&item.Root.activeSelf;
             if(shown&&!stopped)Remote(item,out wasAt,out wasTurned);
             bool jump=!item.Placed||Vector3.Distance(item.ToPosition,position)>2;
+            // A lump of snow on the move put away in an instant (back in stock, fixed under the ground) has broken: its burst is
+            // shown with it going, not with the room's state a fifth of a second later (Snowmen.EarlyBreak; the server's own puff
+            // for it is then not shown again). (One lain still a minute melts away the same way: that one was not moving.)
+            if(jump&&item.Placed&&asleep&&!item.Asleep&&holders==0&&item.Holders==0&&item.Kind=="snow_lump"&&Snowmen.StateOf(index)==1)
+                Snowmen.EarlyBreak(index,hand.Index==index?item.ToPosition:item.Shown,item.Velocity,LumpRadius(index),0,false);
             // How fast it goes and turns, from this pose and the one before it: what carries the picture forward to now.
             // (Not across a long gap: the 1 s repetition of a prop at rest, or a pose from before a bounce.)
             Vector3 velocity=Vector3.zero,spin=Vector3.zero,raw=Vector3.zero;bool falling=false;float span=(tick-item.Tick)/NativeCabaretClient.TickHz;
@@ -542,7 +547,7 @@ namespace StarlightCabaret
         readonly Hand hand=new Hand();
         sealed class Hand
         {
-            struct Step{internal int K;internal Vector3 P,V,W,F,T,Pull,Kick,Fling,Eye;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings;}
+            struct Step{internal int K;internal Vector3 P,V,W,F,T,Pull,Kick,Fling,Eye,PinAt;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings,Pinned;}
             internal int Index=-1;internal bool Confirmed;
             Item item;Vector3 p,v,w,force,torque,local,inertia,size,pull,kick,flung,before;Quaternion q=Quaternion.identity,turn=Quaternion.identity,beforeTurn=Quaternion.identity;
             bool held,pulling,rolls,contact,throwing;float flungAt,mass,friction,acc,loose;int k,first,mismatch;
@@ -552,6 +557,11 @@ namespace StarlightCabaret
             readonly Motion[] pending=new Motion[16];int pendingCount;
             ulong processed,lastReceived,phaseStart,missingSince;
             int lastHolder,lastHolders;bool lastAsleep;
+            // A lump of snow let go (2.24): the server's own rules for it, so that what it does is drawn when it does it, not a
+            // round trip and a state later. Thrown hard onto something it breaks (snow.rs snow_step); set on a bigger one it
+            // stays there (it sticks); over the snow it drags. `rest` counts the steps it has lain on another, `apartUntil` is
+            // when one just taken off a snowman may stick again, `unstuck` that the server would not have it stick this time.
+            bool snow,broke,grounded,unstuck;float radius,apartUntil;int rest;
             internal void Reset(){Index=-1;item=null;pendingCount=0;sentNext=sentCount=ackNext=ackCount=0;processed=lastReceived=missingSince=0;}
 
             int compared,corrected;float worst,sum;
@@ -581,8 +591,10 @@ namespace StarlightCabaret
                 Index=index;this.item=item;p=before=position;q=beforeTurn=rotation;v=velocity;w=spin;force=torque=kick=flung=Vector3.zero;throwing=false;held=true;pulling=false;Confirmed=false;acc=loose=0;mismatch=0;first=k;processed=lastReceived=phaseStart=item.Tick;missingSince=0;pendingCount=0;sentNext=sentCount=0;
                 lastHolder=item.Holder;lastHolders=item.Holders;lastAsleep=item.Asleep;
                 var scale=item.Collider?item.Collider.transform.lossyScale:item.Size;
-                bool snow=item.Kind=="snow_lump";mass=item.Mass;
-                if(snow){float r=owner.LumpRadius(index);if(r>0)mass=Mathf.Max(.3f,42*r*r*r);}
+                snow=item.Kind=="snow_lump";mass=item.Mass;broke=unstuck=false;grounded=true;rest=0;radius=0;apartUntil=0;
+                if(snow){float r=owner.LumpRadius(index);if(r>0){mass=Mathf.Max(.3f,42*r*r*r);radius=r;}
+                    // (Taken off a snowman, it and all above it do not stick again for three seconds: snow.rs snow_part.)
+                    if(Snowmen.StateOf(index)==2)apartUntil=Time.unscaledTime+3;}
                 rolls=item.Type!="box";friction=snow?(.9f+.7f)/2:(.6f+.7f)/2;inertia=Inertia(item.Type,scale,mass);
                 // (How big the stock grabber takes it to be: what its turn is weakened by.)
                 size=Extent(item.Type,scale)*2;
@@ -637,16 +649,51 @@ namespace StarlightCabaret
                     // (A throw sets it going in the first step after the hand let go, as prop_throw does between two ticks.)
                     bool flings=throwing&&!held;
                     var s=new Step{K=k,Held=held,Pulling=pulling,Pull=pull,Turn=turn,Standing=standing,Eye=held?Eye():default,Kick=kick,Flings=flings,Fling=flung};kick=Vector3.zero;if(flings)throwing=false;
+                    if(snow&&radius>0&&!held&&!flings)Stick(owner,ref s);
+                    var lastV=v;
                     Simulate(owner,ref s,p,q,v,w,force,torque);
                     before=p;beforeTurn=q;p=s.P;q=s.Q;v=s.V;w=s.W;force=s.F;torque=s.T;steps[k%steps.Length]=s;k++;
                     if(!held)loose+=Tick;
+                    if(snow&&radius>0&&!held&&!s.Pinned&&Breaks(owner,lastV,s)){broke=true;break;}
                 }
+                // Broken: what is drawn of it now is its burst (Snowmen); the server's word on it is taken as it comes.
+                if(broke){End(owner,false);return;}
                 // Let go, it is followed until it lies still (as the server says) or for three seconds at most.
                 if(!held&&loose>3)End(owner,true);else TryPending(owner);
+            }
+            /// snow.rs snow_step, the break of a loose lump: a blow that took much of its pace at once (stopped short, or come
+            /// down hard), faster than what breaks one of its size on what it met (snow gives: the ground's snow, another lump).
+            /// Not one rolled along the ground. Shown at once, where it is drawn to meet what it met.
+            bool Breaks(NativeProps owner,Vector3 last,Step s)
+            {
+                float r=radius,before=last.magnitude,speed=s.V.magnitude;bool aloft=!grounded;
+                grounded=owner.Grounded(item,s.P,r,s.V);
+                var blow=s.V-last-Gravity*Tick;
+                bool below=blow.y>.7f*blow.magnitude,soft=below&&(Snowmen.Snowy(s.P+Vector3.down*r)||owner.LumpBelow(item,s.P,r));
+                float needed=(soft?9f:5.5f)*Mathf.Sqrt(.17f/Mathf.Max(r,.17f));
+                bool rolled=!aloft&&before<6,stopped=speed<before*.75f||!soft&&blow.magnitude>before*.45f;
+                // (A little over the server's line: a near thing is left to the server rather than drawn broken and back.)
+                if(rolled||!stopped||before<needed*1.06f||loose<Tick*1.5f)return false;
+                int level=1+(before>needed*4/3f?1:0)+(before>needed*5/3f?1:0);
+                Snowmen.EarlyBreak(item.Index,s.P,s.V,r,level,true);
+                return true;
+            }
+            /// snow.rs snow_step, a lump set on a bigger one: let go there slower than 1.2 m/s, on the upper part of the other
+            /// (a lump lying loose and still, or the top of a snowman under four high), it stays: the server fixes it there after
+            /// a fifth of a second, drawn a little toward the other's middle and pressed in. So it is held where it is from the
+            /// first step until the server's word comes, instead of rolling off here and snapping back.
+            /// (Within the three seconds after it was taken off a snowman only when set down in the first step out of the hand, as snow.rs.)
+            void Stick(NativeProps owner,ref Step s)
+            {
+                if(unstuck||Time.unscaledTime<apartUntil&&rest==0&&loose>0||v.magnitude>=1.2f&&rest==0){rest=0;return;}
+                if(!owner.Under(item,p,radius,out var other,out float reach)){rest=0;return;}
+                // (Held where it was let go; where the server presses it in comes with the server's pose, faded.)
+                rest++;s.Pinned=true;s.PinAt=p;
             }
             /// One server tick of the prop (World.step: props_hold, the physics step, props_settle), from the state given.
             void Simulate(NativeProps owner,ref Step s,Vector3 p,Quaternion q,Vector3 v,Vector3 w,Vector3 force,Vector3 torque)
             {
+                if(s.Pinned){s.P=s.PinAt;s.Q=q;s.V=s.W=s.F=s.T=Vector3.zero;return;}
                 // props.rs prop_throw: what it leaves with replaces what the hold gave it; most of the hold's spin goes with the hand.
                 if(s.Flings){v=s.Fling;w*=.3f;}
                 v+=s.Kick;
@@ -681,6 +728,12 @@ namespace StarlightCabaret
                 var next=p+v*Tick;
                 float turnBy=w.magnitude*Tick*Mathf.Rad2Deg;var nextTurn=turnBy>.0001f?(Quaternion.AngleAxis(turnBy,w.normalized)*q).normalized:q;
                 next=owner.Clear(item,next,nextTurn,ref v,friction,out contact);
+                // snow.rs: let go on the snow a lump does not roll far (a slow one sits in it).
+                if(snow&&radius>0&&!s.Held)
+                {
+                    float flat=new Vector2(v.x,v.z).magnitude;
+                    if(flat>.02f&&Snowmen.Snowy(next+Vector3.down*radius)){float keep=Mathf.Pow(flat<.5f?.5f:.9f,Tick*30);v.x*=keep;v.z*=keep;w*=keep;}
+                }
                 v=Vector3.ClampMagnitude(v,PropMaxSpeed);w=Vector3.ClampMagnitude(w,PropMaxSpin);
                 s.P=next;s.Q=nextTurn;s.V=v;s.W=w;s.F=force;s.T=torque;
             }
@@ -796,6 +849,8 @@ namespace StarlightCabaret
                 bool badVelocity=sample.HasVelocity&&((sample.V-s.V).sqrMagnitude>.5f*.5f||(sample.W-s.W).sqrMagnitude>1);
                 if(off<.04f&&turned<5&&!badVelocity)return;
                 corrected++;
+                // Held on another here and not there: the server did not have it stick; it is drawn as the server has it.
+                if(s.Pinned){unstuck=true;rest=0;}
                 // Back to the server's pose at that tick, and forward again over every step since, with the inputs each had.
                 Pose(out var was,out var wasTurned);
                 s.P=position;s.Q=rotation;
@@ -804,7 +859,7 @@ namespace StarlightCabaret
                 var state=s;
                 for(int n=at+1;n<k;n++)
                 {
-                    var next=steps[n%steps.Length];
+                    var next=steps[n%steps.Length];if(unstuck)next.Pinned=false;
                     Simulate(owner,ref next,state.P,state.Q,state.V,state.W,state.F,state.T);
                     steps[n%steps.Length]=next;state=next;
                 }
@@ -822,6 +877,41 @@ namespace StarlightCabaret
             if(type=="sphere"){float r=scale.x/2;return Vector3.one*(.4f*mass*r*r);}
             if(type=="cylinder"||type=="capsule"){float r=scale.x/2,h=scale.y;float side=mass*(3*r*r+4*h*h)/12;return new Vector3(side,mass*r*r/2,side);}
             return new Vector3(mass*(scale.y*scale.y+scale.z*scale.z)/12,mass*(scale.x*scale.x+scale.z*scale.z)/12,mass*(scale.x*scale.x+scale.y*scale.y)/12);
+        }
+        /// snow.rs: whether a lump lies, rolls or slides on something (what comes at the ground faster than 1 m/s is coming down on it).
+        bool Grounded(Item item,Vector3 p,float r,Vector3 v)
+        {
+            foreach(var hit in Physics.RaycastAll(p,Vector3.down,r*1.25f+.05f,Solids(),QueryTriggerInteraction.Ignore))
+                if(Solid(hit.collider,item)&&Vector3.Dot(v,hit.normal)>-1)return true;
+            return false;
+        }
+        /// snow.rs snow_under: another lump (out of stock) under this one, touching.
+        bool LumpBelow(Item self,Vector3 at,float r)
+        {
+            foreach(var o in items)
+            {
+                if(o==self||o.Kind!="snow_lump"||Snowmen.StateOf(o.Index)<=0)continue;
+                float ro=LumpRadius(o.Index);var q=o.Shown;
+                if(ro>0&&q.y<at.y&&Vector3.Distance(q,at)<(r+ro)*1.15f)return true;
+            }
+            return false;
+        }
+        /// snow.rs snow_step: the lump a lump let go here would stick on (not one held or rolling; the top of a snowman under
+        /// four high), its middle and the two radii together.
+        bool Under(Item self,Vector3 at,float r,out Vector3 other,out float reach)
+        {
+            other=default;reach=0;bool found=false;
+            foreach(var o in items)
+            {
+                if(o==self||o.Kind!="snow_lump"||!o.Placed)continue;
+                int state=Snowmen.StateOf(o.Index);float ro=LumpRadius(o.Index);
+                if(state<=0||ro<r*.95f)continue;
+                if(state==1&&(o.Holders>0||!o.Asleep&&o.Velocity.magnitude>.2f))continue;
+                if(state==2&&!Snowmen.Stackable(o.Index))continue;
+                var q=o.ToPosition;float d=Vector3.Distance(at,q),both=r+ro;
+                if(d>both*.7f&&d<both*1.08f&&at.y-q.y>both*.5f){other=q;reach=both;found=true;}
+            }
+            return found;
         }
         float LumpRadius(int index)
         {

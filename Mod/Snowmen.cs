@@ -62,6 +62,65 @@ namespace StarlightCabaret
         internal static int LastPieces { get; private set; }
 
         internal void Bind(VenueModel venue) { hall = venue; }
+
+        // ---- a break shown when it is seen (2.24)
+        // The server tells of a break with the room's state, which goes out at most five times a second, after the lump's
+        // own pose has stopped (the prop stream, fifty a second): the ball was seen to hit, to lie or slide on, to vanish, and
+        // then to burst. Now the burst comes when the lump is seen to break: for the thrower when its own simulation of the
+        // throw (NativeProps' hand, by the server's rules) has it break; for everybody when the prop stream puts a lump on the
+        // move back in stock. The server's puff for it, when it comes, is not shown again (near the same place, in the same
+        // couple of seconds); whom it caught still gets the snow in the face. A lump predicted broken that the server keeps
+        // whole is drawn again after a moment.
+        readonly List<(Vector3 at, float size, float time, int prop)> early = new List<(Vector3, float, float, int)>();
+        readonly Dictionary<int, float> hidden = new Dictionary<int, float>(); int earlyN;
+        /// For the checks: breaks shown before the server told of them, and server puffs taken for one of those.
+        internal static int Early { get; private set; }
+        internal static int Matched { get; private set; }
+        /// The state the server last gave this prop as a lump: 0 in stock, 1 loose, 2 in a snowman; -1 not a lump (or not yet).
+        internal static int StateOf(int prop)
+        {
+            if (!instance || instance.first < 0) return -1; int i = prop - instance.first;
+            return i >= 0 && i < instance.lumps.Length ? instance.lumps[i].State : -1;
+        }
+        /// Whether another lump may be set on this one in a snowman: it is the top of one under four high.
+        internal static bool Stackable(int prop)
+        {
+            if (!instance || instance.first < 0 || !((NativeCabaretClient.World?["snow"] as JObject)?["men"] is JArray men)) return false;
+            int i = prop - instance.first;
+            foreach (var m in men.OfType<JObject>())
+                if (m["lumps"] is JArray of && of.Count > 0 && of.Any(l => (int)l == i)) return (int)of[of.Count - 1] == i && of.Count < 4;
+            return false;
+        }
+        internal static bool Snowy(Vector3 feet) => instance && instance.hall != null && instance.hall.Snowy(feet);
+        static float Rtt => (NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime ?? 0) / 1000f;
+        /// A lump seen to break here (`predicted`: by the thrower's own simulation, else by the prop stream). `level` 0: from its pace.
+        internal static void EarlyBreak(int prop, Vector3 at, Vector3 velocity, float size, int level, bool predicted)
+        {
+            var self = instance; if (!self || !self.ready || self.burst == null) return;
+            float now = Time.unscaledTime;
+            // (Once for a lump: the thrower's break, then its pose going to stock.)
+            if (self.early.Any(e => e.prop == prop && now - e.time < 1.5f)) return;
+            if (size <= 0) size = .25f; size = Mathf.Clamp(size, .08f, .7f);
+            if (level <= 0)
+            {
+                float needed = 5.5f * Mathf.Sqrt(.17f / Mathf.Max(size, .17f)), pace = velocity.magnitude;
+                level = 1 + (pace > needed * 4 / 3f ? 1 : 0) + (pace > needed * 5 / 3f ? 1 : 0); velocity *= .4f;
+            }
+            // (As many pieces as the server makes of one this size, about: the burst flings crumbs then, not clods.)
+            int pieces = size >= .17f ? Mathf.Clamp(Mathf.FloorToInt(2.5f + 10 * (size - .2f)), 2, 5) : 0;
+            self.early.Add((at, size, now, prop)); Early++;
+            if (predicted) self.hidden[prop] = now + .45f + Rtt * 1.5f;
+            self.BreakInto(1 << 30 | ++self.earlyN, at, size, Mathf.Clamp(level, 1, 3), velocity, false, pieces);
+        }
+        // A puff the server told of: whether it is one already shown (and no longer to be matched).
+        bool Shown_(Vector3 at, float size)
+        {
+            float now = Time.unscaledTime; early.RemoveAll(e => now - e.time > 2.5f);
+            int best = -1; float near = .9f + size;
+            for (int i = 0; i < early.Count; i++) { float d = Vector3.Distance(early[i].at, at); if (d < near) { near = d; best = i; } }
+            if (best < 0) return false;
+            early.RemoveAt(best); Matched++; return true;
+        }
         void Awake() { instance = this; Shown = Puffs = Faces = Breaks = Bursts = Sounded = 0; }
         void OnDestroy()
         {
@@ -223,7 +282,10 @@ namespace StarlightCabaret
                 // (The plain shape is the collider the grabber aims at: it is as big as the lump too.)
                 if (lump.Body) lump.Body.localScale = Vector3.one * (lump.Shown * 2);
                 lump.Model.localScale = Vector3.one * lump.Shown;
-                bool out_ = now > 0 && lump.Root.gameObject.activeSelf; if (lump.Model.gameObject.activeSelf != (now > 0)) lump.Model.gameObject.SetActive(now > 0);
+                // (Shown broken a moment ago, it is not drawn whole meanwhile.)
+                bool gone = hidden.TryGetValue(first + i, out float until) && Time.unscaledTime < until;
+                if (!gone && hidden.Count > 0) hidden.Remove(first + i);
+                bool out_ = now > 0 && lump.Root.gameObject.activeSelf; if (lump.Model.gameObject.activeSelf != (now > 0 && !gone)) lump.Model.gameObject.SetActive(now > 0 && !gone);
                 // What stands in a snowman stands fast: one does not walk through it as through a thing one could shove.
                 NativeProps.Firm(first + i, now == 2);
                 if (!out_) { lump.Seen = false; continue; }
@@ -258,6 +320,8 @@ namespace StarlightCabaret
                     var at = new Vector3((float)w[0], (float)w[1], (float)w[2]); float size = Mathf.Clamp((float?)p["size"] ?? .2f, .08f, .7f); int kind = (int?)p["kind"] ?? 0;
                     var v = p["v"] is JArray u && u.Count >= 3 ? new Vector3((float)u[0], (float)u[1], (float)u[2]) : Vector3.zero;
                     bool me = Caught(p["hit"] as JArray, n);
+                    // Already shown when it was seen to break: only the snow in one's face, if it caught this player.
+                    if (kind > 0 && Shown_(at, size)) { if (me) Puff(at, size, true, 0, 0); continue; }
                     if (kind > 0) BreakInto(n, at, size, Mathf.Clamp(kind, 1, 3), v, me, (int?)p["pieces"] ?? 0);
                     else { bool puffed = burst != null && burst.Burst(n, at, size, 0, v); Puff(at, size, me, puffed ? 0 : 1); }
                 }
