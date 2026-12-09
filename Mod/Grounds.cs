@@ -367,6 +367,8 @@ namespace StarlightCabaret
             if (file == "MarketStall")
             {
                 StallFinishes.Apply(source, primitive, paint, owned);
+                // 2.25: the stall takes the same faint night fill as the other grounds props, so its walls read in the dark.
+                if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", new Color(.05f, .055f, .07f) * NightLevels.Glow); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
                 return models[file] = (mesh, paint);
             }
             if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", .12f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", .12f); if (paint.HasProperty("_Metallic")) paint.SetFloat("_Metallic", 0);
