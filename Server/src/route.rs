@@ -39,6 +39,8 @@ pub struct Route {
     pub mails: i32,
     pub rings: [i32; TARGETS.len()],
     pub hits: i32,
+    /// Snowballs thrown from the train (route_world.rs).
+    pub balls: i32,
 }
 
 /// A point beside the line, in the map's own measure: `s` along it, `side` metres to the right of travel, `up` over it.
@@ -86,6 +88,7 @@ impl Route {
             put(&format!("route.ring{i}"), json!(r));
         }
         put("route.hits", json!(self.hits));
+        put("route.balls", json!(self.balls));
     }
     /// The bag goes back on its crane a while after it was caught (whether the state changed).
     pub fn step(&mut self, now: i32) -> bool {
