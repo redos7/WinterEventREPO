@@ -314,6 +314,38 @@ mod motion_regression {
         assert!(r.players[&1].deck.is_some() && r.envelope_trips == [0; 2]);
     }
     #[test]
+    fn measure_a_prop_on_the_moving_carriage_floor() {
+        // (2.25 b) A thing set down on the carriage's floor: where it is in the carriage as the express gets going,
+        // goes round the curves and runs on (PhysX friction on the kinematic floor; nothing of ours carries it).
+        let (mut r, mut seq) = in_carriage(-1.2);
+        let prop = (0..r.props.len()).find(|i| r.physics.bodies[r.props[*i].body].is_dynamic()).expect("a dynamic prop");
+        let rb = &r.physics.bodies[r.coach_body];
+        let spot = rb.translation() + *rb.rotation() * Vector::new(0.2, 1.09 + 0.35, 0.9);
+        let (b, turn) = (r.props[prop].body, *rb.rotation());
+        r.physics.bodies[b].set_translation(spot, true);
+        r.physics.bodies[b].set_rotation(turn, true);
+        r.physics.bodies[b].set_linvel(Vector::ZERO, true);
+        for _ in 0..crate::ticks(1.) {
+            go(&mut r, &mut seq, &still(1));
+        }
+        let local = |r: &Room| {
+            let rb = &r.physics.bodies[r.coach_body];
+            rb.rotation().inverse() * (r.physics.bodies[r.props[prop].body].translation() - rb.translation())
+        };
+        let start = local(&r);
+        to_cruise(&mut r, &mut seq);
+        let mut worst = 0f32;
+        let mut lowest = start.y;
+        for _ in 0..crate::ticks(20.) {
+            go(&mut r, &mut seq, &still(1));
+            let l = local(&r);
+            worst = worst.max(flat(l - start).length());
+            lowest = lowest.min(l.y);
+        }
+        println!("MEASURE prop on the carriage floor: start {:.3} {:.3} {:.3}, moved at most {worst:.3} m over the floor in 20 s at speed, lowest {lowest:.3}", start.x, start.y, start.z);
+        assert!(lowest > start.y - 0.3, "it stays on the floor");
+    }
+    #[test]
     fn a_jump_in_the_moving_carriage_lands_on_the_spot_it_left() {
         let (mut r, mut seq) = in_carriage(0.);
         to_cruise(&mut r, &mut seq);
