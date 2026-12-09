@@ -95,6 +95,13 @@ impl Zone {
         (0..3).all(|k| p[k] >= self.min[k] && p[k] <= self.max[k])
     }
 }
+// THE ROOM REGISTRY is this enum: a room in cabaret.json names its puzzle `type`, and a new type adds
+//   1. a variant here and its arm in `QuestDef::valid`;  2. a `PuzzleState` variant;
+//   3. arms in `quest_start` (draw), `quest_press` (buttons, if any), `quest_step` (judge: set `solved`,
+//      `over` or `stranded`, never end the run, warp or score yourself), `quest_defs` and `quest_snapshot`.
+// Each match has a `// ROOMS:` marker where the arm goes; keep the arm one call into the room's own file,
+// `include!`d like quest_photo.rs. Ending, points, records, the payoff beat and midnight all follow from
+// `quest_finish` for every type alike.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PuzzleDef {
@@ -169,6 +176,7 @@ pub enum PuzzleDef {
     /// each sign along the line (fractions of the lap) carries a symbol, and
     /// the symbols in the order they pass open the lock before the train is back.
     Voyage { signs: Vec<f32>, symbols: usize },
+    // ROOMS: new puzzle types add their variant above this line (the registry, above the enum).
 }
 /// A bell of the tune every nine tenths of a second.
 const SIMON_NOTE: u64 = crate::ticks(0.9);
@@ -331,6 +339,7 @@ impl QuestDef {
                         PuzzleDef::Cellar { buttons, length } => (3..=12).contains(&buttons.len()) && (2..=buttons.len()).contains(length) && buttons.iter().all(inside) && kind(&"lantern".to_string(), r),
                         PuzzleDef::Simon { bells, rounds, first } => (3..=8).contains(&bells.len()) && (1..=8).contains(rounds) && (2..=6).contains(first) && bells.iter().all(inside),
                         PuzzleDef::Voyage { signs, symbols } => (2..=8).contains(&signs.len()) && (3..=8).contains(symbols) && signs.iter().all(|f| *f > 0.02 && *f < 0.98) && signs.windows(2).all(|w| w[0] < w[1]),
+                        // ROOMS: new puzzle types add their arm above this line.
                     }
             })
             && {
@@ -527,6 +536,7 @@ enum PuzzleState {
     Simon { tune: Vec<usize>, round: usize, entered: usize, play_from: u64, cue: i32, beat: u32, rung: u32, last: usize, rounds: usize, first: usize },
     // `passed`: signs the train has gone by. `in_time`: each sign has to be in the lock before the train passes the next.
     Voyage { code: Vec<u8>, entered: usize, departed: bool, passed: usize, in_time: bool },
+    // ROOMS: new puzzle types add their state above this line.
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
 const BOILER_HOLD: u32 = 15;
@@ -1292,6 +1302,7 @@ impl Room {
                 passed: 0,
                 in_time: level == Difficulty::Hard,
             },
+            // ROOMS: new puzzle types add their arm above this line.
         };
         if matches!(def.puzzle, PuzzleDef::Voyage { .. }) {
             // Seats instead of a room, and the round trip begins.
@@ -1766,6 +1777,7 @@ impl Room {
                     missed += 1;
                 }
             }
+            // ROOMS: new puzzle types add their arm above this line.
             _ => return Err("no_buttons_here".into()),
         }
         for _ in 0..missed {
@@ -2153,6 +2165,7 @@ impl Room {
                         next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: *departed, passed: gone, in_time: *in_time });
                     }
                 }
+                // ROOMS: new puzzle types add their arm above this line.
                 _ => {}
             }
             for (i, mass) in reweigh {
@@ -2283,6 +2296,7 @@ impl Room {
                         let hung: Vec<_> = signs.iter().map(|f| (track.at(f * track.length) + origin + Vector::Y * 4.4).to_array().map(|x| round(x, 1e3))).collect();
                         json!({"type":"voyage","signs":hung,"symbols":symbols})
                     }
+                    // ROOMS: new puzzle types add their arm above this line.
                 },
             })).collect::<Vec<_>>(),
         })
@@ -2338,6 +2352,7 @@ impl Room {
                         // The tune itself is not told: only the bell that sounds now.
                         PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, rounds, first, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last,"rounds":rounds,"first":first}),
                         PuzzleState::Voyage { code, entered, departed, passed, in_time } => json!({"code":code,"entered":entered,"departed":departed,"passed":passed,"in_time":in_time}),
+                        // ROOMS: new puzzle types add their arm above this line.
                     };
                     // `started` lets clients count down between snapshots: `limit - (tick - started) / TICK_HZ` with the
                     // room's authored limit is what is left. A level's other limit and the time mistakes cost (hard)
