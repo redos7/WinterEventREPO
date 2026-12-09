@@ -298,7 +298,9 @@ namespace StarlightCabaret
         {
             if(!(run["state"] is JObject state))return;
             string id=view.Id+"@"+((ulong?)run["begun"]??(ulong?)run["started"]??0);int step=Steps(view,state),slips=(int?)run["mistakes"]??0;
-            if(cueRun==id)
+            // What the server settles on its first ticks (the beam already at the first mirror) is how the room begins, not a step.
+            ulong tick=(ulong?)NativeCabaretClient.World?["tick"]??0,begun=(ulong?)run["begun"]??0;bool settling=begun>0&&tick<begun+2UL*(ulong)NativeCabaretClient.TickHz;
+            if(cueRun==id&&!settling)
             {
                 // The creaking floor cracks under a wrong step and the drawers of memory are learnt by mismatching: no buzzer there.
                 bool slipped=slips>cueSlips&&view.Type!="floor"&&view.Type!="memory";
