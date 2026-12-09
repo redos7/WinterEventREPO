@@ -7,9 +7,9 @@
 //! that much: up to 60 cm at 20 frames a second.)
 //!
 //! The commands wait in a short queue (a jitter buffer): when the next one is late the step runs once more with
-//! what was asked last (a stall: the queue grows by a tick), and when for two whole seconds there has never been
-//! less than two waiting, one is dropped (the queue shrinks by a tick). A press in a dropped command is kept for
-//! the next one.
+//! what was asked last and no tick (a stall: the queue grows by a tick); when for three seconds there have always
+//! been three waiting, one is dropped at the next standstill (the queue shrinks by a tick). A press in a dropped
+//! command is kept for the next one.
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -46,7 +46,6 @@ const KEEP: usize = 3;
 /// late one is then still in time).
 const WINDOW: u32 = 150;
 const SPARE: usize = 3;
-const RESYNC: u32 = 50;
 
 #[derive(Debug, Default)]
 pub struct Queue {
@@ -65,16 +64,12 @@ pub struct Queue {
     // sent again until acknowledged).
     executed_real: u32,
     seen_press: Vec<u32>,
-    newest_late: Option<u32>,
-    // A tick owed to the queue (it ran short while the body moved) and one it may give back.
-    grow: bool,
+    // One tick the queue may give back at the next standstill.
     shrink: bool,
-    pub grown: u32,
     pub active: bool,
     /// Stalls and drops so far (for the trace and the tests).
     pub stalls: u32,
     pub drops: u32,
-    pub resyncs: u32,
 }
 
 fn before(a: u32, b: u32) -> bool {
@@ -111,8 +106,7 @@ impl Queue {
     }
     fn insert(&mut self, index: u32, command: Command) {
         if self.next.is_some_and(|next| before(index, next)) {
-            // Stood in for already (or run): only a press in it is still news.
-            self.newest_late = Some(self.newest_late.map_or(index, |n| if before(n, index) { index } else { n }));
+            // Run already (or dropped from a flood): only a press in it is still news.
             if command.jump && before(self.executed_real, index) && !self.seen_press.contains(&index) {
                 self.carry_jump = true;
                 self.seen_press.push(index);
@@ -145,8 +139,7 @@ impl Queue {
         }
     }
     /// What this step is to do (None: the client sends no commands). `at_rest`: the body stands still on its
-    /// feet with nothing asked of it, so a step more or less of standing changes nothing: only then does the
-    /// queue grow or shrink (moving, a step more would put the body a step further than the client has it).
+    /// feet with nothing asked of it, so a tick less of standing changes nothing: only then does the queue shrink.
     pub fn take(&mut self, at_rest: bool) -> Option<Command> {
         if !self.active {
             return None;
@@ -176,12 +169,6 @@ impl Queue {
             self.shrink = false;
             self.drop_front();
         }
-        if at_rest && self.grow {
-            self.grow = false;
-            self.real = false;
-            self.grown += 1;
-            return Some(Command { jump: false, ..self.last });
-        }
         match self.pending.front().copied() {
             Some((index, command)) => {
                 // (A gap means every packet that had the missing ones was lost: on from the next there is.)
@@ -189,7 +176,6 @@ impl Queue {
                 self.next = Some(index.wrapping_add(1));
                 self.executed = index;
                 self.executed_real = index;
-                self.newest_late = None;
                 self.real = true;
                 self.starved = 0;
                 let mut command = command;
@@ -198,29 +184,13 @@ impl Queue {
                 Some(command)
             }
             None => {
-                // Late. Standing, the step simply waits for it (the queue is a tick longer from now on). Moving, or a
-                // second step and more in a row (a hitch, packets lost), it stands in for the late one with what was
-                // asked last, so the world stays tick for tick with the client (the late one is let go when it comes,
-                // all but a press); the tick the queue wanted is added at the next standstill.
+                // Late (or every packet with it lost so far): the step goes on with what was asked last and runs no
+                // tick, so the world never counts a tick the client has not sent (counted ahead, it would take every
+                // later one for one already run). The queue is a tick longer from now on; the client's answer says
+                // no tick was run, and it is given back at the next standstill.
                 self.real = false;
                 self.starved += 1;
                 self.stalls += 1;
-                if self.starved == 1 && at_rest {
-                    self.grown += 1;
-                } else if let Some(next) = self.next {
-                    self.executed = next;
-                    self.next = Some(next.wrapping_add(1));
-                    self.grow |= self.starved == 1;
-                }
-                // A whole second of nothing but late ones: the client's count has fallen behind the world's (a game
-                // that stood still longer than it counts). The world goes back to the client's count.
-                if self.starved >= RESYNC {
-                    if let Some(late) = self.newest_late.take() {
-                        self.next = Some(late.wrapping_add(1));
-                        self.starved = 1;
-                        self.resyncs += 1;
-                    }
-                }
                 Some(Command { jump: false, ..self.last })
             }
         }
@@ -258,44 +228,23 @@ mod tests {
         assert_eq!(q.stalls, 1);
     }
     #[test]
-    fn a_hitch_keeps_tick_for_tick_and_the_press() {
+    fn a_hitch_waits_and_never_counts_ahead_of_the_client() {
         let mut q = Queue::default();
         q.receive(&run(0, 3, 0)).unwrap();
         for _ in 0..3 {
             q.take(false);
         }
-        // Nothing for four steps while moving: all four stand in for 3, 4, 5 and 6 (and a tick is owed to the queue).
-        for _ in 0..4 {
+        // Nothing for forty steps (the client's game stood still): the world counts nothing it was not sent.
+        for _ in 0..40 {
             q.take(false);
         }
-        assert!(!q.real && q.executed == 6 && q.grow, "executed {}", q.executed);
-        // They come at last, the press in one of those stood in for.
+        assert!(!q.real && q.executed == 2 && q.stalls == 40);
+        // They come at last, a press among them: run in order from the next one, the press once.
         q.receive(&Commands { first: 3, runs: vec![[0., 1., 0., 0., 0., 1.], [0., 1., 0., 0., 1., 1.], [0., 1., 0., 0., 0., 3.]] }).unwrap();
         q.receive(&Commands { first: 3, runs: vec![[0., 1., 0., 0., 0., 1.], [0., 1., 0., 0., 1., 1.], [0., 1., 0., 0., 0., 3.]] }).unwrap();
-        let c = q.take(false).unwrap();
-        assert!(q.real && q.executed == 7 && c.jump, "the late press is taken at once, once");
-        assert!(!q.take(false).unwrap().jump && q.executed == 8, "(and stands in for 8)");
-        // Standing still at last, the owed tick is added: a step that runs no command.
-        q.receive(&run(9, 2, 0)).unwrap();
-        q.take(true);
-        assert!(!q.real && q.executed == 8 && q.grown == 1);
-        q.take(true);
-        assert!(q.real && q.executed == 9);
-    }
-    #[test]
-    fn a_client_whose_count_fell_behind_is_taken_back() {
-        let mut q = Queue::default();
-        q.receive(&run(1000, 2, 0)).unwrap();
-        q.take(false);
-        q.take(false);
-        // The client's count is now 200 behind the world's: everything it sends is late, for a whole second.
-        for step in 0..60u32 {
-            q.receive(&run(800 + step, 1, 0)).unwrap();
-            q.take(false);
-        }
-        q.receive(&run(860, 1, 0)).unwrap();
-        q.take(false);
-        assert!(q.real && q.executed == 860 && q.resyncs == 1, "executed {} resyncs {}", q.executed, q.resyncs);
+        assert!(q.take(false).is_some_and(|c| !c.jump) && q.real && q.executed == 3);
+        assert!(q.take(false).is_some_and(|c| c.jump) && q.executed == 4);
+        assert!(!q.take(false).unwrap().jump && q.executed == 5);
     }
     #[test]
     fn deep_queue_shrinks_and_keeps_presses() {
