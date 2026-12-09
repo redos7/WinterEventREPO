@@ -6,6 +6,27 @@ inputs, manages rooms/admissions and transports server snapshots. No Unity,
 Mono, Wine or game DLLs run in the backend. The server is not a Photon actor.
 There are 60 human slots; MasterClientId=-1 is an authority marker, not a player.
 
+## Movement by the tick in 2.24.0
+
+Update the world, the transport and the clients together; older clients keep the latest-sample input and work as
+before. The world advertises `tick_input`. A client that sees it sends, with every input, its own numbered 20 ms ticks
+not yet acknowledged (`input.cmds`: `first` and runs of `[x, z, yaw, vertical, flags, count]`, flags 1 jump, 2 crouch,
+4 sprint; at most 64 per packet, the 2.24 client sends the newest 10). The world runs exactly one tick per step through
+a short queue (`src/commands.rs`) and appends to that player's own motor row (owner event 186) two values: the number
+of the newest tick it ran with none unconfirmed before it, and 1 when the step ran that very tick. The transport relays
+the row unchanged.
+
+The queue is kept as short as the arrival jitter allows: when for a second it never ran low, it gives a tick back, at
+a standstill by dropping an idle tick, and while walking on open level ground by running two equal ticks in one step
+(the world carries the body one tick on, as the client did). A tick that is late is run on a guess (the last one, no
+press); if it comes as guessed it counts as run there, otherwise the player is put back as it was before the guessed
+step and the ticks run again as asked. Others then see that player step back by those steps. `RED_PLAYER_TRACE=1`
+logs every step (`PLAYERTRACE C`: wall, tick, tick run, own, at rest, waiting, merged, guesses, undone) and each undo.
+
+Lumps of snow let go out of a hand at rest on another stick in the first step, also a head set straight back on a
+snowman (2.24 snow). The 2.24 transport sends physical results (snow, snowmen, drinks, festive, knock-downs) on the
+next poll instead of the 200 ms state cadence, within a per-receiver byte budget.
+
 ## Physical festive items in 2.23.0
 
 Update the world and its clients together. The world advertises `festive_props` and appends reserved prop IDs after the existing drinks and snow. It uses the current transport's `festive_buy` and `festive_use` actions. Keep the existing production transport, map and save directory.
