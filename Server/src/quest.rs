@@ -485,6 +485,11 @@ fn coin_test() -> Option<(u64, [f32; 2])> {
         (v.len() == 3 && v[0] > 0.).then(|| ((v[0] * TICK_HZ as f32) as u64, [v[1], v[2]]))
     })
 }
+/// For the in-game check only: RED_QUEST_SKIP_SOLVES=team makes the host's skip of that team's room a solve.
+fn skip_solves() -> Option<u8> {
+    static TEAM: std::sync::OnceLock<Option<u8>> = std::sync::OnceLock::new();
+    *TEAM.get_or_init(|| std::env::var("RED_QUEST_SKIP_SOLVES").ok()?.trim().parse().ok())
+}
 /// The grid the coins' ground is surveyed on, and the most one steps up or down between two cells of it.
 const COIN_CELL: f32 = 0.5;
 const COIN_STEP: f32 = 0.3;
@@ -1018,10 +1023,11 @@ impl Room {
             }
             QuestCommand::Skip { room } => {
                 let index = self.quest_room(&room)?;
-                if self.quest.runs[index].is_none() {
-                    return Err("room_idle".into());
-                }
-                self.quest_finish(index, Outcome::Skipped);
+                let Some(run) = self.quest.runs[index].as_ref() else { return Err("room_idle".into()) };
+                // (In-game check only: the team named by RED_QUEST_SKIP_SOLVES has its skip count as a solve, so every
+                // room's payoff can be filmed. Unset on the real server.)
+                let solve = run.ended.is_none() && skip_solves() == Some(run.team);
+                self.quest_finish(index, if solve { Outcome::Solved } else { Outcome::Skipped });
             }
             QuestCommand::Reset => {
                 self.quest_def()?;
