@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a25d0b-b74a-7ced-96ed-fa553b88d5fd",
+  "assetId": "01a25d0b-d4f0-7f27-ab44-8536d15813ee",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "A candle wick catching fire from a sparkler: a tiny bright fsst ignition with two faint sparkle crackles, settling into a small steady flame. Very close and dry, a single short event, no music, no voices.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A candle wick catching fire from a sparkler: a tiny bright fsst ignition with two faint sparkle crackles, settling into a small steady flame. Very close and dry, a single short event, no music, no voices.",
+    "duration": 0.8,
+    "prompt_influence": 0.55,
+    "output_format": "wav_mono"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a25d0b-b74a-7ced-96ed-fa553b88d5fd",
+    "format": "wav",
+    "sha256": "ae4eea7da3f9f2eaee76c4485bed11026ff7f01012d7843407dd52e3dd009f91"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-09T23:03:08.7217350+00:00"
+}
