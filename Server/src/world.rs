@@ -300,6 +300,11 @@ pub struct Input {
     /// What each of the client's own ticks asked for (crate::commands), from a client the world told it takes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cmds: Option<crate::commands::Commands>,
+    /// (2.25) A client that foresees itself in the express's frame (motion.rs `deck_row`): its own row's motor carries
+    /// the eight numbers of the deck after the tick's two (the transport hands compact clients a set list of fields, and
+    /// the motor whole).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deck: bool,
 }
 /// The look and the item observed when the use key was released. The server still computes
 /// speed, checks the current hold, and rejects a stale or future observation.
@@ -1869,7 +1874,14 @@ impl Room {
                 row["hand_prop"] = hand;
             }
             // On the express: where in it (motion.rs). Absent elsewhere and on older worlds.
-            if let Some(deck) = self.deck_row(p) {
+            let deck = self.deck_row(p);
+            if p.commands.active && p.input.as_ref().is_some_and(|i| i.deck) {
+                let tail = deck.clone().unwrap_or(json!([-1, 0, 0, 0, 0, 0, 0, 0]));
+                if let (Some(motor), Some(tail)) = (row["motor"].as_array_mut(), tail.as_array()) {
+                    motor.extend(tail.iter().cloned());
+                }
+            }
+            if let Some(deck) = deck {
                 row["deck"] = deck;
             }
             row

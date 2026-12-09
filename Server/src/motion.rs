@@ -309,6 +309,13 @@ mod motion_regression {
         assert!(row[0] == json!(1) && (row[3].as_f64().unwrap() as f32 - local.z).abs() < 1e-3, "{row}");
         let over = Vector::new(row[4].as_f64().unwrap() as f32, 0., row[6].as_f64().unwrap() as f32).length();
         assert!(over < 0.05, "standing: {over:.3} m/s over the floor at {:.2} m/s", r.activities.speed);
+        // A client that asks for it (the transport hands compact clients the motor whole, not the field) has it after the
+        // motor's tick: eight more numbers, the same ones.
+        r.players.get_mut(&1).unwrap().commands.active = true;
+        go(&mut r, &mut seq, &[(1, Input { deck: true, ..Default::default() })]);
+        let row = r.snapshot()["players"][0].clone();
+        let motor = row["motor"].as_array().unwrap();
+        assert!(motor.len() >= 8 && motor[motor.len() - 8..] == row["deck"].as_array().unwrap()[..], "{}", row["motor"]);
         // On the ground: no such field.
         let ground = room_at(&[[-40.0, 0.24, -48.0]]);
         assert!(ground.snapshot()["players"][0].get("deck").is_none());
