@@ -14,7 +14,7 @@ namespace StarlightCabaret
     // role; the server checks the role again on every command.
     internal sealed class QuestConsole : MonoBehaviour
     {
-        enum View{Rooms,Teams,Players,Scores,Camera,Lights,Screen,Films}
+        enum View{Rooms,Teams,Players,Scores,Camera,Lights,Screen,Films,Gifts}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         MenuPagePopUp popup;MenuButton template,more,second,third;RectTransform list,chrome;TextMeshProUGUI notice;float opened,type;CanvasGroup beneath;float beneathAlpha;Vector3 buttonsHome;
@@ -72,7 +72,7 @@ namespace StarlightCabaret
         }
         void BuildTabs()
         {
-            var choices=host?new[]{(View.Rooms,"Комнаты"),(View.Teams,"Команды"),(View.Players,"Игроки"),(View.Scores,"Очки"),(View.Lights,"Свет"),(View.Screen,"Экран"),(View.Films,"Фильмы")}:new[]{(View.Camera,"Камеры")};
+            var choices=host?new[]{(View.Rooms,"Комнаты"),(View.Teams,"Команды"),(View.Players,"Игроки"),(View.Scores,"Очки"),(View.Lights,"Свет"),(View.Screen,"Экран"),(View.Films,"Фильмы"),(View.Gifts,"Лавка")}:new[]{(View.Camera,"Камеры")};
             float width=ListWidth/choices.Length;
             for(int i=0;i<choices.Length;i++)
             {
@@ -109,7 +109,7 @@ namespace StarlightCabaret
                 case "host_required":return "Нужна роль ведущего";
                 case "operator_required":return "Нужна роль оператора";
                 case "target_not_joined":case "not_joined":return "Игрок уже вышел";
-                default:return HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??"Сервер отказал: "+code;
+                default:return HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??StallGifts.Refusal(code)??"Сервер отказал: "+code;
             }
         }
         static string Clock(int seconds)=>(seconds/60)+":"+(seconds%60).ToString("00");
@@ -147,7 +147,7 @@ namespace StarlightCabaret
             // Nothing went wrong: a pending confirmation says what it will do, otherwise the line says how to get about.
             Color tone=new Color(1f,.55f,.4f,1);
             if(say.Length==0&&confirming!=null&&Time.unscaledTime<confirmUntil){say="Ещё раз «Точно?» — "+confirmWhat+" ("+Mathf.CeilToInt(confirmUntil-Time.unscaledTime)+" с)";tone=new Color(1f,.84f,.42f,1);}
-            else if(say.Length==0){say=Idle();tone=new Color(.6f,.66f,.74f,1);}
+            else if(say.Length==0){say=Idle();tone=view==View.Gifts&&StallGifts.Summary()!=null?new Color(1f,.84f,.42f,1):new Color(.6f,.66f,.74f,1);}
             if(notice&&notice.text!=say)notice.text=say;if(notice&&notice.color!=tone)notice.color=tone;
             if(status&&Time.unscaledTime>=nextStatus){nextStatus=Time.unscaledTime+.35f;string line=Status();if(status.text!=line)status.text=line;}
             if(live&&liveText!=null){string now=liveText();if(live.text!=now)live.text=now;}
@@ -165,6 +165,7 @@ namespace StarlightCabaret
                 var t=teams.FirstOrDefault(x=>(int)x["id"]==team);
                 return "«Старт» отправит: "+TeamLabel(teams,team)+(t==null?"":" ("+((JArray)t["members"]).Count+")")+" · сменить — кнопкой «Старт: …» внизу";
             }
+            if(view==View.Gifts)return StallGifts.Summary()??"Подарок кладётся в сумку (клавиши 6–9), монеты не тратятся; пришедшим позже не достаётся · "+keys;
             return keys;
         }
         static string Short(string text,int most)=>text==null?"":text.Length<=most?text:text.Substring(0,most-1)+"…";
@@ -225,7 +226,7 @@ namespace StarlightCabaret
             var players=((JArray)world["players"]).Cast<JObject>().ToArray();var teams=((JArray)quest["teams"]).Cast<JObject>().ToArray();
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];
             string now=view+"|"+page+"|"+team+"|"+size+"|"+hide+"|"+confirming+"|"+quest.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()+"|"+string.Join(",",players.Select(p=>(int)p["actor"]+":"+(string)p["role"]?["kind"]+":"+p["role"]?["follow"]+":"+p["wing"]))
-                +"|"+world["stage_roles"]?["broadcast"]+"|"+playerFilter+"|"+cameraFilter+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Lights?"|"+HallLightScenes.Signature:"")+((view==View.Screen||view==View.Films)?"|"+ScreenConsole.Signature(world):"");
+                +"|"+world["stage_roles"]?["broadcast"]+"|"+playerFilter+"|"+cameraFilter+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Lights?"|"+HallLightScenes.Signature:"")+((view==View.Screen||view==View.Films)?"|"+ScreenConsole.Signature(world):"")+(view==View.Gifts?"|"+StallGifts.Signature:"");
             if(!force&&now==signature)return;signature=now;
             popup.bodyTextMesh.text="";int liveRow=-1;Func<string> freshLive=null;
             var area=list;int capacity=Capacity;
@@ -307,6 +308,9 @@ namespace StarlightCabaret
                 case View.Lights:
                     // The hall's lighting scenes (HallLightScenes).
                     header=HallLightScenes.Page(lines,()=>Refresh(true));
+                    break;
+                case View.Gifts:
+                    header=StallGifts.Page(lines,teams,id=>TeamLabel(teams,id),confirming,Confirmed,()=>Refresh(true),Ask,ref pinned);
                     break;
                 case View.Screen:
                 case View.Films:
