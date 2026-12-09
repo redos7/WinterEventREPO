@@ -76,12 +76,12 @@ namespace StarlightCabaret {
    if(!own){for(int j=0;j<Math.Min(4,lines.Count);j++)lines[j]=(lines[j].text,Array.Empty<(string,UnityAction)>());}
    if(film){
     var films=screen["films"] as JObject;
-    lines.Add(("Plex · медиатека"+(filmFilter.Length>0?" · «"+filmFilter+"»":""),new (string,UnityAction)[]{("Поиск: вставить",()=>{filmFilter=(GUIUtility.systemCopyBuffer??"").Trim();if(filmFilter.Length>100)filmFilter=filmFilter.Substring(0,100);filmPage=0;}),("Сбросить",()=>{filmFilter="";filmPage=0;})}));
+    lines.Add(("Plex · медиатека"+(filmFilter.Length>0?" · «"+filmFilter+"»":""),new (string,UnityAction)[]{("Найти…",()=>QuestConsole.Ask("Найти фильм",filmFilter,text=>{filmFilter=text.Length>100?text.Substring(0,100):text;filmPage=0;})),("Из буфера",()=>{filmFilter=(GUIUtility.systemCopyBuffer??"").Trim();if(filmFilter.Length>100)filmFilter=filmFilter.Substring(0,100);filmPage=0;}),("Сбросить",()=>{filmFilter="";filmPage=0;})}));
     var matches=films?.Properties().Where(f=>((string)f.Value).IndexOf(filmFilter,StringComparison.OrdinalIgnoreCase)>=0).OrderBy(f=>(string)f.Value).ToArray();
     if(matches==null||matches.Length==0)lines.Add((films==null||!films.HasValues?"Plex пока недоступен · проверьте подключение на сервере":"По этому названию фильмов нет",Array.Empty<(string,UnityAction)>()));
     else {
      int pages=(matches.Length+3)/4;filmPage=Mathf.Clamp(filmPage,0,pages-1);
-     lines.Add(("Фильмы · "+(filmPage+1)+" / "+pages,new (string,UnityAction)[]{("←",()=>filmPage=Math.Max(0,filmPage-1)),("→",()=>filmPage=Math.Min(pages-1,filmPage+1))}));
+     lines.Add(("Фильмы · "+(filmPage+1)+" / "+pages+" · всего "+matches.Length,pages>10?new (string,UnityAction)[]{("−10",()=>filmPage=Math.Max(0,filmPage-10)),("←",()=>filmPage=Math.Max(0,filmPage-1)),("→",()=>filmPage=Math.Min(pages-1,filmPage+1)),("+10",()=>filmPage=Math.Min(pages-1,filmPage+10))}:new (string,UnityAction)[]{("←",()=>filmPage=Math.Max(0,filmPage-1)),("→",()=>filmPage=Math.Min(pages-1,filmPage+1))}));
      foreach(var f in matches.Skip(filmPage*4).Take(4)) {
       string id=f.Name,title=(string)f.Value;
       lines.Add((title,new (string,UnityAction)[]{("В очередь",()=>Do(new JObject{{"do","film"},{"id",id}}))}));
@@ -114,6 +114,8 @@ namespace StarlightCabaret {
    return root+id+"-v1/poster.jpg";
   }
   internal static bool OnScreen=>Play!=null;
+  /// Something in the queue that «Показать первое» could put on (not refused, of this page's kind).
+  internal static bool HasShowable(bool film){var queue=NativeCabaretClient.World?["screen"]?["queue"] as JArray;return queue!=null&&queue.Any(q=>(string)q["state"]!="error"&&(((string)q["source"]=="plex")==film));}
   internal static bool CanControl=>(string)StageRoles.Mine?["role"]?["kind"]=="host";
   internal static void Next()=>Do(new JObject{{"do","next"}});
   internal static void Stop()=>Do(new JObject{{"do","stop"}});
