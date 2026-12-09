@@ -1246,11 +1246,25 @@ fn play_boiler(g: &mut Game, members: &[i32]) {
     let state = state_of(g, "boiler");
     // Let off a little before the top of the band: one vent (14) still leaves the gauge in it.
     let high = state["band"][1].as_f64().unwrap() as i64 - 3;
+    // Hard (2.25) sends part of a let-off into the next boiler: a stoker waits while the next one is too high
+    // for it, and lets off a little earlier (the band is 40-60 there, a press takes 14 off).
+    let coupled = state["coupled"].as_f64().unwrap_or(0.) as i64;
+    let top = state["band"][1].as_f64().unwrap() as i64;
+    let owners: Vec<i64> = state["owners"].as_array().unwrap().iter().map(|o| o.as_i64().unwrap()).collect();
+    for (i, o) in owners.iter().enumerate() {
+        assert_eq!(*o, members[i % members.len()] as i64, "valve {i} is its stoker's");
+    }
     for _ in 0..th(30 * 90) {
-        let pressure: Vec<i64> = state_of(g, "boiler")["pressure"].as_array().map(|p| p.iter().map(|x| x.as_i64().unwrap()).collect()).unwrap_or_default();
-        for (i, p) in pressure.iter().enumerate() {
-            if *p > high {
-                g.press(members[i], i).unwrap();
+        let mut pressure: Vec<i64> = state_of(g, "boiler")["pressure"].as_array().map(|p| p.iter().map(|x| x.as_i64().unwrap()).collect()).unwrap_or_default();
+        let n = pressure.len();
+        for _pass in 0..2 {
+            for i in 0..n {
+                let ready = if coupled > 0 { pressure[i] >= top - 5 } else { pressure[i] > high };
+                if ready && pressure[(i + 1) % n] + coupled <= top - 1 {
+                    g.press(members[i % members.len()], i).unwrap();
+                    pressure[i] -= 14;
+                    pressure[(i + 1) % n] += coupled;
+                }
             }
         }
         g.wait(1);
@@ -3734,4 +3748,32 @@ fn range_on_hard_wants_every_hand_once_before_anyone_twice() {
     assert_eq!(range_land(&mut g, reach, 3, order[2])["hit"], 3);
     // A new round: anybody may open it.
     assert_eq!(range_land(&mut g, reach, 1, order[3])["hit"], 4);
+}
+
+#[test]
+fn valves_and_bells_have_owners_and_hard_couples_the_valves() {
+    // Two stokers for four valves: 1 has valves 0 and 2, 2 has 1 and 3; somebody else's is refused, not counted.
+    let mut g = at_level(2, Difficulty::Hard, "boiler");
+    let state = state_of(&g, "boiler");
+    assert_eq!(state["owners"], json!([1, 2, 1, 2]));
+    assert_eq!(state["coupled"], 5.0);
+    let valves: Vec<[f32; 3]> = g.def("boiler")["puzzle"]["valves"].as_array().unwrap().iter().map(p3).collect();
+    approach(&mut g, 1, valves[1], 1.0);
+    assert_eq!(g.press(1, 1).unwrap_err(), "not_yours");
+    approach(&mut g, 1, valves[0], 1.0);
+    let before: Vec<i64> = state_of(&g, "boiler")["pressure"].as_array().unwrap().iter().map(|x| x.as_i64().unwrap()).collect();
+    g.press(1, 0).unwrap();
+    g.wait(11);
+    let after: Vec<i64> = state_of(&g, "boiler")["pressure"].as_array().unwrap().iter().map(|x| x.as_i64().unwrap()).collect();
+    assert!(after[0] < before[0] - 8, "the valve let off: {before:?} -> {after:?}");
+    assert!(after[1] >= before[1] + 5, "and on hard the next boiler took some of it: {before:?} -> {after:?}");
+    assert_eq!(g.room("boiler")["mistakes"], 0);
+    // One left in the room tends all of them.
+    g.host(QuestCommand::Home { actor: 2 }).unwrap();
+    g.wait(2);
+    assert_eq!(state_of(&g, "boiler")["owners"], json!([1, 1, 1, 1]));
+    // The bells: a choir of two, five bells dealt round; hard plays the tune to be heard, not seen.
+    let g = at_level(2, Difficulty::Hard, "belfry");
+    let state = state_of(&g, "belfry");
+    assert_eq!((state["owners"].clone(), state["by_ear"].as_bool()), (json!([1, 2, 1, 2, 1]), Some(true)));
 }

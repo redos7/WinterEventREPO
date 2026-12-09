@@ -580,6 +580,8 @@ fn floor_spot(slot: usize, swapped: bool) -> usize {
 /// the whole code went into the lock seconds after the train left). The signs are some 45 m apart.
 const SIGN_REVEAL: f32 = 25.;
 const BOILER_HOLD: u32 = 15;
+/// Hard: of the 14 a press lets off, this much goes into the next boiler along.
+const BOILER_COUPLED: f32 = 5.;
 struct Run {
     team: u8,
     // Members in spawn-slot order, as they were when the room began.
@@ -699,6 +701,15 @@ impl Room {
     }
     fn quest_def(&self) -> Result<&QuestDef> {
         self.map.quest.as_ref().ok_or("quest_unavailable".into())
+    }
+    /// "A job for everyone" (2.25): station `station` of a room (a valve, a bell) belongs to one member, dealt
+    /// round the members in the room in spawn-slot order (alone, all are yours; one leaves, theirs are dealt again).
+    fn quest_owner(&self, index: usize, run: &Run, station: usize) -> i32 {
+        let present: Vec<i32> = run.slots.iter().copied().filter(|a| self.players.get(a).is_some_and(|p| p.wing == Some(index))).collect();
+        if present.is_empty() { 0 } else { present[station % present.len()] }
+    }
+    fn quest_owners(&self, index: usize, run: &Run, stations: usize) -> Vec<i32> {
+        (0..stations).map(|k| self.quest_owner(index, run, k)).collect()
     }
     fn quest_room(&self, id: &str) -> Result<usize> {
         self.quest_def()?.rooms.iter().position(|r| r.id == id).ok_or("unknown_room".into())
@@ -1657,6 +1668,8 @@ impl Room {
         let position = self.physics.bodies[p.body].translation();
         let (tick, riding) = (self.tick, self.activities.berths.contains(&actor));
         let def = &map.quest.as_ref().unwrap().rooms[index];
+        // Whose station this button is (valves and bells have owners; see `quest_owner`).
+        let owner = self.quest.runs[index].as_ref().map_or(0, |r| self.quest_owner(index, r, button));
         let run = self.quest.runs[index].as_mut().filter(|r| r.team == team).ok_or("room_idle")?;
         if run.ended.is_some() {
             return Err("room_done".into());
@@ -1702,7 +1715,17 @@ impl Room {
                 if !near(*valves.get(button).ok_or("invalid_button")?) {
                     return Err("out_of_reach".into());
                 }
+                // Every valve has its stoker (2.25): nobody tends the whole boiler alone while others watch.
+                if owner != actor {
+                    return Err("not_yours".into());
+                }
                 pressure[button] = (pressure[button] - 14.).max(0.);
+                // Hard (2.25): the steam let off goes partly into the next boiler along, so the stokers have to
+                // agree on an order, not just press when theirs is high.
+                if hard {
+                    let next = (button + 1) % pressure.len();
+                    pressure[next] = (pressure[next] + BOILER_COUPLED).min(99.);
+                }
             }
             (PuzzleDef::Memory { drawers }, PuzzleState::Memory { symbols, matched, open, close_at, peek }) => {
                 if !near(*drawers.get(button).ok_or("invalid_button")?) {
@@ -1793,6 +1816,10 @@ impl Room {
                 // While the bells are playing the tune nobody rings.
                 if *play_from != 0 {
                     return Err("listen".into());
+                }
+                // A hand-bell choir (2.25): each ringer has their own bells, so the tune is rung back together.
+                if owner != actor {
+                    return Err("not_yours".into());
                 }
                 *rung += 1;
                 *last = button;
@@ -2420,7 +2447,8 @@ impl Room {
             .rooms
             .iter()
             .zip(&self.quest.runs)
-            .map(|(def, run)| match run {
+            .enumerate()
+            .map(|(index, (def, run))| match run {
                 None => json!({"id":def.id,"team":0}),
                 Some(run) => {
                     // The clock stops at the end, for the beat.
@@ -2437,7 +2465,9 @@ impl Room {
                         PuzzleState::Reach { pressed } => json!({"pressed":pressed}),
                         // `lamp` (hard): the first of `lamp_rows` lit for the gallery; a 2.24 client ignores it and chalks all.
                         PuzzleState::Floor { safe, arrived, fell, half, lamp } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"fell":fell,"half":half,"lamp":lamp,"lamp_rows":FLOOR_LAMP}),
-                        PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold}),
+                        // `owners`: whose each valve is (2.25); `coupled`: hard sends part of a let-off into the next one.
+                        PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold,
+                            "owners":self.quest_owners(index, run, pressure.len()),"coupled":if run.level == Difficulty::Hard { BOILER_COUPLED } else { 0. }}),
                         // A closed drawer does not say what is inside; one out of play (easy) is -2.
                         PuzzleState::Memory { symbols, matched, open, .. } => json!({
                             "drawers":symbols.iter().enumerate().map(|(i, s)| if *s == LOCKED { -2 } else if matched[i] || open.contains(&i) { *s as i32 } else { -1 }).collect::<Vec<_>>(),
@@ -2453,7 +2483,9 @@ impl Room {
                         PuzzleState::Relay { symbols, show, streak, length, window, .. } => json!({"symbols":symbols,"show":show,"streak":streak,"length":length,"window":window}),
                         PuzzleState::Cellar { symbols, code, entered, .. } => json!({"symbols":symbols,"code":code,"entered":entered}),
                         // The tune itself is not told: only the bell that sounds now.
-                        PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, rounds, first, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last,"rounds":rounds,"first":first}),
+                        // `owners` (2.25): whose each bell is. `by_ear` (hard): a 2.25 client lets the tune be heard, not seen.
+                        PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, rounds, first, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last,"rounds":rounds,"first":first,
+                            "owners":self.quest_owners(index, run, match &def.puzzle { PuzzleDef::Simon { bells, .. } => bells.len(), _ => 0 }),"by_ear":run.level == Difficulty::Hard}),
                         // `code` stays whole for 2.24 clients (they draw every sign); a 2.25 client shows a sign's symbol
                         // only for the first `near`, which is the same moment for everybody.
                         PuzzleState::Voyage { code, entered, departed, passed, in_time, near } => json!({"code":code,"entered":entered,"departed":departed,"passed":passed,"in_time":in_time,"near":near}),
