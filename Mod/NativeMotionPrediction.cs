@@ -58,8 +58,38 @@ namespace StarlightCabaret
             if(drawn){at=rb.transform.position;turn=rb.transform.rotation;}else{at=rb.position;turn=rb.rotation;}
             return true;
         }
-        void DeckEnter(){if(DeckFrame(out var at,out var turn))Position=at+turn*local;}
-        void DeckLeave(){if(DeckFrame(out var at,out var turn))local=new Quaternion(-turn.x,-turn.y,-turn.z,turn.w)*(Position-at);}
+        // The pace over the floor turns with the carriage as the place in it does (2.25 b; Server/src/world.rs: the
+        // world turns it with the body each step): walking in a carriage that goes round a curve is walking on still
+        // ground in its frame, and how far the carriage has turned by the time the world runs a tick changes nothing.
+        Quaternion leftTurn=Quaternion.identity;bool hasLeftTurn;
+        void DeckEnter()
+        {
+            if(!DeckFrame(out var at,out var turn)){hasLeftTurn=false;return;}
+            Position=at+turn*local;
+            if(hasLeftTurn){var v=turn*new Quaternion(-leftTurn.x,-leftTurn.y,-leftTurn.z,leftTurn.w)*new Vector3(Velocity.x,0,Velocity.z);Velocity.x=v.x;Velocity.z=v.z;}
+        }
+        void DeckLeave()
+        {
+            if(!DeckFrame(out var at,out var turn)){hasLeftTurn=false;return;}
+            local=new Quaternion(-turn.x,-turn.y,-turn.z,turn.w)*(Position-at);leftTurn=turn;hasLeftTurn=true;
+        }
+        // A view relative to one of the express's bodies (a command's DeckRel = index + 1): its heading as foreseen now.
+        bool DeckYaw(int index,out float yaw)
+        {
+            yaw=0;if(!Decks||index<0)return false;Quaternion turn;
+            if(DeckPose!=null)turn=DeckPose(index).rotation;
+            else{var rb=DeckBody?.Invoke(index);if(!rb)return false;turn=rb.rotation;}
+            var f=turn*Vector3.forward;yaw=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;return true;
+        }
+        // On a carriage the keys go to the world relative to it (Server/src/commands.rs, flag bits 3 and up): what is
+        // forward in the carriage as the player sees it is forward in it when the world runs the tick, wherever in the
+        // curve the world has the carriage by then.
+        void ToDeck(ref Command c)
+        {
+            if(c.Fly||Deck<0||!DeckYaw(Deck,out float yaw))return;
+            float sin=Mathf.Sin(yaw*Mathf.Deg2Rad),cos=Mathf.Cos(yaw*Mathf.Deg2Rad);
+            c.Move=new Vector2(c.Move.x*cos-c.Move.y*sin,c.Move.x*sin+c.Move.y*cos);c.Yaw-=yaw;c.DeckRel=(byte)(Deck+1);
+        }
         Vector3 Shown()=>DeckFrame(out var at,out var turn,true)?at+turn*local:Position;
         // A step onto another floor (or onto the ground): the pace over the old floor becomes the pace over the new one.
         void DeckSwitch(int next)
@@ -76,7 +106,7 @@ namespace StarlightCabaret
         }
         uint highestSent;
         int actor;
-        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;}
+        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;hasLeftTurn=false;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;}
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
@@ -228,7 +258,7 @@ namespace StarlightCabaret
         // guess of how much of the input the world had time for (with the latest sample alone a jump reached the world
         // a frame or two after the picture had taken it, and every answer in the air pulled the picture back by that).
         internal bool Ticked;
-        internal struct Command { internal uint Index; internal Vector2 Move,Keys; internal float Yaw,Vertical; internal bool Jump,Crouch,Sprint,Fly; }
+        internal struct Command { internal uint Index; internal Vector2 Move,Keys; internal float Yaw,Vertical; internal bool Jump,Crouch,Sprint,Fly; internal byte DeckRel; }
         internal readonly List<Command> Commands=new List<Command>(256);
         uint tickIndex;bool pressPending,skipEnd;
         internal uint AckedCommand;
@@ -256,7 +286,7 @@ namespace StarlightCabaret
                 if(phase<=0)
                 {
                     var c=new Command{Index=++tickIndex,Move=s.Move,Keys=s.Keys,Yaw=s.Yaw,Vertical=s.Vertical,Jump=pressPending,Crouch=s.Crouch,Sprint=s.Sprint,Fly=s.Fly};
-                    pressPending=false;Commands.Add(c);if(Commands.Count>512)Commands.RemoveAt(0);
+                    ToDeck(ref c);pressPending=false;Commands.Add(c);if(Commands.Count>512)Commands.RemoveAt(0);
                     Begin(c);skipEnd=false;
                 }
                 float h=Mathf.Min(dt,Step-phase);phase+=h;dt-=h;
@@ -277,7 +307,8 @@ namespace StarlightCabaret
             if(c.Fly){Crouched=false;jumpBuffer=0;Velocity=Vector3.ClampMagnitude(new Vector3(c.Move.x,c.Vertical,c.Move.y),1)*6;return;}
             if(c.Jump)jumpBuffer=.25f;
             Posture(c.Crouch);
-            TickStart(c.Keys,c.Yaw,c.Sprint);
+            float yaw=c.Yaw;if(c.DeckRel>0&&DeckYaw(c.DeckRel-1,out float deckYaw))yaw+=deckYaw;
+            TickStart(c.Keys,yaw,c.Sprint);
         }
         void Body(float h)
         {
@@ -301,7 +332,7 @@ namespace StarlightCabaret
             first=Commands[from].Index;float[] run=null;
             for(int i=from;i<Commands.Count;i++)
             {
-                var c=Commands[i];float flags=(c.Jump?1:0)+(c.Crouch?2:0)+(c.Sprint?4:0);
+                var c=Commands[i];float flags=(c.Jump?1:0)+(c.Crouch?2:0)+(c.Sprint?4:0)+8*c.DeckRel;
                 if(run!=null&&run[0]==c.Move.x&&run[1]==c.Move.y&&run[2]==c.Yaw&&run[3]==c.Vertical&&run[4]==flags){run[5]++;continue;}
                 run=new[]{c.Move.x,c.Move.y,c.Yaw,c.Vertical,flags,1f};runs.Add(run);
             }
@@ -393,7 +424,8 @@ namespace StarlightCabaret
                 if(Decks&&!seated&&deck!=null&&deck.Length==8&&deck[0]>=0)
                 {
                     Deck=(int)deck[0];local=new Vector3(deck[1],deck[2],deck[3]);
-                    if(DeckFrame(out var at,out var turn)){Position=at+turn*local;Velocity=new Vector3(deck[4],deck[5],deck[6]);deckAir=deck[7];}
+                    // (The pace over the floor comes in the body's own axes.)
+                    if(DeckFrame(out var at,out var turn)){Position=at+turn*local;Velocity=turn*new Vector3(deck[4],deck[5],deck[6]);deckAir=deck[7];}
                 }
                 int k=NativeStockMotor.Size;walk.Load(motorState);
                 grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];

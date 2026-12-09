@@ -14,7 +14,7 @@ static class JumpReconciliationCheck{
   var walk=Get<NativeStockMotor>(p,"walk");var w=new List<float>(walk.S);
   w.AddRange(new[]{Get<bool>(p,"grounded")?1f:0f,Get<float>(p,"groundHold"),Get<float>(p,"groundOff"),Get<float>(p,"coyote"),Get<float>(p,"jumpBuffer"),Get<float>(p,"jumpCooldown"),9.81f,Get<float>(p,"crouchHold"),Get<float>(p,"crouchRest"),p.TumbleLock});
   if(ticked){w.Add(executed&0xFFFFF);w.Add(real?1:0);}return w.ToArray();}
- struct In{internal Vector2 Keys;internal bool Sprint,Jump;}
+ struct In{internal Vector2 Keys;internal bool Sprint,Jump;internal float Yaw;internal int Deck;}
  // --deck (2.25): the same floor is the express's carriage, going: from rest to 4.6 m/s at 1.25 m/s², a curve of 0.35 rad/s
  // from 6 s to 9 s, braking at 2.35 m/s² from 11 s to a stop. A floor of no end looks the same wherever it is: what moves
  // is the frame the body is in. The world's stand-in steps in it as the world does (the floor's pace given to the legs).
@@ -75,14 +75,19 @@ static class JumpReconciliationCheck{
      else{if(p.Jump&&!held)latched=true;held=p.Jump;}}
     tick++;In use=latest;bool jump=false;
     if(q.Active){bool rest=Get<bool>(server,"grounded")&&Get<NativeStockMotor>(server,"walk").S[8]>0&&server.Velocity.magnitude<.05f;var c=q.Take(rest);use=c.i;jump=c.jump;}else{jump=latched;latched=false;}
-    serverNow=serverAt;server.Advance((uint)tick,use.Keys,.02f,jump,false,use.Sprint,false,0,use.Keys,0);
+    serverNow=serverAt;
+    // (2.25 b) keys relative to the carriage come back to the world's terms with the carriage as the world has it now
+    var dir=use.Keys;float yawW=0;var keysV=use.Keys;
+    if(use.Deck>0){var f=FloorAt(serverAt).rotation*Vector3.forward;float phi=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;float sp=Mathf.Sin(phi*Mathf.Deg2Rad),cp=Mathf.Cos(phi*Mathf.Deg2Rad);
+     dir=new Vector2(use.Keys.x*cp+use.Keys.y*sp,-use.Keys.x*sp+use.Keys.y*cp);yawW=use.Yaw+phi;float sy=Mathf.Sin(yawW*Mathf.Deg2Rad),cy=Mathf.Cos(yawW*Mathf.Deg2Rad);keysV=new Vector2(dir.x*cy-dir.y*sy,dir.x*sy+dir.y*cy);}
+    server.Advance((uint)tick,dir,.02f,jump,false,use.Sprint,false,0,keysV,yawW);
     acked=lastSeq;
     // the answer: reliable, a lost one comes a round trip later
     double back=rtt/2+J()+(rng.NextDouble()<loss?rtt+.02:0);
     // (reliable and in order: one held back holds back the ones after it)
     lastAnswerAt=Math.Max(lastAnswerAt,serverAt+back);
     var answer=new Answer{At=lastAnswerAt,P=server.Position,V=server.Velocity,Crouch=server.Crouched,Ack=(ushort)(acked&0xffff),Tick=tick,Motor=Wire(server,q.Active,q.Executed,q.Real)};
-    if(deckMode){var l=Get<Vector3>(server,"local");answer.Deck=new[]{0f,l.x,l.y,l.z,server.Velocity.x,server.Velocity.y,server.Velocity.z,Get<float>(server,"deckAir")};answer.V=server.Velocity+FloorPace(serverAt,server.Position);}
+    if(deckMode){var l=Get<Vector3>(server,"local");var fr=FloorAt(serverAt).rotation;var lv=new Quaternion(-fr.x,-fr.y,-fr.z,fr.w)*server.Velocity;answer.Deck=new[]{0f,l.x,l.y,l.z,lv.x,lv.y,lv.z,Get<float>(server,"deckAir")};answer.V=server.Velocity+FloorPace(serverAt,server.Position);}
     toClient.Add(answer);
     serverAt+=.02;}
    now=frameEnd;clientNow=now;
@@ -94,7 +99,7 @@ static class JumpReconciliationCheck{
    // sent at the end of the frame (NativeCabaretClient.FlushFrame)
    credit=Math.Min(2,credit+(now-creditAt)*50);creditAt=now;bool due=now>=nextInput;var cmds=client.Commands;bool newTick=ticked&&cmds.Count>0&&cmds[cmds.Count-1].Index!=sentCommand;
    if((due||newTick)&&credit>=1){credit-=1;nextInput=due?Math.Max(nextInput+.02,now):now+.02;var pk=new Packet{At=now+rtt/2+J(),Seq=seq,Input=input,Jump=jumpPackets>0};if(jumpPackets>0)jumpPackets--;
-    if(ticked&&client.Unacknowledged(out uint first,runs)){pk.First=first;pk.Runs=runs.Select(r=>(new In{Keys=new Vector2(r[0],r[1]),Sprint=((int)r[4]&4)!=0},((int)r[4]&1)!=0,(int)r[5])).ToList();sentCommand=cmds[cmds.Count-1].Index;}
+    if(ticked&&client.Unacknowledged(out uint first,runs)){pk.First=first;pk.Runs=runs.Select(r=>(new In{Keys=new Vector2(r[0],r[1]),Sprint=((int)r[4]&4)!=0,Yaw=r[2],Deck=(int)r[4]>>3},((int)r[4]&1)!=0,(int)r[5])).ToList();sentCommand=cmds[cmds.Count-1].Index;}
     if(rng.NextDouble()>=loss)toServer.Add(pk);}
    var dw=(Environment.GetEnvironmentVariable("JRC_DUMP")??"0:0").Split(':');if(t>float.Parse(dw[0])&&t<float.Parse(dw[1])){var lc=Get<Vector3>(client,"local");var li=Get<Vector3>(ideal,"local");var ls=Get<Vector3>(server,"local");Console.WriteLine($"D t={t:F3} cl={lc.z:F3},{lc.y:F3} id={li.z:F3},{li.y:F3} sv={ls.z:F3},{ls.y:F3} cd={client.Deck} sd={server.Deck} cv={client.Velocity.z:F2},{client.Velocity.y:F2} iv={ideal.Velocity.z:F2} sv={server.Velocity.z:F2},{server.Velocity.y:F2} cmds={client.Commands.Count} corr={Get<Vector3>(client,"correction").z:F3} vis={client.VisualPosition.z:F3} ivis={ideal.VisualPosition.z:F3}");}
    var dev=client.VisualPosition-(deckMode?ideal.VisualPosition:ideal.Position);var corr=deckMode?Get<Vector3>(client,"correction"):client.VisualPosition-client.Position;errs.Add((t,dev,corr));
