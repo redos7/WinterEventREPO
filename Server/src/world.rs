@@ -567,7 +567,7 @@ impl Player {
         state
     }
     /// From the middle of the body down to the feet.
-    fn half(&self) -> f32 {
+    pub(crate) fn half(&self) -> f32 {
         if self.tumble.is_some() { 0.30 } else if self.crouched { 0.50 } else { 0.85 }
     }
 }
