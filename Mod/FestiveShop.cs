@@ -234,6 +234,7 @@ namespace StarlightCabaret
             { new Vector3(.315f,.51127f,-.015f), new Vector3(.105f,.51148f,-.015f), new Vector3(-.105f,.51154f,-.015f), new Vector3(-.315f,.51149f,-.015f) }
         };
         Transform stallBody;
+        readonly GameObject[,] displayGoods=new GameObject[2,4];
         GameObject display;
 
         internal void MountDisplay(Transform body)
@@ -276,6 +277,7 @@ namespace StarlightCabaret
                     if(kind==0)goods.transform.localRotation=Quaternion.Euler(0,0,180);
                     goods.transform.localScale=Vector3.one*DisplayScale;
                     goods.transform.localPosition=DisplayFeet[row,kind]-Vector3.up*(bottom*DisplayScale);
+                    displayGoods[row,kind]=goods;
                 }
                 BuildSockets(rack);
                 if(!hall.Visible)foreach(var r in display.GetComponentsInChildren<Renderer>())r.enabled=false;
