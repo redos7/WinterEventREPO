@@ -23,11 +23,15 @@ namespace StarlightCabaret {
   internal static bool Flying=>Supported&&(bool?)Mine?["role"]?["flying"]==true;
   internal static void ObserveOwn(JObject p){if((bool?)p?["role"]?["at_desk"]==true&&(bool?)own?["role"]?["at_desk"]!=true&&PlayerController.instance)PlayerController.instance.OverrideTurnRotation(Quaternion.Euler(0,180,0),.12f);if(own!=null&&(bool?)own["role"]?["flying"]!=(bool?)p?["role"]?["flying"])NativeCabaretClient.ResetRolePrediction();own=p;ownActor=(int?)p?["actor"]??0;}
   internal static Vector3 V(JToken p)=>p is JArray a&&a.Count==3?new Vector3((float)a[0],(float)a[1],(float)a[2]):Vector3.zero;
+  // When a role key was last pressed: a refusal soon after it is said on the help line (the desk may be closed).
+  static float KeyAt=-100;
   internal static void Keys(bool accepting){if(!Supported||!accepting||Time.unscaledTime<nextKey)return;string role=(string)Mine?["role"]?["kind"]??"guest";string action=null;
-   if(role!="guest"&&Input.GetKeyDown(KeyCode.F))action="role_primary";
-   if(role=="operator"&&Input.GetKeyDown(KeyCode.Q))action="role_flight";
-   if(role=="operator"&&Input.GetKeyDown(KeyCode.R))action="role_broadcast";
-   if(action!=null){nextKey=Time.unscaledTime+.25f;NativeCabaretClient.RoleAction(action);}
+   // The old Input and the game's Input System both: whichever is live on this machine.
+   var keys=UnityEngine.InputSystem.Keyboard.current;bool Down(KeyCode legacy,UnityEngine.InputSystem.Key key)=>Input.GetKeyDown(legacy)||keys!=null&&keys[key].wasPressedThisFrame;
+   if(role!="guest"&&Down(KeyCode.F,UnityEngine.InputSystem.Key.F))action="role_primary";
+   if(role=="operator"&&Down(KeyCode.Q,UnityEngine.InputSystem.Key.Q))action="role_flight";
+   if(role=="operator"&&Down(KeyCode.R,UnityEngine.InputSystem.Key.R))action="role_broadcast";
+   if(action!=null){nextKey=Time.unscaledTime+.25f;KeyAt=Time.unscaledTime;NativeCabaretClient.RoleAction(action);}
   }
   /// Somebody in the quest room that the operator is showing on the stage screen: the hall hears that room
   /// through its speakers (the server sends the hall that room's voices only while it is shown).
@@ -90,8 +94,23 @@ namespace StarlightCabaret {
    }
    return false;
   }
-  void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";string help=role=="operator"?"Оператор · F: невидимость · Q: полёт · R: трансляция на экран · Пробел/Ctrl: выше/ниже · Esc → Оператор":role=="dj"?(Amplified(CabaretNetwork.Actor)?"Диджей за пультом · [E] пульт · [Пробел] пуск/пауза · [N] следующий · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей · [E] у пульта: пульт · [F] за пульт"):role=="host"?"Ведущий · F: взять / вернуть микрофон · Esc → Квест":"";
-   if(!helpLabel&&(help.Length>0||role=="dj")){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);}
+  static string Clean(string text)=>(text??"").Replace("<","‹");
+  /// The role's line at the bottom left: its state first (on air, whom the camera follows, the microphone), then its keys,
+  /// each saying what it will do now; a key the server refused says why for a few seconds.
+  static string Help(string role){
+   var r=Mine?["role"];int me=CabaretNetwork.Actor;var stage=NativeCabaretClient.World?["stage_roles"];string line;
+   if(role=="operator"){int shown=(int?)stage?["broadcast"]??0,following=(int?)r?["follow"]??0;bool flying=(bool?)r?["flying"]==true,hidden=(bool?)r?["hidden"]==true;
+    line="Оператор"+(shown==me?" · <color=#FF6A5A>В ЭФИРЕ</color>":"")+(following>0?" · слежу за "+Clean(NativeCabaretClient.NameFor(following)??("игроком "+following)):"")
+     +" · [F] "+(hidden?"показаться":"невидимость")+" · [Q] "+(flying?"приземлиться":"полёт")+" · [R] "+(shown==me?"снять с эфира":"в эфир")+(flying?" · [Пробел/Ctrl] выше/ниже":"")+" · [Esc] → Оператор";}
+   else if(role=="host")line="Ведущий"+((int?)stage?["microphone"]==me?" · микрофон у вас · [F] вернуть микрофон":" · [F] взять микрофон")+" · [Esc] → Квест";
+   else return "";
+   float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
+   if(NativeCabaretClient.LastErrorAt>=KeyAt&&NativeCabaretClient.LastErrorAt-KeyAt<3&&since<4)line+="\n<color=#FF8C66>"+Clean(QuestConsole.Refusal(NativeCabaretClient.LastError))+"</color>";
+   return line;}
+  float nextHelp;string help="";
+  void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";
+   if(role!="dj"&&Time.unscaledTime>=nextHelp){nextHelp=Time.unscaledTime+.2f;help=Help(role);}else if(role=="dj")help="Диджей";
+   if(!helpLabel&&(help.Length>0||role=="dj")){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);helpLabel.alignment=TextAlignmentOptions.BottomLeft;helpLabel.textWrappingMode=TextWrappingModes.NoWrap;helpLabel.overflowMode=TextOverflowModes.Overflow;}
    // The DJ's help line and level are their HUD's (DjHud); the other roles keep the line here.
    bool dj=role=="dj";
    if(dj&&hud==null&&helpLabel)hud=new DjHud(helpLabel);
