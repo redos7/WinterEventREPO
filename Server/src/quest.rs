@@ -65,17 +65,10 @@ impl Difficulty {
             Difficulty::Hard => 2.75,
         }
     }
-    /// Points to every member of a team for a solved room.
-    fn points(self) -> i32 {
-        match self {
-            Difficulty::Easy => 3,
-            Difficulty::Normal => ROOM_POINTS,
-            Difficulty::Hard => 8,
-        }
-    }
 }
 /// Seconds a mistake costs on hard.
 const FINE: u32 = 10;
+const LEVELS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard];
 /// A memory drawer that is not in play at this level.
 const LOCKED: u8 = u8::MAX;
 
@@ -282,8 +275,8 @@ const HUNT_LIMIT: u32 = 300;
 /// A hidden thing is told to clients only once somebody has come this close to it.
 const HUNT_REVEAL: f32 = 7.;
 const HUNT_REACH: f32 = 1.9;
-const HUNT_POINTS: i32 = 10;
-const ROOM_POINTS: i32 = 5;
+/// A find pays half of what the plainest solved room does (2.25: 10 before).
+const HUNT_POINTS: i32 = 5;
 impl QuestDef {
     pub(crate) fn valid(&self, map: &Map) -> bool {
         let b = self.bounds;
@@ -377,6 +370,9 @@ pub enum QuestCommand {
     Reset,
     /// Strike midnight now, whatever the clock says.
     Finale,
+    /// How many solved rooms strike midnight (1..=60; 12 until set). At or under what is already solved, it
+    /// strikes at once.
+    Goal { rooms: u8 },
     /// Hide `count` things around the estate for everybody to look for.
     Hunt { count: u8 },
     HuntStop,
@@ -406,7 +402,20 @@ pub enum QuestCommand {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SavedEvening {
+    /// The clock face as a pre-2.25 server reads it (twelve at midnight); `solved` and `goal` are the truth.
     minutes: u8,
+    /// Rooms solved toward midnight, and how many strike it (absent: an older checkpoint, `minutes` of 12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    solved: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    goal: Option<u8>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    struck: bool,
+    /// The rooms' best solves of the evening and of all time (quest_score.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    records: Vec<RoomRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    alltime: Vec<RoomRecord>,
     board: bool,
     team_names: Vec<String>,
     results: Vec<SavedResult>,
@@ -426,6 +435,12 @@ struct SavedResult {
     mistakes: u32,
     #[serde(default, skip_serializing_if = "Difficulty::is_normal")]
     level: Difficulty,
+    /// What it paid each member (2.25; 0 in older checkpoints).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    points: i32,
+}
+fn is_zero(v: &i32) -> bool {
+    *v == 0
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -505,6 +520,8 @@ struct QuestResult {
     seconds: u32,
     mistakes: u32,
     level: Difficulty,
+    /// Paid to each member (solved only).
+    points: i32,
 }
 // What a run drew, and the parameters its level gave it where they differ from the room's definition.
 enum PuzzleState {
@@ -554,6 +571,8 @@ struct Run {
     hint_after: Option<u32>,
     /// Seconds taken off the clock by mistakes (hard).
     penalty: u32,
+    /// Over, and the team is seeing the payoff (or the fail) before it goes back (quest_score.rs).
+    ended: Option<Ended>,
 }
 impl Run {
     /// A mistake: counted, and on hard it costs time.
@@ -575,8 +594,13 @@ pub(crate) struct Quest {
     names: [String; MAX_TEAMS],
     runs: Vec<Option<Run>>,
     results: Vec<QuestResult>,
-    minutes: u8,
+    /// Rooms solved toward midnight, and how many strike it (the host's, `QUEST_GOAL` until set).
+    solved: u32,
+    goal: u8,
     struck: u64,
+    /// Best solve of each room (by id) this evening, and of all time (kept through a reset).
+    records: BTreeMap<String, RoomRecord>,
+    alltime: BTreeMap<String, RoomRecord>,
     seed: u64,
     scores: BTreeMap<i32, Score>,
     hunt: Option<Hunt>,
@@ -599,7 +623,7 @@ pub(crate) struct Quest {
 }
 impl Quest {
     pub(crate) fn new(rooms: usize, seed: u64) -> Self {
-        Self { runs: (0..rooms).map(|_| None).collect(), seed: seed | 1, coin_seed: seed.rotate_left(29) ^ 0x9E37_79B9_7F4A_7C15 | 1, ..Default::default() }
+        Self { runs: (0..rooms).map(|_| None).collect(), seed: seed | 1, goal: QUEST_GOAL, coin_seed: seed.rotate_left(29) ^ 0x9E37_79B9_7F4A_7C15 | 1, ..Default::default() }
     }
     fn random(&mut self, below: usize) -> usize {
         xorshift(&mut self.seed, below)
@@ -724,22 +748,32 @@ impl Room {
             }
         }
         let evening = SavedEvening {
-            minutes: self.quest.minutes,
+            minutes: self.quest_clock(),
+            solved: (self.quest.solved > 0).then_some(self.quest.solved),
+            goal: (self.quest.goal != QUEST_GOAL).then_some(self.quest.goal),
+            struck: self.quest.struck != 0,
+            records: self.quest.records.values().cloned().collect(),
+            alltime: self.quest.alltime.values().cloned().collect(),
             board: self.quest.board,
             team_names: self.quest.names.to_vec(),
             results: self
                 .quest
                 .results
                 .iter()
-                .map(|r| SavedResult { team: r.team, room: quest.rooms[r.room].id.clone(), outcome: r.outcome as u8, seconds: r.seconds, mistakes: r.mistakes, level: r.level })
+                .map(|r| SavedResult { team: r.team, room: quest.rooms[r.room].id.clone(), outcome: r.outcome as u8, seconds: r.seconds, mistakes: r.mistakes, level: r.level, points: r.points })
                 .collect(),
             people,
             difficulty: self.quest.difficulty,
         };
-        (evening.minutes > 0 || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty()) || !evening.difficulty.is_normal()).then_some(evening)
+        (evening.minutes > 0 || evening.solved.is_some() || evening.goal.is_some() || !evening.alltime.is_empty() || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty()) || !evening.difficulty.is_normal()).then_some(evening)
     }
     pub(crate) fn evening_restore(&mut self, evening: SavedEvening) -> Result<()> {
         if evening.minutes > QUEST_GOAL
+            || evening.goal.is_some_and(|g| !GOAL_RANGE.contains(&g))
+            || evening.solved.is_some_and(|s| s > 9999)
+            || evening.records.len() > 64
+            || evening.alltime.len() > 64
+            || !evening.records.iter().chain(&evening.alltime).all(RoomRecord::valid)
             || evening.team_names.len() > MAX_TEAMS
             || evening.team_names.iter().any(|n| n.chars().count() > 24)
             || evening.results.len() > 128
@@ -749,7 +783,13 @@ impl Room {
             return Err("invalid_saved_evening".into());
         }
         let Some(quest) = self.map.quest.as_ref() else { return Ok(()) };
-        self.quest.minutes = evening.minutes;
+        // A checkpoint from before 2.25 knows only the clock face: twelve solved rooms to midnight, then.
+        self.quest.solved = evening.solved.unwrap_or(evening.minutes as u32);
+        self.quest.goal = evening.goal.unwrap_or(QUEST_GOAL);
+        // Midnight struck before the restart is not struck again (the estate's stamps are its own).
+        self.quest.struck = u64::from(evening.struck || (evening.solved.is_none() && evening.minutes >= QUEST_GOAL));
+        self.quest.records = evening.records.into_iter().map(|r| (r.room.clone(), r)).collect();
+        self.quest.alltime = evening.alltime.into_iter().map(|r| (r.room.clone(), r)).collect();
         self.quest.board = evening.board;
         self.quest.difficulty = evening.difficulty;
         for (slot, name) in evening.team_names.into_iter().enumerate() {
@@ -766,7 +806,7 @@ impl Room {
                     1 => Outcome::Timeout,
                     _ => Outcome::Skipped,
                 };
-                Some(QuestResult { team: r.team, room, outcome, seconds: r.seconds, mistakes: r.mistakes, level: r.level })
+                Some(QuestResult { team: r.team, room, outcome, seconds: r.seconds, mistakes: r.mistakes, level: r.level, points: r.points })
             })
             .collect();
         self.quest.returning = evening.people;
@@ -956,13 +996,19 @@ impl Room {
                 }
                 let stray: Vec<i32> = self.players.iter().filter(|(_, p)| p.wing.is_some() && !p.role.flying).map(|(a, _)| *a).collect();
                 stray.into_iter().for_each(|who| self.quest_to_hall(who));
-                let (seed, difficulty) = (self.quest.seed, self.quest.difficulty);
+                let (seed, difficulty, goal) = (self.quest.seed, self.quest.difficulty, self.quest.goal);
+                let alltime = std::mem::take(&mut self.quest.alltime);
                 self.quest = Quest::new(self.quest.runs.len(), seed);
-                self.quest.difficulty = difficulty;
+                // Settings of the evening, and the records of all time, outlive a reset.
+                (self.quest.difficulty, self.quest.goal, self.quest.alltime) = (difficulty, goal, alltime);
             }
             QuestCommand::Finale => {
                 self.quest_def()?;
                 self.quest_strike();
+            }
+            QuestCommand::Goal { rooms } => {
+                self.quest_def()?;
+                self.quest_goal(rooms)?;
             }
             QuestCommand::Hunt { count } => {
                 let spots = self.quest_def()?.hunt.clone();
@@ -1321,31 +1367,7 @@ impl Room {
         }
         // The night run's end is the train's own return, at every level.
         let limit = if matches!(def.puzzle, PuzzleDef::Voyage { .. }) { def.limit } else { level.limit(def.limit) };
-        self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state, level, limit, hint_after: level.hint_after(def.hint_after), penalty: 0 });
-    }
-    fn quest_finish(&mut self, index: usize, outcome: Outcome) {
-        let Some(run) = self.quest.runs[index].take() else { return };
-        let seconds = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
-        self.quest.results.push(QuestResult { team: run.team, room: index, outcome, seconds, mistakes: run.mistakes, level: run.level });
-        if self.quest.results.len() > 128 {
-            self.quest.results.remove(0);
-        }
-        let aboard = self.map.quest.as_ref().is_some_and(|q| matches!(q.rooms[index].puzzle, PuzzleDef::Voyage { .. }));
-        for who in self.quest.members(run.team) {
-            if self.players.get(&who).is_some_and(|p| p.wing == Some(index)) || (aboard && self.activities.berths.contains(&who)) {
-                self.quest_to_hall(who);
-            }
-        }
-        if outcome == Outcome::Solved {
-            for who in self.quest.members(run.team) {
-                self.quest_award(who, run.level.points(), false);
-            }
-            self.quest.minutes = (self.quest.minutes + 1).min(QUEST_GOAL);
-            if self.quest.minutes == QUEST_GOAL && self.quest.struck == 0 {
-                self.quest_strike();
-            }
-        }
-        self.revision += 1;
+        self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state, level, limit, hint_after: level.hint_after(def.hint_after), penalty: 0, ended: None });
     }
     /// Everybody but the one at the lever has a plate to stand on: how many on each. A load drawn again
     /// (hard's second round) is not the one just done, if the team can stand any other way.
@@ -1587,7 +1609,6 @@ impl Room {
     fn quest_strike(&mut self) {
         let now = Activities::clock(self.tick);
         self.quest.struck = self.tick.max(1);
-        self.quest.minutes = QUEST_GOAL;
         self.activities.post[6] = now;
         self.activities.encore[3] = now;
         self.revision += 1;
@@ -1611,6 +1632,9 @@ impl Room {
         let (tick, riding) = (self.tick, self.activities.berths.contains(&actor));
         let def = &map.quest.as_ref().unwrap().rooms[index];
         let run = self.quest.runs[index].as_mut().filter(|r| r.team == team).ok_or("room_idle")?;
+        if run.ended.is_some() {
+            return Err("room_done".into());
+        }
         let near = |point: [f32; 3]| position.distance(map.point(point)) <= BUTTON_REACH;
         // Mistakes made by this press (counted, and fined on hard, after the match).
         let mut missed = 0;
@@ -1817,6 +1841,13 @@ impl Room {
         }
         for index in 0..quest.rooms.len() {
             let Some(run) = self.quest.runs[index].as_ref() else { continue };
+            // Over: nothing is judged while the team sees the payoff, then they go back.
+            if let Some(ended) = &run.ended {
+                if self.tick >= ended.until || self.quest.members(run.team).is_empty() {
+                    self.quest_release(index);
+                }
+                continue;
+            }
             let def = &quest.rooms[index];
             let elapsed = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
             let members = self.quest.members(run.team);
@@ -2264,9 +2295,11 @@ impl Room {
         let zone = |z: &Zone| json!({"min":point(&z.min),"max":point(&z.max)});
         json!({
             "goal": QUEST_GOAL,
-            "hunt": {"spots": quest.hunt.len(), "kinds": HUNT_KINDS, "points": HUNT_POINTS, "room_points": ROOM_POINTS, "reach": HUNT_REACH},
+            "hunt": {"spots": quest.hunt.len(), "kinds": HUNT_KINDS, "points": HUNT_POINTS, "room_points": ROOM_BASE, "reach": HUNT_REACH},
             // What a solved room pays each member at each level, and what a mistake costs on hard.
-            "levels": {"room_points": [Difficulty::Easy.points(), Difficulty::Normal.points(), Difficulty::Hard.points()], "fine": FINE},
+            // `room_points`: the least a solved room pays at each level (quest_score.rs has the bonuses).
+            "levels": {"room_points": LEVELS.map(|l| room_points(l, 1, 1, 1).0), "fine": FINE},
+            "scoring": {"base": ROOM_BASE, "speed": SPEED_BONUS.map(|(thirds, p)| json!([thirds, p])), "clean": CLEAN_BONUS, "tenths": LEVELS.map(Difficulty::tenths), "payoff": [PAYOFF_SOLVED, PAYOFF_FAILED]},
             "bounds": [quest.bounds[0] + origin.x, quest.bounds[1] + origin.z, quest.bounds[2] + origin.x, quest.bounds[3] + origin.z],
             "rooms": quest.rooms.iter().map(|r| json!({
                 "id": r.id, "title": r.title, "limit": r.limit, "props": r.props, "min": r.min, "max": r.spawns.len(),
@@ -2323,7 +2356,9 @@ impl Room {
             .map(|(def, run)| match run {
                 None => json!({"id":def.id,"team":0}),
                 Some(run) => {
-                    let elapsed = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
+                    // The clock stops at the end, for the beat.
+                    let now = run.ended.map_or(self.tick, |e| e.at);
+                    let elapsed = (now.saturating_sub(run.started) / TICK_HZ as u64) as u32;
                     // Old clients read the parameters a level changes from the room's definition; what
                     // the level drew is added here (`hold`, `band`, `pairs`, `length`, `rounds`, ...).
                     let state = match &run.state {
@@ -2363,7 +2398,8 @@ impl Room {
                     let started = (run.started as i64 + shift).max(0);
                     let remaining = run.limit.saturating_sub(elapsed + run.penalty);
                     json!({"id":def.id,"team":run.team,"started":started,"remaining":remaining,"mistakes":run.mistakes,"hint":if run.hint { Value::from(def.hint.clone()) } else { Value::Null },"state":state,
-                        "level":run.level.name(),"begun":run.started,"limit":run.limit,"penalty":run.penalty})
+                        "level":run.level.name(),"begun":run.started,"limit":run.limit,"penalty":run.penalty,
+                        "finale":run.ended.as_ref().map_or(Value::Null, |e| ended_public(e, self.tick, elapsed, run.mistakes))})
                 }
             })
             .collect();
@@ -2371,7 +2407,7 @@ impl Room {
             .quest
             .results
             .iter()
-            .map(|r| json!({"team":r.team,"room":quest.rooms[r.room].id,"outcome":match r.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },"seconds":r.seconds,"mistakes":r.mistakes,"level":r.level.name()}))
+            .map(|r| json!({"team":r.team,"room":quest.rooms[r.room].id,"outcome":match r.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },"seconds":r.seconds,"mistakes":r.mistakes,"level":r.level.name(),"points":r.points}))
             .collect();
         // Everybody who is here, and everybody who earned something and left.
         let mut scores: Vec<(i32, Score, bool)> = self.quest.scores.iter().map(|(a, s)| (*a, s.clone(), self.players.contains_key(a))).collect();
@@ -2403,10 +2439,14 @@ impl Room {
                 })
             }
         };
-        json!({"minutes":self.quest.minutes,"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
+        let records = |all: &BTreeMap<String, RoomRecord>| all.iter().map(|(room, r)| (room.clone(), r.public())).collect::<serde_json::Map<_, _>>();
+        // `minutes` is the clock face older clients draw; `solved` of `goal` is the evening's real count.
+        json!({"minutes":self.quest_clock(),"solved":self.quest.solved,"goal":self.quest.goal,"goal_suggested":goal_suggested((1..=MAX_TEAMS as u8).filter(|t| !self.quest.members(*t).is_empty()).count()),
+        "records":records(&self.quest.records),"alltime":records(&self.quest.alltime),"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
     }
 }
 include!("quest_photo.rs");
+include!("quest_score.rs");
 /// xorshift64*: unpredictable enough for puzzle answers, no dependency.
 fn xorshift(seed: &mut u64, below: usize) -> usize {
     *seed ^= *seed >> 12;

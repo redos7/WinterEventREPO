@@ -205,8 +205,29 @@ fn p3(v: &Value) -> [f32; 3] {
     [0, 1, 2].map(|k| v[k].as_f64().unwrap() as f32)
 }
 fn start(g: &mut Game, team: u8, room: &str) {
+    // A team (or the room) still seeing the payoff of its last room is not started again before it is back.
+    finale_over(g);
     g.host(QuestCommand::Start { team, room: room.into() }).unwrap_or_else(|e| panic!("start {room}: {e}"));
     g.wait(45);
+}
+
+/// Wait out every room's end beat (2.25: the team stays 3.5 s for the payoff, 2 s after a fail).
+fn finale_over(g: &mut Game) {
+    for _ in 0..th(150) {
+        if !g.snap()["quest"]["rooms"].as_array().unwrap().iter().any(|r| !r["finale"].is_null()) {
+            return;
+        }
+        g.wait(1);
+    }
+    panic!("a beat did not end");
+}
+/// What a solved room pays each member (quest_score.rs, restated): round(level × (6 + speed + clean)).
+fn pays(level: Difficulty, limit: u32, used: u32, mistakes: u32) -> i64 {
+    let left = limit.saturating_sub(used);
+    let speed = if left * 3 >= limit * 2 { 2 } else if left * 3 >= limit { 1 } else { 0 };
+    let clean = if mistakes == 0 { 2 } else { 0 };
+    let tenths = [6, 10, 15][level as usize];
+    ((6 + speed + clean) * tenths + 5) / 10
 }
 
 #[test]
@@ -310,7 +331,17 @@ fn wardrobe_is_solved_by_costumes_and_a_shared_face() {
     g.wait(40);
     let result = g.result("wardrobe").expect("solved");
     assert_eq!(result["outcome"], "solved");
-    assert_eq!(g.snap()["quest"]["minutes"], 1);
+    assert_eq!((g.snap()["quest"]["minutes"].as_u64(), g.snap()["quest"]["solved"].as_u64()), (Some(1), Some(1)));
+    // The team stays for the payoff: the room busy, the clock stopped, what it paid and that it is the record.
+    let beat = g.room("wardrobe");
+    assert_eq!((beat["team"].as_u64(), beat["finale"]["outcome"].as_str(), beat["finale"]["record"].as_bool()), (Some(1), Some("solved"), Some(true)), "{beat}");
+    assert_eq!(beat["finale"]["points"], result["points"]);
+    assert!((1..=4).all(|a| g.player(a)["wing"] == 0), "the team is still in the wardrobe for the beat");
+    assert_eq!(g.press(1, 0).unwrap_err(), "room_done");
+    let remaining = beat["remaining"].clone();
+    g.wait(60);
+    assert_eq!(g.room("wardrobe")["remaining"], remaining, "the clock stops at the solve");
+    g.wait(50);
     assert_eq!(g.room("wardrobe")["team"], 0);
     for actor in 1..=4 {
         assert!(g.player(actor)["wing"].is_null() && g.at(actor)[0].abs() < 8., "actor {actor} is back in the hall: {:?}", g.at(actor));
@@ -1537,6 +1568,7 @@ fn play_at(level: Difficulty, room: &str) {
         _ => (1, &[1]),
     };
     let mut g = at_level(guests, level, room);
+    let limit = g.room(room)["limit"].as_u64().unwrap() as u32;
     match room {
         "wardrobe" => play_wardrobe(&mut g, members),
         "telegraph" => play_telegraph(&mut g),
@@ -1580,8 +1612,18 @@ fn play_at(level: Difficulty, room: &str) {
     if room != "memory" && room != "boiler" {
         assert_eq!(result["mistakes"], 0, "{room} at {level:?}");
     }
-    let points = g.snap()["quest"]["scores"].as_array().unwrap().iter().find(|s| s["actor"] == 1).unwrap()["points"].clone();
-    assert_eq!(points, [3, 5, 8][level as usize], "{room} at {level:?} pays its level's points");
+    // Paid by the 2.25 formula: the perfect team is fast, so a run without a slip pays the most there is
+    // at its level (easy 6, normal 10, hard 15); the night run ends with its last sign passed, later in its lap.
+    let points = g.snap()["quest"]["scores"].as_array().unwrap().iter().find(|s| s["actor"] == 1).unwrap()["points"].as_i64().unwrap();
+    let mistakes = result["mistakes"].as_u64().unwrap() as u32;
+    // (Memory's mismatches are counted but never fined.)
+    let fines = if level == Difficulty::Hard && room != "memory" { 10 * mistakes } else { 0 };
+    assert_eq!(points, pays(level, limit, result["seconds"].as_u64().unwrap() as u32 + fines, mistakes), "{room} at {level:?} pays by the formula: {result}");
+    assert_eq!(result["points"].as_i64(), Some(points), "the result says what it paid");
+    if mistakes == 0 && room != "voyage" {
+        // At least a third of the time left and no slip (the mail's 78 s of 180 on hard is under two thirds).
+        assert!(points >= pays(level, 3, 2, 0), "{room} at {level:?}: a fast clean run pays near the most ({points})");
+    }
 }
 macro_rules! at_every_level {
     ($($name:ident: $room:literal),* $(,)?) => {$(
@@ -1828,7 +1870,7 @@ fn the_level_survives_a_restart_and_an_ordinary_evening_saves_as_before() {
     again.join(5, "guest1".into()).unwrap();
     let s = again.snapshot();
     assert_eq!((s["quest"]["difficulty"].as_str(), s["quest"]["results"][0]["level"].as_str()), (Some("hard"), Some("hard")));
-    assert_eq!(s["quest"]["scores"][0]["points"], 8, "a hard room paid eight");
+    assert_eq!(s["quest"]["scores"][0]["points"], 15, "a fast clean hard room paid fifteen");
     // A checkpoint written before levels loads as normal.
     let mut old = serde_json::to_value(g.r.saved()).unwrap();
     old["evening"].as_object_mut().unwrap().remove("difficulty");
@@ -1847,7 +1889,7 @@ fn the_level_is_set_and_shown_over_the_wire() {
     };
     call(json!({"op":"create","room":"r"}));
     let opened = call(json!({"op":"open","room":"r","open":true}));
-    assert_eq!(opened["data"]["quest_defs"]["levels"], json!({"room_points":[3,5,8],"fine":10}));
+    assert_eq!(opened["data"]["quest_defs"]["levels"], json!({"room_points":[4,6,9],"fine":10}));
     assert!(serde_json::to_vec(&opened["data"]["quest_defs"]).unwrap().len() < 12000, "descriptions still fit a room property");
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
     assert_eq!(joined["data"]["quest"]["difficulty"], "normal");
@@ -2019,6 +2061,7 @@ fn counterweight_needs_people_on_plates_and_one_at_the_lever() {
     g.press(3, 0).unwrap();
     g.wait(3);
     assert_eq!(g.result("plates").expect("finished")["outcome"], "solved");
+    finale_over(&mut g);
     assert_eq!(g.host(QuestCommand::Assign { actor: 3, team: 2 }).map(|_| ()), Ok(()));
     assert_eq!(g.host(QuestCommand::Start { team: 2, room: "plates".into() }).unwrap_err(), "team_too_small");
 }
@@ -2261,6 +2304,7 @@ fn night_run_is_ridden_and_the_lock_opened_before_the_train_is_back() {
     }
     g.wait(3);
     assert_eq!(g.result("voyage").expect("finished")["outcome"], "solved");
+    finale_over(&mut g);
     assert!(g.player(1)["riding"] != true && g.player(2)["riding"] != true, "the team is set down in the hall");
     // A second team cannot start while the train is still out, and loses if it rides the lap without the code.
     g.host(QuestCommand::Assign { actor: 1, team: 2 }).unwrap();
@@ -2360,7 +2404,7 @@ fn the_hunt_is_found_on_foot_scored_and_shown() {
     assert_eq!(hunt["running"], false, "the round ends with the last find");
     assert_eq!(hunt["found"].as_array().unwrap().len(), 3);
     let scores = snap["quest"]["scores"].as_array().unwrap();
-    assert_eq!((scores[0]["actor"].as_i64(), scores[0]["points"].as_i64(), scores[0]["finds"].as_i64()), (Some(1), Some(30), Some(3)), "{scores:?}");
+    assert_eq!((scores[0]["actor"].as_i64(), scores[0]["points"].as_i64(), scores[0]["finds"].as_i64()), (Some(1), Some(15), Some(3)), "a find pays five: {scores:?}");
     assert_eq!((scores[1]["actor"].as_i64(), scores[1]["points"].as_i64()), (Some(2), Some(0)), "everybody present is listed: {scores:?}");
     // Points by hand, the screen switch, and somebody who leaves keeps their line.
     g.host(QuestCommand::Score { actor: 2, delta: 7 }).unwrap();
@@ -2370,7 +2414,7 @@ fn the_hunt_is_found_on_foot_scored_and_shown() {
     assert_eq!(g.snap()["quest"]["board"], true);
     g.r.leave(1).unwrap();
     let scores = g.snap()["quest"]["scores"].as_array().unwrap().clone();
-    assert_eq!((scores[0]["actor"].as_i64(), scores[0]["here"].as_bool(), scores[0]["points"].as_i64()), (Some(1), Some(false), Some(30)));
+    assert_eq!((scores[0]["actor"].as_i64(), scores[0]["here"].as_bool(), scores[0]["points"].as_i64()), (Some(1), Some(false), Some(15)));
     assert_eq!(scores[1]["points"], 7);
     g.host(QuestCommand::ScoresReset).unwrap();
     assert!(g.snap()["quest"]["scores"].as_array().unwrap().iter().all(|s| s["points"] == 0 && s["actor"] != 1));
@@ -3384,4 +3428,147 @@ fn the_wardrobe_photograph_hides_where_the_level_says() {
             assert!(state_of(&g, "wardrobe")["photo"]["clue"].is_null(), "found, the clue is not needed");
         }
     }
+}
+
+/// One-member team 1 solves the wardrobe as fast as it can (the photograph found first).
+fn solve_wardrobe(g: &mut Game) -> Value {
+    start(g, 1, "wardrobe");
+    photo_up(g, 1);
+    let state = g.room("wardrobe")["state"].clone();
+    g.r.action(1, Action::Costume { preset: state["costumes"][0].as_u64().unwrap() as u8 }).ok();
+    let mut weights = [0u8; 32];
+    weights[state["face"].as_u64().unwrap() as usize] = 100;
+    let _ = g.r.action(1, Action::Expression { weights });
+    let before = g.snap()["quest"]["results"].as_array().unwrap().len();
+    // (Hard holds the face for four seconds.)
+    for _ in 0..th(180) {
+        if g.snap()["quest"]["results"].as_array().unwrap().len() > before {
+            break;
+        }
+        g.wait(1);
+    }
+    let _ = g.r.action(1, Action::Expression { weights: [0; 32] });
+    let result = g.result("wardrobe").unwrap();
+    assert_eq!(result["outcome"], "solved");
+    result
+}
+
+#[test]
+fn a_room_pays_for_time_left_and_a_clean_run_and_keeps_its_record() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    g.host(QuestCommand::Rename { team: 1, name: "Лисы".into() }).unwrap();
+    let first = solve_wardrobe(&mut g);
+    assert_eq!(first["points"], 10, "fast and clean at normal: 6 + 2 + 2");
+    let s = g.snap();
+    let record = &s["quest"]["records"]["wardrobe"];
+    assert_eq!((record["team"].as_u64(), record["name"].as_str(), record["level"].as_str()), (Some(1), Some("Лисы"), Some("normal")), "{record}");
+    assert_eq!(s["quest"]["alltime"]["wardrobe"], *record);
+    finale_over(&mut g);
+    // Team 2 times out: no points, a two-second fail beat, the record stays.
+    start(&mut g, 2, "wardrobe");
+    let mut beat = Value::Null;
+    for _ in 0..th(30 * 400) {
+        g.wait(30);
+        let room = g.room("wardrobe");
+        if !room["finale"].is_null() {
+            beat = room;
+            break;
+        }
+    }
+    assert_eq!((beat["finale"]["outcome"].as_str(), beat["finale"]["points"].as_i64()), (Some("timeout"), Some(0)), "{beat}");
+    assert!(beat["finale"]["length"].as_u64().unwrap() <= red_native_world::ticks(2.) as u64, "the fail beat is short");
+    assert_eq!(g.player(2)["wing"], 0, "the team sees the fail in the room");
+    finale_over(&mut g);
+    assert!(g.player(2)["wing"].is_null(), "then goes back");
+    assert_eq!(g.snap()["quest"]["records"]["wardrobe"]["team"], 1);
+    // A harder solve beats any time at an easier level.
+    g.host(QuestCommand::Difficulty { level: Difficulty::Hard }).unwrap();
+    let hard = solve_wardrobe(&mut g);
+    assert_eq!((hard["level"].as_str(), hard["points"].as_i64()), (Some("hard"), Some(15)));
+    assert_eq!(g.snap()["quest"]["records"]["wardrobe"]["level"], "hard");
+    // Saved and restored: both kinds of records and the points of each result. A reset forgets the evening's
+    // records and keeps the all-time ones.
+    let saved: red_native_world::world::SavedRoom = serde_json::from_slice(&serde_json::to_vec(&g.r.saved()).unwrap()).unwrap();
+    let again = Room::restore(saved, Arc::new(map()), 7).unwrap();
+    let s = again.snapshot();
+    assert_eq!(s["quest"]["records"]["wardrobe"]["level"], "hard");
+    assert_eq!(s["quest"]["alltime"]["wardrobe"]["level"], "hard");
+    assert_eq!(s["quest"]["results"][0]["points"], 10);
+    finale_over(&mut g);
+    g.host(QuestCommand::Reset).unwrap();
+    let s = g.snap();
+    assert!(s["quest"]["records"].as_object().unwrap().is_empty() && s["quest"]["alltime"]["wardrobe"]["level"] == "hard", "{}", s["quest"]["alltime"]);
+}
+
+#[test]
+fn a_skip_by_the_host_ends_at_once_and_cuts_a_beat_short() {
+    let mut g = Game::new(1);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    solve_wardrobe(&mut g);
+    assert_eq!(g.host(QuestCommand::Start { team: 1, room: "scale".into() }).unwrap_err(), "team_is_playing", "the team is busy for its beat");
+    g.host(QuestCommand::Skip { room: "wardrobe".into() }).unwrap();
+    assert!(g.player(1)["wing"].is_null() && g.room("wardrobe")["team"] == 0, "the host's skip ends the beat");
+    assert_eq!(g.snap()["quest"]["results"].as_array().unwrap().len(), 1, "and books nothing more");
+    start(&mut g, 1, "scale");
+    g.host(QuestCommand::Skip { room: "scale".into() }).unwrap();
+    assert!(g.player(1)["wing"].is_null(), "a skipped room has no beat");
+}
+
+#[test]
+fn midnight_comes_after_as_many_rooms_as_the_host_set() {
+    let mut g = Game::new(1);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    let s = g.snap();
+    assert_eq!((s["quest"]["goal"].as_u64(), s["quest"]["goal_suggested"].as_u64()), (Some(12), Some(6)), "twelve until set; four a team, at least six");
+    assert_eq!(g.r.action(1, Action::Quest { command: QuestCommand::Goal { rooms: 3 } }).unwrap_err(), "host_required");
+    assert_eq!(g.host(QuestCommand::Goal { rooms: 0 }).unwrap_err(), "invalid_goal");
+    assert_eq!(g.host(QuestCommand::Goal { rooms: 61 }).unwrap_err(), "invalid_goal");
+    g.host(QuestCommand::Goal { rooms: 3 }).unwrap();
+    solve_wardrobe(&mut g);
+    solve_wardrobe(&mut g);
+    let s = g.snap();
+    assert_eq!((s["quest"]["solved"].as_u64(), s["quest"]["goal"].as_u64(), s["quest"]["struck"].as_u64()), (Some(2), Some(3), Some(0)));
+    assert_eq!(s["quest"]["minutes"], 8, "an older client's clock shows the share of the goal: 2 of 3 is eight of twelve");
+    // Saved now: the goal and the count come back.
+    let saved: red_native_world::world::SavedRoom = serde_json::from_slice(&serde_json::to_vec(&g.r.saved()).unwrap()).unwrap();
+    let again = Room::restore(saved, Arc::new(map()), 7).unwrap().snapshot();
+    assert_eq!((again["quest"]["solved"].as_u64(), again["quest"]["goal"].as_u64(), again["quest"]["struck"].as_u64()), (Some(2), Some(3), Some(0)));
+    // Set at what is already solved, it strikes at once (the desk asks «Точно?» first).
+    g.host(QuestCommand::Goal { rooms: 2 }).unwrap();
+    let s = g.snap();
+    assert!(s["quest"]["struck"].as_u64().unwrap() > 0 && s["quest"]["minutes"] == 12, "struck when set at the count");
+    // Not struck twice: more rooms, a higher goal.
+    let struck = s["quest"]["struck"].clone();
+    g.host(QuestCommand::Goal { rooms: 5 }).unwrap();
+    solve_wardrobe(&mut g);
+    assert_eq!(g.snap()["quest"]["struck"], struck);
+    // A reset keeps the host's goal and starts the count again.
+    finale_over(&mut g);
+    g.host(QuestCommand::Reset).unwrap();
+    let s = g.snap();
+    assert_eq!((s["quest"]["solved"].as_u64(), s["quest"]["goal"].as_u64(), s["quest"]["struck"].as_u64()), (Some(0), Some(5), Some(0)));
+}
+
+#[test]
+fn an_evening_saved_before_2_25_loads_with_its_clock() {
+    let mut g = Game::new(1);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    solve_wardrobe(&mut g);
+    // As 2.24 wrote it: `minutes` the count, no goal, no records, results without points.
+    let mut old = serde_json::to_value(g.r.saved()).unwrap();
+    for key in ["solved", "goal", "struck", "records", "alltime"] {
+        old["evening"].as_object_mut().unwrap().remove(key);
+    }
+    old["evening"]["results"][0].as_object_mut().unwrap().remove("points");
+    old["evening"]["minutes"] = json!(5);
+    let s = Room::restore(serde_json::from_value(old.clone()).unwrap(), Arc::new(map()), 5).unwrap().snapshot();
+    assert_eq!((s["quest"]["solved"].as_u64(), s["quest"]["goal"].as_u64(), s["quest"]["minutes"].as_u64(), s["quest"]["struck"].as_u64()), (Some(5), Some(12), Some(5), Some(0)));
+    old["evening"]["minutes"] = json!(12);
+    let s = Room::restore(serde_json::from_value(old).unwrap(), Arc::new(map()), 5).unwrap().snapshot();
+    assert!(s["quest"]["struck"].as_u64().unwrap() > 0, "midnight already struck before the restart is not struck again");
+    // The goal and the struck mark are written only when they are not what a 2.24 server assumes.
+    let disk = serde_json::to_value(g.r.saved()).unwrap();
+    let keys: Vec<&String> = disk["evening"].as_object().unwrap().keys().collect();
+    assert!(!keys.iter().any(|k| ["goal", "struck"].contains(&k.as_str())), "{keys:?}");
 }
