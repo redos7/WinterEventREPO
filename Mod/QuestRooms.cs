@@ -289,7 +289,7 @@ namespace StarlightCabaret
         // 2.25: a step forward and a slip are heard and seen in the room, as the game's own menus sound them: the stock
         // confirm for a step (a digit in, a parcel set down, a pair found), the stock deny for a mistake, and the board
         // flashes green or red for half a second. Members in the room only; the first state seen of a run is not news.
-        string cueRun;int cueStep,cueSlips;float flashAt=-9;Color flashColor;View flashView;Color flashBase;
+        string cueRun;int cueStep,cueSlips,cueRefused;float flashAt=-9;Color flashColor;View flashView;Color flashBase;
         static int Steps(View view,JObject state)
         {
             int I(string key)=>(int?)state[key]??0;
@@ -322,7 +322,10 @@ namespace StarlightCabaret
                 if(slipped){Chime(false);Flash(view,new Color(1f,.42f,.32f));Debug.Log("[Native Cabaret] QUEST CUE slip "+view.Id+" "+slips);}
                 else if(step>cueStep){Chime(true);Flash(view,Green);Debug.Log("[Native Cabaret] QUEST CUE step "+view.Id+" "+step);}
             }
-            cueRun=id;cueStep=step;cueSlips=slips;
+            // The range (2.25): the right tub by the same hand again is not counted.
+            int refused=(int?)state["refused"]??0;
+            if(cueRun==id&&refused>cueRefused){Chime(false);Flash(view,new Color(1f,.7f,.3f));SemiFunc.UIFocusText("Не в счёт — бросает другой",Color.white,new Color(1f,.7f,.3f),2.5f);}
+            cueRun=id;cueStep=step;cueSlips=slips;cueRefused=refused;
             // Back to the board's own colour after the flash.
             if(flashView!=null&&flashView.Board?.Text){float t=(Time.time-flashAt)/.6f;flashView.Board.Text.color=t>=1?flashBase:Color.Lerp(flashColor,flashBase,t*t);if(t>=1)flashView=null;}
         }
@@ -369,7 +372,7 @@ namespace StarlightCabaret
                     return "Рецепт, по порядку:\n"+string.Join(" · ",state["recipe"].Select((k,i)=>{string name=Food.TryGetValue((string)kinds[(int)k],out var n)?n:(string)kinds[(int)k];return (i<done?"<color=#66FF80>":i==done?"<color=#FFD966>":"<color=#EDE6CC>")+(i+1)+" "+name+"</color>";}));
                 }
                 case "plates":{int rounds=(int?)state["rounds"]??1;return (rounds>1?"Груз "+(((int?)state["round"]??0)+1)+" из "+rounds+". ":"")+"Сколько человек на плите:\n<b>"+string.Join("  ·  ",state["need"].Select(n=>((int)n).ToString()))+"</b>\nПотом — рычаг";}
-                case "toss":return "Бочки по порядку: <b>"+string.Join("  ",state["order"].Select(o=>((int)o+1).ToString()))+"</b>\nПопаданий "+(int)state["hit"]+" из "+((JArray)state["order"]).Count;
+                case "toss":return "Бочки по порядку: <b>"+string.Join("  ",state["order"].Select(o=>((int)o+1).ToString()))+"</b>\nПопаданий "+(int)state["hit"]+" из "+((JArray)state["order"]).Count+(state["by"]!=null?((string)run?["level"]=="hard"?"\nКаждый попадает по разу, потом снова":"\nПопадает каждый раз другой"):"");
                 case "relay":return "Подряд "+(int)state["streak"]+" из "+((int?)state["length"]??(int)view.Def["puzzle"]["length"]);
                 case "cellar":return "Найдено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count+(Hard(run)?"\nОшибётесь — знаки поменяются местами":"");
                 case "simon":
