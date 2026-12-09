@@ -44,7 +44,10 @@ impl Room {
     /// `platformVelocity`, which it is handed by whatever carries it; horizontal, as the stock one is). Called once
     /// the targets are set and before anybody moves. A curve turns the carriage as it goes, so a rider at its end goes
     /// a little faster or slower than its middle and a little sideways: the point's own way, not the middle's.
-    pub(crate) fn deck_carries(&self) -> std::collections::BTreeMap<i32, Vector> {
+    ///
+    /// With it, how the body turns over the step (2.25): a rider's own pace over the floor turns with the carriage, as
+    /// their place in it does, so that walking in a carriage going round a curve is walking on still ground in its frame.
+    pub(crate) fn deck_carries(&self) -> std::collections::BTreeMap<i32, (Vector, crate::physics::Rotation)> {
         let targets = self.deck_targets();
         let mut out = std::collections::BTreeMap::new();
         for (actor, p) in &self.players {
@@ -55,8 +58,9 @@ impl Room {
             let local = rb.rotation().inverse() * (at - rb.translation());
             let mut v = (next.rotation * local + next.translation - at) * crate::TICK_HZ as f32;
             v.y = 0.;
-            if v.is_finite() {
-                out.insert(*actor, v);
+            let turn = next.rotation * rb.rotation().inverse();
+            if v.is_finite() && turn.is_finite() {
+                out.insert(*actor, (v, turn));
             }
         }
         out
@@ -66,6 +70,14 @@ impl Room {
     /// `[deck, x, y, z, vx, vy, vz, air]`. Their own
     /// client foresees them in that frame, so the answer is put back where they are in the carriage, not where the
     /// carriage was in the world when the world ran the tick.
+    /// Which way each of the express's bodies faces (degrees, as a client's yaw: 0 along +z, 90 along +x), in the order
+    /// `deck_bodies` counts them. A client on one of them sends its view and keys relative to it (crate::commands: the
+    /// command's `deck`), and they are turned back with the body where this step's target leaves it (the frame the
+    /// client foresaw the tick in: its carriage holds still through a foreseen tick): what the
+    /// player sees as forward in the carriage is forward in it, at whatever point of the curve the world has it.
+    pub(crate) fn deck_yaws(&self) -> Vec<f32> {
+        self.deck_targets().iter().map(|(_, pose)| yaw_of(pose.rotation)).collect()
+    }
     pub(crate) fn deck_row(&self, p: &Player) -> Option<Value> {
         let (body, air) = p.deck?;
         let index = self.deck_bodies().iter().position(|b| *b == body)?;
@@ -74,10 +86,22 @@ impl Room {
         let r = me.translation() - rb.translation();
         let local = rb.rotation().inverse() * r;
         let floor = rb.linvel() + rb.angvel().cross(r);
-        let v = me.linvel() - floor;
+        // The pace over the floor in the body's own axes (2.25): the client keeps it in its carriage's frame.
+        let v = rb.rotation().inverse() * (me.linvel() - floor);
         let round = |x: f32| (x * 1e4).round() / 1e4;
         Some(json!([index, round(local.x), round(local.y), round(local.z), round(v.x), round(v.y), round(v.z), round(air)]))
     }
+}
+
+/// A rotation's heading in degrees, as the client's yaw (Unity's: 0 along +z, 90 along +x).
+pub(crate) fn yaw_of(r: crate::physics::Rotation) -> f32 {
+    let f = r * Vector::new(0., 0., 1.);
+    f.x.atan2(f.z).to_degrees()
+}
+/// A view and a direction sent relative to a body facing `deck_yaw` degrees, in the world's terms.
+pub(crate) fn from_deck(direction: [f32; 2], yaw: f32, deck_yaw: f32) -> ([f32; 2], f32) {
+    let (sin, cos) = deck_yaw.to_radians().sin_cos();
+    ([direction[0] * cos + direction[1] * sin, -direction[0] * sin + direction[1] * cos], yaw + deck_yaw)
 }
 
 /// PhysX's complaints on this thread (each test steps its rooms on its own thread).
@@ -242,6 +266,52 @@ mod motion_regression {
             assert!((went.z * way - on_ground).abs() < 0.03 && went.x.abs() < 0.02, "walked {:.3} along, {:.3} across (ground {on_ground:.3})", went.z * way, went.x);
             assert!(r.players[&1].deck.is_some() && r.envelope_trips == [0; 2]);
         }
+    }
+    #[test]
+    fn keys_relative_to_the_carriage_walk_along_it_through_a_curve() {
+        // (2.25 b) A client in a carriage sends its keys and view relative to it (crate::commands, flag bits 3 and
+        // up); the world turns them with the carriage as it stands when it runs the tick. Its own picture has the
+        // carriage a little further back or on round the curve, so with the world's yaw sent, "forward in the
+        // carriage" came out a few degrees off and the picture was put right sideways at every answer.
+        let (mut r, mut seq) = in_carriage(-1.2);
+        to_cruise(&mut r, &mut seq);
+        let mut last = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+        let mut turning = 0.;
+        for _ in 0..crate::ticks(60.) {
+            go(&mut r, &mut seq, &still(1));
+            let now = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+            turning = ((now - last + 540.) % 360. - 180.) * crate::TICK_HZ as f32;
+            last = now;
+            if turning.abs() > 12. && r.activities.speed > 4.5 {
+                break;
+            }
+        }
+        assert!(turning.abs() > 12., "found a curve: {turning:.1} deg/s");
+        let carriage = 1 + 1; // the first carriage is the express's body 1 (deck_bodies), sent as 1 + 1
+        let mut ground = room_at(&[[-40.0, 0.24, -48.0]]);
+        let mut gs = 1;
+        let g0 = at(&ground, 1);
+        let from = in_coach(&r, 1);
+        let walk_ticks = crate::ticks(0.6) as u32;
+        for i in 0..walk_ticks + crate::ticks(0.6) as u32 {
+            let keys = if i < walk_ticks { 1. } else { 0. };
+            let runs = vec![[0., keys, 0., 0., (8 * carriage) as f32, 1.]];
+            seq += 1;
+            r.input(1, Input { seq, cmds: Some(crate::commands::Commands { first: 1 + i, runs }), ..Default::default() }).unwrap();
+            r.step();
+            go(&mut ground, &mut gs, &[(1, Input { direction: [0., keys], ..Default::default() })]);
+        }
+        for _ in 0..crate::ticks(0.4) {
+            seq += 1;
+            r.input(1, Input { seq, cmds: None, ..Default::default() }).unwrap();
+            r.step();
+            go(&mut ground, &mut gs, &still(1));
+        }
+        let went = in_coach(&r, 1) - from;
+        let on_ground = flat(at(&ground, 1) - g0).length();
+        println!("MEASURE carriage-relative walk in a curve of {turning:.1} deg/s: {:.4} m along (ground {on_ground:.4}), {:.4} across", went.z, went.x);
+        assert!((went.z - on_ground).abs() < 0.03 && went.x.abs() < 0.02, "walked {:.3} along, {:.3} across (ground {on_ground:.3})", went.z, went.x);
+        assert!(r.players[&1].deck.is_some() && r.envelope_trips == [0; 2]);
     }
     #[test]
     fn a_jump_in_the_moving_carriage_lands_on_the_spot_it_left() {

@@ -487,6 +487,10 @@ pub(crate) struct Player {
     // The floor's pace at the feet the step before (in the air the body keeps its pace over the floor: it is given what
     // the floor's pace changed by, as one in a carriage that turns or slows is).
     deck_carry: Vector,
+    // (2.25 b) The tick just taken sent its keys and view relative to the express's body `deck_view - 1` (0: the world's).
+    // They are turned into the world's terms once this step's targets are set: with the body where the step leaves it,
+    // the frame the client foresaw the tick in.
+    deck_view: u8,
     envelope_logged: u64,
     // Set by the host (see QuestCommand::Gain and ::Remove): how loud everybody hears this player, and
     // whether the adapter is to close their connection.
@@ -960,6 +964,7 @@ impl Room {
                 footing: None,
                 deck: None,
                 deck_carry: Vector::ZERO,
+                deck_view: 0,
                 envelope_logged: 0,
                 gain: 100,
                 removed: false,
@@ -1309,6 +1314,7 @@ impl Room {
                     input.crouch = command.crouch;
                     input.sprint = command.sprint;
                 }
+                p.deck_view = if p.input.is_some() { command.deck } else { 0 };
                 if command.jump {
                     p.jump_pending = true;
                     p.jump_buffer = 0.25;
@@ -1330,6 +1336,14 @@ impl Room {
         self.train_timetable();
         self.kinematic_targets(false);
         let carries = self.deck_carries();
+        // Keys relative to one of the express's bodies, in the world's terms (Room::deck_yaws, the targets just set).
+        let deck_yaws = self.deck_yaws();
+        for p in self.players.values_mut() {
+            let view = std::mem::take(&mut p.deck_view);
+            if let (Some(input), Some(deck_yaw)) = (p.input.as_mut(), deck_yaws.get((view as usize).wrapping_sub(1))) {
+                (input.direction, input.yaw) = from_deck(input.direction, input.yaw, *deck_yaw);
+            }
+        }
         // Change the authoritative capsule without moving the player's feet.
         // Expanding under a ceiling is forbidden; client posture cannot override this.
         let posture: Vec<_> = self
@@ -1626,9 +1640,15 @@ impl Room {
             let ice = p.grounded && self.map.icy(at.x, at.y - p.half(), at.z);
             // On the express the legs go over its floor (the stock PlayerController's platformVelocity): what they
             // are asked is the pace over the floor, and the floor's own pace at the feet is added to it.
-            let carry = carries.get(actor).copied().unwrap_or(Vector::ZERO);
-            p.motor.state[4] = velocity.x - carry.x;
-            p.motor.state[5] = velocity.z - carry.z;
+            let (carry, turn) = carries.get(actor).copied().unwrap_or((Vector::ZERO, crate::physics::Rotation::IDENTITY));
+            // The pace over the floor is what the body goes beyond the floor's pace it was given last step (in a curve
+            // this step's is turned a little from it, and that difference is not the legs'); it turns with the
+            // carriage (Room::deck_carries), `turned` being what that adds.
+            let given = if p.deck_carry != Vector::ZERO { p.deck_carry } else { carry };
+            let over = Vector::new(velocity.x - given.x, 0., velocity.z - given.z);
+            let turned = turn * over - over;
+            p.motor.state[4] = over.x + turned.x;
+            p.motor.state[5] = over.z + turned.z;
             p.motor.advance(
                 crate::motor::Drive { keys, yaw, crouch: p.crouched, sprint: fresh && p.input.as_ref().is_some_and(|i| i.sprint), grounded: p.grounded, ice },
                 dt,
@@ -1643,8 +1663,8 @@ impl Room {
                 impulse.x = (carry.x - velocity.x) * BODY_MASS;
                 impulse.z = (carry.z - velocity.z) * BODY_MASS;
             } else if carry != Vector::ZERO && p.deck_carry != Vector::ZERO {
-                impulse.x = (carry.x - p.deck_carry.x) * BODY_MASS;
-                impulse.z = (carry.z - p.deck_carry.z) * BODY_MASS;
+                impulse.x = (carry.x - p.deck_carry.x + turned.x) * BODY_MASS;
+                impulse.z = (carry.z - p.deck_carry.z + turned.z) * BODY_MASS;
             }
             p.deck_carry = carry;
             p.jump_cooldown = (p.jump_cooldown - dt).max(0.);
