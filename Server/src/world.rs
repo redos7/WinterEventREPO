@@ -476,6 +476,12 @@ pub(crate) struct Player {
     // height of the feet the last time something held them up, and the teleport count it was taken at.
     stride: Option<(Vector, u32)>,
     footing: Option<(f32, u32)>,
+    // The express's body underfoot (motion.rs), kept through a jump off it and for up to DECK_AIR in the air: the
+    // stock controller's platform, whose pace the legs go at as the ground's.
+    deck: Option<(RigidBodyHandle, f32)>,
+    // The floor's pace at the feet the step before (in the air the body keeps its pace over the floor: it is given what
+    // the floor's pace changed by, as one in a carriage that turns or slows is).
+    deck_carry: Vector,
     envelope_logged: u64,
     // Set by the host (see QuestCommand::Gain and ::Remove): how loud everybody hears this player, and
     // whether the adapter is to close their connection.
@@ -588,6 +594,9 @@ pub(crate) fn crouching() -> SharedShape {
 /// The stock PlayerIdle material (friction 5, averaged): a body nobody drives stops within a step. PlayerMove has
 /// none at all (0, the lesser of the two).
 const IDLE_FRICTION: f32 = 5.;
+/// How long one is still carried along by the express's floor in the air after leaving it (a jump in a carriage lands
+/// in it; a jump off it lands beside the line with the pace it had).
+const DECK_AIR: f32 = 2.;
 /// A tumbling body gets a force of 10 on the same mass.
 const TUMBLE_GRAVITY: f32 = GRAVITY + 10. / BODY_MASS;
 /// It goes down with seven tenths of the pace the walker had (measured: 1.34 of 2 m/s, 3.64 of 5).
@@ -724,11 +733,22 @@ impl Room {
         let coach_body = physics
             .bodies
             .insert(RigidBodyBuilder::kinematic_position_based().build());
+        // (2.25: with the carriage's benches and end boards, as the client has had them all along: a walker in the
+        // carriage was stopped by them in the own client's foresight and not in the world.)
+        let carriage = |body| [
+            (body, [0., 0.94, 0.], [1.62, 0.30, 4.42]),
+            (body, [-0.59, 1.23, 0.], [0.36, 0.29, 3.64]),
+            (body, [0.59, 1.23, 0.], [0.36, 0.29, 3.64]),
+            (body, [0., 1.25, -2.14], [1.62, 0.42, 0.095]),
+            (body, [0., 1.25, 2.14], [1.62, 0.42, 0.095]),
+        ];
         for (body, c, size) in [
             (engine_body, [0., 1.08, -0.24], [1.40, 1.68, 4.97]),
             (engine_body, [0., 2.12, 1.59], [1.43, 1.03, 1.50]),
-            (coach_body, [0., 0.94, 0.], [1.62, 0.30, 4.42]),
-        ] {
+        ]
+        .into_iter()
+        .chain(carriage(coach_body))
+        {
             physics.colliders.insert_with_parent(
                 ColliderBuilder::cuboid(size[0] / 2., size[1] / 2., size[2] / 2.)
                     .translation(Vector::from_array(c))
@@ -740,11 +760,13 @@ impl Room {
         let car_bodies: Vec<RigidBodyHandle> = (1..crate::activities::TRAIN_CARS)
             .map(|_| {
                 let body = physics.bodies.insert(RigidBodyBuilder::kinematic_position_based().build());
-                physics.colliders.insert_with_parent(
-                    ColliderBuilder::cuboid(1.62 / 2., 0.30 / 2., 4.42 / 2.).translation(Vector::new(0., 0.94, 0.)).build(),
-                    body,
-                    &mut physics.bodies,
-                );
+                for (_, c, size) in carriage(body) {
+                    physics.colliders.insert_with_parent(
+                        ColliderBuilder::cuboid(size[0] / 2., size[1] / 2., size[2] / 2.).translation(Vector::from_array(c)).build(),
+                        body,
+                        &mut physics.bodies,
+                    );
+                }
                 body
             })
             .collect();
@@ -931,6 +953,8 @@ impl Room {
                 tumble_lock: 0.,
                 stride: None,
                 footing: None,
+                deck: None,
+                deck_carry: Vector::ZERO,
                 envelope_logged: 0,
                 gain: 100,
                 removed: false,
@@ -1300,6 +1324,7 @@ impl Room {
         self.activities.step(&self.map, self.tick);
         self.train_timetable();
         self.kinematic_targets(false);
+        let carries = self.deck_carries();
         // Change the authoritative capsule without moving the player's feet.
         // Expanding under a ceiling is forbidden; client posture cannot override this.
         let posture: Vec<_> = self
@@ -1594,8 +1619,11 @@ impl Room {
             let velocity = self.physics.bodies[p.body].linvel();
             let at = self.physics.bodies[p.body].translation();
             let ice = p.grounded && self.map.icy(at.x, at.y - p.half(), at.z);
-            p.motor.state[4] = velocity.x;
-            p.motor.state[5] = velocity.z;
+            // On the express the legs go over its floor (the stock PlayerController's platformVelocity): what they
+            // are asked is the pace over the floor, and the floor's own pace at the feet is added to it.
+            let carry = carries.get(actor).copied().unwrap_or(Vector::ZERO);
+            p.motor.state[4] = velocity.x - carry.x;
+            p.motor.state[5] = velocity.z - carry.z;
             p.motor.advance(
                 crate::motor::Drive { keys, yaw, crouch: p.crouched, sprint: fresh && p.input.as_ref().is_some_and(|i| i.sprint), grounded: p.grounded, ice },
                 dt,
@@ -1603,9 +1631,17 @@ impl Room {
             let moving = !p.motor.idle();
             let mut impulse = Vector::ZERO;
             if moving || ice {
-                impulse.x = (p.motor.state[4] - velocity.x) * BODY_MASS;
-                impulse.z = (p.motor.state[5] - velocity.z) * BODY_MASS;
+                impulse.x = (p.motor.state[4] + carry.x - velocity.x) * BODY_MASS;
+                impulse.z = (p.motor.state[5] + carry.z - velocity.z) * BODY_MASS;
+            } else if carry != Vector::ZERO && p.grounded {
+                // Asked nothing, standing on it: given the floor's pace (the stock PlatformCarryIdle).
+                impulse.x = (carry.x - velocity.x) * BODY_MASS;
+                impulse.z = (carry.z - velocity.z) * BODY_MASS;
+            } else if carry != Vector::ZERO && p.deck_carry != Vector::ZERO {
+                impulse.x = (carry.x - p.deck_carry.x) * BODY_MASS;
+                impulse.z = (carry.z - p.deck_carry.z) * BODY_MASS;
             }
+            p.deck_carry = carry;
             p.jump_cooldown = (p.jump_cooldown - dt).max(0.);
             p.coyote = if p.grounded && p.launch { 0.25 } else if p.grounded { 0. } else { (p.coyote - dt).max(0.) };
             if fresh && p.jump_buffer > 0. && p.coyote > 0. && p.jump_cooldown <= 0. {
@@ -1672,6 +1708,7 @@ impl Room {
         airy.extend(self.props.iter().enumerate().filter(|(i, _)| held_props[*i]).map(|(_, prop)| prop.collider));
         let tick = self.tick;
         let everyone: Vec<(i32, Vector)> = self.players.iter().map(|(a, p)| (*a, self.physics.bodies[p.body].translation())).collect();
+        let decks = self.deck_bodies();
         for (actor, p) in self.players.iter_mut() {
             p.applied_seq = p.last_seq;
             // The movement envelope. Positions are the server's own (a client sends where it wants to
@@ -1683,7 +1720,10 @@ impl Room {
             match p.stride.take() {
                 // Put somewhere else by the server during this step (a room starting or ending, a wrong
                 // tile, a ball field): that is not movement, and wherever it was is the new footing.
-                Some((_, warp)) if warp != p.warp => p.footing = None,
+                Some((_, warp)) if warp != p.warp => {
+                    p.footing = None;
+                    p.deck = None;
+                }
                 Some((before, _)) => {
                     let after = self.physics.bodies[p.body].translation();
                     let (mut kept, fast) = envelope_stride(before, after);
@@ -1697,7 +1737,7 @@ impl Room {
                     // What is under the feet: anything at all (`stood`), and anything that holds a body
                     // up in its own right (`held_up`: not a prop in somebody's hands, not a flying
                     // operator).
-                    let (mut stood, mut held_up) = (false, false);
+                    let (mut stood, mut held_up, mut deck) = (false, false, None);
                     for (collider, _) in self.physics.intersect_shape(
                         Pose::from_translation(Vector::new(kept.x, feet, kept.z)),
                         probe.as_ref(),
@@ -1705,7 +1745,13 @@ impl Room {
                     ) {
                         stood = true;
                         held_up |= !airy.contains(&collider);
+                        deck = deck.or(self.physics.colliders[collider].parent().filter(|b| decks.contains(b)));
                     }
+                    p.deck = match (stood, deck, p.deck) {
+                        (true, Some(body), _) => Some((body, 0.)),
+                        (false, _, Some((body, air))) if p.tumble.is_none() && air + 1. / (TICK_HZ as f32) < DECK_AIR => Some((body, air + 1. / TICK_HZ as f32)),
+                        _ => None,
+                    };
                     // The stock controller's footing: true while something is under the feet and for a
                     // tenth of a second after; not for a tenth of a second after a jump.
                     p.ground_off = (p.ground_off - 1. / TICK_HZ as f32).max(0.);
@@ -1741,7 +1787,10 @@ impl Room {
                     }
                 }
                 // Seated, riding or flying: wherever they get off is where they stand.
-                None => p.footing = None,
+                None => {
+                    p.footing = None;
+                    p.deck = None;
+                }
             }
             if let Some(kind) = tripped {
                 self.envelope_trips[usize::from(kind == "rise")] += 1;
@@ -1819,9 +1868,13 @@ impl Room {
             if let Some(hand) = self.hand_prop_sample(p, &props) {
                 row["hand_prop"] = hand;
             }
+            // On the express: where in it (motion.rs). Absent elsewhere and on older worlds.
+            if let Some(deck) = self.deck_row(p) {
+                row["deck"] = deck;
+            }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","snow","throw","throw_aim","colors","screen","tick_input"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","snow","throw","throw_aim","colors","screen","tick_input","deck"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["props"] = Value::Array(props);
         state
