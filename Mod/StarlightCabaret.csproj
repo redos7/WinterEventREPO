@@ -13,7 +13,7 @@
     <BepInExCore Condition="'$(BepInExCore)' == ''">$(CrossOverRoot)/users/crossover/AppData/Roaming/r2modmanPlus-local/REPO/profiles/Default/BepInEx/core</BepInExCore>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="$(GameManaged)/UnityEngine*.dll;$(GameManaged)/Newtonsoft.Json.dll;$(GameManaged)/Unity.TextMeshPro.dll;$(GameManaged)/PhotonUnityNetworking.dll;$(GameManaged)/PhotonRealtime.dll;$(GameManaged)/Photon3Unity3D.dll;$(GameManaged)/PhotonVoice.dll;$(GameManaged)/PhotonVoice.API.dll;$(GameManaged)/Assembly-CSharp.dll;$(BepInExCore)/0Harmony.dll;$(BepInExCore)/BepInEx.dll"><Private>false</Private></Reference>
+    <Reference Include="$(GameManaged)/UnityEngine*.dll;$(GameManaged)/Newtonsoft.Json.dll;$(GameManaged)/Unity.TextMeshPro.dll;$(GameManaged)/Unity.InputSystem.dll;$(GameManaged)/PhotonUnityNetworking.dll;$(GameManaged)/PhotonRealtime.dll;$(GameManaged)/Photon3Unity3D.dll;$(GameManaged)/PhotonVoice.dll;$(GameManaged)/PhotonVoice.API.dll;$(GameManaged)/Assembly-CSharp.dll;$(BepInExCore)/0Harmony.dll;$(BepInExCore)/BepInEx.dll"><Private>false</Private></Reference>
     <EmbeddedResource Include="../Audio/*.wav" LogicalName="CabaretAudio.%(Filename)%(Extension)" />
     <EmbeddedResource Include="StageProps/*.glb" LogicalName="StageProps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="TreeDecor/*.glb" LogicalName="TreeDecor.%(Filename)%(Extension)" />
