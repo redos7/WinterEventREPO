@@ -258,6 +258,8 @@ namespace StarlightCabaret
             owned.Add(mat);go.GetComponent<Renderer>().sharedMaterial=mat;
         }
         static string Clock(int seconds)=>(seconds/60)+":"+(seconds%60).ToString("00");
+        // 2.25: the last half minute of a room is in red, on its board and in the mission line.
+        static string Urgent(int seconds)=>seconds<=30?"<color=#FF6A50>"+Clock(seconds)+"</color>":Clock(seconds);
         // What is left of a run: its level's own limit from its real start, less what mistakes cost on hard. From a
         // server without levels, the authored limit from `started`.
         int Remaining(View view,JObject run)
@@ -383,7 +385,7 @@ namespace StarlightCabaret
             }
             // The level, and on hard what the mistakes have cost so far.
             string level=LevelWords(run);int fined=(int?)run["penalty"]??0;
-            Set(view.Board,"<b>"+view.Title+"</b>  <size=70%>"+TeamName(quest,team)+" · "+Clock(Remaining(view,run))+(level.Length>0?" · "+level:"")+(fined>0?" · штраф "+fined+" с":"")+"</size>\n"+status+(string.IsNullOrEmpty(hint)?"":"\n<size=60%><i>"+hint+"</i></size>"));
+            Set(view.Board,"<b>"+view.Title+"</b>  <size=70%>"+TeamName(quest,team)+" · "+Urgent(Remaining(view,run))+(level.Length>0?" · "+level:"")+(fined>0?" · штраф "+fined+" с":"")+"</size>\n"+status+(string.IsNullOrEmpty(hint)?"":"\n<size=60%><i>"+hint+"</i></size>"));
             var eye=Camera.main?Camera.main.transform:null;
             switch(view.Type)
             {
@@ -526,7 +528,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             // The running room in the game's own mission line.
             string hint=(string)run["hint"];
             string level=LevelWords(run);
-            SemiFunc.UIFocusText(view.Title+" · "+Clock(Remaining(view,run))+(level.Length>0?" · "+level:"")+" · "+Progress(view,(JObject)run["state"],run).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
+            SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+(level.Length>0?" · "+level:"")+" · "+Progress(view,(JObject)run["state"],run).Replace("\n"," · ").Replace("<b>","").Replace("</b>","")+(string.IsNullOrEmpty(hint)?"":" · "+hint),Color.white,new Color(1f,.85f,.3f),1f);
             Press(view);
         }
         // The host's hunt: things lie about the estate, and the server says where one is only once somebody
