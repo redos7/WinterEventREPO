@@ -85,7 +85,16 @@ def dress(m):
    # to the counter, and what is bought stands on it. (Measured on the model: the counter's top is 0.75 m up
    # and runs from 0.50 to 1.54 m out of the middle; the hut is 3 m wide.) The awning is cloth and stops nobody:
    # a box there left a gap over the counter too low to stand in, and whoever jumped up was squeezed out of it.
-   for label,x0,x1,y0,y1,z0,z1 in (('',-1.5,1.5,0,tall,-1.40,.50),(' counter',-1.5,1.5,0,.75,.50,1.54)):
+   # 2.25 (Authoring/stall225/build_stall.py): the hut is as wide and deep as before but its roof is a snowy gable,
+   # so the block stops under the eaves and the roof is six steps, each no more than about 15 cm under the snow,
+   # for a lump or a snowball to lie on; the two counter posts that carry the canopy stand on the counter's front
+   # corners; the crates beside it and the chalk easel are solid now too. The cloth is still cloth.
+   boxes=[('',-1.5,1.5,0,2.30,-1.40,.50),(' counter',-1.5,1.5,0,.75,.50,1.54)]
+   for n,(edge,top) in enumerate(((1.72,2.47),(1.40,2.65),(1.08,2.81),(.76,2.96),(.44,3.11),(.12,3.28))):
+    boxes.append((' roof %d'%n,-edge,edge,2.30 if n==0 else boxes[-1][4],top,-1.62,.72))
+   boxes+=[(' post',-1.50,-1.38,.75,1.98,1.41,1.53),(' post',1.38,1.50,.75,1.98,1.41,1.53),
+           (' crates',-2.27,-1.63,0,.86,.06,.54),(' crate',-2.17,-1.63,0,.40,.66,1.10),(' easel',1.72,2.44,0,1.30,1.19,1.81)]
+   for label,x0,x1,y0,y1,z0,z1 in boxes:
     at=placed(item,(x0+x1)/2,(z0+z1)/2);box=dict(name='Grounds MarketStall'+label,center=[at[0],round(floor+k*(y0+y1)/2,3),at[1]],size=[round(k*(x1-x0),3),round(k*(y1-y0),3),round(k*(z1-z0),3)],yaw=yaw)
     m['colliders'].append(box);added.append(box)
    spot=lambda x,z,y:(lambda at:[at[0],round(floor+k*y,3),at[1]])(placed(item,x,z))
