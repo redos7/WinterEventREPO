@@ -1131,6 +1131,9 @@ impl Room {
                 expected,
                 value,
             } => {
+                if key == "StarlightCabaret.route.balls" {
+                    return self.route_snowball(actor);
+                }
                 if key == "StarlightCabaret.loop.direction" && self.quest_voyage() {
                     return Err("voyage_running".into());
                 }
@@ -2586,6 +2589,7 @@ include!("festive.rs");
 include!("festive_props.rs");
 include!("snow.rs");
 include!("route_tests.rs");
+include!("route_world.rs");
 include!("tumble.rs");
 include!("motion.rs");
 // (The game's own cases are PhysX's: on the Rapier way back they are not expected to hold.)
