@@ -1,37 +1,53 @@
 {
-  "source": "Meshy kit217/kit217b parts kitbashed by Authoring/kit217/build.py",
+  "source": "Procedural, Authoring/stall225/build_stall.py (Blender; lantern glass and flame kept from the 2.21 model)",
   "body": "MarketStall",
-  "parts": {
-    "stall_frame": "957e531e7b84d1a1",
-    "stall_counter": "11e79a91545238a1",
-    "stall_shelf": "212057f551d040f7",
-    "stall_urn": "d7fc9c3fdffeb008",
-    "stall_awning": "b6f5112749d3f81a",
-    "stall_lantern": "f38252957353ee27",
-    "stall_signboard": "0d457b6243389ae3",
-    "stall_menu": "7019b7d59aae4c7a",
-    "stall_crates": "1d74cbe107a3adf8"
-  },
-  "runtime_triangles": 26273,
+  "runtime_triangles": 12648,
+  "body_triangles": 11736,
   "size": [
-    4.746,
-    3.55,
-    3.116
+    4.628,
+    3.529,
+    3.455
   ],
-  "height": 3.55,
+  "height": 3.529,
   "texture_size": [
     2048,
     2048
   ],
-  "meshes": [
-    "MarketStall",
-    "stall_flame",
-    "stall_glass"
-  ],
-  "runtime_sha256": "997d3cd1638737e31940410aae872f9d350be31ac8bb618768c26298ebd1f8e9",
-  "bytes": 1837400,
   "finish_map_size": [
     512,
     512
-  ]
+  ],
+  "meshes": [
+    "MarketStall",
+    "stall_bell",
+    "stall_bulbs",
+    "stall_flame",
+    "stall_glass"
+  ],
+  "colliders": {
+    "crates": {
+      "center": [
+        -1.93,
+        -0.5700000000000001
+      ],
+      "size": [
+        0.66,
+        1.05
+      ],
+      "top": 0.86
+    },
+    "easel": {
+      "center": [
+        2.0999999713897703,
+        -1.490000033378601
+      ],
+      "size": [
+        0.72,
+        0.55
+      ],
+      "yaw": 28.002718880926096
+    }
+  },
+  "runtime_sha256": "6732e74896dd9c40beccc37176c442cbf8978af655f0a9067b315b887a20704f",
+  "bytes": 2678064
 }
