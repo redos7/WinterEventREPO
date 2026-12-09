@@ -406,6 +406,9 @@ impl Room {
         body.set_angvel(Vector::ZERO, true);
         body.set_body_type(RigidBodyType::Fixed, true);
         body.set_translation(at, true);
+        if snow_trace() {
+            eprintln!("snow_trace tick {} lump {lump} fixed man {man} at {:.2?}", self.tick, at.to_array());
+        }
         let l = &mut self.snow.lumps[lump];
         l.state = LumpState::Packed;
         l.man = man as i32;
