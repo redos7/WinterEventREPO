@@ -47,4 +47,76 @@ mod route_regression {
         let props = r.activities.properties(r.tick);
         assert_eq!(props["StarlightCabaret.route.hits"], json!(before + 1));
     }
+    #[test]
+    fn a_passenger_throws_a_snowball_from_the_moving_train_and_rings_a_board() {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let track = Track::new(&map);
+        let mut r = Room::new("route".into(), map.clone(), 1).unwrap();
+        r.open = true;
+        r.join(1, "rider".into()).unwrap();
+        r.join(2, "walker".into()).unwrap();
+        // Seated in the first coach (berth 1, the right-hand bench), the train running at cruise toward the boards.
+        let (s, side, up) = TARGETS[1];
+        r.activities.progress = s + 5.30 - 14.;
+        r.activities.speed = 0.;
+        r.activities.direction = 0;
+        for _ in 0..crate::ticks(1.) {
+            r.step();
+        }
+        let car = r.map.point((track.at(r.activities.progress - 5.30) + Vector::Y * 1.3).to_array());
+        let body = r.players[&1].body;
+        r.physics.bodies[body].set_translation(car + Vector::new(0., 0.2, 0.), true);
+        r.action(1, Action::Board { berth: 1 }).unwrap();
+        for _ in 0..crate::ticks(1.) {
+            r.step();
+        }
+        r.activities.speed = 4.6;
+        r.activities.direction = 1;
+        for _ in 0..crate::ticks(0.5) {
+            r.step();
+        }
+        let before = r.activities.route.hits;
+        let mut thrown = 0;
+        let mut seq = 1;
+        // Throws when the board is about 7 m ahead and to the side, aiming at where it will be (the train's speed is added).
+        for _ in 0..crate::ticks(6.) {
+            let board = r.map.point(beside(&track, s, side, up).to_array());
+            let eye = r.eye(&r.players[&1]);
+            let to = board - eye;
+            let ahead = to.length();
+            seq += 1;
+            let lead = Vector::new(to.x, 0., to.z).normalize();
+            let heading = (track.at(r.activities.progress + 0.55) - track.at(r.activities.progress - 0.55)).normalize();
+            // Aim off by the train's own motion over the flight time.
+            // The throw that meets the board: w = to/T - train + g T/2 up, with |w| the throw's speed.
+            let mut time = ahead / 12.5;
+            let mut aim = to;
+            for _ in 0..20 {
+                aim = to / time - heading * r.activities.speed + Vector::Y * (9.81 * time / 2.);
+                time *= aim.length() / 12.5;
+            }
+            let _ = lead;
+            let pitch = (-aim.y).atan2((aim.x * aim.x + aim.z * aim.z).sqrt()).to_degrees();
+            if !aim.is_finite() || pitch.abs() > 80. {
+                r.step();
+                continue;
+            }
+            r.input(1, Input { seq, yaw: aim.x.atan2(aim.z).to_degrees(), pitch: (-aim.y).atan2((aim.x * aim.x + aim.z * aim.z).sqrt()).to_degrees(), ..Default::default() }).unwrap();
+            if thrown < 3 && ahead < 7.5 && r.activities.route.hits == before {
+                match r.action(1, Action::Property { key: "StarlightCabaret.route.balls".into(), expected: Value::Null, value: json!(1) }) {
+                    Ok(()) => thrown += 1,
+                    Err(e) => eprintln!("throw refused at {ahead:.1} m: {e}"),
+                }
+            }
+            r.step();
+        }
+        eprintln!("eye {:?} progress {}", r.eye(&r.players[&1]), r.activities.progress);
+        assert!(thrown >= 1, "a seated passenger may throw");
+        assert!(r.activities.route.hits > before, "a board was rung from the train ({thrown} thrown)");
+        assert_eq!(
+            r.action(2, Action::Property { key: "StarlightCabaret.route.balls".into(), expected: Value::Null, value: json!(1) }),
+            Err("not_aboard".into()),
+            "one on foot packs snow from the ground as ever"
+        );
+    }
 }
