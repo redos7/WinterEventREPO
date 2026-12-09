@@ -1263,7 +1263,11 @@ impl Room {
         for p in self.players.values_mut() {
             // (Standing still on its feet with nothing asked: a step more or less of it changes nothing.)
             let at_rest = p.grounded && p.motor.idle() && !p.jump_pending && self.physics.bodies[p.body].linvel().length() < 0.05;
-            if let Some(command) = p.commands.take(at_rest) {
+            let taken = p.commands.take(at_rest);
+            if player_trace() && p.commands.active {
+                eprintln!("PLAYERTRACE C {} {} {} {} {:?}", self.tick, p.commands.executed, p.commands.real, at_rest, taken.map(|c| (c.direction, c.yaw, c.jump)));
+            }
+            if let Some(command) = taken {
                 if let Some(input) = p.input.as_mut() {
                     input.direction = command.direction;
                     input.yaw = command.yaw;
@@ -1989,6 +1993,59 @@ mod stock_feel {
         }
         let wire = b.p().wire();
         assert_eq!(wire[wire.len() - 1], 0.);
+    }
+    #[test]
+    fn ticks_that_come_just_after_each_step_still_walk() {
+        // As on the stand at no delay: each tick reaches the world just after the step it belongs to.
+        let mut w = Walker::new();
+        let from = w.at();
+        let mut acked = 0u32;
+        for i in 1..=150u32 {
+            w.r.step();
+            let wire = w.p().wire();
+            if wire.len() > 28 { acked = wire[28] as u32; }
+            let flags = 0.;
+            let keys = if i > 20 { 1. } else { 0. };
+            let first = acked + 1;
+            let runs = vec![[0., keys, 0., 0., flags, (i + 1 - first.min(i + 1)) as f32]];
+            let runs = if runs[0][5] < 1. { vec![[0., keys, 0., 0., flags, 1.]] } else { runs };
+            w.seq += 1;
+            w.r.input(1, Input { seq: w.seq, direction: [0., keys], cmds: Some(crate::commands::Commands { first: first.min(i), runs }), ..Default::default() }).unwrap();
+        }
+        let p = w.p();
+        eprintln!("WALKDBG moved {:?} stalls {} drops {} executed {}", w.at() - from, p.commands.stalls, p.commands.drops, p.commands.executed);
+        assert!((w.at() - from).z > 3., "walked {:?}", w.at() - from);
+    }
+    #[test]
+    fn a_client_that_stood_still_for_two_seconds_walks_on() {
+        let mut w = Walker::new();
+        let mut index = 0u32;
+        let send = |w: &mut Walker, from: u32, to: u32| {
+            w.seq += 1;
+            let runs = vec![[0., 1., 0., 0., 0., (to - from) as f32]];
+            w.r.input(1, Input { seq: w.seq, direction: FORWARD, cmds: Some(crate::commands::Commands { first: from, runs }), ..Default::default() }).unwrap();
+        };
+        for _ in 0..30 {
+            send(&mut w, index, index + 1);
+            index += 1;
+            w.r.step();
+        }
+        // The game stands still for two seconds, then makes the hundred ticks it owes at once and sends the newest
+        // 48 of them (all a packet takes).
+        for _ in 0..100 {
+            w.r.step();
+        }
+        send(&mut w, index + 52, index + 100);
+        index += 100;
+        let at = w.at();
+        for _ in 0..60 {
+            send(&mut w, index, index + 1);
+            index += 1;
+            w.r.step();
+        }
+        let wire = w.p().wire();
+        assert!(w.p().commands.real && wire[28] as u32 + 4 >= index, "the world runs the client's ticks again: {} of {index}", wire[28]);
+        assert!((w.at() - at).z > 1., "and walks on: {:?}", w.at() - at);
     }
     #[test]
     fn a_running_jump_carries_as_far_as_the_stock_one() {
