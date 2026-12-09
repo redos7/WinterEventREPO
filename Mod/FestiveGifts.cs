@@ -20,7 +20,7 @@ namespace StarlightCabaret
                 int kind=(int)note["kind"],count=(int)note["count"];if(kind<0||kind>=Names.Length)continue;
                 bool got=((JArray)note["given"]).Any(a=>(int)a==me),full=((JArray)note["full"]).Any(a=>(int)a==me);
                 string from=(int)note["by"]==me?"Подарок себе":"Ведущий подарил вам";
-                if(got){string text=from+": "+Names[kind]+(count>1?" ×"+count:"")+" · клавиша "+(kind+6);SemiFunc.UIFocusText(text,Color.white,new Color(1f,.85f,.3f),5f);Notice(text);}
+                if(got){string text=from+": "+Names[kind]+(count>1?" ×"+count:"");SemiFunc.UIFocusText(text,Color.white,new Color(1f,.85f,.3f),5f);Notice(text+" · клавиша "+(kind+6));}
                 else if(full){string text="Ведущий раздал «"+Names[kind]+"», но ваша сумка полна (6 из 6)";SemiFunc.UIFocusText(text,Color.white,new Color(1f,.6f,.45f),5f);Notice(text);}
             }
             if(giftsSeen.Count>256)giftsSeen.Clear();

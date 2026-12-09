@@ -29,7 +29,9 @@ namespace StarlightCabaret
             var members=teams.FirstOrDefault(t=>(int)t["id"]==team)?["members"] as JArray;
             return members==null?Array.Empty<int>():members.Select(m=>(int)m).Where(here.Contains).ToArray();
         }
-        static string Whom(JObject[] teams,Func<int,string> teamLabel,int n)=>to==To.All?"всем в зале: "+People(n):to==To.Team?"команде «"+teamLabel(team)+"»: "+People(n):Name(player);
+        // «команде 2» for a team without a name, «команде «Лисы»» for a named one.
+        static string TeamWord(Func<int,string> teamLabel){string t=teamLabel(team);return t.StartsWith("команда ")?"команде "+t.Substring(8):"команде «"+t+"»";}
+        static string Whom(JObject[] teams,Func<int,string> teamLabel,int n)=>to==To.All?"всем в зале: "+People(n):to==To.Team?TeamWord(teamLabel)+": "+People(n):Name(player);
         internal static string Page(List<(string text,(string label,UnityAction action)[] buttons)> lines,JObject[] teams,Func<int,string> teamLabel,string confirming,Action<string,string,Action> confirmed,Action refresh,Action<string,string,Action<string>> ask,ref int pinned)
         {
             var none=Array.Empty<(string,UnityAction)>();
@@ -63,7 +65,7 @@ namespace StarlightCabaret
             for(int k=0;k<kinds;k++)
             {
                 int kind=k;string name=FestiveShop.Names[k];string key="gift"+k+"|"+to+"|"+team+"|"+player+"|"+count;
-                string what="выдать «"+name+"» ×"+count+" "+(to==To.All?"всем: "+whom.Length+" чел.":to==To.Team?"команде «"+teamLabel(team)+"»: "+whom.Length+" чел.":"игроку "+Name(player))+(full>0?" · у "+full+" сумка полна":"");
+                string what="выдать «"+name+"» ×"+count+" "+(to==To.All?"всем: "+whom.Length+" чел.":to==To.Team?TeamWord(teamLabel)+": "+whom.Length+" чел.":"игроку "+Name(player))+(full>0?" · у "+full+" сумка полна":"");
                 lines.Add((name+" · в лавке "+(int)prices[k]+" мон. · клавиша "+(k+6),new (string,UnityAction)[]{(confirming==key?"Точно?":verb,()=>confirmed(key,what,()=>Give(kind)))}));
             }
             lines.Add(("Напитки — только с прилавка: чашки настоящие, на весь зал их не хватит",none));
