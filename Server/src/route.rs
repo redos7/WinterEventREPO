@@ -108,6 +108,12 @@ impl Route {
     }
 }
 
+/// How far a point is from the nearest bell board (for the log).
+pub fn near_board(map: &Map, at: Vector) -> f32 {
+    let track = Track::new(map);
+    TARGETS.iter().map(|(s, side, up)| beside(&track, *s, *side, *up).distance(at)).fold(f32::INFINITY, f32::min)
+}
+
 /// Which carriage of the train `pos` is in (seated in a berth of it, or standing on its deck), if any.
 pub fn aboard(a: &Activities, map: &Map, actor: i32, pos: Vector) -> Option<usize> {
     if let Some(b) = a.berths.iter().position(|b| *b == actor) {
@@ -123,6 +129,11 @@ pub fn aboard(a: &Activities, map: &Map, actor: i32, pos: Vector) -> Option<usiz
 
 /// A passenger's intent on one of the route's properties (`name` after "StarlightCabaret.route.").
 pub fn intent(a: &mut Activities, map: &Map, actor: i32, pos: Vector, now: i32, name: &str, value: Option<i32>) -> Result<()> {
+    let result = intent_inner(a, map, actor, pos, now, name, value);
+    eprintln!("route: {name} by {actor} at {:.1} m, {:.1} m/s: {result:?} (show {}, bags {})", a.progress, a.speed, a.route.show, a.route.mails);
+    result
+}
+fn intent_inner(a: &mut Activities, map: &Map, actor: i32, pos: Vector, now: i32, name: &str, value: Option<i32>) -> Result<()> {
     let car = aboard(a, map, actor, pos).ok_or("not_aboard")?;
     let track = Track::new(map);
     match name {

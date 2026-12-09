@@ -1,0 +1,434 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Photon.Pun;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Props = ExitGames.Client.Photon.Hashtable;
+using Shape = StarlightCabaret.ClockTower.Shape;
+
+namespace StarlightCabaret
+{
+    // Things to do along the Frost Line (2.25). The places and rules are the world's (Server/src/route.rs, the same numbers
+    // here): this draws them and sends what a passenger does.
+    // - The whistle cord (G, aboard a moving train): every client hears the engine whistle and sees its steam. Pulled while
+    //   the engine runs along the western bank, the village below it answers with fireworks, for everybody at the same moment.
+    // - The mail crane before the campfire: as one's coach passes it, F reaches out and takes the bag. Everybody sees the bag
+    //   gone from the crane and lying in that coach (G there); those about are told who caught it and how many bags have been caught.
+    // - Bell boards by the line in the north-east: a snowball that bursts on one rings it, for everybody, and is counted.
+    //   A passenger throws one with T (out of the snow on the canopy, the way one looks; the world adds the train's speed).
+    // - The snow shed in the south: the engine whistles as it goes in, and inside it the train's sounds ring as in a tunnel.
+    // - The village of Ledyanka beyond the western bank: lit windows, smoking chimneys, people at their doors who wave when the
+    //   train goes by.
+    // Everything is shown only near where one is (the village within 110 m of the camera, the crane and boards within 70 m);
+    // what moves is driven by the train's position and the server's stamps, so all see the same moment.
+    [DefaultExecutionOrder(15660)]
+    internal sealed class RouteSights : MonoBehaviour
+    {
+        // Server/src/route.rs
+        internal static readonly Vector2 VillageWindow = new Vector2(104, 160);
+        internal const float MailS = 204, MailSide = -1.35f, MailUp = 1.95f, MailReach = 2.6f;
+        internal static readonly Vector3[] Targets = { new Vector3(221, -5.2f, 1.6f), new Vector3(229, 5.4f, 1.9f), new Vector3(237, -5.6f, 1.7f), new Vector3(245, 5.0f, 1.8f) };
+        const float ShedFrom = 64, ShedTo = 82;
+        internal static readonly Vector3 VillageAt = new Vector3(-49, 0, -24);
+        const string P = "StarlightCabaret.route.";
+        internal static string Hint { get; private set; } = "";
+        internal static RouteSights Instance { get; private set; }
+        internal static int Built { get; private set; }
+
+        ExcursionTrain train; ScenicTrack track; Transform root;
+        readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        Dictionary<string, Material> palette;
+        GameObject crane, village; Transform bag, carBag; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
+        readonly List<(Transform arm, float phase)> wavers = new List<(Transform, float)>();
+        ParticleSystem sparks, smoke; Light flash; AudioSource boom, ding; AudioClip boomClip, dingClip, crackleClip;
+        AudioReverbZone shed;
+        int seenWhistle = -1, seenShow = -1, seenMail = -1; readonly int[] seenRing = { -1, -1, -1, -1 };
+        float lastS, shedWhistleAt = -100; bool built;
+
+        internal void Bind(ExcursionTrain locomotive, VenueModel hall)
+        {
+            train = locomotive; root = hall.Root.transform; track = new ScenicTrack(hall.ExpressPath, hall.ExpressSouthIndex); Instance = this;
+        }
+        void Start()
+        {
+            try { Build(); built = true; }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route sights unavailable: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace); }
+        }
+        void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (Instance == this) Instance = null; Hint = ""; }
+
+        // A point beside the line: `s` along it, `side` to the right of the way of travel, `up` over the rail (root's measure).
+        Vector3 Beside(float s, float side, float up) => track.At(s) + track.Frame(s) * new Vector3(-side, up, 0);
+        Quaternion Yaw(float s) => track.Frame(s);
+        float Ground(Vector3 local, float fallback)
+        {
+            var world = root.TransformPoint(local);
+            foreach (var hit in Physics.RaycastAll(world + Vector3.up * 30, Vector3.down, 60, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
+                if (!hit.collider.GetComponentInParent<Rigidbody>()) return root.InverseTransformPoint(hit.point).y;
+            return fallback;
+        }
+        Material Paint(string name, params string[] instead)
+        {
+            foreach (var n in new[] { name }.Concat(instead)) if (palette.TryGetValue(n, out var m)) return m;
+            return palette.TryGetValue("Fresh snow", out var s) ? s : palette.Values.First();
+        }
+        GameObject Show(string name, Shape shape, Transform parent, Vector3 at, Quaternion turn)
+        {
+            var order = shape.T.Keys.ToList(); var mesh = shape.Bake(name, order); owned.Add(mesh); Built += order.Sum(n => shape.T[n].Count) / 3;
+            var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.localPosition = at; go.transform.localRotation = turn;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterials = order.Select(n => Paint(n, "Oak")).ToArray(); r.shadowCastingMode = ShadowCastingMode.Off;
+            return go;
+        }
+
+        void Build()
+        {
+            palette = new Dictionary<string, Material>();
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
+            // The mail crane: a post on the trestle's side, an arm over the line, the bag on its hook.
+            {
+                var s = new Shape(); float yRail = 0;
+                var post = Beside(MailS, MailSide - .75f, 0); float foot = Ground(post, post.y - 3f); float h = post.y - foot;
+                s.Box("Iron", new Vector3(0, -h / 2 + (MailUp + .8f) / 2, 0), new Vector3(.14f, h + MailUp + .8f, .14f));
+                s.Box("Iron", new Vector3(.38f, MailUp + .72f, 0), new Vector3(.86f, .07f, .07f));
+                s.Box("Iron", new Vector3(.20f, MailUp + .48f, 0), new Vector3(.05f, .5f, .05f));
+                s.Box("Brass", new Vector3(.75f, MailUp + .55f, 0), new Vector3(.03f, .30f, .03f));
+                s.Box("Cranberry", new Vector3(-.02f, MailUp - .2f, 0), new Vector3(.22f, .34f, .03f));
+                crane = Show("Route mail crane", s, transform, post, Yaw(MailS) * Quaternion.Euler(0, MailSide < 0 ? 180 : 0, 0)); yRail = post.y;
+                var col = crane.AddComponent<BoxCollider>(); col.center = new Vector3(0, (MailUp * .5f - .6f), 0); col.size = new Vector3(.16f, MailUp + 1.4f, .16f);
+                bag = MakeBag(crane.transform, new Vector3(.75f, MailUp + .1f, 0));
+                carBag = MakeBag(transform, Vector3.zero); carBag.gameObject.SetActive(false);
+            }
+            // The bell boards: a round target on a post, a brass bell over it.
+            for (int i = 0; i < Targets.Length; i++)
+            {
+                var t = Targets[i]; var at = Beside(t.x, t.y, t.z); var footAt = Beside(t.x, t.y, -2.4f); float foot = footAt.y; // as the world has it (route.rs)
+                var s = new Shape(); float faceSide = t.y > 0 ? -1 : 1; // the face looks at the line
+                var normal = new Vector3(faceSide, 0, 0);
+                s.Ring("Cranberry", new Vector3(faceSide * .061f, 0, 0), normal, .30f, .42f, .02f, 24);
+                s.Ring("Fresh snow", new Vector3(faceSide * .061f, 0, 0), normal, .16f, .30f, .02f, 24);
+                s.Ring("Cranberry", new Vector3(faceSide * .061f, 0, 0), normal, 0, .16f, .02f, 24);
+                s.Box("Oak", Vector3.zero, new Vector3(.12f, .84f, .84f));
+                s.Box("Iron", new Vector3(0, (foot - at.y - .42f) / 2, 0), new Vector3(.12f, at.y - foot - .42f, .12f));
+                s.Box("Iron", new Vector3(0, .52f, 0), new Vector3(.05f, .22f, .05f));
+                boards[i] = Show("Route bell board " + i, s, transform, at, Yaw(t.x));
+                var c = boards[i].AddComponent<BoxCollider>(); c.size = new Vector3(.12f, .84f, .84f);
+                var pc = boards[i].AddComponent<BoxCollider>(); pc.center = new Vector3(0, (foot - at.y - .42f) / 2, 0); pc.size = new Vector3(.12f, Mathf.Max(.2f, at.y - foot - .42f), .12f);
+                var b = new Shape(); b.Block("Brass", Vector3.zero, new Vector2(.20f, .20f), new Vector2(.07f, .07f), -.16f, 0); b.Ring("Brass", new Vector3(0, -.17f, 0), Vector3.down, 0, .035f, .03f, 8);
+                bells[i] = Show("Route bell " + i, b, boards[i].transform, new Vector3(0, .78f, 0), Quaternion.identity).transform;
+            }
+            BuildVillage();
+            // Fireworks, smoke and the echo of the shed.
+            var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
+            if (shader)
+            {
+                var dot = new Texture2D(16, 16, TextureFormat.RGBA32, false) { name = "Route spark", wrapMode = TextureWrapMode.Clamp }; owned.Add(dot);
+                for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 7.5f, y - 7.5f).magnitude / 7.5f); dot.SetPixel(x, y, new Color(1, 1, 1, d * d)); }
+                dot.Apply(false, true);
+                sparks = Particles("Route fireworks", dot, shader, 700, village.transform);
+                var main = sparks.main; main.gravityModifier = .22f;
+                var fade = sparks.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.85f, .55f), new GradientAlphaKey(0, 1) }); fade.color = g;
+                var drag = sparks.limitVelocityOverLifetime; drag.enabled = true; drag.drag = 1.1f;
+                smoke = Particles("Route chimney smoke", dot, shader, 60, village.transform);
+                main = smoke.main; main.gravityModifier = -.04f;
+                fade = smoke.colorOverLifetime; fade.enabled = true; g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(.35f, .2f), new GradientAlphaKey(0, 1) }); fade.color = g;
+                var size = smoke.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .4f), new Keyframe(1, 2.2f)));
+            }
+            var lightGo = new GameObject("Route fireworks flash"); lightGo.transform.SetParent(village.transform, false); lightGo.transform.localPosition = Vector3.up * 22;
+            flash = lightGo.AddComponent<Light>(); flash.type = LightType.Point; flash.range = 70; flash.intensity = 0; flash.shadows = LightShadows.None;
+            boom = Voice(village.transform, Vector3.up * 20, 25, 190, .55f); ding = Voice(transform, Vector3.zero, 4, 45, .5f);
+            boomClip = Synth(0); crackleClip = Synth(1); dingClip = Synth(2); owned.Add(boomClip); owned.Add(crackleClip); owned.Add(dingClip);
+            var shedGo = new GameObject("Route snow shed echo"); shedGo.transform.SetParent(transform, false); shedGo.transform.localPosition = track.At((ShedFrom + ShedTo) / 2);
+            shed = shedGo.AddComponent<AudioReverbZone>(); shed.reverbPreset = AudioReverbPreset.StoneCorridor; shed.minDistance = 7; shed.maxDistance = 11;
+            lastS = train.TravelDistance;
+            Debug.Log("[Starlight Cabaret] Route sights: mail crane at " + MailS + " m, " + Targets.Length + " bell boards, village of " + houses + " houses with " + wavers.Count + " people at their doors, " + Built + " triangles in all; fireworks " + (sparks ? "ready" : "without a shader"));
+        }
+        int houses;
+
+        Transform MakeBag(Transform parent, Vector3 at)
+        {
+            var s = new Shape();
+            s.Block("Oak", Vector3.zero, new Vector2(.30f, .22f), new Vector2(.34f, .26f), -.50f, -.15f);
+            s.Block("Oak", Vector3.zero, new Vector2(.34f, .26f), new Vector2(.10f, .08f), -.15f, -.04f);
+            s.Box("Cranberry", new Vector3(0, -.06f, 0), new Vector3(.12f, .04f, .10f));
+            s.Box("Iron", new Vector3(0, 0, 0), new Vector3(.03f, .10f, .03f));
+            s.Box("Brass", new Vector3(0, -.32f, -.13f), new Vector3(.12f, .08f, .01f));
+            return Show("Route mail bag", s, parent, at, Quaternion.identity).transform;
+        }
+
+        // Ledyanka: a few log houses with snow on their roofs and lit windows, a chapel, people at their doors.
+        void BuildVillage()
+        {
+            village = new GameObject("Route village Ledyanka"); village.transform.SetParent(transform, false);
+            float baseY = Ground(VillageAt, -2.5f); village.transform.localPosition = new Vector3(VillageAt.x, baseY, VillageAt.z);
+            var s = new Shape(); var rng = new System.Random(1225);
+            var spots = new List<(Vector3 at, float turn, float w, float d, float h)>();
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i * .7f - 2.8f, r = 8 + (float)rng.NextDouble() * 10;
+                spots.Add((new Vector3(-Mathf.Abs(Mathf.Cos(a)) * r * .35f - 1.5f, 0, Mathf.Sin(a) * r * 1.5f), (float)rng.NextDouble() * 30 - 15 + (i % 2) * 90, 4.2f + (float)rng.NextDouble() * 1.8f, 3.6f + (float)rng.NextDouble() * 1.2f, 2.6f + (float)rng.NextDouble() * .6f));
+            }
+            foreach (var (at, turn, w, d, h) in spots)
+            {
+                float y0 = Ground(village.transform.localPosition + at, baseY) - baseY - .2f;
+                var q = Quaternion.Euler(0, turn, 0); var house = new Shape();
+                house.Block("Oak", Vector3.zero, new Vector2(w, d), new Vector2(w, d), y0, y0 + h);
+                // Roof: a gable along the house's width, snow on both slopes.
+                float ridge = y0 + h + 1.6f;
+                Vector3 A(float x, float y, float z) => new Vector3(x, y, z);
+                house.Quad("Cranberry", A(-w / 2 - .3f, y0 + h - .1f, -d / 2 - .3f), A(-w / 2 - .3f, ridge, 0), A(w / 2 + .3f, ridge, 0), A(w / 2 + .3f, y0 + h - .1f, -d / 2 - .3f));
+                house.Quad("Cranberry", A(w / 2 + .3f, y0 + h - .1f, d / 2 + .3f), A(w / 2 + .3f, ridge, 0), A(-w / 2 - .3f, ridge, 0), A(-w / 2 - .3f, y0 + h - .1f, d / 2 + .3f));
+                house.Quad("Fresh snow", A(-w / 2 - .3f, y0 + h + .02f, -d / 2 - .32f), A(-w / 2 - .3f, ridge + .14f, 0), A(w / 2 + .3f, ridge + .14f, 0), A(w / 2 + .3f, y0 + h + .02f, -d / 2 - .32f));
+                house.Quad("Fresh snow", A(w / 2 + .3f, y0 + h + .02f, d / 2 + .32f), A(w / 2 + .3f, ridge + .14f, 0), A(-w / 2 - .3f, ridge + .14f, 0), A(-w / 2 - .3f, y0 + h + .02f, d / 2 + .32f));
+                foreach (float x in new[] { -w / 2, w / 2 }) house.Tri("Oak", A(x, y0 + h, -d / 2), A(x, ridge, 0), A(x, y0 + h, d / 2));
+                house.Box("Iron", new Vector3(w * .25f, ridge + .1f, d * .2f), new Vector3(.45f, 1.2f, .45f));
+                // Lit windows on the long sides, a lit door on the side that faces the line (+x after the turn below).
+                foreach (float z in new[] { -d / 2 - .02f, d / 2 + .02f }) foreach (float x in new[] { -w * .27f, w * .27f })
+                        house.Box("Filament honey", new Vector3(x, y0 + 1.45f, z), new Vector3(.7f, .6f, .04f));
+                house.Box("Filament honey", new Vector3(w / 2 + .02f, y0 + 1.05f, 0), new Vector3(.04f, 1.9f, .9f));
+                Show("Route village house", house, village.transform, at, q);
+                if (smokeSpots.Count < 6) smokeSpots.Add(at + q * new Vector3(w * .25f, ridge + .8f, d * .2f));
+                // Somebody at the door who waves when the train goes by.
+                if (wavers.Count < 5)
+                {
+                    var person = new Shape(); var dark = "Iron";
+                    person.Block(dark, Vector3.zero, new Vector2(.42f, .32f), new Vector2(.30f, .24f), 0, 1.15f);
+                    person.Block(dark, new Vector3(0, 0, 0), new Vector2(.22f, .22f), new Vector2(.18f, .18f), 1.15f, 1.45f);
+                    person.Block("Cranberry", Vector3.zero, new Vector2(.24f, .24f), new Vector2(.04f, .04f), 1.44f, 1.68f);
+                    var p = Show("Route villager", person, village.transform, at + q * new Vector3(w / 2 + .9f, y0, .5f), q * Quaternion.Euler(0, 90, 0));
+                    var arm = new Shape(); arm.Box(dark, new Vector3(0, .28f, 0), new Vector3(.09f, .56f, .09f));
+                    var armGo = Show("Route villager arm", arm, p.transform, new Vector3(.22f, 1.12f, 0), Quaternion.Euler(0, 0, -160));
+                    wavers.Add((armGo.transform, wavers.Count * 1.3f));
+                }
+                houses++;
+            }
+            // The chapel: a small tower with a lit window and a gilt dome.
+            var chapel = new Shape(); float cy = Ground(village.transform.localPosition + new Vector3(-5, 0, 14), baseY) - baseY - .2f;
+            chapel.Block("Oak", Vector3.zero, new Vector2(3.4f, 3.4f), new Vector2(3.4f, 3.4f), cy, cy + 6.5f);
+            chapel.Block("Fresh snow", Vector3.zero, new Vector2(3.8f, 3.8f), new Vector2(.3f, .3f), cy + 6.5f, cy + 8.6f);
+            chapel.Block("Brass", Vector3.zero, new Vector2(1.1f, 1.1f), new Vector2(.05f, .05f), cy + 8.4f, cy + 10.2f);
+            chapel.Box("Filament honey", new Vector3(1.72f, cy + 4.6f, 0), new Vector3(.04f, 1.1f, .6f));
+            Show("Route village chapel", chapel, village.transform, new Vector3(-5, 0, 14), Quaternion.identity);
+            houses++;
+        }
+        readonly List<Vector3> smokeSpots = new List<Vector3>();
+
+        ParticleSystem Particles(string name, Texture2D dot, Shader shader, int most, Transform parent)
+        {
+            var go = new GameObject(name); go.transform.SetParent(parent, false);
+            var system = go.AddComponent<ParticleSystem>(); system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main; main.playOnAwake = false; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = most; main.startSpeed = 0;
+            var emission = system.emission; emission.enabled = false; var shape = system.shape; shape.enabled = false;
+            var paint = new Material(shader) { name = name, mainTexture = dot }; owned.Add(paint);
+            var renderer = go.GetComponent<ParticleSystemRenderer>(); renderer.sharedMaterial = paint; renderer.renderMode = ParticleSystemRenderMode.Billboard; renderer.shadowCastingMode = ShadowCastingMode.Off;
+            system.Play(); return system;
+        }
+        AudioSource Voice(Transform parent, Vector3 at, float near, float far, float volume)
+        {
+            var go = new GameObject("Route voice"); go.transform.SetParent(parent, false); go.transform.localPosition = at;
+            var a = go.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 1; a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = near; a.maxDistance = far; a.volume = volume; return a;
+        }
+        static AudioClip Synth(int kind)
+        {
+            const int hz = 22050; int n = kind == 0 ? hz * 2 : kind == 1 ? hz : hz * 3 / 2; var x = new float[n]; var rnd = new System.Random(31 + kind); float lp = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / hz, w = (float)rnd.NextDouble() * 2 - 1;
+                if (kind == 0) { lp = .93f * lp + .07f * w; x[i] = (lp * 3.2f + .4f * Mathf.Sin(2 * Mathf.PI * 52 * t)) * Mathf.Exp(-t * 2.6f) * Mathf.Min(1, t * 400); }
+                else if (kind == 1) { x[i] = (rnd.NextDouble() < .006 * Mathf.Exp(-t * 2) ? 1 : 0) * w * 1.6f + x[Math.Max(0, i - 1)] * .55f; }
+                else x[i] = (.45f * Mathf.Sin(2 * Mathf.PI * 1568 * t) + .25f * Mathf.Sin(2 * Mathf.PI * 3920 * t) + .15f * Mathf.Sin(2 * Mathf.PI * 2350 * t)) * Mathf.Exp(-t * 3.2f) * Mathf.Min(1, t * 2000);
+            }
+            var clip = AudioClip.Create(kind == 0 ? "Firework boom" : kind == 1 ? "Firework crackle" : "Route bell", n, 1, hz, false); clip.SetData(x, 0); return clip;
+        }
+
+        static int Read(string key) => CabaretNetwork.Online && CabaretNetwork.Room != null && CabaretNetwork.Room.CustomProperties[P + key] is int v ? v : 0;
+        static bool Served => NativeCabaretClient.Active && CabaretNetwork.Online && CabaretNetwork.Room != null && CabaretNetwork.Room.CustomProperties.ContainsKey(P + "whistle");
+        static float Age(int stamp) => stamp == 0 ? float.PositiveInfinity : PostRules.Age(CabaretNetwork.Timestamp, stamp);
+        static void Send(string key, int value) { var room = CabaretNetwork.Room; room.SetCustomProperties(new Props { { P + key, value } }, new Props { { P + key, Read(key) } }); }
+
+        /// The coach (0 = behind the engine) a player is in, seated or standing on its deck, or -1.
+        int CoachOf(Vector3 world)
+        {
+            var car = ExcursionTrain.CarNear(world); if (!car) return -1;
+            var local = car.InverseTransformPoint(world);
+            if (Mathf.Abs(local.x) > 1.1f || Mathf.Abs(local.z) > 2.45f || local.y < -.2f || local.y > 3.4f) return -1;
+            var name = car.name; int n = name.LastIndexOf(' ');
+            return name.StartsWith("Guided passenger carriage ") && int.TryParse(name.Substring(n + 1), out int k) ? k - 1 : 0;
+        }
+        float CoachS(int coach) => track.Wrap(train.TravelDistance - 5.30f - coach * 4.9f);
+        float Speed => TrainRoute.Speed;
+
+        void Update()
+        {
+            Hint = "";
+            if (!built || train == null) return;
+            var cam = Camera.main; var eye = cam ? root.InverseTransformPoint(cam.transform.position) : Vector3.zero;
+            float s = train.TravelDistance;
+            // What is drawn: the village within 110 m, the crane and boards within 70 m of the eye.
+            bool nearVillage = (new Vector2(eye.x, eye.z) - new Vector2(village.transform.localPosition.x, village.transform.localPosition.z)).sqrMagnitude < 110 * 110;
+            if (village.activeSelf != nearVillage) village.SetActive(nearVillage);
+            bool nearCrane = (eye - crane.transform.localPosition).sqrMagnitude < 70 * 70; if (crane.activeSelf != nearCrane) crane.SetActive(nearCrane);
+            for (int i = 0; i < boards.Length; i++) { bool near = (eye - boards[i].transform.localPosition).sqrMagnitude < 70 * 70; if (boards[i].activeSelf != near) boards[i].SetActive(near); }
+            Shed(s); lastS = s;
+            if (nearVillage) Village(s);
+            if (!Served) return;
+            if (pendingThrow > 0 && Time.frameCount >= pendingThrow) { pendingThrow = 0; Act("snowball"); }
+            React();
+            Passenger();
+        }
+
+        // The engine whistles as it goes into the snow shed (each client at the same point of the line).
+        void Shed(float s)
+        {
+            if (Speed > .6f && track.Delta(lastS, s) > 0 && track.Delta(lastS, ShedFrom - 3) >= 0 && track.Delta(s, ShedFrom - 3) < 0 && Time.time - shedWhistleAt > 10)
+            { shedWhistleAt = Time.time; var sounds = root.GetComponentInChildren<TrainSounds>(); if (sounds) sounds.Blow(); }
+        }
+
+        float waveUntil;
+        void Village(float s)
+        {
+            float t = Time.time;
+            bool passing = Speed > .4f && s > VillageWindow.x - 15 && s < VillageWindow.y + 10;
+            if (passing) waveUntil = t + 4;
+            foreach (var (arm, phase) in wavers)
+            {
+                if (!arm) continue; float target = t < waveUntil ? -160 + 35 * Mathf.Sin(t * 7 + phase) : -12;
+                var e = arm.localEulerAngles; float z = Mathf.LerpAngle(e.z, target, 1 - Mathf.Exp(-6 * Time.deltaTime)); arm.localRotation = Quaternion.Euler(0, 0, z);
+            }
+            if (smoke && Time.frameCount % 20 == 0) foreach (var spot in smokeSpots) smoke.Emit(new ParticleSystem.EmitParams { position = village.transform.TransformPoint(spot), velocity = new Vector3(.35f, .7f, .15f), startSize = .8f, startLifetime = 5f, startColor = new Color(.55f, .58f, .65f, .5f) }, 1);
+            // Fireworks: eight rockets on the server's stamp, the same for everybody.
+            float age = Age(Read("show"));
+            if (sparks && age < 12)
+            {
+                int stamp = Read("show");
+                for (int k = 0; k < 8; k++)
+                {
+                    float at = .6f + k * 1.15f + ((stamp >> (k % 8)) & 3) * .2f;
+                    if (age >= at && age - Time.deltaTime < at)
+                    {
+                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-6 + (float)rnd.NextDouble() * 14, 17 + (float)rnd.NextDouble() * 9, -10 + (float)rnd.NextDouble() * 20);
+                        var colors = new[] { new Color(1f, .78f, .35f), new Color(1f, .35f, .35f), new Color(.5f, .85f, 1f), new Color(.7f, 1f, .6f), new Color(1f, .6f, .95f) };
+                        var c = colors[rnd.Next(colors.Length)]; var world = village.transform.TransformPoint(where);
+                        for (int q = 0; q < 80; q++) sparks.Emit(new ParticleSystem.EmitParams { position = world, velocity = UnityEngine.Random.onUnitSphere * (6.5f + (float)rnd.NextDouble() * 2), startSize = .32f, startLifetime = 1.6f + (float)rnd.NextDouble() * .8f, startColor = c }, 1);
+                        flash.color = c; flash.intensity = 6; flash.transform.position = world;
+                        if (boom) { boom.transform.position = world; boom.PlayOneShot(boomClip); boom.PlayOneShot(crackleClip, .5f); }
+                    }
+                    // The rocket going up before it bursts.
+                    if (age >= at - .55f && age < at && Time.frameCount % 2 == 0)
+                    {
+                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-6 + (float)rnd.NextDouble() * 14, 17 + (float)rnd.NextDouble() * 9, -10 + (float)rnd.NextDouble() * 20);
+                        var up = village.transform.TransformPoint(Vector3.Lerp(new Vector3(where.x, 2, where.z), where, (age - at + .55f) / .55f));
+                        sparks.Emit(new ParticleSystem.EmitParams { position = up, velocity = Vector3.down * .5f, startSize = .2f, startLifetime = .5f, startColor = new Color(1f, .85f, .5f) }, 1);
+                    }
+                }
+            }
+            if (flash) flash.intensity = Mathf.MoveTowards(flash.intensity, 0, Time.deltaTime * 9);
+        }
+
+        // What the server says happened: whistle, fireworks, the bag, the bells.
+        void React()
+        {
+            int whistle = Read("whistle");
+            if (whistle != seenWhistle) { if (seenWhistle >= 0 && Age(whistle) < 1.5f) { var sounds = root.GetComponentInChildren<TrainSounds>(); if (sounds) sounds.Blow(); } seenWhistle = whistle; }
+            int show = Read("show");
+            if (show != seenShow) { if (seenShow >= 0 && Age(show) < 2 && Aboard() >= 0) SemiFunc.UIFocusText("Ледянка отвечает фейерверком!", Color.white, new Color(1f, .85f, .45f), 3f); seenShow = show; }
+            int mail = Read("mail");
+            if (mail != seenMail)
+            {
+                if (bag) bag.gameObject.SetActive(mail == 0);
+                if (mail != 0)
+                {
+                    // The bag lies on the floor of the coach that was at the crane when it was taken.
+                    float at = track.Wrap(train.TravelDistance - Age(mail) * Mathf.Max(Speed, 0)); int best = 0; float least = float.MaxValue;
+                    for (int c = 0; c < 5; c++) { float d = Mathf.Abs(track.Delta(track.Wrap(at - 5.30f - c * 4.9f), MailS)); if (d < least) { least = d; best = c; } }
+                    var car = CarTransform(best);
+                    if (car && Age(mail) < 40) { carBag.SetParent(car, false); carBag.localPosition = new Vector3(0, 1.55f, 0); carBag.localRotation = Quaternion.Euler(0, 30, 75); carBag.gameObject.SetActive(true); }
+                    if (seenMail >= 0 && Age(mail) < 3)
+                    {
+                        int by = Read("mailBy"), count = Read("mails"); string name = Name(by);
+                        var pc = PlayerController.instance; bool about = Aboard() >= 0 || (pc && (root.InverseTransformPoint(pc.transform.position) - crane.transform.localPosition).magnitude < 30);
+                        if (about) SemiFunc.UIFocusText((by == CabaretNetwork.Actor ? "Вы поймали мешок с почтой!" : name + " ловит мешок с почтой!") + "   Всего мешков: " + count, Color.white, new Color(1f, .85f, .45f), 3.5f);
+                        Debug.Log("[Starlight Cabaret] Route: the mail bag was caught by " + by + " (" + count + " in all), shown in coach " + (best + 1));
+                    }
+                }
+                else if (carBag) carBag.gameObject.SetActive(false);
+                seenMail = mail;
+            }
+            for (int i = 0; i < bells.Length; i++)
+            {
+                int ring = Read("ring" + i);
+                if (ring != seenRing[i]) { if (seenRing[i] >= 0 && Age(ring) < 2 && ding && boards[i].activeInHierarchy) { ding.transform.position = bells[i].position; ding.pitch = 1 + i * .09f; ding.PlayOneShot(dingClip); } seenRing[i] = ring; }
+                float age = Age(ring);
+                if (bells[i] && age < 3) bells[i].localRotation = Quaternion.Euler(0, 0, 28 * Mathf.Sin(age * 14) * Mathf.Exp(-age * 1.6f));
+            }
+        }
+        Transform CarTransform(int coach)
+        {
+            var name = coach == 0 ? "Guided passenger carriage" : "Guided passenger carriage " + (coach + 1);
+            foreach (Transform child in root) if (child.name == name) return child; return null;
+        }
+        static string Name(int actor)
+        {
+            var room = PhotonNetwork.CurrentRoom; if (room != null && room.Players.TryGetValue(actor, out var p) && !string.IsNullOrEmpty(p.NickName)) return p.NickName;
+            return "Пассажир";
+        }
+        int Aboard() { var pc = PlayerController.instance; if (!pc || !pc.rb) return -1; return train.OccupiedBy(CabaretNetwork.Actor) ? Mathf.Max(0, CoachOf(pc.rb.position)) : CoachOf(pc.rb.position); }
+
+        float nextKey; int pendingThrow;
+        // A passenger's key: F pulls the cord, or at the crane reaches for the bag.
+        void Passenger()
+        {
+            if (QuestRooms.NightRun) return;
+            int coach = Aboard(); if (coach < 0 || Speed < .4f) return;
+            bool input = Cursor.lockState == CursorLockMode.Locked && !Cursor.visible;
+            float cs = CoachS(coach), toCrane = track.Delta(cs, MailS);
+            bool bagThere = Read("mail") == 0;
+            string act = bagThere && toCrane > -MailReach && toCrane < 9 ? "mail" : "whistle";
+            Hint = act == "mail" ? (Mathf.Abs(toCrane) <= MailReach ? "G   Схватить мешок с почтой!" : "G   Мешок с почтой на кране — приготовьтесь") : "G   Дёрнуть шнур свистка";
+            int hits = Read("hits"); var at = cs; bool bells = Targets.Any(t => { float d = track.Delta(at, t.x); return d > -6 && d < 22; });
+            if (bells) Hint = "T   Снежок в колокол (попаданий: " + hits + ")   •   " + Hint;
+            var keys = UnityEngine.InputSystem.Keyboard.current;
+            bool Down(KeyCode legacy, UnityEngine.InputSystem.Key key) => Input.GetKeyDown(legacy) || keys != null && keys[key].wasPressedThisFrame;
+            if (input && Time.unscaledTime >= nextKey)
+            {
+                if (Down(KeyCode.G, UnityEngine.InputSystem.Key.G)) { nextKey = Time.unscaledTime + .4f; Act(act); }
+                else if (Down(KeyCode.T, UnityEngine.InputSystem.Key.T)) { nextKey = Time.unscaledTime + 1.2f; Act("snowball"); }
+            }
+        }
+        void Act(string what)
+        {
+            if (what == "mail") Send("mail", CabaretNetwork.Actor); else if (what == "snowball") Send("balls", Read("balls") + 1); else Send("whistle", 1);
+            Debug.Log("[Starlight Cabaret] Route: " + what + " asked at s " + train.TravelDistance.ToString("F1") + " speed " + Speed.ToString("F2"));
+        }
+
+        // For the stand's probe: what a passenger could do at this point of the line, and doing it as the key would.
+        internal static string ProbePlan(float s)
+        {
+            var me = Instance; if (me == null || !Served) return "";
+            int coach = me.Aboard(); if (coach < 0 || me.Speed < .4f) return "";
+            float cs = me.CoachS(coach);
+            if (Read("mail") == 0 && Mathf.Abs(me.track.Delta(cs, MailS)) < 1.8f) return "mail";
+            if (s > VillageWindow.x + 12 && s < VillageWindow.y - 20) return "whistle-village";
+            if (s > 30 && s < 50) return "whistle";
+            float toBoard = me.track.Delta(cs, Targets[1].x);
+            if (toBoard > 15 && toBoard < 17) return "snowball1";
+            if (toBoard > 9 && toBoard < 11) return "snowball2";
+            if (toBoard > 3 && toBoard < 5) return "snowball3";
+            return "";
+        }
+        internal static string Probe(string what)
+        {
+            var me = Instance; if (me == null) return "";
+            if (what == "mail") { me.Act("mail"); return P + "mail"; }
+            if (what.StartsWith("snowball"))
+            {
+                // Looks where a throw at 12.5 m/s, with the train's speed added and the fall of the ball, meets board 1.
+                var cam = Camera.main; var t = Targets[1]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z)); var eye = cam.transform.position;
+                var to = board - eye; var heading = me.root.TransformDirection(me.track.Heading(me.train.TravelDistance)); float time = to.magnitude / 12.5f; var aim = to;
+                for (int i = 0; i < 20; i++) { aim = to / time - heading * me.Speed + Vector3.up * (9.81f * time / 2); time *= aim.magnitude / 12.5f; }
+                if (CameraAim.Instance) CameraAim.Instance.SetPlayerAim(Quaternion.LookRotation(aim), true);
+                me.pendingThrow = Time.frameCount + 12; return P + "balls";
+            }
+            me.Act("whistle"); return what == "whistle-village" ? P + "show" : P + "whistle";
+        }
+    }
+}

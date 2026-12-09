@@ -101,7 +101,7 @@ namespace StarlightCabaret
                     post=new MidnightPost(hall);encore=new CandlelightEncore(hall);line=new WinterglassLine(hall);
                     train=new ExcursionTrain(hall,Travel);
                     root.AddComponent<TrainVisuals>().Bind(train);
-                    root.AddComponent<TrainRoute>().Bind(train,hall);
+                    root.AddComponent<TrainRoute>().Bind(train,hall);root.AddComponent<RouteSights>().Bind(train,hall);
                     chairs=new CabaretSeats(hall,Travel);
                     drinks=new CabaretDrinks(hall);
                     root.AddComponent<DrinkPresentation>().Drinks=drinks;
@@ -432,6 +432,8 @@ namespace StarlightCabaret
         void LateUpdate(){Tick();ShowPrompt();}
         void ShowPrompt()
         {
+            // What a passenger can do along the line (2.25): said beside whatever else is said.
+            if(RouteSights.Hint.Length>0)hint=hint.Length>0?hint+"   •   "+RouteSights.Hint:RouteSights.Hint;
             promptShown=false;if(hint.Length==0)return;
             // A quest room already said what this is (a lock sign, a pipe, a hidden thing): that is the prompt.
             if(QuestRooms.PromptFrame==Time.frameCount){promptShown=true;return;}
