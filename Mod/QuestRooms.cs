@@ -271,6 +271,50 @@ namespace StarlightCabaret
         // How a room is told it is not played at normal: on its board and in the mission line.
         static string LevelWords(JObject run)=>(string)run?["level"]=="hard"?"сложный уровень":(string)run?["level"]=="easy"?"лёгкий уровень":"";
         static bool Hard(JObject run)=>(string)run?["level"]=="hard";
+        // 2.25: a step forward and a slip are heard and seen in the room, as the game's own menus sound them: the stock
+        // confirm for a step (a digit in, a parcel set down, a pair found), the stock deny for a mistake, and the board
+        // flashes green or red for half a second. Members in the room only; the first state seen of a run is not news.
+        string cueRun;int cueStep,cueSlips;float flashAt=-9;Color flashColor;View flashView;Color flashBase;
+        static int Steps(View view,JObject state)
+        {
+            int I(string key)=>(int?)state[key]??0;
+            switch(view.Type)
+            {
+                case "wardrobe":return state["photo"] is JObject torn?((bool?)torn["found"]==true?1:0)+((bool?)torn["placed"]==true?1:0):0;
+                case "sequence":case "voyage":case "cellar":return I("entered");
+                case "deliver":case "sort":return I("placed");
+                case "order":return I("done");case "toss":return I("hit");case "memory":return I("matched");
+                case "mirrors":return I("lit");case "gather":return I("inside");case "floor":return I("arrived");
+                case "relay":return I("streak");case "simon":case "plates":return I("round");
+            }
+            return 0;
+        }
+        static void Chime(bool good)
+        {
+            var menu=MenuManager.instance;var at=Camera.main?Camera.main.transform.position:Vector3.zero;
+            if(menu)(good?menu.soundConfirm:menu.soundDeny)?.Play(at);
+        }
+        void Cue(View view,JObject run)
+        {
+            if(!(run["state"] is JObject state))return;
+            string id=view.Id+"@"+((ulong?)run["begun"]??(ulong?)run["started"]??0);int step=Steps(view,state),slips=(int?)run["mistakes"]??0;
+            if(cueRun==id)
+            {
+                // The creaking floor cracks under a wrong step and the drawers of memory are learnt by mismatching: no buzzer there.
+                bool slipped=slips>cueSlips&&view.Type!="floor"&&view.Type!="memory";
+                if(slipped){Chime(false);Flash(view,new Color(1f,.42f,.32f));Debug.Log("[Native Cabaret] QUEST CUE slip "+view.Id+" "+slips);}
+                else if(step>cueStep){Chime(true);Flash(view,Green);Debug.Log("[Native Cabaret] QUEST CUE step "+view.Id+" "+step);}
+            }
+            cueRun=id;cueStep=step;cueSlips=slips;
+            // Back to the board's own colour after the flash.
+            if(flashView!=null&&flashView.Board?.Text){float t=(Time.time-flashAt)/.6f;flashView.Board.Text.color=t>=1?flashBase:Color.Lerp(flashColor,flashBase,t*t);if(t>=1)flashView=null;}
+        }
+        void Flash(View view,Color color)
+        {
+            if(view.Board==null||!view.Board.Text)return;
+            if(flashView!=view){if(flashView!=null&&flashView.Board?.Text)flashView.Board.Text.color=flashBase;flashBase=view.Board.Text.color;}
+            flashView=view;flashColor=color;flashAt=Time.time;
+        }
         static string TeamName(JObject quest,int team){var t=quest["teams"]?.FirstOrDefault(x=>(int)x["id"]==team);string name=(string)t?["name"];return string.IsNullOrEmpty(name)?"Команда "+team:name;}
         // Short line under the room title: what the puzzle's public state says right now. A level's own numbers
         // (`hold`, `band`, `pairs`, `length`, `rounds`, ...) come with the state; from a server without levels, from the room.
@@ -525,6 +569,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             if(here<0||here>=views.Length)return;
             var view=views[here];var run=(JObject)runs[here];int team=(int?)run["team"]??0;if(team==0)return;
             if(!Member(quest,team))return;
+            Cue(view,run);
             // The running room in the game's own mission line.
             string hint=(string)run["hint"];
             string level=LevelWords(run);
@@ -616,6 +661,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             {
                 var last=(JObject)list[count-1];string outcome=(string)last["outcome"];if(outcome=="solved")NightSky.Surge(1);string title=views.FirstOrDefault(v=>v.Id==(string)last["room"])?.Title??"";
                 bool ours=quest["teams"]?.Any(t=>(int)t["id"]==(int)last["team"]&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
+                if(ours&&outcome!="skipped")Chime(outcome=="solved");
                 if(ours)Banner(outcome=="solved"?"РЕШЕНО":outcome=="timeout"?"ВРЕМЯ ВЫШЛО":"КОМНАТА ЗАКРЫТА",outcome=="solved"?new Color(.4f,1f,.5f):new Color(1f,.5f,.35f),4);
                 else if(outcome=="solved")SemiFunc.UIFocusText(TeamName(quest,(int)last["team"])+" прошла «"+title+"» — на часах "+now+" из "+((int?)built?["goal"]??12),Color.white,new Color(1f,.85f,.3f),5f);
             }
