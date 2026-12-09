@@ -115,7 +115,8 @@ namespace StarlightCabaret {
    bool dj=role=="dj";
    if(dj&&hud==null&&helpLabel)hud=new DjHud(helpLabel);
    hud?.Frame(dj);
-   if(helpLabel&&!dj){helpLabel.text=help;helpLabel.enabled=help.Length>0;}
+   // (While the desk is open its own rows say all this, and its «Назад» sits where the line is.)
+   if(helpLabel&&!dj){helpLabel.text=help;helpLabel.enabled=help.Length>0&&!QuestConsole.DeskOpen;}
   }
   DjHud hud;
   internal static float MeterShown{get;set;}
