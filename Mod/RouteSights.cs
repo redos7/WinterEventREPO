@@ -134,7 +134,7 @@ namespace StarlightCabaret
                 var size = smoke.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .4f), new Keyframe(1, 2.2f)));
             }
             var lightGo = new GameObject("Route fireworks flash"); lightGo.transform.SetParent(village.transform, false); lightGo.transform.localPosition = Vector3.up * 22;
-            flash = lightGo.AddComponent<Light>(); flash.type = LightType.Point; flash.range = 70; flash.intensity = 0; flash.shadows = LightShadows.None;
+            flash = lightGo.AddComponent<Light>(); flash.type = LightType.Point; flash.range = 38; flash.intensity = 0; flash.shadows = LightShadows.None;
             boom = Voice(village.transform, Vector3.up * 20, 25, 190, .55f); ding = Voice(transform, Vector3.zero, 4, 45, .5f);
             boomClip = Synth(0); crackleClip = Synth(1); dingClip = Synth(2); owned.Add(boomClip); owned.Add(crackleClip); owned.Add(dingClip);
             var shedGo = new GameObject("Route snow shed echo"); shedGo.transform.SetParent(transform, false); shedGo.transform.localPosition = track.At((ShedFrom + ShedTo) / 2);
@@ -305,17 +305,17 @@ namespace StarlightCabaret
                     float at = .6f + k * 1.15f + ((stamp >> (k % 8)) & 3) * .2f;
                     if (age >= at && age - Time.deltaTime < at)
                     {
-                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-6 + (float)rnd.NextDouble() * 14, 17 + (float)rnd.NextDouble() * 9, -10 + (float)rnd.NextDouble() * 20);
+                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-12 - (float)rnd.NextDouble() * 10, 11 + (float)rnd.NextDouble() * 6, -12 + (float)rnd.NextDouble() * 24);
                         var colors = new[] { new Color(1f, .78f, .35f), new Color(1f, .35f, .35f), new Color(.5f, .85f, 1f), new Color(.7f, 1f, .6f), new Color(1f, .6f, .95f) };
                         var c = colors[rnd.Next(colors.Length)]; var world = village.transform.TransformPoint(where);
-                        for (int q = 0; q < 80; q++) sparks.Emit(new ParticleSystem.EmitParams { position = world, velocity = UnityEngine.Random.onUnitSphere * (6.5f + (float)rnd.NextDouble() * 2), startSize = .32f, startLifetime = 1.6f + (float)rnd.NextDouble() * .8f, startColor = c }, 1);
-                        flash.color = c; flash.intensity = 6; flash.transform.position = world;
+                        for (int q = 0; q < 80; q++) sparks.Emit(new ParticleSystem.EmitParams { position = world, velocity = UnityEngine.Random.onUnitSphere * (6.5f + (float)rnd.NextDouble() * 2), startSize = .55f, startLifetime = 1.6f + (float)rnd.NextDouble() * .8f, startColor = c }, 1);
+                        flash.color = Color.Lerp(c, Color.white, .5f); flash.intensity = 2.2f; flash.transform.position = world;
                         if (boom) { boom.transform.position = world; boom.PlayOneShot(boomClip); boom.PlayOneShot(crackleClip, .5f); }
                     }
                     // The rocket going up before it bursts.
                     if (age >= at - .55f && age < at && Time.frameCount % 2 == 0)
                     {
-                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-6 + (float)rnd.NextDouble() * 14, 17 + (float)rnd.NextDouble() * 9, -10 + (float)rnd.NextDouble() * 20);
+                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-12 - (float)rnd.NextDouble() * 10, 11 + (float)rnd.NextDouble() * 6, -12 + (float)rnd.NextDouble() * 24);
                         var up = village.transform.TransformPoint(Vector3.Lerp(new Vector3(where.x, 2, where.z), where, (age - at + .55f) / .55f));
                         sparks.Emit(new ParticleSystem.EmitParams { position = up, velocity = Vector3.down * .5f, startSize = .2f, startLifetime = .5f, startColor = new Color(1f, .85f, .5f) }, 1);
                     }

@@ -18,7 +18,7 @@ namespace StarlightCabaret
     // triangles); the lantern's swing is a few multiplications a frame per coach.
     internal sealed class TrainDress : MonoBehaviour
     {
-        internal const float Eave = 2.95f, Crown = 3.22f, HalfWidth = 1.02f, HalfLength = 2.34f;
+        internal const float Eave = 3.55f, Crown = 3.85f, HalfWidth = 1.02f, HalfLength = 2.34f;
         Transform pivot; Vector3 lastPos, lastVel; float swingX, swingZ, rateX, rateZ; bool primed;
         internal static int Triangles { get; private set; }
 
@@ -38,9 +38,9 @@ namespace StarlightCabaret
                     s.Box("Brass", new Vector3(x, (1.47f + Eave) / 2, z), new Vector3(.055f, Eave - 1.47f, .055f));
                     s.Box("Brass", new Vector3(x, 1.50f, z), new Vector3(.10f, .06f, .10f));
                     // A curtain tied back to the post: gathered cloth, narrow at the tie.
-                    s.Block("Wine", new Vector3(x - Mathf.Sign(x) * .05f, 0, z - Mathf.Sign(z) * .09f), new Vector2(.12f, .16f), new Vector2(.05f, .06f), 1.62f, 2.20f);
-                    s.Block("Wine", new Vector3(x - Mathf.Sign(x) * .05f, 0, z - Mathf.Sign(z) * .09f), new Vector2(.05f, .06f), new Vector2(.20f, .22f), 2.20f, Eave - .04f);
-                    s.Box("Brass", new Vector3(x - Mathf.Sign(x) * .05f, 2.20f, z - Mathf.Sign(z) * .09f), new Vector3(.07f, .03f, .08f));
+                    s.Block("Wine", new Vector3(x - Mathf.Sign(x) * .05f, 0, z - Mathf.Sign(z) * .09f), new Vector2(.12f, .16f), new Vector2(.05f, .06f), 1.62f, 2.55f);
+                    s.Block("Wine", new Vector3(x - Mathf.Sign(x) * .05f, 0, z - Mathf.Sign(z) * .09f), new Vector2(.05f, .06f), new Vector2(.20f, .22f), 2.55f, Eave - .04f);
+                    s.Box("Brass", new Vector3(x - Mathf.Sign(x) * .05f, 2.55f, z - Mathf.Sign(z) * .09f), new Vector3(.07f, .03f, .08f));
                 }
             const int Across = 10, Along = 14;
             float Roof(float x) { float u = x / HalfWidth; return Eave + (Crown - Eave) * (1 - u * u); }
@@ -61,13 +61,13 @@ namespace StarlightCabaret
                 // The board the train's name is lit on: a dark plate along the fascia.
                 s.Box("Iron", new Vector3(side * (HalfWidth + .012f), Eave + .035f, 0), new Vector3(.012f, .17f, 3.95f));
                 // Luggage rack: two rails over each bench row, a parcel or a hatbox on it.
-                foreach (float y in new[] { 2.62f }) foreach (float dx in new[] { .52f, .78f }) s.Box("Brass", new Vector3(side * dx, y, 0), new Vector3(.025f, .025f, 3.7f));
-                foreach (float z in new[] { -1.7f, 0f, 1.7f }) s.Box("Brass", new Vector3(side * .65f, 2.62f, z), new Vector3(.30f, .02f, .02f));
-                foreach (float z in new[] { -1.84f, 1.84f }) s.Box("Brass", new Vector3(side * .80f, 2.78f, z), new Vector3(.02f, .33f, .02f));
+                foreach (float y in new[] { 3.27f }) foreach (float dx in new[] { .52f, .78f }) s.Box("Brass", new Vector3(side * dx, y, 0), new Vector3(.025f, .025f, 3.7f));
+                foreach (float z in new[] { -1.7f, 0f, 1.7f }) s.Box("Brass", new Vector3(side * .65f, 3.27f, z), new Vector3(.30f, .02f, .02f));
+                foreach (float z in new[] { -1.84f, 1.84f }) s.Box("Brass", new Vector3(side * .80f, 3.42f, z), new Vector3(.02f, .27f, .02f));
             }
-            s.Box("Cranberry", new Vector3(-.65f, 2.72f, -1.05f), new Vector3(.34f, .18f, .46f)); s.Box("Brass", new Vector3(-.65f, 2.72f, -1.05f), new Vector3(.36f, .03f, .06f));
-            s.Block("Emerald", new Vector3(.66f, 0, .95f), new Vector2(.30f, .30f), new Vector2(.30f, .30f), 2.64f, 2.83f); s.Box("Oak", new Vector3(.66f, 2.84f, .95f), new Vector3(.33f, .03f, .33f));
-            s.Box("Oak", new Vector3(.62f, 2.70f, -1.25f), new Vector3(.28f, .14f, .55f));
+            s.Box("Cranberry", new Vector3(-.65f, 3.37f, -1.05f), new Vector3(.34f, .18f, .46f)); s.Box("Brass", new Vector3(-.65f, 3.37f, -1.05f), new Vector3(.36f, .03f, .06f));
+            s.Block("Emerald", new Vector3(.66f, 0, .95f), new Vector2(.30f, .30f), new Vector2(.30f, .30f), 3.29f, 3.46f); s.Box("Oak", new Vector3(.66f, 3.47f, .95f), new Vector3(.33f, .03f, .33f));
+            s.Box("Oak", new Vector3(.62f, 3.35f, -1.25f), new Vector3(.28f, .14f, .55f));
             // The night's snow on the canopy: thicker on the crown, thin and broken at the eaves, a little over the ends.
             var snowTop = new Vector3[Across + 1, Along + 1];
             for (int i = 0; i <= Across; i++) for (int j = 0; j <= Along; j++)
