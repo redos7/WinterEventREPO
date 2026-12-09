@@ -552,10 +552,14 @@ enum PuzzleState {
     // `play_from` is the tick the tune starts sounding (0 while the team answers).
     Simon { tune: Vec<usize>, round: usize, entered: usize, play_from: u64, cue: i32, beat: u32, rung: u32, last: usize, rounds: usize, first: usize },
     // `passed`: signs the train has gone by. `in_time`: each sign has to be in the lock before the train passes the next.
-    Voyage { code: Vec<u8>, entered: usize, departed: bool, passed: usize, in_time: bool },
+    // `near`: signs whose symbol can be read now (passed, or the train within `SIGN_REVEAL` of it); 2.25.
+    Voyage { code: Vec<u8>, entered: usize, departed: bool, passed: usize, in_time: bool, near: usize },
     // ROOMS: new puzzle types add their state above this line.
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
+/// Metres of line before a sign from which its symbol can be read (2.25: before, all five from the platform, and
+/// the whole code went into the lock seconds after the train left). The signs are some 45 m apart.
+const SIGN_REVEAL: f32 = 25.;
 const BOILER_HOLD: u32 = 15;
 struct Run {
     team: u8,
@@ -1347,6 +1351,7 @@ impl Room {
                 departed: false,
                 passed: 0,
                 in_time: level == Difficulty::Hard,
+                near: 0,
             },
             // ROOMS: new puzzle types add their arm above this line.
         };
@@ -1785,12 +1790,17 @@ impl Room {
                     *play_from = tick + crate::ticks(4. / 3.);
                 }
             }
-            (PuzzleDef::Voyage { symbols, .. }, PuzzleState::Voyage { code, entered, .. }) => {
+            (PuzzleDef::Voyage { symbols, .. }, PuzzleState::Voyage { code, entered, passed, .. }) => {
                 if button >= *symbols {
                     return Err("invalid_button".into());
                 }
                 if !riding {
                     return Err("not_aboard".into());
+                }
+                // A sign goes into the lock only once the train has passed it: the puzzle lasts the lap. Pressed
+                // early it is refused, not counted (nobody can know yet whether it would be right).
+                if *entered >= *passed && *entered < code.len() {
+                    return Err("sign_ahead".into());
                 }
                 if *entered < code.len() && code[*entered] as usize == button {
                     *entered += 1;
@@ -2166,7 +2176,7 @@ impl Room {
                         }
                     }
                 }
-                (PuzzleDef::Voyage { signs, .. }, PuzzleState::Voyage { code, entered, departed, passed, in_time }) => {
+                (PuzzleDef::Voyage { signs, .. }, PuzzleState::Voyage { code, entered, departed, passed, in_time, near }) => {
                     solved = *entered >= code.len();
                     let track = crate::activities::Track::new(&map);
                     let home = self.activities.speed < 0.05 && track.delta(self.activities.progress, 0.).abs() < 0.3;
@@ -2175,6 +2185,8 @@ impl Room {
                     while *departed && gone < signs.len() && track.ahead(signs[gone] * track.length, self.activities.progress) < 8. {
                         gone += 1;
                     }
+                    // Readable: the ones gone by and the next while the train is close to it.
+                    let seen = if *departed { gone + usize::from(gone < signs.len() && track.ahead(self.activities.progress, signs[gone] * track.length) < SIGN_REVEAL) } else { 0 };
                     let mut typed = *entered;
                     if *in_time && !solved {
                         // Hard: passing sign k with an earlier sign not yet in the lock clears the lock.
@@ -2187,13 +2199,13 @@ impl Room {
                     }
                     if !*departed && !home {
                         changed = true;
-                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: true, passed: gone, in_time: *in_time });
+                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: true, passed: gone, in_time: *in_time, near: seen });
                     } else if *departed && home {
                         // Back at the platform: the lock had to be open by now.
                         over = true;
-                    } else if gone != *passed || typed != *entered {
+                    } else if gone != *passed || typed != *entered || seen != *near {
                         changed = true;
-                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: *departed, passed: gone, in_time: *in_time });
+                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: *departed, passed: gone, in_time: *in_time, near: seen });
                     }
                 }
                 // ROOMS: new puzzle types add their arm above this line.
@@ -2386,7 +2398,9 @@ impl Room {
                         PuzzleState::Cellar { symbols, code, entered, .. } => json!({"symbols":symbols,"code":code,"entered":entered}),
                         // The tune itself is not told: only the bell that sounds now.
                         PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, rounds, first, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last,"rounds":rounds,"first":first}),
-                        PuzzleState::Voyage { code, entered, departed, passed, in_time } => json!({"code":code,"entered":entered,"departed":departed,"passed":passed,"in_time":in_time}),
+                        // `code` stays whole for 2.24 clients (they draw every sign); a 2.25 client shows a sign's symbol
+                        // only for the first `near`, which is the same moment for everybody.
+                        PuzzleState::Voyage { code, entered, departed, passed, in_time, near } => json!({"code":code,"entered":entered,"departed":departed,"passed":passed,"in_time":in_time,"near":near}),
                         // ROOMS: new puzzle types add their arm above this line.
                     };
                     // `started` lets clients count down between snapshots: `limit - (tick - started) / TICK_HZ` with the

@@ -1553,10 +1553,34 @@ fn play_belfry(g: &mut Game) {
 }
 /// Both riders key the signs in as the train leaves.
 fn play_voyage(g: &mut Game) {
-    g.wait(90);
-    for (n, sign) in usizes(&state_of(g, "voyage")["code"]).iter().enumerate() {
-        g.press(if n % 2 == 0 { 1 } else { 2 }, *sign).unwrap();
+    ride_and_enter(g, 0);
+}
+/// Ride the lap and put each sign in the lock as soon as the train has passed it (2.25: not before), the two
+/// riders taking turns. Checks on the way that a symbol is readable only near its sign. Returns the tick the
+/// last one went in.
+fn ride_and_enter(g: &mut Game, from: usize) -> u64 {
+    let code = usizes(&state_of(g, "voyage")["code"]);
+    let mut entered = from;
+    for _ in 0..th(30 * 240) {
+        let room = g.room("voyage");
+        if room["team"] == 0 || !room["finale"].is_null() {
+            break;
+        }
+        let state = &room["state"];
+        let (passed, near) = (state["passed"].as_u64().unwrap() as usize, state["near"].as_u64().unwrap() as usize);
+        assert!(near <= passed + 1 && near >= passed, "only the next sign is readable ahead: {state}");
+        if entered < code.len() && passed > entered {
+            g.press(if entered % 2 == 0 { 1 } else { 2 }, code[entered]).unwrap();
+            entered += 1;
+            if entered == code.len() {
+                return g.snap()["tick"].as_u64().unwrap_or(0);
+            }
+        } else if entered < code.len() && passed == entered && near == passed {
+            assert_eq!(g.press(1, code[entered]).unwrap_err(), "sign_ahead", "a sign not yet passed does not go in");
+        }
+        g.wait(1);
     }
+    panic!("the lap ended with {entered} of {} signs in the lock: {}", code.len(), g.room("voyage"));
 }
 
 /// Every room the shipped map has, solved by the simulated players at every level from what the room shows.
@@ -2297,11 +2321,20 @@ fn night_run_is_ridden_and_the_lock_opened_before_the_train_is_back() {
     assert_eq!(g.r.action(1, stop).unwrap_err(), "voyage_running");
     let code = usizes(&state["code"]);
     assert_eq!(g.press(1, 9).unwrap_err(), "invalid_button");
+    // The whole code typed in as the train leaves (the 2.24 exploit) goes nowhere: nothing is passed yet.
+    assert_eq!(state["passed"], 0);
+    assert_eq!(g.press(2, code[0]).unwrap_err(), "sign_ahead");
+    assert_eq!(g.room("voyage")["mistakes"], 0, "refused, not counted");
+    // Past the first sign, a wrong one is a mistake.
+    for _ in 0..th(30 * 120) {
+        if g.room("voyage")["state"]["passed"].as_u64().unwrap() >= 1 {
+            break;
+        }
+        g.wait(1);
+    }
     g.press(2, (code[0] + 1) % 6).unwrap();
     assert_eq!(g.room("voyage")["mistakes"], 1);
-    for (n, sign) in code.iter().enumerate() {
-        g.press(if n % 2 == 0 { 1 } else { 2 }, *sign).unwrap();
-    }
+    ride_and_enter(&mut g, 0);
     g.wait(3);
     assert_eq!(g.result("voyage").expect("finished")["outcome"], "solved");
     finale_over(&mut g);
