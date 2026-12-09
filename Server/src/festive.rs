@@ -163,7 +163,7 @@ impl Room {
             "roast_start":b.roast_start, "toasted":b.toasted, "cooked":b.cooked
         })).collect();
         let fires: Vec<_> = self.map.fires.iter().map(|f| self.map.point(*f).to_array()).collect();
-        json!({"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires})
+        json!({"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"heat":self.fire_snapshot()})
     }
 }
 

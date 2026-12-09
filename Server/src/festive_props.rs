@@ -25,7 +25,7 @@ impl Map {
     fn lay_festive(&mut self) {
         let Some(stall) = &self.stall else { return };
         // Append after the snow to keep all previous ids stable, even for older clients.
-        let sets = (MAX_PROPS.saturating_sub(self.props.len()) / FESTIVE_KINDS.len()).min(FESTIVE_PER_KIND);
+        let sets = (FESTIVE_PROPS_CAP.saturating_sub(self.props.len()) / FESTIVE_KINDS.len()).min(FESTIVE_PER_KIND);
         for n in 0..sets {
             for (kind, &name) in FESTIVE_KINDS.iter().enumerate() {
                 let [h, r] = FESTIVE_EXTENTS[kind];
@@ -147,9 +147,19 @@ impl Room {
                     if !self.map.near_fire(center) { return Err("out_of_reach".into()); }
                     if item.roast_start.is_some() { return Ok(()); }
                     let i = self.festive.items.get_mut(&prop).unwrap(); i.roast_start = Some(self.tick); i.cook = actor;
+                } else if kind == SPARKLER {
+                    // 2.25: a sparkler is lit at a flame (fire.rs), and also by itself when its tip touches one.
+                    if self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
+                    self.fire_try_light(prop, actor)?;
+                    if let Some(e) = self.festive.events.iter().find(|e| e.prop == Some(prop) && e.kind == SPARKLER) { self.festive.cooldown.insert(actor, e.until); }
                 } else {
                     if kind != MARSHMALLOW && self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
                     if self.festive.events.len() >= 24 { return Err("festive_busy".into()); }
+                    if kind == MARSHMALLOW {
+                        // How well it was roasted goes with it (a golden one gets the nicer show; what it gives is the same).
+                        let level = self.fires.roast.get(&prop).map_or(ROAST_GOLDEN, |r| r.level);
+                        self.fire_event("eat", center + up*FESTIVE_OUTLET[kind], level, None);
+                    }
                     let until = self.tick + crate::ticks(if kind == SPARKLER {12.} else {2.5});
                     self.festive.serial += 1;
                     self.festive.events.push(FestiveEvent {
@@ -289,6 +299,12 @@ mod festive_prop_tests {
     fn sparks_follow_a_thrown_prop_until_server_expiry_and_paper_is_consumed_once() {
         for kind in 0..3 {
             let mut r=room();let prop=order(&mut r,kind).unwrap();grab(&mut r,1,prop);
+            if kind==SPARKLER {
+                // 2.25: a sparkler is lit at a flame (fire.rs); away from one it is not.
+                assert_eq!(act(&mut r,1,kind,prop,"activate",0).unwrap_err(),"out_of_reach");
+                let body=r.props[prop].body;let core=r.fire_core(2);let up=*r.physics.bodies[body].rotation()*Vector::Y;
+                r.physics.bodies[body].set_translation(core-up*FESTIVE_OUTLET[kind]+Vector::X*0.3,true);
+            }
             let b=&r.physics.bodies[r.props[prop].body];let up=*b.rotation()*Vector::Y;
             let tip=b.translation()+up*FESTIVE_OUTLET[kind];
             act(&mut r,1,kind,prop,"activate",0).unwrap();
