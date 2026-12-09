@@ -498,7 +498,15 @@ fn creaking_floor_repeated_mistakes_reset_both_walkers_without_charging_guide() 
     assert!(g.walk(3, goal_edge, goal_z), "first walker makes room at the finish at {:?} target {goal_edge},{goal_z} room {}", g.at(3), g.room("floor"));
     play_floor_actor(&mut g, 1);
     g.wait(5);
-    assert_eq!(g.result("floor").expect("both walkers completed")["outcome"], "solved");
+    assert!(g.result("floor").is_none(), "both walkers across: the guides walk now");
+    assert_eq!(g.room("floor")["state"]["half"], 1);
+    // The two guides (2 and 4) walk now, the two walkers guide.
+    play_floor_actor(&mut g, 2);
+    let goal_z = g.at(2)[2];
+    assert!(g.walk(2, goal_edge, goal_z));
+    play_floor_actor(&mut g, 4);
+    g.wait(5);
+    assert_eq!(g.result("floor").unwrap_or_else(|| panic!("both walkers and then both guides completed: {}", g.room("floor")))["outcome"], "solved");
     assert_eq!(g.result("floor").unwrap()["mistakes"], 3);
 }
 
@@ -549,11 +557,23 @@ fn creaking_floor_sends_a_wrong_step_back_and_lets_the_path_through() {
     assert_eq!(g.room("floor")["mistakes"], 1, "the drawn path has no wrong tile");
     let goal = &puzzle["goal"];
     let (x, _) = centre(col, 0);
-    // Stepping into the goal ends the room (and takes the walker to the hall mid-stride).
+    // Stepping into the goal ends the first half: the walker goes up to the gallery, the guide comes down and walks.
     g.walk(1, x, (p3(&goal["min"])[2] + p3(&goal["max"])[2]) / 2.);
     g.wait(5);
+    assert!(g.result("floor").is_none());
+    assert!(g.at(1)[1] > 3. && g.at(2)[1] < 1.5, "swapped: {:?} {:?}", g.at(1), g.at(2));
+    // A wrong step now sends the new walker back to the floor's start, not up to the gallery.
+    let start = g.at(2);
+    let safe: Vec<bool> = g.room("floor")["state"]["safe"].as_array().unwrap().iter().map(|s| s == 1).collect();
+    let bad = (0..cols).find(|c| !safe[*c]).unwrap();
+    let (x, z) = centre(bad, 0);
+    assert!(g.walk_into_trouble(2, x, z, "floor"));
+    g.wait(1);
+    assert!(apart(g.at(2), start) < 0.5 && g.at(1)[1] > 3., "the walker is back at the start, the guide stays: {:?} {:?}", g.at(2), g.at(1));
+    play_floor_actor(&mut g, 2);
+    g.wait(5);
     assert_eq!(g.result("floor").expect("solved")["outcome"], "solved");
-    assert_eq!(g.result("floor").unwrap()["mistakes"], 1);
+    assert_eq!(g.result("floor").unwrap()["mistakes"], 2);
 }
 
 #[test]
@@ -1240,7 +1260,15 @@ fn play_boiler(g: &mut Game, members: &[i32]) {
     }
 }
 /// The walker (actor 1) follows the drawn path; the guide (actor 2) stays on the gallery.
-fn play_floor(g: &mut Game) { play_floor_actor(g, 1); }
+/// Both halves (2.25): actor 1 walks while 2 guides, then they swap places and 2 walks a new path.
+fn play_floor(g: &mut Game) {
+    play_floor_actor(g, 1);
+    g.wait(5);
+    let state = state_of(g, "floor");
+    assert_eq!((state["half"].as_u64(), state["arrived"].as_u64()), (Some(1), Some(0)), "across, the walker and the guide swap: {state}");
+    assert!(g.at(1)[1] > 2.5 && g.at(2)[1] < 1.5, "the walker went up to the gallery, the guide down to the floor: {:?} {:?}", g.at(1), g.at(2));
+    play_floor_actor(g, 2);
+}
 fn play_floor_actor(g: &mut Game, actor: i32) {
     let def = g.def("floor");
     let puzzle = &def["puzzle"];
@@ -1749,6 +1777,8 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
         target.push(mean(&draws(&mut g, "scale", 24, |r| r["state"]["target"].as_f64().unwrap() as f32)));
         let mut g = at_level(2, level, "floor");
         path.push(mean(&draws(&mut g, "floor", 24, |r| r["state"]["safe"].as_array().unwrap().iter().filter(|s| **s == 1).count() as f32)));
+        // Hard is harder by the gallery's lamp (2.25), not by a longer way.
+        assert_eq!(g.room("floor")["state"]["lamp"].as_i64().unwrap() >= 0, level == Difficulty::Hard, "the lamp is hard's");
         let mut g = at_level(1, level, "greenhouse");
         let straight = draws(&mut g, "greenhouse", 24, |r| (r["state"]["enter"] == r["state"]["leave"]) as u8 as f32);
         if level == Difficulty::Easy {
@@ -1758,7 +1788,7 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
     }
     eprintln!("scale target {target:?}, floor path {path:?}, pipe way through {route:?}");
     assert!(target[0] < target[1] && target[1] < target[2], "more weights to set down: {target:?}");
-    assert!(path[0] < path[1] && path[1] < path[2], "a longer way over the floor: {path:?}");
+    assert!(path[0] < path[1] && path[0] < path[2], "a longer way over the floor than on easy: {path:?}");
     assert!(route[0] < route[1] && route[1] <= route[2], "a longer way for the water: {route:?}");
 }
 
@@ -3613,4 +3643,29 @@ fn an_evening_saved_before_2_25_loads_with_its_clock() {
     let disk = serde_json::to_value(g.r.saved()).unwrap();
     let keys: Vec<&String> = disk["evening"].as_object().unwrap().keys().collect();
     assert!(!keys.iter().any(|k| ["goal", "struck"].contains(&k.as_str())), "{keys:?}");
+}
+
+#[test]
+fn the_hard_floor_shows_the_gallery_only_the_rows_under_its_lamp() {
+    let mut g = at_level(2, Difficulty::Hard, "floor");
+    let rows = g.def("floor")["puzzle"]["rows"].as_i64().unwrap();
+    let (mut seen, mut last, mut moves) = (Vec::new(), -1, 0);
+    for _ in 0..th(30 * 20) {
+        let state = state_of(&g, "floor");
+        let lamp = state["lamp"].as_i64().unwrap();
+        assert_eq!(state["lamp_rows"], 3);
+        assert!((0..=rows - 3).contains(&lamp), "the lamp stays over the grid: {lamp}");
+        if lamp != last {
+            assert!(last < 0 || (lamp - last).abs() == 1, "it moves a row at a time");
+            moves += 1;
+            last = lamp;
+        }
+        seen.push(lamp);
+        g.wait(1);
+    }
+    assert!(seen.contains(&0) && seen.contains(&(rows - 3)), "it walks from the start to the goal");
+    assert!(moves >= 18, "and back, about a row a second: {moves}");
+    // Easy and normal chalk the whole path.
+    let g = at_level(2, Difficulty::Normal, "floor");
+    assert_eq!(state_of(&g, "floor")["lamp"], -1);
 }
