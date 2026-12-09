@@ -240,16 +240,6 @@ namespace StarlightCabaret
                     // Solved rooms toward midnight, of the host's goal (2.25; a 2.24 world: its clock of 12).
                     int solvedCount=(int?)quest["solved"]??(int)quest["minutes"],goal=(int?)quest["goal"]??(int?)defs["goal"]??12;
                     header="Комнаты · "+solvedCount+"/"+goal+LevelTag(quest["difficulty"]);
-                    if(quest["goal"]!=null&&((ulong?)quest["struck"]??0)==0)
-                    {
-                        // The midnight goal: − / + and the suggestion for this many teams; «Точно?» only when the new goal strikes at once.
-                        int suggested=(int?)quest["goal_suggested"]??12;
-                        void SetGoal(int rooms){rooms=Mathf.Clamp(rooms,1,60);if(rooms<=solvedCount)Confirmed("goal"+rooms,"полночь сразу: решено уже "+solvedCount,()=>Do(new JObject{{"do","goal"},{"rooms",rooms}}));else Do(new JObject{{"do","goal"},{"rooms",rooms}});}
-                        var goalButtons=new List<(string,UnityAction)>{(confirming=="goal"+(goal-1)?"Точно?":"−",()=>SetGoal(goal-1)),("+",()=>SetGoal(goal+1))};
-                        if(suggested!=goal)goalButtons.Add((confirming=="goal"+suggested?"Точно?":"= "+suggested,()=>SetGoal(suggested)));
-                        lines.Add(("Полночь после "+goal+" решённых · решено "+solvedCount+(suggested!=goal?" · совет "+suggested:""),goalButtons.ToArray()));
-                        pinned=1;
-                    }
                     var runs=(JArray)quest["rooms"];var roomDefs=(JArray)defs["rooms"];
                     for(int i=0;i<roomDefs.Count&&i<runs.Count;i++)
                     {
@@ -276,6 +266,17 @@ namespace StarlightCabaret
                     {
                         int level=LevelOf(quest["difficulty"]);
                         lines.Add(("Уровень сложности: "+LevelWords[level],new (string,UnityAction)[]{("−",()=>{if(level>0)Do(new JObject{{"do","difficulty"},{"level",Levels[level-1]}});}),("+",()=>{if(level<2)Do(new JObject{{"do","difficulty"},{"level",Levels[level+1]}});})}));
+                    }
+                    // Midnight (2.25): after how many solved rooms, the host's number (the header of «Комнаты» shows it too).
+                    solvedCount=(int?)quest["solved"]??(int)quest["minutes"];goal=(int?)quest["goal"]??(int?)defs["goal"]??12;
+                    if(quest["goal"]!=null&&((ulong?)quest["struck"]??0)==0)
+                    {
+                        // The midnight goal: − / + and the suggestion for this many teams; «Точно?» only when the new goal strikes at once.
+                        int suggested=(int?)quest["goal_suggested"]??12;
+                        void SetGoal(int rooms){rooms=Mathf.Clamp(rooms,1,60);if(rooms<=solvedCount)Confirmed("goal"+rooms,"полночь сразу: решено уже "+solvedCount,()=>Do(new JObject{{"do","goal"},{"rooms",rooms}}));else Do(new JObject{{"do","goal"},{"rooms",rooms}});}
+                        var goalButtons=new List<(string,UnityAction)>{(confirming=="goal"+(goal-1)?"Точно?":"−",()=>SetGoal(goal-1)),("+",()=>SetGoal(goal+1))};
+                        if(suggested!=goal)goalButtons.Add((confirming=="goal"+suggested?"Точно?":"= "+suggested,()=>SetGoal(suggested)));
+                        lines.Add(("Полночь после "+goal+" решённых · решено "+solvedCount+(suggested!=goal?" · совет "+suggested:""),goalButtons.ToArray()));
                     }
                     foreach(var t in teams)
                     {
