@@ -548,7 +548,10 @@ enum PuzzleState {
     Order { recipe: Vec<usize>, done: usize, used: Vec<usize> },
     // `round` of `rounds`: each round draws new counts and wants the lever again.
     Plates { need: Vec<u8>, stand: Vec<u8>, pulled: bool, round: u8, rounds: u8 },
-    Toss { order: Vec<usize>, hit: usize },
+    // 2.25, everybody throws: `held` the last holder of each room prop (by its place in the room's `props`), `by`
+    // who threw each hit that counted, `refused` how many hits did not count for the thrower. With two or more in
+    // the room a hit counts only from another player than the last one (hard: nobody twice until all have hit).
+    Toss { order: Vec<usize>, hit: usize, held: Vec<i32>, by: Vec<i32>, refused: u32 },
     Relay { symbols: Vec<u8>, show: u8, until: u64, streak: usize, pressed: bool, length: usize, window: u32 },
     // `shuffle`: the marks change places after a wrong one (hard), done on the next step.
     Cellar { symbols: Vec<u8>, code: Vec<u8>, entered: usize, shuffle: bool },
@@ -1326,7 +1329,7 @@ impl Room {
                         order.push(pick);
                     }
                 }
-                PuzzleState::Toss { order, hit: 0 }
+                PuzzleState::Toss { order, hit: 0, held: vec![0; def.props.len()], by: Vec::new(), refused: 0 }
             }
             PuzzleDef::Relay { buttons, length, window } => {
                 // Easy: a shorter run and two seconds more a sign; hard: longer, two seconds less.
@@ -2140,24 +2143,40 @@ impl Room {
                         next = Some(PuzzleState::Plates { need: need.clone(), stand: now, pulled: *pulled, round: *round, rounds: *rounds });
                     }
                 }
-                (PuzzleDef::Toss { targets, kind, field, .. }, PuzzleState::Toss { order, hit }) => {
+                (PuzzleDef::Toss { targets, kind, field, .. }, PuzzleState::Toss { order, hit, held, by, refused }) => {
                     let mut now = *hit;
-                    for i in def.props.iter().copied().filter(|i| &map.props[*i].kind == kind) {
+                    let (mut held_now, mut by_now, mut refused_now) = (held.clone(), by.clone(), *refused);
+                    let throwers = here.len();
+                    for (k, i) in def.props.iter().copied().enumerate().filter(|(_, i)| &map.props[*i].kind == kind) {
                         let body = &self.physics.bodies[self.props[i].body];
                         let at = body.translation();
-                        if body.linvel().length() >= 0.5 || self.prop_holders(i).next().is_some() {
+                        if let Some(holder) = self.prop_holders(i).next() {
+                            held_now[k] = holder;
+                            continue;
+                        }
+                        if body.linvel().length() >= 0.5 {
                             continue;
                         }
                         if let Some(target) = targets.iter().position(|t| t.contains(&map, at)) {
-                            if now < order.len() && order[now] == target {
+                            let thrower = held_now[k];
+                            // Whose turn it is not: the last hitter (hard: anyone who has hit since all last had).
+                            let round = if run.level == Difficulty::Hard && throwers > 0 { by_now.len() / throwers * throwers } else { by_now.len().saturating_sub(1) };
+                            let allowed = throwers < 2 || (thrower != 0 && !by_now[round.min(by_now.len())..].contains(&thrower));
+                            if now < order.len() && order[now] == target && !allowed {
+                                // The right tub by the wrong hand: not counted, not a mistake; the ball comes back.
+                                refused_now += 1;
+                            } else if now < order.len() && order[now] == target {
                                 now += 1;
+                                by_now.push(thrower);
                             } else {
                                 // (Easy: the tubs already hit stay hit.)
                                 if !forgiving {
                                     now = 0;
+                                    by_now.clear();
                                 }
                                 back.push(0);
                             }
+                            held_now[k] = 0;
                             restore.push(i);
                         } else if field.contains(&map, at) {
                             // A miss that stopped on the field comes back to be thrown again.
@@ -2166,9 +2185,9 @@ impl Room {
                     }
                     back.extend(here.iter().filter(|(_, at)| field.contains(&map, *at)).map(|(who, _)| *who));
                     solved = now == order.len();
-                    if now != *hit {
-                        changed = true;
-                        next = Some(PuzzleState::Toss { order: order.clone(), hit: now });
+                    if now != *hit || refused_now != *refused || by_now != *by || held_now != *held {
+                        changed = now != *hit || refused_now != *refused;
+                        next = Some(PuzzleState::Toss { order: order.clone(), hit: now, held: held_now, by: by_now, refused: refused_now });
                     }
                 }
                 (PuzzleDef::Relay { buttons, .. }, PuzzleState::Relay { symbols, show, until, streak, pressed, length, window }) => {
@@ -2430,7 +2449,7 @@ impl Room {
                         PuzzleState::Pipes { shape, turn, wet, enter, leave, .. } => json!({"shape":shape,"turn":turn,"wet":wet.iter().map(|w| *w as u8).collect::<Vec<_>>(),"enter":enter,"leave":leave}),
                         PuzzleState::Order { recipe, done, .. } => json!({"recipe":recipe,"done":done}),
                         PuzzleState::Plates { need, stand, round, rounds, .. } => json!({"need":need,"stand":stand,"round":round,"rounds":rounds}),
-                        PuzzleState::Toss { order, hit } => json!({"order":order,"hit":hit}),
+                        PuzzleState::Toss { order, hit, by, refused, .. } => json!({"order":order,"hit":hit,"by":by,"refused":refused}),
                         PuzzleState::Relay { symbols, show, streak, length, window, .. } => json!({"symbols":symbols,"show":show,"streak":streak,"length":length,"window":window}),
                         PuzzleState::Cellar { symbols, code, entered, .. } => json!({"symbols":symbols,"code":code,"entered":entered}),
                         // The tune itself is not told: only the bell that sounds now.
