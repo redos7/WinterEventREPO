@@ -10,7 +10,9 @@
 // speed and a fifth of its spin a step. Acceleration is bounded by 32/mass, so one player cannot lift anything much
 // heavier than about 3 kg, several holders add up, and a player cannot raise the prop they are standing on.
 
-pub const MAX_PROPS: usize = 160;
+pub const MAX_PROPS: usize = 176;
+/// The festive goods fill what was left under the 2.24 limit (as many as before), firewood comes after them.
+pub const FESTIVE_PROPS_CAP: usize = 160;
 const PROP_MAX_HOLDERS: usize = 4;
 const GRAB_RANGE: f32 = 4.;
 const GRAB_RELEASE_DISTANCE: f32 = 10.;
