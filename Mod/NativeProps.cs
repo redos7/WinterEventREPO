@@ -96,7 +96,7 @@ namespace StarlightCabaret
             var collider=visual.GetComponent<Collider>();
             if(primitive==PrimitiveType.Cylinder){DestroyImmediate(collider);var mesh=visual.AddComponent<MeshCollider>();mesh.sharedMesh=visual.GetComponent<MeshFilter>().sharedMesh;mesh.convex=true;collider=mesh;}
             visual.layer=LayerMask.NameToLayer("PhysGrabObject");visual.tag="Phys Grab Object";visual.AddComponent<PhysGrabObjectCollider>();
-            var renderer=visual.GetComponent<Renderer>();renderer.sharedMaterial=Look(kind,index,scale);renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+            var renderer=visual.GetComponent<Renderer>();renderer.sharedMaterial=kind=="log"?FireWorld.Bark():Look(kind,index,scale); // 2.25 firewood (fire.rs)renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             var grab=root.AddComponent<PhysGrabObject>();var impact=root.AddComponent<PhysGrabObjectImpactDetector>();
             // A prefab would carry these serialized; a component added in code has null events and throws on its first contact.
             foreach(var field in typeof(PhysGrabObjectImpactDetector).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic))
