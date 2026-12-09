@@ -3196,8 +3196,9 @@ fn play_warehouse(g: &mut Game, actor: i32) -> Value {
 fn warehouse_button_is_out_of_reach_from_the_floor() {
     let mut g = solo("warehouse");
     let button = p3(&g.def("warehouse")["puzzle"]["button"]);
-    // Right under it against the wall, jumping again and again.
-    assert!(g.walk(1, button[0], button[2] - 0.45));
+    let centre = p3(&g.def("warehouse")["center"]);
+    // Right under it against the wall (the back wall until 2.25, the front one since), jumping again and again.
+    assert!(g.walk(1, button[0], button[2] - 0.45 * (button[2] - centre[2]).signum()));
     let mut closest = f32::MAX;
     let mut was = g.at(1)[1];
     for _ in 0..th(150) {
@@ -3218,13 +3219,14 @@ fn warehouse_button_is_pressed_from_the_top_of_a_stair_of_crates() {
     assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
 }
 
-/// Not a rule to keep but a way round the room, shown for the audit: the crate pile in the corner by the
-/// button's wall (1.25 m high, furniture) is jumped onto from the floor, and a run along its top and a jump
-/// off its end toward the button bring the body's middle within reach. The room is solved without a
-/// crate moved. Run with `--ignored`; it fails once the room no longer allows it.
+/// The way round the room the 2.18 audit found (A218 #7): the crate pile in the corner by the button's wall
+/// (1.25 m high, furniture) jumped onto from the floor, a run along its top and a jump off its end toward the
+/// button brought the body's middle within reach, 9 s and no crate moved. Anywhere on that wall it stays within a
+/// jump of the pile or of the hand truck, so 2.25 put it on the opposite wall, over the crates' row: from the top
+/// of every piece of furniture in the room (tops 0.7–1.6 m) the same run and jump end some 4 m out of reach.
 #[test]
-#[ignore = "audit: the warehouse is solved off the crate pile without moving a crate"]
-fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
+fn warehouse_button_is_out_of_reach_off_any_furniture() {
+  for piece in 0..8 {
     let mut g = solo("warehouse");
     let def = g.def("warehouse");
     let (c, size) = (p3(&def["center"]), p3(&def["size"]));
@@ -3241,16 +3243,22 @@ fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
         .colliders
         .iter()
         .map(|b| [b.center[0] + o[0] - b.size[0] / 2., b.center[0] + o[0] + b.size[0] / 2., b.center[2] + o[2] - b.size[2] / 2., b.center[2] + o[2] + b.size[2] / 2., b.center[1] + o[1] + b.size[1] / 2.])
-        .filter(|b| (b[0] + b[1]) / 2. - c[0] < size[0] / 2. && c[0] - (b[0] + b[1]) / 2. < size[0] / 2. && ((b[2] + b[3]) / 2. - c[2]).abs() < size[2] / 2. && b[4] - c[1] > 1.0 && b[4] - c[1] < 1.6)
-        .min_by(|a, b| flat([(a[0] + a[1]) / 2., 0., (a[2] + a[3]) / 2.], button).total_cmp(&flat([(b[0] + b[1]) / 2., 0., (b[2] + b[3]) / 2.], button)))
-        .expect("furniture to stand on");
+        .filter(|b| (b[0] + b[1]) / 2. - c[0] < size[0] / 2. && c[0] - (b[0] + b[1]) / 2. < size[0] / 2. && ((b[2] + b[3]) / 2. - c[2]).abs() < size[2] / 2. && b[4] - c[1] > 0.7 && b[4] - c[1] < 1.6)
+        .nth(piece);
+    let Some(pile) = pile else {
+        assert!(piece >= 3, "the pile and the furniture by the walls were tried");
+        break;
+    };
     let mid = [(pile[0] + pile[1]) / 2., pile[4], (pile[2] + pile[3]) / 2.];
     // Up onto it from the button's side, walking away from the button, to its far end.
     let away = [mid[0] - button[0], mid[2] - button[2]];
     let n = (away[0] * away[0] + away[1] * away[1]).sqrt();
     let away = [away[0] / n, away[1] / n];
     let reach = ((pile[1] - pile[0]) * away[0].abs() + (pile[3] - pile[2]) * away[1].abs()) / 2.;
-    assert!(g.walk(1, mid[0] - away[0] * (reach + 0.8), mid[2] - away[1] * (reach + 0.8)), "could not walk up to the pile");
+    if !g.walk(1, mid[0] - away[0] * (reach + 0.8), mid[2] - away[1] * (reach + 0.8)) {
+        eprintln!("warehouse: furniture {piece} cannot be walked up to from the button's side");
+        continue;
+    }
     let end = [mid[0] + away[0] * (reach - 0.45), mid[2] + away[1] * (reach - 0.45)];
     let mut was = g.at(1)[1];
     for _ in 0..th(120) {
@@ -3260,7 +3268,10 @@ fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
         g.drive(1, Input { jump: steady && me[1] < pile[4], ..heading(me, end[0], end[1], 0.8) });
     }
     g.stand(1, 15);
-    assert!(g.at(1)[1] > pile[4] + 0.7, "up on the pile: {:?}", g.at(1));
+    if g.at(1)[1] < pile[4] + 0.7 {
+        eprintln!("warehouse: furniture {piece} (top {:.2}) is not climbed", pile[4] - c[1]);
+        continue;
+    }
     // A run back along its top toward the button, a jump off its end, the button pressed in the air.
     let (mut closest, mut jumped, mut pressed) = (f32::MAX, false, false);
     let off = |x: f32, z: f32| x < pile[0] || x > pile[1] || z < pile[2] || z > pile[3];
@@ -3280,13 +3291,11 @@ fn warehouse_audit_button_is_reached_off_the_crate_pile_with_no_crate_moved() {
         g.drive(1, Input { direction: [dx / n, dz / n], yaw: dx.atan2(dz).to_degrees(), sprint: true, jump: jump && !jumped, ..Default::default() });
         jumped |= jump;
     }
-    assert!(pressed, "the button stayed out of reach off the pile: {closest:.2} m at best");
-    g.wait(5);
-    let result = outcome(&g, "warehouse", "off the crate pile");
-    assert_eq!(result["outcome"], "solved");
-    for (i, home) in crates {
-        assert!(flat(g.prop(i), home) < 0.05, "crate {i} was moved");
-    }
+    eprintln!("warehouse: off furniture {piece} (top {:.2}) the button stays {closest:.2} m away at best", pile[4] - c[1]);
+    assert!(!pressed, "the button was pressed off furniture {piece}");
+    assert!(g.result("warehouse").is_none());
+    let _ = &crates;
+  }
 }
 
 /// The chest weighs 2.6 kg for every member of the team. A member the host sends home, or one whose connection
