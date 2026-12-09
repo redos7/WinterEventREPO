@@ -682,9 +682,10 @@ namespace StarlightCabaret
             /// (a lump lying loose and still, or the top of a snowman under four high), it stays: the server fixes it there after
             /// a fifth of a second, drawn a little toward the other's middle and pressed in. So it is held where it is from the
             /// first step until the server's word comes, instead of rolling off here and snapping back.
+            /// (Within the three seconds after it was taken off a snowman only when set down in the first step out of the hand, as snow.rs.)
             void Stick(NativeProps owner,ref Step s)
             {
-                if(unstuck||Time.unscaledTime<apartUntil||v.magnitude>=1.2f&&rest==0){rest=0;return;}
+                if(unstuck||Time.unscaledTime<apartUntil&&rest==0&&loose>0||v.magnitude>=1.2f&&rest==0){rest=0;return;}
                 if(!owner.Under(item,p,radius,out var other,out float reach)){rest=0;return;}
                 // (Held where it was let go; where the server presses it in comes with the server's pose, faded.)
                 rest++;s.Pinned=true;s.PinAt=p;

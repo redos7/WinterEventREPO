@@ -854,7 +854,11 @@ impl Room {
             // dead on the middle (a ball let go on a ball is rolling off it at once); it has to be on the upper
             // part of the other and not flying.
             let mut under: Option<(usize, Vector)> = None;
-            if held.is_empty() && speed < 1.2 && self.snow.lumps[i].apart == 0 {
+            // Let go out of a hand this very step (the first step out of it): set down, not knocked off. It may stick
+            // even within the three seconds after it was taken off a snowman (`apart`: what falls off one does not
+            // make another where it lands; a head lifted and set straight back is put there on purpose).
+            let set_down = self.snow.lumps[i].holder != 0 && self.snow.lumps[i].loosed == 1;
+            if held.is_empty() && speed < 1.2 && (self.snow.lumps[i].apart == 0 || set_down) {
                 for j in 0..self.snow.lumps.len() {
                     let o = &self.snow.lumps[j];
                     // (Nor on one that has broken this tick and goes back to stock below.)
@@ -900,7 +904,6 @@ impl Room {
             // set it down, the one who did sees it stay where it was let go (NativeProps.Hand pins it) and the
             // snowman should be dressed with it then, not after it has lain a fifth of a second. What only
             // rolls or falls onto another still has to lie on it SNOW_PACK_TICKS first.
-            let set_down = l.holder != 0 && l.loosed == 1;
             if let Some((j, other)) = under.filter(|_| set_down || l.rest >= SNOW_PACK_TICKS) {
                 let reach = r + self.snow.lumps[j].radius;
                 // Where it lies, drawn a little toward the middle and pressed in.
@@ -1195,6 +1198,19 @@ mod snow_regression {
         r.action(1, Action::PropRelease).unwrap();
         r.step();
         assert!(r.snow.lumps[middle].state == LumpState::Packed, "set down still ({speed:.2} m/s) on the other, it is stuck in the first step after: {:?} at {:.2?} over {:.2?}", r.snow.lumps[middle].state, lump_at(&r, middle).to_array(), under.to_array());
+        // Taken off again and set straight back (within the three seconds after it came off): it sticks at once too.
+        r.input(1, Input { seq: 401, ..Default::default() }).unwrap();
+        r.action(1, Action::PropGrab { prop, point: None }).expect("within reach");
+        for tick in 0..crate::ticks(1.5) as u32 {
+            let to = if (tick as u64) < crate::ticks(0.6) { over + Vector::Y * 0.4 } else { over };
+            r.input(1, Input { seq: 402 + tick, pull: Some(to.to_array()), ..Default::default() }).unwrap();
+            r.step();
+        }
+        assert!(r.snow.lumps[middle].state == LumpState::Loose && r.snow.lumps[middle].apart > 0, "taken off: {:?} apart {}", r.snow.lumps[middle].state, r.snow.lumps[middle].apart);
+        r.input(1, Input { seq: 800, ..Default::default() }).unwrap();
+        r.action(1, Action::PropRelease).unwrap();
+        r.step();
+        assert!(r.snow.lumps[middle].state == LumpState::Packed, "set back within the three seconds: {:?} at {:.2?}", r.snow.lumps[middle].state, lump_at(&r, middle).to_array());
         // Laid there with no hand (rolled or dropped on), it has to lie there first.
         let mut r = field(1, OPEN);
         let place = r.map.point([OPEN[0] + 4., 0., OPEN[1]]);
