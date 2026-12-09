@@ -41,7 +41,7 @@ namespace StarlightCabaret
         internal Vector3 VisualPosition => Position+correction;
         uint highestSent;
         int actor;
-        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;}
+        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;}
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
@@ -65,66 +65,209 @@ namespace StarlightCabaret
         {
             float dt=s.Dt;
             crouchHold=Mathf.Max(0,crouchHold-dt);crouchRest=Mathf.Max(0,crouchRest-dt);TumbleLock=Mathf.Max(0,TumbleLock-dt);
-            // One crouches standing on something, not in the air; once down, half a second down; once up, half a second up.
-            bool wanted=s.Crouch&&grounded;
+            Posture(s.Crouch);
+            if(s.Jump)jumpBuffer=.25f;
+            const float Step=NativeStockMotor.Step;
+            while(dt>.000001f)
+            {
+                if(phase<=0)TickStart(s.Keys,s.Yaw,s.Sprint);
+                float h=Mathf.Min(dt,Step-phase);phase+=h;dt-=h;
+                TickMove(h);
+                if(phase<Step-.000001f)continue;
+                phase=0;
+                TickEnd();
+            }
+        }
+
+        // One crouches standing on something, not in the air; once down, half a second down; once up, half a second up.
+        void Posture(bool crouch)
+        {
+            bool wanted=crouch&&grounded;
             if(wanted!=Crouched&&!(wanted?crouchRest>0:crouchHold>0))
             {
                 // (Standing up wants the room the standing capsule would take above the crouched one: up to 1.2 m over its middle.)
                 bool blocked=!wanted&&Cast(Position+Vector3.up*.21f,0f,Vector3.up*.8f,out _);
                 if(!blocked){Position+=Vector3.up*(wanted?-.35f:.35f);Crouched=wanted;if(wanted)crouchHold=.5f;else crouchRest=.5f;}
             }
-            if(s.Jump)jumpBuffer=.25f;
+        }
+        // As a tick begins: the legs, a jump or the controller's own pull in the air, then the engine's gravity.
+        void TickStart(Vector2 keys,float yaw,bool sprint)
+        {
             const float Step=NativeStockMotor.Step;
-            while(dt>.000001f)
+            float feet=Crouched?.50f:.85f;
+            // Ice is where the map says it is, for the server and for this alike.
+            bool ice=grounded&&Ice!=null&&Ice(Position+Vector3.down*feet);bool wasSliding=walk.Sliding;
+            walk.S[4]=Velocity.x;walk.S[5]=Velocity.z;
+            walk.Tick(keys,yaw,Crouched,sprint,grounded,ice);
+            if(live&&walk.Sliding&&!wasSliding)SlideBegan=true;
+            // Asked to go somewhere (or on ice), the body is given just that; asked nothing, it is given nothing and its
+            // Idle material's grip stops it on the ground within the step.
+            if(walk.S[8]<=0||ice){Velocity.x=walk.S[4];Velocity.z=walk.S[5];}
+            else if(grounded){Velocity.x=0;Velocity.z=0;}
+            jumpCooldown=Mathf.Max(0,jumpCooldown-Step);
+            coyote=grounded&&launch?.25f:grounded?0:Mathf.Max(0,coyote-Step);
+            if(jumpBuffer>0&&coyote>0&&jumpCooldown<=0)
             {
-                // (The capsule's segment from its middle, and the feet under the middle: .85 standing, .50 crouched.)
-                float half=Crouched?.30f:.65f,feet=Crouched?.50f:.85f;
-                if(phase<=0)
-                {
-                    // Ice is where the map says it is, for the server and for this alike.
-                    bool ice=grounded&&Ice!=null&&Ice(Position+Vector3.down*feet);bool wasSliding=walk.Sliding;
-                    walk.S[4]=Velocity.x;walk.S[5]=Velocity.z;
-                    walk.Tick(s.Keys,s.Yaw,Crouched,s.Sprint,grounded,ice);
-                    if(live&&walk.Sliding&&!wasSliding)SlideBegan=true;
-                    // Asked to go somewhere (or on ice), the body is given just that; asked nothing, it is given nothing and its
-                    // Idle material's grip stops it on the ground within the step.
-                    if(walk.S[8]<=0||ice){Velocity.x=walk.S[4];Velocity.z=walk.S[5];}
-                    else if(grounded){Velocity.x=0;Velocity.z=0;}
-                    jumpCooldown=Mathf.Max(0,jumpCooldown-Step);
-                    coyote=grounded&&launch?.25f:grounded?0:Mathf.Max(0,coyote-Step);
-                    if(jumpBuffer>0&&coyote>0&&jumpCooldown<=0)
-                    {
-                        // The impulse builds on whatever the body is rising (or falling) at, no more than a steep ramp gives.
-                        float rise=Mathf.Min(Velocity.y,2.5f);
-                        Velocity.y=rise+(JumpImpulse-rise)/BodyMass;
-                        jumpBuffer=0;jumpCooldown=.1f;coyote=0;grounded=false;groundHold=0;groundOff=.1f;
-                        if(live)Jumped=true;
-                    }
-                    else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;
-                    jumpBuffer=Mathf.Max(0,jumpBuffer-Step);
-                    Velocity.y-=Gravity*Step;
-                }
-                float h=Mathf.Min(dt,Step-phase);phase+=h;dt-=h;
-                float falling=Velocity.y;var remaining=Velocity*h;
+                // The impulse builds on whatever the body is rising (or falling) at, no more than a steep ramp gives.
+                float rise=Mathf.Min(Velocity.y,2.5f);
+                Velocity.y=rise+(JumpImpulse-rise)/BodyMass;
+                jumpBuffer=0;jumpCooldown=.1f;coyote=0;grounded=false;groundHold=0;groundOff=.1f;
+                if(live)Jumped=true;
+            }
+            else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;
+            jumpBuffer=Mathf.Max(0,jumpBuffer-Step);
+            Velocity.y-=Gravity*Step;
+            FloorContact();
+        }
+        // The floor as the engine meets it (PhysX, as Unity sets it up and Server/src/physics/physx.rs too: a contact
+        // offset of 0.01 a shape). Whether the body touches the floor is decided as the step begins: further than the
+        // two offsets (2 cm) above it, there is no contact for the whole step, and a fall of 8 m/s goes 8.6 cm into
+        // the floor; in contact, the step closes four fifths of what it is in and the body is left with no speed
+        // into it. (A jump pressed as one lands is so built on a fall the floor has not yet taken: the stock hop.)
+        const float ContactDistance=.02f,Skin=.015f,Above=.3f;
+        bool floorContact;float floorMove,floorLeft,floorDepth;
+        void FloorContact()
+        {
+            const float Step=NativeStockMotor.Step;
+            float half=Crouched?.30f:.65f;floorContact=false;
+            if(!Cast(Position+Vector3.up*Above,half,Vector3.down*(Above+ContactDistance+.01f),out var floor)||floor.normal.y<=.5f)return;
+            float gap=floor.distance-Above-Skin;if(gap>=ContactDistance)return;
+            floorContact=true;floorDepth=Mathf.Max(0,-gap);
+            // In it: four fifths of the way out this step; above it, no nearer than the floor.
+            floorMove=gap<0?Mathf.Max(Velocity.y,-gap*.8f/Step):Mathf.Max(Velocity.y,-gap/Step);
+            floorLeft=gap<0?Mathf.Max(Velocity.y,0):floorMove;
+        }
+        float falling;
+        // Through the step the body goes at that velocity and is stopped by what it meets.
+        void TickMove(float h)
+        {
+            float half=Crouched?.30f:.65f;
+            falling=Velocity.y;var remaining=Velocity*h;
+            if(floorContact)remaining.y=floorMove*h;
+            // In the floor: up and out (or down no further) without meeting it, and along the ground as from its top
+            // (a cast that starts inside the floor meets it at once and would hold the body where it is).
+            if(floorContact&&floorDepth>0)
+            {
+                float rise=remaining.y;remaining.y=0;
+                var lift=Vector3.up*(floorDepth+.001f);Position+=lift;
                 for(int attempt=0;attempt<3&&remaining.sqrMagnitude>.0000001f;attempt++)
                 {
-                    if(!Cast(Position,half,remaining,out var hit)){Position+=remaining;break;}
+                    if(!Cast(Position,half,remaining,out var hit)||hit.normal.y>.5f){Position+=remaining;break;}
                     float distance=remaining.magnitude;float allowed=Mathf.Max(0,hit.distance-.015f);
                     Position+=remaining/distance*Mathf.Min(distance,allowed);
-                    remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);
-                    // What it meets stops it the way it meets it, as a contact does (the legs start from that next tick).
-                    if(Vector3.Dot(Velocity,hit.normal)<0)Velocity=Vector3.ProjectOnPlane(Velocity,hit.normal);
+                    remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);remaining.y=0;
+                    if(Vector3.Dot(Velocity,hit.normal)<0){var v=Vector3.ProjectOnPlane(Velocity,hit.normal);Velocity.x=v.x;Velocity.z=v.z;}
                 }
+                Position-=lift;Position.y+=rise;floorDepth=Mathf.Max(0,floorDepth-rise);
+                return;
+            }
+            for(int attempt=0;attempt<3&&remaining.sqrMagnitude>.0000001f;attempt++)
+            {
+                if(!Cast(Position,half,remaining,out var hit)){Position+=remaining;break;}
+                // (No contact with a floor this step: the body goes on into it.)
+                if(!floorContact&&hit.normal.y>.5f&&remaining.y<0){Position+=remaining;break;}
+                float distance=remaining.magnitude;float allowed=Mathf.Max(0,hit.distance-.015f);
+                Position+=remaining/distance*Mathf.Min(distance,allowed);
+                remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);
+                // What it meets stops it the way it meets it, as a contact does (the legs start from that next tick).
+                if(Vector3.Dot(Velocity,hit.normal)<0)Velocity=Vector3.ProjectOnPlane(Velocity,hit.normal);
+            }
+        }
+        // As the tick ends: the stock footing (a ball of 0.15 round the feet) says whether it stands: true while something
+        // is under the feet and for a tenth of a second after; not for a tenth of a second after a jump.
+        void TickEnd()
+        {
+            // What the step leaves the body going at, against the floor (see FloorContact).
+            if(floorContact){Velocity.y=floorLeft;floorContact=false;}
+            const float Step=NativeStockMotor.Step;
+            float half=Crouched?.30f:.65f,feet=Crouched?.50f:.85f;
+            bool stood=Footing(Position,half,feet);
+            groundOff=Mathf.Max(0,groundOff-Step);groundHold-=Step;bool was=grounded;
+            if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=true;}
+            if(groundHold<0)grounded=false;
+            if(live&&grounded&&!was&&falling<-4f)Landed=-falling;
+        }
+        // ---- Movement by the tick (a world that says "tick_input"; Server/src/commands.rs). The client's own 20 ms ticks
+        // are numbered and sent; the world runs exactly one of them a step, and its answer names the last it ran. That
+        // answer is put back at the end of that very tick and the ticks after it are run again as they were asked: no
+        // guess of how much of the input the world had time for (with the latest sample alone a jump reached the world
+        // a frame or two after the picture had taken it, and every answer in the air pulled the picture back by that).
+        internal bool Ticked;
+        internal struct Command { internal uint Index; internal Vector2 Move,Keys; internal float Yaw,Vertical; internal bool Jump,Crouch,Sprint,Fly; }
+        internal readonly List<Command> Commands=new List<Command>(256);
+        uint tickIndex;bool pressPending,skipEnd;
+        internal uint AckedCommand;
+        /// Seated, riding or down: nothing is foreseen, but the ticks go on being numbered and sent (the keys that get
+        /// a fallen body up, the press that leaves a seat).
+        internal void Pace(Vector2 move,float dt,bool jump,bool crouch,bool sprint,bool fly,float vertical,Vector2 keys,float yaw)
+        {
+            if(!Ready||!Ticked)return;
+            const float Step=NativeStockMotor.Step;
+            dt=Mathf.Clamp(dt,0,5);if(jump)pressPending=true;
+            while(dt>.000001f)
+            {
+                if(phase<=0){Commands.Add(new Command{Index=++tickIndex,Move=Vector2.ClampMagnitude(move,1),Keys=Vector2.ClampMagnitude(keys,1),Yaw=yaw,Vertical=vertical,Jump=pressPending,Crouch=crouch,Sprint=sprint,Fly=fly});pressPending=false;if(Commands.Count>512)Commands.RemoveAt(0);}
+                float h=Mathf.Min(dt,Step-phase);phase+=h;dt-=h;if(phase>=Step-.000001f)phase=0;
+            }
+        }
+        void TickedAdvance(Sample s)
+        {
+            const float Step=NativeStockMotor.Step;
+            float dt=s.Dt;if(s.Jump)pressPending=true;
+            while(dt>.000001f)
+            {
+                if(phase<=0)
+                {
+                    var c=new Command{Index=++tickIndex,Move=s.Move,Keys=s.Keys,Yaw=s.Yaw,Vertical=s.Vertical,Jump=pressPending,Crouch=s.Crouch,Sprint=s.Sprint,Fly=s.Fly};
+                    pressPending=false;Commands.Add(c);if(Commands.Count>512)Commands.RemoveAt(0);
+                    Begin(c);skipEnd=false;
+                }
+                float h=Mathf.Min(dt,Step-phase);phase+=h;dt-=h;
+                Body(h);
                 if(phase<Step-.000001f)continue;
                 phase=0;
-                // The stock footing: true while something is under the feet and for a tenth of a second after; not for a
-                // tenth of a second after a jump.
-                bool stood=Footing(Position,half,feet);
-                groundOff=Mathf.Max(0,groundOff-Step);groundHold-=Step;bool was=grounded;
-                if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=true;}
-                if(groundHold<0)grounded=false;
-                if(live&&grounded&&!was&&falling<-4f)Landed=-falling;
+                if(skipEnd)skipEnd=false;else if(!flyingTick)TickEnd();
             }
+        }
+        bool flyingTick;
+        // The world's step for one tick, as it begins (world.rs: the press, the posture, then the body).
+        void Begin(Command c)
+        {
+            const float Step=NativeStockMotor.Step;
+            flyingTick=c.Fly;
+            crouchHold=Mathf.Max(0,crouchHold-Step);crouchRest=Mathf.Max(0,crouchRest-Step);TumbleLock=Mathf.Max(0,TumbleLock-Step);
+            if(c.Fly){Crouched=false;jumpBuffer=0;Velocity=Vector3.ClampMagnitude(new Vector3(c.Move.x,c.Vertical,c.Move.y),1)*6;return;}
+            if(c.Jump)jumpBuffer=.25f;
+            Posture(c.Crouch);
+            TickStart(c.Keys,c.Yaw,c.Sprint);
+        }
+        void Body(float h)
+        {
+            if(!flyingTick){TickMove(h);return;}
+            Position+=Velocity*h;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));
+        }
+        static bool After(uint a,uint b)=>(int)(a-b)>0;
+        uint Expand(uint low)
+        {
+            uint index=(tickIndex&~0xFFFFFu)|(low&0xFFFFFu);
+            if((int)(index-tickIndex)>0x80000)index-=0x100000u;else if((int)(tickIndex-index)>0x80000)index+=0x100000u;
+            return index;
+        }
+        /// The commands not yet acknowledged, oldest first, as runs of equal ones: [x, z, yaw, vertical, flags, count].
+        internal bool Unacknowledged(out uint first,List<float[]> runs,int most=48)
+        {
+            runs.Clear();first=0;int from=0;
+            while(from<Commands.Count&&!After(Commands[from].Index,AckedCommand))from++;
+            from=Math.Max(from,Commands.Count-most);
+            if(from>=Commands.Count)return false;
+            first=Commands[from].Index;float[] run=null;
+            for(int i=from;i<Commands.Count;i++)
+            {
+                var c=Commands[i];float flags=(c.Jump?1:0)+(c.Crouch?2:0)+(c.Sprint?4:0);
+                if(run!=null&&run[0]==c.Move.x&&run[1]==c.Move.y&&run[2]==c.Yaw&&run[3]==c.Vertical&&run[4]==flags){run[5]++;continue;}
+                run=new[]{c.Move.x,c.Move.y,c.Yaw,c.Vertical,flags,1f};runs.Add(run);
+            }
+            return true;
         }
         readonly Collider[] touching=new Collider[16];
         /// Anything within 0.15 of the feet (world.rs: the stock PlayerCollisionGrounded ball).
@@ -171,7 +314,9 @@ namespace StarlightCabaret
             var sample=new Sample{Seq=seq,Move=Vector2.ClampMagnitude(move,1),Keys=Vector2.ClampMagnitude(keys,1),Yaw=yaw,Dt=Mathf.Clamp(dt,0,.25f),Jump=jump,Crouch=crouch,Sprint=sprint,Fly=fly,Vertical=vertical};
             elapsed+=sample.Dt;sample.End=elapsed;
             if(history.Count>=1024)history.RemoveAt(0);
-            history.Add(sample);live=true;Integrate(sample);live=false;
+            // (By the tick the frame's whole length counts, a long one too: the world's ticks went on through it, and a
+            // client that dropped some would fall behind them for good.)
+            history.Add(sample);live=true;if(Ticked&&Stock2){var whole=sample;whole.Dt=Mathf.Clamp(dt,0,5);TickedAdvance(whole);}else Integrate(sample);live=false;
             // Critically damped error spring preserves both position AND velocity
             // at an ACK. An exponential offset preserves only position: each packet
             // instantly changes its derivative, visibly pumping walking speed.
@@ -191,29 +336,63 @@ namespace StarlightCabaret
         {
             bool reset=!Ready||player!=actor;bool wasGrounded=grounded;float wasFalling=Velocity.y;var visible=VisualPosition;var spring=correctionVelocity;var visibleVelocity=Velocity+spring;
             if(reset){history.Clear();actor=player;Ready=true;}
-            // Expand the low16 sequence inside the bounded <1024-input history window.
-            uint expanded=(highestSent&0xffff0000u)|ack;
-            if(expanded>highestSent&&expanded-highestSent>32768u)expanded-=65536u;
-            if(highestSent>expanded&&highestSent-expanded>32768u)expanded+=65536u;
-            // A sequence identifies ONE render input sample, not every frame until
-            // the next30Hz packet. A repeated ACK still advances server simulation.
-            float through=consumedTime;
-            foreach(var sample in history)if(sample.Seq<=expanded)through=Mathf.Max(through,sample.End);
-            if(hasAck&&expanded==lastAck&&tick>lastTick)through=Mathf.Max(through,consumedTime+Mathf.Min(.3f,(tick-lastTick)/NativeCabaretClient.TickHz));
-            consumedTime=Mathf.Min(elapsed,through);lastAck=expanded;lastTick=tick;hasAck=true;
-            history.RemoveAll(s=>s.End<=consumedTime);
-            Position=position;Velocity=velocity;Crouched=crouch;
-            if(StockMotor&&motorState!=null)motor.Load(motorState);
-            if(Stock2&&motorState!=null&&motorState.Length==Wire)
+            bool ticked=Stock2&&motorState!=null&&motorState.Length==Wire+2;
+            // By the tick, only the own frame with the world's whole step answers (event 185 carries the place alone).
+            if(Ticked&&!reset&&!seated&&motorState==null)return;
+            if(ticked)
             {
+                const float Step=NativeStockMotor.Step;
+                uint done=Expand((uint)motorState[Wire]);AckedCommand=done;
+                // (A world that counts past this client's ticks, a flood cut short: the count goes on from the world's.)
+                if(After(done,tickIndex))tickIndex=done;
+                float present=phase;bool partial=present>0;
+                Commands.RemoveAll(c=>!After(c.Index,done));
+                Position=position;Velocity=velocity;Crouched=crouch;
                 int k=NativeStockMotor.Size;walk.Load(motorState);
                 grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];
                 crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=true;
-                // (The server's body is at the end of a tick: the next one begins at once.)
-                phase=0;
+                phase=0;skipEnd=false;history.Clear();consumedTime=elapsed;lastTick=tick;hasAck=true;
+                // (The ticks go on being counted from where the frame is in one.)
+                if(seated){walk.Reset();correction=correctionVelocity=Vector3.zero;phase=present;return;}
+                if(Commands.Count==0)
+                {
+                    // The world has run the very tick the picture is in: its answer is where the body will be as that
+                    // tick ends, so the picture goes on from where it is in it, and the tick's end is not taken twice.
+                    if(partial&&done==tickIndex){Position-=Velocity*(Step-present);phase=present;skipEnd=true;}
+                }
+                else for(int i=0;i<Commands.Count;i++)
+                {
+                    bool last=i==Commands.Count-1;Begin(Commands[i]);
+                    Body(last&&partial?present:Step);
+                    if(last&&partial)phase=present;else if(!flyingTick)TickEnd();
+                }
             }
-            if(seated){motor.Reset();walk.Reset();history.Clear();correction=correctionVelocity=Vector3.zero;consumedTime=elapsed;return;}
-            foreach(var pending in history){var sample=pending;sample.Dt=Mathf.Min(sample.Dt,sample.End-consumedTime);Integrate(sample);}
+            else
+            {
+            // Expand the low16 sequence inside the bounded <1024-input history window.
+                uint expanded=(highestSent&0xffff0000u)|ack;
+                if(expanded>highestSent&&expanded-highestSent>32768u)expanded-=65536u;
+                if(highestSent>expanded&&highestSent-expanded>32768u)expanded+=65536u;
+                // A sequence identifies ONE render input sample, not every frame until
+                // the next30Hz packet. A repeated ACK still advances server simulation.
+                float through=consumedTime;
+                foreach(var sample in history)if(sample.Seq<=expanded)through=Mathf.Max(through,sample.End);
+                if(hasAck&&expanded==lastAck&&tick>lastTick)through=Mathf.Max(through,consumedTime+Mathf.Min(.3f,(tick-lastTick)/NativeCabaretClient.TickHz));
+                consumedTime=Mathf.Min(elapsed,through);lastAck=expanded;lastTick=tick;hasAck=true;
+                history.RemoveAll(s=>s.End<=consumedTime);
+                Position=position;Velocity=velocity;Crouched=crouch;
+                if(StockMotor&&motorState!=null)motor.Load(motorState);
+                if(Stock2&&motorState!=null&&motorState.Length==Wire)
+                {
+                    int k=NativeStockMotor.Size;walk.Load(motorState);
+                    grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];
+                    crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=true;
+                    // (The server's body is at the end of a tick: the next one begins at once.)
+                    phase=0;
+                }
+                if(seated){motor.Reset();walk.Reset();history.Clear();correction=correctionVelocity=Vector3.zero;consumedTime=elapsed;return;}
+                foreach(var pending in history){var sample=pending;sample.Dt=Mathf.Min(sample.Dt,sample.End-consumedTime);Integrate(sample);}
+            }
             // A landing that the server's answer brought (after a long frame the answer can be ahead of the picture)
             // is a landing all the same.
             if(Stock2&&!reset&&!wasGrounded&&grounded&&wasFalling<-4f)Landed=-wasFalling;
