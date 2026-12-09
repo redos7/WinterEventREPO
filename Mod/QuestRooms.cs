@@ -22,7 +22,7 @@ namespace StarlightCabaret
         sealed class Label{internal TextMeshPro Text;internal string Last;}
         sealed class View
         {
-            internal string Id,Title,Type;internal JObject Def;internal JArray Owners;internal Label Board;internal Label[] Marks=Array.Empty<Label>();
+            internal string Id,Title,Type;internal JObject Def;internal JArray Owners;internal string Finale;internal Label Board;internal Label[] Marks=Array.Empty<Label>();
             internal Vector3[] Points=Array.Empty<Vector3>();internal LineRenderer Beam;internal Renderer[] Tiles=Array.Empty<Renderer>();internal int Limit;
             // Signs: on the things that are pressed or over the track. Row: on the board. Pipes: one pivot per wall section.
             internal SpriteRenderer[] Signs=Array.Empty<SpriteRenderer>(),Row=Array.Empty<SpriteRenderer>(),Backs=Array.Empty<SpriteRenderer>();
@@ -264,6 +264,8 @@ namespace StarlightCabaret
         // server without levels, the authored limit from `started`.
         int Remaining(View view,JObject run)
         {
+            // The clock stops at the end (2.25: the server's `remaining` holds still through the beat).
+            if(run["finale"] is JObject)return (int?)run["remaining"]??0;
             ulong tick=(ulong?)NativeCabaretClient.World?["tick"]??0;
             if(run["begun"]!=null&&run["limit"]!=null){ulong begun=(ulong)run["begun"];if(tick<begun)tick=begun;return Mathf.Max(0,(int)run["limit"]-(int)((tick-begun)/(ulong)NativeCabaretClient.TickHz)-((int?)run["penalty"]??0));}
             ulong started=(ulong?)run["started"]??0;if(tick==0)tick=started;int elapsed=(int)((tick>started?tick-started:0)/(ulong)NativeCabaretClient.TickHz);return Mathf.Max(0,view.Limit-elapsed);
@@ -337,6 +339,44 @@ namespace StarlightCabaret
         }
         static string OwnerName(int actor){string name=NativeCabaretClient.NameFor(actor);return string.IsNullOrWhiteSpace(name)?"Игрок "+actor:name.Length>14?name.Substring(0,13)+"…":name;}
         static string OwnerTag(JArray owners,int i){if(owners==null||i>=owners.Count)return "";int a=(int)owners[i];if(a==0)return "";return "\n<size=45%>"+(a==CabaretNetwork.Actor?"ваш":OwnerName(a).Replace("<","‹"))+"</size>";}
+        /// «Команда «Лисы» · Сундук · 0:47 · без ошибок · +10» (the title left out on the room's own board).
+        internal static string ResultLine(JObject quest,int team,string title,JObject fin)
+        {
+            var t=quest["teams"]?.FirstOrDefault(x=>(int)x["id"]==team);string name=(string)t?["name"];
+            string who=string.IsNullOrEmpty(name)?"Команда "+team:"Команда «"+name.Replace("<","‹")+"»";int seconds=(int?)fin["seconds"]??0,mistakes=(int?)fin["mistakes"]??0;
+            if((string)fin["outcome"]!="solved")return who+(title!=null?" · "+title:"")+" · <color=#FF8A6A>время вышло</color>";
+            return who+(title!=null?" · "+title:"")+" · "+seconds/60+":"+(seconds%60).ToString("00")+" · "+(mistakes==0?"без ошибок":"ошибок "+mistakes)+" · <color=#FFD15A>+"+(int?)fin["points"]+"</color>"
+                +((bool?)fin["record"]==true?"\n<color=#FFD15A>Рекорд комнаты"+((bool?)fin["alltime"]==true?" за всё время":" вечера")+"!</color>":"");
+        }
+        /// The room's payoff, for whoever is near enough to see it (the team inside, the stage's camera, passers-by).
+        void Payoff(View view,JObject fin,bool inside,Vector3 body)
+        {
+            bool solved=(string)fin["outcome"]=="solved";float seconds=((float?)fin["length"]??0f)/Mathf.Max(1f,NativeCabaretClient.TickHz);
+            Vector3 centre=view.Type=="voyage"?body:view.Centre;var eye=Camera.main?Camera.main.transform.position:body;
+            if(view.Type=="voyage"&&!inside)return;
+            if((eye-centre).sqrMagnitude>45f*45f)return;
+            var puzzle=view.Def["puzzle"];
+            Vector3 Zone(JToken z){var lo=V(z["min"]);var hi=V(z["max"]);return new Vector3((lo.x+hi.x)/2,lo.y+.6f,(lo.z+hi.z)/2);}
+            Vector3[] focus;
+            switch(view.Type)
+            {
+                case "deliver":case "scale":case "order":focus=new[]{Zone(puzzle["zone"])};break;
+                case "floor":case "gather":focus=new[]{Zone(puzzle["goal"])};break;
+                case "reach":focus=new[]{V(puzzle["button"])};break;
+                case "plates":focus=new[]{V(puzzle["lever"])};break;
+                case "mirrors":focus=new[]{V(puzzle["receiver"])};break;
+                case "toss":focus=puzzle["targets"].Select(Zone).ToArray();break;
+                case "sort":focus=puzzle["bins"].Select(Zone).ToArray();break;
+                case "boiler":case "simon":case "memory":case "sequence":case "cellar":case "relay":focus=view.Points;break;
+                case "voyage":focus=new[]{body+Vector3.up*2.5f};break;
+                default:focus=new[]{view.Centre+Vector3.up*1.2f};break;
+            }
+            Vector3 size=view.Def["size"] is JArray sz?V(sz):new Vector3(8,4,8);
+            QuestPayoff.Play(view.Type,solved,centre,size,focus,seconds);
+            // The belfry answers with every bell at once.
+            if(solved&&view.Type=="simon")for(int i=0;i<view.Bells.Length;i++)Ring(view,i);
+            if(view.Type=="voyage"&&solved)NightSky.Surge(1);
+        }
         static string TeamName(JObject quest,int team){var t=quest["teams"]?.FirstOrDefault(x=>(int)x["id"]==team);string name=(string)t?["name"];return string.IsNullOrEmpty(name)?"Команда "+team:name;}
         // Short line under the room title: what the puzzle's public state says right now. A level's own numbers
         // (`hold`, `band`, `pairs`, `length`, `rounds`, ...) come with the state; from a server without levels, from the room.
@@ -452,6 +492,14 @@ namespace StarlightCabaret
             // The level, and on hard what the mistakes have cost so far.
             string level=LevelWords(run);int fined=(int?)run["penalty"]??0;
             Set(view.Board,"<b>"+view.Title+"</b>  <size=70%>"+TeamName(quest,team)+" · "+Urgent(Remaining(view,run))+(level.Length>0?" · "+level:"")+(fined>0?" · штраф "+fined+" с":"")+"</size>\n"+status+(string.IsNullOrEmpty(hint)?"":"\n<size=60%><i>"+hint+"</i></size>"));
+            // The beat after the end (2.25): the result line on the board for the whole room (and the stage's camera),
+            // and the room's payoff played once.
+            if(run["finale"] is JObject fin)
+            {
+                Set(view.Board,"<b>"+view.Title+"</b>\n"+ResultLine(quest,team,null,fin));
+                string beat=view.Id+"@"+((ulong?)run["begun"]??(ulong?)run["started"]??0);
+                if(view.Finale!=beat){view.Finale=beat;Payoff(view,fin,inside,body);}
+            }
             var eye=Camera.main?Camera.main.transform:null;
             switch(view.Type)
             {
@@ -687,16 +735,27 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
         // Starts, results and midnight, for whoever they concern.
         void Announce(JObject quest)
         {
-            int now=(int?)quest["minutes"]??0;var list=quest["results"] as JArray;int count=list?.Count??0;ulong strike=(ulong?)quest["struck"]??0;
+            // Solved rooms toward midnight (2.25: `solved` of the host's `goal`; a 2.24 world: its clock of 12).
+            int now=(int?)quest["solved"]??(int?)quest["minutes"]??0;var list=quest["results"] as JArray;int count=list?.Count??0;ulong strike=(ulong?)quest["struck"]??0;
             if(minutes<0){minutes=now;results=count;struck=strike;return;}
             if(strike!=0&&struck==0){Banner("ПОЛНОЧЬ!",new Color(1f,.85f,.35f),7);NightSky.Surge(1);NightSky.Fall(true);}
             else if(count>results&&list!=null)
             {
                 var last=(JObject)list[count-1];string outcome=(string)last["outcome"];if(outcome=="solved")NightSky.Surge(1);string title=views.FirstOrDefault(v=>v.Id==(string)last["room"])?.Title??"";
                 bool ours=quest["teams"]?.Any(t=>(int)t["id"]==(int)last["team"]&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
-                if(ours&&outcome!="skipped")Chime(outcome=="solved");
-                if(ours)Banner(outcome=="solved"?"РЕШЕНО":outcome=="timeout"?"ВРЕМЯ ВЫШЛО":"КОМНАТА ЗАКРЫТА",outcome=="solved"?new Color(.4f,1f,.5f):new Color(1f,.5f,.35f),4);
-                else if(outcome=="solved")SemiFunc.UIFocusText(TeamName(quest,(int)last["team"])+" прошла «"+title+"» — на часах "+now+" из "+((int?)built?["goal"]??12),Color.white,new Color(1f,.85f,.3f),5f);
+                // A 2.25 world plays the room's own payoff with the game's success sound; a 2.24 one only has the chime.
+                bool beat=quest["solved"]!=null;
+                if(ours&&outcome!="skipped"&&!(beat&&outcome=="solved"))Chime(outcome=="solved");
+                // The result line: the room's beat (`finale`, while it lasts) knows whether it was a record.
+                var room=(quest["rooms"] as JArray)?.FirstOrDefault(r=>(string)r["id"]==(string)last["room"]);
+                var fin=new JObject{{"outcome",outcome},{"seconds",last["seconds"]},{"mistakes",last["mistakes"]},{"points",last["points"]??0},{"record",room?["finale"]?["record"]??false},{"alltime",room?["finale"]?["alltime"]??false}};
+                int goal=(int?)quest["goal"]??(int?)built?["goal"]??12;
+                if(ours)
+                {
+                    Banner(outcome=="solved"?"РЕШЕНО":outcome=="timeout"?"ВРЕМЯ ВЫШЛО":"КОМНАТА ЗАКРЫТА",outcome=="solved"?new Color(.4f,1f,.5f):new Color(1f,.5f,.35f),4);
+                    if(beat&&outcome=="solved")SemiFunc.UIFocusText(ResultLine(quest,(int)last["team"],title,fin),Color.white,new Color(1f,.85f,.3f),4f);
+                }
+                else if(outcome=="solved")SemiFunc.UIFocusText(beat?ResultLine(quest,(int)last["team"],title,fin).Replace("\n"," · ")+" — решено "+now+" из "+goal:TeamName(quest,(int)last["team"])+" прошла «"+title+"» — на часах "+now+" из "+goal,Color.white,new Color(1f,.85f,.3f),5f);
             }
             minutes=now;results=count;struck=strike;
             if(Time.unscaledTime<bannerUntil)SemiFunc.UIBigMessage(banner,"{!}",28f,bannerColor,Color.white);
