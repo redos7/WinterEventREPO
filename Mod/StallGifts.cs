@@ -71,9 +71,9 @@ namespace StarlightCabaret
         }
         static void Give(int kind)
         {
-            var command=new JObject{{"action","festive_gift"},{"kind",kind},{"count",count},{"to",to==To.All?"all":to==To.Team?"team":"player"},{"press",UnityEngine.Random.Range(1,int.MaxValue)}};
+            var command=new JObject{{"do","gift"},{"kind",kind},{"count",count},{"to",to==To.All?"all":to==To.Team?"team":"player"},{"press",UnityEngine.Random.Range(1,int.MaxValue)}};
             if(to==To.Team)command["team"]=team;if(to==To.Player)command["actor"]=player;
-            NativeCabaretClient.QuestAction(command);
+            NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
         }
         // What the host's last gift did, under the list for its ten seconds.
         internal static string Summary()
