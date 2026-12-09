@@ -207,7 +207,10 @@ namespace StarlightCabaret
             // Publishing the same sequence across several frames makes an ACK
             // retire future input that the server has never received.
             ++inputSequence;
+            // A world that runs the client's own ticks one a step (Server/src/commands.rs) gets them numbered.
+            prediction.Ticked=predictionSupported&&prediction.Stock2&&Implements("tick_input");
             if(predictionSupported&&!predictionFrozen)prediction.Advance(inputSequence,inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
+            else if(predictionSupported)prediction.Pace(inputMove,Time.unscaledDeltaTime,jumped,inputCrouch,inputSprint,flying,vertical,movement,yaw);
             if(prediction.Stock2)
             {
                 // What the stock controller does at these moments, at the moment the prediction has them.
@@ -230,7 +233,9 @@ namespace StarlightCabaret
             double now=Time.unscaledTimeAsDouble;
             inputCredit=Math.Min(2,inputCredit+Math.Max(0,now-creditAt)*TickHz);creditAt=now;
             bool due=Time.unscaledTime>=nextInput;
-            if(due||handEdge)
+            // (By the tick, a tick goes as soon as it has begun: the world waits for it, not for the next packet.)
+            var ticks=prediction.Commands;bool newTick=prediction.Ticked&&ticks.Count>0&&ticks[ticks.Count-1].Index!=sentCommand;
+            if(due||handEdge||newTick)
             {
                 // Permit one immediate edge, but never build a burst after a slow frame or send
                 // at render frequency when the player alternates grab and release rapidly.
@@ -239,6 +244,11 @@ namespace StarlightCabaret
                 nextInput=due?Mathf.Max(nextInput+1f/TickHz,Time.unscaledTime):Time.unscaledTime+1f/TickHz;
                 var command=new JObject{{"seq",inputSequence},{"direction",new JArray(inputMove.x,inputMove.y)},{"yaw",throwAim?throwYaw:handEdge?InputYaw:inputYaw},{"jump",jumpPackets>0}};
                 if(predictionSupported){command["crouch"]=inputCrouch;command["sprint"]=inputSprint;}
+                if(prediction.Ticked&&prediction.Unacknowledged(out uint firstTick,tickRuns))
+                {
+                    var runs=new JArray();foreach(var run in tickRuns)runs.Add(new JArray(run[0],run[1],run[2],run[3],run[4],run[5]));
+                    command["cmds"]=new JObject{{"first",firstTick},{"runs",runs}};sentCommand=ticks[ticks.Count-1].Index;
+                }
                 if(prediction.Stock2){command["tumble"]=tumblePackets>0;if(tumblePackets>0)tumblePackets--;}
                 if(StageRoles.Supported){command["vertical"]=inputVertical;command["fov"]=Camera.main?Mathf.Clamp(Camera.main.fieldOfView,30,140):75;}
                 command["pitch"]=throwAim?throwPitch:InputPitch;
@@ -250,6 +260,7 @@ namespace StarlightCabaret
             foreach(var action in frameActions)Transmit(action,true);
             ResetFrame();
         }
+        uint sentCommand;readonly List<float[]> tickRuns=new List<float[]>(8);
         void ResetFrame(){inputFrame=-1;handEdge=throwAim=false;frameActions.Clear();}
         void ApplyViews()
         {
@@ -565,7 +576,7 @@ namespace StarlightCabaret
                 try{var packet=JObject.Parse(text);ulong tick=(ulong)packet["tick"];var own=packet["player"];
                     if((ulong)packet["epoch"]!=epoch||tick<=lastMotorTick||(int)own["actor"]!=client.LocalPlayer.ActorNumber)return;
                     var motor=own["motor"].ToObject<float[]>();var pos=V(own["position"]);var vel=V(own["velocity"]);
-                    if(motor.Length!=(prediction.Stock2?NativeMotionPrediction.Wire:9)||motor[7]<0||motor[7]>=.02f||motor[6]<0||motor[6]>1||motor.Any(x=>float.IsNaN(x)||float.IsInfinity(x))||new[]{pos.x,pos.y,pos.z,vel.x,vel.y,vel.z}.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))return;
+                    if(motor.Length!=(prediction.Stock2?NativeMotionPrediction.Wire:9)&&!(prediction.Stock2&&motor.Length==NativeMotionPrediction.Wire+2)||motor[7]<0||motor[7]>=.02f||motor[6]<0||motor[6]>1||motor.Any(x=>float.IsNaN(x)||float.IsInfinity(x))||new[]{pos.x,pos.y,pos.z,vel.x,vel.y,vel.z}.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))return;
                     StageRoles.ObserveOwn(own as JObject);
                     // A server teleport (into a quest room, back to the hall, an operator's jump): start prediction afresh there instead of gliding across the map.
                     uint warp=(uint?)own["warp"]??0;if(ownWarpKnown&&warp!=ownWarp)prediction.Reset();ownWarp=warp;ownWarpKnown=true;
