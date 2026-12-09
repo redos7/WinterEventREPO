@@ -314,7 +314,7 @@ for k in range(NX*NZ):
         i=track[k][1];d=track[k][0]
         # nothing lies on the bank or under the trestle: drifts end where the bank's foot does
         foot=max(shoulder[i][q]+reach[i][q] for q in (0,1)) if tops[i] is not None else 5.5
-        height[k]=max(acc[k]**.25*mask[k],edge[k])*smooth(foot+.3,foot+2.,d)
+        height[k]=((acc[k]*mask[k]**4+edge[k]**4)**.25)*smooth(foot+.3,foot+2.,d)   # (merged softly: no crease where they meet)
 
 # ---- meshes
 def drift_y(k):
