@@ -254,8 +254,8 @@ namespace StarlightCabaret
             return index;
         }
         /// The commands not yet acknowledged, oldest first, as runs of equal ones: [x, z, yaw, vertical, flags, count].
-        /// (2.24 int: the newest ten at most, i.e. each tick rides about ten packets in a row; the world cuts anything
-        /// above sixteen waiting to three anyway. With 48 a packet at 2 % loss and 120 ms grew past one datagram and
+        /// (2.24 int: the newest ten, or what the last four packets made if more (NativeCabaretClient.SendWindow): each
+        /// tick rides at least four packets in a row; the world cuts anything above sixteen waiting to three anyway. With 48 a packet at 2 % loss and 120 ms grew past one datagram and
         /// doubled the packets going up. Keys to 1/1000, look to 1/100 of a degree: what the world is sent is
         /// what this client runs, and equal ticks make one run.)
         internal const int MostSent=10;
