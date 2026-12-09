@@ -697,6 +697,16 @@ impl Room {
                     .build(),
             );
         }
+        // The route's bell boards and mail crane (2.25, route.rs), solid as the client draws them.
+        for b in &crate::route::colliders(&map) {
+            physics.colliders.insert(
+                ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
+                    .translation(map.point(b.center))
+                    .rotation(Vector::new(0., b.yaw.to_radians(), 0.))
+                    .friction(0.7)
+                    .build(),
+            );
+        }
         for mesh in &map.meshes {
             physics.colliders.insert(
                 ColliderBuilder::trimesh(
@@ -2575,6 +2585,7 @@ include!("drinks.rs");
 include!("festive.rs");
 include!("festive_props.rs");
 include!("snow.rs");
+include!("route_tests.rs");
 include!("tumble.rs");
 include!("motion.rs");
 // (The game's own cases are PhysX's: on the Rapier way back they are not expected to hold.)

@@ -480,6 +480,11 @@ impl Room {
     }
     /// A puff of snow (`kind` 0) or a lump broken (`kind` 1 to 3, how hard, into `pieces`), told to clients.
     fn snow_burst(&mut self, at: Vector, size: f32, kind: u8, velocity: Vector, hit: Vec<i32>, pieces: u8) {
+        // A bell board beside the line rings (2.25, route.rs).
+        let local = at - self.map.point([0., 0., 0.]);
+        if let Some(i) = self.activities.route.burst(&self.map, local, crate::activities::Activities::clock(self.tick)) {
+            eprintln!("route: bell board {i} rung by a burst at {:.2} {:.2} {:.2}", local.x, local.y, local.z);
+        }
         self.snow.serial += 1;
         self.snow.puffed = self.tick;
         self.snow.puff = [at.x, at.y, at.z, size];
