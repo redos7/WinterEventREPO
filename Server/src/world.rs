@@ -340,9 +340,6 @@ pub enum Action {
     DrinkBuy { kind: usize },
     FestiveBuy { kind: usize, #[serde(default)] physical: bool },
     FestiveUse { kind: usize, #[serde(default)] mode: Option<FestiveMode>, #[serde(default)] prop: Option<usize>, #[serde(default)] slot: Option<usize> },
-    /// Host only: put stall goods, free, into the carried bags of everybody / one team / one player (festive_gifts.rs).
-    /// `press` names the host's press; the same press sent twice gives once.
-    FestiveGift { kind: usize, #[serde(default = "gift_one")] count: u8, to: GiftTo, #[serde(default)] team: u8, #[serde(default)] actor: i32, press: u32 },
     /// A snowball out of the snow at one's feet.
     SnowMake,
     PropGrab {
@@ -1025,7 +1022,7 @@ impl Room {
     pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
-        if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::FestiveGift{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
+        if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
         match action {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
@@ -1045,7 +1042,6 @@ impl Room {
             Action::FestiveUse { kind, mode: Some(mode @ (FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate)), prop, slot } =>
                 return self.festive_item_action(actor, kind, mode, prop.ok_or("invalid_prop")?, slot),
             Action::FestiveUse { kind, mode, .. } => return self.festive_action(actor, kind, mode),
-            Action::FestiveGift { kind, count, to, team, actor: target, press } => return self.festive_gift(actor, kind, count, to, team, target, press),
             Action::SnowMake => self.snow_make(actor)?,
             Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
             Action::PropRelease => self.prop_release(actor)?,

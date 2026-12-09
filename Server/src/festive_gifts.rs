@@ -162,9 +162,9 @@ mod festive_gift_tests {
         r
     }
     fn gift(r: &mut Room, kind: usize, count: u8, to: &str, extra: Value, press: u32) -> Result<()> {
-        let mut msg = json!({"action":"festive_gift","kind":kind,"count":count,"to":to,"press":press});
+        let mut msg = json!({"do":"gift","kind":kind,"count":count,"to":to,"press":press});
         for (k, v) in extra.as_object().unwrap() { msg[k] = v.clone(); }
-        r.action(1, serde_json::from_value(msg).unwrap())
+        r.action(1, serde_json::from_value(json!({"action":"quest","command":msg})).unwrap())
     }
     fn wait(r: &mut Room) { r.tick += crate::ticks(GIFT_SPACING); }
     fn counts(r: &Room, a: i32) -> [u8; 4] { r.festive.bags.get(&a).map_or([0; 4], |b| b.counts) }
@@ -172,7 +172,7 @@ mod festive_gift_tests {
     #[test]
     fn host_only_and_validated() {
         let mut r = room(2);
-        let msg = json!({"action":"festive_gift","kind":0,"to":"all","press":1});
+        let msg = json!({"action":"quest","command":{"do":"gift","kind":0,"to":"all","press":1}});
         assert_eq!(r.action(2, serde_json::from_value(msg).unwrap()).unwrap_err(), "host_required");
         assert_eq!(gift(&mut r, 9, 1, "all", json!({}), 2).unwrap_err(), "invalid_festive");
         assert_eq!(gift(&mut r, 0, 0, "all", json!({}), 3).unwrap_err(), "invalid_count");
@@ -181,7 +181,7 @@ mod festive_gift_tests {
         assert_eq!(gift(&mut r, 0, 1, "team", json!({"team":9}), 6).unwrap_err(), "invalid_team");
         assert_eq!(gift(&mut r, 0, 1, "team", json!({"team":3}), 7).unwrap_err(), "nobody_to_gift");
         assert!(r.festive.bags.is_empty(), "a refusal gives nothing");
-        assert!(serde_json::from_value::<Action>(json!({"action":"festive_gift","kind":0,"to":"everyone","press":1})).is_err());
+        assert!(serde_json::from_value::<Action>(json!({"action":"quest","command":{"do":"gift","kind":0,"to":"everyone","press":1}})).is_err());
     }
     #[test]
     fn everybody_here_including_staff_gets_it_free_and_the_stock_is_untouched() {
