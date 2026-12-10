@@ -107,6 +107,7 @@ namespace StarlightCabaret
                 case "no_hiding_places":return "Сейчас некуда прятать — попробуйте ещё раз";
                 case "too_many_teams":return "Получается больше восьми команд — увеличьте размер";
                 case "host_required":return "Нужна роль ведущего";
+                case "invalid_score":return "Очки — от 0 до 9999";
                 case "operator_required":return "Нужна роль оператора";
                 case "target_not_joined":case "not_joined":return "Игрок уже вышел";
                 default:return HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??"Сервер отказал: "+code;
