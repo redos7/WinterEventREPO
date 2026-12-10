@@ -147,8 +147,17 @@ Shader "StarlightCabaret/Flame"
                 }
                 else if (_Mode < 1.5)
                 {
-                    // A candle's flame: a teardrop with a blue foot, flickering a little.
-                    float u = uv.x * 2 - 1, v = uv.y;
+                    // A candle's flame: a teardrop with a blue foot, flickering a little, in a soft halo of its light (2.25
+                    // pass 2: the card is HALO times wider and taller than the flame; the flame lies in its middle bottom),
+                    // a glowing wick tip in the dark gap at the foot.
+                    float2 hp = float2(uv.x * 2 - 1, uv.y * 2 - .62);
+                    float haloR = length(hp * float2(1, .82));
+                    float halo2 = exp2(-4.5 * haloR * haloR) * smoothstep(1., .55, haloR);
+                    float u = (uv.x * 2 - 1) * 3.4, v = uv.y * 1.55 - .08;
+                    float ember = exp2(-(u * u * 90. + (v - .035) * (v - .035) * 2400.));
+                    float breath = .85 + .15 * noise(float2(t * 2.1, seed * 5.));
+                    if (v < 0 || v > 1) { result = half4((half3(1., .52, .16) * halo2 * .7 * breath + half3(1., .35, .08) * ember * 1.6) * saturate(_Level) * i.color.a, 0); }
+                    else {
                     float flick = noise(float2(t * 6.3, seed * 11.)) - .5;
                     u += flick * .12 * v * v;
                     float w = pow(saturate(v * 2.4), .6) * pow(saturate(1. - v), .9) * 1.25;
@@ -158,7 +167,9 @@ Shader "StarlightCabaret/Flame"
                     half3 c = lerp(half3(1., .55, .12), half3(1., .93, .74), smoothstep(.2, .85, core));
                     half3 blue = half3(.18, .26, .9) * smoothstep(.22, .0, v) * saturate(1. - d * .8);
                     float wick = smoothstep(.06, .0, abs(u)) * smoothstep(.16, .05, v);
-                    result = half4((c * smoothstep(0., .25, core) * (1 - wick * .9) + blue * .9 + half3(1., .5, .15) * halo * .22) * saturate(_Level) * i.color.a, 0);
+                    result = half4((c * smoothstep(0., .25, core) * (1 - wick * .9) + blue * .9 + half3(1., .5, .15) * halo * .22
+                        + half3(1., .52, .16) * halo2 * .7 * breath + half3(1., .35, .08) * ember * 1.6) * saturate(_Level) * i.color.a, 0);
+                    }
                 }
                 else if (_Mode < 2.5)
                 {
@@ -186,6 +197,41 @@ Shader "StarlightCabaret/Flame"
                     half3 c = lerp(grey, half3(.86, .88, .9), i.color.g) + _Glow.rgb * i.color.r * .55;
                     result = half4(c, a * .75);
                 }
+                else if (_Mode > 5.5)
+                {
+                    // A closed fire's glow (additive, a quad laid where it shows): vertex green picks the shape —
+                    // 0 a pool of firelight on the floor before a stove, .5 a glowing slit (an ash grate, a door's seam),
+                    // 1 a glowing ring (a round door's edge); red = strength, blue = seed. It breathes with the fire.
+                    float2 p = uv * 2 - 1; float s = i.color.b * 37.;
+                    float breath = .72 + .2 * noise(float2(t * .55, s)) + .08 * noise(float2(t * 3.1, s + 3.));
+                    float a; half3 c;
+                    if (i.color.g < .25)
+                    {
+                        float r = length(p);
+                        a = exp2(-3.2 * r * r) * smoothstep(1., .6, r) * (.85 + .15 * fbm(p * 3. + s));
+                        c = half3(1., .42, .12) * .55;
+                    }
+                    else if (i.color.g < .75)
+                    {
+                        float crawl = .55 + .45 * fbm(float2(p.x * 4. - t * .35, s));
+                        float slit = exp2(-p.y * p.y * 26.) * smoothstep(1., .82, abs(p.x));
+                        float core = exp2(-p.y * p.y * 220.) * smoothstep(1., .7, abs(p.x));
+                        a = (slit * .55 + core) * crawl;
+                        c = ramp(saturate(.35 + .5 * core * crawl));
+                    }
+                    else
+                    {
+                        // A square door's seam: a thin hot line round its edge, brighter along the bottom and where the
+                        // door sits loosest (noise along the edge), dark in stretches.
+                        float r = max(abs(p.x), abs(p.y));
+                        float along = p.x * 3.1 + p.y * 1.7 + (p.y < -abs(p.x) ? 0 : 5.);
+                        float gap = smoothstep(.3, .75, fbm(float2(along + s, t * .2)));
+                        float edge = exp2(-(r - .9) * (r - .9) * 900.) * gap * (1 + smoothstep(-.6, -.95, p.y));
+                        a = edge * .8 + exp2(-(r - .9) * (r - .9) * 60.) * .08 * gap;
+                        c = ramp(saturate(.25 + .5 * edge));
+                    }
+                    result = half4(c * a * breath * i.color.r * saturate(_Level), 0);
+                }
                 else if (_Mode > 4.5)
                 {
                     // Soot on the stone over a fire: darkest just above the flames, a plume thinning upwards and sideways.
@@ -209,7 +255,7 @@ Shader "StarlightCabaret/Flame"
                     half3 c = lerp(slush, mud, earth) + _Glow.rgb * .1 * (1 - r);
                     result = half4(c, wet * (.35 + .5 * earth) * _Fade);
                 }
-                UNITY_APPLY_FOG_COLOR(i.fogCoord, result, _Mode > 2.5 ? unity_FogColor : half4(0, 0, 0, 0));
+                UNITY_APPLY_FOG_COLOR(i.fogCoord, result, _Mode > 2.5 && _Mode < 5.5 ? unity_FogColor : half4(0, 0, 0, 0));
                 return result;
             }
             ENDCG
