@@ -26,7 +26,7 @@
 
 ## Verification evidence
 
-Candidate source: bc71973 (version 2.24.0) + this notes commit (no Mod/ or Server/ change: `git diff bc71973 HEAD --stat -- Mod Server` is empty). Tested DLL SHA-256 `087d193174a37e1c457bd21bfdc53ada5f8f1e083ed0e9f2736ffc181f300830` (stamped 2.24.0+bc71973); the packaged DLL is the same source stamped with this commit's id (sha in the package manifest).
+Candidate source: bc71973 (version 2.24.0). Commits after it change no DLL source: release notes, `Mod/manifest.json` 2.23.2 → 2.24.0 and the player README (`git diff bc71973 HEAD --stat -- Mod Server` lists only `Mod/README.md` and `Mod/manifest.json`, neither compiled into the DLL). Tested DLL SHA-256 `087d193174a37e1c457bd21bfdc53ada5f8f1e083ed0e9f2736ffc181f300830` (stamped 2.24.0+bc71973). `ci/plugin/StarlightCabaret.dll` was built with HEAD set back to bc71973 (the build stamps HEAD), so the shipped DLL is these exact tested bytes.
 Binaries tested: world `red-native-world` 2.24.0 SHA-256 `f8551c9116c08eb8f7c0d3b5e8f2efa685a6dea28227d8871c039e51d6180f28` (code of 23a9963, rebuilt from HEAD byte-identically); adapter SHA-256 `00e631d5265b66a7da8a27b0d88c4d1cc8c7c906fd42ab8e479ee855985c2802` (luxon red/224-snow da7a1cc); map `Server/data/cabaret.json` SHA-256 `878cc02221a117739975b4e1c5782f69378c488be707405a64dba4b2dc026c64` = the live map (unchanged). Probes: luxon red/224-probes 7f80238.
 
 - Rust: 304 passed, 0 failed, 4 ignored.
