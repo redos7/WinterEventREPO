@@ -362,7 +362,9 @@ namespace StarlightCabaret
             var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Grounds " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
-            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), true)) throw new InvalidDataException("Invalid colour map in " + file);
+            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
+            // 2.25 places: a 2 k map (the mail wagon's) is compressed on load (DXT, a quarter of the memory); 1 k ones as before.
+            if (map.width >= 2048) map.Compress(true); map.Apply(false, true);
             var paint = new Material(WardrobeModels.LitShader()) { name = "Grounds " + file }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
             if (file == "MarketStall")
