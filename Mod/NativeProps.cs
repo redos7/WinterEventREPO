@@ -449,7 +449,8 @@ namespace StarlightCabaret
             var self=instance;var grabber=PhysGrabber.instance;var eye=Camera.main;
             if(!self||index<0||index>=self.items.Length||!grabber||!eye||grabber.grabbed||!grabber.playerAvatar||!grabber.playerAvatar.localCamera)return false;
             var item=self.items[index];
-            if(!item.Festive||!item.Placed||!item.Root.activeInHierarchy||item.Holders!=0||
+            // (A festive good, or a host's gift cup just taken out of a slot: FestiveGifts.cs.)
+            if(!(item.Festive||item.Kind.StartsWith("drink_",StringComparison.Ordinal))||!item.Placed||!item.Root.activeInHierarchy||item.Holders!=0||
                 (item.Root.transform.position-eye.transform.position).sqrMagnitude>3f*3f)return false;
             grabber.OverrideGrab(item.Grab,.25f);return true;
         }

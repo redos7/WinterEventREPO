@@ -124,8 +124,9 @@ impl Room {
         if !(0..map.cups()).all(|i| map.props.get(map.first_cup + i).is_some_and(|p| p.kind == CUP_KINDS[i % 6])) {
             return vec![];
         }
-        (0..map.cups())
-            .map(|i| Drink { prop: map.first_cup + i, owner: 0, sips: CUP_SIPS, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill: [0.; 6], thrown: false, hit: vec![], bought: 0, idle: 0, flight: None })
+        // The host's gift cups follow the stall's (festive_gifts.rs): drink `cups() + j` is of kind `j % 6`.
+        (0..map.cups()).map(|i| map.first_cup + i).chain(map.gift_pool.cups.iter().copied())
+            .map(|prop| Drink { prop, owner: 0, sips: CUP_SIPS, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill: [0.; 6], thrown: false, hit: vec![], bought: 0, idle: 0, flight: None })
             .collect()
     }
     fn drink_held(&self, actor: i32, drink: usize) -> Result<usize> {
@@ -534,7 +535,8 @@ mod drinks_regression {
         assert_eq!(defs[first]["kind"], "drink_cocoa");
         assert_eq!(defs[first + 4]["kind"], "drink_sparkling");
         let s = r.snapshot();
-        assert_eq!(s["drinks"].as_array().unwrap().len(), 36);
+        // (And the host's twelve gift cups after them: festive_gifts.rs.)
+        assert_eq!(s["drinks"].as_array().unwrap().len(), 36 + 12);
         assert_eq!(s["drinks"][0]["prop"], first);
         assert_eq!(s["drinks"][0]["sips"], 3);
         // They stand on their tables, upright and at rest.
@@ -548,7 +550,7 @@ mod drinks_regression {
         let (mut r, first) = room(2);
         let mut seq = 0;
         assert_eq!(r.action(1, Action::DrinkSip { drink: 0 }).unwrap_err(), "not_holding_drink");
-        assert_eq!(r.action(1, Action::DrinkSip { drink: 36 }).unwrap_err(), "invalid_drink");
+        assert_eq!(r.action(1, Action::DrinkSip { drink: 48 }).unwrap_err(), "invalid_drink");
         take(&mut r, 1, &mut seq, first);
         assert_eq!(r.snapshot()["drinks"][0]["owner"], 1);
         assert_eq!(r.action(2, Action::DrinkSip { drink: 0 }).unwrap_err(), "not_holding_drink");
