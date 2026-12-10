@@ -66,6 +66,8 @@ MATS = {
     'candle':   ('noise',  [(0, (.80, .74, .58)), (1, (.92, .86, .70))], .6, 0, dict(scale=30)),
     'burlap':   ('noise',  [(0, (.26, .19, .12)), (1, (.45, .36, .24))], .95, 0, dict(scale=120)),
     'stone':    ('noise',  [(0, (.16, .16, .17)), (1, (.30, .30, .31))], .85, 0, dict(scale=8)),
+    # frosted window glass, lit from inside (glow_bake paints these faces warm in the emission map)
+    'pane':     ('noise',  [(0, (.62, .46, .24)), (1, (.86, .70, .42))], .18, 0, dict(scale=18)),
 }
 
 class Part:
@@ -172,6 +174,7 @@ TOP = .75                                         # counter top (cups and the di
 CPOST_X, CPOST_Y, CANOPY_FRONT_Z = 1.44, -1.47, 1.98
 roof_z = lambda x: RIDGE_Z - (RIDGE_Z - EAVE_Z) * abs(x) / ROOF_X
 markers = {}
+ICICLES = {}
 
 def hut():
     for x in (-POST_X, POST_X):
@@ -217,6 +220,7 @@ def hut():
             half = ROOF_X * (RIDGE_Z - (z + .07)) / (RIDGE_Z - EAVE_Z) - .06
             if half > .1: box('board', (0, y, z + .06), (2 * half, .03, .13), rot=(8 if y < 0 else -8, 0, 0), grain=(1, 0, 0))
             z += .115
+    windows()
     # interior floor and the dark of a ceiling (seen from the counter)
     box('board', (0, (FRONT_Y + BACK_Y) / 2, .16), (2.66, 1.62, .04), grain=(1, 0, 0))
 
@@ -277,7 +281,8 @@ def snow_on_roof():
         while y < ROOF_Y1 - .04:
             if rng.random() < .8:
                 L = rng.choice([.07, .10, .14, .18, .24, .32, .40]) * rng.uniform(.8, 1.1)
-                cone('ice', (sx * (ROOF_X + .045), y, EAVE_Z - .055), rng.uniform(.012, .022), L, 5)
+                # (2.25 pass 2: four groups of their own, front/back half of each eave: a snowball knocks a group off)
+                ICICLES.setdefault((0 if sx < 0 else 2) + (0 if y < .44 else 1), []).append(((sx * (ROOF_X + .045), y, EAVE_Z - .055), rng.uniform(.012, .022), L))
             y += rng.uniform(.07, .15)
 
 def canopy():
@@ -364,83 +369,36 @@ def counter():
     box('board', (0, -0.52, (TOP - .06) / 2), (2.88, .03, TOP - .08), grain=(0, 0, 1))
     box('board', (0, (y0 + y1) / 2, .02), (2.9, 1.0, .04))
 
-def samovar(at):
-    x, y = at; z = TOP
-    box('brass', (x, y, z + .006), (.30, .24, .012))                                    # tray
-    lathe('brass', (x, y, z + .012), [(.075, 0), (.06, .04), (.045, .06), (.11, .09), (.13, .17), (.125, .28), (.10, .33), (.06, .345), (.035, .36)], 12)
-    lathe('brass', (x, y, z + .37), [(.035, 0), (.05, .03), (.05, .08), (.03, .10), (0, .12)], 10)   # crown and teapot seat
-    lathe('enamel', (x, y, z + .45), [(.05, 0), (.07, .04), (.065, .085), (.03, .10), (.012, .12)], 10)  # teapot on top
-    cyl('brass', (x - .12, y - .08, z + .20), .012, .10, 6, rot=(90, 0, 35))           # tap
-    for sx in (-1, 1): beam('iron', (x + sx * .125, y, z + .25), (x + sx * .17, y, z + .25), .02)
-    markers['samovar_steam'] = Vector((x, y, z + .58))
-
-def bell(at):
-    x, y = at
-    box('oak', (x, y, TOP + .012), (.12, .12, .024))
-    cyl('iron', (x, y, TOP + .024), .006, .04, 5)
-    return (x, y, TOP + .064)
-
 def shelves():
     zs = [1.00, 1.40, 1.80]; d = .26; yy = BACK_Y - .09 - d / 2
     for z in zs:
         box('pine', (0, yy, z), (2.64, d, .03), grain=(1, 0, 0))
         for x in (-1.0, 0, 1.0): beam('iron', (x, BACK_Y - .085, z - .02), (x, yy - .10, z - .02), .02, .025)
-    # an under-counter style low bench inside with sacks, glimpsed from the front
+    # an under-counter style low bench inside (the buns stand on it), one sack beside them
     box('pine', (0, yy - .05, .55), (2.64, .36, .04), grain=(1, 0, 0))
-    for x in (-.95, -.55, .7):
-        ico('burlap', (x, yy - .05, .72), .17, scale=(1, .8, 1.05), rot=(0, 0, rng.uniform(0, 60)))
-    # top shelf: cocoa tins and stacked mugs
-    z = zs[2] + .015
-    for i, x in enumerate(np.linspace(-1.15, -.35, 5)):
-        cyl('tin_blue' if i % 2 else 'tin_red', (x, yy, z), .055, .16, 10)
-        cyl('brass', (x, yy, z + .16), .057, .012, 10)
-    for i, x in enumerate((-.05, .10, .25)):
-        for k in range(3 - abs(i - 1)):
-            cyl('enamel' if (i + k) % 2 else 'enamel_red', (x, yy - .02, z + k * .085), .042, .08, 8, r2=.046)
-    for i, x in enumerate(np.linspace(.55, 1.15, 4)):
-        cyl('tin_red' if i % 2 else 'tin_blue', (x, yy, z), .05, .12 + .03 * (i % 2), 10)
-    # middle shelf: jars of marshmallows and paper bags of confetti
-    z = zs[1] + .015
-    for i, x in enumerate(np.linspace(-1.12, -.40, 4)):
-        lathe('jar', (x, yy, z), [(.06, 0), (.07, .02), (.07, .17), (.05, .20), (.05, .22)], 10)
-        cyl('brass', (x, yy, z + .22), .053, .02, 10)
-        for k in range(3):
-            box('marsh_pink' if (i + k) % 3 == 0 else 'marsh', (x + (k - 1) * .035, yy - .055, z + .07 + .045 * (k % 2)), (.035, .02, .035), rot=(0, rng.uniform(-20, 20), 0))
-    for i, x in enumerate(np.linspace(-.15, 1.15, 7)):
-        h = rng.uniform(.17, .22)
-        box('paper' if i % 2 else 'paper2', (x, yy + rng.uniform(-.02, .02), z + h / 2), (.12, .075, h), rot=(0, 0, rng.uniform(-8, 8)), grain=(0, 0, 1))
-        box('paper' if i % 2 else 'paper2', (x, yy, z + h + .012), (.12, .02, .024), rot=(rng.uniform(-6, 6), 0, 0), grain=(1, 0, 0))
-    # bottom shelf: a crate of poppers and tin cans of sparkler bundles
-    z = zs[0] + .015
-    box('pine', (-.75, yy, z + .07), (.62, .22, .14), grain=(1, 0, 0))
-    foils = ['foil_red', 'foil_gold', 'foil_green', 'foil_blue']
-    for i in range(10):
-        x = -1.0 + .055 * i
-        r = .022; h = .18 + .02 * (i % 3)
-        cyl(foils[i % 4], (x, yy + (.04 if i % 2 else -.04), z + .03), r, h, 8)
-        cyl('paper', (x, yy + (.04 if i % 2 else -.04), z + .03 + h), r * .9, .025, 6, r2=.004)
-    for k, x in enumerate((.05, .40, .75, 1.08)):
-        cyl('tin_red' if k % 2 else 'tin_blue', (x, yy, z), .055, .12, 10)
-        for s in range(9):
-            a = 2 * math.pi * s / 9; tilt = rng.uniform(4, 11)
-            beam('sticks', (x + .02 * math.cos(a), yy + .02 * math.sin(a), z + .02), (x + .06 * math.cos(a) * tilt / 8, yy + .06 * math.sin(a) * tilt / 8, z + .40 + rng.uniform(-.04, .04)), .005)
+    ico('burlap', (.7, yy - .05, .72), .17, scale=(1, .8, 1.05), rot=(0, 0, rng.uniform(0, 60)))
+    # (2.25 pass 2: the goods on the shelves, the samovar, the wreaths and the hanging things are generated models,
+    # Authoring/stall225/build_props.py -> MarketStallProps.glb)
 
-def hanging():
-    """Goods hung under the canopy beam: sparkler packs, popper bunches, confetti bags."""
-    zb = CANOPY_FRONT_Z - .14; y = CPOST_Y + .06
-    for kind, x, L in (('sparklers', -.78, .05), ('confetti', .02, .04), ('poppers', 1.16, .06)):
-        beam('ribbon', (x, y, zb), (x, y, zb - L), .006)
-        z = zb - L
-        if kind == 'sparklers':
-            box('paper2', (x, y, z - .10), (.10, .012, .20), grain=(0, 0, 1))
-            for s in range(6): beam('sticks', (x - .04 + s * .016, y - .008, z - .02), (x - .04 + s * .016, y - .008, z - .27), .005)
-        elif kind == 'poppers':
-            for s, f in enumerate(('foil_red', 'foil_gold', 'foil_green')):
-                cyl(f, (x + (s - 1) * .045, y, z - .2), .022, .19, 8)
-            box('ribbon', (x, y, z - .04), (.15, .05, .02))
-        else:
-            box('paper', (x, y, z - .09), (.12, .07, .18), grain=(0, 0, 1))
-            box('paper', (x, y, z - .005), (.12, .015, .025), grain=(1, 0, 0))
+def windows():
+    """2.25 pass 3: a small lit window in each side wall (frame, cross muntins, a sill with snow on it, a drip cap with
+    snow, green shutters folded open), so the sides read warm at night instead of as black boards."""
+    yc, zc, w, h = (FRONT_Y + BACK_Y) / 2, 1.60, .46, .42   # clear of the knee braces
+    for sx in (-1, 1):
+        x0 = sx * (POST_X + .015)            # outer face of the side boards
+        out = lambda d: x0 + sx * d
+        box('pane', (out(.004), yc, zc), (.008, w, h))
+        for dz in (-1, 1): box('oak', (out(.03), yc, zc + dz * (h / 2 + .025)), (.05, w + .10, .05))
+        for dy in (-1, 1): box('oak', (out(.03), yc + dy * (w / 2 + .025), zc), (.05, .05, h))
+        box('oak', (out(.018), yc, zc), (.022, .024, h))
+        box('oak', (out(.018), yc, zc), (.022, w, .024))
+        box('oak', (out(.06), yc, zc - h / 2 - .055), (.11, w + .16, .035))                  # sill
+        box('snow', (out(.07), yc, zc - h / 2 - .028), (.09, w + .10, .028))
+        box('oak', (out(.05), yc, zc + h / 2 + .065), (.09, w + .14, .03), rot=(0, sx * 12, 0))  # drip cap
+        box('snow', (out(.055), yc, zc + h / 2 + .092), (.08, w + .10, .03))
+        for dy in (-1, 1):
+            box('paint', (out(.022), yc + dy * (w / 2 + .05 + .10), zc), (.022, .19, h + .04), grain=(0, 0, 1))
+            for dz in (-.12, .12): box('iron', (out(.036), yc + dy * (w / 2 + .05), zc + dz), (.01, .07, .02))
 
 def garland():
     """Pine rope along the valance top in three swags and up the front bargeboards; bulbs (their own mesh) on it."""
@@ -463,6 +421,17 @@ def garland():
             t = k / 8; x = sx * (ROOF_X + .06) * (1 - t) + (-sx * .30) * t * 0 + 0 * t
             x = sx * (ROOF_X + .06) - sx * t * (ROOF_X + .06); z = (EAVE_Z - .05) + t * (RIDGE_Z + .05 - EAVE_Z)
             bulbs.append(Vector((x, ROOF_Y0 - .08, z - .11)))
+    # 2.25 pass 3: the back gable and both side eaves too, so the stall glows from every side (rope + bulbs)
+    for sx in (-1, 1):
+        for k in range(1, 8):
+            t = k / 8; x = sx * (ROOF_X + .06) * (1 - t); z = (EAVE_Z - .05) + t * (RIDGE_Z + .05 - EAVE_Z)
+            bulbs.append(Vector((x, ROOF_Y1 + .08, z - .11)))
+        n = 40
+        for i in range(n + 1):
+            t = i / n; y = ROOF_Y0 + .25 + (ROOF_Y1 - ROOF_Y0 - .5) * t; sag = abs(math.sin(2 * math.pi * t))
+            p = Vector((sx * (ROOF_X - .10), y, EAVE_Z - .13 - .06 * sag))
+            ico('pine_needles', p + Vector((0, 0, rng.uniform(-.01, .01))), .032, scale=(.75, 1.5, .7), rot=(rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)))
+            if i % 4 == 2: bulbs.append(p + Vector((sx * .03, 0, -.03)))
     return bulbs
 
 def lantern_bracket(glass_c, glass_top, glass_bottom):
@@ -504,13 +473,13 @@ def crates():
     crate((cx + .05, cy - .58, .19), (.50, .40, .38), 15)
     # snow lumps on the crates, pine boughs and a few poppers in the low one
     ico('snow', (cx, cy, .85), .22, scale=(1.2, .9, .35))
-    ico('snow', (cx + .05, cy - .58, .39), .18, scale=(1.2, 1, .3))
-    for k in range(4): ico('pine_needles', (cx + .05 + rng.uniform(-.15, .15), cy - .58 + rng.uniform(-.1, .1), .36), .09, scale=(1.4, .7, .5))
+    for k in range(3): ico('pine_needles', (cx + .05 + rng.uniform(-.2, .2), cy - .58 - .16, .30), .07, scale=(1.4, .7, .5))
     return dict(center=(cx + .02, cy - .27), size=(.66, 1.05), top=.86)
 
 def easel():
     """The chalk menu: an easel at the front right, its board where the old one was (menu_face)."""
-    c = Vector((2.03, -1.59, .87)); turn = math.degrees(math.atan2(-.4695, -.8829)) + 180   # face normal (Blender x,y) = (-.4695,-.8829)
+    # (2.25 pass 2: the board faces the menu's normal; it was turned the other way, so the lettering cut through its left half)
+    c = Vector((2.03, -1.59, .87)); turn = math.degrees(math.atan2(-.4695, .8829))   # face normal (Blender x,y) = (-.4695,-.8829) = R @ (0,-1,0)
     normal = Vector((-.4695, -.8829, 0)).normalized()
     R = Euler((0, 0, math.radians(turn)), 'XYZ').to_matrix()
     # board: frame and slate (the slate face sits 6 mm behind 'menu_face')
@@ -548,16 +517,6 @@ def signboard():
     for k in range(10):
         a, b = star[k], star[(k + 1) % 10]
         poly('brass', [c + Vector((0, -.012, 0)), c + b, c + a], grain=(1, 0, 0))
-
-def wreath():
-    c = Vector((0, BACK_Y + .09, 1.70))
-    for k in range(14):
-        a = 2 * math.pi * k / 14
-        ico('pine_needles', c + Vector((.22 * math.cos(a), 0, .22 * math.sin(a))), .075, scale=(1, .6, 1))
-    ico('ribbon', c + Vector((0, .02, -.22)), .06, scale=(1.8, .5, 1))
-    for k in range(5):
-        a = 2 * math.pi * k / 5 + .3
-        ico('foil_red', c + Vector((.22 * math.cos(a), .05, .22 * math.sin(a))), .025)
 
 # ---------------------------------------------------------------------------------------------------- Blender plumbing
 def build_object(name, which=None):
@@ -723,6 +682,56 @@ def compose(imgs, body):
     me.uv_layers.remove(me.uv_layers['grain']); me.uv_layers.active = me.uv_layers['atlas']; me.uv_layers['atlas'].active_render = True
     return out
 
+def paint_faces(px, body, polys, colour):
+    """Fill the atlas triangles of these faces with a colour (px is a smaller copy of the atlas, row 0 = v 0)."""
+    size = px.shape[0]; uv = body.data.uv_layers['atlas'].data; me = body.data
+    for pi in polys:
+        loops = list(me.polygons[pi].loop_indices); pts = [np.array(uv[l].uv) * size for l in loops]
+        for k in range(1, len(pts) - 1):
+            a, b, c = pts[0], pts[k], pts[k + 1]
+            lo = np.floor(np.minimum(np.minimum(a, b), c) - 1).astype(int).clip(0, size - 1); hi = np.ceil(np.maximum(np.maximum(a, b), c) + 1).astype(int).clip(0, size - 1)
+            ys, xs = np.mgrid[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]; P = np.stack([xs + .5, ys + .5], -1)
+            d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+            if abs(d) < 1e-9: continue
+            l1 = ((b[1] - c[1]) * (P[..., 0] - c[0]) + (c[0] - b[0]) * (P[..., 1] - c[1])) / d
+            l2 = ((c[1] - a[1]) * (P[..., 0] - c[0]) + (a[0] - c[0]) * (P[..., 1] - c[1])) / d
+            m = (l1 > -.08) & (l2 > -.08) & (1 - l1 - l2 > -.08)
+            px[ys[m], xs[m]] = colour
+
+def glow_bake(body, lit, panes=(), bulbs=()):
+    """2.25 pass 2: the light inside, baked. The hanging kerosene lantern (MarketStallProps' prop_lantern), the iron
+    lantern on the left post and a little fill under the canopy, with the world black: what the stall's own lamps
+    put on its boards, shelves and counter (colour x light, shadowed by the walls). The game draws it as the body's
+    emission, so the shelves read from across the yard at night without any more real-time lights."""
+    sc = bpy.context.scene; w = sc.world; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = 0
+    lights = []
+    for at, energy in (((.25, .45, 1.80), 46), ((-1.21, -1.49, 1.52), 16), ((.35, -1.10, 1.70), 10), ((-.9, .80, 1.30), 10), ((.9, .80, 1.30), 10)):
+        l = bpy.data.lights.new('glow', 'POINT'); l.energy = energy; l.color = (1, .70, .42); l.shadow_soft_size = .15
+        o = bpy.data.objects.new('glow', l); o.location = at; sc.collection.objects.link(o); lights.append(o)
+    # 2.25 pass 3: the outside garland bulbs (back gable, side eaves) wash the walls under them warm
+    for b in bulbs:
+        if b.y > ROOF_Y0 - .02 or abs(b.x) > ROOF_X - .3:
+            l = bpy.data.lights.new('glow', 'POINT'); l.energy = 1.6; l.color = (1, .72, .45); l.shadow_soft_size = .05
+            o = bpy.data.objects.new('glow', l); o.location = b; sc.collection.objects.link(o); lights.append(o)
+    size = ATLAS // 2
+    img = bpy.data.images.new('stall glow', size, size, alpha=False, float_buffer=True)
+    nt = body.data.materials[0].node_tree; n = nt.nodes.new('ShaderNodeTexImage'); n.image = img; nt.nodes.active = n
+    bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+    sc.cycles.samples = max(SAMPLES, 48); sc.render.bake.use_selected_to_active = False
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, uv_layer='atlas')
+    px = np.array(img.pixels[:]).reshape(size, size, 4)[..., :3]
+    # and a cool fill everywhere (moonlit snow round it), so the walls do not go black away from the lamps
+    k = ATLAS // size; small = lit[..., :3].reshape(size, k, size, k, 3).mean(axis=(1, 3))
+    px = px + .42 * small * np.array([.78, .86, 1.0])
+    paint_faces(px, body, panes, np.array([.95, .40, .10]))   # lamp-lit frosted glass
+    out = to_srgb(1 - np.exp(-px * 2.2))
+    g = bpy.data.images.new('Stall glow', size, size, alpha=False); g.colorspace_settings.name = 'sRGB'
+    g.pixels.foreach_set(np.concatenate([out, np.ones((size, size, 1))], axis=2).astype(np.float32).ravel())
+    g.file_format = 'JPEG'; g.filepath_raw = '/tmp/stall225/glow.jpg'; sc.render.image_settings.quality = 85; g.save()
+    nt.nodes.remove(n)
+    for o in lights: bpy.data.objects.remove(o, do_unlink=True)
+    print('GLOW mean', float(out.mean()), flush=True)
+
 def pivot(ob, at):
     ob.data.transform(Matrix.Translation(-Vector(at))); ob.location = Vector(at); ob['pivot'] = unity(at)
 
@@ -746,7 +755,16 @@ def finish_glb(path, finish_png):
     doc['images'].append(dict(bufferView=len(doc['bufferViews']) - 1, mimeType='image/png', name='Shop finishes (linear)'))
     doc.setdefault('samplers', []).append(dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071))
     doc['textures'].append(dict(source=len(doc['images']) - 1, sampler=len(doc['samplers']) - 1))
+    glow = pathlib.Path('/tmp/stall225/glow.jpg').read_bytes()
+    doc['bufferViews'].append(dict(buffer=0, byteOffset=len(blob), byteLength=len(glow))); blob += glow
+    while len(blob) % 4: blob.append(0)
+    doc['buffers'][0]['byteLength'] = len(blob)
+    doc['images'].append(dict(bufferView=len(doc['bufferViews']) - 1, mimeType='image/jpeg', name='Stall glow'))
+    doc['samplers'].append(dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071))
+    doc['textures'].append(dict(source=len(doc['images']) - 1, sampler=len(doc['samplers']) - 1))
+    glow_texture = len(doc['textures']) - 1
     body = next(m for m in doc['meshes'] if m['name'] == 'MarketStall'); mat = doc['materials'][body['primitives'][0]['material']]
+    mat['emissiveTexture'] = dict(index=glow_texture); mat['emissiveFactor'] = [1, 1, 1]
     pbr = mat.setdefault('pbrMetallicRoughness', {}); pbr['metallicRoughnessTexture'] = dict(index=len(doc['textures']) - 1); pbr['metallicFactor'] = 1; pbr['roughnessFactor'] = 1
     mat['doubleSided'] = True
     js = json.dumps(doc, separators=(',', ':')).encode()
@@ -776,15 +794,17 @@ def main():
         o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4); o.data.transform(Matrix.Translation(shift))
     gtop += shift.z; gbot += shift.z
     fpts = [v.co for v in flame.data.vertices]; flame_base = Vector((new_c.x, new_c.y, min(p.z for p in fpts)))
-    hut(); roof(); snow_on_roof(); canopy(); counter(); shelves(); hanging(); wreath(); signboard()
-    samovar((-.95, -.80)); bell_at = bell((-1.30, -0.62)); lantern_bracket(new_c, gtop, gbot)
+    hut(); roof(); snow_on_roof(); canopy(); counter(); shelves(); signboard()
+    bell_at = (-1.30, -0.62, TOP + .002); markers['samovar_steam'] = Vector((-.98, -.80, TOP + .56)); lantern_bracket(new_c, gtop, gbot)
     candle_top = flame_base.z - .004
     cyl('candle', (new_c.x, new_c.y, gbot - .01), .022, candle_top - gbot + .01, 8)
     crate_box = crates(); easel_box = easel()
     bulbs = garland()
     body = build_object('MarketStall', [k for k in MATS])
     print('BODY tris', tris(body), flush=True)
-    imgs = bake(body); compose(imgs, body)
+    imgs = bake(body)
+    panes = [p.index for p in body.data.polygons if body.material_slots[p.material_index].material.name.endswith(' pane')]
+    lit = compose(imgs, body); glow_bake(body, lit, panes, bulbs)
     # bulbs: their own mesh, emissive in game (MarketStallLife)
     for p in parts.values(): p.v.clear(); p.f.clear(); p.uv.clear(); p.smooth.clear()
     for b in bulbs: ico('candle', b, .022, scale=(1, 1, 1.35))
@@ -801,6 +821,13 @@ def main():
     bn.inputs['Base Color'].default_value = (.75, .55, .24, 1); bn.inputs['Metallic'].default_value = 1; bn.inputs['Roughness'].default_value = .3
     bell_ob.data.materials.clear(); bell_ob.data.materials.append(bm2); bell_ob.data.uv_layers['grain'].name = 'UVMap'
     pivot(bell_ob, Vector(bell_at) + Vector((0, 0, .118)))
+    icicle_obs = []
+    for g in sorted(ICICLES):
+        for p in parts.values(): p.v.clear(); p.f.clear(); p.uv.clear(); p.smooth.clear()
+        for c, r, L in ICICLES[g]: cone('ice', c, r, L, 5)
+        ob = build_object('stall_icicles_%d' % g, ['ice']); ob.data.uv_layers['grain'].name = 'UVMap'
+        top = Vector((sum(c[0] for c, _, _ in ICICLES[g]) / len(ICICLES[g]), sum(c[1] for c, _, _ in ICICLES[g]) / len(ICICLES[g]), EAVE_Z - .055))
+        pivot(ob, top); icicle_obs.append(ob)
     pivot(flame, flame_base); gb = Vector((new_c.x, new_c.y, (gtop + gbot) / 2)); pivot(glass, gb)
     flame.name = flame.data.name = 'stall_flame'; glass.name = glass.data.name = 'stall_glass'
     ms = []
@@ -809,7 +836,7 @@ def main():
     at, n, size = markers['sign_face']; ms.append(marker('sign_face', at, normal=unity(n), size=size))
     at, n, size = markers['menu_face']; ms.append(marker('menu_face', at, normal=unity(n), size=size))
     ms.append(marker('bell_ring', Vector(bell_at) + Vector((0, 0, .06))))
-    objs = [body, flame, glass, bulb_ob, bell_ob] + ms
+    objs = [body, flame, glass, bulb_ob, bell_ob] + icicle_obs + ms
     co = np.array([v.co[:] for v in body.data.vertices]); lo, hi = co.min(0), co.max(0)
     size_ = [round(float(hi[0] - lo[0]), 3), round(float(hi[2] - lo[2]), 3), round(float(hi[1] - lo[1]), 3)]
     print('BOUNDS', lo.round(3).tolist(), hi.round(3).tolist(), flush=True)
@@ -826,7 +853,7 @@ def main():
     assert names[0] == 'MarketStall', names
     for m in doc['meshes']: assert len(m['primitives']) == 1, m['name']
     record = dict(source='Procedural, Authoring/stall225/build_stall.py (Blender; lantern glass and flame kept from the 2.21 model)',
-                  body='MarketStall', runtime_triangles=tris(body) + tris(flame) + tris(glass) + tris(bulb_ob) + tris(bell_ob),
+                  body='MarketStall', runtime_triangles=tris(body) + tris(flame) + tris(glass) + tris(bulb_ob) + tris(bell_ob) + sum(tris(o) for o in icicle_obs),
                   body_triangles=tris(body), size=size_, height=size_[1], texture_size=[ATLAS, ATLAS], finish_map_size=[FINISH, FINISH],
                   meshes=names, colliders=dict(crates=crate_box, easel=easel_box),
                   runtime_sha256=hashlib.sha256(data).hexdigest(), bytes=len(data))
