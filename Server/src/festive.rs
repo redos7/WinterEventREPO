@@ -10,7 +10,9 @@ const ROAST_SECONDS: f64 = 3.0;
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum FestiveMode { Equip, EquipCooked, Stow, Use, Store, Take, Activate }
+// Enable/Disable (kind 4): the host's switch for firecrackers (petards.rs). It rides festive_use because the transport
+// forwards only known action names (a new action would need a new adapter).
+pub enum FestiveMode { Equip, EquipCooked, Stow, Use, Store, Take, Activate, Enable, Disable }
 
 #[derive(Default)]
 struct FestiveBag {
@@ -83,7 +85,7 @@ impl Room {
             if p.tumble.is_some() || p.role.flying || p.grab.is_some() { return Err("cannot_use".into()); }
         }
         match mode {
-            Some(FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate) => return Err("invalid_festive".into()),
+            Some(FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate | FestiveMode::Enable | FestiveMode::Disable) => return Err("invalid_festive".into()),
             Some(FestiveMode::Stow) => {
                 if b.held != Some(kind) { return Err("not_holding_item".into()); }
                 b.select(None, false);

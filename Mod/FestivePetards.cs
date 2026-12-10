@@ -31,7 +31,7 @@ namespace StarlightCabaret
         static bool PetardLit(JObject state,int prop)=>PetardFuse(state,prop)!=null;
         internal static bool PetardsOff=>(bool?)PetardState(NativeCabaretClient.Festive)?["off"]??false;
         /// Host only (server checks): firecrackers allowed this evening. For the host desk (agent "desk").
-        internal static void PetardsAllow(bool allow)=>NativeCabaretClient.PropAction(new JObject{{"action","petards_allow"},{"allow",allow}});
+        internal static void PetardsAllow(bool allow)=>NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"kind",Petard},{"mode",allow?"enable":"disable"}});
 
         static Vector3 FuseEnd(Transform root)=>root.TransformPoint(0,.058f,0);
         // Only a hint for the prompt (the server decides): a fire, a lit sparkler's tip, another lit fuse.
