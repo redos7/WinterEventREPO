@@ -46,6 +46,7 @@ Binaries tested: world `red-native-world` 2.24.0 SHA-256 `f8551c9116c08eb8f7c0d3
 | throw, throwcup, tumble | PASS |
 | social (drinks) | PASS |
 | lights | PASS |
+| DJ desk | PASS |
 | YouTube screen controls (Release/2223 checks) | PASS |
 | UI audit: ConsoleAudit, 43 people, host + operator | PASS |
 | Plex: real film, timeline drag to 1 h, exact hour, pause kept | PASS |
@@ -74,15 +75,14 @@ Binaries tested: world `red-native-world` 2.24.0 SHA-256 `f8551c9116c08eb8f7c0d3
 
 - snowbreak «the middle thrown at the ice did not break»: the throw leaves at 9.43 m/s on both 2.23.2 and 2.24; the 2.24 client stops 0.2–0.5 m further on the probe's scripted walk (stock-like braking), so the probe releases the lump 6–8 cm lower and it hits the ice at a glance. On 2.23.2 the same throw passes the hard-surface rule by 0.5 % (4.34 vs 4.32 m/s). Ice breaks work on this build (4 of 7 hard throws in snowlag broke, burst 32–34 ms after the drawn impact).
 - snow with the latency spectator (RED_PHYSLAG) «dragged 8.9 m…»: the extra listening peer lands in the drag line and pins the lump; without it snow PASS.
-- stall «the page has not six cards»: the probe looks for «Drink 1..6» cards, removed with the 2.23 festive shop.
+- stall «the page has not six cards»: the probe looks for «Drink 1..6» cards, removed with the 2.23 festive shop. The 2.23.2 DLL fails it the same way.
 - Shared YouTube/Plex screen probe: its SDK guests say motor 2 and are dropped as outdated (since 2.20); the Release/2223 screen checks (motor 3) pass.
 - roles with 58 crowd peers: the role probe's own SDK peer is the 61st member of a 60-seat room.
 - 2.23.2 client quests: stops at a 2.24-only desk layout check (search row), after 383 passing checks.
 
 ### Not verified
 
-- Buying in the festive shop in game (no in-game purchase probe; world-level purchase/grab/store checks pass) and the stall page.
-- DJ desk scenario on the final DLL: not finished before this commit (the DJ desk code is unchanged since 2.23.2).
+- Buying in the festive shop in game (no in-game purchase probe; world-level purchase/grab/store checks pass) and the stall page (stale probe).
 - Physical events under a full 60-person room (the crowd bots cannot walk in the harness; bytes measured only when idle).
 - 20 fps with 120 ms RTT: a late tick can still cost one tick of correction (≤19–25 cm, rare).
 - Stock residual slide after landing (~0.2 s) and native prop impact sounds (stock impact effects are off for native props) — unchanged.
