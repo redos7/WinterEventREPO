@@ -61,8 +61,10 @@ namespace StarlightCabaret
             foreach (var hit in Physics.RaycastAll(world + Vector3.up * 30, Vector3.down, 80, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
             {
                 if (hit.collider.GetComponentInParent<Rigidbody>() || hit.collider.transform.IsChildOf(transform)) continue;
-                // The lowest surface in reach is the ground (the trestle's beams and a tree's boughs are over it).
-                float y = root.InverseTransformPoint(hit.point).y; if (y < rail - .6f && y > rail - 14f) best = float.IsNaN(best) ? y : Mathf.Min(best, y);
+                // The ground's top (its drifts included, what one sees): the highest surface in reach that is not the
+                // trestle's timber or a tree (the lowest was a hidden floor under the drifts: the ice was drawn under the snow).
+                var n = hit.collider.name; if (n.Contains("Trestle") || n.Contains("Timber") || n.Contains("Tree") || n.Contains("rail") || n.Contains("Rail") || n.Contains("Bridge")) continue;
+                float y = root.InverseTransformPoint(hit.point).y; if (y < rail - .6f && y > rail - 14f) { best = y; break; }
             }
             if (float.IsNaN(best)) best = sights.Ground(local, rail - 3f);
             return (holder.transform.localRotation * Vector3.zero).y + best - holder.transform.localPosition.y;
@@ -175,6 +177,10 @@ namespace StarlightCabaret
             for (iceFrom = -22; iceFrom < 0; iceFrom += 1) { var w = Point(iceFrom); if (houses.All(b => Vector2.Distance(new Vector2(w.x, w.z), new Vector2(Mathf.Clamp(w.x, b.min.x, b.max.x), Mathf.Clamp(w.z, b.min.z, b.max.z))) > 4f + 2.9f)) break; }
             // The ice lies on the ground of the hollow, cross-section by cross-section: at the lower of its two banks, so that
             // nowhere does it float over ground that falls away (the higher bank's snow covers its edge instead).
+            {
+                var w = root.TransformPoint(stream.transform.localPosition + stream.transform.localRotation * new Vector3(-8, 0, 0));
+                Debug.Log("[Starlight Cabaret] Route: extras, under the stream at u 8: " + string.Join(", ", Physics.RaycastAll(w + Vector3.up * 30, Vector3.down, 80, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance).Take(6).Select(h => h.collider.name + " " + root.InverseTransformPoint(h.point).y.ToString("F2"))));
+            }
             for (int i = 0; i <= 22; i++)
             {
                 float u = -22 + i * 2, bend = Mathf.Sin(u * .12f) * 1.6f, half = 2.4f + Mathf.Sin(u * .3f) * .5f;
@@ -325,7 +331,7 @@ namespace StarlightCabaret
             var c = me.crossing.transform; list.Add(("crossing", c.TransformPoint(new Vector3(7, 3.2f, 9)), c.TransformPoint(new Vector3(1, .8f, 0))));
             var sleigh = c.Find("Route sleigh"); if (sleigh) list.Add(("sleigh", sleigh.TransformPoint(new Vector3(3.2f, 2.0f, 3.2f)), sleigh.TransformPoint(new Vector3(0, .9f, 0))));
             var st = me.stream.transform; var ice = st.Find("Route stream ice"); float iy = ice ? ice.GetComponent<MeshFilter>().sharedMesh.bounds.center.y : 0;
-            list.Add(("stream-top", st.TransformPoint(new Vector3(0, iy + 14f, -10)), st.TransformPoint(new Vector3(0, iy, 0)))); list.Add(("stream", st.TransformPoint(new Vector3(-16, iy + 5f, 9)), st.TransformPoint(new Vector3(-2, iy + .5f, 0)))); list.Add(("stream-skater", st.TransformPoint(new Vector3(-12, iy + 1.8f, 5)), st.TransformPoint(new Vector3(-6, iy + 1f, 0))));
+            list.Add(("stream-top", st.TransformPoint(new Vector3(0, iy + 14f, -10)), st.TransformPoint(new Vector3(0, iy, 0)))); list.Add(("stream", st.TransformPoint(new Vector3(-16, iy + 5f, 9)), st.TransformPoint(new Vector3(-2, iy + .5f, 0)))); list.Add(("stream-skater", st.TransformPoint(new Vector3(-8, iy + 2.6f, 9)), st.TransformPoint(new Vector3(-8, iy + .8f, 0))));
             // On foot, at a person's eye over the ground (1.65 m): the crossing from the road both ways, the stream from its
             // banks and under the trestle, the fox's run beside the line.
             Vector3 Foot(Transform t, float x, float z) { var p = t.TransformPoint(new Vector3(x, 0, z)); var l = me.root.InverseTransformPoint(p); return me.root.TransformPoint(new Vector3(l.x, me.sights.Ground(l, l.y) + 1.65f, l.z)); }
