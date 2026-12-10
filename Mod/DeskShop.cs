@@ -60,7 +60,7 @@ namespace StarlightCabaret
         const float ShopW=420;
         void BuildShop(RectTransform root)
         {
-            var goods=GiftCatalog();int cols=goods.Length>6?5:4;float tw=(ShopW-(cols-1)*8)/cols,th=goods.Length>cols*2?84:112;
+            var goods=GiftCatalog();int cols=goods.Length>6?5:4,rows=Math.Max(1,(goods.Length+cols-1)/cols);float tw=(ShopW-(cols-1)*8)/cols,th=Mathf.Min(180,(Foot-Main-46-(rows-1)*8)/rows);
             kit.Text("Shop caption",root,14,Main+7,ShopW,11,10.5f,DeskKit.Dim).text="ЧТО ПОДАРИТЬ — БЕСПЛАТНО, ИЗ ЛАВКИ";
             for(int i=0;i<goods.Length;i++)
             {
