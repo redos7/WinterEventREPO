@@ -71,6 +71,11 @@ namespace StarlightCabaret
             deskClock = K.Text(root, "Mail desk clock", noticeAt + Vector3.up * .82f + noticeNormal * .05f, Quaternion.LookRotation(-noticeNormal), new Vector2(1.2f, .25f), 1f, new Color(1f, .85f, .5f), font, owned);
             wagonSign = K.Text(root, "Mail wagon sign", new Vector3(wagon.center.x, wagon.max.y + .45f, wagon.min.z - .45f), Quaternion.LookRotation(Vector3.forward), new Vector2(3.6f, .5f), 3f, new Color(1f, .88f, .55f), font, owned);
             wagonSign.text = "ПОЧТОВЫЙ ВАГОН · транзит и мешки";
+            // The hall's big sign over the belt, readable from the door of every part of the hall.
+            var sign = K.Text(root, "Mail hall sign", new Vector3(lamp.center.x, 4.7f, lamp.center.z + 6.9f), Quaternion.LookRotation(Vector3.forward), new Vector2(7.5f, 1.6f), 6f, new Color(1f, .86f, .5f), font, owned);
+            sign.text = "<b>НОЧНАЯ ПОЧТА</b>\n<size=55%>экспресс не ждёт · бирки читают под лампой у ленты · ячейки районов — на галерее · хрупкое не бросать</size>";
+            var deskSign = K.Text(root, "Mail desk sign", noticeAt + Vector3.up * 1.0f + noticeNormal * .05f, Quaternion.LookRotation(-noticeNormal), new Vector2(2.4f, .35f), 1.6f, new Color(1f, .86f, .5f), font, owned);
+            deskSign.text = "ЗАКАЗНОЕ — ШТАМП · час по вокзальным часам";
             // The station clock, facing the gallery.
             var c = V(puzzle["clock"]); var n = Normal(puzzle["clock"]);
             var clock = new GameObject("Mail station clock").transform; clock.SetParent(root, false); clock.position = c; clock.rotation = Quaternion.LookRotation(n);
@@ -209,7 +214,7 @@ namespace StarlightCabaret
             var fin = run["finale"] as JObject;
             if (fin != null && (string)fin["outcome"] == "solved")
             {
-                if (endAt < 0) { endAt = Time.time; K.Play(atWagon, K.Slam, 1f); }
+                if (endAt < 0) { endAt = Time.time; K.Play(atWagon, K.Slam, 1f); K.Play(atGallery, K.Ding, 1f); }
                 float t = Time.time - endAt;
                 if (door) door.position = Vector3.Lerp(doorOpen, doorShut, Mathf.SmoothStep(0, 1, t / .35f));
                 if (t > .5f && t - Time.deltaTime <= .5f) K.Play(atWagon, K.Rumble, .9f);

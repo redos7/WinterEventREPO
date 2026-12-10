@@ -66,6 +66,53 @@ mod replace_regression {
         r.step();
     }
 
+
+    /// Walk toward map point (x, z) by input; true when within 0.25 m.
+    fn walk(r: &mut Room, seq: &mut u32, actor: i32, x: f32, z: f32, jump: bool) -> bool {
+        let goal = r.map.point([x, 0., z]);
+        for t in 0..crate::ticks(20.) {
+            let at = r.physics.bodies[r.players[&actor].body].translation();
+            let (dx, dz) = (goal.x - at.x, goal.z - at.z);
+            let far = (dx * dx + dz * dz).sqrt();
+            if far < 0.25 {
+                return true;
+            }
+            let k = far.max(1.);
+            drive(r, seq, &[(actor, Input { direction: [dx / k, dz / k], yaw: dx.atan2(dz).to_degrees(), jump: jump && t % 25 == 0, ..Default::default() })]);
+        }
+        let at = r.physics.bodies[r.players[&actor].body].translation() - Vector::from_array(r.map.origin);
+        eprintln!("walk to ({x}, {z}) stopped at {at:?}");
+        false
+    }
+
+    #[test]
+    fn the_galleries_are_reached_by_their_stairs_and_the_pans_by_a_step_or_a_hop() {
+        let (mut r, i) = room_at(2, Difficulty::Normal, "mailrush");
+        let mut seq = 5000;
+        let PuzzleDef::Mailrush { gallery, .. } = def(&r, i).puzzle else { unreachable!() };
+        { let at = r.map.point([190.5, 0.95, -8.3]); stand_at(&mut r, 1, at); }
+        steps(&mut r, 0.5);
+        assert!(walk(&mut r, &mut seq, 1, 199.7, -8.3, false), "up the mail hall's stairs");
+        assert!(walk(&mut r, &mut seq, 1, 200.5, -3.2, false), "along the gallery");
+        let at = r.physics.bodies[r.players[&1].body].translation();
+        assert!(gallery.contains(&r.map, at), "on the mail gallery: {at:?}");
+        let (mut r, i) = room_at(2, Difficulty::Normal, "scales");
+        let PuzzleDef::Scales { gallery, pans, .. } = def(&r, i).puzzle else { unreachable!() };
+        { let at = r.map.point([190.7, 0.95, -33.5]); stand_at(&mut r, 1, at); }
+        steps(&mut r, 0.5);
+        assert!(walk(&mut r, &mut seq, 1, 190.7, -44.8, false), "up the scales hall's stairs");
+        assert!(walk(&mut r, &mut seq, 1, 199.5, -45.5, false), "along the gallery to the gauge");
+        let at = r.physics.bodies[r.players[&1].body].translation();
+        assert!(gallery.contains(&r.map, at), "on the scales gallery: {at:?}");
+        // The raised pan (the right one, the sack is on the left) is climbed with a hop.
+        steps(&mut r, 4.);
+        { let at = r.map.point([pans[1][0], 0.95, pans[1][2] + 2.6]); stand_at(&mut r, 2, at); }
+        steps(&mut r, 0.5);
+        walk(&mut r, &mut seq, 2, pans[1][0], pans[1][2], true);
+        steps(&mut r, 1.);
+        assert_eq!(scales(&r, i).robots, [0, 1], "on the right pan");
+    }
+
     // ------------------------------------------------------------------------------------------- the mail rush
     fn mail(r: &Room, i: usize) -> MailRun {
         match &r.quest.runs[i].as_ref().unwrap().state {
