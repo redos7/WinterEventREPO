@@ -79,7 +79,7 @@ namespace StarlightCabaret
             // The station clock, facing the gallery.
             var c = V(puzzle["clock"]); var n = Normal(puzzle["clock"]);
             var clock = new GameObject("Mail station clock").transform; clock.SetParent(root, false); clock.position = c; clock.rotation = Quaternion.LookRotation(n);
-            var iron = K.Lit(new Color(.12f, .12f, .13f), .6f, .4f, Color.black, owned);
+            var iron = K.Lit(new Color(.12f, .12f, .13f), .25f, .4f, Color.black, owned);
             var face = K.Lit(new Color(.96f, .93f, .84f), 0, .3f, new Color(.25f, .22f, .16f), owned);
             K.Block(clock, PrimitiveType.Cylinder, new Vector3(0, 0, -.02f), new Vector3(1.5f, .05f, 1.5f), Quaternion.Euler(90, 0, 0), iron, "Clock rim");
             K.Block(clock, PrimitiveType.Cylinder, new Vector3(0, 0, .015f), new Vector3(1.34f, .02f, 1.34f), Quaternion.Euler(90, 0, 0), face, "Clock face");
@@ -97,7 +97,7 @@ namespace StarlightCabaret
             atBelt = K.Voice(root, lamp.center, 22, owned); atGallery = K.Voice(root, gallery.center, 26, owned); atDesk = K.Voice(root, pad.center, 20, owned); atWagon = K.Voice(root, wagon.center, 30, owned);
             var f = new GameObject("Mail flash"); f.transform.SetParent(root, false); flash = f.AddComponent<Light>(); flash.type = LightType.Point; flash.range = 3.5f; flash.intensity = 0; flash.shadows = LightShadows.None; owned.Add(f);
             // The wagon's sliding door: drawn here (it moves), aside of the opening until the end.
-            var green = K.Lit(new Color(.16f, .26f, .2f), .3f, .35f, Color.black, owned);
+            var green = K.Lit(new Color(.16f, .26f, .2f), .25f, .35f, Color.black, owned);
             door = K.Block(root, PrimitiveType.Cube, Vector3.zero, new Vector3(wagon.size.x + .3f, wagon.size.y + .2f, .08f), Quaternion.identity, green, "Mail wagon door").transform;
             doorShut = new Vector3(wagon.center.x, wagon.center.y, wagon.min.z + .02f); doorOpen = doorShut + Vector3.right * (wagon.size.x + .4f);
             door.position = doorOpen;
