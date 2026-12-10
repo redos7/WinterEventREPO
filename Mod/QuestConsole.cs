@@ -56,10 +56,10 @@ namespace StarlightCabaret
             // Children are placed from the top-left corner: the layer's pivot is moved there.
             layer.pivot=new Vector2(0,1);layer.anchoredPosition=new Vector2(-W/2,H/2);
             title=kit.Text("Desk title",layer,16,17,130,20,21,Color.white);title.font=header.font;title.text=host?"ВЕДУЩИЙ":"ОПЕРАТОР";
-            hall=kit.Text("Hall count",layer,W-210,17,194,14,12,DeskKit.Ink,TextAlignmentOptions.Right);
+            hall=kit.Text("Hall count",layer,W-230,17,214,14,12.5f,DeskKit.Ink,TextAlignmentOptions.Right);
             BuildTabs();
             if(host)BuildHostBar();else BuildOperatorBar();
-            notice=kit.Text("Desk notice",layer,110,Foot+14,W-126,14,11,DeskKit.Dim,TextAlignmentOptions.Right);
+            notice=kit.Text("Desk notice",layer,110,Foot+14,W-126,14,11.5f,DeskKit.Dim,TextAlignmentOptions.Right);
             back=popup.okButton;back.transform.SetParent(layer,false);back.maxWidth=float.PositiveInfinity;back.transform.localScale=Vector3.one*.74f;kit.Place(back,16,Foot+14);
             opened=Time.unscaledTime;
             var under=Under(page);beneath=under?under.GetComponent<CanvasGroup>():null;if(beneath){beneathAlpha=beneath.alpha;beneath.alpha=0;}
@@ -71,9 +71,10 @@ namespace StarlightCabaret
             float x=150;
             foreach(var (s,label) in choices)
             {
-                var b=kit.Button(layer,label,()=>Show(s),.62f);x+=kit.Place(b,x,17)+18;tabs.Add((s,b));
+                var b=kit.Button(layer,label,()=>Show(s),.62f);float bw=kit.Place(b,x,17);tabX[s]=(x,bw);x+=bw+18;tabs.Add((s,b));
             }
         }
+        readonly Dictionary<Section,(float x,float w)> tabX=new Dictionary<Section,(float,float)>();Image tabMark;
         RectTransform Root(Section s)
         {
             if(roots.TryGetValue(s,out var r)&&r)return r;
@@ -97,6 +98,8 @@ namespace StarlightCabaret
             foreach(var kv in roots)if(kv.Value)DeskKit.Show(kv.Value,kv.Key==s);
             var root=Root(s);DeskKit.Show(root,true);
             foreach(var (t,b) in tabs)DeskKit.Colour(b,t==s?DeskKit.Gold:new Color(.7f,.76f,.82f));
+            // The section's name underlined in gold: which one is open, read at a glance.
+            if(tabX.TryGetValue(s,out var at)&&tabs.Count>1){if(!tabMark)tabMark=DeskKit.Box("Tab mark",layer,0,27,10,2,DeskKit.Gold);DeskKit.Put(tabMark.rectTransform,at.x,27.5f,at.w,2);}
             page.menuHeader.text=(host?"ВЕДУЩИЙ · ":"ОПЕРАТОР · ")+Names[s];
             Refresh(true);Wire();
         }

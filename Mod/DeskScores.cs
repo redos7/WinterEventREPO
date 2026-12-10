@@ -14,23 +14,23 @@ namespace StarlightCabaret
         const float ScoreW=400;
         void BuildScores(RectTransform root)
         {
-            scoreCaption=kit.Text("Score caption",root,14,Main+7,ScoreW,10,9,DeskKit.Dim);
+            scoreCaption=kit.Text("Score caption",root,14,Main+7,ScoreW,11,10.5f,DeskKit.Dim);
             scoreRows=new DeskRows(kit,root,"Scores",12,Main+16,ScoreW,13,19,11,.5f,130){Empty="Очков пока нет",Changed=Wire};
             float x=12+ScoreW+10,w=W-12-x;
             DeskKit.Box("Hunt panel",root,x,Main,w,Foot-Main-6,DeskKit.Panel);
-            kit.Text("Hunt caption",root,x+8,Main+9,w-16,10,9,DeskKit.Dim).text="ПОИСК ПРЕДМЕТОВ ПО УСАДЬБЕ";
-            huntLine=kit.Text("Hunt line",root,x+8,Main+24,w-16,11,11,DeskKit.Ink);
-            hideCount=new DeskFader(kit,root,"Hide count","",x+8,Main+34,w-90,14,0,7,()=>(hideN-1)/7f,f=>{hideN=1+Mathf.RoundToInt(f*7);Refresh(true);},f=>"спрятать "+(1+Mathf.RoundToInt(f*7)));
+            kit.Text("Hunt caption",root,x+8,Main+9,w-16,11,10.5f,DeskKit.Dim).text="ПОИСК ПРЕДМЕТОВ ПО УСАДЬБЕ";
+            huntLine=kit.Text("Hunt line",root,x+8,Main+24,w-16,12,12,DeskKit.Ink);
+            hideCount=new DeskFader(kit,root,"Hide count","",x+8,Main+35,w-90,12,0,7,()=>(hideN-1)/7f,f=>{hideN=1+Mathf.RoundToInt(f*7);Refresh(true);},f=>(1+Mathf.RoundToInt(f*7))+" шт.",null,40);
             hide=kit.Button(root,"Спрятать",()=>Do(new JObject{{"do","hunt"},{"count",hideN}}),.5f);kit.Place(hide,x+w-72,Main+41);
             huntHint=kit.Button(root,"Подсказка",()=>Do(new JObject{{"do","hunt_hint"}}),.5f);
             huntStop=kit.Button(root,"Стоп",()=>Confirmed("huntstop","остановить поиск предметов",()=>Do(new JObject{{"do","hunt_stop"}})),.5f);
             float bx=x+8;bx+=kit.Place(huntHint,bx,Main+41)+14;kit.Place(huntStop,bx,Main+41);
             DeskKit.Box("Split",root,x+8,Main+56,w-16,1,DeskKit.Line);
-            boardLine=kit.Text("Board line",root,x+8,Main+68,w-90,11,10,DeskKit.Ink);
+            boardLine=kit.Text("Board line",root,x+8,Main+68,w-90,12,11,DeskKit.Ink);
             board=kit.Button(root,"Показать",()=>Do(new JObject{{"do","board"},{"show",!((bool?)NativeCabaretClient.Quest?["board"]==true)}}),.5f);
             DeskKit.Box("Split",root,x+8,Main+82,w-16,1,DeskKit.Line);
-            kit.Text("Results caption",root,x+8,Main+92,w-16,10,9,DeskKit.Dim).text="РЕКОРДЫ И ПОСЛЕДНИЕ КОМНАТЫ";
-            resultRows=new DeskRows(kit,root,"Results",x+4,Main+100,w-8,8,16,9.5f);
+            kit.Text("Results caption",root,x+8,Main+92,w-16,11,10.5f,DeskKit.Dim).text="РЕКОРДЫ И ПОСЛЕДНИЕ КОМНАТЫ";
+            resultRows=new DeskRows(kit,root,"Results",x+4,Main+101,w-8,8,16,10.5f);
             DeskKit.Box("Danger",root,x+6,Foot-40,w-12,28,new Color(1f,.35f,.3f,.08f));
             zero=kit.Button(root,"Обнулить очки",()=>Confirmed("scores","обнулить очки всех игроков",()=>Do(new JObject{{"do","scores_reset"}})),.5f);kit.Place(zero,x+14,Foot-26);
         }
