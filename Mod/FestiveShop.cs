@@ -12,8 +12,9 @@ namespace StarlightCabaret
     // A bounded pool, driven exclusively by authoritative event ids and world ticks.
     internal sealed partial class FestiveShop : MonoBehaviour
     {
-        internal static readonly string[] Names={"Хлопушка","Бенгальский огонь","Снежное конфетти","Маршмеллоу"};
-        internal static readonly int[] Prices={1,2,1,1};
+        // The fifth (2.25) is shown only by a world that sells it (prices has five): a packet of three firecrackers.
+        internal static readonly string[] Names={"Хлопушка","Бенгальский огонь","Снежное конфетти","Маршмеллоу","Петарды"};
+        internal static readonly int[] Prices={1,2,1,1,2};
         sealed class Slot {
             internal GameObject Root,Prop,HotWand;
             internal float HeatY;
@@ -268,7 +269,7 @@ namespace StarlightCabaret
                 body.transform.localPosition=new Vector3(-bounds.center.x,-bounds.min.y,-bounds.center.z)*scale;
                 body.AddComponent<MeshFilter>().sharedMesh=mesh;mesh.UploadMeshData(true);
                 body.AddComponent<MeshRenderer>().sharedMaterials=mats.ToArray();
-                for(int row=0;row<DisplayFeet.GetLength(0);row++)for(int kind=0;kind<Names.Length;kind++){
+                for(int row=0;row<DisplayFeet.GetLength(0);row++)for(int kind=0;kind<DisplayFeet.GetLength(1);kind++){
                     var goods=art.Model(kind,rack);
                     // The popper stands on its wide foil rim, keeping its pull cord off the velvet.
                     var item=goods.GetComponent<MeshFilter>().sharedMesh.bounds;
@@ -278,6 +279,7 @@ namespace StarlightCabaret
                     goods.transform.localPosition=DisplayFeet[row,kind]-Vector3.up*(bottom*DisplayScale);
                 }
                 BuildSockets(rack);
+                PetardDisplay(rack);
                 if(!hall.Visible)foreach(var r in display.GetComponentsInChildren<Renderer>())r.enabled=false;
             }catch(Exception e){
                 if(display){display.SetActive(false);Destroy(display);display=null;}

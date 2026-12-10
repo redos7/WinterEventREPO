@@ -141,6 +141,7 @@ namespace StarlightCabaret
         {
             if(!active||!hall.Visible||!(NativeCabaretClient.Festive is JObject state))return;
             if(PhysicalStock)PhysicalFrame(state);
+            if(PhysicalStock)PetardFrame(state);
             if(!(state["bags"] is JArray bags))return;
             // QuestRooms publishes its prompt late in Update. It owns even the very first frame looking at a puzzle.
             if(useFrame==Time.frameCount && QuestRooms.PromptFrame!=useFrame && Held(MyBag(state))==useKind)
@@ -190,6 +191,6 @@ namespace StarlightCabaret
         {
             var go=hands[actor].Model;go.SetActive(false);Destroy(go);hands.Remove(actor);
         }
-        void ClearHands(){ClearPhysicalViews();foreach(var hand in hands.Values){hand.Model.SetActive(false);Destroy(hand.Model);}hands.Clear();noticeUntil=0;}
+        void ClearHands(){ClearPhysicalViews();ClearPetards();foreach(var hand in hands.Values){hand.Model.SetActive(false);Destroy(hand.Model);}hands.Clear();noticeUntil=0;}
     }
 }

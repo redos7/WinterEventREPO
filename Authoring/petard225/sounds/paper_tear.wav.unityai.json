@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a25f06-bf13-7af3-8de6-02f790d5197c",
+  "assetId": "01a25f06-debf-702c-9110-b2529b7eb15e",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "Tearing open a small paper packet of firecrackers wrapped in waxed paper and twine: a quick crisp paper rip and a soft rustle of the cardboard tubes sliding out. Close, dry. Begin immediately, one event, no music, voices or background.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Tearing open a small paper packet of firecrackers wrapped in waxed paper and twine: a quick crisp paper rip and a soft rustle of the cardboard tubes sliding out. Close, dry. Begin immediately, one event, no music, voices or background.",
+    "duration": 1,
+    "output_format": "wav_mono",
+    "loop": false
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a25f06-bf13-7af3-8de6-02f790d5197c",
+    "format": "wav",
+    "sha256": "370911a9eb9cc74b26a6949f2a079951b58cb9c01a1dfd525248c4347d5b15bf"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-10T08:16:57.2832750+00:00"
+}

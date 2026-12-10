@@ -18,9 +18,9 @@ namespace StarlightCabaret
         static readonly int RoastId=Shader.PropertyToID("_Roast"),MainId=Shader.PropertyToID("_MainTex"),
             BaseMap=Shader.PropertyToID("_BaseMap"),ColorId=Shader.PropertyToID("_Color"),BaseId=Shader.PropertyToID("_BaseColor");
 
-        internal static void Unwrap(Mesh mesh)
+        internal static void Unwrap(Mesh mesh,bool[] keep=null)
         {
-            var points=mesh.vertices;var normals=mesh.normals;int n=mesh.subMeshCount;
+            var points=mesh.vertices;var normals=mesh.normals;int n=mesh.subMeshCount;var authored=mesh.uv;
             var p=new List<Vector3>();var norm=new List<Vector3>();var uv=new List<Vector2>();
             var mapped=new Dictionary<int,int>();var tris=new int[n][];
             for(int s=0;s<n;s++)
@@ -38,6 +38,7 @@ namespace StarlightCabaret
                         {
                             // Vertices are split across projection seams only. Preserve the GLB's smooth normals.
                             mapped[key]=index=p.Count;var v=points[i];p.Add(v);norm.Add(normals[i]);
+                            if(keep!=null&&s<keep.Length&&keep[s]&&authored.Length==points.Length)uv.Add(authored[i]);else
                             uv.Add(face==0?new Vector2(v.x,-v.z):face==1?new Vector2(v.x,v.z):
                                 face==2?new Vector2(-v.z,v.y):face==3?new Vector2(v.z,v.y):
                                 face==4?new Vector2(v.x,v.y):new Vector2(-v.x,v.y));
@@ -73,7 +74,7 @@ namespace StarlightCabaret
                 case "blue":return ("pearl",.045f,.045f,.80f);
                 case "fold":return ("pearl",.035f,.035f,.34f);
                 case "frost":return ("pearl",.024f,.024f,1);
-                case "birch":case "bark":return ("wood",.032f,.097f,0);
+                case "birch":case "bark":case "twine":return ("wood",.032f,.097f,0);
                 case "sugar":case "dimple":return ("sugar",.081f,.075f,0);
                 default:return ("paper",.044f,.042f,0);
             }
@@ -108,6 +109,14 @@ namespace StarlightCabaret
             if(mat.HasProperty("_Pearl"))mat.SetFloat("_Pearl",f.pearl);
             if(mat.HasProperty("_Sugar"))mat.SetFloat("_Sugar",sugar?1:0);
             return mat;
+        }
+
+        // A printed label: its own picture over the authored UVs, the paper's relief and finish kept (at the label's scale).
+        internal void Print(Material mat,Texture2D picture)
+        {
+            foreach(var id in new[]{"_MainTex","_BaseMap"})if(mat.HasProperty(id)){mat.SetTexture(id,picture);mat.SetTextureScale(id,Vector2.one);}
+            if(mat.HasProperty(ColorId))mat.SetColor(ColorId,Color.white);
+            if(mat.HasProperty(BaseId))mat.SetColor(BaseId,Color.white);
         }
 
         internal void Roast(MaterialPropertyBlock block,float t)
