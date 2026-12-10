@@ -89,6 +89,14 @@ namespace StarlightCabaret
             if(on){tumbleAt=PlayerAvatar.instance.transform.position+Vector3.up*.3f;tumbleTurn=PlayerAvatar.instance.transform.rotation;}
             try{tumble.TumbleSet(on,true);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Tumble presentation: "+e.GetType().Name+" "+e.Message);}
         }
+        /// Knocked down by a firecracker's bang (2.25, the bang in the festive state that lists this client): down at once,
+        /// not on the motor frame after it (that frame's own tumble takes over; within 1.2 s without it, up again).
+        /// Same as the snowball knock-down's early fall on red/225-hit (SnowFelled) — one of the two may go at the merge.
+        internal static void BangFelled()
+        {
+            if(!Active||Instance==null||Instance.ownTumbling||Instance.tumbleShown)return;
+            Instance.tumbleAsked=Time.unscaledTime+.6f;Instance.ShowTumble(true);
+        }
         void LateUpdate()
         {
             // By now the stock grabber and all Update handlers have sampled this frame.

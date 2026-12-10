@@ -119,7 +119,11 @@ namespace StarlightCabaret
                 if(!bangsSeen.Add(n)||priming||tick>(ulong)b["tick"]+NativeCabaretClient.TickHz*1.5f)continue;
                 int hand=(int)b["hand"];
                 var shoved=b["shoved"] as JArray;
-                fx.Bang((string)b["kind"],Vec(b["at"]),hand,hand==CabaretNetwork.Actor,shoved!=null&&shoved.Any(a=>(int)a==CabaretNetwork.Actor));
+                var downed=b["downed"] as JArray;bool downMe=downed!=null&&downed.Any(a=>(int)a==CabaretNetwork.Actor);
+                // Down at the bang on one's own screen (the world's tumble follows a tick later).
+                if(downMe)try{NativeCabaretClient.BangFelled();}catch(System.Exception){}
+                fx.Bang((string)b["kind"],Vec(b["at"]),hand,hand==CabaretNetwork.Actor,shoved!=null&&shoved.Any(a=>(int)a==CabaretNetwork.Actor),downMe);
+                if(downed!=null&&downed.Count>0)Debug.Log("[Starlight Cabaret] PETARD DOWN n "+n+" ["+string.Join(",",downed.Select(a=>(string)a))+"] me "+downMe+" wall "+(System.DateTime.UtcNow-new System.DateTime(1970,1,1)).TotalMilliseconds.ToString("F0"));
                 Debug.Log("[Starlight Cabaret] PETARD FX "+(string)b["kind"]+" n "+n+" tick "+(ulong)b["tick"]+" now "+tick+" wall "+(System.DateTime.UtcNow-new System.DateTime(1970,1,1)).TotalMilliseconds.ToString("F0"));
             }
             if(bangsSeen.Count>64)bangsSeen.RemoveWhere(n=>!(s["bangs"] is JArray bs)||!bs.Any(b=>(ulong)b["n"]==n));
@@ -177,11 +181,13 @@ namespace StarlightCabaret
                 const int n=64;var px=new Color32[n*n];
                 for(int y=0;y<n;y++)for(int x=0;x<n;x++)
                 {
-                    float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1,a=Mathf.Atan2(v,u),r=Mathf.Sqrt(u*u+v*v);
-                    // A ragged dark burn with streaks out from its middle, a melted, wet-looking ring round it.
-                    float edge=.5f+.05f*Mathf.Sin(a*5+.7f)+.035f*Mathf.Sin(a*11+1.3f)+.1f*(Mathf.PerlinNoise(u*3+5,v*3+5)-.5f);
-                    float burn=Mathf.SmoothStep(0,1,Mathf.Clamp01((edge-r)*3.2f))*(.8f+.2f*Mathf.PerlinNoise(u*9,v*9));
-                    float spray=Mathf.Clamp01(1-(r-edge)*3)*Mathf.Clamp01((r-edge)*20)*.35f*Mathf.PerlinNoise(a*4,r*6);
+                    float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1,r=Mathf.Sqrt(u*u+v*v);
+                    // A ragged dark burn, a melted, wet-looking ring round it.
+                    // (2.25 pass 2: no angular terms — lobes by angle read as a star from a distance; the rim is ragged by
+                    // position-based noise only, the spray speckled, not rayed.)
+                    float edge=.5f+.07f*(Mathf.PerlinNoise(u*2.3f+5,v*2.3f+5)-.5f)+.05f*(Mathf.PerlinNoise(u*6+11,v*6+3)-.5f);
+                    float burn=Mathf.SmoothStep(0,1,Mathf.Clamp01((edge-r)*2.6f))*(.8f+.2f*Mathf.PerlinNoise(u*9,v*9));
+                    float spray=Mathf.Clamp01(1-(r-edge)*3)*Mathf.Clamp01((r-edge)*20)*.3f*Mathf.PerlinNoise(u*7+2,v*7+9);
                     float ring=Mathf.Clamp01(1-Mathf.Abs(r-edge-.06f)*12)*.18f;
                     float alpha=Mathf.Clamp01(burn*.8f+spray+ring);
                     byte c=(byte)Mathf.Lerp(78,18,burn);
@@ -254,7 +260,7 @@ namespace StarlightCabaret
                 Play(tear,at,.42f,14);
                 effects.PetardShreds(shreds,at,8,.6f);
             }
-            internal void Bang(string kind,Vector3 at,int hand,bool mine,bool shovedMe)
+            internal void Bang(string kind,Vector3 at,int hand,bool mine,bool shovedMe,bool downedMe=false)
             {
                 var listener=Camera.main?Camera.main.transform.position:at;
                 float near=Vector3.Distance(listener,at);
@@ -281,8 +287,9 @@ namespace StarlightCabaret
                 effects.PetardBang(sparks,embers,shreds,smoke,flash,at);
                 Scorch(at);
                 // Hearing dulls for a second for whoever was right by it (gentle: a low-pass, no whistle).
-                if(near<3.2f||mine){earsAge=0;EnsureEars();}
-                if(mine)Soot(.62f);else if(shovedMe||near<1.2f)Soot(.3f);
+                // Knocked down by it (in one's hand or close by): the most, scaled by how close; deaf a little longer.
+                if(near<3.2f||mine||downedMe){earsAge=mine||downedMe?-Mathf.Lerp(.45f,.15f,Mathf.Clamp01(near/1.6f)):Mathf.Lerp(0,.6f,near/3.2f);EnsureEars();}
+                if(mine)Soot(.62f);else if(downedMe)Soot(Mathf.Lerp(.58f,.36f,Mathf.Clamp01(near/1.6f)));else if(shovedMe||near<1.2f)Soot(.3f);
             }
             void Flash(Vector3 at,float intensity)
             {
@@ -400,14 +407,17 @@ namespace StarlightCabaret
         internal void PetardFuse(ParticleSystem sparks,ParticleSystem smoke,ParticleSystem glow,Vector3 tip,float burn,ref float carry,ref float puff,Vector3 last)
         {
             float dt=Mathf.Min(Time.deltaTime,.1f);
-            var inherit=dt>0?Vector3.ClampMagnitude((tip-last)/Mathf.Max(dt,.001f),10)*.4f:Vector3.zero;
+            // In one's own hand (by the camera) the stretched sparks read as long streaks: there they are slower, shorter-lived
+            // and do not inherit the swing of the hand (2.25 pass 2); in flight they still draw its path.
+            var cam=Camera.main;bool close=cam&&(cam.transform.position-tip).sqrMagnitude<1.6f*1.6f;
+            var inherit=dt>0&&!close?Vector3.ClampMagnitude((tip-last)/Mathf.Max(dt,.001f),10)*.4f:Vector3.zero;
             carry+=dt*Mathf.Lerp(42,70,burn);
             while(carry>=1)
             {
                 carry--;
                 // Trailing behind a cracker in flight, they draw its path.
-                Emit(sparks,Vector3.Lerp(last,tip,Random.value),Random.onUnitSphere*R(.25f,1.1f)+Vector3.up*.25f+inherit,
-                    Random.value<.7f?Color.white:Ivory,R(.004f,.008f),R(.07f,.2f));
+                Emit(sparks,close?tip:Vector3.Lerp(last,tip,Random.value),Random.onUnitSphere*(close?R(.15f,.5f):R(.25f,1.1f))+Vector3.up*.25f+inherit,
+                    Random.value<.7f?Color.white:Ivory,close?R(.003f,.005f):R(.004f,.008f),close?R(.05f,.11f):R(.07f,.2f));
             }
             puff+=dt*7;
             while(puff>=1){puff--;Emit(smoke,tip,Disk(.05f,R(.12f,.25f),.05f),new Color(.72f,.70f,.68f,.35f),R(.035f,.06f),R(.6f,1.1f),R(-40,40));}
