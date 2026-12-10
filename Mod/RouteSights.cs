@@ -451,7 +451,7 @@ namespace StarlightCabaret
             float cs = CoachS(coach), toCrane = track.Delta(cs, MailS);
             if (Read("mail") == 0 && toCrane > -3 && toCrane < 12) { Hint = "Мешок с почтой на кране — схватите его (ЛКМ)!"; return; }
             var at = cs; bool near = Targets.Any(t => { float d = track.Delta(at, t.x); return d > -6 && d < 26; });
-            if (near) { Hint = (NativeProps.InHand >= 0 ? "В колокол!" : "Колокола: снежок из ящика (держать E), взять — ЛКМ") + "   •   монетки " + Mathf.Min(ridesCoins, CoinsARide) + "/" + CoinsARide; return; }
+            if (near) { Hint = (NativeProps.InHand >= 0 && NativeProps.KindOf(NativeProps.InHand) == "snow_lump" ? "В колокол!" : "Колокола: снежок из ящика (держать E), взять — ЛКМ") + "   •   монетки " + Mathf.Min(ridesCoins, CoinsARide) + "/" + CoinsARide; return; }
             if (cs > VillageWindow.x - 20 && cs < VillageWindow.y) { Hint = "Ледянка внизу — потяните шнур свистка (ЛКМ)"; return; }
         }
 
@@ -627,7 +627,7 @@ namespace StarlightCabaret
             var engine = me.root.Find("Noel Express rigidbody"); var coach = me.CarTransform(0);
             if (engine) { list.Add(("loco-front", engine.position - engine.forward * -6.5f + engine.right * 3.5f + Vector3.up * 2.2f, engine.position + Vector3.up * 1.6f)); list.Add(("loco-side", engine.position + engine.right * -6f + Vector3.up * 1.8f, engine.position + Vector3.up * 1.4f)); }
             if (coach) { list.Add(("coach-crate-cord", coach.TransformPoint(new Vector3(-.4f, 2.6f, .9f)), coach.TransformPoint(new Vector3(.4f, 2.0f, -1.9f)))); list.Add(("coach-rear-crate", coach.TransformPoint(new Vector3(.3f, 2.5f, 0)), coach.TransformPoint(Crates[1]))); }
-            list.Add(("mail-crane", W(MailS - 4.5f, -4.2f, 2.6f), W(MailS, MailSide, MailUp)));
+            list.Add(("mail-crane", W(MailS - 2.4f, -3.6f, 2.3f), W(MailS, MailSide - .3f, MailUp)));
             var t = Targets[1]; list.Add(("bell-board", W(t.x - 3f, t.y * .35f, 2.2f), W(t.x, t.y, t.z)));
             var v = me.village.transform; list.Add(("village", v.TransformPoint(new Vector3(16, 7, 0)), v.TransformPoint(new Vector3(-3, 1, 0))));
             var house = v.GetComponentsInChildren<Transform>().FirstOrDefault(x => x.name == "Route model route_house"); if (house) list.Add(("village-house", house.TransformPoint(new Vector3(7, 2.2f, 4)), house.TransformPoint(new Vector3(0, 1.6f, 0))));
