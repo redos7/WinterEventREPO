@@ -88,3 +88,9 @@ Binaries tested: world `red-native-world` 2.24.0 SHA-256 `f8551c9116c08eb8f7c0d3
 - Stock residual slide after landing (~0.2 s) and native prop impact sounds (stock impact effects are off for native props) — unchanged.
 - UI at 1440p/720p (the Wine window stays 1920×1080; the menu is a fixed overlay scaled to the screen).
 
+
+## Production verification (10 December 2026)
+
+- Published: main `58457e3`, CI run 48498734780; the public `StarlightCabaret-2.24.0.zip` carries the tested DLL `087d1931…f300830` byte for byte.
+- Deployed with no humans and no connections in the room: world `f8551c91…`, adapter `00e631d5…` (luxon `red/224-snow` `da7a1cc`), map unchanged, evening progress unchanged, backup `main-2240-20261210T095116`.
+- Live smoke on the public endpoint in its own temporary room (removed afterwards): 10 of 10 checks; the public room stayed open and empty.
