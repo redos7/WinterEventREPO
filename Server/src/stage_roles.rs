@@ -216,10 +216,10 @@ mod dj_track_regression {
     }
 }
 
-/// Staff wardrobe IDs are stable; costumes 0–10 remain available to everyone.
+/// Guest additions follow the existing staff IDs so saved outfits keep their roles.
 pub(crate) fn costume_allowed(preset:u8, role:StageRole)->bool {
     match preset {
-        0..=10 => true,
+        0..=10 | 29..=43 => true,
         11..=13 | 20..=21 | 26 => role == StageRole::Dj,
         14..=16 | 22..=23 | 27 => role == StageRole::Operator,
         17..=19 | 24..=25 | 28 => role == StageRole::Host,
@@ -235,11 +235,12 @@ mod staff_wardrobe_tests {
     fn staff_costumes_require_exact_role_and_are_removed_on_role_change() {
         let map=Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
         let mut room=Room::new("wardrobe".into(),map,1).unwrap();room.open=true;room.join(1,"staff".into()).unwrap();
-        for (role,presets) in [
+        let staff = [
             (StageRole::Dj, [11,12,13,20,21,26]),
             (StageRole::Operator, [14,15,16,22,23,27]),
             (StageRole::Host, [17,18,19,24,25,28]),
-        ] {
+        ];
+        for (role,presets) in staff {
             for preset in presets {
                 assert_eq!(room.action(1,Action::Costume{preset}).unwrap_err(),"costume_role_required");
                 room.set_role(1,role).unwrap();room.action(1,Action::Costume{preset}).unwrap();
@@ -249,8 +250,14 @@ mod staff_wardrobe_tests {
         }
         for role in [StageRole::Guest,StageRole::Dj,StageRole::Operator,StageRole::Host] {
             room.set_role(1,role).unwrap();
-            for preset in 0..=10 {room.action(1,Action::Costume{preset}).unwrap();}
-            for preset in 11..=MAX_COSTUME_PRESET {assert_eq!(room.action(1,Action::Costume{preset}).is_ok(),costume_allowed(preset,role));}
+            for (required, presets) in staff {
+                for preset in presets {
+                    assert_eq!(room.action(1,Action::Costume{preset}).is_ok(),role==required);
+                }
+            }
+            for preset in (0..=10).chain(29..=43) {room.action(1,Action::Costume{preset}).unwrap();}
+            room.set_role(1,StageRole::Guest).unwrap();
+            assert_eq!(room.players[&1].costume,43);
         }
         assert_eq!(room.action(1,Action::Costume{preset:MAX_COSTUME_PRESET + 1}).unwrap_err(), "invalid_costume");
     }
