@@ -106,8 +106,13 @@ Shader "StarlightCabaret/Snow"
             // wind ripples in the wind's frame: crests run across it
             float2 w=_SnowWind.xy; float2 across=float2(-w.y,w.x);
             float2 p=float2(dot(local.xz,across),dot(local.xz,w));
-            half3 a=rippleAt(p/_RippleTile), b=rippleAt(float2(p.x*.83+p.y*.21,p.y*.83-p.x*.21)/(_RippleTile*2.7)+.37);
-            half3 t=normalize(half3(a.xy+b.xy*.6,a.z));
+            half dist=length(_WorldSpaceCameraPos-i.worldPos);
+            half3 a=rippleAt(p/_RippleTile), t=a;
+            [branch] if (dist<30)                                // the long swell only where it can be told from the short one
+            {
+                half3 b=rippleAt(float2(p.x*.83+p.y*.21,p.y*.83-p.x*.21)/(_RippleTile*2.7)+.37);
+                t=normalize(half3(a.xy+b.xy*.6*(1-smoothstep(20,30,dist)),a.z));
+            }
             half level=_RippleRelief*lerp(.25,1.25,exposed)*(1-.8*trodden)*lerp(_Steep,1,saturate((N.y-.55)/.3));
             t.xy*=level;
             // back from the wind's frame to the world (x across, y along the wind, z up), then onto the surface
@@ -128,24 +133,27 @@ Shader "StarlightCabaret/Snow"
             o.Emission=_EmissionColor.rgb*lerp(.5,1,contact)*(1-.3*trodden);
             // warm pools: falls off softly with distance, a little light wrapping round the side turned away
             half3 warm=0;
-            [unroll] for (int k=0;k<8;k++)
+            [unroll] for (int k=0;k<4;k++)                       // (the four nearest: the cost was measured)
             {
                 float3 d=_SnowLights[k].xyz-i.worldPos; float far=length(d);
                 half f=saturate(1-far/_SnowLights[k].w); f=f*(.35+.65*f);
                 warm+=_SnowLightColor[k].rgb*(_SnowLightColor[k].w*f*saturate(dot(N,d/max(far,.001))*.6+.4));
             }
-            o.Emission+=saturate(snow*1.6)*warm*lerp(.55,1,contact)*half3(1,.78,.55)*1.5;
+            o.Emission+=saturate(snow*1.6)*warm*lerp(.55,1,contact)*1.5;
             o.Rim=_Rim*(.35+.65*crest);
 
             // glints: a facet per cell, its normal near the surface's, near cells only
+            o.Glint=bent; o.Glitter=0;
+            [branch] if (dist<34)
+            {
             float3 cell=floor(local/_SparkleCell);
             float3 r=hash33(cell);
             float3 f=frac(local/_SparkleCell)-.5;
             half round_=saturate(1-dot(f,f)*7);                  // a point, not a square
             float3 jitter=(r-.5)*2;
             o.Glint=normalize(bent*1.6+jitter);
-            half dist=length(_WorldSpaceCameraPos-i.worldPos);
             o.Glitter=_Sparkle*round_*step(.6,hash13(cell+17.1))*(1-smoothstep(14,34,dist))*(1-.75*trodden);
+            }
         }
 
         half4 LightingSnow(SurfaceOutputSnow s, half3 viewDir, UnityGI gi)
@@ -159,7 +167,7 @@ Shader "StarlightCabaret/Snow"
             c.rgb+=s.Albedo*gi.light.color*wrap*half3(.55,.78,1.15)*.9;
             // a glint: the facet mirrors this light into the eye
             half3 h=normalize(L+viewDir);
-            half g=pow(saturate(dot(s.Glint,h)),160)*s.Glitter;
+            half g=s.Glitter>0?pow(saturate(dot(s.Glint,h)),160)*s.Glitter:0;
             c.rgb+=gi.light.color*g*10*saturate(nl*4+.15);
             // a crest against the sky: a little of the light coming round it
             half rim=pow(1-saturate(dot(s.Bent,viewDir)),4)*s.Rim;

@@ -142,7 +142,9 @@ namespace StarlightCabaret
         {
             if (mesh == null) return;
             var p = transform.InverseTransformPoint(at); float reach = Mathf.Clamp(.28f + size * .5f, .3f, .7f), reach2 = reach * reach; int hit = 0;
-            fell.Clear(); if (eave) { reach *= 1.7f; reach2 = reach * reach; }   // a lip comes down a metre at a time
+            fell.Clear();
+            if (eave) { reach *= 1.7f; reach2 = reach * reach; }                                   // a lip comes down a metre at a time
+            else if (!icicles) { reach = Mathf.Clamp(.5f + size * 1.5f, .55f, .9f); reach2 = reach * reach; } // a seat's or rail's cap: half a metre either side
             if (icicles)
             {
                 for (int i = 0; i < gone.Length; i++)

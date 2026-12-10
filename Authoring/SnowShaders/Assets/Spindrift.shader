@@ -31,7 +31,7 @@ Shader "StarlightCabaret/Spindrift"
                 half3 lit=ShadeSH9(half4(0,1,0,1))*1.2+.03;
                 float3 look=normalize(w-_WorldSpaceCameraPos);
                 lit+=_SnowMoon.rgb*(.3+1.4*pow(saturate(dot(look,_SnowMoonDir.xyz)),5));
-                for (int k=0;k<8;k++)
+                for (int k=0;k<4;k++)
                 {
                     float3 d=_SnowLights[k].xyz-w; float far=length(d);
                     half f=saturate(1-far/(_SnowLights[k].w*1.6)); f*=f;
