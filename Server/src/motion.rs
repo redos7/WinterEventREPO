@@ -205,6 +205,20 @@ mod motion_regression {
         assert!(r.activities.speed > 4.5, "the express got going: {:.2}", r.activities.speed);
         seen
     }
+    /// To full pace and on until the carriage turns at more than 8 deg/s.
+    fn to_first_curve(r: &mut Room, seq: &mut u32) {
+        to_cruise(r, seq);
+        let mut last = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+        for _ in 0..crate::ticks(60.) {
+            go(r, seq, &still(1));
+            let now = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+            let turning = ((now - last + 540.) % 360. - 180.) * crate::TICK_HZ as f32;
+            last = now;
+            if turning.abs() > 8. && r.activities.speed > 4.5 {
+                break; // into the first curve at full pace
+            }
+        }
+    }
     fn walk(r: &mut Room, seq: &mut u32, way: f32, sprint: bool, ticks: u64, jump_at: Option<u64>) {
         for t in 0..ticks {
             let i = Input { direction: if way == 0. { [0., 0.] } else { along(r, way) }, sprint, jump: jump_at == Some(t), ..Default::default() };
@@ -437,17 +451,7 @@ mod motion_regression {
         // (2.25 train-d: in game a running jump in a curve at 4.6 m/s landed 0.3 m out, slid on and fell off the
         // open side.) A jump standing every 1.4 s from cruise to the stop south: where it lands over the floor.
         let (mut r, mut seq) = in_carriage(0.);
-        to_cruise(&mut r, &mut seq);
-        let mut last = yaw_of(*r.physics.bodies[r.coach_body].rotation());
-        for _ in 0..crate::ticks(60.) {
-            go(&mut r, &mut seq, &still(1));
-            let now = yaw_of(*r.physics.bodies[r.coach_body].rotation());
-            let turning = ((now - last + 540.) % 360. - 180.) * crate::TICK_HZ as f32;
-            last = now;
-            if turning.abs() > 8. && r.activities.speed > 4.5 {
-                break; // into the first curve at full pace
-            }
-        }
+        to_first_curve(&mut r, &mut seq);
         let (mut worst, mut worst_rate, mut curved, mut left, mut max_rate, mut jumps, mut highest) = (0f32, 0f32, 0, 0, 0f32, 0, 9f32);
         for _ in 0..60 {
             if r.activities.speed < 3. {
@@ -480,6 +484,63 @@ mod motion_regression {
         println!("MEASURE {jumps} standing jumps (lowest {highest:.2} m up) through the curves at speed: worst {worst:.4} m off (curve {worst_rate:.1} deg/s), {curved} in curves (max {max_rate:.1} deg/s), ground ticks off the deck {left}");
         assert!(curved > 0 && highest > 0.3, "the ride went through a curve, every jump left the floor");
         assert!(left == 0 && worst < 0.05, "a jump in a curve landed {worst:.3} m off ({worst_rate:.1} deg/s)");
+    }
+    #[test]
+    fn running_jumps_along_the_coach_in_the_curves_keep_to_the_aisle() {
+        // (2.25 train-d: the stand's case.) A step along the aisle and a jump from the run, keys held in the air,
+        // alternately to the carriage's front and back (the aisle is 0.82 m wide between the benches and 4.2 m long),
+        // through the curves at speed: how far across it the jump carries one. Keys as the own client sends them on
+        // the express (relative to the carriage, crate::commands) and, for comparison, as world directions.
+        for relative in [true, false] {
+            let (mut r, mut seq) = in_carriage(-1.);
+            to_first_curve(&mut r, &mut seq);
+            let (mut worst_x, mut worst_rate, mut left, mut runs, mut max_rate, mut cmd) = (0f32, 0f32, 0, 0, 0f32, 0u32);
+            let (mut went, mut rose) = (9f32, 9f32);
+            let mut way = 1f32;
+            for _ in 0..60 {
+                if r.activities.speed < 3. {
+                    break;
+                }
+                let from = in_coach(&r, 1);
+                let y0 = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+                runs += 1;
+                let (mut x, mut up) = (0f32, 0f32);
+                for t in 0..crate::ticks(1.4) {
+                    let keys = t < crate::ticks(0.45);
+                    let jump = t == crate::ticks(0.15);
+                    if relative {
+                        let carriage = 1 + 1;
+                        let flags = (8 * carriage) as f32 + if jump { 1. } else { 0. };
+                        let runs = vec![[0., if keys { way } else { 0. }, 0., 0., flags, 1.]];
+                        seq += 1;
+                        cmd += 1;
+                        r.input(1, Input { seq, cmds: Some(crate::commands::Commands { first: cmd, runs }), ..Default::default() }).unwrap();
+                        r.step();
+                    } else {
+                        let i = Input { direction: if keys { along(&r, way) } else { [0., 0.] }, jump, ..Default::default() };
+                        go(&mut r, &mut seq, &[(1, i)]);
+                    }
+                    x = x.max((in_coach(&r, 1).x - from.x).abs());
+                    up = up.max(in_coach(&r, 1).y - from.y);
+                    if r.players[&1].deck.is_none() && r.players[&1].grounded {
+                        left += 1;
+                    }
+                }
+                went = went.min((in_coach(&r, 1).z - from.z).abs());
+                rose = rose.min(up);
+                let rate = ((yaw_of(*r.physics.bodies[r.coach_body].rotation()) - y0 + 540.) % 360. - 180.).abs() / 1.4;
+                max_rate = max_rate.max(rate);
+                if x > worst_x {
+                    worst_x = x;
+                    worst_rate = rate;
+                }
+                way = -way;
+            }
+            println!("MEASURE {runs} running jumps along the aisle at speed, keys {} (each at least {went:.2} m along, {rose:.2} m up; curves up to {max_rate:.1} deg/s): worst {worst_x:.4} m across ({worst_rate:.1} deg/s), ground ticks off the deck {left}", if relative { "relative to the carriage" } else { "as world directions" });
+            if relative {
+                assert!(runs > 20 && went > 0.5 && rose > 0.3 && left == 0 && worst_x < 0.1, "carried {worst_x:.3} m across the aisle in a curve of {worst_rate:.1} deg/s");
+            }
+        }
     }
     #[test]
     fn one_steps_off_the_carriage_at_a_stop_and_stands_on_the_ground() {
