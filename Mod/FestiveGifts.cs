@@ -42,11 +42,12 @@ namespace StarlightCabaret
         void GiftTakeFrame(JObject state)
         {
             if(takeGiftSlot<0)return;
-            if(Time.unscaledTime>takeGiftAt+3||Cursor.visible||Cursor.lockState!=CursorLockMode.Locked||!PlayerAvatar.instance||SemiFunc.IsSpectating()||PhysGrabber.instance&&PhysGrabber.instance.grabbed){takeGiftSlot=-1;return;}
+            if(Time.unscaledTime>takeGiftAt+3||Cursor.visible||Cursor.lockState!=CursorLockMode.Locked||!PlayerAvatar.instance||SemiFunc.IsSpectating()||PhysGrabber.instance&&PhysGrabber.instance.grabbed)
+            {Debug.Log("[Cabaret] GIFT TAKE gave up: late "+(Time.unscaledTime>takeGiftAt+3)+" cursor "+Cursor.lockState+" grabbed "+(PhysGrabber.instance&&PhysGrabber.instance.grabbed)+" handed "+state?["handed"]?.ToString(Newtonsoft.Json.Formatting.None));takeGiftSlot=-1;return;}
             if(!(state?["handed"] is JArray handed))return;
             int me=CabaretNetwork.Actor;
             foreach(var h in handed)
-                if((int)h[0]==me&&(ulong)h[2]+(ulong)NativeCabaretClient.TickHz>=takeGiftTick&&NativeProps.GrabRetrieved((int)h[1])){takeGiftSlot=-1;return;}
+                if((int)h[0]==me&&(ulong)h[2]+(ulong)NativeCabaretClient.TickHz>=takeGiftTick&&NativeProps.GrabRetrieved((int)h[1])){Debug.Log("[Cabaret] GIFT TAKE grabbing prop "+h[1]);takeGiftSlot=-1;return;}
         }
         readonly HashSet<ulong> giftsSeen=new HashSet<ulong>();
         void GiftNotices(JObject state)
