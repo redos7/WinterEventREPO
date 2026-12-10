@@ -97,9 +97,10 @@ namespace StarlightCabaret
                     // roofs, ledges and caps: ripples only where they lie flat; the ground: everywhere
                     paint.SetFloat("_Steep", ground ? 1f : .25f);
                     paint.SetFloat("_RippleRelief", ground ? 1f : boughs ? .25f : .55f);
-                    paint.SetFloat("_Sparkle", ground ? 1.4f : 1.1f);
+                    paint.SetFloat("_Sparkle", ground ? 1.6f : 1.1f); if (!ground) paint.SetFloat("_Rim", .35f);
                     Painted++;
                 }
+                Debug.Log("[Starlight Cabaret] Snow surface: " + Painted + " paints, mask " + (mask ? mask.width + "x" + mask.height : "none") + ", ripples " + (ripples ? "yes" : "no") + ", spindrift " + (spindrift ? "yes" : "no"));
             }
             catch (Exception error) { Debug.LogWarning("[Starlight Cabaret] Snow surface: " + error.GetType().Name + " " + error.Message); }
         }
