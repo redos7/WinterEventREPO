@@ -433,6 +433,55 @@ mod motion_regression {
         assert!((went - on_ground).abs() < 0.03, "{went:.3} over the floor, {on_ground:.3} on the ground");
     }
     #[test]
+    fn jumps_in_the_curves_at_full_pace_land_on_the_spot_they_left() {
+        // (2.25 train-d: in game a running jump in a curve at 4.6 m/s landed 0.3 m out, slid on and fell off the
+        // open side.) A jump standing every 1.4 s from cruise to the stop south: where it lands over the floor.
+        let (mut r, mut seq) = in_carriage(0.);
+        to_cruise(&mut r, &mut seq);
+        let mut last = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+        for _ in 0..crate::ticks(60.) {
+            go(&mut r, &mut seq, &still(1));
+            let now = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+            let turning = ((now - last + 540.) % 360. - 180.) * crate::TICK_HZ as f32;
+            last = now;
+            if turning.abs() > 8. && r.activities.speed > 4.5 {
+                break; // into the first curve at full pace
+            }
+        }
+        let (mut worst, mut worst_rate, mut curved, mut left, mut max_rate, mut jumps, mut highest) = (0f32, 0f32, 0, 0, 0f32, 0, 9f32);
+        for _ in 0..60 {
+            if r.activities.speed < 3. {
+                break;
+            }
+            let from = in_coach(&r, 1);
+            let mut up = 0f32;
+            let y0 = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+            jumps += 1;
+            let mut off = 0f32;
+            for t in 0..crate::ticks(1.4) {
+                go(&mut r, &mut seq, &[(1, Input { jump: t == 2, ..Default::default() })]);
+                off = off.max(flat(in_coach(&r, 1) - from).length());
+                up = up.max(in_coach(&r, 1).y - from.y);
+                if r.players[&1].deck.is_none() && r.players[&1].grounded {
+                    left += 1;
+                }
+            }
+            let rate = ((yaw_of(*r.physics.bodies[r.coach_body].rotation()) - y0 + 540.) % 360. - 180.).abs() / 1.4;
+            max_rate = max_rate.max(rate);
+            highest = highest.min(up);
+            if rate > 5. {
+                curved += 1;
+            }
+            if off > worst {
+                worst = off;
+                worst_rate = rate;
+            }
+        }
+        println!("MEASURE {jumps} standing jumps (lowest {highest:.2} m up) through the curves at speed: worst {worst:.4} m off (curve {worst_rate:.1} deg/s), {curved} in curves (max {max_rate:.1} deg/s), ground ticks off the deck {left}");
+        assert!(curved > 0 && highest > 0.3, "the ride went through a curve, every jump left the floor");
+        assert!(left == 0 && worst < 0.05, "a jump in a curve landed {worst:.3} m off ({worst_rate:.1} deg/s)");
+    }
+    #[test]
     fn one_steps_off_the_carriage_at_a_stop_and_stands_on_the_ground() {
         let (mut r, mut seq) = in_carriage(0.);
         to_cruise(&mut r, &mut seq);
