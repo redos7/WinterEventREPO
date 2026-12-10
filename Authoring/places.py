@@ -283,6 +283,9 @@ def lodge():
     for z in (BZ[0] + .15, BZ[1] - .15):
         S.log('Chestnut', F, [sum(BX) / 2, 0, z], [sum(BX) / 2, .655, z], .17, sides=8)
     P.solid('bench', [sum(BX) / 2, .36, sum(BZ) / 2], [BX[1] - BX[0], .72, BZ[1] - BZ[0]])
+    # a chopping block before the bench: a step up to it (0.38, 0.72, then a jump to the loft's 1.45)
+    S.log('Chestnut', F, [-.05, 0, 1.15], [-.05, .38, 1.15], .24, sides=9, ends='OakLight')
+    P.solid('block', [-.05, .19, 1.15], [.46, .38, .46])
     # a ladder against the loft's front edge, south of the bench (one climbs the bench; the ladder is for looks)
     for z in (-1.05, -.65):
         S.box('OakLight', F, [-1.05, .78, z], [.05, 1.6, .05], turn=None)
@@ -304,7 +307,7 @@ def lodge():
                 if k + 1 == rings: tris.append((a0, b0, a1))
                 else: tris += [(a0, b0, a1), (a1, b0, b1)]
         return tris
-    snow = drift(1.85, 1.45, 1.05, .8, .75) + drift(3.3, 1.9, .8, 1.0, .5)
+    snow = drift(1.85, 1.35, 1.25, .95, .5, lean=(.35, .3))
     # faces up (the drift's triangles wound to be seen from above)
     up_tris = []
     for a, b, c in snow:
@@ -322,7 +325,7 @@ def lodge():
     P.solid('north wall', [(-XW - R + FALL_N) / 2, EAVE / 2, ZW], [FALL_N + XW + R, EAVE, T])
     P.solid('north wall fallen', [(FALL_N + XW + R) / 2, low / 2, ZW], [XW + R - FALL_N, low, T])
     P.solid('front wall south', [XW, EAVE / 2, (-ZW - R + DOOR[0]) / 2], [T, EAVE, DOOR[0] + ZW + R])
-    P.solid('front wall lintel', [XW, (2.0 + EAVE) / 2, sum(DOOR) / 2], [T, EAVE - 2.0, DOOR[1] - DOOR[0]])
+    # (No box over the doorway: the game's own capsule, taller than the server's, met the lintel and was stood on top of it.)
     P.solid('front wall', [XW, EAVE / 2, (DOOR[1] + FALL_E) / 2], [T, EAVE, FALL_E - DOOR[1]])
     P.solid('front wall fallen', [XW, low / 2, (FALL_E + ZW + R) / 2], [T, low, ZW + R - FALL_E])
     # the roof and the gables, as triangles (one jumps off the loft into the roof, not through it)

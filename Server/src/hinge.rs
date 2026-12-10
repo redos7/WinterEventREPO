@@ -313,4 +313,45 @@ mod hinge_tests {
             }
         }
     }
+
+    #[test]
+    fn walking_into_the_lodge_door_swings_it_open_and_one_walks_in_on_the_floor() {
+        let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let door = map.props.iter().position(|p| p.kind == "lodge_door").unwrap();
+        let mut r = Room::new("hinge".into(), Arc::new(map), 1).unwrap();
+        r.open = true;
+        r.join(1, "human".into()).unwrap();
+        let outside = r.map.point([-36.4, 0.6, 17.4]);
+        let inside = r.map.point([-38.9, 0., 16.7]);
+        for _ in 0..20 {
+            put(&mut r, 1, outside);
+            r.step();
+        }
+        let home = r.props[door].home.rotation;
+        let mut widest: f32 = 0.;
+        let mut highest: f32 = -9.;
+        for seq in 1..=200u32 {
+            let at = r.physics.bodies[r.players[&1].body].translation();
+            let way = inside - at;
+            let yaw = way.x.atan2(way.z).to_degrees();
+            let flat = Vector::new(way.x, 0., way.z).normalize_or_zero();
+            r.input(1, Input { seq, direction: [flat.x, flat.z], yaw, ..Default::default() }).unwrap();
+            r.step();
+            let q = *r.physics.bodies[r.props[door].body].rotation();
+            widest = widest.max(twist_angle(q * home.inverse(), Vector::Y).to_degrees().abs());
+            highest = highest.max(r.physics.bodies[r.players[&1].body].translation().y - r.map.origin[1]);
+        }
+        let end = r.physics.bodies[r.players[&1].body].translation() - Vector::from_array(r.map.origin);
+        if std::env::var("HINGE_TRACE").is_ok() {
+            eprintln!("DOOR widest {widest} highest {highest} end {end:?}");
+        }
+        assert!(widest > 30., "the door opened only {widest} degrees");
+        assert!(highest < 1.2, "climbed up to {highest} on the way in");
+        assert!(end.x < -38.2, "did not get in: {end:?}");
+    }
+    fn put(r: &mut Room, actor: i32, at: Vector) {
+        let body = r.players[&actor].body;
+        r.physics.bodies[body].set_translation(at, true);
+        r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+    }
 }
