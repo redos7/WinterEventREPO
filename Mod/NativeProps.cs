@@ -48,6 +48,8 @@ namespace StarlightCabaret
             height=0;if(!instance||index<0||index>=instance.items.Length||!instance.items[index].Root)return null;
             var item=instance.items[index];item.Modelled=true;if(item.Plain)item.Plain.enabled=false;height=item.Size.y;return item.Root.transform;
         }
+        /// Where a prop is drawn (2.25: the mail rush letters its tags on it; null before the props are built).
+        internal static Transform RootOf(int index)=>instance&&index>=0&&index<instance.items.Length&&instance.items[index].Root?instance.items[index].Root.transform:null;
         /// What kind of thing a prop is ("" before the props are built).
         internal static string KindOf(int index)=>instance&&index>=0&&index<instance.items.Length?instance.items[index].Kind??"":"";
         /// A prop that stands fast for now (a lump of snow in a snowman): prediction treats it as a wall, not as a thing to shove aside.
