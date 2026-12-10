@@ -345,7 +345,8 @@
   {"model": "Signpost", "at": [-16.600, 22.900], "face": 255, "scale": 1, "place": "lodge"},
   {"model": "BoxcarWreck", "at": [39.286, -61.766], "face": 230, "scale": 1, "place": "wagon"},
   {"model": "MailSacks", "at": [40.283, -59.465], "face": 300, "scale": 1, "place": "wagon"},
-  {"model": "Signpost", "at": [26.300, -49.400], "face": 130, "scale": 1, "place": "wagon"}
+  {"model": "Signpost", "at": [26.300, -49.400], "face": 130, "scale": 1, "place": "wagon"},
+  {"model": "Signpost", "at": [-31.600, -57.600], "face": 220, "scale": 1, "place": "grotto"}
  ],
  "lamps": [
   [
