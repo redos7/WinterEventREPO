@@ -136,7 +136,16 @@ namespace StarlightCabaret
                     if (materials[sub] && materials[sub].name == material) { gone += (int)mesh.GetIndexCount(sub) / 3; mesh.SetTriangles(Array.Empty<int>(), sub, false); }
                 if (gone == 0) throw new InvalidDataException(name + " has nothing of " + material);
             }
-            foreach (var part in terrain["parts"])
+            // (2.25) The crawlway on the south plaza (Authoring/crawlway.py): a snow bank with a tunnel one gets through only
+            // crawling; drawn and collided with as the drifts are (the world has the same triangles), and its lantern.
+            JObject crawlway;
+            using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsCrawlway.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no crawlway"))) crawlway = JObject.Parse(reader.ReadToEnd());
+            foreach (var light in crawlway["lights"])
+            {
+                var lamp = new GameObject("Crawlway lantern").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = new Vector3((float)light["at"][0], (float)light["at"][1], (float)light["at"][2]);
+                lamp.type = LightType.Point; lamp.color = new Color(1f, .68f, .38f); lamp.intensity = (float)light["intensity"] * NightLevels.LampsOutdoors; lamp.range = (float)light["range"]; lamp.shadows = LightShadows.None; Lamps++;
+            }
+            foreach (var part in terrain["parts"].Concat(crawlway["parts"]))
             {
                 string name = (string)part["name"];
                 var v = ((JArray)part["vertices"]).Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();

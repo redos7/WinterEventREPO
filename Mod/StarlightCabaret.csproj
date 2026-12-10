@@ -21,6 +21,7 @@
     <EmbeddedResource Include="Grounds/*.glb" LogicalName="Grounds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Grounds/layout.json" LogicalName="GroundsLayout.json" />
     <EmbeddedResource Include="Grounds/terrain.json" LogicalName="GroundsTerrain.json" />
+    <EmbeddedResource Include="Grounds/crawlway.json" LogicalName="GroundsCrawlway.json" />
     <EmbeddedResource Include="FestiveShaders/starlight-festive-d3d11" LogicalName="CabaretShaders.festive" />
     <EmbeddedResource Include="FestiveSurfaces/*.png" LogicalName="FestiveSurfaces.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FireArt/*.png" LogicalName="FireArt.%(Filename)%(Extension)" />
