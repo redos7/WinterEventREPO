@@ -71,14 +71,19 @@ namespace StarlightCabaret
             if(value==null||value.Count!=targets.Length)return;
             for(int i=1;i<targets.Length;i++)if(value[i].Type==JTokenType.Integer)targets[i]=(byte)Mathf.Clamp((int)value[i],0,100);
         }
+        // Screwed up for a moment (2.25, SnowHits: a snowball in the face): the lids shut most of the way, whatever face it wore.
+        float flinchUntil;
+        internal void Flinch(float until){flinchUntil=until;}
         internal void Apply()
         {
             bool active=false;float sum=0,blend=1-Mathf.Exp(-5*Time.unscaledDeltaTime);
             for(int i=1;i<weights.Length;i++){weights[i]=Mathf.Lerp(weights[i],i<targets.Length?targets[i]:0,blend);sum+=weights[i];}
             active=sum>.1f;weights[0]=active?0:100;
-            left.Apply(Blend(true),active,1-Mathf.Exp(-20*Time.unscaledDeltaTime));
-            right.Apply(Blend(false),active,1-Mathf.Exp(-20*Time.unscaledDeltaTime));
+            bool flinch=Time.unscaledTime<flinchUntil;
+            left.Apply(Squint(Blend(true),flinch),active||flinch,1-Mathf.Exp(-(flinch?40:20)*Time.unscaledDeltaTime));
+            right.Apply(Squint(Blend(false),flinch),active||flinch,1-Mathf.Exp(-(flinch?40:20)*Time.unscaledDeltaTime));
         }
+        static EyeSettings Squint(EyeSettings e,bool on){if(!on)return e;e.upperLidClosedPercent=Mathf.Max(e.upperLidClosedPercent,80);e.lowerLidClosedPercent=Mathf.Max(e.lowerLidClosedPercent,55);e.upperLidAngle=-12;e.lowerLidAngle=8;return e;}
         EyeSettings Blend(bool isLeft)
         {
             var result=new EyeSettings();float total=weights.Sum();if(total<=0)return result;
