@@ -84,7 +84,8 @@ impl Room {
         let rb = &self.physics.bodies[body];
         let me = &self.physics.bodies[p.body];
         let r = me.translation() - rb.translation();
-        let local = rb.rotation().inverse() * r;
+        // (as the row's position: the 2.24 crouched middle, `Player::lift`)
+        let local = rb.rotation().inverse() * (r + Vector::Y * p.lift());
         let floor = rb.linvel() + rb.angvel().cross(r);
         // The pace over the floor in the body's own axes (2.25): the client keeps it in its carriage's frame.
         let v = rb.rotation().inverse() * (me.linvel() - floor);

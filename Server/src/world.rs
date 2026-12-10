@@ -305,6 +305,10 @@ pub struct Input {
     /// the motor whole).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deck: bool,
+    /// (2.25) A client that crouches into the stock crouched body (0.425 m, `LOW_HALF`) and foresees it; sent only to a
+    /// world that says "crawl". Without it a crouch is the 2.24 body of 1 m.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub crawl: bool,
 }
 /// The look and the item observed when the use key was released. The server still computes
 /// speed, checks the current hold, and rejects a stale or future observation.
@@ -425,6 +429,10 @@ pub(crate) struct Player {
     last_seq: u32,
     applied_seq: u32,
     crouched: bool,
+    // (2.25) Crouches into the stock body (its client said `crawl`), and, crouched so, has no room to stand (the stock
+    // Crawling: the key is let go in vain and the camera goes lower still).
+    low: bool,
+    crawling: bool,
     motor: crate::motor::Motor,
     input: Option<Input>,
     input_tick: u64,
@@ -580,7 +588,16 @@ impl Player {
     }
     /// From the middle of the body down to the feet.
     fn half(&self) -> f32 {
-        if self.tumble.is_some() { 0.30 } else if self.crouched { 0.50 } else { 0.85 }
+        if self.tumble.is_some() { 0.30 } else if self.crouched { if self.low { LOW_HALF } else { 0.50 } } else { 0.85 }
+    }
+    /// From the body's middle up to where a 2.24 world has it (0.50 over the feet crouched): what every client is told and
+    /// what the eyes and hands are measured from. Nothing but for the stock crouched body.
+    pub(crate) fn lift(&self) -> f32 {
+        if self.crouched && self.low && self.tumble.is_none() && self.seat.is_none() { LOW_LIFT } else { 0. }
+    }
+    /// The eyes over the 2.24 crouched middle: crawling, the stock camera goes 0.45 m lower than crouched.
+    pub(crate) fn eye_lift(&self) -> f32 {
+        self.lift() - if self.crawling { 0.45 } else { 0. }
     }
 }
 /// The stock jump is an impulse of 17 on a body of mass 2. Off the ground the controller adds 30 a
@@ -599,6 +616,30 @@ pub(crate) fn standing() -> SharedShape {
 }
 pub(crate) fn crouching() -> SharedShape {
     SharedShape::capsule_y(0.50 - PLAYER_RADIUS, PLAYER_RADIUS)
+}
+/// (2.25) The stock crouched body: the standing capsule scaled to a quarter of its height (the prefab's "Collision
+/// Crouch", localScale y 0.25, radius kept): 0.425 m tall, its middle 0.2125 over the feet. A gap of more than 0.425 m
+/// lets a crouched player through, as in the stock game.
+pub(crate) const LOW_HALF: f32 = 0.2125;
+pub(crate) const LOW_LIFT: f32 = 0.50 - LOW_HALF;
+pub(crate) fn low_crouching() -> SharedShape {
+    SharedShape::capsule_y(LOW_HALF - PLAYER_RADIUS, PLAYER_RADIUS)
+}
+/// The stock stand-up check (PlayerCollisionStand.CheckBlocked): a capsule of radius 0.19 from 0.10 to 1.80 m over the
+/// feet (Offset 0.1, height 1.7); anything solid in it keeps the player down. Sensors are not solid.
+pub(crate) const HEADROOM_RADIUS: f32 = 0.19;
+pub(crate) const HEADROOM_FROM: f32 = 0.10;
+pub(crate) const HEADROOM_TO: f32 = 1.80;
+pub(crate) fn headroom_blocked(physics: &PhysicsWorld, feet: Vector, own: ColliderHandle) -> bool {
+    let half = (HEADROOM_TO - HEADROOM_FROM) / 2.;
+    physics
+        .intersect_shape(
+            Pose::from_translation(feet + Vector::Y * (HEADROOM_FROM + half)),
+            &SharedShape::capsule_y(half - HEADROOM_RADIUS, HEADROOM_RADIUS),
+            QueryFilter::default().exclude_collider(own).exclude_sensors(),
+        )
+        .next()
+        .is_some()
 }
 /// The stock PlayerIdle material (friction 5, averaged): a body nobody drives stops within a step. PlayerMove has
 /// none at all (0, the lesser of the two).
@@ -750,6 +791,9 @@ impl Room {
             (body, [0.59, 1.23, 0.], [0.36, 0.29, 3.64]),
             (body, [0., 1.25, -2.14], [1.62, 0.42, 0.095]),
             (body, [0., 1.25, 2.14], [1.62, 0.42, 0.095]),
+            // (2.25 crawl) The running gear under the floor (0.08-0.78 m, inside the floor's outline): a crouched body of
+            // 0.425 m went in under the 0.79 m floor and the wheels went through it as the express left.
+            (body, [0., 0.43, 0.], [1.30, 0.70, 4.0]),
         ];
         for (body, c, size) in [
             (engine_body, [0., 1.08, -0.24], [1.40, 1.68, 4.97]),
@@ -934,6 +978,8 @@ impl Room {
                 last_seq: 0,
                 applied_seq: 0,
                 crouched: false,
+                low: false,
+                crawling: false,
                 motor: Default::default(),
                 input: None,
                 input_tick: self.tick,
@@ -1038,6 +1084,9 @@ impl Room {
         p.tumble_held = input.tumble;
         if player_trace() {
             eprintln!("PLAYERTRACE I {:.1} {} {actor} {}", wall_ms(), self.tick, input.seq);
+        }
+        if !p.crouched {
+            p.low = input.crawl;
         }
         p.input = Some(input);
         p.input_tick = self.tick;
@@ -1362,33 +1411,41 @@ impl Room {
             })
             .collect();
         for (_actor, wanted, current, body, collider, seated) in posture {
-            {
+            let low = {
                 let p = self.players.get_mut(&_actor).unwrap();
                 p.crouch_hold = (p.crouch_hold - 1. / TICK_HZ as f32).max(0.);
                 p.crouch_rest = (p.crouch_rest - 1. / TICK_HZ as f32).max(0.);
+                p.low
+            };
+            let at = self.physics.bodies[body].translation();
+            // (2.25) The stock body: crouched with no room to stand is crawling, and stays down whatever the key says.
+            let feet = at - Vector::Y * if current { if low { LOW_HALF } else { 0.50 } } else { 0.85 };
+            let crawling = low && current && !seated && headroom_blocked(&self.physics, feet, collider);
+            {
+                let p = self.players.get_mut(&_actor).unwrap();
+                if p.crawling != crawling {
+                    p.crawling = crawling;
+                    self.revision += 1;
+                }
                 // Once down, half a second down; once up, half a second up.
                 if seated || wanted == current || if wanted { p.crouch_rest > 0. } else { p.crouch_hold > 0. } {
                     continue;
                 }
             }
-            let target = self.physics.bodies[body].translation()
-                + Vector::Y * if wanted { -0.35 } else { 0.35 };
-            let shape = if wanted { crouching() } else { standing() };
+            let down = 0.85 - if low { LOW_HALF } else { 0.50 };
+            let target = at + Vector::Y * if wanted { -down } else { down };
+            let shape = if wanted { if low { low_crouching() } else { crouching() } } else { standing() };
             // Only the newly occupied head/upper-body volume is tested (0.7 to 1.7 m over the feet).
             // The full standing capsule would report its existing floor contact.
             let head = crouching();
             if !wanted
-                && self
-                    .physics
-                    .intersect_shape(
-                        Pose::from_translation(
-                            self.physics.bodies[body].translation() + Vector::Y * 0.70,
-                        ),
-                        head.as_ref(),
-                        QueryFilter::default().exclude_collider(collider),
-                    )
-                    .next()
-                    .is_some()
+                && (crawling
+                    || !low
+                        && self
+                            .physics
+                            .intersect_shape(Pose::from_translation(at + Vector::Y * 0.70), head.as_ref(), QueryFilter::default().exclude_collider(collider))
+                            .next()
+                            .is_some())
             {
                 continue;
             }
@@ -1396,6 +1453,7 @@ impl Room {
             reshape(p, &mut self.physics, shape);
             self.physics.bodies[body].set_translation(target, true);
             p.crouched = wanted;
+            p.crawling = false;
             if wanted { p.crouch_hold = 0.5 } else { p.crouch_rest = 0.5 }
             self.revision += 1;
         }
@@ -1485,21 +1543,27 @@ impl Room {
                 // lain still for half a second; never within a second of going down.
                 if fresh && p.tumble_lock <= 0. && (jump || tumble_key || (keys && fallen.still > 0.5)) {
                     let feet = at.y - 0.30;
-                    let roof = self
-                        .physics
-                        .intersect_shape(
-                            Pose::from_translation(Vector::new(at.x, feet + 1.40, at.z)),
-                            crouching().as_ref(),
-                            QueryFilter::default().exclude_collider(p.collider),
-                        )
-                        .next()
-                        .is_some();
+                    // (2.25) The stock body gets up crawling where there is no room to stand (the stock check).
+                    let roof = if p.low {
+                        headroom_blocked(&self.physics, Vector::new(at.x, feet, at.z), p.collider)
+                    } else {
+                        self.physics
+                            .intersect_shape(
+                                Pose::from_translation(Vector::new(at.x, feet + 1.40, at.z)),
+                                crouching().as_ref(),
+                                QueryFilter::default().exclude_collider(p.collider),
+                            )
+                            .next()
+                            .is_some()
+                    };
                     untumble(p, &mut self.physics);
                     p.crouched = roof;
+                    p.crawling = roof && p.low;
                     if roof { p.crouch_hold = 0.5 }
-                    reshape(p, &mut self.physics, if roof { crouching() } else { standing() });
+                    let crouch_half = if p.low { LOW_HALF } else { 0.50 };
+                    reshape(p, &mut self.physics, if !roof { standing() } else if p.low { low_crouching() } else { crouching() });
                     let rb = &mut self.physics.bodies[p.body];
-                    rb.set_translation(Vector::new(at.x, feet + if roof { 0.50 } else { 0.85 }, at.z), true);
+                    rb.set_translation(Vector::new(at.x, feet + if roof { crouch_half } else { 0.85 }, at.z), true);
                     rb.set_linvel(Vector::ZERO, true);
                     p.tumble_lock = 1.;
                     p.grounded = false;
@@ -1571,7 +1635,16 @@ impl Room {
                 continue;
             }
             // ---- going down
-            if (fresh && tumble_key && p.tumble_lock <= 0.) || knocked.is_some() {
+            // (2.25) Crouched into the stock body under something lower than the body going down (0.6 m upright), it
+            // would be wedged or shoved through the ceiling: it stays down crawling instead.
+            let cramped = p.crouched && p.low && {
+                let feet = self.physics.bodies[p.body].translation() - Vector::Y * LOW_HALF;
+                self.physics
+                    .intersect_shape(Pose::from_translation(feet + Vector::Y * 0.31), &tumble_shape(), QueryFilter::default().exclude_collider(p.collider).exclude_sensors())
+                    .next()
+                    .is_some()
+            };
+            if ((fresh && tumble_key && p.tumble_lock <= 0.) || knocked.is_some()) && !cramped {
                 p.grab = None;
                 let rb = &mut self.physics.bodies[p.body];
                 let at = rb.translation();
@@ -1613,6 +1686,7 @@ impl Room {
                     rb.set_angvel(Vector::ZERO, true);
                 }
                 p.crouched = false;
+                p.crawling = false;
                 p.motor = Default::default();
                 p.jump_buffer = 0.;
                 p.grounded = false;
@@ -1669,7 +1743,9 @@ impl Room {
             p.deck_carry = carry;
             p.jump_cooldown = (p.jump_cooldown - dt).max(0.);
             p.coyote = if p.grounded && p.launch { 0.25 } else if p.grounded { 0. } else { (p.coyote - dt).max(0.) };
-            if fresh && p.jump_buffer > 0. && p.coyote > 0. && p.jump_cooldown <= 0. {
+            // (2.25) Not while crawling: the 8.3 m/s of a jump went 9 cm into a slab 0.8 m up in one step (a table's top is 9 cm
+            // thick); with no room to stand there is no room to jump.
+            if fresh && p.jump_buffer > 0. && p.coyote > 0. && p.jump_cooldown <= 0. && !p.crawling {
                 let origin = self.physics.bodies[p.body].translation();
                 // The impulse builds on whatever the body is already rising at: running up a ramp
                 // into a jump goes higher, as in the stock game. Brushing the lip of a ledge half-way
@@ -1887,7 +1963,7 @@ impl Room {
     pub fn snapshot(&self) -> Value {
         let props = self.props_snapshot();
         let players = self.players.iter().map(|(actor,p)| {
-            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":self.physics.bodies[p.body].translation().to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
+            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
             // The adapter includes this player's row with its tick and applied input in event 186.
             // Absent on idle rows and on older worlds. The shared NP01 prop layout does not change.
             if let Some(hand) = self.hand_prop_sample(p, &props) {
@@ -1906,7 +1982,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","snow","throw","throw_aim","colors","screen","tick_input","deck"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["props"] = Value::Array(props);
         state
@@ -2941,3 +3017,7 @@ mod train_timetable {
         assert_eq!(waited, BOARDING_WAIT, "one standing in a carriage holds it for at most {} s", BOARDING_WAIT / TICK_HZ as u64);
     }
 }
+
+#[cfg(test)]
+#[path = "crawl_tests.rs"]
+mod crawl_tests;
