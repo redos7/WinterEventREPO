@@ -121,7 +121,7 @@ Shader "StarlightCabaret/LetteringBoard"
             else if (kind == FX_LAMP)  { emit = float3(1, .78, .45) * 2.4 * (.94 + .06 * RedNoise(float2(_RedLT * 1.5, seed * 9))); }
             else if (kind == FX_WARM)  { emit += albedo * .22 * (.9 + .1 * sin(_RedLT * .7 + seed * 6)); smooth = max(smooth, .55); emit += float3(1, .95, .85) * RedSparkle(IN.worldPos, V, 80) * .8; }
             else if (kind == FX_EMBER) { emit += float3(1, .5, .18) * .16 * (.7 + .3 * RedNoise(float2(_RedLT * 1.8, seed * 5 + IN.worldPos.x))); }
-            if (IN.extra.z > 0) { emit += albedo * float3(1, .8, .55) * 1.4 * IN.extra.z; smooth = max(smooth, .8); }      // wet enamel under the lamp
+            if (IN.extra.z > 0) { emit += (albedo * 1.6 + float3(.30, .22, .12)) * float3(1, .8, .55) * IN.extra.z; smooth = max(smooth, .8); }      // wet enamel under the lamp
 
             o.Albedo = albedo;
             o.Metallic = metal;

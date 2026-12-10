@@ -38,9 +38,9 @@ sub('faceColor = GetColor(sd, faceColor, outlineColor, outline, softness);', r''
 			else if (fx == 6)   // chalk: grain of the stick, dust in the pores of the slate and a hand that presses unevenly
 			{
 				float grain = smoothstep(.18, .62, RedNoise(lp * 260) * .65 + RedNoise(lp * 90) * .35);
-				float press = .72 + .28 * RedNoise(float2(lp.x * 2.3, lp.y * 4.1));
-				faceColor *= lerp(1, grain * press, .6 * _FxStrength);
-				outlineColor *= lerp(1, grain, .8 * _FxStrength);
+				float press = .86 + .14 * RedNoise(float2(lp.x * 2.3, lp.y * 4.1));
+				faceColor.rgb *= lerp(1, (.55 + .45 * grain) * press, .5 * _FxStrength);
+				outlineColor *= lerp(1, grain, .5 * _FxStrength);
 			}
 			else if (fx == 3)   // gilt: the sweep of light running along
 				faceColor.rgb += float3(1, .85, .55) * RedGlint(input.wpos) * .9 * _FxStrength;
