@@ -137,6 +137,16 @@ namespace StarlightCabaret
             if(!SemiFunc.NoTextInputsActive())return;
             for(int i=0;i<tabs.Count&&i<9;i++)
                 if(tabs.Count>1&&(Down(KeyCode.Alpha1+i,UnityEngine.InputSystem.Key.Digit1+i)||Down(KeyCode.Keypad1+i,UnityEngine.InputSystem.Key.Numpad1+i))&&tabs[i].section!=section){Show(tabs[i].section);return;}
+            // PgUp/PgDn: the room cards, the list or the posters of the section a page on.
+            int turn=Down(KeyCode.PageDown,UnityEngine.InputSystem.Key.PageDown)?1:Down(KeyCode.PageUp,UnityEngine.InputSystem.Key.PageUp)?-1:0;
+            if(turn!=0)switch(section)
+            {
+                case Section.Evening:TurnRooms(turn);break;
+                case Section.People:peopleRows.Scroll(turn*12);break;
+                case Section.Stage:TurnFilms(turn);break;
+                case Section.Scores:scoreRows.Scroll(turn*12);break;
+                case Section.Camera:cameraRows.Scroll(turn*12);break;
+            }
             if(tabs.Count>1&&Down(KeyCode.Tab,UnityEngine.InputSystem.Key.Tab))
             {
                 bool shift=Input.GetKey(KeyCode.LeftShift)||keys!=null&&keys.leftShiftKey.isPressed;
@@ -176,7 +186,7 @@ namespace StarlightCabaret
             else if(say.Length==0){say=Hint.Length>0?Hint:Idle();tone=DeskKit.Dim;}
             DeskKit.Say(notice,say);DeskKit.Tint(notice,tone);
         }
-        string Idle()=>dragLive?"Отпустите над карточкой комнаты или командой":tabs.Count>1?"1–"+tabs.Count+" или Tab — разделы · колесо — прокрутка · Esc — закрыть":"Esc — закрыть";
+        string Idle()=>dragLive?"Отпустите над карточкой комнаты или командой":tabs.Count>1?"1–"+tabs.Count+" или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть":"колесо, PgUp/PgDn — список · Esc — закрыть";
         // ---- dragging a team chip onto a room, a player onto a team
         object dragged;string dragLabel;Vector2 dragFrom;bool dragLive;TextMeshProUGUI ghost;
         readonly List<(RectTransform rect,Func<object,bool> accepts,Action<object> drop)> targets=new List<(RectTransform,Func<object,bool>,Action<object>)>();
