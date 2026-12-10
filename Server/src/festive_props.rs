@@ -94,7 +94,8 @@ impl Room {
         if p.seat.is_some() || p.tumble.is_some() || at.distance(self.map.point(stall.counter)) > STALL_REACH {
             return Err("out_of_reach".into());
         }
-        let prop = (0..self.props.len()).find(|&i| self.map.festive_kind(i) == Some(kind) && !self.festive.items.contains_key(&i)).ok_or("festive_sold_out")?;
+        // The host's gift pool (festive_gifts.rs) is not for sale.
+        let prop = (0..self.props.len()).find(|&i| self.map.festive_kind(i) == Some(kind) && !self.festive.items.contains_key(&i) && !self.map.gift_pool.goods.contains(&i)).ok_or("festive_sold_out")?;
         let spot = self.stall_serving_spot(at, None).ok_or("counter_full")?;
         if self.tokens(actor) < price { return Err("no_tokens".into()); }
         for _ in 0..price { self.token_spend(actor)?; }
@@ -116,7 +117,9 @@ impl Room {
         match mode {
             FestiveMode::Store => {
                 let slot = slot.filter(|s| *s < FESTIVE_SLOTS).ok_or("invalid_slot")? as i32;
-                if self.festive.items.values().any(|i| i.owner == actor && i.slot == slot) { return Err("slot_full".into()); }
+                if self.festive.items.values().any(|i| i.owner == actor && i.slot == slot) || self.gift_in_slot(actor, slot as usize).is_some() { return Err("slot_full".into()); }
+                // A gift taken out goes back as a gift: its prop returns to the pool.
+                if self.map.gift_pool.goods.contains(&prop) { return self.gift_store_back(actor, prop, slot as usize); }
                 let i = self.festive.items.get_mut(&prop).unwrap();
                 i.owner = actor; i.slot = slot; i.roast_start = None;
                 self.festive_park(prop);
@@ -125,17 +128,7 @@ impl Room {
                 let slot = slot.filter(|s| *s < FESTIVE_SLOTS).ok_or("invalid_slot")? as i32;
                 if item.owner != actor || item.slot != slot { return Err("slot_changed".into()); }
                 if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) { return Err("already_holding".into()); }
-                let input = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH).ok_or("no_aim")?;
-                let eye = self.eye(p);
-                let way = aim(input.yaw, input.pitch);
-                let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
-                let reach = self.physics.cast_ray(&Ray::new(eye, way), 1.15, true, filter).map_or(1.15, |(_, d)| d - FESTIVE_EXTENTS[kind][0] - 0.04);
-                if reach < 0.5 { return Err("drop_blocked".into()); }
-                let pose = Pose::from_translation(eye + way*reach);
-                let shape = self.map.props[prop].shape.half_extent();
-                if self.physics.intersect_shape(pose, SharedShape::cuboid(shape.x,shape.y,shape.z).as_ref(), filter).next().is_some() {
-                    return Err("drop_blocked".into());
-                }
+                let pose = self.take_pose(actor, prop)?;
                 let i = self.festive.items.get_mut(&prop).unwrap(); i.owner = 0; i.slot = -1; i.world_tick = self.tick;
                 self.festive_place(prop, pose, true);
             }
@@ -163,6 +156,22 @@ impl Room {
         }
         self.revision += 1;
         Ok(())
+    }
+    /// Where an item taken out of a slot appears: in front of the eyes, clear of everything.
+    fn take_pose(&self, actor: i32, prop: usize) -> Result<Pose> {
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        let input = p.input.as_ref().filter(|_| self.tick.saturating_sub(p.input_tick) <= INPUT_FRESH).ok_or("no_aim")?;
+        let eye = self.eye(p);
+        let way = aim(input.yaw, input.pitch);
+        let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+        let shape = self.map.props[prop].shape.half_extent();
+        let reach = self.physics.cast_ray(&Ray::new(eye, way), 1.15, true, filter).map_or(1.15, |(_, d)| d - shape.y - 0.04);
+        if reach < 0.5 { return Err("drop_blocked".into()); }
+        let pose = Pose::from_translation(eye + way*reach);
+        if self.physics.intersect_shape(pose, SharedShape::cuboid(shape.x,shape.y,shape.z).as_ref(), filter).next().is_some() {
+            return Err("drop_blocked".into());
+        }
+        Ok(pose)
     }
     fn festive_props_step(&mut self) {
         let expired: Vec<_> = self.festive.events.iter().filter(|e| e.kind==SPARKLER && e.until<=self.tick).filter_map(|e| e.prop).collect();

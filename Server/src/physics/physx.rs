@@ -1586,6 +1586,10 @@ impl PhysicsWorld {
             desc.solverType = PxSolverType::ePGS;
             desc.bounceThresholdVelocity = UNITY.bounce_threshold;
             desc.broadPhaseType = PxBroadPhaseType::eSAP;
+            // Scene queries over moving actors scan them all (a few hundred bounds): PhysX 4.1's incremental dynamic
+            // AABB tree loses an actor moved while a rebuild is under way, depending on how many there are (2.25: with
+            // 24 more props, a popper just set on the counter could not be grabbed for half a second).
+            desc.dynamicStructure = PxPruningStructureType::eNONE;
             desc.flags = PxSceneFlags { mBits: PxSceneFlag::eENABLE_PCM | PxSceneFlag::eENABLE_CCD | PxSceneFlag::eENABLE_ACTIVE_ACTORS };
             let scene = PxPhysics_createScene_mut(s.physics.0, &desc);
             assert!(!scene.is_null(), "PhysX scene");
