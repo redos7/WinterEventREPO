@@ -167,6 +167,10 @@ namespace StarlightCabaret
             for(int i=0;i<pageAt.Count;i++)
             {
                 float y=(float)pageAt[i][3]*Mathf.Deg2Rad;var n=new Vector3(Mathf.Sin(y),0,Mathf.Cos(y));
+                // A cream sheet pinned over the board: dark ink on the dark board could not be read.
+                var paper=GameObject.CreatePrimitive(PrimitiveType.Quad);UnityEngine.Object.Destroy(paper.GetComponent<Collider>());paper.name="Safe manual paper";paper.transform.SetParent(root,true);
+                paper.transform.position=new Vector3((float)pageAt[i][0],(float)pageAt[i][1],(float)pageAt[i][2])+n*.012f;paper.transform.rotation=Quaternion.LookRotation(-n,Vector3.up);paper.transform.localScale=new Vector3(1.7f,1.38f,1);
+                paper.GetComponent<Renderer>().sharedMaterial=Mat(new Color(.93f,.89f,.78f),0,.1f);
                 pages[i]=Text(root,new Vector3((float)pageAt[i][0],(float)pageAt[i][1],(float)pageAt[i][2]),n,new Vector2(1.6f,1.3f),1.1f,new Color(.12f,.1f,.08f),"Safe manual page");pages[i].alignment=TextAlignmentOptions.TopLeft;pages[i].margin=new Vector4(.03f,.03f,.03f,.03f);
             }
             for(int i=0;i<grid.Length;i++){var s=new GameObject("Safe manual sign").AddComponent<SpriteRenderer>();s.transform.SetParent(root,false);s.sharedMaterial=signMaterial;s.color=new Color(.12f,.1f,.08f);s.enabled=false;s.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;grid[i]=s;}
