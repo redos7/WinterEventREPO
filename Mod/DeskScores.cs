@@ -33,16 +33,16 @@ namespace StarlightCabaret
             board=kit.Button(root,"Показать",()=>Do(new JObject{{"do","board"},{"show",!((bool?)NativeCabaretClient.Quest?["board"]==true)}}),.5f);
             DeskKit.Box("Split",root,x+8,Main+82,w-16,1,DeskKit.Line);
             kit.Text("Results caption",root,x+8,Main+92,w-16,11,10.5f,DeskKit.Dim).text="РЕКОРДЫ И ПОСЛЕДНИЕ КОМНАТЫ";
-            resultRows=new DeskRows(kit,root,"Results",x+4,Main+101,w-8,5,16,10.5f);
+            resultRows=new DeskRows(kit,root,"Results",x+4,Main+101,w-8,4,16,10.5f);
             // The evening's rough fun, switched by the host (2.25): how hard snowballs knock people down (red/225-hit,
             // {"action":"snow_fight","level":0..3}, state snow.fight) and the firecrackers (red/225-petards,
             // {"action":"petards_allow","allow":b}, state festive.petards.off). Each is shown greyed on a world without it.
-            DeskKit.Box("Split",root,x+8,Main+184,w-16,1,DeskKit.Line);
-            kit.Text("Fun caption",root,x+8,Main+190,w-16,11,10.5f,DeskKit.Dim).text="ЗАБАВЫ ВЕЧЕРА";
-            fightLine=kit.Text("Fight line",root,x+8,Main+206,w-16,12,11,DeskKit.Ink);
+            DeskKit.Box("Split",root,x+8,Main+170,w-16,1,DeskKit.Line);
+            kit.Text("Fun caption",root,x+8,Main+178,w-16,11,10.5f,DeskKit.Dim).text="ЗАБАВЫ ВЕЧЕРА";
+            fightLine=kit.Text("Fight line",root,x+8,Main+194,w-16,12,11,DeskKit.Ink);
             float fx=x+100;string[] levels={"нет","редко","обычно","часто"};
-            for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>NativeCabaretClient.QuestAction(new JObject{{"action","snow_fight"},{"level",level}}),.44f);fx+=kit.Place(b,fx,Main+212)+10;fightButtons.Add(b);}
-            petardLine=kit.Text("Petard line",root,x+8,Main+222,w-100,12,11,DeskKit.Ink);
+            for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>NativeCabaretClient.QuestAction(new JObject{{"action","snow_fight"},{"level",level}}),.44f);fx+=kit.Place(b,fx,Main+200)+10;fightButtons.Add(b);}
+            petardLine=kit.Text("Petard line",root,x+8,Main+214,w-100,12,11,DeskKit.Ink);
             petards=kit.Button(root,"Запретить",()=>{bool off=(bool?)NativeCabaretClient.Festive?["petards"]?["off"]==true;NativeCabaretClient.QuestAction(new JObject{{"action","petards_allow"},{"allow",off}});},.44f);
             DeskKit.Box("Danger",root,x+6,Foot-40,w-12,28,new Color(1f,.35f,.3f,.08f));
             zero=kit.Button(root,"Обнулить очки",()=>Confirmed("scores","обнулить очки всех игроков",()=>Do(new JObject{{"do","scores_reset"}})),.5f);kit.Place(zero,x+14,Foot-26);
@@ -97,7 +97,7 @@ namespace StarlightCabaret
             var petard=NativeCabaretClient.Festive?["petards"];bool? off=(bool?)petard?["off"];
             DeskKit.Say(petardLine,off==null?"Петарды: нет на этом сервере":off==true?"Петарды: запрещены на этот вечер":"Петарды: разрешены");
             DeskKit.Tint(petardLine,off==null?DeskKit.Dim:off==true?Misfit:DeskKit.Ink);
-            DeskKit.Show(petards,off!=null);DeskKit.Relabel(petards,off==true?"Разрешить":"Запретить");kit.Place(petards,x+w-8-CabaretPauseMenu.Fit(petards,kit.Type)*.44f,Main+228);
+            DeskKit.Show(petards,off!=null);DeskKit.Relabel(petards,off==true?"Разрешить":"Запретить");kit.Place(petards,x+w-8-CabaretPauseMenu.Fit(petards,kit.Type)*.44f,Main+220);
         }
         void RefreshMarks(JObject[] teams)
         {
