@@ -12,12 +12,13 @@ namespace StarlightCabaret
     // - The south yard (s 52): a level crossing. As the engine comes near, its striped gates come down, its bell rings and
     //   its red lamps blink; a horse sleigh waits on the road, its driver waving, the horse tossing its head; they go up again
     //   behind the last coach.
-    // - Under the north-eastern trestle (s 214): a frozen stream with lamps on its banks and skaters going round on the ice.
+    // - Under the western trestle (s 122), below the bank the village lies beyond: a frozen stream with lamps on its banks and
+    //   skaters going round on the ice.
     // - Before the trestle (s 178-214): a fox runs beside the first coach, leaping through the snow, and dives into a drift.
     // Drawn only within 90 m of the eye; models from Grounds/RouteModels.glb where it has them, plain shapes otherwise.
     internal sealed class RouteExtras : MonoBehaviour
     {
-        const float CrossingS = 52, StreamS = 214, FoxFrom = 180, FoxTo = 214, FoxSide = 5.6f;
+        const float CrossingS = 52, StreamS = 122, FoxFrom = 180, FoxTo = 214, FoxSide = 5.6f;
         RouteSights sights; ScenicTrack track; Transform root;
         GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; Transform horseHead, driverArm;
         readonly List<(Transform t, float r, float phase, Vector3 c)> skaters = new List<(Transform, float, float, Vector3)>();
@@ -39,6 +40,15 @@ namespace StarlightCabaret
         {
             var local = new Vector3(-side, 0, -along); var world = holder.transform.localPosition + holder.transform.localRotation * local;
             float g = sights.Ground(world, world.y - .5f); return new Vector3(local.x, g - holder.transform.localPosition.y + lift, local.z);
+        }
+        // The ground under a point beside the line, under the trestle's own deck if it stands on one (holder's measure).
+        float Under(GameObject holder, float side, float along)
+        {
+            var local = new Vector3(-side, 0, -along); var at = holder.transform.localPosition + holder.transform.localRotation * local; var world = root.TransformPoint(at);
+            float best = at.y - 3f;
+            foreach (var hit in Physics.RaycastAll(world + Vector3.up * 30, Vector3.down, 80, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
+            { if (hit.collider.GetComponentInParent<Rigidbody>()) continue; float y = root.InverseTransformPoint(hit.point).y; if (y < at.y - 1.2f) { best = y; break; } }
+            return best - holder.transform.localPosition.y;
         }
         Material Lamp(Color c, string name)
         {
@@ -107,7 +117,7 @@ namespace StarlightCabaret
         void Stream()
         {
             stream = Holder("Route frozen stream", StreamS);
-            float y = float.MaxValue; for (int i = -10; i <= 10; i += 5) y = Mathf.Min(y, Spot(stream, i, 0).y);
+            float y = float.MaxValue; for (int i = -10; i <= 10; i += 5) y = Mathf.Min(y, Under(stream, i, 0));
             var ice = new Material(WardrobeModels.LitShader()) { name = "Route stream ice" }; sights.owned.Add(ice);
             var c = new Color(.62f, .76f, .86f); if (ice.HasProperty("_Color")) ice.SetColor("_Color", c); if (ice.HasProperty("_BaseColor")) ice.SetColor("_BaseColor", c);
             if (ice.HasProperty("_Glossiness")) ice.SetFloat("_Glossiness", .92f); if (ice.HasProperty("_Smoothness")) ice.SetFloat("_Smoothness", .92f); if (ice.HasProperty("_Metallic")) ice.SetFloat("_Metallic", .1f);
@@ -220,7 +230,8 @@ namespace StarlightCabaret
             Vector3 W(float s, float side, float up) => me.root.TransformPoint(me.sights.Beside(s, side, up));
             var c = me.crossing.transform; list.Add(("crossing", c.TransformPoint(new Vector3(7, 3.2f, 9)), c.TransformPoint(new Vector3(1, .8f, 0))));
             var sleigh = c.Find("Route sleigh"); if (sleigh) list.Add(("sleigh", sleigh.TransformPoint(new Vector3(3.2f, 2.0f, 3.2f)), sleigh.TransformPoint(new Vector3(0, .9f, 0))));
-            var st = me.stream.transform; list.Add(("stream", st.TransformPoint(new Vector3(12, 4.5f, 10)), st.TransformPoint(new Vector3(0, .5f, 0)))); list.Add(("stream-skater", st.TransformPoint(new Vector3(-6, 2.2f, 7)), st.TransformPoint(new Vector3(-1, 1f, 0))));
+            var st = me.stream.transform; var ice = st.Find("Route stream ice"); float iy = ice ? ice.GetComponent<MeshFilter>().sharedMesh.bounds.center.y : 0;
+            list.Add(("stream", st.TransformPoint(new Vector3(-16, iy + 5f, 9)), st.TransformPoint(new Vector3(-2, iy + .5f, 0)))); list.Add(("stream-skater", st.TransformPoint(new Vector3(-12, iy + 1.8f, 5)), st.TransformPoint(new Vector3(-6, iy + 1f, 0))));
             var f = me.fox.transform; list.Add(("fox", f.position + me.root.TransformDirection(me.track.Frame(FoxFrom + 12) * new Vector3(-2.2f, 1.0f, 1.2f)), f.position + Vector3.up * .3f));
             return list;
         }

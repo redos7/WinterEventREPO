@@ -40,8 +40,9 @@ pub const CRATE_REACH: f32 = 3.3;
 /// Balls lying on one crate at most, and how long one lies there untaken before it falls back into the snow.
 pub const CRATE_BALLS: usize = 3;
 pub const CRATE_KEEP: f32 = 25.;
-/// The whistle cord's handle at rest (coach frame), how far it gives, and how far it is drawn to blow the whistle.
-pub const CORD: [f32; 3] = [0.62, 2.55, -1.55];
+/// The whistle cord's handle at rest (coach frame: over the right-hand bench backs, mid-coach, within a short reach of
+/// every place in it and out of the aisle), how far it gives, and how far it is drawn to blow the whistle.
+pub const CORD: [f32; 3] = [0.75, 2.6, 0.0];
 pub const CORD_GIVE: f32 = 0.42;
 pub const CORD_PULL: f32 = 0.24;
 /// Coins for bells rung from the moving train: at most so many to one thrower a ride, each board once a ride for him
