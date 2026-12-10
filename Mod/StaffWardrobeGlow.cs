@@ -8,6 +8,7 @@ namespace StarlightCabaret
     internal sealed class StaffWardrobeGlow : MonoBehaviour
     {
         static readonly int LampTint = Shader.PropertyToID("_Color");
+        static readonly int ShaderTime = Shader.PropertyToID("_CabaretTime");
         readonly List<(Renderer Renderer, int LampSlot)> surfaces = new(3);
         MaterialPropertyBlock properties;
         string model;
@@ -19,19 +20,20 @@ namespace StarlightCabaret
         DjLampPalette lamps;
         int[] channels;
         Color32[] lights;
-        bool dj;
+        bool dj, ambient;
 
         internal float Activity { get; private set; }
         internal float PhotoFeed { get; private set; }
         float shutterPhase;
 
-        internal void Configure(string costume, NativeGuestView owner, int[] beatChannels, Color32[] emitters)
+        internal void Configure(string costume, NativeGuestView owner, int[] beatChannels, Color32[] emitters, bool guestLights)
         {
             properties = new MaterialPropertyBlock();
             model = costume;
             guest = owner;
             channels = beatChannels;
             lights = emitters;
+            ambient = guestLights;
             dj = model.EndsWith("DJ", System.StringComparison.Ordinal);
             offset = Mathf.Repeat(transform.GetInstanceID() * .031f, 6.28f);
         }
@@ -85,7 +87,7 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             float dt = Time.unscaledDeltaTime;
-            float target = Signal();
+            float target = ambient ? 0 : Signal();
             if (dj) Activity = Mathf.Max(target, Activity * Mathf.Exp(-12f * dt));
             else Activity = Mathf.Lerp(Activity, target, 1f - Mathf.Exp(-(target > Activity ? 20f : 4.5f) * dt));
             float time = Time.unscaledTime;
@@ -93,6 +95,53 @@ namespace StarlightCabaret
             Color tint;
             switch (model)
             {
+                case "Kitty":
+                    tint = new Color(1f, .79f + .21f * wave, .54f + .42f * wave);
+                    break;
+                case "Pixie":
+                    float pulse = .5f + .5f * Mathf.Cos(time * 9.17f + offset);
+                    tint = new Color(1f, .58f + .4f * pulse * pulse, .91f);
+                    break;
+                case "Ruby":
+                    tint = Color.Lerp(new Color(1,.55f,.54f), Color.white, wave * wave);
+                    break;
+                case "Cleo":
+                    tint = Color.Lerp(new Color(.85f,1,.92f), new Color(1,.94f,.8f), wave);
+                    break;
+                case "Nyx":
+                    tint = Color.Lerp(new Color(.48f,1,1), new Color(1,.4f,.87f), Mathf.SmoothStep(0,1,wave));
+                    break;
+                case "Pippa":
+                    tint = Color.Lerp(new Color(.89f,.62f,1f), new Color(1f,.96f,1f), wave);
+                    break;
+                case "Odette":
+                    tint = Color.Lerp(new Color(.55f,.94f,1f), new Color(.95f,1f,1f), wave);
+                    break;
+                case "Marta":
+                    tint = new Color(1f,.8f+.2f*wave,.62f+.34f*wave);
+                    break;
+                case "Vesper":
+                    tint = Color.Lerp(new Color(.41f,1f,.95f),new Color(.98f,.48f,1f),wave);
+                    break;
+                case "Belle":
+                    tint = Color.white * (.83f + .17f * Mathf.Cos(5f*time + offset));
+                    break;
+                case "Mochi":
+                    tint = Color.Lerp(new Color(.53f,.88f,1f), new Color(1f,.75f,.98f), wave);
+                    break;
+                case "GingerSnap":
+                    // Warm candle glow behind the cottage windows.
+                    tint = new Color(1f,.88f,.62f) * (.85f + .18f * wave + .07f * Mathf.Sin(time * 9.7f + offset));
+                    break;
+                case "Spruce":
+                    tint = Color.white * (.61f + .76f * wave * wave);
+                    break;
+                case "Cocoa":
+                    tint = Color.Lerp(new Color(1f,.53f,.33f), new Color(1f,.98f,.82f), wave);
+                    break;
+                case "Bandit":
+                    tint = Color.white * (.55f + .68f * Mathf.SmoothStep(0, 1, .5f + .5f * Mathf.Sin(time * 5f + offset)));
+                    break;
                 case "AuroraDJ":
                     // Let the wave keep its brightness after the initial star glint.
                     tint = Color.Lerp(new Color(.68f,1f,.96f), new Color(1f,.89f,.67f), wave)
@@ -153,6 +202,7 @@ namespace StarlightCabaret
             }
             tint.a = 1;
             properties.SetColor(LampTint, tint);
+            if (ambient) properties.SetFloat(ShaderTime, time + offset);
             foreach (var (surface, lampSlot) in surfaces)
             {
                 if (!surface) continue;

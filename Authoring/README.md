@@ -54,13 +54,13 @@ The 16-second preview in `UnityAI-Soundcheck.wav` plays the carpet and tile step
 
 ## Christmas player presets
 
-The ten GLBs in `Players/Christmas/` contain the authored wearables. Each node's `extras.cosmeticParent` names its moving attachment on the R.E.P.O. player. The nodes have rest-pose translations for viewing the whole outfit in a glTF editor, and the mesh coordinates are local to each attachment. The plugin uses the live player's shell, eyes and limbs. Each outfit shares a color palette and a metallic/roughness palette across its five pieces. Luminous details use an emissive palette.
+The 43 GLBs in `Players/Christmas/` contain the authored wearables. Each node's `extras.cosmeticParent` names its moving attachment on the R.E.P.O. player. The nodes have rest-pose translations for viewing the whole outfit in a glTF editor, and the mesh coordinates are local to each attachment. The plugin uses the live player's shell, eyes and limbs. Each outfit shares a color palette and a metallic/roughness palette across its five standard sockets. Luminous details use an emissive palette.
 
 Rebuild the models with Blender 5.2 from the project root:
 
     blender -b --factory-startup --python-exit-code 1 -P Authoring/ChristmasWardrobe/build.py
 
-Append character names after `--` to export specific costumes, for example `-- Noel Yelena`. The fitting renderer in `Authoring/ChristmasWardrobe/preview.py` accepts `--collection winter` for Otto, Finn, Lumi and Alba, or `--collection christmas-eve` for Noël and Yelena. Staff collections `dj`, `operators`, and `hosts` add three role-only costumes each (see `ChristmasWardrobe/STAFF.md`). With `--portraits`, it renders all nineteen costumes in saved-preset order for the Esc menu.
+Append character names after `--` to export specific costumes, for example `-- Noel Yelena`. The fitting renderer in `Authoring/ChristmasWardrobe/preview.py` accepts `--collection winter` for Otto, Finn, Lumi and Alba, or `--collection christmas-eve` for Noël and Yelena. Use `--collection guests` for the five 2.24.0 guest costumes. Export those models with `-- Mochi GingerSnap Spruce Cocoa Bandit`. The `ladies` collection uses `-- Pippa Odette Marta Vesper Belle` in preset order. The second row uses the `social` collection with `-- Kitty Pixie Ruby Cleo Nyx`. Both rows keep the native eyes and leg movement. Paired hinges use indices 0 and 1, and Belle’s horses use 0 through 3 to time their rise and fall. Their emissive triangles use dedicated shaders under `Authoring/FestiveShaders/Assets`, with the regular lamp pass as a fallback. Rebuild the bundle with `python3 Authoring/FestiveShaders/build.py` using Unity 6000.3.28f1 with Windows Mono support. Staff collections `dj`, `operators`, and `hosts` add six role-only costumes each (see `ChristmasWardrobe/STAFF.md`). With `--portraits`, it renders all 43 costumes in saved-preset order for the Esc menu. The shipped guest additions use portraits from the in-game fitting camera. Run `python3 Authoring/ChristmasWardrobe/check_surfaces.py` to check the exported sockets, motion groups, palettes and atlas dimensions.
 
 ## Table drink assets
 
