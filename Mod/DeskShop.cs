@@ -37,9 +37,10 @@ namespace StarlightCabaret
                 t.Rect=DeskKit.Node("Quest row",root,12+(i%cols)*(tw+8),Main+16+(i/cols)*(th+8),tw,th);
                 t.Back=DeskKit.Box("Tile",t.Rect,0,0,tw,th,DeskKit.Panel);t.Edge=DeskKit.Box("Edge",t.Rect,0,th-2,tw,2,Color.clear);
                 // The title first: a probe reads a row by its first text.
-                t.Name=kit.Text("Title",t.Rect,6,th-24,tw-12,12,11.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Name.text=g.Name;
-                t.Price=kit.Text("Price",t.Rect,6,th-11,tw-12,10,9.5f,DeskKit.Dim,TextAlignmentOptions.Center);
-                float icon=Mathf.Min(tw-20,th-36);var p=new GameObject("Gift icon",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(t.Rect,false);
+                // Two lines for the long drink names («Какао с маршмеллоу» in a fifth of the panel).
+                t.Name=kit.Text("Title",t.Rect,4,th-27,tw-8,22,10.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Name.text=g.Name;t.Name.textWrappingMode=TextWrappingModes.Normal;t.Name.lineSpacing=-18;
+                t.Price=kit.Text("Price",t.Rect,6,th-8,tw-12,9,9f,DeskKit.Dim,TextAlignmentOptions.Center);
+                float icon=Mathf.Min(tw-20,th-44);var p=new GameObject("Gift icon",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(t.Rect,false);
                 DeskKit.Put((RectTransform)p.transform,(tw-icon)/2,4,icon,icon);t.Icon=p.GetComponent<RawImage>();t.Icon.raycastTarget=false;
                 giftTiles.Add(t);
             }
@@ -82,7 +83,7 @@ namespace StarlightCabaret
             foreach(var t in giftTiles)
             {
                 var g=goods.FirstOrDefault(z=>z.Kind==t.Kind);bool on=t.Kind==giftKind;
-                DeskKit.Say(t.Price,g.Drink?"напиток · 3 глотка":"из лавки");
+                DeskKit.Say(t.Price,g.Drink?"напиток":"");
                 if(!t.Icon.texture){var icon=GiftIcon(t.Kind);if(icon){t.Icon.texture=icon;t.Icon.color=Color.white;}else t.Icon.color=new Color(1,1,1,.06f);}
                 DeskKit.Tint(t.Back,on?new Color(1f,.84f,.42f,.20f):DeskKit.Panel);DeskKit.Tint(t.Edge,on?DeskKit.Gold:Color.clear);DeskKit.Tint(t.Name,on?DeskKit.Gold:DeskKit.Ink);
             }

@@ -50,7 +50,7 @@ namespace StarlightCabaret
         {
             cameraSearch=new DeskField(kit,root,"Camera search","Найти по имени — просто начните печатать",12,Main,230,18,40,s=>{cameraFilter=s;cameraRows.From=0;Refresh(true);});cameraSearch.Set(cameraFilter);
             kit.Text("Camera hint",root,252,Main+9,W-264,10,9,DeskKit.Dim).text="сначала комнаты в игре — там картинка · «Следить» ведёт камеру за игроком";
-            cameraRows=new DeskRows(kit,root,"Cameras",12,Main+24,W-24,13,19,11,.5f,200){Changed=Wire};
+            cameraRows=new DeskRows(kit,root,"Cameras",12,Main+24,W-24,13,19,11,.46f,84,2){Changed=Wire};
         }
         void FrameCamera()
         {
@@ -83,8 +83,8 @@ namespace StarlightCabaret
             foreach(var p in players.Where(p=>Matches(Name((int)p["actor"]),cameraFilter)).OrderBy(p=>RoomTitle(p["wing"])!=null?0:1).ThenBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase))
             {
                 int actor=(int)p["actor"];if(actor==me)continue;int current=TeamOf(teams,actor);string kind=(string)p["role"]?["kind"]??"guest";
-                string tag=(kind=="host"?"ведущий":kind=="dj"?"диджей":kind=="operator"?"оператор":current>0?TeamLabel(teams,current):"гость")+" · "+Short(Where(p),16);
-                items.Add(new DeskRows.Item{Text=Name(actor),Tag=tag,Selected=actor==following,Buttons=new (string,UnityAction)[]{("К нему",()=>Role("role_goto",actor)),("Следить",()=>Role("role_follow",actor))}});
+                string tag=(kind=="host"?"ведущий":kind=="dj"?"диджей":kind=="operator"?"оператор":current>0?TeamLabel(teams,current):"гость")+" · "+Short(Where(p),10);
+                items.Add(new DeskRows.Item{Text=Name(actor),Tag=tag,Swatch=current>0?DeskKit.TeamColour(current):(Color?)null,Selected=actor==following,Buttons=new (string,UnityAction)[]{("К нему",()=>Role("role_goto",actor)),("Следить",()=>Role("role_follow",actor))}});
             }
             cameraRows.Empty=cameraFilter.Length>0?"Никого с именем «"+cameraFilter+"»":"В зале никого, кроме вас";
             cameraRows.Set(items);
