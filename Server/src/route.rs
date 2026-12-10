@@ -38,6 +38,8 @@ pub const GLANCE_BLOW: f32 = 2.0;
 pub const GLANCE_REACH: f32 = 0.8;
 /// A loose thing in a carriage slower than this over its floor (m/s) lies still in it (route_world.rs route_carry).
 pub const ABOARD_REST: f32 = 0.12;
+/// Faster than this over the floor (m/s), a thing is flying through the carriage, not riding in it.
+pub const ABOARD_FLYING: f32 = 4.;
 /// Where a ball thrown aboard from behind its thrower's eye is let go from instead: this far along the throw.
 pub const HAND_REACH: f32 = 0.55;
 const WHISTLE_EVERY: f32 = 4.;
