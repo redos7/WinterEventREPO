@@ -443,7 +443,7 @@ namespace StarlightCabaret
             Make("Grotto ice deep", new Color(.36f, .66f, .92f), .86f, new Color(.06f, .22f, .52f));
             Make("Grotto floor", new Color(.50f, .70f, .86f), .92f, new Color(.02f, .07f, .16f));
             Make("Grotto clear ice", new Color(.70f, .88f, 1f), .95f, new Color(.05f, .16f, .32f), .55f);
-            Make("Icicle", new Color(.78f, .9f, 1f), .95f, new Color(.07f, .18f, .34f), .7f);
+            Make("Icicle", new Color(.85f, .94f, 1f), .95f, new Color(.30f, .52f, .80f), .85f);
             // Glass: clear panes catch the lamp and the moon on their gloss; the lower ones are frosted over.
             Make("Places glass", new Color(.55f, .66f, .70f), .96f, new Color(.03f, .024f, .016f), .22f);
             Make("Places frost", new Color(.80f, .86f, .90f), .45f, new Color(.035f, .04f, .05f), .62f);

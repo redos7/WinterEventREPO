@@ -520,7 +520,7 @@ def grotto():
         for i in range(N):
             if cut(i, k): continue
             a, b, c, d = V(Y_IN, ri, w_in, k, i), V(Y_IN, ri, w_in, k, i + 1), V(Y_IN, ri, w_in, k + 1, i + 1), V(Y_IN, ri, w_in, k + 1, i)
-            mid = mul(add(a, c), .5); inward = [-mid[0], 0.3 if k > 1 else 0, -mid[2]]
+            mid = mul(add(a, c), .5); inward = [-mid[0], -mid[1], -mid[2]]   # toward the chamber's middle on the floor: the roof faces down
             shell_face(P, 'Grotto ice deep' if k == 0 or (k == 1 and rnd.random() < .5) else 'Grotto ice', [a, b, c, d], inward, ice)
     # ---- outside: a mound of snow, smooth, with ice showing at the mouth
     def n_out(k, i):
@@ -530,7 +530,7 @@ def grotto():
         for i in range(N):
             if cut(i, k): continue
             a, b, c, d = V(Y_OUT, ro, w_out, k, i), V(Y_OUT, ro, w_out, k, i + 1), V(Y_OUT, ro, w_out, k + 1, i + 1), V(Y_OUT, ro, w_out, k + 1, i)
-            mid = mul(add(a, c), .5); outward = [mid[0], .2, mid[2]]
+            mid = mul(add(a, c), .5); outward = [mid[0], mid[1], mid[2]]
             near_mouth = (i in (N - 2, N - 1, 0, 1)) and k < 3
             m = 'Ice blue' if near_mouth else 'Fresh snow'
             shell_face(P, m, [a, b, c, d], outward, mound, normals=None if near_mouth else [n_out(k, i), n_out(k, i + 1), n_out(k + 1, i + 1), n_out(k + 1, i)])
