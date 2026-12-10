@@ -474,12 +474,12 @@ mod petard_tests {
         assert_eq!(buy(&mut r).unwrap_err(), "festive_sold_out", "4 packets owe all 12");
         assert_eq!(r.tokens(1), balance);
         let mut r = room();
-        assert_eq!(r.action(1, Action::PetardsAllow { allow: false }).unwrap_err(), "host_required");
+        assert_eq!(r.action(1, serde_json::from_value(json!({"action":"festive_use","kind":4,"mode":"disable"})).unwrap()).unwrap_err(), "host_required");
         r.players.get_mut(&1).unwrap().role.kind = StageRole::Host;
-        r.action(1, Action::PetardsAllow { allow: false }).unwrap();
+        r.action(1, serde_json::from_value(json!({"action":"festive_use","kind":4,"mode":"disable"})).unwrap()).unwrap();
         assert_eq!(buy(&mut r).unwrap_err(), "petards_off");
         assert_eq!(r.festive_snapshot()["petards"]["off"], true);
-        r.action(1, Action::PetardsAllow { allow: true }).unwrap();
+        r.action(1, serde_json::from_value(json!({"action":"festive_use","kind":4,"mode":"enable"})).unwrap()).unwrap();
         buy(&mut r).unwrap();
     }
 
@@ -623,7 +623,7 @@ mod petard_tests {
         let q = single(&mut r, spot);
         r.petard_light(q, 1, 5.);
         r.players.get_mut(&2).unwrap().role.kind = StageRole::Host;
-        r.action(2, Action::PetardsAllow { allow: false }).unwrap();
+        r.action(2, serde_json::from_value(json!({"action":"festive_use","kind":4,"mode":"disable"})).unwrap()).unwrap();
         assert!(r.festive.petards.lit.is_empty());
         assert_eq!(r.festive.petards.bangs.last().unwrap().kind, "fizzle");
         assert_eq!(r.petard_rules(1, field(&r)), Err("petards_off".into()));
