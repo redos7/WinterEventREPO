@@ -383,7 +383,10 @@ namespace StarlightCabaret
                 return;
             }
             // Drinks and festive items have a tap action. Other held props only throw.
-            if(PropThrow.Use(input,use.Value,out var throwHint)){hint=throwHint;return;}
+            // (Seated in the train with a snowball, the cord or the mail bag in hand: the berth is still kept, 2.25 route.)
+            if(PropThrow.Use(input,use.Value,out var throwHint)){train.Use(pc,input,false,use.Value,out _);hint=throwHint;return;}
+            // Aboard, looking at a coach's snow crate: holding the use key packs a snowball out of it (RouteSights).
+            if(input&&RouteSights.Use(pc,use.Value,out var crateHint)){train.Use(pc,input,false,use.Value,out _);hint=crateHint;return;}
             if(drinks!=null&&input&&drinks.Stall(pc,pressed,use.Value,out var stallHint)){hint=stallHint;return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;

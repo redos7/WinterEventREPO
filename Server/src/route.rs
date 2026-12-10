@@ -1,12 +1,17 @@
 //! What passengers can do along the Frost Line (2.25). The places are given along the express's own line (metres from
 //! the cabaret's platform, and metres to the side, + to the right of the way the train runs), so the client's sights
 //! (Mod/RouteSights.cs, the same numbers) stand where the world has them. Nothing here is saved: a restarted world
-//! starts with the bag on its crane and the bells still.
-//! - The whistle cord: anybody aboard (seated, or standing in a carriage) pulls it; everybody hears the engine. Pulled
-//!   while the engine passes the village below the western bank, the village answers with fireworks.
-//! - The mail bag hangs from a crane beside the line; a passenger reaches for it as the carriage goes by, and if the
-//!   carriage is at the crane the bag is caught (who caught it, and how many have been). It is hung again later.
-//! - Bell boards stand beside the line: a snowball that bursts on one rings it, for everybody, and is counted.
+//! starts with the bag on its crane and the bells still. Everything is done with the game's own verbs (the owner, 10 Dec):
+//! - Snow: each coach carries a crate of snow on each end wall. The use key (as on snowy ground) packs a snowball there
+//!   for whoever is aboard by it, seated or standing; the ball lies on the crate, riding with the coach, to be taken with
+//!   the stock grabber and thrown (route_world.rs). It leaves the hand with the train's speed.
+//! - The whistle cord: a handle on a cord under each coach's canopy, a prop held with the stock grabber; drawn far enough
+//!   it blows the whistle (everybody hears it). Drawn while the engine passes the village below the western bank, the
+//!   village answers with fireworks.
+//! - The mail bag hangs from a crane beside the line, a prop: taken off the hook by hand from a passing coach, it is one's
+//!   to carry, set down or throw. Lying untouched a while, it is hung again.
+//! - Bell boards stand beside the line: a snowball that bursts on one rings it, for everybody, and is counted. Thrown from
+//!   the moving train it pays the thrower a coin (a few a ride, each board once a ride).
 use crate::activities::{Activities, Track, TRAIN_CARS};
 use crate::physics::*;
 use crate::world::{BoxDef, Map};
@@ -18,8 +23,6 @@ type Result<T> = std::result::Result<T, String>;
 pub const VILLAGE: (f32, f32) = (104., 160.);
 /// The mail crane: along the line, to the side (+ right of the way of travel), the bag's height over the rail.
 pub const MAIL: (f32, f32, f32) = (204., -1.35, 1.95);
-/// How far along the line from the crane a carriage's middle may be for a hand reaching out of it to get the bag.
-pub const MAIL_REACH: f32 = 2.6;
 /// The bell boards: along the line, to the side, the board's height over the rail.
 pub const TARGETS: [(f32, f32, f32); 4] = [(221., -5.2, 1.6), (229., 5.4, 1.9), (237., -5.6, 1.7), (245., 5.0, 1.8)];
 /// A board's half size (wide, high, thick) and how near a burst must be to ring it.
@@ -27,7 +30,27 @@ const BOARD: [f32; 3] = [0.42, 0.42, 0.06];
 const RING_REACH: f32 = 1.0;
 const WHISTLE_EVERY: f32 = 4.;
 const SHOW_EVERY: f32 = 25.;
-const MAIL_REHANG: f32 = 40.;
+/// Seconds a caught bag lies untouched before it is hung on its crane again.
+pub const MAIL_REHANG: f32 = 40.;
+/// The snow crates on a coach's end walls, in the coach's frame (x to the left of travel, up over the rail, z backward):
+/// where a packed ball lies on each.
+pub const CRATES: [[f32; 3]; 2] = [[0.58, 1.70, -2.02], [-0.58, 1.70, 2.02]];
+/// How far (across the floor) from a crate one may be to pack a ball out of it: from every place in the coach.
+pub const CRATE_REACH: f32 = 3.3;
+/// Balls lying on one crate at most, and how long one lies there untaken before it falls back into the snow.
+pub const CRATE_BALLS: usize = 3;
+pub const CRATE_KEEP: f32 = 25.;
+/// The whistle cord's handle at rest (coach frame), how far it gives, and how far it is drawn to blow the whistle.
+pub const CORD: [f32; 3] = [0.62, 2.55, -1.55];
+pub const CORD_GIVE: f32 = 0.42;
+pub const CORD_PULL: f32 = 0.24;
+/// Coins for bells rung from the moving train: at most so many to one thrower a ride, each board once a ride for him
+/// and not again within a minute; thrown from the ground or a standing train a bell pays nothing.
+pub const COINS_A_RIDE: u32 = 3;
+pub const COIN_BOARD_EVERY: f32 = 60.;
+pub const COIN_TRAIN_SPEED: f32 = 1.0;
+/// A throw is the thrower's for so long (a ball lying about and pushed into a board later is nobody's).
+pub const THROW_OWNED: f32 = 4.;
 
 #[derive(Clone, Default, Debug)]
 pub struct Route {
@@ -39,8 +62,31 @@ pub struct Route {
     pub mails: i32,
     pub rings: [i32; TARGETS.len()],
     pub hits: i32,
-    /// Snowballs thrown from the train (route_world.rs).
+    /// Snowballs thrown from the train.
     pub balls: i32,
+    /// Rides begun (the train moving off), for the coins' cap.
+    pub run: i32,
+    moving: bool,
+    /// The last coin paid: when, to whom, for which board; and how many have been paid.
+    pub coin: i32,
+    pub coin_by: i32,
+    pub coin_board: i32,
+    pub coins: i32,
+    paid: BTreeMap<i32, (i32, u32)>,
+    paid_board: BTreeMap<(i32, usize), (i32, i32)>,
+    /// Who threw a prop, from the moving train or not, and when (route_world.rs).
+    pub thrown: BTreeMap<usize, (i32, bool, i32)>,
+    /// Balls lying on the crates: lump, coach, crate, when packed (clock).
+    pub crated: Vec<(usize, usize, usize, i32)>,
+    /// The prop whose burst snow.rs is telling of this moment.
+    pub bursting: Option<usize>,
+    /// Each coach's cord handle: where it is from its rest (coach frame), whether it has blown since it was let back.
+    pub cord: [[f32; 3]; TRAIN_CARS],
+    pub cord_blown: [bool; TRAIN_CARS],
+    /// When the caught bag was last in a hand (clock).
+    pub mail_held: i32,
+    /// The first of the route's props (cords, then the bag), found once.
+    pub first: Option<usize>,
 }
 
 /// A point beside the line, in the map's own measure: `s` along it, `side` metres to the right of travel, `up` over it.
@@ -49,6 +95,12 @@ pub fn beside(track: &Track, s: f32, side: f32, up: f32) -> Vector {
     // The frame looks down -heading (as the client's ScenicTrack.Frame): its +x is the left of the way of travel.
     track.at(s) + q * Vector::new(-side, up, 0.)
 }
+/// A point of a coach (its own frame), in the map's own measure.
+pub fn in_coach(track: &Track, progress: f32, car: usize, local: [f32; 3]) -> Vector {
+    let s = Activities::car_at(progress, car);
+    track.at(s) + track.frame(s) * Vector::from_array(local)
+}
+
 
 /// The boards and the crane's post, solid, as the client draws them.
 pub fn colliders(map: &Map) -> Vec<BoxDef> {
@@ -72,10 +124,6 @@ pub fn colliders(map: &Map) -> Vec<BoxDef> {
     out
 }
 
-fn age(now: i32, stamp: i32) -> f32 {
-    if stamp == 0 { f32::INFINITY } else { now.wrapping_sub(stamp) as f32 / 1000. }
-}
-
 impl Route {
     pub fn properties(&self, put: &mut dyn FnMut(&str, Value)) {
         put("route.whistle", json!(self.whistle));
@@ -89,14 +137,31 @@ impl Route {
         }
         put("route.hits", json!(self.hits));
         put("route.balls", json!(self.balls));
+        put("route.coin", json!(self.coin));
+        put("route.coinBy", json!(self.coin_by));
+        put("route.coinBoard", json!(self.coin_board));
+        put("route.coins", json!(self.coins));
     }
-    /// The bag goes back on its crane a while after it was caught (whether the state changed).
-    pub fn step(&mut self, now: i32) -> bool {
-        if self.mail != 0 && age(now, self.mail) > MAIL_REHANG {
-            self.mail = 0;
-            return true;
+    /// Counts the rides: one begins when the train moves off.
+    pub fn step(&mut self, speed: f32) {
+        if !self.moving && speed.abs() > 0.5 {
+            self.moving = true;
+            self.run += 1;
+        } else if self.moving && speed.abs() < 0.05 {
+            self.moving = false;
         }
-        false
+    }
+    /// The whistle blown by `actor` (the cord drawn): whether it blew (not again within four seconds).
+    pub fn blow(&mut self, actor: i32, progress: f32, speed: f32, now: i32) -> bool {
+        if age(now, self.whistle) < WHISTLE_EVERY {
+            return false;
+        }
+        self.whistle = now;
+        self.whistled_by = actor;
+        if speed > 0.4 && progress >= VILLAGE.0 && progress <= VILLAGE.1 && age(now, self.show) > SHOW_EVERY {
+            self.show = now;
+        }
+        true
     }
     /// A snowball burst at `at` (the map's own measure): the board it rang, if any.
     pub fn burst(&mut self, map: &Map, at: Vector, now: i32) -> Option<usize> {
@@ -106,6 +171,34 @@ impl Route {
         self.hits += 1;
         Some(i)
     }
+    /// Whether a bell rung by `actor` on `board` pays him a coin (and it is counted paid): only thrown from the moving
+    /// train, COINS_A_RIDE a ride, each board once a ride and not twice within COIN_BOARD_EVERY.
+    pub fn reward(&mut self, actor: i32, board: usize, from_train: bool, now: i32) -> bool {
+        if !from_train || actor == 0 {
+            return false;
+        }
+        let run = self.run;
+        let ride = self.paid.get(&actor).filter(|(r, _)| *r == run).map_or(0, |(_, n)| *n);
+        if ride >= COINS_A_RIDE {
+            return false;
+        }
+        if let Some((r, at)) = self.paid_board.get(&(actor, board)) {
+            if *r == run || age(now, *at) < COIN_BOARD_EVERY {
+                return false;
+            }
+        }
+        self.paid.insert(actor, (run, ride + 1));
+        self.paid_board.insert((actor, board), (run, now));
+        self.coin = now;
+        self.coin_by = actor;
+        self.coin_board = board as i32;
+        self.coins += 1;
+        true
+    }
+}
+
+pub(crate) fn age(now: i32, stamp: i32) -> f32 {
+    if stamp == 0 { f32::INFINITY } else { now.wrapping_sub(stamp) as f32 / 1000. }
 }
 
 /// How far a point is from the nearest bell board (for the log).
@@ -127,56 +220,18 @@ pub fn aboard(a: &Activities, map: &Map, actor: i32, pos: Vector) -> Option<usiz
     })
 }
 
-/// A passenger's intent on one of the route's properties (`name` after "StarlightCabaret.route.").
-pub fn intent(a: &mut Activities, map: &Map, actor: i32, pos: Vector, now: i32, name: &str, value: Option<i32>) -> Result<()> {
-    let result = intent_inner(a, map, actor, pos, now, name, value);
-    eprintln!("route: {name} by {actor} at {:.1} m, {:.1} m/s: {result:?} (show {}, bags {})", a.progress, a.speed, a.route.show, a.route.mails);
-    result
-}
-fn intent_inner(a: &mut Activities, map: &Map, actor: i32, pos: Vector, now: i32, name: &str, value: Option<i32>) -> Result<()> {
-    let car = aboard(a, map, actor, pos).ok_or("not_aboard")?;
-    let track = Track::new(map);
-    match name {
-        "whistle" => {
-            if value != Some(1) {
-                return Err("invalid_value".into());
-            }
-            if age(now, a.route.whistle) < WHISTLE_EVERY {
-                return Err("mechanism_busy".into());
-            }
-            a.route.whistle = now;
-            a.route.whistled_by = actor;
-            let s = a.progress;
-            if a.speed > 0.4 && s >= VILLAGE.0 && s <= VILLAGE.1 && age(now, a.route.show) > SHOW_EVERY {
-                a.route.show = now;
-            }
-            Ok(())
-        }
-        "mail" => {
-            if value != Some(actor) {
-                return Err("invalid_value".into());
-            }
-            if a.route.mail != 0 {
-                return Err("mail_gone".into());
-            }
-            let at = Activities::car_at(a.progress, car);
-            if track.delta(at, MAIL.0).abs() > MAIL_REACH {
-                return Err("out_of_reach".into());
-            }
-            a.route.mail = now;
-            a.route.mail_by = actor;
-            a.route.mails += 1;
-            Ok(())
-        }
-        _ => Err("server_clock_only".into()),
-    }
-}
-
 /// The properties a client may not set by itself.
 pub fn put_all(route: &Route, p: &mut BTreeMap<String, Value>) {
     route.properties(&mut |k, v| {
         p.insert(format!("StarlightCabaret.{k}"), v);
     });
+}
+
+
+/// A client's word on one of the route's properties (`name` after "StarlightCabaret.route."): none is a client's to set;
+/// passengers do everything with the game's own verbs (route_world.rs).
+pub fn intent(_a: &mut Activities, _map: &Map, _actor: i32, _pos: Vector, _now: i32, _name: &str, _value: Option<i32>) -> Result<()> {
+    Err("server_clock_only".into())
 }
 
 #[cfg(test)]
@@ -185,57 +240,49 @@ mod tests {
     fn map() -> Map {
         Map::read(include_bytes!("../data/cabaret.json")).unwrap()
     }
-    fn riding(map: &Map, progress: f32, speed: f32) -> Activities {
-        let mut a = Activities::default();
-        a.progress = progress;
-        a.speed = speed;
-        a.berths[1] = 7;
-        let _ = map;
-        a
-    }
     #[test]
-    fn the_cord_is_for_passengers_and_over_the_village_it_brings_the_fireworks() {
-        let map = map();
-        let mut a = riding(&map, 50., 4.6);
-        let far = Vector::new(0., 0., 0.);
-        assert_eq!(intent(&mut a, &map, 9, far, 1000, "whistle", Some(1)), Err("not_aboard".into()), "one on the platform has no cord");
-        intent(&mut a, &map, 7, far, 1000, "whistle", Some(1)).unwrap();
-        assert_eq!((a.route.whistle, a.route.whistled_by, a.route.show), (1000, 7, 0), "away from the village it only whistles");
-        assert!(intent(&mut a, &map, 7, far, 3000, "whistle", Some(1)).is_err(), "not twice within four seconds");
-        // Standing on the deck of the third coach (no berth) counts as aboard.
-        let track = Track::new(&map);
-        let deck = track.at(Activities::car_at(a.progress, 2)) + Vector::Y * 1.1;
-        intent(&mut a, &map, 9, deck, 6000, "whistle", Some(1)).unwrap();
-        assert_eq!(a.route.whistled_by, 9);
-        a.progress = 130.;
-        intent(&mut a, &map, 7, far, 11000, "whistle", Some(1)).unwrap();
-        assert_eq!(a.route.show, 11000, "over the village the whistle starts the fireworks");
-        intent(&mut a, &map, 7, far, 16000, "whistle", Some(1)).unwrap();
-        assert_eq!(a.route.show, 11000, "and not again until they are over");
+    fn the_whistle_blows_once_in_four_seconds_and_over_the_village_brings_the_fireworks() {
+        let mut r = Route::default();
+        assert!(r.blow(7, 50., 4.6, 1000));
+        assert_eq!((r.whistle, r.whistled_by, r.show), (1000, 7, 0), "away from the village it only whistles");
+        assert!(!r.blow(9, 50., 4.6, 3000), "not twice within four seconds");
+        assert!(r.blow(9, 50., 4.6, 6000) && r.whistled_by == 9);
+        assert!(r.blow(7, 130., 0.2, 11000) && r.show == 0, "a standing train does not start them");
+        assert!(r.blow(7, 130., 4.6, 16000) && r.show == 16000, "over the village the whistle starts the fireworks");
+        assert!(r.blow(7, 130., 4.6, 21000) && r.show == 16000, "and not again until they are over");
         let mut p = BTreeMap::new();
-        put_all(&a.route, &mut p);
-        assert_eq!(p["StarlightCabaret.route.show"], json!(11000));
+        put_all(&r, &mut p);
+        assert_eq!(p["StarlightCabaret.route.show"], json!(16000));
+        let mut a = Activities::default();
+        assert_eq!(intent(&mut a, &map(), 7, Vector::ZERO, 1, "whistle", Some(1)), Err("server_clock_only".into()), "no key of its own");
     }
     #[test]
-    fn the_mail_bag_is_caught_only_from_the_coach_at_the_crane_and_hangs_again_later() {
-        let map = map();
-        // Berth 1 is in the first coach, 5.30 m behind the engine.
-        let mut a = riding(&map, MAIL.0 + 5.30 - 6., 4.6);
-        let far = Vector::ZERO;
-        assert_eq!(intent(&mut a, &map, 7, far, 1000, "mail", Some(7)), Err("out_of_reach".into()), "six metres short of the crane");
-        assert!(intent(&mut a, &map, 7, far, 1000, "mail", Some(8)).is_err(), "only for oneself");
-        a.progress = MAIL.0 + 5.30 + 1.5;
-        intent(&mut a, &map, 7, far, 1000, "mail", Some(7)).unwrap();
-        assert_eq!((a.route.mail, a.route.mail_by, a.route.mails), (1000, 7, 1));
-        assert_eq!(intent(&mut a, &map, 7, far, 1100, "mail", Some(7)), Err("mail_gone".into()));
-        assert!(!a.route.step(30_000) && a.route.mail == 1000, "still gone half a minute on");
-        assert!(a.route.step(42_000) && a.route.mail == 0, "hung again after forty seconds");
-        a.progress = MAIL.0 + 5.30 + 4.9 * 2.;
-        a.berths[1] = 0;
-        a.berths[9] = 7;
-        intent(&mut a, &map, 7, far, 50_000, "mail", Some(7)).unwrap();
-        assert_eq!(a.route.mails, 2, "from the third coach as it passes");
-        assert_eq!(intent(&mut a, &map, 7, far, 50_000, "show", Some(1)), Err("server_clock_only".into()));
+    fn bells_pay_a_coin_only_from_the_moving_train_a_few_a_ride_each_board_once() {
+        let mut r = Route::default();
+        r.step(0.);
+        assert!(!r.reward(7, 0, false, 1000), "rung from the ground: nothing");
+        r.step(4.6);
+        assert_eq!(r.run, 1, "a ride begins when the train moves off");
+        assert!(r.reward(7, 0, true, 1000));
+        assert_eq!((r.coin, r.coin_by, r.coin_board, r.coins), (1000, 7, 0, 1));
+        assert!(!r.reward(7, 0, true, 3000), "the same board twice in a ride: nothing");
+        assert!(r.reward(8, 0, true, 3000), "another passenger has his own");
+        assert!(r.reward(7, 1, true, 4000) && r.reward(7, 2, true, 5000));
+        assert!(!r.reward(7, 3, true, 6000), "three a ride at most");
+        // The train stops and goes again: a new ride, but a board paid a moment ago still pays nothing.
+        r.step(0.);
+        r.step(4.6);
+        assert_eq!(r.run, 2);
+        assert!(!r.reward(7, 2, true, 30_000), "within a minute of the last coin for that board");
+        assert!(r.reward(7, 3, true, 30_000), "a board not paid yet");
+        assert!(r.reward(7, 0, true, 70_000), "a minute on, in a new ride");
+        assert!(!r.reward(0, 1, true, 70_000));
+        assert_eq!(r.coins, 6);
+        // Back and forth past the boards in one ride pays no more than COINS_A_RIDE.
+        let mut s = Route::default();
+        s.step(4.6);
+        let paid = (0..40).filter(|i| s.reward(5, *i as usize % TARGETS.len(), true, 1000 + i * 1000)).count();
+        assert_eq!(paid as u32, COINS_A_RIDE);
     }
     #[test]
     fn a_burst_on_a_board_rings_its_bell_and_nowhere_else() {

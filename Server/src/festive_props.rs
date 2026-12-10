@@ -25,7 +25,7 @@ impl Map {
     fn lay_festive(&mut self) {
         let Some(stall) = &self.stall else { return };
         // Append after the snow to keep all previous ids stable, even for older clients.
-        let sets = (MAX_PROPS.saturating_sub(self.props.len()) / FESTIVE_KINDS.len()).min(FESTIVE_PER_KIND);
+        let sets = (MAX_PROPS.saturating_sub(self.props.len() + ROUTE_PROPS) / FESTIVE_KINDS.len()).min(FESTIVE_PER_KIND);
         for n in 0..sets {
             for (kind, &name) in FESTIVE_KINDS.iter().enumerate() {
                 let [h, r] = FESTIVE_EXTENTS[kind];

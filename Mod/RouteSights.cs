@@ -9,14 +9,17 @@ using Shape = StarlightCabaret.ClockTower.Shape;
 
 namespace StarlightCabaret
 {
-    // Things to do along the Frost Line (2.25). The places and rules are the world's (Server/src/route.rs, the same numbers
-    // here): this draws them and sends what a passenger does.
-    // - The whistle cord (G, aboard a moving train): every client hears the engine whistle and sees its steam. Pulled while
-    //   the engine runs along the western bank, the village below it answers with fireworks, for everybody at the same moment.
-    // - The mail crane before the campfire: as one's coach passes it, F reaches out and takes the bag. Everybody sees the bag
-    //   gone from the crane and lying in that coach (G there); those about are told who caught it and how many bags have been caught.
-    // - Bell boards by the line in the north-east: a snowball that bursts on one rings it, for everybody, and is counted.
-    //   A passenger throws one with T (out of the snow on the canopy, the way one looks; the world adds the train's speed).
+    // Things to do along the Frost Line (2.25). The places and rules are the world's (Server/src/route.rs, route_world.rs, the same
+    // numbers here): this draws them. A passenger does everything with the game's own verbs (the owner, 10 Dec): no keys of its own.
+    // - Snow crates on each coach's end walls: looking at one, holding the use key packs a snowball out of it (as on snowy
+    //   ground); the ball lies on the crate riding with the coach, taken with the stock grabber (left mouse) and thrown.
+    // - The whistle cord: a handle hanging under each coach's canopy, a prop held with the stock grabber; drawn down it blows the
+    //   engine's whistle for everybody. Drawn while the engine runs along the western bank, the village below it answers with
+    //   fireworks, for everybody at the same moment.
+    // - The mail crane before the campfire: the bag hangs on its hook, a prop; taken by hand from a passing coach it is one's to
+    //   carry, set down or throw. Those about are told who caught it and how many bags have been caught.
+    // - Bell boards by the line in the north-east: a snowball that bursts on one rings it, for everybody, and is counted; thrown
+    //   from the moving train it pays the thrower a coin (three a ride at most, each board once), shown as coins are.
     // - The snow shed in the south: the engine whistles as it goes in, and inside it the train's sounds ring as in a tunnel.
     // - The village of Ledyanka beyond the western bank: lit windows, smoking chimneys, people at their doors who wave when the
     //   train goes by.
@@ -31,6 +34,10 @@ namespace StarlightCabaret
         internal static readonly Vector3[] Targets = { new Vector3(221, -5.2f, 1.6f), new Vector3(229, 5.4f, 1.9f), new Vector3(237, -5.6f, 1.7f), new Vector3(245, 5.0f, 1.8f) };
         const float ShedFrom = 64, ShedTo = 82;
         internal static readonly Vector3 VillageAt = new Vector3(-49, 0, -24);
+        // route.rs: CRATES (where a packed ball lies, coach frame), CRATE_REACH, CORD (the handle at rest), CORD_GIVE.
+        internal static readonly Vector3[] Crates = { new Vector3(.58f, 1.70f, -2.02f), new Vector3(-.58f, 1.70f, 2.02f) };
+        const float CrateReach = 3.3f, CordGive = .42f, CordTop = 3.47f, HoldToPack = .45f; const int CoinsARide = 3;
+        internal static readonly Vector3 Cord = new Vector3(.62f, 2.55f, -1.55f);
         const string P = "StarlightCabaret.route.";
         internal static string Hint { get; private set; } = "";
         internal static RouteSights Instance { get; private set; }
@@ -39,12 +46,16 @@ namespace StarlightCabaret
         ExcursionTrain train; ScenicTrack track; Transform root;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Dictionary<string, Material> palette;
-        GameObject crane, village; Transform bag, carBag; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
+        GameObject crane, village; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
         readonly List<(Transform arm, float phase)> wavers = new List<(Transform, float)>();
         ParticleSystem sparks, smoke; Light flash; AudioSource boom, ding; AudioClip boomClip, dingClip, crackleClip;
         AudioReverbZone shed;
         int seenWhistle = -1, seenShow = -1, seenMail = -1; readonly int[] seenRing = { -1, -1, -1, -1 };
         float lastS, shedWhistleAt = -100; bool built;
+        // The route's props (route_world.rs): a cord handle a coach, then the bag; dressed once the props are there.
+        int firstProp = -1; readonly Transform[] handles = new Transform[5]; readonly LineRenderer[] ropes = new LineRenderer[5];
+        readonly Transform[] crateBoxes = new Transform[5]; Transform bagModel; ParticleSystem puff;
+        int seenCoin = -1, ridesCoins, coinRun; float holdFrom = -1, nextMake, stoppedSince;
 
         internal void Bind(ExcursionTrain locomotive, VenueModel hall)
         {
@@ -95,8 +106,9 @@ namespace StarlightCabaret
                 s.Box("Cranberry", new Vector3(-.02f, MailUp - .2f, 0), new Vector3(.22f, .34f, .03f));
                 crane = Show("Route mail crane", s, transform, post, Yaw(MailS) * Quaternion.Euler(0, MailSide < 0 ? 180 : 0, 0)); yRail = post.y;
                 var col = crane.AddComponent<BoxCollider>(); col.center = new Vector3(0, (MailUp * .5f - .6f), 0); col.size = new Vector3(.16f, MailUp + 1.4f, .16f);
-                bag = MakeBag(crane.transform, new Vector3(.75f, MailUp + .1f, 0));
-                carBag = MakeBag(transform, Vector3.zero); carBag.gameObject.SetActive(false);
+                // (The bag itself is the world's prop, dressed in DressProps: a hook on the arm holds it.)
+                s = new Shape(); s.Ring("Iron", Vector3.zero, Vector3.forward, .035f, .06f, .015f, 10);
+                Show("Route mail hook", s, crane.transform, new Vector3(.75f, MailUp + .38f, 0), Quaternion.identity);
             }
             // The bell boards: a round target on a post, a brass bell over it.
             for (int i = 0; i < Targets.Length; i++)
@@ -117,6 +129,7 @@ namespace StarlightCabaret
                 bells[i] = Show("Route bell " + i, b, boards[i].transform, new Vector3(0, .78f, 0), Quaternion.identity).transform;
             }
             BuildVillage();
+            BuildCrates();
             // Fireworks, smoke and the echo of the shed.
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
             if (shader)
@@ -271,7 +284,7 @@ namespace StarlightCabaret
             Shed(s); lastS = s;
             if (nearVillage) Village(s);
             if (!Served) return;
-            if (pendingThrow > 0) { ProbeAim(); if (Time.frameCount >= pendingThrow) { pendingThrow = 0; Act("snowball"); } }
+            DressProps();
             React();
             Passenger();
         }
@@ -334,24 +347,34 @@ namespace StarlightCabaret
             int mail = Read("mail");
             if (mail != seenMail)
             {
-                if (bag) bag.gameObject.SetActive(mail == 0);
-                if (mail != 0)
+                if (mail != 0 && seenMail >= 0 && Age(mail) < 3)
                 {
-                    // The bag lies on the floor of the coach that was at the crane when it was taken.
-                    float at = track.Wrap(train.TravelDistance - Age(mail) * Mathf.Max(Speed, 0)); int best = 0; float least = float.MaxValue;
-                    for (int c = 0; c < 5; c++) { float d = Mathf.Abs(track.Delta(track.Wrap(at - 5.30f - c * 4.9f), MailS)); if (d < least) { least = d; best = c; } }
-                    var car = CarTransform(best);
-                    if (car && Age(mail) < 40) { carBag.SetParent(car, false); carBag.localPosition = new Vector3(0, 1.55f, 0); carBag.localRotation = Quaternion.Euler(0, 30, 75); carBag.gameObject.SetActive(true); }
-                    if (seenMail >= 0 && Age(mail) < 3)
-                    {
-                        int by = Read("mailBy"), count = Read("mails"); string name = Name(by);
-                        var pc = PlayerController.instance; bool about = Aboard() >= 0 || (pc && (root.InverseTransformPoint(pc.transform.position) - crane.transform.localPosition).magnitude < 30);
-                        if (about) SemiFunc.UIFocusText((by == CabaretNetwork.Actor ? "Вы поймали мешок с почтой!" : name + " ловит мешок с почтой!") + "   Всего мешков: " + count, Color.white, new Color(1f, .85f, .45f), 3.5f);
-                        Debug.Log("[Starlight Cabaret] Route: the mail bag was caught by " + by + " (" + count + " in all), shown in coach " + (best + 1));
-                    }
+                    int by = Read("mailBy"), count = Read("mails"); string name = Name(by);
+                    var pc = PlayerController.instance; bool about = Aboard() >= 0 || (pc && (root.InverseTransformPoint(pc.transform.position) - crane.transform.localPosition).magnitude < 30);
+                    if (about) SemiFunc.UIFocusText((by == CabaretNetwork.Actor ? "Мешок с почтой у вас в руках!" : name + " снимает мешок с почтой!") + "   Всего мешков: " + count, Color.white, new Color(1f, .85f, .45f), 3.5f);
+                    Debug.Log("[Starlight Cabaret] Route: the mail bag was taken by " + by + " (" + count + " in all)");
                 }
-                else if (carBag) carBag.gameObject.SetActive(false);
                 seenMail = mail;
+            }
+            // A coin for a bell rung from the moving train: the thrower is told (the coin stack shows it as every coin), a
+            // glint of gold goes up from the bell for everybody near.
+            int coin = Read("coin");
+            if (coin != seenCoin)
+            {
+                if (seenCoin >= 0 && coin != 0 && Age(coin) < 3)
+                {
+                    int by = Read("coinBy"), board = Mathf.Clamp(Read("coinBoard"), 0, 3);
+                    if (by == CabaretNetwork.Actor)
+                    {
+                        ridesCoins++;
+                        SemiFunc.UIFocusText("+1 монетка за колокол!   (" + Mathf.Min(ridesCoins, CoinsARide) + " из " + CoinsARide + " за поездку)", Color.white, new Color(1f, .82f, .3f), 3f);
+                    }
+                    if (sparks && bells[board] && boards[board].activeInHierarchy)
+                        for (int q = 0; q < 26; q++) sparks.Emit(new ParticleSystem.EmitParams { position = bells[board].position + Vector3.up * .1f, velocity = Vector3.up * 2.2f + UnityEngine.Random.insideUnitSphere * 1.4f, startSize = .16f, startLifetime = 1.1f, startColor = new Color(1f, .82f, .3f) }, 1);
+                    if (ding && boards[board].activeInHierarchy) { ding.transform.position = bells[board].position; ding.pitch = 1.9f; ding.PlayOneShot(dingClip, .6f); }
+                    Debug.Log("[Starlight Cabaret] Route: a coin to " + by + " for bell " + board + " (" + Read("coins") + " paid)");
+                }
+                seenCoin = coin;
             }
             for (int i = 0; i < bells.Length; i++)
             {
@@ -373,66 +396,166 @@ namespace StarlightCabaret
         }
         int Aboard() { var pc = PlayerController.instance; if (!pc || !pc.rb) return -1; return train.OccupiedBy(CabaretNetwork.Actor) ? Mathf.Max(0, CoachOf(pc.rb.position)) : CoachOf(pc.rb.position); }
 
-        float nextKey; int pendingThrow;
-        // A passenger's key: F pulls the cord, or at the crane reaches for the bag.
+        // What a passenger is told: the cord, the bag, the bells; all with the game's own hands and the use key.
         void Passenger()
         {
             if (QuestRooms.NightRun) return;
+            if (Mathf.Abs(Speed) < .05f) { if (Time.time - stoppedSince > 3) ridesCoins = 0; } else stoppedSince = Time.time;
             int coach = Aboard(); if (coach < 0 || Speed < .4f) return;
-            bool input = Cursor.lockState == CursorLockMode.Locked && !Cursor.visible;
             float cs = CoachS(coach), toCrane = track.Delta(cs, MailS);
-            bool bagThere = Read("mail") == 0;
-            string act = bagThere && toCrane > -MailReach && toCrane < 9 ? "mail" : "whistle";
-            Hint = act == "mail" ? (Mathf.Abs(toCrane) <= MailReach ? "G   Схватить мешок с почтой!" : "G   Мешок с почтой на кране — приготовьтесь") : "G   Дёрнуть шнур свистка";
-            int hits = Read("hits"); var at = cs; bool bells = Targets.Any(t => { float d = track.Delta(at, t.x); return d > -6 && d < 22; });
-            if (bells) Hint = "T   Снежок в колокол (попаданий: " + hits + ")   •   " + Hint;
-            var keys = UnityEngine.InputSystem.Keyboard.current;
-            bool Down(KeyCode legacy, UnityEngine.InputSystem.Key key) => Input.GetKeyDown(legacy) || keys != null && keys[key].wasPressedThisFrame;
-            if (input && Time.unscaledTime >= nextKey)
-            {
-                if (Down(KeyCode.G, UnityEngine.InputSystem.Key.G)) { nextKey = Time.unscaledTime + .4f; Act(act); }
-                else if (Down(KeyCode.T, UnityEngine.InputSystem.Key.T)) { nextKey = Time.unscaledTime + 1.2f; Act("snowball"); }
-            }
-        }
-        void Act(string what)
-        {
-            if (what == "mail") Send("mail", CabaretNetwork.Actor); else if (what == "snowball") Send("balls", Read("balls") + 1); else Send("whistle", 1);
-            Debug.Log("[Starlight Cabaret] Route: " + what + " asked at s " + train.TravelDistance.ToString("F1") + " speed " + Speed.ToString("F2"));
+            if (Read("mail") == 0 && toCrane > -3 && toCrane < 12) { Hint = "Мешок с почтой на кране — хватайте рукой (ЛКМ), когда вагон поравняется!"; return; }
+            int hits = Read("hits"); var at = cs; bool near = Targets.Any(t => { float d = track.Delta(at, t.x); return d > -6 && d < 26; });
+            if (near) { Hint = "Колокола: снежок из ящика на торце вагона (смотреть на ящик, держать E), бросок — ЛКМ   •   попаданий " + hits + "   •   монетки " + Mathf.Min(ridesCoins, CoinsARide) + "/" + CoinsARide; return; }
+            if (cs > VillageWindow.x - 20 && cs < VillageWindow.y) { Hint = "Ледянка внизу: потяните шнур свистка (возьмите ручку ЛКМ и тяните вниз)"; return; }
         }
 
-        // For the probe: looks where a throw at 12.5 m/s, with the train's speed added and the ball's fall, meets board 1 (as a player leads it).
-        void ProbeAim()
+        /// The use key aboard, looking at a coach's snow crate: held a moment, it packs a snowball out of it (route_world.rs).
+        internal static bool Use(PlayerController pc, KeyCode key, out string hint)
         {
-            var cam = Camera.main; var pc = PlayerController.instance; if (!cam || !pc) return; var t = Targets[1]; var board = root.TransformPoint(Beside(t.x, t.y, t.z));
-            var eye = pc.rb.position + Vector3.up * .65f; int coach = Mathf.Max(0, Aboard());
-            var to = board - eye; var heading = root.TransformDirection(track.Heading(CoachS(coach))); float time = to.magnitude / 12.5f; var aim = to;
-            for (int i = 0; i < 20; i++) { aim = to / time - heading * Speed + Vector3.up * (9.81f * time / 2); time *= aim.magnitude / 12.5f; }
-            if (CameraAim.Instance) CameraAim.Instance.SetPlayerAim(Quaternion.LookRotation(aim), true);
+            hint = ""; var me = Instance;
+            if (!me || !me.built || !Served || QuestRooms.NightRun || !pc || !pc.rb || !NativeCabaretClient.Implements("snow")) return false;
+            if (!me.LookingAtCrate(pc, out _)) { me.holdFrom = -1; return false; }
+            var grabber = PhysGrabber.instance; if ((grabber && grabber.grabbed) || NativeProps.InHand >= 0) return false;
+            if (Time.unscaledTime - NativeCabaretClient.LastErrorAt < 2.5f)
+            {
+                string e = NativeCabaretClient.LastError;
+                if (e == "crate_full") { hint = "На ящике уже три снежка — берите их рукой (ЛКМ)"; return true; }
+                if (e == "no_snow_left") { hint = "Снега на снежок не осталось: возьмите те, что лежат"; return true; }
+            }
+            if (Time.unscaledTime < me.nextMake) { hint = "Снежок на ящике — возьмите его рукой (ЛКМ)"; me.holdFrom = -1; return true; }
+            if (!Input.GetKey(key)) { me.holdFrom = -1; hint = "Держать " + key + "   Слепить снежок из ящика"; return true; }
+            if (me.holdFrom < 0) me.holdFrom = Time.unscaledTime;
+            float k = (Time.unscaledTime - me.holdFrom) / HoldToPack;
+            hint = "Лепим снежок " + new string('•', Mathf.Clamp(Mathf.CeilToInt(k * 5), 1, 5));
+            if (k >= 1) me.Pack();
+            return true;
         }
-        // For the stand's probe: what a passenger could do at this point of the line, and doing it as the key would.
+        void Pack()
+        {
+            NativeCabaretClient.PropAction(new Newtonsoft.Json.Linq.JObject { { "action", "snow_make" } });
+            nextMake = Time.unscaledTime + 1.6f; holdFrom = -1;
+            var pc = PlayerController.instance; if (pc && LookingAtCrate(pc, out var crate) && puff)
+                for (int q = 0; q < 14; q++) puff.Emit(new ParticleSystem.EmitParams { position = crate + UnityEngine.Random.insideUnitSphere * .12f, velocity = Vector3.up * .8f + UnityEngine.Random.insideUnitSphere * .5f, startSize = .07f, startLifetime = .7f, startColor = new Color(.93f, .96f, 1f, .9f) }, 1);
+            Debug.Log("[Starlight Cabaret] Route: snowball packed from a crate at s " + train.TravelDistance.ToString("F1") + " speed " + Speed.ToString("F2"));
+        }
+        /// Whether one aboard is within reach of one of his coach's crates and looks at it (where its ball would lie).
+        bool LookingAtCrate(PlayerController pc, out Vector3 at)
+        {
+            at = default; int coach = Aboard(); if (coach < 0) return false;
+            var car = CarTransform(coach); var cam = Camera.main; if (!car || !cam) return false;
+            float best = float.MaxValue;
+            foreach (var c in Crates)
+            {
+                var w = car.TransformPoint(c - Vector3.up * .08f); var d = w - pc.rb.position; d.y = 0; if (d.magnitude > CrateReach) continue;
+                var to = w - cam.transform.position; float angle = Vector3.Angle(cam.transform.forward, to), allowed = Mathf.Clamp(Mathf.Atan2(.38f, to.magnitude) * Mathf.Rad2Deg, 9, 30);
+                if (angle < allowed && angle < best) { best = angle; at = w; }
+            }
+            return best < float.MaxValue;
+        }
+
+        // The crates: a wooden box of snow on each end wall of every coach (a heap of snow in it), as the world has them.
+        void BuildCrates()
+        {
+            var s = new Shape();
+            s.Box("Oak", new Vector3(0, 1.545f, 0), new Vector3(.34f, .15f, .24f));
+            s.Box("Iron", new Vector3(0, 1.60f, .121f), new Vector3(.36f, .025f, .01f)); s.Box("Iron", new Vector3(0, 1.60f, -.121f), new Vector3(.36f, .025f, .01f));
+            s.Block("Fresh snow", Vector3.zero, new Vector2(.32f, .22f), new Vector2(.20f, .12f), 1.62f, 1.66f);
+            s.Block("Fresh snow", Vector3.zero, new Vector2(.20f, .12f), new Vector2(.08f, .05f), 1.66f, 1.69f);
+            for (int c = 0; c < 5; c++)
+            {
+                var car = CarTransform(c); if (!car) continue;
+                var go = new GameObject("Route snow crates"); go.transform.SetParent(car, false); crateBoxes[c] = go.transform;
+                foreach (var at in Crates) Show("Route snow crate", s, go.transform, new Vector3(at.x, 0, at.z - Mathf.Sign(at.z) * .06f), Quaternion.identity);
+            }
+            var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
+            if (shader)
+            {
+                var dot = new Texture2D(8, 8, TextureFormat.RGBA32, false) { name = "Route snow puff", wrapMode = TextureWrapMode.Clamp }; owned.Add(dot);
+                for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 3.5f, y - 3.5f).magnitude / 3.5f); dot.SetPixel(x, y, new Color(1, 1, 1, d)); }
+                dot.Apply(false, true); puff = Particles("Route crate puffs", dot, shader, 60, transform); var main = puff.main; main.gravityModifier = .6f;
+            }
+        }
+
+        // The route's props as the world sends them: each cord's handle (a turned wooden grip on a brass ferrule, its cord up to
+        // the canopy) and the mail bag.
+        void DressProps()
+        {
+            if (firstProp >= 0 || NativeProps.Count == 0) return;
+            int first = -1; for (int i = 0; i < NativeProps.Count; i++) if (NativeProps.KindOf(i) == "route_cord") { first = i; break; }
+            if (first < 0 || first + 5 >= NativeProps.Count || NativeProps.KindOf(first + 5) != "route_mail") return;
+            var grip = new Shape();
+            grip.Block("Oak", Vector3.zero, new Vector2(.05f, .05f), new Vector2(.065f, .065f), -.10f, .03f);
+            grip.Block("Oak", Vector3.zero, new Vector2(.065f, .065f), new Vector2(.04f, .04f), .03f, .07f);
+            grip.Box("Brass", new Vector3(0, .085f, 0), new Vector3(.035f, .03f, .035f));
+            grip.Box("Cranberry", new Vector3(0, -.105f, 0), new Vector3(.03f, .02f, .03f));
+            var lineShader = new[] { "Sprites/Default", "Universal Render Pipeline/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
+            for (int c = 0; c < 5; c++)
+            {
+                var root = NativeProps.Claim(first + c, out _); if (!root) return;
+                handles[c] = Show("Route cord handle", grip, root, Vector3.zero, Quaternion.identity).transform;
+                var rope = new GameObject("Route whistle cord").AddComponent<LineRenderer>(); rope.transform.SetParent(transform, false); owned.Add(rope.gameObject);
+                rope.positionCount = 2; rope.widthMultiplier = .012f; rope.numCapVertices = 0; rope.shadowCastingMode = ShadowCastingMode.Off; rope.receiveShadows = false;
+                if (lineShader) { var m = new Material(lineShader) { name = "Route cord" }; m.color = new Color(.78f, .70f, .52f); owned.Add(m); rope.sharedMaterial = m; }
+                ropes[c] = rope;
+            }
+            var bagRoot = NativeProps.Claim(first + 5, out _); if (!bagRoot) return;
+            bagModel = MakeBag(bagRoot, new Vector3(0, .26f, 0));
+            firstProp = first;
+            Debug.Log("[Starlight Cabaret] Route: cords and mail bag dressed (props " + first + ".." + (first + 5) + ")");
+        }
+        // The cord drawn from under the canopy to its handle; the handle drawn where the world has it, within the cord's give of
+        // its rest on this client's coach (the prop's own picture runs a little ahead or behind the coach at speed).
+        void LateUpdate()
+        {
+            if (firstProp < 0) return;
+            for (int c = 0; c < 5; c++)
+            {
+                var car = CarTransform(c); var handle = handles[c]; if (!car || !handle || !ropes[c]) continue;
+                var rest = car.TransformPoint(Cord); var prop = handle.parent.position; var off = prop - rest;
+                bool mine = NativeProps.InHand == firstProp + c;
+                if (!mine) off -= Vector3.Project(off, car.forward) * .8f;
+                off = Vector3.ClampMagnitude(off, CordGive); if (off.y > .04f) off.y = .04f;
+                var at = rest + off; handle.position = at; handle.rotation = car.rotation;
+                ropes[c].SetPosition(0, car.TransformPoint(new Vector3(Cord.x, CordTop, Cord.z))); ropes[c].SetPosition(1, at + Vector3.up * .1f);
+            }
+        }
+
+        // ---- for the stand's probe (RouteViewChecks): what a passenger could do here, and where his hands and eyes go. The
+        // probe does it with the game's own grabber (OverrideGrab), the use key's own call (Pack) and the throw (PropThrow).
         internal static string ProbePlan(float s)
         {
-            var me = Instance; if (me == null || !Served) return "";
+            var me = Instance; if (me == null || !Served || me.firstProp < 0) return "";
             int coach = me.Aboard(); if (coach < 0 || me.Speed < .4f) return "";
-            float cs = me.CoachS(coach);
-            if (Read("mail") == 0 && Mathf.Abs(me.track.Delta(cs, MailS)) < 1.8f) return "mail";
-            if (s > VillageWindow.x + 12 && s < VillageWindow.y - 20) return "whistle-village";
-            if (s > 30 && s < 50) return "whistle";
-            float toBoard = me.track.Delta(cs, Targets[1].x);
-            if (toBoard > 15 && toBoard < 17) return "snowball1";
-            if (toBoard > 9 && toBoard < 11) return "snowball2";
-            if (toBoard > 3 && toBoard < 5) return "snowball3";
+            float cs = me.CoachS(coach), toCrane = me.track.Delta(cs, MailS), toBoard = me.track.Delta(cs, Targets[1].x);
+            if (Read("mail") == 0 && toCrane > -.5f && toCrane < 2.5f) return "mail";
+            if (s > VillageWindow.x + 12 && s < VillageWindow.y - 20) return "cord-village";
+            if (s > 30 && s < 50) return "cord";
+            if (toBoard > 22 && toBoard < 40) return "snow";
             return "";
         }
-        internal static string Probe(string what)
+        /// The index of the prop the probe takes for `what` ("cord": the own coach's handle, "mail": the bag), or -1.
+        internal static int ProbeIndex(string what)
         {
-            var me = Instance; if (me == null) return "";
-            if (what == "mail") { me.Act("mail"); return P + "mail"; }
-            if (what.StartsWith("snowball"))
-            {
-                me.pendingThrow = Time.frameCount + 10; me.ProbeAim(); return P + "balls";
-            }
-            me.Act("whistle"); return what == "whistle-village" ? P + "show" : P + "whistle";
+            var me = Instance; if (me == null || me.firstProp < 0) return -1; int coach = Mathf.Max(0, me.Aboard());
+            return what.StartsWith("cord") ? me.firstProp + coach : what == "mail" ? me.firstProp + 5 : -1;
         }
+        /// Where the own coach's nearer crate's ball lies (world), for the eyes before the use key.
+        internal static Vector3 ProbeCrate()
+        {
+            var me = Instance; var pc = PlayerController.instance; if (me == null || !pc) return Vector3.zero;
+            var car = me.CarTransform(Mathf.Max(0, me.Aboard())); if (!car) return Vector3.zero;
+            return Crates.Select(c => car.TransformPoint(c)).OrderBy(w => (w - pc.rb.position).sqrMagnitude).First();
+        }
+        internal static bool ProbePack() { var me = Instance; if (me == null) return false; me.Pack(); return true; }
+        /// Where to look to throw from `from` at `pace` (the train's speed added by the world) so as to meet bell board 1.
+        internal static Vector3 ProbeLead(Vector3 from, float pace)
+        {
+            var me = Instance; if (me == null) return Vector3.forward; var t = Targets[1]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z));
+            int coach = Mathf.Max(0, me.Aboard()); var to = board - from; var heading = me.root.TransformDirection(me.track.Heading(me.CoachS(coach)));
+            float time = to.magnitude / pace; var aim = to;
+            for (int i = 0; i < 20; i++) { aim = to / time - heading * me.Speed + Vector3.up * (9.81f * time / 2); time *= aim.magnitude / pace; }
+            return aim;
+        }
+        internal static float ProbeToBoard() { var me = Instance; if (me == null) return 999; var t = Targets[1]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z)); var cam = Camera.main; return cam ? (board - cam.transform.position).magnitude : 999; }
     }
 }
