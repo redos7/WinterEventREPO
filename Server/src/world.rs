@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
 
-// ID 0 is the native appearance sent by older clients. The chooser uses IDs 1 through 28 (11–28 require a staff role).
-const MAX_COSTUME_PRESET: u8 = 28;
+// ID 0 is the native appearance sent by older clients. IDs 11–28 require a staff role.
+const MAX_COSTUME_PRESET: u8 = 43;
 /// The avatar's colour parts (the game's SemiFunc.CosmeticType has 33); room to grow.
 const MAX_COLOR_PARTS: usize = 48;
 

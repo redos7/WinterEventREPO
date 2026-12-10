@@ -1,0 +1,11 @@
+{
+  "game": "R.E.P.O. 0.5.4, Unity 6000.3.28f1, Windows D3D11 under CrossOver in an isolated offline profile",
+  "sha256": {
+    "StarlightCabaret-2.26.0.zip": "9f84cbe5ba1020389bcebe24e184d1f82e2772f49be4e1606e1c03576b435948",
+    "StarlightCabaret-World-macOS-arm64-2.26.0.zip": "1b61e518cba8e142edc18d4f065dfcd061ab35b21612c7808ad813a9a299cd05"
+  },
+  "motion": "Each of the five guests stepped and turned on the native fitting rig. The CSV counts 13 animated groups and records changes in the illuminated material slots. The material log records supported shaders and per-slot tint changes.",
+  "portraits": "Captured before packing. The first 33 tiles have identical RGB data to 2.24.0. The two Ladies lineup images under Players/Christmas show the fitting camera in preset order.",
+  "picker": "Loaded the packaged DLL, checked all 38 portrait tiles on five tabs, equipped all five new guests and verified a locked DJ preview leaves Marta equipped. Screenshots show the same native popup on a diagnostic canvas to keep the offline startup splash out of the way.",
+  "world": "72 commands over local IPC with the unpacked macOS arm64 world. Verified public IDs 29–38, late join, staff restrictions and reassignment, and rejection of 39. No live multiplayer session."
+}

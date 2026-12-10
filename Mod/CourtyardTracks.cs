@@ -157,7 +157,7 @@ namespace StarlightCabaret
             (bool?)p?["tumbling"] != true && (bool?)p?["role"]?["hidden"] != true && (bool?)p?["role"]?["flying"] != true;
 
         static bool HasSkates(int preset) => preset > 0 && preset <= ChristmasWardrobe.Options.Count &&
-            ChristmasWardrobe.Options[preset - 1].Model == "Yelena";
+            ChristmasWardrobe.Options[preset - 1].Model is "Yelena" or "Mochi";
 
         void SampleAvatar(PlayerAvatar avatar, float pivotToSole, float now)
         {

@@ -15,8 +15,8 @@ namespace StarlightCabaret
         // Dimensions in the pause menu's native 720 × 405 canvas.
         const int GuestColumns = 5;
         const float GridLeft = -338f, GridWidth = 458f, PreviewLeft = 137f, PreviewWidth = 196f;
-        static int Columns(int tab) => tab == 0 ? GuestColumns : 3;
-        const float CardHeight = 110f, Gap = 6f, GridTop = 110f, Portrait = 61f;
+        static int Columns(int tab) => tab <= 1 ? GuestColumns : 3;
+        const float GridHeight = 226f, Gap = 6f, GridTop = 110f;
         static readonly AccessTools.FieldRef<MenuManager, RectTransform> Focused =
             AccessTools.FieldRefAccess<MenuManager, RectTransform>("currentMenuIDTransform");
         static readonly string[] Roles =
@@ -24,7 +24,8 @@ namespace StarlightCabaret
             "Щелкунчик-капельмейстер", "Пряничный пекарь", "Звёздная хористка", "Балерина-драже", "Заводной игрушечник",
             "Олений глашатай", "Фонарщица сияния", "Цветочница", "Рождественский дед", "Снегурочка",
         };
-        static readonly int[][] Pages = Enumerable.Range(0, 4).Select(tab =>
+        static readonly string[] TabNames = { "Гости", "Гостьи", "DJ", "Оператор", "Ведущий" };
+        static readonly int[][] Pages = Enumerable.Range(0, TabNames.Length).Select(tab =>
             Enumerable.Range(0, ChristmasWardrobe.Options.Count)
                 .Where(i => ChristmasWardrobe.Category(i + 1) == tab).ToArray()).ToArray();
         static readonly AccessTools.FieldRef<MenuPage, MenuPage.PageState> PageState =
@@ -38,7 +39,7 @@ namespace StarlightCabaret
         float hoverSince;
         CabaretFittingPreview preview;
         RawImage previewImage;
-        TextMeshProUGUI previewName;
+        TextMeshProUGUI previewName, previewRole;
         MenuButton turnLeft, step, turnRight;
         bool livePreview;
         string observedRole;
@@ -49,7 +50,7 @@ namespace StarlightCabaret
             var role = NativeCabaretClient.Active ? (string)StageRoles.Mine?["role"]?["kind"] : null;
             if (role != observedRole) { observedRole = role; Refresh(); }
         }
-        readonly MenuButton[] tabs = new MenuButton[4];
+        readonly MenuButton[] tabs = new MenuButton[TabNames.Length];
         Texture2D portraits;
         ChristmasWardrobe wardrobe;
         MenuPagePopUp popup;
@@ -79,7 +80,7 @@ namespace StarlightCabaret
             popup.bodyTextMesh.raycastTarget = false;
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
             var panel = (RectTransform)popup.transform.Find("Panel");
-            float width = 692f, rows = 2, height = rows * CardHeight + (rows - 1) * Gap + 144f;
+            float width = 692f, height = GridHeight + 144f;
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width / panel.localScale.x);
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height / panel.localScale.y);
             var selectionBox = page.GetComponentInChildren<MenuSelectionBox>(true);
@@ -96,16 +97,16 @@ namespace StarlightCabaret
             }
 
             for (int i = 0; i < cards.Length; i++) BuildCard(popup.okButton, i);
-            string[] names = { "Гости", "DJ", "Оператор", "Ведущий" };
-            for (int i=0;i<4;i++) {
+            float tabWidth = (GridWidth + Gap) / tabs.Length - Gap;
+            for (int i=0;i<tabs.Length;i++) {
                 int tab=i; var button=tabs[i]=Instantiate(popup.okButton,transform,false); button.resizeButton=false;
-                Place((RectTransform)button.transform, GridLeft+i*116,GridTop+10,110,26);
-                CabaretPauseMenu.SetAction(button,names[i],()=>SwitchCategory(tab));
+                Place((RectTransform)button.transform, GridLeft+i*(tabWidth+Gap),GridTop+10,tabWidth,26);
+                CabaretPauseMenu.SetAction(button,TabNames[i],()=>SwitchCategory(tab));
             }
 
             var back = popup.okButton;
             back.resizeButton = false;
-            Place((RectTransform)back.transform, GridLeft + GridWidth / 2 - 56f, GridTop - rows * (CardHeight + Gap) - 35f, 112f, 30f);
+            Place((RectTransform)back.transform, GridLeft + GridWidth / 2 - 56f, GridTop - GridHeight - Gap - 35f, 112f, 30f);
             CabaretPauseMenu.SetAction(back, "Назад", popup.ButtonEvent);
             BuildPreview(back);
             SwitchCategory(ChristmasWardrobe.Allowed(wardrobe.Selected) ? ChristmasWardrobe.Category(wardrobe.Selected) : 0);
@@ -118,29 +119,35 @@ namespace StarlightCabaret
             int preset = index + 1;
             int tab = ChristmasWardrobe.Category(preset);
             int columns = Columns(tab);
+            int rows = (Pages[tab].Length + columns - 1) / columns;
+            float cardHeight = (GridHeight - (rows - 1) * Gap) / rows;
+            float size = tab == 0 ? 46f : 61f;
             int local = System.Array.IndexOf(Pages[tab], index), column = local % columns, row = local / columns;
             float cardWidth = (GridWidth - (columns - 1) * Gap) / columns;
+            int rowCount = Math.Min(columns, Pages[tab].Length - row * columns);
+            float rowLeft = GridLeft + (columns - rowCount) * (cardWidth + Gap) * .5f;
             card.name = "Skin " + preset;
             card.resizeButton = false;
             card.customHoverArea = true;
             card.holdLogic = false;
-            Place((RectTransform)card.transform, GridLeft + column * (cardWidth + Gap), GridTop - CardHeight - row * (CardHeight + Gap), cardWidth, CardHeight);
+            Place((RectTransform)card.transform, rowLeft + column * (cardWidth + Gap), GridTop - cardHeight - row * (cardHeight + Gap), cardWidth, cardHeight);
             var option = ChristmasWardrobe.Options[index];
             CabaretPauseMenu.SetAction(card, option.Name, () => { ShowPreview(preset); wardrobe.Select(preset); Refresh(); });
 
             // A thin frame behind the picture: gold on the costume that is on.
             var frame = frames[index] = new GameObject("Frame", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             frame.transform.SetParent(card.transform, false); frame.transform.SetAsFirstSibling(); frame.raycastTarget = false;
-            Inside(frame.rectTransform, (cardWidth - Portrait) / 2 - 3, CardHeight - Portrait - 7, Portrait + 6, Portrait + 6);
+            Inside(frame.rectTransform, (cardWidth - size) / 2 - 3, cardHeight - size - 7, size + 6, size + 6);
 
             var portrait = new GameObject("Portrait", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
             portrait.transform.SetParent(card.transform, false);
             portrait.raycastTarget = false;
-            Inside(portrait.rectTransform, (cardWidth - Portrait) / 2, CardHeight - Portrait - 4, Portrait, Portrait);
+            Inside(portrait.rectTransform, (cardWidth - size) / 2, cardHeight - size - 4, size, size);
             portrait.texture = portraits;
             portrait.uvRect = new Rect((float)index / cards.Length, 0, 1f / cards.Length, 1);
 
-            // The button's own label is the name. The game keeps a button's text at the foot of the button whatever is asked of it, so the name stays there and the role goes between it and the picture.
+            // The native button pins its label to the bottom. The three-row guest grid
+            // keeps the description above the live preview to leave room for the portrait.
             var label = card.GetComponentInChildren<TextMeshProUGUI>();
             label.enableAutoSizing = true;
             label.fontSizeMin = 11;
@@ -152,20 +159,23 @@ namespace StarlightCabaret
             label.margin = Vector4.zero;
             Inside(label.rectTransform, 0, 0, cardWidth, 22);
 
-            var role = Instantiate(popup.bodyTextMesh, card.transform, false);
-            role.name = "Costume role";
-            Inside(role.rectTransform, 0, 27, cardWidth, 13);
-            role.margin = Vector4.zero;
-            role.enableAutoSizing = true; role.fontSizeMin = 7; role.fontSizeMax = 10.5f;
-            role.color = new Color(.72f, .76f, .8f, 1);
-            role.alignment = TextAlignmentOptions.Center;
-            role.textWrappingMode = TextWrappingModes.NoWrap;
-            role.raycastTarget = false;
-            role.text = index < Roles.Length ? Roles[index] : option.Role;
+            if (tab != 0)
+            {
+                var role = Instantiate(popup.bodyTextMesh, card.transform, false);
+                role.name = "Costume role";
+                Inside(role.rectTransform, 0, 27, cardWidth, 13);
+                role.margin = Vector4.zero;
+                role.enableAutoSizing = true; role.fontSizeMin = 7; role.fontSizeMax = 10.5f;
+                role.color = new Color(.72f, .76f, .8f, 1);
+                role.alignment = TextAlignmentOptions.Center;
+                role.textWrappingMode = TextWrappingModes.NoWrap;
+                role.raycastTarget = false;
+                role.text = option.Role;
+            }
 
             var status = equipped[index] = Instantiate(popup.bodyTextMesh, card.transform, false);
             status.name = "Equipped";
-            Inside(status.rectTransform, (cardWidth - Portrait) / 2, CardHeight - Portrait - 4, Portrait, 15);
+            Inside(status.rectTransform, (cardWidth - size) / 2, cardHeight - size - 4, size, 15);
             status.margin = Vector4.zero;
             status.fontSize = 11;
             status.enableAutoSizing = false;
@@ -181,13 +191,17 @@ namespace StarlightCabaret
             previewImage.transform.SetParent(transform, false);
             previewImage.raycastTarget = false;
             previewName = Instantiate(popup.bodyTextMesh, transform, false);
-            Place(previewName.rectTransform, PreviewLeft, 109, PreviewWidth, 23);
             previewName.margin = Vector4.zero;
             previewName.enableAutoSizing = true;
             previewName.fontSizeMin = 12;
             previewName.fontSizeMax = 20;
             previewName.alignment = TextAlignmentOptions.Midline;
             previewName.raycastTarget = false;
+            previewRole = Instantiate(previewName, transform, false);
+            Place(previewRole.rectTransform, PreviewLeft, 104, PreviewWidth, 14);
+            previewRole.fontSizeMin = 8;
+            previewRole.fontSizeMax = 12;
+            previewRole.color = new Color(.72f, .76f, .8f, 1);
             try { preview = CabaretFittingPreview.Create(wardrobe); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Fitting room: " + e.Message); }
             if (!preview) return;
@@ -235,7 +249,12 @@ namespace StarlightCabaret
             previewImage.texture = livePreview ? (Texture)preview.Image : portraits;
             previewImage.uvRect = livePreview ? new Rect(0,0,1,1) : new Rect((float)(preset-1)/cards.Length,0,1f/cards.Length,1);
             Place(previewImage.rectTransform, PreviewLeft, -101f, PreviewWidth, livePreview ? PreviewWidth * 400f / 384f : PreviewWidth);
-            previewName.text = ChristmasWardrobe.Options[preset-1].Name;
+            var option = ChristmasWardrobe.Options[preset - 1];
+            bool guest = ChristmasWardrobe.Category(preset) == 0;
+            previewName.text = option.Name;
+            Place(previewName.rectTransform, PreviewLeft, guest ? 118 : 109, PreviewWidth, 23);
+            previewRole.text = preset <= Roles.Length ? Roles[preset - 1] : option.Role;
+            previewRole.enabled = guest;
             if (turnLeft)
                 foreach (var control in new[] { turnLeft, step, turnRight })
                 {
@@ -293,12 +312,13 @@ namespace StarlightCabaret
                 nav.selectOnRight = column + 1 < columns && i + 1 < page.Length ? Card(i + 1)
                     : livePreview ? turnLeft.GetComponent<MenuSelectableElement>() : element;
                 nav.selectOnUp = i >= columns ? Card(i - columns) : tabs[category].GetComponent<MenuSelectableElement>();
-                nav.selectOnDown = i + columns < page.Length ? Card(i + columns) : back;
+                bool hasNextRow = (i / columns + 1) * columns < page.Length;
+                nav.selectOnDown = hasNextRow ? Card(Math.Min(i + columns, page.Length - 1)) : back;
                 element.navigation = nav;
             }
-            for(int i=0;i<4;i++) {
+            for(int i=0;i<tabs.Length;i++) {
                 var element=tabs[i].GetComponent<MenuSelectableElement>();var nav=element.navigation;
-                nav.selectOnLeft=tabs[(i+3)%4].GetComponent<MenuSelectableElement>();nav.selectOnRight=tabs[(i+1)%4].GetComponent<MenuSelectableElement>();
+                nav.selectOnLeft=tabs[(i+tabs.Length-1)%tabs.Length].GetComponent<MenuSelectableElement>();nav.selectOnRight=tabs[(i+1)%tabs.Length].GetComponent<MenuSelectableElement>();
                 nav.selectOnDown=Card(0);nav.selectOnUp=element;element.navigation=nav;
             }
             var last=back.navigation;last.selectOnUp=Card(page.Length - 1);last.selectOnDown=last.selectOnLeft=back;
