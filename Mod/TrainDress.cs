@@ -19,7 +19,7 @@ namespace StarlightCabaret
     internal sealed class TrainDress : MonoBehaviour
     {
         internal const float Eave = 3.55f, Crown = 3.85f, HalfWidth = 1.02f, HalfLength = 2.34f;
-        Transform pivot; Vector3 lastPos, lastVel; float swingX, swingZ, rateX, rateZ; bool primed;
+        Transform pivot, lamp; Vector3 lastPos, lastVel; float swingX, swingZ, rateX, rateZ; bool primed;
         internal static int Triangles { get; private set; }
 
         internal static void Dress(Transform coach, Transform root, bool frontCoach)
@@ -122,7 +122,8 @@ namespace StarlightCabaret
             var lampGo = new GameObject("Coach lantern"); lampGo.transform.SetParent(pivot, false);
             lampGo.AddComponent<MeshFilter>().sharedMesh = lampMesh; var lampR = lampGo.AddComponent<MeshRenderer>(); lampR.sharedMaterials = lorder.Select(n => Paint(n, "Filament honey")).ToArray(); lampR.shadowCastingMode = ShadowCastingMode.Off;
             var light = coach.Find("Express carriage lantern");
-            if (light) { light.SetParent(pivot, false); light.localPosition = new Vector3(0, -.57f, 0); var l = light.GetComponent<Light>(); if (l) { l.range = Mathf.Max(l.range, 3.6f); l.intensity *= .8f; } }
+            // (The light stays a child of the coach, where the quest's check and the copies look for it, and follows the swinging lamp.)
+            if (light) { dress.lamp = light; light.localPosition = new Vector3(0, Crown - .57f, 0); var l = light.GetComponent<Light>(); if (l) { l.range = Mathf.Max(l.range, 3.6f); l.intensity *= .8f; } }
             Debug.Log("[Starlight Cabaret] Train dress: canopy of " + Triangles + " triangles in " + order.Count + " materials (" + string.Join(",", order.Where(n => !palette.ContainsKey(n))) + " not in the palette), lantern " + (light ? "hung" : "made without the old light"));
         }
 
@@ -158,6 +159,7 @@ namespace StarlightCabaret
             swingX = Mathf.Clamp(swingX, -.5f, .5f); swingZ = Mathf.Clamp(swingZ, -.5f, .5f);
             float idle = .02f * Mathf.Sin(Time.time * 1.7f + transform.GetInstanceID() * .37f) * Mathf.Clamp01(vel.magnitude);
             pivot.localRotation = Quaternion.Euler(swingX * Mathf.Rad2Deg, 0, (swingZ + idle) * Mathf.Rad2Deg);
+            if (lamp) lamp.position = pivot.TransformPoint(0, -.57f, 0);
         }
     }
 }
