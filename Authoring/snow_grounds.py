@@ -298,9 +298,7 @@ def yard_edge():
         s=x+z;w=.9+.9*wobble(s/2.3,331)
         edge[k]=max(edge[k],rise*(1-sstep(out/w))**1.3)
 edge=[0.]*(NX*NZ);yard_edge()
-# The station apron is a yard kept clear: the snow off it lies in a ploughed bank along its open north edge, broken
-# where the path from the hall comes in.
-ridge((21.6,-13.3),(33.,-13.3),.34,.75,301,gaps=((3.6,8.2),))
+# (No ploughed bank along the yard's north edge: between the wing and the line there is no room for one, 2.25.)
 # Benches facing the pond and the one by the shed: snow against their backs (north, the windward side).
 for p in layout['props']:
     if p['model']=='Bench' and (p.get('face',0)+layout['fronts']['Bench'])%360==0:behind(p['at'][0],p['at'][1],0,1,2.,.20,7300+int(p['at'][0]))
