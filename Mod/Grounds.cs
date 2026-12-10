@@ -84,6 +84,8 @@ namespace StarlightCabaret
             if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
             try { Terrain(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
+            // (2.25 drifts-b: the snow's own shader on the paints of the lying snow, and the map's snow mask under it)
+            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, new Vector2(.8f, -.6f), crests);
             Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
         }
 
@@ -126,6 +128,8 @@ namespace StarlightCabaret
         {
             JObject terrain;
             using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsTerrain.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no terrain"))) terrain = JObject.Parse(reader.ReadToEnd());
+            if (terrain["crests"] is JArray tops) crests = tops.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
+            if (terrain["mask"] is JArray rect && rect.Count == 4) snowMask = new Vector4((float)rect[0], (float)rect[1], (float)rect[2], (float)rect[3]);
             foreach (var cut in terrain["cut"])
             {
                 string name = (string)cut["part"], material = (string)cut["material"];
@@ -171,7 +175,7 @@ namespace StarlightCabaret
             top = hit && best > flat ? best : flat;
             return hit && best > flat;
         }
-        static Grounds Instance;
+        static Grounds Instance; Vector4 snowMask = new Vector4(-46, -70, 49, 33); Vector3[] crests;
         // Whether feet stand on the snow of a drift, the embankment or the gallery (the flat fields are VenueModel's).
         internal static bool OnDrift(Vector3 feet)
         {
@@ -414,6 +418,7 @@ namespace StarlightCabaret
         void Update()
         {
             float t = Time.time;
+            SnowSurface.Follow(transform);
             foreach (var f in fires) if (f.light) f.light.intensity = f.level * (1 - f.seed + f.seed * (.55f + .45f * Mathf.PerlinNoise(t * 3.1f, f.level * 7)) + f.seed * .25f * Mathf.Sin(t * 11.3f + f.level));
         }
 
