@@ -118,7 +118,9 @@ def section(i):
     if YARD[0]-.3<=x<=YARD[2]+.3 and YARD[1]-.3<=n<=YARD[3]+.3:return None
     lo,hi=TRESTLE;ramp=8
     if lo+ramp<=i<hi-ramp:return None
-    f=1. if not lo<=i<hi else (1-(i-lo+1)/(ramp+1) if i<lo+ramp else 1-(hi-i)/(ramp+1))
+    # (drifts-b: the bank keeps its full height up to where the trestle takes over and ends there in a rounded nose;
+    # it used to sink toward the plain over the last samples, and the deck then floated over it as a white ribbon)
+    f=1.
     top=PLAIN+(z-PLAIN)*f
     return top
 tops=[section(i) for i in range(N)]
