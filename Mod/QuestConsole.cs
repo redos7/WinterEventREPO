@@ -245,6 +245,8 @@ namespace StarlightCabaret
         }
         static string Clock(int seconds)=>(Math.Max(0,seconds)/60)+":"+(Math.Max(0,seconds)%60).ToString("00");
         static string Name(int actor){string name=NativeCabaretClient.NameFor(actor);name=string.IsNullOrWhiteSpace(name)?"Игрок "+actor:name;return name.Replace('\n',' ').Replace('\r',' ').Replace('\t',' ');}
+        /// «1 гость», «3 гостя», «43 гостя», «11 гостей»: n and the word in the form Russian wants after it.
+        static string Num(int n,string one,string few,string many){int t=Math.Abs(n)%100,u=t%10;return n+" "+(t>10&&t<20?many:u==1?one:u>=2&&u<=4?few:many);}
         static string Short(string text,int most)=>text==null?"":text.Length<=most?text:text.Substring(0,most-1)+"…";
         static bool Matches(string name,string filter)=>filter.Length==0||(name??"").IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0;
         // The evening's level, in the order the segments show it; a server without levels says nothing of it.
