@@ -95,14 +95,17 @@ Shader "StarlightCabaret/SnowPrint"
             half contact=mask.r, trodden=mask.g, exposed=mask.b, crest=mask.a;
             // on a packed path a leg goes in less and throws up less
             half soft=lerp(1,.5,trodden);
-            half pressed=m.r*soft, heaped=m.g*lerp(1,.35,trodden), flat=m.b;
+            // towards the cut the mark fades into the snow round it (no seam where the quad ends)
+            half edge=saturate((m.a-_Cutoff)/.3);
+            edge*=edge;
+            half pressed=m.r*soft*edge, heaped=m.g*lerp(1,.35,trodden)*edge, flat=m.b*edge;
             // the cut: a mark weaker on a path, its edge crumbled at the scale of a few grains of crust
             half crumble=hash13(floor(at*42))-.5;
             clip(m.a*lerp(1,.8,trodden)-_Cutoff+crumble*.22);
 
             // the hole and its lip, steeper than drawn so the light finds them
             half4 b=tex2D(_BumpMap,i.uv_MainTex);
-            half3 tn; tn.xy=(b.rg*2-1)*_Press*soft; tn.z=1; tn=normalize(tn);
+            half3 tn; tn.xy=(b.rg*2-1)*_Press*soft*edge; tn.z=1; tn=normalize(tn);
             float3 N=normalize(WorldNormalVector(i,tn));
 
             // wind ripples as on the snow round it, pressed out of the hole and the loose lip, flattened where trodden
@@ -124,7 +127,7 @@ Shader "StarlightCabaret/SnowPrint"
             snow*=lerp(.62,1,contact);
             snow*=lerp(.94,1.04,saturate(.5+t.y*2));
             // packed at the bottom (darker, duller), loose and bright on the lip
-            snow*=lerp(1,.6,saturate(pressed*1.25))*(1+.3*heaped);
+            snow*=lerp(1,.6,saturate(pressed*1.25))*(1+.16*heaped);
             o.Albedo=snow;
             // the sky's light does not reach the bottom of a hole
             o.Occlusion=lerp(.55,1,contact)*lerp(1,.42,saturate(pressed*1.4));
