@@ -123,7 +123,13 @@ const SNOW_FELL_DROP_DEPTH: f32 = 0.6;
 const SNOW_FELL_SHOVE: f32 = 1.5;
 const SNOW_FELL_SHOVE_PER: f32 = 0.25;
 const SNOW_FELL_SHOVE_MOST: f32 = 4.;
-/// The host's snow-fight setting multiplies H: off (no knock-downs by snow at all), mild, normal, wild.
+/// A snowman (2.25): before, anything thrown at it faster than SNOW_SMASH_THROWN knocked it all apart, a tossed snowball too.
+/// Now a lump thrown at it does so by chance (snow_fell_chance with these in place of the stance): at its top lump, that
+/// lump comes off (a snowball thrown hard 28 %, tossed 10 %, one of 0.25 thrown 92 %); lower, the whole snowman comes apart
+/// (a snowball thrown hard 12 %, tossed 4 %, 0.25 thrown 63 %, 0.36 thrown 91 %). Anything else thrown breaks it as before.
+const SNOW_TOPPLE_HEAD: f32 = 2.;
+const SNOW_TOPPLE_BODY: f32 = 0.8;
+/// The host's snow fight setting multiplies H: off (no knock-downs by snow at all), mild, normal, wild.
 const SNOW_FELL_FIGHT: [f32; 4] = [0., 0.5, 1., 2.];
 
 /// The chance (0 to 1) that a lump of radius `r` hitting somebody at `pace` (m/s along the line to them, their own pace
@@ -1334,17 +1340,18 @@ impl Room {
         self.snow_caught(caught, &knocked);
         self.snow_push();
         // A snowman is broken by whoever runs or falls into it, and by anything thrown at it hard.
-        let mut broken: Vec<(usize, Vector, Vector)> = Vec::new();
+        // (Which, where, how its lumps go, from which lump up: 0 all of it.)
+        let mut broken: Vec<(usize, Vector, Vector, usize)> = Vec::new();
         for m in 0..self.snow.men.len() {
             let Some(stack) = self.snow.men[m].clone() else { continue };
-            'lumps: for lump in &stack.lumps {
+            'lumps: for (place, lump) in stack.lumps.iter().enumerate() {
                 let r = self.snow.lumps[*lump].radius;
                 let at = self.physics.bodies[self.snow_body(*lump)].translation();
                 for (_, q, pace, down, half) in &people {
                     let to = Vector::new(at.x - q.x, 0., at.z - q.z);
                     let toward = to.try_normalize().map_or(0., |n| n.dot(*pace));
                     if to.length() < r + 0.40 && (q.y - at.y).abs() < half + r && toward > if *down { 1.2 } else { SNOW_SMASH_PACE } {
-                        broken.push((m, at, *pace * 0.55 + Vector::Y * 1.2));
+                        broken.push((m, at, *pace * 0.55 + Vector::Y * 1.2, 0));
                         break 'lumps;
                     }
                 }
@@ -1356,15 +1363,35 @@ impl Room {
                     let (q, v) = (other.translation(), other.linvel());
                     let reach = r + self.snow.lumps.iter().find(|l| l.prop == k).map_or(0.28, |l| l.radius);
                     if q.distance(at) < reach + 0.06 && v.length() > SNOW_SMASH_THROWN && (at - q).dot(v) > 0. && self.prop_holders(k).next().is_none() {
-                        broken.push((m, at, v * 0.5 + Vector::Y * 1.0));
+                        // A lump of snow by chance (2.25), one roll a blow; the top one only that lump.
+                        let thrown = self.snow.lumps.iter().position(|l| l.prop == k);
+                        let top = place + 1 == stack.lumps.len() && place > 0;
+                        if let Some(t) = thrown {
+                            let key = (k, -(m as i32) - 1);
+                            if self.snow.rolls.contains_key(&key) {
+                                continue;
+                            }
+                            self.snow.rolls.insert(key, self.tick);
+                            let pace = v.dot((at - q).try_normalize().unwrap_or(Vector::ZERO)).max(0.);
+                            let fight = SNOW_FELL_FIGHT[(self.snow.fight as usize).min(3)].max(0.25);
+                            let chance = snow_fell_chance(self.snow.lumps[t].radius, pace, fight * if top { SNOW_TOPPLE_HEAD } else { SNOW_TOPPLE_BODY });
+                            let dice = snow_dice(self.tick, k, -(m as i32) - 1);
+                            if snow_trace() {
+                                eprintln!("snow_trace tick {} snowman {m} lump {place} hit by r {:.2} at {pace:.2} chance {chance:.3} dice {dice:.3}", self.tick, self.snow.lumps[t].radius);
+                            }
+                            if dice >= chance {
+                                continue;
+                            }
+                        }
+                        broken.push((m, at, v * 0.5 + Vector::Y * 1.0, if top && thrown.is_some() { place } else { 0 }));
                         break 'lumps;
                     }
                 }
             }
         }
-        for (man, at, velocity) in broken {
+        for (man, at, velocity, from) in broken {
             if self.snow.men[man].is_some() {
-                self.snow_part(man, 0, velocity);
+                self.snow_part(man, from, velocity);
                 self.snow_puff(at, 0.5, vec![]);
             }
         }
@@ -2527,6 +2554,51 @@ mod snow_regression {
         assert_eq!(nudge(&mut r), 0., "seated");
     }
 
+    /// `n` lumps of `rad` thrown at `v` m/s at lump `part` of the estate's first snowman from 3 m, each at another tick:
+    /// how many took something off it, and how many all of it.
+    fn snowman_shots_at(rad: f32, v: f32, part: usize, n: usize) -> (usize, usize) {
+        let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let def = map.snowmen[0].clone();
+        let (mut parted, mut whole) = (0, 0);
+        for k in 0..n {
+            let mut r = field(1, [def.at[0] - 8., def.at[2] + 6.]);
+            let man = r.snow.men.iter().position(|m| m.as_ref().is_some_and(|m| m.authored == 0)).unwrap();
+            let lumps = r.snow.men[man].clone().unwrap().lumps;
+            for _ in 0..k {
+                r.step();
+            }
+            let target = lump_at(&r, lumps[part.min(lumps.len() - 1)]);
+            let from = target + Vector::new(-3., 0.1 + 0.004 * k as f32, 0.01 * k as f32);
+            let ball = set_down(&mut r, rad, from);
+            let body = r.snow_body(ball);
+            let way = (target - from).normalize();
+            r.physics.bodies[body].set_linvel(way * v + Vector::Y * (3. / v) * 4.9, true);
+            for _ in 0..crate::ticks(2.) {
+                r.step();
+            }
+            let after = r.snow.men[man].as_ref().map_or(0, |m| m.lumps.len());
+            parted += (after < lumps.len()) as usize;
+            whole += (after == 0) as usize;
+        }
+        (parted, whole)
+    }
+    /// What lumps thrown at the estate's first snowman do to it: `cargo test --release snowman_shots -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn snowman_shots() {
+        for (rad, v) in [(0.10f32, 14.0f32), (0.10, 3.5), (0.17, 14.), (0.25, 7.8), (0.36, 3.4)] {
+            let line: Vec<String> = (0..3).map(|part| { let (p, w) = snowman_shots_at(rad, v, part, 24); format!("lump{part} {p}/24 (all apart {w})") }).collect();
+            eprintln!("snowman_shots r {rad} v {v}: {}", line.join(" "));
+        }
+    }
+    #[test]
+    fn a_snowman_comes_apart_by_chance_a_snowball_now_and_then_takes_its_head_off_a_big_lump_nearly_always_all_of_it() {
+        // (2.25; before, every one of these took the whole snowman apart.)
+        let (heads, whole) = snowman_shots_at(0.10, 14., 2, 24);
+        assert!((1..=12).contains(&heads) && whole == 0, "snowballs at its head: {heads}/24 heads off, {whole} all apart");
+        let (_, whole) = snowman_shots_at(0.36, 3.4, 0, 12);
+        assert!(whole >= 9, "a big lump at its foot: {whole}/12 all apart");
+    }
     // ---- 2.25: knocked down by chance
     #[test]
     fn snow_fell_table() {
