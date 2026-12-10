@@ -179,7 +179,6 @@ namespace StarlightCabaret
                     float trough = kind == Kind.Roll ? Mathf.Sqrt(Mathf.Clamp01(1 - across * across / .4f)) : Mathf.SmoothStep(0, 1, (.68f - across) / .45f);
                     float depth = kind == Kind.Slide ? .024f : kind == Kind.Body ? .034f : .03f;
                     h = -depth * deep * trough;
-                    if (kind == Kind.Slide) h -= .012f * deep * Mathf.Exp(-Mathf.Pow((Mathf.Abs(u) - .4f) / .09f, 2));
                     if (kind == Kind.Roll) h += .002f * deep * (Mathf.PerlinNoise(u * 9, 1.3f) - .5f) * trough;
                     h += .011f * rim * Mathf.Exp(-Mathf.Pow((across - .79f) / .09f, 2));
                     h *= ends;
@@ -419,7 +418,7 @@ namespace StarlightCabaret
                 var back = point - h.normalized * (step * .5f);
                 t.On = Section(t, back, normal, h.normalized, out t.L, out t.R, out t.NL, out t.NR);
                 // (it begins narrow, where the body first bites in)
-                var mid0 = (t.L + t.R) * .5f; t.L = Vector3.Lerp(mid0, t.L, .3f); t.R = Vector3.Lerp(mid0, t.R, .3f);
+                var mid0 = (t.L + t.R) * .5f; t.L = Vector3.Lerp(mid0, t.L, .55f); t.R = Vector3.Lerp(mid0, t.R, .55f);
                 return;
             }
             if (d.magnitude < step) return;
@@ -442,7 +441,7 @@ namespace StarlightCabaret
             {
                 // the last piece runs out to a point
                 int q = t.Index * 4; var mid = (c.V[q + 1] + c.V[q + 2]) * .5f;
-                c.V[q + 1] = Vector3.Lerp(mid, c.V[q + 1], .3f); c.V[q + 2] = Vector3.Lerp(mid, c.V[q + 2], .3f); c.Dirty = true;
+                c.V[q + 1] = Vector3.Lerp(mid, c.V[q + 1], .55f); c.V[q + 2] = Vector3.Lerp(mid, c.V[q + 2], .55f); c.Dirty = true;
             }
             t.Chunk = null; t.Pieces = 0;
         }
