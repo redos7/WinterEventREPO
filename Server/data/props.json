@@ -211,5 +211,119 @@
    -20.6
   ],
   "pushable": false
+ },
+ {
+  "kind": "stall_bell",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.075,
+   "radius": 0.035
+  },
+  "mass": 0.5,
+  "position": [
+   19.88,
+   0.825,
+   -23.7
+  ],
+  "friction": 0.6,
+  "restitution": 0.15
+ },
+ {
+  "kind": "stall_cocoa",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.075,
+   "radius": 0.062
+  },
+  "mass": 0.4,
+  "position": [
+   19.88,
+   0.825,
+   -24.3
+  ],
+  "friction": 0.5,
+  "restitution": 0.1
+ },
+ {
+  "kind": "stall_mug",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.0475,
+   "radius": 0.048
+  },
+  "mass": 0.3,
+  "position": [
+   19.84,
+   0.7975,
+   -26.36
+  ],
+  "friction": 0.5,
+  "restitution": 0.1
+ },
+ {
+  "kind": "stall_mug",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.0475,
+   "radius": 0.048
+  },
+  "mass": 0.3,
+  "position": [
+   19.64,
+   0.7975,
+   -26.36
+  ],
+  "friction": 0.5,
+  "restitution": 0.1
+ },
+ {
+  "kind": "stall_log",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.11,
+    0.4,
+    0.11
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   20.2,
+   0.055,
+   -27.62
+  ],
+  "rotation": [
+   0.7071068,
+   0,
+   0,
+   0.7071068
+  ],
+  "friction": 0.8,
+  "restitution": 0.05
+ },
+ {
+  "kind": "stall_log",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.11,
+    0.4,
+    0.11
+   ]
+  },
+  "mass": 1.0,
+  "position": [
+   19.88,
+   0.055,
+   -27.7
+  ],
+  "rotation": [
+   0.7071068,
+   0,
+   0,
+   0.7071068
+  ],
+  "friction": 0.8,
+  "restitution": 0.05
  }
 ]

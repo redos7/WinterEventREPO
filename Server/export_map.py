@@ -93,7 +93,9 @@ def dress(m):
    for n,(edge,top) in enumerate(((1.72,2.47),(1.40,2.65),(1.08,2.81),(.76,2.96),(.44,3.11),(.12,3.28))):
     boxes.append((' roof %d'%n,-edge,edge,2.30 if n==0 else boxes[-1][4],top,-1.62,.72))
    boxes+=[(' post',-1.50,-1.38,.75,1.98,1.41,1.53),(' post',1.38,1.50,.75,1.98,1.41,1.53),
-           (' crates',-2.27,-1.63,0,.86,.06,.54),(' crate',-2.17,-1.63,0,.40,.66,1.10),(' easel',1.72,2.44,0,1.30,1.19,1.81)]
+           (' crates',-2.27,-1.63,0,.86,.06,.54),(' crate',-2.17,-1.63,0,.40,.66,1.10),(' easel',1.72,2.44,0,1.30,1.19,1.81),
+           # 2.25 pass 2 (Authoring/stall225/build_props.py): a covered woodpile against the right wall, solid as drawn
+           (' woodpile',1.58,2.22,0,.74,-1.19,.09)]
    for label,x0,x1,y0,y1,z0,z1 in boxes:
     at=placed(item,(x0+x1)/2,(z0+z1)/2);box=dict(name='Grounds MarketStall'+label,center=[at[0],round(floor+k*(y0+y1)/2,3),at[1]],size=[round(k*(x1-x0),3),round(k*(y1-y0),3),round(k*(z1-z0),3)],yaw=yaw)
     m['colliders'].append(box);added.append(box)
