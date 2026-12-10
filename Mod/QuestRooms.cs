@@ -74,10 +74,13 @@ namespace StarlightCabaret
         void OnDestroy(){if(Instance==this)Instance=null;Clear();}
         void Clear(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();foreach(var h in hidden)if(h.Root)Destroy(h.Root);hidden.Clear();huntRound=huntFound=-1;huntRunning=false;if(holder)Destroy(holder.gameObject);holder=null;views=Array.Empty<View>();built=null;minutes=results=-1;struck=0;}
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
-        Label Text(string name,Vector3 position,Vector3 normal,Vector2 size,float max,Color color)
+        Label Text(string name,Vector3 position,Vector3 normal,Vector2 size,float max,Color color,Treatment? festive=null)
         {
-            var go=new GameObject(name);go.transform.SetParent(holder,true);go.transform.position=position+normal*.03f;go.transform.rotation=Quaternion.LookRotation(-normal,Vector3.up);
-            var text=go.AddComponent<TextMeshPro>();if(font)text.font=font;text.rectTransform.sizeDelta=size;text.alignment=TextAlignmentOptions.Center;text.enableAutoSizing=true;text.fontSizeMin=.4f;text.fontSizeMax=max;
+            TextMeshPro text;
+            if(festive.HasValue){text=FestiveLettering.Letter(holder,name,festive.Value,FestiveLettering.Seed(name),size,"",max,color);text.transform.SetParent(holder,true);}
+            else{var made=new GameObject(name);made.transform.SetParent(holder,true);text=made.AddComponent<TextMeshPro>();if(font)text.font=font;}
+            var go=text.gameObject;go.transform.position=position+normal*.03f;go.transform.rotation=Quaternion.LookRotation(-normal,Vector3.up);
+            text.rectTransform.sizeDelta=size;text.alignment=TextAlignmentOptions.Center;text.enableAutoSizing=true;text.fontSizeMin=.4f;text.fontSizeMax=max;
             text.color=color;text.richText=true;text.textWrappingMode=TextWrappingModes.Normal;text.overflowMode=TextOverflowModes.Truncate;text.text="";
             return new Label{Text=text};
         }
@@ -169,7 +172,8 @@ namespace StarlightCabaret
                 var puzzle=(JObject)room["puzzle"];var b=(JArray)room["board"];float yaw=(float)b[3]*Mathf.Deg2Rad;var normal=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
                 var view=new View{Id=(string)room["id"],Title=(string)room["title"],Type=(string)puzzle["type"],Def=room,Limit=(int)room["limit"],Index=list.Count};
                 view.BoardAt=new Vector3((float)b[0],(float)b[1],(float)b[2]);view.BoardNormal=normal;
-                view.Board=Text("Quest board • "+view.Id,view.BoardAt,normal,new Vector2(2.0f,1.05f),1.6f,new Color(.93f,.9f,.8f));
+                view.Board=Text("Quest board • "+view.Id,view.BoardAt,normal,new Vector2(2.0f,1.05f),2.4f,new Color(.95f,.94f,.88f),Treatment.Chalk);
+                // (2.25) The rooms' carved frames already hold a dark slate: the lettering on it is chalk now.
                 var centre=V(room["center"]);view.Centre=centre;
                 Label Mark(Vector3 at,float size=.5f)=>Text("Quest mark • "+view.Id,at,(new Vector3(centre.x,at.y,centre.z)-at).sqrMagnitude>.01f?(new Vector3(centre.x,at.y,centre.z)-at).normalized:Vector3.back,new Vector2(size*2.4f,size),size*6,Color.white);
                 switch(view.Type)
