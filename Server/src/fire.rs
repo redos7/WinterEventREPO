@@ -188,6 +188,17 @@ impl Room {
         let s = &mut self.fires.state[i];
         s.wet = (s.wet + amount / fire_size(kind)).min(2.);
     }
+    /// A snowball burst (snow.rs) in or on a fire: thrown in earnest it bursts on the logs before it can melt there,
+    /// and the snow of it goes into the coals all the same — a hiss, steam, the fire damped as by one melted in it.
+    pub(crate) fn fire_snow_burst(&mut self, at: Vector, size: f32) {
+        for i in 0..self.fires.state.len() {
+            if self.fire_defs_cache()[i].kind == FireKind::Candle || !self.fire_in_bed(i, at, size.max(0.1) + 0.15) { continue; }
+            self.fire_wet(i, FIRE_SNOWBALL_WET * (size / SNOW_BASE).powi(3).max(0.5));
+            self.fire_event("hiss", at, size, Some(i));
+            self.fire_event("steam", at, size, Some(i));
+            return;
+        }
+    }
     /// Who holds a prop (the first of them), or 0.
     fn fire_holder(&self, prop: usize) -> i32 { self.prop_holders(prop).next().unwrap_or(0) }
 
@@ -746,6 +757,21 @@ mod fire_tests {
         let mut gone = None;
         for t in 0..crate::ticks(2.) { r.step(); if r.snow.lumps[l].state == LumpState::Stock { gone = Some(t); break; } }
         assert!(gone.is_some(), "melted, not rolled away: at {:?}", r.physics.bodies[body].translation() - foot);
+    }
+
+    #[test]
+    fn a_snowball_bursting_on_the_logs_hisses_and_damps_the_fire() {
+        let mut r = room();
+        let foot = r.fire_foot(CAMP);
+        let before = r.fire_level(CAMP);
+        r.snow_burst(foot + Vector::new(0.2, 0.15, 0.), SNOW_MIN, 0, Vector::ZERO, vec![], 0);
+        assert!(events(&r).contains(&"hiss") && events(&r).contains(&"steam"));
+        secs(&mut r, 1.);
+        assert!(r.fire_level(CAMP) < before, "damped: {} -> {}", before, r.fire_level(CAMP));
+        // A burst well away from any fire tells nothing.
+        let n = r.fires.serial;
+        r.snow_burst(foot + Vector::new(4., 0.1, 0.), SNOW_MIN, 0, Vector::ZERO, vec![], 0);
+        assert_eq!(r.fires.serial, n);
     }
 
     #[test]
