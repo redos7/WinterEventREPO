@@ -38,8 +38,15 @@ const PETARD_KICK: f32 = 3.2;
 const PETARD_SNOW_REACH: f32 = 1.0;
 const PETARD_SNOWBALL: f32 = 0.14;
 const PETARD_MAN_REACH: f32 = 1.2;
-const PETARD_PERSON_REACH: f32 = 1.5;
+const PETARD_PERSON_REACH: f32 = 2.2;
 const PETARD_SHOVE: f32 = 2.4;
+/// 2.25 pass 2: people on their feet within PETARD_DOWN_REACH (× power: a thump under snow 0.48 m) are knocked down —
+/// the stock tumble, as by a cracker gone off in the hand; the thrower too. Further out to PETARD_PERSON_REACH: the shove.
+const PETARD_DOWN_REACH: f32 = 1.2;
+/// Once down by a bang, not down by another for this long (a chain of three keeps nobody on the ground).
+const PETARD_DOWN_CALM: f64 = 4.0;
+/// Nobody is knocked down or shoved where the ground falls away by more than this nearby.
+const PETARD_DROP: f32 = 0.35;
 /// Under a lump of snow the bang is a thump: this much of its push.
 const PETARD_MUFFLED: f32 = 0.4;
 /// One in this many is a dud (fizzles and smokes).
@@ -55,6 +62,8 @@ struct Petards {
     lit: Vec<PetardLit>,
     bangs: Vec<PetardBang>,
     cooldown: BTreeMap<i32, u64>,
+    /// Who was knocked down by a bang, when (PETARD_DOWN_CALM).
+    downed: BTreeMap<i32, u64>,
     serial: u64,
     /// The last packet each player opened (prop kept in hand and the two others), for clients' little show.
     opened: BTreeMap<i32, PetardOpened>,
@@ -71,8 +80,10 @@ struct PetardBang { n: u64, lit: u64, at: [f32; 3], tick: u64,
     actor: i32,
     /// Who held it when it went off (0: nobody).
     hand: i32,
-    /// Who was shoved.
-    shoved: Vec<i32> }
+    /// Who was shoved (only shoved).
+    shoved: Vec<i32>,
+    /// Who was knocked down by it (the holder of a cracker gone off in the hand too).
+    downed: Vec<i32> }
 #[derive(Serialize, Clone)]
 struct PetardOpened { tick: u64, kept: usize, others: Vec<usize> }
 
@@ -216,6 +227,8 @@ impl Room {
         let tick = self.tick;
         self.festive.petards.bangs.retain(|b| tick.saturating_sub(b.tick) < keep);
         self.festive.petards.opened.retain(|_, o| tick.saturating_sub(o.tick) < keep);
+        let calm = crate::ticks(PETARD_DOWN_CALM);
+        self.festive.petards.downed.retain(|_, t| tick.saturating_sub(*t) < calm);
         // What it would do if it banged now, for clients to play the right one on time.
         for k in 0..self.festive.petards.lit.len() {
             let prop = self.festive.petards.lit[k].prop;
@@ -251,13 +264,15 @@ impl Room {
         let muffle = self.petard_muffle(at);
         let kind = forced.unwrap_or(if l.dud || matches!(muffle, Some("ice" | "stage")) { "fizzle" } else if muffle.is_some() { "thump" } else { "bang" });
         let hand = self.prop_holders(prop).next().unwrap_or(0);
-        let mut shoved = Vec::new();
+        let (mut shoved, mut downed) = (Vec::new(), Vec::new());
         if kind != "fizzle" {
             let power = if kind == "thump" { PETARD_MUFFLED } else { 1. };
-            if hand != 0 { self.petard_hand(hand, at); }
+            if hand != 0 && self.petard_hand(hand, at) { downed.push(hand); }
             self.petard_kick_props(at, prop, power);
             self.petard_snow(at, power);
-            shoved = self.petard_shove(at, hand, power);
+            let (s, d) = self.petard_shove(at, hand, power);
+            shoved = s;
+            downed.extend(d);
             // The next ones along a chain.
             let mut near: Vec<(f32, usize)> = self.festive.items.values()
                 .filter(|i| i.kind == PETARD && i.owner == 0 && i.prop != prop && !self.festive.petards.packs.contains_key(&i.prop) && !self.petard_lit_prop(i.prop))
@@ -271,7 +286,7 @@ impl Room {
         }
         let s = &mut self.festive.petards;
         s.serial += 1;
-        s.bangs.push(PetardBang { n: s.serial, lit: l.n, at: at.to_array(), tick: self.tick, kind, actor: l.actor, hand, shoved });
+        s.bangs.push(PetardBang { n: s.serial, lit: l.n, at: at.to_array(), tick: self.tick, kind, actor: l.actor, hand, shoved, downed });
         if s.bangs.len() > PETARD_BANGS_KEPT { s.bangs.remove(0); }
         if petard_trace() { eprintln!("PETARD bang n {} lit {} {kind} at {:?} hand {hand} tick {} wall {:.1}", s.serial, l.n, at.to_array(), self.tick, wall_ms()); }
         // The paper is spent: back to stock.
@@ -280,15 +295,31 @@ impl Room {
         self.revision += 1;
     }
     /// Gone off in the hand: harmless, a flash and a hop back, down for a moment (the stock knock, no damage).
-    fn petard_hand(&mut self, actor: i32, at: Vector) {
-        let berth = self.activities.berths.contains(&actor);
-        let Some(p) = self.players.get_mut(&actor) else { return };
+    /// Whether it knocked the holder down (not when seated, riding, flying, in a quest team, down already or calm).
+    fn petard_hand(&mut self, actor: i32, at: Vector) -> bool {
+        let tick = self.tick;
+        let barred = self.activities.berths.contains(&actor) || self.quest.teams.contains_key(&actor)
+            || self.festive.petards.downed.get(&actor).is_some_and(|t| tick.saturating_sub(*t) < crate::ticks(PETARD_DOWN_CALM));
+        let Some(p) = self.players.get_mut(&actor) else { return false };
         p.grab = None;
-        if p.seat.is_some() || berth || p.role.flying || p.tumble.is_some() { return; }
+        if p.seat.is_some() || barred || p.role.flying || p.tumble.is_some() || p.knocked.is_some() { return false; }
         let middle = self.physics.bodies[p.body].translation();
         let back = Vector::new(middle.x - at.x, 0., middle.z - at.z).normalize_or_zero();
         p.knocked = Some(back * 1.4 + Vector::Y * 2.2);
         p.knock_down = 1.;
+        self.festive.petards.downed.insert(actor, tick);
+        true
+    }
+    /// Whether the ground falls away by more than PETARD_DROP anywhere within 1.5 m of a body (where a fall could roll it).
+    fn petard_near_drop(&self, collider: ColliderHandle, at: Vector, feet: f32) -> bool {
+        let filter = QueryFilter::default().exclude_sensors().exclude_collider(collider);
+        (0..8).any(|k| {
+            let a = k as f32 * std::f32::consts::FRAC_PI_4;
+            [0.75f32, 1.5].iter().any(|d| {
+                let from = Vector::new(at.x + a.cos() * d, at.y, at.z + a.sin() * d);
+                self.physics.cast_ray(&Ray::new(from, -Vector::Y), 3., true, filter).map_or(true, |(_, t)| from.y - t < feet - PETARD_DROP)
+            })
+        })
     }
     fn petard_kick_props(&mut self, at: Vector, own: usize, power: f32) {
         for i in 0..self.props.len() {
@@ -336,27 +367,40 @@ impl Room {
             }
         }
     }
-    /// People on their feet near it are shoved away from it, never toward a drop and never somebody seated, riding,
-    /// flying, down already or in a quest team.
-    fn petard_shove(&mut self, at: Vector, hand: i32, power: f32) -> Vec<i32> {
-        let mut shoved = Vec::new();
-        let who: Vec<i32> = self.players.iter().filter(|(a, p)| **a != hand && p.seat.is_none() && p.tumble.is_none() && !p.role.flying &&
-            !self.activities.berths.contains(a) && !self.quest.teams.contains_key(a)).map(|(a, _)| *a).collect();
+    /// People on their feet near it: within PETARD_DOWN_REACH × power knocked down (the stock tumble, away from it; the
+    /// thrower as anyone), further out to PETARD_PERSON_REACH shoved away from it. Never somebody seated, riding, flying,
+    /// down already, in a quest team or the wing, nor where the ground falls away by more than PETARD_DROP; a body
+    /// down by a bang less than PETARD_DOWN_CALM ago is only shoved. No damage. (Shoved, knocked down.)
+    fn petard_shove(&mut self, at: Vector, hand: i32, power: f32) -> (Vec<i32>, Vec<i32>) {
+        let (mut shoved, mut downed) = (Vec::new(), Vec::new());
+        let tick = self.tick;
+        let who: Vec<i32> = self.players.iter().filter(|(a, p)| **a != hand && p.seat.is_none() && p.tumble.is_none() && p.knocked.is_none()
+            && !p.role.flying && p.wing.is_none() && !self.activities.berths.contains(a) && !self.quest.teams.contains_key(a)).map(|(a, _)| *a).collect();
         for actor in who {
             let p = &self.players[&actor];
             let middle = self.physics.bodies[p.body].translation();
             let feet = middle.y - p.half();
             let flat = Vector::new(middle.x - at.x, 0., middle.z - at.z);
             let d = flat.length();
-            if flat.length() >= PETARD_PERSON_REACH || at.y > middle.y + p.half() + 0.4 || at.y < feet - 0.6 { continue; }
+            if d >= PETARD_PERSON_REACH || at.y > middle.y + p.half() + 0.4 || at.y < feet - 0.6 { continue; }
             let way = flat.try_normalize().unwrap_or(Vector::X);
+            let calm = self.festive.petards.downed.get(&actor).is_some_and(|t| tick.saturating_sub(*t) < crate::ticks(PETARD_DOWN_CALM));
+            if d < PETARD_DOWN_REACH * power && !calm && !self.petard_near_drop(p.collider, middle, feet) {
+                let near = d / (PETARD_DOWN_REACH * power);
+                let p = self.players.get_mut(&actor).unwrap();
+                p.knocked = Some(way * (2.0 - 0.8 * near) * power.max(0.6) + Vector::Y * 1.8);
+                p.knock_down = 1.;
+                self.festive.petards.downed.insert(actor, tick);
+                downed.push(actor);
+                continue;
+            }
             let near = d.min(PETARD_PERSON_REACH) / PETARD_PERSON_REACH;
             let speed = (PETARD_SHOVE * (1. - near * near) * power).min(PETARD_SHOVE);
             if speed < 0.3 { continue; }
-            // Ground at least within a step where it would take them.
+            // Ground where it would take them, no lower than PETARD_DROP below their feet.
             let ahead = Vector::new(middle.x, middle.y, middle.z) + way * 0.8;
             let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
-            let ground = self.physics.cast_ray(&Ray::new(ahead, -Vector::Y), p.half() + 0.6, true, filter).is_some();
+            let ground = self.physics.cast_ray(&Ray::new(ahead, -Vector::Y), p.half() + PETARD_DROP, true, filter).is_some();
             if !ground { continue; }
             // As the stock game's shove does (the express, a thrown crate): the body is given the pace, here with a
             // little lift so that its idle grip does not stop it dead; it lands a step or so away.
@@ -366,7 +410,7 @@ impl Room {
             self.physics.bodies[body].set_linvel(Vector::new(flat.x, v.y.max(0.) + 1.0 + 0.3 * speed, flat.z), true);
             shoved.push(actor);
         }
-        shoved
+        (shoved, downed)
     }
 
     fn petard_snapshot(&self) -> Value {
@@ -561,11 +605,13 @@ mod petard_tests {
         r.petard_light(a, 1, 0.1);
         secs(&mut r, 0.2);
         assert_eq!(r.festive.petards.bangs.last().unwrap().kind, "bang");
-        assert_eq!(r.festive.petards.bangs.last().unwrap().shoved, vec![2]);
+        assert_eq!(r.festive.petards.bangs.last().unwrap().shoved, Vec::<i32>::new());
+        assert_eq!(r.festive.petards.bangs.last().unwrap().downed, vec![2], "1 m off: down; the seated one not");
         secs(&mut r, 0.3);
         let moved = r.physics.bodies[r.players[&2].body].translation() - before2;
-        assert!(moved.x < -0.2 && moved.length() < 1.0, "shoved away a little: {moved:?}");
-        assert!(r.players[&2].tumble.is_none(), "a shove, not a knock-down");
+        assert!(moved.x < -0.2 && moved.length() < 1.5, "down away from it: {moved:?}");
+        assert!(r.players[&2].tumble.is_some(), "a knock-down");
+        assert!(r.players[&3].tumble.is_none() && r.players[&3].seat.is_some());
         let _ = three;
         assert!(r.festive.petards.lit.iter().any(|l| l.prop == b), "the next caught");
         secs(&mut r, 2.5);
@@ -652,5 +698,139 @@ mod petard_tests {
         let wing = Vector::from_array(r.map.origin) + Vector::new((b[0] + b[2]) / 2., 0., (b[1] + b[3]) / 2.);
         assert_eq!(r.petard_rules(2, wing), Err("petards_here".into()));
         assert!(r.petard_rules(2, field(&r)).is_ok());
+    }
+    /// A bare bang at `at` on the ground (a lit cracker of player 1's, fuse out now).
+    fn bang_at(r: &mut Room, at: Vector) -> PetardBang {
+        let q = single(r, at);
+        r.petard_light(q, 1, 0.02);
+        for _ in 0..crate::ticks(0.1) { r.step(); }
+        r.festive.petards.bangs.last().unwrap().clone()
+    }
+    /// Seconds until `actor`, keys held forward from now, is up again.
+    fn get_up(r: &mut Room, actor: i32) -> f32 {
+        for t in 0..crate::ticks(8.) {
+            let seq = r.players[&actor].last_seq + 1;
+            r.input(actor, Input { seq, direction: [0., 1.], ..Default::default() }).unwrap();
+            r.step();
+            if r.players[&actor].tumble.is_none() { return t as f32 / TICK_HZ as f32; }
+        }
+        99.
+    }
+    fn floor_of(r: &Room, at: Vector) -> Vector {
+        let ground = r.physics.cast_ray(&Ray::new(at + Vector::Y * 3., -Vector::Y), 6., true, QueryFilter::default()).unwrap().1;
+        at + Vector::Y * (3. - ground)
+    }
+
+    #[test]
+    fn a_bang_knocks_down_everyone_within_1_2_m_the_thrower_too_and_only_shoves_out_to_2_2_m() {
+        let mut r = room();
+        r.join(4, "guest 4".into()).unwrap();
+        let floor = floor_of(&r, field(&r));
+        stand(&mut r, 1, floor + Vector::new(0.7, 0.95, 0.));   // the thrower, close
+        stand(&mut r, 2, floor + Vector::new(-0.3, 0.95, 0.));  // at his feet
+        stand(&mut r, 3, floor + Vector::new(0., 0.95, 1.9));   // 1.9 m
+        stand(&mut r, 4, floor + Vector::new(0., 0.95, -3.0));  // out of reach
+        secs(&mut r, 0.3);
+        // The drop guard: ground 0.35 m and more below one's feet within 1.5 m.
+        let p = &r.players[&2];
+        let middle = r.physics.bodies[p.body].translation();
+        let feet = middle.y - p.half();
+        assert!(!r.petard_near_drop(p.collider, middle, feet));
+        assert!(r.petard_near_drop(p.collider, middle, feet + 0.4), "as on a ledge 0.4 m high");
+        assert!(!r.petard_near_drop(p.collider, middle, feet + 0.3), "a step of 0.3 m is not a drop");
+        let three = r.physics.bodies[r.players[&3].body].translation();
+        let bang = bang_at(&mut r, floor + Vector::Y * 0.03);
+        assert_eq!(bang.kind, "bang");
+        let mut downed = bang.downed.clone(); downed.sort();
+        assert_eq!(downed, vec![1, 2], "the thrower and the one at his feet are down");
+        assert_eq!(bang.shoved, vec![3], "1.9 m: only a shove");
+        secs(&mut r, 0.2);
+        assert!(r.players[&1].tumble.is_some() && r.players[&2].tumble.is_some());
+        assert!(r.players[&3].tumble.is_none() && r.players[&4].tumble.is_none());
+        let moved = r.physics.bodies[r.players[&3].body].translation() - three;
+        assert!(moved.z > 0.03 && moved.length() < 0.8, "shoved a little away: {moved:?}");
+        // Down for the stock lock (1 s), then up on a walking key once lain still (the world has no damage at all).
+        let lay = get_up(&mut r, 2);
+        assert!(lay + 0.3 > 0.95 && lay < 4., "down {lay:.2} s + 0.3, then up");
+    }
+
+    #[test]
+    fn nobody_seated_riding_flying_in_a_quest_team_or_the_wing_or_by_a_drop_is_knocked_down() {
+        let mut r = room();
+        r.join(4, "guest 4".into()).unwrap();
+        r.join(5, "guest 5".into()).unwrap();
+        let floor = floor_of(&r, field(&r));
+        for (k, a) in [1, 2, 3, 4, 5].iter().enumerate() {
+            let w = k as f32 * std::f32::consts::TAU / 5.;
+            stand(&mut r, *a, floor + Vector::new(w.cos() * 0.6, 0.95, w.sin() * 0.6));
+        }
+        secs(&mut r, 0.3);
+        r.players.get_mut(&1).unwrap().seat = Some(0);
+        r.activities.berths[0] = 2;
+        r.players.get_mut(&3).unwrap().role.flying = true;
+        r.quest.teams.insert(4, 1);
+        r.players.get_mut(&5).unwrap().wing = Some(0);
+        let bang = bang_at(&mut r, floor + Vector::Y * 0.03);
+        assert!(bang.downed.is_empty() && bang.shoved.is_empty(), "{:?} {:?}", bang.downed, bang.shoved);
+    }
+
+    #[test]
+    fn a_chain_of_three_knocks_one_down_once_and_after_the_calm_again() {
+        let mut r = room();
+        let floor = floor_of(&r, field(&r));
+        stand(&mut r, 2, floor + Vector::new(0.5, 0.95, 0.5));
+        secs(&mut r, 0.3);
+        let a = single(&mut r, floor + Vector::new(0., 0.03, 0.));
+        let _ = single(&mut r, floor + Vector::new(0.4, 0.03, 0.));
+        let _ = single(&mut r, floor + Vector::new(0.8, 0.03, 0.));
+        secs(&mut r, 0.2);
+        r.petard_light(a, 1, 0.05);
+        let mut seen: Vec<PetardBang> = Vec::new();
+        for _ in 0..crate::ticks(2.) {
+            r.step();
+            for b in &r.festive.petards.bangs { if !seen.iter().any(|x| x.n == b.n) { seen.push(b.clone()); } }
+        }
+        let down = 2. + get_up(&mut r, 2);
+        let bangs: Vec<_> = seen.iter().filter(|b| b.kind == "bang").collect();
+        assert_eq!(bangs.len(), 3);
+        assert_eq!(bangs.iter().map(|b| b.downed.len()).sum::<usize>(), 1, "down once for the three");
+        assert!(bangs[0].downed == vec![2]);
+        assert!(down < 4., "not kept on the ground: {down:.2} s from the first bang");
+        // Still within the calm: a shove only. After it: down again.
+        stand(&mut r, 2, floor + Vector::new(0.4, 0.95, 0.)); secs(&mut r, 0.3);
+        r.festive.petards.downed.insert(2, r.tick - crate::ticks(PETARD_DOWN_CALM) + crate::ticks(1.));
+        let b = bang_at(&mut r, floor + Vector::Y * 0.03);
+        assert!(b.downed.is_empty() && b.shoved == vec![2], "calm: {:?} {:?}", b.downed, b.shoved);
+        secs(&mut r, 1.5);
+        stand(&mut r, 2, floor + Vector::new(0.4, 0.95, 0.)); secs(&mut r, 0.3);
+        let b = bang_at(&mut r, floor + Vector::Y * 0.03);
+        assert_eq!(b.downed, vec![2], "calm over");
+    }
+
+    #[test]
+    fn a_thump_under_snow_knocks_down_only_within_half_a_metre_and_a_fizzle_nobody() {
+        let mut r = room();
+        let floor = floor_of(&r, field(&r));
+        stand(&mut r, 2, floor + Vector::new(0.35, 0.95, 0.));
+        stand(&mut r, 3, floor + Vector::new(-0.8, 0.95, 0.));
+        secs(&mut r, 0.3);
+        let at = floor + Vector::Y * 0.1;
+        let q = single(&mut r, at);
+        let k = r.snow.lumps.iter().position(|l| l.state == LumpState::Stock).unwrap();
+        r.snow_loose(k, Vector::ZERO);
+        let lump = r.snow.lumps[k].prop;
+        r.physics.bodies[r.props[lump].body].set_translation(at, true);
+        let l = PetardLit { n: 1, prop: q, actor: 1, start: r.tick, until: r.tick, dud: false, muffle: None };
+        r.petard_bang(l, None);
+        let b = r.festive.petards.bangs.last().unwrap().clone();
+        assert_eq!(b.kind, "thump");
+        assert_eq!((b.downed.clone(), b.shoved.clone()), (vec![2], vec![3]), "0.35 m down, 0.8 m shoved");
+        let mut r = room();
+        stand(&mut r, 2, floor + Vector::new(0.3, 0.95, 0.)); secs(&mut r, 0.3);
+        let q = single(&mut r, floor + Vector::Y * 0.03);
+        let l = PetardLit { n: 1, prop: q, actor: 1, start: r.tick, until: r.tick, dud: true, muffle: None };
+        r.petard_bang(l, None);
+        let b = r.festive.petards.bangs.last().unwrap().clone();
+        assert!(b.kind == "fizzle" && b.downed.is_empty() && b.shoved.is_empty());
     }
 }
