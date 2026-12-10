@@ -207,14 +207,15 @@ namespace StarlightCabaret
                     // (fresh, the walls are steep and the lip crisp; as snow fills it the hole goes shallow and round)
                     float c = .05f, ax = (land ? .6f : .52f) * (1 + .25f * fill), by = (land ? .58f : .5f) * (1 + .2f * fill);
                     float x = u / ax, y = (v - c) / by;
-                    float r = Mathf.Sqrt(x * x + y * y) + grain * .06f;
+                    float lump = Mathf.PerlinNoise(Mathf.Atan2(y, x) * 1.3f + 4 + (int)kind, 2.2f) - .5f;
+                    float r = Mathf.Sqrt(x * x + y * y) + grain * .12f + lump * .22f;
                     float pit = Mathf.Clamp01(1 - r);
                     // a funnel with a rounded bottom (the tip is not sharp)
                     float sharp = Mathf.Lerp(.75f, .35f, fill);
                     float funnel = pit * pit * (3 - 2 * pit) * (1 - sharp) + Mathf.Sqrt(pit) * sharp;
                     h = -(land ? .095f : .065f) * deep * funnel;
                     float behind = Mathf.Clamp01(-y);
-                    h += (land ? .02f : .014f) * rim * Mathf.Exp(-Mathf.Pow((r - 1.12f) / (land ? .24f : .2f), 2)) * (1 + .9f * behind) * (1 + grain);
+                    h += (land ? .02f : .014f) * rim * Mathf.Exp(-Mathf.Pow((r - 1.18f) / (land ? .3f : .26f), 2)) * (1 + .9f * behind) * Mathf.Clamp01(.55f + grain * 2.2f + lump);
                     // the snow the tip throws forward as it is pulled out: a few loose clumps in front of the hole
                     float ahead = Mathf.Clamp01(y) * Mathf.Exp(-u * u / .25f), clumps = Mathf.Clamp01((Mathf.PerlinNoise(u * 6.1f + 5, v * 6.1f + (int)kind) - .45f) * 4);
                     h += .009f * rim * ahead * clumps * Mathf.Exp(-Mathf.Pow((r - 1.6f) / .3f, 2));
@@ -254,7 +255,7 @@ namespace StarlightCabaret
                     if (kind == Kind.Roll) h += .002f * deep * (Mathf.PerlinNoise(u * 9, 1.3f) - .5f) * trough;
                     h += .011f * rim * Mathf.Exp(-Mathf.Pow((across - .79f) / .09f, 2));
                     h *= ends;
-                    cover = Mathf.Clamp01((1.02f - across) / .14f) * (Mathf.Abs(v) < 1 ? 1 : 0);
+                    cover = Mathf.Clamp01((1.08f - across) / .3f) * (Mathf.Abs(v) < 1 ? 1 : 0);
                     break;
                 }
                 case Kind.Dent:
@@ -281,8 +282,8 @@ namespace StarlightCabaret
                     // where many feet went: the snow trodden flat and broken, a few dozen faint holes in it, its edge ragged
                     float r = Mathf.Sqrt(u * u + v * v) + (Mathf.PerlinNoise(u * 2.3f + 7, v * 2.3f) - .5f) * .5f;
                     float blob = Mathf.SmoothStep(0, 1, (.95f - r) / .45f);
-                    float pits = Mathf.Clamp01((Mathf.PerlinNoise(u * 13 + 1, v * 13 + 2) - .58f) * 5);
-                    h = -(.004f + .012f * pits) * deep * blob;
+                    float pits = Mathf.Clamp01((Mathf.PerlinNoise(u * 13 + 1, v * 13 + 2) - .62f) * 4);
+                    h = -(.003f + .006f * pits) * deep * blob;
                     tread = blob * (1 - fill) * (.75f + .25f * Mathf.PerlinNoise(u * 4, v * 4 + 9));
                     cover = blob * (1 - fill * fill);
                     break;
@@ -729,7 +730,8 @@ namespace StarlightCabaret
             var side = (r - l).normalized;
             // (every piece shows the furrow's middle section, which is the same all along: the pieces meet without a seam;
             // the furrow's two ends are drawn narrowing to a point)
-            t.Chunk = Put(kind, cv, cn, new Vector4(side.x, side.y, side.z, -1), false, 2, out t.Index);
+            // (its first piece rises out of the snow: the cell's start)
+            t.Chunk = Put(kind, cv, cn, new Vector4(side.x, side.y, side.z, -1), false, (byte)(t.Pieces == 0 ? 1 : 2), out t.Index);
             t.Serial = t.Chunk.Serial[t.Index]; t.Pieces++;
             t.At = point; t.L = l; t.R = r; t.NL = nl; t.NR = nr;
         }
@@ -743,6 +745,8 @@ namespace StarlightCabaret
                 // the last piece runs out to a point
                 int q = t.Index * 4; var mid = (c.V[q + 1] + c.V[q + 2]) * .5f;
                 c.V[q + 1] = Vector3.Lerp(mid, c.V[q + 1], .55f); c.V[q + 2] = Vector3.Lerp(mid, c.V[q + 2], .55f); c.Dirty = true;
+                // (and shows the cell's end, where the trough runs out; a one-piece furrow keeps its start)
+                if (t.Pieces > 1) { c.Part[t.Index] = 3; Rows(c, t.Index); c.UvDirty = true; }
             }
             t.Chunk = null; t.Pieces = 0;
         }
