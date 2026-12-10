@@ -24,6 +24,8 @@ const CURLING_SWEPT: f32 = 0.07;
 const CURLING_REST: f32 = 0.06;
 const CURLING_SHOW_END: u64 = 4 * TICK_HZ as u64;
 const STONE_R: f32 = 0.2;
+/// A side with nobody left in the room (sent home, or out of the game) passes its stone up after this long.
+const CURLING_ABSENT: u32 = 8 * TICK_HZ;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum StoneAt {
@@ -60,6 +62,9 @@ pub(crate) struct CurlingRun {
     over: bool,
     /// When the stone up was let go (for the client's cue of a delivery).
     delivered: u32,
+    /// How long the side up has had nobody in the room, and the sides that left the match (they lose it).
+    absent: u32,
+    gone: [bool; 2],
 }
 impl CurlingRun {
     pub(crate) fn solved(&self) -> bool {
@@ -96,6 +101,7 @@ impl CurlingRun {
             "burned": self.burned,
             "delivered": self.delivered,
             "over": self.over,
+            "gone": self.gone,
         })
     }
 }
@@ -126,6 +132,8 @@ impl Quest {
             burned: 0,
             over: false,
             delivered: 0,
+            absent: 0,
+            gone: [false; 2],
         }
     }
 }
@@ -320,6 +328,26 @@ impl Room {
                 }
             }
         }
+        // The side up has left the room (all of it): after a while its stone is passed, and it has left the match.
+        if let Some(up) = c.order.get(c.next).copied() {
+            let side = CurlingRun::side(&kinds, up);
+            let here = members_of(self, side).iter().any(|a| self.players.get(a).is_some_and(|p| p.wing == Some(index)));
+            if c.stones[up] == StoneAt::Rack && c.showing == 0 && !here {
+                c.absent += 1;
+                if c.absent >= CURLING_ABSENT {
+                    c.stones[up] = StoneAt::Out;
+                    c.absent = 0;
+                    // (Two sides: the one that stayed wins the match there and then.)
+                    if let (Some(s), true) = (side, c.rival != 0) {
+                        c.gone[s] = true;
+                        c.over = true;
+                    }
+                    told = true;
+                }
+            } else {
+                c.absent = 0;
+            }
+        }
         if swept_now != c.swept {
             c.swept = swept_now;
             told = true;
@@ -387,8 +415,9 @@ impl Room {
         if c.rival == 0 || outcome == Outcome::Skipped || run.ended.is_some() {
             return outcome;
         }
-        let side = |mine: u32, theirs: u32| if mine >= theirs { Outcome::Solved } else { Outcome::Timeout };
-        let (red, blue) = (side(c.score[0], c.score[1]), side(c.score[1], c.score[0]));
+        // A side that left the match loses it, whatever the score.
+        let side = |me: usize| if !c.gone[me] && (c.gone[1 - me] || c.score[me] >= c.score[1 - me]) { Outcome::Solved } else { Outcome::Timeout };
+        let (red, blue) = (side(0), side(1));
         let (rival, level, mistakes, limit, penalty) = (c.rival, run.level, run.mistakes, run.limit, run.penalty);
         let seconds = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
         let points = if blue == Outcome::Solved { room_points(level, limit, seconds + penalty, mistakes).0 } else { 0 };
