@@ -18,12 +18,12 @@ namespace StarlightCabaret
     // Drawn only within 90 m of the eye; models from Grounds/RouteModels.glb where it has them, plain shapes otherwise.
     internal sealed class RouteExtras : MonoBehaviour
     {
-        const float CrossingS = 52, StreamS = 104, StreamTurn = 30, FoxFrom = 180, FoxTo = 214, FoxSide = 5.6f;
+        const float CrossingS = 52, StreamS = 104, StreamTurn = 30, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
         RouteSights sights; ScenicTrack track; Transform root;
         GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; Transform horseHead, driverArm;
         readonly List<(Transform t, float r, float phase, Vector3 c)> skaters = new List<(Transform, float, float, Vector3)>();
         AudioSource bell, jingle; AudioClip bellClip, jingleClip; float nextBell, armAngle = 88, foxSeen = -1; readonly float[] foxGround = new float[48];
-        ParticleSystem snow; AudioSource yip; AudioClip yipClip;
+        ParticleSystem snow; AudioSource yip; AudioClip yipClip; bool foxYipped;
 
         internal void Bind(RouteSights owner)
         {
@@ -145,6 +145,14 @@ namespace StarlightCabaret
                 var armShape = new Shape(); armShape.Box("Iron", new Vector3(0, .26f, 0), new Vector3(.1f, .52f, .1f)); armShape.Box("Cranberry", new Vector3(0, .54f, 0), new Vector3(.12f, .1f, .12f));
                 driverArm = sights.Show("Route driver arm", armShape, driver.transform, new Vector3(.17f, 1.30f, -.07f), Quaternion.Euler(0, 0, -12)).transform;
             }
+            // A warm lamp on a post by the waiting sleigh, and its light on the snow of the road (and the sleigh's lantern's).
+            {
+                var lampAt = Spot(crossing, -5.2f, 2.4f); var lp = new Shape(); lp.Box("Iron", new Vector3(0, 1.3f, 0), new Vector3(.1f, 2.6f, .1f)); lp.Box("Iron", new Vector3(0, 2.62f, 0), new Vector3(.3f, .05f, .3f));
+                var post = sights.Show("Route crossing lamp post", lp, crossing.transform, lampAt, Quaternion.identity);
+                var bulb = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(bulb.GetComponent<Collider>()); bulb.name = "Route crossing warm lamp"; bulb.transform.SetParent(post.transform, false);
+                bulb.transform.localPosition = new Vector3(0, 2.45f, 0); bulb.transform.localScale = new Vector3(.22f, .3f, .22f); bulb.GetComponent<MeshRenderer>().sharedMaterial = sights.Warm();
+                sights.Pools(crossing.transform, "Route crossing light on the snow", new List<(Vector3, float, float)> { (new Vector3(lampAt.x, 0, lampAt.z), 3.6f, .42f), (new Vector3(sleighAt.x, 0, sleighAt.z), 2.2f, .25f), (new Vector3(0, 0, 0), 2.6f, .18f) });
+            }
             // The estate's own crossing bell (Audio/crossing.wav, as at the station), and the sleigh's bells (Unity AI).
             bell = sights.Voice(crossing.transform, Vector3.up * 2, 4, 60, .5f); bellClip = sights.Clip("crossing"); if (!bellClip) { bellClip = CrossingBell(); sights.owned.Add(bellClip); }
             jingle = sights.Voice(waits.transform, Vector3.up * 1.5f, 3, 35, .45f); jingleClip = sights.Clip("route-sleigh-bells"); if (!jingleClip) { jingleClip = Jingle(); sights.owned.Add(jingleClip); }
@@ -213,6 +221,8 @@ namespace StarlightCabaret
                 var bulb = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(bulb.GetComponent<Collider>()); bulb.name = "Route stream lamp"; bulb.transform.SetParent(p.transform, false);
                 bulb.transform.localPosition = new Vector3(0, 1.68f, 0); bulb.transform.localScale = new Vector3(.2f, .26f, .2f); bulb.GetComponent<MeshRenderer>().sharedMaterial = honey;
             }
+            sights.Pools(stream.transform, "Route stream light on the snow", new[] { (-14f, -1), (-4f, 1), (7f, -1), (16f, 1) }.Where(l => l.Item1 >= iceFrom + 1)
+                .Select(l => (new Vector3(-l.Item1, 0, Mathf.Sin(l.Item1 * .12f) * 1.6f + l.Item2 * 3.4f), 3.2f, .36f)).ToList());
             var glow = new GameObject("Route stream light").AddComponent<Light>(); glow.transform.SetParent(stream.transform, false); glow.transform.localPosition = new Vector3(0, IceAt(0) + 3.5f, 0);
             glow.type = LightType.Point; glow.range = 24; glow.intensity = 2.2f; glow.color = new Color(1f, .8f, .55f); glow.shadows = LightShadows.None;
             // Skaters going round, each on his own loop.
@@ -222,6 +232,13 @@ namespace StarlightCabaret
                 if (sights.models != null && sights.models.Has("route_villager")) skater = sights.models.Place("route_villager", stream.transform, centre, Quaternion.identity, Vector3.one * (.85f + k * .06f));
                 else { var sh = new Shape(); sh.Block("Iron", Vector3.zero, new Vector2(.4f, .3f), new Vector2(.28f, .22f), 0, 1.2f); sh.Block("Cranberry", Vector3.zero, new Vector2(.24f, .24f), new Vector2(.04f, .04f), 1.2f, 1.6f); skater = sights.Show("Route skater", sh, stream.transform, centre, Quaternion.identity); }
                 skaters.Add((skater.transform, 2.2f + k * .4f, k * 2.1f, centre));
+                // Two of them carry a lantern on a short pole: a warm point going round on the dark ice, seen from the coach.
+                if (k != 1)
+                {
+                    var pole = new Shape(); pole.Box("Iron", new Vector3(.28f, 1.25f, .1f), new Vector3(.03f, .7f, .03f)); sights.Show("Route skater lantern pole", pole, skater.transform, Vector3.zero, Quaternion.identity);
+                    var lantern = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(lantern.GetComponent<Collider>()); lantern.name = "Route skater lantern"; lantern.transform.SetParent(skater.transform, false);
+                    lantern.transform.localPosition = new Vector3(.28f, 1.62f, .1f); lantern.transform.localScale = new Vector3(.14f, .18f, .14f); lantern.GetComponent<MeshRenderer>().sharedMaterial = sights.Warm();
+                }
             }
         }
 
@@ -229,7 +246,7 @@ namespace StarlightCabaret
         {
             var at = Holder("Route fox", FoxFrom); fox = at; fox.transform.SetParent(transform, false);
             for (int i = 0; i < foxGround.Length; i++) { float s = FoxFrom - 4 + i; var w = sights.Beside(s, FoxSide, 0); foxGround[i] = sights.Ground(w, w.y - 1); }
-            if (sights.models != null && sights.models.Has("route_fox")) sights.models.Place("route_fox", fox.transform, Vector3.zero, Quaternion.identity, Vector3.one);
+            if (sights.models != null && sights.models.Has("route_fox")) sights.models.Place("route_fox", fox.transform, Vector3.zero, Quaternion.identity, Vector3.one * 1.35f);
             else
             {
                 var f = new Shape(); f.Box("Cranberry", new Vector3(0, .32f, 0), new Vector3(.22f, .24f, .62f)); f.Box("Cranberry", new Vector3(0, .42f, .38f), new Vector3(.18f, .18f, .2f));
@@ -285,6 +302,8 @@ namespace StarlightCabaret
                 if (runs && yip && yipClip) { yip.transform.position = root.TransformPoint(sights.Beside(sights.CoachS(0), FoxSide, 0)); yip.PlayOneShot(yipClip); }
                 foxSeen = runs ? t : -1;
             }
+            if (runs && foxSeen > 0 && !foxYipped && t - foxSeen > 3.2f && yip && yipClip) { foxYipped = true; yip.transform.position = fox.transform.position; yip.PlayOneShot(yipClip); }
+            if (!runs) foxYipped = false;
             if (runs)
             {
                 float weave = Mathf.Sin(t * .9f) * .6f, hop = Mathf.Abs(Mathf.Sin(t * 9.5f)); var at = sights.Beside(cs, FoxSide + weave, 0); at.y = FoxGround(cs) + hop * .32f;
