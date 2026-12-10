@@ -904,7 +904,7 @@ def write_layout(places):
 
 
 def main():
-    places = [lodge(), wagon(), grotto()]
+    places = [lodge(), wagon(), grotto(), belfry()]
     out = dict(note='Authoring/places.py writes this; Server/export_map.py and Mod/Places.cs read it.', places=[], colliders=[], meshes=[], flat=[])
     for P in places:
         parts = []
