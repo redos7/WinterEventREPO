@@ -257,7 +257,10 @@ impl Room {
                 if over.length() > crate::route::ABOARD_FLYING {
                     continue;
                 }
-                let kept = if resting { *floor } else { *floor + over } * (1. + damping / tick_hz);
+                // Only the carriage's own pace is given back what the solver's damping takes from it; a roll or slide over
+                // the floor is damped as on still ground, and more (the solver has no rolling resistance: a ball let go
+                // from a moving hand rolled from end board to end board for the whole ride, 0.4-0.7 m on the stand, c1).
+                let kept = if resting { *floor * (1. + damping / tick_hz) } else { *floor * (1. + damping / tick_hz) + over / (1. + crate::route::ABOARD_ROLL / tick_hz) };
                 if (kept - v).length() > 1e-4 {
                     self.physics.bodies[body].set_linvel(kept, true);
                 }
