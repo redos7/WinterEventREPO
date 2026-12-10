@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a25f06-839d-728f-8de3-845d640b73c2",
+  "assetId": "01a25f06-a24f-7283-a0a2-c6c5ba96e764",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "One small paper firecracker exploding outdoors on a snowy winter night, about five metres away. Begin immediately with a sharp dry crack, a short punchy body, then a brief slap echo off nearby wooden walls. Single event, fast decay, no music, voices or background.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "One small paper firecracker exploding outdoors on a snowy winter night, about five metres away. Begin immediately with a sharp dry crack, a short punchy body, then a brief slap echo off nearby wooden walls. Single event, fast decay, no music, voices or background.",
+    "duration": 1.5,
+    "output_format": "wav_mono",
+    "loop": false
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a25f06-839d-728f-8de3-845d640b73c2",
+    "format": "wav",
+    "sha256": "282d5432bc7d782df9ec4b2c5d623b0f10422b601b9f5208b16398aa9e13beed"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-10T08:16:42.3493700+00:00"
+}
