@@ -8,6 +8,10 @@
 //  - a soft rim on crests seen against the sky; compacted snow darker and duller; contact darkening where snow meets
 //    walls, posts and trunks. The last three come from the map's snow mask (Authoring/snow_grounds.py bakes it from
 //    the same model the drifts are made of), sampled in the venue's own frame so it does not care where the venue is.
+//  - (2.25 drifts-c) warm pools: a soft orange glow round fires, lamps and lit windows, flickering with their light
+//    (the mod passes the nearest eight: Mod/SnowShed.cs WarmLights), soaking a little round the snow's curves;
+//  - (drifts-c) shed spots: where a snowball knocked the snow off a spruce's boughs, a ragged bare patch that grows
+//    back about a minute later (the _SNOW_SHED variant, on the boughs' paint only, so nothing else pays for the clip).
 Shader "StarlightCabaret/Snow"
 {
     Properties
@@ -33,6 +37,7 @@ Shader "StarlightCabaret/Snow"
         CGPROGRAM
         #pragma target 3.0
         #pragma surface surf Snow fullforwardshadows addshadow exclude_path:deferred exclude_path:prepass
+        #pragma multi_compile_local __ _SNOW_SHED
         #include "UnityPBSLighting.cginc"
 
         sampler2D _Ripples;
@@ -45,6 +50,9 @@ Shader "StarlightCabaret/Snow"
         sampler2D _SnowMask;
         float4x4 _SnowFrame;
         float4 _SnowMaskRect, _SnowWind, _SnowLevel;
+        // warm pools (xyz world, radius; rgb light, w how much of a pool it lays) and shed spots (xyz world, when)
+        float4 _SnowLights[8], _SnowLightColor[8], _SnowShed[6];
+        float _SnowClock;
 
         struct Input { float3 worldPos; float3 worldNormal; float3 viewDir; INTERNAL_DATA };
         struct SurfaceOutputSnow
@@ -72,6 +80,19 @@ Shader "StarlightCabaret/Snow"
         {
             float3 N=normalize(WorldNormalVector(i,float3(0,0,1)));
             float3 local=mul(_SnowFrame,float4(i.worldPos,1)).xyz;
+        #ifdef _SNOW_SHED
+            // knocked off: ragged at the edge, the patch closing up from its rim 55..80 s after the hit
+            {
+                float3 q=floor(i.worldPos*6);
+                half rag=.7+.6*hash13(q);
+                for (int k=0;k<6;k++)
+                {
+                    float age=_SnowClock-_SnowShed[k].w;
+                    float r=1.15*(1-smoothstep(55,80,age))*step(0,age);
+                    clip(length(i.worldPos-_SnowShed[k].xyz)-r*rag);
+                }
+            }
+        #endif
             // the mask: neutral off its rectangle and above the drifts (roofs, caps)
             half4 mask=half4(1,0,.55,0);
             if (_UseMask>.5)
@@ -105,6 +126,15 @@ Shader "StarlightCabaret/Snow"
             o.Metallic=0;
             o.Alpha=1;
             o.Emission=_EmissionColor.rgb*lerp(.5,1,contact)*(1-.3*trodden);
+            // warm pools: falls off softly with distance, a little light wrapping round the side turned away
+            half3 warm=0;
+            [unroll] for (int k=0;k<8;k++)
+            {
+                float3 d=_SnowLights[k].xyz-i.worldPos; float far=length(d);
+                half f=saturate(1-far/_SnowLights[k].w); f=f*(.35+.65*f);
+                warm+=_SnowLightColor[k].rgb*(_SnowLightColor[k].w*f*saturate(dot(N,d/max(far,.001))*.6+.4));
+            }
+            o.Emission+=saturate(snow*1.6)*warm*lerp(.55,1,contact)*half3(1,.78,.55)*1.5;
             o.Rim=_Rim*(.35+.65*crest);
 
             // glints: a facet per cell, its normal near the surface's, near cells only
