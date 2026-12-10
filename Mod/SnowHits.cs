@@ -463,4 +463,19 @@ namespace StarlightCabaret
             var clip = AudioClip.Create("Snow hit pok", count, 1, rate, false); clip.SetData(data, 0); return clip;
         }
     }
+    /// The host's snow fight (2.25), for the host desk: how likely a snow hit knocks somebody down. 0 off (never),
+    /// 1 mild (x0.5), 2 normal (as an evening begins), 3 wild (x2). Level is -1 when the world has no such setting
+    /// (a 2.24 world): hide the row then. Set asks the world through the host's quest command (the Luxon adapter
+    /// forwards `quest`); the world takes it from the host only and keeps it over a restart; the new level comes back
+    /// in the state (snow.fight) like everything else.
+    internal static class SnowFight
+    {
+        internal static readonly string[] Words = { "выкл", "мягко", "обычно", "жёстко" };
+        internal static int Level => NativeCabaretClient.Active && (NativeCabaretClient.World?["snow"] as JObject)?["fight"] is JValue v && v.Type == JTokenType.Integer ? (int)v : -1;
+        internal static void Set(int level)
+        {
+            if (level < 0 || level > 3 || Level < 0) return;
+            NativeCabaretClient.QuestAction(new JObject { { "action", "quest" }, { "command", new JObject { { "do", "snow_fight" }, { "level", level } } } });
+        }
+    }
 }

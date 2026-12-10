@@ -408,6 +408,15 @@ pub struct SavedEvening {
     /// Left out at normal, so a checkpoint of an ordinary evening still loads on a server that has no levels.
     #[serde(default, skip_serializing_if = "Difficulty::is_normal")]
     difficulty: Difficulty,
+    /// The host's snow fight (2.25), 0 off .. 3 wild; left out at normal (2) like the difficulty.
+    #[serde(default = "snow_fight_normal", skip_serializing_if = "snow_fight_is_normal")]
+    snow_fight: u8,
+}
+fn snow_fight_normal() -> u8 {
+    2
+}
+fn snow_fight_is_normal(level: &u8) -> bool {
+    *level == 2
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -728,8 +737,9 @@ impl Room {
                 .collect(),
             people,
             difficulty: self.quest.difficulty,
+            snow_fight: self.snow.fight,
         };
-        (evening.minutes > 0 || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty()) || !evening.difficulty.is_normal()).then_some(evening)
+        (evening.minutes > 0 || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty()) || !evening.difficulty.is_normal() || !snow_fight_is_normal(&evening.snow_fight)).then_some(evening)
     }
     pub(crate) fn evening_restore(&mut self, evening: SavedEvening) -> Result<()> {
         if evening.minutes > QUEST_GOAL
@@ -738,9 +748,11 @@ impl Room {
             || evening.results.len() > 128
             || evening.people.len() > 1024
             || evening.people.iter().any(|p| p.team as usize > MAX_TEAMS || p.name.chars().count() > 64 || !(-9999..=9999).contains(&p.points))
+            || evening.snow_fight > 3
         {
             return Err("invalid_saved_evening".into());
         }
+        self.snow.fight = evening.snow_fight;
         let Some(quest) = self.map.quest.as_ref() else { return Ok(()) };
         self.quest.minutes = evening.minutes;
         self.quest.board = evening.board;
