@@ -136,7 +136,7 @@ namespace StarlightCabaret
                     if (materials[sub] && materials[sub].name == material) { gone += (int)mesh.GetIndexCount(sub) / 3; mesh.SetTriangles(Array.Empty<int>(), sub, false); }
                 if (gone == 0) throw new InvalidDataException(name + " has nothing of " + material);
             }
-            // (2.25) The crawlway on the south plaza (Authoring/crawlway.py): a snow bank with a tunnel one gets through only
+            // (2.25) The crawlway in the west field (Authoring/crawlway.py): a snow bank with a tunnel one gets through only
             // crawling; drawn and collided with as the drifts are (the world has the same triangles), and its lantern.
             JObject crawlway;
             using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsCrawlway.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no crawlway"))) crawlway = JObject.Parse(reader.ReadToEnd());
