@@ -86,7 +86,8 @@ namespace StarlightCabaret
             selectable = GetComponent<MenuSelectableElement>();
 
             title = GetComponentInChildren<TextMeshProUGUI>(true);
-            title.fontStyle |= FontStyles.UpperCase;
+            // (2.25) The event's button is lettered as the estate's signs are (painted script); the game's face if that cannot be made.
+            if (!FestiveLettering.Restyle(title, Treatment.Painted, FestiveLettering.Seed("join button"), false)) title.fontStyle |= FontStyles.UpperCase;
             title.alignment = TextAlignmentOptions.Midline;
             title.enableAutoSizing = false;
             title.textWrappingMode = TextWrappingModes.NoWrap;

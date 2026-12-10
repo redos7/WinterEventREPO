@@ -1,0 +1,13 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "486d591e917ecc5e88fed586b098dfb409ea56b122efd70d744fa48299c74639",
+  "tmp_sdf_source": "10efe6d4728474a09970b857faf37913793e168dc13dbd4d7316b54b37615d97",
+  "sources": {
+    "Assets/Editor/LetteringBundle.cs": "0a49cc68ce81642b5b298cfa7606d829388fe054087dcb67974ac1f201b98db8",
+    "Assets/Lettering.cginc": "5fa17edc38fc9192d1653f8bd711ed9ed2cad2feb9449db9d9950fb7605bc8c4",
+    "Assets/LetteringBoard.shader": "6fa93dfe09edf9daabe6b2e7ae4ecb2fcf69622e3e14403b45301c1cdf41e187",
+    "Assets/LetteringGlow.shader": "ee87ffdd254d424a19709945b7817fcc3d6305ba95f54545a538123f86216e4e",
+    "make_text_shader.py": "56e5a38d2eae078fc6a5426c2b3a2f9ed87dab352ee1b439671bd0b011d1de8d"
+  }
+}
