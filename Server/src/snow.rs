@@ -479,7 +479,8 @@ impl Room {
         self.snow_burst(at, size, 0, Vector::ZERO, hit, 0);
     }
     /// A puff of snow (`kind` 0) or a lump broken (`kind` 1 to 3, how hard, into `pieces`), told to clients.
-    fn snow_burst(&mut self, at: Vector, size: f32, kind: u8, velocity: Vector, hit: Vec<i32>, pieces: u8) {
+    pub(crate) fn snow_burst(&mut self, at: Vector, size: f32, kind: u8, velocity: Vector, hit: Vec<i32>, pieces: u8) {
+        self.fire_snow_burst(at, size); // (2.25: snow burst in a fire hisses and damps it)
         self.snow.serial += 1;
         self.snow.puffed = self.tick;
         self.snow.puff = [at.x, at.y, at.z, size];
