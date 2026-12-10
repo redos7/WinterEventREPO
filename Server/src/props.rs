@@ -294,11 +294,14 @@ impl Room {
     fn props_insert(physics: &mut PhysicsWorld, map: &Map) -> Vec<Prop> {
         map.props
             .iter()
-            .map(|def| {
+            .enumerate()
+            .map(|(index, def)| {
                 let home = def.pose(map);
                 let (body, collider) = physics.insert(
                     RigidBodyBuilder::dynamic()
                         .pose(home)
+                        // A hinged prop's gravity is the torque about its pin (hinge.rs).
+                        .gravity_scale(if map.hinged(index).is_some() { 0. } else { 1. })
                         .linear_damping(def.shape.damping().0)
                         .angular_damping(def.shape.damping().1)
                         .dominance_group(if def.pushable { 0 } else { PROP_DOMINANCE }),
@@ -720,7 +723,8 @@ impl Room {
             self.map
                 .props
                 .iter()
-                .map(|def| {
+                .enumerate()
+                .map(|(index, def)| {
                     // Rounded: an f32 widened to f64 prints as 0.4000000059604645.
                     let n = |x: f32| round(x, 1e4);
                     let shape = match def.shape {
@@ -729,7 +733,12 @@ impl Room {
                         PropShape::Capsule { half_height, radius } => json!({"type":"capsule","half_height":n(half_height),"radius":n(radius)}),
                         PropShape::Cylinder { half_height, radius } => json!({"type":"cylinder","half_height":n(half_height),"radius":n(radius)}),
                     };
-                    json!({"kind":def.kind,"shape":shape,"mass":n(def.mass),"pushable":def.pushable})
+                    let mut out = json!({"kind":def.kind,"shape":shape,"mass":n(def.mass),"pushable":def.pushable});
+                    // A pin it turns on (hinge.rs), for the holder's prediction; older clients ignore it.
+                    if let Some(h) = self.map.hinged(index) {
+                        out["hinge"] = json!({"anchor":h.anchor.map(n),"axis":h.axis.map(n),"min":n(h.min),"max":n(h.max),"drag":n(h.drag),"bounce":n(h.bounce),"home":def.position.map(n),"home_rotation":def.rotation.map(n)});
+                    }
+                    out
                 })
                 .collect(),
         )
