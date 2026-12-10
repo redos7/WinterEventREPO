@@ -10,7 +10,7 @@ namespace StarlightCabaret
     internal sealed partial class QuestConsole
     {
         // ======== «Очки»: the table, the hunt, the board on the stage screen, the rooms just played
-        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton hide,huntHint,huntStop,board,zero;int hideN=3;
+        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton hide,huntHint,huntStop,board,zero,petards;readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine;int hideN=3;
         const float ScoreW=400;
         void BuildScores(RectTransform root)
         {
@@ -33,7 +33,17 @@ namespace StarlightCabaret
             board=kit.Button(root,"Показать",()=>Do(new JObject{{"do","board"},{"show",!((bool?)NativeCabaretClient.Quest?["board"]==true)}}),.5f);
             DeskKit.Box("Split",root,x+8,Main+82,w-16,1,DeskKit.Line);
             kit.Text("Results caption",root,x+8,Main+92,w-16,11,10.5f,DeskKit.Dim).text="РЕКОРДЫ И ПОСЛЕДНИЕ КОМНАТЫ";
-            resultRows=new DeskRows(kit,root,"Results",x+4,Main+101,w-8,8,16,10.5f);
+            resultRows=new DeskRows(kit,root,"Results",x+4,Main+101,w-8,5,16,10.5f);
+            // The evening's rough fun, switched by the host (2.25): how hard snowballs knock people down (red/225-hit,
+            // {"action":"snow_fight","level":0..3}, state snow.fight) and the firecrackers (red/225-petards,
+            // {"action":"petards_allow","allow":b}, state festive.petards.off). Each is shown greyed on a world without it.
+            DeskKit.Box("Split",root,x+8,Main+184,w-16,1,DeskKit.Line);
+            kit.Text("Fun caption",root,x+8,Main+190,w-16,11,10.5f,DeskKit.Dim).text="ЗАБАВЫ ВЕЧЕРА";
+            fightLine=kit.Text("Fight line",root,x+8,Main+206,w-16,12,11,DeskKit.Ink);
+            float fx=x+100;string[] levels={"нет","редко","обычно","часто"};
+            for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>NativeCabaretClient.QuestAction(new JObject{{"action","snow_fight"},{"level",level}}),.44f);fx+=kit.Place(b,fx,Main+212)+10;fightButtons.Add(b);}
+            petardLine=kit.Text("Petard line",root,x+8,Main+222,w-100,12,11,DeskKit.Ink);
+            petards=kit.Button(root,"Запретить",()=>{bool off=(bool?)NativeCabaretClient.Festive?["petards"]?["off"]==true;NativeCabaretClient.QuestAction(new JObject{{"action","petards_allow"},{"allow",off}});},.44f);
             DeskKit.Box("Danger",root,x+6,Foot-40,w-12,28,new Color(1f,.35f,.3f,.08f));
             zero=kit.Button(root,"Обнулить очки",()=>Confirmed("scores","обнулить очки всех игроков",()=>Do(new JObject{{"do","scores_reset"}})),.5f);kit.Place(zero,x+14,Foot-26);
         }
@@ -57,7 +67,7 @@ namespace StarlightCabaret
             DeskKit.Relabel(huntStop,Sure("huntstop","Стоп"));
             DeskKit.Say(boardLine,"Очки на экране сцены: "+(shown?"показаны":"нет"));DeskKit.Enable(board,can);DeskKit.Relabel(board,shown?"Убрать":"Показать");
             float x=12+ScoreW+10,w=W-12-x;kit.Place(board,x+w-8-CabaretPauseMenu.Fit(board,kit.Type)*.5f,Main+68);
-            RefreshMarks(teams);
+            RefreshMarks(teams);RefreshFun(x,w);
             DeskKit.Relabel(zero,Sure("scores","Обнулить очки"));DeskKit.Enable(zero,can);
             var results=new List<DeskRows.Item>();var rooms=(JArray)defs["rooms"];
             foreach(var r in ((quest["results"] as JArray)??new JArray()).Reverse().Take(24))
@@ -80,13 +90,22 @@ namespace StarlightCabaret
             foreach(var p in marks.Properties())if(int.TryParse(p.Name,out int actor)&&p.Value.Type==JTokenType.Integer&&(int)p.Value>0)list.Add((actor,(int)p.Value));
             return list.OrderByDescending(m=>m.Item2).ThenBy(m=>Name(m.Item1),StringComparer.CurrentCultureIgnoreCase).ToList();
         }
+        void RefreshFun(float x,float w)
+        {
+            int? fight=(int?)NativeCabaretClient.World?["snow"]?["fight"];DeskKit.Say(fightLine,fight!=null?"Снежки сбивают:":"Снежки: нет на сервере");DeskKit.Tint(fightLine,fight!=null?DeskKit.Ink:DeskKit.Dim);
+            for(int i=0;i<fightButtons.Count;i++){DeskKit.Show(fightButtons[i],fight!=null);DeskKit.Colour(fightButtons[i],fight==i?DeskKit.Gold:DeskKit.Ink);}
+            var petard=NativeCabaretClient.Festive?["petards"];bool? off=(bool?)petard?["off"];
+            DeskKit.Say(petardLine,off==null?"Петарды: нет на этом сервере":off==true?"Петарды: запрещены на этот вечер":"Петарды: разрешены");
+            DeskKit.Tint(petardLine,off==null?DeskKit.Dim:off==true?Misfit:DeskKit.Ink);
+            DeskKit.Show(petards,off!=null);DeskKit.Relabel(petards,off==true?"Разрешить":"Запретить");kit.Place(petards,x+w-8-CabaretPauseMenu.Fit(petards,kit.Type)*.44f,Main+228);
+        }
         void RefreshMarks(JObject[] teams)
         {
-            var marks=Marks();var items=new List<DeskRows.Item>();int rank=0;
+            var marks=Marks();var items=new List<DeskRows.Item>();int rank=0;var downs=NativeCabaretClient.World?["snow"]?["downs"] as JObject;
             if(marks!=null)foreach(var (actor,hits) in marks.Take(5))
             {
                 rank++;int team=TeamOf(teams,actor);
-                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+Name(actor),Tag=hits+(hits%10==1&&hits%100!=11?" попадание":hits%10>=2&&hits%10<=4&&(hits%100<12||hits%100>14)?" попадания":" попаданий"),Swatch=DeskKit.TeamColour(team),Colour=rank==1?DeskKit.Gold:(Color?)null});
+                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+Name(actor),Tag=hits+(hits%10==1&&hits%100!=11?" попадание":hits%10>=2&&hits%10<=4&&(hits%100<12||hits%100>14)?" попадания":" попаданий")+((int?)downs?[actor.ToString()] is int d&&d>0?" · с ног "+d:""),Swatch=DeskKit.TeamColour(team),Colour=rank==1?DeskKit.Gold:(Color?)null});
             }
             markRows.Empty=marks==null?"нет данных: этот сервер не считает попадания снежками":"пока никто ни в кого не попал";
             markRows.Set(items);
