@@ -25,6 +25,7 @@ static class JumpReconciliationCheck{
     v=tt<11?Mathf.Min(4.6f,v+1.25f*.001f):Mathf.Max(0,v-2.35f*.001f);if(Environment.GetEnvironmentVariable("JRC_STILL")!=null)v=0;if(Environment.GetEnvironmentVariable("JRC_CONST")!=null)v=4.6f;if(tt>=6&&tt<9&&!noCurve)yaw+=.35f*.001f;at+=new Quaternion(0,Mathf.Sin(yaw/2),0,Mathf.Cos(yaw/2))*Vector3.forward*v*.001f;}}
   int k=Mathf.Clamp((int)Math.Round(t*1000),0,floorPath.Count-1);return floorPath[k];}
  static Vector3 FloorPace(double t,Vector3 p){var a=FloorAt(t);var b=FloorAt(t+.001);var r=a.rotation;var l=new Quaternion(-r.x,-r.y,-r.z,r.w)*(p-a.position);var v=(b.position+b.rotation*l-p)/.001f;v.y=0;return v;}
+ static Vector3 OwnAt(NativeMotionPrediction p)=>deckMode?Get<Vector3>(p,"local"):p.Position;
  static double clientNow,serverNow;static Vector3 riderBase,riderSent;static float riderGap=9;
  // The probe's own script (JumpTrace): standing, walking, running, running back, hops (one buffered), a short sprint.
  static readonly (float a,float b,Vector2 m,bool sprint)[] Moves={(2f,3.8f,new Vector2(0,1),false),(4.6f,5.6f,new Vector2(0,1),true),(7f,7.9f,new Vector2(0,-1),true),(9f,10.9f,new Vector2(0,-1),false),(12.5f,13.2f,new Vector2(0,1),true)};
@@ -72,7 +73,7 @@ static class JumpReconciliationCheck{
   var rng=new System.Random(seed);float J()=>(float)rng.NextDouble()*.010f;
   var start=new Vector3(0,.85f,0);
   NativeMotionPrediction Make(bool t){var p=new NativeMotionPrediction(Floor){Stock2=true,Ticked=t};p.Authoritative(1,start,Vector3.zero,false,0,false,0,null);return p;}
-  var client=Make(ticked);var ideal=Make(ticked);var server=Make(deckMode);
+  var client=Make(ticked);var ideal=Make(ticked);var server=Make(deckMode||args.Contains("--rider"));
   if(deckMode){
    // The client's carriage is where it is now (as drawn); the world's where it is at the world's step.
    foreach(var (p,isServer) in new[]{(client,false),(ideal,false),(server,true)}){if(rider!=null)p.Deck=0;
@@ -80,6 +81,7 @@ static class JumpReconciliationCheck{
     p.Decks=true;p.DeckUnder=_=>0;p.DeckPace=(i,at)=>FloorPace(isServer?serverNow:clientNow,at);
     p.DeckPose=i=>FloorAt(isServer?serverNow:clientNow);p.DeckDrawn=p.DeckPose;}}
   // (the server's body steps whole ticks from the tick's start)
+  if(rider!=null&&!deckMode){client.RidersOnGround=server.RidersOnGround=true;}
   if(rider!=null)Presses=RiderPresses;riderBase=riderStart;
   var q=new Queue();In latest=default;bool held=false,latched=false;uint lastSeq=0,acked=0;ulong tick=0;
   var toServer=new List<Packet>();var toClient=new List<Answer>();
@@ -99,27 +101,27 @@ static class JumpReconciliationCheck{
     serverNow=serverAt;
     Vector3 riderTrue=default,riderPace=default;
     if(rider!=null){var pushed=Get<System.Collections.Generic.Dictionary<int,Vector3>>(server,"pushedBy");pushed.TryGetValue(2,out var off);riderTrue=riderBase+off;riderPace=RiderPace((float)serverAt);
-     server.Riders.Clear();server.Riders.Add(new NativeMotionPrediction.Rider{Id=2,Deck=0,At=riderBase,Pace=riderPace,Tick=tick});}
+     server.Riders.Clear();server.Riders.Add(new NativeMotionPrediction.Rider{Id=2,Deck=deckMode?0:-1,At=riderBase,Pace=riderPace,Tick=tick});}
     // (2.25 b) keys relative to the carriage come back to the world's terms with the carriage as the world has it now
     var dir=use.Keys;float yawW=0;var keysV=use.Keys;
     if(use.Deck>0){var f=FloorAt(serverAt).rotation*Vector3.forward;float phi=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;float sp=Mathf.Sin(phi*Mathf.Deg2Rad),cp=Mathf.Cos(phi*Mathf.Deg2Rad);
      dir=new Vector2(use.Keys.x*cp+use.Keys.y*sp,-use.Keys.x*sp+use.Keys.y*cp);yawW=use.Yaw+phi;float sy=Mathf.Sin(yawW*Mathf.Deg2Rad),cy=Mathf.Cos(yawW*Mathf.Deg2Rad);keysV=new Vector2(dir.x*cy-dir.y*sy,dir.x*sy+dir.y*cy);}
     server.Advance((uint)tick,dir,.02f,jump,false,use.Sprint,false,0,keysV,yawW);
     acked=lastSeq;
-    if(rider!=null){var pushed=Get<System.Collections.Generic.Dictionary<int,Vector3>>(server,"pushedBy");pushed.TryGetValue(2,out var off);riderBase+=riderPace*.02f;var now2=riderBase+off;riderSent=(now2-riderTrue)/.02f;riderTrue=now2;var ls=Get<Vector3>(server,"local");float g=new Vector2(now2.x-ls.x,now2.z-ls.z).magnitude;riderGap=Mathf.Min(riderGap,g);
-     if(Environment.GetEnvironmentVariable("JRC_RIDER")!=null&&serverAt>4.9&&serverAt<6.5)Console.WriteLine($"S t={serverAt:F2} A={ls.z*100:F1} vA={Get<Vector3>(server,"local").z:F2} B={now2.z*100:F1},{now2.x*100:F1} vB={riderSent.z*100:F0} gap={g*100:F1} dk={server.Deck} rt={Get<ulong>(server,"riderTick")} tk={tick} ph={Get<float>(server,"phase"):F3}");}
+    if(rider!=null){var pushed=Get<System.Collections.Generic.Dictionary<int,Vector3>>(server,"pushedBy");pushed.TryGetValue(2,out var off);riderBase+=riderPace*.02f;var now2=riderBase+off;riderSent=(now2-riderTrue)/.02f;riderTrue=now2;var ls=OwnAt(server);float g=new Vector2(now2.x-ls.x,now2.z-ls.z).magnitude;riderGap=Mathf.Min(riderGap,g);
+     if(Environment.GetEnvironmentVariable("JRC_RIDER")!=null&&serverAt>4.9&&serverAt<6.5)Console.WriteLine($"S t={serverAt:F2} A={ls.z*100:F1} vA={OwnAt(server).z:F2} B={now2.z*100:F1},{now2.x*100:F1} vB={riderSent.z*100:F0} gap={g*100:F1} dk={server.Deck} rt={Get<ulong>(server,"riderTick")} tk={tick} ph={Get<float>(server,"phase"):F3}");}
     // the answer: reliable, a lost one comes a round trip later
     double back=rtt/2+J()+(rng.NextDouble()<loss?rtt+.02:0);
     // (reliable and in order: one held back holds back the ones after it)
     lastAnswerAt=Math.Max(lastAnswerAt,serverAt+back);
     var answer=new Answer{At=lastAnswerAt,P=server.Position,V=server.Velocity,Crouch=server.Crouched,Ack=(ushort)(acked&0xffff),Tick=tick,Motor=Wire(server,q.Active,q.Executed,q.Real),RiderAt=riderTrue,RiderPace=riderSent};
-    if(deckMode){var l=Get<Vector3>(server,"local");var fr=FloorAt(serverAt).rotation;var lv=new Quaternion(-fr.x,-fr.y,-fr.z,fr.w)*server.Velocity;answer.Deck=new[]{0f,l.x,l.y,l.z,lv.x,lv.y,lv.z,Get<float>(server,"deckAir")};answer.V=server.Velocity+FloorPace(serverAt,server.Position);}
+    if(deckMode){var l=OwnAt(server);var fr=FloorAt(serverAt).rotation;var lv=new Quaternion(-fr.x,-fr.y,-fr.z,fr.w)*server.Velocity;answer.Deck=new[]{0f,l.x,l.y,l.z,lv.x,lv.y,lv.z,Get<float>(server,"deckAir")};answer.V=server.Velocity+FloorPace(serverAt,server.Position);}
     toClient.Add(answer);
     serverAt+=.02;}
    now=frameEnd;clientNow=now;
    // frame start: what has come (185 then 186), then the keys
    foreach(var a in toClient.Where(a=>a.At<=now).OrderBy(a=>a.Tick).ToList()){toClient.Remove(a);client.Authoritative(1,a.P,a.V,a.Crouch,a.Ack,false,a.Tick,null);client.Authoritative(1,a.P,a.V,a.Crouch,a.Ack,false,a.Tick,a.Motor,a.Deck);
-    if(rider!=null&&!noRiders){client.Riders.Clear();client.Riders.Add(new NativeMotionPrediction.Rider{Id=2,Deck=0,At=a.RiderAt,Pace=a.RiderPace,Tick=a.Tick});}
+    if(rider!=null&&!noRiders){client.Riders.Clear();client.Riders.Add(new NativeMotionPrediction.Rider{Id=2,Deck=deckMode?0:-1,At=a.RiderAt,Pace=a.RiderPace,Tick=a.Tick});}
 }
    float t=(float)now;var input=Script(t);bool pressed=press<Presses.Length&&t>=Presses[press];if(pressed){press++;jumpPackets=3;nextInput=0;}
    seq++;var before=client.VisualPosition;
@@ -129,8 +131,8 @@ static class JumpReconciliationCheck{
    if((due||newTick)&&credit>=1){credit-=1;nextInput=due?Math.Max(nextInput+.02,now):now+.02;var pk=new Packet{At=now+rtt/2+J(),Seq=seq,Input=input,Jump=jumpPackets>0};if(jumpPackets>0)jumpPackets--;
     if(ticked&&client.Unacknowledged(out uint first,runs)){pk.First=first;pk.Runs=runs.Select(r=>(new In{Keys=new Vector2(r[0],r[1]),Sprint=((int)r[4]&4)!=0,Yaw=r[2],Deck=(int)r[4]>>3},((int)r[4]&1)!=0,(int)r[5])).ToList();sentCommand=cmds[cmds.Count-1].Index;}
     if(rng.NextDouble()>=loss)toServer.Add(pk);}
-   var dw=(Environment.GetEnvironmentVariable("JRC_DUMP")??"0:0").Split(':');if(t>float.Parse(dw[0])&&t<float.Parse(dw[1])){var lc=Get<Vector3>(client,"local");var li=Get<Vector3>(ideal,"local");var ls=Get<Vector3>(server,"local");Console.WriteLine($"D t={t:F3} cl={lc.z:F3},{lc.y:F3} id={li.z:F3},{li.y:F3} sv={ls.z:F3},{ls.y:F3} cd={client.Deck} sd={server.Deck} cv={client.Velocity.z:F2},{client.Velocity.y:F2} iv={ideal.Velocity.z:F2} sv={server.Velocity.z:F2},{server.Velocity.y:F2} cmds={client.Commands.Count} corr={Get<Vector3>(client,"correction").z:F3} vis={client.VisualPosition.z:F3} ivis={ideal.VisualPosition.z:F3}");}
-   if(rider!=null&&Environment.GetEnvironmentVariable("JRC_RDUMP")!=null&&t>4.9&&t<7){var cl=Get<Vector3>(client,"local");var pb=Get<System.Collections.Generic.Dictionary<int,Vector3>>(client,"pushedBy");pb.TryGetValue(2,out var po);Console.WriteLine($"C t={t:F3} cl={cl.z*100:F1} sv={Get<Vector3>(server,"local").z*100:F1} corr={Get<Vector3>(client,"correction").z*100:F1} B={(client.Riders.Count>0?client.Riders[0].At.z*100:0):F1} Bp={(client.Riders.Count>0?client.Riders[0].Pace.z*100:0):F0} Bt={(client.Riders.Count>0?client.Riders[0].Tick:0)} push={po.z*100:F1} cv={client.Velocity.z:F2} cmds={client.Commands.Count}");}
+   var dw=(Environment.GetEnvironmentVariable("JRC_DUMP")??"0:0").Split(':');if(t>float.Parse(dw[0])&&t<float.Parse(dw[1])){var lc=Get<Vector3>(client,"local");var li=Get<Vector3>(ideal,"local");var ls=OwnAt(server);Console.WriteLine($"D t={t:F3} cl={lc.z:F3},{lc.y:F3} id={li.z:F3},{li.y:F3} sv={ls.z:F3},{ls.y:F3} cd={client.Deck} sd={server.Deck} cv={client.Velocity.z:F2},{client.Velocity.y:F2} iv={ideal.Velocity.z:F2} sv={server.Velocity.z:F2},{server.Velocity.y:F2} cmds={client.Commands.Count} corr={Get<Vector3>(client,"correction").z:F3} vis={client.VisualPosition.z:F3} ivis={ideal.VisualPosition.z:F3}");}
+   if(rider!=null&&Environment.GetEnvironmentVariable("JRC_RDUMP")!=null&&t>4.9&&t<7){var cl=Get<Vector3>(client,"local");var pb=Get<System.Collections.Generic.Dictionary<int,Vector3>>(client,"pushedBy");pb.TryGetValue(2,out var po);Console.WriteLine($"C t={t:F3} cl={cl.z*100:F1} sv={OwnAt(server).z*100:F1} corr={Get<Vector3>(client,"correction").z*100:F1} B={(client.Riders.Count>0?client.Riders[0].At.z*100:0):F1} Bp={(client.Riders.Count>0?client.Riders[0].Pace.z*100:0):F0} Bt={(client.Riders.Count>0?client.Riders[0].Tick:0)} push={po.z*100:F1} cv={client.Velocity.z:F2} cmds={client.Commands.Count}");}
    var dev=client.VisualPosition-(deckMode?ideal.VisualPosition:ideal.Position);var corr=deckMode?Get<Vector3>(client,"correction"):client.VisualPosition-client.Position;errs.Add((t,dev,corr));
    if(csv)rows.Add($"{t:F4},{dt:F4},{client.Position.x:F4},{client.Position.y:F4},{client.Position.z:F4},{client.VisualPosition.y:F4},{client.VisualPosition.z:F4},{ideal.Position.y:F4},{ideal.Position.z:F4},{server.Position.y:F4},{server.Position.z:F4},{dev.y:F4},{dev.z:F4}");
   }
