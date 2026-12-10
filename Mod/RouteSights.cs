@@ -46,7 +46,7 @@ namespace StarlightCabaret
         internal ExcursionTrain train; internal ScenicTrack track; internal Transform root; internal RouteModels models;
         internal readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Dictionary<string, Material> palette;
-        GameObject crane, village; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
+        GameObject crane; internal GameObject village; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
         readonly List<(Transform arm, float phase)> wavers = new List<(Transform, float)>();
         ParticleSystem sparks, smoke; Light flash; AudioSource boom, ding, hand; AudioClip boomClip, dingClip, crackleClip, coinClip, cordClip, mailClip;
         AudioReverbZone shed;
@@ -71,6 +71,14 @@ namespace StarlightCabaret
         // A point beside the line: `s` along it, `side` to the right of the way of travel, `up` over the rail (root's measure).
         internal Vector3 Beside(float s, float side, float up) => track.At(s) + track.Frame(s) * new Vector3(-side, up, 0);
         internal Quaternion Yaw(float s) => track.Frame(s);
+        /// The use key held, on either of the game's input paths (as QuestConsole reads its keys): the legacy one, and
+        /// the input system's keyboard device the game itself reads (and the stand's probe presses through).
+        static bool KeyHeld(KeyCode key)
+        {
+            if (Input.GetKey(key)) return true;
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            return kb != null && Enum.TryParse(key.ToString(), out UnityEngine.InputSystem.Key k) && k != UnityEngine.InputSystem.Key.None && kb[k].isPressed;
+        }
         /// A bell board's turn (route.rs board_yaw): square to the line, then BoardTurn toward the coaches coming at it,
         /// so that a passenger sees its face, not its edge, as he lets go 7-13 m before it.
         internal const float BoardTurn = 35f;
@@ -87,6 +95,7 @@ namespace StarlightCabaret
                 if (!hit.collider.GetComponentInParent<Rigidbody>()) return root.InverseTransformPoint(hit.point).y;
             return fallback;
         }
+        internal Material Snow() => Paint("Fresh snow");
         Material Paint(string name, params string[] instead)
         {
             foreach (var n in new[] { name }.Concat(instead)) if (palette.TryGetValue(n, out var m)) return m;
@@ -114,8 +123,11 @@ namespace StarlightCabaret
                 s.Box("Iron", new Vector3(.38f, MailUp + .72f, 0), new Vector3(.86f, .07f, .07f));
                 s.Box("Iron", new Vector3(.20f, MailUp + .48f, 0), new Vector3(.05f, .5f, .05f));
                 s.Box("Brass", new Vector3(.75f, MailUp + .55f, 0), new Vector3(.03f, .30f, .03f));
-                s.Box("Cranberry", new Vector3(-.02f, MailUp - .2f, 0), new Vector3(.22f, .34f, .03f));
+                s.Box("Cranberry", new Vector3(-.02f, MailUp - .2f, 0), new Vector3(.46f, .22f, .03f));
                 crane = Show("Route mail crane", s, transform, post, Yaw(MailS) * Quaternion.Euler(0, MailSide < 0 ? 180 : 0, 0)); yRail = post.y;
+                // «ПОЧТА» on the red plate, both faces, in the estate's enamel lettering (2.25 signs).
+                try { foreach (float f in new[] { 1f, -1f }) FestiveLettering.Plaque(crane.transform, "mail crane " + f, Treatment.Enamel, new Vector3(-.02f, MailUp - .2f, f * .017f), new Vector3(0, 0, f), new Vector2(.42f, .18f), "ПОЧТА", "Route mail crane lettering"); }
+                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route sights: crane lettering unavailable: " + e.Message); }
                 var col = crane.AddComponent<BoxCollider>(); col.center = new Vector3(0, (MailUp * .5f - .6f), 0); col.size = new Vector3(.16f, MailUp + 1.4f, .16f);
                 // (The bag itself is the world's prop, dressed in DressProps: a hook on the arm holds it.)
                 s = new Shape(); s.Ring("Iron", Vector3.zero, Vector3.forward, .035f, .06f, .015f, 10);
@@ -146,6 +158,7 @@ namespace StarlightCabaret
                 bells[i] = Show("Route bell " + i, b, boards[i].transform, new Vector3(0, .78f, 0), Quaternion.identity).transform;
             }
             BuildVillage();
+            VillageSign();
             BuildCrates();
             DressEngine();
             gameObject.AddComponent<RouteExtras>().Bind(this);
@@ -189,6 +202,32 @@ namespace StarlightCabaret
         }
 
         // Ledyanka: a few log houses with snow on their roofs and lit windows, a chapel, people at their doors.
+        // The village's name on a carved board on two posts at its edge toward the line, read from the coach (2.25 signs).
+        void VillageSign()
+        {
+            try
+            {
+                var at = new Vector3(6.5f, 0, -6f); at.y = Ground(village.transform.localPosition + at, village.transform.localPosition.y) - village.transform.localPosition.y;
+                var s = new Shape();
+                foreach (float z in new[] { -.8f, .8f }) { s.Box("Oak", new Vector3(0, .95f, z), new Vector3(.12f, 1.9f, .12f)); s.Box("Fresh snow", new Vector3(0, 1.93f, z), new Vector3(.16f, .06f, .16f)); }
+                s.Box("Oak", new Vector3(-.04f, 1.38f, 0), new Vector3(.05f, .56f, 1.9f)); s.Box("Fresh snow", new Vector3(-.04f, 1.69f, 0), new Vector3(.12f, .07f, 1.94f));
+                var sign = Show("Route village sign", s, village.transform, at, Quaternion.identity);
+                FestiveLettering.Plaque(sign.transform, "village Ledyanka", Treatment.Carved, new Vector3(-.01f, 1.38f, 0), Vector3.right, new Vector2(1.7f, .46f), "ЛЕДЯНКА", "Route village sign lettering");
+                // A lamp over it, warm, so that it reads at night (emissive, no light of its own).
+                var lamp = new Shape(); lamp.Box("Iron", new Vector3(.25f, 2.0f, 0), new Vector3(.5f, .04f, .04f)); Show("Route village sign arm", lamp, sign.transform, Vector3.zero, Quaternion.identity);
+                var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(bulb.GetComponent<Collider>()); bulb.name = "Route village sign lamp"; bulb.transform.SetParent(sign.transform, false);
+                bulb.transform.localPosition = new Vector3(.48f, 1.9f, 0); bulb.transform.localScale = Vector3.one * .14f; bulb.GetComponent<MeshRenderer>().sharedMaterial = Warm();
+            }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route sights: village sign unavailable: " + e.Message); }
+        }
+        Material warm;
+        internal Material Warm()
+        {
+            if (warm) return warm;
+            warm = new Material(WardrobeModels.LitShader()) { name = "Route warm lamp" }; owned.Add(warm); var c = new Color(1f, .78f, .42f);
+            if (warm.HasProperty("_Color")) warm.SetColor("_Color", c); if (warm.HasProperty("_BaseColor")) warm.SetColor("_BaseColor", c);
+            warm.EnableKeyword("_EMISSION"); if (warm.HasProperty("_EmissionColor")) warm.SetColor("_EmissionColor", c * 2.4f); return warm;
+        }
         void BuildVillage()
         {
             village = new GameObject("Route village Ledyanka"); village.transform.SetParent(transform, false);
@@ -478,7 +517,7 @@ namespace StarlightCabaret
                 if (e == "no_snow_left") { hint = "Снега на снежок не осталось: возьмите те, что лежат"; return true; }
             }
             if (Time.unscaledTime < me.nextMake) { hint = "Снежок на ящике — возьмите его рукой (ЛКМ)"; me.holdFrom = -1; return true; }
-            if (!Input.GetKey(key)) { me.holdFrom = -1; hint = "Держать " + key + "   Слепить снежок из ящика"; return true; }
+            if (!KeyHeld(key)) { me.holdFrom = -1; hint = "Держать " + key + "   Слепить снежок из ящика"; return true; }
             if (me.holdFrom < 0) me.holdFrom = Time.unscaledTime;
             float k = (Time.unscaledTime - me.holdFrom) / HoldToPack;
             hint = "Лепим снежок " + new string('•', Mathf.Clamp(Mathf.CeilToInt(k * 5), 1, 5));
