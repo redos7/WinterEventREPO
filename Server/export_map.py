@@ -90,12 +90,25 @@ def dress(m):
    # for a lump or a snowball to lie on; the two counter posts that carry the canopy stand on the counter's front
    # corners; the crates beside it and the chalk easel are solid now too. The cloth is still cloth.
    boxes=[('',-1.5,1.5,0,2.30,-1.40,.50),(' counter',-1.5,1.5,0,.75,.50,1.54)]
-   for n,(edge,top) in enumerate(((1.72,2.47),(1.40,2.65),(1.08,2.81),(.76,2.96),(.44,3.11),(.12,3.28))):
-    boxes.append((' roof %d'%n,-edge,edge,2.30 if n==0 else boxes[-1][4],top,-1.62,.72))
+   # 2.25 pass 3 (stall-d): the lowest step ends at the wall line (was 1.72, the drawn eave): a player standing on the
+   # woodpile (.74) or the side crates (.86) had his head in the eave's box and was pushed up onto the roof (stand, y 2.38).
+   for n,(edge,top) in enumerate(((1.56,2.47),(1.40,2.65),(1.08,2.81),(.76,2.96),(.44,3.11),(.12,3.28))):
+    boxes.append((' roof %d'%n,-edge,edge,2.30 if n==0 else boxes[-1][4],top,-1.62,.43))   # pass 3: front at the hut's wall (was .72, over the counter)
    boxes+=[(' post',-1.50,-1.38,.75,1.98,1.41,1.53),(' post',1.38,1.50,.75,1.98,1.41,1.53),
            (' crates',-2.27,-1.63,0,.86,.06,.54),(' crate',-2.17,-1.63,0,.40,.66,1.10),(' easel',1.72,2.44,0,1.30,1.19,1.81),
            # 2.25 pass 2 (Authoring/stall225/build_props.py): a covered woodpile against the right wall, solid as drawn
-           (' woodpile',1.58,2.22,0,.74,-1.19,.09)]
+           (' woodpile',1.58,2.22,0,.74,-1.19,.09),
+           # 2.25 pass 3 (build_stall.py back_wall()): a crate, a sled and a broom against the back wall, low (top .55)
+           (' back',-.92,1.18,0,.55,-1.82,-1.40),
+           # 2.25 pass 3 (stall-d): a stock jump is ~2 m, so from anything half a metre high beside the hut a player got onto
+           # the roof (stand: feet 2.74 m off the woodpile) and could stand on its ridge. Over each such pile, its own outline
+           # stands up to above the ridge: nobody stands on the piles, everybody still bumps into them as drawn.
+           (' woodpile guard',1.58,2.22,.74,3.6,-1.19,.09),(' crates guard',-2.27,-1.63,.86,3.6,.06,.54),(' crate guard',-2.17,-1.63,.40,3.6,.66,1.10),
+           # and the counter: its back half was under the roof's front edge, and from its top (.75) a stock jump reached it
+           # (stand: feet 2.9 m there, then the ridge). The roof now starts at the wall, and a board stands before the gable
+           # from the eave's top (above the head of whoever stands on the counter) to above the ridge.
+           (' roof guard',-1.72,1.72,2.47,3.6,.43,.49),
+           (' easel guard',1.72,2.44,1.30,3.6,1.19,1.81),(' back guard',-.92,1.18,.55,3.6,-1.82,-1.40)]
    for label,x0,x1,y0,y1,z0,z1 in boxes:
     at=placed(item,(x0+x1)/2,(z0+z1)/2);box=dict(name='Grounds MarketStall'+label,center=[at[0],round(floor+k*(y0+y1)/2,3),at[1]],size=[round(k*(x1-x0),3),round(k*(y1-y0),3),round(k*(z1-z0),3)],yaw=yaw)
     m['colliders'].append(box);added.append(box)
