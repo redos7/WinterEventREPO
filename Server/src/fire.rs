@@ -192,7 +192,8 @@ impl Room {
     /// and the snow of it goes into the coals all the same — a hiss, steam, the fire damped as by one melted in it.
     pub(crate) fn fire_snow_burst(&mut self, at: Vector, size: f32) {
         for i in 0..self.fires.state.len() {
-            if self.fire_defs_cache()[i].kind == FireKind::Candle || !self.fire_in_bed(i, at, size.max(0.1) + 0.15) { continue; }
+            // (Its stones count: a snowball bursting on the hot ring round a campfire hisses as well.)
+            if self.fire_defs_cache()[i].kind == FireKind::Candle || !self.fire_in_bed(i, at, size.max(0.1) + 0.5) { continue; }
             self.fire_wet(i, FIRE_SNOWBALL_WET * (size / SNOW_BASE).powi(3).max(0.5));
             self.fire_event("hiss", at, size, Some(i));
             self.fire_event("steam", at, size, Some(i));
@@ -768,6 +769,10 @@ mod fire_tests {
         assert!(events(&r).contains(&"hiss") && events(&r).contains(&"steam"));
         secs(&mut r, 1.);
         assert!(r.fire_level(CAMP) < before, "damped: {} -> {}", before, r.fire_level(CAMP));
+        // On the stones of its ring (0.8 m out) as well.
+        let n = r.fires.serial;
+        r.snow_burst(foot + Vector::new(0.8, 0.05, 0.), SNOW_MIN, 0, Vector::ZERO, vec![], 0);
+        assert!(r.fires.serial > n, "the ring's stones hiss too");
         // A burst well away from any fire tells nothing.
         let n = r.fires.serial;
         r.snow_burst(foot + Vector::new(4., 0.1, 0.), SNOW_MIN, 0, Vector::ZERO, vec![], 0);
