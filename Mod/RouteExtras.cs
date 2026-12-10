@@ -18,7 +18,7 @@ namespace StarlightCabaret
     // Drawn only within 90 m of the eye; models from Grounds/RouteModels.glb where it has them, plain shapes otherwise.
     internal sealed class RouteExtras : MonoBehaviour
     {
-        const float CrossingS = 52, StreamS = 104, StreamTurn = 30, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
+        const float CrossingS = 52, StreamS = 112, StreamSide = -16, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
         RouteSights sights; ScenicTrack track; Transform root;
         GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; Transform horseHead, driverArm;
         readonly List<(Transform t, float r, float phase, Vector3 c)> skaters = new List<(Transform, float, float, Vector3)>();
@@ -28,7 +28,7 @@ namespace StarlightCabaret
         internal void Bind(RouteSights owner)
         {
             sights = owner; track = owner.track; root = owner.root;
-            try { Crossing(); Stream(); Fox(); Debug.Log("[Starlight Cabaret] Route: extras, level crossing at " + CrossingS + " m, frozen stream at " + StreamS + " m with " + skaters.Count + " skaters, fox " + FoxFrom + "-" + FoxTo + " m"); }
+            try { Crossing(); Stream(); Fox(); Debug.Log("[Starlight Cabaret] Route: extras, level crossing at " + CrossingS + " m, frozen stream along the valley at " + StreamS + " m, " + (-StreamSide) + " m left of the line, with " + skaters.Count + " skaters, fox " + FoxFrom + "-" + FoxTo + " m"); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route extras unavailable: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace); }
         }
         GameObject Holder(string name, float s)
@@ -165,31 +165,38 @@ namespace StarlightCabaret
         // The ice's height along the ribbon (its own u, every 2 m from -22 to 22) and where it begins (trimmed short of the village).
         readonly float[] iceY = new float[23]; float iceFrom = -22, iceTo = 22;
         float IceAt(float u) { float k = Mathf.Clamp((u + 22) / 2, 0, 21.999f); int i = (int)k; return Mathf.Lerp(iceY[i], iceY[i + 1], k - i); }
+        // A point of the stream: `u` m along the line from StreamS, `q` m to the right of the ribbon's middle (which runs
+        // StreamSide m beside the line, bending with it), `y` its height; in the holder's own frame.
+        Vector3 L(float u, float q, float y)
+        {
+            var l = Quaternion.Inverse(stream.transform.localRotation) * (sights.Beside(StreamS + u, StreamSide + q, 0) - stream.transform.localPosition); l.y = y; return l;
+        }
+        float UnderAt(float u, float q) { var l = L(u, q, 0); return UnderLocal(stream, l.x, l.z); }
         void Stream()
         {
             // Under the trestle at s 104, turned 30 degrees off square: the only crossing near the line's trestle where no
             // tree of the estate stands within 1.2 m of its banks (route_tests.rs measure_stream_crossings_clear_of_trees;
             // at s 122 square three trunks stood in the ice).
-            stream = Holder("Route frozen stream", StreamS); stream.transform.localRotation *= Quaternion.Euler(0, StreamTurn, 0);
+            stream = Holder("Route frozen stream", StreamS); stream.transform.localPosition = sights.Beside(StreamS, StreamSide, 0); stream.transform.localRotation *= Quaternion.Euler(0, -90, 0);
             // Short of the village's houses: its western arm ends 4 m before the nearest of them.
             var houses = sights.village ? sights.village.GetComponentsInChildren<MeshRenderer>().Where(m => m.name.StartsWith("Route model route_house") || m.name.StartsWith("Route model route_chapel") || m.name.StartsWith("Route village house") || m.name.StartsWith("Route village chapel")).Select(m => m.bounds).ToList() : new List<Bounds>();
-            Vector3 Point(float u) => stream.transform.parent.TransformPoint(stream.transform.localPosition + stream.transform.localRotation * new Vector3(-u, 0, Mathf.Sin(u * .12f) * 1.6f));
-            for (iceFrom = -22; iceFrom < 0; iceFrom += 1) { var w = Point(iceFrom); if (houses.All(b => Vector2.Distance(new Vector2(w.x, w.z), new Vector2(Mathf.Clamp(w.x, b.min.x, b.max.x), Mathf.Clamp(w.z, b.min.z, b.max.z))) > 4f + 2.9f)) break; }
+            Vector3 Point(float u) => stream.transform.parent.TransformPoint(stream.transform.localPosition + stream.transform.localRotation * L(u, Mathf.Sin(u * .12f) * 1.6f, 0));
+            for (iceFrom = -14; iceFrom < 0; iceFrom += 1) { var w = Point(iceFrom); if (houses.All(b => Vector2.Distance(new Vector2(w.x, w.z), new Vector2(Mathf.Clamp(w.x, b.min.x, b.max.x), Mathf.Clamp(w.z, b.min.z, b.max.z))) > 4f + 2.9f)) break; }
             // The ice lies on the ground of the hollow, cross-section by cross-section: at the lower of its two banks, so that
             // nowhere does it float over ground that falls away (the higher bank's snow covers its edge instead).
             {
-                var w = root.TransformPoint(stream.transform.localPosition + stream.transform.localRotation * new Vector3(-8, 0, 0));
+                var w = root.TransformPoint(stream.transform.localPosition + stream.transform.localRotation * L(8, 0, 0));
                 Debug.Log("[Starlight Cabaret] Route: extras, under the stream at u 8: " + string.Join(", ", Physics.RaycastAll(w + Vector3.up * 30, Vector3.down, 80, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance).Take(6).Select(h => h.collider.name + " " + root.InverseTransformPoint(h.point).y.ToString("F2"))));
             }
             for (int i = 0; i <= 22; i++)
             {
                 float u = -22 + i * 2, bend = Mathf.Sin(u * .12f) * 1.6f, half = 2.4f + Mathf.Sin(u * .3f) * .5f;
-                iceY[i] = Mathf.Min(Mathf.Min(UnderLocal(stream, -u, bend - half), UnderLocal(stream, -u, bend + half)), UnderLocal(stream, -u, bend)) + .04f;
+                iceY[i] = Mathf.Min(Mathf.Min(UnderAt(u, bend - half), UnderAt(u, bend + half)), UnderAt(u, bend)) + .04f;
             }
             // Only on the hollow's floor: from the line out each way while the ground stays within 1.2 m of its lowest
-            // (beyond, the valley's sides rise to the bank and a stream would climb them).
-            { float floor = iceY.Min(); int mid = 11; int lo = mid, hi = mid; while (lo > 0 && iceY[lo - 1] < floor + 1.2f) lo--; while (hi < 22 && iceY[hi + 1] < floor + 1.2f) hi++;
-              iceFrom = Mathf.Max(iceFrom, -22 + lo * 2); iceTo = -22 + hi * 2; }
+            // (it runs down the valley along the line, 1.8 m over its 28 m; beyond that the ground climbs to the bank).
+            { float floor = iceY.Min(); int mid = 11; int lo = mid, hi = mid; while (lo > 0 && iceY[lo - 1] < floor + 2.5f) lo--; while (hi < 22 && iceY[hi + 1] < floor + 2.5f) hi++;
+              iceFrom = Mathf.Max(iceFrom, -22 + lo * 2); iceTo = Mathf.Min(14, -22 + hi * 2); }
             var ice = new Material(WardrobeModels.LitShader()) { name = "Route stream ice" }; sights.owned.Add(ice);
             // Dark clear ice (it reads as snow when pale at night), glossy, the lamps shining in it.
             var c = new Color(.16f, .25f, .34f); if (ice.HasProperty("_Color")) ice.SetColor("_Color", c); if (ice.HasProperty("_BaseColor")) ice.SetColor("_BaseColor", c);
@@ -200,12 +207,12 @@ namespace StarlightCabaret
             for (float u = iceFrom; u <= iceTo + .01f; u += 1f)
             {
                 float bend = Mathf.Sin(u * .12f) * 1.6f, half = 2.4f + Mathf.Sin(u * .3f) * .5f, y = IceAt(u);
-                v.Add(new Vector3(-u, y, bend - half)); v.Add(new Vector3(-u, y, bend + half));
+                v.Add(L(u, bend - half, y)); v.Add(L(u, bend + half, y));
                 if (v.Count > 2) { int b = v.Count - 4; t.AddRange(new[] { b, b + 1, b + 2, b + 1, b + 3, b + 2 }); }
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    float gIn = y, gOut = UnderLocal(stream, -u, bend + side * (half + .9f));
-                    bv.Add(new Vector3(-u, gIn - .02f, bend + side * (half - .15f))); bv.Add(new Vector3(-u, Mathf.Max(gIn, gOut) + .14f, bend + side * (half + .25f))); bv.Add(new Vector3(-u, gOut - .03f, bend + side * (half + .9f)));
+                    float gIn = y, gOut = UnderAt(u, bend + side * (half + .9f));
+                    bv.Add(L(u, bend + side * (half - .15f), gIn - .02f)); bv.Add(L(u, bend + side * (half + .25f), Mathf.Max(gIn, gOut) + .14f)); bv.Add(L(u, bend + side * (half + .9f), gOut - .03f));
                 }
                 if (bv.Count > 6) { int b = bv.Count - 12; for (int k = 0; k < 2; k++) for (int q = 0; q < 2; q++) { int a0 = b + k * 3 + q, a1 = a0 + 6; bt.AddRange(new[] { a0, a1, a0 + 1, a1, a1 + 1, a0 + 1 }); } }
             }
@@ -226,20 +233,20 @@ namespace StarlightCabaret
             foreach (var (u, side) in new[] { (-14f, -1), (-4f, 1), (7f, -1), (16f, 1) })
             {
                 if (u < iceFrom + 1 || u > iceTo - 1) continue;
-                float bend = Mathf.Sin(u * .12f) * 1.6f; var at = new Vector3(-u, 0, bend + side * 3.4f); at.y = UnderLocal(stream, at.x, at.z) - .05f;
+                float bend = Mathf.Sin(u * .12f) * 1.6f; var at = L(u, bend + side * 3.4f, 0); at.y = UnderLocal(stream, at.x, at.z) - .05f;
                 var post = new Shape(); post.Box("Iron", new Vector3(0, .9f, 0), new Vector3(.1f, 1.8f, .1f)); post.Box("Iron", new Vector3(0, 1.85f, 0), new Vector3(.28f, .05f, .28f));
                 var p = sights.Show("Route stream lamp post", post, stream.transform, at, Quaternion.identity);
                 var bulb = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(bulb.GetComponent<Collider>()); bulb.name = "Route stream lamp"; bulb.transform.SetParent(p.transform, false);
                 bulb.transform.localPosition = new Vector3(0, 1.68f, 0); bulb.transform.localScale = new Vector3(.2f, .26f, .2f); bulb.GetComponent<MeshRenderer>().sharedMaterial = honey;
             }
             sights.Pools(stream.transform, "Route stream light on the snow", new[] { (-14f, -1), (-4f, 1), (7f, -1), (16f, 1) }.Where(l => l.Item1 >= iceFrom + 1 && l.Item1 <= iceTo - 1)
-                .Select(l => (new Vector3(-l.Item1, 0, Mathf.Sin(l.Item1 * .12f) * 1.6f + l.Item2 * 3.4f), 3.2f, .36f)).ToList());
+                .Select(l => (L(l.Item1, Mathf.Sin(l.Item1 * .12f) * 1.6f + l.Item2 * 3.4f, 0), 3.2f, .36f)).ToList());
             var glow = new GameObject("Route stream light").AddComponent<Light>(); glow.transform.SetParent(stream.transform, false); glow.transform.localPosition = new Vector3(0, IceAt(0) + 3.5f, 0);
             glow.type = LightType.Point; glow.range = 24; glow.intensity = 2.2f; glow.color = new Color(1f, .8f, .55f); glow.shadows = LightShadows.None;
             // Skaters going round, each on his own loop.
             for (int k = 0; k < 3; k++)
             {
-                float su = Mathf.Lerp(iceFrom + 3, iceTo - 3, (k + .5f) / 3); var centre = new Vector3(-su, IceAt(su) + .02f, Mathf.Sin(su * .12f) * 1.6f); GameObject skater;
+                float su = Mathf.Lerp(iceFrom + 3, iceTo - 3, (k + .5f) / 3); var centre = L(su, Mathf.Sin(su * .12f) * 1.6f, IceAt(su) + .02f); GameObject skater;
                 if (sights.models != null && sights.models.Has("route_villager")) skater = sights.models.Place("route_villager", stream.transform, centre, Quaternion.identity, Vector3.one * (.85f + k * .06f));
                 else { var sh = new Shape(); sh.Block("Iron", Vector3.zero, new Vector2(.4f, .3f), new Vector2(.28f, .22f), 0, 1.2f); sh.Block("Cranberry", Vector3.zero, new Vector2(.24f, .24f), new Vector2(.04f, .04f), 1.2f, 1.6f); skater = sights.Show("Route skater", sh, stream.transform, centre, Quaternion.identity); }
                 skaters.Add((skater.transform, 2.2f + k * .4f, k * 2.1f, centre));
@@ -331,6 +338,7 @@ namespace StarlightCabaret
             var c = me.crossing.transform; list.Add(("crossing", c.TransformPoint(new Vector3(7, 3.2f, 9)), c.TransformPoint(new Vector3(1, .8f, 0))));
             var sleigh = c.Find("Route sleigh"); if (sleigh) list.Add(("sleigh", sleigh.TransformPoint(new Vector3(3.2f, 2.0f, 3.2f)), sleigh.TransformPoint(new Vector3(0, .9f, 0))));
             var st = me.stream.transform; var ice = st.Find("Route stream ice"); float iy = ice ? ice.GetComponent<MeshFilter>().sharedMesh.bounds.center.y : 0;
+            list.Add(("stream-from-coach", W(StreamS - 10, -.6f, 3.4f), st.TransformPoint(new Vector3(0, iy, 0))));
             list.Add(("stream-top", st.TransformPoint(new Vector3(0, iy + 14f, -10)), st.TransformPoint(new Vector3(0, iy, 0)))); list.Add(("stream", st.TransformPoint(new Vector3(-16, iy + 5f, 9)), st.TransformPoint(new Vector3(-2, iy + .5f, 0)))); list.Add(("stream-skater", st.TransformPoint(new Vector3(-8, iy + 2.6f, 9)), st.TransformPoint(new Vector3(-8, iy + .8f, 0))));
             // On foot, at a person's eye over the ground (1.65 m): the crossing from the road both ways, the stream from its
             // banks and under the trestle, the fox's run beside the line.
