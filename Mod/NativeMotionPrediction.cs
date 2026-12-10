@@ -315,6 +315,24 @@ namespace StarlightCabaret
             if(dist<1e-4f){var f=new Vector3(Velocity.x,0,Velocity.z);return f.sqrMagnitude>1e-6f?f.normalized:Vector3.forward;}
             return d/dist;
         }
+        // Standing on a head (2.25 train-d): the world does it. A plain jump from the floor rises 1.77 m and a head is
+        // 1.70 m up, so one who walks in under a jumper, or under whom a jumper drifts back, carries him (stand: held
+        // 1.1 s on a guest stopped there, and a foresight that let him fall through took 0.9 m of corrections). Foreseen
+        // only on one who stands still (or sits): where a moving head will be a tenth of a second on is a guess, and a
+        // foresight that stood a jumper on one put him a metre off.
+        bool OnStillRider(Vector3 center,float feet)
+        {
+            if(riderTick==0||Riders.Count==0||Velocity.y>0||!RiderFrame(out var at,out var turn))return false;
+            var foot=center+Vector3.down*feet;
+            foreach(var r in Riders)
+            {
+                if(!r.Fixed&&new Vector2(r.Pace.x,r.Pace.z).sqrMagnitude>.01f)continue;
+                if(!RiderAt(r,at,turn,false,r.Pace,out var o,out _))continue;
+                float hb=r.Crouched?.30f:.65f;var p=new Vector3(o.x,Mathf.Clamp(foot.y,o.y-hb,o.y+hb),o.z);
+                if((foot-p).sqrMagnitude<(.15f+.2f)*(.15f+.2f)&&foot.y>o.y+hb)return true;
+            }
+            return false;
+        }
         // The floor as the engine meets it (PhysX, as Unity sets it up and Server/src/physics/physx.rs too: a contact
         // offset of 0.01 a shape). Whether the body touches the floor is decided as the step begins: further than the
         // two offsets (2 cm) above it, there is no contact for the whole step, and a fall of 8 m/s goes 8.6 cm into
@@ -378,6 +396,7 @@ namespace StarlightCabaret
             const float Step=NativeStockMotor.Step;
             float half=Crouched?.30f:.65f,feet=Crouched?.50f:.85f;
             bool stood=Footing(Position,half,feet,out int under);
+            if(!stood&&OnStillRider(Position,feet)){stood=true;under=Deck;}
             DeckFooting(stood,under);
             groundOff=Mathf.Max(0,groundOff-Step);groundHold-=Step;bool was=grounded;
             if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=true;}

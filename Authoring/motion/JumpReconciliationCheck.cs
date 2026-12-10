@@ -47,6 +47,7 @@ static class JumpReconciliationCheck{
    case "squeeze":riderStart=new Vector3(.22f,.85f,3f);RiderMoves=new[]{(5f,7.5f,fwd,false)};RiderScript=new[]{(5f,7.5f,back,false)};break;
    case "sprint-into":riderStart=new Vector3(0,.85f,2.5f);RiderMoves=new[]{(5f,6.5f,fwd,true)};break;
    case "jump-onto":riderStart=new Vector3(0,.85f,1.7f);RiderMoves=new[]{(5f,6.5f,fwd,false)};RiderPresses=new[]{5.33f};break;
+   case "walked-under":riderStart=new Vector3(0,.85f,-.9f);RiderPresses=new[]{5.2f};RiderScript=new[]{(5.25f,5.7f,fwd,false)};break;
    case "walked-into":riderStart=new Vector3(0,.85f,1.5f);RiderScript=new[]{(5f,7f,back,false)};break;
    case "brush":riderStart=new Vector3(.25f,.85f,1.5f);RiderMoves=new[]{(5f,7f,fwd,false)};break;
    default:throw new ArgumentException(c);}}
