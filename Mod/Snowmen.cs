@@ -265,7 +265,7 @@ namespace StarlightCabaret
             for (int i = 0; i < lumps.Length; i++)
             {
                 var wire = list[i] as JArray; if (wire == null || wire.Count < 3) continue;
-                float radius = Mathf.Clamp((int)wire[0] * .01f, .02f, 1f); // (down to 2 cm: the last of a snowball melting in a fire) int now = (int)wire[1]; var lump = lumps[i];
+                float radius = Mathf.Clamp((int)wire[0] * .01f, .02f /* the last of a snowball melting in a fire */, 1f); int now = (int)wire[1]; var lump = lumps[i];
                 if (!lump.Root)
                 {
                     lump.Root = NativeProps.Claim(first + i, out _); if (!lump.Root) continue;
