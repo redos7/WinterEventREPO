@@ -431,6 +431,7 @@ impl Room {
     }
     /// The use key let go after holding it: what is in the hand is thrown the way its holder looks.
     fn prop_throw(&mut self, actor: i32, strength: f32, bound: Option<ThrowAim>) -> Result<()> {
+        let aimed = bound.is_some();
         if !strength.is_finite() {
             return Err("invalid_strength".into());
         }
@@ -458,6 +459,10 @@ impl Room {
         // The throw is what it leaves with, whatever the hold was giving it (a client cannot wave a thing about
         // to have it thrown faster); the spin of the hold goes with the hand.
         let velocity = throw_velocity(way, body.mass(), strength, runner);
+        if snow_trace() {
+            // (RED_SNOW_TRACE=1, 2.25: what a throw asked for and what it leaves with.)
+            eprintln!("snow_trace tick {} throw by {actor} prop {prop} strength {strength:.2} mass {:.2} leaves {:.2} m/s aim {}", self.tick, body.mass(), velocity.length(), aimed);
+        }
         if body.is_dynamic() {
             body.set_linvel(velocity, true);
             body.set_angvel(body.angvel() * 0.3, true);
