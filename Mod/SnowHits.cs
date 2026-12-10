@@ -257,7 +257,7 @@ namespace StarlightCabaret
         {
             if (!flakes) return;
             var on = v.sqrMagnitude > 1 ? Vector3.ClampMagnitude(v, 14) : Vector3.zero;
-            for (int i = 0; i < 34; i++)
+            for (int i = 0; i < 44; i++)
             {
                 var way = UnityEngine.Random.onUnitSphere; way.y = Mathf.Abs(way.y) * .8f + .15f;
                 flakes.Emit(new ParticleSystem.EmitParams { position = at + way * UnityEngine.Random.Range(.05f, .25f), velocity = way * UnityEngine.Random.Range(1f, 3.2f) + on * UnityEngine.Random.Range(.05f, .3f), startSize = UnityEngine.Random.Range(.06f, .2f + size * .4f), startLifetime = UnityEngine.Random.Range(.5f, 1.1f) }, 1);
@@ -313,7 +313,7 @@ namespace StarlightCabaret
                 if (!f.image || age > f.life) { if (f.image) Destroy(f.image.gameObject); flying.RemoveAt(i); continue; }
                 float on = Mathf.Clamp01(age / .05f), after = Mathf.Max(0, age - f.hold) / Mathf.Max(.01f, f.life - f.hold);
                 // Thick for the hold, then quickly thin enough to see through (no longer blinding past a blink), then gone.
-                float a = f.alpha * on * (age < f.hold ? 1 : Mathf.Lerp(.8f, 0, Mathf.Pow(after, 2f)));
+                float a = f.alpha * on * (age < f.hold ? 1 : Mathf.Lerp(.62f, 0, Mathf.Pow(after, 1.3f)));
                 f.image.color = new Color(.93f, .95f, 1f, a);
                 var rect = f.image.rectTransform;
                 rect.anchoredPosition = f.at + f.drift * (after * after * 1.6f + after * .4f);
