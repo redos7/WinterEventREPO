@@ -346,6 +346,61 @@ mod motion_regression {
         assert!(lowest > start.y - 0.3, "it stays on the floor");
     }
     #[test]
+    fn a_walk_as_the_express_speeds_up_goes_as_far_as_on_the_ground() {
+        // (2.25 b) Halfway through its start (2.5 m/s and speeding up at 1.25 m/s²), both ways along the carriage.
+        let mut ground = room_at(&[[-40.0, 0.24, -48.0]]);
+        let mut gs = 1;
+        let g0 = at(&ground, 1);
+        for t in 0..crate::ticks(1.2) {
+            go(&mut ground, &mut gs, &[(1, Input { direction: if t < crate::ticks(0.6) { [0., 1.] } else { [0., 0.] }, ..Default::default() })]);
+        }
+        let on_ground = flat(at(&ground, 1) - g0).length();
+        for way in [-1f32, 1.] {
+            let (mut r, mut seq) = in_carriage(0.7 * way * -1.);
+            r.activities.direction = -2;
+            for _ in 0..crate::ticks(2.) {
+                go(&mut r, &mut seq, &still(1));
+            }
+            let from = in_coach(&r, 1);
+            walk(&mut r, &mut seq, way, false, crate::ticks(0.6), None);
+            walk(&mut r, &mut seq, 0., false, crate::ticks(0.6), None);
+            let went = in_coach(&r, 1) - from;
+            println!("MEASURE walk {way} as the express speeds up (now {:.2} m/s): {:.4} m over the floor, ground {on_ground:.4}", r.activities.speed, went.z * way);
+            assert!((went.z * way - on_ground).abs() < 0.03, "walked {:.3}, ground {on_ground:.3}", went.z * way);
+        }
+    }
+    #[test]
+    fn a_jump_as_the_express_gets_going_lands_on_the_spot_it_left() {
+        // (2.25 b) Jumping in place while the express speeds up (1.25 m/s² on the stand): in the air the rider is
+        // carried as the floor speeds up (the world gives the change of the floor's pace, the client keeps the pace
+        // over the floor), so they land where they left.
+        let (mut r, mut seq) = in_carriage(0.);
+        r.activities.direction = -2;
+        for _ in 0..crate::ticks(2.) {
+            go(&mut r, &mut seq, &still(1));
+        }
+        let from = in_coach(&r, 1);
+        let v0 = r.activities.speed;
+        let mut worst_row = 0f32;
+        let mut last = in_coach(&r, 1);
+        for t in 0..crate::ticks(1.5) {
+            walk(&mut r, &mut seq, 0., false, 1, if t == 0 { Some(0) } else { None });
+            // The row's pace over the floor (the carriage's axes) against how the place in the carriage really moves.
+            let now = in_coach(&r, 1);
+            let row = r.deck_row(&r.players[&1]).unwrap();
+            let rv = Vector::new(row[4].as_f64().unwrap() as f32, 0., row[6].as_f64().unwrap() as f32);
+            let real = flat(now - last) * crate::TICK_HZ as f32;
+            if t > 0 && !r.players[&1].grounded { worst_row = worst_row.max((rv - real).length()); }
+            last = now;
+        }
+        let off = flat(in_coach(&r, 1) - from).length();
+        println!("MEASURE row's pace over the floor in the air vs the real one: worst {worst_row:.3} m/s");
+        assert!(worst_row < 0.01, "the row tells the pace over the floor in the air: off by {worst_row:.3} m/s");
+        println!("MEASURE jump as the express speeds up ({v0:.2} -> {:.2} m/s): landed {off:.4} m from where it left", r.activities.speed);
+        assert!(r.activities.speed > v0 + 0.5, "it sped up");
+        assert!(off < 0.02 && r.players[&1].grounded && r.players[&1].deck.is_some(), "landed {off:.3} m off");
+    }
+    #[test]
     fn a_jump_in_the_moving_carriage_lands_on_the_spot_it_left() {
         let (mut r, mut seq) = in_carriage(0.);
         to_cruise(&mut r, &mut seq);
