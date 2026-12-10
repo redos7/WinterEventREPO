@@ -51,7 +51,7 @@ namespace StarlightCabaret
             internal string Id, Title; internal Vector3 Centre; internal float Radius; internal GameObject Root;
             internal readonly List<Glow> Glows = new List<Glow>(); internal readonly List<Note> Notes = new List<Note>();
             internal readonly List<GameObject> Detail = new List<GameObject>(); internal ParticleSystem Smoke;
-            internal Vector3 DoorAnchor, DoorAt, LanternAnchor, LanternAt; internal Transform Door, Lantern; internal LineRenderer Wire;
+            internal Vector3 DoorAnchor, DoorAt, LanternAnchor, LanternAt; internal Transform Door, Lantern; internal LineRenderer Wire; internal Collider DoorBody; internal PlayerController Kept;
             internal Quaternion DoorHome, LanternHome; internal float DoorAngle, LanternAngle, LastDoorSpeed, LanternSpin, CreakAt = -9, SqueakAt = -9;
             internal AudioSource Voice; internal Light Lamp; internal bool Near;
         }
@@ -312,7 +312,7 @@ namespace StarlightCabaret
             var dressed = new GameObject("Door boards"); dressed.transform.SetParent(door, false);
             dressed.AddComponent<MeshFilter>().sharedMesh = mesh; var r = dressed.AddComponent<MeshRenderer>(); r.sharedMaterials = order.Select(Paint).ToArray(); r.shadowCastingMode = ShadowCastingMode.On;
             if (plain) plain.enabled = false;
-            site.Door = door; site.DoorHome = door.rotation;
+            site.Door = door; site.DoorHome = door.rotation; site.DoorBody = door.GetComponentInChildren<Collider>();
             // Light round its edges while it is shut: the gap between the boards and the jambs.
         }
         /// A box turned by q about its middle (Shape.Box stands boxes upright only).
@@ -331,6 +331,8 @@ namespace StarlightCabaret
             if (!wirePaint) { wirePaint = new Material(Shader.Find("Sprites/Default")) { name = "Lantern wire", color = new Color(.08f, .08f, .09f) }; owned.Add(wirePaint); }
             wire.sharedMaterial = wirePaint; site.Wire = wire;
             site.Lamp = lantern.GetComponentInChildren<Light>();
+            // The fire already lights the room: the lantern is a warm point in it, not a second fire.
+            if (site.Lamp) { site.Lamp.intensity = 1.1f; site.Lamp.range = 4.5f; }
         }
 
         void Update()
@@ -355,6 +357,10 @@ namespace StarlightCabaret
                 // The door: how far open it is, and its creak while it swings.
                 if (site.Door)
                 {
+                    // The local player's own body does not meet the door: the walk's prediction goes through a pushable thing's
+                    // sides as the server lets one shove it, and the game's rigidbody, overlapping it, was thrown up through the roof.
+                    var pc = PlayerController.instance;
+                    if (pc && site.DoorBody && site.Kept != pc) { foreach (var c in pc.GetComponentsInChildren<Collider>(true)) Physics.IgnoreCollision(c, site.DoorBody, true); if (pc.rb) foreach (var c in pc.rb.GetComponentsInChildren<Collider>(true)) Physics.IgnoreCollision(c, site.DoorBody, true); site.Kept = pc; }
                     float angle = Vector3.SignedAngle(site.DoorHome * Vector3.right, site.Door.rotation * Vector3.right, Vector3.up);
                     float speed = Mathf.Abs(angle - site.DoorAngle) / Mathf.Max(Time.deltaTime, .001f);
                     if (speed > 28 && site.LastDoorSpeed <= 28 && t - site.CreakAt > 1.1f && near && site.Voice)
