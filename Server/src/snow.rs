@@ -2729,6 +2729,19 @@ mod snow_regression {
         assert!(r.action(1, quest(0)).is_err() && r.snow.fight == 1, "a guest cannot");
         r.players.get_mut(&1).unwrap().role.kind = StageRole::Host;
         assert!(r.action(1, quest(0)).is_ok() && r.snow.fight == 0);
+        // It survives a restart the way the room levels do (the evening's checkpoint), and normal is left out of it.
+        let mark = r.evening_mark();
+        assert!(r.action(1, quest(3)).is_ok() && r.evening_mark() != mark, "a change is saved");
+        let disk = serde_json::to_vec(&r.saved()).unwrap();
+        let again = Room::restore(serde_json::from_slice(&disk).unwrap(), r.map.clone(), 9).unwrap();
+        assert_eq!(again.snow.fight, 3);
+        assert_eq!(serde_json::from_slice::<Value>(&disk).unwrap()["evening"]["snow_fight"], 3);
+        assert!(r.action(1, quest(2)).is_ok());
+        let disk = serde_json::to_value(r.saved()).unwrap();
+        assert!(disk["evening"].get("snow_fight").map_or(true, |v| v.is_null()), "normal is not written");
+        let mut wild = disk.clone();
+        wild["evening"] = json!({"minutes":0,"board":false,"team_names":[],"results":[],"people":[],"snow_fight":9});
+        assert!(Room::restore(serde_json::from_value(wild).unwrap(), r.map.clone(), 9).is_err(), "a bad level is refused");
     }
     #[test]
     fn nobody_is_knocked_down_near_a_drop() {
