@@ -65,7 +65,8 @@ namespace StarlightCabaret
             DeskKit.Tint(huntLine,running?DeskKit.Gold:DeskKit.Dim);
             DeskKit.Enable(hide,can&&!running);DeskKit.Enable(huntHint,can&&running);DeskKit.Enable(huntStop,can&&running);hideCount.Visible(can&&!running);
             DeskKit.Relabel(huntStop,Sure("huntstop","Стоп"));
-            DeskKit.Say(boardLine,"Очки на экране сцены: "+(shown?"показаны":"нет"));DeskKit.Enable(board,can);DeskKit.Relabel(board,shown?"Убрать":"Показать");
+            bool covered=shown&&(ScreenVideo.OnScreen||((int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"]??0)>0);
+            DeskKit.Say(boardLine,"Очки на экране сцены: "+(!shown?"нет":covered?"ждут, пока идёт видео":"показаны"));DeskKit.Tint(boardLine,covered?DeskKit.Busy:DeskKit.Ink);DeskKit.Enable(board,can);DeskKit.Relabel(board,shown?"Убрать":"Показать");
             float x=12+ScoreW+10,w=W-12-x;kit.Place(board,x+w-8-CabaretPauseMenu.Fit(board,kit.Type)*.5f,Main+68);
             RefreshMarks(teams);RefreshFun(x,w);
             DeskKit.Relabel(zero,Sure("scores","Обнулить очки"));DeskKit.Enable(zero,can);

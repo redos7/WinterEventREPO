@@ -21,6 +21,14 @@ namespace StarlightCabaret
         static StallGifts.Good[] GiftCatalog()=>StallGifts.Catalog();
         static Texture GiftIcon(int kind)=>FestiveShop.GiftPicture(kind);
         static string ShopRefusal(string code)=>code=="gift_pool_busy"?"Сейчас все подарки этого вида в руках у гостей — подождите, пока их используют":StallGifts.Refusal(code);
+        /// The last gift in the desk's words: «Выдано «Хлопушка», до 3: 44 игрокам · не у всех было 3 места — положили сколько влезло (44) · нет места у 2».
+        static string GiftNote()
+        {
+            var note=(NativeCabaretClient.Festive?["gifts"] as JArray)?.LastOrDefault(n=>(int)n["by"]==CabaretNetwork.Actor);
+            if(note==null||(ulong)note["until"]<=NativeCabaretClient.FestiveTick)return null;
+            int given=((JArray)note["given"]).Count,full=((JArray)note["full"]).Count,shortOf=(int?)note["short"]??0;bool fill=(int)note["count"]>1;
+            return "Выдано «"+FestiveShop.GiftName((int)note["kind"])+"»"+(fill?", до 3":"")+": "+StallGifts.People(given)+(fill&&shortOf>0?" · меньше 3 — у "+shortOf+" (не хватило слотов)":"")+(full>0?" · нет места у "+full:"");
+        }
         // ---- the panel
         static int giftKind;
         sealed class GiftTile{internal RectTransform Rect;internal Image Back,Edge;internal RawImage Icon;internal TextMeshProUGUI Name,Price;internal int Kind;}
@@ -127,7 +135,7 @@ namespace StarlightCabaret
             string key="gift"+kind+"|"+StallGifts.Target+"|"+StallGifts.Team+"|"+picked+"|"+StallGifts.Fill;
             DeskKit.Relabel(give,Sure(key,"Выдать"));DeskKit.Enable(give,can);
             DeskKit.Rebind(give,()=>Confirmed(key,what,()=>StallGifts.Give(kind)));
-            DeskKit.Say(shopNote,StallGifts.Summary()??"");
+            DeskKit.Say(shopNote,GiftNote()??"");
         }
     }
 }
