@@ -253,6 +253,10 @@ impl Room {
                 // Barely moving over the floor, it lies still there: the solver gives a round body no rolling
                 // resistance, and a ball crept 1 cm/s down the carriage's grade (25 cm in 30 s).
                 let resting = over.length() < crate::route::ABOARD_REST;
+                // (What flies through, a ball thrown out of the window, is left as it was thrown.)
+                if over.length() > crate::route::ABOARD_FLYING {
+                    continue;
+                }
                 let kept = if resting { *floor } else { *floor + over } * (1. + damping / tick_hz);
                 if (kept - v).length() > 1e-4 {
                     self.physics.bodies[body].set_linvel(kept, true);
