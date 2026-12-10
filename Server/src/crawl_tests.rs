@@ -401,3 +401,22 @@ fn nobody_crawls_in_under_a_carriage() {
     eprintln!("COACH crouched body's middle came {nearest:.2} m from the carriage's middle line (running gear half-width 0.65)");
     assert!(c.p().crouched && nearest > 0.65 + 0.18, "under the carriage: {nearest}");
 }
+
+#[test]
+#[ignore]
+fn under_table_11() {
+    // The stand run's path (map coords): from (-0.9, -4.49) crouched, sideways (+x) in under Table 11 to its pedestal.
+    let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+    let mut r = Room::new("t11".into(), map.clone(), 1).unwrap();
+    r.open = true;
+    r.join(1, "c".into()).unwrap();
+    let body = r.players[&1].body;
+    r.physics.bodies[body].set_translation(map.point([-0.9, 0.86, -4.49]), true);
+    let mut c = Crawler { r, seq: 0, crawl: true, floor: 0. };
+    for _ in 0..crate::ticks(1.) { c.tick(Input::default()); }
+    c.floor = c.feet();
+    for t in 0..crate::ticks(4.5) {
+        c.tick(Input { direction: if t > 10 && t < 135 { [1., 0.] } else { [0., 0.] }, crouch: t < 160, ..Default::default() });
+        if t % 10 == 0 { eprintln!("T11 t {:.2} x {:.2} feet {:.3} crouched {} crawling {}", t as f32 / 50., c.at().x, c.feet() - c.floor, c.p().crouched, c.p().crawling); }
+    }
+}
