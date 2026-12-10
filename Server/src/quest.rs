@@ -390,6 +390,9 @@ pub enum QuestCommand {
     Remove { actor: i32 },
     /// How hard the rooms started from now on are (a running room keeps its own).
     Difficulty { level: Difficulty },
+    /// The snow fight (2.25), 0 off .. 3 wild, as `Action::SnowFight`; here too because the Luxon adapter forwards
+    /// only the action names it knows, and `quest` is one of them.
+    SnowFight { level: u8 },
 }
 /// The evening as it is checkpointed (see `Room::saved`): the clock, team names, results, and people by
 /// name with their team and score. Actor numbers do not survive a restart, or even a reconnect; a name
@@ -405,6 +408,15 @@ pub struct SavedEvening {
     /// Left out at normal, so a checkpoint of an ordinary evening still loads on a server that has no levels.
     #[serde(default, skip_serializing_if = "Difficulty::is_normal")]
     difficulty: Difficulty,
+    /// The host's snow fight (2.25), 0 off .. 3 wild; left out at normal (2) like the difficulty.
+    #[serde(default = "snow_fight_normal", skip_serializing_if = "snow_fight_is_normal")]
+    snow_fight: u8,
+}
+fn snow_fight_normal() -> u8 {
+    2
+}
+fn snow_fight_is_normal(level: &u8) -> bool {
+    *level == 2
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -726,8 +738,9 @@ impl Room {
                 .collect(),
             people,
             difficulty: self.quest.difficulty,
+            snow_fight: self.snow.fight,
         };
-        (evening.minutes > 0 || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty()) || !evening.difficulty.is_normal()).then_some(evening)
+        (evening.minutes > 0 || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty()) || !evening.difficulty.is_normal() || !snow_fight_is_normal(&evening.snow_fight)).then_some(evening)
     }
     pub(crate) fn evening_restore(&mut self, evening: SavedEvening) -> Result<()> {
         if evening.minutes > QUEST_GOAL
@@ -736,9 +749,11 @@ impl Room {
             || evening.results.len() > 128
             || evening.people.len() > 1024
             || evening.people.iter().any(|p| p.team as usize > MAX_TEAMS || p.name.chars().count() > 64 || !(-9999..=9999).contains(&p.points))
+            || evening.snow_fight > 3
         {
             return Err("invalid_saved_evening".into());
         }
+        self.snow.fight = evening.snow_fight;
         let Some(quest) = self.map.quest.as_ref() else { return Ok(()) };
         self.quest.minutes = evening.minutes;
         self.quest.board = evening.board;
@@ -1053,6 +1068,7 @@ impl Room {
                 self.quest_def()?;
                 self.quest.difficulty = level;
             }
+            QuestCommand::SnowFight { level } => return self.snow_fight(actor, level),
         }
         self.revision += 1;
         Ok(())
