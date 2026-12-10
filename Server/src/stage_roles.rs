@@ -53,7 +53,7 @@ impl Room {
         if let Some(s)=p.seat.take(){self.seats[s]=0;}
         self.activities.detach(actor);
         if p.tumble.is_some(){crate::world::untumble(p,&mut self.physics);}
-        p.crouched=false;p.motor=Default::default();p.input=None;p.jump_pending=false;p.jump_held=false;p.jump_buffer=0.;p.tumble_pending=false;p.grab=None;
+        p.crouched=false;p.crawling=false;p.motor=Default::default();p.input=None;p.jump_pending=false;p.jump_held=false;p.jump_buffer=0.;p.tumble_pending=false;p.grab=None;
         // Landing always happens in the estate: an operator does not materialise inside a quest room.
         if !flying {p.wing=None;}
         // A camera that jumps or lands follows nobody: taking off again later must not snap it back to

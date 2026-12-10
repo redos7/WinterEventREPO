@@ -122,7 +122,8 @@ def dress(m):
  # triangles to stand on, slide down and throw at. The drifts and the embankment are snow one packs a snowball on.
  m['meshes']=[x for x in m['meshes'] if not x['name'].startswith('Grounds ')]
  terrain=json.loads((grounds/'terrain.json').read_text())
- for part in terrain['parts']:
+ # (2.25) and the crawlway's snow bank in the west field (Authoring/crawlway.py), the same triangles the client draws.
+ for part in terrain['parts']+json.loads((grounds/'crawlway.json').read_text())['parts']:
   if part.get('collide'):m['meshes'].append(dict(name=part['name'],vertices=part['vertices'],triangles=part['triangles'],snow=bool(part.get('snow'))))
  # Ground that is snow (one packs a snowball on it, and a lump rolled over it grows): the plain round the
  # buildings, the fields beyond it and the courtyard.
