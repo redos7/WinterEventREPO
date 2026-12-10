@@ -137,6 +137,8 @@ namespace StarlightCabaret
             {"food_cheese",("cheese_wheel",Color.white)},{"food_bread",("bread_loaf",Color.white)},{"food_pumpkin",("pumpkin",Color.white)},{"food_fish",("fish_board",Color.white)},{"food_flour",("flour_sack",Color.white)},
             {"book_red",("book_stack",new Color(1f,.42f,.38f))},{"book_green",("book_stack",new Color(.5f,.95f,.55f))},{"book_blue",("book_stack",new Color(.5f,.65f,1f))},{"book_gold",("book_stack",new Color(1f,.85f,.4f))},
             {"lantern",("storm_lantern",Color.white)},
+            // 2.25: the curling stones are granite with coloured handles (generated models); the guard is a darkened red one.
+            {"curling_red",("curling_stone_red",Color.white)},{"curling_blue",("curling_stone_blue",Color.white)},{"curling_guard",("curling_stone_red",new Color(.42f,.42f,.45f))},
             {"parcel_red",("mail_parcel",new Color(1f,.42f,.38f))},{"parcel_green",("mail_parcel",new Color(.5f,.95f,.55f))},{"parcel_blue",("mail_parcel",new Color(.5f,.65f,1f))},{"parcel_gold",("mail_parcel",new Color(1f,.85f,.4f))},
         };
         // The wing's model file is decoded a little after the level appears; swap the plain shapes for the generated models when it is there.
@@ -149,6 +151,7 @@ namespace StarlightCabaret
                 if(!Models.TryGetValue(item.Kind,out var model))continue;
                 var fitted=wing.PropModel(model.asset,item.Size,item.Root.transform,model.tint);
                 if(fitted&&item.Plain)item.Plain.enabled=false;
+                if(fitted&&item.Kind.StartsWith("curling_",StringComparison.Ordinal))QuestCurling.FitStone(fitted,item.Size,item.Root.transform);
             }
         }
         // Wrapped parcels, snowballs, kegs, banded trunks and crates; anything else is plain brass-grey.
