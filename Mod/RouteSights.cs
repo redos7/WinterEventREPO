@@ -238,10 +238,13 @@ namespace StarlightCabaret
             foreach (var (at, radius, strength) in pools)
             {
                 int b = v.Count;
+                // (Each vertex on the ground under it, but within 0.35 m of the ground at the pool's middle: a ray that met a
+                // lamp post or a bough stood the pool up as a slanted slab of light by the pond, c8.)
+                var mid = root.InverseTransformPoint(parent.TransformPoint(at)); float midG = Ground(mid, mid.y);
                 for (int j = 0; j <= G; j++) for (int i = 0; i <= G; i++)
                     {
                         var p = at + new Vector3((i / (float)G * 2 - 1) * radius, 0, (j / (float)G * 2 - 1) * radius);
-                        var world = parent.TransformPoint(p); float g = Ground(root.InverseTransformPoint(world), root.InverseTransformPoint(world).y);
+                        var world = parent.TransformPoint(p); float g = Mathf.Clamp(Ground(root.InverseTransformPoint(world), midG), midG - .35f, midG + .35f);
                         p.y = parent.InverseTransformPoint(root.TransformPoint(new Vector3(root.InverseTransformPoint(world).x, g, root.InverseTransformPoint(world).z))).y + .04f;
                         v.Add(p); uv.Add(new Vector2(i / (float)G, j / (float)G)); col.Add(new Color(1f, .74f, .42f, strength));
                     }
