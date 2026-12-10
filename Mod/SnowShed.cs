@@ -26,7 +26,10 @@ namespace StarlightCabaret
             Shader.SetGlobalVectorArray("_SnowShed", spots);
             if (clods || !snow) return;
             var go = new GameObject("Snow shed"); UnityEngine.Object.DontDestroyOnLoad(go);
-            clods = Make(go, "Shed clods", snow, true); powder = spindrift ? Make(go, "Shed powder", spindrift, false) : null;
+            // clods: plain lit snow (the Snow shader reads the map's mask by world position, which a flying lump has no use for)
+            var lump = new Material(Shader.Find("Standard")) { name = "Shed clod" }; lump.SetColor("_Color", new Color(.86f, .9f, 1f)); lump.SetFloat("_Glossiness", .25f);
+            lump.EnableKeyword("_EMISSION"); lump.SetColor("_EmissionColor", new Color(.05f, .06f, .08f));
+            clods = Make(go, "Shed clods", lump, true); powder = spindrift ? Make(go, "Shed powder", spindrift, false) : null;
         }
         static ParticleSystem Make(GameObject parent, string name, Material paint, bool lumps)
         {
@@ -126,11 +129,18 @@ namespace StarlightCabaret
             {
                 boughsLooked = true;
                 foreach (var r in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
-                    if (r && Array.IndexOf(r.sharedMaterials, boughPaint) >= 0) boughs.Add(r.bounds);
+                    // one tree's boughs (a mesh of many trees, the grounds' own, is too wide to say which was hit)
+                    if (r && Array.IndexOf(r.sharedMaterials, boughPaint) >= 0 && r.bounds.size.x < 7 && r.bounds.size.z < 7) boughs.Add(r.bounds);
                 Debug.Log("[Starlight Cabaret] Snow shed: " + boughs.Count + " things wear bough snow");
             }
             Bounds tree = default; bool found = false;
-            foreach (var b in boughs) { var e = b; e.Expand(.6f); if (e.Contains(at)) { tree = b; found = true; break; } }
+            foreach (var b in boughs)
+            {
+                // within the tree's cone: wide at its foot, narrow at its top
+                if (at.y < b.min.y + .3f || at.y > b.max.y + .3f) continue;
+                float spread = Mathf.Max(b.extents.x, b.extents.z) * Mathf.Clamp01((b.max.y - at.y) / b.size.y * 1.1f + .15f) + .45f;
+                if (new Vector2(at.x - b.center.x, at.z - b.center.z).magnitude < spread) { tree = b; found = true; break; }
+            }
             if (!found) return;
             float now = Time.time;
             for (int i = 0; i < spots.Length; i++) if (now - spots[i].w < 1.5f && (new Vector3(spots[i].x, spots[i].y, spots[i].z) - at).sqrMagnitude < .5f) return; // one ball, one patch
@@ -159,8 +169,8 @@ namespace StarlightCabaret
     // light's object or a parent is named for a fire) count fully, other warm lights by half.
     internal sealed class WarmLights : MonoBehaviour
     {
-        const int Max = 8;
-        readonly Vector4[] at = new Vector4[Max], colour = new Vector4[Max];
+        const int Max = 4;   // the four nearest (each costs every snow pixel a little)
+        readonly Vector4[] at = new Vector4[8], colour = new Vector4[8];
         readonly List<(Light light, float pool)> known = new List<(Light, float)>(); float look; Light moon;
         readonly List<(Light light, float pool, float far)> near = new List<(Light, float, float)>();
         internal static float Gain = 1f;
@@ -195,13 +205,14 @@ namespace StarlightCabaret
             }
             near.Sort((a, b) => a.far.CompareTo(b.far));
             Lit = Mathf.Min(Max, near.Count);
-            for (int i = 0; i < Max; i++)
+            for (int i = 0; i < 8; i++)
             {
                 if (i >= Lit) { at[i] = new Vector4(0, -9999, 0, .01f); colour[i] = Vector4.zero; continue; }
                 var (l, pool, _) = near[i]; var p = l.transform.position;
                 float level = Mathf.Min(l.intensity, 4f) / 2.5f;
                 at[i] = new Vector4(p.x, p.y, p.z, Mathf.Clamp(l.range * .55f, 2f, 7f));
-                var c = l.color.linear * level; colour[i] = new Vector4(c.r, c.g, c.b, pool * Gain);
+                // the light's own colour, a little paler: a lamp's amber, a fire's orange, not a red stain
+                var c = Color.Lerp(l.color, new Color(1f, .8f, .6f), .35f) * level; colour[i] = new Vector4(c.r, c.g, c.b, pool * Gain);
             }
             Shader.SetGlobalVectorArray("_SnowLights", at); Shader.SetGlobalVectorArray("_SnowLightColor", colour);
             if (moon) { var m = moon.color.linear * Mathf.Min(moon.intensity, 2f); Shader.SetGlobalVector("_SnowMoon", new Vector4(m.r, m.g, m.b, 0)); Shader.SetGlobalVector("_SnowMoonDir", -moon.transform.forward); }
