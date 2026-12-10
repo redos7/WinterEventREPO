@@ -576,6 +576,9 @@ for l in layout['lights']:
     ob.location = P(l['position'])
     scene.collection.objects.link(ob)
     rooms[l['room']]['lamps'].append(ob)
+# 2.25: the three new rooms' own look (strongroom, courtyard, rink), see Authoring/quest_newrooms_art.py.
+if any(r in rooms for r in ('safe', 'snowman', 'curling')):
+    exec((ROOT / 'Authoring/quest_newrooms_art.py').read_text())
 bpy.context.view_layer.update()
 
 if PREVIEW:
@@ -672,6 +675,6 @@ for o in exported:
     o.select_set(True)
 target = ROOT / OUT
 bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
-                          export_image_format='JPEG', export_jpeg_quality=86, export_texcoords=True, export_normals=True,
+                          export_image_format='JPEG', export_jpeg_quality=int(arg('--jpeg', '86')), export_texcoords=True, export_normals=True,
                           export_materials='EXPORT', export_cameras=False, export_lights=False, export_extras=True)
 print('EXPORTED', target, round(target.stat().st_size / 1048576, 1), 'MB,', len(exported), 'objects')
