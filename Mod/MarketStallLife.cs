@@ -16,7 +16,10 @@ namespace StarlightCabaret
     {
         internal const string Title = "ЗИМНЯЯ ЛАВКА";
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
-        Light lantern, inside; Transform flame; Vector3 flameScale; float seed;
+        Light lantern, inside, canopy; Transform flame; Vector3 flameScale; float seed;
+        // 2.25 pass 4 (stall-e): the stall's real lamps live under one holder, switched off past FadeTo or off-screen.
+        Transform lamps; MeshRenderer bodyDraw; float nextCull, lampFade = 1; bool warm;
+        internal const float FadeFrom = 30f, FadeTo = 35f;
         TextMeshPro menu; int boardKinds = -1; float nextBoardCheck;
         // 2.25: garland bulbs with a halo each, the hand bell, and what a sale does.
         ParticleSystem halos, sparkle; ParticleSystem.Particle[] halo; Color[] haloTint; float nextTwinkle;
@@ -72,8 +75,9 @@ namespace StarlightCabaret
             Garland(source); Bell(source);
             // The lantern lights the counter and whoever stands at it; a weaker glow inside shows the dresser.
             var light = KitNodes.At(source, "lantern_light") ?? new Vector3(0, 1.75f, -1.9f);
+            lamps = Child("Stall lamps", Vector3.zero).transform; bodyDraw = GetComponent<MeshRenderer>(); warm = StallLamps.Warm;
             lantern = Lamp("Stall lantern light", light, new Color(1f, .70f, .40f), 2.3f, 8f);   // pass 3: was 1.5 / 6.5 m
-            inside = Lamp("Stall inside light", new Vector3(0, 1.95f, -.55f), new Color(1f, .74f, .46f), 1.8f, 4.4f);   // pass 3: was 1.15 / 3.6 m, at z -.2
+            InsideLamps();
             var steam = KitNodes.At(source, "samovar_steam"); if (steam.HasValue) Steam(steam.Value);
             var font = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
             Letter(source, "sign_face", Title, font, new Color(.96f, .84f, .52f), 6f);
@@ -150,7 +154,42 @@ namespace StarlightCabaret
         GameObject Child(string name, Vector3 at) { var go = new GameObject(name); go.transform.SetParent(transform, false); go.transform.localPosition = at; return go; }
         Light Lamp(string name, Vector3 at, Color colour, float level, float range)
         {
-            var l = Child(name, at).AddComponent<Light>(); l.type = LightType.Point; l.color = colour; l.intensity = level; l.range = range; l.shadows = LightShadows.None; return l;
+            var go = Child(name, at); if (lamps) go.transform.SetParent(lamps, true);
+            var l = go.AddComponent<Light>(); l.type = LightType.Point; l.color = colour; l.intensity = level; l.range = range; l.shadows = LightShadows.None;
+            StallLamps.Tame(l); return l;
+        }
+
+        // 2.25 pass 4: two soft warm fixtures instead of the one glow at the hut's front: a lamp under the ridge washes the
+        // shelves, walls and ceiling; one under the canopy lights the counter top, whoever stands at it and the snow before it.
+        // With "Stall warm lamps" off (weak PCs) the stall has pass 3's one inside light; the switch is read live.
+        void InsideLamps()
+        {
+            if (inside) Destroy(inside.gameObject); if (canopy) Destroy(canopy.gameObject); canopy = null;
+            if (warm)
+            {
+                inside = Lamp(StallLamps.Ridge, StallLamps.RidgeAt, StallLamps.Warm2800, StallLamps.RidgeLevel, StallLamps.RidgeRange);
+                canopy = Lamp(StallLamps.Canopy, StallLamps.CanopyAt, StallLamps.Warm2800, StallLamps.CanopyLevel, StallLamps.CanopyRange);
+            }
+            else inside = Lamp("Stall inside light", new Vector3(0, 1.95f, -.55f), new Color(1f, .74f, .46f), 1.8f, 4.4f);   // pass 3: was 1.15 / 3.6 m, at z -.2
+            bool shown = !bodyDraw || bodyDraw.enabled; inside.enabled = shown; if (canopy) canopy.enabled = shown;
+        }
+
+        // 2.25 pass 4: the lamps are lit only while somebody could see what they light: the camera within FadeTo of the hut
+        // (they fade out from FadeFrom; the baked glow carries the stall from further away) and the lit space on screen.
+        void Cull()
+        {
+            nextCull = Time.unscaledTime + .2f;
+            if (!lamps) return;
+            if (StallLamps.Warm != warm) { warm = StallLamps.Warm; InsideLamps(); }
+            var cam = Camera.main; bool on = bodyDraw && bodyDraw.enabled && cam;
+            if (on)
+            {
+                var centre = transform.TransformPoint(StallLamps.LitCentre);
+                float d = Vector3.Distance(cam.transform.position, centre);
+                lampFade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FadeFrom, FadeTo, d));
+                on = lampFade > 0 && GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(cam), new Bounds(centre, StallLamps.LitSize * transform.lossyScale.x));
+            }
+            if (lamps.gameObject.activeSelf != on) lamps.gameObject.SetActive(on);
         }
 
         // Steam off the samovar's lid: a few soft puffs a second, rising, spreading and fading.
@@ -319,7 +358,9 @@ namespace StarlightCabaret
             if (halos && Time.unscaledTime >= nextTwinkle) Twinkle(t);
             if (bell) { float e = t - rungAt, k = Mathf.Exp(-e * 3.2f); bell.localRotation = e < 1.8f ? bellRest * Quaternion.Euler(Mathf.Sin(e * 26f) * 16f * k, 0, Mathf.Sin(e * 21f) * 9f * k) : bellRest; }
             if (lantern) lantern.intensity = 2.3f * (.78f + .22f * n + .06f * quick) * (1 + .45f * flare);
-            if (inside) inside.intensity = 1.8f * (.9f + .1f * n);
+            if (Time.unscaledTime >= nextCull) Cull();
+            if (warm) { if (inside) inside.intensity = StallLamps.RidgeLevel * lampFade; if (canopy) canopy.intensity = StallLamps.CanopyLevel * lampFade; if (lantern) lantern.intensity *= lampFade; }
+            else { if (inside) inside.intensity = 1.8f * (.9f + .1f * n) * lampFade; if (lantern) lantern.intensity *= lampFade; }
             if (flame) { float k = .82f + .30f * n + .08f * quick; flame.localScale = new Vector3(flameScale.x * (1.06f - .12f * n), flameScale.y * k, flameScale.z * (1.06f - .12f * n)); }
         }
     }
