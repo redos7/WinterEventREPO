@@ -113,6 +113,9 @@ struct Fires {
     melting: Vec<usize>,
     /// Snowball-sized lumps in a fire: how long (s) each has been there; its last bit is seen shrinking, then gone.
     dregs: BTreeMap<usize, f32>,
+    /// (Tests: props pinned in place as if a hand held them.)
+    #[cfg(test)]
+    pinned: std::collections::BTreeSet<usize>,
     /// Drinks' spill counters last seen.
     spills: Vec<u32>,
     events: Vec<FireEvent>,
@@ -199,6 +202,11 @@ impl Room {
             self.fire_event("steam", at, size, Some(i));
             return;
         }
+    }
+    fn fire_in_hand(&self, prop: usize) -> bool {
+        #[cfg(test)]
+        if self.fires.pinned.contains(&prop) { return true; }
+        self.fire_holder(prop) != 0
     }
     /// Who holds a prop (the first of them), or 0.
     fn fire_holder(&self, prop: usize) -> i32 { self.prop_holders(prop).next().unwrap_or(0) }
@@ -405,6 +413,8 @@ impl Room {
             let sugar = body.translation() + *body.rotation() * Vector::Y * FESTIVE_OUTLET[MARSHMALLOW];
             let pace = body.linvel().length();
             let (heat, core) = self.fire_heat_at(sugar);
+            // Roasting is held to the fire: one put down by it stays as it is, unless it lies in the flames.
+            let heat = if core || self.fire_in_hand(prop) { heat } else { 0. };
             let toasted = self.festive.items[&prop].toasted;
             let snowed = self.snow.lumps.iter().any(|l| l.state != LumpState::Stock &&
                 self.physics.bodies[self.props[l.prop].body].translation().distance(sugar) < l.radius + 0.08);
@@ -634,6 +644,7 @@ mod fire_tests {
     }
     /// Keep an item where it is against gravity (as a hand would), for `s` seconds.
     fn hold(r: &mut Room, prop: usize, at: Vector, s: f64) {
+        r.fires.pinned.insert(prop);
         for _ in 0..crate::ticks(s) {
             let b = &mut r.physics.bodies[r.props[prop].body];
             b.set_translation(at, true); b.set_linvel(Vector::ZERO, true); b.set_angvel(Vector::ZERO, true); b.set_rotation(Rotation::IDENTITY, true);
@@ -777,6 +788,15 @@ mod fire_tests {
         let n = r.fires.serial;
         r.snow_burst(foot + Vector::new(4., 0.1, 0.), SNOW_MIN, 0, Vector::ZERO, vec![], 0);
         assert_eq!(r.fires.serial, n);
+    }
+
+    #[test]
+    fn a_marshmallow_put_down_by_the_fire_does_not_roast_by_itself() {
+        let mut r = room();
+        let foot = r.fire_foot(CAMP);
+        let m = item(&mut r, MARSHMALLOW, foot + Vector::new(1.4, 0.1, 0.));
+        secs(&mut r, 30.);
+        assert!(r.fires.roast.get(&m).map_or(0., |x| x.level) < 0.01, "white still");
     }
 
     #[test]
