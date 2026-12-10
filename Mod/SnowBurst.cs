@@ -307,22 +307,13 @@ namespace StarlightCabaret
             return true;
         }
 
-        /// A ball that hit somebody (2.25, SnowHits): on top of its burst a bigger white puff off the body where it hit and
-        /// crumbs that fly on the way the ball went (they carry a share of its pace), glints in it.
+        /// A ball that hit somebody (2.25, SnowHits): on top of its burst crumbs that fly on the way the ball went (they carry a share of its pace), glints in it.
         internal void Splash(Vector3 at, Vector3 velocity, float size)
         {
             if (!powder) return;
             Seed(Mathf.RoundToInt(at.x * 97 + at.z * 31), size); float tint = litPowder ? 1 : .62f;
             var on = velocity.sqrMagnitude > 1 ? velocity : Vector3.zero; if (on.magnitude > 14) on = on.normalized * 14;
-            emit = new ParticleSystem.EmitParams();
-            for (int i = 0; i < 22; i++)
-            {
-                var way = Round(); way.y = way.y * .6f + .25f;
-                emit.position = at + way * size * R(.2f, .9f); emit.velocity = way.normalized * R(.6f, 2.2f) + on * R(.04f, .14f) + Vector3.up * R(.2f, .6f);
-                emit.startSize = R(.22f, .42f) + size * .8f; emit.startLifetime = R(.7f, 1.4f); emit.rotation = R(0, 360);
-                emit.startColor = new Color(.95f * tint, .97f * tint, tint, R(.75f, 1f)); emit.randomSeed = Seed32();
-                powder.Emit(emit, 1);
-            }
+            // (No more lit powder than the burst's own: under the night's light it reads as smoke. The white is SnowHits' flakes.)
             emit = new ParticleSystem.EmitParams();
             for (int i = 0; i < 16; i++)
             {
