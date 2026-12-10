@@ -2,6 +2,16 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## Physics recheck in 2.24.0
+
+Jumping no longer pulls you back. The server now runs your own movement tick by tick, as your game did, so the picture in a jump is corrected by about a centimetre instead of up to a metre on a slow connection. Jump height is the stock 1.47 m.
+
+A snowball bursts the moment it hits for the player who threw it, and sooner for everyone watching. A lump set on another lump sticks where you put it, and a snowman dresses 0.1–0.3 s after its head goes back on (was 0.3–0.5 s). Other physical results (broken things, drinks, festive items, tumbles) now arrive together with the motion.
+
+The host and operator desks keep your tab and page, page with the wheel or PgUp/PgDn, switch tabs with 1–7, search players and films, show a status line and explain a refused deal or start before you press it.
+
+Install the **2.24.0 Event Server world** for the full effect. 2.23.2 players can still play on it, and 2.24.0 still plays on a 2.23.0 server with the old accuracy.
+
 ## Festive sounds in 2.23.2
 
 Six new sounds made with Unity AI accompany the festive items. The party popper snaps and the confetti packet rustles. The sparkler has a short ignition and a separate crackling loop that follows its tip, including when thrown. Guests who arrive during a burn hear the remaining sizzle. The marshmallow has separate cues for the toasted crust and the bite. The 2.23.0 world packaged with this release supports both the festive items and the Plex and YouTube timeline. If you installed the earlier local 2.23.0 preview, replace its world binary to pick up the video controls.
