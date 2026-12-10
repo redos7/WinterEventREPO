@@ -147,6 +147,7 @@ impl Map {
         m.lay_cups();
         m.lay_snow();
         m.lay_festive();
+        m.lay_route();
         m.lay_drifts();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
@@ -1131,9 +1132,6 @@ impl Room {
                 expected,
                 value,
             } => {
-                if key == "StarlightCabaret.route.balls" {
-                    return self.route_snowball(actor);
-                }
                 if key == "StarlightCabaret.loop.direction" && self.quest_voyage() {
                     return Err("voyage_running".into());
                 }
@@ -1660,6 +1658,7 @@ impl Room {
             }
         }
         self.tumble_impacts();
+        self.route_tick();
         self.props_hold();
         #[cfg(test)]
         if let Some(v) = self.envelope_shove.take() {
