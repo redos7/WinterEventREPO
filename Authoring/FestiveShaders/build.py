@@ -1,4 +1,4 @@
-"""Bake the two Windows/D3D11 shaders with a locally installed Unity editor and Windows support."""
+"""Bake the Windows/D3D11 shaders with a locally installed Unity editor and Windows support."""
 import argparse, hashlib, json, shutil, subprocess, tempfile
 from pathlib import Path
 

@@ -28,7 +28,16 @@ namespace StarlightCabaret
             ("Полюс", "Оператор · экспедиция", "PolarOperator"), ("Импульс", "Оператор · радар", "SignalOperator"),
             ("Маскарад", "Ведущая · карнавал", "MasqueradeHost"), ("Маэстро", "Ведущий · дирижёр", "MaestroHost"),
             ("Искра", "DJ · панк", "PunkDJ"), ("Ирис", "Оператор · ретро", "IrisOperator"),
-            ("Дива", "Ведущая · джаз", "DivaHost")
+            ("Дива", "Ведущая · джаз", "DivaHost"),
+            ("Mochi", "Тюлень на коньках", "Mochi"), ("GingerSnap", "Пряничный домик", "GingerSnap"),
+            ("Spruce", "Ёлочный экспресс", "Spruce"), ("Cocoa", "Мятное какао", "Cocoa"),
+            ("Bandit", "Похититель подарков", "Bandit"),
+            ("Pippa", "Снежная зайка", "Pippa"), ("Odette", "Лебединая королева", "Odette"),
+            ("Marta", "Миссис Клаус", "Marta"), ("Vesper", "Северная фея", "Vesper"),
+            ("Belle", "Зимняя карусель", "Belle"),
+            ("Kitty", "Кошка с бубенчиком", "Kitty"), ("Pixie", "Пикми", "Pixie"),
+            ("Ruby", "Дива кабаре", "Ruby"), ("Cleo", "Clean girl", "Cleo"),
+            ("Nyx", "Неоновая e-girl", "Nyx")
         });
         static readonly AccessTools.FieldRef<GameplayManager, bool> CosmeticsVisible =
             AccessTools.FieldRefAccess<GameplayManager, bool>("cosmetics");
@@ -60,15 +69,16 @@ namespace StarlightCabaret
         // costumes instead of renumbering the existing tabs.
         internal static int Category(int preset) => preset switch
         {
-            >= 1 and <= 10 => 0,
-            11 or 12 or 13 or 20 or 21 or 26 => 1,
-            14 or 15 or 16 or 22 or 23 or 27 => 2,
-            17 or 18 or 19 or 24 or 25 or 28 => 3,
+            >= 1 and <= 10 or >= 29 and <= 33 => 0,
+            >= 34 and <= 43 => 1,
+            11 or 12 or 13 or 20 or 21 or 26 => 2,
+            14 or 15 or 16 or 22 or 23 or 27 => 3,
+            17 or 18 or 19 or 24 or 25 or 28 => 4,
             _ => throw new ArgumentOutOfRangeException(nameof(preset))
         };
         internal static string RequiredRole(int preset) => Category(preset) switch
         {
-            1 => "dj", 2 => "operator", 3 => "host", _ => null
+            2 => "dj", 3 => "operator", 4 => "host", _ => null
         };
         internal static bool Allowed(int preset) => RequiredRole(preset) == null || NativeCabaretClient.Active && RequiredRole(preset) == (string)StageRoles.Mine?["role"]?["kind"];
         int Effective => Allowed(choice.Value) ? choice.Value : 1;

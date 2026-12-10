@@ -18,6 +18,15 @@ from winter_women import build_alba, build_lumi
 from father_christmas import build_noel
 from snow_maiden import build_yelena
 from staff import BUILDERS as STAFF_BUILDERS
+from guest_cozy import build_mochi, build_cocoa
+from guest_spruce import build_spruce
+from guest_woodland import build_gingersnap, build_bandit
+from ladies_cozy import build_pippa, build_marta
+from ladies_frost import build_odette, build_vesper
+from ladies_carousel import build_belle
+from social_cozy import kitty, pixie
+from social_glam import ruby, cleo
+from social_nyx import nyx
 
 OUTPUT = HERE.parents[1] / 'Players' / 'Christmas'
 FLOOR = -.68642
@@ -32,8 +41,13 @@ ANCHORS = {
 }
 PARENTS = {'Head': 'Head Top', 'Body': 'Body Top', 'Waist': 'Body Bottom', 'LegLeft': 'Leg Left', 'LegRight': 'Leg Right'}
 ORIGINAL_BUILDERS = {'Kaspar': build_kaspar, 'Bram': build_bram, 'Lucia': build_lucia, 'Sylvie': build_sylvie}
+GUEST_BUILDERS = {'Mochi': build_mochi, 'GingerSnap': build_gingersnap, 'Spruce': build_spruce,
+                  'Cocoa': build_cocoa, 'Bandit': build_bandit,
+                  'Pippa': build_pippa, 'Odette': build_odette, 'Marta': build_marta,
+                  'Vesper': build_vesper, 'Belle': build_belle,
+                  'Kitty': kitty, 'Pixie': pixie, 'Ruby': ruby, 'Cleo': cleo, 'Nyx': nyx}
 BUILDERS = {**ORIGINAL_BUILDERS, 'Otto': build_otto, 'Finn': build_finn, 'Lumi': build_lumi,
-            'Alba': build_alba, 'Noel': build_noel, 'Yelena': build_yelena, **STAFF_BUILDERS}
+            'Alba': build_alba, 'Noel': build_noel, 'Yelena': build_yelena, **STAFF_BUILDERS, **GUEST_BUILDERS}
 
 
 def fitting(socket):
@@ -146,7 +160,7 @@ def export(name):
             xn = xf.to_3x3().inverted().transposed()
             coords = [gltf((xf @ v.co) - pivot) for v in mesh.vertices]
             local_materials = [paint_index[slot.material.name] for slot in evaluated.material_slots]
-            if name in STAFF_BUILDERS and any(any(lights[k]) for k in local_materials):
+            if (name in STAFF_BUILDERS or name in GUEST_BUILDERS) and any(any(lights[k]) for k in local_materials):
                 extras['illuminated'] = True
             for tri in mesh.loop_triangles:
                 if tri.area <= 1e-12:
