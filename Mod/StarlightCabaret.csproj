@@ -23,6 +23,7 @@
     <EmbeddedResource Include="Grounds/terrain.json" LogicalName="GroundsTerrain.json" />
     <EmbeddedResource Include="FestiveShaders/starlight-festive-d3d11" LogicalName="CabaretShaders.festive" />
     <EmbeddedResource Include="SnowShaders/starlight-snow-d3d11" LogicalName="CabaretShaders.snow" />
+    <EmbeddedResource Include="SnowPrints/starlight-snowprint-d3d11" LogicalName="CabaretShaders.snowprint" />
     <EmbeddedResource Include="Grounds/snowmask.png" LogicalName="GroundsSnowMask.png" />
     <EmbeddedResource Include="FestiveSurfaces/*.png" LogicalName="FestiveSurfaces.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FireArt/*.png" LogicalName="FireArt.%(Filename)%(Extension)" />
