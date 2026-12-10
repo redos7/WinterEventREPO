@@ -13,9 +13,13 @@ namespace StarlightCabaret
     // 720 by 405). A widget is built once and then only rewritten in place: nothing is taken from under the pointer.
     internal sealed class DeskKit
     {
-        internal static readonly Color Ink=new Color(.87f,.90f,.92f,1),Dim=new Color(.60f,.65f,.71f,1),Gold=new Color(1f,.84f,.42f,1),
+        internal static readonly Color Ink=new Color(.87f,.90f,.92f,1),Dim=new Color(.70f,.75f,.81f,1),Gold=new Color(1f,.84f,.42f,1),
             Hot=new Color(1f,.45f,.36f,1),Go=new Color(.45f,.92f,.55f,1),Panel=new Color(.55f,.68f,.9f,.06f),PanelHi=new Color(.55f,.68f,.9f,.11f),
-            Line=new Color(.55f,.68f,.9f,.16f),Free=new Color(.42f,.48f,.56f,1),Busy=new Color(1f,.74f,.25f,1),Late=new Color(1f,.38f,.30f,1),Cold=new Color(.50f,.72f,1f,1);
+            Line=new Color(.55f,.68f,.9f,.22f),Free=new Color(.42f,.48f,.56f,1),Busy=new Color(1f,.74f,.25f,1),Late=new Color(1f,.38f,.30f,1),Cold=new Color(.50f,.72f,1f,1);
+        /// A team's own colour (chips, roster swatches, room cards): eight hues that read apart on the dark panel.
+        static readonly Color[] Teams={new Color(.98f,.36f,.33f),new Color(.36f,.66f,1f),new Color(.45f,.88f,.42f),new Color(1f,.80f,.25f),new Color(.80f,.50f,1f),new Color(.27f,.88f,.86f),new Color(1f,.55f,.80f),new Color(1f,.60f,.22f)};
+        internal static Color TeamColour(int id)=>id<=0?new Color(.55f,.58f,.62f):Teams[(id-1)%Teams.Length];
+        internal static Color Faded(Color c,float a)=>new Color(c.r,c.g,c.b,a);
         internal readonly MenuPage Page;readonly MenuButton template;internal readonly TMP_FontAsset Font;internal readonly float Type;
         internal DeskKit(MenuPage page,MenuButton template,TMP_FontAsset font)
         {
@@ -100,36 +104,34 @@ namespace StarlightCabaret
         }
     }
 
-    /// A level the host drags: the stock slider's track and fill, the value written on it (light on the track, dark on
-    /// the fill), a preview while held and ONE command on release (a seek, a volume), as the video timeline always did.
-    /// Pointing shows where a press would put it; the wheel steps it.
+    /// A level the host drags: the stock slider's track and fill, its value written OUTSIDE the track (to its right, in
+    /// plain ink: never dark letters on the orange fill), a preview while held and ONE command on release (a seek, a
+    /// volume), as the video timeline always did. Pointing shows where a press would put it; the wheel steps it.
     internal sealed class DeskFader
     {
-        internal RectTransform Area;readonly RectTransform fill,pointer;readonly TextMeshProUGUI[] texts=new TextMeshProUGUI[4];readonly TextMeshProUGUI name;
+        internal RectTransform Area;readonly RectTransform fill,pointer;readonly TextMeshProUGUI readout;readonly TextMeshProUGUI name;
         readonly DeskKit kit;readonly Func<float> get;readonly Action<float> commit;readonly Func<float,string> shows;readonly Func<float,string> right;readonly int steps;
         internal Func<bool> Live=()=>true;
         bool dragging,hovering;float preview,heldUntil,held,wheelAt;internal bool Dragging=>dragging;
-        static readonly Color OnFill=new Color(.02f,.02f,.05f,1);
-        /// `steps` > 0 snaps to that many steps (a volume in 5 % steps: 20); 0 is continuous (a timeline).
-        internal DeskFader(DeskKit kit,Transform parent,string name,string caption,float x,float y,float w,float h,float captionWidth,int steps,Func<float> get,Action<float> commit,Func<float,string> shows,Func<float,string> right=null)
+        /// `steps` > 0 snaps to that many steps (a volume in 5 % steps: 20); 0 is continuous (a timeline). `readout` is the
+        /// width kept at the right for the value (0: none — the caller writes it elsewhere).
+        internal DeskFader(DeskKit kit,Transform parent,string name,string caption,float x,float y,float w,float h,float captionWidth,int steps,Func<float> get,Action<float> commit,Func<float,string> shows,Func<float,string> right=null,float readout=64)
         {
             this.kit=kit;this.get=get;this.commit=commit;this.shows=shows;this.right=right;this.steps=steps;
-            if(captionWidth>0){this.name=kit.Text(name+" caption",parent,x,y+h/2,captionWidth-6,h,Mathf.Min(11,h-3),DeskKit.Dim);this.name.text=caption;}
+            if(captionWidth>0){this.name=kit.Text(name+" caption",parent,x,y+h/2,captionWidth-6,h,Mathf.Clamp(h-2,10,12),DeskKit.Dim);this.name.text=caption;}
+            float track=w-captionWidth-(readout>0?readout+6:0);
             var stock=DeskKit.StockSlider();
-            var back=DeskKit.Dressed(name,parent,stock?stock.sliderBG:null,new Color(.12f,.16f,.30f,1));Area=DeskKit.Put(back.rectTransform,x+captionWidth,y,w-captionWidth,h);
+            var back=DeskKit.Dressed(name,parent,stock?stock.sliderBG:null,new Color(.12f,.16f,.30f,1));Area=DeskKit.Put(back.rectTransform,x+captionWidth,y,track,h);
             fill=new GameObject("Fill mask",typeof(RectTransform),typeof(RectMask2D)).GetComponent<RectTransform>();fill.SetParent(Area,false);DeskKit.Put(fill,0,0,0,h);
-            DeskKit.Put(DeskKit.Dressed("Fill",fill,stock?stock.settingsBar:null,new Color(1f,.58f,.12f,1)).rectTransform,0,0,w-captionWidth,h);
-            float size=Mathf.Clamp(h-5,8,12);
-            for(int i=0;i<4;i++)
-            {
-                bool onFill=i>=2,r=i%2==1;var t=kit.Text(r?"Right":"Value",onFill?fill:Area,r?(w-captionWidth)/2:5,h/2,(w-captionWidth)/2-5,0,size,onFill?OnFill:DeskKit.Ink,r?TextAlignmentOptions.Right:TextAlignmentOptions.Left);
-                t.rectTransform.sizeDelta=new Vector2(t.rectTransform.sizeDelta.x,h+12);t.rectTransform.anchoredPosition=new Vector2(t.rectTransform.anchoredPosition.x,6);if(onFill)t.fontStyle=FontStyles.Bold;texts[i]=t;
-            }
+            DeskKit.Put(DeskKit.Dressed("Fill",fill,stock?stock.settingsBar:null,new Color(1f,.58f,.12f,1)).rectTransform,0,0,track,h);
+            if(readout>0){this.readout=kit.Text(name+" value",parent,x+w-readout,y+h/2,readout,h,Mathf.Clamp(h-1,11,13),DeskKit.Ink);this.readout.fontStyle=FontStyles.Bold;}
             pointer=DeskKit.Dressed("Pointer",Area,stock?stock.barPointer:null,Color.white).rectTransform;DeskKit.Put(pointer,0,-2,2,h+4);pointer.gameObject.SetActive(false);
             Frame();
         }
-        /// Shown or not, its caption with it.
-        internal void Visible(bool on){DeskKit.Show(Area,on);if(name)DeskKit.Show(name,on);}
+        /// Shown or not, its caption and value with it.
+        internal void Visible(bool on){DeskKit.Show(Area,on);if(name)DeskKit.Show(name,on);if(readout)DeskKit.Show(readout,on);}
+        /// What the value says now (for a caller that writes it in its own line).
+        internal string Says=>shows(Shown());
         float Snap(float f)=>steps>0?Mathf.Round(Mathf.Clamp01(f)*steps)/steps:Mathf.Clamp01(f);
         internal void Frame()
         {
@@ -152,8 +154,12 @@ namespace StarlightCabaret
             float value=Shown();
             DeskKit.Show(pointer,over||dragging);if(over||dragging)pointer.anchoredPosition=new Vector2((dragging?preview:at)*width-1,2);
             fill.sizeDelta=new Vector2(width*value,Area.rect.height);
-            string left=dragging?"→ "+shows(preview):over?shows(value)+"   → "+shows(at):shows(value),r=right!=null?right(value):"";
-            for(int i=0;i<4;i++)DeskKit.Say(texts[i],i%2==0?left:r);
+            if(readout)
+            {
+                // Held or pointed: where it would go, in gold; else the value (and the right-hand words, a time left).
+                bool aiming=dragging||over&&Mathf.Abs(at-value)>.004f;string r=right!=null?right(value):"";
+                DeskKit.Say(readout,dragging?"→ "+shows(preview):over?"→ "+shows(at):shows(value)+(r.Length>0?"  "+r:""));DeskKit.Tint(readout,aiming?DeskKit.Gold:live?DeskKit.Ink:DeskKit.Dim);
+            }
         }
         /// What the fader shows: the drag, or what the host just set until the world says so (2 s at most), or the world.
         float Shown()
@@ -227,17 +233,18 @@ namespace StarlightCabaret
     /// outside its buttons selects it; a row may be dragged (to a team chip, a room card).
     internal sealed class DeskRows
     {
-        internal struct Item{internal string Key,Text,Tag;internal Color? Colour;internal (string label,UnityAction action)[] Buttons;internal Action Select;internal bool Selected;internal object Drag;internal string Poster;}
-        sealed class Row{internal RectTransform Rect;internal Image Shade;internal TextMeshProUGUI Text,Tag;internal List<MenuButton> Buttons=new List<MenuButton>();internal string Shape;internal Item Item;internal RawImage Poster;internal string PosterUrl;}
-        readonly DeskKit kit;internal readonly RectTransform Area;readonly float rowHeight,textSize,buttonScale,tagWidth;readonly int visible;readonly List<Row> rows=new List<Row>();
+        internal struct Item{internal string Key,Text,Tag;internal Color? Colour;internal (string label,UnityAction action)[] Buttons;internal Action Select;internal bool Selected;internal object Drag;internal string Poster;internal Color? Swatch;}
+        sealed class Row{internal RectTransform Rect;internal Image Shade;internal TextMeshProUGUI Text,Tag;internal List<MenuButton> Buttons=new List<MenuButton>();internal string Shape;internal Item Item;internal RawImage Poster;internal string PosterUrl;internal Image Swatch;}
+        readonly DeskKit kit;internal readonly RectTransform Area;readonly float rowHeight,textSize,buttonScale,tagWidth,columnWidth;readonly int visible,perColumn;readonly List<Row> rows=new List<Row>();
         internal int From;internal int Count{get;private set;}List<Item> items=new List<Item>();internal string Empty="";TextMeshProUGUI empty,more;bool hovering;
         internal Action<object,string> BeginDrag;internal Action Changed;
-        internal DeskRows(DeskKit kit,Transform parent,string name,float x,float y,float w,int visible,float rowHeight,float textSize=11,float buttonScale=.46f,float tagWidth=0)
+        /// `visible` rows a column; `columns` > 1 lays the window out as a grid (the list runs down each column in turn).
+        internal DeskRows(DeskKit kit,Transform parent,string name,float x,float y,float w,int visible,float rowHeight,float textSize=11,float buttonScale=.46f,float tagWidth=0,int columns=1)
         {
-            this.kit=kit;this.visible=visible;this.rowHeight=rowHeight;this.textSize=textSize;this.buttonScale=buttonScale;this.tagWidth=tagWidth;
-            Area=DeskKit.Node(name,parent,x,y,w,visible*rowHeight);
+            this.kit=kit;perColumn=visible;this.visible=visible*Math.Max(1,columns);columnWidth=(w-(Math.Max(1,columns)-1)*8)/Math.Max(1,columns);this.rowHeight=rowHeight;this.textSize=textSize;this.buttonScale=buttonScale;this.tagWidth=tagWidth;
+            Area=DeskKit.Node(name,parent,x,y,w,perColumn*rowHeight);
             empty=kit.Text("Empty",Area,6,rowHeight/2,w-12,rowHeight-2,textSize,DeskKit.Dim);
-            more=kit.Text("More",Area,w-90,visible*rowHeight+6,90,10,9,DeskKit.Dim,TextAlignmentOptions.Right);
+            more=kit.Text("More",Area,w-120,perColumn*rowHeight+7,120,11,10,DeskKit.Dim,TextAlignmentOptions.Right);
         }
         internal void Scroll(int by){int was=From;From=Mathf.Clamp(From+by,0,Mathf.Max(0,Count-visible));if(From!=was)Fill();}
         internal void Set(List<Item> list){items=list;Count=list.Count;From=Mathf.Clamp(From,0,Mathf.Max(0,Count-visible));Fill();}
@@ -250,13 +257,14 @@ namespace StarlightCabaret
             {
                 int at=From+i;bool has=at<Count;
                 if(!has){if(i<rows.Count&&rows[i].Rect)DeskKit.Show(rows[i].Rect,false);continue;}
-                var item=items[at];string shape=string.Join("|",item.Buttons?.Select(b=>b.label)??Enumerable.Empty<string>())+"|"+(item.Poster!=null);
+                var item=items[at];string shape=string.Join("|",item.Buttons?.Select(b=>b.label)??Enumerable.Empty<string>())+"|"+(item.Poster!=null)+(item.Swatch!=null);
                 while(rows.Count<=i)rows.Add(new Row());var row=rows[i];
                 if(!row.Rect||row.Shape!=shape){Build(row,i,item,shape);rebuilt=true;}
                 DeskKit.Show(row.Rect,true);row.Item=item;
                 DeskKit.Say(row.Text,item.Text);DeskKit.Tint(row.Text,item.Colour??DeskKit.Ink);if(row.Tag)DeskKit.Say(row.Tag,item.Tag);
                 DeskKit.Tint(row.Shade,item.Selected?new Color(1f,.84f,.42f,.16f):new Color(.6f,.72f,.9f,i%2==0?.055f:.02f));
                 for(int k=0;k<row.Buttons.Count&&item.Buttons!=null&&k<item.Buttons.Length;k++)DeskKit.Rebind(row.Buttons[k],item.Buttons[k].action);
+                if(row.Swatch)DeskKit.Tint(row.Swatch,item.Swatch??Color.clear);
                 if(row.Poster&&row.PosterUrl!=item.Poster){row.PosterUrl=item.Poster;Poster(row);}
             }
             if(rebuilt)Changed?.Invoke();
@@ -268,10 +276,10 @@ namespace StarlightCabaret
         }
         void Build(Row row,int i,Item item,string shape)
         {
-            if(row.Rect)UnityEngine.Object.Destroy(row.Rect.gameObject);row.Buttons.Clear();row.Shape=shape;row.Poster=null;row.PosterUrl=null;
-            float w=Area.rect.width;
+            if(row.Rect)UnityEngine.Object.Destroy(row.Rect.gameObject);row.Buttons.Clear();row.Shape=shape;row.Poster=null;row.PosterUrl=null;row.Swatch=null;
+            float w=columnWidth;
             // «Quest row»: the name the release probes look rows up by.
-            row.Rect=DeskKit.Node("Quest row",Area,0,i*rowHeight,w,rowHeight);
+            row.Rect=DeskKit.Node("Quest row",Area,(i/perColumn)*(columnWidth+8),(i%perColumn)*rowHeight,w,rowHeight);
             row.Shade=DeskKit.Box("Row shade",row.Rect,0,0,w,rowHeight,DeskKit.Panel);
             // The row's own words first (before its buttons' labels): a probe reads a row by its first text.
             row.Text=kit.Text("Text",row.Rect,6,rowHeight/2,w-12,rowHeight-2,textSize,DeskKit.Ink);
@@ -281,6 +289,7 @@ namespace StarlightCabaret
                 var b=kit.Button(row.Rect,e.label,e.action,buttonScale);float bw=CabaretPauseMenu.Fit(b,kit.Type)*buttonScale;kit.Place(b,right-bw,rowHeight/2);right-=bw+8;row.Buttons.Insert(0,b);
             }
             float left=6;
+            if(item.Swatch!=null){row.Swatch=DeskKit.Box("Swatch",row.Rect,0,0,4,rowHeight,item.Swatch.Value);left+=3;}
             if(item.Poster!=null){var p=new GameObject("Film poster",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(row.Rect,false);DeskKit.Put((RectTransform)p.transform,4,1,(rowHeight-2)*.68f,rowHeight-2);row.Poster=p.GetComponent<RawImage>();row.Poster.raycastTarget=false;left+=(rowHeight-2)*.68f+4;}
             if(tagWidth>0){row.Tag=kit.Text("Tag",row.Rect,right-tagWidth,rowHeight/2,tagWidth,rowHeight-2,textSize-1,DeskKit.Dim,TextAlignmentOptions.Right);right-=tagWidth+6;}
             DeskKit.Put(row.Text.rectTransform,left,rowHeight/2-(rowHeight-2)/2-6,right-left,rowHeight-2+12);

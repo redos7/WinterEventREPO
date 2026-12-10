@@ -20,29 +20,29 @@ namespace StarlightCabaret
         void BuildStage(RectTransform root)
         {
             DeskKit.Box("Now panel",root,12,Main,LeftW,112,DeskKit.Panel);
-            kit.Text("Now caption",root,20,Main+9,200,10,9,DeskKit.Dim).text="НА ЭКРАНЕ СЦЕНЫ";
-            nowTitle=kit.Text("Now title",root,20,Main+24,LeftW-16,14,14,DeskKit.Ink);
-            nowState=kit.Text("Now state",root,20,Main+39,LeftW-16,10,9.5f,DeskKit.Dim);
+            kit.Text("Now caption",root,20,Main+9,200,11,10.5f,DeskKit.Dim).text="НА ЭКРАНЕ СЦЕНЫ";
+            nowTitle=kit.Text("Now title",root,20,Main+24,LeftW-16,15,15,DeskKit.Ink);nowTitle.fontStyle=FontStyles.Bold;
+            nowState=kit.Text("Now state",root,20,Main+39,LeftW-16,11,10.5f,DeskKit.Dim);
             // «Video timeline»: the release probe drags it with the real pointer.
             timeline=new DeskFader(kit,root,"Video timeline","",20,Main+48,LeftW-16,18,0,0,()=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return d>0?(float)(ScreenConsole.Position(p)/d):0;},
                 f=>{var p=ScreenConsole.Play;if(p==null)return;double d=(double?)p["duration"]??0;ScreenConsole.SeekTo(f*Math.Max(0,d-1),(int)p["item"]);},
-                f=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return p==null?"на экране ничего нет":ScreenConsole.Clock(f*d)+" / "+ScreenConsole.Clock(d);},
-                f=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return p==null?"":"−"+ScreenConsole.Clock(d-f*d);});
+                f=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return p==null?"—":ScreenConsole.Clock(f*d)+" / "+ScreenConsole.Clock(d);},
+                f=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return p==null?"":"−"+ScreenConsole.Clock(d-f*d);},116);
             timeline.Live=()=>ScreenConsole.CanControl&&ScreenConsole.Play!=null;
             backTen=kit.Button(root,"−10 с",()=>ScreenConsole.Seek(-10),.48f);pause=kit.Button(root,"Пауза",PlayPause,.48f);forwardTen=kit.Button(root,"+10 с",()=>ScreenConsole.Seek(10),.48f);
             toTime=kit.Button(root,"К времени…",ScreenConsole.PromptTime,.48f);next=kit.Button(root,"Следующее",ScreenConsole.Next,.48f);
             takeOff=kit.Button(root,"Снять с экрана",()=>Confirmed("screenoff","снять видео с экрана сцены (оно останется в очереди)",ScreenConsole.Stop),.48f);
-            volume=new DeskFader(kit,root,"Hall volume","Звук в зале",20,Main+92,LeftW-16,14,72,20,()=>Volume/100f,f=>SetVolume(f),f=>Mathf.RoundToInt(f*100)+"%");
+            volume=new DeskFader(kit,root,"Hall volume","Звук в зале",20,Main+92,LeftW-16,14,74,20,()=>Volume/100f,f=>SetVolume(f),f=>Mathf.RoundToInt(f*100)+"%",null,40);
             volume.Live=()=>ScreenConsole.CanControl&&NativeCabaretClient.World?["screen"]!=null;
-            queueCaption=kit.Text("Queue caption",root,14,Main+124,180,10,9,DeskKit.Dim);
+            queueCaption=kit.Text("Queue caption",root,14,Main+124,180,11,10.5f,DeskKit.Dim);
             paste=kit.Button(root,"Вставить ссылку YouTube",ScreenConsole.Paste,.46f);kit.Place(paste,12+LeftW-CabaretPauseMenu.Fit(paste,kit.Type)*.46f-2,Main+124);
-            queueRows=new DeskRows(kit,root,"Queue",12,Main+132,LeftW,6,17,10.5f,.44f,78){Changed=Wire};
+            queueRows=new DeskRows(kit,root,"Queue",12,Main+132,LeftW,6,17,11,.44f,78){Changed=Wire};
             // The films: a search typed in place, a page of posters; a press puts the film in the queue.
-            filmCaption=kit.Text("Film caption",root,FilmX+2,Main+9,FilmW-4,10,9,DeskKit.Dim);
+            filmCaption=kit.Text("Film caption",root,FilmX+2,Main+9,FilmW-4,11,10.5f,DeskKit.Dim);
             filmSearch=new DeskField(kit,root,"Film search","Название фильма…",FilmX,Main+16,180,18,100,s=>{filmFilter=s;filmAt=0;Refresh(true);});filmSearch.Set(filmFilter);
             filmPrev=kit.Button(root,"←",()=>TurnFilms(-1),.5f);filmNext=kit.Button(root,"→",()=>TurnFilms(1),.5f);
             kit.Place(filmPrev,FilmX+190,Main+25);kit.Place(filmNext,FilmX+FilmW-14,Main+25);
-            filmPage=kit.Text("Film page",root,FilmX+204,Main+25,FilmW-222,10,9,DeskKit.Dim,TextAlignmentOptions.Center);
+            filmPage=kit.Text("Film page",root,FilmX+204,Main+25,FilmW-222,11,10,DeskKit.Dim,TextAlignmentOptions.Center);
             tileArea=DeskKit.Node("Posters",root,FilmX,Main+40,FilmW,TileRows*96);
             float tw=(FilmW-(TileCols-1)*TileGap)/TileCols,ph=tw*1.48f;
             for(int i=0;i<TileCols*TileRows;i++)
@@ -51,13 +51,13 @@ namespace StarlightCabaret
                 t.Edge=DeskKit.Box("Edge",t.Rect,-1,-1,tw+2,ph+2,new Color(1,1,1,0));
                 var p=new GameObject("Film poster",typeof(RectTransform),typeof(RawImage));p.transform.SetParent(t.Rect,false);DeskKit.Put((RectTransform)p.transform,0,0,tw,ph);
                 t.Poster=p.GetComponent<RawImage>();t.Poster.raycastTarget=false;t.Poster.color=new Color(.16f,.18f,.22f);
-                t.Title=kit.Text("Film title",t.Rect,0,ph+9,tw,16,7.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Title.textWrappingMode=TextWrappingModes.Normal;t.Title.verticalAlignment=VerticalAlignmentOptions.Top;DeskKit.Put(t.Title.rectTransform,0,ph+2,tw,22);
+                t.Title=kit.Text("Film title",t.Rect,0,ph+9,tw,16,8.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Title.textWrappingMode=TextWrappingModes.Normal;t.Title.verticalAlignment=VerticalAlignmentOptions.Top;DeskKit.Put(t.Title.rectTransform,0,ph+2,tw,22);
                 tiles.Add(t);
             }
             // The light: the six scenes as one row of tiles, the brightness, the screen's own switch.
             float ly=Main+252;
             DeskKit.Box("Light panel",root,12,ly-12,W-24,26,DeskKit.Panel);
-            kit.Text("Light caption",root,20,ly,40,10,9,DeskKit.Dim).text="СВЕТ";
+            kit.Text("Light caption",root,20,ly,40,11,10.5f,DeskKit.Dim).text="СВЕТ";
             float x=54;
             for(int i=0;i<HallLightScenes.Ids.Length;i++)
             {
@@ -65,9 +65,9 @@ namespace StarlightCabaret
                 float bw=CabaretPauseMenu.Fit(b,kit.Type)*.46f;var back=DeskKit.Box("Scene",root,x-4,ly-9,bw+8,18,DeskKit.PanelHi);back.transform.SetSiblingIndex(b.transform.GetSiblingIndex());
                 kit.Place(b,x,ly);x+=bw+14;scenes.Add((b,back,id));
             }
-            brightness=new DeskFader(kit,root,"Hall brightness","",x+4,ly-7,110,14,0,8,()=>(HallLightScenes.Brightness-20)/80f,f=>HallLightScenes.Request("brightness",20+Mathf.RoundToInt(f*8)*10),f=>"яркость "+(20+Mathf.RoundToInt(f*8)*10)+"%");
+            brightness=new DeskFader(kit,root,"Hall brightness","ярко",x+4,ly-6,140,12,34,8,()=>(HallLightScenes.Brightness-20)/80f,f=>HallLightScenes.Request("brightness",20+Mathf.RoundToInt(f*8)*10),f=>(20+Mathf.RoundToInt(f*8)*10)+"%",null,34);
             brightness.Live=()=>HallLightScenes.Supported;
-            auto=kit.Button(root,"Авто: вкл",()=>HallLightScenes.Request("screen_auto",!HallLightScenes.ScreenAuto),.46f);kit.Place(auto,x+122,ly);
+            auto=kit.Button(root,"Авто: вкл",()=>HallLightScenes.Request("screen_auto",!HallLightScenes.ScreenAuto),.46f);kit.Place(auto,x+152,ly);
         }
         void TurnFilms(int step){int pages=FilmPages();if(pages<2)return;filmAt=(filmAt+step+pages)%pages;Refresh(true);}
         static KeyValuePair<string,string>[] Films()
