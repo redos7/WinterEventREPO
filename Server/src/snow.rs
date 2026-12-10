@@ -780,7 +780,7 @@ impl Room {
         }
     }
     /// The host sets the snow fight (2.25): 0 off (no knock-downs by snow), 1 mild, 2 normal, 3 wild.
-    fn snow_fight(&mut self, actor: i32, level: u8) -> Result<()> {
+    pub(crate) fn snow_fight(&mut self, actor: i32, level: u8) -> Result<()> {
         if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
             return Err("host_required".into());
         }
@@ -2719,6 +2719,16 @@ mod snow_regression {
         assert!(r.snow_fight(1, 0).is_err() && r.snow.fight == 2);
         r.players.get_mut(&1).unwrap().role.kind = StageRole::Host;
         assert!(r.snow_fight(1, 3).is_ok() && r.snow.fight == 3 && r.snow_fight(1, 4).is_err());
+        // The same switch inside the host's quest command, the one action name the Luxon adapter already forwards.
+        let quest = |level: u32| {
+            serde_json::from_value::<crate::world::Action>(json!({"action":"quest","command":{"do":"snow_fight","level":level}})).unwrap()
+        };
+        assert!(r.action(1, quest(1)).is_ok() && r.snow.fight == 1);
+        assert!(r.action(1, quest(4)).is_err() && r.snow.fight == 1);
+        r.players.get_mut(&1).unwrap().role.kind = StageRole::Guest;
+        assert!(r.action(1, quest(0)).is_err() && r.snow.fight == 1, "a guest cannot");
+        r.players.get_mut(&1).unwrap().role.kind = StageRole::Host;
+        assert!(r.action(1, quest(0)).is_ok() && r.snow.fight == 0);
     }
     #[test]
     fn nobody_is_knocked_down_near_a_drop() {
