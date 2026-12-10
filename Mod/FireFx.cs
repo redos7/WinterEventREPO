@@ -204,7 +204,16 @@ namespace StarlightCabaret
             int mask = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Player", "PhysGrabObject", "Ignore Raycast", "UI");
             float below = transform.position.y - .25f;
             // (Nothing under it: lie a quarter metre under the flame's foot, about the ground round a campfire.)
-            float Ground(Vector3 at) => Physics.Raycast(at + Vector3.up * 1.2f, Vector3.down, out var hit, 3f, mask, QueryTriggerInteraction.Ignore) ? hit.point.y : below;
+            // The lowest surface under each point: the ground, not the ring of stones, the logs or a bench over it (laid on
+            // those the disc rose into grey slanted panes round the campfire); never above the flame's foot.
+            float top = transform.position.y + .02f;
+            float Ground(Vector3 at)
+            {
+                float y = float.NaN;
+                foreach (var hit in Physics.RaycastAll(at + Vector3.up * 1.2f, Vector3.down, 3f, mask, QueryTriggerInteraction.Ignore))
+                    if (hit.point.y <= top && (float.IsNaN(y) || hit.point.y < y)) y = hit.point.y;
+                return float.IsNaN(y) ? below : y;
+            }
             var g = new GameObject("Melt ring"); g.transform.SetParent(transform, false);
             g.transform.localPosition = Vector3.zero;
             g.AddComponent<MeshFilter>().sharedMesh = Disc(r * 3.4f, 7, seed, Ground);
