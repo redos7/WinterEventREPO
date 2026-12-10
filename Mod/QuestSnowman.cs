@@ -19,6 +19,9 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned;readonly Transform root;readonly TMP_FontAsset font;
         readonly Vector3 ring,boardAt,boardNormal;readonly float gallery;readonly Vector3[] faces;
         readonly TextMeshPro sheet,ringLabel;readonly LineRenderer[] balls=new LineRenderer[3];readonly LineRenderer rope,arrow;readonly Light glow;
+        // 2.25 second pass: snow falling through the glass roof, the stove's glow (the fire helper's stove flame when the
+        // build has it), the blueprint in white on blue.
+        readonly ParticleSystem fall,embers;readonly Light stoveLight;readonly Vector3 yardMin,yardMax;readonly object stoveFire;
         readonly ParticleSystem gust;readonly AudioSource voice;readonly AudioClip whoosh,cheer;int gusts=-1;float doneAt=-99;bool wasDone;int lastWorn=-1;
         Material Line(Color c){var m=new Material(Shader.Find("Sprites/Default")){color=c};owned.Add(m);return m;}
         LineRenderer Loop(string name,Material m,float width,int n)
@@ -44,25 +47,60 @@ namespace StarlightCabaret
             for(int i=0;i<faces.Length&&i<FacePlates.Length;i++){var toward=new Vector3(ring.x-faces[i].x,0,ring.z-faces[i].z).normalized;var t=Text(faces[i]+Vector3.up*.75f,toward,new Vector2(1.2f,.3f),1.4f,new Color(.95f,.9f,.75f),"Snowman face plate");t.text=FacePlates[i];}
             // The blueprint: on the gallery's back wall, beside the notice board, facing the yard.
             var b=(JArray)room["board"];float yaw=(float)b[3]*Mathf.Deg2Rad;boardNormal=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));boardAt=new Vector3((float)b[0]-4.4f,gallery+.95f,(float)b[2]);
-            sheet=Text(boardAt+Vector3.left*.0f,boardNormal,new Vector2(2.3f,1.5f),1.1f,new Color(.12f,.16f,.3f),"Snowman blueprint");sheet.alignment=TextAlignmentOptions.TopLeft;
+            sheet=Text(boardAt+Vector3.left*.0f,boardNormal,new Vector2(2.3f,1.5f),1.1f,new Color(.93f,.96f,1f),"Snowman blueprint");sheet.alignment=TextAlignmentOptions.TopLeft;
             var paper=GameObject.CreatePrimitive(PrimitiveType.Quad);UnityEngine.Object.Destroy(paper.GetComponent<Collider>());paper.name="Snowman blueprint paper";paper.transform.SetParent(root,true);paper.transform.position=boardAt+boardNormal*.01f;paper.transform.rotation=Quaternion.LookRotation(-boardNormal,Vector3.up);paper.transform.localScale=new Vector3(2.5f,1.7f,1);
-            var pm=new Material(WardrobeModels.LitShader());if(pm.HasProperty("_Color"))pm.SetColor("_Color",new Color(.8f,.86f,.95f));owned.Add(pm);paper.GetComponent<Renderer>().sharedMaterial=pm;
-            var ink=Line(new Color(.12f,.2f,.5f));for(int i=0;i<3;i++)balls[i]=Loop("Snowman blueprint ball",ink,.02f,40);
+            var pm=new Material(WardrobeModels.LitShader());if(pm.HasProperty("_Color"))pm.SetColor("_Color",new Color(.09f,.2f,.48f));owned.Add(pm);paper.GetComponent<Renderer>().sharedMaterial=pm;
+            var ink=Line(new Color(.92f,.96f,1f,.95f));for(int i=0;i<3;i++)balls[i]=Loop("Snowman blueprint ball",ink,.02f,40);
             arrow=Loop("Snowman blueprint arrow",ink,.025f,3);arrow.loop=false;
             glow=new GameObject("Snowman glow").AddComponent<Light>();glow.transform.SetParent(root,false);glow.transform.position=ring+Vector3.up*2.2f;glow.type=LightType.Point;glow.color=new Color(1f,.82f,.4f);glow.range=5;glow.intensity=0;glow.shadows=LightShadows.None;
             // A gust: snow blown across the yard.
             gust=new GameObject("Snowman gust").AddComponent<ParticleSystem>();gust.transform.SetParent(root,false);gust.transform.position=ring+Vector3.up*1f;
             var main=gust.main;main.playOnAwake=false;main.loop=false;main.duration=1.2f;main.startLifetime=1.4f;main.startSpeed=6f;main.startSize=.06f;main.maxParticles=220;main.startColor=new Color(1,1,1,.8f);main.simulationSpace=ParticleSystemSimulationSpace.World;
             var em=gust.emission;em.rateOverTime=160;var sh=gust.shape;sh.shapeType=ParticleSystemShapeType.Box;sh.scale=new Vector3(8,1.6f,.2f);
-            var gr=gust.GetComponent<ParticleSystemRenderer>();gr.sharedMaterial=Line(Color.white);gust.Stop();
+            var gr=gust.GetComponent<ParticleSystemRenderer>();gr.sharedMaterial=QuestKit.Particles(Color.white,owned);gr.renderMode=ParticleSystemRenderMode.Stretch;gr.velocityScale=.05f;gr.lengthScale=2f;gust.Stop();
             voice=new GameObject("Snowman voice").AddComponent<AudioSource>();voice.transform.SetParent(root,false);voice.transform.position=ring+Vector3.up;voice.spatialBlend=1;voice.rolloffMode=AudioRolloffMode.Linear;voice.minDistance=2;voice.maxDistance=16;voice.playOnAwake=false;
             whoosh=Clip("whoosh",1.4f,t=>Mathf.Sin(Mathf.PI*t/1.4f)*(Mathf.PerlinNoise(t*800,.3f)*2-1)*.7f);
             cheer=Clip("done",1.4f,t=>Mathf.Exp(-t*2f)*.45f*(Mathf.Sin(2*Mathf.PI*659*t)+Mathf.Sin(2*Mathf.PI*784*t)*(t>.12f?1:0)+Mathf.Sin(2*Mathf.PI*988*t)*(t>.24f?1:0)));
+            // Snow falling through the glass roof over the yard: slow, drifting, a few hundred flakes at most.
+            yardMin=V(p["yard"]["min"]);yardMax=V(p["yard"]["max"]);
+            fall=new GameObject("Snowman snowfall").AddComponent<ParticleSystem>();fall.transform.SetParent(root,false);fall.transform.position=new Vector3((yardMin.x+yardMax.x)/2,4.7f,(yardMin.z+yardMax.z)/2-.6f);
+            {var m=fall.main;m.playOnAwake=false;m.loop=true;m.startLifetime=8f;m.startSpeed=new ParticleSystem.MinMaxCurve(.35f,.7f);m.startSize=new ParticleSystem.MinMaxCurve(.02f,.05f);m.maxParticles=420;m.simulationSpace=ParticleSystemSimulationSpace.World;
+             m.startColor=new Color(1f,1f,1f,.85f);fall.transform.rotation=Quaternion.Euler(90,0,0);var e=fall.emission;e.rateOverTime=50;var fs=fall.shape;fs.shapeType=ParticleSystemShapeType.Box;fs.scale=new Vector3(yardMax.x-yardMin.x,yardMax.z-yardMin.z+1.2f,.1f);
+             var nz=fall.noise;nz.enabled=true;nz.strength=.25f;nz.frequency=.25f;var col=fall.collision;col.enabled=false;
+             var r=fall.GetComponent<ParticleSystemRenderer>();r.sharedMaterial=QuestKit.Particles(new Color(1f,1f,1f,.9f),owned);fall.Stop();}
+            // The stove: a flickering glow on the snow in front of it, embers out of its door; the fire helper's stove flame when present.
+            var stove=faces.Length>1?faces[1]:ring;var front=new Vector3(ring.x-stove.x,0,ring.z-stove.z).normalized;
+            stoveLight=new GameObject("Snowman stove glow").AddComponent<Light>();stoveLight.transform.SetParent(root,false);stoveLight.transform.position=stove+front*.55f+Vector3.down*.3f;stoveLight.type=LightType.Point;stoveLight.color=new Color(1f,.48f,.16f);stoveLight.range=3.6f;stoveLight.intensity=1.4f;stoveLight.shadows=LightShadows.None;
+            embers=new GameObject("Snowman stove embers").AddComponent<ParticleSystem>();embers.transform.SetParent(root,false);embers.transform.position=stove+front*.4f+Vector3.down*.35f;embers.transform.rotation=Quaternion.LookRotation(Vector3.up+front*.3f);
+            {var m=embers.main;m.playOnAwake=false;m.loop=true;m.startLifetime=new ParticleSystem.MinMaxCurve(.8f,1.6f);m.startSpeed=new ParticleSystem.MinMaxCurve(.3f,.8f);m.startSize=new ParticleSystem.MinMaxCurve(.01f,.025f);m.maxParticles=40;m.simulationSpace=ParticleSystemSimulationSpace.World;m.startColor=new Color(1f,.55f,.15f);
+             var e=embers.emission;e.rateOverTime=6;var es=embers.shape;es.shapeType=ParticleSystemShapeType.Cone;es.angle=20;es.radius=.12f;var r=embers.GetComponent<ParticleSystemRenderer>();r.sharedMaterial=QuestKit.Particles(new Color(1f,.6f,.2f),owned);embers.Stop();}
+            stoveFire=StoveFire(root,stove+front*.15f+Vector3.down*.42f,stoveLight);
             Idle();
+        }
+        /// The fire helper's flame (FireFx, branch 2.25 fire) when this build has it, found by name so this room builds without it.
+        static object StoveFire(Transform parent,Vector3 foot,Light pool)
+        {
+            try
+            {
+                var fx=Type.GetType("StarlightCabaret.FireFx");var look=Type.GetType("StarlightCabaret.FireLook");if(fx==null||look==null)return null;
+                var supported=fx.GetProperty("Supported",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public);if(supported==null||!(bool)supported.GetValue(null))return null;
+                var create=fx.GetMethod("Create",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public);
+                return create?.Invoke(null,new object[]{parent,foot,Enum.Parse(look,"Stove"),.12f,23,false,pool});
+            }
+            catch(Exception e){Debug.LogWarning("[Native Cabaret] Snowman stove flame: "+e.Message);return null;}
+        }
+        /// Snowfall and the stove's glow run while the room is played or somebody's camera is in it.
+        void Weather(bool on)
+        {
+            on|=QuestKit.Watched(new Vector3(yardMin.x,-1,yardMin.z-2.5f),new Vector3(yardMax.x,5,yardMax.z+1f));
+            if(on&&!fall.isPlaying)fall.Play();else if(!on&&fall.isPlaying)fall.Stop();
+            if(stoveFire==null){if(on&&!embers.isPlaying)embers.Play();else if(!on&&embers.isPlaying)embers.Stop();
+                stoveLight.intensity=on?1.2f+.35f*Mathf.PerlinNoise(Time.time*5f,.3f)+.15f*Mathf.Sin(Time.time*23f):0;}
+            stoveLight.enabled=on;
         }
         AudioClip Clip(string name,float seconds,Func<float,float> wave){const int hz=22050;var d=new float[(int)(hz*seconds)];for(int i=0;i<d.Length;i++){float t=i/(float)hz;d[i]=wave(t)*Mathf.Min(1,t*200)*Mathf.Min(1,(d.Length-i)/(hz*.03f));}var c=AudioClip.Create("Quest snowman "+name,d.Length,1,hz,false);c.SetData(d,0);owned.Add(c);return c;}
         void Play(AudioClip c,float v=1f){if(!voice||!c)return;if(!voice.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)voice.outputAudioMixerGroup=m.outputAudioMixerGroup;}voice.PlayOneShot(c,v);}
-        internal void Idle(){sheet.text="<b>ЧЕРТЁЖ СНЕГОВИКА</b>\n<size=60%>Появится, когда команда войдёт.</size>";foreach(var l in balls)l.enabled=false;arrow.enabled=false;gusts=-1;lastWorn=-1;glow.intensity=Time.time-doneAt<4?glow.intensity:0;wasDone=false;}
+        internal void Idle(){Weather(false);sheet.text="<b>ЧЕРТЁЖ СНЕГОВИКА</b>\n<size=60%>Появится, когда команда войдёт.</size>";foreach(var l in balls)l.enabled=false;arrow.enabled=false;gusts=-1;lastWorn=-1;glow.intensity=Time.time-doneAt<4?glow.intensity:0;wasDone=false;}
         /// What the room wants and how far it is, for the board and the mission line.
         internal static string Status(JObject s,bool sees)
         {
@@ -80,6 +118,7 @@ namespace StarlightCabaret
         }
         internal void Present(JObject s,bool staff,bool inside,Vector3 body)
         {
+            Weather(true);
             bool onGallery=inside&&body.y>gallery-.3f;bool secret=(bool?)s["secret"]==true;bool sees=staff||!secret||onGallery;
             var sizes=((JArray)s["sizes"]).Select(x=>(float)x).ToArray();var wants=((JArray)s["wants"]).Select(x=>(int)x).ToArray();var worn=((JArray)s["worn"]).Select(x=>(int)x).ToList();
             int face=s["face"]!=null&&s["face"].Type==JTokenType.Integer?(int)s["face"]:-1;

@@ -354,7 +354,7 @@
    ],
    "has_floor": true,
    "floor": "planks_dark",
-   "wall": "panel_blue",
+   "wall": "panel_green",
    "trim": "brass"
   },
   {
@@ -371,7 +371,7 @@
    ],
    "has_floor": true,
    "floor": "snow",
-   "wall": "brick_white",
+   "wall": "brick_red",
    "trim": "oak"
   },
   {
@@ -388,7 +388,7 @@
    ],
    "has_floor": true,
    "floor": "ice",
-   "wall": "panel_oak",
+   "wall": "panel_blue",
    "trim": "oak"
   }
  ],
@@ -1331,7 +1331,7 @@
     4,
     8
    ],
-   "material": "stone_carved"
+   "material": "panel_oak"
   },
   {
    "name": "safe_body",
@@ -5263,71 +5263,6 @@
    "hang": true
   },
   {
-   "asset": "notice_board",
-   "room": "safe",
-   "position": [
-    251.0,
-    0.8,
-    -21.08
-   ],
-   "yaw": 180,
-   "height": null,
-   "width": 1.9,
-   "hang": false
-  },
-  {
-   "asset": "notice_board",
-   "room": "safe",
-   "position": [
-    254.0,
-    0.8,
-    -21.08
-   ],
-   "yaw": 180,
-   "height": null,
-   "width": 1.9,
-   "hang": false
-  },
-  {
-   "asset": "notice_board",
-   "room": "safe",
-   "position": [
-    251.0,
-    0.8,
-    -28.92
-   ],
-   "yaw": 0,
-   "height": null,
-   "width": 1.9,
-   "hang": false
-  },
-  {
-   "asset": "notice_board",
-   "room": "safe",
-   "position": [
-    254.0,
-    0.8,
-    -28.92
-   ],
-   "yaw": 0,
-   "height": null,
-   "width": 1.9,
-   "hang": false
-  },
-  {
-   "asset": "notice_board",
-   "room": "safe",
-   "position": [
-    255.92,
-    0.8,
-    -27.0
-   ],
-   "yaw": -90,
-   "height": null,
-   "width": 1.9,
-   "hang": false
-  },
-  {
    "asset": "wall_gauge",
    "room": "safe",
    "position": [
@@ -5337,84 +5272,6 @@
    ],
    "yaw": 90,
    "height": 0.9,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "storage_shelf",
-   "room": "safe",
-   "position": [
-    246.0,
-    0,
-    -21.35
-   ],
-   "yaw": 180,
-   "height": 2.2,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "wooden_crate",
-   "room": "safe",
-   "position": [
-    247.9,
-    0,
-    -28.45
-   ],
-   "yaw": 15,
-   "height": 0.7,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "steamer_trunk_stack",
-   "room": "safe",
-   "position": [
-    245.4,
-    0,
-    -28.5
-   ],
-   "yaw": 0,
-   "height": 1.2,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "safe",
-   "position": [
-    245.9,
-    4,
-    -25
-   ],
-   "yaw": 0,
-   "height": 0.9200000000000002,
-   "width": null,
-   "hang": true
-  },
-  {
-   "asset": "telegraph_desk",
-   "room": "safe",
-   "position": [
-    252.6,
-    0,
-    -24.8
-   ],
-   "yaw": 0,
-   "height": 1.3,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "bookshelf",
-   "room": "safe",
-   "position": [
-    255.65,
-    0,
-    -22.7
-   ],
-   "yaw": -90,
-   "height": 2.6,
    "width": null,
    "hang": false
   },
@@ -5432,58 +5289,6 @@
    "hang": false
   },
   {
-   "asset": "persian_rug",
-   "room": "safe",
-   "position": [
-    252.6,
-    0.005,
-    -25
-   ],
-   "yaw": 90,
-   "height": null,
-   "width": 3.6,
-   "hang": false
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "safe",
-   "position": [
-    251.6,
-    4,
-    -25
-   ],
-   "yaw": 0,
-   "height": 0.9200000000000002,
-   "width": null,
-   "hang": true
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "safe",
-   "position": [
-    254.4,
-    4,
-    -25
-   ],
-   "yaw": 0,
-   "height": 0.9200000000000002,
-   "width": null,
-   "hang": true
-  },
-  {
-   "asset": "landscape_painting",
-   "room": "snowman",
-   "position": [
-    250,
-    1.4,
-    9.92
-   ],
-   "yaw": 180,
-   "height": null,
-   "width": 2.2,
-   "hang": false
-  },
-  {
    "asset": "kitchen_stove",
    "room": "snowman",
    "position": [
@@ -5493,19 +5298,6 @@
    ],
    "yaw": -90,
    "height": 1.4,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "grandfather_clock",
-   "room": "snowman",
-   "position": [
-    244.3,
-    0,
-    5.6
-   ],
-   "yaw": 90,
-   "height": 2.3,
    "width": null,
    "hang": false
   },
@@ -5549,84 +5341,6 @@
    "hang": false
   },
   {
-   "asset": "crate_pile",
-   "room": "snowman",
-   "position": [
-    244.7,
-    0,
-    7.9
-   ],
-   "yaw": 90,
-   "height": 0.9,
-   "width": null,
-   "hang": false
-  },
-  {
-   "asset": "persian_rug",
-   "room": "snowman",
-   "position": [
-    252.5,
-    2.205,
-    -1.0
-   ],
-   "yaw": 0,
-   "height": null,
-   "width": 3.0,
-   "hang": false
-  },
-  {
-   "asset": "notice_board",
-   "room": "snowman",
-   "position": [
-    247.6,
-    2.7,
-    -1.93
-   ],
-   "yaw": 0,
-   "height": null,
-   "width": 2.4,
-   "hang": false
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "snowman",
-   "position": [
-    247.5,
-    5,
-    5.0
-   ],
-   "yaw": 0,
-   "height": 0.8199999999999996,
-   "width": null,
-   "hang": true
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "snowman",
-   "position": [
-    252.5,
-    5,
-    5.0
-   ],
-   "yaw": 0,
-   "height": 0.8199999999999996,
-   "width": null,
-   "hang": true
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "snowman",
-   "position": [
-    250,
-    5,
-    8.2
-   ],
-   "yaw": 0,
-   "height": 0.8199999999999996,
-   "width": null,
-   "hang": true
-  },
-  {
    "asset": "wooden_bench",
    "room": "curling",
    "position": [
@@ -5651,71 +5365,6 @@
    "height": 0.55,
    "width": null,
    "hang": false
-  },
-  {
-   "asset": "notice_board",
-   "room": "curling",
-   "position": [
-    270.4,
-    1.2,
-    -53.93
-   ],
-   "yaw": 0,
-   "height": null,
-   "width": 1.8,
-   "hang": false
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "curling",
-   "position": [
-    272,
-    4.5,
-    -50.0
-   ],
-   "yaw": 0,
-   "height": 0.8200000000000001,
-   "width": null,
-   "hang": true
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "curling",
-   "position": [
-    272,
-    4.5,
-    -43.0
-   ],
-   "yaw": 0,
-   "height": 0.8200000000000001,
-   "width": null,
-   "hang": true
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "curling",
-   "position": [
-    272,
-    4.5,
-    -36.0
-   ],
-   "yaw": 0,
-   "height": 0.8200000000000001,
-   "width": null,
-   "hang": true
-  },
-  {
-   "asset": "pendant_lamp",
-   "room": "curling",
-   "position": [
-    272,
-    4.5,
-    -30.0
-   ],
-   "yaw": 0,
-   "height": 0.8200000000000001,
-   "width": null,
-   "hang": true
   }
  ],
  "lights": [
@@ -6324,11 +5973,86 @@
   {
    "room": "safe",
    "position": [
+    251.0,
+    2.55,
+    -21.529999999999998
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    254.0,
+    2.55,
+    -21.529999999999998
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    251.0,
+    2.55,
+    -28.470000000000002
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    254.0,
+    2.55,
+    -28.470000000000002
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    255.47,
+    2.55,
+    -27.0
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
     245.9,
     3.3,
     -25
    ],
-   "power": 1.0,
+   "power": 0.75,
    "color": [
     1.0,
     0.86,
@@ -6338,11 +6062,55 @@
   {
    "room": "safe",
    "position": [
+    245.4,
+    1.55,
+    -28.25
+   ],
+   "power": 0.32,
+   "color": [
+    1.0,
+    0.78,
+    0.45
+   ]
+  },
+  {
+   "room": "safe",
+   "position": [
+    246.4,
+    3.6,
+    -22.4
+   ],
+   "power": 0.25,
+   "color": [
+    0.75,
+    0.85,
+    1.0
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    246.4,
+    3.6,
+    -27.6
+   ],
+   "power": 0.25,
+   "color": [
+    0.75,
+    0.85,
+    1.0
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
     251.6,
     3.3,
     -25
    ],
-   "power": 1.0,
+   "power": 0.8,
    "color": [
     1.0,
     0.78,
@@ -6356,12 +6124,27 @@
     3.3,
     -25
    ],
-   "power": 0.9,
+   "power": 0.7,
    "color": [
     1.0,
     0.78,
     0.52
    ]
+  },
+  {
+   "room": "safe",
+   "position": [
+    252.6,
+    1.25,
+    -24.55
+   ],
+   "power": 0.2,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "bake": true
   },
   {
    "room": "snowman",
@@ -6370,10 +6153,10 @@
     4.4,
     5.0
    ],
-   "power": 1.1,
+   "power": 0.75,
    "color": [
-    0.9,
-    0.93,
+    0.62,
+    0.74,
     1.0
    ]
   },
@@ -6384,26 +6167,70 @@
     4.4,
     5.0
    ],
-   "power": 1.1,
+   "power": 0.75,
    "color": [
-    0.9,
-    0.93,
+    0.62,
+    0.74,
     1.0
    ]
   },
   {
    "room": "snowman",
    "position": [
-    250,
-    4.4,
-    8.2
+    244.45,
+    2.3,
+    7.4
    ],
-   "power": 0.8,
+   "power": 0.55,
    "color": [
     1.0,
-    0.86,
-    0.66
+    0.72,
+    0.4
    ]
+  },
+  {
+   "room": "snowman",
+   "position": [
+    255.55,
+    2.3,
+    8.2
+   ],
+   "power": 0.5,
+   "color": [
+    1.0,
+    0.72,
+    0.4
+   ]
+  },
+  {
+   "room": "snowman",
+   "position": [
+    250,
+    2.2,
+    9.4
+   ],
+   "power": 0.45,
+   "color": [
+    1.0,
+    0.75,
+    0.42
+   ],
+   "bake": true
+  },
+  {
+   "room": "snowman",
+   "position": [
+    247.6,
+    4.1,
+    -1.4
+   ],
+   "power": 0.2,
+   "color": [
+    0.8,
+    0.88,
+    1.0
+   ],
+   "bake": true
   },
   {
    "room": "curling",
@@ -6412,11 +6239,11 @@
     3.9,
     -50.0
    ],
-   "power": 0.9,
+   "power": 0.85,
    "color": [
+    1.0,
     0.9,
-    0.94,
-    1.0
+    0.75
    ]
   },
   {
@@ -6424,13 +6251,13 @@
    "position": [
     272,
     3.9,
-    -43.0
+    -41.0
    ],
-   "power": 0.9,
+   "power": 0.85,
    "color": [
+    1.0,
     0.9,
-    0.94,
-    1.0
+    0.75
    ]
   },
   {
@@ -6438,28 +6265,59 @@
    "position": [
     272,
     3.9,
-    -36.0
+    -32.0
    ],
-   "power": 0.9,
+   "power": 0.85,
    "color": [
+    1.0,
     0.9,
-    0.94,
-    1.0
+    0.75
    ]
   },
   {
    "room": "curling",
    "position": [
     272,
-    3.9,
-    -30.0
+    4.0,
+    -46.0
    ],
-   "power": 0.9,
+   "power": 0.35,
    "color": [
-    0.9,
-    0.94,
-    1.0
-   ]
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "curling",
+   "position": [
+    272,
+    4.0,
+    -37.0
+   ],
+   "power": 0.35,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "curling",
+   "position": [
+    272,
+    4.0,
+    -28.0
+   ],
+   "power": 0.35,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
   }
  ],
  "boards": [
