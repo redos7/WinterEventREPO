@@ -420,3 +420,27 @@ fn under_table_11() {
         if t % 10 == 0 { eprintln!("T11 t {:.2} x {:.2} feet {:.3} crouched {} crawling {}", t as f32 / 50., c.at().x, c.feet() - c.floor, c.p().crouched, c.p().crawling); }
     }
 }
+
+/// (2.25 crawl-b) A client that numbers its ticks (2.24 on) says crouch in each tick (flag 2), and that is what the world
+/// goes by, not the packet's own `crouch` (which only a client without ticks is heard by). A probe that cleared the
+/// flag in the ticks while the packet still said crouch looked like "the real key does not crouch".
+#[test]
+fn a_ticked_clients_crouch_is_the_flag_in_its_ticks() {
+    fn run(flag: f32, packet: bool) -> (bool, bool) {
+        let mut c = Crawler::new(true, Some(0.8));
+        let start = c.at();
+        let mut first = 1u32;
+        let (mut crouched, mut crawled) = (false, false);
+        while c.along(start) < SLAB_FROM + 1.5 && first < 600 {
+            let runs = vec![[FORWARD[0], FORWARD[1], 0., 0., flag, 1.]];
+            c.tick(Input { direction: FORWARD, crouch: packet, cmds: Some(crate::commands::Commands { first, runs }), ..Default::default() });
+            first += 1;
+            crouched |= c.p().crouched;
+            crawled |= c.p().crawling;
+        }
+        (crouched, crawled)
+    }
+    assert_eq!(run(2., false), (true, true), "the tick flag crouches and crawls under 0.8 m");
+    let (crouched, _) = run(0., true);
+    assert!(!crouched, "a packet saying crouch over ticks that do not is not heard");
+}
