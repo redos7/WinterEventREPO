@@ -61,7 +61,7 @@ namespace StarlightCabaret
         const string Unnamed = "ЗВЁЗДНОЕ КАБАРЕ";
 
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
-        readonly List<(TextMeshPro text, bool large)> names = new List<(TextMeshPro, bool)>();
+        readonly List<(TextMeshPro text, bool large, Treatment t)> names = new List<(TextMeshPro, bool, Treatment)>();
         string shown; float checkAt;
         internal static int Hung { get; private set; }
         internal static int Removed { get; private set; }
@@ -75,6 +75,27 @@ namespace StarlightCabaret
         }
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
+        // How each board is lettered (2.25): the platforms' names on enamel, the halt's on a carved board, the server's name on
+        // enamel plates or painted planks, the station's on gilt glass, the icehouse's in frosted ice, the hall's door in a marquee.
+        static readonly (Treatment t, FestiveLettering.Shape? shape, Ornament? deco, string board, Color? tint)[] Looks =
+        {
+            (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Snowflake, "Wine", null),
+            (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Snowflake, "Wine", null),
+            (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Sprig, "Petrol", null),
+            (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Sprig, "Petrol", null),
+            (Treatment.Carved, FestiveLettering.Shape.Arch, Ornament.Star, null, null),
+            (Treatment.Carved, FestiveLettering.Shape.Arch, Ornament.Star, null, null),
+            (Treatment.Painted, null, Ornament.Sprig, "Walnut", null),
+            (Treatment.Painted, null, Ornament.Sprig, "Chestnut", null),
+            (Treatment.Gilt, FestiveLettering.Shape.Cut, Ornament.Bell, null, null),
+            (Treatment.Painted, null, Ornament.Sprig, "Chestnut", null),
+            (Treatment.Frost, FestiveLettering.Shape.Oval, Ornament.Icicles, null, null),
+            (Treatment.Enamel, FestiveLettering.Shape.Plate, Ornament.Snowflake, "Ivory", new Color(.10f, .16f, .30f)),
+            (Treatment.Enamel, FestiveLettering.Shape.Plate, Ornament.Star, "Ink", null),
+            (Treatment.Marquee, null, null, null, null),
+            (Treatment.Gilt, FestiveLettering.Shape.Plate, Ornament.Star, null, null),
+        };
+
         void Build()
         {
             var palette = new Dictionary<string, Material>(); MeshRenderer like = null;
@@ -85,46 +106,25 @@ namespace StarlightCabaret
             }
             foreach (var need in new[] { "Petrol", "Brass", "Fresh snow" }) if (!palette.ContainsKey(need)) throw new InvalidOperationException("estate material " + need + " missing");
             Strip();
-            var font = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
-            var shape = new ClockTower.Shape(); var block = new MaterialPropertyBlock(); if (like) like.GetPropertyBlock(block);
-            foreach (var b in Boards)
+            FestiveLettering.UseEstate(transform);
+            var batch = new FestiveLettering.Batch(transform, "Signboards");
+            for (int i = 0; i < Boards.Length; i++)
             {
-                bool alongX = b.faces % 180 == 0;   // a board that faces north or south is wide from west to east
-                Vector2 Flat(float wide, float deep) => alongX ? new Vector2(wide, deep) : new Vector2(deep, wide);
-                var at = b.at; float w = b.width, h = b.height, low = at.y - h / 2, high = at.y + h / 2;
-                shape.Block("Petrol", at, Flat(w, .07f), Flat(w, .07f), low, high);
-                // The rim stands a little proud of the plate all round.
-                shape.Block("Brass", at, Flat(w + .07f, .10f), Flat(w + .07f, .10f), high, high + .035f);
-                shape.Block("Brass", at, Flat(w + .07f, .10f), Flat(w + .07f, .10f), low - .035f, low);
-                foreach (int side in new[] { -1, 1 })
-                {
-                    var end = at + (alongX ? Vector3.right : Vector3.forward) * (side * (w / 2 + .0175f));
-                    shape.Block("Brass", end, Flat(.035f, .10f), Flat(.035f, .10f), low, high);
-                    if (b.rods > 0) shape.Block("Brass", at + (alongX ? Vector3.right : Vector3.forward) * (side * (w / 2 - .22f)), Flat(.03f, .03f), Flat(.03f, .03f), high + .035f, high + .035f + b.rods);
-                }
-                // Snow lies on it out of doors.
-                if (b.outdoors) shape.Block("Fresh snow", at, Flat(w + .12f, .15f), Flat(w - .06f, .07f), high + .035f, high + .035f + Mathf.Min(.075f, h * .14f));
+                var b = Boards[i]; var look = Looks[i];
                 var normal = Quaternion.Euler(0, b.faces, 0) * Vector3.forward;
-                var text = Letter(at + normal * .042f, normal, new Vector2(w - .26f, h - Mathf.Min(.13f, h * .33f)), font, b.says == null && h > .8f);
-                if (b.says == null) names.Add((text, h > .8f)); else text.text = b.says;
+                var spec = new FestiveLettering.SignSpec
+                {
+                    Id = "signboard " + i, T = look.t, Text = b.says ?? "", At = b.at, Normal = normal, Width = b.width, Height = b.height, Outdoors = b.outdoors, Rods = b.rods,
+                    Board = look.shape, Deco = look.deco, BoardMaterial = look.board, Tint = look.tint,
+                };
+                var text = batch.Sign(spec, "Signboard lettering");
+                if (b.says == null) names.Add((text, b.height > .8f, look.t));
                 Hung++;
             }
-            var order = shape.T.Keys.ToList(); var mesh = shape.Bake("Signboards", order); owned.Add(mesh);
-            var go = new GameObject("Signboards"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var painted = go.AddComponent<MeshRenderer>(); painted.sharedMaterials = order.Select(name => palette[name]).ToArray(); painted.shadowCastingMode = ShadowCastingMode.On; painted.receiveShadows = true;
-            if (like) { painted.lightProbeUsage = like.lightProbeUsage; painted.reflectionProbeUsage = like.reflectionProbeUsage; if (!block.isEmpty) painted.SetPropertyBlock(block); }
+            var boards = batch.Finish(like);
+            if (boards) { if (like) { var block = new MaterialPropertyBlock(); like.GetPropertyBlock(block); if (!block.isEmpty) boards.GetComponent<MeshRenderer>().SetPropertyBlock(block); } }
             Say(Unnamed);
-            Debug.Log("[Starlight Cabaret] Signboards: " + Removed + " triangles of the old lettering removed, " + Hung + " boards hung, " + names.Count + " of them carry the server's name; type " + (font ? font.name : "none"));
-        }
-
-        TextMeshPro Letter(Vector3 at, Vector3 normal, Vector2 size, TMP_FontAsset font, bool large)
-        {
-            var go = new GameObject("Signboard lettering"); go.transform.SetParent(transform, false); go.transform.localPosition = at; go.transform.localRotation = Quaternion.LookRotation(-normal, Vector3.up);
-            var text = go.AddComponent<TextMeshPro>(); if (font) text.font = font;
-            text.rectTransform.sizeDelta = size; text.alignment = TextAlignmentOptions.Center; text.enableAutoSizing = true; text.fontSizeMin = .3f; text.fontSizeMax = 40f;
-            text.color = new Color(.95f, .89f, .74f, 1); text.richText = true; text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Overflow;
-            text.characterSpacing = 5f; text.lineSpacing = -22f; text.margin = Vector4.zero;
-            return text;
+            Debug.Log("[Starlight Cabaret] Signboards: " + Removed + " triangles of the old lettering removed, " + Hung + " boards hung, " + names.Count + " of them carry the server's name; festive faces " + FestiveLettering.FontsLoaded + (FestiveLettering.LastProblem != null ? " (" + FestiveLettering.LastProblem + ")" : ""));
         }
 
         // The server one is on, as the room names it; a visit a player hosts has no such name.
@@ -139,8 +139,12 @@ namespace StarlightCabaret
         {
             shown = name; Name = name; string clean = name.Replace("<", "‹").Replace(">", "›"); if (clean.Length > 28) clean = clean.Substring(0, 27) + "…";
             bool server = name != Unnamed;
-            foreach (var (text, large) in names)
-                if (text) text.text = large && server ? "<size=30%><cspace=.35em>СЕРВЕР</cspace></size>\n" + clean.ToUpperInvariant() : clean.ToUpperInvariant();
+            foreach (var (text, large, t) in names)
+            {
+                // The script faces write the name as it was typed (capitals in a script look shouted); the others in capitals.
+                string said = t == Treatment.Painted ? FestiveLettering.Cased(t, clean) : clean.ToUpperInvariant();
+                if (text) text.text = large && server ? "<size=30%><cspace=.35em>СЕРВЕР</cspace></size>\n" + said : said;
+            }
         }
         void Update()
         {
