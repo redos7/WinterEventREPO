@@ -352,3 +352,52 @@ fn overhead() {
         eprintln!("OVER ({:.1},{:.1}): {}", v[0], v[1], seen.join(" | "));
     }
 }
+
+#[test]
+fn hands_and_eyes_crouched_are_where_they_were_and_lower_crawling() {
+    // Crouched in the stock body the eyes (props reach and hold from them) are 0.85 m over the feet, as a 2.24 crouch
+    // has them; crawling, 0.40.
+    let mut eyes = Vec::new();
+    for crawl in [false, true] {
+        let mut c = Crawler::new(crawl, None);
+        for _ in 0..crate::ticks(0.3) {
+            c.tick(Input { crouch: true, ..Default::default() });
+        }
+        assert!(c.p().crouched);
+        eyes.push(c.r.eye(c.p()).y - c.feet());
+    }
+    assert!((eyes[0] - 0.85).abs() < 0.005 && (eyes[1] - eyes[0]).abs() < 0.005, "{eyes:?}");
+    let mut c = Crawler::new(true, Some(0.6));
+    let start = c.at();
+    while c.along(start) < SLAB_FROM + 1.0 {
+        c.tick(Input { direction: FORWARD, crouch: true, ..Default::default() });
+    }
+    assert!(c.p().crawling && (c.r.eye(c.p()).y - c.feet() - 0.40).abs() < 0.005);
+}
+
+#[test]
+fn nobody_crawls_in_under_a_carriage() {
+    // Crouched beside the first carriage where it stands at the start, crawling at its middle: the running gear stops
+    // the body at its side; the floor (0.79 m up) never comes over more than its edge.
+    let mut c = Crawler::new(true, None);
+    let coach = c.r.coach_body;
+    let (at, turn) = (c.r.physics.bodies[coach].translation(), *c.r.physics.bodies[coach].rotation());
+    let side = turn * Vector::X;
+    let spot = at + side * 1.8;
+    let ground = c.r.physics.cast_ray(&Ray::new(spot + Vector::Y * 3., Vector::NEG_Y), 10., true, QueryFilter::default().exclude_sensors()).map(|(_, d)| spot.y + 3. - d).unwrap();
+    let body = c.p().body;
+    c.r.physics.bodies[body].set_translation(Vector::new(spot.x, ground + 0.86, spot.z), true);
+    for _ in 0..crate::ticks(0.6) {
+        c.tick(Input { crouch: true, ..Default::default() });
+    }
+    // Keys toward the carriage's middle line, in the view's frame (yaw 0: x right, z forward).
+    let toward = -side;
+    let mut nearest = f32::MAX;
+    for _ in 0..crate::ticks(4.) {
+        c.tick(Input { direction: [toward.x, toward.z], crouch: true, ..Default::default() });
+        let off = c.at() - c.r.physics.bodies[coach].translation();
+        nearest = nearest.min(off.dot(side).abs());
+    }
+    eprintln!("COACH crouched body's middle came {nearest:.2} m from the carriage's middle line (running gear half-width 0.65)");
+    assert!(c.p().crouched && nearest > 0.65 + 0.18, "under the carriage: {nearest}");
+}
