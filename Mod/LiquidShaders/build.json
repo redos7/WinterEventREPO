@@ -1,16 +1,16 @@
 {
   "editor": "6000.3.28f1",
   "target": "StandaloneWindows64/D3D11",
-  "bundle": "c95d0c7d0830c8eea5d87f4db6b3f1062732c4e346b196b286d8ecfe4bd2e9af",
+  "bundle": "2af056d317362e22c88a791e5697b954c83d0d7b9a7d51798ec5ae10cdf0e76e",
   "sources": {
     "Assets/Editor/LiquidBundle.cs": "4e95b74878469e1a64c526391e5cb13fc04d9052b5e37e9774bdc8fb850e87de",
     "Assets/Editor/LiquidBundle.cs.meta": "5db8e71ea2202ef7e76b4b30228cbd4f3171b23bf4b6797dc697eaf7bd7ffc71",
     "Assets/Editor.meta": "4aa2d2c17db845091f05b0cae0374fdfd3f5720ee052e1f30632eb21456e9f1c",
-    "Assets/Liquid.cginc": "53ec02b354b633d23f4b5c763908a8b7140d84819d8943743bd65dd1d5f68437",
+    "Assets/Liquid.cginc": "501b998b768afc92dad727c72b6923065fa0a914263334ad2c9fe1c7d3883c7f",
     "Assets/Liquid.cginc.meta": "e0b5fc561970ea5b7b2c0474969c7b3b78ae77ee37a4b38f38616d589eeb88f1",
-    "Assets/Liquid.shader": "97cbad8433c0c16609d9f84b96ae48ea0caccfb71e9c5d4dd3d934b3f600f130",
+    "Assets/Liquid.shader": "6171c1cfabe0f35333b281cf04c02cfa47f78701cd3d00bb6b2a0ea3574f07e4",
     "Assets/Liquid.shader.meta": "58b875aa8c959ddea4f89ed05f970e0ff07aaf5342c5772e276b2d7b93e9808f",
-    "Assets/LiquidGlass.shader": "8891506d4fbfe89693f1f06f1975d02b01d563ed341e2a0b0a895943a55fd440",
+    "Assets/LiquidGlass.shader": "6fee165c5a7b88b05b21346c73d4db65bb08ecec4afad98574bf52ebef95cef1",
     "Assets/LiquidGlass.shader.meta": "9a6da4fae9275daf23337ba9ace56dc340022b67d0455b9d75b39341dc83fc52"
   }
 }

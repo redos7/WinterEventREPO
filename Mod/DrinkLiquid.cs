@@ -54,7 +54,7 @@ namespace StarlightCabaret
             radial.Normalize();pour=(Vector3.down+radial*.3f).normalized;
             return t.TransformPoint(new Vector3(shape.K.Axis,shape.K.Lip,0))+radial*shape.R(shape.K.Lip)*t.lossyScale.x;
         }
-        internal void PredictSpill(){if(SpilledEmpty||Sips==0)return;predictedUntil=Time.unscaledTime+1.5f;Ring(new Vector2(0,0),.002f);}
+        internal void PredictSpill(){if(SpilledEmpty||Sips==0)return;predictedUntil=Time.unscaledTime+.8f;Ring(new Vector2(0,0),.002f);}
         internal void Init(Look look)
         {
             this.look=look;shape=look.Shape;order=count++;
@@ -63,8 +63,9 @@ namespace StarlightCabaret
             if(look.Drink&&look.Volume)
             {
                 gpu=true;go.AddComponent<MeshFilter>().sharedMesh=look.Volume;drawn=go.AddComponent<MeshRenderer>();drawn.sharedMaterial=look.Drink;
-                drawn.shadowCastingMode=ShadowCastingMode.Off;drawn.receiveShadows=false;drawn.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;drawn.lightProbeUsage=LightProbeUsage.CustomProvided;
-                block=new MaterialPropertyBlock();block.CopySHCoefficientArraysFrom(new[]{DrinkModels.NightLight});
+                drawn.shadowCastingMode=ShadowCastingMode.Off;drawn.receiveShadows=false;drawn.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;drawn.lightProbeUsage=LightProbeUsage.Off;
+                // (Its ambient is the material's: only instanced values per cup, so that cups of a kind draw together.)
+                block=new MaterialPropertyBlock();
                 InitRest();return;
             }
             mesh=new Mesh{name="Drink liquid • "+shape.K.Name};mesh.MarkDynamic();
@@ -171,15 +172,16 @@ namespace StarlightCabaret
                     // The prop moves in the server's steps (thirty a second, eased between), not smoothly: its speed is smoothed
                     // twice (a low pass of the second order, about 5 Hz) before its change is taken, so that those steps do not
                     // shake the drink (thirty times less) while a swing of the arm (a few hertz) still does.
-                    // The holder's own cup moves with the locally predicted hand, smoothly and in the same frame: it is
-                    // eased only a little (12 ms), so the drink answers the hand at once.
-                    float ease=1-Mathf.Exp(-dt/(Held?.012f:.03f));var before=smoothed;rough=Vector3.Lerp(rough,v,ease);smoothed=Vector3.Lerp(smoothed,rough,ease);
+                    // (The holder's own cup moves with the locally predicted hand, in the same frame, so its drink answers
+                    // the hand at once; others' cups with the server's eased samples.)
+                    float ease=1-Mathf.Exp(-dt/.03f);var before=smoothed;rough=Vector3.Lerp(rough,v,ease);smoothed=Vector3.Lerp(smoothed,rough,ease);
                     // A cup held still in the game is not quite still (the view sways, the prop eases between the server's
                     // steps): a push under about a metre per second squared, or a turn under half a radian a second, moves the
                     // drink less and less (with the square of it), so that it lies calm in the hand while a walk, a swing or a
                     // knock still slosh it.
                     var dv=smoothed-before;float w=Omega(),push=new Vector2(dv.x,dv.z).magnitude/dt,quiet=Held?.4f:1f,calm=push<quiet?(push*push)/(quiet*quiet):1;
-                    spin+=new Vector2(dv.x,dv.z)*(calm*w*w/9.81f);
+                    // (One frame's push is bounded: a slow frame's jerk of the view is not a blow to the cup.)
+                    spin+=Vector2.ClampMagnitude(new Vector2(dv.x,dv.z)*(calm*w*w/9.81f),2.5f);
                     // A jolt (set down hard, knocked, stopped short) sends a ring across from the side it was struck.
                     float jolt=dv.magnitude/dt;if(jolt>14&&Time.timeSinceLevelLoad-Mathf.Max(ripA.z,ripB.z)>.25f){var local=t.InverseTransformDirection(dv).normalized;Ring(new Vector2(local.x,local.z)*shape.R(shape.K.Level)*.7f,Mathf.Clamp(jolt*.00005f,.0004f,.0022f));}
                     // Turned quickly, the walls drag the drink round with them for a moment.
@@ -228,7 +230,11 @@ namespace StarlightCabaret
             var t=transform;Rebuilt++;built=true;builtFill=fill;builtTilt=tilt;builtTurn=t.rotation;
             float volume=shape.Full*fill;
             // Let the surface lag behind the cup within the room left below the rim.
-            var n=shape.ContainedNormal(Quaternion.Inverse(t.rotation)*new Vector3(tilt.x,1,tilt.y).normalized,fill);
+            // Drawn by the GPU the surface stays level however far the cup is tipped (less its slosh): what the vessel
+            // tipped that way cannot hold stands at its lowest lip (brimful) until the server says it is spilt. Drawn
+            // by the CPU it leans with the walls instead, so that the drink is not hidden before then.
+            var local=Quaternion.Inverse(t.rotation)*new Vector3(tilt.x,1,tilt.y).normalized;
+            var n=gpu&&local.y>.3f?local:shape.ContainedNormal(local,fill);
             bool any=volume>shape.Full*.004f;
             if(any){plane=shape.Plane(n,volume,plane!=0?plane:shape.LevelOf(volume)*n.y,out _);if(!gpu)any=shape.Surface(n,plane,shape.K.Glass?-.0006f:.0004f,vertices,uv,side,sideNormals,reach);}
             if(drawn.enabled!=any)drawn.enabled=any;

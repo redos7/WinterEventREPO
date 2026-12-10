@@ -9,6 +9,7 @@ Shader "StarlightCabaret/LiquidGlass"
         _Body ("Colour in it", Color) = (.8,.6,.2,1)
         _Absorb ("Absorption per metre (rgb), glass (w)", Vector) = (10,20,60,1)
         _Shape ("Axis, bottom, lip, widest", Vector) = (0,0,.1,.05)
+        _Ambient ("The room's ambient light on the drinks", Color) = (.055,.045,.075,1)
         _Finish ("Smooth, foam, fizz, paint", Vector) = (.95,0,0,.3)
     }
     SubShader
@@ -48,12 +49,12 @@ Shader "StarlightCabaret/LiquidGlass"
             float3 c=scatter*lit*(.35+.65*nl)+lit*nl*Spec(N,V,L,_Finish.x)*(s.cap?.6:.15);
             if(mode==1)
             {
-                c+=scatter*ShadeSH9(float4(N,1));
+                c+=scatter*_Ambient.rgb;
                 if(s.cap)
                 {
                     c+=Env(N,V,_Finish.x)*f;
                     c+=Env(N,V,.7)*edge*edge*.25;
-                    if(_Finish.z>0){float2 cell=floor(s.at.xz*900);float g=step(.985,Hash(cell+floor(_Time.y*9+Hash(cell)*9)));c+=g*_Finish.z*(.25+ShadeSH9(float4(0,1,0,1))*5);}
+                    if(_Finish.z>0){float2 cell=floor(s.at.xz*900);float g=step(.985,Hash(cell+floor(_Time.y*9+Hash(cell)*9)));c+=g*_Finish.z*(.25+_Ambient.rgb*5);}
                 }
                 else
                 {
@@ -62,7 +63,7 @@ Shader "StarlightCabaret/LiquidGlass"
                     c+=Env(float3(0,-1,0),V,.8)*under*under*.35+tint*under*.04;
                     // Fizz rising: short bright specks in the body.
                     if(_Finish.z>0){float2 col=floor(float2(atan2(s.at.z,s.at.x)*40,0));float rise=frac(Hash(col)+_Time.y*(.5+Hash(col+3)));float y01=(s.at.y-_Shape.y)/max(_Shape.z-_Shape.y,1e-3);
-                        float speck=step(.6,Hash(col+7))*saturate(1-abs(frac(y01*3-rise*3)-.5)*40);c+=speck*_Finish.z*.5*(.3+ShadeSH9(float4(0,1,0,1))*4);}
+                        float speck=step(.6,Hash(col+7))*saturate(1-abs(frac(y01*3-rise*3)-.5)*40);c+=speck*_Finish.z*.5*(.3+_Ambient.rgb*4);}
                 }
             }
             o.c=c;return o;
