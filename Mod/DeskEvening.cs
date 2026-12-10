@@ -181,6 +181,7 @@ namespace StarlightCabaret
             }
             int sending=((teams.FirstOrDefault(t=>(int)t["id"]==team)?["members"]) as JArray)?.Count??0;int misfit=0,fits=0;
             var results=(JArray)quest["results"];
+            bool anyFits=cards.Any(c=>{var d=roomDefs[c.Index];int least=(int?)d["min"]??1,most=(int?)d["max"]??0;return ((int?)runs[c.Index]["team"]??0)==0&&sending>=least&&(most==0||sending<=most);});
             foreach(var c in cards)
             {
                 int i=c.Index;var d=roomDefs[i];var run=(JObject)runs[i];int playing=(int?)run["team"]??0;string id=(string)d["id"],name=(string)d["title"];
@@ -209,7 +210,7 @@ namespace StarlightCabaret
                 {
                     // Whether the picked team fits, said before the press rather than refused after it.
                     string fit=sending==0?"":most>0&&sending>most?"не войдёт: в команде "+sending+", мест "+most:sending<least?"мало: в команде "+sending+", нужно "+least:"";
-                    DeskKit.Say(c.State,"свободна · "+(most>0?(least>1?least+"–"+most:"до "+most):"от "+least)+" игр.");DeskKit.Tint(c.State,fit.Length>0?new Color(1f,.6f,.5f,1):DeskKit.Dim);DeskKit.Tint(c.Bar,DeskKit.Free);
+                    DeskKit.Say(c.State,"свободна · "+(most>0?(least>1?least+"–"+most:"до "+most):"от "+least)+" игр.");DeskKit.Tint(c.State,fit.Length>0&&anyFits?new Color(1f,.6f,.5f,1):DeskKit.Dim);DeskKit.Tint(c.Bar,DeskKit.Free);
                     var last=results.LastOrDefault(r=>(string)r["room"]==id);
                     DeskKit.Say(c.Sub,last!=null?"было: "+Short(TeamLabel(teams,(int)last["team"]),12)+" · "+((string)last["outcome"]=="solved"?"решили":(string)last["outcome"]=="timeout"?"время":"пропуск")+" "+Clock((int)last["seconds"]):"");
                     DeskKit.Tint(c.Sub,DeskKit.Dim);if(fit.Length>0)misfit++;else fits++;
