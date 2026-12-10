@@ -18,7 +18,7 @@ namespace StarlightCabaret
     // Drawn only within 90 m of the eye; models from Grounds/RouteModels.glb where it has them, plain shapes otherwise.
     internal sealed class RouteExtras : MonoBehaviour
     {
-        const float CrossingS = 52, StreamS = 112, StreamSide = -16, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
+        const float CrossingS = 52, StreamS = 168, StreamSide = -28, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
         RouteSights sights; ScenicTrack track; Transform root;
         GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; Transform horseHead, driverArm;
         readonly List<(Transform t, float r, float phase, Vector3 c)> skaters = new List<(Transform, float, float, Vector3)>();
@@ -28,7 +28,7 @@ namespace StarlightCabaret
         internal void Bind(RouteSights owner)
         {
             sights = owner; track = owner.track; root = owner.root;
-            try { Crossing(); Stream(); Fox(); Debug.Log("[Starlight Cabaret] Route: extras, level crossing at " + CrossingS + " m, frozen stream along the valley at " + StreamS + " m, " + (-StreamSide) + " m left of the line, with " + skaters.Count + " skaters, fox " + FoxFrom + "-" + FoxTo + " m"); }
+            try { Crossing(); Stream(); Fox(); Debug.Log("[Starlight Cabaret] Route: extras, level crossing at " + CrossingS + " m, frozen pond at " + StreamS + " m, " + (-StreamSide) + " m left of the line, with " + skaters.Count + " skaters, fox " + FoxFrom + "-" + FoxTo + " m"); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route extras unavailable: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace); }
         }
         GameObject Holder(string name, float s)
@@ -174,14 +174,15 @@ namespace StarlightCabaret
         float UnderAt(float u, float q) { var l = L(u, q, 0); return UnderLocal(stream, l.x, l.z); }
         void Stream()
         {
-            // Under the trestle at s 104, turned 30 degrees off square: the only crossing near the line's trestle where no
-            // tree of the estate stands within 1.2 m of its banks (route_tests.rs measure_stream_crossings_clear_of_trees;
-            // at s 122 square three trunks stood in the ice).
+            // A frozen stretch of the brook in the open hollow 28 m left of the line at s 168 (route_tests.rs
+            // measure_stream_crossings_clear_of_trees, POND): no trunk within 18 m of its middle, the ground flat to 2 cm,
+            // 3.7 m under the rail, 55 m from the village. (A stream across the line cannot be: from s 96 to 170 it runs on a
+            // shelf, solid at rail level on its right; and the low ground 16 m left of it at s 98-126 is the village.)
             stream = Holder("Route frozen stream", StreamS); stream.transform.localPosition = sights.Beside(StreamS, StreamSide, 0); stream.transform.localRotation *= Quaternion.Euler(0, -90, 0);
             // Short of the village's houses: its western arm ends 4 m before the nearest of them.
             var houses = sights.village ? sights.village.GetComponentsInChildren<MeshRenderer>().Where(m => m.name.StartsWith("Route model route_house") || m.name.StartsWith("Route model route_chapel") || m.name.StartsWith("Route village house") || m.name.StartsWith("Route village chapel")).Select(m => m.bounds).ToList() : new List<Bounds>();
             Vector3 Point(float u) => stream.transform.parent.TransformPoint(stream.transform.localPosition + stream.transform.localRotation * L(u, Mathf.Sin(u * .12f) * 1.6f, 0));
-            for (iceFrom = -14; iceFrom < 0; iceFrom += 1) { var w = Point(iceFrom); if (houses.All(b => Vector2.Distance(new Vector2(w.x, w.z), new Vector2(Mathf.Clamp(w.x, b.min.x, b.max.x), Mathf.Clamp(w.z, b.min.z, b.max.z))) > 4f + 2.9f)) break; }
+            for (iceFrom = -9; iceFrom < 0; iceFrom += 1) { var w = Point(iceFrom); if (houses.All(b => Vector2.Distance(new Vector2(w.x, w.z), new Vector2(Mathf.Clamp(w.x, b.min.x, b.max.x), Mathf.Clamp(w.z, b.min.z, b.max.z))) > 4f + 2.9f)) break; }
             // The ice lies on the ground of the hollow, cross-section by cross-section: at the lower of its two banks, so that
             // nowhere does it float over ground that falls away (the higher bank's snow covers its edge instead).
             {
@@ -196,7 +197,7 @@ namespace StarlightCabaret
             // Only on the hollow's floor: from the line out each way while the ground stays within 1.2 m of its lowest
             // (it runs down the valley along the line, 1.8 m over its 28 m; beyond that the ground climbs to the bank).
             { float floor = iceY.Min(); int mid = 11; int lo = mid, hi = mid; while (lo > 0 && iceY[lo - 1] < floor + 2.5f) lo--; while (hi < 22 && iceY[hi + 1] < floor + 2.5f) hi++;
-              iceFrom = Mathf.Max(iceFrom, -22 + lo * 2); iceTo = Mathf.Min(14, -22 + hi * 2); }
+              iceFrom = Mathf.Max(iceFrom, -22 + lo * 2); iceTo = Mathf.Min(9, -22 + hi * 2); }
             var ice = new Material(WardrobeModels.LitShader()) { name = "Route stream ice" }; sights.owned.Add(ice);
             // Dark clear ice (it reads as snow when pale at night), glossy, the lamps shining in it.
             var c = new Color(.16f, .25f, .34f); if (ice.HasProperty("_Color")) ice.SetColor("_Color", c); if (ice.HasProperty("_BaseColor")) ice.SetColor("_BaseColor", c);

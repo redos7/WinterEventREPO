@@ -585,6 +585,86 @@ mod route_aim {
             }
             g
         };
+        // On a bank or on the trestle: what is first met straight down from 1 m over the rail, and what it is.
+        let first = |s: f32| -> String {
+            let p = crate::route::beside(&track, s, 0., 1.) + o;
+            room.physics.cast_ray(&Ray::new(p, -Vector::Y), 20., true, QueryFilter::default()).map_or("-".into(), |(h, d)| {
+                let name = room.map.colliders.iter().position(|_| false).map(|_| String::new()).unwrap_or_default();
+                let _ = h;
+                format!("{:.1}{}", d - 1., name)
+            })
+        };
+        let side_at_drop = |s: f32, off: f32| -> f32 {
+            let p = crate::route::beside(&track, s, off, 1.) + o;
+            room.physics.cast_ray(&Ray::new(p, -Vector::Y), 20., true, QueryFilter::default()).map_or(20., |(_, d)| d - 1.)
+        };
+        let side = |s: f32, off: f32| -> f32 {
+            let p = crate::route::beside(&track, s, off, 1.) + o;
+            room.physics.cast_ray(&Ray::new(p, -Vector::Y), 20., true, QueryFilter::default()).map_or(20., |(_, d)| d - 1.)
+        };
+        // Along the valley below the line's left (side < 0): a ribbon following the line at `side`, 36 m long, bending
+        // 1.6 m; the trunks within its banks, and how far under the rail its ground lies (min/max).
+        for side in [-7f32, -9., -11., -13., -15.] {
+            let row: Vec<String> = (104..150).step_by(4).map(|s0| {
+                let (mut n, mut lo, mut hi) = (0, f32::INFINITY, f32::NEG_INFINITY);
+                for u in (-18..=18).step_by(3) {
+                    let s = s0 as f32 + u as f32;
+                    let bend = (u as f32 * 0.12).sin() * 1.6;
+                    let c = crate::route::beside(&track, s, side + bend, 0.);
+                    n += trees.iter().filter(|t| Vector::new(t.x - c.x, 0., t.z - c.z).length() < 2.9 + 0.8).count();
+                    let d = side_at_drop(s, side + bend);
+                    lo = lo.min(d); hi = hi.max(d);
+                }
+                format!("{s0}:{n}/{lo:.1}-{hi:.1}")
+            }).collect();
+            eprintln!("VALLEY side {side}: {}", row.join(" "));
+        }
+        for side in [-14f32, -15., -16., -17.] {
+            let row: Vec<String> = (-24..=24).step_by(2).map(|u| {
+                let s = 104. + u as f32;
+                let bend = (u as f32 * 0.12).sin() * 1.6;
+                let c = crate::route::beside(&track, s, side + bend, 0.);
+                let d = trees.iter().map(|t| Vector::new(t.x - c.x, 0., t.z - c.z).length()).fold(f32::INFINITY, f32::min);
+                format!("{u}:{d:.1}/{:.1}", side_at_drop(s, side + bend))
+            }).collect();
+            eprintln!("RIBBON side {side}: {}", row.join(" "));
+        }
+        // A pond instead: a disc of 5.5 m in open low ground left of the line, no trunk within 8 m of its middle, out of
+        // the village (VillageAt -49,-24: houses within 14 m across and 30 m along), its ground flat within 0.9 m.
+        let mut best: Vec<(f32, String)> = Vec::new();
+        for s in (70..190).step_by(2) {
+            for off in (8..=30).step_by(2) {
+                let side = -(off as f32);
+                let c = crate::route::beside(&track, s as f32, side, 0.);
+                if (c.x + 49.).abs() < 14. && (c.z + 24.).abs() < 30. {
+                    continue;
+                }
+                let tree = trees.iter().map(|t| Vector::new(t.x - c.x, 0., t.z - c.z).length()).fold(f32::INFINITY, f32::min);
+                if tree < 8. {
+                    continue;
+                }
+                let g = |dx: f32, dz: f32| -> f32 {
+                    let p = c + o + Vector::new(dx, 30., dz);
+                    room.physics.cast_ray(&Ray::new(p, -Vector::Y), 60., true, QueryFilter::default()).map_or(f32::NAN, |(_, d)| p.y - d)
+                };
+                let hs = [g(0., 0.), g(5., 0.), g(-5., 0.), g(0., 5.), g(0., -5.)];
+                if hs.iter().any(|h| h.is_nan()) {
+                    continue;
+                }
+                let (lo, hi) = hs.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), h| (a.min(*h), b.max(*h)));
+                let drop = c.y + o.y - hs[0];
+                if hi - lo > 0.9 || drop < 1.5 {
+                    continue;
+                }
+                best.push((tree - (hi - lo) * 3. - off as f32 * 0.2, format!("s {s} side {side}: trunk {tree:.1} m, flat {:.2} m, {drop:.1} m under the rail, at {:.1} {:.1}", hi - lo, c.x, c.z)));
+            }
+        }
+        best.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, b) in best.iter().take(8) {
+            eprintln!("POND {b}");
+        }
+        eprintln!("STREAM first under the rail (from 1 m over it): {}", (96..170).step_by(2).map(|s| format!("{s}:{}", first(s as f32))).collect::<Vec<_>>().join(" "));
+        eprintln!("STREAM 2 m beside the rail: {}", (96..170).step_by(2).map(|s| format!("{s}:{:.1}/{:.1}", side(s as f32, -2.), side(s as f32, 2.))).collect::<Vec<_>>().join(" "));
         eprintln!("STREAM gap under the rail: {}", (96..160).step_by(2).map(|s| format!("{s}:{:.1}", gap(s as f32))).collect::<Vec<_>>().join(" "));
         for turn in [0., -10., 10., -20., 20., -30., 30.] {
             let row: Vec<String> = (100..150).step_by(2).map(|s| { let (n, d) = hits(s as f32, turn); format!("{s}:{n}/{d:.1}") }).collect();
