@@ -430,6 +430,10 @@ mod route_aim {
     /// Things put down on the floor of a moving coach (the mail bag, a snowball, a cord handle's kind of box) stay where
     /// they lie in it through 30 s at cruise, curves and the speeding up included: how far each drifts in the coach.
     pub(crate) fn drift_in_the_coach(start: f32, seconds: f32) -> Vec<(String, f32, f32)> {
+        drift_in_the_coach_pushed(start, seconds, Vector::ZERO).0
+    }
+    /// As above, the things let go with `push` (m/s, the coach's frame) over its floor; also where the ball lay at the end.
+    pub(crate) fn drift_in_the_coach_pushed(start: f32, seconds: f32, push: Vector) -> (Vec<(String, f32, f32)>, Vector) {
         let mut r = rider(0, start);
         let held = r.map.clone();
         let track = Track::new(&held);
@@ -463,9 +467,25 @@ mod route_aim {
             let (o, q) = frame(r);
             q.inverse() * (r.physics.bodies[r.props[prop].body].translation() - o)
         };
-        let rest: Vec<Vector> = things.iter().map(|(_, p, _)| local_of(&r, *p)).collect();
         r.activities.speed = 0.;
         r.activities.direction = 1;
+        if push != Vector::ZERO {
+            // Speeding up a little first, then let go of with a push over the floor: it rolls, slows, and comes to rest.
+            for _ in 0..crate::ticks(4.) {
+                r.step();
+            }
+            let (_, q) = frame(&r);
+            let cs = r.activities.progress - 5.30;
+            let carry = (track.at(cs + 0.55) - track.at(cs - 0.55)).normalize() * r.activities.speed;
+            for (_, prop, _) in things {
+                r.physics.bodies[r.props[prop].body].set_linvel(carry + q * push, true);
+            }
+            for _ in 0..crate::ticks(4.) {
+                r.activities.route.mail_held = crate::activities::Activities::clock(r.tick);
+                r.step();
+            }
+        }
+        let rest: Vec<Vector> = things.iter().map(|(_, p, _)| local_of(&r, *p)).collect();
         let mut worst = vec![0f32; things.len()];
         for _ in 0..crate::ticks(seconds as f64) {
             r.activities.route.mail_held = crate::activities::Activities::clock(r.tick);
@@ -478,7 +498,16 @@ mod route_aim {
                 eprintln!("DT tick {} speed {:.2} ball local {:.2?} type {:?} lump {:?} bag local {:.2?}", r.tick, r.activities.speed, local_of(&r, ball).to_array(), b.body_type(), r.snow.lumps[lump].state, local_of(&r, first).to_array());
             }
         }
-        things.iter().enumerate().map(|(k, (n, p, _))| (n.to_string(), worst[k], (local_of(&r, *p) - rest[k]).length())).collect()
+        let ball_at = local_of(&r, things[1].1);
+        (things.iter().enumerate().map(|(k, (n, p, _))| (n.to_string(), worst[k], (local_of(&r, *p) - rest[k]).length())).collect(), ball_at)
+    }
+    #[test]
+    fn a_ball_let_go_rolling_in_the_moving_coach_comes_to_rest_inside_it() {
+        let (drift, at) = drift_in_the_coach_pushed(150., 25., Vector::new(0.6, 0., 1.2));
+        for (name, worst, _) in drift {
+            assert!(worst < 0.05, "{name}, at rest 4 s after the push, moved {worst:.3} m more in 25 s");
+        }
+        assert!(at.x.abs() < 0.81 && at.z.abs() < 2.1 && at.y > 1.0, "the ball lies inside the coach: {at:?}");
     }
     #[test]
     fn a_bag_and_a_snowball_put_down_in_the_moving_coach_stay_where_they_lie() {
@@ -493,6 +522,60 @@ mod route_aim {
             for (name, worst, end) in drift_in_the_coach(start, 30.) {
                 eprintln!("DRIFT from s {start}: {name} moved up to {:.3} m in the coach, {:.3} m at the end", worst, end);
             }
+        }
+    }
+    /// Where the frozen stream can cross the line without running through a tree: for each place along the line and
+    /// turn of the ribbon, the trunks standing on it (RouteExtras.Stream's ribbon: 44 m across, bending 1.6 m, 2.9 m half
+    /// wide at most, with 0.8 m of bank).
+    #[test]
+    #[ignore]
+    fn measure_stream_crossings_clear_of_trees() {
+        let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let track = Track::new(&map);
+        let trees: Vec<Vector> = map.colliders.iter().filter(|c| c.name.starts_with("Tree")).map(|c| Vector::from_array(c.center)).collect();
+        let hits = |s: f32, turn: f32| -> (usize, f32) {
+            let (o, q) = (track.at(s), track.frame(s) * crate::physics::Rotation::from_rotation_y(turn.to_radians()));
+            let mut n = 0;
+            let mut nearest = f32::INFINITY;
+            for t in &trees {
+                let local = q.inverse() * (*t - o);
+                if local.x.abs() > 23. {
+                    continue;
+                }
+                let u = -local.x;
+                let bend = (u * 0.12).sin() * 1.6;
+                let d = (local.z - bend).abs() - 2.9;
+                nearest = nearest.min(d);
+                if d < 0.8 {
+                    n += 1;
+                }
+            }
+            (n, nearest)
+        };
+        let trestles: Vec<Vector> = map.colliders.iter().filter(|c| c.name.starts_with("Trestle")).map(|c| Vector::from_array(c.center)).collect();
+        let on_trestle = |s: f32| trestles.iter().map(|c| Vector::new(c.x, 0., c.z).distance(Vector::new(track.at(s).x, 0., track.at(s).z))).fold(f32::INFINITY, f32::min);
+        eprintln!("STREAM trestle piers nearest: {}", (96..160).step_by(4).map(|s| format!("{s}:{:.1}", on_trestle(s as f32))).collect::<Vec<_>>().join(" "));
+        for (s, turn) in [(104f32, 30f32), (105., 30.), (148., 20.)] {
+            let (o, q) = (track.at(s), track.frame(s) * crate::physics::Rotation::from_rotation_y(turn.to_radians()));
+            let ends: Vec<String> = [-22f32, -11., 0., 11., 22.].iter().map(|u| { let p = o + q * Vector::new(-u, 0., (u * 0.12).sin() * 1.6); format!("u{u}:({:.1},{:.1})", p.x, p.z) }).collect();
+            eprintln!("STREAM ribbon s {s} turn {turn}: {}", ends.join(" "));
+        }
+        // The other things laid beside the line: the nearest trunk to each (m, centre to centre).
+        let near = |p: Vector| trees.iter().map(|t| Vector::new(t.x - p.x, 0., t.z - p.z).length()).fold(f32::INFINITY, f32::min);
+        let side_at = |s: f32, side: f32| crate::route::beside(&track, s, side, 0.);
+        let road = (-11..=11).map(|x| near(side_at(52., -x as f32))).fold(f32::INFINITY, f32::min);
+        let fox = (180..=214).map(|s| near(side_at(s as f32, 5.6))).fold(f32::INFINITY, f32::min);
+        let boards: Vec<String> = TARGETS.iter().map(|(s, side, _)| format!("{:.1}", near(side_at(*s, *side)))).collect();
+        let (ms, mside, _) = crate::route::MAIL;
+        eprintln!("STREAM others: crossing road {road:.1}, sleigh {:.1}, crossing posts {:.1}/{:.1}, fox path {fox:.1}, boards {}, crane {:.1}",
+            near(side_at(52., -8.5)), near(side_at(54.2, -3.)), near(side_at(49.8, 3.)), boards.join("/"), near(side_at(ms, mside - 0.75)));
+        for s in [104., 105., 122., 148.] {
+            let at = track.at(s);
+            eprintln!("STREAM at s {s}: line at {:.1} {:.1} {:.1}", at.x, at.y, at.z);
+        }
+        for turn in [0., -10., 10., -20., 20., -30., 30.] {
+            let row: Vec<String> = (100..150).step_by(2).map(|s| { let (n, d) = hits(s as f32, turn); format!("{s}:{n}/{d:.1}") }).collect();
+            eprintln!("STREAM turn {turn}: {}", row.join(" "));
         }
     }
     /// A correctly led throw from any seat of the coach rings any board; a throw at the board itself (no lead) never does.
