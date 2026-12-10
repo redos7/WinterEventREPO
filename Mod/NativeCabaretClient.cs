@@ -267,7 +267,7 @@ namespace StarlightCabaret
         void ApplyViews()
         {
             if(!(state?["players"] is JArray players))return;
-            var live=new HashSet<int>();int drawn=0,others=0;
+            var live=new HashSet<int>();int drawn=0,others=0;prediction.Riders.Clear();
             foreach(JObject player in players)
             {
                 int actor=(int)(player["actor"]??0);if(actor==0)continue;if(actor!=client.LocalPlayer.ActorNumber)others++;
@@ -313,6 +313,13 @@ namespace StarlightCabaret
                     guest.Set(fallen?pos:pos-bodyOffset,(float)player["yaw"],velocity,(string)player["name"],((bool?)player["crouched"]==true)||player["seat"].Type!=JTokenType.Null,fallen,player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true);guest.Hold(player["grab"]!=null&&player["grab"].Type!=JTokenType.Null);
                     // On foot (not seated, riding, flying or fallen): drawn where the world has them by now (NativeGuestView.Afoot).
                     guest.Afoot(!fallen&&player["seat"].Type==JTokenType.Null&&(bool?)player["riding"]!=true&&(bool?)player["role"]?["flying"]!=true,V(player["position"])-bodyOffset,velocity,motionTick);
+                    // (2.25 c) Somebody else's body as the own foresight meets it (NativeMotionPrediction.RiderContact).
+                    if(predictionSupported&&prediction.Decks&&!fallen&&(bool?)player["role"]?["flying"]!=true&&(bool?)player["role"]?["hidden"]!=true)
+                    {
+                        bool held=player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true;
+                        int deck=ExcursionTrain.ToDeck(V(player["position"]),V(player["velocity"]),out var inDeck,out var overDeck);
+                        if(deck>=0||prediction.RidersOnGround)prediction.Riders.Add(new NativeMotionPrediction.Rider{Id=actor,Deck=deck,At=inDeck,Pace=held?Vector3.zero:overDeck,Tick=motionTick,Fixed=held,Crouched=(bool?)player["crouched"]==true});
+                    }
                     guest.Costume((int?)player["costume"]??0);guest.Colours((string)player["colors"]);
                     guest.Expression(player["expressions"] as JArray);
                     guest.gameObject.SetActive((bool?)player["role"]?["hidden"]!=true);
