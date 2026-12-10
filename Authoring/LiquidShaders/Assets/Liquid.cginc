@@ -1,7 +1,8 @@
 // The drink in a cup, drawn by the GPU (mod 2.25). The mesh is the vessel's inside as a closed volume (its walls and its
 // bottom, the vessel's own profile); everything of it above the surface is cut away here, per pixel. The surface itself is
 // drawn where the inside's far wall or bottom shows through it: the view ray is met with the surface's plane and the pixel
-// becomes that point of the surface (its depth too). The plane, its ripples and how stirred the drink is come per cup from
+// becomes that point of the surface (lit and coloured as it; its depth stays the wall's, which lies a little inside the
+// vessel's own inner wall, so that the drink shows in front of that wall without writing depth of its own). The plane, its ripples and how stirred the drink is come per cup from
 // DrinkLiquid (a MaterialPropertyBlock); the vessel's profile and the drink's colours per kind from DrinkModels.
 #ifndef CABARET_LIQUID_INCLUDED
 #define CABARET_LIQUID_INCLUDED

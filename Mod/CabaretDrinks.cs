@@ -30,6 +30,9 @@ namespace StarlightCabaret
         readonly List<Spill> spills=new List<Spill>();
         AudioClip splashSound,pourSound;
         float held=-1,wetUntil;int wetKind;bool thrown;
+        // The holder's own spill, shown the moment the cup in hand passes the server's limits (Server/src/drinks.rs: tipped past
+        // CUP_SPILL_UP, or faster than CUP_SPILL_SPEED); the server's word that follows is not shown a second time.
+        const float CupSpillUp=.4f,CupSpillSpeed=7f;readonly float[] predictedAt;
         // The stall's stock: one cup of each kind after the tables' thirty (Server/src/drinks.rs).
         internal const int Stock=6;readonly Texture2D[] pictures=new Texture2D[Stock];int boughtKind=-1;float boughtAt=-10;
         internal CabaretDrinks(VenueModel hall)
@@ -42,7 +45,7 @@ namespace StarlightCabaret
             for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;}
             // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
             for(int k=0;k<Stock;k++){vessels[places.Length+k]=models.Create(k,hall.Root.transform);vessels[places.Length+k].SetActive(false);}
-            liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();
+            liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();predictedAt=Enumerable.Repeat(-10f,vessels.Length).ToArray();
         }
         // ---- what the server says, shown
         internal void Frame()
@@ -76,10 +79,26 @@ namespace StarlightCabaret
                 // Older worlds have the event counter but no cause for an already-empty cup.
                 bool emptyBySpill=(bool?)d?["spilled_empty"]??(sips==0&&(newSpill||liquids[i].SpilledEmpty));
                 liquids[i].SetContents(sips,emptyBySpill,d!=null&&spilt[i]<0);
+                bool inHand=root&&prop>=0&&prop==NativeProps.InHand;liquids[i].Held=inHand;
+                if(inHand&&sips>0&&!liquids[i].SpilledEmpty&&!liquids[i].Predicted&&Time.unscaledTime-predictedAt[i]>2f)
+                {
+                    var v=liquids[i].Velocity;
+                    if(vessel.transform.up.y<CupSpillUp||v.sqrMagnitude>CupSpillSpeed*CupSpillSpeed)
+                    {
+                        var mouth=liquids[i].Mouth(out var pour);predictedAt[i]=Time.unscaledTime;liquids[i].PredictSpill();
+                        Splash(i%6,mouth,v+pour*.7f,v.sqrMagnitude>CupSpillSpeed*CupSpillSpeed);
+                    }
+                }
                 if(newSpill&&d["spill"] is JArray where&&where.Count==6)
                 {
                     bool flung=(bool?)d["thrown"]==true;var hit=d["hit"] as JArray;
-                    Splash(i%6,new Vector3((float)where[0],(float)where[1],(float)where[2]),new Vector3((float)where[3],(float)where[4],(float)where[5]),flung);
+                    var at=new Vector3((float)where[0],(float)where[1],(float)where[2]);var way=new Vector3((float)where[3],(float)where[4],(float)where[5]);
+                    // A world of 2.25 sends the drink's own velocity as it leaves (its cup's, and the pour's); an older one a direction.
+                    var velocity=way.magnitude>1.05f?way:way.normalized*(flung?5.4f:1.2f);
+                    // The drink flies on with its cup: by the time the word comes, the cup is further along. It leaves from
+                    // where the cup is now, at the cup's pace if that is the faster.
+                    if(vessel&&vessel.activeInHierarchy&&velocity.sqrMagnitude>4f){var cupPace=liquids[i].Velocity;if(cupPace.sqrMagnitude>velocity.sqrMagnitude*.25f){at=liquids[i].Mouth(out _);velocity=cupPace;}}
+                    if(Time.unscaledTime-predictedAt[i]>2f)Splash(i%6,at,velocity,flung);
                     if(hit!=null&&hit.Any(a=>(int)a==CabaretNetwork.Actor)){wetUntil=Time.unscaledTime+1.6f;wetKind=i%6;try{GameDirector.instance.CameraShake.Shake(2.5f,.35f);GameDirector.instance.CameraImpact.Shake(1.5f,.1f);}catch(Exception){}}
                 }
                 if(d!=null)spilt[i]=count;else spilt[i]=-1;
@@ -98,32 +117,37 @@ namespace StarlightCabaret
             const int Drops=96,Pools=7,Quads=Drops+Pools;const float Life=26f,Flight=1.7f;
             readonly GameObject root;readonly Mesh mesh;readonly Material paint;
             readonly Vector3[] from,way,landed,normal,at;readonly float[] size,lands,turn;readonly bool[] stays;readonly Color32[] tint;
-            readonly float born;readonly Color wet,stain;float settled=-1;
-            internal Spill(CabaretDrinks owner,Color colour,Vector3 origin,Vector3 direction,bool flung)
+            readonly float born;readonly Color wet;Color stain;float settled=-1,life=Life;
+            readonly float[] delay;
+            internal Spill(CabaretDrinks owner,Color colour,Vector3 origin,Vector3 velocity,bool flung)
             {
                 born=Time.time;
                 // In the air a liquid catches the light; lying, it is darker than it was in the cup.
-                wet=Color.Lerp(colour,Color.white,.28f);stain=Color.Lerp(colour,Color.black,.12f);
-                float pace=flung?5.4f:1.2f,spread=flung?.30f:.55f;var forward=direction.sqrMagnitude>.001f?direction.normalized:Vector3.down;
-                from=new Vector3[Quads];way=new Vector3[Quads];landed=new Vector3[Quads];normal=new Vector3[Quads];at=new Vector3[Quads*4];size=new float[Quads];lands=new float[Quads];turn=new float[Quads];stays=new bool[Quads];tint=new Color32[Quads*4];
+                // (Drawn unlit: as dark as the lit room makes a drink of that colour, not as bright as its paint.)
+                wet=Color.Lerp(colour,Color.white,.06f)*.8f;wet.a=1;stain=colour*.46f;stain.a=1;
+                float pace=velocity.magnitude,spread=flung?.16f:.3f;var forward=pace>.03f?velocity/pace:Vector3.down;
+                from=new Vector3[Quads];way=new Vector3[Quads];landed=new Vector3[Quads];normal=new Vector3[Quads];at=new Vector3[Quads*4];size=new float[Quads];lands=new float[Quads];turn=new float[Quads];stays=new bool[Quads];tint=new Color32[Quads*4];delay=new float[Quads];
                 var random=new System.Random(unchecked((int)(origin.x*977+origin.z*131+born*17)));float R(float a,float b)=>a+(float)random.NextDouble()*(b-a);
-                Vector3 pool=Vector3.zero,poolUp=Vector3.up;int pooled=0;
+                Vector3 pool=Vector3.zero,poolUp=Vector3.up;int pooled=0;bool snow=false;
                 for(int i=0;i<Drops;i++)
                 {
-                    from[i]=origin+new Vector3(R(-.025f,.025f),R(-.01f,.03f),R(-.025f,.025f));
-                    // Most of it goes in one body; a third breaks off round it.
-                    float wide=i%3==0?spread*1.7f:spread*.6f;
-                    way[i]=(forward+new Vector3(R(-wide,wide),R(-wide*.5f,wide),R(-wide,wide))).normalized*pace*R(.5f,1.15f);size[i]=flung?R(.016f,.044f):R(.012f,.03f);turn[i]=R(0,6.283f);
+                    // Poured, it leaves the lip as a stream over half a second; flung, all at once as a sheet that breaks up.
+                    delay[i]=flung?R(0,.06f):(float)i/Drops*.55f;
+                    from[i]=origin+(flung?new Vector3(R(-.03f,.03f),R(-.015f,.03f),R(-.03f,.03f)):new Vector3(R(-.006f,.006f),R(-.004f,.004f),R(-.006f,.006f)));
+                    // It goes on with the velocity it left with (the cup's): most of it in one body, a third breaking off round it.
+                    float wide=(i%3==0?spread*1.7f:spread*.6f)*Mathf.Max(pace,.8f);
+                    way[i]=velocity*R(.82f,1.06f)+new Vector3(R(-wide,wide),R(-wide*.5f,wide*.7f),R(-wide,wide));size[i]=flung?R(.010f,.03f):R(.005f,.012f);turn[i]=R(0,6.283f);
                     // Where it comes down: along its own arc, against whatever is there. A drop that meets
                     // something that moves (a player, a prop) is gone; on the world it stays as a spot.
-                    lands[i]=Flight;landed[i]=Arc(i,Flight);normal[i]=Vector3.up;
+                    lands[i]=delay[i]+Flight;landed[i]=Arc(i,Flight);normal[i]=Vector3.up;
                     const float step=.07f;var a=from[i];
                     for(float t=step;t<=Flight+.001f;t+=step)
                     {
                         var b=Arc(i,t);var d=b-a;float far=d.magnitude;
                         if(far>1e-4f&&Physics.Raycast(a,d/far,out var hit,far,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                         {
-                            lands[i]=t-step+step*(hit.distance/far);landed[i]=hit.point+hit.normal*.012f;normal[i]=hit.normal;stays[i]=!hit.rigidbody;
+                            lands[i]=delay[i]+t-step+step*(hit.distance/far);landed[i]=hit.point+hit.normal*.012f;normal[i]=hit.normal;stays[i]=!hit.rigidbody;
+                            if(stays[i]&&!snow&&hit.collider.GetComponent<CabaretGround>() is CabaretGround g&&g.At(hit.point)==Materials.Type.Snow)snow=true;
                             if(stays[i]&&hit.normal.y>.6f){pool+=hit.point;pooled++;}
                             break;
                         }
@@ -138,16 +162,19 @@ namespace StarlightCabaret
                     int k=i-Drops;float reach=flung?.42f:.16f;
                     var spot=pool+along*R(-reach,reach)+across*R(-reach*.45f,reach*.45f);
                     if(pooled>=0&&Physics.Raycast(spot+Vector3.up*.25f,Vector3.down,out var ground,.6f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&!ground.rigidbody&&ground.normal.y>.6f){stays[i]=true;landed[i]=ground.point+ground.normal*(.010f+k*.0006f);normal[i]=ground.normal;}
-                    size[i]=(flung?R(.15f,.26f):R(.11f,.18f))*(k==0?1.25f:1f);turn[i]=R(0,6.283f);lands[i]=flung?R(.3f,.55f):R(.15f,.4f);
+                    size[i]=(flung?R(.13f,.24f):R(.10f,.17f))*(k==0?1.35f:1f);turn[i]=R(0,6.283f);lands[i]=flung?R(.3f,.55f):R(.15f,.4f);
                 }
+                // On snow a drink does not lie as a pool: it soaks in and melts a tinted mark, darker and duller, that
+                // lasts longer than a pool on a floor takes to dry.
+                if(snow){stain=Color.Lerp(colour,new Color(.42f,.46f,.56f),.3f);stain.a=1;life=Life*1.8f;}
                 root=new GameObject("Spilt drink");root.transform.SetParent(owner.hall.Root.transform,true);
                 paint=new Material(Shader.Find("Sprites/Default")){mainTexture=owner.Drop(),renderQueue=3010};
                 var uv=new Vector2[Quads*4];var tris=new int[Quads*12];
                 for(int i=0;i<Quads;i++){int v=i*4,t=i*12;uv[v]=new Vector2(0,0);uv[v+1]=new Vector2(1,0);uv[v+2]=new Vector2(1,1);uv[v+3]=new Vector2(0,1);tris[t]=v;tris[t+1]=v+2;tris[t+2]=v+1;tris[t+3]=v;tris[t+4]=v+3;tris[t+5]=v+2;tris[t+6]=v;tris[t+7]=v+1;tris[t+8]=v+2;tris[t+9]=v;tris[t+10]=v+2;tris[t+11]=v+3;}
                 mesh=new Mesh{name="Drink drops"};mesh.MarkDynamic();mesh.vertices=at;mesh.uv=uv;mesh.colors32=tint;mesh.triangles=tris;mesh.bounds=new Bounds(origin,Vector3.one*30);
                 var drops=new GameObject("Drops");drops.transform.SetParent(root.transform,false);drops.AddComponent<MeshFilter>().sharedMesh=mesh;var dr=drops.AddComponent<MeshRenderer>();dr.sharedMaterial=paint;dr.shadowCastingMode=ShadowCastingMode.Off;dr.receiveShadows=false;
-                // Named for whoever looks for it; the pool is part of the same mesh.
-                new GameObject("Puddle").transform.SetParent(root.transform,false);
+                // Named for whoever looks for it (where the pool lies); the pool is part of the same mesh.
+                var named=new GameObject("Puddle").transform;named.SetParent(root.transform,false);named.position=pooled>0?pool:origin;
                 Landed=pooled>0?pool:(Vector3?)null;Count=pooled;
             }
             /// Where the pool lies, if any of it reached the ground, and how many drops did.
@@ -163,24 +190,25 @@ namespace StarlightCabaret
             void Gone(int i){int v=i*4;at[v]=at[v+1]=at[v+2]=at[v+3]=Vector3.zero;}
             internal bool Tick()
             {
-                float age=Time.time-born;if(age>Life||!root)return false;
-                float dry=Mathf.Clamp01((Life-age)/9f);
+                float age=Time.time-born;if(age>life||!root)return false;
+                float dry=Mathf.Clamp01((life-age)/9f);
                 // Once everything lies, it only dries: the mesh is touched four times a second.
                 if(age>Flight+.9f){if(Time.time<settled)return true;settled=Time.time+.25f;}
                 var cam=Camera.main;Vector3 eye=cam?cam.transform.position:Vector3.zero;
                 for(int i=0;i<Drops;i++)
                 {
+                    if(age<delay[i]){Gone(i);continue;}
                     if(age>=lands[i])
                     {
                         if(!stays[i]){Gone(i);continue;}
                         // The spot spreads for a moment as the drop flattens.
-                        float spread=Mathf.Clamp01((age-lands[i])/.12f);Flat(i,size[i]*(1.1f+1.5f*spread),new Color(stain.r,stain.g,stain.b,.78f*dry));continue;
+                        float spread=Mathf.Clamp01((age-lands[i])/.12f);Flat(i,size[i]*(1f+1.2f*spread),new Color(stain.r,stain.g,stain.b,.5f*dry));continue;
                     }
                     // In the air a drop is a streak along the way it goes, facing the eye.
-                    var p=Arc(i,age);var v3=way[i]+Vector3.down*(9.81f*age);float speed=v3.magnitude;var dir=speed>.01f?v3/speed:Vector3.down;
+                    float a2=age-delay[i];var p=Arc(i,a2);var v3=way[i]+Vector3.down*(9.81f*a2);float speed=v3.magnitude;var dir=speed>.01f?v3/speed:Vector3.down;
                     var side=Vector3.Cross(dir,eye-p);side=side.sqrMagnitude>1e-8f?side.normalized*size[i]:Vector3.right*size[i];var back=dir*(size[i]+speed*.022f);
                     int v=i*4;at[v]=p-side-back;at[v+1]=p+side-back;at[v+2]=p+side+dir*size[i];at[v+3]=p-side+dir*size[i];
-                    Color32 c=new Color(wet.r,wet.g,wet.b,.95f);tint[v]=tint[v+1]=tint[v+2]=tint[v+3]=c;
+                    Color32 c=new Color(wet.r,wet.g,wet.b,.8f);tint[v]=tint[v+1]=tint[v+2]=tint[v+3]=c;
                 }
                 for(int i=Drops;i<Quads;i++)
                 {
@@ -213,12 +241,12 @@ namespace StarlightCabaret
             }
             var clip=AudioClip.Create(name,n,1,rate,false);clip.SetData(data,0);owned.Add(clip);return clip;
         }
-        void Splash(int kind,Vector3 at,Vector3 direction,bool flung)
+        void Splash(int kind,Vector3 at,Vector3 velocity,bool flung)
         {
             try
             {
                 if(spills.Count>=12){spills[0].Dispose();spills.RemoveAt(0);}
-                spills.Add(new Spill(this,Liquid[kind],at,direction,flung));
+                spills.Add(new Spill(this,Liquid[kind],at,velocity,flung));
                 if(!splashSound){splashSound=Noise("Drink splash",.55f,.55f,.004f);pourSound=Noise("Drink pour",.8f,.22f,.05f);}
                 var voice=new GameObject("Drink splash").AddComponent<AudioSource>();voice.transform.SetParent(hall.Root.transform,true);voice.transform.position=at;
                 voice.clip=flung?splashSound:pourSound;voice.spatialBlend=1;voice.minDistance=1.2f;voice.maxDistance=16;voice.rolloffMode=AudioRolloffMode.Linear;voice.volume=flung?.75f:.5f;voice.pitch=UnityEngine.Random.Range(.92f,1.1f);
