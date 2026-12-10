@@ -25,8 +25,8 @@ namespace StarlightCabaret
         const int PerChunk = 256, MaxChunks = 20;           // at most 5120 marks
         internal const int Cap = PerChunk * MaxChunks;
         // How long a mark lasts where no snow falls (seconds); under the estate's snowfall (always, out of doors) it fills in
-        // up to half as fast again: a walker's trail reads for about four minutes.
-        static readonly float[] Life = { 360, 360, 240, 300, 300, 360, 360, 45, 35 };
+        // up to half as fast again: a walker's trail reads for about two minutes (the owner asked for shorter than four to six).
+        static readonly float[] Life = { 150, 150, 100, 125, 125, 150, 150, 45, 35 };
         // The semibot's foot, its stance and how it stands (metres; from the stock avatar, see Feet()).
         // A print's cell: the hole (about 11 cm across, 15 long at a walk) with its lip and scrape. The legs stand 25 cm apart.
         internal static float FootLength = .26f, FootWidth = .2f, Stance = .123f;
