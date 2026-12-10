@@ -2500,7 +2500,7 @@ fn the_hunt_is_found_on_foot_scored_and_shown() {
     let scores = g.snap()["quest"]["scores"].as_array().unwrap().clone();
     assert_eq!((scores[0]["actor"].as_i64(), scores[0]["here"].as_bool(), scores[0]["points"].as_i64()), (Some(1), Some(false), Some(15)));
     assert_eq!(scores[1]["points"], 7);
-    g.host(QuestCommand::ScoresReset).unwrap();
+    g.host(QuestCommand::ScoresReset { records: false }).unwrap();
     assert!(g.snap()["quest"]["scores"].as_array().unwrap().iter().all(|s| s["points"] == 0 && s["actor"] != 1));
     // A round nobody finishes ends by the clock.
     g.host(QuestCommand::Hunt { count: 2 }).unwrap();
@@ -3591,7 +3591,49 @@ fn a_room_pays_for_time_left_and_a_clean_run_and_keeps_its_record() {
     finale_over(&mut g);
     g.host(QuestCommand::Reset).unwrap();
     let s = g.snap();
-    assert!(s["quest"]["records"].as_object().unwrap().is_empty() && s["quest"]["alltime"]["wardrobe"]["level"] == "hard", "{}", s["quest"]["alltime"]);
+    // (Owner, 10 Dec: a reset of the evening keeps points and records; only «Сбросить очки» clears them.)
+    assert!(s["quest"]["records"]["wardrobe"]["level"] == "hard" && s["quest"]["alltime"]["wardrobe"]["level"] == "hard", "{}", s["quest"]);
+    assert_eq!(s["quest"]["scores"][0]["points"], 25, "points survive a reset of the evening");
+}
+
+#[test]
+fn the_host_edits_a_score_and_clears_points_and_records_on_purpose() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    solve_wardrobe(&mut g);
+    let points = |g: &Game, a: i64| g.snap()["quest"]["scores"].as_array().unwrap().iter().find(|s| s["actor"] == a).map_or(-1, |s| s["points"].as_i64().unwrap());
+    assert_eq!(points(&g, 1), 10);
+    assert_eq!(g.r.action(1, Action::Quest { command: QuestCommand::ScoreSet { actor: 1, points: 99 } }).unwrap_err(), "host_required");
+    g.host(QuestCommand::ScoreSet { actor: 1, points: 42 }).unwrap();
+    assert_eq!(points(&g, 1), 42);
+    g.host(QuestCommand::Score { actor: 1, delta: 8 }).unwrap();
+    assert_eq!(points(&g, 1), 50);
+    g.host(QuestCommand::Score { actor: 1, delta: -80 }).unwrap();
+    assert_eq!(points(&g, 1), 0, "never below 0");
+    assert_eq!(g.host(QuestCommand::ScoreSet { actor: 1, points: -1 }).unwrap_err(), "invalid_score");
+    assert_eq!(g.host(QuestCommand::ScoreSet { actor: 1, points: 10000 }).unwrap_err(), "invalid_score");
+    g.host(QuestCommand::ScoreSet { actor: 2, points: 7 }).unwrap();
+    // Saved with the evening.
+    let saved: red_native_world::world::SavedRoom = serde_json::from_slice(&serde_json::to_vec(&g.r.saved()).unwrap()).unwrap();
+    let mut again = Room::restore(saved, Arc::new(map()), 7).unwrap();
+    again.open = true;
+    again.join(2, "guest2".into()).unwrap();
+    let names: Vec<String> = g.snap()["quest"]["scores"].as_array().unwrap().iter().filter(|s| s["actor"] == 2).map(|s| s["name"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(names.len(), 1);
+    let back = again.snapshot()["quest"]["scores"].as_array().unwrap().iter().find(|s| s["name"] == names[0].as_str()).map(|s| s["points"].clone());
+    assert_eq!(back, Some(json!(7)), "the edit is in the save");
+    // «Сбросить очки»: points only, the records stay; then also the records.
+    finale_over(&mut g);
+    g.host(QuestCommand::ScoresReset { records: false }).unwrap();
+    let s = g.snap();
+    assert!(s["quest"]["scores"].as_array().unwrap().iter().all(|e| e["points"] == 0) && s["quest"]["records"]["wardrobe"].is_object() && s["quest"]["alltime"]["wardrobe"].is_object());
+    let decoded: QuestCommand = serde_json::from_value(json!({"do":"scores_reset","records":true})).unwrap();
+    g.host(decoded).unwrap();
+    let s = g.snap();
+    assert!(s["quest"]["records"].as_object().unwrap().is_empty() && s["quest"]["alltime"].as_object().unwrap().is_empty());
+    // The 2.24 desk's call (no scope) still decodes: points only.
+    let _: QuestCommand = serde_json::from_value(json!({"do":"scores_reset"})).unwrap();
+    let _: QuestCommand = serde_json::from_value(json!({"do":"score_set","actor":1,"points":3})).unwrap();
 }
 
 #[test]

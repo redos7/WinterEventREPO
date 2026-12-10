@@ -378,9 +378,16 @@ pub enum QuestCommand {
     HuntStop,
     /// Tell everybody which parts of the estate still hide something.
     HuntHint,
-    /// Give or take points by hand.
+    /// Give or take points by hand (never below 0).
     Score { actor: i32, delta: i32 },
-    ScoresReset,
+    /// Set one player's points by hand (0..=9999).
+    ScoreSet { actor: i32, points: i32 },
+    /// Clear everybody's points (finds, rooms, coins too); with `records` the rooms' records of the evening and of
+    /// all time as well. Nothing else ever clears them (2.25, owner): they are kept across restarts and a reset.
+    ScoresReset {
+        #[serde(default)]
+        records: bool,
+    },
     /// Put the scores on the stage screen, or take them off.
     Board { show: bool },
     /// How loud everybody hears a player, 0 (muted) to 100 (as they are). Clients turn the voice down by
@@ -1039,10 +1046,15 @@ impl Room {
                 let stray: Vec<i32> = self.players.iter().filter(|(_, p)| p.wing.is_some() && !p.role.flying).map(|(a, _)| *a).collect();
                 stray.into_iter().for_each(|who| self.quest_to_hall(who));
                 let (seed, difficulty, goal) = (self.quest.seed, self.quest.difficulty, self.quest.goal);
-                let alltime = std::mem::take(&mut self.quest.alltime);
+                let (alltime, records, scores) = (std::mem::take(&mut self.quest.alltime), std::mem::take(&mut self.quest.records), std::mem::take(&mut self.quest.scores));
+                // People away keep their points, not their team.
+                let mut returning = std::mem::take(&mut self.quest.returning);
+                returning.iter_mut().for_each(|p| p.team = 0);
+                returning.retain(|p| (p.points, p.finds, p.rooms, p.spent, p.coins) != (0, 0, 0, 0, 0));
                 self.quest = Quest::new(self.quest.runs.len(), seed);
-                // Settings of the evening, and the records of all time, outlive a reset.
-                (self.quest.difficulty, self.quest.goal, self.quest.alltime) = (difficulty, goal, alltime);
+                // A reset starts the rooms, teams, results and clock again. The settings of the evening, the points and
+                // the records outlive it (2.25, owner: only «Сбросить очки» clears those).
+                (self.quest.difficulty, self.quest.goal, self.quest.alltime, self.quest.records, self.quest.scores, self.quest.returning) = (difficulty, goal, alltime, records, scores, returning);
             }
             QuestCommand::Finale => {
                 self.quest_def()?;
@@ -1092,20 +1104,16 @@ impl Room {
             QuestCommand::HuntHint => {
                 self.quest.hunt.as_mut().filter(|h| h.over == 0).ok_or("hunt_idle")?.hint = true;
             }
-            QuestCommand::Score { actor: who, delta } => {
-                if !(-100..=100).contains(&delta) {
-                    return Err("invalid_score".into());
-                }
-                let name = self.players.get(&who).map(|p| p.name.clone());
-                let entry = match (self.quest.scores.get_mut(&who), name) {
-                    (Some(entry), _) => entry,
-                    (None, Some(name)) => self.quest.scores.entry(who).or_insert(Score { name, ..Default::default() }),
-                    (None, None) => return Err("not_joined".into()),
-                };
-                entry.points = (entry.points + delta).clamp(-9999, 9999);
-            }
-            QuestCommand::ScoresReset => {
+            QuestCommand::Score { actor: who, delta } => self.quest_score(who, |was| was + delta, (-9999..=9999).contains(&delta))?,
+            QuestCommand::ScoreSet { actor: who, points } => self.quest_score(who, |_| points, (0..=9999).contains(&points))?,
+            QuestCommand::ScoresReset { records } => {
                 self.quest.scores.clear();
+                // And the points of people who are away (they would bring them back on return).
+                self.quest.returning.iter_mut().for_each(|p| (p.points, p.finds, p.rooms, p.coins) = (0, 0, 0, 0));
+                if records {
+                    self.quest.records.clear();
+                    self.quest.alltime.clear();
+                }
             }
             QuestCommand::Board { show } => {
                 self.quest_def()?;
@@ -1426,6 +1434,20 @@ impl Room {
             }
         }
         need
+    }
+    /// The host's hand on one player's points (here, or away with points on the board): never under 0.
+    fn quest_score(&mut self, who: i32, to: impl Fn(i32) -> i32, valid: bool) -> Result<()> {
+        if !valid {
+            return Err("invalid_score".into());
+        }
+        let name = self.players.get(&who).map(|p| p.name.clone());
+        let entry = match (self.quest.scores.get_mut(&who), name) {
+            (Some(entry), _) => entry,
+            (None, Some(name)) => self.quest.scores.entry(who).or_insert(Score { name, ..Default::default() }),
+            (None, None) => return Err("not_joined".into()),
+        };
+        entry.points = to(entry.points).clamp(0, 9999);
+        Ok(())
     }
     fn quest_award(&mut self, actor: i32, points: i32, find: bool) {
         let Some(name) = self.players.get(&actor).map(|p| p.name.clone()) else { return };
