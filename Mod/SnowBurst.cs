@@ -226,8 +226,11 @@ namespace StarlightCabaret
         /// puff, snow knocked about without a lump broken (a snowman falling to lumps): powder and crumbs only. `icy`: on the
         /// pond, whose ice is drawn 3 cm over the ground the clods come to rest on (Grounds.Pond): none so small it sinks from sight.
         /// `pieces`: how many real lumps it broke into (crumbs then, no clods).
+        /// Every burst, where and how big and going how fast (2.25: the market stall answers what lands on it, StallDressing).
+        internal static event Action<Vector3, float, Vector3> Struck;
         internal bool Burst(int n, Vector3 at, float size, int level, Vector3 velocity, bool icy = false, int pieces = 0)
         {
+            try { Struck?.Invoke(at, size, velocity); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow burst listener: " + e.Message); }
             if (!powder) return false;
             Seed(n, size);
             // Many at once (a snowman's lumps, a fight): the cap is the systems' own, but each the lighter beyond four.
