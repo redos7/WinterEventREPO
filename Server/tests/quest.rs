@@ -3580,8 +3580,7 @@ fn a_room_pays_for_time_left_and_a_clean_run_and_keeps_its_record() {
     let hard = solve_wardrobe(&mut g);
     assert_eq!((hard["level"].as_str(), hard["points"].as_i64()), (Some("hard"), Some(15)));
     assert_eq!(g.snap()["quest"]["records"]["wardrobe"]["level"], "hard");
-    // Saved and restored: both kinds of records and the points of each result. A reset forgets the evening's
-    // records and keeps the all-time ones.
+    // Saved and restored: both kinds of records and the points of each result. A reset of the evening keeps them all.
     let saved: red_native_world::world::SavedRoom = serde_json::from_slice(&serde_json::to_vec(&g.r.saved()).unwrap()).unwrap();
     let again = Room::restore(saved, Arc::new(map()), 7).unwrap();
     let s = again.snapshot();
@@ -3818,4 +3817,106 @@ fn valves_and_bells_have_owners_and_hard_couples_the_valves() {
     let g = at_level(2, Difficulty::Hard, "belfry");
     let state = state_of(&g, "belfry");
     assert_eq!((state["owners"].clone(), state["by_ear"].as_bool()), (json!([1, 2, 1, 2, 1]), Some(true)));
+}
+
+#[test]
+fn only_the_host_clears_or_edits_points_and_a_guest_is_told_why() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    solve_wardrobe(&mut g);
+    finale_over(&mut g);
+    let before = g.snap()["quest"].clone();
+    assert!(before["scores"].as_array().unwrap().iter().any(|s| s["points"].as_i64().unwrap() > 0));
+    for command in [QuestCommand::ScoresReset { records: false }, QuestCommand::ScoresReset { records: true }, QuestCommand::Score { actor: 1, delta: 5 }, QuestCommand::ScoreSet { actor: 2, points: 0 }] {
+        assert_eq!(g.r.action(1, Action::Quest { command }).unwrap_err(), "host_required", "a guest is refused (the desk says «Нужна роль ведущего»)");
+    }
+    let after = g.snap()["quest"].clone();
+    for key in ["scores", "records", "alltime"] {
+        assert_eq!(before[key], after[key], "a refused call changes nothing: {key}");
+    }
+    assert_eq!(g.host(QuestCommand::ScoreSet { actor: 77, points: 3 }).unwrap_err(), "not_joined", "nobody of that number on the board");
+}
+
+/// The checkpoint as written to disk, read into a new room, and everybody back in (the host with the host's role).
+fn reborn(g: &mut Game) {
+    let saved: red_native_world::world::SavedRoom = serde_json::from_slice(&serde_json::to_vec(&g.r.saved()).unwrap()).unwrap();
+    let mut r = Room::restore(saved, Arc::new(map()), 7).unwrap();
+    r.open = true;
+    for actor in [1, 2] {
+        r.join(actor, format!("guest{actor}")).unwrap();
+    }
+    r.join(HOST, "host".into()).unwrap();
+    r.set_role(HOST, StageRole::Host).unwrap();
+    g.r = r;
+}
+
+#[test]
+fn points_and_records_outlast_restarts_and_resets_until_the_host_clears_them() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    solve_wardrobe(&mut g);
+    finale_over(&mut g);
+    g.host(QuestCommand::Score { actor: 2, delta: 4 }).unwrap();
+    let points = |g: &Game, name: &str| g.snap()["quest"]["scores"].as_array().unwrap().iter().find(|s| s["name"] == name).map_or(0, |s| s["points"].as_i64().unwrap());
+    let has_records = |g: &Game| {
+        let s = g.snap();
+        s["quest"]["records"]["wardrobe"].is_object() && s["quest"]["alltime"]["wardrobe"].is_object()
+    };
+    let (p1, p2) = (points(&g, "guest1"), points(&g, "guest2"));
+    assert!(p1 > 0 && p2 >= 4 && has_records(&g));
+    // Nothing clears them by itself: two restarts, and a reset of the evening between them.
+    reborn(&mut g);
+    assert_eq!((points(&g, "guest1"), points(&g, "guest2")), (p1, p2), "points survive a restart");
+    assert!(has_records(&g), "both kinds of records survive a restart");
+    g.host(QuestCommand::Reset).unwrap();
+    reborn(&mut g);
+    assert_eq!((points(&g, "guest1"), points(&g, "guest2")), (p1, p2), "and a reset of the evening plus a restart");
+    assert!(has_records(&g));
+    // The host edits one player; the next snapshot (what the stage board and «Очки» draw) has it, and so does the save.
+    g.host(QuestCommand::ScoreSet { actor: 1, points: 33 }).unwrap();
+    assert_eq!(points(&g, "guest1"), 33);
+    g.host(QuestCommand::Score { actor: 1, delta: -3 }).unwrap();
+    reborn(&mut g);
+    assert_eq!(points(&g, "guest1"), 30, "the edit is kept over a restart");
+    // Somebody away keeps their line and can be edited there; «Сбросить очки» clears their points too.
+    g.r.leave(2).unwrap();
+    g.host(QuestCommand::Score { actor: 2, delta: 1 }).unwrap();
+    assert_eq!(points(&g, "guest2"), p2 + 1, "an away player's line is edited");
+    g.host(QuestCommand::ScoresReset { records: false }).unwrap();
+    assert!(g.snap()["quest"]["scores"].as_array().unwrap().iter().all(|s| s["points"] == 0));
+    g.r.join(2, "guest2".into()).unwrap();
+    assert_eq!(points(&g, "guest2"), 0, "an away player does not bring cleared points back");
+    reborn(&mut g);
+    assert_eq!((points(&g, "guest1"), points(&g, "guest2")), (0, 0), "cleared points stay cleared after a restart");
+    assert!(has_records(&g), "«Сбросить очки» alone keeps the records, over a restart too");
+    g.host(QuestCommand::ScoresReset { records: true }).unwrap();
+    reborn(&mut g);
+    let s = g.snap();
+    assert!(s["quest"]["records"].as_object().unwrap().is_empty() && s["quest"]["alltime"].as_object().unwrap().is_empty(), "the records scope clears both, for good");
+}
+
+#[test]
+fn a_2_24_checkpoint_still_loads_and_takes_the_new_score_calls() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    g.host(QuestCommand::Score { actor: 1, delta: 12 }).unwrap();
+    // As 2.24 wrote it: no goal, no struck mark, no records.
+    let mut old = serde_json::to_value(g.r.saved()).unwrap();
+    for key in ["solved", "goal", "struck", "records", "alltime"] {
+        old["evening"].as_object_mut().unwrap().remove(key);
+    }
+    let saved: red_native_world::world::SavedRoom = serde_json::from_value(old).unwrap();
+    let mut r = Room::restore(saved, Arc::new(map()), 7).unwrap();
+    r.open = true;
+    for actor in [1, 2] {
+        r.join(actor, format!("guest{actor}")).unwrap();
+    }
+    r.join(HOST, "host".into()).unwrap();
+    r.set_role(HOST, StageRole::Host).unwrap();
+    g.r = r;
+    let points = |g: &Game, name: &str| g.snap()["quest"]["scores"].as_array().unwrap().iter().find(|s| s["name"] == name).map_or(-1, |s| s["points"].as_i64().unwrap());
+    assert_eq!(points(&g, "guest1"), 12, "the 2.24 points are back");
+    g.host(QuestCommand::ScoreSet { actor: 2, points: 5 }).unwrap();
+    g.host(QuestCommand::ScoresReset { records: true }).unwrap();
+    assert_eq!((points(&g, "guest1"), points(&g, "guest2")), (0, 0));
 }
