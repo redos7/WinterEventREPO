@@ -273,6 +273,10 @@ namespace StarlightCabaret
                     float age=Mathf.Clamp(PostRules.Age(CabaretNetwork.Timestamp,packet[0]),0,.30f);
                     remoteSpeed=age<.30f?packet[2]*.001f:0;
                     float target=track.Wrap((packet[1]+age*packet[2])*.001f);
+                    // (2.25) Carried on at the pace sent, and only what is left eased out: eased alone the drawn train ran
+                    // the pace over 18 behind where the world has it now (26 cm at full speed), and props and players
+                    // drawn where the world has them were drawn off its floor by that much.
+                    if(netStamp!=0)progress=track.Wrap(progress+remoteSpeed*dt);
                     float delta=track.Delta(progress,target);
                     progress=netStamp==0 || Mathf.Abs(delta)>.9f?target:track.Wrap(progress+delta*(1-Mathf.Exp(-18*dt)));
                     body.MovePosition(origin+track.At(progress));body.MoveRotation(track.Frame(progress));
