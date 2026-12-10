@@ -15,7 +15,7 @@ namespace StarlightCabaret
         static Who who=Who.All;static string peopleFilter="";static int picked;
         DeskField peopleSearch;DeskRows peopleRows,rosterRows,mateRows;TextMeshProUGUI mateCaption;RectTransform pickRoot;TextMeshProUGUI rosterCaption;MenuButton pickClose;bool seekPicked;readonly MenuButton[] whoButtons=new MenuButton[4];
         TextMeshProUGUI pickName,pickLine,pickHint;readonly List<Chip> assignChips=new List<Chip>();string assignShape;
-        MenuButton pickHome,pickRemove,gather;DeskFader pickGain;RectTransform pickPanel;
+        MenuButton pickHome,pickGift,pickRemove,gather;DeskFader pickGain;RectTransform pickPanel;
         const float PeopleW=420;
         void BuildPeople(RectTransform root)
         {
@@ -47,7 +47,9 @@ namespace StarlightCabaret
             pickGain.Live=()=>picked!=0&&Players.Any(p=>(int)p["actor"]==picked)&&picked!=CabaretNetwork.Actor;
             pickHome=kit.Button(root,"В зал",()=>{if(picked!=0)Do(new JObject{{"do","home"},{"actor",picked}});},.5f);
             pickRemove=kit.Button(root,"Выгнать",()=>{int a=picked;Confirmed("remove"+a,"выгнать "+Name(a)+" с сервера (может зайти снова)",()=>Do(new JObject{{"do","remove"},{"actor",a}}));},.5f);
-            kit.Place(pickHome,px+8,Main+176);kit.Place(pickRemove,px+pw-60,Main+176);
+            // «Подарить…»: the «Лавка» with this player as the one to give to (2.25 gifts).
+            pickGift=kit.Button(root,"Подарить…",()=>{if(picked==0)return;StallGifts.Target=StallGifts.To.Player;StallGifts.Player=picked;Show(Section.Shop);},.5f);
+            kit.Place(pickHome,px+8,Main+176);kit.Place(pickGift,px+8+CabaretPauseMenu.Fit(pickHome,kit.Type)*.5f+18,Main+176);kit.Place(pickRemove,px+pw-60,Main+176);
             DeskKit.Box("Split",root,px+8,Main+196,pw-16,1,DeskKit.Line);
             kit.Text("All caption",root,px+8,Main+208,pw-16,11,10,DeskKit.Dim).text="ВСЕ СРАЗУ";
             gather=kit.Button(root,"Собрать всех в зал",()=>Confirmed("gather","вернуть в зал всех, кто бродит вне зала и не в комнате квеста",()=>Do(new JObject{{"do","gather"}})),.5f);
@@ -145,7 +147,7 @@ namespace StarlightCabaret
                 foreach(var c in assignChips)DeskKit.Colour(c.Button,new Color(.7f,.76f,.82f));
             }
             bool grid=me==null;DeskKit.Show(pickRoot,!grid);DeskKit.Show(rosterRows.Area,grid);DeskKit.Show(rosterCaption,grid);
-            pickGain.Visible(me!=null&&picked!=CabaretNetwork.Actor);DeskKit.Enable(pickHome,me!=null);DeskKit.Enable(pickRemove,me!=null&&picked!=CabaretNetwork.Actor);
+            pickGain.Visible(me!=null&&picked!=CabaretNetwork.Actor);DeskKit.Enable(pickHome,me!=null);DeskKit.Show(pickGift,me!=null&&host&&ShopSupported);DeskKit.Enable(pickRemove,me!=null&&picked!=CabaretNetwork.Actor);
             DeskKit.Relabel(pickRemove,Sure("remove"+picked,"Выгнать"));kit.Place(pickRemove,px+pw-8-CabaretPauseMenu.Fit(pickRemove,kit.Type)*.5f,Main+176);
             DeskKit.Relabel(gather,Sure("gather","Собрать всех в зал"));
             // «Собрать всех»: in the picked one's panel, or at the right of the search line over the grid.
