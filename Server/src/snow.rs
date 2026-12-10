@@ -250,6 +250,24 @@ enum LumpState {
     Loose,
     Packed,
 }
+/// Stand runs only (2.25, knock-down rates by size measured in the real game): RED_STAND_SNOWBALLS="r1,r2,...:n" makes the
+/// first n snowballs made of radius r1, the next n r2, and so on. Unset, as everywhere but the stand: SNOW_MIN.
+fn snow_made_radius() -> f32 {
+    static PLAN: std::sync::OnceLock<Option<(Vec<f32>, usize)>> = std::sync::OnceLock::new();
+    static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let plan = PLAN.get_or_init(|| {
+        let v = std::env::var("RED_STAND_SNOWBALLS").ok()?;
+        let (sizes, n) = v.split_once(':')?;
+        Some((sizes.split(',').filter_map(|x| x.trim().parse().ok()).collect(), n.trim().parse().ok()?))
+    });
+    match plan {
+        Some((sizes, n)) if !sizes.is_empty() && *n > 0 => {
+            let k = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            sizes[(k / n).min(sizes.len() - 1)].clamp(SNOW_MIN, SNOW_MAX)
+        }
+        _ => SNOW_MIN,
+    }
+}
 fn snow_trace() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("RED_SNOW_TRACE").is_some())
@@ -913,7 +931,7 @@ impl Room {
         }
         let yaw = p.input.as_ref().map_or(0., |i| i.yaw).to_radians();
         let lump = self.snow_take().ok_or("no_snow_left")?;
-        self.snow_size(lump, SNOW_MIN);
+        self.snow_size(lump, snow_made_radius());
         let body = self.snow_body(lump);
         let body = &mut self.physics.bodies[body];
         body.set_body_type(RigidBodyType::Dynamic, true);
