@@ -1677,6 +1677,11 @@ impl PhysicsWorld {
             PxScene_simulate_mut(self.scene, dt, null_mut(), null_mut(), 0, true);
             let mut error = 0u32;
             PxScene_fetchResults_mut(self.scene, true, &mut error);
+            // Queries see every body where this step left it. PhysX rebuilds its tree of moving shapes a little each
+            // step and swaps it in when done; a body moved by hand just before (a prop set on the counter, put away or
+            // taken out) could be missing from the swapped-in tree for that step: a grab's ray went through it (2.25: the
+            // same line as red/225-petards). A full rebuild of the moving shapes' tree costs ~2 us a step with 40 players.
+            PxScene_forceDynamicTreeRebuild_mut(self.scene, false, true);
             for slot in self.bodies.arena.slots.iter_mut() {
                 let Some(b) = slot.1.as_mut() else { continue };
                 let now = pose(PxRigidActor_getGlobalPose(b.actor as *const PxRigidActor));
