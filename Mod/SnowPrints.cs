@@ -273,7 +273,7 @@ namespace StarlightCabaret
                     float r = Mathf.Sqrt(u * u * 1.15f + v * v * .85f) + (Mathf.PerlinNoise(u * 3.1f + 2, v * 3.1f + 5) - .5f) * .45f;
                     float blob = Mathf.SmoothStep(0, 1, (.95f - r) / .5f);
                     h = -.003f * deep * blob;
-                    tread = .62f * blob * (1 - fill * .7f) * (.8f + .2f * Mathf.PerlinNoise(u * 6, v * 6 + 3));
+                    tread = .9f * blob * (1 - fill * .7f) * (.8f + .2f * Mathf.PerlinNoise(u * 6, v * 6 + 3));
                     cover = blob * (1 - fill * fill);
                     break;
                 }
@@ -1092,7 +1092,7 @@ namespace StarlightCabaret
             if (ground == Ground.Snow && Tread(point, now))
             {
                 float stretch = w.Sprint ? 1.12f : 1;
-                if (AsSnow) Stamp(Kind.Trod, point + forward * .03f, normal, forward, .5f, .66f * stretch, left);
+                if (AsSnow) Stamp(Kind.Trod, point + forward * .03f, normal, forward, .58f, .78f * stretch, left);
                 Stamp(Kind.Foot, point, normal, forward, FootWidth, FootLength * stretch, left);
             }
             // (floors, wood, stone, the coaches: no marks at all)
