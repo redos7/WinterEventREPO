@@ -29,7 +29,7 @@ pub struct Seat {
     pub rotation: [f32; 4],
 }
 /// A sheet of ice, in the map's own measure: its outline seen from above (x, z), at a height.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 pub struct IceDef {
     pub outline: Vec<[f32; 2]>,
     /// Feet between these two heights are on it.
@@ -144,6 +144,11 @@ impl Map {
             return Err("map_too_large".into());
         }
         let mut m: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        // 2.25: the quest wing's own snow and ice (the snowman's yard, the curling sheet) are ground like the estate's.
+        if let Some((snow, ice)) = m.quest.as_ref().map(|q| (q.snow.clone(), q.ice.clone())) {
+            m.snow.extend(snow);
+            m.ice.extend(ice);
+        }
         m.lay_cups();
         m.lay_snow();
         m.lay_festive();

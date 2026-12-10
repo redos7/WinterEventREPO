@@ -46,6 +46,7 @@ namespace StarlightCabaret
             var lamps=new GameObject("Quest wing lamps");lamps.transform.SetParent(transform,false);
             foreach(var l in data["lights"])
             {
+                if((bool?)l["bake"]==true)continue; // 2.25: lights only the bake (picture lamps, a window, string lights)
                 var o=new GameObject("Wing lamp");o.transform.SetParent(lamps.transform,false);o.transform.localPosition=V(l["position"]);
                 var lamp=o.AddComponent<Light>();lamp.type=LightType.Point;var c=(JArray)l["color"];lamp.color=new Color((float)c[0],(float)c[1],(float)c[2]);
                 lamp.intensity=1.15f*(float)l["power"];lamp.range=9f;lamp.shadows=LightShadows.None;

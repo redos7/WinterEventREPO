@@ -103,12 +103,14 @@ namespace StarlightCabaret
 
         // ---- presentation
         /// Nobody in the room: plain boards at rest.
-        internal void Idle(){HideRug();Mark(null,false);people.Clear();falls=-1;Animate();}
+        internal void Idle(){HideRug();Mark(null,false);Lamp(-1,0);people.Clear();falls=-1;Animate();}
         /// A run: the safe path for the gallery (`guide`), steps and slips of everybody on the floor.
-        internal void Present(JArray safe,bool guide,JArray fell,int room)
+        internal void Present(JArray safe,bool guide,JArray fell,int room,int lamp=-1,int lampRows=3)
         {
             HideRug();
+            lampRow=lamp;litRows=lampRows;
             Mark(safe,guide);
+            Lamp(lamp,lampRows);
             var seen=new HashSet<int>();
             var players=NativeCabaretClient.World?["players"] as JArray;int me=CabaretNetwork.Actor;
             if(players!=null)foreach(var p in players)
@@ -139,8 +141,26 @@ namespace StarlightCabaret
         void Mark(JArray safe,bool guide)
         {
             bool any=guide&&safe!=null;
-            for(int i=0;i<tiles.Length;i++){bool on=any&&i<safe.Count&&(int)safe[i]==1;if(tiles[i].Chalk.enabled!=on){tiles[i].Chalk.enabled=on;tiles[i].Glow.enabled=on;}}
+            // Hard (2.25): only the rows under the gallery's lamp are chalked; it walks the rows and back (the server says where).
+            for(int i=0;i<tiles.Length;i++){int row=i/cols;bool on=any&&i<safe.Count&&(int)safe[i]==1&&(lampRow<0||row>=lampRow&&row<lampRow+litRows);if(tiles[i].Chalk.enabled!=on){tiles[i].Chalk.enabled=on;tiles[i].Glow.enabled=on;}}
             if(marked!=any){marked=any;Debug.Log("[Native Cabaret] Creaking floor: "+(any?"the safe path is chalked for the gallery ("+Chalked+" panels)":"no chalk shown here"));}
+        }
+        int lampRow=-1,litRows=3;Light lamp;GameObject lampCone;
+        /// The hard floor's lamp: one warm unshadowed spot over the lit rows, gliding from row to row.
+        void Lamp(int first,int count)
+        {
+            if(first<0){if(lamp&&lamp.enabled){lamp.enabled=false;lampCone.SetActive(false);}return;}
+            if(!lamp)
+            {
+                var go=new GameObject("Quest floor lamp");go.transform.SetParent(root,false);go.transform.localRotation=Quaternion.Euler(90,0,0);
+                lamp=go.AddComponent<Light>();lamp.type=LightType.Spot;lamp.color=new Color(1f,.83f,.55f);lamp.intensity=5.5f;lamp.range=7f;lamp.spotAngle=46f;lamp.shadows=LightShadows.None;
+                lampCone=GameObject.CreatePrimitive(PrimitiveType.Sphere);UnityEngine.Object.Destroy(lampCone.GetComponent<Collider>());lampCone.name="Quest floor lamp bulb";lampCone.transform.SetParent(go.transform,false);lampCone.transform.localScale=Vector3.one*.22f;
+                var r=lampCone.GetComponent<Renderer>();r.material.color=new Color(1f,.9f,.65f);r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                lamp.transform.localPosition=new Vector3(cols*size*.5f,3.9f,(first+count*.5f)*size);
+            }
+            if(!lamp.enabled){lamp.enabled=true;lampCone.SetActive(true);}
+            var want=new Vector3(cols*size*.5f,3.9f,(first+count*.5f)*size);
+            lamp.transform.localPosition=Vector3.MoveTowards(lamp.transform.localPosition,want,Time.deltaTime*size*2.5f);
         }
         void Step(int tile,bool mine)
         {
