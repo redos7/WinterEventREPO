@@ -80,7 +80,7 @@ namespace StarlightCabaret
                 DeskKit.Say(barScreen,shown>0?"эфир оператора: "+Short(Name(shown),22):queued?"свободен · в очереди есть что показать":"свободен");DeskKit.Tint(barScreen,shown>0?DeskKit.Hot:DeskKit.Dim);
                 DeskKit.Enable(barPlay,queued&&shown==0&&ScreenConsole.CanControl);DeskKit.Relabel(barPlay,"Показать");
             }
-            kit.Place(barPlay,322-CabaretPauseMenu.Fit(barPlay,kit.Type)*.5f,10);
+            kit.Place(barPlay,322-CabaretPauseMenu.Fit(barPlay,kit.Type)*.5f,10);barTimeline.Visible(play!=null);
             if(HallLightScenes.Supported)
             {
                 int at=Array.IndexOf(HallLightScenes.Ids,HallLightScenes.Scene);
