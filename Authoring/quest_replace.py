@@ -116,13 +116,15 @@ for z in BOX_Z:
     boxes.append(zone(GX + 0.5, z, 0.8, 1.14, G_TOP - 0.05, G_TOP + 1.0))
     feature('mailrush', 'pigeonhole', [GX + 0.5, G_TOP, z])
 # The rail between and beyond the pigeonholes.
-edges = [Z0] + [e for z in BOX_Z for e in (z - 0.65, z + 0.65)] + [Z1]
+# (Open where the stairs come up, along the south wall.)
+edges = [Z0 + 1.45] + [e for z in BOX_Z for e in (z - 0.65, z + 0.65)] + [Z1]
 for z0, z1 in zip(edges[0::2], edges[1::2]):
     if z1 - z0 > 0.05:
         rbox('mailrush', 'rail', [GX + 0.05, G_TOP + 0.5, (z0 + z1) / 2], [0.1, 1.0, z1 - z0], 'rail')
 gallery_m = zone((GX + X1) / 2, c[2], X1 - GX, D, G_TOP - 0.1, G_TOP + 2.2)
 # Stairs up along the south wall, from x 192.5 to the gallery.
-STEPS, RUN, RISE = 10, 0.65, G_TOP / 10
+STEPS, RUN = 22, 0.3
+RISE = G_TOP / STEPS   # a step a walking robot takes without a hop (the capsule rides over ~0.12 m)
 for i in range(STEPS):
     x0 = GX - STEPS * RUN + i * RUN
     rbox('mailrush', 'stair', [(x0 + GX) / 2, RISE * (i + 1) / 2, Z0 + 0.7], [GX - x0, RISE * (i + 1), 1.4], 'oak_stair')
@@ -171,7 +173,7 @@ gauge = [c[0], G_TOP + 1.25, GZ - 0.25, 180]
 feature('scales', 'gauge', gauge[:3], yaw=gauge[3])
 gallery_s = zone(c[0], (Z0 + GZ) / 2, W, GZ - Z0, G_TOP - 0.1, G_TOP + 2.4)
 # Stairs along the west wall, from z -34.3 up to the gallery.
-STEPS, RUN = 11, 0.85
+STEPS, RUN = 25, 0.3
 RISE = G_TOP / STEPS
 for i in range(STEPS):
     z1 = GZ + STEPS * RUN - i * RUN
