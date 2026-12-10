@@ -21,7 +21,7 @@ conventions are what `Mod/MarketStallLife.cs` expects); take it from git: `git s
 
 ## Pass 2 (2.25): generated goods, physics, glow
 
-`blender -b --python Authoring/stall225/build_props.py -- --meshy <dir> [--meshy <dir> ...] [--previews DIR] [--stall Mod/Grounds/MarketStall.glb]`
+`blender -b --python Authoring/stall225/build_props.py -- --meshy <dir> [--meshy <dir> ...] (every folder holding a source: the stall225 batches plus the older ones with storm_lantern.glb and firewood_stack.glb) [--previews DIR] [--stall Mod/Grounds/MarketStall.glb]`
 (about 3 min). Sources are Meshy text-to-3D models (prompts and task ids: `props-sources.json`; Meshy's GLBs are not shipped,
 the storm lantern and the woodpile come from the earlier batches 1 and 7). Each is set upright, scaled to its real height,
 decimated to its budget (100-1,500 triangles) and baked from the full original into one 2048 atlas (colour x AO) plus a 512

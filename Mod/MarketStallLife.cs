@@ -22,7 +22,7 @@ namespace StarlightCabaret
         ParticleSystem halos, sparkle; ParticleSystem.Particle[] halo; Color[] haloTint; float nextTwinkle;
         Transform bell; Quaternion bellRest; AudioSource ding; float rungAt = -10, flare, nextSale;
         FestiveShop shop; bool primed; long[] serials; int[] sips; readonly HashSet<int> onCounter = new HashSet<int>(), seenNow = new HashSet<int>();
-        static AudioClip bellClip;
+        static AudioClip bellClip; StallDressing dressing;
         internal static int Built { get; private set; }
 
         void Start()
@@ -80,6 +80,10 @@ namespace StarlightCabaret
             menu = Letter(source, "menu_face", "", font, new Color(.96f, .94f, .87f), .5f);
             if (menu) menu.lineSpacing = -23f;
             UpdateBoard();
+            // 2.25 pass 2: the light inside baked on the body (its emission), and the generated goods and what they do.
+            Glow(source);
+            try { dressing = gameObject.AddComponent<StallDressing>(); dressing.Setup(this); }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Stall goods unavailable: " + e.GetType().Name + " " + e.Message); }
             // The venue can be hidden between Grounds.Awake and this Start. Create
             // TMP's fallback submeshes before synchronizing the new renderers once.
             var body = GetComponent<MeshRenderer>();
@@ -90,6 +94,23 @@ namespace StarlightCabaret
                 foreach (var lamp in GetComponentsInChildren<Light>()) lamp.enabled = false;
             }
         }
+
+        // The body's emission is the light of its own lamps, baked (Authoring/stall225/build_stall.py glow_bake), not the plain
+        // night fill: inside lit warm, the walls outside a little moonlit.
+        void Glow(StaticGltf source)
+        {
+            var body = GetComponent<MeshRenderer>(); var doc = source.Document;
+            var index = doc["materials"]?[(int?)doc["meshes"]?[0]?["primitives"]?[0]?["material"] ?? 0]?["emissiveTexture"]?["index"];
+            if (!body || index == null) return;
+            var image = doc["images"][(int)doc["textures"][(int)index]["source"]];
+            var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Stall glow", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
+            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) return;
+            map.Compress(true); map.Apply(true, true);
+            var paint = body.sharedMaterial; if (!paint || !paint.HasProperty("_EmissionColor")) return;
+            paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", Color.white * GlowLevel); paint.EnableKeyword("_EMISSION");
+            paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        }
+        internal const float GlowLevel = 1f;
 
         MeshRenderer Part(StaticGltf source, string node, string name)
         {
@@ -207,7 +228,8 @@ namespace StarlightCabaret
             nextTwinkle = Time.unscaledTime + .06f;
             for (int i = 0; i < halo.Length; i++)
             {
-                float w = .55f + .30f * Mathf.Sin(t * (.9f + .13f * (i % 5)) + i * 2.4f + seed) + .15f * Mathf.PerlinNoise(t * 1.7f, i * .73f + seed);
+                float w = .50f + .24f * Mathf.Sin(t * (.9f + .13f * (i % 5)) + i * 2.4f + seed) + .12f * Mathf.PerlinNoise(t * 1.7f, i * .73f + seed)
+                    + .35f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * 1.1f - i * .42f)), 8);   // 2.25 pass 2: a slow chase runs along the garland
                 var c = haloTint[i]; c.a = Mathf.Clamp01(w * (.75f + .5f * flare)); halo[i].startColor = c; halo[i].startSize = .24f + .05f * w;
             }
             halos.SetParticles(halo, halo.Length);
@@ -259,30 +281,33 @@ namespace StarlightCabaret
             shop?.ShowStock();
             var world = NativeCabaretClient.World;
             if (world == null) { primed = false; return; }
-            bool sold = false;
+            bool sold = false, festive = false; int cup = -1;
             if (world["drinks"] is Newtonsoft.Json.Linq.JArray drinks)
             {
                 if (serials == null || serials.Length != drinks.Count) { serials = new long[drinks.Count]; sips = new int[drinks.Count]; primed = false; }
                 for (int i = 0; i < drinks.Count; i++)
                 {
                     long serial = (long?)drinks[i]["serial"] ?? 0; int left = (int?)drinks[i]["sips"] ?? 0;
-                    if (primed && serial != serials[i] && left >= sips[i] && ((int?)drinks[i]["bought"] ?? 0) != 0) sold = true;
+                    if (primed && serial != serials[i] && left >= sips[i] && ((int?)drinks[i]["bought"] ?? 0) != 0) { sold = true; cup = (int?)drinks[i]["prop"] ?? -1; }
                     serials[i] = serial; sips[i] = left;
                 }
             }
             seenNow.Clear();
             if (NativeCabaretClient.Festive?["items"] is Newtonsoft.Json.Linq.JArray items) foreach (var item in items) seenNow.Add((int?)item["prop"] ?? -1);
-            if (primed) foreach (int prop in seenNow) if (!onCounter.Contains(prop)) { sold = true; break; }
+            if (primed) foreach (int prop in seenNow) if (!onCounter.Contains(prop)) { sold = true; festive = true; break; }
             onCounter.Clear(); onCounter.UnionWith(seenNow); primed = true;
-            if (sold) Ring();
+            if (sold) Ring(festive, cup);
         }
         internal static int Rung { get; private set; }
-        void Ring()
+        void Ring(bool festive, int cup)
         {
             var body = GetComponent<MeshRenderer>(); if (body && !body.enabled) return;
             rungAt = Time.time; flare = 1; Rung++;
-            if (ding) ding.PlayOneShot(bellClip);
-            if (sparkle) sparkle.Emit(12);
+            // The server's bell rings where it stands (StallDressing.Sale); a world without it has the model's own bell.
+            bool loose = dressing && dressing.HasBell;
+            if (ding && !loose) ding.PlayOneShot(dressing && dressing.BellClip ? dressing.BellClip : bellClip);
+            if (sparkle) { if (loose) sparkle.transform.position = dressing.BellAt + Vector3.up * .08f; sparkle.Emit(12); }
+            dressing?.Sale(festive, cup);
         }
 
         void Update()

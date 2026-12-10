@@ -255,7 +255,8 @@ namespace StarlightCabaret
                     if(pbr?["baseColorTexture"]!=null){
                         var img=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
                         var tex=Own(new Texture2D(2,2,TextureFormat.RGB24,true){name="Festive display colour",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp});
-                        if(!ImageConversion.LoadImage(tex,src.ImageBytes(img),true))throw new InvalidDataException("Invalid festive display atlas");
+                        if(!ImageConversion.LoadImage(tex,src.ImageBytes(img),false))throw new InvalidDataException("Invalid festive display atlas");
+                        tex.Compress(true);tex.Apply(true,true); // 2.25: DXT1, 2.7 MB instead of 21 MB
                         mat.mainTexture=tex;
                         if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
                     }

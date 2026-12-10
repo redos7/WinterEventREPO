@@ -34,6 +34,8 @@ namespace StarlightCabaret
                 }
             }
         }
+        /// A sample on the counter's display (row 0 low, 1 high), for the stall to rock when the counter is hit.
+        internal GameObject DisplayGoods(int row, int kind) => row >= 0 && row < 2 && kind >= 0 && kind < 4 ? displayGoods[row, kind] : null;
         internal int StockLeft(int kind) => kind < 0 || kind > 3 || stockTotal[kind] == 0 ? -1 : Mathf.Max(0, stockTotal[kind] - stockUsed[kind]);
     }
 }
