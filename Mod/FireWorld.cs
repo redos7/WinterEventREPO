@@ -19,7 +19,8 @@ namespace StarlightCabaret
         readonly List<Source> sources = new List<Source>();
         FireFx.Candles candles;
         GameObject hall;
-        bool hallDone, groundsDone;
+        bool hallDone, groundsDone, wingDone;
+        float nextWing;
         int[] serverToSource;
         uint lastEvent;
         bool seenEvents;
@@ -98,6 +99,27 @@ namespace StarlightCabaret
             Debug.Log("[Starlight Cabaret] Fires: campfire at " + foot.ToString("F2") + (model ? " on " + model.name : ""));
         }
 
+        // 2.25 pass 2: the quest wing's closed fires — the kitchen stove, and the coal bins by the boiler and the stove —
+        // glow (FireFx.ClosedGlow). Cosmetic only: no heat of the world's, quest logic untouched.
+        void BindWing()
+        {
+            var wing = QuestWing.Instance;
+            if (!wing || !wing.Ready) return;
+            wingDone = true;
+            var rs = wing.GetComponentsInChildren<Renderer>(true);
+            var stoves = rs.Where(r => r.name == "kitchen_stove").ToArray();
+            var boilers = rs.Where(r => r.name.StartsWith("boiler_tank")).ToArray();
+            int n = 0, bins = 0;
+            foreach (var s in stoves) if (ClosedGlow.Stove(wing.transform, s)) n++;
+            foreach (var b in rs.Where(r => r.name.StartsWith("coal_bin")))
+            {
+                var c = b.bounds.center;
+                bool hot = stoves.Any(s => (s.bounds.center - c).magnitude < 3.2f) || boilers.Any(s => (s.bounds.center - c).magnitude < 4.8f);
+                if (hot && ClosedGlow.CoalBin(wing.transform, b)) bins++;
+            }
+            Debug.Log("[Starlight Cabaret] Fires: " + n + " stove(s) and " + bins + " coal bin(s) glowing in the wing");
+        }
+
         /// How strongly the fire nearest a point burns (for lights others animate): 1 without news.
         internal static float LevelNear(Vector3 at)
         {
@@ -112,6 +134,7 @@ namespace StarlightCabaret
             float t = Time.time;
             if (!hallDone && hall) BindHall();
             if (!groundsDone && t > nextLook) { nextLook = t + 2; BindGrounds(); }
+            if (!wingDone && t > nextWing) { nextWing = t + 3; BindWing(); }
             float wind = .22f + .84f * Mathf.PerlinNoise(t * .63f, 31.31f);
             foreach (var s in sources) if (s.Fx && s.Outdoor) s.Fx.Wind = new Vector3(.94f, 0, .34f) * (wind * 1.4f);
             if (candles != null && PlayerController.instance && PlayerController.instance.rb)
