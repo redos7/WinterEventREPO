@@ -106,7 +106,7 @@ namespace StarlightCabaret
         }
         uint highestSent;
         int actor;
-        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;hasLeftTurn=false;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;}
+        internal void Reset(){history.Clear();motor.Reset();walk.Reset();phase=0;grounded=false;launch=true;groundHold=groundOff=coyote=jumpBuffer=jumpCooldown=crouchHold=crouchRest=TumbleLock=0;Deck=-1;deckAir=0;hasLeftTurn=false;Ready=false;highestSent=0;correction=correctionVelocity=Vector3.zero;elapsed=consumedTime=0;hasAck=false;lastTick=0;Commands.Clear();pressPending=skipEnd=false;pushedBy.Clear();metAt.Clear();leaning.Clear();freePace.Clear();classified.Clear();answers.Clear();riderTick=0;}
         bool Own(Collider c)
         {
             var pc=PlayerController.instance;var avatar=PlayerAvatar.instance;
@@ -182,7 +182,141 @@ namespace StarlightCabaret
             else if(!grounded)Velocity.y-=CustomGravity*Step/BodyMass;
             jumpBuffer=Mathf.Max(0,jumpBuffer-Step);
             Velocity.y-=Gravity*Step;
+            RiderContact(walk.S[8]>0&&!ice&&grounded);
             FloorContact();
+        }
+        // ---- Other riders (2.25 c). In the world a player is a dynamic 2 kg capsule of radius 0.2 and so is everybody
+        // else on foot: two that meet are a contact of PhysX's (Server/src/motion.rs, measure_two_riders_bumping_in_the_
+        // carriage). As measured there, tick by tick: in contact (the capsules 0.02 or less apart as the step begins) and
+        // closing, the two go on together along the line between them at half of what each was given that step, less
+        // the Idle material's grip on the floor of whichever of them asks for nothing (0.27 m/s for the pair, never past
+        // a standstill): a walk into somebody standing pushes him at 0.73 m/s on the first step (the world: 0.73), the
+        // pace then settling where the legs, eased from it, keep it (on a moving carriage the floor gives the one
+        // standing its pace back every step: 0.31 m/s for a walk, 1.30 for a sprint; the world: 0.31, 1.30); two
+        // walking into each other stop; one brushing past somebody standing slides round him and leaves him where he
+        // stands (his grip is more than half of what pushes him sideways). Somebody seated or on a berth is a body the
+        // world holds (kinematic): he stops one like a wall. A capsule met from above or below is ground (one stands on
+        // a head as on anything). The others are where the world will have them at the step the world runs this tick:
+        // where they were sent, carried on by the speed sent with them for that long (at most 0.3 s); one pushed is
+        // carried on from where this foresight pushed him. Foreseen only on the express (the carriage's own frame, where
+        // they stand still while it goes), and on the ground too if RidersOnGround.
+        internal struct Rider{internal int Id,Deck;internal Vector3 At,Pace;internal ulong Tick;internal bool Fixed,Crouched;}
+        internal readonly List<Rider> Riders=new List<Rider>(8);
+        internal bool RidersOnGround;
+        // (The world's step the tick being foreseen will run at; 0: not known, no riders.)
+        ulong riderTick;
+        // How far this foresight has pushed each of them since the world's last answer, in their floor's frame.
+        readonly Dictionary<int,Vector3> pushedBy=new Dictionary<int,Vector3>();
+        // How each went along the line as the last step that met him ended (his legs start from that the next, closing
+        // half the way to his own pace: the stock impulse, as the world's trace shows it: 0.73, then 1.37 asked).
+        readonly Dictionary<int,(ulong tick,float along)> metAt=new Dictionary<int,(ulong,float)>();
+        const float Reach=.4f,PairGrip=.27f,RiderAhead=.3f;
+        bool RiderFrame(out Vector3 at,out Quaternion turn)
+        {
+            if(Deck>=0)return DeckFrame(out at,out turn);
+            at=Vector3.zero;turn=Quaternion.identity;return RidersOnGround;
+        }
+        // Where one of them is (his middle, in the estate) as the step `riderTick` begins, and how he goes by his own.
+        // (One pressed against this body when the world last told goes on as the push takes him: carried on by the speed
+        // sent only up to the step the world answered for, from there by his own pace, what he did before they met,
+        // and what this foresight pushes him.)
+        bool RiderAt(Rider r,Vector3 at,Quaternion turn,bool touching,Vector3 own,out Vector3 middle,out Vector3 pace)
+        {
+            middle=pace=Vector3.zero;
+            if(r.Deck!=Deck)return false;
+            const float Step=NativeStockMotor.Step;
+            ulong until=touching?Math.Min(riderTick,lastTick):riderTick;
+            float ahead=r.Fixed?0:Mathf.Clamp(((long)until-(long)r.Tick)*Step,-.1f,RiderAhead),beyond=r.Fixed||!touching?0:Mathf.Clamp(((long)riderTick-(long)until)*Step,0,RiderAhead);
+            var local=r.At+new Vector3(r.Pace.x,0,r.Pace.z)*ahead+new Vector3(own.x,0,own.z)*beyond;
+            if(pushedBy.TryGetValue(r.Id,out var off))local+=off;
+            middle=at+turn*local;pace=r.Fixed?Vector3.zero:turn*(touching?own:r.Pace);return true;
+        }
+        void RiderContact(bool ownIdle)
+        {
+            if(riderTick==0||Riders.Count==0||!RiderFrame(out var at,out var turn))return;
+            const float Step=NativeStockMotor.Step;Classify();
+            bool floorMoves=Deck>=0&&DeckPace!=null&&DeckPace(Deck,Position).sqrMagnitude>.0025f;
+            float ha=Crouched?.30f:.65f;
+            var back=new Quaternion(-turn.x,-turn.y,-turn.z,turn.w);
+            foreach(var r in Riders)
+            {
+                bool still=!r.Fixed&&new Vector2(r.Pace.x,r.Pace.z).sqrMagnitude<.09f&&Mathf.Abs(r.Pace.y)<1f;
+                // Pressed against this body when the world last told (Classify): his own pace is what he did before
+                // they met (standing: nothing, and he is pushed); his speed sent is the pair's.
+                bool touching=!r.Fixed&&!still&&leaning.TryGetValue(r.Id,out bool lean)&&lean;
+                var ownPace=touching&&freePace.TryGetValue(r.Id,out var free)?free:r.Pace;
+                if(!RiderAt(r,at,turn,touching,ownPace,out var o,out var pace))continue;
+                float hb=r.Crouched?.30f:.65f;
+                var d=Gap(o,ha,hb,out float gap);
+                if(gap>=ContactDistance)continue;
+                bool idle=still||touching&&new Vector2(ownPace.x,ownPace.z).sqrMagnitude<.09f;
+                float uA=Vector3.Dot(Velocity,d),own=idle?0:Vector3.Dot(pace,d);
+                // What he goes at as the step begins (what the last step that met him left, else what was sent), and
+                // what he is given: his legs close half the way from it to his own pace; asking for nothing, the floor
+                // of a moving carriage gives him its pace (none over it), one at rest nothing.
+                float now=metAt.TryGetValue(r.Id,out var met)&&met.tick+1==riderTick?met.along:Vector3.Dot(turn*r.Pace,d);
+                float given=r.Fixed?0:idle?(floorMoves||still?0:now):now+(own-now)*.5f;
+                bool held=r.Fixed||Mathf.Abs(d.y)>.5f;
+                if(gap<0){float out_=Mathf.Min(.05f,held?-gap:-gap*.5f);Position-=d*out_;if(!held)Push(r.Id,back*(d*out_));gap=0;}
+                float allowed=gap/Step;
+                if(uA-given<=allowed)continue;
+                if(held){Velocity+=d*(given+allowed-uA);continue;}
+                float common=(uA+given)*.5f,grip=PairGrip*((idle?1:0)+(ownIdle?1:0));
+                float vn=common>0?Mathf.Max(0,common-grip):Mathf.Min(0,common+grip);
+                Velocity+=d*(vn-uA);
+                Push(r.Id,back*(d*((vn-own)*Step)));metAt[r.Id]=(riderTick,vn);
+            }
+        }
+        // Which of them the world's answer shows pressed against this body and going with it (at the very step it
+        // answers for: in contact, the same pace along the line between them), and asking for nothing: what he did
+        // before they met (standing: pushed; walking or running: his own legs). Decided once an answer, for the
+        // foresight that follows it.
+        // (The rider's word and the own answer of the same step come apart: the own as it comes, the others with the view.)
+        readonly Dictionary<int,bool> leaning=new Dictionary<int,bool>();readonly Dictionary<int,Vector3> freePace=new Dictionary<int,Vector3>();
+        readonly Dictionary<int,ulong> classified=new Dictionary<int,ulong>();
+        readonly List<(ulong tick,int deck,Vector3 at,Vector3 pace)> answers=new List<(ulong,int,Vector3,Vector3)>(32);
+        void Answered(ulong tick,Vector3 ownLocal,Vector3 ownPace){answers.Add((tick,Deck,ownLocal,ownPace));if(answers.Count>32)answers.RemoveAt(0);}
+        void Classify()
+        {
+            foreach(var r in Riders)
+            {
+                if(r.Fixed||(classified.TryGetValue(r.Id,out var seen)&&seen==r.Tick))continue;
+                int k=answers.FindLastIndex(a=>a.tick==r.Tick);
+                if(k<0){if(answers.Count>0&&r.Tick<answers[answers.Count-1].tick)classified[r.Id]=r.Tick;continue;}
+                classified[r.Id]=r.Tick;
+                if(answers[k].deck!=r.Deck){leaning[r.Id]=false;continue;}
+                Vector3 ownLocal=answers[k].at,ownPace=answers[k].pace;
+                var d=new Vector3(r.At.x-ownLocal.x,0,r.At.z-ownLocal.z);float dist=d.magnitude;
+                float ha=Crouched?.30f:.65f,hb=r.Crouched?.30f:.65f;bool level=Mathf.Abs(r.At.y-ownLocal.y)<ha+hb;
+                float pace=new Vector2(r.Pace.x,r.Pace.z).magnitude;
+                if(level&&dist>1e-4f&&dist-Reach<.03f&&Mathf.Abs(Vector3.Dot(r.Pace-ownPace,d/dist))<.25f&&Vector3.Dot(r.Pace,d)>.05f)
+                {leaning[r.Id]=true;if(!freePace.ContainsKey(r.Id))freePace[r.Id]=pace<2.5f?Vector3.zero:r.Pace;}
+                else{leaning[r.Id]=false;if(dist-Reach>.05f)freePace[r.Id]=r.Pace;}
+            }
+        }
+        void Push(int id,Vector3 by){pushedBy.TryGetValue(id,out var off);pushedBy[id]=off+by;}
+        // From this body to another's capsule (both upright, `ha`/`hb` half their segments): the way to it and how far
+        // apart the two surfaces are.
+        Vector3 Gap(Vector3 o,float ha,float hb,out float gap)
+        {
+            float dy=o.y-Position.y,over=Mathf.Max(0,Mathf.Abs(dy)-ha-hb);
+            var d=new Vector3(o.x-Position.x,Mathf.Sign(dy)*over,o.z-Position.z);float dist=d.magnitude;
+            gap=dist-Reach;
+            if(dist<1e-4f){var f=new Vector3(Velocity.x,0,Velocity.z);return f.sqrMagnitude>1e-6f?f.normalized:Vector3.forward;}
+            return d/dist;
+        }
+        // Standing on one of them: the stock footing ball (0.15 round the feet) reaches his capsule.
+        bool OnRider(Vector3 center,float feet)
+        {
+            if(riderTick==0||Riders.Count==0||!RiderFrame(out var at,out var turn))return false;
+            var foot=center+Vector3.down*feet;
+            foreach(var r in Riders)
+            {
+                if(!RiderAt(r,at,turn,false,r.Pace,out var o,out _))continue;
+                float hb=r.Crouched?.30f:.65f;var p=new Vector3(o.x,Mathf.Clamp(foot.y,o.y-hb,o.y+hb),o.z);
+                if((foot-p).sqrMagnitude<(.15f+.2f)*(.15f+.2f)&&foot.y>o.y)return true;
+            }
+            return false;
         }
         // The floor as the engine meets it (PhysX, as Unity sets it up and Server/src/physics/physx.rs too: a contact
         // offset of 0.01 a shape). Whether the body touches the floor is decided as the step begins: further than the
@@ -246,7 +380,10 @@ namespace StarlightCabaret
             if(floorContact){Velocity.y=floorLeft;floorContact=false;}
             const float Step=NativeStockMotor.Step;
             float half=Crouched?.30f:.65f,feet=Crouched?.50f:.85f;
-            bool stood=Footing(Position,half,feet,out int under);DeckFooting(stood,under);
+            bool stood=Footing(Position,half,feet,out int under);
+            // (On a head: a footing, and the floor under the one stood on.)
+            if(!stood&&OnRider(Position,feet)){stood=true;under=Deck;}
+            DeckFooting(stood,under);
             groundOff=Mathf.Max(0,groundOff-Step);groundHold-=Step;bool was=grounded;
             if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=true;}
             if(groundHold<0)grounded=false;
@@ -303,6 +440,7 @@ namespace StarlightCabaret
         {
             const float Step=NativeStockMotor.Step;
             flyingTick=c.Fly;
+            riderTick=hasAck&&Ticked&&(Deck>=0||RidersOnGround)?lastTick+(ulong)Math.Max(1,(int)(c.Index-AckedCommand)):0;
             crouchHold=Mathf.Max(0,crouchHold-Step);crouchRest=Mathf.Max(0,crouchRest-Step);TumbleLock=Mathf.Max(0,TumbleLock-Step);
             if(c.Fly){Crouched=false;jumpBuffer=0;Velocity=Vector3.ClampMagnitude(new Vector3(c.Move.x,c.Vertical,c.Move.y),1)*6;return;}
             if(c.Jump)jumpBuffer=.25f;
@@ -417,7 +555,7 @@ namespace StarlightCabaret
                 // (A world that counts past this client's ticks, a flood cut short: the count goes on from the world's.)
                 if(After(done,tickIndex))tickIndex=done;
                 float present=phase;bool partial=present>0;
-                Commands.RemoveAll(c=>!After(c.Index,done));
+                Commands.RemoveAll(c=>!After(c.Index,done));pushedBy.Clear();metAt.Clear();
                 Position=position;Velocity=velocity;Crouched=crouch;
                 // On the express: where in it, and how fast over its floor (the world's row; none: on the ground).
                 Deck=-1;
@@ -427,6 +565,7 @@ namespace StarlightCabaret
                     // (The pace over the floor comes in the body's own axes.)
                     if(DeckFrame(out var at,out var turn)){Position=at+turn*local;Velocity=turn*new Vector3(deck[4],deck[5],deck[6]);deckAir=deck[7];}
                 }
+                if(Deck>=0)Answered(tick,local,new Vector3(deck[4],deck[5],deck[6]));else Answered(tick,Position,Velocity);
                 int k=NativeStockMotor.Size;walk.Load(motorState);
                 grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];
                 crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=true;
