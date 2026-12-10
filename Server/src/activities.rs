@@ -445,7 +445,7 @@ impl Activities {
     }
     pub fn step(&mut self, map: &Map, tick: u64) {
         self.encore_step(Self::clock(tick));
-        self.route.step(Self::clock(tick));
+        self.route.step(self.speed);
         let track = Track::new(map);
         let target = if self.direction < 0 { track.south } else { 0. };
         let left = track.ahead(self.progress, target);
