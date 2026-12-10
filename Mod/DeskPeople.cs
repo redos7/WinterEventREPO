@@ -24,7 +24,7 @@ namespace StarlightCabaret
             for(int i=0;i<4;i++){var w=(Who)i;whoButtons[i]=kit.Button(root,words[i],()=>{who=w;peopleRows.From=0;Refresh(true);},.46f);x+=kit.Place(whoButtons[i],x,Main+9)+10;}
             // Nobody picked: everybody at once, a dense grid (team colour, where they are, the role); a press picks one.
             rosterCaption=kit.Text("Roster caption",root,14,Main+30,W-28,11,10.5f,DeskKit.Dim);
-            rosterRows=new DeskRows(kit,root,"Roster",12,Main+38,W-24,13,17.5f,11,.46f,92,3){Empty="Никого",Changed=Wire};
+            rosterRows=new DeskRows(kit,root,"Roster",12,Main+38,W-24,13,17.5f,11,.46f,118,3){Empty="Никого",Changed=Wire};
             rosterRows.BeginDrag=(o,label)=>BeginDrag(o,label);
             // Somebody picked: the list beside the picked one's panel.
             pickRoot=DeskKit.Node("Pick",root,0,0,W,H);
@@ -93,7 +93,8 @@ namespace StarlightCabaret
             {
                 int actor=(int)p["actor"];string role=(string)p["role"]?["kind"]??"guest";int current=TeamOf(teams,actor);int a=actor;
                 string place=(string)teams.FirstOrDefault(t=>(int)t["id"]==current)?["place"];string room=RoomTitle(p["wing"]);
-                string tag=role!="guest"?(role=="host"?"ВЕДУЩИЙ":role=="operator"?"ОПЕРАТОР":"ДИДЖЕЙ"):room!=null?"«"+Short(room,11)+"»":place=="train"?"поезд":Away(p)?"вне зала":current==0?"без команды":"зал";
+                string where=room!=null?"«"+Short(room,9)+"»":place=="train"?"поезд":Away(p)?"вне зала":"зал";
+                string tag=role!="guest"?(role=="host"?"ВЕДУЩИЙ":role=="operator"?"ОПЕРАТОР":"ДИДЖЕЙ"):(current==0?"без команды":Short(TeamLabel(teams,current),10))+" · "+where;
                 roster.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=role=="guest"?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:DeskKit.Gold,
                     Select=()=>{picked=a;seekPicked=true;Refresh(true);},Drag=role=="guest"?new PlayerDrag{Actor=a}:null});
             }
