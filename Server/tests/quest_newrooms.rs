@@ -442,6 +442,13 @@ fn prop_at(s: &Value, i: usize) -> [f32; 3] {
 }
 /// Plays the snowman with four. Returns the fraction of the time left (None if it ran out).
 fn snowman_play(g: &mut Game, level: Difficulty, careless: bool) -> Option<f64> {
+    // The one who arrives on the gallery reads the blueprint and dresses the snowman; the three in the yard roll.
+    snowman_play_as(g, level, careless, &[(1, Some(0)), (3, Some(1)), (4, Some(2)), (2, None)], None)
+}
+/// The same with the jobs given out as `roles` (actor, lump); with no dresser the bottom's roller dresses it.
+/// `leave`: at that second that actor leaves (disconnects, or is sent home when the flag is set); whoever is free takes
+/// over their lump.
+fn snowman_play_as(g: &mut Game, level: Difficulty, careless: bool, roles: &[(i32, Option<usize>)], leave: Option<(f32, i32, bool)>) -> Option<f64> {
     let def = g.def("snowman");
     let p = def["puzzle"].clone();
     let ring = {
@@ -466,8 +473,6 @@ fn snowman_play(g: &mut Game, level: Difficulty, careless: bool) -> Option<f64> 
     // dresser looks for each piece. Rolling is done at a walk, not flat out.
     let (read, told) = match level { Difficulty::Easy => (6., 4.), Difficulty::Normal => (8., 6.), Difficulty::Hard => (12., 12.) };
     let pace = 0.75;
-    // The one who arrives on the gallery reads the blueprint and dresses the snowman; the three in the yard roll.
-    let roles: [(i32, Option<usize>); 4] = [(1, Some(0)), (3, Some(1)), (4, Some(2)), (2, None)];
     let mut workers: Vec<Worker> = roles
         .iter()
         .map(|(actor, part)| Worker { actor: *actor, part: *part, stage: Stage::Go, lump: None, centre: part.map_or([ring[0] + 2.5, ring[2]], |k| centres[k]), angle: 0., wait: red_native_world::ticks(if part.is_none() { read } else { told }) as u32, piece: 0, mine: if part.is_none() { wants.clone() } else { Vec::new() }, seen: [0.; 3], since: 0, side: 0. })
@@ -478,6 +483,11 @@ fn snowman_play(g: &mut Game, level: Difficulty, careless: bool) -> Option<f64> 
     let tick_s = 1. / red_native_world::TICK_HZ as f32;
     let mut last_man = 0;
     let mut shared = false;
+    // The lump each part ended up with (kept when its roller leaves), and parts left to roll by somebody who left.
+    let mut placed: [Option<usize>; 3] = [None; 3];
+    let mut orphans: Vec<usize> = Vec::new();
+    // (The room's place in the wing, from where the team stands now.)
+    let index = roles.iter().find_map(|(a, _)| g.wing(*a));
     for tick in 0..red_native_world::ticks(limit + 30.) {
         let s = g.snap();
         let room = s["quest"]["rooms"].as_array().unwrap().iter().find(|r| r["id"] == "snowman").unwrap().clone();
@@ -489,7 +499,7 @@ fn snowman_play(g: &mut Game, level: Difficulty, careless: bool) -> Option<f64> 
         let snow = snow_of(&s);
         let worn: Vec<usize> = st["worn"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap() as usize).collect();
         if man.len() != last_man {
-            let held: Vec<String> = [1, 2, 3, 4].iter().map(|a| s["players"].as_array().unwrap().iter().find(|p| p["actor"] == *a).unwrap()["grab"].to_string()).collect();
+            let held: Vec<String> = [1, 2, 3, 4].iter().map(|a| s["players"].as_array().unwrap().iter().find(|p| p["actor"] == *a).map_or("gone".into(), |p| p["grab"].to_string())).collect();
             let lumps: Vec<String> = workers.iter().filter_map(|w| w.lump).map(|l| format!("{l}:{:?}/{}", prop_at(&s, snow.first + l), snow.lumps[l].1)).collect();
             eprintln!("MAN {:.2}s: {} -> {}; stages {:?} held {:?} lumps {:?} first {}", tick as f32 * tick_s, last_man, man.len(), workers.iter().map(|w| (w.actor, w.stage)).collect::<Vec<_>>(), held, lumps, snow.first);
         }
@@ -497,8 +507,9 @@ fn snowman_play(g: &mut Game, level: Difficulty, careless: bool) -> Option<f64> 
         // Once the snowman stands whole the bottom's roller, free now, helps dress it: they share what is left.
         if man.len() >= 3 && !shared {
             shared = true;
-            let left: Vec<usize> = workers.iter().find(|w| w.part.is_none()).map(|w| w.mine[w.piece.min(w.mine.len())..].to_vec()).unwrap_or_default();
-            let (keep, give): (Vec<(usize, usize)>, Vec<(usize, usize)>) = left.iter().copied().enumerate().partition(|(i, _)| i % 2 == 0);
+            let left: Vec<usize> = workers.iter().find(|w| w.part.is_none()).map(|w| w.mine[w.piece.min(w.mine.len())..].to_vec()).unwrap_or_else(|| wants.clone());
+            let lone = workers.iter().all(|w| w.part.is_some());
+            let (keep, give): (Vec<(usize, usize)>, Vec<(usize, usize)>) = left.iter().copied().enumerate().partition(|(i, _)| i % 2 == 0 && !lone);
             if let Some(d) = workers.iter_mut().find(|w| w.part.is_none()) {
                 d.mine = keep.into_iter().map(|(_, k)| k).collect();
                 d.piece = 0;
@@ -514,7 +525,40 @@ fn snowman_play(g: &mut Game, level: Difficulty, careless: bool) -> Option<f64> 
         let mut inputs: Vec<(i32, Input)> = Vec::new();
         let mut actions: Vec<(i32, Action)> = Vec::new();
         // Where each part's lump is now (to stack on the one below, wherever it came to rest).
-        let parts: Vec<Option<[f32; 3]>> = (0..3).map(|k| workers.iter().find(|w| w.part == Some(k)).and_then(|w| w.lump).map(|l| prop_at(&s, snow.first + l))).collect();
+        if let Some((at, who, home)) = leave {
+            if (tick as f32 * tick_s - at).abs() < tick_s / 2. {
+                if home {
+                    g.host(QuestCommand::Home { actor: who }).unwrap();
+                } else {
+                    g.r.leave(who).unwrap();
+                }
+                eprintln!("LEFT {who} at {at}s (home {home})");
+            }
+        }
+        // Who left the room: their job goes to somebody free (a roller whose lump is up), the dressing to the bottom's.
+        let present = |a: i32| s["players"].as_array().unwrap().iter().any(|p| p["actor"] == a && p["wing"].as_i64() == index);
+        for w in workers.iter().filter(|w| !present(w.actor)) {
+            if let (Some(k), false) = (w.part, w.stage == Stage::Done && placed[w.part.unwrap()].is_some()) {
+                orphans.push(k);
+            }
+        }
+        workers.retain(|w| present(w.actor));
+        if let Some(k) = orphans.first().copied() {
+            if let Some(w) = workers.iter_mut().find(|w| w.stage == Stage::Done && w.part.is_some_and(|p| p != 0)).or(None) {
+                w.part = Some(k);
+                w.stage = Stage::Go;
+                w.lump = None;
+                w.centre = centres[k];
+                w.angle = 0.;
+                orphans.remove(0);
+            }
+        }
+        for w in &workers {
+            if let (Some(k), Some(l)) = (w.part, w.lump) {
+                placed[k] = Some(l);
+            }
+        }
+        let parts: Vec<Option<[f32; 3]>> = (0..3).map(|k| placed[k].map(|l| prop_at(&s, snow.first + l))).collect();
         for w in workers.iter_mut() {
             let me = pos(&s, w.actor);
             let holding = s["players"].as_array().unwrap().iter().find(|p| p["actor"] == w.actor).and_then(|p| p["grab"].as_u64()).map(|x| x as usize);
@@ -765,7 +809,8 @@ fn snowman_play(g: &mut Game, level: Difficulty, careless: bool) -> Option<f64> 
         }
         for (actor, input) in inputs {
             g.seq += 1;
-            g.r.input(actor, Input { seq: g.seq, ..input }).unwrap();
+            // (One who has just left takes no input.)
+            let _ = g.r.input(actor, Input { seq: g.seq, ..input });
         }
         for (actor, action) in actions {
             let _ = g.r.action(actor, action);
@@ -821,6 +866,47 @@ fn the_snowman_is_built_dressed_and_turned_by_four_with_a_fifth_to_two_fifths_of
     }
 }
 
+/// The stand's team (2.25 play check): the game client arrives on the gallery and only watches, the three probe
+/// connections roll and the bottom's roller dresses it. The probe plays this same script in the real game.
+const STAND_ROLES: [(i32, Option<usize>); 3] = [(1, Some(0)), (3, Some(1)), (4, Some(2))];
+fn snowman_stand(seed: u64, leave: Option<(f32, i32, bool)>) -> (Option<f64>, Game) {
+    let mut g = Game::new(4, seed);
+    g.team(1, &[1, 2, 3, 4]);
+    g.host(QuestCommand::Start { team: 1, room: "snowman".into() }).unwrap();
+    g.secs(0.5);
+    let left = snowman_play_as(&mut g, Difficulty::Normal, false, &STAND_ROLES, leave);
+    (left, g)
+}
+
+#[test]
+fn three_build_the_snowman_while_the_fourth_watches_from_the_gallery() {
+    let runs: Vec<Option<f64>> = [3u64, 17].iter().map(|seed| snowman_stand(*seed, None).0).collect();
+    eprintln!("snowman, three at work: {runs:?}");
+    assert!(runs.iter().all(|r| r.is_some()), "{runs:?}");
+}
+
+#[test]
+fn a_snowman_builder_who_leaves_is_not_waited_for_and_the_rest_finish_it() {
+    // The head's roller drops out of the game while rolling: the middle's roller, done, rolls the head instead.
+    let (left, g) = snowman_stand(3, Some((12., 4, false)));
+    assert!(left.is_some(), "the three left finish it: {:?}", g.result("snowman"));
+    assert_eq!(g.result("snowman").unwrap()["team"], 1);
+    // Sent home instead (still in the team, out of the room): the same.
+    let (left, g) = snowman_stand(17, Some((22., 4, true)));
+    assert!(left.is_some(), "{:?}", g.result("snowman"));
+    assert_eq!(g.wing(4), None);
+    // Everybody gone: the room does not wait out its clock, it ends as skipped.
+    let mut g = Game::new(4, 5);
+    g.team(1, &[1, 2, 3, 4]);
+    g.host(QuestCommand::Start { team: 1, room: "snowman".into() }).unwrap();
+    g.secs(5.);
+    for a in 1..=4 {
+        g.r.leave(a).unwrap();
+    }
+    g.secs(1.);
+    assert_eq!(g.result("snowman").unwrap()["outcome"], "skipped");
+}
+
 #[test]
 fn a_snowman_rolled_by_eye_and_turned_any_way_does_not_pass_for_the_blueprint() {
     // The same four, at normal, who never look at the blueprint: lumps of a size that looks right, the carrot to the east.
@@ -874,6 +960,11 @@ fn curling_turns(g: &mut Game, sides: &[&[i32]], seconds: f64, accuracy: f32) ->
         }
         let side = st["up_side"].as_u64().unwrap_or(0) as usize;
         let team = sides[side.min(sides.len() - 1)];
+        // (A side that has left throws nothing.)
+        if team.is_empty() {
+            g.r.step();
+            continue;
+        }
         // Turns: the next thrower has been waiting by the racks, not sweeping the last stone.
         let (thrower, sweeper) = (team[thrown % team.len()], team[(thrown + team.len() - 1) % team.len()]);
         let stone = props[up];
@@ -1045,3 +1136,55 @@ fn two_teams_play_a_curling_match_and_each_gets_its_result() {
     curling_turns(&mut g, &[&[1, 2]], 12., 1.0);
     assert_eq!(g.host(QuestCommand::Start { team: 2, room: "curling".into() }).unwrap_err(), "room_busy");
 }
+
+#[test]
+fn a_curling_side_that_leaves_mid_match_passes_its_stones_and_the_match_is_scored() {
+    for home in [false, true] {
+        let mut g = Game::new(4, 12);
+        g.team(1, &[1, 2]);
+        g.team(2, &[3, 4]);
+        g.host(QuestCommand::Start { team: 1, room: "curling".into() }).unwrap();
+        g.secs(2.);
+        g.host(QuestCommand::Start { team: 2, room: "curling".into() }).unwrap();
+        g.secs(1.);
+        // Two stones a side, then blue goes (out of the game, or sent home by the host).
+        curling_turns(&mut g, &[&[1, 2], &[3, 4]], 35., 1.0);
+        let st = g.room("curling")["state"].clone();
+        eprintln!("before blue leaves: {st}");
+        for a in [3, 4] {
+            if home {
+                g.host(QuestCommand::Home { actor: a }).unwrap();
+            } else {
+                g.r.leave(a).unwrap();
+            }
+        }
+        let started = g.r.tick;
+        curling_turns(&mut g, &[&[1, 2], &[]], 400., 1.0);
+        let results: Vec<Value> = g.snap()["quest"]["results"].as_array().unwrap().iter().filter(|r| r["room"] == "curling").cloned().collect();
+        let took = (g.r.tick - started) as f64 / red_native_world::TICK_HZ as f64;
+        eprintln!("blue left (home {home}): results {results:?} after {took:.0} s");
+        assert_eq!(results.len(), 2, "a result for each side");
+        assert!(took < 60., "the match does not wait out its clock for the side that left ({took:.0} s)");
+        let red = results.iter().find(|r| r["team"] == 1).unwrap();
+        let blue = results.iter().find(|r| r["team"] == 2).unwrap();
+        assert!(red["outcome"] == "solved" && blue["outcome"] == "timeout" && blue["points"] == 0, "the side that stayed wins: {results:?}");
+        assert!((1..=2).all(|a| g.wing(a).is_none()), "red is back in the hall");
+    }
+}
+
+#[test]
+fn a_curling_match_nobody_scores_in_is_won_by_neither() {
+    // Both sides in, nobody throws (or nothing reaches the house): the clock runs out level at 0:0.
+    let mut g = Game::new(4, 12);
+    g.team(1, &[1, 2]);
+    g.team(2, &[3, 4]);
+    g.host(QuestCommand::Start { team: 1, room: "curling".into() }).unwrap();
+    g.secs(2.);
+    g.host(QuestCommand::Start { team: 2, room: "curling".into() }).unwrap();
+    let limit = g.room("curling")["limit"].as_f64().unwrap();
+    g.secs(limit + 2.);
+    let results: Vec<Value> = g.snap()["quest"]["results"].as_array().unwrap().iter().filter(|r| r["room"] == "curling").cloned().collect();
+    assert_eq!(results.len(), 2, "{results:?}");
+    assert!(results.iter().all(|r| r["outcome"] == "timeout" && r["points"] == 0), "a 0:0 match pays nobody: {results:?}");
+}
+
