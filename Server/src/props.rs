@@ -313,7 +313,7 @@ impl Room {
             .collect()
     }
     fn eye(&self, p: &Player) -> Vector {
-        self.physics.bodies[p.body].translation() + Vector::Y * if p.crouched { 0.35 } else { 0.65 }
+        self.physics.bodies[p.body].translation() + Vector::Y * (p.eye_lift() + if p.crouched { 0.35 } else { 0.65 })
     }
     fn prop_holders(&self, prop: usize) -> impl Iterator<Item = i32> + '_ {
         self.players
@@ -531,6 +531,7 @@ impl Room {
         }
         let sizes: Vec<Vector> = (0..self.props.len()).map(|i| if counts[i] > 0 { self.prop_size(i) } else { Vector::ZERO }).collect();
         for (actor, p) in self.players.iter_mut() {
+            let eye_lift = p.eye_lift();
             let Some(grab) = p.grab.as_mut() else { continue };
             let prop = &self.props[grab.prop];
             // A client that has gone silent cannot keep a hold, but a hitch is not silence: a frame
@@ -539,7 +540,7 @@ impl Room {
             let stale = self.tick.saturating_sub(p.input_tick) > HOLD_SILENCE;
             let input = p.input.as_ref();
             let eye = self.physics.bodies[p.body].translation()
-                + Vector::Y * if p.crouched { 0.35 } else { 0.65 };
+                + Vector::Y * (eye_lift + if p.crouched { 0.35 } else { 0.65 });
             let body = &self.physics.bodies[prop.body];
             let point = body.translation() + *body.rotation() * grab.local_point;
             if stale

@@ -663,6 +663,7 @@ impl Room {
             crate::world::untumble(p, &mut self.physics);
         }
         p.crouched = false;
+        p.crawling = false;
         p.wing = room;
         p.warp = p.warp.wrapping_add(1);
         p.role.follow = 0;
