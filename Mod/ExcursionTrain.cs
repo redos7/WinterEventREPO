@@ -36,6 +36,44 @@ namespace StarlightCabaret
             return made;
         }
         Rigidbody CarBody(int car)=>car==0?coachBody:trailing[car-1];
+        // The bodies one can stand on, counted as the world's player row counts them ("deck": Server/src/motion.rs):
+        // the engine, the first carriage, the carriages behind it.
+        internal static Rigidbody DeckBody(int index)
+        {
+            var train=current;if(train==null||index<0)return null;
+            var rb=index==0?train.body:index-1<Cars?train.CarBody(index-1):null;
+            return rb&&rb.gameObject.activeInHierarchy?rb:null;
+        }
+        internal static int DeckIndex(Collider c)
+        {
+            var rb=c?c.attachedRigidbody:null;if(!rb||current==null)return -1;
+            for(int i=0;i<=Cars;i++)if(DeckBody(i)==rb)return i;
+            return -1;
+        }
+        /// Which of them a place sent by the world is in (or -1), at the express's place in the same word, and the place and
+        /// the speed over the floor in that body's own frame.
+        internal static int ToDeck(Vector3 at,Vector3 speed,out Vector3 local,out Vector3 over)
+        {
+            local=at;over=speed;var train=current;var room=Current;
+            if(train==null||!NativeCabaretClient.Active||room==null||!(room.CustomProperties[Snapshot] is int[] packet)||packet.Length!=4)return -1;
+            float p=train.track.Wrap(packet[1]*.001f),pace=packet[2]*.001f;
+            for(int i=0;i<=Cars;i++)
+            {
+                if(!DeckBody(i))continue;
+                float s=i==0?p:train.track.Wrap(p-Wheelbase-(i-1)*CarSpacing);
+                var turn=Quaternion.Inverse(train.track.Frame(s));var l=turn*(at-train.origin-train.track.At(s));
+                if(Mathf.Abs(l.x)>1.0f||Mathf.Abs(l.z)>(i==0?3.0f:2.4f)||l.y<-.3f||l.y>3.6f)continue;
+                local=l;over=turn*(speed-train.track.Heading(s)*pace);return i;
+            }
+            return -1;
+        }
+        /// How fast the floor of one of them goes at a point, along the ground (a step onto it or off it).
+        internal static Vector3 DeckPace(int index,Vector3 at)
+        {
+            var train=current;if(train==null||index<0||index>Cars)return Vector3.zero;
+            float s=index==0?train.progress:train.CarPosition(index-1);
+            var v=train.track.Heading(s)*train.Speed;v.y=0;return v;
+        }
         static ExcursionTrain current;
         /// The carriage a point is in (or closest to): the quest's night-run lock hangs in the rider's own carriage.
         internal static Transform CarNear(Vector3 point)
@@ -235,6 +273,10 @@ namespace StarlightCabaret
                     float age=Mathf.Clamp(PostRules.Age(CabaretNetwork.Timestamp,packet[0]),0,.30f);
                     remoteSpeed=age<.30f?packet[2]*.001f:0;
                     float target=track.Wrap((packet[1]+age*packet[2])*.001f);
+                    // (2.25) Carried on at the pace sent, and only what is left eased out: eased alone the drawn train ran
+                    // the pace over 18 behind where the world has it now (26 cm at full speed), and props and players
+                    // drawn where the world has them were drawn off its floor by that much.
+                    if(netStamp!=0)progress=track.Wrap(progress+remoteSpeed*dt);
                     float delta=track.Delta(progress,target);
                     progress=netStamp==0 || Mathf.Abs(delta)>.9f?target:track.Wrap(progress+delta*(1-Mathf.Exp(-18*dt)));
                     body.MovePosition(origin+track.At(progress));body.MoveRotation(track.Frame(progress));

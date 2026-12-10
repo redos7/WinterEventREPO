@@ -9,3 +9,9 @@ before landing) and a short sprint jump. It prints, per jump, how far the pictur
 and the largest correction; with `--ticked` it fails on any correction over 1 cm.
 
     dotnet run -c Release -p:GameManaged=$GAME/REPO_Data/Managed -- --ticked --rtt 120 --loss 2 --fps 144
+
+`--deck` (2.25): the floor is the express's carriage, going (from rest to 4.6 m/s, a curve of 0.35 rad/s, braking to a
+stop); client and world foresee and step in its frame (`NativeMotionPrediction` deck mode, `Server/src/motion.rs`).
+`--deck-off`: the client without the deck frame, as before 2.25 (fails). `--no-curve` drops the curve. In a curve the
+"picture-vs-local" figure includes the script's fixed world key direction meeting a turned carriage a round trip later;
+the correction figure is the one that counts (mean ≤0.6 cm at 0-120 ms, 2 % loss, 30-144 fps).

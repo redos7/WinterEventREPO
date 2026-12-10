@@ -16,13 +16,8 @@ impl Room {
         };
         let t = ((age - 4.5) / 1.4).clamp(0., 1.);
         let shift = 3.05 * t * t * (3. - 2. * t);
-        let track = Track::new(&self.map);
-        let origin = Vector::from_array(self.map.origin);
-        let rail = |s: f32| Pose::from_parts(track.at(s) + origin, track.frame(s));
-        let cars = self.car_bodies.iter().enumerate().map(|(i, body)| (*body, rail(Activities::car_at(self.activities.progress, i + 1))));
         let gate = Pose::from_parts(self.map.point([shift, 1.39, -35.49]), *self.physics.bodies[self.gate_body].rotation());
-        let all = [(self.gate_body, gate), (self.engine_body, rail(self.activities.progress)), (self.coach_body, rail(self.activities.progress - 5.30))];
-        for (handle, pose) in all.into_iter().chain(cars) {
+        for (handle, pose) in std::iter::once((self.gate_body, gate)).chain(self.deck_targets()) {
             let rb = &mut self.physics.bodies[handle];
             if teleport {
                 rb.set_position(pose, false);
@@ -31,6 +26,82 @@ impl Room {
             }
         }
     }
+    /// The express's bodies one can stand on, in the order the "deck" of a player's row counts them (the engine,
+    /// the first carriage, the carriages behind it; the client's ExcursionTrain.DeckBody counts alike).
+    pub(crate) fn deck_bodies(&self) -> Vec<RigidBodyHandle> {
+        [self.engine_body, self.coach_body].into_iter().chain(self.car_bodies.iter().copied()).collect()
+    }
+    /// Where each of them is to be at the end of this step (from the express's progress after `Activities::step`).
+    fn deck_targets(&self) -> Vec<(RigidBodyHandle, Pose)> {
+        let track = Track::new(&self.map);
+        let origin = Vector::from_array(self.map.origin);
+        let rail = |s: f32| Pose::from_parts(track.at(s) + origin, track.frame(s));
+        let p = self.activities.progress;
+        self.deck_bodies().into_iter().enumerate().map(|(i, body)| (body, rail(if i == 0 { p } else { Activities::car_at(p, i - 1) }))).collect()
+    }
+    /// What the floor under each player on the express does to their feet this step: how fast the point of the
+    /// carriage they stand on goes along the ground, from where it is to its target (the stock controller's
+    /// `platformVelocity`, which it is handed by whatever carries it; horizontal, as the stock one is). Called once
+    /// the targets are set and before anybody moves. A curve turns the carriage as it goes, so a rider at its end goes
+    /// a little faster or slower than its middle and a little sideways: the point's own way, not the middle's.
+    ///
+    /// With it, how the body turns over the step (2.25): a rider's own pace over the floor turns with the carriage, as
+    /// their place in it does, so that walking in a carriage going round a curve is walking on still ground in its frame.
+    pub(crate) fn deck_carries(&self) -> std::collections::BTreeMap<i32, (Vector, crate::physics::Rotation)> {
+        let targets = self.deck_targets();
+        let mut out = std::collections::BTreeMap::new();
+        for (actor, p) in &self.players {
+            let Some((body, _)) = p.deck else { continue };
+            let Some((_, next)) = targets.iter().find(|(b, _)| *b == body) else { continue };
+            let rb = &self.physics.bodies[body];
+            let at = self.physics.bodies[p.body].translation();
+            let local = rb.rotation().inverse() * (at - rb.translation());
+            let mut v = (next.rotation * local + next.translation - at) * crate::TICK_HZ as f32;
+            v.y = 0.;
+            let turn = next.rotation * rb.rotation().inverse();
+            if v.is_finite() && turn.is_finite() {
+                out.insert(*actor, (v, turn));
+            }
+        }
+        out
+    }
+    /// For the player's row: which of the express's bodies they stand on (or last stood on, in the air) and where they
+    /// are in its own frame, with how fast they go over it (the world's axes) and how long they have been off its floor:
+    /// `[deck, x, y, z, vx, vy, vz, air]`. Their own
+    /// client foresees them in that frame, so the answer is put back where they are in the carriage, not where the
+    /// carriage was in the world when the world ran the tick.
+    /// Which way each of the express's bodies faces (degrees, as a client's yaw: 0 along +z, 90 along +x), in the order
+    /// `deck_bodies` counts them. A client on one of them sends its view and keys relative to it (crate::commands: the
+    /// command's `deck`), and they are turned back with the body where this step's target leaves it (the frame the
+    /// client foresaw the tick in: its carriage holds still through a foreseen tick): what the
+    /// player sees as forward in the carriage is forward in it, at whatever point of the curve the world has it.
+    pub(crate) fn deck_yaws(&self) -> Vec<f32> {
+        self.deck_targets().iter().map(|(_, pose)| yaw_of(pose.rotation)).collect()
+    }
+    pub(crate) fn deck_row(&self, p: &Player) -> Option<Value> {
+        let (body, air) = p.deck?;
+        let index = self.deck_bodies().iter().position(|b| *b == body)?;
+        let rb = &self.physics.bodies[body];
+        let me = &self.physics.bodies[p.body];
+        let r = me.translation() - rb.translation();
+        let local = rb.rotation().inverse() * r;
+        let floor = rb.linvel() + rb.angvel().cross(r);
+        // The pace over the floor in the body's own axes (2.25): the client keeps it in its carriage's frame.
+        let v = rb.rotation().inverse() * (me.linvel() - floor);
+        let round = |x: f32| (x * 1e4).round() / 1e4;
+        Some(json!([index, round(local.x), round(local.y), round(local.z), round(v.x), round(v.y), round(v.z), round(air)]))
+    }
+}
+
+/// A rotation's heading in degrees, as the client's yaw (Unity's: 0 along +z, 90 along +x).
+pub(crate) fn yaw_of(r: crate::physics::Rotation) -> f32 {
+    let f = r * Vector::new(0., 0., 1.);
+    f.x.atan2(f.z).to_degrees()
+}
+/// A view and a direction sent relative to a body facing `deck_yaw` degrees, in the world's terms.
+pub(crate) fn from_deck(direction: [f32; 2], yaw: f32, deck_yaw: f32) -> ([f32; 2], f32) {
+    let (sin, cos) = deck_yaw.to_radians().sin_cos();
+    ([direction[0] * cos + direction[1] * sin, -direction[0] * sin + direction[1] * cos], yaw + deck_yaw)
 }
 
 /// PhysX's complaints on this thread (each test steps its rooms on its own thread).
@@ -92,6 +163,429 @@ mod motion_regression {
     fn platform(r: &Room) -> Vector {
         let track = Track::new(&r.map);
         track.at(Activities::car_at(r.activities.progress, 0)) + Vector::new(-2.5, 1.3, 0.) + Vector::from_array(r.map.origin)
+    }
+    /// Where a player is in the first carriage's own frame (x across, y up from the rail, z along it).
+    fn in_coach(r: &Room, a: i32) -> Vector {
+        let rb = &r.physics.bodies[r.coach_body];
+        rb.rotation().inverse() * (at(r, a) - rb.translation())
+    }
+    /// Along the first carriage, its way (+1) or back (-1), as a world direction the client would send.
+    fn along(r: &Room, way: f32) -> [f32; 2] {
+        let z = *r.physics.bodies[r.coach_body].rotation() * Vector::Z * way;
+        [z.x, z.z]
+    }
+    /// One player standing in the first carriage's aisle at the home platform, `z` along it from its middle.
+    fn flat(v: Vector) -> Vector {
+        Vector::new(v.x, 0., v.z)
+    }
+    fn in_carriage(z: f32) -> (Room, u32) {
+        let mut r = room_at(&[[-40.0, 0.24, -48.0]]);
+        let rb = &r.physics.bodies[r.coach_body];
+        let spot = rb.translation() + *rb.rotation() * Vector::new(0., 1.09 + 0.86, z);
+        let b = r.players[&1].body;
+        r.physics.bodies[b].set_translation(spot, true);
+        let mut seq = 0;
+        for _ in 0..crate::ticks(1.) {
+            go(&mut r, &mut seq, &still(1));
+        }
+        assert!(r.players[&1].deck.is_some_and(|d| d.0 == r.coach_body), "standing in the carriage");
+        (r, seq)
+    }
+    /// Sends the express off south and steps until it goes at its full pace.
+    fn to_cruise(r: &mut Room, seq: &mut u32) -> Vec<Vector> {
+        r.activities.direction = -2;
+        let mut seen = vec![in_coach(r, 1)];
+        for _ in 0..crate::ticks(6.) {
+            go(r, seq, &still(1));
+            seen.push(in_coach(r, 1));
+            if r.activities.speed > 4.5 {
+                break;
+            }
+        }
+        assert!(r.activities.speed > 4.5, "the express got going: {:.2}", r.activities.speed);
+        seen
+    }
+    /// To full pace and on until the carriage turns at more than 8 deg/s.
+    fn to_first_curve(r: &mut Room, seq: &mut u32) {
+        to_cruise(r, seq);
+        let mut last = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+        for _ in 0..crate::ticks(60.) {
+            go(r, seq, &still(1));
+            let now = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+            let turning = ((now - last + 540.) % 360. - 180.) * crate::TICK_HZ as f32;
+            last = now;
+            if turning.abs() > 8. && r.activities.speed > 4.5 {
+                break; // into the first curve at full pace
+            }
+        }
+    }
+    fn walk(r: &mut Room, seq: &mut u32, way: f32, sprint: bool, ticks: u64, jump_at: Option<u64>) {
+        for t in 0..ticks {
+            let i = Input { direction: if way == 0. { [0., 0.] } else { along(r, way) }, sprint, jump: jump_at == Some(t), ..Default::default() };
+            go(r, seq, &[(1, i)]);
+        }
+    }
+    #[test]
+    fn one_standing_in_the_moving_carriage_stays_where_they_stand() {
+        // From the platform away, along the curves and to the stop south, nobody touching a key: carried as the floor
+        // goes (the stock PlatformCarryIdle). Before 2.25 the friction of the Idle material alone carried them, and
+        // it slipped.
+        let (mut r, mut seq) = in_carriage(0.4);
+        let start = in_coach(&r, 1);
+        let mut worst = 0f32;
+        for seen in to_cruise(&mut r, &mut seq) {
+            worst = worst.max(flat(seen - start).length());
+        }
+        let mut stopped = false;
+        for _ in 0..crate::ticks(30.) {
+            go(&mut r, &mut seq, &still(1));
+            worst = worst.max(flat(in_coach(&r, 1) - start).length());
+            if r.activities.speed == 0. {
+                stopped = true;
+                break;
+            }
+        }
+        println!("MEASURE idle rider: drifted at most {:.4} m over the carriage through start, curves and stop", worst);
+        assert!(stopped && worst < 0.02, "stood still in the carriage: drifted {worst:.3} m");
+        assert!(r.envelope_trips == [0; 2]);
+    }
+    #[test]
+    fn a_walk_along_the_moving_carriage_goes_as_far_as_one_on_the_ground() {
+        // The same keys, the same ticks: once on the plain, once in the carriage at the express's full pace (both
+        // ways along it), and once in it as it gets going. Over the floor they go as far as over the ground.
+        let mut ground = room_at(&[[-40.0, 0.24, -48.0]]);
+        let mut gs = 1;
+        let g0 = at(&ground, 1);
+        for t in 0..crate::ticks(0.8) {
+            go(&mut ground, &mut gs, &[(1, Input { direction: [0., 1.], sprint: t >= crate::ticks(0.4), ..Default::default() })]);
+        }
+        for _ in 0..crate::ticks(0.6) {
+            go(&mut ground, &mut gs, &still(1));
+        }
+        let on_ground = flat(at(&ground, 1) - g0).length();
+        for (way, at_cruise) in [(-1f32, true), (1., true), (-1., false)] {
+            let (mut r, mut seq) = in_carriage(1.6 * way.signum() * -1.);
+            if at_cruise {
+                to_cruise(&mut r, &mut seq);
+            } else {
+                r.activities.direction = -2;
+            }
+            let from = in_coach(&r, 1);
+            for t in 0..crate::ticks(0.8) {
+                walk(&mut r, &mut seq, way, t >= crate::ticks(0.4), 1, None);
+            }
+            walk(&mut r, &mut seq, 0., false, crate::ticks(0.6), None);
+            let went = in_coach(&r, 1) - from;
+            println!("MEASURE walk along the carriage way {way} cruise {at_cruise}: {:.4} m over the floor (ground {:.4}), {:.4} across", went.z * way, on_ground, went.x);
+            assert!((went.z * way - on_ground).abs() < 0.03 && went.x.abs() < 0.02, "walked {:.3} along, {:.3} across (ground {on_ground:.3})", went.z * way, went.x);
+            assert!(r.players[&1].deck.is_some() && r.envelope_trips == [0; 2]);
+        }
+    }
+    #[test]
+    fn keys_relative_to_the_carriage_walk_along_it_through_a_curve() {
+        // (2.25 b) A client in a carriage sends its keys and view relative to it (crate::commands, flag bits 3 and
+        // up); the world turns them with the carriage as it stands when it runs the tick. Its own picture has the
+        // carriage a little further back or on round the curve, so with the world's yaw sent, "forward in the
+        // carriage" came out a few degrees off and the picture was put right sideways at every answer.
+        let (mut r, mut seq) = in_carriage(-1.2);
+        to_cruise(&mut r, &mut seq);
+        let mut last = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+        let mut turning = 0.;
+        for _ in 0..crate::ticks(60.) {
+            go(&mut r, &mut seq, &still(1));
+            let now = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+            turning = ((now - last + 540.) % 360. - 180.) * crate::TICK_HZ as f32;
+            last = now;
+            if turning.abs() > 12. && r.activities.speed > 4.5 {
+                break;
+            }
+        }
+        assert!(turning.abs() > 12., "found a curve: {turning:.1} deg/s");
+        let carriage = 1 + 1; // the first carriage is the express's body 1 (deck_bodies), sent as 1 + 1
+        let mut ground = room_at(&[[-40.0, 0.24, -48.0]]);
+        let mut gs = 1;
+        let g0 = at(&ground, 1);
+        let from = in_coach(&r, 1);
+        let walk_ticks = crate::ticks(0.6) as u32;
+        for i in 0..walk_ticks + crate::ticks(0.6) as u32 {
+            let keys = if i < walk_ticks { 1. } else { 0. };
+            let runs = vec![[0., keys, 0., 0., (8 * carriage) as f32, 1.]];
+            seq += 1;
+            r.input(1, Input { seq, cmds: Some(crate::commands::Commands { first: 1 + i, runs }), ..Default::default() }).unwrap();
+            r.step();
+            go(&mut ground, &mut gs, &[(1, Input { direction: [0., keys], ..Default::default() })]);
+        }
+        for _ in 0..crate::ticks(0.4) {
+            seq += 1;
+            r.input(1, Input { seq, cmds: None, ..Default::default() }).unwrap();
+            r.step();
+            go(&mut ground, &mut gs, &still(1));
+        }
+        let went = in_coach(&r, 1) - from;
+        let on_ground = flat(at(&ground, 1) - g0).length();
+        println!("MEASURE carriage-relative walk in a curve of {turning:.1} deg/s: {:.4} m along (ground {on_ground:.4}), {:.4} across", went.z, went.x);
+        assert!((went.z - on_ground).abs() < 0.03 && went.x.abs() < 0.02, "walked {:.3} along, {:.3} across (ground {on_ground:.3})", went.z, went.x);
+        assert!(r.players[&1].deck.is_some() && r.envelope_trips == [0; 2]);
+    }
+    #[test]
+    fn measure_a_prop_on_the_moving_carriage_floor() {
+        // (2.25 b) A thing set down on the carriage's floor: where it is in the carriage as the express gets going,
+        // goes round the curves and runs on (PhysX friction on the kinematic floor; nothing of ours carries it).
+        let (mut r, mut seq) = in_carriage(-1.2);
+        let prop = (0..r.props.len()).find(|i| r.physics.bodies[r.props[*i].body].is_dynamic()).expect("a dynamic prop");
+        let rb = &r.physics.bodies[r.coach_body];
+        let spot = rb.translation() + *rb.rotation() * Vector::new(0.2, 1.09 + 0.35, 0.9);
+        let (b, turn) = (r.props[prop].body, *rb.rotation());
+        r.physics.bodies[b].set_translation(spot, true);
+        r.physics.bodies[b].set_rotation(turn, true);
+        r.physics.bodies[b].set_linvel(Vector::ZERO, true);
+        for _ in 0..crate::ticks(1.) {
+            go(&mut r, &mut seq, &still(1));
+        }
+        let local = |r: &Room| {
+            let rb = &r.physics.bodies[r.coach_body];
+            rb.rotation().inverse() * (r.physics.bodies[r.props[prop].body].translation() - rb.translation())
+        };
+        let start = local(&r);
+        to_cruise(&mut r, &mut seq);
+        let mut worst = 0f32;
+        let mut lowest = start.y;
+        for _ in 0..crate::ticks(20.) {
+            go(&mut r, &mut seq, &still(1));
+            let l = local(&r);
+            worst = worst.max(flat(l - start).length());
+            lowest = lowest.min(l.y);
+        }
+        println!("MEASURE prop on the carriage floor: start {:.3} {:.3} {:.3}, moved at most {worst:.3} m over the floor in 20 s at speed, lowest {lowest:.3}", start.x, start.y, start.z);
+        assert!(lowest > start.y - 0.3, "it stays on the floor");
+    }
+    #[test]
+    fn a_walk_as_the_express_speeds_up_goes_as_far_as_on_the_ground() {
+        // (2.25 b) Halfway through its start (2.5 m/s and speeding up at 1.25 m/s²), both ways along the carriage.
+        let mut ground = room_at(&[[-40.0, 0.24, -48.0]]);
+        let mut gs = 1;
+        let g0 = at(&ground, 1);
+        for t in 0..crate::ticks(1.2) {
+            go(&mut ground, &mut gs, &[(1, Input { direction: if t < crate::ticks(0.6) { [0., 1.] } else { [0., 0.] }, ..Default::default() })]);
+        }
+        let on_ground = flat(at(&ground, 1) - g0).length();
+        for way in [-1f32, 1.] {
+            let (mut r, mut seq) = in_carriage(0.7 * way * -1.);
+            r.activities.direction = -2;
+            for _ in 0..crate::ticks(2.) {
+                go(&mut r, &mut seq, &still(1));
+            }
+            let from = in_coach(&r, 1);
+            walk(&mut r, &mut seq, way, false, crate::ticks(0.6), None);
+            walk(&mut r, &mut seq, 0., false, crate::ticks(0.6), None);
+            let went = in_coach(&r, 1) - from;
+            println!("MEASURE walk {way} as the express speeds up (now {:.2} m/s): {:.4} m over the floor, ground {on_ground:.4}", r.activities.speed, went.z * way);
+            assert!((went.z * way - on_ground).abs() < 0.03, "walked {:.3}, ground {on_ground:.3}", went.z * way);
+        }
+    }
+    #[test]
+    fn a_jump_as_the_express_gets_going_lands_on_the_spot_it_left() {
+        // (2.25 b) Jumping in place while the express speeds up (1.25 m/s² on the stand): in the air the rider is
+        // carried as the floor speeds up (the world gives the change of the floor's pace, the client keeps the pace
+        // over the floor), so they land where they left.
+        let (mut r, mut seq) = in_carriage(0.);
+        r.activities.direction = -2;
+        for _ in 0..crate::ticks(2.) {
+            go(&mut r, &mut seq, &still(1));
+        }
+        let from = in_coach(&r, 1);
+        let v0 = r.activities.speed;
+        let mut worst_row = 0f32;
+        let mut last = in_coach(&r, 1);
+        for t in 0..crate::ticks(1.5) {
+            walk(&mut r, &mut seq, 0., false, 1, if t == 0 { Some(0) } else { None });
+            // The row's pace over the floor (the carriage's axes) against how the place in the carriage really moves.
+            let now = in_coach(&r, 1);
+            let row = r.deck_row(&r.players[&1]).unwrap();
+            let rv = Vector::new(row[4].as_f64().unwrap() as f32, 0., row[6].as_f64().unwrap() as f32);
+            let real = flat(now - last) * crate::TICK_HZ as f32;
+            if t > 0 && !r.players[&1].grounded { worst_row = worst_row.max((rv - real).length()); }
+            last = now;
+        }
+        let off = flat(in_coach(&r, 1) - from).length();
+        println!("MEASURE row's pace over the floor in the air vs the real one: worst {worst_row:.3} m/s");
+        assert!(worst_row < 0.01, "the row tells the pace over the floor in the air: off by {worst_row:.3} m/s");
+        println!("MEASURE jump as the express speeds up ({v0:.2} -> {:.2} m/s): landed {off:.4} m from where it left", r.activities.speed);
+        assert!(r.activities.speed > v0 + 0.5, "it sped up");
+        assert!(off < 0.02 && r.players[&1].grounded && r.players[&1].deck.is_some(), "landed {off:.3} m off");
+    }
+    #[test]
+    fn a_jump_in_the_moving_carriage_lands_on_the_spot_it_left() {
+        let (mut r, mut seq) = in_carriage(0.);
+        to_cruise(&mut r, &mut seq);
+        let from = in_coach(&r, 1);
+        let mut high = 0f32;
+        walk(&mut r, &mut seq, 0., false, crate::ticks(1.5), Some(0));
+        for _ in 0..crate::ticks(0.5) {
+            go(&mut r, &mut seq, &still(1));
+            high = high.max(in_coach(&r, 1).y - from.y);
+        }
+        let off = flat(in_coach(&r, 1) - from).length();
+        println!("MEASURE jump at full pace: landed {off:.4} m from where it left the floor");
+        assert!(off < 0.02 && r.players[&1].grounded && r.players[&1].deck.is_some(), "landed {off:.3} m off");
+        // And a jump with the keys held back the way it came lands where the same jump does on the ground.
+        let from = in_coach(&r, 1);
+        walk(&mut r, &mut seq, 1., false, crate::ticks(0.5), Some(0));
+        walk(&mut r, &mut seq, 0., false, crate::ticks(1.), None);
+        let went = (in_coach(&r, 1) - from).z;
+        let mut ground = room_at(&[[-40.0, 0.24, -48.0]]);
+        let mut gs = 1;
+        let g0 = at(&ground, 1);
+        for t in 0..crate::ticks(0.5) {
+            go(&mut ground, &mut gs, &[(1, Input { direction: [0., 1.], jump: t == 0, ..Default::default() })]);
+        }
+        for _ in 0..crate::ticks(1.) {
+            go(&mut ground, &mut gs, &still(1));
+        }
+        let on_ground = (at(&ground, 1) - g0).z;
+        println!("MEASURE walking jump against the way: {went:.4} m over the floor, {on_ground:.4} on the ground");
+        assert!((went - on_ground).abs() < 0.03, "{went:.3} over the floor, {on_ground:.3} on the ground");
+    }
+    #[test]
+    fn jumps_in_the_curves_at_full_pace_land_on_the_spot_they_left() {
+        // (2.25 train-d: in game a running jump in a curve at 4.6 m/s landed 0.3 m out, slid on and fell off the
+        // open side.) A jump standing every 1.4 s from cruise to the stop south: where it lands over the floor.
+        let (mut r, mut seq) = in_carriage(0.);
+        to_first_curve(&mut r, &mut seq);
+        let (mut worst, mut worst_rate, mut curved, mut left, mut max_rate, mut jumps, mut highest) = (0f32, 0f32, 0, 0, 0f32, 0, 9f32);
+        for _ in 0..60 {
+            if r.activities.speed < 3. {
+                break;
+            }
+            let from = in_coach(&r, 1);
+            let mut up = 0f32;
+            let y0 = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+            jumps += 1;
+            let mut off = 0f32;
+            for t in 0..crate::ticks(1.4) {
+                go(&mut r, &mut seq, &[(1, Input { jump: t == 2, ..Default::default() })]);
+                off = off.max(flat(in_coach(&r, 1) - from).length());
+                up = up.max(in_coach(&r, 1).y - from.y);
+                if r.players[&1].deck.is_none() && r.players[&1].grounded {
+                    left += 1;
+                }
+            }
+            let rate = ((yaw_of(*r.physics.bodies[r.coach_body].rotation()) - y0 + 540.) % 360. - 180.).abs() / 1.4;
+            max_rate = max_rate.max(rate);
+            highest = highest.min(up);
+            if rate > 5. {
+                curved += 1;
+            }
+            if off > worst {
+                worst = off;
+                worst_rate = rate;
+            }
+        }
+        println!("MEASURE {jumps} standing jumps (lowest {highest:.2} m up) through the curves at speed: worst {worst:.4} m off (curve {worst_rate:.1} deg/s), {curved} in curves (max {max_rate:.1} deg/s), ground ticks off the deck {left}");
+        assert!(curved > 0 && highest > 0.3, "the ride went through a curve, every jump left the floor");
+        assert!(left == 0 && worst < 0.05, "a jump in a curve landed {worst:.3} m off ({worst_rate:.1} deg/s)");
+    }
+    #[test]
+    fn running_jumps_along_the_coach_in_the_curves_keep_to_the_aisle() {
+        // (2.25 train-d: the stand's case.) A step along the aisle and a jump from the run, keys held in the air,
+        // alternately to the carriage's front and back (the aisle is 0.82 m wide between the benches and 4.2 m long),
+        // through the curves at speed: how far across it the jump carries one. Keys as the own client sends them on
+        // the express (relative to the carriage, crate::commands) and, for comparison, as world directions.
+        for relative in [true, false] {
+            let (mut r, mut seq) = in_carriage(-1.);
+            to_first_curve(&mut r, &mut seq);
+            let (mut worst_x, mut worst_rate, mut left, mut runs, mut max_rate, mut cmd) = (0f32, 0f32, 0, 0, 0f32, 0u32);
+            let (mut went, mut rose) = (9f32, 9f32);
+            let mut way = 1f32;
+            for _ in 0..60 {
+                if r.activities.speed < 3. {
+                    break;
+                }
+                let from = in_coach(&r, 1);
+                let y0 = yaw_of(*r.physics.bodies[r.coach_body].rotation());
+                runs += 1;
+                let (mut x, mut up) = (0f32, 0f32);
+                for t in 0..crate::ticks(1.4) {
+                    let keys = t < crate::ticks(0.45);
+                    let jump = t == crate::ticks(0.15);
+                    if relative {
+                        let carriage = 1 + 1;
+                        let flags = (8 * carriage) as f32 + if jump { 1. } else { 0. };
+                        let runs = vec![[0., if keys { way } else { 0. }, 0., 0., flags, 1.]];
+                        seq += 1;
+                        cmd += 1;
+                        r.input(1, Input { seq, cmds: Some(crate::commands::Commands { first: cmd, runs }), ..Default::default() }).unwrap();
+                        r.step();
+                    } else {
+                        let i = Input { direction: if keys { along(&r, way) } else { [0., 0.] }, jump, ..Default::default() };
+                        go(&mut r, &mut seq, &[(1, i)]);
+                    }
+                    x = x.max((in_coach(&r, 1).x - from.x).abs());
+                    up = up.max(in_coach(&r, 1).y - from.y);
+                    if r.players[&1].deck.is_none() && r.players[&1].grounded {
+                        left += 1;
+                    }
+                }
+                went = went.min((in_coach(&r, 1).z - from.z).abs());
+                rose = rose.min(up);
+                let rate = ((yaw_of(*r.physics.bodies[r.coach_body].rotation()) - y0 + 540.) % 360. - 180.).abs() / 1.4;
+                max_rate = max_rate.max(rate);
+                if x > worst_x {
+                    worst_x = x;
+                    worst_rate = rate;
+                }
+                way = -way;
+            }
+            println!("MEASURE {runs} running jumps along the aisle at speed, keys {} (each at least {went:.2} m along, {rose:.2} m up; curves up to {max_rate:.1} deg/s): worst {worst_x:.4} m across ({worst_rate:.1} deg/s), ground ticks off the deck {left}", if relative { "relative to the carriage" } else { "as world directions" });
+            if relative {
+                assert!(runs > 20 && went > 0.5 && rose > 0.3 && left == 0 && worst_x < 0.1, "carried {worst_x:.3} m across the aisle in a curve of {worst_rate:.1} deg/s");
+            }
+        }
+    }
+    #[test]
+    fn one_steps_off_the_carriage_at_a_stop_and_stands_on_the_ground() {
+        let (mut r, mut seq) = in_carriage(0.);
+        to_cruise(&mut r, &mut seq);
+        for _ in 0..crate::ticks(30.) {
+            go(&mut r, &mut seq, &still(1));
+            if r.activities.speed == 0. {
+                break;
+            }
+        }
+        assert!(r.activities.speed == 0.);
+        // Over the bench and off the side, to the east or the west, whichever is open ground.
+        let across = *r.physics.bodies[r.coach_body].rotation() * Vector::X;
+        let side = if r.physics.cast_ray(&Ray::new(at(&r, 1) + across * 2.5 + Vector::Y, Vector::NEG_Y), 4., true, QueryFilter::default()).is_some() { 1. } else { -1. };
+        for t in 0..crate::ticks(1.2) {
+            go(&mut r, &mut seq, &[(1, Input { direction: [across.x * side, across.z * side], jump: t == 2, ..Default::default() })]);
+        }
+        for _ in 0..crate::ticks(1.) {
+            go(&mut r, &mut seq, &still(1));
+        }
+        let local = in_coach(&r, 1);
+        assert!(local.x.abs() > 1.0, "off the carriage: {local:?}");
+        assert!(r.players[&1].deck.is_none() && r.players[&1].grounded && speed(&r, 1) < 0.05, "on the ground, still: {:.2} m/s", speed(&r, 1));
+        assert!(r.envelope_trips == [0; 2]);
+    }
+    #[test]
+    fn the_row_tells_the_own_client_where_in_the_carriage_they_are() {
+        let (mut r, mut seq) = in_carriage(0.5);
+        to_cruise(&mut r, &mut seq);
+        let row = r.snapshot()["players"][0]["deck"].clone();
+        let local = in_coach(&r, 1);
+        assert!(row[0] == json!(1) && (row[3].as_f64().unwrap() as f32 - local.z).abs() < 1e-3, "{row}");
+        let over = Vector::new(row[4].as_f64().unwrap() as f32, 0., row[6].as_f64().unwrap() as f32).length();
+        assert!(over < 0.05, "standing: {over:.3} m/s over the floor at {:.2} m/s", r.activities.speed);
+        // A client that asks for it (the transport hands compact clients the motor whole, not the field) has it after the
+        // motor's tick: eight more numbers, the same ones.
+        r.players.get_mut(&1).unwrap().commands.active = true;
+        go(&mut r, &mut seq, &[(1, Input { deck: true, ..Default::default() })]);
+        let row = r.snapshot()["players"][0].clone();
+        let motor = row["motor"].as_array().unwrap();
+        assert!(motor.len() >= 8 && motor[motor.len() - 8..] == row["deck"].as_array().unwrap()[..], "{}", row["motor"]);
+        // On the ground: no such field.
+        let ground = room_at(&[[-40.0, 0.24, -48.0]]);
+        assert!(ground.snapshot()["players"][0].get("deck").is_none());
     }
     #[test]
     fn a_body_thrown_down_lies_on_the_ground_not_in_it() {
@@ -179,6 +673,91 @@ mod motion_regression {
         let feet = feet_over_ground(&r, 1);
         assert!(r.physics.bodies[b1].is_dynamic() && (-0.01..0.02).contains(&feet) && fastest < 1.5 && speed(&r, 1) < 0.05, "off on the platform: feet {feet:.3}, {fastest:.2} m/s");
         assert!(r.envelope_trips == [0; 2] && (r.physics.bodies[b1].mass() - BODY_MASS).abs() < 1e-3);
+    }
+    /// Two riders in the first carriage's aisle (`a` and `b` along it, `bx` across for the second), the express at rest
+    /// or at its cruise; each tick both are asked `keys(t)` (along the carriage: +1 its way, 0 nothing; sprint; jump).
+    fn two_riders(a: f32, b: f32, bx: f32, cruise: bool) -> (Room, u32) {
+        let mut r = room_at(&[[-40.0, 0.24, -48.0], [-38.0, 0.24, -48.0]]);
+        let rb = &r.physics.bodies[r.coach_body];
+        let (t, q) = (rb.translation(), *rb.rotation());
+        for (who, z, x) in [(1, a, 0.), (2, b, bx)] {
+            let body = r.players[&who].body;
+            r.physics.bodies[body].set_translation(t + q * Vector::new(x, 1.09 + 0.86, z), true);
+        }
+        let mut seq = 0;
+        for _ in 0..crate::ticks(1.) {
+            go(&mut r, &mut seq, &still(2));
+        }
+        if cruise {
+            r.activities.direction = -2;
+            for _ in 0..crate::ticks(6.) {
+                go(&mut r, &mut seq, &still(2));
+                if r.activities.speed > 4.5 {
+                    break;
+                }
+            }
+        }
+        (r, seq)
+    }
+    fn coach_of(r: &Room, a: i32) -> Vector {
+        let rb = &r.physics.bodies[r.coach_body];
+        rb.rotation().inverse() * (at(r, a) - rb.translation())
+    }
+    fn coach_pace(r: &Room, a: i32) -> Vector {
+        let rb = &r.physics.bodies[r.coach_body];
+        let v = r.physics.bodies[r.players[&a].body].linvel() - rb.linvel() - rb.angvel().cross(at(r, a) - rb.translation());
+        rb.rotation().inverse() * v
+    }
+    #[test]
+    #[ignore]
+    fn measure_two_riders_bumping_in_the_carriage() {
+        // RED_BUMP=<scenario> prints a per-tick trace (coach frame: x across, z along; cm and cm/s).
+        type Keys = fn(u64) -> ((f32, f32, bool, bool), (f32, f32, bool, bool));
+        let cases: [(&str, f32, f32, f32, Keys); 8] = [
+            ("walk-into-standing", -1.2, 0.4, 0., |_| ((0., 1., false, false), (0., 0., false, false))),
+            ("sprint-into-standing", -1.8, 0.4, 0., |_| ((0., 1., true, false), (0., 0., false, false))),
+            ("walk-toward", -1.2, 0.6, 0., |_| ((0., 1., false, false), (0., -1., false, false))),
+            ("same-way-sprint-behind-walk", -1.8, -0.6, 0., |_| ((0., 1., true, false), (0., 1., false, false))),
+            ("squeeze-past", -1.2, 0.6, 0.22, |_| ((0., 1., false, false), (0., -1., false, false))),
+            ("brush-standing-offset", -1.2, 0.4, 0.25, |_| ((0., 1., false, false), (0., 0., false, false))),
+            ("jump-onto-standing", -1.4, 0.4, 0., |t| ((0., 1., false, t == 20), (0., 0., false, false))),
+            ("walk-across-into-standing", -0.6, 0.4, 0., |_| ((0.3, 1., false, false), (0., 0., false, false))),
+        ];
+        let trace = std::env::var("RED_BUMP").unwrap_or_default();
+        for cruise in [false, true] {
+            for (name, a, b, bx, keys) in cases.iter() {
+                let (mut r, mut seq) = two_riders(*a, *b, *bx, cruise);
+                let (a0, b0) = (coach_of(&r, 1), coach_of(&r, 2));
+                let (mut closest, mut b_moved, mut a_stopped_at) = (9f32, 0f32, -1i64);
+                for t in 0..crate::ticks(1.4) {
+                    let rb = &r.physics.bodies[r.coach_body];
+                    let q = *rb.rotation();
+                    let input = |k: (f32, f32, bool, bool)| {
+                        let d = q * Vector::new(k.0, 0., k.1);
+                        let n = (d.x * d.x + d.z * d.z).sqrt().max(1.);
+                        Input { direction: [d.x / n, d.z / n], sprint: k.2, jump: k.3, ..Default::default() }
+                    };
+                    let (ka, kb) = keys(t);
+                    go(&mut r, &mut seq, &[(1, input(ka)), (2, input(kb))]);
+                    let (pa, pb) = (coach_of(&r, 1), coach_of(&r, 2));
+                    let gap = Vector::new(pb.x - pa.x, 0., pb.z - pa.z).length();
+                    closest = closest.min(gap);
+                    b_moved = b_moved.max(Vector::new(pb.x - b0.x, 0., pb.z - b0.z).length());
+                    if a_stopped_at < 0 && t > 5 && coach_pace(&r, 1).z.abs() < 0.3 {
+                        a_stopped_at = t as i64;
+                    }
+                    if trace.split(',').any(|s| s == *name) {
+                        let (va, vb) = (coach_pace(&r, 1), coach_pace(&r, 2));
+                        println!("BUMP {name} c{} t{t} A {:.1},{:.1},{:.1} v{:.0},{:.0},{:.0} B {:.1},{:.1},{:.1} v{:.0},{:.0},{:.0} gap {:.1}", cruise as u8,
+                            pa.x * 100., pa.y * 100., pa.z * 100., va.x * 100., va.y * 100., va.z * 100., pb.x * 100., pb.y * 100., pb.z * 100., vb.x * 100., vb.y * 100., vb.z * 100., gap * 100.);
+                    }
+                }
+                let (pa, pb) = (coach_of(&r, 1), coach_of(&r, 2));
+                println!("MEASURE bump {name} cruise={cruise}: A ends {:.1} cm above B", (pa.y - pb.y) * 100.);
+                println!("MEASURE bump {name} cruise={cruise}: closest {:.1} cm, B moved {:.1} cm (end {:+.1},{:+.1}), A went {:+.1},{:+.1} cm, A slowed <0.3 at tick {a_stopped_at}, trips {:?}",
+                    closest * 100., b_moved * 100., (pb.x - b0.x) * 100., (pb.z - b0.z) * 100., (pa.x - a0.x) * 100., (pa.z - a0.z) * 100., r.envelope_trips);
+            }
+        }
     }
     #[test]
     fn one_seated_is_not_moved_by_who_walks_into_them_and_stands_up_on_the_floor() {

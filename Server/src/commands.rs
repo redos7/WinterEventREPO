@@ -16,6 +16,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
+/// Jump, crouch, sprint, and the express's body the view is relative to (bits 3 and up: none, or one of its
+/// `TRAIN_CARS + 1` bodies).
+pub const MAX_FLAGS: f32 = (7 + 8 * (crate::activities::TRAIN_CARS + 1)) as f32;
 /// Runs of identical commands from `first` on: `[direction x, direction z, yaw, vertical, flags, count]`, flags
 /// 1 jump (pressed for this tick), 2 crouch, 4 sprint.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -33,6 +36,9 @@ pub struct Command {
     pub jump: bool,
     pub crouch: bool,
     pub sprint: bool,
+    /// 0: the view and keys are the world's; d + 1: relative to the express's body d (`Room::deck_yaws`), flag bits
+    /// 3 and up (2.25; a client sends it only to a world that says "deck").
+    pub deck: u8,
 }
 impl Command {
     fn idle(&self) -> bool {
@@ -109,7 +115,7 @@ impl Queue {
                 return Err("invalid_commands");
             }
             let [x, z, _, vertical, flags, count] = *run;
-            if count < 1. || count.fract() != 0. || flags < 0. || flags > 7. || flags.fract() != 0. || x * x + z * z > 1.001 || vertical.abs() > 1. {
+            if count < 1. || count.fract() != 0. || flags < 0. || flags > MAX_FLAGS || flags.fract() != 0. || x * x + z * z > 1.001 || vertical.abs() > 1. {
                 return Err("invalid_commands");
             }
             total += count as u32;
@@ -121,7 +127,7 @@ impl Queue {
         let mut index = commands.first;
         for run in &commands.runs {
             let flags = run[4] as u32;
-            let command = Command { direction: [run[0], run[1]], yaw: run[2], vertical: run[3], jump: flags & 1 != 0, crouch: flags & 2 != 0, sprint: flags & 4 != 0 };
+            let command = Command { direction: [run[0], run[1]], yaw: run[2], vertical: run[3], jump: flags & 1 != 0, crouch: flags & 2 != 0, sprint: flags & 4 != 0, deck: (flags >> 3) as u8 };
             for _ in 0..run[5] as u32 {
                 self.insert(index, command);
                 index = index.wrapping_add(1);
@@ -404,9 +410,13 @@ mod tests {
     #[test]
     fn refuses_nonsense() {
         let mut q = Queue::default();
-        for bad in [[f32::NAN, 0., 0., 0., 0., 1.], [1., 1., 0., 0., 0., 1.], [0., 0., 0., 0., 9., 1.], [0., 0., 0., 0., 0., 0.], [0., 0., 0., 0., 0., 65.], [0., 0., 0., 2., 0., 1.]] {
+        for bad in [[f32::NAN, 0., 0., 0., 0., 1.], [1., 1., 0., 0., 0., 1.], [0., 0., 0., 0., MAX_FLAGS + 1., 1.], [0., 0., 0., 0., 2.5, 1.], [0., 0., 0., 0., 0., 0.], [0., 0., 0., 0., 0., 65.], [0., 0., 0., 2., 0., 1.]] {
             assert!(q.receive(&Commands { first: 0, runs: vec![bad] }).is_err(), "{bad:?}");
         }
         assert!(!q.active);
+        // (2.25) bits 3 and up: the express's body the view is relative to (here the first carriage, body 1).
+        q.receive(&Commands { first: 0, runs: vec![[0., 1., 10., 0., 1. + 8. * 2., 1.]] }).unwrap();
+        let c = q.pending.back().expect("kept").1;
+        assert!(c.jump && c.deck == 2 && c.yaw == 10.);
     }
 }
