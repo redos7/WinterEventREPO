@@ -1172,3 +1172,19 @@ fn a_curling_side_that_leaves_mid_match_passes_its_stones_and_the_match_is_score
     }
 }
 
+#[test]
+fn a_curling_match_nobody_scores_in_is_won_by_neither() {
+    // Both sides in, nobody throws (or nothing reaches the house): the clock runs out level at 0:0.
+    let mut g = Game::new(4, 12);
+    g.team(1, &[1, 2]);
+    g.team(2, &[3, 4]);
+    g.host(QuestCommand::Start { team: 1, room: "curling".into() }).unwrap();
+    g.secs(2.);
+    g.host(QuestCommand::Start { team: 2, room: "curling".into() }).unwrap();
+    let limit = g.room("curling")["limit"].as_f64().unwrap();
+    g.secs(limit + 2.);
+    let results: Vec<Value> = g.snap()["quest"]["results"].as_array().unwrap().iter().filter(|r| r["room"] == "curling").cloned().collect();
+    assert_eq!(results.len(), 2, "{results:?}");
+    assert!(results.iter().all(|r| r["outcome"] == "timeout" && r["points"] == 0), "a 0:0 match pays nobody: {results:?}");
+}
+
