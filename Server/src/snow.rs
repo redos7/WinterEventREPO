@@ -1391,8 +1391,8 @@ impl Room {
                             }
                             self.snow.rolls.insert(key, self.tick);
                             let pace = v.dot((at - q).try_normalize().unwrap_or(Vector::ZERO)).max(0.);
-                            let fight = SNOW_FELL_FIGHT[(self.snow.fight as usize).min(3)].max(0.25);
-                            let chance = snow_fell_chance(self.snow.lumps[t].radius, pace, fight * if top { SNOW_TOPPLE_HEAD } else { SNOW_TOPPLE_BODY });
+                            // The host's snow fight setting is about players only (owner, 2.25): snowmen come apart the same at every level.
+                            let chance = snow_fell_chance(self.snow.lumps[t].radius, pace, if top { SNOW_TOPPLE_HEAD } else { SNOW_TOPPLE_BODY });
                             let dice = snow_dice(self.tick, k, -(m as i32) - 1);
                             if snow_trace() {
                                 eprintln!("snow_trace tick {} snowman {m} lump {place} hit by r {:.2} at {pace:.2} chance {chance:.3} dice {dice:.3}", self.tick, self.snow.lumps[t].radius);
