@@ -165,7 +165,7 @@ namespace StarlightCabaret
                 var t=teams.FirstOrDefault(x=>(int)x["id"]==team);
                 return "«Старт» отправит: "+TeamLabel(teams,team)+(t==null?"":" ("+((JArray)t["members"]).Count+")")+" · сменить — кнопкой «Старт: …» внизу";
             }
-            if(view==View.Gifts)return StallGifts.Summary()??"Подарок кладётся в сумку (клавиши 6–9), монеты не тратятся; пришедшим позже не достаётся · "+keys;
+            if(view==View.Gifts)return StallGifts.Summary()??"Подарок ложится в свободный слот инвентаря (клавиши 1–3), монеты не тратятся; пришедшим позже не достаётся · "+keys;
             return keys;
         }
         static string Short(string text,int most)=>text==null?"":text.Length<=most?text:text.Substring(0,most-1)+"…";
@@ -226,7 +226,7 @@ namespace StarlightCabaret
             var players=((JArray)world["players"]).Cast<JObject>().ToArray();var teams=((JArray)quest["teams"]).Cast<JObject>().ToArray();
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];
             string now=view+"|"+page+"|"+team+"|"+size+"|"+hide+"|"+confirming+"|"+quest.ToString(Newtonsoft.Json.Formatting.None).GetHashCode()+"|"+string.Join(",",players.Select(p=>(int)p["actor"]+":"+(string)p["role"]?["kind"]+":"+p["role"]?["follow"]+":"+p["wing"]))
-                +"|"+world["stage_roles"]?["broadcast"]+"|"+playerFilter+"|"+cameraFilter+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Lights?"|"+HallLightScenes.Signature:"")+((view==View.Screen||view==View.Films)?"|"+ScreenConsole.Signature(world):"")+(view==View.Gifts?"|"+StallGifts.Signature:"");
+                +"|"+world["stage_roles"]?["broadcast"]+"|"+playerFilter+"|"+cameraFilter+"|"+StageRoles.Mine?["role"]?.ToString(Newtonsoft.Json.Formatting.None)+(view==View.Lights?"|"+HallLightScenes.Signature:"")+((view==View.Screen||view==View.Films)?"|"+ScreenConsole.Signature(world):"")+(view==View.Gifts?"|"+StallGifts.Signature():"");
             if(!force&&now==signature)return;signature=now;
             popup.bodyTextMesh.text="";int liveRow=-1;Func<string> freshLive=null;
             var area=list;int capacity=Capacity;
