@@ -147,8 +147,19 @@ namespace StarlightCabaret {
     return "<color=#8FA3C8>"+(i+1)+".</color><pos=11%>"+name.Replace("<","‹")+"<pos=84%><color=#FFD15A>"+(int)e["points"]+"</color>";}
    string title="ОЧКИ ВЕЧЕРА",left=string.Join("\n",Enumerable.Range(0,Mathf.Min(8,rows.Length)).Select(Row)),right=string.Join("\n",Enumerable.Range(8,Mathf.Max(0,rows.Length-8)).Select(Row));
    var hunt=quest["hunt"] as JObject;int goal=(int?)NativeCabaretClient.QuestDefs?["goal"]??12;
-   string note=hunt!=null&&(bool?)hunt["running"]==true?"Поиск: "+QuestRooms.HuntKind(hunt).name+" · найдено "+((JArray)hunt["found"]).Count+" из "+(int)hunt["count"]+" · "+((int?)hunt["remaining"]??0)/60+":"+(((int?)hunt["remaining"]??0)%60).ToString("00"):"Часы усадьбы: "+((int?)quest["minutes"]??0)+" из "+goal;
+   string note=hunt!=null&&(bool?)hunt["running"]==true?"Поиск: "+QuestRooms.HuntKind(hunt).name+" · найдено "+((JArray)hunt["found"]).Count+" из "+(int)hunt["count"]+" · "+((int?)hunt["remaining"]??0)/60+":"+(((int?)hunt["remaining"]??0)%60).ToString("00"):quest["solved"]!=null?((ulong?)quest["struck"]??0)!=0?"Полночь пробила":"До полуночи: решено "+(int)quest["solved"]+" комнат из "+((int?)quest["goal"]??goal):"Часы усадьбы: "+((int?)quest["minutes"]??0)+" из "+goal;
    if(rows.Length==0)left="<color=#8FA3C8>Пока никто не заработал очков</color>";
+   // Room records (2.25): every other eight seconds the board shows the best solve of each room this evening.
+   // (Not while a hunt runs: then the board is the hunt's.)
+   if(quest["records"] is JObject records&&records.Count>0&&!(hunt!=null&&(bool?)hunt["running"]==true)&&((int)(Time.unscaledTime/8f))%2==1)
+   {
+    var defs=NativeCabaretClient.QuestDefs?["rooms"] as JArray;var all=quest["alltime"] as JObject;
+    var recs=(defs??new JArray()).Where(d=>records[(string)d["id"]] is JObject).Select(d=>{var r=(JObject)records[(string)d["id"]];string team=(string)r["name"];if(string.IsNullOrWhiteSpace(team))team="Команда "+(int)r["team"];if(team.Length>12)team=team.Substring(0,11)+"…";
+     int sec=(int)r["seconds"];string lvl=(string)r["level"]=="hard"?" <color=#FF8A6A>сл</color>":(string)r["level"]=="easy"?" <color=#8FA3C8>лг</color>":"";bool ever=all!=null&&JToken.DeepEquals(all[(string)d["id"]],r);
+     return (string)d["title"]+"<pos=46%>"+team.Replace("<","‹")+"<pos=82%><color=#FFD15A>"+sec/60+":"+(sec%60).ToString("00")+"</color>"+lvl+(ever?" <color=#FFD15A>*</color>":"");}).ToArray();
+    title="РЕКОРДЫ КОМНАТ";left=string.Join("\n",recs.Take(8));right=string.Join("\n",recs.Skip(8).Take(8));
+    note="сл — на сложном · лг — на лёгком · * — рекорд за всё время";
+   }
    if(boardTitle.text!=title)boardTitle.text=title;if(boardNote.text!=note)boardNote.text=note;if(boardLeft.text!=left)boardLeft.text=left;if(boardRight.text!=right)boardRight.text=right;
    BoardText=title+" | "+note+" | "+left.Replace("\n"," / ")+" | "+right.Replace("\n"," / ");
    return true;
