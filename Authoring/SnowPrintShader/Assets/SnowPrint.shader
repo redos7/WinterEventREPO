@@ -121,9 +121,9 @@ Shader "StarlightCabaret/SnowPrint"
             float3 bent=normalize(N+dw-N*dot(dw,N));
             o.Bent=bent;
 
-            half trod=saturate(trodden+flat*.8);
+            half trod=saturate(trodden+flat);
             fixed3 snow=_Color.rgb;
-            snow*=lerp(1.28,.78,trod);
+            snow*=lerp(1.28,.78,trod)*lerp(1,.86,flat);
             snow*=lerp(.62,1,contact);
             snow*=lerp(.94,1.04,saturate(.5+t.y*2));
             // packed at the bottom (darker, duller), loose and bright on the lip

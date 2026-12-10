@@ -1,9 +1,9 @@
 {
   "editor": "6000.3.28f1",
   "target": "StandaloneWindows64/D3D11",
-  "bundle": "7a2273522c945d8adc6ae56ccf7f118c2d75cb8ccff3d65ee857ff1b23a33b7b",
+  "bundle": "64cc2dc7544e703e60720ead952780ed151d1882fa414257334ed21b4ec2adf4",
   "sources": {
     "Assets/Editor/SnowPrintBundle.cs": "4f828d308aed9ea03ee6f95c4788ad5e0c870061908ba27262a7c4c53b479167",
-    "Assets/SnowPrint.shader": "03f64a26c3eb1a5016191b7018b57dd0a06840a1a6221382fcf1ab794ed6a7c9"
+    "Assets/SnowPrint.shader": "4cc8a742dd34d1679732c9e02510daec6d2a8ef52e071e3b01868df47f1702fc"
   }
 }
