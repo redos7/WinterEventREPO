@@ -56,10 +56,10 @@ namespace StarlightCabaret
             // Children are placed from the top-left corner: the layer's pivot is moved there.
             layer.pivot=new Vector2(0,1);layer.anchoredPosition=new Vector2(-W/2,H/2);
             title=kit.Text("Desk title",layer,16,17,130,20,21,Color.white);title.font=header.font;title.text=host?"ВЕДУЩИЙ":"ОПЕРАТОР";
-            hall=kit.Text("Hall count",layer,W-230,17,214,14,12.5f,DeskKit.Ink,TextAlignmentOptions.Right);
+            hall=kit.Text("Hall count",layer,W-250,17,234,15,13.5f,DeskKit.Ink,TextAlignmentOptions.Right);
             BuildTabs();
             if(host)BuildHostBar();else BuildOperatorBar();
-            notice=kit.Text("Desk notice",layer,110,Foot+14,W-126,14,11.5f,DeskKit.Dim,TextAlignmentOptions.Right);
+            notice=kit.Text("Desk notice",layer,110,Foot+14,W-126,15,12.5f,DeskKit.Dim,TextAlignmentOptions.Right);
             back=popup.okButton;back.transform.SetParent(layer,false);back.maxWidth=float.PositiveInfinity;back.transform.localScale=Vector3.one*.74f;kit.Place(back,16,Foot+14);
             opened=Time.unscaledTime;
             var under=Under(page);beneath=under?under.GetComponent<CanvasGroup>():null;if(beneath){beneathAlpha=beneath.alpha;beneath.alpha=0;}
