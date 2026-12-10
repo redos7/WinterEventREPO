@@ -952,8 +952,10 @@ impl Room {
                 // It caught whoever is nearest, if anybody is that near: one lump, one person. Come down on
                 // something, only somebody it came down on.
                 let away = |q: &Vector| Vector::new(q.x - at.x, 0., q.z - at.z).length();
+                // (Never its own thrower, just let go of it: one's own ball breaking at one's feet has caught nobody.)
                 let mut hit: Vec<i32> = people
                     .iter()
+                    .filter(|(a, ..)| !(own.1 && *a == own.0))
                     .filter(|(_, q, _, _, half)| if below { away(q) < r + 0.3 && (q.y + half - (at.y - r)).abs() < 0.3 } else { away(q) < r + 0.55 && (q.y - at.y).abs() < half + r + 0.25 })
                     .min_by(|a, b| away(&a.1).total_cmp(&away(&b.1)))
                     .map(|(a, ..)| *a)
@@ -2427,5 +2429,48 @@ mod snow_regression {
             eprintln!("HITM {row}");
         }
         eprintln!("HITM SUMMARY touched {touched} told {told}");
+    }
+}
+#[cfg(test)]
+mod hit_place {
+    use super::*;
+    use crate::physics::*;
+    /// Where on the grounds a snow fight can be staged for the stand (agent hit): snow underfoot all along a 20 m line,
+    /// nothing in the way of a throw at 0.5-1.6 m along it. `cargo test --release --lib hit_place -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn hit_place() {
+        let map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+        let map = Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap());
+        let r = Room::new("place".into(), map, 1).unwrap();
+        let mut found = Vec::new();
+        for x in (-44..46).step_by(2) {
+            for z in (-68..31).step_by(2) {
+                for (dx, dz) in [(1f32, 0f32), (0., 1.)] {
+                    let start = r.map.point([x as f32, 0., z as f32]);
+                    let mut ok = true;
+                    let mut ys = Vec::new();
+                    for k in 0..=20 {
+                        let (mx, mz) = (x as f32 + dx * k as f32, z as f32 + dz * k as f32);
+                        let top = r.physics.cast_ray(&Ray::new(r.map.point([mx, 6., mz]), Vector::NEG_Y), 9., true, QueryFilter::default().exclude_sensors());
+                        let Some((_, d)) = top else { ok = false; break };
+                        let y = r.map.point([mx, 6., mz]).y - d;
+                        ys.push(y);
+                        if !r.map.snowy(r.map.point([mx, 0., mz]).x, y, r.map.point([mx, 0., mz]).z) { ok = false; break; }
+                    }
+                    if !ok || ys.iter().cloned().fold(f32::MIN, f32::max) - ys.iter().cloned().fold(f32::MAX, f32::min) > 0.4 { continue; }
+                    let y0 = ys[0];
+                    for h in [0.5f32, 1.0, 1.6] {
+                        for side in [-1f32, 0., 1.] {
+                            let a = Vector::new(start.x + dz * side, y0 + h, start.z + dx * side);
+                            if r.physics.cast_ray(&Ray::new(a, Vector::new(dx, 0., dz)), 20., true, QueryFilter::default().exclude_sensors()).is_some() { ok = false; }
+                        }
+                    }
+                    if ok { found.push((x, z, dx as i32, dz as i32, y0)); }
+                }
+            }
+        }
+        for f in &found { eprintln!("HITPLACE map x {} z {} along ({}, {}) ground {:.2}", f.0, f.1, f.2, f.3, f.4); }
+        eprintln!("HITPLACE {} lines", found.len());
     }
 }
