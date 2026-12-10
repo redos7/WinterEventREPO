@@ -102,7 +102,7 @@ def icicles(tris,verts,faces,seed,cell=.1,limit=420):
         x=X0+(i+.5+di*.45)*cell;z=Z0+(j+.5+dj*.45)*cell
         if any((x-a)**2+(z-b)**2<(.16+.3*rnd.random())**2 for a,b in taken):continue
         if len(taken)>=limit:break
-        taken.append((x,z));L=.10+.42*rnd.random()**1.7;r=.018+.022*rnd.random()+L*.04
+        taken.append((x,z));L=.16+.55*rnd.random()**1.5;r=.03+.025*rnd.random()+L*.05
         top_y=y-.06;sides=5;ang=rnd.random()*6.28
         base=len(verts)
         for s in range(sides):
@@ -166,5 +166,5 @@ def build(layout,cab,estate=None):
     for n in roofs:
         t=[t for _,t in estate[n]]
         summary['icicles '+n.split(' | ')[0]]=icicles(t,iv,ifc,sum(map(ord,n))+7,limit=90)
-    parts=[('Grounds snow caps','Fresh snow',cv,cf,smooth_normals(cv,cf)),('Grounds icicles','Ice edge',iv,ifc,smooth_normals(iv,ifc))]
+    parts=[('Grounds snow caps','Fresh snow',cv,cf,smooth_normals(cv,cf)),('Grounds icicles','Frost star',iv,ifc,smooth_normals(iv,ifc))]
     return parts,summary

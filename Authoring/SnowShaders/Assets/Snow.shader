@@ -18,7 +18,7 @@ Shader "StarlightCabaret/Snow"
         _RippleTile ("Ripple tile (m)", Float) = 2.2
         _RippleRelief ("Ripple relief", Range(0,2)) = 1
         _Sparkle ("Glints", Range(0,4)) = 1.4
-        _SparkleCell ("Glint cell (m)", Float) = .045
+        _SparkleCell ("Glint cell (m)", Float) = .065
         _Shade ("Cold in shade", Color) = (.80,.92,1.18,1)
         _Wrap ("Light soaking in", Range(0,1)) = .45
         _Rim ("Crest rim", Range(0,2)) = .7
@@ -96,7 +96,7 @@ Shader "StarlightCabaret/Snow"
             o.Bent=bent;
 
             fixed3 snow=_Color.rgb;
-            snow*=lerp(1.10,.80,trodden);                        // fluffy bright drifts, darker compacted paths
+            snow*=lerp(1.28,.78,trodden);                        // fluffy bright drifts, darker compacted paths
             snow*=lerp(.62,1,contact);                           // where snow meets walls, posts, trunks
             snow*=lerp(.94,1.04,saturate(.5+t.y*2));             // the ripples' lee side a touch darker
             o.Albedo=snow;
@@ -115,7 +115,7 @@ Shader "StarlightCabaret/Snow"
             float3 jitter=(r-.5)*2;
             o.Glint=normalize(bent*1.6+jitter);
             half dist=length(_WorldSpaceCameraPos-i.worldPos);
-            o.Glitter=_Sparkle*round_*step(.55,hash13(cell+17.1))*(1-smoothstep(9,26,dist))*(1-.75*trodden);
+            o.Glitter=_Sparkle*round_*step(.6,hash13(cell+17.1))*(1-smoothstep(14,34,dist))*(1-.75*trodden);
         }
 
         half4 LightingSnow(SurfaceOutputSnow s, half3 viewDir, UnityGI gi)
@@ -129,8 +129,8 @@ Shader "StarlightCabaret/Snow"
             c.rgb+=s.Albedo*gi.light.color*wrap*half3(.55,.78,1.15)*.9;
             // a glint: the facet mirrors this light into the eye
             half3 h=normalize(L+viewDir);
-            half g=pow(saturate(dot(s.Glint,h)),220)*s.Glitter;
-            c.rgb+=gi.light.color*g*6*saturate(nl*4);
+            half g=pow(saturate(dot(s.Glint,h)),160)*s.Glitter;
+            c.rgb+=gi.light.color*g*10*saturate(nl*4+.15);
             // a crest against the sky: a little of the light coming round it
             half rim=pow(1-saturate(dot(s.Bent,viewDir)),4)*s.Rim;
             c.rgb+=rim*(gi.light.color*.25*saturate(nl+.3)+gi.indirect.diffuse*.55)*s.Albedo*2;
