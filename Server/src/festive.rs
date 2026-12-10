@@ -252,7 +252,8 @@ mod festive_tests {
         assert!(act(&mut r, 3, "use").is_err());
         act(&mut r, 3, "equip").unwrap();
         assert_eq!(act(&mut r, 3, "use").unwrap_err(),"out_of_reach");
-        assert_eq!(r.festive_snapshot()["fires"].as_array().unwrap().len(),3);
+        // The hearth, the courtyard brazier, the north glade fire and the one on the lineman's lodge floor (2.25).
+        assert_eq!(r.festive_snapshot()["fires"].as_array().unwrap().len(),4);
         for i in 0..r.map.fires.len() {
             move_to_fire(&mut r,i);
             act(&mut r, 3, "use").unwrap();

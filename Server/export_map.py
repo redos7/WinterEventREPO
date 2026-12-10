@@ -3,6 +3,8 @@ import argparse,hashlib,json,pathlib,struct,subprocess
 p=argparse.ArgumentParser();p.add_argument('source_repo');p.add_argument('--drinks-only',action='store_true');p.add_argument('--props-only',action='store_true');p.add_argument('--ref',default='origin/main');a=p.parse_args()
 # Physics props are authored by hand in data/props.json (see PROPS.md), not in the GLB.
 props=json.loads((pathlib.Path(__file__).parent/'data/props.json').read_text())
+# A prop on a pin (Server/src/hinge.rs) says so in props.json; the map keeps the pins apart, by the prop's index.
+hinges=[dict(prop=i,**p.pop('hinge')) for i,p in enumerate(props) if 'hinge' in p]
 # The quest wing (Authoring/quest_wing.py): its room props follow the estate's,
 # so the room definitions' prop indices are shifted past them.
 quest_path=pathlib.Path(__file__).parent/'data/quest.json';quest=None
@@ -101,6 +103,14 @@ def dress(m):
   box=dict(name='Grounds line lantern',center=[x,round(y+1.15,3),z],size=[.24,2.5,.24],yaw=0.0);m['colliders'].append(box);added.append(box)
  for tree in layout['trees']:
   box=dict(name='Grounds spruce',center=[tree['at'][0],1.0,tree['at'][1]],size=[.82,2.6,.82],yaw=0.0);m['colliders'].append(box);added.append(box)
+ # The places off the paths (Authoring/places.py -> Mod/Places/places.json; Mod/Places.cs draws them): their walls,
+ # loft and bench as boxes, their roofs and blown-in snow as triangles, and the pins the doors and lanterns turn on.
+ m['colliders']=[c for c in m['colliders'] if not c.get('name','').startswith('Places ')]
+ m['meshes']=[x for x in m['meshes'] if not x['name'].startswith('Places ')]
+ offpath=json.loads((pathlib.Path(__file__).resolve().parents[1]/'Mod/Places/places.json').read_text())
+ for box in offpath['colliders']:m['colliders'].append(box);added.append(box)
+ for mesh in offpath['meshes']:m['meshes'].append(dict(name=mesh['name'],vertices=mesh['vertices'],triangles=mesh['triangles'],snow=mesh['snow']))
+ m['hinges']=hinges
  # Ice: the pond, by the very outline the client draws its shore with (sixty-four radii in the layout). On it
  # the walk is slow to start and slow to stop (Server/src/motor.rs), and things and fallen bodies slide.
  pond=layout['pond'];n=len(pond['shore'])
@@ -122,8 +132,24 @@ def dress(m):
  # triangles to stand on, slide down and throw at. The drifts and the embankment are snow one packs a snowball on.
  m['meshes']=[x for x in m['meshes'] if not x['name'].startswith('Grounds ')]
  terrain=json.loads((grounds/'terrain.json').read_text())
+ # Under the places off the paths the drifts are let down to the plain (Mod/Places.cs Places.Flatten draws the same).
+ def flatten(vertices):
+  flat=[]
+  for f in offpath.get('flat',[]):
+   a=math.radians(f['facing']);flat.append((f['centre'][0],f['centre'][1],math.cos(a),math.sin(a),f['half'][0],f['half'][1],f['band'],f['ground']))
+  out=[]
+  for v in vertices:
+   x,y,z=v
+   for cx,cz,c,s_,hx,hz,band,g in flat:
+    if y<=g:continue
+    lx=(x-cx)*c+(z-cz)*s_;lz=-(x-cx)*s_+(z-cz)*c
+    d=max(abs(lx)-hx,abs(lz)-hz,0.)
+    if d>=band:continue
+    k=d/band;k=k*k*(3-2*k);y=round(g+(y-g)*k,4)
+   out.append([x,y,z])
+  return out
  for part in terrain['parts']:
-  if part.get('collide'):m['meshes'].append(dict(name=part['name'],vertices=part['vertices'],triangles=part['triangles'],snow=bool(part.get('snow'))))
+  if part.get('collide'):m['meshes'].append(dict(name=part['name'],vertices=flatten(part['vertices']),triangles=part['triangles'],snow=bool(part.get('snow'))))
  # Ground that is snow (one packs a snowball on it, and a lump rolled over it grows): the plain round the
  # buildings, the fields beyond it and the courtyard.
  m['snow']=[dict(min=[round(c['center'][0]-c['size'][0]/2,3),round(c['center'][2]-c['size'][2]/2,3)],max=[round(c['center'][0]+c['size'][0]/2,3),round(c['center'][2]+c['size'][2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
