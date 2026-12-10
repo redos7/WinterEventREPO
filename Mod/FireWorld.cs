@@ -99,7 +99,7 @@ namespace StarlightCabaret
             Debug.Log("[Starlight Cabaret] Fires: campfire at " + foot.ToString("F2") + (model ? " on " + model.name : ""));
         }
 
-        // 2.25 pass 2: the quest wing's closed fires — the kitchen stove, and the coal bins by the boiler and the stove —
+        // 2.25 pass 2: the quest wing's closed fires — the kitchen stove, and every coal bin (boiler, kitchen, cellar) —
         // glow (FireFx.ClosedGlow). Cosmetic only: no heat of the world's, quest logic untouched.
         void BindWing()
         {
@@ -113,9 +113,8 @@ namespace StarlightCabaret
             foreach (var s in stoves) if (ClosedGlow.Stove(wing.transform, s)) n++;
             foreach (var b in rs.Where(r => r.name.StartsWith("coal_bin")))
             {
-                var c = b.bounds.center;
-                bool hot = stoves.Any(s => (s.bounds.center - c).magnitude < 3.2f) || boilers.Any(s => (s.bounds.center - c).magnitude < 4.8f);
-                if (hot && ClosedGlow.CoalBin(wing.transform, b)) bins++;
+                // Every coal bin glows, the cellar's too (owner, 10 Dec): it was only those by a stove or a boiler.
+                if (ClosedGlow.CoalBin(wing.transform, b)) bins++;
             }
             Debug.Log("[Starlight Cabaret] Fires: " + n + " stove(s) and " + bins + " coal bin(s) glowing in the wing");
         }
