@@ -8,6 +8,7 @@ Shader "StarlightCabaret/Liquid"
         _Body ("Colour in it", Color) = (.4,.2,.1,1)
         _Absorb ("Absorption per metre (rgb), glass (w)", Vector) = (40,60,80,0)
         _Shape ("Axis, bottom, lip, widest", Vector) = (0,0,.1,.05)
+        _Ambient ("The room's ambient light on the drinks", Color) = (.055,.045,.075,1)
         _Finish ("Smooth, foam, fizz, paint", Vector) = (.9,0,0,1)
     }
     SubShader
@@ -53,13 +54,13 @@ Shader "StarlightCabaret/Liquid"
             float3 c=albedo*lit*nl+lit*nl*Spec(N,V,L,smooth)*(.04+.5*Fresnel(nv))*(1-.5*_Finish.y);
             if(basePass)
             {
-                c+=albedo*ShadeSH9(float4(N,1));
+                c+=albedo*_Ambient.rgb;
                 float f=Fresnel(nv);
                 c+=Env(N,V,smooth)*f*(s.cap?1:.3)*(1-.55*_Finish.y);
                 // The meniscus's rim catches the room's light as a thin bright line.
                 c+=Env(N,V,.6)*edge*edge*.18*(1-_Finish.y);
                 // Fizz: points that catch the light and go.
-                if(s.cap&&_Finish.z>0){float2 cell=floor(s.at.xz*700);float g=step(.988,Hash(cell+floor(_Time.y*7+Hash(cell)*7)));c+=g*_Finish.z*(.4+ShadeSH9(float4(0,1,0,1))*6);}
+                if(s.cap&&_Finish.z>0){float2 cell=floor(s.at.xz*700);float g=step(.988,Hash(cell+floor(_Time.y*7+Hash(cell)*7)));c+=g*_Finish.z*(.4+_Ambient.rgb*6);}
             }
             return c;
         }

@@ -81,7 +81,7 @@ namespace StarlightCabaret
                 float tuck=-.0006f;shape.Volume(tuck,out var vv,out var vn,out var vt);
                 volume=new Mesh{name="Drink volume • "+Files[index],vertices=vv,normals=vn};volume.SetTriangles(vt,0,true);volume.UploadMeshData(true);assets.Add(volume);
                 drink=new Material(drinkShader){name=Files[index]+" liquid",enableInstancing=true};assets.Add(drink);
-                drink.SetTexture("_PaintTex",paint);drink.SetColor("_Body",shape.Body);drink.SetVector("_Absorb",Absorb[index]);
+                drink.SetTexture("_PaintTex",paint);var amb=new Color(.055f,.045f,.075f);drink.SetColor("_Ambient",amb);drink.SetColor("_Body",shape.Body);drink.SetVector("_Absorb",Absorb[index]);
                 drink.SetVector("_Shape",new Vector4(shape.K.Axis,shape.Bottom,shape.K.Lip,shape.RadiusMost));drink.SetVector("_Finish",Finish[index]);drink.SetFloatArray("_Profile",shape.Profile(tuck));
             }
             liquids[index]=new DrinkLiquid.Look{Shape=shape,Volume=volume,Drink=drink,Surface=surface,Body=body,Finish=mat,Raft=Raft(shape,Files[index]),Dregs=Dregs(shape,Files[index]),Remains=dregs,

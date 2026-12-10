@@ -11,7 +11,8 @@
 #include "AutoLight.cginc"
 
 sampler2D _PaintTex;
-float4 _Body;          // the drink's own colour, seen in it (scattered)
+float4 _Body;
+float4 _Ambient;      // the cups' own ambient (one colour: the hall's night), so that nothing per cup breaks instancing          // the drink's own colour, seen in it (scattered)
 float4 _Absorb;        // how much of red, green and blue a metre of it takes (Beer–Lambert), w: 1 for a glass
 float4 _Shape;         // x axis offset, y bottom, z lip, w the inner wall's widest radius
 float4 _Finish;        // x smoothness, y foam (froth: matte, fine-grained), z fizz (sparkle), w paint strength over the depth colour

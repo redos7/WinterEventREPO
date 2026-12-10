@@ -30,9 +30,9 @@ namespace StarlightCabaret
         readonly List<Spill> spills=new List<Spill>();
         AudioClip splashSound,pourSound;
         float held=-1,wetUntil;int wetKind;bool thrown;
-        // The holder's own spill, shown the moment the cup in hand passes the server's limits (Server/src/drinks.rs: tipped past
-        // CUP_SPILL_UP, or faster than CUP_SPILL_SPEED); the server's word that follows is not shown a second time.
-        const float CupSpillUp=.4f,CupSpillSpeed=7f;readonly float[] predictedAt;
+        // The holder's own spill, shown the moment the cup in hand tips past the server's limit (Server/src/drinks.rs:
+        // CUP_SPILL_UP); the server's word that follows is not shown a second time.
+        const float CupSpillUp=.4f;readonly float[] predictedAt;readonly int[] tipped;
         // The stall's stock: one cup of each kind after the tables' thirty (Server/src/drinks.rs).
         internal const int Stock=6;readonly Texture2D[] pictures=new Texture2D[Stock];int boughtKind=-1;float boughtAt=-10;
         internal CabaretDrinks(VenueModel hall)
@@ -45,7 +45,7 @@ namespace StarlightCabaret
             for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;}
             // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
             for(int k=0;k<Stock;k++){vessels[places.Length+k]=models.Create(k,hall.Root.transform);vessels[places.Length+k].SetActive(false);}
-            liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();predictedAt=Enumerable.Repeat(-10f,vessels.Length).ToArray();
+            liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();predictedAt=Enumerable.Repeat(-10f,vessels.Length).ToArray();tipped=new int[vessels.Length];
         }
         // ---- what the server says, shown
         internal void Frame()
@@ -82,11 +82,14 @@ namespace StarlightCabaret
                 bool inHand=root&&prop>=0&&prop==NativeProps.InHand;liquids[i].Held=inHand;
                 if(inHand&&sips>0&&!liquids[i].SpilledEmpty&&!liquids[i].Predicted&&Time.unscaledTime-predictedAt[i]>2f)
                 {
-                    var v=liquids[i].Velocity;
-                    if(vessel.transform.up.y<CupSpillUp||v.sqrMagnitude>CupSpillSpeed*CupSpillSpeed)
+                    // Only a tip is foreseen (the hand's pose is this client's own, so its tilt is what the server will
+                    // have, a little past the line for safety); a swing too fast is left to the server, whose cup's
+                    // speed is not the eased one seen here.
+                    var v=liquids[i].Velocity;tipped[i]=vessel.transform.up.y<CupSpillUp-.04f?tipped[i]+1:0;
+                    if(tipped[i]>=2)
                     {
                         var mouth=liquids[i].Mouth(out var pour);predictedAt[i]=Time.unscaledTime;liquids[i].PredictSpill();
-                        Splash(i%6,mouth,v+pour*.7f,v.sqrMagnitude>CupSpillSpeed*CupSpillSpeed);
+                        Splash(i%6,mouth,v+pour*.7f,false);
                     }
                 }
                 if(newSpill&&d["spill"] is JArray where&&where.Count==6)
