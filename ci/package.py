@@ -32,6 +32,13 @@ shader_inputs = sorted(p for p in (shader_src/'Assets').rglob('*') if p.suffix i
 if (bake['bundle'] != hashlib.sha256(bundle.read_bytes()).hexdigest() or
     bake['sources'] != {p.relative_to(shader_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in shader_inputs}):
     raise SystemExit('Shader build is stale. Run python3 Authoring/FestiveShaders/build.py before packaging.')
+# The lettering's shaders (2.25 signs): the same rule for their own bundle (Authoring/LetteringShaders/build.py).
+letter_src = Path('Authoring/LetteringShaders'); letter_bundle = mod / 'LetteringShaders/starlight-lettering-d3d11'
+letter_bake = json.loads(letter_bundle.with_name('build.json').read_text())
+letter_inputs = sorted(p for p in (letter_src/'Assets').rglob('*') if p.suffix in ('.shader','.cginc','.cs')) + [letter_src/'make_text_shader.py']
+if (letter_bake.get('editor') != '6000.3.28f1' or letter_bake['bundle'] != hashlib.sha256(letter_bundle.read_bytes()).hexdigest() or
+    letter_bake['sources'] != {p.relative_to(letter_src).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in letter_inputs}):
+    raise SystemExit('Lettering shader build is stale. Run python3 Authoring/LetteringShaders/build.py before packaging.')
 if args.build:
     subprocess.run(['dotnet', 'build', str(project), '-c', 'Release', '--no-incremental', '-p:UseSharedCompilation=false'], check=True)
     shutil.copyfile(mod / 'bin/Release/netstandard2.1' / dll.name, dll)
@@ -41,7 +48,7 @@ join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").g
 loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', 'Wheel', 'CarryingWheel', 'SideRod', 'Steam', 'Track', 'DepotDoor', 'DepotInterior', 'Forest',
                    'ClockHand', 'HallDoor', 'SashLight', 'Glow', 'Firework')
 loading_art = [mod / 'LoadingArt' / (name + '.png') for name in loading_sprites]
-inputs = sorted([project, dll, bundle, bake_record, *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
+inputs = sorted([project, dll, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')
