@@ -1,12 +1,12 @@
 {
   "source": "Procedural, Authoring/stall225/build_stall.py (Blender; lantern glass and flame kept from the 2.21 model)",
   "body": "MarketStall",
-  "runtime_triangles": 12648,
-  "body_triangles": 11736,
+  "runtime_triangles": 11578,
+  "body_triangles": 9796,
   "size": [
-    4.628,
+    4.623,
     3.529,
-    3.455
+    3.454
   ],
   "height": 3.529,
   "texture_size": [
@@ -22,7 +22,11 @@
     "stall_bell",
     "stall_bulbs",
     "stall_flame",
-    "stall_glass"
+    "stall_glass",
+    "stall_icicles_0",
+    "stall_icicles_1",
+    "stall_icicles_2",
+    "stall_icicles_3"
   ],
   "colliders": {
     "crates": {
@@ -45,9 +49,9 @@
         0.72,
         0.55
       ],
-      "yaw": 28.002718880926096
+      "yaw": -28.002718880926103
     }
   },
-  "runtime_sha256": "6732e74896dd9c40beccc37176c442cbf8978af655f0a9067b315b887a20704f",
-  "bytes": 2678064
+  "runtime_sha256": "eaacde307c03009a63dfea32e20fb688fd93d35ef9bb6621f3f1e932085b7c84",
+  "bytes": 3174596
 }
