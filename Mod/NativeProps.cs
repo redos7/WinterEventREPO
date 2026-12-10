@@ -86,7 +86,8 @@ namespace StarlightCabaret
             return best<float.MaxValue;
         }
         /// Prediction walks through the sides of pushable props: the server lets a walking player shove them aside, so treating them as walls would stall the local view until the correction arrives. Their tops still carry weight.
-        internal static bool Yields(Collider collider,Vector3 normal)=>instance&&collider&&normal.y<.5f&&instance.byCollider.TryGetValue(collider,out var item)&&item.Pushable;
+        internal static bool Yields(Collider collider,Vector3 normal)=>instance&&collider&&instance.byCollider.TryGetValue(collider,out var item)&&item.Pushable&&(normal.y<.5f||item.Pin!=null);
+        // (Nor is anything on a pin stood on: a door's narrow top, met from inside it as one shoved through, lifted the walker on to it and on through the roof.)
         void Awake(){instance=this;}
         void OnDestroy(){if(instance==this)instance=null;Clear();}
         void Clear()
