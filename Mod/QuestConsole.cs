@@ -108,7 +108,9 @@ namespace StarlightCabaret
         }
         void OnDestroy(){if(beneath)beneath.alpha=beneathAlpha;if(DeskField.Typing!=null)DeskField.Typing.Focus(false);if(Shown==this)Shown=null;}
         // ---- every frame
-        float nextRefresh;
+        float nextRefresh;readonly System.Diagnostics.Stopwatch clock=new System.Diagnostics.Stopwatch();
+        /// What the four-a-second rewrite costs (for the probe): count, total and worst, in milliseconds.
+        internal static int RefreshCount;internal static float RefreshTotalMs,RefreshMaxMs;
         void Update()
         {
             if(!popup||Current(MenuManager.instance)!=page)return;
@@ -126,7 +128,8 @@ namespace StarlightCabaret
             FrameDrag();
             if(confirming!=null&&Time.unscaledTime>=confirmUntil&&!DeskKit.Held){confirming=null;Refresh(true);}
             // The words are rewritten a few times a second; while the mouse is held nothing is rebuilt under it.
-            if(!DeskKit.Held&&Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.25f;Refresh(false);}
+            if(!DeskKit.Held&&Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.25f;clock.Restart();Refresh(false);clock.Stop();
+                float ms=(float)clock.Elapsed.TotalMilliseconds;RefreshCount++;RefreshTotalMs+=ms;if(ms>RefreshMaxMs)RefreshMaxMs=ms;}
             Notice();
         }
         void Keys()
