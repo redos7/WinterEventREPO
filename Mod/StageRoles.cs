@@ -149,7 +149,8 @@ namespace StarlightCabaret {
    string note=hunt!=null&&(bool?)hunt["running"]==true?"Поиск: "+QuestRooms.HuntKind(hunt).name+" · найдено "+((JArray)hunt["found"]).Count+" из "+(int)hunt["count"]+" · "+((int?)hunt["remaining"]??0)/60+":"+(((int?)hunt["remaining"]??0)%60).ToString("00"):quest["solved"]!=null?((ulong?)quest["struck"]??0)!=0?"Полночь пробила":"До полуночи: решено "+(int)quest["solved"]+" комнат из "+((int?)quest["goal"]??goal):"Часы усадьбы: "+((int?)quest["minutes"]??0)+" из "+goal;
    if(rows.Length==0)left="<color=#8FA3C8>Пока никто не заработал очков</color>";
    // Room records (2.25): every other eight seconds the board shows the best solve of each room this evening.
-   if(quest["records"] is JObject records&&records.Count>0&&((int)(Time.unscaledTime/8f))%2==1)
+   // (Not while a hunt runs: then the board is the hunt's.)
+   if(quest["records"] is JObject records&&records.Count>0&&!(hunt!=null&&(bool?)hunt["running"]==true)&&((int)(Time.unscaledTime/8f))%2==1)
    {
     var defs=NativeCabaretClient.QuestDefs?["rooms"] as JArray;var all=quest["alltime"] as JObject;
     var recs=(defs??new JArray()).Where(d=>records[(string)d["id"]] is JObject).Select(d=>{var r=(JObject)records[(string)d["id"]];string team=(string)r["name"];if(string.IsNullOrWhiteSpace(team))team="Команда "+(int)r["team"];if(team.Length>12)team=team.Substring(0,11)+"…";
