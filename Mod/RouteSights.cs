@@ -427,10 +427,13 @@ namespace StarlightCabaret
                 if (bells[i] && age < 3) bells[i].localRotation = Quaternion.Euler(0, 0, 28 * Mathf.Sin(age * 14) * Mathf.Exp(-age * 1.6f));
             }
         }
+        // The coaches, found once by name (looked up every frame by the cords, it cost a millisecond a frame at a full house).
+        readonly Transform[] cars = new Transform[5];
         Transform CarTransform(int coach)
         {
+            if (coach < 0 || coach >= cars.Length) return null; if (cars[coach]) return cars[coach];
             var name = coach == 0 ? "Guided passenger carriage" : "Guided passenger carriage " + (coach + 1);
-            foreach (Transform child in root) if (child.name == name) return child; return null;
+            foreach (Transform child in root) if (child.name == name) return cars[coach] = child; return null;
         }
         static string Name(int actor)
         {
