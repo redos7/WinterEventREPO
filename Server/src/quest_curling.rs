@@ -24,6 +24,8 @@ const CURLING_SWEPT: f32 = 0.07;
 const CURLING_REST: f32 = 0.06;
 const CURLING_SHOW_END: u64 = 4 * TICK_HZ as u64;
 const STONE_R: f32 = 0.2;
+/// A side with nobody left in the room (sent home, or out of the game) passes its stone up after this long.
+const CURLING_ABSENT: u32 = 8 * TICK_HZ;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum StoneAt {
@@ -60,6 +62,9 @@ pub(crate) struct CurlingRun {
     over: bool,
     /// When the stone up was let go (for the client's cue of a delivery).
     delivered: u32,
+    /// How long the side up has had nobody in the room, and the sides that left the match (they lose it).
+    absent: u32,
+    gone: [bool; 2],
 }
 impl CurlingRun {
     pub(crate) fn solved(&self) -> bool {
@@ -96,6 +101,7 @@ impl CurlingRun {
             "burned": self.burned,
             "delivered": self.delivered,
             "over": self.over,
+            "gone": self.gone,
         })
     }
 }
@@ -126,6 +132,8 @@ impl Quest {
             burned: 0,
             over: false,
             delivered: 0,
+            absent: 0,
+            gone: [false; 2],
         }
     }
 }
@@ -254,9 +262,16 @@ impl Room {
             let on_sheet = sheet.contains(&map, body.0);
             let flat = Vector::new(v.x, 0., v.z);
             let speed = flat.length();
+            // (The stand's trace: the stone up while it is carried onto the ice and let go, a line every fifth of a second.)
+            if c.stones[k] == StoneAt::Rack && c.order.get(c.next) == Some(&k) && on_sheet && self.tick % 10 == 0 {
+                eprintln!("CURLTRACE tick {} up stone {k} held {} z {:.2} speed {:.2} vz {:.2}", self.tick, held(self, k), p.z, speed, v.z);
+            }
             // Delivered: the stone up let go on the ice going toward the house.
             if c.stones[k] == StoneAt::Rack && on_sheet && !held(self, k) && speed > 0.3 && v.z > 0. {
                 if c.order.get(c.next) == Some(&k) && p.z < *hog_near + 0.5 {
+                    // One line a stone (the stand compares where it stops with the slowing here): let go at, how fast,
+                    // and where it would stop unswept.
+                    eprintln!("CURLTRACE tick {} deliver stone {k} z {:.2} x {:.2} speed {:.2} unswept_stop_z {:.2} tee {:.2}", self.tick, p.z, p.x, speed, p.z + speed * speed / (2. * CURLING_SLOW), tee);
                     c.stones[k] = StoneAt::Moving;
                     c.delivered += 1;
                     told = true;
@@ -306,6 +321,9 @@ impl Room {
                 let off = !on_sheet && !held(self, k);
                 let short = speed < CURLING_REST && p.z < *hog_far;
                 if past_back || off || short {
+                    if c.stones[k] == StoneAt::Moving {
+                        eprintln!("CURLTRACE tick {} out stone {k} z {:.2} x {:.2} past_back {past_back} off {off} short {short}", self.tick, p.z, p.x);
+                    }
                     c.stones[k] = StoneAt::Out;
                     told = true;
                     if c.order.get(c.next) == Some(&k) || speed < CURLING_REST {
@@ -315,9 +333,30 @@ impl Room {
                         rb.set_linvel(Vector::ZERO, true);
                     }
                 } else if speed < CURLING_REST && c.stones[k] == StoneAt::Moving {
+                    eprintln!("CURLTRACE tick {} rest stone {k} z {:.2} x {:.2} from_button {:.2}", self.tick, p.z, p.x, Vector::new(p.x - x, 0., p.z - tee).length());
                     c.stones[k] = StoneAt::InPlay;
                     told = true;
                 }
+            }
+        }
+        // The side up has left the room (all of it): after a while its stone is passed, and it has left the match.
+        if let Some(up) = c.order.get(c.next).copied() {
+            let side = CurlingRun::side(&kinds, up);
+            let here = members_of(self, side).iter().any(|a| self.players.get(a).is_some_and(|p| p.wing == Some(index)));
+            if c.stones[up] == StoneAt::Rack && c.showing == 0 && !here {
+                c.absent += 1;
+                if c.absent >= CURLING_ABSENT {
+                    c.stones[up] = StoneAt::Out;
+                    c.absent = 0;
+                    // (Two sides: the one that stayed wins the match there and then.)
+                    if let (Some(s), true) = (side, c.rival != 0) {
+                        c.gone[s] = true;
+                        c.over = true;
+                    }
+                    told = true;
+                }
+            } else {
+                c.absent = 0;
             }
         }
         if swept_now != c.swept {
@@ -380,15 +419,20 @@ impl Room {
         (c, told, over, burned)
     }
     /// A curling match ends (quest_score.rs): the other side's result and points are booked here, by the score, and
-    /// this side's outcome is the score's too (a draw is won by both). Alone, or skipped, the outcome stands.
+    /// this side's outcome is the score's too (a draw played out with points is won by both; 0:0, or level when the clock
+    /// runs out, by neither). Alone, or skipped, the outcome stands.
     fn curling_book_rival(&mut self, index: usize, outcome: Outcome) -> Outcome {
         let Some(run) = self.quest.runs[index].as_ref() else { return outcome };
         let PuzzleState::Curling(c) = &run.state else { return outcome };
         if c.rival == 0 || outcome == Outcome::Skipped || run.ended.is_some() {
             return outcome;
         }
-        let side = |mine: u32, theirs: u32| if mine >= theirs { Outcome::Solved } else { Outcome::Timeout };
-        let (red, blue) = (side(c.score[0], c.score[1]), side(c.score[1], c.score[0]));
+        // A side that left the match loses it, whatever the score.
+        // A level match is won by both only once played out with points on the board: level at 0:0, or level when
+        // the clock ran out, nobody has won.
+        let level_won = c.over && c.score[0] > 0;
+        let side = |me: usize| if !c.gone[me] && (c.gone[1 - me] || c.score[me] > c.score[1 - me] || (c.score[me] == c.score[1 - me] && level_won)) { Outcome::Solved } else { Outcome::Timeout };
+        let (red, blue) = (side(0), side(1));
         let (rival, level, mistakes, limit, penalty) = (c.rival, run.level, run.mistakes, run.limit, run.penalty);
         let seconds = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
         let points = if blue == Outcome::Solved { room_points(level, limit, seconds + penalty, mistakes).0 } else { 0 };
