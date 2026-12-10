@@ -102,7 +102,7 @@ namespace StarlightCabaret {
    if(role=="operator"){int shown=(int?)stage?["broadcast"]??0,following=(int?)r?["follow"]??0;bool flying=(bool?)r?["flying"]==true,hidden=(bool?)r?["hidden"]==true;
     line="Оператор"+(shown==me?" · <color=#FF6A5A>В ЭФИРЕ</color>":"")+(following>0?" · слежу за "+Clean(NativeCabaretClient.NameFor(following)??("игроком "+following)):"")
      +" · [F] "+(hidden?"показаться":"невидимость")+" · [Q] "+(flying?"приземлиться":"полёт")+" · [R] "+(shown==me?"снять с эфира":"в эфир")+(flying?" · [Пробел/Ctrl] выше/ниже":"")+" · [Esc] → Оператор";}
-   else if(role=="host")line="Ведущий"+((int?)stage?["microphone"]==me?" · микрофон у вас · [F] вернуть микрофон":" · [F] взять микрофон")+" · [Esc] → Квест";
+   else if(role=="host")line="Ведущий"+((int?)stage?["microphone"]==me?" · микрофон у вас · [F] вернуть микрофон":" · [F] взять микрофон")+" · [Esc] → «Ведущий»";
    else return "";
    float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
    if(NativeCabaretClient.LastErrorAt>=KeyAt&&NativeCabaretClient.LastErrorAt-KeyAt<3&&since<4)line+="\n<color=#FF8C66>"+Clean(QuestConsole.Refusal(NativeCabaretClient.LastError))+"</color>";
