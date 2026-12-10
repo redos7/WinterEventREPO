@@ -72,7 +72,9 @@ namespace StarlightCabaret
         // couple of seconds); whom it caught still gets the snow in the face. A lump predicted broken that the server keeps
         // whole is drawn again after a moment.
         readonly List<(Vector3 at, float size, float time, int prop)> early = new List<(Vector3, float, float, int)>();
-        readonly Dictionary<int, float> hidden = new Dictionary<int, float>(); int earlyN;
+        readonly Dictionary<int, float> hidden = new Dictionary<int, float>(); int earlyN; float guesses = -10;
+        // (A guess of a hit is to be borne out or taken back by the next puffs, even those that caught nobody.)
+        bool SnowHitsPending => Time.unscaledTime - guesses < 2.5f;
         /// For the checks: breaks shown before the server told of them, and server puffs taken for one of those.
         internal static int Early { get; private set; }
         internal static int Matched { get; private set; }
@@ -109,6 +111,8 @@ namespace StarlightCabaret
             // (As many pieces as the server makes of one this size, about: the burst flings crumbs then, not clods.)
             int pieces = size >= .17f ? Mathf.Clamp(Mathf.FloorToInt(2.5f + 10 * (size - .2f)), 2, 5) : 0;
             self.early.Add((at, size, now, prop)); Early++;
+            // The thrower's own ball, broken on somebody by its own simulation: their being struck shows now (2.25).
+            if (predicted && SnowHits.Guess(at, size, velocity)) self.guesses = now;
             if (predicted) self.hidden[prop] = now + .45f + Rtt * 1.5f;
             self.BreakInto(1 << 30 | ++self.earlyN, at, size, Mathf.Clamp(level, 1, 3), velocity, false, pieces);
         }
@@ -188,6 +192,8 @@ namespace StarlightCabaret
                 }
                 try { burst = new SnowBurst(); burst.Prepare(transform, snow, bounce, owned); }
                 catch (Exception e) { burst = null; Debug.LogWarning("[Starlight Cabaret] Snow: no bursts of its own (" + e.GetType().Name + " " + e.Message + "): puffs only"); }
+                try { SnowHits.Prepare(transform, snow, bounce, burst, puffs, owned); }
+                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow: hits on players show only the old dusting (" + e.GetType().Name + " " + e.Message + ")"); }
                 // The snowmen the grounds used to stand up as models: these are of lumps now, where the server has them so.
                 stood = new List<GameObject>(); foreach (Transform child in transform) if (child.name.StartsWith("Grounds Snowman", StringComparison.Ordinal)) stood.Add(child.gameObject);
                 ready = true;
@@ -320,6 +326,8 @@ namespace StarlightCabaret
                     var at = new Vector3((float)w[0], (float)w[1], (float)w[2]); float size = Mathf.Clamp((float?)p["size"] ?? .2f, .08f, .7f); int kind = (int?)p["kind"] ?? 0;
                     var v = p["v"] is JArray u && u.Count >= 3 ? new Vector3((float)u[0], (float)u[1], (float)u[2]) : Vector3.zero;
                     bool me = Caught(p["hit"] as JArray, n);
+                    // Whom it caught, as each sees it (2.25): snow on one's own screen, the others struck, the thrower's hit.
+                    if (p["hit"] is JArray caught && (caught.Count > 0 || SnowHitsPending)) SnowHits.Told(n, at, size, v, caught, (int?)p["by"] ?? 0, p["down"] as JArray);
                     // Already shown when it was seen to break: only the snow in one's face, if it caught this player.
                     if (kind > 0 && Shown_(at, size)) { if (me) Puff(at, size, true, 0, 0); continue; }
                     if (kind > 0) BreakInto(n, at, size, Mathf.Clamp(kind, 1, 3), v, me, (int?)p["pieces"] ?? 0);
@@ -330,6 +338,7 @@ namespace StarlightCabaret
             {
                 var at = new Vector3((float)where[0], (float)where[1], (float)where[2]); float size = Mathf.Clamp((float)where[3], .08f, .7f);
                 bool me = Caught(state["hit"] as JArray, told);
+                if (state["hit"] is JArray caught && caught.Count > 0) SnowHits.Told(told, at, size, Vector3.zero, caught, 0);
                 bool puffed = burst != null && burst.Burst(told, at, size, 0, Vector3.zero); Puff(at, size, me, puffed ? 0 : 1);
             }
             serial = told;

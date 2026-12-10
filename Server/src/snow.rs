@@ -69,6 +69,105 @@ const SNOWMAN_TALLEST: usize = 4;
 const SNOW_KEPT: f32 = 0.75;
 /// For how long a piece just broken off does not break again (it was the one blow), nor knock anybody down.
 const SNOW_PIECE_GRACE: u32 = TICK_HZ / 2;
+/// (2.25, RED: "a snowball that hits a player shows nothing".) A lump flying at least this fast (m/s) that touches somebody
+/// has hit them, whether or not it breaks there: one that only grazes them and flies on to burst behind them (the 2.24
+/// world told nobody then), or a soft one that drops off them whole, is told as a hit too.
+const SNOW_HIT_PACE: f32 = 2.5;
+/// How far past the body's capsule (its 0.2 m round) a lump still touches the body as drawn: the stock avatar's head and
+/// shoulders stand out a little past the capsule.
+const SNOW_HIT_REACH: f32 = 0.06;
+/// Ticks a lump that touched somebody has to break on them; if it has not by then, a puff of its snow is told on them.
+const SNOW_HIT_TELL: u64 = 3;
+/// A hit pushes the one hit (a 2 kg body) along the way the lump came by this share of what the lump carried, at most
+/// SNOW_NUDGE_MOST m/s, once in SNOW_NUDGE_EVERY ticks: a stagger, never a fall (a heavy lump's knock-down is its own).
+const SNOW_NUDGE_SHARE: f32 = 0.6;
+const SNOW_NUDGE_MOST: f32 = 1.6;
+const SNOW_NUDGE_EVERY: u64 = TICK_HZ as u64 * 3 / 5;
+/// For how long (ticks) the push goes on: the stock game moves a body pushed so for a moment (PlayerController.MoveForce),
+/// not with one blow its own footing takes off it in a step.
+const SNOW_NUDGE_TICKS: u32 = TICK_HZ * 3 / 20;
+/// Not where the ground falls away this much within half a metre along the push (no pushing anybody off a ledge).
+const SNOW_NUDGE_LEDGE: f32 = 0.35;
+// ---- Knocked down by a snowball, by chance (2.25, RED: "even an ordinary snowball can knock one down; the bigger, the
+// likelier"). All the numbers to tune are here. A lump that hits somebody knocks them down with the chance
+// 1 - e^-H, H = SNOW_FELL_ODDS * size * pace * stance * the host's setting:
+//   size  = 1 + SNOW_FELL_GROWTH * x^3, x = (r - SNOW_FELL_R) / 0.1 m (a hand-made snowball is SNOW_FELL_R: 1);
+//   pace  = (v / SNOW_FELL_PACE)^SNOW_FELL_SPEED, v its pace at the body along the line to it, the body's own taken off
+//           (none under SNOW_FELL_SLOWEST for a snowball, less for a bigger one: a graze, a ball dropping off);
+//   stance = the product of what applies of HEAD, BEHIND, RUNNING, AIRBORNE, CROUCHED.
+// What that gives standing, face on (r m, v m/s -> %): 0.10 at 14 (thrown) 15, at 3.5 (tossed) 5, with a run (19) 19,
+// on the head 22; 0.13 at 14 16; 0.17 at 14 30; 0.20 at 12.9 49; 0.25 at 7.8 (knee-high, thrown) 71; 0.30 at 5 85;
+// 0.36 at 3.4 95; 0.45 at 2.1 99; 0.55 at 1.3 99.9; one of 0.36 rolled at a sprint (5) 98. Tests: snow_fell_table.
+const SNOW_FELL_ODDS: f32 = 0.1625;
+const SNOW_FELL_R: f32 = 0.10;
+const SNOW_FELL_GROWTH: f32 = 3.42;
+const SNOW_FELL_PACE: f32 = 14.;
+const SNOW_FELL_SPEED: f32 = 0.85;
+const SNOW_FELL_SLOWEST: f32 = 2.;
+const SNOW_FELL_HEAD: f32 = 1.5;
+/// From behind (the ball going the way the victim faces, within 60 degrees).
+const SNOW_FELL_BEHIND: f32 = 1.25;
+/// Running (over 3.5 m/s over the ground; a sprint is 5).
+const SNOW_FELL_RUNNING: f32 = 1.2;
+const SNOW_FELL_AIRBORNE: f32 = 1.3;
+const SNOW_FELL_CROUCHED: f32 = 0.6;
+/// Whoever was down is not knocked down by snow again until this long after they are up (the stock get-up is a second).
+const SNOW_FELL_CALM: u64 = TICK_HZ as u64 * 5;
+/// One thrower knocks somebody down at most once in this long (a volley does not keep one person on the ground).
+const SNOW_FELL_THROWER_EVERY: u64 = TICK_HZ as u64 * 3;
+/// Nobody is knocked down within this far (m) of a drop of more than SNOW_FELL_DROP_DEPTH (off a ledge, a bridge, a stair).
+const SNOW_FELL_DROP_NEAR: f32 = 1.5;
+const SNOW_FELL_DROP_DEPTH: f32 = 0.6;
+/// The fall goes along the blow at SNOW_FELL_SHOVE + SNOW_FELL_SHOVE_PER * what the lump carried (kg m/s), at most
+/// SNOW_FELL_SHOVE_MOST m/s (a snowball thrown hard 2.6, a lump of 0.36 thrown 3.2, the stock knock-down by a body 5).
+const SNOW_FELL_SHOVE: f32 = 1.5;
+const SNOW_FELL_SHOVE_PER: f32 = 0.25;
+const SNOW_FELL_SHOVE_MOST: f32 = 4.;
+/// A snowman (2.25): before, anything thrown at it faster than SNOW_SMASH_THROWN knocked it all apart, a tossed snowball too.
+/// Now a lump thrown at it does so by chance (snow_fell_chance with these in place of the stance): at its top lump, that
+/// lump comes off (a snowball thrown hard 28 %, tossed 10 %, one of 0.25 thrown 92 %); lower, the whole snowman comes apart
+/// (a snowball thrown hard 12 %, tossed 4 %, 0.25 thrown 63 %, 0.36 thrown 91 %). Anything else thrown breaks it as before.
+const SNOW_TOPPLE_HEAD: f32 = 2.;
+const SNOW_TOPPLE_BODY: f32 = 0.8;
+/// The host's snow fight setting multiplies H: off (no knock-downs by snow at all), mild, normal, wild.
+const SNOW_FELL_FIGHT: [f32; 4] = [0., 0.5, 1., 2.];
+
+/// The chance (0 to 1) that a lump of radius `r` hitting somebody at `pace` (m/s along the line to them, their own pace
+/// taken off) knocks them down, `stance` the product of what applies (SNOW_FELL_HEAD...) and the host's setting.
+pub(crate) fn snow_fell_chance(r: f32, pace: f32, stance: f32) -> f32 {
+    if !(pace >= snow_fell_slowest(r)) || !(stance > 0.) {
+        return 0.;
+    }
+    let x = ((r - SNOW_FELL_R) / 0.1).max(0.);
+    let h = SNOW_FELL_ODDS * (1. + SNOW_FELL_GROWTH * x * x * x) * (pace / SNOW_FELL_PACE).powf(SNOW_FELL_SPEED) * stance;
+    1. - (-h).exp()
+}
+/// The slowest a lump of radius `r` knocks anybody down at: SNOW_FELL_SLOWEST for a snowball, less in proportion for a
+/// bigger one (a lump of 0.55 m, 7 kg, leaves an arm at 1.3 m/s, and before 2.25 knocked one down for certain so).
+fn snow_fell_slowest(r: f32) -> f32 {
+    SNOW_FELL_SLOWEST * (SNOW_FELL_R / r.max(SNOW_FELL_R))
+}
+/// The dice for one lump hitting one person on one tick (0 to 1): the same every time the same play is run again.
+fn snow_dice(tick: u64, lump: usize, actor: i32) -> f32 {
+    let mut z = tick ^ (lump as u64).rotate_left(24) ^ (actor as u32 as u64).rotate_left(44) ^ 0x5EED_5A0B_A115_0225;
+    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    (z >> 40) as f32 / (1u64 << 24) as f32
+}
+/// The shortest way from a lump's path this step (from `a` to `b`) to a standing body's axis (middle `q`, `half` to the
+/// feet): sampled along the path, as a fast lump crosses a body in a step or two.
+fn path_to_body(a: Vector, b: Vector, q: Vector, half: f32) -> f32 {
+    let axis = half - crate::world::PLAYER_RADIUS;
+    (0..=4)
+        .map(|k| {
+            let p = a + (b - a) * (k as f32 / 4.);
+            let y = p.y.clamp(q.y - axis, q.y + axis);
+            p.distance(Vector::new(q.x, y, q.z))
+        })
+        .fold(f32::MAX, f32::min)
+}
 
 fn snow_mass(r: f32) -> f32 {
     (42. * r * r * r).max(0.3)
@@ -151,6 +250,24 @@ enum LumpState {
     Loose,
     Packed,
 }
+/// Stand runs only (2.25, knock-down rates by size measured in the real game): RED_STAND_SNOWBALLS="r1,r2,...:n" makes the
+/// first n snowballs made of radius r1, the next n r2, and so on. Unset, as everywhere but the stand: SNOW_MIN.
+fn snow_made_radius() -> f32 {
+    static PLAN: std::sync::OnceLock<Option<(Vec<f32>, usize)>> = std::sync::OnceLock::new();
+    static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let plan = PLAN.get_or_init(|| {
+        let v = std::env::var("RED_STAND_SNOWBALLS").ok()?;
+        let (sizes, n) = v.split_once(':')?;
+        Some((sizes.split(',').filter_map(|x| x.trim().parse().ok()).collect(), n.trim().parse().ok()?))
+    });
+    match plan {
+        Some((sizes, n)) if !sizes.is_empty() && *n > 0 => {
+            let k = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            sizes[(k / n).min(sizes.len() - 1)].clamp(SNOW_MIN, SNOW_MAX)
+        }
+        _ => SNOW_MIN,
+    }
+}
 fn snow_trace() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("RED_SNOW_TRACE").is_some())
@@ -217,8 +334,26 @@ struct Puff {
     hit: Vec<i32>,
     /// How many pieces of it lie about as lumps (2.18.1): the client's burst flings crumbs then, not clods.
     pieces: u8,
+    /// Who threw it (2.25; 0 unknown): the thrower's own client shows its hit.
+    by: i32,
+    /// Whom it knocked down (2.25): their clients show a heavier hit.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    down: Vec<i32>,
     #[serde(skip)]
     tick: u64,
+}
+/// What a flying lump did last (2.25): where it was, whom it touched, when, and whether that was told.
+#[derive(Clone, Copy, Default)]
+struct Trail {
+    at: Vector,
+    seen: u64,
+    touched: i32,
+    on: Vector,
+    when: u64,
+    told: bool,
+    pace: Vector,
+    /// Whom it knocked down this flight (2.25; 0 nobody): its puff says so.
+    felled: i32,
 }
 #[derive(Clone, Serialize, Default)]
 struct Snow {
@@ -241,6 +376,28 @@ struct Snow {
     // For each of the map's snowmen, for how long it has been gone.
     #[serde(skip)]
     gone: Vec<u32>,
+    /// Snowballs that caught somebody, by thrower, since the room began (2.25: "меткий стрелок" for the host's scores).
+    marks: BTreeMap<i32, u32>,
+    /// Of those, the ones that knocked somebody down, by thrower (2.25).
+    downs: BTreeMap<i32, u32>,
+    /// The host's snow fight (SNOW_FELL_FIGHT): 0 off, 1 mild, 2 normal (as it begins), 3 wild.
+    fight: u8,
+    // The tick each player was last seen down; the tick each thrower last knocked somebody down; each lump and person
+    // already rolled for (lump, actor -> tick: one roll a blow).
+    #[serde(skip)]
+    downed: BTreeMap<i32, u64>,
+    #[serde(skip)]
+    felled: BTreeMap<i32, u64>,
+    #[serde(skip)]
+    rolls: BTreeMap<(usize, i32), u64>,
+    // Each lump's trail (by lump) and the tick each player was last pushed by one.
+    #[serde(skip)]
+    trails: Vec<Trail>,
+    #[serde(skip)]
+    nudged: BTreeMap<i32, u64>,
+    // Those being pushed: the push and for how many ticks more.
+    #[serde(skip)]
+    pushes: BTreeMap<i32, (Vector, u32)>,
 }
 
 impl Map {
@@ -326,7 +483,7 @@ impl Room {
         let lumps = (0..map.lumps())
             .map(|i| Lump { prop: map.first_lump + i, r: SNOW_BASE, state: LumpState::Stock, man: -1, radius: SNOW_BASE, shaped: SNOW_BASE, idle: 0, rest: 0, pace: 0., was: Vector::ZERO, grounded: true, spent: 0, shoved: 0, apart: 0, whole: 0, holder: 0, loosed: 0 })
             .collect();
-        Snow { first: map.first_lump, lumps, gone: vec![SNOW_RESPAWN_TICKS; map.snowmen.len()], ..Default::default() }
+        Snow { first: map.first_lump, lumps, gone: vec![SNOW_RESPAWN_TICKS; map.snowmen.len()], fight: 2, ..Default::default() }
     }
     /// At the start, and after a reset of the props: everything back in stock, the estate's snowmen built.
     pub(crate) fn snow_reset(&mut self) {
@@ -361,6 +518,8 @@ impl Room {
     }
     fn snow_stock(&mut self, lump: usize) {
         let prop = self.snow.lumps[lump].prop;
+        // (Its rolls were for the blow it is gone on: made again, it is another lump.)
+        self.snow.rolls.retain(|(l, _), _| *l != lump);
         for p in self.players.values_mut() {
             if p.grab.as_ref().is_some_and(|g| g.prop == prop) {
                 p.grab = None;
@@ -477,6 +636,175 @@ impl Room {
     }
     fn snow_puff(&mut self, at: Vector, size: f32, hit: Vec<i32>) {
         self.snow_burst(at, size, 0, Vector::ZERO, hit, 0);
+        self.snow_by(0);
+    }
+    /// Those a lump caught (2.25): each counts for its thrower (`marks`) and is pushed a little along the way it came, by
+    /// how much it carried (a stagger: SNOW_NUDGE_MOST at most, once in SNOW_NUDGE_EVERY). Nobody seated, riding, in a
+    /// wing room or flying (none of those are caught at all), down or just knocked down, of a team on a quest, or with
+    /// the ground falling away along the push. The push is the body's own velocity, as anything that hits a body leaves
+    /// it (the on-foot step closes the gap from there): its client's prediction takes it from the state as any bump.
+    fn snow_caught(&mut self, caught: Vec<(i32, i32, Vector, f32)>, knocked: &[(i32, Vector)]) {
+        let tick = self.tick;
+        for (actor, by, pace, mass) in caught {
+            if by != 0 && by != actor {
+                *self.snow.marks.entry(by).or_default() += 1;
+            }
+            if knocked.iter().any(|(a, _)| *a == actor)
+                || self.activities.berths.contains(&actor)
+                || self.quest.teams.contains_key(&actor)
+                || self.snow.nudged.get(&actor).is_some_and(|t| tick.saturating_sub(*t) < SNOW_NUDGE_EVERY)
+            {
+                continue;
+            }
+            let Some(p) = self.players.get(&actor) else { continue };
+            if p.tumble.is_some() || p.seat.is_some() || p.wing.is_some() || p.role.flying {
+                continue;
+            }
+            let flat = Vector::new(pace.x, 0., pace.z);
+            let push = (mass * flat.length() * SNOW_NUDGE_SHARE / crate::world::BODY_MASS).min(SNOW_NUDGE_MOST);
+            let Some(way) = flat.try_normalize() else { continue };
+            if push < 0.05 {
+                continue;
+            }
+            let body = p.body;
+            let at = self.physics.bodies[body].translation();
+            let feet = at.y - p.half();
+            let ahead = at + way * 0.5;
+            let collider = p.collider;
+            let floor = self.physics.cast_ray(&Ray::new(ahead, Vector::NEG_Y), 3., true, QueryFilter::default().exclude_sensors().exclude_collider(collider));
+            if floor.map_or(true, |(_, d)| ahead.y - d < feet - SNOW_NUDGE_LEDGE) {
+                continue;
+            }
+            self.snow.pushes.insert(actor, (way * push, SNOW_NUDGE_TICKS));
+            self.snow.nudged.insert(actor, tick);
+            if snow_trace() {
+                eprintln!("snow_trace tick {tick} nudge {actor} by {by} {push:.2} m/s way {:.2?}", way.to_array());
+            }
+        }
+    }
+    /// Whether lump `i` (radius `r`, going `v`, thrown by `by`, 0 nobody known) that has hit `actor` at `on` knocks them
+    /// down (2.25): one roll a blow (the same lump and person are not rolled for again within a second), by the chance
+    /// snow_fell_chance gives and the world's own dice. Never somebody down or up again less than SNOW_FELL_CALM ago,
+    /// seated, riding, in a wing room, flying, of a team on a quest, or near a drop; a thrower knocks somebody down at
+    /// most once in SNOW_FELL_THROWER_EVERY; never with the host's snow fight off. The way they go down, if so.
+    fn snow_fell(&mut self, i: usize, actor: i32, by: i32, r: f32, v: Vector, on: Vector) -> Option<Vector> {
+        let tick = self.tick;
+        if actor == by || self.snow.rolls.get(&(i, actor)).is_some_and(|t| tick.saturating_sub(*t) < TICK_HZ as u64) {
+            return None;
+        }
+        self.snow.rolls.insert((i, actor), tick);
+        let fight = SNOW_FELL_FIGHT[(self.snow.fight as usize).min(3)];
+        if fight <= 0.
+            || self.snow.downed.get(&actor).is_some_and(|t| tick.saturating_sub(*t) < SNOW_FELL_CALM)
+            || (by != 0 && self.snow.felled.get(&by).is_some_and(|t| tick.saturating_sub(*t) < SNOW_FELL_THROWER_EVERY))
+            || self.activities.berths.contains(&actor)
+            || self.quest.teams.contains_key(&actor)
+        {
+            return None;
+        }
+        let p = self.players.get(&actor)?;
+        if p.tumble.is_some() || p.seat.is_some() || p.wing.is_some() || p.role.flying {
+            return None;
+        }
+        let body = &self.physics.bodies[p.body];
+        let (q, half) = (body.translation(), p.half());
+        let own = Vector::new(p.motor.state[4], body.linvel().y, p.motor.state[5]);
+        // (Along the line from where it hit to the body's axis, at that height.)
+        let axis = Vector::new(q.x, on.y.clamp(q.y - half, q.y + half), q.z);
+        let line = (axis - on).try_normalize().or_else(|| v.try_normalize()).unwrap_or(Vector::Z);
+        let pace = (v - own).dot(line).max(0.).min((v - own).length());
+        let mut stance = fight;
+        if on.y > q.y + half - 0.32 {
+            stance *= SNOW_FELL_HEAD;
+        }
+        let facing = p.input.as_ref().map_or(f32::NAN, |inp| inp.yaw).to_radians();
+        let ahead = Vector::new(facing.sin(), 0., facing.cos());
+        if Vector::new(v.x, 0., v.z).try_normalize().is_some_and(|w| w.dot(ahead) > 0.5) {
+            stance *= SNOW_FELL_BEHIND;
+        }
+        if Vector::new(own.x, 0., own.z).length() > 3.5 {
+            stance *= SNOW_FELL_RUNNING;
+        }
+        if !p.grounded {
+            stance *= SNOW_FELL_AIRBORNE;
+        } else if p.crouched {
+            stance *= SNOW_FELL_CROUCHED;
+        }
+        let chance = snow_fell_chance(r, pace, stance);
+        let dice = snow_dice(tick, i, actor);
+        let flat = Vector::new(v.x, 0., v.z).try_normalize().unwrap_or(Vector::new(line.x, 0., line.z).try_normalize().unwrap_or(Vector::Z));
+        let down = dice < chance && !self.snow_near_drop(p.collider, q, q.y - half);
+        if snow_trace() {
+            eprintln!("snow_trace tick {tick} lump {i} r {r:.2} at {actor} by {by} pace {pace:.2} stance {stance:.2} chance {chance:.3} dice {dice:.3} down {down} wall {:.1}", crate::world::wall_ms());
+        }
+        if !down {
+            return None;
+        }
+        if by != 0 {
+            self.snow.felled.insert(by, tick);
+            *self.snow.downs.entry(by).or_default() += 1;
+        }
+        self.snow.downed.insert(actor, tick);
+        self.snow.trails[i].felled = actor;
+        let shove = (SNOW_FELL_SHOVE + SNOW_FELL_SHOVE_PER * snow_mass(r) * pace).min(SNOW_FELL_SHOVE_MOST);
+        Some(flat * shove + Vector::Y * 0.5)
+    }
+    /// Whether the ground falls away by more than SNOW_FELL_DROP_DEPTH anywhere within SNOW_FELL_DROP_NEAR of a body.
+    fn snow_near_drop(&self, collider: ColliderHandle, at: Vector, feet: f32) -> bool {
+        let filter = QueryFilter::default().exclude_sensors().exclude_collider(collider);
+        (0..8).any(|k| {
+            let a = k as f32 * std::f32::consts::FRAC_PI_4;
+            [0.75, SNOW_FELL_DROP_NEAR].iter().any(|d| {
+                let from = Vector::new(at.x + a.cos() * d, at.y, at.z + a.sin() * d);
+                self.physics.cast_ray(&Ray::new(from, Vector::NEG_Y), 3., true, filter).map_or(true, |(_, t)| from.y - t < feet - SNOW_FELL_DROP_DEPTH)
+            })
+        })
+    }
+    /// The pushes going on: each body pushed goes at least the push's pace along it (what it does of its own on top
+    /// is kept), as long as it lasts, while it is on its feet and nothing else has taken it (a seat, a ride, a fall).
+    fn snow_push(&mut self) {
+        let pushes = std::mem::take(&mut self.snow.pushes);
+        for (actor, (push, left)) in pushes {
+            let Some(p) = self.players.get(&actor) else { continue };
+            if left == 0 || p.tumble.is_some() || p.seat.is_some() || p.wing.is_some() || self.activities.berths.contains(&actor) {
+                continue;
+            }
+            let b = &mut self.physics.bodies[p.body];
+            let v = b.linvel();
+            let way = push.normalize();
+            let short = push.length() - v.dot(way);
+            if short > 0. {
+                b.set_linvel(v + way * short, true);
+            }
+            self.snow.pushes.insert(actor, (push, left - 1));
+        }
+    }
+    /// The host sets the snow fight (2.25): 0 off (no knock-downs by snow), 1 mild, 2 normal, 3 wild.
+    pub(crate) fn snow_fight(&mut self, actor: i32, level: u8) -> Result<()> {
+        if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
+            return Err("host_required".into());
+        }
+        if level > 3 {
+            return Err("invalid_snow_fight".into());
+        }
+        if self.snow.fight != level {
+            self.snow.fight = level;
+            self.revision += 1;
+        }
+        Ok(())
+    }
+    /// Whom the puff just told, of lump `lump`, knocked down (2.25), if anybody.
+    fn snow_down(&mut self, lump: usize) {
+        let felled = self.snow.trails.get_mut(lump).map_or(0, |t| std::mem::take(&mut t.felled));
+        if let (Some(p), true) = (self.snow.puffs.last_mut(), felled != 0) {
+            p.down = vec![felled];
+        }
+    }
+    /// Who threw the puff just told (2.25).
+    fn snow_by(&mut self, by: i32) {
+        if let Some(p) = self.snow.puffs.last_mut() {
+            p.by = by;
+        }
     }
     /// A puff of snow (`kind` 0) or a lump broken (`kind` 1 to 3, how hard, into `pieces`), told to clients.
     fn snow_burst(&mut self, at: Vector, size: f32, kind: u8, velocity: Vector, hit: Vec<i32>, pieces: u8) {
@@ -491,7 +819,7 @@ impl Room {
             self.snow.puffs.remove(0);
         }
         let v = if velocity.is_finite() { velocity } else { Vector::ZERO };
-        self.snow.puffs.push(Puff { n: self.snow.serial, at: at.to_array(), size, kind, v: v.to_array(), hit, pieces, tick });
+        self.snow.puffs.push(Puff { n: self.snow.serial, at: at.to_array(), size, kind, v: v.to_array(), hit, pieces, by: 0, down: Vec::new(), tick });
         self.revision += 1;
     }
     /// A lump broken on a blow falls into pieces (2.18.1): lumps of their own, set round where it broke and flung out
@@ -603,7 +931,7 @@ impl Room {
         }
         let yaw = p.input.as_ref().map_or(0., |i| i.yaw).to_radians();
         let lump = self.snow_take().ok_or("no_snow_left")?;
-        self.snow_size(lump, SNOW_MIN);
+        self.snow_size(lump, snow_made_radius());
         let body = self.snow_body(lump);
         let body = &mut self.physics.bodies[body];
         body.set_body_type(RigidBodyType::Dynamic, true);
@@ -700,8 +1028,20 @@ impl Room {
             })
             .collect();
         let mut knocked: Vec<(i32, Vector)> = Vec::new();
-        // (Which, where, its pace after the blow, the way the blow sent it, how hard, whom it caught.)
-        let mut gone: Vec<(usize, Vector, Vector, Vector, u8, Vec<i32>)> = Vec::new();
+        // (Who is down now, for SNOW_FELL_CALM; the rolls of over a second ago are done with.)
+        for (a, .., down, _) in &people {
+            if *down {
+                self.snow.downed.insert(*a, tick);
+            }
+        }
+        self.snow.rolls.retain(|_, t| tick.saturating_sub(*t) < TICK_HZ as u64);
+        // (Which, where, its pace after the blow, the way the blow sent it, how hard, whom it caught, who threw it.)
+        let mut gone: Vec<(usize, Vector, Vector, Vector, u8, Vec<i32>, i32)> = Vec::new();
+        if self.snow.trails.len() != self.snow.lumps.len() {
+            self.snow.trails.resize(self.snow.lumps.len(), Trail::default());
+        }
+        // (Whom a lump caught, who threw it, how it came and how heavy it was: each is pushed a little, 2.25.)
+        let mut caught: Vec<(i32, i32, Vector, f32)> = Vec::new();
         for i in 0..self.snow.lumps.len() {
             if self.snow.lumps[i].state != LumpState::Loose {
                 continue;
@@ -726,6 +1066,51 @@ impl Room {
             let own = (self.snow.lumps[i].holder, self.snow.lumps[i].loosed < 2 * TICK_HZ);
             if !at.is_finite() {
                 continue;
+            }
+            // Whom it touched on its way this step (2.25): a lump flying at somebody has hit them, whether it breaks on
+            // them, flies on past them or drops off them whole. Once a flight; not its own thrower for two seconds.
+            let tick = self.tick;
+            let trail = &mut self.snow.trails[i];
+            let from = if trail.seen + 1 == tick { trail.at } else { at };
+            (trail.at, trail.seen) = (at, tick);
+            if !held.is_empty() || tick.saturating_sub(trail.when) > 2 * TICK_HZ as u64 {
+                trail.touched = 0;
+                trail.felled = 0;
+            }
+            if !held.is_empty() {
+                self.snow.rolls.retain(|(l, _), _| *l != i);
+            }
+            let flying = !self.snow.lumps[i].grounded;
+            if held.is_empty() && !piece && flying && self.snow.lumps[i].shoved == 0 && trail.touched == 0 && before.max(speed) > SNOW_HIT_PACE {
+                // (Flying at them: its pace toward them, theirs taken off; not one rolling along the ground, run into or
+                // pushed along.)
+                let near = people
+                    .iter()
+                    .filter(|(a, q, pace, down, _)| {
+                        let to = Vector::new(q.x - from.x, 0., q.z - from.z).try_normalize().unwrap_or(Vector::ZERO);
+                        !*down && !(own.1 && *a == own.0) && (last - *pace).dot(to) > SNOW_HIT_PACE
+                    })
+                    .map(|(a, q, _, _, half)| (*a, *q, *half, path_to_body(from, at, *q, *half)))
+                    .filter(|(.., d)| *d < crate::world::PLAYER_RADIUS + self.snow.lumps[i].radius + SNOW_HIT_REACH)
+                    .min_by(|a, b| a.3.total_cmp(&b.3));
+                if let Some((actor, q, half, _)) = near {
+                    // (Where on them: the height it came at, on the body's surface the side it came from.)
+                    let y = ((from.y + at.y) / 2.).clamp(q.y - half + 0.1, q.y + half - 0.05);
+                    let side = Vector::new(from.x - q.x, 0., from.z - q.z).try_normalize().unwrap_or(-last.try_normalize().unwrap_or(Vector::Z));
+                    let pace = if last.length() > velocity.length() { last } else { velocity };
+                    let trail = &mut self.snow.trails[i];
+                    (trail.touched, trail.when, trail.told, trail.pace) = (actor, tick, false, pace);
+                    trail.on = Vector::new(q.x, y, q.z) + side * crate::world::PLAYER_RADIUS;
+                    if snow_trace() {
+                        eprintln!("snow_trace tick {tick} lump {i} touches {actor} at {:.2} m/s wall {:.1}", pace.length(), crate::world::wall_ms());
+                    }
+                    // It may knock them down, by chance, this very step (2.25).
+                    let on = self.snow.trails[i].on;
+                    let by = if own.1 { own.0 } else { 0 };
+                    if let Some(way) = self.snow_fell(i, actor, by, self.snow.lumps[i].radius, pace, on) {
+                        knocked.push((actor, way));
+                    }
+                }
             }
             // Whether it lies, rolls or slides on something now (what comes at the ground under it faster than a metre a
             // second is coming down on it, not rolling down a slope of it), and whether it did after the last step.
@@ -788,36 +1173,52 @@ impl Room {
                 // It caught whoever is nearest, if anybody is that near: one lump, one person. Come down on
                 // something, only somebody it came down on.
                 let away = |q: &Vector| Vector::new(q.x - at.x, 0., q.z - at.z).length();
-                let hit: Vec<i32> = people
+                // (Never its own thrower, just let go of it: one's own ball breaking at one's feet has caught nobody.)
+                let mut hit: Vec<i32> = people
                     .iter()
+                    .filter(|(a, ..)| !(own.1 && *a == own.0))
                     .filter(|(_, q, _, _, half)| if below { away(q) < r + 0.3 && (q.y + half - (at.y - r)).abs() < 0.3 } else { away(q) < r + 0.55 && (q.y - at.y).abs() < half + r + 0.25 })
                     .min_by(|a, b| away(&a.1).total_cmp(&away(&b.1)))
                     .map(|(a, ..)| *a)
                     .into_iter()
                     .collect();
-                // A heavy one breaks on whom it knocks down (as a stock thing that knocks somebody over breaks).
-                if r >= SNOW_SOFT && snow_mass(r) * before > SNOW_KNOCK {
-                    for (actor, .., down, _) in people.iter().filter(|(a, ..)| hit.contains(a)) {
-                        if !*down && !(own.1 && *actor == own.0) {
-                            knocked.push((*actor, last * 0.6));
+                // (One that touched somebody on its way and breaks beyond them a moment later caught them, 2.25.)
+                let trail = &mut self.snow.trails[i];
+                if hit.is_empty() && trail.touched != 0 && !trail.told && tick - trail.when <= TICK_HZ as u64 / 2 {
+                    hit.push(trail.touched);
+                }
+                if !hit.is_empty() {
+                    trail.told = true;
+                    let by = if own.1 { own.0 } else { 0 };
+                    caught.extend(hit.iter().filter(|a| **a != by || by == 0).map(|a| (*a, by, if last.length() > 0.1 { last } else { velocity }, snow_mass(r))));
+                }
+                // Whom it broke on it may knock down, by chance (2.25; one roll a blow: not again if it was rolled for
+                // as it touched them).
+                for (actor, .., down, _) in people.iter().filter(|(a, ..)| hit.contains(a)) {
+                    if !*down && !(own.1 && *actor == own.0) {
+                        if let Some(way) = self.snow_fell(i, *actor, if own.1 { own.0 } else { 0 }, r, last, at) {
+                            knocked.push((*actor, way));
                         }
                     }
                 }
                 let away = if blow.length() > 0.1 { blow } else { -last };
-                gone.push((i, at, velocity, away, level, hit));
+                gone.push((i, at, velocity, away, level, hit, if own.1 { own.0 } else { 0 }));
                 continue;
             }
             // A heavy one that comes at somebody knocks them down; flying at them hard enough to break, it breaks
             // on them as they go (the stock game's knock-down is a break of what hit them), where one rolled at
             // them stays whole.
-            if self.snow.lumps[i].spent == 0 && r >= SNOW_SOFT && snow_mass(r) * speed > SNOW_KNOCK {
+            // (2.25: by chance, snow_fell. Flying, any lump of SNOW_SOFT and up; rolled along the ground, one carrying
+            // SNOW_KNOCK as before.)
+            if self.snow.lumps[i].spent == 0 && !piece && r >= SNOW_SOFT && speed > snow_fell_slowest(r) && (aloft || snow_mass(r) * speed > SNOW_KNOCK) {
                 let mut struck = Vec::new();
                 for (actor, q, _, down, half) in &people {
                     let to = Vector::new(q.x - at.x, 0., q.z - at.z);
                     if *down || held.contains(actor) || (own.1 && *actor == own.0) || to.length() > r + 0.45 || (q.y - at.y).abs() > half + r || to.dot(velocity) <= 0. {
                         continue;
                     }
-                    knocked.push((*actor, velocity * 0.6));
+                    let Some(way) = self.snow_fell(i, *actor, if own.1 { own.0 } else { 0 }, r, velocity, at) else { continue };
+                    knocked.push((*actor, way));
                     self.snow.lumps[i].spent = TICK_HZ;
                     struck.push(*actor);
                 }
@@ -830,7 +1231,8 @@ impl Room {
                     // (Its pieces come back off whom it broke on, and up.)
                     let back = people.iter().filter(|(a, ..)| struck.contains(a)).map(|(_, q, ..)| Vector::new(at.x - q.x, 0., at.z - q.z)).fold(Vector::ZERO, |s, w| s + w);
                     let away = back.try_normalize().unwrap_or(-velocity) + Vector::Y * 0.6;
-                    gone.push((i, at, velocity * 0.4, away, level, struck));
+                    self.snow.trails[i].told = true;
+                    gone.push((i, at, velocity * 0.4, away, level, struck, if own.1 { own.0 } else { 0 }));
                     continue;
                 }
             }
@@ -928,25 +1330,46 @@ impl Room {
         for lump in &broke {
             self.snow_stock(*lump);
         }
-        for ((lump, at, velocity, away, level, hit), size) in gone.into_iter().zip(sizes) {
+        // A lump that touched somebody and has not broken on them since: a puff of its snow on them (2.25).
+        let tick = self.tick;
+        for i in 0..self.snow.lumps.len() {
+            let t = self.snow.trails[i];
+            if t.touched == 0 || t.told || tick - t.when < SNOW_HIT_TELL || broke.contains(&i) {
+                continue;
+            }
+            self.snow.trails[i].told = true;
+            let (r, by) = (self.snow.lumps[i].radius, if self.snow.lumps[i].loosed < 2 * TICK_HZ { self.snow.lumps[i].holder } else { 0 });
+            self.snow_burst(t.on, r * 0.8, 0, t.pace * 0.3, vec![t.touched], 0);
+            self.snow_by(by);
+            self.snow_down(i);
+            if t.touched != by {
+                caught.push((t.touched, by, t.pace, snow_mass(r)));
+            }
+        }
+        for ((lump, at, velocity, away, level, hit, by), size) in gone.into_iter().zip(sizes) {
             let pieces = self.snow_split(lump, at, size, velocity, away, level, &broke);
             if snow_trace() {
                 eprintln!("snow_trace tick {} lump {lump} r {size:.2} broke at {:.2?} into {pieces} pieces", self.tick, at.to_array());
             }
             self.snow_burst(at, size, level, velocity, hit, pieces);
+            self.snow_by(by);
+            self.snow_down(lump);
         }
+        self.snow_caught(caught, &knocked);
+        self.snow_push();
         // A snowman is broken by whoever runs or falls into it, and by anything thrown at it hard.
-        let mut broken: Vec<(usize, Vector, Vector)> = Vec::new();
+        // (Which, where, how its lumps go, from which lump up: 0 all of it.)
+        let mut broken: Vec<(usize, Vector, Vector, usize)> = Vec::new();
         for m in 0..self.snow.men.len() {
             let Some(stack) = self.snow.men[m].clone() else { continue };
-            'lumps: for lump in &stack.lumps {
+            'lumps: for (place, lump) in stack.lumps.iter().enumerate() {
                 let r = self.snow.lumps[*lump].radius;
                 let at = self.physics.bodies[self.snow_body(*lump)].translation();
                 for (_, q, pace, down, half) in &people {
                     let to = Vector::new(at.x - q.x, 0., at.z - q.z);
                     let toward = to.try_normalize().map_or(0., |n| n.dot(*pace));
                     if to.length() < r + 0.40 && (q.y - at.y).abs() < half + r && toward > if *down { 1.2 } else { SNOW_SMASH_PACE } {
-                        broken.push((m, at, *pace * 0.55 + Vector::Y * 1.2));
+                        broken.push((m, at, *pace * 0.55 + Vector::Y * 1.2, 0));
                         break 'lumps;
                     }
                 }
@@ -958,15 +1381,35 @@ impl Room {
                     let (q, v) = (other.translation(), other.linvel());
                     let reach = r + self.snow.lumps.iter().find(|l| l.prop == k).map_or(0.28, |l| l.radius);
                     if q.distance(at) < reach + 0.06 && v.length() > SNOW_SMASH_THROWN && (at - q).dot(v) > 0. && self.prop_holders(k).next().is_none() {
-                        broken.push((m, at, v * 0.5 + Vector::Y * 1.0));
+                        // A lump of snow by chance (2.25), one roll a blow; the top one only that lump.
+                        let thrown = self.snow.lumps.iter().position(|l| l.prop == k);
+                        let top = place + 1 == stack.lumps.len() && place > 0;
+                        if let Some(t) = thrown {
+                            let key = (k, -(m as i32) - 1);
+                            if self.snow.rolls.contains_key(&key) {
+                                continue;
+                            }
+                            self.snow.rolls.insert(key, self.tick);
+                            let pace = v.dot((at - q).try_normalize().unwrap_or(Vector::ZERO)).max(0.);
+                            // The host's snow fight setting is about players only (owner, 2.25): snowmen come apart the same at every level.
+                            let chance = snow_fell_chance(self.snow.lumps[t].radius, pace, if top { SNOW_TOPPLE_HEAD } else { SNOW_TOPPLE_BODY });
+                            let dice = snow_dice(self.tick, k, -(m as i32) - 1);
+                            if snow_trace() {
+                                eprintln!("snow_trace tick {} snowman {m} lump {place} hit by r {:.2} at {pace:.2} chance {chance:.3} dice {dice:.3}", self.tick, self.snow.lumps[t].radius);
+                            }
+                            if dice >= chance {
+                                continue;
+                            }
+                        }
+                        broken.push((m, at, v * 0.5 + Vector::Y * 1.0, if top && thrown.is_some() { place } else { 0 }));
                         break 'lumps;
                     }
                 }
             }
         }
-        for (man, at, velocity) in broken {
+        for (man, at, velocity, from) in broken {
             if self.snow.men[man].is_some() {
-                self.snow_part(man, 0, velocity);
+                self.snow_part(man, from, velocity);
                 self.snow_puff(at, 0.5, vec![]);
             }
         }
@@ -1329,8 +1772,8 @@ mod snow_regression {
             }
         }
         assert!(r.snow.serial == serial + 1 && r.snow.lumps[ball].state == LumpState::Stock && r.snow.hit == vec![2], "it is gone in a puff and guest 2 is told: hit {:?}", r.snow.hit);
-        assert!(r.players[&2].tumble.is_none(), "a snowball does not knock anybody down");
-        // A lump as big as one can carry, coming fast, does; and flying at them that fast it breaks over them (2.18).
+        assert!(r.players[&2].tumble.is_none(), "this snowball's roll (13 %, dice 0.55: the same every run) does not knock them down");
+        // A lump as big as one can carry, coming fast, does (2.25: 99.9 %); and flying at them that fast it breaks over them (2.18).
         let heavy = set_down(&mut r, 0.36, two + Vector::new(-3., 0.2, 0.));
         let body = r.snow_body(heavy);
         r.physics.bodies[body].set_linvel(Vector::new(7., 0.5, 0.), true);
@@ -1999,5 +2442,478 @@ mod snow_regression {
                 r.snow_stock(lump);
             }
         }
+    }
+
+    /// A snowball let fly by guest 1 from `from` at `velocity` (as if just thrown out of its hand).
+    fn let_fly(r: &mut Room, from: Vector, velocity: Vector) -> usize {
+        let lump = r.snow_take().unwrap();
+        r.snow_size(lump, SNOW_MIN);
+        let body = r.snow_body(lump);
+        r.physics.bodies[body].set_translation(from, true);
+        r.snow_loose(lump, velocity);
+        (r.snow.lumps[lump].holder, r.snow.lumps[lump].loosed) = (1, 0);
+        r.snow.lumps[lump].grounded = false;
+        lump
+    }
+    /// Guest 2 in a stance (`crouch`, `walk` across, `air` jumping as it comes, else standing), guest 1 `d` metres west;
+    /// a snowball thrown flat at `pace` from guest 1's hand at guest 2's middle + `aim` (up, sideways). What was told
+    /// within two seconds: (whom it caught, who threw it, kind) of the first puff, and guest 2's velocity after it.
+    fn throw_at(r: &mut Room, stance: &str, d: f32, pace: f32, aim: Vector) -> Option<(Vec<i32>, i32, u8)> {
+        let home = r.map.point([OPEN[0], 0., OPEN[1]]);
+        r.warp(2, Vector::new(home.x, r.physics.bodies[r.players[&2].body].translation().y, home.z), None);
+        let two = r.physics.bodies[r.players[&2].body].translation();
+        r.warp(1, two + Vector::new(-d, 0., 0.), None);
+        let mut input = |r: &mut Room, jump: bool| {
+            let seq = r.tick as u32 + 1;
+            let i = Input { seq, crouch: stance == "crouch", jump, direction: if stance == "walk" { [0., 1.] } else { [0., 0.] }, ..Default::default() };
+            r.input(2, i).unwrap();
+        };
+        for _ in 0..crate::ticks(0.8) {
+            input(r, false);
+            r.step();
+        }
+        let q = r.physics.bodies[r.players[&2].body].translation();
+        let v = r.physics.bodies[r.players[&2].body].linvel();
+        let flight = (d - 0.5) / pace;
+        let target = q + Vector::new(v.x, 0., v.z) * flight + aim;
+        let from = r.physics.bodies[r.players[&1].body].translation() + Vector::new(0.5, 0.5, 0.);
+        // (Aimed over the drop it makes on the way.)
+        let to = target - from;
+        let velocity = Vector::new(to.x / flight, to.y / flight + 0.5 * GRAVITY * flight, to.z / flight);
+        let serial = r.snow.serial;
+        let lump = let_fly(r, from, velocity);
+        let mut told = None;
+        for t in 0..crate::ticks(2.) {
+            input(r, stance == "air" && t == ((flight - 0.12).max(0.) * TICK_HZ as f32) as u64);
+            r.step();
+            if told.is_none() && r.snow.serial > serial {
+                let p = r.snow.puffs.iter().find(|p| p.n == serial + 1).unwrap();
+                told = Some((p.hit.clone(), p.by, p.kind));
+            }
+        }
+        if r.snow.lumps[lump].state != LumpState::Stock {
+            r.snow_stock(lump);
+        }
+        r.snow.nudged.clear();
+        told
+    }
+    #[test]
+    fn a_snowball_that_touches_somebody_in_any_stance_is_told_as_a_hit_on_them_and_one_wide_of_them_is_not() {
+        let mut r = field(2, OPEN);
+        for stance in ["stand", "crouch", "walk", "air"] {
+            let middle = if stance == "crouch" { 0. } else { 0.3 };
+            for (part, aim) in [("legs", Vector::new(0., -0.55 * (stance != "crouch") as u8 as f32, 0.)), ("body", Vector::new(0., middle, 0.)), ("head", Vector::new(0., 0.35 + middle, 0.))] {
+                if stance == "air" && part == "legs" {
+                    // (A jump as it comes takes the legs over a ball aimed at them where they stood.)
+                    continue;
+                }
+                let told = throw_at(&mut r, stance, 4., 12., aim);
+                let (hit, by, _) = told.clone().unwrap_or_default();
+                assert!(hit == vec![2] && by == 1, "{stance}, at the {part}: caught guest 2, thrown by guest 1: {told:?}");
+            }
+            // Grazing the side of the head (the capsule's edge): a hit, though it flies on.
+            let told = throw_at(&mut r, stance, 4., 12., Vector::new(0., 0.35 + middle, crate::world::PLAYER_RADIUS + 0.07));
+            assert!(told.as_ref().is_some_and(|t| t.0 == vec![2]), "{stance}, grazed: {told:?}");
+            // Half a metre wide: nobody.
+            let told = throw_at(&mut r, stance, 4., 12., Vector::new(0., middle, -0.6));
+            assert!(told.as_ref().map_or(true, |t| t.0.is_empty()), "{stance}, wide: {told:?}");
+        }
+        // Soft (a lob at a walk's pace that does not break on them): still a hit, a puff of its snow.
+        let told = throw_at(&mut r, "stand", 2.5, 3.2, Vector::new(0., 0.3, 0.));
+        assert!(told.as_ref().is_some_and(|t| t.0 == vec![2] && t.2 == 0), "soft: {told:?}");
+        assert!(r.snow.marks.get(&1).copied().unwrap_or(0) >= 13, "guest 1's hits are counted: {:?}", r.snow.marks);
+    }
+    #[test]
+    fn a_snowball_staggers_whom_it_hits_a_little_and_never_the_seated_riders_or_quest_teams() {
+        let mut r = field(2, OPEN);
+        let nudge = |r: &mut Room| -> f32 {
+            let v0 = r.physics.bodies[r.players[&2].body].linvel();
+            let at0 = r.physics.bodies[r.players[&2].body].translation();
+            r.snow.nudged.clear();
+            let tick = r.tick;
+            r.snow_caught(vec![(2, 1, Vector::new(14., -1., 0.), snow_mass(SNOW_MIN))], &[]);
+            let pushed = r.snow.nudged.get(&2) == Some(&tick);
+            r.snow_push();
+            let v = r.physics.bodies[r.players[&2].body].linvel() - v0;
+            for _ in 0..crate::ticks(0.5) {
+                r.step();
+            }
+            let moved = r.physics.bodies[r.players[&2].body].translation() - at0;
+            eprintln!("nudge pushed {pushed} dv {:.2?} moved {:.3} m", v.to_array(), Vector::new(moved.x, 0., moved.z).length());
+            if pushed { v.x } else { 0. }
+        };
+        let dv = nudge(&mut r);
+        assert!(dv > 0.5 && dv <= SNOW_NUDGE_MOST + 0.01, "a hard snowball pushes along its way: {dv:.2}");
+        // Not twice in a moment.
+        let tick = r.tick;
+        r.snow.nudged.insert(2, tick);
+        r.snow_caught(vec![(2, 1, Vector::new(14., 0., 0.), 0.3)], &[]);
+        assert_eq!(r.snow.nudged[&2], tick, "rate-limited");
+        // A big lump: no more than the cap.
+        r.snow.nudged.clear();
+        let v0 = r.physics.bodies[r.players[&2].body].linvel();
+        r.snow_caught(vec![(2, 1, Vector::new(8., 0., 0.), snow_mass(0.4))], &[]);
+        r.snow_push();
+        let dv = (r.physics.bodies[r.players[&2].body].linvel() - v0).length();
+        assert!(dv <= SNOW_NUDGE_MOST + 0.01, "capped: {dv:.2}");
+        // Knocked down by it: the knock is its own.
+        r.snow.nudged.clear();
+        r.snow_caught(vec![(2, 1, Vector::new(8., 0., 0.), 0.3)], &[(2, Vector::X)]);
+        assert!(!r.snow.nudged.contains_key(&2), "knocked, not nudged");
+        // Riding, of a quest team, seated: never.
+        r.activities.berths[0] = 2;
+        assert_eq!(nudge(&mut r), 0., "a rider");
+        r.activities.berths[0] = 0;
+        r.quest.teams.insert(2, 0);
+        assert_eq!(nudge(&mut r), 0., "a quest team");
+        r.quest.teams.remove(&2);
+        assert!(nudge(&mut r) > 0.5, "and on their feet again");
+        r.players.get_mut(&2).unwrap().seat = Some(0);
+        assert_eq!(nudge(&mut r), 0., "seated");
+    }
+
+    /// `n` lumps of `rad` thrown at `v` m/s at lump `part` of the estate's first snowman from 3 m, each at another tick:
+    /// how many took something off it, and how many all of it.
+    fn snowman_shots_at(rad: f32, v: f32, part: usize, n: usize) -> (usize, usize) {
+        let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let def = map.snowmen[0].clone();
+        let (mut parted, mut whole) = (0, 0);
+        for k in 0..n {
+            let mut r = field(1, [def.at[0] - 8., def.at[2] + 6.]);
+            let man = r.snow.men.iter().position(|m| m.as_ref().is_some_and(|m| m.authored == 0)).unwrap();
+            let lumps = r.snow.men[man].clone().unwrap().lumps;
+            for _ in 0..k {
+                r.step();
+            }
+            let target = lump_at(&r, lumps[part.min(lumps.len() - 1)]);
+            let from = target + Vector::new(-3., 0.1 + 0.004 * k as f32, 0.01 * k as f32);
+            let ball = set_down(&mut r, rad, from);
+            let body = r.snow_body(ball);
+            let way = (target - from).normalize();
+            r.physics.bodies[body].set_linvel(way * v + Vector::Y * (3. / v) * 4.9, true);
+            for _ in 0..crate::ticks(2.) {
+                r.step();
+            }
+            let after = r.snow.men[man].as_ref().map_or(0, |m| m.lumps.len());
+            parted += (after < lumps.len()) as usize;
+            whole += (after == 0) as usize;
+        }
+        (parted, whole)
+    }
+    /// What lumps thrown at the estate's first snowman do to it: `cargo test --release snowman_shots -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn snowman_shots() {
+        for (rad, v) in [(0.10f32, 14.0f32), (0.10, 3.5), (0.17, 14.), (0.25, 7.8), (0.36, 3.4)] {
+            let line: Vec<String> = (0..3).map(|part| { let (p, w) = snowman_shots_at(rad, v, part, 24); format!("lump{part} {p}/24 (all apart {w})") }).collect();
+            eprintln!("snowman_shots r {rad} v {v}: {}", line.join(" "));
+        }
+    }
+    #[test]
+    fn a_snowman_comes_apart_by_chance_a_snowball_now_and_then_takes_its_head_off_a_big_lump_nearly_always_all_of_it() {
+        // (2.25; before, every one of these took the whole snowman apart.)
+        let (heads, whole) = snowman_shots_at(0.10, 14., 2, 24);
+        assert!((1..=12).contains(&heads) && whole == 0, "snowballs at its head: {heads}/24 heads off, {whole} all apart");
+        let (_, whole) = snowman_shots_at(0.36, 3.4, 0, 12);
+        assert!(whole >= 9, "a big lump at its foot: {whole}/12 all apart");
+    }
+    // ---- 2.25: knocked down by chance
+    #[test]
+    fn snow_fell_table() {
+        // (r, v) as thrown standing: the table in the constants' comment.
+        let rows = [(0.10, 14.), (0.10, 3.5), (0.10, 19.), (0.13, 14.), (0.17, 14.), (0.20, 12.9), (0.25, 7.8), (0.30, 5.0), (0.36, 3.4), (0.45, 2.1), (0.55, 1.3), (0.36, 5.)];
+        let table: Vec<String> = rows.iter().map(|(r, v)| format!("{r:.2}@{v:.1} {:.1}%", 100. * snow_fell_chance(*r, *v, 1.))).collect();
+        eprintln!("snow_fell_table {}", table.join(" | "));
+        let c = |r: f32, v: f32| snow_fell_chance(r, v, 1.);
+        assert!((0.12..=0.18).contains(&c(0.10, 14.)), "an ordinary snowball thrown hard {:.3}", c(0.10, 14.));
+        assert!((0.03..=0.06).contains(&c(0.10, 3.5)), "tossed {:.3}", c(0.10, 3.5));
+        assert!((0.60..=0.75).contains(&c(0.25, 7.8)), "knee-high thrown hard {:.3}", c(0.25, 7.8));
+        assert!(c(0.36, 3.4) > 0.9 && c(0.45, 2.1) > 0.95 && c(0.55, 1.3) > 0.99, "the big ones nearly always");
+        assert!(snow_fell_chance(0.10, 14., SNOW_FELL_HEAD) / c(0.10, 14.) > 1.4, "a head hit about half again");
+        assert!(snow_fell_chance(0.10, 14., SNOW_FELL_CROUCHED) < c(0.10, 14.), "crouched less");
+        // Rises with size and pace, never past 1, nothing under SNOW_FELL_SLOWEST or with the fight off.
+        for k in 0..45 {
+            let r = 0.10 + k as f32 * 0.01;
+            for j in 0..40 {
+                let v = 2. + j as f32 * 0.5;
+                let p = c(r, v);
+                assert!((0. ..1.).contains(&p) || p == 1., "bounds {r} {v} {p}");
+                assert!(c(r + 0.01, v) >= p && c(r, v + 0.5) >= p, "monotonic at {r} {v}");
+            }
+            assert_eq!(c(r, snow_fell_slowest(r) - 0.01), 0.);
+            assert_eq!(snow_fell_chance(r, 10., 0.), 0.);
+        }
+        assert_eq!(snow_fell_chance(0.2, f32::NAN, 1.), 0.);
+    }
+    #[test]
+    fn snow_dice_are_the_same_each_run_and_even() {
+        assert_eq!(snow_dice(1234, 18, 2), snow_dice(1234, 18, 2));
+        assert_ne!(snow_dice(1234, 18, 2), snow_dice(1235, 18, 2));
+        assert_ne!(snow_dice(1234, 18, 2), snow_dice(1234, 19, 2));
+        assert_ne!(snow_dice(1234, 18, 2), snow_dice(1234, 18, 3));
+        // Even: a 15 % chance comes up 15 % of the time over consecutive ticks (as a stream of throws would roll).
+        let n = 20_000;
+        let mut under = [0u32; 10];
+        for t in 0..n {
+            let d = snow_dice(5000 + t as u64 * 7, (t % 40) as usize, 1 + (t % 3) as i32);
+            assert!((0. ..1.).contains(&d));
+            under[(d * 10.) as usize] += 1;
+        }
+        assert!(under.iter().all(|u| (1800..2200).contains(u)), "deciles {under:?}");
+    }
+    /// The roll itself against a room's guest 2 (a lump of `r` at `v` m/s; by guest 1 when `by`): whether it went down.
+    fn roll(r: &mut Room, lump: usize, rad: f32, v: f32, by: i32) -> bool {
+        let q = r.physics.bodies[r.players[&2].body].translation();
+        r.snow.rolls.clear();
+        r.snow_fell(lump, 2, by, rad, Vector::new(v, 0., 0.), q - Vector::new(0.25, 0., 0.)).is_some()
+    }
+    #[test]
+    fn nobody_is_knocked_down_again_at_once_by_one_thrower_twice_or_where_they_should_not_be() {
+        let mut r = field(2, OPEN);
+        let two = r.physics.bodies[r.players[&2].body].translation();
+        let lump = set_down(&mut r, 0.45, two + Vector::new(-3., 0.2, 0.));
+        r.step();
+        // (A lump of 0.45 at 8 m/s: 99.99 %.)
+        assert!(snow_fell_chance(0.45, 8., 1.) > 0.999);
+        assert!(roll(&mut r, lump, 0.45, 8., 1), "knocked down");
+        assert_eq!((r.snow.downs.get(&1), r.snow.felled.contains_key(&1)), (Some(&1), true), "counted for the thrower");
+        // Down, then up: calm for SNOW_FELL_CALM after.
+        r.snow.felled.clear();
+        assert!(!roll(&mut r, lump, 0.45, 8., 0), "while it is fresh");
+        r.tick += SNOW_FELL_CALM - 1;
+        assert!(!roll(&mut r, lump, 0.45, 8., 0), "a moment before calm is over");
+        r.tick += 2;
+        assert!(roll(&mut r, lump, 0.45, 8., 0), "after");
+        // A thrower knocks somebody down at most once in SNOW_FELL_THROWER_EVERY.
+        r.snow.downed.clear();
+        r.snow.felled.insert(1, r.tick);
+        r.tick += SNOW_FELL_THROWER_EVERY - 1;
+        assert!(!roll(&mut r, lump, 0.45, 8., 1), "the thrower's cooldown");
+        assert!(roll(&mut r, lump, 0.45, 8., 0), "another (unknown) thrower's ball");
+        r.snow.downed.clear();
+        r.tick += 2;
+        assert!(roll(&mut r, lump, 0.45, 8., 1), "the thrower again after");
+        r.snow.downed.clear();
+        // One roll a blow.
+        r.snow.rolls.clear();
+        assert!(r.snow_fell(lump, 2, 0, 0.45, Vector::new(8., 0., 0.), two).is_some());
+        r.snow.downed.clear();
+        assert!(r.snow_fell(lump, 2, 0, 0.45, Vector::new(8., 0., 0.), two).is_none(), "rolled for already");
+        // Never by one's own ball, nor riding, on a quest, flying, seated (seat stands in for it), nor with the fight off.
+        r.snow.downed.clear();
+        assert!(!roll(&mut r, lump, 0.45, 8., 2), "own ball");
+        r.activities.berths[0] = 2;
+        assert!(!roll(&mut r, lump, 0.45, 8., 0), "a rider");
+        r.activities.berths[0] = 0;
+        r.quest.teams.insert(2, 0);
+        assert!(!roll(&mut r, lump, 0.45, 8., 0), "a quest team");
+        r.quest.teams.remove(&2);
+        r.players.get_mut(&2).unwrap().role.flying = true;
+        assert!(!roll(&mut r, lump, 0.45, 8., 0), "an operator flying");
+        r.players.get_mut(&2).unwrap().role.flying = false;
+        r.snow.fight = 0;
+        assert!(!roll(&mut r, lump, 0.45, 8., 0), "the host's snow fight off");
+        r.snow.fight = 2;
+        assert!(roll(&mut r, lump, 0.45, 8., 0), "and on again");
+        // The host's word only.
+        assert!(r.snow_fight(1, 0).is_err() && r.snow.fight == 2);
+        r.players.get_mut(&1).unwrap().role.kind = StageRole::Host;
+        assert!(r.snow_fight(1, 3).is_ok() && r.snow.fight == 3 && r.snow_fight(1, 4).is_err());
+        // The same switch inside the host's quest command, the one action name the Luxon adapter already forwards.
+        let quest = |level: u32| {
+            serde_json::from_value::<crate::world::Action>(json!({"action":"quest","command":{"do":"snow_fight","level":level}})).unwrap()
+        };
+        assert!(r.action(1, quest(1)).is_ok() && r.snow.fight == 1);
+        assert!(r.action(1, quest(4)).is_err() && r.snow.fight == 1);
+        r.players.get_mut(&1).unwrap().role.kind = StageRole::Guest;
+        assert!(r.action(1, quest(0)).is_err() && r.snow.fight == 1, "a guest cannot");
+        r.players.get_mut(&1).unwrap().role.kind = StageRole::Host;
+        assert!(r.action(1, quest(0)).is_ok() && r.snow.fight == 0);
+        // It survives a restart the way the room levels do (the evening's checkpoint), and normal is left out of it.
+        let mark = r.evening_mark();
+        assert!(r.action(1, quest(3)).is_ok() && r.evening_mark() != mark, "a change is saved");
+        let disk = serde_json::to_vec(&r.saved()).unwrap();
+        let again = Room::restore(serde_json::from_slice(&disk).unwrap(), r.map.clone(), 9).unwrap();
+        assert_eq!(again.snow.fight, 3);
+        assert_eq!(serde_json::from_slice::<Value>(&disk).unwrap()["evening"]["snow_fight"], 3);
+        assert!(r.action(1, quest(2)).is_ok());
+        let disk = serde_json::to_value(r.saved()).unwrap();
+        assert!(disk["evening"].get("snow_fight").map_or(true, |v| v.is_null()), "normal is not written");
+        let mut wild = disk.clone();
+        wild["evening"] = json!({"minutes":0,"board":false,"team_names":[],"results":[],"people":[],"snow_fight":9});
+        assert!(Room::restore(serde_json::from_value(wild).unwrap(), r.map.clone(), 9).is_err(), "a bad level is refused");
+    }
+    #[test]
+    fn nobody_is_knocked_down_near_a_drop() {
+        let mut r = field(2, OPEN);
+        let two = r.physics.bodies[r.players[&2].body].translation();
+        let (collider, feet) = (r.players[&2].collider, two.y - r.players[&2].half());
+        assert!(!r.snow_near_drop(collider, two, feet), "open snow is no drop");
+        // Two metres up over the open snow (on a ledge's edge as far as the rays see): everything round falls away.
+        assert!(r.snow_near_drop(collider, two + Vector::Y * 2., feet + 2.), "above a drop");
+        // Half a metre up (a step or two): no drop yet.
+        assert!(!r.snow_near_drop(collider, two + Vector::Y * 0.5, feet + 0.5), "a step is no drop");
+    }
+    #[test]
+    fn knock_down_rates_over_many_throws_are_near_the_table() {
+        // 2000 blows each of three sizes, at consecutive ticks on lumps and people, by the world's own dice.
+        for (rad, v) in [(0.10f32, 14.0f32), (0.25, 7.8), (0.45, 2.1)] {
+            let want = snow_fell_chance(rad, v, 1.);
+            let n = 2000;
+            let down = (0..n).filter(|t| snow_dice(10_000 + *t as u64 * 37, (*t % 60) as usize, 2 + (*t % 5) as i32) < want).count();
+            let got = down as f32 / n as f32;
+            eprintln!("knock_down_rates r {rad} v {v} want {want:.3} got {got:.3} ({down}/{n})");
+            assert!((got - want).abs() < 0.03, "r {rad}: {got} against {want}");
+        }
+    }
+    /// RED (2.25): "a snowball that hits a player shows no hit". Thrown from a hand at a guest in every stance, from 3, 8
+    /// and 15 m, hard and lobbed, at the legs, body, head and past their side: how many balls that touched the body
+    /// (centre within the capsule's reach) were told as a hit on it. `cargo test --release hit_matrix -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn hit_matrix() {
+        let mut r = field(2, OPEN);
+        let home = r.physics.bodies[r.players[&2].body].translation();
+        let mut seq = 0u32;
+        let mut rows: Vec<String> = Vec::new();
+        let (mut touched, mut told) = (0, 0);
+        for stance in ["stand", "walk", "sprint", "crouch", "air"] {
+            for d in [3f32, 8., 15.] {
+                for (strength, lob) in [(1f32, false), (1., true), (0.6, false), (0.35, false)] {
+                    for (aim_h, side) in [(0.35f32, 0f32), (1.0, 0.), (1.45, 0.), (1.0, 0.22), (1.45, 0.24)] {
+                        // Guest 2 back home, settled, in its stance.
+                        r.warp(2, home, None);
+                        r.warp(1, home + Vector::new(-d, 0., 0.), None);
+                        let input = |seq: &mut u32, jump: bool| {
+                            *seq += 1;
+                            Input { seq: *seq, yaw: 0., crouch: stance == "crouch", sprint: stance == "sprint", jump,
+                                direction: if stance == "walk" || stance == "sprint" { [0., 1.] } else { [0., 0.] }, ..Default::default() }
+                        };
+                        for _ in 0..crate::ticks(0.8) {
+                            let i = input(&mut seq, false);
+                            r.input(2, i).unwrap();
+                            r.step();
+                        }
+                        let feet = r.physics.bodies[r.players[&2].body].translation().y - if stance == "crouch" { 0.5 } else { 0.85 };
+                        let v2 = r.physics.bodies[r.players[&2].body].linvel();
+                        let pace = 14. * (0.25 + 0.75 * strength);
+                        let from = r.physics.bodies[r.players[&1].body].translation() + Vector::new(0.5, 0.65, 0.);
+                        // Where the guest will be when it comes (led as a thrower leads a walker).
+                        let flight = d / pace;
+                        let mut target = r.physics.bodies[r.players[&2].body].translation() + Vector::new(v2.x, 0., v2.z) * flight;
+                        target.y = feet + aim_h;
+                        target.z += side;
+                        let to = target - from;
+                        let flat = Vector::new(to.x, 0., to.z).length();
+                        let g = GRAVITY;
+                        let disc = pace.powi(4) - g * (g * flat * flat + 2. * to.y * pace * pace);
+                        if disc < 0. {
+                            rows.push(format!("{stance:6} {d:4.0}m s{strength:.2} lob{} h{aim_h:.2} side{side:.2}: out of reach", lob as u8));
+                            continue;
+                        }
+                        let tan = (pace * pace + if lob { disc.sqrt() } else { -disc.sqrt() }) / (g * flat);
+                        let pitch = tan.atan();
+                        let flat_way = Vector::new(to.x, 0., to.z) / flat;
+                        let velocity = flat_way * pace * pitch.cos() + Vector::Y * pace * pitch.sin();
+                        let air_time = flat / (pace * pitch.cos());
+                        let lump = r.snow_take().unwrap();
+                        r.snow_size(lump, SNOW_MIN);
+                        let body = r.snow_body(lump);
+                        r.physics.bodies[body].set_translation(from, true);
+                        r.snow_loose(lump, velocity);
+                        (r.snow.lumps[lump].holder, r.snow.lumps[lump].loosed) = (1, 0);
+                        r.snow.lumps[lump].grounded = false;
+                        let serial = r.snow.serial;
+                        let (mut contact, mut outcome, mut least) = (None::<u32>, "flew on".to_string(), f32::MAX);
+                        let jump_at = ((air_time - 0.3).max(0.) * TICK_HZ as f32) as u32;
+                        for t in 0..crate::ticks(2.5) as u32 {
+                            let i = input(&mut seq, stance == "air" && t == jump_at);
+                            r.input(2, i).unwrap();
+                            r.step();
+                            let q = r.physics.bodies[r.players[&2].body].translation();
+                            let half = if stance == "crouch" { 0.5 } else { 0.85 };
+                            if r.snow.lumps[lump].state == LumpState::Loose {
+                                let at = lump_at(&r, lump);
+                                let y = at.y.clamp(q.y - half + crate::world::PLAYER_RADIUS, q.y + half - crate::world::PLAYER_RADIUS);
+                                let gap = at.distance(Vector::new(q.x, y, q.z));
+                                least = least.min(gap);
+                                if contact.is_none() && gap < crate::world::PLAYER_RADIUS + SNOW_MIN + 0.03 {
+                                    contact = Some(t);
+                                }
+                            }
+                            if r.snow.serial > serial {
+                                let p = r.snow.puffs.last().unwrap();
+                                outcome = format!("burst t{t} hit {:?} at h{:.2}", p.hit, p.at[1] - feet);
+                                break;
+                            }
+                            if r.snow.lumps[lump].state == LumpState::Loose && r.snow.lumps[lump].pace < 0.3 && t > 10 {
+                                outcome = "lies whole".into();
+                                break;
+                            }
+                        }
+                        if r.snow.lumps[lump].state != LumpState::Stock {
+                            r.snow_stock(lump);
+                        }
+                        let hit = outcome.contains("[2]");
+                        if contact.is_some() {
+                            touched += 1;
+                            told += hit as u32;
+                        }
+                        rows.push(format!("{stance:6} {d:4.0}m s{strength:.2} lob{} h{aim_h:.2} side{side:.2}: touch {} least {least:.2} {outcome}",
+                            lob as u8, contact.map_or("-".into(), |t| format!("t{t}"))));
+                        for _ in 0..crate::ticks(0.6) {
+                            r.step();
+                        }
+                    }
+                }
+            }
+        }
+        for row in &rows {
+            eprintln!("HITM {row}");
+        }
+        eprintln!("HITM SUMMARY touched {touched} told {told}");
+    }
+}
+#[cfg(test)]
+mod hit_place {
+    use super::*;
+    use crate::physics::*;
+    /// Where on the grounds a snow fight can be staged for the stand (agent hit): snow underfoot all along a 20 m line,
+    /// nothing in the way of a throw at 0.5-1.6 m along it. `cargo test --release --lib hit_place -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn hit_place() {
+        let map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+        let map = Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap());
+        let r = Room::new("place".into(), map, 1).unwrap();
+        let mut found = Vec::new();
+        for x in (-44..46).step_by(2) {
+            for z in (-68..31).step_by(2) {
+                for (dx, dz) in [(1f32, 0f32), (0., 1.)] {
+                    let start = r.map.point([x as f32, 0., z as f32]);
+                    let mut ok = true;
+                    let mut ys = Vec::new();
+                    for k in 0..=20 {
+                        let (mx, mz) = (x as f32 + dx * k as f32, z as f32 + dz * k as f32);
+                        let top = r.physics.cast_ray(&Ray::new(r.map.point([mx, 6., mz]), Vector::NEG_Y), 9., true, QueryFilter::default().exclude_sensors());
+                        let Some((_, d)) = top else { ok = false; break };
+                        let y = r.map.point([mx, 6., mz]).y - d;
+                        ys.push(y);
+                        if !r.map.snowy(r.map.point([mx, 0., mz]).x, y, r.map.point([mx, 0., mz]).z) { ok = false; break; }
+                    }
+                    if !ok || ys.iter().cloned().fold(f32::MIN, f32::max) - ys.iter().cloned().fold(f32::MAX, f32::min) > 0.4 { continue; }
+                    let y0 = ys[0];
+                    for h in [0.5f32, 1.0, 1.6] {
+                        for side in [-1f32, 0., 1.] {
+                            let a = Vector::new(start.x + dz * side, y0 + h, start.z + dx * side);
+                            if r.physics.cast_ray(&Ray::new(a, Vector::new(dx, 0., dz)), 20., true, QueryFilter::default().exclude_sensors()).is_some() { ok = false; }
+                        }
+                    }
+                    if ok { found.push((x, z, dx as i32, dz as i32, y0)); }
+                }
+            }
+        }
+        for f in &found { eprintln!("HITPLACE map x {} z {} along ({}, {}) ground {:.2}", f.0, f.1, f.2, f.3, f.4); }
+        eprintln!("HITPLACE {} lines", found.len());
     }
 }
