@@ -1353,7 +1353,7 @@ impl Room {
             let at_rest = p.grounded && p.motor.idle() && !p.jump_pending && self.physics.bodies[p.body].linvel().length() < 0.05;
             let taken = p.commands.take(at_rest);
             if player_trace() && p.commands.active {
-                eprintln!("PLAYERTRACE C {} {} {} {} {:?}", self.tick, p.commands.executed, p.commands.real, at_rest, taken.map(|c| (c.direction, c.yaw, c.jump)));
+                eprintln!("PLAYERTRACE C {} {} {} {} {:?} {} {}", self.tick, p.commands.executed, p.commands.real, at_rest, taken.map(|c| (c.direction, c.yaw, c.jump, c.crouch)), p.grounded, p.crouched);
             }
             if let Some(command) = taken {
                 if let Some(input) = p.input.as_mut() {
