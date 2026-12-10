@@ -40,6 +40,8 @@ const LOG_BURN_SECONDS: f32 = 40.;
 /// A lump in the bed loses radius exponentially with this time constant (s); beside it (within FIRE_WARM of the bed's
 /// edge) much more slowly; a snowman's top lump so near only sags.
 const MELT_IN_FIRE: f32 = 0.9;
+/// The last of a snowball in a fire (s): shown shrinking to nothing (the reported size only; its body stays as it is).
+const MELT_LAST: f32 = 0.9;
 const MELT_BESIDE: f32 = 25.;
 const MELT_SNOWMAN: f32 = 45.;
 const FIRE_WARM: f32 = 0.9;
@@ -109,6 +111,8 @@ struct Fires {
     burnt: BTreeMap<usize, u64>,
     /// Lumps already melting (told once with a hiss).
     melting: Vec<usize>,
+    /// Snowball-sized lumps in a fire: how long (s) each has been there; its last bit is seen shrinking, then gone.
+    dregs: BTreeMap<usize, f32>,
     /// Drinks' spill counters last seen.
     spills: Vec<u32>,
     events: Vec<FireEvent>,
@@ -248,6 +252,7 @@ impl Room {
                     } else { (i, MELT_BESIDE) }
                 }
                 (None, None) => {
+                    if self.fires.dregs.remove(&l).is_some() { let back = self.snow.lumps[l].radius; self.snow.lumps[l].r = (back * 100.).round() / 100.; self.revision += 1; }
                     if let Some(k) = self.fires.melting.iter().position(|&m| m == l) { self.fires.melting.swap_remove(k); }
                     continue;
                 }
@@ -255,6 +260,14 @@ impl Room {
             if inside.is_some() && man < 0 && !self.fires.melting.contains(&l) {
                 self.fires.melting.push(l);
                 self.fire_event("hiss", at, r, Some(fire));
+            }
+            if inside.is_some() && man < 0 && r <= SNOW_MIN + 0.005 {
+                let t = { let e = self.fires.dregs.entry(l).or_insert(0.); *e += dt; *e };
+                if t < MELT_LAST {
+                    let shown = ((SNOW_MIN * (1. - t / MELT_LAST)).max(0.02) * 100.).round() / 100.;
+                    if (self.snow.lumps[l].r - shown).abs() > 0.001 { self.snow.lumps[l].r = shown; self.revision += 1; }
+                    continue;
+                }
             }
             let next = r * (-dt / tau).exp();
             let before = self.snow.lumps[l].r;
@@ -272,7 +285,9 @@ impl Room {
             }
             // Beside a fire snow only shrinks down to a snowball (one just packed by the fire is not gone from one's hand);
             // only in the fire does it melt away.
-            if man < 0 && inside.is_some() && next <= SNOW_MIN + 0.005 {
+            if man < 0 && inside.is_some() && next <= SNOW_MIN + 0.005 && (r > SNOW_MIN + 0.005 || self.fires.dregs.contains_key(&l)) {
+                if r > SNOW_MIN + 0.005 { self.snow_size(l, SNOW_MIN); self.revision += 1; continue; }
+                self.fires.dregs.remove(&l);
                 // Gone: back to the stock, as the tidying takes lumps back, in a burst of steam not of snow.
                 let size = self.fires.melting.iter().position(|&m| m == l).map(|k| { self.fires.melting.swap_remove(k); r }).unwrap_or(r);
                 self.snow_stock(l);
@@ -699,6 +714,20 @@ mod fire_tests {
         assert!(r.snow.lumps[b].r < 0.22 && r.physics.bodies[r.snow_body(b)].translation().y < top, "the top sags");
         secs(&mut r, 60.);
         assert!(r.snow.men[man].is_none() || r.snow.men[man].as_ref().unwrap().lumps.len() < 2, "melted off its snowman");
+    }
+
+    #[test]
+    fn a_snowball_in_the_fire_is_seen_shrinking_before_it_is_gone() {
+        let mut r = room();
+        let at = r.fire_foot(CAMP) + Vector::Y * 0.3;
+        let l = lump(&mut r, SNOW_MIN, at);
+        let mut sizes = vec![];
+        let mut gone = None;
+        for t in 0..crate::ticks(2.) { r.step(); if r.snow.lumps[l].state == LumpState::Stock { gone = Some(t); break; } sizes.push(r.snow.lumps[l].r); }
+        let t = gone.expect("melted") as f32 / TICK_HZ as f32;
+        assert!(t > 0.6 && t < 1.4, "gone in {t} s");
+        assert!(sizes.windows(2).all(|w| w[1] <= w[0]) && *sizes.last().unwrap() < 0.05, "shrinks to nothing: {:?}", sizes.last());
+        assert_eq!(r.snow.lumps[l].r, SNOW_BASE, "back in stock at full size");
     }
 
     #[test]
