@@ -1,0 +1,542 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace StarlightCabaret
+{
+    // 2.25, the stall's second pass: what is in it and what it does when something physical happens to it.
+    // The goods, the samovar, the cash box, the wreaths, the cat, the lantern hung inside, the mugs on their hooks and the
+    // gingerbread on its cord are generated models (Meshy, Authoring/stall225/build_props.py -> MarketStallProps.glb: one
+    // atlas, one material). The shelves' stock of each festive kind goes when that kind is sold out, as the counter's display does.
+    // Six things are the server's props (Server/data/props.json, kinds stall_*: the hand bell, the cocoa tin, two mugs, two
+    // logs): picked up, shaken, thrown like any prop, back in their places half a minute after they were left (tidy.rs);
+    // they are drawn here with the stall's models. The bell rings from its own motion, so everybody hears what everybody sees.
+    // Nothing here is a switch: what moves, rings and falls answers a physical cause everybody sees the same, a snowball or a
+    // lump bursting on it (SnowBurst.Struck), a prop thrown into it, a player running into the counter, or a sale (the world).
+    // Hanging things are damped pendulums kicked by those causes and by a slow wind; the steam leans with the same wind.
+    internal sealed class StallDressing : MonoBehaviour
+    {
+        internal static StallDressing Instance { get; private set; }
+        /// For the checks: what the stall answered and how (cause:reaction counts).
+        internal static readonly Dictionary<string, int> Seen = new Dictionary<string, int>();
+        internal static string Report => string.Join(", ", Seen.OrderBy(k => k.Key).Select(k => k.Key + " " + k.Value));
+        static void Count(string what) { Seen.TryGetValue(what, out int n); Seen[what] = n + 1; }
+
+        readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        StaticGltf source; Material paint; MeshRenderer body; FestiveShop shop;
+        GameObject detail; readonly GameObject[] kinds = new GameObject[4]; bool[] kindShown = { true, true, true, true };
+        readonly Dictionary<string, Mesh> models = new Dictionary<string, Mesh>();
+        readonly Dictionary<int, Transform> claimed = new Dictionary<int, Transform>();
+        int bellProp = -1; Transform bellRoot, bellModel; Quaternion bellLast; Vector3 bellLastAt, bellLastVelocity; float bellRungAt = -10, bellWobble;
+        Swing lantern, mugs, cord, chime; readonly List<Swing> swings = new List<Swing>();
+        Transform cat; Vector3 catScale; Quaternion catRest; float catAwake, nextPeople;
+        AudioSource foley, purr; AudioClip bellClip, coinClip, paperClip, lidClip, icicleClip, slideClip, chimeClip, purrClip;
+        readonly float[] sounded = new float[6]; int soundedAt;
+        ParticleSystem confetti, shards, clumps, glints, frost, puffs;
+        readonly Transform[] icicles = new Transform[4]; readonly float[] icicleGone = { -1, -1, -1, -1 }; Vector3[] icicleScale = new Vector3[4];
+        Vector3 samovarLid; Transform steamFx; Vector3 wind; float nextGlint, nextClaim, nextCull, seed, lastSaleAt = -1000; bool culled, firstSale = true;
+        Vector3[] propLast = new Vector3[0], propVelocity = new Vector3[0]; bool[] propNear = new bool[0];
+        readonly Dictionary<int, (Vector3 at, Vector3 velocity, bool near)> walkers = new Dictionary<int, (Vector3, Vector3, bool)>();
+        readonly List<(Transform cup, float until)> hot = new List<(Transform, float)>();
+        readonly Transform[,] wobbling = new Transform[2, 4]; readonly Quaternion[,] wobbleRest = new Quaternion[2, 4]; float wobble, wobbleAt;
+
+        sealed class Swing
+        {
+            internal Transform T; internal Quaternion Rest; internal Vector2 Angle, Speed; internal float Pace, Damping, Reach, Mass = 1;
+            internal void Kick(Vector3 worldPush, float amount)
+            {
+                var local = T.parent.InverseTransformDirection(worldPush); local.y = 0;
+                if (local.sqrMagnitude < 1e-6f) local = new Vector3(UnityEngine.Random.value - .5f, 0, UnityEngine.Random.value - .5f);
+                local.Normalize(); Speed += new Vector2(local.z, -local.x) * amount / Mass;
+            }
+            internal void Step(float dt, Vector2 windPush)
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    var acc = -Pace * Pace * Angle - 2 * Damping * Pace * Speed + windPush;
+                    Speed += acc * dt * .5f; Angle += Speed * dt * .5f;
+                }
+                Angle = Vector2.ClampMagnitude(Angle, Reach);
+                T.localRotation = Rest * Quaternion.Euler(Angle.x, 0, Angle.y);
+            }
+        }
+
+        internal void Setup(MarketStallLife life)
+        {
+            Instance = this; seed = UnityEngine.Random.value * 10; body = GetComponent<MeshRenderer>(); shop = GetComponentInParent<FestiveShop>();
+            source = new StaticGltf("Grounds.MarketStallProps.glb"); var doc = source.Document;
+            var primitive = doc["meshes"][0]["primitives"][0];
+            var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
+            var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
+            // The atlas is compressed (DXT1, 2.7 MB with its mip chain instead of 21 MB): it is goods seen across a counter.
+            var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Stall props", filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
+            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid stall props atlas");
+            map.Compress(true); map.Apply(true, true);
+            paint = new Material(WardrobeModels.LitShader()) { name = "Stall props" }; owned.Add(paint);
+            if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
+            StallFinishes.Apply(source, primitive, paint, owned);
+            // Lit by the stall's own lamps, which the game draws only near them: the goods keep a warm glow of their own
+            // (the estate's night fill, warmer and stronger here), so the shelves read from across the yard.
+            if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", new Color(.30f, .21f, .13f) * NightLevels.Glow * 2.2f); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            detail = new GameObject("Stall goods"); detail.transform.SetParent(transform, false);
+            Part("StallProps", detail.transform, true);
+            for (int k = 0; k < 4; k++) { var r = Part("shelf_kind_" + k, detail.transform, false); if (r) kinds[k] = r.gameObject; }
+            lantern = Hang("prop_lantern", 2.6f, .12f, 14f, 1.2f); mugs = Hang("hang_mugs", 3.4f, .10f, 10f, 2.5f); cord = Hang("hang_cord", 2.0f, .09f, 9f, 1.5f);
+            var c = Part("prop_cat", detail.transform, true); if (c) { cat = c.transform; catScale = cat.localScale; catRest = cat.localRotation; }
+            foreach (var name in new[] { "phys_bell", "phys_mug", "phys_cocoa", "phys_log" }) { var m = KitNodes.Mesh(source, name); if (m) { owned.Add(m); models[name] = m; } }
+            samovarLid = KitNodes.At(source, "samovar_lid") ?? new Vector3(-.98f, 1.25f, -.80f);
+            steamFx = transform.Find("Samovar steam");
+            Chime(); Icicles(); Sounds(); Effects(); Spill(); Windows(); Tags();
+            SnowBurst.Struck += OnBurst;
+            Debug.Log("[Starlight Cabaret] Stall goods: " + models.Count + " prop models, kinds " + kinds.Count(k => k) + ", swings " + swings.Count + ", icicles " + icicles.Count(i => i) + ", sounds " + (bellClip && purrClip));
+        }
+        void OnDestroy() { SnowBurst.Struck -= OnBurst; if (Instance == this) Instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
+
+        MeshRenderer Part(string node, Transform parent, bool shadows)
+        {
+            var mesh = KitNodes.Mesh(source, node); if (!mesh) return null; owned.Add(mesh);
+            var go = new GameObject("Stall " + node); go.transform.SetParent(parent, false); go.transform.localPosition = KitNodes.At(source, node) ?? Vector3.zero;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = paint;
+            r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off; r.receiveShadows = true; r.enabled = !body || body.enabled;
+            return r;
+        }
+        Swing Hang(string node, float pace, float damping, float reach, float mass)
+        {
+            var r = Part(node, detail.transform, false); if (!r) return null;
+            var s = new Swing { T = r.transform, Rest = r.transform.localRotation, Pace = pace, Damping = damping, Reach = reach, Mass = mass }; swings.Add(s); return s;
+        }
+        // A small brass wind chime under the canopy's right corner: five tubes on a wooden disc (made here, ~200 triangles).
+        void Chime()
+        {
+            var verts = new List<Vector3>(); var tris = new List<int>();
+            void Tube(Vector3 top, float length, float r)
+            {
+                int b = verts.Count;
+                for (int i = 0; i < 6; i++) { float a = i * Mathf.PI / 3; var o = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r); verts.Add(top + o); verts.Add(top + o + Vector3.down * length); }
+                for (int i = 0; i < 6; i++) { int j = (i + 1) % 6; tris.AddRange(new[] { b + 2 * i, b + 2 * j, b + 2 * i + 1, b + 2 * j, b + 2 * j + 1, b + 2 * i + 1 }); }
+            }
+            Tube(Vector3.zero, .012f, .05f);
+            for (int i = 0; i < 5; i++) { float a = i * Mathf.PI * 2 / 5; Tube(new Vector3(Mathf.Cos(a) * .035f, -.06f, Mathf.Sin(a) * .035f), .14f + .03f * i, .0055f); Tube(new Vector3(Mathf.Cos(a) * .035f, 0, Mathf.Sin(a) * .035f), .06f, .0008f); }
+            var mesh = new Mesh { name = "Stall wind chime" }; mesh.SetVertices(verts); mesh.SetTriangles(tris, 0); mesh.RecalculateNormals(); owned.Add(mesh);
+            var brass = new Material(WardrobeModels.LitShader()) { name = "Stall chime brass", color = new Color(.78f, .58f, .28f) }; owned.Add(brass);
+            if (brass.HasProperty("_BaseColor")) brass.SetColor("_BaseColor", brass.color); if (brass.HasProperty("_Metallic")) brass.SetFloat("_Metallic", .85f);
+            if (brass.HasProperty("_Glossiness")) brass.SetFloat("_Glossiness", .55f); if (brass.HasProperty("_Smoothness")) brass.SetFloat("_Smoothness", .55f);
+            var go = new GameObject("Stall wind chime"); go.transform.SetParent(detail.transform, false); go.transform.localPosition = new Vector3(1.30f, 1.84f, -1.47f);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = brass; r.shadowCastingMode = ShadowCastingMode.Off; r.enabled = !body || body.enabled;
+            chime = new Swing { T = go.transform, Rest = Quaternion.identity, Pace = 4.2f, Damping = .08f, Reach = 18f, Mass = .6f }; swings.Add(chime);
+        }
+        void Icicles()
+        {
+            var stall = new StaticGltf("Grounds.MarketStall.glb");
+            var ice = new Material(WardrobeModels.LitShader()) { name = "Stall icicles", color = new Color(.80f, .90f, 1f) }; owned.Add(ice);
+            if (ice.HasProperty("_BaseColor")) ice.SetColor("_BaseColor", ice.color);
+            if (ice.HasProperty("_Glossiness")) ice.SetFloat("_Glossiness", .85f); if (ice.HasProperty("_Smoothness")) ice.SetFloat("_Smoothness", .85f);
+            if (ice.HasProperty("_EmissionColor")) { ice.SetColor("_EmissionColor", new Color(.20f, .26f, .34f) * NightLevels.Glow * 2f); ice.EnableKeyword("_EMISSION"); }
+            for (int g = 0; g < 4; g++)
+            {
+                var mesh = KitNodes.Mesh(stall, "stall_icicles_" + g); if (!mesh) continue; owned.Add(mesh);
+                var go = new GameObject("Stall icicles " + g); go.transform.SetParent(transform, false); go.transform.localPosition = KitNodes.At(stall, "stall_icicles_" + g) ?? Vector3.zero;
+                go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = ice; r.shadowCastingMode = ShadowCastingMode.Off; r.enabled = !body || body.enabled;
+                icicles[g] = go.transform; icicleScale[g] = go.transform.localScale;
+            }
+        }
+        AudioClip Clip(string name)
+        {
+            using var s = typeof(StallDressing).Assembly.GetManifestResourceStream("CabaretAudio." + name + ".wav"); if (s == null) return null;
+            using var r = new BinaryReader(s); var clip = EventFoley.ReadPcm(r, name); if (clip) owned.Add(clip); return clip;
+        }
+        void Sounds()
+        {
+            bellClip = Clip("stall-bell-ring"); coinClip = Clip("stall-coin-clink"); paperClip = Clip("stall-paper-rustle"); lidClip = Clip("stall-lid-clink");
+            icicleClip = Clip("stall-icicle-break"); slideClip = Clip("stall-snow-slide"); chimeClip = Clip("stall-chime"); purrClip = Clip("stall-cat-purr");
+            foley = new GameObject("Stall foley").AddComponent<AudioSource>(); foley.transform.SetParent(transform, false); foley.playOnAwake = false;
+            FestiveItemArt.ConfigureSound(foley); foley.maxDistance = 16;
+            purr = cat ? cat.gameObject.AddComponent<AudioSource>() : null;
+            if (purr) { purr.playOnAwake = false; purr.clip = purrClip; purr.loop = true; FestiveItemArt.ConfigureSound(purr); purr.maxDistance = 4; purr.volume = 0; }
+        }
+        internal AudioClip BellClip => bellClip;
+        internal bool HasBell => bellRoot;
+        internal Vector3 BellAt => bellRoot ? bellRoot.position : transform.position;
+        /// One voice for the stall's foley, at most six sounds in two seconds whatever happens (sixty players and snowballs).
+        bool Sound(AudioClip clip, Vector3 at, float volume)
+        {
+            if (!clip || !foley || (body && !body.enabled)) return false;
+            float now = Time.unscaledTime; if (now - sounded[soundedAt % sounded.Length] < 2f) return false;
+            sounded[soundedAt++ % sounded.Length] = now;
+            foley.transform.position = at; foley.PlayOneShot(clip, Mathf.Clamp01(volume)); return true;
+        }
+
+        ParticleSystem System(string name, int max, Color colour, bool world = true, ParticleSystemRenderMode mode = ParticleSystemRenderMode.Billboard, Mesh mesh = null)
+        {
+            var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Legacy Shaders/Particles/Alpha Blended" }.Select(Shader.Find).FirstOrDefault(s => s && s.isSupported);
+            if (!shader) return null;
+            var go = new GameObject(name); go.transform.SetParent(transform, false); var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main; main.simulationSpace = world ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local; main.maxParticles = max; main.loop = false; main.playOnAwake = false; main.startColor = colour;
+            var emission = ps.emission; emission.enabled = false; var shape = ps.shape; shape.enabled = false;
+            var r = go.GetComponent<ParticleSystemRenderer>(); var m = new Material(shader) { name = name }; owned.Add(m); r.sharedMaterial = m; r.renderMode = mode; if (mesh) r.mesh = mesh;
+            r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = !body || body.enabled;
+            ps.Play(); return ps;
+        }
+        void Effects()
+        {
+            // paper confetti off the counter on a sale (little turning squares), ice shards, snow clumps, glints, frost
+            confetti = System("Stall confetti", 90, Color.white, true, ParticleSystemRenderMode.Billboard);
+            if (confetti)
+            {
+                var main = confetti.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.8f); main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.4f); main.startSize = new ParticleSystem.MinMaxCurve(.025f, .045f); main.gravityModifier = .35f;
+                main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); var spin = confetti.rotationOverLifetime; spin.enabled = true; spin.z = new ParticleSystem.MinMaxCurve(-8, 8);
+                var drag = confetti.limitVelocityOverLifetime; drag.enabled = true; drag.drag = 2.2f; drag.limit = 50;
+                var fade = confetti.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .7f), new GradientAlphaKey(0, 1) }); fade.color = g;
+            }
+            shards = System("Stall icicle shards", 40, new Color(.85f, .93f, 1f, .9f));
+            if (shards) { var main = shards.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.6f, 1.0f); main.startSpeed = new ParticleSystem.MinMaxCurve(.2f, .9f); main.startSize = new ParticleSystem.MinMaxCurve(.02f, .05f); main.gravityModifier = 1.2f; var stretch = shards.GetComponent<ParticleSystemRenderer>(); stretch.renderMode = ParticleSystemRenderMode.Stretch; stretch.velocityScale = .06f; stretch.lengthScale = 2.5f; }
+            clumps = System("Stall roof snow", 50, new Color(.93f, .95f, 1f, .95f));
+            if (clumps) { var main = clumps.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.9f, 1.4f); main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.07f, .16f); main.gravityModifier = .9f; var fade = clumps.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .8f), new GradientAlphaKey(0, 1) }); fade.color = g; }
+            glints = System("Stall icicle glints", 8, new Color(1f, 1f, 1f, 1f));
+            if (glints) { var main = glints.main; main.startLifetime = .28f; main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.03f, .05f); var grow = glints.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0), new Keyframe(.3f, 1), new Keyframe(1, 0))); }
+            frost = System("Stall first frost", 90, new Color(.82f, .92f, 1f, 1f));
+            if (frost) { var main = frost.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.2f); main.startSpeed = new ParticleSystem.MinMaxCurve(.05f, .3f); main.startSize = new ParticleSystem.MinMaxCurve(.025f, .05f); main.gravityModifier = -.03f; var fade = frost.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(.7f, .85f, 1f), 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .2f), new GradientAlphaKey(0, 1) }); fade.color = g; }
+            puffs = System("Stall cup steam", 40, new Color(.94f, .95f, .97f, .22f));
+            if (puffs)
+            {
+                var dot = new Texture2D(32, 32, TextureFormat.RGBA32, false) { name = "Stall cup steam", wrapMode = TextureWrapMode.Clamp }; owned.Add(dot);
+                for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 15.5f, y - 15.5f).magnitude / 15.5f); dot.SetPixel(x, y, new Color(1, 1, 1, d * d * d)); }
+                dot.Apply(false, true); puffs.GetComponent<ParticleSystemRenderer>().sharedMaterial.mainTexture = dot;
+                var main = puffs.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.6f); main.startSpeed = new ParticleSystem.MinMaxCurve(.08f, .16f); main.startSize = new ParticleSystem.MinMaxCurve(.04f, .07f); main.gravityModifier = -.03f;
+                var grow = puffs.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 2.6f));
+                var fade = puffs.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .2f), new GradientAlphaKey(0, 1) }); fade.color = g;
+            }
+        }
+        // Warm light from the stall lying on the snow before the counter: one soft quad, added over the snow (no light).
+        void Spill()
+        {
+            var shader = new[] { "Legacy Shaders/Particles/Additive", "Particles/Standard Unlit", "Sprites/Default" }.Select(Shader.Find).FirstOrDefault(s => s && s.isSupported);
+            if (!shader) return;
+            var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "Stall light on the snow", wrapMode = TextureWrapMode.Clamp }; owned.Add(tex);
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+            {
+                float u = (x - 31.5f) / 31.5f, v = y / 63f; float a = Mathf.Clamp01(1 - u * u) * Mathf.Clamp01(1 - v) * Mathf.Clamp01(v * 6);
+                tex.SetPixel(x, y, new Color(1f, .72f, .42f, a * a));
+            }
+            tex.Apply(false, true);
+            var m = new Material(shader) { name = "Stall light on the snow", mainTexture = tex, color = new Color(.5f, .38f, .26f, .55f), renderQueue = 2990 }; owned.Add(m);
+            if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", new Color(.20f, .15f, .10f, .5f));
+            var mesh = new Mesh { name = "Stall light on the snow" };
+            mesh.SetVertices(new List<Vector3> { new Vector3(-2.0f, .03f, -1.56f), new Vector3(2.0f, .03f, -1.56f), new Vector3(-2.4f, .03f, -4.2f), new Vector3(2.4f, .03f, -4.2f) });
+            mesh.SetUVs(0, new List<Vector2> { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }); mesh.SetTriangles(new[] { 0, 2, 1, 1, 2, 3 }, 0); mesh.RecalculateNormals(); owned.Add(mesh);
+            var go = new GameObject("Stall light on the snow"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = !body || body.enabled;
+        }
+        // The side walls' windows (build_stall.py windows(): glass .46 x .42 m centred 1.60 m up, .44 m back, on the boards'
+        // outer faces at x = +-1.415): frosted glass lit from inside, one unlit mesh of two quads behind the muntins (1 draw call).
+        void Windows()
+        {
+            var shader = new[] { "Unlit/Texture", "Sprites/Default", "Particles/Standard Unlit" }.Select(Shader.Find).FirstOrDefault(s => s && s.isSupported);
+            if (!shader) return;
+            var tex = new Texture2D(32, 32, TextureFormat.RGB24, false) { name = "Stall window glow", wrapMode = TextureWrapMode.Clamp }; owned.Add(tex);
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
+            {
+                float u = (x - 15.5f) / 15.5f, v = y / 31f; float k = Mathf.Clamp01(1.05f - .45f * u * u - .55f * v) * (.92f + .08f * Mathf.PerlinNoise(x * .4f, y * .4f));
+                tex.SetPixel(x, y, new Color(1f, .62f, .26f) * (.35f + .65f * k));
+            }
+            tex.Apply(false, true);
+            var m = new Material(shader) { name = "Stall window glow", mainTexture = tex, color = Color.white }; owned.Add(m);
+            var v3 = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+            const float halfW = .235f, halfH = .215f, y0 = 1.60f, z0 = .44f;
+            foreach (int side in new[] { -1, 1 })
+            {
+                float x = side * 1.428f; int b = v3.Count;
+                v3.Add(new Vector3(x, y0 - halfH, z0 - halfW)); v3.Add(new Vector3(x, y0 - halfH, z0 + halfW)); v3.Add(new Vector3(x, y0 + halfH, z0 - halfW)); v3.Add(new Vector3(x, y0 + halfH, z0 + halfW));
+                uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(1, 0)); uv.Add(new Vector2(0, 1)); uv.Add(new Vector2(1, 1));
+                // facing outward on each side
+                if (side > 0) tri.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3 }); else tri.AddRange(new[] { b, b + 1, b + 2, b + 1, b + 3, b + 2 });
+            }
+            var mesh = new Mesh { name = "Stall window glow" }; mesh.SetVertices(v3); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds(); owned.Add(mesh);
+            var go = new GameObject("Stall window glow"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            Count("windows lit");
+        }
+        // Price tags on the shelf edges under each festive kind, and the price slate on the counter: lettering of their own (TMP),
+        // separable from the tag and slate meshes (the lettering style is the "signs" agent's to change).
+        void Tags()
+        {
+            var font = Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
+            var card = new Material(WardrobeModels.LitShader()) { name = "Stall price tag", color = new Color(.93f, .88f, .76f) }; owned.Add(card);
+            if (card.HasProperty("_BaseColor")) card.SetColor("_BaseColor", card.color); if (card.HasProperty("_Glossiness")) card.SetFloat("_Glossiness", .1f);
+            if (card.HasProperty("_EmissionColor")) { card.SetColor("_EmissionColor", new Color(.30f, .26f, .20f)); card.EnableKeyword("_EMISSION"); }
+            var slate = new Material(WardrobeModels.LitShader()) { name = "Stall price slate", color = new Color(.11f, .12f, .12f) }; owned.Add(slate);
+            if (slate.HasProperty("_BaseColor")) slate.SetColor("_BaseColor", slate.color); if (slate.HasProperty("_Glossiness")) slate.SetFloat("_Glossiness", .15f);
+            for (int k = 0; k <= 4; k++)
+            {
+                string node = k < 4 ? "tag_" + k : "slate_face";
+                var at = KitNodes.At(source, node); var normal = KitNodes.Normal(source, node); if (!at.HasValue || !normal.HasValue) continue;
+                var size = KitNodes.Size(source, node, new Vector2(.1f, .045f));
+                var back = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(back.GetComponent<Collider>()); back.name = k < 4 ? "Stall price tag " + k : "Stall price slate";
+                back.transform.SetParent(k < 4 && kinds[k] ? kinds[k].transform : detail.transform, true);
+                back.transform.position = transform.TransformPoint(at.Value); back.transform.rotation = transform.rotation * Quaternion.LookRotation(-normal.Value, Vector3.up);
+                back.transform.localScale = new Vector3(size.x + .012f, size.y + .012f, k < 4 ? .002f : .012f);
+                var br = back.GetComponent<MeshRenderer>(); br.sharedMaterial = k < 4 ? card : slate; br.shadowCastingMode = ShadowCastingMode.Off; br.enabled = !body || body.enabled;
+                var go = new GameObject(k < 4 ? "Stall price tag lettering " + k : "Stall price slate lettering"); go.transform.SetParent(back.transform.parent, true);
+                go.transform.position = back.transform.position - transform.TransformDirection(normal.Value) * (k < 4 ? -.003f : -.008f); go.transform.rotation = back.transform.rotation;
+                var text = go.AddComponent<TMPro.TextMeshPro>(); if (font) text.font = font;
+                text.rectTransform.sizeDelta = size; text.alignment = TMPro.TextAlignmentOptions.Center; text.enableAutoSizing = true; text.fontSizeMin = .05f; text.fontSizeMax = 2f;
+                text.textWrappingMode = TMPro.TextWrappingModes.NoWrap; text.margin = Vector4.zero;
+                text.color = k < 4 ? new Color(.22f, .14f, .08f) : new Color(.95f, .94f, .88f);
+                text.text = k < 4 ? (k < FestiveShop.Prices.Length ? FestiveShop.Prices[k] + " мон." : "") : "ГОРЯЧЕЕ\nКАКАО";
+                text.GetComponent<MeshRenderer>().enabled = !body || body.enabled;
+            }
+        }
+
+        // ---- physical causes
+        void OnBurst(Vector3 at, float size, Vector3 velocity)
+        {
+            if (!this || (transform.position - at).sqrMagnitude > 64) return;
+            Struck(at, Mathf.Clamp(size * 4 + velocity.magnitude * .08f, .25f, 1.6f), velocity, "snow");
+        }
+        /// Something hit the stall at a point (world), this hard (about 0.3 a snowball, 1 a heavy lump or a thrown crate).
+        internal void Struck(Vector3 at, float strength, Vector3 push, string cause)
+        {
+            if (body && !body.enabled) return;
+            var local = transform.InverseTransformPoint(at);
+            if (local.x < -3.2f || local.x > 3.2f || local.z < -3.2f || local.z > 2.4f || local.y > 4.2f) return;
+            Count(cause);
+            foreach (var s in swings)
+            {
+                float d = Vector3.Distance(s.T.position, at), k = strength * 30f / (1 + 4 * d * d);
+                if (k > .5f) s.Kick(push.sqrMagnitude > .01f ? push : s.T.position - at, k);
+            }
+            if (chime != null && Vector3.Distance(chime.T.position, at) < 1.4f) { if (Sound(chimeClip, chime.T.position, .45f * strength)) Count("chime"); }
+            if (bellRoot && Vector3.Distance(bellRoot.position, at) < .45f) RingBell(.7f * strength, "struck");
+            if (Vector3.Distance(transform.TransformPoint(samovarLid), at) < .45f)
+            {
+                if (Sound(lidClip, transform.TransformPoint(samovarLid), .7f)) Count("samovar lid");
+                if (steamFx && steamFx.GetComponent<ParticleSystem>() is ParticleSystem steam) steam.Emit(10);
+            }
+            for (int g = 0; g < 4; g++)
+            {
+                if (!icicles[g] || icicleGone[g] >= 0) continue;
+                var tip = icicles[g].position; var flat = new Vector2(tip.x - at.x, tip.z - at.z);
+                if (flat.magnitude < 1.0f && at.y > tip.y - .7f && at.y < tip.y + .9f) BreakIcicles(g);
+            }
+            // On the roof: snow comes down off the eave on that side (the gable's slopes fall to the sides, x).
+            if (local.y > 2.25f && Mathf.Abs(local.x) < 1.85f && local.z > -1.05f && local.z < 1.7f && clumps)   // a knock on the front gable shakes the eaves too
+            {
+                float side = local.x < 0 ? -1 : 1; Count("roof snow");
+                for (int i = 0; i < 18; i++)
+                {
+                    float along = Mathf.Clamp(local.z + UnityEngine.Random.Range(-.35f, .35f), -.65f, 1.55f), x = side * UnityEngine.Random.Range(1.55f, 1.8f);
+                    var p = transform.TransformPoint(new Vector3(x, 2.45f + UnityEngine.Random.Range(0, .08f), along));
+                    var v = transform.TransformDirection(new Vector3(side * UnityEngine.Random.Range(.4f, 1.1f), UnityEngine.Random.Range(-.2f, .3f), 0));
+                    clumps.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startLifetime = UnityEngine.Random.Range(.8f, 1.3f) }, 1);
+                }
+                Sound(slideClip, transform.TransformPoint(new Vector3(side * 1.7f, 2.4f, local.z)), .75f);
+            }
+            // The counter: what stands on the display rocks.
+            if (local.y < 1.4f && local.z < -.35f && local.z > -1.9f && Mathf.Abs(local.x) < 1.8f) { wobble = Mathf.Max(wobble, Mathf.Clamp01(strength)); wobbleAt = Time.time; Count("display wobble"); }
+            if (cat && Vector3.Distance(cat.position, at) < 2.2f) { catAwake = Mathf.Max(catAwake, 4f); Count("cat"); }
+        }
+        void BreakIcicles(int g)
+        {
+            icicleGone[g] = Time.time; icicles[g].gameObject.SetActive(false); Count("icicles");
+            var at = icicles[g].position;
+            if (shards) for (int i = 0; i < 16; i++)
+                {
+                    var p = at + transform.TransformDirection(new Vector3(0, -UnityEngine.Random.Range(.02f, .25f), UnityEngine.Random.Range(-.55f, .55f)));
+                    shards.Emit(new ParticleSystem.EmitParams { position = p, velocity = new Vector3(UnityEngine.Random.Range(-.3f, .3f), UnityEngine.Random.Range(-.5f, .2f), UnityEngine.Random.Range(-.3f, .3f)) }, 1);
+                }
+            Sound(icicleClip, at, .8f);
+        }
+        void RingBell(float strength, string cause)
+        {
+            if (Time.time - bellRungAt < .22f || strength < .08f) return;
+            var at = bellRoot ? bellRoot.position : transform.position;
+            if (Sound(bellClip, at, Mathf.Lerp(.25f, .9f, strength))) { bellRungAt = Time.time; bellWobble = 1; Count("bell " + cause); }
+        }
+        /// A sale (MarketStallLife saw one): the bell where it stands, the coins, a paper bag for a festive thing, confetti, and
+        /// the season's first frost on the stall for the first one this client sees.
+        internal void Sale(bool festive, int cupProp)
+        {
+            var counter = transform.TransformPoint(new Vector3(0, .82f, -1.2f));
+            if (bellRoot) { bellRungAt = -10; RingBell(1, "sale"); }
+            Sound(coinClip, transform.TransformPoint(new Vector3(-.40f, .82f, -.72f)), .7f);
+            if (festive) Sound(paperClip, counter, .8f);
+            if (confetti)
+            {
+                var palette = new[] { new Color(.95f, .25f, .22f), new Color(1f, .82f, .30f), new Color(.30f, .70f, .35f), new Color(.95f, .95f, .90f), new Color(.40f, .55f, .95f) };
+                for (int i = 0; i < 40; i++)
+                {
+                    var dir = transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-.6f, .6f), UnityEngine.Random.Range(.8f, 1.4f), UnityEngine.Random.Range(-.7f, -.2f)));
+                    confetti.Emit(new ParticleSystem.EmitParams { position = counter + transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-.5f, .5f), 0, 0)), velocity = dir * UnityEngine.Random.Range(1f, 2f), startColor = palette[i % palette.Length] }, 1);
+                }
+            }
+            if (cupProp >= 0 && NativeProps.RootOf(cupProp) is Transform cup) hot.Add((cup, Time.time + 9f));
+            if (firstSale && frost && Time.time - lastSaleAt > 600)
+            {
+                Count("first frost");
+                for (int i = 0; i < 80; i++)
+                {
+                    float a = UnityEngine.Random.value * Mathf.PI * 2; var p = transform.TransformPoint(new Vector3(Mathf.Cos(a) * 2.1f, UnityEngine.Random.Range(.2f, 2.8f), .2f + Mathf.Sin(a) * 1.8f));
+                    frost.Emit(new ParticleSystem.EmitParams { position = p, velocity = Vector3.up * .1f }, 1);
+                }
+            }
+            firstSale = false; lastSaleAt = Time.time;
+            Count(festive ? "sale festive" : "sale drink");
+        }
+
+        // ---- every frame
+        void Update()
+        {
+            float t = Time.time, dt = Mathf.Min(Time.deltaTime, .05f);
+            if (Time.unscaledTime >= nextClaim) Claim();
+            if (Time.unscaledTime >= nextCull) Cull();
+            // a slow wind with gusts, the same shape on every client (time-seeded noise, not synchronised: weather, not a cause)
+            float gust = Mathf.PerlinNoise(t * .07f, 3.1f); wind = new Vector3(Mathf.PerlinNoise(t * .05f, 1.3f) - .45f, 0, Mathf.PerlinNoise(t * .05f, 7.7f) - .5f) * (.4f + 1.4f * gust * gust);
+            var windLocal = transform.InverseTransformDirection(wind);
+            if (!culled) foreach (var s in swings) s.Step(dt, new Vector2(windLocal.z, -windLocal.x) * (s == chime ? 9f : 3f) + new Vector2(Mathf.PerlinNoise(t * .9f, s.Pace) - .5f, Mathf.PerlinNoise(t * .9f, s.Pace + 4) - .5f) * (s == chime ? 14f : 4f) * gust);
+            if (steamFx && steamFx.GetComponent<ParticleSystem>() is ParticleSystem steam) { var force = steam.forceOverLifetime; force.enabled = true; force.space = ParticleSystemSimulationSpace.World; force.x = wind.x * .35f; force.z = wind.z * .35f; force.y = 0; }
+            Shop(); Bell(dt); Props(dt); People(); Cat(t, dt); Wobble(t); Ice(t); Steam(t);
+            if (chime != null && gust > .93f && Time.time - lastChimeGust > 40f) { lastChimeGust = Time.time; if (Sound(chimeClip, chime.T.position, .22f)) Count("chime wind"); }
+        }
+        float lastChimeGust = -100, nextPuff;
+        void Claim()
+        {
+            nextClaim = Time.unscaledTime + 1f;
+            for (int i = 0; i < NativeProps.Count; i++)
+            {
+                string kind = NativeProps.KindOf(i); if (!kind.StartsWith("stall_", StringComparison.Ordinal)) continue;
+                if (claimed.TryGetValue(i, out var had) && had) continue;
+                Count("claimed " + kind);
+                if (!models.TryGetValue("phys_" + kind.Substring(6), out var mesh)) continue;
+                var root = NativeProps.Claim(i, out _); if (!root) continue;
+                var go = new GameObject("Model " + kind); go.transform.SetParent(root, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = paint; r.shadowCastingMode = ShadowCastingMode.On;
+                claimed[i] = root;
+                if (kind == "stall_bell") { bellProp = i; bellRoot = root; bellModel = go.transform; bellLast = root.rotation; bellLastAt = root.position; }
+            }
+            // The model's own bell (for a world without these props) is only drawn when there is no bell of the server's.
+            var still = transform.Find("Stall hand bell"); if (still && still.GetComponent<MeshRenderer>() is MeshRenderer sr) sr.forceRenderingOff = bellRoot;
+        }
+        // Far away the goods are not drawn (the stall's own body and glow stay): beyond 45 m they are a few pixels.
+        void Cull()
+        {
+            nextCull = Time.unscaledTime + .5f; var cam = Camera.main; if (!cam || !detail) return;
+            bool far = (cam.transform.position - transform.position).sqrMagnitude > 45 * 45;
+            if (far != culled) { culled = far; Show(detail, !far); }
+        }
+        void Show(GameObject go, bool on)
+        {
+            if (go.activeSelf == on) return; go.SetActive(on);
+            if (on) foreach (var r in go.GetComponentsInChildren<Renderer>()) r.enabled = !body || body.enabled;
+        }
+        void Shop()
+        {
+            if (!shop) return;
+            for (int k = 0; k < 4; k++) { if (!kinds[k]) continue; bool on = shop.StockLeft(k) != 0; if (on != kindShown[k]) { kindShown[k] = on; Show(kinds[k], on); Count(on ? "restocked" : "sold out"); } }
+        }
+        void Bell(float dt)
+        {
+            if (!bellRoot) return;
+            // Rung by its own motion: shaken in a hand (turning fast), knocked or dropped (a sudden change of speed).
+            var at = bellRoot.position; var velocity = (at - bellLastAt) / Mathf.Max(dt, 1e-4f);
+            float turn = Quaternion.Angle(bellLast, bellRoot.rotation) / Mathf.Max(dt, 1e-4f), jolt = (velocity - bellLastVelocity).magnitude / Mathf.Max(dt, 1e-4f);
+            if (dt > 0 && (turn > 260 || jolt > 18)) RingBell(Mathf.Clamp01(Mathf.Max((turn - 200) / 700, (jolt - 12) / 40)), turn > 260 ? "shaken" : "knocked");
+            bellLast = bellRoot.rotation; bellLastAt = at; bellLastVelocity = velocity;
+            bellWobble = Mathf.Max(0, bellWobble - dt * 1.4f);
+            if (bellModel) bellModel.localRotation = Quaternion.Euler(Mathf.Sin(Time.time * 26) * 14 * bellWobble * bellWobble, 0, Mathf.Sin(Time.time * 21) * 8 * bellWobble * bellWobble);
+        }
+        // A thing thrown into the stall (a gift, a crate, a lump, a log): it stopped short against it.
+        void Props(float dt)
+        {
+            int n = NativeProps.Count; if (propLast.Length != n) { propLast = new Vector3[n]; propVelocity = new Vector3[n]; propNear = new bool[n]; }
+            for (int i = 0; i < n; i++)
+            {
+                var root = NativeProps.RootOf(i); if (!root || !root.gameObject.activeInHierarchy) { propNear[i] = false; continue; }
+                var at = root.position; var local = transform.InverseTransformPoint(at);
+                bool near = local.x > -2.6f && local.x < 2.6f && local.z > -2.4f && local.z < 1.9f && local.y < 3.6f;
+                if (!near) { propNear[i] = false; continue; }
+                var v = propNear[i] ? (at - propLast[i]) / Mathf.Max(dt, 1e-4f) : Vector3.zero;
+                if (propNear[i] && propVelocity[i].magnitude > 3.5f && v.magnitude < propVelocity[i].magnitude * .45f && NativeProps.InHand != i)
+                    Struck(at, Mathf.Clamp(propVelocity[i].magnitude / 8f, .3f, 1.4f), propVelocity[i], "prop");
+                propLast[i] = at; propVelocity[i] = v; propNear[i] = true;
+            }
+        }
+        // Players: one running into the counter rocks it; anybody near wakes the cat.
+        void People()
+        {
+            if (Time.unscaledTime < nextPeople) return; float dt = Time.unscaledTime - (nextPeople - .1f); nextPeople = Time.unscaledTime + .1f;
+            bool anyNear = false;
+            void Look(int id, Vector3 at)
+            {
+                var local = transform.InverseTransformPoint(at);
+                if (Mathf.Abs(local.x) > 3 || local.z < -4 || local.z > 2) { walkers.Remove(id); return; }
+                if (cat && (cat.position - at).sqrMagnitude < 1.6f * 1.6f) anyNear = true;
+                var v = walkers.TryGetValue(id, out var was) ? (local - was.at) / Mathf.Max(dt, .02f) : Vector3.zero;
+                // a player pressed against the counter stands at z ~ -2.55 (measured on the stand, 2.25)
+                bool front = Mathf.Abs(local.x) < 1.7f && local.z > -2.8f && local.z < -1.45f;
+                // running at the counter (towards +z) and stopped by it
+                // walking into the counter and stopped by it: the harder, the more the goods rock (a stroll that stops short of it does nothing)
+                if (front && was.near && was.velocity.z > .7f && v.z < .3f && local.z > -2.7f) { Count("stopped at " + was.velocity.z.ToString("F1") + " z " + local.z.ToString("F2")); Struck(transform.TransformPoint(new Vector3(local.x, .7f, -1.54f)), Mathf.Clamp((was.velocity.z - .5f) / 3f, .15f, 1f), transform.forward, "bump"); }
+                walkers[id] = (local, v, front);
+            }
+            if (PlayerAvatar.instance) Look(0, PlayerAvatar.instance.transform.position);
+            if (NativeCabaretClient.World?["players"] is JArray guests)
+                foreach (var g in guests) { int actor = (int?)g["actor"] ?? 0; if (actor == CabaretNetwork.Actor) continue; var rig = NativeCabaretClient.FindGuest(actor); if (rig) Look(actor, rig.position); }
+            if (anyNear && cat) catAwake = Mathf.Max(catAwake, 2.5f);
+        }
+        void Cat(float t, float dt)
+        {
+            if (!cat) return;
+            catAwake = Mathf.Max(0, catAwake - dt); float awake = Mathf.Clamp01(catAwake);
+            float breath = Mathf.Sin(t * (1.4f + 1.2f * awake)) * (.012f + .01f * awake);
+            cat.localScale = new Vector3(catScale.x * (1 + breath * .6f), catScale.y * (1 + breath + .05f * awake), catScale.z * (1 + breath * .6f));
+            cat.localRotation = catRest * Quaternion.Euler(-4 * awake, 6 * awake * Mathf.Sin(t * .7f), 0);
+            if (purr && purrClip)
+            {
+                float want = awake * .45f * ((body && !body.enabled) ? 0 : 1);
+                purr.volume = Mathf.MoveTowards(purr.volume, want, dt * .4f);
+                if (purr.volume > .01f && !purr.isPlaying) { purr.Play(); Count("purr"); } else if (purr.volume <= .01f && purr.isPlaying) purr.Stop();
+            }
+        }
+        void Wobble(float t)
+        {
+            if (wobble <= 0 || !shop) return;
+            float e = t - wobbleAt, k = Mathf.Exp(-e * 3.5f) * wobble; if (k < .01f) { k = 0; wobble = 0; }
+            for (int row = 0; row < 2; row++) for (int kind = 0; kind < 4; kind++)
+                {
+                    var g = shop.DisplayGoods(row, kind); if (!g) continue; var tr = g.transform;
+                    if (wobbling[row, kind] != tr) { wobbling[row, kind] = tr; wobbleRest[row, kind] = tr.localRotation; }
+                    tr.localRotation = wobbleRest[row, kind] * Quaternion.Euler(Mathf.Sin(e * (17 + 3 * kind) + row) * 11 * k, 0, Mathf.Sin(e * (14 + 2 * kind) + kind) * 9 * k);
+                }
+        }
+        void Ice(float t)
+        {
+            for (int g = 0; g < 4; g++)
+            {
+                if (!icicles[g] || icicleGone[g] < 0) continue;
+                // they grow back in a minute and a half, from nothing
+                float since = t - icicleGone[g];
+                if (since > 90) { if (!icicles[g].gameObject.activeSelf) { icicles[g].localScale = new Vector3(icicleScale[g].x, .01f, icicleScale[g].z); Show(icicles[g].gameObject, true); } float grow = Mathf.Clamp01((since - 90) / 20); icicles[g].localScale = new Vector3(icicleScale[g].x, icicleScale[g].y * grow, icicleScale[g].z); if (grow >= 1) icicleGone[g] = -1; }
+            }
+            // glints: now and then a tip catches the light (only near enough to see it)
+            if (glints && !culled && t >= nextGlint)
+            {
+                nextGlint = t + UnityEngine.Random.Range(.4f, 1.1f); int g = UnityEngine.Random.Range(0, 4);
+                if (icicles[g] && icicles[g].gameObject.activeSelf && Camera.main && (Camera.main.transform.position - icicles[g].position).sqrMagnitude < 18 * 18)
+                    glints.Emit(new ParticleSystem.EmitParams { position = icicles[g].position + transform.TransformDirection(new Vector3(0, -UnityEngine.Random.Range(.05f, .25f), UnityEngine.Random.Range(-.5f, .5f))) }, 1);
+            }
+        }
+        void Steam(float t)
+        {
+            if (!puffs || hot.Count == 0 || t < nextPuff) return; nextPuff = t + .28f;
+            for (int i = hot.Count - 1; i >= 0; i--)
+            {
+                var (cup, until) = hot[i]; if (!cup || t > until) { hot.RemoveAt(i); continue; }
+                puffs.Emit(new ParticleSystem.EmitParams { position = cup.position + Vector3.up * .09f, velocity = Vector3.up * .12f + wind * .15f }, 1);
+            }
+        }
+    }
+}

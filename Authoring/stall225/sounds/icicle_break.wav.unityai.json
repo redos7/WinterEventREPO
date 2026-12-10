@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a25d06-a6d9-7578-9c52-d1749763dd2a",
+  "assetId": "01a25d06-c4a4-7bf2-8fe8-641b3909353e",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "A thin icicle snapping off a wooden roof edge and shattering with a delicate glassy tinkle on hard snow. Dry close recording, no voices, no music.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A thin icicle snapping off a wooden roof edge and shattering with a delicate glassy tinkle on hard snow. Dry close recording, no voices, no music.",
+    "duration": 1.2,
+    "output_format": "wav_mono"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a25d06-a6d9-7578-9c52-d1749763dd2a",
+    "format": "wav",
+    "sha256": "f3ed14b0f0e659102148a4765eaa90668d5d52e3ceb6319d06ae5dfbf1cdfdb4"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-09T22:57:36.9684080+00:00"
+}
