@@ -35,7 +35,7 @@ namespace StarlightCabaret
             float px=12+PeopleW+10,pw=W-12-px;
             pickPanel=DeskKit.Box("Pick panel",root,px,Main,pw,Foot-Main-6,DeskKit.Panel).rectTransform;
             pickName=kit.Text("Pick name",root,px+8,Main+12,pw-70,15,15,DeskKit.Ink);pickName.fontStyle=FontStyles.Bold;
-            pickClose=kit.Button(root,"Все ×",()=>{picked=0;Refresh(true);},.46f);kit.Place(pickClose,px+pw-8-CabaretPauseMenu.Fit(pickClose,kit.Type)*.46f,Main+12);
+            pickClose=kit.Button(root,"Весь зал",()=>{picked=0;Refresh(true);},.46f);kit.Place(pickClose,px+pw-8-CabaretPauseMenu.Fit(pickClose,kit.Type)*.46f,Main+12);
             pickLine=kit.Text("Pick line",root,px+8,Main+29,pw-16,11,11,DeskKit.Dim);
             kit.Text("Team caption",root,px+8,Main+46,pw-16,11,10,DeskKit.Dim).text="КОМАНДА — нажмите или перетащите строку";
             pickHint=kit.Text("Pick hint",root,px+8,Main+130,pw-16,11,10,DeskKit.Dim);
