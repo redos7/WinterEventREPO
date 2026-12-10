@@ -139,6 +139,8 @@ Shader "StarlightCabaret/Flame"
                     float heat = body * (1.0 - v * .62) - tear * .62 * (.2 + v) + .1 - smoothstep(.05, .0, v) * .3;
                     heat *= .6 + .4 * level;
                     float a = smoothstep(.04, .4, heat);
+                    // Only inside the tongue's body, and never up to the card's own border (else each card shows as a hazy pane).
+                    a *= smoothstep(0., .18, body) * smoothstep(1., .8, abs(uv.x * 2 - 1)) * smoothstep(1., .88, v);
                     // Several cards overlap additively: keep each one's light low, the white only in the narrow core.
                     half3 c = ramp(saturate(heat * .8));
                     result = half4(c * a * .55 * (1 + .45 * saturate(_Level - 1)) * i.color.a, 0);
