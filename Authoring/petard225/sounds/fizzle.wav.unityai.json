@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a25f06-bfd6-7426-8677-9994775b2742",
+  "assetId": "01a25f06-f467-7fd4-8720-9de0f618e65d",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "A firecracker dud: the burning fuse sputters, fizzles out with a weak hiss and a tiny pfft, then a faint smoky crackle dies away. Begin immediately. No explosion, no music, voices or background.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A firecracker dud: the burning fuse sputters, fizzles out with a weak hiss and a tiny pfft, then a faint smoky crackle dies away. Begin immediately. No explosion, no music, voices or background.",
+    "duration": 2,
+    "output_format": "wav_mono",
+    "loop": false
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a25f06-bfd6-7426-8677-9994775b2742",
+    "format": "wav",
+    "sha256": "16539bbf5bfc500e4127b9011934e0ff5c5c3ca8f450737ae5553d381c008440"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-10T08:17:02.8842130+00:00"
+}

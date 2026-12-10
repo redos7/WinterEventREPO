@@ -12,6 +12,8 @@ namespace StarlightCabaret
         // Dimensions in the menu's native 720 × 405 canvas.
         const int Drinks = CabaretDrinks.Stock, DrinkColumns = 3;
         int kinds, festiveColumns;
+        // Five festive goods (2.25 firecrackers) are narrower cards, to keep the row inside the native 720 canvas.
+        float FestiveCard => festiveColumns > 4 ? 128f : CardWidth;
         const float CardWidth = 150f, CardHeight = 86f, Gap = 6f, GridTop = 126f, Picture = 43f;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage, MenuPage> Under = HarmonyLib.AccessTools.FieldRefAccess<MenuPage, MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager, MenuPage> Current = HarmonyLib.AccessTools.FieldRefAccess<MenuManager, MenuPage>("currentMenuPage");
@@ -46,8 +48,8 @@ namespace StarlightCabaret
             if (beneath) { beneathAlpha = beneath.alpha; beneath.alpha = 0; }
             // Stretch the native sliced dialog behind the grid. Keep its sprite, tint and scaling.
             var panel = (RectTransform)popup.transform.Find("Panel");
-            int rows = festiveColumns > 0 ? 3 : 2, widest = Mathf.Max(DrinkColumns,festiveColumns);
-            float width = widest * CardWidth + (widest - 1) * Gap + 30f, height = rows * CardHeight + (rows - 1) * Gap + 108f;
+            int rows = festiveColumns > 0 ? 3 : 2;
+            float width = Mathf.Max(DrinkColumns * CardWidth + (DrinkColumns - 1) * Gap, festiveColumns * FestiveCard + (festiveColumns - 1) * Gap) + 30f, height = rows * CardHeight + (rows - 1) * Gap + 108f;
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width / panel.localScale.x);
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height / panel.localScale.y);
             var selectionBox = page.GetComponentInChildren<MenuSelectionBox>(true);
@@ -81,8 +83,9 @@ namespace StarlightCabaret
             card.resizeButton = false;
             card.customHoverArea = true;
             card.holdLogic = false;
-            float total = columns * CardWidth + (columns - 1) * Gap;
-            Place((RectTransform)card.transform, -total / 2 + column * (CardWidth + Gap), GridTop - CardHeight - row * (CardHeight + Gap), CardWidth, CardHeight);
+            float w = kind < Drinks ? CardWidth : FestiveCard;
+            float total = columns * w + (columns - 1) * Gap;
+            Place((RectTransform)card.transform, -total / 2 + column * (w + Gap), GridTop - CardHeight - row * (CardHeight + Gap), w, CardHeight);
             CabaretPauseMenu.SetAction(card, (kind < Drinks ? CabaretDrinks.Russian[kind] : FestiveShop.Names[kind-Drinks]), () => Buy(kind));
 
             var picture = kind < Drinks ? drinks.Picture(kind) : FestiveShop.Picture(kind-Drinks);
@@ -91,7 +94,7 @@ namespace StarlightCabaret
                 var image = new GameObject("Picture", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
                 image.transform.SetParent(card.transform, false);
                 image.raycastTarget = false;
-                Inside(image.rectTransform, (CardWidth - Picture) / 2, CardHeight - Picture - 2, Picture, Picture);
+                Inside(image.rectTransform, (w - Picture) / 2, CardHeight - Picture - 2, Picture, Picture);
                 image.texture = picture;
             }
 
@@ -102,11 +105,11 @@ namespace StarlightCabaret
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
             label.margin = Vector4.zero;
-            Inside(label.rectTransform, 4, 0, CardWidth - 8, 22);
+            Inside(label.rectTransform, 4, 0, w - 8, 22);
 
             var note = notes[kind] = Instantiate(popup.bodyTextMesh, card.transform, false);
             note.name = "Price";
-            Inside(note.rectTransform, 0, 26, CardWidth, 13);
+            Inside(note.rectTransform, 0, 26, w, 13);
             note.margin = Vector4.zero;
             note.enableAutoSizing = true; note.fontSizeMin = 7; note.fontSizeMax = 10.5f;
             note.alignment = TextAlignmentOptions.Center;
@@ -129,6 +132,7 @@ namespace StarlightCabaret
             {
                 bool away = kind < Drinks && drinks.StallCupInHand(kind);
                 int price = kind < Drinks ? 1 : FestiveShop.Prices[kind-Drinks];
+                if (kind - Drinks == 4 && FestiveShop.PetardsOff) { notes[kind].text = "отключены ведущим"; notes[kind].color = new Color(.72f, .76f, .8f, 1); continue; }
                 notes[kind].text = kind>=Drinks&&full ? "сумка полна (6 / 6)" : away ? "сейчас у другого гостя" : tokens >= price ? price + " мон. " + (kind < Drinks ? "" : physical ? " • на прилавок" : " • с собой: " + FestiveShop.Count(kind-Drinks)) : "нужно " + price + " мон.";
                 notes[kind].color = kind>=Drinks&&full || away || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
             }
@@ -137,6 +141,7 @@ namespace StarlightCabaret
         void Buy(int kind)
         {
             if(Time.unscaledTime<nextBuy)return;nextBuy=Time.unscaledTime+.4f;
+            if(kind - Drinks == 4 && FestiveShop.PetardsOff){Refresh();return;}
             if(kind>=Drinks&&FestiveShop.PhysicalStock){if(NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-Drinks]){FestiveShop.Order(kind-Drinks);Leave();}else Refresh();return;}
             if(kind>=Drinks){if(!FestiveShop.BagFull&&NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-Drinks])NativeCabaretClient.FestiveAction("festive_buy",kind-Drinks);Refresh();return;}
             if (NativeCabaretClient.Tokens <= 0 || drinks.StallCupInHand(kind)) { Refresh(); return; }
