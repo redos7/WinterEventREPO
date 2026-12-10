@@ -215,25 +215,78 @@ namespace StarlightCabaret
                 var fade = puffs.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .2f), new GradientAlphaKey(0, 1) }); fade.color = g;
             }
         }
-        // Warm light from the stall lying on the snow before the counter: one soft quad, added over the snow (no light).
+        // Warm light from the stall lying on the snow: before the counter and under each window, added over the snow (no light).
+        // 2.25 pass 4 (stall-e): until now this asked for "Legacy Shaders/Particles/Additive", which the game does not ship; the
+        // fallback drew opaque, and the quad lay under the snow before the counter (it was never seen). Now the glow is
+        // premultiplied into the colours and drawn One + One by whichever particle shader is there, and every pool is a grid
+        // laid on what is under it (a ray down at each vertex), so it follows the snow and the station's paving.
         void Spill()
         {
-            var shader = new[] { "Legacy Shaders/Particles/Additive", "Particles/Standard Unlit", "Sprites/Default" }.Select(Shader.Find).FirstOrDefault(s => s && s.isSupported);
+            var shader = new[] { "Particles/Standard Unlit", "Legacy Shaders/Particles/Additive", "Particles/Additive" }.Select(Shader.Find).FirstOrDefault(s => s && s.isSupported);
             if (!shader) return;
             var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "Stall light on the snow", wrapMode = TextureWrapMode.Clamp }; owned.Add(tex);
             for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
             {
-                float u = (x - 31.5f) / 31.5f, v = y / 63f; float a = Mathf.Clamp01(1 - u * u) * Mathf.Clamp01(1 - v) * Mathf.Clamp01(v * 6);
-                tex.SetPixel(x, y, new Color(1f, .72f, .42f, a * a));
+                // across: a soft shoulder; out from the wall: a quick rise, then a long fade to nothing (~3.5-4 m)
+                float u = (x - 31.5f) / 31.5f, v = y / 63f; float a = Mathf.SmoothStep(0, 1, 1 - u * u) * Mathf.Pow(1 - v, 1.6f) * Mathf.SmoothStep(0, 1, Mathf.Clamp01(v * 7));
+                tex.SetPixel(x, y, new Color(a, .72f * a, .42f * a, a));
             }
             tex.Apply(false, true);
-            var m = new Material(shader) { name = "Stall light on the snow", mainTexture = tex, color = new Color(.5f, .38f, .26f, .55f), renderQueue = 2990 }; owned.Add(m);
-            if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", new Color(.30f, .21f, .12f, .5f));   // pass 3: was .20/.15/.10 (hardly seen from 6 m)
-            var mesh = new Mesh { name = "Stall light on the snow" };
-            mesh.SetVertices(new List<Vector3> { new Vector3(-2.1f, .03f, -1.56f), new Vector3(2.1f, .03f, -1.56f), new Vector3(-2.9f, .03f, -4.9f), new Vector3(2.9f, .03f, -4.9f) });
-            mesh.SetUVs(0, new List<Vector2> { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }); mesh.SetTriangles(new[] { 0, 2, 1, 1, 2, 3 }, 0); mesh.RecalculateNormals(); owned.Add(mesh);
+            var m = new Material(shader) { name = "Stall light on the snow", mainTexture = tex, renderQueue = 2990 }; owned.Add(m);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", PoolTint); if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", PoolTint * .5f);
+            if (m.HasProperty("_SrcBlend")) m.SetInt("_SrcBlend", (int)BlendMode.One); if (m.HasProperty("_DstBlend")) m.SetInt("_DstBlend", (int)BlendMode.One);
+            if (m.HasProperty("_ZWrite")) m.SetInt("_ZWrite", 0); if (m.HasProperty("_Mode")) m.SetFloat("_Mode", 4);
+            m.SetOverrideTag("RenderType", "Transparent"); m.DisableKeyword("_ALPHATEST_ON"); m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            var pv = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>();
+            const int NU = 6, NV = 9; int hits = 0, rays = 0;
+            void Pool(Vector3 nearL, Vector3 nearR, Vector3 farL, Vector3 farR, float k)
+            {
+                int i0 = pv.Count;
+                for (int j = 0; j <= NV; j++) for (int i = 0; i <= NU; i++)
+                {
+                    float s = i / (float)NU, t = j / (float)NV;
+                    var p = Vector3.Lerp(Vector3.Lerp(nearL, nearR, s), Vector3.Lerp(farL, farR, s), t);
+                    pv.Add(p); uv.Add(new Vector2(s, t)); col.Add(new Color(k, k, k, 1));
+                }
+                for (int j = 0; j < NV; j++) for (int i = 0; i < NU; i++)
+                {
+                    int a = i0 + j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1;
+                    tri.AddRange(new[] { a, c, b, b, c, d });   // the particle shaders draw both faces
+                }
+            }
+            Pool(new Vector3(-2.2f, 0, -1.55f), new Vector3(2.2f, 0, -1.55f), new Vector3(-3.4f, 0, -5.4f), new Vector3(3.4f, 0, -5.4f), 1f);
+            foreach (float sx in new[] { -1f, 1f })
+                Pool(new Vector3(sx * 1.50f, 0, .44f - .42f), new Vector3(sx * 1.50f, 0, .44f + .42f), new Vector3(sx * 4.3f, 0, .44f - 1.05f), new Vector3(sx * 4.3f, 0, .44f + 1.05f), .8f);
+            Pool(new Vector3(-.42f, 0, 1.47f), new Vector3(.42f, 0, 1.47f), new Vector3(-1.05f, 0, 4.3f), new Vector3(1.05f, 0, 4.3f), .75f);
+            var mesh = new Mesh { name = "Stall light on the snow" }; spillMesh = mesh; spillAt = pv;
+            hits = LaySpill(); rays = pv.Count; spillTries = hits * 2 < rays ? 6 : 0;   // hidden venue: no colliders yet, lay it again when shown
+            mesh.SetVertices(pv); mesh.SetUVs(0, uv); mesh.SetColors(col); mesh.SetTriangles(tri, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds(); owned.Add(mesh);
             var go = new GameObject("Stall light on the snow"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = !body || body.enabled;
+            Debug.Log("[Starlight Cabaret] Stall light on the snow: " + shader.name + ", ground found under " + hits + "/" + rays + " points");
+        }
+        Mesh spillMesh; List<Vector3> spillAt; int spillTries; float nextLay;
+        int LaySpill()
+        {
+            int hits = 0;
+            for (int i = 0; i < spillAt.Count; i++) { var p = spillAt[i]; p.y = Ground(p, ref hits); spillAt[i] = p; }
+            if (spillMesh) { spillMesh.SetVertices(spillAt); spillMesh.RecalculateBounds(); }
+            return hits;
+        }
+        internal static readonly Color PoolTint = new Color(.8f, .8f, .8f, 1f);
+        // The snow's height under a point of the stall's ground plane (local), a little above it; 3 cm when nothing is found.
+        // Only what lies under 0.9 m counts (not the counter, crates or a passer-by's head).
+        float Ground(Vector3 local, ref int hits)
+        {
+            var from = transform.TransformPoint(new Vector3(local.x, .9f, local.z));
+            float best = float.NegativeInfinity;
+            foreach (var h in Physics.RaycastAll(from, -transform.up, 2.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider.attachedRigidbody && !h.collider.attachedRigidbody.isKinematic) continue;
+                float y = transform.InverseTransformPoint(h.point).y; if (y < .45f && y > best) best = y;   // the ground, not a crate's top
+            }
+            if (float.IsNegativeInfinity(best)) return .03f;
+            hits++; return best + .03f;
         }
         // The side walls' windows (build_stall.py windows(): glass .46 x .42 m centred 1.60 m up, .44 m back, on the boards'
         // outer faces at x = +-1.415): frosted glass lit from inside, one unlit mesh of two quads behind the muntins (1 draw call).
@@ -398,6 +451,7 @@ namespace StarlightCabaret
         // ---- every frame
         void Update()
         {
+            if (spillTries > 0 && body && body.enabled && Time.unscaledTime >= nextLay) { nextLay = Time.unscaledTime + 2; spillTries--; int hits = LaySpill(); if (hits * 2 >= spillAt.Count) spillTries = 0; }
             float t = Time.time, dt = Mathf.Min(Time.deltaTime, .05f);
             if (Time.unscaledTime >= nextClaim) Claim();
             if (Time.unscaledTime >= nextCull) Cull();
