@@ -34,6 +34,9 @@ namespace StarlightCabaret
         /// For the checks: hits shown on oneself, on others, predicted by the thrower and taken back.
         internal static int Victims { get; private set; }
         internal static int Struck { get; private set; }
+        /// Knock-downs by snow shown: this client's own (`Downs`), others' (`Felleds`).
+        internal static int Downs { get; private set; }
+        internal static int Felleds { get; private set; }
         internal static int Predicted { get; private set; }
         internal static int Retracted { get; private set; }
         internal static int Confirmed { get; private set; }
@@ -61,11 +64,13 @@ namespace StarlightCabaret
         readonly Dictionary<int, float> victimSeen = new Dictionary<int, float>();
 
         /// A puff the server told of (`n` its number, `hit` whom it caught, `by` who threw it, 0 unknown).
-        internal static void Told(int n, Vector3 at, float size, Vector3 v, JArray hit, int by)
+        internal static void Told(int n, Vector3 at, float size, Vector3 v, JArray hit, int by, JArray down = null)
         {
             var self = instance; if (!self) return;
             int me = CabaretNetwork.Actor; float now = Time.unscaledTime;
             var caught = hit == null ? new List<int>() : hit.Select(h => (int)h).ToList();
+            // Those it knocked down (2.25: by chance, the server's word only): a heavier hit.
+            var felled = down == null ? new HashSet<int>() : new HashSet<int>(down.Select(h => (int)h));
             // Guesses of ours near this place that it does not bear out: taken back.
             for (int i = self.guessed.Count - 1; i >= 0; i--)
             {
@@ -73,7 +78,7 @@ namespace StarlightCabaret
                 if (now - g.time > 2.5f) { self.guessed.RemoveAt(i); continue; }
                 if (Vector3.Distance(g.at, at) > 1.6f) continue;
                 self.guessed.RemoveAt(i);
-                if (caught.Remove(g.actor)) { Confirmed++; Trace("confirm " + g.actor); continue; }
+                if (caught.Remove(g.actor)) { Confirmed++; Trace("confirm " + g.actor); if (felled.Contains(g.actor)) { var gg = NativeCabaretClient.FindGuest(g.actor); if (gg) self.Felled(g.actor, gg, at, size, v); } continue; }
                 Retracted++; Trace("retract " + g.actor); if (g.patch != null) g.patch.until = Mathf.Min(g.patch.until, now);
             }
             foreach (int actor in caught)
@@ -82,10 +87,11 @@ namespace StarlightCabaret
                 {
                     if (self.victimSeen.TryGetValue(n, out _)) continue;
                     self.victimSeen[n] = now; foreach (var k in self.victimSeen.Where(p => now - p.Value > 10).Select(p => p.Key).ToList()) self.victimSeen.Remove(k);
-                    var thrower = by != 0 && by != me ? NativeCabaretClient.FindGuest(by) : null; self.Victim(at, size, thrower ? thrower.position : (Vector3?)null, v); continue;
+                    var thrower = by != 0 && by != me ? NativeCabaretClient.FindGuest(by) : null; self.Victim(at, size, thrower ? thrower.position : (Vector3?)null, v, felled.Contains(me)); continue;
                 }
                 var guest = NativeCabaretClient.FindGuest(actor); if (!guest) continue;
                 self.Hit(actor, guest, at, size, v, false);
+                if (felled.Contains(actor)) self.Felled(actor, guest, at, size, v);
                 if (by == me && by != 0) self.Pok(.8f);
             }
         }
@@ -150,10 +156,10 @@ namespace StarlightCabaret
         readonly List<Flying> flying = new List<Flying>();
         float kickAt = -10; Vector3 kick;
 
-        void Victim(Vector3 at, float size, Vector3? thrower, Vector3 v)
+        void Victim(Vector3 at, float size, Vector3? thrower, Vector3 v, bool down = false)
         {
             var cam = Camera.main; if (!cam) return;
-            Victims++;
+            Victims++; if (down) { Downs++; try { NativeCabaretClient.SnowFelled(); } catch (Exception) { } }
             var eye = cam.transform;
             // Where it came from: the thrower, if known (what the server tells as `v` is how the snow flew on after the blow).
             var came = thrower is Vector3 t ? t + Vector3.up * 1.4f - eye.position : v.sqrMagnitude > .01f ? -v : at - eye.position;
@@ -163,7 +169,7 @@ namespace StarlightCabaret
             float toEye = Vector3.Distance(at, eye.position);
             bool face = eye.position.y - at.y < .4f && from.z > .2f;
             bool behind = from.z < -.35f && !face;
-            Trace("victim " + (face ? "face" : behind ? "behind" : "body") + " dy " + (eye.position.y - at.y).ToString("F2") + " from " + from.ToString("F2"));
+            Trace("victim " + (down ? "DOWN " : "") + (face ? "face" : behind ? "behind" : "body") + " dy " + (eye.position.y - at.y).ToString("F2") + " from " + from.ToString("F2"));
             EnsureCanvas();
             float h = Screen.height;
             if (face)
@@ -184,21 +190,40 @@ namespace StarlightCabaret
                 Splat(edge + new Vector2(UnityEngine.Random.Range(-.15f, .15f) * h, UnityEngine.Random.Range(.08f, .2f) * h), h * .26f, .9f, 1.5f, .1f);
                 Splat(edge * .6f + new Vector2(UnityEngine.Random.Range(-.1f, .1f) * h, UnityEngine.Random.Range(-.05f, .1f) * h), h * .14f, .85f, 1.2f, .08f);
             }
-            // Knocked a little away from it: head back for the face, turned away and rolled for the side.
-            kick = new Vector3(face ? -7f : behind ? 4f : -2f, -Mathf.Sign(from.x) * (face ? 2f : 4f) * Mathf.Abs(from.x) * 1.5f, -Mathf.Sign(from.x) * (face ? 3f : 4.5f)) * Mathf.Lerp(.8f, 1.4f, Mathf.InverseLerp(.1f, .4f, size));
+            if (down)
+            {
+                // Knocked down (2.25): snow all over the screen for a moment, whichever way it came.
+                Splat(new Vector2(from.x * .1f, .05f) * h, h * 1.5f, .98f, 2.2f, .45f);
+                for (int i = 0; i < 4; i++) Splat(new Vector2(UnityEngine.Random.Range(-.6f, .6f) * Screen.width * .5f, UnityEngine.Random.Range(-.4f, .35f) * h), h * UnityEngine.Random.Range(.35f, .55f), .95f, 1.9f, .3f);
+            }
+            // Knocked away from it: head back for the face, turned away and rolled for the side (2.25: a bigger, slower kick,
+            // legible; heavier still when it knocks one down).
+            kick = new Vector3(face ? -10f : behind ? 6f : -4f, -Mathf.Sign(from.x) * (face ? 3f : 6f) * Mathf.Abs(from.x) * 1.5f, -Mathf.Sign(from.x) * (face ? 4.5f : 7f)) * Mathf.Lerp(.9f, 1.5f, Mathf.InverseLerp(.1f, .4f, size)) * (down ? 1.6f : 1f);
             kickAt = Time.unscaledTime;
             try
             {
-                if (GameDirector.instance) { GameDirector.instance.CameraImpact.Shake(face ? 4f : 2.5f, .1f); GameDirector.instance.CameraShake.Shake(face ? 3f : 2f, .25f); }
+                if (GameDirector.instance) { GameDirector.instance.CameraImpact.Shake(down ? 9f : face ? 5f : 3.5f, down ? .2f : .12f); GameDirector.instance.CameraShake.Shake(down ? 6f : face ? 3.5f : 2.5f, down ? .5f : .3f); }
             }
             catch (Exception) { }
             // The thud of a body hit (the stock land), the snow's own impact at the ear.
             try
             {
-                var me = PlayerAvatar.instance; if (me && me.landSound != null) me.landSound.Play(eye.position, 1.2f);
+                var me = PlayerAvatar.instance; if (me && me.landSound != null) { me.landSound.Play(eye.position, down ? 2f : 1.2f); if (down) me.landSound.Play(eye.position + Vector3.down * .5f, 2f); }
             }
             catch (Exception) { }
-            if (burst != null) burst.Sound(eye.position + came * .3f, face ? 3 : 2, out _);
+            if (burst != null) burst.Sound(eye.position + came * .3f, down ? 3 : face ? 3 : 2, out _);
+        }
+
+        /// Another knocked down by the snow (2.25, the server's word): a bigger burst off them, a deeper thud, the white flash
+        /// held longer. Their fall itself is the stock tumble the world tells.
+        void Felled(int actor, Transform guest, Vector3 at, float size, Vector3 v)
+        {
+            Felleds++; Trace("felled at " + guest.position.ToString("F1"));
+            var big = Mathf.Max(size * 2.2f, .3f);
+            if (burst != null) { burst.Splash(at, v, big); burst.Sound(at, 3, out _); }
+            Flakes(at, v, big); Flakes(at + Vector3.up * .3f, v * .5f, big);
+            try { var me = PlayerAvatar.instance; if (me && me.landSound != null) me.landSound.Play(at, 1.6f); } catch (Exception) { }
+            if (bodies.TryGetValue(actor, out var body)) body.flashAt = Time.unscaledTime + .25f;
         }
 
         void EnsureCanvas()
@@ -242,8 +267,8 @@ namespace StarlightCabaret
             float now = Time.unscaledTime; body.flashAt = now; body.joltAt = now;
             var way = v; way.y = 0; if (way.sqrMagnitude < .01f) way = guest.position - at; way.y = 0; way = way.sqrMagnitude > .0001f ? way.normalized : Vector3.forward;
             // Tipped away from the blow about the feet: the top goes the way the ball went.
-            body.joltAxis = Vector3.Cross(Vector3.up, way); body.jolt = Mathf.Lerp(7f, 12f, Mathf.InverseLerp(.1f, .4f, size));
-            try { if (view) Face(view)?.Flinch(now + .45f); } catch (Exception) { }
+            body.joltAxis = Vector3.Cross(Vector3.up, way); body.jolt = Mathf.Lerp(12f, 18f, Mathf.InverseLerp(.1f, .4f, size));
+            try { if (view) Face(view)?.Flinch(now + .7f); } catch (Exception) { }
             if (burst != null) burst.Splash(at, v, size);
             Flakes(at, v, size);
             // The body's own thud where it was hit (the stock land sound), under the snow's.
@@ -281,9 +306,10 @@ namespace StarlightCabaret
             var normal = at - best.bounds.center; normal.y *= .5f; if (normal.sqrMagnitude < .0001f) normal = -way; normal.Normalize();
             var go = new GameObject("Snow patch"); go.transform.SetParent(best.transform, true);
             go.transform.position = on - normal * .015f; go.transform.rotation = Quaternion.LookRotation(normal, Vector3.up) * Quaternion.Euler(0, 0, UnityEngine.Random.Range(0, 360f));
-            float across = Mathf.Lerp(.2f, .32f, Mathf.InverseLerp(.1f, .4f, size)) * UnityEngine.Random.Range(.85f, 1.15f);
+            // (2.25: bigger than pass 1's .2-.32 m, so it reads beyond four metres.)
+            float across = Mathf.Lerp(.3f, .44f, Mathf.InverseLerp(.1f, .4f, size)) * UnityEngine.Random.Range(.9f, 1.1f);
             var lossy = best.transform.lossyScale; float s = Mathf.Max(.0001f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.y) + Mathf.Abs(lossy.z)) / 3);
-            go.transform.localScale = new Vector3(across, across * UnityEngine.Random.Range(.75f, 1f), across * .45f) / s;
+            go.transform.localScale = new Vector3(across, across * UnityEngine.Random.Range(.8f, 1f), across * .6f) / s;
             go.AddComponent<MeshFilter>().sharedMesh = domes[UnityEngine.Random.Range(0, domes.Length)];
             var draw = go.AddComponent<MeshRenderer>(); draw.sharedMaterial = snow; if (bounce != null) draw.SetPropertyBlock(bounce);
             draw.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -300,7 +326,7 @@ namespace StarlightCabaret
             pokVoice.PlayOneShot(pok);
         }
 
-        void Awake() { instance = this; Victims = Struck = Predicted = Retracted = Confirmed = 0; flashBlock = new MaterialPropertyBlock(); }
+        void Awake() { instance = this; Victims = Struck = Downs = Felleds = Predicted = Retracted = Confirmed = 0; flashBlock = new MaterialPropertyBlock(); }
         void OnDestroy() { if (instance == this) instance = null; foreach (var p in patches) if (p.go) Destroy(p.go); if (canvas) Destroy(canvas.gameObject); }
 
         void LateUpdate()
@@ -322,9 +348,9 @@ namespace StarlightCabaret
             }
             // The kick of the camera: quick out, eased back in about a third of a second (the stock camera's own settings scale it).
             float k = now - kickAt;
-            if (k < .45f && CameraCrouchRotation.instance)
+            if (k < .6f && CameraCrouchRotation.instance)
             {
-                float curve = k < .05f ? k / .05f : Mathf.Exp(-(k - .05f) * 9f) * Mathf.Cos((k - .05f) * 9f);
+                float curve = k < .05f ? k / .05f : Mathf.Exp(-(k - .05f) * 6.5f) * Mathf.Cos((k - .05f) * 7f);
                 float scale = CameraAnimation();
                 var t = CameraCrouchRotation.instance.transform; t.localRotation = t.localRotation * Quaternion.Euler(kick * curve * scale);
             }
@@ -349,7 +375,7 @@ namespace StarlightCabaret
                     var current = b.rig.localRotation;
                     var plain = current == b.written ? Quaternion.Inverse(b.applied) * current : current;
                     float ja = now - b.joltAt;
-                    var turn = ja < .5f ? Quaternion.AngleAxis(b.jolt * (ja < .06f ? ja / .06f : Mathf.Exp(-(ja - .06f) * 7f) * Mathf.Cos((ja - .06f) * 11f)), b.rig.parent ? b.rig.parent.InverseTransformDirection(b.joltAxis) : b.joltAxis) : Quaternion.identity;
+                    var turn = ja < .7f ? Quaternion.AngleAxis(b.jolt * (ja < .06f ? ja / .06f : Mathf.Exp(-(ja - .06f) * 5f) * Mathf.Cos((ja - .06f) * 9f)), b.rig.parent ? b.rig.parent.InverseTransformDirection(b.joltAxis) : b.joltAxis) : Quaternion.identity;
                     b.applied = turn; b.written = turn * plain; b.rig.localRotation = b.written;
                 }
             }
