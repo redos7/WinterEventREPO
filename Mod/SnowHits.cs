@@ -1,0 +1,440 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StarlightCabaret
+{
+    // A snowball that hits somebody (2.25, RED: "when a snowball hits a player there is no effect that he was hit").
+    // Before, the one hit got a few flakes floating in front of the eyes and a shake of 1.2 (silent when the burst had
+    // already been drawn), and those who saw it a dusting of 19 particles: nobody could tell. Now, in the stock game's own
+    // terms where it has them:
+    // - the one hit: snow splatted on the screen from where it came (a face hit a big blob that holds for a blink and then
+    //   slides off and melts away in about two seconds; a body hit a smaller splatter at that edge), the camera knocked a
+    //   little away from it (on the stock CameraCrouchRotation, so the player's own "camera animation" setting scales it,
+    //   as it does every stock camera move), the stock impact shakes, a thud of the body (the stock land sound) under the
+    //   snow's own impact;
+    // - the one hit, seen by everybody else: the stock hurt flash (its _ColorOverlay, in snow white instead of red, on the
+    //   stock impact curve), the body jolted away from the blow and the eyes screwed up for a moment (the guest's own eye
+    //   rig), a bigger burst whose crumbs fly on the way the ball went, and a patch of snow stuck where it hit that falls
+    //   off after a few seconds (several when pelted);
+    // - the thrower: all that at once, from its own simulation of the throw (Snowmen.EarlyBreak), by the server's own test
+    //   (the ball within the body's capsule reach), and a hit sound of its own; if the server then says the ball caught
+    //   nobody, the patch comes off again.
+    // The server tells whom a ball caught with its puff (snow.rs: `hit`, and since 2.25 `by`, who threw it).
+    [DefaultExecutionOrder(20000)]
+    internal sealed class SnowHits : MonoBehaviour
+    {
+        static SnowHits instance;
+        Material snow; MaterialPropertyBlock bounce; SnowBurst burst; ParticleSystem flakes; Mesh[] domes; Texture2D[] splats; AudioClip pok; AudioSource pokVoice;
+        Canvas canvas; RectTransform screen;
+        /// For the checks: hits shown on oneself, on others, predicted by the thrower and taken back.
+        internal static int Victims { get; private set; }
+        internal static int Struck { get; private set; }
+        internal static int Predicted { get; private set; }
+        internal static int Retracted { get; private set; }
+        internal static int Confirmed { get; private set; }
+        internal static int Patches => instance ? instance.patches.Count : 0;
+        internal static int Splats => instance ? instance.flying.Count : 0;
+        static bool trace;
+
+        internal static void Prepare(Transform parent, Material snowMaterial, MaterialPropertyBlock bounce, SnowBurst burst, ParticleSystem flakes, List<UnityEngine.Object> owned)
+        {
+            var go = new GameObject("Snow hits"); go.transform.SetParent(parent, false);
+            var self = go.AddComponent<SnowHits>(); self.snow = snowMaterial; self.bounce = bounce; self.burst = burst; self.flakes = flakes;
+            trace = Environment.GetCommandLineArgs().Contains("--red-native-view-probe");
+            self.domes = Enumerable.Range(0, 3).Select(i => Dome(i)).ToArray(); owned.AddRange(self.domes);
+            self.splats = Enumerable.Range(0, 3).Select(i => Splat(i)).ToArray(); owned.AddRange(self.splats);
+            self.pok = Pok(); owned.Add(self.pok);
+            self.pokVoice = go.AddComponent<AudioSource>(); self.pokVoice.playOnAwake = false; self.pokVoice.spatialBlend = 0; self.pokVoice.clip = self.pok;
+            Debug.Log("[Starlight Cabaret] Snow hits: splats, patches and the thrower's hit sound ready");
+        }
+
+        static double Wall => (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
+        static void Trace(string what) { if (trace) Debug.Log("SNOWHIT " + what + " " + Wall.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)); }
+
+        // ---- what the server said
+        readonly List<(int actor, Vector3 at, float time, Patch patch)> guessed = new List<(int, Vector3, float, Patch)>();
+        readonly Dictionary<int, float> victimSeen = new Dictionary<int, float>();
+
+        /// A puff the server told of (`n` its number, `hit` whom it caught, `by` who threw it, 0 unknown).
+        internal static void Told(int n, Vector3 at, float size, Vector3 v, JArray hit, int by)
+        {
+            var self = instance; if (!self) return;
+            int me = CabaretNetwork.Actor; float now = Time.unscaledTime;
+            var caught = hit == null ? new List<int>() : hit.Select(h => (int)h).ToList();
+            // Guesses of ours near this place that it does not bear out: taken back.
+            for (int i = self.guessed.Count - 1; i >= 0; i--)
+            {
+                var g = self.guessed[i];
+                if (now - g.time > 2.5f) { self.guessed.RemoveAt(i); continue; }
+                if (Vector3.Distance(g.at, at) > 1.6f) continue;
+                self.guessed.RemoveAt(i);
+                if (caught.Remove(g.actor)) { Confirmed++; Trace("confirm " + g.actor); continue; }
+                Retracted++; Trace("retract " + g.actor); if (g.patch != null) g.patch.until = Mathf.Min(g.patch.until, now);
+            }
+            foreach (int actor in caught)
+            {
+                if (actor == me)
+                {
+                    if (self.victimSeen.TryGetValue(n, out _)) continue;
+                    self.victimSeen[n] = now; foreach (var k in self.victimSeen.Where(p => now - p.Value > 10).Select(p => p.Key).ToList()) self.victimSeen.Remove(k);
+                    var thrower = by != 0 && by != me ? NativeCabaretClient.FindGuest(by) : null; self.Victim(at, size, thrower ? thrower.position : (Vector3?)null, v); continue;
+                }
+                var guest = NativeCabaretClient.FindGuest(actor); if (!guest) continue;
+                self.Hit(actor, guest, at, size, v, false);
+                if (by == me && by != 0) self.Pok(.8f);
+            }
+        }
+
+        /// The thrower's own simulation of its ball, one step from `from` to `to` coming at `v`: whether it touched somebody
+        /// as the server tests it (snow.rs: the path within the capsule's reach of the body's axis, flying at them faster than
+        /// 2.5 m/s); `direct` when it met the body rather than grazed its edge. Their being struck shows at once.
+        internal static bool Touch(Vector3 from, Vector3 to, Vector3 v, float r, out bool direct)
+        {
+            direct = false; var self = instance; if (!self || v.magnitude < 2.5f || !(NativeCabaretClient.World?["players"] is JArray players)) return false;
+            int me = CabaretNetwork.Actor; int best = 0; float near = float.MaxValue; Transform bestGuest = null; Vector3 on = to;
+            foreach (var p in players.OfType<JObject>())
+            {
+                int actor = (int?)p["actor"] ?? 0; if (actor == me || actor == 0 || p["seat"]?.Type == JTokenType.Integer || p["wing"]?.Type == JTokenType.Integer || (bool?)p["tumbling"] == true) continue;
+                var guest = NativeCabaretClient.FindGuest(actor); if (!guest) continue;
+                var toGuest = guest.position - from; toGuest.y = 0; if (Vector3.Dot(v, toGuest.normalized) < 2.5f) continue;
+                float tall = (bool?)p["crouched"] == true ? 1f : 1.7f; var feet = guest.position;
+                for (int k = 0; k <= 4; k++)
+                {
+                    var at = Vector3.Lerp(from, to, k / 4f); float y = Mathf.Clamp(at.y, feet.y + .2f, feet.y + tall - .2f);
+                    float d = Vector3.Distance(at, new Vector3(feet.x, y, feet.z));
+                    if (d < .2f + r + .06f && d < near) { near = d; best = actor; bestGuest = guest; on = at; }
+                }
+            }
+            if (best == 0) return false;
+            direct = near < .2f + r * .6f;
+            Predicted++; Trace("touch " + best + (direct ? " direct" : " graze"));
+            var patch = self.Hit(best, bestGuest, on, r, v, true);
+            self.guessed.Add((best, on, Time.unscaledTime, patch));
+            self.Pok(1);
+            return true;
+        }
+
+        /// The thrower's own simulation broke one of its balls at `at`: whether it caught somebody, by the server's test.
+        internal static bool Guess(Vector3 at, float size, Vector3 v)
+        {
+            var self = instance; if (!self || !(NativeCabaretClient.World?["players"] is JArray players)) return false;
+            // (Already shown as it touched them, a step before it broke there.)
+            if (self.guessed.Any(g => Time.unscaledTime - g.time < .5f && Vector3.Distance(g.at, at) < 1.2f)) return false;
+            int me = CabaretNetwork.Actor; int best = 0; float near = float.MaxValue; Transform bestGuest = null;
+            foreach (var p in players.OfType<JObject>())
+            {
+                int actor = (int?)p["actor"] ?? 0; if (actor == me || actor == 0 || p["seat"]?.Type == JTokenType.Integer || p["wing"]?.Type == JTokenType.Integer || (bool?)p["tumbling"] == true) continue;
+                var guest = NativeCabaretClient.FindGuest(actor); if (!guest) continue;
+                // The capsule the server tests (0.2 m round, 1.7 m tall, 1 m crouched) where the guest is drawn: feet at its spot.
+                float tall = (bool?)p["crouched"] == true ? 1f : 1.7f; var feet = guest.position;
+                float y = Mathf.Clamp(at.y, feet.y + .2f, feet.y + tall - .2f);
+                float d = Vector3.Distance(at, new Vector3(feet.x, y, feet.z));
+                // (Where it broke is a step past where it touched: the reach the server gives and a little more.)
+                if (d < .2f + size + .06f + .12f && d < near) { near = d; best = actor; bestGuest = guest; }
+            }
+            if (best == 0) return false;
+            Predicted++; Trace("guess " + best);
+            var patch = self.Hit(best, bestGuest, at, size, v, true);
+            self.guessed.Add((best, at, Time.unscaledTime, patch));
+            self.Pok(1);
+            return true;
+        }
+
+        // ---- the one hit, in their own eyes
+        sealed class Flying { internal RawImage image; internal float born, life, hold; internal Vector2 at, drift; internal float scale, alpha, spin; }
+        readonly List<Flying> flying = new List<Flying>();
+        float kickAt = -10; Vector3 kick;
+
+        void Victim(Vector3 at, float size, Vector3? thrower, Vector3 v)
+        {
+            var cam = Camera.main; if (!cam) return;
+            Victims++;
+            var eye = cam.transform;
+            // Where it came from: the thrower, if known (what the server tells as `v` is how the snow flew on after the blow).
+            var came = thrower is Vector3 t ? t + Vector3.up * 1.4f - eye.position : v.sqrMagnitude > .01f ? -v : at - eye.position;
+            came = came.normalized;
+            if (came.sqrMagnitude < .01f) came = eye.forward;
+            var from = eye.InverseTransformDirection(came);
+            float toEye = Vector3.Distance(at, eye.position);
+            bool face = eye.position.y - at.y < .4f && from.z > .2f;
+            bool behind = from.z < -.35f && !face;
+            Trace("victim " + (face ? "face" : behind ? "behind" : "body") + " dy " + (eye.position.y - at.y).ToString("F2") + " from " + from.ToString("F2"));
+            EnsureCanvas();
+            float h = Screen.height;
+            if (face)
+            {
+                // One big blob a little to the side it came from, two smaller ones about it.
+                var centre = new Vector2(from.x, from.y) * .18f * h;
+                Splat(centre, h * Mathf.Lerp(.95f, 1.15f, Mathf.InverseLerp(.1f, .4f, size)), .97f, 2.4f, .25f);
+                Splat(centre + new Vector2(UnityEngine.Random.Range(-.35f, .35f), UnityEngine.Random.Range(-.3f, .1f)) * h, h * .32f, .9f, 1.6f, .12f);
+                Splat(centre + new Vector2(UnityEngine.Random.Range(-.45f, .45f), UnityEngine.Random.Range(-.35f, .25f)) * h, h * .22f, .85f, 1.3f, .1f);
+            }
+            else if (!behind)
+            {
+                // The edge it came from: low for the legs and body, at the side for the side.
+                var side = new Vector2(from.x, Mathf.Min(from.y, -.2f)); if (side.sqrMagnitude < .01f) side = Vector2.down; side.Normalize();
+                float low = Mathf.Clamp01((eye.position.y - at.y - .2f) / 1f);
+                var edge = new Vector2(side.x * Screen.width * .3f, Mathf.Lerp(side.y * h * .2f, -h * .32f, low));
+                Splat(edge, h * .55f, .93f, 1.8f, .15f);
+                Splat(edge + new Vector2(UnityEngine.Random.Range(-.15f, .15f) * h, UnityEngine.Random.Range(.08f, .2f) * h), h * .26f, .9f, 1.5f, .1f);
+                Splat(edge * .6f + new Vector2(UnityEngine.Random.Range(-.1f, .1f) * h, UnityEngine.Random.Range(-.05f, .1f) * h), h * .14f, .85f, 1.2f, .08f);
+            }
+            // Knocked a little away from it: head back for the face, turned away and rolled for the side.
+            kick = new Vector3(face ? -7f : behind ? 4f : -2f, -Mathf.Sign(from.x) * (face ? 2f : 4f) * Mathf.Abs(from.x) * 1.5f, -Mathf.Sign(from.x) * (face ? 3f : 4.5f)) * Mathf.Lerp(.8f, 1.4f, Mathf.InverseLerp(.1f, .4f, size));
+            kickAt = Time.unscaledTime;
+            try
+            {
+                if (GameDirector.instance) { GameDirector.instance.CameraImpact.Shake(face ? 4f : 2.5f, .1f); GameDirector.instance.CameraShake.Shake(face ? 3f : 2f, .25f); }
+            }
+            catch (Exception) { }
+            // The thud of a body hit (the stock land), the snow's own impact at the ear.
+            try
+            {
+                var me = PlayerAvatar.instance; if (me && me.landSound != null) me.landSound.Play(eye.position, 1.2f);
+            }
+            catch (Exception) { }
+            if (burst != null) burst.Sound(eye.position + came * .3f, face ? 3 : 2, out _);
+        }
+
+        void EnsureCanvas()
+        {
+            if (canvas) return;
+            var go = new GameObject("Snow on the screen"); go.transform.SetParent(transform, false);
+            canvas = go.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 40;
+            screen = canvas.GetComponent<RectTransform>();
+        }
+
+        void Splat(Vector2 at, float size, float alpha, float life, float hold)
+        {
+            if (flying.Count > 9) { Destroy(flying[0].image.gameObject); flying.RemoveAt(0); }
+            var go = new GameObject("Snow splat", typeof(RectTransform)); go.transform.SetParent(screen, false);
+            var image = go.AddComponent<RawImage>(); image.texture = splats[UnityEngine.Random.Range(0, splats.Length)]; image.raycastTarget = false;
+            var rect = image.rectTransform; rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f); rect.sizeDelta = new Vector2(size, size);
+            flying.Add(new Flying { image = image, born = Time.unscaledTime, life = life * UnityEngine.Random.Range(.9f, 1.15f), hold = hold, at = at, drift = new Vector2(UnityEngine.Random.Range(-.03f, .03f), -UnityEngine.Random.Range(.18f, .3f)) * Screen.height, scale = 1, alpha = alpha, spin = UnityEngine.Random.Range(0, 360f) });
+        }
+
+        // ---- the one hit, in the eyes of the others
+        sealed class Patch { internal GameObject go; internal float until, fallAt; internal Vector3 fall; internal int actor; }
+        readonly List<Patch> patches = new List<Patch>();
+        sealed class Body { internal Renderer[] renderers; internal float flashAt = -10, joltAt = -10; internal Vector3 joltAxis; internal float jolt; internal Transform rig; internal Quaternion written, applied = Quaternion.identity; }
+        readonly Dictionary<int, Body> bodies = new Dictionary<int, Body>();
+        static readonly AccessTools.FieldRef<NativeGuestView, Transform> Rig = AccessTools.FieldRefAccess<NativeGuestView, Transform>("rig");
+        static readonly AccessTools.FieldRef<NativeGuestView, NativeGuestExpression> Face = AccessTools.FieldRefAccess<NativeGuestView, NativeGuestExpression>("expression");
+        static readonly int Overlay = Shader.PropertyToID("_ColorOverlay"), OverlayAmount = Shader.PropertyToID("_ColorOverlayAmount");
+        MaterialPropertyBlock flashBlock;
+
+        Patch Hit(int actor, Transform guest, Vector3 at, float size, Vector3 v, bool predicted)
+        {
+            Struck++; Trace("struck " + actor + (predicted ? " predicted" : ""));
+            var view = guest.GetComponent<NativeGuestView>();
+            if (!bodies.TryGetValue(actor, out var body)) { body = new Body(); bodies[actor] = body; }
+            // (Read again at every hit: a guest's picture is made again when its outfit or the level changes.)
+            var rig = view ? Rig(view) : null;
+            if (rig != body.rig) { body.rig = rig; body.written = rig ? rig.localRotation : Quaternion.identity; body.applied = Quaternion.identity; }
+            if (body.renderers != null) foreach (var r in body.renderers) if (r) { r.GetPropertyBlock(flashBlock); flashBlock.SetFloat(OverlayAmount, 0); r.SetPropertyBlock(flashBlock); }
+            body.renderers = (rig ? rig : guest).GetComponentsInChildren<Renderer>(false).Where(r => !(r is ParticleSystemRenderer) && r.name != "Snow patch").ToArray();
+            if (trace) Trace("body " + actor + " renderers " + body.renderers.Length + " overlay " + body.renderers.Count(r => r.sharedMaterial && r.sharedMaterial.HasProperty(OverlayAmount)) + " rig " + (rig ? rig.name : "-") + " at " + guest.position.ToString("F1"));
+            float now = Time.unscaledTime; body.flashAt = now; body.joltAt = now;
+            var way = v; way.y = 0; if (way.sqrMagnitude < .01f) way = guest.position - at; way.y = 0; way = way.sqrMagnitude > .0001f ? way.normalized : Vector3.forward;
+            // Tipped away from the blow about the feet: the top goes the way the ball went.
+            body.joltAxis = Vector3.Cross(Vector3.up, way); body.jolt = Mathf.Lerp(7f, 12f, Mathf.InverseLerp(.1f, .4f, size));
+            try { if (view) Face(view)?.Flinch(now + .45f); } catch (Exception) { }
+            if (burst != null) burst.Splash(at, v, size);
+            Flakes(at, v, size);
+            // The body's own thud where it was hit (the stock land sound), under the snow's.
+            try { var me = PlayerAvatar.instance; if (me && me.landSound != null) me.landSound.Play(at, .9f); } catch (Exception) { }
+            return Stick(actor, body, guest, at, size, way);
+        }
+
+        /// Bright flakes off the one hit (the unlit puff of Snowmen, which shows at night): a ring out of the body and a spray
+        /// carried on the way the ball went.
+        void Flakes(Vector3 at, Vector3 v, float size)
+        {
+            if (!flakes) return;
+            var on = v.sqrMagnitude > 1 ? Vector3.ClampMagnitude(v, 14) : Vector3.zero;
+            for (int i = 0; i < 34; i++)
+            {
+                var way = UnityEngine.Random.onUnitSphere; way.y = Mathf.Abs(way.y) * .8f + .15f;
+                flakes.Emit(new ParticleSystem.EmitParams { position = at + way * UnityEngine.Random.Range(.05f, .25f), velocity = way * UnityEngine.Random.Range(1f, 3.2f) + on * UnityEngine.Random.Range(.05f, .3f), startSize = UnityEngine.Random.Range(.06f, .2f + size * .4f), startLifetime = UnityEngine.Random.Range(.5f, 1.1f) }, 1);
+            }
+        }
+
+        Patch Stick(int actor, Body body, Transform guest, Vector3 at, float size, Vector3 way)
+        {
+            // On the part of the body nearest where it hit, at its surface, flat to it.
+            Renderer best = null; float near = float.MaxValue; Vector3 on = at;
+            foreach (var r in body.renderers)
+            {
+                if (!r || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                var p = r.bounds.ClosestPoint(at); float d = (p - at).sqrMagnitude;
+                if (d < near) { near = d; best = r; on = p; }
+            }
+            if (!best || near > 1f) return null;
+            var mine = patches.Where(p => p.actor == actor).ToList();
+            if (mine.Count >= 4) mine[0].until = Mathf.Min(mine[0].until, Time.unscaledTime);
+            if (patches.Count >= 24) patches[0].until = Mathf.Min(patches[0].until, Time.unscaledTime);
+            var normal = at - best.bounds.center; normal.y *= .5f; if (normal.sqrMagnitude < .0001f) normal = -way; normal.Normalize();
+            var go = new GameObject("Snow patch"); go.transform.SetParent(best.transform, true);
+            go.transform.position = on - normal * .015f; go.transform.rotation = Quaternion.LookRotation(normal, Vector3.up) * Quaternion.Euler(0, 0, UnityEngine.Random.Range(0, 360f));
+            float across = Mathf.Lerp(.2f, .32f, Mathf.InverseLerp(.1f, .4f, size)) * UnityEngine.Random.Range(.85f, 1.15f);
+            var lossy = best.transform.lossyScale; float s = Mathf.Max(.0001f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.y) + Mathf.Abs(lossy.z)) / 3);
+            go.transform.localScale = new Vector3(across, across * UnityEngine.Random.Range(.75f, 1f), across * .45f) / s;
+            go.AddComponent<MeshFilter>().sharedMesh = domes[UnityEngine.Random.Range(0, domes.Length)];
+            var draw = go.AddComponent<MeshRenderer>(); draw.sharedMaterial = snow; if (bounce != null) draw.SetPropertyBlock(bounce);
+            draw.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var patch = new Patch { go = go, until = Time.unscaledTime + UnityEngine.Random.Range(4.5f, 6.5f), actor = actor };
+            patches.Add(patch); return patch;
+        }
+
+        // ---- the thrower's hit sound
+        void Pok(float loud)
+        {
+            if (!pokVoice) return;
+            pokVoice.pitch = UnityEngine.Random.Range(.95f, 1.08f); pokVoice.volume = .55f * loud;
+            if (!pokVoice.outputAudioMixerGroup) { var mixed = PlayerAvatar.instance ? PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true) : null; if (mixed) pokVoice.outputAudioMixerGroup = mixed.outputAudioMixerGroup; }
+            pokVoice.PlayOneShot(pok);
+        }
+
+        void Awake() { instance = this; Victims = Struck = Predicted = Retracted = Confirmed = 0; flashBlock = new MaterialPropertyBlock(); }
+        void OnDestroy() { if (instance == this) instance = null; foreach (var p in patches) if (p.go) Destroy(p.go); if (canvas) Destroy(canvas.gameObject); }
+
+        void LateUpdate()
+        {
+            float now = Time.unscaledTime, dt = Time.unscaledDeltaTime;
+            // The splats: hold for a blink, then slide down, spread a little and melt away.
+            for (int i = flying.Count - 1; i >= 0; i--)
+            {
+                var f = flying[i]; float age = now - f.born;
+                if (!f.image || age > f.life) { if (f.image) Destroy(f.image.gameObject); flying.RemoveAt(i); continue; }
+                float on = Mathf.Clamp01(age / .05f), after = Mathf.Max(0, age - f.hold) / Mathf.Max(.01f, f.life - f.hold);
+                // Thick for the hold, then quickly thin enough to see through (no longer blinding past a blink), then gone.
+                float a = f.alpha * on * (age < f.hold ? 1 : Mathf.Lerp(.8f, 0, Mathf.Pow(after, 2f)));
+                f.image.color = new Color(.93f, .95f, 1f, a);
+                var rect = f.image.rectTransform;
+                rect.anchoredPosition = f.at + f.drift * (after * after * 1.6f + after * .4f);
+                float grow = 1 + .08f * Mathf.Min(age / .12f, 1) + .1f * after;
+                rect.localScale = new Vector3(grow, grow * (1 + .25f * after), 1); rect.localEulerAngles = new Vector3(0, 0, f.spin);
+            }
+            // The kick of the camera: quick out, eased back in about a third of a second (the stock camera's own settings scale it).
+            float k = now - kickAt;
+            if (k < .45f && CameraCrouchRotation.instance)
+            {
+                float curve = k < .05f ? k / .05f : Mathf.Exp(-(k - .05f) * 9f) * Mathf.Cos((k - .05f) * 9f);
+                float scale = CameraAnimation();
+                var t = CameraCrouchRotation.instance.transform; t.localRotation = t.localRotation * Quaternion.Euler(kick * curve * scale);
+            }
+            // Those hit: the flash, the jolt.
+            foreach (var pair in bodies)
+            {
+                var b = pair.Value;
+                float fa = now - b.flashAt;
+                if (b.renderers != null && fa < .6f)
+                {
+                    float amount = fa >= .6f ? 0 : fa < .12f ? .95f : Curve((fa - .12f) / .48f) * .95f;
+                    foreach (var r in b.renderers)
+                    {
+                        if (!r) continue; r.GetPropertyBlock(flashBlock);
+                        flashBlock.SetColor(Overlay, new Color(.9f, .95f, 1f)); flashBlock.SetFloat(OverlayAmount, amount); r.SetPropertyBlock(flashBlock);
+                    }
+                    if (fa >= .6f) { foreach (var r in b.renderers) if (r) { r.GetPropertyBlock(flashBlock); flashBlock.SetFloat(OverlayAmount, 0); r.SetPropertyBlock(flashBlock); } b.flashAt = -10; }
+                }
+                if (b.rig)
+                {
+                    // (Whatever else turned the rig since we last did is kept; only our own turn is taken off.)
+                    var current = b.rig.localRotation;
+                    var plain = current == b.written ? Quaternion.Inverse(b.applied) * current : current;
+                    float ja = now - b.joltAt;
+                    var turn = ja < .5f ? Quaternion.AngleAxis(b.jolt * (ja < .06f ? ja / .06f : Mathf.Exp(-(ja - .06f) * 7f) * Mathf.Cos((ja - .06f) * 11f)), b.rig.parent ? b.rig.parent.InverseTransformDirection(b.joltAxis) : b.joltAxis) : Quaternion.identity;
+                    b.applied = turn; b.written = turn * plain; b.rig.localRotation = b.written;
+                }
+            }
+            // The patches: stuck a few seconds, then they come off and fall, shrinking, and are gone.
+            for (int i = patches.Count - 1; i >= 0; i--)
+            {
+                var p = patches[i];
+                if (!p.go) { patches.RemoveAt(i); continue; }
+                if (now < p.until) continue;
+                if (p.fallAt == 0) { p.fallAt = now; p.go.transform.SetParent(transform, true); p.fall = new Vector3(UnityEngine.Random.Range(-.3f, .3f), .4f, UnityEngine.Random.Range(-.3f, .3f)); }
+                float fall = now - p.fallAt; p.fall += Vector3.down * 9.81f * dt;
+                p.go.transform.position += p.fall * dt; p.go.transform.localScale *= Mathf.Pow(.25f, dt);
+                if (fall > .7f) { Destroy(p.go); patches.RemoveAt(i); }
+            }
+        }
+
+        static readonly System.Reflection.FieldInfo Animation = AccessTools.Field(typeof(GameplayManager), "cameraAnimation");
+        /// The player's own setting for how much the camera moves (the stock camera's moves are all scaled by it).
+        static float CameraAnimation() { try { return GameplayManager.instance && Animation != null ? Convert.ToSingle(Animation.GetValue(GameplayManager.instance)) : 1; } catch (Exception) { return 1; } }
+        static float Curve(float t)
+        {
+            try { var c = AssetManager.instance ? AssetManager.instance.animationCurveImpact : null; if (c != null) return Mathf.Clamp01(c.Evaluate(t)); } catch (Exception) { }
+            return 1 - t;
+        }
+
+        // ---- made here
+        /// A splat of snow seen from inside: lumpy, thick in the middle, thin and broken at the edge, flecks about it.
+        static Texture2D Splat(int seed)
+        {
+            const int n = 128; var random = new System.Random(4711 + seed * 101);
+            float R() => (float)random.NextDouble();
+            var blobs = new List<Vector3>(); blobs.Add(new Vector3(.5f, .52f, .24f));
+            for (int i = 0; i < 9; i++) { float a = R() * Mathf.PI * 2, d = .08f + R() * .2f; blobs.Add(new Vector3(.5f + Mathf.Cos(a) * d, .5f + Mathf.Sin(a) * d, .06f + R() * .12f)); }
+            for (int i = 0; i < 14; i++) { float a = R() * Mathf.PI * 2, d = .3f + R() * .17f; blobs.Add(new Vector3(.5f + Mathf.Cos(a) * d, .5f + Mathf.Sin(a) * d, .012f + R() * .025f)); }
+            var pixels = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + .5f) / n, v = (y + .5f) / n, field = 0;
+                    foreach (var b in blobs) { float dx = u - b.x, dy = v - b.y; field = Mathf.Max(field, 1 - Mathf.Sqrt(dx * dx + dy * dy) / b.z); }
+                    float grain = Mathf.PerlinNoise(u * 18 + seed * 7, v * 18) * .5f + Mathf.PerlinNoise(u * 45, v * 45 + seed * 3) * .5f;
+                    float edge = field + (grain - .5f) * .35f;
+                    float alpha = Mathf.SmoothStep(0, 1, Mathf.Clamp01(edge * 4f));
+                    // Denser in the middle, bluish where thin, a few grey flecks of grit.
+                    float shade = Mathf.Lerp(.78f, 1f, Mathf.Clamp01(field * 2.2f)) * (grain > .78f ? .86f : 1);
+                    pixels[y * n + x] = new Color(shade * .95f, shade * .97f, Mathf.Min(1, shade * 1.02f), alpha * Mathf.Lerp(.8f, 1f, Mathf.Clamp01(field * 3)));
+                }
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Snow splat " + seed, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            t.SetPixels32(pixels); t.Apply(false, true); return t;
+        }
+
+        /// A low dome of snow (a patch stuck on somebody): its flat side at z 0 facing -z, its top at z +0.5, lumpy.
+        static Mesh Dome(int seed)
+        {
+            var random = new System.Random(77 + seed * 13); float R() => (float)random.NextDouble();
+            const int rings = 3, sides = 9; var v = new List<Vector3>(); var t = new List<int>();
+            v.Add(new Vector3(0, 0, .5f));
+            for (int ring = 1; ring <= rings; ring++)
+            {
+                float a = ring / (float)rings * Mathf.PI / 2, r = Mathf.Sin(a) * .5f, z = Mathf.Cos(a) * .5f;
+                for (int s = 0; s < sides; s++) { float b = s / (float)sides * Mathf.PI * 2, j = 1 + (R() - .5f) * .35f; v.Add(new Vector3(Mathf.Cos(b) * r * j, Mathf.Sin(b) * r * j, z * (1 + (R() - .5f) * .3f))); }
+            }
+            for (int s = 0; s < sides; s++) t.AddRange(new[] { 0, 1 + (s + 1) % sides, 1 + s });
+            for (int ring = 1; ring < rings; ring++)
+                for (int s = 0; s < sides; s++)
+                {
+                    int a = 1 + (ring - 1) * sides + s, b = 1 + (ring - 1) * sides + (s + 1) % sides, c = a + sides, d = b + sides;
+                    t.AddRange(new[] { a, b, d, a, d, c });
+                }
+            // (Pressed into the body a little: the lowest ring sits below z 0.)
+            for (int i = 0; i < v.Count; i++) v[i] = new Vector3(v[i].x, v[i].y, v[i].z - .1f);
+            var m = new Mesh { name = "Snow patch " + seed }; m.SetVertices(v); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+        }
+
+        /// The thrower's hit: a short soft "pok" (a packed ball on a body), not the snow's crunch on the ground.
+        static AudioClip Pok()
+        {
+            const int rate = 44100; int count = (int)(rate * .16f); var data = new float[count]; var random = new System.Random(5); float low = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float time = i / (float)rate, env = Mathf.Exp(-time * 38f), body = Mathf.Sin(2 * Mathf.PI * (210f - 600f * time) * time);
+                float white = (float)random.NextDouble() * 2 - 1; low += (white - low) * .25f;
+                data[i] = (body * .75f + low * .6f * Mathf.Exp(-time * 70f)) * env;
+            }
+            var clip = AudioClip.Create("Snow hit pok", count, 1, rate, false); clip.SetData(data, 0); return clip;
+        }
+    }
+}
