@@ -111,7 +111,7 @@ namespace StarlightCabaret
 
         void Build()
         {
-            try { models = new RouteModels(); Built += models.Triangles; }
+            try { models = new RouteModels(); Built += models.Triangles; Debug.Log("[Starlight Cabaret] Route sights: models' darks lifted, " + (models.LitShare * 100).ToString("F2") + " % of the atlas glows as lit lamps and windows"); }
             catch (Exception e) { models = null; Debug.LogWarning("[Starlight Cabaret] Route models unavailable, the simple shapes stand in: " + e.GetType().Name + " " + e.Message); }
             palette = new Dictionary<string, Material>();
             foreach (var r in root.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
@@ -220,6 +220,39 @@ namespace StarlightCabaret
             }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route sights: village sign unavailable: " + e.Message); }
         }
+        // Warm light lying on the snow round a lamp or a lit window: a soft disc drawn over the ground (no light of its own),
+        // all of one place's in one mesh, one draw. Each disc is a 4x4 grid laid on the ground where it is.
+        static Texture2D poolTex; Material poolMat;
+        internal GameObject Pools(Transform parent, string name, List<(Vector3 at, float radius, float strength)> pools)
+        {
+            if (pools.Count == 0) return null;
+            if (!poolTex)
+            {
+                poolTex = new Texture2D(64, 64, TextureFormat.RGBA32, false) { name = "Route light pool", wrapMode = TextureWrapMode.Clamp };
+                var px = new Color32[64 * 64];
+                for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { float dx = (x + .5f) / 32 - 1, dy = (y + .5f) / 32 - 1, fall = Mathf.Clamp01(1 - (dx * dx + dy * dy)); px[y * 64 + x] = new Color32(255, 255, 255, (byte)(255 * fall * fall)); }
+                poolTex.SetPixels32(px); poolTex.Apply(false, true);
+            }
+            if (!poolMat) { poolMat = new Material(Shader.Find("Sprites/Default")) { name = "Route light pools", mainTexture = poolTex, renderQueue = 3001 }; owned.Add(poolMat); }
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var col = new List<Color>(); var tri = new List<int>(); const int G = 4;
+            foreach (var (at, radius, strength) in pools)
+            {
+                int b = v.Count;
+                for (int j = 0; j <= G; j++) for (int i = 0; i <= G; i++)
+                    {
+                        var p = at + new Vector3((i / (float)G * 2 - 1) * radius, 0, (j / (float)G * 2 - 1) * radius);
+                        var world = parent.TransformPoint(p); float g = Ground(root.InverseTransformPoint(world), root.InverseTransformPoint(world).y);
+                        p.y = parent.InverseTransformPoint(root.TransformPoint(new Vector3(root.InverseTransformPoint(world).x, g, root.InverseTransformPoint(world).z))).y + .04f;
+                        v.Add(p); uv.Add(new Vector2(i / (float)G, j / (float)G)); col.Add(new Color(1f, .74f, .42f, strength));
+                    }
+                for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) { int a = b + j * (G + 1) + i; tri.AddRange(new[] { a, a + G + 1, a + G + 2, a, a + G + 2, a + 1 }); }
+            }
+            var mesh = new Mesh { name = name }; owned.Add(mesh); mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetColors(col); mesh.SetTriangles(tri, 0); mesh.RecalculateBounds();
+            var go = new GameObject(name); go.transform.SetParent(parent, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = poolMat; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            return go;
+        }
+        Light firebox;
         Material warm;
         internal Material Warm()
         {
@@ -228,6 +261,7 @@ namespace StarlightCabaret
             if (warm.HasProperty("_Color")) warm.SetColor("_Color", c); if (warm.HasProperty("_BaseColor")) warm.SetColor("_BaseColor", c);
             warm.EnableKeyword("_EMISSION"); if (warm.HasProperty("_EmissionColor")) warm.SetColor("_EmissionColor", c * 2.4f); return warm;
         }
+        readonly List<(Vector3, float, float)> villagePools = new List<(Vector3, float, float)>();
         void BuildVillage()
         {
             village = new GameObject("Route village Ledyanka"); village.transform.SetParent(transform, false);
@@ -261,9 +295,20 @@ namespace StarlightCabaret
                 {
                     // The log house (Meshy) its door to the line, a lamp by the door.
                     float k = Mathf.Clamp(w / 4.81f, .9f, 1.2f); var b = models.BoundsOf("route_house");
-                    models.Place("route_house", village.transform, at + Vector3.up * (y0 + .15f), q * Quaternion.Euler(0, 90, 0), Vector3.one * k);
+                    var placed = models.Place("route_house", village.transform, at + Vector3.up * (y0 + .15f), q * Quaternion.Euler(0, 90, 0), Vector3.one * k);
+                    // Lit windows: the model has none painted lit (no warm texel in the atlas), so panes in oak frames are
+                    // laid on its two log walls (x = ±2.03 at window height, measured from the mesh), two each, glowing.
+                    var panes = new Shape();
+                    foreach (float sx in new[] { -1f, 1f }) foreach (float wz in new[] { -.95f, .95f })
+                        {
+                            panes.Box("Oak", new Vector3(sx * 2.06f, 1.25f, wz), new Vector3(.04f, .66f, .62f));
+                            panes.Box("Filament honey", new Vector3(sx * 2.09f, 1.25f, wz), new Vector3(.03f, .5f, .46f));
+                            villagePools.Add((village.transform.InverseTransformPoint(placed.transform.TransformPoint(new Vector3(sx * 3.1f, 0, wz))), 1.5f, .26f));
+                        }
+                    Show("Route village windows", panes, placed.transform, Vector3.zero, Quaternion.identity);
                     var lamp = new Shape(); lamp.Box("Filament honey", Vector3.zero, new Vector3(.16f, .22f, .16f)); lamp.Box("Iron", new Vector3(0, .14f, 0), new Vector3(.2f, .04f, .2f));
                     Show("Route village door lamp", lamp, village.transform, at + q * new Vector3(b.max.z * k + .05f, y0 + 2.1f, .9f), q);
+                    villagePools.Add((at + q * new Vector3(b.max.z * k + 1.2f, 0, .9f), 2.6f, .38f));
                     if (smokeSpots.Count < 6) smokeSpots.Add(at + q * Quaternion.Euler(0, 90, 0) * new Vector3(b.min.x * k * .55f, y0 + b.max.y * k + .5f, b.min.z * k * .3f));
                 }
                 else
@@ -302,9 +347,18 @@ namespace StarlightCabaret
             chapel.Block("Fresh snow", Vector3.zero, new Vector2(3.8f, 3.8f), new Vector2(.3f, .3f), cy + 6.5f, cy + 8.6f);
             chapel.Block("Brass", Vector3.zero, new Vector2(1.1f, 1.1f), new Vector2(.05f, .05f), cy + 8.4f, cy + 10.2f);
             chapel.Box("Filament honey", new Vector3(1.72f, cy + 4.6f, 0), new Vector3(.04f, 1.1f, .6f));
-            if (models != null && models.Has("route_chapel")) models.Place("route_chapel", village.transform, new Vector3(-5, cy + .1f, 14), Quaternion.Euler(0, 90, 0), Vector3.one);
+            if (models != null && models.Has("route_chapel"))
+            {
+                var placedChapel = models.Place("route_chapel", village.transform, new Vector3(-5, cy + .1f, 14), Quaternion.Euler(0, 90, 0), Vector3.one);
+                // Its tall windows lit (on its long walls, z = ±2.9 at 1.2 m, measured from the mesh), as the houses'.
+                var panes = new Shape();
+                foreach (float sz in new[] { -1f, 1f }) { panes.Box("Oak", new Vector3(0, 1.4f, sz * 2.93f), new Vector3(.6f, 1.1f, .04f)); panes.Box("Filament honey", new Vector3(0, 1.4f, sz * 2.96f), new Vector3(.44f, .94f, .03f)); villagePools.Add((village.transform.InverseTransformPoint(placedChapel.transform.TransformPoint(new Vector3(0, 0, sz * 4.2f))), 2.2f, .3f)); }
+                Show("Route village chapel windows", panes, placedChapel.transform, Vector3.zero, Quaternion.identity);
+            }
             else Show("Route village chapel", chapel, village.transform, new Vector3(-5, 0, 14), Quaternion.identity);
             houses++;
+            var pools = Pools(village.transform, "Route village light on the snow", villagePools);
+            Debug.Log("[Starlight Cabaret] Route sights: village lit, " + villagePools.Count + " pools of light on the snow (" + (pools ? pools.GetComponent<MeshFilter>().sharedMesh.vertexCount : 0) + " vertices, one draw)");
         }
         readonly List<Vector3> smokeSpots = new List<Vector3>();
 
@@ -363,6 +417,7 @@ namespace StarlightCabaret
         {
             Hint = "";
             if (!built || train == null) return;
+            if (firebox) firebox.intensity = 1.2f + .35f * Mathf.PerlinNoise(Time.time * 3.1f, .37f);
             var cam = Camera.main; var eye = cam ? root.InverseTransformPoint(cam.transform.position) : Vector3.zero;
             float s = train.TravelDistance;
             // What is drawn: the village within 110 m, the crane and boards within 70 m of the eye.
@@ -559,6 +614,22 @@ namespace StarlightCabaret
             // The chimney's top: the highest point of the front third of the body.
             var mesh = body.GetComponent<MeshFilter>().sharedMesh; var top = turn * Vector3.Scale(models.Chimney, scale);
             var stack = engine.Find("Chimney exhaust"); if (stack) stack.localPosition = body.transform.localPosition + new Vector3(0, top.y + .05f, top.z);
+            // At night under the platform lamps: its headlamp lit (emissive, on the smokebox front) and the firebox glowing out of the
+            // open cab (an ember-coloured plate and one small flickering light, 2.5 m, no shadows).
+            try
+            {
+                var b = mesh.bounds; var lampAt = new Vector3(0, Mathf.Lerp(b.min.y, b.max.y, .62f), b.max.z + .02f);
+                var head = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(head.GetComponent<Collider>()); head.name = "Route engine headlamp"; head.transform.SetParent(body.transform, false);
+                head.transform.localPosition = lampAt; head.transform.localScale = new Vector3(.26f, .26f, .1f); head.GetComponent<MeshRenderer>().sharedMaterial = Warm();
+                var ember = new Material(WardrobeModels.LitShader()) { name = "Route firebox" }; owned.Add(ember); var ec = new Color(1f, .42f, .12f);
+                if (ember.HasProperty("_Color")) ember.SetColor("_Color", ec); ember.EnableKeyword("_EMISSION"); if (ember.HasProperty("_EmissionColor")) ember.SetColor("_EmissionColor", ec * 2.6f);
+                var plate = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(plate.GetComponent<Collider>()); plate.name = "Route firebox door"; plate.transform.SetParent(body.transform, false);
+                plate.transform.localPosition = new Vector3(0, Mathf.Lerp(b.min.y, b.max.y, .38f), b.min.z + .55f); plate.transform.localRotation = Quaternion.Euler(0, 180, 0); plate.transform.localScale = new Vector3(.5f, .38f, 1);
+                plate.GetComponent<MeshRenderer>().sharedMaterial = ember;
+                var glow = new GameObject("Route firebox light").AddComponent<Light>(); glow.transform.SetParent(body.transform, false); glow.transform.localPosition = plate.transform.localPosition + new Vector3(0, .2f, -.35f);
+                glow.type = LightType.Point; glow.range = 2.5f; glow.intensity = 1.4f; glow.color = ec; glow.shadows = LightShadows.None; firebox = glow;
+            }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route: engine lamps unavailable: " + e.Message); }
             Debug.Log("[Starlight Cabaret] Route: the engine's body is the generated one (" + mesh.GetIndexCount(0) / 3 + " triangles), chimney top at " + top.ToString("F2"));
         }
 
