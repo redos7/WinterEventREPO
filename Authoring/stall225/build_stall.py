@@ -220,7 +220,7 @@ def hut():
             half = ROOF_X * (RIDGE_Z - (z + .07)) / (RIDGE_Z - EAVE_Z) - .06
             if half > .1: box('board', (0, y, z + .06), (2 * half, .03, .13), rot=(8 if y < 0 else -8, 0, 0), grain=(1, 0, 0))
             z += .115
-    windows()
+    windows(); back_wall()
     # interior floor and the dark of a ceiling (seen from the counter)
     box('board', (0, (FRONT_Y + BACK_Y) / 2, .16), (2.66, 1.62, .04), grain=(1, 0, 0))
 
@@ -399,6 +399,56 @@ def windows():
         for dy in (-1, 1):
             box('paint', (out(.022), yc + dy * (w / 2 + .05 + .10), zc), (.022, .19, h + .04), grain=(0, 0, 1))
             for dz in (-.12, .12): box('iron', (out(.036), yc + dy * (w / 2 + .05), zc + dz), (.01, .07, .02))
+
+def back_wall():
+    """2.25 pass 3 (stall-d): the back must not be a black box. A small lit window between the arms of the cross brace
+    (sitting proud of it: frame, muntins, sill and drip cap with snow, no shutters), a wreath on the back gable, and what a
+    trader keeps behind the hut: a crate with snow on it, a sled leaning on the wall, a broom. All of it within .5 m of the
+    wall and below .55 m except what leans on the wall (export_map.py: one low box ' back')."""
+    yc, zc, w, h = 0., 1.66, .46, .40
+    y0 = BACK_Y + .015 + .055                 # outer face of the back boards, out past the brace (y .045 +- .02)
+    out = lambda d: y0 + d
+    box('pane', (0, out(.004), zc), (w, .008, h))
+    for dz in (-1, 1): box('oak', (0, out(.03), zc + dz * (h / 2 + .025)), (w + .10, .05, .05))
+    for dx in (-1, 1): box('oak', (dx * (w / 2 + .025), out(.03), zc), (.05, .05, h))
+    box('oak', (0, out(.018), zc), (.024, .022, h)); box('oak', (0, out(.018), zc), (w, .022, .024))
+    box('oak', (0, out(.06), zc - h / 2 - .055), (w + .16, .11, .035))                    # sill
+    box('snow', (0, out(.07), zc - h / 2 - .028), (w + .10, .09, .028))
+    box('oak', (0, out(.05), zc + h / 2 + .065), (w + .14, .09, .03), rot=(-12, 0, 0))   # drip cap
+    box('snow', (0, out(.055), zc + h / 2 + .092), (w + .10, .08, .03))
+    # the wreath on the back gable
+    gz, gy = EAVE_Z + .30, BACK_Y + .06
+    for k in range(14):
+        a = 2 * math.pi * k / 14
+        ico('pine_needles', (.19 * math.cos(a), gy, gz + .19 * math.sin(a)), .06, scale=(1.3, .6, 1.0), rot=(rng.uniform(0, 90), rng.uniform(0, 90), rng.uniform(0, 90)))
+    ico('ribbon', (0, gy + .04, gz - .19), .05, scale=(1.7, .5, .9))
+    for k in range(5):
+        a = 2 * math.pi * (k + .3) / 5; ico('foil_red' if k % 2 else 'foil_gold', (.19 * math.cos(a), gy + .05, gz + .19 * math.sin(a)), .028)
+    # a crate with a cap of snow, right of the middle
+    cx, cy = .62, BACK_Y + .30
+    for k in range(3):
+        z = .03 + (k + .5) * .13
+        for sy in (-1, 1): box('pine', (cx, cy + sy * .19, z), (.52, .02, .11))
+        for sx in (-1, 1): box('pine', (cx + sx * .25, cy, z), (.02, .38, .11))
+    for sx in (-1, 1):
+        for sy in (-1, 1): box('oak', (cx + sx * .24, cy + sy * .18, .21), (.04, .04, .42))
+    box('pine', (cx, cy, .43), (.52, .40, .02))
+    ico('snow', (cx, cy, .46), .22, scale=(1.15, .85, .28))
+    # a wooden sled leaning on the wall, left of the middle: two runners curled at the top, four slats
+    sx0, foot, top = -.70, BACK_Y + .44, BACK_Y + .10
+    for dx in (-.17, .17):
+        beam('oak', (sx0 + dx, foot, .02), (sx0 + dx, top, 1.02), .035, .05, up=(1, 0, 0))
+        beam('oak', (sx0 + dx, top, 1.02), (sx0 + dx, top + .07, 1.12), .035, .05, up=(1, 0, 0))
+        for t in (.25, .7): beam('iron', (sx0 + dx, foot + (top - foot) * t + .025, .02 + 1.0 * t - .05), (sx0 + dx, foot + (top - foot) * t + .025, .02 + 1.0 * t + .05), .012)
+    for t in (.18, .38, .58, .78):
+        y = foot + (top - foot) * t - .04; z = .02 + 1.0 * t
+        box('pine', (sx0, y, z), (.44, .02, .09), rot=(-17, 0, 0))
+    beam('ribbon', (sx0 - .17, top - .02, 1.06), (sx0 + .17, top - .02, 1.06), .012)
+    # a birch broom leaning in the corner by the crate
+    bx = 1.08
+    beam('pine', (bx, BACK_Y + .36, .28), (bx - .06, BACK_Y + .08, 1.35), .022)
+    cone('burlap', (bx + .01, BACK_Y + .40, .30), .09, .30, 6, down=True)
+    return dict(center=(0, BACK_Y + .31), size=(2.2, .42), top=.55)
 
 def garland():
     """Pine rope along the valance top in three swags and up the front bargeboards; bulbs (their own mesh) on it."""
@@ -705,13 +755,21 @@ def glow_bake(body, lit, panes=(), bulbs=()):
     emission, so the shelves read from across the yard at night without any more real-time lights."""
     sc = bpy.context.scene; w = sc.world; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = 0
     lights = []
-    for at, energy in (((.25, .45, 1.80), 46), ((-1.21, -1.49, 1.52), 16), ((.35, -1.10, 1.70), 10), ((-.9, .80, 1.30), 10), ((.9, .80, 1.30), 10)):
+    # 2.25 pass 3 (stall-d): the lamps stronger (pass 2 read as dim brown on black from 6 m), the strip hidden under the
+    # canopy front lip (.0, -1.62, 1.86) lights the goods and the counter top, the shelves get the lantern's light.
+    for at, energy in (((.25, .45, 1.80), 70), ((-1.21, -1.49, 1.52), 24), ((.35, -1.10, 1.70), 18), ((-.9, .80, 1.30), 16), ((.9, .80, 1.30), 16),
+                       ((-.75, -1.45, 1.86), 9), ((.75, -1.45, 1.86), 9), ((0, .95, 1.75), 14),
+                       # the lit windows wash their frames and sills outside
+                       ((-1.62, .44, 1.62), 6), ((1.62, .44, 1.62), 6), ((0, BACK_Y + .45, 1.62), 14),
+                       # (and a low wash on the back's crate, sled and broom, as if from the window above)
+                       ((0, BACK_Y + .9, .9), 10)):
         l = bpy.data.lights.new('glow', 'POINT'); l.energy = energy; l.color = (1, .70, .42); l.shadow_soft_size = .15
         o = bpy.data.objects.new('glow', l); o.location = at; sc.collection.objects.link(o); lights.append(o)
     # 2.25 pass 3: the outside garland bulbs (back gable, side eaves) wash the walls under them warm
+    # (pass 3: and the front ones too: the canopy edge and the bargeboards catch the bulbs' light, a warm rim)
     for b in bulbs:
-        if b.y > ROOF_Y0 - .02 or abs(b.x) > ROOF_X - .3:
-            l = bpy.data.lights.new('glow', 'POINT'); l.energy = 1.6; l.color = (1, .72, .45); l.shadow_soft_size = .05
+        if True:
+            l = bpy.data.lights.new('glow', 'POINT'); l.energy = 3.6 if (b.y > ROOF_Y0 - .02 or abs(b.x) > ROOF_X - .3) else 1.2; l.color = (1, .72, .45); l.shadow_soft_size = .05
             o = bpy.data.objects.new('glow', l); o.location = b; sc.collection.objects.link(o); lights.append(o)
     size = ATLAS // 2
     img = bpy.data.images.new('stall glow', size, size, alpha=False, float_buffer=True)
@@ -722,7 +780,7 @@ def glow_bake(body, lit, panes=(), bulbs=()):
     px = np.array(img.pixels[:]).reshape(size, size, 4)[..., :3]
     # and a cool fill everywhere (moonlit snow round it), so the walls do not go black away from the lamps
     k = ATLAS // size; small = lit[..., :3].reshape(size, k, size, k, 3).mean(axis=(1, 3))
-    px = px + .42 * small * np.array([.78, .86, 1.0])
+    px = px + .72 * small * np.array([.78, .86, 1.0])
     paint_faces(px, body, panes, np.array([.95, .40, .10]))   # lamp-lit frosted glass
     out = to_srgb(1 - np.exp(-px * 2.2))
     g = bpy.data.images.new('Stall glow', size, size, alpha=False); g.colorspace_settings.name = 'sRGB'
@@ -755,6 +813,7 @@ def finish_glb(path, finish_png):
     doc['images'].append(dict(bufferView=len(doc['bufferViews']) - 1, mimeType='image/png', name='Shop finishes (linear)'))
     doc.setdefault('samplers', []).append(dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071))
     doc['textures'].append(dict(source=len(doc['images']) - 1, sampler=len(doc['samplers']) - 1))
+    finish_texture = len(doc['textures']) - 1
     glow = pathlib.Path('/tmp/stall225/glow.jpg').read_bytes()
     doc['bufferViews'].append(dict(buffer=0, byteOffset=len(blob), byteLength=len(glow))); blob += glow
     while len(blob) % 4: blob.append(0)
@@ -765,7 +824,7 @@ def finish_glb(path, finish_png):
     glow_texture = len(doc['textures']) - 1
     body = next(m for m in doc['meshes'] if m['name'] == 'MarketStall'); mat = doc['materials'][body['primitives'][0]['material']]
     mat['emissiveTexture'] = dict(index=glow_texture); mat['emissiveFactor'] = [1, 1, 1]
-    pbr = mat.setdefault('pbrMetallicRoughness', {}); pbr['metallicRoughnessTexture'] = dict(index=len(doc['textures']) - 1); pbr['metallicFactor'] = 1; pbr['roughnessFactor'] = 1
+    pbr = mat.setdefault('pbrMetallicRoughness', {}); pbr['metallicRoughnessTexture'] = dict(index=finish_texture); pbr['metallicFactor'] = 1; pbr['roughnessFactor'] = 1
     mat['doubleSided'] = True
     js = json.dumps(doc, separators=(',', ':')).encode()
     while len(js) % 4: js += b' '
