@@ -17,7 +17,7 @@ import json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WALL = 0.3
-BOUNDS = [150, -85, 245, 25]
+BOUNDS = [150, -85, 290, 25]  # 2.25: x to 290 for the rooms of quest_newrooms.py
 colliders, rooms, props, shells, solids, dressing, lights = [], [], [], [], [], [], []
 
 
@@ -647,6 +647,9 @@ room('voyage', 'Ночной рейс', [0, 0, -30], [4, 4, 4], [-3.2, 2.3, -28.
 # last, so that every other room's props keep their numbers.
 next(r for r in rooms if r['id'] == 'wardrobe')['props'].append(prop('photo_half', dict(type='box', size=[0.6, 0.05, 0.8]), 0.8, [160, -0.2, -25], friction=0.9, restitution=0.02))
 
+# 2.25: the safe, the snowman and the curling sheet (their own file; added last, so no older index moves).
+exec((ROOT / 'Authoring/quest_newrooms.py').read_text())
+
 data = ROOT / 'Server/data'
 # Where the host's hunt may hide something: places in the estate a guest can walk to. Each is a point
 # about chest height; the server lets the thing fall from there onto whatever is underneath.
@@ -662,7 +665,7 @@ HUNT = [
 ]
 OUTDOORS = {'Двор', 'Колокольный переезд', 'За залом', 'Ледяная аркада', 'Снежный навес'}  # snow banks rise above chest height
 hunt = [dict(at=[x, 2.6 if area in OUTDOORS else 1.5, z], area=area) for x, z, area in HUNT]
-(data / 'quest.json').write_text(json.dumps(dict(bounds=BOUNDS, colliders=colliders, rooms=rooms, hunt=hunt), ensure_ascii=False, indent=1) + '\n')
+(data / 'quest.json').write_text(json.dumps(dict(bounds=BOUNDS, colliders=colliders, rooms=rooms, hunt=hunt, **NEW_GROUNDS), ensure_ascii=False, indent=1) + '\n')
 (data / 'quest_props.json').write_text(json.dumps(props, indent=1) + '\n')
 out = ROOT / 'Authoring/quest'
 out.mkdir(exist_ok=True)
@@ -670,5 +673,5 @@ out.mkdir(exist_ok=True)
                                                  boards=[dict(room=r['id'], board=r['board']) for r in rooms]), ensure_ascii=False, indent=1) + '\n')
 # The client meets the same walls and gets the same lamps (embedded in the mod as QuestWing.json).
 (ROOT / 'Mod/Quest').mkdir(exist_ok=True)
-(ROOT / 'Mod/Quest/wing.json').write_text(json.dumps(dict(colliders=colliders, lights=lights, dim=dims), separators=(',', ':')) + '\n')
+(ROOT / 'Mod/Quest/wing.json').write_text(json.dumps(dict(colliders=colliders, lights=lights, dim=dims, **NEW_GROUNDS), separators=(',', ':')) + '\n')
 print(len(rooms), 'rooms,', len(colliders), 'collision boxes,', len(props), 'room props,', len(dressing), 'dressing placements')
