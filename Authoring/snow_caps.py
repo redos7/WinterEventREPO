@@ -1,0 +1,170 @@
+"""Snow lying on things and ice hanging off them (2.25 drifts-b), for Authoring/snow_grounds.py: parts for terrain.json.
+  - caps: soft rounded snow on the tops of the courtyard's garden rails, the express yard's fences, the archive's stair
+    rails, the benches, the sleds, the sleigh, the signpost, the woodpile and the freight. Each thing's own triangles
+    (the estate model's, or the prop's GLB where Grounds.Place stands it) are rasterised from above; the cap follows
+    their top, thickest in the middle of a surface, rounded at its edges and curling a little over them; it is not
+    laid across a step (a rail's top and a post's are capped apart). Visual only: nothing collides with it.
+  - icicles: thin cones under the eaves of the estate's buildings (roof edges with a drop of more than a metre and a
+    half under them), at uneven spacing and length. Visual only.
+"""
+import math,random
+import snow_world as W
+
+def _raster(tris,x0,z0,rx,rz,nx,nz,ymin):
+    top={}
+    for a,b,c in tris:
+        ux,uy,uz=b[0]-a[0],b[1]-a[1],b[2]-a[2];vx,vy,vz=c[0]-a[0],c[1]-a[1],c[2]-a[2]
+        n=(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);L=math.sqrt(n[0]**2+n[1]**2+n[2]**2) or 1
+        if abs(n[1])/L<.35 or max(a[1],b[1],c[1])<ymin:continue
+        d=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2])
+        if abs(d)<1e-12:continue
+        i0=max(0,int((min(a[0],b[0],c[0])-x0)/rx));i1=min(nx-1,int((max(a[0],b[0],c[0])-x0)/rx)+1)
+        j0=max(0,int((min(a[2],b[2],c[2])-z0)/rz));j1=min(nz-1,int((max(a[2],b[2],c[2])-z0)/rz)+1)
+        for j in range(j0,j1+1):
+            pz=z0+(j+.5)*rz
+            for i in range(i0,i1+1):
+                px=x0+(i+.5)*rx
+                l1=((b[2]-c[2])*(px-c[0])+(c[0]-b[0])*(pz-c[2]))/d;l2=((c[2]-a[2])*(px-c[0])+(a[0]-c[0])*(pz-c[2]))/d;l3=1-l1-l2
+                if l1<-.02 or l2<-.02 or l3<-.02:continue
+                y=l1*a[1]+l2*b[1]+l3*c[1]
+                if y>=ymin and y>top.get((i,j),-1e9):top[(i,j)]=y
+    return top
+
+def cap(tris,thick,seed,cell=.035,ymin=-1e9,verts=None,faces=None):
+    """A cap over the up-facing tops of `tris` (appends to verts/faces). Long thin things get long cells along them."""
+    xs=[p[0] for t in tris for p in t];zs=[p[2] for t in tris for p in t]
+    if not xs:return 0
+    X0,X1,Z0,Z1=min(xs)-.08,max(xs)+.08,min(zs)-.08,max(zs)+.08
+    rx=rz=cell
+    if X1-X0>6*(Z1-Z0):rx=min(.12,cell*3.5)
+    elif Z1-Z0>6*(X1-X0):rz=min(.12,cell*3.5)
+    nx=int((X1-X0)/rx)+1;nz=int((Z1-Z0)/rz)+1
+    top=_raster(tris,X0,Z0,rx,rz,nx,nz,ymin)
+    if not top:return 0
+    # distance (m) in from the edge of each flat top: an edge is an empty cell or a step of more than 4 cm
+    INF=1e9;dist={k:INF for k in top};front=[]
+    for (i,j),y in top.items():
+        for di,dj in ((1,0),(-1,0),(0,1),(0,-1)):
+            q=top.get((i+di,j+dj))
+            if q is None or abs(q-y)>.04:dist[(i,j)]=min(rx,rz)*.5;front.append((i,j));break
+    while front:
+        nxt=[]
+        for (i,j) in front:
+            for di,dj,s in ((1,0,rx),(-1,0,rx),(0,1,rz),(0,-1,rz)):
+                k=(i+di,j+dj)
+                if k in dist and abs(top[k]-top[(i,j)])<=.04 and dist[(i,j)]+s<dist[k]:dist[k]=dist[(i,j)]+s;nxt.append(k)
+        front=nxt
+    rnd=random.Random(seed)
+    def noise(i,j):
+        return .82+.36*((math.sin(i*rx*5.1+seed)*math.cos(j*rz*4.3-seed*.7))*.5+.5)
+    R=max(min(rx,rz)*1.5,min(.07,thick*1.3))
+    y={}
+    for k,t in top.items():
+        e=min(1.,dist[k]/R);y[k]=t+thick*noise(*k)*(1-(1-e)**2)
+    # the lip: one ring of cells round each top, curling down over its edge
+    ring={}
+    for (i,j),t in top.items():
+        if dist[(i,j)]>min(rx,rz):continue
+        for di,dj in ((1,0),(-1,0),(0,1),(0,-1)):
+            k=(i+di,j+dj)
+            if k in top:continue
+            v=t-thick*.55
+            if v>ring.get(k,-1e9):ring[k]=v
+    y.update(ring)
+    base=len(verts);index={}
+    for (i,j),v in y.items():
+        index[(i,j)]=len(verts);verts.append([round(X0+(i+.5)*rx,3),round(v+.004,3),round(Z0+(j+.5)*rz,3)])
+    n=0
+    for (i,j) in list(y):
+        q=[(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
+        if not all(k in y for k in q):continue
+        hs=[y[k] for k in q]
+        if max(hs)-min(hs)>.09:continue
+        if all(k in ring for k in q):continue
+        a,b,c,d=[index[k] for k in q]
+        faces+=[[a,d,c],[a,c,b]];n+=2
+    return n
+
+def icicles(tris,verts,faces,seed,cell=.1,limit=420):
+    """Icicles under eaves: roof edges (up-facing tops above 2.3 m) with nothing under them for 1.5 m."""
+    xs=[p[0] for t in tris for p in t];zs=[p[2] for t in tris for p in t]
+    X0,Z0=min(xs)-.2,min(zs)-.2;nx=int((max(xs)-X0+.2)/cell)+1;nz=int((max(zs)-Z0+.2)/cell)+1
+    top=_raster(tris,X0,Z0,cell,cell,nx,nz,-1e9)
+    rnd=random.Random(seed);spots=[]
+    for (i,j),y in top.items():
+        if y<2.3:continue
+        for di,dj in ((1,0),(-1,0),(0,1),(0,-1)):
+            q=top.get((i+di,j+dj))
+            if q is None or q<y-1.5:spots.append((i,j,di,dj,y));break
+    spots.sort(key=lambda s:(s[0]*7919+s[1]*104729)%1000003)
+    taken=[];n=0
+    for i,j,di,dj,y in spots:
+        x=X0+(i+.5+di*.45)*cell;z=Z0+(j+.5+dj*.45)*cell
+        if any((x-a)**2+(z-b)**2<(.16+.3*rnd.random())**2 for a,b in taken):continue
+        if len(taken)>=limit:break
+        taken.append((x,z));L=.16+.55*rnd.random()**1.5;r=.03+.025*rnd.random()+L*.05
+        top_y=y-.06;sides=5;ang=rnd.random()*6.28
+        base=len(verts)
+        for s in range(sides):
+            t=ang+s*2*math.pi/sides;verts.append([round(x+math.cos(t)*r,3),round(top_y,3),round(z+math.sin(t)*r,3)])
+        tipx,tipz=x+(rnd.random()-.5)*.02,z+(rnd.random()-.5)*.02
+        verts.append([round(tipx,3),round(top_y-L,3),round(tipz,3)])
+        for s in range(sides):
+            f=[base+s,base+(s+1)%sides,base+sides];A,B,C=[verts[k] for k in f]
+            u=[B[k]-A[k] for k in range(3)];v=[C[k]-A[k] for k in range(3)];nrm=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+            out=[(A[0]+B[0])/2-x,(A[2]+B[2])/2-z]
+            faces.append(f if nrm[0]*out[0]+nrm[2]*out[1]<0 else [f[0],f[2],f[1]])
+        n+=1
+    return n
+
+def smooth_normals(verts,faces):
+    acc=[[0.,0.,0.] for _ in verts]
+    for a,b,c in faces:
+        A,B,C=verts[a],verts[b],verts[c]
+        u=[B[k]-A[k] for k in range(3)];v=[C[k]-A[k] for k in range(3)]
+        n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+        for q in (a,b,c):
+            for k in range(3):acc[q][k]+=n[k]
+    out=[]
+    for n in acc:
+        L=math.sqrt(sum(c*c for c in n)) or 1;out.append([round(n[0]/L,3),round(n[1]/L,3),round(n[2]/L,3)])
+    return out
+
+def build(layout,cab,estate=None):
+    """[(name, material, vertices, triangles, normals)], and a short summary."""
+    estate=estate or W.estate(lambda n:not any(w in n.lower() for w in ('sky','aurora','cirrus','lunar','horizon')))
+    allt=[t for tris in estate.values() for _,t in tris]
+    cv,cf=[],[];summary={}
+    # the estate's rails and fences, by the boxes the server has for them
+    boxes={}
+    for c in cab['colliders']:
+        nm=c.get('name')
+        if nm in('Garden rail','Express yard fence','Archive rail post'):boxes.setdefault(nm,[]).append(c)
+    def inbox(t,c,g=.12):
+        x,y,z=c['center'];w,h,d=c['size']
+        return all(abs(p[0]-x)<=w/2+g and abs(p[2]-z)<=d/2+g and y-h/2-.05<=p[1]<=y+h/2+.25 for p in t)
+    seed=1
+    for nm,cs in boxes.items():
+        if nm=='Archive rail post':
+            xs=[c['center'][0] for c in cs];zs=[c['center'][2] for c in cs]
+            groups=[[c for c in cs if abs(c['center'][2]-z)<.2] for z in sorted(set(round(z,1) for z in zs))]
+            for g in groups:
+                x0=min(c['center'][0] for c in g)-.2;x1=max(c['center'][0] for c in g)+.2;z=g[0]['center'][2]
+                t=[t for t in allt if all(x0<=p[0]<=x1 and abs(p[2]-z)<.15 and p[1]>.2 for p in t)]
+                summary[nm]=summary.get(nm,0)+cap(t,.05,seed,.03,verts=cv,faces=cf);seed+=1
+            continue
+        for c in cs:
+            t=[t for t in allt if inbox(t,c)]
+            summary[nm]=summary.get(nm,0)+cap(t,.065,seed,.045,ymin=c['center'][1]-c['size'][1]/2+.3,verts=cv,faces=cf);seed+=1
+    THICK={'Bench':.055,'Sled':.07,'Sleigh':.09,'Signpost':.06,'FirewoodStack':.085,'FreightPile':.08,'LuggageCart':.06}
+    for p in layout['props']:
+        if p['model'] not in THICK:continue
+        t=W.placed_prop(p,layout)
+        summary[p['model']]=summary.get(p['model'],0)+cap(t,THICK[p['model']]*p.get('scale',1),seed,.065 if p['model'] in ('FreightPile','LuggageCart','Sleigh','FirewoodStack') else .055,ymin=layout['ground']+.12,verts=cv,faces=cf);seed+=1
+    iv,ifc=[],[]
+    roofs=[n for n in estate if n.split(' | ')[0] in ('15','21','22','23','25','31','32','36')]
+    for n in roofs:
+        t=[t for _,t in estate[n]]
+        summary['icicles '+n.split(' | ')[0]]=icicles(t,iv,ifc,sum(map(ord,n))+7,limit=90)
+    parts=[('Grounds snow caps','Fresh snow',cv,cf,smooth_normals(cv,cf)),('Grounds icicles','Frost star',iv,ifc,smooth_normals(iv,ifc))]
+    return parts,summary
