@@ -315,7 +315,7 @@ namespace StarlightCabaret
                         if(quest["records"] is JObject records&&records.Count>0)
                         {
                             var all=quest["alltime"] as JObject;
-                            lines.Add(("Рекорды комнат · за вечер"+(all!=null?" (за всё время)":""),Array.Empty<(string,UnityAction)>()));
+                            lines.Add(("Рекорды комнат · за вечер"+(all!=null?" (за всё время)":""),new (string,UnityAction)[]{(confirming=="scoresall"?"Точно?":"Сбросить и рекорды",()=>Confirmed("scoresall","сбросить очки всех и все рекорды комнат, и за всё время",()=>Do(new JObject{{"do","scores_reset"},{"records",true}}))) }));
                             foreach(var room in (JArray)defs["rooms"])
                             {
                                 string id=(string)room["id"];if(!(records[id] is JObject r))continue;var ever=all?[id] as JObject;
@@ -327,7 +327,7 @@ namespace StarlightCabaret
                         foreach(var entry in (JArray)quest["scores"])
                         {
                             int actor=(int)entry["actor"];rank++;string name=(string)entry["name"];if(string.IsNullOrWhiteSpace(name))name="Игрок "+actor;
-                            lines.Add((rank+". "+name+" — "+(int)entry["points"]+" оч. · находок "+(int)entry["finds"]+" · комнат "+(int)entry["rooms"]+((bool?)entry["here"]==false?" · вышел":""),new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",-1}})),("+",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",1}}))}));
+                            lines.Add((rank+". "+name+" — "+(int)entry["points"]+" оч. · находок "+(int)entry["finds"]+" · комнат "+(int)entry["rooms"]+((bool?)entry["here"]==false?" · вышел":""),new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",-1}})),("+",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",1}})),("Задать",()=>SetScore(actor,name,(int)entry["points"]))}));
                         }
                     }
                     break;
@@ -412,7 +412,8 @@ namespace StarlightCabaret
             bool turns=pages>1&&!inline;
             Bottom(more,turns?"← Страница":null,()=>Turn(-1));
             if(view==View.Rooms)Bottom(second,teams.Length==0?null:"Старт: "+TeamLabel(teams,team),()=>{team=NextTeam(teams,team);Refresh(true);});
-            else if(view==View.Scores)Bottom(second,confirming=="scores"?"Точно?":"Обнулить",()=>Confirmed("scores","обнулить очки всех игроков",()=>Do(new JObject{{"do","scores_reset"}})));
+            // «Сбросить очки» (2.25, owner): nothing else clears points or records. Two scopes, each with its own «Точно?».
+            else if(view==View.Scores)Bottom(second,confirming=="scores"?"Точно?":"Сбросить очки",()=>Confirmed("scores","сбросить очки всех игроков (рекорды комнат останутся)",()=>Do(new JObject{{"do","scores_reset"},{"records",false}})));
             else Bottom(second,turns?"Страница →":media&&!ScreenConsole.OnScreen&&ScreenConsole.CanControl&&ScreenConsole.HasShowable(view==View.Films)?"Показать первое":null,turns?(UnityAction)(()=>Turn(1)):ScreenConsole.Next);
             if(view==View.Camera)Bottom(third,null,null);
             // Players: everybody who has wandered off (not playing a room, not in the hall) comes back to the hall.
@@ -425,6 +426,11 @@ namespace StarlightCabaret
             popup.GetComponent<MenuPage>().WireVerticalNavigation();
         }
         // The game's own text prompt, on top of this page; confirming returns here.
+        /// Set one player's points (0..9999) by typing them.
+        static void SetScore(int actor,string name,int now)
+        {
+            MenuManager.instance.PagePopUpTextInput("Очки: "+name,null,Color.white,"Очки: "+name,null,now.ToString(),"Готово",null,false,4,true,text=>{if(int.TryParse((text??"").Trim(),out int points)&&points>=0&&points<=9999)Do(new JObject{{"do","score_set"},{"actor",actor},{"points",points}});},null);
+        }
         static void Rename(int team,string current)
         {
             MenuManager.instance.PagePopUpTextInput("Название команды "+team,null,Color.white,"Название команды "+team,null,current??"","Готово",null,false,24,true,text=>Do(new JObject{{"do","rename"},{"team",team},{"name",(text??"").Trim()}}),null);
