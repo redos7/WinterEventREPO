@@ -1109,7 +1109,8 @@ impl Room {
             QuestCommand::ScoresReset { records } => {
                 self.quest.scores.clear();
                 // And the points of people who are away (they would bring them back on return).
-                self.quest.returning.iter_mut().for_each(|p| (p.points, p.finds, p.rooms, p.coins) = (0, 0, 0, 0));
+                // Spent tokens too, as for people here (their whole line goes), so nobody comes back owing the stall.
+                self.quest.returning.iter_mut().for_each(|p| (p.points, p.finds, p.rooms, p.spent, p.coins) = (0, 0, 0, 0, 0));
                 if records {
                     self.quest.records.clear();
                     self.quest.alltime.clear();
