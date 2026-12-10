@@ -564,6 +564,91 @@ mod motion_regression {
         assert!(r.physics.bodies[b1].is_dynamic() && (-0.01..0.02).contains(&feet) && fastest < 1.5 && speed(&r, 1) < 0.05, "off on the platform: feet {feet:.3}, {fastest:.2} m/s");
         assert!(r.envelope_trips == [0; 2] && (r.physics.bodies[b1].mass() - BODY_MASS).abs() < 1e-3);
     }
+    /// Two riders in the first carriage's aisle (`a` and `b` along it, `bx` across for the second), the express at rest
+    /// or at its cruise; each tick both are asked `keys(t)` (along the carriage: +1 its way, 0 nothing; sprint; jump).
+    fn two_riders(a: f32, b: f32, bx: f32, cruise: bool) -> (Room, u32) {
+        let mut r = room_at(&[[-40.0, 0.24, -48.0], [-38.0, 0.24, -48.0]]);
+        let rb = &r.physics.bodies[r.coach_body];
+        let (t, q) = (rb.translation(), *rb.rotation());
+        for (who, z, x) in [(1, a, 0.), (2, b, bx)] {
+            let body = r.players[&who].body;
+            r.physics.bodies[body].set_translation(t + q * Vector::new(x, 1.09 + 0.86, z), true);
+        }
+        let mut seq = 0;
+        for _ in 0..crate::ticks(1.) {
+            go(&mut r, &mut seq, &still(2));
+        }
+        if cruise {
+            r.activities.direction = -2;
+            for _ in 0..crate::ticks(6.) {
+                go(&mut r, &mut seq, &still(2));
+                if r.activities.speed > 4.5 {
+                    break;
+                }
+            }
+        }
+        (r, seq)
+    }
+    fn coach_of(r: &Room, a: i32) -> Vector {
+        let rb = &r.physics.bodies[r.coach_body];
+        rb.rotation().inverse() * (at(r, a) - rb.translation())
+    }
+    fn coach_pace(r: &Room, a: i32) -> Vector {
+        let rb = &r.physics.bodies[r.coach_body];
+        let v = r.physics.bodies[r.players[&a].body].linvel() - rb.linvel() - rb.angvel().cross(at(r, a) - rb.translation());
+        rb.rotation().inverse() * v
+    }
+    #[test]
+    #[ignore]
+    fn measure_two_riders_bumping_in_the_carriage() {
+        // RED_BUMP=<scenario> prints a per-tick trace (coach frame: x across, z along; cm and cm/s).
+        type Keys = fn(u64) -> ((f32, f32, bool, bool), (f32, f32, bool, bool));
+        let cases: [(&str, f32, f32, f32, Keys); 8] = [
+            ("walk-into-standing", -1.2, 0.4, 0., |_| ((0., 1., false, false), (0., 0., false, false))),
+            ("sprint-into-standing", -1.8, 0.4, 0., |_| ((0., 1., true, false), (0., 0., false, false))),
+            ("walk-toward", -1.2, 0.6, 0., |_| ((0., 1., false, false), (0., -1., false, false))),
+            ("same-way-sprint-behind-walk", -1.8, -0.6, 0., |_| ((0., 1., true, false), (0., 1., false, false))),
+            ("squeeze-past", -1.2, 0.6, 0.22, |_| ((0., 1., false, false), (0., -1., false, false))),
+            ("brush-standing-offset", -1.2, 0.4, 0.25, |_| ((0., 1., false, false), (0., 0., false, false))),
+            ("jump-onto-standing", -1.4, 0.4, 0., |t| ((0., 1., false, t == 20), (0., 0., false, false))),
+            ("walk-across-into-standing", -0.6, 0.4, 0., |_| ((0.3, 1., false, false), (0., 0., false, false))),
+        ];
+        let trace = std::env::var("RED_BUMP").unwrap_or_default();
+        for cruise in [false, true] {
+            for (name, a, b, bx, keys) in cases.iter() {
+                let (mut r, mut seq) = two_riders(*a, *b, *bx, cruise);
+                let (a0, b0) = (coach_of(&r, 1), coach_of(&r, 2));
+                let (mut closest, mut b_moved, mut a_stopped_at) = (9f32, 0f32, -1i64);
+                for t in 0..crate::ticks(1.4) {
+                    let rb = &r.physics.bodies[r.coach_body];
+                    let q = *rb.rotation();
+                    let input = |k: (f32, f32, bool, bool)| {
+                        let d = q * Vector::new(k.0, 0., k.1);
+                        let n = (d.x * d.x + d.z * d.z).sqrt().max(1.);
+                        Input { direction: [d.x / n, d.z / n], sprint: k.2, jump: k.3, ..Default::default() }
+                    };
+                    let (ka, kb) = keys(t);
+                    go(&mut r, &mut seq, &[(1, input(ka)), (2, input(kb))]);
+                    let (pa, pb) = (coach_of(&r, 1), coach_of(&r, 2));
+                    let gap = Vector::new(pb.x - pa.x, 0., pb.z - pa.z).length();
+                    closest = closest.min(gap);
+                    b_moved = b_moved.max(Vector::new(pb.x - b0.x, 0., pb.z - b0.z).length());
+                    if a_stopped_at < 0 && t > 5 && coach_pace(&r, 1).z.abs() < 0.3 {
+                        a_stopped_at = t as i64;
+                    }
+                    if trace.split(',').any(|s| s == *name) {
+                        let (va, vb) = (coach_pace(&r, 1), coach_pace(&r, 2));
+                        println!("BUMP {name} c{} t{t} A {:.1},{:.1},{:.1} v{:.0},{:.0},{:.0} B {:.1},{:.1},{:.1} v{:.0},{:.0},{:.0} gap {:.1}", cruise as u8,
+                            pa.x * 100., pa.y * 100., pa.z * 100., va.x * 100., va.y * 100., va.z * 100., pb.x * 100., pb.y * 100., pb.z * 100., vb.x * 100., vb.y * 100., vb.z * 100., gap * 100.);
+                    }
+                }
+                let (pa, pb) = (coach_of(&r, 1), coach_of(&r, 2));
+                println!("MEASURE bump {name} cruise={cruise}: A ends {:.1} cm above B", (pa.y - pb.y) * 100.);
+                println!("MEASURE bump {name} cruise={cruise}: closest {:.1} cm, B moved {:.1} cm (end {:+.1},{:+.1}), A went {:+.1},{:+.1} cm, A slowed <0.3 at tick {a_stopped_at}, trips {:?}",
+                    closest * 100., b_moved * 100., (pb.x - b0.x) * 100., (pb.z - b0.z) * 100., (pa.x - a0.x) * 100., (pa.z - a0.z) * 100., r.envelope_trips);
+            }
+        }
+    }
     #[test]
     fn one_seated_is_not_moved_by_who_walks_into_them_and_stands_up_on_the_floor() {
         let mut r = room_at(&[[-40.0, 0.24, -48.0], [-38.0, 0.24, -48.0]]);
