@@ -208,8 +208,65 @@ impl Room {
         self.activities.route.crated = kept;
     }
     /// Each step before the physics: the balls on the crates, the cords' handles and the mail bag.
+    /// Loose things in a carriage ride in its frame, as its riders do (motion.rs deck_carries: the pace of the floor's
+    /// point under them from where the carriage is to this step's target, and how it turns): what lies still in the
+    /// carriage stays still in it while the train speeds up, slows and takes a curve, and what rolls or slides there goes
+    /// on over its floor as on still ground. Without it a snowball put down rolled to the end board as the train started
+    /// and out past the bench at the first curve, and the mail bag slid 25 cm across in curves (route_tests.rs).
+    fn route_carry(&mut self) {
+        let targets = self.deck_targets();
+        let mut held = vec![false; self.props.len()];
+        for p in self.players.values() {
+            if let Some(g) = &p.grab {
+                held[g.prop] = true;
+            }
+        }
+        let tick_hz = crate::ticks(1.) as f32;
+        let mut aboard = BTreeMap::new();
+        for (i, prop) in self.props.iter().enumerate() {
+            let b = &self.physics.bodies[prop.body];
+            if held[i] || !b.is_dynamic() {
+                continue;
+            }
+            let at = b.translation();
+            // In a carriage (not the engine): over its floor, inside its end boards, under its canopy.
+            for (k, (deck, next)) in targets.iter().enumerate().skip(1) {
+                let rb = &self.physics.bodies[*deck];
+                let local = rb.rotation().inverse() * (at - rb.translation());
+                if local.x.abs() < 0.85 && local.z.abs() < 2.2 && local.y > 0.95 && local.y < 3.3 {
+                    let floor = (next.rotation * local + next.translation - at) * tick_hz;
+                    let turn = next.rotation * rb.rotation().inverse();
+                    if floor.is_finite() && turn.is_finite() {
+                        aboard.insert(i, (k, floor, turn));
+                    }
+                    break;
+                }
+            }
+        }
+        for (i, (k, floor, turn)) in &aboard {
+            let body = self.props[*i].body;
+            let (v, damping) = (self.physics.bodies[body].linvel(), self.physics.bodies[body].linear_damping());
+            if let Some((_, before)) = self.activities.route.aboard.get(i).filter(|(was, _)| was == k) {
+                // (The solver damps the whole pace over the step, the carriage's included, so it is given that much more:
+                // a ball riding at 4.6 m/s was braked 0.9 m/s² against the floor by its rolling damping alone.)
+                let over = *turn * (v - *before);
+                // Barely moving over the floor, it lies still there: the solver gives a round body no rolling
+                // resistance, and a ball crept 1 cm/s down the carriage's grade (25 cm in 30 s).
+                let resting = over.length() < crate::route::ABOARD_REST;
+                let kept = if resting { *floor } else { *floor + over } * (1. + damping / tick_hz);
+                if (kept - v).length() > 1e-4 {
+                    self.physics.bodies[body].set_linvel(kept, true);
+                }
+                if resting {
+                    self.physics.bodies[body].set_angvel(Vector::ZERO, false);
+                }
+            }
+        }
+        self.activities.route.aboard = aboard.into_iter().map(|(i, (k, floor, _))| (i, (k, floor))).collect();
+    }
     pub(crate) fn route_tick(&mut self) {
         let Some(first) = self.route_first() else { return };
+        self.route_carry();
         self.route_crates_place(false);
         let origin = Vector::from_array(self.map.origin);
         let map = self.map.clone();

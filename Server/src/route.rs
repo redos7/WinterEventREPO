@@ -36,6 +36,8 @@ pub const BOARD_TURN: f32 = 35.;
 /// if the ball, glancing, skims on unbroken.
 pub const GLANCE_BLOW: f32 = 2.0;
 pub const GLANCE_REACH: f32 = 0.8;
+/// A loose thing in a carriage slower than this over its floor (m/s) lies still in it (route_world.rs route_carry).
+pub const ABOARD_REST: f32 = 0.12;
 /// Where a ball thrown aboard from behind its thrower's eye is let go from instead: this far along the throw.
 pub const HAND_REACH: f32 = 0.55;
 const WHISTLE_EVERY: f32 = 4.;
@@ -89,6 +91,9 @@ pub struct Route {
     pub thrown: BTreeMap<usize, (i32, bool, i32)>,
     /// The thrown balls' pace a tick ago, to tell a glancing blow on a board (route_world.rs).
     pub flying: BTreeMap<usize, Vector>,
+    /// Loose things lying or rolling in a carriage: which deck body (motion.rs deck_bodies) and the floor's pace under
+    /// them last step (route_world.rs route_carry).
+    pub aboard: BTreeMap<usize, (usize, Vector)>,
     /// Balls lying on the crates: lump, coach, crate, when packed (clock).
     pub crated: Vec<(usize, usize, usize, i32)>,
     /// The prop whose burst snow.rs is telling of this moment.
