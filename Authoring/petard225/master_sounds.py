@@ -47,7 +47,8 @@ def master(name, target, ceiling, longest, loop):
         body = s[start:end]
         out = int(min(0.12, 0.3 * len(body) / RATE) * RATE)
         for i in range(out): body[-out + i] *= (1 - i / out) ** 2
-    gate = [x for x in body if abs(x) > max(abs(y) for y in body) * 0.05]
+    top = max(abs(y) for y in body)
+    gate = [x for x in body if abs(x) > top * 0.05]
     rms = math.sqrt(sum(x * x for x in gate) / max(1, len(gate)))
     gain = 10 ** ((target - db(rms)) / 20)
     p = max(abs(x) for x in body) * gain
