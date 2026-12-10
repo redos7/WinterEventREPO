@@ -37,7 +37,7 @@ namespace StarlightCabaret
         // route.rs: CRATES (where a packed ball lies, coach frame), CRATE_REACH, CORD (the handle at rest), CORD_GIVE.
         internal static readonly Vector3[] Crates = { new Vector3(.58f, 1.70f, -2.02f), new Vector3(-.58f, 1.70f, 2.02f) };
         const float CrateReach = 3.3f, CordGive = .42f, CordTop = 3.47f, HoldToPack = .45f; const int CoinsARide = 3;
-        internal static readonly Vector3 Cord = new Vector3(.62f, 2.55f, -1.55f);
+        internal static readonly Vector3 Cord = new Vector3(.75f, 2.6f, 0);
         const string P = "StarlightCabaret.route.";
         internal static string Hint { get; private set; } = "";
         internal static RouteSights Instance { get; private set; }
@@ -446,10 +446,10 @@ namespace StarlightCabaret
             if (Mathf.Abs(Speed) < .05f) { if (Time.time - stoppedSince > 3) ridesCoins = 0; } else stoppedSince = Time.time;
             int coach = Aboard(); if (coach < 0 || Speed < .4f) return;
             float cs = CoachS(coach), toCrane = track.Delta(cs, MailS);
-            if (Read("mail") == 0 && toCrane > -3 && toCrane < 12) { Hint = "Мешок с почтой на кране — хватайте рукой (ЛКМ), когда вагон поравняется!"; return; }
-            int hits = Read("hits"); var at = cs; bool near = Targets.Any(t => { float d = track.Delta(at, t.x); return d > -6 && d < 26; });
-            if (near) { Hint = "Колокола: снежок из ящика на торце вагона (смотреть на ящик, держать E), бросок — ЛКМ   •   попаданий " + hits + "   •   монетки " + Mathf.Min(ridesCoins, CoinsARide) + "/" + CoinsARide; return; }
-            if (cs > VillageWindow.x - 20 && cs < VillageWindow.y) { Hint = "Ледянка внизу: потяните шнур свистка (возьмите ручку ЛКМ и тяните вниз)"; return; }
+            if (Read("mail") == 0 && toCrane > -3 && toCrane < 12) { Hint = "Мешок с почтой на кране — схватите его (ЛКМ)!"; return; }
+            var at = cs; bool near = Targets.Any(t => { float d = track.Delta(at, t.x); return d > -6 && d < 26; });
+            if (near) { Hint = (NativeProps.InHand >= 0 ? "В колокол!" : "Колокола: снежок из ящика (держать E), взять — ЛКМ") + "   •   монетки " + Mathf.Min(ridesCoins, CoinsARide) + "/" + CoinsARide; return; }
+            if (cs > VillageWindow.x - 20 && cs < VillageWindow.y) { Hint = "Ледянка внизу — потяните шнур свистка (ЛКМ)"; return; }
         }
 
         /// The use key aboard, looking at a coach's snow crate: held a moment, it packs a snowball out of it (route_world.rs).
@@ -506,10 +506,9 @@ namespace StarlightCabaret
             var body = models.Place("route_loco", engine, engine.InverseTransformPoint(old.position) - Vector3.up * Vector3.Dot(engine.InverseTransformPoint(old.position), Vector3.up), turn, scale, true);
             foreach (var r in old.GetComponentsInChildren<MeshRenderer>(true)) r.enabled = false;
             // The chimney's top: the highest point of the front third of the body.
-            var mesh = body.GetComponent<MeshFilter>().sharedMesh; var top = new Vector3(0, 3.0f, -1.3f); float best = -1;
-            foreach (var v in mesh.vertices) { var w = turn * Vector3.Scale(v, scale); if (w.z < -1.0f && Mathf.Abs(w.x) < .3f && w.y > best) { best = w.y; top = w; } }
-            var stack = engine.Find("Chimney exhaust"); if (stack && best > 0) stack.localPosition = body.transform.localPosition + new Vector3(0, top.y + .05f, top.z);
-            Debug.Log("[Starlight Cabaret] Route: the engine's body is the generated one (" + mesh.triangles.Length / 3 + " triangles), chimney top at " + top.ToString("F2"));
+            var mesh = body.GetComponent<MeshFilter>().sharedMesh; var top = turn * Vector3.Scale(models.Chimney, scale);
+            var stack = engine.Find("Chimney exhaust"); if (stack) stack.localPosition = body.transform.localPosition + new Vector3(0, top.y + .05f, top.z);
+            Debug.Log("[Starlight Cabaret] Route: the engine's body is the generated one (" + mesh.GetIndexCount(0) / 3 + " triangles), chimney top at " + top.ToString("F2"));
         }
 
         // The crates: a wooden box of snow on each end wall of every coach (a heap of snow in it), as the world has them.
@@ -627,7 +626,8 @@ namespace StarlightCabaret
             if (coach) { list.Add(("coach-crate-cord", coach.TransformPoint(new Vector3(-.4f, 2.6f, .9f)), coach.TransformPoint(new Vector3(.4f, 2.0f, -1.9f)))); list.Add(("coach-rear-crate", coach.TransformPoint(new Vector3(.3f, 2.5f, 0)), coach.TransformPoint(Crates[1]))); }
             list.Add(("mail-crane", W(MailS - 4.5f, -4.2f, 2.6f), W(MailS, MailSide, MailUp)));
             var t = Targets[1]; list.Add(("bell-board", W(t.x - 3f, t.y * .35f, 2.2f), W(t.x, t.y, t.z)));
-            var v = me.village.transform.position; list.Add(("village", v + new Vector3(14, 6, -10), v + Vector3.up * 2)); list.Add(("village-house", v + new Vector3(8, 2.5f, -14), v + new Vector3(0, 1.5f, -6)));
+            var v = me.village.transform; list.Add(("village", v.TransformPoint(new Vector3(16, 7, 0)), v.TransformPoint(new Vector3(-3, 1, 0))));
+            var house = v.GetComponentsInChildren<Transform>().FirstOrDefault(x => x.name == "Route model route_house"); if (house) list.Add(("village-house", house.TransformPoint(new Vector3(7, 2.2f, 4)), house.TransformPoint(new Vector3(0, 1.6f, 0))));
             list.AddRange(RouteExtras.ProbeViews());
             return list;
         }

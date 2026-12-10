@@ -16,6 +16,8 @@ namespace StarlightCabaret
         internal readonly Material Material;
         internal readonly List<UnityEngine.Object> Owned = new List<UnityEngine.Object>();
         internal int Triangles { get; private set; }
+        /// The top of the engine's chimney in the model's own measure (the highest point of its front third), read before upload.
+        internal Vector3 Chimney { get; private set; } = new Vector3(0, 2.7f, 1.9f);
 
         internal RouteModels()
         {
@@ -33,10 +35,16 @@ namespace StarlightCabaret
             if (Material.HasProperty("_Metallic")) Material.SetFloat("_Metallic", .05f);
             if (Material.HasProperty("_Glossiness")) Material.SetFloat("_Glossiness", .25f);
             if (Material.HasProperty("_Smoothness")) Material.SetFloat("_Smoothness", .25f);
-            foreach (var name in new[] { "route_loco", "route_house", "route_chapel", "route_bell_board", "route_mail_bag", "route_villager" })
+            foreach (var name in new[] { "route_loco", "route_house", "route_chapel", "route_bell_board", "route_mail_bag", "route_villager", "route_fox", "route_sleigh" })
             {
-                var mesh = KitNodes.Mesh(source, name); if (!mesh) continue;
-                meshes[name] = mesh; Owned.Add(mesh); Triangles += mesh.triangles.Length / 3;
+                var node = KitNodes.Node(source, name); if (node?["mesh"] == null) continue;
+                var mesh = new Mesh { name = name }; source.FillMesh(mesh, (int)node["mesh"], false);
+                if (name == "route_loco")
+                {
+                    float best = -1; foreach (var v in mesh.vertices) if (v.z > .8f && Mathf.Abs(v.x) < .3f && v.y > best) { best = v.y; Chimney = v; }
+                }
+                Triangles += (int)(mesh.GetIndexCount(0) / 3); mesh.UploadMeshData(true);
+                meshes[name] = mesh; Owned.Add(mesh);
             }
         }
         internal bool Has(string name) => meshes.ContainsKey(name);
