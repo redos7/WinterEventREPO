@@ -93,7 +93,7 @@ namespace StarlightCabaret
                 else if(n.StartsWith("Walk ramp ") || n=="06 | Cabaret stage" || n=="Archive upper landing collision")
                     Mark(c,root,Materials.Type.Wood);
             }
-            CourtyardTracks.Install(root,court,ice);
+            SnowPrints.Install(root);
         }
     }
 }
