@@ -221,7 +221,8 @@ namespace StarlightCabaret
             }
             RefreshChips(teams,players,defs);
             // Said once, beside the picked team, instead of on every card.
-            if(sending>0&&misfit>0)DeskKit.Say(teamLine,TeamLabel(teams,team)+" · "+sending+" чел. — "+(fits==0?"ни в одну комнату на странице не войдёт":"войдёт не везде (красные)"));
+            if(sending>0&&misfit>0){DeskKit.Say(teamLegend,"в "+sending+" чел. "+(fits==0?"не войдёт ни в одну комнату на странице":"войдёт не везде: красные — нет"));DeskKit.Tint(teamLegend,new Color(1f,.6f,.5f,1));}
+            else DeskKit.Tint(teamLegend,DeskKit.Dim);
             int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest"),made=(guests+size-1)/Math.Max(1,size);
             int roomMost=roomDefs.Select(r=>(int?)r["max"]??0).Where(m=>m>0).DefaultIfEmpty(0).Min();
             DeskKit.Say(dealLine,guests+" гостей → "+made+" команд"+(made>8?" · больше 8, не выйдет":roomMost>0&&size>roomMost?" · в комнаты до "+roomMost:""));
