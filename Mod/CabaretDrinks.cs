@@ -147,7 +147,8 @@ namespace StarlightCabaret
                     for(float t=step;t<=Flight+.001f;t+=step)
                     {
                         var b=Arc(i,t);var d=b-a;float far=d.magnitude;
-                        if(far>1e-4f&&Physics.Raycast(a,d/far,out var hit,far,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                        // (Leaving with its cup, it does not land on the cup it left: a thing that moves is no obstacle at first.)
+                        if(far>1e-4f&&Physics.Raycast(a,d/far,out var hit,far,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&!(hit.rigidbody&&t<.25f))
                         {
                             lands[i]=delay[i]+t-step+step*(hit.distance/far);landed[i]=hit.point+hit.normal*.012f;normal[i]=hit.normal;stays[i]=!hit.rigidbody;
                             if(stays[i]&&!snow&&hit.collider.GetComponent<CabaretGround>() is CabaretGround g&&g.At(hit.point)==Materials.Type.Snow)snow=true;
@@ -249,7 +250,8 @@ namespace StarlightCabaret
             try
             {
                 if(spills.Count>=12){spills[0].Dispose();spills.RemoveAt(0);}
-                spills.Add(new Spill(this,Liquid[kind],at,velocity,flung));
+                var spill=new Spill(this,Liquid[kind],at,velocity,flung);spills.Add(spill);
+                Debug.Log("[Starlight Cabaret] Drink spilt at "+at.ToString("F2")+" going "+velocity.ToString("F1")+(flung?", flung":"")+": "+spill.Count+" drops on the ground"+(spill.Landed.HasValue?", pool "+Vector3.Distance(at,spill.Landed.Value).ToString("F2")+" m off":""));
                 if(!splashSound){splashSound=Noise("Drink splash",.55f,.55f,.004f);pourSound=Noise("Drink pour",.8f,.22f,.05f);}
                 var voice=new GameObject("Drink splash").AddComponent<AudioSource>();voice.transform.SetParent(hall.Root.transform,true);voice.transform.position=at;
                 voice.clip=flung?splashSound:pourSound;voice.spatialBlend=1;voice.minDistance=1.2f;voice.maxDistance=16;voice.rolloffMode=AudioRolloffMode.Linear;voice.volume=flung?.75f:.5f;voice.pitch=UnityEngine.Random.Range(.92f,1.1f);
