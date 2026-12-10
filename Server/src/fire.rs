@@ -260,8 +260,14 @@ impl Room {
             if inside.is_some() && man < 0 && !self.fires.melting.contains(&l) {
                 self.fires.melting.push(l);
                 self.fire_event("hiss", at, r, Some(fire));
+                // Wet snow lands in the coals and stays there (it does not bounce off the logs and roll away).
+                let body = self.snow_body(l);
+                let b = &mut self.physics.bodies[body];
+                let (v, w) = (b.linvel(), b.angvel());
+                b.set_linvel(Vector::new(v.x * 0.1, v.y.min(0.), v.z * 0.1), true);
+                b.set_angvel(w * 0.1, true);
             }
-            if inside.is_some() && man < 0 && r <= SNOW_MIN + 0.005 {
+            if (inside.is_some() || self.fires.dregs.contains_key(&l)) && man < 0 && r <= SNOW_MIN + 0.005 {
                 let t = { let e = self.fires.dregs.entry(l).or_insert(0.); *e += dt; *e };
                 if t < MELT_LAST {
                     let shown = ((SNOW_MIN * (1. - t / MELT_LAST)).max(0.02) * 100.).round() / 100.;
@@ -285,7 +291,7 @@ impl Room {
             }
             // Beside a fire snow only shrinks down to a snowball (one just packed by the fire is not gone from one's hand);
             // only in the fire does it melt away.
-            if man < 0 && inside.is_some() && next <= SNOW_MIN + 0.005 && (r > SNOW_MIN + 0.005 || self.fires.dregs.contains_key(&l)) {
+            if man < 0 && (inside.is_some() || self.fires.dregs.contains_key(&l)) && next <= SNOW_MIN + 0.005 && (r > SNOW_MIN + 0.005 || self.fires.dregs.contains_key(&l)) {
                 if r > SNOW_MIN + 0.005 { self.snow_size(l, SNOW_MIN); self.revision += 1; continue; }
                 self.fires.dregs.remove(&l);
                 // Gone: back to the stock, as the tidying takes lumps back, in a burst of steam not of snow.
@@ -728,6 +734,18 @@ mod fire_tests {
         assert!(t > 0.6 && t < 1.4, "gone in {t} s");
         assert!(sizes.windows(2).all(|w| w[1] <= w[0]) && *sizes.last().unwrap() < 0.05, "shrinks to nothing: {:?}", sizes.last());
         assert_eq!(r.snow.lumps[l].r, SNOW_BASE, "back in stock at full size");
+    }
+
+    #[test]
+    fn a_snowball_thrown_into_the_fire_stays_in_it_and_melts() {
+        let mut r = room();
+        let foot = r.fire_foot(CAMP);
+        let l = lump(&mut r, SNOW_MIN, foot + Vector::Y * 0.25);
+        let body = r.snow_body(l);
+        r.physics.bodies[body].set_linvel(Vector::new(4., -1., 0.), true);
+        let mut gone = None;
+        for t in 0..crate::ticks(2.) { r.step(); if r.snow.lumps[l].state == LumpState::Stock { gone = Some(t); break; } }
+        assert!(gone.is_some(), "melted, not rolled away: at {:?}", r.physics.bodies[body].translation() - foot);
     }
 
     #[test]
