@@ -80,16 +80,15 @@ def render_label(path, w, h, build):
 RED = (0.62, 0.035, 0.03); DARK = (0.06, 0.05, 0.05); GOLD = (0.78, 0.52, 0.12); CREAM = (0.90, 0.80, 0.60)
 
 def single_label(ax, ay):
-    # 256 x 128: a band round the tube. Red stripes top and bottom, name, little gold stars.
-    paper = worn_paper("paper", CREAM)
+    # 256 x 128: a narrow band round a red tube: red paper, gold rules, cream name, small stars.
+    paper = worn_paper("paper", (0.56, 0.05, 0.04))
     rect("bg", -ax, -ay, ax, ay, paper, -0.01)
-    red = emit("red", RED); gold = emit("gold", GOLD); ink = emit("ink", DARK)
-    rect("top", -ax, ay * 0.62, ax, ay, red); rect("bottom", -ax, -ay, ax, -ay * 0.62, red)
-    rect("gt", -ax, ay * 0.55, ax, ay * 0.62, gold); rect("gb", -ax, -ay * 0.62, ax, -ay * 0.55, gold)
+    gold = emit("gold", GOLD); cream = emit("cream", CREAM); dark = emit("dark", (0.25, 0.02, 0.02))
+    rect("gt", -ax, ay * 0.70, ax, ay * 0.82, gold); rect("gb", -ax, -ay * 0.82, ax, -ay * 0.70, gold)
     for k in range(2):
         cx = -ax * 0.5 + k * ax
-        text("ПЕТАРДА", cx, 0, 0.26, ink, width=ax * 0.82)
-        star("s", cx - ax * 0.47, 0, 0.03, 0.08, 6, red); star("s", cx + ax * 0.47, 0, 0.03, 0.08, 6, red)
+        text("ПЕТАРДА", cx, 0, 0.30, cream, width=ax * 0.80)
+        star("s", cx - ax * 0.46, 0, 0.03, 0.075, 5, gold); star("s", cx + ax * 0.46, 0, 0.03, 0.075, 5, gold)
 
 def pack_label(ax, ay):
     # 512 x 256 round the packet's waist: name, count, a burst, a caution line, repeated twice round.
@@ -197,7 +196,7 @@ def single(label_png):
     ix = {"body": 0, "label": 1, "clay": 2}
     bm = bmesh.new()
     z0 = -(TUBE_L + FUSE_L) / 2
-    tube(bm, ix, 0, 0, z0, z0 + TUBE_L, TUBE_R, 14, (z0 + 0.022, z0 + 0.073, 1.0), seed=1)
+    tube(bm, ix, 0, 0, z0, z0 + TUBE_L, TUBE_R, 14, (z0 + 0.032, z0 + 0.064, 1.0), seed=1)
     fuse(bm, 3, (0, 0, z0 + TUBE_L - 0.0015), FUSE_L + 0.0015, lean=(0.004, 0.002), seed=1)
     return obj("FestiveFirecracker", bm, mats)
 

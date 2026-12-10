@@ -93,6 +93,11 @@ impl Map {
     }
 }
 
+/// RED_PETARD_TRACE=1: when each fuse is lit and each bang happens (wall ms), for the stand's latency checks.
+fn petard_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RED_PETARD_TRACE").is_some())
+}
 fn petard_hash(n: u64) -> u64 { n.wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(17) ^ 0x5851_F42D }
 
 impl Room {
@@ -155,6 +160,7 @@ impl Room {
         let n = s.serial;
         s.lit.push(PetardLit { n, prop, actor, start: self.tick, until: self.tick + crate::ticks(fuse).max(1), dud: petard_hash(n) % PETARD_DUD_ONE_IN == 0, muffle: None });
         if actor != 0 { s.cooldown.insert(actor, self.tick + crate::ticks(PETARD_COOLDOWN)); }
+        if petard_trace() { eprintln!("PETARD lit n {n} prop {prop} actor {actor} tick {} fuse {fuse:.2} wall {:.1}", self.tick, wall_ms()); }
         self.revision += 1;
     }
     /// Activate on a held firecracker item: open a packet, or light a cracker whose fuse is at a flame.
@@ -267,6 +273,7 @@ impl Room {
         s.serial += 1;
         s.bangs.push(PetardBang { n: s.serial, lit: l.n, at: at.to_array(), tick: self.tick, kind, actor: l.actor, hand, shoved });
         if s.bangs.len() > PETARD_BANGS_KEPT { s.bangs.remove(0); }
+        if petard_trace() { eprintln!("PETARD bang n {} lit {} {kind} at {:?} hand {hand} tick {} wall {:.1}", s.serial, l.n, at.to_array(), self.tick, wall_ms()); }
         // The paper is spent: back to stock.
         self.festive.items.remove(&prop);
         self.festive_park(prop);

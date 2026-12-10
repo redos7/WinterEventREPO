@@ -120,6 +120,7 @@ namespace StarlightCabaret
                 int hand=(int)b["hand"];
                 var shoved=b["shoved"] as JArray;
                 fx.Bang((string)b["kind"],Vec(b["at"]),hand,hand==CabaretNetwork.Actor,shoved!=null&&shoved.Any(a=>(int)a==CabaretNetwork.Actor));
+                Debug.Log("[Starlight Cabaret] PETARD FX "+(string)b["kind"]+" n "+n+" tick "+(ulong)b["tick"]+" now "+tick+" wall "+(System.DateTime.UtcNow-new System.DateTime(1970,1,1)).TotalMilliseconds.ToString("F0"));
             }
             if(bangsSeen.Count>64)bangsSeen.RemoveWhere(n=>!(s["bangs"] is JArray bs)||!bs.Any(b=>(ulong)b["n"]==n));
             if(s["opened"] is JArray opened)foreach(var o in opened)
