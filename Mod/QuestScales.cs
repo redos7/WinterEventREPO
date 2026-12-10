@@ -51,9 +51,9 @@ namespace StarlightCabaret
             gallery = Zone(puzzle["gallery"]);
             var g = (JArray)puzzle["gauge"]; gaugeAt = V(g); float yaw = (float)g[3] * Mathf.Deg2Rad; gaugeNormal = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
             root = new GameObject("Quest scales").transform; root.SetParent(holder, false); owned.Add(root.gameObject);
-            iron = K.Lit(new Color(.11f, .11f, .12f), .7f, .45f, Color.black, owned);
-            brass = K.Lit(new Color(.78f, .6f, .28f), .85f, .6f, Color.black, owned);
-            var dark = K.Lit(new Color(.2f, .19f, .18f), .5f, .3f, Color.black, owned);
+            iron = K.Lit(new Color(.11f, .11f, .12f), .25f, .45f, Color.black, owned);
+            brass = K.Lit(new Color(.78f, .6f, .28f), .25f, .35f, Color.black, owned);
+            var dark = K.Lit(new Color(.2f, .19f, .18f), .25f, .3f, Color.black, owned);
             // The beam: a long cast-iron girder with a brass pointer up from its middle and knife-edge ends.
             beam = new GameObject("Scales beam").transform; beam.SetParent(root, false); beam.position = pivot;
             K.Block(beam, PrimitiveType.Cube, Vector3.zero, new Vector3(arm * 2 + .6f, .34f, .26f), Quaternion.identity, iron, "Beam");
@@ -115,6 +115,8 @@ namespace StarlightCabaret
             for (int b = 0; b < 7; b++) K.Block(gate, PrimitiveType.Cube, new Vector3(-1.35f + b * .45f, 1.6f, 0), new Vector3(.07f, 3.2f, .07f), Quaternion.identity, iron, "Gate bar");
             for (int b = 0; b < 3; b++) K.Block(gate, PrimitiveType.Cube, new Vector3(0, .5f + b * 1.1f, 0), new Vector3(3f, .08f, .08f), Quaternion.identity, iron, "Gate rail");
             voice = K.Voice(root, pivot, 28, owned); gallerySound = K.Voice(root, gaugeAt, 16, owned);
+            // A work lamp over each pan (no shadows): the pans and whoever stands on them are what the room is about.
+            for (int k = 0; k < 2; k++) { var lg = new GameObject("Scales pan lamp"); lg.transform.SetParent(root, false); lg.transform.position = pans[k] + Vector3.up * 3.4f; var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 6.5f; l.intensity = 1.3f; l.color = new Color(1f, .85f, .62f); l.shadows = LightShadows.None; owned.Add(lg); }
             // The hall's big sign over the gate wall.
             var sign = K.Text(root, "Scales hall sign", new Vector3(pivot.x + 2f, 5.6f, north + .5f), Quaternion.LookRotation(Vector3.forward), new Vector2(8f, 1.8f), 6f, new Color(1f, .86f, .5f), font, owned);
             sign.text = "<b>ЖИВЫЕ ВЕСЫ</b>\n<size=55%>робот весит 60 кг · встаньте на чаши, ставьте гири · стрелку видно только с галереи — читающий говорит «легче», «тяжелее», «замри»</size>";
