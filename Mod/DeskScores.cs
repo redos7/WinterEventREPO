@@ -10,12 +10,15 @@ namespace StarlightCabaret
     internal sealed partial class QuestConsole
     {
         // ======== «Очки»: the table, the hunt, the board on the stage screen, the rooms just played
-        DeskRows scoreRows,resultRows;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton hide,huntHint,huntStop,board,zero;int hideN=3;
+        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton hide,huntHint,huntStop,board,zero;int hideN=3;
         const float ScoreW=400;
         void BuildScores(RectTransform root)
         {
             scoreCaption=kit.Text("Score caption",root,14,Main+7,ScoreW,11,10.5f,DeskKit.Dim);
-            scoreRows=new DeskRows(kit,root,"Scores",12,Main+16,ScoreW,13,19,11,.5f,130){Empty="Очков пока нет",Changed=Wire};
+            scoreRows=new DeskRows(kit,root,"Scores",12,Main+16,ScoreW,9,19,11,.5f,130){Empty="Очков пока нет",Changed=Wire};
+            // «Меткий стрелок» (2.25, red/225-hit: the world's `snow.marks` = hits by thrower this room): the best five.
+            marksCaption=kit.Text("Marks caption",root,14,Main+202,ScoreW,11,10.5f,DeskKit.Dim);
+            markRows=new DeskRows(kit,root,"Marks",12,Main+211,ScoreW,3,18,11,.5f,70,2){Empty="нет данных: этот сервер не считает попадания снежками"};
             float x=12+ScoreW+10,w=W-12-x;
             DeskKit.Box("Hunt panel",root,x,Main,w,Foot-Main-6,DeskKit.Panel);
             kit.Text("Hunt caption",root,x+8,Main+9,w-16,11,10.5f,DeskKit.Dim).text="ПОИСК ПРЕДМЕТОВ ПО УСАДЬБЕ";
@@ -34,7 +37,7 @@ namespace StarlightCabaret
             DeskKit.Box("Danger",root,x+6,Foot-40,w-12,28,new Color(1f,.35f,.3f,.08f));
             zero=kit.Button(root,"Обнулить очки",()=>Confirmed("scores","обнулить очки всех игроков",()=>Do(new JObject{{"do","scores_reset"}})),.5f);kit.Place(zero,x+14,Foot-26);
         }
-        void FrameScores(){scoreRows.Frame();resultRows.Frame();hideCount.Frame();}
+        void FrameScores(){scoreRows.Frame();markRows.Frame();resultRows.Frame();hideCount.Frame();}
         void RefreshScores(bool force)
         {
             var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;if(quest==null||defs==null)return;var teams=Teams;
@@ -54,6 +57,7 @@ namespace StarlightCabaret
             DeskKit.Relabel(huntStop,Sure("huntstop","Стоп"));
             DeskKit.Say(boardLine,"Очки на экране сцены: "+(shown?"показаны":"нет"));DeskKit.Enable(board,can);DeskKit.Relabel(board,shown?"Убрать":"Показать");
             float x=12+ScoreW+10,w=W-12-x;kit.Place(board,x+w-8-CabaretPauseMenu.Fit(board,kit.Type)*.5f,Main+68);
+            RefreshMarks(teams);
             DeskKit.Relabel(zero,Sure("scores","Обнулить очки"));DeskKit.Enable(zero,can);
             var results=new List<DeskRows.Item>();var rooms=(JArray)defs["rooms"];
             foreach(var r in ((quest["results"] as JArray)??new JArray()).Reverse().Take(24))
@@ -68,6 +72,25 @@ namespace StarlightCabaret
                     results.Insert(0,new DeskRows.Item{Text="Рекорд «"+(string)room["title"]+"»: "+Line(r)+(all!=null&&!JToken.DeepEquals(all,r)?" (всех времён: "+Line(all)+")":""),Colour=DeskKit.Gold});}
             }
             resultRows.Empty="Ещё никто не играл";resultRows.Set(results);
+        }
+        /// The evening's snowball hits by thrower (null: the world does not count them).
+        internal static List<(int actor,int hits)> Marks()
+        {
+            if(!(NativeCabaretClient.World?["snow"]?["marks"] is JObject marks))return null;var list=new List<(int,int)>();
+            foreach(var p in marks.Properties())if(int.TryParse(p.Name,out int actor)&&p.Value.Type==JTokenType.Integer&&(int)p.Value>0)list.Add((actor,(int)p.Value));
+            return list.OrderByDescending(m=>m.Item2).ThenBy(m=>Name(m.Item1),StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+        void RefreshMarks(JObject[] teams)
+        {
+            var marks=Marks();var items=new List<DeskRows.Item>();int rank=0;
+            if(marks!=null)foreach(var (actor,hits) in marks.Take(5))
+            {
+                rank++;int team=TeamOf(teams,actor);
+                items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+Name(actor),Tag=hits+(hits%10==1&&hits%100!=11?" попадание":hits%10>=2&&hits%10<=4&&(hits%100<12||hits%100>14)?" попадания":" попаданий"),Swatch=DeskKit.TeamColour(team),Colour=rank==1?DeskKit.Gold:(Color?)null});
+            }
+            markRows.Empty=marks==null?"нет данных: этот сервер не считает попадания снежками":"пока никто ни в кого не попал";
+            markRows.Set(items);
+            DeskKit.Say(marksCaption,"МЕТКИЙ СТРЕЛОК"+(marks!=null?" · всего попаданий "+marks.Sum(m=>m.hits)+" · бросали "+marks.Count+" · на табло сцены — своей страницей":""));
         }
     }
 }
