@@ -41,7 +41,7 @@ join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").g
 loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', 'Wheel', 'CarryingWheel', 'SideRod', 'Steam', 'Track', 'DepotDoor', 'DepotInterior', 'Forest',
                    'ClockHand', 'HallDoor', 'SashLight', 'Glow', 'Firework')
 loading_art = [mod / 'LoadingArt' / (name + '.png') for name in loading_sprites]
-inputs = sorted([project, dll, bundle, bake_record, *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
+inputs = sorted([project, dll, bundle, bake_record, *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')
@@ -54,4 +54,5 @@ with ZipFile(out / f'StarlightCabaret-{version}.zip', 'w', ZIP_DEFLATED) as arch
     for name in ('README.md', 'manifest.json', 'icon.png'):
         archive.write(mod / name, name)
     archive.write(dll, 'plugins/' + dll.name)
+    archive.write(mod / 'FestiveFonts/LICENSES.txt', 'LICENSES-fonts.txt')
 print(f'version={version}')
