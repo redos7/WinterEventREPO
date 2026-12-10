@@ -355,3 +355,158 @@ mod hinge_tests {
         r.physics.bodies[body].set_linvel(Vector::ZERO, true);
     }
 }
+
+#[cfg(test)]
+mod places_tests {
+    //! The places of 2.25's second pass (Authoring/places.py): one walks into the grotto by its mouth and out again but
+    //! not through its low passage upright; one walks into the orangery by its door; up the belfry's knoll, and the bell
+    //! swings when walked into or knocked, on its pin and within its range, and comes to rest.
+    use super::*;
+
+    fn room() -> Room {
+        let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let mut r = Room::new("places".into(), Arc::new(map), 1).unwrap();
+        r.open = true;
+        r.join(1, "human".into()).unwrap();
+        r
+    }
+    /// The body's middle, map-local (standing on the plain, -0.31, it is at about 0.55).
+    fn feet(r: &Room) -> Vector {
+        r.physics.bodies[r.players[&1].body].translation() - Vector::from_array(r.map.origin)
+    }
+    /// Walk toward `to` (map x, z) for `steps` ticks from where one stands; the highest the body got, and the end.
+    fn walk(r: &mut Room, seq: &mut u32, to: [f32; 2], steps: u32, crouch: bool) -> (f32, Vector) {
+        let mut highest: f32 = -9.;
+        for _ in 0..steps {
+            let at = feet(r);
+            let way = Vector::new(to[0] - at.x, 0., to[1] - at.z);
+            if way.length() < 0.25 {
+                r.input(1, Input { seq: *seq, direction: [0., 0.], yaw: 0., crouch, ..Default::default() }).unwrap();
+            } else {
+                let flat = way.normalize_or_zero();
+                let yaw = flat.x.atan2(flat.z).to_degrees();
+                r.input(1, Input { seq: *seq, direction: [flat.x, flat.z], yaw, crouch, ..Default::default() }).unwrap();
+            }
+            *seq += 1;
+            r.step();
+            highest = highest.max(feet(r).y);
+        }
+        (highest, feet(r))
+    }
+    fn stand(r: &mut Room, at: [f32; 3]) {
+        let p = r.map.point(at);
+        for _ in 0..25 {
+            let body = r.players[&1].body;
+            r.physics.bodies[body].set_translation(p, true);
+            r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+            r.step();
+        }
+    }
+    fn polar(c: [f32; 2], deg: f32, d: f32) -> [f32; 2] {
+        [c[0] + d * deg.to_radians().cos(), c[1] + d * deg.to_radians().sin()]
+    }
+    const GROTTO: [f32; 2] = [-39.5, -63.6];
+    const GROTTO_FACING: f32 = 42.0;
+
+    #[test]
+    fn one_walks_into_the_ice_grotto_by_its_mouth_and_out_again() {
+        let mut r = room();
+        let out = polar(GROTTO, GROTTO_FACING, 5.6);
+        stand(&mut r, [out[0], 0.6, out[1]]);
+        let mut seq = 1;
+        let (highest, end) = walk(&mut r, &mut seq, [GROTTO[0] + 0.3, GROTTO[1] + 0.3], 50 * 6, false);
+        let inside = ((end.x - GROTTO[0]).powi(2) + (end.z - GROTTO[1]).powi(2)).sqrt();
+        assert!(inside < 1.0, "did not get into the chamber: {inside:.2} m from its middle, at {end:?}");
+        assert!(highest < 0.9, "climbed onto something on the way in: body up to {highest}");
+        let (_, back) = walk(&mut r, &mut seq, out, 50 * 6, false);
+        let d = ((back.x - out[0]).powi(2) + (back.z - out[1]).powi(2)).sqrt();
+        assert!(d < 0.6, "stuck on the way out: {back:?}");
+    }
+
+    #[test]
+    fn the_grotto_low_passage_is_too_low_to_walk_or_crouch_through() {
+        // Its far side's passage is 0.8 m high: for crawling (2.25's crawl), not for the stock walk or crouch.
+        let back = GROTTO_FACING + 146.25;
+        for crouch in [false, true] {
+            let mut r = room();
+            stand(&mut r, [GROTTO[0], 0.6, GROTTO[1]]);
+            let mut seq = 1;
+            let (_, end) = walk(&mut r, &mut seq, polar(GROTTO, back, 6.0), 50 * 6, crouch);
+            let d = ((end.x - GROTTO[0]).powi(2) + (end.z - GROTTO[1]).powi(2)).sqrt();
+            assert!(d < 3.0, "got out through the low passage (crouch {crouch}): {end:?}");
+        }
+    }
+
+    #[test]
+    fn one_walks_into_the_orangery_by_its_door_to_the_lemon_tree() {
+        let mut r = room();
+        stand(&mut r, [-14.6, 0.6, 3.5]);
+        let mut seq = 1;
+        let (highest, end) = walk(&mut r, &mut seq, [-19.3, 3.5], 50 * 6, false);
+        assert!(end.x < -18.8 && (end.z - 3.5).abs() < 0.5, "did not get in to the tub: {end:?}");
+        assert!(highest < 0.9, "climbed onto something: body up to {highest}");
+    }
+
+    fn bell(r: &Room) -> usize {
+        r.map.props.iter().position(|p| p.kind == "bell").expect("the belfry's bell")
+    }
+    fn bell_angle(r: &Room, i: usize) -> f32 {
+        let h = r.map.hinges.iter().find(|h| h.prop == i).unwrap();
+        let body = &r.physics.bodies[r.props[i].body];
+        twist_angle(*body.rotation() * r.props[i].home.rotation.inverse(), Vector::from_array(h.axis).normalize()).to_degrees()
+    }
+
+    #[test]
+    fn one_walks_up_the_knoll_into_the_bell_and_it_swings_on_its_pin_and_settles() {
+        let mut r = room();
+        let i = bell(&r);
+        let h = r.map.hinges.iter().find(|h| h.prop == i).unwrap().clone();
+        stand(&mut r, [-24.0, 0.6, -67.0]);
+        let mut seq = 1;
+        let mut widest: f32 = 0.;
+        let mut highest: f32 = -9.;
+        for _ in 0..4 {
+            let (hi, _) = walk(&mut r, &mut seq, [-24.0, -62.4], 50 * 2, false);
+            highest = highest.max(hi);
+            let (hi, _) = walk(&mut r, &mut seq, [-24.0, -64.6], 50, false);
+            highest = highest.max(hi);
+            widest = widest.max(bell_angle(&r, i).abs());
+        }
+        for _ in 0..50 * 2 {
+            r.step();
+            widest = widest.max(bell_angle(&r, i).abs());
+        }
+        assert!(highest > 1.3, "did not get up the knoll: body at most {highest}");
+        assert!(widest > 4., "walking into the bell swung it only {widest} degrees");
+        assert!(widest <= 70.5, "past its range: {widest}");
+        let pin = r.map.point(h.anchor);
+        let arm = r.physics.bodies[r.props[i].body].translation() - pin;
+        assert!((arm.length() - 0.4).abs() < 0.02, "off its pin: {}", arm.length());
+    }
+
+    #[test]
+    fn a_knock_swings_the_bell_within_its_range_and_it_comes_to_rest() {
+        let mut r = room();
+        let i = bell(&r);
+        let at = r.physics.bodies[r.props[i].body].translation();
+        // A hard ball's worth, side-on (a 0.25 kg lump at 14 m/s), then a shove ten times that.
+        for push in [3.5f32, 35.] {
+            let h = r.map.hinges.iter().find(|h| h.prop == i).unwrap();
+            let across = Vector::from_array(h.axis).normalize().cross(Vector::Y);
+            r.physics.bodies[r.props[i].body].apply_impulse_at_point(across * push, at - Vector::Y * 0.2, true);
+            let mut widest: f32 = 0.;
+            for _ in 0..50 * 3 {
+                r.step();
+                let a = bell_angle(&r, i);
+                widest = widest.max(a.abs());
+                assert!(a.abs() <= 70.5, "past its range: {a}");
+            }
+            assert!(widest > if push < 10. { 1.5 } else { 20. }, "a knock of {push} swung it {widest} degrees");
+        }
+        for _ in 0..50 * 40 {
+            r.step();
+        }
+        let a = bell_angle(&r, i);
+        assert!(a.abs() < 3., "still swinging {a} degrees after 40 s");
+    }
+}
