@@ -46,7 +46,7 @@ namespace StarlightCabaret
             // Gold leaf on black glass, with a warm halo and a glitter in the gold.
             [Treatment.Gilt] = new Style { File = "YesevaOne-Regular.ttf", Face = new Color(1f, .83f, .44f), Outline = new Color(.45f, .27f, .05f, 1), OutlineWidth = .1f, Spacing = 5f, Echo = new Color(1f, .62f, .18f, .35f), EchoDilate = .55f, EchoSoft = .8f, Grain = "glitter" },
             // Etched into ice: pale blue-white, a cold glow, hoar on the strokes.
-            [Treatment.Frost] = new Style { File = "MarckScript-Regular.ttf", Atlas = 512, Face = new Color(.96f, .99f, 1f), Outline = new Color(.30f, .58f, .92f, 1), OutlineWidth = .16f, Dilate = .2f, Spacing = 2f, Wobble = .6f, Echo = new Color(.45f, .78f, 1f, .45f), EchoDilate = .6f, EchoSoft = .85f, Title = true, Grain = "frost" },
+            [Treatment.Frost] = new Style { File = "MarckScript-Regular.ttf", Atlas = 512, Face = new Color(.96f, .99f, 1f), Outline = new Color(.40f, .68f, .98f, 1), OutlineWidth = .07f, Dilate = .26f, Spacing = 2f, Wobble = .6f, Echo = new Color(.45f, .78f, 1f, .45f), EchoDilate = .6f, EchoSoft = .85f, Title = true, Grain = "frost" },
             // The cabaret's marquee: warm white capitals in a ring of bulbs, glowing.
             [Treatment.Marquee] = new Style { File = "PlayfairDisplaySC-Bold.ttf", Face = new Color(1f, .96f, .86f), Outline = new Color(.85f, .38f, .08f, 1), OutlineWidth = .12f, Spacing = 6f, Echo = new Color(1f, .55f, .15f, .5f), EchoDilate = .6f, EchoSoft = .9f, LineSpacing = -18f },
             // Chalk on a slate: off-white, grainy, a hand on a board.
@@ -463,7 +463,7 @@ namespace StarlightCabaret
                         int n = Mathf.Max(10, Mathf.RoundToInt((w + h) * 2 / .12f));
                         var ring = Outline(Shape.Scallop, w - .07f, h - .07f, seed);
                         for (int k = 0; k < n; k++) { var q = ring[k * ring.Count / n]; m.Blob(k % 3 == 0 ? "Ruby" : k % 3 == 1 ? "Emerald" : "Fresh snow", new Vector3(q.x, q.y, z), .013f); }
-                        size = new Vector2(size.x - .08f, size.y - .06f);
+                        size = new Vector2(size.x - Mathf.Min(.08f, w * .05f), size.y - Mathf.Min(.06f, h * .05f));
                         break;
                     }
                 case Ornament.Bulbs:
