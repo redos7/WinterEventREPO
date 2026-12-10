@@ -45,7 +45,28 @@ STAFF = [(model,name,role) for role, entries in [
     ("Operator", [("IrisOperator","Ирис")]),
     ("Host", [("DivaHost","Дива")]),
 ] for model,name in entries]
-COLLECTIONS = {"original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
+GUESTS = [
+    ("Mochi", "Mochi", "Seal on ice"),
+    ("GingerSnap", "GingerSnap", "Candy cottage"),
+    ("Spruce", "Spruce", "Tree express"),
+    ("Cocoa", "Cocoa", "Peppermint café"),
+    ("Bandit", "Bandit", "Gift thief"),
+]
+LADIES = [
+    ("Pippa", "Pippa", "Snow bunny"),
+    ("Odette", "Odette", "Swan queen"),
+    ("Marta", "Marta", "Mrs Claus"),
+    ("Vesper", "Vesper", "Aurora moth"),
+    ("Belle", "Belle", "Winter carousel"),
+]
+SOCIAL = [
+    ("Kitty", "Kitty", "Jingle cat"),
+    ("Pixie", "Pixie", "Pick me"),
+    ("Ruby", "Ruby", "Velvet diva"),
+    ("Cleo", "Cleo", "Clean girl"),
+    ("Nyx", "Nyx", "Neon e-girl"),
+]
+COLLECTIONS = {"social": SOCIAL, "ladies": LADIES, "guests": GUESTS, "original": ORIGINALS, "winter": WINTER, "christmas-eve": CHRISTMAS_EVE}
 for key, role in (("dj","DJ"), ("operators","Operator"), ("hosts","Host")):
     COLLECTIONS[key] = [spec for spec in STAFF if spec[2] == role]
 
@@ -264,7 +285,7 @@ def render_portraits(settings, parts):
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
     scene.view_settings.view_transform = "AgX"
-    cast = ORIGINALS + WINTER + CHRISTMAS_EVE + STAFF
+    cast = ORIGINALS + WINTER + CHRISTMAS_EVE + STAFF + GUESTS + LADIES + SOCIAL
     pixels = []
     with tempfile.TemporaryDirectory() as tmp:
         scene.render.filepath = str(Path(tmp) / "portrait.png")
@@ -364,7 +385,7 @@ def render(settings):
     scene.render.image_settings.file_format='PNG'
     scene.render.image_settings.color_mode='RGB'
     scene.view_settings.view_transform="AgX"
-    prefix = {"original": "", "winter": "Winter", "christmas-eve": "ChristmasEve", "dj": "DJ", "operators": "Operators", "hosts": "Hosts"}[settings.collection]
+    prefix = {"social": "Social", "ladies": "Ladies", "guests": "Guests", "original": "", "winter": "Winter", "christmas-eve": "ChristmasEve", "dj": "DJ", "operators": "Operators", "hosts": "Hosts"}[settings.collection]
     output=settings.output or settings.wardrobe / (prefix + ("Reverse.png" if settings.reverse else "Lineup.png"))
     scene.render.filepath=str(output.resolve())
     bpy.ops.render.render(write_still=True)
