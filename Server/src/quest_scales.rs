@@ -158,7 +158,7 @@ impl Quest {
         let mut stages = Vec::new();
         // Level the sack: more than all the weights together, so somebody has to stand on the other pan.
         let total: i32 = values.iter().sum();
-        let cargo = total + 20 + 10 * self.random(5) as i32;
+        let cargo = total + 10 + 10 * self.random(5) as i32;
         stages.push(ScaleStage { kind: STAGE_LEVEL, cargo, target: 0, tol, hold: crate::ticks(hold) as u32, ice: 0., melt: 0., wander: 0 });
         // Lift the basket: the right pan heavier by a mark, over a smaller sack.
         let cargo = 40 + 10 * self.random(5) as i32;
