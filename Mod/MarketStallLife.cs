@@ -69,9 +69,9 @@ namespace StarlightCabaret
             lantern = Lamp("Stall lantern light", light, new Color(1f, .70f, .40f), 1.5f, 6.5f);
             inside = Lamp("Stall inside light", new Vector3(0, 2.0f, .35f), new Color(1f, .74f, .46f), .9f, 3.4f);
             var steam = KitNodes.At(source, "samovar_steam"); if (steam.HasValue) Steam(steam.Value);
-            var font = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
-            Letter(source, "sign_face", Title, font, new Color(.96f, .84f, .52f), 6f);
-            menu = Letter(source, "menu_face", "", font, new Color(.96f, .94f, .87f), .5f);
+            // (2.25) The sign is an iced gingerbread plaque and the menu a chalk slate, laid on the stall's own boards.
+            Letter(source, "sign_face", Title, Treatment.Gingerbread, null);
+            menu = Letter(source, "menu_face", "", Treatment.Chalk, new Color(.96f, .94f, .87f));
             if (menu) menu.lineSpacing = -23f;
             UpdateBoard();
             // The venue can be hidden between Grounds.Awake and this Start. Create
@@ -150,14 +150,20 @@ namespace StarlightCabaret
             puffs.Play();
         }
 
-        TextMeshPro Letter(StaticGltf source, string node, string says, TMP_FontAsset font, Color colour, float spacing)
+        TextMeshPro Letter(StaticGltf source, string node, string says, Treatment treatment, Color? colour)
         {
             var at = KitNodes.At(source, node); var normal = KitNodes.Normal(source, node); if (!at.HasValue || !normal.HasValue) return null;
-            var go = Child("Stall lettering " + node, at.Value + normal.Value * .006f); go.transform.localRotation = Quaternion.LookRotation(-normal.Value, Vector3.up);
-            var text = go.AddComponent<TextMeshPro>(); if (font) text.font = font;
-            text.rectTransform.sizeDelta = KitNodes.Size(source, node, new Vector2(.6f, .3f)); text.alignment = TextAlignmentOptions.Center;
-            text.enableAutoSizing = true; text.fontSizeMin = .2f; text.fontSizeMax = 40f; text.color = colour; text.richText = true;
-            text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Overflow; text.characterSpacing = spacing; text.margin = Vector4.zero; text.text = says;
+            var size = KitNodes.Size(source, node, new Vector2(.6f, .3f));
+            FestiveLettering.UseEstate(transform);
+            // The menu is chalked straight onto the easel's own blackboard; the sign gets a plaque of its own.
+            TextMeshPro text;
+            if (treatment == Treatment.Chalk)
+            {
+                text = FestiveLettering.Letter(transform, "Stall lettering " + node, treatment, FestiveLettering.Seed("stall " + node), size, says, 40f, colour);
+                text.transform.localPosition = at.Value + normal.Value * .006f; text.transform.localRotation = Quaternion.LookRotation(-normal.Value, Vector3.up);
+            }
+            else text = FestiveLettering.Plaque(transform, "stall " + node, treatment, at.Value, normal.Value, size, says, "Stall lettering " + node, colour);
+            text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Overflow; text.fontSizeMin = .2f;
             return text;
         }
 

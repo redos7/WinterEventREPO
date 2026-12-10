@@ -40,6 +40,8 @@ namespace StarlightCabaret
             lid=root.Find("Music chest lid");carousel=root.Find("Clockwork carousel");tube=root.Find("Turning telescope");
             meteors=Enumerable.Range(0,9).Select(i=>root.Find("Meteor "+i)).ToArray();
             if(!lid || !carousel || !tube || meteors.Any(t=>!t))throw new InvalidOperationException("Missing animated post mechanism");
+            // 2.25 lettering: the archive's name in gilt on its north wall, inside, over the room (Authoring/midnight_post.py: wall at z -7.5, x -21..-13).
+            try{FestiveLettering.Plaque(root,"midnight post",Treatment.Gilt,new Vector3(-17f,2.75f,-7.58f),Vector3.back,new Vector2(2.4f,.5f),"ПОЛНОЧНАЯ ПОЧТА","Midnight Post plaque");}catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Post plaque: "+e.Message);}
             origins=meteors.Select(t=>t.localPosition).ToArray();
             trails=meteors.Select(t=>t.GetComponent<MeshRenderer>()).ToArray();
             carouselBase=carousel.localPosition;carouselRenderer=carousel.GetComponent<MeshRenderer>();
