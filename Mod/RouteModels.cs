@@ -25,7 +25,9 @@ namespace StarlightCabaret
             var mat = doc["materials"][0]; var pbr = mat["pbrMetallicRoughness"];
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Route models atlas", filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp };
-            if (!ImageConversion.LoadImage(tex, source.ImageBytes(image), true)) throw new InvalidDataException("Invalid route models atlas");
+            if (!ImageConversion.LoadImage(tex, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid route models atlas");
+            // Block-compressed and given up by the CPU (2048² RGBA with its mips is ~21 MB of video memory; DXT1 about 2.7 MB).
+            tex.Compress(true); tex.Apply(false, true);
             Owned.Add(tex);
             Material = new Material(WardrobeModels.LitShader()) { name = "Route models" }; Owned.Add(Material);
             if (Material.HasProperty("_MainTex")) Material.SetTexture("_MainTex", tex);
