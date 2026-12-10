@@ -420,6 +420,27 @@ def wagon():
     WAG = F.p([4.2, 0, -.9])
     P.layout = [('BoxcarWreck', WAG, (230 + 0) % 360, 1), ('MailSacks', F.p([4.0, 0, 1.6]), 300, 1),
                 ('Signpost', [26.3, 0, -49.4], 130, 1)]
+    # ---- its door, torn off the runners: split boards round a dark doorway with a faint warm light inside (the wagon's own
+    # lamp, still burning on its floor), and the door itself down in the snow beside it. The wagon's frame: x along it, +z
+    # out of the side that faces the sacks; yaw as its box (layout face 230 = box yaw 50). The wall is at |z| 1.17-1.20 and
+    # the model's own door rail stands out to 1.29 (measured by rays in Blender): the doorway lies just proud of it.
+    WF = Frame((WAG[0], WAG[2]), -50.0)
+    DZ, HW, Y0, Y1 = 1.30, .68, 1.0, 2.62
+    for x in (-HW - .05, HW + .05):
+        S.box('Oak', WF, [x, (Y0 + Y1) / 2, DZ - .06], [.1, Y1 - Y0 + .1, .18])
+    S.box('Oak', WF, [0, Y1 + .05, DZ - .06], [2 * HW + .2, .1, .18])
+    S.box('Oak', WF, [0, Y0 - .04, DZ - .06], [2 * HW + .2, .08, .18])
+    S.quad('Walnut', WF.p([-HW, Y0, DZ]), WF.p([HW, Y0, DZ]), WF.p([HW, Y1, DZ]), WF.p([-HW, Y1, DZ]))
+    def tilted(m, centre, size, deg):  # a board turned in the wall's plane
+        t = math.radians(deg)
+        S.box(m, WF, centre, size, turn=([math.cos(t), math.sin(t), 0], [-math.sin(t), math.cos(t), 0], [0, 0, 1]))
+    tilted('Chestnut', [-.42, Y1 - .32, DZ + .03], [.16, .62, .04], 12)      # stubs of the door's boards left on the runner
+    tilted('Walnut', [.28, Y1 - .22, DZ + .03], [.15, .4, .04], -18)
+    tilted('Chestnut', [.5, Y0 + .2, DZ + .03], [.15, .34, .04], 25)
+    P.glows.append(dict(at=r3(WF.p([0, 1.75, DZ + .015])), normal=r3(WF.d([0, 0, 1])), size=[.75, .95], colour=[1.0, .62, .3], level=.45))
+    S.box('Chestnut', WF, [1.3, .035, 1.75], [1.7, .06, 1.15], turn=8, top='Fresh snow')   # the door, fallen flat
+    for k in (-.55, 0, .55):
+        S.box('Oak', WF, [1.3 + k, .072, 1.75], [.1, .02, 1.12], turn=8)
     # A waybill on the buffer stop's snow (read up close), and the post office's tag on a sack.
     def page(x, y, z, turn, text, size=(.21, .28)):
         rot = F.d([math.cos(math.radians(turn)), 0, math.sin(math.radians(turn))])
