@@ -203,6 +203,8 @@ namespace StarlightCabaret
         internal struct Rider{internal int Id,Deck;internal Vector3 At,Pace;internal ulong Tick;internal bool Fixed,Crouched;}
         internal readonly List<Rider> Riders=new List<Rider>(8);
         internal bool RidersOnGround;
+        // (Counts for the diagnostics: steps that met a rider, rider words matched to the own answer of their step.)
+        internal int RiderContacts,RidersMatched;
         // (The world's step the tick being foreseen will run at; 0: not known, no riders.)
         ulong riderTick;
         // How far this foresight has pushed each of them since the world's last answer, in their floor's frame.
@@ -269,7 +271,7 @@ namespace StarlightCabaret
                 if(held){Velocity+=d*(given+allowed-uA);continue;}
                 float common=(uA+given)*.5f,grip=PairGrip*((idle?1:0)+(ownIdle?1:0));
                 float vn=common>0?Mathf.Max(0,common-grip):Mathf.Min(0,common+grip);
-                Velocity+=d*(vn-uA);
+                Velocity+=d*(vn-uA);RiderContacts++;
                 Push(r.Id,back*(d*((vn-own)*Step)));metAt[r.Id]=(riderTick,vn);
             }
         }
@@ -289,7 +291,7 @@ namespace StarlightCabaret
                 if(r.Fixed||(classified.TryGetValue(r.Id,out var seen)&&seen==r.Tick))continue;
                 int k=answers.FindLastIndex(a=>a.tick==r.Tick);
                 if(k<0){if(answers.Count>0&&r.Tick<answers[answers.Count-1].tick)classified[r.Id]=r.Tick;continue;}
-                classified[r.Id]=r.Tick;
+                classified[r.Id]=r.Tick;RidersMatched++;
                 if(answers[k].deck!=r.Deck){leaning[r.Id]=false;continue;}
                 Vector3 ownLocal=answers[k].at,ownPace=answers[k].pace;
                 var d=new Vector3(r.At.x-ownLocal.x,0,r.At.z-ownLocal.z);float dist=d.magnitude;
