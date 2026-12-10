@@ -748,7 +748,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
                 if(ours&&outcome!="skipped"&&!(beat&&outcome=="solved"))Chime(outcome=="solved");
                 // The result line: the room's beat (`finale`, while it lasts) knows whether it was a record.
                 var room=(quest["rooms"] as JArray)?.FirstOrDefault(r=>(string)r["id"]==(string)last["room"]);
-                var fin=new JObject{{"outcome",outcome},{"seconds",last["seconds"]},{"mistakes",last["mistakes"]},{"points",last["points"]??0},{"record",room?["finale"]?["record"]??false},{"alltime",room?["finale"]?["alltime"]??false}};
+                var fin=new JObject{{"outcome",outcome},{"seconds",last["seconds"]},{"mistakes",last["mistakes"]},{"points",last["points"]??0},{"record",(room?["finale"] as JObject)?["record"]??false},{"alltime",(room?["finale"] as JObject)?["alltime"]??false}};
                 int goal=(int?)quest["goal"]??(int?)built?["goal"]??12;
                 if(ours)
                 {
