@@ -48,6 +48,7 @@ namespace StarlightCabaret
         sealed class Glow { internal Transform T; internal Renderer R; internal float Level; internal Color Colour; internal float Seed; internal bool Lamp, Door; }
         sealed class Site
         {
+            internal bool Fire; // a fire burns there: the hung lantern is only a warm point beside it
             internal string Id, Title; internal Vector3 Centre; internal float Radius; internal GameObject Root;
             internal readonly List<Glow> Glows = new List<Glow>(); internal readonly List<Note> Notes = new List<Note>();
             internal readonly List<GameObject> Detail = new List<GameObject>(); internal ParticleSystem Smoke;
@@ -165,6 +166,8 @@ namespace StarlightCabaret
                 var colour = new Color((float)g["colour"][0], (float)g["colour"][1], (float)g["colour"][2]);
                 site.Glows.Add(new Glow { T = card.transform, R = r, Level = (float)g["level"], Colour = colour, Seed = site.Glows.Count * 1.7f, Lamp = (bool?)g["lamp"] == true, Door = (bool?)g["door"] == true });
             }
+            // ---- the fire on the floor is a grounds campfire (layout.json): give its light a name of its own, and the shared look
+            if (place["fire"] is JArray) { site.Fire = true; StartCoroutine(BindFire(site, V(place["fire"]))); }
             // ---- smoke through the roof
             foreach (JObject s in place["smoke"]) site.Smoke = Smoke(site.Root.transform, V(s["at"]), (float)s["rate"], (float)s["height"]);
             // ---- the letters
@@ -203,6 +206,36 @@ namespace StarlightCabaret
                     soft.SetPixel(x, y, new Color(1, 1, 1, d * d));
                 }
             soft.Apply(false, true); return soft;
+        }
+        // The grounds draw every layout campfire with a light named "Grounds firelight"; 2.25's FireWorld (branch red/225-fire)
+        // binds the one such light it finds to the north glade's fire. This one is renamed so it cannot be taken for that.
+        // HOOK(fire): the shared fire look, FireFx.Create(parent, foot, FireLook.Hearth, .3f, seed, false, null), asked for by
+        // reflection so this branch builds without the fire branch; after both are merged it may be called directly. The
+        // server's heat (roasting, sparklers) for this fire needs an entry in cabaret.json "fire_sources" (fire's export).
+        System.Collections.IEnumerator BindFire(Site site, Vector3 local)
+        {
+            var foot = site.Root.transform.TransformPoint(local + Vector3.up * .12f);
+            for (float until = Time.time + 15; Time.time < until; )
+            {
+                var light = FindObjectsOfType<Light>().FirstOrDefault(l => l.name == "Grounds firelight" && (l.transform.position - foot).sqrMagnitude < 2.5f);
+                if (light) { light.name = "Places firelight"; Debug.Log("[Starlight Cabaret] Places: the " + site.Id + " fire's light is its own"); break; }
+                yield return null;
+            }
+            var fx = Type.GetType("StarlightCabaret.FireFx"); var look = Type.GetType("StarlightCabaret.FireLook");
+            if (fx == null || look == null) yield break;
+            Shared(fx, look, site, foot);
+        }
+        void Shared(Type fx, Type look, Site site, Vector3 foot)
+        {
+            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            try
+            {
+                if (!(bool)fx.GetProperty("Supported", any).GetValue(null)) return;
+                var made = fx.GetMethod("Create", any).Invoke(null, new object[] { site.Root.transform, foot, Enum.Parse(look, "Hearth"), .3f, 225, false, null }) as Component;
+                if (made) site.Detail.Add(made.gameObject);
+                Debug.Log("[Starlight Cabaret] Places: the " + site.Id + " fire drawn with FireFx: " + (bool)made);
+            }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Places: FireFx for the " + site.Id + " fire failed: " + e.Message); }
         }
         Material GlowPaint()
         {
@@ -331,8 +364,9 @@ namespace StarlightCabaret
             if (!wirePaint) { wirePaint = new Material(Shader.Find("Sprites/Default")) { name = "Lantern wire", color = new Color(.08f, .08f, .09f) }; owned.Add(wirePaint); }
             wire.sharedMaterial = wirePaint; site.Wire = wire;
             site.Lamp = lantern.GetComponentInChildren<Light>();
-            // The fire already lights the room: the lantern is a warm point in it, not a second fire.
-            if (site.Lamp) { site.Lamp.intensity = 1.1f; site.Lamp.range = 4.5f; }
+            // In the lodge the fire already lights the room: the lantern is a warm point in it, not a second fire. By the wagon it
+            // is the only light there is: it lights the buffer stop, the parcels and the wagon's broken door.
+            if (site.Lamp) { site.Lamp.intensity = site.Fire ? 1.1f : 1.9f; site.Lamp.range = site.Fire ? 4.5f : 7.5f; }
         }
 
         void Update()
