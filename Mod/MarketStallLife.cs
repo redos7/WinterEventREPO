@@ -72,8 +72,8 @@ namespace StarlightCabaret
             Garland(source); Bell(source);
             // The lantern lights the counter and whoever stands at it; a weaker glow inside shows the dresser.
             var light = KitNodes.At(source, "lantern_light") ?? new Vector3(0, 1.75f, -1.9f);
-            lantern = Lamp("Stall lantern light", light, new Color(1f, .70f, .40f), 1.5f, 6.5f);
-            inside = Lamp("Stall inside light", new Vector3(0, 2.0f, -.2f), new Color(1f, .74f, .46f), 1.15f, 3.6f);
+            lantern = Lamp("Stall lantern light", light, new Color(1f, .70f, .40f), 2.3f, 8f);   // pass 3: was 1.5 / 6.5 m
+            inside = Lamp("Stall inside light", new Vector3(0, 1.95f, -.55f), new Color(1f, .74f, .46f), 1.8f, 4.4f);   // pass 3: was 1.15 / 3.6 m, at z -.2
             var steam = KitNodes.At(source, "samovar_steam"); if (steam.HasValue) Steam(steam.Value);
             var font = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
             Letter(source, "sign_face", Title, font, new Color(.96f, .84f, .52f), 6f);
@@ -110,7 +110,7 @@ namespace StarlightCabaret
             paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", Color.white * GlowLevel); paint.EnableKeyword("_EMISSION");
             paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         }
-        internal const float GlowLevel = 1f;
+        internal const float GlowLevel = 1.3f;   // pass 3: was 1 (with the rebaked, stronger glow)
 
         MeshRenderer Part(StaticGltf source, string node, string name)
         {
@@ -318,8 +318,8 @@ namespace StarlightCabaret
             flare = Mathf.Max(0, flare - Time.deltaTime * 1.6f);
             if (halos && Time.unscaledTime >= nextTwinkle) Twinkle(t);
             if (bell) { float e = t - rungAt, k = Mathf.Exp(-e * 3.2f); bell.localRotation = e < 1.8f ? bellRest * Quaternion.Euler(Mathf.Sin(e * 26f) * 16f * k, 0, Mathf.Sin(e * 21f) * 9f * k) : bellRest; }
-            if (lantern) lantern.intensity = 1.5f * (.78f + .22f * n + .06f * quick) * (1 + .45f * flare);
-            if (inside) inside.intensity = 1.15f * (.9f + .1f * n);
+            if (lantern) lantern.intensity = 2.3f * (.78f + .22f * n + .06f * quick) * (1 + .45f * flare);
+            if (inside) inside.intensity = 1.8f * (.9f + .1f * n);
             if (flame) { float k = .82f + .30f * n + .08f * quick; flame.localScale = new Vector3(flameScale.x * (1.06f - .12f * n), flameScale.y * k, flameScale.z * (1.06f - .12f * n)); }
         }
     }

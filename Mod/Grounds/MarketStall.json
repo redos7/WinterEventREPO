@@ -1,12 +1,12 @@
 {
   "source": "Procedural, Authoring/stall225/build_stall.py (Blender; lantern glass and flame kept from the 2.21 model)",
   "body": "MarketStall",
-  "runtime_triangles": 11578,
-  "body_triangles": 9796,
+  "runtime_triangles": 12493,
+  "body_triangles": 10726,
   "size": [
     4.623,
     3.529,
-    3.454
+    3.642
   ],
   "height": 3.529,
   "texture_size": [
@@ -52,6 +52,6 @@
       "yaw": -28.002718880926103
     }
   },
-  "runtime_sha256": "eaacde307c03009a63dfea32e20fb688fd93d35ef9bb6621f3f1e932085b7c84",
-  "bytes": 3174596
+  "runtime_sha256": "ba00e8778e3e1a2c1ad077a5fb2cb3235deecfd4d79b36f82f52bbb536f699a3",
+  "bytes": 3404556
 }

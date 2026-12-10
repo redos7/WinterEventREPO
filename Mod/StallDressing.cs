@@ -33,20 +33,20 @@ namespace StarlightCabaret
         readonly Dictionary<int, Transform> claimed = new Dictionary<int, Transform>();
         int bellProp = -1; Transform bellRoot, bellModel; Quaternion bellLast; Vector3 bellLastAt, bellLastVelocity; float bellRungAt = -10, bellWobble;
         Swing lantern, mugs, cord, chime; readonly List<Swing> swings = new List<Swing>();
-        Transform cat; Vector3 catScale; Quaternion catRest; float catAwake, nextPeople;
+        Transform cat; Vector3 catScale; Quaternion catRest; float catAwake, nextPeople, catTurn, catWant;
         AudioSource foley, purr; AudioClip bellClip, coinClip, paperClip, lidClip, icicleClip, slideClip, chimeClip, purrClip;
         readonly float[] sounded = new float[6]; int soundedAt;
         ParticleSystem confetti, shards, clumps, glints, frost, puffs;
         readonly Transform[] icicles = new Transform[4]; readonly float[] icicleGone = { -1, -1, -1, -1 }; Vector3[] icicleScale = new Vector3[4];
         Vector3 samovarLid; Transform steamFx; Vector3 wind; float nextGlint, nextClaim, nextCull, seed, lastSaleAt = -1000; bool culled, firstSale = true;
         Vector3[] propLast = new Vector3[0], propVelocity = new Vector3[0]; bool[] propNear = new bool[0];
-        readonly Dictionary<int, (Vector3 at, Vector3 velocity, bool near)> walkers = new Dictionary<int, (Vector3, Vector3, bool)>();
+        readonly Dictionary<int, (Vector3 at, Vector3 velocity, bool near, float peak, bool spent)> walkers = new Dictionary<int, (Vector3, Vector3, bool, float, bool)>();
         readonly List<(Transform cup, float until)> hot = new List<(Transform, float)>();
         readonly Transform[,] wobbling = new Transform[2, 4]; readonly Quaternion[,] wobbleRest = new Quaternion[2, 4]; float wobble, wobbleAt;
 
         sealed class Swing
         {
-            internal Transform T; internal Quaternion Rest; internal Vector2 Angle, Speed; internal float Pace, Damping, Reach, Mass = 1;
+            internal Transform T; internal Quaternion Rest; internal Vector2 Angle, Speed; internal float Pace, Damping, Reach, Mass = 1, HitAt = -10;
             internal void Kick(Vector3 worldPush, float amount)
             {
                 var local = T.parent.InverseTransformDirection(worldPush); local.y = 0;
@@ -79,9 +79,13 @@ namespace StarlightCabaret
             paint = new Material(WardrobeModels.LitShader()) { name = "Stall props" }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
             StallFinishes.Apply(source, primitive, paint, owned);
+            // 2.25 pass 3: the generated goods' colours are dark (used texels median sRGB .26), and at night their half-glossy finish
+            // mirrors a black sky: a little more paint and less gloss, so tins, jars and buns read as colours at the counter.
+            var lift = new Color(1.32f, 1.28f, 1.24f, 1f); if (paint.HasProperty("_Color")) paint.SetColor("_Color", lift); if (paint.HasProperty("_BaseColor")) paint.SetColor("_BaseColor", lift);
+            if (paint.HasProperty("_GlossMapScale")) paint.SetFloat("_GlossMapScale", .65f);
             // Lit by the stall's own lamps, which the game draws only near them: the goods keep a warm glow of their own
             // (the estate's night fill, warmer and stronger here), so the shelves read from across the yard.
-            if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", new Color(.30f, .21f, .13f) * NightLevels.Glow * 2.2f); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", new Color(.30f, .21f, .13f) * NightLevels.Glow * 4.4f); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
             detail = new GameObject("Stall goods"); detail.transform.SetParent(transform, false);
             Part("StallProps", detail.transform, true);
             for (int k = 0; k < 4; k++) { var r = Part("shelf_kind_" + k, detail.transform, false); if (r) kinds[k] = r.gameObject; }
@@ -154,7 +158,7 @@ namespace StarlightCabaret
             bellClip = Clip("stall-bell-ring"); coinClip = Clip("stall-coin-clink"); paperClip = Clip("stall-paper-rustle"); lidClip = Clip("stall-lid-clink");
             icicleClip = Clip("stall-icicle-break"); slideClip = Clip("stall-snow-slide"); chimeClip = Clip("stall-chime"); purrClip = Clip("stall-cat-purr");
             foley = new GameObject("Stall foley").AddComponent<AudioSource>(); foley.transform.SetParent(transform, false); foley.playOnAwake = false;
-            FestiveItemArt.ConfigureSound(foley); foley.maxDistance = 16;
+            FestiveItemArt.ConfigureSound(foley); foley.minDistance = 1.5f; foley.maxDistance = 24;   // pass 3: was 16 (silent at 16 m); soft there now
             purr = cat ? cat.gameObject.AddComponent<AudioSource>() : null;
             if (purr) { purr.playOnAwake = false; purr.clip = purrClip; purr.loop = true; FestiveItemArt.ConfigureSound(purr); purr.maxDistance = 4; purr.volume = 0; }
         }
@@ -187,7 +191,7 @@ namespace StarlightCabaret
             confetti = System("Stall confetti", 90, Color.white, true, ParticleSystemRenderMode.Billboard);
             if (confetti)
             {
-                var main = confetti.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.8f); main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.4f); main.startSize = new ParticleSystem.MinMaxCurve(.025f, .045f); main.gravityModifier = .35f;
+                var main = confetti.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.8f); main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.4f); main.startSize = new ParticleSystem.MinMaxCurve(.045f, .075f); main.gravityModifier = .35f;   // pass 3: was .025-.045 (read only close up)
                 main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); var spin = confetti.rotationOverLifetime; spin.enabled = true; spin.z = new ParticleSystem.MinMaxCurve(-8, 8);
                 var drag = confetti.limitVelocityOverLifetime; drag.enabled = true; drag.drag = 2.2f; drag.limit = 50;
                 var fade = confetti.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .7f), new GradientAlphaKey(0, 1) }); fade.color = g;
@@ -195,7 +199,7 @@ namespace StarlightCabaret
             shards = System("Stall icicle shards", 40, new Color(.85f, .93f, 1f, .9f));
             if (shards) { var main = shards.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.6f, 1.0f); main.startSpeed = new ParticleSystem.MinMaxCurve(.2f, .9f); main.startSize = new ParticleSystem.MinMaxCurve(.02f, .05f); main.gravityModifier = 1.2f; var stretch = shards.GetComponent<ParticleSystemRenderer>(); stretch.renderMode = ParticleSystemRenderMode.Stretch; stretch.velocityScale = .06f; stretch.lengthScale = 2.5f; }
             clumps = System("Stall roof snow", 50, new Color(.93f, .95f, 1f, .95f));
-            if (clumps) { var main = clumps.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.9f, 1.4f); main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.07f, .16f); main.gravityModifier = .9f; var fade = clumps.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .8f), new GradientAlphaKey(0, 1) }); fade.color = g; }
+            if (clumps) { var main = clumps.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.9f, 1.4f); main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.11f, .22f); main.gravityModifier = .9f; var fade = clumps.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .8f), new GradientAlphaKey(0, 1) }); fade.color = g; }
             glints = System("Stall icicle glints", 8, new Color(1f, 1f, 1f, 1f));
             if (glints) { var main = glints.main; main.startLifetime = .28f; main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.03f, .05f); var grow = glints.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0), new Keyframe(.3f, 1), new Keyframe(1, 0))); }
             frost = System("Stall first frost", 90, new Color(.82f, .92f, 1f, 1f));
@@ -224,9 +228,9 @@ namespace StarlightCabaret
             }
             tex.Apply(false, true);
             var m = new Material(shader) { name = "Stall light on the snow", mainTexture = tex, color = new Color(.5f, .38f, .26f, .55f), renderQueue = 2990 }; owned.Add(m);
-            if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", new Color(.20f, .15f, .10f, .5f));
+            if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", new Color(.30f, .21f, .12f, .5f));   // pass 3: was .20/.15/.10 (hardly seen from 6 m)
             var mesh = new Mesh { name = "Stall light on the snow" };
-            mesh.SetVertices(new List<Vector3> { new Vector3(-2.0f, .03f, -1.56f), new Vector3(2.0f, .03f, -1.56f), new Vector3(-2.4f, .03f, -4.2f), new Vector3(2.4f, .03f, -4.2f) });
+            mesh.SetVertices(new List<Vector3> { new Vector3(-2.1f, .03f, -1.56f), new Vector3(2.1f, .03f, -1.56f), new Vector3(-2.9f, .03f, -4.9f), new Vector3(2.9f, .03f, -4.9f) });
             mesh.SetUVs(0, new List<Vector2> { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }); mesh.SetTriangles(new[] { 0, 2, 1, 1, 2, 3 }, 0); mesh.RecalculateNormals(); owned.Add(mesh);
             var go = new GameObject("Stall light on the snow"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = !body || body.enabled;
@@ -255,6 +259,10 @@ namespace StarlightCabaret
                 // facing outward on each side
                 if (side > 0) tri.AddRange(new[] { b, b + 2, b + 1, b + 1, b + 2, b + 3 }); else tri.AddRange(new[] { b, b + 1, b + 2, b + 1, b + 3, b + 2 });
             }
+            // 2.25 pass 3: the back wall's window (build_stall.py back_wall(): glass .46 x .40 centred 1.66 m up, pane at z 1.384, muntins from 1.387)
+            { const float bw = .235f, bh = .20f, by = 1.66f, bz = 1.392f; int b = v3.Count;
+              v3.Add(new Vector3(-bw, by - bh, bz)); v3.Add(new Vector3(bw, by - bh, bz)); v3.Add(new Vector3(-bw, by + bh, bz)); v3.Add(new Vector3(bw, by + bh, bz));
+              uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(1, 0)); uv.Add(new Vector2(0, 1)); uv.Add(new Vector2(1, 1)); tri.AddRange(new[] { b, b + 1, b + 2, b + 1, b + 3, b + 2 }); }
             var mesh = new Mesh { name = "Stall window glow" }; mesh.SetVertices(v3); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds(); owned.Add(mesh);
             var go = new GameObject("Stall window glow"); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
@@ -307,7 +315,7 @@ namespace StarlightCabaret
             foreach (var s in swings)
             {
                 float d = Vector3.Distance(s.T.position, at), k = strength * 30f / (1 + 4 * d * d);
-                if (k > .5f) s.Kick(push.sqrMagnitude > .01f ? push : s.T.position - at, k);
+                if (k > .5f) { s.Kick(push.sqrMagnitude > .01f ? push : s.T.position - at, k); if (s == lantern && k > .8f) Count("lantern swung"); }
             }
             if (chime != null && Vector3.Distance(chime.T.position, at) < 1.4f) { if (Sound(chimeClip, chime.T.position, .45f * strength)) Count("chime"); }
             if (bellRoot && Vector3.Distance(bellRoot.position, at) < .45f) RingBell(.7f * strength, "struck");
@@ -326,7 +334,7 @@ namespace StarlightCabaret
             if (local.y > 2.25f && Mathf.Abs(local.x) < 1.85f && local.z > -1.05f && local.z < 1.7f && clumps)   // a knock on the front gable shakes the eaves too
             {
                 float side = local.x < 0 ? -1 : 1; Count("roof snow");
-                for (int i = 0; i < 18; i++)
+                for (int i = 0; i < 26; i++)
                 {
                     float along = Mathf.Clamp(local.z + UnityEngine.Random.Range(-.35f, .35f), -.65f, 1.55f), x = side * UnityEngine.Random.Range(1.55f, 1.8f);
                     var p = transform.TransformPoint(new Vector3(x, 2.45f + UnityEngine.Random.Range(0, .08f), along));
@@ -367,7 +375,7 @@ namespace StarlightCabaret
             if (confetti)
             {
                 var palette = new[] { new Color(.95f, .25f, .22f), new Color(1f, .82f, .30f), new Color(.30f, .70f, .35f), new Color(.95f, .95f, .90f), new Color(.40f, .55f, .95f) };
-                for (int i = 0; i < 40; i++)
+                for (int i = 0; i < 60; i++)
                 {
                     var dir = transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-.6f, .6f), UnityEngine.Random.Range(.8f, 1.4f), UnityEngine.Random.Range(-.7f, -.2f)));
                     confetti.Emit(new ParticleSystem.EmitParams { position = counter + transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-.5f, .5f), 0, 0)), velocity = dir * UnityEngine.Random.Range(1f, 2f), startColor = palette[i % palette.Length] }, 1);
@@ -459,9 +467,24 @@ namespace StarlightCabaret
                 bool near = local.x > -2.6f && local.x < 2.6f && local.z > -2.4f && local.z < 1.9f && local.y < 3.6f;
                 if (!near) { propNear[i] = false; continue; }
                 var v = propNear[i] ? (at - propLast[i]) / Mathf.Max(dt, 1e-4f) : Vector3.zero;
-                if (propNear[i] && propVelocity[i].magnitude > 3.5f && v.magnitude < propVelocity[i].magnitude * .45f && NativeProps.InHand != i)
+                // pass 3: a sharp change of velocity, not only a stop: a tin that bounces off the boards keeps half its speed
+                if (propNear[i] && propVelocity[i].magnitude > 3.5f && (v - propVelocity[i]).magnitude > propVelocity[i].magnitude * .6f && NativeProps.InHand != i)
                     Struck(at, Mathf.Clamp(propVelocity[i].magnitude / 8f, .3f, 1.4f), propVelocity[i], "prop");
+                if (propNear[i] && v.magnitude > 2.5f && NativeProps.InHand != i) Through(propLast[i], at, v);
                 propLast[i] = at; propVelocity[i] = v; propNear[i] = true;
+            }
+        }
+        // pass 3: a thing flying through the icicles snaps them and through the danglers swings them (they have no colliders:
+        // the stand showed tins and logs passing clean through without the stall noticing).
+        void Through(Vector3 a, Vector3 b, Vector3 v)
+        {
+            float Gap(Vector3 p) { var ab = b - a; float t = ab.sqrMagnitude < 1e-6f ? 0 : Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude); return Vector3.Distance(p, a + ab * t); }
+            for (int g = 0; g < 4; g++) if (icicles[g] && icicleGone[g] < 0 && Gap(icicles[g].position + Vector3.down * .15f) < .5f) { Count("icicles through"); BreakIcicles(g); }
+            foreach (var sw in swings)
+            {
+                if (Time.time - sw.HitAt < .5f || Gap(sw.T.position + Vector3.down * .12f) > .35f) continue;
+                sw.HitAt = Time.time; sw.Kick(v, Mathf.Clamp(v.magnitude * .35f, 1.5f, 4f)); Count(sw == lantern ? "lantern swung" : sw == chime ? "chime" : "dangler hit");
+                if (sw == chime) Sound(chimeClip, sw.T.position, .5f);
             }
         }
         // Players: one running into the counter rocks it; anybody near wakes the cat.
@@ -473,14 +496,23 @@ namespace StarlightCabaret
             {
                 var local = transform.InverseTransformPoint(at);
                 if (Mathf.Abs(local.x) > 3 || local.z < -4 || local.z > 2) { walkers.Remove(id); return; }
-                if (cat && (cat.position - at).sqrMagnitude < 1.6f * 1.6f) anyNear = true;
+                if (cat && (cat.position - at).sqrMagnitude < 1.6f * 1.6f)
+                {
+                    anyNear = true; var to = cat.parent.InverseTransformDirection(at - cat.position); to.y = 0;
+                    if (to.sqrMagnitude > .01f) catWant = Mathf.Clamp(Mathf.DeltaAngle(Mathf.Atan2((catRest * Vector3.forward).x, (catRest * Vector3.forward).z) * Mathf.Rad2Deg, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg), -28f, 28f);
+                }
                 var v = walkers.TryGetValue(id, out var was) ? (local - was.at) / Mathf.Max(dt, .02f) : Vector3.zero;
-                // a player pressed against the counter stands at z ~ -2.55 (measured on the stand, 2.25)
+                // pass 3: a player pressed against the counter stands at z ~ -1.74 (the stand, 2.25 pass 3; the drawn body eases, so
+                // its speed falls over a few samples, not in one): walking at the counter (peak speed toward it over the last
+                // half second) and now stopped at it rocks the goods once, harder the faster; a stroll that stops short does nothing.
                 bool front = Mathf.Abs(local.x) < 1.7f && local.z > -2.8f && local.z < -1.45f;
-                // running at the counter (towards +z) and stopped by it
-                // walking into the counter and stopped by it: the harder, the more the goods rock (a stroll that stops short of it does nothing)
-                if (front && was.near && was.velocity.z > .7f && v.z < .3f && local.z > -2.7f) { Count("stopped at " + was.velocity.z.ToString("F1") + " z " + local.z.ToString("F2")); Struck(transform.TransformPoint(new Vector3(local.x, .7f, -1.54f)), Mathf.Clamp((was.velocity.z - .5f) / 3f, .15f, 1f), transform.forward, "bump"); }
-                walkers[id] = (local, v, front);
+                float peak = Mathf.Max(v.z, was.peak * Mathf.Exp(-dt / .5f)); bool spent = was.spent && local.z > -2.1f;
+                if (front && !spent && peak > .7f && v.z < .25f && local.z > -1.95f)
+                {
+                    Count("stopped at " + peak.ToString("F1") + " z " + local.z.ToString("F2")); spent = true;
+                    Struck(transform.TransformPoint(new Vector3(local.x, .7f, -1.54f)), Mathf.Clamp((peak - .4f) / 3f, .2f, 1f), transform.forward, "bump");
+                }
+                walkers[id] = (local, v, front, peak, spent);
             }
             if (PlayerAvatar.instance) Look(0, PlayerAvatar.instance.transform.position);
             if (NativeCabaretClient.World?["players"] is JArray guests)
@@ -493,7 +525,9 @@ namespace StarlightCabaret
             catAwake = Mathf.Max(0, catAwake - dt); float awake = Mathf.Clamp01(catAwake);
             float breath = Mathf.Sin(t * (1.4f + 1.2f * awake)) * (.012f + .01f * awake);
             cat.localScale = new Vector3(catScale.x * (1 + breath * .6f), catScale.y * (1 + breath + .05f * awake), catScale.z * (1 + breath * .6f));
-            cat.localRotation = catRest * Quaternion.Euler(-4 * awake, 6 * awake * Mathf.Sin(t * .7f), 0);
+            // pass 3: awake it lifts its head and turns slowly toward whoever came near (eased, never snapping), then settles
+            catTurn = Mathf.MoveTowards(catTurn, awake > .05f ? catWant : 0, dt * 22f);
+            cat.localRotation = catRest * Quaternion.Euler(-9 * awake, catTurn + 4 * awake * Mathf.Sin(t * .5f), 0);
             if (purr && purrClip)
             {
                 float want = awake * .45f * ((body && !body.enabled) ? 0 : 1);
