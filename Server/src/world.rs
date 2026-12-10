@@ -87,6 +87,9 @@ pub struct Map {
     /// The tops of the meshes that are snow, seen from above (laid by lay_drifts in snow.rs).
     #[serde(skip)]
     pub drifts: SnowGrid,
+    /// The host's gift pool among the props (festive_gifts.rs).
+    #[serde(skip)]
+    pub gift_pool: GiftPool,
     /// Where the snow lumps begin among the props: after the cups.
     #[serde(skip)]
     pub first_lump: usize,
@@ -147,6 +150,7 @@ impl Map {
         m.lay_cups();
         m.lay_snow();
         m.lay_festive();
+        m.lay_gift_pool();
         m.lay_drifts();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
@@ -410,6 +414,9 @@ pub struct SavedRoom {
     /// The host's unused stall gifts by guest name (festive_gifts.rs); absent when there are none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub gifts: BTreeMap<String, [u8; 4]>,
+    /// The host's gifts in the stock inventory slots 1-3, by guest name (festive_gifts.rs); absent when none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub gift_slots: BTreeMap<String, GiftSlots>,
 }
 pub(crate) struct Player {
     name: String,
@@ -823,6 +830,7 @@ impl Room {
         }
         r.hall_lights_restore(s.hall_lights)?;
         r.festive_gifts_restore(s.gifts);
+        r.gift_slots_restore(s.gift_slots);
         Ok(r)
     }
     pub fn saved(&self) -> SavedRoom {
@@ -835,6 +843,7 @@ impl Room {
             evening: self.evening_saved(),
             hall_lights: self.hall.now,
             gifts: self.festive_gifts_saved(),
+            gift_slots: self.gift_slots_saved(),
         }
     }
     /// Changes when the evening's checkpoint would: the engine saves on it (solving a room or finding a
@@ -844,6 +853,7 @@ impl Room {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         serde_json::to_vec(&self.evening_saved()).unwrap_or_default().hash(&mut hasher);
         serde_json::to_vec(&self.festive_gifts_saved()).unwrap_or_default().hash(&mut hasher);
+        serde_json::to_vec(&self.gift_slots_saved()).unwrap_or_default().hash(&mut hasher);
         hasher.finish()
     }
     pub fn len(&self) -> usize {
@@ -1040,7 +1050,12 @@ impl Room {
             Action::FestiveBuy { kind, physical: true } => return self.festive_order(actor, kind),
             Action::FestiveBuy { kind, physical: false } => return self.festive_buy(actor, kind),
             Action::FestiveUse { kind, mode: Some(mode @ (FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate)), prop, slot } =>
-                return self.festive_item_action(actor, kind, mode, prop.ok_or("invalid_prop")?, slot),
+                return match prop {
+                    Some(prop) => self.festive_item_action(actor, kind, mode, prop, slot),
+                    // A host's gift is in the slot, and no prop yet (festive_gifts.rs).
+                    None if matches!(mode, FestiveMode::Take) => self.gift_take(actor, kind, slot),
+                    None => Err("invalid_prop".into()),
+                },
             Action::FestiveUse { kind, mode, .. } => return self.festive_action(actor, kind, mode),
             Action::SnowMake => self.snow_make(actor)?,
             Action::PropGrab { prop, point } => self.prop_grab(actor, prop, point)?,
@@ -1828,7 +1843,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","stall_gifts","snow","throw","throw_aim","colors","screen","tick_input"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["props"] = Value::Array(props);
         state

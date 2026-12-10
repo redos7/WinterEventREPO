@@ -159,6 +159,7 @@ impl Room {
             self.festive_gifts_keep(actor, &bag);
             if let Some(score) = self.quest.scores.get_mut(&actor) { score.spent = score.spent.saturating_sub(refund); }
         }
+        self.gift_slots_keep(actor);
         self.festive_drop_slots(actor);
         self.festive.cooldown.remove(&actor);
         self.festive.events.retain(|e| e.actor != actor || e.prop.is_some());
@@ -169,7 +170,7 @@ impl Room {
             "roast_start":b.roast_start, "toasted":b.toasted, "cooked":b.cooked
         })).collect();
         let fires: Vec<_> = self.map.fires.iter().map(|f| self.map.point(*f).to_array()).collect();
-        json!({"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes()})
+        json!({"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed()})
     }
 }
 
