@@ -28,7 +28,7 @@ namespace StarlightCabaret
         internal void Bind(RouteSights owner)
         {
             sights = owner; track = owner.track; root = owner.root;
-            try { Crossing(); Stream(); Fox(); Debug.Log("[Starlight Cabaret] Route extras: level crossing at " + CrossingS + " m, frozen stream at " + StreamS + " m with " + skaters.Count + " skaters, fox " + FoxFrom + "-" + FoxTo + " m"); }
+            try { Crossing(); Stream(); Fox(); Debug.Log("[Starlight Cabaret] Route: extras, level crossing at " + CrossingS + " m, frozen stream at " + StreamS + " m with " + skaters.Count + " skaters, fox " + FoxFrom + "-" + FoxTo + " m"); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route extras unavailable: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace); }
         }
         GameObject Holder(string name, float s)
@@ -45,9 +45,12 @@ namespace StarlightCabaret
         float Under(GameObject holder, float side, float along)
         {
             var local = new Vector3(-side, 0, -along); var at = holder.transform.localPosition + holder.transform.localRotation * local; var world = root.TransformPoint(at);
-            float best = at.y - 3f;
+            // The highest surface more than 0.6 m under the rail (the deck and its beams are thinner than that): the snow below.
+            float best = float.NaN; string what = "";
             foreach (var hit in Physics.RaycastAll(world + Vector3.up * 30, Vector3.down, 80, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
-            { if (hit.collider.GetComponentInParent<Rigidbody>()) continue; float y = root.InverseTransformPoint(hit.point).y; if (y < at.y - 1.2f) { best = y; break; } }
+            { if (hit.collider.GetComponentInParent<Rigidbody>()) continue; float y = root.InverseTransformPoint(hit.point).y; if (y < at.y - .6f && y > at.y - 14f) { best = y; what = hit.collider.name; break; } }
+            if (float.IsNaN(best)) best = sights.Ground(at, at.y - 3f);
+            if (Mathf.Abs(side) < .1f) Debug.Log("[Starlight Cabaret] Route: extras, under the line at " + at.ToString("F1") + " the ground is " + (at.y - best).ToString("F2") + " m down (" + what + ")");
             return best - holder.transform.localPosition.y;
         }
         Material Lamp(Color c, string name)
@@ -119,7 +122,8 @@ namespace StarlightCabaret
             stream = Holder("Route frozen stream", StreamS);
             float y = float.MaxValue; for (int i = -10; i <= 10; i += 5) y = Mathf.Min(y, Under(stream, i, 0));
             var ice = new Material(WardrobeModels.LitShader()) { name = "Route stream ice" }; sights.owned.Add(ice);
-            var c = new Color(.62f, .76f, .86f); if (ice.HasProperty("_Color")) ice.SetColor("_Color", c); if (ice.HasProperty("_BaseColor")) ice.SetColor("_BaseColor", c);
+            // Dark clear ice (it reads as snow when pale at night), glossy, the lamps shining in it.
+            var c = new Color(.16f, .25f, .34f); if (ice.HasProperty("_Color")) ice.SetColor("_Color", c); if (ice.HasProperty("_BaseColor")) ice.SetColor("_BaseColor", c);
             if (ice.HasProperty("_Glossiness")) ice.SetFloat("_Glossiness", .92f); if (ice.HasProperty("_Smoothness")) ice.SetFloat("_Smoothness", .92f); if (ice.HasProperty("_Metallic")) ice.SetFloat("_Metallic", .1f);
             // The stream runs under the trestle, across the line: a ribbon of ice bending a little, snow banks on both sides.
             var mesh = new Mesh { name = "Route stream ice" }; sights.owned.Add(mesh); var v = new List<Vector3>(); var t = new List<int>();
@@ -133,6 +137,12 @@ namespace StarlightCabaret
             var go = new GameObject("Route stream ice"); go.transform.SetParent(stream.transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = ice; r.shadowCastingMode = ShadowCastingMode.Off;
             if (Vector3.Dot(stream.transform.TransformDirection(mesh.normals[0]), Vector3.up) < 0) { t.Reverse(); mesh.SetTriangles(t, 0); mesh.RecalculateNormals(); }
+            {
+                var mid = go.transform.TransformPoint(mesh.bounds.center);
+                var under = FindObjectsOfType<MeshRenderer>().Where(m => m.enabled && m.gameObject.activeInHierarchy && m.bounds.Contains(new Vector3(mid.x, m.bounds.center.y, mid.z)) && m.bounds.size.x > 6).Take(6)
+                    .Select(m => m.name + " y " + m.bounds.min.y.ToString("F1") + ".." + m.bounds.max.y.ToString("F1"));
+                Debug.Log("[Starlight Cabaret] Route: extras, stream ice at " + mid.ToString("F1") + " (world); drawn there: " + string.Join("; ", under));
+            }
             // Lamps on posts along both banks, warm.
             var honey = Lamp(new Color(1f, .78f, .42f), "Route stream lamp");
             foreach (var (u, side) in new[] { (-14f, -1), (-4f, 1), (7f, -1), (16f, 1) })
@@ -144,7 +154,7 @@ namespace StarlightCabaret
                 bulb.transform.localPosition = new Vector3(0, 1.68f, 0); bulb.transform.localScale = new Vector3(.2f, .26f, .2f); bulb.GetComponent<MeshRenderer>().sharedMaterial = honey;
             }
             var glow = new GameObject("Route stream light").AddComponent<Light>(); glow.transform.SetParent(stream.transform, false); glow.transform.localPosition = new Vector3(0, y + 3.5f, 0);
-            glow.type = LightType.Point; glow.range = 16; glow.intensity = 1.3f; glow.color = new Color(1f, .8f, .55f); glow.shadows = LightShadows.None;
+            glow.type = LightType.Point; glow.range = 24; glow.intensity = 2.2f; glow.color = new Color(1f, .8f, .55f); glow.shadows = LightShadows.None;
             // Skaters going round, each on his own loop.
             for (int k = 0; k < 3; k++)
             {
@@ -231,7 +241,7 @@ namespace StarlightCabaret
             var c = me.crossing.transform; list.Add(("crossing", c.TransformPoint(new Vector3(7, 3.2f, 9)), c.TransformPoint(new Vector3(1, .8f, 0))));
             var sleigh = c.Find("Route sleigh"); if (sleigh) list.Add(("sleigh", sleigh.TransformPoint(new Vector3(3.2f, 2.0f, 3.2f)), sleigh.TransformPoint(new Vector3(0, .9f, 0))));
             var st = me.stream.transform; var ice = st.Find("Route stream ice"); float iy = ice ? ice.GetComponent<MeshFilter>().sharedMesh.bounds.center.y : 0;
-            list.Add(("stream", st.TransformPoint(new Vector3(-16, iy + 5f, 9)), st.TransformPoint(new Vector3(-2, iy + .5f, 0)))); list.Add(("stream-skater", st.TransformPoint(new Vector3(-12, iy + 1.8f, 5)), st.TransformPoint(new Vector3(-6, iy + 1f, 0))));
+            list.Add(("stream-top", st.TransformPoint(new Vector3(0, iy + 14f, -10)), st.TransformPoint(new Vector3(0, iy, 0)))); list.Add(("stream", st.TransformPoint(new Vector3(-16, iy + 5f, 9)), st.TransformPoint(new Vector3(-2, iy + .5f, 0)))); list.Add(("stream-skater", st.TransformPoint(new Vector3(-12, iy + 1.8f, 5)), st.TransformPoint(new Vector3(-6, iy + 1f, 0))));
             var f = me.fox.transform; list.Add(("fox", f.position + me.root.TransformDirection(me.track.Frame(FoxFrom + 12) * new Vector3(-2.2f, 1.0f, 1.2f)), f.position + Vector3.up * .3f));
             return list;
         }
