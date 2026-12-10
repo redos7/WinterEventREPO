@@ -65,8 +65,8 @@
 +  if(rosterPhase==10){if(age<1)return;if(MenuPagePopUp.instance)MenuPagePopUp.instance.ButtonEvent();RosterNext();return;}
 +  if(rosterPhase==11){if(age<1)return;MenuManager.instance.PageOpen(MenuPageIndex.Escape);RosterNext();return;}
 +  if(rosterPhase==12){if(age<1)return;var esc=UnityEngine.Object.FindObjectOfType<MenuPageEsc>();Check(esc,"Esc reopened after fixture");var button=esc.GetComponentsInChildren<MenuButton>(false).First(b=>b.name=="Christmas skins");button.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();RosterNext();return;}
-+  if(rosterPhase==13){if(age<1)return;var popup=MenuPagePopUp.instance;var picker=popup?popup.GetComponent(Types.By("StarlightCabaret.CabaretSkinPicker")):null;if(!picker&&age<5)return;Check(picker,"final wardrobe opened through Esc button");((MenuButton[])F(picker,"tabs"))[1].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();RosterNext();return;}
-+  if(rosterPhase==14){if(age<.8f)return;var popup=MenuPagePopUp.instance;Check(popup,"wardrobe popup remains open after role tab");var image=popup.GetComponentsInChildren<UnityEngine.UI.RawImage>(false).FirstOrDefault(i=>i.name=="Portrait"&&i.texture);Check(image,"role card portrait texture exists");Check(image.texture.width==28*128,"final 28-tile atlas loaded in game");ScreenCapture.CaptureScreenshot(StaffOut+"picker-final.png");RosterNext();return;}
++  if(rosterPhase==13){if(age<1)return;var popup=MenuPagePopUp.instance;var picker=popup?popup.GetComponent(Types.By("StarlightCabaret.CabaretSkinPicker")):null;if(!picker&&age<5)return;Check(picker,"final wardrobe opened through Esc button");((MenuButton[])F(picker,"tabs"))[2].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();RosterNext();return;}
++  if(rosterPhase==14){if(age<.8f)return;var popup=MenuPagePopUp.instance;Check(popup,"wardrobe popup remains open after role tab");var image=popup.GetComponentsInChildren<UnityEngine.UI.RawImage>(false).FirstOrDefault(i=>i.name=="Portrait"&&i.texture);Check(image,"role card portrait texture exists");Check(image.texture.width==43*128,"final 43-tile atlas loaded in game");ScreenCapture.CaptureScreenshot(StaffOut+"picker-final.png");RosterNext();return;}
 +  if(rosterPhase==15){if(age<.8f)return;Done=true;}
 + }
 + static bool rgbSampled;static float rgbAt;static Color rgbBefore;
@@ -93,9 +93,9 @@
 +  if(staffPhase==4){if(age<.8f)return;var popup=MenuPagePopUp.instance;Check(popup,"staff picker opened");var picker=popup.GetComponent(Types.By("StarlightCabaret.CabaretSkinPicker"));
 +   var tabs=(MenuButton[])AccessTools.Field(picker.GetType(),"tabs").GetValue(picker);tabs[staffIndex].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
 +   staffPhase=5;staffAt=Time.realtimeSinceStartup;return;}
-+  if(staffPhase==5){if(age<.5f)return;var popup=MenuPagePopUp.instance;var cards=popup.GetComponentsInChildren<MenuButton>(false).Where(b=>b.name.StartsWith("Skin ")).ToArray();Check(cards.Length==(staffIndex==0?10:6),"role tab card count "+staffIndex);
-+   if(staffIndex==1){var before=(int)Own["costume"];cards[0].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();Check((int)AccessTools.PropertyGetter(staffWardrobe.GetType(),"Selected").Invoke(staffWardrobe,null)==before,"host cannot select DJ costume");}
-+   ScreenCapture.CaptureScreenshot(StaffOut+"picker-"+staffIndex+".png");staffIndex++;staffPhase=staffIndex<4?4:6;staffAt=Time.realtimeSinceStartup;return;
++  if(staffPhase==5){if(age<.5f)return;var popup=MenuPagePopUp.instance;var cards=popup.GetComponentsInChildren<MenuButton>(false).Where(b=>b.name.StartsWith("Skin ")).ToArray();Check(cards.Length==(staffIndex==0?15:staffIndex==1?5:6),"role tab card count "+staffIndex);
++   if(staffIndex==2){var before=(int)Own["costume"];cards[0].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();Check((int)AccessTools.PropertyGetter(staffWardrobe.GetType(),"Selected").Invoke(staffWardrobe,null)==before,"host cannot select DJ costume");}
++   ScreenCapture.CaptureScreenshot(StaffOut+"picker-"+staffIndex+".png");staffIndex++;staffPhase=staffIndex<5?4:6;staffAt=Time.realtimeSinceStartup;return;
 +  }
 +  if(staffPhase==6){if(age<1)return;Grant(actor,"guest");staffPhase=7;staffAt=Time.realtimeSinceStartup;return;}
 +  if(staffPhase==7){if(age<1.5f)return;Check((int)Own["costume"]==1,"revoked staff outfit falls back to guest");MenuPagePopUp.instance.ButtonEvent();staffPhase=8;}
