@@ -179,10 +179,11 @@ namespace StarlightCabaret
                 {
                     float u=(x+.5f)/n*2-1,v=(y+.5f)/n*2-1,a=Mathf.Atan2(v,u),r=Mathf.Sqrt(u*u+v*v);
                     // A ragged dark burn with streaks out from its middle, a melted, wet-looking ring round it.
-                    float edge=.62f+.12f*Mathf.Sin(a*7)+.08f*Mathf.Sin(a*13+1.3f);
-                    float burn=Mathf.Clamp01((edge-r)*5)*(.75f+.25f*Mathf.Abs(Mathf.Sin(a*11)));
-                    float ring=Mathf.Clamp01(1-Mathf.Abs(r-edge-.08f)*9)*.35f;
-                    float alpha=Mathf.Clamp01(burn*.85f+ring);
+                    float edge=.5f+.05f*Mathf.Sin(a*5+.7f)+.035f*Mathf.Sin(a*11+1.3f)+.1f*(Mathf.PerlinNoise(u*3+5,v*3+5)-.5f);
+                    float burn=Mathf.SmoothStep(0,1,Mathf.Clamp01((edge-r)*3.2f))*(.8f+.2f*Mathf.PerlinNoise(u*9,v*9));
+                    float spray=Mathf.Clamp01(1-(r-edge)*3)*Mathf.Clamp01((r-edge)*20)*.35f*Mathf.PerlinNoise(a*4,r*6);
+                    float ring=Mathf.Clamp01(1-Mathf.Abs(r-edge-.06f)*12)*.18f;
+                    float alpha=Mathf.Clamp01(burn*.8f+spray+ring);
                     byte c=(byte)Mathf.Lerp(78,18,burn);
                     px[y*n+x]=new Color32(c,(byte)(c*.92f),(byte)(c*.85f),(byte)(alpha*255));
                 }
@@ -276,7 +277,7 @@ namespace StarlightCabaret
                 // The slap off walls: later and duller the farther the walls are; under the hall's roof, sooner.
                 bool indoors=Physics.Raycast(at+Vector3.up*.3f,Vector3.up,12,~0,QueryTriggerInteraction.Ignore);
                 Echo(clip,at,indoors?.35f:.24f,indoors?.07f:.16f+Random.Range(0,.05f));
-                Flash(at,6.5f);
+                Flash(at,5f);
                 effects.PetardBang(sparks,embers,shreds,smoke,flash,at);
                 Scorch(at);
                 // Hearing dulls for a second for whoever was right by it (gentle: a low-pass, no whistle).
@@ -417,7 +418,7 @@ namespace StarlightCabaret
         {
             Emit(flash,at,Vector3.zero,new Color(1,.93f,.78f),R(.65f,.8f),.07f);
             Emit(flash,at,Vector3.zero,Amber,R(.9f,1.1f),.12f);
-            for(int i=0;i<70;i++)Emit(sparks,at,Random.onUnitSphere*R(1.8f,6.2f)+Vector3.up*.9f,Random.value<.6f?Color.white:Foil,R(.007f,.014f),R(.12f,.38f));
+            for(int i=0;i<90;i++)Emit(sparks,at,Random.onUnitSphere*R(1.8f,6.2f)+Vector3.up*.9f,Random.value<.6f?Color.white:Foil,R(.012f,.022f),R(.14f,.4f));
             for(int i=0;i<16;i++)Emit(embers,at,Random.onUnitSphere*R(.8f,2.6f)+Vector3.up*1.2f,Amber,R(.008f,.013f),R(.4f,.9f));
             PetardShreds(shreds,at,46,1f);
             PetardSmoke(smoke,at,13,1f);
@@ -426,7 +427,7 @@ namespace StarlightCabaret
         {
             for(int i=0;i<n;i++)
                 Emit(shreds,at+Random.insideUnitSphere*.03f,(Random.onUnitSphere+Vector3.up*.8f)*R(.6f,2.8f)*power,
-                    i%5<3?Paper:i%5==3?Kraft:new Color32(40,34,30,255),R(.012f,.03f),R(5f,8f),R(-400,400));
+                    i%5<3?Paper:i%5==3?Kraft:new Color32(40,34,30,255),R(.028f,.055f),R(6f,9f),R(-400,400));
         }
         internal void PetardSmoke(ParticleSystem smoke,Vector3 at,int n,float power)
         {
@@ -434,7 +435,8 @@ namespace StarlightCabaret
             var wind=new Vector3(.32f,0,.12f);
             for(int i=0;i<n;i++)
                 Emit(smoke,at+Random.insideUnitSphere*.12f*power,Disk(.35f,R(.15f,.55f),.35f)*power+wind,
-                    new Color(.62f,.60f,.58f,R(.35f,.55f)),R(.25f,.5f)*power,R(2.2f,3.8f),R(-30,30));
+                    // Powder smoke is a dirty grey-brown: on white snow a pale puff disappears.
+                    new Color(.36f,.33f,.30f,R(.55f,.75f)),R(.45f,.8f)*power,R(2.4f,4f),R(-30,30));
         }
         internal void PetardSnow(ParticleSystem snow,Vector3 at)
         {
