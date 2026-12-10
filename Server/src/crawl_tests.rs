@@ -444,3 +444,127 @@ fn a_ticked_clients_crouch_is_the_flag_in_its_ticks() {
     let (crouched, _) = run(0., true);
     assert!(!crouched, "a packet saying crouch over ticks that do not is not heard");
 }
+
+/// (2.25 crawl-b) The crawlway in the west field (Authoring/crawlway.py, map mesh "Grounds crawlway bank"): a snow bank
+/// 5 m along west-east (x -27.5 .. -22.5 at z -35), the tunnel 1.1 m wide and 0.74 m high, its mouths dug in 0.25 m.
+struct Way {
+    r: Room,
+    seq: u32,
+    crawl: bool,
+}
+const EAST: [f32; 2] = [1., 0.];
+impl Way {
+    fn new(crawl: bool, at: [f32; 3]) -> Self {
+        let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+        map["arrivals"][0] = json!(at);
+        let mut r = Room::new("crawlway".into(), Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap()), 1).unwrap();
+        r.open = true;
+        r.join(1, "crawler".into()).unwrap();
+        let mut w = Self { r, seq: 0, crawl };
+        for _ in 0..crate::ticks(2.) {
+            w.tick(Input::default());
+        }
+        w
+    }
+    fn tick(&mut self, input: Input) {
+        self.seq += 1;
+        self.r.input(1, Input { seq: self.seq, crawl: self.crawl, ..input }).unwrap();
+        self.r.step();
+    }
+    fn p(&self) -> &Player {
+        &self.r.players[&1]
+    }
+    /// Where the body is in the map's measure (cabaret.json; the world is that less the map's origin, z -68).
+    fn at(&self) -> Vector {
+        self.r.physics.bodies[self.p().body].translation() - Vector::from_array(self.r.map.origin)
+    }
+    fn feet(&self) -> f32 {
+        self.at().y - self.p().half()
+    }
+    /// Walks east from the west side with the key held (or not) for `secs`; the farthest east reached.
+    fn go(&mut self, crouch: bool, secs: f64) -> f32 {
+        let mut east = f32::MIN;
+        for _ in 0..crate::ticks(secs) {
+            self.tick(Input { direction: EAST, yaw: 90., crouch, ..Default::default() });
+            east = east.max(self.at().x);
+        }
+        east
+    }
+}
+const WEST_SIDE: [f32; 3] = [-29.3, 0.24, -35.0];
+/// Inside, the arch's mouths are at x -27.25 and -22.75; out of the east mouth past -21.8 (the dug mouth and the body).
+const INSIDE_WEST: f32 = -27.25;
+const OUT_EAST: f32 = -21.8;
+
+#[test]
+fn the_crawlway_lets_through_only_one_who_crawls() {
+    // Standing, and crouched as before 2.25 (1.0 m), one stops at the north mouth.
+    let mut w = Way::new(true, WEST_SIDE);
+    let standing = w.go(false, 6.);
+    assert!(standing < INSIDE_WEST - 0.05, "a standing player got in to z {standing:.2}");
+    let mut w = Way::new(false, WEST_SIDE);
+    let old = w.go(true, 8.);
+    assert!(old < INSIDE_WEST - 0.05, "a 2.24 crouch got in to z {old:.2}");
+    // Crawling (the stock crouched body) one goes through and out of the south mouth, on the ground all the way.
+    let mut w = Way::new(true, WEST_SIDE);
+    let ground = w.feet();
+    let (mut crawled, mut lowest, mut highest) = (0, f32::MAX, f32::MIN);
+    let mut out = None;
+    for t in 0..crate::ticks(16.) {
+        w.tick(Input { direction: EAST, yaw: 90., crouch: true, ..Default::default() });
+        let z = w.at().x;
+        if z > INSIDE_WEST + 0.3 && z < OUT_EAST - 0.8 {
+            crawled += usize::from(w.p().crawling);
+            lowest = lowest.min(w.feet());
+            highest = highest.max(w.feet());
+            // No jumping inside.
+            let y = w.at().y;
+            w.tick(Input { direction: EAST, yaw: 90., crouch: true, jump: true, ..Default::default() });
+            assert!(w.at().y < y + 0.05, "jumped inside at z {z:.2}");
+        }
+        if z > OUT_EAST {
+            out = Some(t);
+            break;
+        }
+    }
+    let out = out.expect("came out of the east mouth");
+    eprintln!("CRAWLWAY through in {:.1} s, crawling {} ticks inside, feet {:.3}..{:.3} (ground {:.3})", out as f32 / TICK_HZ as f32, crawled, lowest, highest, ground);
+    assert!(crawled > 50, "crawling inside");
+    assert!((lowest - ground).abs() < 0.08 && (highest - ground).abs() < 0.08, "on the ground: {lowest:.3}..{highest:.3} vs {ground:.3}");
+    // Out, the key let go, one stands up.
+    for _ in 0..crate::ticks(2.) {
+        w.tick(Input { direction: EAST, yaw: 90., ..Default::default() });
+    }
+    assert!(!w.p().crouched, "stood up out of the crawlway");
+}
+
+#[test]
+fn nobody_is_wedged_in_the_crawlway_or_kept_on_it() {
+    // A fall halfway through: down, up crawling, and out by either mouth.
+    let mut w = Way::new(true, WEST_SIDE);
+    while w.at().x < -25.0 {
+        w.tick(Input { direction: EAST, yaw: 90., crouch: true, ..Default::default() });
+    }
+    let ground = w.feet();
+    w.tick(Input { tumble: true, ..Default::default() });
+    let fell = w.p().tumble.is_some();
+    for _ in 0..crate::ticks(2.) {
+        w.tick(Input::default());
+        assert!(w.at().y < ground + 0.74 + 0.31 && w.feet() > ground - 0.1, "inside the tunnel and over its floor");
+    }
+    w.tick(Input { jump: true, ..Default::default() });
+    for _ in 0..crate::ticks(1.) {
+        w.tick(Input::default());
+    }
+    assert!(w.p().tumble.is_none() && w.p().crouched && w.p().crawling, "up, crawling (fell: {fell})");
+    let east = w.go(false, 8.);
+    assert!(east > OUT_EAST, "out by the east mouth with the key let go: {east:.2}");
+    // On top of the bank, standing: one walks off it.
+    let mut w = Way::new(true, [-25.0, 1.6, -35.0]);
+    let top = w.feet();
+    assert!(top > 0.6, "stands on the bank: feet {top:.2}");
+    for _ in 0..crate::ticks(4.) {
+        w.tick(Input { direction: [0., -1.], yaw: 180., ..Default::default() });
+    }
+    assert!(w.feet() < 0.1 && w.at().z < -37.0, "walked off the bank: z {:.2} feet {:.2}", w.at().z, w.feet());
+}
