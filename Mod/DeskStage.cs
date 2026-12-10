@@ -65,9 +65,9 @@ namespace StarlightCabaret
                 float bw=CabaretPauseMenu.Fit(b,kit.Type)*.46f;var back=DeskKit.Box("Scene",root,x-4,ly-9,bw+8,18,DeskKit.PanelHi);back.transform.SetSiblingIndex(b.transform.GetSiblingIndex());
                 kit.Place(b,x,ly);x+=bw+14;scenes.Add((b,back,id));
             }
-            brightness=new DeskFader(kit,root,"Hall brightness","ярко",x+4,ly-6,140,12,34,8,()=>(HallLightScenes.Brightness-20)/80f,f=>HallLightScenes.Request("brightness",20+Mathf.RoundToInt(f*8)*10),f=>(20+Mathf.RoundToInt(f*8)*10)+"%",null,34);
+            brightness=new DeskFader(kit,root,"Hall brightness","ярко",x+4,ly-6,150,12,34,8,()=>(HallLightScenes.Brightness-20)/80f,f=>HallLightScenes.Request("brightness",20+Mathf.RoundToInt(f*8)*10),f=>(20+Mathf.RoundToInt(f*8)*10)+"%",null,46);
             brightness.Live=()=>HallLightScenes.Supported;
-            auto=kit.Button(root,"Авто: вкл",()=>HallLightScenes.Request("screen_auto",!HallLightScenes.ScreenAuto),.46f);kit.Place(auto,x+152,ly);
+            auto=kit.Button(root,"Авто: вкл",()=>HallLightScenes.Request("screen_auto",!HallLightScenes.ScreenAuto),.46f);kit.Place(auto,x+166,ly);
         }
         void TurnFilms(int step){int pages=FilmPages();if(pages<2)return;filmAt=(filmAt+step+pages)%pages;Refresh(true);}
         static KeyValuePair<string,string>[] Films()

@@ -105,7 +105,7 @@ namespace StarlightCabaret
         readonly List<Card> cards=new List<Card>();readonly List<Chip> chips=new List<Chip>();
         RectTransform grid;TextMeshProUGUI gridCaption,teamCaption,teamLine,teamLegend,dealLine,dealCaption,goalCaption;MenuButton pagePrev,pageNext,teamName,teamHall,teamTrain,deal,midnight,reset;
         readonly MenuButton[] levels=new MenuButton[3];DeskFader dealSize;int roomPage,team=0,size=4;string gridShape,chipShape;float gridWheelAt;
-        static int lastTeam;
+        static int lastTeam;static bool sizeTouched;
         static readonly Color CardFree=new Color(.55f,.68f,.9f,.07f),CardFits=new Color(.45f,.92f,.55f,.10f),CardShut=new Color(.55f,.68f,.9f,.035f),
             CardBusy=new Color(1f,.74f,.25f,.13f),CardLate=new Color(1f,.38f,.30f,.18f),CardWon=new Color(.45f,.92f,.55f,.18f),Misfit=new Color(1f,.62f,.52f,1),FreeWord=new Color(.66f,.84f,.70f,1);
         void BuildEvening(RectTransform root)
@@ -127,7 +127,7 @@ namespace StarlightCabaret
             float bx=x+8;bx+=kit.Place(teamName,bx,Main+132)+10;bx+=kit.Place(teamHall,bx,Main+132)+10;kit.Place(teamTrain,bx,Main+132);
             DeskKit.Box("Split",root,x+8,Main+143,w-16,1,DeskKit.Line);
             dealCaption=kit.Text("Deal caption",root,x+8,Main+152,w-16,11,10.5f,DeskKit.Dim);dealCaption.text="РАЗДАТЬ ГОСТЕЙ ПО КОМАНДАМ";
-            dealSize=new DeskFader(kit,root,"Deal size","",x+8,Main+161,w-16,12,0,7,()=>(size-1)/7f,f=>{size=1+Mathf.RoundToInt(f*7);Refresh(true);},f=>"по "+(1+Mathf.RoundToInt(f*7))+" чел.",null,58);
+            dealSize=new DeskFader(kit,root,"Deal size","",x+8,Main+161,w-16,12,0,7,()=>(size-1)/7f,f=>{size=1+Mathf.RoundToInt(f*7);sizeTouched=true;Refresh(true);},f=>"по "+(1+Mathf.RoundToInt(f*7))+" чел.",null,58);
             deal=kit.Button(root,"Раздать",()=>Confirmed("deal","раздать всех гостей заново по "+size+(Teams.Length>0?" (нынешние команды распадутся)":""),()=>Do(new JObject{{"do","deal"},{"size",size}})),.5f);
             dealLine=kit.Text("Deal line",root,x+8,Main+186,w-80,11,10.5f,DeskKit.Dim);
             kit.Text("Level caption",root,x+8,Main+204,62,11,10.5f,DeskKit.Dim).text="СЛОЖНОСТЬ";
@@ -259,7 +259,10 @@ namespace StarlightCabaret
             int fitting=cards.Count(c=>Free(c.Index)&&Fits(c.Index,team));
             if(sending>0&&!pickedPlaying&&fitting==0&&cards.Any(c=>Free(c.Index))){DeskKit.Say(teamLegend,"в "+sending+" чел. — ни одна свободная комната на странице");DeskKit.Tint(teamLegend,Misfit);}
             else DeskKit.Tint(teamLegend,DeskKit.Dim);
-            int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest"),made=(guests+size-1)/Math.Max(1,size);
+            int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest");
+            // Until the host moves the slider, it offers the smallest size that makes no more than eight teams.
+            if(!sizeTouched&&!dealSize.Dragging)size=Mathf.Clamp(Math.Max(4,(guests+7)/8),1,8);
+            int made=(guests+size-1)/Math.Max(1,size);
             int roomMost=roomDefs.Select(r=>(int?)r["max"]??0).Where(m=>m>0).DefaultIfEmpty(0).Min();
             DeskKit.Say(dealLine,guests+" гостей → "+made+" команд"+(made>8?" · больше 8!":roomMost>0&&size>roomMost?" · есть комнаты до "+roomMost:""));
             DeskKit.Tint(dealLine,made>8||roomMost>0&&size>roomMost?Misfit:DeskKit.Dim);
