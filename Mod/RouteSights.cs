@@ -71,6 +71,15 @@ namespace StarlightCabaret
         // A point beside the line: `s` along it, `side` to the right of the way of travel, `up` over the rail (root's measure).
         internal Vector3 Beside(float s, float side, float up) => track.At(s) + track.Frame(s) * new Vector3(-side, up, 0);
         internal Quaternion Yaw(float s) => track.Frame(s);
+        /// A bell board's turn (route.rs board_yaw): square to the line, then BoardTurn toward the coaches coming at it,
+        /// so that a passenger sees its face, not its edge, as he lets go 7-13 m before it.
+        internal const float BoardTurn = 35f;
+        internal Quaternion BoardRot(int i)
+        {
+            var t = Targets[i]; var at = Beside(t.x, t.y, t.z); var coming = (Beside(t.x - 10f, 0, t.z) - at).normalized;
+            Quaternion a = Yaw(t.x) * Quaternion.Euler(0, BoardTurn, 0), b = Yaw(t.x) * Quaternion.Euler(0, -BoardTurn, 0);
+            return Mathf.Abs(Vector3.Dot(a * Vector3.right, coming)) >= Mathf.Abs(Vector3.Dot(b * Vector3.right, coming)) ? a : b;
+        }
         internal float Ground(Vector3 local, float fallback)
         {
             var world = root.TransformPoint(local);
@@ -128,7 +137,7 @@ namespace StarlightCabaret
                 }
                 s.Box("Iron", new Vector3(0, (foot - at.y - .42f) / 2, 0), new Vector3(.12f, at.y - foot - .42f, .12f));
                 s.Box("Iron", new Vector3(0, .52f, 0), new Vector3(.05f, .22f, .05f));
-                boards[i] = Show("Route bell board " + i, s, transform, at, Yaw(t.x));
+                boards[i] = Show("Route bell board " + i, s, transform, at, BoardRot(i));
                 // The painted target with its garland and bells (Meshy), its face to the line.
                 if (modelled) models.Place("route_bell_board", boards[i].transform, Vector3.zero, Quaternion.Euler(0, faceSide > 0 ? 90 : -90, 0), Vector3.one);
                 var c = boards[i].AddComponent<BoxCollider>(); c.size = new Vector3(.12f, .84f, .84f);
@@ -611,11 +620,25 @@ namespace StarlightCabaret
         /// Where to look to throw from `from` at `pace` (the train's speed added by the world) so as to meet bell board 1.
         internal static Vector3 ProbeLead(Vector3 from, float pace, int target)
         {
-            var me = Instance; if (me == null) return Vector3.forward; var t = Targets[target]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z));
-            int coach = Mathf.Max(0, me.Aboard()); var to = board - from; var heading = me.root.TransformDirection(me.track.Heading(me.CoachS(coach)));
-            float time = to.magnitude / pace; var aim = to;
-            for (int i = 0; i < 20; i++) { aim = to / time - heading * me.Speed + Vector3.up * (9.81f * time / 2); time *= aim.magnitude / pace; }
-            return aim;
+            // As the world flies it (route_tests.rs lead): gravity, the round ball's free damping 0.2 at 50 Hz, the coach's
+            // pace on top; and a ball still behind the eye leaves from the hand in front (route_world.rs route_thrown).
+            var me = Instance; var cam = Camera.main; if (me == null || !cam) return Vector3.forward; var t = Targets[target]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z));
+            int coach = Mathf.Max(0, me.Aboard()); var carry = me.root.TransformDirection(me.track.Heading(me.CoachS(coach))).normalized * me.Speed; var eye = cam.transform.position;
+            Vector3 start = from, way = Solve(start, carry, pace, board);
+            for (int k = 0; k < 4; k++) if (Vector3.Dot(from - eye, way) < .35f) { start = eye + way * .55f - Vector3.up * .12f; way = Solve(start, carry, pace, board); }
+            return way;
+        }
+        static Vector3 Solve(Vector3 from, Vector3 carry, float pace, Vector3 board)
+        {
+            var aim = board;
+            for (int i = 0; i < 40; i++) { var way = (aim - from).normalized; aim += board - Nearest(from, way * pace + carry, board); }
+            return (aim - from).normalized;
+        }
+        static Vector3 Nearest(Vector3 from, Vector3 v, Vector3 board)
+        {
+            const float dt = .02f; var p = from; var best = from; float d0 = float.MaxValue;
+            for (int i = 1; i < 250; i++) { v += Vector3.down * 9.81f * dt; v *= 1f / (1f + .2f * dt); p += v * dt; float d = (p - board).magnitude; if (d < d0) { d0 = d; best = p; } else if (d > d0 + 2f) break; }
+            return best;
         }
         /// For the probe's close-ups: everything drawn wherever the eye is, the fox standing still beside the line.
         internal static bool ProbeShowAll;

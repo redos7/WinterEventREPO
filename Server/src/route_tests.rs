@@ -427,6 +427,74 @@ mod route_aim {
         }
         (r.activities.route.hits > before, miss)
     }
+    /// Things put down on the floor of a moving coach (the mail bag, a snowball, a cord handle's kind of box) stay where
+    /// they lie in it through 30 s at cruise, curves and the speeding up included: how far each drifts in the coach.
+    pub(crate) fn drift_in_the_coach(start: f32, seconds: f32) -> Vec<(String, f32, f32)> {
+        let mut r = rider(0, start);
+        let held = r.map.clone();
+        let track = Track::new(&held);
+        r.activities.speed = 0.;
+        let first = r.map.props.iter().position(|p| p.kind == "route_mail").unwrap();
+        let now = crate::activities::Activities::clock(r.tick);
+        (r.activities.route.mail, r.activities.route.mail_held) = (now, now);
+        r.physics.bodies[r.props[first].body].set_body_type(RigidBodyType::Dynamic, true);
+        // A ball packed out of the crate and let go on the floor.
+        r.action(1, Action::SnowMake).unwrap();
+        let (lump, _, _, _) = *r.activities.route.crated.last().unwrap();
+        let ball = r.snow.lumps[lump].prop;
+        r.activities.route.crated.clear();
+        r.physics.bodies[r.props[ball].body].set_body_type(RigidBodyType::Dynamic, true);
+        let floor = 0.94 + 0.15;
+        let things = [("mail bag", first, [-0.1, floor + 0.27, 0.9]), ("snowball", ball, [0.15, floor + 0.12, -0.6])];
+        let frame = |r: &Room| {
+            let cs = r.activities.progress - 5.30;
+            (r.map.point(track.at(cs).to_array()), track.frame(cs))
+        };
+        let (o, q) = frame(&r);
+        for (_, prop, local) in things {
+            let b = &mut r.physics.bodies[r.props[prop].body];
+            b.set_position(Pose::from_parts(o + q * Vector::from_array(local), q), true);
+            b.set_linvel(Vector::ZERO, true);
+        }
+        for _ in 0..crate::ticks(1.) {
+            r.step();
+        }
+        let local_of = |r: &Room, prop: usize| {
+            let (o, q) = frame(r);
+            q.inverse() * (r.physics.bodies[r.props[prop].body].translation() - o)
+        };
+        let rest: Vec<Vector> = things.iter().map(|(_, p, _)| local_of(&r, *p)).collect();
+        r.activities.speed = 0.;
+        r.activities.direction = 1;
+        let mut worst = vec![0f32; things.len()];
+        for _ in 0..crate::ticks(seconds as f64) {
+            r.activities.route.mail_held = crate::activities::Activities::clock(r.tick);
+            r.step();
+            for (k, (_, p, _)) in things.iter().enumerate() {
+                worst[k] = worst[k].max((local_of(&r, *p) - rest[k]).length());
+            }
+            if std::env::var("RED_DRIFT_TRACE").is_ok() && r.tick % 25 == 0 {
+                let b = &r.physics.bodies[r.props[ball].body];
+                eprintln!("DT tick {} speed {:.2} ball local {:.2?} type {:?} lump {:?} bag local {:.2?}", r.tick, r.activities.speed, local_of(&r, ball).to_array(), b.body_type(), r.snow.lumps[lump].state, local_of(&r, first).to_array());
+            }
+        }
+        things.iter().enumerate().map(|(k, (n, p, _))| (n.to_string(), worst[k], (local_of(&r, *p) - rest[k]).length())).collect()
+    }
+    #[test]
+    fn a_bag_and_a_snowball_put_down_in_the_moving_coach_stay_where_they_lie() {
+        for (name, worst, _) in drift_in_the_coach(150., 30.) {
+            assert!(worst < 0.03, "{name} moved {worst:.3} m in the coach in 30 s (speeding up, curves)");
+        }
+    }
+    #[test]
+    #[ignore]
+    fn measure_things_lying_in_the_moving_coach() {
+        for start in [20., 90., 160., 200.] {
+            for (name, worst, end) in drift_in_the_coach(start, 30.) {
+                eprintln!("DRIFT from s {start}: {name} moved up to {:.3} m in the coach, {:.3} m at the end", worst, end);
+            }
+        }
+    }
     /// A correctly led throw from any seat of the coach rings any board; a throw at the board itself (no lead) never does.
     #[test]
     fn a_led_throw_from_any_seat_rings_each_board_and_an_unled_one_does_not() {
