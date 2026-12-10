@@ -81,7 +81,7 @@ namespace StarlightCabaret
                 {
                     var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
                     entry.name = "Quest desk";
-                    SetAction(entry, role == "host" ? "Квест" : role == "dj" ? "Пульт диджея" : "Оператор", () => { if (role == "dj") DjDesk.Show(false); else QuestConsole.Open(role); });
+                    SetAction(entry, role == "host" ? "Ведущий" : role == "dj" ? "Пульт диджея" : "Оператор", () => { if (role == "dj") DjDesk.Show(false); else QuestConsole.Open(role); });
                     var slot = removed.FirstOrDefault(r => r.parent == entry.transform.parent);
                     if (slot) entry.gameObject.AddComponent<MenuPin>().Follow = slot;
                     else Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
@@ -146,7 +146,7 @@ namespace StarlightCabaret
             // The DJ's desk takes its own Esc (it may stand on a pause page nobody opened); the pause page waits.
             if (popup.GetComponent<DjDesk>()) return false;
             if (!popup.GetComponent<CabaretSkinPicker>() && !popup.GetComponent<CabaretRoster>() && !popup.GetComponent<QuestConsole>()) return true;
-            if (CurrentPage(MenuManager.instance) == popup.GetComponent<MenuPage>() && SemiFunc.InputDown(InputKey.Back))
+            if (CurrentPage(MenuManager.instance) == popup.GetComponent<MenuPage>() && !QuestConsole.Typing && SemiFunc.InputDown(InputKey.Back))
                 popup.ButtonEvent();
             return false;
         }
