@@ -768,7 +768,7 @@ namespace StarlightCabaret
             list.Add(("mail-crane", W(MailS - 2.4f, -3.6f, 2.3f), W(MailS, MailSide - .3f, MailUp)));
             var t = Targets[1]; list.Add(("bell-board", W(t.x - 3f, t.y * .35f, 2.2f), W(t.x, t.y, t.z)));
             var v = me.village.transform; list.Add(("village", v.TransformPoint(new Vector3(16, 7, 0)), v.TransformPoint(new Vector3(-3, 1, 0))));
-            var house = v.GetComponentsInChildren<Transform>().FirstOrDefault(x => x.name == "Route model route_house"); if (house) list.Add(("village-house", house.TransformPoint(new Vector3(7, 2.2f, 4)), house.TransformPoint(new Vector3(0, 1.6f, 0))));
+            var house = v.GetComponentsInChildren<Transform>().FirstOrDefault(x => x.name == "Route model route_house"); if (house) list.Add(("village-house", house.TransformPoint(new Vector3(7.5f, 2.0f, 1.5f)), house.TransformPoint(new Vector3(2f, 1.3f, 0))));
             // On foot (1.65 m over the ground): a bell board, the crane, the village's sign and its lit houses.
             Vector3 F(float s, float side) { var l = me.Beside(s, side, 0); return me.root.TransformPoint(new Vector3(l.x, me.Ground(l, l.y) + 1.65f, l.z)); }
             list.Add(("foot-bell-board", F(Targets[0].x - 4, Targets[0].y * 1.6f), W(Targets[0].x, Targets[0].y, Targets[0].z)));

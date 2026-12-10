@@ -61,7 +61,8 @@ namespace StarlightCabaret
             foreach (var hit in Physics.RaycastAll(world + Vector3.up * 30, Vector3.down, 80, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
             {
                 if (hit.collider.GetComponentInParent<Rigidbody>() || hit.collider.transform.IsChildOf(transform)) continue;
-                float y = root.InverseTransformPoint(hit.point).y; if (y < rail - .6f && y > rail - 14f) { best = y; break; }
+                // The lowest surface in reach is the ground (the trestle's beams and a tree's boughs are over it).
+                float y = root.InverseTransformPoint(hit.point).y; if (y < rail - .6f && y > rail - 14f) best = float.IsNaN(best) ? y : Mathf.Min(best, y);
             }
             if (float.IsNaN(best)) best = sights.Ground(local, rail - 3f);
             return (holder.transform.localRotation * Vector3.zero).y + best - holder.transform.localPosition.y;
@@ -169,7 +170,7 @@ namespace StarlightCabaret
             // at s 122 square three trunks stood in the ice).
             stream = Holder("Route frozen stream", StreamS); stream.transform.localRotation *= Quaternion.Euler(0, StreamTurn, 0);
             // Short of the village's houses: its western arm ends 4 m before the nearest of them.
-            var houses = sights.village ? sights.village.GetComponentsInChildren<MeshRenderer>().Where(m => m.bounds.size.y > 2f && Mathf.Max(m.bounds.size.x, m.bounds.size.z) > 2.5f).Select(m => m.bounds).ToList() : new List<Bounds>();
+            var houses = sights.village ? sights.village.GetComponentsInChildren<MeshRenderer>().Where(m => m.name.StartsWith("Route model route_house") || m.name.StartsWith("Route model route_chapel") || m.name.StartsWith("Route village house") || m.name.StartsWith("Route village chapel")).Select(m => m.bounds).ToList() : new List<Bounds>();
             Vector3 Point(float u) => stream.transform.parent.TransformPoint(stream.transform.localPosition + stream.transform.localRotation * new Vector3(-u, 0, Mathf.Sin(u * .12f) * 1.6f));
             for (iceFrom = -22; iceFrom < 0; iceFrom += 1) { var w = Point(iceFrom); if (houses.All(b => Vector2.Distance(new Vector2(w.x, w.z), new Vector2(Mathf.Clamp(w.x, b.min.x, b.max.x), Mathf.Clamp(w.z, b.min.z, b.max.z))) > 4f + 2.9f)) break; }
             // The ice lies on the ground of the hollow, cross-section by cross-section: at the lower of its two banks, so that
