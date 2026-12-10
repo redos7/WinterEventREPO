@@ -36,7 +36,9 @@ def unity(v): return [round(float(v[0]), 4), round(float(v[2]), 4), round(float(
 MATS = {
     'oak':      ('wood',   [(0, (.115, .070, .040)), (.45, (.215, .135, .078)), (.8, (.300, .200, .120)), (1, (.46, .36, .25))], .72, 0, dict(wear=.9)),
     'pine':     ('wood',   [(0, (.20, .13, .075)), (.5, (.33, .22, .13)), (.85, (.42, .30, .18)), (1, (.52, .42, .30))], .74, 0, dict(wear=.6)),
-    'board':    ('wood',   [(0, (.150, .100, .065)), (.5, (.250, .175, .110)), (.85, (.330, .245, .160)), (1, (.40, .32, .22))], .80, 0, dict(wear=.4)),
+    # 2.25 pass 4 (stall-e): boards and the counter's panels lifted (they stayed dark under the lamps: the back and left
+    # walls read black, the counter front dark teal); same grain and wear, a little less rough so they catch the warm light
+    'board':    ('wood',   [(0, (.205, .140, .090)), (.5, (.335, .240, .152)), (.85, (.430, .322, .212)), (1, (.52, .42, .29))], .74, 0, dict(wear=.4)),
     'counter':  ('wood',   [(0, (.20, .12, .07)), (.45, (.34, .22, .12)), (.8, (.46, .32, .19)), (1, (.66, .55, .40))], .55, 0, dict(wear=1.6)),
     'shingle':  ('shingle',[(0, (.07, .065, .06)), (.25, (.17, .15, .13)), (1, (.30, .27, .23))], .85, 0, {}),
     'canvas':   ('stripes',[(0, (.33, .040, .035)), (.2, (.50, .075, .055)), (.8, (.70, .63, .50)), (1, (.84, .78, .64))], .88, 0, dict(width=.25)),
@@ -45,7 +47,7 @@ MATS = {
     'iron':     ('noise',  [(0, (.030, .030, .032)), (1, (.085, .080, .075))], .55, .85, dict(scale=30)),
     'brass':    ('noise',  [(0, (.42, .28, .10)), (1, (.78, .58, .26))], .32, 1, dict(scale=12)),
     'petrol':   ('noise',  [(0, (.020, .075, .085)), (1, (.040, .120, .130))], .30, 0, dict(scale=8)),
-    'paint':    ('panel',  [(0, (.055, .150, .105)), (.5, (.075, .190, .135)), (.51, (.80, .70, .48)), (1, (.86, .76, .52))], .55, 0, {}),
+    'paint':    ('panel',  [(0, (.120, .285, .205)), (.5, (.155, .345, .250)), (.51, (.82, .72, .50)), (1, (.88, .78, .54))], .50, 0, {}),
     'chalk':    ('noise',  [(0, (.035, .045, .040)), (1, (.075, .090, .080))], .92, 0, dict(scale=40)),
     'pine_needles': ('noise', [(0, (.020, .065, .030)), (.6, (.045, .135, .060)), (1, (.11, .22, .10))], .85, 0, dict(scale=60)),
     'ribbon':   ('flat',   [(0, (.55, .045, .040))], .45, 0, {}),
@@ -762,7 +764,9 @@ def glow_bake(body, lit, panes=(), bulbs=()):
                        # the lit windows wash their frames and sills outside
                        ((-1.62, .44, 1.62), 6), ((1.62, .44, 1.62), 6), ((0, BACK_Y + .45, 1.62), 14),
                        # (and a low wash on the back's crate, sled and broom, as if from the window above)
-                       ((0, BACK_Y + .9, .9), 10)):
+                       ((0, BACK_Y + .9, .9), 10),
+                       # 2.25 pass 4: the lit snow before the counter throws a little warm light back on its front panels
+                       ((-.8, -2.45, .35), 7), ((.8, -2.45, .35), 7)):
         l = bpy.data.lights.new('glow', 'POINT'); l.energy = energy; l.color = (1, .70, .42); l.shadow_soft_size = .15
         o = bpy.data.objects.new('glow', l); o.location = at; sc.collection.objects.link(o); lights.append(o)
     # 2.25 pass 3: the outside garland bulbs (back gable, side eaves) wash the walls under them warm
