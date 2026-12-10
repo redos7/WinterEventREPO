@@ -301,6 +301,8 @@ fn the_safe_side_and_the_archive_side_are_walled_apart_and_only_the_one_at_the_s
     // Left alone with nobody pressing, the room runs out.
     g.secs(g.room("safe")["remaining"].as_f64().unwrap() + 1.);
     assert_eq!(g.result("safe").unwrap()["outcome"], "timeout");
+    // (The team stays in the room for the end's beat, then goes back.)
+    g.secs(3.);
     assert!((2..=4).all(|a| g.wing(a).is_none()), "everybody is back in the hall");
 }
 

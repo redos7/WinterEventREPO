@@ -379,4 +379,25 @@ impl Room {
         let over = c.over;
         (c, told, over, burned)
     }
+    /// A curling match ends (quest_score.rs): the other side's result and points are booked here, by the score, and
+    /// this side's outcome is the score's too (a draw is won by both). Alone, or skipped, the outcome stands.
+    fn curling_book_rival(&mut self, index: usize, outcome: Outcome) -> Outcome {
+        let Some(run) = self.quest.runs[index].as_ref() else { return outcome };
+        let PuzzleState::Curling(c) = &run.state else { return outcome };
+        if c.rival == 0 || outcome == Outcome::Skipped || run.ended.is_some() {
+            return outcome;
+        }
+        let side = |mine: u32, theirs: u32| if mine >= theirs { Outcome::Solved } else { Outcome::Timeout };
+        let (red, blue) = (side(c.score[0], c.score[1]), side(c.score[1], c.score[0]));
+        let (rival, level, mistakes, limit, penalty) = (c.rival, run.level, run.mistakes, run.limit, run.penalty);
+        let seconds = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
+        let points = if blue == Outcome::Solved { room_points(level, limit, seconds + penalty, mistakes).0 } else { 0 };
+        self.quest.results.push(QuestResult { team: rival, room: index, outcome: blue, seconds, mistakes, level, points });
+        if blue == Outcome::Solved {
+            for who in self.quest.members(rival) {
+                self.quest_award(who, points, false);
+            }
+        }
+        red
+    }
 }
