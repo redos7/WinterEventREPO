@@ -391,6 +391,8 @@ pub enum Action {
         #[serde(default)]
         brightness: Option<u8>,
     },
+    /// Host only (2.25): how hard snowballs knock people down, 0 off, 1 mild, 2 normal, 3 wild (snow.rs SNOW_FELL_FIGHT).
+    SnowFight { level: u8 },
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -1031,6 +1033,7 @@ impl Room {
             Action::RoleGoto { actor: target } => return self.role_goto(actor, target),
             Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
             Action::HallLights { scene, screen_auto, brightness } => return self.hall_lights(actor, scene, screen_auto, brightness),
+            Action::SnowFight { level } => return self.snow_fight(actor, level),
             Action::Quest { command } => return self.quest_command(actor, command),
             Action::Screen { command } => return self.screen_command(actor, command),
             Action::QuestPress { button } => self.quest_press(actor, button)?,
