@@ -390,6 +390,9 @@ pub enum QuestCommand {
     Remove { actor: i32 },
     /// How hard the rooms started from now on are (a running room keeps its own).
     Difficulty { level: Difficulty },
+    /// The snow fight (2.25), 0 off .. 3 wild, as `Action::SnowFight`; here too because the Luxon adapter forwards
+    /// only the action names it knows, and `quest` is one of them.
+    SnowFight { level: u8 },
 }
 /// The evening as it is checkpointed (see `Room::saved`): the clock, team names, results, and people by
 /// name with their team and score. Actor numbers do not survive a restart, or even a reconnect; a name
@@ -1052,6 +1055,7 @@ impl Room {
                 self.quest_def()?;
                 self.quest.difficulty = level;
             }
+            QuestCommand::SnowFight { level } => return self.snow_fight(actor, level),
         }
         self.revision += 1;
         Ok(())
