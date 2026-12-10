@@ -95,8 +95,8 @@ namespace StarlightCabaret
             tolerance = K.Block(gauge, PrimitiveType.Cube, new Vector3(0, .43f, -.02f), new Vector3(.1f, .07f, .004f), Quaternion.identity, green, "Gauge band").transform;
             needle = new GameObject("Gauge needle").transform; needle.SetParent(gauge, false); needle.localPosition = Vector3.back * .04f;
             K.Block(needle, PrimitiveType.Cube, new Vector3(0, .2f, 0), new Vector3(.025f, .44f, .01f), Quaternion.identity, K.Lit(new Color(.65f, .1f, .08f), .2f, .5f, Color.black, owned), "Needle");
-            readout = K.Text(root, "Scales readout", gaugeAt + Vector3.down * .3f - gaugeNormal * .07f, Quaternion.LookRotation(gaugeNormal), new Vector2(.9f, .22f), .9f, new Color(.15f, .1f, .06f), font, owned);
-            wobble = K.Text(root, "Scales wobble", gaugeAt + Vector3.up * .72f - gaugeNormal * .07f, Quaternion.LookRotation(gaugeNormal), new Vector2(1.2f, .2f), .8f, new Color(1f, .4f, .3f), font, owned);
+            readout = K.Text(root, "Scales readout", gaugeAt + Vector3.down * .3f + gaugeNormal * .07f, Quaternion.LookRotation(-gaugeNormal), new Vector2(.9f, .22f), .9f, new Color(.15f, .1f, .06f), font, owned);
+            wobble = K.Text(root, "Scales wobble", gaugeAt + Vector3.up * .72f + gaugeNormal * .07f, Quaternion.LookRotation(-gaugeNormal), new Vector2(1.2f, .2f), .8f, new Color(1f, .4f, .3f), font, owned);
             // Easy: the needle is also at the column's foot, on the north side.
             var foot = new Vector3(pivot.x, 1.6f, pivot.z + .42f);
             floorReadout = K.Text(root, "Scales floor readout", foot, Quaternion.LookRotation(Vector3.back), new Vector2(1.4f, .3f), 1.2f, new Color(1f, .86f, .5f), font, owned);
@@ -115,6 +115,9 @@ namespace StarlightCabaret
             for (int b = 0; b < 7; b++) K.Block(gate, PrimitiveType.Cube, new Vector3(-1.35f + b * .45f, 1.6f, 0), new Vector3(.07f, 3.2f, .07f), Quaternion.identity, iron, "Gate bar");
             for (int b = 0; b < 3; b++) K.Block(gate, PrimitiveType.Cube, new Vector3(0, .5f + b * 1.1f, 0), new Vector3(3f, .08f, .08f), Quaternion.identity, iron, "Gate rail");
             voice = K.Voice(root, pivot, 28, owned); gallerySound = K.Voice(root, gaugeAt, 16, owned);
+            // The hall's big sign over the gate wall.
+            var sign = K.Text(root, "Scales hall sign", new Vector3(pivot.x + 2f, 5.6f, north + .5f), Quaternion.LookRotation(Vector3.forward), new Vector2(8f, 1.8f), 6f, new Color(1f, .86f, .5f), font, owned);
+            sign.text = "<b>ЖИВЫЕ ВЕСЫ</b>\n<size=55%>робот весит 60 кг · встаньте на чаши, ставьте гири · стрелку видно только с галереи — читающий говорит «легче», «тяжелее», «замри»</size>";
         }
 
         /// The board's and the mission line's words.
