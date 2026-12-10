@@ -321,6 +321,14 @@ namespace StarlightCabaret
             var sleigh = c.Find("Route sleigh"); if (sleigh) list.Add(("sleigh", sleigh.TransformPoint(new Vector3(3.2f, 2.0f, 3.2f)), sleigh.TransformPoint(new Vector3(0, .9f, 0))));
             var st = me.stream.transform; var ice = st.Find("Route stream ice"); float iy = ice ? ice.GetComponent<MeshFilter>().sharedMesh.bounds.center.y : 0;
             list.Add(("stream-top", st.TransformPoint(new Vector3(0, iy + 14f, -10)), st.TransformPoint(new Vector3(0, iy, 0)))); list.Add(("stream", st.TransformPoint(new Vector3(-16, iy + 5f, 9)), st.TransformPoint(new Vector3(-2, iy + .5f, 0)))); list.Add(("stream-skater", st.TransformPoint(new Vector3(-12, iy + 1.8f, 5)), st.TransformPoint(new Vector3(-6, iy + 1f, 0))));
+            // On foot, at a person's eye over the ground (1.65 m): the crossing from the road both ways, the stream from its
+            // banks and under the trestle, the fox's run beside the line.
+            Vector3 Foot(Transform t, float x, float z) { var p = t.TransformPoint(new Vector3(x, 0, z)); var l = me.root.InverseTransformPoint(p); return me.root.TransformPoint(new Vector3(l.x, me.sights.Ground(l, l.y) + 1.65f, l.z)); }
+            list.Add(("foot-crossing-road-west", Foot(c, 10, 0), Foot(c, 0, 0) - Vector3.up * 1.2f)); list.Add(("foot-crossing-road-east", Foot(c, -10, .5f), Foot(c, 0, 0) - Vector3.up * 1.2f));
+            list.Add(("foot-crossing-edge", Foot(c, 6, 3.5f), Foot(c, 6, 0) - Vector3.up * 1.6f));
+            list.Add(("foot-stream-bank", Foot(st, -8, 5), Foot(st, -2, 0) - Vector3.up * 1.4f)); list.Add(("foot-stream-under-trestle", Foot(st, 3, -4), Foot(st, -3, 2) - Vector3.up * 1.2f));
+            list.Add(("foot-stream-east-end", Foot(st, -20, 4), Foot(st, -14, 0) - Vector3.up * 1.4f));
+            list.Add(("foot-fox-path", W(FoxFrom + 6, FoxSide + 3, 0) + Vector3.up * 1.65f, W(FoxFrom + 16, FoxSide, 0)));
             var f = me.fox.transform; list.Add(("fox", f.position + me.root.TransformDirection(me.track.Frame(FoxFrom + 12) * new Vector3(-2.2f, 1.0f, 1.2f)), f.position + Vector3.up * .3f));
             return list;
         }

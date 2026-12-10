@@ -764,9 +764,18 @@ namespace StarlightCabaret
             var t = Targets[1]; list.Add(("bell-board", W(t.x - 3f, t.y * .35f, 2.2f), W(t.x, t.y, t.z)));
             var v = me.village.transform; list.Add(("village", v.TransformPoint(new Vector3(16, 7, 0)), v.TransformPoint(new Vector3(-3, 1, 0))));
             var house = v.GetComponentsInChildren<Transform>().FirstOrDefault(x => x.name == "Route model route_house"); if (house) list.Add(("village-house", house.TransformPoint(new Vector3(7, 2.2f, 4)), house.TransformPoint(new Vector3(0, 1.6f, 0))));
+            // On foot (1.65 m over the ground): a bell board, the crane, the village's sign and its lit houses.
+            Vector3 F(float s, float side) { var l = me.Beside(s, side, 0); return me.root.TransformPoint(new Vector3(l.x, me.Ground(l, l.y) + 1.65f, l.z)); }
+            list.Add(("foot-bell-board", F(Targets[0].x - 4, Targets[0].y * 1.6f), W(Targets[0].x, Targets[0].y, Targets[0].z)));
+            list.Add(("foot-mail-crane", F(MailS + 4, MailSide - 3.5f), W(MailS, MailSide, MailUp)));
+            var sign = v.GetComponentsInChildren<Transform>().FirstOrDefault(x => x.name == "Route village sign");
+            if (sign) list.Add(("foot-village-sign", sign.TransformPoint(new Vector3(5, 0, 1.5f)) + Vector3.up * 1.65f, sign.TransformPoint(new Vector3(0, 1.3f, 0))));
+            list.Add(("foot-village-houses", v.TransformPoint(new Vector3(14, 0, -8)) + Vector3.up * (1.65f + me.Ground(v.localPosition + new Vector3(14, 0, -8), 0) - v.localPosition.y), v.TransformPoint(new Vector3(0, 1.5f, -10))));
+            list.Add(("village-from-line-night", W(110, 4, 4.4f), v.TransformPoint(new Vector3(0, 1.5f, -12))));
             list.AddRange(RouteExtras.ProbeViews());
             return list;
         }
+        internal static Vector3 ProbeBoardAt(int target) { var me = Instance; if (me == null) return Vector3.zero; var t = Targets[target]; return me.root.TransformPoint(me.Beside(t.x, t.y, t.z)); }
         internal static float ProbeToBoard(int target) { var me = Instance; if (me == null) return 999; var t = Targets[target]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z)); var cam = Camera.main; return cam ? (board - cam.transform.position).magnitude : 999; }
     }
 }
