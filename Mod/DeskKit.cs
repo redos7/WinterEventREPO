@@ -213,7 +213,8 @@ namespace StarlightCabaret
                 var keys=UnityEngine.InputSystem.Keyboard.current;
                 bool ctrl=keys!=null&&(keys.leftCtrlKey.isPressed||keys.rightCtrlKey.isPressed||keys.leftCommandKey.isPressed);
                 if(ctrl&&keys.vKey.wasPressedThisFrame){string paste=(GUIUtility.systemCopyBuffer??"").Replace("\n"," ").Replace("\r"," ").Trim();Value=(Value+paste);if(Value.Length>most)Value=Value.Substring(0,most);edited=true;}
-                if(Input.GetKeyDown(KeyCode.Escape)||keys!=null&&keys.escapeKey.wasPressedThisFrame)Focus(false);
+                // Enter or Esc lets go (from either input path: the legacy text carries Enter only on some systems).
+                if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)||keys!=null&&(keys.escapeKey.wasPressedThisFrame||keys.enterKey.wasPressedThisFrame||keys.numpadEnterKey.wasPressedThisFrame))Focus(false);
                 if(edited)changed(Value);
             }
             else events.Clear();
