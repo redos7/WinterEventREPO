@@ -79,7 +79,7 @@ namespace StarlightCabaret
         }
         readonly Dictionary<int, Walker> walkers = new Dictionary<int, Walker>();
         readonly List<int> gone = new List<int>();
-        sealed class Lump { internal Vector3 Last, Rolled; internal float Vy, Seen; internal bool Air; internal readonly Furrow Trail = new Furrow(); }
+        sealed class Lump { internal Vector3 Last, Rolled; internal float Vy, Fall, Seen; internal bool Air; internal readonly Furrow Trail = new Furrow(); }
         readonly Dictionary<int, Lump> lumps = new Dictionary<int, Lump>();
         float nextSample, nextFill, lastFill, nextNote = 30; int noted;
         internal static int Stamped, Recycled;
@@ -1124,13 +1124,14 @@ namespace StarlightCabaret
                 if ((at - eye).sqrMagnitude > Reach * Reach) continue;
                 if (!lumps.TryGetValue(i, out var l)) { lumps.Add(i, new Lump { Last = at, Rolled = at, Seen = now }); continue; }
                 float dt = now - l.Seen; l.Seen = now;
-                if (dt <= 0 || dt > .6f || held) { End(l.Trail); l.Last = l.Rolled = at; l.Air = held; continue; }
+                // (a lump is rolled by dragging it with the grab: held, it still leaves its track while it touches the snow)
+                if (dt <= 0 || dt > .6f) { End(l.Trail); l.Last = l.Rolled = at; l.Air = held; continue; }
                 l.Vy = (at.y - l.Last.y) / dt; l.Last = at;
                 var ground = Under(at - Vector3.up * (r - .05f), out var point, out var normal);
                 bool touching = ground != Ground.None && at.y - r - point.y < .08f;
-                if (!touching) { End(l.Trail); l.Air = true; l.Rolled = at; continue; }
+                if (!touching) { End(l.Trail); if (!l.Air) l.Fall = 0; l.Fall = Mathf.Min(l.Fall, l.Vy); l.Air = true; l.Rolled = at; continue; }
                 // dropped: a round dent as wide as the lump; rolled: a track as wide as its flattened underside
-                if (l.Air && ground == Ground.Snow && r > .08f) Stamp(Kind.Dent, point, normal, Vector3.forward, r * 2.3f, r * 2.3f);
+                if (l.Air && ground == Ground.Snow && r > .08f && l.Fall < -1f) Stamp(Kind.Dent, point, normal, Vector3.forward, r * 2.3f, r * 2.3f);
                 l.Air = false;
                 var d = at - l.Rolled; d.y = 0;
                 if (ground == Ground.Snow && r > .06f) Plough(l.Trail, Kind.Roll, point, normal, d, r * 1.8f, Mathf.Max(.1f, r * .5f)); else End(l.Trail);
