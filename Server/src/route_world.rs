@@ -72,6 +72,23 @@ impl Room {
         let from_train = self.activities.speed.abs() > crate::route::COIN_TRAIN_SPEED && self.route_coach(actor).is_some();
         let now = crate::activities::Activities::clock(self.tick);
         self.activities.route.thrown.insert(prop, (actor, from_train, now));
+        // Aboard, a ball still behind the thrower's eye (packed from the crate behind his seat, the hold drags it round
+        // his own head) leaves from his hand in front: else it is thrown into his own back.
+        if let (Some(car), Some(p)) = (self.route_coach(actor), self.players.get(&actor)) {
+            let (eye, own) = (self.eye(p), p.collider);
+            let body = &self.physics.bodies[self.props[prop].body];
+            let (at, ball) = (body.translation(), self.props[prop].collider);
+            if let Some(way) = (body.linvel() - self.route_coach_velocity(car)).try_normalize() {
+                let hand = eye + way * crate::route::HAND_REACH - Vector::Y * 0.12;
+                let not_us = |h: ColliderHandle, _: &Collider| h != own && h != ball;
+                let to = hand - eye;
+                let clear = self.physics.cast_ray(&Ray::new(eye, to.normalize()), to.length() + 0.12, true, QueryFilter::default().predicate(&not_us)).is_none();
+                if (at - eye).dot(way) < 0.35 && clear {
+                    eprintln!("route: prop {prop} behind its thrower's eye ({:.2} m along the throw): let go from the hand", (at - eye).dot(way));
+                    self.physics.bodies[self.props[prop].body].set_translation(hand, true);
+                }
+            }
+        }
         if from_train {
             self.activities.route.balls += 1;
         }
@@ -199,6 +216,25 @@ impl Room {
         let track = crate::activities::Track::new(&map);
         let now = crate::activities::Activities::clock(self.tick);
         let progress = self.activities.progress;
+        // A ball glancing off a board rings it too, though it skims on unbroken (route.rs GLANCE_BLOW).
+        let dt = 1. / crate::ticks(1.) as f32;
+        let flying: Vec<usize> = self.activities.route.thrown.keys().copied().collect();
+        self.activities.route.flying.retain(|p, _| flying.contains(p));
+        for prop in flying {
+            let body = &self.physics.bodies[self.props[prop].body];
+            if !body.is_dynamic() {
+                continue;
+            }
+            let (v, at) = (body.linvel(), body.translation() - origin);
+            let Some(last) = self.activities.route.flying.insert(prop, v) else { continue };
+            let expected = (last + Vector::Y * (-9.81 * dt)) * (1. / (1. + 0.2 * dt));
+            if (v - expected).length() > crate::route::GLANCE_BLOW {
+                if let Some(i) = self.activities.route.glance(&map, at, now) {
+                    eprintln!("route: bell board {i} rung by a glancing ball (prop {prop}) at {:.2} {:.2} {:.2}", at.x, at.y, at.z);
+                    self.route_rung(Some(prop), i);
+                }
+            }
+        }
         // The cords: a handle hangs at its rest under the canopy; held, it follows the hand as far as the cord gives;
         // drawn far enough it blows the whistle (once until it is let back); let go, it swings back.
         for car in 0..crate::activities::TRAIN_CARS {

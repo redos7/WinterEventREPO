@@ -26,8 +26,18 @@ pub const MAIL: (f32, f32, f32) = (204., -1.35, 1.95);
 /// The bell boards: along the line, to the side, the board's height over the rail.
 pub const TARGETS: [(f32, f32, f32); 4] = [(221., -5.2, 1.6), (229., 5.4, 1.9), (237., -5.6, 1.7), (245., 5.0, 1.8)];
 /// A board's half size (wide, high, thick) and how near a burst must be to ring it.
-const BOARD: [f32; 3] = [0.42, 0.42, 0.06];
+pub const BOARD: [f32; 3] = [0.42, 0.42, 0.06];
 const RING_REACH: f32 = 1.0;
+/// How far each board is turned from facing straight across the line toward the coaches coming at it (degrees): seen
+/// from a seat as the ball is let go (7-13 m before it), a board square to the line is nearly edge-on (2-3 degrees wide)
+/// and a ball meets it glancing and skims off it unbroken.
+pub const BOARD_TURN: f32 = 35.;
+/// A thrown ball that is turned this hard (m/s) within this reach of a board's centre has struck it: the bell rings even
+/// if the ball, glancing, skims on unbroken.
+pub const GLANCE_BLOW: f32 = 2.0;
+pub const GLANCE_REACH: f32 = 0.8;
+/// Where a ball thrown aboard from behind its thrower's eye is let go from instead: this far along the throw.
+pub const HAND_REACH: f32 = 0.55;
 const WHISTLE_EVERY: f32 = 4.;
 const SHOW_EVERY: f32 = 25.;
 /// Seconds a caught bag lies untouched before it is hung on its crane again.
@@ -77,6 +87,8 @@ pub struct Route {
     paid_board: BTreeMap<(i32, usize), (i32, i32)>,
     /// Who threw a prop, from the moving train or not, and when (route_world.rs).
     pub thrown: BTreeMap<usize, (i32, bool, i32)>,
+    /// The thrown balls' pace a tick ago, to tell a glancing blow on a board (route_world.rs).
+    pub flying: BTreeMap<usize, Vector>,
     /// Balls lying on the crates: lump, coach, crate, when packed (clock).
     pub crated: Vec<(usize, usize, usize, i32)>,
     /// The prop whose burst snow.rs is telling of this moment.
@@ -111,10 +123,10 @@ pub fn colliders(map: &Map) -> Vec<BoxDef> {
         let h = (track.at(s + 0.55) - track.at(s - 0.55)).normalize();
         (-h.x).atan2(-h.z).to_degrees()
     };
-    for (s, side, up) in TARGETS {
+    for (i, (s, side, up)) in TARGETS.into_iter().enumerate() {
         let c = beside(&track, s, side, up);
-        // Thin across the line: the board faces the passengers going by.
-        out.push(BoxDef { name: "Route bell board".into(), center: c.to_array(), size: [BOARD[2] * 2., BOARD[1] * 2., BOARD[0] * 2.], yaw: yaw(s) });
+        // Thin across the line, turned toward the coaches coming at it: the board faces the passengers coming by.
+        out.push(BoxDef { name: "Route bell board".into(), center: c.to_array(), size: [BOARD[2] * 2., BOARD[1] * 2., BOARD[0] * 2.], yaw: board_yaw(&track, i) });
         let foot = beside(&track, s, side, -2.4);
         let mid = (c + foot) * 0.5 - Vector::Y * 0.21;
         out.push(BoxDef { name: "Route bell post".into(), center: mid.to_array(), size: [0.12, (c.y - foot.y - 0.42).max(0.2), 0.12], yaw: yaw(s) });
@@ -123,6 +135,27 @@ pub fn colliders(map: &Map) -> Vec<BoxDef> {
     let post = beside(&track, s, side - 0.75, 0.);
     out.push(BoxDef { name: "Route mail crane".into(), center: (post + Vector::Y * (up * 0.5 - 0.6)).to_array(), size: [0.16, up + 1.4, 0.16], yaw: yaw(s) });
     out
+}
+
+/// A board's yaw (degrees, as BoxDef has it): square to the line, then turned BOARD_TURN toward where the train comes from.
+pub fn board_yaw(track: &Track, i: usize) -> f32 {
+    let (s, side, up) = TARGETS[i];
+    let h = (track.at(s + 0.55) - track.at(s - 0.55)).normalize();
+    let square = (-h.x).atan2(-h.z).to_degrees();
+    let c = beside(track, s, side, up);
+    let coming = (beside(track, s - 10., 0., up) - c).normalize();
+    // The face is the box's local x (either side); of the two turns, the one whose face looks more at the coming train.
+    let face = |yaw: f32| (glam_rot(yaw) * Vector::X).dot(coming).abs();
+    if face(square + BOARD_TURN) >= face(square - BOARD_TURN) { square + BOARD_TURN } else { square - BOARD_TURN }
+}
+/// The face's normal (toward the line) of board `i`, in the map's own measure.
+pub fn board_normal(track: &Track, i: usize) -> Vector {
+    let (s, side, up) = TARGETS[i];
+    let n = glam_rot(board_yaw(track, i)) * Vector::X;
+    if n.dot(track.at(s) - beside(track, s, side, up)) >= 0. { n } else { -n }
+}
+fn glam_rot(yaw: f32) -> crate::physics::Rotation {
+    crate::physics::Rotation::from_rotation_y(yaw.to_radians())
 }
 
 impl Route {
@@ -168,6 +201,14 @@ impl Route {
     pub fn burst(&mut self, map: &Map, at: Vector, now: i32) -> Option<usize> {
         let track = Track::new(map);
         let i = TARGETS.iter().position(|(s, side, up)| beside(&track, *s, *side, *up).distance(at) < RING_REACH)?;
+        self.rings[i] = now;
+        self.hits += 1;
+        Some(i)
+    }
+    /// A thrown ball turned hard at `at` (the map's own measure): the board it struck glancing, if any (rung).
+    pub fn glance(&mut self, map: &Map, at: Vector, now: i32) -> Option<usize> {
+        let track = Track::new(map);
+        let i = TARGETS.iter().position(|(s, side, up)| beside(&track, *s, *side, *up).distance(at) < GLANCE_REACH)?;
         self.rings[i] = now;
         self.hits += 1;
         Some(i)
