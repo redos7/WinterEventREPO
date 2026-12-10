@@ -355,8 +355,11 @@ namespace StarlightCabaret
         {
             const float Step=NativeStockMotor.Step;
             float half=Crouched?CrouchSeg:.65f;floorContact=false;
-            if(!Cast(Position+Vector3.up*Above,half,Vector3.down*(Above+ContactDistance+.01f),out var floor)||floor.normal.y<=.5f)return;
-            float gap=floor.distance-Above-Skin;if(gap>=ContactDistance)return;
+            // (2.25 crawl) The cast starts no higher than the room over the body: begun inside a table over a crawler, a cast
+            // meets it at once and Unity calls that a floor facing up (the 0.425 m body was put on the table).
+            float above=Above;if(Low&&Crouched&&Cast(Position,half,Vector3.up*Above,out var roof)&&roof.distance>0)above=Mathf.Max(0,roof.distance-.01f);
+            if(!Cast(Position+Vector3.up*above,half,Vector3.down*(above+ContactDistance+.01f),out var floor)||floor.normal.y<=.5f)return;
+            float gap=floor.distance-above-Skin;if(gap>=ContactDistance)return;
             floorContact=true;floorDepth=Mathf.Max(0,-gap);
             // In it: four fifths of the way out this step; above it, no nearer than the floor.
             floorMove=gap<0?Mathf.Max(Velocity.y,-gap*.8f/Step):Mathf.Max(Velocity.y,-gap/Step);

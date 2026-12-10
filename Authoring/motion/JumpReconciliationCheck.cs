@@ -9,12 +9,14 @@ static class JumpReconciliationCheck{
  // A flat floor at y=0 under a capsule whose feet are `half`+0.2 under its middle (Stock2 capsule radius .19).
  // --crawl <case> (2.25): a slab over the way, 3 m wide... no end sideways, from z SlabFrom to SlabTo, its underside at
  // SlabAt (0.8 m; --gap) and 0.2 m thick. A capsule (radius 0.2, as the floor's) swept against it in 2 mm steps.
- static bool slab;static float SlabFrom=3,SlabTo=7,SlabAt=.8f;
- static float SlabGap(Vector3 c,float half,out Vector3 n){float zc=Mathf.Clamp(c.z,SlabFrom,SlabTo),lo=c.y-half,hi=c.y+half,top=SlabAt+.2f;
+ static bool slab;static float SlabFrom=3,SlabTo=7,SlabAt=.8f,SlabThick=.2f;
+ static float SlabGap(Vector3 c,float half,out Vector3 n){float zc=Mathf.Clamp(c.z,SlabFrom,SlabTo),lo=c.y-half,hi=c.y+half,top=SlabAt+SlabThick;
   float dy=hi<SlabAt?hi-SlabAt:lo>top?lo-top:0,dz=c.z-zc;n=new Vector3(0,dy,dz);float m=n.magnitude;
-  if(m<1e-6f){n=c.y<SlabAt+.1f?Vector3.down:Vector3.up;return -.2f;}n/=m;return m-.2f;}
+  if(m<1e-6f){n=c.y<SlabAt+SlabThick/2?Vector3.down:Vector3.up;return -.2f;}n/=m;return m-.2f;}
  static bool Slab(Vector3 c,float half,Vector3 d,out RaycastHit hit){hit=default;float len=d.magnitude;if(len<1e-6f)return false;
-  for(float a=0;a<=len+.015f;a+=.002f){var p=c+d/len*a;if(SlabGap(p,half,out var n)<=0){if(Vector3.Dot(n,d)>=0&&a>0)continue;hit.distance=Mathf.Max(0,a-.002f);hit.normal=n;hit.point=p;return true;}}return false;}
+  // (Begun inside it: as Unity has it, met at once, the normal against the sweep.)
+  if(SlabGap(c,half,out _)<=0){hit.distance=0;hit.normal=-d/len;hit.point=c;return true;}
+  for(float a=0;a<=len+.015f;a+=.002f){var p=c+d/len*a;if(SlabGap(p,half,out var n)<=0){if(Vector3.Dot(n,d)>=0)continue;hit.distance=Mathf.Max(0,a-.002f);hit.normal=n;hit.point=p;return true;}}return false;}
  static bool Floor(Vector3 c,float half,Vector3 d,out RaycastHit hit){
   if(slab&&Slab(c,half,d,out var sh)){if(!FloorOnly(c,half,d,out var fh)||fh.distance>sh.distance){hit=sh;return true;}hit=fh;return true;}
   return FloorOnly(c,half,d,out hit);}
@@ -94,7 +96,7 @@ static class JumpReconciliationCheck{
    return (Last.i,false);}}
  static int Main(string[] args){
   System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
-  bool ticked=args.Contains("--ticked");deckMode=args.Contains("--deck")||args.Contains("--deck-off");deckOff=args.Contains("--deck-off");noCurve=args.Contains("--no-curve");float rtt=Arg(args,"--rtt",0)/1000f;float loss=Arg(args,"--loss",0)/100f;float fps=Arg(args,"--fps",60);int seed=(int)Arg(args,"--seed",1);bool csv=args.Contains("--csv");int ci=Array.IndexOf(args,"--crawl");if(ci>=0){crawl=args[ci+1];slab=!args.Contains("--no-slab");SlabAt=Arg(args,"--gap",.8f);CrawlCase(crawl);}int ri=Array.IndexOf(args,"--rider");if(ri>=0){rider=args[ri+1];RiderCase(rider);noRiders=args.Contains("--no-riders");}
+  bool ticked=args.Contains("--ticked");deckMode=args.Contains("--deck")||args.Contains("--deck-off");deckOff=args.Contains("--deck-off");noCurve=args.Contains("--no-curve");float rtt=Arg(args,"--rtt",0)/1000f;float loss=Arg(args,"--loss",0)/100f;float fps=Arg(args,"--fps",60);int seed=(int)Arg(args,"--seed",1);bool csv=args.Contains("--csv");int ci=Array.IndexOf(args,"--crawl");if(ci>=0){crawl=args[ci+1];slab=!args.Contains("--no-slab");SlabAt=Arg(args,"--gap",.8f);SlabThick=Arg(args,"--thick",.2f);CrawlCase(crawl);}int ri=Array.IndexOf(args,"--rider");if(ri>=0){rider=args[ri+1];RiderCase(rider);noRiders=args.Contains("--no-riders");}
   var rng=new System.Random(seed);float J()=>(float)rng.NextDouble()*.010f;
   var start=new Vector3(0,.85f,0);
   NativeMotionPrediction Make(bool t){var p=new NativeMotionPrediction(Floor){Stock2=true,Ticked=t,Low=crawl!=null&&!args.Contains("--old-crouch")};p.Authoritative(1,start,Vector3.zero,false,0,false,0,null);return p;}
