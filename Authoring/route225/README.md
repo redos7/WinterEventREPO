@@ -100,3 +100,12 @@ chimney end is at its local −Z.** To drop it into the engine's place, give it 
 
 The models are Meshy text-to-3D, PBR, 2k, with one material each. The prompts are in `manifest.json` next to the GLBs
 and are copied into `RouteModels.json` under `prompts`.
+
+## Sounds (route pass 2)
+
+`sounds/gen.sh` asks Unity AI (ElevenLabs Sound Effects V3, through the Unity CLI wrapper in the operator's
+unity-ai-trial checkout) for five sounds; each call leaves its provenance sidecar `sounds/*.unityai.json` (40 points
+in all). The runtime copies are `Audio/route-*.wav` (mono 22.05 kHz 16-bit, leading silence trimmed, peak-normalised to
+-3 dBFS with ffmpeg): `route-coin-reward` (the thrower's coin), `route-cord-pull` (the whistle cord), `route-mail-grab`
+(the bag off its hook), `route-sleigh-bells` (the sleigh at the level crossing), `route-fox-bark` (the fox). The level
+crossing rings the estate's own `Audio/crossing.wav`.
