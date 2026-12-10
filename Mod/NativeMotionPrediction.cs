@@ -195,8 +195,7 @@ namespace StarlightCabaret
         // standing its pace back every step: 0.31 m/s for a walk, 1.30 for a sprint; the world: 0.31, 1.30); two
         // walking into each other stop; one brushing past somebody standing slides round him and leaves him where he
         // stands (his grip is more than half of what pushes him sideways). Somebody seated or on a berth is a body the
-        // world holds (kinematic): he stops one like a wall. A capsule met from above or below is ground (one stands on
-        // a head as on anything). The others are where the world will have them at the step the world runs this tick:
+        // world holds (kinematic): he stops one like a wall. The others are where the world will have them at the step the world runs this tick:
         // where they were sent, carried on by the speed sent with them for that long (at most 0.3 s); one pushed is
         // carried on from where this foresight pushed him. Foreseen only on the express (the carriage's own frame, where
         // they stand still while it goes), and on the ground too if RidersOnGround.
@@ -258,7 +257,7 @@ namespace StarlightCabaret
                 bool met=metAt.TryGetValue(r.Id,out var last)&&last.tick+1==riderTick;
                 float now=met?last.along:Vector3.Dot(turn*r.Pace,d);
                 float given=r.Fixed?0:idle?(floorMoves?0:now):now+(own-now)*.5f;
-                bool held=r.Fixed||Mathf.Abs(d.y)>.5f;
+                bool held=r.Fixed;
                 if(gap<ContactDistance&&gap<0){float out_=Mathf.Min(.05f,held?-gap:-gap*.5f);Position-=d*out_;if(!held)Push(r.Id,back*(d*out_));gap=0;}
                 float allowed=Mathf.Max(0,gap)/Step;
                 if(gap>=ContactDistance||uA-given<=allowed)
@@ -297,7 +296,7 @@ namespace StarlightCabaret
                 var d=new Vector3(r.At.x-ownLocal.x,0,r.At.z-ownLocal.z);float dist=d.magnitude;
                 float ha=Crouched?.30f:.65f,hb=r.Crouched?.30f:.65f;bool level=Mathf.Abs(r.At.y-ownLocal.y)<ha+hb;
                 float pace=new Vector2(r.Pace.x,r.Pace.z).magnitude;
-                if(level&&dist>1e-4f&&dist-Reach<.03f&&Mathf.Abs(Vector3.Dot(r.Pace-ownPace,d/dist))<.25f&&Vector3.Dot(r.Pace,d)>.05f)
+                if(level&&dist>1e-4f&&dist-Reach<.03f&&Mathf.Abs(Vector3.Dot(r.Pace-ownPace,d/dist))<.25f&&Mathf.Abs(Vector3.Dot(r.Pace,d/dist))>.1f)
                 {leaning[r.Id]=true;if(!freePace.ContainsKey(r.Id))freePace[r.Id]=pace<2.5f?Vector3.zero:r.Pace;}
                 else{leaning[r.Id]=false;if(dist-Reach>.05f)freePace[r.Id]=r.Pace;}
             }
@@ -307,24 +306,14 @@ namespace StarlightCabaret
         // apart the two surfaces are.
         Vector3 Gap(Vector3 o,float ha,float hb,out float gap)
         {
-            float dy=o.y-Position.y,over=Mathf.Max(0,Mathf.Abs(dy)-ha-hb);
-            var d=new Vector3(o.x-Position.x,Mathf.Sign(dy)*over,o.z-Position.z);float dist=d.magnitude;
+            // (Along the ground only: one wholly above the other's head meets nothing. The world never lets a jump from
+            // the floor land on a head, feet rising 1.47 m to a head at 1.70: the jumper is pushed back and falls in front;
+            // a foresight that stood him on a moving head put him a metre off.)
+            if(Mathf.Abs(o.y-Position.y)>=ha+hb+Reach){gap=float.PositiveInfinity;return Vector3.forward;}
+            var d=new Vector3(o.x-Position.x,0,o.z-Position.z);float dist=d.magnitude;
             gap=dist-Reach;
             if(dist<1e-4f){var f=new Vector3(Velocity.x,0,Velocity.z);return f.sqrMagnitude>1e-6f?f.normalized:Vector3.forward;}
             return d/dist;
-        }
-        // Standing on one of them: the stock footing ball (0.15 round the feet) reaches his capsule.
-        bool OnRider(Vector3 center,float feet)
-        {
-            if(riderTick==0||Riders.Count==0||!RiderFrame(out var at,out var turn))return false;
-            var foot=center+Vector3.down*feet;
-            foreach(var r in Riders)
-            {
-                if(!RiderAt(r,at,turn,false,r.Pace,out var o,out _))continue;
-                float hb=r.Crouched?.30f:.65f;var p=new Vector3(o.x,Mathf.Clamp(foot.y,o.y-hb,o.y+hb),o.z);
-                if((foot-p).sqrMagnitude<(.15f+.2f)*(.15f+.2f)&&foot.y>o.y)return true;
-            }
-            return false;
         }
         // The floor as the engine meets it (PhysX, as Unity sets it up and Server/src/physics/physx.rs too: a contact
         // offset of 0.01 a shape). Whether the body touches the floor is decided as the step begins: further than the
@@ -389,8 +378,6 @@ namespace StarlightCabaret
             const float Step=NativeStockMotor.Step;
             float half=Crouched?.30f:.65f,feet=Crouched?.50f:.85f;
             bool stood=Footing(Position,half,feet,out int under);
-            // (On a head: a footing, and the floor under the one stood on.)
-            if(!stood&&OnRider(Position,feet)){stood=true;under=Deck;}
             DeckFooting(stood,under);
             groundOff=Mathf.Max(0,groundOff-Step);groundHold-=Step;bool was=grounded;
             if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=true;}
