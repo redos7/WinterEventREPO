@@ -247,6 +247,9 @@ namespace StarlightCabaret
                         string fit=playing!=0||sending==0?"":most>0&&sending>most?" · не войдёт: в команде "+sending+", мест "+most:sending<least?" · мало: в команде "+sending:"";
                         // Without teams a start is refused (the line under the list says to deal first); the button stays where it always is.
                         if(playing==0)lines.Add((title+" — свободна"+(fit.Length>0?fit:least>1?" · от "+least+" игроков":""),new (string,UnityAction)[]{("Старт",()=>Do(new JObject{{"do","start"},{"team",team},{"room",id}}))}));
+                        // 2.25: a curling room nobody has thrown in yet takes a second team: the match.
+                        else if((string)roomDefs[i]["puzzle"]?["type"]=="curling"&&((int?)run["state"]?["rival"]??0)==0&&((int?)run["state"]?["delivered"]??0)==0&&team!=playing&&sending>0)
+                            lines.Add((title+" — "+TeamLabel(teams,playing)+" ждёт соперника",new (string,UnityAction)[]{("Соперник",()=>Do(new JObject{{"do","start"},{"team",team},{"room",id}}))}));
                         else lines.Add((title+" — "+TeamLabel(teams,playing)+" · "+Clock((int?)run["remaining"]??0)+" · ош. "+((int?)run["mistakes"]??0)+LevelTag(run["level"]),new (string,UnityAction)[]{("Подсказка",()=>Do(new JObject{{"do","hint"},{"room",id}})),(confirming=="skip"+id?"Точно?":"Пропуск",()=>Confirmed("skip"+id,"пропустить «"+title+"» для "+TeamLabel(teams,playing),()=>Do(new JObject{{"do","skip"},{"room",id}})))}));
                     }
                     break;
