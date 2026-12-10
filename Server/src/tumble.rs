@@ -106,7 +106,7 @@ impl Room {
             .players
             .iter()
             .filter(|(actor, p)| p.tumble.is_none() && p.seat.is_none() && !p.role.flying && !self.activities.berths.contains(actor))
-            .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), if p.crouched { 0.20 } else { 0.55 }))
+            .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation(), p.eye_lift() + if p.crouched { 0.20 } else { 0.55 }))
             .collect();
         let fast: Vec<(i32, Vector, Vector)> = self
             .players
