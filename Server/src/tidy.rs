@@ -11,6 +11,13 @@
 
 /// A minute untouched.
 pub const LITTER_TICKS: u32 = 60 * TICK_HZ;
+/// The market stall's own things (2.25: the hand bell, the mugs and the cocoa tin on its counter, the logs by its
+/// woodpile, kinds `stall_*`) go back sooner, half a minute after they were last touched away from their places:
+/// they are there to be picked up and rung, shaken and thrown, and the counter is not to stand bare for long.
+pub const STALL_TIDY_TICKS: u32 = 30 * TICK_HZ;
+fn tidy_after(kind: &str) -> u32 {
+    if kind.starts_with("stall_") { STALL_TIDY_TICKS } else { LITTER_TICKS }
+}
 /// Slower than this (m/s, rad/s) is lying still: a body at rest on the solver trembles a little. (On PhysX every
 /// prop of the map dropped 0.3 m is under 0.025 m/s and 0.05 rad/s within 0.3 s and asleep, at 0, by 0.8 s.)
 const STILL_PACE: f32 = 0.08;
@@ -116,7 +123,7 @@ impl Room {
             if puffed {
                 break;
             }
-            if held[i] || busy[i] || self.props[i].still <= LITTER_TICKS {
+            if held[i] || busy[i] || self.props[i].still <= tidy_after(&self.map.props[i].kind) {
                 continue;
             }
             let def = &self.map.props[i];
@@ -399,6 +406,36 @@ mod tidy_regression {
         r.quest_finish(index, Outcome::Skipped);
         steps(&mut r, 10);
         assert!(place(&r, chest).distance(home) < 0.05, "the run over, it goes home");
+    }
+    #[test]
+    fn the_stalls_things_go_back_half_a_minute_after_they_were_left_and_a_gift_still_waits_its_minute() {
+        let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let stall: Vec<usize> = map.props.iter().enumerate().filter(|(_, p)| p.kind.starts_with("stall_")).map(|(i, _)| i).collect();
+        assert_eq!(stall.len(), 6, "the bell, the cocoa tin, two mugs, two logs");
+        let bell = map.props.iter().position(|p| p.kind == "stall_bell").unwrap();
+        let gift = map.props.iter().position(|p| p.kind == "gift").unwrap();
+        let counter = map.stall.as_ref().unwrap().counter;
+        let mut r = at(1, counter[0] - 1.5, counter[2] + 1.5);
+        // Everything stands still where it was put (on the counter, by the woodpile) and nothing is due.
+        for &i in &stall {
+            assert!(place(&r, i).distance(r.props[i].home.translation) < 0.02, "{} stands where it was authored: {:?}", map.props[i].kind, place(&r, i));
+        }
+        let home = r.props[bell].home.translation;
+        let me = r.physics.bodies[r.players[&1].body].translation();
+        // Rung, carried off and dropped on the snow; a gift likewise, at the same moment.
+        drop_at(&mut r, bell, me + Vector::new(-2.5, -0.4, 0.5));
+        let gift_home = r.props[gift].home.translation;
+        drop_at(&mut r, gift, gift_home + Vector::new(1.5, 0.3, 0.));
+        let lay = place(&r, bell);
+        assert!(lay.distance(home) > 1.5, "it lies away from the counter: {lay:?}");
+        steps(&mut r, STALL_TIDY_TICKS - 120);
+        assert!(place(&r, bell).distance(lay) < 0.05, "not yet: half a minute is half a minute");
+        steps(&mut r, 120);
+        let body = &r.physics.bodies[r.props[bell].body];
+        assert!(body.translation().distance(home) < 0.05 && body.is_dynamic(), "back on the counter, still a thing to pick up");
+        assert!(place(&r, gift).distance(gift_home) > 0.5, "the gift keeps its minute");
+        steps(&mut r, LITTER_TICKS);
+        assert!(place(&r, gift).distance(gift_home) < 0.05, "and then goes home too");
     }
     #[test]
     fn a_tables_cup_left_on_the_floor_goes_back_to_its_table_in_a_minute() {
