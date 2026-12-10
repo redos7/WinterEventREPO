@@ -140,6 +140,7 @@ namespace StarlightCabaret
             {
                 string name = (string)part["name"];
                 var v = ((JArray)part["vertices"]).Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
+                Places.Flatten(v); // (2.25) the drifts let down under the places off the paths, as the server's map has them
                 var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add((int)q[0]); t.Add((int)q[1]); t.Add((int)q[2]); }
                 if (v.Length == 0 || t.Count == 0) continue;
                 var mesh = new Mesh { name = name, indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
