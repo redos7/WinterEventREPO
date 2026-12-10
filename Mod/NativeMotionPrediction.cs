@@ -240,26 +240,32 @@ namespace StarlightCabaret
             var back=new Quaternion(-turn.x,-turn.y,-turn.z,turn.w);
             foreach(var r in Riders)
             {
-                bool still=!r.Fixed&&new Vector2(r.Pace.x,r.Pace.z).sqrMagnitude<.09f&&Mathf.Abs(r.Pace.y)<1f;
                 // Pressed against this body when the world last told (Classify): his own pace is what he did before
                 // they met (standing: nothing, and he is pushed); his speed sent is the pair's.
+                bool still=!r.Fixed&&new Vector2(r.Pace.x,r.Pace.z).sqrMagnitude<.09f&&Mathf.Abs(r.Pace.y)<1f;
                 bool touching=!r.Fixed&&!still&&leaning.TryGetValue(r.Id,out bool lean)&&lean;
                 var ownPace=touching&&freePace.TryGetValue(r.Id,out var free)?free:r.Pace;
                 if(!RiderAt(r,at,turn,touching,ownPace,out var o,out var pace))continue;
                 float hb=r.Crouched?.30f:.65f;
                 var d=Gap(o,ha,hb,out float gap);
-                if(gap>=ContactDistance)continue;
                 bool idle=still||touching&&new Vector2(ownPace.x,ownPace.z).sqrMagnitude<.09f;
                 float uA=Vector3.Dot(Velocity,d),own=idle?0:Vector3.Dot(pace,d);
                 // What he goes at as the step begins (what the last step that met him left, else what was sent), and
                 // what he is given: his legs close half the way from it to his own pace; asking for nothing, the floor
                 // of a moving carriage gives him its pace (none over it), one at rest nothing.
-                float now=metAt.TryGetValue(r.Id,out var met)&&met.tick+1==riderTick?met.along:Vector3.Dot(turn*r.Pace,d);
-                float given=r.Fixed?0:idle?(floorMoves||still?0:now):now+(own-now)*.5f;
+                bool met=metAt.TryGetValue(r.Id,out var last)&&last.tick+1==riderTick;
+                float now=met?last.along:Vector3.Dot(turn*r.Pace,d);
+                float given=r.Fixed?0:idle?(floorMoves?0:now):now+(own-now)*.5f;
                 bool held=r.Fixed||Mathf.Abs(d.y)>.5f;
-                if(gap<0){float out_=Mathf.Min(.05f,held?-gap:-gap*.5f);Position-=d*out_;if(!held)Push(r.Id,back*(d*out_));gap=0;}
-                float allowed=gap/Step;
-                if(uA-given<=allowed)continue;
+                if(gap<ContactDistance&&gap<0){float out_=Mathf.Min(.05f,held?-gap:-gap*.5f);Position-=d*out_;if(!held)Push(r.Id,back*(d*out_));gap=0;}
+                float allowed=Mathf.Max(0,gap)/Step;
+                if(gap>=ContactDistance||uA-given<=allowed)
+                {
+                    // Not met this step: one the foresight met goes on as he was left (sliding to a stop on a floor at
+                    // rest, the Idle grip alone on him; his legs taking him back to his pace).
+                    if(met&&!r.Fixed){float next=idle?(floorMoves?0:Mathf.Max(0,given-2*PairGrip)):given;Push(r.Id,back*(d*((next-own)*Step)));if(Mathf.Abs(next-own)>.01f)metAt[r.Id]=(riderTick,next);}
+                    continue;
+                }
                 if(held){Velocity+=d*(given+allowed-uA);continue;}
                 float common=(uA+given)*.5f,grip=PairGrip*((idle?1:0)+(ownIdle?1:0));
                 float vn=common>0?Mathf.Max(0,common-grip):Mathf.Min(0,common+grip);
