@@ -1,0 +1,11 @@
+{
+  "editor": "6000.3.28f1",
+  "target": "StandaloneWindows64/D3D11",
+  "bundle": "403384f0cdba9092997c0061a619bb9f176998567af3fef451bd879f220617a9",
+  "sources": {
+    "Assets/Editor/SnowBundle.cs": "c5ce0af28bf08cf41f483c1143e40532f2a99b17a1d2ffb0f50932669e36d2a7",
+    "Assets/Snow.shader": "6b114e7082c9585416b28f7c1c4bbe17d8332f715e032c487bde6f2fdc655c6d",
+    "Assets/SnowRipples.png": "7e26257d0c476cd6f2bb50e12db373fe7898943e522ee4e4c663758d2cc5fa0e",
+    "Assets/Spindrift.shader": "0d34b6523f0b7d1328937f19790342e2b4de5b81bd7d83dc47dcb48615b15ea2"
+  }
+}

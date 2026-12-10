@@ -47,11 +47,11 @@ namespace StarlightCabaret
 
         void Awake()
         {
-            Props = Trees = MovedTrees = Lamps = RangeTriangles = TerrainTriangles = 0; LineLights.Clear(); snowSurfaces.Clear();
+            Props = Trees = MovedTrees = Lamps = RangeTriangles = TerrainTriangles = 0; LineLights.Clear(); snowSurfaces.Clear(); Instance = this;
             try { Build(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds unavailable: " + e.GetType().Name + " " + e.Message); }
         }
-        void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
+        void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (Instance == this) Instance = null; }
 
         void Build()
         {
@@ -84,6 +84,8 @@ namespace StarlightCabaret
             if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
             try { Terrain(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
+            // (2.25 drifts-b: the snow's own shader on the paints of the lying snow, and the map's snow mask under it)
+            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, new Vector2(.8f, -.6f), crests);
             Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
         }
 
@@ -126,6 +128,8 @@ namespace StarlightCabaret
         {
             JObject terrain;
             using (var stream = typeof(Grounds).Assembly.GetManifestResourceStream("GroundsTerrain.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no terrain"))) terrain = JObject.Parse(reader.ReadToEnd());
+            if (terrain["crests"] is JArray tops) crests = tops.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
+            if (terrain["mask"] is JArray rect && rect.Count == 4) snowMask = new Vector4((float)rect[0], (float)rect[1], (float)rect[2], (float)rect[3]);
             foreach (var cut in terrain["cut"])
             {
                 string name = (string)cut["part"], material = (string)cut["material"];
@@ -143,7 +147,10 @@ namespace StarlightCabaret
                 var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add((int)q[0]); t.Add((int)q[1]); t.Add((int)q[2]); }
                 if (v.Length == 0 || t.Count == 0) continue;
                 var mesh = new Mesh { name = name, indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
-                mesh.vertices = v; mesh.SetTriangles(t, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+                mesh.vertices = v; mesh.SetTriangles(t, 0);
+                // (2.25: the drifts bring their own normals, smooth across the seams of their quadtree and straight up where they meet the plain)
+                if (part["normals"] is JArray normals && normals.Count == v.Length) mesh.normals = normals.Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray(); else mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
                 var go = new GameObject(name); go.transform.SetParent(transform, false); go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterial = Paint((string)part["material"]);
                 renderer.shadowCastingMode = (bool?)part["collide"] == true ? ShadowCastingMode.Off : ShadowCastingMode.On; renderer.receiveShadows = true;
@@ -155,6 +162,20 @@ namespace StarlightCabaret
                 if ((bool?)part["snow"] == true) { CabaretGround.Mark(collider, transform, Materials.Type.Snow); snowSurfaces.Add(collider); }
             }
         }
+        // The top of the ground under a point of the world (2.25, for footprints and whatever else lies on the snow): the
+        // highest drift, embankment or gallery deck there (the very triangles the server collides with), else the plain or
+        // a raised floor of the grounds (the station's apron). True when a drift, the embankment or the deck is what is on
+        // top there; whether flat ground is snow at all is VenueModel.Snowy's to say. NaN before the grounds are built.
+        internal static bool SnowTop(Vector3 world, out float top)
+        {
+            top = float.NaN; var self = Instance; if (!self) return false;
+            var down = new Ray(new Vector3(world.x, world.y + 6f, world.z), Vector3.down); bool hit = false; float best = float.NegativeInfinity;
+            foreach (var c in snowSurfaces) if (c && c.enabled && c.Raycast(down, out var h, 12f) && h.point.y > best) { best = h.point.y; hit = true; }
+            var local = self.transform.InverseTransformPoint(world); float flat = self.transform.TransformPoint(new Vector3(local.x, self.GroundAt(local.x, local.z), local.z)).y;
+            top = hit && best > flat ? best : flat;
+            return hit && best > flat;
+        }
+        static Grounds Instance; Vector4 snowMask = new Vector4(-46, -70, 49, 33); Vector3[] crests;
         // Whether feet stand on the snow of a drift, the embankment or the gallery (the flat fields are VenueModel's).
         internal static bool OnDrift(Vector3 feet)
         {
@@ -397,6 +418,7 @@ namespace StarlightCabaret
         void Update()
         {
             float t = Time.time;
+            SnowSurface.Follow(transform);
             foreach (var f in fires) if (f.light) f.light.intensity = f.level * (1 - f.seed + f.seed * (.55f + .45f * Mathf.PerlinNoise(t * 3.1f, f.level * 7)) + f.seed * .25f * Mathf.Sin(t * 11.3f + f.level));
         }
 
