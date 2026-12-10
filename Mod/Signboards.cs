@@ -107,9 +107,13 @@ namespace StarlightCabaret
             foreach (var need in new[] { "Petrol", "Brass", "Fresh snow" }) if (!palette.ContainsKey(need)) throw new InvalidOperationException("estate material " + need + " missing");
             Strip();
             FestiveLettering.UseEstate(transform);
-            var batch = new FestiveLettering.Batch(transform, "Signboards");
+            // One batch per place (2.25 pass 2): each draws in one or two calls for its boards and one per face for its lettering, and
+            // is culled with its place (the Noel Express platform, Frost Halt, the station, the hall's door).
+            var batches = new Dictionary<string, FestiveLettering.Batch>();
             for (int i = 0; i < Boards.Length; i++)
             {
+                string place = i < 4 ? "Noel platform" : i < 8 ? "Frost Halt" : i < 13 ? "station" : "hall door";
+                if (!batches.TryGetValue(place, out var batch)) batches[place] = batch = new FestiveLettering.Batch(transform, "Signboards • " + place);
                 var b = Boards[i]; var look = Looks[i];
                 var normal = Quaternion.Euler(0, b.faces, 0) * Vector3.forward;
                 var spec = new FestiveLettering.SignSpec
@@ -121,8 +125,11 @@ namespace StarlightCabaret
                 if (b.says == null) names.Add((text, b.height > .8f, look.t));
                 Hung++;
             }
-            var boards = batch.Finish(like);
-            if (boards) { if (like) { var block = new MaterialPropertyBlock(); like.GetPropertyBlock(block); if (!block.isEmpty) boards.GetComponent<MeshRenderer>().SetPropertyBlock(block); } }
+            foreach (var batch in batches.Values)
+            {
+                var boards = batch.Finish(like);
+                if (boards && !FestiveLettering.Alive) { if (like) { var block = new MaterialPropertyBlock(); like.GetPropertyBlock(block); if (!block.isEmpty) boards.GetComponent<MeshRenderer>().SetPropertyBlock(block); } }
+            }
             Say(Unnamed);
             Debug.Log("[Starlight Cabaret] Signboards: " + Removed + " triangles of the old lettering removed, " + Hung + " boards hung, " + names.Count + " of them carry the server's name; festive faces " + FestiveLettering.FontsLoaded + (FestiveLettering.LastProblem != null ? " (" + FestiveLettering.LastProblem + ")" : ""));
         }

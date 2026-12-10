@@ -280,6 +280,8 @@ namespace StarlightCabaret
             var second = palette.TryGetValue("Berry", out var berry) ? berry : palette["Brass"];
             MakeDial(body.transform, c + new Vector3(0, dy, Dp / 2 + .11f), Vector3.forward, .9f, faceMaterial, palette["Ink"], second, palette["Brass"]);
             foreach (int sx in new[] { -1, 1 }) MakeDial(body.transform, c + new Vector3(sx * (W / 2 + .1f), dy, 0), Vector3.right * sx, .7f, faceMaterial, palette["Ink"], second, palette["Brass"]);
+            // 2.25 lettering: an enamel plate on the turret's base under the front dial.
+            try { FestiveLettering.Plaque(body.transform, "clock tower", Treatment.Enamel, new Vector3(c.x, (SnowTop(c.z + BD / 2) + top) / 2 + .03f, c.z + BD / 2 + Lap + .012f), Vector3.forward, new Vector2(2.1f, .3f), "ТОЧНОЕ ВРЕМЯ", "Clock tower plaque"); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Clock plaque: " + e.Message); }
             Set(DateTime.Now, 1);
             Debug.Log("[Starlight Cabaret] Clock tower built on the ridge (roof snow " + ridgeSnow.ToString("F2") + " there, " + slopeSnow.ToString("F2") + " 1.5 m down the slope): " + mesh.vertexCount + " vertices, " + dials.Count + " dials showing " + DateTime.Now.ToString("HH:mm:ss"));
         }
