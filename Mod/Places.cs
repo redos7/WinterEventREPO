@@ -41,7 +41,10 @@ namespace StarlightCabaret
         internal static bool LanternHung => instance && instance.sites.Any(s => s.Wire && s.Wire.enabled);
         internal static float DoorAngle => instance ? instance.sites.Select(s => s.DoorAngle).FirstOrDefault() : 0;
         internal static float LanternAngle => instance ? instance.sites.Select(s => s.LanternAngle).FirstOrDefault() : 0;
-        internal static int Creaks, Squeaks;
+        internal static int Creaks, Squeaks, Rings, IciclesBroken, IciclesWhole, PotsDressed;
+        internal static float BellAngle => instance ? instance.sites.Where(s => s.Bell).Select(s => s.BellAngle).FirstOrDefault() : 0;
+        internal static bool BellHung => instance && instance.sites.Any(s => s.Bell);
+        internal static bool InEcho => instance && instance.sites.Any(s => s.Echo && s.Echo.enabled && Camera.main && Vector3.Distance(Camera.main.transform.position, s.Echo.transform.position) < s.Echo.maxDistance);
         internal static Vector3 Centre(string id) => instance ? instance.sites.Where(s => s.Id == id).Select(s => s.Centre).FirstOrDefault() : Vector3.zero;
 
         sealed class Note { internal Vector3 At; internal Vector3 Along; internal string Text; internal Transform Shown; }
@@ -55,7 +58,15 @@ namespace StarlightCabaret
             internal Vector3 DoorAnchor, DoorAt, LanternAnchor, LanternAt; internal Transform Door, Lantern; internal LineRenderer Wire; internal Collider DoorBody; internal PlayerController Kept;
             internal Quaternion DoorHome, LanternHome; internal float DoorAngle, LanternAngle, LastDoorSpeed, LanternSpin, CreakAt = -9, SqueakAt = -9;
             internal AudioSource Voice; internal Light Lamp; internal bool Near;
+            // 2.25 pass 2: the hung lamp's own strength (the greenhouse), the grotto's icicles and echo, the belfry's bell, pots
+            internal float LampIntensity = -1, LampRange = -1;
+            internal readonly List<Icicle> Icicles = new List<Icicle>(); internal Mesh IcicleMesh; internal ParticleSystem Shards; internal bool IciclesDirty = true;
+            internal AudioReverbZone Echo;
+            internal Vector3 BellAnchor, BellAt, BellAxis; internal Transform Bell; internal AudioSource BellVoice; internal float BellAngle, BellSpin, Clapper, ClapperSpin, RungAt = -9;
+            internal readonly List<Transform> Pots = new List<Transform>(); internal float LookedFor = -9;
+            internal readonly Dictionary<Transform, Vector3> PropWas = new Dictionary<Transform, Vector3>();
         }
+        sealed class Icicle { internal Vector3 Top; internal float Length, Radius, Grow = 1, BrokenAt = -999; }
 
         internal void Bind(VenueModel venue) { estate = venue; }
         // Where the grounds' drifts are let down to the plain: under each place and before its door, eased back up round it.
@@ -94,8 +105,9 @@ namespace StarlightCabaret
         {
             try { Build(); Built++; }
             catch (Exception e) { Error = e.GetType().Name + ": " + e.Message; Debug.LogWarning("[Starlight Cabaret] Places: " + Error); }
+            SnowBurst.Struck += Struck;
         }
-        void OnDestroy() { if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
+        void OnDestroy() { SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
 
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Oak", out m) ? m : null;
         static Vector3 V(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
@@ -104,9 +116,10 @@ namespace StarlightCabaret
         {
             foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in renderer.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
             if (estate != null) foreach (var m in estate.Paints) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
+            MakePaints();
             JObject doc;
             using (var stream = typeof(Places).Assembly.GetManifestResourceStream("Places.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no places"))) doc = JObject.Parse(reader.ReadToEnd());
-            foreach (var name in new[] { "places-wind-boards", "places-door-creak-1", "places-door-creak-2", "places-lantern-squeak", "places-wagon-groan", "fire", "wood-03", "wood-06" })
+            foreach (var name in new[] { "places-wind-boards", "places-door-creak-1", "places-door-creak-2", "places-lantern-squeak", "places-wagon-groan", "fire", "wood-03", "wood-06", "places-bell", "ice-01", "ice-02", "ice-03", "ice-04", "ice-05", "ice-06" })
             {
                 using var s = typeof(Places).Assembly.GetManifestResourceStream("CabaretAudio." + name + ".wav"); if (s == null) continue;
                 using var r = new BinaryReader(s); var clip = EventFoley.ReadPcm(r, name); if (clip) { owned.Add(clip); clips[name] = clip; }
@@ -175,6 +188,39 @@ namespace StarlightCabaret
             // ---- the door and the lantern are props of the server's (NativeProps draws them); this dresses them
             if (place["door"] is JObject door) { site.DoorAnchor = V(door["anchor"]); site.DoorAt = V(door["position"]); }
             if (place["lantern"] is JObject lantern) { site.LanternAnchor = V(lantern["anchor"]); site.LanternAt = V(lantern["position"]); }
+            if (place["lamp"] is JObject lamp) { site.LampIntensity = (float)lamp["intensity"]; site.LampRange = (float)lamp["range"]; }
+            if (place["bell"] is JObject bell) { site.BellAnchor = V(bell["anchor"]); site.BellAt = V(bell["position"]); site.BellAxis = V(bell["axis"]).normalized; }
+            // ---- icicles that break when something meets them, and grow back (the grotto's): one mesh, rebuilt when they change
+            if (place["icicles"] is JArray icicles && icicles.Count > 0)
+            {
+                foreach (JObject i in icicles) site.Icicles.Add(new Icicle { Top = V(i["top"]), Length = (float)i["length"], Radius = (float)i["radius"] });
+                site.IcicleMesh = new Mesh { name = "Place icicles " + site.Id }; owned.Add(site.IcicleMesh); site.IcicleMesh.MarkDynamic();
+                var hung = new GameObject("Place icicles"); hung.transform.SetParent(site.Root.transform, false);
+                hung.AddComponent<MeshFilter>().sharedMesh = site.IcicleMesh; var ir = hung.AddComponent<MeshRenderer>(); ir.sharedMaterial = Paint("Icicle"); ir.shadowCastingMode = ShadowCastingMode.Off;
+                site.Detail.Add(hung); site.Shards = Shards(site.Root.transform); if (site.Shards) site.Detail.Add(site.Shards.gameObject);
+                IciclesWhole += site.Icicles.Count;
+            }
+            // ---- an echo: what is said or rung in there comes back (the stock reverb zone; it touches only what is heard inside)
+            if (place["reverb"] is JObject echo)
+            {
+                var zone = new GameObject("Place echo"); zone.transform.SetParent(site.Root.transform, false); zone.transform.localPosition = V(echo["at"]);
+                site.Echo = zone.AddComponent<AudioReverbZone>(); site.Echo.minDistance = (float)echo["near"]; site.Echo.maxDistance = (float)echo["far"];
+                site.Echo.reverbPreset = Enum.TryParse<AudioReverbPreset>((string)echo["preset"], out var preset) ? preset : AudioReverbPreset.Cave;
+            }
+            // ---- generated models that stand in a place (the orangery's lemon tree in its tub)
+            if (place["models"] is JArray standing) foreach (JObject m in standing)
+                {
+                    try
+                    {
+                        var model = Model((string)m["model"]); float k = (float)m["scale"];
+                        var stood = new GameObject("Place " + (string)m["model"]); stood.transform.SetParent(site.Root.transform, false);
+                        stood.transform.localRotation = Quaternion.Euler(0, (float)m["face"], 0); stood.transform.localScale = Vector3.one * k;
+                        stood.transform.localPosition = V(m["at"]) + Vector3.up * (-model.mesh.bounds.min.y * k - .02f);
+                        stood.AddComponent<MeshFilter>().sharedMesh = model.mesh; var sr = stood.AddComponent<MeshRenderer>(); sr.sharedMaterial = model.paint; sr.shadowCastingMode = ShadowCastingMode.On;
+                        site.Detail.Add(stood);
+                    }
+                    catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Places: model " + (string)m["model"] + ": " + e.Message); }
+                }
             // ---- sounds: the wind in the boards, the fire on the floor; creaks are played as things move
             foreach (JObject s in place["sounds"])
             {
@@ -278,8 +324,11 @@ namespace StarlightCabaret
             var at = V(note["at"]); var along = V(note["along"]).normalized; float w = (float)note["size"][0], h = (float)note["size"][1]; bool photo = (string)note["kind"] == "photo";
             var sheet = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(sheet.GetComponent<Collider>()); sheet.name = photo ? "Place photograph" : "Place letter";
             sheet.transform.SetParent(site.Root.transform, false); sheet.transform.localPosition = at + Vector3.up * .004f;
-            // Lying flat, its top toward `along` turned a quarter: a quad faces -z, so it is laid face up.
-            sheet.transform.localRotation = Quaternion.LookRotation(Vector3.down, along); sheet.transform.localScale = new Vector3(w, h, 1);
+            // Lying flat, its top toward `along` turned a quarter: a quad faces -z, so it is laid face up. One nailed to a post
+            // ("normal": the way it faces) stands upright, its top up.
+            if (note["normal"] is JArray facing) { var nf = V(facing).normalized; sheet.transform.localPosition = at + nf * .004f; sheet.transform.localRotation = Quaternion.LookRotation(-nf, Vector3.up); }
+            else sheet.transform.localRotation = Quaternion.LookRotation(Vector3.down, along);
+            sheet.transform.localScale = new Vector3(w, h, 1);
             var r = sheet.GetComponent<MeshRenderer>(); r.sharedMaterial = photo ? PhotoPaint() : PaperPaint(); r.shadowCastingMode = ShadowCastingMode.Off;
             string text = (string)note["text"];
             if (!photo && !string.IsNullOrEmpty(text) && font)
@@ -318,11 +367,17 @@ namespace StarlightCabaret
         // ---- the door's boards and the lantern's wire, put on the server's props as they appear
         void Dress(Site site)
         {
-            if (site.Door && site.Lantern) return;
+            // (Looked for twice a second, not every frame: five places, a hundred props.)
+            if (Time.time - site.LookedFor < .5f) return; site.LookedFor = Time.time;
+            site.Pots.RemoveAll(p => !p);
+            bool wantsBell = site.BellAt != Vector3.zero && !site.Bell, wantsPots = site.Id == "greenhouse" && site.Pots.Count < 3;
+            if (site.Door && site.Lantern && !wantsBell && !wantsPots) return;
             var props = GetComponent<NativeProps>(); if (!props) return;
             foreach (Transform child in props.transform)
             {
                 if (!child.name.StartsWith("Native prop ", StringComparison.Ordinal)) continue;
+                if (wantsBell && child.name.EndsWith("• bell", StringComparison.Ordinal) && (child.position - transform.TransformPoint(site.BellAt)).sqrMagnitude < 2.5f) { DressBell(site, child); wantsBell = false; continue; }
+                if (wantsPots && (child.name.EndsWith("• pot_plant", StringComparison.Ordinal) || child.name.EndsWith("• flower_pot", StringComparison.Ordinal)) && !site.Pots.Contains(child)) { if (DressPot(child)) site.Pots.Add(child); continue; }
                 if (!site.Door && child.name.EndsWith("• lodge_door", StringComparison.Ordinal) && (child.position - transform.TransformPoint(site.DoorAt)).sqrMagnitude < 4) DressDoor(site, child);
                 else if (!site.Lantern && child.name.EndsWith("• lantern", StringComparison.Ordinal) && (child.position - transform.TransformPoint(site.LanternAt)).sqrMagnitude < 2.5f) HangLantern(site, child);
             }
@@ -366,7 +421,213 @@ namespace StarlightCabaret
             site.Lamp = lantern.GetComponentInChildren<Light>();
             // In the lodge the fire already lights the room: the lantern is a warm point in it, not a second fire. By the wagon it
             // is the only light there is: it lights the buffer stop, the parcels and the wagon's broken door.
-            if (site.Lamp) { site.Lamp.intensity = site.Fire ? 1.1f : 1.9f; site.Lamp.range = site.Fire ? 4.5f : 7.5f; }
+            if (site.Lamp) { site.Lamp.intensity = site.LampIntensity > 0 ? site.LampIntensity : site.Fire ? 1.1f : 1.9f; site.Lamp.range = site.LampRange > 0 ? site.LampRange : site.Fire ? 4.5f : 7.5f; }
+        }
+
+        // ---- 2.25 pass 2: the paints the estate has none of (ice that holds light, glass, leaves, pots), generated models
+        void MakePaints()
+        {
+            var lit = WardrobeModels.LitShader();
+            Material Make(string name, Color colour, float smooth, Color glow, float alpha = 1)
+            {
+                if (palette.TryGetValue(name, out var had)) return had;
+                var m = new Material(lit) { name = "Places " + name }; owned.Add(m); palette[name] = m;
+                colour.a = alpha; m.color = colour; if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", colour);
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smooth); if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth); if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0);
+                if (glow.maxColorComponent > 0 && m.HasProperty("_EmissionColor")) { m.SetColor("_EmissionColor", glow); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+                if (alpha < 1) Clear(m);
+                return m;
+            }
+            // Ice that seems lit from within: blue, glossy, glowing a little of itself (no light of its own: emission only).
+            Make("Grotto ice", new Color(.30f, .55f, .82f), .82f, new Color(.035f, .12f, .30f));
+            Make("Grotto ice deep", new Color(.36f, .66f, .92f), .86f, new Color(.06f, .22f, .52f));
+            Make("Grotto floor", new Color(.50f, .70f, .86f), .92f, new Color(.02f, .07f, .16f));
+            Make("Grotto clear ice", new Color(.70f, .88f, 1f), .95f, new Color(.05f, .16f, .32f), .55f);
+            Make("Icicle", new Color(.78f, .9f, 1f), .95f, new Color(.07f, .18f, .34f), .7f);
+            // Glass: clear panes catch the lamp and the moon on their gloss; the lower ones are frosted over.
+            Make("Places glass", new Color(.55f, .66f, .70f), .96f, new Color(.03f, .024f, .016f), .22f);
+            Make("Places frost", new Color(.80f, .86f, .90f), .45f, new Color(.035f, .04f, .05f), .62f);
+            Make("Leaf", new Color(.10f, .26f, .09f), .38f, new Color(.004f, .012f, .004f));
+            Make("Pot", new Color(.52f, .25f, .13f), .16f, Color.clear);
+            Make("Soil", new Color(.10f, .07f, .05f), .05f, Color.clear);
+        }
+        static void Clear(Material m)
+        {
+            // The lit shader's own transparent mode (Standard: "Transparent"; URP Lit: surface 1), premultiplied so gloss stays.
+            if (m.HasProperty("_Mode")) m.SetFloat("_Mode", 3); if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1);
+            m.SetOverrideTag("RenderType", "Transparent");
+            if (m.HasProperty("_SrcBlend")) m.SetInt("_SrcBlend", (int)BlendMode.One); if (m.HasProperty("_DstBlend")) m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            if (m.HasProperty("_ZWrite")) m.SetInt("_ZWrite", 0);
+            m.DisableKeyword("_ALPHATEST_ON"); m.DisableKeyword("_ALPHABLEND_ON"); m.EnableKeyword("_ALPHAPREMULTIPLY_ON"); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = 3000;
+        }
+        readonly Dictionary<string, (Mesh mesh, Material paint)> models = new Dictionary<string, (Mesh, Material)>();
+        (Mesh mesh, Material paint) Model(string file)
+        {
+            if (models.TryGetValue(file, out var had)) return had;
+            var source = new StaticGltf("Grounds." + file + ".glb"); var doc = source.Document;
+            var mesh = new Mesh { name = "Places " + file }; owned.Add(mesh); source.FillMesh(mesh, 0, false); mesh.RecalculateBounds();
+            var primitive = doc["meshes"][0]["primitives"][0]; var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
+            var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
+            var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Places " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
+            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
+            map.Compress(true); map.Apply(false, true);
+            var paint = new Material(WardrobeModels.LitShader()) { name = "Places " + file }; owned.Add(paint);
+            if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
+            if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", file == "Bell" ? .55f : .2f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", file == "Bell" ? .55f : .2f);
+            if (paint.HasProperty("_Metallic")) paint.SetFloat("_Metallic", file == "Bell" ? .6f : 0);
+            if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", new Color(.035f, .04f, .055f) * NightLevels.Glow); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            return models[file] = (mesh, paint);
+        }
+        GameObject Fit(string file, Transform parent, Vector3 box, string name)
+        {
+            var model = Model(file); var b = model.mesh.bounds;
+            float k = Mathf.Min(box.x / Mathf.Max(b.size.x, .01f), box.y / Mathf.Max(b.size.y, .01f), box.z / Mathf.Max(b.size.z, .01f));
+            var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.localScale = Vector3.one * k;
+            go.transform.localPosition = -new Vector3(b.center.x, b.center.y, b.center.z) * k;
+            go.AddComponent<MeshFilter>().sharedMesh = model.mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = model.paint; r.shadowCastingMode = ShadowCastingMode.On;
+            return go;
+        }
+        // ---- the bell: the generated bronze bell on the server's prop; a clapper inside that the client swings, and the strike
+        void DressBell(Site site, Transform bell)
+        {
+            var body = bell.Find("Body"); if (!body) return;
+            try { Fit("Bell", bell, body.localScale, "Bell casting"); var plain = body.GetComponent<Renderer>(); if (plain) plain.enabled = false; }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Places: bell model: " + e.Message); }
+            site.Bell = bell;
+            // The bell is heard over the whole estate, fainter with distance (the stock 3D falloff, 4 m to 140 m).
+            site.BellVoice = bell.gameObject.AddComponent<AudioSource>(); site.BellVoice.playOnAwake = false; site.BellVoice.spatialBlend = 1; site.BellVoice.dopplerLevel = 0;
+            site.BellVoice.rolloffMode = AudioRolloffMode.Logarithmic; site.BellVoice.minDistance = 4; site.BellVoice.maxDistance = 140; site.BellVoice.priority = 40;
+            Debug.Log("[Starlight Cabaret] Places: the bell hangs on its pin");
+        }
+        void Ring(Site site, float strength, Vector3 at)
+        {
+            if (!site.BellVoice || !clips.TryGetValue("places-bell", out var clip) || Time.time - site.RungAt < .18f) return;
+            site.RungAt = Time.time; Rings++;
+            site.BellVoice.pitch = 1 + UnityEngine.Random.Range(-.012f, .012f);
+            site.BellVoice.PlayOneShot(clip, Mathf.Clamp(strength, .12f, 1f));
+        }
+        void SwingBell(Site site, float dt)
+        {
+            // The bell's turn about its pin, from the server's prop as drawn.
+            var pin = transform.TransformPoint(site.BellAnchor); var axis = transform.TransformDirection(site.BellAxis);
+            var hang = (site.Bell.position - pin).normalized; float angle = Vector3.SignedAngle(Vector3.down, Vector3.ProjectOnPlane(hang, axis), axis);
+            float spin = (angle - site.BellAngle) / Mathf.Max(dt, .001f); site.BellAngle = angle; site.BellSpin = Mathf.Lerp(site.BellSpin, spin, .5f);
+            // The clapper: its own short pendulum inside, carried by the bell; where it meets the lip (9 degrees off the bell's
+            // own line) the bell is struck, as hard as they met.
+            const float Reach = 9f;
+            site.ClapperSpin += (-Mathf.Sin(site.Clapper * Mathf.Deg2Rad) * 9.81f / .42f * Mathf.Rad2Deg - site.ClapperSpin * .6f) * dt;
+            site.Clapper += site.ClapperSpin * dt;
+            float off = site.Clapper - site.BellAngle;
+            if (Mathf.Abs(off) > Reach)
+            {
+                float meet = site.ClapperSpin - site.BellSpin;
+                if (Mathf.Sign(meet) == Mathf.Sign(off) && Mathf.Abs(meet) > 25) Ring(site, Mathf.Abs(meet) / 260f, site.Bell.position);
+                site.Clapper = site.BellAngle + Mathf.Sign(off) * Reach; if (Mathf.Sign(meet) == Mathf.Sign(off)) site.ClapperSpin = site.BellSpin - meet * .35f;
+            }
+        }
+        // ---- pots: the potted lemon (the generated model) and plain clay pots with earth in them
+        bool DressPot(Transform pot)
+        {
+            var body = pot.Find("Body"); if (!body) return false;
+            try
+            {
+                if (pot.name.EndsWith("pot_plant", StringComparison.Ordinal)) Fit("LemonTree", pot, body.localScale * 1.05f, "Potted lemon");
+                else
+                {
+                    var s = body.localScale; var shape = new ClockTower.Shape(); int n = 10;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float a = i * Mathf.PI * 2 / n, b = (i + 1) * Mathf.PI * 2 / n; float r0 = s.x * .38f, r1 = s.x * .5f, h = s.y / 2;
+                        Vector3 P(float t, float r, float y) => new Vector3(Mathf.Cos(t) * r, y, Mathf.Sin(t) * r);
+                        shape.Quad("Pot", P(a, r0, -h), P(a, r1, h), P(b, r1, h), P(b, r0, -h));
+                        shape.Tri("Soil", new Vector3(0, h * .8f, 0), P(b, r1 * .93f, h * .8f), P(a, r1 * .93f, h * .8f));
+                        shape.Tri("Pot", new Vector3(0, -h, 0), P(a, r0, -h), P(b, r0, -h));
+                    }
+                    var order = shape.T.Keys.ToList(); var mesh = shape.Bake("Clay pot", order); owned.Add(mesh);
+                    var go = new GameObject("Clay pot"); go.transform.SetParent(pot, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterials = order.Select(Paint).ToArray();
+                }
+                var plain = body.GetComponent<Renderer>(); if (plain) plain.enabled = false; PotsDressed++;
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Places: pot: " + e.Message); return false; }
+        }
+        // ---- icicles: break when a snowball bursts on them or a thrown thing goes through; grow back over a minute
+        ParticleSystem Shards(Transform parent)
+        {
+            var shader = new[] { "Legacy Shaders/Particles/Additive", "Particles/Additive", "Sprites/Default" }.Select(Shader.Find).FirstOrDefault(s => s && s.isSupported); if (!shader) return null;
+            var go = new GameObject("Place ice shards"); go.transform.SetParent(parent, false);
+            var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 60; main.loop = false; main.playOnAwake = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.6f, 1.1f); main.startSpeed = new ParticleSystem.MinMaxCurve(.4f, 1.8f); main.startSize = new ParticleSystem.MinMaxCurve(.025f, .07f);
+            main.startColor = new Color(.7f, .9f, 1f, .9f); main.gravityModifier = 1f;
+            var emission = ps.emission; emission.enabled = false; var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = .05f;
+            var collision = ps.collision; collision.enabled = true; collision.type = ParticleSystemCollisionType.Planes; collision.dampen = .6f; collision.bounce = .25f;
+            var floor = new GameObject("Shard floor"); floor.transform.SetParent(parent, false); floor.transform.localPosition = new Vector3(0, -.29f, 0); collision.SetPlane(0, floor.transform);
+            var paint = new Material(shader) { name = "Place ice shards", mainTexture = Soft() }; owned.Add(paint);
+            if (paint.HasProperty("_TintColor")) paint.SetColor("_TintColor", new Color(.35f, .45f, .5f, .5f));
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = paint; r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = .05f; r.lengthScale = 2.5f; r.shadowCastingMode = ShadowCastingMode.Off;
+            return ps;
+        }
+        void Struck(Vector3 at, float size, Vector3 velocity)
+        {
+            var local = transform.InverseTransformPoint(at);
+            foreach (var site in sites)
+            {
+                if ((local - site.Centre).sqrMagnitude > (site.Radius + 2) * (site.Radius + 2)) continue;
+                foreach (var i in site.Icicles) if (Meets(i, local, size + .12f)) Break(site, i, velocity);
+                // A snowball on the bell: a knock that rings it, however little it swings.
+                if (site.Bell && (at - site.Bell.position).sqrMagnitude < .6f * .6f) Ring(site, .2f + Mathf.Clamp01(velocity.magnitude / 18f) * .6f, at);
+            }
+        }
+        static bool Meets(Icicle i, Vector3 p, float reach)
+        {
+            float length = i.Length * i.Grow; if (length < .05f) return false;
+            if (p.y > i.Top.y + reach || p.y < i.Top.y - length - reach) return false;
+            float r = i.Radius * Mathf.Clamp01((p.y - (i.Top.y - length)) / length);
+            return new Vector2(p.x - i.Top.x, p.z - i.Top.z).magnitude < r + reach;
+        }
+        void Break(Site site, Icicle i, Vector3 velocity)
+        {
+            if (i.Grow < .2f) return;
+            float length = i.Length * i.Grow; i.Grow = 0; i.BrokenAt = Time.time; site.IciclesDirty = true; IciclesBroken++;
+            var mid = transform.TransformPoint(i.Top + Vector3.down * length * .6f);
+            if (site.Shards) { var e = new ParticleSystem.EmitParams { position = mid, applyShapeToPosition = true }; for (int k = 0; k < 10; k++) { e.velocity = velocity * .12f + UnityEngine.Random.insideUnitSphere * 1.4f; site.Shards.Emit(e, 1); } }
+            var name = "ice-0" + UnityEngine.Random.Range(1, 7); if (clips.TryGetValue(name, out var clip)) AudioSource.PlayClipAtPoint(clip, mid, .55f + length * .5f);
+        }
+        void Icicles(Site site, float t)
+        {
+            // Thrown things going through them: any prop near the place that moves fast where an icicle hangs.
+            var props = GetComponent<NativeProps>();
+            if (props) foreach (Transform child in props.transform)
+                {
+                    if (!child.gameObject.activeInHierarchy) continue;
+                    var p = transform.InverseTransformPoint(child.position);
+                    if ((p - site.Centre).sqrMagnitude > site.Radius * site.Radius) { site.PropWas.Remove(child); continue; }
+                    bool had = site.PropWas.TryGetValue(child, out var was); site.PropWas[child] = p;
+                    if (!had || (p - was).magnitude / Mathf.Max(Time.deltaTime, .001f) < 1.2f) continue;
+                    foreach (var i in site.Icicles) if (Meets(i, p, .16f)) Break(site, i, (p - was) / Mathf.Max(Time.deltaTime, .001f));
+                }
+            // Growing back: after half a minute, to full length over a minute.
+            foreach (var i in site.Icicles) if (i.Grow < 1 && t - i.BrokenAt > 30) { float g = Mathf.Clamp01((t - i.BrokenAt - 30) / 60f); if (g - i.Grow > .02f || g >= 1) { i.Grow = g; site.IciclesDirty = true; } }
+            if (!site.IciclesDirty) return; site.IciclesDirty = false;
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var tris = new List<int>(); const int sides = 6;
+            foreach (var i in site.Icicles)
+            {
+                float length = i.Length * i.Grow; if (length < .03f) continue;
+                var tip = i.Top + Vector3.down * length;
+                for (int k = 0; k < sides; k++)
+                {
+                    float a = k * Mathf.PI * 2 / sides, b = (k + 1) * Mathf.PI * 2 / sides;
+                    var pa = i.Top + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * i.Radius; var pb = i.Top + new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b)) * i.Radius;
+                    var face = Vector3.Cross(pb - pa, tip - pa).normalized; if (Vector3.Dot(face, (pa + pb) * .5f - i.Top) < 0) { var s = pa; pa = pb; pb = s; face = -face; }
+                    int at = v.Count; v.Add(pa); v.Add(pb); v.Add(tip); n.Add(face); n.Add(face); n.Add((face + Vector3.down * .4f).normalized);
+                    tris.Add(at); tris.Add(at + 1); tris.Add(at + 2);
+                }
+            }
+            site.IcicleMesh.Clear(); site.IcicleMesh.SetVertices(v); site.IcicleMesh.SetNormals(n); site.IcicleMesh.SetTriangles(tris, 0); site.IcicleMesh.RecalculateBounds();
+            IciclesWhole = sites.Sum(s => s.Icicles.Count(q => q.Grow >= 1));
         }
 
         void Update()
@@ -378,6 +639,9 @@ namespace StarlightCabaret
                 Dress(site);
                 float far = eye ? Vector3.Distance(eye.position, transform.TransformPoint(site.Centre)) : 0;
                 bool near = far < 45; if (near != site.Near) { site.Near = near; foreach (var d in site.Detail) if (d) d.SetActive(near); }
+                if (near && site.IcicleMesh) Icicles(site, t);
+                // The bell rings for everybody on the estate, near or far.
+                if (site.Bell) SwingBell(site, Mathf.Max(Time.deltaTime, .001f));
                 // The fire wavers; so does the light it lets out.
                 float flicker = .72f + .2f * Mathf.PerlinNoise(t * 2.7f, 3.1f) + .08f * Mathf.Sin(t * 13.1f);
                 foreach (var g in site.Glows)
