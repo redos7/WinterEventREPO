@@ -614,6 +614,8 @@ impl Room {
                 body.set_angular_damping(HELD_DAMPING);
             } else {
                 let (linear, angular) = self.map.props[index].shape.damping();
+                // (Nor is a curling stone's slide damped: quest_curling.rs slows it.)
+                let linear = if self.map.props[index].kind.starts_with("curling_") { 0. } else { linear };
                 body.set_linear_damping(linear);
                 body.set_angular_damping(angular);
                 continue;
@@ -684,7 +686,8 @@ impl Room {
             body.enable_ccd(linear.is_finite() && linear.length() > PROP_CCD_SPEED);
             // A thing on the ice rubs on next to nothing: a cup or a crate pushed across the pond slides on.
             let icy = self.map.icy(pos.x, pos.y - 0.1, pos.z);
-            let want = if icy { ICE_FRICTION } else { self.map.props[index].friction };
+            // (A curling stone's slowing on the ice is the curling room's own, swept or not: quest_curling.rs.)
+            let want = if icy { if self.map.props[index].kind.starts_with("curling_") { 0. } else { ICE_FRICTION } } else { self.map.props[index].friction };
             let collider = &mut self.physics.colliders[prop.collider];
             if (collider.friction() - want).abs() > 0.0001 {
                 collider.set_friction(want);

@@ -174,7 +174,7 @@ namespace StarlightCabaret
         static bool RivalOpen(int index)
         {
             var d=NativeCabaretClient.QuestDefs?["rooms"]?[index];var run=(NativeCabaretClient.Quest?["rooms"] as JArray)?[index];
-            return d!=null&&run!=null&&(string)d["puzzle"]?["type"]=="curling"&&((int?)run["team"]??0)!=0&&run["finale"]==null&&run["state"] is JObject st&&((int?)st["rival"]??0)==0&&((int?)st["delivered"]??0)==0;
+            return d!=null&&run!=null&&(string)d["puzzle"]?["type"]=="curling"&&((int?)run["team"]??0)!=0&&!(run["finale"] is JObject)&&run["state"] is JObject st&&((int?)st["rival"]??0)==0&&((int?)st["delivered"]??0)==0;
         }
         static int Members(int team)=>((Teams.FirstOrDefault(t=>(int)t["id"]==team)?["members"]) as JArray)?.Count??0;
         static bool Fits(int index,int team){var d=NativeCabaretClient.QuestDefs?["rooms"]?[index];if(d==null)return false;int n=Members(team),least=(int?)d["min"]??1,most=(int?)d["max"]??0;return n>0&&n>=least&&(most==0||n<=most);}
