@@ -32,7 +32,7 @@ const FIRE_OUT: f32 = 0.15;
 /// How fast what was thrown on a fire wears off (per second): wet snow steams away, a log burns down.
 const FIRE_DRY: f32 = 1. / 40.;
 const FIRE_FED_DECAY: f32 = 1. / 45.;
-/// A snowball's worth of snow (r 0.25) takes this off a campfire's strength; a bigger fire minds it less.
+/// A lump of r 0.25 takes this off a campfire's strength (a packed snowball, r 0.1, 0.8 of it); a bigger fire minds it less.
 const FIRE_SNOWBALL_WET: f32 = 0.22;
 /// A log: how much it adds, how long it burns (then is laid back on its pile).
 const LOG_FEED: f32 = 0.55;
@@ -194,7 +194,7 @@ impl Room {
         for i in 0..self.fires.state.len() {
             // (Its stones count: a snowball bursting on the hot ring round a campfire hisses as well.)
             if self.fire_defs_cache()[i].kind == FireKind::Candle || !self.fire_in_bed(i, at, size.max(0.1) + 0.5) { continue; }
-            self.fire_wet(i, FIRE_SNOWBALL_WET * (size / SNOW_BASE).powi(3).max(0.5));
+            self.fire_wet(i, FIRE_SNOWBALL_WET * (size / SNOW_BASE).powi(3).max(0.8));
             self.fire_event("hiss", at, size, Some(i));
             self.fire_event("steam", at, size, Some(i));
             return;
@@ -309,7 +309,7 @@ impl Room {
                 // Gone: back to the stock, as the tidying takes lumps back, in a burst of steam not of snow.
                 let size = self.fires.melting.iter().position(|&m| m == l).map(|k| { self.fires.melting.swap_remove(k); r }).unwrap_or(r);
                 self.snow_stock(l);
-                if inside.is_some() { self.fire_wet(fire, FIRE_SNOWBALL_WET * (size / SNOW_BASE).powi(3).max(0.5)); }
+                if inside.is_some() { self.fire_wet(fire, FIRE_SNOWBALL_WET * (size / SNOW_BASE).powi(3).max(0.8)); }
                 self.fire_event("steam", at, size, Some(fire));
                 continue;
             }
