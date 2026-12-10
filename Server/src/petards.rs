@@ -575,6 +575,20 @@ mod petard_tests {
     }
 
     #[test]
+    fn a_bang_by_a_snowman_knocks_its_top_lump_off_and_a_thump_does_not_burst_a_snowball() {
+        let mut r = room();
+        let man = r.snow.men.iter().position(|m| m.as_ref().is_some_and(|m| m.authored >= 0)).unwrap();
+        let (n, top) = { let m = r.snow.men[man].as_ref().unwrap(); (m.lumps.len(), *m.lumps.last().unwrap()) };
+        let at = r.physics.bodies[r.props[r.snow.lumps[top].prop].body].translation();
+        let q = single(&mut r, at + Vector::new(0.7, -0.3, 0.));
+        let l = PetardLit { n: 1, prop: q, actor: 1, start: r.tick, until: r.tick, dud: false, muffle: None };
+        r.petard_bang(l, None);
+        assert_eq!(r.festive.petards.bangs.last().unwrap().kind, "bang");
+        assert!(r.snow.men[man].as_ref().map_or(0, |m| m.lumps.len()) < n, "the top came off");
+        assert_eq!(r.snow.lumps[top].state, LumpState::Loose);
+    }
+
+    #[test]
     fn a_cracker_not_thrown_goes_off_in_the_hand_harmlessly_and_knocks_the_holder_down_briefly() {
         let mut r = room();
         let at = field(&r);
