@@ -156,6 +156,7 @@ namespace StarlightCabaret
             AddBox(coach,0,.94f,0,1.62f,.30f,4.42f);
             foreach(float side in new[]{-.59f,.59f})AddBox(coach,side,1.23f,0,.36f,.29f,3.64f);
             foreach(float end in new[]{-2.14f,2.14f})AddBox(coach,0,1.25f,end,1.62f,.42f,.095f);
+            AddBox(coach,0,.43f,0,1.30f,.70f,4.0f);// (2.25 crawl) the running gear: nobody crawls under the floor (Server/src/world.rs)
             firstCar=coach;venue=root;current=this;
             // One music box for the whole train, carried in the middle of it.
             var box=new GameObject("Carriage music");box.transform.SetParent(root,false);box.AddComponent<TrainMusic>();music=box.transform;
