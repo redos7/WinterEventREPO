@@ -31,7 +31,7 @@ namespace StarlightCabaret
             internal AudioSource[] Bells=Array.Empty<AudioSource>();internal Light[] Glow=Array.Empty<Light>();internal float[] Struck=Array.Empty<float>();internal int Beat=-1,Rung=-1;
             // 2.18.3: the creaking floor's boards and the wardrobe's torn photograph; places that offer nothing to press
             // now (searched, or the half already found) and what pressing one is called.
-            internal int Index;internal QuestFloor Floor;internal QuestPhoto Photo;internal bool[] Off=Array.Empty<bool>();internal string[] Names=Array.Empty<string>();
+            internal int Index;internal QuestFloor Floor;internal QuestPhoto Photo;internal QuestMailRush Mail;internal QuestScales Scales;internal bool[] Off=Array.Empty<bool>();internal string[] Names=Array.Empty<string>();
         }
         /// For the checks: the creaking floor and the wardrobe's photograph as drawn here.
         internal static QuestFloor FloorView=>Instance?.views.FirstOrDefault(v=>v.Floor!=null)?.Floor;
@@ -244,6 +244,9 @@ namespace StarlightCabaret
                     case "sort":
                         view.Marks=puzzle["bins"].Select(z=>{var lo=V(z["min"]);var hi=V(z["max"]);return Mark(new Vector3((lo.x+hi.x)/2,1.75f,hi.z+.25f),.34f);}).ToArray();break;
                     case "floor":view.Floor=new QuestFloor(holder,puzzle,owned);break;
+                    // 2.25: the mail rush and the living scales draw themselves (QuestMailRush.cs, QuestScales.cs).
+                    case "mailrush":view.Points=puzzle["buttons"].Select(V).ToArray();view.Mail=new QuestMailRush(holder,room,owned,font);break;
+                    case "scales":view.Scales=new QuestScales(holder,room,owned,font);break;
                 }
                 list.Add(view);
             }
@@ -285,7 +288,7 @@ namespace StarlightCabaret
             {"greenhouse","проведите воду к фонтану"},{"kitchen","приготовьте блюдо по рецепту"},{"plates","встаньте на плиты по числам и потяните рычаг"},
             {"library","расставьте книги по каталогу — он на галерее"},{"range","попадите снежками в бочки по порядку"},
             {"photolab","жмите рамку со знаком, который назовут"},{"cellar","найдите в темноте знаки с доски"},
-            {"belfry","повторите мелодию колоколов"},{"voyage","введите знаки над путями на замке"},
+            {"belfry","повторите мелодию колоколов"},{"mailrush","разошлите почту до отхода экспресса: бирки читают у ленты"},{"scales","встаньте на чаши и поставьте гири: стрелку видно с галереи"},{"voyage","введите знаки над путями на замке"},
         };
         static bool Opening(JObject run){ulong tick=(ulong?)NativeCabaretClient.World?["tick"]??0,begun=(ulong?)run?["begun"]??0;return begun>0&&tick<begun+12UL*(ulong)NativeCabaretClient.TickHz;}
         // 2.25: a step forward and a slip are heard and seen in the room, as the game's own menus sound them: the stock
@@ -302,6 +305,7 @@ namespace StarlightCabaret
                 case "deliver":case "sort":return I("placed");
                 case "order":return I("done");case "toss":return I("hit");case "memory":return I("matched");
                 case "mirrors":return I("lit");case "gather":return I("inside");case "floor":return I("arrived");
+                case "mailrush":case "scales":return I("steps");
                 case "relay":return I("streak");case "simon":case "plates":return I("round");
             }
             return 0;
@@ -369,6 +373,8 @@ namespace StarlightCabaret
                 case "sort":focus=puzzle["bins"].Select(Zone).ToArray();break;
                 case "boiler":case "simon":case "memory":case "sequence":case "cellar":case "relay":focus=view.Points;break;
                 case "voyage":focus=new[]{body+Vector3.up*2.5f};break;
+                case "mailrush":focus=new[]{Zone(puzzle["wagon"])};break;
+                case "scales":focus=new[]{V(puzzle["pivot"]),V(puzzle["pans"][0])+Vector3.up*.8f,V(puzzle["pans"][1])+Vector3.up*.8f};break;
                 default:focus=new[]{view.Centre+Vector3.up*1.2f};break;
             }
             Vector3 size=view.Def["size"] is JArray sz?V(sz):new Vector3(8,4,8);
@@ -384,6 +390,8 @@ namespace StarlightCabaret
         {
             switch(view.Type)
             {
+                case "mailrush":return QuestMailRush.Status(state);
+                case "scales":{int reader=(int?)state["reader"]??0;return QuestScales.Status(state,reader==0?"":reader==CabaretNetwork.Actor?"вы":OwnerName(reader));}
                 case "wardrobe":
                 {
                     int hold=(int?)state["hold"]??1;
@@ -466,7 +474,7 @@ namespace StarlightCabaret
                 Set(view.Board,"<b>"+view.Title+"</b>\n<size=70%>свободно</size>");
                 foreach(var m in view.Marks)if(view.Type!="sequence"&&view.Type!="toss"&&view.Type!="simon")Set(m,"");
                 if(view.Beam)view.Beam.positionCount=0;foreach(var t in view.Tiles)t.sharedMaterial=tilePlain;
-                view.Floor?.Idle();view.Photo?.Idle();
+                view.Floor?.Idle();view.Photo?.Idle();view.Mail?.Idle();view.Scales?.Idle();
                 foreach(var r in view.Signs)Show(r,null,Hidden);foreach(var r in view.Row)Show(r,null,Hidden);foreach(var r in view.Backs)Show(r,null,Hidden);
                 // An idle pipe wall is a tidy grid of straight runs.
                 for(int i=0;i<view.Pivots.Length;i++){view.Pivots[i].localRotation=Quaternion.identity;view.Arms[i][1].SetActive(false);view.Arms[i][2].SetActive(true);Paint(view.Pipe[i],pipeDry);}
@@ -608,6 +616,8 @@ namespace StarlightCabaret
                     view.Beam.positionCount=path.Count;view.Beam.SetPositions(path.ToArray());
                     for(int i=0;i<view.Marks.Length;i++)Set(view.Marks[i],i<lit?"✓":i==lit?"?":"",i<lit?new Color(.3f,1f,.45f):new Color(1f,.8f,.3f));
                     break;
+                case "mailrush":view.Mail?.Present(run,staff,inside,body);break;
+                case "scales":view.Scales?.Present(run,staff,inside,body,view.Owners);break;
                 case "floor":
                     // The safe path is only shown to someone standing on the gallery (or running the evening).
                     var safe=(JArray)state["safe"];
@@ -724,7 +734,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             }
             if(best<0)return;
             var key=CabaretPlugin.UseKey;
-            string what=view.Type=="wardrobe"&&best<view.Names.Length?view.Names[best]:view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
+            string what=view.Type=="mailrush"?(best==0?"Штамп: час назад":best==1?"Штамп: час вперёд":"Поставить штамп"):view.Type=="wardrobe"&&best<view.Names.Length?view.Names[best]:view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
             // Somebody else's valve or bell (2.25): named, and the key does nothing.
             if(view.Owners!=null&&best<view.Owners.Count&&(int)view.Owners[best]!=0&&(int)view.Owners[best]!=CabaretNetwork.Actor)
             {PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,(view.Type=="boiler"?"Вентиль":"Колокол")+" — "+OwnerName((int)view.Owners[best]));return;}
