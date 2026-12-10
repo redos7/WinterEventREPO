@@ -2575,11 +2575,16 @@ mod snow_regression {
     /// `n` lumps of `rad` thrown at `v` m/s at lump `part` of the estate's first snowman from 3 m, each at another tick:
     /// how many took something off it, and how many all of it.
     fn snowman_shots_at(rad: f32, v: f32, part: usize, n: usize) -> (usize, usize) {
+        snowman_shots_at_fight(rad, v, part, n, 2)
+    }
+    /// The same with the host's snow fight at `fight` (0 off .. 3 wild).
+    fn snowman_shots_at_fight(rad: f32, v: f32, part: usize, n: usize, fight: u8) -> (usize, usize) {
         let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
         let def = map.snowmen[0].clone();
         let (mut parted, mut whole) = (0, 0);
         for k in 0..n {
             let mut r = field(1, [def.at[0] - 8., def.at[2] + 6.]);
+            r.snow.fight = fight;
             let man = r.snow.men.iter().position(|m| m.as_ref().is_some_and(|m| m.authored == 0)).unwrap();
             let lumps = r.snow.men[man].clone().unwrap().lumps;
             for _ in 0..k {
@@ -2616,6 +2621,23 @@ mod snow_regression {
         assert!((1..=12).contains(&heads) && whole == 0, "snowballs at its head: {heads}/24 heads off, {whole} all apart");
         let (_, whole) = snowman_shots_at(0.36, 3.4, 0, 12);
         assert!(whole >= 9, "a big lump at its foot: {whole}/12 all apart");
+    }
+    #[test]
+    fn the_hosts_snow_fight_switch_is_about_players_only_snowmen_come_apart_the_same_at_every_level() {
+        // Owner, 10 Dec 19:15: «off» stops only knock-downs of players; snowmen keep breaking by chance at every level.
+        for (rad, v, part, n) in [(0.10f32, 14.0f32, 2usize, 24usize), (0.10, 14., 0, 24), (0.36, 3.4, 0, 8)] {
+            let normal = snowman_shots_at_fight(rad, v, part, n, 2);
+            for fight in [0u8, 1, 3] {
+                assert_eq!(snowman_shots_at_fight(rad, v, part, n, fight), normal, "snowman r {rad} v {v} lump {part}: level {fight} vs normal");
+            }
+            if rad < 0.2 {
+                assert!(normal.0 >= 1, "snowballs do take something off now and then even with the fight off: {normal:?}");
+            }
+        }
+        // ...while the same switch does scale players: off never, wild at least as often as normal.
+        let c = |f: usize| snow_fell_chance(0.10, 14., SNOW_FELL_FIGHT[f]);
+        assert_eq!(c(0), 0.);
+        assert!(c(1) < c(2) && c(2) < c(3), "players: {} {} {}", c(1), c(2), c(3));
     }
     // ---- 2.25: knocked down by chance
     #[test]
