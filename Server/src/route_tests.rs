@@ -573,6 +573,19 @@ mod route_aim {
             let at = track.at(s);
             eprintln!("STREAM at s {s}: line at {:.1} {:.1} {:.1}", at.x, at.y, at.z);
         }
+        // The gap under the rail (the lowest of the line and 3 m either side), from the world's own ground.
+        let room = Room::new("route".into(), Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap()), 1).unwrap();
+        let o = Vector::from_array(map.origin);
+        let gap = |s: f32| -> f32 {
+            let mut g = f32::INFINITY;
+            for side in [-3f32, 0., 3.] {
+                let p = crate::route::beside(&track, s, side, 0.) + o;
+                let down = room.physics.cast_ray(&Ray::new(p - Vector::Y * 0.6, -Vector::Y), 20., true, QueryFilter::default()).map_or(20., |(_, d)| d + 0.6);
+                g = g.min(down);
+            }
+            g
+        };
+        eprintln!("STREAM gap under the rail: {}", (96..160).step_by(2).map(|s| format!("{s}:{:.1}", gap(s as f32))).collect::<Vec<_>>().join(" "));
         for turn in [0., -10., 10., -20., 20., -30., 30.] {
             let row: Vec<String> = (100..150).step_by(2).map(|s| { let (n, d) = hits(s as f32, turn); format!("{s}:{n}/{d:.1}") }).collect();
             eprintln!("STREAM turn {turn}: {}", row.join(" "));

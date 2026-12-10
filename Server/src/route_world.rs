@@ -269,6 +269,14 @@ impl Room {
                 }
             }
         }
+        // (Every 5 s, where each loose thing lies in its carriage, for the stand's logs: the world's truth beside the drawn one.)
+        if self.tick % crate::ticks(5.) == 0 {
+            for (i, (k, _, _)) in &aboard {
+                let rb = &self.physics.bodies[targets[*k].0];
+                let local = rb.rotation().inverse() * (self.physics.bodies[self.props[*i].body].translation() - rb.translation());
+                eprintln!("route: prop {i} lies in carriage {k} at {:.3} {:.3} {:.3} (speed {:.2})", local.x, local.y, local.z, self.activities.speed);
+            }
+        }
         self.activities.route.aboard = aboard.into_iter().map(|(i, (k, floor, _))| (i, (k, floor))).collect();
     }
     pub(crate) fn route_tick(&mut self) {
