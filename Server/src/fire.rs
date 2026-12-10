@@ -270,7 +270,9 @@ impl Room {
                     self.snow_part(m, from, Vector::ZERO);
                 }
             }
-            if man < 0 && next <= SNOW_MIN + 0.005 {
+            // Beside a fire snow only shrinks down to a snowball (one just packed by the fire is not gone from one's hand);
+            // only in the fire does it melt away.
+            if man < 0 && inside.is_some() && next <= SNOW_MIN + 0.005 {
                 // Gone: back to the stock, as the tidying takes lumps back, in a burst of steam not of snow.
                 let size = self.fires.melting.iter().position(|&m| m == l).map(|k| { self.fires.melting.swap_remove(k); r }).unwrap_or(r);
                 self.snow_stock(l);
@@ -697,6 +699,16 @@ mod fire_tests {
         assert!(r.snow.lumps[b].r < 0.22 && r.physics.bodies[r.snow_body(b)].translation().y < top, "the top sags");
         secs(&mut r, 60.);
         assert!(r.snow.men[man].is_none() || r.snow.men[man].as_ref().unwrap().lumps.len() < 2, "melted off its snowman");
+    }
+
+    #[test]
+    fn a_snowball_packed_beside_a_fire_stays_a_snowball() {
+        let mut r = room();
+        let foot = r.fire_foot(CAMP);
+        let l = lump(&mut r, SNOW_MIN, Vector::new(foot.x + 1.2, foot.y + 0.4, foot.z));
+        secs(&mut r, 5.);
+        assert!(r.snow.lumps[l].state == LumpState::Loose, "not gone back to stock beside the fire");
+        assert!((r.snow.lumps[l].r - SNOW_MIN).abs() < 0.001);
     }
 
     #[test]
