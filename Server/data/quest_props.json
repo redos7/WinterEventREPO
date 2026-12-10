@@ -730,5 +730,222 @@
   ],
   "friction": 0.9,
   "restitution": 0.02
+ },
+ {
+  "kind": "snowman_hat",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.11,
+   "radius": 0.15
+  },
+  "mass": 0.4,
+  "position": [
+   244.3,
+   2.705,
+   2.4
+  ],
+  "friction": 0.8,
+  "restitution": 0.05
+ },
+ {
+  "kind": "snowman_carrot",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.12,
+   "radius": 0.05
+  },
+  "mass": 0.25,
+  "position": [
+   255.4,
+   1.07,
+   9.3
+  ],
+  "friction": 0.8,
+  "restitution": 0.05
+ },
+ {
+  "kind": "snowman_scarf",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.5,
+    0.06,
+    0.16
+   ]
+  },
+  "mass": 0.25,
+  "position": [
+   245.4,
+   0.58,
+   9.55
+  ],
+  "friction": 0.9,
+  "restitution": 0.02
+ },
+ {
+  "kind": "snowman_coal",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.2,
+    0.09,
+    0.14
+   ]
+  },
+  "mass": 0.3,
+  "position": [
+   244.6,
+   0.945,
+   1.0
+  ],
+  "friction": 0.9,
+  "restitution": 0.02
+ },
+ {
+  "kind": "snowman_broom",
+  "shape": {
+   "type": "box",
+   "size": [
+    0.9,
+    0.07,
+    0.07
+   ]
+  },
+  "mass": 0.5,
+  "position": [
+   254.7,
+   0.035,
+   4.4
+  ],
+  "friction": 0.8,
+  "restitution": 0.05
+ },
+ {
+  "kind": "curling_red",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.07,
+   "radius": 0.2
+  },
+  "mass": 1.2,
+  "position": [
+   269.6,
+   0.1,
+   -52.4
+  ],
+  "friction": 0.3,
+  "restitution": 0.4
+ },
+ {
+  "kind": "curling_red",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.07,
+   "radius": 0.2
+  },
+  "mass": 1.2,
+  "position": [
+   270.1,
+   0.1,
+   -52.4
+  ],
+  "friction": 0.3,
+  "restitution": 0.4
+ },
+ {
+  "kind": "curling_red",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.07,
+   "radius": 0.2
+  },
+  "mass": 1.2,
+  "position": [
+   270.6,
+   0.1,
+   -52.4
+  ],
+  "friction": 0.3,
+  "restitution": 0.4
+ },
+ {
+  "kind": "curling_blue",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.07,
+   "radius": 0.2
+  },
+  "mass": 1.2,
+  "position": [
+   273.4,
+   0.1,
+   -52.4
+  ],
+  "friction": 0.3,
+  "restitution": 0.4
+ },
+ {
+  "kind": "curling_blue",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.07,
+   "radius": 0.2
+  },
+  "mass": 1.2,
+  "position": [
+   273.9,
+   0.1,
+   -52.4
+  ],
+  "friction": 0.3,
+  "restitution": 0.4
+ },
+ {
+  "kind": "curling_blue",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.07,
+   "radius": 0.2
+  },
+  "mass": 1.2,
+  "position": [
+   274.4,
+   0.1,
+   -52.4
+  ],
+  "friction": 0.3,
+  "restitution": 0.4
+ },
+ {
+  "kind": "curling_guard",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.07,
+   "radius": 0.2
+  },
+  "mass": 1.2,
+  "position": [
+   269.4,
+   0.1,
+   -53.5
+  ],
+  "friction": 0.3,
+  "restitution": 0.4
+ },
+ {
+  "kind": "curling_guard",
+  "shape": {
+   "type": "cylinder",
+   "half_height": 0.07,
+   "radius": 0.2
+  },
+  "mass": 1.2,
+  "position": [
+   274.6,
+   0.1,
+   -53.5
+  ],
+  "friction": 0.3,
+  "restitution": 0.4
  }
 ]

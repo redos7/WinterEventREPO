@@ -31,7 +31,7 @@ namespace StarlightCabaret
             internal AudioSource[] Bells=Array.Empty<AudioSource>();internal Light[] Glow=Array.Empty<Light>();internal float[] Struck=Array.Empty<float>();internal int Beat=-1,Rung=-1;
             // 2.18.3: the creaking floor's boards and the wardrobe's torn photograph; places that offer nothing to press
             // now (searched, or the half already found) and what pressing one is called.
-            internal int Index;internal QuestFloor Floor;internal QuestPhoto Photo;internal bool[] Off=Array.Empty<bool>();internal string[] Names=Array.Empty<string>();
+            internal int Index;internal QuestFloor Floor;internal QuestPhoto Photo;internal QuestSafe Safe;internal QuestSnowman Snowman;internal QuestCurling Curling;internal bool[] Off=Array.Empty<bool>();internal string[] Names=Array.Empty<string>();
         }
         /// For the checks: the creaking floor and the wardrobe's photograph as drawn here.
         internal static QuestFloor FloorView=>Instance?.views.FirstOrDefault(v=>v.Floor!=null)?.Floor;
@@ -244,6 +244,10 @@ namespace StarlightCabaret
                     case "sort":
                         view.Marks=puzzle["bins"].Select(z=>{var lo=V(z["min"]);var hi=V(z["max"]);return Mark(new Vector3((lo.x+hi.x)/2,1.75f,hi.z+.25f),.34f);}).ToArray();break;
                     case "floor":view.Floor=new QuestFloor(holder,puzzle,owned);break;
+                    // 2.25: the new rooms draw themselves (QuestSafe.cs).
+                    case "safe":view.Points=puzzle["buttons"].Select(V).ToArray();view.Off=new bool[view.Points.Length];view.Safe=new QuestSafe(holder,puzzle,owned,font,signs,signMaterial);break;
+                    case "snowman":view.Snowman=new QuestSnowman(holder,room,owned,font);break;
+                    case "curling":view.Curling=new QuestCurling(holder,room,owned,font);break;
                 }
                 list.Add(view);
             }
@@ -284,6 +288,8 @@ namespace StarlightCabaret
             {"library","расставьте книги по каталогу — он на галерее"},{"range","попадите снежками в бочки по порядку"},
             {"photolab","жмите рамку со знаком, который назовут"},{"cellar","найдите в темноте знаки с доски"},
             {"belfry","повторите мелодию колоколов"},{"voyage","введите знаки над путями на замке"},
+            {"safe","откройте сейф: у сейфа описывают, в архиве читают правила"},
+            {"snowman","слепите снеговика по чертежу: шары, наряд, куда смотрит"},{"curling","доведите камни до центра дома: толкайте, отпускайте, натирайте лёд"},
         };
         static bool Opening(JObject run){ulong tick=(ulong?)NativeCabaretClient.World?["tick"]??0,begun=(ulong?)run?["begun"]??0;return begun>0&&tick<begun+12UL*(ulong)NativeCabaretClient.TickHz;}
         // 2.25: a step forward and a slip are heard and seen in the room, as the game's own menus sound them: the stock
@@ -301,6 +307,7 @@ namespace StarlightCabaret
                 case "order":return I("done");case "toss":return I("hit");case "memory":return I("matched");
                 case "mirrors":return I("lit");case "gather":return I("inside");case "floor":return I("arrived");
                 case "relay":return I("streak");case "simon":case "plates":return I("round");
+                case "safe":case "snowman":case "curling":return I("steps");
             }
             return 0;
         }
@@ -377,6 +384,9 @@ namespace StarlightCabaret
                     int rounds=(int?)state["rounds"]??(int)view.Def["puzzle"]["rounds"],first=(int?)state["first"]??(int)view.Def["puzzle"]["first"],round=(int)state["round"];
                     return "Круг "+Mathf.Min(round+1,rounds)+" из "+rounds+"\n"+((bool)state["listening"]?"Повторите: "+(int)state["entered"]+" из "+(first+round):"Слушайте колокола");
                 }
+                case "snowman":return QuestSnowman.Status(state,(bool?)state["secret"]!=true);
+                case "curling":return QuestCurling.Status(state);
+                case "safe":return "Открыто "+(int)state["opened"]+" из "+(int)state["total"]+"\n<size=70%>Ошибка стоит "+(int)state["fine"]+" с"+((bool?)state["rotate"]==true?" · после каждого модуля у сейфа другой":"")+"</size>";
                 case "voyage":return (bool)state["departed"]?"Знаки над путями\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":""):"Поезд отправляется"+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":"");
             }
             return "";
@@ -421,7 +431,7 @@ namespace StarlightCabaret
                 Set(view.Board,"<b>"+view.Title+"</b>\n<size=70%>свободно</size>");
                 foreach(var m in view.Marks)if(view.Type!="sequence"&&view.Type!="toss"&&view.Type!="simon")Set(m,"");
                 if(view.Beam)view.Beam.positionCount=0;foreach(var t in view.Tiles)t.sharedMaterial=tilePlain;
-                view.Floor?.Idle();view.Photo?.Idle();
+                view.Floor?.Idle();view.Photo?.Idle();view.Safe?.Idle();view.Snowman?.Idle();view.Curling?.Idle(quest);if(view.Safe!=null)for(int i=0;i<view.Off.Length;i++)view.Off[i]=true;
                 foreach(var r in view.Signs)Show(r,null,Hidden);foreach(var r in view.Row)Show(r,null,Hidden);foreach(var r in view.Backs)Show(r,null,Hidden);
                 // An idle pipe wall is a tidy grid of straight runs.
                 for(int i=0;i<view.Pivots.Length;i++){view.Pivots[i].localRotation=Quaternion.identity;view.Arms[i][1].SetActive(false);view.Arms[i][2].SetActive(true);Paint(view.Pipe[i],pipeDry);}
@@ -444,6 +454,7 @@ namespace StarlightCabaret
                 string catalogue=string.Join(" · ",where.Select((w,i)=>(i+1)+" "+(Kinds.TryGetValue((string)names[(int)w],out var k)?k.name:(string)names[(int)w])));
                 status+=privileged||!secret?"\n"+catalogue:"\n<size=70%>Каталог читают с галереи</size>";
             }
+            if(view.Type=="snowman")status=QuestSnowman.Status(state,staff||(bool?)state["secret"]!=true||(inside&&body.y>((float?)view.Def["puzzle"]["gallery"]??2.2f)-.3f));
             // The level, and on hard what the mistakes have cost so far.
             string level=LevelWords(run);int fined=(int?)run["penalty"]??0;
             Set(view.Board,"<b>"+view.Title+"</b>  <size=70%>"+TeamName(quest,team)+" · "+Urgent(Remaining(view,run))+(level.Length>0?" · "+level:"")+(fined>0?" · штраф "+fined+" с":"")+"</size>\n"+status+(string.IsNullOrEmpty(hint)?"":"\n<size=60%><i>"+hint+"</i></size>"));
@@ -553,6 +564,9 @@ namespace StarlightCabaret
                     var safe=(JArray)state["safe"];
                     view.Floor?.Present(safe,privileged,state["fell"] as JArray,view.Index);
                     break;
+                case "safe":view.Safe?.Present(state,staff,inside,body,view.Off);break;
+                case "snowman":view.Snowman?.Present(state,staff,inside,body);break;
+                case "curling":view.Curling?.Present(run,quest,staff,inside,body);break;
                 case "wardrobe":
                 {
                     if(view.Photo==null)break;
@@ -585,7 +599,8 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             Hunt(quest,here<0&&role!="host"&&role!="operator",body);
             if(here<0||here>=views.Length)return;
             var view=views[here];var run=(JObject)runs[here];int team=(int?)run["team"]??0;if(team==0)return;
-            if(!Member(quest,team))return;
+            // (2.25: a curling match has a second side in the room.)
+            if(!Member(quest,team)&&!Member(quest,(int?)run["state"]?["rival"]??0))return;
             Cue(view,run);
             // The running room in the game's own mission line.
             string hint=(string)run["hint"];
@@ -663,7 +678,7 @@ Vector3 body=PlayerController.instance&&PlayerController.instance.rb?PlayerContr
             }
             if(best<0)return;
             var key=CabaretPlugin.UseKey;
-            string what=view.Type=="wardrobe"&&best<view.Names.Length?view.Names[best]:view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
+            string what=view.Type=="safe"&&view.Safe!=null?view.Safe.What(best):view.Type=="wardrobe"&&best<view.Names.Length?view.Names[best]:view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
             PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+"]  "+what);
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked;
             if(accepting&&Input.GetKeyDown(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",best}});

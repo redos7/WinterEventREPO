@@ -1031,7 +1031,7 @@ fn quest_is_described_once_and_decodes_from_the_wire() {
     call(json!({"op":"create","room":"r"}));
     let opened = call(json!({"op":"open","room":"r","open":true}));
     let defs = &opened["data"]["quest_defs"];
-    assert_eq!(defs["rooms"].as_array().unwrap().len(), 21);
+    assert_eq!(defs["rooms"].as_array().unwrap().len(), 24, "the 21 rooms and 2.25's safe, snowman and curling");
     assert_eq!(defs["goal"], 12);
     assert!(serde_json::to_vec(defs).unwrap().len() < 12000, "descriptions fit a room property");
     for id in ["wardrobe", "telegraph", "scale", "chest", "warehouse", "mail", "workshop", "boiler", "floor", "memory", "mirrors", "bridge", "greenhouse", "kitchen", "plates", "library", "range", "photolab", "cellar", "belfry", "voyage"] {
