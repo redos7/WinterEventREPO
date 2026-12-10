@@ -139,6 +139,9 @@ namespace StarlightCabaret
             text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Truncate; text.margin = Vector4.zero; text.characterSpacing = 4f;
             text.rectTransform.sizeDelta = new Vector2(3.9f, .13f); text.color = new Color(1f, .86f, .55f); text.fontStyle = FontStyles.Bold;
             var r = go.GetComponent<MeshRenderer>(); if (r) r.shadowCastingMode = ShadowCastingMode.Off;
+            // The estate's festive lettering (2.25 signs): gilt, as a carriage's board is lettered; the words stay this text's own.
+            try { FestiveLettering.Restyle(text, Treatment.Gilt, FestiveLettering.Seed("coach board " + coach.name + " " + side), false); }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Train dress: board lettering kept plain: " + e.Message); }
         }
 
         // The lantern swings as a pendulum (0.6 m) driven by what the coach does: it lags when the train pulls away,
