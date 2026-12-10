@@ -78,9 +78,9 @@ Shader "StarlightCabaret/LiquidGlass"
             #pragma target 3.5
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
-            fixed4 frag(v2f i,out float depth:SV_Depth):SV_Target
+            fixed4 frag(v2f i):SV_Target
             {
-                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_INSTANCE_ID(i);float depth;
                 Px p=Shade(i,0,0,depth);
                 float3 t=p.through;UNITY_APPLY_FOG_COLOR(i.fogCoord,t,fixed4(1,1,1,1));
                 return fixed4(t,1);
@@ -97,9 +97,9 @@ Shader "StarlightCabaret/LiquidGlass"
             #pragma target 3.5
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
-            fixed4 frag(v2f i,out float depth:SV_Depth):SV_Target
+            fixed4 frag(v2f i):SV_Target
             {
-                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_INSTANCE_ID(i);float depth;
                 Px p=Shade(i,0,1,depth);
                 float3 c=p.c;UNITY_APPLY_FOG_COLOR(i.fogCoord,c,fixed4(0,0,0,0));
                 return fixed4(c,1);
@@ -117,9 +117,9 @@ Shader "StarlightCabaret/LiquidGlass"
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
             #pragma multi_compile_fwdadd
-            fixed4 frag(v2f i,out float depth:SV_Depth):SV_Target
+            fixed4 frag(v2f i):SV_Target
             {
-                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_INSTANCE_ID(i);float depth;
                 Px p=Shade(i,0,2,depth);
                 float3 c=p.c;UNITY_APPLY_FOG_COLOR(i.fogCoord,c,fixed4(0,0,0,0));
                 return fixed4(c,1);
