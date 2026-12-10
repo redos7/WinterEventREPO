@@ -43,12 +43,12 @@ namespace StarlightCabaret
         internal static RouteSights Instance { get; private set; }
         internal static int Built { get; private set; }
 
-        ExcursionTrain train; ScenicTrack track; Transform root;
-        readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        internal ExcursionTrain train; internal ScenicTrack track; internal Transform root; internal RouteModels models;
+        internal readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Dictionary<string, Material> palette;
         GameObject crane, village; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
         readonly List<(Transform arm, float phase)> wavers = new List<(Transform, float)>();
-        ParticleSystem sparks, smoke; Light flash; AudioSource boom, ding; AudioClip boomClip, dingClip, crackleClip;
+        ParticleSystem sparks, smoke; Light flash; AudioSource boom, ding, hand; AudioClip boomClip, dingClip, crackleClip, coinClip, cordClip, mailClip;
         AudioReverbZone shed;
         int seenWhistle = -1, seenShow = -1, seenMail = -1; readonly int[] seenRing = { -1, -1, -1, -1 };
         float lastS, shedWhistleAt = -100; bool built;
@@ -66,12 +66,12 @@ namespace StarlightCabaret
             try { Build(); built = true; }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route sights unavailable: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace); }
         }
-        void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (Instance == this) Instance = null; Hint = ""; }
+        void OnDestroy() { if (models != null) foreach (var o in models.Owned) if (o) Destroy(o); foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (Instance == this) Instance = null; Hint = ""; }
 
         // A point beside the line: `s` along it, `side` to the right of the way of travel, `up` over the rail (root's measure).
-        Vector3 Beside(float s, float side, float up) => track.At(s) + track.Frame(s) * new Vector3(-side, up, 0);
-        Quaternion Yaw(float s) => track.Frame(s);
-        float Ground(Vector3 local, float fallback)
+        internal Vector3 Beside(float s, float side, float up) => track.At(s) + track.Frame(s) * new Vector3(-side, up, 0);
+        internal Quaternion Yaw(float s) => track.Frame(s);
+        internal float Ground(Vector3 local, float fallback)
         {
             var world = root.TransformPoint(local);
             foreach (var hit in Physics.RaycastAll(world + Vector3.up * 30, Vector3.down, 60, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
@@ -83,7 +83,7 @@ namespace StarlightCabaret
             foreach (var n in new[] { name }.Concat(instead)) if (palette.TryGetValue(n, out var m)) return m;
             return palette.TryGetValue("Fresh snow", out var s) ? s : palette.Values.First();
         }
-        GameObject Show(string name, Shape shape, Transform parent, Vector3 at, Quaternion turn)
+        internal GameObject Show(string name, Shape shape, Transform parent, Vector3 at, Quaternion turn)
         {
             var order = shape.T.Keys.ToList(); var mesh = shape.Bake(name, order); owned.Add(mesh); Built += order.Sum(n => shape.T[n].Count) / 3;
             var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.localPosition = at; go.transform.localRotation = turn;
@@ -93,6 +93,8 @@ namespace StarlightCabaret
 
         void Build()
         {
+            try { models = new RouteModels(); Built += models.Triangles; }
+            catch (Exception e) { models = null; Debug.LogWarning("[Starlight Cabaret] Route models unavailable, the simple shapes stand in: " + e.GetType().Name + " " + e.Message); }
             palette = new Dictionary<string, Material>();
             foreach (var r in root.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (m && !palette.ContainsKey(m.name)) palette[m.name] = m;
             // The mail crane: a post on the trestle's side, an arm over the line, the bag on its hook.
@@ -116,13 +118,19 @@ namespace StarlightCabaret
                 var t = Targets[i]; var at = Beside(t.x, t.y, t.z); var footAt = Beside(t.x, t.y, -2.4f); float foot = footAt.y; // as the world has it (route.rs)
                 var s = new Shape(); float faceSide = t.y > 0 ? -1 : 1; // the face looks at the line
                 var normal = new Vector3(faceSide, 0, 0);
-                s.Ring("Cranberry", new Vector3(faceSide * .061f, 0, 0), normal, .30f, .42f, .02f, 24);
-                s.Ring("Fresh snow", new Vector3(faceSide * .061f, 0, 0), normal, .16f, .30f, .02f, 24);
-                s.Ring("Cranberry", new Vector3(faceSide * .061f, 0, 0), normal, 0, .16f, .02f, 24);
-                s.Box("Oak", Vector3.zero, new Vector3(.12f, .84f, .84f));
+                bool modelled = models != null && models.Has("route_bell_board");
+                if (!modelled)
+                {
+                    s.Ring("Cranberry", new Vector3(faceSide * .061f, 0, 0), normal, .30f, .42f, .02f, 24);
+                    s.Ring("Fresh snow", new Vector3(faceSide * .061f, 0, 0), normal, .16f, .30f, .02f, 24);
+                    s.Ring("Cranberry", new Vector3(faceSide * .061f, 0, 0), normal, 0, .16f, .02f, 24);
+                    s.Box("Oak", Vector3.zero, new Vector3(.12f, .84f, .84f));
+                }
                 s.Box("Iron", new Vector3(0, (foot - at.y - .42f) / 2, 0), new Vector3(.12f, at.y - foot - .42f, .12f));
                 s.Box("Iron", new Vector3(0, .52f, 0), new Vector3(.05f, .22f, .05f));
                 boards[i] = Show("Route bell board " + i, s, transform, at, Yaw(t.x));
+                // The painted target with its garland and bells (Meshy), its face to the line.
+                if (modelled) models.Place("route_bell_board", boards[i].transform, Vector3.zero, Quaternion.Euler(0, faceSide > 0 ? 90 : -90, 0), Vector3.one);
                 var c = boards[i].AddComponent<BoxCollider>(); c.size = new Vector3(.12f, .84f, .84f);
                 var pc = boards[i].AddComponent<BoxCollider>(); pc.center = new Vector3(0, (foot - at.y - .42f) / 2, 0); pc.size = new Vector3(.12f, Mathf.Max(.2f, at.y - foot - .42f), .12f);
                 var b = new Shape(); b.Block("Brass", Vector3.zero, new Vector2(.20f, .20f), new Vector2(.07f, .07f), -.16f, 0); b.Ring("Brass", new Vector3(0, -.17f, 0), Vector3.down, 0, .035f, .03f, 8);
@@ -130,6 +138,8 @@ namespace StarlightCabaret
             }
             BuildVillage();
             BuildCrates();
+            DressEngine();
+            gameObject.AddComponent<RouteExtras>().Bind(this);
             // Fireworks, smoke and the echo of the shed.
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
             if (shader)
@@ -149,6 +159,7 @@ namespace StarlightCabaret
             var lightGo = new GameObject("Route fireworks flash"); lightGo.transform.SetParent(village.transform, false); lightGo.transform.localPosition = Vector3.up * 22;
             flash = lightGo.AddComponent<Light>(); flash.type = LightType.Point; flash.range = 38; flash.intensity = 0; flash.shadows = LightShadows.None;
             boom = Voice(village.transform, Vector3.up * 20, 25, 190, .55f); ding = Voice(transform, Vector3.zero, 4, 45, .5f);
+            hand = Voice(transform, Vector3.zero, 2, 25, .7f); coinClip = Clip("route-coin-reward"); cordClip = Clip("route-cord-pull"); mailClip = Clip("route-mail-grab");
             boomClip = Synth(0); crackleClip = Synth(1); dingClip = Synth(2); owned.Add(boomClip); owned.Add(crackleClip); owned.Add(dingClip);
             var shedGo = new GameObject("Route snow shed echo"); shedGo.transform.SetParent(transform, false); shedGo.transform.localPosition = track.At((ShedFrom + ShedTo) / 2);
             shed = shedGo.AddComponent<AudioReverbZone>(); shed.reverbPreset = AudioReverbPreset.StoneCorridor; shed.minDistance = 7; shed.maxDistance = 11;
@@ -198,18 +209,41 @@ namespace StarlightCabaret
                 foreach (float z in new[] { -d / 2 - .02f, d / 2 + .02f }) foreach (float x in new[] { -w * .27f, w * .27f })
                         house.Box("Filament honey", new Vector3(x, y0 + 1.45f, z), new Vector3(.7f, .6f, .04f));
                 house.Box("Filament honey", new Vector3(w / 2 + .02f, y0 + 1.05f, 0), new Vector3(.04f, 1.9f, .9f));
-                Show("Route village house", house, village.transform, at, q);
-                if (smokeSpots.Count < 6) smokeSpots.Add(at + q * new Vector3(w * .25f, ridge + .8f, d * .2f));
+                if (models != null && models.Has("route_house"))
+                {
+                    // The log house (Meshy) its door to the line, a lamp by the door.
+                    float k = Mathf.Clamp(w / 4.81f, .9f, 1.2f); var b = models.BoundsOf("route_house");
+                    models.Place("route_house", village.transform, at + Vector3.up * (y0 + .15f), q * Quaternion.Euler(0, 90, 0), Vector3.one * k);
+                    var lamp = new Shape(); lamp.Box("Filament honey", Vector3.zero, new Vector3(.16f, .22f, .16f)); lamp.Box("Iron", new Vector3(0, .14f, 0), new Vector3(.2f, .04f, .2f));
+                    Show("Route village door lamp", lamp, village.transform, at + q * new Vector3(b.max.z * k + .05f, y0 + 2.1f, .9f), q);
+                    if (smokeSpots.Count < 6) smokeSpots.Add(at + q * Quaternion.Euler(0, 90, 0) * new Vector3(b.min.x * k * .55f, y0 + b.max.y * k + .5f, b.min.z * k * .3f));
+                }
+                else
+                {
+                    Show("Route village house", house, village.transform, at, q);
+                    if (smokeSpots.Count < 6) smokeSpots.Add(at + q * new Vector3(w * .25f, ridge + .8f, d * .2f));
+                }
                 // Somebody at the door who waves when the train goes by.
                 if (wavers.Count < 5)
                 {
-                    var person = new Shape(); var dark = "Iron";
-                    person.Block(dark, Vector3.zero, new Vector2(.42f, .32f), new Vector2(.30f, .24f), 0, 1.15f);
-                    person.Block(dark, new Vector3(0, 0, 0), new Vector2(.22f, .22f), new Vector2(.18f, .18f), 1.15f, 1.45f);
-                    person.Block("Cranberry", Vector3.zero, new Vector2(.24f, .24f), new Vector2(.04f, .04f), 1.44f, 1.68f);
-                    var p = Show("Route villager", person, village.transform, at + q * new Vector3(w / 2 + .9f, y0, .5f), q * Quaternion.Euler(0, 90, 0));
-                    var arm = new Shape(); arm.Box(dark, new Vector3(0, .28f, 0), new Vector3(.09f, .56f, .09f));
-                    var armGo = Show("Route villager arm", arm, p.transform, new Vector3(.22f, 1.12f, 0), Quaternion.Euler(0, 0, -160));
+                    var dark = "Iron"; GameObject p; GameObject armGo;
+                    if (models != null && models.Has("route_villager"))
+                    {
+                        // A villager (Meshy) by the door, her right arm (shoulder from RouteModels.json) waving.
+                        p = models.Place("route_villager", village.transform, at + q * new Vector3(w / 2 + .9f, y0, .5f), q * Quaternion.Euler(0, 90, 0), Vector3.one * (.95f + .05f * (wavers.Count % 3)));
+                        var arm = new Shape(); arm.Box(dark, new Vector3(0, .27f, 0), new Vector3(.1f, .54f, .1f)); arm.Box("Cranberry", new Vector3(0, .56f, 0), new Vector3(.11f, .1f, .11f));
+                        armGo = Show("Route villager arm", arm, p.transform, new Vector3(.17f, 1.30f, -.07f), Quaternion.Euler(0, 0, -160));
+                    }
+                    else
+                    {
+                        var person = new Shape();
+                        person.Block(dark, Vector3.zero, new Vector2(.42f, .32f), new Vector2(.30f, .24f), 0, 1.15f);
+                        person.Block(dark, new Vector3(0, 0, 0), new Vector2(.22f, .22f), new Vector2(.18f, .18f), 1.15f, 1.45f);
+                        person.Block("Cranberry", Vector3.zero, new Vector2(.24f, .24f), new Vector2(.04f, .04f), 1.44f, 1.68f);
+                        p = Show("Route villager", person, village.transform, at + q * new Vector3(w / 2 + .9f, y0, .5f), q * Quaternion.Euler(0, 90, 0));
+                        var arm = new Shape(); arm.Box(dark, new Vector3(0, .28f, 0), new Vector3(.09f, .56f, .09f));
+                        armGo = Show("Route villager arm", arm, p.transform, new Vector3(.22f, 1.12f, 0), Quaternion.Euler(0, 0, -160));
+                    }
                     wavers.Add((armGo.transform, wavers.Count * 1.3f));
                 }
                 houses++;
@@ -220,12 +254,13 @@ namespace StarlightCabaret
             chapel.Block("Fresh snow", Vector3.zero, new Vector2(3.8f, 3.8f), new Vector2(.3f, .3f), cy + 6.5f, cy + 8.6f);
             chapel.Block("Brass", Vector3.zero, new Vector2(1.1f, 1.1f), new Vector2(.05f, .05f), cy + 8.4f, cy + 10.2f);
             chapel.Box("Filament honey", new Vector3(1.72f, cy + 4.6f, 0), new Vector3(.04f, 1.1f, .6f));
-            Show("Route village chapel", chapel, village.transform, new Vector3(-5, 0, 14), Quaternion.identity);
+            if (models != null && models.Has("route_chapel")) models.Place("route_chapel", village.transform, new Vector3(-5, cy + .1f, 14), Quaternion.Euler(0, 90, 0), Vector3.one);
+            else Show("Route village chapel", chapel, village.transform, new Vector3(-5, 0, 14), Quaternion.identity);
             houses++;
         }
         readonly List<Vector3> smokeSpots = new List<Vector3>();
 
-        ParticleSystem Particles(string name, Texture2D dot, Shader shader, int most, Transform parent)
+        internal ParticleSystem Particles(string name, Texture2D dot, Shader shader, int most, Transform parent)
         {
             var go = new GameObject(name); go.transform.SetParent(parent, false);
             var system = go.AddComponent<ParticleSystem>(); system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -235,12 +270,12 @@ namespace StarlightCabaret
             var renderer = go.GetComponent<ParticleSystemRenderer>(); renderer.sharedMaterial = paint; renderer.renderMode = ParticleSystemRenderMode.Billboard; renderer.shadowCastingMode = ShadowCastingMode.Off;
             system.Play(); return system;
         }
-        AudioSource Voice(Transform parent, Vector3 at, float near, float far, float volume)
+        internal AudioSource Voice(Transform parent, Vector3 at, float near, float far, float volume)
         {
             var go = new GameObject("Route voice"); go.transform.SetParent(parent, false); go.transform.localPosition = at;
             var a = go.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 1; a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = near; a.maxDistance = far; a.volume = volume; return a;
         }
-        static AudioClip Synth(int kind)
+        internal static AudioClip Synth(int kind)
         {
             const int hz = 22050; int n = kind == 0 ? hz * 2 : kind == 1 ? hz : hz * 3 / 2; var x = new float[n]; var rnd = new System.Random(31 + kind); float lp = 0;
             for (int i = 0; i < n; i++)
@@ -255,6 +290,12 @@ namespace StarlightCabaret
 
         static int Read(string key) => CabaretNetwork.Online && CabaretNetwork.Room != null && CabaretNetwork.Room.CustomProperties[P + key] is int v ? v : 0;
         static bool Served => NativeCabaretClient.Active && CabaretNetwork.Online && CabaretNetwork.Room != null && CabaretNetwork.Room.CustomProperties.ContainsKey(P + "whistle");
+        /// A sound of the mod's own (Audio/*.wav, embedded as CabaretAudio.*), or null.
+        internal AudioClip Clip(string name)
+        {
+            using var stream = typeof(RouteSights).Assembly.GetManifestResourceStream("CabaretAudio." + name + ".wav"); if (stream == null) return null;
+            using var reader = new System.IO.BinaryReader(stream, System.Text.Encoding.UTF8); var clip = EventFoley.ReadPcm(reader, name); owned.Add(clip); return clip;
+        }
         static float Age(int stamp) => stamp == 0 ? float.PositiveInfinity : PostRules.Age(CabaretNetwork.Timestamp, stamp);
         static void Send(string key, int value) { var room = CabaretNetwork.Room; room.SetCustomProperties(new Props { { P + key, value } }, new Props { { P + key, Read(key) } }); }
 
@@ -267,8 +308,8 @@ namespace StarlightCabaret
             var name = car.name; int n = name.LastIndexOf(' ');
             return name.StartsWith("Guided passenger carriage ") && int.TryParse(name.Substring(n + 1), out int k) ? k - 1 : 0;
         }
-        float CoachS(int coach) => track.Wrap(train.TravelDistance - 5.30f - coach * 4.9f);
-        float Speed => TrainRoute.Speed;
+        internal float CoachS(int coach) => track.Wrap(train.TravelDistance - 5.30f - coach * 4.9f);
+        internal float Speed => TrainRoute.Speed;
 
         void Update()
         {
@@ -277,10 +318,10 @@ namespace StarlightCabaret
             var cam = Camera.main; var eye = cam ? root.InverseTransformPoint(cam.transform.position) : Vector3.zero;
             float s = train.TravelDistance;
             // What is drawn: the village within 110 m, the crane and boards within 70 m of the eye.
-            bool nearVillage = (new Vector2(eye.x, eye.z) - new Vector2(village.transform.localPosition.x, village.transform.localPosition.z)).sqrMagnitude < 110 * 110;
+            bool nearVillage = ProbeShowAll || (new Vector2(eye.x, eye.z) - new Vector2(village.transform.localPosition.x, village.transform.localPosition.z)).sqrMagnitude < 110 * 110;
             if (village.activeSelf != nearVillage) village.SetActive(nearVillage);
-            bool nearCrane = (eye - crane.transform.localPosition).sqrMagnitude < 70 * 70; if (crane.activeSelf != nearCrane) crane.SetActive(nearCrane);
-            for (int i = 0; i < boards.Length; i++) { bool near = (eye - boards[i].transform.localPosition).sqrMagnitude < 70 * 70; if (boards[i].activeSelf != near) boards[i].SetActive(near); }
+            bool nearCrane = ProbeShowAll || (eye - crane.transform.localPosition).sqrMagnitude < 70 * 70; if (crane.activeSelf != nearCrane) crane.SetActive(nearCrane);
+            for (int i = 0; i < boards.Length; i++) { bool near = ProbeShowAll || (eye - boards[i].transform.localPosition).sqrMagnitude < 70 * 70; if (boards[i].activeSelf != near) boards[i].SetActive(near); }
             Shed(s); lastS = s;
             if (nearVillage) Village(s);
             if (!Served) return;
@@ -318,17 +359,17 @@ namespace StarlightCabaret
                     float at = .6f + k * 1.15f + ((stamp >> (k % 8)) & 3) * .2f;
                     if (age >= at && age - Time.deltaTime < at)
                     {
-                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-12 - (float)rnd.NextDouble() * 10, 11 + (float)rnd.NextDouble() * 6, -12 + (float)rnd.NextDouble() * 24);
+                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-10 - (float)rnd.NextDouble() * 12, 6.5f + (float)rnd.NextDouble() * 3.5f, -18 + (float)rnd.NextDouble() * 36);
                         var colors = new[] { new Color(1f, .78f, .35f), new Color(1f, .35f, .35f), new Color(.5f, .85f, 1f), new Color(.7f, 1f, .6f), new Color(1f, .6f, .95f) };
                         var c = colors[rnd.Next(colors.Length)]; var world = village.transform.TransformPoint(where);
-                        for (int q = 0; q < 80; q++) sparks.Emit(new ParticleSystem.EmitParams { position = world, velocity = UnityEngine.Random.onUnitSphere * (6.5f + (float)rnd.NextDouble() * 2), startSize = .55f, startLifetime = 1.6f + (float)rnd.NextDouble() * .8f, startColor = c }, 1);
+                        for (int q = 0; q < 80; q++) sparks.Emit(new ParticleSystem.EmitParams { position = world, velocity = Vector3.Scale(UnityEngine.Random.onUnitSphere, new Vector3(1.25f, .8f, 1.25f)) * (7f + (float)rnd.NextDouble() * 2), startSize = .6f, startLifetime = 1.6f + (float)rnd.NextDouble() * .8f, startColor = c }, 1);
                         flash.color = Color.Lerp(c, Color.white, .5f); flash.intensity = 2.2f; flash.transform.position = world;
                         if (boom) { boom.transform.position = world; boom.PlayOneShot(boomClip); boom.PlayOneShot(crackleClip, .5f); }
                     }
                     // The rocket going up before it bursts.
                     if (age >= at - .55f && age < at && Time.frameCount % 2 == 0)
                     {
-                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-12 - (float)rnd.NextDouble() * 10, 11 + (float)rnd.NextDouble() * 6, -12 + (float)rnd.NextDouble() * 24);
+                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-10 - (float)rnd.NextDouble() * 12, 6.5f + (float)rnd.NextDouble() * 3.5f, -18 + (float)rnd.NextDouble() * 36);
                         var up = village.transform.TransformPoint(Vector3.Lerp(new Vector3(where.x, 2, where.z), where, (age - at + .55f) / .55f));
                         sparks.Emit(new ParticleSystem.EmitParams { position = up, velocity = Vector3.down * .5f, startSize = .2f, startLifetime = .5f, startColor = new Color(1f, .85f, .5f) }, 1);
                     }
@@ -341,7 +382,8 @@ namespace StarlightCabaret
         void React()
         {
             int whistle = Read("whistle");
-            if (whistle != seenWhistle) { if (seenWhistle >= 0 && Age(whistle) < 1.5f) { var sounds = root.GetComponentInChildren<TrainSounds>(); if (sounds) sounds.Blow(); } seenWhistle = whistle; }
+            if (whistle != seenWhistle) { if (seenWhistle >= 0 && Age(whistle) < 1.5f && hand && cordClip && firstProp >= 0) { int c = Mathf.Clamp(Aboard(), 0, 4); if (handles[c]) { hand.transform.position = handles[c].position; hand.PlayOneShot(cordClip, .8f); } }
+                if (seenWhistle >= 0 && Age(whistle) < 1.5f) { var sounds = root.GetComponentInChildren<TrainSounds>(); if (sounds) sounds.Blow(); } seenWhistle = whistle; }
             int show = Read("show");
             if (show != seenShow) { if (seenShow >= 0 && Age(show) < 2 && Aboard() >= 0) SemiFunc.UIFocusText("Ледянка отвечает фейерверком!", Color.white, new Color(1f, .85f, .45f), 3f); seenShow = show; }
             int mail = Read("mail");
@@ -351,6 +393,7 @@ namespace StarlightCabaret
                 {
                     int by = Read("mailBy"), count = Read("mails"); string name = Name(by);
                     var pc = PlayerController.instance; bool about = Aboard() >= 0 || (pc && (root.InverseTransformPoint(pc.transform.position) - crane.transform.localPosition).magnitude < 30);
+                    if (hand && mailClip && firstProp >= 0) { var b = NativeProps.Claim(firstProp + 5, out _); if (b) { hand.transform.position = b.position; hand.PlayOneShot(mailClip); } }
                     if (about) SemiFunc.UIFocusText((by == CabaretNetwork.Actor ? "Мешок с почтой у вас в руках!" : name + " снимает мешок с почтой!") + "   Всего мешков: " + count, Color.white, new Color(1f, .85f, .45f), 3.5f);
                     Debug.Log("[Starlight Cabaret] Route: the mail bag was taken by " + by + " (" + count + " in all)");
                 }
@@ -366,7 +409,7 @@ namespace StarlightCabaret
                     int by = Read("coinBy"), board = Mathf.Clamp(Read("coinBoard"), 0, 3);
                     if (by == CabaretNetwork.Actor)
                     {
-                        ridesCoins++;
+                        ridesCoins++; var me = Camera.main; if (hand && coinClip && me) { hand.transform.position = me.transform.position; hand.PlayOneShot(coinClip, .9f); }
                         SemiFunc.UIFocusText("+1 монетка за колокол!   (" + Mathf.Min(ridesCoins, CoinsARide) + " из " + CoinsARide + " за поездку)", Color.white, new Color(1f, .82f, .3f), 3f);
                     }
                     if (sparks && bells[board] && boards[board].activeInHierarchy)
@@ -453,6 +496,22 @@ namespace StarlightCabaret
             return best < float.MaxValue;
         }
 
+        // The engine (Meshy): its body in place of the old one, on the old wheels and rods (they turn with the train,
+        // TrainVisuals); the steam goes up out of its chimney.
+        void DressEngine()
+        {
+            if (models == null || !models.Has("route_loco")) return;
+            var engine = root.Find("Noel Express rigidbody"); var old = engine ? engine.Find("Excursion engine") : null; if (!old) return;
+            var scale = new Vector3(1.10f, 1.12f, 1f); var turn = Quaternion.Euler(0, 180, 0);
+            var body = models.Place("route_loco", engine, engine.InverseTransformPoint(old.position) - Vector3.up * Vector3.Dot(engine.InverseTransformPoint(old.position), Vector3.up), turn, scale, true);
+            foreach (var r in old.GetComponentsInChildren<MeshRenderer>(true)) r.enabled = false;
+            // The chimney's top: the highest point of the front third of the body.
+            var mesh = body.GetComponent<MeshFilter>().sharedMesh; var top = new Vector3(0, 3.0f, -1.3f); float best = -1;
+            foreach (var v in mesh.vertices) { var w = turn * Vector3.Scale(v, scale); if (w.z < -1.0f && Mathf.Abs(w.x) < .3f && w.y > best) { best = w.y; top = w; } }
+            var stack = engine.Find("Chimney exhaust"); if (stack && best > 0) stack.localPosition = body.transform.localPosition + new Vector3(0, top.y + .05f, top.z);
+            Debug.Log("[Starlight Cabaret] Route: the engine's body is the generated one (" + mesh.triangles.Length / 3 + " triangles), chimney top at " + top.ToString("F2"));
+        }
+
         // The crates: a wooden box of snow on each end wall of every coach (a heap of snow in it), as the world has them.
         void BuildCrates()
         {
@@ -499,7 +558,7 @@ namespace StarlightCabaret
                 ropes[c] = rope;
             }
             var bagRoot = NativeProps.Claim(first + 5, out _); if (!bagRoot) return;
-            bagModel = MakeBag(bagRoot, new Vector3(0, .26f, 0));
+            bagModel = models != null && models.Has("route_mail_bag") ? models.Place("route_mail_bag", bagRoot, Vector3.zero, Quaternion.identity, Vector3.one).transform : MakeBag(bagRoot, new Vector3(0, .26f, 0));
             firstProp = first;
             Debug.Log("[Starlight Cabaret] Route: cords and mail bag dressed (props " + first + ".." + (first + 5) + ")");
         }
@@ -530,7 +589,7 @@ namespace StarlightCabaret
             if (Read("mail") == 0 && toCrane > -.5f && toCrane < 2.5f) return "mail";
             if (s > VillageWindow.x + 12 && s < VillageWindow.y - 20) return "cord-village";
             if (s > 30 && s < 50) return "cord";
-            if (toBoard > 22 && toBoard < 40) return "snow";
+            if (me.track.Delta(cs, Targets[3].x) > 20 && me.track.Delta(cs, Targets[3].x) < 36) return "snow";
             return "";
         }
         /// The index of the prop the probe takes for `what` ("cord": the own coach's handle, "mail": the bag), or -1.
@@ -548,14 +607,30 @@ namespace StarlightCabaret
         }
         internal static bool ProbePack() { var me = Instance; if (me == null) return false; me.Pack(); return true; }
         /// Where to look to throw from `from` at `pace` (the train's speed added by the world) so as to meet bell board 1.
-        internal static Vector3 ProbeLead(Vector3 from, float pace)
+        internal static Vector3 ProbeLead(Vector3 from, float pace, int target)
         {
-            var me = Instance; if (me == null) return Vector3.forward; var t = Targets[1]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z));
+            var me = Instance; if (me == null) return Vector3.forward; var t = Targets[target]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z));
             int coach = Mathf.Max(0, me.Aboard()); var to = board - from; var heading = me.root.TransformDirection(me.track.Heading(me.CoachS(coach)));
             float time = to.magnitude / pace; var aim = to;
             for (int i = 0; i < 20; i++) { aim = to / time - heading * me.Speed + Vector3.up * (9.81f * time / 2); time *= aim.magnitude / pace; }
             return aim;
         }
-        internal static float ProbeToBoard() { var me = Instance; if (me == null) return 999; var t = Targets[1]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z)); var cam = Camera.main; return cam ? (board - cam.transform.position).magnitude : 999; }
+        /// For the probe's close-ups: everything drawn wherever the eye is, the fox standing still beside the line.
+        internal static bool ProbeShowAll;
+        /// Close-up viewpoints of the route's things: name, from, to (world).
+        internal static List<(string, Vector3, Vector3)> ProbeViews()
+        {
+            var me = Instance; var list = new List<(string, Vector3, Vector3)>(); if (me == null) return list;
+            Vector3 W(float s, float side, float up) => me.root.TransformPoint(me.Beside(s, side, up));
+            var engine = me.root.Find("Noel Express rigidbody"); var coach = me.CarTransform(0);
+            if (engine) { list.Add(("loco-front", engine.position - engine.forward * -6.5f + engine.right * 3.5f + Vector3.up * 2.2f, engine.position + Vector3.up * 1.6f)); list.Add(("loco-side", engine.position + engine.right * -6f + Vector3.up * 1.8f, engine.position + Vector3.up * 1.4f)); }
+            if (coach) { list.Add(("coach-crate-cord", coach.TransformPoint(new Vector3(-.4f, 2.6f, .9f)), coach.TransformPoint(new Vector3(.4f, 2.0f, -1.9f)))); list.Add(("coach-rear-crate", coach.TransformPoint(new Vector3(.3f, 2.5f, 0)), coach.TransformPoint(Crates[1]))); }
+            list.Add(("mail-crane", W(MailS - 4.5f, -4.2f, 2.6f), W(MailS, MailSide, MailUp)));
+            var t = Targets[1]; list.Add(("bell-board", W(t.x - 3f, t.y * .35f, 2.2f), W(t.x, t.y, t.z)));
+            var v = me.village.transform.position; list.Add(("village", v + new Vector3(14, 6, -10), v + Vector3.up * 2)); list.Add(("village-house", v + new Vector3(8, 2.5f, -14), v + new Vector3(0, 1.5f, -6)));
+            list.AddRange(RouteExtras.ProbeViews());
+            return list;
+        }
+        internal static float ProbeToBoard(int target) { var me = Instance; if (me == null) return 999; var t = Targets[target]; var board = me.root.TransformPoint(me.Beside(t.x, t.y, t.z)); var cam = Camera.main; return cam ? (board - cam.transform.position).magnitude : 999; }
     }
 }
