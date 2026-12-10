@@ -82,6 +82,13 @@ namespace StarlightCabaret
         static readonly AccessTools.FieldRef<PlayerAvatar,PlayerTumble> Tumble=AccessTools.FieldRefAccess<PlayerAvatar,PlayerTumble>("tumble");
         static readonly AccessTools.FieldRef<PlayerController,bool> JumpImpulse=AccessTools.FieldRefAccess<PlayerController,bool>("JumpImpulse");
         bool ownTumbling,tumbleShown;float tumbleAsked=-10,landedAt=-10,jumpedAt=-10,slidAt=-10;Vector3 tumbleAt;Quaternion tumbleTurn=Quaternion.identity;
+        /// Knocked down by a snowball (2.25, the puff that says so, on the immediate path): down at once, before the motor frame
+        /// that carries the fall (its own logic takes over from there; within 1.2 s without it, up again).
+        internal static void SnowFelled()
+        {
+            if(!Active||Instance.ownTumbling||Instance.tumbleShown)return;
+            Instance.tumbleAsked=Time.unscaledTime+.6f;Instance.ShowTumble(true);
+        }
         void ShowTumble(bool on)
         {
             if(tumbleShown==on||!PlayerAvatar.instance)return;var tumble=Tumble(PlayerAvatar.instance);if(!tumble)return;

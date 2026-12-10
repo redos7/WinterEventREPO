@@ -327,7 +327,7 @@ namespace StarlightCabaret
                     var v = p["v"] is JArray u && u.Count >= 3 ? new Vector3((float)u[0], (float)u[1], (float)u[2]) : Vector3.zero;
                     bool me = Caught(p["hit"] as JArray, n);
                     // Whom it caught, as each sees it (2.25): snow on one's own screen, the others struck, the thrower's hit.
-                    if (p["hit"] is JArray caught && (caught.Count > 0 || SnowHitsPending)) SnowHits.Told(n, at, size, v, caught, (int?)p["by"] ?? 0);
+                    if (p["hit"] is JArray caught && (caught.Count > 0 || SnowHitsPending)) SnowHits.Told(n, at, size, v, caught, (int?)p["by"] ?? 0, p["down"] as JArray);
                     // Already shown when it was seen to break: only the snow in one's face, if it caught this player.
                     if (kind > 0 && Shown_(at, size)) { if (me) Puff(at, size, true, 0, 0); continue; }
                     if (kind > 0) BreakInto(n, at, size, Mathf.Clamp(kind, 1, 3), v, me, (int?)p["pieces"] ?? 0);
