@@ -53,7 +53,7 @@ def rect(c,grow=0.):
 inside_rects=[rect(c,-.12) for c in floors]
 RADIUS={'Bench':.95,'LogSeat':1.4,'Campfire':2.2,'MarketStall':4.5,'FreightPile':2.0,'LuggageCart':1.6,'Signpost':.9,'Sled':1.2,'Sleigh':2.2,'FirewoodStack':1.6,'SnowmanTall':1.6,'SnowmanSmall':1.4}
 # Small things the snow may bank against (2.25): how far round them it stays clear, how high it lies, how long its tail.
-SMALL={'Sled':(.75,.22,2.6),'Sleigh':(1.5,.34,4.),'Signpost':(.3,.2,2.),'FirewoodStack':(.8,.3,2.8)}
+SMALL={'Sled':(.62,.36,3.),'Sleigh':(1.35,.48,4.6),'Signpost':(.3,.26,2.4),'FirewoodStack':(.7,.42,3.2)}
 circles=[(p['at'][0],p['at'][1],(SMALL[p['model']][0] if p['model'] in SMALL else RADIUS.get(p['model'],1.5))*p.get('scale',1)) for p in layout['props']]
 circles+=[(x,z,.3) for x,z in layout['lamps']]
 # (the embankment keeps clear of things by the radii it always had: its shape is the one the line was laid on)
@@ -180,10 +180,11 @@ def windward_profile(d,hc,moat,face,tail):
 def lee_profile(d,hl,gap,plateau,tail,slip):
     """Height at distance d downwind of a wall the wind passes over."""
     if d<gap:return hl*(.55+.45*sstep(d/gap))
-    if d<gap+plateau:return hl*(1-.12*(d-gap)/plateau)
-    if d<gap+plateau+tail:return hl*(.88-.38*sstep((d-gap-plateau)/tail))
-    t=(d-gap-plateau-tail)/slip;return hl*.50*(1-sstep(t)) if t<1 else 0.
-def wall(a,b,out,H,seed,kind='wall'):
+    if d<gap+plateau:return hl*(1-.10*(d-gap)/plateau)
+    # (drifts-b) the tail rises a little to a crest line, then breaks off in a steep slip face: the drift reads from afar
+    if d<gap+plateau+tail:u=(d-gap-plateau)/tail;return hl*(.90-.10*u+.16*math.sin(math.pi*u**1.6))
+    t=(d-gap-plateau-tail)/slip;return hl*.80*(1-sstep(t)**.6) if t<1 else 0.
+def wall(a,b,out,H,seed,kind='wall',blank=False):
     """Snow laid by the wind on the side `out` of a wall from a to b, H metres high."""
     L=math.dist(a,b);ux,uz=(b[0]-a[0])/L,(b[1]-a[1])/L;nx,nz=out
     facing=nx*WIND[0]+nz*WIND[1]          # <0: the wind strikes this face; >0: this face is in the lee
@@ -206,12 +207,13 @@ def wall(a,b,out,H,seed,kind='wall'):
         a_=abs(facing)**.7
         base=.16*q*(1-sstep(d/1.6))       # every wall has a little snow banked at its foot, whatever its side
         if facing<0:
-            hc=min(.85,.42*H)*a_*q
+            hc=min(.8,.42*H)*a_*q
             h=windward_profile(d,hc,.30+.30*r,.55+.30*q,hc*7.5*r+1.)
             h*=corner;base=0.   # (the wind keeps the foot of a windward wall scoured: the moat stays)
         else:
-            hl=min(1.0,.40*H)*a_*q
-            h=lee_profile(d,hl,.25,.5+.6*r,hl*5.5*r+.8,hl*1.4+.4)*corner
+            # (drifts-b: up to 1 m only against the blank walls; elsewhere at most 0.8 m, so one sees over it)
+            hl=min(1.0 if blank else .8,.40*H)*a_*q
+            h=lee_profile(d,hl,.25,.5+.6*r,hl*5.5*r+.8,.35+hl*.5)*corner
         add(k,max(h,base*.7)*end)
 def tree(x,z,size,seed):
     """A trunk in the open: a well round it, a low horseshoe upwind, a teardrop of snow downwind."""
@@ -243,10 +245,17 @@ def tail_of(x,z,r,height,length,seed):
         h=max(h,height*.6*math.exp(-((rr-r-.25)/.35)**2)*(1 if u<.2 else .4))
         add(k,h*(.8+.4*noise2(X*1.3,Z*1.3,seed)))
 def swell(x,z):
-    """Broad, low swells across the wind over the open fields (0 most places)."""
+    """Wind dunes over the open fields (drifts-b): long crests across the wind, a gentle back to windward and a steep
+    lee face, in patches, their crest lines bending; 0 most places between the patches."""
     u=x*WIND[0]+z*WIND[1];v=-x*WIND[1]+z*WIND[0]
-    n=.65*noise2(u/7.5,v/17.,901)+.35*noise2(u/3.4,v/7.,907)
-    return .13*sstep((n-.52)/.30)
+    patch=.65*noise2(u/9.,v/14.,901)+.35*noise2(u/4.,v/6.,907)
+    env=sstep((patch-.42)/.22)
+    if env<=0:return 0.
+    lam=6.5+2.*noise2(v/11.,u/30.,913)
+    ph=u/lam+.55*noise2(v/7.,0,917)+.25*noise2(v/2.6,u/9.,919)
+    f=ph-math.floor(ph)
+    prof=sstep(f/.78) if f<.78 else 1-sstep((f-.78)/.22)
+    return (.10+.26*noise2(v/5.,u/8.,923))*env*prof
 # Walls: (a, b, the side the snow is on, how high the wall stands, kind).
 walls=[((-7.5,-7.4),(-7.5,7.5),(-1,0),4.1,'wall'),((7.5,-7.4),(7.5,7.5),(1,0),4.1,'wall'),((-7.5,7.5),(7.5,7.5),(0,1),4.2,'wall'),
        ((-21,-7.5),(-7.5,-7.5),(0,1),3.5,'wall'),((7.5,-7.5),(14.5,-7.5),(0,1),3.5,'wall'),((-25,-10),(-21,-10),(0,1),3.5,'wall'),
@@ -254,7 +263,9 @@ walls=[((-7.5,-7.4),(-7.5,7.5),(-1,0),4.1,'wall'),((7.5,-7.4),(7.5,7.5),(1,0),4.
        ((-13.4,-27.4),(-13.4,-14),(-1,0),1.3,'fence'),((-13,-35.5),(-13,-27.5),(-1,0),3.5,'wall'),((-13,-35.5),(-4,-35.5),(0,-1),3.5,'wall'),
        ((4,-35.5),(13,-35.5),(0,-1),3.5,'wall'),((-4,-41.5),(-4,-35.5),(-1,0),3.5,'wall'),((4,-41.5),(4,-35.5),(1,0),3.5,'wall'),
        ((13.6,-48),(13.6,-35.6),(-1,0),1.1,'fence'),((33.4,-46.5),(33.4,-35),(1,0),1.1,'fence')]
-for n,(a,b,out,H,kind) in enumerate(walls):wall(a,b,out,H,100+n,kind)
+# (the hall's east wall and the archive's are blank: the tall lee drifts stay there)
+BLANK={1,5,6,7,8}
+for n,(a,b,out,H,kind) in enumerate(walls):wall(a,b,out,H,100+n,kind,n in BLANK)
 def foot_at(k):
     i=track[k][1];return max(shoulder[i][q]+reach[i][q] for q in (0,1)) if tops[i] is not None else 5.
 rng=random.Random(2017);trees=0
@@ -302,6 +313,61 @@ edge=[0.]*(NX*NZ);yard_edge()
 # Benches facing the pond and the one by the shed: snow against their backs (north, the windward side).
 for p in layout['props']:
     if p['model']=='Bench' and (p.get('face',0)+layout['fronts']['Bench'])%360==0:behind(p['at'][0],p['at'][1],0,1,2.,.20,7300+int(p['at'][0]))
+# ---- paths (drifts-b): trodden ways between the doors and the places people go, each with a bank ploughed up either
+# side of it. The way itself lies at the plain (no drift on it) and is darker and smoother in the snow's mask.
+trodden=[0.]*(NX*NZ)
+def path(pts,width,bank,seed):
+    for a,b in zip(pts,pts[1:]):
+        L=math.dist(a,b);ux,uz=(b[0]-a[0])/L,(b[1]-a[1])/L;R=width/2+2.2
+        for k,x,z in cells(min(a[0],b[0])-R,min(a[1],b[1])-R,max(a[0],b[0])+R,max(a[1],b[1])+R):
+            s_=(x-a[0])*ux+(z-a[1])*uz;d=-(x-a[0])*uz+(z-a[1])*ux
+            if s_<-width or s_>L+width:continue
+            end=sstep((s_+width)/width)*sstep((L-s_+width)/width)
+            off=.35*(wobble((s_+seed)/3.3,seed)-.5);w=width/2*(.85+.3*wobble(s_/2.1,seed+1))
+            dd=abs(d-off)
+            trodden[k]=max(trodden[k],(1-sstep((dd-w)/.45))*end)
+            mask[k]=min(mask[k],1-(1-sstep((dd-w)/.3))*end)
+            # the banks: thrown up a little off the edge, rounded, their crests wandering
+            hb=bank*wander(s_+(d>off)*37,seed+5);bw=.55+.25*wobble(s_/1.7,seed+7)
+            add(k,hb*end*math.exp(-((dd-w-.55)/bw)**2*2.))
+PATHS=[([(2.,-42.6),(2.,-44.9)],1.4,.0),                                         # the station's south door to the pond
+       ([(-13.6,-36.),(-17.5,-42.),(-21.8,-45.2)],1.3,.34),                        # round the station's west to the far bench
+       ([(-1.5,8.2),(-3.5,15.),(-6.6,22.2)],1.4,.38),                              # the hall's north door to the campfire
+       ([(8.3,1.2),(10.2,1.0)],1.2,.0),                                            # the hall's east side to its bench
+       ([(-8.3,8.),(-10.6,6.),(-12.2,3.)],1.2,.30)]                                # the hall's west corner to the sleigh
+for n,(pts,width,bank) in enumerate(PATHS):path(pts,width,bank,9100+n*13)
+# the pond's promenade: a ring of trodden snow outside the lamps
+for k,x,z in cells(POND['at'][0]-15,POND['at'][1]-10,POND['at'][0]+15,POND['at'][1]+10):
+    f=pond_f(x,z)
+    trodden[k]=max(trodden[k],1-sstep(abs(f-1.62)/.22))
+# Banks pushed up at the corners of the buildings (drifts-b): a rounded heap where the wind slows round a lee corner.
+for n,(a,b,out,H,kind) in enumerate(walls):
+    if kind!='wall':continue
+    L=math.dist(a,b);ux,uz=(b[0]-a[0])/L,(b[1]-a[1])/L;facing=out[0]*WIND[0]+out[1]*WIND[1]
+    if facing<=0:continue
+    for e,(cx,cz),sgn in ((0,a,-1),(1,b,1)):
+        mx,mz=cx+out[0]*.9+ux*sgn*.4,cz+out[1]*.9+uz*sgn*.4;r=1.5+.5*hashed(n*2+e,4401);hh=(.42+.2*hashed(n*2+e,4403))*min(1,H/3.5)
+        for k,x,z in cells(mx-r*1.6,mz-r*1.6,mx+r*1.6,mz+r*1.6):
+            add(k,hh*math.exp(-(math.hypot(x-mx,z-mz)/r)**2*1.8))
+# The courtyard's edge (drifts-b): the snow swept off its paving lies banked against the garden rails, inside, broken at
+# the gates. Its floor stands above the plain (COURT), so this bank is counted from there; under the floor it is hidden.
+COURT=-.05
+court=[0.]*(NX*NZ)
+def court_bank(a,b,inward,hb,seed,gaps=()):
+    L=math.dist(a,b);ux,uz=(b[0]-a[0])/L,(b[1]-a[1])/L
+    for k,x,z in cells(min(a[0],b[0])-1.6,min(a[1],b[1])-1.6,max(a[0],b[0])+1.6,max(a[1],b[1])+1.6):
+        s_=(x-a[0])*ux+(z-a[1])*uz;d=(x-a[0])*inward[0]+(z-a[1])*inward[1]
+        if d<0 or d>1.5 or s_<-.3 or s_>L+.3:continue
+        end=sstep((s_+.2)/.9)*sstep((L-s_+.2)/.9)
+        for g0,g1 in gaps:end*=1-sstep((s_-g0+.6)/.8)*sstep((g1-s_+.6)/.8)
+        h=hb*wander(s_,seed)*(1-sstep((d-.15)/(1.05+.3*wobble(s_/1.3,seed+2))))
+        court[k]=max(court[k],(COURT-PLAIN+SINK-.06)+(h+.06)*end if end>.02 else 0.)
+court_bank((-13.2,-27.2),(-7.6,-27.2),(0,1),.34,9301)
+court_bank((-7.5,-27.2),(7.5,-27.2),(0,1),.30,9303)
+court_bank((7.6,-27.2),(13.2,-27.2),(0,1),.34,9305)
+court_bank((-13.2,-27.2),(-13.2,-14.2),(1,0),.38,9307)
+court_bank((13.2,-27.2),(13.2,-22.2),(-1,0),.32,9309)
+court_bank((13.2,-18.6),(13.2,-14.2),(-1,0),.32,9311)
 mounds=0
 for k,x,z in cells(X0,Z0,X1,Z1):
     h=swell(x,z)
@@ -313,6 +379,8 @@ for k in range(NX*NZ):
         # nothing lies on the bank or under the trestle: drifts end where the bank's foot does
         foot=max(shoulder[i][q]+reach[i][q] for q in (0,1)) if tops[i] is not None else 5.5
         height[k]=((acc[k]*mask[k]**4+edge[k]**4)**.25)*smooth(foot+.3,foot+2.,d)   # (merged softly: no crease where they meet)
+for k in range(NX*NZ):
+    if court[k]>0:height[k]=max(height[k],court[k])
 
 # ---- meshes
 def drift_y(k):
@@ -414,13 +482,27 @@ def bank_mesh():
         if j in rows:
             a,b=rows[i],rows[j]
             for k in range(W-1):tris+=[[a+k,b+k,b+k+1],[a+k,b+k+1,a+k+1]]
-        # the end of a run: down to the fields ahead (or behind) in a cone
+        # the end of a run: down to the fields ahead (or behind) in a rounded nose (drifts-b: it was a cone, whose
+        # apex read as a spike and whose flat facets as folded paper)
         for nxt,sign in ((j,1),((i-1)%N,-1)):
             if nxt in rows:continue
-            x,n,z,ox,on,tx,tn=frame(i);h=tops[i]-PLAIN;far=max(1.,2.*h)
-            apex=len(verts);verts.append([round(x+tx*far*sign,3),round(PLAIN-.04,3),round(n+tn*far*sign,3)])
-            a=rows[i]
-            for k in range(W-1):tris.append([a+k,a+k+1,apex])
+            x,n,z,ox,on,tx,tn=frame(i);h=tops[i]-PLAIN;far=max(1.2,2.4*h)
+            prev=rows[i];base_row=verts[prev:prev+W]
+            STEPS=5
+            for q in range(1,STEPS+1):
+                f=q/STEPS;shrink=math.sqrt(max(0.,1-f*f))       # a quarter circle seen from above
+                row=[]
+                for v in base_row:
+                    # toward the line's middle as the nose closes, down toward the plain as it falls
+                    vx,vy,vz=v;cx,cz=x,n
+                    px=cx+(vx-cx)*(.25+.75*shrink)+tx*far*sign*f;pz=cz+(vz-cz)*(.25+.75*shrink)+tn*far*sign*f
+                    py=PLAIN-.04+(vy-PLAIN+.04)*(1-f*f)**1.5
+                    row.append([round(px,3),round(py,3),round(pz,3)])
+                cur=len(verts);verts+=row
+                for k in range(W-1):
+                    if sign>0:tris+=[[prev+k,cur+k,cur+k+1],[prev+k,cur+k+1,prev+k+1]]
+                    else:tris+=[[cur+k,prev+k,prev+k+1],[cur+k,prev+k+1,cur+k+1]]
+                prev=cur
     return verts,up(verts,tris)
 def box_beam(verts,tris,a,b,half):
     """A square bar from a to b."""
@@ -469,11 +551,61 @@ def gallery():
     return deck,fascia,timber
 drifts=grid_mesh();drifts=(drifts[0],up(*drifts));drift_normals=normals_of(drifts[0]);bank=bank_mesh();(deck,fascia,timber)=gallery()
 parts=[dict(name='Grounds drifts',material='Ice blue',collide=True,snow=True,vertices=drifts[0],triangles=drifts[1],normals=drift_normals),
-       dict(name='Grounds embankment',material='Ice blue',collide=True,snow=True,vertices=bank[0],triangles=bank[1]),
+       dict(name='Grounds embankment',material='Ice blue',collide=True,snow=True,vertices=bank[0],triangles=bank[1],normals=__import__('snow_caps').smooth_normals(bank[0],bank[1])),
        dict(name='Grounds gallery deck',material='Fresh snow',collide=True,snow=True,vertices=deck[0],triangles=deck[1]),
        dict(name='Grounds gallery fascia',material='Oak',collide=False,vertices=fascia[0],triangles=fascia[1]),
        dict(name='Grounds gallery timber',material='Walnut',collide=False,vertices=timber[0],triangles=timber[1])]
-out=dict(cut=[dict(part='Trestle towers and windbreaks',material='Mountain')],parts=parts)
+# ---- the snow's mask (drifts-b), read by the Snow shader in the grounds' frame, a texel per grid point:
+# R contact shade (dark where snow meets a wall, a rail, a trunk, a post), G trodden, B exposed to the wind (windward
+# faces rippled, lee faces smooth), A crest (convex: a soft rim of light). Mod/Grounds/snowmask.png.
+import zlib
+contact=[1.]*(NX*NZ)
+def shade(k,d,reach=.9,deep=.42):contact[k]=min(contact[k],1-deep*(1-sstep(d/reach)))
+for a,b,out_,H,kind in walls:
+    for k,x,z in cells(min(a[0],b[0])-1.2,min(a[1],b[1])-1.2,max(a[0],b[0])+1.2,max(a[1],b[1])+1.2):shade(k,seg_dist(x,z,a,b)[0],1.1 if kind=='wall' else .6,.45 if kind=='wall' else .3)
+for c in cab['colliders']:
+    nm=c.get('name','')
+    if nm in('Tree trunk','Grounds spruce','Grounds lamp post','Grounds line lantern','Archive rail post','Lantern post','Queue post','Snow shed pier') or nm.startswith('Grounds '):
+        x,_,z=c['center'];w,_,dz=c['size'];r=max(w,dz)/2
+        for k,X,Z in cells(x-r-1,z-r-1,x+r+1,z+r+1):shade(k,max(0.,math.hypot(X-x,Z-z)-r),.75,.4)
+for x0,z0,x1,z1 in [rect(c) for c in floors]:
+    for k,x,z in cells(x0-1.2,z0-1.2,x1+1.2,z1+1.2):
+        dd=max(x0-x,x-x1,z0-z,z-z1)
+        if dd>0:shade(k,dd,1.,.35)
+def Hgt(i,j):return height[min(NZ-1,max(0,j))*NX+min(NX-1,max(0,i))]
+pix=bytearray()
+for j in range(NZ-1,-1,-1):
+    pix.append(0)
+    for i in range(NX):
+        k=j*NX+i
+        hx=(Hgt(i+1,j)-Hgt(i-1,j))/(2*G);hz=(Hgt(i,j+1)-Hgt(i,j-1))/(2*G)
+        du=hx*WIND[0]+hz*WIND[1]          # >0: the ground rises downwind: a face the wind strikes
+        exposed=min(1.,max(0.,.55+2.6*du)) if height[k]>.02 else .55
+        lap=(Hgt(i+1,j)+Hgt(i-1,j)+Hgt(i,j+1)+Hgt(i,j-1)-4*height[k])/(G*G)
+        crest=min(1.,max(0.,-lap*.55)) if height[k]>.05 else 0.
+        pix+=bytes((int(255*contact[k]),int(255*min(1,trodden[k])),int(255*exposed),int(255*crest)))
+def chunk(t,d):return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',NX,NZ,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(bytes(pix),9))+chunk(b'IEND',b'')
+(ROOT/'Mod/Grounds/snowmask.png').write_bytes(png)
+# ---- caps and icicles (drifts-b, Authoring/snow_caps.py): visual only
+import snow_caps
+cap_parts,cap_summary=snow_caps.build(layout,cab)
+for name,material,cv,cf,cn in cap_parts:
+    if cf:parts.append(dict(name=name,material=material,collide=False,vertices=cv,triangles=up(cv,cf) if 'caps' in name else cf,normals=cn))
+print('caps and icicles:',', '.join(f'{k} {v}' for k,v in cap_summary.items()),'; triangles',sum(len(p[3]) for p in cap_parts))
+# crests the wind lifts spindrift off (drifts-b, Mod/SnowSurface.cs Spindrift): one point per 1.2 m square at most
+crest_pts={}
+for j in range(1,NZ-1):
+    for i in range(1,NX-1):
+        k=j*NX+i
+        if height[k]<.22 or indoors[k]:continue
+        lap=(height[k+1]+height[k-1]+height[k+NX]+height[k-NX]-4*height[k])/(G*G)
+        if -lap*.55<.45:continue
+        key=(int((X0+i*G)//1.2),int((Z0+j*G)//1.2))
+        if key not in crest_pts or crest_pts[key][1]<height[k]:crest_pts[key]=((round(X0+i*G,2),round(drift_y(k),2),round(Z0+j*G,2)),height[k])
+print('spindrift crests',len(crest_pts))
+out=dict(cut=[dict(part='Trestle towers and windbreaks',material='Mountain')],parts=parts,
+         crests=[v[0] for v in crest_pts.values()],mask=[round(X0-G/2,3),round(Z0-G/2,3),round(X0+(NX-.5)*G,3),round(Z0+(NZ-.5)*G,3)])
 (ROOT/'Mod/Grounds/terrain.json').write_text(json.dumps(out,separators=(',',':'))+'\n')
 print('drifts',len(drifts[0]),'vertices',len(drifts[1]),'triangles;',trees,'trees,',smalls,'small things,',mounds,'cells of swell,',len(walls),'walls')
 print('embankment',len(bank[0]),'vertices',len(bank[1]),'triangles; gallery',len(deck[1]),'+',len(fascia[1]),'+',len(timber[1]),'triangles')
