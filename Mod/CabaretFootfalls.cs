@@ -33,7 +33,8 @@ namespace StarlightCabaret
                 var hit=contacts[i];if(hit.distance>=nearest)continue;
                 var surface=hit.collider.GetComponent<CabaretGround>();
                 if(!surface)continue;
-                var preset=mod.Foley.Footstep(surface.At(hit.point));
+                var kind=surface.At(hit.point);
+                var preset=kind==Materials.Type.Snow?mod.Foley.Footstep(kind,(int)SnowPrints.FeelAt(hit.point)):mod.Foley.Footstep(kind);
                 if(!preset)continue;
                 active=new Contact{trigger=__instance.MaterialTrigger,preset=preset,point=hit.point};
                 nearest=hit.distance;
