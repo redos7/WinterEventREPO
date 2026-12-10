@@ -1,13 +1,15 @@
 // Paid, physical goods. Prop indices are stable across the motion stream, full snapshots,
 // and inventory transitions. Only state in this map represents a purchased unit.
-const FESTIVE_KINDS: [&str; 4] = ["festive_popper", "festive_sparkler", "festive_confetti", "festive_marshmallow"];
+// The fifth (petards.rs) is laid after every other prop, so the first four keep their 2.24 sets and ids.
+const FESTIVE_KINDS: [&str; 5] = ["festive_popper", "festive_sparkler", "festive_confetti", "festive_marshmallow", "festive_firecracker"];
+const FESTIVE_STOCKED: usize = 4;
 const FESTIVE_SLOTS: usize = 3;
 const FESTIVE_PER_KIND: usize = 6;
 // Model bounds measured in metres from the shipped GLBs. The wire's minimum diameter
 // is 5 cm, which also makes the thin sparkler practical to pick up with the grabber.
-const FESTIVE_EXTENTS: [[f32; 2]; 4] = [[0.116, 0.055], [0.181, 0.025], [0.076, 0.051], [0.201, 0.052]];
+const FESTIVE_EXTENTS: [[f32; 2]; 5] = [[0.116, 0.055], [0.181, 0.025], [0.076, 0.051], [0.201, 0.052], PETARD_EXTENT];
 // Nozzle, burning tip, open packet, and sugar relative to each model's bounds centre.
-const FESTIVE_OUTLET: [f32; 4] = [0.116, 0.179, 0.069, 0.141];
+const FESTIVE_OUTLET: [f32; 5] = [0.116, 0.179, 0.069, 0.141, PETARD_FUSE_TIP];
 
 #[derive(Serialize)]
 struct FestiveItem {
@@ -25,9 +27,9 @@ impl Map {
     fn lay_festive(&mut self) {
         let Some(stall) = &self.stall else { return };
         // Append after the snow to keep all previous ids stable, even for older clients.
-        let sets = (MAX_PROPS.saturating_sub(self.props.len()) / FESTIVE_KINDS.len()).min(FESTIVE_PER_KIND);
+        let sets = (FESTIVE_PROPS_CAP.saturating_sub(self.props.len()) / FESTIVE_STOCKED).min(FESTIVE_PER_KIND);
         for n in 0..sets {
-            for (kind, &name) in FESTIVE_KINDS.iter().enumerate() {
+            for (kind, &name) in FESTIVE_KINDS.iter().enumerate().take(FESTIVE_STOCKED) {
                 let [h, r] = FESTIVE_EXTENTS[kind];
                 let shape = if kind == CONFETTI { PropShape::Box { size: [0.102, 2.*h, 0.070] } }
                     else { PropShape::Cylinder { half_height: h, radius: r } };
@@ -95,11 +97,13 @@ impl Room {
             return Err("out_of_reach".into());
         }
         let prop = (0..self.props.len()).find(|&i| self.map.festive_kind(i) == Some(kind) && !self.festive.items.contains_key(&i)).ok_or("festive_sold_out")?;
+        if kind == PETARD { self.petard_can_sell()?; }
         let spot = self.stall_serving_spot(at, None).ok_or("counter_full")?;
         if self.tokens(actor) < price { return Err("no_tokens".into()); }
         for _ in 0..price { self.token_spend(actor)?; }
         self.festive_place(prop, Pose::from_translation(spot + Vector::Y*(FESTIVE_EXTENTS[kind][0]+0.01)), true);
         self.festive.items.insert(prop, FestiveItem { prop, kind, owner:0, slot:-1, world_tick:self.tick, toasted:false, roast_start:None, cook:0 });
+        if kind == PETARD { self.festive.petards.packs.insert(prop, PETARD_PACK); }
         self.revision += 1;
         Ok(())
     }
@@ -110,7 +114,7 @@ impl Room {
         if p.tumble.is_some() || p.role.flying || self.activities.berths.contains(&actor) { return Err("cannot_use".into()); }
         let holding = p.grab.as_ref().is_some_and(|g| g.prop == prop);
         if !matches!(mode, FestiveMode::Take) && (!holding || item.owner != 0) { return Err("not_holding_item".into()); }
-        if self.festive.events.iter().any(|e| e.kind == SPARKLER && e.prop == Some(prop) && self.tick < e.until) {
+        if self.festive.events.iter().any(|e| e.kind == SPARKLER && e.prop == Some(prop) && self.tick < e.until) || self.petard_lit_prop(prop) {
             return Err("item_lit".into());
         }
         match mode {
@@ -139,6 +143,7 @@ impl Room {
                 let i = self.festive.items.get_mut(&prop).unwrap(); i.owner = 0; i.slot = -1; i.world_tick = self.tick;
                 self.festive_place(prop, pose, true);
             }
+            FestiveMode::Activate if kind == PETARD => return self.petard_activate(actor, prop),
             FestiveMode::Activate => {
                 let body = &self.physics.bodies[self.props[prop].body];
                 let up = *body.rotation()*Vector::Y;
