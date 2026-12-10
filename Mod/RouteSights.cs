@@ -262,6 +262,14 @@ namespace StarlightCabaret
             warm.EnableKeyword("_EMISSION"); if (warm.HasProperty("_EmissionColor")) warm.SetColor("_EmissionColor", c * 2.4f); return warm;
         }
         readonly List<(Vector3, float, float)> villagePools = new List<(Vector3, float, float)>();
+        // All the village's lit window panes in one mesh (village space): a flat quad on a model's wall, facing `normal` (its frame).
+        readonly Shape windows = new Shape();
+        void Pane(Transform model, Vector3 centre, Vector3 normal, float w, float h, string paint)
+        {
+            var right = Vector3.Cross(normal, Vector3.up).normalized * (w / 2); var up = Vector3.up * (h / 2); // (right as seen from outside: clockwise, the face Unity draws)
+            Vector3 V(Vector3 p) => village.transform.InverseTransformPoint(model.TransformPoint(p));
+            windows.Quad(paint, V(centre - right - up), V(centre - right + up), V(centre + right + up), V(centre + right - up));
+        }
         void BuildVillage()
         {
             village = new GameObject("Route village Ledyanka"); village.transform.SetParent(transform, false);
@@ -298,14 +306,12 @@ namespace StarlightCabaret
                     var placed = models.Place("route_house", village.transform, at + Vector3.up * (y0 + .15f), q * Quaternion.Euler(0, 90, 0), Vector3.one * k);
                     // Lit windows: the model has none painted lit (no warm texel in the atlas), so panes in oak frames are
                     // laid on its two log walls (x = ±2.03 at window height, measured from the mesh), two each, glowing.
-                    var panes = new Shape();
                     foreach (float sx in new[] { -1f, 1f }) foreach (float wz in new[] { -.95f, .95f })
                         {
-                            panes.Box("Oak", new Vector3(sx * 2.06f, 1.25f, wz), new Vector3(.04f, .66f, .62f));
-                            panes.Box("Filament honey", new Vector3(sx * 2.09f, 1.25f, wz), new Vector3(.03f, .5f, .46f));
+                            Pane(placed.transform, new Vector3(sx * 2.06f, 1.25f, wz), new Vector3(sx, 0, 0), .62f, .66f, "Oak");
+                            Pane(placed.transform, new Vector3(sx * 2.09f, 1.25f, wz), new Vector3(sx, 0, 0), .46f, .5f, "Filament honey");
                             villagePools.Add((village.transform.InverseTransformPoint(placed.transform.TransformPoint(new Vector3(sx * 3.1f, 0, wz))), 1.5f, .26f));
                         }
-                    Show("Route village windows", panes, placed.transform, Vector3.zero, Quaternion.identity);
                     var lamp = new Shape(); lamp.Box("Filament honey", Vector3.zero, new Vector3(.16f, .22f, .16f)); lamp.Box("Iron", new Vector3(0, .14f, 0), new Vector3(.2f, .04f, .2f));
                     Show("Route village door lamp", lamp, village.transform, at + q * new Vector3(b.max.z * k + .05f, y0 + 2.1f, .9f), q);
                     villagePools.Add((at + q * new Vector3(b.max.z * k + 1.2f, 0, .9f), 2.6f, .38f));
@@ -351,12 +357,11 @@ namespace StarlightCabaret
             {
                 var placedChapel = models.Place("route_chapel", village.transform, new Vector3(-5, cy + .1f, 14), Quaternion.Euler(0, 90, 0), Vector3.one);
                 // Its tall windows lit (on its long walls, z = ±2.9 at 1.2 m, measured from the mesh), as the houses'.
-                var panes = new Shape();
-                foreach (float sz in new[] { -1f, 1f }) { panes.Box("Oak", new Vector3(0, 1.4f, sz * 2.93f), new Vector3(.6f, 1.1f, .04f)); panes.Box("Filament honey", new Vector3(0, 1.4f, sz * 2.96f), new Vector3(.44f, .94f, .03f)); villagePools.Add((village.transform.InverseTransformPoint(placedChapel.transform.TransformPoint(new Vector3(0, 0, sz * 4.2f))), 2.2f, .3f)); }
-                Show("Route village chapel windows", panes, placedChapel.transform, Vector3.zero, Quaternion.identity);
+                foreach (float sz in new[] { -1f, 1f }) { Pane(placedChapel.transform, new Vector3(0, 1.4f, sz * 2.93f), new Vector3(0, 0, sz), .6f, 1.1f, "Oak"); Pane(placedChapel.transform, new Vector3(0, 1.4f, sz * 2.96f), new Vector3(0, 0, sz), .44f, .94f, "Filament honey"); villagePools.Add((village.transform.InverseTransformPoint(placedChapel.transform.TransformPoint(new Vector3(0, 0, sz * 4.2f))), 2.2f, .3f)); }
             }
             else Show("Route village chapel", chapel, village.transform, new Vector3(-5, 0, 14), Quaternion.identity);
             houses++;
+            if (windows.V.Count > 0) Show("Route village lit windows", windows, village.transform, Vector3.zero, Quaternion.identity);
             var pools = Pools(village.transform, "Route village light on the snow", villagePools);
             Debug.Log("[Starlight Cabaret] Route sights: village lit, " + villagePools.Count + " pools of light on the snow (" + (pools ? pools.GetComponent<MeshFilter>().sharedMesh.vertexCount : 0) + " vertices, one draw)");
         }
