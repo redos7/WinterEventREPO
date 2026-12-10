@@ -65,17 +65,10 @@ impl Difficulty {
             Difficulty::Hard => 2.75,
         }
     }
-    /// Points to every member of a team for a solved room.
-    fn points(self) -> i32 {
-        match self {
-            Difficulty::Easy => 3,
-            Difficulty::Normal => ROOM_POINTS,
-            Difficulty::Hard => 8,
-        }
-    }
 }
 /// Seconds a mistake costs on hard.
 const FINE: u32 = 10;
+const LEVELS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Normal, Difficulty::Hard];
 /// A memory drawer that is not in play at this level.
 const LOCKED: u8 = u8::MAX;
 
@@ -95,6 +88,13 @@ impl Zone {
         (0..3).all(|k| p[k] >= self.min[k] && p[k] <= self.max[k])
     }
 }
+// THE ROOM REGISTRY is this enum: a room in cabaret.json names its puzzle `type`, and a new type adds
+//   1. a variant here and its arm in `QuestDef::valid`;  2. a `PuzzleState` variant;
+//   3. arms in `quest_start` (draw), `quest_press` (buttons, if any), `quest_step` (judge: set `solved`,
+//      `over` or `stranded`, never end the run, warp or score yourself), `quest_defs` and `quest_snapshot`.
+// Each match has a `// ROOMS:` marker where the arm goes; keep the arm one call into the room's own file,
+// `include!`d like quest_photo.rs. Ending, points, records, the payoff beat and midnight all follow from
+// `quest_finish` for every type alike.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PuzzleDef {
@@ -176,6 +176,7 @@ pub enum PuzzleDef {
     /// 2.25 (quest_curling.rs): stones slid down the wing's ice to the house; alone for a score, or two teams.
     /// `x` and the lines are map-local: the sheet's middle, and how far along it (z) each line lies.
     Curling { sheet: Zone, x: f32, hog_near: f32, hog_far: f32, tee: f32, back: f32, rings: Vec<f32> },
+    // ROOMS: new puzzle types add their variant above this line (the registry, above the enum).
 }
 /// A bell of the tune every nine tenths of a second.
 const SIMON_NOTE: u64 = crate::ticks(0.9);
@@ -286,8 +287,8 @@ const HUNT_LIMIT: u32 = 300;
 /// A hidden thing is told to clients only once somebody has come this close to it.
 const HUNT_REVEAL: f32 = 7.;
 const HUNT_REACH: f32 = 1.9;
-const HUNT_POINTS: i32 = 10;
-const ROOM_POINTS: i32 = 5;
+/// A find pays half of what the plainest solved room does (2.25: 10 before).
+const HUNT_POINTS: i32 = 5;
 impl QuestDef {
     pub(crate) fn valid(&self, map: &Map) -> bool {
         let b = self.bounds;
@@ -358,6 +359,7 @@ impl QuestDef {
                                 && r.spawns.len() % 2 == 0
                         }
                         PuzzleDef::Snowman { build, yard, accessories, faces, gallery } => zone(build) && zone(yard) && (2..=8).contains(&accessories.len()) && accessories.iter().all(|k| kind(k, r)) && faces.len() <= 8 && faces.iter().all(inside) && gallery.is_finite(),
+                        // ROOMS: new puzzle types add their arm above this line.
                     }
             })
             && {
@@ -395,6 +397,9 @@ pub enum QuestCommand {
     Reset,
     /// Strike midnight now, whatever the clock says.
     Finale,
+    /// How many solved rooms strike midnight (1..=60; 12 until set). At or under what is already solved, it
+    /// strikes at once.
+    Goal { rooms: u8 },
     /// Hide `count` things around the estate for everybody to look for.
     Hunt { count: u8 },
     HuntStop,
@@ -424,7 +429,20 @@ pub enum QuestCommand {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SavedEvening {
+    /// The clock face as a pre-2.25 server reads it (twelve at midnight); `solved` and `goal` are the truth.
     minutes: u8,
+    /// Rooms solved toward midnight, and how many strike it (absent: an older checkpoint, `minutes` of 12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    solved: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    goal: Option<u8>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    struck: bool,
+    /// The rooms' best solves of the evening and of all time (quest_score.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    records: Vec<RoomRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    alltime: Vec<RoomRecord>,
     board: bool,
     team_names: Vec<String>,
     results: Vec<SavedResult>,
@@ -444,6 +462,12 @@ struct SavedResult {
     mistakes: u32,
     #[serde(default, skip_serializing_if = "Difficulty::is_normal")]
     level: Difficulty,
+    /// What it paid each member (2.25; 0 in older checkpoints).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    points: i32,
+}
+fn is_zero(v: &i32) -> bool {
+    *v == 0
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -488,6 +512,11 @@ fn coin_test() -> Option<(u64, [f32; 2])> {
         (v.len() == 3 && v[0] > 0.).then(|| ((v[0] * TICK_HZ as f32) as u64, [v[1], v[2]]))
     })
 }
+/// For the in-game check only: RED_QUEST_SKIP_SOLVES=team makes the host's skip of that team's room a solve.
+fn skip_solves() -> Option<u8> {
+    static TEAM: std::sync::OnceLock<Option<u8>> = std::sync::OnceLock::new();
+    *TEAM.get_or_init(|| std::env::var("RED_QUEST_SKIP_SOLVES").ok()?.trim().parse().ok())
+}
 /// The grid the coins' ground is surveyed on, and the most one steps up or down between two cells of it.
 const COIN_CELL: f32 = 0.5;
 const COIN_STEP: f32 = 0.3;
@@ -523,6 +552,8 @@ struct QuestResult {
     seconds: u32,
     mistakes: u32,
     level: Difficulty,
+    /// Paid to each member (solved only).
+    points: i32,
 }
 // What a run drew, and the parameters its level gave it where they differ from the room's definition.
 enum PuzzleState {
@@ -535,7 +566,10 @@ enum PuzzleState {
     Sort { wants: Vec<usize>, placed: usize, total: usize, strict: bool },
     Reach { pressed: bool },
     // `fell`: the latest wrong step, [panel (-1 beside the grid), falls so far, actor], for the boards to give way.
-    Floor { safe: Vec<bool>, arrived: usize, fell: [i32; 3] },
+    // `half` (2.25): 0 while the even slots walk and the odd ones guide, 1 once they have crossed and swapped.
+    // `lamp` (hard, 2.25): the first of the `FLOOR_LAMP` rows the gallery's lamp lights now (-1: no lamp, the
+    // whole path is chalked).
+    Floor { safe: Vec<bool>, arrived: usize, fell: [i32; 3], half: u8, lamp: i32 },
     // `band`, `hold` (seconds): what the gauges must stay in, and for how long.
     Boiler { pressure: Vec<f32>, rate: Vec<f32>, steady: u32, band: [f32; 2], hold: u32 },
     // `peek`: ticks a mismatched pair stays open. A drawer out of play is `LOCKED` and counts as matched.
@@ -546,20 +580,43 @@ enum PuzzleState {
     Order { recipe: Vec<usize>, done: usize, used: Vec<usize> },
     // `round` of `rounds`: each round draws new counts and wants the lever again.
     Plates { need: Vec<u8>, stand: Vec<u8>, pulled: bool, round: u8, rounds: u8 },
-    Toss { order: Vec<usize>, hit: usize },
+    // 2.25, everybody throws: `held` the last holder of each room prop (by its place in the room's `props`), `by`
+    // who threw each hit that counted, `refused` how many hits did not count for the thrower. With two or more in
+    // the room a hit counts only from another player than the last one (hard: nobody twice until all have hit).
+    Toss { order: Vec<usize>, hit: usize, held: Vec<i32>, by: Vec<i32>, refused: u32 },
     Relay { symbols: Vec<u8>, show: u8, until: u64, streak: usize, pressed: bool, length: usize, window: u32 },
     // `shuffle`: the marks change places after a wrong one (hard), done on the next step.
     Cellar { symbols: Vec<u8>, code: Vec<u8>, entered: usize, shuffle: bool },
     // `play_from` is the tick the tune starts sounding (0 while the team answers).
     Simon { tune: Vec<usize>, round: usize, entered: usize, play_from: u64, cue: i32, beat: u32, rung: u32, last: usize, rounds: usize, first: usize },
     // `passed`: signs the train has gone by. `in_time`: each sign has to be in the lock before the train passes the next.
-    Voyage { code: Vec<u8>, entered: usize, departed: bool, passed: usize, in_time: bool },
+    // `near`: signs whose symbol can be read now (passed, or the train within `SIGN_REVEAL` of it); 2.25.
+    Voyage { code: Vec<u8>, entered: usize, departed: bool, passed: usize, in_time: bool, near: usize },
     Safe(Box<SafeRun>),
     Snowman(Box<SnowmanRun>),
     Curling(Box<CurlingRun>),
+    // ROOMS: new puzzle types add their state above this line.
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
+/// The creaking floor on hard: the gallery sees the chalked path only where its lamp shines, this many rows at a
+/// time, the lamp moving one row every `FLOOR_LAMP_STEP` seconds from the start to the goal and back.
+const FLOOR_LAMP: usize = 3;
+const FLOOR_LAMP_STEP: f64 = 0.9;
+/// Where the member in spawn slot `slot` stands: as dealt, or once the creaking floor's walkers and guides have
+/// swapped (the odd slots walk from the floor's spawns 0, 2, ..., the even ones guide from 1, 3, ...).
+fn floor_spot(slot: usize, swapped: bool) -> usize {
+    match (swapped, slot % 2) {
+        (false, _) => slot,
+        (true, 1) => slot - 1,
+        (true, _) => slot + 1,
+    }
+}
+/// Metres of line before a sign from which its symbol can be read (2.25: before, all five from the platform, and
+/// the whole code went into the lock seconds after the train left). The signs are some 45 m apart.
+const SIGN_REVEAL: f32 = 25.;
 const BOILER_HOLD: u32 = 15;
+/// Hard: of the 14 a press lets off, this much goes into the next boiler along.
+const BOILER_COUPLED: f32 = 5.;
 struct Run {
     team: u8,
     // Members in spawn-slot order, as they were when the room began.
@@ -574,6 +631,8 @@ struct Run {
     hint_after: Option<u32>,
     /// Seconds taken off the clock by mistakes (hard).
     penalty: u32,
+    /// Over, and the team is seeing the payoff (or the fail) before it goes back (quest_score.rs).
+    ended: Option<Ended>,
 }
 impl Run {
     /// A mistake: counted, and on hard it costs time.
@@ -595,8 +654,13 @@ pub(crate) struct Quest {
     names: [String; MAX_TEAMS],
     runs: Vec<Option<Run>>,
     results: Vec<QuestResult>,
-    minutes: u8,
+    /// Rooms solved toward midnight, and how many strike it (the host's, `QUEST_GOAL` until set).
+    solved: u32,
+    goal: u8,
     struck: u64,
+    /// Best solve of each room (by id) this evening, and of all time (kept through a reset).
+    records: BTreeMap<String, RoomRecord>,
+    alltime: BTreeMap<String, RoomRecord>,
     seed: u64,
     scores: BTreeMap<i32, Score>,
     hunt: Option<Hunt>,
@@ -619,18 +683,20 @@ pub(crate) struct Quest {
 }
 impl Quest {
     pub(crate) fn new(rooms: usize, seed: u64) -> Self {
-        Self { runs: (0..rooms).map(|_| None).collect(), seed: seed | 1, coin_seed: seed.rotate_left(29) ^ 0x9E37_79B9_7F4A_7C15 | 1, ..Default::default() }
+        Self { runs: (0..rooms).map(|_| None).collect(), seed: seed | 1, goal: QUEST_GOAL, coin_seed: seed.rotate_left(29) ^ 0x9E37_79B9_7F4A_7C15 | 1, ..Default::default() }
     }
     fn random(&mut self, below: usize) -> usize {
         xorshift(&mut self.seed, below)
     }
+    /// The creaking floor's safe path. Easy moves at most one panel sideways a row, normal and hard two: hard is
+    /// harder by its lamp (only a few rows of the path seen at a time), not by a wilder path (2.25).
     fn floor_path(&mut self, cols: usize, rows: usize, level: Difficulty) -> Vec<bool> {
                 let mut safe = vec![false; cols * rows];
                 let mut col = self.random(cols);
-                let most = match level { Difficulty::Easy => 1, Difficulty::Normal => 2, Difficulty::Hard => cols };
+                let most = match level { Difficulty::Easy => 1, Difficulty::Normal | Difficulty::Hard => 2 };
                 for row in 0..rows {
                     safe[row * cols + col] = true;
-                    let to = if level == Difficulty::Hard { (col + 1 + self.random(cols - 1)) % cols } else { self.random(cols) };
+                    let to = self.random(cols);
                     let reach = if to > col { (to - col).min(most) as isize } else { -((col - to).min(most) as isize) };
                     for _ in 0..reach.unsigned_abs() {
                         col = (col as isize + reach.signum()) as usize;
@@ -670,6 +736,15 @@ impl Room {
     }
     fn quest_def(&self) -> Result<&QuestDef> {
         self.map.quest.as_ref().ok_or("quest_unavailable".into())
+    }
+    /// "A job for everyone" (2.25): station `station` of a room (a valve, a bell) belongs to one member, dealt
+    /// round the members in the room in spawn-slot order (alone, all are yours; one leaves, theirs are dealt again).
+    fn quest_owner(&self, index: usize, run: &Run, station: usize) -> i32 {
+        let present: Vec<i32> = run.slots.iter().copied().filter(|a| self.players.get(a).is_some_and(|p| p.wing == Some(index))).collect();
+        if present.is_empty() { 0 } else { present[station % present.len()] }
+    }
+    fn quest_owners(&self, index: usize, run: &Run, stations: usize) -> Vec<i32> {
+        (0..stations).map(|k| self.quest_owner(index, run, k)).collect()
     }
     fn quest_room(&self, id: &str) -> Result<usize> {
         self.quest_def()?.rooms.iter().position(|r| r.id == id).ok_or("unknown_room".into())
@@ -744,22 +819,32 @@ impl Room {
             }
         }
         let evening = SavedEvening {
-            minutes: self.quest.minutes,
+            minutes: self.quest_clock(),
+            solved: (self.quest.solved > 0).then_some(self.quest.solved),
+            goal: (self.quest.goal != QUEST_GOAL).then_some(self.quest.goal),
+            struck: self.quest.struck != 0,
+            records: self.quest.records.values().cloned().collect(),
+            alltime: self.quest.alltime.values().cloned().collect(),
             board: self.quest.board,
             team_names: self.quest.names.to_vec(),
             results: self
                 .quest
                 .results
                 .iter()
-                .map(|r| SavedResult { team: r.team, room: quest.rooms[r.room].id.clone(), outcome: r.outcome as u8, seconds: r.seconds, mistakes: r.mistakes, level: r.level })
+                .map(|r| SavedResult { team: r.team, room: quest.rooms[r.room].id.clone(), outcome: r.outcome as u8, seconds: r.seconds, mistakes: r.mistakes, level: r.level, points: r.points })
                 .collect(),
             people,
             difficulty: self.quest.difficulty,
         };
-        (evening.minutes > 0 || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty()) || !evening.difficulty.is_normal()).then_some(evening)
+        (evening.minutes > 0 || evening.solved.is_some() || evening.goal.is_some() || !evening.alltime.is_empty() || evening.board || !evening.results.is_empty() || !evening.people.is_empty() || evening.team_names.iter().any(|n| !n.is_empty()) || !evening.difficulty.is_normal()).then_some(evening)
     }
     pub(crate) fn evening_restore(&mut self, evening: SavedEvening) -> Result<()> {
         if evening.minutes > QUEST_GOAL
+            || evening.goal.is_some_and(|g| !GOAL_RANGE.contains(&g))
+            || evening.solved.is_some_and(|s| s > 9999)
+            || evening.records.len() > 64
+            || evening.alltime.len() > 64
+            || !evening.records.iter().chain(&evening.alltime).all(RoomRecord::valid)
             || evening.team_names.len() > MAX_TEAMS
             || evening.team_names.iter().any(|n| n.chars().count() > 24)
             || evening.results.len() > 128
@@ -769,7 +854,13 @@ impl Room {
             return Err("invalid_saved_evening".into());
         }
         let Some(quest) = self.map.quest.as_ref() else { return Ok(()) };
-        self.quest.minutes = evening.minutes;
+        // A checkpoint from before 2.25 knows only the clock face: twelve solved rooms to midnight, then.
+        self.quest.solved = evening.solved.unwrap_or(evening.minutes as u32);
+        self.quest.goal = evening.goal.unwrap_or(QUEST_GOAL);
+        // Midnight struck before the restart is not struck again (the estate's stamps are its own).
+        self.quest.struck = u64::from(evening.struck || (evening.solved.is_none() && evening.minutes >= QUEST_GOAL));
+        self.quest.records = evening.records.into_iter().map(|r| (r.room.clone(), r)).collect();
+        self.quest.alltime = evening.alltime.into_iter().map(|r| (r.room.clone(), r)).collect();
         self.quest.board = evening.board;
         self.quest.difficulty = evening.difficulty;
         for (slot, name) in evening.team_names.into_iter().enumerate() {
@@ -786,7 +877,7 @@ impl Room {
                     1 => Outcome::Timeout,
                     _ => Outcome::Skipped,
                 };
-                Some(QuestResult { team: r.team, room, outcome, seconds: r.seconds, mistakes: r.mistakes, level: r.level })
+                Some(QuestResult { team: r.team, room, outcome, seconds: r.seconds, mistakes: r.mistakes, level: r.level, points: r.points })
             })
             .collect();
         self.quest.returning = evening.people;
@@ -967,10 +1058,11 @@ impl Room {
             }
             QuestCommand::Skip { room } => {
                 let index = self.quest_room(&room)?;
-                if self.quest.runs[index].is_none() {
-                    return Err("room_idle".into());
-                }
-                self.quest_finish(index, Outcome::Skipped);
+                let Some(run) = self.quest.runs[index].as_ref() else { return Err("room_idle".into()) };
+                // (In-game check only: the team named by RED_QUEST_SKIP_SOLVES has its skip count as a solve, so every
+                // room's payoff can be filmed. Unset on the real server.)
+                let solve = run.ended.is_none() && skip_solves() == Some(run.team);
+                self.quest_finish(index, if solve { Outcome::Solved } else { Outcome::Skipped });
             }
             QuestCommand::Reset => {
                 self.quest_def()?;
@@ -981,13 +1073,19 @@ impl Room {
                 }
                 let stray: Vec<i32> = self.players.iter().filter(|(_, p)| p.wing.is_some() && !p.role.flying).map(|(a, _)| *a).collect();
                 stray.into_iter().for_each(|who| self.quest_to_hall(who));
-                let (seed, difficulty) = (self.quest.seed, self.quest.difficulty);
+                let (seed, difficulty, goal) = (self.quest.seed, self.quest.difficulty, self.quest.goal);
+                let alltime = std::mem::take(&mut self.quest.alltime);
                 self.quest = Quest::new(self.quest.runs.len(), seed);
-                self.quest.difficulty = difficulty;
+                // Settings of the evening, and the records of all time, outlive a reset.
+                (self.quest.difficulty, self.quest.goal, self.quest.alltime) = (difficulty, goal, alltime);
             }
             QuestCommand::Finale => {
                 self.quest_def()?;
                 self.quest_strike();
+            }
+            QuestCommand::Goal { rooms } => {
+                self.quest_def()?;
+                self.quest_goal(rooms)?;
             }
             QuestCommand::Hunt { count } => {
                 let spots = self.quest_def()?.hunt.clone();
@@ -1174,7 +1272,7 @@ impl Room {
             PuzzleDef::Reach { .. } => PuzzleState::Reach { pressed: false },
             PuzzleDef::Floor { cols, rows, .. } => {
                 let safe = self.quest.floor_path(*cols, *rows, level);
-                PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0] }
+                PuzzleState::Floor { safe, arrived: 0, fell: [-1, 0, 0], half: 0, lamp: if level == Difficulty::Hard { 0 } else { -1 } }
             }
             PuzzleDef::Boiler { valves } => {
                 // The band to keep every gauge in, how long, and how fast they climb.
@@ -1283,7 +1381,7 @@ impl Room {
                         order.push(pick);
                     }
                 }
-                PuzzleState::Toss { order, hit: 0 }
+                PuzzleState::Toss { order, hit: 0, held: vec![0; def.props.len()], by: Vec::new(), refused: 0 }
             }
             PuzzleDef::Relay { buttons, length, window } => {
                 // Easy: a shorter run and two seconds more a sign; hard: longer, two seconds less.
@@ -1326,6 +1424,7 @@ impl Room {
                 departed: false,
                 passed: 0,
                 in_time: level == Difficulty::Hard,
+                near: 0,
             },
             PuzzleDef::Safe { .. } => PuzzleState::Safe(Box::new(self.quest.safe_draw(level, members[0], self.tick))),
             PuzzleDef::Curling { .. } => PuzzleState::Curling(Box::new(self.quest.curling_draw(level, def.props.len(), self.tick))),
@@ -1333,6 +1432,7 @@ impl Room {
                 self.snowman_clear(index);
                 PuzzleState::Snowman(Box::new(self.quest.snowman_draw(level, accessories.len(), faces.len(), self.tick)))
             }
+            // ROOMS: new puzzle types add their arm above this line.
         };
         if matches!(def.puzzle, PuzzleDef::Voyage { .. }) {
             // Seats instead of a room, and the round trip begins.
@@ -1351,54 +1451,7 @@ impl Room {
         }
         // The night run's end is the train's own return, at every level.
         let limit = if matches!(def.puzzle, PuzzleDef::Voyage { .. }) { def.limit } else { new_room_limit(&def.puzzle, level, def.limit).unwrap_or_else(|| level.limit(def.limit)) };
-        self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state, level, limit, hint_after: level.hint_after(def.hint_after), penalty: 0 });
-    }
-    fn quest_finish(&mut self, index: usize, outcome: Outcome) {
-        let Some(run) = self.quest.runs[index].take() else { return };
-        let seconds = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
-        // 2.25: a curling match has two sides; each gets its own result by the score (a draw is won by both).
-        if let PuzzleState::Curling(c) = &run.state {
-            if c.rival != 0 && outcome != Outcome::Skipped {
-                let side = |mine: u32, theirs: u32| if mine >= theirs { Outcome::Solved } else { Outcome::Timeout };
-                let (red, blue) = (side(c.score[0], c.score[1]), side(c.score[1], c.score[0]));
-                let rival = c.rival;
-                self.quest.results.push(QuestResult { team: rival, room: index, outcome: blue, seconds, mistakes: run.mistakes, level: run.level });
-                for who in self.quest.members(rival) {
-                    if self.players.get(&who).is_some_and(|p| p.wing == Some(index)) {
-                        self.quest_to_hall(who);
-                    }
-                    if blue == Outcome::Solved {
-                        self.quest_award(who, run.level.points(), false);
-                    }
-                }
-                let mut run = run;
-                if let PuzzleState::Curling(c) = &mut run.state {
-                    c.rival = 0;
-                }
-                self.quest.runs[index] = Some(run);
-                return self.quest_finish(index, red);
-            }
-        }
-        self.quest.results.push(QuestResult { team: run.team, room: index, outcome, seconds, mistakes: run.mistakes, level: run.level });
-        if self.quest.results.len() > 128 {
-            self.quest.results.remove(0);
-        }
-        let aboard = self.map.quest.as_ref().is_some_and(|q| matches!(q.rooms[index].puzzle, PuzzleDef::Voyage { .. }));
-        for who in self.quest.members(run.team) {
-            if self.players.get(&who).is_some_and(|p| p.wing == Some(index)) || (aboard && self.activities.berths.contains(&who)) {
-                self.quest_to_hall(who);
-            }
-        }
-        if outcome == Outcome::Solved {
-            for who in self.quest.members(run.team) {
-                self.quest_award(who, run.level.points(), false);
-            }
-            self.quest.minutes = (self.quest.minutes + 1).min(QUEST_GOAL);
-            if self.quest.minutes == QUEST_GOAL && self.quest.struck == 0 {
-                self.quest_strike();
-            }
-        }
-        self.revision += 1;
+        self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state, level, limit, hint_after: level.hint_after(def.hint_after), penalty: 0, ended: None });
     }
     /// Everybody but the one at the lever has a plate to stand on: how many on each. A load drawn again
     /// (hard's second round) is not the one just done, if the team can stand any other way.
@@ -1640,7 +1693,6 @@ impl Room {
     fn quest_strike(&mut self) {
         let now = Activities::clock(self.tick);
         self.quest.struck = self.tick.max(1);
-        self.quest.minutes = QUEST_GOAL;
         self.activities.post[6] = now;
         self.activities.encore[3] = now;
         self.revision += 1;
@@ -1665,7 +1717,12 @@ impl Room {
         let def = &map.quest.as_ref().unwrap().rooms[index];
         // A number drawn before the run is borrowed, for a press that redraws something (the safe).
         let roll = if matches!(def.puzzle, PuzzleDef::Safe { .. }) { self.quest.random(1 << 16) } else { 0 };
+        // Whose station this button is (valves and bells have owners; see `quest_owner`).
+        let owner = self.quest.runs[index].as_ref().map_or(0, |r| self.quest_owner(index, r, button));
         let run = self.quest.runs[index].as_mut().filter(|r| r.team == team).ok_or("room_idle")?;
+        if run.ended.is_some() {
+            return Err("room_done".into());
+        }
         let mut knock = false;
         let near = |point: [f32; 3]| position.distance(map.point(point)) <= BUTTON_REACH;
         // Mistakes made by this press (counted, and fined on hard, after the match).
@@ -1708,7 +1765,17 @@ impl Room {
                 if !near(*valves.get(button).ok_or("invalid_button")?) {
                     return Err("out_of_reach".into());
                 }
+                // Every valve has its stoker (2.25): nobody tends the whole boiler alone while others watch.
+                if owner != actor {
+                    return Err("not_yours".into());
+                }
                 pressure[button] = (pressure[button] - 14.).max(0.);
+                // Hard (2.25): the steam let off goes partly into the next boiler along, so the stokers have to
+                // agree on an order, not just press when theirs is high.
+                if hard {
+                    let next = (button + 1) % pressure.len();
+                    pressure[next] = (pressure[next] + BOILER_COUPLED).min(99.);
+                }
             }
             (PuzzleDef::Memory { drawers }, PuzzleState::Memory { symbols, matched, open, close_at, peek }) => {
                 if !near(*drawers.get(button).ok_or("invalid_button")?) {
@@ -1800,6 +1867,10 @@ impl Room {
                 if *play_from != 0 {
                     return Err("listen".into());
                 }
+                // A hand-bell choir (2.25): each ringer has their own bells, so the tune is rung back together.
+                if owner != actor {
+                    return Err("not_yours".into());
+                }
                 *rung += 1;
                 *last = button;
                 if *round < *rounds && tune[*entered] == button {
@@ -1817,12 +1888,17 @@ impl Room {
                     *play_from = tick + crate::ticks(4. / 3.);
                 }
             }
-            (PuzzleDef::Voyage { symbols, .. }, PuzzleState::Voyage { code, entered, .. }) => {
+            (PuzzleDef::Voyage { symbols, .. }, PuzzleState::Voyage { code, entered, passed, .. }) => {
                 if button >= *symbols {
                     return Err("invalid_button".into());
                 }
                 if !riding {
                     return Err("not_aboard".into());
+                }
+                // A sign goes into the lock only once the train has passed it: the puzzle lasts the lap. Pressed
+                // early it is refused, not counted (nobody can know yet whether it would be right).
+                if *entered >= *passed && *entered < code.len() {
+                    return Err("sign_ahead".into());
                 }
                 if *entered < code.len() && code[*entered] as usize == button {
                     *entered += 1;
@@ -1846,6 +1922,7 @@ impl Room {
                 // Every level pays for a slip on the safe; hard's own fine is part of it.
                 run.penalty += done.missed * safe.fine.saturating_sub(if hard { FINE } else { 0 });
             }
+            // ROOMS: new puzzle types add their arm above this line.
             _ => return Err("no_buttons_here".into()),
         }
         for _ in 0..missed {
@@ -1891,6 +1968,13 @@ impl Room {
         }
         for index in 0..quest.rooms.len() {
             let Some(run) = self.quest.runs[index].as_ref() else { continue };
+            // Over: nothing is judged while the team sees the payoff, then they go back.
+            if let Some(ended) = &run.ended {
+                if self.tick >= ended.until || self.quest.members(run.team).is_empty() {
+                    self.quest_release(index);
+                }
+                continue;
+            }
             let def = &quest.rooms[index];
             let elapsed = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
             let mut members = self.quest.members(run.team);
@@ -2028,7 +2112,7 @@ impl Room {
                     }
                 }
                 (PuzzleDef::Reach { .. }, PuzzleState::Reach { pressed }) => solved = *pressed,
-                (PuzzleDef::Floor { origin, cols, rows, tile, goal }, PuzzleState::Floor { safe, arrived, fell }) => {
+                (PuzzleDef::Floor { origin, cols, rows, tile, goal }, PuzzleState::Floor { safe, arrived, fell, half, lamp }) => {
                     let corner = map.point(*origin);
                     let mut dropped = None;
                     for (who, at) in &here {
@@ -2043,18 +2127,32 @@ impl Room {
                     }
                     // The walkers still in the room: one sent home or dropped is not waited for. With none left
                     // the guides, behind the gallery's glass, cannot finish it.
-                    let walkers: Vec<i32> = run.slots.iter().step_by(2).copied().filter(|a| here.iter().any(|(who, _)| who == a)).collect();
+                    // (2.25: the walkers are the even slots, then, once across, the odd ones: everybody walks and guides.)
+                    let walkers: Vec<i32> = run.slots.iter().skip(*half as usize).step_by(2).copied().filter(|a| here.iter().any(|(who, _)| who == a)).collect();
+                    let guides = run.slots.iter().skip(1).step_by(2).filter(|a| here.iter().any(|(who, _)| who == *a)).count();
                     let now = walkers.iter().filter(|a| here.iter().any(|(who, at)| who == *a && goal.contains(&map, *at))).count();
-                    solved = !walkers.is_empty() && now == walkers.len();
+                    let across = !walkers.is_empty() && now == walkers.len();
+                    // Across in the first half with somebody up on the gallery: the two swap places and a new path is drawn.
+                    let swap = across && *half == 0 && guides > 0;
+                    solved = across && !swap;
                     stranded = walkers.is_empty();
-                    if dropped.is_some() {
+                    let lit = if *lamp < 0 {
+                        -1
+                    } else {
+                        // Up the rows and back down, a row every FLOOR_LAMP_STEP seconds.
+                        let span = rows.saturating_sub(FLOOR_LAMP) as u64;
+                        let step = self.tick.saturating_sub(run.started) / crate::ticks(FLOOR_LAMP_STEP).max(1);
+                        let at = if span == 0 { 0 } else { step % (2 * span) };
+                        (if at <= span { at } else { 2 * span - at }) as i32
+                    };
+                    if dropped.is_some() || swap {
                         // A new route resets all walkers together, without charging innocent players.
-                        floor_reset = Some((*cols, *rows, run.level, safe.clone(), walkers));
+                        floor_reset = Some((*cols, *rows, run.level, safe.clone(), if swap { run.slots.clone() } else { walkers }, swap));
                         solved = false;
                     }
-                    if now != *arrived || dropped.is_some() {
+                    if now != *arrived || dropped.is_some() || swap || lit != *lamp {
                         changed = true;
-                        next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: now, fell: dropped.unwrap_or(*fell) });
+                        next = Some(PuzzleState::Floor { safe: safe.clone(), arrived: if swap { 0 } else { now }, fell: dropped.unwrap_or(*fell), half: *half + u8::from(swap), lamp: lit });
                     }
                 }
                 (PuzzleDef::Boiler { .. }, PuzzleState::Boiler { pressure, rate, steady, band, hold }) => {
@@ -2162,24 +2260,40 @@ impl Room {
                         next = Some(PuzzleState::Plates { need: need.clone(), stand: now, pulled: *pulled, round: *round, rounds: *rounds });
                     }
                 }
-                (PuzzleDef::Toss { targets, kind, field, .. }, PuzzleState::Toss { order, hit }) => {
+                (PuzzleDef::Toss { targets, kind, field, .. }, PuzzleState::Toss { order, hit, held, by, refused }) => {
                     let mut now = *hit;
-                    for i in def.props.iter().copied().filter(|i| &map.props[*i].kind == kind) {
+                    let (mut held_now, mut by_now, mut refused_now) = (held.clone(), by.clone(), *refused);
+                    let throwers = here.len();
+                    for (k, i) in def.props.iter().copied().enumerate().filter(|(_, i)| &map.props[*i].kind == kind) {
                         let body = &self.physics.bodies[self.props[i].body];
                         let at = body.translation();
-                        if body.linvel().length() >= 0.5 || self.prop_holders(i).next().is_some() {
+                        if let Some(holder) = self.prop_holders(i).next() {
+                            held_now[k] = holder;
+                            continue;
+                        }
+                        if body.linvel().length() >= 0.5 {
                             continue;
                         }
                         if let Some(target) = targets.iter().position(|t| t.contains(&map, at)) {
-                            if now < order.len() && order[now] == target {
+                            let thrower = held_now[k];
+                            // Whose turn it is not: the last hitter (hard: anyone who has hit since all last had).
+                            let round = if run.level == Difficulty::Hard && throwers > 0 { by_now.len() / throwers * throwers } else { by_now.len().saturating_sub(1) };
+                            let allowed = throwers < 2 || (thrower != 0 && !by_now[round.min(by_now.len())..].contains(&thrower));
+                            if now < order.len() && order[now] == target && !allowed {
+                                // The right tub by the wrong hand: not counted, not a mistake; the ball comes back.
+                                refused_now += 1;
+                            } else if now < order.len() && order[now] == target {
                                 now += 1;
+                                by_now.push(thrower);
                             } else {
                                 // (Easy: the tubs already hit stay hit.)
                                 if !forgiving {
                                     now = 0;
+                                    by_now.clear();
                                 }
                                 back.push(0);
                             }
+                            held_now[k] = 0;
                             restore.push(i);
                         } else if field.contains(&map, at) {
                             // A miss that stopped on the field comes back to be thrown again.
@@ -2188,9 +2302,9 @@ impl Room {
                     }
                     back.extend(here.iter().filter(|(_, at)| field.contains(&map, *at)).map(|(who, _)| *who));
                     solved = now == order.len();
-                    if now != *hit {
-                        changed = true;
-                        next = Some(PuzzleState::Toss { order: order.clone(), hit: now });
+                    if now != *hit || refused_now != *refused || by_now != *by || held_now != *held {
+                        changed = now != *hit || refused_now != *refused;
+                        next = Some(PuzzleState::Toss { order: order.clone(), hit: now, held: held_now, by: by_now, refused: refused_now });
                     }
                 }
                 (PuzzleDef::Relay { buttons, .. }, PuzzleState::Relay { symbols, show, until, streak, pressed, length, window }) => {
@@ -2230,7 +2344,7 @@ impl Room {
                         }
                     }
                 }
-                (PuzzleDef::Voyage { signs, .. }, PuzzleState::Voyage { code, entered, departed, passed, in_time }) => {
+                (PuzzleDef::Voyage { signs, .. }, PuzzleState::Voyage { code, entered, departed, passed, in_time, near }) => {
                     solved = *entered >= code.len();
                     let track = crate::activities::Track::new(&map);
                     let home = self.activities.speed < 0.05 && track.delta(self.activities.progress, 0.).abs() < 0.3;
@@ -2239,6 +2353,8 @@ impl Room {
                     while *departed && gone < signs.len() && track.ahead(signs[gone] * track.length, self.activities.progress) < 8. {
                         gone += 1;
                     }
+                    // Readable: the ones gone by and the next while the train is close to it.
+                    let seen = if *departed { gone + usize::from(gone < signs.len() && track.ahead(self.activities.progress, signs[gone] * track.length) < SIGN_REVEAL) } else { 0 };
                     let mut typed = *entered;
                     if *in_time && !solved {
                         // Hard: passing sign k with an earlier sign not yet in the lock clears the lock.
@@ -2251,15 +2367,16 @@ impl Room {
                     }
                     if !*departed && !home {
                         changed = true;
-                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: true, passed: gone, in_time: *in_time });
+                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: true, passed: gone, in_time: *in_time, near: seen });
                     } else if *departed && home {
                         // Back at the platform: the lock had to be open by now.
                         over = true;
-                    } else if gone != *passed || typed != *entered {
+                    } else if gone != *passed || typed != *entered || seen != *near {
                         changed = true;
-                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: *departed, passed: gone, in_time: *in_time });
+                        next = Some(PuzzleState::Voyage { code: code.clone(), entered: typed, departed: *departed, passed: gone, in_time: *in_time, near: seen });
                     }
                 }
+                // ROOMS: new puzzle types add their arm above this line.
                 _ => {}
             }
             for (i, mass) in reweigh {
@@ -2279,6 +2396,8 @@ impl Room {
                 changed = true;
             }
             let slots = run.slots.clone();
+            // The creaking floor's walkers and guides once they have swapped (after this tick's swap, if any).
+            let swapped = matches!(next.as_ref().unwrap_or(&run.state), PuzzleState::Floor { half: 1, .. });
             if let Some((c, team)) = curling {
                 let (c, told, done, burned) = self.curling_step(index, &c, team);
                 // Alone, the match ends solved at the target and out of stones short of it; two sides end it either way.
@@ -2303,11 +2422,11 @@ impl Room {
             for who in back {
                 // Actor 0 marks a mistake that sends nobody anywhere (a blown gauge).
                 if let Some(slot) = slots.iter().position(|a| *a == who) {
-                    self.warp(who, map.point(def.spawns[slot]), Some(index));
+                    self.warp(who, map.point(def.spawns[floor_spot(slot, swapped).min(def.spawns.len() - 1)]), Some(index));
                 }
                 changed = true;
             }
-            if let Some((cols, rows, level, previous, walkers)) = floor_reset {
+            if let Some((cols, rows, level, previous, walkers, _swap)) = floor_reset {
                 let mut safe = self.quest.floor_path(cols, rows, level);
                 // Bounded retries, then a connected vertical route guaranteed to differ.
                 for _ in 0..16 {
@@ -2321,7 +2440,9 @@ impl Room {
                 }
                 for who in walkers {
                     if let Some(slot) = slots.iter().position(|a| *a == who) {
-                        self.warp(who, map.point(def.spawns[slot]), Some(index));
+                        if self.players.get(&who).is_some_and(|p| p.wing == Some(index)) {
+                            self.warp(who, map.point(def.spawns[floor_spot(slot, swapped).min(def.spawns.len() - 1)]), Some(index));
+                        }
                     }
                 }
                 if let Some(PuzzleState::Floor { safe: path, arrived, .. }) = &mut next {
@@ -2381,9 +2502,11 @@ impl Room {
         let zone = |z: &Zone| json!({"min":point(&z.min),"max":point(&z.max)});
         json!({
             "goal": QUEST_GOAL,
-            "hunt": {"spots": quest.hunt.len(), "kinds": HUNT_KINDS, "points": HUNT_POINTS, "room_points": ROOM_POINTS, "reach": HUNT_REACH},
+            "hunt": {"spots": quest.hunt.len(), "kinds": HUNT_KINDS, "points": HUNT_POINTS, "room_points": ROOM_BASE, "reach": HUNT_REACH},
             // What a solved room pays each member at each level, and what a mistake costs on hard.
-            "levels": {"room_points": [Difficulty::Easy.points(), Difficulty::Normal.points(), Difficulty::Hard.points()], "fine": FINE},
+            // `room_points`: the least a solved room pays at each level (quest_score.rs has the bonuses).
+            "levels": {"room_points": LEVELS.map(|l| room_points(l, 1, 1, 1).0), "fine": FINE},
+            "scoring": {"base": ROOM_BASE, "speed": SPEED_BONUS.map(|(thirds, p)| json!([thirds, p])), "clean": CLEAN_BONUS, "tenths": LEVELS.map(Difficulty::tenths), "payoff": [PAYOFF_SOLVED, PAYOFF_FAILED]},
             "bounds": [quest.bounds[0] + origin.x, quest.bounds[1] + origin.z, quest.bounds[2] + origin.x, quest.bounds[3] + origin.z],
             "rooms": quest.rooms.iter().map(|r| json!({
                 "id": r.id, "title": r.title, "limit": r.limit, "props": r.props, "min": r.min, "max": r.spawns.len(),
@@ -2419,6 +2542,7 @@ impl Room {
                     PuzzleDef::Curling { sheet, x, hog_near, hog_far, tee, back, rings } => json!({"type":"curling","sheet":zone(sheet),"x":round(x + origin.x, 1e3),
                         "hog_near":round(hog_near + origin.z, 1e3),"hog_far":round(hog_far + origin.z, 1e3),"tee":round(tee + origin.z, 1e3),"back":round(back + origin.z, 1e3),"rings":rings,"floor":round(origin.y, 1e3)}),
                     PuzzleDef::Snowman { build, yard, accessories, faces, gallery } => json!({"type":"snowman","build":zone(build),"yard":zone(yard),"accessories":accessories,"faces":faces.iter().map(point).collect::<Vec<_>>(),"gallery":round(*gallery + origin.y, 1e3)}),
+                    // ROOMS: new puzzle types add their arm above this line.
                 },
             })).collect::<Vec<_>>(),
         })
@@ -2442,10 +2566,13 @@ impl Room {
             .rooms
             .iter()
             .zip(&self.quest.runs)
-            .map(|(def, run)| match run {
+            .enumerate()
+            .map(|(index, (def, run))| match run {
                 None => json!({"id":def.id,"team":0}),
                 Some(run) => {
-                    let elapsed = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
+                    // The clock stops at the end, for the beat.
+                    let now = run.ended.map_or(self.tick, |e| e.at);
+                    let elapsed = (now.saturating_sub(run.started) / TICK_HZ as u64) as u32;
                     // Old clients read the parameters a level changes from the room's definition; what
                     // the level drew is added here (`hold`, `band`, `pairs`, `length`, `rounds`, ...).
                     let state = match &run.state {
@@ -2455,8 +2582,11 @@ impl Room {
                         PuzzleState::Deliver { placed, total } => json!({"placed":placed,"total":total}),
                         PuzzleState::Sort { wants, placed, total, strict } => json!({"wants":wants,"placed":placed,"total":total,"strict":strict}),
                         PuzzleState::Reach { pressed } => json!({"pressed":pressed}),
-                        PuzzleState::Floor { safe, arrived, fell } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"fell":fell}),
-                        PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold}),
+                        // `lamp` (hard): the first of `lamp_rows` lit for the gallery; a 2.24 client ignores it and chalks all.
+                        PuzzleState::Floor { safe, arrived, fell, half, lamp } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"fell":fell,"half":half,"lamp":lamp,"lamp_rows":FLOOR_LAMP}),
+                        // `owners`: whose each valve is (2.25); `coupled`: hard sends part of a let-off into the next one.
+                        PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold,
+                            "owners":self.quest_owners(index, run, pressure.len()),"coupled":if run.level == Difficulty::Hard { BOILER_COUPLED } else { 0. }}),
                         // A closed drawer does not say what is inside; one out of play (easy) is -2.
                         PuzzleState::Memory { symbols, matched, open, .. } => json!({
                             "drawers":symbols.iter().enumerate().map(|(i, s)| if *s == LOCKED { -2 } else if matched[i] || open.contains(&i) { *s as i32 } else { -1 }).collect::<Vec<_>>(),
@@ -2468,15 +2598,20 @@ impl Room {
                         PuzzleState::Pipes { shape, turn, wet, enter, leave, .. } => json!({"shape":shape,"turn":turn,"wet":wet.iter().map(|w| *w as u8).collect::<Vec<_>>(),"enter":enter,"leave":leave}),
                         PuzzleState::Order { recipe, done, .. } => json!({"recipe":recipe,"done":done}),
                         PuzzleState::Plates { need, stand, round, rounds, .. } => json!({"need":need,"stand":stand,"round":round,"rounds":rounds}),
-                        PuzzleState::Toss { order, hit } => json!({"order":order,"hit":hit}),
+                        PuzzleState::Toss { order, hit, by, refused, .. } => json!({"order":order,"hit":hit,"by":by,"refused":refused}),
                         PuzzleState::Relay { symbols, show, streak, length, window, .. } => json!({"symbols":symbols,"show":show,"streak":streak,"length":length,"window":window}),
                         PuzzleState::Cellar { symbols, code, entered, .. } => json!({"symbols":symbols,"code":code,"entered":entered}),
                         // The tune itself is not told: only the bell that sounds now.
-                        PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, rounds, first, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last,"rounds":rounds,"first":first}),
-                        PuzzleState::Voyage { code, entered, departed, passed, in_time } => json!({"code":code,"entered":entered,"departed":departed,"passed":passed,"in_time":in_time}),
+                        // `owners` (2.25): whose each bell is. `by_ear` (hard): a 2.25 client lets the tune be heard, not seen.
+                        PuzzleState::Simon { round, entered, play_from, cue, beat, rung, last, rounds, first, .. } => json!({"round":round,"entered":entered,"listening":*play_from == 0,"cue":cue,"beat":beat,"rung":rung,"last":last,"rounds":rounds,"first":first,
+                            "owners":self.quest_owners(index, run, match &def.puzzle { PuzzleDef::Simon { bells, .. } => bells.len(), _ => 0 }),"by_ear":run.level == Difficulty::Hard}),
+                        // `code` stays whole for 2.24 clients (they draw every sign); a 2.25 client shows a sign's symbol
+                        // only for the first `near`, which is the same moment for everybody.
+                        PuzzleState::Voyage { code, entered, departed, passed, in_time, near } => json!({"code":code,"entered":entered,"departed":departed,"passed":passed,"in_time":in_time,"near":near}),
                         PuzzleState::Safe(safe) => safe.public(),
                         PuzzleState::Snowman(s) => s.public(),
                         PuzzleState::Curling(c) => c.public(&def.props.iter().map(|i| self.map.props[*i].kind.clone()).collect::<Vec<_>>()),
+                        // ROOMS: new puzzle types add their arm above this line.
                     };
                     // `started` lets clients count down between snapshots: `limit - (tick - started) / TICK_HZ` with the
                     // room's authored limit is what is left. A level's other limit and the time mistakes cost (hard)
@@ -2487,7 +2622,8 @@ impl Room {
                     let started = (run.started as i64 + shift).max(0);
                     let remaining = run.limit.saturating_sub(elapsed + run.penalty);
                     json!({"id":def.id,"team":run.team,"started":started,"remaining":remaining,"mistakes":run.mistakes,"hint":if run.hint { Value::from(def.hint.clone()) } else { Value::Null },"state":state,
-                        "level":run.level.name(),"begun":run.started,"limit":run.limit,"penalty":run.penalty})
+                        "level":run.level.name(),"begun":run.started,"limit":run.limit,"penalty":run.penalty,
+                        "finale":run.ended.as_ref().map_or(Value::Null, |e| ended_public(e, self.tick, elapsed, run.mistakes))})
                 }
             })
             .collect();
@@ -2495,7 +2631,7 @@ impl Room {
             .quest
             .results
             .iter()
-            .map(|r| json!({"team":r.team,"room":quest.rooms[r.room].id,"outcome":match r.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },"seconds":r.seconds,"mistakes":r.mistakes,"level":r.level.name()}))
+            .map(|r| json!({"team":r.team,"room":quest.rooms[r.room].id,"outcome":match r.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },"seconds":r.seconds,"mistakes":r.mistakes,"level":r.level.name(),"points":r.points}))
             .collect();
         // Everybody who is here, and everybody who earned something and left.
         let mut scores: Vec<(i32, Score, bool)> = self.quest.scores.iter().map(|(a, s)| (*a, s.clone(), self.players.contains_key(a))).collect();
@@ -2527,7 +2663,10 @@ impl Room {
                 })
             }
         };
-        json!({"minutes":self.quest.minutes,"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
+        let records = |all: &BTreeMap<String, RoomRecord>| all.iter().map(|(room, r)| (room.clone(), r.public())).collect::<serde_json::Map<_, _>>();
+        // `minutes` is the clock face older clients draw; `solved` of `goal` is the evening's real count.
+        json!({"minutes":self.quest_clock(),"solved":self.quest.solved,"goal":self.quest.goal,"goal_suggested":goal_suggested((1..=MAX_TEAMS as u8).filter(|t| !self.quest.members(*t).is_empty()).count()),
+        "records":records(&self.quest.records),"alltime":records(&self.quest.alltime),"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
     }
 }
 include!("quest_photo.rs");
@@ -2544,6 +2683,7 @@ fn new_room_limit(puzzle: &PuzzleDef, level: Difficulty, authored: u32) -> Optio
         _ => None,
     }
 }
+include!("quest_score.rs");
 /// xorshift64*: unpredictable enough for puzzle answers, no dependency.
 fn xorshift(seed: &mut u64, below: usize) -> usize {
     *seed ^= *seed >> 12;

@@ -112,6 +112,7 @@ namespace StarlightCabaret
                 default:return HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??"Сервер отказал: "+code;
             }
         }
+        static string RecordTeam(JObject[] teams,JObject r){string name=(string)r["name"];return string.IsNullOrWhiteSpace(name)?"Команда "+(int)r["team"]:name;}
         static string Clock(int seconds)=>(seconds/60)+":"+(seconds%60).ToString("00");
         static string Name(int actor){string name=NativeCabaretClient.NameFor(actor);return string.IsNullOrWhiteSpace(name)?"Игрок "+actor:name;}
         // The evening's level, in the order −/+ steps through it; a server without levels says nothing of it.
@@ -236,7 +237,9 @@ namespace StarlightCabaret
             {
                 case View.Rooms:
                     // The level the start buttons send teams in at (said only when it is not normal).
-                    header="Комнаты · "+(int)quest["minutes"]+"/"+((int?)defs["goal"]??12)+LevelTag(quest["difficulty"]);
+                    // Solved rooms toward midnight, of the host's goal (2.25; a 2.24 world: its clock of 12).
+                    int solvedCount=(int?)quest["solved"]??(int)quest["minutes"],goal=(int?)quest["goal"]??(int?)defs["goal"]??12;
+                    header="Комнаты · "+solvedCount+"/"+goal+LevelTag(quest["difficulty"]);
                     var runs=(JArray)quest["rooms"];var roomDefs=(JArray)defs["rooms"];
                     for(int i=0;i<roomDefs.Count&&i<runs.Count;i++)
                     {
@@ -247,6 +250,8 @@ namespace StarlightCabaret
                         string fit=playing!=0||sending==0?"":most>0&&sending>most?" · не войдёт: в команде "+sending+", мест "+most:sending<least?" · мало: в команде "+sending:"";
                         // Without teams a start is refused (the line under the list says to deal first); the button stays where it always is.
                         if(playing==0)lines.Add((title+" — свободна"+(fit.Length>0?fit:least>1?" · от "+least+" игроков":""),new (string,UnityAction)[]{("Старт",()=>Do(new JObject{{"do","start"},{"team",team},{"room",id}}))}));
+                        // The beat after the end (2.25): the team still stands in the room, the room is busy.
+                        else if(run["finale"] is JObject fin)lines.Add((title+" — "+TeamLabel(teams,playing)+" · финал · "+((string)fin["outcome"]=="solved"?"+"+(int)fin["points"]+((bool?)fin["record"]==true?" · рекорд":""):"время вышло"),new (string,UnityAction)[]{(confirming=="skip"+id?"Точно?":"В зал",()=>Confirmed("skip"+id,"вернуть команду в зал сейчас",()=>Do(new JObject{{"do","skip"},{"room",id}})))}));
                         // 2.25: a curling room nobody has thrown in yet takes a second team: the match.
                         else if((string)roomDefs[i]["puzzle"]?["type"]=="curling"&&((int?)run["state"]?["rival"]??0)==0&&((int?)run["state"]?["delivered"]??0)==0&&team!=playing&&sending>0)
                             lines.Add((title+" — "+TeamLabel(teams,playing)+" ждёт соперника",new (string,UnityAction)[]{("Соперник",()=>Do(new JObject{{"do","start"},{"team",team},{"room",id}}))}));
@@ -264,6 +269,17 @@ namespace StarlightCabaret
                     {
                         int level=LevelOf(quest["difficulty"]);
                         lines.Add(("Уровень сложности: "+LevelWords[level],new (string,UnityAction)[]{("−",()=>{if(level>0)Do(new JObject{{"do","difficulty"},{"level",Levels[level-1]}});}),("+",()=>{if(level<2)Do(new JObject{{"do","difficulty"},{"level",Levels[level+1]}});})}));
+                    }
+                    // Midnight (2.25): after how many solved rooms, the host's number (the header of «Комнаты» shows it too).
+                    solvedCount=(int?)quest["solved"]??(int)quest["minutes"];goal=(int?)quest["goal"]??(int?)defs["goal"]??12;
+                    if(quest["goal"]!=null&&((ulong?)quest["struck"]??0)==0)
+                    {
+                        // The midnight goal: − / + and the suggestion for this many teams; «Точно?» only when the new goal strikes at once.
+                        int suggested=(int?)quest["goal_suggested"]??12;
+                        void SetGoal(int rooms){rooms=Mathf.Clamp(rooms,1,60);if(rooms<=solvedCount)Confirmed("goal"+rooms,"полночь сразу: решено уже "+solvedCount,()=>Do(new JObject{{"do","goal"},{"rooms",rooms}}));else Do(new JObject{{"do","goal"},{"rooms",rooms}});}
+                        var goalButtons=new List<(string,UnityAction)>{(confirming=="goal"+(goal-1)?"Точно?":"−",()=>SetGoal(goal-1)),("+",()=>SetGoal(goal+1))};
+                        if(suggested!=goal)goalButtons.Add((confirming=="goal"+suggested?"Точно?":"= "+suggested,()=>SetGoal(suggested)));
+                        lines.Add(("Полночь после "+goal+" решённых · решено "+solvedCount+(suggested!=goal?" · совет "+suggested:""),goalButtons.ToArray()));
                     }
                     foreach(var t in teams)
                     {
@@ -298,6 +314,18 @@ namespace StarlightCabaret
                         if(running)lines.Add(("Поиск: "+QuestRooms.HuntKind(hunt).name+" · найдено "+((JArray)hunt["found"]).Count+" из "+(int)hunt["count"]+" · "+Clock((int?)hunt["remaining"]??0),new (string,UnityAction)[]{("Подсказка",()=>Do(new JObject{{"do","hunt_hint"}})),(confirming=="huntstop"?"Точно?":"Стоп",()=>Confirmed("huntstop","остановить поиск предметов",()=>Do(new JObject{{"do","hunt_stop"}})))}));
                         else lines.Add(("Поиск предмета · спрятать "+hide,new (string,UnityAction)[]{("−",()=>{hide=Mathf.Max(1,hide-1);Refresh(true);}),("+",()=>{hide=Mathf.Min(8,hide+1);Refresh(true);}),("Спрятать",()=>Do(new JObject{{"do","hunt"},{"count",hide}}))}));
                         lines.Add(("Экран сцены: очки "+(board?"показаны":"скрыты"),new (string,UnityAction)[]{(board?"Убрать":"Показать",()=>Do(new JObject{{"do","board"},{"show",!board}}))}));
+                        // Room records (2.25): the evening's best of each room, and the all-time one when it is another.
+                        if(quest["records"] is JObject records&&records.Count>0)
+                        {
+                            var all=quest["alltime"] as JObject;
+                            lines.Add(("Рекорды комнат · за вечер"+(all!=null?" (за всё время)":""),Array.Empty<(string,UnityAction)>()));
+                            foreach(var room in (JArray)defs["rooms"])
+                            {
+                                string id=(string)room["id"];if(!(records[id] is JObject r))continue;var ever=all?[id] as JObject;
+                                string Line(JObject x)=>RecordTeam(teams,x)+" · "+Clock((int)x["seconds"])+LevelTag(x["level"])+((int)x["mistakes"]==0?" · без ошибок":"");
+                                lines.Add(("  "+(string)room["title"]+" — "+Line(r)+(ever!=null&&!JToken.DeepEquals(ever,r)?"  ("+Line(ever)+")":""),Array.Empty<(string,UnityAction)>()));
+                            }
+                        }
                         int rank=0;
                         foreach(var entry in (JArray)quest["scores"])
                         {

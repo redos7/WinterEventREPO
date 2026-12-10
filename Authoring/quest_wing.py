@@ -250,7 +250,9 @@ lamp('warehouse', [c[0], 4.6, c[2]], 1.6); lamp('warehouse', [c[0] - 2.5, 2.4, c
 crates = [prop('crate', dict(type='box', size=[0.6, 0.6, 0.6]), 2.0, [c[0] - 2.4 + i * 1.2, 0.3, c[2] - 2.8]) for i in range(5)]
 room('warehouse', 'Склад', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 1.0), 420, 210,
      'Кнопка под самым потолком. С пола не допрыгнуть — сложите из ящиков ступени.',
-     dict(type='reach', button=[c[0], 5.2, c[2] + 3.8]), crates)
+     # 2.25: on the front wall, over the crates' row (A218 #7: by the back wall it was pressed mid-jump off the
+     # crate pile or the hand truck with no crate moved). From every piece of furniture's top it is out of reach.
+     dict(type='reach', button=[c[0] - 0.6, 5.2, c[2] - 3.8]), crates)
 
 # 6. Mail sorting ---------------------------------------------------------
 c = [180, 0, 0]; W, H, D = 10, 4, 8
