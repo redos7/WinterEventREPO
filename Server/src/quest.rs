@@ -441,6 +441,9 @@ pub enum QuestCommand {
         #[serde(default)]
         records: bool,
     },
+    /// «Сбросить только рекорды за всё время» (2.25, owner): clears the rooms' all-time records only; everybody's points
+    /// and the evening's records stay. (A world without it refuses the unknown command, so an old world clears nothing.)
+    AlltimeReset,
     /// Put the scores on the stage screen, or take them off.
     Board { show: bool },
     /// How loud everybody hears a player, 0 (muted) to 100 (as they are). Clients turn the voice down by
@@ -1199,6 +1202,7 @@ impl Room {
                     self.quest.alltime.clear();
                 }
             }
+            QuestCommand::AlltimeReset => self.quest.alltime.clear(),
             QuestCommand::Board { show } => {
                 self.quest_def()?;
                 self.quest.board = show;

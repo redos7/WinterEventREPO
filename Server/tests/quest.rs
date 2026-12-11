@@ -3449,6 +3449,36 @@ fn the_host_edits_a_score_and_clears_points_and_records_on_purpose() {
 }
 
 #[test]
+fn the_host_clears_only_the_all_time_records_keeping_points_and_the_evenings_records() {
+    // Owner, 10 Dec 21:48: a third scope «Сбросить только рекорды за всё время».
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 1 }).unwrap();
+    solve_wardrobe(&mut g);
+    finale_over(&mut g);
+    let s = g.snap();
+    let points: Vec<Value> = s["quest"]["scores"].as_array().unwrap().iter().map(|e| e["points"].clone()).collect();
+    assert!(s["quest"]["records"]["wardrobe"].is_object() && s["quest"]["alltime"]["wardrobe"].is_object(), "{}", s["quest"]);
+    let decoded: QuestCommand = serde_json::from_value(json!({"do":"alltime_reset"})).unwrap();
+    assert_eq!(g.r.action(2, Action::Quest { command: decoded.clone() }).unwrap_err(), "host_required", "a guest cannot");
+    assert!(g.snap()["quest"]["alltime"]["wardrobe"].is_object());
+    g.host(decoded).unwrap();
+    let s = g.snap();
+    assert!(s["quest"]["alltime"].as_object().unwrap().is_empty(), "all-time records gone: {}", s["quest"]["alltime"]);
+    assert!(s["quest"]["records"]["wardrobe"].is_object(), "the evening's record stays");
+    assert_eq!(s["quest"]["scores"].as_array().unwrap().iter().map(|e| e["points"].clone()).collect::<Vec<_>>(), points, "points stay");
+    assert!(points.iter().any(|p| p.as_i64().unwrap() > 0));
+    // Saved so: a restart brings no all-time record back.
+    let saved: red_native_world::world::SavedRoom = serde_json::from_slice(&serde_json::to_vec(&g.r.saved()).unwrap()).unwrap();
+    let again = Room::restore(saved, Arc::new(map()), 7).unwrap();
+    let s = again.snapshot();
+    assert!(s["quest"]["alltime"].as_object().unwrap().is_empty() && s["quest"]["records"]["wardrobe"].is_object());
+    // The next solve sets the all-time record again.
+    g.host(QuestCommand::Skip { room: "wardrobe".into() }).ok();
+    solve_wardrobe(&mut g);
+    assert!(g.snap()["quest"]["alltime"]["wardrobe"].is_object());
+}
+
+#[test]
 fn a_skip_by_the_host_ends_at_once_and_cuts_a_beat_short() {
     let mut g = Game::new(1);
     g.host(QuestCommand::Deal { size: 1 }).unwrap();
