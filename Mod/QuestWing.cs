@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -60,7 +61,10 @@ namespace StarlightCabaret
             var dim=new List<(Vector2 min,Vector2 max,float albedo)>();var dimmed=new Dictionary<(Material,float),Material>();
             if(data["dim"] is JArray zones)foreach(var z in zones)dim.Add((new Vector2((float)z["min"][0],(float)z["min"][1]),new Vector2((float)z["max"][0],(float)z["max"][1]),(float)z["albedo"]));
             // The wing was built in two goes, each baked into its own file; the second is only in builds that have its rooms.
-            foreach(var file in new[]{"QuestWing.glb","QuestWing2.glb"})
+            // 2.25: the mail, workshop, scale and counterweight rooms are gone; their pieces in the first file are left out by name
+            // (wing.json `retired`), and «Почтовая суматоха» and «Живые весы» are the third file.
+            var retired=new HashSet<string>((data["retired"] as JArray)?.Select(n=>(string)n)??Enumerable.Empty<string>());
+            foreach(var file in new[]{"QuestWing.glb","QuestWing2.glb","QuestWing3.glb"})
             {
             if(!Has(file))continue;
             StaticGltf source;
@@ -73,6 +77,7 @@ namespace StarlightCabaret
             {
                 var node=(JObject)nodes[(int)index];if(node["mesh"]==null)continue;
                 int mi=(int)node["mesh"];string name=(string)node["name"]??"";
+                if(file=="QuestWing.glb"&&retired.Contains(name))continue;
                 if(!meshes.TryGetValue(mi,out var mesh)){mesh=new Mesh();owned.Add(mesh);source.FillMesh(mesh,mi,false);mesh.RecalculateBounds();mesh.UploadMeshData(false);meshes[mi]=mesh;}
                 int material=(int?)doc["meshes"][mi]["primitives"][0]["material"]??-1;
                 if(!materials.TryGetValue(material,out var finish)){

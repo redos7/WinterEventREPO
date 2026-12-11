@@ -36,7 +36,7 @@
   <!-- The estate and the quest wing go in gzip-compressed (see Packed.cs): plain, they alone are fifty megabytes.
        gzip -n leaves the name and time out, so the same model always packs to the same bytes. -->
   <ItemGroup>
-    <PackedModel Include="../Map/StarlightCabaret.glb;../Map/QuestWing.glb;../Map/QuestWing2.glb" />
+    <PackedModel Include="../Map/StarlightCabaret.glb;../Map/QuestWing.glb;../Map/QuestWing2.glb;../Map/QuestWing3.glb" />
   </ItemGroup>
   <Target Name="PackModels" BeforeTargets="BeforeBuild" Inputs="@(PackedModel)" Outputs="@(PackedModel->'$(IntermediateOutputPath)packed/%(Filename)%(Extension).gz')">
     <MakeDir Directories="$(IntermediateOutputPath)packed" />

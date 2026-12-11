@@ -92,7 +92,7 @@ def lamp(room, position, power=1.0, color=(1.0, 0.78, 0.52), fitting=True):
 
 
 # Rooms built around two roles (reader and presser, guide and walker, more valves than hands).
-MIN_TEAM = {'telegraph': 2, 'floor': 2, 'boiler': 2, 'plates': 2, 'library': 2, 'photolab': 2}
+MIN_TEAM = {'telegraph': 2, 'floor': 2, 'boiler': 2, 'library': 2, 'photolab': 2, 'mailrush': 2, 'scales': 2}
 
 
 def room(id, title, c, size, board, spawns, limit, hint_after, hint, puzzle, room_props=()):
@@ -180,32 +180,6 @@ room('telegraph', 'Телеграф', c, [W, H, D], [c[0] - 4.9, 2.05, c[2] - 0.
      'Шифр видно только с одной стороны стекла. Диктуйте номера по порядку — кнопки нажимает другая сторона.',
      dict(type='sequence', buttons=buttons, length=6))
 
-# 3. Scale ----------------------------------------------------------------
-c = [200, 0, -25]; W, H, D = 8, 4, 8
-shell('scale', c, W, H, D, dict(floor='stone', wall='brick_white', trim='iron'))
-solid('platform', [c[0], 0.075, c[2] + 2.0], [1.6, 0.15, 1.6], 'brass', 'scale')
-place('platform_scale', 'scale', [c[0], 0, c[2] + 3.3], 180, height=2.0, solid=True)
-place('crate_pile', 'scale', [c[0] + 3.1, 0, c[2] + 3.1], 180, height=1.15, solid=True)
-place('hand_truck', 'scale', [c[0] + 3.5, 0, c[2] + 1.3], -90, height=1.0, solid=True)
-place('oak_keg', 'scale', [c[0] - 3.45, 0, c[2] + 3.4], 0, height=0.9, solid=(0.6, 0.6))
-place('oak_keg', 'scale', [c[0] - 2.65, 0, c[2] + 3.45], 0, height=0.8, solid=(0.55, 0.55))
-place('wall_gauge', 'scale', [c[0] - 3.93, 2.0, c[2] - 2.2], 90, width=0.7)
-place('tool_rack', 'scale', [c[0] + 3.93, 1.5, c[2] - 2.6], -90, width=1.5)
-place('notice_board', 'scale', [c[0] + 2.4, 1.35, c[2] + 3.93], 180, width=2.2)
-place('storage_shelf', 'scale', [c[0] - 3.6, 0, c[2] + 1.6], 90, height=2.4, solid=(1.9, 0.7))
-for i, (dx, dz, k) in enumerate(((-3.4, -0.6, 0.85), (-2.9, -0.2, 0.7), (-3.5, 0.1, 0.95))):
-    place('flour_sack', 'scale', [c[0] + dx, 0, c[2] + dz], 30 * i, height=k, solid=(0.5, 0.5))
-place('steamer_trunk_stack', 'scale', [c[0] + 3.3, 0, c[2] - 0.6], -90, height=1.0, solid=True)
-lamp('scale', [c[0], 3.3, c[2] + 1.5], 1.1); lamp('scale', [c[0], 3.3, c[2] - 2.0], 0.8)
-weights = []
-for i, mass in enumerate([0.5, 0.8, 1.1, 1.4, 1.7, 2.3]):
-    r = 0.07 + 0.035 * mass
-    weights.append(prop('weight', dict(type='cylinder', half_height=round(r * 1.1, 3), radius=round(r, 3)), mass,
-                        [c[0] - 2.5 + i * 1.0, r * 1.1, c[2] - 3.0]))
-room('scale', 'Весы', c, [W, H, D], [c[0] + 2.4, 2.05, c[2] + 3.9, 180], row(c[0], c[2] - 1.2), 300, 150,
-     'На доске — нужный вес. Гири разные: на каждой выбита масса. Ставьте на платформу и не держите в руках.',
-     dict(type='scale', zone=zone(c[0], c[2] + 2.0, 1.6, 1.6, 0.1, 1.6), kind='weight', picks=3), weights)
-
 # 4. Chest ----------------------------------------------------------------
 c = [220, 0, -25]; W, H, D = 6, 4, 16
 shell('chest', c, W, H, D, dict(floor='flagstone', wall='stone_dark', trim='oak'))
@@ -253,57 +227,6 @@ room('warehouse', 'Склад', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(
      # 2.25: on the front wall, over the crates' row (A218 #7: by the back wall it was pressed mid-jump off the
      # crate pile or the hand truck with no crate moved). From every piece of furniture's top it is out of reach.
      dict(type='reach', button=[c[0] - 0.6, 5.2, c[2] - 3.8]), crates)
-
-# 6. Mail sorting ---------------------------------------------------------
-c = [180, 0, 0]; W, H, D = 10, 4, 8
-shell('mail', c, W, H, D, dict(floor='tiles_check', wall='panel_blue', trim='brass'))
-kinds = ['parcel_red', 'parcel_green', 'parcel_blue', 'parcel_gold']
-bins = []
-for i, x in enumerate((-3.6, -1.2, 1.2, 3.6)):
-    bins.append(zone(c[0] + x, c[2] + 2.9, 1.2, 1.2, 0.0, 1.4))
-    solids.append(dict(name='bin_mat', room='mail', center=[c[0] + x, 0.01, c[2] + 2.9], size=[1.2, 0.02, 1.2], material='mat', slot=i))
-    place('mail_bin', 'mail', [c[0] + x, 0, c[2] + 3.6], 180, width=1.0, solid=(1.0, 0.6, 0.8))
-place('notice_board', 'mail', [c[0], 1.70, c[2] + 3.93], 180, width=2.5)
-place('hand_truck', 'mail', [c[0] - 4.4, 0, c[2] - 2.6], 90, height=1.0, solid=True)
-place('railway_map', 'mail', [c[0] - 4.93, 1.7, c[2] + 1.3], 90, width=1.7)
-place('landscape_painting', 'mail', [c[0] + 4.93, 1.8, c[2] - 0.9], -90, width=1.6)
-place('wooden_bench', 'mail', [c[0] + 2.1, 0, c[2] - 3.62], 0, height=0.95, solid=True)
-place('mail_sacks', 'mail', [c[0] - 4.35, 0, c[2] - 0.2], 90, height=0.8, solid=True)
-place('mail_sacks', 'mail', [c[0] + 4.35, 0, c[2] + 0.8], -90, height=0.75, solid=True)
-place('grandfather_clock', 'mail', [c[0] + 4.65, 0, c[2] - 2.6], -90, height=2.3, solid=(0.7, 0.5))
-lamp('mail', [c[0] - 2.6, 3.3, c[2]], 1.0); lamp('mail', [c[0] + 2.6, 3.3, c[2]], 1.0)
-parcels = [prop(kinds[i % 4], dict(type='box', size=[0.35, 0.35, 0.35]), 0.8,
-                [c[0] - 3.15 + (i % 4) * 2.1, 0.175, c[2] - 3.1 + (i // 4) * 0.9]) for i in range(8)]
-room('mail', 'Сортировка почты', c, [W, H, D], [c[0], 2.55, c[2] + 3.9, 180], row(c[0], c[2] - 1.2), 240, 120,
-     'Над каждым лотком — цвет ленты. Разложите посылки по цветам и не держите их в руках.',
-     dict(type='sort', bins=bins, kinds=kinds), parcels)
-
-# 7. Clock workshop ---------------------------------------------------------
-c = [200, 0, 0]; W, H, D = 8, 4, 8
-shell('workshop', c, W, H, D, dict(floor='planks_dark', wall='panel_oak', trim='brass'))
-gears = ['gear_1', 'gear_2', 'gear_3', 'gear_4']
-axles = []
-for i, x in enumerate((-2.7, -0.9, 0.9, 2.7)):
-    axles.append(zone(c[0] + x, c[2] + 2.9, 1.1, 1.1, 0.0, 1.4))
-    solids.append(dict(name='axle_mat', room='workshop', center=[c[0] + x, 0.01, c[2] + 2.9], size=[1.1, 0.02, 1.1], material='mat', slot=i))
-place('clock_face', 'workshop', [c[0], 2.08, c[2] + 3.93], 180, width=1.6)
-place('workbench', 'workshop', [c[0] + 3.45, 0, c[2] - 0.6], -90, height=1.5, solid=(2.2, 0.9))
-place('grandfather_clock', 'workshop', [c[0] - 3.65, 0, c[2] + 2.6], 90, height=2.3, solid=(0.7, 0.5))
-place('anvil_stump', 'workshop', [c[0] + 3.3, 0, c[2] - 3.3], -90, height=0.95, solid=True)
-place('tool_rack', 'workshop', [c[0] + 3.93, 1.55, c[2] + 1.7], -90, width=1.7)
-place('tool_rack', 'workshop', [c[0] - 3.93, 1.55, c[2] - 2.5], 90, width=1.5)
-place('step_ladder', 'workshop', [c[0] - 3.86, 0, c[2] + 1.75], 90, height=3.0)
-place('candelabra_stand', 'workshop', [c[0] - 3.55, 0, c[2] - 3.5], 0, height=1.7, solid=True)
-place('wooden_crate', 'workshop', [c[0] + 3.5, 0, c[2] + 1.3], 0, height=0.6, solid=(0.6, 0.6))
-place('brass_gear', 'workshop', [c[0] + 3.93, 2.3, c[2] - 1.9], -90, width=0.9)
-place('brass_gear', 'workshop', [c[0] + 3.93, 2.75, c[2] - 1.1], -90, width=0.55)
-place('notice_board', 'workshop', [c[0] - 3.93, 1.35, c[2]], 90, width=2.4)
-lamp('workshop', [c[0], 3.3, c[2] + 1.5], 1.1); lamp('workshop', [c[0], 3.3, c[2] - 2.0], 0.8)
-cogs = [prop(gears[i], dict(type='cylinder', half_height=0.06, radius=0.2 + 0.06 * i), 0.6 + 0.4 * i,
-             [c[0] - 2.4 + i * 1.6, 0.06, c[2] - 3.0]) for i in range(4)]
-room('workshop', 'Часовая мастерская', c, [W, H, D], [c[0] - 3.9, 2.05, c[2], 90], row(c[0], c[2] - 1.2), 300, 150,
-     'На доске — какая шестерня на какую ось: от самой малой до самой большой. Положите каждую на свой круг и отпустите.',
-     dict(type='sort', bins=axles, kinds=gears), cogs)
 
 # 8. Boiler room ------------------------------------------------------------
 c = [220, 0, 0]; W, H, D = 8, 4, 8
@@ -489,30 +412,6 @@ room('kitchen', 'Кухня', c, [W, H, D], [c[0] - 3.9, 2.05, c[2] - 2.0, 90], 
      'Рецепт на доске. Кладите продукты на стол у плиты строго по порядку и отпускайте. Не тот продукт — блюдо испорчено, всё вернётся на место.',
      dict(type='order', zone=zone(c[0], c[2] + 1.8, 1.8, 0.9, 0.5, 1.5), kinds=[f[0] for f in FOOD], length=4), food)
 
-# 15. Counterweight: people on plates ----------------------------------------
-c = [200, 0, -52]; W, H, D = 10, 4, 8
-shell('plates', c, W, H, D, dict(floor='marble', wall='panel_blue', trim='brass'))
-pads = []
-for i, x in enumerate((-3.0, 0.0, 3.0)):
-    pads.append(zone(c[0] + x, c[2] - 0.6, 1.6, 1.6, 0.0, 2.2))
-    solids.append(dict(name='plate', room='plates', center=[c[0] + x, 0.012, c[2] - 0.6], size=[1.6, 0.024, 1.6], material='brass', slot=i))
-place('lever_stand', 'plates', [c[0], 0, c[2] + 3.3], 180, height=1.35, solid=(0.6, 0.6))
-place('platform_scale', 'plates', [c[0] + 4.1, 0, c[2] + 3.2], -135, height=2.0, solid=(0.9, 0.9))
-place('steamer_trunk_stack', 'plates', [c[0] - 4.2, 0, c[2] + 3.2], 90, height=1.1, solid=True)
-place('steam_pipes', 'plates', [c[0] + 4.5, 0, c[2] - 0.6], -90, height=2.3, solid=True)
-place('hand_truck', 'plates', [c[0] - 4.4, 0, c[2] - 3.0], 90, height=1.0, solid=True)
-place('crate_pile', 'plates', [c[0] + 4.1, 0, c[2] - 3.2], 0, height=1.1, solid=True)
-place('railway_map', 'plates', [c[0] - 2.5, 1.7, c[2] - 3.93], 0, width=1.7)
-place('wall_gauge', 'plates', [c[0] + 2.2, 2.2, c[2] + 3.93], 180, width=0.6)
-for x in (-1.1, -0.75, 0.8):
-    place('brass_weight', 'plates', [c[0] + x, 0, c[2] + 3.45], 30 * x, height=0.34 + 0.1 * abs(x))
-place('wall_gauge', 'plates', [c[0], 2.25, c[2] + 3.93], 180, width=0.7)
-place('notice_board', 'plates', [c[0] - 4.93, 1.35, c[2] + 0.6], 90, width=2.4)
-lamp('plates', [c[0] - 2.6, 3.3, c[2]], 0.9); lamp('plates', [c[0] + 2.6, 3.3, c[2]], 0.9)
-room('plates', 'Противовес', c, [W, H, D], [c[0] - 4.9, 2.05, c[2] + 0.6, 90], row(c[0], c[2] - 2.8), 240, 120,
-     'На доске — сколько человек должно стоять на каждой плите. Встаньте так, а тот, кто остался, тянет рычаг.',
-     dict(type='plates', plates=pads, lever=[c[0], 1.0, c[2] + 3.2]))
-
 # 16. Library: the catalogue is read from the gallery --------------------------
 c = [220, 0, -52]; W, H, D = 8, 5, 12
 shell('library', c, W, H, D, dict(floor='parquet', wall='damask_red', trim='oak'))
@@ -649,6 +548,8 @@ room('voyage', 'Ночной рейс', [0, 0, -30], [4, 4, 4], [-3.2, 2.3, -28.
 # last, so that every other room's props keep their numbers.
 next(r for r in rooms if r['id'] == 'wardrobe')['props'].append(prop('photo_half', dict(type='box', size=[0.6, 0.05, 0.8]), 0.8, [160, -0.2, -25], friction=0.9, restitution=0.02))
 
+# 2.25: «Почтовая суматоха» and «Живые весы» in place of the mail, workshop, scale and plates rooms (quest_replace.py).
+exec((ROOT / 'Authoring/quest_replace.py').read_text())
 # 2.25: the safe, the snowman and the curling sheet (their own file; added last, so no older index moves).
 exec((ROOT / 'Authoring/quest_newrooms.py').read_text())
 
@@ -675,5 +576,5 @@ out.mkdir(exist_ok=True)
                                                  boards=[dict(room=r['id'], board=r['board']) for r in rooms]), ensure_ascii=False, indent=1) + '\n')
 # The client meets the same walls and gets the same lamps (embedded in the mod as QuestWing.json).
 (ROOT / 'Mod/Quest').mkdir(exist_ok=True)
-(ROOT / 'Mod/Quest/wing.json').write_text(json.dumps(dict(colliders=colliders, lights=lights, dim=dims, **NEW_GROUNDS), separators=(',', ':')) + '\n')
+(ROOT / 'Mod/Quest/wing.json').write_text(json.dumps(dict(colliders=colliders, lights=lights, dim=dims, retired=retired, **NEW_GROUNDS), separators=(',', ':')) + '\n')
 print(len(rooms), 'rooms,', len(colliders), 'collision boxes,', len(props), 'room props,', len(dressing), 'dressing placements')
