@@ -28,6 +28,8 @@ namespace StarlightCabaret
             // Drawn: the base pose (Remote, or the Hand's own) plus what is left of the last correction, fading.
             internal Vector3 Offset,Shown;internal Quaternion Twist=Quaternion.identity,ShownRotation=Quaternion.identity;
             internal int Index;internal bool Festive;internal string Kind,Type;internal Vector3 Size;internal float Mass;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
+            // A pin it turns on (Server/src/hinge.rs; the lodge's door, a hung lantern): its prediction keeps to it as the server does.
+            internal Hinge Pin;
         }
         static NativeProps instance;
         static readonly AccessTools.FieldRef<PhysGrabber,PhysGrabObject> Grabbed=AccessTools.FieldRefAccess<PhysGrabber,PhysGrabObject>("grabbedPhysGrabObject");
@@ -64,6 +66,30 @@ namespace StarlightCabaret
         }
         /// A prop that stands fast for now (a lump of snow in a snowman): prediction treats it as a wall, not as a thing to shove aside.
         internal static void Firm(int index,bool firm){if(instance&&index>=0&&index<instance.items.Length)instance.items[index].Pushable=!firm;}
+        internal sealed class Hinge{internal Vector3 At,Axis,HomeP;internal Quaternion HomeQ;internal float Min,Max,Drag,Bounce;}
+        static Hinge ReadHinge(JObject h)
+        {
+            if(h==null)return null;
+            Vector3 V(JToken t)=>new Vector3((float)t[0],(float)t[1],(float)t[2]);
+            var home=(JArray)h["home"];var turn=(JArray)h["home_rotation"];if(home==null||turn==null)return null;
+            return new Hinge{At=V(h["anchor"]),Axis=V(h["axis"]).normalized,HomeP=V(home),HomeQ=new Quaternion((float)turn[0],(float)turn[1],(float)turn[2],(float)turn[3]).normalized,
+                Min=(float)h["min"]*Mathf.Deg2Rad,Max=(float)h["max"]*Mathf.Deg2Rad,Drag=(float)h["drag"],Bounce=(float)h["bounce"]};
+        }
+        /// hinge.rs props_hinge: what a step left of the body's motion, reduced to the turn about the pin with the same angular
+        /// momentum about it, kept within its range, and the pose and velocities set back on the circle round the pin.
+        static void Pin(Hinge h,Vector3 inertia,float mass,ref Vector3 p,ref Quaternion q,ref Vector3 v,ref Vector3 w)
+        {
+            var u=h.Axis;var arm0=h.HomeP-h.At;var radial=arm0-u*Vector3.Dot(arm0,u);
+            var local=Quaternion.Inverse(q)*u;float own=inertia.x*local.x*local.x+inertia.y*local.y*local.y+inertia.z*local.z*local.z;
+            float total=Mathf.Max(own+mass*radial.sqrMagnitude,1e-4f);
+            var rel=q*Quaternion.Inverse(h.HomeQ);float angle=2*Mathf.Atan2(Vector3.Dot(new Vector3(rel.x,rel.y,rel.z),u),rel.w);
+            if(angle>Mathf.PI)angle-=2*Mathf.PI;else if(angle<-Mathf.PI)angle+=2*Mathf.PI;
+            float spin=(own*Vector3.Dot(w,u)+mass*Vector3.Dot(Vector3.Cross(p-h.At,v),u))/total;
+            spin*=Mathf.Max(0,1-h.Drag*Tick);
+            if(angle<=h.Min){angle=h.Min;if(spin<0)spin=-spin*h.Bounce;}else if(angle>=h.Max){angle=h.Max;if(spin>0)spin=-spin*h.Bounce;}
+            var turn=Quaternion.AngleAxis(angle*Mathf.Rad2Deg,u);
+            p=h.At+turn*arm0;q=(turn*h.HomeQ).normalized;v=Vector3.Cross(u*spin,turn*arm0);w=u*spin;
+        }
         /// Where the prop of a kind closest to a point is right now.
         internal static bool Nearest(string kind,Vector3 to,out Vector3 at)
         {
@@ -72,7 +98,8 @@ namespace StarlightCabaret
             return best<float.MaxValue;
         }
         /// Prediction walks through the sides of pushable props: the server lets a walking player shove them aside, so treating them as walls would stall the local view until the correction arrives. Their tops still carry weight.
-        internal static bool Yields(Collider collider,Vector3 normal)=>instance&&collider&&normal.y<.5f&&instance.byCollider.TryGetValue(collider,out var item)&&item.Pushable;
+        internal static bool Yields(Collider collider,Vector3 normal)=>instance&&collider&&instance.byCollider.TryGetValue(collider,out var item)&&item.Pushable&&(normal.y<.5f||item.Pin!=null);
+        // (Nor is anything on a pin stood on: a door's narrow top, met from inside it as one shoved through, lifted the walker on to it and on through the roof.)
         void Awake(){instance=this;}
         void OnDestroy(){if(instance==this)instance=null;Clear();}
         void Clear()
@@ -118,7 +145,7 @@ namespace StarlightCabaret
                 if(field.FieldType==typeof(UnityEngine.Events.UnityEvent)&&field.GetValue(impact)==null)field.SetValue(impact,new UnityEngine.Events.UnityEvent());
             var festive=kind.StartsWith("festive_",StringComparison.Ordinal);
             if(festive)renderer.enabled=false; // Mesh comes from FestiveItemArt.
-            var item=new Item{Index=index,Festive=festive,Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Type=type,Size=scale,Mass=body.mass,Plain=renderer};
+            var item=new Item{Index=index,Festive=festive,Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Type=type,Size=scale,Mass=body.mass,Plain=renderer};item.Pin=ReadHinge(def["hinge"] as JObject);if(item.Pin!=null){item.Pin.At=transform.TransformPoint(item.Pin.At);item.Pin.HomeP=transform.TransformPoint(item.Pin.HomeP);item.Pin.Axis=transform.TransformDirection(item.Pin.Axis).normalized;item.Pin.HomeQ=transform.rotation*item.Pin.HomeQ;}
             if(type=="capsule")item.Size=new Vector3(scale.x,scale.y*2,scale.z);else if(type=="cylinder")item.Size=new Vector3(scale.x,scale.y*2,scale.z);
             // A weight says what it weighs: the scale puzzle is arithmetic, not guesswork.
             if(kind=="weight")
@@ -760,6 +787,7 @@ namespace StarlightCabaret
                     float flat=new Vector2(v.x,v.z).magnitude;
                     if(flat>.02f&&Snowmen.Snowy(next+Vector3.down*radius)){float keep=Mathf.Pow(flat<.5f?.5f:.9f,Tick*30);v.x*=keep;v.z*=keep;w*=keep;}
                 }
+                if(item.Pin!=null)Pin(item.Pin,inertia,mass,ref next,ref nextTurn,ref v,ref w);
                 v=Vector3.ClampMagnitude(v,PropMaxSpeed);w=Vector3.ClampMagnitude(w,PropMaxSpin);
                 s.P=next;s.Q=nextTurn;s.V=v;s.W=w;s.F=force;s.T=torque;
             }

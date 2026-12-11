@@ -11,8 +11,9 @@
 // heavier than about 3 kg, several holders add up, and a player cannot raise the prop they are standing on.
 
 /// 2.25 int: one limit for every 2.25 branch (gift 200, route 168, petards 176 each assumed only their own props). The
-/// client's prop stream and the adapter name a prop with one byte, so never past 255; the count laid is in tests/props.rs.
-pub const MAX_PROPS: usize = 240;
+/// client's prop stream and the adapter name a prop with one byte (both refuse more than 255), so never past 255; the
+/// count laid is in tests/props.rs. 250 since red/225-places (+19 props: 177 before the festive stock, 247 laid in all).
+pub const MAX_PROPS: usize = 250;
 /// The festive goods fill the room left once the props laid AFTER them are set aside: the host's gift pool (24),
 /// the firecrackers (12), the firewood (4) and the route's props (6). So the 2.24 stock stays six of each kind.
 pub const FESTIVE_PROPS_CAP: usize = MAX_PROPS - 24 - 12 - 4 - 6;
@@ -299,13 +300,16 @@ impl Room {
     fn props_insert(physics: &mut PhysicsWorld, map: &Map) -> Vec<Prop> {
         map.props
             .iter()
-            .map(|def| {
+            .enumerate()
+            .map(|(index, def)| {
                 let home = def.pose(map);
                 // (2.25: a balance pan of «Живые весы» is moved by its room, quest_scales.rs, never by the solver.)
                 let builder = if def.kind == SCALE_PAN { RigidBodyBuilder::kinematic_position_based() } else { RigidBodyBuilder::dynamic() };
                 let (body, collider) = physics.insert(
                     builder
                         .pose(home)
+                        // A hinged prop's gravity is the torque about its pin (hinge.rs).
+                        .gravity_scale(if map.hinged(index).is_some() { 0. } else { 1. })
                         .linear_damping(def.shape.damping().0)
                         .angular_damping(def.shape.damping().1)
                         .dominance_group(if def.pushable { 0 } else { PROP_DOMINANCE }),
@@ -743,7 +747,8 @@ impl Room {
             self.map
                 .props
                 .iter()
-                .map(|def| {
+                .enumerate()
+                .map(|(index, def)| {
                     // Rounded: an f32 widened to f64 prints as 0.4000000059604645.
                     let n = |x: f32| round(x, 1e4);
                     let shape = match def.shape {
@@ -752,7 +757,12 @@ impl Room {
                         PropShape::Capsule { half_height, radius } => json!({"type":"capsule","half_height":n(half_height),"radius":n(radius)}),
                         PropShape::Cylinder { half_height, radius } => json!({"type":"cylinder","half_height":n(half_height),"radius":n(radius)}),
                     };
-                    json!({"kind":def.kind,"shape":shape,"mass":n(def.mass),"pushable":def.pushable})
+                    let mut out = json!({"kind":def.kind,"shape":shape,"mass":n(def.mass),"pushable":def.pushable});
+                    // A pin it turns on (hinge.rs), for the holder's prediction; older clients ignore it.
+                    if let Some(h) = self.map.hinged(index) {
+                        out["hinge"] = json!({"anchor":h.anchor.map(n),"axis":h.axis.map(n),"min":n(h.min),"max":n(h.max),"drag":n(h.drag),"bounce":n(h.bounce),"home":def.position.map(n),"home_rotation":def.rotation.map(n)});
+                    }
+                    out
                 })
                 .collect(),
         )

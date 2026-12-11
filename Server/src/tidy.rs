@@ -127,6 +127,10 @@ impl Room {
                 continue;
             }
             let def = &self.map.props[i];
+            // A hinged prop (hinge.rs) cannot leave its pin: open or shut, it is where it belongs.
+            if self.map.hinged(i).is_some() {
+                continue;
+            }
             let prop = &self.props[i];
             let body = &self.physics.bodies[prop.body];
             let at = body.translation();

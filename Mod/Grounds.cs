@@ -153,6 +153,7 @@ namespace StarlightCabaret
             {
                 string name = (string)part["name"];
                 var v = ((JArray)part["vertices"]).Select(q => new Vector3((float)q[0], (float)q[1], (float)q[2])).ToArray();
+                Places.Flatten(v); // (2.25) the drifts let down under the places off the paths, as the server's map has them
                 var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add((int)q[0]); t.Add((int)q[1]); t.Add((int)q[2]); }
                 if (v.Length == 0 || t.Count == 0) continue;
                 var mesh = new Mesh { name = name, indexFormat = v.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
@@ -391,8 +392,10 @@ namespace StarlightCabaret
             var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Grounds " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
-            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), file != "MarketStall")) throw new InvalidDataException("Invalid colour map in " + file);
-            if (file == "MarketStall") { map.Compress(true); map.Apply(true, true); } // 2.25: DXT1, 2.7 MB instead of 21 MB
+            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), false)) throw new InvalidDataException("Invalid colour map in " + file);
+            // 2.25: DXT on load for the stall (2.7 MB instead of 21 MB) and for a 2 k map (places: the mail wagon's); others as before.
+            if (file == "MarketStall") { map.Compress(true); map.Apply(true, true); }
+            else { if (map.width >= 2048) map.Compress(true); map.Apply(false, true); }
             var paint = new Material(WardrobeModels.LitShader()) { name = "Grounds " + file }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
             if (file == "MarketStall")
