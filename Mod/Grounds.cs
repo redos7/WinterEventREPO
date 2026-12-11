@@ -76,7 +76,7 @@ namespace StarlightCabaret
                 try
                 {
                     string file = (string)p["model"]; float scale = (float?)p["scale"] ?? 1;
-                    Place(file, new Vector3((float)p["at"][0], GroundAt((float)p["at"][0], (float)p["at"][1]), (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale); Props++;
+                    Place(file, new Vector3((float)p["at"][0], GroundAt((float)p["at"][0], (float)p["at"][1]), (float)p["at"][1]), (float)p["face"] + ((float?)fronts?[file] ?? 180), scale, (string)p["place"]); Props++;
                 }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: " + p["model"] + " unavailable: " + e.Message); }
             }
@@ -411,7 +411,7 @@ namespace StarlightCabaret
             if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", glow); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
             return models[file] = (mesh, paint);
         }
-        void Place(string file, Vector3 at, float yaw, float scale)
+        void Place(string file, Vector3 at, float yaw, float scale, string place = null)
         {
             var model = Model(file); var go = new GameObject("Grounds " + file); go.transform.SetParent(transform, false);
             go.transform.localRotation = Quaternion.Euler(0, yaw, 0); go.transform.localScale = Vector3.one * scale;
@@ -421,13 +421,14 @@ namespace StarlightCabaret
             renderer.shadowCastingMode = ShadowCastingMode.On; renderer.receiveShadows = true; renderer.lightProbeUsage = like.lightProbeUsage;
             renderer.reflectionProbeUsage = file == "MarketStall" ? ReflectionProbeUsage.BlendProbes : ReflectionProbeUsage.Off;
             if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
-            if (file == "Campfire") Fire(at + Vector3.up * .55f, new Color(1f, .52f, .20f), 3.0f, 10f);
+            // (2.25 int: a place's own fire — the lodge's — is named apart at once, so FireWorld never binds it to the glade's.)
+            if (file == "Campfire") Fire(at + Vector3.up * .55f, new Color(1f, .52f, .20f), 3.0f, 10f, name: place != null ? "Places firelight" : "Grounds firelight");
             // The stall (2.17) brings its own lantern, steam and lettering.
             else if (file == "MarketStall") go.AddComponent<MarketStallLife>();
         }
-        void Fire(Vector3 at, Color colour, float level, float range, float waver = .22f)
+        void Fire(Vector3 at, Color colour, float level, float range, float waver = .22f, string name = "Grounds firelight")
         {
-            var lamp = new GameObject("Grounds firelight").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = at;
+            var lamp = new GameObject(name).AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = at;
             lamp.type = LightType.Point; lamp.color = colour; lamp.intensity = level; lamp.range = range; lamp.shadows = LightShadows.None; fires.Add((lamp, level, waver));
         }
         void Update()
