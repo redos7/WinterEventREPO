@@ -10,10 +10,12 @@
 // speed and a fifth of its spin a step. Acceleration is bounded by 32/mass, so one player cannot lift anything much
 // heavier than about 3 kg, several holders add up, and a player cannot raise the prop they are standing on.
 
-pub const MAX_PROPS: usize = 200;
-/// The festive goods fill what was left under the 2.24 limit (as many as before); 2.25 firewood (fire.rs) and
-/// firecrackers (petards.rs) come after them. (2.25 int: the limit itself is gift's 200; see int.md for the count.)
-pub const FESTIVE_PROPS_CAP: usize = 160;
+/// 2.25 int: one limit for every 2.25 branch (gift 200, route 168, petards 176 each assumed only their own props). The
+/// client's prop stream and the adapter name a prop with one byte, so never past 255; the count laid is in tests/props.rs.
+pub const MAX_PROPS: usize = 240;
+/// The festive goods fill the room left once the props laid AFTER them are set aside: the host's gift pool (24),
+/// the firecrackers (12), the firewood (4) and the route's props (6). So the 2.24 stock stays six of each kind.
+pub const FESTIVE_PROPS_CAP: usize = MAX_PROPS - 24 - 12 - 4 - 6;
 const PROP_MAX_HOLDERS: usize = 4;
 const GRAB_RANGE: f32 = 4.;
 const GRAB_RELEASE_DISTANCE: f32 = 10.;

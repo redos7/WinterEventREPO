@@ -192,7 +192,8 @@ impl Room {
         let (from, turn) = (body.translation(), *body.rotation());
         let p = &self.players[&actor];
         let feet = self.physics.bodies[p.body].translation() - Vector::Y * p.half();
-        let mut free: Vec<i32> = (0..FESTIVE_SLOTS as i32).filter(|s| !self.festive.items.values().any(|i| i.owner == actor && i.slot == *s)).collect();
+        // (2.25 int: a slot holding a host's gift is taken too — red/225-gift's slots 1-3 are the same three.)
+        let mut free: Vec<i32> = (0..FESTIVE_SLOTS as i32).filter(|s| !self.festive.items.values().any(|i| i.owner == actor && i.slot == *s) && self.gift_in_slot(actor, *s as usize).is_none()).collect();
         for (k, &q) in others.iter().enumerate() {
             let slot = if free.is_empty() { -1 } else { free.remove(0) };
             self.festive.items.insert(q, FestiveItem { prop: q, kind: PETARD, owner: if slot < 0 { 0 } else { actor }, slot, world_tick: self.tick, toasted: false, roast_start: None, cook: 0 });
@@ -477,7 +478,7 @@ mod petard_tests {
         assert!((first..r.props.len()).all(|i| r.map.festive_kind(i) == Some(PETARD)), "petards are the last props");
         assert_eq!(r.props.len() - first, PETARD_PROPS);
         assert!(r.props.len() <= MAX_PROPS);
-        let old = (0..first).filter(|&i| r.map.festive_kind(i).is_some()).count();
+        let old = (0..first).filter(|&i| r.map.festive_kind(i).is_some() && !r.map.gift_pool.goods.contains(&i)).count(); // (2.25 int: not the gift pool)
         assert_eq!(old, 4 * FESTIVE_PER_KIND, "the four 2.24 kinds keep their sets and ids");
         assert_eq!(FESTIVE_PRICES[PETARD], FESTIVE_PRICES[SPARKLER]);
         assert_eq!(r.festive_snapshot()["prices"].as_array().unwrap().len(), 5);
@@ -508,6 +509,23 @@ mod petard_tests {
         // Leaving drops what is in the pockets into the world as usual; the spent coins stay spent (opened).
         r.leave(1).unwrap();
         assert!(r.festive.items.values().all(|i| i.owner == 0));
+    }
+
+    #[test]
+    fn a_packet_opened_beside_a_host_gift_does_not_put_a_cracker_into_the_gifts_slot() {
+        // 2.25 int: red/225-gift's gifts and these pockets are the same three slots.
+        let mut r = room();
+        let mut slots: crate::world::GiftSlots = Default::default();
+        slots[0] = Some(crate::world::GiftUnit { kind: 0, toasted: false });
+        r.festive.gift.slots.insert(1, slots);
+        let pack = buy(&mut r).unwrap();
+        secs(&mut r, 0.5);
+        grab(&mut r, 1, pack);
+        act(&mut r, 1, pack, "activate", 0).unwrap();
+        let mut mine: Vec<_> = r.festive.items.values().filter(|i| i.owner == 1).map(|i| i.slot).collect();
+        mine.sort();
+        assert_eq!(mine, vec![1, 2], "the crackers go round the gift");
+        assert!(r.gift_in_slot(1, 0).is_some(), "the gift stays");
     }
 
     #[test]

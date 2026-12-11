@@ -400,21 +400,13 @@ fn wire_actions_decode_and_authoring_is_validated() {
         assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "{field}={bad} accepted");
     }
     let mut broken = value.clone();
-<<<<<<< HEAD
-    // Two hundred in all, the cups and the snow among them (2.25: room for the host's gift pool; the client's
-    // prop stream names a prop with one byte, so never past 255).
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 129]);
-    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 200 props accepted");
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 128]);
-    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_ok(), "200 props refused");
-=======
-    // A hundred and seventy-six in all (2.25: 160 as before, and room after them for the firecrackers), the cups and
-    // the snow among them; the festive stock and the firecrackers only fill what is left.
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 105]);
-    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 176 props accepted");
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 104]);
-    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_ok(), "176 props refused");
->>>>>>> red/225-petards
+    // Two hundred and forty in all (2.25 int: one limit for every branch), the cups, the snow and the gift pool among them
+    // (72 always laid); the festive stock, firecrackers and firewood only fill what is left. The client's prop stream
+    // names a prop with one byte, so never past 255.
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 169]);
+    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 240 props accepted");
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 168]);
+    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_ok(), "240 props refused");
 
     let mut e = Engine::new(map);
     let mut call = |command: Value| -> Value {
@@ -427,20 +419,12 @@ fn wire_actions_decode_and_authoring_is_validated() {
     // Static descriptions are published once, when the room opens.
     assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"pushable":true}));
     assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
-<<<<<<< HEAD
-    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 124); // (with the host's gift pool)
+    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 136); // (gift pool, then the twelve firecrackers last)
+    assert_eq!(opened["data"]["prop_defs"][124]["kind"], "festive_firecracker");
     assert_eq!(opened["data"]["prop_defs"][40]["kind"], "snow_lump");
     assert_eq!(opened["data"]["prop_defs"][4]["kind"], "drink_cocoa");
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
-    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 124);
-=======
-    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 112);
-    assert_eq!(opened["data"]["prop_defs"][100]["kind"], "festive_firecracker");
-    assert_eq!(opened["data"]["prop_defs"][40]["kind"], "snow_lump");
-    assert_eq!(opened["data"]["prop_defs"][4]["kind"], "drink_cocoa");
-    let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
-    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 112);
->>>>>>> red/225-petards
+    assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 136);
     // The stall sells over the wire too (nobody stands at its counter here).
     assert_eq!(call(json!({"op":"action","room":"r","actor":1,"action":{"action":"drink_buy","kind":2}}))["error"], "out_of_reach");
     // Drinks are drunk and thrown from the hand: decoded, and judged by the world.
