@@ -9,6 +9,7 @@ namespace StarlightCabaret
         const string ExpressTitle = "новогодний экспресс";
         readonly TextMeshProUGUI title, label;
         bool richText, autoSize, parseEscapes;
+        TMP_FontAsset titleFont; Material titleMaterial; float titleSpacing;
         float fontSize, minSize, maxSize;
         FontStyles titleStyle, labelStyle;
         Color titleColor;
@@ -53,6 +54,9 @@ namespace StarlightCabaret
                 title.color = new Color(.8f, .8f, .8f, titleColor.a);
                 labelStyle = label.fontStyle;
                 title.fontStyle = titleStyle & ~caseStyles;
+                // (2.25) The caption in the estate's painted script while it is the event's; the game's own face comes back with the rest.
+                titleFont = title.font; titleMaterial = title.fontSharedMaterial; titleSpacing = title.characterSpacing;
+                if (FestiveLettering.Restyle(title, Treatment.Painted, FestiveLettering.Seed("lobby caption"), false)) title.color = new Color(.96f, .90f, .76f, titleColor.a);
                 label.fontStyle = labelStyle & ~caseStyles;
                 richText = label.richText;
                 parseEscapes = label.parseCtrlCharacters;
@@ -95,6 +99,7 @@ namespace StarlightCabaret
             {
                 title.fontStyle = titleStyle;
                 title.color = titleColor;
+                if (titleFont && title.font != titleFont) { title.font = titleFont; title.fontSharedMaterial = titleMaterial; title.characterSpacing = titleSpacing; var hand = title.GetComponent<FestiveLettering.LetteringHand>(); if (hand) UnityEngine.Object.Destroy(hand); }
                 if (title.text == ExpressTitle) title.text = originalTitle;
             }
             if (!label) return;

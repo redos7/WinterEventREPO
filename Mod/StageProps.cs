@@ -94,6 +94,8 @@ namespace StarlightCabaret {
    // A fixed size (4 cm capitals): sized to its box the text came out a metre tall. Twenty letters fill the glass.
    display.rectTransform.sizeDelta=new Vector2(.45f,.07f);display.enableAutoSizing=false;display.fontSize=.38f;display.alignment=TMPro.TextAlignmentOptions.Center;
    display.textWrappingMode=TMPro.TextWrappingModes.NoWrap;display.overflowMode=TMPro.TextOverflowModes.Overflow;display.richText=false;display.text="";
+   // 2.25 lettering: a small gilt plate on the booth's front under the display (the generated model's own sign was dropped).
+   try{FestiveLettering.Plaque(body,"dj booth",Treatment.Gilt,new Vector3(0,.60f,-.505f),Vector3.back,new Vector2(.46f,.13f),"ДИДЖЕЙ","DJ booth plaque",deco:Ornament.None);}catch(Exception e){Debug.LogWarning("[Starlight Cabaret] DJ plaque: "+e.Message);}
   }
   /// What the booth shows now (for the probe): the title on its display, the decks turning, the crossfader.
   internal static string Shown{get;private set;}=""; 
