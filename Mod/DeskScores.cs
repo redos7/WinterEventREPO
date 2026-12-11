@@ -10,12 +10,15 @@ namespace StarlightCabaret
     internal sealed partial class QuestConsole
     {
         // ======== «Очки»: the table, the hunt, the board on the stage screen, the rooms just played
-        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton hide,huntHint,huntStop,board,zero,petards;readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine;int hideN=3;
+        DeskRows scoreRows,resultRows,markRows;TextMeshProUGUI marksCaption;TextMeshProUGUI scoreCaption,huntLine,boardLine;DeskFader hideCount;MenuButton hide,huntHint,huntStop,board,zero,zeroRecords,zeroAlltime,petards,setScore;DeskField scoreField;int scoreActor;string scoreTyped="";readonly List<MenuButton> fightButtons=new List<MenuButton>();TextMeshProUGUI fightLine,petardLine;int hideN=3;
         const float ScoreW=400;
         void BuildScores(RectTransform root)
         {
             scoreCaption=kit.Text("Score caption",root,14,Main+7,ScoreW,11,10.5f,DeskKit.Dim);
             scoreRows=new DeskRows(kit,root,"Scores",12,Main+16,ScoreW,9,19,11,.5f,130){Empty="Очков пока нет",Changed=Wire};
+            // An exact value (2.25 int, quests' {"do":"score_set"}): «=» on a row picks the player, type the points, «Задать».
+            scoreField=new DeskField(kit,root,"Score value","= на строке, затем число",12,Main+188,150,13,4,v=>{scoreTyped=v;Refresh(true);});
+            setScore=kit.Button(root,"Задать",()=>{if(scoreActor!=0&&int.TryParse(scoreTyped,out int n)&&n>=0&&n<=9999){Do(new JObject{{"do","score_set"},{"actor",scoreActor},{"points",n}});scoreTyped="";scoreField.Set("");scoreActor=0;Refresh(true);}},.44f);kit.Place(setScore,170,Main+189);
             // «Меткий стрелок» (2.25, red/225-hit: the world's `snow.marks` = hits by thrower this room): the best five.
             marksCaption=kit.Text("Marks caption",root,14,Main+202,ScoreW,11,10.5f,DeskKit.Dim);
             markRows=new DeskRows(kit,root,"Marks",12,Main+211,ScoreW,3,18,11,.5f,70,2){Empty="нет данных: этот сервер не считает попадания снежками"};
@@ -35,19 +38,23 @@ namespace StarlightCabaret
             kit.Text("Results caption",root,x+8,Main+92,w-16,11,10.5f,DeskKit.Dim).text="РЕКОРДЫ И ПОСЛЕДНИЕ КОМНАТЫ";
             resultRows=new DeskRows(kit,root,"Results",x+4,Main+101,w-8,4,16,10.5f);
             // The evening's rough fun, switched by the host (2.25): how hard snowballs knock people down (red/225-hit,
-            // {"action":"snow_fight","level":0..3}, state snow.fight) and the firecrackers (red/225-petards,
+            // SnowFight.Set = {"action":"quest","command":{"do":"snow_fight","level":0..3}}, state snow.fight; players only) and the firecrackers (red/225-petards,
             // {"action":"petards_allow","allow":b}, state festive.petards.off). Each is shown greyed on a world without it.
             DeskKit.Box("Split",root,x+8,Main+170,w-16,1,DeskKit.Line);
             kit.Text("Fun caption",root,x+8,Main+178,w-16,11,10.5f,DeskKit.Dim).text="ЗАБАВЫ ВЕЧЕРА";
             fightLine=kit.Text("Fight line",root,x+8,Main+194,w-16,12,11,DeskKit.Ink);
             float fx=x+100;string[] levels={"нет","редко","обычно","часто"};
-            for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>NativeCabaretClient.QuestAction(new JObject{{"action","snow_fight"},{"level",level}}),.44f);fx+=kit.Place(b,fx,Main+200)+10;fightButtons.Add(b);}
+            for(int i=0;i<4;i++){int level=i;var b=kit.Button(root,levels[i],()=>SnowFight.Set(level),.44f);fx+=kit.Place(b,fx,Main+200)+10;fightButtons.Add(b);}
             petardLine=kit.Text("Petard line",root,x+8,Main+214,w-100,12,11,DeskKit.Ink);
             petards=kit.Button(root,"Запретить",()=>{bool off=(bool?)NativeCabaretClient.Festive?["petards"]?["off"]==true;NativeCabaretClient.QuestAction(new JObject{{"action","petards_allow"},{"allow",off}});},.44f);
             DeskKit.Box("Danger",root,x+6,Foot-40,w-12,28,new Color(1f,.35f,.3f,.08f));
-            zero=kit.Button(root,"Обнулить очки",()=>Confirmed("scores","обнулить очки всех игроков",()=>Do(new JObject{{"do","scores_reset"}})),.5f);kit.Place(zero,x+14,Foot-26);
+            // Three scopes (2.25, owner): points only; points and every record; only the all-time records (points and the evening's records stay).
+            zero=kit.Button(root,"Сбросить очки",()=>Confirmed("scores","обнулить очки всех игроков (рекорды останутся)",()=>Do(new JObject{{"do","scores_reset"}})),.44f);
+            zeroRecords=kit.Button(root,"Очки и рекорды",()=>Confirmed("scoresrec","обнулить очки и все рекорды комнат, вечера и за всё время",()=>Do(new JObject{{"do","scores_reset"},{"records",true}})),.44f);
+            zeroAlltime=kit.Button(root,"Рекорды за всё время",()=>Confirmed("alltime","сбросить только рекорды за всё время (очки и рекорды вечера останутся)",()=>Do(new JObject{{"do","alltime_reset"}})),.44f);
+            float zx=x+14;zx+=kit.Place(zero,zx,Foot-26)+12;zx+=kit.Place(zeroRecords,zx,Foot-26)+12;kit.Place(zeroAlltime,zx,Foot-26);
         }
-        void FrameScores(){scoreRows.Frame();markRows.Frame();resultRows.Frame();hideCount.Frame();}
+        void FrameScores(){scoreRows.Frame();scoreField.Frame();markRows.Frame();resultRows.Frame();hideCount.Frame();}
         void RefreshScores(bool force)
         {
             var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;if(quest==null||defs==null)return;var teams=Teams;
@@ -57,7 +64,7 @@ namespace StarlightCabaret
             {
                 int actor=(int)entry["actor"];rank++;string name=(string)entry["name"];if(string.IsNullOrWhiteSpace(name))name="Игрок "+actor;
                 items.Add(new DeskRows.Item{Key=actor.ToString(),Text=rank+". "+name+" — "+(int)entry["points"],Tag="находок "+(int)entry["finds"]+" · комнат "+(int)entry["rooms"]+((bool?)entry["here"]==false?" · вышел":""),
-                    Colour=rank<=3?DeskKit.Gold:(Color?)null,Buttons=new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",-1}})),("+",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",1}}))}});
+                    Colour=rank<=3?DeskKit.Gold:(Color?)null,Buttons=new (string,UnityAction)[]{("−",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",-1}})),("+",()=>Do(new JObject{{"do","score"},{"actor",actor},{"delta",1}})),("=",()=>{scoreActor=actor;scoreField.Set("");scoreTyped="";scoreField.Focus(true);Refresh(true);})},Selected=actor==scoreActor});
             }
             scoreRows.Empty=can?"Очков пока нет — их дают комнаты и находки":"Этот сервер ещё не умеет вести очки";
             scoreRows.Set(items);DeskKit.Say(scoreCaption,"ОЧКИ · "+items.Count+" игроков · «+»/«−» — поправить вручную");
@@ -69,7 +76,12 @@ namespace StarlightCabaret
             DeskKit.Say(boardLine,"Очки на экране сцены: "+(!shown?"нет":covered?"ждут, пока идёт видео":"показаны"));DeskKit.Tint(boardLine,covered?DeskKit.Busy:DeskKit.Ink);DeskKit.Enable(board,can);DeskKit.Relabel(board,shown?"Убрать":"Показать");
             float x=12+ScoreW+10,w=W-12-x;kit.Place(board,x+w-8-CabaretPauseMenu.Fit(board,kit.Type)*.5f,Main+68);
             RefreshMarks(teams);RefreshFun(x,w);
-            DeskKit.Relabel(zero,Sure("scores","Обнулить очки"));DeskKit.Enable(zero,can);
+            DeskKit.Relabel(zero,Sure("scores","Сбросить очки"));DeskKit.Enable(zero,can);
+            DeskKit.Relabel(zeroRecords,Sure("scoresrec","Очки и рекорды"));DeskKit.Show(zeroRecords,quest["records"]!=null);
+            DeskKit.Relabel(zeroAlltime,Sure("alltime","Рекорды за всё время"));DeskKit.Show(zeroAlltime,quest["alltime"]!=null);
+            bool editing=can&&scoreActor!=0;scoreField.Area.gameObject.SetActive(editing);DeskKit.Show(setScore,editing);
+            DeskKit.Enable(setScore,editing&&int.TryParse(scoreTyped,out int typedN)&&typedN>=0&&typedN<=9999);
+            if(editing)DeskKit.Say(scoreCaption,"ОЧКИ · задать "+Name(scoreActor)+": введите 0–9999 и «Задать»");
             var results=new List<DeskRows.Item>();var rooms=(JArray)defs["rooms"];
             foreach(var r in ((quest["results"] as JArray)??new JArray()).Reverse().Take(24))
                 results.Add(new DeskRows.Item{Text=TeamLabel(teams,(int)r["team"])+" · "+(rooms.FirstOrDefault(x2=>(string)x2["id"]==(string)r["room"])?["title"])+" · "+((string)r["outcome"]=="solved"?"решено":(string)r["outcome"]=="timeout"?"время":"пропуск")+" · "+Clock((int)r["seconds"])+LevelTag(r["level"]),
