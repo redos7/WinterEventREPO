@@ -158,6 +158,29 @@ namespace StarlightCabaret
             return d;
         }
 
+        // ---- for the GPU (LiquidShaders): the inside as one closed volume, and its wall as a table the shader reads
+        /// The vessel's inside from its bottom to its lip, moved out by `tuck` (into an opaque wall) or in (behind the glass):
+        /// a wall of revolution and a floor, open at the top, normals outward. The liquid shader cuts it at the surface.
+        internal void Volume(float tuck,out Vector3[] v,out Vector3[] nr,out int[] t)
+        {
+            const int S=40,H=28;v=new Vector3[S*(H+1)+1+S];nr=new Vector3[v.Length];var tri=new List<int>();
+            for(int j=0;j<=H;j++)
+            {
+                float y=Bottom+(K.Lip-Bottom)*j/H,r=Mathf.Max(R(y)+tuck,.001f);
+                // The wall's slope over height turns its normal up or down (a flute narrows to its lip).
+                float y0=Mathf.Max(Bottom,y-.002f),y1=Mathf.Min(K.Lip,y+.002f),dr=(R(y1)-R(y0))/Mathf.Max(y1-y0,1e-5f);
+                for(int s=0;s<S;s++){float a=s*Mathf.PI*2/S,c=Mathf.Cos(a),z=Mathf.Sin(a);v[j*S+s]=new Vector3(K.Axis+c*r,y,z*r);nr[j*S+s]=new Vector3(c,-dr,z).normalized;}
+            }
+            for(int j=0;j<H;j++)for(int s=0;s<S;s++){int a=j*S+s,b=a+S,c=j*S+(s+1)%S,d=c+S;tri.Add(a);tri.Add(b);tri.Add(c);tri.Add(b);tri.Add(d);tri.Add(c);}
+            // The floor, its own vertices (its normal is down).
+            int o=S*(H+1);float rb=Mathf.Max(R(Bottom)+tuck,.001f);v[o]=new Vector3(K.Axis,Bottom,0);nr[o]=Vector3.down;
+            for(int s=0;s<S;s++){float a=s*Mathf.PI*2/S;v[o+1+s]=new Vector3(K.Axis+Mathf.Cos(a)*rb,Bottom,Mathf.Sin(a)*rb);nr[o+1+s]=Vector3.down;}
+            for(int s=0;s<S;s++){tri.Add(o);tri.Add(o+1+s);tri.Add(o+1+(s+1)%S);}
+            t=tri.ToArray();
+        }
+        /// The inner wall's radius at 17 even heights from the bottom to the lip (the shader's table).
+        internal float[] Profile(float tuck){var p=new float[17];for(int i=0;i<17;i++)p[i]=Mathf.Max(R(Bottom+(K.Lip-Bottom)*i/16f)+tuck,.001f);return p;}
+
         // ---- the surface for a plane: a fan from a middle point out to the wall in Sectors directions, Rings rings
         internal const int Sectors=32,Rings=3,Bands=5;
         internal static readonly float[] RingAt={.4f,.75f,1f};
