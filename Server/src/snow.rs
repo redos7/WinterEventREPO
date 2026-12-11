@@ -809,6 +809,15 @@ impl Room {
     /// A puff of snow (`kind` 0) or a lump broken (`kind` 1 to 3, how hard, into `pieces`), told to clients.
     pub(crate) fn snow_burst(&mut self, at: Vector, size: f32, kind: u8, velocity: Vector, hit: Vec<i32>, pieces: u8) {
         self.fire_snow_burst(at, size); // (2.25: snow burst in a fire hisses and damps it)
+        // A bell board beside the line rings (2.25, route.rs).
+        let local = at - self.map.point([0., 0., 0.]);
+        let thrown = self.activities.route.bursting.take();
+        if let Some(i) = self.activities.route.burst(&self.map, local, crate::activities::Activities::clock(self.tick)) {
+            eprintln!("route: bell board {i} rung by a burst at {:.2} {:.2} {:.2}", local.x, local.y, local.z);
+            self.route_rung(thrown, i);
+        } else if self.activities.route.balls > 0 && crate::route::near_board(&self.map, local) < 12. {
+            eprintln!("route: a burst {:.1} m from a bell board, at {:.2} {:.2} {:.2}", crate::route::near_board(&self.map, local), local.x, local.y, local.z);
+        }
         self.snow.serial += 1;
         self.snow.puffed = self.tick;
         self.snow.puff = [at.x, at.y, at.z, size];
@@ -918,6 +927,10 @@ impl Room {
     }
     /// A snowball out of the snow at one's feet.
     fn snow_make(&mut self, actor: i32) -> Result<()> {
+        // Aboard the train, out of the coach's snow crate (2.25, route_world.rs).
+        if self.route_snow_make(actor)? {
+            return Ok(());
+        }
         let p = self.players.get(&actor).ok_or("not_joined")?;
         if p.seat.is_some() || p.tumble.is_some() || p.role.flying || p.wing.is_some_and(|w| !self.quest_snow_room(w)) || p.grab.is_some() || self.activities.berths.contains(&actor) {
             return Err("busy".into());
@@ -1352,6 +1365,7 @@ impl Room {
             if snow_trace() {
                 eprintln!("snow_trace tick {} lump {lump} r {size:.2} broke at {:.2?} into {pieces} pieces", self.tick, at.to_array());
             }
+            self.activities.route.bursting = Some(self.snow.lumps[lump].prop);
             self.snow_burst(at, size, level, velocity, hit, pieces);
             self.snow_by(by);
             self.snow_down(lump);

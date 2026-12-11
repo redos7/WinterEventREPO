@@ -340,7 +340,8 @@ impl Room {
             if !festive.is_some_and(|i| i.owner == 0) { return Err("no_item".into()); }
             if self.prop_holders(prop).next().is_some() { return Err("prop_busy".into()); }
         }
-        if (p.seat.is_some() && festive.is_none()) || self.activities.berths.contains(&actor) {
+        // (Seated in the train one may take a ball of snow, the whistle cord or the mail bag: route_world.rs.)
+        if (p.seat.is_some() && festive.is_none()) || (self.activities.berths.contains(&actor) && !self.route_holdable(prop)) {
             return Err("already_seated".into());
         }
         if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
@@ -462,7 +463,7 @@ impl Room {
             }
             aim(sample.yaw, sample.pitch)
         } else { aim(input.yaw, input.pitch) };
-        let runner = self.physics.bodies[p.body].linvel();
+        let runner = self.route_runner(actor, self.physics.bodies[p.body].linvel());
         let p = self.players.get_mut(&actor).unwrap();
         p.grab = None;
         p.thrown = Some(self.tick);
@@ -481,6 +482,7 @@ impl Room {
         // Keep throw attribution if a drink spills in flight.
         self.drink_thrown(prop, actor, velocity);
         self.snow_thrown(prop);
+        self.route_thrown(actor, prop);
         Ok(())
     }
     fn prop_distance(&mut self, actor: i32, distance: f32) -> Result<()> {
@@ -546,6 +548,7 @@ impl Room {
             }
         }
         let sizes: Vec<Vector> = (0..self.props.len()).map(|i| if counts[i] > 0 { self.prop_size(i) } else { Vector::ZERO }).collect();
+        let aboard_holdable: Vec<bool> = (0..self.props.len()).map(|i| counts[i] > 0 && self.route_holdable(i)).collect();
         for (actor, p) in self.players.iter_mut() {
             let eye_lift = p.eye_lift();
             let Some(grab) = p.grab.as_mut() else { continue };
@@ -563,7 +566,7 @@ impl Room {
                 || input.is_none()
                 || p.role.flying
                 || (p.seat.is_some() && !self.festive.items.contains_key(&grab.prop))
-                || self.activities.berths.contains(actor)
+                || (self.activities.berths.contains(actor) && !aboard_holdable[grab.prop])
                 || point.distance(eye) > GRAB_RELEASE_DISTANCE
             {
                 p.grab = None;

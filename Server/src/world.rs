@@ -162,6 +162,7 @@ impl Map {
         // (2.25 int: the firewood before the firecrackers, which stay the very last props — petards.rs.)
         if m.fire_sources.is_empty() { m.fire_sources = m.fire_defs(); }
         m.lay_firewood();
+        m.lay_route();
         m.lay_drifts();
         m.lay_petards();
         if m.schema != 1
@@ -776,6 +777,16 @@ impl Room {
         // Unity's own step (physics::STEP), not a round fiftieth: what the game's bodies do, step for step.
         physics.integration_parameters.dt = crate::physics::STEP;
         for b in &map.colliders {
+            physics.colliders.insert(
+                ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
+                    .translation(map.point(b.center))
+                    .rotation(Vector::new(0., b.yaw.to_radians(), 0.))
+                    .friction(0.7)
+                    .build(),
+            );
+        }
+        // The route's bell boards and mail crane (2.25, route.rs), solid as the client draws them.
+        for b in &crate::route::colliders(&map) {
             physics.colliders.insert(
                 ColliderBuilder::cuboid(b.size[0] / 2., b.size[1] / 2., b.size[2] / 2.)
                     .translation(map.point(b.center))
@@ -1893,6 +1904,7 @@ impl Room {
             }
         }
         self.tumble_impacts();
+        self.route_tick();
         self.props_hold();
         #[cfg(test)]
         if let Some(v) = self.envelope_shove.take() {
@@ -2978,6 +2990,8 @@ include!("festive_gifts.rs");
 include!("petards.rs");
 include!("fire.rs");
 include!("snow.rs");
+include!("route_tests.rs");
+include!("route_world.rs");
 include!("tumble.rs");
 include!("motion.rs");
 // (The game's own cases are PhysX's: on the Rapier way back they are not expected to hold.)
