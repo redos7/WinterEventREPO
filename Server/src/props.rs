@@ -296,8 +296,10 @@ impl Room {
             .iter()
             .map(|def| {
                 let home = def.pose(map);
+                // (2.25: a balance pan of «Живые весы» is moved by its room, quest_scales.rs, never by the solver.)
+                let builder = if def.kind == SCALE_PAN { RigidBodyBuilder::kinematic_position_based() } else { RigidBodyBuilder::dynamic() };
                 let (body, collider) = physics.insert(
-                    RigidBodyBuilder::dynamic()
+                    builder
                         .pose(home)
                         .linear_damping(def.shape.damping().0)
                         .angular_damping(def.shape.damping().1)
@@ -324,6 +326,10 @@ impl Room {
     fn prop_grab(&mut self, actor: i32, prop: usize, point: Option<[f32; 3]>) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let target = self.props.get(prop).ok_or("invalid_prop")?;
+        // (2.25: a balance pan is moved by its room; nobody takes hold of it.)
+        if self.map.props[prop].kind == SCALE_PAN {
+            return Err("fixed_prop".into());
+        }
         let festive = self.festive.items.get(&prop);
         if self.map.festive_kind(prop).is_some() {
             if !festive.is_some_and(|i| i.owner == 0) { return Err("no_item".into()); }

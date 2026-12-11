@@ -176,6 +176,15 @@ pub enum PuzzleDef {
     /// 2.25 (quest_curling.rs): stones slid down the wing's ice to the house; alone for a score, or two teams.
     /// `x` and the lines are map-local: the sheet's middle, and how far along it (z) each line lies.
     Curling { sheet: Zone, x: f32, hog_near: f32, hog_far: f32, tee: f32, back: f32, rings: Vec<f32> },
+    /// 2.25, «Почтовая суматоха» (quest_mailrush.rs): parcels come down `chute` onto the `belt`; tags are read under
+    /// the `lamp`; four district `boxes` on the `gallery` and the `wagon`; a parcel that runs off the belt into
+    /// `overflow` comes down again; the desk's `pad` weighs and its `buttons` set the stamp's hour and stamp.
+    /// `clock` and `notice` (`[x, y, z, yaw]`) are for clients. Props: the mail, by kind (PARCEL_KINDS).
+    Mailrush { chute: [f32; 3], belt: Zone, lamp: Zone, overflow: Zone, boxes: Vec<Zone>, wagon: Zone, pad: Zone, buttons: Vec<[f32; 3]>, gallery: Zone, clock: [f32; 4], notice: [f32; 4] },
+    /// 2.25, «Живые весы» (quest_scales.rs): two pans (top centres at level, `size` square) under a beam on `pivot`;
+    /// the needle (`gauge`, `[x, y, z, yaw]`) faces the `gallery`. Props: the two pans first, then the weights, each
+    /// weighing what `weights` says (kg).
+    Scales { pans: Vec<[f32; 3]>, size: f32, gallery: Zone, gauge: [f32; 4], pivot: [f32; 3], weights: Vec<u32> },
     // ROOMS: new puzzle types add their variant above this line (the registry, above the enum).
 }
 /// A bell of the tune every nine tenths of a second.
@@ -359,6 +368,19 @@ impl QuestDef {
                                 && r.spawns.len() % 2 == 0
                         }
                         PuzzleDef::Snowman { build, yard, accessories, faces, gallery } => zone(build) && zone(yard) && (2..=8).contains(&accessories.len()) && accessories.iter().all(|k| kind(k, r)) && faces.len() <= 8 && faces.iter().all(inside) && gallery.is_finite(),
+                        PuzzleDef::Mailrush { chute, belt, lamp, overflow, boxes, wagon, pad, buttons, gallery, clock, notice } => {
+                            r.min >= 2
+                                && inside(chute) && zone(belt) && zone(lamp) && zone(overflow) && boxes.len() == 4 && boxes.iter().all(zone) && zone(wagon) && zone(pad) && zone(gallery)
+                                && buttons.len() == 3 && buttons.iter().all(inside) && clock.iter().chain(notice.iter()).all(|x| x.is_finite())
+                                && PARCEL_KINDS.iter().all(|k| kind(&k.to_string(), r))
+                                && r.props.iter().all(|i| PARCEL_KINDS.contains(&map.props[*i].kind.as_str()))
+                        }
+                        PuzzleDef::Scales { pans, size, gallery, gauge, pivot, weights } => {
+                            r.min >= 2
+                                && pans.len() == 2 && pans.iter().all(inside) && (1. ..=4.).contains(size) && zone(gallery) && gauge.iter().all(|x| x.is_finite()) && inside(pivot)
+                                && r.props.len() == 2 + weights.len() && (1..=12).contains(&weights.len()) && weights.iter().all(|w| (1..=200).contains(w))
+                                && r.props.iter().enumerate().all(|(k, i)| map.props[*i].kind == if k < 2 { SCALE_PAN } else { SCALE_WEIGHT })
+                        }
                         // ROOMS: new puzzle types add their arm above this line.
                     }
             })
@@ -558,7 +580,7 @@ struct Hunt {
     /// Tick it ended at (0 while it runs).
     over: u64,
 }
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Outcome {
     Solved,
     Timeout,
@@ -614,6 +636,9 @@ enum PuzzleState {
     Safe(Box<SafeRun>),
     Snowman(Box<SnowmanRun>),
     Curling(Box<CurlingRun>),
+    // 2.25: the mail rush and the living scales keep their runs in their own files.
+    Mailrush(Box<MailRun>),
+    Scales(Box<ScalesRun>),
     // ROOMS: new puzzle types add their state above this line.
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
@@ -882,8 +907,10 @@ impl Room {
         self.quest.goal = evening.goal.unwrap_or(QUEST_GOAL);
         // Midnight struck before the restart is not struck again (the estate's stamps are its own).
         self.quest.struck = u64::from(evening.struck || (evening.solved.is_none() && evening.minutes >= QUEST_GOAL));
-        self.quest.records = evening.records.into_iter().map(|r| (r.room.clone(), r)).collect();
-        self.quest.alltime = evening.alltime.into_iter().map(|r| (r.room.clone(), r)).collect();
+        // (2.25: records of a room that is no longer in the map go with it, as its results do below.)
+        let here = |r: &RoomRecord| quest.rooms.iter().any(|d| d.id == r.room);
+        self.quest.records = evening.records.into_iter().filter(here).map(|r| (r.room.clone(), r)).collect();
+        self.quest.alltime = evening.alltime.into_iter().filter(here).map(|r| (r.room.clone(), r)).collect();
         self.quest.board = evening.board;
         self.quest.difficulty = evening.difficulty;
         for (slot, name) in evening.team_names.into_iter().enumerate() {
@@ -1458,6 +1485,8 @@ impl Room {
                 self.snowman_clear(index);
                 PuzzleState::Snowman(Box::new(self.quest.snowman_draw(level, accessories.len(), faces.len(), self.tick)))
             }
+            PuzzleDef::Mailrush { .. } => self.mail_start(index, level, members.len()),
+            PuzzleDef::Scales { .. } => self.scales_start(index, level),
             // ROOMS: new puzzle types add their arm above this line.
         };
         if matches!(def.puzzle, PuzzleDef::Voyage { .. }) {
@@ -1476,7 +1505,13 @@ impl Room {
             }
         }
         // The night run's end is the train's own return, at every level.
-        let limit = if matches!(def.puzzle, PuzzleDef::Voyage { .. }) { def.limit } else { new_room_limit(&def.puzzle, level, def.limit).unwrap_or_else(|| level.limit(def.limit)) };
+        // (2.25: the mail rush and the scales have one constant per level in their own files; the safe, the snowman and curling new_room_limit.)
+        let limit = match def.puzzle {
+            PuzzleDef::Voyage { .. } => def.limit,
+            PuzzleDef::Mailrush { .. } => mail_limit(level),
+            PuzzleDef::Scales { .. } => scales_limit(level),
+            _ => new_room_limit(&def.puzzle, level, def.limit).unwrap_or_else(|| level.limit(def.limit)),
+        };
         self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state, level, limit, hint_after: level.hint_after(def.hint_after), penalty: 0, ended: None });
     }
     /// Everybody but the one at the lever has a plate to stand on: how many on each. A load drawn again
@@ -1962,6 +1997,16 @@ impl Room {
                 // Every level pays for a slip on the safe; hard's own fine is part of it.
                 run.penalty += done.missed * safe.fine.saturating_sub(if hard { FINE } else { 0 });
             }
+            (PuzzleDef::Mailrush { buttons, .. }, PuzzleState::Mailrush(mail)) => {
+                if !near(*buttons.get(button).ok_or("invalid_button")?) {
+                    return Err("out_of_reach".into());
+                }
+                let wrong = mail.press(button, tick)?;
+                missed += wrong;
+                if !hard {
+                    run.penalty += wrong * MAIL_FINE;
+                }
+            }
             // ROOMS: new puzzle types add their arm above this line.
             _ => return Err("no_buttons_here".into()),
         }
@@ -2064,6 +2109,11 @@ impl Room {
             let mut safe_opened = None;
             let mut snowman = None;
             let mut curling = None;
+            // 2.25: the mail rush and the scales move things, so they are stepped after the match (their own files);
+            // `fine`: seconds a mistake costs on easy and normal there.
+            let mut mail = None;
+            let mut scales = None;
+            let mut fine = 0;
             match (&def.puzzle, &run.state) {
                 (PuzzleDef::Safe { .. }, PuzzleState::Safe(safe)) => {
                     let mut moved = (**safe).clone();
@@ -2076,6 +2126,8 @@ impl Room {
                 }
                 (PuzzleDef::Snowman { .. }, PuzzleState::Snowman(s)) => snowman = Some((**s).clone()),
                 (PuzzleDef::Curling { .. }, PuzzleState::Curling(c)) => curling = Some(((**c).clone(), run.team)),
+                (PuzzleDef::Mailrush { .. }, PuzzleState::Mailrush(m)) => mail = Some((**m).clone()),
+                (PuzzleDef::Scales { .. }, PuzzleState::Scales(b)) => scales = Some(((**b).clone(), self.quest_owner(index, run, b.stage))),
                 (PuzzleDef::Wardrobe { photo: framed }, PuzzleState::Wardrobe { costumes, face, held, hold, photo }) => {
                     // Everyone in the room wears a different one of the drawn costumes (as many were drawn as
                     // there were members: the whole set while all are there) and shows the face. One sent home
@@ -2438,6 +2490,7 @@ impl Room {
             let slots = run.slots.clone();
             // The creaking floor's walkers and guides once they have swapped (after this tick's swap, if any).
             let swapped = matches!(next.as_ref().unwrap_or(&run.state), PuzzleState::Floor { half: 1, .. });
+            let level = run.level;
             if let Some((c, team)) = curling {
                 let (c, told, done, burned) = self.curling_step(index, &c, team);
                 // Alone, the match ends solved at the target and out of stones short of it; two sides end it either way.
@@ -2457,6 +2510,23 @@ impl Room {
                 if slip {
                     back.push(0);
                 }
+            }
+            if let Some(m) = mail {
+                let (m, told, wrong) = self.mail_step(index, &m);
+                solved |= m.solved();
+                changed |= told;
+                back.extend(std::iter::repeat_n(0, wrong as usize));
+                if level != Difficulty::Hard {
+                    fine += wrong * MAIL_FINE;
+                }
+                next = Some(PuzzleState::Mailrush(Box::new(m)));
+            }
+            if let Some((b, reader)) = scales {
+                let (b, told, slams) = self.scales_step(index, &b, reader, &here);
+                solved |= b.solved();
+                changed |= told;
+                back.extend(std::iter::repeat_n(0, slams as usize));
+                next = Some(PuzzleState::Scales(Box::new(b)));
             }
             let mistakes = back.len() as u32;
             for who in back {
@@ -2497,6 +2567,7 @@ impl Room {
             for _ in 0..mistakes {
                 run.miss();
             }
+            run.penalty += fine;
             if let Some(state) = next {
                 run.state = state;
             }
@@ -2582,6 +2653,13 @@ impl Room {
                     PuzzleDef::Curling { sheet, x, hog_near, hog_far, tee, back, rings } => json!({"type":"curling","sheet":zone(sheet),"x":round(x + origin.x, 1e3),
                         "hog_near":round(hog_near + origin.z, 1e3),"hog_far":round(hog_far + origin.z, 1e3),"tee":round(tee + origin.z, 1e3),"back":round(back + origin.z, 1e3),"rings":rings,"floor":round(origin.y, 1e3)}),
                     PuzzleDef::Snowman { build, yard, accessories, faces, gallery } => json!({"type":"snowman","build":zone(build),"yard":zone(yard),"accessories":accessories,"faces":faces.iter().map(point).collect::<Vec<_>>(),"gallery":round(*gallery + origin.y, 1e3)}),
+                    PuzzleDef::Mailrush { chute, belt, lamp, overflow, boxes, wagon, pad, buttons, gallery, clock, notice } => json!({"type":"mailrush","chute":point(chute),"belt":zone(belt),
+                        "lamp":zone(lamp),"overflow":zone(overflow),"boxes":boxes.iter().map(zone).collect::<Vec<_>>(),"wagon":zone(wagon),"pad":zone(pad),"buttons":buttons.iter().map(point).collect::<Vec<_>>(),
+                        "gallery":zone(gallery),"clock":[round(clock[0] + origin.x, 1e3), round(clock[1] + origin.y, 1e3), round(clock[2] + origin.z, 1e3), clock[3] as f64],
+                        "notice":[round(notice[0] + origin.x, 1e3), round(notice[1] + origin.y, 1e3), round(notice[2] + origin.z, 1e3), notice[3] as f64],"kinds":PARCEL_KINDS,"limits":LEVELS.map(mail_limit),"fine":MAIL_FINE}),
+                    PuzzleDef::Scales { pans, size, gallery, gauge, pivot, weights } => json!({"type":"scales","pans":pans.iter().map(point).collect::<Vec<_>>(),"size":size,"gallery":zone(gallery),
+                        "gauge":[round(gauge[0] + origin.x, 1e3), round(gauge[1] + origin.y, 1e3), round(gauge[2] + origin.z, 1e3), gauge[3] as f64],"pivot":point(pivot),"weights":weights,
+                        "robot":ROBOT_KG,"stroke":SCALE_STROKE,"full":SCALE_FULL,"limits":LEVELS.map(scales_limit)}),
                     // ROOMS: new puzzle types add their arm above this line.
                 },
             })).collect::<Vec<_>>(),
@@ -2651,6 +2729,8 @@ impl Room {
                         PuzzleState::Safe(safe) => safe.public(),
                         PuzzleState::Snowman(s) => s.public(),
                         PuzzleState::Curling(c) => c.public(&def.props.iter().map(|i| self.map.props[*i].kind.clone()).collect::<Vec<_>>()),
+                        PuzzleState::Mailrush(m) => m.public(self.tick),
+                        PuzzleState::Scales(b) => b.public(self.tick, self.quest_owner(index, run, b.stage)),
                         // ROOMS: new puzzle types add their arm above this line.
                     };
                     // `started` lets clients count down between snapshots: `limit - (tick - started) / TICK_HZ` with the
@@ -2724,6 +2804,10 @@ fn new_room_limit(puzzle: &PuzzleDef, level: Difficulty, authored: u32) -> Optio
     }
 }
 include!("quest_score.rs");
+include!("quest_mailrush.rs");
+include!("quest_scales.rs");
+#[cfg(test)]
+include!("quest_replace_tests.rs");
 /// xorshift64*: unpredictable enough for puzzle answers, no dependency.
 fn xorshift(seed: &mut u64, below: usize) -> usize {
     *seed ^= *seed >> 12;
