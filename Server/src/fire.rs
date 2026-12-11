@@ -664,8 +664,13 @@ mod fire_tests {
         let before = Map::read(old.to_string().as_bytes()).unwrap();
         assert!(before.props.iter().all(|p| p.kind != "log"));
         assert_eq!(r.map.props.len(), before.props.len() + 4);
-        for (a, b) in before.props.iter().zip(&r.map.props) { assert_eq!(a.kind, b.kind); }
-        assert!(r.map.props[before.props.len()..].iter().all(|p| p.kind == "log"));
+        // (2.25 int: red/225-petards' twelve firecrackers stay the very last props; the logs come just before them.)
+        let crackers = |m: &Map| m.props.iter().position(|p| p.kind == "festive_firecracker").unwrap_or(m.props.len());
+        let (was, now) = (crackers(&before), crackers(&r.map));
+        assert_eq!(now, was + 4);
+        for (a, b) in before.props[..was].iter().zip(&r.map.props) { assert_eq!(a.kind, b.kind); }
+        assert!(r.map.props[was..now].iter().all(|p| p.kind == "log"));
+        assert!(r.map.props[now..].iter().zip(&before.props[was..]).all(|(a, b)| a.kind == b.kind));
         assert!(r.map.props.len() <= MAX_PROPS);
         // A map without sources has a campfire at every cooking point and no firewood.
         assert_eq!(before.fire_sources.len(), before.fires.len());
