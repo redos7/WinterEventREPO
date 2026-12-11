@@ -1,0 +1,310 @@
+{
+  "source": "Meshy text-to-3D (PBR, 2k), decimated and baked by Authoring/route225/build_models.py",
+  "prompts": {
+    "route_loco": "small old narrow gauge steam locomotive, side view long, black iron boiler with polished brass boiler bands, a steam dome and a sand dome on top, tall flared chimney, big brass headlamp at the front, red buffer beam with a snow plough cow-catcher, open cab at the rear with a little roof, red wheels, a few icicles and snow on top, stylized hand-painted game prop, slightly worn, warm matte materials, no glossy plastic, single object, no rails, no ground plane, no background",
+    "route_house": "small Russian village log cabin izba, dark weathered round logs, carved white wooden window frames with warm lit yellow windows, steep roof thick with snow, brick chimney, a small porch, stylized hand-painted game prop, warm matte materials, single object, no ground plane, no background",
+    "route_chapel": "small wooden Russian village chapel with one onion dome and a cross, log walls, snow on the roofs, warm lit arched windows, stylized hand-painted game prop, warm matte materials, single object, no ground plane, no background",
+    "route_bell_board": "festive wooden target board on a post for throwing snowballs, round painted board with a red and white ring target and a smiling painted snowman face, a brass bell hanging on a little curly iron bracket above it, pine garland and a red bow, snow on top, stylized hand-painted game prop, warm matte materials, single object, no ground plane, no background",
+    "route_mail_bag": "old canvas post mail sack tied at the neck with rope, a leather strap and a brass hook ring at the top, a red wax seal and a stamped post horn emblem, stylized hand-painted game prop, warm matte materials, single object, no ground plane, no background",
+    "route_villager": "Russian village woman standing straight, long dark brown sheepskin coat with white fur trim, red wool headscarf over a fur hat, grey felt valenki boots, both arms hanging close at her sides, friendly round face, stylized hand-painted game character, warm matte materials, full body, single object, no base, no ground plane, no background",
+    "route_fox": "red fox running in a long leaping stride, bushy tail with a white tip, black legs, side view, stylized hand-painted game animal, warm matte fur colours, single object, no base, no ground plane, no background",
+    "route_sleigh": "Russian troika style horse-drawn sleigh with one brown horse in a painted wooden duga arch with a brass bell, red painted wooden sleigh with curled runners, a fur blanket on the seat, snow on it, stylized hand-painted game prop, warm matte materials, single object, no ground plane, no background"
+  },
+  "source_files": {
+    "route_loco": "route225b/locomotive.glb",
+    "route_house": "route225b/log_house.glb",
+    "route_chapel": "route225b/chapel.glb",
+    "route_bell_board": "route225b/bell_target.glb",
+    "route_mail_bag": "route225b/mail_bag.glb",
+    "route_villager": "route225b2/villager.glb",
+    "route_fox": "route225b3/fox.glb",
+    "route_sleigh": "route225b3/sleigh.glb"
+  },
+  "meshes": [
+    "route_loco",
+    "route_house",
+    "route_chapel",
+    "route_bell_board",
+    "route_mail_bag",
+    "route_villager",
+    "route_fox",
+    "route_sleigh"
+  ],
+  "triangles": {
+    "route_loco": 6955,
+    "route_house": 1781,
+    "route_chapel": 2468,
+    "route_bell_board": 1165,
+    "route_mail_bag": 695,
+    "route_villager": 1491,
+    "route_fox": 994,
+    "route_sleigh": 3456
+  },
+  "runtime_triangles": 19005,
+  "budgets": {
+    "route_loco": 7000,
+    "route_house": 1800,
+    "route_chapel": 2500,
+    "route_bell_board": 1200,
+    "route_mail_bag": 700,
+    "route_villager": 1500,
+    "route_fox": 1000,
+    "route_sleigh": 3500
+  },
+  "source_triangles": {
+    "route_loco": 7753,
+    "route_house": 3900,
+    "route_chapel": 5435,
+    "route_bell_board": 3680,
+    "route_mail_bag": 3144,
+    "route_villager": 2839,
+    "route_fox": 3166,
+    "route_sleigh": 5923
+  },
+  "boundary_edges_before_after": {
+    "route_loco": [
+      229,
+      229
+    ],
+    "route_house": [
+      516,
+      436
+    ],
+    "route_chapel": [
+      327,
+      254
+    ],
+    "route_bell_board": [
+      480,
+      436
+    ],
+    "route_mail_bag": [
+      0,
+      0
+    ],
+    "route_villager": [
+      53,
+      49
+    ],
+    "route_fox": [
+      12,
+      9
+    ],
+    "route_sleigh": [
+      197,
+      183
+    ]
+  },
+  "texture_size": [
+    2048,
+    2048
+  ],
+  "texture_format": "image/jpeg q85",
+  "atlas_cells_px": {
+    "route_loco": [
+      0,
+      1024,
+      1024
+    ],
+    "route_house": [
+      1024,
+      1024,
+      1024
+    ],
+    "route_chapel": [
+      0,
+      0,
+      1024
+    ],
+    "route_bell_board": [
+      1024,
+      512,
+      512
+    ],
+    "route_mail_bag": [
+      1536,
+      768,
+      256
+    ],
+    "route_villager": [
+      1024,
+      0,
+      512
+    ],
+    "route_fox": [
+      1792,
+      768,
+      256
+    ],
+    "route_sleigh": [
+      1536,
+      0,
+      512
+    ]
+  },
+  "bounds_unity": {
+    "route_loco": {
+      "min": [
+        -0.8526,
+        0.1042,
+        -2.775
+      ],
+      "max": [
+        0.8519,
+        2.7311,
+        2.775
+      ]
+    },
+    "route_house": {
+      "min": [
+        -2.4042,
+        0.0018,
+        -2.1812
+      ],
+      "max": [
+        2.4073,
+        3.7623,
+        2.1773
+      ]
+    },
+    "route_chapel": {
+      "min": [
+        -3.154,
+        -0.0003,
+        -3.1614
+      ],
+      "max": [
+        3.1457,
+        8.005,
+        3.1678
+      ]
+    },
+    "route_bell_board": {
+      "min": [
+        -0.4183,
+        -1.7832,
+        -0.1553
+      ],
+      "max": [
+        0.4184,
+        0.7658,
+        0.1222
+      ]
+    },
+    "route_mail_bag": {
+      "min": [
+        -0.2259,
+        -0.2598,
+        -0.1694
+      ],
+      "max": [
+        0.2277,
+        0.2608,
+        0.1687
+      ]
+    },
+    "route_villager": {
+      "min": [
+        -0.2691,
+        -0.0012,
+        -0.2691
+      ],
+      "max": [
+        0.2298,
+        1.7,
+        0.1714
+      ]
+    },
+    "route_fox": {
+      "min": [
+        -0.0981,
+        0.0024,
+        -0.4934
+      ],
+      "max": [
+        0.0861,
+        0.4267,
+        0.4573
+      ]
+    },
+    "route_sleigh": {
+      "min": [
+        -0.875,
+        -0.0032,
+        -2.1534
+      ],
+      "max": [
+        0.8741,
+        2.2907,
+        2.1499
+      ]
+    }
+  },
+  "fit": {
+    "route_loco": {
+      "engine_box_m": {
+        "length": 5.55,
+        "width": 1.895,
+        "height": 3.246
+      },
+      "scale": 5.7962,
+      "fitted_m": {
+        "length": 5.55,
+        "width": 1.704,
+        "height": 2.731
+      },
+      "pivot": "base centre at rail top (y=0), as the Excursion engine root",
+      "front": "+Z (existing engine: -Z, yaw 180 to replace)",
+      "frame_sides_flat_black_faces": 355,
+      "wheels_removed": {
+        "faces": 3559,
+        "rule": "islands wholly below 0.85 m over the rail, |z| < 2.25 m from the middle, <= 0.25 m thick in x, wholly on one side 0.15 m+ off the centre line",
+        "low_islands_kept": 71
+      }
+    },
+    "route_bell_board": {
+      "disc_diameter_source": 0.313,
+      "scale": 2.6838,
+      "disc_diameter_m": 0.84,
+      "pivot": "centre of the painted target face (front surface), face toward +Z"
+    },
+    "route_villager": {
+      "scale": 1.7864,
+      "height_m": 1.7,
+      "pivot": "feet centre, soles at y=0",
+      "front": "+Z",
+      "right_arm_removed": {
+        "side": "+X (her own right)",
+        "faces": 329,
+        "rim_vertices": 20
+      },
+      "right_shoulder_unity": [
+        0.1286,
+        1.3027,
+        -0.0703
+      ],
+      "right_shoulder_note": "centre of the open shoulder rim; attach the waving arm here"
+    },
+    "route_fox": {
+      "scale": 0.9998,
+      "length_m": 0.95,
+      "pivot": "ground (lowest paw) under the area-weighted body centre",
+      "front": "nose +Z"
+    },
+    "route_sleigh": {
+      "scale": 4.5092,
+      "length_m": 4.3,
+      "pivot": "ground centre (runners/hooves at y=0)",
+      "front": "horse +Z",
+      "seat_top_unity": [
+        0.0045,
+        0.7719,
+        -1.1241
+      ],
+      "seat_note": "top of the seat (blanket) where a driver sits, area-weighted centre"
+    }
+  },
+  "measure": "Unity: metres, Y up, front +Z; node at origin, mesh about its pivot",
+  "bytes": 2215128,
+  "runtime_sha256": "c1c501556fbac2bb3167995236010837ae9fae4be339f5cc98ef6faa186e5b09"
+}
