@@ -12,7 +12,7 @@
 
 /// 2.25 int: one limit for every 2.25 branch (gift 200, route 168, petards 176 each assumed only their own props). The
 /// client's prop stream and the adapter name a prop with one byte (both refuse more than 255), so never past 255; the
-/// count laid is in tests/props.rs. 250 since red/225-places (+19 props: 177 before the festive stock, 247 laid in all).
+/// count laid is in tests/props.rs. 250 since red/225-places; 230 laid at the start since 2.25 reg (owner: 20 free under the limit).
 pub const MAX_PROPS: usize = 250;
 /// The festive goods fill the room left once the props laid AFTER them are set aside: the host's gift pool (24),
 /// the firecrackers (12), the firewood (4) and the route's props (6). So the 2.24 stock stays six of each kind.
