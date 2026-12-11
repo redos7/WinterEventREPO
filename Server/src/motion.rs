@@ -329,6 +329,54 @@ mod motion_regression {
         assert!(r.players[&1].deck.is_some() && r.envelope_trips == [0; 2]);
     }
     #[test]
+    fn a_late_tick_guessed_wrong_does_not_throw_a_rider_back_along_the_moving_carriage() {
+        // (2.28 reg-b) undo_guess put a rider back at the WORLD position of the guessed steps while the carriage ran on
+        // (4.6 m/s: ~9 cm back along the carriage per undone tick); against the 2.25 end boards that was a hop over the
+        // board onto the coupling (stand rides r-clock0/r-noclock0/r-clock120/r-noclock120: 4 falls, each at a 0.28-0.65 m
+        // server jump back). Three ticks of a step forward: on time, or late after the world guessed "standing" for them.
+        let carriage = 1 + 1;
+        let run = |late: bool| -> f32 {
+            let (mut r, mut seq) = in_carriage(0.);
+            to_cruise(&mut r, &mut seq);
+            let mut cmd = 0u32;
+            let send = |r: &mut Room, seq: &mut u32, first: u32, runs: Vec<[f32; 6]>| {
+                *seq += 1;
+                r.input(1, Input { seq: *seq, cmds: Some(crate::commands::Commands { first, runs }), ..Default::default() }).unwrap();
+            };
+            for _ in 0..crate::ticks(0.5) {
+                cmd += 1;
+                send(&mut r, &mut seq, cmd, vec![[0., 0., 0., 0., (8 * carriage) as f32, 1.]]);
+                r.step();
+            }
+            let from = in_coach(&r, 1);
+            if late {
+                for _ in 0..3 {
+                    seq += 1;
+                    r.input(1, Input { seq, cmds: None, ..Default::default() }).unwrap();
+                    r.step();
+                }
+                send(&mut r, &mut seq, cmd + 1, vec![[0., 1., 0., 0., (8 * carriage) as f32, 3.]]);
+                cmd += 3;
+            } else {
+                for _ in 0..3 {
+                    cmd += 1;
+                    send(&mut r, &mut seq, cmd, vec![[0., 1., 0., 0., (8 * carriage) as f32, 1.]]);
+                    r.step();
+                }
+            }
+            for _ in 0..crate::ticks(1.) {
+                cmd += 1;
+                send(&mut r, &mut seq, cmd, vec![[0., 0., 0., 0., (8 * carriage) as f32, 1.]]);
+                r.step();
+            }
+            assert!(r.players[&1].deck.is_some(), "still in the carriage (late {late})");
+            in_coach(&r, 1).z - from.z
+        };
+        let (on_time, late) = (run(false), run(true));
+        println!("MEASURE a step of 3 ticks in the moving carriage: on time {on_time:.3} m, late {late:.3} m");
+        assert!((late - on_time).abs() < 0.05, "a late step moved the rider {late:.3} m along the carriage, on time {on_time:.3} m");
+    }
+    #[test]
     fn measure_a_prop_on_the_moving_carriage_floor() {
         // (2.25 b) A thing set down on the carriage's floor: where it is in the carriage as the express gets going,
         // goes round the curves and runs on (PhysX friction on the kinematic floor; nothing of ours carries it).
