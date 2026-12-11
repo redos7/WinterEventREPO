@@ -373,11 +373,8 @@ def lodge():
     P.lantern = dict(anchor=r3(lamp_pin), position=r3([lamp_pin[0], lamp_pin[1] - .5, lamp_pin[2]]), axis=r3(F.d([1, 0, 0])))
     P.layout = [('Campfire', P.fire, 20, 0.9), ('PlankTable', P.table['at'], P.table['face'], 1), ('BrokenChair', P.chair['at'], P.chair['face'], 1),
                 ('Sled', F.p([3.35, 0, -2.4]), (90 - 16.0 + 75) % 360, 1), ('Signpost', [-16.6, 0, 22.9], 255, 1)]
-    # (2.25 reg, owner: props headroom) the lodge keeps one plank to knock about; its second plank, keg, loft crate and
-    # trunk taken out (4 props).
-    P.loose = [
-        ('plank', [1.6, .035, -1.55], [.25, .06, 1.5], 3.0, 70),
-    ]
+    # (2.25 reg, owner: props headroom) the lodge's spare planks, keg, loft crate and trunk taken out (5 props).
+    P.loose = []
     return P
 
 
