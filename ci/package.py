@@ -20,6 +20,12 @@ if not re.fullmatch(r'\d+\.\d+\.\d+', version) or version != ET.parse(project).f
 
 dll = Path('ci/plugin/StarlightCabaret.dll')
 record = dll.with_name('inputs.json')
+# (2.28.0) The DLL passed GitHub's 100 MB file limit: it is committed as 45 MB parts and joined here (the joined file is ignored
+# by git). The joined bytes are checked against inputs.json below like the DLL itself was.
+PART = 45 * 1024 * 1024
+parts = sorted(dll.parent.glob(dll.name + '.part*'))
+if not args.build and parts:
+    dll.write_bytes(b''.join(p.read_bytes() for p in parts))
 # Verify the embedded renderer was baked from the shaders in this checkout, even on CI hosts
 # without Unity. Rebuilding only the C# DLL must not bless a stale GPU program.
 shader_src = Path('Authoring/FestiveShaders')
@@ -42,6 +48,9 @@ if (letter_bake.get('editor') != '6000.3.28f1' or letter_bake['bundle'] != hashl
 if args.build:
     subprocess.run(['dotnet', 'build', str(project), '-c', 'Release', '--no-incremental', '-p:UseSharedCompilation=false'], check=True)
     shutil.copyfile(mod / 'bin/Release/netstandard2.1' / dll.name, dll)
+    for p in parts: p.unlink()
+    data = dll.read_bytes()
+    for i in range(0, len(data), PART): dll.with_name(f'{dll.name}.part{i // PART:02d}').write_bytes(data[i:i + PART])
 
 sources = [p for p in mod.rglob('*.cs') if not {'bin', 'obj'}.intersection(p.parts)]
 join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").glob("*.glb"), *mod.joinpath("SkyArt").glob("*.png"), *mod.joinpath("TreeDecor").glob("*.glb"), *mod.joinpath("Grounds").glob("*.glb"), mod / "Grounds/layout.json", mod / "Venue/extras.json", *mod.joinpath('JoinArt').glob('*.png'), *mod.joinpath('JoinArt').glob('*.wav')]
