@@ -76,7 +76,8 @@ impl Map {
         let Some(stall) = self.stall.clone() else { return };
         if !(0..self.props.len()).any(|i| self.festive_kind(i).is_some()) || self.drinks.len() % 6 != 0 { return; }
         let mut pool = GiftPool::default();
-        for (kind, &name) in FESTIVE_KINDS.iter().enumerate() {
+        // (2.25 int: the four giftable goods only; red/225-petards' 5th kind is not a gift.)
+        for (kind, &name) in FESTIVE_KINDS.iter().enumerate().take(GIFT_DRINK) {
             let [h, r] = FESTIVE_EXTENTS[kind];
             for n in 0..GIFT_POOL_GOODS {
                 let shape = if kind == CONFETTI { PropShape::Box { size: [0.102, 2.*h, 0.070] } } else { PropShape::Cylinder { half_height: h, radius: r } };
@@ -112,7 +113,10 @@ impl FestiveBag {
         cost.saturating_sub(u32::from(self.cooked - self.cooked_gifts()) * FESTIVE_PRICES[MARSHMALLOW])
     }
     fn unused_gifts(&self) -> [u8; 4] {
-        let mut g = self.gifted;
+        // (2.25 int: the bag has a 5th kind since red/225-petards; firecrackers are never gifted, and the saved gifts
+        // keep their 4 goods, so checkpoints of either branch load.)
+        let mut g = [0u8; 4];
+        g.copy_from_slice(&self.gifted[..4]);
         g[MARSHMALLOW] -= self.cooked_gifts();
         g
     }
@@ -331,7 +335,7 @@ mod festive_gift_tests {
     }
     fn wait(r: &mut Room) { r.tick += crate::ticks(GIFT_SPACING); }
     fn slots(r: &Room, a: i32) -> [i32; 3] { [0, 1, 2].map(|s| r.gift_in_slot(a, s).map_or(-1, |u| i32::from(u.kind))) }
-    fn bag(r: &Room, a: i32) -> [u8; 4] { r.festive.bags.get(&a).map_or([0; 4], |b| b.counts) }
+    fn bag(r: &Room, a: i32) -> [u8; 4] { r.festive.bags.get(&a).map_or([0; 4], |b| { let mut c = [0; 4]; c.copy_from_slice(&b.counts[..4]); c }) }
     fn parked(r: &Room) -> bool {
         r.map.gift_pool.goods.iter().chain(&r.map.gift_pool.cups).all(|&p| r.physics.bodies[r.props[p].body].is_fixed())
     }
