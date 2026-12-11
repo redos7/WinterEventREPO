@@ -380,6 +380,13 @@ namespace StarlightCabaret
                 if(beyond["stall"] is JObject stall){Stall=V(stall["counter"]);var stock=V(stall["stock"]);StallHut=new Vector3(stock.x,Stall.Value.y,stock.z);}
                 if(beyond["snow"] is JArray fields)foreach(var field in fields)snow.Add((new Vector2((float)field["min"][0],(float)field["min"][1]),new Vector2((float)field["max"][0],(float)field["max"][1]),(float)field["top"]));
                 if(beyond["ice"] is JArray sheets)foreach(var sheet in sheets)ice.Add((sheet["outline"].Select(q=>new Vector2((float)q[0],(float)q[1])).ToArray(),(float)sheet["level"][0],(float)sheet["level"][1]));
+                // 2.25: the quest wing's own snow (the snowman's yard) and ice (the curling sheet), as the server adds them (Mod/Quest/wing.json).
+                using(var wingStream=typeof(VenueModel).Assembly.GetManifestResourceStream("QuestWing.json"))if(wingStream!=null)using(var wingReader=new StreamReader(wingStream))
+                {
+                    var wing=JObject.Parse(wingReader.ReadToEnd());
+                    if(wing["snow"] is JArray wingFields)foreach(var field in wingFields)snow.Add((new Vector2((float)field["min"][0],(float)field["min"][1]),new Vector2((float)field["max"][0],(float)field["max"][1]),(float)field["top"]));
+                    if(wing["ice"] is JArray wingSheets)foreach(var sheet in wingSheets)ice.Add((sheet["outline"].Select(q=>new Vector2((float)q[0],(float)q[1])).ToArray(),(float)sheet["level"][0],(float)sheet["level"][1]));
+                }
                 // Seats out of doors follow the chairs. Each stands as the chairs do: half a metre under what one sits
                 // on, its back to where the sitter looks.
                 if(beyond["seats"] is JArray outdoor&&outdoor.Count>0)

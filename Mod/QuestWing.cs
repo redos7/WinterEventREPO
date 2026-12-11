@@ -24,7 +24,9 @@ namespace StarlightCabaret
         readonly Dictionary<string,(Mesh mesh,Material material)> props=new Dictionary<string,(Mesh,Material)>();
         internal bool Ready{get;private set;}
         void Awake(){Instance=this;}
-        void OnDestroy(){if(Instance==this)Instance=null;foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
+        GameObject shown;
+        void Cull(Camera cam){if(!shown||!cam)return;bool inside=cam.transform.position.x>140f;if(shown.activeSelf!=inside)shown.SetActive(inside);}
+        void OnDestroy(){Camera.onPreCull-=Cull;if(Instance==this)Instance=null;foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
         static bool Has(string resource)=>Packed.Has(resource);
         // Start, not construction: the venue root is assembled inactive, and a coroutine needs it live.
         void Start()
@@ -46,6 +48,7 @@ namespace StarlightCabaret
             var lamps=new GameObject("Quest wing lamps");lamps.transform.SetParent(transform,false);
             foreach(var l in data["lights"])
             {
+                if((bool?)l["bake"]==true)continue; // 2.25: lights only the bake (picture lamps, a window, string lights)
                 var o=new GameObject("Wing lamp");o.transform.SetParent(lamps.transform,false);o.transform.localPosition=V(l["position"]);
                 var lamp=o.AddComponent<Light>();lamp.type=LightType.Point;var c=(JArray)l["color"];lamp.color=new Color((float)c[0],(float)c[1],(float)c[2]);
                 lamp.intensity=1.15f*(float)l["power"];lamp.range=9f;lamp.shadows=LightShadows.None;
@@ -104,6 +107,9 @@ namespace StarlightCabaret
             }
             }
             Ready=true;
+            // 2.25: the wing lies 150-290 m east of the estate, inside the hall camera's far plane: draw its rooms only for a
+            // camera inside the wing (a player there, the operator's broadcast of a room), never for the hall.
+            shown=visual;Camera.onPreCull+=Cull;
             Debug.Log("[Native Cabaret] Quest wing ready: "+built+" objects, "+props.Count+" prop models in "+(Time.realtimeSinceStartup-began).ToString("F1")+" s, longest step "+(longest*1000).ToString("F0")+" ms");
         }
         Material Finish(StaticGltf source,int index,out Texture2D picture)

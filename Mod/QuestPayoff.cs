@@ -29,6 +29,9 @@ namespace StarlightCabaret
                 case "simon": return (new Color(1f, .85f, .45f), Burst.Glitter, false);       // all bells together
                 case "deliver": case "reach": case "scale": return (new Color(1f, .8f, .35f), Burst.Glitter, false);
                 case "cellar": return (new Color(1f, .75f, .4f), Burst.Glitter, false);        // the lights come on
+                case "safe": return (new Color(1f, .8f, .35f), Burst.Glitter, false);         // gold behind the door
+                case "snowman": return (new Color(.9f, .95f, 1f), Burst.Confetti, true);      // a photograph with the snowman
+                case "curling": return (new Color(1f, .85f, .5f), Burst.Sparks, false);       // the house lights up
                 default: return (new Color(1f, .82f, .5f), Burst.Confetti, false);
             }
         }

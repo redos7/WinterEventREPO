@@ -343,6 +343,9 @@ MATERIALS = {
     'oak_beam': wood(DARK, (0.5, 3.0), 0.5),
     'stone_carved': stone([(0.42, 0.4, 0.36), (0.55, 0.52, 0.47)], 2.4, (0.2, 0.19, 0.17)),
     'mat': paint((0.5, 0.45, 0.36), 0.95, 0.0, 0.1),
+    # 2.25: the snowman's yard and the curling sheet.
+    'snow': paint((0.80, 0.83, 0.88), 0.85, 0.0, 0.05),
+    'ice': paint((0.58, 0.72, 0.80), 0.06, 0.0, 0.02),
     'cabinet': wood(OAK, (0.5, 3.0), 0.4),
     'drawer': wood(PINE, (0.5, 3.0), 0.4),
     'pit': stone([(0.05, 0.05, 0.055), (0.1, 0.1, 0.11)], 0.8, (0.01, 0.01, 0.012)),
@@ -573,6 +576,9 @@ for l in layout['lights']:
     ob.location = P(l['position'])
     scene.collection.objects.link(ob)
     rooms[l['room']]['lamps'].append(ob)
+# 2.25: the three new rooms' own look (strongroom, courtyard, rink), see Authoring/quest_newrooms_art.py.
+if any(r in rooms for r in ('safe', 'snowman', 'curling')):
+    exec((ROOT / 'Authoring/quest_newrooms_art.py').read_text())
 bpy.context.view_layer.update()
 
 if PREVIEW:
@@ -669,6 +675,6 @@ for o in exported:
     o.select_set(True)
 target = ROOT / OUT
 bpy.ops.export_scene.gltf(filepath=str(target), export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
-                          export_image_format='JPEG', export_jpeg_quality=86, export_texcoords=True, export_normals=True,
+                          export_image_format='JPEG', export_jpeg_quality=int(arg('--jpeg', '86')), export_texcoords=True, export_normals=True,
                           export_materials='EXPORT', export_cameras=False, export_lights=False, export_extras=True)
 print('EXPORTED', target, round(target.stat().st_size / 1048576, 1), 'MB,', len(exported), 'objects')

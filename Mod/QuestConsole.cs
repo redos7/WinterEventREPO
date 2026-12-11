@@ -257,6 +257,9 @@ namespace StarlightCabaret
                         if(playing==0)lines.Add((title+" — свободна"+(fit.Length>0?fit:least>1?" · от "+least+" игроков":""),new (string,UnityAction)[]{("Старт",()=>Do(new JObject{{"do","start"},{"team",team},{"room",id}}))}));
                         // The beat after the end (2.25): the team still stands in the room, the room is busy.
                         else if(run["finale"] is JObject fin)lines.Add((title+" — "+TeamLabel(teams,playing)+" · финал · "+((string)fin["outcome"]=="solved"?"+"+(int)fin["points"]+((bool?)fin["record"]==true?" · рекорд":""):"время вышло"),new (string,UnityAction)[]{(confirming=="skip"+id?"Точно?":"В зал",()=>Confirmed("skip"+id,"вернуть команду в зал сейчас",()=>Do(new JObject{{"do","skip"},{"room",id}})))}));
+                        // 2.25: a curling room nobody has thrown in yet takes a second team: the match.
+                        else if((string)roomDefs[i]["puzzle"]?["type"]=="curling"&&((int?)run["state"]?["rival"]??0)==0&&((int?)run["state"]?["delivered"]??0)==0&&team!=playing&&sending>0)
+                            lines.Add((title+" — "+TeamLabel(teams,playing)+" ждёт соперника",new (string,UnityAction)[]{("Соперник",()=>Do(new JObject{{"do","start"},{"team",team},{"room",id}}))}));
                         else lines.Add((title+" — "+TeamLabel(teams,playing)+" · "+Clock((int?)run["remaining"]??0)+" · ош. "+((int?)run["mistakes"]??0)+LevelTag(run["level"]),new (string,UnityAction)[]{("Подсказка",()=>Do(new JObject{{"do","hint"},{"room",id}})),(confirming=="skip"+id?"Точно?":"Пропуск",()=>Confirmed("skip"+id,"пропустить «"+title+"» для "+TeamLabel(teams,playing),()=>Do(new JObject{{"do","skip"},{"room",id}})))}));
                     }
                     break;

@@ -49,6 +49,8 @@ namespace StarlightCabaret
             var item=instance.items[index];item.Modelled=true;if(item.Plain)item.Plain.enabled=false;height=item.Size.y;return item.Root.transform;
         }
         /// What kind of thing a prop is ("" before the props are built).
+        /// Where a prop is drawn now (2.25: the curling stone whose turn it is).
+        internal static bool Where(int index,out Vector3 at){at=default;if(!instance||index<0||index>=instance.items.Length||!instance.items[index].Root)return false;at=instance.items[index].Root.transform.position;return true;}
         internal static string KindOf(int index)=>instance&&index>=0&&index<instance.items.Length?instance.items[index].Kind??"":"";
         /// A prop that stands fast for now (a lump of snow in a snowman): prediction treats it as a wall, not as a thing to shove aside.
         internal static void Firm(int index,bool firm){if(instance&&index>=0&&index<instance.items.Length)instance.items[index].Pushable=!firm;}
@@ -97,6 +99,9 @@ namespace StarlightCabaret
             if(primitive==PrimitiveType.Cylinder){DestroyImmediate(collider);var mesh=visual.AddComponent<MeshCollider>();mesh.sharedMesh=visual.GetComponent<MeshFilter>().sharedMesh;mesh.convex=true;collider=mesh;}
             visual.layer=LayerMask.NameToLayer("PhysGrabObject");visual.tag="Phys Grab Object";visual.AddComponent<PhysGrabObjectCollider>();
             var renderer=visual.GetComponent<Renderer>();renderer.sharedMaterial=Look(kind,index,scale);renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+            // 2.25: the snowman's dressing and the curling stones carry a few more parts (QuestSnowman.cs, QuestCurling.cs).
+            if(kind.StartsWith("snowman_",StringComparison.Ordinal))QuestSnowman.Decorate(kind,root.transform,scale,owned);
+            else if(kind.StartsWith("curling_",StringComparison.Ordinal))QuestCurling.Decorate(kind,root.transform,scale,owned);
             var grab=root.AddComponent<PhysGrabObject>();var impact=root.AddComponent<PhysGrabObjectImpactDetector>();
             // A prefab would carry these serialized; a component added in code has null events and throws on its first contact.
             foreach(var field in typeof(PhysGrabObjectImpactDetector).GetFields(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic))
@@ -132,6 +137,8 @@ namespace StarlightCabaret
             {"food_cheese",("cheese_wheel",Color.white)},{"food_bread",("bread_loaf",Color.white)},{"food_pumpkin",("pumpkin",Color.white)},{"food_fish",("fish_board",Color.white)},{"food_flour",("flour_sack",Color.white)},
             {"book_red",("book_stack",new Color(1f,.42f,.38f))},{"book_green",("book_stack",new Color(.5f,.95f,.55f))},{"book_blue",("book_stack",new Color(.5f,.65f,1f))},{"book_gold",("book_stack",new Color(1f,.85f,.4f))},
             {"lantern",("storm_lantern",Color.white)},
+            // 2.25: the curling stones are granite with coloured handles (generated models); the guard is a darkened red one.
+            {"curling_red",("curling_stone_red",Color.white)},{"curling_blue",("curling_stone_blue",Color.white)},{"curling_guard",("curling_stone_red",new Color(.42f,.42f,.45f))},
             {"parcel_red",("mail_parcel",new Color(1f,.42f,.38f))},{"parcel_green",("mail_parcel",new Color(.5f,.95f,.55f))},{"parcel_blue",("mail_parcel",new Color(.5f,.65f,1f))},{"parcel_gold",("mail_parcel",new Color(1f,.85f,.4f))},
         };
         // The wing's model file is decoded a little after the level appears; swap the plain shapes for the generated models when it is there.
@@ -144,6 +151,7 @@ namespace StarlightCabaret
                 if(!Models.TryGetValue(item.Kind,out var model))continue;
                 var fitted=wing.PropModel(model.asset,item.Size,item.Root.transform,model.tint);
                 if(fitted&&item.Plain)item.Plain.enabled=false;
+                if(fitted&&item.Kind.StartsWith("curling_",StringComparison.Ordinal))QuestCurling.FitStone(fitted,item.Size,item.Root.transform);
             }
         }
         // Wrapped parcels, snowballs, kegs, banded trunks and crates; anything else is plain brass-grey.
@@ -152,6 +160,8 @@ namespace StarlightCabaret
             var material=new Material(Shader.Find("Standard"));owned.Add(material);
             Color main=new Color(.55f,.53f,.5f);float smooth=.25f;Color ribbon=Color.clear;
             if(kind=="gift"){main=Wrapping[index%Wrapping.Length];ribbon=index%2==0?new Color(.86f,.72f,.32f):new Color(.92f,.92f,.9f);smooth=.45f;}
+            else if(kind.StartsWith("snowman_",StringComparison.Ordinal)){main=QuestSnowman.PropColor(kind);smooth=.25f;}
+            else if(kind.StartsWith("curling_",StringComparison.Ordinal)){main=QuestCurling.PropColor(kind);smooth=.55f;}
             else if(kind.StartsWith("snow",StringComparison.Ordinal)){main=new Color(.93f,.95f,.98f);smooth=.1f;}
             else if(kind=="keg"||kind=="log"){main=new Color(.36f,.22f,.12f);smooth=.2f;}
             else if(kind=="crate"){main=new Color(.47f,.33f,.19f);ribbon=new Color(.30f,.20f,.11f);smooth=.15f;}
