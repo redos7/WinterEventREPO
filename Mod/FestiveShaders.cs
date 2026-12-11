@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -8,14 +9,13 @@ namespace StarlightCabaret
     // Windows is the shipping R.E.P.O. player. Other renderers keep the game's native materials.
     internal static class FestiveShaders
     {
-        const string SurfaceName="StarlightCabaret/FestiveSurface", SparkName="StarlightCabaret/Spark", FlameName="StarlightCabaret/Flame";
         static bool attempted;
-        static Shader surface,spark,flame;
+        static readonly Dictionary<string,Shader> shaders = new();
+        internal static Shader Wardrobe(string model) => Find("StarlightCabaret/Wardrobe/"+model, Shader.Find("Sprites/Default"));
         internal static Shader Find(string name, Shader fallback)
         {
             if (!attempted) { attempted=true; Load(); }
-            var shader=name==SurfaceName?surface:name==SparkName?spark:name==FlameName?flame:null;
-            return shader && shader.isSupported ? shader : fallback;
+            return shaders.TryGetValue(name, out var shader) && shader && shader.isSupported ? shader : fallback;
         }
         static void Load()
         {
@@ -29,9 +29,8 @@ namespace StarlightCabaret
                 using var copy=new MemoryStream();stream.CopyTo(copy);
                 bundle=AssetBundle.LoadFromMemory(copy.ToArray());
                 if (!bundle) return;
-                surface=bundle.LoadAsset<Shader>("Assets/Surface.shader");
-                spark=bundle.LoadAsset<Shader>("Assets/Spark.shader");
-                flame=bundle.LoadAsset<Shader>("Assets/Flame.shader"); // 2.25 (FireFx)
+                foreach (var shader in bundle.LoadAllAssets<Shader>())
+                    if (shader) shaders[shader.name] = shader;
             }
             catch(Exception error) { Debug.LogWarning("[Starlight Cabaret] Festive shaders: "+error.Message); }
             finally { if(bundle)bundle.Unload(false); }

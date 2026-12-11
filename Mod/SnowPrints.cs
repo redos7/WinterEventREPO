@@ -995,7 +995,7 @@ namespace StarlightCabaret
             (bool?)p?["role"]?["hidden"] != true && (bool?)p?["role"]?["flying"] != true;
 
         static bool HasSkates(int preset) => preset > 0 && preset <= ChristmasWardrobe.Options.Count &&
-            ChristmasWardrobe.Options[preset - 1].Model == "Yelena";
+            ChristmasWardrobe.Options[preset - 1].Model is "Yelena" or "Mochi"; // 2.27 (main): Mochi skates too (carried over from CourtyardTracks)
 
         void Avatar(PlayerAvatar avatar, float pivotToSole, PlayerController pc, float now, Vector3 eye)
         {

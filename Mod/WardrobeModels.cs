@@ -29,6 +29,7 @@ namespace StarlightCabaret
         {
             internal readonly List<Object> Assets = new List<Object>();
             internal readonly List<Piece> Pieces = new();
+            internal bool HasLamps;
             internal int[] Channels;
             internal Color32[] Lights;
             public void Dispose()
@@ -130,9 +131,9 @@ namespace StarlightCabaret
                 Color32[] swatches = null;
                 if (definition["emissiveTexture"] != null)
                 {
-                    bool staff = doc["nodes"].Any(n => (bool?)n["extras"]?["illuminated"] == true);
-                    var shader = staff ? Shader.Find("Sprites/Default") : null;
-                    var palette = Palette(outfit, source, definition["emissiveTexture"], readable: staff);
+                    bool illuminated = doc["nodes"].Any(n => (bool?)n["extras"]?["illuminated"] == true);
+                    var shader = illuminated ? FestiveShaders.Wardrobe(name) : null;
+                    var palette = Palette(outfit, source, definition["emissiveTexture"], readable: illuminated);
                     if (shader && shader.isSupported)
                     {
                         swatches = palette.GetPixels32();
@@ -211,6 +212,7 @@ namespace StarlightCabaret
                     }
                     if (piece.Lamps)
                     {
+                        outfit.HasLamps = true;
                         LampPass(mesh, swatches);
                         Array.Resize(ref piece.Finishes, piece.Finishes.Length + 1);
                         piece.Finishes[piece.Finishes.Length - 1] = piece.Lamps;
@@ -242,6 +244,7 @@ namespace StarlightCabaret
             string model = ChristmasWardrobe.Options[index].Model;
             var outfit = cache[index] ??= Load(model);
             var roots = new List<GameObject>();
+            bool guest = ChristmasWardrobe.RequiredRole(preset) == null;
             StaffWardrobeGlow signal = null;
             try
             {
@@ -254,10 +257,10 @@ namespace StarlightCabaret
                     roots.Add(root);
                     root.transform.SetParent(mount, false);
                     root.layer = LayerMask.NameToLayer("PlayerVisuals");
-                    if (!signal && ChristmasWardrobe.RequiredRole(preset) != null)
+                    if (!signal && (outfit.HasLamps || !guest))
                     {
                         signal = root.AddComponent<StaffWardrobeGlow>();
-                        signal.Configure(model, mount.GetComponentInParent<NativeGuestView>(), outfit.Channels, outfit.Lights);
+                        signal.Configure(model, mount.GetComponentInParent<NativeGuestView>(), outfit.Channels, outfit.Lights, guest);
                     }
                     AddRenderer(root, fixedPiece, signal);
                     foreach (var piece in socket)

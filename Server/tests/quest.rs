@@ -305,7 +305,7 @@ fn wardrobe_is_solved_by_costumes_and_a_shared_face() {
     let costumes: Vec<u8> = state["costumes"].as_array().unwrap().iter().map(|c| c.as_u64().unwrap() as u8).collect();
     let face = state["face"].as_u64().unwrap() as usize;
     assert_eq!(costumes.len(), 4);
-    assert!(costumes.iter().all(|id| (1..=10).contains(id)), "wardrobe must not require staff-only skins: {costumes:?}");
+    assert!(costumes.iter().all(|&id| matches!(id, 1..=10 | 29..=43)), "wardrobe must not require staff-only skins: {costumes:?}");
     assert!(costumes.windows(2).all(|w| w[0] < w[1]) && (1..=6).contains(&face));
     for (actor, costume) in (1..=4).zip(&costumes) {
         g.r.action(actor, Action::Costume { preset: *costume }).unwrap();

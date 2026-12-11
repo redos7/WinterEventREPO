@@ -1,0 +1,80 @@
+210 Original menu page:
+210 PASS Native costume popup was created
+210 Opened under HUD Canvas (UnityEngine.Canvas) with 43 cards
+240 PASS 43 presets and five tabs
+240 PASS 43 full-resolution 128px portraits
+240 PASS Tab 0 has 15 visible cards
+240 tab 0 ID 1 Kaspar (x:-338.00, y:38.67, width:86.80, height:71.33) portrait=(x:0.00000, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 2 Bram (x:-245.20, y:38.67, width:86.80, height:71.33) portrait=(x:0.02326, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 3 Lucía (x:-152.40, y:38.67, width:86.80, height:71.33) portrait=(x:0.04651, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 4 Sylvie (x:-59.60, y:38.67, width:86.80, height:71.33) portrait=(x:0.06977, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 5 Otto (x:33.20, y:38.67, width:86.80, height:71.33) portrait=(x:0.09302, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 6 Finn (x:-338.00, y:-38.67, width:86.80, height:71.33) portrait=(x:0.11628, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 7 Lumi (x:-245.20, y:-38.67, width:86.80, height:71.33) portrait=(x:0.13953, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 8 Alba (x:-152.40, y:-38.67, width:86.80, height:71.33) portrait=(x:0.16279, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 9 Noël (x:-59.60, y:-38.67, width:86.80, height:71.33) portrait=(x:0.18605, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 10 Yelena (x:33.20, y:-38.67, width:86.80, height:71.33) portrait=(x:0.20930, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 29 Mochi (x:-338.00, y:-116.00, width:86.80, height:71.33) portrait=(x:0.65116, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 30 GingerSnap (x:-245.20, y:-116.00, width:86.80, height:71.33) portrait=(x:0.67442, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 31 Spruce (x:-152.40, y:-116.00, width:86.80, height:71.33) portrait=(x:0.69767, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 32 Cocoa (x:-59.60, y:-116.00, width:86.80, height:71.33) portrait=(x:0.72093, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 0 ID 33 Bandit (x:33.20, y:-116.00, width:86.80, height:71.33) portrait=(x:0.74419, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 PASS Tab 0 rows 5+5+5, unique active cards, no overlaps, portrait UVs
+240 PASS Tab 2 has 6 visible cards
+240 tab 2 ID 11 Аврора (x:-338.00, y:0.00, width:148.67, height:110.00) portrait=(x:0.23256, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 2 ID 12 Винил (x:-183.33, y:0.00, width:148.67, height:110.00) portrait=(x:0.25581, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 2 ID 13 Призма (x:-28.67, y:0.00, width:148.67, height:110.00) portrait=(x:0.27907, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 2 ID 20 Ня (x:-338.00, y:-116.00, width:148.67, height:110.00) portrait=(x:0.44186, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 2 ID 21 Сирена (x:-183.33, y:-116.00, width:148.67, height:110.00) portrait=(x:0.46512, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 2 ID 26 Искра (x:-28.67, y:-116.00, width:148.67, height:110.00) portrait=(x:0.58140, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 PASS Tab 2 rows 3+3, unique active cards, no overlaps, portrait UVs
+240 PASS Tab 3 has 6 visible cards
+240 tab 3 ID 14 Репортёр (x:-338.00, y:0.00, width:148.67, height:110.00) portrait=(x:0.30233, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 3 ID 15 Нуар (x:-183.33, y:0.00, width:148.67, height:110.00) portrait=(x:0.32558, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 3 ID 16 Эфир (x:-28.67, y:0.00, width:148.67, height:110.00) portrait=(x:0.34884, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 3 ID 22 Полюс (x:-338.00, y:-116.00, width:148.67, height:110.00) portrait=(x:0.48837, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 3 ID 23 Импульс (x:-183.33, y:-116.00, width:148.67, height:110.00) portrait=(x:0.51163, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 3 ID 27 Ирис (x:-28.67, y:-116.00, width:148.67, height:110.00) portrait=(x:0.60465, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 PASS Tab 3 rows 3+3, unique active cards, no overlaps, portrait UVs
+240 PASS Tab 4 has 6 visible cards
+240 tab 4 ID 17 Гала (x:-338.00, y:0.00, width:148.67, height:110.00) portrait=(x:0.37209, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 4 ID 18 Конферансье (x:-183.33, y:0.00, width:148.67, height:110.00) portrait=(x:0.39535, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 4 ID 19 Звездочёт (x:-28.67, y:0.00, width:148.67, height:110.00) portrait=(x:0.41860, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 4 ID 24 Маскарад (x:-338.00, y:-116.00, width:148.67, height:110.00) portrait=(x:0.53488, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 4 ID 25 Маэстро (x:-183.33, y:-116.00, width:148.67, height:110.00) portrait=(x:0.55814, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 tab 4 ID 28 Дива (x:-28.67, y:-116.00, width:148.67, height:110.00) portrait=(x:0.62791, y:0.00000, width:0.02326, height:1.00000) text height=21.2
+240 PASS Tab 4 rows 3+3, unique active cards, no overlaps, portrait UVs
+240 PASS Tab 1 has 10 visible cards
+240 tab 1 ID 34 Pippa (x:-338.00, y:0.00, width:86.80, height:110.00) portrait=(x:0.76744, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 35 Odette (x:-245.20, y:0.00, width:86.80, height:110.00) portrait=(x:0.79070, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 36 Marta (x:-152.40, y:0.00, width:86.80, height:110.00) portrait=(x:0.81395, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 37 Vesper (x:-59.60, y:0.00, width:86.80, height:110.00) portrait=(x:0.83721, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 38 Belle (x:33.20, y:0.00, width:86.80, height:110.00) portrait=(x:0.86047, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 39 Kitty (x:-338.00, y:-116.00, width:86.80, height:110.00) portrait=(x:0.88372, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 40 Pixie (x:-245.20, y:-116.00, width:86.80, height:110.00) portrait=(x:0.90698, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 41 Ruby (x:-152.40, y:-116.00, width:86.80, height:110.00) portrait=(x:0.93023, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 42 Cleo (x:-59.60, y:-116.00, width:86.80, height:110.00) portrait=(x:0.95349, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 tab 1 ID 43 Nyx (x:33.20, y:-116.00, width:86.80, height:110.00) portrait=(x:0.97674, y:0.00000, width:0.02326, height:1.00000) text height=24.4
+240 PASS Tab 1 rows 5+5, unique active cards, no overlaps, portrait UVs
+240 PASS Tab 1 is labelled Гостьи
+240 PASS Clicked guest 34 and checked equipped badge + live model
+240 PASS Clicked guest 35 and checked equipped badge + live model
+240 PASS Clicked guest 36 and checked equipped badge + live model
+240 PASS Clicked guest 37 and checked equipped badge + live model
+240 PASS Clicked guest 38 and checked equipped badge + live model
+240 PASS Clicked guest 39 and checked equipped badge + live model
+240 PASS Clicked guest 40 and checked equipped badge + live model
+240 PASS Clicked guest 41 and checked equipped badge + live model
+240 PASS Clicked guest 42 and checked equipped badge + live model
+240 PASS Clicked guest 43 and checked equipped badge + live model
+244 capturing guest-nyx at 1728x1117 preview=43 selected=43
+289 PASS Six visible DJ cards
+289 PASS Locked DJ 11 has live preview and role label, Nyx remains selected
+333 capturing locked-dj at 1728x1117 preview=11 selected=43
+377 PASS Returning to Гостьи restores equipped Nyx
+377 Isolated the same picker under diagnostic overlay canvas
+421 capturing guest-nyx-overlay at 1728x1117 preview=43 selected=43
+465 PASS Six visible DJ cards
+465 PASS Locked DJ 11 has live preview and role label, Nyx remains selected
+509 capturing locked-dj-overlay at 1728x1117 preview=11 selected=43
+599 PASS Preview-only staff clicks did not change the guest selection
