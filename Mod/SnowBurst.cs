@@ -228,6 +228,12 @@ namespace StarlightCabaret
         /// `pieces`: how many real lumps it broke into (crumbs then, no clods).
         /// Every burst, where and how big and going how fast (2.25: the market stall answers what lands on it, StallDressing).
         internal static event Action<Vector3, float, Vector3> Struck;
+        /// A blow that is not a snow burst (2.25 int: a firecracker's bang, FestivePetards): the same listeners feel it —
+        /// the stall's roof snow and hanging things, the signs on chains, the snow caps and icicles.
+        internal static void Strike(Vector3 at, float size, Vector3 velocity)
+        {
+            try { Struck?.Invoke(at, size, velocity); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow burst listener: " + e.Message); }
+        }
         internal bool Burst(int n, Vector3 at, float size, int level, Vector3 velocity, bool icy = false, int pieces = 0)
         {
             try { Struck?.Invoke(at, size, velocity); } catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snow burst listener: " + e.Message); }
