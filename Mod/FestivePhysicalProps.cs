@@ -87,6 +87,13 @@ namespace StarlightCabaret
                 canUse=canUse&&near;
                 action=roast.HasValue?"Жарится  "+Mathf.FloorToInt(100*RoastProgress(NativeCabaretClient.FestiveTick,roast.Value))+"%":near?key+"  Поджарить":"Поднесите маршмеллоу к огню";
             }
+            else if(kind==Petard)
+            {
+                bool pack=PetardLook(state,prop)==FestiveItemArt.CrackerPack,burning=PetardLit(state,prop);
+                bool flame=!pack&&!burning&&PetardFlameNear(state,prop);
+                lit=burning;canUse=!burning&&(pack||flame);
+                action=pack?key+"  Открыть пачку":burning?"Фитиль горит — бросайте!":flame?key+"  Поджечь фитиль":"Поднесите фитиль к огню";
+            }
             else action=lit?"Горит":key+"  "+(kind==0?"Дёрнуть хлопушку":kind==1?"Зажечь огонь":kind==Confetti?"Рассыпать конфетти":"Съесть маршмеллоу");
             var gesture=PropThrow.Available?PropThrow.Hand(input,key,.45f):PropThrow.Gesture.None;
             if(canUse&&(PropThrow.Available?gesture==PropThrow.Gesture.Tap:pressed))
@@ -116,10 +123,11 @@ namespace StarlightCabaret
                 int prop=(int)item["prop"],kind=(int)item["kind"];
                 if((int)item["owner"]!=0||(uint)kind>=Names.Length)continue;
                 var root=NativeProps.Claim(prop,out _);if(!root)continue;
-                if(!physicalViews.TryGetValue(prop,out var view)||!view.Model||view.Model.transform.parent!=root)
+                int look=kind==Petard?PetardLook(state,prop):kind;
+                if(!physicalViews.TryGetValue(prop,out var view)||!view.Model||view.Model.transform.parent!=root||view.Kind!=look)
                 {
                     if(view!=null&&view.Model)Destroy(view.Model);
-                    view=new HandView{Kind=kind,Model=art.Model(kind,root),Toasted=Toasted(item)};
+                    view=new HandView{Kind=look,Model=art.Model(look,root),Toasted=Toasted(item)};
                     // The prop pose, like a drink's, is at the centre of its server collider.
                     view.Model.transform.localPosition=-view.Model.GetComponent<MeshFilter>().sharedMesh.bounds.center;
                     physicalViews[prop]=view;
@@ -160,6 +168,8 @@ namespace StarlightCabaret
                     "item_lit"=>"Дождитесь, пока огонь догорит", "drop_blocked"=>"Освободите место перед собой",
                     "no_aim"=>"Посмотрите на свободное место перед собой", "already_holding"=>"Сначала освободите руку",
                     "out_of_reach"=>"Подойдите ближе",
+                    "needs_flame"=>"Поднесите фитиль к огню или к бенгальскому огню",
+                    "petards_off"=>"Петарды на этот вечер отключены ведущим", "petards_here"=>"Здесь петарды зажигать нельзя",
                     "prop_busy"=>"Предмет держит другой игрок", "festive_cooldown"=>"Дождитесь окончания эффекта",
                     "festive_busy"=>"Слишком много эффектов. Попробуйте ещё раз", "no_tokens"=>"Не хватает монет",
                     "gift_pool_busy"=>"Таких подарков сейчас слишком много в руках у гостей — попробуйте чуть позже",

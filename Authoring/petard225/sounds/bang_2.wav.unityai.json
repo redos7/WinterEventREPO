@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a25f1c-f706-7b57-9e4b-55eb1632233a",
+  "assetId": "01a25f1d-16c8-70e9-80fd-24c85002f19a",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "A single loud firecracker banger exploding outdoors in winter, ten metres away. It starts instantly with an explosive sharp crack, like a gunshot-loud paper report, then a short slap echo off a house wall and nothing else. One event, no fuse, no crackle, no music, voices or background.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A single loud firecracker banger exploding outdoors in winter, ten metres away. It starts instantly with an explosive sharp crack, like a gunshot-loud paper report, then a short slap echo off a house wall and nothing else. One event, no fuse, no crackle, no music, voices or background.",
+    "duration": 1.2,
+    "output_format": "wav_mono",
+    "loop": false
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a25f1c-f706-7b57-9e4b-55eb1632233a",
+    "format": "wav",
+    "sha256": "1e8abfe86a33bef7b16bcf063eb855174b902349e9120001f5ecd5b02eb49b95"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-10T08:41:14.0452110+00:00"
+}
