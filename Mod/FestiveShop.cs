@@ -236,6 +236,7 @@ namespace StarlightCabaret
             { new Vector3(.315f,.51127f,-.015f), new Vector3(.105f,.51148f,-.015f), new Vector3(-.105f,.51154f,-.015f), new Vector3(-.315f,.51149f,-.015f) }
         };
         Transform stallBody;
+        readonly GameObject[,] displayGoods=new GameObject[2,4];
         GameObject display;
 
         internal void MountDisplay(Transform body)
@@ -256,7 +257,8 @@ namespace StarlightCabaret
                     if(pbr?["baseColorTexture"]!=null){
                         var img=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
                         var tex=Own(new Texture2D(2,2,TextureFormat.RGB24,true){name="Festive display colour",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp});
-                        if(!ImageConversion.LoadImage(tex,src.ImageBytes(img),true))throw new InvalidDataException("Invalid festive display atlas");
+                        if(!ImageConversion.LoadImage(tex,src.ImageBytes(img),false))throw new InvalidDataException("Invalid festive display atlas");
+                        tex.Compress(true);tex.Apply(true,true); // 2.25: DXT1, 2.7 MB instead of 21 MB
                         mat.mainTexture=tex;
                         if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
                     }
@@ -278,6 +280,7 @@ namespace StarlightCabaret
                     if(kind==0)goods.transform.localRotation=Quaternion.Euler(0,0,180);
                     goods.transform.localScale=Vector3.one*DisplayScale;
                     goods.transform.localPosition=DisplayFeet[row,kind]-Vector3.up*(bottom*DisplayScale);
+                    displayGoods[row,kind]=goods;
                 }
                 BuildSockets(rack);
                 PetardDisplay(rack);

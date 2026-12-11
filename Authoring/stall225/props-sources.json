@@ -1,0 +1,204 @@
+{
+ "note": "Meshy GLBs are not shipped; Authoring/stall225/build_props.py reads them from the folders given with --meshy. wreath, hand_bell, bun_tray were regenerated (wreath2, hand_bell2, bun_tray2) and are unused.",
+ "credits_spent": "balance 503 -> 173 over 18 models (14 at 15 each, 4 at 30 each; Meshy is shared with other agents)",
+ "models": [
+  {
+   "name": "samovar_teapot",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "old Russian brass samovar with a small white porcelain teapot with painted blue flowers sitting on its crown, tap spout at the front, two curved handles, dented warm brass with dark patina, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 6000,
+   "preview_task": "01a25d04-04b2-76c6-bfa5-6dff5d82f519",
+   "refine_task": "01a25d04-fc9e-7351-b1c6-5c6e6a0919d5",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "hand_bell",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "small brass shop counter hand bell with a turned dark wooden handle, slightly tarnished brass, simple clean shape, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 2500,
+   "preview_task": "01a25d04-1165-7611-a74e-0c96b1e6f893",
+   "refine_task": "01a25d04-ff88-7552-93b2-9fd1f6d345dd",
+   "stage": "done",
+   "used": false
+  },
+  {
+   "name": "cash_box",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "small open antique iron cash box painted dark green with brass corners, the lid open, filled with a pile of copper and gold coins and a few banknotes, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 4000,
+   "preview_task": "01a25d04-1faa-733d-b519-50429398557c",
+   "refine_task": "01a25d05-023f-7721-9cd1-1c4060d376ca",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "marshmallow_jar",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "glass jar full of white and pink marshmallows, the lid covered with a red checked cloth tied with jute twine, paper label on the front, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 3000,
+   "preview_task": "01a25d04-2a85-773e-932c-8e664e302daa",
+   "refine_task": "01a25d05-04ee-7323-acb4-6e9887baea4f",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "cocoa_tin",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "round vintage tin of cocoa powder, red and gold painted label with an ornate frame and a steaming cup illustration, slightly scratched paint, lid on, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 2500,
+   "preview_task": "01a25d04-3877-752a-b350-ecde967ba1fc",
+   "refine_task": "01a25d05-07bd-72ea-9157-64b9eab189e5",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "enamel_mug",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "white enamel camping mug with a dark blue rim and handle, a few chipped spots on the enamel, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 1500,
+   "preview_task": "01a25d04-44a0-7670-866b-55c3b26587af",
+   "refine_task": "01a25d05-0a61-7298-b5e0-ef7836fb0209",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "party_popper",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "festive paper party popper cone wrapped in shiny red and gold foil paper with a short pull string at the narrow end, curled paper streamers at the wide end, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 2000,
+   "preview_task": "01a25d04-527b-7166-8d0b-f56aad4d8da2",
+   "refine_task": "01a25d05-0d51-76ff-a4cd-ffb565f67891",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "sparkler_bundle",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "bundle of ten long grey sparkler sticks with wire handles standing in a kraft paper sleeve printed with gold stars, tied with a red ribbon, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 2500,
+   "preview_task": "01a25d04-5f0c-775e-aea6-7e8cc1b4cc31",
+   "refine_task": "01a25d05-1008-76a9-87de-47bd86c3f9ae",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "confetti_bag",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "small kraft paper bag folded at the top and sealed with a round red sticker, a little multicolored paper confetti spilling out of a torn corner, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 2500,
+   "preview_task": "01a25d04-6bbd-757a-ab22-c03c012ebf2f",
+   "refine_task": "01a25d05-3b57-7025-9b51-00d55279590f",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "candy_cane_jar",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "wide glass jar filled with red and white striped candy canes standing upright, a green ribbon bow around the neck, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 3000,
+   "preview_task": "01a25d04-7ad2-73a6-a5e3-0ccbceebc63f",
+   "refine_task": "01a25d05-3e0d-74a4-8b12-205b13ca6174",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "bun_tray",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "wooden baking tray with six golden sweet buns dusted with sugar, half covered with a white linen cloth with a red stripe, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 4000,
+   "preview_task": "01a25d04-8589-760f-9d7e-6475f097e1c3",
+   "refine_task": "01a25d05-6946-74e3-b10c-6b11e738f919",
+   "stage": "done",
+   "used": false
+  },
+  {
+   "name": "wreath",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "christmas door wreath of fir branches with pine cones, dried orange slices, cinnamon sticks and a red velvet bow, a little snow on top, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 5000,
+   "preview_task": "01a25d04-94cf-7751-8ab0-deab195b726b",
+   "refine_task": "01a25d05-947f-766a-9234-50a91a30b36e",
+   "stage": "done",
+   "used": false
+  },
+  {
+   "name": "sleeping_cat",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "fluffy ginger tabby cat curled up asleep in a round ball, tail wrapped around its nose, eyes closed, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 4000,
+   "preview_task": "01a25d04-a176-74a8-a271-e81243ba0ce2",
+   "refine_task": "01a25d05-9737-75cc-9142-c7c74ca39c82",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "tube_radio",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "small vintage 1940s tabletop tube radio with a rounded walnut wooden cabinet, cloth speaker grille, a round amber dial and two knobs, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 3500,
+   "preview_task": "01a25d04-b1e8-70ad-9893-c4c8d3e6b2c8",
+   "refine_task": "01a25d05-99e7-7695-9012-eff4a522ebde",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "wreath2",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "thick lush round christmas wreath densely made of dark green fir branches, full and bushy, decorated with pine cones, dried orange slices, cinnamon sticks, red berries and a red velvet bow at the bottom, front view, flat back for hanging on a wall, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 6000,
+   "preview_task": "01a25d07-4b53-7732-ad6e-fbce807940cc",
+   "refine_task": "01a25d07-b7bf-7398-af10-39060fb37cee",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "hand_bell2",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "classic brass school hand bell standing upright, bell mouth down, a straight vertical turned dark wooden handle on top, slightly tarnished brass, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 2500,
+   "preview_task": "01a25d07-59f2-7176-8929-9ea1d7f065b4",
+   "refine_task": "01a25d07-fa5b-7031-8417-eba56a9ba625",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "bun_tray2",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "rectangular wooden bakery tray holding six round golden brown glazed sweet buns sprinkled with sugar, one corner covered with a folded white linen cloth with a red stripe, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 4000,
+   "preview_task": "01a25d07-6479-71fb-a476-11173102e0ff",
+   "refine_task": "01a25d07-fd1d-70dc-a170-0e426b1dbf96",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "gingerbread",
+   "generator": "Meshy text-to-3D (meshy-t2.5 preview + PBR refine, 2k)",
+   "prompt": "gingerbread man cookie with white icing outline, icing buttons and a smile, flat cookie with a small hole at the top for a string, stylized hand-painted game prop, slightly worn and handmade, warm matte materials, no glossy plastic, Victorian winter market, single object, no ground plane, no base, no background",
+   "polycount": 1500,
+   "preview_task": "01a25d07-6fe1-760e-ad7e-a4cc367fc0a0",
+   "refine_task": "01a25d08-3fba-72e6-a04a-1dc4acf535a9",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "storm_lantern",
+   "generator": "Meshy text-to-3D (earlier batch, reused)",
+   "prompt": "brass storm lantern with glass chimney, wire guard and carrying handle, stylized hand-painted game prop, clean silhouette, Victorian winter estate, single object, no base, no background",
+   "preview_task": "01a23734-4e2a-742a-9342-84aa11909d34",
+   "refine_task": "01a23735-7554-7147-8db8-51f36c5bde94",
+   "stage": "done",
+   "used": true
+  },
+  {
+   "name": "firewood_stack",
+   "generator": "Meshy text-to-3D (earlier batch, reused)",
+   "prompt": "neat stack of split birch firewood between two upright timber posts under a small sloping plank roof covered with thick snow, an axe stuck in a chopping block beside it, stylized hand-painted game prop, clean silhouette, Victorian winter estate at night, single object, no ground plane, no base, no background",
+   "preview_task": "01a23acd-c5fe-76e5-88ff-ea9e63bcf3d3",
+   "refine_task": "01a23acf-ea94-74de-a4ef-c87e7d8a8969",
+   "stage": "done",
+   "used": true
+  }
+ ]
+}
