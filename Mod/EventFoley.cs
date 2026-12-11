@@ -99,6 +99,9 @@ namespace StarlightCabaret
                 preset=UnityEngine.Object.Instantiate(stock);owned.Add(preset);
                 preset.FootstepLight.Sounds=takes;preset.FootstepMedium.Sounds=takes;preset.FootstepHeavy.Sounds=takes;
                 preset.RareFootstepLightMax=preset.RareFootstepMediumMax=preset.RareFootstepHeavyMax=0;
+                // (2.25 steps-d: the snow takes, recorded on the stand, rose only 2-6 dB over the estate's wind and music:
+                // +6 dB (steps-e re-record: +4 left the own walk only ~7 dB over the music near the station), so the own steps are heard)
+                if(kind==Materials.Type.Snow)foreach(var sound in new[]{preset.FootstepLight,preset.FootstepMedium,preset.FootstepHeavy})if(sound!=null)sound.Volume*=2f;
             }
             presets.Add(kind,preset);return preset;
         }
@@ -111,7 +114,7 @@ namespace StarlightCabaret
             if(feel==0||!plain)return plain;
             if(felt.TryGetValue((kind,feel),out var cached))return cached;
             var preset=UnityEngine.Object.Instantiate(plain);owned.Add(preset);
-            float pitch=feel==1?.84f:1.2f,volume=feel==1?1.15f:.85f;
+            float pitch=feel==1?.75f:1.45f,volume=feel==1?1.25f:.9f;
             foreach(var sound in new[]{preset.FootstepLight,preset.FootstepMedium,preset.FootstepHeavy})
                 if(sound!=null){sound.Pitch*=pitch;sound.Volume*=volume;}
             felt.Add((kind,feel),preset);return preset;
