@@ -12,6 +12,10 @@ namespace StarlightCabaret
         static readonly string[] Files={"Cocoa","Latte","Tea","MulledWine","Sparkling","Berry"};
         // How each drink catches the light: froth is matte, wine and tea shine.
         static readonly float[] Shine={.55f,.32f,.9f,.88f,.92f,.9f};
+        // For the liquid shaders: how smooth the surface, how much froth, how much fizz, how much of the painted drink shows
+        // over the colour its depth gives (a glass); and how much of red, green and blue a metre of it takes.
+        static readonly Vector4[] Finish={new Vector4(.62f,.28f,0,1),new Vector4(.42f,.9f,0,1),new Vector4(.93f,0,0,1),new Vector4(.9f,0,0,1),new Vector4(.96f,0,1,.12f),new Vector4(.94f,0,0,.3f)};
+        static readonly Vector4[] Absorb={Vector4.zero,Vector4.zero,Vector4.zero,Vector4.zero,new Vector4(5,9,30,1),new Vector4(16,120,75,1)};
         readonly Mesh[] meshes=new Mesh[6];readonly Material[][] finishes=new Material[6][];readonly DrinkLiquid.Look[] liquids=new DrinkLiquid.Look[6];
         readonly List<Object> assets=new List<Object>();
         readonly List<DrinkLiquid> poured=new List<DrinkLiquid>();
@@ -28,10 +32,12 @@ namespace StarlightCabaret
             var liquid=go.AddComponent<DrinkLiquid>();liquid.Init(liquids[index]);poured.Add(liquid);
             return go;
         }
+        /// The cups' own ambient light (a light probe of their own: the hall's night).
+        internal static SphericalHarmonicsL2 NightLight{get{var sh=new SphericalHarmonicsL2();sh.AddAmbientLight(new Color(.055f,.045f,.075f));return sh;}}
         MaterialPropertyBlock Night()
         {
             if(night!=null)return night;
-            var sh=new SphericalHarmonicsL2();sh.AddAmbientLight(new Color(.055f,.045f,.075f));night=new MaterialPropertyBlock();night.CopySHCoefficientArraysFrom(new[]{sh});return night;
+            night=new MaterialPropertyBlock();night.CopySHCoefficientArraysFrom(new[]{NightLight});return night;
         }
         /// Every drink's liquid, once a frame (after the vessels are where the server has them).
         internal void Frame()=>DrinkLiquid.Frame(poured);
@@ -68,7 +74,17 @@ namespace StarlightCabaret
             Material body=null;
             if(shape.K.Glass){body=Lit(Files[index]+" drink seen through the glass");Albedo(body,null,shape.Body);Smooth(body,.8f);if(body.HasProperty("_Metallic"))body.SetFloat("_Metallic",0);}
             var dregs=Lit(Files[index]+" dregs");Albedo(dregs,null,shape.Dregs);Smooth(dregs,.7f);if(dregs.HasProperty("_Metallic"))dregs.SetFloat("_Metallic",0);
-            liquids[index]=new DrinkLiquid.Look{Shape=shape,Surface=surface,Body=body,Finish=mat,Raft=Raft(shape,Files[index]),Dregs=Dregs(shape,Files[index]),Remains=dregs,
+            // The drink drawn by the GPU, where its shaders are had: the inside as a volume the shader cuts at the surface.
+            Mesh volume=null;Material drink=null;var drinkShader=LiquidShaders.For(shape.K.Glass);
+            if(drinkShader)
+            {
+                float tuck=-.0006f;shape.Volume(tuck,out var vv,out var vn,out var vt);
+                volume=new Mesh{name="Drink volume • "+Files[index],vertices=vv,normals=vn};volume.SetTriangles(vt,0,true);volume.UploadMeshData(true);assets.Add(volume);
+                drink=new Material(drinkShader){name=Files[index]+" liquid",enableInstancing=true};assets.Add(drink);
+                drink.SetTexture("_PaintTex",paint);var amb=new Color(.055f,.045f,.075f);drink.SetColor("_Ambient",amb);drink.SetColor("_Body",shape.Body);drink.SetVector("_Absorb",Absorb[index]);
+                drink.SetVector("_Shape",new Vector4(shape.K.Axis,shape.Bottom,shape.K.Lip,shape.RadiusMost));drink.SetVector("_Finish",Finish[index]);drink.SetFloatArray("_Profile",shape.Profile(tuck));
+            }
+            liquids[index]=new DrinkLiquid.Look{Shape=shape,Volume=volume,Drink=drink,Surface=surface,Body=body,Finish=mat,Raft=Raft(shape,Files[index]),Dregs=Dregs(shape,Files[index]),Remains=dregs,
                 Steam=shape.K.Air==1?Puff(ref steam,"Drink steam",false,3005):null,Bubble=shape.K.Air==2?Puff(ref bubble,"Drink bubble",true,3002):null,
                 SurfaceTriangles=LiquidShape.SurfaceTriangles(),BandTriangles=shape.K.Glass?LiquidShape.BandTriangles(LiquidShape.SurfaceVertices):null,Light=Night()};
         }
