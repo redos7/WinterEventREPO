@@ -412,7 +412,11 @@ namespace StarlightCabaret
             bool stood=Footing(Position,half,feet,out int under);
             if(!stood&&OnStillRider(Position,feet)){stood=true;under=Deck;}
             DeckFooting(stood,under);
-            groundOff=Mathf.Max(0,groundOff-Step);groundHold-=Step;bool was=grounded;
+            // (2.25 motion) No footing on the way up from a jump either, as the world (world.rs): brushing a fence's top
+            // while rising stood the body at the ground's gravity, 0.3 m higher, and whether the ball reached the
+            // corner went by millimetres between this sweep and the world's solver (stand: 47.6 cm of correction).
+            float off=groundOff-Step;groundOff=groundOff>0&&Velocity.y>0?Mathf.Max(off,Step*.5f):Mathf.Max(0,off);
+            groundHold-=Step;bool was=grounded;
             if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=true;}
             if(groundHold<0)grounded=false;
             if(live&&grounded&&!was&&falling<-4f)Landed=-falling;
@@ -516,10 +520,13 @@ namespace StarlightCabaret
             return true;
         }
         readonly Collider[] touching=new Collider[16];
+        // (Authoring/motion harness, with `query`: the footing ball against its own shapes; null in the game.)
+        internal Func<Vector3,float,bool> Ball;
         /// Anything within 0.15 of the feet (world.rs: the stock PlayerCollisionGrounded ball).
         bool Footing(Vector3 center,float half,float feet,out int under)
         {
             under=-1;
+            if(query!=null&&Ball!=null){bool b=Ball(center+Vector3.down*feet,.15f);if(b&&DeckUnder!=null)under=DeckUnder(center+Vector3.down*feet);return b;}
             if(query!=null){bool on=Cast(center,half,Vector3.down*.08f,out var floor)&&floor.normal.y>.5f;if(on&&DeckUnder!=null)under=DeckUnder(center+Vector3.down*feet);return on;}
             int count=Physics.OverlapSphereNonAlloc(center+Vector3.down*feet,.15f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             bool stood=false;
