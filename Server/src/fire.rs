@@ -675,8 +675,26 @@ mod fire_tests {
         // A map without sources has a campfire at every cooking point and no firewood.
         assert_eq!(before.fire_sources.len(), before.fires.len());
         assert!(before.fire_sources.iter().all(|f| f.kind == FireKind::Campfire && f.logs.is_empty()));
-        assert_eq!(r.festive_snapshot()["heat"]["fires"].as_array().unwrap().len(), 15);
-        for i in 0..15 { assert_eq!(r.fire_level(i), 1.); }
+        // (2.25 int: + the lodge's hearth on its floor, red/225-places, appended last so no fire's index moves.)
+        assert_eq!(r.festive_snapshot()["heat"]["fires"].as_array().unwrap().len(), 16);
+        assert_eq!(kinds[15], FireKind::Hearth);
+        for i in 0..16 { assert_eq!(r.fire_level(i), 1.); }
+    }
+
+    /// The lodge (red/225-places) has its fire on the floor: a marshmallow held by it roasts, a sparkler's tip lights in it.
+    #[test]
+    fn the_lodge_hearth_roasts_a_marshmallow_and_lights_a_sparkler() {
+        const LODGE: usize = 15;
+        let mut r = room();
+        assert_eq!(r.fire_defs_cache()[LODGE].kind, FireKind::Hearth);
+        let core = r.fire_core(LODGE);
+        let at = core + Vector::new(0.6, 0.2, 0.);
+        let m = item(&mut r, MARSHMALLOW, at - Vector::Y * FESTIVE_OUTLET[MARSHMALLOW]);
+        hold(&mut r, m, at - Vector::Y * FESTIVE_OUTLET[MARSHMALLOW], 3.5);
+        assert!(r.festive.items[&m].toasted, "roasted by the lodge fire: {}", r.fires.roast[&m].level);
+        let a = item(&mut r, SPARKLER, core + Vector::new(1.0, 0.5, 0.));
+        hold(&mut r, a, core - Vector::Y * FESTIVE_OUTLET[SPARKLER], 0.1);
+        assert!(r.sparkler_lit_prop(a) && events(&r).contains(&"light"));
     }
 
     #[test]

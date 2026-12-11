@@ -152,7 +152,7 @@ namespace StarlightCabaret
                 e.AddComponent<MeshFilter>().sharedMesh = Disc(r * (look == FireLook.Stove ? .8f : 1.05f), 10, seed, null);
                 emberRenderer = e.AddComponent<MeshRenderer>(); Plain(emberRenderer, FireKit.Embers);
             }
-            if (ring) MeltRing(r);
+            if (ring) { MeltRing(r); SnowPrints.Melt(transform.position, r * 3.4f * .85f); } // (2.25 int, steps-c API: no prints in the melt)
             if (look == FireLook.Hearth) SootWall(r);
             sparkPs = Sparks(look == FireLook.Stove ? 12 : look == FireLook.Torch ? 16 : 48);
             // (Room for a damped fire's thick smoke and steam: 2.25 pass 2.)
