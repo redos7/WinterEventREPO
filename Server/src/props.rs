@@ -11,6 +11,9 @@
 // heavier than about 3 kg, several holders add up, and a player cannot raise the prop they are standing on.
 
 pub const MAX_PROPS: usize = 200;
+/// The festive goods fill what was left under the 2.24 limit (as many as before); 2.25 firewood (fire.rs) and
+/// firecrackers (petards.rs) come after them. (2.25 int: the limit itself is gift's 200; see int.md for the count.)
+pub const FESTIVE_PROPS_CAP: usize = 160;
 const PROP_MAX_HOLDERS: usize = 4;
 const GRAB_RANGE: f32 = 4.;
 const GRAB_RELEASE_DISTANCE: f32 = 10.;
