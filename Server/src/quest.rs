@@ -417,6 +417,10 @@ pub enum QuestCommand {
     Skip { room: String },
     /// Forget teams, results and the clock; everybody goes back to the hall.
     Reset,
+    /// Stall goods, free, into the carried bags of everybody / one team / one player (festive_gifts.rs). It rides
+    /// the quest command because the transport forwards only the actions it knows. `press` names the host's
+    /// press: the same press sent twice gives once.
+    Gift { kind: usize, #[serde(default = "gift_one")] count: u8, to: GiftTo, #[serde(default)] team: u8, #[serde(default)] actor: i32, press: u32 },
     /// Strike midnight now, whatever the clock says.
     Finale,
     /// How many solved rooms strike midnight (1..=60; 12 until set). At or under what is already solved, it
@@ -1114,6 +1118,7 @@ impl Room {
                 let solve = run.ended.is_none() && skip_solves() == Some(run.team);
                 self.quest_finish(index, if solve { Outcome::Solved } else { Outcome::Skipped });
             }
+            QuestCommand::Gift { kind, count, to, team, actor: target, press } => return self.festive_gift(actor, kind, count, to, team, target, press),
             QuestCommand::Reset => {
                 self.quest_def()?;
                 for index in 0..self.quest.runs.len() {

@@ -19,6 +19,8 @@ struct FestiveBag {
     cooked: u8,
     toasted: bool,
     roast_start: Option<u64>,
+    // Units of counts that the host gave (festive_gifts.rs): never refunded as coins, kept by name.
+    gifted: [u8; FESTIVE_PRICES.len()],
 }
 impl FestiveBag {
     fn select(&mut self, kind: Option<usize>, toasted: bool) {
@@ -35,6 +37,7 @@ struct FestiveShop {
     events: Vec<FestiveEvent>,
     serial: u64,
     items: BTreeMap<usize, FestiveItem>,
+    gift: GiftDesk,
 }
 impl FestiveShop {
     fn sparkler_lit(&self, actor: i32, tick: u64) -> bool {
@@ -103,6 +106,7 @@ impl Room {
                 if kind == MARSHMALLOW && b.toasted {
                     b.cooked -= 1;
                     b.counts[kind] -= 1;
+                    b.spend_gift(kind);
                     b.select(None, false);
                 } else if kind == MARSHMALLOW {
                     if !self.map.near_fire(at) { return Err("out_of_reach".into()); }
@@ -112,6 +116,7 @@ impl Room {
                     if self.festive.cooldown.get(&actor).is_some_and(|until| *until > self.tick) { return Err("festive_cooldown".into()); }
                     if self.festive.events.len() >= 24 { return Err("festive_busy".into()); }
                     b.counts[kind] -= 1;
+                    b.spend_gift(kind);
                     b.select(None, false);
                     self.festive.serial += 1;
                     let until = self.tick + crate::ticks(if kind == SPARKLER { 12. } else { 2.5 });
@@ -148,11 +153,13 @@ impl Room {
 
     fn festive_leave(&mut self, actor: i32) {
         if let Some(bag) = self.festive.bags.remove(&actor) {
-            // The old purse refunds unused goods. Toasted food has already been used.
-            let cost: u32 = bag.counts.iter().zip(FESTIVE_PRICES).map(|(n,p)| u32::from(*n) * p).sum();
-            let refund = cost - u32::from(bag.cooked) * FESTIVE_PRICES[MARSHMALLOW];
+            // The old purse refunds unused goods. Toasted food has already been used. Gifts were never paid for:
+            // they wait under the guest's name instead (festive_gifts.rs).
+            let refund = bag.refund();
+            self.festive_gifts_keep(actor, &bag);
             if let Some(score) = self.quest.scores.get_mut(&actor) { score.spent = score.spent.saturating_sub(refund); }
         }
+        self.gift_slots_keep(actor);
         self.festive_drop_slots(actor);
         self.festive.cooldown.remove(&actor);
         self.festive.events.retain(|e| e.actor != actor || e.prop.is_some());
@@ -163,7 +170,7 @@ impl Room {
             "roast_start":b.roast_start, "toasted":b.toasted, "cooked":b.cooked
         })).collect();
         let fires: Vec<_> = self.map.fires.iter().map(|f| self.map.point(*f).to_array()).collect();
-        json!({"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires})
+        json!({"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed()})
     }
 }
 

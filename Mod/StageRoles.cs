@@ -102,7 +102,7 @@ namespace StarlightCabaret {
    if(role=="operator"){int shown=(int?)stage?["broadcast"]??0,following=(int?)r?["follow"]??0;bool flying=(bool?)r?["flying"]==true,hidden=(bool?)r?["hidden"]==true;
     line="Оператор"+(shown==me?" · <color=#FF6A5A>В ЭФИРЕ</color>":"")+(following>0?" · слежу за "+Clean(NativeCabaretClient.NameFor(following)??("игроком "+following)):"")
      +" · [F] "+(hidden?"показаться":"невидимость")+" · [Q] "+(flying?"приземлиться":"полёт")+" · [R] "+(shown==me?"снять с эфира":"в эфир")+(flying?" · [Пробел/Ctrl] выше/ниже":"")+" · [Esc] → Оператор";}
-   else if(role=="host")line="Ведущий"+((int?)stage?["microphone"]==me?" · микрофон у вас · [F] вернуть микрофон":" · [F] взять микрофон")+" · [Esc] → Квест";
+   else if(role=="host")line="Ведущий"+((int?)stage?["microphone"]==me?" · микрофон у вас · [F] вернуть микрофон":" · [F] взять микрофон")+" · [Esc] → «Ведущий»";
    else return "";
    float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
    if(NativeCabaretClient.LastErrorAt>=KeyAt&&NativeCabaretClient.LastErrorAt-KeyAt<3&&since<4)line+="\n<color=#FF8C66>"+Clean(QuestConsole.Refusal(NativeCabaretClient.LastError))+"</color>";
@@ -150,8 +150,19 @@ namespace StarlightCabaret {
    string note=hunt!=null&&(bool?)hunt["running"]==true?"Поиск: "+QuestRooms.HuntKind(hunt).name+" · найдено "+((JArray)hunt["found"]).Count+" из "+(int)hunt["count"]+" · "+((int?)hunt["remaining"]??0)/60+":"+(((int?)hunt["remaining"]??0)%60).ToString("00"):quest["solved"]!=null?((ulong?)quest["struck"]??0)!=0?"Полночь пробила":"До полуночи: решено "+(int)quest["solved"]+" комнат из "+((int?)quest["goal"]??goal):"Часы усадьбы: "+((int?)quest["minutes"]??0)+" из "+goal;
    if(rows.Length==0)left="<color=#8FA3C8>Пока никто не заработал очков</color>";
    // Room records (2.25): every other eight seconds the board shows the best solve of each room this evening.
+   // The board turns its pages every eight seconds: the scores, the room records (2.25), «Меткий стрелок» (2.25 hits).
    // (Not while a hunt runs: then the board is the hunt's.)
-   if(quest["records"] is JObject records&&records.Count>0&&!(hunt!=null&&(bool?)hunt["running"]==true)&&((int)(Time.unscaledTime/8f))%2==1)
+   bool hunting=hunt!=null&&(bool?)hunt["running"]==true;
+   var marks=QuestConsole.Marks();bool hasRecords=!hunting&&quest["records"] is JObject rec0&&rec0.Count>0,hasMarks=!hunting&&marks!=null&&marks.Count>0;
+   int pages=1+(hasRecords?1:0)+(hasMarks?1:0),page=((int)(Time.unscaledTime/8f))%pages;
+   if(hasMarks&&page==pages-1)
+   {
+    string Mark(int i){var (actor,hits)=marks[i];string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name="Игрок "+actor;if(name.Length>17)name=name.Substring(0,16)+"…";
+     return (i+1)+". "+name.Replace("<","‹")+"<pos=80%><color=#FFD15A>"+hits+"</color>";}
+    title="МЕТКИЙ СТРЕЛОК";left=string.Join("\n",Enumerable.Range(0,Mathf.Min(8,marks.Count)).Select(Mark));right=string.Join("\n",Enumerable.Range(8,Mathf.Max(0,Mathf.Min(16,marks.Count)-8)).Select(Mark));
+    note="попаданий снежками за вечер: "+marks.Sum(m=>m.hits);
+   }
+   else if(hasRecords&&page==1&&quest["records"] is JObject records)
    {
     var defs=NativeCabaretClient.QuestDefs?["rooms"] as JArray;var all=quest["alltime"] as JObject;
     var recs=(defs??new JArray()).Where(d=>records[(string)d["id"]] is JObject).Select(d=>{var r=(JObject)records[(string)d["id"]];string team=(string)r["name"];if(string.IsNullOrWhiteSpace(team))team="Команда "+(int)r["team"];if(team.Length>12)team=team.Substring(0,11)+"…";
