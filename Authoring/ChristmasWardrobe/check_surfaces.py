@@ -23,6 +23,46 @@ def check(directory):
         for finish in finishes[1:]:
             assert finish['alphaMode'] == 'BLEND', name
             assert 0 < finish['pbrMetallicRoughness']['baseColorFactor'][3] < 1, name
+    # The native loader attaches exactly one fixed mesh per socket. A moving
+    # detail must keep its own pivot and the same parent as its fixed mesh.
+    guests = {'Mochi': ['flipper', 'flipper'], 'GingerSnap': ['rotor'], 'Spruce': ['orbit'],
+              'Cocoa': ['steam', 'steam'], 'Bandit': ['pendant', 'plume'],
+              'Pippa': ['bunnyear']*2, 'Odette': ['swanwing']*2,
+              'Marta': ['aprontie']*2, 'Vesper': ['mothwing']*2,
+              'Belle': ['carousel']*4 + ['windup'],
+              'Kitty': ['cattail'], 'Pixie': ['pickme'], 'Ruby': ['silkfan'],
+              'Cleo': ['bagcharm','hoop','hoop'], 'Nyx': ['pigtail']*2}
+    for name, motions in guests.items():
+        model = data[name]
+        nodes = model['nodes']
+        mounts = {n['name']: n['extras']['cosmeticParent'] for n in nodes if 'motion' not in n['extras']}
+        expected = {'Head','Body','Waist','LegLeft','LegRight'}
+        assert set(mounts) == expected, name
+        assert len(nodes) == len(mounts) + len(motions), name
+        assert 'emissiveTexture' in model['materials'][0] and any(n['extras'].get('illuminated') for n in nodes), name
+        animated = []
+        for node in nodes:
+            e = node['extras']
+            if 'motion' not in e:
+                continue
+            k = e['motion'].lower()
+            animated.append(k)
+            assert len(e['pivot']) == 3 and e['cosmeticParent'] == mounts[node['name'].split('.')[0]], name
+            if k not in ('pendant','plume'):
+                assert abs(sum(c*c for c in e['axis']) - 1) < .001, name
+        assert sorted(animated) == motions, name
+        if name not in ('Mochi','GingerSnap','Spruce','Cocoa','Bandit'):
+            assert mounts['Head'] == 'Cosmetic Parent - Head Top'
+            # Out-of-phase parts with the same motion require distinct indices.
+            for kind in set(motions):
+                if motions.count(kind) < 2:
+                    continue
+                indices = [n['extras']['candleIndex'] for n in nodes
+                           if n['extras'].get('motion', '').lower() == kind]
+                assert sorted(indices) == list(range(motions.count(kind))), (name,kind)
+            assert len({n['extras']['cosmeticParent'] for n in nodes if n['extras'].get('illuminated')}) >= 2, name
+    atlas = (directory / 'SkinPortraits.png').read_bytes()
+    assert struct.unpack_from('>II', atlas, 16) == (128 * len(data), 128), 'One square tile per costume'
     kaspar = data['Kaspar']
     plume = next(n for n in kaspar['nodes'] if n['extras'].get('motion') == 'plume')
     slots = [p['material'] for p in kaspar['meshes'][plume['mesh']]['primitives']]

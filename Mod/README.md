@@ -2,6 +2,26 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## Christmas party guests in 2.27.0
+
+Open **Esc → Костюмы → Гостьи** and look in the second row. Kitty wears a bell and a swishing calico tail. Pixie’s pink PICK ME marquee bounces on a spring. Ruby’s feather fan sways above a velvet gown with a satin train. Cleo wears gold hoops, a snowflake comb and a crossbody bag with a swinging bauble. Nyx has two-tone pigtails, lit antlers and a pixel heart.
+
+All five are available without a role. They occupy slots 39–43 and preserve saved selections 1–38. Update the client on every player and use the 2.27.0 native world to sync these new slots. Each outfit has a dedicated Windows Direct3D 11 shader. Other renderers use animated palette lighting.
+
+## Winter guests in 2.26.0
+
+Open **Esc → Костюмы → Гостьи**. These costumes are available to everyone. Pippa’s bunny ears twitch above a sparkling skating dress. Odette’s crowned swan lifts its wings as the crystals catch the light. Marta wears gold spectacles and a cookie apron with a swaying bow. Vesper’s moth wings shimmer in the northern lights. Four miniature horses go round on Belle’s carousel while the key on her back winds up.
+
+These five outfits replace the preview set in slots 34–38. Your saved number still selects the same slot. Presets 1–33 and all staff permissions are unchanged. Install the same client version on every player. The 2.25.0 native world already supports these slots. The 2.26.0 world includes updated installation notes.
+
+The five custom shaders run on Windows Direct3D 11. Other renderers use animated palette lighting.
+
+## First winter guest collection
+
+Open **Esc → Костюмы → Гости** to find the new third row. Mochi waves both flippers and skates through the snow. A peppermint spins above GingerSnap’s glowing cottage windows. Spruce wears a toy train carrying presents around a snowy tree. Steam curls from Cocoa’s cup, and Bandit has a swinging bauble, a striped tail and a string of blinking lights.
+
+All five are available to everyone, including in the wardrobe quest. Existing saved costumes and staff assignments keep their IDs.
+
 ## Physics recheck in 2.24.0
 
 Jumping no longer pulls you back. The server now runs your own movement tick by tick, as your game did, so the picture in a jump is corrected by about a centimetre instead of up to a metre on a slow connection. Jump height is the stock 1.47 m.
@@ -90,7 +110,7 @@ The client and the native world both need this update for the new inventory and 
 
 ## Install and enter the level
 
-Import **StarlightCabaret-2.23.2.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. Native server operators should install the 2.23.0 world for physical festive items. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
+Import **StarlightCabaret-2.27.0.zip** as a local mod in r2modman or Thunderstore Mod Manager. Install the same version on every player. Native server operators should use the 2.27.0 world for the new guest costumes. For a manual install, replace the previous StarlightCabaret.dll in the profile’s BepInEx/plugins folder with plugins/StarlightCabaret.dll from the ZIP.
 
 Choose **Сервер событий** («Event Server») in the center of the main menu and select an open room on `repo.redos7.uk:27000`. The standard package includes the native server adapter: no separate preview ZIP, JustLateJoin, Haulnet or MorePlayers is needed. All guests need this version. Movement, chairs, mechanisms, train and world progression are controlled by Rust + Luxon. There is no server player and no player-host; the owner's LAN panel manages rooms and admissions. Join/rejoin is available while the event is running, and empty rooms keep their progress.
 
@@ -106,7 +126,7 @@ The cabaret disables distance fog and the dust particles that follow the local p
 
 ## Christmas wardrobe
 
-Inside Starlight Cabaret, press **Esc → Skins** and choose a portrait to equip that costume. The guest tab has ten characters, including Noël as Father Christmas and Yelena as the Snow Maiden. The DJ, operator and host tabs each have six more looks. You can preview every tab and equip the staff costumes for your assigned role. New players and players who previously selected Original start in Kaspar. Press **Back** or **Esc** to return to the pause menu. Your selection carries over to your next visit and is visible to guests with the same mod version and cosmetics enabled in ordinary hosted games. Native rooms always display the selected event costume.
+Inside Starlight Cabaret, press **Esc → Skins** and choose a portrait to equip that costume. The Guests tab has fifteen characters, including Noël as Father Christmas and Yelena as the Snow Maiden. The Гостьи tab adds five more guest outfits. The DJ, operator and host tabs each have six more looks. You can preview every tab and equip the staff costumes for your assigned role. New players and players who previously selected Original start in Kaspar. Press **Back** or **Esc** to return to the pause menu. Your selection carries over to your next visit and is visible to guests with the same mod version and cosmetics enabled in ordinary hosted games. Native rooms always display the selected event costume.
 
 Lucía’s five candle flames flicker at their wicks and lean as she moves. Kaspar’s plume sways from its brass collar and settles after a stop. Finn’s bell, Lumi’s lantern and Noël’s pompom swing from their mounts. Otto’s winding key turns. Bram sheds a little flour, Sylvie’s shoes sparkle, Alba drops petals and Yelena kicks up ice crystals as they move.
 

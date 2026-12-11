@@ -41,6 +41,12 @@ The Rust world includes the held or recently released object's pose and velociti
 
 Worlds with the `throw_aim` capability accept a throw with a prop index, an observed server tick, yaw and pitch at release. The world validates the hold and freshness, then computes the launch speed and rotation from its own state. Existing clients can still send a strength-only throw. Use the existing production transport with the 50 Hz PhysX motor profile and support for prop actions. The older C++ adapter in this checkout advertises motor profile 1. It cannot host the current client, which requires profile 3. The world archive does not replace the transport.
 
+## Guest wardrobe
+
+Update the Rust world and all clients together to 2.27.0. The «Гостьи» tab adds Kitty, Pixie, Ruby, Cleo and Nyx (IDs 39–43). Earlier worlds reject these IDs. Existing costumes 1–38 keep their numbers and permissions.
+
+The wardrobe quest draws from all twenty-five public outfits (1–10 and 29–43). The transport still forwards the same `costume` action. Staff IDs and permissions stay unchanged.
+
 ## Stage wardrobe in 2.22.0
 
 Update the world together with the client to enable costumes 20–28. The original costume IDs stay the same. Each of the three staff roles now has six outfits. The world checks the role on selection and removes a restricted outfit when that role is lost.
@@ -108,7 +114,7 @@ minimum1ms: SockSelector.run(0) means infinite blocking, NOT nonblocking polling
 ## Scope / verification
 
 Implemented: capsule movement/collision, server-authoritative crouch/stand with
-ceiling clearance, sprint, chairs, ten selectable costumes,
+ceiling clearance, sprint, chairs, twenty-five public and eighteen staff costumes,
 gifts, festival, Midnight Post, encore, Winterglass puzzles, train and timed
 kinematic colliders. Geometry includes323 oriented boxes and3 authored meshes
 (2439triangles) from this repository's GLB. Native physics is not a PhysX clone.

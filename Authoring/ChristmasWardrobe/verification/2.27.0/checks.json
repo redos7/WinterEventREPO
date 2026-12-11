@@ -1,0 +1,11 @@
+{
+  "game": "R.E.P.O. 0.5.4, Unity 6000.3.28f1, Windows D3D11 under CrossOver in an isolated offline profile",
+  "sha256": {
+    "StarlightCabaret-2.27.0.zip": "143ac142acdef7a1eaa2853c5d19d164e21c17ea5c211897f4e269b87804da33",
+    "StarlightCabaret-World-macOS-arm64-2.27.0.zip": "3e99c2e912e7b76cacc72a7112c9c75b55e8b42b7203351e4a26870cf610dc79"
+  },
+  "motion": "The pre-merge wardrobe build stepped and turned all five guests on the native fitting rig. The CSV counts eight animated groups and the material log records supported shaders and changing tints. The merge retained the same costume models and shader bundle.",
+  "portraits": "Captured before packing. The first 38 tiles have identical RGB data to 2.26.0. The two Social lineup images under Players/Christmas show the fitting camera in preset order.",
+  "picker": "Loaded the merged 2.27.0 DLL, checked all 43 portrait tiles on five tabs, equipped all five new guests and verified a locked DJ preview leaves Nyx equipped. Screenshots show the same native popup on a diagnostic canvas to keep the offline startup splash out of the way.",
+  "world": "317 local IPC commands tested the merged macOS arm64 world from the ZIP. Verified tick input and acknowledgment, all IDs 0–255, late join, role restrictions and reassignment. No live multiplayer session."
+}

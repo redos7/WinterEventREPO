@@ -30,6 +30,7 @@ namespace StarlightCabaret
                     Add(root, Shape.Petal, new Vector3(0, .275f, -.46f), new Vector3(0, .4f, -1),
                         new Color32(220, 56, 70, 250), spacing: .68f, size: .054f, lifetime: .89f, gravity: .12f);
                     break;
+                case "Mochi" when foot:
                 case "Yelena" when foot:
                     Add(root, Shape.Ice, new Vector3(0, -.533f, -.053f), new Vector3(0, .85f, -1),
                         new Color32(205, 234, 253, 230), spacing: .15f, size: .039f, lifetime: .34f, gravity: .16f);
