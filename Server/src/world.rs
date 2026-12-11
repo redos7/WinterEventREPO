@@ -157,6 +157,7 @@ impl Map {
         m.lay_festive();
         m.lay_gift_pool();
         m.lay_drifts();
+        m.lay_petards();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
             || m.seats.len() < MAP_SEATS
@@ -1147,6 +1148,8 @@ impl Room {
             Action::DrinkBuy { kind } => self.drink_buy(actor, kind)?,
             Action::FestiveBuy { kind, physical: true } => return self.festive_order(actor, kind),
             Action::FestiveBuy { kind, physical: false } => return self.festive_buy(actor, kind),
+            Action::FestiveUse { kind: 4, mode: Some(mode @ (FestiveMode::Enable | FestiveMode::Disable)), .. } =>
+                return self.petards_allow(actor, matches!(mode, FestiveMode::Enable)),
             Action::FestiveUse { kind, mode: Some(mode @ (FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate)), prop, slot } =>
                 return match prop {
                     Some(prop) => self.festive_item_action(actor, kind, mode, prop, slot),
@@ -2079,7 +2082,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["props"] = Value::Array(props);
         state
@@ -2962,6 +2965,7 @@ include!("drinks.rs");
 include!("festive.rs");
 include!("festive_props.rs");
 include!("festive_gifts.rs");
+include!("petards.rs");
 include!("snow.rs");
 include!("tumble.rs");
 include!("motion.rs");
