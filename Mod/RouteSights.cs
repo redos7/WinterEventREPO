@@ -636,6 +636,10 @@ namespace StarlightCabaret
                 plate.GetComponent<MeshRenderer>().sharedMaterial = ember;
                 var glow = new GameObject("Route firebox light").AddComponent<Light>(); glow.transform.SetParent(body.transform, false); glow.transform.localPosition = plate.transform.localPosition + new Vector3(0, .2f, -.35f);
                 glow.type = LightType.Point; glow.range = 2.5f; glow.intensity = 1.4f; glow.color = ec; glow.shadows = LightShadows.None; firebox = glow;
+                // (2.25 int, fire/API.md) The shared flame look in the open firebox: low stove tongues and embers over the plate,
+                // driving the same light; the old flicker then leaves the light to it. Off the Windows/D3D11 player: as before.
+                var fx = FireFx.Create(body.transform, body.transform.TransformPoint(plate.transform.localPosition + new Vector3(0, -.12f, -.05f)), FireLook.Stove, .16f, 31, false, glow);
+                if (fx) { fx.transform.localScale = Vector3.one * .8f; fx.Level = 1f; firebox = null; }
             }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route: engine lamps unavailable: " + e.Message); }
             Debug.Log("[Starlight Cabaret] Route: the engine's body is the generated one (" + mesh.GetIndexCount(0) / 3 + " triangles), chimney top at " + top.ToString("F2"));
