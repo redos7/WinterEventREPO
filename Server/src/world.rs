@@ -159,10 +159,10 @@ impl Map {
         m.lay_snow();
         m.lay_festive();
         m.lay_gift_pool();
-        // (2.25 int: the firewood before the firecrackers, which stay the very last props — petards.rs.)
+        m.lay_route();
+        // (2.25 int: the firewood just before the firecrackers, which stay the very last props — petards.rs.)
         if m.fire_sources.is_empty() { m.fire_sources = m.fire_defs(); }
         m.lay_firewood();
-        m.lay_route();
         m.lay_drifts();
         m.lay_petards();
         if m.schema != 1
