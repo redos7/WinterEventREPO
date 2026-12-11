@@ -400,13 +400,13 @@ fn wire_actions_decode_and_authoring_is_validated() {
         assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "{field}={bad} accepted");
     }
     let mut broken = value.clone();
-    // Two hundred and forty in all (2.25 int: one limit for every branch), the cups, the snow and the gift pool among them
+    // Two hundred and fifty in all (2.25 int: one limit for every branch; 240 until red/225-places), the cups, the snow and the gift pool among them
     // (72 always laid, the campfire's 4 logs and the route's 6); the festive stock and the firecrackers only fill what is left. The client's prop stream
     // names a prop with one byte, so never past 255.
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 159]);
-    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 240 props accepted");
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 158]);
-    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_ok(), "240 props refused");
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 169]);
+    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 250 props accepted");
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 168]);
+    assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_ok(), "250 props refused");
 
     let mut e = Engine::new(map);
     let mut call = |command: Value| -> Value {
