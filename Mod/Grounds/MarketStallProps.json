@@ -1,0 +1,44 @@
+{
+  "source": "Meshy text-to-3D models (Authoring/stall225/props-sources.json), decimated and baked by Authoring/stall225/build_props.py",
+  "meshes": [
+    "hang_cord",
+    "hang_mugs",
+    "phys_bell",
+    "phys_cocoa",
+    "phys_log",
+    "phys_mug",
+    "prop_cat",
+    "prop_lantern",
+    "shelf_kind_0",
+    "shelf_kind_1",
+    "shelf_kind_2",
+    "shelf_kind_3",
+    "StallProps"
+  ],
+  "triangles": {
+    "StallProps": 10424,
+    "shelf_kind_3": 1260,
+    "shelf_kind_2": 1495,
+    "shelf_kind_0": 1194,
+    "shelf_kind_1": 1280,
+    "prop_cat": 1000,
+    "prop_lantern": 800,
+    "hang_mugs": 1360,
+    "hang_cord": 1210,
+    "phys_bell": 700,
+    "phys_mug": 340,
+    "phys_cocoa": 320,
+    "phys_log": 100
+  },
+  "runtime_triangles": 21483,
+  "texture_size": [
+    2048,
+    2048
+  ],
+  "finish_map_size": [
+    512,
+    512
+  ],
+  "runtime_sha256": "f7d3d37b0299f361226fd5fa17a2152df42f0f0bed3440c7ba298eb23b4daef2",
+  "bytes": 2625224
+}
