@@ -125,6 +125,8 @@ namespace StarlightCabaret
                 fx.Bang((string)b["kind"],Vec(b["at"]),hand,hand==CabaretNetwork.Actor,shoved!=null&&shoved.Any(a=>(int)a==CabaretNetwork.Actor),downMe);
                 // (2.25 int, fix e: what a snowball's burst shakes, a bang shakes harder: stall roof snow and danglers, signs, caps.)
                 string bangKind=(string)b["kind"];if(bangKind=="bang"||bangKind=="thump")SnowBurst.Strike(Vec(b["at"]),bangKind=="bang"?.4f:.12f,Vector3.up*(bangKind=="bang"?6f:2f));
+                // (2.25 int, steps-c API: a bang blows a scorched bowl in the snow; nothing off snow.)
+                if(bangKind=="bang")SnowPrints.Dent(Vec(b["at"]),.9f,SnowPrints.DentKind.Blast);
                 if(downed!=null&&downed.Count>0)Debug.Log("[Starlight Cabaret] PETARD DOWN n "+n+" ["+string.Join(",",downed.Select(a=>(string)a))+"] me "+downMe+" wall "+(System.DateTime.UtcNow-new System.DateTime(1970,1,1)).TotalMilliseconds.ToString("F0"));
                 Debug.Log("[Starlight Cabaret] PETARD FX "+(string)b["kind"]+" n "+n+" tick "+(ulong)b["tick"]+" now "+tick+" wall "+(System.DateTime.UtcNow-new System.DateTime(1970,1,1)).TotalMilliseconds.ToString("F0"));
             }

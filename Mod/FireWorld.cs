@@ -15,7 +15,11 @@ namespace StarlightCabaret
     internal sealed class FireWorld : MonoBehaviour
     {
         internal static FireWorld Instance;
-        sealed class Source { internal FireFx Fx; internal int Candle = -1; internal FireFx.Candles Row; internal Vector3 Foot; internal bool Outdoor; }
+        sealed class Source { internal FireFx Fx; internal int Candle = -1; internal FireFx.Candles Row; internal Vector3 Foot; internal bool Outdoor, Spawned; }
+        // (2.25 int) Fires drawn by other features (Places: the lodge's hearth) join the world's heat here: the world's level drives
+        // them, and the world's fire there is not drawn a second time (a flame Unmatched already drew there is taken away).
+        static readonly List<Source> adopted = new List<Source>();
+        internal static void Adopt(FireFx fx, Vector3 foot, bool outdoor = false) { if (fx) adopted.Add(new Source { Fx = fx, Foot = foot, Outdoor = outdoor }); }
         readonly List<Source> sources = new List<Source>();
         FireFx.Candles candles;
         GameObject hall;
@@ -131,6 +135,16 @@ namespace StarlightCabaret
         void Update()
         {
             float t = Time.time;
+            if (adopted.Count > 0)
+            {
+                foreach (var a in adopted)
+                {
+                    foreach (var s in sources) if (s.Spawned && s.Fx && (s.Foot - a.Foot).magnitude < 1.5f) { Destroy(s.Fx.gameObject); s.Fx = null; }
+                    sources.RemoveAll(s => s.Spawned && !s.Fx);
+                    sources.Add(a);
+                }
+                adopted.Clear(); serverToSource = null;
+            }
             if (!hallDone && hall) BindHall();
             if (!groundsDone && t > nextLook) { nextLook = t + 2; BindGrounds(); }
             if (!wingDone && t > nextWing) { nextWing = t + 3; BindWing(); }
@@ -180,7 +194,7 @@ namespace StarlightCabaret
                 }
                 var look = kind == "hearth" ? FireLook.Hearth : kind == "brazier" ? FireLook.Brazier : kind == "stove" ? FireLook.Stove : FireLook.Campfire;
                 var fx = FireFx.Create(transform, at, look, r, 40 + i, false, null);
-                if (fx) { sources.Add(new Source { Fx = fx, Foot = at, Outdoor = true }); Debug.Log("[Starlight Cabaret] Fires: drew the world's " + kind + " at " + at.ToString("F2")); }
+                if (fx) { sources.Add(new Source { Fx = fx, Foot = at, Outdoor = true, Spawned = true }); Debug.Log("[Starlight Cabaret] Fires: drew the world's " + kind + " at " + at.ToString("F2")); }
             }
             serverToSource = null;
         }

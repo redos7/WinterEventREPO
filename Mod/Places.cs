@@ -255,30 +255,27 @@ namespace StarlightCabaret
         }
         // The grounds draw every layout campfire with a light named "Grounds firelight"; 2.25's FireWorld (branch red/225-fire)
         // binds the one such light it finds to the north glade's fire. This one is renamed so it cannot be taken for that.
-        // HOOK(fire): the shared fire look, FireFx.Create(parent, foot, FireLook.Hearth, .3f, seed, false, null), asked for by
-        // reflection so this branch builds without the fire branch; after both are merged it may be called directly. The
-        // server's heat (roasting, sparklers) for this fire needs an entry in cabaret.json "fire_sources" (fire's export).
+        // The shared fire look (FireFx Hearth), adopted by FireWorld so the world's heat for it (cabaret.json fire_sources
+        // "hearth" at the lodge, 2.25 int: roasting, sparklers, damped by snow) drives it.
         System.Collections.IEnumerator BindFire(Site site, Vector3 local)
         {
             var foot = site.Root.transform.TransformPoint(local + Vector3.up * .12f);
             for (float until = Time.time + 15; Time.time < until; )
             {
-                var light = FindObjectsOfType<Light>().FirstOrDefault(l => l.name == "Grounds firelight" && (l.transform.position - foot).sqrMagnitude < 2.5f);
+                var light = FindObjectsOfType<Light>().FirstOrDefault(l => (l.name == "Grounds firelight" || l.name == "Places firelight") && (l.transform.position - foot).sqrMagnitude < 2.5f);
                 if (light) { light.name = "Places firelight"; Debug.Log("[Starlight Cabaret] Places: the " + site.Id + " fire's light is its own"); break; }
                 yield return null;
             }
-            var fx = Type.GetType("StarlightCabaret.FireFx"); var look = Type.GetType("StarlightCabaret.FireLook");
-            if (fx == null || look == null) yield break;
-            Shared(fx, look, site, foot);
+            Shared(site, foot);
         }
-        void Shared(Type fx, Type look, Site site, Vector3 foot)
+        // (2.25 int: both branches merged — the shared fire look called directly, no reflection.)
+        void Shared(Site site, Vector3 foot)
         {
-            const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
             try
             {
-                if (!(bool)fx.GetProperty("Supported", any).GetValue(null)) return;
-                var made = fx.GetMethod("Create", any).Invoke(null, new object[] { site.Root.transform, foot, Enum.Parse(look, "Hearth"), .3f, 225, false, null }) as Component;
-                if (made) site.Detail.Add(made.gameObject);
+                if (!FireFx.Supported) return;
+                var made = FireFx.Create(site.Root.transform, foot, FireLook.Hearth, .3f, 225, false, null);
+                if (made) { site.Detail.Add(made.gameObject); FireWorld.Adopt(made, foot); } // its heat: cabaret.json fire_sources "hearth"
                 Debug.Log("[Starlight Cabaret] Places: the " + site.Id + " fire drawn with FireFx: " + (bool)made);
             }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Places: FireFx for the " + site.Id + " fire failed: " + e.Message); }
