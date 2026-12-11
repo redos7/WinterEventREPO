@@ -19,6 +19,8 @@ Shader "StarlightCabaret/SnowPrint"
         _MainTex ("Mark atlas (R pressed, G heaped, B trodden, A mark)", 2D) = "black" {}
         [NoScaleOffset] _BumpMap ("Mark relief (normal)", 2D) = "bump" {}
         _Press ("Relief strength", Range(0,4)) = 2.4
+        _Far ("Distance where a trail is drawn for the far eye (m: from, full)", Vector) = (6,18,0,0)
+        _AtlasSize ("Atlas size (texels)", Vector) = (1024,512,0,0)
         _Cutoff ("Cut-out", Range(0,1)) = .5
         _Lift ("Height the quads stand off the snow (m)", Float) = .012
         _Color ("Snow", Color) = (.4,.5,.62,1)
@@ -49,6 +51,7 @@ Shader "StarlightCabaret/SnowPrint"
         sampler2D _MainTex, _BumpMap, _Ripples;
         fixed4 _Color, _Shade; half4 _EmissionColor;
         half _Glossiness, _RippleRelief, _Sparkle, _Wrap, _Rim, _UseMask, _Steep, _Press, _Cutoff;
+        float4 _Far, _AtlasSize;
         float _RippleTile, _SparkleCell, _Lift;
         sampler2D _SnowMask;
         float4x4 _SnowFrame;
@@ -60,7 +63,7 @@ Shader "StarlightCabaret/SnowPrint"
         struct SurfaceOutputPrint
         {
             fixed3 Albedo; float3 Normal; half3 Emission; half Metallic; half Smoothness; half Occlusion; fixed Alpha;
-            float3 Bent; float3 Glint; half Glitter; half Rim; half Hollow;
+            float3 Bent; float3 Glint; half Glitter; half Rim; half Hollow; half Packed;
         };
 
         float hash13(float3 p) { p=frac(p*.1031); p+=dot(p,p.zyx+31.32); return frac((p.x+p.y)*p.z); }
@@ -81,6 +84,15 @@ Shader "StarlightCabaret/SnowPrint"
         void surf(Input i, inout SurfaceOutputPrint o)
         {
             half4 m=tex2D(_MainTex,i.uv_MainTex);
+            // Far off, the atlas is read from its small mips, where a mark's cover is averaged with the level snow round it:
+            // cut out at the same threshold the marks would shrink and vanish beyond ten metres. Their cover is raised by
+            // the mip level (so a mark keeps its size at any distance), and a trail is drawn for the far eye: the trodden
+            // halo linking the steps a little stronger and the relief steeper (the small mips flatten it), rising from
+            // _Far.x to _Far.y metres; near, the marks are as they were.
+            float2 tx=i.uv_MainTex*_AtlasSize.xy, dx=ddx(tx), dy=ddy(tx);
+            half lod=max(0,.5*log2(max(dot(dx,dx),dot(dy,dy))));
+            m.a=saturate(m.a*(1+.28*lod));
+            half far=smoothstep(_Far.x,_Far.y,length(_WorldSpaceCameraPos-i.worldPos));
             // the snow's own point (the quad stands a little off it)
             float3 flatN=normalize(WorldNormalVector(i,float3(0,0,1)));
             float3 at=i.worldPos-flatN*_Lift;
@@ -93,23 +105,39 @@ Shader "StarlightCabaret/SnowPrint"
                 mask=lerp(mask,tex2D(_SnowMask,uv),inside);
             }
             half contact=mask.r, trodden=mask.g, exposed=mask.b, crest=mask.a;
+            // The atlas has one column per kind of mark (Mod/SnowPrints.cs Kind): the trodden kinds (9 a crowd's trodden
+            // patch, 12 the disturbed snow round a step) and a bang's dish (10) have no edge of their own: they are cut out
+            // by a dither in world space whose density follows their cover, so they fade into the snow, and into each other
+            // where they overlap, with a soft broken edge (a hard cut-out quad's level margin would cover its neighbour).
+            half kind=floor(i.uv_MainTex.x*16);
+            half soft=(kind==9||kind==12||kind==10)?1:0, blast=kind==10?1:0;
             // on a packed path a leg goes in less and throws up less
-            half soft=lerp(1,.5,trodden);
+            half shallow=lerp(1,.5,trodden);
             // towards the cut the mark fades into the snow round it (no seam where the quad ends)
             half edge=saturate((m.a-_Cutoff)/.3);
             edge*=edge;
-            half pressed=m.r*soft*edge, heaped=m.g*lerp(1,.35,trodden)*edge, flat=m.b*edge;
+            half grain=hash13(floor(at*(soft>.5?84:42)));
+            if (soft>.5)
+            {
+                half density=saturate((m.a*lerp(1,.8,trodden)-.22)/.45);
+                clip(density-grain*.97-.015);
+                edge=1;
+            }
             // the cut: a mark weaker on a path, its edge crumbled at the scale of a few grains of crust
-            half crumble=hash13(floor(at*42))-.5;
-            clip(m.a*lerp(1,.8,trodden)-_Cutoff+crumble*.22);
+            else clip(m.a*lerp(1,.8,trodden)-_Cutoff+(grain-.5)*.22);
+            // (a bang's dish: R is its soot, its depth is in the relief alone)
+            half soot=m.r*blast*edge;
+            half pressed=m.r*(1-blast*.55)*shallow*edge*(1+1.3*far), heaped=m.g*lerp(1,.35,trodden)*edge, flat=saturate(m.b*edge*(1+1.3*far));
 
             // the hole and its lip, steeper than drawn so the light finds them
             half4 b=tex2D(_BumpMap,i.uv_MainTex);
-            half3 tn; tn.xy=(b.rg*2-1)*_Press*soft*edge; tn.z=1; tn=normalize(tn);
+            half3 tn; tn.xy=(b.rg*2-1)*_Press*shallow*edge*(1+1.4*far); tn.z=1; tn=normalize(tn);
             float3 N=normalize(WorldNormalVector(i,tn));
 
             // wind ripples as on the snow round it, pressed out of the hole and the loose lip, flattened where trodden
-            half still=saturate(pressed*3+heaped*2.5+flat);
+            // (trodden snow is broken and packed, not polished: it keeps half the ripples' relief. Flattened outright it
+            // would face the moon squarely and read paler than the rippled crust round it, not darker)
+            half still=saturate(pressed*1.6+heaped*2.5+flat*.45);
             float2 w=_SnowWind.xy; float2 across=float2(-w.y,w.x);
             float2 p=float2(dot(local.xz,across),dot(local.xz,w));
             half3 ra=rippleAt(p/_RippleTile), rb=rippleAt(float2(p.x*.83+p.y*.21,p.y*.83-p.x*.21)/(_RippleTile*2.7)+.37);
@@ -123,12 +151,20 @@ Shader "StarlightCabaret/SnowPrint"
 
             half trod=saturate(trodden+flat);
             fixed3 snow=_Color.rgb;
-            snow*=lerp(1.28,.78,trod)*lerp(1,.86,flat);
+            snow*=lerp(1.28,.78,trod)*lerp(1,.85-.21*far,flat);
             snow*=lerp(.62,1,contact);
             snow*=lerp(.94,1.04,saturate(.5+t.y*2));
+            // (pressing the ripples out takes away their own shade too: a smooth patch faces the moon squarely and would read
+            // paler than the rippled crust round it; it keeps the crust's mean brightness)
+            snow*=1-.14*still;
             // packed at the bottom (darker, duller), loose and bright on the lip
             snow*=lerp(1,.6,saturate(pressed*1.25))*(1+.16*heaped);
+            // soot: the floor of a bang's dish blackened, thinning out to its rim
+            snow=lerp(snow,half3(.075,.07,.068),saturate(soot*1.1)*.9);
             o.Albedo=snow;
+            // packed snow takes less of the moon's or a lamp's direct light than the loose crust (it is denser, its
+            // grains do not scatter it back), so it reads a little darker and as cold as the shade round it, not paler
+            o.Packed=saturate(flat*.8+soot*.4);
             // the sky's light does not reach the bottom of a hole
             o.Occlusion=lerp(.55,1,contact)*lerp(1,.42,saturate(pressed*1.4));
             o.Hollow=saturate(pressed*1.6);
@@ -145,7 +181,7 @@ Shader "StarlightCabaret/SnowPrint"
             o.Glint=normalize(bent*1.6+(r-.5)*2);
             half dist=length(_WorldSpaceCameraPos-i.worldPos);
             // the broken crust of a fresh lip glints more; the packed hole and a trodden strip hardly at all
-            o.Glitter=_Sparkle*round_*step(.6,hash13(cell+17.1))*(1-smoothstep(14,34,dist))*(1-.75*trod)*(1-.85*saturate(pressed*2))*(1+1.2*heaped);
+            o.Glitter=_Sparkle*round_*step(.6,hash13(cell+17.1))*(1-smoothstep(14,34,dist))*(1-.75*trod)*(1-.85*saturate(pressed*2))*(1-soot)*(1+1.2*heaped);
 
             half3 warm=0;
             [unroll] for (int k=0;k<8;k++)
@@ -161,7 +197,7 @@ Shader "StarlightCabaret/SnowPrint"
         {
             half3 L=gi.light.dir;
             // a low light leaves the bottom of a hole in the shade of its near wall
-            gi.light.color*=1-s.Hollow*.75*saturate(1-L.y*1.3);
+            gi.light.color*=(1-s.Hollow*.75*saturate(1-L.y*1.3))*(1-.3*s.Packed);
             SurfaceOutputStandard st=(SurfaceOutputStandard)0;
             st.Albedo=s.Albedo; st.Normal=s.Bent; st.Metallic=0; st.Smoothness=s.Smoothness; st.Occlusion=s.Occlusion; st.Alpha=1;
             half4 c=LightingStandard(st,viewDir,gi);
