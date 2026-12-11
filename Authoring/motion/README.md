@@ -15,3 +15,10 @@ stop); client and world foresee and step in its frame (`NativeMotionPrediction` 
 `--deck-off`: the client without the deck frame, as before 2.25 (fails). `--no-curve` drops the curve. In a curve the
 "picture-vs-local" figure includes the script's fixed world key direction meeting a turned carriage a round trip later;
 the correction figure is the one that counts (mean ≤0.6 cm at 0-120 ms, 2 % loss, 30-144 fps).
+
+`--fence` (2.25 motion): a fence like the express yard's (0.13 m thick, top `--fence-top`, 1.14) 0.3 m to the right of the way;
+the run back goes slantwise into it, slides along it and jumps over it, as the stand's run did (crawl-b, 120 ms: 47.6 cm).
+The world's stand-in slides a few mm further off it (`--fence-world-r`, 0.195 against the client's 0.19), as PhysX and the
+client's sweep differ; footing is the stock ball. Fails on a vertical correction over 1.2 cm. Before the "no footing on the
+way up" rule, 23 of 108 cases (tops 1.00-1.32 × 0/60/120 ms × 144/60/50 fps) failed (worst 14.4 cm; picture up to 83 cm off);
+after, none (worst 0.9 cm).
