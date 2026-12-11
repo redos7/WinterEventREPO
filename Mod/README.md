@@ -2,6 +2,20 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## Winter evening in 2.28.0
+
+2.28.0 keeps everything from 2.27.0 (43 costumes) and adds the 2.25 winter update, which was not released on its own.
+
+You can walk, sprint, crouch and jump inside a moving train as if you were on still ground, and the coach carries you through curves, starts and stops (at the open end of a coach you can still step off onto the coupling). On the Frost Line route you can pull the whistle (G), catch the mail bag, and throw snowballs from your seat at the bell boards (T).
+
+Crouching uses the game's own crouched body, so you fit under tables and ropes. Where there is no room to stand you crawl, and you get up by yourself once there is space. A snowball can now knock a player down: the chance is small for a normal snowball, and a big lump almost always does it. The struck player gets a splat on the screen.
+
+There are 22 quest rooms. «Сейф», «Снеговик» and «Кёрлинг» are new. «Почтовая суматоха» and «Живые весы» replace the four old mail, workshop and scale rooms. Every solve ends with a payoff moment, and each team gets points and per-evening and all-time records. The host desk is now «Ведущий»: room cards, an exact score setting, three reset scopes, snow-fight levels, a petards switch, and gifts of goods or drinks straight into inventory slots 1–3.
+
+Fires share one new look and react to snowballs and logs. Sparklers light at any flame, and marshmallows roast and can catch fire. Petards knock over people close by. The world adds a lodge, a grotto, a belfry, an orangery and a new wagon, as well as a rebuilt market stall, festive signs, wind-shaped snow drifts, footprints in the snow and drinks that slosh.
+
+Install the **2.28.0 Event Server world** for the full effect. 2.24.0 and 2.27.0 players can still play on it, but they see the new places as boxes. 2.28.0 still plays on a 2.24.0 world, without the new host controls.
+
 ## Christmas party guests in 2.27.0
 
 Open **Esc → Костюмы → Гостьи** and look in the second row. Kitty wears a bell and a swishing calico tail. Pixie’s pink PICK ME marquee bounces on a spring. Ruby’s feather fan sways above a velvet gown with a satin train. Cleo wears gold hoops, a snowflake comb and a crossbody bag with a swinging bauble. Nyx has two-tone pigtails, lit antlers and a pixel heart.
