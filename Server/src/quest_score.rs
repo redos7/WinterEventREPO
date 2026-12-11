@@ -101,6 +101,8 @@ impl Room {
     /// The one way a run ends. The result and the points are booked at once; the team stays in the room for
     /// the beat (solved: the payoff; out of time or stranded: the fail) unless the host skipped it.
     fn quest_finish(&mut self, index: usize, outcome: Outcome) {
+        // 2.25: a curling match books the other side's result too; this side's outcome is by the score.
+        let outcome = self.curling_book_rival(index, outcome);
         let tick = self.tick;
         let Some(run) = self.quest.runs[index].as_ref() else { return };
         if run.ended.is_some() {
@@ -159,7 +161,9 @@ impl Room {
     fn quest_release(&mut self, index: usize) {
         let Some(run) = self.quest.runs[index].take() else { return };
         let aboard = self.map.quest.as_ref().is_some_and(|q| matches!(q.rooms[index].puzzle, PuzzleDef::Voyage { .. }));
-        for who in self.quest.members(run.team) {
+        // (2.25: both sides of a curling match.)
+        let rival = match &run.state { PuzzleState::Curling(c) => c.rival, _ => 0 };
+        for who in self.quest.members(run.team).into_iter().chain(if rival != 0 { self.quest.members(rival) } else { Vec::new() }) {
             if self.players.get(&who).is_some_and(|p| p.wing == Some(index)) || (aboard && self.activities.berths.contains(&who)) {
                 self.quest_to_hall(who);
             }
