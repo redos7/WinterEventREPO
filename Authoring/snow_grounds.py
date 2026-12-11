@@ -56,6 +56,9 @@ RADIUS={'Bench':.95,'LogSeat':1.4,'Campfire':2.2,'MarketStall':4.5,'FreightPile'
 SMALL={'Sled':(.62,.36,3.),'Sleigh':(1.35,.48,4.6),'Signpost':(.3,.26,2.4),'FirewoodStack':(.7,.42,3.2)}
 circles=[(p['at'][0],p['at'][1],(SMALL[p['model']][0] if p['model'] in SMALL else RADIUS.get(p['model'],1.5))*p.get('scale',1)) for p in layout['props']]
 circles+=[(x,z,.3) for x,z in layout['lamps']]
+# (2.25 int) The firewood a fire is fed from (red/225-fire's `logs` in cabaret.json): a log put back must lie on its pile,
+# not roll down the stack's bank, so the snow stays flat round each log.
+circles+=[(l[0],l[2],.6) for f in cab.get('fire_sources',[]) for l in f.get('logs',[])]
 # (the embankment keeps clear of things by the radii it always had: its shape is the one the line was laid on)
 bank_clear=[(p['at'][0],p['at'][1],dict(RADIUS,Bench=1.5).get(p['model'],1.5)*p.get('scale',1)) for p in layout['props']]+[(x,z,.7) for x,z in layout['lamps']]
 # Where the tests set people down, the snowmen's own field, and where the snowfall's tests look for open snow.
