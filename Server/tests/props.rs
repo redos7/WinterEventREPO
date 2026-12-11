@@ -392,7 +392,7 @@ fn wire_actions_decode_and_authoring_is_validated() {
     let map = Map::read(&good).unwrap();
     // The four authored here, after them the thirty cups the tables are laid with and the six the stall keeps,
     // and after those the thirty-six lumps of snow, the festive stock, the host's gift pool (12 goods, 12 cups), the
-    // campfire's four logs, the route's five cord handles and mail bag, and last the twelve firecrackers (2.25).
+    // route's five cord handles and mail bag, the campfire's four logs and last the twelve firecrackers (2.25).
     assert_eq!((map.first_cup, map.first_lump, map.props.len()), (4, 40, 146));
     for (field, bad) in [("mass", json!(0.01)), ("mass", json!(1e9)), ("position", json!([900.0, 0.2, 0.0])), ("position", json!([0.0, 500.0, 0.0])), ("rotation", json!([0, 0, 0, 0])), ("kind", json!("")), ("pushable", json!(false)), ("shape", json!({"type":"box","size":[0.0,1.0,1.0]})), ("shape", json!({"type":"mesh"}))] {
         let mut broken = value.clone();
@@ -419,8 +419,8 @@ fn wire_actions_decode_and_authoring_is_validated() {
     // Static descriptions are published once, when the room opens.
     assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"pushable":true}));
     assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
-    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 146); // (gift pool, four logs, the route's six, the twelve firecrackers last)
-    assert_eq!(opened["data"]["prop_defs"][127]["kind"], "log");
+    assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 146); // (gift pool, the route's six, four logs, the twelve firecrackers last)
+    assert_eq!(opened["data"]["prop_defs"][133]["kind"], "log");
     assert_eq!(opened["data"]["prop_defs"][134]["kind"], "festive_firecracker");
     assert_eq!(opened["data"]["prop_defs"][40]["kind"], "snow_lump");
     assert_eq!(opened["data"]["prop_defs"][4]["kind"], "drink_cocoa");

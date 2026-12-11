@@ -71,6 +71,13 @@ namespace StarlightCabaret
                 hot.SetTexture("_EmissionMap", ramp); hot.SetColor("_EmissionColor", Color.white * 1.15f);
                 hot.EnableKeyword("_EMISSION"); hot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
                 candle.sharedMaterial = hot; flame = candle.transform; flameScale = flame.localScale;
+                // (2.25 int, fire/API.md) The shared flame look for the lantern's wick (Torch, scaled to a lantern); the lantern's
+                // light keeps its own flicker and fade below (no pool: FireFx would fight lampFade). Without FireFx: the old card.
+                if (FireFx.Supported)
+                {
+                    var wick = FireFx.Create(candle.transform.parent, candle.bounds.center - Vector3.up * candle.bounds.extents.y * .8f, FireLook.Torch, .02f, 17);
+                    if (wick) { wick.transform.localScale = Vector3.one * Mathf.Clamp(candle.bounds.size.y / .3f, .12f, .45f); wick.Level = 1f; candle.enabled = false; flame = null; }
+                }
             }
             Garland(source); Bell(source);
             // The lantern lights the counter and whoever stands at it; a weaker glow inside shows the dresser.
