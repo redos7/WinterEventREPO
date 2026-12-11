@@ -21,6 +21,25 @@ static class JumpReconciliationCheck{
   if(slab&&Slab(c,half,d,out var sh)){if(!FloorOnly(c,half,d,out var fh)||fh.distance>sh.distance){hit=sh;return true;}hit=fh;return true;}
   return FloorOnly(c,half,d,out hit);}
  static bool FloorOnly(Vector3 c,float half,Vector3 d,out RaycastHit hit){hit=default;float bottom=c.y-half-.2f;if(d.y>=0)return false;float len=d.magnitude;if(len<1e-6f)return false;float along=bottom/(-d.y/len);if(along>len+.015f)return false;hit.distance=Mathf.Max(0,along);hit.normal=Vector3.up;hit.point=c+d/len*along;return true;}
+ // --fence (2.25 motion): a fence like the express yard's (0.13 m thick, its top FenceTop = 1.14 m; --fence-top) 0.3 m to the
+ // right of the way, along it; the run back goes slantwise into it (as on the stand), slides along it and jumps over it.
+ // The client's sweep (NativeMotionPrediction.Cast, 0.19 round) and the world's solver take the corner a little differently
+ // (the world's stand-in, the same class, sweeps --fence-world-r 0.195 here: it slides along a few mm further off) (stand,
+ // crawl-b: the world passed the corner 4.5 mm outside the footing ball, the client inside). --fence-shift <cm> moves the
+ // world's fence further. Footing is the stock ball (0.15 round the feet) against floor and fence. Fails on a correction
+ // over 1.2 cm.
+ static bool fence;static float FenceX=.30f,FenceTop=1.14f,FenceShift=0,FenceWorldR=.195f;
+ static float FenceGap(Vector3 c,float half,float shift,out Vector3 n){float radius=shift<0?.19f:FenceWorldR;float x0=FenceX+Mathf.Max(0,shift),x1=x0+.13f,lo=c.y-half,hi=c.y+half;
+  float dx=c.x<x0?c.x-x0:c.x>x1?c.x-x1:0,dy=hi<0?hi:lo>FenceTop?lo-FenceTop:0;n=new Vector3(dx,dy,0);float m=n.magnitude;
+  if(m<1e-6f){n=c.x<x0+.065f?Vector3.left:Vector3.right;return -radius;}n/=m;return m-radius;}
+ static bool Fence(Vector3 c,float half,Vector3 d,float shift,out RaycastHit hit){hit=default;float len=d.magnitude;if(len<1e-6f)return false;
+  if(FenceGap(c,half,shift,out var n0)<=0){hit.distance=0;hit.normal=-d/len;hit.point=c;return true;}
+  for(float a=0;a<=len+.015f;a+=.002f){var p=c+d/len*a;if(FenceGap(p,half,shift,out var n)<=0){if(Vector3.Dot(n,d)>=0)continue;hit.distance=Mathf.Max(0,a-.002f);hit.normal=n;hit.point=p;return true;}}return false;}
+ static bool FenceQuery(Vector3 c,float half,Vector3 d,float shift,out RaycastHit hit){bool f=Fence(c,half,d,shift,out var fh);bool g=Floor(c,half,d,out var gh);
+  if(f&&(!g||fh.distance<gh.distance)){hit=fh;return true;}hit=gh;return g;}
+ static bool FloorC(Vector3 c,float half,Vector3 d,out RaycastHit hit)=>fence?FenceQuery(c,half,d,-1,out hit):Floor(c,half,d,out hit);
+ static bool FloorW(Vector3 c,float half,Vector3 d,out RaycastHit hit)=>fence?FenceQuery(c,half,d,FenceShift,out hit):Floor(c,half,d,out hit);
+ static bool Ball(Vector3 p,float r,float shift){if(p.y<r)return true;float x0=FenceX+Mathf.Max(0,shift),x1=x0+.13f;float dx=p.x<x0?x0-p.x:p.x>x1?p.x-x1:0,dy=p.y>FenceTop?p.y-FenceTop:0;return dx*dx+dy*dy<r*r;}
  static readonly BindingFlags All=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
  static T Get<T>(object o,string f)=>(T)o.GetType().GetField(f,All).GetValue(o);
  static float[] Wire(NativeMotionPrediction p,bool ticked,uint executed,bool real){
@@ -96,11 +115,11 @@ static class JumpReconciliationCheck{
    return (Last.i,false);}}
  static int Main(string[] args){
   System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
-  bool ticked=args.Contains("--ticked");deckMode=args.Contains("--deck")||args.Contains("--deck-off");deckOff=args.Contains("--deck-off");noCurve=args.Contains("--no-curve");float rtt=Arg(args,"--rtt",0)/1000f;float loss=Arg(args,"--loss",0)/100f;float fps=Arg(args,"--fps",60);int seed=(int)Arg(args,"--seed",1);bool csv=args.Contains("--csv");int ci=Array.IndexOf(args,"--crawl");if(ci>=0){crawl=args[ci+1];slab=!args.Contains("--no-slab");SlabAt=Arg(args,"--gap",.8f);SlabThick=Arg(args,"--thick",.2f);CrawlCase(crawl);}int ri=Array.IndexOf(args,"--rider");if(ri>=0){rider=args[ri+1];RiderCase(rider);noRiders=args.Contains("--no-riders");}
+  bool ticked=args.Contains("--ticked");deckMode=args.Contains("--deck")||args.Contains("--deck-off");deckOff=args.Contains("--deck-off");noCurve=args.Contains("--no-curve");float rtt=Arg(args,"--rtt",0)/1000f;float loss=Arg(args,"--loss",0)/100f;float fps=Arg(args,"--fps",60);int seed=(int)Arg(args,"--seed",1);bool csv=args.Contains("--csv");int ci=Array.IndexOf(args,"--crawl");if(ci>=0){crawl=args[ci+1];slab=!args.Contains("--no-slab");SlabAt=Arg(args,"--gap",.8f);SlabThick=Arg(args,"--thick",.2f);CrawlCase(crawl);}fence=args.Contains("--fence");FenceTop=Arg(args,"--fence-top",1.14f);FenceShift=Arg(args,"--fence-shift",0)/100f;FenceWorldR=Arg(args,"--fence-world-r",.195f);if(fence)Moves[2]=(7f,7.9f,new Vector2(.425f,-.905f),true);int ri=Array.IndexOf(args,"--rider");if(ri>=0){rider=args[ri+1];RiderCase(rider);noRiders=args.Contains("--no-riders");}
   var rng=new System.Random(seed);float J()=>(float)rng.NextDouble()*.010f;
   var start=new Vector3(0,.85f,0);
-  NativeMotionPrediction Make(bool t){var p=new NativeMotionPrediction(Floor){Stock2=true,Ticked=t,Low=crawl!=null&&!args.Contains("--old-crouch")};p.Authoritative(1,start,Vector3.zero,false,0,false,0,null);return p;}
-  var client=Make(ticked);var ideal=Make(ticked);var server=Make(deckMode||args.Contains("--rider"));
+  NativeMotionPrediction Make(bool t,bool world=false){var p=new NativeMotionPrediction(world?(NativeMotionPrediction.CollisionQuery)FloorW:FloorC){Stock2=true,Ticked=t,Low=crawl!=null&&!args.Contains("--old-crouch")};p.Authoritative(1,start,Vector3.zero,false,0,false,0,null);if(fence)p.Ball=world?(Func<Vector3,float,bool>)((q,r)=>Ball(q,r,FenceShift)):(q,r)=>Ball(q,r,0);return p;}
+  var client=Make(ticked);var ideal=Make(ticked);var server=Make(deckMode||args.Contains("--rider"),true);
   if(deckMode){
    // The client's carriage is where it is now (as drawn); the world's where it is at the world's step.
    foreach(var (p,isServer) in new[]{(client,false),(ideal,false),(server,true)}){if(rider!=null)p.Deck=0;
@@ -159,6 +178,7 @@ static class JumpReconciliationCheck{
    if((due||newTick)&&credit>=1){credit-=1;nextInput=due?Math.Max(nextInput+.02,now):now+.02;var pk=new Packet{At=now+rtt/2+J(),Seq=seq,Input=input,Jump=jumpPackets>0};if(jumpPackets>0)jumpPackets--;
     if(ticked&&client.Unacknowledged(out uint first,runs)){pk.First=first;pk.Runs=runs.Select(r=>(new In{Keys=new Vector2(r[0],r[1]),Sprint=((int)r[4]&4)!=0,Crouch=((int)r[4]&2)!=0,Yaw=r[2],Deck=(int)r[4]>>3},((int)r[4]&1)!=0,(int)r[5])).ToList();sentCommand=cmds[cmds.Count-1].Index;}
     if(rng.NextDouble()>=loss)toServer.Add(pk);}
+   if(fence&&Environment.GetEnvironmentVariable("JRC_FDUMP")!=null&&t>7.3&&t<8.4)Console.WriteLine($"F t={t:F3} cl={client.Position.x:F3},{client.Position.y:F3},{client.Position.z:F2} cvis={client.VisualPosition.x:F3},{client.VisualPosition.y:F3} id={ideal.Position.x:F3},{ideal.Position.y:F3},{ideal.Position.z:F2} g{(Get<bool>(ideal,"grounded")?1:0)} sv={server.Position.x:F3},{server.Position.y:F3},{server.Position.z:F2} g{(Get<bool>(server,"grounded")?1:0)} svv={server.Velocity.x:F2},{server.Velocity.y:F2}");
    var dw=(Environment.GetEnvironmentVariable("JRC_DUMP")??"0:0").Split(':');if(t>float.Parse(dw[0])&&t<float.Parse(dw[1])){var lc=Get<Vector3>(client,"local");var li=Get<Vector3>(ideal,"local");var ls=OwnAt(server);Console.WriteLine($"D t={t:F3} cl={lc.z:F3},{lc.y:F3} id={li.z:F3},{li.y:F3} sv={ls.z:F3},{ls.y:F3} cd={client.Deck} sd={server.Deck} cv={client.Velocity.z:F2},{client.Velocity.y:F2} iv={ideal.Velocity.z:F2} sv={server.Velocity.z:F2},{server.Velocity.y:F2} cmds={client.Commands.Count} corr={Get<Vector3>(client,"correction").z:F3} vis={client.VisualPosition.z:F3} ivis={ideal.VisualPosition.z:F3}");}
    if(rider!=null&&Environment.GetEnvironmentVariable("JRC_RDUMP")!=null&&t>4.9&&t<7){var cl=Get<Vector3>(client,"local");var pb=Get<System.Collections.Generic.Dictionary<int,Vector3>>(client,"pushedBy");pb.TryGetValue(2,out var po);Console.WriteLine($"C t={t:F3} cl={cl.z*100:F1} sv={OwnAt(server).z*100:F1} corr={Get<Vector3>(client,"correction").z*100:F1} B={(client.Riders.Count>0?client.Riders[0].At.z*100:0):F1} Bp={(client.Riders.Count>0?client.Riders[0].Pace.z*100:0):F0} Bt={(client.Riders.Count>0?client.Riders[0].Tick:0)} push={po.z*100:F1} cv={client.Velocity.z:F2} cmds={client.Commands.Count}");}
    var dev=client.VisualPosition-(deckMode?ideal.VisualPosition:ideal.Position);var corr=deckMode?Get<Vector3>(client,"correction"):client.VisualPosition-client.Position;errs.Add((t,dev,corr));
@@ -182,6 +202,9 @@ static class JumpReconciliationCheck{
   if(csv)System.IO.File.WriteAllText(args[Array.IndexOf(args,"--csv")+1],"t,dt,px,py,pz,visy,visz,idealy,idealz,srvy,srvz,devy,devz\n"+string.Join("\n",rows));
   // By the tick the answer is the client's own tick: nothing to correct but a stall now and then (the world here is
   // the client's own body).
+  // (the lip is a matter of height: a lost tick's horizontal cost, ~9 cm at 2 % loss, is 2.24's and not this case's)
+  if(fence){float vy=0;foreach(var pr in Presses)foreach(var e in errs)if(e.t>=pr&&e.t<pr+1f)vy=Mathf.Max(vy,Mathf.Abs(e.corr.y));
+   Console.WriteLine($"FENCE top={FenceTop:F2} world r={FenceWorldR:F3} worst vertical correction {vy*100:F1} cm (all {worstC*100:F1} cm)");if(vy>.012f){Console.WriteLine("FAIL: over 1.2 cm vertically around a jump by the fence");return 1;}}
   if(ticked&&sumC/n>.01){Console.WriteLine("FAIL: a mean correction of "+(sumC/n*100).ToString("F2")+" cm around the jumps");return 1;}
   return 0;}
  static float Arg(string[] a,string k,float d){int i=Array.IndexOf(a,k);return i>=0&&i+1<a.Length?float.Parse(a[i+1],System.Globalization.CultureInfo.InvariantCulture):d;}
