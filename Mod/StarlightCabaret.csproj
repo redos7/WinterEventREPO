@@ -28,6 +28,7 @@
     <EmbeddedResource Include="SnowShaders/starlight-snow-d3d11" LogicalName="CabaretShaders.snow" />
     <EmbeddedResource Include="SnowPrints/starlight-snowprint-d3d11" LogicalName="CabaretShaders.snowprint" />
     <EmbeddedResource Include="Grounds/snowmask.png" LogicalName="GroundsSnowMask.png" />
+    <EmbeddedResource Include="LiquidShaders/starlight-liquid-d3d11" LogicalName="CabaretShaders.liquid" />
     <EmbeddedResource Include="FestiveSurfaces/*.png" LogicalName="FestiveSurfaces.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FestiveFonts/*.ttf" LogicalName="FestiveFonts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FireArt/*.png" LogicalName="FireArt.%(Filename)%(Extension)" />
