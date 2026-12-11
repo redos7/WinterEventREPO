@@ -100,7 +100,7 @@ namespace StarlightCabaret
             var collider=visual.GetComponent<Collider>();
             if(primitive==PrimitiveType.Cylinder){DestroyImmediate(collider);var mesh=visual.AddComponent<MeshCollider>();mesh.sharedMesh=visual.GetComponent<MeshFilter>().sharedMesh;mesh.convex=true;collider=mesh;}
             visual.layer=LayerMask.NameToLayer("PhysGrabObject");visual.tag="Phys Grab Object";visual.AddComponent<PhysGrabObjectCollider>();
-            var renderer=visual.GetComponent<Renderer>();renderer.sharedMaterial=Look(kind,index,scale);renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+            var renderer=visual.GetComponent<Renderer>();renderer.sharedMaterial=kind=="log"?FireWorld.Bark():Look(kind,index,scale); /* 2.25 firewood (fire.rs) */renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             // 2.25: the snowman's dressing and the curling stones carry a few more parts (QuestSnowman.cs, QuestCurling.cs).
             if(kind.StartsWith("snowman_",StringComparison.Ordinal))QuestSnowman.Decorate(kind,root.transform,scale,owned);
             else if(kind.StartsWith("curling_",StringComparison.Ordinal))QuestCurling.Decorate(kind,root.transform,scale,owned);

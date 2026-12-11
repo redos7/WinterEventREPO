@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a25d0c-a2a2-77a6-9c06-12fb95683ef5",
+  "assetId": "01a25d0c-bf9b-77ba-a65f-abd3f7f7fd11",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "A wooden log tossed onto a campfire. Immediate dull wooden thump into glowing coals, a burst of bright crackles and sparks, then a soft whoosh of flame flaring up and settling. Close and dry, a single event, no music, no voices.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "A wooden log tossed onto a campfire. Immediate dull wooden thump into glowing coals, a burst of bright crackles and sparks, then a soft whoosh of flame flaring up and settling. Close and dry, a single event, no music, no voices.",
+    "duration": 1.5,
+    "prompt_influence": 0.55,
+    "output_format": "wav_mono"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a25d0c-a2a2-77a6-9c06-12fb95683ef5",
+    "format": "wav",
+    "sha256": "35bac24f5e120450e485e6ce3b79b3742db29b246cb1342dc8be4e4d0e13cd79"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-09T23:04:12.1395110+00:00"
+}

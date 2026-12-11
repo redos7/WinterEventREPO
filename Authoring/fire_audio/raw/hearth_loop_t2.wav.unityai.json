@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a25d0c-50cb-7bbb-a1d0-d1c42554a2af",
+  "assetId": "01a25d0c-6f9e-7697-86a3-ab9fe5284602",
+  "approval": "limits",
+  "limitsGrantedVia": "agent",
+  "prompt": "An indoor stone fireplace with a well-established log fire, close and dry. A deep soft warm roar of flame with gentle airflow, and only sparse quiet wood crackles and a rare soft ember tick. Calm, steady and even. Continuous ambience, no music, no voices, no clock, no rain.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "An indoor stone fireplace with a well-established log fire, close and dry. A deep soft warm roar of flame with gentle airflow, and only sparse quiet wood crackles and a rare soft ember tick. Calm, steady and even. Continuous ambience, no music, no voices, no clock, no rain.",
+    "duration": 7,
+    "prompt_influence": 0.55,
+    "output_format": "wav_mono",
+    "loop": true
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a25d0c-50cb-7bbb-a1d0-d1c42554a2af",
+    "format": "wav",
+    "sha256": "dc86f3e274830a49b1c1ff1c6480d2c520e0ad3891cb582923387eecac44aa89"
+  },
+  "pointsCost": 4,
+  "createdAt": "2026-12-09T23:03:48.3757100+00:00"
+}

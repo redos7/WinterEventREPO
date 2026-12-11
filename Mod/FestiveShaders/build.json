@@ -1,11 +1,13 @@
 {
   "editor": "6000.3.28f1",
   "target": "StandaloneWindows64/D3D11",
-  "bundle": "d768406666d0a38b2eabe3dd1a89160a61f3a34f78185e1b256f0d5ea5cdb317",
+  "bundle": "124a627759432c74b7593437b5689f668a583137fc217174e9292c8a9e9b877f",
   "sources": {
-    "Assets/Editor/FestiveBundle.cs": "98569b174054ac34a81010a900da6b05c8ee24ea6c86a4a847d907aff00ec052",
+    "Assets/Editor/FestiveBundle.cs": "e340ffbb6f53c082b5473ab5bc6bf0c7ba8560fbc6a935eabd9aa31f14bf1d69",
     "Assets/Editor/FestiveBundle.cs.meta": "546c5cfe4c8c3ded5827a17316571bdb74c1cfcc9c81116d5f7cb7f25c61831a",
     "Assets/Editor.meta": "4e3f34d7c252a1818f2b9caa6cd679a3542c47be0d5bcc9ada89ebc5f9542585",
+    "Assets/Flame.shader": "5ffcdb84c7eebc647bf4b574abe0bb7434bffae74dbba022a1f0881587e575ea",
+    "Assets/Flame.shader.meta": "0230586a21fcde9a879b03c654fca65017351b5ed259efbe0d620be8e207a132",
     "Assets/Spark.shader": "ec42e3abc257dbfa8934a5a1e2a86ecc772e41f7207ffb8c7c7b75f85a19db32",
     "Assets/Spark.shader.meta": "f5cb2042f5dd87f7f132025612e3d08c03828da201fedeeafa0d048a95447ac3",
     "Assets/Surface.shader": "df41a8f05a50f69d2dc9f40d17f3d4f022179d9ea29742d80d4f68669d21f320",

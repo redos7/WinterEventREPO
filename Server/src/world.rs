@@ -63,6 +63,9 @@ pub struct Map {
     /// Cooking points in map space, exported from the visible fires.
     #[serde(default)]
     pub fires: Vec<[f32; 3]>,
+    /// Fire sources (2.25, fire.rs): heat that melts, roasts and lights. Absent: a campfire at every cooking point.
+    #[serde(default)]
+    pub fire_sources: Vec<FireDef>,
     pub post_clues: Vec<[f32; 3]>,
     pub festival_stations: Vec<[f32; 3]>,
     pub rail_stations: Vec<[f32; 3]>,
@@ -156,6 +159,9 @@ impl Map {
         m.lay_snow();
         m.lay_festive();
         m.lay_gift_pool();
+        // (2.25 int: the firewood before the firecrackers, which stay the very last props — petards.rs.)
+        if m.fire_sources.is_empty() { m.fire_sources = m.fire_defs(); }
+        m.lay_firewood();
         m.lay_drifts();
         m.lay_petards();
         if m.schema != 1
@@ -739,6 +745,7 @@ pub struct Room {
     drinks: Vec<Drink>,
     snow: Snow,
     festive: FestiveShop,
+    fires: Fires,
     /// The last few impacts of a tumbling body on a player (tumble.rs).
     tumble_hits: Vec<TumbleHit>,
     props: Vec<Prop>,
@@ -858,6 +865,7 @@ impl Room {
         let quest = Quest::new(wing.map_or(0, |q| q.rooms.len()), epoch ^ 0x9E3779B97F4A7C15);
         let drinks = Self::drinks_new(&map);
         let snow = Self::snow_new(&map);
+        let fires = Self::fires_new(&map);
         let seats = vec![0; map.seats.len()];
         let mut made = Self {
             room,
@@ -875,6 +883,7 @@ impl Room {
             drinks,
             snow,
             festive: FestiveShop::default(),
+            fires,
             tumble_hits: Vec::new(),
             props,
             quest,
@@ -2028,6 +2037,7 @@ impl Room {
             }
         }
         self.festive_step(); // Check the final corrected positions, including seated bodies.
+        self.fire_step();
         if phys_trace() {
             self.phys_trace();
         }
@@ -2966,6 +2976,7 @@ include!("festive.rs");
 include!("festive_props.rs");
 include!("festive_gifts.rs");
 include!("petards.rs");
+include!("fire.rs");
 include!("snow.rs");
 include!("tumble.rs");
 include!("motion.rs");

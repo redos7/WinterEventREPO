@@ -74,13 +74,20 @@ namespace StarlightCabaret
             go.AddComponent<MeshRenderer>().sharedMaterials=finishes[kind];return go;
         }
 
+        // 2.25: the world's roast (0 white, .35 golden, .65 brown, 1 charred, 1.4 burnt) as Toast's progress, which goes
+        // past 1 into char.
+        internal static float RoastLook(float roast)=>roast<.35f?roast/.35f*.5f:roast<.65f?.5f+(roast-.35f)/.3f*.3f:roast<1f?.8f+(roast-.65f)/.35f*.2f:1f+(roast-1f)*1.25f;
+        static readonly int CharId=Shader.PropertyToID("_Char");
         internal void Toast(GameObject model,float progress)
         {
             var renderer=model.GetComponent<MeshRenderer>();
-            float t=Mathf.SmoothStep(0,1,progress);
+            float burnt=Mathf.Clamp01(progress-1);
+            float t=Mathf.SmoothStep(0,1,Mathf.Min(progress,1));
             if(sugar>=0)
             {
-                tint.Clear();surfaces.Roast(tint,t);renderer.SetPropertyBlock(tint,sugar);
+                tint.Clear();surfaces.Roast(tint,t);tint.SetFloat(CharId,burnt);
+                if(burnt>0&&!tint.isEmpty){var dark=Color.Lerp(Color.white,new Color(.2f,.16f,.14f),burnt);tint.SetColor(ColorId,dark);tint.SetColor(BaseId,dark);}
+                renderer.SetPropertyBlock(tint,sugar);
             }
             if(spots>=0)
             {

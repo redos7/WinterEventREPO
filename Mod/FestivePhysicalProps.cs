@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -80,7 +81,21 @@ namespace StarlightCabaret
             ulong? roast=RoastStart(item);
             bool canUse=!lit&&!roast.HasValue;
             string action;
-            if(kind==Marshmallow&&!Toasted(item))
+            bool fireWorld=state?["heat"]!=null;
+            if(fireWorld&&kind==Marshmallow&&FireRoast.TryGetValue(prop,out float roastLevel)&&(roastLevel>.04f||!Toasted(item)))
+            {
+                // Roasting is held over the fire, nothing to press: say how it is doing; a golden one is the one to eat.
+                bool burning=state["heat"]["roast"] is JArray rs&&rs.Any(r=>(int)r["prop"]==prop&&((bool?)r["burning"]??false));
+                canUse=Toasted(item)&&!burning;
+                action=burning?"Горит! Встряхните, чтобы задуть":"Маршмеллоу "+RoastStage(roastLevel)+(Toasted(item)?"  •  "+key+"  Съесть":"  •  держите над огнём");
+            }
+            else if(fireWorld&&kind==1&&!lit)
+            {
+                var root=NativeProps.Claim(prop,out _);
+                bool near=root&&NearFlame(state,root.position);
+                canUse=near;action=near?key+"  Зажечь от огня":"Поднесите к огню, чтобы зажечь";
+            }
+            else if(kind==Marshmallow&&!Toasted(item))
             {
                 var root=NativeProps.Claim(prop,out _);
                 bool near=root&&ClosestFire(state,root.position,out _);
@@ -109,6 +124,26 @@ namespace StarlightCabaret
             requestAt=Time.unscaledTime;
             NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"mode","activate"},{"kind",(int)item["kind"]},{"prop",physicalUseProp}});
         }
+        // 2.25: the roast the world reports for each marshmallow (FireWorld fills it from festive.heat).
+        internal static readonly Dictionary<int,float> FireRoast=new Dictionary<int,float>();
+        internal static Transform ActiveModel(int prop)=>shop?shop.PhysicalFestiveModel(prop):null;
+        static string RoastStage(float r)=>r>=1f?"подгорел":r>=.65f?"румяный":r>=.35f?"золотистый":r>.04f?"теплеет":"белый";
+        // Whether the world can light a sparkler here: a fire's flame, a lit candle or another burning sparkler near it.
+        static bool NearFlame(JObject state,Vector3 at)
+        {
+            if(state?["heat"]?["fires"] is JArray fires)
+                foreach(var f in fires)
+                {
+                    if(!(f["at"] is JArray a)||((float?)f["level"]??1)<.15f)continue;
+                    var d=new Vector3((float)a[0],(float)a[1],(float)a[2])-at;bool candle=(string)f["kind"]=="candle";
+                    if(candle?d.magnitude<.45f:new Vector2(d.x,d.z).magnitude<((float?)f["r"]??.45f)+.75f&&d.y>-1.2f&&d.y<.4f)return true;
+                }
+            if(state?["events"] is JArray events)
+                foreach(var e in events)
+                    if((int)e["kind"]==1&&e["prop"]!=null&&(ulong)e["until"]>NativeCabaretClient.FestiveTick)
+                    {var other=NativeProps.Claim((int)e["prop"],out _);if(other&&(other.position-at).magnitude<.5f)return true;}
+            return false;
+        }
         internal Transform PhysicalFestiveModel(int prop)
         {
             return WorldItem(prop)!=null&&physicalViews.TryGetValue(prop,out var view)&&view.Model&&view.Model.activeInHierarchy?view.Model.transform:null;
@@ -136,6 +171,8 @@ namespace StarlightCabaret
                 {
                     var start=RoastStart(item);bool toasted=Toasted(item);
                     float progress=toasted?1:start.HasValue?RoastProgress(tick,start.Value):0;
+                    // 2.25: as roasted as the world says (white, golden, brown, charred: up to 1.4).
+                    if(FireRoast.TryGetValue(prop,out float roasted))progress=FestiveItemArt.RoastLook(roasted);
                     if(progress!=view.Colour){art.Toast(view.Model,progress);view.Colour=progress;}
                     if(root.gameObject.activeInHierarchy)
                     {
