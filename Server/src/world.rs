@@ -2282,11 +2282,13 @@ struct Undo {
 /// (2.24 int) A step was run on a guessed tick that came otherwise (a press, a turn, keys let go): the player is put
 /// back as it was before that step (the guessed steps are the newest), so the ticks run again exactly as its client ran them (a press at a landing
 /// otherwise came a step late or after a step too many, and the hop was another: 35 cm in the stand at no delay).
-/// Others see the body go back by those steps. Not across a seat, a fall, a warp or a change of posture.
+/// Others see the body go back by those steps. Not across a seat, a fall, a warp, a change of posture or a ride in the train.
 fn undo_guess(p: &mut Player, physics: &mut PhysicsWorld, index: u32) {
     let Some(at) = p.guess_log.iter().position(|g| g.0 == index) else { return };
     let (_, u) = p.guess_log.drain(at..).next().unwrap();
-    if u.warp != p.warp || u.crouched != p.crouched || p.tumble.is_some() || p.seat.is_some() || p.role.flying {
+    // (2.28 reg-b) Nor on a moving carriage: the step's world position is behind the carriage by the time the tick comes
+    // (4.6 m/s: ~9 cm a tick), so putting it back threw the rider along the carriage and, at its end boards, off it.
+    if u.warp != p.warp || u.crouched != p.crouched || p.tumble.is_some() || p.seat.is_some() || p.deck.is_some() || p.role.flying {
         return;
     }
     let rb = &mut physics.bodies[p.body];
