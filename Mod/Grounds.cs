@@ -370,12 +370,15 @@ namespace StarlightCabaret
             var pbr = doc["materials"][(int)primitive["material"]]["pbrMetallicRoughness"];
             var image = doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
             var map = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Grounds " + file, filterMode = FilterMode.Trilinear, anisoLevel = 2, wrapMode = TextureWrapMode.Clamp }; owned.Add(map);
-            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), true)) throw new InvalidDataException("Invalid colour map in " + file);
+            if (!ImageConversion.LoadImage(map, source.ImageBytes(image), file != "MarketStall")) throw new InvalidDataException("Invalid colour map in " + file);
+            if (file == "MarketStall") { map.Compress(true); map.Apply(true, true); } // 2.25: DXT1, 2.7 MB instead of 21 MB
             var paint = new Material(WardrobeModels.LitShader()) { name = "Grounds " + file }; owned.Add(paint);
             if (paint.HasProperty("_MainTex")) paint.SetTexture("_MainTex", map); if (paint.HasProperty("_BaseMap")) paint.SetTexture("_BaseMap", map);
             if (file == "MarketStall")
             {
                 StallFinishes.Apply(source, primitive, paint, owned);
+                // 2.25: the stall takes the same faint night fill as the other grounds props, so its walls read in the dark.
+                if (paint.HasProperty("_EmissionColor")) { if (paint.HasProperty("_EmissionMap")) paint.SetTexture("_EmissionMap", map); paint.SetColor("_EmissionColor", new Color(.05f, .055f, .07f) * NightLevels.Glow); paint.EnableKeyword("_EMISSION"); paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
                 return models[file] = (mesh, paint);
             }
             if (paint.HasProperty("_Glossiness")) paint.SetFloat("_Glossiness", .12f); if (paint.HasProperty("_Smoothness")) paint.SetFloat("_Smoothness", .12f); if (paint.HasProperty("_Metallic")) paint.SetFloat("_Metallic", 0);
