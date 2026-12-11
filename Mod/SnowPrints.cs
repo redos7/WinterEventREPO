@@ -669,11 +669,11 @@ namespace StarlightCabaret
         // ---------------------------------------------------------------- trodden strips
         // Where many feet go the snow is trodden into one broken strip: the footfalls of the last 45 s are counted in
         // cells of 0.9 m; from the fifth on a cell gets one Tread mark (it is kept fresh while feet keep coming), and in a
-        // cell trodden more than a dozen times only every other footfall leaves a hole of its own. So a crowd's path reads
+        // cell trodden more than nine times only every third footfall leaves a hole of its own. So a crowd's path reads
         // as a path, and the holes do not pile up past what the eye can take in.
         sealed class TreadCell { internal int Count; internal float Last; internal Chunk Chunk; internal int Index, Serial; }
         readonly Dictionary<long, TreadCell> treads = new Dictionary<long, TreadCell>();
-        const float TreadGrid = .9f; const int TreadAfter = 5, TreadBusy = 12;
+        const float TreadGrid = .9f; const int TreadAfter = 5, TreadBusy = 9;
         internal static int Treads, Skipped;
         // true: this footfall still leaves its own hole
         bool Tread(Vector3 point, float now) => Tread(point, now, out _);
@@ -700,7 +700,7 @@ namespace StarlightCabaret
                     if (lastChunk != null) { c.Chunk = lastChunk; c.Index = lastIndex; c.Serial = lastChunk.Serial[lastIndex]; Treads++; }
                 }
             }
-            bool hole = !live || c.Count <= TreadBusy || (c.Count & 1) == 0;
+            bool hole = !live || c.Count <= TreadBusy || c.Count % 3 == 0;
             if (!hole) Skipped++;
             return hole;
         }
@@ -1170,7 +1170,8 @@ namespace StarlightCabaret
             if (AsSnow && !packed) Stamp(Kind.Trod, point + forward * (.03f - (halo - .78f * stretch) * .5f), normal, forward, .62f * 1.26f, halo * 1.1f, left);
             lastChunk = null;
             Stamp(Kind.Foot, point, normal, forward, FootWidth, FootLength * stretch, left);
-            if (packed && lastChunk != null) { lastChunk.Fill[lastIndex] = .4f; lastChunk.Stage[lastIndex] = (byte)(.4f * Stages); Rows(lastChunk, lastIndex); lastChunk.UvDirty = true; }
+            // (steps-e: .4 left the patch freckled with ringed holes seen from above; .62 = a soft shallow dimple in the packed snow)
+            if (packed && lastChunk != null) { lastChunk.Fill[lastIndex] = .62f; lastChunk.Stage[lastIndex] = (byte)(.62f * Stages); Rows(lastChunk, lastIndex); lastChunk.UvDirty = true; }
         }
 
         internal static int Calls, Unknown;
