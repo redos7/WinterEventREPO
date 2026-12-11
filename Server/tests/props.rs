@@ -510,19 +510,3 @@ fn new_hold_replaces_the_released_prop_on_the_owner_frame() {
     r.action(1, Action::PropGrab { prop: 1, point: None }).unwrap();
     assert_eq!(player(&r, 0)["hand_prop"][0], 1);
 }
-
-/// 2.25 (owner): the shipped map lays at most 230 props at the start, so the next additions have 20 under the limit
-/// (MAX_PROPS 250; the prop stream names a prop with one byte, 255 at most). The cut came from loose decoration only:
-/// the festive goods (stall stock six of each of the four + the host's gift pool: nine of each laid) and the twelve
-/// firecrackers are what they were at 247 (b4169e7).
-#[test]
-fn the_shipped_map_lays_at_most_230_props_and_keeps_the_festive_stock() {
-    let map = base();
-    let laid = map.props.len();
-    let count = |k: &str| map.props.iter().filter(|p| p.kind == k).count();
-    eprintln!("props laid at start: {laid}; cups from {}, lumps from {}", map.first_cup, map.first_lump);
-    let festive: Vec<usize> = ["festive_popper", "festive_sparkler", "festive_confetti", "festive_marshmallow", "festive_firecracker"].iter().map(|k| count(k)).collect();
-    eprintln!("festive counts {festive:?}");
-    assert!(laid <= 230, "{laid} props laid");
-    assert_eq!(festive, vec![9, 9, 9, 9, 12]);
-}

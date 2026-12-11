@@ -373,8 +373,13 @@ def lodge():
     P.lantern = dict(anchor=r3(lamp_pin), position=r3([lamp_pin[0], lamp_pin[1] - .5, lamp_pin[2]]), axis=r3(F.d([1, 0, 0])))
     P.layout = [('Campfire', P.fire, 20, 0.9), ('PlankTable', P.table['at'], P.table['face'], 1), ('BrokenChair', P.chair['at'], P.chair['face'], 1),
                 ('Sled', F.p([3.35, 0, -2.4]), (90 - 16.0 + 75) % 360, 1), ('Signpost', [-16.6, 0, 22.9], 255, 1)]
-    # (2.25 reg, owner: props headroom) the lodge's spare planks, keg, loft crate and trunk taken out (5 props).
-    P.loose = []
+    P.loose = [
+        ('plank', [1.6, .035, -1.55], [.25, .06, 1.5], 3.0, 70),
+        ('plank', [-.35, .08, .5], [.25, .06, 1.6], 3.0, -25),
+        ('keg', [-2.1, .40, -1.6], None, 9.0, 0),
+        ('crate', [-1.95, LOFT + .2, 1.3], [.4, .4, .4], 1.4, 12),
+        ('trunk', [-2.0, LOFT + .23, -1.2], [.9, .45, .5], 5.0, 90),
+    ]
     return P
 
 
@@ -436,8 +441,8 @@ def wagon():
     page(L1 + .12, 1.002, -.55, 80, 'Путевой лист.\nВагон почтовый № 4, полуночный рейс.\n\nГруз: мешков — 3, посылок — 12, депеша — 1 '
          '(под печатью со звездой).\n\nДо станции не дошёл. Стрелку перевели не туда.')
     P.loose = [('parcel_red', [4.6, None, 2.9], [.35, .35, .35], .8, 20), ('parcel_gold', [5.4, None, 2.2], [.35, .35, .35], .8, -35),
-               ('parcel_blue', [3.1, None, 2.7], [.35, .35, .35], .8, 60), ('parcel_green', [6.1, None, 1.2], [.35, .35, .35], .8, 5)]
-    # (2.25 reg, owner: props headroom) the two spare crates by the wagon taken out; the four parcels of the story stay.
+               ('parcel_blue', [3.1, None, 2.7], [.35, .35, .35], .8, 60), ('parcel_green', [6.1, None, 1.2], [.35, .35, .35], .8, 5),
+               ('crate', [1.6, None, -2.6], [.6, .6, .6], 2.0, 15), ('crate', [2.2, None, -3.3], [.6, .6, .6], 2.0, -10)]
     P.sounds.append(dict(clip='places-wagon-groan', at=r3(F.p([4.2, 1.5, -.9])), near=2, far=18, level=.4, loop=True))
     return P
 
