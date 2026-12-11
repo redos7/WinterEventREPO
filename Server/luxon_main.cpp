@@ -370,7 +370,7 @@ public:
     game->custom_props[std::string("native_crouch")] = true;
     game->custom_props[std::string("native_camera_pose")] = true;
     game->custom_props[std::string("native_props")] = true;
-    game->custom_props[std::string("native_costume_max")] = int32_t(10);
+    game->custom_props[std::string("native_costume_max")] = int32_t(43);
     game->lobby_props = {"server_name", "native_protocol", "native_map_sha256"};
   }
   void bridge_lost() { lost(); }

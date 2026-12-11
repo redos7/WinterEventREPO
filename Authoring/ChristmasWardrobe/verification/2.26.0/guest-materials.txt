@@ -1,0 +1,166 @@
+34 front pixels 467630 bbox (501,82) to (1034,1515)
+34 | portrait crop 341 707 853
+34 rear pixels 471358 bbox (501,84) to (1034,1517)
+34 | Pippa | expected StarlightCabaret/Wardrobe/Pippa | allow built-in before shader bundle False
+34 | Christmas wardrobe • Pippa • Head [0] | surface | Standard | supported True | PASS
+34 | Christmas wardrobe • Pippa • Head [1] | ambient | StarlightCabaret/Wardrobe/Pippa | supported True | PASS
+34 | Christmas wardrobe • Pippa • Head [1] | StarlightCabaret/Wardrobe/Pippa | _Color RGBA(0.9253, 0.7292, 1.0000, 1.0000)
+34 | Pippa • Head.EarUpright [0] | surface | Standard | supported True | PASS
+34 | Pippa • Head.EarFolded [0] | surface | Standard | supported True | PASS
+34 | Christmas wardrobe • Pippa • Body [0] | surface | Standard | supported True | PASS
+34 | Christmas wardrobe • Pippa • Body [1] | ambient | StarlightCabaret/Wardrobe/Pippa | supported True | PASS
+34 | Christmas wardrobe • Pippa • Body [1] | StarlightCabaret/Wardrobe/Pippa | _Color RGBA(0.9253, 0.7292, 1.0000, 1.0000)
+34 | Christmas wardrobe • Pippa • Waist [0] | surface | Standard | supported True | PASS
+34 | Christmas wardrobe • Pippa • Waist [1] | ambient | StarlightCabaret/Wardrobe/Pippa | supported True | PASS
+34 | Christmas wardrobe • Pippa • Waist [1] | StarlightCabaret/Wardrobe/Pippa | _Color RGBA(0.9253, 0.7292, 1.0000, 1.0000)
+34 | Christmas wardrobe • Pippa • LegLeft [0] | surface | Standard | supported True | PASS
+34 | Christmas wardrobe • Pippa • LegRight [0] | surface | Standard | supported True | PASS
+34 | Pippa • Head.EarUpright | local transform change 0.064151 | rotation (0.00, 0.00, 357.45) to (0.00, 0.00, 0.23) | position (0.0937, 0.4372, 0.2408) to (0.0937, 0.4372, 0.2408) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+34 | Pippa • Head.EarFolded | local transform change 0.080465 | rotation (0.00, 0.00, 354.97) to (0.00, 0.00, 0.67) | position (-0.0937, 0.4372, 0.2408) to (-0.0937, 0.4372, 0.2408) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+34 | Christmas wardrobe • Pippa • Head [1] | max _Color delta 0.241446 | end RGBA(0.9996, 0.9589, 1.0000, 1.0000)
+34 | Christmas wardrobe • Pippa • Body [1] | max _Color delta 0.241446 | end RGBA(0.9996, 0.9589, 1.0000, 1.0000)
+34 | Christmas wardrobe • Pippa • Waist [1] | max _Color delta 0.241446 | end RGBA(0.9996, 0.9589, 1.0000, 1.0000)
+34 | Pippa | sockets 5/5, animated 2/2, moved 2, changed lamps 3/3
+35 front pixels 470558 bbox (462,82) to (1073,1507)
+35 | portrait crop 344 704 848
+35 rear pixels 467603 bbox (462,84) to (1073,1517)
+35 | Odette | expected StarlightCabaret/Wardrobe/Odette | allow built-in before shader bundle False
+35 | Christmas wardrobe • Odette • Head [0] | surface | Standard | supported True | PASS
+35 | Christmas wardrobe • Odette • Head [1] | ambient | StarlightCabaret/Wardrobe/Odette | supported True | PASS
+35 | Christmas wardrobe • Odette • Head [1] | StarlightCabaret/Wardrobe/Odette | _Color RGBA(0.5694, 0.9429, 1.0000, 1.0000)
+35 | Odette • Head.SwanWing0 [0] | surface | Standard | supported True | PASS
+35 | Odette • Head.SwanWing0 [1] | ambient | StarlightCabaret/Wardrobe/Odette | supported True | PASS
+35 | Odette • Head.SwanWing0 [1] | StarlightCabaret/Wardrobe/Odette | _Color RGBA(0.5694, 0.9429, 1.0000, 1.0000)
+35 | Odette • Head.SwanWing1 [0] | surface | Standard | supported True | PASS
+35 | Odette • Head.SwanWing1 [1] | ambient | StarlightCabaret/Wardrobe/Odette | supported True | PASS
+35 | Odette • Head.SwanWing1 [1] | StarlightCabaret/Wardrobe/Odette | _Color RGBA(0.5694, 0.9429, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • Body [0] | surface | Standard | supported True | PASS
+35 | Christmas wardrobe • Odette • Body [1] | ambient | StarlightCabaret/Wardrobe/Odette | supported True | PASS
+35 | Christmas wardrobe • Odette • Body [1] | StarlightCabaret/Wardrobe/Odette | _Color RGBA(0.5694, 0.9429, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • Waist [0] | surface | Standard | supported True | PASS
+35 | Christmas wardrobe • Odette • Waist [1] | ambient | StarlightCabaret/Wardrobe/Odette | supported True | PASS
+35 | Christmas wardrobe • Odette • Waist [1] | StarlightCabaret/Wardrobe/Odette | _Color RGBA(0.5694, 0.9429, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • LegLeft [0] | surface | Standard | supported True | PASS
+35 | Christmas wardrobe • Odette • LegLeft [1] | ambient | StarlightCabaret/Wardrobe/Odette | supported True | PASS
+35 | Christmas wardrobe • Odette • LegLeft [1] | StarlightCabaret/Wardrobe/Odette | _Color RGBA(0.5694, 0.9429, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • LegRight [0] | surface | Standard | supported True | PASS
+35 | Christmas wardrobe • Odette • LegRight [1] | ambient | StarlightCabaret/Wardrobe/Odette | supported True | PASS
+35 | Christmas wardrobe • Odette • LegRight [1] | StarlightCabaret/Wardrobe/Odette | _Color RGBA(0.5694, 0.9429, 1.0000, 1.0000)
+35 | Odette • Head.SwanWing0 | local transform change 0.072211 | rotation (0.00, 0.00, 357.00) to (0.00, 0.00, 357.00) | position (0.1129, 0.3351, 0.2474) to (0.1129, 0.3351, 0.2474) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+35 | Odette • Head.SwanWing1 | local transform change 0.072199 | rotation (0.00, 0.00, 3.00) to (0.00, 0.00, 3.00) | position (-0.1129, 0.3351, 0.2474) to (-0.1129, 0.3351, 0.2474) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • Head [1] | max _Color delta 0.345522 | end RGBA(0.9111, 0.9942, 1.0000, 1.0000)
+35 | Odette • Head.SwanWing0 [1] | max _Color delta 0.345522 | end RGBA(0.9111, 0.9942, 1.0000, 1.0000)
+35 | Odette • Head.SwanWing1 [1] | max _Color delta 0.345522 | end RGBA(0.9111, 0.9942, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • Body [1] | max _Color delta 0.345522 | end RGBA(0.9111, 0.9942, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • Waist [1] | max _Color delta 0.345522 | end RGBA(0.9111, 0.9942, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • LegLeft [1] | max _Color delta 0.345522 | end RGBA(0.9111, 0.9942, 1.0000, 1.0000)
+35 | Christmas wardrobe • Odette • LegRight [1] | max _Color delta 0.345522 | end RGBA(0.9111, 0.9942, 1.0000, 1.0000)
+35 | Odette | sockets 5/5, animated 2/2, moved 2, changed lamps 7/7
+36 front pixels 529316 bbox (472,83) to (1063,1513)
+36 | portrait crop 342 707 851
+36 rear pixels 535940 bbox (472,83) to (1063,1508)
+36 | Marta | expected StarlightCabaret/Wardrobe/Marta | allow built-in before shader bundle False
+36 | Christmas wardrobe • Marta • Head [0] | surface | Standard | supported True | PASS
+36 | Christmas wardrobe • Marta • Head [1] | ambient | StarlightCabaret/Wardrobe/Marta | supported True | PASS
+36 | Christmas wardrobe • Marta • Head [1] | StarlightCabaret/Wardrobe/Marta | _Color RGBA(1.0000, 0.8002, 0.6203, 1.0000)
+36 | Christmas wardrobe • Marta • Body [0] | surface | Standard | supported True | PASS
+36 | Christmas wardrobe • Marta • Body [1] | ambient | StarlightCabaret/Wardrobe/Marta | supported True | PASS
+36 | Christmas wardrobe • Marta • Body [1] | StarlightCabaret/Wardrobe/Marta | _Color RGBA(1.0000, 0.8002, 0.6203, 1.0000)
+36 | Christmas wardrobe • Marta • Waist [0] | surface | Standard | supported True | PASS
+36 | Christmas wardrobe • Marta • Waist [1] | ambient | StarlightCabaret/Wardrobe/Marta | supported True | PASS
+36 | Christmas wardrobe • Marta • Waist [1] | StarlightCabaret/Wardrobe/Marta | _Color RGBA(1.0000, 0.8002, 0.6203, 1.0000)
+36 | Marta • Waist.RibbonLeft [0] | surface | Standard | supported True | PASS
+36 | Marta • Waist.RibbonRight [0] | surface | Standard | supported True | PASS
+36 | Christmas wardrobe • Marta • LegLeft [0] | surface | Standard | supported True | PASS
+36 | Christmas wardrobe • Marta • LegRight [0] | surface | Standard | supported True | PASS
+36 | Marta • Waist.RibbonLeft | local transform change 0.082299 | rotation (0.00, 0.00, 355.77) to (0.00, 0.00, 7.65) | position (0.0210, 0.2030, -0.4000) to (0.0210, 0.2030, -0.4000) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+36 | Marta • Waist.RibbonRight | local transform change 0.069327 | rotation (0.00, 0.00, 3.35) to (0.00, 0.00, 7.44) | position (-0.0210, 0.2030, -0.4000) to (-0.0210, 0.2030, -0.4000) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+36 | Christmas wardrobe • Marta • Head [1] | max _Color delta 0.277355 | end RGBA(1.0000, 0.9408, 0.8594, 1.0000)
+36 | Christmas wardrobe • Marta • Body [1] | max _Color delta 0.277355 | end RGBA(1.0000, 0.9408, 0.8594, 1.0000)
+36 | Christmas wardrobe • Marta • Waist [1] | max _Color delta 0.277355 | end RGBA(1.0000, 0.9408, 0.8594, 1.0000)
+36 | Marta | sockets 5/5, animated 2/2, moved 2, changed lamps 3/3
+37 front pixels 560182 bbox (190,82) to (1123,1504)
+37 | portrait crop 144 322 1248
+37 rear pixels 611428 bbox (412,83) to (1345,1517)
+37 | Vesper | expected StarlightCabaret/Wardrobe/Vesper | allow built-in before shader bundle False
+37 | Christmas wardrobe • Vesper • Head [0] | surface | Standard | supported True | PASS
+37 | Christmas wardrobe • Vesper • Head [1] | ambient | StarlightCabaret/Wardrobe/Vesper | supported True | PASS
+37 | Christmas wardrobe • Vesper • Head [1] | StarlightCabaret/Wardrobe/Vesper | _Color RGBA(0.4555, 0.9585, 0.9540, 1.0000)
+37 | Christmas wardrobe • Vesper • Body [0] | surface | Standard | supported True | PASS
+37 | Christmas wardrobe • Vesper • Body [1] | ambient | StarlightCabaret/Wardrobe/Vesper | supported True | PASS
+37 | Christmas wardrobe • Vesper • Body [1] | StarlightCabaret/Wardrobe/Vesper | _Color RGBA(0.4555, 0.9585, 0.9540, 1.0000)
+37 | Vesper • Body.MothWing0 [0] | surface | Standard | supported True | PASS
+37 | Vesper • Body.MothWing0 [1] | ambient | StarlightCabaret/Wardrobe/Vesper | supported True | PASS
+37 | Vesper • Body.MothWing0 [1] | StarlightCabaret/Wardrobe/Vesper | _Color RGBA(0.4555, 0.9585, 0.9540, 1.0000)
+37 | Vesper • Body.MothWing1 [0] | surface | Standard | supported True | PASS
+37 | Vesper • Body.MothWing1 [1] | ambient | StarlightCabaret/Wardrobe/Vesper | supported True | PASS
+37 | Vesper • Body.MothWing1 [1] | StarlightCabaret/Wardrobe/Vesper | _Color RGBA(0.4555, 0.9585, 0.9540, 1.0000)
+37 | Christmas wardrobe • Vesper • Waist [0] | surface | Standard | supported True | PASS
+37 | Christmas wardrobe • Vesper • Waist [1] | ambient | StarlightCabaret/Wardrobe/Vesper | supported True | PASS
+37 | Christmas wardrobe • Vesper • Waist [1] | StarlightCabaret/Wardrobe/Vesper | _Color RGBA(0.4555, 0.9585, 0.9540, 1.0000)
+37 | Christmas wardrobe • Vesper • LegLeft [0] | surface | Standard | supported True | PASS
+37 | Christmas wardrobe • Vesper • LegLeft [1] | ambient | StarlightCabaret/Wardrobe/Vesper | supported True | PASS
+37 | Christmas wardrobe • Vesper • LegLeft [1] | StarlightCabaret/Wardrobe/Vesper | _Color RGBA(0.4555, 0.9585, 0.9540, 1.0000)
+37 | Christmas wardrobe • Vesper • LegRight [0] | surface | Standard | supported True | PASS
+37 | Christmas wardrobe • Vesper • LegRight [1] | ambient | StarlightCabaret/Wardrobe/Vesper | supported True | PASS
+37 | Christmas wardrobe • Vesper • LegRight [1] | StarlightCabaret/Wardrobe/Vesper | _Color RGBA(0.4555, 0.9585, 0.9540, 1.0000)
+37 | Vesper • Body.MothWing0 | local transform change 0.121711 | rotation (0.00, 7.42, 0.00) to (0.00, 346.07, 0.00) | position (0.0822, 0.1836, -0.3547) to (0.0822, 0.1836, -0.3547) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+37 | Vesper • Body.MothWing1 | local transform change 0.121700 | rotation (0.00, 352.58, 0.00) to (0.00, 13.97, 0.00) | position (-0.0822, 0.1836, -0.3547) to (-0.0822, 0.1836, -0.3547) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+37 | Christmas wardrobe • Vesper • Head [1] | max _Color delta 0.296792 | end RGBA(0.6743, 0.7589, 0.9732, 1.0000)
+37 | Christmas wardrobe • Vesper • Body [1] | max _Color delta 0.296792 | end RGBA(0.6743, 0.7589, 0.9732, 1.0000)
+37 | Vesper • Body.MothWing0 [1] | max _Color delta 0.296792 | end RGBA(0.6743, 0.7589, 0.9732, 1.0000)
+37 | Vesper • Body.MothWing1 [1] | max _Color delta 0.296792 | end RGBA(0.6743, 0.7589, 0.9732, 1.0000)
+37 | Christmas wardrobe • Vesper • Waist [1] | max _Color delta 0.296792 | end RGBA(0.6743, 0.7589, 0.9732, 1.0000)
+37 | Christmas wardrobe • Vesper • LegLeft [1] | max _Color delta 0.296792 | end RGBA(0.6743, 0.7589, 0.9732, 1.0000)
+37 | Christmas wardrobe • Vesper • LegRight [1] | max _Color delta 0.296792 | end RGBA(0.6743, 0.7589, 0.9732, 1.0000)
+37 | Vesper | sockets 5/5, animated 2/2, moved 2, changed lamps 7/7
+38 front pixels 465057 bbox (458,82) to (1077,1510)
+38 | portrait crop 343 705 850
+38 rear pixels 464781 bbox (458,83) to (1077,1510)
+38 | Belle | expected StarlightCabaret/Wardrobe/Belle | allow built-in before shader bundle False
+38 | Christmas wardrobe • Belle • Head [0] | surface | Standard | supported True | PASS
+38 | Christmas wardrobe • Belle • Head [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Christmas wardrobe • Belle • Head [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Belle • Head.Pony0 [0] | surface | Standard | supported True | PASS
+38 | Belle • Head.Pony0 [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Belle • Head.Pony0 [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Belle • Head.Pony1 [0] | surface | Standard | supported True | PASS
+38 | Belle • Head.Pony1 [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Belle • Head.Pony1 [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Belle • Head.Pony2 [0] | surface | Standard | supported True | PASS
+38 | Belle • Head.Pony2 [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Belle • Head.Pony2 [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Belle • Head.Pony3 [0] | surface | Standard | supported True | PASS
+38 | Belle • Head.Pony3 [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Belle • Head.Pony3 [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Christmas wardrobe • Belle • Body [0] | surface | Standard | supported True | PASS
+38 | Christmas wardrobe • Belle • Body [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Christmas wardrobe • Belle • Body [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Belle • Body.Windup [0] | surface | Standard | supported True | PASS
+38 | Belle • Body.Windup [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Belle • Body.Windup [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Christmas wardrobe • Belle • Waist [0] | surface | Standard | supported True | PASS
+38 | Christmas wardrobe • Belle • Waist [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Christmas wardrobe • Belle • Waist [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Christmas wardrobe • Belle • LegLeft [0] | surface | Standard | supported True | PASS
+38 | Christmas wardrobe • Belle • LegLeft [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Christmas wardrobe • Belle • LegLeft [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Christmas wardrobe • Belle • LegRight [0] | surface | Standard | supported True | PASS
+38 | Christmas wardrobe • Belle • LegRight [1] | ambient | StarlightCabaret/Wardrobe/Belle | supported True | PASS
+38 | Christmas wardrobe • Belle • LegRight [1] | StarlightCabaret/Wardrobe/Belle | _Color RGBA(0.9838, 0.9838, 0.9838, 1.0000)
+38 | Belle • Head.Pony0 | local transform change 0.998637 | rotation (0.00, 323.64, 0.00) to (0.00, 306.81, 0.00) | position (0.0000, 0.2570, 0.2540) to (0.0000, 0.2725, 0.2540) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+38 | Belle • Head.Pony1 | local transform change 0.998637 | rotation (0.00, 323.64, 0.00) to (0.00, 306.81, 0.00) | position (0.0000, 0.2729, 0.2540) to (0.0000, 0.2573, 0.2540) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+38 | Belle • Head.Pony2 | local transform change 0.998637 | rotation (0.00, 323.64, 0.00) to (0.00, 306.81, 0.00) | position (0.0000, 0.2570, 0.2540) to (0.0000, 0.2725, 0.2540) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+38 | Belle • Head.Pony3 | local transform change 0.998637 | rotation (0.00, 323.64, 0.00) to (0.00, 306.81, 0.00) | position (0.0000, 0.2729, 0.2540) to (0.0000, 0.2573, 0.2540) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+38 | Belle • Body.Windup | local transform change 0.998576 | rotation (0.00, 0.00, 22.24) to (0.00, 0.00, 292.50) | position (0.0000, 0.1243, -0.3579) to (0.0000, 0.1243, -0.3579) | scale (1.0000, 1.0000, 1.0000) to (1.0000, 1.0000, 1.0000)
+38 | Christmas wardrobe • Belle • Head [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Belle • Head.Pony0 [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Belle • Head.Pony1 [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Belle • Head.Pony2 [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Belle • Head.Pony3 [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Christmas wardrobe • Belle • Body [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Belle • Body.Windup [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Christmas wardrobe • Belle • Waist [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Christmas wardrobe • Belle • LegLeft [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Christmas wardrobe • Belle • LegRight [1] | max _Color delta 0.490507 | end RGBA(0.7006, 0.7006, 0.7006, 1.0000)
+38 | Belle | sockets 5/5, animated 5/5, moved 5, changed lamps 10/10

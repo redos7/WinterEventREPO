@@ -181,7 +181,7 @@ fn christmas_wardrobe_is_bounded_per_real_human() {
     let mut r = room();
     r.join(1, "first".into()).unwrap();
     r.join(2, "second".into()).unwrap();
-    for preset in 0..=10 {
+    for preset in (0..=10).chain(29..=43) {
         r.action(1, Action::Costume { preset }).unwrap();
         assert_eq!(r.snapshot()["players"][0]["costume"], preset);
         assert_eq!(r.snapshot()["players"][1]["costume"], 0);
@@ -192,13 +192,19 @@ fn christmas_wardrobe_is_bounded_per_real_human() {
             "costume_role_required"
         );
     }
-    assert_eq!(r.action(1, Action::Costume { preset: 29 }).unwrap_err(), "invalid_costume");
+    for preset in 44..=u8::MAX {
+        assert_eq!(r.action(1, Action::Costume { preset }).unwrap_err(), "invalid_costume");
+    }
+    assert_eq!(r.snapshot()["players"][0]["costume"], 43);
     assert_eq!(
         r.action(3, Action::Costume { preset: 1 }).unwrap_err(),
         "not_joined"
     );
-    r.leave(1).unwrap();
     r.join(3, "later".into()).unwrap();
+    let late = r.snapshot();
+    assert_eq!(late["players"][0]["costume"], 43);
+    assert_eq!(late["players"][2]["costume"], 0);
+    r.leave(1).unwrap();
     assert_eq!(r.snapshot()["players"][1]["costume"], 0);
 }
 
