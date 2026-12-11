@@ -24,7 +24,8 @@ namespace StarlightCabaret
         internal static Good[] Catalog()
         {
             var prices=NativeCabaretClient.Festive?["prices"] as JArray;var list=new List<Good>();
-            for(int k=0;k<FestiveShop.Names.Length;k++)list.Add(new Good(k,FestiveShop.Names[k],prices!=null&&k<prices.Count?(int)prices[k]:0));
+            // (2.25 int: the stall's 5th good, firecrackers, is not giftable: the world's gift kind 4 is the first drink.)
+            for(int k=0;k<FestiveShop.Names.Length&&k<FestiveShop.GiftDrink;k++)list.Add(new Good(k,FestiveShop.Names[k],prices!=null&&k<prices.Count?(int)prices[k]:0));
             for(int d=0;d<CabaretDrinks.Russian.Length&&d<6;d++)list.Add(new Good(FestiveShop.GiftDrink+d,CabaretDrinks.Russian[d],1));
             return list.ToArray();
         }
