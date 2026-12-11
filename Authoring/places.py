@@ -438,8 +438,9 @@ def wagon():
         P.notes.append(dict(at=r3(F.p([x, y, z])), along=r3(rot), size=list(size), text=text, kind='letter'))
     page(L1 + .12, 1.002, -.55, 80, 'Путевой лист.\nВагон почтовый № 4, полуночный рейс.\n\nГруз: мешков — 3, посылок — 12, депеша — 1 '
          '(под печатью со звездой).\n\nДо станции не дошёл. Стрелку перевели не туда.')
-    P.loose = [('parcel_red', [4.6, None, 2.9], [.35, .35, .35], .8, 20), ('parcel_gold', [5.4, None, 2.2], [.35, .35, .35], .8, -35),
-               ('parcel_blue', [3.1, None, 2.7], [.35, .35, .35], .8, 60), ('parcel_green', [6.1, None, 1.2], [.35, .35, .35], .8, 5),
+    # (2.25 reg, owner: props headroom) two of the four parcels (gold, green) taken out; the red and the blue stay by the sacks.
+    P.loose = [('parcel_red', [4.6, None, 2.9], [.35, .35, .35], .8, 20),
+               ('parcel_blue', [3.1, None, 2.7], [.35, .35, .35], .8, 60),
                ('crate', [1.6, None, -2.6], [.6, .6, .6], 2.0, 15), ('crate', [2.2, None, -3.3], [.6, .6, .6], 2.0, -10)]
     P.sounds.append(dict(clip='places-wagon-groan', at=r3(F.p([4.2, 1.5, -.9])), near=2, far=18, level=.4, loop=True))
     return P
