@@ -132,7 +132,7 @@ namespace StarlightCabaret {
    TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour,TextAlignmentOptions align){var go=new GameObject(name);go.transform.SetParent(board.transform,false);go.transform.localPosition=at;var t=go.AddComponent<TextMeshPro>();if(font)t.font=font;t.rectTransform.sizeDelta=size;
     // Sized to its box, as the room boards are: a line too tall for its box would not be drawn at all.
     t.enableAutoSizing=true;t.fontSizeMin=.5f;t.fontSizeMax=points;t.color=colour;t.alignment=align;t.richText=true;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Overflow;return t;}
-   boardTitle=Line("Title",new Vector3(0,1.42f,-.02f),new Vector2(6.2f,.62f),5.2f,new Color(1f,.82f,.35f),TextAlignmentOptions.Center);
+   boardTitle=Line("Title",new Vector3(0,1.42f,-.02f),new Vector2(6.2f,.62f),5.2f,new Color(1f,.82f,.35f),TextAlignmentOptions.Center);FestiveLettering.Restyle(boardTitle,Treatment.Marquee,FestiveLettering.Seed("score board"),false);
    boardNote=Line("Note",new Vector3(0,.98f,-.02f),new Vector2(6.2f,.36f),3.0f,new Color(.8f,.84f,.9f),TextAlignmentOptions.Center);
    boardLeft=Line("Left",new Vector3(-1.58f,-.5f,-.02f),new Vector2(2.9f,2.4f),3.0f,Color.white,TextAlignmentOptions.TopLeft);
    boardRight=Line("Right",new Vector3(1.58f,-.5f,-.02f),new Vector2(2.9f,2.4f),3.0f,Color.white,TextAlignmentOptions.TopLeft);
