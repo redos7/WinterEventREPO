@@ -23,9 +23,11 @@ namespace StarlightCabaret
             readonly bool candle, courtyard;
             readonly int candleIndex;
             readonly FlameSurface.Flipbook film;
+            internal readonly Renderer Drawn; // (FireWorld hides the tongues it redraws: those are not animated.)
 
             public Flame(Transform transform, int index, Material animatedFire)
             {
+                Drawn = transform.GetComponent<Renderer>();
                 mesh = transform.GetComponent<MeshFilter>().sharedMesh;
                 mesh.MarkDynamic();
                 rest = mesh.vertices;
@@ -87,7 +89,7 @@ namespace StarlightCabaret
 
         sealed class Spark
         {
-            readonly Transform ember;
+            internal readonly Transform ember;
             readonly Vector3 origin, scale;
             readonly bool courtyard;
             readonly float seed, period;
@@ -164,6 +166,7 @@ namespace StarlightCabaret
             veils=materials.Where(m=>m.name=="Sky cirrus"||m.name=="Sky aurora").ToArray();
             candles=root.GetComponentsInChildren<Light>(true).Where(l=>l.name.StartsWith("Table glow ")).ToArray();
             starField=root.transform.Find("Winter star field");moon=root.transform.Find("Lunar mare");cirrus=root.transform.Find("Passing cirrus");aurora=root.transform.Find("Auroral curtains");
+            FireWorld.Install(root); // 2.25: the fires drawn and following the world (FireFx)
             auroraMesh=aurora.GetComponent<MeshFilter>().sharedMesh;auroraMesh.MarkDynamic();auroraRest=auroraMesh.vertices;auroraWave=new Vector3[auroraRest.Length];
         }
         internal static bool IsAnimatedBulb(string name)=>name.StartsWith("Filament ") || name.StartsWith("Tree lamp ");
@@ -196,8 +199,8 @@ namespace StarlightCabaret
             }
             float hearthBurn = Burn(t, HearthSeed), brazierBurn = Burn(t, BrazierSeed);
             float outdoorWind = .22f + .84f * Noise(t * .63f, BrazierSeed + 1.7f);
-            foreach (var flame in flames) flame.Update(t, hearthBurn, brazierBurn, outdoorWind);
-            foreach (var spark in sparks) spark.Update(t, outdoorWind);
+            foreach (var flame in flames) if (!flame.Drawn || flame.Drawn.enabled) flame.Update(t, hearthBurn, brazierBurn, outdoorWind);
+            foreach (var spark in sparks) { var r = spark.ember.GetComponent<Renderer>(); if (!r || r.enabled) spark.Update(t, outdoorWind); }
             for(int i=0;i<banks.Length;i++)
             {
                 bool tree=banks[i].name.StartsWith("Tree lamp ");
@@ -219,7 +222,8 @@ namespace StarlightCabaret
                     continue;
                 }
                 float burn = pool.Hearth ? hearthBurn : brazierBurn;
-                pool.Lamp.intensity = pool.Intensity * (1f + .30f * burn);
+                // As strongly as the fire burns now (2.25: damped by snow, fed with logs).
+                pool.Lamp.intensity = pool.Intensity * (1f + .30f * burn) * FireWorld.LevelNear(pool.Lamp.transform.position);
                 Color color = pool.Tint;
                 color.g *= 1f + .18f * burn;
                 color.b *= 1f + .28f * burn;

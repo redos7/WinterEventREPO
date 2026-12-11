@@ -406,7 +406,8 @@ namespace StarlightCabaret
         void Update()
         {
             float t = Time.time;
-            foreach (var f in fires) if (f.light) f.light.intensity = f.level * (1 - f.seed + f.seed * (.55f + .45f * Mathf.PerlinNoise(t * 3.1f, f.level * 7)) + f.seed * .25f * Mathf.Sin(t * 11.3f + f.level));
+            foreach (var f in fires) if (f.light) f.light.intensity = f.level * (1 - f.seed + f.seed * (.55f + .45f * Mathf.PerlinNoise(t * 3.1f, f.level * 7)) + f.seed * .25f * Mathf.Sin(t * 11.3f + f.level))
+                * FireWorld.LevelNear(f.light.transform.position); // 2.25: as the fire burns (damped, fed)
         }
 
         // ---- trees of the estate model that the line's embankment would bury

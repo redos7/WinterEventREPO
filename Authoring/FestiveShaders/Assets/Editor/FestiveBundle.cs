@@ -14,8 +14,8 @@ public static class FestiveBundle
             throw new Exception("Windows Standalone build support is required");
         PlayerSettings.SetUseDefaultGraphicsAPIs(target,false);
         PlayerSettings.SetGraphicsAPIs(target,new[]{GraphicsDeviceType.Direct3D11});
-        var paths = new[]{"Assets/Surface.shader","Assets/Spark.shader"};
-        string[] names = {"StarlightCabaret/FestiveSurface","StarlightCabaret/Spark"};
+        var paths = new[]{"Assets/Surface.shader","Assets/Spark.shader","Assets/Flame.shader"};
+        string[] names = {"StarlightCabaret/FestiveSurface","StarlightCabaret/Spark","StarlightCabaret/Flame"};
         for (int i=0; i<paths.Length; ++i)
         {
             var shader=AssetDatabase.LoadAssetAtPath<Shader>(paths[i]);
