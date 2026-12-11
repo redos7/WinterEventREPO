@@ -401,11 +401,11 @@ fn wire_actions_decode_and_authoring_is_validated() {
     }
     let mut broken = value.clone();
     // Two hundred and forty in all (2.25 int: one limit for every branch), the cups, the snow and the gift pool among them
-    // (72 always laid); the festive stock, firecrackers and firewood only fill what is left. The client's prop stream
+    // (72 always laid, and the campfire's 4 logs); the festive stock and the firecrackers only fill what is left. The client's prop stream
     // names a prop with one byte, so never past 255.
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 169]);
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 165]);
     assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_err(), "more than 240 props accepted");
-    broken["props"] = Value::Array(vec![value["props"][0].clone(); 168]);
+    broken["props"] = Value::Array(vec![value["props"][0].clone(); 164]);
     assert!(Map::read(&serde_json::to_vec(&broken).unwrap()).is_ok(), "240 props refused");
 
     let mut e = Engine::new(map);
