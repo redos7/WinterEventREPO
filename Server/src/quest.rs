@@ -169,6 +169,13 @@ pub enum PuzzleDef {
     /// each sign along the line (fractions of the lap) carries a symbol, and
     /// the symbols in the order they pass open the lock before the train is back.
     Voyage { signs: Vec<f32>, symbols: usize },
+    /// 2.25 (quest_safe.rs): one member at the safe in the vault, the rest with the manual behind a wall.
+    Safe { buttons: Vec<[f32; 3]>, vault: Zone, pages: Vec<[f32; 4]>, gauge: [f32; 4] },
+    /// 2.25 (quest_snowman.rs): build the blueprint's snowman of the yard's snow in the ring, dress it, turn it.
+    Snowman { build: Zone, yard: Zone, accessories: Vec<String>, faces: Vec<[f32; 3]>, gallery: f32 },
+    /// 2.25 (quest_curling.rs): stones slid down the wing's ice to the house; alone for a score, or two teams.
+    /// `x` and the lines are map-local: the sheet's middle, and how far along it (z) each line lies.
+    Curling { sheet: Zone, x: f32, hog_near: f32, hog_far: f32, tee: f32, back: f32, rings: Vec<f32> },
     // ROOMS: new puzzle types add their variant above this line (the registry, above the enum).
 }
 /// A bell of the tune every nine tenths of a second.
@@ -260,6 +267,11 @@ pub struct QuestDef {
     /// Places in the estate where the host's hunt may hide something.
     #[serde(default)]
     pub hunt: Vec<HuntSpot>,
+    /// 2.25: ground in the wing that is snow (the snowman's yard) or ice (the curling sheet), added to the map's own.
+    #[serde(default)]
+    pub snow: Vec<SnowGround>,
+    #[serde(default)]
+    pub ice: Vec<IceDef>,
 }
 /// Somewhere a hidden thing can lie: a point about chest height over the floor (or the table) it will rest on.
 #[derive(Clone, Debug, Deserialize)]
@@ -332,6 +344,21 @@ impl QuestDef {
                         PuzzleDef::Cellar { buttons, length } => (3..=12).contains(&buttons.len()) && (2..=buttons.len()).contains(length) && buttons.iter().all(inside) && kind(&"lantern".to_string(), r),
                         PuzzleDef::Simon { bells, rounds, first } => (3..=8).contains(&bells.len()) && (1..=8).contains(rounds) && (2..=6).contains(first) && bells.iter().all(inside),
                         PuzzleDef::Voyage { signs, symbols } => (2..=8).contains(&signs.len()) && (3..=8).contains(symbols) && signs.iter().all(|f| *f > 0.02 && *f < 0.98) && signs.windows(2).all(|w| w[0] < w[1]),
+                        PuzzleDef::Safe { buttons, vault, pages, gauge } => r.min >= 2 && safe_valid(buttons, vault, pages, gauge, &inside),
+                        PuzzleDef::Curling { sheet, x, hog_near, hog_far, tee, back, rings } => {
+                            zone(sheet)
+                                && x.is_finite()
+                                && hog_near < hog_far
+                                && hog_far < tee
+                                && tee < back
+                                && (1..=4).contains(&rings.len())
+                                && rings.iter().all(|r| *r > 0.1 && *r < 4.)
+                                && rings.windows(2).all(|w| w[0] < w[1])
+                                && kind(&"curling_red".to_string(), r)
+                                && kind(&"curling_blue".to_string(), r)
+                                && r.spawns.len() % 2 == 0
+                        }
+                        PuzzleDef::Snowman { build, yard, accessories, faces, gallery } => zone(build) && zone(yard) && (2..=8).contains(&accessories.len()) && accessories.iter().all(|k| kind(k, r)) && faces.len() <= 8 && faces.iter().all(inside) && gallery.is_finite(),
                         // ROOMS: new puzzle types add their arm above this line.
                     }
             })
@@ -584,6 +611,9 @@ enum PuzzleState {
     // `passed`: signs the train has gone by. `in_time`: each sign has to be in the lock before the train passes the next.
     // `near`: signs whose symbol can be read now (passed, or the train within `SIGN_REVEAL` of it); 2.25.
     Voyage { code: Vec<u8>, entered: usize, departed: bool, passed: usize, in_time: bool, near: usize },
+    Safe(Box<SafeRun>),
+    Snowman(Box<SnowmanRun>),
+    Curling(Box<CurlingRun>),
     // ROOMS: new puzzle types add their state above this line.
 }
 const BOILER_BAND: std::ops::RangeInclusive<f32> = 35. ..=65.;
@@ -711,7 +741,7 @@ impl Quest {
         self.teams.iter().filter(|(_, t)| **t == team).map(|(a, _)| *a).collect()
     }
     fn running(&self, team: u8) -> Option<usize> {
-        self.runs.iter().position(|r| r.as_ref().is_some_and(|r| r.team == team))
+        self.runs.iter().position(|r| r.as_ref().is_some_and(|r| r.team == team || matches!(&r.state, PuzzleState::Curling(c) if c.rival == team)))
     }
 }
 impl Room {
@@ -1012,7 +1042,8 @@ impl Room {
                     return Err("invalid_team".into());
                 }
                 let members = self.quest.members(team);
-                let def = &self.map.quest.as_ref().unwrap().rooms[index];
+                let map = self.map.clone();
+                let def = &map.quest.as_ref().unwrap().rooms[index];
                 if members.is_empty() {
                     return Err("empty_team".into());
                 }
@@ -1023,6 +1054,10 @@ impl Room {
                     return Err("team_too_small".into());
                 }
                 if self.quest.runs[index].is_some() {
+                    // 2.25: a second team started into a curling room that is warming up plays the first.
+                    if matches!(def.puzzle, PuzzleDef::Curling { .. }) && self.quest.running(team).is_none() && self.curling_join(index, team, &members)? {
+                        return Ok(());
+                    }
                     return Err("room_busy".into());
                 }
                 if self.quest.running(team).is_some() {
@@ -1417,6 +1452,12 @@ impl Room {
                 in_time: level == Difficulty::Hard,
                 near: 0,
             },
+            PuzzleDef::Safe { .. } => PuzzleState::Safe(Box::new(self.quest.safe_draw(level, members[0], self.tick))),
+            PuzzleDef::Curling { .. } => PuzzleState::Curling(Box::new(self.quest.curling_draw(level, def.props.len(), self.tick))),
+            PuzzleDef::Snowman { accessories, faces, .. } => {
+                self.snowman_clear(index);
+                PuzzleState::Snowman(Box::new(self.quest.snowman_draw(level, accessories.len(), faces.len(), self.tick)))
+            }
             // ROOMS: new puzzle types add their arm above this line.
         };
         if matches!(def.puzzle, PuzzleDef::Voyage { .. }) {
@@ -1435,7 +1476,7 @@ impl Room {
             }
         }
         // The night run's end is the train's own return, at every level.
-        let limit = if matches!(def.puzzle, PuzzleDef::Voyage { .. }) { def.limit } else { level.limit(def.limit) };
+        let limit = if matches!(def.puzzle, PuzzleDef::Voyage { .. }) { def.limit } else { new_room_limit(&def.puzzle, level, def.limit).unwrap_or_else(|| level.limit(def.limit)) };
         self.quest.runs[index] = Some(Run { team, slots: members.to_vec(), started: self.tick, hint: false, mistakes: 0, state, level, limit, hint_after: level.hint_after(def.hint_after), penalty: 0, ended: None });
     }
     /// Everybody but the one at the lever has a plate to stand on: how many on each. A load drawn again
@@ -1714,12 +1755,15 @@ impl Room {
         let position = self.physics.bodies[p.body].translation();
         let (tick, riding) = (self.tick, self.activities.berths.contains(&actor));
         let def = &map.quest.as_ref().unwrap().rooms[index];
+        // A number drawn before the run is borrowed, for a press that redraws something (the safe).
+        let roll = if matches!(def.puzzle, PuzzleDef::Safe { .. }) { self.quest.random(1 << 16) } else { 0 };
         // Whose station this button is (valves and bells have owners; see `quest_owner`).
         let owner = self.quest.runs[index].as_ref().map_or(0, |r| self.quest_owner(index, r, button));
         let run = self.quest.runs[index].as_mut().filter(|r| r.team == team).ok_or("room_idle")?;
         if run.ended.is_some() {
             return Err("room_done".into());
         }
+        let mut knock = false;
         let near = |point: [f32; 3]| position.distance(map.point(point)) <= BUTTON_REACH;
         // Mistakes made by this press (counted, and fined on hard, after the match).
         let mut missed = 0;
@@ -1905,11 +1949,30 @@ impl Room {
                     missed += 1;
                 }
             }
+            (PuzzleDef::Safe { buttons, vault, .. }, PuzzleState::Safe(safe)) => {
+                if !near(*buttons.get(button).ok_or("invalid_button")?) {
+                    return Err("out_of_reach".into());
+                }
+                if !vault.contains(&map, position) {
+                    return Err("not_at_the_safe".into());
+                }
+                let done = safe.press(button, tick, &mut |n| roll % n.max(1))?;
+                missed += done.missed;
+                knock = done.bang;
+                // Every level pays for a slip on the safe; hard's own fine is part of it.
+                run.penalty += done.missed * safe.fine.saturating_sub(if hard { FINE } else { 0 });
+            }
             // ROOMS: new puzzle types add their arm above this line.
             _ => return Err("no_buttons_here".into()),
         }
         for _ in 0..missed {
             run.miss();
+        }
+        if knock {
+            // The bang of a wrong wire throws the one at the safe back from it.
+            if let Some(p) = self.players.get_mut(&actor) {
+                p.knocked = Some(Vector::new(3.0, 1.2, 0.0));
+            }
         }
         if let Some(at) = reveal {
             let _ = self.photo_reveal(&at);
@@ -1954,7 +2017,13 @@ impl Room {
             }
             let def = &quest.rooms[index];
             let elapsed = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
-            let members = self.quest.members(run.team);
+            let mut members = self.quest.members(run.team);
+            // (Both sides of a curling match.)
+            if let PuzzleState::Curling(c) = &run.state {
+                if c.rival != 0 {
+                    members.extend(self.quest.members(c.rival));
+                }
+            }
             // Everybody left: nothing to wait for.
             if members.is_empty() {
                 self.quest_finish(index, Outcome::Skipped);
@@ -1991,7 +2060,22 @@ impl Room {
             let mut new_marks: Option<usize> = None;
             let forgiving = run.forgiving();
             let here: Vec<(i32, Vector)> = members.iter().filter_map(|a| self.players.get(a).filter(|p| p.wing == Some(index)).map(|p| (*a, self.physics.bodies[p.body].translation()))).collect();
+            // The safe: who is at it, and (hard) the wheel creeping back. The snowman: judged after the match (it moves things).
+            let mut safe_opened = None;
+            let mut snowman = None;
+            let mut curling = None;
             match (&def.puzzle, &run.state) {
+                (PuzzleDef::Safe { .. }, PuzzleState::Safe(safe)) => {
+                    let mut moved = (**safe).clone();
+                    if moved.creep(self.tick) {
+                        changed = true;
+                        next = Some(PuzzleState::Safe(Box::new(moved)));
+                    }
+                    solved = safe.solved();
+                    safe_opened = Some(safe.opened());
+                }
+                (PuzzleDef::Snowman { .. }, PuzzleState::Snowman(s)) => snowman = Some((**s).clone()),
+                (PuzzleDef::Curling { .. }, PuzzleState::Curling(c)) => curling = Some(((**c).clone(), run.team)),
                 (PuzzleDef::Wardrobe { photo: framed }, PuzzleState::Wardrobe { costumes, face, held, hold, photo }) => {
                     // Everyone in the room wears a different one of the drawn costumes (as many were drawn as
                     // there were members: the whole set while all are there) and shows the face. One sent home
@@ -2354,6 +2438,26 @@ impl Room {
             let slots = run.slots.clone();
             // The creaking floor's walkers and guides once they have swapped (after this tick's swap, if any).
             let swapped = matches!(next.as_ref().unwrap_or(&run.state), PuzzleState::Floor { half: 1, .. });
+            if let Some((c, team)) = curling {
+                let (c, told, done, burned) = self.curling_step(index, &c, team);
+                // Alone, the match ends solved at the target and out of stones short of it; two sides end it either way.
+                solved |= done && (c.rival != 0 || c.solved());
+                over |= done && !solved;
+                next = Some(PuzzleState::Curling(Box::new(c)));
+                changed |= told;
+                if burned {
+                    back.push(0);
+                }
+            }
+            if let Some(s) = snowman {
+                let (s, told, done, slip) = self.snowman_step(index, &s);
+                next = Some(PuzzleState::Snowman(Box::new(s)));
+                changed |= told;
+                solved |= done;
+                if slip {
+                    back.push(0);
+                }
+            }
             let mistakes = back.len() as u32;
             for who in back {
                 // Actor 0 marks a mistake that sends nobody anywhere (a blown gauge).
@@ -2417,6 +2521,9 @@ impl Room {
             if changed {
                 self.revision += 1;
             }
+            if safe_opened.is_some() && !solved && !out_of_time {
+                self.safe_keep(index);
+            }
             if solved {
                 self.quest_finish(index, Outcome::Solved);
             } else if stranded {
@@ -2469,6 +2576,12 @@ impl Room {
                         let hung: Vec<_> = signs.iter().map(|f| (track.at(f * track.length) + origin + Vector::Y * 4.4).to_array().map(|x| round(x, 1e3))).collect();
                         json!({"type":"voyage","signs":hung,"symbols":symbols})
                     }
+                    PuzzleDef::Safe { buttons, vault, pages, gauge } => json!({"type":"safe","buttons":buttons.iter().map(point).collect::<Vec<_>>(),"vault":zone(vault),
+                        "pages":pages.iter().map(|p| [round(p[0] + origin.x, 1e3), round(p[1] + origin.y, 1e3), round(p[2] + origin.z, 1e3), p[3] as f64]).collect::<Vec<_>>(),
+                        "gauge":[round(gauge[0] + origin.x, 1e3), round(gauge[1] + origin.y, 1e3), round(gauge[2] + origin.z, 1e3), gauge[3] as f64]}),
+                    PuzzleDef::Curling { sheet, x, hog_near, hog_far, tee, back, rings } => json!({"type":"curling","sheet":zone(sheet),"x":round(x + origin.x, 1e3),
+                        "hog_near":round(hog_near + origin.z, 1e3),"hog_far":round(hog_far + origin.z, 1e3),"tee":round(tee + origin.z, 1e3),"back":round(back + origin.z, 1e3),"rings":rings,"floor":round(origin.y, 1e3)}),
+                    PuzzleDef::Snowman { build, yard, accessories, faces, gallery } => json!({"type":"snowman","build":zone(build),"yard":zone(yard),"accessories":accessories,"faces":faces.iter().map(point).collect::<Vec<_>>(),"gallery":round(*gallery + origin.y, 1e3)}),
                     // ROOMS: new puzzle types add their arm above this line.
                 },
             })).collect::<Vec<_>>(),
@@ -2535,6 +2648,9 @@ impl Room {
                         // `code` stays whole for 2.24 clients (they draw every sign); a 2.25 client shows a sign's symbol
                         // only for the first `near`, which is the same moment for everybody.
                         PuzzleState::Voyage { code, entered, departed, passed, in_time, near } => json!({"code":code,"entered":entered,"departed":departed,"passed":passed,"in_time":in_time,"near":near}),
+                        PuzzleState::Safe(safe) => safe.public(),
+                        PuzzleState::Snowman(s) => s.public(),
+                        PuzzleState::Curling(c) => c.public(&def.props.iter().map(|i| self.map.props[*i].kind.clone()).collect::<Vec<_>>()),
                         // ROOMS: new puzzle types add their arm above this line.
                     };
                     // `started` lets clients count down between snapshots: `limit - (tick - started) / TICK_HZ` with the
@@ -2594,6 +2710,19 @@ impl Room {
     }
 }
 include!("quest_photo.rs");
+include!("quest_safe.rs");
+include!("quest_snowman.rs");
+include!("quest_curling.rs");
+/// 2.25: the new rooms set their own time at each level (their levels change what is asked, not only the clock).
+fn new_room_limit(puzzle: &PuzzleDef, level: Difficulty, authored: u32) -> Option<u32> {
+    match puzzle {
+        // Easy: three modules; normal and hard: four (hard with a turn at the safe for each, the creeping wheel and dearer slips).
+        // Four stones take about as long at every level (easy asks fewer points, normal has a guard); hard has two ends.
+        PuzzleDef::Curling { .. } => Some(match level { Difficulty::Easy | Difficulty::Normal => authored, Difficulty::Hard => authored * 2 - 20 }),
+        PuzzleDef::Safe { .. } | PuzzleDef::Snowman { .. } => Some(match level { Difficulty::Easy => authored * 2 / 3, Difficulty::Normal => authored, Difficulty::Hard => authored + 30 }),
+        _ => None,
+    }
+}
 include!("quest_score.rs");
 /// xorshift64*: unpredictable enough for puzzle answers, no dependency.
 fn xorshift(seed: &mut u64, below: usize) -> usize {

@@ -236,7 +236,7 @@ impl SnowGrid {
     }
 }
 /// Ground that is snow: a rectangle seen from above and the height of its top.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 pub struct SnowGround {
     pub min: [f32; 2],
     pub max: [f32; 2],
@@ -918,7 +918,7 @@ impl Room {
     /// A snowball out of the snow at one's feet.
     fn snow_make(&mut self, actor: i32) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.seat.is_some() || p.tumble.is_some() || p.role.flying || p.wing.is_some() || p.grab.is_some() || self.activities.berths.contains(&actor) {
+        if p.seat.is_some() || p.tumble.is_some() || p.role.flying || p.wing.is_some_and(|w| !self.quest_snow_room(w)) || p.grab.is_some() || self.activities.berths.contains(&actor) {
             return Err("busy".into());
         }
         let at = self.physics.bodies[p.body].translation();
@@ -1369,6 +1369,9 @@ impl Room {
                     let to = Vector::new(at.x - q.x, 0., at.z - q.z);
                     let toward = to.try_normalize().map_or(0., |n| n.dot(*pace));
                     if to.length() < r + 0.40 && (q.y - at.y).abs() < half + r && toward > if *down { 1.2 } else { SNOW_SMASH_PACE } {
+                        if snow_trace() {
+                            eprintln!("snow_trace tick {} snowman {m} run into at {:.2?} pace {:.2?} down {down}", self.tick, at.to_array(), pace.to_array());
+                        }
                         broken.push((m, at, *pace * 0.55 + Vector::Y * 1.2, 0));
                         break 'lumps;
                     }
@@ -1380,7 +1383,11 @@ impl Room {
                     }
                     let (q, v) = (other.translation(), other.linvel());
                     let reach = r + self.snow.lumps.iter().find(|l| l.prop == k).map_or(0.28, |l| l.radius);
-                    if q.distance(at) < reach + 0.06 && v.length() > SNOW_SMASH_THROWN && (at - q).dot(v) > 0. && self.prop_holders(k).next().is_none() {
+                    if q.distance(at) < reach + 0.06 && v.length() > SNOW_SMASH_THROWN && (at - q).dot(v) > 0. && self.prop_holders(k).next().is_none() && !self.map.props[k].kind.starts_with("snowman_") {
+                        // (A snowman's own dressing, put on it, does not knock it down: 2.25's «Снеговик».)
+                        if snow_trace() {
+                            eprintln!("snow_trace tick {} snowman {m} hit by prop {k} ({}) at {:.2?} v {:.2?}", self.tick, self.map.props[k].kind, q.to_array(), v.to_array());
+                        }
                         // A lump of snow by chance (2.25), one roll a blow; the top one only that lump.
                         let thrown = self.snow.lumps.iter().position(|l| l.prop == k);
                         let top = place + 1 == stack.lumps.len() && place > 0;

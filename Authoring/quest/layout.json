@@ -339,6 +339,57 @@
    "floor": "stone",
    "wall": "brick_white",
    "trim": "oak"
+  },
+  {
+   "room": "safe",
+   "center": [
+    250,
+    0,
+    -25
+   ],
+   "size": [
+    12,
+    4,
+    8
+   ],
+   "has_floor": true,
+   "floor": "planks_dark",
+   "wall": "panel_green",
+   "trim": "brass"
+  },
+  {
+   "room": "snowman",
+   "center": [
+    250,
+    0,
+    4
+   ],
+   "size": [
+    12,
+    5,
+    12
+   ],
+   "has_floor": true,
+   "floor": "snow",
+   "wall": "brick_red",
+   "trim": "oak"
+  },
+  {
+   "room": "curling",
+   "center": [
+    272,
+    0,
+    -40
+   ],
+   "size": [
+    6,
+    4.5,
+    28
+   ],
+   "has_floor": true,
+   "floor": "ice",
+   "wall": "panel_blue",
+   "trim": "oak"
   }
  ],
  "solids": [
@@ -1266,6 +1317,126 @@
     1.8
    ],
    "material": "cabinet"
+  },
+  {
+   "name": "vault_wall",
+   "room": "safe",
+   "center": [
+    249.0,
+    2.0,
+    -25
+   ],
+   "size": [
+    0.3,
+    4,
+    8
+   ],
+   "material": "panel_oak"
+  },
+  {
+   "name": "safe_body",
+   "room": "safe",
+   "center": [
+    244.35,
+    0.95,
+    -25
+   ],
+   "size": [
+    0.7,
+    1.9,
+    2.4
+   ],
+   "material": "trim_iron"
+  },
+  {
+   "name": "gallery",
+   "room": "snowman",
+   "center": [
+    250,
+    2.1,
+    -0.8999999999999999
+   ],
+   "size": [
+    12,
+    0.2,
+    2.2
+   ],
+   "material": "oak_beam"
+  },
+  {
+   "name": "gallery_rail",
+   "room": "snowman",
+   "center": [
+    249.2,
+    2.6500000000000004,
+    0.16999999999999993
+   ],
+   "size": [
+    10.4,
+    0.9,
+    0.06
+   ],
+   "material": "oak_beam"
+  },
+  {
+   "name": "gallery_step",
+   "room": "snowman",
+   "center": [
+    255.3,
+    0.35,
+    0.8999999999999999
+   ],
+   "size": [
+    1.2,
+    0.7,
+    0.7
+   ],
+   "material": "cabinet"
+  },
+  {
+   "name": "gallery_step",
+   "room": "snowman",
+   "center": [
+    255.3,
+    0.7,
+    0.20000000000000018
+   ],
+   "size": [
+    1.2,
+    1.4,
+    0.7
+   ],
+   "material": "cabinet"
+  },
+  {
+   "name": "hat_shelf",
+   "room": "snowman",
+   "center": [
+    244.3,
+    2.55,
+    2.4
+   ],
+   "size": [
+    0.6,
+    0.08,
+    1.2
+   ],
+   "material": "oak_beam"
+  },
+  {
+   "name": "delivery_deck",
+   "room": "curling",
+   "center": [
+    272,
+    0.015,
+    -51.5
+   ],
+   "size": [
+    6,
+    0.03,
+    5.0
+   ],
+   "material": "planks_dark"
   }
  ],
  "dressing": [
@@ -5090,6 +5261,110 @@
    "height": 1.22,
    "width": null,
    "hang": true
+  },
+  {
+   "asset": "wall_gauge",
+   "room": "safe",
+   "position": [
+    249.17,
+    1.2,
+    -25.0
+   ],
+   "yaw": 90,
+   "height": 0.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "leather_armchair",
+   "room": "safe",
+   "position": [
+    254.6,
+    0,
+    -24.6
+   ],
+   "yaw": -90,
+   "height": 1.15,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "kitchen_stove",
+   "room": "snowman",
+   "position": [
+    255.55,
+    0,
+    5.6
+   ],
+   "yaw": -90,
+   "height": 1.4,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "open_barrel",
+   "room": "snowman",
+   "position": [
+    255.4,
+    0,
+    9.3
+   ],
+   "yaw": 0,
+   "height": 0.95,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "snowman",
+   "position": [
+    245.4,
+    0,
+    9.55
+   ],
+   "yaw": 180,
+   "height": 0.55,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "coal_bin",
+   "room": "snowman",
+   "position": [
+    244.6,
+    0,
+    1.0
+   ],
+   "yaw": 90,
+   "height": 0.9,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "curling",
+   "position": [
+    269.4,
+    0.03,
+    -50.6
+   ],
+   "yaw": 90,
+   "height": 0.55,
+   "width": null,
+   "hang": false
+  },
+  {
+   "asset": "wooden_bench",
+   "room": "curling",
+   "position": [
+    274.6,
+    0.03,
+    -50.6
+   ],
+   "yaw": -90,
+   "height": 0.55,
+   "width": null,
+   "hang": false
   }
  ],
  "lights": [
@@ -5694,6 +5969,355 @@
     0.93,
     1.0
    ]
+  },
+  {
+   "room": "safe",
+   "position": [
+    251.0,
+    2.55,
+    -21.529999999999998
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    254.0,
+    2.55,
+    -21.529999999999998
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    251.0,
+    2.55,
+    -28.470000000000002
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    254.0,
+    2.55,
+    -28.470000000000002
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    255.47,
+    2.55,
+    -27.0
+   ],
+   "power": 0.18,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    245.9,
+    3.3,
+    -25
+   ],
+   "power": 0.75,
+   "color": [
+    1.0,
+    0.86,
+    0.66
+   ]
+  },
+  {
+   "room": "safe",
+   "position": [
+    245.4,
+    1.55,
+    -28.25
+   ],
+   "power": 0.32,
+   "color": [
+    1.0,
+    0.78,
+    0.45
+   ]
+  },
+  {
+   "room": "safe",
+   "position": [
+    246.4,
+    3.6,
+    -22.4
+   ],
+   "power": 0.25,
+   "color": [
+    0.75,
+    0.85,
+    1.0
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    246.4,
+    3.6,
+    -27.6
+   ],
+   "power": 0.25,
+   "color": [
+    0.75,
+    0.85,
+    1.0
+   ],
+   "bake": true
+  },
+  {
+   "room": "safe",
+   "position": [
+    251.6,
+    3.3,
+    -25
+   ],
+   "power": 0.8,
+   "color": [
+    1.0,
+    0.78,
+    0.52
+   ]
+  },
+  {
+   "room": "safe",
+   "position": [
+    254.4,
+    3.3,
+    -25
+   ],
+   "power": 0.7,
+   "color": [
+    1.0,
+    0.78,
+    0.52
+   ]
+  },
+  {
+   "room": "safe",
+   "position": [
+    252.6,
+    1.25,
+    -24.55
+   ],
+   "power": 0.2,
+   "color": [
+    1.0,
+    0.8,
+    0.5
+   ],
+   "bake": true
+  },
+  {
+   "room": "snowman",
+   "position": [
+    247.5,
+    4.4,
+    5.0
+   ],
+   "power": 0.75,
+   "color": [
+    0.62,
+    0.74,
+    1.0
+   ]
+  },
+  {
+   "room": "snowman",
+   "position": [
+    252.5,
+    4.4,
+    5.0
+   ],
+   "power": 0.75,
+   "color": [
+    0.62,
+    0.74,
+    1.0
+   ]
+  },
+  {
+   "room": "snowman",
+   "position": [
+    244.45,
+    2.3,
+    7.4
+   ],
+   "power": 0.55,
+   "color": [
+    1.0,
+    0.72,
+    0.4
+   ]
+  },
+  {
+   "room": "snowman",
+   "position": [
+    255.55,
+    2.3,
+    8.2
+   ],
+   "power": 0.5,
+   "color": [
+    1.0,
+    0.72,
+    0.4
+   ]
+  },
+  {
+   "room": "snowman",
+   "position": [
+    250,
+    2.2,
+    9.4
+   ],
+   "power": 0.45,
+   "color": [
+    1.0,
+    0.75,
+    0.42
+   ],
+   "bake": true
+  },
+  {
+   "room": "snowman",
+   "position": [
+    247.6,
+    4.1,
+    -1.4
+   ],
+   "power": 0.2,
+   "color": [
+    0.8,
+    0.88,
+    1.0
+   ],
+   "bake": true
+  },
+  {
+   "room": "curling",
+   "position": [
+    272,
+    3.9,
+    -50.0
+   ],
+   "power": 0.85,
+   "color": [
+    1.0,
+    0.9,
+    0.75
+   ]
+  },
+  {
+   "room": "curling",
+   "position": [
+    272,
+    3.9,
+    -41.0
+   ],
+   "power": 0.85,
+   "color": [
+    1.0,
+    0.9,
+    0.75
+   ]
+  },
+  {
+   "room": "curling",
+   "position": [
+    272,
+    3.9,
+    -32.0
+   ],
+   "power": 0.85,
+   "color": [
+    1.0,
+    0.9,
+    0.75
+   ]
+  },
+  {
+   "room": "curling",
+   "position": [
+    272,
+    4.0,
+    -46.0
+   ],
+   "power": 0.35,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "curling",
+   "position": [
+    272,
+    4.0,
+    -37.0
+   ],
+   "power": 0.35,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
+  },
+  {
+   "room": "curling",
+   "position": [
+    272,
+    4.0,
+    -28.0
+   ],
+   "power": 0.35,
+   "color": [
+    1.0,
+    0.8,
+    0.55
+   ],
+   "bake": true
   }
  ],
  "boards": [
@@ -5884,6 +6508,33 @@
     2.3,
     -28.9,
     0
+   ]
+  },
+  {
+   "room": "safe",
+   "board": [
+    255.9,
+    2.25,
+    -23.6,
+    -90
+   ]
+  },
+  {
+   "room": "snowman",
+   "board": [
+    252.0,
+    3.9,
+    -1.9,
+    0
+   ]
+  },
+  {
+   "room": "curling",
+   "board": [
+    272,
+    3.0,
+    -26.1,
+    180
    ]
   }
  ]
