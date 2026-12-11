@@ -24,6 +24,8 @@
     <EmbeddedResource Include="Grounds/crawlway.json" LogicalName="GroundsCrawlway.json" />
     <EmbeddedResource Include="FestiveShaders/starlight-festive-d3d11" LogicalName="CabaretShaders.festive" />
     <EmbeddedResource Include="LetteringShaders/starlight-lettering-d3d11" LogicalName="CabaretShaders.lettering" />
+    <EmbeddedResource Include="SnowShaders/starlight-snow-d3d11" LogicalName="CabaretShaders.snow" />
+    <EmbeddedResource Include="Grounds/snowmask.png" LogicalName="GroundsSnowMask.png" />
     <EmbeddedResource Include="FestiveSurfaces/*.png" LogicalName="FestiveSurfaces.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FestiveFonts/*.ttf" LogicalName="FestiveFonts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FireArt/*.png" LogicalName="FireArt.%(Filename)%(Extension)" />
