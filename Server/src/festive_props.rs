@@ -258,7 +258,9 @@ mod festive_prop_tests {
     fn grab(r:&mut Room, actor:i32, prop:usize) {
         let at=r.physics.bodies[r.props[prop].body].translation();
         aim_at(r,actor,at);
-        r.step();
+        // (Two ticks, as a hand needs anyway: in the 2.25 merged world (train's carriage colliders + the route's props)
+        // PhysX's scene query met an item served onto the counter only from the second tick on; measured, 1 tick late.)
+        r.step(); r.step();
         r.action(actor,Action::PropGrab{prop,point:None}).unwrap();
     }
     fn take(r:&mut Room, kind:usize, prop:usize, slot:usize) -> Result<()> {

@@ -53,6 +53,8 @@ namespace StarlightCabaret
                 wheel.localPosition=new Vector3(i%2==0?-.59f:.59f,.511f,i<2?-1.52f:1.52f);
                 coachWheels[i]=wheel;
             }
+            // The canopy, lantern, boards and coupling (2.25) go on before the copies are made, so every coach has them.
+            try{TrainDress.Dress(coach,transform,true);}catch(System.Exception e){Debug.LogWarning("[Starlight Cabaret] Train dress unavailable: "+e.GetType().Name+" "+e.Message);}
             // Every further carriage is a copy of this dressed one; its wheels turn with the first's.
             foreach(var car in train.Couple())for(int i=0;i<4;i++){var wheel=car.Find("Coach wheel "+i);if(wheel)trailingWheels.Add(wheel);}
             int index=0;
@@ -80,7 +82,7 @@ namespace StarlightCabaret
             steam=stack.AddComponent<ParticleSystem>();
             steam.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=steam.main;main.playOnAwake=false;main.simulationSpace=ParticleSystemSimulationSpace.World;
-            main.startLifetime=1.28f;main.maxParticles=20;main.gravityModifier=-.07f;main.startSpeed=0;
+            main.startLifetime=new ParticleSystem.MinMaxCurve(2.0f,2.8f);main.maxParticles=56;main.gravityModifier=-.05f;main.startSpeed=0;
             var emission=steam.emission;emission.enabled=false;
             var shape=steam.shape;shape.enabled=false;
             var size=steam.sizeOverLifetime;size.enabled=true;
@@ -102,6 +104,16 @@ namespace StarlightCabaret
             var renderer=stack.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=steamMaterial;
             renderer.renderMode=ParticleSystemRenderMode.Billboard;
         }
+        static readonly Vector3 Wind=new Vector3(.55f,.08f,.22f);
+        float simmer;int jet;
+        void Beat(float size,float lift)
+        {
+            var p=new ParticleSystem.EmitParams{velocity=Vector3.up*lift+Wind+engine.right*(.12f*Mathf.Sin(angle)),
+                startSize=size,rotation=Mathf.Repeat(angle*73,360),startColor=new Color(.75f,.81f,.89f,.52f)};
+            steam.Emit(p,1);
+        }
+        /// The whistle's own steam: a white jet from the whistle on the cab roof for a second (2.25, the cord).
+        internal void WhistleSteam()=>jet=14;
         void OnEnable()
         {
             if(steam && !steam.isPlaying)steam.Play();
@@ -129,15 +141,15 @@ namespace StarlightCabaret
             SetGear();
             if(Mathf.Abs(distance)<1.4f)
             {
+                // A beat of steam each 0.61 m of the drivers' travel; at rest the engine simmers (a slow wisp). The puffs
+                // are left in the air where they came out (world space) and the night's wind takes them east and up,
+                // so at a run the plume streams back over the coaches.
                 exhaustDistance+=Mathf.Abs(distance);
-                if(steam && exhaustDistance>=.61f)
-                {
-                    exhaustDistance%=.61f;
-                    var p=new ParticleSystem.EmitParams{velocity=Vector3.up*1.12f+engine.right*(.12f*Mathf.Sin(angle)),
-                        startSize=.61f,rotation=Mathf.Repeat(angle*73,360),startColor=new Color(.75f,.81f,.89f,.52f)};
-                    steam.Emit(p,1);
-                }
+                float dt=Mathf.Max(Time.deltaTime,.0001f),running=Mathf.Abs(distance)/dt;
+                if(steam && running<.05f){simmer+=Time.deltaTime;if(simmer>.55f){simmer=0;Beat(.45f,.6f);}}
+                if(steam && exhaustDistance>=.61f){exhaustDistance%=.61f;Beat(.61f+.12f*Mathf.Clamp01(running/4.6f),1.12f+.25f*Mathf.Clamp01(running/4.6f));}
             }
+            if(steam&&jet>0){jet--;var w=new ParticleSystem.EmitParams{position=engine.TransformPoint(new Vector3(.18f,3.05f,.55f)),velocity=Vector3.up*2.6f+Random.insideUnitSphere*.35f+Wind,startSize=.28f,startColor=new Color(.92f,.95f,1f,.6f)};steam.Emit(w,1);}
             for(int i=0;i<bells.Length;i++)
             {
                 bool near=(engine.position-bells[i].position).sqrMagnitude<75;

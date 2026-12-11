@@ -38,6 +38,7 @@ pub mod physics;
 pub mod world;
 
 pub mod activities;
+pub mod route;
 
 pub mod motor;
 pub mod commands;
