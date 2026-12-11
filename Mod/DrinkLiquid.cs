@@ -108,8 +108,7 @@ namespace StarlightCabaret
             tilt=spin=Vector2.zero;rough=smoothed=Vector3.zero;
             middle=transform.TransformPoint(Middle());up=transform.up;carrier=transform.parent;
             if(raft)raft.gameObject.SetActive(!spilled);
-            // Emptied either way, the cup is wet inside: a film of the drink at the bottom (a spill takes the garnish, not that).
-            dregs.SetActive(Sips==0);
+            dregs.SetActive(!spilled&&Sips==0);
             if(spilled)
             {
                 drawn.enabled=false;
