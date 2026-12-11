@@ -1855,7 +1855,14 @@ impl Room {
                     };
                     // The stock controller's footing: true while something is under the feet and for a
                     // tenth of a second after; not for a tenth of a second after a jump.
-                    p.ground_off = (p.ground_off - 1. / TICK_HZ as f32).max(0.);
+                    // (2.25 motion) ...and none on the way up from a jump: brushing a ledge's lip while still rising made
+                    // the body stand there for a few steps at the ground's gravity (0.3 m higher), and whether the
+                    // 0.15 m ball reaches a fence's top corner went by millimetres (the stand: the world missed it by
+                    // 4.5 mm, the client's foresight touched it, 50 cm of correction). Until the jump stops rising
+                    // (its ceiling, its apex) the half step left keeps the footing off; old clients read it as before.
+                    let rising = self.physics.bodies[p.body].linvel().y > 0.;
+                    let off = p.ground_off - 1. / TICK_HZ as f32;
+                    p.ground_off = if p.ground_off > 0. && rising { off.max(0.5 / TICK_HZ as f32) } else { off.max(0.) };
                     p.ground_hold -= 1. / TICK_HZ as f32;
                     if p.ground_off <= 0. && stood {
                         p.ground_hold = 0.1;
@@ -3021,3 +3028,6 @@ mod train_timetable {
 #[cfg(test)]
 #[path = "crawl_tests.rs"]
 mod crawl_tests;
+#[cfg(test)]
+#[path = "fence_tests.rs"]
+mod fence_tests;
