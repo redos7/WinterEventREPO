@@ -431,7 +431,7 @@ namespace StarlightCabaret
                 if(sent>=0&&hand.Index==sent)hand.Release(this,Mine()==sent||hand.Confirmed);
                 if(held>=0)
                 {
-                    var point=grabber.physGrabPoint.position;NativeCabaretClient.PropAction(new JObject{{"action","prop_grab"},{"prop",held},{"point",new JArray(point.x,point.y,point.z)}});sentAt=Time.unscaledTime;
+                    var point=grabber.physGrabPoint.position;if(items[held].Festive)Debug.Log("[Cabaret] GIFT GRAB send prop "+held+" point "+point.ToString("F2"));NativeCabaretClient.PropAction(new JObject{{"action","prop_grab"},{"prop",held},{"point",new JArray(point.x,point.y,point.z)}});sentAt=Time.unscaledTime;
                     if(hand.Index>=0)hand.End(this,true);
                     // Taken in hand: from now on it is simulated here (unless somebody else has it too).
                     var item=items[held];
