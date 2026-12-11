@@ -1,0 +1,138 @@
+{
+  "model": "elevenlabs-sound-effects-v3",
+  "total_points": 56,
+  "takes": [
+    {
+      "take": "camp_loop_t1",
+      "jobId": "01a25d0b-64fa-7e1d-8b1c-60195a86ccdb",
+      "pointsCost": 4,
+      "kept": true
+    },
+    {
+      "take": "camp_loop_t2",
+      "jobId": "01a25d0c-515f-7a9c-86ac-a8536a822e71",
+      "pointsCost": 4,
+      "kept": false
+    },
+    {
+      "take": "catch_small_t1",
+      "jobId": "01a25d0c-03b9-7897-8fb5-a706e9ed5aa9",
+      "pointsCost": 2,
+      "kept": true
+    },
+    {
+      "take": "catch_small_t2",
+      "jobId": "01a25d0c-f26d-71d0-9ae0-513b54140a1a",
+      "pointsCost": 2,
+      "kept": false
+    },
+    {
+      "take": "feed_t1",
+      "jobId": "01a25d0b-b3f8-756d-96a9-5cde0d7d8090",
+      "pointsCost": 2,
+      "kept": false
+    },
+    {
+      "take": "feed_t2",
+      "jobId": "01a25d0c-a2a2-77a6-9c06-12fb95683ef5",
+      "pointsCost": 2,
+      "kept": true
+    },
+    {
+      "take": "hearth_loop_t1",
+      "jobId": "01a25d0b-6485-7969-bcbd-16f34f087c66",
+      "pointsCost": 4,
+      "kept": false
+    },
+    {
+      "take": "hearth_loop_t2",
+      "jobId": "01a25d0c-50cb-7bbb-a1d0-d1c42554a2af",
+      "pointsCost": 4,
+      "kept": true
+    },
+    {
+      "take": "hiss_t1",
+      "jobId": "01a25d0b-6564-787e-814c-3852e360a543",
+      "pointsCost": 2,
+      "kept": true
+    },
+    {
+      "take": "hiss_t2",
+      "jobId": "01a25d0c-4f01-77e8-8093-feb3e38784f7",
+      "pointsCost": 2,
+      "kept": false
+    },
+    {
+      "take": "light_t1",
+      "jobId": "01a25d0b-b74a-7ced-96ed-fa553b88d5fd",
+      "pointsCost": 2,
+      "kept": true
+    },
+    {
+      "take": "light_t2",
+      "jobId": "01a25d0c-a233-700a-9ed5-78c82dd48e03",
+      "pointsCost": 2,
+      "kept": false
+    },
+    {
+      "take": "sizzle_big_t1",
+      "jobId": "01a25d0b-b364-7c15-9326-3e2f8054ddb7",
+      "pointsCost": 2,
+      "kept": false
+    },
+    {
+      "take": "sizzle_big_t2",
+      "jobId": "01a25d0c-a2c9-77fb-88aa-88f0dea65596",
+      "pointsCost": 2,
+      "kept": true
+    },
+    {
+      "take": "snuff_t1",
+      "jobId": "01a25d0b-b832-791a-b5b5-db82e44e738a",
+      "pointsCost": 2,
+      "kept": true
+    },
+    {
+      "take": "snuff_t2",
+      "jobId": "01a25d0c-a1a0-7600-b76d-741be3f1656e",
+      "pointsCost": 2,
+      "kept": false
+    },
+    {
+      "take": "spark_fizzle_t1",
+      "jobId": "01a25d0c-032f-7dec-9399-d0c7a8fb3fae",
+      "pointsCost": 2,
+      "kept": true
+    },
+    {
+      "take": "spark_fizzle_t2",
+      "jobId": "01a25d0c-f284-7777-9306-eaba42e9e9ec",
+      "pointsCost": 2,
+      "kept": false
+    },
+    {
+      "take": "stove_loop_t1",
+      "jobId": "01a25d0b-64eb-7b8f-9abe-e4a3e85284b3",
+      "pointsCost": 3,
+      "kept": false
+    },
+    {
+      "take": "stove_loop_t2",
+      "jobId": "01a25d0c-4f04-79f3-8bf1-b84d3789fff8",
+      "pointsCost": 3,
+      "kept": false
+    },
+    {
+      "take": "stove_loop_t3",
+      "jobId": "01a25d10-b56b-70ef-ac5b-30cddd3091d8",
+      "pointsCost": 3,
+      "kept": false
+    },
+    {
+      "take": "stove_loop_t4",
+      "jobId": "01a25d10-f218-74c9-889a-82851ce8b8c0",
+      "pointsCost": 3,
+      "kept": true
+    }
+  ]
+}

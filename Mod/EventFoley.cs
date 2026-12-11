@@ -20,7 +20,7 @@ namespace StarlightCabaret
             {
                 var key=Path.GetFileNameWithoutExtension(name.Substring("CabaretAudio.".Length));
                 // The shop loads and owns its spatial clips (including archived fallback clips).
-                if(key.StartsWith("fx_festive_",StringComparison.Ordinal)||key.StartsWith("shop-",StringComparison.Ordinal))continue;
+                if(key.StartsWith("fx_festive_",StringComparison.Ordinal)||key.StartsWith("shop-",StringComparison.Ordinal)||key.StartsWith("fire_",StringComparison.Ordinal))continue; // fire_: FireKit (2.25)
                 using var source=assembly.GetManifestResourceStream(name);
                 using var reader=new BinaryReader(source,Encoding.UTF8);
                 var clip=ReadPcm(reader,key);
