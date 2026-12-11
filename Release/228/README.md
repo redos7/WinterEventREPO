@@ -40,6 +40,30 @@
 
 **Совместимость.** Полный эффект только с миром 2.28.0. Клиент 2.24.0/2.27.0 работает в мире 2.28.0, но новые постройки мест и маршрута он видит коробками. Клиент 2.28.0 работает в мире 2.24.0. На старом мире пульт покажет «нет на сервере» для уровня снежного боя, точной установки очков и сброса рекордов за всё время, и старый мир ничего не изменит. Сохранение 2.25 с рекордами не загружается на сервере 2.24. Протокол и карта прежние.
 
-## Verification evidence
+## Verification evidence (released before the full regression — owner's decision, 11 Dec 19:58)
 
-<<REGRESSION TABLE — reg-b fills it from content225/reg.md at packaging>>
+Bytes: DLL `StarlightCabaret.dll` 2b6c7de08022dd232cc1e25731a174d3c9764c780614383ed687f39ca4c34f39 (2.28.0+f31df20; ci/plugin = tested bytes,
+rebuilt at f31df20 with `git reset --soft`, byte-identical) · world `red-native-world` 918f40d6ab8f7d350b0ed31be006cd9240d2089d463b841cfbcf78d8f545a7e0
+(f4ebcfe) · adapter unchanged 00e631d5265b66a7da8a27b0d88c4d1cc8c7c906fd42ab8e479ee855985c2802 (main's luxon_main.cpp costume_max 10→43 is an
+advertised lobby prop nobody reads; wardrobe 29-43 passed on this adapter) · map Server/data/cabaret.json dd83ee2c54cd024823dd31a79a63fe9de409ec3bb89f5ad7f11e3f308fc45850.
+Full log: dpw-033-notes/content225/reg.md, release log content225/rel228.md.
+
+In game on this DLL + world (stand 1, full graphics, ≥20 fps unless noted): quests (desk «Ведущий», 22 room cards, deal, scores «=» + three
+resets, refusal/skip, start, telegraph, payoff, operator, room tour) 47.1 · roles 29.9 · social 32.8-42.9 · snow 27.4 · snowlag 0 ms 36.1 / 60 ms 36.2 ·
+wardrobe 31.3 (13 bundle shaders, guest costumes 29-43 seen by a second client, staff 11 refused) · djdesk 38.8 · ride 50.4 · throw1/2 · tumble 20.0 ·
+liquid 45.8 · places lodge/grotto/house/wagon 37-67 · route 26.5 · petard (buy, open, light, bang, host switch, in-hand knock-down, chain of
+three) 55.1 · compatibility both ways (this DLL on the live 2.24.0 world; main's 2.27.0 DLL on this world: snow/roles/social PASS).
+Measured: own jump vertical correction ≤0.5 cm open ground (0/120 ms), ≤0.7 cm at a fence at 120 ms (lip fixed); train rider stays on the deck
+for 150 s at 0 and 120 ms (rides corrections near the guest 0.99/4.6/34.8 cm mean/p95/max at 0 ms; drawn coach 8 cm behind the world).
+Rust: cargo test --release (see rel228.md for the count at release).
+
+### NOT yet verified in game / known issues
+- Snowbreak: on the 2.28 bytes the probe's carried snowman head stays 2.2 m off its mark (the same probe passes on the pre-merge C3 build) — unexplained, being investigated; the hard-throw ice break itself is shown by snowlag.
+- Fire: snowball damping, logs, sparkler and marshmallow at the fire are proven by server tests only; the in-game probe could not hold things at the right spot (probe issue, not proven fixed in game).
+- Never run in game before release: gifts (3 slots, drinks), snowball knock-down rates, new rooms' solves (Сейф/Снеговик/Кёрлинг), replacement rooms' solves, steps/drift caps, full room (crowd 58), frame time vs 2.24/2.27, night frames of each feature, uiaudit 1440p, Plex/YouTube screen (YouTube A/V sync failed once under heavy load).
+- Rows that passed only at low fps (functional only): stall 17.6, crawl way/pose/slide/key 9-20, props 2-5, throwcup, signs 8.4.
+- Stall: the counter holds 6 bought things, so the whole popper stock cannot be bought out without taking things off it.
+- Rider-bump foresight is OFF by default (BepInEx Motion/Foresee riders aboard); a rider pushed off a carriage end stays on the coupling (no rails, owner's decision).
+- Old replay glitch (since 2.24.0): running back along a fence and jumping can show one frame of the body offset (picture smooth, 6-60 cm).
+- Rollback: a 2.28 save of the live room adds `evening.solved`; the 2.24.0 world refuses to start on it. Rolling back needs the pre-deploy worlds.json backup (progress since the deploy is lost).
+- New client features need the 2.28.0 world; 2.24.0/2.27.0 clients see the new places as boxes and no gifts in their slots.

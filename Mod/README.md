@@ -2,19 +2,20 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
-## Winter evening in 2.28.0
+## Зимний вечер в 2.28.0
 
-2.28.0 keeps everything from 2.27.0 (43 costumes) and adds the 2.25 winter update, which was not released on its own.
+2.28.0 — это всё из 2.27.0 (43 костюма) плюс зимнее обновление 2.25, которое отдельно не выходило.
 
-You can walk, sprint, crouch and jump inside a moving train as if you were on still ground, and the coach carries you through curves, starts and stops (at the open end of a coach you can still step off onto the coupling). On the Frost Line route you can pull the whistle (G), catch the mail bag, and throw snowballs from your seat at the bell boards (T).
+- **Поезд.** В едущем вагоне можно ходить, бегать, приседать и прыгать как на земле: вагон несёт вас на поворотах, при разгоне и торможении. С открытого торца вагона можно оступиться на сцепку.
+- **Присед и ползком.** Присед как в оригинальной игре: под столами, перилами и верёвками. Где не встать — ползёте и сами встаёте, когда есть место.
+- **Снежки.** Снежок иногда сбивает с ног (большой ком — почти всегда). Ведущий выбирает в пульте: нет / редко / обычно / часто.
+- **Квест: 22 комнаты.** Новые «Сейф», «Снеговик», «Кёрлинг»; «Почтовая суматоха» и «Живые весы» заменили четыре старые.
+- **Пульт «Ведущий»** (Esc → «Ведущий»): комнаты карточками, точные очки и три вида сброса, подарки игрокам, петарды и снежная забава.
+- **Огонь, петарды, лавка.** Костры шипят от снежков, бенгальские огни зажигаются от огня, зефир жарится. Петарды роняют стоящих рядом. Новая избушка-лавка.
+- **Новые места:** сторожка с очагом, ледяной грот, обновлённый товарный вагон, маршрут Морозной линии; надписи в 8 праздничных стилях; сугробы по ветру и следы на снегу; жидкость в чашках плещется.
+- **Плавнее прыжки** у заборов и выступов.
 
-Crouching uses the game's own crouched body, so you fit under tables and ropes. Where there is no room to stand you crawl, and you get up by yourself once there is space. A snowball can now knock a player down: the chance is small for a normal snowball, and a big lump almost always does it. The struck player gets a splat on the screen.
-
-There are 22 quest rooms. «Сейф», «Снеговик» and «Кёрлинг» are new. «Почтовая суматоха» and «Живые весы» replace the four old mail, workshop and scale rooms. Every solve ends with a payoff moment, and each team gets points and per-evening and all-time records. The host desk is now «Ведущий»: room cards, an exact score setting, three reset scopes, snow-fight levels, a petards switch, and gifts of goods or drinks straight into inventory slots 1–3.
-
-Fires share one new look and react to snowballs and logs. Sparklers light at any flame, and marshmallows roast and can catch fire. Petards knock over people close by. The world adds a lodge, a grotto, a belfry, an orangery and a new wagon, as well as a rebuilt market stall, festive signs, wind-shaped snow drifts, footprints in the snow and drinks that slosh.
-
-Install the **2.28.0 Event Server world** for the full effect. 2.24.0 and 2.27.0 players can still play on it, but they see the new places as boxes. 2.28.0 still plays on a 2.24.0 world, without the new host controls.
+Полный эффект — с миром сервера 2.28.0. Игроки 2.24.0 и 2.27.0 тоже могут играть в нём, но новые места видят коробками. 2.28.0 играет и в мире 2.24.0, без новинок мира.
 
 ## Christmas party guests in 2.27.0
 
