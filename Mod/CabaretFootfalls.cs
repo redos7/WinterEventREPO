@@ -27,16 +27,20 @@ namespace StarlightCabaret
             var origin=_position==default?__instance.transform.position:_position;
             int count=Physics.RaycastNonAlloc(origin+Vector3.up*.25f,Vector3.down,contacts,1.65f,
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-            float nearest=float.MaxValue;
+            float nearest=float.MaxValue;CabaretGround under=null;Vector3 at=default;
             for(int i=0;i<count;i++)
             {
                 var hit=contacts[i];if(hit.distance>=nearest)continue;
                 var surface=hit.collider.GetComponent<CabaretGround>();
                 if(!surface)continue;
-                var preset=mod.Foley.Footstep(surface.At(hit.point));
-                if(!preset)continue;
-                active=new Contact{trigger=__instance.MaterialTrigger,preset=preset,point=hit.point};
-                nearest=hit.distance;
+                under=surface;at=hit.point;nearest=hit.distance;
+            }
+            if(under)
+            {
+                var kind=under.At(at);
+                // (snow: as it is there, loose on a drift, packed on a path: SnowPrints.FeelAt)
+                var preset=kind==Materials.Type.Snow?mod.Foley.Footstep(kind,(int)SnowPrints.FeelAt(at)):mod.Foley.Footstep(kind);
+                if(preset)active=new Contact{trigger=__instance.MaterialTrigger,preset=preset,point=at};
             }
             return true;
         }
@@ -93,7 +97,7 @@ namespace StarlightCabaret
                 else if(n.StartsWith("Walk ramp ") || n=="06 | Cabaret stage" || n=="Archive upper landing collision")
                     Mark(c,root,Materials.Type.Wood);
             }
-            CourtyardTracks.Install(root,court,ice);
+            SnowPrints.Install(root);
         }
     }
 }
