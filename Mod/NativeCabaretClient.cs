@@ -134,6 +134,10 @@ namespace StarlightCabaret
             Instance.hostSetting=plugin.Config.Bind("Native server","Host","repo.redos7.uk","Event Server NameServer host.");
             Instance.portSetting=plugin.Config.Bind("Native server","Port",27000,"Event Server UDP NameServer port.");
             Instance.roomSetting=plugin.Config.Bind("Native server","Room","","Native server-managed room.");
+            // (2.25 reg) The foresight of other riders' bodies aboard the express (2.25 c) is off by default: in game it made the
+            // own corrections worse near another rider (content225/motion.md, rides at 0 and 120 ms), not better.
+            NativeMotionPrediction.ForeseeRiders=plugin.Config.Bind("Motion","Foresee riders aboard",false,"Experimental: predict bumping into other riders on the express. Off by default (measured worse).").Value;
+            ExcursionTrain.CarryDrawnTrain=plugin.Config.Bind("Motion","Carry the drawn express on",true,"Draw the express where the world has it now (2.25). Off: the 2.24 easing, about 26 cm behind at full speed.").Value;
             new Harmony("winterevent.native.client").PatchAll(typeof(NativeGameHooks));
         }
         internal static void AddButton(MenuPageMain menu)
@@ -337,7 +341,7 @@ namespace StarlightCabaret
                     // On foot (not seated, riding, flying or fallen): drawn where the world has them by now (NativeGuestView.Afoot).
                     guest.Afoot(!fallen&&player["seat"].Type==JTokenType.Null&&(bool?)player["riding"]!=true&&(bool?)player["role"]?["flying"]!=true,V(player["position"])-bodyOffset+guestLift,velocity,motionTick);
                     // (2.25 c) Somebody else's body as the own foresight meets it (NativeMotionPrediction.RiderContact).
-                    if(predictionSupported&&prediction.Decks&&!fallen&&(bool?)player["role"]?["flying"]!=true&&(bool?)player["role"]?["hidden"]!=true)
+                    if(NativeMotionPrediction.ForeseeRiders&&predictionSupported&&prediction.Decks&&!fallen&&(bool?)player["role"]?["flying"]!=true&&(bool?)player["role"]?["hidden"]!=true)
                     {
                         bool held=player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true;
                         int deck=ExcursionTrain.ToDeck(V(player["position"]),V(player["velocity"]),out var inDeck,out var overDeck);

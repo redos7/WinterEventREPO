@@ -11,6 +11,8 @@ namespace StarlightCabaret
     {
         const string Prefix="StarlightCabaret.loop.", Command=Prefix+"direction", Snapshot=Prefix+"motion", DueKey=Prefix+"departure";
         const int TourViaFrost=-2;
+        // (2.25 reg) BepInEx "Motion"/"Carry the drawn express on" (NativeCabaretClient.Install); default on.
+        internal static bool CarryDrawnTrain=true;
         const float DwellSeconds=4;
         float dwellSince=-1;
         bool sentContinuation;
@@ -277,7 +279,7 @@ namespace StarlightCabaret
                     // (2.25) Carried on at the pace sent, and only what is left eased out: eased alone the drawn train ran
                     // the pace over 18 behind where the world has it now (26 cm at full speed), and props and players
                     // drawn where the world has them were drawn off its floor by that much.
-                    if(netStamp!=0)progress=track.Wrap(progress+remoteSpeed*dt);
+                    if(netStamp!=0&&CarryDrawnTrain)progress=track.Wrap(progress+remoteSpeed*dt);
                     float delta=track.Delta(progress,target);
                     progress=netStamp==0 || Mathf.Abs(delta)>.9f?target:track.Wrap(progress+delta*(1-Mathf.Exp(-18*dt)));
                     body.MovePosition(origin+track.At(progress));body.MoveRotation(track.Frame(progress));

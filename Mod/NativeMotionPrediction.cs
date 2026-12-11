@@ -212,6 +212,8 @@ namespace StarlightCabaret
         // they stand still while it goes), and on the ground too if RidersOnGround.
         internal struct Rider{internal int Id,Deck;internal Vector3 At,Pace;internal ulong Tick;internal bool Fixed,Crouched;}
         internal readonly List<Rider> Riders=new List<Rider>(8);
+        // BepInEx "Motion"/"Foresee riders aboard" (default off): without it Riders stays empty (the 2.24 bumps).
+        internal static bool ForeseeRiders;
         internal bool RidersOnGround;
         // (Counts for the diagnostics: steps that met a rider, rider words matched to the own answer of their step.)
         internal int RiderContacts,RidersMatched;
