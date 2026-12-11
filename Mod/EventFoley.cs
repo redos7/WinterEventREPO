@@ -102,6 +102,20 @@ namespace StarlightCabaret
             }
             presets.Add(kind,preset);return preset;
         }
+        // (2.25 steps-c) Snow underfoot as it is there: loose snow on a drift or a bank crunches lower and fuller, a
+        // trodden path squeaks higher and drier, the level fields keep the plain takes (SnowPrints.FeelAt).
+        readonly Dictionary<(Materials.Type,int),MaterialPreset> felt=new Dictionary<(Materials.Type,int),MaterialPreset>();
+        public MaterialPreset Footstep(Materials.Type kind,int feel)
+        {
+            var plain=Footstep(kind);
+            if(feel==0||!plain)return plain;
+            if(felt.TryGetValue((kind,feel),out var cached))return cached;
+            var preset=UnityEngine.Object.Instantiate(plain);owned.Add(preset);
+            float pitch=feel==1?.84f:1.2f,volume=feel==1?1.15f:.85f;
+            foreach(var sound in new[]{preset.FootstepLight,preset.FootstepMedium,preset.FootstepHeavy})
+                if(sound!=null){sound.Pitch*=pitch;sound.Volume*=volume;}
+            felt.Add((kind,feel),preset);return preset;
+        }
         public void Dispose(){foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
     }
 }
