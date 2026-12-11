@@ -279,7 +279,7 @@ fn a_room_is_reached_only_by_teleport_and_holds_its_team() {
     assert_eq!(g.room("wardrobe")["team"], 1);
     assert_eq!(g.snap()["quest"]["teams"][0]["place"], "wardrobe");
     assert_eq!(g.host(QuestCommand::Start { team: 2, room: "wardrobe".into() }).unwrap_err(), "room_busy");
-    assert_eq!(g.host(QuestCommand::Start { team: 1, room: "scale".into() }).unwrap_err(), "team_is_playing");
+    assert_eq!(g.host(QuestCommand::Start { team: 1, room: "kitchen".into() }).unwrap_err(), "team_is_playing");
     assert_eq!(g.host(QuestCommand::Send { team: 1, place: "hall".into() }).unwrap_err(), "team_is_playing");
     // The room is a sealed box: ten seconds of walking at every wall gets nowhere.
     for (actor, dir) in [(1, [1., 0.]), (2, [-1., 0.]), (3, [0., 1.]), (4, [0., -1.])] {
@@ -353,15 +353,15 @@ fn wardrobe_is_solved_by_costumes_and_a_shared_face() {
 fn hint_appears_and_time_runs_out() {
     let mut g = Game::new(2);
     g.host(QuestCommand::Deal { size: 2 }).unwrap();
-    start(&mut g, 1, "mail");
-    assert!(g.room("mail")["hint"].is_null());
-    assert!(g.room("mail")["remaining"].as_u64().unwrap() >= 237);
-    g.host(QuestCommand::Hint { room: "mail".into() }).unwrap();
-    assert!(g.room("mail")["hint"].as_str().unwrap().contains("лотк"));
-    g.wait(30 * 125);
-    assert!(g.room("mail")["hint"].is_string(), "the hint also appears by itself");
-    g.wait(30 * 120);
-    let result = g.result("mail").unwrap();
+    start(&mut g, 1, "kitchen");
+    assert!(g.room("kitchen")["hint"].is_null());
+    assert!(g.room("kitchen")["remaining"].as_u64().unwrap() >= 297);
+    g.host(QuestCommand::Hint { room: "kitchen".into() }).unwrap();
+    assert!(g.room("kitchen")["hint"].as_str().unwrap().contains("Рецепт"));
+    g.wait(30 * 155);
+    assert!(g.room("kitchen")["hint"].is_string(), "the hint also appears by itself");
+    g.wait(30 * 150);
+    let result = g.result("kitchen").unwrap();
     assert_eq!(result["outcome"], "timeout");
     assert_eq!(g.snap()["quest"]["minutes"], 0);
     assert!(g.player(1)["wing"].is_null());
@@ -395,34 +395,6 @@ fn telegraph_takes_both_sides_of_the_glass() {
     g.wait(5);
     assert_eq!(g.result("telegraph").unwrap()["outcome"], "solved");
     assert_eq!(g.result("telegraph").unwrap()["mistakes"], 1);
-}
-
-#[test]
-fn scale_wants_the_exact_weight_set_down() {
-    let mut g = Game::new(1);
-    g.host(QuestCommand::Deal { size: 1 }).unwrap();
-    start(&mut g, 1, "scale");
-    let def = g.def("scale");
-    let weights: Vec<usize> = def["props"].as_array().unwrap().iter().map(|i| i.as_u64().unwrap() as usize).collect();
-    let masses = [0.5f32, 0.8, 1.1, 1.4, 1.7, 2.3];
-    let target = g.room("scale")["state"]["target"].as_f64().unwrap() as f32;
-    let pick = (0u32..64).find(|m| m.count_ones() == 3 && ((0..6).filter(|i| m >> i & 1 == 1).map(|i| masses[i]).sum::<f32>() - target).abs() < 0.01).expect("target is a sum of three weights");
-    let zone = &def["puzzle"]["zone"];
-    let (lo, hi) = (p3(&zone["min"]), p3(&zone["max"]));
-    let mut slot = 0;
-    for i in (0..6).filter(|i| pick >> i & 1 == 1) {
-        // Three weights side by side on the platform.
-        let dest = [lo[0] + 0.35 + 0.45 * slot as f32, lo[1] + 0.25, (lo[2] + hi[2]) / 2.];
-        g.carry(1, weights[i], dest);
-        slot += 1;
-        let shown = g.room("scale");
-        if slot < 3 {
-            assert_eq!(shown["team"], 1);
-            assert!(shown["state"]["current"].as_f64().unwrap() > 0., "the platform reads what stands on it: {shown}");
-        }
-    }
-    g.wait(90);
-    assert_eq!(g.result("scale").expect("solved")["outcome"], "solved", "platform shows {}", g.room("scale"));
 }
 
 /// Going round the grid is not crossing it: a walker beside it, in the strip along a wall level with its rows, is
@@ -696,7 +668,7 @@ fn host_moves_teams_skips_resets_and_strikes_midnight() {
     assert_eq!(g.host(QuestCommand::Send { team: 2, place: "moon".into() }).unwrap_err(), "unknown_place");
     start(&mut g, 2, "memory");
     assert_eq!(g.player(4)["riding"], false, "a team taken off the train is no longer riding");
-    assert_eq!(g.host(QuestCommand::Hint { room: "scale".into() }).unwrap_err(), "room_idle");
+    assert_eq!(g.host(QuestCommand::Hint { room: "kitchen".into() }).unwrap_err(), "room_idle");
     g.host(QuestCommand::Skip { room: "memory".into() }).unwrap();
     assert_eq!(g.result("memory").unwrap()["outcome"], "skipped");
     assert_eq!(g.snap()["quest"]["minutes"], 0);
@@ -1082,16 +1054,16 @@ fn quest_is_described_once_and_decodes_from_the_wire() {
     call(json!({"op":"create","room":"r"}));
     let opened = call(json!({"op":"open","room":"r","open":true}));
     let defs = &opened["data"]["quest_defs"];
-    assert_eq!(defs["rooms"].as_array().unwrap().len(), 24, "the 21 rooms and 2.25's safe, snowman and curling");
+    assert_eq!(defs["rooms"].as_array().unwrap().len(), 22, "21 rooms - mail/workshop/scale/plates + mailrush/scales (replace) + safe/snowman/curling (newrooms)");
     assert_eq!(defs["goal"], 12);
     assert!(serde_json::to_vec(defs).unwrap().len() < 12000, "descriptions fit a room property");
-    for id in ["wardrobe", "telegraph", "scale", "chest", "warehouse", "mail", "workshop", "boiler", "floor", "memory", "mirrors", "bridge", "greenhouse", "kitchen", "plates", "library", "range", "photolab", "cellar", "belfry", "voyage"] {
+    for id in ["wardrobe", "telegraph", "chest", "warehouse", "boiler", "floor", "memory", "mirrors", "bridge", "greenhouse", "kitchen", "library", "mailrush", "scales", "range", "photolab", "cellar", "belfry", "voyage"] {
         assert!(defs["rooms"].as_array().unwrap().iter().any(|r| r["id"] == id), "{id} missing");
     }
     assert_eq!(call(json!({"op":"join","room":"r","actor":1,"name":"a"}))["data"]["quest"]["teams"], json!([]));
     let act = |a: Value| json!({"op":"action","room":"r","actor":1,"action":a});
     assert_eq!(call(act(json!({"action":"quest","command":{"do":"deal","size":4}})))["error"], "host_required");
-    assert_eq!(call(act(json!({"action":"quest","command":{"do":"start","team":1,"room":"mail"}})))["error"], "host_required");
+    assert_eq!(call(act(json!({"action":"quest","command":{"do":"start","team":1,"room":"kitchen"}})))["error"], "host_required");
     assert_eq!(call(act(json!({"action":"quest","command":{"do":"abolish"}})))["error"], "invalid_request");
     assert_eq!(call(act(json!({"action":"quest_press","button":0})))["error"], "not_in_room");
     assert_eq!(call(act(json!({"action":"role_goto","actor":2})))["error"], "operator_required");
@@ -1217,23 +1189,6 @@ fn play_telegraph(g: &mut Game) {
         assert!(g.walk(2, buttons[b][0] - 0.9, buttons[b][2]), "button {b} unreachable");
         g.press(2, b).unwrap();
     }
-}
-fn play_scale(g: &mut Game) {
-    let def = g.def("scale");
-    let weights = usizes(&def["props"]);
-    let masses = [0.5f32, 0.8, 1.1, 1.4, 1.7, 2.3];
-    let target = state_of(g, "scale")["target"].as_f64().unwrap() as f32;
-    // The fewest weights that make the target: only the sum is weighed.
-    let pick = (1u32..64).filter(|m| ((0..6).filter(|i| m >> i & 1 == 1).map(|i| masses[i]).sum::<f32>() - target).abs() < 0.01).min_by_key(|m| m.count_ones()).expect("the target is a sum of weights");
-    let (lo, hi) = (p3(&def["puzzle"]["zone"]["min"]), p3(&def["puzzle"]["zone"]["max"]));
-    let zc = (lo[2] + hi[2]) / 2.;
-    let chosen: Vec<usize> = (0..6).filter(|i| pick >> i & 1 == 1).collect();
-    // Three side by side; a fourth behind them, set down first so nothing is carried over a weight already down.
-    for (slot, i) in chosen.iter().enumerate().rev() {
-        let z = if chosen.len() <= 3 { zc } else if slot < 3 { zc - 0.3 } else { zc + 0.35 };
-        g.carry(1, weights[*i], [lo[0] + 0.35 + 0.45 * (slot % 3) as f32, lo[1] + 0.25, z]);
-    }
-    g.wait(90);
 }
 fn play_boiler(g: &mut Game, members: &[i32]) {
     let valves: Vec<[f32; 3]> = g.def("boiler")["puzzle"]["valves"].as_array().unwrap().iter().map(p3).collect();
@@ -1437,30 +1392,6 @@ fn play_kitchen(g: &mut Game) {
         g.wait(20);
     }
 }
-/// The last member pulls the lever; the others stand on the plates as the board says, load after load.
-fn play_plates(g: &mut Game, members: i32) {
-    let def = g.def("plates");
-    let lever = p3(&def["puzzle"]["lever"]);
-    approach(g, members, lever, 1.2);
-    for _ in 0..4 {
-        if g.result("plates").is_some() {
-            return;
-        }
-        let need = usizes(&state_of(g, "plates")["need"]);
-        let mut walker = 1;
-        for (plate, count) in need.iter().enumerate() {
-            let (lo, hi) = (p3(&def["puzzle"]["plates"][plate]["min"]), p3(&def["puzzle"]["plates"][plate]["max"]));
-            for n in 0..*count {
-                assert!(g.walk(walker, (lo[0] + hi[0]) / 2. + n as f32 * 0.7 - 0.35 * (*count as f32 - 1.), (lo[2] + hi[2]) / 2.), "player {walker} reaches plate {plate}");
-                walker += 1;
-            }
-        }
-        g.wait(5);
-        assert_eq!(usizes(&state_of(g, "plates")["stand"]), need);
-        g.press(members, 0).unwrap();
-        g.wait(5);
-    }
-}
 fn play_library(g: &mut Game) {
     let def = g.def("library");
     let kinds: Vec<String> = def["puzzle"]["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
@@ -1636,7 +1567,6 @@ fn ride_and_enter(g: &mut Game, from: usize) -> u64 {
 fn play_at(level: Difficulty, room: &str) {
     let (guests, members): (i32, &[i32]) = match room {
         "telegraph" | "floor" | "library" | "photolab" | "voyage" | "chest" | "mirrors" => (2, &[1, 2]),
-        "plates" => (3, &[1, 2, 3]),
         "boiler" | "wardrobe" => (4, &[1, 2, 3, 4]),
         _ => (1, &[1]),
     };
@@ -1645,23 +1575,18 @@ fn play_at(level: Difficulty, room: &str) {
     match room {
         "wardrobe" => play_wardrobe(&mut g, members),
         "telegraph" => play_telegraph(&mut g),
-        "scale" => play_scale(&mut g),
         "boiler" => play_boiler(&mut g, members),
         "floor" => play_floor(&mut g),
         "memory" => play_memory(&mut g),
         "bridge" => play_bridge(&mut g),
         "greenhouse" => play_greenhouse(&mut g),
         "kitchen" => play_kitchen(&mut g),
-        "plates" => play_plates(&mut g, 3),
         "library" => play_library(&mut g),
         "range" => play_range(&mut g),
         "photolab" => play_photolab(&mut g),
         "cellar" => play_cellar(&mut g),
         "belfry" => play_belfry(&mut g),
         "voyage" => play_voyage(&mut g),
-        "mail" | "workshop" => {
-            play_sort(&mut g, room, 1);
-        }
         "chest" => {
             play_chest(&mut g, members);
         }
@@ -1756,7 +1681,7 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
     // What each level draws, room by room: [easy, normal, hard].
     let mut seen: std::collections::BTreeMap<&str, Vec<Value>> = Default::default();
     for level in LEVELS {
-        for (room, guests) in [("wardrobe", 2), ("telegraph", 2), ("boiler", 2), ("memory", 1), ("kitchen", 1), ("plates", 3), ("range", 1), ("photolab", 2), ("cellar", 1), ("belfry", 1), ("voyage", 2), ("mail", 1), ("library", 2)] {
+        for (room, guests) in [("wardrobe", 2), ("telegraph", 2), ("boiler", 2), ("memory", 1), ("kitchen", 1), ("range", 1), ("photolab", 2), ("cellar", 1), ("belfry", 1), ("voyage", 2), ("library", 2)] {
             let g = at_level(guests, level, room);
             seen.entry(room).or_default().push(g.room(room));
         }
@@ -1779,8 +1704,6 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
     // Tolerances and holds.
     assert_eq!(each("boiler", &|r| json!([r["state"]["band"], r["state"]["hold"]])), [json!([[30., 70.], 10]), json!([[35., 65.], 15]), json!([[40., 60.], 20])], "boiler band and hold");
     assert_eq!(each("wardrobe", &|r| r["state"]["hold"].clone()), [json!(1), json!(1), json!(4)], "wardrobe hold");
-    assert_eq!(each("plates", &|r| r["state"]["rounds"].clone()), [json!(1), json!(1), json!(2)], "counterweight loads");
-    assert_eq!(each("mail", &|r| r["state"]["strict"].clone()), [json!(false), json!(false), json!(true)], "a wrong bin counts on hard");
     assert_eq!(each("library", &|r| r["state"]["strict"].clone()), [json!(false), json!(false), json!(true)]);
     // Memory: two pairs fewer on easy, the last drawers out of play.
     assert_eq!(each("memory", &|r| json!([r["state"]["pairs"], r["state"]["drawers"].as_array().unwrap().iter().filter(|d| **d == -2).count()])), [json!([6, 4]), json!([8, 0]), json!([8, 0])]);
@@ -1790,12 +1713,9 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
     }
 
     // Drawn layouts, over many draws: the scale's target, the floor's path, the pipes' way through.
-    let mut target = Vec::new();
     let mut path = Vec::new();
     let mut route = Vec::new();
     for level in LEVELS {
-        let mut g = at_level(1, level, "scale");
-        target.push(mean(&draws(&mut g, "scale", 24, |r| r["state"]["target"].as_f64().unwrap() as f32)));
         let mut g = at_level(2, level, "floor");
         path.push(mean(&draws(&mut g, "floor", 24, |r| r["state"]["safe"].as_array().unwrap().iter().filter(|s| **s == 1).count() as f32)));
         // Hard is harder by the gallery's lamp (2.25), not by a longer way.
@@ -1807,8 +1727,7 @@ fn hard_is_harder_and_easy_easier_room_by_room() {
         }
         route.push(mean(&draws(&mut g, "greenhouse", 24, |r| pipe_route(&r["state"], 6, 4) as f32)));
     }
-    eprintln!("scale target {target:?}, floor path {path:?}, pipe way through {route:?}");
-    assert!(target[0] < target[1] && target[1] < target[2], "more weights to set down: {target:?}");
+    eprintln!("floor path {path:?}, pipe way through {route:?}");
     assert!(path[0] < path[1] && path[0] < path[2], "a longer way over the floor than on easy: {path:?}");
     assert!(route[0] < route[1] && route[1] <= route[2], "a longer way for the water: {route:?}");
 }
@@ -1857,29 +1776,29 @@ fn a_slip_is_forgiven_on_easy_and_costs_ten_seconds_on_hard() {
 #[test]
 fn hard_runs_out_of_time_sooner_and_tells_no_hint_by_itself() {
     for level in LEVELS {
-        // Mail: four minutes and the hint at two, as authored.
-        let mut g = at_level(1, level, "mail");
+        // The kitchen: five minutes and the hint at two and a half, as authored.
+        let mut g = at_level(1, level, "kitchen");
         let (limit, hint) = match level {
-            Difficulty::Easy => (360, Some(60)),
-            Difficulty::Normal => (240, Some(120)),
-            Difficulty::Hard => (180, None),
+            Difficulty::Easy => (450, Some(75)),
+            Difficulty::Normal => (300, Some(150)),
+            Difficulty::Hard => (225, None),
         };
         let begun = g.snap()["tick"].as_u64().unwrap() - th(45) as u64;
         let mut hinted = None;
-        for _ in 0..th(30 * 400) {
+        for _ in 0..th(30 * 480) {
             g.wait(15);
             let now = (g.snap()["tick"].as_u64().unwrap() - begun) / HZ as u64;
-            if hinted.is_none() && g.result("mail").is_none() && g.room("mail")["hint"].is_string() {
+            if hinted.is_none() && g.result("kitchen").is_none() && g.room("kitchen")["hint"].is_string() {
                 hinted = Some(now);
             }
-            if g.result("mail").is_some() {
-                let result = g.result("mail").unwrap();
+            if g.result("kitchen").is_some() {
+                let result = g.result("kitchen").unwrap();
                 assert_eq!((result["outcome"].as_str(), result["level"].as_str()), (Some("timeout"), Some(level_name(level))));
                 assert!((limit..=limit + 1).contains(&result["seconds"].as_u64().unwrap()), "{level:?}: out of time after {} s, not {limit}", result["seconds"]);
                 break;
             }
         }
-        assert!(g.result("mail").is_some(), "{level:?}: the room ran out of time");
+        assert!(g.result("kitchen").is_some(), "{level:?}: the room ran out of time");
         match (hint, hinted) {
             (Some(at), Some(seen)) => assert!(seen >= at && seen <= at + 1, "{level:?}: hint at {seen} s, not {at}"),
             (None, None) => {}
@@ -1887,9 +1806,9 @@ fn hard_runs_out_of_time_sooner_and_tells_no_hint_by_itself() {
         }
     }
     // The host can still give it on hard.
-    let mut g = at_level(1, Difficulty::Hard, "mail");
-    g.host(QuestCommand::Hint { room: "mail".into() }).unwrap();
-    assert!(g.room("mail")["hint"].is_string());
+    let mut g = at_level(1, Difficulty::Hard, "kitchen");
+    g.host(QuestCommand::Hint { room: "kitchen".into() }).unwrap();
+    assert!(g.room("kitchen")["hint"].is_string());
 }
 
 #[test]
@@ -1977,14 +1896,12 @@ fn the_level_is_set_and_shown_over_the_wire() {
 at_every_level! {
     wardrobe_at_every_level: "wardrobe",
     telegraph_at_every_level: "telegraph",
-    scale_at_every_level: "scale",
     boiler_at_every_level: "boiler",
     floor_at_every_level: "floor",
     memory_at_every_level: "memory",
     bridge_at_every_level: "bridge",
     greenhouse_at_every_level: "greenhouse",
     kitchen_at_every_level: "kitchen",
-    plates_at_every_level: "plates",
     library_at_every_level: "library",
     range_at_every_level: "range",
     photolab_at_every_level: "photolab",
@@ -1993,8 +1910,6 @@ at_every_level! {
     voyage_at_every_level: "voyage",
     chest_at_every_level: "chest",
     warehouse_at_every_level: "warehouse",
-    mail_at_every_level: "mail",
-    workshop_at_every_level: "workshop",
     mirrors_at_every_level: "mirrors",
 }
 
@@ -2108,37 +2023,6 @@ fn kitchen_dish_is_spoiled_by_the_wrong_thing_and_made_in_order() {
         }
     }
     assert_eq!(g.result("kitchen").expect("finished")["outcome"], "solved");
-}
-
-#[test]
-fn counterweight_needs_people_on_plates_and_one_at_the_lever() {
-    let mut g = Game::new(3);
-    g.host(QuestCommand::Deal { size: 3 }).unwrap();
-    start(&mut g, 1, "plates");
-    let def = g.def("plates");
-    let need = usizes(&g.room("plates")["state"]["need"]);
-    assert_eq!(need.iter().sum::<usize>(), 2, "two stand, the third pulls");
-    let lever = p3(&def["puzzle"]["lever"]);
-    approach(&mut g, 3, lever, 1.2);
-    g.press(3, 0).unwrap();
-    assert_eq!(g.room("plates")["mistakes"], 1, "pulling before the plates are loaded is a mistake");
-    assert!(g.result("plates").is_none());
-    let mut walker = 1;
-    for (plate, count) in need.iter().enumerate() {
-        let (lo, hi) = (p3(&def["puzzle"]["plates"][plate]["min"]), p3(&def["puzzle"]["plates"][plate]["max"]));
-        for n in 0..*count {
-            assert!(g.walk(walker, (lo[0] + hi[0]) / 2. + n as f32 * 0.7 - 0.35 * (*count as f32 - 1.), (lo[2] + hi[2]) / 2.), "player {walker} reaches plate {plate}");
-            walker += 1;
-        }
-    }
-    g.wait(5);
-    assert_eq!(usizes(&g.room("plates")["state"]["stand"]), need);
-    g.press(3, 0).unwrap();
-    g.wait(3);
-    assert_eq!(g.result("plates").expect("finished")["outcome"], "solved");
-    finale_over(&mut g);
-    assert_eq!(g.host(QuestCommand::Assign { actor: 3, team: 2 }).map(|_| ()), Ok(()));
-    assert_eq!(g.host(QuestCommand::Start { team: 2, room: "plates".into() }).unwrap_err(), "team_too_small");
 }
 
 #[test]
@@ -2796,69 +2680,6 @@ fn set_prop(g: &mut Game, actor: i32, prop: usize, dest: [f32; 3], side: [f32; 2
     g.stand(actor, 20);
 }
 
-// ---- sorting: the mail room and the clock workshop
-
-/// Every prop of a sorting room goes onto the bin the run wants its kind at, read from what the players
-/// see: the room's kinds and bins, the props' kinds and the run's `wants` (bin -> kind). Each prop is
-/// carried at head height straight to its own bin and set down there, never in another (a wrong bin
-/// may cost a mistake and send the prop back).
-fn play_sort(g: &mut Game, room: &str, actor: i32) -> Value {
-    let def = g.def(room);
-    let puzzle = &def["puzzle"];
-    assert_eq!(puzzle["type"], "sort");
-    let kinds: Vec<String> = puzzle["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
-    let bins: Vec<([f32; 3], [f32; 3])> = puzzle["bins"].as_array().unwrap().iter().map(zone_of).collect();
-    let centre = p3(&def["center"]);
-    let wants = usizes(&g.room(room)["state"]["wants"]);
-    assert_eq!(wants.len(), bins.len(), "a kind for every bin");
-    let told = g.r.prop_defs();
-    let props = usizes(&def["props"]);
-    let bin_of = |i: usize| {
-        let kind = kinds.iter().position(|k| told[i]["kind"] == k.as_str()).unwrap_or_else(|| panic!("prop {i} ({}) is of no kind the room sorts", told[i]["kind"]));
-        wants.iter().position(|w| *w == kind).unwrap_or_else(|| panic!("no bin wants kind {kind}: {wants:?}"))
-    };
-    let mut due = vec![0usize; bins.len()];
-    for i in &props {
-        due[bin_of(*i)] += 1;
-    }
-    let mut laid = vec![0usize; bins.len()];
-    for (n, &i) in props.iter().enumerate() {
-        let bin = bin_of(i);
-        let (lo, hi) = bins[bin];
-        // Side by side across the bin, in its front half (a tray may stand at its back).
-        let spacing = ((hi[0] - lo[0]) / due[bin] as f32).min(0.55);
-        let x = (lo[0] + hi[0]) / 2. + (laid[bin] as f32 - (due[bin] as f32 - 1.) / 2.) * spacing;
-        let mid = (lo[2] + hi[2]) / 2.;
-        let z = mid + (centre[2] - mid).signum() * (hi[2] - lo[2]) * 0.1;
-        laid[bin] += 1;
-        // Set down from the side of the room's middle, carried at head height over the workbench and the rest.
-        let (sx, sz) = (centre[0] - x, centre[2] - z);
-        let far = (sx * sx + sz * sz).sqrt();
-        set_prop(g, actor, i, [x, lo[1].max(centre[1]) + top_of(g, i), z], [sx / far, sz / far], centre[1] + 1.75);
-        if n + 1 < props.len() {
-            let now = g.room(room);
-            assert_eq!(now["mistakes"], 0, "prop {i} set down in bin {bin}: {now}");
-            assert_eq!(now["state"]["placed"], n + 1, "prop {i} rests in bin {bin} ({lo:?}..{hi:?}): it is at {:?}, room {now}", g.prop(i));
-        }
-    }
-    g.wait(30);
-    outcome(g, room, "sorted by one player")
-}
-
-#[test]
-fn mail_parcels_are_sorted_into_the_trays_their_colours_are_drawn_for() {
-    let mut g = solo("mail");
-    let result = play_sort(&mut g, "mail", 1);
-    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
-}
-
-#[test]
-fn workshop_gears_are_laid_on_the_axles_drawn_for_them() {
-    let mut g = solo("workshop");
-    let result = play_sort(&mut g, "workshop", 1);
-    assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
-}
-
 // ---- the mirror gallery
 
 fn apart(a: [f32; 3], b: [f32; 3]) -> f32 {
@@ -3445,14 +3266,6 @@ fn rooms_play_on_with_a_member_gone() {
         play_bridge(&mut g);
         assert_eq!(ended(&mut g, "bridge", how)["outcome"], "solved", "the bridge, a member {how}");
 
-        // The plates: the load is drawn again for two, one on a plate and one at the lever.
-        let mut g = Game::new(3);
-        g.host(QuestCommand::Deal { size: 3 }).unwrap();
-        start(&mut g, 1, "plates");
-        gone(&mut g, 3, how);
-        assert_eq!(usizes(&state_of(&g, "plates")["need"]).iter().sum::<usize>(), 1, "the load is for the two left ({how})");
-        play_plates(&mut g, 2);
-        assert_eq!(ended(&mut g, "plates", how)["outcome"], "solved", "the plates, a member {how}");
     }
 }
 
@@ -3640,12 +3453,12 @@ fn a_skip_by_the_host_ends_at_once_and_cuts_a_beat_short() {
     let mut g = Game::new(1);
     g.host(QuestCommand::Deal { size: 1 }).unwrap();
     solve_wardrobe(&mut g);
-    assert_eq!(g.host(QuestCommand::Start { team: 1, room: "scale".into() }).unwrap_err(), "team_is_playing", "the team is busy for its beat");
+    assert_eq!(g.host(QuestCommand::Start { team: 1, room: "kitchen".into() }).unwrap_err(), "team_is_playing", "the team is busy for its beat");
     g.host(QuestCommand::Skip { room: "wardrobe".into() }).unwrap();
     assert!(g.player(1)["wing"].is_null() && g.room("wardrobe")["team"] == 0, "the host's skip ends the beat");
     assert_eq!(g.snap()["quest"]["results"].as_array().unwrap().len(), 1, "and books nothing more");
-    start(&mut g, 1, "scale");
-    g.host(QuestCommand::Skip { room: "scale".into() }).unwrap();
+    start(&mut g, 1, "kitchen");
+    g.host(QuestCommand::Skip { room: "kitchen".into() }).unwrap();
     assert!(g.player(1)["wing"].is_null(), "a skipped room has no beat");
 }
 

@@ -2637,7 +2637,8 @@ mod snow_regression {
             for fight in [0u8, 1, 3] {
                 assert_eq!(snowman_shots_at_fight(rad, v, part, n, fight), normal, "snowman r {rad} v {v} lump {part}: level {fight} vs normal");
             }
-            if rad < 0.2 {
+            if rad < 0.2 && part == 2 {
+                // (at the head: 28 % a ball; at the foot only 12 %, so 24 dice may all miss there)
                 assert!(normal.0 >= 1, "snowballs do take something off now and then even with the fight off: {normal:?}");
             }
         }
