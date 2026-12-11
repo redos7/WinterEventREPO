@@ -138,10 +138,9 @@ impl Room {
     /// and drop the `map.fires` loop (fire.rs knows when a fire is out).
     fn petard_flame_at(&self, at: Vector, margin: f32, not: Option<usize>) -> bool {
         let reach = PETARD_LIGHT_REACH + margin;
-        if self.map.fires.iter().any(|f| {
-            let f = self.map.point(*f);
-            Vector::new(at.x - f.x, 0., at.z - f.z).length() < 0.4 + reach && at.y > f.y - 0.5 && at.y < f.y + 0.55 + reach
-        }) { return true; }
+        // (2.25 int, PETARDS.md seam: fire.rs knows every open flame — campfire, hearth, brazier, a lit candle — and
+        // when one is out or a stove is closed; it replaces the map's plain fire points.)
+        if self.fire_flame_at(at, margin, None).is_some() { return true; }
         let sparkler = self.festive.events.iter().filter(|e| e.kind == SPARKLER && e.until > self.tick).any(|e| match e.prop {
             Some(p) => {
                 let b = &self.physics.bodies[self.props[p].body];
@@ -271,6 +270,13 @@ impl Room {
             if hand != 0 && self.petard_hand(hand, at) { downed.push(hand); }
             self.petard_kick_props(at, prop, power);
             self.petard_snow(at, power);
+            // (2.25 int, PETARDS.md: a bang blows out a candle within 1.2 m; fire.rs relights it from a sparkler.)
+            for i in 0..self.fires.state.len() {
+                if self.fire_defs_cache()[i].kind == FireKind::Candle && self.fires.state[i].out.is_none() && self.fire_foot(i).distance(at) < 1.2 * power {
+                    self.fires.state[i].out = Some(self.tick);
+                    self.fire_event("snuff", self.fire_foot(i), 0.05, Some(i));
+                }
+            }
             let (s, d) = self.petard_shove(at, hand, power);
             shoved = s;
             downed.extend(d);
@@ -526,6 +532,27 @@ mod petard_tests {
         mine.sort();
         assert_eq!(mine, vec![1, 2], "the crackers go round the gift");
         assert!(r.gift_in_slot(1, 0).is_some(), "the gift stays");
+    }
+
+    #[test]
+    fn a_fuse_lights_at_fire_rs_flames_and_a_bang_blows_a_candle_out() {
+        // 2.25 int (PETARDS.md seams with red/225-fire): fire.rs' flames light a fuse — a lit candle's wick too, which the
+        // map's plain fire points never knew — and a bang within 1.2 m snuffs a candle.
+        let mut r = room();
+        let i = (0..r.fires.state.len()).find(|&i| r.fire_defs_cache()[i].kind == FireKind::Candle).expect("a candle on the map");
+        let wick = r.fire_foot(i) + Vector::Y * 0.02;
+        assert!(r.fires.state[i].out.is_none() && r.petard_flame_at(wick, 0., None), "a lit candle lights a fuse");
+        let at = r.fire_foot(i) + Vector::new(0.6, 0.05, 0.);
+        let q = single(&mut r, at);
+        let lit = PetardLit { n: 1, prop: q, actor: 1, start: r.tick, until: r.tick, dud: false, muffle: None };
+        r.petard_bang(lit, Some("bang"));
+        assert!(r.fires.state[i].out.is_some(), "the bang blew the candle out");
+        assert!(!r.petard_flame_at(wick, 0., None) || (0..r.fires.state.len()).any(|j| j != i && r.fires.state[j].out.is_none() && r.fire_foot(j).distance(wick) < 0.3),
+            "an out candle lights nothing");
+        // A fire put out by snow is no flame either; the campfire burning is.
+        let c = (0..r.fires.state.len()).find(|&j| r.fire_defs_cache()[j].kind == FireKind::Campfire).expect("the campfire");
+        let core = r.fire_foot(c) + Vector::Y * 0.3;
+        assert!(r.petard_flame_at(core, 0., None), "the campfire lights a fuse");
     }
 
     #[test]
