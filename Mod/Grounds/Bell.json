@@ -1,0 +1,17 @@
+{
+  "source": "Tripo text-to-model (2.25 places pass 2), pymeshlab textured decimation, Authoring/places_tripo.py",
+  "runtime_sha256": "2151c014c33882e15ff7496403739731b25f92bddc3fb961f656a8d4a79f5df0",
+  "runtime_triangles": 2500,
+  "texture": 1024,
+  "height": 0.62,
+  "drawn_size": [
+    0.467,
+    0.62,
+    0.453
+  ],
+  "size": [
+    0.467,
+    0.62,
+    0.453
+  ]
+}

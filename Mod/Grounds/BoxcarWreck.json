@@ -1,0 +1,18 @@
+{
+  "source": "Tripo text-to-model (2.25 places pass 2), pymeshlab textured decimation, Authoring/places_tripo.py",
+  "runtime_sha256": "2abf03fc82273b8e418aee3e6ba314f5c9fa332bd8fe86d24ad24238dac4bb2f",
+  "runtime_triangles": 6000,
+  "texture": 2048,
+  "height": 3.3,
+  "drawn_size": [
+    5.45,
+    3.3,
+    2.65
+  ],
+  "size": [
+    6.032,
+    3.3,
+    2.655
+  ],
+  "note": "size is the collision footprint of the first wagon (export_map.py): kept so the map is unchanged"
+}

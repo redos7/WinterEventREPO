@@ -66,6 +66,9 @@ pub struct Map {
     /// Fire sources (2.25, fire.rs): heat that melts, roasts and lights. Absent: a campfire at every cooking point.
     #[serde(default)]
     pub fire_sources: Vec<FireDef>,
+    /// Props that turn on a pin (hinge.rs): the lodge's door, hung lanterns.
+    #[serde(default)]
+    pub hinges: Vec<Hinge>,
     pub post_clues: Vec<[f32; 3]>,
     pub festival_stations: Vec<[f32; 3]>,
     pub rail_stations: Vec<[f32; 3]>,
@@ -1913,6 +1916,7 @@ impl Room {
             }
         }
         self.physics.step();
+        self.props_hinge();
         // A body that is down: how it is turned and how fast it turns go out five times a second (state goes out when
         // the revision changes, at most that often), not only when something else happens to change; and once more
         // when it has come to rest, or clients go on turning it with the last turning they had.
@@ -2170,7 +2174,8 @@ mod snow_ground {
     }
     fn vertex(part: &Value, k: &Value) -> [f32; 3] {
         let p = &part["vertices"][k.as_u64().unwrap() as usize];
-        [0, 1, 2].map(|i| p[i].as_f64().unwrap() as f32)
+        // (as drawn: let down under the places off the paths, 2.25)
+        places_flat([0, 1, 2].map(|i| p[i].as_f64().unwrap() as f32))
     }
     #[test]
     fn what_is_drawn_is_what_is_stood_on() {
@@ -2983,6 +2988,7 @@ mod envelope_regression {
 include!("stage_roles.rs");
 include!("hall_lights.rs");
 include!("props.rs");
+include!("hinge.rs");
 include!("drinks.rs");
 include!("festive.rs");
 include!("festive_props.rs");

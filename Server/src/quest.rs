@@ -2933,12 +2933,16 @@ mod coin_regression {
     }
     /// One tick of `actor` walking toward (x, z); everybody else stands.
     fn stride(r: &mut Room, actor: i32, x: f32, z: f32, seq: &mut u32) -> f32 {
+        stride_jumping(r, actor, x, z, seq, false)
+    }
+    /// The same, pressing jump this tick (a person held at a ledge jumps; the stock jump clears 1.4 m).
+    fn stride_jumping(r: &mut Room, actor: i32, x: f32, z: f32, seq: &mut u32, jump: bool) -> f32 {
         let here = at(r, actor);
         let (dx, dz) = (x - here.x, z - here.z);
         let far = (dx * dx + dz * dz).sqrt();
         *seq += 1;
         let scale = far.max(1.);
-        r.input(actor, Input { seq: *seq, direction: [dx / scale, dz / scale], yaw: dx.atan2(dz).to_degrees(), ..Default::default() }).unwrap();
+        r.input(actor, Input { seq: *seq, direction: [dx / scale, dz / scale], yaw: dx.atan2(dz).to_degrees(), jump, ..Default::default() }).unwrap();
         r.step();
         far
     }
@@ -3001,6 +3005,35 @@ mod coin_regression {
         None
     }
 
+    /// The express yard's apron ("Wing floor", top 0.0) stands 0.31 m over the snowfield; along its south edge the drifts
+    /// either ramp up to it or leave a gully in front of it (x ≈ 26). Nobody is kept there: walking north into it, one jump
+    /// puts one on the apron everywhere, and from the apron one walks down south and away (2.25 int, places-c's coin stop).
+    #[test]
+    fn the_wing_floors_south_edge_keeps_nobody() {
+        let o = Vector::new(0., 0., -68.);
+        for x in [14.5f32, 20., 26., 30., 32.5, 33.2] {
+            let mut r = room(1);
+            let b = r.players[&1].body;
+            r.physics.bodies[b].set_translation(Vector::new(x + o.x, 0.5, -54.7 + o.z), true);
+            for _ in 0..crate::ticks(0.5) { r.step(); }
+            let (mut seq, mut jumped) = (0u32, false);
+            for _ in 0..crate::ticks(4.) {
+                let z = at(&r, 1).z - o.z;
+                let jump = !jumped && z > -53.6;
+                jumped |= jump;
+                seq += 1;
+                r.input(1, Input { seq, direction: [0., 1.], yaw: 0., jump, ..Default::default() }).unwrap();
+                r.step();
+            }
+            let end = at(&r, 1) - o;
+            assert!(end.z > -50. && end.y > 0.8, "x {x}: one jump up onto the apron ({end:?})");
+            for _ in 0..crate::ticks(3.5) { stride(&mut r, 1, x + o.x, -56. + o.z, &mut seq); }
+            for _ in 0..crate::ticks(3.) { stride(&mut r, 1, x + o.x, -58. + o.z, &mut seq); }
+            let away = at(&r, 1) - o;
+            assert!(away.z < -56.5, "x {x}: down off the apron and away south ({away:?})");
+        }
+    }
+
     #[test]
     fn coins_come_out_on_ground_one_walks_to_indoors_and_out() {
         let mut r = room(1);
@@ -3048,13 +3081,19 @@ mod coin_regression {
             let me = at(&r, 1);
             let path = route(&r, &walkable, me, coin - Vector::Y * 0.12).unwrap_or_else(|| panic!("coin {n} at {coin:?} has a route"));
             'walk: for (k, point) in path.iter().enumerate() {
+                // (2.25 int: held at a ledge the walker jumps, as a person does — the grid joins cells across the 0.31 m
+                // edge of the wing floor's apron where a drift leaves a gully in front of it; wing_floor_edge test.)
+                let (mut best, mut held) = (f32::MAX, 0);
                 for _ in 0..90 {
                     if r.quest.coin.is_none() {
                         break 'walk;
                     }
-                    if stride(&mut r, 1, point.x, point.z, &mut seq) < if k + 1 == path.len() { 0.2 } else { 0.45 } {
+                    let far = stride_jumping(&mut r, 1, point.x, point.z, &mut seq, held >= crate::ticks(0.6) as i32);
+                    if far < if k + 1 == path.len() { 0.2 } else { 0.45 } {
                         continue 'walk;
                     }
+                    if far < best - 0.05 { best = far; held = 0; } else { held += 1; }
+                    if held > crate::ticks(0.6) as i32 { held = 0; }
                 }
                 panic!("coin {n}: stuck at {:?} on the way to {point:?} (coin at {coin:?})", at(&r, 1));
             }
