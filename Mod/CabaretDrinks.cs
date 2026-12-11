@@ -32,16 +32,19 @@ namespace StarlightCabaret
         float held=-1,wetUntil;int wetKind;bool thrown;
         // The stall's stock: one cup of each kind after the tables' thirty (Server/src/drinks.rs).
         internal const int Stock=6;readonly Texture2D[] pictures=new Texture2D[Stock];int boughtKind=-1;float boughtAt=-10;
+        // The host's gift cups follow the stall's: two of each kind (Server/src/festive_gifts.rs), shown only while out.
+        internal const int GiftCups=12;static CabaretDrinks live;
+        internal static Texture2D DrinkPicture(int kind)=>live!=null&&kind>=0&&kind<Stock?live.Picture(kind):null;
         internal CabaretDrinks(VenueModel hall)
         {
             this.hall=hall;
             places=hall.Root.GetComponentsInChildren<Transform>(true).Where(t=>t.name.StartsWith("Place ",StringComparison.Ordinal)).OrderBy(t=>t.name).ToArray();
             if(places.Length!=30)throw new InvalidOperationException("Expected thirty tabletop drinks");
-            homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock];
-            riding=Enumerable.Repeat(-1,places.Length+Stock).ToArray();spilt=Enumerable.Repeat(-1,places.Length+Stock).ToArray();
+            homes=places.Select(t=>t.position).ToArray();rotations=places.Select(t=>t.rotation).ToArray();vessels=new GameObject[places.Length+Stock+GiftCups];
+            riding=Enumerable.Repeat(-1,vessels.Length).ToArray();spilt=Enumerable.Repeat(-1,vessels.Length).ToArray();live=this;
             for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;}
             // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
-            for(int k=0;k<Stock;k++){vessels[places.Length+k]=models.Create(k,hall.Root.transform);vessels[places.Length+k].SetActive(false);}
+            for(int k=0;k<Stock+GiftCups;k++){vessels[places.Length+k]=models.Create(k%6,hall.Root.transform);vessels[places.Length+k].SetActive(false);}
             liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();
         }
         // ---- what the server says, shown
@@ -291,6 +294,6 @@ namespace StarlightCabaret
             finally{RenderTexture.active=before;if(target)RenderTexture.ReleaseTemporary(target);if(stage)UnityEngine.Object.DestroyImmediate(stage);}
             return pictures[kind];
         }
-        public void Dispose(){models.Dispose();foreach(var s in spills)s.Dispose();spills.Clear();foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
+        public void Dispose(){if(live==this)live=null;models.Dispose();foreach(var s in spills)s.Dispose();spills.Clear();foreach(var o in owned)if(o)UnityEngine.Object.Destroy(o);owned.Clear();}
     }
 }

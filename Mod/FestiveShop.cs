@@ -78,6 +78,7 @@ namespace StarlightCabaret
             bool entering=!active;
             active=true;ulong tick=NativeCabaretClient.FestiveTick;
             Hotkeys(state);
+            GiftNotices(state);
             var events=state["events"] as JArray;
             live.Clear();
             if(events!=null)foreach(var e in events)live.Add((ulong)e["id"]);
