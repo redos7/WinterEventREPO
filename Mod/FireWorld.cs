@@ -161,7 +161,7 @@ namespace StarlightCabaret
             if (heat == null) return;
             var fires = heat["fires"] as JArray;
             if (fires != null && (serverToSource == null || serverToSource.Length != fires.Count)) Map(fires);
-            if (fires != null && !spawned && t - installed > 12) { spawned = true; Unmatched(fires); }
+            if (fires != null && !spawned && t - installed > 12) { spawned = true; Unmatched(fires); Map(fires); } // (Unmatched clears the map for the fires it adds: mapped again before the loop below reads it — it threw a NullReferenceException once per scene, 12 s in)
             if (fires != null)
                 for (int i = 0; i < fires.Count && i < serverToSource.Length; i++)
                 {
