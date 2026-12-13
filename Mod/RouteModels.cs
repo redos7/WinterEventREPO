@@ -61,10 +61,16 @@ namespace StarlightCabaret
                 Material.SetTexture("_EmissionMap", glow); Material.SetColor("_EmissionColor", new Color(1f, .86f, .64f) * GlowGain);
                 Material.EnableKeyword("_EMISSION"); Material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             }
-            foreach (var name in new[] { "route_loco", "route_house", "route_chapel", "route_bell_board", "route_mail_bag", "route_villager", "route_fox", "route_sleigh" })
+            // Repaired bodies still share the original atlas. Keep the bone data
+            // on the shared mesh so each instance needs only its own transforms.
+            var figures = new StaticGltf("Grounds.RouteFigures.glb");
+            foreach (var name in new[] { "route_loco", "route_house", "route_chapel", "route_bell_board", "route_mail_bag", "route_villager", "route_fox" })
             {
-                var node = KitNodes.Node(source, name); if (node?["mesh"] == null) continue;
-                var mesh = new Mesh { name = name }; source.FillMesh(mesh, (int)node["mesh"], false);
+                bool figure = name == "route_villager" || name == "route_fox";
+                var model = figure ? figures : source;
+                var node = KitNodes.Node(model, name); if (node?["mesh"] == null) continue;
+                var mesh = new Mesh { name = name }; model.FillMesh(mesh, (int)node["mesh"], false);
+                if (figure) BindSkin(mesh, name == "route_fox");
                 if (name == "route_loco")
                 {
                     float best = -1; foreach (var v in mesh.vertices) if (v.z > .8f && Mathf.Abs(v.x) < .3f && v.y > best) { best = v.y; Chimney = v; }
@@ -73,6 +79,29 @@ namespace StarlightCabaret
                 meshes[name] = mesh; Owned.Add(mesh);
             }
         }
+        static readonly Vector3[] PersonPivots = { Vector3.zero, new Vector3(0, 1.424f, -.025f),
+            new Vector3(-.061f,.42f,-.047f), new Vector3(.061f,.42f,-.047f) };
+        static readonly Vector3[] FoxPivots = { Vector3.zero, new Vector3(0, .29f, .25f) };
+
+        static void BindSkin(Mesh mesh, bool fox)
+        {
+            var pivots = fox ? FoxPivots : PersonPivots;
+            mesh.bindposes = Array.ConvertAll(pivots, at => Matrix4x4.Translate(-at));
+            var vertices = mesh.vertices;
+            var weights = new BoneWeight[vertices.Length];
+            for (int i=0; i<vertices.Length; i++)
+            {
+                var p = vertices[i];
+                bool leg = !fox && p.y < .42f;
+                float w = fox ? Mathf.InverseLerp(.185f,.318f,p.z) :
+                    leg ? Mathf.InverseLerp(.42f,.309f,p.y) : Mathf.InverseLerp(1.41f,1.49f,p.y);
+                int joint = leg ? (p.x<0 ? 2 : 3) : 1;
+                weights[i] = new BoneWeight { boneIndex0=w>.5f?joint:0, weight0=Mathf.Max(w,1-w),
+                    boneIndex1=w>.5f?0:joint, weight1=Mathf.Min(w,1-w) };
+            }
+            mesh.boneWeights = weights;
+        }
+
         internal bool Has(string name) => meshes.ContainsKey(name);
         internal Bounds BoundsOf(string name) => meshes.TryGetValue(name, out var m) ? m.bounds : new Bounds();
         /// A copy of the named model under `parent` (null if the file lacks it).
@@ -81,8 +110,34 @@ namespace StarlightCabaret
             if (!meshes.TryGetValue(name, out var mesh)) return null;
             var go = new GameObject("Route model " + name); go.transform.SetParent(parent, false);
             go.transform.localPosition = at; go.transform.localRotation = turn; go.transform.localScale = scale;
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = Material;
+            Renderer r;
+            if (name == "route_villager" || name == "route_fox")
+            {
+                var pivots = name == "route_fox" ? FoxPivots : PersonPivots;
+                var bones = new Transform[pivots.Length];
+                bones[0] = go.transform;
+                for (int i=1; i<pivots.Length; i++)
+                {
+                    bones[i] = new GameObject(i==1?"Neck":i==2?"Left boot":"Right boot").transform;
+                    bones[i].SetParent(go.transform,false);
+                    bones[i].localPosition = pivots[i];
+                }
+                var skin = go.AddComponent<SkinnedMeshRenderer>();
+                skin.rootBone = go.transform;
+                skin.bones = bones;
+                skin.sharedMesh = mesh;
+                skin.quality = SkinQuality.Bone2;
+                var box = mesh.bounds;
+                box.Expand(.46f);
+                skin.localBounds = box;
+                r = skin;
+            }
+            else
+            {
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                r = go.AddComponent<MeshRenderer>();
+            }
+            r.sharedMaterial = Material;
             r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off; r.receiveShadows = true;
             return go;
         }

@@ -11,7 +11,10 @@ import json, math, pathlib, struct, sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 layout = json.loads((ROOT / 'Authoring/quest/layout.json').read_text())
 quest = json.loads((ROOT / 'Server/data/quest.json').read_text())
+fits = json.loads((ROOT / 'Mod/Venue/rooms.json').read_text())['fit']
 shells = {s['room']: s for s in layout['shells']}
+shells.update(json.loads((ROOT/'Authoring/quest/replace_layout.json').read_text())['rooms'])
+retired = set(json.loads((ROOT/'Mod/Quest/wing.json').read_text())['retired'])
 
 
 def rotate(q, v):
@@ -27,18 +30,22 @@ def nodes(path):
     for node in d['nodes']:
         if 'mesh' not in node:
             continue
+        if path.name == 'QuestWing.glb' and node['name'] in retired:
+            continue
         mesh = d['meshes'][node['mesh']]
+        fit = fits.get(node.get('name'), [0, 0, 0, 1, 1, 1])
         lo = [math.inf] * 3; hi = [-math.inf] * 3
         for prim in mesh['primitives']:
             a = d['accessors'][prim['attributes']['POSITION']]
             t, r, s = node.get('translation', [0, 0, 0]), node.get('rotation', [0, 0, 0, 1]), node.get('scale', [1, 1, 1])
+            s = [v * k for v, k in zip(s, fit[3:])]
             for cx in (a['min'][0], a['max'][0]):
                 for cy in (a['min'][1], a['max'][1]):
                     for cz in (a['min'][2], a['max'][2]):
                         p = rotate(r, [cx * s[0], cy * s[1], cz * s[2]])
                         p = [p[0] + t[0], p[1] + t[1], -(p[2] + t[2])]  # the game mirrors z
                         lo = [min(lo[i], p[i]) for i in range(3)]; hi = [max(hi[i], p[i]) for i in range(3)]
-        yield node.get('name', ''), mesh['name'], lo, hi, node.get('scale', [1, 1, 1])
+        yield node.get('name', ''), mesh['name'], [lo[i]+fit[i] for i in range(3)], [hi[i]+fit[i] for i in range(3)], s
 
 
 def room_of(lo, hi):
@@ -69,10 +76,10 @@ if '--layout' in sys.argv:
 else:
     for path in sorted((ROOT / 'Map').glob('QuestWing*.glb')):
         for name, mesh, lo, hi, scale in nodes(path):
-            if mesh.startswith('Asset.'):
-                items.append(dict(asset=mesh[6:], lo=lo, hi=hi, scale=scale, room=room_of(lo, hi), file=path.name))
+            if mesh.startswith('Asset.') and not name.startswith('Prop.'):
+                items.append(dict(asset=mesh[6:].split('.')[0], lo=lo, hi=hi, scale=scale, room=room_of(lo, hi), file=path.name))
 
-WALL_HUNG = {'notice_board', 'gilded_frame', 'wall_gauge', 'clock_face', 'pendant_lamp', 'persian_rug', 'landscape_painting', 'railway_map', 'tool_rack', 'step_ladder', 'brass_gear'}
+WALL_HUNG = {'speaking_horn', 'sled', 'notice_board', 'gilded_frame', 'wall_gauge', 'clock_face', 'pendant_lamp', 'persian_rug', 'landscape_painting', 'railway_map', 'tool_rack', 'step_ladder', 'brass_gear'}
 LEAFY = {'potted_palm'}  # collides with its pot; the fronds are air
 PICTURES = {'landscape_painting', 'gilded_frame', 'railway_map', 'notice_board', 'clock_face', 'fish_board'}
 problems = []
@@ -121,7 +128,7 @@ for room, s in shells.items():
         # floating: not on the floor, not on a wall, not hanging, not resting on anything
         if a not in WALL_HUNG and lo[1] > 0.06:
             rests = False
-            for b_lo, b_hi in solid_boxes + [(o['lo'], o['hi']) for o in here if o is not it]:
+            for b_lo, b_hi in solid_boxes + boxes + [(o['lo'], o['hi']) for o in here if o is not it]:
                 o = overlap(lo, hi, b_lo, b_hi)
                 if o[0] > 0.02 and o[2] > 0.02 and abs(lo[1] - b_hi[1]) < 0.08:
                     rests = True
@@ -129,6 +136,10 @@ for room, s in shells.items():
                 say(room, f'{a} floats {lo[1]:.2f} m above the floor with nothing under it at ({lo[0]:.1f}, {lo[2]:.1f})')
         if a in WALL_HUNG and a not in ('pendant_lamp', 'persian_rug'):
             gap = min(lo[0] - (c[0] - w / 2), (c[0] + w / 2) - hi[0], lo[2] - (c[2] - d / 2), (c[2] + d / 2) - hi[2])
+            # The speaking tube and gauge are mounted on the interior vault wall.
+            for bottom, top in solid_boxes:
+                if top[1]-bottom[1] >= h-.01 and min(overlap(lo,hi,bottom,top)[1:]) > 0:
+                    gap = min(gap, max(lo[0]-top[0], bottom[0]-hi[0]))
             if gap > 0.12:
                 say(room, f'{a} hangs {gap:.2f} m off any wall')
         if a not in WALL_HUNG:
@@ -178,10 +189,14 @@ for room, s in shells.items():
             pr = props[index - PROP_BASE]
             px, py, pz = pr['position']
             r = max(pr['shape'].get('size', [0.4, 0.4, 0.4])[0], pr['shape'].get('size', [0.4, 0.4, 0.4])[2]) / 2 if pr['shape']['type'] == 'box' else pr['shape'].get('radius', 0.2)
+            # Use the actual vertical half extent. A scarf lying flush on a
+            # bench used to be treated as a solid sixty centimetres tall.
+            shape = pr['shape']
+            half = shape['size'][1]/2 if shape['type']=='box' else shape.get('half_height', shape.get('radius', .3))
             for it in here:
                 if it['asset'] in WALL_HUNG | LEAFY:
                     continue
-                if it['lo'][0] - r < px < it['hi'][0] + r and it['lo'][2] - r < pz < it['hi'][2] + r and it['lo'][1] < py + 0.3 and it['hi'][1] > py - 0.3:
+                if it['lo'][0] - r < px < it['hi'][0] + r and it['lo'][2] - r < pz < it['hi'][2] + r and it['lo'][1] < py + half - .005 and it['hi'][1] > py - half + .005:
                     say(room, f"{pr['kind']} starts inside {it['asset']} at ({px:.1f}, {pz:.1f})")
         points = []
         pz_ = q['puzzle']
@@ -258,8 +273,8 @@ for room, s in shells.items():
 # one model, very different sizes
 sizes = {}
 for it in items:
-    sizes.setdefault(it['asset'], []).append(it['scale'][0])
-for a, v in sorted(sizes.items()):
+    sizes.setdefault((it['file'],it['asset']), []).append(it['scale'][0])
+for (source, a), v in sorted(sizes.items()):
     if max(v) / min(v) > 1.6:
         say('*', f'{a} is used at scales {min(v):.2f} to {max(v):.2f}')
 

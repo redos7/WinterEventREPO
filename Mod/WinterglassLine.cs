@@ -16,6 +16,10 @@ namespace StarlightCabaret
         readonly Transform[] mirrors,beams;
         readonly MeshRenderer[] beamRenderers;
         readonly Vector3 engineHome,doorHome;
+        internal Transform Engine=>engine;
+        internal Transform Village=>village;
+        internal int Illuminated {get;private set;}
+        internal float LastPrint {get;private set;}=-10;
         int sounded;
         static bool Online=>CabaretNetwork.Online;
         static int Clock=>Online?CabaretNetwork.Timestamp:Environment.TickCount;
@@ -36,7 +40,8 @@ namespace StarlightCabaret
         {
             foreach(string key in Keys)if(!current.ContainsKey(Prefix+key))pending[Prefix+key]=0;
         }
-        int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
+        internal float Age(int id)=>PostRules.Age(Clock,Read(id));
+        internal int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
         void Write(int id,int expected,int value,bool first=false)
         {
             if(!Online)
@@ -68,6 +73,7 @@ namespace StarlightCabaret
         {
             int now=Clock,trip=Read(4),first=Read(5);
             bool powered=Read(0)!=0;
+            Illuminated=powered?0:-1;
             bool lit=powered;
             for(int i=0;i<4;i++)
             {
@@ -81,9 +87,15 @@ namespace StarlightCabaret
                 beams[i].localScale=new Vector3(length,1,1);
                 beams[i].localRotation=Quaternion.Euler(0,angle,0);
                 float face=i==3?45:-45;
-                mirrors[i-1].localRotation=Quaternion.Euler(0,correct?face:face+90,0);
-                lit=lit&&correct;
+                var target=Quaternion.Euler(0,correct?face:face+90,0);
+                var mirror=mirrors[i-1];
+                mirror.localRotation=Quaternion.RotateTowards(mirror.localRotation,target,315*Time.deltaTime);
+                bool settled=Quaternion.Angle(mirror.localRotation,target)<.1f;
+                beamRenderers[i].enabled=lit && settled;
+                if(lit)Illuminated=i;
+                lit=lit&&correct&&settled;
             }
+            if(lit)Illuminated=4;
             float age=PostRules.Age(now,trip);
             float distance=0;
             if(trip!=0)
@@ -111,8 +123,8 @@ namespace StarlightCabaret
             if(closest==0)
             {
                 bool punched=Read(0)!=0;
-                hint=punched?"Билет пробит   •   Идите за серебряным лучом в леднике":key+"   Пробить билет последнего пассажира";
-                if(pressed && !punched)Write(0,0,1);
+                hint=punched?key+"   Получить копию   •   "+(Read(5)!=0?"Путь к хранителю открыт":"Следуйте за лучом в леднике"):key+"   Пробить билет последнего пассажира";
+                if(pressed){if(!punched)Write(0,0,1);else LastPrint=Time.time;}
             }
             else if(closest<=3)
             {

@@ -1196,3 +1196,50 @@ fn a_curling_match_nobody_scores_in_is_won_by_neither() {
     assert!(results.iter().all(|r| r["outcome"] == "timeout" && r["points"] == 0), "a 0:0 match pays nobody: {results:?}");
 }
 
+
+#[test]
+fn curling_blue_win_counts_once_and_keeps_the_finish_for_the_remaining_team() {
+    let mut g = Game::new(4, 12);
+    g.team(1, &[1, 2]);
+    g.team(2, &[3, 4]);
+    // A two-result match can cross the checkpoint's 128-result boundary.
+    for _ in 0..127 {
+        g.host(QuestCommand::Start { team: 1, room: "memory".into() }).unwrap();
+        g.host(QuestCommand::Skip { room: "memory".into() }).unwrap();
+    }
+    g.host(QuestCommand::Start { team: 1, room: "curling".into() }).unwrap();
+    g.secs(2.);
+    g.host(QuestCommand::Start { team: 2, room: "curling".into() }).unwrap();
+    g.secs(1.);
+    curling_turns(&mut g, &[&[1, 2], &[3, 4]], 35., 1.);
+    for actor in [1, 2] {
+        g.r.leave(actor).unwrap();
+    }
+    for _ in 0..600 {
+        if g.result("curling").is_some() {
+            break;
+        }
+        g.secs(0.1);
+    }
+    g.secs(0.5);
+    let q = &g.snap()["quest"];
+    let results = q["results"].as_array().unwrap();
+    let blue = results.iter().find(|r| r["room"] == "curling" && r["team"] == 2).unwrap();
+    assert_eq!(blue["outcome"], "solved");
+    assert_eq!(q["solved"], 1, "the winning side must advance the clock");
+    assert_eq!(results.len(), 128);
+    assert_eq!(q["result_offset"], 1);
+    let fin = &g.room("curling")["finale"];
+    assert_eq!(fin["team"], 2);
+    assert_eq!(fin["outcome"], "solved");
+    assert_eq!(fin["points"], blue["points"]);
+    assert_eq!(fin["record"], true);
+    for actor in [3, 4] {
+        assert!(g.wing(actor).is_some());
+        let score = q["scores"].as_array().unwrap().iter().find(|s| s["actor"] == actor).unwrap();
+        assert_eq!(score["points"], blue["points"]);
+        assert_eq!(score["rooms"], 1);
+    }
+    g.secs(4.);
+    assert!(g.wing(3).is_none() && g.wing(4).is_none());
+}

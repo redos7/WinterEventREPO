@@ -47,7 +47,7 @@ namespace StarlightCabaret
         internal readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Dictionary<string, Material> palette;
         GameObject crane; internal GameObject village; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
-        readonly List<(Transform arm, float phase)> wavers = new List<(Transform, float)>();
+        readonly List<(Transform arm, Transform neck, float phase)> wavers = new List<(Transform, Transform, float)>();
         ParticleSystem sparks, smoke; Light flash; AudioSource boom, ding, hand; AudioClip boomClip, dingClip, crackleClip, coinClip, cordClip, mailClip;
         AudioReverbZone shed;
         int seenWhistle = -1, seenShow = -1, seenMail = -1; readonly int[] seenRing = { -1, -1, -1, -1 };
@@ -277,13 +277,24 @@ namespace StarlightCabaret
         {
             village = new GameObject("Route village Ledyanka"); village.transform.SetParent(transform, false);
             float baseY = Ground(VillageAt, -2.5f); village.transform.localPosition = new Vector3(VillageAt.x, baseY, VillageAt.z);
-            var s = new Shape(); var rng = new System.Random(1225);
-            var spots = new List<(Vector3 at, float turn, float w, float d, float h)>();
-            for (int i = 0; i < 9; i++)
-            {
-                float a = i * .7f - 2.8f, r = 8 + (float)rng.NextDouble() * 10;
-                spots.Add((new Vector3(-Mathf.Abs(Mathf.Cos(a)) * r * .35f - 1.5f, 0, Mathf.Sin(a) * r * 1.5f), (float)rng.NextDouble() * 30 - 15 + (i % 2) * 90, 4.2f + (float)rng.NextDouble() * 1.8f, 3.6f + (float)rng.NextDouble() * 1.2f, 2.6f + (float)rng.NextDouble() * .6f));
-            }
+            // The creek crosses at z=-26. The cedar grove and moraine occupy
+            // (-48,-42) and (-53,-35). Leave their silhouettes and the brook clear.
+            var spots = new (Vector3 at,float turn,float w,float d,float h)[] {
+                (new Vector3(-4,0,6),    -4,4.6f,4,2.8f),
+                (new Vector3(-4,0,13),    2,4.8f,4,2.8f),
+                (new Vector3(-4,0,20),   -3,4.5f,4,2.8f),
+                (new Vector3(-4,0,-25),   5,4.7f,4,2.8f),
+                (new Vector3(-11,0,9.5f), 0,4.7f,4,2.8f),
+                (new Vector3(-11,0,16.5f),3,4.4f,4,2.8f),
+                (new Vector3(-11,0,-10), -2,4.5f,4,2.8f),
+                (new Vector3(-11,0,-17),  5,4.7f,4,2.8f),
+                (new Vector3(-11,0,-24), -3,4.5f,4,2.8f)
+            };
+            // The collision plain ends at x=-55. Seat the far street on a snow
+            // shelf under the creek and out to the recessed mountain foot.
+            var shelf=new Shape();
+            shelf.Box("Fresh snow",new Vector3(-16,-.42f,0),new Vector3(21,.8f,89));
+            Show("Snow banks under far street",shelf,village.transform,Vector3.zero,Quaternion.identity);
             foreach (var (at, turn, w, d, h) in spots)
             {
                 float y0 = Ground(village.transform.localPosition + at, baseY) - baseY - .2f;
@@ -307,12 +318,18 @@ namespace StarlightCabaret
                     // The log house (Meshy) its door to the line, a lamp by the door.
                     float k = Mathf.Clamp(w / 4.81f, .9f, 1.2f); var b = models.BoundsOf("route_house");
                     var placed = models.Place("route_house", village.transform, at + Vector3.up * (y0 + .15f), q * Quaternion.Euler(0, 90, 0), Vector3.one * k);
+                    // Close the gap beneath the sill where a snowbank drops away.
+                    var plinth=new Shape();
+                    plinth.Box("Oak",new Vector3(0,-.24f,0),new Vector3(4.01f,.57f,3.61f));
+                    Show("House foundation",plinth,placed.transform,Vector3.zero,Quaternion.identity);
                     // Lit windows: the model has none painted lit (no warm texel in the atlas), so panes in oak frames are
                     // laid on its two log walls (x = ±2.03 at window height, measured from the mesh), two each, glowing.
                     foreach (float sx in new[] { -1f, 1f }) foreach (float wz in new[] { -.95f, .95f })
                         {
                             Pane(placed.transform, new Vector3(sx * 2.06f, 1.25f, wz), new Vector3(sx, 0, 0), .62f, .66f, "Oak");
                             Pane(placed.transform, new Vector3(sx * 2.09f, 1.25f, wz), new Vector3(sx, 0, 0), .46f, .5f, "Filament honey");
+                            Pane(placed.transform, new Vector3(sx * 2.095f, 1.25f, wz), new Vector3(sx, 0, 0), .038f, .51f, "Oak");
+                            Pane(placed.transform, new Vector3(sx * 2.096f, 1.25f, wz), new Vector3(sx, 0, 0), .47f, .037f, "Oak");
                             villagePools.Add((village.transform.InverseTransformPoint(placed.transform.TransformPoint(new Vector3(sx * 3.1f, 0, wz))), 1.5f, .26f));
                         }
                     var lamp = new Shape(); lamp.Box("Filament honey", Vector3.zero, new Vector3(.16f, .22f, .16f)); lamp.Box("Iron", new Vector3(0, .14f, 0), new Vector3(.2f, .04f, .2f));
@@ -332,9 +349,10 @@ namespace StarlightCabaret
                     if (models != null && models.Has("route_villager"))
                     {
                         // A villager (Meshy) by the door, her right arm (shoulder from RouteModels.json) waving.
-                        p = models.Place("route_villager", village.transform, at + q * new Vector3(w / 2 + .9f, y0, .5f), q * Quaternion.Euler(0, 90, 0), Vector3.one * (.95f + .05f * (wavers.Count % 3)));
-                        var arm = new Shape(); arm.Box(dark, new Vector3(0, .27f, 0), new Vector3(.1f, .54f, .1f)); arm.Box("Cranberry", new Vector3(0, .56f, 0), new Vector3(.11f, .1f, .11f));
-                        armGo = Show("Route villager arm", arm, p.transform, new Vector3(.17f, 1.30f, -.07f), Quaternion.Euler(0, 0, -160));
+                        var feet=at+q*new Vector3(w/2+.88f,0,.47f);
+                        feet.y=Ground(village.transform.localPosition+feet,baseY)-baseY;
+                        p=models.Place("route_villager",village.transform,feet,q*Quaternion.Euler(0,90,0),Vector3.one*(.95f+.05f*(wavers.Count%3)));
+                        armGo=GetComponent<EstateLife>().Sleeve(p.transform,wavers.Count).gameObject;
                     }
                     else
                     {
@@ -343,26 +361,26 @@ namespace StarlightCabaret
                         person.Block(dark, new Vector3(0, 0, 0), new Vector2(.22f, .22f), new Vector2(.18f, .18f), 1.15f, 1.45f);
                         person.Block("Cranberry", Vector3.zero, new Vector2(.24f, .24f), new Vector2(.04f, .04f), 1.44f, 1.68f);
                         p = Show("Route villager", person, village.transform, at + q * new Vector3(w / 2 + .9f, y0, .5f), q * Quaternion.Euler(0, 90, 0));
-                        var arm = new Shape(); arm.Box(dark, new Vector3(0, .28f, 0), new Vector3(.09f, .56f, .09f));
-                        armGo = Show("Route villager arm", arm, p.transform, new Vector3(.22f, 1.12f, 0), Quaternion.Euler(0, 0, -160));
+                        var arm = new Shape(); arm.Box(dark, new Vector3(0, -.28f, 0), new Vector3(.09f, .56f, .09f));
+                        armGo = Show("Route villager arm", arm, p.transform, new Vector3(.22f, 1.12f, 0), Quaternion.identity);
                     }
-                    wavers.Add((armGo.transform, wavers.Count * 1.3f));
+                    wavers.Add((armGo.transform, p.transform.Find("Neck"), wavers.Count * 1.3f));
                 }
                 houses++;
             }
             // The chapel: a small tower with a lit window and a gilt dome.
-            var chapel = new Shape(); float cy = Ground(village.transform.localPosition + new Vector3(-5, 0, 14), baseY) - baseY - .2f;
+            var chapel = new Shape(); float cy = Ground(village.transform.localPosition + new Vector3(-11, 0, 4), baseY) - baseY - .2f;
             chapel.Block("Oak", Vector3.zero, new Vector2(3.4f, 3.4f), new Vector2(3.4f, 3.4f), cy, cy + 6.5f);
             chapel.Block("Fresh snow", Vector3.zero, new Vector2(3.8f, 3.8f), new Vector2(.3f, .3f), cy + 6.5f, cy + 8.6f);
             chapel.Block("Brass", Vector3.zero, new Vector2(1.1f, 1.1f), new Vector2(.05f, .05f), cy + 8.4f, cy + 10.2f);
             chapel.Box("Filament honey", new Vector3(1.72f, cy + 4.6f, 0), new Vector3(.04f, 1.1f, .6f));
             if (models != null && models.Has("route_chapel"))
             {
-                var placedChapel = models.Place("route_chapel", village.transform, new Vector3(-5, cy + .1f, 14), Quaternion.Euler(0, 90, 0), Vector3.one);
+                var placedChapel = models.Place("route_chapel", village.transform, new Vector3(-11, cy + .1f, 4), Quaternion.Euler(0, 90, 0), Vector3.one);
                 // Its tall windows lit (on its long walls, z = ±2.9 at 1.2 m, measured from the mesh), as the houses'.
                 foreach (float sz in new[] { -1f, 1f }) { Pane(placedChapel.transform, new Vector3(0, 1.4f, sz * 2.93f), new Vector3(0, 0, sz), .6f, 1.1f, "Oak"); Pane(placedChapel.transform, new Vector3(0, 1.4f, sz * 2.96f), new Vector3(0, 0, sz), .44f, .94f, "Filament honey"); villagePools.Add((village.transform.InverseTransformPoint(placedChapel.transform.TransformPoint(new Vector3(0, 0, sz * 4.2f))), 2.2f, .3f)); }
             }
-            else Show("Route village chapel", chapel, village.transform, new Vector3(-5, 0, 14), Quaternion.identity);
+            else Show("Route village chapel", chapel, village.transform, new Vector3(-11, 0, 4), Quaternion.identity);
             houses++;
             if (windows.V.Count > 0) Show("Route village lit windows", windows, village.transform, Vector3.zero, Quaternion.identity);
             var pools = Pools(village.transform, "Route village light on the snow", villagePools);
@@ -454,9 +472,10 @@ namespace StarlightCabaret
             float t = Time.time;
             bool passing = Speed > .4f && s > VillageWindow.x - 15 && s < VillageWindow.y + 10;
             if (passing) waveUntil = t + 4;
-            foreach (var (arm, phase) in wavers)
+            foreach (var (arm, neck, phase) in wavers)
             {
-                if (!arm) continue; float target = t < waveUntil ? -160 + 35 * Mathf.Sin(t * 7 + phase) : -12;
+                if (neck) neck.localRotation=Quaternion.Euler(3*Mathf.Sin(t*1.37f+phase),t<waveUntil ? 24*Mathf.Sin(t*.77f+phase) : 10*Mathf.Sin(t*.63f+phase),0);
+                if (!arm) continue; float target = t < waveUntil ? 134 + 26 * Mathf.Sin(t * 7 + phase) : 6;
                 var e = arm.localEulerAngles; float z = Mathf.LerpAngle(e.z, target, 1 - Mathf.Exp(-6 * Time.deltaTime)); arm.localRotation = Quaternion.Euler(0, 0, z);
             }
             if (smoke && Time.frameCount % 20 == 0) foreach (var spot in smokeSpots) smoke.Emit(new ParticleSystem.EmitParams { position = village.transform.TransformPoint(spot), velocity = new Vector3(.35f, .7f, .15f), startSize = .8f, startLifetime = 5f, startColor = new Color(.55f, .58f, .65f, .5f) }, 1);

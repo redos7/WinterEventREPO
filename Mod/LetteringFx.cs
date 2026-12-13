@@ -130,13 +130,15 @@ namespace StarlightCabaret
         /// Positions in `space` (the batch's root); `pivot` where its chains hang from, `axis` along the board.
         internal static int Register(Transform space, Vector3 pivot, Vector3 axis, Vector3 normal, Vector3 centre, float width, float height, bool hangs, bool lamp, bool snow, int seed)
         {
-            if (signs.Count >= 63) return 0;
             signs.RemoveAll(s => !s.Space);
             var s = new SignState { Index = FreeIndex(), Space = space, Pivot = pivot, Axis = axis.normalized, Normal = normal.normalized, Centre = centre, Length = Mathf.Max(.2f, pivot.y - centre.y), Width = width, Height = height, Hangs = hangs, Lamp = lamp, Snow = snow, Seed = (seed % 1000) / 1000f };
             if (s.Index <= 0) return 0;
             signs.Add(s); Clock.Ensure(); return s.Index;
         }
-        static int FreeIndex() { for (int i = 1; i < 64; i++) if (!signs.Any(s => s.Index == i)) return i; return 0; }
+        // A standalone TMP mesh has no TEXCOORD2. D3D supplies w=1, which the
+        // lettering shader reads as a hanging sign index. Keep that slot still
+        // so a swinging sign in the hall cannot move chalk across the quest wing.
+        static int FreeIndex() { for (int i = 2; i < state.Length; i++) if (!signs.Any(s => s.Index == i)) return i; return 0; }
 
         /// Something struck near the signs (a snowball burst, a thrown thing stopping): signs it hit swing and shed their snow.
         internal static void Kick(Vector3 at, float size, Vector3 velocity)

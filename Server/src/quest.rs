@@ -705,6 +705,8 @@ pub(crate) struct Quest {
     names: [String; MAX_TEAMS],
     runs: Vec<Option<Run>>,
     results: Vec<QuestResult>,
+    // Number evicted from this session’s rolling result list.
+    result_offset: usize,
     /// Rooms solved toward midnight, and how many strike it (the host's, `QUEST_GOAL` until set).
     solved: u32,
     goal: u8,
@@ -2064,7 +2066,9 @@ impl Room {
             let Some(run) = self.quest.runs[index].as_ref() else { continue };
             // Over: nothing is judged while the team sees the payoff, then they go back.
             if let Some(ended) = &run.ended {
-                if self.tick >= ended.until || self.quest.members(run.team).is_empty() {
+                let empty = self.quest.members(run.team).is_empty()
+                    && !matches!(&run.state, PuzzleState::Curling(c) if c.rival != 0 && !self.quest.members(c.rival).is_empty());
+                if self.tick >= ended.until || empty {
                     self.quest_release(index);
                 }
                 continue;
@@ -2795,7 +2799,7 @@ impl Room {
         let records = |all: &BTreeMap<String, RoomRecord>| all.iter().map(|(room, r)| (room.clone(), r.public())).collect::<serde_json::Map<_, _>>();
         // `minutes` is the clock face older clients draw; `solved` of `goal` is the evening's real count.
         json!({"minutes":self.quest_clock(),"solved":self.quest.solved,"goal":self.quest.goal,"goal_suggested":goal_suggested((1..=MAX_TEAMS as u8).filter(|t| !self.quest.members(*t).is_empty()).count()),
-        "records":records(&self.quest.records),"alltime":records(&self.quest.alltime),"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
+        "records":records(&self.quest.records),"alltime":records(&self.quest.alltime),"struck":self.quest.struck,"difficulty":self.quest.difficulty.name(),"teams":teams,"rooms":rooms,"results":results,"result_offset":self.quest.result_offset,"scores":scores,"hunt":hunt,"board":self.quest.board,"coin":self.quest.coin.as_ref().map_or(Value::Null,|c|json!({"round":c.round,"at":c.at.to_array().map(|x|round(x,1e3))})),"coin_taken":{"round":self.quest.coin_taken.0,"actor":self.quest.coin_taken.1}})
     }
 }
 include!("quest_photo.rs");

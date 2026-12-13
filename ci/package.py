@@ -53,7 +53,7 @@ if args.build:
     for i in range(0, len(data), PART): dll.with_name(f'{dll.name}.part{i // PART:02d}').write_bytes(data[i:i + PART])
 
 sources = [p for p in mod.rglob('*.cs') if not {'bin', 'obj'}.intersection(p.parts)]
-join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").glob("*.glb"), *mod.joinpath("SkyArt").glob("*.png"), *mod.joinpath("TreeDecor").glob("*.glb"), *mod.joinpath("Grounds").glob("*.glb"), mod / "Grounds/layout.json", mod / "Venue/extras.json", *mod.joinpath('JoinArt').glob('*.png'), *mod.joinpath('JoinArt').glob('*.wav')]
+join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").glob("*.glb"), *mod.joinpath("SkyArt").glob("*.png"), *mod.joinpath("TreeDecor").glob("*.glb"), *mod.joinpath("Grounds").glob("*.glb"), mod / "Grounds/layout.json", mod / "Venue/extras.json", mod / "Venue/rooms.json", *mod.joinpath('JoinArt').glob('*.png'), *mod.joinpath('JoinArt').glob('*.wav')]
 loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', 'Wheel', 'CarryingWheel', 'SideRod', 'Steam', 'Track', 'DepotDoor', 'DepotInterior', 'Forest',
                    'ClockHand', 'HallDoor', 'SashLight', 'Glow', 'Firework')
 loading_art = [mod / 'LoadingArt' / (name + '.png') for name in loading_sprites]

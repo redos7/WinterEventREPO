@@ -231,7 +231,12 @@ namespace StarlightCabaret
                     // Every point is knocked a little out of line, so that no two faces lie alike.
                     float knock = j == 0 || j == Across - 1 ? 0 : 1, turn = a + knock * (Hash(i, j + 11) - .5f) * .028f;
                     float r = foot + reach[j] * deep + knock * (Hash(i + 31, j) - .5f) * 2.2f, y = ground - .2f + lift[j] * crest[i] * (1 + knock * (Hash(i, j + 57) - .5f) * .22f);
-                    grid[i, j] = new Vector3(Middle.x + r * Mathf.Cos(turn), y, Middle.y + r * Mathf.Sin(turn));
+                    float x=Middle.x+r*Mathf.Cos(turn), z=Middle.y+r*Mathf.Sin(turn);
+                    // Recess the western foothills behind Ledyanka's rear eaves.
+                    // Blend along the ridge so the valley joins the unmodified slopes.
+                    float west=Mathf.SmoothStep(0,1,(-x-33)/16);
+                    float valley=Mathf.SmoothStep(0,1,(45-Mathf.Abs(z-RouteSights.VillageAt.z))/14);
+                    grid[i,j]=new Vector3(x-14*west*valley,y,z);
                 }
             }
             void Face(Vector3 a, Vector3 b, Vector3 c, float crestHere)

@@ -418,14 +418,13 @@ impl Room {
         let over = c.over;
         (c, told, over, burned)
     }
-    /// A curling match ends (quest_score.rs): the other side's result and points are booked here, by the score, and
-    /// this side's outcome is the score's too (a draw played out with points is won by both; 0:0, or level when the clock
-    /// runs out, by neither). Alone, or skipped, the outcome stands.
-    fn curling_book_rival(&mut self, index: usize, outcome: Outcome) -> Outcome {
-        let Some(run) = self.quest.runs[index].as_ref() else { return outcome };
-        let PuzzleState::Curling(c) = &run.state else { return outcome };
-        if c.rival == 0 || outcome == Outcome::Skipped || run.ended.is_some() {
-            return outcome;
+    /// Book the other side first. The winner goes through quest_finish for the room record,
+    /// shared finale and clock. A scoring draw pays both sides and advances the clock once.
+    fn curling_book_rival(&mut self, index: usize, team: u8, outcome: Outcome) -> (u8, Outcome) {
+        let Some(run) = self.quest.runs[index].as_ref() else { return (team, outcome) };
+        let PuzzleState::Curling(c) = &run.state else { return (team, outcome) };
+        if c.rival == 0 || outcome == Outcome::Skipped {
+            return (team, outcome);
         }
         // A side that left the match loses it, whatever the score.
         // A level match is won by both only once played out with points on the board: level at 0:0, or level when
@@ -433,15 +432,21 @@ impl Room {
         let level_won = c.over && c.score[0] > 0;
         let side = |me: usize| if !c.gone[me] && (c.gone[1 - me] || c.score[me] > c.score[1 - me] || (c.score[me] == c.score[1 - me] && level_won)) { Outcome::Solved } else { Outcome::Timeout };
         let (red, blue) = (side(0), side(1));
-        let (rival, level, mistakes, limit, penalty) = (c.rival, run.level, run.mistakes, run.limit, run.penalty);
+        let (main, other) = if blue == Outcome::Solved && red != Outcome::Solved {
+            ((c.rival, blue), (team, red))
+        } else {
+            ((team, red), (c.rival, blue))
+        };
+        let (other_team, other_outcome) = other;
+        let (level, mistakes, limit, penalty) = (run.level, run.mistakes, run.limit, run.penalty);
         let seconds = (self.tick.saturating_sub(run.started) / TICK_HZ as u64) as u32;
-        let points = if blue == Outcome::Solved { room_points(level, limit, seconds + penalty, mistakes).0 } else { 0 };
-        self.quest.results.push(QuestResult { team: rival, room: index, outcome: blue, seconds, mistakes, level, points });
-        if blue == Outcome::Solved {
-            for who in self.quest.members(rival) {
+        let points = if other_outcome == Outcome::Solved { room_points(level, limit, seconds + penalty, mistakes).0 } else { 0 };
+        self.quest.results.push(QuestResult { team: other_team, room: index, outcome: other_outcome, seconds, mistakes, level, points });
+        if other_outcome == Outcome::Solved {
+            for who in self.quest.members(other_team) {
                 self.quest_award(who, points, false);
             }
         }
-        red
+        main
     }
 }
