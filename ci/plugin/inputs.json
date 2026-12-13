@@ -115,7 +115,7 @@
   "Mod/CabaretMenuPointer.cs": "5ecff0eb6009c683fb46dc09db5c8163d72d97b96b19c2ff1c42cef399b375fe",
   "Mod/CabaretNetwork.cs": "10ed88e88287908b658d00f5f35e33ca152bbad3455935a578847ece048d0fa6",
   "Mod/CabaretPauseMenu.cs": "619d32ce1542cbbd9e1564dfba1498bf7b504849aada899bf9eae92b85caca5f",
-  "Mod/CabaretPlugin.cs": "6769690eae17b85b4927855cd18239937ede42a1b47ad02900dcd881f6ed1da8",
+  "Mod/CabaretPlugin.cs": "5bfbe9ead6086fea508a5fe6bcc99fb51b314b46183f6a2a075ef93e082b5545",
   "Mod/CabaretSeats.cs": "0725564fc37865bb142f8a7e3077c8ddc85b3554f0275b36d90dd3c89b866883",
   "Mod/CabaretServerJoin.cs": "5c0a9a8af4b3d0e1b7e3cee8e94a2faae6dd04ec64a604eb79ece0b4f3194a63",
   "Mod/CabaretSkinPicker.cs": "ca2482650097d06e0c7834331fb4a230271f38d3000db5cc96b6a917114481a5",
@@ -217,7 +217,7 @@
   "Mod/FireArt/Coals.png": "e5fb6ead53d01a98d154c86d972a91833f5e6f97c74ce5077ad6bfed8ce3dabd",
   "Mod/FireArt/Wood.png": "1f79ebf5512e2cb04059e5852a831b9b48f03bc61f56e94759e983f803a4440c",
   "Mod/FireFx.cs": "eefa4bd808cf0bf107e80036210c22de54260fadb8be07e3141f947764801e8b",
-  "Mod/FireWorld.cs": "4f79626a8bb07ddcf29abeba061fb2060b378bca96303576ee029fd4da69cca7",
+  "Mod/FireWorld.cs": "ede24e53de8f411d1f76bfbc00f3e58b0fae9f173893f4281aaff7728c2097eb",
   "Mod/FlameSurface.cs": "b7076bbdf5c84ee82fb88861179f236e8ff692811d057f2eba0233d07839ae61",
   "Mod/Grounds/Bell.glb": "2151c014c33882e15ff7496403739731b25f92bddc3fb961f656a8d4a79f5df0",
   "Mod/Grounds/Bench.glb": "3e2225deaac5e59b684ec689b7bbf56305492339bde06f438905fe9ad6e24e84",
@@ -281,7 +281,7 @@
   "Mod/NativeMotionPrediction.cs": "a42b5bd8d11e66acab97d867c11d3ff95cf153b334d0e7e547a10de86cad90a6",
   "Mod/NativeMovementMotor.cs": "68c76a7d6e07abf520c52615054d31abd8d15e4672f689a3a173a61156281e2f",
   "Mod/NativePresence.cs": "dc9630b3aacedab42dca5a98f9d48dc58ad22810f94b828ddf2d02d6e9b32bfd",
-  "Mod/NativeProps.cs": "415798de3fff8a1be6a8eb91c70ca309fcbf0981e172c15b240ce703caedf71e",
+  "Mod/NativeProps.cs": "ca0b233094a2873a3fe5be309d4ec9f53498754f30ca347b82897372f918dd3e",
   "Mod/NativeSpeechMeter.cs": "932b08c121573eec254552169f9f1c4728c1151661e8b7e47c6970a2f1576a92",
   "Mod/NativeStockMotor.cs": "4354a0b2c588950de84f117ceaf8e932fd6c9e5acf650ffefcd4e4920a5c8f56",
   "Mod/NativeVoicePresentation.cs": "cf4dc9b6a78288a71f8116df611440b656a60fae1c78191b0df782a6ac5f5e80",
@@ -347,7 +347,7 @@
   "Mod/StallGifts.cs": "07b058953cf4255832b185c262e538c0f925f5d891b52c799447de8363c64c3f",
   "Mod/StallLamps.cs": "37635f9ef84b3b8097726691266b31dab0e9bf4e57e9d2d0dd55e3ca0c3b27e8",
   "Mod/StallStock.cs": "564d15aa85244dca89820e1e163950a58a6fe0b686a49514b86e19df00e3c526",
-  "Mod/StarlightCabaret.csproj": "86c1695d9036011f1d8cd224963d2efb83fed2ea2a1ef1b4ec4c7736691f49b2",
+  "Mod/StarlightCabaret.csproj": "9e1e8b376187b28455a755133255c7b7d9168e39c2a270c1ae23b8c4695d97e6",
   "Mod/StaticGltf.cs": "cf751c4bae636d10a389294f471e07f32b529f2628483fb707a19e938086c371",
   "Mod/StockRoomMute.cs": "14d035a0fd4c78469f2665aeffcfc3ab466a211db6db8086c5d7d2d782cb3f37",
   "Mod/TrackLength.cs": "83209c4987aff43fe65806fceebd82bf52d3ad36fbfdbc84771141aabff7b78d",
@@ -412,5 +412,5 @@
   "Players/Christmas/Vesper.glb": "3a211a71462e78608bb71e6098ba20dd507119512b0f8aaae64dbd7ab896c2bf",
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "f0ba57c6125a1bec7f09d32b4a173389b84236dc50dbd588efdd245c31425101",
-  "ci/plugin/StarlightCabaret.dll": "2b6c7de08022dd232cc1e25731a174d3c9764c780614383ed687f39ca4c34f39"
+  "ci/plugin/StarlightCabaret.dll": "60ff53c6f682420eb7771b31ca97d4d7a8a56dddc7bcf3edb39090c36a513225"
 }
