@@ -69,3 +69,68 @@ Append character names after `--` to export specific costumes, for example `-- N
 Run `python Authoring/prepare_drinks.py /path/to/raw-exports` in an environment with NumPy, Pillow and PyMeshLab. Files are named Cocoa, Latte, Tea, MulledWine, Sparkling and Berry. Each model is metre-scaled with its base at zero. The plugin shares one mesh/material set per drink among five place settings.
 
 `python Server/export_map.py . --ref HEAD --drinks-only` adds only the thirty existing Place anchors; it deliberately preserves the collision-map hash used by older native clients. Drink ownership is transient, resets on disconnect, and does not replace saved world progression.
+
+## Room geometry and review
+
+The 3D rooms combine four GLBs with a small layer of procedural architecture.
+The south wing mesh in `Map/StarlightCabaret.glb` contains the repaired roof valleys.
+`Mod/Venue/rooms.json` supplies the fitted detail across the estate and the three wing files. Opening a GLB alone
+will omit that detail. The client builds one trim mesh per area during loading, reuses
+seven finishes and keeps the existing colliders and light sources.
+
+Run these commands from the project root with the tracked `Authoring/quest`
+directory present. Regenerate the manifest after changing a GLB, a room layout or
+a fixture. The baked wing supplies the instance names and dimensions.
+
+    python3 Authoring/room_detail.py
+    python3 Authoring/quest_lint.py
+    python3 Authoring/verify_rooms.py
+    dotnet build Mod/StarlightCabaret.csproj -c Release
+    python3 Authoring/verify_rooms.py --built
+
+The last check compares embedded resources byte for byte with the four local maps and
+the fitted detail. A visual revision of the estate changes the GLB hash. Before
+registering it in `GetNativeMapHash`, verify that the collision meshes, transforms,
+sockets and game data are identical to the server-compatible revision. In this
+revision only the south wing architecture mesh changed.
+
+Blender 5.2 can inspect the combined geometry directly, without any original
+generation assets. `--full` adds four corners and three ceiling views to each quest
+room. Use `--before` to omit the runtime layer. The static preview uses approximate
+lighting. Signs, active puzzles, physics props and dynamic effects run in game.
+
+    blender -b --factory-startup --python-exit-code 1 -P Authoring/preview_rooms.py -- dist/room-review --estate
+    blender -b --factory-startup --python-exit-code 1 -P Authoring/preview_rooms.py -- dist/room-review --full
+
+
+## Animated estate on 2.28.1
+
+The runtime models live in `Mod/Estate*.cs`. Their coordinates use the venue's
+local frame in metres. The Foyer compass cycles through three personal trails.
+The courtyard fox and ticket copies also respond locally. The bell sequence,
+dispatches, orrery, prisms, station and village read the existing festival,
+Midnight Post and Winterglass properties. No additional saved state is needed.
+For an in-game review, use the configured interaction key at each stop.
+
+* In the Foyer, try each route and look down for the arrows. Start the star in
+  Ribbons, ring the low, high and middle bells in Hearth and light the courtyard beacon.
+* Read the archive letter, the sleigh tag and the Observatory atlas. Rotate the
+  telescope twice from its starting angle. Try bell, pine and moon on the chest.
+* Punch the ticket, turn each prism in beam order, ring the Station bell,
+  wait for the luggage screen and wind the Keeper's globe. Return to Tickets for a copy.
+
+`RouteSights` and `RouteExtras` use a fitted sleeve for all nine villagers,
+including the three skaters and the driver. The Meshy source atlas stays in
+`Mod/Grounds/RouteModels.glb`. Rebuild the repaired coat, boots and running fox
+from that file with Blender 5.2. The script writes the geometry and UVs to
+`Mod/Grounds/RouteFigures.glb` and checks for open edges before export.
+
+    blender -b --factory-startup --python-exit-code 1 -P Authoring/route225/fit_figures.py
+    python3 Authoring/verify_rooms.py
+
+`RouteModels` binds the head and boots to the shared meshes. `EstateRoute`
+adds separate fox limbs, a two-part tail, sleeves, blades and the carriage.
+The pond sits in the clearing beyond the trees at local (-43.6, -0.205, 36.4).
+Watch all three skaters for a full ten-second lap and check the lanterns from
+both banks. The train fox and the hand-painted courtyard toy have separate
+animation controllers. Use the interaction key by the sleigh to greet the toy.

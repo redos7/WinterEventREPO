@@ -284,7 +284,7 @@ namespace StarlightCabaret
             // The row's own words first (before its buttons' labels): a probe reads a row by its first text.
             row.Text=kit.Text("Text",row.Rect,6,rowHeight/2,w-12,rowHeight-2,textSize,DeskKit.Ink);
             float right=w-4;
-            if(item.Buttons!=null)foreach(var e in item.Buttons.Reverse())
+            if(item.Buttons!=null)foreach(var e in Enumerable.Reverse(item.Buttons))
             {
                 var b=kit.Button(row.Rect,e.label,e.action,buttonScale);float bw=CabaretPauseMenu.Fit(b,kit.Type)*buttonScale;kit.Place(b,right-bw,rowHeight/2);right-=bw+8;row.Buttons.Insert(0,b);
             }

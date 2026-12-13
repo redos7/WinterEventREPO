@@ -56,6 +56,14 @@ namespace StarlightCabaret
             }
             longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;
             var visual=new GameObject("Quest wing");visual.transform.SetParent(transform,false);int built=0;
+            var detail = new RoomDetail(owned);
+            foreach (var room in detail.Build(visual.transform))
+            {
+                if (Time.realtimeSinceStartup-mark < .004f) continue;
+                longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);
+                yield return null;
+                mark=Time.realtimeSinceStartup;
+            }
             // Rooms baked dark: the game's ambient light would leave their furniture standing out pale, so it is dimmed there
             // (a lantern carried past still lights it, which is the point of such a room).
             var dim=new List<(Vector2 min,Vector2 max,float albedo)>();var dimmed=new Dictionary<(Material,float),Material>();
@@ -97,6 +105,7 @@ namespace StarlightCabaret
                 if(t!=null)go.transform.localPosition=new Vector3((float)t[0],(float)t[1],-(float)t[2]);
                 if(r!=null)go.transform.localRotation=new Quaternion(-(float)r[0],-(float)r[1],(float)r[2],(float)r[3]);
                 if(s!=null)go.transform.localScale=new Vector3((float)s[0],(float)s[1],(float)s[2]);
+                detail.Fit(go.transform);
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterial=finish;
                 bool baked=finish.name.StartsWith("Baked.",StringComparison.Ordinal);
                 if(!baked&&finish.name!="Glass")foreach(var zone in dim)
@@ -133,7 +142,8 @@ namespace StarlightCabaret
                 if(mat.HasProperty("_GlossyReflections")){mat.SetFloat("_GlossyReflections",0);mat.EnableKeyword("_GLOSSYREFLECTIONS_OFF");}
                 if(mat.HasProperty("_EnvironmentReflections")){mat.SetFloat("_EnvironmentReflections",0);mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");}
             }
-            else if(glass){mat=new Material(Shader.Find("Sprites/Default"));mat.color=new Color(.62f,.82f,.9f,.13f);}
+            // Each divider is a closed slab. Both its near and far faces blend.
+            else if(glass){mat=new Material(Shader.Find("Sprites/Default"));mat.color=new Color(.62f,.82f,.9f,.075f);}
             else{mat=new Material(WardrobeModels.LitShader()){enableInstancing=true};if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",.32f);if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",.32f);if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",.05f);}
             mat.name=name;owned.Add(mat);
             var texture=def?["pbrMetallicRoughness"]?["baseColorTexture"];

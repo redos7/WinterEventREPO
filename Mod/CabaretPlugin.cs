@@ -20,6 +20,7 @@ namespace StarlightCabaret
         ConfigEntry<KeyCode> visit, use, journal;
         internal static KeyCode UseKey=>Active!=null&&Active.use!=null?Active.use.Value:KeyCode.E;
         MidnightPost post;
+        EstateLife estate;
         CandlelightEncore encore;
         WinterglassLine line;
         VenueModel hall;
@@ -81,7 +82,7 @@ namespace StarlightCabaret
             drinks?.Dispose();drinks=null;festivities=null;
             Wardrobe?.Dispose();Wardrobe=null;
             train?.Release();train=null;chairs?.Release();chairs=null;
-            Foley?.Dispose();Foley=null;hall?.Dispose();hall=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
+            Foley?.Dispose();Foley=null;hall?.Dispose();hall=null;estate=null;post=null;encore=null;line=null;inside=false;failed=false;hint="";soloShow=true;soloFestival=0;lastFestival=-1;
             Array.Clear(soloGifts,0,soloGifts.Length);
         }
         void OnDestroy()
@@ -122,9 +123,10 @@ namespace StarlightCabaret
                     root.AddComponent<QuestWing>();
                     root.AddComponent<QuestRooms>();
                     root.AddComponent<MapCoins>();
+                    estate=root.AddComponent<EstateLife>();estate.Bind(hall,line,post);
                     giftHomes=hall.Gifts.Select(g=>g.localPosition).ToArray();
                     giftRotations=hall.Gifts.Select(g=>g.localRotation).ToArray();
-                    root.SetActive(true);hall.SetVisible(false); Physics.SyncTransforms();
+                    root.SetActive(true);post.HangSign();hall.SetVisible(false); Physics.SyncTransforms();
                 }
                 catch(Exception ex) {Clear();Destroy(root);failed=true;Logger.LogError(ex);return;}
             }
@@ -259,6 +261,7 @@ namespace StarlightCabaret
             hall.FestivalStars[2].enabled=hall.BeaconLight.enabled=state==5;
             if(lastFestival>=0 && state>=2 && state<=5)
                 Foley.PlayNote(new[]{0,2,1,3}[state-2],.33f);
+            if(lastFestival>=0 && state>lastFestival && state>=2 && state<=4)estate.Strike(state==2?0:state==3?2:1);
             lastFestival=state;
         }
         bool UseFestival(Vector3 pos,bool pressed,int state)
@@ -288,13 +291,13 @@ namespace StarlightCabaret
                     if(pressed)
                     {
                         if(closest==target)ChangeFestival(state,state+1);
-                        else {Foley.PlayNote(closest,.24f);if(state!=1)ChangeFestival(state,1);}
+                        else {estate.Strike(closest);Foley.PlayNote(closest,.24f);if(state!=1)ChangeFestival(state,1);}
                     }
                 }
                 else
                 {
                     hint=use.Value+"   Колокол: "+labels[closest]+(state==0?"   •   Начните с упаковочного стола":"");
-                    if(pressed)Foley.PlayNote(closest,.28f);
+                    if(pressed){estate.Strike(closest);Foley.PlayNote(closest,.28f);}
                 }
                 return true;
             }
@@ -373,6 +376,7 @@ namespace StarlightCabaret
             line.Tick(PlayMusicNote);
             encore.Tick();
             post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);
+            estate.Tick(pos,festival);
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
             string drinkHint="";
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
@@ -395,6 +399,7 @@ namespace StarlightCabaret
             if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+"   Вернуть группу в лобби":(NativeCabaretClient.Active?"Миром управляют с панели сервера":"Вернуть группу в лобби может хозяин");if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
             if(DjBooth(pc,pressed,out var boothHint)){hint=boothHint;return;}
             if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?"   Погасить сцену":"   Осветить сцену");if(pressed)Cue();return;}
+            if(estate.Use(pos,pressed,use.Value,out var localHint)){hint=localHint;return;}
             if(UseFestival(pos,pressed,festival))return;
             if(line.Use(pos,pressed,use.Value,out var railHint)){hint=railHint;return;}
             if(post.Use(pos,pressed,use.Value,out var postHint)){hint=postHint;return;}

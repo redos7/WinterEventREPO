@@ -110,7 +110,11 @@ def build_estate(k):
         for sd in [-1,1]:
             tip=(xx+span*sd,-14.89,3.4)
             k.beam(p,tip,(xx,-14.89,ridge),.095,'OakLight',6)
-            rings=[[(xx+sd*(span+.16),yy,3.38+h) for yy in (-15.0,-10.7)]+[(xx,yy,ridge+.06+h) for yy in (-10.7,-15.0)] for h in (0,.13)]
+            # Meet the main roof along a valley. A rectangular gable ran its low
+            # snowy eaves all the way through the interior to the ridge.
+            edge = xx+sd*(span+.16)
+            rings = [[(edge,-15,3.38+h), (edge,-14.90,3.38+h),
+                      (xx,-10.75,4.79+h), (xx,-15,ridge+.06+h)] for h in (0,.13)]
             k.layers(p,rings,'Fresh snow')
             for j in [1,2]:
                 off=span*j/3

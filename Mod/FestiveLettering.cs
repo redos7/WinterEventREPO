@@ -258,6 +258,15 @@ namespace StarlightCabaret
                 if (echo.rectTransform.sizeDelta != text.rectTransform.sizeDelta) echo.rectTransform.sizeDelta = text.rectTransform.sizeDelta;
                 if (echo.enabled != text.enabled) echo.enabled = text.enabled;
             }
+            // A timed result needs the whole line visible from the first frame.
+            internal void RevealNow()
+            {
+                if (!Chalk || !text) return;
+                shown = text.text;
+                writeAt = ghostAt = -100;
+                if (ghost) ghost.enabled = false;
+                text.SetVerticesDirty();
+            }
             void Begin(string old)
             {
                 Writes++;
