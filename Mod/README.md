@@ -2,6 +2,13 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## Живые весы в 2.28.1
+
+- **Тяжёлые гири поднимает один игрок.** В комнате «Живые весы» гирю на 30 и на 50 кг теперь можно одному поднять над бортом чаши, даже когда чаша стоит высоко, и поставить на неё — с пола и сбоку. Тяжёлая гиря по-прежнему тяжёлая: в руке висит ниже и разгоняется медленнее лёгкой, а брошенная падает как обычно. Гири на 10 и 20 кг не изменились. Весы взвешивают гири как раньше: веса, допуски и этапы те же.
+- **Исправлен скрытый сбой огня.** Через 12 секунд после загрузки сцены одна порция новостей об огне (жар, жарка, поленья) пропускалась из‑за ошибки. На глаз это было незаметно, теперь ошибки нет.
+
+Подъём гирь работает только с миром сервера 2.28.1. Игроки на 2.28.0 в этом мире тоже поднимают гири (их игра чуть поправляет положение гири в руке). 2.28.1 в мире 2.28.0 играет как 2.28.0.
+
 ## Зимний вечер в 2.28.0
 
 2.28.0 — это всё из 2.27.0 (43 костюма) плюс зимнее обновление 2.25, которое отдельно не выходило.
