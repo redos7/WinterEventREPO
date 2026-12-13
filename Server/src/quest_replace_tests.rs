@@ -713,4 +713,133 @@ mod replace_regression {
         let text = serde_json::to_string(&again).unwrap();
         assert!(!text.contains("\"mail\"") && !text.contains("\"plates\"") && !text.contains("\"scale\""), "saved again without them");
     }
+
+    /// (2.28.1) One player, by the stock grabber's pull alone (no teleport of the weight), takes the weight of `kg` off the
+    /// floor beside the pan that rides high and sets it on that pan: from the floor side (`side` false) or along the pan's
+    /// edge (`side` true). Returns (seconds until its centre cleared the rim with 5 cm to spare, highest centre over the
+    /// floor, seconds until let go on the pan, kg the scale added for it).
+    fn lift_onto_raised_pan(kg: i32, side: bool) -> (f32, f32, f32, i32) {
+        let (mut r, i) = room_at(2, Difficulty::Easy, "scales");
+        { let away = r.map.point([200., 0.9, -40.]); stand_at(&mut r, 2, away); }
+        steps(&mut r, 6.);
+        let d = def(&r, i);
+        let pans = [d.props[0], d.props[1]];
+        let top = |r: &Room, k: usize| r.physics.bodies[r.props[pans[k]].body].translation().y + 0.45;
+        let high = if top(&r, 0) > top(&r, 1) { 0 } else { 1 };
+        let c = r.physics.bodies[r.props[pans[high]].body].translation();
+        let rim = top(&r, high);
+        let k = scales(&r, i).values.iter().position(|v| *v == kg).expect("a weight of that kg");
+        let w = d.props[2 + k];
+        let ground = r.map.point([0., 0., 0.]).y;
+        // Out from the pan's middle toward where the player comes from.
+        let out = if side { Vector::new(0., 0., 1.) } else { Vector::new(if c.x > r.map.point([200., 0., 0.]).x { -1. } else { 1. }, 0., 0.) };
+        let flat = |v: Vector| Vector::new(v.x, 0., v.z);
+        let start = flat(c) + out * 1.8 + Vector::Y * (ground + 0.16);
+        put(&mut r, w, start);
+        let feet = flat(c) + out * 2.75 + Vector::Y * (ground + 0.9);
+        stand_at(&mut r, 1, feet);
+        let before = { let s = scales(&r, i); [s.left, s.right] };
+        steps(&mut r, 0.5);
+        let mut seq = 5000;
+        let toward = -out;
+        let yaw = toward.x.atan2(toward.z).to_degrees();
+        drive(&mut r, &mut seq, &[(1, Input { yaw, pitch: 40., ..Default::default() })]);
+        r.action(1, Action::PropGrab { prop: w, point: None }).expect("the weight can be taken");
+        let pos = |r: &Room| r.physics.bodies[r.props[w].body].translation();
+        let (mut cleared, mut highest, mut down) = (f32::NAN, 0f32, f32::NAN);
+        let target = flat(c) + out * 0.6;
+        let mut phase = 0;
+        let t0 = r.tick;
+        for _ in 0..crate::ticks(15.) {
+            let at = pos(&r);
+            let t = (r.tick - t0) as f32 / crate::TICK_HZ as f32;
+            highest = highest.max(at.y - ground);
+            if cleared.is_nan() && at.y - 0.15 > rim + 0.05 {
+                cleared = t;
+            }
+            // Up first, a little toward the pan; over the pan once clear of the rim; then down onto it and let go.
+            let puller = match phase {
+                0 => flat(at) + toward * 0.15 + Vector::Y * (ground + 1.55),
+                1 => target + Vector::Y * (rim + 0.75),
+                _ => target + Vector::Y * (rim + 0.3),
+            };
+            if phase == 0 && at.y - 0.15 > rim + 0.2 {
+                phase = 1;
+            } else if phase == 1 && flat(at).distance(target) < 0.3 {
+                phase = 2;
+            } else if phase == 2 && at.y - 0.15 < rim + 0.12 && r.physics.bodies[r.props[w].body].linvel().length() < 0.4 {
+                down = t;
+                break;
+            }
+            if std::env::var_os("LIFT_TRACE").is_some() && (r.tick - t0) % 25 == 0 {
+                let eye = r.eye(&r.players[&1]);
+                eprintln!("  t {t:.2} at {at:.2?} held {} phase {phase} puller {puller:.2?} eye {eye:.2?}", r.players[&1].grab.is_some());
+            }
+            drive(&mut r, &mut seq, &[(1, Input { yaw, pitch: 20., pull: Some(puller.to_array()), turn: Some([0., 0., 0., 1.]), ..Default::default() })]);
+        }
+        let _ = r.action(1, Action::PropRelease);
+        // The player steps back off the pan's column so only the weight is weighed.
+        stand_at(&mut r, 1, flat(c) + out * 3.5 + Vector::Y * (ground + 0.9));
+        steps(&mut r, 3.);
+        let s = scales(&r, i);
+        let added = [s.left, s.right][high] - before[high];
+        eprintln!("lift {kg} kg {}: clear of the rim at {cleared:.2} s, highest centre {highest:.2} m, let go on the pan at {down:.2} s, scale +{added} kg (rim {:.2})", if side { "from the side" } else { "from the floor" }, rim - ground);
+        (cleared, highest, down, added)
+    }
+
+    #[test]
+    fn one_player_lifts_the_heavy_weights_onto_the_pan_that_rides_high() {
+        for (kg, side) in [(50, false), (50, true), (30, true), (30, false)] {
+            let (cleared, highest, down, added) = lift_onto_raised_pan(kg, side);
+            assert!(cleared < 3., "{kg} kg (side {side}): clear of the raised pan's rim within 3 s, was {cleared}");
+            assert!(highest > 1.0, "{kg} kg (side {side}): lifted to over a metre, was {highest:.2}");
+            assert!(down < 8., "{kg} kg (side {side}): set on the pan within 8 s, was {down}");
+            assert_eq!(added, kg, "{kg} kg (side {side}): the scale weighs it at what it weighs");
+        }
+    }
+
+    #[test]
+    fn a_held_scale_weight_is_still_heavy_and_other_heavy_things_carry_as_before() {
+        // The lift helps a weight up only; across, a heavier one is still slower (its mass is unchanged), and let go it
+        // falls at g. A sack is not a weight: it still takes two (a_sack_takes_two...).
+        let (mut r, i) = room_at(2, Difficulty::Easy, "scales");
+        { let away = r.map.point([200., 0.9, -40.]); stand_at(&mut r, 2, away); }
+        steps(&mut r, 6.);
+        let d = def(&r, i);
+        let values = scales(&r, i).values;
+        let ground = r.map.point([0., 0., 0.]).y;
+        let mut across = Vec::new();
+        for kg in [10, 50] {
+            let w = d.props[2 + values.iter().position(|v| *v == kg).unwrap()];
+            assert!((r.physics.bodies[r.props[w].body].mass() - (0.5 + kg as f32 * 0.04)).abs() < 1e-3, "{kg} kg keeps its mass");
+            let spot = Vector::new(r.map.point([200., 0., -33.]).x, ground + 0.16, r.map.point([200., 0., -33.]).z);
+            put(&mut r, w, spot);
+            stand_at(&mut r, 1, spot + Vector::new(-1.6, 0.74, 0.));
+            steps(&mut r, 0.5);
+            let mut seq = 7000 + kg as u32 * 100;
+            drive(&mut r, &mut seq, &[(1, Input { yaw: 90., pitch: 40., ..Default::default() })]);
+            r.action(1, Action::PropGrab { prop: w, point: None }).unwrap();
+            let up = spot + Vector::new(0., 1.2, 0.);
+            for _ in 0..crate::ticks(2.5) {
+                drive(&mut r, &mut seq, &[(1, Input { yaw: 90., pitch: 10., pull: Some(up.to_array()), turn: Some([0., 0., 0., 1.]), ..Default::default() })]);
+            }
+            let from = r.physics.bodies[r.props[w].body].translation();
+            let aside = from + Vector::new(0., 0., 1.5);
+            for _ in 0..crate::ticks(0.5) {
+                drive(&mut r, &mut seq, &[(1, Input { yaw: 90., pitch: 10., pull: Some(aside.to_array()), turn: Some([0., 0., 0., 1.]), ..Default::default() })]);
+            }
+            let moved = r.physics.bodies[r.props[w].body].translation().z - from.z;
+            r.action(1, Action::PropRelease).unwrap();
+            steps(&mut r, 0.02);
+            let v1 = r.physics.bodies[r.props[w].body].linvel().y;
+            steps(&mut r, 0.1);
+            let fall = (r.physics.bodies[r.props[w].body].linvel().y - v1) / 0.1;
+            eprintln!("{kg} kg: held at {:.2} m, moved {moved:.2} m across in 0.5 s, let go it gains {fall:.2} m/s² downward", from.y - ground);
+            assert!(fall < -8.5, "{kg} kg let go falls at g (no lift left once out of the hand): {fall:.2}");
+            across.push(moved);
+            stand_at(&mut r, 1, spot + Vector::new(-6., 0.74, 0.));
+            steps(&mut r, 2.);
+        }
+        assert!(across[1] < across[0] * 0.85, "the 50 kg weight is slower to carry across than the 10 kg one: {across:?}");
+    }
 }

@@ -32,6 +32,16 @@ const GRAB_FORCE_CONSTANT: f32 = 4.;
 const GRAB_FORCE_MAX: f32 = 4.;
 const PROP_MAX_SPEED: f32 = 40.;
 const PROP_MAX_SPIN: f32 = 30.;
+/// (2.28.1) A scale weight held up in the hand (its holder not standing on it) pulls down as if it weighed at most this (kg,
+/// the 20 kg weight's heft; the 10 and 20 kg ones are unchanged):
+/// one player lifts even the 50 kg one (2.5 kg in the hand, more than the stock grabber's pull holds against gravity) over a
+/// pan that rides high. Its mass is kept, so a heavier one is still slower to move and to stop, and hangs lower; what the
+/// scale weighs is the drawn value, not this. Let go, it falls as anything does. Mod/NativeProps.cs predicts it the same way.
+pub(crate) const SCALE_HAND_KG: f32 = 1.3;
+/// The upward acceleration that lift gives a held scale weight of `mass` (0 for anything else and for one of up to SCALE_HAND_KG).
+pub(crate) fn scale_weight_lift(kind: &str, mass: f32) -> f32 {
+    if kind == "scale_weight" && mass > SCALE_HAND_KG { 9.81 * (1. - SCALE_HAND_KG / mass) } else { 0. }
+}
 /// A held thing's damping (the stock grabbed object's drag and angular drag).
 const HELD_DAMPING: f32 = 0.5;
 /// The stock game sweeps a valuable (continuous collision) only while it goes faster than this.
@@ -653,6 +663,12 @@ impl Room {
             }
             if sum.pull.length() > 0. {
                 body.set_linvel(body.linvel() * 0.98, true);
+            }
+            // (2.28.1) Held up, a scale weight is helped against gravity, once whoever and however many hold it.
+            let lift = if stood_on[index] { 0. } else { scale_weight_lift(&self.map.props[index].kind, body.mass()) };
+            if lift > 0. {
+                let mass = body.mass();
+                body.apply_impulse(Vector::Y * lift * mass * dt, true);
             }
         }
         if dropped {

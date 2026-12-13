@@ -591,14 +591,14 @@ namespace StarlightCabaret
         // flight are simulated the same way until it comes to rest, and then it is drawn from the server's poses again.
         static readonly Vector3 Gravity=new Vector3(0,-9.81f,0);
         // One of the world's ticks (Server/src/physics, Unity's own step of 20 ms).
-        const float Tick=.02f,HeldDamping=.5f,HoldMax=2.5f,GrabSpring=.9f,GrabDamping=.5f,GrabForceConstant=4,GrabForceMax=4,LightProp=1,PropMaxSpeed=40,PropMaxSpin=30;
+        const float ScaleHandKg=1.3f,Tick=.02f,HeldDamping=.5f,HoldMax=2.5f,GrabSpring=.9f,GrabDamping=.5f,GrabForceConstant=4,GrabForceMax=4,LightProp=1,PropMaxSpeed=40,PropMaxSpin=30;
         readonly Hand hand=new Hand();
         sealed class Hand
         {
             struct Step{internal int K;internal Vector3 P,V,W,F,T,Pull,Kick,Fling,Eye,PinAt;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings,Pinned;}
             internal int Index=-1;internal bool Confirmed;
             Item item;Vector3 p,v,w,force,torque,local,inertia,size,pull,kick,flung,before;Quaternion q=Quaternion.identity,turn=Quaternion.identity,beforeTurn=Quaternion.identity;
-            bool held,pulling,rolls,contact,throwing,touched;float flungAt,mass,friction,acc,loose;int k,first,mismatch;
+            bool held,pulling,rolls,contact,throwing,touched;float flungAt,mass,friction,acc,loose,lift;int k,first,mismatch;
             readonly Step[] steps=new Step[128];
             readonly uint[] sentSeq=new uint[256];readonly int[] sentStep=new int[256];int sentNext,sentCount;
             readonly ulong[] ackTick=new ulong[64];readonly uint[] ackSeq=new uint[64];int ackNext,ackCount;
@@ -644,6 +644,8 @@ namespace StarlightCabaret
                     // (Taken off a snowman, it and all above it do not stick again for three seconds: snow.rs snow_part.)
                     if(Snowmen.StateOf(index)==2)apartUntil=Time.unscaledTime+3;}
                 rolls=item.Type!="box";friction=snow?(.9f+.7f)/2:(.6f+.7f)/2;inertia=Inertia(item.Type,scale,mass);
+                // (2.28.1) props.rs scale_weight_lift: a scale weight held up pulls down as if it weighed at most ScaleHandKg.
+                lift=item.Kind=="scale_weight"&&mass>ScaleHandKg?9.81f*(1-ScaleHandKg/mass):0;
                 // (How big the stock grabber takes it to be: what its turn is weakened by.)
                 size=Extent(item.Type,scale)*2;
                 // The server holds a light thing (and a lump of snow) by its middle, anything else by the point the grab met, kept inside it.
@@ -772,6 +774,7 @@ namespace StarlightCabaret
                     if(acceleration.magnitude>0)v*=.98f;
                     // The pull's impulse at the grab point: a push and, off the middle, a twist; and the turn.
                     v+=applied*Tick;w+=spin+Inverse(q,Vector3.Cross(point-p,applied*mass*Tick));
+                    if(lift>0&&!s.Standing)v.y+=lift*Tick;
                 }
                 else force=torque=Vector3.zero;
                 // The physics step as PhysX takes it: gravity, then damping (the stock 0.5 of a held thing), then contacts, then
