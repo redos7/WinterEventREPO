@@ -86,6 +86,7 @@ impl RoomRecord {
 /// How a run ended, while its team still stands in the room for the beat.
 #[derive(Clone, Copy)]
 struct Ended {
+    team: u8,
     outcome: Outcome,
     /// The tick it ended at (the clock stops there) and the tick the team goes back.
     at: u64,
@@ -101,8 +102,6 @@ impl Room {
     /// The one way a run ends. The result and the points are booked at once; the team stays in the room for
     /// the beat (solved: the payoff; out of time or stranded: the fail) unless the host skipped it.
     fn quest_finish(&mut self, index: usize, outcome: Outcome) {
-        // 2.25: a curling match books the other side's result too; this side's outcome is by the score.
-        let outcome = self.curling_book_rival(index, outcome);
         let tick = self.tick;
         let Some(run) = self.quest.runs[index].as_ref() else { return };
         if run.ended.is_some() {
@@ -116,11 +115,14 @@ impl Room {
         let room = def.id.clone();
         let (team, level, mistakes, limit, penalty, started) = (run.team, run.level, run.mistakes, run.limit, run.penalty, run.started);
         let seconds = (tick.saturating_sub(started) / TICK_HZ as u64) as u32;
+        let (team, outcome) = self.curling_book_rival(index, team, outcome);
         self.quest.results.push(QuestResult { team, room: index, outcome, seconds, mistakes, level, points: 0 });
         if self.quest.results.len() > 128 {
-            self.quest.results.remove(0);
+            let expired = self.quest.results.len() - 128;
+            self.quest.result_offset += expired;
+            self.quest.results.drain(..expired);
         }
-        let mut ended = Ended { outcome, at: tick, until: tick, points: 0, speed: 0, clean: 0, record: false, alltime: false };
+        let mut ended = Ended { team, outcome, at: tick, until: tick, points: 0, speed: 0, clean: 0, record: false, alltime: false };
         if outcome == Outcome::Solved {
             let (points, speed, clean) = room_points(level, limit, seconds + penalty, mistakes);
             (ended.points, ended.speed, ended.clean) = (points, speed, clean);
@@ -193,7 +195,7 @@ impl Room {
 /// The beat as clients see it, on the room it plays in.
 fn ended_public(e: &Ended, tick: u64, seconds: u32, mistakes: u32) -> Value {
     json!({
-        "outcome": match e.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },
+        "team": e.team, "outcome": match e.outcome { Outcome::Solved => "solved", Outcome::Timeout => "timeout", Outcome::Skipped => "skipped" },
         "points": e.points, "speed": e.speed, "clean": e.clean, "seconds": seconds, "mistakes": mistakes,
         "record": e.record, "alltime": e.alltime, "left": e.until.saturating_sub(tick), "length": e.until - e.at,
     })

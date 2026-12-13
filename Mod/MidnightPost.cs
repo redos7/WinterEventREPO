@@ -27,6 +27,10 @@ namespace StarlightCabaret
         readonly Vector3[] origins;
         readonly MeshRenderer[] trails;
         readonly MeshRenderer carouselRenderer;
+        internal float LetterRead {get;private set;}=-10;
+        internal float LastStamp {get;private set;}=-10;
+        internal int Button {get;private set;}
+        internal float Bearing=>turn;
         bool journal;
         int lastBeat=-1, lastMusic;
         float noteUntil, turn;
@@ -40,18 +44,31 @@ namespace StarlightCabaret
             lid=root.Find("Music chest lid");carousel=root.Find("Clockwork carousel");tube=root.Find("Turning telescope");
             meteors=Enumerable.Range(0,9).Select(i=>root.Find("Meteor "+i)).ToArray();
             if(!lid || !carousel || !tube || meteors.Any(t=>!t))throw new InvalidOperationException("Missing animated post mechanism");
-            // 2.25 lettering: the archive's name in gilt on its north wall, inside, over the room (Authoring/midnight_post.py: wall at z -7.5, x -21..-13).
-            try{FestiveLettering.Plaque(root,"midnight post",Treatment.Gilt,new Vector3(-17f,2.75f,-7.58f),Vector3.back,new Vector2(2.4f,.5f),"ПОЛНОЧНАЯ ПОЧТА","Midnight Post plaque");}catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Post plaque: "+e.Message);}
             origins=meteors.Select(t=>t.localPosition).ToArray();
             trails=meteors.Select(t=>t.GetComponent<MeshRenderer>()).ToArray();
             carouselBase=carousel.localPosition;carouselRenderer=carousel.GetComponent<MeshRenderer>();
+        }
+
+        // TextMeshPro needs an active parent when it sizes the first line.
+        // Seat the plaque on the header above the letter slots, clear of the garland.
+        internal void HangSign()
+        {
+            try{
+                var sign=FestiveLettering.Plaque(hall.Root.transform,"midnight post",Treatment.Gilt,
+                    new Vector3(-17.5f,3.69f,-8.34f),Vector3.back,new Vector2(3.85f,.49f),
+                    "ПОЛНОЧНАЯ ПОЧТА","Midnight Post plaque");
+                sign.fontSizeMax=3.5f;
+                sign.ForceMeshUpdate();
+            }
+            catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Post plaque: "+e.Message);}
         }
 
         public static void Defaults(Props defaults,Props current)
         {
             foreach(string key in Keys)if(!current.ContainsKey(Prefix+key))defaults[Prefix+key]=0;
         }
-        int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
+        internal float Age(int id)=>PostRules.Age(Clock,Read(id));
+        internal int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
         void Write(int id,int value,int expected,int timer=-1)
         {
             int now=Clock;
@@ -124,9 +141,10 @@ namespace StarlightCabaret
             }
             for(int i=0;i<hall.PostClues.Length;i++)
             {
-                if(Vector3.Distance(pos,hall.PostClues[i])>1.60f)continue;
+                float distance=Vector3.Distance(pos,hall.PostClues[i]);
+                if(distance>1.60f || (i==2 && Vector3.Distance(pos,hall.Telescope)<distance))continue;
                 hint=key+"   "+Labels[i];
-                if(pressed){if(Read(i)==0)Write(i,1,0);Say(Evidence[i]);}
+                if(pressed){if(i==0)LetterRead=Time.time;if(Read(i)==0)Write(i,1,0);Say(Evidence[i]);}
                 return true;
             }
             if(Vector3.Distance(pos,hall.Telescope)<1.9f)
@@ -163,6 +181,7 @@ namespace StarlightCabaret
             hint=key+"   Печать: "+Buttons[button]+"   •   депеша: "+new[]{"рассвет","полдень","полночь"}[progress];
             if(pressed)
             {
+                LastStamp=Time.time;Button=button;
                 int next=PostRules.Stamp(progress,button);
                 Write(3,next,progress,next==3?4:-1);
                 Say(next==0?"Защёлка соскочила. Начните снова с рассветной депеши.":next<3?"Печать подошла. Следующая защёлка готова.":"Последняя защёлка открыта.");

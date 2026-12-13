@@ -153,11 +153,12 @@ namespace StarlightCabaret
             using var sha=SHA256.Create();
             using var map=Packed.Open("StarlightCabaret.glb");
             string hash=BitConverter.ToString(sha.ComputeHash(map)).Replace("-","").ToLowerInvariant();
-            // Both visual revisions export the same collision meshes, sockets and interactions.
+            // These visual revisions export the same collision meshes, sockets and interactions.
             const string visualMapHash="e6fd02b2c2c9ca350955b13bcf80f1928cf2e258749b85727bd29d45e17ab3a0";
             const string charredFirewoodMapHash="a87d5f342ce1f264cc8f6d322b90e3de7390227fe7dd287c4ea8ffdfe198fb37";
+            const string valleyRoofMapHash="d4960526928cd3b7bf1a4a98c248c8b0206c5668fb5018a492652629dbb78d29";
             const string serverMapHash="2e0ff1548ec50fe5c9f37847436ee185481b8458abecb6069d05b29e9154f487";
-            return hash == visualMapHash || hash == charredFirewoodMapHash ? serverMapHash : hash;
+            return hash == visualMapHash || hash == charredFirewoodMapHash || hash == valleyRoofMapHash ? serverMapHash : hash;
         }
         void Begin(CabaretJoinButton button)
         {
