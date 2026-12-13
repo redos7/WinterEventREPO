@@ -1,0 +1,143 @@
+"""Check runtime detail against the two embedded maps and the authoritative quest layout."""
+import gzip
+import hashlib
+import json
+import math
+import sys
+from room_detail import ROOT, OUTPUT, LAYOUT, design
+from collections import Counter
+from meshio_cabaret import read_glb, accessor
+
+
+def bounds(part):
+    # Conservative world bounds, including sloped and tapered rods.
+    a, b = part[1:4], part[4:7]
+    if len(part) == 7:
+        assert min(b) > 0
+        return [(c-d/2, c+d/2) for c, d in zip(a, b)]
+    r, s, n = part[7:]
+    length = math.dist(a, b)
+    assert length > .002 and min(r, s) > 0 and 3 <= n <= 24
+    result = []
+    for start, end in zip(a, b):
+        k = math.sqrt(max(0, 1-((end-start)/length)**2))
+        result.append((min(start-k*r, end-k*s), max(start+k*r, end+k*s)))
+    return result
+
+
+def clear(point, box, half):
+    return any(p+h <= lo or p-h >= hi for p, h, (lo, hi) in zip(point, half, box))
+
+
+details = json.loads(OUTPUT.read_text())
+assert details == design(), 'Regenerate Mod/Venue/rooms.json with Authoring/room_detail.py'
+wing = json.loads((ROOT/'Mod/Quest/wing.json').read_text())
+quest = json.loads((ROOT/'Server/data/quest.json').read_text())
+server = json.loads((ROOT/'Server/data/cabaret.json').read_text())
+assert wing['colliders'] == quest['colliders'] == server['quest']['colliders']
+assert wing['lights'] == LAYOUT['lights']
+rooms = {r['id']: r for r in quest['rooms'] if r['id'] != 'voyage'}
+assert len(rooms) == 21 and rooms.keys() <= details['rooms'].keys()
+assert len(details['rooms']) == 31
+maps = [read_glb(path)[0] for path in sorted((ROOT/'Map').glob('QuestWing*.glb'))]
+placed = {n['name']: (mesh, n) for mesh in maps for n in mesh['nodes'] if 'room' in n.get('extras', {}) and (mesh is not maps[0] or n['name'] not in wing['retired'])}
+assert details['fit'].keys() <= placed.keys()
+for name, fit in details['fit'].items():
+    assert len(fit) == 6 and all(map(math.isfinite, fit)) and min(fit[3:]) > 0
+    mesh, n = placed[name]
+    a = mesh['accessors'][mesh['meshes'][n['mesh']]['primitives'][0]['attributes']['POSITION']]
+    scale = n.get('scale', [1]*3)[1]*fit[4]
+    bottom, top = [a[key][1]*scale+n['translation'][1]+fit[1] for key in ('min', 'max')]
+    if name.startswith('persian_rug'):
+        assert -.005 <= bottom <= 0 and .01 <= top <= .02
+    if name.startswith('pendant_lamp'):
+        h = rooms[n['extras']['room']]['size'][1]
+        assert bottom > 2.5 and min(abs(top-h), abs(top-(h-.22))) < .005
+
+# TextMeshPro labels face the low-Z wall in these rooms. Verify the fitted
+# plates against the server zones so a moved bin cannot leave its sign behind.
+for name in ('library',):
+    plates = [bounds(p) for p in details['rooms'][name] if p[0] == 'iron' and len(p) == 7 and p[5] == .424]
+    bins = rooms[name]['puzzle']['bins']
+    assert len(plates) == len(bins)
+    for zone in bins:
+        x, _, z = zone['max']
+        left = zone['min'][0]
+        plate, = [b for b in plates if math.isclose(b[0][0], left) and math.isclose(b[0][1], x)]
+        assert .04 < plate[2][0]-z < .06, (name, zone, plate)
+        assert math.isclose(sum(plate[1])/2, 1.46 if name == 'mail' else 1.75)
+        if name == 'mail':
+            assert plate[1][1] < rooms[name]['board'][1]-.525
+
+# Drawers have 75 mm pulls on their centreline. The label sits on the
+# left of each pull and the live text is 15 mm in front of the plate.
+drawers = rooms['memory']['puzzle']['drawers']
+plates = [bounds(p) for p in details['rooms']['memory'] if p[0] == 'iron' and len(p) == 7 and p[4] == .39]
+assert len(plates) == len(drawers)
+for x, y, z in drawers:
+    plate, = [b for b in plates if math.isclose(sum(b[0])/2, x-.36) and math.isclose(sum(b[1])/2, y)]
+    assert plate[0][1] < x-.12 and .01 < plate[2][0]-(z-.41) < .02
+
+triangles = 0
+for name, parts in details['rooms'].items():
+    assert parts and sum(24 if len(p)==7 else 10*p[-1] for p in parts) < 65536
+    for part in parts:
+        assert part[0] in ('iron','wood','gold','ice','jade','honey','red')
+        assert len(part) in (7,10) and all(map(math.isfinite, part[1:]))
+        triangles += 12 if len(part)==7 else 4*part[-1]
+        box = bounds(part)
+        if name in rooms:
+            room = rooms[name]
+            for spawn in room['spawns']:
+                assert clear(spawn, box, (.3,.85,.3)), (name, spawn, part)
+            x,y,z,yaw = room['board']
+            if name == 'wardrobe':
+                # The portrait takes the lower board. Its caption is on a separate header.
+                assert clear((x, y+.92, z-.245), box, (1.1,.31,.10)), (name, part)
+            # Reserve the live text plane and the first 20 cm in front of it.
+            dx,dz = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
+            assert clear((x+.13*dx,y,z+.13*dz), box, (1-.9*abs(dx),.525,1-.9*abs(dz))), (name,part)
+        else:
+            for spawn in server['arrivals']:
+                assert clear(spawn, box, (.3,.85,.3)), (name, spawn, part)
+            if name in ('foyer','conservatory'):
+                assert clear((0,1.45,-7.5), box, (1.2,1.45,.38)), part
+assert triangles < 45000
+print(f"{triangles:,} additional triangles in 31 batches. Spawn, board and hall entrance clearance passed.")
+print(f"{len(wing['colliders'])} quest colliders identical on client and server.")
+# RouteFigures carries geometry only. The skin and the original atlas are
+# supplied by RouteModels.cs. Check seams by position across all UV islands.
+ground = ROOT/'Mod/Grounds'
+figures = ground/'RouteFigures.glb'
+model, binary = read_glb(figures)
+assert {node['name'] for node in model['nodes']} == {'route_fox', 'route_villager'}
+assert not model.get('images')
+for node in model['nodes']:
+    name = node['name']
+    primitive, = model['meshes'][node['mesh']]['primitives']
+    attr = primitive['attributes']
+    vertices = accessor(model, binary, attr['POSITION'])
+    uv = accessor(model, binary, attr['TEXCOORD_0'])
+    assert len(vertices) == len(uv) == len(accessor(model, binary, attr['NORMAL']))
+    left, right, top = (.5, .75, .75) if name == 'route_villager' else (.875, 1, .5)
+    bottom = .625 if name == 'route_fox' else 1
+    assert all(left <= u <= right and top <= v <= bottom for u,v in uv), name
+    points = [vertices[k] for k, in accessor(model, binary, primitive['indices'])]
+    assert len(points)%3 == 0 and 450 < len(points)//3 <= 1600
+    edges = Counter()
+    for a,b,c in zip(points[::3], points[1::3], points[2::3]):
+        assert a != b and a != c and b != c
+        edges.update(((a,b), (b,c), (c,a)))
+    assert all(n == edges[b,a] == 1 for (a,b),n in edges.items()), name
+    print(f"{name} has {len(points)//3} triangles, closed seams and UVs inside its atlas cell.")
+if '--built' in sys.argv:
+    dll = (ROOT/'Mod/bin/Release/netstandard2.1/StarlightCabaret.dll').read_bytes()
+    assert OUTPUT.read_bytes() in dll
+    assert figures.read_bytes() in dll and (ground/"RouteModels.glb").read_bytes() in dll
+    for path in (ROOT/'Map').glob('*.glb'):
+        packed = (ROOT/'Mod/obj/Release/netstandard2.1/packed'/(path.name+'.gz')).read_bytes()
+        assert packed in dll and gzip.decompress(packed) == path.read_bytes(), path
+    client = (ROOT/'Mod/NativeCabaretClient.cs').read_text()
+    assert hashlib.sha256((ROOT/'Map/StarlightCabaret.glb').read_bytes()).hexdigest() in client
+    assert server['glb_sha256'] in client
+    print('Release DLL contains all four current models and the matching room detail manifest.')
