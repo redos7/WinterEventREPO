@@ -74,7 +74,7 @@ namespace StarlightCabaret
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
         // How each board is lettered (2.25): the platforms' names on enamel, the halt's on a carved board, the server's name on
-        // enamel plates or painted planks, the station's on gilt glass, the icehouse's in frosted ice, the hall's door in a marquee.
+        // enamel or painted plates, the station's on gilt glass, the icehouse's in frosted ice, the hall's door in a marquee.
         static readonly (Treatment t, FestiveLettering.Shape? shape, Ornament? deco, string board, Color? tint)[] Looks =
         {
             (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Snowflake, "Wine", null),
@@ -83,8 +83,8 @@ namespace StarlightCabaret
             (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.None, "Petrol", null),
             (Treatment.Carved, FestiveLettering.Shape.Arch, Ornament.Star, null, null),
             (Treatment.Carved, FestiveLettering.Shape.Arch, Ornament.Star, null, null),
-            (Treatment.Painted, null, Ornament.None, "Walnut", null),
-            (Treatment.Painted, null, Ornament.None, "Chestnut", null),
+            (Treatment.Painted, FestiveLettering.Shape.Plate, Ornament.None, "Walnut", null),
+            (Treatment.Painted, FestiveLettering.Shape.Plate, Ornament.None, "Chestnut", null),
             (Treatment.Gilt, FestiveLettering.Shape.Cut, Ornament.Bell, null, null),
             (Treatment.Painted, null, Ornament.Sprig, "Chestnut", null),
             (Treatment.Frost, FestiveLettering.Shape.Oval, Ornament.Icicles, null, null),

@@ -29,7 +29,7 @@ namespace StarlightCabaret
         readonly Renderer[] lamps=new Renderer[4];readonly Light flash;readonly Renderer[] pips=new Renderer[5];
         readonly Transform[] keys=new Transform[4];readonly SpriteRenderer[] keySigns=new SpriteRenderer[4];readonly Renderer[] keyFaces=new Renderer[4];
         readonly Transform[] levers=new Transform[3];readonly Transform handle;readonly Renderer leverLamp;
-        readonly Transform wheel;readonly GameObject[] covers=new GameObject[5];readonly Renderer[] status=new Renderer[5];
+        readonly Transform wheel;readonly Transform[] controls=new Transform[5];readonly GameObject[] covers=new GameObject[5];readonly Renderer[] status=new Renderer[5];
         readonly TextMeshPro serial,vaultSign,archiveSign,gaugeText;readonly TextMeshPro[] pages;readonly SpriteRenderer[] grid=new SpriteRenderer[24];
         readonly Transform needle,gaugeRoot,target;readonly Renderer inside;readonly Light glow;readonly Light bangLight;
         readonly AudioSource voice,gaugeVoice;readonly AudioClip click,clunk,snip,bang,open;readonly AudioClip[] beeps=new AudioClip[4];
@@ -108,8 +108,11 @@ namespace StarlightCabaret
             {
                 var (pz,py,w,h)=panel[m];var at=Door(new Vector3(faceX,py,pz));
                 Part(PrimitiveType.Cube,door,new Vector3(at.x,at.y,.045f),new Vector3(w,h,.01f),dark,"Safe panel");
-                var cap=Text(door,door.TransformPoint(new Vector3(at.x-w/2+.2f,at.y+h/2-.05f,.06f)),normal,new Vector2(.36f,.07f),.5f,new Color(.95f,.85f,.6f),"Safe caption");cap.text=Captions[m];
+                var cap=Text(door,door.TransformPoint(new Vector3(at.x-w/2+(m==3?.38f:.2f),at.y+h/2-.027f,.06f)),normal,new Vector2(.31f,.054f),.41f,new Color(.95f,.85f,.6f),"Safe caption");cap.text=Captions[m];
                 status[m]=Part(PrimitiveType.Sphere,door,new Vector3(at.x+w/2-.05f,at.y+h/2-.05f,.06f),Vector3.one*.035f,red,"Safe module lamp").GetComponent<Renderer>();
+                // Each module swaps as a unit with its cover, including lights, handles and moving parts.
+                controls[m]=new GameObject("Safe "+Kinds[m]).transform;controls[m].SetParent(door,false);
+                controls[m].gameObject.SetActive(false);
                 covers[m]=new GameObject("Safe blank plate");covers[m].transform.SetParent(door,false);
                 Part(PrimitiveType.Cube,covers[m].transform,new Vector3(at.x,at.y-.02f,.085f),new Vector3(w-.04f,h-.1f,.02f),steel,"Safe blank plate");
                 for(int k=0;k<4;k++)Part(PrimitiveType.Cylinder,covers[m].transform,new Vector3(at.x+(k%2==0?-1:1)*(w/2-.06f),at.y-.02f+(k<2?-1:1)*(h/2-.1f),.1f),new Vector3(.03f,.005f,.03f),brass,"Safe rivet").transform.localRotation=Quaternion.Euler(90,0,0);
@@ -118,13 +121,13 @@ namespace StarlightCabaret
             for(int i=0;i<5;i++)
             {
                 var at=Door(points[i]);
-                Part(PrimitiveType.Cylinder,door,new Vector3(at.x,at.y+.17f,.07f),new Vector3(.04f,.02f,.04f),brass,"Wire post").transform.localRotation=Quaternion.Euler(90,0,0);
-                Part(PrimitiveType.Cylinder,door,new Vector3(at.x,at.y-.17f,.07f),new Vector3(.04f,.02f,.04f),brass,"Wire post").transform.localRotation=Quaternion.Euler(90,0,0);
+                Part(PrimitiveType.Cylinder,controls[0],new Vector3(at.x,at.y+.17f,.07f),new Vector3(.04f,.02f,.04f),brass,"Wire post").transform.localRotation=Quaternion.Euler(90,0,0);
+                Part(PrimitiveType.Cylinder,controls[0],new Vector3(at.x,at.y-.17f,.07f),new Vector3(.04f,.02f,.04f),brass,"Wire post").transform.localRotation=Quaternion.Euler(90,0,0);
                 // A wire hangs in a loose loop between its posts, bowed out of the panel; cut, its two ends droop.
                 var top=new Vector3(at.x,at.y+.17f,.075f);var bottom=new Vector3(at.x,at.y-.17f,.075f);float lean=(i%2==0?1:-1)*.025f;
                 var wk=new QuestKit();wk.Tube(QuestKit.Sag(top,bottom,0,new Vector3(lean,0,.07f),12),.011f,6);
-                var whole=wk.Make(door,wireMat[0],"Wire",owned);wireWhole[i]=whole.transform;wireRenderers[i]=whole.GetComponent<Renderer>();
-                var stubs=new GameObject("Wire cut");stubs.transform.SetParent(door,false);
+                var whole=wk.Make(controls[0],wireMat[0],"Wire",owned);wireWhole[i]=whole.transform;wireRenderers[i]=whole.GetComponent<Renderer>();
+                var stubs=new GameObject("Wire cut");stubs.transform.SetParent(controls[0],false);
                 var up=new QuestKit();up.Tube(new[]{top,top+new Vector3(lean*.5f,-.04f,.04f),top+new Vector3(lean,-.1f,.06f),top+new Vector3(lean*1.6f,-.13f,.05f)},.011f,6);up.Make(stubs.transform,wireMat[0],"Wire end",owned);
                 var low=new QuestKit();low.Tube(new[]{bottom,bottom+new Vector3(-lean*.5f,.03f,.04f),bottom+new Vector3(-lean,.05f,.08f),bottom+new Vector3(-lean*1.4f,.02f,.11f)},.011f,6);low.Make(stubs.transform,wireMat[0],"Wire end",owned);
                 wireStubs[i]=stubs;stubs.SetActive(false);
@@ -132,49 +135,49 @@ namespace StarlightCabaret
             for(int i=0;i<4;i++)
             {
                 var at=Door(points[5+i]);
-                Part(PrimitiveType.Cylinder,door,new Vector3(at.x,at.y,.06f),new Vector3(.17f,.02f,.17f),brass,"Lamp ring").transform.localRotation=Quaternion.Euler(90,0,0);
-                lamps[i]=Part(PrimitiveType.Sphere,door,new Vector3(at.x,at.y,.075f),new Vector3(.13f,.13f,.08f),lampOff[i],"Lamp").GetComponent<Renderer>();
-                var bez=new QuestKit();bez.Ring(new Vector3(at.x,at.y,.09f),Quaternion.identity,.075f,.016f,20,6);for(int k=0;k<4;k++){float a=k*Mathf.PI/2+.6f;bez.Box(new Vector3(at.x+Mathf.Cos(a)*.1f,at.y+Mathf.Sin(a)*.1f,.07f),new Vector3(.02f,.02f,.01f));}bez.Make(door,brass,"Lamp bezel",owned);
+                Part(PrimitiveType.Cylinder,controls[1],new Vector3(at.x,at.y,.06f),new Vector3(.17f,.02f,.17f),brass,"Lamp ring").transform.localRotation=Quaternion.Euler(90,0,0);
+                lamps[i]=Part(PrimitiveType.Sphere,controls[1],new Vector3(at.x,at.y,.075f),new Vector3(.13f,.13f,.08f),lampOff[i],"Lamp").GetComponent<Renderer>();
+                var bez=new QuestKit();bez.Ring(new Vector3(at.x,at.y,.09f),Quaternion.identity,.075f,.016f,20,6);for(int k=0;k<4;k++){float a=k*Mathf.PI/2+.6f;bez.Box(new Vector3(at.x+Mathf.Cos(a)*.1f,at.y+Mathf.Sin(a)*.1f,.07f),new Vector3(.02f,.02f,.01f));}bez.Make(controls[1],brass,"Lamp bezel",owned);
             }
-            for(int i=0;i<5;i++)pips[i]=Part(PrimitiveType.Sphere,door,Door(new Vector3(faceX,1.33f,Ave(5,9)-.24f+.12f*i))+new Vector3(0,0,.06f),Vector3.one*.03f,dark,"Lamp pip").GetComponent<Renderer>();
-            flash=new GameObject("Safe lamp light").AddComponent<Light>();flash.transform.SetParent(door,false);flash.transform.localPosition=Door(new Vector3(faceX,1.5f,Ave(5,9)))+new Vector3(0,0,.35f);flash.type=LightType.Point;flash.range=2.2f;flash.intensity=0;flash.shadows=LightShadows.None;
+            for(int i=0;i<5;i++)pips[i]=Part(PrimitiveType.Sphere,controls[1],Door(new Vector3(faceX,1.33f,Ave(5,9)-.24f+.12f*i))+new Vector3(0,0,.06f),Vector3.one*.03f,dark,"Lamp pip").GetComponent<Renderer>();
+            flash=new GameObject("Safe lamp light").AddComponent<Light>();flash.transform.SetParent(controls[1],false);flash.transform.localPosition=Door(new Vector3(faceX,1.5f,Ave(5,9)))+new Vector3(0,0,.35f);flash.type=LightType.Point;flash.range=2.2f;flash.intensity=0;flash.shadows=LightShadows.None;
             for(int i=0;i<4;i++)
             {
-                var at=Door(points[9+i]);var key=Part(PrimitiveType.Cube,door,new Vector3(at.x,at.y,.08f),new Vector3(.2f,.2f,.05f),ivory,"Sign key");keys[i]=key.transform;keyFaces[i]=key.GetComponent<Renderer>();
-                var s=new GameObject("Sign key sign").AddComponent<SpriteRenderer>();s.transform.SetParent(door,false);s.transform.localPosition=new Vector3(at.x,at.y,.108f);s.transform.localRotation=Quaternion.LookRotation(Vector3.back,Vector3.up);s.transform.localScale=Vector3.one*.15f;
+                var at=Door(points[9+i]);var key=Part(PrimitiveType.Cube,controls[2],new Vector3(at.x,at.y,.08f),new Vector3(.2f,.2f,.05f),ivory,"Sign key");keys[i]=key.transform;keyFaces[i]=key.GetComponent<Renderer>();
+                var s=new GameObject("Sign key sign").AddComponent<SpriteRenderer>();s.transform.SetParent(controls[2],false);s.transform.localPosition=new Vector3(at.x,at.y,.108f);s.transform.localRotation=Quaternion.LookRotation(Vector3.back,Vector3.up);s.transform.localScale=Vector3.one*.15f;
                 s.sharedMaterial=signMaterial;s.color=new Color(.08f,.07f,.06f);s.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;keySigns[i]=s;
             }
             for(int i=0;i<3;i++)
             {
-                var at=Door(points[13+i]);Part(PrimitiveType.Cube,door,new Vector3(at.x,at.y,.06f),new Vector3(.08f,.3f,.02f),brass,"Lever slot");
-                var pivot=new GameObject("Lever").transform;pivot.SetParent(door,false);pivot.localPosition=new Vector3(at.x,at.y,.07f);levers[i]=pivot;
+                var at=Door(points[13+i]);Part(PrimitiveType.Cube,controls[3],new Vector3(at.x,at.y,.06f),new Vector3(.08f,.3f,.02f),brass,"Lever slot");
+                var pivot=new GameObject("Lever").transform;pivot.SetParent(controls[3],false);pivot.localPosition=new Vector3(at.x,at.y,.07f);levers[i]=pivot;
                 Part(PrimitiveType.Cylinder,pivot,new Vector3(0,0,.1f),new Vector3(.03f,.1f,.03f),steel,"Lever rod").transform.localRotation=Quaternion.Euler(90,0,0);
                 Part(PrimitiveType.Sphere,pivot,new Vector3(0,0,.21f),Vector3.one*.065f,dark,"Lever knob");
             }
             {
-                var at=Door(points[16]);var pivot=new GameObject("Lever handle").transform;pivot.SetParent(door,false);pivot.localPosition=new Vector3(at.x,at.y-.1f,.07f);handle=pivot;
+                var at=Door(points[16]);var pivot=new GameObject("Lever handle").transform;pivot.SetParent(controls[3],false);pivot.localPosition=new Vector3(at.x,at.y-.1f,.07f);handle=pivot;
                 Part(PrimitiveType.Cylinder,pivot,new Vector3(0,.12f,.04f),new Vector3(.045f,.13f,.045f),brass,"Handle rod");Part(PrimitiveType.Sphere,pivot,new Vector3(0,.26f,.04f),Vector3.one*.09f,red,"Handle knob");
-                leverLamp=Part(PrimitiveType.Sphere,door,Door(new Vector3(faceX,1.17f,Ave(13,16)))+new Vector3(0,0,.07f),Vector3.one*.09f,lampOff[0],"Lever lamp").GetComponent<Renderer>();
+                leverLamp=Part(PrimitiveType.Sphere,controls[3],Door(new Vector3(faceX,1.17f,Ave(13,16)))+new Vector3(0,0,.095f),Vector3.one*.09f,lampOff[0],"Lever lamp").GetComponent<Renderer>();
             }
             {
-                var at=Door(points[19]);wheel=new GameObject("Wheel").transform;wheel.SetParent(door,false);wheel.localPosition=new Vector3(at.x,at.y,.09f);
+                var at=Door(points[19]);wheel=new GameObject("Wheel").transform;wheel.SetParent(controls[4],false);wheel.localPosition=new Vector3(at.x,at.y,.09f);
                 // A spoked brass handwheel with knobs on its rim; twenty marks round it on the door.
                 var hw=new QuestKit();hw.Ring(new Vector3(0,0,.03f),Quaternion.identity,.17f,.022f,28,8);hw.Cylinder(new Vector3(0,0,.02f),Quaternion.identity,.05f,.07f,14);
                 for(int k=0;k<6;k++){float a=k*Mathf.PI/3;hw.Tube(new[]{new Vector3(Mathf.Cos(a)*.04f,Mathf.Sin(a)*.04f,.03f),new Vector3(Mathf.Cos(a)*.17f,Mathf.Sin(a)*.17f,.03f)},.012f,6);
                     hw.Cylinder(new Vector3(Mathf.Cos(a)*.19f,Mathf.Sin(a)*.19f,.05f),Quaternion.identity,.016f,.06f,8);}
                 hw.Make(wheel,brass,"Wheel",owned);
                 var marks=new QuestKit();for(int k=0;k<20;k++){float a=k*Mathf.PI*2/20;marks.Box(new Vector3(at.x+Mathf.Sin(a)*.245f,at.y+Mathf.Cos(a)*.245f,.065f),new Vector3(.012f,k%5==0?.045f:.025f,.006f),Quaternion.Euler(0,0,-k*18));}
-                marks.Make(door,ivory,"Wheel marks",owned);
-                foreach(var side in new[]{17,18}){var p=Door(points[side]);Part(PrimitiveType.Cube,door,new Vector3(p.x,p.y,.07f),new Vector3(.1f,.16f,.03f),dark,"Wheel grip");}
+                marks.Make(controls[4],ivory,"Wheel marks",owned);
+                foreach(var side in new[]{17,18}){var p=Door(points[side]);Part(PrimitiveType.Cube,controls[4],new Vector3(p.x,p.y,.07f),new Vector3(.1f,.16f,.03f),dark,"Wheel grip");}
             }
-            serial=Text(door,door.TransformPoint(new Vector3(1.15f,1.76f,.07f)),normal,new Vector2(.7f,.11f),.9f,new Color(.12f,.09f,.04f),"Safe serial");
-            Part(PrimitiveType.Cube,door,new Vector3(1.15f,1.76f,.055f),new Vector3(.72f,.13f,.01f),brass,"Serial plate");
+            serial=Text(door,door.TransformPoint(new Vector3(1.15f,1.776f,.07f)),normal,new Vector2(.52f,.09f),.78f,new Color(.12f,.09f,.04f),"Safe serial");
+            Part(PrimitiveType.Cube,door,new Vector3(1.15f,1.776f,.055f),new Vector3(.54f,.10f,.01f),brass,"Serial plate");
             inside=Part(PrimitiveType.Cube,root,Vector3.zero,new Vector3(.01f,1.7f,2.2f),gold,"Safe inside").GetComponent<Renderer>();inside.transform.position=new Vector3(faceX+normal.x*.012f,.95f+points[19].y-.5f,midZ);inside.enabled=false;
             glow=new GameObject("Safe gold light").AddComponent<Light>();glow.transform.SetParent(root,false);glow.transform.position=new Vector3(faceX+normal.x*.8f,1.3f+points[19].y-.5f,midZ);glow.type=LightType.Point;glow.color=new Color(1f,.78f,.35f);glow.range=6;glow.intensity=0;glow.shadows=LightShadows.None;
             bangLight=new GameObject("Safe bang").AddComponent<Light>();bangLight.transform.SetParent(root,false);bangLight.transform.position=points[2]+normal*.4f;bangLight.type=LightType.Point;bangLight.color=new Color(1f,.55f,.2f);bangLight.range=5;bangLight.intensity=0;bangLight.shadows=LightShadows.None;
             // Signs that say what this side is for, readable from where one arrives.
             var floorY=points[19].y-.5f;
-            vaultSign=Text(root,new Vector3(faceX-normal.x*.72f,floorY+2.5f,midZ)+normal*.02f,normal,new Vector2(2.6f,.6f),2.2f,new Color(.95f,.88f,.66f),"Safe vault sign");
+            vaultSign=Text(root,new Vector3(faceX,floorY+2.64f,midZ)+normal*.09f,normal,new Vector2(2.6f,.6f),2.2f,new Color(.95f,.88f,.66f),"Safe vault sign");
             vaultSign.text="<b>СЕЙФ</b>\n<size=55%>Правил здесь нет — они в архиве за стеной.\nОписывайте вслух всё, что видите.</size>";
             var gauge=(JArray)puzzle["gauge"];var gaugeAt=new Vector3((float)gauge[0],(float)gauge[1],(float)gauge[2]);float gy=(float)gauge[3]*Mathf.Deg2Rad;var gaugeNormal=new Vector3(Mathf.Sin(gy),0,Mathf.Cos(gy));
             archiveSign=Text(root,gaugeAt+Vector3.up*.95f,gaugeNormal,new Vector2(2.8f,.55f),2f,new Color(.95f,.88f,.66f),"Safe archive sign");
@@ -198,9 +201,15 @@ namespace StarlightCabaret
                 float y=(float)pageAt[i][3]*Mathf.Deg2Rad;var n=new Vector3(Mathf.Sin(y),0,Mathf.Cos(y));
                 // A cream sheet pinned over the board: dark ink on the dark board could not be read.
                 var paper=GameObject.CreatePrimitive(PrimitiveType.Quad);UnityEngine.Object.Destroy(paper.GetComponent<Collider>());paper.name="Safe manual paper";paper.transform.SetParent(root,true);
-                paper.transform.position=new Vector3((float)pageAt[i][0],(float)pageAt[i][1],(float)pageAt[i][2])+n*.012f;paper.transform.rotation=Quaternion.LookRotation(-n,Vector3.up);paper.transform.localScale=new Vector3(1.7f,1.38f,1);
+                var board=V(pageAt[i]);
+                // The east board spans a projecting upright. Pack it out to the upright's face.
+                if(n.x<-.9f){
+                    board+=n*.076f;
+                    Part(PrimitiveType.Cube,root,root.InverseTransformPoint(board-n*.03f),new Vector3(.08f,1.42f,1.75f),dark,"Manual backing");
+                }
+                paper.transform.position=board+n*.012f;paper.transform.rotation=Quaternion.LookRotation(-n,Vector3.up);paper.transform.localScale=new Vector3(1.7f,1.38f,1);
                 paper.GetComponent<Renderer>().sharedMaterial=Mat(new Color(.93f,.89f,.78f),0,.1f);
-                pages[i]=Text(root,new Vector3((float)pageAt[i][0],(float)pageAt[i][1],(float)pageAt[i][2]),n,new Vector2(1.6f,1.3f),1.1f,new Color(.12f,.1f,.08f),"Safe manual page");pages[i].alignment=TextAlignmentOptions.TopLeft;pages[i].margin=new Vector4(.03f,.03f,.03f,.03f);
+                pages[i]=Text(root,board,n,new Vector2(1.6f,1.3f),1.1f,new Color(.12f,.1f,.08f),"Safe manual page");pages[i].alignment=TextAlignmentOptions.TopLeft;pages[i].margin=new Vector4(.03f,.03f,.03f,.03f);
             }
             for(int i=0;i<grid.Length;i++){var s=new GameObject("Safe manual sign").AddComponent<SpriteRenderer>();s.transform.SetParent(root,false);s.sharedMaterial=signMaterial;s.color=new Color(.12f,.1f,.08f);s.enabled=false;s.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;grid[i]=s;}
             // Sounds: generated, small; heard at the safe, and the wheel's clicks faintly through the wall too.
@@ -240,7 +249,7 @@ namespace StarlightCabaret
         {
             // The door closes again a few seconds after the last one was opened (the team has been taken out by then).
             bool celebrating=Time.time<closeAfter;
-            for(int m=0;m<5;m++){if(covers[m]&&!celebrating)covers[m].SetActive(true);}
+            for(int m=0;m<5;m++){if(!celebrating&&covers[m]&&!covers[m].activeSelf){covers[m].SetActive(true);controls[m].gameObject.SetActive(false);}}
             foreach(var p in pages)if(p&&p.text!=""){p.text="";}foreach(var s in grid)if(s.enabled)s.enabled=false;
             if(gaugeRoot.gameObject.activeSelf)gaugeRoot.gameObject.SetActive(false);if(gaugeText.text!="")gaugeText.text="";
             if(serial.text!="№ —")serial.text="№ —";foreach(var s in keySigns)if(s.enabled)s.enabled=false;
@@ -278,7 +287,7 @@ namespace StarlightCabaret
             for(int m=0;m<5;m++)
             {
                 var mod=modules.FirstOrDefault(x=>(string)x["kind"]==Kinds[m]) as JObject;bool on=mod!=null;
-                if(covers[m].activeSelf==on)covers[m].SetActive(!on);
+                if(covers[m].activeSelf==on){covers[m].SetActive(!on);controls[m].gameObject.SetActive(on);}
                 bool done=on&&(bool)mod["done"];status[m].sharedMaterial=!on?dark:done?green:red;
                 if(on&&!done&&atSafe)for(int b=First(m);b<First(m+1);b++)off[b]=false;
                 if(!on)continue;

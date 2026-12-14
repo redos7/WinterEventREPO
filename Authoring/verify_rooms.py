@@ -54,6 +54,52 @@ for name, fit in details['fit'].items():
         h = rooms[n['extras']['room']]['size'][1]
         assert bottom > 2.5 and min(abs(top-h), abs(top-(h-.22))) < .005
 
+# Check the baked rack selected by RoomDetail.FitRack against the stone
+# jambs. An art rebake must not leave a pad behind or split a triangle.
+for path in (ROOT/'Map').glob('QuestWing*.glb'):
+    doc, data = read_glb(path)
+    rack = next((n for n in doc['nodes'] if n['name'] == 'Room.scales_fit'), None)
+    if rack:
+        break
+assert rack
+primitive, = doc['meshes'][rack['mesh']]['primitives']
+vertices = accessor(doc, data, primitive['attributes']['POSITION'])
+selected = {i for i, (x, y, z) in enumerate(vertices)
+            if 193 < x < 198 and .24 < y < .60 and 29 < z < 29.65}
+indices = [k for k, in accessor(doc, data, primitive['indices'])]
+hits = [sum(k in selected for k in indices[i:i+3]) for i in range(0, len(indices), 3)]
+assert set(hits) == {0, 3} and hits.count(3) == 7*12
+center, scale = details['rack']
+assert all(190 < center+(vertices[i][0]-195.5)*scale < 194.5 for i in selected)
+for part in details['rooms']['scales']:
+    if part[2] < .6 and part[3] > -29.65:
+        assert bounds(part)[0][1] < 194.5
+
+# Check both the solid fittings and the passages beside them at player height.
+def blocked(x, z):
+    for box in wing['colliders']:
+        u, y, v = box['center']
+        w, h, d = box['size']
+        if y+h/2 <= .02 or y-h/2 >= 1.7:
+            continue
+        a = math.radians(box['yaw'])
+        dx = abs((x-u)*math.cos(a)-(z-v)*math.sin(a))-w/2
+        dz = abs((x-u)*math.sin(a)+(z-v)*math.cos(a))-d/2
+        if math.hypot(max(dx, 0), max(dz, 0)) < .19:
+            return True
+    return False
+
+
+for x, z in [(192.35, -29.35), (200, -44.65), (209, -43.8), (188, 4.2), (199.15, -6.02)]:
+    assert blocked(x, z), ('missing quest fixture', x, z)
+for x, z in [(201.4, -44.65), (199.15, -4.55), (186, -2), (190, -2)]:
+    assert not blocked(x, z), ('blocked quest aisle', x, z)
+
+extras = json.loads((ROOT/'Mod/Venue/extras.json').read_text())
+def trunks(scene):
+    return [c for c in scene['colliders'] if c['name'] in ('Tree trunk', 'Grounds spruce', 'Tree gap')]
+assert trunks(extras) == trunks(server)
+
 # TextMeshPro labels face the low-Z wall in these rooms. Verify the fitted
 # plates against the server zones so a moved bin cannot leave its sign behind.
 for name in ('library',):

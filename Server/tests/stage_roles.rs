@@ -76,3 +76,34 @@ fn track(title:&str,decks:u8,fader:u8)->Action{Action::DjTrack{title:title.into(
  // A stop does not open a way round the limit: the next title waits its second too.
  assert_eq!(r.action(1,track("Second",2,100)).unwrap_err(),"dj_track_rate");for _ in 0..red_native_world::TICK_HZ{r.step();}r.action(1,track("Second",2,100)).unwrap();assert_eq!(r.snapshot()["stage_roles"]["dj_track"]["title"],"Second");
 }
+
+#[test]
+fn fireworks_are_a_single_host_cue_shared_with_late_arrivals() {
+    let mut r = room();
+    let launch = || serde_json::from_str::<Action>(r#"{"action":"quest","command":{"do":"fireworks"}}"#).unwrap();
+    let until = |r: &Room| r.snapshot()["stage_roles"]["fireworks_until"].as_u64().unwrap();
+    assert_eq!(until(&r), 0);
+    r.set_role(2, StageRole::Dj).unwrap();
+    r.set_role(3, StageRole::Operator).unwrap();
+    for actor in 1..=3 {
+        assert_eq!(r.action(actor, launch()).unwrap_err(), "host_required");
+    }
+    r.set_role(1, StageRole::Host).unwrap();
+    r.step();
+    r.action(1, launch()).unwrap();
+    let end = 1 + red_native_world::ticks(16.);
+    assert_eq!(until(&r), end);
+    r.set_role(1, StageRole::Guest).unwrap();
+    assert_eq!(r.action(1, launch()).unwrap_err(), "host_required");
+    r.join(4, "late".into()).unwrap();
+    r.set_role(4, StageRole::Host).unwrap();
+    for _ in 1..end - 1 { r.step(); }
+    assert_eq!(r.action(4, launch()).unwrap_err(), "fireworks_running");
+    assert_eq!(until(&r), end);
+    r.step();
+    r.action(4, launch()).unwrap();
+    assert_eq!(until(&r), end + red_native_world::ticks(16.));
+    let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+    let restored = Room::restore(r.saved(), Arc::new(map), 2).unwrap();
+    assert_eq!(until(&restored), 0);
+}

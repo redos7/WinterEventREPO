@@ -4,7 +4,7 @@ from math import cos, pi, sin, tau
 from mathutils import Vector
 
 from footwear import SOLE, cuff, upper, welt
-from mens import Atelier
+from mens import Atelier, moving_detail
 from winter_women import contour, paints
 from womens import Meshwork, UP, elliptical, material, radial
 
@@ -104,6 +104,7 @@ def headdress():
     # alternating strands maintain independent ridges down to each silk tie.
     for sign in (-1,1):
         count=28
+        braid=Meshwork()
         def braid_center(t):
             return Vector((sign*(.433+.041*sin(t*pi)+.019*t),.195+.081*t,
                            .022-.453*t))
@@ -114,12 +115,14 @@ def headdress():
                 a=tau*(strand/3+1.52*t)
                 p=braid_center(t)
                 path.append(p+Vector((.034*cos(a),.022*sin(a),0))*(1-.42*t))
-            m.tube(path,[.030-.015*i/(count-1) for i in range(count)],
-                   ('Wheat braid','Pale flax','Wheat braid')[strand],7)
+            braid.tube(path,[.030-.015*i/(count-1) for i in range(count)],
+                       ('Wheat braid','Pale flax','Wheat braid')[strand],7)
         end=braid_center(1)
-        m.bead(end,(.036,.027,.025),'Sapphire glass')
-        m.bead(end-UP*.038,(.021,.020,.052),'Pale flax',10)
-    m.done('Yelena · frostwork kokoshnik and flax braids','Head')
+        braid.bead(end,(.036,.027,.025),'Sapphire glass')
+        braid.bead(end-UP*.038,(.021,.020,.052),'Pale flax',10)
+        plait=braid.done(f'Yelena · flax braid {sign}','Head')
+        moving_detail([plait], 'braid', braid_center(0), f'Braid{sign}', candleIndex=int(sign>0))
+    m.done('Yelena · frostwork kokoshnik','Head')
 
 
 def winter_coat():

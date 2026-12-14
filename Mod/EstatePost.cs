@@ -46,7 +46,7 @@ namespace StarlightCabaret
                 aim.localPosition=angle<1?Vector3.Lerp(targets[0],targets[1],angle):Vector3.Lerp(targets[1],targets[2],angle-1);
                 aim.localRotation=Quaternion.Euler(0,0,t*24);
                 for(int i=0;i<3;i++)axes[i].localRotation=Quaternion.Euler(16-i*10,post.Bearing,i*11-11)*Quaternion.Euler(0,t*(35-i*12)+i*110,0);
-                float flare=Pulse(post.Age(6),8.2f);
+                float flare=Pulse(post.Age(6),MidnightPost.ShowerDuration);
                 Show(dust,flare>0);dust.localScale=Vector3.one*flare;dust.localRotation=Quaternion.Euler(0,t*40,0);
                 Show(marker,post.Read(2)==0);marker.localRotation=Quaternion.Euler(0,0,18*Mathf.Sin(2*t));
             }));

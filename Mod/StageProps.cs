@@ -38,14 +38,19 @@ namespace StarlightCabaret {
    boothWash=Lamp("DJ booth wash",new Vector3(0,.5f,-1.0f),new Color(1f,.36f,.58f),1.0f,2.6f);
    // 2.18: the mains stand on their subwoofers, a ground stack either side of the stage (StagePA.SubAt).
    wood=new Material(WardrobeModels.LitShader()){color=new Color(.16f,.09f,.055f)};wood.SetFloat("_Glossiness",.55f);cloth=new Material(WardrobeModels.LitShader()){color=new Color(.035f,.03f,.035f)};cloth.SetFloat("_Glossiness",.05f);
-   for(int side=-1;side<=1;side+=2){Subwoofer(Mount("Cabaret subwoofer",new Vector3(side*3.8f,0,4.5f)));var speaker=Mount("Cabaret loudspeaker",new Vector3(side*3.8f,SubHeight,4.5f));models.Create(2,speaker);}
+   foreach(var channel in StagePA.Hall){
+    if(!channel.name.StartsWith("front"))continue;
+    var foot=new Vector3(channel.at.x,0,channel.at.z);
+    Subwoofer(Mount("Cabaret subwoofer",foot));
+    models.Create(2,Mount("Cabaret loudspeaker",foot+Vector3.up*SubHeight));
+   }
    // The front fills: the stage's cabinet made small, on the stage lip, tipped down to the front tables.
-   foreach(var channel in StagePA.Hall){if(!channel.name.StartsWith("fill"))continue;var fill=Mount("Cabaret front fill",new Vector3(channel.at.x,.47f,channel.at.z));
+   foreach(var channel in StagePA.Hall){if(!channel.name.StartsWith("fill"))continue;var fill=Mount("Cabaret front fill",new Vector3(channel.at.x,.482f,channel.at.z));
     var cabinet=new GameObject("Front fill cabinet").transform;cabinet.SetParent(fill,false);cabinet.localRotation=Quaternion.Euler(-10,0,0);cabinet.localScale=Vector3.one*.3f;models.Create(2,cabinet);}
    // 2.18: the surrounds (StagePA.Hall), the stage's cabinet made small: each hangs on a brass arm from a side post or
    // the back wall's bronze band, tipped down to the tables.
    foreach(var channel in StagePA.Hall){if(channel.at.y<2)continue;var facing=StagePA.Facing(channel.at);
-    float wall=Mathf.Abs(channel.at.x)>6?7.21f-Mathf.Abs(channel.at.x):channel.at.z+7.32f,arm=wall-.1f;
+    float wall=Mathf.Abs(channel.at.x)>6?7.21f-Mathf.Abs(channel.at.x):channel.at.z+7.45f,arm=wall-.06f;
     var bracket=Mount("Cabaret wall loudspeaker",channel.at-facing*wall);bracket.localRotation=Quaternion.LookRotation(-facing);
     Metal("Loudspeaker wall plate",PrimitiveType.Cube,new Vector3(0,0,-.01f),new Vector3(.13f,.24f,.02f),bracket);
     Metal("Loudspeaker arm",PrimitiveType.Cylinder,new Vector3(0,0,-arm/2),new Vector3(.036f,arm/2,.036f),bracket).transform.localRotation=Quaternion.Euler(90,0,0);

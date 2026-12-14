@@ -346,7 +346,7 @@ def mantle_band(w,label,low,high,mat,clearance):
 
 def finn_mantle(w,p):
     w.lathe('cranberry wool coat',[(-.023,.474,.386),(-.006,.484,.390),(.14,.481,.387),
-            (.333,.493,.400),(.462,.501,.402),(.516,.454,.362)],p['cranberry'])
+            (.333,.493,.400),(.415,.485,.386),(.462,.466,.369),(.516,.441,.347)],p['cranberry'])
     w.lathe('birch leather belt',[(.010,.478,.385),(.020,.487,.395),
             (.072,.485,.395),(.081,.475,.384)],p['walnut'])
     n=80
@@ -445,7 +445,7 @@ def build_finn():
              'moss':('88a878',.04,.68),'cranberry':('a52c45',.04,.69),
              'cherry':('d9424d',.26,.23),'walnut':('72462e',.08,.53),
              'antler':('ba8c60',.08,.45),'ivory':('f1dbb5',.05,.64),
-             'brass':('dbac4e',.64,.30)})
+             'brass':('f4ba52',.35,.33)})
     finn_crown(w,p)
     w.socket='Body'
     finn_mantle(w,p)

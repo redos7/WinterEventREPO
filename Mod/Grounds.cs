@@ -66,6 +66,7 @@ namespace StarlightCabaret
             ground = (float)layout["ground"];
             if (layout["raised"] is JArray raisedAreas) foreach (var r in raisedAreas) raised.Add((new Vector2((float)r["min"][0], (float)r["min"][1]), new Vector2((float)r["max"][0], (float)r["max"][1]), (float)r["top"]));
             Range(filter.sharedMesh);
+            Trestle(estate.ExpressPath);
             var lamps = layout["lamps"].Select(l => new Vector2((float)l[0], (float)l[1])).ToList();
             Vector2 pond = new Vector2((float)layout["pond"]["at"][0], (float)layout["pond"]["at"][1]); float rx = (float)layout["pond"]["rx"], rz = (float)layout["pond"]["rz"];
             Pond(pond, rx, rz, layout["pond"]["shore"].Select(f => (float)f).ToArray(), lamps.Where(l => Mathf.Pow((l.x - pond.x) / (rx + 2.2f), 2) + Mathf.Pow((l.y - pond.y) / (rz + 2.2f), 2) < 1).ToList());
@@ -85,6 +86,7 @@ namespace StarlightCabaret
             if (layout["moved_trees"] is JArray moved) OffTheBank(moved);
             try { Terrain(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
+            SeatTrees();
             // (2.25 drifts-b: the snow's own shader on the paints of the lying snow, and the map's snow mask under it)
             SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, Snowfall.PrevailingWind, crests);
             Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
@@ -140,6 +142,9 @@ namespace StarlightCabaret
                 for (int sub = 0; sub < mesh.subMeshCount && sub < materials.Length; sub++)
                     if (materials[sub] && materials[sub].name == material) { gone += (int)mesh.GetIndexCount(sub) / 3; mesh.SetTriangles(Array.Empty<int>(), sub, false); }
                 if (gone == 0) throw new InvalidDataException(name + " has nothing of " + material);
+                // Cook only the exposed timbers, after removing the retired mountain skirts.
+                if (name == "Trestle towers and windbreaks")
+                    part.gameObject.AddComponent<MeshCollider>().sharedMesh = mesh;
             }
             // (2.25) The crawlway in the west field (Authoring/crawlway.py): a snow bank with a tunnel one gets through only
             // crawling; drawn and collided with as the drifts are (the world has the same triangles), and its lantern.
@@ -337,27 +342,56 @@ namespace StarlightCabaret
         void LampPosts(List<Vector2> lamps)
         {
             var shape = new ClockTower.Shape();
-            void Lathe(string m, Vector3 foot, (float y, float r)[] profile, int sides, float phase = 0)
+            void Lathe(ClockTower.Shape target, string m, Vector3 foot, (float y, float r)[] profile, int sides, float phase = 0)
             {
                 for (int j = 0; j + 1 < profile.Length; j++) for (int i = 0; i < sides; i++)
                 {
                     float a = phase + i * Mathf.PI * 2 / sides, b = phase + (i + 1) * Mathf.PI * 2 / sides;
                     Vector3 P(float t, (float y, float r) ring) => foot + new Vector3(Mathf.Cos(t) * ring.r, ring.y, Mathf.Sin(t) * ring.r);
-                    if (profile[j + 1].r < .001f) shape.Tri(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j])); else shape.Quad(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j + 1]), P(b, profile[j]));
+                    if (profile[j + 1].r < .001f) target.Tri(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j])); else target.Quad(m, P(a, profile[j]), P(a, profile[j + 1]), P(b, profile[j + 1]), P(b, profile[j]));
                 }
             }
             string glass = palette.ContainsKey("Lit pane") ? "Lit pane" : "Filament honey";
+            // Keep the iron and snow batched. All panes share one mesh, but each
+            // can now go dark with its own pool of light.
+            var pane = new ClockTower.Shape();
+            Lathe(pane, glass, Vector3.down * .21f, new[] { (0f, .17f), (.40f, .235f) }, 6);
+            var mesh = pane.Bake("Lamp glass",new[] { glass }); owned.Add(mesh);
             foreach (var l in lamps)
             {
                 var foot = new Vector3(l.x, ground, l.y);
-                Lathe("Iron", foot, new[] { (0f, .28f), (.12f, .27f), (.22f, .15f), (.35f, .095f), (2.13f, .069f), (2.17f, .23f), (2.19f, 0f) }, 8);
-                Lathe(glass, foot + Vector3.up * 2.15f, new[] { (0f, .17f), (.40f, .235f) }, 6);
-                Lathe("Iron", foot + Vector3.up * 2.53f, new[] { (0f, .28f), (.09f, .27f), (.24f, .065f), (.34f, .025f), (.40f, 0f) }, 6);
-                Lathe("Fresh snow", foot + Vector3.up * 2.60f, new[] { (0f, .285f), (.06f, .26f), (.15f, .13f), (.20f, 0f) }, 6, .3f);
+                Lathe(shape, "Iron", foot, new[] { (0f, .28f), (.12f, .27f), (.22f, .15f), (.35f, .095f), (2.13f, .069f), (2.17f, .23f), (2.19f, 0f) }, 8);
+                Lathe(shape, "Iron", foot + Vector3.up * 2.53f, new[] { (0f, .20f), (0f, .28f), (.09f, .27f), (.24f, .065f), (.34f, .025f), (.40f, 0f) }, 6);
+                Lathe(shape, "Fresh snow", foot + Vector3.up * 2.60f, new[] { (0f, .285f), (.06f, .26f), (.15f, .13f), (.20f, 0f) }, 6, .3f);
                 var lamp = new GameObject("Grounds lamp").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = foot + Vector3.up * 2.36f;
+                lamp.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var window = lamp.gameObject.AddComponent<MeshRenderer>();
+                window.sharedMaterial = Paint(glass);
+                window.lightProbeUsage = like.lightProbeUsage;
+                window.SetPropertyBlock(bounce);
                 lamp.type = LightType.Point; lamp.color = new Color(1f, .66f, .36f); lamp.intensity = 2.3f * NightLevels.LampsOutdoors; lamp.range = 7.5f; lamp.shadows = LightShadows.None; Lamps++;
             }
             if (lamps.Count > 0) Show("Grounds lamp posts", shape, true);
+        }
+
+        // The walkable road is a single upward-facing surface. Close its underside
+        // over the stream and cap each pair of posts (scenic_line.py, spans 7–13).
+        void Trestle(Vector3[] path)
+        {
+            const int first = 7 * 16, end = 13 * 16;
+            if (path == null || path.Length <= end + 1) return;
+            var deck = new ClockTower.Shape();
+            Vector3 Edge(int i, float offset)
+            {
+                var tangent = path[i + 1] - path[i - 1];
+                return path[i] + new Vector3(-tangent.z, 0, tangent.x).normalized * offset - Vector3.up * .14f;
+            }
+            for (int i = first; i < end; i++)
+            {
+                deck.Quad("Walnut", Edge(i, -2.75f), Edge(i+1, -2.75f), Edge(i+1, 1.56f), Edge(i, 1.56f));
+                if (i % 5 == 0) Rod(deck, "Oak", Edge(i, -2.72f) - Vector3.up * .09f, Edge(i, 1.54f) - Vector3.up * .09f, .115f);
+            }
+            Show("Trestle soffit and crossbeams", deck, false);
         }
 
         // Along the dark stretches of the express's line: a short iron post on the bank outside the track with a
@@ -377,9 +411,9 @@ namespace StarlightCabaret
             foreach (var place in places)
             {
                 var foot = new Vector3((float)place[0], (float)place[1], (float)place[2]);
-                Ring("Iron", foot, new[] { (-1.6f, .075f), (1.78f, .06f), (1.82f, .19f), (1.84f, 0f) }, 7);
+                Ring("Iron", foot, new[] { (Mathf.Min(-1.6f, ground - foot.y - .08f), .075f), (1.78f, .06f), (1.82f, .19f), (1.84f, 0f) }, 7);
                 Ring(glass, foot + Vector3.up * 1.82f, new[] { (0f, .13f), (.34f, .19f) }, 6);
-                Ring("Iron", foot + Vector3.up * 2.14f, new[] { (0f, .23f), (.08f, .22f), (.22f, .05f), (.30f, 0f) }, 6);
+                Ring("Iron", foot + Vector3.up * 2.14f, new[] { (0f, .15f), (0f, .23f), (.08f, .22f), (.22f, .05f), (.30f, 0f) }, 6);
                 Ring("Fresh snow", foot + Vector3.up * 2.20f, new[] { (0f, .235f), (.05f, .21f), (.13f, .10f), (.17f, 0f) }, 6, .3f);
                 var lamp = new GameObject("Line lantern").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = foot + Vector3.up * 2.0f;
                 lamp.type = LightType.Point; lamp.color = new Color(1f, .68f, .38f); lamp.intensity = 1.5f * NightLevels.LampsOutdoors; lamp.range = 6.5f; lamp.shadows = LightShadows.None;
@@ -431,6 +465,16 @@ namespace StarlightCabaret
             if (file == "Campfire") Fire(at + Vector3.up * .55f, new Color(1f, .52f, .20f), 3.0f, 10f, name: place != null ? "Places firelight" : "Grounds firelight");
             // The stall (2.17) brings its own lantern, steam and lettering.
             else if (file == "MarketStall") go.AddComponent<MarketStallLife>();
+            else if (file == "LuggageCart")
+            {
+                var frame = new ClockTower.Shape();
+                frame.Box("Iron", new Vector3(-.295f, .37f, 0), new Vector3(.08f, .08f, 1.02f));
+                foreach (float side in new[] { -.26f, .26f })
+                    frame.Box("Iron", new Vector3(-.295f, .45f, side), new Vector3(.09f, .20f, .065f));
+                var axle = Show("Luggage cart axle", frame, true).transform;
+                axle.SetParent(go.transform, false);
+                axle.localPosition = Vector3.up * model.mesh.bounds.min.y;
+            }
         }
         void Fire(Vector3 at, Color colour, float level, float range, float waver = .22f, string name = "Grounds firelight")
         {
@@ -461,6 +505,23 @@ namespace StarlightCabaret
         }
 
         // ---- more of the estate's own spruces
+        // Tree origins differ between the original spruces and imported cedars and birches.
+        // Sink exposed roots into the local snow, leaving already buried trees in place.
+        void SeatTrees()
+        {
+            foreach (Transform tree in transform)
+            {
+                if (tree.name != "Grounds spruce" && !tree.name.StartsWith("Winter spruce", StringComparison.Ordinal)
+                    && !tree.name.StartsWith("Frostline cedar grove", StringComparison.Ordinal)
+                    && !tree.name.StartsWith("Frostline birch grove", StringComparison.Ordinal)) continue;
+                var renderer = tree.GetComponent<MeshRenderer>();
+                if (!renderer) continue;
+                SnowTop(tree.position, out float surface);
+                float gap = renderer.bounds.min.y - surface;
+                if (gap > 0) tree.position -= Vector3.up * (gap + .045f);
+            }
+        }
+
         void Spruces(JArray trees)
         {
             // One of each of the three sizes the estate was planted with.

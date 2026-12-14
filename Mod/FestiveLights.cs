@@ -20,6 +20,7 @@ namespace StarlightCabaret
         enum Kind : byte { String, Tree, Dust, Mote, Halo, Ray, Lantern }
         struct Lamp
         {
+            internal Light Post; internal float PostLevel;
             internal Transform Parent; internal Vector3 Local; internal Color Tint; internal float Size, Seed, Order; internal Kind Kind; internal byte Circuit;
         }
         static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
@@ -138,7 +139,7 @@ namespace StarlightCabaret
                     || name.StartsWith("Chandelier", StringComparison.Ordinal) || name.IndexOf("marker", StringComparison.OrdinalIgnoreCase) >= 0;
                 if (!fixture || name.StartsWith("Tree ", StringComparison.Ordinal) || light.type != LightType.Point) continue;
                 var tint = Color.Lerp(light.color, Color.white, .25f); tint.a = 1;
-                found.Add(new Lamp { Parent = light.transform, Local = Vector3.zero, Tint = tint, Size = name.StartsWith("Chandelier", StringComparison.Ordinal) ? .38f : .5f, Seed = found.Count * .77f, Kind = Kind.Lantern });
+                found.Add(new Lamp { Parent = light.transform, Post = name == "Grounds lamp" ? light : null, PostLevel = light.intensity, Local = Vector3.zero, Tint = tint, Size = name.StartsWith("Chandelier", StringComparison.Ordinal) ? .38f : .5f, Seed = found.Count * .77f, Kind = Kind.Lantern });
             }
             if (!hasTree) return;
             // The entrance wing was one lamp in the middle of the ceiling: every wall the same grey. Four brass
@@ -431,8 +432,9 @@ namespace StarlightCabaret
                         at = lamp.Parent.TransformPoint(lamp.Local); light = Programme(t, lamp.Order, lamp.Seed);
                         break;
                     case Kind.Lantern:
-                        // An oil flame behind glass: steady, with a slow uneven breath.
+                        // A post goes dark with its glass and the snow underneath it.
                         at = lamp.Parent.position; light = .46f + .07f * Mathf.Sin(t * 1.9f + lamp.Seed * 3) + .04f * Mathf.Sin(t * 5.3f + lamp.Seed * 7);
+                        if (lamp.Post && lamp.PostLevel > 0) light *= lamp.Post.intensity / lamp.PostLevel;
                         break;
                     default:
                         at = lamp.Parent.TransformPoint(lamp.Local);

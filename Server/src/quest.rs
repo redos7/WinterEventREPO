@@ -421,6 +421,8 @@ pub enum QuestCommand {
     /// the quest command because the transport forwards only the actions it knows. `press` names the host's
     /// press: the same press sent twice gives once.
     Gift { kind: usize, #[serde(default = "gift_one")] count: u8, to: GiftTo, #[serde(default)] team: u8, #[serde(default)] actor: i32, press: u32 },
+    /// A shared show behind the stage, independent of the midnight finale.
+    Fireworks,
     /// Strike midnight now, whatever the clock says.
     Finale,
     /// How many solved rooms strike midnight (1..=60; 12 until set). At or under what is already solved, it
@@ -1143,6 +1145,13 @@ impl Room {
                 // A reset starts the rooms, teams, results and clock again. The settings of the evening, the points and
                 // the records outlive it (2.25, owner: only «Сбросить очки» clears those).
                 (self.quest.difficulty, self.quest.goal, self.quest.alltime, self.quest.records, self.quest.scores, self.quest.returning) = (difficulty, goal, alltime, records, scores, returning);
+            }
+            QuestCommand::Fireworks => {
+                if self.tick < self.fireworks_until {
+                    return Err("fireworks_running".into());
+                }
+                // Includes the lead-in and the last falling embers (Mod/HallFireworks.cs).
+                self.fireworks_until = self.tick + crate::ticks(16.);
             }
             QuestCommand::Finale => {
                 self.quest_def()?;

@@ -137,7 +137,7 @@ namespace StarlightCabaret
                 tail.localRotation=Quaternion.Euler(0,Mathf.Sin(t*3)*(10+7*alert)+Mathf.Sin(age*10)*24*pleased,-7*alert);
             };
         }
-        readonly Vector3 foxAt=V(6.38f,0,-18.99f);
+        readonly Vector3 foxAt=V(6.66f,0,-19.12f);
         float foxTime=-10;
         void Courtyard()
         {

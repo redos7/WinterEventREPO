@@ -67,7 +67,7 @@ namespace StarlightCabaret
             longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);yield return null;mark=Time.realtimeSinceStartup;
             var visual=new GameObject("Quest wing");visual.transform.SetParent(transform,false);int built=0;
             var detail = new RoomDetail(owned);
-            foreach (var room in detail.Build(visual.transform))
+            foreach (var room in detail.Build(transform, visual.transform))
             {
                 if (Time.realtimeSinceStartup-mark < .004f) continue;
                 longest=Mathf.Max(longest,Time.realtimeSinceStartup-mark);
@@ -96,7 +96,11 @@ namespace StarlightCabaret
                 var node=(JObject)nodes[(int)index];if(node["mesh"]==null)continue;
                 int mi=(int)node["mesh"];string name=(string)node["name"]??"";
                 if(file=="QuestWing.glb"&&retired.Contains(name))continue;
-                if(!meshes.TryGetValue(mi,out var mesh)){mesh=new Mesh();owned.Add(mesh);source.FillMesh(mesh,mi,false);mesh.RecalculateBounds();mesh.UploadMeshData(false);meshes[mi]=mesh;}
+                if(!meshes.TryGetValue(mi,out var mesh)){
+                    mesh=new Mesh();owned.Add(mesh);source.FillMesh(mesh,mi,false);
+                    if(name=="Room.scales_fit")detail.FitRack(mesh);
+                    mesh.RecalculateBounds();mesh.UploadMeshData(false);meshes[mi]=mesh;
+                }
                 int material=(int?)doc["meshes"][mi]["primitives"][0]["material"]??-1;
                 if(!materials.TryGetValue(material,out var finish)){
                     // Decoding a picture and compressing it are each a visible fraction of a frame: one per frame, never both.

@@ -1,5 +1,6 @@
 """Check the shipped layout and the actual model's geometry and seating counts."""
-from collections import deque
+import json
+from collections import Counter, deque
 from math import hypot, sin, cos, radians, isfinite
 from pathlib import Path
 from meshio_cabaret import read_glb, accessor
@@ -31,8 +32,23 @@ for t in tables:
     x,y=floor_xy(t);capacity.append(sum(hypot(px-x,py-y)<1.15 for px,py in map(floor_xy,seats)))
 assert sorted(capacity)==[2]*6+[3]*6,capacity
 # A 0.56 m diameter player footprint on a 0.125 m grid. Use the actual collision boxes.
+# Include the fitted fixtures and relocated trees. Match boxes by value, since
+# the client keeps the original order for seats and the server groups by type.
+server=json.loads((root/'Server/data/cabaret.json').read_text())
+client=list(extra['colliders'])
+for box in json.loads((root/'Mod/Venue/extras.json').read_text())['colliders']:
+    if box.get('resize'):
+        index,=[i for i,item in enumerate(client) if item['name']==box['name']]
+        client[index]=dict(client[index],size=box['size'])
+    elif not box.get('unless'):
+        client.append(box)
+def signature(c):return (c['name'],*c['center'],*c['size'],c['yaw'])
+assert Counter(map(signature,client))==Counter(map(signature,server['colliders']))
+surfaces={m['name'] for m in server['meshes']}
+assert {'Grounds gallery timber','Glasswater creek and moraine','Trestle towers and windbreaks'}<=surfaces
+assert len(server['meshes'])<=16
 blockers=[]
-for c in extra['colliders']:
+for c in client:
     x,z,y=c['center'];w,h,d=c['size']
     if z+h/2<.06 or z-h/2>1.65:continue
     a=radians(c['yaw']);blockers.append((x,y,w/2,d/2,cos(a),sin(a)))
@@ -84,6 +100,10 @@ for x,y in [(0,2.8),(0,4.95),(-5,-10.75),(5,-10.75),(-9,-14),(0,-14),(9,-14),
     reach(x,y)
 for x,y in [(-9,-27.5),(9,-27.5),(-5,-31.5),(5,-31.5),(0,-35.49),(0,-36.8)]:reach(x,y)
 for x,_,y in extra['railStations']:reach(x,y,1.5)
+for x,z in [(-2.2,4.85),(-4.26,4.22),(4.26,4.22),(-23.3,-10.46),(25.98,-19.32),(25.98,-44.92)]:
+    assert not walk(x,z), ('missing solid',x,z)
+for x,z in [(-2.2,5.85),(-22.6,-11.34),(25.98,-17.1),(25.98,-42.7)]:
+    reach(x,z)
 x,_,y=extra['exit'];reach(x,y,1.15)
 for x,_,y in extra['festivalStations']:reach(x,y,1.44)
 fire_x,_,fire_y=extra['firepit'];reach(fire_x+1.35,fire_y,.30)
@@ -97,7 +117,7 @@ length=sum(dist(p,path[(i+1)%len(path)]) for i,p in enumerate(path))
 assert 240<length<400 and max(p[1] for p in path)>4.7
 assert all(.05<dist(p,path[(i+1)%len(path)])<2 for i,p in enumerate(path))
 assert len(select('Frostline road deck'))==1 and len(select('Frostline rails and sleepers'))==1
-for c in extra['colliders']:
+for c in client:
     if c['name'] in ('Floor','Wing floor','Courtyard floor'):continue
     x,h,y=c['center'];w,ch,d=c['size'];angle=radians(c['yaw'])
     for px,pz,py in path:
@@ -176,7 +196,6 @@ starfield=doc['meshes'][select('Winter star field')[0]['mesh']]
 assert len(starfield['primitives'])==12 and triangles[select('Winter star field')[0]['mesh']]==552*8
 assert set(mats['Stellar '+str(i)]['extensions']['KHR_materials_emissive_strength']['emissiveStrength'] for i in range(12))=={1.8}
 # Weld UV seams by position and ensure every lunar edge has exactly two incident faces.
-from collections import Counter
 moon=doc['meshes'][select('Lunar mare')[0]['mesh']]['primitives'][0]
 assert mats['Lunar surface'].get('alphaMode','OPAQUE')=='OPAQUE'
 moon_points=[tuple(round(x,3) for x in pos) for pos in accessor(doc,bin_data,moon['attributes']['POSITION'])]

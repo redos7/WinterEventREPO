@@ -81,7 +81,18 @@ def place(asset, room, position, yaw=0.0, height=None, width=None, solid=None, h
     if solid:
         w, d = (solid[1], solid[0]) if round(abs(yaw)) % 180 == 90 else (solid[0], solid[1])
         h = solid[2] if len(solid) > 2 else height
-        box([position[0], position[1] + h / 2, position[2]], [w, h, d])
+        # Small placement corrections applied to the old baked models by
+        # RoomDetail.Fit must also move the corresponding physical footprint.
+        dx, dz = {
+            ('floor', 'leather_armchair'): (-.145, 0),
+            ('wardrobe', 'steamer_trunk_stack'): (0, .06),
+            ('telegraph', 'hand_truck'): (0, .07),
+            ('telegraph', 'grandfather_clock'): (0, -.04),
+            ('chest', 'wooden_crate'): (-.05, 0),
+            ('library', 'bookshelf'): (0, -.056),
+            ('snowman', 'open_barrel'): (-.12, 0),
+        }.get((room, asset), (0, 0))
+        box([position[0]+dx, position[1] + h / 2, position[2]+dz], [w, h, d])
 
 
 def lamp(room, position, power=1.0, color=(1.0, 0.78, 0.52), fitting=True):
@@ -236,7 +247,7 @@ for x, z in ((-2.8, -2.6), (2.8, -2.6), (-2.8, 2.6), (2.8, 2.6)):
     box([c[0] + x, 0.5, c[2] + z], [0.5, 1.0, 0.5])
     place('valve_stand', 'boiler', [c[0] + x, 0, c[2] + z], 0, height=1.25)
     valves.append([c[0] + x, 1.05, c[2] + z])
-place('boiler_tank', 'boiler', [c[0], 0, c[2] + 3.05], 180, height=2.9, solid=(1.8, 1.6))
+place('boiler_tank', 'boiler', [c[0], 0, c[2] + 3.05], 180, height=2.9, solid=(1.48, 1.48))
 place('wall_gauge', 'boiler', [c[0] + 3.93, 1.9, c[2]], -90, width=0.7)
 place('wall_gauge', 'boiler', [c[0] - 2.2, 2.0, c[2] + 3.93], 180, width=0.6)
 place('oak_keg', 'boiler', [c[0] + 3.4, 0, c[2] + 3.3], 0, height=0.9, solid=(0.6, 0.6))

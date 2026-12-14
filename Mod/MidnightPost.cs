@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Photon.Pun;
 using UnityEngine;
 using Props = ExitGames.Client.Photon.Hashtable;
@@ -8,6 +7,7 @@ namespace StarlightCabaret
 {
     internal sealed class MidnightPost
     {
+        internal const float ShowerDuration = 8.2f; // Server/src/activities.rs
         const string Prefix="StarlightCabaret.post.";
         static readonly string[] Keys={"letter","tag","atlas","lock","music","bearing","sky"};
         static readonly string[] Buttons={"ель","колокол","луна"};
@@ -23,9 +23,6 @@ namespace StarlightCabaret
         readonly int[] solo=new int[7];
         readonly Transform lid, carousel, tube;
         readonly Vector3 carouselBase;
-        readonly Transform[] meteors;
-        readonly Vector3[] origins;
-        readonly MeshRenderer[] trails;
         readonly MeshRenderer carouselRenderer;
         internal float LetterRead {get;private set;}=-10;
         internal float LastStamp {get;private set;}=-10;
@@ -36,16 +33,16 @@ namespace StarlightCabaret
         float noteUntil, turn;
         string note="";
         static bool Online => CabaretNetwork.Online;
-        static int Clock => Online?CabaretNetwork.Timestamp:Environment.TickCount;
+        static int Clock => WinterNight.Clock;
         public MidnightPost(VenueModel hall)
         {
             this.hall=hall;
             var root=hall.Root.transform;
             lid=root.Find("Music chest lid");carousel=root.Find("Clockwork carousel");tube=root.Find("Turning telescope");
-            meteors=Enumerable.Range(0,9).Select(i=>root.Find("Meteor "+i)).ToArray();
-            if(!lid || !carousel || !tube || meteors.Any(t=>!t))throw new InvalidOperationException("Missing animated post mechanism");
-            origins=meteors.Select(t=>t.localPosition).ToArray();
-            trails=meteors.Select(t=>t.GetComponent<MeshRenderer>()).ToArray();
+            if(!lid || !carousel || !tube)throw new InvalidOperationException("Missing animated post mechanism");
+            // The standalone GLB has its own baked shower. The game draws the
+            // same cue on the camera-centred star shell, even after SetVisible.
+            for(int i=0;i<9;i++)root.Find("Meteor "+i)?.gameObject.SetActive(false);
             carouselBase=carousel.localPosition;carouselRenderer=carousel.GetComponent<MeshRenderer>();
         }
 
@@ -115,19 +112,6 @@ namespace StarlightCabaret
             }
             turn=Mathf.MoveTowardsAngle(turn,(Read(5)-2)*36,110*Time.deltaTime);
             tube.localRotation=Quaternion.Euler(0,turn,0);
-            float sky=PostRules.Age(clock,Read(6));
-            for(int i=0;i<meteors.Length;i++)
-            {
-                float elapsed=sky-.24f-i*.78f;
-                bool active=elapsed>=0 && elapsed<1.65f;
-                trails[i].enabled=active;
-                if(active)
-                {
-                    float t=elapsed/1.65f;
-                    meteors[i].localPosition=origins[i]+new Vector3(5.6f*t,-3.4f*t,0);
-                    meteors[i].localScale=Vector3.one*Mathf.Min(1,Mathf.Min(t*8,(1-t)*8));
-                }
-            }
         }
 
         public bool Use(Vector3 pos,bool pressed,KeyCode key,out string hint)
@@ -150,7 +134,7 @@ namespace StarlightCabaret
             if(Vector3.Distance(pos,hall.Telescope)<1.9f)
             {
                 int bearing=Read(5),next=(bearing+1)%3;
-                bool shower=PostRules.Age(Clock,Read(6))<8.2f;
+                bool shower=PostRules.Age(Clock,Read(6))<ShowerDuration;
                 hint=shower?"Звездопад   •   Смотрите на север сквозь стекло или из сада":key+"   Навести телескоп на "+Bearings[next];
                 if(pressed && !shower)
                 {

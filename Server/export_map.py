@@ -12,10 +12,55 @@ if quest_path.exists():
  quest=json.loads(quest_path.read_text());base=len(props)
  props=props+json.loads((pathlib.Path(__file__).parent/'data/quest_props.json').read_text())
  for room in quest['rooms']:room['props']=[base+i for i in room['props']]
+def collision_mesh(doc,binary,node,omit=()):
+ """Mirror the triangles the venue loader gives Unity after its terrain cuts."""
+ name=node['name']
+ def accessor(index):
+  a=doc['accessors'][index];v=doc['bufferViews'][a['bufferView']]
+  fmt,width={5126:('f',4),5123:('H',2),5125:('I',4)}[a['componentType']]
+  components={'SCALAR':1,'VEC3':3}[a['type']];stride=v.get('byteStride',width*components);offset=v.get('byteOffset',0)+a.get('byteOffset',0)
+  return [struct.unpack_from('<'+fmt*components,binary,offset+i*stride) for i in range(a['count'])]
+ assert node.get('rotation',[0,0,0,1])==[0,0,0,1] and node.get('scale',[1,1,1])==[1,1,1], 'Unsupported collision transform'
+ translation=node.get('translation',[0,0,0]);vertices=[];triangles=[];bases={}
+ for primitive in doc['meshes'][node['mesh']]['primitives']:
+  if omit and doc['materials'][primitive['material']]['name'] in omit:continue
+  assert primitive.get('mode',4)==4
+  pos=primitive['attributes']['POSITION']
+  if pos not in bases:
+   bases[pos]=len(vertices)
+   vertices += [[p[0]+translation[0],p[1]+translation[1],-p[2]-translation[2]] for p in accessor(pos)]
+  indices=[i[0]+bases[pos] for i in accessor(primitive['indices'])]
+  triangles += [[indices[i],indices[i+2],indices[i+1]] for i in range(0,len(indices),3)]
+ return dict(name=name,vertices=vertices,triangles=triangles)
+
+def furniture():
+ """Solid furniture and posts added by the client or missing from the original GLB."""
+ def block(name,x,z,w,d,height,base=0):
+  return dict(name='Fixture '+name,center=[round(x,4),round(base+height/2,4),round(z,4)],size=[w,height,d],yaw=0.)
+ # The desk stands on the raised floor. Its trailing cables and the aisle to the mic stay clear.
+ yield block('DJ desk',-2.2,4.85,1.94,.91,1.06,.47)
+ for side in (-1,1):
+  yield block('PA stack',side*4.26,4.23,.52,.47,1.97)
+  yield block('carillon upright',7.67+side*1.56,-8.38,.21,.21,2.30)
+  yield block('lantern court',side*2.85,-40.94,.19,.19,1.85)
+ # The low rims of the bells are above a crouched player.
+ yield block('carillon crossbar',7.69,-8.38,3.35,.27,.19,2.195)
+ for i in range(3):
+  diameter=round(.68-.074*i,3)
+  yield block('brass bell',6.75+i*.92,-8.38,diameter,diameter,.54,1.35+.095*i)
+ # The five shelves sit in the archive extension, beside the stair and landing.
+ yield block('archive bookcases',-23.3,-10.46,3.33,.56,2.92)
+ for z in (-17.1,-42.7):
+  for dz in (-2.22,2.22):
+   yield block('canopy post',25.98,z+dz,.16,.17,2.91)
+  yield block('platform canopy',26.88,z,2.32,5.05,.26,2.91)
+ for i in (0,3,6,9):
+  yield block('crossing lamp',14.24+i*1.27,-21.15,.14,.14,.73)
+
 def dress(m):
  """What the server's map has beyond the GLB's own colliders. The same list is written to
  Mod/Venue/extras.json, which the client reads, so that prediction and authority stand on the same ground."""
- import re
+ import re,math
  added=[]
  # The hall's tree is grown by the client (Mod/HallTree.cs): boughs out to 1.4 m and parcels round its foot.
  # The box in the GLB is the old narrow fir's; nobody should walk through the parcels.
@@ -35,6 +80,19 @@ def dress(m):
  # Trees one can walk up to stand in the way, like the five in the courtyard that always did.
  glb=(pathlib.Path(__file__).resolve().parents[1]/'Map/StarlightCabaret.glb').read_bytes()
  size=struct.unpack_from('<I',glb,12)[0];doc=json.loads(glb[20:20+size]);nodes=doc['nodes'];b=m['bounds']
+ # Keep the supports and cross braces. The retired mountain skirts would
+ # put a vertical wall across both ends of the walk beneath the railway.
+ surfaces={'Trestle towers and windbreaks':{'Mountain'}, 'Glasswater creek and moraine':set()}
+ m['meshes']=[v for v in m['meshes'] if v['name'] not in surfaces]
+ for name,omit in surfaces.items():
+  node=next(n for n in nodes if n.get('name')==name)
+  m['meshes'].append(collision_mesh(doc,glb[28+size:],node,omit))
+ m['colliders']=[c for c in m['colliders'] if not c['name'].startswith('Fixture ')]
+ for box in furniture():
+  m['colliders'].append(box);added.append(box)
+ # VenueModel fits the first parcel clear of the stage. Always start from its authored home.
+ parcel=next(n['translation'] for n in nodes if n.get('name')=='Parcel 01')
+ m['gifts'][0]=[round(parcel[0]+.23,3),parcel[1],round(-parcel[2]+.31,3)]
  # The garden brazier has an authored interaction point; the fireplace's lamp marks the indoor flame.
  hearth=next(n['translation'] for n in nodes if n.get('name')=='Hearth fire')
  m['fires']=[doc['scenes'][0]['extras']['firepit'],[hearth[0],hearth[1],-hearth[2]]]
@@ -45,26 +103,33 @@ def dress(m):
   kind=re.match(r'(Winter spruce|Frostline cedar grove|Frostline birch grove)',node.get('name',''))
   if not kind or 'mesh' not in node:continue
   t=node.get('translation',[0,0,0]);x,z=moved.get(node['name'],(t[0],-t[2]))
+  # The painted cedar's pivot is in the canopy, about two metres from
+  # the base. Use the trunk centre in mesh space, including on relocated trees.
+  mesh=doc['meshes'][node['mesh']]
+  material=doc['materials'][mesh['primitives'][0]['material']]['name']
+  if material=='Tripo painted cedar':
+   q=node['rotation'];angle=-2*math.atan2(q[1],q[3])
+   x+=-1.25*math.cos(angle)-1.68*math.sin(angle)
+   z+=1.25*math.sin(angle)-1.68*math.cos(angle)
   if not (b[0]-2<x<b[2]+2 and b[1]-2<z<b[3]+2):continue
   if any(c.get('name')=='Garden spruce' and abs(c['center'][0]-x)<.6 and abs(c['center'][2]-z)<.6 for c in m['colliders']):continue
-  width=.82 if kind.group(1)=='Winter spruce' else .6
+  width=.72 if material=='Tripo painted cedar' else .46 if material=='Tripo painted birch' else .38
   trunk=dict(name='Tree trunk',center=[round(x,3),1.0,round(z,3)],size=[width,2.6,width],yaw=0.0)
   m['colliders'].append(trunk);added.append(trunk)
+ # Allow the 40 cm capsule and two contact margins between neighbouring trunks.
  # Trunks closer together than a body is wide: nobody passes between them, and one who jumped into the gap was
  # wedged there, climbed it and was thrown up out of it by the solver. A box from trunk to trunk closes the gap.
- import math
  trunks=[c for c in added if c['name']=='Tree trunk']
  for i,a in enumerate(trunks):
   for c in trunks[i+1:]:
    dx,dz=c['center'][0]-a['center'][0],c['center'][2]-a['center'][2];d=math.hypot(dx,dz)
-   if d<.05 or d-(a['size'][0]+c['size'][0])/2>=.7:continue
+   if d<.05 or d-(a['size'][0]+c['size'][0])/2>=.46:continue
    gap=dict(name='Tree gap',center=[round(a['center'][0]+dx/2,3),1.0,round(a['center'][2]+dz/2,3)],size=[round(d,3),2.6,min(a['size'][0],c['size'][0])],yaw=round(math.degrees(math.atan2(-dz,dx)),2))
    m['colliders'].append(gap);added.append(gap)
  # What the client stands about the grounds (Mod/Grounds.cs) from Mod/Grounds/layout.json: generated models,
  # lamp posts, more spruces. Each gets a box turned the way the model is turned and as wide as the solid part of it.
  grounds=pathlib.Path(__file__).resolve().parents[1]/'Mod/Grounds';layout=json.loads((grounds/'layout.json').read_text());floor=layout['ground']
  m['colliders']=[c for c in m['colliders'] if not c.get('name','').startswith('Grounds ')]
- import math
  def placed(item,x,z):
   """Where a point of a model (in its file's own measure: x to its right, z out of its front) stands on the grounds."""
   turn=math.radians(item['face']+layout['fronts'].get(item['model'],180));k=item.get('scale',1)
@@ -124,9 +189,11 @@ def dress(m):
   box=dict(name='Grounds lamp post',center=[x,round(floor+1.45,3),z],size=[.3,2.9,.3],yaw=0.0);m['colliders'].append(box);added.append(box)
  # Lanterns along the express's line (Authoring/line_dressing.py): each stands on the bank beside the track.
  for x,y,z in layout.get('line_lamps',[]):
-  box=dict(name='Grounds line lantern',center=[x,round(y+1.15,3),z],size=[.24,2.5,.24],yaw=0.0);m['colliders'].append(box);added.append(box)
+  # LineLanterns extends each pole right down to the snow under the trestle.
+  bottom=min(y-1.6,ground-.08);top=y+2.4
+  box=dict(name='Grounds line lantern',center=[x,round((bottom+top)/2,3),z],size=[.15,round(top-bottom,3),.15],yaw=0.0);m['colliders'].append(box);added.append(box)
  for tree in layout['trees']:
-  box=dict(name='Grounds spruce',center=[tree['at'][0],1.0,tree['at'][1]],size=[.82,2.6,.82],yaw=0.0);m['colliders'].append(box);added.append(box)
+  box=dict(name='Grounds spruce',center=[tree['at'][0],1.0,tree['at'][1]],size=[.38,2.6,.38],yaw=0.0);m['colliders'].append(box);added.append(box)
  # The places off the paths (Authoring/places.py -> Mod/Places/places.json; Mod/Places.cs draws them): their walls,
  # loft and bench as boxes, their roofs and blown-in snow as triangles, and the pins the doors and lanterns turn on.
  m['colliders']=[c for c in m['colliders'] if not c.get('name','').startswith('Places ')]
@@ -208,26 +275,11 @@ for prefix,key in [('Table ','tables'),('Parcel ','gifts'),('Place ','drinks')]:
 # triangles too, otherwise native players fall through the road/upper archive.
 binary_start=20+size+8
 binary=data[binary_start:]
-def accessor(index):
- a=doc['accessors'][index];v=doc['bufferViews'][a['bufferView']]
- fmt,width={5126:('f',4),5123:('H',2),5125:('I',4)}[a['componentType']]
- components={'SCALAR':1,'VEC3':3}[a['type']];stride=v.get('byteStride',width*components);offset=v.get('byteOffset',0)+a.get('byteOffset',0)
- return [struct.unpack_from('<'+fmt*components,binary,offset+i*stride) for i in range(a['count'])]
 meshes=[]
 for node in doc['nodes']:
  name=node.get('name','')
  if name not in [extra['stageMesh'],'Frostline road deck'] and not name.startswith('Walk ramp '):continue
- assert node.get('rotation',[0,0,0,1])==[0,0,0,1] and node.get('scale',[1,1,1])==[1,1,1], 'Unsupported collision transform'
- translation=node.get('translation',[0,0,0]);vertices=[];triangles=[];bases={}
- for primitive in doc['meshes'][node['mesh']]['primitives']:
-  assert primitive.get('mode',4)==4
-  pos=primitive['attributes']['POSITION']
-  if pos not in bases:
-   bases[pos]=len(vertices)
-   vertices += [[p[0]+translation[0],p[1]+translation[1],-p[2]-translation[2]] for p in accessor(pos)]
-  indices=[i[0]+bases[pos] for i in accessor(primitive['indices'])]
-  triangles += [[indices[i],indices[i+2],indices[i+1]] for i in range(0,len(indices),3)]
- meshes.append(dict(name=name,vertices=vertices,triangles=triangles))
+ meshes.append(collision_mesh(doc,binary,node))
 output['meshes']=meshes
 assert len(meshes)==3
 

@@ -82,14 +82,19 @@ namespace StarlightCabaret
             portrait.farClipPlane = 8f;
             portrait.allowHDR = false;
             portrait.useOcclusionCulling = false;
-            Image = new RenderTexture(384, 400, 24, RenderTextureFormat.ARGB32)
+            // Keep thin trim, hair and antlers continuous as the model turns.
+            // Limit multisampling to this small target, independent of world quality.
+            var target = new RenderTextureDescriptor(384, 400, RenderTextureFormat.ARGB32, 24)
+                { msaaSamples = 4 };
+            target.msaaSamples = SystemInfo.GetRenderTextureSupportedMSAASampleCount(target);
+            Image = new RenderTexture(target)
                 { name = "Fitting portrait", filterMode = FilterMode.Bilinear };
             portrait.aspect = (float)Image.width / Image.height;
             portrait.targetTexture = Image;
 
-            AddLight(new Vector3(1.6f, 3f, 1.9f), new Color(1f, .87f, .74f), 2.9f);
-            AddLight(new Vector3(-1.2f, .85f, 1.85f), new Color(.80f, .89f, 1f), 2.1f);
-            AddLight(new Vector3(-1.1f, 2.6f, -1.4f), new Color(.84f, .90f, 1f), 2.65f);
+            AddLight(new Vector3(1.6f, 3f, 1.9f), new Color(1f, .93f, .86f), 3.65f);
+            AddLight(new Vector3(-1.2f, 1.1f, 1.85f), new Color(.80f, .89f, 1f), 2.65f);
+            AddLight(new Vector3(-1.1f, 2.6f, -1.4f), new Color(.75f, .90f, 1f), 3.65f);
         }
 
         void AddLight(Vector3 position, Color tint, float intensity)

@@ -37,11 +37,12 @@ namespace StarlightCabaret
             // Posts on the end walls (which stand 1.47 m up), the canopy arched between them, its eaves well over a standing head.
             foreach (float x in new[] { -.80f, .80f }) foreach (float z in new[] { -2.14f, 2.14f })
                 {
-                    s.Box("Brass", new Vector3(x, (1.47f + Eave) / 2, z), new Vector3(.055f, Eave - 1.47f, .055f));
+                    float top = Roof(x) + .01f;
+                    s.Box("Brass", new Vector3(x, (1.47f + top) / 2, z), new Vector3(.055f, top - 1.47f, .055f));
                     s.Box("Brass", new Vector3(x, 1.50f, z), new Vector3(.10f, .06f, .10f));
                     // A curtain tied back to the post: gathered cloth, narrow at the tie.
                     s.Block("Wine", new Vector3(x - Mathf.Sign(x) * .05f, 0, z - Mathf.Sign(z) * .09f), new Vector2(.12f, .16f), new Vector2(.05f, .06f), 1.62f, 2.55f);
-                    s.Block("Wine", new Vector3(x - Mathf.Sign(x) * .05f, 0, z - Mathf.Sign(z) * .09f), new Vector2(.05f, .06f), new Vector2(.20f, .22f), 2.55f, Eave - .04f);
+                    s.Block("Wine", new Vector3(x - Mathf.Sign(x) * .05f, 0, z - Mathf.Sign(z) * .09f), new Vector2(.05f, .06f), new Vector2(.20f, .22f), 2.55f, top);
                     s.Box("Brass", new Vector3(x - Mathf.Sign(x) * .05f, 2.55f, z - Mathf.Sign(z) * .09f), new Vector3(.07f, .03f, .08f));
                 }
             const int Across = 10, Along = 14;
@@ -65,7 +66,9 @@ namespace StarlightCabaret
                 // Luggage rack: two rails over each bench row, a parcel or a hatbox on it.
                 foreach (float y in new[] { 3.27f }) foreach (float dx in new[] { .52f, .78f }) s.Box("Brass", new Vector3(side * dx, y, 0), new Vector3(.025f, .025f, 3.7f));
                 foreach (float z in new[] { -1.7f, 0f, 1.7f }) s.Box("Brass", new Vector3(side * .65f, 3.27f, z), new Vector3(.30f, .02f, .02f));
-                foreach (float z in new[] { -1.84f, 1.84f }) s.Box("Brass", new Vector3(side * .80f, 3.42f, z), new Vector3(.02f, .27f, .02f));
+                float rackTop = Roof(.78f) + .01f;
+                foreach (float z in new[] { -1.7f, 1.7f })
+                    s.Box("Brass", new Vector3(side * .78f, (3.27f + rackTop) / 2, z), new Vector3(.025f, rackTop - 3.27f, .025f));
             }
             s.Box("Cranberry", new Vector3(-.65f, 3.37f, -1.05f), new Vector3(.34f, .18f, .46f)); s.Box("Brass", new Vector3(-.65f, 3.37f, -1.05f), new Vector3(.36f, .03f, .06f));
             s.Block("Emerald", new Vector3(.66f, 0, .95f), new Vector2(.30f, .30f), new Vector2(.30f, .30f), 3.29f, 3.46f); s.Box("Oak", new Vector3(.66f, 3.47f, .95f), new Vector3(.33f, .03f, .33f));

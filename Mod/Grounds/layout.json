@@ -692,16 +692,6 @@
   },
   {
    "at": [
-    -32.81,
-    -58.94
-   ],
-   "kind": 0,
-   "turn": 163,
-   "scale": 0.97,
-   "line": true
-  },
-  {
-   "at": [
     -42.69,
     -46.96
    ],
@@ -798,16 +788,6 @@
    "kind": 0,
    "turn": 42,
    "scale": 1.31,
-   "line": true
-  },
-  {
-   "at": [
-    41.45,
-    22.85
-   ],
-   "kind": 1,
-   "turn": 166,
-   "scale": 1.11,
    "line": true
   },
   {
@@ -915,6 +895,8 @@
   {"node": "Frostline birch grove 2-2", "at": [8.27, 36.14]},
   {"node": "Frostline birch grove 3-2", "at": [50.33, 5.09]},
   {"node": "Frostline birch grove 3-3", "at": [49.44, 10.72]},
+  {"node": "Frostline cedar grove 1-0", "at": [-34.05, -59.52]},
+  {"node": "Frostline cedar grove 2-2", "at": [31.35, -60.75]},
   {"node": "Frostline cedar grove 3-4", "at": [40.7, 22.75]},
   {"node": "Winter spruce 010", "at": [-11.5, 7.65]},
   {"node": "Winter spruce 015", "at": [9.1, 9.34]},
@@ -925,7 +907,7 @@
   {"node": "Winter spruce 126", "at": [18.62, 12.37]},
   {"node": "Winter spruce 146", "at": [10.63, 10.52]},
   {"node": "Winter spruce 170", "at": [0.37, 9.67]},
-  {"node": "Winter spruce 171", "at": [-8.9, 7.36]},
+  {"node": "Winter spruce 171", "at": [-9.18, 7.36]},
   {"node": "Winter spruce 221", "at": [16.48, 11.77]},
   {"node": "Winter spruce 240", "at": [6.51, 11.31]},
   {"node": "Winter spruce 250", "at": [27.82, 8.84]}

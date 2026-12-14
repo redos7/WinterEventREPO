@@ -134,6 +134,17 @@ feature('mailrush', 'clock', clock[:3], yaw=clock[3])
 lights.append(dict(room='mailrush', position=[195.0, 4.6, c[2] - 3.0], power=0.55, color=(0.75, 0.82, 1.0)))
 lights.append(dict(room='mailrush', position=[201.0, 4.4, c[2] + 1.0], power=0.7, color=(1.0, 0.78, 0.52)))
 
+# The gallery columns, sorting shelves and stacks are part of the baked
+# room in quest_replace_art.py. Keep the delivery opening clear above its sill.
+for k in range(6):
+    box([GX + .15, 1.2, Z0 + .3 + k*(D-.6)/5], [.14, 2.4, .14])
+for k in range(3):
+    box([X0+.25, 1.66, Z1-2.6-k*1.6], [.5, 1.55, 1.5])
+for x, z in ((X0+1, Z0+1), (X0+1.7, Z0+.8), (X0+1.3, Z0+1.6),
+             (c[0]+3, Z1-.7), (c[0]+3.8, Z1-.6), (X1-4.6, Z0+.7)):
+    box([x, .32, z], [.59, .64, .55])
+box([c[0]-2, .59, Z1-.8], [.82, 1.18, .34])
+
 # The mail: parcels wait on the roof (out of sight, nowhere to fall) until the chute lets them down one by one.
 MAIL = [('mail_letters', dict(type='box', size=[0.34, 0.12, 0.24]), 0.4, 7),
         ('mail_box', dict(type='box', size=[0.42, 0.3, 0.32]), 0.9, 5),
@@ -183,6 +194,19 @@ feature('scales', 'gate', [c[0], 0, Z1 - 0.1], width=3.0, height=3.2)
 lights.append(dict(room='scales', position=[c[0], 6.8, PIVOT[2] + 2.0], power=1.2, color=(1.0, 0.8, 0.55)))
 lights.append(dict(room='scales', position=[c[0], G_TOP + 2.2, GZ - 1.2], power=0.6, color=(1.0, 0.82, 0.58)))
 lights.append(dict(room='scales', position=[c[0] - 6.0, 4.2, -31.0], power=0.5, color=(0.8, 0.85, 1.0)))
+# Only the solid parts of the gallery and gate frame. The pans and the
+# animated gate must keep their full travel.
+for k in range(7):
+    box([X0+1.5+k*(W-3)/6, (G_TOP-.15)/2, GZ-.15], [.16, G_TOP-.15, .16])
+for dx in (-1.75, 1.75):
+    box([c[0]-3.5+dx, 1.8, Z1-.25], [.5, 3.6, .5])
+for dx, dz in ((1, 3.2), (1.7, 3), (1.3, 3.8), (.9, 4.4)):
+    box([X1-dx, .34, Z0+dz], [.62, .68, .56])
+box([PIVOT[0], .15, PIVOT[2]], [1.6, .3, 1.6])
+box([PIVOT[0], .4, PIVOT[2]], [1.2, .2, 1.2])
+# Rack position and span after RoomDetail.FitRack moves the baked plinth.
+box([192.35, .29, Z1-.35], [3.82, .58, .5])
+
 # The pans are the room's first two props: blocks rising out of their wells, moved by the server (kinematic). The
 # weights are cast-iron blocks of one size; what each weighs is marked on it (hard: drawn and hidden).
 scale_props = [prop('scale_pan', dict(type='box', size=[PAN, 0.9, PAN]), 200.0, [p[0], REST - 0.45, p[2]], pushable=False, friction=0.9, restitution=0.0)

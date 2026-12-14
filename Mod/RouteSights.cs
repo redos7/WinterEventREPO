@@ -275,7 +275,15 @@ namespace StarlightCabaret
         {
             var right = Vector3.Cross(normal, Vector3.up).normalized * (w / 2); var up = Vector3.up * (h / 2); // (right as seen from outside: clockwise, the face Unity draws)
             Vector3 V(Vector3 p) => village.transform.InverseTransformPoint(model.TransformPoint(p));
-            windows.Quad(paint, V(centre - right - up), V(centre - right + up), V(centre + right + up), V(centre + right - up));
+            // Give each layer a return into the logs or the frame below it.
+            var corners = new[] { centre - right - up, centre - right + up, centre + right + up, centre + right - up };
+            windows.Quad(paint, V(corners[0]), V(corners[1]), V(corners[2]), V(corners[3]));
+            var depth = normal * (paint == "Oak" && w > .5f ? .34f : .035f);
+            for (int i = 0; i < 4; i++)
+            {
+                var a = corners[i]; var b = corners[(i+1)%4];
+                windows.Quad(paint, V(b), V(a), V(a - depth), V(b - depth));
+            }
         }
         void BuildVillage()
         {
@@ -336,8 +344,9 @@ namespace StarlightCabaret
                             Pane(placed.transform, new Vector3(sx * 2.096f, 1.25f, wz), new Vector3(sx, 0, 0), .47f, .037f, "Oak");
                             villagePools.Add((village.transform.InverseTransformPoint(placed.transform.TransformPoint(new Vector3(sx * 3.1f, 0, wz))), 1.5f, .26f));
                         }
-                    var lamp = new Shape(); lamp.Box("Filament honey", Vector3.zero, new Vector3(.16f, .22f, .16f)); lamp.Box("Iron", new Vector3(0, .14f, 0), new Vector3(.2f, .04f, .2f));
-                    Show("Route village door lamp", lamp, village.transform, at + q * new Vector3(b.max.z * k + .05f, y0 + 2.1f, .9f), q);
+                    var lamp = new Shape(); lamp.Box("Filament honey", Vector3.zero, new Vector3(.16f, .22f, .16f)); lamp.Box("Iron", new Vector3(0, .13f, 0), new Vector3(.2f, .05f, .2f));
+                    lamp.Box("Iron", new Vector3(-.51f, .13f, 0), new Vector3(1.02f, .05f, .055f));
+                    Show("Route village door lamp", lamp, village.transform, at + q * new Vector3(b.max.z * k - .25f, y0 + 2.1f, .9f), q);
                     villagePools.Add((at + q * new Vector3(b.max.z * k + 1.2f, 0, .9f), 2.6f, .38f));
                     if (smokeSpots.Count < 6) smokeSpots.Add(at + q * Quaternion.Euler(0, 90, 0) * new Vector3(b.min.x * k * .55f, y0 + b.max.y * k + .5f, b.min.z * k * .3f));
                 }

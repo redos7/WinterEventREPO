@@ -93,8 +93,10 @@ namespace StarlightCabaret
         {
             var root=Room("Dispatch",V(0,0,-28.75f));
             var s=new Shape();
-            Garland(s,V(-4.08f,3.18f,.86f),V(0,3.19f,.86f),.37f,Lit);
-            Garland(s,V(0,3.19f,.86f),V(4.08f,3.18f,.86f),.37f,Lit);
+            for(int i=-1;i<=1;i++)
+                Rod(s,Gold,V(i*4.08f,3.38f,.83f),V(i*4.08f,3.38f,1.26f),.033f);
+            Garland(s,V(-4.08f,3.38f,.86f),V(0,3.39f,.86f),.29f,Lit);
+            Garland(s,V(0,3.39f,.86f),V(4.08f,3.38f,.86f),.29f,Lit);
             for(int i=-1;i<=1;i+=2){
                 var p=X*(i*3.74f)+Y*2.174f;
                 Lantern(s,p,.48f);

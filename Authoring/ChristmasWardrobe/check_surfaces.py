@@ -15,6 +15,18 @@ def check(directory):
     data = {p.stem: read_model(p) for p in directory.glob('*.glb')}
     for name, model in data.items():
         finishes = model['materials']
+        # Every costume should have something that can move independently
+        # of the five rigid player sockets, even when particles are hidden.
+        nodes = model['nodes']
+        fixed = [n for n in nodes if 'motion' not in n['extras']]
+        sockets = {n['name']: n['extras']['cosmeticParent'] for n in fixed}
+        assert len(fixed) == 5 and set(sockets) == {'Head','Body','Waist','LegLeft','LegRight'}, name
+        assert len(nodes) > len(fixed), f'{name} has no animated detail'
+        for detail in nodes:
+            props = detail['extras']
+            if 'motion' in props:
+                assert len(props['pivot']) == 3, name
+                assert props['cosmeticParent'] == sockets[detail['name'].split('.')[0]], name
         for mesh in model['meshes']:
             p = mesh['primitives']
             assert all(prim['attributes'] == p[0]['attributes'] for prim in p), (name, mesh['name'])
@@ -23,8 +35,11 @@ def check(directory):
         for finish in finishes[1:]:
             assert finish['alphaMode'] == 'BLEND', name
             assert 0 < finish['pbrMetallicRoughness']['baseColorFactor'][3] < 1, name
-    # The native loader attaches exactly one fixed mesh per socket. A moving
-    # detail must keep its own pivot and the same parent as its fixed mesh.
+    for name, socket, kind, count in [('Bram','Waist','ribbon',2), ('Sylvie','Head','ribbon',2),
+                                      ('Alba','Body','bloom',3), ('Yelena','Head','braid',2)]:
+        parts = [n for n in data[name]['nodes'] if n['extras'].get('motion') == kind]
+        assert all(n['name'].startswith(socket + '.') for n in parts), name
+        assert sorted(n['extras']['candleIndex'] for n in parts) == list(range(count)), name
     guests = {'Mochi': ['flipper', 'flipper'], 'GingerSnap': ['rotor'], 'Spruce': ['orbit'],
               'Cocoa': ['steam', 'steam'], 'Bandit': ['pendant', 'plume'],
               'Pippa': ['bunnyear']*2, 'Odette': ['swanwing']*2,
@@ -35,10 +50,6 @@ def check(directory):
     for name, motions in guests.items():
         model = data[name]
         nodes = model['nodes']
-        mounts = {n['name']: n['extras']['cosmeticParent'] for n in nodes if 'motion' not in n['extras']}
-        expected = {'Head','Body','Waist','LegLeft','LegRight'}
-        assert set(mounts) == expected, name
-        assert len(nodes) == len(mounts) + len(motions), name
         assert 'emissiveTexture' in model['materials'][0] and any(n['extras'].get('illuminated') for n in nodes), name
         animated = []
         for node in nodes:
@@ -47,12 +58,12 @@ def check(directory):
                 continue
             k = e['motion'].lower()
             animated.append(k)
-            assert len(e['pivot']) == 3 and e['cosmeticParent'] == mounts[node['name'].split('.')[0]], name
             if k not in ('pendant','plume'):
                 assert abs(sum(c*c for c in e['axis']) - 1) < .001, name
         assert sorted(animated) == motions, name
         if name not in ('Mochi','GingerSnap','Spruce','Cocoa','Bandit'):
-            assert mounts['Head'] == 'Cosmetic Parent - Head Top'
+            head = next(n for n in nodes if n['name'] == 'Head')
+            assert head['extras']['cosmeticParent'] == 'Cosmetic Parent - Head Top'
             # Out-of-phase parts with the same motion require distinct indices.
             for kind in set(motions):
                 if motions.count(kind) < 2:
@@ -70,7 +81,12 @@ def check(directory):
     assert kaspar['materials'][slots[1]]['pbrMetallicRoughness']['baseColorFactor'][3] == .63
     candles = [n['extras']['candleIndex'] for n in data['Lucia']['nodes'] if n['extras'].get('motion') == 'candle']
     assert len(set(candles)) == len(candles) == 5
-    print(f'{len(data)} costumes checked. Kaspar has two plume surfaces. Lucía has five animated candles.')
+    lumi = data['Lumi']
+    assert 'emissiveTexture' in lumi['materials'][0]
+    lit = [n for n in lumi['nodes'] if n['extras'].get('illuminated')]
+    assert len(lit) == 1 and lit[0]['name'] == 'Waist.pendant', 'Only the hanging lantern should glow'
+    assert abs(sum(c*c for c in lit[0]['extras']['axis']) - 1) < .001, 'Lumi lantern hinge'
+    print(f'{len(data)} costumes checked, each with five sockets and moving details.')
 
 
 if __name__ == '__main__':

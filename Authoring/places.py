@@ -238,8 +238,13 @@ def lodge():
     for i in range(len(xs) - 1):
         for (t0, t1) in ((.0, .5), (.5, .97)):
             a, b, c, d = sn(xs[i], t0), sn(xs[i + 1], t0), sn(xs[i + 1], t1), sn(xs[i], t1)
-            lift = lambda v, k: [v[0], v[1] + k, v[2]]
-            S.quad('Fresh snow', F.p(lift(a, .06)), F.p(lift(b, .06)), F.p(lift(c, .09)), F.p(lift(d, .09)))
+            # Share a height at the middle seam and turn the perimeter down onto the boards.
+            a, b, c, d = [add(v, [0, .06+.03*t, 0]) for v, t in ((a,t0),(b,t0),(c,t1),(d,t1))]
+            shell_face(P, 'Fresh snow', [a,b,c,d], [0,1,0])
+            if i == 0: snow_edge(P, a, d, [-1,0,0], .16)
+            if i == len(xs)-2: snow_edge(P, b, c, [1,0,0], .16)
+            if t0 == 0: snow_edge(P, a, b, [0,0,1], .16)
+            if t1 == .97: snow_edge(P, c, d, [0,0,-1], .16)
     # icicles under the south eave (and a few under the gable's boards)
     import random
     rnd = random.Random(225)
@@ -289,10 +294,10 @@ def lodge():
     S.log('Chestnut', F, [-.05, 0, 1.15], [-.05, .38, 1.15], .24, sides=9, ends='OakLight')
     P.solid('block', [-.05, .19, 1.15], [.46, .38, .46])
     # a ladder against the loft's front edge, south of the bench (one climbs the bench; the ladder is for looks)
-    for z in (-1.05, -.65):
-        S.box('OakLight', F, [-1.05, .78, z], [.05, 1.6, .05], turn=None)
+    for z in (.05, .45):
+        S.box('OakLight', F, [-1.10, .79, z], [.05, 1.58, .05], turn=None)
     for k in range(5):
-        S.box('OakLight', F, [-1.05, .2 + .3 * k, -.85], [.04, .04, .42])
+        S.box('OakLight', F, [-1.10, .2 + .3 * k, .25], [.04, .04, .42])
     # ---- snow blown in through the fallen corner: a drift to stand on and to pack snowballs from
     def drift(cx, cz, rx, rz, h, n=14, rings=4, lean=(.25, .1)):
         """A soft heap of snow: rings of a rounded profile, a little uneven, leaning down-wind."""
@@ -353,7 +358,7 @@ def lodge():
     def page(x, y, z, turn, text, size=(.21, .28), kind='letter'):
         rot = F.d([math.cos(math.radians(turn)), 0, math.sin(math.radians(turn))])
         P.notes.append(dict(at=r3(F.p([x, y, z])), along=r3(rot), size=list(size), text=text, kind=kind))
-    TABLE_TOP = .78
+    TABLE_TOP = .78 - .02  # Grounds.Place sinks the base into the snow.
     page(-.5, TABLE_TOP, -1.25, 10,
          'Сторожка, 23 декабря.\n\nПоезд опять прошёл без огней. Я помахал фонарём — не ответили. '
          'Ночной писарь клянётся, что четвёртой депеши не было. А я её видел: под печатью со звездой.')
@@ -428,6 +433,11 @@ def wagon():
     # The wagon's frame: x along it (toward the buffer stop's side away from the line), yaw as its box (layout face 230 =
     # box yaw 50). The model is 5.45 m long: its end walls stand at |x| 2.6.
     WF = Frame((WAG[0], WAG[2]), -50.0)
+    # Retain the small catch on the torn door frame.
+    S.box('Iron', WF, [2.15, 1.25, -1.076], [.113, .042, .054])
+    # Carry the loose centre floor panel across to the two longitudinal sills.
+    for x in (-.72, .72):
+        S.box('Oak', WF, [x, 1.15, 0], [.12, .15, 2.36])
     P.glows.append(dict(at=r3(WF.p([-2.35, 1.75, 0])), normal=r3(WF.d([-1, 0, 0])), size=[.7, .9], colour=[1.0, .6, .28], level=.42))
     P.glows.append(dict(at=r3(WF.p([-2.78, 2.05, .66])), normal=r3(WF.d([-1, 0, 0])), size=[.2, .2], colour=[1.0, .72, .4], level=.75, lamp=True))
     P.lamp = dict(intensity=1.4, range=6.5)
@@ -445,6 +455,12 @@ def wagon():
                ('crate', [1.6, None, -2.6], [.6, .6, .6], 2.0, 15), ('crate', [2.2, None, -3.3], [.6, .6, .6], 2.0, -10)]
     P.sounds.append(dict(clip='places-wagon-groan', at=r3(F.p([4.2, 1.5, -.9])), near=2, far=18, level=.4, loop=True))
     return P
+
+
+def snow_edge(P, a, b, outward, depth):
+    # Curl the edge back over the last few centimetres of the eave.
+    offset = add(mul(outward, -.065), [0, -depth, 0])
+    shell_face(P, 'Fresh snow', [a, b, add(b, offset), add(a, offset)], outward)
 
 
 def shell_face(P, m, pts, toward, coll=None, normals=None):
@@ -656,6 +672,10 @@ def belfry():
     for z in (-.2, .2):   # iron straps from the beam down to the pin
         S.box('Iron', F, [0, KT + 2.36, z], [.05, .26, .025])
     RIDGE, EAVE, EX = KT + 3.18, KT + 2.66, .9
+    for z in (-1, 1):
+        S.box('Walnut', F, [0, KT+2.83, z], [.17, .64, .17])
+        for side in (-1, 1):
+            S.log('Chestnut', F, [0, KT+2.5, z], [side*.71, EAVE+.1, z], .062, sides=6)
     slope_a = math.atan2(RIDGE - EAVE, EX)
     for side in (-1, 1):
         for j in range(7):
@@ -665,6 +685,9 @@ def belfry():
         a, b = [0, RIDGE + .07, -1.6], [0, RIDGE + .07, 1.6]
         c, d = [side * (EX + .04), EAVE + .05, 1.6], [side * (EX + .04), EAVE + .05, -1.6]
         shell_face(P, 'Fresh snow', [a, b, c, d], [side * .3, 1, 0])
+        snow_edge(P, a, d, [0,0,-1], .085)
+        snow_edge(P, b, c, [0,0,1], .085)
+        snow_edge(P, c, d, [side,0,0], .085)
     S.log('Walnut', F, [0, RIDGE - .05, -1.6], [0, RIDGE - .05, 1.6], .07, sides=6)
     up = lambda t: t if cross(sub(t[1], t[0]), sub(t[2], t[0]))[1] > 0 else (t[0], t[2], t[1])   # wound to face up, as the map's meshes are
     P.mesh('roof', [up(t) for t in (([0, RIDGE + .05, -1.6], [EX, EAVE, -1.6], [EX, EAVE, 1.6]), ([0, RIDGE + .05, -1.6], [EX, EAVE, 1.6], [0, RIDGE + .05, 1.6]),

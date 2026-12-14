@@ -7,7 +7,7 @@ namespace StarlightCabaret
     internal sealed class WardrobeMotion : MonoBehaviour
     {
         internal enum Kind { None, Plume, Pendant, Candle, Key, Disc, Rotor, Lens, Reel, Needle, Clock, Sway, Orbit, Metronome, Photo, Flipper, Steam, BunnyEar, SwanWing, ApronTie, MothWing, Carousel, Windup,
-            CatTail, PickMe, SilkFan, BagCharm, Hoop, Pigtail }
+            CatTail, PickMe, SilkFan, BagCharm, Hoop, Pigtail, Ribbon, Bloom, Braid }
 
         Kind kind;
         StaffWardrobeGlow signal;
@@ -31,16 +31,21 @@ namespace StarlightCabaret
                 glow = WardrobeCandles.AddGlow(gameObject, index);
                 flickerOffset = Mathf.Repeat(transform.parent.GetInstanceID() * .013f, 31f);
             }
-            else if (kind == Kind.Plume || kind == Kind.Pendant || kind == Kind.Sway)
+            else if (kind == Kind.Plume || kind == Kind.Pendant || kind == Kind.Sway || HasHingeInertia)
                 restDirection = GetComponent<MeshFilter>().sharedMesh.bounds.center.normalized;
         }
+
+        bool HasHingeInertia => kind is Kind.CatTail or Kind.Pigtail or Kind.Hoop or Kind.BagCharm
+            or Kind.BunnyEar or Kind.ApronTie or Kind.PickMe or Kind.SilkFan;
 
         void OnEnable() => sampled = false;
 
         void LateUpdate()
         {
             float dt = Time.unscaledDeltaTime;
-            Vector3 position = transform.position;
+            // Measure the attachment, excluding the detail's own travel (e.g. a rising horse).
+            var socket = transform.parent;
+            Vector3 position = socket.TransformPoint(anchor);
             Vector3 delta = position - previousPosition;
             previousPosition = position;
             // Re-equipping, re-enabling, teleporting or a long pause starts a new sample.
@@ -54,18 +59,33 @@ namespace StarlightCabaret
                 return;
             }
 
+            Vector3 lastVelocity = worldVelocity;
             worldVelocity = Vector3.Lerp(worldVelocity, Vector3.ClampMagnitude(delta / dt, 6f),
                 1f - Mathf.Exp(-14f * dt));
-            Vector3 velocity = transform.parent.InverseTransformDirection(worldVelocity);
+            Vector3 velocity = socket.InverseTransformDirection(worldVelocity);
+            // Differentiate in world space so a turning rig doesn't rotate the previous sample.
+            Vector3 acceleration = socket.InverseTransformDirection(
+                Vector3.ClampMagnitude((worldVelocity - lastVelocity) / dt, 32f));
             if (kind == Kind.Candle)
             {
                 float time = Time.unscaledTime + flickerOffset;
                 WardrobeCandles.Animate(transform, detailIndex, velocity, time, glow);
             }
             else if (kind == Kind.Plume || kind == Kind.Pendant || kind == Kind.Sway)
-                Swing(velocity, dt);
+                Swing(velocity, acceleration, dt);
+            else if (kind is Kind.Ribbon or Kind.Bloom or Kind.Braid)
+                FollowThrough(velocity, acceleration, dt);
             else
+            {
                 Mechanism(velocity.magnitude, dt);
+                if (HasHingeInertia)
+                {
+                    // Add lag to the authored swish or twitch, along the original hinge only.
+                    float torque = Vector3.Dot(Vector3.Cross(restDirection, -acceleration), axle);
+                    Spring(axle * (.55f * torque), 152f, 6f, dt);
+                    transform.localRotation *= Quaternion.AngleAxis(Vector3.Dot(tilt, axle), axle);
+                }
+            }
         }
 
         void Mechanism(float speed, float dt)
@@ -177,13 +197,49 @@ namespace StarlightCabaret
             transform.localRotation = Quaternion.AngleAxis(angle, axle);
         }
 
-        void Swing(Vector3 velocity, float dt)
+        void FollowThrough(Vector3 velocity, Vector3 acceleration, float dt)
+        {
+            float speed = Mathf.Min(new Vector2(velocity.x, velocity.z).magnitude, 3f);
+            phase = Mathf.Repeat(phase + speed * 5f * dt, 2f * Mathf.PI);
+            float ripple = Mathf.Sin(phase + detailIndex * 1.35f) * speed;
+            Vector3 drag = velocity * 3f + acceleration * .65f;
+            float side = detailIndex == 0 ? 1f : -1f;
+            if (kind == Kind.Bloom)
+            {
+                // Cut stems bend from below the basket rim, each with a different length.
+                Spring(new Vector3(-drag.z + ripple * 2, 0, drag.x + ripple * 3),
+                    135f + detailIndex * 29f, 15f, dt);
+            }
+            else if (kind == Kind.Ribbon)
+            {
+                // Keep the free ends behind the curved apron and the diadem.
+                Spring(new Vector3(4 * speed + drag.z + ripple * 2, 0, -drag.x + ripple * 4),
+                    180f, 24f, dt);
+                tilt.x = Mathf.Max(0, tilt.x);
+            }
+            else
+            {
+                // Heavy braids can trail behind, but must not swing into the head.
+                Spring(new Vector3(drag.z, 0, -drag.x + side * (speed * 2 + ripple)),
+                    97f, 13f, dt);
+                tilt.x = Mathf.Max(-3, tilt.x);
+                tilt.z = side * Mathf.Max(-1, side * tilt.z);
+            }
+            transform.localRotation = Quaternion.Euler(tilt);
+        }
+
+        void Swing(Vector3 velocity, Vector3 acceleration, float dt)
         {
             bool plume = kind == Kind.Plume;
             float speed = new Vector2(velocity.x, velocity.z).magnitude;
             phase = Mathf.Repeat(phase + speed * 4.5f * dt, 2f * Mathf.PI);
-            Vector3 target = Vector3.Cross(restDirection, -velocity) * (plume ? 8f : 5f);
+            // A weighted pendant settles during steady travel and kicks forward on braking.
+            float drag = plume ? 8f : kind == Kind.Pendant ? 1.7f : 5f;
+            Vector3 target = Vector3.Cross(restDirection, -velocity * drag - acceleration * .55f);
             target.z += Mathf.Sin(phase) * Mathf.Min(speed, 3f) * (plume ? 1.8f : .9f);
+            // A pinned lantern can only swing along the coat, never through it.
+            if (kind == Kind.Pendant && axle != Vector3.zero)
+                target = Vector3.Project(target, axle);
             float limit = plume ? 25f : 16f;
             if (signal)
             {
@@ -191,20 +247,23 @@ namespace StarlightCabaret
                 limit = kind == Kind.Sway ? 9f : 14f;
                 if (kind == Kind.Sway) target.x = Mathf.Max(target.x, 0);
             }
-            target = Vector3.ClampMagnitude(target, limit);
+            Spring(target, plume ? 165f : 115f, limit, dt);
+            transform.localRotation = Quaternion.AngleAxis(tilt.magnitude, tilt.normalized);
+        }
 
+        void Spring(Vector3 target, float stiffness, float limit, float dt)
+        {
+            target = Vector3.ClampMagnitude(target, limit);
             // A lightly damped spring lets the detail travel past rest when its
             // socket stops. Short integration steps keep the rebound stable at low FPS.
             int steps = Mathf.CeilToInt(dt * 90f);
             float step = dt / steps;
-            float stiffness = plume ? 165f : 115f;
             for (int i = 0; i < steps; i++)
             {
                 angularVelocity += ((target - tilt) * stiffness - angularVelocity * 9f) * step;
                 tilt += angularVelocity * step;
             }
-            if (signal) tilt = Vector3.ClampMagnitude(tilt, limit);
-            transform.localRotation = Quaternion.AngleAxis(tilt.magnitude, tilt.normalized);
+            tilt = Vector3.ClampMagnitude(tilt, limit);
         }
     }
 }

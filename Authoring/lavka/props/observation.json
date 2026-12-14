@@ -1,0 +1,3050 @@
+{
+  "enabledWhileHidden": [],
+  "hiddenAtBuild": true,
+  "visibilityRoundTrip": true,
+  "engine": "6000.3.28f1",
+  "backend": "Direct3D11",
+  "pipeline": "Built-in",
+  "pixelLights": 8,
+  "colorSpace": "Gamma",
+  "renderPath": "DeferredShading",
+  "moon": 0.56,
+  "ambient": [
+    0.235849082,
+    0.162626654,
+    0.034487363
+  ],
+  "materials": [
+    {
+      "name": "Grounds MarketStall",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Grounds MarketStall",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Grounds MarketStall finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        1.3,
+        1.3,
+        1.3
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.4888916,
+          1.74471211,
+          -93.0411758
+        ],
+        "size": [
+          3.642218,
+          3.52942419,
+          4.657547
+        ]
+      }
+    },
+    {
+      "name": "Walnut brass velvet rack",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Festive display",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Festive display finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.68,
+          1.22037911,
+          -93.7
+        ],
+        "size": [
+          0.652053058,
+          0.96996206,
+          1.1
+        ]
+      }
+    },
+    {
+      "name": "Festive Popper",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive foil",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "foil_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.107468,
+          -94.015
+        ],
+        "size": [
+          0.08580001,
+          0.18096,
+          0.08580002
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive wire",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "steel_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.15678811,
+          -93.80499
+        ],
+        "size": [
+          0.01537458,
+          0.28236,
+          0.0158571359
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 3,
+      "material": "Festive fold",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "pearl_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.074698,
+          -93.595
+        ],
+        "size": [
+          0.0542858765,
+          0.11856,
+          0.07956
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive bark",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "wood_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.4795227,
+          1.172788,
+          -93.38823
+        ],
+        "size": [
+          0.07752819,
+          0.31356,
+          0.07840629
+        ]
+      }
+    },
+    {
+      "name": "Festive Popper",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive foil",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "foil_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.33714807,
+          -94.015
+        ],
+        "size": [
+          0.08580001,
+          0.18096,
+          0.08580002
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive wire",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "steel_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.38805807,
+          -93.80499
+        ],
+        "size": [
+          0.01537458,
+          0.28236,
+          0.0158571359
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 3,
+      "material": "Festive fold",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "pearl_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.306218,
+          -93.595
+        ],
+        "size": [
+          0.0542858765,
+          0.11856,
+          0.07956
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 4,
+      "material": "Festive bark",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "wood_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.6645241,
+          1.403668,
+          -93.38823
+        ],
+        "size": [
+          0.07752819,
+          0.31356,
+          0.07840629
+        ]
+      }
+    },
+    {
+      "name": "Brass stick holders",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Brushed brass sockets",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.44,
+      "metallic": 0.67,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.5725,
+          1.142248,
+          -93.59499
+        ],
+        "size": [
+          0.227000073,
+          0.25328,
+          0.462
+        ]
+      }
+    },
+    {
+      "name": "Festive CrackerPack",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 5,
+      "material": "Festive cracker",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "paper_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.7135048,
+          0.796548069,
+          -93.04356
+        ],
+        "size": [
+          0.0602695346,
+          0.1223,
+          0.06150544
+        ]
+      }
+    },
+    {
+      "name": "Festive CrackerPack",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 5,
+      "material": "Festive cracker",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "paper_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.7197914,
+          0.796548069,
+          -93.10698
+        ],
+        "size": [
+          0.06482105,
+          0.1223,
+          0.06587875
+        ]
+      }
+    },
+    {
+      "name": "Festive CrackerPack",
+      "shader": "StarlightCabaret/FestiveSurface",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 5,
+      "material": "Festive cracker",
+      "keywords": [
+        "_METALLICGLOSSMAP",
+        "_NORMALMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "paper_finish",
+        "width": 128,
+        "height": 128,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          128,
+          128
+        ],
+        "mips": 8,
+        "format": "ARGB32",
+        "filter": "Trilinear",
+        "aniso": 4,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.71358,
+          0.793455839,
+          -93.07889
+        ],
+        "size": [
+          0.131533369,
+          0.0546354577,
+          0.0811906159
+        ]
+      }
+    },
+    {
+      "name": "Stall lantern glazing",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Clear lantern glass",
+      "keywords": [
+        "_ALPHAPREMULTIPLY_ON",
+        "_SURFACE_TYPE_TRANSPARENT"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.68,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.01,
+          1.485398,
+          -91.79
+        ],
+        "size": [
+          0.14549233,
+          0.212000012,
+          0.168
+        ]
+      }
+    },
+    {
+      "name": "Stall lantern flame",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall candle flame",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        1.15,
+        1.15,
+        1.15
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.008,
+          1.53089809,
+          -91.7845
+        ],
+        "size": [
+          0.03200007,
+          0.08099997,
+          0.03199995
+        ]
+      }
+    },
+    {
+      "name": "Tongues",
+      "shader": "StarlightCabaret/Flame",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Fire • tongues",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.0072346,
+          1.49849808,
+          -91.7856445
+        ],
+        "size": [
+          0.219497368,
+          0.3455999,
+          0.2190691
+        ]
+      }
+    },
+    {
+      "name": "Sparks",
+      "shader": "StarlightCabaret/Spark",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Fire • sparks",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.008,
+          1.49849808,
+          -91.7845
+        ],
+        "size": [
+          1.90734863e-05,
+          2.002716e-05,
+          1.52587891e-05
+        ]
+      }
+    },
+    {
+      "name": "Smoke",
+      "shader": "StarlightCabaret/Flame",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Fire • smoke",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.008,
+          1.49849808,
+          -91.7845
+        ],
+        "size": [
+          1.90734863e-05,
+          2.002716e-05,
+          1.52587891e-05
+        ]
+      }
+    },
+    {
+      "name": "Stall garland bulbs",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall garland filament",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        1.6,
+        1.232,
+        0.752000034
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          20.4200039,
+          2.44237638,
+          -93.0
+        ],
+        "size": [
+          3.51742864,
+          1.14406288,
+          3.25742912
+        ]
+      }
+    },
+    {
+      "name": "Stall garland glow",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Stall bulb halo",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 6,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.42,
+          2.442398,
+          -93.0
+        ],
+        "size": [
+          4.90000057,
+          2.51359987,
+          4.640001
+        ]
+      }
+    },
+    {
+      "name": "Stall hand bell",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall bell brass",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.68,
+      "metallic": 0.9,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.88,
+          0.795398057,
+          -91.7
+        ],
+        "size": [
+          0.09130145,
+          0.120000005,
+          0.09599996
+        ]
+      }
+    },
+    {
+      "name": "Stall bell sparks",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Stall bell spark",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 6,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          0.0,
+          0.0,
+          12.5
+        ],
+        "size": [
+          24.5509129,
+          24.5509129,
+          26.4199982
+        ]
+      }
+    },
+    {
+      "name": "Samovar steam",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Steam puff",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 1,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.6759834,
+          1.44417524,
+          -92.02727
+        ],
+        "size": [
+          0.5402355,
+          0.855500937,
+          0.499839783
+        ]
+      }
+    },
+    {
+      "name": "Stall lettering sign_face",
+      "shader": "StarlightCabaret/LetteringText",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Lettering Gingerbread",
+      "keywords": [
+        "UNDERLAY_ON"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          512,
+          512
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 262144
+      },
+      "boundsWorld": {
+        "center": [
+          19.924,
+          2.68674,
+          -93.013176
+        ],
+        "size": [
+          1.57373123e-07,
+          0.15261969,
+          0.88009423
+        ]
+      }
+    },
+    {
+      "name": "Winter market joinery boards",
+      "shader": "StarlightCabaret/LetteringBoard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Lettering boards",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.8414516,
+          1.783898,
+          -93.08897
+        ],
+        "size": [
+          3.03109741,
+          4.167,
+          5.34847069
+        ]
+      }
+    },
+    {
+      "name": "Stall lettering menu_face",
+      "shader": "StarlightCabaret/LetteringText",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Market chalk",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          18.898241,
+          0.8154144,
+          -95.0180359
+        ],
+        "size": [
+          0.248364329,
+          0.6629083,
+          0.467052072
+        ]
+      }
+    },
+    {
+      "name": "Stall StallProps",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.4209366,
+          1.0426681,
+          -93.48414
+        ],
+        "size": [
+          3.083068,
+          2.11815453,
+          3.50045562
+        ]
+      }
+    },
+    {
+      "name": "Stall shelf_kind_0",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          21.59,
+          1.081898,
+          -92.13
+        ],
+        "size": [
+          0.114000089,
+          0.162999988,
+          0.7339999
+        ]
+      }
+    },
+    {
+      "name": "Stall price tag 0",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall price tag",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.3,
+        0.26,
+        0.2
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.1,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          21.455,
+          0.970398068,
+          -92.13
+        ],
+        "size": [
+          0.00200002,
+          0.0570000038,
+          0.111999996
+        ]
+      }
+    },
+    {
+      "name": "Stall price tag lettering 0",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "TextMeshPro/Mobile/Distance Field",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          21.452,
+          0.9750834,
+          -92.1296539
+        ],
+        "size": [
+          1.61413762e-08,
+          0.0323697925,
+          0.0902691
+        ]
+      }
+    },
+    {
+      "name": "Stall shelf_kind_1",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          21.5892162,
+          1.1662817,
+          -93.73046
+        ],
+        "size": [
+          0.0643669441,
+          0.331123471,
+          0.7434953
+        ]
+      }
+    },
+    {
+      "name": "Stall price tag 1",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall price tag",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.3,
+        0.26,
+        0.2
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.1,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          21.455,
+          0.970398068,
+          -93.7299957
+        ],
+        "size": [
+          0.00200002,
+          0.0570000038,
+          0.111999996
+        ]
+      }
+    },
+    {
+      "name": "Stall price tag lettering 1",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "TextMeshPro/Mobile/Distance Field",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          21.452,
+          0.9744801,
+          -93.72965
+        ],
+        "size": [
+          1.64487126e-08,
+          0.0311631933,
+          0.0919878557
+        ]
+      }
+    },
+    {
+      "name": "Stall shelf_kind_2",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          21.5862122,
+          1.49662745,
+          -93.6974258
+        ],
+        "size": [
+          0.145448476,
+          0.190708637,
+          0.9453675
+        ]
+      }
+    },
+    {
+      "name": "Stall price tag 2",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall price tag",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.3,
+        0.26,
+        0.2
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.1,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          21.455,
+          1.370398,
+          -93.7
+        ],
+        "size": [
+          0.00200002,
+          0.0570000038,
+          0.111999996
+        ]
+      }
+    },
+    {
+      "name": "Stall price tag lettering 2",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "TextMeshPro/Mobile/Distance Field",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          21.452,
+          1.37508333,
+          -93.69965
+        ],
+        "size": [
+          1.61413762e-08,
+          0.0323697925,
+          0.0902691
+        ]
+      }
+    },
+    {
+      "name": "Stall shelf_kind_3",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          21.5856228,
+          1.500263,
+          -92.08147
+        ],
+        "size": [
+          0.150773615,
+          0.196342826,
+          0.6237731
+        ]
+      }
+    },
+    {
+      "name": "Stall price tag 3",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall price tag",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.3,
+        0.26,
+        0.2
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.1,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          21.455,
+          1.370398,
+          -92.08
+        ],
+        "size": [
+          0.00200002,
+          0.0570000038,
+          0.111999996
+        ]
+      }
+    },
+    {
+      "name": "Stall price tag lettering 3",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "TextMeshPro/Mobile/Distance Field",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          21.452,
+          1.37508333,
+          -92.07966
+        ],
+        "size": [
+          1.61413762e-08,
+          0.0323697925,
+          0.0902691
+        ]
+      }
+    },
+    {
+      "name": "Stall prop_lantern",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.9509277,
+          1.87434638,
+          -93.24822
+        ],
+        "size": [
+          0.103985816,
+          0.339466631,
+          0.127555892
+        ]
+      }
+    },
+    {
+      "name": "Stall hang_mugs",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.140501,
+          2.12212348,
+          -92.97484
+        ],
+        "size": [
+          0.102312975,
+          0.2825828,
+          2.02954936
+        ]
+      }
+    },
+    {
+      "name": "Stall hang_cord",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.0734158,
+          1.74342859,
+          -93.0
+        ],
+        "size": [
+          0.0603966862,
+          0.239048779,
+          2.56354618
+        ]
+      }
+    },
+    {
+      "name": "Stall prop_cat",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall props",
+      "keywords": [
+        "_EMISSION",
+        "_METALLICGLOSSMAP",
+        "_METALLICSPECGLOSSMAP"
+      ],
+      "mask": {
+        "name": "Stall props finishes",
+        "width": 512,
+        "height": 512,
+        "readable": false
+      },
+      "rendererShadows": "On",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.264000028,
+        0.1848,
+        0.1144
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.5,
+      "metallic": 1.0,
+      "texture": {
+        "size": [
+          2048,
+          2048
+        ],
+        "mips": 12,
+        "format": "DXT1",
+        "filter": "Trilinear",
+        "aniso": 2,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.6151772,
+          0.475623459,
+          -91.09755
+        ],
+        "size": [
+          0.346303225,
+          0.220808625,
+          0.332282335
+        ]
+      }
+    },
+    {
+      "name": "Stall wind chime",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall chime brass",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.55,
+      "metallic": 0.85,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.0297756,
+          1.66539824,
+          -94.3
+        ],
+        "size": [
+          0.0870527,
+          0.3201238,
+          0.100007221
+        ]
+      }
+    },
+    {
+      "name": "Stall price slate",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall price slate",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": 0.15,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          19.504,
+          0.8073981,
+          -92.595
+        ],
+        "size": [
+          0.0595838651,
+          0.137615055,
+          0.21799998
+        ]
+      }
+    },
+    {
+      "name": "Stall price slate lettering",
+      "shader": "TextMeshPro/Distance Field",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "TextMeshPro/Mobile/Distance Field",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          1024,
+          1024
+        ],
+        "mips": 1,
+        "format": "Alpha8",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": true,
+        "runtimeObjectBytes": 1048576
+      },
+      "boundsWorld": {
+        "center": [
+          19.49876,
+          0.816427052,
+          -92.5950851
+        ],
+        "size": [
+          0.03877908,
+          0.107212692,
+          0.153085947
+        ]
+      }
+    },
+    {
+      "name": "Stall icicles 0",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall icicles",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0800000057,
+        0.103999995,
+        0.136
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.85,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          20.3868065,
+          2.14068627,
+          -91.27704
+        ],
+        "size": [
+          1.11411417,
+          0.41942358,
+          0.038547948
+        ]
+      }
+    },
+    {
+      "name": "Stall icicles 1",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall icicles",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0800000057,
+        0.103999995,
+        0.136
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.85,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          21.4737453,
+          2.183784,
+          -91.27703
+        ],
+        "size": [
+          0.967554,
+          0.333227873,
+          0.0383945
+        ]
+      }
+    },
+    {
+      "name": "Stall icicles 2",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall icicles",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0800000057,
+        0.103999995,
+        0.136
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.85,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          20.3898525,
+          2.17374,
+          -94.72709
+        ],
+        "size": [
+          1.10449553,
+          0.353316069,
+          0.0396414548
+        ]
+      }
+    },
+    {
+      "name": "Stall icicles 3",
+      "shader": "Standard",
+      "supported": true,
+      "passes": 4,
+      "sharedMaterials": 1,
+      "material": "Stall icicles",
+      "keywords": [
+        "_EMISSION"
+      ],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": true,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0800000057,
+        0.103999995,
+        0.136
+      ],
+      "emissionEnabled": true,
+      "smoothness": 0.85,
+      "metallic": 0.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          21.47248,
+          2.18553448,
+          -94.72702
+        ],
+        "size": [
+          0.9456853,
+          0.3297274,
+          0.0382603854
+        ]
+      }
+    },
+    {
+      "name": "Stall confetti",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Stall confetti",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 6,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.5,
+          -0.0146019645,
+          -93.0
+        ],
+        "size": [
+          1.90734863e-05,
+          1.9999221e-05,
+          1.52587891e-05
+        ]
+      }
+    },
+    {
+      "name": "Stall icicle shards",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Stall icicle shards",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          20.5,
+          -0.0146019645,
+          -93.0
+        ],
+        "size": [
+          1.90734863e-05,
+          1.9999221e-05,
+          1.52587891e-05
+        ]
+      }
+    },
+    {
+      "name": "Stall roof snow",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Stall roof snow",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": null,
+      "boundsWorld": {
+        "center": [
+          20.5,
+          -0.0146019645,
+          -93.0
+        ],
+        "size": [
+          1.90734863e-05,
+          1.9999221e-05,
+          1.52587891e-05
+        ]
+      }
+    },
+    {
+      "name": "Stall icicle glints",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Stall icicle glints",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 6,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          21.12237,
+          2.260288,
+          -91.275
+        ],
+        "size": [
+          0.149101257,
+          0.149099827,
+          0.149093628
+        ]
+      }
+    },
+    {
+      "name": "Stall first frost",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Stall first frost",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "Off",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 6,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          20.5,
+          -0.0146019645,
+          -93.0
+        ],
+        "size": [
+          1.90734863e-05,
+          1.9999221e-05,
+          1.52587891e-05
+        ]
+      }
+    },
+    {
+      "name": "Stall light on the snow",
+      "shader": "Particles/Standard Unlit",
+      "supported": true,
+      "passes": 3,
+      "sharedMaterials": 1,
+      "material": "Stall light on the snow",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          64,
+          64
+        ],
+        "mips": 1,
+        "format": "RGBA32",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          19.95,
+          0.0299999975,
+          -93.0
+        ],
+        "size": [
+          9.700002,
+          0.0,
+          8.600001
+        ]
+      }
+    },
+    {
+      "name": "Stall window glow",
+      "shader": "Sprites/Default",
+      "supported": true,
+      "passes": 1,
+      "sharedMaterials": 1,
+      "material": "Stall window glow",
+      "keywords": [],
+      "mask": null,
+      "rendererShadows": "Off",
+      "receiveShadows": false,
+      "reflectionProbe": "BlendProbes",
+      "emission": null,
+      "emissionEnabled": false,
+      "smoothness": -1.0,
+      "metallic": -1.0,
+      "texture": {
+        "size": [
+          32,
+          32
+        ],
+        "mips": 1,
+        "format": "RGB24",
+        "filter": "Bilinear",
+        "aniso": 1,
+        "readable": false,
+        "runtimeObjectBytes": 0
+      },
+      "boundsWorld": {
+        "center": [
+          21.2985,
+          1.607898,
+          -93.0
+        ],
+        "size": [
+          1.18700027,
+          0.475000024,
+          2.856
+        ]
+      }
+    }
+  ],
+  "goods": [
+    {
+      "name": "Festive Popper",
+      "estatePosition": [
+        19.48,
+        1.126188,
+        -26.015
+      ],
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.107468,
+          -94.015
+        ],
+        "size": [
+          0.08580001,
+          0.18096,
+          0.08580002
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "estatePosition": [
+        19.48,
+        1.04992807,
+        -25.805
+      ],
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.15678811,
+          -93.80499
+        ],
+        "size": [
+          0.01537458,
+          0.28236,
+          0.0158571359
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "estatePosition": [
+        19.48,
+        1.058318,
+        -25.5950012
+      ],
+      "boundsWorld": {
+        "center": [
+          19.48,
+          1.074698,
+          -93.595
+        ],
+        "size": [
+          0.0542858765,
+          0.11856,
+          0.07956
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "estatePosition": [
+        19.48,
+        1.056568,
+        -25.3850021
+      ],
+      "boundsWorld": {
+        "center": [
+          19.4795227,
+          1.172788,
+          -93.38823
+        ],
+        "size": [
+          0.07752819,
+          0.31356,
+          0.07840629
+        ]
+      }
+    },
+    {
+      "name": "Festive Popper",
+      "estatePosition": [
+        19.665,
+        1.3558681,
+        -26.015
+      ],
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.33714807,
+          -94.015
+        ],
+        "size": [
+          0.08580001,
+          0.18096,
+          0.08580002
+        ]
+      }
+    },
+    {
+      "name": "Festive Sparkler",
+      "estatePosition": [
+        19.665,
+        1.281198,
+        -25.805
+      ],
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.38805807,
+          -93.80499
+        ],
+        "size": [
+          0.01537458,
+          0.28236,
+          0.0158571359
+        ]
+      }
+    },
+    {
+      "name": "Festive Confetti",
+      "estatePosition": [
+        19.665,
+        1.28983808,
+        -25.5950012
+      ],
+      "boundsWorld": {
+        "center": [
+          19.665,
+          1.306218,
+          -93.595
+        ],
+        "size": [
+          0.0542858765,
+          0.11856,
+          0.07956
+        ]
+      }
+    },
+    {
+      "name": "Festive Marshmallow",
+      "estatePosition": [
+        19.665,
+        1.287448,
+        -25.3850021
+      ],
+      "boundsWorld": {
+        "center": [
+          19.6645241,
+          1.403668,
+          -93.38823
+        ],
+        "size": [
+          0.07752819,
+          0.31356,
+          0.07840629
+        ]
+      }
+    }
+  ],
+  "rackEstatePosition": [
+    19.68,
+    0.735398054,
+    -25.6999969
+  ],
+  "rackColliders": 0,
+  "fixtures": [
+    {
+      "name": "Stall lantern light",
+      "at": [
+        19.01,
+        1.535398,
+        -23.79
+      ],
+      "range": 5.4,
+      "casts": "None",
+      "intensity": 1.09823644
+    },
+    {
+      "name": "Stall ridge lamp",
+      "at": [
+        21.0,
+        2.485398,
+        -25.0
+      ],
+      "range": 3.3,
+      "casts": "None",
+      "intensity": 1.6
+    },
+    {
+      "name": "Stall canopy lamp",
+      "at": [
+        19.08,
+        1.84539807,
+        -25.0
+      ],
+      "range": 4.6,
+      "casts": "None",
+      "intensity": 1.75
+    }
+  ],
+  "lettering": [
+    {
+      "name": "Stall lettering sign_face",
+      "font": "Festive Pacifico-Regular",
+      "size": 1.35,
+      "lines": 1,
+      "text": "Зимняя лавка",
+      "anchor": [
+        19.924,
+        2.685398,
+        -25.0
+      ],
+      "visibleGlyphs": 11,
+      "characterFonts": [
+        "Festive Pacifico-Regular"
+      ],
+      "overflow": false
+    },
+    {
+      "name": "Stall lettering menu_face",
+      "font": "Festive Neucha",
+      "size": 0.5,
+      "lines": 13,
+      "text": "<color=#FFD17C><b>НАПИТКИ<pos=79%>МОН.</b></color>\nКакао с маршмеллоу<pos=88%><color=#FFDF98><b>1</b></color>\nЛатте<pos=88%><color=#FFDF98><b>1</b></color>\nЧай с лимоном<pos=88%><color=#FFDF98><b>1</b></color>\nГлинтвейн<pos=88%><color=#FFDF98><b>1</b></color>\nИгристое<pos=88%><color=#FFDF98><b>1</b></color>\nКлюквенный коктейль<pos=88%><color=#FFDF98><b>1</b></color>\n<color=#FFD17C><b>С СОБОЙ<pos=79%>МОН.</b></color>\nХлопушка<pos=88%><color=#FFDF98><b>1</b></color>\nБенгальский огонь<pos=88%><color=#FFDF98><b>2</b></color>\nСнежное конфетти<pos=88%><color=#FFDF98><b>1</b></color>\nМаршмеллоу<pos=88%><color=#FFDF98><b>1</b></color>\nПетарды<pos=88%><color=#FFDF98><b>2</b></color>",
+      "anchor": [
+        18.895874,
+        0.815398037,
+        -27.0224915
+      ],
+      "visibleGlyphs": 155,
+      "characterFonts": [
+        "Festive Neucha"
+      ],
+      "overflow": false
+    },
+    {
+      "name": "Stall price tag lettering 0",
+      "font": "Festive Neucha",
+      "size": 0.4,
+      "lines": 1,
+      "text": "1 мон.",
+      "anchor": [
+        21.452,
+        0.970398068,
+        -24.1299973
+      ],
+      "visibleGlyphs": 5,
+      "characterFonts": [
+        "Festive Neucha"
+      ],
+      "overflow": false
+    },
+    {
+      "name": "Stall price tag lettering 1",
+      "font": "Festive Neucha",
+      "size": 0.4,
+      "lines": 1,
+      "text": "2 мон.",
+      "anchor": [
+        21.452,
+        0.970398068,
+        -25.7299957
+      ],
+      "visibleGlyphs": 5,
+      "characterFonts": [
+        "Festive Neucha"
+      ],
+      "overflow": false
+    },
+    {
+      "name": "Stall price tag lettering 2",
+      "font": "Festive Neucha",
+      "size": 0.4,
+      "lines": 1,
+      "text": "1 мон.",
+      "anchor": [
+        21.452,
+        1.370398,
+        -25.6999969
+      ],
+      "visibleGlyphs": 5,
+      "characterFonts": [
+        "Festive Neucha"
+      ],
+      "overflow": false
+    },
+    {
+      "name": "Stall price tag lettering 3",
+      "font": "Festive Neucha",
+      "size": 0.4,
+      "lines": 1,
+      "text": "1 мон.",
+      "anchor": [
+        21.452,
+        1.370398,
+        -24.0800018
+      ],
+      "visibleGlyphs": 5,
+      "characterFonts": [
+        "Festive Neucha"
+      ],
+      "overflow": false
+    },
+    {
+      "name": "Stall price slate lettering",
+      "font": "Festive Neucha",
+      "size": 0.6,
+      "lines": 2,
+      "text": "КАКАО\n1 мон.",
+      "anchor": [
+        19.496479,
+        0.8101181,
+        -24.5950012
+      ],
+      "visibleGlyphs": 10,
+      "characterFonts": [
+        "Festive Neucha"
+      ],
+      "overflow": false
+    }
+  ],
+  "sample": {
+    "seconds": 2.70432281,
+    "lanternIntensity": [
+      1.00975943,
+      1.22378206
+    ],
+    "flameScaleY": [
+      1.0,
+      1.0
+    ],
+    "particleCount": [
+      11,
+      16
+    ],
+    "particleCap": 40
+  },
+  "saleStars": 24,
+  "poolSize": 10,
+  "frames": [
+    {
+      "file": "cat.png",
+      "eyeLocal": [
+        17.83,
+        1.06,
+        -22.76
+      ],
+      "focusLocal": [
+        19.55,
+        0.62,
+        -23.07
+      ],
+      "verticalFOV": 38.0
+    },
+    {
+      "file": "approach.png",
+      "eyeLocal": [
+        13.9,
+        1.6,
+        -29.2
+      ],
+      "focusLocal": [
+        20.0,
+        1.5,
+        -25.05
+      ],
+      "verticalFOV": 55.0
+    },
+    {
+      "file": "facade.png",
+      "eyeLocal": [
+        15.15,
+        1.59,
+        -25.0
+      ],
+      "focusLocal": [
+        20.1,
+        1.5,
+        -25.0
+      ],
+      "verticalFOV": 51.0
+    },
+    {
+      "file": "counter.png",
+      "eyeLocal": [
+        17.55,
+        1.52,
+        -25.5
+      ],
+      "focusLocal": [
+        20.1,
+        1.24,
+        -25.55
+      ],
+      "verticalFOV": 64.0
+    },
+    {
+      "file": "shelves.png",
+      "eyeLocal": [
+        18.18,
+        1.52,
+        -26.21
+      ],
+      "focusLocal": [
+        20.22,
+        1.18,
+        -26.32
+      ],
+      "verticalFOV": 43.0
+    },
+    {
+      "file": "side-support.png",
+      "eyeLocal": [
+        19.35,
+        0.59,
+        -28.55
+      ],
+      "focusLocal": [
+        20.25,
+        0.82,
+        -26.4
+      ],
+      "verticalFOV": 43.0
+    },
+    {
+      "file": "menu-close.png",
+      "eyeLocal": [
+        17.85,
+        1.22,
+        -26.54
+      ],
+      "focusLocal": [
+        18.9058037,
+        0.8466,
+        -27.0250854
+      ],
+      "verticalFOV": 46.0
+    },
+    {
+      "file": "sign-close.png",
+      "eyeLocal": [
+        17.8088017,
+        2.6782,
+        -24.986496
+      ],
+      "focusLocal": [
+        19.1888,
+        2.7382,
+        -24.986496
+      ],
+      "verticalFOV": 41.0
+    },
+    {
+      "file": "hooks.png",
+      "eyeLocal": [
+        19.1,
+        1.49,
+        -24.25
+      ],
+      "focusLocal": [
+        20.14,
+        2.06,
+        -24.11
+      ],
+      "verticalFOV": 44.0
+    },
+    {
+      "file": "candy.png",
+      "eyeLocal": [
+        18.21,
+        1.24,
+        -24.88
+      ],
+      "focusLocal": [
+        19.29,
+        0.925,
+        -24.87
+      ],
+      "verticalFOV": 33.0
+    },
+    {
+      "file": "shelf-left.png",
+      "eyeLocal": [
+        19.82,
+        1.41,
+        -24.1
+      ],
+      "focusLocal": [
+        21.09,
+        1.34,
+        -24.1
+      ],
+      "verticalFOV": 42.0
+    },
+    {
+      "file": "kettle.png",
+      "eyeLocal": [
+        18.04,
+        1.24,
+        -23.89
+      ],
+      "focusLocal": [
+        19.22,
+        1.02,
+        -24.02
+      ],
+      "verticalFOV": 34.0
+    },
+    {
+      "file": "samovar.png",
+      "eyeLocal": [
+        18.05,
+        1.6,
+        -23.6
+      ],
+      "focusLocal": [
+        19.65,
+        1.45,
+        -23.9
+      ],
+      "verticalFOV": 46.0
+    },
+    {
+      "file": "sale.png",
+      "eyeLocal": [
+        17.2,
+        1.45,
+        -25.0
+      ],
+      "focusLocal": [
+        20.1,
+        1.3,
+        -25.0
+      ],
+      "verticalFOV": 50.0
+    },
+    {
+      "file": "changed.png",
+      "eyeLocal": [
+        17.85,
+        1.22,
+        -26.54
+      ],
+      "focusLocal": [
+        18.9058037,
+        0.8466,
+        -27.0250854
+      ],
+      "verticalFOV": 46.0
+    }
+  ]
+}

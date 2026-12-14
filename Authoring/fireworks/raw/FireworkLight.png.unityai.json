@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.3.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "gpt-image-2-6-flare",
+  "orgId": "10170500054293",
+  "jobId": "01a275e9-eaf6-73dc-ab7a-98647ba2287b",
+  "assetId": "01a275ea-299c-745a-b589-541d7185ec81",
+  "approval": "yes",
+  "prompt": "A production VFX luminance mask texture atlas for photorealistic aerial fireworks. Exact square 2 by 2 atlas, four equally sized invisible square quadrants, each containing a distinct centered isolated white-on-pure-black photographic light element. Strictly monochrome grayscale density map with absolute pitch black negative space, no grid lines, no text. Each shape fills 80 percent of its own cell, feathered out into generous fully black margins on ALL sides. TOP LEFT a backlit puff of fine silvery turbulent smoke, luminous curling gossamer whorls, fine wisps and dark voids. TOP RIGHT an irregular loose elongated diagonal plume of drifting silver smoke with delicate fine shredded tendrils and scalloped edges like a real firework exhaust trail, no sparks. BOTTOM LEFT an instantaneous bright point of light at cell center forming an irregular radiant photographic star flash with dozens of fine sharp diffraction rays in every direction and gentle halation, no lens ghosts. BOTTOM RIGHT a single loose spherical cloud of firework smoke viewed from below at night, dense radiant central glow lighting up lots of irregular branching radial streaks of smoke, dark spaces between trails and very fine wisps at edges, no stars. Only the four separated elements on pure black, no scenery, no borders, no labels, no color.",
+  "modelName": "GPT Image 2.6 Flare",
+  "modality": "Image",
+  "params": {
+    "prompt": "A production VFX luminance mask texture atlas for photorealistic aerial fireworks. Exact square 2 by 2 atlas, four equally sized invisible square quadrants, each containing a distinct centered isolated white-on-pure-black photographic light element. Strictly monochrome grayscale density map with absolute pitch black negative space, no grid lines, no text. Each shape fills 80 percent of its own cell, feathered out into generous fully black margins on ALL sides. TOP LEFT a backlit puff of fine silvery turbulent smoke, luminous curling gossamer whorls, fine wisps and dark voids. TOP RIGHT an irregular loose elongated diagonal plume of drifting silver smoke with delicate fine shredded tendrils and scalloped edges like a real firework exhaust trail, no sparks. BOTTOM LEFT an instantaneous bright point of light at cell center forming an irregular radiant photographic star flash with dozens of fine sharp diffraction rays in every direction and gentle halation, no lens ghosts. BOTTOM RIGHT a single loose spherical cloud of firework smoke viewed from below at night, dense radiant central glow lighting up lots of irregular branching radial streaks of smoke, dark spaces between trails and very fine wisps at edges, no stars. Only the four separated elements on pure black, no scenery, no borders, no labels, no color.",
+    "width": 1024,
+    "height": 1024,
+    "background": "opaque",
+    "quality": "high"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a275e9-eaf6-73dc-ab7a-98647ba2287b",
+    "format": "png",
+    "sha256": "a80281b741adbe4a3f444c4ca1a59b4b152a44919385f5935a4c63a87cddb8dd"
+  },
+  "pointsCost": 11,
+  "createdAt": "2026-12-14T18:56:52.2411390+00:00"
+}
