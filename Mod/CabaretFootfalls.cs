@@ -73,11 +73,16 @@ namespace StarlightCabaret
         internal static void Install(VenueModel hall)
         {
             var root=hall.Root.transform;
+            BoxCollider snow=null, ice=null;
             foreach(var c in root.GetComponentsInChildren<Collider>(true))
             {
                 var n=c.gameObject.name;
                 if(n=="Floor collision")Mark(c,root,Materials.Type.Wood,hall:true);
-                else if(n=="Courtyard floor collision")Mark(c,root,Materials.Type.Snow);
+                else if(n=="Courtyard floor collision")
+                {
+                    Mark(c,root,Materials.Type.Snow);
+                    snow=c as BoxCollider;
+                }
                 else if(n=="Frostline road deck")Mark(c,root,Materials.Type.Gravel,road:true);
                 else if(n=="Wing floor collision")
                 {
@@ -86,10 +91,12 @@ namespace StarlightCabaret
                         p.x>=5 && p.x<=13 && p.z< -27 ? Materials.Type.Ice :
                         p.z< -27 || p.x>13 ? Materials.Type.Tile : Materials.Type.Wood;
                     Mark(c,root,type);
+                    if(type==Materials.Type.Ice)ice=c as BoxCollider;
                 }
                 else if(n.StartsWith("Walk ramp ") || n=="06 | Cabaret stage" || n=="Archive upper landing collision")
                     Mark(c,root,Materials.Type.Wood);
             }
+            if(snow && ice)CourtyardTracks.Install(root,snow,ice);
         }
     }
 }

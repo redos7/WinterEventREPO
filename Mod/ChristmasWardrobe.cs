@@ -48,6 +48,10 @@ namespace StarlightCabaret
         }
 
         internal int Selected => choice.Value;
+        internal bool WearsSkates(PlayerCosmetics target) => target && outfits.TryGetValue(target, out var outfit) && HasSkates(outfit.preset);
+        internal static bool HasSkates(int preset) => preset > 0 && preset <= Options.Count && Options[preset - 1].Model == "Yelena";
+
+        internal GameObject[] AttachPreview(int preset, Transform rig) => models.Attach(preset, rig);
 
         [HarmonyPatch(typeof(PlayerAvatarMenu), "OnEnable"), HarmonyPostfix]
         static void TrackPreview(PlayerAvatarMenu __instance)

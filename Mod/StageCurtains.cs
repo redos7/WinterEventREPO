@@ -5,6 +5,7 @@ using UnityEngine;
 namespace StarlightCabaret {
  internal sealed class StageCurtains:IDisposable {
   Mesh mesh;Vector3[] original,animated;float[] shifts;float opened;Transform cloth,root;
+  internal float Aperture => opened;
   internal StageCurtains(Transform root){this.root=root;cloth=root.GetComponentsInChildren<Transform>(true).First(t=>t.name.StartsWith("07 | Scalloped"));var filter=cloth.GetComponent<MeshFilter>();var src=filter.sharedMesh;var mats=cloth.GetComponent<Renderer>().sharedMaterials;
    var vertices=new List<Vector3>();var normals=new List<Vector3>();var uvs=new List<Vector2>();var movement=new List<float>();var indices=new List<int[]>();var v=src.vertices;var n=src.normals;var uv=src.uv;
    for(int sub=0;sub<src.subMeshCount;sub++){var tri=src.GetTriangles(sub);var dest=new List<int>();bool center=mats[sub].name.IndexOf("Wine",StringComparison.OrdinalIgnoreCase)>=0;

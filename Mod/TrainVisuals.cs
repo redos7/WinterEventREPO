@@ -13,7 +13,7 @@ namespace StarlightCabaret
         readonly Transform[] bells=new Transform[3];
         readonly float[] ringStart={-10,-10,-10};
         readonly bool[] approaching=new bool[3];
-        AudioClip bellTone;
+        internal AudioClip CrossingBell;
         readonly AudioSource[] voices=new AudioSource[3];
         ExcursionTrain train;
         Transform engine;
@@ -52,7 +52,6 @@ namespace StarlightCabaret
                 wheel.localPosition=new Vector3(i%2==0?-.59f:.59f,.511f,i<2?-1.52f:1.52f);
                 coachWheels[i]=wheel;
             }
-            bellTone=BellTone();
             int index=0;
             foreach(int marker in new[]{239,247,256})
             {
@@ -66,20 +65,6 @@ namespace StarlightCabaret
             CreateExhaust();
             previous=train.TravelDistance;
             SetGear();
-        }
-        static AudioClip BellTone()
-        {
-            const int rate=22050;
-            var wave=new float[rate*2];
-            for(int i=0;i<wave.Length;i++)
-            {
-                float t=(float)i/rate, phase=t*2*Mathf.PI*440;
-                wave[i]=Mathf.Min(1,t*114)*(.41f*Mathf.Sin(phase)*Mathf.Exp(-t*2.5f)
-                    +.19f*Mathf.Sin(phase*2.71f)*Mathf.Exp(-t*5)
-                    +.12f*Mathf.Sin(phase*4.09f)*Mathf.Exp(-t*8));
-            }
-            var clip=AudioClip.Create("Solstice crossing bell",wave.Length,1,rate,false);
-            clip.SetData(wave,0);return clip;
         }
         void CreateExhaust()
         {
@@ -152,7 +137,7 @@ namespace StarlightCabaret
             {
                 bool near=(engine.position-bells[i].position).sqrMagnitude<75;
                 if(near && !approaching[i] && Mathf.Abs(distance)>.001f)
-                {ringStart[i]=Time.time;voices[i].PlayOneShot(bellTone);}
+                {ringStart[i]=Time.time;if(CrossingBell)voices[i].PlayOneShot(CrossingBell);}
                 approaching[i]=near;
                 float age=Time.time-ringStart[i];
                 if(age<3)bells[i].localRotation=Quaternion.Euler(0,0,19*Mathf.Sin(age*8)*Mathf.Exp(-age*2));
@@ -160,7 +145,6 @@ namespace StarlightCabaret
         }
         void OnDestroy()
         {
-            if(bellTone)Destroy(bellTone);
             if(steamMaterial)Destroy(steamMaterial);
             if(steamTexture)Destroy(steamTexture);
         }
