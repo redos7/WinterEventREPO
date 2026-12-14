@@ -115,7 +115,7 @@
   "Mod/CabaretMenuPointer.cs": "5ecff0eb6009c683fb46dc09db5c8163d72d97b96b19c2ff1c42cef399b375fe",
   "Mod/CabaretNetwork.cs": "10ed88e88287908b658d00f5f35e33ca152bbad3455935a578847ece048d0fa6",
   "Mod/CabaretPauseMenu.cs": "619d32ce1542cbbd9e1564dfba1498bf7b504849aada899bf9eae92b85caca5f",
-  "Mod/CabaretPlugin.cs": "6b78794e18fa6f5266916f810c900d14b8d14fb1f35beac73378dcfa7c61b829",
+  "Mod/CabaretPlugin.cs": "4659fb0e31eb27b7394384a91a6676e620b6b612af6e46097e5ec3e527832292",
   "Mod/CabaretSeats.cs": "0725564fc37865bb142f8a7e3077c8ddc85b3554f0275b36d90dd3c89b866883",
   "Mod/CabaretServerJoin.cs": "5c0a9a8af4b3d0e1b7e3cee8e94a2faae6dd04ec64a604eb79ece0b4f3194a63",
   "Mod/CabaretSkinPicker.cs": "ca2482650097d06e0c7834331fb4a230271f38d3000db5cc96b6a917114481a5",
@@ -355,7 +355,7 @@
   "Mod/StallGifts.cs": "07b058953cf4255832b185c262e538c0f925f5d891b52c799447de8363c64c3f",
   "Mod/StallLamps.cs": "37635f9ef84b3b8097726691266b31dab0e9bf4e57e9d2d0dd55e3ca0c3b27e8",
   "Mod/StallStock.cs": "564d15aa85244dca89820e1e163950a58a6fe0b686a49514b86e19df00e3c526",
-  "Mod/StarlightCabaret.csproj": "38b2fadcbf8a6a8164c51d1c6e04d8acf99b83d29221284a6928cf68d8ebc4d3",
+  "Mod/StarlightCabaret.csproj": "42bf925f87c6dd43a135349bcd19dfd1e0b8dd452aa395a9dcc7a27dbeecef53",
   "Mod/StaticGltf.cs": "cf751c4bae636d10a389294f471e07f32b529f2628483fb707a19e938086c371",
   "Mod/StockRoomMute.cs": "14d035a0fd4c78469f2665aeffcfc3ab466a211db6db8086c5d7d2d782cb3f37",
   "Mod/TrackLength.cs": "83209c4987aff43fe65806fceebd82bf52d3ad36fbfdbc84771141aabff7b78d",
@@ -421,5 +421,5 @@
   "Players/Christmas/Vesper.glb": "3a211a71462e78608bb71e6098ba20dd507119512b0f8aaae64dbd7ab896c2bf",
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "f0ba57c6125a1bec7f09d32b4a173389b84236dc50dbd588efdd245c31425101",
-  "ci/plugin/StarlightCabaret.dll": "6fec4c82a1738bed9d2192d573260db1772739312de5c66624fb48b1a3b52489"
+  "ci/plugin/StarlightCabaret.dll": "db4e29964c5cc5de20e4f864ec41e5eed79729b4a5ae3b7932abeb2350cd6177"
 }
