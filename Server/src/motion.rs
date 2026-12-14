@@ -16,7 +16,7 @@ impl Room {
         };
         let t = ((age - 4.5) / 1.4).clamp(0., 1.);
         let shift = 3.05 * t * t * (3. - 2. * t);
-        let gate = Pose::from_parts(self.map.point([shift, 1.39, -35.49]), *self.physics.bodies[self.gate_body].rotation());
+        let gate = Pose::from_parts(self.map.point([GATE_SHUT[0] + shift, GATE_SHUT[1], GATE_SHUT[2]]), *self.physics.bodies[self.gate_body].rotation());
         for (handle, pose) in std::iter::once((self.gate_body, gate)).chain(self.deck_targets()) {
             let rb = &mut self.physics.bodies[handle];
             if teleport {
