@@ -123,10 +123,10 @@ namespace StarlightCabaret
                 s.Box("Iron", new Vector3(.38f, MailUp + .72f, 0), new Vector3(.86f, .07f, .07f));
                 s.Box("Iron", new Vector3(.20f, MailUp + .48f, 0), new Vector3(.05f, .5f, .05f));
                 s.Box("Brass", new Vector3(.75f, MailUp + .55f, 0), new Vector3(.03f, .30f, .03f));
-                s.Box("Cranberry", new Vector3(-.02f, MailUp - .2f, 0), new Vector3(.46f, .22f, .03f));
+                s.Box("Cranberry", new Vector3(-.02f, MailUp - .2f, 0), new Vector3(.46f, .22f, .15f));
                 crane = Show("Route mail crane", s, transform, post, Yaw(MailS) * Quaternion.Euler(0, MailSide < 0 ? 180 : 0, 0)); yRail = post.y;
                 // «ПОЧТА» on the red plate, both faces, in the estate's enamel lettering (2.25 signs).
-                try { foreach (float f in new[] { 1f, -1f }) FestiveLettering.Plaque(crane.transform, "mail crane " + f, Treatment.Enamel, new Vector3(-.02f, MailUp - .2f, f * .017f), new Vector3(0, 0, f), new Vector2(.42f, .18f), "ПОЧТА", "Route mail crane lettering"); }
+                try { foreach (float f in new[] { 1f, -1f }) FestiveLettering.Plaque(crane.transform, "mail crane " + f, Treatment.Enamel, new Vector3(-.02f, MailUp - .2f, f * .075f), new Vector3(0, 0, f), new Vector2(.42f, .18f), "ПОЧТА", "Route mail crane lettering", deco: Ornament.None); }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route sights: crane lettering unavailable: " + e.Message); }
                 var col = crane.AddComponent<BoxCollider>(); col.center = new Vector3(0, (MailUp * .5f - .6f), 0); col.size = new Vector3(.16f, MailUp + 1.4f, .16f);
                 // (The bag itself is the world's prop, dressed in DressProps: a hook on the arm holds it.)
@@ -210,11 +210,15 @@ namespace StarlightCabaret
                 var at = new Vector3(6.5f, 0, -6f); at.y = Ground(village.transform.localPosition + at, village.transform.localPosition.y) - village.transform.localPosition.y;
                 var s = new Shape();
                 foreach (float z in new[] { -.8f, .8f }) { s.Box("Oak", new Vector3(0, .95f, z), new Vector3(.12f, 1.9f, .12f)); s.Box("Fresh snow", new Vector3(0, 1.93f, z), new Vector3(.16f, .06f, .16f)); }
-                s.Box("Oak", new Vector3(-.04f, 1.38f, 0), new Vector3(.05f, .56f, 1.9f)); s.Box("Fresh snow", new Vector3(-.04f, 1.69f, 0), new Vector3(.12f, .07f, 1.94f));
+                s.Box("Oak", new Vector3(.08f, 1.38f, 0), new Vector3(.05f, .56f, 1.9f)); s.Box("Fresh snow", new Vector3(.08f, 1.69f, 0), new Vector3(.12f, .07f, 1.94f));
                 var sign = Show("Route village sign", s, village.transform, at, Quaternion.identity);
-                FestiveLettering.Plaque(sign.transform, "village Ledyanka", Treatment.Carved, new Vector3(-.01f, 1.38f, 0), Vector3.right, new Vector2(1.7f, .46f), "ЛЕДЯНКА", "Route village sign lettering");
+                FestiveLettering.Plaque(sign.transform, "village Ledyanka", Treatment.Carved, new Vector3(.105f, 1.38f, 0), Vector3.right, new Vector2(1.7f, .46f), "ЛЕДЯНКА", "Route village sign lettering");
                 // A lamp over it, warm, so that it reads at night (emissive, no light of its own).
-                var lamp = new Shape(); lamp.Box("Iron", new Vector3(.25f, 2.0f, 0), new Vector3(.5f, .04f, .04f)); Show("Route village sign arm", lamp, sign.transform, Vector3.zero, Quaternion.identity);
+                var lamp = new Shape();
+                lamp.Box("Iron", new Vector3(.08f, 1.81f, 0), new Vector3(.05f, .40f, .05f));
+                lamp.Box("Iron", new Vector3(.28f, 2f, 0), new Vector3(.45f, .04f, .04f));
+                lamp.Box("Iron", new Vector3(.48f, 1.97f, 0), new Vector3(.085f, .07f, .085f));
+                Show("Route village sign arm", lamp, sign.transform, Vector3.zero, Quaternion.identity);
                 var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(bulb.GetComponent<Collider>()); bulb.name = "Route village sign lamp"; bulb.transform.SetParent(sign.transform, false);
                 bulb.transform.localPosition = new Vector3(.48f, 1.9f, 0); bulb.transform.localScale = Vector3.one * .14f; bulb.GetComponent<MeshRenderer>().sharedMaterial = Warm();
             }

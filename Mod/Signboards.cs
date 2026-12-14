@@ -31,32 +31,30 @@ namespace StarlightCabaret
         // What an old sign was made of; nothing else that happens to pass through those boxes is touched.
         static readonly string[] OldPaint = { "Petrol", "Pearl", "Ivory" };
 
-        // centre, the way it faces (degrees: 0 north/+z, 90 east/+x, 180 south, 270 west), width, height, whether it
-        // hangs out of doors (snow lies on it), what it says (null: the server's name), hung from above by rods of
-        // this length
-        static readonly (Vector3 at, int faces, float width, float height, bool outdoors, string says, float rods)[] Boards =
+        // Canopies in express_yard.py have a 2.32 x 5.05 m roof centred at x=26.88, underside y=2.91.
+        // Both ends of each hanger sit inside solid geometry, with the lamps clear below the eaves.
+        const float CanopyX = 26.88f, SideOffset = 1.06f, EndOffset = 2.41f, HangerTop = 2.94f;
+        const float Noel = -17.10f, Halt = -42.70f;
+        // Fixed signs specify the supporting surface. Offset their centres by half the board depth.
+        static readonly (Vector3 at, int faces, float width, float height, bool outdoors, string says, bool hangs, float depth)[] Boards =
         {
-            // The Noel Express platform: its name along both long edges of the canopy, the server's on both ends.
-            (new Vector3(28.10f, 2.60f, -17.10f), 90, 3.70f, .46f, true, "НОЭЛЬ-ЭКСПРЕСС", .16f),
-            (new Vector3(25.66f, 2.60f, -17.10f), 270, 3.70f, .46f, true, "НОЭЛЬ-ЭКСПРЕСС", .16f),
-            (new Vector3(26.94f, 2.56f, -19.66f), 180, 2.20f, .52f, true, null, .17f),
-            (new Vector3(26.94f, 2.56f, -14.54f), 0, 2.20f, .52f, true, null, .17f),
-            // Frost Halt.
-            (new Vector3(28.10f, 2.60f, -42.70f), 90, 4.30f, .46f, true, "МОРОЗНЫЙ ПОЛУСТАНОК", .16f),
-            (new Vector3(25.66f, 2.60f, -42.70f), 270, 4.30f, .46f, true, "МОРОЗНЫЙ ПОЛУСТАНОК", .16f),
-            (new Vector3(26.94f, 2.56f, -45.26f), 180, 2.20f, .52f, true, null, .17f),
-            (new Vector3(26.94f, 2.56f, -40.14f), 0, 2.20f, .52f, true, null, .17f),
-            // The Winterglass station, where the old boards hung.
-            (new Vector3(0f, 2.95f, -27.25f), 0, 5.75f, .82f, true, "ЗИМНЕЕ СТЕКЛО", 0f),
-            (new Vector3(-9f, 2.756f, -27.21f), 0, 2.57f, .61f, true, "КАССА", 0f),
-            (new Vector3(9f, 2.756f, -27.21f), 0, 2.91f, .61f, true, "ЛЕДНИК", 0f),
-            (new Vector3(-10.45f, 3.184f, -35.06f), 0, 2.43f, .59f, false, "КАССА", 0f),
-            (new Vector3(0f, 2.62f, -27.78f), 180, 4.35f, .66f, false, "ПЛАТФОРМА 3", 0f),
-            // The hall's door. Toward the room the board stands on the edge of the lobby's roof, which comes through
-            // the glass there a hand's breadth (hung on the wall behind it, that edge ran across the lettering);
-            // toward the lobby, whose ceiling comes down to the door's head, a plate along the lintel.
-            (new Vector3(0f, 3.62f, -6.92f), 0, 2.50f, .92f, false, null, 0f),
-            (new Vector3(0f, 3.135f, -7.64f), 180, 2.50f, .27f, false, null, 0f),
+            (new Vector3(CanopyX + SideOffset, 2.52f, Noel), 90, 3.70f, .46f, true, "НОЭЛЬ-ЭКСПРЕСС", true, .05f),
+            (new Vector3(CanopyX - SideOffset, 2.52f, Noel), 270, 3.70f, .46f, true, "НОЭЛЬ-ЭКСПРЕСС", true, .05f),
+            (new Vector3(CanopyX, 2.49f, Noel - EndOffset), 180, 2.00f, .52f, true, null, true, .05f),
+            (new Vector3(CanopyX, 2.49f, Noel + EndOffset), 0, 2.00f, .52f, true, null, true, .05f),
+            (new Vector3(CanopyX + SideOffset, 2.52f, Halt), 90, 4.30f, .46f, true, "МОРОЗНЫЙ ПОЛУСТАНОК", true, .05f),
+            (new Vector3(CanopyX - SideOffset, 2.52f, Halt), 270, 4.30f, .46f, true, "МОРОЗНЫЙ ПОЛУСТАНОК", true, .05f),
+            (new Vector3(CanopyX, 2.49f, Halt - EndOffset), 180, 2.00f, .52f, true, null, true, .05f),
+            (new Vector3(CanopyX, 2.49f, Halt + EndOffset), 0, 2.00f, .52f, true, null, true, .05f),
+            // Station wall, two door lintels, ticket office and the platform side of the station wall.
+            (new Vector3(0f, 2.95f, -27.42f), 0, 5.75f, .82f, true, "ЗИМНЕЕ СТЕКЛО", false, .08f),
+            (new Vector3(-9f, 2.756f, -27.36f), 0, 2.57f, .61f, true, "КАССА", false, .05f),
+            (new Vector3(9f, 2.756f, -27.36f), 0, 2.91f, .61f, true, "ЛЕДНИК", false, .05f),
+            (new Vector3(-10.45f, 3.14f, -35.42f), 0, 2.43f, .59f, false, "КАССА", false, .06f),
+            (new Vector3(0f, 2.62f, -27.58f), 180, 4.35f, .66f, false, "ПЛАТФОРМА 3", false, .12f),
+            // Hall marquee on the projecting roof edge, foyer plate on the oak lintel.
+            (new Vector3(0f, 3.62f, -6.98f), 0, 2.50f, .92f, false, null, false, .08f),
+            (new Vector3(0f, 3.135f, -7.585f), 180, 2.50f, .27f, false, null, false, .05f),
         };
         const string Unnamed = "ЗВЁЗДНОЕ КАБАРЕ";
 
@@ -81,12 +79,12 @@ namespace StarlightCabaret
         {
             (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Snowflake, "Wine", null),
             (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Snowflake, "Wine", null),
-            (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Sprig, "Petrol", null),
-            (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.Sprig, "Petrol", null),
+            (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.None, "Petrol", null),
+            (Treatment.Enamel, FestiveLettering.Shape.Rounded, Ornament.None, "Petrol", null),
             (Treatment.Carved, FestiveLettering.Shape.Arch, Ornament.Star, null, null),
             (Treatment.Carved, FestiveLettering.Shape.Arch, Ornament.Star, null, null),
-            (Treatment.Painted, null, Ornament.Sprig, "Walnut", null),
-            (Treatment.Painted, null, Ornament.Sprig, "Chestnut", null),
+            (Treatment.Painted, null, Ornament.None, "Walnut", null),
+            (Treatment.Painted, null, Ornament.None, "Chestnut", null),
             (Treatment.Gilt, FestiveLettering.Shape.Cut, Ornament.Bell, null, null),
             (Treatment.Painted, null, Ornament.Sprig, "Chestnut", null),
             (Treatment.Frost, FestiveLettering.Shape.Oval, Ornament.Icicles, null, null),
@@ -118,7 +116,9 @@ namespace StarlightCabaret
                 var normal = Quaternion.Euler(0, b.faces, 0) * Vector3.forward;
                 var spec = new FestiveLettering.SignSpec
                 {
-                    Id = "signboard " + i, T = look.t, Text = b.says ?? "", At = b.at, Normal = normal, Width = b.width, Height = b.height, Outdoors = b.outdoors, Rods = b.rods,
+                    Id = "signboard " + i, T = look.t, Text = b.says ?? "", Normal = normal, Width = b.width, Height = b.height, Outdoors = b.outdoors,
+                    At = b.hangs ? b.at : b.at + normal * (b.depth / 2), Depth = b.depth,
+                    Rods = b.hangs ? HangerTop - b.at.y - b.height / 2 : 0,
                     Board = look.shape, Deco = look.deco, BoardMaterial = look.board, Tint = look.tint,
                 };
                 var text = batch.Sign(spec, "Signboard lettering");

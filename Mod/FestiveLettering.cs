@@ -182,13 +182,21 @@ namespace StarlightCabaret
             return new string(lower);
         }
 
+        // The venue and the parked coaches are built inactive. Let TMP run Awake before parenting:
+        // otherwise it replaces our metre-sized layout with its defaults when the parent first appears.
+        internal static TextMeshPro WorldText(Transform parent, string name)
+        {
+            var text = new GameObject(name).AddComponent<TextMeshPro>();
+            text.transform.SetParent(parent, false);
+            return text;
+        }
+
         /// Lettering of one treatment in a box `size` (metres) centred on its object, facing the object's -z (as TextMeshPro does).
         /// Keeps the object's name (probes find lettering by name). The echo (shadow, lip or glow) is a child that follows the text.
         internal static TextMeshPro Letter(Transform parent, string name, Treatment t, int seed, Vector2 size, string text, float maxSize = 40f, Color? tint = null)
         {
             var st = Styles[t];
-            var go = new GameObject(name); go.transform.SetParent(parent, false);
-            var tmp = go.AddComponent<TextMeshPro>(); var font = Face(t) ?? GameFace(); if (font) tmp.font = font;
+            var tmp = WorldText(parent, name); var font = Face(t) ?? GameFace(); if (font) tmp.font = font;
             tmp.rectTransform.sizeDelta = size; tmp.alignment = TextAlignmentOptions.Center; tmp.enableAutoSizing = true; tmp.fontSizeMin = .2f; tmp.fontSizeMax = maxSize;
             tmp.color = tint ?? st.Face; tmp.richText = true; tmp.textWrappingMode = TextWrappingModes.NoWrap; tmp.overflowMode = TextOverflowModes.Overflow;
             tmp.characterSpacing = st.Spacing; tmp.lineSpacing = st.LineSpacing; tmp.margin = Vector4.zero;
@@ -209,9 +217,9 @@ namespace StarlightCabaret
             if (echoMaterial && text is TextMeshPro solid && !solid.transform.Find("Lettering echo"))
             {
                 var size = solid.rectTransform.sizeDelta;
-                var eg = new GameObject("Lettering echo"); eg.transform.SetParent(solid.transform, false);
-                float scale = Mathf.Max(.05f, size.y); eg.transform.localPosition = new Vector3(st.EchoShift.x * scale * 2, st.EchoShift.y * scale * 2, .004f);
-                echo = eg.AddComponent<TextMeshPro>(); echo.font = font; echo.fontSharedMaterial = echoMaterial; echo.rectTransform.sizeDelta = size; echo.alignment = solid.alignment;
+                echo = WorldText(solid.transform, "Lettering echo");
+                float scale = Mathf.Max(.05f, size.y); echo.transform.localPosition = new Vector3(st.EchoShift.x * scale * 2, st.EchoShift.y * scale * 2, .004f);
+                echo.font = font; echo.fontSharedMaterial = echoMaterial; echo.rectTransform.sizeDelta = size; echo.alignment = solid.alignment;
                 echo.enableAutoSizing = false; echo.color = st.Echo; echo.overrideColorTags = true; echo.richText = solid.richText; echo.textWrappingMode = solid.textWrappingMode; echo.overflowMode = TextOverflowModes.Overflow;
                 echo.characterSpacing = st.Spacing; echo.lineSpacing = solid.lineSpacing; echo.margin = solid.margin;
                 var er = echo.GetComponent<MeshRenderer>(); er.sortingOrder = 1; er.shadowCastingMode = ShadowCastingMode.Off;
@@ -375,6 +383,7 @@ namespace StarlightCabaret
             internal bool Merge = true;
             internal Batch(Transform parent, string name) { root = new GameObject(name).transform; root.SetParent(parent, false); }
             internal Transform Root => root;
+            internal Mesher Geometry => mesher;
             /// Hang one board; returns its lettering (a child of the batch, named `letteringName`).
             internal TextMeshPro Sign(SignSpec s, string letteringName)
             {
@@ -384,6 +393,7 @@ namespace StarlightCabaret
                 var text = Letter(root, letteringName, s.T, seed, face.size * s.TextScale, s.Text, s.MaxSize, s.Tint);
                 text.transform.localPosition = at + rot * new Vector3(face.centre.x, face.centre.y, -face.front - .006f); text.transform.localRotation = rot * Quaternion.Euler(0, 0, face.tilt);
                 if (s.Wrap) text.textWrappingMode = TextWrappingModes.Normal;
+                text.overflowMode = TextOverflowModes.Truncate;
                 texts.Add(text); signOf.Add(mesher.Sign); mesher.Sign = 0; mesher.Plain(); Count++; return text;
             }
             readonly List<int> signOf = new List<int>();
@@ -545,7 +555,13 @@ namespace StarlightCabaret
                 front = d / 2 + .012f;
                 if (HasLamp(s)) Lamp(m, w, h, d, seed);
             }
-            if (s.Rods > 0) foreach (float sx in new[] { -1f, 1f }) m.Box("Iron", new Vector3(sx * (hw - Mathf.Min(.22f, w * .2f)), hh + s.Rods / 2, 0), new Vector3(.02f, s.Rods, .02f));
+            if (s.Rods > 0)
+            {
+                // Sink the rods into the board at both ends, even where an arch or tilted plank drops below the crown.
+                float inset = h * .35f;
+                foreach (float sx in new[] { -1f, 1f })
+                    m.Box("Iron", new Vector3(sx * (hw - Mathf.Min(.22f, w * .2f)), hh + (s.Rods - inset) / 2, 0), new Vector3(.032f, s.Rods + inset, .032f));
+            }
             Decorate(m, s, deco, seed, w, h, front, ref textSize, ref textCentre);
             return (textCentre, textSize, front, tilt);
         }
@@ -555,7 +571,7 @@ namespace StarlightCabaret
         static Vector3 LampHook(float w, float h, float d) => new Vector3(0, h / 2 + .13f, -d / 2 - .3f);
         static void Lamp(Mesher m, float w, float h, float d, int seed)
         {
-            var hook = LampHook(w, h, d); var top = new Vector3(0, h / 2 + .005f, 0);
+            var hook = LampHook(w, h, d); var top = new Vector3(0, h / 2 - .005f, 0);
             m.Bar("Iron", top, top + new Vector3(0, .13f, 0), .016f, .016f);
             m.Box("Iron", (top + new Vector3(0, .13f, 0) + hook) / 2, new Vector3(.016f, .016f, Mathf.Abs(hook.z) + .016f));
             m.LocalPivot = hook; m.Fx(9, 0, Hash(seed, 1, 40));

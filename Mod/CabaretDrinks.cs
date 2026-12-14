@@ -25,14 +25,12 @@ namespace StarlightCabaret
         readonly Quaternion[] rotations;
         readonly GameObject[] vessels;readonly DrinkLiquid[] liquids;
         readonly int[] riding,spilt;
+        readonly double[] spillAt;
         readonly DrinkModels models=new DrinkModels();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly List<Spill> spills=new List<Spill>();
         AudioClip splashSound,pourSound;
         float held=-1,wetUntil;int wetKind;bool thrown;
-        // The holder's own spill, shown the moment the cup in hand tips past the server's limit (Server/src/drinks.rs:
-        // CUP_SPILL_UP); the server's word that follows is not shown a second time.
-        const float CupSpillUp=.4f;readonly float[] predictedAt;readonly int[] tipped;
         // The stall's stock: one cup of each kind after the tables' thirty (Server/src/drinks.rs).
         internal const int Stock=6;readonly Texture2D[] pictures=new Texture2D[Stock];int boughtKind=-1;float boughtAt=-10;
         // The host's gift cups follow the stall's: two of each kind (Server/src/festive_gifts.rs), shown only while out.
@@ -48,7 +46,21 @@ namespace StarlightCabaret
             for(int i=0;i<places.Length;i++) {vessels[i]=models.Create(i%6,places[i]);places[i].GetComponent<MeshFilter>().sharedMesh=null;places[i].GetComponent<Renderer>().enabled=false;}
             // The stall's cups have no place of their own here: they are shown where the server has them, and not at all without it.
             for(int k=0;k<Stock+GiftCups;k++){vessels[places.Length+k]=models.Create(k%6,hall.Root.transform);vessels[places.Length+k].SetActive(false);}
-            liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();predictedAt=Enumerable.Repeat(-10f,vessels.Length).ToArray();tipped=new int[vessels.Length];
+            spillAt=new double[vessels.Length];
+            liquids=vessels.Select(v=>v.GetComponent<DrinkLiquid>()).ToArray();
+        }
+        // Use the reliable update's tick, before faster motion packets advance the room tick.
+        // Repeated snapshots must not postpone a spill. The first snapshot is just a baseline.
+        const double SpillDelay=.12;
+        internal static void Receive(JArray before,JArray after,ulong tick)
+        {
+            if(live==null||before==null||after==null)return;
+            int n=Math.Min(live.spillAt.Length,Math.Min(before.Count,after.Count));
+            for(int i=0;i<n;i++)
+            {
+                if(((int?)after[i]["spilt"]??0)<=((int?)before[i]["spilt"]??0))continue;
+                live.spillAt[i]=NativeProps.PresentationTime(tick,SpillDelay);
+            }
         }
         // ---- what the server says, shown
         internal void Frame()
@@ -77,34 +89,28 @@ namespace StarlightCabaret
                     vessel.transform.SetParent(places[i],false);vessel.transform.localPosition=Vector3.up*(-.01f-foot);vessel.transform.localRotation=Quaternion.identity;vessel.SetActive(true);
                 }
                 int count=(int?)d?["spilt"]??0;
-                bool newSpill=d!=null&&spilt[i]>=0&&count>spilt[i];
                 int sips=(int?)d?["sips"]??3;
+                bool newSpill=d!=null&&spilt[i]>=0&&count>spilt[i]&&sips==0;
+                // Gate the empty glass, garnish, burst, sound and hit feedback together.
+                // A refill or disconnect cancels any pending presentation.
+                double age=newSpill&&spillAt[i]!=0?Time.realtimeSinceStartupAsDouble-spillAt[i]:0;
+                if(age<0)continue;
+                spillAt[i]=0;
                 // Older worlds have the event counter but no cause for an already-empty cup.
                 bool emptyBySpill=(bool?)d?["spilled_empty"]??(sips==0&&(newSpill||liquids[i].SpilledEmpty));
                 liquids[i].SetContents(sips,emptyBySpill,d!=null&&spilt[i]<0);
-                bool inHand=root&&prop>=0&&prop==NativeProps.InHand;liquids[i].Held=inHand;
-                if(inHand&&sips>0&&!liquids[i].SpilledEmpty&&!liquids[i].Predicted&&Time.unscaledTime-predictedAt[i]>2f)
-                {
-                    // Only a tip is foreseen (the hand's pose is this client's own, so its tilt is what the server will
-                    // have, a little past the line for safety); a swing too fast is left to the server, whose cup's
-                    // speed is not the eased one seen here.
-                    var v=liquids[i].Velocity;tipped[i]=vessel.transform.up.y<CupSpillUp-.04f?tipped[i]+1:0;
-                    if(tipped[i]>=2)
-                    {
-                        var mouth=liquids[i].Mouth(out var pour);predictedAt[i]=Time.unscaledTime;liquids[i].PredictSpill();
-                        Splash(i%6,mouth,v+pour*.7f,false);
-                    }
-                }
+                liquids[i].Held=root&&prop>=0&&prop==NativeProps.InHand;
+                // As with the Martini, only the host can empty a glass. A predicted hand pose can
+                // cross the limit and be corrected without a spill. Play each confirmed event once.
                 if(newSpill&&d["spill"] is JArray where&&where.Count==6)
                 {
                     bool flung=(bool?)d["thrown"]==true;var hit=d["hit"] as JArray;
                     var at=new Vector3((float)where[0],(float)where[1],(float)where[2]);var way=new Vector3((float)where[3],(float)where[4],(float)where[5]);
-                    // A world of 2.25 sends the drink's own velocity as it leaves (its cup's, and the pour's); an older one a direction.
-                    var velocity=way.magnitude>1.05f?way:way.normalized*(flung?5.4f:1.2f);
-                    // The drink flies on with its cup: by the time the word comes, the cup is further along. It leaves from
-                    // where the cup is now, at the cup's pace if that is the faster.
-                    if(vessel&&vessel.activeInHierarchy&&velocity.sqrMagnitude>4f){var cupPace=liquids[i].Velocity;if(cupPace.sqrMagnitude>velocity.sqrMagnitude*.25f){at=liquids[i].Mouth(out _);velocity=cupPace;}}
-                    if(Time.unscaledTime-predictedAt[i]>2f)Splash(i%6,at,velocity,flung);
+                    // Keep the velocity at release, including slow pours. Older worlds and the
+                    // explicit splash action send a unit direction instead of a velocity.
+                    bool direction=Mathf.Abs(way.sqrMagnitude-1f)<.001f;
+                    var velocity=direction?way*(flung?5.4f:1.2f):way;
+                    Splash(i%6,at,velocity,flung,unchecked(i*397^count),(float)age);
                     if(hit!=null&&hit.Any(a=>(int)a==CabaretNetwork.Actor)){wetUntil=Time.unscaledTime+1.6f;wetKind=i%6;try{GameDirector.instance.CameraShake.Shake(2.5f,.35f);GameDirector.instance.CameraImpact.Shake(1.5f,.1f);}catch(Exception){}}
                 }
                 if(d!=null)spilt[i]=count;else spilt[i]=-1;
@@ -125,20 +131,21 @@ namespace StarlightCabaret
             readonly Vector3[] from,way,landed,normal,at;readonly float[] size,lands,turn;readonly bool[] stays;readonly Color32[] tint;
             readonly float born;readonly Color wet;Color stain;float settled=-1,life=Life;
             readonly float[] delay;
-            internal Spill(CabaretDrinks owner,Color colour,Vector3 origin,Vector3 velocity,bool flung)
+            internal Spill(CabaretDrinks owner,Color colour,Vector3 origin,Vector3 velocity,bool flung,int seed,float age)
             {
-                born=Time.time;
+                // A late packet joins the flight already in progress.
+                born=Time.time-Mathf.Min(age,Flight);
                 // In the air a liquid catches the light; lying, it is darker than it was in the cup.
                 // (Drawn unlit: as dark as the lit room makes a drink of that colour, not as bright as its paint.)
                 wet=Color.Lerp(colour,Color.white,.06f)*.8f;wet.a=1;stain=colour*.46f;stain.a=1;
                 float pace=velocity.magnitude,spread=flung?.16f:.3f;var forward=pace>.03f?velocity/pace:Vector3.down;
                 from=new Vector3[Quads];way=new Vector3[Quads];landed=new Vector3[Quads];normal=new Vector3[Quads];at=new Vector3[Quads*4];size=new float[Quads];lands=new float[Quads];turn=new float[Quads];stays=new bool[Quads];tint=new Color32[Quads*4];delay=new float[Quads];
-                var random=new System.Random(unchecked((int)(origin.x*977+origin.z*131+born*17)));float R(float a,float b)=>a+(float)random.NextDouble()*(b-a);
+                var random=new System.Random(seed);float R(float a,float b)=>a+(float)random.NextDouble()*(b-a);
                 Vector3 pool=Vector3.zero,poolUp=Vector3.up;int pooled=0;bool snow=false;
                 for(int i=0;i<Drops;i++)
                 {
-                    // Poured, it leaves the lip as a stream over half a second; flung, all at once as a sheet that breaks up.
-                    delay[i]=flung?R(0,.06f):(float)i/Drops*.55f;
+                    // One short burst at the lip, even if the player immediately rights the cup.
+                    delay[i]=i%6==0?0:R(0,.06f);
                     from[i]=origin+(flung?new Vector3(R(-.03f,.03f),R(-.015f,.03f),R(-.03f,.03f)):new Vector3(R(-.006f,.006f),R(-.004f,.004f),R(-.006f,.006f)));
                     // It goes on with the velocity it left with (the cup's): most of it in one body, a third breaking off round it.
                     float wide=(i%3==0?spread*1.7f:spread*.6f)*Mathf.Max(pace,.8f);
@@ -248,12 +255,12 @@ namespace StarlightCabaret
             }
             var clip=AudioClip.Create(name,n,1,rate,false);clip.SetData(data,0);owned.Add(clip);return clip;
         }
-        void Splash(int kind,Vector3 at,Vector3 velocity,bool flung)
+        void Splash(int kind,Vector3 at,Vector3 velocity,bool flung,int seed,float age)
         {
             try
             {
                 if(spills.Count>=12){spills[0].Dispose();spills.RemoveAt(0);}
-                var spill=new Spill(this,Liquid[kind],at,velocity,flung);spills.Add(spill);
+                var spill=new Spill(this,Liquid[kind],at,velocity,flung,seed,age);spills.Add(spill);
                 Debug.Log("[Starlight Cabaret] Drink spilt at "+at.ToString("F2")+" going "+velocity.ToString("F1")+(flung?", flung":"")+": "+spill.Count+" drops on the ground"+(spill.Landed.HasValue?", pool "+Vector3.Distance(at,spill.Landed.Value).ToString("F2")+" m off":""));
                 if(!splashSound){splashSound=Noise("Drink splash",.55f,.55f,.004f);pourSound=Noise("Drink pour",.8f,.22f,.05f);}
                 var voice=new GameObject("Drink splash").AddComponent<AudioSource>();voice.transform.SetParent(hall.Root.transform,true);voice.transform.position=at;

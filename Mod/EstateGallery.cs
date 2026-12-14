@@ -56,11 +56,12 @@ namespace StarlightCabaret
                 for(int j=-1;j<=1;j+=2)Rod(s,color,hook+V(j*.105f,-.23f,0),hook+V(j*.207f,-.68f,-.12f),.09f,.063f);
                 for(int j=0;j<4;j++)Gem(s,Gold,hook+V(0,-.38f-j*.134f,-.165f-j*.014f),.023f);
             }
-            // A lintel carries the star over the door to the conservatory.
-            Rod(s,Gold,V(.52f,1.57f,.12f),V(3.54f,1.57f,.12f),.044f);
+            // Hang the stars from the lower edge of the foyer plate, clear of its lettering.
+            var rail=V(0,3f,-7.63f)-dial;
+            Rod(s,Gold,rail-X*1.25f,rail+X*1.25f,.025f);
             for(int i=0;i<7;i++){
                 float h=.113f+.055f*(3-Mathf.Abs(i-3));
-                var top=V(.86f+i*.39f,1.57f,.12f);
+                var top=rail+X*((i-3)*.39f);
                 Rod(s,Gold,top,top-Y*h,.01f);
                 Star(s,i==3?Lit:Gold,top-Y*h,i==3?.137f:.077f,4);
             }

@@ -78,7 +78,7 @@ namespace StarlightCabaret
                 // Standing: on its foot; lying: on its side.
                 pack.transform.localPosition=at+(lie==0?Vector3.up*-b.min.y:Vector3.up*(.028f));
             }
-            petardShelf.SetActive(StockKinds>Petard);
+            petardShelf.SetActive(StockKinds > Petard && !PetardsOff && !SoldOut(Petard));
         }
 
         // ---------------------------------------------------------------- per frame
@@ -95,7 +95,7 @@ namespace StarlightCabaret
 
         void PetardFrame(JObject state)
         {
-            if(petardShelf)petardShelf.SetActive(StockKinds>Petard);
+            if(petardShelf)petardShelf.SetActive(StockKinds > Petard && !PetardsOff && !SoldOut(Petard));
             var s=PetardState(state);
             if(s==null){if(fx!=null)ClearPetards();return;}
             fx??=new PetardFx(transform,owned,effects,Clip);

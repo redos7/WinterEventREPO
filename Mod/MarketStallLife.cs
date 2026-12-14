@@ -8,20 +8,20 @@ using UnityEngine.Rendering;
 
 namespace StarlightCabaret
 {
-    // The market stall (2.17, kitbashed: Authoring/kit217/build.py) lives a little: the lantern under the awning
-    // flickers and lights the counter, the samovar on it steams, and its sign and the easel's chalk board are
-    // lettered in Russian in the game's own type (the generated boards carried nonsense letters; they are plain now).
-    // Put on the stall's model by Grounds; everything here is the model's child and goes and comes with the venue.
+    // Grounds owns the cabin. All lighting, signs and sale effects follow its visibility.
     internal sealed class MarketStallLife : MonoBehaviour
     {
         internal const string Title = "ЗИМНЯЯ ЛАВКА";
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
+        FireFx wick;
         Light lantern, inside, canopy; Transform flame; Vector3 flameScale; float seed;
         // 2.25 pass 4 (stall-e): the stall's real lamps live under one holder, switched off past FadeTo or off-screen.
         Transform lamps; MeshRenderer bodyDraw; float nextCull, lampFade = 1; bool warm;
         internal const float FadeFrom = 30f, FadeTo = 35f;
         TextMeshPro menu; int boardKinds = -1; float nextBoardCheck;
+        readonly int[] boardPrices = new int[FestiveShop.Names.Length];
         // 2.25: garland bulbs with a halo each, the hand bell, and what a sale does.
+        Texture2D glint;
         ParticleSystem halos, sparkle; ParticleSystem.Particle[] halo; Color[] haloTint; float nextTwinkle;
         Transform bell; Quaternion bellRest; AudioSource ding; float rungAt = -10, flare, nextSale;
         FestiveShop shop; bool primed; long[] serials; int[] sips; readonly HashSet<int> onCounter = new HashSet<int>(), seenNow = new HashSet<int>();
@@ -75,31 +75,54 @@ namespace StarlightCabaret
                 // light keeps its own flicker and fade below (no pool: FireFx would fight lampFade). Without FireFx: the old card.
                 if (FireFx.Supported)
                 {
-                    var wick = FireFx.Create(candle.transform.parent, candle.bounds.center - Vector3.up * candle.bounds.extents.y * .8f, FireLook.Torch, .02f, 17);
-                    if (wick) { wick.transform.localScale = Vector3.one * Mathf.Clamp(candle.bounds.size.y / .3f, .12f, .45f); wick.Level = 1f; candle.enabled = false; flame = null; }
+                    wick = FireFx.Create(candle.transform.parent, candle.bounds.center - Vector3.up * candle.bounds.extents.y * .8f, FireLook.Torch, .02f, 17);
+                    if (wick) { wick.transform.localScale = Vector3.one * Mathf.Clamp(candle.bounds.size.y / .3f, .12f, .45f); wick.Level = 1f; candle.forceRenderingOff = true; flame = null; }
                 }
             }
+            glint = new Texture2D(32, 32, TextureFormat.RGBA32, true) { name = "Stall starlight", wrapMode = TextureWrapMode.Clamp };
+            owned.Add(glint);
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++)
+            {
+                float u = Mathf.Abs(x - 15.5f) / 16, v = Mathf.Abs(y - 15.5f) / 16;
+                float ray = Mathf.Clamp01(1.35f - u - v - 12 * u * v);
+                glint.SetPixel(x, y, new Color(1, 1, 1, ray * ray));
+            }
+            glint.Apply(true, true);
             Garland(source); Bell(source);
             // The lantern lights the counter and whoever stands at it; a weaker glow inside shows the dresser.
             var light = KitNodes.At(source, "lantern_light") ?? new Vector3(0, 1.75f, -1.9f);
             lamps = Child("Stall lamps", Vector3.zero).transform; bodyDraw = GetComponent<MeshRenderer>(); warm = StallLamps.Warm;
-            lantern = Lamp("Stall lantern light", light, new Color(1f, .70f, .40f), 2.3f, 8f);   // pass 3: was 1.5 / 6.5 m
+            lantern = Lamp("Stall lantern light", light, new Color(1f, .70f, .40f), 1.25f, 5.4f);
             InsideLamps();
             var steam = KitNodes.At(source, "samovar_steam"); if (steam.HasValue) Steam(steam.Value);
             // (2.25) The sign is an iced gingerbread plaque and the menu a chalk slate, laid on the stall's own boards.
-            Letter(source, "sign_face", Title, Treatment.Gingerbread, null);
-            menu = Letter(source, "menu_face", "", Treatment.Chalk, new Color(.96f, .94f, .87f));
-            if (menu) menu.lineSpacing = -23f;
+            FestiveLettering.UseEstate(transform);
+            menu = StallJoinery.Build(transform, source);
+            if (menu)
+            {
+                menu.alignment = TextAlignmentOptions.Left;
+                menu.lineSpacing = -9f;
+                menu.margin = new Vector4(.006f, 0, .006f, 0);
+                // Replace stock and price changes immediately. A chalk wipe leaves old digits over new ones.
+                var hand = menu.GetComponent<FestiveLettering.LetteringHand>();
+                if (hand) hand.Chalk = false;
+                // A little extra chalk contrast in the shadow of the awning. Keep other slates unchanged.
+                var chalk = new Material(menu.fontSharedMaterial) { name = "Market chalk" };
+                owned.Add(chalk);
+                chalk.SetColor("_FaceColor", new Color(1.32f, 1.32f, 1.32f));
+                menu.fontSharedMaterial = chalk;
+            }
             UpdateBoard();
             // 2.25 pass 2: the light inside baked on the body (its emission), and the generated goods and what they do.
             Glow(source);
-            try { dressing = gameObject.AddComponent<StallDressing>(); dressing.Setup(this); }
+            try { dressing = gameObject.AddComponent<StallDressing>(); dressing.Setup(glint); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Stall goods unavailable: " + e.GetType().Name + " " + e.Message); }
             // The venue can be hidden between Grounds.Awake and this Start. Create
             // TMP's fallback submeshes before synchronizing the new renderers once.
             var body = GetComponent<MeshRenderer>();
             if (body && !body.enabled)
             {
+                if (wick) wick.enabled = false;
                 foreach (var text in GetComponentsInChildren<TextMeshPro>()) text.ForceMeshUpdate();
                 foreach (var draw in GetComponentsInChildren<Renderer>()) draw.enabled = false;
                 foreach (var lamp in GetComponentsInChildren<Light>()) lamp.enabled = false;
@@ -135,26 +158,38 @@ namespace StarlightCabaret
             return draw;
         }
 
-        // A printed menu is also present before the server state arrives. Older rooms
-        // advertise only the original three items, just like their purchase window.
+        // Refresh on a price, stock or host change, even if the catalogue length stayed the same.
         void UpdateBoard()
         {
-            nextBoardCheck = Time.unscaledTime + 1f;
+            nextBoardCheck = Time.unscaledTime + .5f;
             if (!menu) return;
-            int count = NativeCabaretClient.Festive?["prices"] == null ? FestiveShop.Names.Length : FestiveShop.StockKinds;
-            if (count == boardKinds) return;
-            boardKinds = count;
-            var text = new StringBuilder("<color=#FFE0A0>НАПИТКИ · 1 МОНЕТА</color>");
-            var line = "";
-            foreach (string name in CabaretDrinks.Russian)
-            {
-                if (line.Length > 0 && line.Length + name.Length + 3 <= 21) line += " · " + name;
-                else { if (line.Length > 0) text.Append('\n').Append(line); line = name; }
-            }
-            text.Append('\n').Append(line);
-            if (count > 0) text.Append("\n<color=#FFE0A0>С СОБОЙ · ЦЕНЫ В МОНЕТАХ</color>");
+            int count = FestiveShop.DisplayKinds;
+            bool changed = count != boardKinds;
             for (int k = 0; k < count; k++)
-                text.Append('\n').Append(FestiveShop.Names[k]).Append(" — ").Append(FestiveShop.Prices[k]);
+            {
+                bool unavailable = FestiveShop.Disabled(k) || (shop && shop.StockLeft(k) == 0);
+                int price = unavailable ? -1 : FestiveShop.Price(k);
+                if (boardPrices[k] != price) changed = true;
+                boardPrices[k] = price;
+            }
+            if (!changed) return;
+            boardKinds = count;
+            var text = new StringBuilder();
+            void Heading(string title) => text.Append("<color=#FFD17C><b>").Append(title).Append("<pos=79%>МОН.</b></color>");
+            void Row(string name, int price)
+            {
+                text.Append('\n').Append(name);
+                if (price < 0) text.Append("<pos=83%><color=#FFB6A3>нет</color>");
+                else text.Append("<pos=88%><color=#FFDF98><b>").Append(price).Append("</b></color>");
+            }
+            Heading("НАПИТКИ");
+            foreach (string name in CabaretDrinks.Russian) Row(name, FestiveShop.DrinkPrice);
+            if (count > 0)
+            {
+                text.Append('\n');
+                Heading("С СОБОЙ");
+                for (int k = 0; k < count; k++) Row(FestiveShop.Names[k], boardPrices[k]);
+            }
             menu.text = text.ToString();
         }
 
@@ -205,39 +240,22 @@ namespace StarlightCabaret
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(s => s && s.isSupported);
             if (!shader) return;
             var dot = new Texture2D(32, 32, TextureFormat.RGBA32, false) { name = "Steam puff", wrapMode = TextureWrapMode.Clamp }; owned.Add(dot);
-            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 15.5f, y - 15.5f).magnitude / 15.5f); dot.SetPixel(x, y, new Color(1, 1, 1, d * d * d)); }
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 15.5f, y - 15.5f).sqrMagnitude / 240f); dot.SetPixel(x, y, new Color(1, 1, 1, d * d * d)); }
             dot.Apply(false, true);
             var go = Child("Samovar steam", at); go.transform.localRotation = Quaternion.Euler(-90, 0, 0);
             var puffs = go.AddComponent<ParticleSystem>(); puffs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = puffs.main; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 40; main.loop = true; main.playOnAwake = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.4f); main.startSpeed = new ParticleSystem.MinMaxCurve(.18f, .32f); main.startSize = new ParticleSystem.MinMaxCurve(.06f, .12f);
-            main.startColor = new Color(.92f, .94f, .97f, .30f); main.gravityModifier = -.02f;
-            var emission = puffs.emission; emission.rateOverTime = 5f;
-            var shape = puffs.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 10f; shape.radius = .025f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.55f); main.startSpeed = new ParticleSystem.MinMaxCurve(.24f, .34f); main.startSize = new ParticleSystem.MinMaxCurve(.064f, .098f);
+            main.startColor = new Color(.98f, .95f, .89f, .33f); main.gravityModifier = -.02f;
+            var emission = puffs.emission; emission.rateOverTime = 11f;
+            var shape = puffs.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 6f; shape.radius = .009f;
             var grow = puffs.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, 3.2f));
             var fade = puffs.colorOverLifetime; fade.enabled = true; var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .15f), new GradientAlphaKey(.6f, .5f), new GradientAlphaKey(0, 1) }); fade.color = g;
-            var drift = puffs.noise; drift.enabled = true; drift.strength = .12f; drift.frequency = .6f; drift.scrollSpeed = .3f;
+            var drift = puffs.noise; drift.enabled = true; drift.strength = .064f; drift.frequency = .6f; drift.scrollSpeed = .3f;
             var paint = new Material(shader) { name = "Steam puff", mainTexture = dot }; owned.Add(paint);
             var drawn = go.GetComponent<ParticleSystemRenderer>(); drawn.sharedMaterial = paint; drawn.renderMode = ParticleSystemRenderMode.Billboard; drawn.shadowCastingMode = ShadowCastingMode.Off; drawn.receiveShadows = false;
             puffs.Play();
-        }
-
-        TextMeshPro Letter(StaticGltf source, string node, string says, Treatment treatment, Color? colour)
-        {
-            var at = KitNodes.At(source, node); var normal = KitNodes.Normal(source, node); if (!at.HasValue || !normal.HasValue) return null;
-            var size = KitNodes.Size(source, node, new Vector2(.6f, .3f));
-            FestiveLettering.UseEstate(transform);
-            // The menu is chalked straight onto the easel's own blackboard; the sign gets a plaque of its own.
-            TextMeshPro text;
-            if (treatment == Treatment.Chalk)
-            {
-                text = FestiveLettering.Letter(transform, "Stall lettering " + node, treatment, FestiveLettering.Seed("stall " + node), size, says, 40f, colour);
-                text.transform.localPosition = at.Value + normal.Value * .006f; text.transform.localRotation = Quaternion.LookRotation(-normal.Value, Vector3.up);
-            }
-            else text = FestiveLettering.Plaque(transform, "stall " + node, treatment, at.Value, normal.Value, size, says, "Stall lettering " + node, colour);
-            text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Overflow; text.fontSizeMin = .2f;
-            return text;
         }
 
         // The garland (2.25 model): warm bulbs, and a soft halo per bulb that breathes on its own, in the estate's
@@ -322,7 +340,9 @@ namespace StarlightCabaret
             var shape = sparkle.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 35f; shape.radius = .02f;
             var fade2 = sparkle.colorOverLifetime; fade2.enabled = true; var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(1f, .6f, .25f), 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) }); fade2.color = g;
-            var paint = new Material(shader) { name = "Stall bell spark" }; owned.Add(paint);
+            var shrink = sparkle.sizeOverLifetime; shrink.enabled = true;
+            shrink.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 1, 1, 0));
+            var paint = new Material(shader) { name = "Stall bell spark", mainTexture = glint }; owned.Add(paint);
             var drawn = go.GetComponent<ParticleSystemRenderer>(); drawn.sharedMaterial = paint; drawn.shadowCastingMode = ShadowCastingMode.Off; drawn.receiveShadows = false;
         }
         // Somebody bought something: a drink served fresh (its serial moves and its sips do not fall) or a festive
@@ -331,16 +351,17 @@ namespace StarlightCabaret
         {
             nextSale = Time.unscaledTime + .25f;
             shop?.ShowStock();
+            dressing?.RefreshTags();
             var world = NativeCabaretClient.World;
             if (world == null) { primed = false; return; }
-            bool sold = false, festive = false; int cup = -1;
+            bool sold = false, festive = false;
             if (world["drinks"] is Newtonsoft.Json.Linq.JArray drinks)
             {
                 if (serials == null || serials.Length != drinks.Count) { serials = new long[drinks.Count]; sips = new int[drinks.Count]; primed = false; }
                 for (int i = 0; i < drinks.Count; i++)
                 {
                     long serial = (long?)drinks[i]["serial"] ?? 0; int left = (int?)drinks[i]["sips"] ?? 0;
-                    if (primed && serial != serials[i] && left >= sips[i] && ((int?)drinks[i]["bought"] ?? 0) != 0) { sold = true; cup = (int?)drinks[i]["prop"] ?? -1; }
+                    if (primed && serial != serials[i] && left >= sips[i] && ((int?)drinks[i]["bought"] ?? 0) != 0) sold = true;
                     serials[i] = serial; sips[i] = left;
                 }
             }
@@ -348,10 +369,10 @@ namespace StarlightCabaret
             if (NativeCabaretClient.Festive?["items"] is Newtonsoft.Json.Linq.JArray items) foreach (var item in items) seenNow.Add((int?)item["prop"] ?? -1);
             if (primed) foreach (int prop in seenNow) if (!onCounter.Contains(prop)) { sold = true; festive = true; break; }
             onCounter.Clear(); onCounter.UnionWith(seenNow); primed = true;
-            if (sold) Ring(festive, cup);
+            if (sold) Ring(festive);
         }
         internal static int Rung { get; private set; }
-        void Ring(bool festive, int cup)
+        void Ring(bool festive)
         {
             var body = GetComponent<MeshRenderer>(); if (body && !body.enabled) return;
             rungAt = Time.time; flare = 1; Rung++;
@@ -359,18 +380,19 @@ namespace StarlightCabaret
             bool loose = dressing && dressing.HasBell;
             if (ding && !loose) ding.PlayOneShot(dressing && dressing.BellClip ? dressing.BellClip : bellClip);
             if (sparkle) { if (loose) sparkle.transform.position = dressing.BellAt + Vector3.up * .08f; sparkle.Emit(12); }
-            dressing?.Sale(festive, cup);
+            dressing?.Sale(festive);
         }
 
         void Update()
         {
-            if (Time.unscaledTime >= nextBoardCheck) UpdateBoard();
             float t = Time.time, n = Mathf.PerlinNoise(t * 3.1f, seed), quick = Mathf.Sin(t * 13.7f + seed) * .5f + .5f;
+            if (wick && bodyDraw && wick.enabled != bodyDraw.enabled) wick.enabled = bodyDraw.enabled;
             if (Time.unscaledTime >= nextSale) Sales();
+            if (Time.unscaledTime >= nextBoardCheck) UpdateBoard();
             flare = Mathf.Max(0, flare - Time.deltaTime * 1.6f);
-            if (halos && Time.unscaledTime >= nextTwinkle) Twinkle(t);
+            if (halos && bodyDraw && bodyDraw.isVisible && Time.unscaledTime >= nextTwinkle) Twinkle(t);
             if (bell) { float e = t - rungAt, k = Mathf.Exp(-e * 3.2f); bell.localRotation = e < 1.8f ? bellRest * Quaternion.Euler(Mathf.Sin(e * 26f) * 16f * k, 0, Mathf.Sin(e * 21f) * 9f * k) : bellRest; }
-            if (lantern) lantern.intensity = 2.3f * (.78f + .22f * n + .06f * quick) * (1 + .45f * flare);
+            if (lantern) lantern.intensity = 1.25f * (.78f + .22f * n + .06f * quick) * (1 + .45f * flare);
             if (Time.unscaledTime >= nextCull) Cull();
             if (warm) { if (inside) inside.intensity = StallLamps.RidgeLevel * lampFade; if (canopy) canopy.intensity = StallLamps.CanopyLevel * lampFade; if (lantern) lantern.intensity *= lampFade; }
             else { if (inside) inside.intensity = 1.8f * (.9f + .1f * n) * lampFade; if (lantern) lantern.intensity *= lampFade; }
