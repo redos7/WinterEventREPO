@@ -103,7 +103,7 @@ lighting. Signs, active puzzles, physics props and dynamic effects run in game.
     blender -b --factory-startup --python-exit-code 1 -P Authoring/preview_rooms.py -- dist/room-review --full
 
 
-## Animated estate on 2.28.1
+## Animated estate on 2.28.2
 
 The runtime models live in `Mod/Estate*.cs`. Their coordinates use the venue's
 local frame in metres. The Foyer compass cycles through three personal trails.
