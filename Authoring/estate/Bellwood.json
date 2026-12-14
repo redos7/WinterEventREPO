@@ -1,0 +1,13 @@
+{
+  "provider": "Meshy 7.5",
+  "source": "Meshy_AI_Bellwood_Fox_20261214_texture.glb",
+  "sourceSHA256": "c91f042b58a74ec4d53b02b46aa94da5171b022fbdd410c2ef931b73bc202caa",
+  "originalTriangles": 1174824,
+  "triangles": 14000,
+  "sealedEdges": 0,
+  "texture": [
+    1024,
+    1024
+  ],
+  "runtimeSHA256": "90e2f386ba81c0f575922ee866dc4655a961ffbbc1f8bc419aa6fde1800db5a0"
+}

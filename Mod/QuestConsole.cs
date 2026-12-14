@@ -26,6 +26,10 @@ namespace StarlightCabaret
         readonly Dictionary<Section,RectTransform> roots=new Dictionary<Section,RectTransform>();
         readonly List<(Section section,MenuButton button)> tabs=new List<(Section,MenuButton)>();
         TextMeshProUGUI title,hall,notice;MenuButton back,fireworks;
+        DeskFader duration;
+        static int showSeconds=HallFireworks.DefaultSeconds;
+        const int DurationSteps=HallFireworks.MaxSeconds-HallFireworks.MinSeconds;
+        static int SecondsAt(float f)=>HallFireworks.MinSeconds+Mathf.RoundToInt(f*DurationSteps);
         internal static QuestConsole Shown;
         internal static bool DeskOpen=>Shown&&Shown.isActiveAndEnabled;
         /// A field of the desk has the keyboard: Esc lets go of the field instead of closing the desk.
@@ -64,7 +68,14 @@ namespace StarlightCabaret
             if(host&&HallFireworks.Supported)
             {
                 fireworks=kit.Button(layer,"Фейерверк",LaunchFireworks,.63f);
-                left+=kit.Place(fireworks,left,Foot+14)+42;
+                left+=kit.Place(fireworks,left,Foot+14)+30;
+                if(HallFireworks.Adjustable)
+                {
+                    duration=new DeskFader(kit,layer,"Firework duration","Время",left,Foot+7,184,14,47,DurationSteps,
+                        ()=>(showSeconds-HallFireworks.MinSeconds)/(float)DurationSteps,
+                        f=>showSeconds=SecondsAt(f),f=>SecondsAt(f)+" с",readout:48);
+                    left+=194;
+                }
             }
             notice=kit.Text("Desk notice",layer,left,Foot+14,W-left-16,15,12.5f,DeskKit.Dim,TextAlignmentOptions.Right);
             opened=Time.unscaledTime;
@@ -72,7 +83,10 @@ namespace StarlightCabaret
         }
         void LaunchFireworks()
         {
-            if(HallFireworks.Remaining<=0)Do(new JObject{{"do","fireworks"}});
+            if(HallFireworks.Remaining>0)return;
+            var command=new JObject{{"do","fireworks"}};
+            if(duration!=null&&HallFireworks.Adjustable)command["seconds"]=showSeconds;
+            Do(command);
         }
         void BuildTabs()
         {
@@ -128,6 +142,7 @@ namespace StarlightCabaret
         {
             if(!popup||Current(MenuManager.instance)!=page)return;
             Keys();
+            duration?.Frame();
             if(host)FrameHostBar();else FrameOperatorBar();
             switch(section)
             {
@@ -204,9 +219,15 @@ namespace StarlightCabaret
             float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
             string say=NativeCabaretClient.LastErrorAt>opened&&since<5?Refusal(NativeCabaretClient.LastError):"";
             if(say.Length==0&&Time.unscaledTime<ScreenConsole.InputErrorUntil)say=ScreenConsole.InputError;
-            if(say.Length==0&&fireworks&&(HallFireworks.Remaining>0||DeskKit.Over((RectTransform)fireworks.transform)))
+            if(say.Length==0&&confirming==null&&duration!=null&&(duration.Dragging||DeskKit.Over(duration.Area)))
             {
-                DeskKit.Say(notice,HallFireworks.Remaining>0?"Посмотрите вверх над сценой · Esc — закрыть":"Запустить салют над сценой · 16 секунд");
+                DeskKit.Say(notice,"Длительность следующего салюта · 8–60 с");
+                DeskKit.Tint(notice,DeskKit.Gold);
+                return;
+            }
+            if(say.Length==0&&confirming==null&&fireworks&&(HallFireworks.Remaining>0||DeskKit.Over((RectTransform)fireworks.transform)))
+            {
+                DeskKit.Say(notice,HallFireworks.Remaining>0?"Смотрите вверх над сценой · Esc — закрыть":"Салют над сценой · "+(duration!=null?showSeconds:HallFireworks.DefaultSeconds)+" с");
                 DeskKit.Tint(notice,DeskKit.Gold);
                 return;
             }
@@ -215,7 +236,7 @@ namespace StarlightCabaret
             else if(say.Length==0){say=Hint.Length>0?Hint:Idle();tone=DeskKit.Dim;}
             DeskKit.Say(notice,say);DeskKit.Tint(notice,tone);
         }
-        string Idle()=>dragLive?"Отпустите над карточкой комнаты или командой":tabs.Count>1?"1–"+tabs.Count+" или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть":"колесо, PgUp/PgDn — список · Esc — закрыть";
+        string Idle()=>duration!=null&&!dragLive?"Tab — разделы · PgUp/PgDn — страницы · Esc — закрыть":dragLive?"Отпустите над карточкой комнаты или командой":tabs.Count>1?"1–"+tabs.Count+" или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть":"колесо, PgUp/PgDn — список · Esc — закрыть";
         // ---- dragging a team chip onto a room, a player onto a team
         object dragged;string dragLabel;Vector2 dragFrom;bool dragLive;TextMeshProUGUI ghost;
         readonly List<(RectTransform rect,Func<object,bool> accepts,Action<object> drop)> targets=new List<(RectTransform,Func<object,bool>,Action<object>)>();
@@ -260,6 +281,7 @@ namespace StarlightCabaret
                 case "hunt_idle":return "Поиск сейчас не идёт";
                 case "no_hiding_places":return "Сейчас некуда прятать — попробуйте ещё раз";
                 case "too_many_teams":return "Получается больше восьми команд — увеличьте размер";
+                case "fireworks_duration":return "Выберите от 8 до 60 секунд";
                 case "fireworks_running":return "Салют уже идёт";
                 case "host_required":return "Нужна роль ведущего";
                 case "operator_required":return "Нужна роль оператора";

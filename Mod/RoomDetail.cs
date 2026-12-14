@@ -50,6 +50,13 @@ namespace StarlightCabaret
             instance.localScale = Vector3.Scale(instance.localScale, Triple(fit, 3));
         }
 
+        (int, float, float) EstateFinish(string paint)
+        {
+            var color = data["finishes"]?[paint];
+            if (color == null) throw new InvalidDataException("Unknown room finish " + paint);
+            return ((int)color[0], (float)color[1], (float)color[2]);
+        }
+
         Material Finish(string paint)
         {
             if (paints.TryGetValue(paint, out var result)) return result;
@@ -62,7 +69,7 @@ namespace StarlightCabaret
                 "ice"   => (0xb2e6ff, .05f, 1.3f),
                 "jade"  => (0xaeffcc, .05f, 1.2f),
                 "red"   => (0xff5234, .05f, .95f),
-                _ => throw new InvalidDataException("Unknown room finish " + paint)
+                _ => EstateFinish(paint)
             };
             Color tint = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
             var mat = new Material(WardrobeModels.LitShader()) { name = "Room trim " + paint };
@@ -91,6 +98,7 @@ namespace StarlightCabaret
                 {
                     batch.Select(Finish((string)part[0]));
                     if (part.Count == 7) batch.Box(Triple(part, 1), Triple(part, 4));
+                    else if (part.Count == 13) batch.Panel(Triple(part, 1), Triple(part, 4), Triple(part, 7), Triple(part, 10));
                     else batch.Rod(Triple(part, 1), Triple(part, 4), (float)part[7], (float)part[8], (int)part[9]);
                 }
                 var mesh = batch.Make("Detail • " + room.Name);
@@ -135,6 +143,14 @@ namespace StarlightCabaret
                 if (!d.HasValue) return;
                 points.Add(d.Value);
                 indices.Add(i); indices.Add(i+2); indices.Add(i+3);
+            }
+
+            // Thin fabric, cut paper and floor inlays. Separate faces for the
+            // two normals. Repeating the last corner denotes a triangle.
+            internal void Panel(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                if (c == d) { Face(a,b,c); Face(c,b,a); }
+                else { Face(a,b,c,d); Face(d,c,b,a); }
             }
 
             internal void Box(Vector3 center, Vector3 size)

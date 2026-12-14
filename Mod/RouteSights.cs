@@ -48,7 +48,7 @@ namespace StarlightCabaret
         Dictionary<string, Material> palette;
         GameObject crane; internal GameObject village; readonly Transform[] bells = new Transform[4]; readonly GameObject[] boards = new GameObject[4];
         readonly List<(Transform arm, Transform neck, float phase)> wavers = new List<(Transform, Transform, float)>();
-        ParticleSystem sparks, smoke; Light flash; AudioSource boom, ding, hand; AudioClip boomClip, dingClip, crackleClip, coinClip, cordClip, mailClip;
+        ParticleSystem sparks, smoke; AudioSource ding, hand; AudioClip dingClip, coinClip, cordClip, mailClip;
         AudioReverbZone shed;
         int seenWhistle = -1, seenShow = -1, seenMail = -1; readonly int[] seenRing = { -1, -1, -1, -1 };
         float lastS, shedWhistleAt = -100; bool built;
@@ -162,14 +162,15 @@ namespace StarlightCabaret
             BuildCrates();
             DressEngine();
             gameObject.AddComponent<RouteExtras>().Bind(this);
-            // Fireworks, smoke and the echo of the shed.
+            HallFireworks.OverVillage(village.transform);
+            // Bell rewards, smoke and the echo of the shed.
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
             if (shader)
             {
                 var dot = new Texture2D(16, 16, TextureFormat.RGBA32, false) { name = "Route spark", wrapMode = TextureWrapMode.Clamp }; owned.Add(dot);
                 for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 7.5f, y - 7.5f).magnitude / 7.5f); dot.SetPixel(x, y, new Color(1, 1, 1, d * d)); }
                 dot.Apply(false, true);
-                sparks = Particles("Route fireworks", dot, shader, 700, village.transform);
+                sparks = Particles("Bell sparks", dot, shader, 700, village.transform);
                 var main = sparks.main; main.gravityModifier = .22f;
                 var fade = sparks.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.85f, .55f), new GradientAlphaKey(0, 1) }); fade.color = g;
                 var drag = sparks.limitVelocityOverLifetime; drag.enabled = true; drag.drag = 1.1f;
@@ -178,15 +179,13 @@ namespace StarlightCabaret
                 fade = smoke.colorOverLifetime; fade.enabled = true; g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(.35f, .2f), new GradientAlphaKey(0, 1) }); fade.color = g;
                 var size = smoke.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .4f), new Keyframe(1, 2.2f)));
             }
-            var lightGo = new GameObject("Route fireworks flash"); lightGo.transform.SetParent(village.transform, false); lightGo.transform.localPosition = Vector3.up * 22;
-            flash = lightGo.AddComponent<Light>(); flash.type = LightType.Point; flash.range = 38; flash.intensity = 0; flash.shadows = LightShadows.None;
-            boom = Voice(village.transform, Vector3.up * 20, 25, 190, .55f); ding = Voice(transform, Vector3.zero, 4, 45, .5f);
+            ding = Voice(transform, Vector3.zero, 4, 45, .5f);
             hand = Voice(transform, Vector3.zero, 2, 25, .7f); coinClip = Clip("route-coin-reward"); cordClip = Clip("route-cord-pull"); mailClip = Clip("route-mail-grab");
-            boomClip = Synth(0); crackleClip = Synth(1); dingClip = Synth(2); owned.Add(boomClip); owned.Add(crackleClip); owned.Add(dingClip);
+            dingClip = BellClip(); owned.Add(dingClip);
             var shedGo = new GameObject("Route snow shed echo"); shedGo.transform.SetParent(transform, false); shedGo.transform.localPosition = track.At((ShedFrom + ShedTo) / 2);
             shed = shedGo.AddComponent<AudioReverbZone>(); shed.reverbPreset = AudioReverbPreset.StoneCorridor; shed.minDistance = 7; shed.maxDistance = 11;
             lastS = train.TravelDistance;
-            Debug.Log("[Starlight Cabaret] Route sights: mail crane at " + MailS + " m, " + Targets.Length + " bell boards, village of " + houses + " houses with " + wavers.Count + " people at their doors, " + Built + " triangles in all; fireworks " + (sparks ? "ready" : "without a shader"));
+            Debug.Log("[Starlight Cabaret] Route sights: mail crane at " + MailS + " m, " + Targets.Length + " bell boards, village of " + houses + " houses with " + wavers.Count + " people at their doors, " + Built + " triangles in all; bell sparks " + (sparks ? "ready" : "without a shader"));
         }
         int houses;
 
@@ -416,19 +415,19 @@ namespace StarlightCabaret
             var go = new GameObject("Route voice"); go.transform.SetParent(parent, false); go.transform.localPosition = at;
             var a = go.AddComponent<AudioSource>(); a.playOnAwake = false; a.spatialBlend = 1; a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = near; a.maxDistance = far; a.volume = volume; return a;
         }
-        internal static AudioClip Synth(int kind)
+        static AudioClip BellClip()
         {
-            const int hz = 22050; int n = kind == 0 ? hz * 2 : kind == 1 ? hz : hz * 3 / 2; var x = new float[n]; var rnd = new System.Random(31 + kind); float lp = 0;
+            const int hz = 22050, n = hz * 3 / 2;
+            var x = new float[n];
             for (int i = 0; i < n; i++)
             {
-                float t = (float)i / hz, w = (float)rnd.NextDouble() * 2 - 1;
-                if (kind == 0) { lp = .93f * lp + .07f * w; x[i] = (lp * 3.2f + .4f * Mathf.Sin(2 * Mathf.PI * 52 * t)) * Mathf.Exp(-t * 2.6f) * Mathf.Min(1, t * 400); }
-                else if (kind == 1) { x[i] = (rnd.NextDouble() < .006 * Mathf.Exp(-t * 2) ? 1 : 0) * w * 1.6f + x[Math.Max(0, i - 1)] * .55f; }
-                else x[i] = (.45f * Mathf.Sin(2 * Mathf.PI * 1568 * t) + .25f * Mathf.Sin(2 * Mathf.PI * 3920 * t) + .15f * Mathf.Sin(2 * Mathf.PI * 2350 * t)) * Mathf.Exp(-t * 3.2f) * Mathf.Min(1, t * 2000);
+                float t = (float)i / hz;
+                x[i] = (.45f * Mathf.Sin(2 * Mathf.PI * 1568 * t) + .25f * Mathf.Sin(2 * Mathf.PI * 3920 * t) + .15f * Mathf.Sin(2 * Mathf.PI * 2350 * t)) * Mathf.Exp(-t * 3.2f) * Mathf.Min(1, t * 2000);
             }
-            var clip = AudioClip.Create(kind == 0 ? "Firework boom" : kind == 1 ? "Firework crackle" : "Route bell", n, 1, hz, false); clip.SetData(x, 0); return clip;
+            var clip = AudioClip.Create("Route bell", n, 1, hz, false); clip.SetData(x, 0); return clip;
         }
 
+        internal static int VillageShow => Read("show");
         static int Read(string key) => CabaretNetwork.Online && CabaretNetwork.Room != null && CabaretNetwork.Room.CustomProperties[P + key] is int v ? v : 0;
         static bool Served => NativeCabaretClient.Active && CabaretNetwork.Online && CabaretNetwork.Room != null && CabaretNetwork.Room.CustomProperties.ContainsKey(P + "whistle");
         /// A sound of the mod's own (Audio/*.wav, embedded as CabaretAudio.*), or null.
@@ -492,33 +491,6 @@ namespace StarlightCabaret
                 var e = arm.localEulerAngles; float z = Mathf.LerpAngle(e.z, target, 1 - Mathf.Exp(-6 * Time.deltaTime)); arm.localRotation = Quaternion.Euler(0, 0, z);
             }
             if (smoke && Time.frameCount % 20 == 0) foreach (var spot in smokeSpots) smoke.Emit(new ParticleSystem.EmitParams { position = village.transform.TransformPoint(spot), velocity = new Vector3(.35f, .7f, .15f), startSize = .8f, startLifetime = 5f, startColor = new Color(.55f, .58f, .65f, .5f) }, 1);
-            // Fireworks: eight rockets on the server's stamp, the same for everybody.
-            float age = Age(Read("show"));
-            if (sparks && age < 12)
-            {
-                int stamp = Read("show");
-                for (int k = 0; k < 8; k++)
-                {
-                    float at = .6f + k * 1.15f + ((stamp >> (k % 8)) & 3) * .2f;
-                    if (age >= at && age - Time.deltaTime < at)
-                    {
-                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-10 - (float)rnd.NextDouble() * 12, 6.5f + (float)rnd.NextDouble() * 3.5f, -18 + (float)rnd.NextDouble() * 36);
-                        var colors = new[] { new Color(1f, .78f, .35f), new Color(1f, .35f, .35f), new Color(.5f, .85f, 1f), new Color(.7f, 1f, .6f), new Color(1f, .6f, .95f) };
-                        var c = colors[rnd.Next(colors.Length)]; var world = village.transform.TransformPoint(where);
-                        for (int q = 0; q < 80; q++) sparks.Emit(new ParticleSystem.EmitParams { position = world, velocity = Vector3.Scale(UnityEngine.Random.onUnitSphere, new Vector3(1.25f, .8f, 1.25f)) * (7f + (float)rnd.NextDouble() * 2), startSize = .6f, startLifetime = 1.6f + (float)rnd.NextDouble() * .8f, startColor = c }, 1);
-                        flash.color = Color.Lerp(c, Color.white, .5f); flash.intensity = 2.2f; flash.transform.position = world;
-                        if (boom) { boom.transform.position = world; boom.PlayOneShot(boomClip); boom.PlayOneShot(crackleClip, .5f); }
-                    }
-                    // The rocket going up before it bursts.
-                    if (age >= at - .55f && age < at && Time.frameCount % 2 == 0)
-                    {
-                        var rnd = new System.Random(stamp + k * 977); var where = new Vector3(-10 - (float)rnd.NextDouble() * 12, 6.5f + (float)rnd.NextDouble() * 3.5f, -18 + (float)rnd.NextDouble() * 36);
-                        var up = village.transform.TransformPoint(Vector3.Lerp(new Vector3(where.x, 2, where.z), where, (age - at + .55f) / .55f));
-                        sparks.Emit(new ParticleSystem.EmitParams { position = up, velocity = Vector3.down * .5f, startSize = .2f, startLifetime = .5f, startColor = new Color(1f, .85f, .5f) }, 1);
-                    }
-                }
-            }
-            if (flash) flash.intensity = Mathf.MoveTowards(flash.intensity, 0, Time.deltaTime * 9);
         }
 
         // What the server says happened: whistle, fireworks, the bag, the bells.

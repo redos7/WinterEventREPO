@@ -107,3 +107,31 @@ fn fireworks_are_a_single_host_cue_shared_with_late_arrivals() {
     let restored = Room::restore(r.saved(), Arc::new(map), 2).unwrap();
     assert_eq!(until(&restored), 0);
 }
+
+#[test]
+fn fireworks_duration_is_bounded_and_locked_for_the_entire_show() {
+    let mut r = room();
+    let launch = |seconds: u8| serde_json::from_value::<Action>(serde_json::json!({
+        "action":"quest", "command":{"do":"fireworks", "seconds":seconds}
+    })).unwrap();
+    assert_eq!(r.snapshot()["stage_roles"]["fireworks_seconds"], 16);
+    assert_eq!(r.action(1, launch(60)).unwrap_err(), "host_required");
+    r.set_role(1, StageRole::Host).unwrap();
+    for seconds in [0, 7, 61, 255] {
+        assert_eq!(r.action(1, launch(seconds)).unwrap_err(), "fireworks_duration");
+    }
+    assert_eq!(r.snapshot()["stage_roles"]["fireworks_until"], 0);
+    r.action(1, launch(8)).unwrap();
+    let first = red_native_world::ticks(8.);
+    for _ in 0..first-1 { r.step(); }
+    assert_eq!(r.action(1, launch(60)).unwrap_err(), "fireworks_running");
+    r.join(4, "late".into()).unwrap();
+    let state = r.snapshot();
+    assert_eq!(state["stage_roles"]["fireworks_seconds"], 8);
+    assert_eq!(state["stage_roles"]["fireworks_until"], first);
+    r.step();
+    r.action(1, launch(60)).unwrap();
+    let state = r.snapshot();
+    assert_eq!(state["stage_roles"]["fireworks_seconds"], 60);
+    assert_eq!(state["stage_roles"]["fireworks_until"], first + red_native_world::ticks(60.));
+}

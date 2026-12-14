@@ -77,64 +77,25 @@ namespace StarlightCabaret
         {
             var fox=Child(parent,"Winter fox",at);
             fox.localScale=Vector3.one*size;fox.localRotation=Quaternion.Euler(0,yaw,0);
-            var s=new Shape();
-            Gem(s,Amber,V(0,.285f,-.105f),.253f,.277f,.29f,12);
-            Rod(s,Amber,V(0,.22f,0),V(0,.59f,.086f),.22f,.16f,12);
-            Gem(s,Cream,V(0,.44f,.178f),.134f,.20f,.094f);
-            Transform paw=null;
-            for(int side=-1;side<=1;side+=2){
-                var leg=new Shape();
-                Rod(leg,Amber,O,V(0,-.21f,.076f),.067f,.052f);
-                Rod(leg,Ink,V(0,-.21f,.076f),V(0,-.36f,.112f),.052f,.041f);
-                Gem(leg,Ink,V(0,-.365f,.128f),.063f,.063f,.086f);
-                var limb=Mount(fox,"Front paw",V(side*.117f,.43f,.102f),leg);
-                if(side>0)paw=limb;
-                Gem(s,Amber,V(.174f*side,.173f,-.084f),.106f,.152f,.18f,10);
-                Gem(s,Ink,V(.185f*side,.047f,.029f),.078f,.044f,.117f);
-                Rod(s,Cream,V(.071f*side,.416f,.227f),V(.153f*side,.336f,.232f),.046f,0);
-            }
-            Rod(s,Pine,V(0,.507f,.073f),V(0,.586f,.076f),.209f,.2f,12);
-            Gem(s,Gold,V(.036f,.512f,.274f),.048f);
-            Mount(fox,"White bib and paws",O,s);
-            var f=new Shape();
-            var eyes=new Shape();
-            Gem(f,Amber,Y*.165f,.278f,.204f,.225f,16);
-            for(int side=-1;side<=1;side+=2){
-                float x=side*.177f;
-                Rod(f,Amber,V(x,.256f,-.028f),V(x*1.37f,.528f,-.072f),.117f,0,7);
-                Rod(f,Ink,V(x,.295f,.031f),V(x*1.31f,.481f,-.047f),.068f,0,6);
-                Rod(f,Cream,V(x*.29f,.087f,.14f),V(x*1.76f,.177f,.034f),.107f,0,8);
-                Gem(eyes,Ink,V(x*.75f,0,.182f),.034f,.044f,.029f);
-                Rod(f,Russet,V(x*.62f,.26f,.177f),V(x*.89f,.258f,.144f),.013f,.006f);
-                Gem(f,Cream,V(x*.91f,.131f,.134f),.079f,.051f,.043f);
-                for(int i=0;i<3;i++)Rod(f,Cream,V(x*.23f,.111f,.251f),
-                    V(x*1.34f,.119f+i*.021f,.234f),.003f,.0008f,4);
-                Gem(eyes,Cream,V(x*.75f-.008f,.012f,.21f),.009f);
-            }
-            Rod(f,Cream,V(0,.113f,.14f),V(0,.109f,.314f),.108f,.044f);
-            Gem(f,Ink,V(0,.131f,.316f),.058f,.042f,.05f);
-            var head=Mount(fox,"Pricked ears",V(0,.555f,.096f),f);
-            var gaze=Mount(head,"Fox eyes",Y*.196f,eyes);
-            var plume=new Shape();
-            Rod(plume,Amber,O,V(-.274f,.057f,-.05f),.061f,.126f);
-            Rod(plume,Amber,V(-.26f,.054f,-.056f),V(-.47f,.121f,.201f),.126f,.151f);
-            Rod(plume,Cream,V(-.47f,.12f,.18f),V(-.498f,.33f,.405f),.153f,0);
-            var tail=Mount(fox,"Brush",V(0,.137f,-.267f),plume);
+            var bones=FoxSkin(fox,true);
+            if(greet)ContactShadow(fox,V(.065f,.014f,0),.53f,.42f);
+            var head=bones[1];var tail=bones[2];var paw=bones[3];
             return (t,alert)=>{
                 float age=t-foxTime;
                 float pleased=greet?Pulse(age,1.65f):alert;
                 float blink=Mathf.Max(Pulse(t%3.8f,.18f),greet?Pulse(age,.76f):0);
-                gaze.localScale=V(1,1-.93f*blink,1);
-                float look=20*Mathf.Sin(t*1.4f);
+                bones[4].localScale=V(1,1-.84f*blink,1);
+                float look=12*Mathf.Sin(t*1.4f);
                 if(greet){
                     var delta=Quaternion.Inverse(fox.localRotation)*(visitor-foxAt);
-                    float toward=Mathf.Clamp(Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,-48,48);
+                    float toward=Mathf.Clamp(Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,-32,32);
                     look=Mathf.Lerp(look,toward,alert);
                 }
                 head.localRotation=Quaternion.Slerp(head.localRotation,
-                    Quaternion.Euler(3*Mathf.Sin(t*2)-12*alert-7*pleased,look,pleased*16),1-Mathf.Exp(-10*Time.deltaTime));
-                paw.localRotation=Quaternion.Euler(-56*pleased,0,9*pleased);
-                tail.localRotation=Quaternion.Euler(0,Mathf.Sin(t*3)*(10+7*alert)+Mathf.Sin(age*10)*24*pleased,-7*alert);
+                    Quaternion.Euler(3*Mathf.Sin(t*2)-9*alert-5*pleased,look,pleased*11),1-Mathf.Exp(-10*Time.deltaTime));
+                paw.localRotation=Quaternion.Euler(-24*pleased,0,3*pleased);
+                paw.localPosition=SitJoints[3]+Y*(.048f*pleased);
+                tail.localRotation=Quaternion.Euler(0,Mathf.Sin(t*3)*(5+3*alert)+Mathf.Sin(age*10)*10*pleased,3*alert);
             };
         }
         readonly Vector3 foxAt=V(6.66f,0,-19.12f);

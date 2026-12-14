@@ -50,11 +50,11 @@ namespace StarlightCabaret
             (new Vector3(0f, 2.95f, -27.42f), 0, 5.75f, .82f, true, "ЗИМНЕЕ СТЕКЛО", false, .08f),
             (new Vector3(-9f, 2.756f, -27.36f), 0, 2.57f, .61f, true, "КАССА", false, .05f),
             (new Vector3(9f, 2.756f, -27.36f), 0, 2.91f, .61f, true, "ЛЕДНИК", false, .05f),
-            (new Vector3(-10.45f, 3.14f, -35.42f), 0, 2.43f, .59f, false, "КАССА", false, .06f),
+            (new Vector3(-10.14f, 2.80f, -33.865f), 0, 2.17f, .48f, false, "КАССА", false, .06f),
             (new Vector3(0f, 2.62f, -27.58f), 180, 4.35f, .66f, false, "ПЛАТФОРМА 3", false, .12f),
             // Hall marquee on the projecting roof edge, foyer plate on the oak lintel.
             (new Vector3(0f, 3.62f, -6.98f), 0, 2.50f, .92f, false, null, false, .08f),
-            (new Vector3(0f, 3.135f, -7.585f), 180, 2.50f, .27f, false, null, false, .05f),
+            (new Vector3(0f, 3.135f, -7.838f), 180, 2.50f, .27f, false, null, false, .05f),
         };
         const string Unnamed = "ЗВЁЗДНОЕ КАБАРЕ";
 

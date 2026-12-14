@@ -29,6 +29,7 @@ namespace StarlightCabaret
         }
         readonly List<Skater> skaters = new List<Skater>();
         AudioSource bell, jingle; AudioClip bellClip, jingleClip; float nextBell, armAngle = 88, foxSeen = -1; readonly float[] foxGround = new float[48];
+        readonly RaycastHit[] foxHits = new RaycastHit[12];
         float nextSpray; ParticleSystem snow; AudioSource yip; AudioClip yipClip; bool foxYipped;
 
         internal void Bind(RouteSights owner)
@@ -205,7 +206,7 @@ namespace StarlightCabaret
         {
             var at = Holder("Route fox", FoxFrom); fox = at; fox.transform.SetParent(transform, false);
             for (int i = 0; i < foxGround.Length; i++) { float s = FoxFrom - 4 + i; var w = sights.Beside(s, FoxSide, 0); foxGround[i] = sights.Ground(w, w.y - 1); }
-            stride=craft.Runner(fox.transform,sights.models);
+            stride=craft.Runner(fox.transform);
             fox.SetActive(false);
             var shader = new[] { "Sprites/Default", "Particles/Standard Unlit", "Universal Render Pipeline/Particles/Unlit" }.Select(Shader.Find).FirstOrDefault(x => x && x.isSupported);
             if (shader)
@@ -216,6 +217,28 @@ namespace StarlightCabaret
             }
         }
         float FoxGround(float s) { float i = Mathf.Clamp(s - (FoxFrom - 4), 0, foxGround.Length - 1.001f); int a = (int)i; return Mathf.Lerp(foxGround[a], foxGround[a + 1], i - a); }
+
+        // The run weaves 60 cm to either side of the sampled line. Match the
+        // actual bank under the paws. The cached line bridges gaps in collision.
+        void PlaceFox(float s, float side)
+        {
+            var at = sights.Beside(s, side, 0);
+            at.y = FoxGround(s);
+            var up = Vector3.up;
+            int count = Physics.RaycastNonAlloc(root.TransformPoint(at) + Vector3.up, Vector3.down, foxHits,
+                2, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float best = 2;
+            for (int i=0; i<count; i++)
+            {
+                var hit = foxHits[i];
+                if (hit.distance >= best || hit.normal.y < .75f || hit.rigidbody) continue;
+                best = hit.distance;
+                at.y = root.InverseTransformPoint(hit.point).y;
+                up = root.InverseTransformDirection(hit.normal);
+            }
+            fox.transform.localPosition = at;
+            fox.transform.localRotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(track.Heading(s), up), up);
+        }
 
         static void Skate(Transform boot,float side,float stroke)
         {
@@ -279,8 +302,8 @@ namespace StarlightCabaret
             {
                 float phase=(t-foxSeen)*15;
                 stride(phase);
-                float weave = Mathf.Sin(t * .9f) * .6f, hop = Mathf.Pow(Mathf.Sin(phase),2); var at = sights.Beside(cs, FoxSide + weave, 0); at.y = FoxGround(cs) + hop * .047f;
-                fox.transform.localPosition = at; fox.transform.localRotation = Quaternion.LookRotation(-(track.Frame(cs) * Vector3.forward), Vector3.up) * Quaternion.Euler(-6 * Mathf.Sin(phase), 0, 0);
+                PlaceFox(cs, FoxSide + Mathf.Sin(t * .9f) * .6f);
+                float hop = Mathf.Pow(Mathf.Sin(phase),2);
                 if (snow && hop < .15f && t>=nextSpray) { nextSpray=t+.13f; snow.Emit(new ParticleSystem.EmitParams { position = fox.transform.position, velocity = Vector3.up * .6f + UnityEngine.Random.insideUnitSphere * .4f, startSize = .1f, startLifetime = .6f, startColor = new Color(.93f, .96f, 1f, .8f) }, 3); }
             }
         }
