@@ -85,7 +85,7 @@ namespace StarlightCabaret
             var face = K.Lit(new Color(.95f, .92f, .82f), 0, .25f, new Color(.3f, .27f, .2f), owned);
             K.Block(gauge, PrimitiveType.Cylinder, new Vector3(0, 0, .03f), new Vector3(1.1f, .04f, 1.1f), Quaternion.Euler(90, 0, 0), brass, "Gauge rim");
             K.Block(gauge, PrimitiveType.Cylinder, new Vector3(0, 0, 0), new Vector3(.98f, .03f, .98f), Quaternion.Euler(90, 0, 0), face, "Gauge face");
-            K.Block(gauge, PrimitiveType.Cube, new Vector3(0, -.78f, .06f), new Vector3(.12f, .7f, .12f), Quaternion.identity, iron, "Gauge stem");
+            K.Block(gauge, PrimitiveType.Cube, new Vector3(0, -.85f, .06f), new Vector3(.12f, .84f, .12f), Quaternion.identity, iron, "Gauge stem");
             for (int t = -6; t <= 6; t++)
             {
                 float a = t * 13f * Mathf.Deg2Rad;
@@ -113,7 +113,7 @@ namespace StarlightCabaret
             gateHome = new Vector3(pivot.x - 3.5f, 0, north + .45f);
             gate = new GameObject("Scales gate").transform; gate.SetParent(root, false); gate.position = gateHome;
             for (int b = 0; b < 7; b++) K.Block(gate, PrimitiveType.Cube, new Vector3(-1.35f + b * .45f, 1.6f, 0), new Vector3(.07f, 3.2f, .07f), Quaternion.identity, iron, "Gate bar");
-            for (int b = 0; b < 3; b++) K.Block(gate, PrimitiveType.Cube, new Vector3(0, .5f + b * 1.1f, 0), new Vector3(3f, .08f, .08f), Quaternion.identity, iron, "Gate rail");
+            for (int b = 0; b < 3; b++) K.Block(gate, PrimitiveType.Cube, new Vector3(0, .5f + b * 1.1f, 0), new Vector3(2.96f, .08f, .08f), Quaternion.identity, iron, "Gate rail");
             voice = K.Voice(root, pivot, 28, owned); gallerySound = K.Voice(root, gaugeAt, 16, owned);
             // A work lamp over each pan (no shadows): the pans and whoever stands on them are what the room is about.
             for (int k = 0; k < 2; k++) { var lg = new GameObject("Scales pan lamp"); lg.transform.SetParent(root, false); lg.transform.position = pans[k] + Vector3.up * 3.4f; var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 6.5f; l.intensity = 1.3f; l.color = new Color(1f, .85f, .62f); l.shadows = LightShadows.None; owned.Add(lg); }

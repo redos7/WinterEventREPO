@@ -165,10 +165,10 @@ def cylinder_point(a, z, radius):
 
 def build_kaspar():
     w = Atelier('Kaspar')
-    scarlet = finish('Kaspar / cinnabar broadcloth', 'a32436', .04, .69)
+    scarlet = finish('Kaspar / cinnabar broadcloth', 'c22c3b', .04, .69)
     wine = finish('Kaspar / claret shadow', '66192c', .12, .48)
-    teal = finish('Kaspar / midnight lacquer', '173942', .26, .31)
-    gold = finish('Wardrobe / satin old gold', 'dfaa51', .64, .34)
+    teal = finish('Kaspar / midnight lacquer', '1b4851', .18, .36)
+    gold = finish('Kaspar / satin brass', 'f3bd5a', .30, .38)
     ivory = finish('Wardrobe / warm ivory', 'f6e3bb', .02, .66)
     black = finish('Kaspar / patent leather', '251f2b', .28, .30)
 
@@ -270,13 +270,25 @@ def build_kaspar():
             (.098, .479, .383), (.108, .473, .378)], black)
     w.orb('waist buckle', (0, -.385, .073), (.065, .019, .048), gold)
     w.star('buckle star', 0, -.410, .073, .026, .012, 4, teal)
+    # A claret inset widens towards the shoulders. Follow the tunic profile
+    # so the gold edging stays behind the three raised rows of braid.
+    def placket(side, t):
+        z = .105 + .348*t
+        u = max(0, min(1, (z-.14)/.23))
+        x = side * (.183+.134*t)
+        return x, front(x, .474+.032*u, .382+.027*u, .006), z
+    panel = [placket(i/8, j/12) for j in range(13) for i in range(-8,9)]
+    w.mesh('claret parade bib', panel,
+           [(k,k+1,k+18,k+17) for k in range(12*17) if k%17 != 16], wine, True)
+    for s in (-1,1):
+        w.cord('braid around bib', arc_points(13, lambda t: placket(s,t)), .007, gold, 6)
     for level, spread in ((.184, .216), (.277, .244), (.369, .269)):
         for s in (-1, 1):
             def frog(t):
                 x = s * (.028 + (spread - .028) * t)
                 z = level - .028 * math.sin(PI * t) + .012 * t
-                return x, front(x, .49, .39 + (z - .17) * .087, .011), z
-            w.cord('braided hussar frog', arc_points(12, frog), .0125, gold)
+                return x, front(x, .506, .39 + (z - .17) * .087, .017), z
+            w.cord('braided hussar frog', arc_points(12, frog), .015, gold)
             x, y, z = frog(1)
             w.orb('frogging stud', (x, y - .005, z), (.028, .017, .028), gold)
             w.orb('chest pearl', frog(0), (.015, .010, .015), ivory, 10)
@@ -290,12 +302,14 @@ def build_kaspar():
             w.cord('epaulette fringe', [(x, y, .45), (x + .012 * s, y, .401)],
                    lambda t: .012 - .004 * t, gold, 6)
     # Clockwork winding key on the reverse reads as a toy detail in profile.
-    w.orb('clockwork key escutcheon', (0, .390, .29), (.087, .037, .086), teal)
+    w.orb('clockwork key escutcheon', (0, .390, .29), (.111, .037, .109), teal)
+    w.cord('escutcheon bezel', arc_points(33, lambda t: (
+        .096*math.cos(TAU*t), .409, .29+.094*math.sin(TAU*t))), .009, gold, 6)
     w.cord('clockwork key shaft', [(0, .404, .29), (0, .504, .29)], .031, gold)
     for s in (-1, 1):
         w.cord('turned bow of key', arc_points(25, lambda t: (
-            s * (.066 - .066 * math.cos(TAU * t)), .506,
-            .29 + .044 * math.sin(TAU * t))), .0135, gold)
+            s * (.090 - .090 * math.cos(TAU * t)), .506,
+            .29 + .061 * math.sin(TAU * t))), .017, gold)
 
     w.socket = 'Waist'
     w.lathe('midnight breeches', [(.008, .297, .297), (.014, .302, .302),
@@ -318,7 +332,7 @@ def build_kaspar():
                .0036, gold, 6)
         # A short slash pocket is stitched into the dress trousers.
         w.cord('welt pocket', arc_points(8, lambda t:
-                cylinder_point(s*(.37 + .25*t), .163 + .051*t, .3095)), .006, black, 6)
+                cylinder_point(s*(.37 + .25*t), .163 + .051*t, .310)), .006, gold, 6)
         w.orb('peaked tail button', cylinder_point(s*2.78, .22, .317),
               (.010, .011, .010), gold, 10)
 
@@ -426,7 +440,7 @@ def build_bram():
             (.130, .505, .407), (.138, .495, .397)], mulberry)
 
     # A tiny gingerbread man sits in the front pocket with three piped sugar buttons.
-    x0, y0, z0 = .029, -.421, .214
+    x0, y0, z0 = 0, -.432, .214
     polygon = [(-.048, .058), (-.089, .080), (-.102, .067), (-.105, .046),
                (-.068, .004), (-.054, -.003), (-.060, -.063), (-.046, -.078),
                (-.030, -.077), (0, -.045), (.028, -.077), (.048, -.078),
@@ -437,11 +451,16 @@ def build_bram():
              biscuit, (x0, y0 - .006, z0 + .014))
     w.orb('spice biscuit face', (x0, y0, z0 + .083), (.058, .021, .059), biscuit, 18)
     for s in (-1, 1):
-        w.orb('icing eye', (x0 + s * .021, y0 - .019, z0 + .092), (.007, .005, .008), cream, 8)
+        w.orb('icing eye', (x0 + s * .021, y0 - .019, z0 + .092), (.010, .006, .011), cream, 8)
+        w.cord('piped sugar cuff', [(s*.064,y0-.002,z0+.065),
+                                   (s*.083,y0-.002,z0+.034)], .007, cream, 6)
     w.cord('icing smile', arc_points(7, lambda t: (x0 + (t - .5) * .043,
            y0 - .019, z0 + .075 - .009 * math.sin(PI * t))), .004, cream, 5)
-    for z in (.014, -.009):
-        w.orb('currant button', (x0, y0 - .012, z0 + z), (.01, .006, .01), mulberry, 10)
+    for z in (.023, -.004, -.031):
+        w.orb('currant button', (x0, y0 - .012, z0 + z), (.012, .007, .012), mulberry, 8)
+    for s in (-1,1):
+        w.cord('embroidered bib edge', arc_points(13, lambda t:
+               apron_point(s*(.47-.04*math.sin(PI*t)), .184+.183*t, .006)), .006, mulberry, 6)
     # Accessible reverse side has a little turned beech rolling pin tucked into belt loops.
     barrel_profile = [(-.267, .017), (-.257, .026), (-.217, .025),
                       (-.200, .015), (-.183, .018), (-.181, .044), (-.162, .054),
@@ -462,10 +481,25 @@ def build_bram():
     def hem(t):
         u = 2*t-1
         return .026 + .087 * abs(u)**3 + .005 * math.cos(4*PI*u)
-    fabric_panel(w, 'apron skirt', cream, .315, -1.92, 1.92, hem, lambda t:.267, 48)
+    # The jacket ends at waist-local .284. Tuck the apron under the sash
+    # across both sockets so the slacks never show between the two panels.
+    fabric_panel(w, 'apron skirt', cream, .315, -1.92, 1.92, hem, lambda t:.302, 48)
     for h in (.010, .025):
         w.cord('woven bistro stripe', arc_points(54, lambda t:
                cylinder_point((2*t-1)*1.92, hem(t)+h, .316)), .0039, mulberry, 6)
+    # Scalloped icing and little berry clusters repeat the toque's holly motif.
+    for i in range(13):
+        def scallop(t):
+            u = (i+t)/13
+            return cylinder_point((2*u-1)*1.92, hem(u)+.046+.013*math.cos(TAU*t), .318)
+        w.cord('icing scallop', arc_points(9, scallop), .004, mulberry, 5)
+    for s in (-1,1):
+        for a,z in ((.86,.196),(.93,.200),(.89,.177)):
+            w.orb('cranberry embroidery', cylinder_point(s*a,z,.320), (.013,)*3, mulberry, 8)
+        for direction in (-1,1):
+            w.cord('holly stitch',arc_points(6,lambda t:
+                   cylinder_point(s*(.89+direction*(.052+.14*t)),.208+.033*t,.321)),
+                   lambda t:.003+.012*math.sin(PI*t), leaf, 6)
 
     # Crescent pocket with a turned-back lip and a baked star peeking over it.
     x, y, z = .047, -.312, .172
@@ -488,8 +522,9 @@ def build_bram():
         def tail_base(t):
             q = t if s == 1 else 1-t
             return .083 + .091*q
-        fabric_panel(w, 'folded trailing apron tie', mulberry, .315, start,end,
-                     tail_base, lambda t:tail_base(t)+.043, 12)
+        tie = fabric_panel(w, 'folded trailing apron tie', mulberry, .319, start,end,
+                           tail_base, lambda t:tail_base(t)+.043, 12)
+        moving_detail([tie], 'ribbon', (0,.319,.210), f'BowTail{s}', candleIndex=int(s>0))
         w.cord('loop of apron bow', arc_points(18, lambda t: (
             s*.077*math.sin(PI*t), .316+.016*math.sin(PI*t),
             .23+.033*math.sin(TAU*t))), .013, mulberry, 8)

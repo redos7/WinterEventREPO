@@ -126,6 +126,9 @@ namespace StarlightCabaret
                 case "Belle":
                     tint = Color.white * (.83f + .17f * Mathf.Cos(5f*time + offset));
                     break;
+                case "Lumi":
+                    tint = Color.white * (1.12f + .12f * wave);
+                    break;
                 case "Mochi":
                     tint = Color.Lerp(new Color(.53f,.88f,1f), new Color(1f,.75f,.98f), wave);
                     break;

@@ -117,8 +117,8 @@ def polar_coat():
     m.tube([storm(a,.985) for a in angles],.010,'Pale rime',6,True)
     for k in range(14):
         a=(k+.4)*tau/14
-        spangle(m,storm(a,.54)+radial(a)*.008,a,.012 if k%2 else .019,
-                .021 if k%2 else .030,'Sea ice')
+        spangle(m,storm(a,.54)+radial(a)*.008,a,.019 if k%2 else .030,
+                .027 if k%2 else .044,'Pale rime')
     # Leather lamp-bearer's sash, silver rivets and a mounted hanging ring.
     path=[]
     for j in range(29):
@@ -134,6 +134,11 @@ def polar_coat():
     sector(m,lambda x,t: path[int(t)] + Vector((x,0,0)),[-.026,0,.026],range(29),'Sled leather')
     for t in (4,11,18,25):
         m.bead(path[t]+Vector((0,-.005,0)),(.011,.006,.012),'Burnished silver',8)
+    # A compass clasp catches the sash, with an enamel north star in relief.
+    hub = path[18] + Vector((0,-.018,0))
+    m.bead(hub,(.080,.022,.078),'Burnished silver',16)
+    m.bead(hub+Vector((0,-.014,0)),(.066,.018,.064),'Deep twilight',16)
+    spangle(m,hub+Vector((0,-.035,0)),0,.052,.077,'Aurora mint')
     m.done('Lumi · northern-lights storm cape', 'Body')
 
 
@@ -150,10 +155,26 @@ def storm_hem():
             'Fjord wool' if 31<i<52 else 'Deep twilight',True)
     for a in (-.20,.08,2.58,3.05):
         m.tube([snow(a,t)+radial(a)*.003 for t in (0,.16,.44,.7,.92,1)],.004,'Glacial braid',5)
+    # Two ribbons of polar light cross at the hem. Anchor both to the folds
+    # so the constellation wraps continuously round the back of the coat.
+    for phase,paint in ((0,'Aurora mint'),(1.6,'Amethyst sky')):
+        m.tube([snow(a,.78+.060*sin(6*a+phase))+radial(a)*.005 for a in angles],
+               .0055,paint,5,True)
+    for k in range(18):
+        a = k*tau/18-.06
+        large = k%3==0
+        spangle(m,snow(a,.43 if large else .54)+radial(a)*.006,a,
+                .028 if large else .012,.052 if large else .021,
+                'Pale rime' if large else 'Sea ice')
+    # Terminate the shoulder sash in a leather tab on the waist. The pin and
+    # the lantern pivot share the same socket as the coat turns.
+    pin=Vector((.284,-.217,.246))
+    m.tube([(.252,-.222,.296),(.264,-.221,.275),pin],.015,'Sled leather',8)
+    m.bead(pin,(.021,.021,.021),'Burnished silver',12)
     m.done('Lumi · expedition coat tails','Waist')
 
     m=Meshwork()
-    base=Vector((.291,-.161,.009))
+    base=Vector((.321,-.248,.009))
     # Brass stays frame an amber six-sided glass chamber. Roof and pointed foot
     # extend past the glass, so the cage reads in silhouette under weak light.
     def prism(profile,paint):
@@ -170,9 +191,10 @@ def storm_hem():
     for sign in (-1,1):
         m.tube([base+Vector((sign*x,0,z)) for x,z in ((.051,.118),(.053,.151),(.040,.182),
                                                        (.018,.197),(0,.197))],.005,'Burnished silver',6)
-    m.tube([base+Vector((0,0,.191)),(.267,-.151,.213),(.244,-.162,.235)],.009,'Sled leather')
+    m.tube([base+Vector((0,0,.191)),(.303,-.236,.222),pin],.010,'Sled leather')
     lantern=m.done('Lumi · six-pane solstice lantern','Waist')
-    moving_detail([lantern],'pendant',(.244,-.162,.235))
+    lantern['illuminated'] = True
+    moving_detail([lantern],'pendant',pin,motionAxis=(pin.x,pin.y,0))
 
 
 def parka_boot(socket):
@@ -196,8 +218,8 @@ def parka_boot(socket):
 
 
 def build_lumi():
-    paints([('Deep twilight','293154',.05,.64),('Fjord wool','384f70',.03,.74),
-            ('Polar teal','15766f',.05,.61),('Storm petrol','225065',.05,.61),
+    paints([('Deep twilight','343c68',.05,.64),('Fjord wool','405f87',.03,.74),
+            ('Polar teal','168d85',.05,.61),('Storm petrol','265f77',.05,.61),
             ('Pale rime','f7edd3',.02,.72),('Sea ice','a2d6cc',.09,.49),
             ('Glacial braid','3caaac',.15,.36),('Aurora mint','83e5aa',.10,.35),
             ('Amethyst sky','8e79bb',.10,.44),('Burnished silver','bdab83',.64,.32),
@@ -324,8 +346,17 @@ def greenhouse_bib():
                 edge.append(elliptical(.510,.424,a+flank+sign*.24*t,.351+.142*t))
             m.tube(edge,.011,'Mulled binding',6)
         m.bead(bib(a,.95)+radial(a)*.013,(.026,.017,.026),'Pollen gold',10)
-    # A cream bract emblem is sewn directly onto the center of the bib.
-    poinsettia(m,(0,-.431,.221),(0,-1,.12),.082,False,.14,False)
+    # Echo the basket on the bib with a red bloom, laurel and cream berries.
+    for sign in (-1,1):
+        for a,z in ((.33,.273),(.40,.169)):
+            stem=bib(sign*.13,.46)+radial(sign*.13)*.012
+            tip=elliptical(.525,.438,sign*a,z)
+            leaf=(tip-stem).normalized()
+            bract(m,stem,leaf,radial(sign*.23).cross(leaf).normalized(),radial(sign*.23),
+                  (tip-stem).length,.038,'Forest leaf','Leaf silk')
+        for a,t in ((.38,.70),(.45,.60),(.34,.40)):
+            m.bead(bib(sign*a,t)+radial(sign*a)*.012,(.014,)*3,'Snow petal',8)
+    poinsettia(m,(0,-.443,.192),(0,-1,.08),.154,True,.14,False)
     m.done('Alba · moss linen and greenhouse bib','Body')
 
 
@@ -364,8 +395,12 @@ def flower_basket():
             ((.031,.584,.414),(.02,.92,.40),.110,True)]
     for i,(p,n,r,red) in enumerate(blooms):
         c=Vector(p)
-        m.tube([c+Vector((-.04,-.06,-.14)),c],.009,'Forest leaf',5)
-        poinsettia(m,c,n,r,red,.33*i,False)
+        stem=c+Vector((-.04,-.06,-.14))
+        bloom=Meshwork()
+        bloom.tube([stem,c],.009,'Forest leaf',5)
+        poinsettia(bloom,c,n,r,red,.33*i,False)
+        flower=bloom.done(f'Alba · cut poinsettia {i}','Body')
+        moving_detail([flower], 'bloom', stem, f'Bloom{i}', candleIndex=i)
     for i in range(10):
         a=i*tau/10
         start=ring(a,(.223,.126),.28)
@@ -388,6 +423,9 @@ def split_apron():
         return elliptical(rx,ry,a,.253-(.287+.018*cos(2*a)-.018*abs(a))*t)
     arc=[-1.33+2.66*i/36 for i in range(37)]
     sector(m,apron,arc,(1,.965,.51,.17,0),lambda i,j:'Leaf silk' if j==0 else 'Sprout canvas')
+    # Follow the curved cut of the apron with contrasting woven tape.
+    for t,paint in ((.94,'Mulled binding'),(.89,'Petal cream')):
+        m.tube([apron(a,t)+radial(a)*.004 for a in arc],.005,paint,5)
     # Double patch pockets with contrasting welts, sized to take cut stems.
     for sign in (-1,1):
         center=sign*.63
@@ -409,14 +447,15 @@ def split_apron():
     stem=pocket(a,1)+radial(a)*.008
     n=radial(a)
     side=Vector((cos(a),sin(a),0))
-    for sign,height in ((-1,.048),(1,.061)):
-        tip=stem+side*sign*.020+UP*height
-        m.tube([stem-UP*.006,tip],.0025,'Garden laurel',5)
+    for sign,height in ((-1,.053),(1,.074)):
+        tip=stem+side*sign*.028+UP*height
+        m.tube([stem-UP*.006,tip],.004,'Forest leaf',5)
         for j in range(3):
             t=.22+j*.24
             start=stem.lerp(tip,t)
             lean=(side*((-1)**j)*.69+UP*.72).normalized()
-            bract(m,start,lean,side*.72-UP*.69,n,.019,.006,'Leaf silk',None)
+            bract(m,start,lean,side*.72-UP*.69,n,.031,.011,'Forest leaf',None)
+        m.bead(tip,(.014,)*3,'Scarlet bract',8)
     # A tied rear bow leaves the two mitten-sized pockets free.
     for sign in (-1,1):
         m.tube([(0,.327,.228),(sign*.041,.336,.242),(sign*.095,.329,.251),

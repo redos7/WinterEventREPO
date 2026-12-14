@@ -2,6 +2,7 @@
 from math import cos, sin, pi, tau
 import bpy
 from mathutils import Vector
+from mens import moving_detail
 
 
 # Values are paint swatches in sRGB. A metallic mounting is slightly rougher
@@ -363,7 +364,10 @@ def crown_sylvie():
         silk_ribbon(m,path,[.014,.036,.047,.049,.040,.030,.015],[(.12,0,1)]*len(path),'Peony')
         tail=[(sign*.013,.423,.044),(sign*.053,.448,.008),(sign*.116,.462,-.036),
               (sign*.135,.434,-.072),(sign*.171,.403,-.106)]
-        silk_ribbon(m,tail,[.016,.032,.041,.040,.029],[(1,.20,-.18)]*len(tail),'Rose satin')
+        ribbon=Meshwork()
+        silk_ribbon(ribbon,tail,[.016,.032,.041,.040,.029],[(1,.20,-.18)]*len(tail),'Rose satin')
+        tip=ribbon.done(f'Sylvie · satin ribbon {sign}','Head')
+        moving_detail([tip], 'ribbon', tail[0], f'BowTail{sign}', candleIndex=int(sign>0))
     m.bead((0,.440,.060),(.048,.030,.037),'Marzipan')
     return m.done('Sylvie · Sugar-plum diadem','Head')
 

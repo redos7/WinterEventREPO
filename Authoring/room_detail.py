@@ -77,6 +77,10 @@ def estate():
             # Close the daylight slit between the wall plate and sloping soffit.
             r.box('wood', x, 3.54, -10.75+side*3.25, width, .20, .165)
         r.box('wood', x, 3.36, -14, 2.83, .33, .16)
+        # The shop emblems hang from two rods in front of the gable tie.
+        for dx in (-.52, .52):
+            r.rod('iron', (x+dx, 3.38, -14.97), (x+dx, 3.38, -14.44), .033)
+        r.rod('gold', (x, 3.78, -14.98), (x, 3.78, -14.82), .047)
     # Tie the four side lintels into the gables, including the two end bays.
     for x in (-13, -5, 5, 13):
         r = rooms['ribbons' if x < 0 else 'hearth']
@@ -119,7 +123,23 @@ def estate():
         for side in (-1, 1):
             r.truss(x+side*w*.44, 3.46, z, half*2-.10, h-3.56, False, 'gold')
     rooms['tickets'].box('wood', -9, 3.34, -27.5, 2.84, .31, .155)
+    for x in (-11.9, -10.46, -9.03):
+        for y in (1.55, 2.55):
+            rooms['tickets'].box('wood', x, y, -35.37, .94, .10, .22)
+    # Axle between the two sides of the ticket press.
+    rooms['tickets'].rod('iron', (-9.29, 1.8, -34.32), (-9.09, 1.8, -34.32), .022)
+    # The sleigh's rear crossbar sits beyond the sides of the body.
+    for z in (-18.77, -17.71):
+        rooms['foyer'].rod('gold', (5.65, .72, z), (5.89, .635, z), .027)
+    # A leather loop through the dispatch tag, tied to the sleigh's raised back.
+    for x in (4.32, 4.68):
+        rooms['foyer'].rod('wood', (x, .94, -18.83), (4.81, 1.06, -18.81), .019)
+    # The exhibition engine's wheel gauge is narrower than the painted rails.
+    for z in (-28.88, -28.62):
+        rooms['station'].box('iron', 0, 1.13, z, 8.28, .07, .046)
     r = rooms['icehouse'] = Room()
+    for x, z in ((8, -32.8), (8, -29.5), (11, -29.5)):
+        r.disc('gold', x, .78, z, .085, .29, .058)
     r.box('wood', 9, 3.34, -27.5, 2.84, .31, .155)
     # Graduated collars distinguish the three turning plinths from the two fixed ends.
     for lamp, (x, y, nz) in lights.items():
@@ -160,7 +180,32 @@ def fittings(r, shell, items, edits):
     for node, kind, pos, size in items:
         x, y, z = pos
         width, height, depth = size
-        if kind == 'speaking_horn' and name == 'safe':
+        # Keep the feet outside the skirting and the uprights clear of wall posts.
+        if name == 'library' and kind == 'step_ladder':
+            edits[node] = [-.10, 0, 0, 1, 1, 1]
+            for dz in (-.3, .3):
+                r.box('iron', 223.92, 2.93, z+dz, .16, .065, .06)
+        elif name == 'library' and kind == 'bookshelf':
+            edits[node] = [0, 0, -.056, 1, 1, 1]
+        elif name == 'library' and kind == 'candelabra_stand' and x < 216.5 and abs(z+49) < .1:
+            edits[node] = [.07, 0, 0, 1, 1, 1]
+        elif name == 'floor' and kind == 'leather_armchair' and x < 157:
+            edits[node] = [-.145, 0, 0, 1, 1, 1]
+        elif name == 'belfry' and kind == 'step_ladder':
+            edits[node] = [0, 0, -.04, 1, 1, 1]
+        elif name == 'telegraph' and kind == 'hand_truck':
+            edits[node] = [0, 0, .07, 1, 1, 1]
+        elif name == 'telegraph' and kind == 'grandfather_clock':
+            edits[node] = [0, 0, -.04, 1, 1, 1]
+        elif name == 'wardrobe' and kind == 'steamer_trunk_stack':
+            edits[node] = [0, 0, .06, 1, 1, 1]
+        elif name == 'chest' and kind == 'wooden_crate':
+            edits[node] = [-.05, 0, 0, 1, 1, 1]
+        elif name == 'snowman' and kind == 'fir_decorated':
+            edits[node] = [.15, 0, 0, .78, 1, .78]
+        elif name == 'snowman' and kind == 'open_barrel':
+            edits[node] = [-.12, 0, 0, 1, 1, 1]
+        elif kind == 'speaking_horn' and name == 'safe':
             # Opposite bell mouths had been buried halfway inside the partition.
             direction = 1 if x > 249 else -1
             edits[node] = [direction*(depth/2-.022), 0, 0, 1, 1, 1]
@@ -216,7 +261,13 @@ def fittings(r, shell, items, edits):
             if kind == 'landscape_painting' and width < 1.54:
                 edits[node] = [0, 0, 0, 1.54/width, 1.54/width, 1]
             gap = (w/2-abs(x-cx) if side_wall else d/2-abs(z-cz)) - depth/2
-            if gap < 0:
+            if kind == 'tool_rack' and name in ('kitchen', 'range'):
+                # Bridge the projecting beam with mounting blocks at the ends.
+                offset = .15-gap
+                edits[node] = [nx*offset, 0, 0, 1, 1, 1]
+                for end in (-.55, .55):
+                    rail(end, y+height*.74, offset-depth/2-.075, .09, .09, .15, 'wood')
+            elif gap < 0:
                 edits[node] = [-nx*gap, 0, -nz*gap, 1, 1, 1]
             elif gap > .003:
                 for frac in (.26, .74):
@@ -260,7 +311,8 @@ def features(r, shell):
                 for side in (-1, 1):
                     r.box('gold', a, level+side*.209, rear+.046, u, .023, .019)
                     r.box('gold', a+side*(u/2-.01), level, rear+.046, .02, .418, .019)
-                    depth = z+d/2-rear-.10
+                    # In the library stop at the face of the bookcase.
+                    depth = .24 if name == 'library' else z+d/2-rear-.10
                     r.box('wood', a+side*u*.33, level, rear+.10+depth/2, .048, .052, depth)
             if kind == 'axle_mat':
                 r.ring('gold', a, top+.005, c, .446, .009, 24)
@@ -334,8 +386,67 @@ def features(r, shell):
                     r.rod('iron', (x+sign*3.79, level, z+dz), (x+sign*4, level, z+dz), .032)
 
 
+# The six brass pads and plinth are baked into the room mesh. Fit them and
+# their frame together in the wall bay to the left of the moving gate.
+RACK_X, RACK_SCALE = 192.35, .78
+
+
+def supports(rooms):
+    # The replacement halls already have baked fixtures. Close the gap between
+    # each shade, its brass collar and the bottom of its ceiling rod.
+    lamps = {
+        'mailrush': [(199.8, 4.7, z) for z in (-6.6, -3.2, .2, 3.6)] +
+                    [(192.1, 2.7, 6.45), (187.5, 2.6, -7.5), (195, 4.6, -5), (201, 4.4, -1)],
+        'scales': [(200, 6.8, -34.5), (200, 5.2, -45.7), (194, 4.2, -31)]
+    }
+    for name, points in lamps.items():
+        for x, y, z in points:
+            rooms[name].disc('gold', x, y+.15, z, .039, .27, .021)
+    # Wall bolts at both ends of the five bunting strings.
+    for i in range(5):
+        for x, z, dx in ((269.05, -50.5, -.07), (274.95, -49.9, .07)):
+            z += 5.5*i
+            rooms['curling'].rod('iron', (x, 4.15, z), (x+dx, 4.15, z), .035)
+    yard = rooms['snowman']
+    # Lantern loops, mitten ties and the backing under the gallery blueprint.
+    for x, z in ((244.34, 7.4), (255.66, 8.2)):
+        yard.disc('iron', x, 2.50, z, .021, .115)
+    for z in (2.7, 2.82):
+        yard.rod('wood', (244.12, 1.72, z), (244.12, 1.83, 2.7), .013)
+    yard.box('wood', 247.6, 3.15, -1.935, 2.53, 1.7, .07)
+    # Stand the instructions on the front edge of the cabinet so its lip
+    # cannot hide the bottom line from a player standing at the controls.
+    rooms['safe'].box('iron', 244.75, 2.64, -25, .14, .66, 2.65)
+    rooms['warehouse'].box('iron', 159.4, 5.2, -3.93, .41, .41, .20)
+    # Seat the hall lettering and order sheet on the walls behind them.
+    for room, x, y, z, w, h in (('mailrush', 181.5, 4.7, 4.97, 7.76, 1.86),
+                                ('scales', 202, 5.6, -29.03, 8.26, 2.06)):
+        r = rooms[room]
+        r.box('iron', x, y, z, w, h, .11)
+        for side in (-1, 1):
+            r.box('gold', x, y+side*(h/2-.05), z-.06, w-.09, .023, .016)
+    rooms['mailrush'].box('wood', 187.5, 1.95, -8.935, 2.16, 1.32, .043)
+    rooms['mailrush'].box('iron', 187.5, 2.91, -8.96, 2.56, .48, .12)
+    rooms['mailrush'].box('iron', 192.5, 3.25, 5.055, 3.85, .54, .11)
+    # The parcel stack stands on a little two-wheeled hand truck.
+    mail = rooms['mailrush']
+    mail.box('iron', 188, .079, 4.20, .93, .065, .43)
+    for x in (187.63, 188.37):
+        mail.rod('wood', (x-.04, .085, 4.38), (x+.04, .085, 4.38), .09)
+        mail.box('iron', x, .67, 4.387, .044, 1.21, .055)
+    mail.box('wood', 188, 1.265, 4.387, .81, .052, .062)
+    # Two continuous ledgers carry the six pads of the weights rack.
+    scales = rooms['scales']
+    for y in (.25, .48):
+        scales.box('wood', RACK_X, y, -29.32, 4.87*RACK_SCALE, .09, .52)
+    for dx in (-2.25, 0, 2.25):
+        x = RACK_X + dx*RACK_SCALE
+        scales.box('iron', x, .24, -29.21, .105, .48, .45)
+
+
 def design():
     rooms = estate()
+    estate_rooms = list(rooms)
     # Retired props remain in the original atlas. Only dress the live shells.
     replacements = json.loads((ROOT/'Authoring/quest/replace_layout.json').read_text())['rooms']
     shells = LAYOUT['shells'] + [dict(v, room=k, trim='iron') for k, v in replacements.items()]
@@ -357,7 +468,10 @@ def design():
             items.append((n['name'], mesh['name'][6:].split('.')[0], (x, y, -z), size))
         fittings(r, shell, items, edits)
         features(r, shell)
+    supports(rooms)
     return {
+        'estate': estate_rooms,
+        'rack': [RACK_X, RACK_SCALE],
         'fit': {k: [round(v, 6) for v in vs] for k, vs in edits.items()},
         'rooms': {k: [[p[0]]+[round(x, 5) for x in p[1:]] for p in r.parts] for k, r in rooms.items()}
     }

@@ -1,0 +1,31 @@
+{
+  "provider": "Meshy workspace",
+  "reference": "Nano Banana Pro, 1:1",
+  "generation": "Meshy 7.5, Ultra 2K, texture Meshy 7 2K, enhancement off, private, GLB",
+  "inputs": [
+    {
+      "file": "samovar.glb",
+      "download": "Meshy_AI_An_upright_antique_Russian_tea_samovar_20261214_texture.glb",
+      "sha256": "41121b78da8a23f675ea09db2ead65e9bea5500ae825f7f6cb83b9866f42dbee",
+      "sourceTriangles": 1007372,
+      "gameTriangles": 2200,
+      "prompt": "An upright antique Russian tea samovar with a plump red enamel oval urn belly decorated with a single large ivory snowflake and golden berry leaves. Bright brushed honey brass lid with black finial, brass pedestal foot, two symmetrical stout loop handles with dark wooden grips and a clearly protruding brass spigot with a T-shaped key facing forward. One vessel, no teapot. Single isolated stylized hand-painted 3D game prop for a cozy snowy Slavic Christmas market. Charming sturdy graphic silhouette, rich saturated colours, chunky bevels, artisan paint, gentle wear, soft diffuse light. Straight-on, slight view from above, entire object centered, fills square with small margin. Plain neutral grey backdrop. No lettering, no text, no base plane, no steam, no cast shadow, no extra items."
+    },
+    {
+      "file": "canes.glb",
+      "download": "Meshy_AI_A_squat_open_pine_green_ceramic_candy_20261214_texture.glb",
+      "sha256": "557d81de680e62844cf2efd185d3c6a8af397787dd3166d34c6efa786226e261",
+      "sourceTriangles": 1143758,
+      "gameTriangles": 1450,
+      "prompt": "A squat open pine green ceramic candy pot filled with five individual thick red-and-ivory spiral striped Christmas candy canes. Clear gaps between the curved hooked tops fanning out. Solid glazed emerald jar has a thick ivory lip, one golden eight-point star and hand-painted holly leaves with red berries. One object, jar takes up bottom half, curved candy canes upper half. Single isolated stylized hand-painted 3D game prop for a cozy snowy Slavic Christmas market. Charming sturdy graphic silhouette, rich saturated colours, chunky bevels, artisan paint, gentle wear, soft diffuse light. Straight-on, slight view from above, entire object centered, fills square with small margin. Plain neutral grey backdrop. No lettering, no text, no base plane, no steam, no cast shadow, no extra items."
+    },
+    {
+      "file": "mug.glb",
+      "download": "Meshy_AI_A_single_empty_cylindrical_old_fashioned_20261214_texture.glb",
+      "sha256": "675c578e24f9bc7933e48ad285d20b585daf6d3dd09a5a4131df5251fe55a331",
+      "sourceTriangles": 1049618,
+      "gameTriangles": 480,
+      "prompt": "A single empty cylindrical old-fashioned camping mug, deep cranberry red enamel, large hand-painted cream Nordic snowflake on the front, thin gold bands near the foot and rim, rolled dark rim and smooth ivory white inside. Stout curved C handle on right side with large round open hole. Flat bottom, straight walls, equal height and diameter. No saucer. Single isolated stylized hand-painted 3D game prop for a cozy snowy Slavic Christmas market. Charming sturdy graphic silhouette, rich saturated colours, chunky bevels, artisan paint, gentle wear, soft diffuse light. Straight-on, slight view from above, entire object centered, fills square with small margin. Plain neutral grey backdrop. No lettering, no text, no base plane, no steam, no cast shadow, no extra items."
+    }
+  ]
+}

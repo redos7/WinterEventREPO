@@ -11,7 +11,8 @@ import json, math, pathlib, struct, sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 layout = json.loads((ROOT / 'Authoring/quest/layout.json').read_text())
 quest = json.loads((ROOT / 'Server/data/quest.json').read_text())
-fits = json.loads((ROOT / 'Mod/Venue/rooms.json').read_text())['fit']
+detail = json.loads((ROOT / 'Mod/Venue/rooms.json').read_text())
+fits = detail['fit']
 shells = {s['room']: s for s in layout['shells']}
 shells.update(json.loads((ROOT/'Authoring/quest/replace_layout.json').read_text())['rooms'])
 retired = set(json.loads((ROOT/'Mod/Quest/wing.json').read_text())['retired'])
@@ -140,6 +141,15 @@ for room, s in shells.items():
             for bottom, top in solid_boxes:
                 if top[1]-bottom[1] >= h-.01 and min(overlap(lo,hi,bottom,top)[1:]) > 0:
                     gap = min(gap, max(lo[0]-top[0], bottom[0]-hi[0]))
+            # A mounting block can bridge the gap from a side wall across a pilaster.
+            for part in detail['rooms'].get(room, []):
+                if len(part) != 7 or gap <= .12:
+                    continue
+                _, x, y, z, width, height, depth = part
+                if abs(x-c[0])+width/2 < w/2-.002:
+                    continue
+                if min(hi[1], y+height/2) > max(lo[1], y-height/2) and min(hi[2], z+depth/2) > max(lo[2], z-depth/2):
+                    gap = min(gap, max(lo[0]-x-width/2, x-width/2-hi[0]))
             if gap > 0.12:
                 say(room, f'{a} hangs {gap:.2f} m off any wall')
         if a not in WALL_HUNG:

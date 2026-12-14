@@ -45,8 +45,10 @@ namespace StarlightCabaret
                 Rod(s,Gold,p*.39f-Z*.063f,p*(i%3==0?.31f:.36f)-Z*.063f,.012f);
             }
             for(int i=0;i<3;i++)Star(s,i==0?Lit:i==1?Blue:Ruby,Arc((i+1)*Tau/4)*.34f-Z*.09f,.096f);
-            Garland(s,V(-2.64f,1.48f,.12f),V(.48f,1.48f,.12f),.38f,Lit);
-            Garland(s,V(3.58f,1.48f,.12f),V(6.72f,1.48f,.12f),.38f,Lit);
+            foreach(float x in new[]{-2.64f,.66f,3.4f,6.72f})
+                Rod(s,Gold,V(x,1.48f,.09f),V(x,1.48f,.43f),.031f);
+            Garland(s,V(-2.64f,1.48f,.12f),V(.66f,1.48f,.12f),.38f,Lit);
+            Garland(s,V(3.4f,1.48f,.12f),V(6.72f,1.48f,.12f),.38f,Lit);
             for(int i=0;i<2;i++){
                 var hook=V(-3.74f+i*1.04f,1.83f,-8)-dial;
                 var color=i==0?Sky:Pine;

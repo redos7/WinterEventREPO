@@ -32,7 +32,7 @@ namespace StarlightCabaret
         void Stripe(float z,float width,Color c,string name)
         {
             var go=GameObject.CreatePrimitive(PrimitiveType.Quad);UnityEngine.Object.Destroy(go.GetComponent<Collider>());go.name=name;go.transform.SetParent(root,false);
-            go.transform.position=new Vector3(x,floor+.004f,z);go.transform.rotation=Quaternion.Euler(90,0,0);go.transform.localScale=new Vector3(width,.06f,1);var r=go.GetComponent<Renderer>();r.sharedMaterial=Flat(c);r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.transform.position=new Vector3(x,floor+.006f,z);go.transform.rotation=Quaternion.Euler(90,0,0);go.transform.localScale=new Vector3(width-.46f,.06f,1);var r=go.GetComponent<Renderer>();r.sharedMaterial=Flat(c);r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         TextMeshPro Text(Vector3 at,Vector3 facing,Vector2 size,float max,Color color,string name)
         {
@@ -53,9 +53,9 @@ namespace StarlightCabaret
             float w=((float)p["sheet"]["max"][0]-(float)p["sheet"]["min"][0]);
             Stripe((float)p["hog_near"],w,new Color(.85f,.12f,.1f,.9f),"Near hog line");Stripe((float)p["hog_far"],w,new Color(.85f,.12f,.1f,.9f),"Far hog line");
             Stripe(tee,w,new Color(.1f,.1f,.15f,.8f),"Tee line");Stripe((float)p["back"],w,new Color(.1f,.1f,.15f,.8f),"Back line");
-            var centre=GameObject.CreatePrimitive(PrimitiveType.Quad);UnityEngine.Object.Destroy(centre.GetComponent<Collider>());centre.transform.SetParent(root,false);centre.transform.position=new Vector3(x,floor+.004f,((float)p["hog_near"]+(float)p["back"])/2);centre.transform.rotation=Quaternion.Euler(90,0,0);
+            var centre=GameObject.CreatePrimitive(PrimitiveType.Quad);UnityEngine.Object.Destroy(centre.GetComponent<Collider>());centre.transform.SetParent(root,false);centre.transform.position=new Vector3(x,floor+.007f,((float)p["hog_near"]+(float)p["back"])/2);centre.transform.rotation=Quaternion.Euler(90,0,0);
             centre.transform.localScale=new Vector3(.03f,(float)p["back"]-(float)p["hog_near"],1);centre.GetComponent<Renderer>().sharedMaterial=Flat(new Color(.1f,.1f,.15f,.5f));
-            var near=Text(new Vector3(x+((float)p["sheet"]["min"][0]-x)+.6f,floor+.02f,(float)p["hog_near"]-.35f),Vector3.up,new Vector2(1.6f,.3f),1.2f,new Color(.85f,.12f,.1f,.9f),"Near hog label");near.transform.rotation=Quaternion.Euler(90,0,0);near.text="ОТПУСТИТЬ ДО ЛИНИИ";
+            var near=Text(new Vector3(x-w*.25f,floor+.02f,(float)p["hog_near"]-.35f),Vector3.up,new Vector2(1.6f,.3f),1.2f,new Color(.85f,.12f,.1f,.9f),"Near hog label");near.transform.rotation=Quaternion.Euler(90,0,0);near.text="ОТПУСТИТЬ ДО ЛИНИИ";
             // The score, big over the house on the end wall; a shout over the house for what just happened.
             var b=(JArray)room["board"];var boardAt=new Vector3((float)b[0],(float)b[1],(float)b[2]);float yaw=(float)b[3]*Mathf.Deg2Rad;var n=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
             score=Text(boardAt+Vector3.down*1.25f,n,new Vector2(5f,.8f),3f,Color.white,"Curling score");

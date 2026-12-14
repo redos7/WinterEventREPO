@@ -337,6 +337,38 @@ def smooth_normals(verts,faces):
         L=math.sqrt(sum(c*c for c in n)) or 1;out.append([round(n[0]/L,3),round(n[1]/L,3),round(n[2]/L,3)])
     return out
 
+def supported_snow(layout, name, vertices, faces):
+    """Trim whole decorative islands, preserving the six-vertex groups used by SnowShedding."""
+    rough = [p['at'] for p in layout['props'] if p['model'] in ('FirewoodStack', 'Sleigh')]
+    links = {}
+    for face in faces:
+        for i in face:
+            links.setdefault(i, set()).update(face)
+    drop = set()
+    while links:
+        seed = next(iter(links))
+        island, pending = set(), [seed]
+        while pending:
+            i = pending.pop()
+            if i in links:
+                island.add(i)
+                pending.extend(links.pop(i))
+        x,y,z = vertices[seed]
+        # ClockTower.Strip replaces the original turret after this bake.
+        turret = abs(x)<2 and -30.2<z<-26 and y>4
+        # The glass dome has no eave underneath its crown.
+        dome = name == 'Grounds icicles' and (x-17)**2+(z+10.7)**2 < 1.5**2 and y>4
+        # The height raster can bridge empty space at the ends of logs and runners.
+        over_prop = any(abs(x-px)<1.6 and abs(z-pz)<1.6 for px,pz in rough)
+        # A single isolated raster quad has no supporting lip of its own.
+        fleck = name == 'Grounds snow caps' and (len(island)<=4 or (over_prop and len(island)<24))
+        if turret or dome or fleck:
+            drop.update(island)
+    keep = [i for i in range(len(vertices)) if i not in drop]
+    index = {old:new for new,old in enumerate(keep)}
+    return [vertices[i] for i in keep], [[index[i] for i in f] for f in faces if f[0] in index]
+
+
 def build(layout,cab,estate=None):
     """[(name, material, vertices, triangles, normals)], and a short summary."""
     estate=estate or W.estate(lambda n:not any(w in n.lower() for w in ('sky','aurora','cirrus','lunar','horizon')))
@@ -376,6 +408,9 @@ def build(layout,cab,estate=None):
     for n in roofs:
         t=[t for _,t in estate[n]]
         summary['icicles '+n.split(' | ')[0]]=icicles(t,iv,ifc,sum(map(ord,n))+7,limit=90,avoid=lipsq,covered=lambda x,z,y,n=n:covered(x,z,y,n))
+    cv,cf=supported_snow(layout,'Grounds snow caps',cv,cf)
+    iv,ifc=supported_snow(layout,'Grounds icicles',iv,ifc)
+    ev,ef=supported_snow(layout,'Grounds eave snow',ev,ef)
     parts=[('Grounds snow caps','Fresh snow',cv,cf,smooth_normals(cv,cf)),('Grounds icicles','Frost star',iv,ifc,smooth_normals(iv,ifc)),
            ('Grounds eave snow','Fresh snow',ev,ef,smooth_normals(ev,ef))]
     return parts,summary

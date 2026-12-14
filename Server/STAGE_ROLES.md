@@ -17,6 +17,12 @@ Assignments belong to the current connection, not a claimed nickname/Steam ID.
   Host speech near the dock or while holding it is routed through hall speakers;
   the avatar's original spatial source is reduced to 35% while amplified.
 
+The host desk's «Фейерверк» button sends `{"action":"quest","command":{"do":"fireworks"}}` through the existing transport.
+Only a current host may start the show. The world publishes the last cue's end tick in
+`stage_roles.fireworks_until` (zero before the first show). All clients use the room clock to draw the same
+16-second sequence, including guests joining halfway through. The cue expires without changing quest
+progress and does not survive a server restart. Older worlds omit the key, hiding the button.
+
 The projector renders the shared scene from the operator's replicated position,
 yaw and pitch; it is not compressed video/screen sharing. No UI is captured.
 Camera rendering is capped at 20 Hz to a shared 1280×720 texture; the screen itself

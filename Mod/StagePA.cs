@@ -19,7 +19,7 @@ namespace StarlightCabaret {
   // one point between two speakers), and the spacings are uneven so that the small combs the copies make do not line
   // up into one ringing tone. Whole milliseconds: Unity's echo filter takes no fraction (29.98 reads back as 29).
   internal static readonly (string name,Vector3 at,float gain,float delay)[] Hall={
-   ("front left",new Vector3(-3.8f,1.62f,4.5f),.62f,0),("front right",new Vector3(3.8f,1.62f,4.5f),.62f,0),
+   ("front left",new Vector3(-4.26f,1.62f,4.22f),.62f,0),("front right",new Vector3(4.26f,1.62f,4.22f),.62f,0),
    ("fill left",new Vector3(-1.6f,.8f,3.95f),.10f,0),("fill right",new Vector3(1.6f,.8f,3.95f),.10f,0),
    ("side left",new Vector3(-6.96f,2.8f,0),.42f,11),("side right",new Vector3(6.96f,2.8f,0),.42f,16),
    ("side left back",new Vector3(-6.96f,2.8f,-3.66f),.42f,19),("side right back",new Vector3(6.96f,2.8f,-3.66f),.42f,24),

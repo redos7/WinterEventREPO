@@ -69,7 +69,7 @@ namespace StarlightCabaret
             K.Text(root, "Mail stamp key", buttons[2] + Vector3.up * .14f, deskFacing, new Vector2(.6f, .16f), .6f, new Color(.95f, .5f, .9f), font, owned).text = "ШТАМП";
             padText = K.Text(root, "Mail scale slip", pad.center + Vector3.up * .55f, deskFacing, new Vector2(1.0f, .45f), .9f, new Color(1f, .9f, .7f), font, owned);
             deskClock = K.Text(root, "Mail desk clock", noticeAt + Vector3.up * .82f + noticeNormal * .05f, Quaternion.LookRotation(-noticeNormal), new Vector2(1.2f, .25f), 1f, new Color(1f, .85f, .5f), font, owned);
-            wagonSign = K.Text(root, "Mail wagon sign", new Vector3(wagon.center.x, wagon.max.y + .45f, wagon.min.z - .45f), Quaternion.LookRotation(Vector3.forward), new Vector2(3.6f, .5f), 3f, new Color(1f, .88f, .55f), font, owned);
+            wagonSign = K.Text(root, "Mail wagon sign", new Vector3(wagon.center.x, wagon.max.y + .45f, wagon.min.z - .51f), Quaternion.LookRotation(Vector3.forward), new Vector2(3.6f, .5f), 3f, new Color(1f, .88f, .55f), font, owned);
             wagonSign.text = "ПОЧТОВЫЙ ВАГОН · транзит и мешки";
             // The hall's big sign over the belt, readable from the door of every part of the hall.
             var sign = K.Text(root, "Mail hall sign", new Vector3(lamp.center.x, 4.7f, lamp.center.z + 6.9f), Quaternion.LookRotation(Vector3.forward), new Vector2(7.5f, 1.6f), 6f, new Color(1f, .86f, .5f), font, owned);

@@ -25,7 +25,7 @@ namespace StarlightCabaret
         Section section;static Section lastHost=Section.Evening;
         readonly Dictionary<Section,RectTransform> roots=new Dictionary<Section,RectTransform>();
         readonly List<(Section section,MenuButton button)> tabs=new List<(Section,MenuButton)>();
-        TextMeshProUGUI title,hall,notice;MenuButton back;
+        TextMeshProUGUI title,hall,notice;MenuButton back,fireworks;
         internal static QuestConsole Shown;
         internal static bool DeskOpen=>Shown&&Shown.isActiveAndEnabled;
         /// A field of the desk has the keyboard: Esc lets go of the field instead of closing the desk.
@@ -59,10 +59,20 @@ namespace StarlightCabaret
             hall=kit.Text("Hall count",layer,W-250,17,234,15,13.5f,DeskKit.Ink,TextAlignmentOptions.Right);
             BuildTabs();
             if(host)BuildHostBar();else BuildOperatorBar();
-            notice=kit.Text("Desk notice",layer,110,Foot+14,W-126,15,12.5f,DeskKit.Dim,TextAlignmentOptions.Right);
             back=popup.okButton;back.transform.SetParent(layer,false);back.maxWidth=float.PositiveInfinity;back.transform.localScale=Vector3.one*.74f;kit.Place(back,16,Foot+14);
+            float left=110;
+            if(host&&HallFireworks.Supported)
+            {
+                fireworks=kit.Button(layer,"Фейерверк",LaunchFireworks,.63f);
+                left+=kit.Place(fireworks,left,Foot+14)+42;
+            }
+            notice=kit.Text("Desk notice",layer,left,Foot+14,W-left-16,15,12.5f,DeskKit.Dim,TextAlignmentOptions.Right);
             opened=Time.unscaledTime;
             var under=Under(page);beneath=under?under.GetComponent<CanvasGroup>():null;if(beneath){beneathAlpha=beneath.alpha;beneath.alpha=0;}
+        }
+        void LaunchFireworks()
+        {
+            if(HallFireworks.Remaining<=0)Do(new JObject{{"do","fireworks"}});
         }
         void BuildTabs()
         {
@@ -162,6 +172,13 @@ namespace StarlightCabaret
         void Refresh(bool force)
         {
             if(host)RefreshHostBar();else RefreshOperatorBar();
+            if(fireworks)
+            {
+                int seconds=Mathf.CeilToInt(HallFireworks.Remaining);
+                DeskKit.Relabel(fireworks,seconds>0?"Салют · "+seconds+" с":"Фейерверк");
+                DeskKit.Colour(fireworks,seconds>0?DeskKit.Dim:DeskKit.Gold);
+                kit.Place(fireworks,110,Foot+14);
+            }
             switch(section)
             {
                 case Section.Evening:RefreshEvening(force);break;
@@ -187,6 +204,12 @@ namespace StarlightCabaret
             float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
             string say=NativeCabaretClient.LastErrorAt>opened&&since<5?Refusal(NativeCabaretClient.LastError):"";
             if(say.Length==0&&Time.unscaledTime<ScreenConsole.InputErrorUntil)say=ScreenConsole.InputError;
+            if(say.Length==0&&fireworks&&(HallFireworks.Remaining>0||DeskKit.Over((RectTransform)fireworks.transform)))
+            {
+                DeskKit.Say(notice,HallFireworks.Remaining>0?"Посмотрите вверх над сценой · Esc — закрыть":"Запустить салют над сценой · 16 секунд");
+                DeskKit.Tint(notice,DeskKit.Gold);
+                return;
+            }
             Color tone=DeskKit.Hot;
             if(say.Length==0&&confirming!=null&&Time.unscaledTime<confirmUntil){say="Ещё раз «Точно?» — "+confirmWhat+" ("+Mathf.CeilToInt(confirmUntil-Time.unscaledTime)+" с)";tone=DeskKit.Gold;}
             else if(say.Length==0){say=Hint.Length>0?Hint:Idle();tone=DeskKit.Dim;}
@@ -237,6 +260,7 @@ namespace StarlightCabaret
                 case "hunt_idle":return "Поиск сейчас не идёт";
                 case "no_hiding_places":return "Сейчас некуда прятать — попробуйте ещё раз";
                 case "too_many_teams":return "Получается больше восьми команд — увеличьте размер";
+                case "fireworks_running":return "Салют уже идёт";
                 case "host_required":return "Нужна роль ведущего";
                 case "operator_required":return "Нужна роль оператора";
                 case "target_not_joined":case "not_joined":return "Игрок уже вышел";

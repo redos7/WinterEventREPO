@@ -106,6 +106,10 @@ public class StallRepairCheck : BaseUnityPlugin {
         Shot("side-support",new Vector3(19.35f,.59f,-28.55f),new Vector3(20.25f,.82f,-26.4f),43);
         Shot("menu-close",new Vector3(17.85f,1.22f,-26.54f),new Vector3(18.9058037f,.8466f,-27.0250854f),46);
         Shot("sign-close",new Vector3(17.8088017f,2.6782f,-24.986496f),new Vector3(19.1888f,2.7382f,-24.986496f),41);
+        Shot("hooks",new Vector3(19.1f,1.49f,-24.25f),new Vector3(20.14f,2.06f,-24.11f),44);
+        Shot("candy",new Vector3(18.21f,1.24f,-24.88f),new Vector3(19.29f,.925f,-24.87f),33);
+        Shot("shelf-left",new Vector3(19.82f,1.41f,-24.1f),new Vector3(21.09f,1.34f,-24.1f),42);
+        Shot("kettle",new Vector3(18.04f,1.24f,-23.89f),new Vector3(19.22f,1.02f,-24.02f),34);
         Shot("samovar",new Vector3(18.05f,1.60f,-23.6f),new Vector3(19.65f,1.45f,-23.9f),46);
 
         var life=body.GetComponent(T("MarketStallLife"));

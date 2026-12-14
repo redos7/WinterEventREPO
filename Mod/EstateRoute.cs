@@ -11,8 +11,9 @@ namespace StarlightCabaret
         internal Transform Sleeve(Transform person,int outfit,bool skate=false,bool lamp=false)
         {
             var s=new Shape();
-            var elbow=V(.046f,-.267f,.021f);
-            var wrist=elbow+(skate?V(.111f,-.084f,.225f):V(.018f,-.20f,.075f));
+            // Bend out from the hip so even the resting cuff clears the pouch.
+            var elbow=V(.105f,-.255f,.021f);
+            var wrist=elbow+(skate?V(.111f,-.084f,.225f):V(.058f,-.195f,.075f));
             var hand=wrist+(wrist-elbow).normalized*.064f;
             Gem(s,Oak,O,.086f,.104f,.098f,12);
             Rod(s,Oak,O,elbow,.086f,.067f);
@@ -29,7 +30,7 @@ namespace StarlightCabaret
             // A strapped hip pouch covers it even when the arm is raised.
             string wool=new[]{Pine,Red,Sky,Ink,Oak}[outfit%5];
             var pouch=new Shape();
-            var hip=V(.186f,.775f,.02f);
+            var hip=V(.177f,.775f,.02f);
             Rod(pouch,Oak,hip+V(-.03f,.278f,-.048f),hip,.034f);
             pouch.Box(Oak,hip,V(.102f,.195f,.221f));
             pouch.Box(wool,hip+V(.056f,.049f,0),V(.019f,.101f,.22f));

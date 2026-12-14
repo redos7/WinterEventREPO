@@ -2,6 +2,12 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## Фейерверк над сценой
+
+Ведущий может нажать **Esc → Ведущий → Фейерверк** в любом разделе пульта. Закройте меню и посмотрите вверх над сценой через стеклянную крышу. За 16 секунд в небе раскроются разноцветные пионы, кольца со снежинками, россыпи трещащих звёзд и золотые ивы. На кнопке идёт обратный отсчёт до следующего запуска.
+
+Для запуска нужен обновлённый серверный мир. Чтобы видеть и слышать салют, обновите мод у всех участников.
+
 ## Зимняя лавка, вывески и напитки в 2.28.3
 
 У лавки появились резные вставки и звезда на коньке. Под фонарём снова видны кружки, пряники и кот на пледе. При покупке звенит колокольчик и над прилавком вспыхивают маленькие звёзды.
@@ -203,7 +209,13 @@ Behind the west wrapping workshop is the dead-letter archive. Follow the stair t
 
 ## Meteor watch
 
-Use **E** at the brass telescope to turn its mount. The comet bearing starts a short meteor shower above the northern grounds. The moving trails are visible from the courtyard and through the observatory roof. The telescope can be cycled for another show.
+Use **E** at the brass telescope until it points at the comet. Look north through the glass roof or from the courtyard. A blue comet crosses above the moon, followed by nine shooting stars and a golden fireball that splits apart. Cycle the telescope again after 8.2 seconds to repeat the show. On clear stretches of sky you can also catch individual flybys without using the telescope.
+
+## After dark on the estate
+
+Watch the lamps around the frozen pond. When they wink out in sequence, a snowflake forms above the ice and drifts away. Elsewhere, a path lamp may sputter and relight, paper lanterns rise above the courtyard, ice crystals spiral up from the wells, and trails of gold ink travel from the archive ledger to the shelves.
+
+These events are cosmetic and use the room clock. Everyone with the updated mod can watch together, including guests arriving mid-event. No server update is needed for these effects.
 
 ## Candlelight encore
 

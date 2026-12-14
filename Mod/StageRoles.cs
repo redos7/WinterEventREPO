@@ -49,6 +49,7 @@ namespace StarlightCabaret {
    screenMaterial=new Material(Shader.Find("Unlit/Texture")??Shader.Find("Sprites/Default"));screenMaterial.mainTexture=picture;screen.GetComponent<Renderer>().sharedMaterial=screenMaterial;screen.SetActive(false);
    var go=new GameObject("Operator projector camera");go.transform.SetParent(transform,false);go.AddComponent<StageBroadcastCamera>();broadcastCamera=go.AddComponent<Camera>();broadcastCamera.enabled=false;
    gameObject.AddComponent<ScreenVideo>().Bind(transform);
+   gameObject.AddComponent<HallFireworks>();
   }
   void LateUpdate(){if(hall==null||!screen)return;props.Frame();HallAcoustics.Tick();int actor=(int?)NativeCabaretClient.World?["stage_roles"]?["broadcast"]??0;var p=Player(actor);bool showing=NativeCabaretClient.Viewing&&actor>0&&p!=null;
    // The host's video (ScreenVideo, 2.19) has the screen while it is on: its picture, or its loading card in front.

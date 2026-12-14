@@ -13,7 +13,7 @@ namespace StarlightCabaret
     // and now and then a falling star. The map's own star field and moon are emptied, not hidden: the sky
     // layers' visibility belongs to VenueSky.
     [DefaultExecutionOrder(15750)]
-    internal sealed class NightSky : MonoBehaviour
+    internal sealed partial class NightSky : MonoBehaviour
     {
         // Must match Authoring/sky_art.py, or the constellations leave the Milky Way that is painted for them.
         const float Latitude = 62f * Mathf.Deg2Rad, Sidereal = 5.7f;
@@ -46,9 +46,6 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         Star[] stars = Array.Empty<Star>(); Mesh starMesh; Color32[] starColours; int lively; float nextTwinkle;
         Material[] veils = Array.Empty<Material>(); float[] veilBase = Array.Empty<float>(); float surge;
-        Mesh fallMesh; Vector3[] fallAt; Color32[] fallColours; MeshRenderer fallRenderer;
-        float fallNext, fallBegan, fallLasts, fallArc, fallWide; Vector3 fallFrom, fallAlong; Color fallTint; bool falling;
-
         static Color Hex(int rgb) => new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1);
         /// A direction in the venue's sky (x east, y up, z north) for a place among the stars.
         internal static Vector3 Among(float raHours, float decDegrees)
@@ -77,7 +74,6 @@ namespace StarlightCabaret
             if (disc) Moon(dome, disc, shader);
             if (curtain) Aurora(curtain);
             Falling(field, shader);
-            fallNext = Time.time + UnityEngine.Random.Range(14f, 30f);
             Debug.Log("[Starlight Cabaret] Night sky: " + StarCount + " stars (" + Constellation + " named), moon " + (MoonShown ? "with glow" : "as in the map") + ", " + veils.Length + " aurora curtains");
         }
 
@@ -194,40 +190,6 @@ namespace StarlightCabaret
             if (m.HasProperty("_BaseColor")) { var c = m.GetColor("_BaseColor"); c.a = a; m.SetColor("_BaseColor", c); }
         }
 
-        // ---- falling stars ------------------------------------------------------------------------
-        void Falling(Transform field, Shader shader)
-        {
-            var streak = new Texture2D(64, 8, TextureFormat.RGBA32, false) { name = "Falling star", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(streak);
-            var px = new Color32[64 * 8];
-            for (int y = 0; y < 8; y++) for (int x = 0; x < 64; x++)
-            {
-                float along = x / 63f, across = Mathf.Abs(y - 3.5f) / 3.5f;
-                // Tail at u = 0, head at u = 1.
-                px[y * 64 + x] = new Color(1, 1, 1, Mathf.Pow(along, 2.4f) * Mathf.Exp(-across * across * 3.2f));
-            }
-            streak.SetPixels32(px); streak.Apply(false, true);
-            var paint = new Material(shader) { name = "Falling star", mainTexture = streak, renderQueue = 1001 }; owned.Add(paint);
-            fallAt = new Vector3[4]; fallColours = new Color32[4];
-            fallMesh = new Mesh { name = "Falling star" }; owned.Add(fallMesh); fallMesh.MarkDynamic();
-            fallMesh.vertices = fallAt; fallMesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) }; fallMesh.colors32 = fallColours;
-            fallMesh.triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 }; fallMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 4000);
-            fallRenderer = Layer(field, "Night sky falling star", fallMesh, paint); fallRenderer.enabled = false;
-        }
-        /// One now (for the probe and for the telescope scene, if it wants more).
-        internal static void Fall(bool bolide = false) { if (instance) instance.Begin(bolide); }
-        void Begin(bool bolide)
-        {
-            if (fallMesh == null) return;
-            float a = UnityEngine.Random.Range(0, Mathf.PI * 2), high = UnityEngine.Random.Range(.55f, 1.25f);
-            fallFrom = new Vector3(Mathf.Cos(a) * Mathf.Cos(high), Mathf.Sin(high), Mathf.Sin(a) * Mathf.Cos(high));
-            // Mostly downward, a little across.
-            var side = Vector3.Cross(Vector3.up, fallFrom).normalized; var down = Vector3.Cross(fallFrom, side);
-            fallAlong = (-down * UnityEngine.Random.Range(.6f, 1f) + side * UnityEngine.Random.Range(-.8f, .8f)).normalized;
-            fallArc = bolide ? UnityEngine.Random.Range(.55f, .8f) : UnityEngine.Random.Range(.22f, .42f); fallLasts = bolide ? UnityEngine.Random.Range(1.5f, 2.1f) : UnityEngine.Random.Range(.55f, .95f);
-            fallWide = bolide ? 1.5f : .55f; fallTint = bolide ? new Color(.72f, 1f, .82f, 1f) : new Color(.93f, .96f, 1f, 1f);
-            fallBegan = Time.time; falling = true; Fallen++; if (fallRenderer) fallRenderer.enabled = true;
-        }
-
         void Update()
         {
             float t = Time.time;
@@ -261,18 +223,11 @@ namespace StarlightCabaret
                     }
                 }
             }
-            if (fallMesh == null) return;
-            if (!falling) { if (t >= fallNext) { Begin(UnityEngine.Random.value < .1f); fallNext = t + UnityEngine.Random.Range(40f, 90f); } return; }
-            float life = (t - fallBegan) / fallLasts;
-            if (life >= 1) { falling = false; if (fallRenderer) fallRenderer.enabled = false; return; }
-            // The head runs along a great circle; the tail follows, a quarter of the arc long.
-            Vector3 On(float arc) => (fallFrom * Mathf.Cos(arc) + fallAlong * Mathf.Sin(arc)).normalized * (Shell - 2);
-            float headArc = fallArc * life, tailArc = Mathf.Max(0, headArc - fallArc * .28f);
-            Vector3 head = On(headArc), tail = On(tailArc), across = Vector3.Cross(head.normalized, (head - tail).normalized).normalized * fallWide;
-            fallAt[0] = tail - across; fallAt[1] = head - across; fallAt[2] = head + across; fallAt[3] = tail + across;
-            float shine = Mathf.Sin(Mathf.Clamp01(life) * Mathf.PI); shine = Mathf.Pow(shine, .6f);
-            Color32 tone = new Color(fallTint.r, fallTint.g, fallTint.b, shine); fallColours[0] = fallColours[1] = fallColours[2] = fallColours[3] = tone;
-            fallMesh.vertices = fallAt; fallMesh.colors32 = fallColours;
+            if (fallMesh && hall.Visible)
+            {
+                int clock = FlightClock();
+                DrawSky(clock, PostRules.Age(clock,post.Read(6)));
+            }
         }
     }
 }

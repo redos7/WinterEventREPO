@@ -27,6 +27,21 @@ namespace StarlightCabaret
         static Vector3 Triple(JToken values, int i) =>
             new Vector3((float)values[i], (float)values[i+1], (float)values[i+2]);
 
+        // The plinth and pads are seven boxes in the baked scales room.
+        // Only move the complete original rack, never part of a revised mesh.
+        internal void FitRack(Mesh mesh)
+        {
+            var vertices = mesh.vertices;
+            bool InRack(Vector3 p) => p.x > 193 && p.x < 198 && p.y > .24f && p.y < .60f && p.z > -29.65f && p.z < -29;
+            int count = 0;
+            foreach (var index in mesh.triangles) if (InRack(vertices[index])) count++;
+            if (count != 7*36) return;
+            float center = (float)data["rack"][0], scale = (float)data["rack"][1];
+            for (int i = 0; i < vertices.Length; i++)
+                if (InRack(vertices[i])) vertices[i].x = center + (vertices[i].x - 195.5f)*scale;
+            mesh.vertices = vertices;
+        }
+
         internal void Fit(Transform instance)
         {
             var fit = data["fit"][instance.name];
@@ -64,8 +79,11 @@ namespace StarlightCabaret
             return paints[paint] = mat;
         }
 
-        internal IEnumerable<string> Build(Transform parent)
+        internal IEnumerable<string> Build(Transform estate, Transform wing)
         {
+            // The wing is hidden for cameras on the estate. Keep the estate's fixtures
+            // with their buildings so that their supports stay visible from the yard.
+            var onEstate = new HashSet<string>(data["estate"].ToObject<string[]>());
             foreach (var room in ((JObject)data["rooms"]).Properties())
             {
                 var batch = new Batch();
@@ -78,7 +96,7 @@ namespace StarlightCabaret
                 var mesh = batch.Make("Detail • " + room.Name);
                 owned.Add(mesh);
                 var child = new GameObject(mesh.name);
-                child.transform.SetParent(parent, false);
+                child.transform.SetParent(onEstate.Contains(room.Name) ? estate : wing, false);
                 child.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = child.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials = batch.Materials.ToArray();

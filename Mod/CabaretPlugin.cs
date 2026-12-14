@@ -112,7 +112,7 @@ namespace StarlightCabaret
                     root.AddComponent<FestiveLights>();
                     root.AddComponent<ClockTower>();
                     root.AddComponent<Signboards>();
-                    root.AddComponent<NightSky>();
+                    root.AddComponent<NightSky>().Bind(hall,post);
                     root.AddComponent<MoonLight>();
                     root.AddComponent<HallLightScenes>().Bind(hall);
                     root.AddComponent<Grounds>().Bind(hall);
@@ -233,10 +233,11 @@ namespace StarlightCabaret
         {
             var g=hall.Gifts[i];
             g.localRotation=giftRotations[i];
+            g.localScale=Vector3.one;
             if(state>0 && state<=hall.Tables.Count)
             {
-                // Each parcel has a fixed corner, including when several move to the same table.
-                float a=i*Mathf.PI*.5f;g.localPosition=hall.Tables[state-1].localPosition+new Vector3(.31f*Mathf.Cos(a),.79f,.31f*Mathf.Sin(a));return;
+                g.localScale=Vector3.one*.40f;
+                g.localPosition=hall.GiftPlaces[state-1,i];return;
             }
             if(state<0)
             {

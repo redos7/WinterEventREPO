@@ -50,6 +50,7 @@ namespace StarlightCabaret
         // them of lumps of snow has no such blocks, and then neither has the prediction.
         readonly List<BoxCollider> snowmenAsBlocks = new List<BoxCollider>();bool snowmenBuilt;
         public void SnowmenStandBuilt(bool built){if(built==snowmenBuilt)return;snowmenBuilt=built;foreach(var box in snowmenAsBlocks)if(box)box.enabled=!built;}
+        public Vector3[,] GiftPlaces { get; private set; }
         public readonly List<Transform> Gifts = new List<Transform>();
         public readonly List<Light> TableLights = new List<Light>();
         public readonly List<MeshRenderer> AudienceStars = new List<MeshRenderer>();
@@ -94,7 +95,6 @@ namespace StarlightCabaret
                         FlameSurface.ShapeVenueFlame(meshes[i], palettes[i][0] == wickSurface);
                 }
                 BuildRoom();
-                sky.Bind(Root.transform);
                 Practicals=new VenuePracticalLights(Root, materials, fireSurface);
             }
             catch { Dispose(); throw; }
@@ -315,13 +315,15 @@ namespace StarlightCabaret
                     renderer.reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
                     renderer.SetPropertyBlock(nightBounce);
                     if(name=="Lunar mare" || name=="Moon and aurora sky" || palettes[i].Any(m=>m.renderQueue>=2800))renderer.shadowCastingMode=ShadowCastingMode.Off;
-                    if(name==(string)extra["stageMesh"] || name=="Frostline road deck")go.AddComponent<MeshCollider>().sharedMesh=meshes[i];
+                    if(name==(string)extra["stageMesh"] || name=="Frostline road deck" || name=="Glasswater creek and moraine")go.AddComponent<MeshCollider>().sharedMesh=meshes[i];
                     if(name.StartsWith("Audience star ",StringComparison.Ordinal))AudienceStars.Add(renderer);
                     if(name.StartsWith("Festival light ",StringComparison.Ordinal))
                         FestivalStars[int.Parse(name.Substring("Festival light ".Length))]=renderer;
                     if(name.StartsWith("Seat ",StringComparison.Ordinal))
                         Seats[int.Parse(name.Substring(5))-1]=go.transform;
                     if(name.StartsWith("Table ",StringComparison.Ordinal))Tables.Add(go.transform);
+                    // Leave the stage lip and the neighbouring present clear, including the bows.
+                    if(name=="Parcel 01")go.transform.localPosition+=new Vector3(.23f,0,.31f);
                     if(name.StartsWith("Parcel ",StringComparison.Ordinal))Gifts.Add(go.transform);
                 }
                 else
@@ -354,6 +356,7 @@ namespace StarlightCabaret
                 var light=go.AddComponent<Light>();light.type=LightType.Point;light.color=new Color(1f,.62f,.31f);light.intensity=.85f;light.range=2.9f;light.shadows=LightShadows.None;
             }
             if(Seats.Any(t=>!t))throw new InvalidDataException("Missing cabaret chair");
+            SetGiftPlaces();
             foreach(var g in extra["colliders"])
             {
                 var o=Child((string)g["name"]+" collision");o.transform.localPosition=V(g["center"]);
@@ -410,9 +413,41 @@ namespace StarlightCabaret
 
         /// Whether the venue is drawn (SetVisible): lights switched on and off by others follow it (HallLightScenes).
         public bool Visible { get; private set; } = true;
+        // Reserve a fixed spot for each parcel in the gaps between cups, around the
+        // central lantern. Tables have either two or three different place settings.
+        void SetGiftPlaces()
+        {
+            var cups=Root.GetComponentsInChildren<Transform>(true)
+                .Where(t=>t.name.StartsWith("Place ",StringComparison.Ordinal)).Select(t=>t.localPosition).ToArray();
+            GiftPlaces=new Vector3[Tables.Count,Gifts.Count];
+            for(int table=0;table<Tables.Count;table++)
+            {
+                var center=Tables[table].localPosition;
+                var angles=cups.Select(p=>p-center).Where(p=>p.x*p.x+p.z*p.z<.49f)
+                    .Select(p=>Mathf.Atan2(p.z,p.x)).DefaultIfEmpty(0f).OrderBy(a=>a).ToList();
+                var counts=new int[angles.Count];
+                angles.Add(angles[0]+2*Mathf.PI);
+                float Spacing(int i,int extra)=>(angles[i+1]-angles[i])/(counts[i]+1+extra);
+                for(int gift=0;gift<Gifts.Count;gift++)
+                {
+                    int best=0;
+                    for(int i=1;i<counts.Length;i++)if(Spacing(i,1)>Spacing(best,1))best=i;
+                    counts[best]++;
+                }
+                int slot=0;
+                for(int i=0;i<counts.Length;i++)for(int j=1;j<=counts[i];j++)
+                {
+                    float a=angles[i]+j*Spacing(i,0);
+                    GiftPlaces[table,slot++]=center+new Vector3(.47f*Mathf.Cos(a),.787f,.47f*Mathf.Sin(a));
+                }
+            }
+        }
+
         public void SetVisible(bool visible)
         {
             Visible = visible;
+            // Include the layers NightSky creates during Awake in the preview camera mask.
+            if(visible)sky.Bind(Root.transform);
             sky.Enable(visible);
             foreach(var r in Root.GetComponentsInChildren<Renderer>())r.enabled=visible;
             foreach(var l in Root.GetComponentsInChildren<Light>())l.enabled=visible;

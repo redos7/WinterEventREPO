@@ -106,7 +106,7 @@ namespace StarlightCabaret
                 for (int ring = 0; ring < 3; ring++)
                     for (int i = 0; i <= folds; i++)
                     {
-                        float a = i * Mathf.PI * 2 / folds, wave = Mathf.Sin(a * 10), r = ring == 0 ? .13f : ring == 1 ? .62f + .02f * wave : 1.04f + .05f * wave, y = ring == 0 ? .30f : ring == 1 ? .13f + .015f * wave : .025f + .012f * (1 + wave);
+                        float a = i * Mathf.PI * 2 / folds, wave = Mathf.Sin(a * 10), r = ring == 0 ? .13f : ring == 1 ? .30f + .01f * wave : .48f + .025f * wave, y = ring == 0 ? .30f : ring == 1 ? .13f + .015f * wave : .025f + .012f * (1 + wave);
                         var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                         cloth.Add(d * r + Vector3.up * y, (Vector3.up + d * (.35f + .3f * Mathf.Cos(a * 10))).normalized, new Vector2(i / (float)folds, ring * .5f));
                     }
@@ -123,6 +123,8 @@ namespace StarlightCabaret
                 int colour; do colour = random.Next(5); while (colour == last); last = colour;
                 float size = Mathf.Lerp(.088f, .050f, level) * R(.88f, 1.12f);
                 var hang = at + new Vector3(0, -.035f, 0) - new Vector3(at.x, 0, at.z).normalized * .05f;
+                // Leave room under the bottom branches for parcels and their bows.
+                if (hang.y - size * (roll > .60f ? 4.2f : 2f) < .67f) continue;
                 if (roll > .60f) { Drop(glass[5], hang - Vector3.up * size * 2.1f, size * .55f, size * 2.1f); Cap(gold, hang, size * .30f); }
                 else { Ball(glass[colour], hang - Vector3.up * size, size); Cap(gold, hang, size * .34f); }
                 hung++;
@@ -155,7 +157,7 @@ namespace StarlightCabaret
                 }
             }
             // A gold cord round the hem of the skirt.
-            for (int i = 0; i < 150; i++) { float a = i * Mathf.PI * 2 / 150, wave = Mathf.Sin(a * 10); Bead(gold, new Vector3(Mathf.Cos(a) * (1.04f + .05f * wave), .045f + .012f * (1 + wave), Mathf.Sin(a) * (1.04f + .05f * wave)), .018f); }
+            for (int i = 0; i < 150; i++) { float a = i * Mathf.PI * 2 / 150, wave = Mathf.Sin(a * 10); Bead(gold, new Vector3(Mathf.Cos(a) * (.48f + .025f * wave), .045f + .012f * (1 + wave), Mathf.Sin(a) * (.48f + .025f * wave)), .018f); }
             Ornaments = hung;
             var shine = new List<Material>();
             for (int i = 0; i < glass.Length; i++) shine.Add(Paint(owned, "Hall fir glass " + i, colours[i], .86f, .30f, null, colours[i] * .16f));
@@ -170,7 +172,7 @@ namespace StarlightCabaret
             {
                 var star = Model(root, owned, block, "TopperStar", .55f, .72f, new Color(.42f, .32f, .12f));
                 star.localPosition = new Vector3(0, Tall - .40f, 0); star.localRotation = Quaternion.LookRotation(toHall); star.localScale = Vector3.one * 1.25f;
-                foreach (var (angle, far, scale, yaw) in new[] { (192f, .74f, 1.45f, 20f), (268f, .60f, 1.15f, 205f), (350f, .70f, 1.2f, 110f), (95f, .72f, 1.3f, 300f) })
+                foreach (var (angle, far, scale, yaw) in new[] { (55f, 1.08f, .78f, 110f), (127f, 1.08f, .75f, 300f) })
                 {
                     var pile = Model(root, owned, block, "GiftPile", .05f, .35f, new Color(.07f, .07f, .07f));
                     float a = angle * Mathf.Deg2Rad; pile.localPosition = new Vector3(Mathf.Cos(a) * far, pile.localPosition.y * scale, Mathf.Sin(a) * far);
