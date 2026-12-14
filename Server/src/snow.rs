@@ -1871,7 +1871,13 @@ mod snow_regression {
             r.step();
         }
         let lay = lump_at(&r, ball);
-        assert!(r.snow.serial == serial && r.snow.lumps[ball].state == LumpState::Loose && lay.distance(me) < 3.5, "tossed, it lies in the snow {:.1} m off", Vector::new(lay.x - me.x, 0., lay.z - me.z).length());
+        // Short of guest 2 (4.5 m off) by more than a body and the ball: under 3.9 m along the ground. (Until 2.28.2 this
+        // was "< 3.5 m" from the thrower's middle, measured on the plain's box: there the ball sank into the box as it
+        // landed and kept a third of its speed, and lay at 3.33 m. Since 2.28.3 the field is the moraine's collision mesh
+        // 8.5 cm over the plain (no bare stretch of the plain is left on the estate), the landing keeps more of the speed
+        // and the same toss lies at 3.52 m; with that mesh taken out of this map it lies at 3.33 m again. 2.28.3 test fix.)
+        let along = Vector::new(lay.x - me.x, 0., lay.z - me.z).length();
+        assert!(r.snow.serial == serial && r.snow.lumps[ball].state == LumpState::Loose && along < 3.9, "tossed, it lies in the snow {along:.1} m off");
         // A lump as big as one can carry, thrown as hard as one can at somebody a couple of metres off, knocks them over.
         r.warp(2, me + Vector::new(-2.6, 0., 0.), None);
         let ground = r.map.point([0., -0.31, 0.]).y;

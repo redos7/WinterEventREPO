@@ -1726,7 +1726,10 @@ impl Room {
     /// Wherever somebody on foot gets to from the hall, indoors or out: a flood over half-metre cells from
     /// the arrival anchors, a stair's height up or down at a time and through no wall or fence, into cells
     /// with room for a body all round and a head's height clear over them. Only what stands for good is
-    /// measured (props, the gate and the train come and go). World points on the ground.
+    /// measured (props and the train come and go) — and the rail gate counts as shut: behind it is the snowglobe
+    /// room, which nobody enters before the rail signals are solved, and a coin drawn in there stayed out of
+    /// everyone's reach and held the hunt up (2.28.3 coin regression; the room was in the survey all along).
+    /// World points on the ground.
     fn walk_survey(&self) -> Vec<Vector> {
         let [x0, z0, x1, z1] = self.map.bounds;
         let (w, h) = (((x1 - x0) / COIN_CELL) as usize + 1, ((z1 - z0) / COIN_CELL) as usize + 1);
@@ -1752,8 +1755,11 @@ impl Room {
         // than a guest's stands there touching nothing from a step's height up (a thin rail or the end of one
         // falls between the vertical rays).
         let body = SharedShape::capsule_y(0.36, 0.36);
+        let gate_shut = |x: f32, z: f32| {
+            (x - GATE_SHUT[0]).abs() < GATE_HALF[0] + 0.36 && (z - GATE_SHUT[2]).abs() < GATE_HALF[2] + 0.36
+        };
         let roomy = |k: usize| {
-            if ground[k].is_nan() || !(-1..=1).all(|dj| (-1..=1).all(|di| neighbour(k, di, dj).is_some_and(|n| (ground[n] - ground[k]).abs() <= COIN_STEP))) {
+            if ground[k].is_nan() || gate_shut(cell(k).0, cell(k).1) || !(-1..=1).all(|dj| (-1..=1).all(|di| neighbour(k, di, dj).is_some_and(|n| (ground[n] - ground[k]).abs() <= COIN_STEP))) {
                 return false;
             }
             let (x, z) = cell(k);
@@ -3072,6 +3078,8 @@ mod coin_regression {
             assert!(!r.map.icy(v.x, v.y, v.z), "no coin on the ice at {local:?}");
             assert!(local.x < wing[0] || local.x > wing[2] || local.z < wing[1] || local.z > wing[3], "no coin in the wing");
             assert!((ground(&r, v.x, v.z).y - v.y).abs() < 0.01, "on the ground at {local:?}");
+            // The snowglobe room behind the rail gate (Wing floor x -4..4, z -41.5..-35.5): shut until the signals are solved.
+            assert!(!(local.x > -4. && local.x < 4. && local.z > -41.5 && local.z < -35.5), "no coin behind the shut rail gate at {local:?}");
         }
         // Coins as they are drawn: each on that ground, nothing standing there, a hand's breadth up.
         for _ in 0..300 {

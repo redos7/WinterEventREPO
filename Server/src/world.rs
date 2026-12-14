@@ -636,6 +636,10 @@ impl Player {
 /// why a jump there is over in seven tenths of a second.
 const JUMP_IMPULSE: f32 = 17.;
 pub(crate) const BODY_MASS: f32 = 2.;
+/// The rail gate shut across the snowglobe room's doorway (map-local centre and half extents): it slides
+/// 3.05 m aside once the rail signals are solved (`kinematic_targets`) and until then nobody gets in.
+pub(crate) const GATE_SHUT: [f32; 3] = [0., 1.39, -35.49];
+pub(crate) const GATE_HALF: [f32; 3] = [1.38, 1.39, 0.355];
 const GRAVITY: f32 = 9.81;
 const CUSTOM_GRAVITY: f32 = 30.;
 const AIR_GRAVITY: f32 = GRAVITY + CUSTOM_GRAVITY / BODY_MASS;
@@ -814,11 +818,11 @@ impl Room {
         }
         let gate_body = physics.bodies.insert(
             RigidBodyBuilder::kinematic_position_based()
-                .translation(map.point([0., 1.39, -35.49]))
+                .translation(map.point(GATE_SHUT))
                 .build(),
         );
         physics.colliders.insert_with_parent(
-            ColliderBuilder::cuboid(1.38, 1.39, 0.355).build(),
+            ColliderBuilder::cuboid(GATE_HALF[0], GATE_HALF[1], GATE_HALF[2]).build(),
             gate_body,
             &mut physics.bodies,
         );
@@ -2211,7 +2215,13 @@ mod snow_ground {
                 room.physics.colliders.iter().any(|(_, c)| c.shape().as_trimesh().is_some_and(|t| t.vertices().len() == mesh.vertices.len() && t.vertices()[0] == map.point(mesh.vertices[0]))),
                 "{name}: the server does not collide with it"
             );
-            let (mut checked, mut covered) = (0, 0);
+            // (The gallery's timber, solid since 2.28.3, is the frame under its deck: every face of it that looks up lies
+            // under the deck, the line's road deck or more timber, so there is nothing of it to measure from above. That it
+            // is the one drawn and that the server collides with it is checked above. 2.28.3 test fix.)
+            if part["snow"] != true {
+                continue;
+            }
+            let (mut checked, mut covered, mut moraine) = (0, 0, 0);
             for t in triangles.iter().step_by(triangles.len() / 60 + 1) {
                 let [a, b, c] = [0, 1, 2].map(|k| vertex(part, &t[k]));
                 let middle = [(a[0] + b[0] + c[0]) / 3., (a[1] + b[1] + c[1]) / 3., (a[2] + b[2] + c[2]) / 3.];
@@ -2224,7 +2234,16 @@ mod snow_ground {
                 // (a trunk or a prop standing in the snow, or the bank of the line a little further on inside a
                 // curve, is met first: the snow lies round it or under it, it is not missing)
                 if fall < 1.97 {
-                    covered += 1;
+                    // (2.28.3: the estate model's own moraine, drawn from the GLB all along and solid on the server since, rises
+                    // over the south end of the embankment: there the moraine is the ground drawn and stood on, not something
+                    // standing in the snow, and it does not count against the share below. 2.28.3 test fix.)
+                    let (hit, _) = room.physics.cast_ray(&Ray::new(from, Vector::NEG_Y), 4., true, QueryFilter::default().exclude_sensors().exclude_collider(looker)).unwrap();
+                    let over = room.physics.colliders[hit].shape().as_trimesh().map(|t| t.vertices().len());
+                    if over.is_some() && map.meshes.iter().any(|m| m.name == "Glasswater creek and moraine" && Some(m.vertices.len()) == over) {
+                        moraine += 1;
+                    } else {
+                        covered += 1;
+                    }
                     continue;
                 }
                 assert!((fall - 2.).abs() < 0.03, "{name}: at {middle:?} the ground is {:.3} m from where it is drawn", 2. - fall);
@@ -2234,7 +2253,7 @@ mod snow_ground {
                 }
                 checked += 1;
             }
-            assert!(checked > 10 && covered * 4 < checked, "{name}: only {checked} points above the plain ({covered} under something else)");
+            assert!(checked > 10 && covered * 4 < checked, "{name}: only {checked} points above the plain ({covered} under something else, {moraine} under the moraine)");
         }
     }
     #[test]
@@ -2314,8 +2333,12 @@ mod stock_feel {
     use super::*;
     fn room() -> Room {
         let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
-        // West of the trestle the plain is bare for forty-five metres.
-        map["arrivals"][0] = json!([-40.0, 0.24, -48.0]);
+        // A long bare run north: the west side of the express yard's apron (top 0.0, between its fence at x 13.66 and
+        // the track at 29.65) is flat and empty for 36 m from here (to the observatory floor at z -14), more than the
+        // longest run here (5.2 s of sprint). Until 2.28.2 this was the plain west of the trestle (-40, -48); the 2.28.3
+        // map puts the trestle towers' collision mesh 9.5 m north of that spot, and no stretch of the snowfield is bare
+        // for 28 m northward any more (scanned with ground rays over the whole map, 2.28.3 test fix).
+        map["arrivals"][0] = json!([16.0, 0.55, -51.0]);
         let mut r = Room::new("feel".into(), Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap()), 1).unwrap();
         r.open = true;
         r.join(1, "walker".into()).unwrap();
