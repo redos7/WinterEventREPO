@@ -28,6 +28,7 @@ namespace StarlightCabaret
         readonly Dictionary<string, (Mesh mesh, Material paint)> models = new Dictionary<string, (Mesh, Material)>();
         readonly List<(Light light, float level, float seed)> fires = new List<(Light, float, float)>();
         MeshRenderer like; MaterialPropertyBlock bounce; float ground; VenueModel estate;
+        internal static MaterialPropertyBlock SnowLighting => Instance ? Instance.bounce : null;
         // The estate's own paints, for those no part of the model wears (Awake comes later: the venue is built switched off).
         internal void Bind(VenueModel venue) { estate = venue; }
         // Ground the estate model lays higher than the plain (the station's stone apron): what stands there stands on it,
@@ -85,7 +86,7 @@ namespace StarlightCabaret
             try { Terrain(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
             // (2.25 drifts-b: the snow's own shader on the paints of the lying snow, and the map's snow mask under it)
-            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, new Vector2(.8f, -.6f), crests);
+            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, Snowfall.PrevailingWind, crests);
             Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
         }
 

@@ -363,6 +363,7 @@ namespace StarlightCabaret
         void BreakInto(int n, Vector3 at, float size, int level, Vector3 velocity, bool inTheFace, int pieces)
         {
             Breaks++; LastBreak = at; LastLevel = level; LastBreakAt = Time.unscaledTime; LastSounds = ""; LastPieces = pieces;
+            SnowPrints.SnowballImpact(at, size);
             bool shown = burst != null && burst.Burst(n, at, size, level, velocity, hall != null && hall.Icy(at + Vector3.down * size), pieces);
             string sounds = ""; bool sounded = burst != null && burst.Sound(at, level, out sounds);
             if (shown) Bursts++; if (sounded) { Sounded++; LastSounds = sounds; }

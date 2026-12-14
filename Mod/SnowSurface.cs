@@ -88,7 +88,7 @@ namespace StarlightCabaret
                 if (spindrift && crests != null && crests.Length > 0)
                 {
                     var go = new GameObject("Spindrift"); go.transform.SetParent(grounds, false);
-                    go.AddComponent<Spindrift>().Bind(crests, wind, drift); Extras.Add(go);
+                    go.AddComponent<Spindrift>().Bind(crests, drift); Extras.Add(go);
                 }
                 foreach (var paint in paints)
                 {
@@ -208,14 +208,14 @@ namespace StarlightCabaret
     // at most a few hundred wisps alive, nothing at all when the camera is indoors (MoonLight.Outdoors).
     internal sealed class Spindrift : MonoBehaviour
     {
-        Vector3[] crests; Vector3 wind; ParticleSystem system; float next; readonly System.Collections.Generic.List<int> near = new System.Collections.Generic.List<int>();
+        Vector3[] crests; ParticleSystem system; float next; readonly System.Collections.Generic.List<int> near = new System.Collections.Generic.List<int>();
         internal static int Emitted { get; private set; }
         internal static float Gust = -1;       // >= 0: the gusts held at that (the probe's spindrift strips)
-        internal void Bind(Vector3[] at, Vector2 blow, Material paint)
+        internal void Bind(Vector3[] at, Material paint)
         {
-            crests = at; wind = new Vector3(blow.x, 0, blow.y).normalized;
+            crests = at;
             system = gameObject.AddComponent<ParticleSystem>(); system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = system.main; main.loop = false; main.playOnAwake = false; main.maxParticles = 560; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var main = system.main; main.loop = true; main.playOnAwake = true; main.maxParticles = 560; main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = 1.6f; main.startSpeed = 0; main.startSize = .3f; main.gravityModifier = .02f; main.scalingMode = ParticleSystemScalingMode.Hierarchy;
             var emission = system.emission; emission.enabled = false;
             var shape = system.shape; shape.enabled = false;
@@ -226,16 +226,14 @@ namespace StarlightCabaret
             var noise = system.noise; noise.enabled = true; noise.strength = .35f; noise.frequency = .8f; noise.scrollSpeed = .6f; noise.quality = ParticleSystemNoiseQuality.Low;
             var r = GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = paint; r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 2.8f; r.velocityScale = .12f;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.sortingFudge = 2;
-            system.Play();
+            if (gameObject.activeInHierarchy) system.Play();
         }
         void Update()
         {
             var cam = Camera.main; if (!cam || crests == null || Time.time < next) return;
             next = Time.time + .12f;
             if (MoonLight.Outdoors < .5f) return;
-            // gusts: two slow waves, now and then together
-            float t = Time.time, gust = Mathf.Clamp01(Mathf.PerlinNoise(t * .21f, 3.7f) * 1.6f - .45f) * (.6f + .4f * Mathf.PerlinNoise(t * 1.3f, 9.1f));
-            if (Gust >= 0) gust = Gust;
+            var wind = Snowfall.Wind(Time.time, out float gust);
             if (gust < .05f) return;
             var eye = transform.InverseTransformPoint(cam.transform.position); var ahead = transform.InverseTransformDirection(cam.transform.forward);
             near.Clear();

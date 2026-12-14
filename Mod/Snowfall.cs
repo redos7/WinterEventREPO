@@ -37,7 +37,18 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         float[] top; bool ready;
         struct Flake { internal Vector3 Home; internal float Fall, Size, Sway, Rate, Wind, Seed; internal int Depth; }
-        Flake[] flakes; Mesh mesh; Vector3[] at; Color32[] tint; MeshRenderer flakeRenderer; Vector3 blown; float gustTurn; bool told;
+        Flake[] flakes; Mesh mesh; Vector3[] at; Color32[] tint; MeshRenderer flakeRenderer; Vector3 blown; bool told;
+
+        // The drifts and ripples face the prevailing wind. Both layers of moving snow
+        // veer a little either side of it and accelerate together.
+        internal static readonly Vector2 PrevailingWind = new Vector2(.8f, -.6f);
+        internal static Vector3 Wind(float time, out float gust)
+        {
+            gust = Spindrift.Gust >= 0 ? Mathf.Clamp01(Spindrift.Gust) :
+                Mathf.Clamp01(Mathf.PerlinNoise(time * .21f, 3.7f) * 1.6f - .45f) * (.6f + .4f * Mathf.PerlinNoise(time * 1.3f, 9.1f));
+            float turn = 14 * Mathf.Sin(time * .19f) + 5 * Mathf.Sin(time * .53f);
+            return Quaternion.AngleAxis(turn, Vector3.up) * new Vector3(PrevailingWind.x, 0, PrevailingWind.y);
+        }
 
         void Awake()
         {
@@ -155,10 +166,8 @@ namespace StarlightCabaret
             if (flakeRenderer.enabled != show) flakeRenderer.enabled = show;
             if (!show) return;
             float t = Time.time, dt = Time.deltaTime;
-            // The wind: it turns slowly and comes in gusts.
-            gustTurn += dt * (.05f + .04f * Mathf.Sin(t * .07f));
-            float gust = .28f + .55f * Mathf.Max(0, Mathf.Sin(t * .19f) * Mathf.Sin(t * .053f + 1.3f)) + .12f * Mathf.Sin(t * .9f);
-            blown += new Vector3(Mathf.Cos(gustTurn), 0, Mathf.Sin(gustTurn)) * (gust * dt);
+            var wind = Wind(t, out float gust);
+            blown += wind * ((.22f + .95f * gust) * dt);
             var eye = transform.InverseTransformPoint(cam.transform.position);
             // In the quest wing there is no sky. Its bounds are world coordinates (the map's origin added), so the camera is
             // taken in the world too: against the venue's own frame, 68 m off along z, it snowed in the wing's northern rooms.

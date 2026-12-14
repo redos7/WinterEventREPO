@@ -26,7 +26,8 @@ namespace StarlightCabaret
         internal bool Ready{get;private set;}
         void Awake(){Instance=this;}
         GameObject shown;
-        void Cull(Camera cam){if(!shown||!cam)return;bool inside=cam.transform.position.x>140f;if(shown.activeSelf!=inside)shown.SetActive(inside);}
+        internal static bool Contains(Vector3 world)=>world.x>140f;
+        void Cull(Camera cam){if(!shown||!cam)return;bool inside=Contains(cam.transform.position);if(shown.activeSelf!=inside)shown.SetActive(inside);}
         void OnDestroy(){Camera.onPreCull-=Cull;if(Instance==this)Instance=null;foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
         static bool Has(string resource)=>Packed.Has(resource);
         // Start, not construction: the venue root is assembled inactive, and a coroutine needs it live.
@@ -41,10 +42,19 @@ namespace StarlightCabaret
             using(var stream=typeof(QuestWing).Assembly.GetManifestResourceStream("QuestWing.json"))using(var reader=new StreamReader(stream,Encoding.UTF8))data=JObject.Parse(reader.ReadToEnd());
             // Collision first: a team may be teleported in before the pictures are decoded.
             var solid=new GameObject("Quest wing collision");solid.transform.SetParent(transform,false);
+            // The yard shares a slab with the strip beneath the gallery. Use the same local
+            // bounds as snow packing, even when these colliders load after the hall.
+            var snow=new List<(Rect area,float top)>();
+            if(data["snow"] is JArray fields)foreach(var field in fields)
+                snow.Add((Rect.MinMaxRect((float)field["min"][0],(float)field["min"][1],(float)field["max"][0],(float)field["max"][1]),(float)field["top"]));
             foreach(var c in data["colliders"])
             {
                 var o=new GameObject("Wing box");o.transform.SetParent(solid.transform,false);o.transform.localPosition=V(c["center"]);o.transform.localRotation=Quaternion.Euler(0,(float)c["yaw"],0);
-                o.AddComponent<BoxCollider>().size=V(c["size"]);
+                var box=o.AddComponent<BoxCollider>();box.size=V(c["size"]);
+                var centre=o.transform.localPosition;
+                foreach(var field in snow)
+                    if(Mathf.Abs(centre.y+box.size.y*.5f-field.top)<.01f && field.area.Contains(new Vector2(centre.x,centre.z)))
+                        CabaretGround.Mark(box,transform,Materials.Type.Snow,snowArea:field.area);
             }
             var lamps=new GameObject("Quest wing lamps");lamps.transform.SetParent(transform,false);
             foreach(var l in data["lights"])
