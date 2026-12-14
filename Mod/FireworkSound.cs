@@ -8,7 +8,9 @@ namespace StarlightCabaret
         // arrival time changes; every player sees the flash on the same room tick.
         const float SoundSpeed = 335f;
         const float Range = 95f;
-        readonly Voice[] voices = new Voice[12];
+        const float ShowGain = 1.58f; // +4 dB before the effects mixer
+        // The finale can overlap sixteen cues at maximum range. Leave two voices in reserve.
+        readonly Voice[] voices = new Voice[18];
         AudioClip launch, boom, willow, crackle, glitter;
         Vector3 listener;
         float glass, enclosed;
@@ -46,7 +48,7 @@ namespace StarlightCabaret
                 tone.cutoffFrequency = Mathf.Lerp(cutoff, 1200f, walls);
                 float gain = Mathf.Min(1, 23f / Mathf.Max(1, distance));
                 gain *= Mathf.SmoothStep(1, 0, (distance - 70) / (Range - 70));
-                Source.volume = Level * gain * (1 - .24f * pane) * (1 - .57f * walls);
+                Source.volume = Mathf.Min(1, ShowGain * Level * gain * (1 - .24f * pane) * (1 - .57f * walls));
             }
 
             internal void Stop()
@@ -70,10 +72,13 @@ namespace StarlightCabaret
         void Listen(float now)
         {
             var ears = StagePA.Ears();
-            listener = ears ? transform.InverseTransformPoint(ears.position) : eye;
+            Vector3 world = ears ? ears.position : transform.TransformPoint(eye);
+            listener = transform.InverseTransformPoint(world);
+            // The route display has its own rotated origin. Walls and glass are in hall space.
+            Vector3 hall = world - CabaretPlugin.Origin;
             float blend = 1 - Mathf.Exp(-16 * Time.unscaledDeltaTime);
-            float pane = StagePA.Inside(listener);
-            float walls = StagePA.InLobby(listener) || StagePA.InWing() ? 1 : 0;
+            float pane = StagePA.Inside(hall);
+            float walls = StagePA.InLobby(hall) || StagePA.InWing() ? 1 : 0;
             glass = Mathf.Lerp(glass, pane, blend);
             enclosed = Mathf.Lerp(enclosed, walls, blend);
             foreach (var voice in voices)
@@ -82,7 +87,7 @@ namespace StarlightCabaret
                 if (!source.isPlaying) continue;
                 if (voice.Flight != null)
                 {
-                    float age = now - voice.Flight.At + Ascent;
+                    float age = now - voice.Flight.Launch;
                     float travel = Vector3.Distance(listener, source.transform.localPosition) / SoundSpeed;
                     source.transform.localPosition = Lift(voice.Flight, Mathf.Clamp01((age - travel) / Ascent));
                 }
@@ -93,12 +98,12 @@ namespace StarlightCabaret
         void Sound(Burst b, int index, float now, float previous)
         {
             bool Crossed(float at) => previous < at && now >= at && now - at < .25f;
-            bool split = b.Form == Shape.Crackle, gold = b.Form == Shape.Willow;
-            float start = b.At - Ascent;
-            float after = b.At + (split ? .78f : gold ? .38f : .22f);
-            if (Crossed(start)) Play(launch, b, now - start, .97f + .035f * (index % 4), .29f);
-            if (Crossed(b.At)) Play(gold ? willow : boom, b, now - b.At, 1.29f - .03f * b.Radius, gold ? .79f : split ? .46f : .61f);
-            if (Crossed(after)) Play(split ? crackle : glitter, b, now - after, split ? 1.08f : gold ? .92f : 1.22f, split ? .27f : gold ? .19f : .085f);
+            bool palm = b.Form == Shape.Palm, gold = b.Form == Shape.Willow;
+            bool star = b.Form == Shape.Star, split = b.Form == Shape.Crackle || star;
+            float after = b.At + (star ? StarSplit : split ? .78f : gold ? .38f : .22f);
+            if (Crossed(b.Launch)) Play(launch, b, now - b.Launch, .97f + .035f * (index % 4), palm ? .16f : .29f);
+            if (Crossed(b.At)) Play(gold ? willow : boom, b, now - b.At, 1.29f - .03f * b.Radius, gold ? .79f : palm ? .29f : split ? .46f : .61f);
+            if (!palm && Crossed(after)) Play(split ? crackle : glitter, b, now - after, split ? 1.08f : gold ? .92f : 1.22f, split ? .27f : gold ? .19f : .085f);
         }
 
         void Play(AudioClip clip, Burst burst, float late, float pitch, float level)
@@ -115,7 +120,7 @@ namespace StarlightCabaret
                 // room reflections. The recordings already contain the outdoor returns.
                 if (AudioManager.instance) source.outputAudioMixerGroup = AudioManager.instance.SoundMasterGroup;
                 voice.Flight = clip == launch ? burst : null;
-                voice.Level = level;
+                voice.Level = village ? level * .87f : level;
                 source.transform.localPosition = at;
                 source.clip = clip;
                 source.pitch = pitch;

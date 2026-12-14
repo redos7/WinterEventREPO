@@ -3,47 +3,32 @@ using UnityEngine.Rendering;
 
 namespace StarlightCabaret
 {
-    // The room sends just the ending tick. Evaluate the entire picture at the room's time, including
+    // The room sends the ending tick and the chosen duration. Evaluate the entire picture at the room's time, including
     // the history of each trail, so a late arrival sees the same sky without replaying past sounds.
     internal sealed partial class HallFireworks : MonoBehaviour
     {
-        const float Duration = 16, Ascent = 1.28f;
+        internal const int MinSeconds = 8, MaxSeconds = 60, DefaultSeconds = 16;
+        const float Ascent = 1.28f;
+        static int? Seconds => (int?)NativeCabaretClient.World?["stage_roles"]?["fireworks_seconds"];
+        internal static bool Adjustable => Seconds.HasValue;
         static ulong? End => (ulong?)NativeCabaretClient.World?["stage_roles"]?["fireworks_until"];
         internal static bool Supported => End.HasValue;
         internal static float Remaining => (float)System.Math.Max(0, ((double)(End ?? 0) - NativeCabaretClient.FestiveTick) / NativeCabaretClient.TickHz);
 
-        enum Shape { Peony, Rings, Willow, Crackle }
-        static readonly Color Copper = new Color(1, .29f, .048f), Pearl = new Color(1, .91f, .69f),
-            Gold = new Color(1, .61f, .12f), Ice = new Color(.085f, .54f, 1),
-            Rose = new Color(1, .055f, .24f), Mint = new Color(.045f, 1, .44f), Violet = new Color(.51f, .13f, 1);
-        sealed class Burst
+        // Same display over Ledyanka, turned towards the western bank. Its
+        // room timestamp is independent of the host's show over the stage.
+        bool village;
+        internal static void OverVillage(Transform root)
         {
-            internal readonly Shape Form;
-            internal readonly float At, Radius;
-            internal readonly Vector3 Start, Centre;
-            internal readonly Color Tint;
-            internal Burst(float at, Shape form, float x, float height, float z, float radius, Color tint)
-            {
-                At = at; Form = form; Radius = radius; Tint = tint;
-                // The stage glass is at z=7.42. Fan out from the strip directly beyond it.
-                Start = new Vector3(x * .38f, .25f, 10.5f);
-                Centre = new Vector3(x, height, z);
-            }
+            var go = new GameObject("Fireworks over Ledyanka");
+            go.transform.SetParent(root, false);
+            go.transform.localRotation = Quaternion.Euler(0, -90, 0);
+            go.transform.localPosition = Vector3.up * 2;
+            go.AddComponent<HallFireworks>().village = true;
         }
-        static readonly Burst[] Score = {
-            new Burst(2.85f, Shape.Peony,   -8, 17, 16, 8, Rose),
-            new Burst(3.52f, Shape.Peony,    8, 18, 16, 8.5f, Ice),
-            new Burst(5.18f, Shape.Rings,   -4, 21, 17, 10, Violet),
-            new Burst(6.53f, Shape.Crackle,-12, 16, 16, 6.8f, Mint),
-            new Burst(6.92f, Shape.Crackle, 12, 16, 16, 6.8f, Rose),
-            new Burst(8.18f, Shape.Willow,   3, 21, 16, 12, Gold),
-            new Burst(9.85f, Shape.Rings,  -12, 18, 17, 7.6f, Ice),
-            new Burst(10.2f, Shape.Rings,   12, 18, 17, 7.6f, Rose),
-            new Burst(11.3f, Shape.Peony,    0, 21, 18, 10, Violet),
-            new Burst(12.1f, Shape.Crackle,-13, 17, 16, 8, Rose),
-            new Burst(12.3f, Shape.Crackle, 13, 17, 16, 8, Mint),
-            new Burst(12.6f, Shape.Willow,   1, 20, 16, 12.5f, Gold)
-        };
+
+        // Keep the figures fixed in the world, pitched towards their audience.
+        Vector3 FigureUp => village ? new Vector3(0, .95f, -.31f) : new Vector3(0, .76f, -.65f);
 
         ParticleSystem sky;
         ParticleSystem.Particle[] points;
@@ -55,19 +40,38 @@ namespace StarlightCabaret
         float elapsed;
         void LateUpdate()
         {
-            ulong end = NativeCabaretClient.Viewing ? End ?? 0 : 0;
-            float age = end == 0 ? Duration : Duration - Remaining;
-            if (age >= Duration)
+            if (village)
+            {
+                int stamp = RouteSights.VillageShow;
+                const int duration = 12;
+                float age = stamp == 0 ? duration : PostRules.Age(CabaretNetwork.Timestamp, stamp);
+                Frame(unchecked((uint)stamp), duration, age);
+            }
+            else
+            {
+                ulong end = NativeCabaretClient.Viewing ? End ?? 0 : 0;
+                int duration = Mathf.Clamp(Seconds ?? DefaultSeconds, MinSeconds, MaxSeconds);
+                Frame(end, duration, end == 0 ? duration : Mathf.Max(0, duration - Remaining));
+            }
+        }
+
+        void Frame(ulong id, int duration, float age)
+        {
+            if (id == 0 || age >= duration)
             {
                 if (show != 0) ClearShow();
                 return;
             }
             if (!sky) Prepare();
-            if (end != show)
+            if (id != show)
             {
                 ClearShow();
-                show = end;
-                elapsed = age - .04f;
+                show = id;
+                Score = Arrange(duration);
+                // Joining halfway through should not replay a recent lift or report.
+                elapsed = age;
+                Draw(age, age);
+                return;
             }
             // Smooth the 50 Hz clock without running backwards on a late motion packet.
             float next = elapsed + Time.unscaledDeltaTime;
@@ -80,7 +84,7 @@ namespace StarlightCabaret
 
         void Prepare()
         {
-            var go = new GameObject("Fireworks above the stage");
+            var go = new GameObject("Firework stars");
             go.transform.SetParent(transform, false);
             sky = go.AddComponent<ParticleSystem>();
             sky.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -109,7 +113,7 @@ namespace StarlightCabaret
             renderer.receiveShadows = false;
             renderer.maxParticleSize = 1;
             PrepareTrails();
-            spill = new GameObject("Light through the roof").AddComponent<Light>();
+            spill = new GameObject("Firework light").AddComponent<Light>();
             spill.transform.SetParent(transform, false);
             spill.type = LightType.Point;
             spill.range = 39;
@@ -127,15 +131,15 @@ namespace StarlightCabaret
             {
                 var b = Score[i];
                 float t = now - b.At;
-                if (t < -Ascent || t > 3.4f) continue;
+                if (now < b.Launch || t > 3.4f) continue;
                 Sound(b, i, now, previous);
                 if (t < 1.4f) Comet(b, t);
                 if (t < 0) continue;
                 Smoke(b, t);
                 if (t < .42f)
                 {
-                    float heat = Mathf.Exp(-9 * t);
-                    Dot(b.Centre, b.Radius * 2.3f + t * 16, b.Tint, .6f * heat);
+                    float heat = Mathf.Exp(-9 * t) * Mathf.Min(1, b.Radius / 8);
+                    Dot(b.Centre, b.Radius * 1.72f + t * 14, b.Tint, .46f * heat);
                     Dot(b.Centre, 6 + t * 4, Pearl, heat);
                     spill.transform.localPosition = b.Centre;
                     spill.enabled = true;
@@ -168,7 +172,7 @@ namespace StarlightCabaret
 
         void Comet(Burst b, float t)
         {
-            float age = t + Ascent;
+            float age = Mathf.Max(0, t + Ascent);
             if (t < 0)
             {
                 var tip = Lift(b, age / Ascent);
@@ -236,8 +240,8 @@ namespace StarlightCabaret
             for (int arm = 0; arm < 6; arm++)
             {
                 float angle = arm * Mathf.PI / 3 + t * .18f;
-                Vector3 spoke = new Vector3(Mathf.Sin(angle), .76f * Mathf.Cos(angle), -.65f * Mathf.Cos(angle));
-                Vector3 across = new Vector3(Mathf.Cos(angle), -.76f * Mathf.Sin(angle), .65f * Mathf.Sin(angle));
+                Vector3 spoke = Radial(angle);
+                Vector3 across = Radial(angle + Mathf.PI / 2);
                 for (int j = 1; j <= 18; j++)
                 {
                     var p = centre + spoke * (radius * j / 18);
@@ -260,6 +264,12 @@ namespace StarlightCabaret
 
         void Bloom(Burst b, float t)
         {
+            switch (b.Form)
+            {
+                case Shape.Palm: Palm(b, t); return;
+                case Shape.Spiral: Spiral(b, t); return;
+                case Shape.Star: Star(b, t); return;
+            }
             bool willow = b.Form == Shape.Willow, rings = b.Form == Shape.Rings, split = b.Form == Shape.Crackle;
             int n = willow ? 188 : rings ? 154 : split ? 52 : 232;
             if (rings && t < 1.6f) Crystal(b, t);
@@ -268,7 +278,9 @@ namespace StarlightCabaret
                 int key = i + (int)(b.At * 1000);
                 float seed = Noise(key), weight = Noise(key + 331), delay = Noise(key + 691);
                 float age = t - .041f * delay;
-                float life = willow ? 2.17f + 1.13f * seed : split ? .66f + .39f * seed : 1.24f + .91f * seed;
+                // The smaller first willow clears the sky as the star opens.
+                float life = willow ? (2.17f + 1.13f * seed) * (b.Radius / 12.5f)
+                    : split ? .66f + .39f * seed : 1.24f + .91f * seed;
                 if (age <= 0 || age > life + (split ? .92f : 0)) continue;
                 Vector3 ray;
                 Color tint;
@@ -276,7 +288,7 @@ namespace StarlightCabaret
                 {
                     bool outer = i < 92;
                     float a = 2 * Mathf.PI * (outer ? i / 92f : (i - 92) / 62f) + seed * .023f;
-                    ray = new Vector3(Mathf.Cos(a), .76f * Mathf.Sin(a), -.65f * Mathf.Sin(a));
+                    ray = Radial(Mathf.PI / 2 - a);
                     ray *= (outer ? 1 : .65f) + .047f * (weight - .5f);
                     tint = outer ? b.Tint : Gold;
                 }

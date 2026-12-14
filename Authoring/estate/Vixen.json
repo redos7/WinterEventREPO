@@ -1,0 +1,13 @@
+{
+  "provider": "Tripo H3.5",
+  "source": "e82f916a-83e8-4ecf-b8f5-d72d2be0384d.glb",
+  "sourceSHA256": "c805ffc38128093beec84553a4c76da5a42e7c0c3ba2c539ff75b72a927717bc",
+  "originalTriangles": 4923088,
+  "triangles": 15996,
+  "sealedEdges": 8,
+  "texture": [
+    1024,
+    1024
+  ],
+  "runtimeSHA256": "19d2e8b87307f30f6f8aea3e5330bc1e8bcb18af7cc1f7c4a06ed2b098b445bf"
+}

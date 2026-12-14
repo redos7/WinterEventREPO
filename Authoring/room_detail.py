@@ -5,6 +5,7 @@ import json
 from math import cos, sin, tau, pi, dist, sqrt
 from pathlib import Path
 from meshio_cabaret import read_glb
+from estate.interiors import FINISHES, furnish
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / 'Mod/Venue/rooms.json'
@@ -36,6 +37,9 @@ class Room:
         for sign in (-1, 1):
             self.box(paint, x, y, z+sign*(d-t)/2, w, .009, t)
             self.box(paint, x+sign*(w-t)/2, y, z, t, .009, d-2*t)
+
+    def panel(self, paint, a, b, c, d=None):
+        self.parts.append([paint, *a, *b, *c, *(d or c)])
 
     def pendant(self, x, y, z, top, glow):
         # Fluted metal shade, opal diffuser, finial, stem and stepped ceiling rose.
@@ -119,7 +123,8 @@ def estate():
         z, half = (-38.5, 3.04) if name == 'keeper' else (-31.5, 4.12)
         lx, ly, nz = lights[lamp]
         # Leave air above the bell jar finial at the keeper's table.
-        r.pendant(lx, ly+.34 if name == 'keeper' else ly, -nz, h-.045-(h-3.47)*abs(nz+z)/half, 'honey')
+        rise = {'keeper': .34, 'tickets': .49}.get(name, 0)
+        r.pendant(lx, ly+rise, -nz, h-.045-(h-3.47)*abs(nz+z)/half, 'honey')
         for side in (-1, 1):
             r.truss(x+side*w*.44, 3.46, z, half*2-.10, h-3.56, False, 'gold')
     rooms['tickets'].box('wood', -9, 3.34, -27.5, 2.84, .31, .155)
@@ -157,6 +162,7 @@ def estate():
     r.disc('iron', 18.8, 1.107, -8.52, .031, .25)
     r.disc('gold', 18.8, 1.355, -8.52, .09, .029, .097)
     r.disc('gold', 18.55, 1.052, -8.51, .033, .12)
+    furnish(rooms)
     return rooms
 
 
@@ -471,6 +477,7 @@ def design():
     supports(rooms)
     return {
         'estate': estate_rooms,
+        'finishes': FINISHES,
         'rack': [RACK_X, RACK_SCALE],
         'fit': {k: [round(v, 6) for v in vs] for k, vs in edits.items()},
         'rooms': {k: [[p[0]]+[round(x, 5) for x in p[1:]] for p in r.parts] for k, r in rooms.items()}

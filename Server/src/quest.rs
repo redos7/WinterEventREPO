@@ -400,6 +400,10 @@ impl QuestDef {
             }
     }
 }
+
+// A launch from an older desk has no seconds field.
+fn default_fireworks_seconds() -> u8 { 16 }
+
 /// What a host may ask for. Sent as `{"action":"quest","command":{...}}`.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
@@ -422,7 +426,7 @@ pub enum QuestCommand {
     /// press: the same press sent twice gives once.
     Gift { kind: usize, #[serde(default = "gift_one")] count: u8, to: GiftTo, #[serde(default)] team: u8, #[serde(default)] actor: i32, press: u32 },
     /// A shared show behind the stage, independent of the midnight finale.
-    Fireworks,
+    Fireworks { #[serde(default = "default_fireworks_seconds")] seconds: u8 },
     /// Strike midnight now, whatever the clock says.
     Finale,
     /// How many solved rooms strike midnight (1..=60; 12 until set). At or under what is already solved, it
@@ -1146,12 +1150,16 @@ impl Room {
                 // the records outlive it (2.25, owner: only «Сбросить очки» clears those).
                 (self.quest.difficulty, self.quest.goal, self.quest.alltime, self.quest.records, self.quest.scores, self.quest.returning) = (difficulty, goal, alltime, records, scores, returning);
             }
-            QuestCommand::Fireworks => {
+            QuestCommand::Fireworks { seconds } => {
+                if !(8..=60).contains(&seconds) {
+                    return Err("fireworks_duration".into());
+                }
                 if self.tick < self.fireworks_until {
                     return Err("fireworks_running".into());
                 }
                 // Includes the lead-in and the last falling embers (Mod/HallFireworks.cs).
-                self.fireworks_until = self.tick + crate::ticks(16.);
+                self.fireworks_seconds = seconds;
+                self.fireworks_until = self.tick + crate::ticks(f64::from(seconds));
             }
             QuestCommand::Finale => {
                 self.quest_def()?;
@@ -3288,4 +3296,3 @@ mod coin_regression {
         assert_eq!(r.quest.coin_next, r.tick - 1 + 5 * TICK_HZ as u64);
     }
 }
-

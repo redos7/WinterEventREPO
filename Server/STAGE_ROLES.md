@@ -17,11 +17,16 @@ Assignments belong to the current connection, not a claimed nickname/Steam ID.
   Host speech near the dock or while holding it is routed through hall speakers;
   the avatar's original spatial source is reduced to 35% while amplified.
 
-The host desk's «Фейерверк» button sends `{"action":"quest","command":{"do":"fireworks"}}` through the existing transport.
-Only a current host may start the show. The world publishes the last cue's end tick in
-`stage_roles.fireworks_until` (zero before the first show). All clients use the room clock to draw the same
-16-second sequence, including guests joining halfway through. The cue expires without changing quest
-progress and does not survive a server restart. Older worlds omit the key, hiding the button.
+The host desk's «Фейерверк» button sends `{"action":"quest","command":{"do":"fireworks","seconds":16}}`.
+Only a current host can launch the show. The duration is an integer from 8 to 60 seconds and defaults
+to 16 when omitted. An out-of-range value returns `fireworks_duration`. A second launch during the
+show returns `fireworks_running` and leaves the current timing intact.
+
+The world publishes `stage_roles.fireworks_seconds` and the end tick `stage_roles.fireworks_until`
+(zero before the first show). Clients use the room clock to play the same sequence, including guests
+joining halfway through. The slider sets the next launch. Older worlds with just the end tick get
+the original 16-second command without a duration. Worlds without either key hide the button.
+The cue expires without changing quest progress and does not survive a server restart.
 
 The projector renders the shared scene from the operator's replicated position,
 yaw and pitch; it is not compressed video/screen sharing. No UI is captured.

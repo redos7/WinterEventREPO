@@ -12,6 +12,10 @@ from meshio_cabaret import read_glb, accessor
 def bounds(part):
     # Conservative world bounds, including sloped and tapered rods.
     a, b = part[1:4], part[4:7]
+    if len(part) == 13:
+        pts = [part[i:i+3] for i in (1,4,7,10)]
+        assert min(math.dist(pts[i], pts[(i+1)%3]) for i in range(3)) > .001
+        return [(min(axis),max(axis)) for axis in zip(*pts)]
     if len(part) == 7:
         assert min(b) > 0
         return [(c-d/2, c+d/2) for c, d in zip(a, b)]
@@ -124,13 +128,23 @@ for x, y, z in drawers:
     plate, = [b for b in plates if math.isclose(sum(b[0])/2, x-.36) and math.isclose(sum(b[1])/2, y)]
     assert plate[0][1] < x-.12 and .01 < plate[2][0]-(z-.41) < .02
 
-triangles = 0
+# Reserve the full height of both sets of working doors and the routes
+# through the side openings. The raised floor patterns sit below 7 cm.
+passages = [(x,z,1.24,.33) for x,z in [(-9,-14),(0,-14),(9,-14),(-9,-27.5),(9,-27.5),(0,-35.5)]]
+passages += [(x,-10.75,.36,1.24) for x in (-13,-5,5,13)]
+passages += [(x,-31.5,.36,1.34) for x in (-5,5)]
+interiors = set(details['estate']) - {'conservatory'}
+assert len(interiors) == 9
+triangles = Counter()
 for name, parts in details['rooms'].items():
-    assert parts and sum(24 if len(p)==7 else 10*p[-1] for p in parts) < 65536
+    assert parts and sum(24 if len(p)==7 else 8 if len(p)==13 else 10*p[-1] for p in parts) < 65536
     for part in parts:
-        assert part[0] in ('iron','wood','gold','ice','jade','honey','red')
-        assert len(part) in (7,10) and all(map(math.isfinite, part[1:]))
-        triangles += 12 if len(part)==7 else 4*part[-1]
+        assert part[0] in details['finishes'] or part[0] in ('iron','wood','gold','ice','jade','honey','red')
+        assert len(part) in (7,10,13) and all(map(math.isfinite, part[1:]))
+        if len(part) == 13:
+            triangles[name] += 2 if part[7:10] == part[10:13] else 4
+        else:
+            triangles[name] += 12 if len(part) == 7 else 4*part[-1]
         box = bounds(part)
         if name in rooms:
             room = rooms[name]
@@ -144,12 +158,17 @@ for name, parts in details['rooms'].items():
             dx,dz = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
             assert clear((x+.13*dx,y,z+.13*dz), box, (1-.9*abs(dx),.525,1-.9*abs(dz))), (name,part)
         else:
+            if name in interiors:
+                for x,z,w,d in passages:
+                    assert clear((x,1.34,z), box, (w,1.27,d)), (name,part,x,z)
             for spawn in server['arrivals']:
                 assert clear(spawn, box, (.3,.85,.3)), (name, spawn, part)
             if name in ('foyer','conservatory'):
                 assert clear((0,1.45,-7.5), box, (1.2,1.45,.38)), part
-assert triangles < 45000
-print(f"{triangles:,} additional triangles in 31 batches. Spawn, board and hall entrance clearance passed.")
+assert sum(n for room,n in triangles.items() if room not in interiors) < 45000
+assert sum(triangles[room] for room in interiors) < 80000
+assert max(triangles.values()) < 14000
+print(f"{sum(triangles.values()):,} additional triangles in 31 batches. Spawn, board and hall entrance clearance passed.")
 print(f"{len(wing['colliders'])} quest colliders identical on client and server.")
 # RouteFigures carries geometry only. The skin and the original atlas are
 # supplied by RouteModels.cs. Check seams by position across all UV islands.
@@ -176,8 +195,29 @@ for node in model['nodes']:
         edges.update(((a,b), (b,c), (c,a)))
     assert all(n == edges[b,a] == 1 for (a,b),n in edges.items()), name
     print(f"{name} has {len(points)//3} triangles, closed seams and UVs inside its atlas cell.")
+skins = [ground/(name+'.glb') for name in ('Bellwood','Vixen')]
+for path in skins:
+    record = json.loads((ROOT/'Authoring/estate'/(path.stem+'.json')).read_text())
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == record['runtimeSHA256']
+    doc, data = read_glb(path)
+    prim, = doc['meshes'][0]['primitives']
+    attr = prim['attributes']
+    vertices = accessor(doc,data,attr['POSITION'])
+    uv = accessor(doc,data,attr['TEXCOORD_0'])
+    assert len(vertices) == len(uv) == len(accessor(doc,data,attr['NORMAL']))
+    assert all(-.001 <= c <= 1.001 for pair in uv for c in pair)
+    assert abs(min(v[1] for v in vertices)) < .001
+    points = [vertices[k] for k, in accessor(doc,data,prim['indices'])]
+    assert len(points) == record['triangles']*3 <= 48000
+    edges = Counter()
+    for a,b,c in zip(points[::3],points[1::3],points[2::3]):
+        assert a != b and b != c and c != a
+        edges.update(((a,b),(b,c),(c,a)))
+    assert all(n == edges[b,a] == 1 for (a,b),n in edges.items()), path
+    print(f"{path.stem} has {len(points)//3:,} triangles, paired edges, valid UVs and grounded paws.")
 if '--built' in sys.argv:
     dll = (ROOT/'Mod/bin/Release/netstandard2.1/StarlightCabaret.dll').read_bytes()
+    assert all(p.read_bytes() in dll for p in skins)
     assert OUTPUT.read_bytes() in dll
     assert figures.read_bytes() in dll and (ground/"RouteModels.glb").read_bytes() in dll
     for path in (ROOT/'Map').glob('*.glb'):
@@ -186,4 +226,4 @@ if '--built' in sys.argv:
     client = (ROOT/'Mod/NativeCabaretClient.cs').read_text()
     assert hashlib.sha256((ROOT/'Map/StarlightCabaret.glb').read_bytes()).hexdigest() in client
     assert server['glb_sha256'] in client
-    print('Release DLL contains all four current models and the matching room detail manifest.')
+    print('Release DLL contains the current maps, both foxes and the matching room detail manifest.')

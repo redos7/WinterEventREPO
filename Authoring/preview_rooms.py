@@ -83,7 +83,8 @@ def details():
             ob.location += point(fit)
             ob.scale = ob.scale*point(fit[3:])
     paints = {}
-    for name, (color, glow) in {'gold': ('d59b53', .08), 'wood': ('633c2b', .045), 'iron': ('353440', .04),
+    for name, (color, glow) in {**{key: (f'{rgb:06x}', glow) for key, (rgb, _, glow) in detail['finishes'].items()},
+                                'gold': ('d59b53', .08), 'wood': ('633c2b', .045), 'iron': ('353440', .04),
                                 'honey': ('ffc276', 1.45), 'red': ('ff5234', .95), 'ice': ('b2e6ff', 1.3), 'jade': ('aeffcc', 1.2)}.items():
         mat = paints[name] = bpy.data.materials.new(name)
         mat.use_nodes = True
@@ -92,7 +93,7 @@ def details():
         bs.inputs['Base Color'].default_value = rgb
         bs.inputs['Emission Color'].default_value = rgb
         bs.inputs['Emission Strength'].default_value = glow
-        bs.inputs['Metallic'].default_value = .45 if name == 'gold' else .05
+        bs.inputs['Metallic'].default_value = detail['finishes'].get(name, [0,.45 if name == 'gold' else .05])[1]
     for name, parts in detail['rooms'].items():
         if (name in ('ribbons','foyer','hearth','archive','conservatory','observatory','station','icehouse','keeper','tickets')) != estate:
             continue
@@ -100,6 +101,12 @@ def details():
         for p in parts:
             k = len(verts)
             start = len(faces)
+            if len(p) == 13:
+                count = 3 if p[7:10] == p[10:13] else 4
+                verts.extend(point(p[1+i*3:]) for i in range(count))
+                faces.append(tuple(range(k, k+count)))
+                slots.append(list(paints).index(p[0]))
+                continue
             if len(p) == 7:
                 a = point(p[1:])
                 ext = point(p[4:])/2

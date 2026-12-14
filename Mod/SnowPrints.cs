@@ -66,7 +66,30 @@ namespace StarlightCabaret
         }
         readonly Dictionary<long, Chunk> chunks = new Dictionary<long, Chunk>();
         readonly List<Chunk> all = new List<Chunk>();
-        int[] triangles;
+        // A second submesh shares the vertex buffer. Broad scuffs blend over the
+        // ground without writing depth, while the holes retain the lit snow shader.
+        readonly List<int> solid = new List<int>(PerChunk * 6), powder = new List<int>(PerChunk * 6);
+        static bool Soft(Kind k) => k == Kind.Trod || k == Kind.Tread;
+        void IndexMarks(Chunk c)
+        {
+            solid.Clear(); powder.Clear();
+            for (int i = 0; i < PerChunk; i++)
+            {
+                if (c.Rate[i] <= 0) continue;
+                var list = !c.Yard && yardLook && Soft((Kind)c.Of[i]) ? powder : solid;
+                int q = i * 4;
+                list.Add(q); list.Add(q+1); list.Add(q+2);
+                list.Add(q); list.Add(q+2); list.Add(q+3);
+            }
+            c.Mesh.SetTriangles(solid, 0, false);
+            if (c.Mesh.subMeshCount == 2) c.Mesh.SetTriangles(powder, 1, false);
+        }
+        void Bind(Chunk c)
+        {
+            bool split = !c.Yard && yardLook;
+            c.Mesh.subMeshCount = split ? 2 : 1;
+            c.Renderer.sharedMaterials = split ? new[] { material, yardLook } : new[] { c.Yard ? yardLook : material };
+        }
 
         sealed class Walker
         {
@@ -102,19 +125,12 @@ namespace StarlightCabaret
         void Initialize()
         {
             Instance = this;
-            triangles = new int[PerChunk * 6];
-            for (int i = 0; i < PerChunk; i++)
-            {
-                int p = i * 4, t = i * 6;
-                triangles[t] = p; triangles[t + 1] = p + 1; triangles[t + 2] = p + 2;
-                triangles[t + 3] = p; triangles[t + 4] = p + 2; triangles[t + 5] = p + 3;
-            }
             var standard = GraphicsSettings.currentRenderPipeline ? null : Shader.Find("Standard");
             lit = standard && standard.isSupported;
             MakeAtlas(lit, out albedo, out relief, out data, out shading);
             var sprite = Shader.Find("Sprites/Default");
             if (sprite && sprite.isSupported)
-                yardLook = new Material(sprite) { name = "Snow prints (baked floor)", mainTexture = shading };
+                yardLook = new Material(sprite) { name = "Snow prints (soft shading)", mainTexture = shading };
             if (lit)
             {
                 // The Standard shader as its own inspector sets it to Cutout: lit by the moon and every lamp, bumped by the
@@ -183,7 +199,7 @@ namespace StarlightCabaret
                 if (groundPaint.HasProperty("_Ripples")) snowLook.SetTexture("_Ripples", groundPaint.GetTexture("_Ripples"));
             }
             var want = asSnow ? snowLook : standardLook;
-            if (want && want != material) { material = want; foreach (var c in all) if (!c.Yard) c.Renderer.sharedMaterial = material; }
+            if (want && want != material) { material = want; foreach (var c in all) if (!c.Yard) Bind(c); }
             AsSnow = asSnow;
         }
 
@@ -274,10 +290,7 @@ namespace StarlightCabaret
                 {
                     // the snow a leg disturbs round its hole as it goes in and is pulled out: broken, flattened, its
                     // ripples and glints gone (what makes a trail read from afar), longer than wide, ragged
-                    // (soft all round: it is cut out by a dither that follows its cover, see the SnowPrint shader)
-                    // (the quad is a third wider than the disturbed snow: round it lies a faint tail of cover too low to be
-                    // drawn up close, which the far mips' raised cover fills in, so from afar the steps' halos merge into
-                    // one trodden band)
+                    // The translucent edge follows the atlas, without screen-space dithering.
                     float r = Mathf.Sqrt(u * u * 1.15f * 1.6f + v * v * .85f * 1.2f) + (Mathf.PerlinNoise(u * 2.6f + 2, v * 2.6f + 5) - .5f) * .3f;
                     float blob = Mathf.SmoothStep(0, 1, (1f - r) / .62f);
                     float tail = Mathf.SmoothStep(0, 1, (1.75f - r) / .7f) * .19f;
@@ -410,8 +423,9 @@ namespace StarlightCabaret
                         // and raised lip over it so a mark keeps the light beneath it.
                         float slope = -.36f * n.x - .24f * n.y;
                         float tone = slope + .38f * raised - .50f * depth - .12f * treads[y * Cell + x] - .55f * burnt;
-                        var tint = tone > 0 ? new Color(.93f, .97f, 1f) : new Color(.15f, .23f, .38f);
-                        tint.a = c * Mathf.Clamp(Mathf.Abs(tone), 0, .78f);
+                        var tint = !Soft(kind) && tone > 0 ? new Color(.93f, .97f, 1f) : new Color(.15f, .23f, .38f);
+                        tint.a = Soft(kind) ? c * treads[y * Cell + x] * (kind == Kind.Trod ? .115f : .26f)
+                            : c * Mathf.Clamp(Mathf.Abs(tone), 0, .78f);
                         shadePixels[px] = tint;
                         if (facts != null)
                         {
@@ -562,13 +576,68 @@ namespace StarlightCabaret
             if (Vector3.Dot(plane, normal) < .8f) { Refuse(2, kind, point, Vector3.Dot(plane, normal)); return; }
             // (the snow under the quad's middle and its edges' middles: a crest under it would bury the mark, a hollow
             // leave it standing off the snow)
-            if (!Fits(plane, .008f + .035f * Mathf.Max(width, length), Mathf.Max(width, length) > .5f, snowOnly)) { Refuse(1, kind, point, -1); return; }
-            // (a trodden strip lies under the holes trodden into it; a newer mark a hair over an older one it overlaps)
-            float lift = kind == Kind.Blade ? .016f : kind == Kind.Tread ? Lift - .005f : kind == Kind.Trod ? Lift - .004f + (serial % 4) * .0002f : Lift + (serial % 6) * .0005f;
-            lift += bulge;
-            for (int j = 0; j < 4; j++) cv[j] += cn[j] * lift;
+            if (!Fits(plane, .008f + .035f * Mathf.Max(width, length), snowOnly || Mathf.Max(width, length) > .5f, snowOnly)) { Refuse(1, kind, point, -1); return; }
+            // Track ribbons sit at Lift. Blend loose powder beneath them. Never
+            // cycle a tiny per-serial offset back onto a still visible footprint.
+            float lift = bulge + (Soft(kind) ? .008f : Lift + .003f);
+            for (int j = 0; j < 4; j++) cv[j] += plane * lift;
+            if (snowOnly && !Soft(kind) && !SeparatePrints(kind, plane)) return;
             var t = mirror ? new Vector4(-r.x, -r.y, -r.z, 1) : new Vector4(r.x, r.y, r.z, -1);
             lastChunk = Put(kind, cv, cn, t, mirror, 0, out lastIndex);
+        }
+        // Test both pairs of projected edge axes. The bounding circles of
+        // successive steps often touch even when their painted quads don't.
+        static bool Apart(Vector3 axis, Vector3 delta, Vector3 u, Vector3 v, Vector3 a, Vector3 b)
+        {
+            return Mathf.Abs(Vector3.Dot(axis, delta)) >=
+                Mathf.Abs(Vector3.Dot(axis, u)) + Mathf.Abs(Vector3.Dot(axis, v)) +
+                Mathf.Abs(Vector3.Dot(axis, a)) + Mathf.Abs(Vector3.Dot(axis, b));
+        }
+
+        // Compare live contacts across chunk boundaries. Leave larger marks
+        // (e.g. an impact under a boot) in place and reuse a free depth level.
+        bool SeparatePrints(Kind kind, Vector3 normal)
+        {
+            var center = (cv[0] + cv[2]) * .5f;
+            var u = (cv[1] - cv[0]) * .5f;
+            var v = (cv[3] - cv[0]) * .5f;
+            float radius = (cv[2] - cv[0]).magnitude * .5f;
+            const float step = .0025f;
+            int occupied = 0;
+            foreach (var c in all)
+            {
+                if (c.Live == 0 || (!c.Dirty && c.Mesh.bounds.SqrDistance(center) > (radius+2)*(radius+2))) continue;
+                for (int i = 0; i < PerChunk; i++)
+                {
+                    var old = (Kind)c.Of[i];
+                    if (c.Rate[i] <= 0 || c.Part[i] != 0 || Soft(old)) continue;
+                    int q = i * 4;
+                    var delta = (c.V[q] + c.V[q+2]) * .5f - center;
+                    float offset = Vector3.Dot(delta, normal);
+                    if (offset < -step || offset > 5*step) continue;
+                    float reach = radius + (c.V[q+2] - c.V[q]).magnitude * .5f;
+                    if (delta.sqrMagnitude >= reach * reach) continue;
+                    var a = (c.V[q+1] - c.V[q]) * .5f;
+                    var b = (c.V[q+3] - c.V[q]) * .5f;
+                    if (Apart(Vector3.Cross(normal,u),delta,u,v,a,b) || Apart(Vector3.Cross(normal,v),delta,u,v,a,b)
+                        || Apart(Vector3.Cross(normal,a),delta,u,v,a,b) || Apart(Vector3.Cross(normal,b),delta,u,v,a,b)) continue;
+                    if (delta.sqrMagnitude < .0025f && old == kind)
+                    {
+                        c.Rate[i] = 0; c.Live--; c.Dirty = true;
+                        continue;
+                    }
+                    for (int level = 0; level < 5; level++)
+                        if (Mathf.Abs(offset - level*step) < .002f) occupied |= 1 << level;
+                }
+            }
+            for (int level = 0; level < 5; level++)
+            {
+                if ((occupied & (1 << level)) != 0) continue;
+                if (level != 0) for (int j = 0; j < 4; j++) cv[j] += normal * (level*step);
+                return true;
+            }
+            // All five levels are already occupied. This patch is packed.
+            return false;
         }
         Chunk lastChunk; int lastIndex;
         static readonly Vector3[] fitAt = new Vector3[5];
@@ -578,7 +647,9 @@ namespace StarlightCabaret
         bool Fits(Vector3 normal, float room, bool edges, bool snowOnly)
         {
             bulge = 0;
-            fitAt[0] = (cv[0] + cv[1] + cv[2] + cv[3]) * .25f;
+            // Both rendered triangles share the 0–2 diagonal. The average of
+            // all four corners can lie above it on a twisted bank.
+            fitAt[0] = (cv[0] + cv[2]) * .5f;
             int n = 1;
             if (edges) { fitAt[1] = (cv[0] + cv[1]) * .5f; fitAt[2] = (cv[1] + cv[2]) * .5f; fitAt[3] = (cv[2] + cv[3]) * .5f; fitAt[4] = (cv[3] + cv[0]) * .5f; n = 5; }
             for (int k = 0; k < n; k++)
@@ -587,7 +658,7 @@ namespace StarlightCabaret
                 // (snow standing up under the quad, up to 5 cm, lifts the mark over it; more, or a hollow, refuses it)
                 float d = Vector3.Dot(q - fitAt[k], normal);
                 if (d < -room || d > room + .05f) return false;
-                bulge = Mathf.Max(bulge, d - room * .3f);
+                bulge = Mathf.Max(bulge, d);
             }
             return true;
         }
@@ -779,7 +850,7 @@ namespace StarlightCabaret
                 ok = Settle(mid, normal, room + .06f, out var q, out _);
                 float d = ok ? Vector3.Dot(q - mid, normal) : 0;
                 ok &= d >= -room && d <= room + .05f;
-                lift = Lift + Mathf.Max(0, d - room * .3f);
+                lift = Lift + Mathf.Max(0, d);
             }
             l += nl * lift; r += nr * lift;
             return ok && Vector3.Dot(nl, nr) > .8f && Vector3.Dot(nl, normal) > .8f;
@@ -865,7 +936,7 @@ namespace StarlightCabaret
                 // (not under the venue: its vertices are world points, whatever the venue's own scale)
                 chunk.Go = new GameObject("Snow prints chunk");
                 chunk.Mesh = new Mesh { name = "Snow prints" }; chunk.Mesh.MarkDynamic();
-                chunk.Mesh.vertices = chunk.V; chunk.Mesh.normals = chunk.N; chunk.Mesh.tangents = chunk.T; chunk.Mesh.uv = chunk.UV; chunk.Mesh.triangles = triangles;
+                chunk.Mesh.vertices = chunk.V; chunk.Mesh.normals = chunk.N; chunk.Mesh.tangents = chunk.T; chunk.Mesh.uv = chunk.UV;
                 chunk.Go.AddComponent<MeshFilter>().sharedMesh = chunk.Mesh;
                 chunk.Renderer = chunk.Go.AddComponent<MeshRenderer>();
                 chunk.Renderer.shadowCastingMode = ShadowCastingMode.Off; chunk.Renderer.receiveShadows = lit;
@@ -880,7 +951,7 @@ namespace StarlightCabaret
                 all.Add(chunk);
             }
             chunk.Yard = yardLook && QuestWing.Contains(p);
-            chunk.Renderer.sharedMaterial = chunk.Yard ? yardLook : material;
+            Bind(chunk);
             chunk.Key = key; chunks[key] = chunk;
             return chunk;
         }
@@ -890,6 +961,7 @@ namespace StarlightCabaret
             if (c.Dirty)
             {
                 c.Mesh.vertices = c.V; c.Mesh.normals = c.N; c.Mesh.tangents = c.T; c.Mesh.uv = c.UV;
+                IndexMarks(c);
                 var lo = new Vector3((float)(int)(c.Key >> 32) * ChunkSize, c.Low, (int)(uint)c.Key * ChunkSize);
                 var b = new Bounds(); b.SetMinMax(lo - Vector3.one, lo + new Vector3(ChunkSize + 1, c.High - c.Low + 1, ChunkSize + 1));
                 c.Mesh.bounds = b;
