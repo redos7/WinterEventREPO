@@ -300,9 +300,22 @@ namespace StarlightCabaret
         // 10 s went by later than it by a quarter second. The props' clock above follows each 2 s window, so a client whose
         // frames run slow for a while (a seek's decoding) draws the playhead up to a quarter second late (measured 270 ms).
         static double screenClock,screenClockAt,screenLow=double.MaxValue,screenLowSince;static bool screenClocked;
+        // One-shot effects need actual packet dispatch times. A long frame can put
+        // unscaledTime (frame start) tens of milliseconds before the packet arrived.
+        static double eventClock,eventSample;
+        internal static double PresentationTime(ulong tick,double buffer)
+        {
+            double now=Time.realtimeSinceStartupAsDouble;
+            if(!clocked||now-eventSample>2)return now;
+            return Math.Min(now,eventClock+tick/(double)NativeCabaretClient.TickHz-Transit())+buffer;
+        }
         internal static void ClockReset(){clocked=false;screenClocked=false;if(instance)instance.hand.Reset();}
         internal static void Clock(ulong tick)
         {
+            double arrival=Time.realtimeSinceStartupAsDouble;
+            double offset=arrival-tick/(double)NativeCabaretClient.TickHz;
+            eventClock=!clocked||arrival-eventSample>2?offset:Math.Min(offset,eventClock+(arrival-eventSample)*.003);
+            eventSample=arrival;
             double now=Time.unscaledTimeAsDouble,seen=now-tick/(double)NativeCabaretClient.TickHz,crept=clock+(now-clockAt)*.003;
             if(!clocked){low=double.MaxValue;lowSince=now;}
             clock=!clocked||seen<crept?seen:crept;clockAt=now;clocked=true;

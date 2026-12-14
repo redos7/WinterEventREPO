@@ -80,22 +80,20 @@ namespace StarlightCabaret {
    for(int i=1;i<rope.Length-1;i++){if(Physics.Raycast(rope[i]+Vector3.up*.5f,Vector3.down,out var hit,1.5f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&hit.normal.y>.5f&&rope[i].y<hit.point.y+.012f)rope[i].y=hit.point.y+.012f;}
    rope[0]=a;rope[rope.Length-1]=b;wire.SetPositions(rope);
   }
-  // Measured on DjBooth.glb (the body's own space): the mixer's top is 0.967 m up between z -0.1 and 0.18 (the DJ's
-  // side is +z); the desk's front, toward the hall, is at z -0.49 in its middle 0.3 m and curves back to -0.42 at 0.6 m.
+  // DjBooth.glb body space. The mixer top is at y=.967; the audience looks toward +z.
   void BuildDeskParts(Transform body){
    glass=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.025f,.035f,1),renderQueue=2000};
    ivory=new Material(WardrobeModels.LitShader()){color=new Color(.86f,.80f,.66f)};ivory.SetFloat("_Glossiness",.5f);
    var slot=Metal("Crossfader slot",PrimitiveType.Cube,new Vector3(0,.969f,.13f),new Vector3(.13f,.004f,.012f),body);slot.GetComponent<Renderer>().sharedMaterial=glass;
    faderKnob=Part("Crossfader knob",PrimitiveType.Cube,new Vector3(0,.977f,.13f),new Vector3(.016f,.014f,.024f),body,ivory).transform;
-   Metal("Display frame",PrimitiveType.Cube,new Vector3(0,.80f,-.497f),new Vector3(.50f,.105f,.012f),body);
-   var face=Metal("Display glass",PrimitiveType.Cube,new Vector3(0,.80f,-.504f),new Vector3(.47f,.082f,.004f),body);face.GetComponent<Renderer>().sharedMaterial=glass;
-   var go=new GameObject("Now playing");go.transform.SetParent(body,false);go.transform.localPosition=new Vector3(0,.80f,-.508f);
-   display=go.AddComponent<TMPro.TextMeshPro>();var font=Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(font)display.font=font;
-   // A fixed size (4 cm capitals): sized to its box the text came out a metre tall. Twenty letters fill the glass.
-   display.rectTransform.sizeDelta=new Vector2(.45f,.07f);display.enableAutoSizing=false;display.fontSize=.38f;display.alignment=TMPro.TextAlignmentOptions.Center;
-   display.textWrappingMode=TMPro.TextWrappingModes.NoWrap;display.overflowMode=TMPro.TextOverflowModes.Overflow;display.richText=false;display.text="";
-   // 2.25 lettering: a small gilt plate on the booth's front under the display (the generated model's own sign was dropped).
-   try{FestiveLettering.Plaque(body,"dj booth",Treatment.Gilt,new Vector3(0,.60f,-.505f),Vector3.back,new Vector2(.46f,.13f),"ДИДЖЕЙ","DJ booth plaque",deco:Ornament.None);}catch(Exception e){Debug.LogWarning("[Starlight Cabaret] DJ plaque: "+e.Message);}
+   // The curved front ranges from z=-.45 at the corners to -.488 at the central relief.
+   // Recess the brass case into the wood across the full width of the display.
+   Metal("Display frame",PrimitiveType.Cube,new Vector3(0,.80f,-.474f),new Vector3(.50f,.105f,.058f),body);
+   Part("Display glass",PrimitiveType.Cube,new Vector3(0,.80f,-.504f),new Vector3(.47f,.082f,.004f),body,glass);
+   display=FestiveLettering.WorldText(body,"Now playing");display.transform.localPosition=new Vector3(0,.80f,-.508f);
+   var font=Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(font)display.font=font;
+   display.rectTransform.sizeDelta=new Vector2(.45f,.07f);display.enableAutoSizing=true;display.fontSizeMin=.12f;display.fontSizeMax=.38f;display.alignment=TMPro.TextAlignmentOptions.Center;
+   display.textWrappingMode=TMPro.TextWrappingModes.NoWrap;display.overflowMode=TMPro.TextOverflowModes.Truncate;display.richText=false;display.text="";
   }
   /// What the booth shows now (for the probe): the title on its display, the decks turning, the crossfader.
   internal static string Shown{get;private set;}=""; 

@@ -19,6 +19,8 @@ namespace StarlightCabaret
     internal sealed class TrainDress : MonoBehaviour
     {
         internal const float Eave = 3.55f, Crown = 3.85f, HalfWidth = 1.02f, HalfLength = 2.34f;
+        // Snow overhangs the fascia by up to 25 mm. Keep the plate proud of it.
+        const float BoardDepth = .034f;
         Transform pivot, lamp; Vector3 lastPos, lastVel; float swingX, swingZ, rateX, rateZ; bool primed;
         internal static int Triangles { get; private set; }
 
@@ -59,7 +61,7 @@ namespace StarlightCabaret
             {
                 s.Box("Brass", new Vector3(side * HalfWidth, Eave - .02f, 0), new Vector3(.03f, .09f, HalfLength * 2));
                 // The board the train's name is lit on: a dark plate along the fascia.
-                s.Box("Iron", new Vector3(side * (HalfWidth + .012f), Eave + .035f, 0), new Vector3(.012f, .17f, 3.95f));
+                s.Box("Iron", new Vector3(side * (HalfWidth + BoardDepth / 2), Eave + .035f, 0), new Vector3(BoardDepth, .17f, 3.95f));
                 // Luggage rack: two rails over each bench row, a parcel or a hatbox on it.
                 foreach (float y in new[] { 3.27f }) foreach (float dx in new[] { .52f, .78f }) s.Box("Brass", new Vector3(side * dx, y, 0), new Vector3(.025f, .025f, 3.7f));
                 foreach (float z in new[] { -1.7f, 0f, 1.7f }) s.Box("Brass", new Vector3(side * .65f, 3.27f, z), new Vector3(.30f, .02f, .02f));
@@ -131,10 +133,11 @@ namespace StarlightCabaret
         static void Board(Transform coach, float side)
         {
             if (!font) font = Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
-            var go = new GameObject("Coach destination board"); go.transform.SetParent(coach, false);
-            go.transform.localPosition = new Vector3(side * (HalfWidth + .026f), Eave + .035f, 0);
+            var text = FestiveLettering.WorldText(coach, "Coach destination board");
+            var go = text.gameObject;
+            go.transform.localPosition = new Vector3(side * (HalfWidth + BoardDepth + .004f), Eave + .035f, 0);
             go.transform.localRotation = Quaternion.LookRotation(new Vector3(-side, 0, 0));
-            var text = go.AddComponent<TextMeshPro>(); if (font) text.font = font;
+            if (font) text.font = font;
             text.text = "НОЭЛЬ-ЭКСПРЕСС  •  МОРОЗНАЯ ЛИНИЯ"; text.alignment = TextAlignmentOptions.Center; text.enableAutoSizing = true; text.fontSizeMin = .3f; text.fontSizeMax = 1.3f;
             text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Truncate; text.margin = Vector4.zero; text.characterSpacing = 4f;
             text.rectTransform.sizeDelta = new Vector2(3.9f, .13f); text.color = new Color(1f, .86f, .55f); text.fontStyle = FontStyles.Bold;

@@ -131,8 +131,13 @@ namespace StarlightCabaret
             for (int kind = 0; kind < kinds; kind++)
             {
                 bool away = kind < Drinks && drinks.StallCupInHand(kind);
-                int price = kind < Drinks ? 1 : FestiveShop.Prices[kind-Drinks];
-                if (kind - Drinks == 4 && FestiveShop.PetardsOff) { notes[kind].text = "отключены ведущим"; notes[kind].color = new Color(.72f, .76f, .8f, 1); continue; }
+                int price = kind < Drinks ? FestiveShop.DrinkPrice : FestiveShop.Price(kind - Drinks);
+                if (kind >= Drinks && (kind - Drinks >= FestiveShop.StockKinds || FestiveShop.Disabled(kind - Drinks) || FestiveShop.SoldOut(kind - Drinks)))
+                {
+                    notes[kind].text = FestiveShop.Disabled(kind - Drinks) ? "отключены ведущим" : "нет в продаже";
+                    notes[kind].color = new Color(.72f, .76f, .8f, 1);
+                    continue;
+                }
                 notes[kind].text = kind>=Drinks&&full ? "сумка полна (6 / 6)" : away ? "сейчас у другого гостя" : tokens >= price ? price + " мон. " + (kind < Drinks ? "" : physical ? " • на прилавок" : " • с собой: " + FestiveShop.Count(kind-Drinks)) : "нужно " + price + " мон.";
                 notes[kind].color = kind>=Drinks&&full || away || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
             }
@@ -141,10 +146,20 @@ namespace StarlightCabaret
         void Buy(int kind)
         {
             if(Time.unscaledTime<nextBuy)return;nextBuy=Time.unscaledTime+.4f;
-            if(kind - Drinks == 4 && FestiveShop.PetardsOff){Refresh();return;}
-            if(kind>=Drinks&&FestiveShop.PhysicalStock){if(NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-Drinks]){FestiveShop.Order(kind-Drinks);Leave();}else Refresh();return;}
-            if(kind>=Drinks){if(!FestiveShop.BagFull&&NativeCabaretClient.Tokens>=FestiveShop.Prices[kind-Drinks])NativeCabaretClient.FestiveAction("festive_buy",kind-Drinks);Refresh();return;}
-            if (NativeCabaretClient.Tokens <= 0 || drinks.StallCupInHand(kind)) { Refresh(); return; }
+            if (kind >= Drinks)
+            {
+                int item = kind - Drinks;
+                if (item >= FestiveShop.StockKinds || FestiveShop.Disabled(item) || FestiveShop.SoldOut(item) || NativeCabaretClient.Tokens < FestiveShop.Price(item))
+                {
+                    Refresh();
+                    return;
+                }
+                if (FestiveShop.PhysicalStock) { FestiveShop.Order(item); Leave(); return; }
+                if (!FestiveShop.BagFull) NativeCabaretClient.FestiveAction("festive_buy", item);
+                Refresh();
+                return;
+            }
+            if (NativeCabaretClient.Tokens < FestiveShop.DrinkPrice || drinks.StallCupInHand(kind)) { Refresh(); return; }
             NativeCabaretClient.Buy(kind);
             drinks.Bought(kind);
             Leave();

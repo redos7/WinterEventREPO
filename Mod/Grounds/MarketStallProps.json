@@ -39,6 +39,7 @@
     512,
     512
   ],
-  "runtime_sha256": "f7d3d37b0299f361226fd5fa17a2152df42f0f0bed3440c7ba298eb23b4daef2",
-  "bytes": 2625224
+  "runtime_sha256": "b4db7b5fa93597b44006a7b44f6e7ec0b22c06fcb56479e9d28740c6a7b3f867",
+  "bytes": 2625256,
+  "refit": "Authoring/lavka/refit.py"
 }

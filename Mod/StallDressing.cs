@@ -36,17 +36,19 @@ namespace StarlightCabaret
         Transform cat; Vector3 catScale; Quaternion catRest; float catAwake, nextPeople, catTurn, catWant;
         AudioSource foley, purr; AudioClip bellClip, coinClip, paperClip, lidClip, icicleClip, slideClip, chimeClip, purrClip;
         readonly float[] sounded = new float[6]; int soundedAt;
-        ParticleSystem confetti, shards, clumps, glints, frost, puffs;
+        ParticleSystem confetti, shards, clumps, glints, frost;
+        readonly Vector3[][] tips = new Vector3[4][];
+        readonly TMPro.TextMeshPro[] tags = new TMPro.TextMeshPro[4];
+        readonly int[] tagPrices = new int[4];
         readonly Transform[] icicles = new Transform[4]; readonly float[] icicleGone = { -1, -1, -1, -1 }; Vector3[] icicleScale = new Vector3[4];
         Vector3 samovarLid; Transform steamFx; Vector3 wind; float nextGlint, nextClaim, nextCull, seed, lastSaleAt = -1000; bool culled, firstSale = true;
         Vector3[] propLast = new Vector3[0], propVelocity = new Vector3[0]; bool[] propNear = new bool[0];
         readonly Dictionary<int, (Vector3 at, Vector3 velocity, bool near, float peak, bool spent)> walkers = new Dictionary<int, (Vector3, Vector3, bool, float, bool)>();
-        readonly List<(Transform cup, float until)> hot = new List<(Transform, float)>();
         readonly Transform[,] wobbling = new Transform[2, 4]; readonly Quaternion[,] wobbleRest = new Quaternion[2, 4]; float wobble, wobbleAt;
 
         sealed class Swing
         {
-            internal Transform T; internal Quaternion Rest; internal Vector2 Angle, Speed; internal float Pace, Damping, Reach, Mass = 1, HitAt = -10;
+            internal Transform T; internal bool OnRail; internal Quaternion Rest; internal Vector2 Angle, Speed; internal float Pace, Damping, Reach, Mass = 1, HitAt = -10;
             internal void Kick(Vector3 worldPush, float amount)
             {
                 var local = T.parent.InverseTransformDirection(worldPush); local.y = 0;
@@ -61,11 +63,11 @@ namespace StarlightCabaret
                     Speed += acc * dt * .5f; Angle += Speed * dt * .5f;
                 }
                 Angle = Vector2.ClampMagnitude(Angle, Reach);
-                T.localRotation = Rest * Quaternion.Euler(Angle.x, 0, Angle.y);
+                T.localRotation = Rest * Quaternion.Euler(Angle.x, 0, OnRail ? 0 : Angle.y);
             }
         }
 
-        internal void Setup(MarketStallLife life)
+        internal void Setup(Texture2D star)
         {
             Instance = this; seed = UnityEngine.Random.value * 10; body = GetComponent<MeshRenderer>(); shop = GetComponentInParent<FestiveShop>();
             source = new StaticGltf("Grounds.MarketStallProps.glb"); var doc = source.Document;
@@ -90,11 +92,18 @@ namespace StarlightCabaret
             Part("StallProps", detail.transform, true);
             for (int k = 0; k < 4; k++) { var r = Part("shelf_kind_" + k, detail.transform, false); if (r) kinds[k] = r.gameObject; }
             lantern = Hang("prop_lantern", 2.6f, .12f, 14f, 1.2f); mugs = Hang("hang_mugs", 3.4f, .10f, 10f, 2.5f); cord = Hang("hang_cord", 2.0f, .09f, 9f, 1.5f);
-            var c = Part("prop_cat", detail.transform, true); if (c) { cat = c.transform; catScale = cat.localScale; catRest = cat.localRotation; }
+            var c = Part("prop_cat", detail.transform, true);
+            if (c)
+            {
+                cat = c.transform;
+                catScale = cat.localScale;
+                catRest = cat.localRotation = Quaternion.Euler(0, 160, 0);
+            }
             foreach (var name in new[] { "phys_bell", "phys_mug", "phys_cocoa", "phys_log" }) { var m = KitNodes.Mesh(source, name); if (m) { owned.Add(m); models[name] = m; } }
             samovarLid = KitNodes.At(source, "samovar_lid") ?? new Vector3(-.98f, 1.25f, -.80f);
             steamFx = transform.Find("Samovar steam");
-            Chime(); Icicles(); Sounds(); Effects(); Spill(); Windows(); Tags();
+            Chime(); Icicles(); Sounds(); Effects(star); Spill(); Windows(); Tags();
+            RefreshTags();
             SnowBurst.Struck += OnBurst;
             Debug.Log("[Starlight Cabaret] Stall goods: " + models.Count + " prop models, kinds " + kinds.Count(k => k) + ", swings " + swings.Count + ", icicles " + icicles.Count(i => i) + ", sounds " + (bellClip && purrClip));
         }
@@ -111,7 +120,7 @@ namespace StarlightCabaret
         Swing Hang(string node, float pace, float damping, float reach, float mass)
         {
             var r = Part(node, detail.transform, false); if (!r) return null;
-            var s = new Swing { T = r.transform, Rest = r.transform.localRotation, Pace = pace, Damping = damping, Reach = reach, Mass = mass }; swings.Add(s); return s;
+            var s = new Swing { T = r.transform, OnRail = node == "hang_cord" || node == "hang_mugs", Rest = r.transform.localRotation, Pace = pace, Damping = damping, Reach = reach, Mass = mass }; swings.Add(s); return s;
         }
         // A small brass wind chime under the canopy's right corner: five tubes on a wooden disc (made here, ~200 triangles).
         void Chime()
@@ -145,6 +154,8 @@ namespace StarlightCabaret
                 var mesh = KitNodes.Mesh(stall, "stall_icicles_" + g); if (!mesh) continue; owned.Add(mesh);
                 var go = new GameObject("Stall icicles " + g); go.transform.SetParent(transform, false); go.transform.localPosition = KitNodes.At(stall, "stall_icicles_" + g) ?? Vector3.zero;
                 go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = ice; r.shadowCastingMode = ShadowCastingMode.Off; r.enabled = !body || body.enabled;
+                if (KitNodes.Extra(stall, "stall_icicles_" + g, "tips") is JArray points)
+                    tips[g] = points.Select(p => new Vector3((float)p[0], (float)p[1], (float)p[2])).ToArray();
                 icicles[g] = go.transform; icicleScale[g] = go.transform.localScale;
             }
         }
@@ -185,14 +196,16 @@ namespace StarlightCabaret
             r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = !body || body.enabled;
             ps.Play(); return ps;
         }
-        void Effects()
+        void Effects(Texture2D star)
         {
-            // paper confetti off the counter on a sale (little turning squares), ice shards, snow clumps, glints, frost
-            confetti = System("Stall confetti", 90, Color.white, true, ParticleSystemRenderMode.Billboard);
+            // turning stars off the counter on a sale, ice shards, snow clumps, glints, frost
+            confetti = System("Stall confetti", 48, new Color(1f, .78f, .42f), true, ParticleSystemRenderMode.Billboard);
             if (confetti)
             {
-                var main = confetti.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.8f); main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.4f); main.startSize = new ParticleSystem.MinMaxCurve(.045f, .075f); main.gravityModifier = .35f;   // pass 3: was .025-.045 (read only close up)
+                var main = confetti.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.55f, .8f); main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.4f); main.startSize = new ParticleSystem.MinMaxCurve(.034f, .068f); main.gravityModifier = .35f;
                 main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); var spin = confetti.rotationOverLifetime; spin.enabled = true; spin.z = new ParticleSystem.MinMaxCurve(-8, 8);
+                var shrink = confetti.sizeOverLifetime; shrink.enabled = true;
+                shrink.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(.35f, 1, 1, 0));
                 var drag = confetti.limitVelocityOverLifetime; drag.enabled = true; drag.drag = 2.2f; drag.limit = 50;
                 var fade = confetti.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .7f), new GradientAlphaKey(0, 1) }); fade.color = g;
             }
@@ -200,20 +213,13 @@ namespace StarlightCabaret
             if (shards) { var main = shards.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.6f, 1.0f); main.startSpeed = new ParticleSystem.MinMaxCurve(.2f, .9f); main.startSize = new ParticleSystem.MinMaxCurve(.02f, .05f); main.gravityModifier = 1.2f; var stretch = shards.GetComponent<ParticleSystemRenderer>(); stretch.renderMode = ParticleSystemRenderMode.Stretch; stretch.velocityScale = .06f; stretch.lengthScale = 2.5f; }
             clumps = System("Stall roof snow", 50, new Color(.93f, .95f, 1f, .95f));
             if (clumps) { var main = clumps.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.9f, 1.4f); main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.11f, .22f); main.gravityModifier = .9f; var fade = clumps.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(1, .8f), new GradientAlphaKey(0, 1) }); fade.color = g; }
-            glints = System("Stall icicle glints", 8, new Color(1f, 1f, 1f, 1f));
-            if (glints) { var main = glints.main; main.startLifetime = .28f; main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.03f, .05f); var grow = glints.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0), new Keyframe(.3f, 1), new Keyframe(1, 0))); }
-            frost = System("Stall first frost", 90, new Color(.82f, .92f, 1f, 1f));
+            glints = System("Stall icicle glints", 8, new Color(.84f, .95f, 1f, 1f));
+            if (glints) { var main = glints.main; main.startLifetime = .46f; main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.065f, .105f); var grow = glints.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 0), new Keyframe(.3f, 1), new Keyframe(1, 0))); }
+            frost = System("Stall first frost", 36, new Color(.82f, .92f, 1f, 1f));
             if (frost) { var main = frost.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.2f); main.startSpeed = new ParticleSystem.MinMaxCurve(.05f, .3f); main.startSize = new ParticleSystem.MinMaxCurve(.025f, .05f); main.gravityModifier = -.03f; var fade = frost.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(.7f, .85f, 1f), 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .2f), new GradientAlphaKey(0, 1) }); fade.color = g; }
-            puffs = System("Stall cup steam", 40, new Color(.94f, .95f, .97f, .22f));
-            if (puffs)
-            {
-                var dot = new Texture2D(32, 32, TextureFormat.RGBA32, false) { name = "Stall cup steam", wrapMode = TextureWrapMode.Clamp }; owned.Add(dot);
-                for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 15.5f, y - 15.5f).magnitude / 15.5f); dot.SetPixel(x, y, new Color(1, 1, 1, d * d * d)); }
-                dot.Apply(false, true); puffs.GetComponent<ParticleSystemRenderer>().sharedMaterial.mainTexture = dot;
-                var main = puffs.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 1.6f); main.startSpeed = new ParticleSystem.MinMaxCurve(.08f, .16f); main.startSize = new ParticleSystem.MinMaxCurve(.04f, .07f); main.gravityModifier = -.03f;
-                var grow = puffs.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 2.6f));
-                var fade = puffs.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .2f), new GradientAlphaKey(0, 1) }); fade.color = g;
-            }
+            foreach (var effect in new[] { glints, frost, confetti })
+                if (effect) effect.GetComponent<ParticleSystemRenderer>().sharedMaterial.mainTexture = star;
+            // DrinkLiquid controls steam at the moving liquid surface and bubbles in cold glasses.
         }
         // Warm light from the stall lying on the snow: before the counter and under each window, added over the snow (no light).
         // 2.25 pass 4 (stall-e): until now this asked for "Legacy Shaders/Particles/Additive", which the game does not ship; the
@@ -321,11 +327,10 @@ namespace StarlightCabaret
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             Count("windows lit");
         }
-        // Price tags on the shelf edges under each festive kind, and the price slate on the counter: lettering of their own (TMP),
-        // separable from the tag and slate meshes (the lettering style is the "signs" agent's to change).
+        // Shelf cards move with their stock. The cocoa slate stays on the counter.
         void Tags()
         {
-            var font = Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
+            var font = FestiveLettering.Face(Treatment.Chalk);
             var card = new Material(WardrobeModels.LitShader()) { name = "Stall price tag", color = new Color(.93f, .88f, .76f) }; owned.Add(card);
             if (card.HasProperty("_BaseColor")) card.SetColor("_BaseColor", card.color); if (card.HasProperty("_Glossiness")) card.SetFloat("_Glossiness", .1f);
             if (card.HasProperty("_EmissionColor")) { card.SetColor("_EmissionColor", new Color(.30f, .26f, .20f)); card.EnableKeyword("_EMISSION"); }
@@ -347,7 +352,8 @@ namespace StarlightCabaret
                 text.rectTransform.sizeDelta = size; text.alignment = TMPro.TextAlignmentOptions.Center; text.enableAutoSizing = true; text.fontSizeMin = .05f; text.fontSizeMax = 2f;
                 text.textWrappingMode = TMPro.TextWrappingModes.NoWrap; text.margin = Vector4.zero;
                 text.color = k < 4 ? new Color(.22f, .14f, .08f) : new Color(.95f, .94f, .88f);
-                text.text = k < 4 ? (k < FestiveShop.Prices.Length ? FestiveShop.Prices[k] + " мон." : "") : "ГОРЯЧЕЕ\nКАКАО";
+                if (k < 4) tags[k] = text;
+                else text.text = "КАКАО\n" + FestiveShop.DrinkPrice + " мон.";
                 text.GetComponent<MeshRenderer>().enabled = !body || body.enabled;
             }
         }
@@ -417,9 +423,11 @@ namespace StarlightCabaret
             var at = bellRoot ? bellRoot.position : transform.position;
             if (Sound(bellClip, at, Mathf.Lerp(.25f, .9f, strength))) { bellRungAt = Time.time; bellWobble = 1; Count("bell " + cause); }
         }
+        static readonly Color[] SaleColours = { new Color(1, .76f, .28f), new Color(1, .96f, .76f), new Color(1, .44f, .32f) };
+
         /// A sale (MarketStallLife saw one): the bell where it stands, the coins, a paper bag for a festive thing, confetti, and
         /// the season's first frost on the stall for the first one this client sees.
-        internal void Sale(bool festive, int cupProp)
+        internal void Sale(bool festive)
         {
             var counter = transform.TransformPoint(new Vector3(0, .82f, -1.2f));
             if (bellRoot) { bellRungAt = -10; RingBell(1, "sale"); }
@@ -427,18 +435,16 @@ namespace StarlightCabaret
             if (festive) Sound(paperClip, counter, .8f);
             if (confetti)
             {
-                var palette = new[] { new Color(.95f, .25f, .22f), new Color(1f, .82f, .30f), new Color(.30f, .70f, .35f), new Color(.95f, .95f, .90f), new Color(.40f, .55f, .95f) };
-                for (int i = 0; i < 60; i++)
+                for (int i = 0; i < 24; i++)
                 {
                     var dir = transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-.6f, .6f), UnityEngine.Random.Range(.8f, 1.4f), UnityEngine.Random.Range(-.7f, -.2f)));
-                    confetti.Emit(new ParticleSystem.EmitParams { position = counter + transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-.5f, .5f), 0, 0)), velocity = dir * UnityEngine.Random.Range(1f, 2f), startColor = palette[i % palette.Length] }, 1);
+                    confetti.Emit(new ParticleSystem.EmitParams { position = counter + transform.TransformDirection(new Vector3(UnityEngine.Random.Range(-.5f, .5f), 0, 0)), velocity = dir * UnityEngine.Random.Range(1f, 2f), startColor = SaleColours[i % SaleColours.Length] }, 1);
                 }
             }
-            if (cupProp >= 0 && NativeProps.RootOf(cupProp) is Transform cup) hot.Add((cup, Time.time + 9f));
             if (firstSale && frost && Time.time - lastSaleAt > 600)
             {
                 Count("first frost");
-                for (int i = 0; i < 80; i++)
+                for (int i = 0; i < 36; i++)
                 {
                     float a = UnityEngine.Random.value * Mathf.PI * 2; var p = transform.TransformPoint(new Vector3(Mathf.Cos(a) * 2.1f, UnityEngine.Random.Range(.2f, 2.8f), .2f + Mathf.Sin(a) * 1.8f));
                     frost.Emit(new ParticleSystem.EmitParams { position = p, velocity = Vector3.up * .1f }, 1);
@@ -460,10 +466,10 @@ namespace StarlightCabaret
             var windLocal = transform.InverseTransformDirection(wind);
             if (!culled) foreach (var s in swings) s.Step(dt, new Vector2(windLocal.z, -windLocal.x) * (s == chime ? 9f : 3f) + new Vector2(Mathf.PerlinNoise(t * .9f, s.Pace) - .5f, Mathf.PerlinNoise(t * .9f, s.Pace + 4) - .5f) * (s == chime ? 14f : 4f) * gust);
             if (steamFx && steamFx.GetComponent<ParticleSystem>() is ParticleSystem steam) { var force = steam.forceOverLifetime; force.enabled = true; force.space = ParticleSystemSimulationSpace.World; force.x = wind.x * .35f; force.z = wind.z * .35f; force.y = 0; }
-            Shop(); Bell(dt); Props(dt); People(); Cat(t, dt); Wobble(t); Ice(t); Steam(t);
+            Bell(dt); Props(dt); People(); Cat(t, dt); Wobble(t); Ice(t);
             if (chime != null && gust > .93f && Time.time - lastChimeGust > 40f) { lastChimeGust = Time.time; if (Sound(chimeClip, chime.T.position, .22f)) Count("chime wind"); }
         }
-        float lastChimeGust = -100, nextPuff;
+        float lastChimeGust = -100;
         void Claim()
         {
             nextClaim = Time.unscaledTime + 1f;
@@ -494,10 +500,20 @@ namespace StarlightCabaret
             if (go.activeSelf == on) return; go.SetActive(on);
             if (on) foreach (var r in go.GetComponentsInChildren<Renderer>()) r.enabled = !body || body.enabled;
         }
-        void Shop()
+        internal void RefreshTags()
         {
-            if (!shop) return;
-            for (int k = 0; k < 4; k++) { if (!kinds[k]) continue; bool on = shop.StockLeft(k) != 0; if (on != kindShown[k]) { kindShown[k] = on; Show(kinds[k], on); Count(on ? "restocked" : "sold out"); } }
+            int count = FestiveShop.DisplayKinds;
+            for (int k = 0; k < kinds.Length; k++)
+            {
+                if (!kinds[k]) continue;
+                bool on = k < count && (!shop || shop.StockLeft(k) != 0);
+                if (on != kindShown[k]) { kindShown[k] = on; Show(kinds[k], on); Count(on ? "restocked" : "sold out"); }
+                if (!on || !tags[k]) continue;
+                int price = FestiveShop.Price(k);
+                if (tagPrices[k] == price && !string.IsNullOrEmpty(tags[k].text)) continue;
+                tags[k].text = price + " мон.";
+                tagPrices[k] = price;
+            }
         }
         void Bell(float dt)
         {
@@ -613,17 +629,8 @@ namespace StarlightCabaret
             if (glints && !culled && t >= nextGlint)
             {
                 nextGlint = t + UnityEngine.Random.Range(.4f, 1.1f); int g = UnityEngine.Random.Range(0, 4);
-                if (icicles[g] && icicles[g].gameObject.activeSelf && Camera.main && (Camera.main.transform.position - icicles[g].position).sqrMagnitude < 18 * 18)
-                    glints.Emit(new ParticleSystem.EmitParams { position = icicles[g].position + transform.TransformDirection(new Vector3(0, -UnityEngine.Random.Range(.05f, .25f), UnityEngine.Random.Range(-.5f, .5f))) }, 1);
-            }
-        }
-        void Steam(float t)
-        {
-            if (!puffs || hot.Count == 0 || t < nextPuff) return; nextPuff = t + .28f;
-            for (int i = hot.Count - 1; i >= 0; i--)
-            {
-                var (cup, until) = hot[i]; if (!cup || t > until) { hot.RemoveAt(i); continue; }
-                puffs.Emit(new ParticleSystem.EmitParams { position = cup.position + Vector3.up * .09f, velocity = Vector3.up * .12f + wind * .15f }, 1);
+                if (tips[g] != null && tips[g].Length > 0 && icicles[g] && icicles[g].gameObject.activeSelf && Camera.main && (Camera.main.transform.position - icicles[g].position).sqrMagnitude < 18 * 18)
+                    glints.Emit(new ParticleSystem.EmitParams { position = icicles[g].TransformPoint(tips[g][UnityEngine.Random.Range(0, tips[g].Length)]) }, 1);
             }
         }
     }

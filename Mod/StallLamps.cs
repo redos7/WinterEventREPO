@@ -16,7 +16,7 @@ namespace StarlightCabaret
         // under the canopy, over the counter's front edge: the counter top, the canopy's underside, a customer's front, the snow
         internal static readonly Vector3 CanopyAt = new Vector3(0, 1.86f, -1.42f);
         internal const float CanopyLevel = 1.75f, CanopyRange = 4.6f;
-        // what the lamps (the lantern's 8 m included) can light: if none of it is on screen, they are switched off
+        // what the lamps (including the lantern) can light: if none of it is on screen, they are switched off
         internal static readonly Vector3 LitCentre = new Vector3(0, 1.5f, -1.5f), LitSize = new Vector3(16f, 8f, 17f);
 
         static BepInEx.Configuration.ConfigEntry<bool> warm;

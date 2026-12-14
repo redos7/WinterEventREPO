@@ -4,7 +4,7 @@
   "runtime_triangles": 12493,
   "body_triangles": 10726,
   "size": [
-    4.623,
+    4.658,
     3.529,
     3.642
   ],
@@ -52,6 +52,7 @@
       "yaw": -28.002718880926103
     }
   },
-  "runtime_sha256": "bb33dcb35af6de8cc34c3fa8ff6ce83df5589437873bfe7905183551c738291b",
-  "bytes": 3416704
+  "runtime_sha256": "cb60088fd9638afadca10a50c2a1d5b3bea4bef41157a23214a9fde9adc3c6e0",
+  "bytes": 3417480,
+  "refit": "Authoring/lavka/refit.py"
 }

@@ -84,14 +84,14 @@ namespace StarlightCabaret
             {
                 float side = k == 0 ? -3.0f : 3.0f; var at = Spot(crossing, side, k == 0 ? 2.2f : -2.2f);
                 var post = new Shape();
-                post.Box("Iron", new Vector3(0, .9f, 0), new Vector3(.14f, 1.8f, .14f));
+                post.Box("Iron", new Vector3(0, 1.06f, 0), new Vector3(.14f, 2.12f, .14f));
                 post.Box("Cranberry", new Vector3(0, 1.95f, 0), new Vector3(.62f, .16f, .05f)); post.Box("Fresh snow", new Vector3(0, 1.95f, 0), new Vector3(.66f, .06f, .055f));
                 post.Box("Iron", new Vector3(0, 1.55f, 0), new Vector3(.5f, .05f, .05f));
                 post.Block("Brass", new Vector3(0, 0, 0), new Vector2(.2f, .2f), new Vector2(.06f, .06f), 2.1f, 2.28f);
                 post.Box("Iron", new Vector3(0, 2.5f, 0), new Vector3(.05f, .5f, .05f));
                 var p = sights.Show("Route crossing post", post, crossing.transform, at, Quaternion.identity);
                 // «БЕРЕГИСЬ ПОЕЗДА» facing the road traffic coming at the line, in the estate's enamel lettering (2.25 signs).
-                try { float face = k == 0 ? 1 : -1; FestiveLettering.Plaque(p.transform, "crossing sign " + k, Treatment.Enamel, new Vector3(face * .03f, 2.55f, 0), new Vector3(face, 0, 0), new Vector2(1.05f, .3f), "БЕРЕГИСЬ ПОЕЗДА", "Route crossing sign lettering"); }
+                try { float face = k == 0 ? 1 : -1; FestiveLettering.Plaque(p.transform, "crossing sign " + k, Treatment.Enamel, new Vector3(face * .025f, 2.55f, 0), new Vector3(face, 0, 0), new Vector2(1.05f, .3f), "БЕРЕГИСЬ ПОЕЗДА", "Route crossing sign lettering"); }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route: crossing lettering unavailable: " + e.Message); }
                 foreach (float x in new[] { -.23f, .23f })
                 {

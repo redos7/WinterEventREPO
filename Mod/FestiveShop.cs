@@ -14,7 +14,16 @@ namespace StarlightCabaret
     {
         // The fifth (2.25) is shown only by a world that sells it (prices has five): a packet of three firecrackers.
         internal static readonly string[] Names={"Хлопушка","Бенгальский огонь","Снежное конфетти","Маршмеллоу","Петарды"};
-        internal static readonly int[] Prices={1,2,1,1,2};
+        static readonly int[] DefaultPrices = { 1, 2, 1, 1, 2 };
+        internal const int DrinkPrice = 1;
+        // Before joining, show the printed catalogue. A shorter server list describes an older shop.
+        internal static int DisplayKinds => NativeCabaretClient.Festive?["prices"] == null ? Names.Length : StockKinds;
+        internal static int Price(int kind)
+        {
+            var prices = NativeCabaretClient.Festive?["prices"] as JArray;
+            return prices != null && kind < prices.Count ? (int)prices[kind] : DefaultPrices[kind];
+        }
+        internal static bool Disabled(int kind) => kind == Petard && PetardsOff;
         sealed class Slot {
             internal GameObject Root,Prop,HotWand;
             internal float HeatY;
@@ -229,7 +238,7 @@ namespace StarlightCabaret
         }
         // Coordinates in metres on the stall mesh and the two velvet decks. Heights are measured
         // at the actual contact patches (shop220/verify_stall_display.py), including the popper rim.
-        static readonly Vector3 RackOnCounter = new Vector3(.70f, .7481f, -.82f);
+        static readonly Vector3 RackOnCounter = new Vector3(.70f, .75f, -.82f);
         const float RackWidth = 1.10f, DisplayScale = .78f;
         static readonly Vector3[,] DisplayFeet = {
             { new Vector3(.315f,.28159f,-.20f), new Vector3(.105f,.28021f,-.20f), new Vector3(-.105f,.28002f,-.20f), new Vector3(-.315f,.28061f,-.20f) },

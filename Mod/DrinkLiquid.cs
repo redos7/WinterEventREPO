@@ -10,7 +10,7 @@ namespace StarlightCabaret
     // of drink (three sips, the server's count) fills the vessel to however it is turned, and it sloshes: the slope
     // of the plane is a damped spring that the cup's acceleration drives (a liquid's surface lies square to gravity
     // less the acceleration), and a quick turn of the cup drags it round with the walls for a moment. Its frequency is
-    // the vessel's first sloshing mode for how wide and how deep the drink is, integrated in fixed steps.
+    // the vessel's first sloshing mode for how wide and how deep the drink is, integrated in steps of at most 1/240 s.
     // Drawn by the GPU (LiquidShaders, 2.25): the vessel's inside as one volume per kind, cut per pixel at the plane, the
     // surface where the eye looks down through it, with rings of ripples (a sip, a knock, a jolt), the meniscus, Fresnel
     // and, in a glass, Beer–Lambert colour by how far one looks through it; per cup only a MaterialPropertyBlock changes.
@@ -39,22 +39,8 @@ namespace StarlightCabaret
         // ---- drawn by the GPU: the block of this cup's own values, and what goes in it
         bool gpu;MaterialPropertyBlock block;Vector4 ripA,ripB,stir;bool blockDirty=true;float nextFizzRing;
         static readonly int PlaneId=Shader.PropertyToID("_Plane"),RipAId=Shader.PropertyToID("_RipA"),RipBId=Shader.PropertyToID("_RipB"),StirId=Shader.PropertyToID("_Stir");
-        /// Held in this player's own hand: its motion is the local prediction's, smooth and at once, so it is taken nearly raw.
+        /// The local hand has less jitter than an interpolated remote prop.
         internal bool Held;
-        /// The cup's speed (m/s, smoothed) in the world, for the holder's spill prediction.
-        internal Vector3 Velocity=>smoothed;
-        /// A spill this client has seen coming (the holder's): the drink goes at once; the server's word follows.
-        float predictedUntil;
-        internal bool Predicted=>Time.unscaledTime<predictedUntil;
-        /// The lowest point of the lip in the world (where a tipped drink leaves), and which way it pours from there.
-        internal Vector3 Mouth(out Vector3 pour)
-        {
-            var t=transform;var u=t.up;var radial=u*u.y-Vector3.up;
-            if(radial.sqrMagnitude<1e-6f){radial=smoothed-u*Vector3.Dot(smoothed,u);if(radial.sqrMagnitude<1e-6f)radial=t.right;}
-            radial.Normalize();pour=(Vector3.down+radial*.3f).normalized;
-            return t.TransformPoint(new Vector3(shape.K.Axis,shape.K.Lip,0))+radial*shape.R(shape.K.Lip)*t.lossyScale.x;
-        }
-        internal void PredictSpill(){if(SpilledEmpty||Sips==0)return;predictedUntil=Time.unscaledTime+.8f;Ring(new Vector2(0,0),.002f);}
         internal void Init(Look look)
         {
             this.look=look;shape=look.Shape;order=count++;
@@ -104,7 +90,8 @@ namespace StarlightCabaret
             Sips=Mathf.Clamp(remaining,0,3);
             spilled&=Sips==0;
             if(!snap&&spilled==SpilledEmpty)return;
-            SpilledEmpty=spilled;fill=Sips/3f;lastSips=Sips;predictedUntil=0;
+            SpilledEmpty=spilled;fill=Sips/3f;lastSips=Sips;
+            ripA=ripB=stir=Vector4.zero;blockDirty=true;
             tilt=spin=Vector2.zero;rough=smoothed=Vector3.zero;
             middle=transform.TransformPoint(Middle());up=transform.up;carrier=transform.parent;
             if(raft)raft.gameObject.SetActive(!spilled);
@@ -154,10 +141,10 @@ namespace StarlightCabaret
         {
             if(SpilledEmpty)return;
             var t=transform;
-            // The level: a sip takes a moment to go down, a refill to come up; an emptying (thrown, knocked over) is quick.
-            float target=Predicted?0:Mathf.Clamp(Sips,0,3)/3f;
+            // Sips and refills ease between levels. A spill already hid the whole drink in SetContents.
+            float target=Sips/3f;
             if(Sips!=lastSips){if(Sips<lastSips&&Sips>0){Kick(new Vector2(UnityEngine.Random.Range(-.6f,.6f),UnityEngine.Random.Range(-.6f,.6f)));Ring(new Vector2(UnityEngine.Random.Range(-.01f,.01f),UnityEngine.Random.Range(-.01f,.01f)),.0016f);}lastSips=Sips;}
-            if(fill!=target)fill=Mathf.MoveTowards(fill,target,(target<fill?(Sips==0||Predicted?4f:1.4f):1.8f)*dt);
+            if(fill!=target)fill=Mathf.MoveTowards(fill,target,(target<fill?(Sips==0?4f:1.4f):1.8f)*dt);
             if(dregs.activeSelf!=(Sips==0))dregs.SetActive(Sips==0);
             // The surface's slope: driven by what the middle of the drink is pushed by, damped back to level.
             var now=t.TransformPoint(Middle());var turned=t.up;
@@ -166,31 +153,19 @@ namespace StarlightCabaret
                 var v=(now-middle)/dt;
                 // A jump moves nothing in it: the cup set onto its prop when the server's props come (a few centimetres),
                 // back to its table, out of stock, or anything faster than a cup is ever carried or thrown.
-                if(t.parent!=carrier||(now-middle).sqrMagnitude>Mathf.Max(.0004f,(20*dt)*(20*dt))){carrier=t.parent;rough=smoothed=Vector3.zero;spin=tilt=Vector2.zero;acc=0;}
+                if(t.parent!=carrier||(now-middle).sqrMagnitude>Mathf.Max(.0004f,(20*dt)*(20*dt))){carrier=t.parent;rough=smoothed=Vector3.zero;spin=tilt=Vector2.zero;}
                 else
                 {
-                    // The prop moves in the server's steps (thirty a second, eased between), not smoothly: its speed is smoothed
-                    // twice (a low pass of the second order, about 5 Hz) before its change is taken, so that those steps do not
-                    // shake the drink (thirty times less) while a swing of the arm (a few hertz) still does.
-                    // (The holder's own cup moves with the locally predicted hand, in the same frame, so its drink answers
-                    // the hand at once; others' cups with the server's eased samples.)
-                    float ease=1-Mathf.Exp(-dt/.03f);var before=smoothed;rough=Vector3.Lerp(rough,v,ease);smoothed=Vector3.Lerp(smoothed,rough,ease);
-                    // A cup held still in the game is not quite still (the view sways, the prop eases between the server's
-                    // steps): a push under about a metre per second squared, or a turn under half a radian a second, moves the
-                    // drink less and less (with the square of it), so that it lies calm in the hand while a walk, a swing or a
-                    // knock still slosh it.
-                    var dv=smoothed-before;float w=Omega(),push=new Vector2(dv.x,dv.z).magnitude/dt,quiet=Held?.4f:1f,calm=push<quiet?(push*push)/(quiet*quiet):1;
-                    // (One frame's push is bounded: a slow frame's jerk of the view is not a blow to the cup.)
-                    spin+=Vector2.ClampMagnitude(new Vector2(dv.x,dv.z)*(calm*w*w/9.81f),2.5f);
+                    // Two cascaded 30 ms filters, integrated together for this sample interval.
+                    // This keeps the same lag at low and high frame rates.
+                    float span=dt/.03f,decay=Mathf.Exp(-span);
+                    var before=smoothed;
+                    smoothed=v+(smoothed-v+(rough-v)*span)*decay;
+                    rough=v+(rough-v)*decay;
+                    var dv=smoothed-before;
                     // A jolt (set down hard, knocked, stopped short) sends a ring across from the side it was struck.
                     float jolt=dv.magnitude/dt;if(jolt>14&&Time.timeSinceLevelLoad-Mathf.Max(ripA.z,ripB.z)>.25f){var local=t.InverseTransformDirection(dv).normalized;Ring(new Vector2(local.x,local.z)*shape.R(shape.K.Level)*.7f,Mathf.Clamp(jolt*.00005f,.0004f,.0022f));}
-                    // Turned quickly, the walls drag the drink round with them for a moment.
-                    var lean=turned-up;float rate=lean.magnitude/dt,steady=rate<.5f?rate*rate*4:1;tilt+=new Vector2(lean.x,lean.z)*(.35f*steady);
-                    // Fixed steps (1/240 s) whatever the frame rate; a shallow drink is damped more (its floor drags it).
-                    float zeta=shape.K.Damping*(1+.8f*(1-fill));acc+=dt;int n=0;
-                    while(acc>=Step240&&n<48){spin+=(-w*w*tilt-2*zeta*w*spin)*Step240;tilt+=spin*Step240;acc-=Step240;n++;}
-                    if(n>=48)acc=0;
-                    if(tilt.sqrMagnitude>.36f)tilt=tilt.normalized*.6f;
+                    Slosh(dt,dv,turned-up);
                 }
             }
             middle=now;up=turned;
@@ -219,6 +194,25 @@ namespace StarlightCabaret
             }
             Build();
         }
+        void Slosh(float dt,Vector3 dv,Vector3 turn)
+        {
+            // A steady acceleration leans the surface by a/g. Bound the forcing per
+            // second so a flick at 30 Hz gives much the same response as at 144 Hz.
+            if(dv.sqrMagnitude==0&&turn.sqrMagnitude==0&&tilt.sqrMagnitude==0&&spin.sqrMagnitude==0)return;
+            var a=new Vector2(dv.x,dv.z)/dt;
+            float quiet=Held?.4f:1f;
+            var target=Vector2.ClampMagnitude(a/9.81f,.55f)*Mathf.Clamp01(a.sqrMagnitude/(quiet*quiet));
+            var drag=new Vector2(turn.x,turn.z)*(.35f*Mathf.Clamp01(turn.sqrMagnitude/(.25f*dt*dt)));
+            float w=Omega(),damping=2*shape.K.Damping*(1+.8f*(1-fill))*w;
+            int steps=Mathf.CeilToInt(dt*240);
+            float h=dt/steps;
+            for(int i=0;i<steps;i++)
+            {
+                spin+=((target-tilt)*(w*w)-damping*spin)*h;
+                tilt+=spin*h+drag/steps;
+            }
+            tilt=Vector2.ClampMagnitude(tilt,.6f);
+        }
         // The angular frequency of the first sloshing mode of a round vessel: g·k/R·tanh(k·h/R), k = 1.841.
         float Omega()
         {
@@ -229,26 +223,21 @@ namespace StarlightCabaret
         {
             var t=transform;Rebuilt++;built=true;builtFill=fill;builtTilt=tilt;builtTurn=t.rotation;
             float volume=shape.Full*fill;
-            // Let the surface lag behind the cup within the room left below the rim.
-            // Drawn by the GPU the surface stays level however far the cup is tipped (less its slosh): what the vessel
-            // tipped that way cannot hold stands at its lowest lip (brimful) until the server says it is spilt. Drawn
-            // by the CPU it leans with the walls instead, so that the drink is not hidden before then.
+            // The whole sip count must fit below the lowest lip until the spill event.
+            // Both renderers and the garnish follow this same volume-preserving plane.
             var local=Quaternion.Inverse(t.rotation)*new Vector3(tilt.x,1,tilt.y).normalized;
-            var n=gpu&&local.y>.3f?local:shape.ContainedNormal(local,fill);
+            var n=shape.ContainedNormal(local,fill);
             bool any=volume>shape.Full*.004f;
             if(any){plane=shape.Plane(n,volume,plane!=0?plane:shape.LevelOf(volume)*n.y,out _);if(!gpu)any=shape.Surface(n,plane,shape.K.Glass?-.0006f:.0004f,vertices,uv,side,sideNormals,reach);}
             if(drawn.enabled!=any)drawn.enabled=any;
+            Float(n,any);Normal=n;Level=any?plane/n.y:shape.Bottom;
+            if(steam)steam.transform.localPosition=new Vector3(shape.K.Axis,any?Mathf.Clamp(Level,shape.Bottom,shape.K.Lip)+.004f:shape.Bottom,0);
+            if(!any)return;
             if(gpu)
             {
-                Float(n,any);seen=n;Normal=n;Level=any?plane/n.y:shape.Bottom;
-                if(steam)steam.transform.localPosition=new Vector3(shape.K.Axis,any?Mathf.Clamp(plane/n.y,shape.Bottom,shape.K.Lip)+.004f:shape.Bottom,0);
-                if(!any)return;
                 block.SetVector(PlaneId,new Vector4(n.x,n.y,n.z,plane));block.SetVector(RipAId,ripA);block.SetVector(RipBId,ripB);block.SetVector(StirId,stir);
                 drawn.SetPropertyBlock(block);blockDirty=false;return;
             }
-            Float(n,any);seen=n;
-            if(steam)steam.transform.localPosition=new Vector3(shape.K.Axis,any?Mathf.Clamp(plane/n.y,shape.Bottom,shape.K.Lip)+.004f:shape.Bottom,0);
-            if(!any)return;
             for(int i=0;i<LiquidShape.SurfaceVertices;i++)normals[i]=n;
             if(side!=null){Array.Copy(side,0,vertices,LiquidShape.SurfaceVertices,side.Length);Array.Copy(sideNormals,0,normals,LiquidShape.SurfaceVertices,side.Length);}
             mesh.vertices=vertices;mesh.normals=normals;mesh.uv=uv;
@@ -256,7 +245,6 @@ namespace StarlightCabaret
         /// For checks: the surface's normal in the vessel's frame and its height on the axis, as drawn last.
         internal Vector3 Normal=Vector3.up;internal float Level;
         internal bool Gpu=>gpu;
-        const float Step240=1/240f;float acc;
         /// The height of a ring of ripples at a point (as Liquid.cginc's Ring).
         static float RingHeight(Vector2 p,Vector4 r)
         {
@@ -265,7 +253,7 @@ namespace StarlightCabaret
             return r.w*Mathf.Exp(-1.9f*age)*Mathf.Exp(-front*front/(width*width))*Mathf.Cos(6.2832f/.011f*front);
         }
         // ---- what rises off the drink: steam off a hot one (as the stall's samovar steams), bubbles up a glass of fizz
-        ParticleSystem steam;MeshRenderer bubbles;Mesh fizz;Vector3[] fizzAt;Color32[] fizzTint;Vector3 seen=Vector3.up;
+        ParticleSystem steam;MeshRenderer bubbles;Mesh fizz;Vector3[] fizzAt;Color32[] fizzTint;
         const int Bubbles=28;static readonly float[] bubbleTurn=new float[Bubbles],bubbleRise=new float[Bubbles],bubbleFrom=new float[Bubbles],bubbleSize=new float[Bubbles];
         void Steaming()
         {
@@ -298,7 +286,7 @@ namespace StarlightCabaret
         {
             if(bubbles.enabled!=show)bubbles.enabled=show;if(!show)return;
             var t=transform;var right=t.InverseTransformDirection(Camera.main?Camera.main.transform.right:Vector3.right);var upward=t.InverseTransformDirection(Camera.main?Camera.main.transform.up:Vector3.up);
-            var n=seen;float now=Time.time,from=shape.Bottom+.004f,top=Mathf.Clamp(plane/n.y,shape.Bottom,shape.K.Lip),wide=shape.R(top);
+            var n=Normal;float now=Time.time,from=shape.Bottom+.004f,top=Mathf.Clamp(plane/n.y,shape.Bottom,shape.K.Lip),wide=shape.R(top);
             for(int i=0;i<Bubbles;i++)
             {
                 float a=bubbleTurn[i],cx=Mathf.Cos(a),cz=Mathf.Sin(a),s=bubbleSize[i],alpha;Vector3 p;
