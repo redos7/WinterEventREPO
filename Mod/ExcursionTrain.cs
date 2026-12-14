@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine;
@@ -40,7 +41,8 @@ namespace StarlightCabaret
         Room claimRoom;
         PlayerController rider;
         static Room Current=>CabaretNetwork.Online ? CabaretNetwork.Room : null;
-        static string Slot(int index)=>Prefix+"seat"+index;
+        static readonly string[] BerthKeys=Enumerable.Range(0,Berths.Length).Select(i=>Prefix+"seat"+i).ToArray();
+        static string Slot(int index)=>BerthKeys[index];
         public static bool NeedsHost=>!NativeCabaretClient.Active && Current!=null && PhotonNetwork.IsMasterClient &&
             (Current.CustomProperties.ContainsKey(Snapshot) || (Current.CustomProperties[Command] as int? ?? 0)!=0);
         float CoachPosition=>track.Wrap(progress-Wheelbase);

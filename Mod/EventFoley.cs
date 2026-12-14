@@ -12,6 +12,7 @@ namespace StarlightCabaret
         readonly Dictionary<Materials.Type,MaterialPreset> presets=new Dictionary<Materials.Type,MaterialPreset>();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
+        readonly AudioSource chimes;
         public EventFoley(VenueModel hall)
         {
             var assembly=typeof(EventFoley).Assembly;
@@ -25,6 +26,10 @@ namespace StarlightCabaret
                 owned.Add(clip);clips.Add(key,clip);
             }
             CabaretGround.Install(hall);
+            chimes=hall.Root.AddComponent<AudioSource>();
+            chimes.playOnAwake=false;chimes.spatialBlend=0;
+            var visuals=hall.Root.GetComponent<TrainVisuals>();
+            if(visuals && clips.TryGetValue("crossing",out var crossing))visuals.CrossingBell=crossing;
             var train=hall.Root.GetComponentInChildren<TrainSounds>(true);
             if(train && clips.TryGetValue("whistle",out var whistle))train.Whistle=whistle;
             if(train && clips.TryGetValue("rolling",out var rolling))train.Rolling=rolling;
@@ -45,6 +50,10 @@ namespace StarlightCabaret
                     emitter.clip=fire;emitter.time=name=="Hearth fire"?0:fire.length*.43f;emitter.Play();
                 }
             }
+        }
+        internal void PlayNote(int index,float volume)
+        {
+            if(clips.TryGetValue("note-"+index,out var note))chimes.PlayOneShot(note,volume);
         }
         internal static AudioClip ReadPcm(BinaryReader r,string label)
         {
