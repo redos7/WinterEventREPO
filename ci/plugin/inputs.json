@@ -386,7 +386,7 @@
   "Mod/VenueSky.cs": "84df6712c535d6e110742cf427ffc3a804c69b8aa0804f27ba0a64f6e32eb8b6",
   "Mod/WardrobeCandles.cs": "9b0b85f798a9f25e13032ea1bd9e8b8a5299aaf681d3d7a8ce451bf3ff6a0c13",
   "Mod/WardrobeModels.cs": "c6dc9737d937f496bb0fe93e91c15bbc3b74b66a376982a4acba81a88750ca63",
-  "Mod/WardrobeMotion.cs": "34125c3d9f6941a7c0ca3f0da9d496a5651d89fc6dcf533346224654d51b738f",
+  "Mod/WardrobeMotion.cs": "85a4578a4a3deb0f2143fe71517a73c684079b3f76de24ebe458c212ef24e644",
   "Mod/WardrobeParticles.cs": "6a1936620a70b891dded58648fb0f10d731a02a0fd78891603323372b72072eb",
   "Mod/WinterNight.cs": "584effb2545464b9e728eb326aad2bb4ae63ddd094dd59b58c7b65537b4b6177",
   "Mod/WinterglassLine.cs": "0d59425ae7512fa3dae372af37495351b5dbcaae5836a2fbc626ad12caac8d47",
@@ -407,7 +407,7 @@
   "Players/Christmas/Kaspar.glb": "b6cd8c71d1d4fb33e98ce2b1d69be83d79142c0690b97ef46172d592cfa2be59",
   "Players/Christmas/Kitty.glb": "47233ab5870ed8a66ddf60271f9350c1a0eba9028131bbe500ca1ef4e711db99",
   "Players/Christmas/Lucia.glb": "5f2b10d8cd60d257714be5bb4a357d893dd233b99a459a1eafc425e4b434678d",
-  "Players/Christmas/Lumi.glb": "ce360cc1bb5e53efb72106c28f0010dc51c01f10a549c518b29e8eaeb4c36e70",
+  "Players/Christmas/Lumi.glb": "3157860eae783a32e4dcf4eeedcc52334114924ef996563c5c5ca203cec698e5",
   "Players/Christmas/MaestroHost.glb": "74979d9d0150bc9c27e1369ecb030f3d171c91552d4d5198b107d263a98b1d9a",
   "Players/Christmas/Marta.glb": "4eb4eefc22ed6b7b8034e715b740aa979d9f9688c1dabf6e00d9ea62b5231bea",
   "Players/Christmas/MasqueradeHost.glb": "169cd79dab702eea84644e5398fdf92af4639ec5b9de215845f9ac0eb07da01b",
@@ -434,5 +434,5 @@
   "Players/Christmas/Vesper.glb": "3a211a71462e78608bb71e6098ba20dd507119512b0f8aaae64dbd7ab896c2bf",
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
-  "ci/plugin/StarlightCabaret.dll": "55c47a9b2de5cd50e0b0d9ba7d3d1095294eeba8251fcf7164d823debcd81333"
+  "ci/plugin/StarlightCabaret.dll": "91642cfd2eec1519f1997c6c97ead39df3a974692fed675fab66eff7d1c0e315"
 }
