@@ -43,8 +43,8 @@ namespace StarlightCabaret
 
         internal static SnowPrints Instance;
         Transform venue;
-        Material material, standardLook, snowLook;
-        Texture2D albedo, relief, data;
+        Material material, standardLook, snowLook, yardLook;
+        Texture2D albedo, relief, data, shading;
         bool lit;
         static Shader printShader; static bool printTried;
         // the paint of the plain, the drifts and the embankment, once the snow shader wears it (its look is copied)
@@ -53,7 +53,7 @@ namespace StarlightCabaret
 
         sealed class Chunk
         {
-            internal long Key; internal Mesh Mesh; internal GameObject Go; internal MeshRenderer Renderer;
+            internal long Key; internal Mesh Mesh; internal GameObject Go; internal MeshRenderer Renderer; internal bool Yard;
             internal readonly Vector3[] V = new Vector3[PerChunk * 4];
             internal readonly Vector3[] N = new Vector3[PerChunk * 4];
             internal readonly Vector4[] T = new Vector4[PerChunk * 4];
@@ -79,7 +79,7 @@ namespace StarlightCabaret
         }
         readonly Dictionary<int, Walker> walkers = new Dictionary<int, Walker>();
         readonly List<int> gone = new List<int>();
-        sealed class Lump { internal Vector3 Last, Rolled; internal float Vy, Fall, Seen; internal bool Air; internal readonly Furrow Trail = new Furrow(); }
+        sealed class Lump { internal Vector3 Last, Rolled; internal float Fall, Seen; internal bool Air; internal readonly Furrow Trail = new Furrow(); }
         readonly Dictionary<int, Lump> lumps = new Dictionary<int, Lump>();
         float nextSample, nextFill, lastFill, nextNote = 30; int noted;
         internal static int Stamped, Recycled;
@@ -111,7 +111,10 @@ namespace StarlightCabaret
             }
             var standard = GraphicsSettings.currentRenderPipeline ? null : Shader.Find("Standard");
             lit = standard && standard.isSupported;
-            MakeAtlas(lit, out albedo, out relief, out data);
+            MakeAtlas(lit, out albedo, out relief, out data, out shading);
+            var sprite = Shader.Find("Sprites/Default");
+            if (sprite && sprite.isSupported)
+                yardLook = new Material(sprite) { name = "Snow prints (baked floor)", mainTexture = shading };
             if (lit)
             {
                 // The Standard shader as its own inspector sets it to Cutout: lit by the moon and every lamp, bumped by the
@@ -133,7 +136,6 @@ namespace StarlightCabaret
             }
             else
             {
-                var sprite = Shader.Find("Sprites/Default");
                 if (!sprite || !sprite.isSupported) { enabled = false; return; }
                 material = new Material(sprite) { name = "Snow prints (shaded)", mainTexture = albedo };
             }
@@ -181,7 +183,7 @@ namespace StarlightCabaret
                 if (groundPaint.HasProperty("_Ripples")) snowLook.SetTexture("_Ripples", groundPaint.GetTexture("_Ripples"));
             }
             var want = asSnow ? snowLook : standardLook;
-            if (want && want != material) { material = want; foreach (var c in all) c.Renderer.sharedMaterial = material; }
+            if (want && want != material) { material = want; foreach (var c in all) if (!c.Yard) c.Renderer.sharedMaterial = material; }
             AsSnow = asSnow;
         }
 
@@ -346,10 +348,11 @@ namespace StarlightCabaret
         };
         const float TreadSize = 1.45f;
 
-        static void MakeAtlas(bool lit, out Texture2D albedo, out Texture2D relief, out Texture2D data)
+        static void MakeAtlas(bool lit, out Texture2D albedo, out Texture2D relief, out Texture2D data, out Texture2D shading)
         {
             int w = Columns * Cell, hgt = Stages * Cell;
             var colour = new Color32[w * hgt]; var bumps = lit ? new Color32[w * hgt] : null;
+            var shadePixels = new Color32[w * hgt];
             // (for the SnowPrint shader: R pressed, G heaped, B trodden, A mark; the snow's own colour is the shader's)
             var facts = lit ? new Color32[w * hgt] : null;
             var heights = new float[(Cell + 2) * (Cell + 2)]; float[] covers = new float[Cell * Cell], treads = new float[Cell * Cell], scorches = new float[Cell * Cell];
@@ -403,8 +406,20 @@ namespace StarlightCabaret
                         float burnt = scorches[y * Cell + x];
                         if (burnt > 0) col = Color.Lerp(col, new Color(.16f, .15f, .15f, col.a), burnt * .8f);
                         colour[px] = col;
+                        // The yard's light is baked into its floor. Blend just the shadow
+                        // and raised lip over it so a mark keeps the light beneath it.
+                        float slope = -.36f * n.x - .24f * n.y;
+                        float tone = slope + .38f * raised - .50f * depth - .12f * treads[y * Cell + x] - .55f * burnt;
+                        var tint = tone > 0 ? new Color(.93f, .97f, 1f) : new Color(.15f, .23f, .38f);
+                        tint.a = c * Mathf.Clamp(Mathf.Abs(tone), 0, .78f);
+                        shadePixels[px] = tint;
                         if (facts != null)
-                            facts[px] = new Color(kind == Kind.Blast ? Mathf.Clamp01(burnt) : Mathf.Clamp01(Mathf.Max(-h / .1f, burnt * .9f)), Mathf.Clamp01(h / .02f), treads[y * Cell + x], edge ? 0 : covers[y * Cell + x]);
+                        {
+                            // Loose powder around a single footprint or behind a ball is
+                            // much less compacted than the path left by a crowd.
+                            float packing = kind == Kind.Trod ? .2f : kind == Kind.Roll ? .4f : 1f;
+                            facts[px] = new Color(kind == Kind.Blast ? Mathf.Clamp01(burnt) : Mathf.Clamp01(Mathf.Max(-h / .1f, burnt * .9f)), Mathf.Clamp01(h / .02f), treads[y * Cell + x] * packing, edge ? 0 : covers[y * Cell + x]);
+                        }
                         if (bumps != null)
                         {
                             // (D3D11 reads a plain RGBA relief map as x = r*a, y = g)
@@ -416,6 +431,8 @@ namespace StarlightCabaret
             }
             albedo = new Texture2D(w, hgt, TextureFormat.RGBA32, true) { name = "Snow prints", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             albedo.SetPixels32(colour); albedo.Apply(true, true);
+            shading = new Texture2D(w, hgt, TextureFormat.RGBA32, true) { name = "Snow print shading", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+            shading.SetPixels32(shadePixels); shading.Apply(true, true);
             relief = data = null;
             if (facts != null)
             {
@@ -444,6 +461,11 @@ namespace StarlightCabaret
                 if (hit.distance >= nearest || hit.collider.attachedRigidbody) continue;
                 nearest = hit.distance; found = hit.collider; point = hit.point; normal = Smooth(hit);
             }
+            return Surface(found, point);
+        }
+
+        Ground Surface(Collider found, Vector3 point)
+        {
             if (!found) return Ground.None;
             var ground = found.GetComponent<CabaretGround>();
             if (!ground) return Ground.Hard;
@@ -467,18 +489,18 @@ namespace StarlightCabaret
         // Where the ground is under a point of a mark: looked for along the mark's normal, half a metre either way,
         // the first thing that is not a body or a prop. False where there is nothing (over the edge of a bank) or where it
         // is more than 'most' off the mark's plane (a step, a wall foot): such a mark is not made.
-        static bool Settle(Vector3 at, Vector3 normal, float most, out Vector3 point, out Vector3 n)
+        bool Settle(Vector3 at, Vector3 normal, float most, out Vector3 point, out Vector3 n, bool snowOnly = true)
         {
             point = at; n = normal;
             int count = Physics.RaycastNonAlloc(at + normal * .3f, -normal, hits, .3f + most, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float nearest = float.MaxValue;
+            float nearest = float.MaxValue; Collider found = null;
             for (int i = 0; i < count; i++)
             {
                 var hit = hits[i];
                 if (hit.distance >= nearest || hit.collider.attachedRigidbody) continue;
-                nearest = hit.distance; point = hit.point; n = Smooth(hit);
+                nearest = hit.distance; found = hit.collider; point = hit.point; n = Smooth(hit);
             }
-            return nearest <= .3f + most && n.y > .45f;
+            return Mathf.Abs(nearest - .3f) <= most && n.y > .45f && (!snowOnly || Surface(found, point) == Ground.Snow);
         }
         // The snow's own (smooth) normal at a hit, as the snow is lit, not its triangle's: the marks are lit as the snow
         // round them, with no facet showing at their edge on a dune or a bank. (A mesh whose normals cannot be read: the
@@ -523,8 +545,9 @@ namespace StarlightCabaret
             var r = Vector3.Cross(normal, f);
             var hl = f * (length * .5f); var hw = r * (width * .5f);
             float most = .03f + .25f * Mathf.Max(width, length);
-            if (!Settle(point - hl - hw, normal, most, out cv[0], out cn[0]) || !Settle(point + hl - hw, normal, most, out cv[1], out cn[1]) ||
-                !Settle(point + hl + hw, normal, most, out cv[2], out cn[2]) || !Settle(point - hl + hw, normal, most, out cv[3], out cn[3])) { Refuse(0, kind, point, 0); return; }
+            bool snowOnly = kind != Kind.Blade && kind != Kind.Wet;
+            if (!Settle(point - hl - hw, normal, most, out cv[0], out cn[0], snowOnly) || !Settle(point + hl - hw, normal, most, out cv[1], out cn[1], snowOnly) ||
+                !Settle(point + hl + hw, normal, most, out cv[2], out cn[2], snowOnly) || !Settle(point - hl + hw, normal, most, out cv[3], out cn[3], snowOnly)) { Refuse(0, kind, point, 0); return; }
             // (over a drift's crest or a bank's edge the snow folds under the quad: its two triangles would stand off it. The
             // dunes' smooth normals swing 20-40 degrees within a foot without any fold, so only a sharp turn refuses here;
             // whether the quad really lies on the snow is told by its middle and the middles of its edges below)
@@ -539,7 +562,7 @@ namespace StarlightCabaret
             if (Vector3.Dot(plane, normal) < .8f) { Refuse(2, kind, point, Vector3.Dot(plane, normal)); return; }
             // (the snow under the quad's middle and its edges' middles: a crest under it would bury the mark, a hollow
             // leave it standing off the snow)
-            if (!Fits(plane, .008f + .035f * Mathf.Max(width, length), Mathf.Max(width, length) > .5f)) { Refuse(1, kind, point, -1); return; }
+            if (!Fits(plane, .008f + .035f * Mathf.Max(width, length), Mathf.Max(width, length) > .5f, snowOnly)) { Refuse(1, kind, point, -1); return; }
             // (a trodden strip lies under the holes trodden into it; a newer mark a hair over an older one it overlaps)
             float lift = kind == Kind.Blade ? .016f : kind == Kind.Tread ? Lift - .005f : kind == Kind.Trod ? Lift - .004f + (serial % 4) * .0002f : Lift + (serial % 6) * .0005f;
             lift += bulge;
@@ -552,7 +575,7 @@ namespace StarlightCabaret
         // Whether the snow under the middle of the quad cv (and, for a large one, under its edges' middles) lies within
         // 'room' of the quad, measured along the mark's normal.
         static float bulge;
-        static bool Fits(Vector3 normal, float room, bool edges)
+        bool Fits(Vector3 normal, float room, bool edges, bool snowOnly)
         {
             bulge = 0;
             fitAt[0] = (cv[0] + cv[1] + cv[2] + cv[3]) * .25f;
@@ -560,7 +583,7 @@ namespace StarlightCabaret
             if (edges) { fitAt[1] = (cv[0] + cv[1]) * .5f; fitAt[2] = (cv[1] + cv[2]) * .5f; fitAt[3] = (cv[2] + cv[3]) * .5f; fitAt[4] = (cv[3] + cv[0]) * .5f; n = 5; }
             for (int k = 0; k < n; k++)
             {
-                if (!Settle(fitAt[k], normal, room + .06f, out var q, out _)) return false;
+                if (!Settle(fitAt[k], normal, room + .06f, out var q, out _, snowOnly)) return false;
                 // (snow standing up under the quad, up to 5 cm, lifts the mark over it; more, or a hollow, refuses it)
                 float d = Vector3.Dot(q - fitAt[k], normal);
                 if (d < -room || d > room + .05f) return false;
@@ -844,11 +867,20 @@ namespace StarlightCabaret
                 chunk.Mesh = new Mesh { name = "Snow prints" }; chunk.Mesh.MarkDynamic();
                 chunk.Mesh.vertices = chunk.V; chunk.Mesh.normals = chunk.N; chunk.Mesh.tangents = chunk.T; chunk.Mesh.uv = chunk.UV; chunk.Mesh.triangles = triangles;
                 chunk.Go.AddComponent<MeshFilter>().sharedMesh = chunk.Mesh;
-                chunk.Renderer = chunk.Go.AddComponent<MeshRenderer>(); chunk.Renderer.sharedMaterial = material;
+                chunk.Renderer = chunk.Go.AddComponent<MeshRenderer>();
                 chunk.Renderer.shadowCastingMode = ShadowCastingMode.Off; chunk.Renderer.receiveShadows = lit;
-                chunk.Renderer.lightProbeUsage = LightProbeUsage.Off; chunk.Renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                // Match the snow underneath, including the blue sky fill in shadows.
+                var lighting = Grounds.SnowLighting;
+                if (lighting != null)
+                {
+                    chunk.Renderer.lightProbeUsage = LightProbeUsage.CustomProvided;
+                    chunk.Renderer.SetPropertyBlock(lighting);
+                }
+                chunk.Renderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
                 all.Add(chunk);
             }
+            chunk.Yard = yardLook && QuestWing.Contains(p);
+            chunk.Renderer.sharedMaterial = chunk.Yard ? yardLook : material;
             chunk.Key = key; chunks[key] = chunk;
             return chunk;
         }
@@ -1029,7 +1061,7 @@ namespace StarlightCabaret
         void Step(Walker w, Vector3 sole, Vector3 body, Vector3 facing, bool crouch, bool sprint, bool slide, bool tumbling, bool skates, float now, bool guest)
         {
             float dt = now - w.Seen;
-            bool fresh = w.Fresh || dt > .6f;
+            bool fresh = w.Fresh || dt > .6f || (sole - w.Last).sqrMagnitude > 9f;
             w.Seen = now; w.Fresh = false;
             var move = fresh ? Vector3.zero : sole - w.Last;
             w.Velocity = fresh ? Vector3.zero : Vector3.Lerp(w.Velocity, move / Mathf.Max(dt, 1e-3f), .6f);
@@ -1041,7 +1073,12 @@ namespace StarlightCabaret
             // (the crouch reaches the body about half a second after the key, when a slide out of a sprint has already slowed
             // down to ~2.5 m/s: it begins from 2.2 m/s crouched, a crouched walk being half that, and runs on down to 1.3)
             w.Sliding = !tumbling && (slide || (crouch && (pace > 2.2f || (w.Sliding && pace > 1.3f))));
-            if (fresh) { End(w.Trail); w.Air = false; w.Tumbling = tumbling; w.Through = body; w.Bladed = false; return; }
+            if (fresh)
+            {
+                End(w.Trail); w.Air = false; w.Tumbling = tumbling; w.Through = body; w.Bladed = false;
+                w.Yaw = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg; w.Turned = w.Phase = 0;
+                return;
+            }
 
             // (a tumbling body: the snow under it is looked for as far as 3 m down, since it bounces)
             var probe = tumbling ? Below(body) : sole;
@@ -1150,8 +1187,15 @@ namespace StarlightCabaret
             if (w.Air || w.Tumbling || w.Sliding || now - w.Landed < .2f) return;
             var side = Vector3.Cross(Vector3.up, w.Forward);
             var bone = left ? w.LeftFoot : w.RightFoot;
-            Vector3 at = !stride && bone ? Tip(bone) : fallback + side * (left ? -Stance : Stance);
+            // A culled or just-teleported rig can still report a tip at its previous pose.
+            Vector3 at = fallback + side * (left ? -Stance : Stance);
+            if (!stride && bone)
+            {
+                var tip = Tip(bone);
+                if ((tip - fallback).sqrMagnitude < .8f * .8f) at = tip;
+            }
             var ground = Under(at, out var point, out var normal);
+            if (Mathf.Abs(fallback.y - point.y) > .3f) return;
             var forward = Quaternion.AngleAxis(left ? -6 : 6, Vector3.up) * w.Forward;
             if (ground == Ground.Snow) Press(point, normal, forward, left, w.Sprint, w.Crouch, new Vector3(w.Velocity.x, 0, w.Velocity.z).magnitude, now);
             // (floors, wood, stone, the coaches: no marks at all)
@@ -1190,29 +1234,61 @@ namespace StarlightCabaret
         }
 
         // ---------------------------------------------------------------- lumps of snow
+        // Use the sphere's distance to the slope, not just its vertical clearance.
+        bool OnSnow(Vector3 centre, float radius, out Vector3 point, out Vector3 normal)
+        {
+            if (Under(centre - Vector3.up * radius, out point, out normal) != Ground.Snow) return false;
+            float distance = Vector3.Dot(centre - point, normal);
+            if (Mathf.Abs(distance - radius) >= .08f) return false;
+            point = centre - normal * distance;
+            return true;
+        }
+
+        // A thrown ball can burst and disappear between two prop samples.
+        internal static void SnowballImpact(Vector3 centre, float radius)
+        {
+            var p = Instance;
+            if (p && radius > .06f && p.OnSnow(centre, radius, out var point, out var normal))
+                p.Stamp(Kind.Dent, point, normal, Vector3.forward, radius * 2.3f, radius * 2.3f);
+        }
+
         void Lumps(float now)
         {
             int n = NativeProps.Count;
             var cam = Camera.main; var eye = cam ? cam.transform.position : Vector3.zero;
             for (int i = 0; i < n; i++)
             {
-                if (!NativeProps.Lump(i, out var at, out float r, out bool held)) { if (lumps.TryGetValue(i, out var was)) { End(was.Trail); lumps.Remove(i); } continue; }
-                if ((at - eye).sqrMagnitude > Reach * Reach) continue;
-                if (!lumps.TryGetValue(i, out var l)) { lumps.Add(i, new Lump { Last = at, Rolled = at, Seen = now }); continue; }
-                float dt = now - l.Seen; l.Seen = now;
-                // (a lump is rolled by dragging it with the grab: held, it still leaves its track while it touches the snow)
-                if (dt <= 0 || dt > .6f) { End(l.Trail); l.Last = l.Rolled = at; l.Air = held; continue; }
-                l.Vy = (at.y - l.Last.y) / dt; l.Last = at;
-                var ground = Under(at - Vector3.up * (r - .05f), out var point, out var normal);
-                bool touching = ground != Ground.None && at.y - r - point.y < .08f;
-                if (!touching) { End(l.Trail); if (!l.Air) l.Fall = 0; l.Fall = Mathf.Min(l.Fall, l.Vy); l.Air = true; l.Rolled = at; continue; }
-                // dropped: a round dent as wide as the lump; rolled: a track as wide as its flattened underside
-                if (l.Air && ground == Ground.Snow && r > .08f && l.Fall < -1f) Stamp(Kind.Dent, point, normal, Vector3.forward, r * 2.3f, r * 2.3f);
-                l.Air = false;
-                var d = at - l.Rolled; d.y = 0;
-                if (ground == Ground.Snow && r > .06f) Plough(l.Trail, Kind.Roll, point, normal, d, r * 1.8f, Mathf.Max(.1f, r * .5f)); else End(l.Trail);
-                l.Rolled = at;
+                if (!NativeProps.Lump(i, out var at, out float r, out _) || (at - eye).sqrMagnitude > Reach * Reach || Snowmen.StateOf(i) != 1)
+                {
+                    if (lumps.TryGetValue(i, out var was)) { End(was.Trail); lumps.Remove(i); }
+                    continue;
+                }
+                if (!lumps.TryGetValue(i, out var l)) lumps.Add(i, l = new Lump { Seen = now });
+                Roll(l, at, r, now);
             }
+        }
+
+        void Roll(Lump l, Vector3 at, float r, float now)
+        {
+            float dt = now - l.Seen; l.Seen = now;
+            var delta = at - l.Last; l.Last = at;
+            bool fresh = dt <= 0 || dt > .6f || delta.sqrMagnitude > 4;
+            if (fresh) { End(l.Trail); l.Rolled = at; l.Fall = 0; }
+            float vy = fresh ? 0 : delta.y / dt;
+            if (!OnSnow(at, r, out var point, out var normal))
+            {
+                End(l.Trail); l.Fall = Mathf.Min(l.Fall, vy); l.Air = true; l.Rolled = at;
+                return;
+            }
+            if (!fresh && l.Air && r > .08f && Mathf.Min(l.Fall, vy) < -1f)
+                Stamp(Kind.Dent, point, normal, Vector3.forward, r * 2.3f, r * 2.3f);
+            if (fresh || l.Air) l.Rolled = at;
+            l.Air = false; l.Fall = 0;
+            // Accumulate slow drags until there is enough motion to establish a heading.
+            var d = at - l.Rolled; d.y = 0;
+            if (r > .06f) Plough(l.Trail, Kind.Roll, point, normal, d, r * 1.8f, Mathf.Max(.1f, r * .5f));
+            else End(l.Trail);
+            if (l.Trail.On) l.Rolled = at;
         }
 
         // ---------------------------------------------------------------- the animation's footfalls
@@ -1228,6 +1304,8 @@ namespace StarlightCabaret
             foreach (var c in all) { if (c.Mesh) Destroy(c.Mesh); if (c.Go) Destroy(c.Go); }
             if (standardLook) Destroy(standardLook); else if (material) Destroy(material);
             if (snowLook) Destroy(snowLook);
+            if (yardLook) Destroy(yardLook);
+            if (shading) Destroy(shading);
             if (albedo) Destroy(albedo);
             if (relief) Destroy(relief);
             if (data) Destroy(data);

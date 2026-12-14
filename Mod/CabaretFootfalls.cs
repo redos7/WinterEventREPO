@@ -60,19 +60,25 @@ namespace StarlightCabaret
         Transform venue;
         Materials.Type kind;
         bool road,mainHall;
+        Rect? snowArea;
         internal static System.Func<Vector3,bool> Ice;
         public Materials.Type At(Vector3 world)
         {
             if(Ice!=null && Ice(world))return Materials.Type.Ice;
+            if(snowArea.HasValue)
+            {
+                var local=venue.InverseTransformPoint(world);
+                return snowArea.Value.Contains(new Vector2(local.x,local.z)) ? Materials.Type.Snow : Materials.Type.Tile;
+            }
             if(!road && !mainHall)return kind;
             var p=venue.InverseTransformPoint(world);
             if(road)return p.x< -24 && p.y>2.6f ? Materials.Type.Wood : Materials.Type.Gravel;
             return Mathf.Abs(p.x)<1.05f && p.z<3.1f ? Materials.Type.Rug : kind;
         }
-        internal static void Mark(Collider floor,Transform venue,Materials.Type kind,bool road=false,bool hall=false)
+        internal static void Mark(Collider floor,Transform venue,Materials.Type kind,bool road=false,bool hall=false,Rect? snowArea=null)
         {
             var marker=floor.GetComponent<CabaretGround>() ?? floor.gameObject.AddComponent<CabaretGround>();
-            marker.venue=venue;marker.kind=kind;marker.road=road;marker.mainHall=hall;
+            marker.venue=venue;marker.kind=kind;marker.road=road;marker.mainHall=hall;marker.snowArea=snowArea;
             var surface=floor.gameObject.GetComponent<MaterialSurface>() ?? floor.gameObject.AddComponent<MaterialSurface>();
             surface.Type=kind;
         }

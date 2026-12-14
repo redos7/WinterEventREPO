@@ -22,7 +22,8 @@ namespace StarlightCabaret
         // 2.25 second pass: snow falling through the glass roof, the stove's glow (the fire helper's stove flame when the
         // build has it), the blueprint in white on blue.
         readonly ParticleSystem fall,embers;readonly Light stoveLight;readonly Vector3 yardMin,yardMax;readonly object stoveFire;
-        readonly ParticleSystem gust;readonly AudioSource voice;readonly AudioClip whoosh,cheer;int gusts=-1;float doneAt=-99;bool wasDone;int lastWorn=-1;
+        static readonly Vector3[] GustDirections={Vector3.right,Vector3.forward,Vector3.left,Vector3.back};
+        readonly ParticleSystem gust;readonly AudioSource voice;readonly AudioClip whoosh,cheer;int gusts=-1,nextGust;float doneAt=-99;bool wasDone;int lastWorn=-1;
         Material Line(Color c){var m=new Material(Shader.Find("Sprites/Default")){color=c};owned.Add(m);return m;}
         LineRenderer Loop(string name,Material m,float width,int n)
         {
@@ -55,9 +56,14 @@ namespace StarlightCabaret
             glow=new GameObject("Snowman glow").AddComponent<Light>();glow.transform.SetParent(root,false);glow.transform.position=ring+Vector3.up*2.2f;glow.type=LightType.Point;glow.color=new Color(1f,.82f,.4f);glow.range=5;glow.intensity=0;glow.shadows=LightShadows.None;
             // A gust: snow blown across the yard.
             gust=new GameObject("Snowman gust").AddComponent<ParticleSystem>();gust.transform.SetParent(root,false);gust.transform.position=ring+Vector3.up*1f;
+            gust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=gust.main;main.playOnAwake=false;main.loop=false;main.duration=1.2f;main.startLifetime=1.4f;main.startSpeed=6f;main.startSize=.06f;main.maxParticles=220;main.startColor=new Color(1,1,1,.8f);main.simulationSpace=ParticleSystemSimulationSpace.World;
             var em=gust.emission;em.rateOverTime=160;var sh=gust.shape;sh.shapeType=ParticleSystemShapeType.Box;sh.scale=new Vector3(8,1.6f,.2f);
-            var gr=gust.GetComponent<ParticleSystemRenderer>();gr.sharedMaterial=QuestKit.Particles(Color.white,owned);gr.renderMode=ParticleSystemRenderMode.Stretch;gr.velocityScale=.05f;gr.lengthScale=2f;gust.Stop();
+            var fade=gust.colorOverLifetime;fade.enabled=true;
+            var opacity=new Gradient();opacity.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
+                new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(1,.15f),new GradientAlphaKey(.8f,.7f),new GradientAlphaKey(0,1)});
+            fade.color=opacity;
+            var gr=gust.GetComponent<ParticleSystemRenderer>();gr.sharedMaterial=QuestKit.Particles(Color.white,owned);gr.renderMode=ParticleSystemRenderMode.Stretch;gr.velocityScale=.05f;gr.lengthScale=2f;
             voice=new GameObject("Snowman voice").AddComponent<AudioSource>();voice.transform.SetParent(root,false);voice.transform.position=ring+Vector3.up;voice.spatialBlend=1;voice.rolloffMode=AudioRolloffMode.Linear;voice.minDistance=2;voice.maxDistance=16;voice.playOnAwake=false;
             whoosh=Clip("whoosh",1.4f,t=>Mathf.Sin(Mathf.PI*t/1.4f)*(Mathf.PerlinNoise(t*800,.3f)*2-1)*.7f);
             cheer=Clip("done",1.4f,t=>Mathf.Exp(-t*2f)*.45f*(Mathf.Sin(2*Mathf.PI*659*t)+Mathf.Sin(2*Mathf.PI*784*t)*(t>.12f?1:0)+Mathf.Sin(2*Mathf.PI*988*t)*(t>.24f?1:0)));
@@ -137,11 +143,16 @@ namespace StarlightCabaret
                 for(int k=0;k<40;k++){float a=k*Mathf.PI*2/40;balls[i].SetPosition(k,c+right*Mathf.Cos(a)*r+Vector3.up*Mathf.Sin(a)*r);}
             }
             arrow.enabled=sees&&face>=0;if(arrow.enabled){var top=basePoint+Vector3.up*(y+.05f);arrow.SetPosition(0,top-right*.15f);arrow.SetPosition(1,top+right*.15f);arrow.SetPosition(2,top+right*.08f+Vector3.up*.05f);}
-            // Wind (hard): each gust blows across the yard, its way told by the server.
+            // The server pushes with the previously announced direction, then randomises
+            // the next one. A first or skipped snapshot cannot tell us which way it blew.
             int g=(int?)s["gusts"]??0;
-            if(gusts>=0&&g>gusts&&inside){int way=((int?)s["gust"]??0+3)%4;var dir=new[]{Vector3.right,Vector3.forward,Vector3.left,Vector3.back}[(way+3)%4];
-                var main=gust.main;gust.transform.rotation=Quaternion.LookRotation(dir,Vector3.up);gust.transform.position=ring-dir*4f+Vector3.up;gust.Play();Play(whoosh,.9f);}
-            gusts=g;
+            if(gusts>=0 && g==gusts+1 && inside && nextGust>=0 && nextGust<GustDirections.Length)
+            {
+                var dir=GustDirections[nextGust];
+                gust.transform.SetPositionAndRotation(ring-dir*4f+Vector3.up,Quaternion.LookRotation(dir,Vector3.up));
+                gust.Play();Play(whoosh,.9f);
+            }
+            gusts=g;nextGust=(int?)s["gust"]??-1;
             // Done: the snowman stands in gold light (held: the last seconds before the room counts it).
             bool done=(int?)s["held"]>0;if(done&&!wasDone){doneAt=Time.time;Play(cheer);}wasDone=done;
             glow.intensity=done?2.2f+.6f*Mathf.Sin(Time.time*7):Mathf.Max(0,glow.intensity-Time.deltaTime*2);
