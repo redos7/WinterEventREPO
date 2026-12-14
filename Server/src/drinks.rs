@@ -787,9 +787,12 @@ mod drinks_regression {
         for step in 0..(8 * TICK_HZ) {
             let t = step as f32 / TICK_HZ as f32;
             let eye = r.eye(&r.players[&1]);
-            let pull = eye + Vector::new((t * 2.3).sin() * 0.9, 0.1 + (t * 1.7).sin() * 0.35, 1.3 + (t * 1.1).cos() * 0.5);
+            // Swung about back over the table (south, -z): north of this spot the 2.28.3 map stands the band's PA stack
+            // (x -4.52..-4.0, z 4.0..4.47, 1.97 m tall) right where the swing used to go (2.28.3 test fix). Over the
+            // table the hand stays clear of it and of the chairs (tops 0.78 and 0.89 m, the cup's lowest ~1.2 m).
+            let pull = eye + Vector::new((t * 2.3).sin() * 0.9, 0.1 + (t * 1.7).sin() * 0.35, -(1.3 + (t * 1.1).cos() * 0.5));
             seq += 1;
-            r.input(1, Input { seq, yaw: (t * 40.).sin() * 30., pull: Some(pull.to_array()), turn: Some([0., 0., 0., 1.]), ..Default::default() }).unwrap();
+            r.input(1, Input { seq, yaw: 180. + (t * 40.).sin() * 30., pull: Some(pull.to_array()), turn: Some([0., 0., 0., 1.]), ..Default::default() }).unwrap();
             r.step();
             let b = &r.physics.bodies[body];
             assert!(r.players[&1].grab.is_some(), "the cup left the hand at {t:.2} s, {:.1} m away", b.translation().distance(eye));

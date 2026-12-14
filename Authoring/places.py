@@ -380,7 +380,10 @@ def lodge():
                 ('Sled', F.p([3.35, 0, -2.4]), (90 - 16.0 + 75) % 360, 1), ('Signpost', [-16.6, 0, 22.9], 255, 1)]
     P.loose = [
         ('plank', [1.6, .035, -1.55], [.25, .06, 1.5], 3.0, 70),
-        ('plank', [-.35, .08, .5], [.25, .06, 1.6], 3.0, -25),
+        # (2.28.3: from [-.35, .08, .5], where its far end lay 0.2 m inside the chopping block and one side hung over the
+        # floor's edge (x -0.2), so the solver threw it out wherever it liked; here it lies wholly on the floor, 5 cm clear of
+        # the block, the plank table and everything else.)
+        ('plank', [-.95, .08, .15], [.25, .06, 1.6], 3.0, -25),
         ('keg', [-2.1, .40, -1.6], None, 9.0, 0),
         ('crate', [-1.95, LOFT + .2, 1.3], [.4, .4, .4], 1.4, 12),
         ('trunk', [-2.0, LOFT + .23, -1.2], [.9, .45, .5], 5.0, 90),

@@ -96,9 +96,10 @@ impl Room {
             }
             let prop = &self.props[index];
             let body = &mut self.physics.bodies[prop.body];
-            if body.is_sleeping() || body.is_fixed() {
+            if body.is_fixed() {
                 continue;
             }
+            let asleep = body.is_sleeping();
             let axis = hinge.unit();
             let anchor = self.map.point(hinge.anchor);
             let home = prop.home;
@@ -122,6 +123,17 @@ impl Room {
             let turned = Rotation::from_axis_angle(axis, angle);
             let lever = turned * radial;
             let torque = lever.cross(Vector::new(0., -g * mass, 0.)).dot(axis);
+            // Asleep, it stays so only at rest by this pin's own measure (a door on an upright pin anywhere, a bell or a
+            // lantern hanging plumb). The solver puts a body to sleep when it moves slowly for a while, and a pendulum moves
+            // slowly at the turn of each small swing: the belfry's bell was put to sleep there and hung frozen 3.4 degrees
+            // off plumb (2.28.3; -1.1 degrees with the 2.28.2 map, the moment of falling asleep is chance). Gravity still
+            // turns it there, so it is woken and swings on until it rests.
+            if asleep {
+                if torque.abs() < 0.05 * mass {
+                    continue;
+                }
+                body.wake_up(true);
+            }
             spin += torque / inertia * crate::physics::STEP;
             spin *= (1. - hinge.drag * crate::physics::STEP).max(0.);
             let (lo, hi) = (hinge.min.to_radians(), hinge.max.to_radians());
