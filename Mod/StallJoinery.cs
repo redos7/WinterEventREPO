@@ -46,7 +46,7 @@ namespace StarlightCabaret
                 }
             }
 
-            // The crate is open. A folded wool blanket supports the curled cat.
+            // The crate is open. The first stop in StallCat.json is on the folded blanket.
             m.Pose = Matrix4x4.TRS(new Vector3(-1.9f, .38f, -.88f), Quaternion.Euler(0, -15, 0), Vector3.one);
             Rail("Chestnut", 0, -.085f, 0, .48f, .09f, .413f);
             Rail("Wine", 0, -.018f, 0, .46f, .044f, .466f);

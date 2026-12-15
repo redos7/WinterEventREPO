@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace StarlightCabaret
 {
-    // Both authoring pipelines write static, indexed triangles. Primitives of one
+    // The authoring pipelines write indexed triangles. Primitives of one
     // mesh share their vertex attributes and may have separate material indices.
     internal sealed class StaticGltf
     {
@@ -58,6 +58,34 @@ namespace StarlightCabaret
                 data[i] = reflectX ? new Vector3(-x,y,z) : new Vector3(x,y,-z);
             }
             return data;
+        }
+
+        internal void AddBlink(Mesh mesh, JToken primitive)
+        {
+            int i = 0;
+            foreach (var target in primitive["targets"])
+            {
+                var delta = Vectors((int)target["POSITION"], false);
+                mesh.AddBlendShapeFrame(i++ == 0 ? "LidLeft" : "LidRight", 100, delta, null, null);
+            }
+        }
+
+        // The tabby exporter writes byte joint indices and float weights in decreasing order.
+        internal BoneWeight[] SkinWeights(JToken attributes)
+        {
+            var (j, count, js) = Access((int)attributes["JOINTS_0"], 4);
+            var (w, _, ws) = Access((int)attributes["WEIGHTS_0"], 16);
+            var weights = new BoneWeight[count];
+            for (int i = 0; i < count; i++, j += js, w += ws)
+            {
+                weights[i] = new BoneWeight {
+                    boneIndex0 = buffer[j], weight0 = BitConverter.ToSingle(buffer, w),
+                    boneIndex1 = buffer[j+1], weight1 = BitConverter.ToSingle(buffer, w+4),
+                    boneIndex2 = buffer[j+2], weight2 = BitConverter.ToSingle(buffer, w+8),
+                    boneIndex3 = buffer[j+3], weight3 = BitConverter.ToSingle(buffer, w+12)
+                };
+            }
+            return weights;
         }
 
         internal void FillMesh(Mesh mesh, int meshIndex, bool reflectX, string omittedMaterial = null)

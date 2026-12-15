@@ -9,13 +9,13 @@ using UnityEngine.Rendering;
 namespace StarlightCabaret
 {
     // 2.25, the stall's second pass: what is in it and what it does when something physical happens to it.
-    // The goods, the samovar, the cash box, the wreaths, the cat, the lantern hung inside, the mugs on their hooks and the
+    // The goods, the samovar, the cash box, the wreaths, the lantern hung inside, the mugs on their hooks and the
     // gingerbread on its cord are generated models (Meshy, Authoring/stall225/build_props.py -> MarketStallProps.glb: one
     // atlas, one material). The shelves' stock of each festive kind goes when that kind is sold out, as the counter's display does.
     // Six things are the server's props (Server/data/props.json, kinds stall_*: the hand bell, the cocoa tin, two mugs, two
     // logs): picked up, shaken, thrown like any prop, back in their places half a minute after they were left (tidy.rs);
     // they are drawn here with the stall's models. The bell rings from its own motion, so everybody hears what everybody sees.
-    // Nothing here is a switch: what moves, rings and falls answers a physical cause everybody sees the same, a snowball or a
+    // Apart from the cat, what moves, rings and falls answers a physical cause everybody sees the same, a snowball or a
     // lump bursting on it (SnowBurst.Struck), a prop thrown into it, a player running into the counter, or a sale (the world).
     // Hanging things are damped pendulums kicked by those causes and by a slow wind; the steam leans with the same wind.
     internal sealed class StallDressing : MonoBehaviour
@@ -33,7 +33,8 @@ namespace StarlightCabaret
         readonly Dictionary<int, Transform> claimed = new Dictionary<int, Transform>();
         int bellProp = -1; Transform bellRoot, bellModel; Quaternion bellLast; Vector3 bellLastAt, bellLastVelocity; float bellRungAt = -10, bellWobble;
         Swing lantern, mugs, cord, chime; readonly List<Swing> swings = new List<Swing>();
-        Transform cat; Vector3 catScale; Quaternion catRest; float catAwake, nextPeople, catTurn, catWant;
+        StallCat cat; float nextPeople;
+        AudioSource catSounds;
         AudioSource foley, purr; AudioClip bellClip, coinClip, paperClip, lidClip, icicleClip, slideClip, chimeClip, purrClip;
         readonly float[] sounded = new float[6]; int soundedAt;
         ParticleSystem confetti, shards, clumps, glints, frost;
@@ -92,12 +93,12 @@ namespace StarlightCabaret
             Part("StallProps", detail.transform, true);
             for (int k = 0; k < 4; k++) { var r = Part("shelf_kind_" + k, detail.transform, false); if (r) kinds[k] = r.gameObject; }
             lantern = Hang("prop_lantern", 2.6f, .12f, 14f, 1.2f); mugs = Hang("hang_mugs", 3.4f, .10f, 10f, 2.5f); cord = Hang("hang_cord", 2.0f, .09f, 9f, 1.5f);
-            var c = Part("prop_cat", detail.transform, true);
-            if (c)
+            try { cat = new StallCat(detail.transform, owned); }
+            catch (Exception e)
             {
-                cat = c.transform;
-                catScale = cat.localScale;
-                catRest = cat.localRotation = Quaternion.Euler(0, 160, 0);
+                Debug.LogWarning("[Starlight Cabaret] Cat rig unavailable: " + e.Message);
+                var resting = Part("prop_cat", detail.transform, true);
+                if (resting) resting.transform.localRotation = Quaternion.Euler(0, 160, 0);
             }
             foreach (var name in new[] { "phys_bell", "phys_mug", "phys_cocoa", "phys_log" }) { var m = KitNodes.Mesh(source, name); if (m) { owned.Add(m); models[name] = m; } }
             samovarLid = KitNodes.At(source, "samovar_lid") ?? new Vector3(-.98f, 1.25f, -.80f);
@@ -170,8 +171,21 @@ namespace StarlightCabaret
             icicleClip = Clip("stall-icicle-break"); slideClip = Clip("stall-snow-slide"); chimeClip = Clip("stall-chime"); purrClip = Clip("stall-cat-purr");
             foley = new GameObject("Stall foley").AddComponent<AudioSource>(); foley.transform.SetParent(transform, false); foley.playOnAwake = false;
             FestiveItemArt.ConfigureSound(foley); foley.minDistance = 1.5f; foley.maxDistance = 24;   // pass 3: was 16 (silent at 16 m); soft there now
-            purr = cat ? cat.gameObject.AddComponent<AudioSource>() : null;
-            if (purr) { purr.playOnAwake = false; purr.clip = purrClip; purr.loop = true; FestiveItemArt.ConfigureSound(purr); purr.maxDistance = 4; purr.volume = 0; }
+            if (cat == null) return;
+            catSounds = cat.Root.gameObject.AddComponent<AudioSource>();
+            catSounds.playOnAwake = false;
+            FestiveItemArt.ConfigureSound(catSounds);
+            catSounds.maxDistance = 6;
+            var sounds = (StallCatCues.Sound[])Enum.GetValues(typeof(StallCatCues.Sound));
+            var clips = sounds.Select(sound => Clip(StallCatCues.Resource(sound))).ToArray();
+            cat.Cues.Play = (sound, gain) =>
+            {
+                var clip = clips[(int)sound];
+                if (clip && catSounds && catSounds.isActiveAndEnabled) catSounds.PlayOneShot(clip, gain);
+            };
+            purr = cat.Root.gameObject.AddComponent<AudioSource>();
+            purr.playOnAwake = false; purr.clip = purrClip; purr.loop = true;
+            FestiveItemArt.ConfigureSound(purr); purr.maxDistance = 4; purr.volume = 0;
         }
         internal AudioClip BellClip => bellClip;
         internal bool HasBell => bellRoot;
@@ -369,7 +383,12 @@ namespace StarlightCabaret
         {
             if (body && !body.enabled) return;
             var local = transform.InverseTransformPoint(at);
-            if (local.x < -3.2f || local.x > 3.2f || local.z < -3.2f || local.z > 2.4f || local.y > 4.2f) return;
+            if (local.x < -3.2f || local.x > 3.2f || local.z < -3.2f || local.z > 2.4f || local.y > 4.2f)
+            {
+                if (cause=="snow" && cat!=null && Vector3.Distance(cat.Root.position,at)<1.65f)
+                    cat.Notice(at,sudden:true,snow:true);
+                return;
+            }
             Count(cause);
             foreach (var s in swings)
             {
@@ -404,7 +423,7 @@ namespace StarlightCabaret
             }
             // The counter: what stands on the display rocks.
             if (local.y < 1.4f && local.z < -.35f && local.z > -1.9f && Mathf.Abs(local.x) < 1.8f) { wobble = Mathf.Max(wobble, Mathf.Clamp01(strength)); wobbleAt = Time.time; Count("display wobble"); }
-            if (cat && Vector3.Distance(cat.position, at) < 2.2f) { catAwake = Mathf.Max(catAwake, 4f); Count("cat"); }
+            if (cat != null && Vector3.Distance(cat.Root.position, at) < 2.2f) { cat.Notice(at, sudden: true, snow: cause == "snow"); Count("cat"); }
         }
         void BreakIcicles(int g)
         {
@@ -421,6 +440,7 @@ namespace StarlightCabaret
         {
             if (Time.time - bellRungAt < .22f || strength < .08f) return;
             var at = bellRoot ? bellRoot.position : transform.position;
+            if (cause != "cat" && cat != null && (at - transform.position).sqrMagnitude < 16) cat.Notice(at);
             if (Sound(bellClip, at, Mathf.Lerp(.25f, .9f, strength))) { bellRungAt = Time.time; bellWobble = 1; Count("bell " + cause); }
         }
         static readonly Color[] SaleColours = { new Color(1, .76f, .28f), new Color(1, .96f, .76f), new Color(1, .44f, .32f) };
@@ -431,6 +451,7 @@ namespace StarlightCabaret
         {
             var counter = transform.TransformPoint(new Vector3(0, .82f, -1.2f));
             if (bellRoot) { bellRungAt = -10; RingBell(1, "sale"); }
+            cat?.Notice(counter, sale: true);
             Sound(coinClip, transform.TransformPoint(new Vector3(-.40f, .82f, -.72f)), .7f);
             if (festive) Sound(paperClip, counter, .8f);
             if (confetti)
@@ -467,7 +488,7 @@ namespace StarlightCabaret
             if (!culled) foreach (var s in swings) s.Step(dt, new Vector2(windLocal.z, -windLocal.x) * (s == chime ? 9f : 3f) + new Vector2(Mathf.PerlinNoise(t * .9f, s.Pace) - .5f, Mathf.PerlinNoise(t * .9f, s.Pace + 4) - .5f) * (s == chime ? 14f : 4f) * gust);
             if (steamFx && steamFx.GetComponent<ParticleSystem>() is ParticleSystem steam) { var force = steam.forceOverLifetime; force.enabled = true; force.space = ParticleSystemSimulationSpace.World; force.x = wind.x * .35f; force.z = wind.z * .35f; force.y = 0; }
             Bell(dt); Props(dt); People(); Cat(t, dt); Wobble(t); Ice(t);
-            if (chime != null && gust > .93f && Time.time - lastChimeGust > 40f) { lastChimeGust = Time.time; if (Sound(chimeClip, chime.T.position, .22f)) Count("chime wind"); }
+            if (chime != null && gust > .93f && Time.time - lastChimeGust > 40f) { lastChimeGust = Time.time; if (Sound(chimeClip, chime.T.position, .22f)) { Count("chime wind"); cat?.Notice(chime.T.position); } }
         }
         float lastChimeGust = -100;
         void Claim()
@@ -529,18 +550,22 @@ namespace StarlightCabaret
         // A thing thrown into the stall (a gift, a crate, a lump, a log): it stopped short against it.
         void Props(float dt)
         {
+            cat?.BeginProps();
             int n = NativeProps.Count; if (propLast.Length != n) { propLast = new Vector3[n]; propVelocity = new Vector3[n]; propNear = new bool[n]; }
             for (int i = 0; i < n; i++)
             {
                 var root = NativeProps.RootOf(i); if (!root || !root.gameObject.activeInHierarchy) { propNear[i] = false; continue; }
                 var at = root.position; var local = transform.InverseTransformPoint(at);
-                bool near = local.x > -2.6f && local.x < 2.6f && local.z > -2.4f && local.z < 1.9f && local.y < 3.6f;
+                bool near = Mathf.Abs(local.x)<4.35f && local.z > -6.2f && local.z < 4.1f && local.y < 3.6f;
                 if (!near) { propNear[i] = false; continue; }
                 var v = propNear[i] ? (at - propLast[i]) / Mathf.Max(dt, 1e-4f) : Vector3.zero;
                 // pass 3: a sharp change of velocity, not only a stop: a tin that bounces off the boards keeps half its speed
-                if (propNear[i] && propVelocity[i].magnitude > 3.5f && (v - propVelocity[i]).magnitude > propVelocity[i].magnitude * .6f && NativeProps.InHand != i)
+                bool byStall = Mathf.Abs(local.x)<2.6f && local.z> -2.4f && local.z<1.9f;
+                if (byStall && propNear[i] && propVelocity[i].magnitude > 3.5f && (v - propVelocity[i]).magnitude > propVelocity[i].magnitude * .6f && NativeProps.InHand != i)
                     Struck(at, Mathf.Clamp(propVelocity[i].magnitude / 8f, .3f, 1.4f), propVelocity[i], "prop");
-                if (propNear[i] && v.magnitude > 2.5f && NativeProps.InHand != i) Through(propLast[i], at, v);
+                if (byStall && propNear[i] && v.magnitude > 2.5f && NativeProps.InHand != i) Through(propLast[i], at, v);
+                var kind = NativeProps.KindOf(i);
+                cat?.Observe(i, kind, at, v, !NativeProps.Held(i) && (kind != "snow_lump" || Snowmen.StateOf(i) == 1));
                 propLast[i] = at; propVelocity[i] = v; propNear[i] = true;
             }
         }
@@ -554,24 +579,20 @@ namespace StarlightCabaret
             {
                 if (Time.time - sw.HitAt < .5f || Gap(sw.T.position + Vector3.down * .12f) > .35f) continue;
                 sw.HitAt = Time.time; sw.Kick(v, Mathf.Clamp(v.magnitude * .35f, 1.5f, 4f)); Count(sw == lantern ? "lantern swung" : sw == chime ? "chime" : "dangler hit");
-                if (sw == chime) Sound(chimeClip, sw.T.position, .5f);
+                if (sw == chime && Sound(chimeClip, sw.T.position, .5f)) cat?.Notice(sw.T.position);
             }
         }
         // Players: one running into the counter rocks it; anybody near wakes the cat.
         void People()
         {
             if (Time.unscaledTime < nextPeople) return; float dt = Time.unscaledTime - (nextPeople - .1f); nextPeople = Time.unscaledTime + .1f;
-            bool anyNear = false;
-            void Look(int id, Vector3 at)
+            cat?.BeginGuests();
+            void Look(int id, Vector3 at, Vector3 facing)
             {
                 var local = transform.InverseTransformPoint(at);
-                if (Mathf.Abs(local.x) > 3 || local.z < -4 || local.z > 2) { walkers.Remove(id); return; }
-                if (cat && (cat.position - at).sqrMagnitude < 1.6f * 1.6f)
-                {
-                    anyNear = true; var to = cat.parent.InverseTransformDirection(at - cat.position); to.y = 0;
-                    if (to.sqrMagnitude > .01f) catWant = Mathf.Clamp(Mathf.DeltaAngle(Mathf.Atan2((catRest * Vector3.forward).x, (catRest * Vector3.forward).z) * Mathf.Rad2Deg, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg), -28f, 28f);
-                }
+                if (Mathf.Abs(local.x) > 5 || local.z < -7 || local.z > 5) { walkers.Remove(id); return; }
                 var v = walkers.TryGetValue(id, out var was) ? (local - was.at) / Mathf.Max(dt, .02f) : Vector3.zero;
+                cat?.See(id, at, transform.TransformDirection(v), facing);
                 // pass 3: a player pressed against the counter stands at z ~ -1.74 (the stand, 2.25 pass 3; the drawn body eases, so
                 // its speed falls over a few samples, not in one): walking at the counter (peak speed toward it over the last
                 // half second) and now stopped at it rocks the goods once, harder the faster; a stroll that stops short does nothing.
@@ -584,26 +605,33 @@ namespace StarlightCabaret
                 }
                 walkers[id] = (local, v, front, peak, spent);
             }
-            if (PlayerAvatar.instance) Look(0, PlayerAvatar.instance.transform.position);
+            if (PlayerAvatar.instance) Look(NativeCabaretClient.Active ? CabaretNetwork.Actor : 0, PlayerAvatar.instance.transform.position, PlayerAvatar.instance.transform.forward);
             if (NativeCabaretClient.World?["players"] is JArray guests)
-                foreach (var g in guests) { int actor = (int?)g["actor"] ?? 0; if (actor == CabaretNetwork.Actor) continue; var rig = NativeCabaretClient.FindGuest(actor); if (rig) Look(actor, rig.position); }
-            if (anyNear && cat) catAwake = Mathf.Max(catAwake, 2.5f);
+                foreach (var g in guests) { int actor = (int?)g["actor"] ?? 0; if (actor == CabaretNetwork.Actor) continue; var rig = NativeCabaretClient.FindGuest(actor); if (rig) Look(actor, rig.position, rig.forward); }
         }
+
+        internal bool PetCat(PlayerController pc, bool pressed, KeyCode key, KeyCode playKey, bool playPressed, out string hint)
+        {
+            hint = "";
+            return !culled && body && body.enabled && cat != null && cat.Use(pc, pressed, key, out hint, playKey, playPressed);
+        }
+
         void Cat(float t, float dt)
         {
-            if (!cat) return;
-            catAwake = Mathf.Max(0, catAwake - dt); float awake = Mathf.Clamp01(catAwake);
-            float breath = Mathf.Sin(t * (1.4f + 1.2f * awake)) * (.012f + .01f * awake);
-            cat.localScale = new Vector3(catScale.x * (1 + breath * .6f), catScale.y * (1 + breath + .05f * awake), catScale.z * (1 + breath * .6f));
-            // pass 3: awake it lifts its head and turns slowly toward whoever came near (eased, never snapping), then settles
-            catTurn = Mathf.MoveTowards(catTurn, awake > .05f ? catWant : 0, dt * 22f);
-            cat.localRotation = catRest * Quaternion.Euler(-9 * awake, catTurn + 4 * awake * Mathf.Sin(t * .5f), 0);
-            if (purr && purrClip)
+            if (cat == null) return;
+            bool visible = !culled && (!body || body.enabled);
+            var home = transform.TransformPoint(new Vector3(-1.3f, .825f, -.62f));
+            bool here = !bellRoot || (bellRoot.position - home).sqrMagnitude < .09f*.09f;
+            if (cat.Step(t, dt, visible, here))
             {
-                float want = awake * .45f * ((body && !body.enabled) ? 0 : 1);
-                purr.volume = Mathf.MoveTowards(purr.volume, want, dt * .4f);
-                if (purr.volume > .01f && !purr.isPlaying) { purr.Play(); Count("purr"); } else if (purr.volume <= .01f && purr.isPlaying) purr.Stop();
+                if (bellRoot) RingBell(.48f, "cat");
+                else if (Sound(bellClip, home, .48f)) Count("bell cat");
             }
+            if (!visible && catSounds && catSounds.isPlaying) catSounds.Stop();
+            if (!purr || !purrClip) return;
+            purr.volume = visible ? Mathf.MoveTowards(purr.volume, cat.Purr, dt * 1.5f) : 0;
+            if (purr.volume > .01f && !purr.isPlaying) { purr.Play(); Count("purr"); }
+            else if (purr.volume <= .01f && purr.isPlaying) purr.Stop();
         }
         void Wobble(float t)
         {

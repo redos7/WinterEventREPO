@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "model3d-meshy-7-5-text-to-3d",
+  "orgId": "10170500054293",
+  "jobId": "01a27ad8-21f3-7af6-abf6-dcb8a811475b",
+  "assetId": "01a27ad9-8123-77f7-80a1-44fe605c2a78",
+  "approval": "yes",
+  "prompt": "One adorable stylized fluffy ginger mackerel tabby kitten. Full body quadruped neutral standing rigging pose, on all four separated straight legs, symmetric, facing forward, level head, long fluffy ringed tail extended straight horizontally behind, not touching body. Charming polished hand-painted fantasy game companion. Big rounded head, pointed ears with ivory tufts, big bright sea green eyes, smiling pink nose, white muzzle, puffy sculpted cheeks and layered chest ruff, soft chunky paws. Red knitted scarf with tiny golden bell. No base, no ground, no props.",
+  "modelName": "Meshy 7.5 (Text to 3D)",
+  "modality": "Model3d",
+  "params": {
+    "prompt": "One adorable stylized fluffy ginger mackerel tabby kitten. Full body quadruped neutral standing rigging pose, on all four separated straight legs, symmetric, facing forward, level head, long fluffy ringed tail extended straight horizontally behind, not touching body. Charming polished hand-painted fantasy game companion. Big rounded head, pointed ears with ivory tufts, big bright sea green eyes, smiling pink nose, white muzzle, puffy sculpted cheeks and layered chest ruff, soft chunky paws. Red knitted scarf with tiny golden bell. No base, no ground, no props.",
+    "texture_prompt": "Warm russet ginger tabby fur, rich cinnamon tiger markings, striped forehead, soft cream bib muzzle belly and white mitten paws, pink nose and ear interiors. Sparkling emerald cat eyes. Crimson knitted scarf and little golden jingle bell. Beautiful painterly fur strokes, plush and very cute.",
+    "target_polycount": 18000,
+    "enable_pbr": false
+  },
+  "output": {
+    "format": "glb",
+    "sha256": "ed994f79c3e95f9c2b236935f332794bff3e1c30472d76686300e8a733800ee6",
+    "generationId": "01a27ad8-21f3-7af6-abf6-dcb8a811475b"
+  },
+  "edits": [
+    {
+      "kind": "custom-rig",
+      "at": "2026-12-15T19:08:51.1124880+00:00",
+      "from": [
+        {
+          "file": "Kitten.glb",
+          "sha256": "642fabd3a83137017aa176298531f2e8ee6ce9d008a10e984a1b9cc47dc106b4"
+        }
+      ],
+      "detail": "42 joints with independent iris and highlight control, left and right eyelid morphs, hocks, lumbar joint and play ball"
+    },
+    {
+      "kind": "custom-rig",
+      "at": "2026-12-15T20:03:37.813298+00:00",
+      "detail": "Fitted upper and lower eyelids, stable nose bridge, adjusted eye highlights and jaw, reshaped mouth and tongue.",
+      "from": [
+        {
+          "file": "Kitten.glb",
+          "sha256": "642fabd3a83137017aa176298531f2e8ee6ce9d008a10e984a1b9cc47dc106b4"
+        }
+      ]
+    }
+  ],
+  "createdAt": "2026-12-15T19:08:51.1124880+00:00"
+}

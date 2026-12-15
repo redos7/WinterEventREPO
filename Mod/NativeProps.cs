@@ -58,6 +58,7 @@ namespace StarlightCabaret
         /// Where a prop is drawn now (2.25: the curling stone whose turn it is).
         internal static bool Where(int index,out Vector3 at){at=default;if(!instance||index<0||index>=instance.items.Length||!instance.items[index].Root)return false;at=instance.items[index].Root.transform.position;return true;}
         internal static string KindOf(int index)=>instance&&index>=0&&index<instance.items.Length?instance.items[index].Kind??"":"";
+        internal static bool Held(int index)=>instance&&index>=0&&index<instance.items.Length&&instance.items[index].Holders>0;
         /// A lump of snow where it is drawn, its radius and whether somebody holds it (for the marks it leaves in the snow).
         internal static bool Lump(int index,out Vector3 at,out float radius,out bool held)
         {
