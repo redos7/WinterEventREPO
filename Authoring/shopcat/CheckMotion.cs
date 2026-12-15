@@ -10,6 +10,44 @@ namespace StarlightCabaret
     // Editor-only motion regression check. See README for the runtime files to sample.
     public static class CheckMotion
     {
+        static void CheckPlayback()
+        {
+            var fast=new StallCatPlayback();
+            var slow=new StallCatPlayback();
+            JObject State(int start,int delay=0,int until=0,bool play=false) => new JObject {
+                ["house"]=800,["until"]=until,["playing"]=play,["delay"]=delay,
+                ["roam"]=new JObject { ["start"]=start }
+            };
+            var follow=State(940);
+            var chase=State(1000);
+            var pet=State(1000,120,1122);
+            var rest=State(1050,120,1122);
+            var yarn=State(1050,330,1390,true);
+            JObject Snapshot(int tick) => tick<1000 ? follow : tick<1002 ? chase :
+                tick<1170 ? pet : tick<1180 ? rest : yarn;
+            for(int t=970;t<1400;t++)
+            {
+                // The slow connection receives the same change four ticks later.
+                double a=fast.Sample(Snapshot(t),(ulong)t,t+.25,50);
+                double b=slow.Sample(Snapshot(t-4),(ulong)(t-4),t+.25,50);
+                if (a!=b || fast.Current!=slow.Current || fast.Current!=Snapshot((int)a))
+                    throw new Exception($"Late link disagrees on the action at tick {t}");
+            }
+            Debug.Log("PASS different transit times, pet immediately after a retarget and delayed yarn");
+
+            fast.Reset();
+            if (fast.Sample(follow,700,-1,50)!=700 || fast.Current!=follow)
+                throw new Exception("Stale plan on re-entry before the first motion update");
+            double stalled=fast.Sample(follow,720,10000,50);
+            if (stalled>721 || fast.Sample(follow,720,720,50)!=stalled)
+                throw new Exception("A network stall advanced or rewound the cat");
+            fast.Sample(chase,1000,1000,50);
+            fast.Reset();
+            if (fast.Sample(follow,300,301,50)!=296 || fast.Current!=follow)
+                throw new Exception("Queued chase survived a room change");
+            Debug.Log("PASS bounded transit, falling ping and queued plan reset");
+        }
+
         // Replay one retarget at different display rates. The second client
         // receives the change late and the third joins during the pause.
         static void CheckSharedSteps()
@@ -68,6 +106,7 @@ namespace StarlightCabaret
 
         public static void Run()
         {
+            CheckPlayback();
             CheckSharedSteps();
             var scene = new GameObject("Motion check");
             var owned = new List<Object>();
@@ -75,6 +114,10 @@ namespace StarlightCabaret
             {
                 var rig = new StallCatRig(scene.transform, owned);
                 var route = new StallCatRoute();
+                if (!route.Sample(23).AtCounterCentre || !route.Sample(40).AtCounterCentre ||
+                    route.Sample(43).AtCounterCentre || route.Sample(47).AtCounterCentre)
+                    throw new Exception("Yarn access differs from the room's centre stop");
+                Debug.Log("PASS counter play at both centre stops, excluding travel and the bell");
                 var lateGreet=new StallCatRoam().Indoor(route,19.38,.02f,true);
                 if (Mathf.Abs(Mathf.DeltaAngle(lateGreet.Yaw,lateGreet.ExitYaw))>.1f || lateGreet.Rest>0)
                     throw new Exception("A new arrival saw the cat turn away from the counter");
