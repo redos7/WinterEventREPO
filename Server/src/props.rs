@@ -227,18 +227,20 @@ fn grab_trace() -> bool {
 /// PhysicsGrabbingManipulation for a holder of grab strength 1): a spring with damping on that point, bounded by the
 /// force limit, eased off within the last ten centimetres and scaled down by `grab_force_scale`. An acceleration, before
 /// it is eased into the last one. Not lifted (stood on), it does not pull upwards.
-fn grab_pull(body: &RigidBody, point: Vector, puller: Vector, grabbers: f32, lifted: bool, dt: f32) -> Vector {
+fn grab_pull(body: &RigidBody, point: Vector, puller: Vector, grabbers: f32, lifted: bool, hinged: bool, dt: f32) -> Vector {
     let mass = body.mass();
+    // The host doubles both the pull and its stability gain for an intact hinge.
+    let gain = if hinged { 2. * GRAB_FORCE_CONSTANT } else { GRAB_FORCE_CONSTANT };
     let offset = puller - point;
     let pull = clamp_length(clamp_length(offset, GRAB_FORCE_MAX) * 10., GRAB_FORCE_MAX);
     let mut acceleration =
-        clamp_length(pull * GRAB_SPRING - body.velocity_at_point(point) * GRAB_DAMPING, GRAB_FORCE_MAX) * 2. / mass * GRAB_FORCE_CONSTANT;
+        clamp_length(pull * GRAB_SPRING - body.velocity_at_point(point) * GRAB_DAMPING, GRAB_FORCE_MAX) * 2. / mass * gain;
     if acceleration.y > 0. && !lifted {
         acceleration.y = 0.;
     }
     let near = (offset.length() * 10.).min(1.);
     acceleration *= near;
-    acceleration * grab_force_scale(body, point, 2. * GRAB_FORCE_CONSTANT * near / mass, grabbers, dt)
+    acceleration * grab_force_scale(body, point, 2. * gain * near / mass, grabbers, dt)
 }
 /// The stock turn toward the grabber's orientation (PhysGrabObject.GrabTorqueGet, grab strength 1, not turning it by
 /// hand): about the axes that take its forward and its up onto the target's, by as much as they are off, eased in
@@ -512,19 +514,40 @@ impl Room {
     fn prop_size(&self, prop: usize) -> Vector {
         self.snow_extent(prop).map_or_else(|| self.map.props[prop].shape.half_extent(), |e| e / 0.55) * 2.
     }
-    /// The stock grabber's pull and turn on every held prop (PhysGrabObject.PhysicsGrabbingManipulation for holders
-    /// of grab strength 1, no rotate key, not a cart, a hinge, a melee item or a gun). Runs before the physics step.
+    /// The stock grabber's pull and turn on every held prop, including the pull-only branch for hinges.
     fn props_hold(&mut self) {
         if self.props.is_empty() {
             return;
         }
         let dt = crate::physics::STEP;
-        let mut dropped = false;
+        // Expire holds before sharing forces between hands or applying held damping and lift.
+        // A hitch is not silence: allow a second without input before dropping a cup.
+        let mut dropped = Vec::new();
         let mut counts = [0u8; MAX_PROPS];
-        for p in self.players.values() {
-            if let Some(g) = &p.grab {
-                counts[g.prop] += 1;
+        let mut holders = Vec::new();
+        for (&actor, p) in &self.players {
+            let Some(g) = &p.grab else { continue };
+            let body = &self.physics.bodies[self.props[g.prop].body];
+            let point = body.translation() + *body.rotation() * g.local_point;
+            let eye = self.eye(p);
+            if self.tick.saturating_sub(p.input_tick) > HOLD_SILENCE
+                || p.input.is_none()
+                || p.role.flying
+                || (p.seat.is_some() && !self.festive.items.contains_key(&g.prop))
+                || (self.activities.berths.contains(&actor) && !self.route_holdable(g.prop))
+                || point.distance(eye) > GRAB_RELEASE_DISTANCE
+            {
+                dropped.push(actor);
+                continue;
             }
+            counts[g.prop] += 1;
+            holders.push((actor, eye, point, self.prop_size(g.prop)));
+        }
+        if !dropped.is_empty() {
+            for actor in dropped {
+                self.players.get_mut(&actor).unwrap().grab = None;
+            }
+            self.revision += 1;
         }
         // What the holders add up to on each prop: the turning, the turn still to make, the twist the pulls give it,
         // and the pull.
@@ -539,7 +562,7 @@ impl Room {
         // Nobody lifts a thing somebody stands on (the stock grabber spares only the holder's own footing; a player
         // weighs 2 kg there, and four pairs of hands would carry a friend up on a plank).
         let mut stood_on = [false; MAX_PROPS];
-        if counts.iter().any(|c| *c > 0) {
+        if !holders.is_empty() {
             // (Whatever the round end of the body rests on, an edge included: a ball as big as that end round it. But
             // only what reaches down under it, to within 12 cm of the soles: a thing carried low against the shins
             // touches that ball too, and is not stood on.)
@@ -561,33 +584,12 @@ impl Room {
                 }
             }
         }
-        let sizes: Vec<Vector> = (0..self.props.len()).map(|i| if counts[i] > 0 { self.prop_size(i) } else { Vector::ZERO }).collect();
-        let aboard_holdable: Vec<bool> = (0..self.props.len()).map(|i| counts[i] > 0 && self.route_holdable(i)).collect();
-        for (actor, p) in self.players.iter_mut() {
-            let eye_lift = p.eye_lift();
-            let Some(grab) = p.grab.as_mut() else { continue };
+        for (actor, eye, point, size) in holders {
+            let p = self.players.get_mut(&actor).unwrap();
+            let grab = p.grab.as_mut().unwrap();
             let prop = &self.props[grab.prop];
-            // A client that has gone silent cannot keep a hold, but a hitch is not silence: a frame
-            // that takes half a second (a loading stutter, a screenshot) used to drop whatever was in
-            // the hand, and a cup dropped is a drink spilt. A second without a word lets go.
-            let stale = self.tick.saturating_sub(p.input_tick) > HOLD_SILENCE;
-            let input = p.input.as_ref();
-            let eye = self.physics.bodies[p.body].translation()
-                + Vector::Y * (eye_lift + if p.crouched { 0.35 } else { 0.65 });
             let body = &self.physics.bodies[prop.body];
-            let point = body.translation() + *body.rotation() * grab.local_point;
-            if stale
-                || input.is_none()
-                || p.role.flying
-                || (p.seat.is_some() && !self.festive.items.contains_key(&grab.prop))
-                || (self.activities.berths.contains(actor) && !aboard_holdable[grab.prop])
-                || point.distance(eye) > GRAB_RELEASE_DISTANCE
-            {
-                p.grab = None;
-                dropped = true;
-                continue;
-            }
-            let input = input.unwrap();
+            let input = p.input.as_ref().unwrap();
             let count = counts[grab.prop] as f32;
             // The stock grabber's own pull point, kept within arm's length of
             // the server's eye; otherwise the point along the aim.
@@ -601,7 +603,8 @@ impl Room {
                 None => eye + grab.pulled.unwrap_or_else(|| aim(input.yaw, input.pitch) * grab.distance),
             };
             let mass = body.mass();
-            let acceleration = grab_pull(body, point, puller, count, !stood_on[grab.prop], dt);
+            let hinged = self.map.hinged(grab.prop).is_some();
+            let acceleration = grab_pull(body, point, puller, count, !stood_on[grab.prop], hinged, dt);
             // A corrupt body state must not be fed back into the solver.
             if !acceleration.is_finite() {
                 grab.force = Vector::ZERO;
@@ -619,14 +622,19 @@ impl Room {
             let sum = &mut sums[grab.prop];
             sum.twist += (point - body.center_of_mass()).cross(applied * mass);
             sum.pull += acceleration;
-            let index = grab.prop;
+            let rotation = *body.rotation();
+            self.physics.bodies[prop.body].apply_impulse_at_point(applied * mass * dt, point, true);
+            // On a hinge only pulling at the grab point turns the prop. The camera cannot steer it.
+            if hinged {
+                continue;
+            }
             // The orientation it is turned toward: the stock grabber's own (the client sends it), or as it was taken,
             // turned with its holder.
             let target = match input.turn {
                 Some(q) => Rotation::from_xyzw(q[0], q[1], q[2], q[3]).normalize(),
                 None => Rotation::from_rotation_y((input.yaw - grab.yaw).to_radians()) * grab.rotation,
             };
-            let mut error = target * body.rotation().inverse();
+            let mut error = target * rotation.inverse();
             if error.w < 0. {
                 error = -error;
             }
@@ -634,15 +642,16 @@ impl Room {
             if angle.is_finite() && axis.is_finite() {
                 sum.error += axis * angle / count;
             }
-            let torque = grab_torque(*body.rotation(), mass, target, sizes[index], dt);
+            let torque = grab_torque(rotation, mass, target, size, dt);
             if torque.is_finite() {
                 sum.torque += grab.torque.lerp(torque, 0.9);
                 grab.torque = torque;
             }
-            self.physics.bodies[self.props[index].body].apply_impulse_at_point(applied * mass * dt, point, true);
         }
         for (index, sum) in sums.iter().enumerate().take(self.props.len()) {
             let body = &mut self.physics.bodies[self.props[index].body];
+            // A throw can change velocity between steps. Sweep the first step of flight, too.
+            body.enable_ccd(body.is_dynamic() && body.linvel().length_squared() > PROP_CCD_SPEED * PROP_CCD_SPEED);
             if counts[index] > 0 {
                 body.set_linear_damping(HELD_DAMPING);
                 body.set_angular_damping(HELD_DAMPING);
@@ -670,9 +679,6 @@ impl Room {
                 let mass = body.mass();
                 body.apply_impulse(Vector::Y * lift * mass * dt, true);
             }
-        }
-        if dropped {
-            self.revision += 1;
         }
     }
     /// Speed limits and recovery of props that left the playable volume.
@@ -721,17 +727,15 @@ impl Room {
             if !angular.is_finite() || angular.length() > PROP_MAX_SPIN {
                 body.set_angvel(if angular.is_finite() { clamp_length(angular, PROP_MAX_SPIN) } else { Vector::ZERO }, true);
             }
-            // Swept only while fast, as the stock valuables are: a thrown thing does not pass through a wall, and the
-            // sweep's own contacts are not had for one at rest on a table.
-            body.enable_ccd(linear.is_finite() && linear.length() > PROP_CCD_SPEED);
             // A thing on the ice rubs on next to nothing: a cup or a crate pushed across the pond slides on.
             let icy = self.map.icy(pos.x, pos.y - 0.1, pos.z);
             // (A curling stone's slowing on the ice is the curling room's own, swept or not: quest_curling.rs.)
             let want = if icy { if self.map.props[index].kind.starts_with("curling_") { 0. } else { ICE_FRICTION } } else { self.map.props[index].friction };
             let collider = &mut self.physics.colliders[prop.collider];
-            if (collider.friction() - want).abs() > 0.0001 {
+            let combine = if icy { CoefficientCombineRule::Min } else { CoefficientCombineRule::Average };
+            if (collider.friction() - want).abs() > 0.0001 || collider.friction_combine_rule() != combine {
                 collider.set_friction(want);
-                collider.set_friction_combine_rule(if icy { CoefficientCombineRule::Min } else { CoefficientCombineRule::Average });
+                collider.set_friction_combine_rule(combine);
             }
         }
     }
@@ -773,7 +777,15 @@ impl Room {
                         PropShape::Capsule { half_height, radius } => json!({"type":"capsule","half_height":n(half_height),"radius":n(radius)}),
                         PropShape::Cylinder { half_height, radius } => json!({"type":"cylinder","half_height":n(half_height),"radius":n(radius)}),
                     };
-                    let mut out = json!({"kind":def.kind,"shape":shape,"mass":n(def.mass),"pushable":def.pushable});
+                    let mut out = json!({"kind":def.kind,"shape":shape,"mass":n(def.mass)});
+                    // Clients already default to pushable. Omit that default to leave room for
+                    // material data within the 64 KiB room-open reply on older bridges.
+                    if !def.pushable {
+                        out["pushable"] = json!(false);
+                    }
+                    if def.friction != prop_friction() || def.restitution != prop_restitution() {
+                        out["mat"] = json!([n(def.friction), n(def.restitution)]);
+                    }
                     // A pin it turns on (hinge.rs), for the holder's prediction; older clients ignore it.
                     if let Some(h) = self.map.hinged(index) {
                         out["hinge"] = json!({"anchor":h.anchor.map(n),"axis":h.axis.map(n),"min":n(h.min),"max":n(h.max),"drag":n(h.drag),"bounce":n(h.bounce),"home":def.position.map(n),"home_rotation":def.rotation.map(n)});
@@ -971,6 +983,54 @@ mod throw_regression {
             r.step();
         }
     }
+    #[test]
+    fn a_fast_throw_hits_a_thin_wall_on_its_first_step() {
+        let mut r = range(vec![crate_of(0.3, 0.10, 1.5)], 1);
+        take(&mut r, &mut 0, 0, WEST, 0.);
+        let body = r.props[0].body;
+        let from = r.physics.bodies[body].translation();
+        // 28 cm of travel. The whole box would clear this 2 cm wall between samples.
+        let wall = from - Vector::X * 0.14;
+        r.physics.colliders.insert(ColliderBuilder::cuboid(0.01, 1., 1.).translation(wall));
+        r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap();
+        r.step();
+        let at = r.physics.bodies[body].translation();
+        assert!(at.x > wall.x && at.x < from.x, "threw from {from:?} through {wall:?} to {at:?}");
+    }
+
+    #[test]
+    fn an_expired_hold_loses_lift_and_drag_on_the_release_step() {
+        let mut weight = crate_of(2.5, 0.3, 1.5);
+        weight.kind = "scale_weight".into();
+        let mut r = range(vec![weight], 1);
+        take(&mut r, &mut 0, 0, WEST, 0.);
+        let body = r.props[0].body;
+        r.players.get_mut(&1).unwrap().input_tick = r.tick - HOLD_SILENCE;
+        r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+        r.step();
+        let b = &r.physics.bodies[body];
+        assert!(r.players[&1].grab.is_none());
+        assert_eq!(b.linear_damping(), 0.05);
+        assert!((b.linvel().y + GRAVITY * crate::physics::STEP).abs() < 0.001, "still lifted: {:?}", b.linvel());
+    }
+
+    #[test]
+    fn a_falling_crate_is_not_a_jump_platform() {
+        let mut r = range(vec![crate_of(1., 0.4, 1.5)], 1);
+        let (player, prop) = (r.players[&1].body, r.props[0].body);
+        let at = r.physics.bodies[prop].translation() + Vector::Y * 2.;
+        for (handle, pos) in [(prop, at), (player, at + Vector::Y * 1.06)] {
+            r.physics.bodies[handle].set_translation(pos, true);
+            r.physics.bodies[handle].set_linvel(-Vector::Y * 3., true);
+        }
+        r.step();
+        assert!(!r.players[&1].launch);
+        assert_eq!(r.snapshot()["players"][0]["launch"], false);
+        r.input(1, Input { seq: 1, jump: true, ..Default::default() }).unwrap();
+        r.step();
+        assert!(r.physics.bodies[player].linvel().y < 0.);
+    }
+
     /// Throws what guest 1 holds and follows it to where it first comes down: the pace it left with and how far
     /// from where it was let go it came down (a thing that only slides: where it stopped).
     fn throw(r: &mut Room, prop: usize, strength: f32) -> (f32, f32) {

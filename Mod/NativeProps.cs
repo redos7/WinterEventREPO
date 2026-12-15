@@ -30,6 +30,7 @@ namespace StarlightCabaret
             internal int Index;internal bool Festive;internal string Kind,Type;internal Vector3 Size;internal float Mass;internal Renderer Plain;internal bool Modelled;internal Transform Tag;
             // A pin it turns on (Server/src/hinge.rs; the lodge's door, a hung lantern): its prediction keeps to it as the server does.
             internal Hinge Pin;
+            internal float Friction=.6f,Restitution=.1f;
         }
         static NativeProps instance;
         static readonly AccessTools.FieldRef<PhysGrabber,PhysGrabObject> Grabbed=AccessTools.FieldRefAccess<PhysGrabber,PhysGrabObject>("grabbedPhysGrabObject");
@@ -85,8 +86,13 @@ namespace StarlightCabaret
             var rel=q*Quaternion.Inverse(h.HomeQ);float angle=2*Mathf.Atan2(Vector3.Dot(new Vector3(rel.x,rel.y,rel.z),u),rel.w);
             if(angle>Mathf.PI)angle-=2*Mathf.PI;else if(angle<-Mathf.PI)angle+=2*Mathf.PI;
             float spin=(own*Vector3.Dot(w,u)+mass*Vector3.Dot(Vector3.Cross(p-h.At,v),u))/total;
+            // The server disables free fall on a hinge and applies gravity about the pin after contact.
+            var lever=Quaternion.AngleAxis(angle*Mathf.Rad2Deg,u)*radial;
+            float torque=Vector3.Dot(Vector3.Cross(lever,Gravity*mass),u);
+            spin+=torque/total*Tick;
             spin*=Mathf.Max(0,1-h.Drag*Tick);
             if(angle<=h.Min){angle=h.Min;if(spin<0)spin=-spin*h.Bounce;}else if(angle>=h.Max){angle=h.Max;if(spin>0)spin=-spin*h.Bounce;}
+            if(Mathf.Abs(spin)<.04f&&Mathf.Abs(torque)<.05f*mass)spin=0;
             var turn=Quaternion.AngleAxis(angle*Mathf.Rad2Deg,u);
             p=h.At+turn*arm0;q=(turn*h.HomeQ).normalized;v=Vector3.Cross(u*spin,turn*arm0);w=u*spin;
         }
@@ -99,6 +105,11 @@ namespace StarlightCabaret
         }
         /// Prediction walks through the sides of pushable props: the server lets a walking player shove them aside, so treating them as walls would stall the local view until the correction arrives. Their tops still carry weight.
         internal static bool Yields(Collider collider,Vector3 normal)=>instance&&collider&&instance.byCollider.TryGetValue(collider,out var item)&&item.Pushable&&(normal.y<.5f||item.Pin!=null);
+        internal static bool SupportsJump(Collider collider)
+        {
+            if(!instance||!instance.byCollider.TryGetValue(collider,out var item))return true;
+            return item.Holders==0&&instance.sent!=item.Index&&(item.Asleep||item.Velocity.y>=-1f);
+        }
         // (Nor is anything on a pin stood on: a door's narrow top, met from inside it as one shoved through, lifted the walker on to it and on through the roof.)
         void Awake(){instance=this;}
         void OnDestroy(){if(instance==this)instance=null;Clear();}
@@ -146,7 +157,9 @@ namespace StarlightCabaret
             var festive=kind.StartsWith("festive_",StringComparison.Ordinal);
             if(festive)renderer.enabled=false; // Mesh comes from FestiveItemArt.
             var item=new Item{Index=index,Festive=festive,Root=root,Body=body,Grab=grab,Collider=collider,Pushable=(bool?)def["pushable"]!=false,Kind=kind,Type=type,Size=scale,Mass=body.mass,Plain=renderer};item.Pin=ReadHinge(def["hinge"] as JObject);if(item.Pin!=null){item.Pin.At=transform.TransformPoint(item.Pin.At);item.Pin.HomeP=transform.TransformPoint(item.Pin.HomeP);item.Pin.Axis=transform.TransformDirection(item.Pin.Axis).normalized;item.Pin.HomeQ=transform.rotation*item.Pin.HomeQ;}
-            if(type=="capsule")item.Size=new Vector3(scale.x,scale.y*2,scale.z);else if(type=="cylinder")item.Size=new Vector3(scale.x,scale.y*2,scale.z);
+            if(def["mat"] is JArray mat&&mat.Count==2){item.Friction=(float)mat[0];item.Restitution=(float)mat[1];}
+            else if(kind=="snow_lump"){item.Friction=.9f;item.Restitution=.02f;}
+            if(type=="capsule"||type=="cylinder")item.Size=new Vector3(scale.x,scale.y*2,scale.z);
             // A weight says what it weighs: the scale puzzle is arithmetic, not guesswork.
             if(kind=="weight")
             {
@@ -361,11 +374,17 @@ namespace StarlightCabaret
             position+=velocity*t;
             float turn=Mathf.Min(item.Spin.magnitude*t*Mathf.Rad2Deg,25);
             if(turn>.01f)rotation=Quaternion.AngleAxis(turn,item.Spin.normalized)*rotation;
-            if((position-item.ToPosition).sqrMagnitude>4e-6f){var none=Vector3.zero;position=Clear(item,position,rotation,ref none,0,out _);}
+            if((position-item.ToPosition).sqrMagnitude>4e-6f){var none=Vector3.zero;position=Clear(item,item.ToPosition,position,rotation,ref none,out _);}
         }
         void Base(Item item,out Vector3 position,out Quaternion rotation)
         {
-            if(hand.Index>=0&&items[hand.Index]==item)hand.Pose(out position,out rotation);
+            if(hand.Index>=0&&items[hand.Index]==item)
+            {
+                hand.Pose(out position,out rotation);
+                // Clip the fraction before the next simulation step without changing the hand.
+                var none=Vector3.zero;
+                if(item.Collider)Sweep(item,hand.Position,ref position,rotation,item.Collider.transform.lossyScale,Solids(),ref none);
+            }
             else Remote(item,out position,out rotation);
         }
         // Draws every prop: its base pose plus what is left of the last correction (a tenth of a second to fade).
@@ -611,7 +630,7 @@ namespace StarlightCabaret
             struct Step{internal int K;internal Vector3 P,V,W,F,T,Pull,Kick,Fling,Eye,PinAt;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings,Pinned;}
             internal int Index=-1;internal bool Confirmed;
             Item item;Vector3 p,v,w,force,torque,local,inertia,size,pull,kick,flung,before;Quaternion q=Quaternion.identity,turn=Quaternion.identity,beforeTurn=Quaternion.identity;
-            bool held,pulling,rolls,contact,throwing,touched;float flungAt,mass,friction,acc,loose,lift;int k,first,mismatch;
+            bool held,pulling,rolls,curling,contact,throwing,touched;float flungAt,mass,acc,loose,lift;int k,first,mismatch;
             readonly Step[] steps=new Step[128];
             readonly uint[] sentSeq=new uint[256];readonly int[] sentStep=new int[256];int sentNext,sentCount;
             readonly ulong[] ackTick=new ulong[64];readonly uint[] ackSeq=new uint[64];int ackNext,ackCount;
@@ -639,13 +658,14 @@ namespace StarlightCabaret
             }
             internal void Acked(ulong tick,uint seq){ackTick[ackNext]=tick;ackSeq[ackNext]=seq;ackNext=(ackNext+1)%ackTick.Length;ackCount=Math.Min(ackCount+1,ackTick.Length);}
             internal float Mass=>mass;
+            internal Vector3 Position=>p;
             internal void Thrown(Vector3 velocity){if(Index<0)return;throwing=true;flung=velocity;flungAt=Time.unscaledTime;}
             internal void Pose(out Vector3 position,out Quaternion rotation)
             {
                 // Between two steps it is carried on as the last step moved it, not held at that step: no step's lag on screen.
                 // (Not by its speed after the step: that has the step's fall in it and not the next step's lift, and a thing
                 // held still shook by half a centimetre thirty times a second.)
-                float ahead=acc/Tick;position=p+(p-before)*ahead;rotation=Quaternion.SlerpUnclamped(beforeTurn,q,1+ahead);
+                float ahead=acc/Tick;position=contact?p+v*acc:p+(p-before)*ahead;rotation=Quaternion.SlerpUnclamped(beforeTurn,q,1+ahead);
             }
             internal void Begin(NativeProps owner,Item item,int index,Vector3 grabPoint,Vector3 position,Quaternion rotation,Vector3 velocity,Vector3 spin)
             {
@@ -656,7 +676,8 @@ namespace StarlightCabaret
                 if(snow){float r=owner.LumpRadius(index);if(r>0){mass=Mathf.Max(.3f,42*r*r*r);radius=r;}
                     // (Taken off a snowman, it and all above it do not stick again for three seconds: snow.rs snow_part.)
                     if(Snowmen.StateOf(index)==2)apartUntil=Time.unscaledTime+3;}
-                rolls=item.Type!="box";friction=snow?(.9f+.7f)/2:(.6f+.7f)/2;inertia=Inertia(item.Type,scale,mass);
+                rolls=item.Type!="box";curling=item.Kind.StartsWith("curling_",StringComparison.Ordinal);
+                contact=false;inertia=Inertia(item.Type,scale,mass);
                 // (2.28.1) props.rs scale_weight_lift: a scale weight held up pulls down as if it weighed at most ScaleHandKg.
                 lift=item.Kind=="scale_weight"&&mass>ScaleHandKg?9.81f*(1-ScaleHandKg/mass):0;
                 // (How big the stock grabber takes it to be: what its turn is weakened by.)
@@ -761,7 +782,7 @@ namespace StarlightCabaret
             /// One server tick of the prop (World.step: props_hold, the physics step, props_settle), from the state given.
             void Simulate(NativeProps owner,ref Step s,Vector3 p,Quaternion q,Vector3 v,Vector3 w,Vector3 force,Vector3 torque)
             {
-                if(s.Pinned){s.P=s.PinAt;s.Q=q;s.V=s.W=s.F=s.T=Vector3.zero;return;}
+                if(s.Pinned){contact=true;s.P=s.PinAt;s.Q=q;s.V=s.W=s.F=s.T=Vector3.zero;return;}
                 // props.rs prop_throw: what it leaves with replaces what the hold gave it; most of the hold's spin goes with the hand.
                 if(s.Flings){v=s.Fling;w*=.3f;}
                 v+=s.Kick;
@@ -772,16 +793,17 @@ namespace StarlightCabaret
                     var eye=s.Eye;var point=p+q*local;var puller=eye+Vector3.ClampMagnitude(s.Pull-eye,HoldMax+1);
                     var offset=puller-point;
                     var pulled=Vector3.ClampMagnitude(Vector3.ClampMagnitude(offset,GrabForceMax)*10,GrabForceMax);
-                    var acceleration=Vector3.ClampMagnitude(pulled*GrabSpring-(v+Vector3.Cross(w,point-p))*GrabDamping,GrabForceMax)*2/mass*GrabForceConstant;
+                    float gain=item.Pin==null?GrabForceConstant:2*GrabForceConstant;
+                    var acceleration=Vector3.ClampMagnitude(pulled*GrabSpring-(v+Vector3.Cross(w,point-p))*GrabDamping,GrabForceMax)*2/mass*gain;
                     if(acceleration.y>0&&s.Standing)acceleration.y=0;
                     float near=Mathf.Min(offset.magnitude*10,1);acceleration*=near;
-                    acceleration*=ForceScale(q,point-p,2*GrabForceConstant*near/mass);
+                    acceleration*=ForceScale(q,point-p,2*gain*near/mass);
                     var applied=Vector3.Lerp(force,acceleration,.8f);force=acceleration;
                     var twist=Vector3.Cross(point-p,applied*mass);
                     var target=s.Turn;var error=target*Quaternion.Inverse(q);if(error.w<0)error=new Quaternion(-error.x,-error.y,-error.z,-error.w);
                     error.ToAngleAxis(out float degrees,out var axis);
                     var off=float.IsNaN(axis.x)||float.IsInfinity(axis.x)?Vector3.zero:axis*(degrees*Mathf.Deg2Rad);
-                    var turning=TurnToward(q,target);var eased=Vector3.Lerp(torque,turning,.9f);torque=turning;
+                    var turning=item.Pin==null?TurnToward(q,target):Vector3.zero;var eased=Vector3.Lerp(torque,turning,.9f);torque=turning;
                     var spin=Vector3.zero;
                     if(eased.magnitude>0){spin=Steady(q,w,eased,off,twist)*Tick;w*=.8f;}
                     if(acceleration.magnitude>0)v*=.98f;
@@ -792,11 +814,14 @@ namespace StarlightCabaret
                 else force=torque=Vector3.zero;
                 // The physics step as PhysX takes it: gravity, then damping (the stock 0.5 of a held thing), then contacts, then
                 // the move.
-                float linear=s.Held?HeldDamping:rolls?.2f:.05f,angular=s.Held?HeldDamping:rolls?1.5f:.05f;
-                v+=Gravity*Tick;v*=Mathf.Max(0,1-Tick*linear);w*=Mathf.Max(0,1-Tick*angular);
+                float linear=s.Held?HeldDamping:curling?0:rolls?.2f:.05f,angular=s.Held?HeldDamping:rolls?1.5f:.05f;
+                if(item.Pin==null)v+=Gravity*Tick;
+                v*=Mathf.Max(0,1-Tick*linear);
+                // PhysX limits spin after damping and before integrating orientation.
+                w=Vector3.ClampMagnitude(w*Mathf.Max(0,1-Tick*angular),20f);
                 var next=p+v*Tick;
                 float turnBy=w.magnitude*Tick*Mathf.Rad2Deg;var nextTurn=turnBy>.0001f?(Quaternion.AngleAxis(turnBy,w.normalized)*q).normalized:q;
-                next=owner.Clear(item,next,nextTurn,ref v,friction,out contact);
+                next=owner.Clear(item,p,next,nextTurn,ref v,out contact);
                 // snow.rs: let go on the snow a lump does not roll far (a slow one sits in it).
                 if(snow&&radius>0&&!s.Held)
                 {
@@ -941,11 +966,19 @@ namespace StarlightCabaret
             }
         }
         static Vector3 Extent(string type,Vector3 scale)=>type=="sphere"?Vector3.one*(scale.x/2):type=="cylinder"?new Vector3(scale.x/2,scale.y,scale.z/2):type=="capsule"?new Vector3(scale.x/2,scale.y,scale.z/2):scale/2;
-        /// Principal moments of inertia, as the server's colliders have them (parry3d).
+        /// Principal moments about the local axes. A capsule's scale includes its two hemispheres.
         static Vector3 Inertia(string type,Vector3 scale,float mass)
         {
             if(type=="sphere"){float r=scale.x/2;return Vector3.one*(.4f*mass*r*r);}
-            if(type=="cylinder"||type=="capsule"){float r=scale.x/2,h=scale.y;float side=mass*(3*r*r+4*h*h)/12;return new Vector3(side,mass*r*r/2,side);}
+            if(type=="cylinder"){float r=scale.x/2,h=scale.y;float side=mass*(3*r*r+4*h*h)/12;return new Vector3(side,mass*r*r/2,side);}
+            if(type=="capsule")
+            {
+                float r=scale.x/2,h=Mathf.Max(0,scale.y-r);
+                float caps=mass*(2*r)/(2*r+3*h),middle=mass-caps;
+                float axial=(.4f*caps+.5f*middle)*r*r;
+                float side=middle*(3*r*r+4*h*h)/12+caps*(.4f*r*r+h*h+.75f*h*r);
+                return new Vector3(side,axial,side);
+            }
             return new Vector3(mass*(scale.y*scale.y+scale.z*scale.z)/12,mass*(scale.x*scale.x+scale.z*scale.z)/12,mass*(scale.x*scale.x+scale.y*scale.y)/12);
         }
         /// snow.rs: whether a lump lies, rolls or slides on something (what comes at the ground faster than 1 m/s is coming down on it).
@@ -1005,11 +1038,68 @@ namespace StarlightCabaret
             if(pc&&(c==pc.col||c.transform.IsChildOf(pc.transform)))return false;
             return !(avatar&&c.transform.IsChildOf(avatar.transform));
         }
-        /// The prop's shape at p, q pushed out of whatever it overlaps; what drove it in is taken off v, and as much again
-        /// times mu off its slide along the surface (Coulomb's friction; round things roll instead).
-        Vector3 Clear(Item item,Vector3 p,Quaternion q,ref Vector3 v,float mu,out bool contact)
+        // Fast throws and extrapolated observer poses can clear a whole wall between overlap tests.
+        // Sweep the translation first. For cylinders use an inscribed capsule, then the actual convex
+        // mesh for the overlap pass. Never let the prop's own kinematic copy stop its flight.
+        readonly RaycastHit[] sweepHits=new RaycastHit[32];
+        bool Sweep(Item item,Vector3 from,ref Vector3 to,Quaternion q,Vector3 scale,int mask,ref Vector3 velocity)
+        {
+            var half=Extent(item.Type,scale);
+            float radius=Mathf.Min(half.x,Mathf.Min(half.y,half.z));
+            bool contact=false;
+            for(int pass=0;pass<3;pass++)
+            {
+                var delta=to-from;
+                if(delta.sqrMagnitude<=radius*radius)break;
+                float distance=delta.magnitude;var dir=delta/distance;
+                int count;
+                if(item.Type=="box")count=Physics.BoxCastNonAlloc(from,half,dir,sweepHits,q,distance,mask,QueryTriggerInteraction.Ignore);
+                else if(half.y>radius)
+                {
+                    var axis=q*Vector3.up*(half.y-radius);
+                    count=Physics.CapsuleCastNonAlloc(from+axis,from-axis,radius,dir,sweepHits,distance,mask,QueryTriggerInteraction.Ignore);
+                }
+                else count=Physics.SphereCastNonAlloc(from,radius,dir,sweepHits,distance,mask,QueryTriggerInteraction.Ignore);
+                Collider nearest=null;var normal=Vector3.zero;
+                for(int i=0;i<count;i++)
+                {
+                    var hit=sweepHits[i];var other=hit.collider;
+                    if(hit.distance>distance||!Solid(other,item))continue;
+                    var away=hit.normal;
+                    // At zero distance the cast reports -dir, even for a parallel floor.
+                    // Sample 1 mm ahead to distinguish a throw into a wall from one leaving it.
+                    if(hit.distance<=0&&!Physics.ComputePenetration(item.Collider,from+dir*.001f,q,other,
+                        other.transform.position,other.transform.rotation,out away,out _))continue;
+                    if(Vector3.Dot(away,dir)>=-.0001f)continue;
+                    nearest=other;distance=hit.distance;normal=away;
+                }
+                if(!nearest)break;
+                contact=true;
+                from+=dir*distance;
+                Respond(item,nearest,from,normal,ref velocity);
+                // Continue along the surface. Sweep again in case the slide also meets a wall.
+                to=from+Vector3.ProjectOnPlane(to-from,normal);
+            }
+            return contact;
+        }
+        void Respond(Item item,Collider other,Vector3 p,Vector3 normal,ref Vector3 v)
+        {
+            float incoming=-Vector3.Dot(v,normal);if(incoming<=0)return;
+            byCollider.TryGetValue(other,out var surface);
+            // The world's default floor has friction 0.7 and no bounce. PhysX averages the pair
+            // and suppresses restitution below the host's 2 m/s bounce threshold.
+            float bounce=incoming>2?(item.Restitution+(surface?.Restitution??0))*.5f:0;
+            v+=normal*(incoming*(1+bounce));
+            if(item.Type!="box")return;
+            float mu=(item.Friction+(surface?.Friction??.7f))*.5f;
+            if(CabaretPlugin.Active&&CabaretPlugin.Active.Icy(p+Vector3.down*.1f))mu=Mathf.Min(.03f,surface?.Friction??.7f);
+            var along=Vector3.ProjectOnPlane(v,normal);
+            v-=Vector3.ClampMagnitude(along,incoming*(1+bounce)*mu);
+        }
+        Vector3 Clear(Item item,Vector3 from,Vector3 p,Quaternion q,ref Vector3 v,out bool contact)
         {
             contact=false;var c=item.Collider;if(!c)return p;var s=c.transform.lossyScale;int n,mask=Solids();
+            contact=Sweep(item,from,ref p,q,s,mask,ref v);
             switch(item.Type)
             {
                 case "sphere":n=Physics.OverlapSphereNonAlloc(p,s.x/2+.01f,around,mask,QueryTriggerInteraction.Ignore);break;
@@ -1017,7 +1107,6 @@ namespace StarlightCabaret
                 case "cylinder":n=Physics.OverlapBoxNonAlloc(p,new Vector3(s.x/2+.01f,s.y+.01f,s.z/2+.01f),around,q,mask,QueryTriggerInteraction.Ignore);break;
                 default:n=Physics.OverlapBoxNonAlloc(p,s/2+Vector3.one*.01f,around,q,mask,QueryTriggerInteraction.Ignore);break;
             }
-            bool rolls=item.Type!="box";
             for(int pass=0;pass<3;pass++)
             {
                 bool moved=false;
@@ -1026,11 +1115,7 @@ namespace StarlightCabaret
                     var other=around[i];if(!Solid(other,item))continue;
                     if(!Physics.ComputePenetration(c,p,q,other,other.transform.position,other.transform.rotation,out var away,out float depth)||depth<=0)continue;
                     p+=away*depth;moved=contact=true;
-                    float into=Vector3.Dot(v,away);if(into>=0)continue;
-                    v-=away*into;
-                    if(rolls)continue;
-                    var along=v-away*Vector3.Dot(v,away);float slide=along.magnitude,lose=-into*mu;
-                    v-=slide>lose?along*(lose/slide):along;
+                    Respond(item,other,p,away,ref v);
                 }
                 if(!moved)break;
             }

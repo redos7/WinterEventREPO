@@ -345,8 +345,10 @@ namespace StarlightCabaret
                     if(NativeMotionPrediction.ForeseeRiders&&predictionSupported&&prediction.Decks&&!fallen&&(bool?)player["role"]?["flying"]!=true&&(bool?)player["role"]?["hidden"]!=true)
                     {
                         bool held=player["seat"].Type!=JTokenType.Null||(bool?)player["riding"]==true;
-                        int deck=ExcursionTrain.ToDeck(V(player["position"]),V(player["velocity"]),out var inDeck,out var overDeck);
-                        if(deck>=0||prediction.RidersOnGround)prediction.Riders.Add(new NativeMotionPrediction.Rider{Id=actor,Deck=deck,At=inDeck,Pace=held?Vector3.zero:overDeck,Tick=motionTick,Fixed=held,Crouched=(bool?)player["crouched"]==true});
+                        bool low=guestCrouched&&(bool?)player["low"]==true;
+                        var middle=V(player["position"])-Vector3.up*(low?NativeMotionPrediction.LowLift:0);
+                        int deck=ExcursionTrain.ToDeck(middle,V(player["velocity"]),out var inDeck,out var overDeck);
+                        if(deck>=0||prediction.RidersOnGround)prediction.Riders.Add(new NativeMotionPrediction.Rider{Id=actor,Deck=deck,At=inDeck,Pace=held?Vector3.zero:overDeck,Tick=motionTick,Fixed=held,Crouched=(bool?)player["crouched"]==true,Low=low});
                     }
                     guest.Costume((int?)player["costume"]??0);guest.Colours((string)player["colors"]);
                     guest.Expression(player["expressions"] as JArray);
@@ -624,7 +626,7 @@ namespace StarlightCabaret
                     NativeProps.OwnerFrame(tick,(uint)own["ack"],own["hand_prop"]);lastMotorTick=tick;predictionFrozen=own["seat"].Type!=JTokenType.Null||(bool?)own["riding"]==true||ownTumbling;
                     float[] deck=null;if(motor.Length==NativeMotionPrediction.Wire+10){deck=motor.Skip(NativeMotionPrediction.Wire+2).ToArray();motor=motor.Take(NativeMotionPrediction.Wire+2).ToArray();}
                     else if(own["deck"] is JArray d&&d.Count==8){deck=d.ToObject<float[]>();if(deck.Any(x=>float.IsNaN(x)||float.IsInfinity(x)))deck=null;}
-                    prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck);
+                    prediction.Authoritative(client.LocalPlayer.ActorNumber,pos,vel,(bool)own["crouched"],(ushort)((uint)own["ack"]&0xffff),predictionFrozen,tick,motor,deck,(bool?)own["launch"]??true);
                 }catch(Exception e){Debug.LogWarning("[Native Cabaret] Invalid motor frame: "+e.GetType().Name);}return;
             }
             if(data.Code==187){

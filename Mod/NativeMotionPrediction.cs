@@ -22,8 +22,18 @@ namespace StarlightCabaret
         // crouched middle, 0.50 over the feet; ours is WireLift under it.
         internal bool Low,Crawling;
         float CrouchHalf=>Low?.2125f:.50f;float CrouchSeg=>Low?.0125f:.30f;
-        internal float WireLift=>Low&&Crouched?.2875f:0f;
-        internal bool HeadroomBlocked(Vector3 feet)=>Cast(feet+Vector3.up*.29f,0f,Vector3.up*1.32f,out _);
+        internal const float LowLift=.2875f;
+        internal float WireLift=>Low&&Crouched?LowLift:0f;
+        internal bool HeadroomBlocked(Vector3 feet)
+        {
+            // Match headroom_blocked in world.rs, including props we could otherwise push
+            // sideways and ceilings already overlapping the bottom of the test capsule.
+            var bottom=feet+Vector3.up*.29f;
+            if(query!=null)return Cast(bottom,0f,Vector3.up*1.32f,out _);
+            int count=Physics.OverlapCapsuleNonAlloc(bottom,feet+Vector3.up*1.61f,.19f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<count;i++)if(!Own(touching[i]))return true;
+            return false;
+        }
         internal float SprintProgress => Stock2?walk.SprintRamp:motor.Sprint;
         internal Vector3 FlightMin=new Vector3(-100,.9f,-200),FlightMax=new Vector3(100,65,100);
         internal bool StockMotor; readonly NativeMovementMotor motor=new NativeMovementMotor();
@@ -210,7 +220,11 @@ namespace StarlightCabaret
         // where they were sent, carried on by the speed sent with them for that long (at most 0.3 s); one pushed is
         // carried on from where this foresight pushed him. Foreseen only on the express (the carriage's own frame, where
         // they stand still while it goes), and on the ground too if RidersOnGround.
-        internal struct Rider{internal int Id,Deck;internal Vector3 At,Pace;internal ulong Tick;internal bool Fixed,Crouched;}
+        internal struct Rider
+        {
+            internal int Id,Deck;internal Vector3 At,Pace;internal ulong Tick;internal bool Fixed,Crouched,Low;
+            internal float Segment=>Crouched?(Low?.0125f:.30f):.65f;
+        }
         internal readonly List<Rider> Riders=new List<Rider>(8);
         // BepInEx "Motion"/"Foresee riders aboard" (default off): without it Riders stays empty (the 2.24 bumps).
         internal static bool ForeseeRiders;
@@ -260,7 +274,7 @@ namespace StarlightCabaret
                 bool touching=!r.Fixed&&!still&&leaning.TryGetValue(r.Id,out bool lean)&&lean;
                 var ownPace=touching&&freePace.TryGetValue(r.Id,out var free)?free:r.Pace;
                 if(!RiderAt(r,at,turn,touching,ownPace,out var o,out var pace))continue;
-                float hb=r.Crouched?.30f:.65f;
+                float hb=r.Segment;
                 var d=Gap(o,ha,hb,out float gap);
                 bool idle=still||touching&&new Vector2(ownPace.x,ownPace.z).sqrMagnitude<.09f;
                 float uA=Vector3.Dot(Velocity,d),own=idle?0:Vector3.Dot(pace,d);
@@ -307,7 +321,7 @@ namespace StarlightCabaret
                 if(answers[k].deck!=r.Deck){leaning[r.Id]=false;continue;}
                 Vector3 ownLocal=answers[k].at,ownPace=answers[k].pace;
                 var d=new Vector3(r.At.x-ownLocal.x,0,r.At.z-ownLocal.z);float dist=d.magnitude;
-                float ha=Crouched?CrouchSeg:.65f,hb=r.Crouched?.30f:.65f;bool level=Mathf.Abs(r.At.y-ownLocal.y)<ha+hb;
+                float ha=Crouched?CrouchSeg:.65f,hb=r.Segment;bool level=Mathf.Abs(r.At.y-ownLocal.y)<ha+hb;
                 float pace=new Vector2(r.Pace.x,r.Pace.z).magnitude;
                 if(level&&dist>1e-4f&&dist-Reach<.03f&&Mathf.Abs(Vector3.Dot(r.Pace-ownPace,d/dist))<.25f&&Mathf.Abs(Vector3.Dot(r.Pace,d/dist))>.1f)
                 {leaning[r.Id]=true;if(!freePace.ContainsKey(r.Id))freePace[r.Id]=pace<2.5f?Vector3.zero:r.Pace;}
@@ -341,7 +355,7 @@ namespace StarlightCabaret
             {
                 if(!r.Fixed&&new Vector2(r.Pace.x,r.Pace.z).sqrMagnitude>.01f)continue;
                 if(!RiderAt(r,at,turn,false,r.Pace,out var o,out _))continue;
-                float hb=r.Crouched?.30f:.65f;var p=new Vector3(o.x,Mathf.Clamp(foot.y,o.y-hb,o.y+hb),o.z);
+                float hb=r.Segment;var p=new Vector3(o.x,Mathf.Clamp(foot.y,o.y-hb,o.y+hb),o.z);
                 if((foot-p).sqrMagnitude<(.15f+.2f)*(.15f+.2f)&&foot.y>o.y+hb)return true;
             }
             return false;
@@ -357,9 +371,10 @@ namespace StarlightCabaret
         {
             const float Step=NativeStockMotor.Step;
             float half=Crouched?CrouchSeg:.65f;floorContact=false;
-            // (2.25 crawl) The cast starts no higher than the room over the body: begun inside a table over a crawler, a cast
-            // meets it at once and Unity calls that a floor facing up (the 0.425 m body was put on the table).
-            float above=Above;if(Low&&Crouched&&Cast(Position,half,Vector3.up*Above,out var roof)&&roof.distance>0)above=Mathf.Max(0,roof.distance-.01f);
+            // A downward sweep starting inside a ceiling reports that ceiling as a floor.
+            // Check just the top cap so slight penetration at the feet cannot hide the roof.
+            float above=Above;
+            if(Cast(Position+Vector3.up*half,0,Vector3.up*Above,out var roof))above=Mathf.Max(0,roof.distance-.01f);
             if(!Cast(Position+Vector3.up*above,half,Vector3.down*(above+ContactDistance+.01f),out var floor)||floor.normal.y<=.5f)return;
             float gap=floor.distance-above-Skin;if(gap>=ContactDistance)return;
             floorContact=true;floorDepth=Mathf.Max(0,-gap);
@@ -388,6 +403,11 @@ namespace StarlightCabaret
                     remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);remaining.y=0;
                     if(Vector3.Dot(Velocity,hit.normal)<0){var v=Vector3.ProjectOnPlane(Velocity,hit.normal);Velocity.x=v.x;Velocity.z=v.z;}
                 }
+                if(rise>lift.y&&Cast(Position,half,Vector3.up*(rise-lift.y),out var ceiling))
+                {
+                    rise=Mathf.Min(rise,lift.y+Mathf.Max(0,ceiling.distance-Skin));
+                    Velocity.y=floorMove=floorLeft=0;
+                }
                 Position-=lift;Position.y+=rise;floorDepth=Mathf.Max(0,floorDepth-rise);
                 return;
             }
@@ -401,6 +421,8 @@ namespace StarlightCabaret
                 remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);
                 // What it meets stops it the way it meets it, as a contact does (the legs start from that next tick).
                 if(Vector3.Dot(Velocity,hit.normal)<0)Velocity=Vector3.ProjectOnPlane(Velocity,hit.normal);
+                // Later frame slices and TickEnd must not restore the takeoff velocity.
+                if(floorContact&&hit.normal.y<-.5f&&floorMove>0)floorMove=floorLeft=Velocity.y;
             }
         }
         // As the tick ends: the stock footing (a ball of 0.15 round the feet) says whether it stands: true while something
@@ -411,15 +433,15 @@ namespace StarlightCabaret
             if(floorContact){Velocity.y=floorLeft;floorContact=false;}
             const float Step=NativeStockMotor.Step;
             float half=Crouched?CrouchSeg:.65f,feet=Crouched?CrouchHalf:.85f;
-            bool stood=Footing(Position,half,feet,out int under);
-            if(!stood&&OnStillRider(Position,feet)){stood=true;under=Deck;}
+            bool stood=Footing(Position,half,feet,out int under,out bool supported);
+            if(!stood&&OnStillRider(Position,feet)){stood=supported=true;under=Deck;}
             DeckFooting(stood,under);
             // (2.25 motion) No footing on the way up from a jump either, as the world (world.rs): brushing a fence's top
             // while rising stood the body at the ground's gravity, 0.3 m higher, and whether the ball reached the
             // corner went by millimetres between this sweep and the world's solver (stand: 47.6 cm of correction).
             float off=groundOff-Step;groundOff=groundOff>0&&Velocity.y>0?Mathf.Max(off,Step*.5f):Mathf.Max(0,off);
             groundHold-=Step;bool was=grounded;
-            if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=true;}
+            if(groundOff<=0&&stood){groundHold=.1f;grounded=true;launch=supported;}
             if(groundHold<0)grounded=false;
             if(live&&grounded&&!was&&falling<-4f)Landed=-falling;
         }
@@ -525,14 +547,19 @@ namespace StarlightCabaret
         // (Authoring/motion harness, with `query`: the footing ball against its own shapes; null in the game.)
         internal Func<Vector3,float,bool> Ball;
         /// Anything within 0.15 of the feet (world.rs: the stock PlayerCollisionGrounded ball).
-        bool Footing(Vector3 center,float half,float feet,out int under)
+        bool Footing(Vector3 center,float half,float feet,out int under,out bool supported)
         {
-            under=-1;
+            under=-1;supported=true;
             if(query!=null&&Ball!=null){bool b=Ball(center+Vector3.down*feet,.15f);if(b&&DeckUnder!=null)under=DeckUnder(center+Vector3.down*feet);return b;}
             if(query!=null){bool on=Cast(center,half,Vector3.down*.08f,out var floor)&&floor.normal.y>.5f;if(on&&DeckUnder!=null)under=DeckUnder(center+Vector3.down*feet);return on;}
             int count=Physics.OverlapSphereNonAlloc(center+Vector3.down*feet,.15f,touching,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-            bool stood=false;
-            for(int i=0;i<count;i++)if(!Own(touching[i])){stood=true;if(under<0&&DeckIndex!=null)under=DeckIndex(touching[i]);}
+            bool stood=false;supported=false;
+            for(int i=0;i<count;i++)if(!Own(touching[i]))
+            {
+                stood=true;
+                supported|=NativeProps.SupportsJump(touching[i]);
+                if(under<0&&DeckIndex!=null)under=DeckIndex(touching[i]);
+            }
             return stood;
         }
         void Step(Sample s)
@@ -589,7 +616,7 @@ namespace StarlightCabaret
             sample.Dt/=steps;
             for(int i=0;i<steps;i++){Step(sample);sample.Jump=false;}
         }
-        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null,float[] deck=null)
+        internal void Authoritative(int player,Vector3 position,Vector3 velocity,bool crouch,ushort ack,bool seated,ulong tick=0,float[] motorState=null,float[] deck=null,bool supported=true)
         {
             bool reset=!Ready||player!=actor;bool wasGrounded=grounded;float wasFalling=Velocity.y;var visible=VisualPosition;var spring=correctionVelocity;var visibleVelocity=Velocity+spring;
             if(reset){history.Clear();actor=player;Ready=true;}
@@ -619,7 +646,7 @@ namespace StarlightCabaret
                 if(Deck>=0)Answered(tick,local,new Vector3(deck[4],deck[5],deck[6]));else Answered(tick,Position,Velocity);
                 int k=NativeStockMotor.Size;walk.Load(motorState);
                 grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];
-                crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=true;
+                crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=supported;
                 phase=0;skipEnd=false;history.Clear();consumedTime=elapsed;lastTick=tick;hasAck=true;
                 // (The ticks go on being counted from where the frame is in one.)
                 if(seated){walk.Reset();correction=correctionVelocity=Vector3.zero;phase=present;Deck=-1;return;}
@@ -656,7 +683,7 @@ namespace StarlightCabaret
                 {
                     int k=NativeStockMotor.Size;walk.Load(motorState);
                     grounded=motorState[k]>0;groundHold=motorState[k+1];groundOff=motorState[k+2];coyote=motorState[k+3];jumpBuffer=motorState[k+4];jumpCooldown=motorState[k+5];
-                    crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=true;
+                    crouchHold=motorState[k+7];crouchRest=motorState[k+8];TumbleLock=motorState[k+9];launch=supported;
                     // (The server's body is at the end of a tick: the next one begins at once.)
                     phase=0;
                 }

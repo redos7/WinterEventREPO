@@ -6,7 +6,8 @@ The client predicts a single-player hold and briefly follows the released prop. 
 
 ## Authoring
 
-`props` in the map JSON, at most 160, hand-authored in `data/props.json` and
+The world accepts up to 250 props including the pools it adds at load time.
+The `props` in the map JSON are hand-authored in `data/props.json` and
 merged by `python3 export_map.py . --props-only` (a full export keeps them
 too). The array index is the prop's identity on the wire. Clients do not need
 the list in advance: the server publishes kind, shape, mass and pushability as
@@ -55,10 +56,15 @@ point) and `turn` (world quaternion) from the stock grabber.
   and several holders add up (four at most). The prop turns toward `turn`
   (the stock grabber's target, including rotation input) when sent; otherwise
   it keeps its orientation relative to the first holder's heading.
+- On an intact hinge the host doubles the pull gain and skips the turn
+  toward the camera. An off-centre pull can still rotate the prop around
+  the pin. Gravity acts as torque about that pin.
 - Round shapes get extra damping (linear 0.2, angular 1.5): the solver has no
   rolling resistance, and a nudged ball otherwise crossed the hall and never
   slept.
 - Release hands over the remaining pull as a small throw, as the stock game does.
+- The server checks the host's 5 m/s continuous collision threshold before
+  each step, including the first step after a throw.
 - The hold ends on leave, sitting, boarding, flight, at 10 m, or if the prop
   leaves the playable volume (it then returns home).
 - A prop someone is holding, or one that is itself falling, is not ground for
@@ -69,11 +75,17 @@ point) and `turn` (world quaternion) from the stock grabber.
 
 ## Wire
 
-Rooms advertise `native_props=true` and carry `native_prop_defs` (JSON array of
-`{kind, shape, mass, pushable}`). The JSON snapshot gains
+Rooms advertise `native_props=true` and carry `native_prop_defs`. Each entry
+includes `kind`, `shape` and `mass`. The optional `pushable` defaults to true.
+The optional `mat` pair gives friction and restitution, with defaults of
+0.6 and 0.1. Hinged props also include the pin in `hinge`.
+The JSON snapshot gains
 `props: [[x,y,z, qx,qy,qz,qw, holder, flags], ...]` in map order (flags bit0 =
 asleep, the rest = number of holders) and each player gains `grab` (prop index
-or null). 64 props add about 3.2 kB to a full snapshot.
+or null). A grounded player with no jump support carries `launch=false` so
+the owner's next predicted tick respects the same restriction. Players
+using the short crouch capsule carry `low=true` while retaining the original
+position convention for older clients. 64 props add about 3.2 kB to a full snapshot.
 
 Clients that send `props:true` in `hello` also receive event188 `NP01`,
 unreliable: 22-byte header (magic `NP01`, epoch u64, tick u64, props in world

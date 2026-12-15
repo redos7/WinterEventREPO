@@ -100,7 +100,7 @@ pub struct Queue {
 
 /// Two ticks the body does the same in: same keys, posture and look (within half a degree), no press.
 fn same(a: &Command, b: &Command) -> bool {
-    a.direction == b.direction && a.vertical == b.vertical && a.crouch == b.crouch && a.sprint == b.sprint && !a.jump && !b.jump && ((a.yaw - b.yaw + 540.).rem_euclid(360.) - 180.).abs() <= 0.5
+    a.deck == b.deck && a.direction == b.direction && a.vertical == b.vertical && a.crouch == b.crouch && a.sprint == b.sprint && !a.jump && !b.jump && ((a.yaw - b.yaw + 540.).rem_euclid(360.) - 180.).abs() <= 0.5
 }
 
 fn before(a: u32, b: u32) -> bool {
@@ -115,7 +115,7 @@ impl Queue {
                 return Err("invalid_commands");
             }
             let [x, z, _, vertical, flags, count] = *run;
-            if count < 1. || count.fract() != 0. || flags < 0. || flags > MAX_FLAGS || flags.fract() != 0. || x * x + z * z > 1.001 || vertical.abs() > 1. {
+            if count < 1. || count > MAX_COMMANDS as f32 || count.fract() != 0. || flags < 0. || flags > MAX_FLAGS || flags.fract() != 0. || x * x + z * z > 1.001 || vertical.abs() > 1. {
                 return Err("invalid_commands");
             }
             total += count as u32;
@@ -191,6 +191,14 @@ impl Queue {
             self.next = Some(index.wrapping_add(1));
             self.drops += 1;
         }
+    }
+    /// Preview the command that could be combined with its successor. Avoid a motor step and
+    /// collision queries on every ordinary tick. A flood drops commands before choosing a pair.
+    pub fn merge_candidate(&self) -> Option<Command> {
+        if (self.shrink == 0 && self.window + 1 < WINDOW) || self.pending.len() > FLOOD {
+            return None;
+        }
+        self.pending.front().map(|&(_, c)| c)
     }
     /// What this step is to do (None: the client sends no commands). `at_rest`: the body stands still on its
     /// feet with nothing asked of it, so a tick less of standing changes nothing. `steady`: it walks on flat open
@@ -408,8 +416,19 @@ mod tests {
         assert_eq!(q.merges, 0);
     }
     #[test]
+    fn a_late_switch_to_carriage_coordinates_is_not_the_same_walk() {
+        let mut q = Queue::default();
+        q.receive(&run(1, 2, 0)).unwrap();
+        for _ in 0..3 { q.take(false, false); }
+        q.receive(&run(3, 1, 16)).unwrap();
+        assert_eq!(q.undo, Some(3));
+        assert_eq!(q.take(false, false).unwrap().deck, 2);
+    }
+    #[test]
     fn refuses_nonsense() {
         let mut q = Queue::default();
+        let overflow = Commands { first: 1, runs: vec![[0., 0., 0., 0., 0., 1.], [0., 0., 0., 0., 0., f32::MAX]] };
+        assert!(q.receive(&overflow).is_err());
         for bad in [[f32::NAN, 0., 0., 0., 0., 1.], [1., 1., 0., 0., 0., 1.], [0., 0., 0., 0., MAX_FLAGS + 1., 1.], [0., 0., 0., 0., 2.5, 1.], [0., 0., 0., 0., 0., 0.], [0., 0., 0., 0., 0., 65.], [0., 0., 0., 2., 0., 1.]] {
             assert!(q.receive(&Commands { first: 0, runs: vec![bad] }).is_err(), "{bad:?}");
         }

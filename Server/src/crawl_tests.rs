@@ -71,6 +71,8 @@ fn a_client_that_crawls_crouches_into_the_stock_body_and_the_world_tells_the_old
     }
     // Everybody is told the middle a 2.24 world has (0.50 over the feet): old clients draw them where they are.
     let told = c.row()["position"][1].as_f64().unwrap() as f32;
+    assert_eq!(c.row()["low"], true);
+    assert!((told - LOW_LIFT - c.at().y).abs() < 0.005);
     assert!((told - 0.50 - c.feet()).abs() < 0.005, "told {told}, feet {}", c.feet());
     assert!(c.r.snapshot()["implemented"].as_array().unwrap().contains(&json!("crawl")));
     // And up again as before.

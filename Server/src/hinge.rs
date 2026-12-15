@@ -223,6 +223,20 @@ mod hinge_tests {
         twist_angle(*body.rotation() * r.props[index].home.rotation.inverse(), axis.normalize()).to_degrees()
     }
     #[test]
+    fn looking_around_without_pulling_does_not_steer_a_hinge() {
+        let h = Hinge { prop: 0, anchor: [-40.5, 10., 17.], axis: [0., 1., 0.], min: -100., max: 100., drag: 0.6, bounce: 0.2 };
+        let (mut r, i) = door_room(h, [-40., 10., 17.], [1., 1.9, 0.06], 2.);
+        let home = r.props[i].home.translation;
+        let player = r.players[&1].body;
+        r.physics.bodies[player].set_translation(home - Vector::Z * 2. - Vector::Y * 0.65, true);
+        r.input(1, Input { seq: 1, ..Default::default() }).unwrap();
+        r.prop_grab(1, i, None).unwrap();
+        let point = home + r.players[&1].grab.as_ref().unwrap().local_point;
+        r.input(1, Input { seq: 2, pull: Some(point.to_array()), turn: Some(Rotation::from_rotation_y(1.).to_array()), ..Default::default() }).unwrap();
+        r.step();
+        assert!(angle_of(&r, i, Vector::Y).abs() < 0.001, "camera rotated the door");
+    }
+    #[test]
     fn a_door_pushed_against_its_stop_stays_shut_and_pushed_the_other_way_opens_no_further_than_its_range() {
         // A door 1 m wide in the air (nothing about it), its pin upright at its left edge; it opens to -100 degrees only.
         let anchor = [-40.5, 10.0, 17.0];
