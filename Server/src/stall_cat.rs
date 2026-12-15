@@ -1,0 +1,389 @@
+// Shared travel and interactions use ticks with the accepted pauses removed.
+include!("stall_cat_motion.rs");
+
+#[derive(Default, Serialize)]
+struct StallCat {
+    actor: i32,
+    until: u64,
+    delay: u64,
+    playing: bool,
+    familiar: bool,
+    house: i64,
+    roam: Option<CatPath>,
+    #[serde(skip)]
+    memory: CatMemory,
+}
+
+#[derive(Deserialize)]
+struct CatStop {
+    at: [f32; 3],
+    hold: f64,
+    travel: f64,
+}
+
+fn cat_stops() -> &'static [CatStop] {
+    static ROUTE: std::sync::OnceLock<Vec<CatStop>> = std::sync::OnceLock::new();
+    ROUTE.get_or_init(|| serde_json::from_slice(include_bytes!("../../Mod/Grounds/StallCat.json")).unwrap())
+}
+fn cat_period() -> u64 {
+    cat_stops().iter().map(|s| crate::ticks(s.hold + s.travel)).sum()
+}
+
+impl StallCat {
+    const PET: u64 = crate::ticks(2.4);
+
+    const PLAY: u64 = crate::ticks(4.2);
+
+    // Match StallCatRoute.Sample. A hop and the shopkeeper's aisle are out of reach.
+    fn reachable(&self, tick: u64, play: bool) -> Option<Vector> {
+        let time = tick.max(self.until) - self.delay;
+        if let Some(path) = self.roam {
+            if play && !path.playable(time) {
+                return None;
+            }
+            return Some(path.sample(time).0 + Vector::Y * 0.016);
+        }
+        let mut phase = (time as i64 - self.house) as u64 % cat_period();
+        let stops = cat_stops();
+        for (i, stop) in stops.iter().enumerate() {
+            let hold = crate::ticks(stop.hold);
+            let travel = crate::ticks(stop.travel);
+            if phase >= hold + travel {
+                phase -= hold + travel;
+                continue;
+            }
+            let at = Vector::from_array(stop.at);
+            if at.z > 0.0 {
+                return None;
+            }
+            // Keep the lure out of the displays and leave room for the cat to land and turn.
+            if play && (phase < crate::ticks(1.) || phase + crate::ticks(1.) > hold || (at.y > 0.7 && at.x != 0.)) {
+                return None;
+            }
+            if phase < hold {
+                return Some(at);
+            }
+            let next = Vector::from_array(stops[(i + 1) % stops.len()].at);
+            if at.y != next.y {
+                return None;
+            }
+            let u = (phase - hold) as f32 / travel as f32;
+            let ramp = u.min(1.0 - u);
+            let d = if ramp < 0.15 { ramp * ramp / 0.30 } else { ramp - 0.075 } / 0.85;
+            return Some(at.lerp(next, if u < 0.5 { d } else { 1.0 - d }));
+        }
+        None
+    }
+}
+
+impl Room {
+    fn visit_cat(&mut self, actor: i32, play: bool) -> Result<()> {
+        let stall = self.map.stall.as_ref().ok_or("no_stall")?;
+        let p = self.players.get(&actor).ok_or("not_joined")?;
+        if p.seat.is_some() || p.tumble.is_some() || p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
+            return Err("cannot_use".into());
+        }
+        let cat = &mut self.festive.cat;
+        // A simultaneous stroke is a no-op. Always let the walk advance between pauses.
+        if cat.until != 0 && self.tick < cat.until + crate::ticks(1.) {
+            return Ok(());
+        }
+        let at = cat.reachable(self.tick, play).ok_or("out_of_reach")?;
+        let counter = self.map.point(stall.counter);
+        let mut centre = self.map.point(stall.stock);
+        centre.y = counter.y;
+        let front = (counter - centre).normalize_or_zero();
+        let target = centre + front.cross(Vector::Y) * at.x - front * at.z + Vector::Y * (at.y - 0.68);
+        if self.physics.bodies[p.body].translation().distance(target) > 1.85 {
+            return Err("out_of_reach".into());
+        }
+        let duration = if play { StallCat::PLAY } else { StallCat::PET };
+        cat.familiar = cat.actor == actor && cat.until > 0 && self.tick < cat.until + crate::ticks(120.);
+        cat.memory.friend = actor;
+        cat.memory.bored = self.tick - cat.delay + crate::ticks(10.);
+        cat.actor = actor;
+        cat.playing = play;
+        cat.until = self.tick + duration;
+        cat.delay += duration;
+        self.revision += 1;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod stall_cat_tests {
+    use super::*;
+
+    #[test]
+    fn play_requires_space_and_free_hands_and_shares_one_clock_with_pet() {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("play".into(), map, 1).unwrap();
+        r.open = true;
+        r.join(1, "Guest".into()).unwrap();
+        r.join(2, "Other".into()).unwrap();
+        let action = |mode| serde_json::from_value(json!({"action":"festive_use","kind":0,"mode":mode})).unwrap();
+        r.tick = crate::ticks(2.);
+        assert_eq!(r.action(1, action("cat_play")).unwrap_err(), "out_of_reach");
+        let near = r.map.point([19., 0.8, -23.1]);
+        for actor in [1, 2] {
+            let body = r.players[&actor].body;
+            r.physics.bodies[body].set_translation(near, true);
+        }
+        let cat = &r.festive.cat;
+        for t in [0.4, 9.9, 10.2, 13., 30., 46.] {
+            assert!(cat.reachable(crate::ticks(t), true).is_none());
+        }
+        for t in [2., 17., 24., 40.] {
+            assert!(cat.reachable(crate::ticks(t), true).is_some());
+        }
+        r.festive.bags.entry(1).or_default().held = Some(0);
+        assert_eq!(r.action(1, action("cat_play")).unwrap_err(), "cannot_use");
+        r.festive.bags.remove(&1);
+        r.action(1, action("cat_play")).unwrap();
+        let state = r.festive_snapshot();
+        assert_eq!(state["cat"]["playing"], true);
+        assert_eq!(state["cat"]["familiar"], false);
+        assert_eq!(state["cat"]["until"], crate::ticks(6.2));
+        assert_eq!(state["cat"]["delay"], StallCat::PLAY);
+        r.action(2, action("pet")).unwrap();
+        assert_eq!(state, r.festive_snapshot());
+        r.tick = crate::ticks(7.3);
+        r.action(1, action("pet")).unwrap();
+        assert!(!r.festive.cat.playing && r.festive.cat.familiar);
+        r.tick = crate::ticks(11.);
+        r.action(2, action("pet")).unwrap();
+        assert!(!r.festive.cat.familiar);
+    }
+
+    #[test]
+    fn strokes_pause_the_room_clock_once_and_leave_stock_and_tokens_alone() {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("cat".into(), map, 1).unwrap();
+        r.open = true;
+        r.join(1, "Guest".into()).unwrap();
+        r.join(2, "Guest2".into()).unwrap();
+        let pet = || serde_json::from_value(json!({"action":"festive_use","kind":0,"mode":"pet"})).unwrap();
+        assert_eq!(r.action(1, pet()).unwrap_err(), "out_of_reach");
+        let near = r.map.point([19., 0.8, -23.1]);
+        for actor in [1, 2] {
+            let body = r.players[&actor].body;
+            r.physics.bodies[body].set_translation(near, true);
+        }
+        r.tick = crate::ticks(2.);
+        let before = r.festive_snapshot();
+        let revision = r.revision;
+        r.action(1, pet()).unwrap();
+        r.action(2, pet()).unwrap();
+        let mut after = r.festive_snapshot();
+        assert_eq!(after["cat"]["actor"], 1);
+        assert_eq!(after["cat"]["until"], crate::ticks(4.4));
+        assert_eq!(r.revision, revision + 1);
+        assert_eq!(r.tokens(1), 3);
+        after["cat"] = before["cat"].clone();
+        assert_eq!(after, before);
+        r.tick = crate::ticks(12.6); // 10.2 s on the route, mid-hop
+        assert_eq!(r.action(1, pet()).unwrap_err(), "out_of_reach");
+        assert!(r.festive.cat.reachable(crate::ticks(32.), false).is_none());
+        r.tick = crate::ticks(15.4); // walking in front of the stall
+        let stop = r.festive.cat.reachable(r.tick, false);
+        assert!(stop.is_some_and(|p| (p.x + 1.64).abs() < 0.02));
+        r.action(2, pet()).unwrap();
+        assert_eq!(r.festive.cat.reachable(r.tick + 50, false), stop);
+        assert_eq!(r.festive.cat.reachable(r.tick + StallCat::PET, false), stop);
+        assert_ne!(r.festive.cat.reachable(r.tick + StallCat::PET + 10, false), stop);
+        assert_eq!(r.festive_snapshot()["cat"]["actor"], 2);
+    }
+}
+
+#[cfg(test)]
+mod stall_cat_tests_motion {
+    use super::*;
+    use CatIntent::*;
+
+    fn room() -> Room {
+        let map = Arc::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+        let mut r = Room::new("kitten".into(), map, 17).unwrap();
+        r.open = true;
+        r.join(1, "Guest".into()).unwrap();
+        r
+    }
+
+    #[test]
+    fn turning_to_watch_a_cat_does_not_restart_its_approach() {
+        let start = cat_point(-1.93, -1.97);
+        let mut cat = StallCat::default();
+        cat.roam = Some(CatPath::new(Sniff, 0, start, 125., start, 0., false));
+        cat.memory.home = crate::ticks(60.);
+        for i in 1..=16 {
+            let guest = CatVisitor {
+                id: 1,
+                at: cat_point(-1.93, -2.47),
+                velocity: Vector::ZERO,
+                right: cat_point(0.9925, if i % 2 == 0 { 0.122 } else { -0.122 }),
+            };
+            if let Some(plan) = cat.decide(i * crate::ticks(0.38), Some(guest), None, &[]) {
+                if plan.mode == Rub {
+                    return;
+                }
+                cat.roam = Some(plan);
+            }
+        }
+        panic!("pass never reached the player's boot");
+    }
+
+    #[test]
+    fn roaming_uses_clear_sides_and_returns_to_the_shop() {
+        let mut r = room();
+        let mut entries = 0;
+        let mut outside = false;
+        let mut regions = 0;
+        for tick in 1..crate::ticks(400.) {
+            r.tick = tick;
+            r.step_stall_cat();
+            if let Some(path) = r.festive.cat.roam {
+                let (at, _) = path.sample(tick);
+                assert!(cat_safe(at), "{path:?} crossed a stall fixture");
+                assert!(cat_clear(cat_flat(path.from), cat_flat(path.to)));
+                if !outside {
+                    entries += 1;
+                }
+                outside = true;
+                if at.z > 2.2 {
+                    regions |= 1;
+                }
+                if at.x.abs() > 2.8 {
+                    regions |= 2;
+                }
+                if at.z < -3. {
+                    regions |= 4;
+                }
+            } else {
+                outside = false;
+            }
+        }
+        assert!(entries >= 3);
+        assert_eq!(regions, 7);
+    }
+
+    #[test]
+    fn a_chase_goes_around_a_guest_between_the_cat_and_the_ball() {
+        let start = cat_point(-0.51, -2.95);
+        let destination = cat_point(1.33, -3.62);
+        let leg = CatObstacle { at: cat_point(-0.04, -3.07), radius: 0.465 };
+        let obstacles = [leg];
+        let mut cat = start;
+        for _ in 0..6 {
+            let next = cat_around(cat, destination, &obstacles);
+            assert!(cat_clear(cat, next));
+            assert!(cat_gap(cat, next, obstacles[0].at) >= 0.464);
+            cat = next;
+            if cat == destination {
+                break;
+            }
+        }
+        assert_eq!(cat, destination);
+        // A guest who steps onto the path cannot trap the cat inside the exclusion radius.
+        assert_eq!(cat_around(cat_point(-0.16, -3.07), start, &obstacles), start);
+    }
+
+    #[test]
+    fn follow_rub_then_intercept_a_loose_ball_and_let_it_go() {
+        let mut r = room();
+        let frame = CatFrame::for_room(&r).unwrap();
+        let world = |at: Vector| frame.centre + frame.right * at.x + frame.forward * at.z + Vector::Y * at.y;
+        let actor = r.players[&1].body;
+        let index = r.snow.lumps[0].prop;
+        let body = r.props[index].body;
+        r.physics.bodies[body].set_body_type(RigidBodyType::Dynamic, true);
+        let mut seen = 0;
+        let mut previous = None;
+        let trace = std::env::var_os("CABARET_CAT_TRACE").is_some();
+        for i in 0..880 {
+            let t = i as f32 / TICK_HZ as f32;
+            r.tick = crate::ticks(11.54) + i;
+            let guest = Vector::new(-1.34 + (t - 4.8).clamp(0., 2.7) * 0.89, 0.8, -3.07);
+            let velocity = if (4.8..7.5).contains(&t) { 0.89 } else { 0. };
+            r.physics.bodies[actor].set_translation(world(guest), true);
+            r.physics.bodies[actor].set_linvel(frame.right * velocity, true);
+            let ball = Vector::new(1.58 - (t - 9.7).clamp(0., 3.) * 1.29, 0.1, -4.11);
+            r.snow.lumps[0].state = if (9.7..15.7).contains(&t) { LumpState::Loose } else { LumpState::Stock };
+            r.snow.lumps[0].radius = 0.1;
+            r.physics.bodies[body].set_translation(world(ball), true);
+            r.physics.bodies[body].set_linvel(frame.right * if t < 12.7 { -1.29 } else { 0. }, true);
+            r.step_stall_cat();
+            let path = r.festive.cat.roam.unwrap();
+            let (at, _) = path.sample(r.tick);
+            if let Some(last) = previous {
+                assert!(at.distance(last) < 0.041, "teleport on tick {i}");
+            }
+            previous = Some(at);
+            if path.mode == Follow && velocity > 0. {
+                seen |= 1;
+            }
+            if path.mode == Rub && (0.396..0.406).contains(&at.distance(cat_point(guest.x, guest.z))) {
+                seen |= 2;
+            }
+            if path.mode == Chase {
+                seen |= 4;
+                assert!(t >= 9.7);
+                assert!(cat_gap(cat_flat(path.from), cat_flat(path.to), cat_point(guest.x, guest.z)) > 0.4);
+            }
+            if path.mode == Pounce {
+                seen |= 8;
+                assert!(t >= 12.7, "the ball is still rolling");
+                assert!((0.35..0.43).contains(&at.distance(cat_point(ball.x, ball.z))));
+            }
+            if trace {
+                eprintln!(
+                    "CAT_TRACE {}",
+                    json!({"tick":r.tick,"cat":&r.festive.cat,"guest":cat_pair(guest),"ball":cat_pair(ball),"show":(9.7..15.7).contains(&t)})
+                );
+            }
+        }
+        assert_eq!(seen, 15);
+        assert_eq!(r.tokens(1), 3);
+    }
+
+    #[test]
+    fn ignores_snowmen_dormant_balls_and_unreachable_visitors() {
+        let mut r = room();
+        let frame = CatFrame::for_room(&r).unwrap();
+        let index = r.snow.lumps[0].prop;
+        let body = r.props[index].body;
+        r.physics.bodies[body].set_body_type(RigidBodyType::Dynamic, true);
+        r.physics.bodies[body].set_translation(frame.centre - frame.forward * 3.4 + Vector::Y * 0.1, true);
+        r.physics.bodies[body].set_linvel(frame.right * 0.8, true);
+        let at = cat_point(-1., -3.);
+        // The first pool entry starts as the base of a snowman. Give it
+        // the same radius as a freshly packed handheld ball for this probe.
+        r.snow.lumps[0].radius = 0.1;
+        r.snow.lumps[0].state = LumpState::Packed;
+        assert!(r.cat_ball(&frame, at, -1).is_none());
+        r.snow.lumps[0].state = LumpState::Loose;
+        assert!(r.cat_ball(&frame, at, -1).is_some_and(|b| b.index == index as i32));
+        r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+        assert!(r.cat_ball(&frame, at, -1).is_none());
+        let player = r.players[&1].body;
+        r.physics.bodies[player].set_translation(frame.centre - frame.forward * 3. + Vector::Y * 4., true);
+        assert!(r.cat_visitor(&frame, at, 1, false).is_none());
+    }
+
+    #[test]
+    fn freeze_a_free_walk_at_the_actual_contact_point() {
+        let mut r = room();
+        let frame = CatFrame::for_room(&r).unwrap();
+        let body = r.players[&1].body;
+        r.physics.bodies[body].set_translation(frame.centre + frame.right * 2.4 - frame.forward * 4. + Vector::Y * 0.8, true);
+        let start = cat_point(2., -4.1);
+        r.tick = crate::ticks(21.);
+        r.festive.cat.roam = Some(CatPath::new(Explore, r.tick - 10, start, 75., start + Vector::X, 0.7, false));
+        let accepted = r.festive.cat.reachable(r.tick, false).unwrap();
+        assert_eq!(r.visit_cat(1, true).unwrap_err(), "out_of_reach");
+        r.visit_cat(1, false).unwrap();
+        for _ in 0..StallCat::PET {
+            r.tick += 1;
+            r.step_stall_cat();
+            assert_eq!(r.festive.cat.reachable(r.tick, false).unwrap(), accepted);
+        }
+    }
+}

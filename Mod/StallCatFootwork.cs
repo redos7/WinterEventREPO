@@ -1,0 +1,86 @@
+using UnityEngine;
+
+namespace StarlightCabaret
+{
+    // Sample an entire run of footprints analytically. A paused room, a late join and
+    // a high refresh rate all give the same stance without storing four world anchors.
+    internal readonly struct StallCatFootwork
+    {
+        readonly int cycles;
+        readonly float distance, span, progress, turn;
+        readonly bool counter;
+        internal float Phase => progress + .34f;
+
+        internal StallCatFootwork(float fraction, float metres, float angle = 0, bool onCounter = false)
+        {
+            distance = metres / StallCatRig.Scale;
+            turn = angle;
+            counter = onCounter;
+            cycles = angle != 0 ? Mathf.CeilToInt(Mathf.Abs(angle)/81)
+                : Mathf.Max(1, Mathf.RoundToInt(distance/.35f + .68f));
+            // Shorter first and last cycles let the paws leave and return to a square stance.
+            span = cycles == 1 ? 1 : cycles - .68f;
+            progress = fraction * span;
+        }
+
+        float Centre(int cycle, float beat)
+        {
+            if (cycles == 1) return beat;
+            if (cycle == 0) return beat * .66f;
+            if (cycle == cycles-1) return span - (1-beat)*.66f;
+            return cycle - .34f + beat;
+        }
+
+        // Midpoints between lifts are the planted positions. Move only during
+        // the return stroke. The landing index also drives the contact sounds.
+        float Step(int paw, out float swing, out int landed)
+        {
+            float beat = turn != 0 ? (paw == 0 || paw == 3 ? .25f : .75f)
+                : (paw < 2 ? .32f : .18f) + (paw%2)*.5f;
+            int k = Mathf.Clamp(Mathf.RoundToInt(Phase-beat), 0, cycles-1);
+            // The end cycles compress toward the edges. Choose the closer lift there.
+            if (k>0 && 2*progress < Centre(k-1,beat)+Centre(k,beat)) k--;
+            else if (k<cycles-1 && 2*progress > Centre(k,beat)+Centre(k+1,beat)) k++;
+            float centre = Centre(k,beat);
+            float from = k == 0 ? 0 : (Centre(k-1,beat)+centre)*.5f;
+            float to = k == cycles-1 ? span : (centre+Centre(k+1,beat))*.5f;
+            float half = turn == 0 ? .24f : .252f;
+            swing = Mathf.InverseLerp(Mathf.Max(0,centre-half), Mathf.Min(span,centre+half),progress);
+            landed = k + (swing >= 1 ? 1 : 0);
+            return Mathf.Lerp(from,to,StallCatRoute.Ease(swing));
+        }
+
+        internal int Contacts(int paw)
+        {
+            if (cycles == 0) return 0;
+            Step(paw,out _,out int count);
+            return count;
+        }
+
+        internal Vector3 Offset(int paw, Vector3 foot, float yaw, out float twist, out float toe)
+        {
+            twist = toe = 0;
+            if (cycles == 0) return Vector3.zero;
+            float position = Step(paw,out float swing,out _);
+            float advance = (position-progress)/span;
+            float lift = 4*swing*(1-swing);
+            lift *= lift;
+            if (turn == 0)
+            {
+                // Tuck the toes on the way up, then extend the wrist before contact.
+                toe = (15 - 40*swing)*lift;
+                float height = (paw < 2 ? .053f : .042f)*Mathf.Min(1,distance*4);
+                return new Vector3(0,height*lift*(1.15f-.3f*swing),distance*advance);
+            }
+            twist = turn*advance;
+            float amplitude = Mathf.Min(1,Mathf.Abs(turn)/45);
+            var rotated = Quaternion.Euler(0,twist,0)*foot;
+            if (counter)
+            {
+                var shift = StallCatRoute.CounterOffset(yaw+twist)-StallCatRoute.CounterOffset(yaw);
+                rotated += Quaternion.Euler(0,-yaw,0)*shift/StallCatRig.Scale;
+            }
+            return rotated-foot + Vector3.up*(.044f*amplitude*lift);
+        }
+    }
+}

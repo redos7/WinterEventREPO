@@ -17,7 +17,7 @@ namespace StarlightCabaret
         internal static readonly Vector3 Origin=new Vector3(0,0,-68);
         internal static CabaretPlugin Active;
         Harmony patches;
-        ConfigEntry<KeyCode> visit, use, journal;
+        ConfigEntry<KeyCode> visit, use, journal, catPlay;
         internal static KeyCode UseKey=>Active!=null&&Active.use!=null?Active.use.Value:KeyCode.E;
         MidnightPost post;
         EstateLife estate;
@@ -62,6 +62,7 @@ namespace StarlightCabaret
                 if(use.Value==KeyCode.G)use.Value=KeyCode.E;
                 interactMigrated.Value=true;
             }
+            catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer a yarn ball while aiming at the stall cat with empty hands.");
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
@@ -394,6 +395,9 @@ namespace StarlightCabaret
             if(PropThrow.Use(input,use.Value,out var throwHint)){train.Use(pc,input,false,use.Value,out _);hint=throwHint;return;}
             // Aboard, looking at a coach's snow crate: holding the use key packs a snowball out of it (RouteSights).
             if(input&&RouteSights.Use(pc,use.Value,out var crateHint)){train.Use(pc,input,false,use.Value,out _);hint=crateHint;return;}
+            var stall=StallDressing.Instance;
+            if(input&&carried<0&&stall&&stall.PetCat(pc,pressed,use.Value,catPlay.Value,
+                Time.unscaledTime>=nextAction && Input.GetKeyDown(catPlay.Value),out var catHint)){hint=catHint;return;}
             if(drinks!=null&&input&&drinks.Stall(pc,pressed,use.Value,out var stallHint)){hint=stallHint;return;}
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;

@@ -1,0 +1,341 @@
+using System.Collections.Generic;
+using Intent = StarlightCabaret.StallCatRoam.Intent;
+using Reaction = StarlightCabaret.StallCatReaction.Kind;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace StarlightCabaret
+{
+    // The room clock drives travel. Attention, ear flicks and contact sounds use the stall's
+    // existing observations, so a late join never replays an old sale, stroke or bell tap.
+    internal sealed class StallCat
+    {
+        readonly StallCatRoute route = new StallCatRoute();
+        readonly StallCatRig rig;
+        readonly StallCatRoam roam = new StallCatRoam();
+        Vector3? companion, quarry, localGuest;
+        Vector3 guestFacing,guestPace;
+        double house;
+        internal readonly StallCatCues Cues = new StallCatCues();
+        readonly RaycastHit[] sight = new RaycastHit[12];
+        StallCatRoute.Pose pose;
+        Vector3? guest, petter, focus;
+        // Some deployed event rooms have no cat in their festive snapshot.
+        // Never replace an existing room plan, even during the indoor part.
+        static bool RoomCat => NativeCabaretClient.Active && NativeCabaretClient.Festive?["cat"] is JObject;
+        float visitorScore;
+        int preferred, selected;
+        float lastFrame, nearbySince, closest, interestedUntil, startledAt = -10, saleAt = -10, requestUntil;
+        double localUntil, localDelay, renderTime;
+        int actor, nearest, lastGuest, candidate, followed = -1;
+        float presentedAge, approach, actionAge, eventTime, nextRush, nextProp, propDistance, lastSeen = -10;
+        Vector3 propPoint;
+        Reaction propReaction, reaction;
+        bool playing, familiar, canPlay, localPlay;
+        internal StallCatReaction Response { get; private set; }
+        bool paused, cooling, ready, tapping, watching;
+
+        internal Transform Root => rig.Root;
+        internal float Purr { get; private set; }
+        internal StallCat(Transform parent, List<Object> owned) => rig = new StallCatRig(parent, owned);
+
+        internal void BeginGuests()
+        {
+            closest = 2.15f * 2.15f;
+            visitorScore = 29;
+            preferred = selected;
+            selected = -1;
+            roam.BeginWalkers();
+            guest = petter = companion = localGuest = null;
+        }
+        internal void See(int id, Vector3 at, Vector3 velocity = default, Vector3 facing = default)
+        {
+            float d = (Root.position - at).sqrMagnitude;
+            if (!RoomCat && d<36 && Mathf.Abs(at.y-Root.parent.position.y)<1.6f)
+            {
+                var spot=Root.parent.InverseTransformPoint(at);
+                roam.Walker(spot);
+                // Keep a companion through a pass. A spectator joining the
+                // room must not steal a step just by being listed last.
+                float score=d*(id==preferred ? .65f : 1);
+                if (score<visitorScore || (score==visitorScore && id<selected))
+                {
+                    visitorScore=score;
+                    selected=id;
+                    localGuest=spot;
+                    guestFacing=Root.parent.InverseTransformDirection(facing);
+                    guestPace=Root.parent.InverseTransformDirection(velocity);
+                    companion=at+Vector3.up*(.18f+.54f*(1-Mathf.Clamp01(velocity.magnitude/1.5f)));
+                }
+            }
+            if (d < closest)
+            {
+                closest = d;
+                nearest = id;
+                approach = Vector3.Dot(velocity,(Root.position-at).normalized);
+                guest = at + Vector3.up * .46f;
+            }
+            if (roam.Actor!=0 && id==roam.Actor)
+            {
+                // Follow footfalls, then raise the gaze towards a stationary visitor.
+                float stopped=1-Mathf.Clamp01(velocity.magnitude/1.5f);
+                companion=at+Vector3.up*(.18f+.54f*stopped);
+            }
+            if (paused && actor == id && d < 9f) petter = at + Vector3.up * .46f;
+        }
+
+        // Sample the props already visited by StallDressing. Only moving objects
+        // attract the cat. A little hysteresis keeps two players from stealing focus
+        // every frame as they pass one another. The cat never grabs a physics body.
+        internal void BeginProps()
+        {
+            quarry=null;
+            propDistance = 1.55f*1.55f;
+            candidate = -1;
+        }
+
+        internal void Observe(int index, string kind, Vector3 at, Vector3 velocity, bool loose=true)
+        {
+            if (!RoomCat && loose && (kind=="snowball" || kind=="snow_lump") && NativeProps.InHand!=index)
+                roam.Rolling(index,Root.parent.InverseTransformPoint(at),Root.parent.InverseTransformDirection(velocity));
+            if (roam.Hunting && roam.Prop==index) quarry=at;
+            float speed = velocity.sqrMagnitude;
+            if (!ready || paused || speed < .009f || speed > 225) return;
+            bool cup = kind == "stall_mug" || kind == "stall_cocoa" || kind == "drink_cocoa" || kind == "drink_latte" || kind == "drink_tea";
+            if (!cup && kind != "gift" && kind != "snow_lump" && kind != "snowball") return;
+            var delta = at-Root.position;
+            float distance = delta.sqrMagnitude;
+            if (distance > propDistance || (cup && distance>.64f) || Vector3.Dot(delta,Root.forward)<-.08f) return;
+            candidate = index;
+            propDistance = distance*(index==followed?.72f:1);
+            propPoint = at+.058f*velocity;
+            propReaction = cup ? Reaction.Scent : Reaction.Track;
+        }
+
+        void Attend(Reaction kind, Vector3 at, float t, float duration)
+        {
+            reaction = kind;
+            eventTime = t;
+            interestedUntil = t + duration;
+            focus = at;
+        }
+
+        internal void Notice(Vector3 at, bool sudden = false, bool sale = false, bool snow = false)
+        {
+            if (!ready || paused) return;
+            float t = Time.time;
+            if (sudden)
+            {
+                if (t-startledAt<1.35f) return;
+                startledAt = t;
+                saleAt = -10;
+            }
+            else if (t-startledAt<1.2f) return;
+            if (sale) saleAt = t;
+            Attend(snow ? Reaction.Snow : sale || sudden ? Reaction.None : Reaction.Listen,
+                at, t, sale ? 2.1f : 1.54f);
+        }
+
+        Vector3? Attention(float t)
+        {
+            if (paused)
+            {
+                Response = new StallCatReaction(playing ? Reaction.Play : Reaction.Stroke,presentedAge,familiar);
+                return petter ?? guest;
+            }
+            // Direct attention follows the chosen guest even when another player
+            // wanders closer. Do not look up mid-pounce or during a cheek pass.
+            if (roam.Outside && (roam.Hunting || pose.Mode==Intent.Follow || pose.Mode==Intent.Rub))
+            {
+                Response = reaction==Reaction.Snow && t<interestedUntil ?
+                    new StallCatReaction(reaction,t-eventTime) : default;
+                if (roam.Hunting) return quarry ?? (t<interestedUntil ? focus : null);
+                if (pose.Mode==Intent.Rub) return null;
+                return companion ?? guest;
+            }
+            if (guest.HasValue)
+            {
+                if (!watching || nearest!=lastGuest) nearbySince = t;
+                if ((!watching || nearest!=lastGuest) && t>interestedUntil && t-lastSeen>.85f)
+                    Attend(Reaction.Visitor,guest.Value,t,1.85f);
+                lastSeen = t;
+                lastGuest = nearest;
+                if (t>nextRush && approach>2.45f && closest<1.8f && t-startledAt>1.5f)
+                {
+                    Attend(Reaction.Rush,guest.Value,t,1.22f);
+                    nextRush = t+3.2f;
+                }
+            }
+            watching = guest.HasValue;
+            bool following = reaction == Reaction.Scent || reaction == Reaction.Track;
+            if (candidate>=0 && (t>=interestedUntil || following || reaction==Reaction.Visitor))
+            {
+                if (t>=nextProp)
+                {
+                    followed = candidate;
+                    Attend(propReaction,propPoint,t,1.72f);
+                    nextProp = t+2.65f;
+                }
+                else if (following && candidate==followed) focus = propPoint;
+            }
+            bool active = t<interestedUntil;
+            Response = active ? new StallCatReaction(reaction,t-eventTime) : default;
+            if (active && t-saleAt<1.6f && reaction==Reaction.None && focus.HasValue)
+            {
+                // Follow the little stars up, then down towards the counter.
+                float u = Mathf.Clamp01((t-saleAt)/1.05f);
+                return focus.Value+Vector3.up*(.48f*4*u*(1-u))+Root.right*(.18f-.31f*u);
+            }
+            if (active && reaction!=Reaction.Visitor && reaction!=Reaction.Rush) return focus;
+            bool watch = watching && (t-nearbySince<4 || Mathf.Repeat(t-nearbySince,11)<2.25f);
+            return watch ? guest : null;
+        }
+
+        static double Clock => NativeCabaretClient.Active ? NativeCabaretClient.FestiveTick / (double)NativeCabaretClient.TickHz : Time.timeAsDouble;
+
+        double RouteTime()
+        {
+            if (NativeCabaretClient.Festive?["cat"] is JObject cat)
+            {
+                ulong now = NativeCabaretClient.FestiveTick, until = (ulong)cat["until"];
+                house=((long?)cat["house"]??0)/(double)NativeCabaretClient.TickHz;
+                actor = (int)cat["actor"];
+                paused = now < until;
+                canPlay = cat["playing"] != null;
+                playing = paused && (bool?)cat["playing"] == true;
+                familiar = (bool?)cat["familiar"] == true;
+                if (paused) actionAge = (playing ? StallCatReaction.Duration : 2.4f)
+                    - (float)(until-now)/NativeCabaretClient.TickHz;
+                if (paused) requestUntil = 0;
+                cooling = paused || (until != 0 && now - until < NativeCabaretClient.TickHz);
+                return (System.Math.Max(now,until) - (double)(ulong)cat["delay"]) / NativeCabaretClient.TickHz;
+            }
+            // Older rooms have no pet action. Keep the response local, with no unknown messages.
+            house=0;
+            double clock = Clock;
+            paused = clock < localUntil;
+            canPlay = true;
+            playing = paused && localPlay;
+            if (paused) actionAge = (playing ? StallCatReaction.Duration : 2.4f) - (float)(localUntil-clock);
+            cooling = paused || (localUntil > 0 && clock - localUntil < 1);
+            return System.Math.Max(clock, localUntil) - localDelay;
+        }
+
+        // Returns a single tap as the paw reaches the bell, only if the bell is still there.
+        internal bool Step(float t, float dt, bool visible, bool bellHome)
+        {
+            if (!visible)
+            {
+                Cues.Hide();
+                roam.Reset();
+                ready = watching = false;
+                interestedUntil = 0;
+                reaction = Reaction.None;
+                candidate = -1;
+                Purr = 0;
+                return false;
+            }
+            double clock = RouteTime();
+            // Smooth the 50 Hz room tick between rendered frames. Pause on the exact
+            // accepted stroke, and never extrapolate more than a single room tick.
+            double error = clock-renderTime;
+            if (!ready || paused || !NativeCabaretClient.Active || System.Math.Abs(error) > .1)
+                renderTime = clock;
+            else
+            {
+                double tick = 1.0/NativeCabaretClient.TickHz;
+                float elapsed = Mathf.Clamp(t-lastFrame,0,dt);
+                double advance = elapsed + (error-elapsed)*(1-Mathf.Exp(-11*elapsed));
+                renderTime += System.Math.Max(0,System.Math.Min(advance,error+tick));
+            }
+            // Interpolate action age independently while travel is frozen.
+            if (paused)
+            {
+                float step = Mathf.Clamp(t-lastFrame,0,dt);
+                if (!ready || Response.Event!=(playing ? Reaction.Play : Reaction.Stroke)
+                    || Mathf.Abs(presentedAge-actionAge)>.08f) presentedAge = actionAge;
+                else presentedAge = Mathf.Clamp(presentedAge+step,actionAge,actionAge+1f/NativeCabaretClient.TickHz);
+            }
+            lastFrame = t;
+            if (!RoomCat)
+                pose=roam.Local(route,renderTime,dt,localGuest,guestFacing,guestPace,NativeCabaretClient.Active,paused,selected);
+            else if (NativeCabaretClient.Festive?["cat"]?["roam"] is JObject plan)
+                pose=roam.Sample(plan,renderTime,dt,pose,ready);
+            else
+            {
+                if (roam.Outside) roam.Reset(true);
+                pose=roam.Indoor(route,renderTime-house,dt);
+            }
+            rig.LegDistance=guest.HasValue ? Vector3.ProjectOnPlane(guest.Value-Root.position,Vector3.up).magnitude : float.PositiveInfinity;
+            var target = Attention(t);
+            float surprise = paused ? 0 : Mathf.Clamp01(1 - (t - startledAt) / .52f);
+            float hello = paused ? 0 : Mathf.Clamp01(1 - (t - saleAt) / 1.6f);
+            bool stroke = paused && !playing;
+            float call = Cues.Step(pose,renderTime,t,guest.HasValue,target.HasValue || playing,
+                stroke,hello>0,surprise>.85f,Response);
+            rig.Animate(pose,t,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
+            Purr = !paused && pose.Mode==Intent.Rub ? .67f :
+                !paused && roam.Hunting ? 0 : stroke ? (familiar ? .85f : .72f) : guest.HasValue && surprise==0 && !pose.Jumping
+                && !playing && Response.Event!=Reaction.Rush && Response.Event!=Reaction.Snow ? .34f : 0;
+            bool touch = pose.Act == StallCatRoute.Activity.Bell && pose.Elapsed >= 1.46f && pose.Elapsed < 1.75f;
+            bool tap = ready && touch && !tapping && bellHome && !paused;
+            tapping = touch;
+            ready = true;
+            return tap;
+        }
+
+        bool AimedAt(Transform eye, Vector3 target, float radius, Rigidbody player)
+        {
+            var to = target - eye.position;
+            float depth = Vector3.Dot(eye.forward, to);
+            if (depth < .08f || depth > 2.15f || (to - depth*eye.forward).sqrMagnitude > radius*radius) return false;
+            int count = Physics.RaycastNonAlloc(eye.position, to, sight, to.magnitude - .04f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = sight[i];
+                if (hit.rigidbody == player || hit.transform.IsChildOf(player.transform)) continue;
+                // The invisible anti-climb volume extends above the blanket to the roof.
+                if (hit.collider.name == "Grounds MarketStall crate guard collision") continue;
+                return false;
+            }
+            return true;
+        }
+
+        internal bool Use(PlayerController pc, bool pressed, KeyCode key, out string hint, KeyCode playKey = KeyCode.None, bool playPressed = false)
+        {
+            hint = "";
+            if (!ready || pose.Jumping || pose.Inside || !Root.gameObject.activeInHierarchy ||
+                (pc.rb.position - (Root.position + Vector3.up*.22f)).sqrMagnitude > 1.65f*1.65f) return false;
+            if (StageRoles.Flying || NativeProps.InHand >= 0 || (PhysGrabber.instance && PhysGrabber.instance.grabbed)) return false;
+            var camera = Camera.main;
+            if (!camera || !(AimedAt(camera.transform, rig.Head.position, .17f, pc.rb) ||
+                             AimedAt(camera.transform, Root.position+Vector3.up*.19f, .16f, pc.rb))) return false;
+            bool waiting = cooling || Time.unscaledTime < requestUntil;
+            bool room = roam.Outside ? roam.CanPlay && pose.Elapsed>=.35f :
+                pose.Elapsed>=1 && pose.Remaining>=1 && (!pose.OnCounter || pose.At.x==0);
+            bool space = canPlay && playKey!=KeyCode.None && playKey!=key && room;
+            hint = cooling ? (playing ? "Кот играет…" : "Мур-р-р…") : key + "   Погладить кота"
+                + (space ? "    •    " + playKey + "   Клубок" : "");
+            bool play = space && playPressed && !pressed;
+            if ((pressed || play) && !waiting)
+            {
+                if (NativeCabaretClient.Festive?["cat"] is JObject)
+                {
+                    NativeCabaretClient.FestiveAction("festive_use", 0, play ? "cat_play" : "pet");
+                    requestUntil = Time.unscaledTime + .45f;
+                }
+                else
+                {
+                    actor = NativeCabaretClient.Active ? CabaretNetwork.Actor : 0;
+                    localPlay = play;
+                    familiar = localUntil>0 && Clock-localUntil<120;
+                    double duration = play ? StallCatReaction.Duration : 2.4;
+                    localUntil = Clock + duration;
+                    localDelay += duration;
+                }
+            }
+            return true;
+        }
+    }
+}

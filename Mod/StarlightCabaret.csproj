@@ -20,6 +20,7 @@
     <EmbeddedResource Include="Venue/rooms.json" LogicalName="RoomDetail.json" />
     <EmbeddedResource Include="Venue/extras.json" LogicalName="VenueExtras.json" />
     <EmbeddedResource Include="Grounds/*.glb" LogicalName="Grounds.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Grounds/StallCat.json" LogicalName="Grounds.StallCat.json" />
     <EmbeddedResource Include="Grounds/layout.json" LogicalName="GroundsLayout.json" />
     <EmbeddedResource Include="Grounds/terrain.json" LogicalName="GroundsTerrain.json" />
     <EmbeddedResource Include="Grounds/crawlway.json" LogicalName="GroundsCrawlway.json" />

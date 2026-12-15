@@ -1,0 +1,451 @@
+"""Fit the Meshy kitten to the winter stall. Units are metres, +Y up, +Z forward.
+The input is the specific neutral sculpt beside this script. No generation at build time.
+"""
+from pathlib import Path
+from io import BytesIO
+import json
+import struct
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+
+HERE = Path(__file__).resolve().parent
+X, Y, Z = np.eye(3)
+bones = {}
+
+
+def bone(name, at, parent=None):
+    bones[name] = np.array(at, float), parent
+    return name
+
+
+def unit(v):
+    return v / np.maximum(1e-12, np.linalg.norm(v, axis=-1, keepdims=True))
+
+
+def ramp(x, a, b):
+    k = np.clip((x-a)/(b-a), 0, 1)
+    return k*k*(3-2*k)
+
+
+def load():
+    data = (HERE / 'Kitten.glb').read_bytes()
+    n = struct.unpack_from('<I', data, 12)[0]
+    doc = json.loads(data[20:20+n])
+    buf = data[28+n:]
+
+    def view(k):
+        d = doc['bufferViews'][k]
+        off = d.get('byteOffset', 0)
+        return buf[off:off+d['byteLength']]
+
+    def array(k, width=3, dtype='<f4'):
+        return np.frombuffer(view(doc['accessors'][k]['bufferView']), dtype).reshape(-1, width)
+
+    image = Image.open(BytesIO(view(doc['images'][0]['bufferView'])))
+    prim = doc['meshes'][0]['primitives'][0]
+    attr = prim['attributes']
+    return (array(attr['POSITION']).astype(float), array(attr['NORMAL']), array(attr['TEXCOORD_0'], 2),
+            array(prim['indices'], 3, '<u4').astype(int), image)
+
+
+def refine(p, n, uv, tris):
+    # Split facial edges, including both sides of any UV seam. The painting
+    # stays in place while the folds of the eyelids and muzzle gain vertices.
+    for length in (.038, .021, .013):
+        edges = np.stack((tris, np.roll(tris, -1, axis=1)), axis=2).reshape(-1, 2)
+        pairs, ix = np.unique(np.sort(edges, axis=1), axis=0, return_inverse=True)
+        xyz = p[pairs]
+        x, y, z = xyz.mean(axis=1).T
+        eyes = (abs(abs(x+.52)-.134) < .135) & (abs(y-.43) < .128)
+        chin = (abs(x+.52) < .12) & (abs(y-.275) < .062)
+        split = (z > .48) & (eyes | chin) & (np.linalg.norm(xyz[:, 1]-xyz[:, 0], axis=1) > length)
+        ids = np.full(len(pairs), -1)
+        ids[split] = np.arange(len(p), len(p)+split.sum())
+        mids = ids[ix].reshape(-1, 3)
+        p, n, uv = [np.vstack((a, a[pairs[split]].mean(axis=1))) for a in (p, n, uv)]
+        result = []
+        for tri, mid in zip(tris, mids):
+            if max(mid) < 0:
+                result.append(tri)
+                continue
+            # Rotate to put a split edge first and any unsplit edge last.
+            i = next(i for i in range(3) if mid[i] >= 0 and (mid[i-1] < 0 or min(mid) >= 0))
+            a, b, c = np.roll(tri, -i)
+            d, e, g = np.roll(mid, -i)
+            if e < 0:
+                result.extend(((a, d, c), (d, b, c)))
+            elif g < 0:
+                result.extend(((a, d, c), (d, e, c), (d, b, e)))
+            else:
+                result.extend(((a, d, g), (d, b, e), (g, e, c), (d, e, g)))
+        tris = np.array(result)
+    return p, unit(n), uv, tris
+
+
+def tail_mask(p, tris):
+    # The tip overlaps the right hock in projection. Follow the surface, not a
+    # bounding box. Weld the UV islands only for this connectivity calculation.
+    unique, ids = np.unique(p.round(5), axis=0, return_inverse=True)
+    a, b, c = ids[tris].T
+    links = coo_matrix((np.ones(3*len(a)), (np.r_[a,b,c], np.r_[b,c,a])), shape=(len(unique),)*2)
+    mask = unique[:, 0] > -.09
+    _, groups = connected_components(links.tocsr()[mask,:][:,mask], directed=False)
+    mask[mask] = groups == np.argmax(np.bincount(groups))
+    return mask[ids]
+
+
+def fit(p, tris):
+    x, y, z = p.T
+    tail = tail_mask(p, tris)
+    # Square the stance. The generated body stands at a slight angle to the face.
+    center = -.28 - .25*ramp(z, -.42, .29)
+    ax = x-center
+    front = ramp(z, -.14, .12)
+    head = ramp(y+.28*(z-.35), .042, .26) * ramp(z, -.16, .07)
+    ear = ramp(y+.32*abs(x+.52), .64, .79) * ramp(abs(x+.52), .095, .235)
+    outer = ramp(abs(ax), .035, .157)
+    leg = ramp(y, -.085+.063*outer, -.441+.083*outer)
+    leg *= 1-ramp(z, .414, .55)*ramp(y, -.51, -.32)
+    leg *= 1-tail
+    leg *= 1-ramp(abs(z), .21, .055)*ramp(y, -.45, -.32)
+    # Strip the lateral bias from the stance below each shoulder.
+    stand = np.column_stack((.275*ax, .253*(y+.891), .282*(z+.052-ax*.19)))
+    skull = np.column_stack((.315*(x+.52), .342+.292*(y-.428), .140+.299*(z-.39)))
+    rest = stand+(skull-stand)*head[:, None]
+    rest[tail] = np.column_stack((.275*(x[tail]+.28), .253*(y[tail]+.891), .282*(z[tail]+.052)))
+    bone('Rump', (0,.209,-.093))
+    bone('Loin', (0,.213,0), 'Rump')
+    bone('Chest', (0,.216,.094), 'Rump')
+    bone('Head', (0,.314,.115), 'Chest')
+    bone('Charm', (0,.246,.172), 'Chest')
+    bone('Scarf', (.061,.253,.155), 'Chest')
+    for i, side in enumerate([-1, 1]):
+        bone('Ear'+str(i), (side*.071,.393,.136), 'Head')
+        bone('Eye'+str(i), (side*.041,.342,.205), 'Head')
+        bone('Iris'+str(i), (side*.042-.0015,.343,.205), 'Head')
+    bone('Jaw', (0,.297,.184), 'Head')
+    bone('Mouth', (0,.297,.227), 'Head')
+    bone('Tongue', (0,.297,.227), 'Head')
+    for i in range(4):
+        rear = i >= 2
+        side = 1 if i%2 else -1
+        sx = side*.056
+        top = bone('Thigh'+str(i), (sx,.199,-.091 if rear else .092), 'Rump' if rear else 'Chest')
+        if rear:
+            knee = bone('Shin'+str(i), (sx,.14,-.064), top)
+            mid = bone('Hock'+str(i), (sx,.082,-.115), knee)
+        else:
+            mid = bone('Shin'+str(i), (sx,.103,.078), top)
+        bone('Paw'+str(i), (sx,.026,-.093 if rear else .104), mid)
+    parent = 'Rump'
+    for i in range(12):
+        # The tail leaves the rump to the model's right. Bind along the original
+        # centre line. Runtime rotations convert its tangents to a travelling curl.
+        tx = -.145 + i*.091
+        ty = np.interp(tx, [-.145,.22,.48,.7,.86], [.043,.045,.05,.084,.131])
+        tz = np.interp(tx, [-.145,.06,.3,.5,.7,.86], [-.505,-.563,-.555,-.522,-.456,-.395])
+        parent = bone('Tail'+str(i), (.275*(tx+.28), .253*(ty+.891), .282*(tz+.052)), parent)
+    bone('Yarn', (0,.208,0), 'Rump')
+    w = {key:np.zeros(len(p)) for key in bones}
+
+    # Assign each vertex a partition of unity, with local blends at every hinge.
+    pendant = ramp(abs(x+.52), .088, .046)*ramp(z, .472, .538)*ramp(y,.104,.025)
+    scarf = ramp(x, -.414,-.344)*ramp(z,.419,.512)*ramp(y,.132,-.072)
+    charm = np.clip(pendant+scarf,0,1)
+    w['Charm'] = pendant*(1-head)*(1-leg)
+    w['Scarf'] = scarf*(1-head)*(1-leg)
+    spine = (1-head)*(1-leg)*(1-charm)*(1-tail)
+    chest = ramp(z, -.324, .26)
+    mid_back = 2.7*chest*(1-chest)
+    w['Loin'] = spine*mid_back
+    w['Rump'] = spine*(1-chest)*(1-mid_back)
+    w['Chest'] = spine*chest*(1-mid_back)
+    jaw = ramp(y, .292,.266)*ramp(y,.145,.21)*ramp(z,.563,.671)*ramp(abs(x+.52),.132,.042)
+    w['Jaw'] = jaw*head
+    w['Head'] = head*(1-ear-jaw)
+    for i, side in enumerate([-1,1]):
+        side_weight = ramp(side*ax, -.052, .052)
+        w['Ear'+str(i)] = ear*head*((x+.52)*side>0)
+        # Slide the painted iris tangentially across the curved eye. Keep a
+        # fixed outer ring so the lids and surrounding coat stay in place.
+        dx = (rest[:,0]-(side*.042-.0015))/.025
+        dy = (rest[:,1]-.343)/.021
+        pupil = ramp(dx*dx+dy*dy,1.07,.19)*ramp(rest[:,2],.18,.20)*w['Head']
+        w['Iris'+str(i)] = pupil
+        w['Head'] -= pupil
+        for rear in (False,True):
+            j = str(i + (2 if rear else 0))
+            amount = leg*side_weight*(1-front if rear else front)
+            paw = ramp(y,-.66,-.771)
+            thigh = ramp(y,-.47,-.227) if rear else ramp(y,-.592,-.404)
+            heel = ramp(y,-.442,-.641) if rear else 0
+            lower = (1-paw-thigh)*amount
+            w['Paw'+j] = paw*amount
+            if rear:
+                w['Hock'+j] = heel*lower
+            w['Shin'+j] = (1-heel)*lower
+            w['Thigh'+j] = thigh*amount
+    along = np.clip((x+.145)/.091,0,11)
+    for i in range(12):
+        w['Tail'+str(i)] = np.maximum(0,1-abs(along-i))*tail
+    weights = np.stack(list(w.values()), axis=1)
+    assert np.allclose(weights.sum(axis=1), 1, atol=1e-4) and weights.min() >= -1e-6
+    joints = np.argsort(-weights, axis=1)[:,:4]
+    weights = np.take_along_axis(weights, joints, axis=1)
+    weights /= weights.sum(axis=1, keepdims=True)
+    joints[weights == 0] = 0
+
+    # Tuck the painted lash line under the moving lid, preserving the
+    # muzzle and bridge. The fur above and below the socket moves inward
+    # as the eye relaxes, covering the base of the folded eyelids.
+    closure = np.zeros_like(rest)
+    socket = ramp(abs(abs(rest[:,0])-.041),.030,.020)
+    socket *= ramp(abs(rest[:,1]-.343),.025,.018)*ramp(rest[:,2],.172,.188)
+    closure[:,2] = -.005*socket
+    closure[:,1] = fold(rest[:,0], rest[:,1])*ramp(rest[:,2],.17,.19)
+    # Check the midline on the sculpt itself, independently of the lid strips.
+    bridge = (abs(rest[:,0]) < .01) & (rest[:,2] > .19) & (abs(rest[:,1]-.33) < .035)
+    if not bridge.any() or np.any(closure[bridge]):
+        raise ValueError("Blink deforms the nose bridge or the landmarks have moved")
+    return rest, joints, weights, closure
+
+
+def fold(x, y):
+    u = np.clip((abs(x)-.044)/.027,-1,1)
+    centre = .341-.006*u*u+.003*u
+    path = ramp(abs(x),.012,.027)*ramp(abs(x),.071,.053)
+    path *= ramp(y,.305,.322)*ramp(y,.392,.365)
+    return (centre-y)*.60*path
+
+
+def eyelids():
+    # Build two sliding folds over each eye. Use the sculpt as a depth map
+    # and borrow fur from the brow and cheek for the inside of each fold.
+    # Both meet at the crease, with the upper lid overlapping the lower.
+    from scipy.interpolate import PchipInterpolator
+    skin = np.asarray(faces)
+    triangles = np.asarray(points)[skin]
+    front = (triangles[:, :, 2].min(1) > .157) & (triangles[:, :, 1].max(1) > .305)
+    triangles = triangles[front]
+    coords = np.asarray(tex)[skin[front]]
+    low, high = triangles.min(1), triangles.max(1)
+
+    def surface(x, y):
+        keep = (low[:, 0] <= x) & (high[:, 0] >= x) & (low[:, 1] <= y) & (high[:, 1] >= y)
+        depth, colour = 0, None
+        for k in keep.nonzero()[0]:
+            a, b, c = triangles[k]
+            basis = np.array([a-c, b-c]).T[:2]
+            if abs(np.linalg.det(basis)) < 1e-11:
+                continue
+            l, r = np.linalg.solve(basis, [x, y]-c[:2])
+            w = np.array([l, r, 1-l-r])
+            z = w @ triangles[k, :, 2]
+            if w.min() >= -1e-6 and z > depth:
+                depth = z
+                colour = atlas.getpixel(tuple((w @ coords[k] * 2048).astype(int)))
+        assert depth > .16
+        return depth, np.array(colour, float)
+
+    # Inner canthus, round upper arch and upswept outer corner, in mm.
+    knots = [16, 19, 23, 29, 36, 43, 50, 56, 61, 66, 70]
+    boundaries = PchipInterpolator(knots, np.array([
+        [333, 342, 350, 357, 361, 363, 362, 359, 354, 348, 345],
+        [332, 325, 324, 323, 323, 324, 325, 328, 333, 340, 345],
+        [332, 332, 335, 338, 341, 343, 343, 342, 340, 340, 343]
+    ]).T)
+    count = 36
+    for eye, sign in enumerate((-1, 1)):
+        # The strips occupy the unused hem after the uniform colour swatches.
+        for row, direction in enumerate((1, -1)):
+            left = 416+384*(eye*2+row)
+            start = len(points)
+            bands = 10
+            for i in range(count+1):
+                u = i/count
+                x = sign*(.016+.054*u)
+                top, bottom, seam = boundaries(abs(x)*1000)*.001
+                rim = top if row == 0 else bottom
+                width = np.sin(np.pi*u)**.65
+                outer = rim + direction*.0036
+                inner = seam - direction*.00072*width
+                # Texture follows the natural grain across the socket. The
+                # crease gets a separate UV island to keep the hem out of it.
+                for j in range(10):
+                    xx = x+sign*(j-5)*.00015
+                    fur = [surface(xx, rim+direction*(.0029+.00105*k))[1] for k in range(9)]
+                    for h in range(32):
+                        age = h/31
+                        a = 7.99*(1-age)
+                        col = (1-a%1)*fur[int(a)]+(a%1)*fur[int(a)+1]
+                        ivory = np.array([218, 142, 74]) if row else np.array([232, 155, 84])
+                        mix = (.06+.44*age) if row else (.09+.58*age)
+                        col = ((1-mix)*np.maximum(col, [121, 73, 45])+mix*ivory)*(1-.32*age**4)
+                        atlas.putpixel((left+i*10+j, 2016+h),tuple(np.rint(col).astype(int)))
+                for j in range(bands+1):
+                    v = min(j, bands-2)/(bands-2)
+                    rest_y = outer+(rim-outer)*v
+                    y = outer+(inner-outer)*v
+                    contracted = y + fold(x, y)
+                    line = j == bands
+                    if line:
+                        rest_y -= direction*.0011*width
+                        contracted -= direction*(.0020 if row == 0 else .00065)*width
+                    z = surface(x, y)[0]
+                    edge = ramp(v, 0, .28)*ramp(width, 0, .22)
+                    # Round the cornea and bury the join under the surrounding fur.
+                    rest_z = surface(x, rest_y)[0]-.0027+.00115*edge
+                    end_z = z-.0016+edge*(.0053+.001*np.sin(v*np.pi))
+                    if row == 0:
+                        end_z += v*.00135*edge
+                    if line:
+                        rest_z += .0001
+                        end_z += .0006
+                    points.append((x, rest_y, rest_z))
+                    blink.append((0, contracted-rest_y, end_z-rest_z))
+                    norms.append(unit(np.array([sign*(u-.14)*.78, direction*(.25-.44*v), 1.])))
+                    tex.append((120/2048,2032/2048) if j>=bands-1 else
+                               ((left+5+i*10)/2048, (2019+22*v)/2048))
+                    joints.append([list(bones).index('Head'),0,0,0])
+                    weights.append([1,0,0,0])
+                    if i and j and j != bands-1:
+                        b = len(points)-1
+                        a = b-bands-1
+                        for tri in ((a-1,b-1,b),(a-1,b,a)):
+                            faces.append(tri if sign*direction>0 else tri[::-1])
+
+
+def details():
+    # Small UV swatches in the hem of the coat atlas. All details share the skin.
+    swatches = ['#fffdf5','#592032','#28132a','#ed6977','#ffa89b','#b51238','#fa3942','#ffd666']
+    draw = ImageDraw.Draw(atlas)
+    for i, col in enumerate(swatches):
+        draw.rectangle((i*48,2016,i*48+47,2047), fill=col)
+
+    def oval(name, pos, radius, colour, steps=16, bands=8):
+        start = len(points)
+        for i in range(bands+1):
+            lat = np.pi*(i/bands-.5)
+            for j in range(steps):
+                a = 2*np.pi*j/steps
+                direction = np.array([np.sin(a)*np.cos(lat),np.sin(lat),np.cos(a)*np.cos(lat)])
+                points.append(pos+direction*radius)
+                norms.append(unit(direction/radius))
+                tex.append(((colour*48+24)/2048,2032/2048))
+                joints.append([list(bones).index(name),0,0,0])
+                weights.append([1,0,0,0])
+                blink.append([0,0,0])
+                k = start+i*steps+j
+                l = start+i*steps+(j+1)%steps
+                if i < bands:
+                    if i: faces.append((k+steps,l,k))
+                    if i+1 < bands: faces.append((k+steps,l+steps,l))
+    eyelids()
+    for i, sign in enumerate((-1,1)):
+        # Shallow catchlights sit on the iris rather than projecting from it.
+        name = 'Eye'+str(i)
+        oval(name, (sign*.036-.002,.348,.209 if sign<0 else .2067), (.0028,.0031,.00165), 0, 12, 6)
+        oval(name, (sign*.035+.003,.338,.21 if sign<0 else .2078), (.0011,.0012,.0011), 0, 8, 5)
+    # The upper lip stays at the join of the two muzzle pads. The dark
+    # recess and tongue taper towards the chin instead of protruding.
+    oval('Mouth', (0,.287,.2286), (.014,.011,.005), 1)
+    oval('Mouth', (0,.288,.2294), (.0125,.0095,.00485), 2)
+    oval('Tongue', (0,.280,.231), (.0095,.004,.0039), 3)
+    oval('Tongue', (-.001,.280,.2337), (.005,.002,.0019), 4, 12, 6)
+
+    # The play ball shares the skin. Wind a pair of wool bands around a red core,
+    # each with a different axis, and put gold thread between the cream wraps.
+    center = np.array([0,.208,0])
+    oval('Yarn', center, (.038,)*3, 5, 24, 14)
+    for group, spin in enumerate([.28,2.1]):
+        axis = unit(np.array([np.cos(spin),np.sin(spin),.42-group*.7]))
+        side = unit(np.cross(axis,[0,0,1]))
+        up = np.cross(axis,side)
+        for index in range(-4,5):
+            start = len(points)
+            depth = index*.0046
+            radius = np.sqrt((.038+.0014*group)**2-depth**2)
+            colour = 7 if index==0 else 0 if abs(index)==2 else 6 if index%2 else 5
+            for j in range(24):
+                a = np.pi*j/12
+                out = np.cos(a)*side+np.sin(a)*up
+                for k in range(5):
+                    b = np.pi*2*k/5
+                    n = np.cos(b)*out+np.sin(b)*axis
+                    points.append(center+axis*depth+out*radius+.00265*n)
+                    norms.append(n)
+                    tex.append(((colour*48+24)/2048,2032/2048))
+                    joints.append([list(bones).index('Yarn'),0,0,0])
+                    weights.append([1,0,0,0])
+                    blink.append([0,0,0])
+                    def v(u,t):
+                        return start+(u%24)*5+t%5
+                    faces.extend([(v(j,k),v(j+1,k),v(j,k+1)),(v(j,k+1),v(j+1,k),v(j+1,k+1))])
+
+
+def write():
+    assert np.allclose(np.linalg.norm(norms, axis=1), 1)
+    assert np.allclose(np.sum(weights, axis=1), 1)
+    assert len(points) == len(norms) == len(tex) == len(weights) == len(joints) < 65536
+    assert len(bones) <= 256 and np.max(joints) < len(bones)
+    assert np.max(faces) < len(points)
+    buf=bytearray()
+    views,accessors,nodes=[],[],[]
+    def view(data):
+        views.append(dict(buffer=0,byteOffset=len(buf),byteLength=len(data)))
+        buf.extend(data)
+        buf.extend(b'\0'*(-len(buf)%4))
+        return len(views)-1
+    def acc(values,kind,dtype='<f4',bounds=False):
+        a=np.array(values,dtype=dtype)
+        item=dict(bufferView=view(a.tobytes()),componentType={'<f4':5126,'<u2':5123,'u1':5121}[dtype],
+                  type=kind,count=len(a))
+        if bounds:item.update(min=a.min(axis=0).tolist(),max=a.max(axis=0).tolist())
+        accessors.append(item)
+        return len(accessors)-1
+    mirror=[1,1,-1]
+    inverse=[]
+    for name,(p,parent) in bones.items():
+        t=p-bones[parent][0] if parent else p
+        if parent:nodes[list(bones).index(parent)].setdefault('children',[]).append(len(nodes))
+        nodes.append(dict(name=name,translation=(t*mirror).tolist()))
+        m=np.eye(4)
+        m[3,:3]=-p*mirror
+        inverse.append(m)
+    skin=dict(joints=list(range(len(bones))),skeleton=0,inverseBindMatrices=acc(inverse,'MAT4'))
+    nodes.append(dict(name='Tabby',mesh=0,skin=0))
+    attr=dict(POSITION=acc(np.array(points)*mirror,'VEC3',bounds=True),NORMAL=acc(np.array(norms)*mirror,'VEC3'),
+              TEXCOORD_0=acc(tex,'VEC2'),JOINTS_0=acc(joints,'VEC4','u1'),WEIGHTS_0=acc(weights,'VEC4'))
+    left=np.array(points)[:,0:1]<0
+    lids=[np.array(blink)*mask for mask in (left,~left)]
+    primitive=dict(attributes=attr,indices=acc(np.ravel(faces),'SCALAR','<u2'),material=0,
+                   targets=[dict(POSITION=acc(lid*mirror,'VEC3',bounds=True)) for lid in lids])
+    image=BytesIO()
+    atlas.save(image,format='JPEG',quality=95,subsampling=0)
+    doc=dict(asset=dict(version='2.0',generator='Cabaret / shopcat'),scene=0,scenes=[dict(nodes=[0,len(bones)])],
+             nodes=nodes,skins=[skin],meshes=[dict(name='Tabby',primitives=[primitive],weights=[0,0],extras=dict(targetNames=['LidLeft','LidRight']))],
+             materials=[dict(name='Winter coat',pbrMetallicRoughness=dict(baseColorTexture=dict(index=0),metallicFactor=0,roughnessFactor=.84))],
+             textures=[dict(source=0)], images=[dict(bufferView=view(image.getvalue()),mimeType='image/jpeg')],
+             accessors=accessors,bufferViews=views,buffers=[dict(byteLength=len(buf))])
+    raw=json.dumps(doc,separators=(',',':')).encode()
+    raw+=b' '*(-len(raw)%4)
+    path=Path(__file__).resolve().parents[2]/'Mod/Grounds/StallCat.glb'
+    path.write_bytes(struct.pack('<4sIII4s',b'glTF',2,28+len(raw)+len(buf),len(raw),b'JSON')
+                     +raw+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
+    print(path,len(bones),'bones',len(points),'vertices',len(faces),'triangles')
+
+
+if __name__ == '__main__':
+    positions, normals, uv, triangles, source = load()
+    positions, normals, uv, triangles = refine(positions, normals, uv, triangles)
+    rest, indices, values, closure = fit(positions, triangles)
+    atlas = Image.new('RGB', (2048, 2048))
+    atlas.paste(source.resize((2048,2016), Image.Resampling.LANCZOS))
+    points, norms, tex = list(rest), list(normals), list(uv*[1,2016/2048])
+    faces, joints, weights = list(triangles[:,::-1]), list(indices), list(values)
+    blink = list(closure)
+    details()
+    write()

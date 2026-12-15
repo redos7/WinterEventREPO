@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a27ad8-5840-7686-b66c-5044875efa11",
+  "assetId": "01a27ad8-78c2-703d-bfb5-d277ba4937f7",
+  "approval": "yes",
+  "prompt": "One very soft affectionate happy little house cat making a rolling closed mouth prrrrp chirrup of pleasure when petted. Natural close clean recording, very short, intimate, cute, isolated on silence. No music or other sounds.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "One very soft affectionate happy little house cat making a rolling closed mouth prrrrp chirrup of pleasure when petted. Natural close clean recording, very short, intimate, cute, isolated on silence. No music or other sounds.",
+    "duration": 1.2,
+    "output_format": "wav"
+  },
+  "output": {
+    "format": "wav",
+    "sha256": "e57dadc92a2f8c0c1330e608fc84899549432cc4d102af563baaa8d72984ce77",
+    "generationId": "01a27ad8-5840-7686-b66c-5044875efa11"
+  },
+  "edits": [
+    {
+      "kind": "audio-trim",
+      "at": "2026-12-15T17:56:44.7458490+00:00",
+      "from": [
+        {
+          "file": "rub.wav",
+          "sha256": "80d1dd723b0fcd5f7b8e61a22f5dba44b2e77d9fab5d32c3affae55ee2dce837"
+        }
+      ],
+      "detail": "Mono PCM, isolated call, adjusted pitch, level, high-pass and fades."
+    }
+  ],
+  "createdAt": "2026-12-15T17:56:44.7458490+00:00"
+}
