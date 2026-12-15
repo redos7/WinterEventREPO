@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "gpt-image-2-6-flare",
+  "orgId": "10170500054293",
+  "jobId": "01a279f4-fc15-746b-95d8-194cf8151047",
+  "assetId": "01a279f5-28e3-7f97-8dc8-cbefab579652",
+  "approval": "yes",
+  "prompt": "One original full-length humanoid clockwork stationmaster toy, a friendly adult wooden mechanical usher carved in painted walnut, railway uniform in deep teal, fitted brass piped jacket with three gold buttons, red collar, matching close-fitting short railway cap with a brass star, black boots, warm cream face, round dark eyes and a tiny curled carved mustache. Sturdy classic European winter cabaret toy craftsmanship. Readable at miniature scale, simple chunky shapes, gently worn lacquer painted texture, limited detail. Front-facing perfectly upright A pose, both empty mitten hands clearly separated from hips, arms straight forty degrees outward from torso, straight slightly spaced legs and both boot soles level, bilateral symmetry. All body parts connected. No props, no pedestal, no background, no shadow, no loose clothing, no text. Orthographic front view with soft even studio illumination, whole figure with margin, transparent background.",
+  "modelName": "GPT Image 2.6 Flare",
+  "modality": "Model3d",
+  "params": {
+    "prompt": "One original full-length humanoid clockwork stationmaster toy, a friendly adult wooden mechanical usher carved in painted walnut, railway uniform in deep teal, fitted brass piped jacket with three gold buttons, red collar, matching close-fitting short railway cap with a brass star, black boots, warm cream face, round dark eyes and a tiny curled carved mustache. Sturdy classic European winter cabaret toy craftsmanship. Readable at miniature scale, simple chunky shapes, gently worn lacquer painted texture, limited detail. Front-facing perfectly upright A pose, both empty mitten hands clearly separated from hips, arms straight forty degrees outward from torso, straight slightly spaced legs and both boot soles level, bilateral symmetry. All body parts connected. No props, no pedestal, no background, no shadow, no loose clothing, no text. Orthographic front view with soft even studio illumination, whole figure with margin, transparent background.",
+    "background": "transparent",
+    "quality": "medium",
+    "width": 1024,
+    "height": 1024
+  },
+  "output": {
+    "format": "glb",
+    "sha256": "75aed5743b2fdfbaf83eea8db5535a39fc7baa01d90f1427f49e515481e1208b",
+    "generationId": "01a279f4-fc15-746b-95d8-194cf8151047"
+  },
+  "edits": [
+    {
+      "kind": "tripo-studio",
+      "at": "2026-12-15T15:17:13.8274820+00:00",
+      "from": [
+        {
+          "file": "Keeper.png",
+          "sha256": "c973b29e767b3dc4e514444789ab636b0eccacd3e791670791e8d07c804da36d"
+        }
+      ],
+      "detail": "Direct Tripo Studio MCP, separate from Unity billing. Smart Mesh P2 Nexus-v2.0-20260801, 2K base color, Unity biped. Model 01a27a33-d7e5-79bb-af4a-d1f302e7ec9f, rig 01a27a37-30b1-7a13-a91f-77d97b65cd7b, original Tripo export 01a27a43-c138-7d19-8963-1c1c3b02b0c9. No animation in this file."
+    }
+  ],
+  "createdAt": "2026-12-15T15:17:13.8274820+00:00"
+}
