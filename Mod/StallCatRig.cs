@@ -1,0 +1,620 @@
+using Intent = StarlightCabaret.StallCatRoam.Intent;
+using Reaction = StarlightCabaret.StallCatReaction.Kind;
+using Pose = StarlightCabaret.StallCatRoute.Pose;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static StarlightCabaret.StallCatRoute;
+
+namespace StarlightCabaret
+{
+    // Authoring/shopcat/build.py exports a translation-only rest pose in parent-first order.
+    // One skin, one material. The paws are placed in the cat's frame so the body can lean over them.
+    internal sealed class StallCatRig
+    {
+        internal readonly Transform Root, Head;
+        readonly Transform rump, loin, chest, charm, scarf, jaw, mouth, tongue, yarn;
+        readonly SkinnedMeshRenderer draw;
+        readonly Quaternion[] tailBind;
+        readonly Vector3[] shoulder, knee, heel, foot;
+        readonly StallCatEyes eyes;
+        readonly Transform[] ears, tail, thighs, shins, hocks, paws;
+        float look, lift, alert, affection, jolt, bellResponse, strokingTime, saleWave, reachBell;
+        float jawOpen, earFocus, lookSpeed, liftSpeed, lead, trail, cloth, clothSpeed, pendant, pendantSpeed;
+        readonly float[] tailPitch = new float[12], tailYaw = new float[12];
+        bool posed, petting;
+        Intent previousMode;
+        float sitWeight, sniffWeight, rubWeight, huntWeight, lastYaw, yawBlend;
+        float napWeight, stretchWeight, pivotTime, pivotDuration;
+        bool houseTurn;
+        float legProximity;
+        internal float LegDistance = float.PositiveInfinity;
+        readonly bool[] grounded = new bool[4];
+        readonly Vector3[] contactPoint = new Vector3[4];
+        Quaternion headOrientation;
+        internal const float Scale = .84f;
+        const float Tau = 2 * Mathf.PI;
+
+        internal StallCatRig(Transform parent, List<Object> owned)
+        {
+            var src = new StaticGltf("Grounds.StallCat.glb");
+            var doc = src.Document;
+            Root = new GameObject("Stall cat").transform;
+            Root.SetParent(parent, false);
+            Root.localScale = Vector3.one * Scale;
+            var skin = (Newtonsoft.Json.Linq.JArray)doc["skins"][0]["joints"];
+            var bones = new Transform[skin.Count];
+            var bind = new Matrix4x4[bones.Length];
+            var parents = new Transform[bones.Length];
+            var names = new Dictionary<string, Transform>();
+            for (int i = 0; i < bones.Length; i++)
+            {
+                var n = doc["nodes"][(int)skin[i]];
+                var t = bones[i] = new GameObject((string)n["name"]).transform;
+                names.Add(t.name, t);
+                t.SetParent(parents[i] ? parents[i] : Root, false);
+                var p = n["translation"];
+                t.localPosition = new Vector3((float)p[0], (float)p[1], -(float)p[2]);
+                bind[i] = t.worldToLocalMatrix * Root.localToWorldMatrix;
+                if (n["children"] != null) foreach (int child in n["children"]) parents[child] = t;
+            }
+            Transform[] Group(string name, int count)
+            {
+                var parts = new Transform[count];
+                for (int i = 0; i < count; i++) parts[i] = names[name + i];
+                return parts;
+            }
+            rump = names["Rump"]; loin = names["Loin"]; chest = names["Chest"]; Head = names["Head"]; charm = names["Charm"];
+            scarf = names["Scarf"]; jaw = names["Jaw"]; mouth = names["Mouth"]; tongue = names["Tongue"];
+            yarn = names["Yarn"];
+            ears = Group("Ear", 2); tail = Group("Tail", 12);
+            tailBind = new Quaternion[tail.Length];
+            for (int i = 0; i < tail.Length; i++)
+                tailBind[i] = Quaternion.FromToRotation(tail[Mathf.Min(i+1, tail.Length-1)].localPosition, Vector3.back);
+            thighs = Group("Thigh", 4); shins = Group("Shin", 4); paws = Group("Paw", 4);
+
+            hocks = new[] { names["Hock2"], names["Hock3"] };
+            Vector3[] BindPoints(Transform[] chain) =>
+                System.Array.ConvertAll(chain, b => Root.InverseTransformPoint(b.position));
+            shoulder = BindPoints(thighs); knee = BindPoints(shins); heel = BindPoints(hocks); foot = BindPoints(paws);
+            var mesh = new Mesh(); owned.Add(mesh);
+            src.FillMesh(mesh, 0, false);
+            mesh.bindposes = bind;
+            var primitive = doc["meshes"][0]["primitives"][0];
+            mesh.boneWeights = src.SkinWeights(primitive["attributes"]);
+            src.AddBlink(mesh, primitive);
+            var coat = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Tabby coat", filterMode = FilterMode.Trilinear };
+            owned.Add(coat);
+            if (!coat.LoadImage(src.ImageBytes(doc["images"][0]), false))
+                throw new System.IO.InvalidDataException("Invalid stall cat coat");
+            coat.Compress(true); coat.Apply(true, true);
+            var mat = new Material(WardrobeModels.LitShader()) { name = "Winter tabby" }; owned.Add(mat);
+            foreach (var key in new[] { "_MainTex", "_BaseMap", "_EmissionMap" })
+                if (mat.HasProperty(key)) mat.SetTexture(key, coat);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.SetColor("_EmissionColor", new Color(1.24f, 1.04f, .90f) * NightLevels.Glow);
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            foreach (var key in new[] { "_Smoothness", "_Glossiness" })
+                if (mat.HasProperty(key)) mat.SetFloat(key, .19f);
+            draw = Root.gameObject.AddComponent<SkinnedMeshRenderer>();
+            eyes = new StallCatEyes(Group("Iris",2),Group("Eye",2),draw);
+            draw.sharedMesh = mesh; draw.sharedMaterial = mat;
+            draw.bones = bones; draw.rootBone = Root; draw.quality = SkinQuality.Bone4;
+            draw.localBounds = new Bounds(new Vector3(0, .31f, -.10f), new Vector3(1.34f, 1.08f, 1.34f));
+            draw.shadowCastingMode = ShadowCastingMode.On;
+            mesh.UploadMeshData(true);
+        }
+
+        static float Accent(float at, float start, float peak, float end) =>
+            Ease((at-start)/(peak-start))*Ease((end-at)/(end-peak));
+
+        static float Shake(float age) => Accent(age,0,.17f,.59f)*Mathf.Sin(age*28);
+
+        // Animate the response relative to the stroke, independent of when the guest arrived.
+        // The route clock can stop in any phase of a stride.
+        internal void Animate(Pose p, float t, float dt, Vector3? interest, float pet, float surprise,
+                              bool bell, float hello = 0, float call = 0, StallCatReaction response = default)
+        {
+            // An outdoor approach can arrive at the counter from any angle.
+            // Finish that pivot before taking the first step of the indoor routine.
+            if (posed && previousMode!=Intent.None && p.Mode==Intent.None && p.Gait==null && !p.Jumping)
+            {
+                houseTurn=true;
+                yawBlend=Mathf.DeltaAngle(p.Yaw,lastYaw);
+                pivotTime=0;
+                pivotDuration=.19f+Mathf.Abs(yawBlend)/316;
+            }
+            if (houseTurn)
+            {
+                pivotTime+=dt;
+                float u=Mathf.Clamp01(pivotTime/pivotDuration);
+                p.Yaw+=yawBlend*(1-Ease(u));
+                p.Steps=new StallCatFootwork(Ease(u),0,-yawBlend);
+                p.Turn=-Mathf.Clamp(yawBlend/100,-1,1)*Mathf.Sin(Mathf.PI*u);
+                p.Rest*=Ease(u);
+                if (u>=1 || p.Jumping || p.Gait!=null) houseTurn=false;
+            }
+            lastYaw=p.Yaw;
+            previousMode=p.Mode;
+            Root.localPosition = p.At;
+            Root.localRotation = Quaternion.Euler(p.Pitch, p.Yaw, 0);
+            bool playing = response.Event == Reaction.Play;
+            float age = response.Age;
+            float play = playing ? Ease(age/.32f)*Ease((StallCatReaction.Duration-age)/.36f) : 0;
+            Vector3 ball = Vector3.zero;
+            float roll = 0, size = 0;
+            if (playing)
+            {
+                ball = response.Ball(out roll,out size);
+                interest = Root.TransformPoint(ball);
+            }
+            else
+            {
+                yarn.localPosition = Vector3.zero;
+                yarn.localScale = Vector3.one*.001f;
+            }
+
+            float load = playing ? Accent(age,.28f,.71f,1.02f)+Accent(age,1.39f,1.71f,1.99f)
+                +Accent(age,2.24f,2.79f,3.12f) : 0;
+            float pin = response.Pulse(Reaction.Play,2.79f,3.08f,3.92f);
+            float wiggle = response.Pulse(Reaction.Play,2.13f,2.57f,2.93f)*Mathf.Sin(age*24);
+            float sideOfBall = response.Familiar ? -1 : 1;
+            float first = response.Pulse(Reaction.Play,.67f,.98f,1.37f);
+            float second = response.Pulse(Reaction.Play,1.59f,1.92f,2.24f);
+            float reach = first+second+pin;
+            float peer = response.Pulse(Reaction.Visitor,.1f,.46f,1.26f);
+            float blinkBack = response.Pulse(Reaction.Visitor,.91f,1.23f,1.8f);
+            float shy = response.Pulse(Reaction.Rush,0,.19f,1.02f);
+            float listen = response.Pulse(Reaction.Listen,.04f,.33f,1.54f);
+            float scent = response.Pulse(Reaction.Scent,.13f,.57f,1.67f)*p.Rest;
+            float cold = response.Pulse(Reaction.Snow,.32f,.67f,1.32f);
+            float recoil = response.Pulse(Reaction.Scent,.88f,1.09f,1.66f)*p.Rest;
+            float shakePaw = response.Pulse(Reaction.Snow,.66f,1.04f,1.51f)*p.Rest;
+            float startBack = shy*p.Rest;
+            float stalk = response.Pulse(Reaction.Track,.07f,.45f,1.46f)*p.Rest;
+            float blend = 1-Mathf.Exp(-8*dt);
+            alert = Mathf.Lerp(alert, interest.HasValue ? 1 : 0, blend);
+            jolt = Mathf.Lerp(jolt, surprise, 1-Mathf.Exp(-19*dt));
+            if (pet>0 && !petting) strokingTime = 0;
+            petting = pet > 0;
+            if (response.Event == Reaction.Stroke) strokingTime = age;
+            else if (petting || affection>.001f) strokingTime += dt;
+            affection = Mathf.Lerp(affection, pet, blend);
+            // Ease out of interrupted poses independently. Keep the spine and
+            // muzzle following through after the next foot has taken the load.
+            float contact=p.Mode==Intent.Rub ? Ease(p.Progress/.32f)*Ease((1-p.Progress)/.43f) : 0;
+            rubWeight=Mathf.Lerp(rubWeight,contact*p.Side*(1-affection),1-Mathf.Exp(-13*dt));
+            huntWeight=Mathf.Lerp(huntWeight,p.Mode==Intent.Chase?1:0,1-Mathf.Exp(-10*dt));
+            float cheek=Mathf.Abs(rubWeight);
+            float besideLeg=p.Gait!=null ? Ease((.83f-LegDistance)/.26f) : 0;
+            legProximity=Mathf.Lerp(legProximity,besideLeg,1-Mathf.Exp(-12*dt));
+            float bound=p.Mode==Intent.Pounce ? Accent(p.Elapsed,.16f,.394f,.561f) : 0;
+            float coil=p.Mode==Intent.Pounce ? Accent(p.Elapsed,0,.15f,.36f) : 0;
+            float catchSnow=p.Mode==Intent.Pounce ? Accent(p.Elapsed,.285f,.56f,1.22f)*(1-affection) : 0;
+            float reachSnow=0;
+            if (p.Mode==Intent.Pounce && interest.HasValue)
+            {
+                // Measure from the near surface of the grounded sphere. The
+                // shoulders reach out over the haunches, leaving the rear
+                // paws where the gait planted them.
+                float gap=Vector3.Dot(interest.Value-Root.position,Root.forward);
+                float spring=Ease((p.Elapsed-.18f)/.32f)*Ease((1.17f-p.Elapsed)/.34f);
+                float radius=Mathf.Clamp(interest.Value.y-Root.position.y+.016f,.08f,.29f);
+                reachSnow=Mathf.Clamp(gap-radius-.208f,0,.061f)*spring*(1-affection);
+            }
+            float calm = (1-alert)*(1-affection)*(1-play);
+            float walk = p.Walk*(1-affection);
+            // A pivot needs quick steps, but the cat does not stretch forward
+            // into the ball or a visitor until it actually starts travelling.
+            float extension=walk*(1-.74f*Mathf.Abs(p.Turn));
+            float cycle = p.Stride*Tau;
+            float breath = Mathf.Sin(t*2.64f+.27f*Mathf.Sin(t*.8f));
+            float turn = p.Turn*(1-affection);
+            lead = Mathf.Lerp(lead, turn, 1-Mathf.Exp(-14*dt));
+            trail = Mathf.Lerp(trail, lead, 1-Mathf.Exp(-6*dt));
+
+            float blanket = p.Act == Activity.Blanket ? p.Rest*calm : 0;
+            float napGoal=blanket*Ease((p.Remaining-2.46f)/1.15f);
+            napWeight=posed?Mathf.Lerp(napWeight,napGoal,1-Mathf.Exp(-10*dt)):napGoal;
+            float sleep=napWeight;
+            float yawn = StallCatCues.Yawn(p)*calm;
+            float stretchGoal=blanket*Ease((p.Elapsed-7.65f)/.83f);
+            stretchWeight=Mathf.Lerp(stretchWeight,stretchGoal,1-Mathf.Exp(-15*dt));
+            float stretch=stretchWeight<.025f && stretchGoal==0?0:stretchWeight;
+            float wash = p.Act == Activity.Wash ? p.Rest*Ease((p.Remaining-1.49f)/.43f)*calm : 0;
+            // A quick shake travels from the nose to the ears and then the shoulders.
+            float dry = p.Act == Activity.Wash ? p.Elapsed-5.34f : -1;
+            float shakeHead = Shake(dry)*calm, shakeEars = Shake(dry-.047f)*calm;
+            float shakeChest = Shake(dry-.101f)*calm;
+            if (response.Event == Reaction.Snow)
+            {
+                shakeHead += Shake(age-.29f);
+                shakeEars += Shake(age-.34f);
+                shakeChest += Shake(age-.41f);
+            }
+            float groom = StallCatCues.Groom(p);
+            float lick = wash*Accent(groom,.02f,.22f,.40f);
+            float wipe = wash*Accent(groom,.32f,.57f,.93f);
+            float sniffGoal=p.Act==Activity.Sniff ? p.Rest*calm : 0;
+            sniffWeight=Mathf.Lerp(sniffWeight,sniffGoal,1-Mathf.Exp(-14*dt));
+            float sniff=sniffWeight;
+            float scoop = p.Act == Activity.Sniff && !p.Inside ? calm*Accent(p.Elapsed,.61f,.98f,1.33f) : 0;
+            float nose = sniff*(.63f*Mathf.Sin(13*p.Elapsed)+.37f*Mathf.Sin(22*p.Elapsed));
+            float sitGoal = p.Act == Activity.Wash || p.Act == Activity.Greet ? p.Rest*(1-play)*(1-.78f*affection)*(1-stalk) : 0;
+            sitWeight=Mathf.Lerp(sitWeight,sitGoal,1-Mathf.Exp(-14*dt));
+            float sit=p.Gait==null && sitGoal==0 && sitWeight<.04f ? 0 : sitWeight;
+            float bellTime = p.Elapsed-1.46f;
+            float investigate = p.Act == Activity.Bell && bell ? p.Rest*(1-affection) : 0;
+            float wantTap = investigate*Ease((bellTime+.58f)/.26f)*Ease((.54f-bellTime)/.37f);
+            reachBell = Mathf.Lerp(reachBell,wantTap,1-Mathf.Exp(-23*dt));
+            float tap = reachBell*Ease((bellTime+.24f)/.23f)*Ease((.28f-bellTime)/.23f);
+            float flick = investigate*Ease(bellTime/.2f)*Ease((1.35f-bellTime)/.71f);
+            bellResponse = Mathf.Lerp(bellResponse, flick, blend);
+            float shake = Mathf.Sin(21*bellTime)*bellResponse;
+            float wave = Accent(1-hello,.1f,.38f,.84f)*p.Rest*(1-affection)*(1-wash)*(1-sleep);
+            saleWave = Mathf.Lerp(saleWave,wave,1-Mathf.Exp(-15*dt));
+
+            float knead = strokingTime*8.6f;
+            float nuzzle = Accent(strokingTime,.04f,.5f,1.08f)-Accent(strokingTime,.9f,1.49f,2.24f);
+            float trust = response.Familiar ? 1 : 0;
+            float handSniff = affection*(1-trust)*Accent(strokingTime,0,.27f,.69f);
+            float rub = affection*nuzzle*(1-.84f*handSniff)*(1+.29f*trust);
+            float headBump = affection*trust*Accent(strokingTime,.01f,.39f,.85f);
+            float arch = affection*(.63f+.37f*Mathf.Sin(knead-.72f));
+            float curious = p.Act == Activity.Greet ? p.Rest*Accent(p.Elapsed,.62f,1.34f,2.49f)*calm : 0;
+
+            // Stagger the withers and hips by the hind-to-front foot delay. The chest
+            // rolls over the planted foreleg when the other paw reaches up to groom.
+            float fore = walk*Mathf.Sin(cycle-.74f);
+            float hind = walk*Mathf.Sin(cycle+.58f);
+            float crouch = p.Gather+p.Crouch+.53f*jolt+.68f*shy+.44f*stalk+.85f*load+.48f*pin;
+            float low = .105f*sleep;
+            float press = .034f*crouch;
+            float balance = wash+scoop+shakePaw-reachBell-saleWave-startBack+sideOfBall*(second-first);
+            var hips = new Vector3(.014f*hind-.005f*rub-.01f*trail,
+                .209f+.003f*breath-.007f*walk*Mathf.Cos(2*cycle+1.1f)-low-.087f*sit+.019f*stretch
+                -press-.017f*p.Gather+.013f*p.Push+.015f*p.Land+.01f*arch,
+                -.093f+.017f*sleep-(p.OnCounter ? .004f : .022f)*p.Gather-.014f*p.Hop);
+            var shoulders = new Vector3(.015f*fore+.018f*balance+.009f*rub-.021f*sleep+.014f*lead,
+                .216f+.006f*breath-.011f*walk-.006f*walk*Mathf.Cos(2*cycle-1.48f)-low+.01f*sit-.084f*stretch
+                -.059f*sniff+.013f*arch-press-.015f*p.Crouch+.03f*p.Push-.016f*p.Land-.009f*curious,
+                .094f+.018f*extension-.039f*sit+.043f*stretch+.031f*tap+.01f*call+.018f*p.Hop-.014f*p.Gather+.018f*p.Crouch+.017f*sniff);
+            hips += new Vector3(.026f*wiggle,.012f*load-.018f*shy,-.023f*load-.034f*shy+.019f*pin);
+            shoulders += new Vector3(.024f*rub-.017f*wiggle, -.033f*load-.046f*pin-.019f*stalk
+                -.043f*scent+.022f*recoil-.021f*shy+.011f*peer+.013f*headBump, .028f*reach+.034f*scent-.059f*recoil-.053f*shy-.028f*jolt
+                +.017f*handSniff+.021f*headBump-.014f*load);
+            float run=p.Run*(1-affection);
+            hips+=new Vector3(-.014f*rubWeight,.014f*cheek-.029f*coil+.023f*bound-.012f*catchSnow
+                +.011f*run*Mathf.Cos(2*cycle),-.018f*coil+.028f*catchSnow-.012f*run);
+            shoulders+=new Vector3(.015f*rubWeight,.009f*cheek-.046f*coil+.035f*bound-.034f*catchSnow
+                -.018f*huntWeight+.011f*run*Mathf.Cos(2*cycle-.9f),-.016f*catchSnow+.021f*bound-.013f*coil+.016f*run);
+            shoulders.z+=reachSnow/Scale;
+            var pelvis = Quaternion.Euler(-3*hind+5*p.Gather,-8*hind-8*trail+11*wiggle,5*hind-4*trail);
+            var ribcage = Quaternion.Euler(9*stretch-12*sit+7*load+9*pin+5*stalk+10*sniff-7*p.Push+6*p.Land+3*p.Crouch,
+                7*fore+9*rub+11*rubWeight-19*sleep+9*lead-7*wash+6*shakeChest,5*fore+4*rub-5*balance-5*lead+4*shakeChest);
+            rump.localPosition = hips;
+            rump.localRotation = pelvis;
+            chest.localPosition = Quaternion.Inverse(pelvis)*(shoulders-hips);
+            chest.localRotation = Quaternion.Inverse(pelvis)*ribcage;
+            // Bow the back independently of the ribcage. The midline follows the
+            // hips later than the shoulders through a turn and straightens in flight.
+            Vector3 mid = (hips+shoulders)*.5f + new Vector3(
+                .009f*trail-.008f*(hind+fore), .008f*sit+.019f*arch+.013f*crouch+.022f*cheek-.012f*p.Hop
+                -.018f*stretch+.003f*breath,0);
+            loin.localPosition = Quaternion.Inverse(pelvis)*(mid-hips);
+            float slope = Mathf.Atan2(hips.y-shoulders.y,shoulders.z-hips.z)*Mathf.Rad2Deg;
+            loin.localRotation = Quaternion.Inverse(pelvis)*Quaternion.Euler(.65f*slope,4*lead-5*sleep,2*hind);
+            if (playing)
+            {
+                yarn.SetPositionAndRotation(Root.TransformPoint(ball),Root.rotation*Quaternion.Euler(
+                    ball.z*Mathf.Rad2Deg/.041f,17,roll));
+                yarn.localScale = Vector3.one*Mathf.Max(.001f,size);
+            }
+            Accessories(p,dt,walk,cycle,fore,breath,stretch,rub,turn);
+
+            // Head leads the turn. Stabilise the horizon in flight and keep the
+            // muzzle over the lifting paw during the lick and the cheek wipe.
+            Vector3 gaze = interest.HasValue ? Root.InverseTransformPoint(interest.Value)-new Vector3(0,.32f,.14f) : Vector3.forward;
+            // Keep looking over the same shoulder while a guest passes behind.
+            float bearing = Mathf.Atan2(gaze.x,gaze.z)*Mathf.Rad2Deg;
+            if (Mathf.Abs(bearing)>155 && Mathf.Abs(look)>28) bearing = Mathf.Sign(look)*155;
+            float yaw = Mathf.Clamp(bearing,-56,56);
+            if (playing) yaw = Mathf.Atan2(ball.x,.153f)*Mathf.Rad2Deg;
+            float pitch = Mathf.Clamp(Mathf.Atan2(gaze.y,new Vector2(gaze.x,gaze.z).magnitude)*Mathf.Rad2Deg,-15,32);
+            float attention = (1-.83f*p.Hop)*(1-.78f*tap)*(1-.37f*affection);
+            if (playing) pitch = Mathf.Clamp((ball.y-.274f)*142,-35,16);
+            float hunt=Mathf.Clamp01(play+huntWeight+catchSnow);
+            if (p.Mode==Intent.Pounce) {yaw=0; pitch=-16;}
+            eyes.Focus(dt,yaw*attention,pitch*attention,look,lift,alert,hunt);
+            look = Mathf.SmoothDamp(look,yaw*attention,ref lookSpeed,playing?.075f:.136f,playing?380:245,dt);
+            lift = Mathf.SmoothDamp(lift,pitch*attention,ref liftSpeed,.148f,168,dt);
+            float scan = Mathf.Repeat(t,9.7f);
+            float glance = (12*Accent(scan,.36f,1.08f,2.9f)-19*Accent(scan,4.05f,4.57f,6.25f)
+                +7*Accent(scan,6.45f,7.2f,8.86f))*p.Rest*calm*(1-sleep)*(1-wash)*(1-investigate);
+            float nod = affection*(5*Accent(strokingTime,.12f,.52f,1.14f)+6*Accent(strokingTime,1.19f,1.75f,2.31f));
+            Head.localPosition = new Vector3(.019f*rub-.023f*wash-.013f*sleep+.012f*sniff*Mathf.Sin(5*p.Elapsed),
+                .098f-.025f*walk-.064f*sleep-.036f*wash-.03f*sniff+.008f*arch+.013f*yawn+.005f*nose-.009f*lick
+                +.004f*walk*Mathf.Cos(2*cycle-1.6f)-.006f*curious,
+                .021f+.013f*tap+.025f*stretch+.028f*sniff+.051f*extension+.036f*sleep+.013f*curious);
+            Head.localPosition += new Vector3(.009f*rub+.013f*rubWeight, .004f*scent*Mathf.Sin(19*age)
+                +.01f*cheek-.016f*huntWeight-.017f*catchSnow-.018f*pin-.014f*scent-.021f*shy+.012f*headBump-.009f*handSniff, .014f*scent+.018f*handSniff+.008f*play);
+            Head.localRotation = Quaternion.Euler(13*sleep+8*walk-12*cheek+9*catchSnow+21*scent-18*recoil+13*shy+6*load+6*stalk-6*peer-8*headBump+11*handSniff+29*wash+9*lick-10*wipe+34*sniff+6*nose
+                +19*tap+12*investigate+12*bellResponse-17*stretch-lift-4*affection-nod-8*jolt+10*sit
+                -24*yawn-6*call+3*curious-2*walk*Mathf.Cos(2*cycle-.5f)-.55f*p.Pitch,
+                look+18*rubWeight-13*sleep-12*wash+11*wipe+21*shakeHead-13*scoop+glance+19*turn-10*trail-4*fore+10*rub+10*sniff*Mathf.Sin(5*p.Elapsed),
+                33*sleep-25*rubWeight+18*rub+21*listen+9*peer-9*shy+6*stalk+14*wipe-13*shakeHead+16*bellResponse+1.6f*breath-7*call-6*sniff-15*curious+4*lead-4.6f*fore);
+            // Filter in world space so chest roll and head tracking cannot
+            // add up to a single-frame whip during a change of target.
+            if (posed && p.Gait!=null)
+                Head.rotation=Quaternion.RotateTowards(headOrientation,Head.rotation,365*Mathf.Min(dt,.04f));
+            headOrientation=Head.rotation;
+            Face(t,call,sleep,yawn,lick,wipe,curious,shakeEars,Mathf.Max(cold,Accent(dry,0,.14f,.56f)*calm),
+                p,blinkBack,shy,listen,handSniff,hunt,dt,cheek);
+
+            for (int i=0; i<4; i++)
+            {
+                bool rear = i>=2;
+                float side = i%2==0 ? -1 : 1;
+                float twist,toe;
+                Vector3 offset=p.Gait!=null ? p.Gait.Offset(i,out twist,out toe)
+                    : p.Steps.Offset(i,foot[i],p.Yaw,out twist,out toe);
+                offset *= 1-affection;
+                if (p.Walk>0 || p.Turn!=0)
+                    offset.y += .022f*4*affection*(1-affection);
+                twist *= 1-affection;
+                toe *= 1-affection;
+                // The hind toes push off last and trail behind. Forelegs fold
+                // near the apex, extend for contact and take the landing first.
+                float tuck = Accent(p.Flight,.14f,.48f,.85f);
+                if (rear)
+                {
+                    float fold = Ease((sit+sleep-(i==2 ? 0 : .28f))/.72f);
+                    offset.y += .021f*4*fold*(1-fold);
+                    offset.z += (.077f*sit+.036f*sleep)*fold-.076f*p.Hop+.077f*tuck+.044f*p.Land;
+                    offset.y += .069f*tuck+.049f*p.Land;
+                    toe += 49*p.Hop-18*tuck-13*p.Land;
+                }
+                else
+                {
+                    float stretchPaw = stretch*Ease((p.Elapsed-7.57f-(i==1?.21f:0))/.6f);
+                    offset.z += .092f*stretchPaw+(.067f-.012f*side)*sleep+.036f*p.Push+.109f*p.Hop-.071f*tuck;
+                    offset.y += .069f*p.Push+.061f*tuck+.016f*p.Hop+.02f*stretchPaw*(1-stretchPaw)*4;
+                    toe += 28*p.Push+32*tuck-13*p.Hop;
+                    offset.x += (-.015f-side*.026f)*sleep;
+                    twist -= 22*sleep;
+                    float pressPaw = Mathf.Max(0,side*Mathf.Sin(knead))*affection;
+                    offset.y += .036f*pressPaw;
+                    offset.z += .017f*pressPaw;
+                    toe -= 12*pressPaw;
+                    offset.z -= .012f*play;
+                    offset.y += .018f*4*play*(1-play);
+                }
+                if (!rear)
+                {
+                    offset.z+=.13f*catchSnow+.056f*bound+reachSnow/Scale;
+                    offset.y+=.104f*bound+.018f*catchSnow;
+                    offset.x-=side*.021f*catchSnow;
+                    toe+=29*bound-7*catchSnow;
+                }
+                else offset.y+=.025f*bound;
+                var target = foot[i]+offset;
+                if (i==0 && scoop>0)
+                {
+                    // Reach forward, touch the snow, pull a little toward the chest.
+                    float liftPaw = Accent(p.Elapsed,.61f,.803f,1.01f);
+                    float drawBack = Accent(p.Elapsed,1.01f,1.205f,1.37f);
+                    target.y += calm*(.055f*liftPaw+.013f*drawBack);
+                    target.z += .093f*scoop;
+                    target.x -= .021f*scoop;
+                    toe -= 22*liftPaw*calm;
+                }
+                if (i==0 && wash>0)
+                {
+                    // Place the upper edge of the paw under the tongue, then stroke
+                    // across cheek and ear. Author the arc in the skull's local frame.
+                    float across = Ease((groom-.5f)/.3f)*wipe;
+                    Vector3 pad = new Vector3(-.048f+.035f*lick-.044f*wipe-.016f*across,
+                        -.071f+.034f*lick+.111f*wipe-.033f*across,
+                        .122f+.013f*lick-.043f*wipe-.035f*across);
+                    Vector3 atFace = Root.InverseTransformPoint(Head.TransformPoint(pad));
+                    target = Vector3.Lerp(target,atFace-new Vector3(0,.03f,.008f),wash);
+                    toe -= 69*wash+15*wipe;
+                }
+                if (i==1)
+                {
+                    // A single high reach, then rake down after a falling fleck.
+                    float rake = Ease((.64f-hello)/.27f);
+                    target.y += .112f*reachBell-.052f*tap+.052f*bellResponse+.017f*shake
+                        + saleWave*(.182f-.103f*rake)+.07f*startBack;
+                    target.z += .054f*reachBell+.143f*tap+.035f*bellResponse+(.068f+.062f*rake)*saleWave-.039f*startBack;
+                    target.x -= .051f*tap + (.084f*rake-.036f)*saleWave;
+                    toe -= 24*reachBell-26*tap+saleWave*(53-66*rake)-23*startBack+20*shake;
+                }
+                if (i==0 && shakePaw>0)
+                {
+                    float flickSnow = shakePaw*Mathf.Sin(32*age);
+                    target += new Vector3(-.031f*shakePaw,.091f*shakePaw+.017f*flickSnow,.047f*shakePaw+.023f*flickSnow);
+                    toe += 37*shakePaw+28*flickSnow;
+                }
+                if (playing && !rear)
+                    PlayPaw(age,side,sideOfBall,ref target,ref toe,ref twist);
+                Vector3 at = rear ? hips : shoulders;
+                var anchor = at + (rear ? pelvis : ribcage)*(shoulder[i]-(rear ? new Vector3(0,.209f,-.093f) : new Vector3(0,.216f,.094f)));
+                // The scapula slides over the ribs during recovery. The loaded
+                // shoulder rises as the weight moves onto that leg.
+                anchor.z += offset.z*(rear ? .14f : .32f);
+                if (!rear)
+                {
+                    anchor.y += .009f*fore*side + .22f*offset.y*walk;
+                    anchor.x += .006f*walk*side;
+                }
+                // Sit, spring and gait offsets are composed above. Preserve the
+                // final contact through the last millimetre of a weight shift,
+                // including when a player interrupts a sit halfway through.
+                bool down=p.Gait!=null && target.y<=foot[i].y+.0012f;
+                var local=Root.localRotation*(target*Scale)+Root.localPosition;
+                if (down && grounded[i])
+                {
+                    var pinned=Quaternion.Inverse(Root.localRotation)*(contactPoint[i]-Root.localPosition)/Scale;
+                    if ((pinned-foot[i]).sqrMagnitude<.18f*.18f)
+                    {
+                        target.x=pinned.x;
+                        target.z=pinned.z;
+                    }
+                    else
+                    {
+                        // A late correction beyond reach takes a recovery step.
+                        target.y+=.018f;
+                        down=false;
+                    }
+                }
+                if (down && !grounded[i]) contactPoint[i]=local;
+                grounded[i]=down;
+                Leg(i,anchor,target,toe,twist);
+            }
+            Tail(p,t,dt,walk,fore,sleep,sit,rub,Mathf.Clamp01(.51f*load+stalk+play*.85f+.82f*huntWeight+.55f*catchSnow),wiggle);
+            posed = true;
+        }
+
+        static void PlayPaw(float age, float side, float sideOfBall, ref Vector3 target, ref float toe, ref float twist)
+        {
+            // Load the opposite shoulder, cock this wrist, then swipe
+            // inward. The final short spring traps the wool under one paw.
+            bool leadPaw = side == sideOfBall;
+            float hit = leadPaw ? StallCatReaction.First : StallCatReaction.Second;
+            float time = age-hit;
+            float swing = Accent(time,-.28f,-.103f,.026f);
+            float sweep = Ease((time+.19f)/.19f)*Ease((.32f-time)/.32f);
+            float inward = Accent(time,0,.093f,.32f);
+            float catchPaw = Ease((age-(leadPaw?2.77f:2.84f))/.204f)*Ease((4.02f-age)/.36f);
+            target += new Vector3(side*(.042f*swing+.049f*sweep-.075f*inward),
+                .089f*swing+.02f*sweep+.026f*inward, .021f*swing+.055f*sweep+.028f*inward);
+            toe += -38*swing+14*inward;
+            twist -= side*28*inward;
+            float spring = Accent(age,2.73f,2.885f,3.037f);
+            target.y += .078f*spring+.038f*Accent(age,3.65f,3.815f,4.07f);
+            target.z += (leadPaw?.079f:.064f)*catchPaw;
+            target.x -= side*(leadPaw?.038f:.02f)*catchPaw;
+            if (leadPaw) target.y += .076f*catchPaw;
+            toe += 23*spring+(leadPaw?18:3)*catchPaw;
+        }
+
+        void Face(float t, float call, float sleep, float yawn, float lick, float wipe, float curious, float shake, float squeeze, Pose p,
+                  float blinkBack, float shy, float listen, float handSniff, float play, float dt, float cheek)
+        {
+            float closed=Mathf.Max(sleep,affection*(1-.95f*handSniff));
+            closed = Mathf.Max(closed,Mathf.Max(squeeze,blinkBack));
+            closed = Mathf.Max(closed,Mathf.Max(Mathf.Max(yawn,wipe),.55f*lick));
+            eyes.Lids(t,dt,closed,play,p.Hop,cheek);
+            earFocus=Mathf.Lerp(earFocus,Mathf.Clamp(look/46,-1,1)*alert,1-Mathf.Exp(-dt*10));
+            for (int i=0; i<2; i++)
+            {
+                float side = i==0 ? -1 : 1;
+                float earTime = Mathf.Repeat(t+i*2.75f,6.47f);
+                float twitch = Accent(earTime,.3f,.405f,.63f)-.38f*Accent(earTime,.53f,.69f,.92f);
+                float flatten = (i==0 ? wipe*20 : curious*13)+shy*25+listen*(i==0?18:-8);
+                twitch *= (1-play)*(1-.65f*sleep);
+                float swivel=12*earFocus+side*(6*cheek+4*blinkBack-7*play);
+                ears[i].localRotation = Quaternion.Euler(-10*sleep-32*jolt-29*shy+10*play-twitch*18-15*p.Hop+8*p.Crouch,
+                    swivel+8*lead-side*call*10+14*shake, -11*shake-side*(twitch*16+sleep*11+16*affection+jolt*26+10*yawn+flatten));
+            }
+            // Follow the voice with a soft jaw release. The mouth opens
+            // down from the lip seam, with the tongue following the jaw.
+            float request=Mathf.Max(call,Mathf.Max(yawn,lick*.58f));
+            jawOpen=Mathf.Lerp(jawOpen,request,1-Mathf.Exp(-dt*(request>jawOpen ? 23 : 14)));
+            float open=Mathf.Max(.001f,jawOpen);
+            jaw.localRotation = Quaternion.Euler(15*open,0,0);
+            mouth.localScale = new Vector3(Mathf.Sqrt(open),open,Mathf.Sqrt(open));
+            tongue.localScale = new Vector3(Mathf.Sqrt(open),open,open+1.8f*lick);
+            tongue.localRotation = Quaternion.Euler(-44*lick+7*yawn,0,0);
+        }
+
+        void Accessories(Pose p, float dt, float walk, float cycle, float sway, float breath,
+                         float stretch, float rub, float turn)
+        {
+            float recoil = 21*p.Push-19*p.Land+16*p.Crouch;
+            float swing = 15*Mathf.Sin(cycle-.5f)*walk-17*stretch+recoil;
+            float fringe = 16*Mathf.Sin(cycle-1.1f)*walk+8*p.Gather-23*p.Hop+12*p.Crouch;
+            pendant = Mathf.SmoothDamp(pendant,swing,ref pendantSpeed,.072f,520,dt);
+            cloth = Mathf.SmoothDamp(cloth,fringe,ref clothSpeed,.107f,420,dt);
+            charm.localRotation = Quaternion.Euler(pendant,0,12*sway+4*breath+17*(turn-trail));
+            scarf.localRotation = Quaternion.Euler(cloth,8*trail,-9*sway+5*rub-14*trail);
+        }
+
+        void Leg(int i, Vector3 anchor, Vector3 target, float toe, float twist)
+        {
+            void Place(Transform part, Vector3 point, Quaternion rotation) =>
+                part.SetPositionAndRotation(Root.TransformPoint(point),Root.rotation*rotation);
+            bool rear = i>=2;
+            var end = target;
+            if (rear)
+            {
+                // Digitigrade hind leg. The ankle rocks back and descends as
+                // the thigh folds under the abdomen, then rolls up on push-off.
+                float compression = Ease((.18f-(anchor.y-target.y))/.094f);
+                float trailing = Mathf.Clamp((anchor.z-target.z)/.105f,-1,1);
+                float angle = Mathf.Clamp(23+40*compression-25*trailing-.54f*toe, -12,77);
+                end += Quaternion.Euler(-angle,0,0)*Vector3.up*.061f;
+            }
+            var line = end-anchor;
+            float length = line.magnitude;
+            float limit = rear ? .157f : .202f;
+            if (length>limit)
+            {
+                anchor += line*(1-limit/length);
+                line = end-anchor;
+                length = limit;
+            }
+            // The stifle points forward, the foreleg elbow back. Bias the pole
+            // below a raised forepaw so it never flips when wiping the face.
+            var pole = rear ? new Vector3(.023f*(i==2?-1:1),line.z,Mathf.Max(.025f,-line.y))
+                : new Vector3(0,-line.z,Mathf.Min(-.018f,line.y));
+            float segment = rear ? .079f : .091f;
+            float bend = segment*segment-.25f*length*length;
+            float fold = Mathf.Sqrt(.00012f+.5f*(bend+Mathf.Sqrt(bend*bend+.00000019f)));
+            Vector3 joint = Vector3.Lerp(anchor,end,rear?.47f:.54f)+pole.normalized*Mathf.Min(.07f,fold);
+            joint.y = Mathf.Max(rear ? .066f : .047f,joint.y);
+            Place(thighs[i],anchor,Quaternion.FromToRotation(knee[i]-shoulder[i],joint-anchor));
+            Place(shins[i],joint,Quaternion.FromToRotation((rear?heel[i-2]:foot[i])-knee[i],end-joint));
+            if (rear) Place(hocks[i-2],end,Quaternion.FromToRotation(foot[i]-heel[i-2],target-end));
+            Place(paws[i],target,Quaternion.Euler(toe,twist,0));
+        }
+
+        void Tail(Pose p, float t, float dt, float walk, float sway, float sleep, float sit, float rub, float hunt, float wiggle)
+        {
+            float curl = p.OnCounter ? 0 : Mathf.Max(sleep*Ease((p.Elapsed-.38f)/.45f),sit)*(1-.7f*affection)*(1-legProximity);
+            float tight = p.Act == Activity.Blanket || p.OnCounter ? 1 : 0;
+            if (p.Jumping)
+            {
+                tight = p.Height < 0 ? 1-Ease(p.Flight*2) : Ease(p.Flight*2-1);
+                if (p.Act == Activity.Bell) tight += Ease(p.Flight*2-1);
+            }
+            float high = Mathf.Clamp01(.57f+.25f*legProximity+.32f*walk+.42f*affection+.22f*alert-.49f*p.Hop);
+            float tilt = 0;
+            for (int i=0; i<tail.Length; i++)
+            {
+                float k = i/(float)(tail.Length-1);
+                float wave = Mathf.Sin(t*2.7f-i*.31f);
+                float tip = Accent(Mathf.Repeat(t-.04f*i,4.3f),.8f,1.08f,1.68f);
+                float raised = i==0 ? 28+26*high : i<7 ? 4+4*high : -13+wave*3;
+                tilt += Mathf.Lerp(raised,i==0 ? 79 : i<6 ? 5 : -8+wave*3,tight);
+                float down = i<3 ? -31 : i<6 ? -15 : i<9 ? -4 : 1+wave*8;
+                float around = i<6 ? -47-19*i : -161-6*(i-6)+wave*6;
+                float yaw = (19*wave+12*sway+11*rub-(12+16*k)*trail+29*k*k*tip)*(1-.82f*tight);
+                yaw+=rubWeight*(16+44*k*k);
+                tilt+=3.1f*Mathf.Abs(rubWeight)*(i<5?1:-1);
+                float lag = posed ? 1-Mathf.Exp(-dt/(.038f+.109f*k)) : 1;
+                yaw += (32*Mathf.Sin(14*t-i*.42f)*k*k*hunt+11*wiggle)*(1-tight);
+                float pitch = tilt-69*hunt*(1-tight)+(18*tip+10*jolt)*k*k-19*p.Hop-15*p.Gather+11*p.Crouch;
+                // Tuck the tail forward clear of the samovar on the last take-off.
+                if (p.Act == Activity.Bell) pitch += (20+7*k)*Ease((1.23f-p.Remaining)/.6f)*tight;
+                tailPitch[i] = Mathf.Lerp(tailPitch[i],Mathf.Lerp(pitch,down,curl),lag);
+                tailYaw[i] = Mathf.Lerp(tailYaw[i],Mathf.Lerp(yaw,around,curl),lag);
+                tail[i].rotation = Root.rotation*Quaternion.Euler(tailPitch[i],tailYaw[i],0)*tailBind[i];
+            }
+        }
+    }
+}
