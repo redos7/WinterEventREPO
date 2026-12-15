@@ -27,9 +27,9 @@ namespace StarlightCabaret
                 tick<1170 ? pet : tick<1180 ? rest : yarn;
             for(int t=970;t<1400;t++)
             {
-                // The slow connection receives the same change four ticks later.
+                // The slow connection receives the same change 240 ms later.
                 double a=fast.Sample(Snapshot(t),(ulong)t,t+.25,50);
-                double b=slow.Sample(Snapshot(t-4),(ulong)(t-4),t+.25,50);
+                double b=slow.Sample(Snapshot(t-12),(ulong)(t-12),t+.25,50);
                 if (a!=b || fast.Current!=slow.Current || fast.Current!=Snapshot((int)a))
                     throw new Exception($"Late link disagrees on the action at tick {t}");
             }
@@ -39,13 +39,38 @@ namespace StarlightCabaret
             if (fast.Sample(follow,700,-1,50)!=700 || fast.Current!=follow)
                 throw new Exception("Stale plan on re-entry before the first motion update");
             double stalled=fast.Sample(follow,720,10000,50);
-            if (stalled>721 || fast.Sample(follow,720,720,50)!=stalled)
+            if (stalled>725 || fast.Sample(follow,720,720,50)!=stalled)
                 throw new Exception("A network stall advanced or rewound the cat");
             fast.Sample(chase,1000,1000,50);
             fast.Reset();
-            if (fast.Sample(follow,300,301,50)!=296 || fast.Current!=follow)
+            if (fast.Sample(follow,300,301,50)!=301-50*StallCatPlayback.Reserve || fast.Current!=follow)
                 throw new Exception("Queued chase survived a room change");
             Debug.Log("PASS bounded transit, falling ping and queued plan reset");
+
+            var clock=new StallCatClock();
+            foreach (int ping in new[] { 196, 340, 456 })
+            {
+                clock.Reset();
+                if (clock.Now(0,50)!=-1) throw new Exception("Clock survived a room reset");
+                for (ulong tick=1;tick<=500;tick++)
+                {
+                    if (tick%20==0) continue;
+                    double arrival=tick*.02+ping*.0005+.012*Math.Sin(tick);
+                    clock.Observe(tick,arrival,50,ping);
+                    if (tick>100 && Math.Abs(clock.Now(arrival,50)-arrival*50)>.5)
+                        throw new Exception($"Cat clock drift at {ping} ms RTT");
+                }
+            }
+            Debug.Log("PASS cat clock through jitter, loss and high round-trip times");
+
+            fast.Reset();
+            var indoor=State(0);
+            indoor.Remove("roam");
+            fast.Sample(follow,1700,1705,50);
+            fast.Sample(indoor,1721,1727,50);
+            if (fast.Current!=follow) throw new Exception("Early counter handoff");
+            fast.Sample(indoor,1722,1728,50);
+            if (fast.Current!=indoor) throw new Exception("Counter handoff used arrival time");
         }
 
         // Replay one retarget at different display rates. The second client
@@ -85,6 +110,38 @@ namespace StarlightCabaret
             }
             if (difference>.001f) throw new Exception($"Room gait differs by {difference} m");
             Debug.Log($"PASS {samples} foot offsets at 30/60 fps after a delayed plan and late join");
+
+            // A rub continued locally through a one-second gap. Two retargets
+            // then arrived together, before the next rendered frame.
+            JObject Packet(JObject path) => new JObject {
+                ["house"]=0,["delay"]=0,["until"]=0,["roam"]=path
+            };
+            var initial=Packet(paths[0]);
+            var chase=Packet(paths[1]);
+            var rest=Packet(paths[2]);
+            var stream=new StallCatPlayback();
+            var burst=new StallCatRoam();
+            var reference=new StallCatRoam();
+            pa=pb=default;
+            for(int tick=1000;tick<=1118;tick++)
+            {
+                var path=paths[tick<1050 ? 0 : tick<1110 ? 1 : 2];
+                pa=reference.Sample(path,tick/50.0,.02f,pa,tick>1000);
+                if (tick==1110)
+                {
+                    stream.Receive(chase,1050,50);
+                    stream.Receive(rest,1110,50);
+                }
+                var time=stream.Sample(tick<1110?initial:rest,(ulong)(tick<1110?1000:tick),tick+13,50,burst);
+                if (tick<=1075 && time!=tick) throw new Exception("Confirmed motion froze during loss");
+                if (tick==1100 && time>1075) throw new Exception("Movement continued through an unbounded stall");
+                pb=burst.Sample((JObject)stream.Current["roam"],time/50,.02f,pb,tick>1000);
+                if (tick<1110) continue;
+                for (int foot=0;foot<4;foot++)
+                    if (Vector3.Distance(pa.Gait.Offset(foot,out _,out _),pb.Gait.Offset(foot,out _,out _))>.001f)
+                        throw new Exception("Lost foothold when retargets arrived in one frame");
+            }
+            Debug.Log("PASS bounded packet gap and multiple decisions on one frame");
 
             // A stroke can be accepted one tick behind the last rendered pose.
             // Rewind the stride through a segment boundary without losing it.

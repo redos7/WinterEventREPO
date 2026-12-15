@@ -117,7 +117,7 @@ namespace StarlightCabaret
         // Keep a short history in room ticks. A new path often reaches two
         // players on different frames. Replay from the same last foothold
         // instead of integrating each client's render-time corrections.
-        const int History=20;
+        const int History=80;
         sealed class StepFrame
         {
             internal long Tick=-1;
@@ -175,23 +175,30 @@ namespace StarlightCabaret
             if (tick>lastPresented || lastPresented-tick>=History) lastPresented=tick;
         }
 
+        internal bool Prepare(JObject plan)
+        {
+            if (plan==source) return false;
+            source=plan;
+            long first=(long)plan["start"];
+            bool changed=!loaded || first!=firstTick;
+            if (loaded && changed)
+            {
+                long prior=first-1;
+                if (prior>through) AdvanceFeet(prior);
+                else through=prior>=0 && steps[prior%History]?.Tick==prior ? prior : -1;
+            }
+            firstTick=first;
+            Read(plan);
+            loaded=true;
+            return changed;
+        }
+
         internal Pose Sample(JObject plan, double clock, float dt, Pose previous, bool ready)
         {
             atCounter=false;
-            if (plan!=source)
+            if (Prepare(plan))
             {
-                source=plan;
-                long first=(long)plan["start"];
-                bool changed=!loaded || first!=firstTick;
-                if (loaded && changed)
-                {
-                    long prior=first-1;
-                    if (prior>through) AdvanceFeet(prior);
-                    else through=prior>=0 && steps[prior%History]?.Tick==prior ? prior : -1;
-                }
-                firstTick=first;
-                Read(plan);
-                if (ready && changed)
+                if (ready)
                 {
                     Pose next=Evaluate(clock-dt);
                     // Correct only the residual between plans. An on-time handover
@@ -200,8 +207,7 @@ namespace StarlightCabaret
                     correction=Vector3.ClampMagnitude(prior.At-next.At,.55f);
                     yawError=Mathf.DeltaAngle(next.Yaw,prior.Yaw);
                 }
-                else if (!ready) { correction=Vector3.zero; yawError=0; }
-                loaded=true;
+                else { correction=Vector3.zero; yawError=0; }
             }
             var pose=Evaluate(clock);
             correction*=Mathf.Exp(-13*dt);
