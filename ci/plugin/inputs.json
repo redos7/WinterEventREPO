@@ -297,13 +297,13 @@
   "Mod/MarketStallLife.cs": "6b5bcb536b405d6cb3939c4886f6ae3e3a356471ddbed0ae1f4d88a78fd15376",
   "Mod/MidnightPost.cs": "efd1ddfcefdbec2e20a18b261f0d2950a5170f9b1ac68203f4d8964dcaec91aa",
   "Mod/MoonLight.cs": "0ab5ceed22d547527cf6dd62b24aebc927e6a981e102783c402bfa9fea10d749",
-  "Mod/NativeCabaretClient.cs": "9140a94153ad3cd50ad5eca088070b8d70852d52497da55cace68c54c3807c04",
+  "Mod/NativeCabaretClient.cs": "25981d91a9b2ad93153ab8ac2a81417e805035e368299da655b80c7064953bd5",
   "Mod/NativeCabaretVoice.cs": "6914e4d7031df178e2fe1600b411043054a61c45673e28771c7e07177cd4eccd",
   "Mod/NativeExpressionSync.cs": "2e0c450a17f6dc9ccbbe2b66b04e464b730c0da248e42521e7c824b41bc8c5af",
-  "Mod/NativeMotionPrediction.cs": "a42b5bd8d11e66acab97d867c11d3ff95cf153b334d0e7e547a10de86cad90a6",
+  "Mod/NativeMotionPrediction.cs": "499f16a1fbf55c2c9762c903c37f5da010d885b93a1ad2b937ca4df0f0ea12b6",
   "Mod/NativeMovementMotor.cs": "68c76a7d6e07abf520c52615054d31abd8d15e4672f689a3a173a61156281e2f",
   "Mod/NativePresence.cs": "dc9630b3aacedab42dca5a98f9d48dc58ad22810f94b828ddf2d02d6e9b32bfd",
-  "Mod/NativeProps.cs": "4039c51c9728f96defe615cba50122c11e9550ad1eef862160abbc7beb382b9d",
+  "Mod/NativeProps.cs": "4b43b901df2f8fec0d1e0dbfeebab61cd73c64c489bd511c8039a06cbab2895f",
   "Mod/NativeSpeechMeter.cs": "932b08c121573eec254552169f9f1c4728c1151661e8b7e47c6970a2f1576a92",
   "Mod/NativeStockMotor.cs": "4354a0b2c588950de84f117ceaf8e932fd6c9e5acf650ffefcd4e4920a5c8f56",
   "Mod/NativeVoicePresentation.cs": "cf4dc9b6a78288a71f8116df611440b656a60fae1c78191b0df782a6ac5f5e80",
@@ -439,5 +439,5 @@
   "Players/Christmas/Vesper.glb": "3a211a71462e78608bb71e6098ba20dd507119512b0f8aaae64dbd7ab896c2bf",
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
-  "ci/plugin/StarlightCabaret.dll": "5f4f1925d2ffae81116f20722a984fa6aa30a98322bd2cca13f3605325c2c07f"
+  "ci/plugin/StarlightCabaret.dll": "cf756f5d47b890fd6ec5a3dc610fb6f740397a7153ad2677ab4a1bbeb7571c73"
 }
