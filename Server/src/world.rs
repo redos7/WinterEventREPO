@@ -1180,6 +1180,8 @@ impl Room {
             Action::DrinkBuy { kind } => self.drink_buy(actor, kind)?,
             Action::FestiveBuy { kind, physical: true } => return self.festive_order(actor, kind),
             Action::FestiveBuy { kind, physical: false } => return self.festive_buy(actor, kind),
+            Action::FestiveUse { kind: 0, mode: Some(mode @ (FestiveMode::Pet | FestiveMode::CatPlay)), prop: None, slot: None } =>
+                return self.visit_cat(actor, matches!(mode, FestiveMode::CatPlay)),
             Action::FestiveUse { kind: 4, mode: Some(mode @ (FestiveMode::Enable | FestiveMode::Disable)), .. } =>
                 return self.petards_allow(actor, matches!(mode, FestiveMode::Enable)),
             Action::FestiveUse { kind, mode: Some(mode @ (FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate)), prop, slot } =>
@@ -2084,6 +2086,7 @@ impl Room {
                 eprintln!("PLAYERTRACE T {:.1} {tick} {actor} {:.4} {:.4} {:.4} {:.3} {:.3} {:.3} {}", wall_ms(), pos.x, pos.y, pos.z, v.x, v.y, v.z, p.applied_seq);
             }
         }
+        self.step_stall_cat();
         self.festive_step(); // Check the final corrected positions, including seated bodies.
         self.fire_step();
         if phys_trace() {
@@ -3079,6 +3082,7 @@ include!("props.rs");
 include!("hinge.rs");
 include!("drinks.rs");
 include!("festive.rs");
+include!("stall_cat.rs");
 include!("festive_props.rs");
 include!("festive_gifts.rs");
 include!("petards.rs");

@@ -12,7 +12,7 @@ const ROAST_SECONDS: f64 = 3.0;
 #[serde(rename_all = "snake_case")]
 // Enable/Disable (kind 4): the host's switch for firecrackers (petards.rs). It rides festive_use because the transport
 // forwards only known action names (a new action would need a new adapter).
-pub enum FestiveMode { Equip, EquipCooked, Stow, Use, Store, Take, Activate, Enable, Disable }
+pub enum FestiveMode { Equip, EquipCooked, Stow, Use, Store, Take, Activate, Enable, Disable, Pet, CatPlay }
 
 #[derive(Default)]
 struct FestiveBag {
@@ -42,6 +42,7 @@ struct FestiveShop {
     items: BTreeMap<usize, FestiveItem>,
     gift: GiftDesk,
     petards: Petards,
+    cat: StallCat,
 }
 impl FestiveShop {
     fn sparkler_lit(&self, actor: i32, tick: u64) -> bool {
@@ -88,7 +89,7 @@ impl Room {
             if p.tumble.is_some() || p.role.flying || p.grab.is_some() { return Err("cannot_use".into()); }
         }
         match mode {
-            Some(FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate | FestiveMode::Enable | FestiveMode::Disable) => return Err("invalid_festive".into()),
+            Some(FestiveMode::Store | FestiveMode::Take | FestiveMode::Activate | FestiveMode::Enable | FestiveMode::Disable | FestiveMode::Pet | FestiveMode::CatPlay) => return Err("invalid_festive".into()),
             Some(FestiveMode::Stow) => {
                 if b.held != Some(kind) { return Err("not_holding_item".into()); }
                 b.select(None, false);
@@ -175,7 +176,7 @@ impl Room {
             "roast_start":b.roast_start, "toasted":b.toasted, "cooked":b.cooked
         })).collect();
         let fires: Vec<_> = self.map.fires.iter().map(|f| self.map.point(*f).to_array()).collect();
-        json!({"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed(),"petards":self.petard_snapshot(),"heat":self.fire_snapshot()})
+        json!({"cat":&self.festive.cat,"items":self.festive.items.values().collect::<Vec<_>>(),"bags":bags,"events":self.festive.events,"prices":FESTIVE_PRICES,"fires":fires,"gifts":self.festive_gift_notes(),"gift_slots":self.gift_slots_snapshot(),"handed":self.gift_handed(),"petards":self.petard_snapshot(),"heat":self.fire_snapshot()})
     }
 }
 
