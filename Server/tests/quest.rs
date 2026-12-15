@@ -392,6 +392,10 @@ fn telegraph_takes_both_sides_of_the_glass() {
         reach(&mut g, *b);
         g.press(2, *b).unwrap();
     }
+    // A second input arrives before the world has run its next physics step.
+    g.press(2, *code.last().unwrap()).unwrap();
+    assert_eq!(g.room("telegraph")["state"]["entered"], code.len());
+    assert_eq!(g.room("telegraph")["mistakes"], 1);
     g.wait(5);
     assert_eq!(g.result("telegraph").unwrap()["outcome"], "solved");
     assert_eq!(g.result("telegraph").unwrap()["mistakes"], 1);
@@ -1470,6 +1474,31 @@ fn play_range_by(g: &mut Game, throwers: &[i32]) {
         assert!(landed, "tub {target} at {aim:?} is hit from behind the line");
     }
 }
+#[test]
+fn photolab_latches_the_first_correct_call_until_the_next_exposure() {
+    let mut g = Game::new(2);
+    g.host(QuestCommand::Deal { size: 2 }).unwrap();
+    start(&mut g, 1, "photolab");
+    let state = state_of(&g, "photolab");
+    let frames = g.def("photolab")["puzzle"]["buttons"].clone();
+    let i = state["symbols"].as_array().unwrap().iter().position(|v| *v == state["show"]).unwrap();
+    assert_eq!(state["accepted"], false);
+    approach(&mut g, 2, p3(&frames[i]), 1.2);
+    g.press(2, i).unwrap();
+    let latched = state_of(&g, "photolab");
+    assert_eq!(latched["accepted"], true);
+    assert_eq!(latched["streak"], 1);
+    let next = if i == 0 { 1 } else { i - 1 };
+    approach(&mut g, 2, p3(&frames[next]), 1.2);
+    g.press(2, next).unwrap();
+    assert_eq!(g.room("photolab")["mistakes"], 0);
+    assert_eq!(state_of(&g, "photolab")["streak"], 1);
+    g.wait(30 * 9);
+    let fresh = state_of(&g, "photolab");
+    assert!(fresh["until"].as_u64().unwrap() > latched["until"].as_u64().unwrap());
+    assert_eq!(fresh["accepted"], false);
+}
+
 fn play_photolab(g: &mut Game) {
     let frames: Vec<[f32; 3]> = g.def("photolab")["puzzle"]["buttons"].as_array().unwrap().iter().map(p3).collect();
     let frame_of = |g: &Game, sign: u64| usizes(&state_of(g, "photolab")["symbols"]).iter().position(|s| *s as u64 == sign).unwrap();
@@ -2780,6 +2809,7 @@ fn play_mirrors(g: &mut Game, players: &[i32]) -> (Value, bool) {
 #[test]
 fn mirrors_are_set_by_the_beam_alone_and_a_lone_player_stands_on_one_plate() {
     let mut g = solo("mirrors");
+    assert_eq!(state_of(&g, "mirrors")["plates_needed"], 1);
     // A plate is no use while the beam is broken.
     let plate = zone_of(&g.def("mirrors")["puzzle"]["plates"][0]);
     walk_round(&mut g, 1, (plate.0[0] + plate.1[0]) / 2., (plate.0[2] + plate.1[2]) / 2.);
@@ -2809,6 +2839,7 @@ fn mirrors_with_two_players_take_a_side_and_a_plate_each() {
     let mut rounds = Vec::new();
     for _ in 0..8 {
         start(&mut g, 1, "mirrors");
+        assert_eq!(state_of(&g, "mirrors")["plates_needed"], 2);
         let (result, trick) = play_mirrors(&mut g, &[1, 2]);
         assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "{result}");
         rounds.push(trick);
@@ -2881,6 +2912,7 @@ fn play_chest(g: &mut Game, team: &[i32]) -> Value {
         g.stand(team[j], 1);
     }
     let mut grips: Vec<Grip> = (0..k).map(|j| Grip::take(g, team[j], chest, [((lane(j) - start[0]) * 0.75).clamp(-half[0] + 0.05, half[0] - 0.05), half[1], 0.])).collect();
+    assert_eq!(state_of(g, "chest")["hands"], k);
     // Where its middle should be: lifted where it lies, carried, lowered onto the pedestal.
     let mut want = [start[0], high, start[2]];
     let (mut phase, mut crossing, mut lowered, mut sag, mut released) = (0, None::<(usize, u32)>, 0, 0f32, false);
@@ -3180,6 +3212,7 @@ fn chest_gets_lighter_with_a_member_gone_and_the_one_left_carries_it() {
         let mut g = Game::new(2);
         g.host(QuestCommand::Deal { size: 2 }).unwrap();
         start(&mut g, 1, "chest");
+        assert_eq!(state_of(&g, "chest")["carriers"], 2);
         if gone == "sent home" {
             g.host(QuestCommand::Home { actor: 2 }).unwrap();
         } else {
@@ -3187,6 +3220,7 @@ fn chest_gets_lighter_with_a_member_gone_and_the_one_left_carries_it() {
         }
         g.wait(10);
         assert_eq!(g.room("chest")["team"], 1, "the room plays on with one member ({gone})");
+        assert_eq!(state_of(&g, "chest")["carriers"], 1);
         let result = play_chest(&mut g, &[1]);
         assert_eq!((result["outcome"].as_str(), result["mistakes"].as_u64()), (Some("solved"), Some(0)), "the one left ({gone}): {result}");
     }
