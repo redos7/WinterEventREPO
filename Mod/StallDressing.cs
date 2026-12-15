@@ -34,6 +34,11 @@ namespace StarlightCabaret
         int bellProp = -1; Transform bellRoot, bellModel; Quaternion bellLast; Vector3 bellLastAt, bellLastVelocity; float bellRungAt = -10, bellWobble;
         Swing lantern, mugs, cord, chime; readonly List<Swing> swings = new List<Swing>();
         StallCat cat; float nextPeople;
+        internal static void ReceiveCat(JToken festive, ulong tick)
+        {
+            if (Instance && (festive as JObject)?["cat"] is JObject snapshot)
+                Instance.cat?.Receive(snapshot,tick);
+        }
         AudioSource catSounds;
         AudioSource foley, purr; AudioClip bellClip, coinClip, paperClip, lidClip, icicleClip, slideClip, chimeClip, purrClip;
         readonly float[] sounded = new float[6]; int soundedAt;

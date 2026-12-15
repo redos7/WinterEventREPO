@@ -529,6 +529,14 @@ impl StallCat {
                 self.roam = None;
                 return None;
             }
+            // A boot or snowball can cover the jump point itself. Once near
+            // it, hold the last landing until it clears. Replanning around
+            // an unreachable endpoint alternated between two opposite turns.
+            if old.mode == Home && at.distance(gate) < 0.85
+                && obstacles.iter().any(|o| o.at.distance(gate) + 0.001 < o.radius)
+            {
+                return None;
+            }
             return Some(travel(Home, waypoint(gate), 0.86));
         }
         if old.mode == Explore {
