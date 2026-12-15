@@ -12,7 +12,7 @@ namespace StarlightCabaret
         readonly Dictionary<Materials.Type,MaterialPreset> presets=new Dictionary<Materials.Type,MaterialPreset>();
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>();
-        readonly AudioSource chimes;
+        readonly AudioSource chimes, music, questMusic, questEffects;
         public EventFoley(VenueModel hall)
         {
             var assembly=typeof(EventFoley).Assembly;
@@ -37,11 +37,20 @@ namespace StarlightCabaret
             if(train && clips.TryGetValue("crossing",out var stationBell))train.Bell=stationBell;
             if(clips.TryGetValue("bells",out var bells))
             {
-                var music=hall.Root.AddComponent<AudioSource>();
+                music=hall.Root.AddComponent<AudioSource>();
                 var native=ConstantMusic.instance?ConstantMusic.instance.GetComponent<AudioSource>():null;
                 if(native)music.outputAudioMixerGroup=native.outputAudioMixerGroup;
                 music.playOnAwake=false;music.clip=bells;music.loop=true;music.volume=.095f;music.Play();   // heard, not listened to: about -45 dB on the game's music slider
             }
+            if(clips.TryGetValue("quest_nocturne",out var score))
+            {
+                questMusic=hall.Root.AddComponent<AudioSource>();
+                questMusic.playOnAwake=false;questMusic.loop=true;questMusic.clip=score;
+                questMusic.volume=0;
+                if(music)questMusic.outputAudioMixerGroup=music.outputAudioMixerGroup;
+            }
+            questEffects=hall.Root.AddComponent<AudioSource>();
+            questEffects.playOnAwake=false;
             if(clips.TryGetValue("fire",out var fire))
             {
                 foreach(var name in new[]{"Hearth fire","Courtyard fire"})
@@ -52,6 +61,28 @@ namespace StarlightCabaret
                     emitter.clip=fire;emitter.time=name=="Hearth fire"?0:fire.length*.43f;emitter.Play();
                 }
             }
+        }
+        // Only the local team changes the mix. The belfry needs silence
+        // between its notes, even when the team is still learning the tune.
+        internal void QuestMix(bool playing, bool listening)
+        {
+            float step = Time.unscaledDeltaTime * (listening ? 3f : 1.25f);
+            if(music)
+                music.volume=Mathf.MoveTowards(music.volume,playing && (questMusic || listening) ? 0 : .095f,step*.095f);
+            if(!questMusic)return;
+            bool audible=playing && !listening;
+            if(audible && !questMusic.isPlaying && questMusic.isActiveAndEnabled)questMusic.Play();
+            questMusic.volume=Mathf.MoveTowards(questMusic.volume,audible ? .105f : 0,step*.105f);
+            if(!audible && questMusic.volume<=0 && questMusic.isPlaying)questMusic.Stop();
+        }
+        internal bool QuestCue(bool good)
+        {
+            if(!questEffects || !questEffects.isActiveAndEnabled ||
+               !clips.TryGetValue(good ? "quest_step" : "quest_slip",out var clip))return false;
+            if(!questEffects.outputAudioMixerGroup && AudioManager.instance)
+                questEffects.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
+            questEffects.PlayOneShot(clip,.56f);
+            return true;
         }
         internal AudioClip Firework(string cue) => clips.TryGetValue("fireworks_"+cue, out var clip) ? clip : null;
         internal void PlayNote(int index,float volume)

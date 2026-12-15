@@ -243,7 +243,7 @@ namespace StarlightCabaret
         float Ave(int from,int to){float s=0;for(int i=from;i<to;i++)s+=points[i].z;return s/(to-from);}
         static Vector3 V(JToken a)=>new Vector3((float)a[0],(float)a[1],(float)a[2]);
         static float Angle(int notch)=>-150f+notch*300f/19f;
-        bool InVault(Vector3 p)=>p.x>=vaultMin.x&&p.x<=vaultMax.x&&p.z>=vaultMin.z&&p.z<=vaultMax.z&&p.y>=vaultMin.y-1f&&p.y<=vaultMax.y+1f;
+        internal bool InVault(Vector3 p)=>p.x>=vaultMin.x&&p.x<=vaultMax.x&&p.z>=vaultMin.z&&p.z<=vaultMax.z&&p.y>=vaultMin.y-1f&&p.y<=vaultMax.y+1f;
         void Play(AudioSource a,AudioClip c,float volume=1f){if(!a||!c)return;if(!a.outputAudioMixerGroup&&PlayerAvatar.instance){var mixed=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(mixed)a.outputAudioMixerGroup=mixed.outputAudioMixerGroup;}a.PlayOneShot(c,volume);}
         internal void Idle()
         {

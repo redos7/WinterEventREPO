@@ -73,7 +73,9 @@ namespace StarlightCabaret
             {var m=fall.main;m.playOnAwake=false;m.loop=true;m.startLifetime=8f;m.startSpeed=new ParticleSystem.MinMaxCurve(.35f,.7f);m.startSize=new ParticleSystem.MinMaxCurve(.02f,.05f);m.maxParticles=420;m.simulationSpace=ParticleSystemSimulationSpace.World;
              m.startColor=new Color(1f,1f,1f,.85f);fall.transform.rotation=Quaternion.Euler(90,0,0);var e=fall.emission;e.rateOverTime=50;var fs=fall.shape;fs.shapeType=ParticleSystemShapeType.Box;fs.scale=new Vector3(yardMax.x-yardMin.x,yardMax.z-yardMin.z+1.2f,.1f);
              var nz=fall.noise;nz.enabled=true;nz.strength=.25f;nz.frequency=.25f;var col=fall.collision;col.enabled=false;
-             var r=fall.GetComponent<ParticleSystemRenderer>();r.sharedMaterial=QuestKit.Particles(new Color(1f,1f,1f,.9f),owned);fall.Stop();}
+             // Keep nearby flakes small enough to read the chalk through snowfall.
+             var r=fall.GetComponent<ParticleSystemRenderer>();r.maxParticleSize=.009f;
+             r.sharedMaterial=QuestKit.Particles(new Color(1f,1f,1f,.9f),owned);fall.Stop();}
             // The stove: a flickering glow on the snow in front of it, embers out of its door; the fire helper's stove flame when present.
             var stove=faces.Length>1?faces[1]:ring;var front=new Vector3(ring.x-stove.x,0,ring.z-stove.z).normalized;
             stoveLight=new GameObject("Snowman stove glow").AddComponent<Light>();stoveLight.transform.SetParent(root,false);stoveLight.transform.position=stove+front*.55f+Vector3.down*.3f;stoveLight.type=LightType.Point;stoveLight.color=new Color(1f,.48f,.16f);stoveLight.range=3.6f;stoveLight.intensity=1.4f;stoveLight.shadows=LightShadows.None;
@@ -122,10 +124,13 @@ namespace StarlightCabaret
             if((int?)s["held"]>0)line+="\n<color=#FFD25A>Стоит! "+(int)s["held"]+" с</color>";
             return line;
         }
+        // A tall stack in the yard is not the gallery. Its front edge is
+        // just behind the yard rectangle, across the full width of the room.
+        internal bool OnGallery(Vector3 body)=>body.y>gallery-.3f && body.z<yardMin.z-.18f;
         internal void Present(JObject s,bool staff,bool inside,Vector3 body)
         {
             Weather(true);
-            bool onGallery=inside&&body.y>gallery-.3f;bool secret=(bool?)s["secret"]==true;bool sees=staff||!secret||onGallery;
+            bool onGallery=inside&&OnGallery(body);bool secret=(bool?)s["secret"]==true;bool sees=staff||!secret||onGallery;
             var sizes=((JArray)s["sizes"]).Select(x=>(float)x).ToArray();var wants=((JArray)s["wants"]).Select(x=>(int)x).ToArray();var worn=((JArray)s["worn"]).Select(x=>(int)x).ToList();
             int face=s["face"]!=null&&s["face"].Type==JTokenType.Integer?(int)s["face"]:-1;
             // The blueprint, or (hard, from the yard) a note that it is read from the gallery.

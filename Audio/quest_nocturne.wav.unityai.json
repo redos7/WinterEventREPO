@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-music-v2-5",
+  "orgId": "10170500054293",
+  "jobId": "01a279f4-fc2c-77f3-8c7e-479fbb6c2e85",
+  "assetId": "01a279f5-3166-7b62-bd2c-96194bd3e349",
+  "approval": "yes",
+  "prompt": "Instrumental seamless background loop for a cooperative puzzle room in a winter cabaret. Quiet chamber music, intimate wooden room, gentle pizzicato cello and viola pulse in 4/4 at 80 BPM, soft felt piano and a very sparse celesta reply, bittersweet minor mystery with glints of warm major. A repeating 8-bar phrase, steady dynamics from the first downbeat, open cadence leading back into the start. Delicate and unobtrusive under conversation. No vocals, no percussion, no fanfare, no long intro or fade.",
+  "modelName": "ElevenLabs Music v2.5",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Instrumental seamless background loop for a cooperative puzzle room in a winter cabaret. Quiet chamber music, intimate wooden room, gentle pizzicato cello and viola pulse in 4/4 at 80 BPM, soft felt piano and a very sparse celesta reply, bittersweet minor mystery with glints of warm major. A repeating 8-bar phrase, steady dynamics from the first downbeat, open cadence leading back into the start. Delicate and unobtrusive under conversation. No vocals, no percussion, no fanfare, no long intro or fade.",
+    "duration_seconds": 24,
+    "force_instrumental": true,
+    "output_format": "mp3_44100_192"
+  },
+  "output": {
+    "format": "wav",
+    "sha256": "2bdf925675cb130fa1f452fdc474b5c5d3bc81dfc7b4bab125f8a74de1a5e2f3",
+    "generationId": "01a279f4-fc2c-77f3-8c7e-479fbb6c2e85"
+  },
+  "edits": [
+    {
+      "kind": "audio-loop",
+      "at": "2026-12-15T14:03:13.3296140+00:00",
+      "from": [
+        {
+          "file": "Nocturne.mp3",
+          "sha256": "a536862229352c191cc1fa19a718a318955f23399f58ecda1d5fe8ffe83bd496"
+        }
+      ],
+      "detail": "Seven bars with tail folded across the entry. See Authoring/quest/prepare_audio.py."
+    }
+  ],
+  "createdAt": "2026-12-15T14:03:13.3296140+00:00"
+}
