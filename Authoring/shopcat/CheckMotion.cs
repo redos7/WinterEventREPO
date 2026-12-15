@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using Newtonsoft.Json.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -9,14 +10,75 @@ namespace StarlightCabaret
     // Editor-only motion regression check. See README for the runtime files to sample.
     public static class CheckMotion
     {
+        // Replay one retarget at different display rates. The second client
+        // receives the change late and the third joins during the pause.
+        static void CheckSharedSteps()
+        {
+            JObject Path(string mode,long start,float x,float end,int span) => new JObject {
+                ["mode"]=mode,["start"]=start,["span"]=span,["turn"]=0,["from"]=new JArray(x,-3.0),
+                ["to"]=new JArray(end,-3.0),["yaw"]=90,["heading"]=90,["actor"]=1,
+                ["prop"]=-1,["side"]=0,["rolling"]=mode=="Chase"
+            };
+            var paths=new[]{Path("Follow",1000,-2,-.13f,100),Path("Chase",1050,-1.065f,.55f,60),
+                            Path("Rest",1110,.55f,.55f,50),Path("Follow",1160,.55f,2.24f,80)};
+            var a=new StallCatRoam();
+            var b=new StallCatRoam();
+            var late=new StallCatRoam();
+            StallCatRoute.Pose pa=default,pb=default,pc=default;
+            float difference=0;
+            int samples=0;
+            for (int frame=0;frame<=288;frame++)
+            {
+                double now=20+frame/60.0;
+                int index=frame<60?0:frame<132?1:frame<192?2:3;
+                pa=a.Sample(paths[index],now,1f/60,pa,frame>0);
+                if (frame%2!=0) continue;
+                pb=b.Sample(paths[index==1 && frame<66?0:index],now,1f/30,pb,frame>0);
+                if (frame>=174) pc=late.Sample(paths[index],now,1f/30,pc,frame>174);
+                if (frame<12 || frame>=60 && frame<84) continue;
+                for (int i=0;i<4;i++)
+                {
+                    Vector3 expected=pa.Gait.Offset(i,out _,out _);
+                    difference=Mathf.Max(difference,Vector3.Distance(expected,pb.Gait.Offset(i,out _,out _)));
+                    if (frame>=192)
+                        difference=Mathf.Max(difference,Vector3.Distance(expected,pc.Gait.Offset(i,out _,out _)));
+                    samples++;
+                }
+            }
+            if (difference>.001f) throw new Exception($"Room gait differs by {difference} m");
+            Debug.Log($"PASS {samples} foot offsets at 30/60 fps after a delayed plan and late join");
+
+            // A stroke can be accepted one tick behind the last rendered pose.
+            // Rewind the stride through a segment boundary without losing it.
+            var delayed=new StallCatRoam();
+            var onTime=new StallCatRoam();
+            pa=pb=default;
+            for (int tick=1000;tick<=1090;tick++)
+            {
+                var path=paths[tick<1050 ? 0 : 1];
+                if (tick==1080)
+                    pa=delayed.Sample(path,(tick+1)/50.0,.02f,pa,true);
+                pa=delayed.Sample(path,tick/50.0,.02f,pa,tick>1000);
+                pb=onTime.Sample(path,tick/50.0,.02f,pb,tick>1000);
+                if (Mathf.Abs(pa.Stride-pb.Stride)>.001f)
+                    throw new Exception($"Stroke rewound stride at {tick} from {pb.Stride} to {pa.Stride}");
+            }
+            Debug.Log("PASS stroke rewinds a tick without dropping the previous path's stride");
+        }
+
         public static void Run()
         {
+            CheckSharedSteps();
             var scene = new GameObject("Motion check");
             var owned = new List<Object>();
             try
             {
                 var rig = new StallCatRig(scene.transform, owned);
                 var route = new StallCatRoute();
+                var lateGreet=new StallCatRoam().Indoor(route,19.38,.02f,true);
+                if (Mathf.Abs(Mathf.DeltaAngle(lateGreet.Yaw,lateGreet.ExitYaw))>.1f || lateGreet.Rest>0)
+                    throw new Exception("A new arrival saw the cat turn away from the counter");
+                Debug.Log("PASS late join faces the counter before jumping");
                 var bones = rig.Root.GetComponent<SkinnedMeshRenderer>().bones;
                 var paws = Array.ConvertAll(new[] { "Paw0", "Paw1", "Paw2", "Paw3" },
                     name => Array.Find(bones, joint => joint.name == name));
@@ -97,6 +159,24 @@ namespace StarlightCabaret
                 }
                 if (excursion<.004f || stagger<1) throw new Exception($"Eye excursion {excursion}, lid offset {stagger}");
                 Debug.Log("PASS independent gaze and staggered blink");
+
+                // A second observer arrives mid-fixation with a fresh rig.
+                var newcomer=new StallCatRig(scene.transform,owned);
+                var otherSkin=newcomer.Root.GetComponent<SkinnedMeshRenderer>();
+                var otherEye=Array.Find(otherSkin.bones,b=>b.name=="Iris0");
+                float eyeGap=0,lidGap=0;
+                for(int i=0;i<=360;i++)
+                {
+                    float t=3471+i/60f;
+                    rig.Animate(watch,t,1f/60,null,0,0,true);
+                    if (i<72 || i%2!=0) continue;
+                    newcomer.Animate(watch,t,1f/30,null,0,0,true);
+                    if (i<132) continue;
+                    eyeGap=Mathf.Max(eyeGap,Vector3.Distance(left.localPosition,otherEye.localPosition));
+                    lidGap=Mathf.Max(lidGap,Mathf.Abs(skin.GetBlendShapeWeight(0)-otherSkin.GetBlendShapeWeight(0)));
+                }
+                if (eyeGap>.00045f || lidGap>13) throw new Exception($"Late gaze differs by {eyeGap} m, lids by {lidGap} points");
+                Debug.Log($"PASS late gaze at 30/60 fps within {eyeGap*1000:F2} mm, lids within {lidGap:F1} points");
 
                 var cues = new StallCatCues();
                 int greetings = 0;

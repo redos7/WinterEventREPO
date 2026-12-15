@@ -35,6 +35,7 @@ namespace StarlightCabaret
                 arrivalTime=0;
             }
             else gait.Reset();
+            through=lastPresented=-1;
             source=null;
             loaded=false;
             Mode=Intent.None;
@@ -44,10 +45,21 @@ namespace StarlightCabaret
 
         // Preserve the last outdoor footholds. Turn straight towards the
         // jump instead of greeting the snow and immediately reversing.
-        internal Pose Indoor(StallCatRoute route,double phase,float dt)
+        internal Pose Indoor(StallCatRoute route,double phase,float dt,bool sharedReturn=false)
         {
             var p=route.Sample(phase);
-            if (!atCounter) return p;
+            if (!atCounter)
+            {
+                // A client arriving after the Home path has no approach yaw.
+                // The room resumes Greet facing the jump, skipping its greeting.
+                if (sharedReturn && p.Act==Activity.Greet && !p.OnCounter && !p.Jumping)
+                {
+                    p.Yaw=p.ExitYaw;
+                    p.Rest=p.Turn=0;
+                    p.Steps=default;
+                }
+                return p;
+            }
             if (p.Jumping || p.OnCounter || p.Act!=Activity.Greet)
             {
                 atCounter=false;
@@ -102,17 +114,86 @@ namespace StarlightCabaret
             };
         }
 
+        // Keep a short history in room ticks. A new path often reaches two
+        // players on different frames. Replay from the same last foothold
+        // instead of integrating each client's render-time corrections.
+        const int History=20;
+        sealed class StepFrame
+        {
+            internal long Tick=-1;
+            internal Pose Pose;
+            internal readonly StallCatGait Feet=new StallCatGait();
+        }
+        readonly StepFrame[] steps=new StepFrame[History];
+        long through=-1, lastPresented=-1, firstTick;
+
+        void AdvanceFeet(long target)
+        {
+            double hz=NativeCabaretClient.TickHz;
+            if (through<0 || target-through>History)
+            {
+                // Warm up a late join from the current segment. Bound the work
+                // if a suspended game wakes up on a stale room clock.
+                through=System.Math.Max(firstTick,target-(long)(hz*12))-1;
+                if (through>=0 && steps[through%History]!=null) steps[through%History].Tick=-1;
+            }
+            while (through<target)
+            {
+                var prior=through<0?null:steps[through%History];
+                long tick=++through;
+                var frame=steps[tick%History]??=new StepFrame();
+                frame.Tick=tick;
+                frame.Pose=Evaluate(tick/hz);
+                if (prior!=null && prior.Tick==tick-1) frame.Feet.CopyFrom(prior.Feet);
+                else frame.Feet.Reset();
+                frame.Feet.Apply(ref frame.Pose,(float)(1/hz),true);
+            }
+        }
+
+        void SharedFeet(ref Pose p,double clock)
+        {
+            // The interpolated clock can still be just behind the new plan.
+            double now=System.Math.Max(firstTick,clock*NativeCabaretClient.TickHz);
+            long tick=(long)System.Math.Floor(now);
+            // An accepted pet freezes travel, sometimes a tick behind the
+            // last frame. Reuse those contacts, including the preceding path.
+            if (through>tick+1 && (steps[tick%History]?.Tick!=tick || steps[(tick+1)%History]?.Tick!=tick+1))
+                through=-1;
+            AdvanceFeet(tick+1);
+            var a=steps[tick%History];
+            var b=steps[(tick+1)%History];
+            float u=(float)(now-tick);
+            gait.Interpolate(a.Feet,b.Feet,u);
+            p.Gait=gait;
+            p.Stride=Mathf.Lerp(a.Pose.Stride,b.Pose.Stride,u);
+            p.Walk=Mathf.Lerp(a.Pose.Walk,b.Pose.Walk,u);
+            p.Run=Mathf.Lerp(a.Pose.Run,b.Pose.Run,u);
+            p.Turn=Mathf.Lerp(a.Pose.Turn,b.Pose.Turn,u);
+            if (lastPresented>=0 && tick-lastPresented<History-1)
+                for(long n=lastPresented+1;n<=tick;n++)
+                    if (steps[n%History] is StepFrame s && s.Tick==n) p.Falls|=s.Pose.Falls;
+            if (tick>lastPresented || lastPresented-tick>=History) lastPresented=tick;
+        }
+
         internal Pose Sample(JObject plan, double clock, float dt, Pose previous, bool ready)
         {
             atCounter=false;
             if (plan!=source)
             {
                 source=plan;
-                double old=start;
-                Read(plan);
-                if (ready && (!loaded || old!=start))
+                long first=(long)plan["start"];
+                bool changed=!loaded || first!=firstTick;
+                if (loaded && changed)
                 {
-                    Pose next=Evaluate(clock);
+                    long prior=first-1;
+                    if (prior>through) AdvanceFeet(prior);
+                    else through=prior>=0 && steps[prior%History]?.Tick==prior ? prior : -1;
+                }
+                firstTick=first;
+                Read(plan);
+                if (ready && changed)
+                {
+                    Pose next=Evaluate(clock-dt);
                     // Correct only the residual between plans. An on-time handover
                     // should have no extra lag, even while changing direction.
                     Pose prior=previous;
@@ -134,7 +215,7 @@ namespace StarlightCabaret
                 pose.At=Vector3.MoveTowards(previous.At,pose.At,2.08f*dt);
                 pose.Yaw=Mathf.MoveTowardsAngle(previous.Yaw,pose.Yaw,305*Mathf.Min(dt,.04f));
             }
-            gait.Apply(ref pose,dt);
+            SharedFeet(ref pose,clock);
             return pose;
         }
     }
@@ -152,6 +233,26 @@ namespace StarlightCabaret
         Vector3 last, velocity;
         float yaw, spin, phase, pace;
         bool ready;
+        internal void CopyFrom(StallCatGait other)
+        {
+            last=other.last; yaw=other.yaw; spin=other.spin; phase=other.phase;
+            pace=other.pace; ready=other.ready; velocity=other.velocity;
+            System.Array.Copy(other.feet,feet,feet.Length);
+        }
+
+        internal void Interpolate(StallCatGait a,StallCatGait b,float u)
+        {
+            CopyFrom(a);
+            last=Vector3.Lerp(a.last,b.last,u);
+            yaw=Mathf.LerpAngle(a.yaw,b.yaw,u);
+            for (int i=0;i<feet.Length;i++)
+            {
+                ref Foot f=ref feet[i];
+                f.Offset=Vector3.Lerp(f.Offset,b.feet[i].Offset,u);
+                f.Twist=Mathf.Lerp(f.Twist,b.feet[i].Twist,u);
+                f.Toe=Mathf.Lerp(f.Toe,b.feet[i].Toe,u);
+            }
+        }
         internal float Yaw => yaw;
         internal void Reset() => ready=false;
         static Vector3 Neutral(int i) => new Vector3(i%2==0?-.056f:.056f,0,i<2?.104f:-.093f);
@@ -189,6 +290,9 @@ namespace StarlightCabaret
             pace=Mathf.Lerp(pace,Mathf.Clamp01(drive/.54f),smooth);
             float run=Ease((speed-.72f)/.92f);
             float frequency=Mathf.Clamp(drive/Mathf.Lerp(.29f,.438f,run),1.48f,4.6f);
+            // Begin the next walk together, even if one player joined
+            // midway through the previous approach.
+            if (drive<.005f && p.Rest>.85f) phase=0;
             float previous=phase;
             phase+=dt*frequency*Ease(drive/.095f);
             p.Stride=phase;
