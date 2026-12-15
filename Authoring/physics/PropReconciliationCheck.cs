@@ -89,6 +89,7 @@ public sealed partial class PropReconciliationCheck : BaseUnityPlugin
     }
     void Tests()
     {
+        ContactTests();
         Run("NP01 after ACK",()=>{Ack(100,17);Pose(100,.60f);Require(Compared==1&&Math.Abs(X-.70f)<.01f,"legacy correction");});
         Run("NP01 before ACK and duplicate after ACK",()=>{Pose(100,.60f);Require(Compared==0,"premature comparison");Ack(100,17);Pose(100,.60f);Ack(100,17);Require(Compared==1&&Math.Abs(X-.70f)<.01f,"late ACK");});
         Run("missing ACK and stale ACK after a newer match",()=>{Pose(100,.60f);Ack(101,18);Pose(101,.70f);Ack(100,17);Require(Compared==1&&Math.Abs(X-.70f)<.01f,"rewound to stale pose");});

@@ -164,7 +164,7 @@ mod parity {
             }
             let to = home + if t < 2. { Vector::new(0., 1.2, 0.) } else { Vector::new(1., 1.2, 0.) };
             let point = b.center_of_mass();
-            let pull = grab_pull(b, point, to, 1., true, crate::physics::STEP);
+            let pull = grab_pull(b, point, to, 1., true, false, crate::physics::STEP);
             let applied = force.lerp(pull, 0.8);
             force = pull;
             b.set_linear_damping(HELD_DAMPING);

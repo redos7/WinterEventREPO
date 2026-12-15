@@ -1123,7 +1123,6 @@ impl Room {
         if (input.seq.wrapping_sub(p.last_seq) as i32) <= 0 {
             return Err("stale_input".into());
         }
-        p.last_seq = input.seq;
         let mut input = input;
         let ticked = input.cmds.take();
         if let Some(commands) = &ticked {
@@ -1133,6 +1132,7 @@ impl Room {
                 undo_guess(p, &mut self.physics, index);
             }
         }
+        p.last_seq = input.seq;
         // Clients may repeat the flag in consecutive packets to survive loss;
         // only its rising edge is a new press.
         if ticked.is_none() && input.jump && !p.jump_held {
@@ -1428,15 +1428,16 @@ impl Room {
             // velocity for 20 ms, which the world can do itself (commands.rs: the queue then gives a tick back
             // while walking). Not in the air, sliding, on ice, seated, riding, flying, down, about to jump, or
             // brushing anything (a wall, a step, another player).
-            let steady = p.commands.active && {
+            let stride = p.commands.merge_candidate().and_then(|m| {
                 let body = &self.physics.bodies[p.body];
                 let (v, at) = (body.linvel(), body.translation());
                 let flat = Vector::new(v.x, 0., v.z);
-                let carry = flat * dt;
-                p.grounded
+                if !(p.grounded
                     && p.tumble.is_none()
                     && p.knocked.is_none()
                     && p.seat.is_none()
+                    && p.deck.is_none()
+                    && m.deck == 0
                     && !p.role.flying
                     && !self.activities.berths.contains(actor)
                     && !p.jump_pending
@@ -1446,19 +1447,32 @@ impl Room {
                     && !p.motor.idle()
                     && !p.motor.sliding()
                     && flat.length() > 0.2
-                    && carry.length() < 0.15
                     && (Vector::new(p.motor.state[4], 0., p.motor.state[5]) - flat).length() < 0.05
-                    && !self.map.icy(at.x, at.y - p.half(), at.z)
-                    && {
-                        let shape = self.physics.colliders[p.collider].shape();
-                        let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
-                        let lift = Vector::Y * 0.1;
-                        self.physics.intersect_shape(Pose::from_translation(at + lift), shape, filter).next().is_none()
-                            && self.physics.intersect_shape(Pose::from_translation(at + lift + carry), shape, filter).next().is_none()
-                    }
-            };
+                    && !self.map.icy(at.x, at.y - p.half(), at.z)) {
+                    return None;
+                }
+                // A normal step applies the motor impulse BEFORE moving. Its advance() return
+                // value integrates the incoming velocity, which loses acceleration at a merge.
+                let mut motor = p.motor.clone();
+                let (sin, cos) = m.yaw.to_radians().sin_cos();
+                let keys = [m.direction[0] * cos - m.direction[1] * sin, m.direction[0] * sin + m.direction[1] * cos];
+                motor.state[4] = v.x;
+                motor.state[5] = v.z;
+                motor.advance(crate::motor::Drive { keys, yaw: m.yaw, crouch: p.crouched, sprint: m.sprint, grounded: true, ice: false }, dt);
+                let pace = Vector::new(motor.state[4], 0., motor.state[5]);
+                let carry = pace * dt;
+                if motor.idle() || motor.sliding() || carry.length() >= 0.15 || self.map.icy(at.x + carry.x, at.y - p.half(), at.z + carry.z) {
+                    return None;
+                }
+                let shape = self.physics.colliders[p.collider].shape();
+                let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+                let lift = Vector::Y * 0.1;
+                let clear = self.physics.intersect_shape(Pose::from_translation(at + lift), shape, filter).next().is_none()
+                    && self.physics.intersect_shape(Pose::from_translation(at + lift + carry), shape, filter).next().is_none();
+                clear.then_some((motor, pace, carry))
+            });
             let guesses = p.commands.guesses;
-            let taken = p.commands.take(at_rest, steady);
+            let taken = p.commands.take(at_rest, stride.is_some());
             if p.commands.guesses != guesses {
                 let rb = &self.physics.bodies[p.body];
                 let undo = Undo { at: rb.translation(), v: rb.linvel(), motor: p.motor.clone(), grounded: p.grounded, launch: p.launch, ground_hold: p.ground_hold, ground_off: p.ground_off, coyote: p.coyote, jump_buffer: p.jump_buffer, jump_cooldown: p.jump_cooldown, jump_pending: p.jump_pending, gravity: p.gravity, crouched: p.crouched, crouch_hold: p.crouch_hold, crouch_rest: p.crouch_rest, tumble_lock: p.tumble_lock, footing: p.footing, warp: p.warp };
@@ -1467,18 +1481,12 @@ impl Room {
                     p.guess_log.pop_front();
                 }
             }
-            if let Some(m) = p.commands.merged {
-                // The tick run together with this one: the legs take it (the motor's own step, which also says how
-                // far it carries the body) and the body is carried that far before the step, as the client's own
-                // simulation of that tick did. The step's own stride (the envelope) is measured from there.
+            if let (Some(_), Some((motor, pace, carry))) = (p.commands.merged, stride) {
+                // The next tick starts with both the position and the speed left by the first.
                 let rb = &mut self.physics.bodies[p.body];
-                let v = rb.linvel();
-                let (sin, cos) = m.yaw.to_radians().sin_cos();
-                let keys = [m.direction[0] * cos - m.direction[1] * sin, m.direction[0] * sin + m.direction[1] * cos];
-                p.motor.state[4] = v.x;
-                p.motor.state[5] = v.z;
-                let carried = p.motor.advance(crate::motor::Drive { keys, yaw: m.yaw, crouch: p.crouched, sprint: m.sprint, grounded: true, ice: false }, dt);
-                rb.set_translation(rb.translation() + Vector::new(carried[0], 0., carried[1]), true);
+                p.motor = motor;
+                rb.set_translation(rb.translation() + carry, true);
+                rb.set_linvel(Vector::new(pace.x, rb.linvel().y, pace.z), true);
                 p.jump_cooldown = (p.jump_cooldown - dt).max(0.);
                 p.tumble_lock = (p.tumble_lock - dt).max(0.);
                 p.crouch_hold = (p.crouch_hold - dt).max(0.);
@@ -1588,12 +1596,6 @@ impl Room {
             p.crawling = false;
             if wanted { p.crouch_hold = 0.5 } else { p.crouch_rest = 0.5 }
             self.revision += 1;
-        }
-        let mut held_props = [false; MAX_PROPS];
-        for p in self.players.values() {
-            if let Some(grab) = &p.grab {
-                held_props[grab.prop] = true;
-            }
         }
         // Where everybody is, for operators keeping station behind a player.
         let stations: Vec<(i32, Vector, f32, Option<usize>, u32)> = self
@@ -1937,10 +1939,15 @@ impl Room {
         self.snow_step();
         self.quest_step();
         self.props_tidy();
-        // Things that hold nobody up for the purposes of the envelope: a prop in somebody's hands
-        // and a flying camera operator.
+        // Only current holds count: a tumble, timeout or recovery may have released one this step.
+        // A falling prop can touch the feet but cannot renew a jump or reset the rise limit.
+        // Use the snow contact threshold to allow small vertical speeds in settled stacks.
         let mut airy: Vec<ColliderHandle> = self.players.values().filter(|p| p.role.flying).map(|p| p.collider).collect();
-        airy.extend(self.props.iter().enumerate().filter(|(i, _)| held_props[*i]).map(|(_, prop)| prop.collider));
+        airy.extend(self.players.values().filter_map(|p| p.grab.as_ref().map(|g| self.props[g.prop].collider)));
+        airy.extend(self.props.iter().filter_map(|prop| {
+            let body = &self.physics.bodies[prop.body];
+            (body.is_dynamic() && !body.is_sleeping() && body.linvel().y < -1.).then_some(prop.collider)
+        }));
         let tick = self.tick;
         let everyone: Vec<(i32, Vector)> = self.players.iter().map(|(a, p)| (*a, self.physics.bodies[p.body].translation())).collect();
         let decks = self.deck_bodies();
@@ -2110,6 +2117,15 @@ impl Room {
             // Absent on idle rows and on older worlds. The shared NP01 prop layout does not change.
             if let Some(hand) = self.hand_prop_sample(p, &props) {
                 row["hand_prop"] = hand;
+            }
+            // Ground contact alone does not imply a jump surface. Keep the existing motor layout.
+            if p.grounded && !p.launch {
+                row["launch"] = json!(false);
+            }
+            // Remote players keep the legacy visual centre. Their collision capsule can be
+            // shorter, even mid-crouch before the next full snapshot.
+            if p.low {
+                row["low"] = json!(true);
             }
             // On the express: where in it (motion.rs). Absent elsewhere and on older worlds.
             let deck = self.deck_row(p);
@@ -2374,6 +2390,16 @@ mod stock_feel {
         assert!((crate::ticks(0.63)..=crate::ticks(0.73)).contains(&air), "0.68 s in the air in the stock game; here {} ticks", air);
     }
     #[test]
+    fn a_rejected_command_does_not_acknowledge_an_unapplied_input() {
+        let mut w = Walker::new();
+        let cmds = crate::commands::Commands { first: 1, runs: vec![[0., 0., 0., 0., 0., 65.]] };
+        assert!(w.r.input(1, Input { seq: 1, cmds: Some(cmds), ..Default::default() }).is_err());
+        w.r.step();
+        assert_eq!(w.p().applied_seq, 0);
+        w.tick(Input { direction: FORWARD, ..Default::default() });
+        assert_eq!(w.p().applied_seq, 1);
+    }
+    #[test]
     fn ticks_sent_ahead_are_run_one_a_step_and_jump_on_their_own_tick() {
         // The same run (a sprint, a jump on the 30th tick) as the latest sample each step, and as numbered ticks
         // that come two ahead of the world, each packet repeating the ones before: the world runs them one a
@@ -2419,6 +2445,22 @@ mod stock_feel {
         }
         let q = &b.p().commands;
         assert!(q.merges >= 3 && q.executed - 100 >= 239 - 1, "merges {} executed {}", q.merges, q.executed - 100);
+    }
+    #[test]
+    fn draining_a_queue_through_sprint_acceleration_preserves_the_stride() {
+        let (mut single, mut queued) = (Walker::new(), Walker::new());
+        let mut path = vec![single.at()];
+        for i in 0..90 {
+            single.tick(Input { direction: FORWARD, sprint: i >= 44, ..Default::default() });
+            path.push(single.at());
+        }
+        for tick in 0..80u32 {
+            let runs = (tick..tick + 6).map(|i| [0., 1., 0., 0., if i >= 44 { 4. } else { 0. }, 1.]).collect();
+            queued.tick(Input { direction: FORWARD, cmds: Some(crate::commands::Commands { first: 100 + tick, runs }), ..Default::default() });
+            let ran = (queued.p().commands.executed - 99) as usize;
+            assert!((path[ran] - queued.at()).length() < 0.001, "tick {tick} (ran {ran}): {:?} vs {:?}", path[ran], queued.at());
+        }
+        assert!(queued.p().commands.merges >= 3);
     }
     #[test]
     fn a_late_release_in_the_air_is_put_right() {

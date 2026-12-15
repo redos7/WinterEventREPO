@@ -333,6 +333,8 @@ fn shipped_props_stand_where_they_were_authored() {
     let authored: Vec<_> = map.props[..map.first_lump].iter().map(|p| p.position).collect();
     let origin = map.origin;
     let mut r = Room::new("shipped".into(), Arc::new(map), 1).unwrap();
+    let bytes = r.prop_defs().to_string().len();
+    assert!(bytes <= i16::MAX as usize, "prop descriptions exceed one Photon string: {bytes}");
     r.open = true;
     r.join(1, "visitor".into()).unwrap();
     for _ in 0..red_native_world::ticks(10.) {
@@ -417,13 +419,15 @@ fn wire_actions_decode_and_authoring_is_validated() {
     let opened = call(json!({"op":"open","room":"r","open":true}));
     assert_eq!(opened["ok"], true);
     // Static descriptions are published once, when the room opens.
-    assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0,"pushable":true}));
+    assert_eq!(opened["data"]["prop_defs"][0], json!({"kind":"crate","shape":{"type":"box","size":[0.4,0.4,0.4]},"mass":1.0}));
     assert_eq!(opened["data"]["prop_defs"][3]["pushable"], false);
     assert_eq!(opened["data"]["prop_defs"].as_array().unwrap().len(), 146); // (gift pool, the route's six, four logs, the twelve firecrackers last)
     assert_eq!(opened["data"]["prop_defs"][133]["kind"], "log");
     assert_eq!(opened["data"]["prop_defs"][134]["kind"], "festive_firecracker");
     assert_eq!(opened["data"]["prop_defs"][40]["kind"], "snow_lump");
     assert_eq!(opened["data"]["prop_defs"][4]["kind"], "drink_cocoa");
+    assert!(opened["data"]["prop_defs"][4].get("pushable").is_none());
+    assert_eq!(opened["data"]["prop_defs"][4]["mat"], json!([0.8, 0.05]));
     let joined = call(json!({"op":"join","room":"r","actor":1,"name":"a"}));
     assert_eq!(joined["data"]["props"].as_array().unwrap().len(), 146);
     // The stall sells over the wire too (nobody stands at its counter here).
