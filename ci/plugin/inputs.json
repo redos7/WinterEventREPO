@@ -387,14 +387,14 @@
   "Mod/StageProps/Speaker.glb": "03fb81d8f43a29d9f121487f9df7c5b7e4859a20d27894212e3cb909b995963f",
   "Mod/StageProps.cs": "86d17f1a9cad7f9fc975d4d8a926be09086b6b72bb1217b10b67b73098c5cba1",
   "Mod/StageRoles.cs": "834ef228af8a3c7562914de9eedf59e0ff3652b6e7b41ae5ed00cf127ce13bb9",
-  "Mod/StallCat.cs": "ff96d7bebc2d45016e2a39b15d8dd13626f77c263fd46570995809c0ef029cdd",
+  "Mod/StallCat.cs": "5b3cb4677db7db20f0fbcd06a3722d319e5892397eb06322eb608f98d508f1ac",
   "Mod/StallCatCues.cs": "d33e730e810c28aecabd7c3eec0ff657626ba5e40a12f57aa6add73f2eb8c62c",
-  "Mod/StallCatEyes.cs": "364b2c6d6d2b7d24637e95685aeb4e81cbe2cbd2c1a0665db37dfcb0bb34e16b",
+  "Mod/StallCatEyes.cs": "5684b1e7af1be84a69469d57fad304dccc9a518cb0eb2af9cd1b645b9fc63e36",
   "Mod/StallCatFootwork.cs": "f09022752cc254b5ff1181e442674c85a72d24a404ddaa8db2c3ca4270761016",
   "Mod/StallCatLocal.cs": "860436fd9982fa37cf6ebc440c2e5e4c2d6fa4a8d2bb39b23810f7e8d4cd77e4",
   "Mod/StallCatReaction.cs": "24c5b92cb20194df60565e743d80d43be88e8b71e89c3d19b6eafb2aafdb7e35",
-  "Mod/StallCatRig.cs": "9a3bb495f0c07fd54dd4d58a9f139398dedfa62039e41cbdf27d1bb2cc6f6914",
-  "Mod/StallCatRoam.cs": "8129cf2270074b56fd3eca332dfaf920598f462c3ebbd0ff949ed3d4c8e59b9a",
+  "Mod/StallCatRig.cs": "5046ceeca9d3d0a7da0a107a3adfbc43b4d1d86a9b1fc22d142895e48a7eace2",
+  "Mod/StallCatRoam.cs": "7f04f556743eed3cd9274cb23a0e97b46e652edc1958b45f835dcc7f2f2006a6",
   "Mod/StallCatRoute.cs": "b0cb4ac7dde4ff7fdc51bae077126ed1ca7532f1e762c04d2ab422d717531ff2",
   "Mod/StallDressing.cs": "85b38a50e3cb0f0f574ff11c6f6a817b61e05797f161494f00af514b8d629f72",
   "Mod/StallFinishes.cs": "f62a362a9749c818ca5e4fdf8ce16e81f6dbd5d2e4fda6269eabdc532f85b1d2",
@@ -470,5 +470,5 @@
   "Players/Christmas/Vesper.glb": "3a211a71462e78608bb71e6098ba20dd507119512b0f8aaae64dbd7ab896c2bf",
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
-  "ci/plugin/StarlightCabaret.dll": "b89c44a1ad3c487c1852c62d0bd05212dc9bb512cb4edc665dae5f016dd82781"
+  "ci/plugin/StarlightCabaret.dll": "97a25b92d6fa370a5c28f32982fbac4e9e4e7e6ce4dd4cfb3454bf90a232314a"
 }
