@@ -157,8 +157,9 @@ namespace StarlightCabaret
             const string visualMapHash="e6fd02b2c2c9ca350955b13bcf80f1928cf2e258749b85727bd29d45e17ab3a0";
             const string charredFirewoodMapHash="a87d5f342ce1f264cc8f6d322b90e3de7390227fe7dd287c4ea8ffdfe198fb37";
             const string valleyRoofMapHash="d4960526928cd3b7bf1a4a98c248c8b0206c5668fb5018a492652629dbb78d29";
+            const string noelExpressMapHash="6f617f64189009392e545ba0c7a6a14aa6bfa1c0853f96fbf28928d2f7594329";
             const string serverMapHash="2e0ff1548ec50fe5c9f37847436ee185481b8458abecb6069d05b29e9154f487";
-            return hash == visualMapHash || hash == charredFirewoodMapHash || hash == valleyRoofMapHash ? serverMapHash : hash;
+            return hash == visualMapHash || hash == charredFirewoodMapHash || hash == valleyRoofMapHash || hash == noelExpressMapHash ? serverMapHash : hash;
         }
         void Begin(CabaretJoinButton button)
         {

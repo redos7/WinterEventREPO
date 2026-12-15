@@ -154,7 +154,8 @@ namespace StarlightCabaret
             var s=(JObject)run["state"];var sc=(JArray)s["score"];int rival=(int?)s["rival"]??0;
             score.text=rival!=0?"<color=#FF5A48>КРАСНЫЕ "+(int)sc[0]+"</color>  —  <color=#6A90FF>"+(int)sc[1]+" СИНИЕ</color>":"ОЧКИ "+(int)sc[0]+" / "+(int)s["target"];
             // While nobody has thrown, a second team may still be started in by the host.
-            bool open=rival==0&&((int?)s["delivered"]??0)==0;lobby.text=open?"Можно сыграть матч: ведущий запускает сюда вторую команду":"";
+            bool open=rival==0&&((int?)s["delivered"]??0)==0&&run["finale"]?.Type!=JTokenType.Object
+                && NativeCabaretClient.FestiveTick<((ulong?)s["lobby"]??ulong.MaxValue);lobby.text=open?"Можно сыграть матч: ведущий запускает сюда вторую команду":"";
             // The stone whose turn it is wears a gold ring.
             int up=s["up"]!=null&&s["up"].Type==JTokenType.Integer?(int)s["up"]:-1;
             upRing.enabled=false;

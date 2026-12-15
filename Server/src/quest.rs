@@ -1832,6 +1832,15 @@ impl Room {
         if run.ended.is_some() {
             return Err("room_done".into());
         }
+        // Inputs from several hands can arrive between two physics steps. Once the
+        // last symbol lands, only quest_step may advance the run into its finale.
+        match &run.state {
+            PuzzleState::Sequence { code, entered } if *entered >= code.len() => return Ok(()),
+            PuzzleState::Cellar { code, entered, .. }
+            | PuzzleState::Voyage { code, entered, .. } if *entered >= code.len() => return Ok(()),
+            PuzzleState::Simon { round, rounds, .. } if round >= rounds => return Ok(()),
+            _ => {}
+        }
         let mut knock = false;
         let near = |point: [f32; 3]| position.distance(map.point(point)) <= BUTTON_REACH;
         // Mistakes made by this press (counted, and fined on hard, after the match).
@@ -1943,12 +1952,17 @@ impl Room {
                 if !near(*buttons.get(button).ok_or("invalid_button")?) {
                     return Err("out_of_reach".into());
                 }
+                // A correct frame latches until the sign changes. A teammate
+                // who is one packet behind cannot erase a completed call.
+                if *pressed {
+                    return Ok(());
+                }
                 if symbols[button] != *show {
                     if !forgiving {
                         *streak = 0;
                     }
                     missed += 1;
-                } else if !*pressed {
+                } else {
                     *pressed = true;
                     *streak += 1;
                 }
@@ -2393,6 +2407,11 @@ impl Room {
                     let (mut held_now, mut by_now, mut refused_now) = (held.clone(), by.clone(), *refused);
                     let throwers = here.len();
                     for (k, i) in def.props.iter().copied().enumerate().filter(|(_, i)| &map.props[*i].kind == kind) {
+                        // Two balls can settle on the same tick. Preserve the last
+                        // correct hit until the finale, just as for digital inputs.
+                        if now == order.len() {
+                            break;
+                        }
                         let body = &self.physics.bodies[self.props[i].body];
                         let at = body.translation();
                         if let Some(holder) = self.prop_holders(i).next() {
@@ -2407,10 +2426,10 @@ impl Room {
                             // Whose turn it is not: the last hitter (hard: anyone who has hit since all last had).
                             let round = if run.level == Difficulty::Hard && throwers > 0 { by_now.len() / throwers * throwers } else { by_now.len().saturating_sub(1) };
                             let allowed = throwers < 2 || (thrower != 0 && !by_now[round.min(by_now.len())..].contains(&thrower));
-                            if now < order.len() && order[now] == target && !allowed {
+                            if order[now] == target && !allowed {
                                 // The right tub by the wrong hand: not counted, not a mistake; the ball comes back.
                                 refused_now += 1;
-                            } else if now < order.len() && order[now] == target {
+                            } else if order[now] == target {
                                 now += 1;
                                 by_now.push(thrower);
                             } else {
@@ -2729,15 +2748,22 @@ impl Room {
                     let elapsed = (now.saturating_sub(run.started) / TICK_HZ as u64) as u32;
                     // Old clients read the parameters a level changes from the room's definition; what
                     // the level drew is added here (`hold`, `band`, `pairs`, `length`, `rounds`, ...).
+                    // Match the judge's roster. Disconnected guests and team members
+                    // sent home no longer count towards the live targets.
+                    let present = |a: &&i32| self.players.get(*a).is_some_and(|p| p.wing == Some(index));
+                    let participants = || run.slots.iter().filter(present).count();
                     let state = match &run.state {
-                        PuzzleState::Wardrobe { costumes, face, hold, photo, .. } => json!({"costumes":costumes,"face":face,"hold":hold / TICK_HZ,"photo":photo.as_ref().map(Photo::public)}),
+                        PuzzleState::Wardrobe { costumes, face, hold, photo, held } => json!({"costumes":costumes,"face":face,"hold":hold / TICK_HZ,"held":held / TICK_HZ,"photo":photo.as_ref().map(Photo::public)}),
                         PuzzleState::Sequence { code, entered } => json!({"code":code,"entered":entered}),
                         PuzzleState::Scale { target, current, .. } => json!({"target":round(*target, 1e2),"current":round(*current, 1e2)}),
-                        PuzzleState::Deliver { placed, total } => json!({"placed":placed,"total":total}),
+                        PuzzleState::Deliver { placed, total } => {
+                            let hands = def.props.iter().map(|i| self.prop_holders(*i).count()).max().unwrap_or(0);
+                            json!({"placed":placed,"total":total,"hands":hands,"carriers":participants()})
+                        },
                         PuzzleState::Sort { wants, placed, total, strict } => json!({"wants":wants,"placed":placed,"total":total,"strict":strict}),
                         PuzzleState::Reach { pressed } => json!({"pressed":pressed}),
                         // `lamp` (hard): the first of `lamp_rows` lit for the gallery; a 2.24 client ignores it and chalks all.
-                        PuzzleState::Floor { safe, arrived, fell, half, lamp } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"fell":fell,"half":half,"lamp":lamp,"lamp_rows":FLOOR_LAMP}),
+                        PuzzleState::Floor { safe, arrived, fell, half, lamp } => json!({"safe":safe.iter().map(|s| *s as u8).collect::<Vec<_>>(),"arrived":arrived,"walkers":run.slots.iter().skip(*half as usize).step_by(2).filter(present).count(),"fell":fell,"half":half,"lamp":lamp,"lamp_rows":FLOOR_LAMP}),
                         // `owners`: whose each valve is (2.25); `coupled`: hard sends part of a let-off into the next one.
                         PuzzleState::Boiler { pressure, steady, band, hold, .. } => json!({"pressure":pressure.iter().map(|p| p.round() as i32).collect::<Vec<_>>(),"steady":steady / TICK_HZ,"band":band,"hold":hold,
                             "owners":self.quest_owners(index, run, pressure.len()),"coupled":if run.level == Difficulty::Hard { BOILER_COUPLED } else { 0. }}),
@@ -2747,13 +2773,22 @@ impl Room {
                             "matched":matched.iter().zip(symbols).filter(|(m, s)| **m && **s != LOCKED).count(),
                             "pairs":symbols.iter().filter(|s| **s != LOCKED).count() / 2,
                         }),
-                        PuzzleState::Mirrors { angle, lit, .. } => json!({"angle":angle,"lit":lit}),
-                        PuzzleState::Gather { inside } => json!({"inside":inside}),
-                        PuzzleState::Pipes { shape, turn, wet, enter, leave, .. } => json!({"shape":shape,"turn":turn,"wet":wet.iter().map(|w| *w as u8).collect::<Vec<_>>(),"enter":enter,"leave":leave}),
+                        PuzzleState::Mirrors { angle, lit, .. } => {
+                            let needed = match &def.puzzle {
+                                PuzzleDef::Mirrors { plates, .. } => plates.len().min(participants().max(1)),
+                                _ => 0,
+                            };
+                            json!({"angle":angle,"lit":lit,"plates_needed":needed})
+                        },
+                        PuzzleState::Gather { inside } => json!({"inside":inside,"total":participants()}),
+                        PuzzleState::Pipes { shape, turn, wet, enter, leave, held } => json!({"shape":shape,"turn":turn,"wet":wet.iter().map(|w| *w as u8).collect::<Vec<_>>(),"enter":enter,"leave":leave,"flowing":*held>0}),
                         PuzzleState::Order { recipe, done, .. } => json!({"recipe":recipe,"done":done}),
                         PuzzleState::Plates { need, stand, round, rounds, .. } => json!({"need":need,"stand":stand,"round":round,"rounds":rounds}),
-                        PuzzleState::Toss { order, hit, by, refused, .. } => json!({"order":order,"hit":hit,"by":by,"refused":refused}),
-                        PuzzleState::Relay { symbols, show, streak, length, window, .. } => json!({"symbols":symbols,"show":show,"streak":streak,"length":length,"window":window}),
+                        PuzzleState::Toss { order, hit, by, refused, .. } => json!({"order":order,"hit":hit,"by":by,"refused":refused,"throwers":participants()}),
+                        PuzzleState::Relay { symbols, show, streak, length, window, until, pressed } => json!({
+                            "symbols":symbols,"show":show,"streak":streak,"length":length,"window":window,
+                            "until":until,"accepted":pressed
+                        }),
                         PuzzleState::Cellar { symbols, code, entered, .. } => json!({"symbols":symbols,"code":code,"entered":entered}),
                         // The tune itself is not told: only the bell that sounds now.
                         // `owners` (2.25): whose each bell is. `by_ear` (hard): a 2.25 client lets the tune be heard, not seen.

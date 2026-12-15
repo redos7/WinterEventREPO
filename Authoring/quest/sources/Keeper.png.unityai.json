@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "gpt-image-2-6-flare",
+  "orgId": "10170500054293",
+  "jobId": "01a279f4-fc15-746b-95d8-194cf8151047",
+  "assetId": "01a279f5-28e3-7f97-8dc8-cbefab579652",
+  "approval": "yes",
+  "prompt": "One original full-length humanoid clockwork stationmaster toy, a friendly adult wooden mechanical usher carved in painted walnut, railway uniform in deep teal, fitted brass piped jacket with three gold buttons, red collar, matching close-fitting short railway cap with a brass star, black boots, warm cream face, round dark eyes and a tiny curled carved mustache. Sturdy classic European winter cabaret toy craftsmanship. Readable at miniature scale, simple chunky shapes, gently worn lacquer painted texture, limited detail. Front-facing perfectly upright A pose, both empty mitten hands clearly separated from hips, arms straight forty degrees outward from torso, straight slightly spaced legs and both boot soles level, bilateral symmetry. All body parts connected. No props, no pedestal, no background, no shadow, no loose clothing, no text. Orthographic front view with soft even studio illumination, whole figure with margin, transparent background.",
+  "modelName": "GPT Image 2.6 Flare",
+  "modality": "Image",
+  "params": {
+    "prompt": "One original full-length humanoid clockwork stationmaster toy, a friendly adult wooden mechanical usher carved in painted walnut, railway uniform in deep teal, fitted brass piped jacket with three gold buttons, red collar, matching close-fitting short railway cap with a brass star, black boots, warm cream face, round dark eyes and a tiny curled carved mustache. Sturdy classic European winter cabaret toy craftsmanship. Readable at miniature scale, simple chunky shapes, gently worn lacquer painted texture, limited detail. Front-facing perfectly upright A pose, both empty mitten hands clearly separated from hips, arms straight forty degrees outward from torso, straight slightly spaced legs and both boot soles level, bilateral symmetry. All body parts connected. No props, no pedestal, no background, no shadow, no loose clothing, no text. Orthographic front view with soft even studio illumination, whole figure with margin, transparent background.",
+    "background": "transparent",
+    "quality": "medium",
+    "width": 1024,
+    "height": 1024
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a279f4-fc15-746b-95d8-194cf8151047",
+    "format": "png",
+    "sha256": "c973b29e767b3dc4e514444789ab636b0eccacd3e791670791e8d07c804da36d"
+  },
+  "pointsCost": 10,
+  "createdAt": "2026-12-15T13:47:21.2435120+00:00"
+}
