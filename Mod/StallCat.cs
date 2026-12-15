@@ -12,6 +12,7 @@ namespace StarlightCabaret
     {
         readonly StallCatRoute route = new StallCatRoute();
         readonly StallCatRig rig;
+        readonly StallCatPlayback playback = new StallCatPlayback();
         readonly StallCatRoam roam = new StallCatRoam();
         Vector3? companion, quarry, localGuest;
         Vector3 guestFacing,guestPace;
@@ -193,26 +194,31 @@ namespace StarlightCabaret
 
         static double Clock => NativeCabaretClient.Active ? NativeCabaretClient.FestiveTick / (double)NativeCabaretClient.TickHz : Time.timeAsDouble;
 
-        double RouteTime()
+        double RouteTime(out double roomTime)
         {
-            if (NativeCabaretClient.Festive?["cat"] is JObject cat)
+            if (NativeCabaretClient.Festive?["cat"] is JObject snapshot)
             {
-                ulong now = NativeCabaretClient.FestiveTick, until = (ulong)cat["until"];
+                double now=playback.Sample(snapshot,NativeCabaretClient.FestiveTick,
+                    NativeProps.TickNow(),NativeCabaretClient.TickHz);
+                var cat=playback.Current;
+                roomTime=now/NativeCabaretClient.TickHz;
+                ulong until = (ulong)cat["until"];
                 house=((long?)cat["house"]??0)/(double)NativeCabaretClient.TickHz;
                 actor = (int)cat["actor"];
                 paused = now < until;
                 canPlay = cat["playing"] != null;
                 playing = paused && (bool?)cat["playing"] == true;
                 familiar = (bool?)cat["familiar"] == true;
-                if (paused) actionAge = (playing ? StallCatReaction.Duration : 2.4f)
-                    - (float)(until-now)/NativeCabaretClient.TickHz;
+                if (paused) actionAge = Mathf.Max(0,(playing ? StallCatReaction.Duration : 2.4f)
+                    - (float)(until-now)/NativeCabaretClient.TickHz);
                 if (paused) requestUntil = 0;
                 cooling = paused || (until != 0 && now - until < NativeCabaretClient.TickHz);
                 return (System.Math.Max(now,until) - (double)(ulong)cat["delay"]) / NativeCabaretClient.TickHz;
             }
             // Older rooms have no pet action. Keep the response local, with no unknown messages.
+            playback.Reset();
             house=0;
-            double clock = Clock;
+            double clock = roomTime = Clock;
             paused = clock < localUntil;
             canPlay = true;
             playing = paused && localPlay;
@@ -227,6 +233,7 @@ namespace StarlightCabaret
             if (!visible)
             {
                 Cues.Hide();
+                playback.Reset();
                 roam.Reset();
                 ready = watching = false;
                 interestedUntil = 0;
@@ -235,9 +242,9 @@ namespace StarlightCabaret
                 Purr = 0;
                 return false;
             }
-            double clock = RouteTime();
-            // Smooth the 50 Hz room tick between rendered frames. Pause on the exact
-            // accepted stroke, and never extrapolate more than a single room tick.
+            double clock = RouteTime(out double roomTime);
+            // Smooth small changes in the transit estimate. Freeze the route on
+            // the accepted tick while the interaction and idle animation advance.
             double error = clock-renderTime;
             if (!ready || paused || !NativeCabaretClient.Active || System.Math.Abs(error) > .1)
                 renderTime = clock;
@@ -259,7 +266,7 @@ namespace StarlightCabaret
             lastFrame = t;
             if (!RoomCat)
                 pose=roam.Local(route,renderTime,dt,localGuest,guestFacing,guestPace,NativeCabaretClient.Active,paused,selected);
-            else if (NativeCabaretClient.Festive?["cat"]?["roam"] is JObject plan)
+            else if (playback.Current?["roam"] is JObject plan)
                 pose=roam.Sample(plan,renderTime,dt,pose,ready);
             else
             {
@@ -277,7 +284,7 @@ namespace StarlightCabaret
             // machines launched at different times, including during a pet.
             float animationTime=t;
             if (RoomCat)
-                animationTime=(float)(Clock+(paused ? presentedAge-actionAge : renderTime-clock));
+                animationTime=(float)(roomTime+(paused ? presentedAge-actionAge : renderTime-clock));
             rig.Animate(pose,animationTime,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
             Purr = !paused && pose.Mode==Intent.Rub ? .67f :
                 !paused && roam.Hunting ? 0 : stroke ? (familiar ? .85f : .72f) : guest.HasValue && surprise==0 && !pose.Jumping
@@ -318,7 +325,7 @@ namespace StarlightCabaret
                              AimedAt(camera.transform, Root.position+Vector3.up*.19f, .16f, pc.rb))) return false;
             bool waiting = cooling || Time.unscaledTime < requestUntil;
             bool room = roam.Outside ? roam.CanPlay && pose.Elapsed>=.35f :
-                pose.Elapsed>=1 && pose.Remaining>=1 && (!pose.OnCounter || pose.At.x==0);
+                pose.Elapsed>=1 && pose.Remaining>=1 && (!pose.OnCounter || pose.AtCounterCentre);
             bool space = canPlay && playKey!=KeyCode.None && playKey!=key && room;
             hint = cooling ? (playing ? "Кот играет…" : "Мур-р-р…") : key + "   Погладить кота"
                 + (space ? "    •    " + playKey + "   Клубок" : "");

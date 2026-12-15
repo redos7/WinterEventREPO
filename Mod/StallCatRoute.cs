@@ -1,10 +1,70 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace StarlightCabaret
 {
+    // Present the cat at the same point in room time on fast and slow links.
+    // The reserve covers short bursts of jitter, including a stroke that
+    // arrives straight after a new movement plan. Inputs still go out at once.
+    internal sealed class StallCatPlayback
+    {
+        const double Reserve = .10;
+        readonly Queue<(double Tick, JObject State)> pending = new Queue<(double, JObject)>();
+        JObject latest;
+        double lastTick;
+        internal JObject Current { get; private set; }
+
+        internal void Reset()
+        {
+            pending.Clear();
+            latest=Current=null;
+            lastTick=0;
+        }
+
+        static long? Start(JObject cat) => (long?)(cat["roam"] as JObject)?["start"];
+
+        internal double Sample(JObject snapshot, ulong received, double estimate, float hz)
+        {
+            // Before the first motion packet, and in older rooms without
+            // server paths, use the original whole-tick clock.
+            if (!(estimate>=0) || snapshot["house"]==null)
+            {
+                pending.Clear();
+                latest=Current=snapshot;
+                return lastTick=received;
+            }
+            // TickNow includes one-way transit. Limit extrapolation during a
+            // connection stall and never apply that transit a second time.
+            double now=Math.Max(0,Math.Min(Math.Max(received,estimate),received+.12*hz)-Reserve*hz);
+            // A falling ping must not play the end of a stroke twice.
+            if (now<lastTick && lastTick-now<hz*.5) now=lastTick;
+            lastTick=now;
+            if (latest==null) Current=snapshot;
+            else if (snapshot!=latest)
+            {
+                if ((ulong)snapshot["until"]!=(ulong)latest["until"])
+                {
+                    double duration=(bool?)snapshot["playing"]==true ? StallCatReaction.Duration : 2.4;
+                    pending.Enqueue(((ulong)snapshot["until"]-Math.Round(duration*hz),snapshot));
+                }
+                else if (Start(snapshot)!=Start(latest) || (long)snapshot["house"]!=(long)latest["house"])
+                {
+                    // Path starts exclude time spent petting or playing.
+                    double at=Start(snapshot) is long start ? start+(double)snapshot["delay"] : received;
+                    pending.Enqueue((at,snapshot));
+                }
+                else if (pending.Count==0) Current=snapshot;
+            }
+            latest=snapshot;
+            while (pending.Count>0 && pending.Peek().Tick<=now)
+                Current=pending.Dequeue().State;
+            return now;
+        }
+    }
+
     // Metres in the cabin's axes. Paws stand on the blanket, station apron, counter or raised boards.
     // Times are multiples of one room tick. The server samples the same stops for reach and pauses.
     internal sealed class StallCatRoute
@@ -46,8 +106,9 @@ namespace StarlightCabaret
             internal float Side, Progress, Run;
             internal int Falls;
             internal Activity Act;
-            internal bool Jumping, Inside, OnCounter;
+            internal bool Jumping, Inside, OnCounter, AtCounterCentre;
         }
+
         static float Heading(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         internal static float Ease(float t) => Mathf.SmoothStep(0, 1, t);
         internal static Vector3 CounterOffset(float yaw)
@@ -85,13 +146,14 @@ namespace StarlightCabaret
                 float turn = entering ? entry : exit;
                 float fraction = Ease(uTurn);
                 p.Yaw = (entering ? arrival : a.Yaw) + turn*fraction;
-                bool counter = p.OnCounter && a.At.x == 0;
+                // Match the server's stop before the pivot shifts the rendered body.
+                p.AtCounterCentre = p.OnCounter && a.At.x == 0;
                 if (uTurn > 0 && uTurn < 1 && Mathf.Abs(turn) > .01f)
                 {
                     p.Turn = Mathf.Clamp(turn/105,-1,1)*Mathf.Sin(Mathf.PI*uTurn);
-                    p.Steps = new StallCatFootwork(fraction,0,turn,counter);
+                    p.Steps = new StallCatFootwork(fraction,0,turn,p.AtCounterCentre);
                 }
-                if (counter) p.At += CounterOffset(p.Yaw);
+                if (p.AtCounterCentre) p.At += CounterOffset(p.Yaw);
                 // Finish planting the last paw before shifting into a seated or sleeping pose.
                 p.Rest = Ease((t-enterTime+.04f)/.42f)*Ease((left-exitTime+.04f)/.44f);
                 if (leap)
