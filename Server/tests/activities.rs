@@ -292,6 +292,18 @@ fn train_motion_occupancy_and_restore_are_native() {
     assert_eq!(a.berths, [0; 20]);
 }
 #[test]
+fn express_reverser_is_operable_from_beside_the_handle() {
+    let m = map();
+    let t = Track::new(&m);
+    for progress in [0., 120., 230.] {
+        let mut a = Activities { progress, ..Default::default() };
+        let beside = |z| (t.at(progress) + t.frame(progress) * Vector::new(-1.85, 0.86, z)).to_array();
+        edit(&mut a, &m, 2, beside(2.54), 1, "loop.direction", json!(-2)).unwrap();
+        assert_eq!(edit(&mut a, &m, 2, beside(-1.5), 2, "loop.direction", json!(0)).unwrap_err(), "out_of_reach");
+        assert_eq!(a.direction, -2);
+    }
+}
+#[test]
 fn train_stops_at_the_station_it_is_sent_to() {
     let m = map();
     let t = Track::new(&m);

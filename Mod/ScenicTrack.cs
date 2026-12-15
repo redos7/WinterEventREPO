@@ -30,7 +30,23 @@ namespace StarlightCabaret
             return Vector3.Lerp(Point(i),Point(i+1),(s-distance[i])/(distance[i+1]-distance[i]));
         }
         public Vector3 Heading(float s)=>(At(s+.55f)-At(s-.55f)).normalized;
-        public Quaternion Frame(float s)=>Quaternion.LookRotation(-Heading(s),Vector3.up);
+        // The Event Server raises each carriage with the track but keeps its floor
+        // horizontal (Track::frame). The hosted rigidbody also follows the grade.
+        public Quaternion Frame(float s)
+        {
+            var forward=At(s-.55f)-At(s+.55f);
+            forward.y=0;
+            return Quaternion.LookRotation(forward,Vector3.up);
+        }
+        public Quaternion GradedFrame(float s)=>Quaternion.LookRotation(-Heading(s),Vector3.up);
+        // Velocity of this point on the floor, including its turn over the last
+        // physics tick. At the ends of the coach this differs from the centre.
+        public Vector3 FloorVelocity(float s,float pace,Vector3 local,float hz)
+        {
+            if(pace==0)return Vector3.zero;
+            float before=s-pace/hz;
+            return ((At(s)-At(before))+(Frame(s)*local-Frame(before)*local))*hz;
+        }
         public float Project(Vector3 position,float previous)
         {
             int index=Segment(Wrap(previous));float best=float.MaxValue,result=previous;

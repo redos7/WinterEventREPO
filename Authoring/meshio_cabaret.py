@@ -171,7 +171,7 @@ def write_map(path,parts,instances,materials,extras,lights,include_events=True):
         textures.append(dict(source=len(images),sampler=0));images.append(dict(name=name,bufferView=view,mimeType=mime))
     for name,(h,metal,glow) in materials.items():
         rgb=[linear(int(h[k:k+2],16)/255) for k in [0,2,4]]
-        mat=dict(name=name,pbrMetallicRoughness=dict(baseColorFactor=rgb+[1],metallicFactor=metal,roughnessFactor=.36 if metal>=.30 else .48 if name.startswith("Tripo") else .88 if name in ("Wine","Cranberry") or name.startswith("Tile") else .70),doubleSided=True)
+        mat=dict(name=name,pbrMetallicRoughness=dict(baseColorFactor=rgb+[1],metallicFactor=metal,roughnessFactor=.36 if metal>=.30 else .56 if name=='Tripo painted express' else .48 if name.startswith("Tripo") else .88 if name in ("Wine","Cranberry") or name.startswith("Tile") else .70),doubleSided=True)
         family=0 if name in ('Oak','OakLight','Chestnut','Walnut') else 1 if name in ('Wine','Cranberry') else 2 if name.startswith('Tile') else None
         family=painted.get(name,family)
         if family is not None:mat['pbrMetallicRoughness']['baseColorTexture']={'index':family}

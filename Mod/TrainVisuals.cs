@@ -5,7 +5,10 @@ namespace StarlightCabaret
     internal sealed class TrainVisuals : MonoBehaviour
     {
         const float WheelRadius=.441f, CrankRadius=.201f;
+        // Lip of the flue relative to the engine body, including the .174 m rail offset.
+        internal static readonly Vector3 Chimney=new Vector3(0,3.415f,-1.449f);
         readonly Transform[,] wheels=new Transform[2,4];
+        readonly System.Collections.Generic.List<Transform> runningGear=new System.Collections.Generic.List<Transform>();
         readonly Transform[] coachWheels=new Transform[4];
         readonly System.Collections.Generic.List<Transform> trailingWheels=new System.Collections.Generic.List<Transform>();
         float coachAngle;
@@ -22,10 +25,27 @@ namespace StarlightCabaret
         Material steamMaterial;
         Texture2D steamTexture;
         float previous,angle,exhaustDistance;
+        Transform Gear(Transform parent,float height)
+        {
+            var gear=new GameObject("Running gear").transform;
+            gear.SetParent(parent,false);
+            gear.localPosition=Vector3.up*height;
+            runningGear.Add(gear);
+            return gear;
+        }
         public void Bind(ExcursionTrain locomotive)
         {
             train=locomotive;
             engine=transform.Find("Noel Express rigidbody");
+            // Use the shell's own paint for a faint bounce in the shaded cutting.
+            // This material belongs only to the locomotive and is released with the venue.
+            var paint=engine.Find("Excursion engine").GetComponent<MeshRenderer>().sharedMaterial;
+            if(paint.HasProperty("_EmissionMap") && paint.HasProperty("_EmissionColor") && paint.mainTexture)
+            {
+                paint.SetTexture("_EmissionMap",paint.mainTexture);
+                paint.SetColor("_EmissionColor",new Color(.22f,.21f,.19f));
+                paint.EnableKeyword("_EMISSION");
+            }
             var coach=transform.Find("Guided passenger carriage");
             foreach(var name in new[]{"Express fitted chassis","Express wreath and lamps"})
                 transform.Find(name).SetParent(engine,true);
@@ -34,29 +54,36 @@ namespace StarlightCabaret
                 var fixture=transform.Find(name);fixture.SetParent(coach,false);
                 fixture.localPosition=Vector3.up*(name=="Express carriage lantern"?1.98f:.171f);
             }
+            var drivers=Gear(engine,.174f+WheelRadius);
             for(int s=0;s<2;s++)
             {
                 int side=2*s-1;
                 for(int i=0;i<4;i++)
                 {
                     wheels[s,i]=transform.Find("Express wheel "+side+" "+i);
-                    wheels[s,i].SetParent(engine,true);
+                    wheels[s,i].SetParent(drivers,true);
                 }
                 rods[s]=transform.Find("Express side rod "+side);
-                rods[s].SetParent(engine,true);
+                rods[s].SetParent(drivers,true);
                 centres[s]=rods[s].localPosition;
             }
+            var axles=Gear(coach,.511f);
             for(int i=0;i<4;i++)
             {
                 var wheel=transform.Find("Coach wheel "+i);
-                wheel.SetParent(coach,false);
-                wheel.localPosition=new Vector3(i%2==0?-.59f:.59f,.511f,i<2?-1.52f:1.52f);
+                wheel.SetParent(axles,false);
+                wheel.localPosition=new Vector3(i%2==0?-.59f:.59f,0,i<2?-1.52f:1.52f);
                 coachWheels[i]=wheel;
             }
             // The canopy, lantern, boards and coupling (2.25) go on before the copies are made, so every coach has them.
             try{TrainDress.Dress(coach,transform,true);}catch(System.Exception e){Debug.LogWarning("[Starlight Cabaret] Train dress unavailable: "+e.GetType().Name+" "+e.Message);}
             // Every further carriage is a copy of this dressed one; its wheels turn with the first's.
-            foreach(var car in train.Couple())for(int i=0;i<4;i++){var wheel=car.Find("Coach wheel "+i);if(wheel)trailingWheels.Add(wheel);}
+            foreach(var car in train.Couple())
+            {
+                var gear=car.Find("Running gear");
+                runningGear.Add(gear);
+                for(int i=0;i<4;i++)trailingWheels.Add(gear.Find("Coach wheel "+i));
+            }
             int index=0;
             foreach(int marker in new[]{239,247,256})
             {
@@ -78,7 +105,7 @@ namespace StarlightCabaret
             foreach(var candidate in shaders){shader=Shader.Find(candidate);if(shader && shader.isSupported)break;}
             if(!shader || !shader.isSupported)return;
             var stack=new GameObject("Chimney exhaust");stack.transform.SetParent(engine,false);
-            stack.transform.localPosition=new Vector3(0,3.39f,-1.29f);
+            stack.transform.localPosition=Chimney;
             steam=stack.AddComponent<ParticleSystem>();
             steam.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=steam.main;main.playOnAwake=false;main.simulationSpace=ParticleSystemSimulationSpace.World;
@@ -133,6 +160,8 @@ namespace StarlightCabaret
             if(train==null)return;
             float distance=train.DistanceSince(previous);
             previous=train.TravelDistance;
+            if(NativeCabaretClient.Active)
+                for(int i=0;i<runningGear.Count;i++)runningGear[i].localRotation=train.WheelPitch(i);
             coachAngle=Mathf.Repeat(coachAngle-distance/.34f,Mathf.PI*2);
             var turn=Quaternion.AngleAxis(coachAngle*Mathf.Rad2Deg,Vector3.right);
             foreach(var wheel in coachWheels)wheel.localRotation=turn;
@@ -149,7 +178,7 @@ namespace StarlightCabaret
                 if(steam && running<.05f){simmer+=Time.deltaTime;if(simmer>.55f){simmer=0;Beat(.45f,.6f);}}
                 if(steam && exhaustDistance>=.61f){exhaustDistance%=.61f;Beat(.61f+.12f*Mathf.Clamp01(running/4.6f),1.12f+.25f*Mathf.Clamp01(running/4.6f));}
             }
-            if(steam&&jet>0){jet--;var w=new ParticleSystem.EmitParams{position=engine.TransformPoint(new Vector3(.18f,3.05f,.55f)),velocity=Vector3.up*2.6f+Random.insideUnitSphere*.35f+Wind,startSize=.28f,startColor=new Color(.92f,.95f,1f,.6f)};steam.Emit(w,1);}
+            if(steam&&jet>0){jet--;var w=new ParticleSystem.EmitParams{position=engine.TransformPoint(new Vector3(.18f,3.02f,.92f)),velocity=Vector3.up*2.6f+Random.insideUnitSphere*.35f+Wind,startSize=.28f,startColor=new Color(.92f,.95f,1f,.6f)};steam.Emit(w,1);}
             for(int i=0;i<bells.Length;i++)
             {
                 bool near=(engine.position-bells[i].position).sqrMagnitude<75;

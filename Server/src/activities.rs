@@ -59,7 +59,7 @@ pub const TRAIN_CARS: usize = 5;
 pub const BERTH_COUNT: usize = TRAIN_CARS * 4;
 /// Distance along the track from one carriage centre to the next.
 pub const CAR_SPACING: f32 = 4.9;
-const BERTHS: [[f32; 3]; 4] = [
+pub(crate) const BERTHS: [[f32; 3]; 4] = [
     [-0.48, 1.25, -1.03],
     [-0.48, 1.25, 1.03],
     [0.48, 1.30, -1.03],
@@ -416,18 +416,16 @@ impl Activities {
             if ![-2, -1, 0, 1].contains(&direction) {
                 return Err("invalid_direction".into());
             }
-            let track = Track::new(map);
-            let coach = track.at(self.progress - 5.30);
-            let engine = track.at(self.progress);
-            let platforms = [
-                (track.at(-5.30) + Vector::new(-3.23, 1., 0.)).to_array(),
-                (track.at(track.south - 5.30) + Vector::new(-3.23, 1., 0.)).to_array(),
-                (engine + Vector::Y * 1.5).to_array(),
-            ];
             if !self.berths.contains(&actor) {
-                Self::near_any(pos, &platforms, 3.)?;
+                let track = Track::new(map);
+                // The handle sits behind the cab, off the centre line (express_yard.py).
+                let handle = track.at(self.progress) + track.frame(self.progress) * Vector::new(-0.82, 1.29, 2.54);
+                let platform = |s| track.at(Self::car_at(s, 0)) + Vector::new(-3.23, 1.14, 0.);
+                // Allow for the client's feet vs the server's capsule centre and motion in transit.
+                if pos.distance(handle) > 2.3 && pos.distance(platform(0.)) > 3. && pos.distance(platform(track.south)) > 3. {
+                    return Err("out_of_reach".into());
+                }
             }
-            let _ = coach;
             self.direction = direction as i8;
             self.dwell_ticks = 0;
             return Ok(());
@@ -539,16 +537,20 @@ impl Activities {
         self.berths[berth] = actor;
         Ok(())
     }
-    pub fn release(&mut self, actor: i32) -> Result<()> {
+    pub(crate) fn exit_berth(&self, actor: i32) -> Result<usize> {
         let berth = self
             .berths
-            .iter_mut()
-            .find(|b| **b == actor)
+            .iter()
+            .position(|b| *b == actor)
             .ok_or("not_aboard")?;
         if self.speed > 0.12 {
             return Err("train_moving".into());
         }
-        *berth = 0;
+        Ok(berth)
+    }
+    pub fn release(&mut self, actor: i32) -> Result<()> {
+        let berth = self.exit_berth(actor)?;
+        self.berths[berth] = 0;
         Ok(())
     }
 }

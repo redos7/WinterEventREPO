@@ -25,6 +25,15 @@ namespace StarlightCabaret
         readonly Transform music;
         static int Slots=>NativeCabaretClient.Active?Cars*4:Berths.Length;
         float CarPosition(int car)=>track.Wrap(progress-Wheelbase-car*CarSpacing);
+        Quaternion Frame(float s)=>NativeCabaretClient.Active?track.Frame(s):track.GradedFrame(s);
+        // Native decks stay level. Tilt just the running gear to the rail between its outer axles.
+        internal Quaternion WheelPitch(int deck)
+        {
+            float s=deck==0?progress:CarPosition(deck-1);
+            float half=deck==0?1.68f:1.52f;
+            float rise=track.At(s+half).y-track.At(s-half).y;
+            return Quaternion.AngleAxis(Mathf.Asin(Mathf.Clamp(rise/(2*half),-1,1))*Mathf.Rad2Deg,Vector3.right);
+        }
         // The trailing carriages are copies of the first, made once it is fully dressed
         // (TrainVisuals hangs its lantern, fairy lights and wheels on it), so each copy has them too.
         internal Transform[] Couple()
@@ -65,7 +74,7 @@ namespace StarlightCabaret
                 float s=i==0?p:train.track.Wrap(p-Wheelbase-(i-1)*CarSpacing);
                 var turn=Quaternion.Inverse(train.track.Frame(s));var l=turn*(at-train.origin-train.track.At(s));
                 if(Mathf.Abs(l.x)>1.0f||Mathf.Abs(l.z)>(i==0?3.0f:2.4f)||l.y<-.3f||l.y>3.6f)continue;
-                local=l;over=turn*(speed-train.track.Heading(s)*pace);return i;
+                local=l;over=turn*(speed-train.track.FloorVelocity(s,pace,l,NativeCabaretClient.TickHz));return i;
             }
             return -1;
         }
@@ -74,7 +83,8 @@ namespace StarlightCabaret
         {
             var train=current;if(train==null||index<0||index>Cars)return Vector3.zero;
             float s=index==0?train.progress:train.CarPosition(index-1);
-            var v=train.track.Heading(s)*train.Speed;v.y=0;return v;
+            var local=Quaternion.Inverse(train.track.Frame(s))*(at-train.origin-train.track.At(s));
+            var v=train.track.FloorVelocity(s,train.Speed,local,NativeCabaretClient.TickHz);v.y=0;return v;
         }
         static ExcursionTrain current;
         /// The carriage a point is in (or closest to): the quest's night-run lock hangs in the rider's own carriage.
@@ -226,6 +236,14 @@ namespace StarlightCabaret
             if(near)SemiFunc.UIFocusText("Поезд отправляется через "+seconds+" с",Color.white,new Color(1f,.85f,.45f),4f);
             Debug.Log("[Starlight Cabaret] train: sets off by itself in "+seconds+" s; bell rung"+(near?", notice shown":", too far for the notice"));
         }
+        void Guide(Rigidbody vehicle,float s,bool snap)
+        {
+            var at=origin+track.At(s);
+            var turn=Frame(s);
+            // Joining mid-ride must not sweep the kinematic colliders across the map.
+            if(snap){vehicle.position=at;vehicle.rotation=turn;}
+            else {vehicle.MovePosition(at);vehicle.MoveRotation(turn);}
+        }
         public void FixedStep()
         {
             Timetable();
@@ -234,6 +252,7 @@ namespace StarlightCabaret
             int[] packet=room?.CustomProperties[Snapshot] as int[];
             bool hasSample=packet!=null && packet.Length==4;
             float dt=Time.fixedDeltaTime;
+            bool snap=false;
             if(authority)
             {
                 if(!simulating)
@@ -254,12 +273,12 @@ namespace StarlightCabaret
                 float left=track.Ahead(progress,target);
                 if(Mathf.Abs(track.Delta(progress,target))<.055f)left=0;
                 PlatformDwell(room,command,left,velocity);
-                float desired=command==0?0:Mathf.Min(TrainMotion.Cruise,Mathf.Min(left*2.3f,Mathf.Sqrt(2*TrainMotion.Brake*left)));
+                float desired=command==0?0:Mathf.Min(TrainMotion.Cruise,Mathf.Sqrt(2*TrainMotion.Approach*left));
                 float drive=Mathf.Clamp((desired-velocity)/dt,-TrainMotion.Brake,TrainMotion.Traction);
                 var error=origin+track.At(progress)-body.position;
                 var sideVelocity=body.linearVelocity-heading*velocity;
                 body.AddForce(heading*drive+error*125f-sideVelocity*19f,ForceMode.Acceleration);
-                body.MoveRotation(track.Frame(progress));
+                body.MoveRotation(track.GradedFrame(progress));
                 if(room!=null && Time.unscaledTime>=publishTime &&
                     (float.IsNaN(lastSent)||Mathf.Abs(velocity)>.004f||Mathf.Abs(track.Delta(progress,lastSent))>.001f))
                 {
@@ -281,19 +300,19 @@ namespace StarlightCabaret
                     // drawn where the world has them were drawn off its floor by that much.
                     if(netStamp!=0&&CarryDrawnTrain)progress=track.Wrap(progress+remoteSpeed*dt);
                     float delta=track.Delta(progress,target);
-                    progress=netStamp==0 || Mathf.Abs(delta)>.9f?target:track.Wrap(progress+delta*(1-Mathf.Exp(-18*dt)));
-                    body.MovePosition(origin+track.At(progress));body.MoveRotation(track.Frame(progress));
+                    snap=netStamp==0||Mathf.Abs(delta)>.9f;
+                    progress=snap?target:track.Wrap(progress+delta*(1-Mathf.Exp(-18*dt)));
+                    Guide(body,progress,snap);
                     netStamp=packet[0];
                 }
             }
-            coachBody.MovePosition(origin+track.At(CoachPosition));
-            coachBody.MoveRotation(track.Frame(CoachPosition));
+            Guide(coachBody,CoachPosition,snap);
             for(int i=0;i<trailing.Length;i++)
             {
                 if(!trailing[i])continue;
-                bool shown=NativeCabaretClient.Active;if(trailing[i].gameObject.activeSelf!=shown)trailing[i].gameObject.SetActive(shown);
-                if(!shown)continue;float at=CarPosition(i+1);
-                trailing[i].MovePosition(origin+track.At(at));trailing[i].MoveRotation(track.Frame(at));
+                bool shown=NativeCabaretClient.Active,changed=trailing[i].gameObject.activeSelf!=shown;
+                if(changed)trailing[i].gameObject.SetActive(shown);
+                if(shown)Guide(trailing[i],CarPosition(i+1),snap||changed);
             }
             if(music)music.position=origin+track.At(CarPosition(NativeCabaretClient.Active?2:0))+Vector3.up*1.6f;
             for(int i=0;i<platformButtons.Length;i++)
@@ -308,7 +327,7 @@ namespace StarlightCabaret
             {
                 var anchor=RiderPoint();
                 if((rider.rb.position-anchor).sqrMagnitude>5){Release();return;}
-                rider.Kinematic(.10f);rider.rb.MovePosition(anchor+track.Heading(CoachPosition)*(Speed*dt));
+                rider.Kinematic(.10f);rider.rb.MovePosition(anchor);
             }
         }
         // Render a server-assigned rider in the same interpolated carriage frame.
@@ -317,10 +336,14 @@ namespace StarlightCabaret
         {
             center=default;var room=Current;if(!NativeCabaretClient.Active||room==null)return false;
             for(int i=0;i<Slots;i++)if(room.CustomProperties[Slot(i)] is int owner&&owner==id)
-            {center=CarBody(i/4).transform.TransformPoint(Berths[i%4])+Vector3.up*.85f;return true;}
+            {
+                var car=CarBody(i/4);
+                if(!car||!car.gameObject.activeInHierarchy)return false;
+                center=car.transform.TransformPoint(Berths[i%4])+Vector3.up*.85f;return true;
+            }
             return false;
         }
-        Vector3 RiderPoint()=>origin+track.At(CarPosition(berth/4))+track.Frame(CarPosition(berth/4))*(Vector3.up*footHeight+Berths[berth%4]);
+        Vector3 RiderPoint()=>origin+track.At(CarPosition(berth/4))+Frame(CarPosition(berth/4))*(Vector3.up*footHeight+Berths[berth%4]);
         public bool OccupiedBy(int id)
         {
             var session=Current;
@@ -330,7 +353,10 @@ namespace StarlightCabaret
         }
         public void Release()
         {
-            if(berth>=0 && claimRoom!=null && claimRoom==Current)Change(claimRoom,Slot(berth),actor,0);
+            // Native ownership is released only by an explicit disembark or by the
+            // server. A stale local claim must not eject a newly assigned rider.
+            if(!NativeCabaretClient.Active && berth>=0 && claimRoom!=null && claimRoom==Current)
+                Change(claimRoom,Slot(berth),actor,0);
             berth=-1;riding=false;pendingThrottle=false;rider=null;claimRoom=null;
         }
         bool ClearAisle(PlayerController pc,Vector3 floor)
@@ -348,7 +374,7 @@ namespace StarlightCabaret
                 for(int i=0;i<Slots;i++)if(room.CustomProperties[Slot(i)] is int seated&&seated==CabaretNetwork.Actor){berth=i;actor=seated;claimRoom=room;claimUntil=Time.unscaledTime+3;riding=false;break;}
             float carAt=CarPosition(berth>=0?berth/4:0);
             var coach=track.At(carAt);
-            var frame=track.Frame(carAt);
+            var frame=Frame(carAt);
             var offsetInCoach=Quaternion.Inverse(frame)*(local-coach);
             if(berth>=0)
             {
@@ -404,8 +430,9 @@ namespace StarlightCabaret
                 else if(!moving&&departureLeft>0&&departureLeft<=NoticeSeconds+.5f)hint="Отправление через "+Mathf.CeilToInt(departureLeft)+" с   •   "+hint;
                 if(dismount)
                 {
-                    pendingThrottle=false;Request(0);
-                    if(moving){hint="Тормозим   •   Q — сойти после остановки";return true;}
+                    // Leaving at Frost Halt must not cancel the rest of the trip.
+                    pendingThrottle=false;
+                    if(moving){Request(0);hint="Тормозим   •   Q — сойти после остановки";return true;}
                     if(NativeCabaretClient.Active){Change(room,Slot(berth),actor,0);return true;}
                     float berthZ=Berths[berth%4].z;
                     foreach(float offset in new[]{0f,.82f,-.82f,1.60f,-1.60f})
