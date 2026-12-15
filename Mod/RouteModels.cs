@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 namespace StarlightCabaret
 {
     // The Frost Line's generated models (2.25 route pass 2): Meshy text-to-3D models decimated and baked into one atlas by
-    // Authoring/route225/build_models.py (Grounds/RouteModels.glb, its record RouteModels.json): the engine, a log house, the
+    // Authoring/route225/build_models.py (Grounds/RouteModels.glb, its record RouteModels.json): a log house, the
     // chapel, a bell board, the mail bag, a villager. Read once; every copy shares the meshes and the one material.
     internal sealed class RouteModels
     {
@@ -16,8 +16,6 @@ namespace StarlightCabaret
         internal readonly Material Material;
         internal readonly List<UnityEngine.Object> Owned = new List<UnityEngine.Object>();
         internal int Triangles { get; private set; }
-        /// The top of the engine's chimney in the model's own measure (the highest point of its front third), read before upload.
-        internal Vector3 Chimney { get; private set; } = new Vector3(0, 2.7f, 1.9f);
         /// The share of the atlas painted as a lit lamp or window (it glows), and how the glow is weighed.
         internal float LitShare { get; private set; }
         const float GlowBase = .14f, GlowGain = 1.15f;
@@ -64,17 +62,13 @@ namespace StarlightCabaret
             // Repaired bodies still share the original atlas. Keep the bone data
             // on the shared mesh so each instance needs only its own transforms.
             var figures = new StaticGltf("Grounds.RouteFigures.glb");
-            foreach (var name in new[] { "route_loco", "route_house", "route_chapel", "route_bell_board", "route_mail_bag", "route_villager" })
+            foreach (var name in new[] { "route_house", "route_chapel", "route_bell_board", "route_mail_bag", "route_villager" })
             {
                 bool figure = name == "route_villager";
                 var model = figure ? figures : source;
                 var node = KitNodes.Node(model, name); if (node?["mesh"] == null) continue;
                 var mesh = new Mesh { name = name }; model.FillMesh(mesh, (int)node["mesh"], false);
                 if (figure) BindSkin(mesh);
-                if (name == "route_loco")
-                {
-                    float best = -1; foreach (var v in mesh.vertices) if (v.z > .8f && Mathf.Abs(v.x) < .3f && v.y > best) { best = v.y; Chimney = v; }
-                }
                 Triangles += (int)(mesh.GetIndexCount(0) / 3); mesh.UploadMeshData(true);
                 meshes[name] = mesh; Owned.Add(mesh);
             }

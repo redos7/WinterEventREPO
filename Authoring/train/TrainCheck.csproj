@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameRoot)/REPO_Data/Managed/UnityEngine*.dll;$(GameRoot)/REPO_Data/Managed/PhotonRealtime.dll;$(GameRoot)/REPO_Data/Managed/Photon3Unity3D.dll;$(GameRoot)/BepInEx/core/BepInEx.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

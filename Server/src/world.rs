@@ -1291,6 +1291,9 @@ impl Room {
                 self.stamp = self.activities.post[3] as u8;
             }
             Action::Board { berth } => {
+                if p.tumble.is_some() {
+                    return Err("tumbling".into());
+                }
                 if p.seat.is_some() {
                     return Err("already_seated".into());
                 }
@@ -1303,6 +1306,14 @@ impl Room {
                 self.activities.boarded_at = self.tick;
                 let p = self.players.get_mut(&actor).unwrap();
                 p.grab = None;
+                // A berth uses a standing capsule centre, even when boarded from a crawl.
+                if p.crouched {
+                    reshape(p, &mut self.physics, standing());
+                    p.crouched = false;
+                    p.crawling = false;
+                }
+                p.deck = None;
+                p.jump_buffer = 0.;
                 self.physics.bodies[p.body]
                     .set_body_type(RigidBodyType::KinematicPositionBased, true);
                 // Put on the berth at once (see Room::kinematic_targets).
@@ -1310,10 +1321,8 @@ impl Room {
                 self.physics.bodies[p.body].set_translation(on + Vector::from_array(self.map.origin), true);
             }
             Action::Disembark => {
-                if !self.activities.berths.contains(&actor) {
-                    return Err("not_aboard".into());
-                }
-                let target = self.clear_stand(actor, position, f32::INFINITY)?;
+                let berth = self.activities.exit_berth(actor)?;
+                let target = self.train_exit(actor, berth)?;
                 self.activities.release(actor)?;
                 let p = &self.players[&actor];
                 self.physics.bodies[p.body].set_body_type(RigidBodyType::Dynamic, true);
@@ -3346,9 +3355,13 @@ mod train_timetable {
         let deck = track.at(s) + origin + track.frame(s) * Vector::new(0., 1.95, 1.6);
         let due = r.activities.depart_at;
         assert!(due != 0);
-        while r.tick < due {
+        while r.tick + 1 < due {
             r.step();
         }
+        assert!(!r.boarding(), "the rider who got off is clear of the carriage");
+        // The timetable checks for boarders on the due tick itself.
+        put(&mut r, 2, deck);
+        r.step();
         let mut waited = 0;
         while r.activities.direction != -2 && waited < BOARDING_WAIT + crate::ticks(1.) {
             put(&mut r, 2, deck);

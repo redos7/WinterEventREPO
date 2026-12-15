@@ -21,7 +21,9 @@ namespace StarlightCabaret
         internal const float Eave = 3.55f, Crown = 3.85f, HalfWidth = 1.02f, HalfLength = 2.34f;
         // Snow overhangs the fascia by up to 25 mm. Keep the plate proud of it.
         const float BoardDepth = .034f;
-        Transform pivot, lamp; Vector3 lastPos, lastVel; float swingX, swingZ, rateX, rateZ; bool primed;
+        // Instantiate remaps serialized references to each trailing coach's own children.
+        [SerializeField] Transform pivot, lamp;
+        Vector3 lastPos, lastVel; float swingX, swingZ, rateX, rateZ; bool primed;
         internal static int Triangles { get; private set; }
 
         internal static void Dress(Transform coach, Transform root, bool frontCoach)

@@ -1,0 +1,12 @@
+Tripo body 31505 triangles, flue and forward lamp aligned
+One fitted locomotive, aligned exhaust, five independent lanterns
+50 Hz stop 25.60 m, error 0.018 m, trip 25.58 m
+50 Hz stop 0.00 m, error 0.018 m, trip 283.47 m
+40 Hz stop 25.60 m, error 0.015 m, trip 25.60 m
+40 Hz stop 0.00 m, error 0.017 m, trip 283.49 m
+30 Hz stop 25.60 m, error 0.015 m, trip 25.60 m
+30 Hz stop 0.00 m, error 0.015 m, trip 283.49 m
+60 Hz stop 25.60 m, error 0.018 m, trip 25.60 m
+60 Hz stop 0.00 m, error 0.017 m, trip 283.49 m
+Mid-lap join, five level coaches, axle rise up to 0.202 m, rear passenger in berth 19
+PASS

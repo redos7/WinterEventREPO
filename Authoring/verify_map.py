@@ -159,12 +159,13 @@ for clip in doc['animations']:
 for mesh_name,file in [('Frostline cedar','Frostline-Cedar'),('Frostline birch','Frostline-Birch'),('Clockwork carousel','Midnight-Post-Carousel'),('Turning telescope','Midnight-Post-Telescope'),
                        ('Tripo chair','Winterglass-Chair'),('Tripo chamberstick','Midwinter-Chamberstick'),('Carillon carved fireplace','Midwinter-Hearth'),
                        ('Winterglass ticket press','Winterglass-Press'),('Winterglass locomotive','Winterglass-Locomotive'),
-                       ('Tripo parcel sleigh','Winterglass-Sleigh'),('Excursion engine','Starfall-Locomotive'),
+                       ('Tripo parcel sleigh','Winterglass-Sleigh'),('Excursion engine','Noel-Express'),
                        ('Cabaret ribbon microphone','Noel-Microphone'),
                        ('Cabaret chandelier','Noel-Chandelier'),('Noel decorated fir','Starfall-Nordmann')]:
     mesh=next(m for m in doc['meshes'] if m['name']==mesh_name)
     pr=mesh['primitives'][0]
-    source,original=read_glb(root/'Tripo'/f'{file}.glb')
+    folder = 'Authoring/train' if mesh_name=='Excursion engine' else 'Tripo'
+    source,original=read_glb(root/folder/f'{file}.glb')
     for attr in ['NORMAL','TEXCOORD_0']:
         values=accessor(doc,bin_data,pr['attributes'][attr])
         assert all(isfinite(c) for v in values for c in v)

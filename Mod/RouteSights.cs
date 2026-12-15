@@ -160,7 +160,7 @@ namespace StarlightCabaret
             BuildVillage();
             VillageSign();
             BuildCrates();
-            DressEngine();
+            BuildFirebox();
             gameObject.AddComponent<RouteExtras>().Bind(this);
             HallFireworks.OverVillage(village.transform);
             // Bell rewards, smoke and the echo of the shed.
@@ -614,39 +614,27 @@ namespace StarlightCabaret
             return best < float.MaxValue;
         }
 
-        // The engine (Meshy): its body in place of the old one, on the old wheels and rods (they turn with the train,
-        // TrainVisuals); the steam goes up out of its chimney.
-        void DressEngine()
+        // Keep the estate's fitted engine, wreath, exhaust and headlamp together.
+        // A second shell clips through them when the venue's renderers are switched on.
+        void BuildFirebox()
         {
-            if (models == null || !models.Has("route_loco")) return;
-            var engine = root.Find("Noel Express rigidbody"); var old = engine ? engine.Find("Excursion engine") : null; if (!old) return;
-            var scale = new Vector3(1.10f, 1.12f, 1f); var turn = Quaternion.Euler(0, 180, 0);
-            var body = models.Place("route_loco", engine, engine.InverseTransformPoint(old.position) - Vector3.up * Vector3.Dot(engine.InverseTransformPoint(old.position), Vector3.up), turn, scale, true);
-            foreach (var r in old.GetComponentsInChildren<MeshRenderer>(true)) r.enabled = false;
-            // The chimney's top: the highest point of the front third of the body.
-            var mesh = body.GetComponent<MeshFilter>().sharedMesh; var top = turn * Vector3.Scale(models.Chimney, scale);
-            var stack = engine.Find("Chimney exhaust"); if (stack) stack.localPosition = body.transform.localPosition + new Vector3(0, top.y + .05f, top.z);
-            // At night under the platform lamps: its headlamp lit (emissive, on the smokebox front) and the firebox glowing out of the
-            // open cab (an ember-coloured plate and one small flickering light, 2.5 m, no shadows).
+            var engine = root.Find("Noel Express rigidbody");
+            if (!engine) return;
             try
             {
-                var b = mesh.bounds; var lampAt = new Vector3(0, Mathf.Lerp(b.min.y, b.max.y, .62f), b.max.z + .02f);
-                var head = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(head.GetComponent<Collider>()); head.name = "Route engine headlamp"; head.transform.SetParent(body.transform, false);
-                head.transform.localPosition = lampAt; head.transform.localScale = new Vector3(.26f, .26f, .1f); head.GetComponent<MeshRenderer>().sharedMaterial = Warm();
                 var ember = new Material(WardrobeModels.LitShader()) { name = "Route firebox" }; owned.Add(ember); var ec = new Color(1f, .42f, .12f);
                 if (ember.HasProperty("_Color")) ember.SetColor("_Color", ec); ember.EnableKeyword("_EMISSION"); if (ember.HasProperty("_EmissionColor")) ember.SetColor("_EmissionColor", ec * 2.6f);
-                var plate = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(plate.GetComponent<Collider>()); plate.name = "Route firebox door"; plate.transform.SetParent(body.transform, false);
-                plate.transform.localPosition = new Vector3(0, Mathf.Lerp(b.min.y, b.max.y, .38f), b.min.z + .55f); plate.transform.localRotation = Quaternion.Euler(0, 180, 0); plate.transform.localScale = new Vector3(.5f, .38f, 1);
+                var plate = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(plate.GetComponent<Collider>()); plate.name = "Route firebox door"; plate.transform.SetParent(engine, false);
+                plate.transform.localPosition = new Vector3(0, 1.49f, 1.975f); plate.transform.localRotation = Quaternion.Euler(0, 180, 0); plate.transform.localScale = new Vector3(.32f, .34f, 1);
                 plate.GetComponent<MeshRenderer>().sharedMaterial = ember;
-                var glow = new GameObject("Route firebox light").AddComponent<Light>(); glow.transform.SetParent(body.transform, false); glow.transform.localPosition = plate.transform.localPosition + new Vector3(0, .2f, -.35f);
+                var glow = new GameObject("Route firebox light").AddComponent<Light>(); glow.transform.SetParent(engine, false); glow.transform.localPosition = plate.transform.localPosition + new Vector3(0, .2f, .35f);
                 glow.type = LightType.Point; glow.range = 2.5f; glow.intensity = 1.4f; glow.color = ec; glow.shadows = LightShadows.None; firebox = glow;
                 // (2.25 int, fire/API.md) The shared flame look in the open firebox: low stove tongues and embers over the plate,
                 // driving the same light; the old flicker then leaves the light to it. Off the Windows/D3D11 player: as before.
-                var fx = FireFx.Create(body.transform, body.transform.TransformPoint(plate.transform.localPosition + new Vector3(0, -.12f, -.05f)), FireLook.Stove, .16f, 31, false, glow);
+                var fx = FireFx.Create(engine, engine.TransformPoint(plate.transform.localPosition + new Vector3(0, -.12f, .05f)), FireLook.Stove, .16f, 31, false, glow);
                 if (fx) { fx.transform.localScale = Vector3.one * .8f; fx.Level = 1f; firebox = null; }
             }
-            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route: engine lamps unavailable: " + e.Message); }
-            Debug.Log("[Starlight Cabaret] Route: the engine's body is the generated one (" + mesh.GetIndexCount(0) / 3 + " triangles), chimney top at " + top.ToString("F2"));
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route: firebox unavailable: " + e.Message); }
         }
 
         // The crates: a wooden box of snow on each end wall of every coach (a heap of snow in it), as the world has them.

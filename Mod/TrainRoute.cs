@@ -38,13 +38,12 @@ namespace StarlightCabaret
         {
             engine = transform.Find("Noel Express rigidbody"); if (!engine) throw new InvalidOperationException("no engine");
             last = engine.position;
-            // The engine looks down its own -z (the chimney stands at z -1.29, the cab behind it). The estate's model
-            // already has a lamp on its smokebox, a faint one; that lamp is made a headlamp, not given a twin.
+            // Use the lamp mounted on the smokebox. The engine faces its local -Z.
             var mounted = engine.Find("Express headlamp"); headlamp = mounted ? mounted.GetComponent<Light>() : null; Transform lampHolder;
             if (headlamp) lampHolder = mounted;
             else
             {
-                lampHolder = new GameObject("Express headlamp").transform; lampHolder.SetParent(engine, false); lampHolder.localPosition = new Vector3(0, 2.31f, -2.1f);
+                lampHolder = new GameObject("Express headlamp").transform; lampHolder.SetParent(engine, false); lampHolder.localPosition = new Vector3(0, 2.242f, -2.235f);
                 lampHolder.localRotation = Quaternion.Euler(8, 180, 0); headlamp = lampHolder.gameObject.AddComponent<Light>();
             }
             was = (headlamp.intensity, headlamp.range, headlamp.spotAngle, headlamp.type);
@@ -77,7 +76,7 @@ namespace StarlightCabaret
                 var dot = new Texture2D(16, 16, TextureFormat.RGBA32, false) { name = "Express spark", wrapMode = TextureWrapMode.Clamp }; owned.Add(dot);
                 for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { float d = Mathf.Clamp01(1 - new Vector2(x - 7.5f, y - 7.5f).magnitude / 7.5f); dot.SetPixel(x, y, new Color(1, 1, 1, d * d)); }
                 dot.Apply(false, true);
-                sparks = Particles("Express chimney sparks", new Vector3(0, 3.45f, -1.29f), dot, shader, 60);
+                sparks = Particles("Express chimney sparks", TrainVisuals.Chimney + Vector3.up * .04f, dot, shader, 60);
                 var main = sparks.main; main.startLifetime = new ParticleSystem.MinMaxCurve(.7f, 1.5f); main.startSize = new ParticleSystem.MinMaxCurve(.025f, .06f); main.gravityModifier = .35f;
                 main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, .78f, .32f), new Color(1f, .42f, .10f));
                 var fade = sparks.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(1f, .35f, .1f), 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.9f, .5f), new GradientAlphaKey(0, 1) }); fade.color = g;

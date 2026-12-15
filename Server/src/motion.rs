@@ -2,6 +2,33 @@
 // operator's flight are kinematic targets and switched shapes; and a room replays bit for bit.
 
 impl Room {
+    /// The public path follows the right side of the line, including the trestle.
+    /// Search along it, so another rider, a bench or a loose prop can never be the floor.
+    fn train_exit(&self, actor: i32, berth: usize) -> Result<Vector> {
+        let track = Track::new(&self.map);
+        let s = Activities::car_at(self.activities.progress, berth / 4) - crate::activities::BERTHS[berth % 4][2];
+        let origin = Vector::from_array(self.map.origin);
+        let shape = standing();
+        for offset in [0., 0.82, -0.82, 1.6, -1.6] {
+            let path = origin + crate::route::beside(&track, s + offset, 1.88, 0.);
+            let ray = Ray::new(path + Vector::Y, Vector::NEG_Y);
+            let Some((_, distance)) = self.physics.cast_ray(&ray, 1.3, true, QueryFilter::only_fixed().exclude_sensors()) else {
+                continue;
+            };
+            if distance < 0.7 {
+                continue;
+            }
+            let target = path + Vector::Y * (1.90 - distance);
+            if self.role_clear(actor, target) && self.physics.intersect_shape(
+                Pose::from_translation(target), shape.as_ref(),
+                QueryFilter::default().exclude_collider(self.players[&actor].collider).exclude_sensors(),
+            ).next().is_none() {
+                return Ok(target);
+            }
+        }
+        Err("aisle_occupied".into())
+    }
+
     /// Where the rail gate and the express are to be at the end of this step: their kinematic targets (PhysX moves a
     /// kinematic body there over the step, at the pace that takes, and pushes what it meets at that pace). `teleport`
     /// puts them there at once instead, as a new or restored room does: a body starts at the world's origin, and moved
@@ -143,8 +170,9 @@ mod motion_regression {
     fn ground(r: &Room, a: i32) -> f32 {
         let p = at(r, a);
         let c = r.players[&a].collider;
-        let (_, d) = r.physics.cast_ray(&Ray::new(p + Vector::Y * 2.5, Vector::NEG_Y), 10., true, QueryFilter::default().exclude_collider(c)).unwrap();
-        p.y + 2.5 - d
+        // Start below the platform canopy so it cannot be mistaken for the floor.
+        let (_, d) = r.physics.cast_ray(&Ray::new(p, Vector::NEG_Y), 10., true, QueryFilter::default().exclude_collider(c)).unwrap();
+        p.y - d
     }
     /// How far a player on their feet stands above the ground (a standing capsule's feet are 0.85 under its middle).
     fn feet_over_ground(r: &Room, a: i32) -> f32 {
@@ -673,6 +701,57 @@ mod motion_regression {
         assert!(moved < 1e-4, "the coach stands at the platform: {moved:.2} m in the first step");
     }
     #[test]
+    fn boarding_from_a_crawl_and_waiting_for_a_clear_exit() {
+        let mut r = room_at(&[[-40., 0.24, -48.]]);
+        let body = r.players[&1].body;
+        let spot = platform(&r);
+        r.physics.bodies[body].set_translation(spot, true);
+        let mut seq = 0;
+        for _ in 0..crate::ticks(1.) {
+            go(&mut r, &mut seq, &[(1, Input { crouch: true, crawl: true, ..Default::default() })]);
+        }
+        assert!(r.players[&1].crouched);
+        r.action(1, Action::Board { berth: 0 }).unwrap();
+        assert_eq!(r.players[&1].half(), 0.85);
+        let (seat, _) = r.activities.rider(&r.map, 0);
+        let wall = seat + Vector::from_array(r.map.origin) + Vector::new(-1.4, -1., 0.);
+        r.physics.insert_collider(ColliderBuilder::cuboid(0.4, 1., 2.).translation(wall).build(), None);
+        r.step();
+        assert_eq!(r.action(1, Action::Disembark).unwrap_err(), "aisle_occupied");
+        assert_eq!(r.activities.berths[0], 1);
+        assert!(!r.physics.bodies[body].is_dynamic());
+    }
+    #[test]
+    fn getting_off_a_full_carriage_lands_each_rider_on_the_path() {
+        let mut r = room_at(&[[-40., 0.24, -48.], [-38., 0.24, -48.], [-36., 0.24, -48.], [-34., 0.24, -48.]]);
+        let origin = Vector::from_array(r.map.origin);
+        // Both platforms, the elevated road, and a trailing quest carriage.
+        for (progress, coach) in [(0., 0), (Track::new(&r.map).south, 0), (119., 0), (202., 4)] {
+            r.activities.progress = progress;
+            r.kinematic_targets(true);
+            r.step();
+            let s = Activities::car_at(progress, coach);
+            let t = Track::new(&r.map);
+            let (car, turn) = (origin + t.at(s), t.frame(s));
+            for actor in 1..=4 {
+                let berth = coach * 4 + actor as usize - 1;
+                r.physics.bodies[r.players[&actor].body].set_translation(car + turn * Vector::new(-1.8, 0.9, 0.), true);
+                r.action(actor, Action::Board { berth }).unwrap();
+            }
+            r.step();
+            // Requests can all arrive in one tick, before the next physics update.
+            for actor in 1..=4 {
+                r.action(actor, Action::Disembark).unwrap();
+                let local = turn.inverse() * (at(&r, actor) - car);
+                assert!((-2.5..-1.25).contains(&local.x) && (0.6..1.2).contains(&local.y),
+                    "stop {progress}, actor {actor} left at {local:?}");
+                for other in 1..actor {
+                    assert!(at(&r, actor).distance(at(&r, other)) > 0.6);
+                }
+            }
+        }
+    }
+    #[test]
     fn boarding_rides_and_gets_off_at_a_stop() {
         // One stands on the first carriage beside berth 0 when another boards it from the platform.
         let mut r = room_at(&[[-40.0, 0.24, -48.0], [-38.0, 0.24, -48.0]]);
@@ -720,6 +799,7 @@ mod motion_regression {
             fastest = fastest.max(speed(&r, 1));
         }
         let feet = feet_over_ground(&r, 1);
+        assert!(!r.boarding(), "on the path, clear of both benches");
         assert!(r.physics.bodies[b1].is_dynamic() && (-0.01..0.02).contains(&feet) && fastest < 1.5 && speed(&r, 1) < 0.05, "off on the platform: feet {feet:.3}, {fastest:.2} m/s");
         assert!(r.envelope_trips == [0; 2] && (r.physics.bodies[b1].mass() - BODY_MASS).abs() < 1e-3);
     }
