@@ -328,7 +328,7 @@ namespace StarlightCabaret
             if (playing) pitch = Mathf.Clamp((ball.y-.274f)*142,-35,16);
             float hunt=Mathf.Clamp01(play+huntWeight+catchSnow);
             if (p.Mode==Intent.Pounce) {yaw=0; pitch=-16;}
-            eyes.Focus(dt,yaw*attention,pitch*attention,look,lift,alert,hunt);
+            eyes.Focus(t,dt,yaw*attention,pitch*attention,look,lift,alert,hunt);
             look = Mathf.SmoothDamp(look,yaw*attention,ref lookSpeed,playing?.075f:.136f,playing?380:245,dt);
             lift = Mathf.SmoothDamp(lift,pitch*attention,ref liftSpeed,.148f,168,dt);
             float scan = Mathf.Repeat(t,9.7f);
