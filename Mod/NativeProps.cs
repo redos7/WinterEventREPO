@@ -323,10 +323,14 @@ namespace StarlightCabaret
             if(!clocked||now-eventSample>2)return now;
             return Math.Min(now,eventClock+tick/(double)NativeCabaretClient.TickHz-Transit())+buffer;
         }
-        internal static void ClockReset(){clocked=false;screenClocked=false;if(instance)instance.hand.Reset();}
+        static readonly StallCatClock catClock=new StallCatClock();
+        internal static double CatTickNow()=>catClock.Now(Time.realtimeSinceStartupAsDouble,NativeCabaretClient.TickHz);
+        internal static void ClockReset(){clocked=false;screenClocked=false;catClock.Reset();if(instance)instance.hand.Reset();}
         internal static void Clock(ulong tick)
         {
             double arrival=Time.realtimeSinceStartupAsDouble;
+            if(!clocked)catClock.Reset();
+            catClock.Observe(tick,arrival,NativeCabaretClient.TickHz,NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0);
             double offset=arrival-tick/(double)NativeCabaretClient.TickHz;
             eventClock=!clocked||arrival-eventSample>2?offset:Math.Min(offset,eventClock+(arrival-eventSample)*.003);
             eventSample=arrival;

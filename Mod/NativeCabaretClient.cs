@@ -672,6 +672,7 @@ namespace StarlightCabaret
                 if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})if(current[field]!=null)player[field]=current[field].DeepClone();}
                 if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
                 if(active)CabaretDrinks.Receive(state["drinks"] as JArray,next["drinks"] as JArray,tick);
+                if(active)StallDressing.ReceiveCat(next["festive"],tick);
                 if(!active||tick>=serverTick)motionTick=tick;
                 if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Звёздное кабаре • миром управляет сервер";
                 // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
@@ -690,6 +691,8 @@ namespace StarlightCabaret
             if(patch["set"] is JObject set)
             {
                 if(set["drinks"] is JArray drinks)CabaretDrinks.Receive(state["drinks"] as JArray,drinks,tick);
+                // Reliable changes can arrive together between render frames.
+                StallDressing.ReceiveCat(set["festive"],tick);
                 foreach(var pair in set)state[pair.Key]=pair.Value;
             }
             if(patch["left"] is JArray left)foreach(var gone in left){var who=players.FirstOrDefault(p=>(int)p["actor"]==(int)gone);if(who!=null)who.Remove();}

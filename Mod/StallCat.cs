@@ -194,12 +194,18 @@ namespace StarlightCabaret
 
         static double Clock => NativeCabaretClient.Active ? NativeCabaretClient.FestiveTick / (double)NativeCabaretClient.TickHz : Time.timeAsDouble;
 
+        internal void Receive(JObject snapshot, ulong tick)
+        {
+            if (ready && snapshot["house"]!=null)
+                playback.Receive(snapshot,tick,NativeCabaretClient.TickHz);
+        }
+
         double RouteTime(out double roomTime)
         {
             if (NativeCabaretClient.Festive?["cat"] is JObject snapshot)
             {
                 double now=playback.Sample(snapshot,NativeCabaretClient.FestiveTick,
-                    NativeProps.TickNow(),NativeCabaretClient.TickHz);
+                    NativeProps.CatTickNow(),NativeCabaretClient.TickHz,roam);
                 var cat=playback.Current;
                 roomTime=now/NativeCabaretClient.TickHz;
                 ulong until = (ulong)cat["until"];

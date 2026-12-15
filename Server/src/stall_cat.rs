@@ -266,6 +266,25 @@ mod stall_cat_tests_motion {
     }
 
     #[test]
+    fn occupied_counter_approach_waits_then_resumes_without_spinning() {
+        let from = cat_point(0.219, -2.196);
+        let gate = cat_point(-0.04, -2.28);
+        let boot = [CatObstacle { at: cat_point(-0.41, -2.20), radius: 0.465 }];
+        let mut cat = StallCat::default();
+        cat.roam = Some(CatPath::new(Home, 0, from, 90., from, 0., false));
+        for t in 2..12 {
+            assert!(cat.decide(crate::ticks(t as f64), None, None, &boot).is_none());
+            assert!(cat.roam.is_some());
+        }
+        let home = cat.decide(crate::ticks(12.), None, None, &[]).unwrap();
+        assert_eq!(home.mode, Home);
+        assert_eq!(home.to, cat_pair(gate));
+        cat.roam = Some(home);
+        assert!(cat.decide(home.end(), None, None, &[]).is_none());
+        assert!(cat.roam.is_none());
+    }
+
+    #[test]
     fn a_chase_goes_around_a_guest_between_the_cat_and_the_ball() {
         let start = cat_point(-0.51, -2.95);
         let destination = cat_point(1.33, -3.62);

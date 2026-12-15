@@ -6,12 +6,39 @@ using UnityEngine;
 
 namespace StarlightCabaret
 {
+    // Motion samples carry the room tick. Use their actual dispatch times so
+    // a long render frame cannot move the clock forward by that frame's length.
+    internal sealed class StallCatClock
+    {
+        bool ready;
+        double origin, last;
+
+        internal void Reset() => ready=false;
+
+        internal void Observe(ulong tick, double arrival, float hz, int roundTripMs)
+        {
+            double transit=Math.Min(.30,Math.Max(0,roundTripMs)*.0005);
+            double sample=arrival-tick/(double)hz-transit;
+            double elapsed=arrival-last;
+            // Drop the old anchor after a break or a backlog during room load.
+            // Bound the influence of a retransmit or a burst of queued packets.
+            if (!ready || elapsed>1 || sample<origin-.4)
+                origin=sample;
+            else
+                origin+=Math.Max(-.08,Math.Min(.04,sample-origin))*(1-Math.Exp(-elapsed*3));
+            ready=true;
+            last=arrival;
+        }
+
+        internal double Now(double now, float hz) => ready ? (now-origin)*hz : -1;
+    }
+
     // Present the cat at the same point in room time on fast and slow links.
     // The reserve covers short bursts of jitter, including a stroke that
     // arrives straight after a new movement plan. Inputs still go out at once.
     internal sealed class StallCatPlayback
     {
-        const double Reserve = .10;
+        internal const double Reserve = .26;
         readonly Queue<(double Tick, JObject State)> pending = new Queue<(double, JObject)>();
         JObject latest;
         double lastTick;
@@ -26,7 +53,7 @@ namespace StarlightCabaret
 
         static long? Start(JObject cat) => (long?)(cat["roam"] as JObject)?["start"];
 
-        internal double Sample(JObject snapshot, ulong received, double estimate, float hz)
+        internal double Sample(JObject snapshot, ulong received, double estimate, float hz, StallCatRoam feet=null)
         {
             // Before the first motion packet, and in older rooms without
             // server paths, use the original whole-tick clock.
@@ -36,12 +63,40 @@ namespace StarlightCabaret
                 latest=Current=snapshot;
                 return lastTick=received;
             }
-            // TickNow includes one-way transit. Limit extrapolation during a
-            // connection stall and never apply that transit a second time.
-            double now=Math.Max(0,Math.Min(Math.Max(received,estimate),received+.12*hz)-Reserve*hz);
+            // During a brief gap keep playing the confirmed segment. Clamping
+            // to the latest datagram alone can freeze a paw halfway through a
+            // rub. Stop at the endpoint if the next decision has not arrived.
+            double limit=received+.10*hz;
+            if (estimate>limit+Reserve*hz)
+            {
+                double end=(double)snapshot["until"];
+                if (snapshot["roam"] is JObject path)
+                {
+                    if (path["span"]!=null)
+                        end=Math.Max(end,(double)path["start"]+(double)path["turn"]+(double)path["span"]+(double)snapshot["delay"]);
+                }
+                else end=Math.Max(end,received+hz);
+                limit=Math.Max(limit,Math.Min(end,received+1.5*hz));
+            }
+            double now=Math.Max(0,Math.Min(Math.Max(received,estimate)-Reserve*hz,limit));
             // A falling ping must not play the end of a stroke twice.
-            if (now<lastTick && lastTick-now<hz*.5) now=lastTick;
+            if (now<lastTick && lastTick-now<hz*2) now=lastTick;
             lastTick=now;
+            Receive(snapshot,received,hz);
+            while (pending.Count>0 && pending.Peek().Tick<=now)
+            {
+                var next=pending.Dequeue().State;
+                // A burst may replace a whole path before a frame presents it.
+                // The next stride still needs that segment's last footholds.
+                if (Current["roam"] is JObject path && Start(Current)!=Start(next))
+                    feet?.Prepare(path);
+                Current=next;
+            }
+            return now;
+        }
+
+        internal void Receive(JObject snapshot, ulong received, float hz)
+        {
             if (latest==null) Current=snapshot;
             else if (snapshot!=latest)
             {
@@ -53,15 +108,15 @@ namespace StarlightCabaret
                 else if (Start(snapshot)!=Start(latest) || (long)snapshot["house"]!=(long)latest["house"])
                 {
                     // Path starts exclude time spent petting or playing.
-                    double at=Start(snapshot) is long start ? start+(double)snapshot["delay"] : received;
+                    // The room resumes the indoor greeting at phase 18.3 s.
+                    // Schedule the handoff relative to that origin.
+                    double at=Start(snapshot) is long start ? start+(double)snapshot["delay"] :
+                        Start(latest)!=null ? (long)snapshot["house"]+(double)snapshot["delay"]+Math.Round(18.3*hz) : received;
                     pending.Enqueue((at,snapshot));
                 }
                 else if (pending.Count==0) Current=snapshot;
             }
             latest=snapshot;
-            while (pending.Count>0 && pending.Peek().Tick<=now)
-                Current=pending.Dequeue().State;
-            return now;
         }
     }
 
