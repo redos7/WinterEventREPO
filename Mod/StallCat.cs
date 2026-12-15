@@ -264,7 +264,7 @@ namespace StarlightCabaret
             else
             {
                 if (roam.Outside) roam.Reset(true);
-                pose=roam.Indoor(route,renderTime-house,dt);
+                pose=roam.Indoor(route,renderTime-house,dt,house!=0);
             }
             rig.LegDistance=guest.HasValue ? Vector3.ProjectOnPlane(guest.Value-Root.position,Vector3.up).magnitude : float.PositiveInfinity;
             var target = Attention(t);
@@ -273,7 +273,12 @@ namespace StarlightCabaret
             bool stroke = paused && !playing;
             float call = Cues.Step(pose,renderTime,t,guest.HasValue,target.HasValue || playing,
                 stroke,hello>0,surprise>.85f,Response);
-            rig.Animate(pose,t,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
+            // Idle blinks, breathing and tail motion must stay in step on
+            // machines launched at different times, including during a pet.
+            float animationTime=t;
+            if (RoomCat)
+                animationTime=(float)(Clock+(paused ? presentedAge-actionAge : renderTime-clock));
+            rig.Animate(pose,animationTime,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
             Purr = !paused && pose.Mode==Intent.Rub ? .67f :
                 !paused && roam.Hunting ? 0 : stroke ? (familiar ? .85f : .72f) : guest.HasValue && surprise==0 && !pose.Jumping
                 && !playing && Response.Event!=Reaction.Rush && Response.Event!=Reaction.Snow ? .34f : 0;

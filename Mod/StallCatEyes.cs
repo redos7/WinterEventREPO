@@ -11,8 +11,8 @@ namespace StarlightCabaret
         readonly Vector3[] rest, light;
         readonly SkinnedMeshRenderer skin;
         Vector2 aim, speed;
-        float widen, lidLeft, lidRight, fixationTime, glance, relax;
-        Vector2 fixation, offset, offsetSpeed;
+        float widen, lidLeft, lidRight, relax;
+        Vector2 offset, offsetSpeed;
         bool started;
 
         internal StallCatEyes(Transform[] irises, Transform[] highlights, SkinnedMeshRenderer renderer)
@@ -25,21 +25,21 @@ namespace StarlightCabaret
         static float Blink(float age, float down, float hold, float up) =>
             Ease(age/down)*Ease((down+hold+up-age)/up);
 
-        internal void Focus(float dt, float yaw, float pitch, float look, float lift, float alert, float chase)
+        internal void Focus(float t, float dt, float yaw, float pitch, float look, float lift, float alert, float chase)
         {
             // Sample the intended bearing before the neck catches up. A small
             // tonic offset holds the gaze when the head reaches its turn limit.
             var target=Vector2.ClampMagnitude(new Vector2((yaw-.79f*look)/24,(pitch-.83f*lift)/20),1);
             // Briefly settle on a new point within the face, then hold it.
             // Keep both eyes together. Do not wander off a moving snowball.
-            fixationTime-=dt;
-            if (fixationTime<=0)
-            {
-                glance=Mathf.Repeat(glance+.618034f,1);
-                float sample=Mathf.Repeat(glance*4.31f,1);
-                fixationTime=.51f+1.32f*sample;
-                fixation=new Vector2(.18f*Mathf.Sin(glance*17),.13f*(2*sample-1));
-            }
+            // Vary the two holds within each window using the room clock.
+            // A new observer can recover the current gaze without replaying it.
+            float window=Mathf.Floor(t/2.34f);
+            float split=.51f+1.32f*Mathf.Repeat(window*.414214f+.31f,1);
+            float index=2*window+(t-window*2.34f<split ? 0 : 1);
+            float glance=Mathf.Repeat((index+1)*.618034f,1);
+            float sample=Mathf.Repeat(glance*4.31f,1);
+            var fixation=new Vector2(.18f*Mathf.Sin(glance*17),.13f*(2*sample-1));
             float settle=(1-chase)*(1-Mathf.Clamp01(target.magnitude));
             offset=Vector2.SmoothDamp(offset,fixation*settle,ref offsetSpeed,.055f,4,dt);
             aim=Vector2.SmoothDamp(aim,Vector2.ClampMagnitude(target+offset,1),ref speed,.057f,17,dt);
