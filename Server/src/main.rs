@@ -27,10 +27,27 @@ impl Drop for SocketGuard {
         let _ = fs::remove_file(&self.0);
     }
 }
+#[cfg(not(target_os = "linux"))]
 fn peer_allowed(s: &UnixStream) -> bool {
     let mut uid = 0;
     let mut gid = 0;
     unsafe { libc::getpeereid(s.as_raw_fd(), &mut uid, &mut gid) == 0 && uid == libc::geteuid() }
+}
+// Linux has no getpeereid: the same check through SO_PEERCRED (the uid of the connecting process).
+#[cfg(target_os = "linux")]
+fn peer_allowed(s: &UnixStream) -> bool {
+    let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
+    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    unsafe {
+        libc::getsockopt(
+            s.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            &mut cred as *mut libc::ucred as *mut libc::c_void,
+            &mut len,
+        ) == 0
+            && cred.uid == libc::geteuid()
+    }
 }
 fn session(
     mut stream: UnixStream,
