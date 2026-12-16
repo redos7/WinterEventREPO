@@ -122,7 +122,7 @@ namespace StarlightCabaret
         /// password null = cancelled. The callbacks run after the pop-up is gone (a new pop-up may follow at once).
         void Finish(string password)
         {
-            if(done)return;done=true;if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
+            if(done)return;done=true;if(field!=null&&DeskField.Typing==field)field.Focus(false);
             var s=submit;var c=cancel;bool k=keep;submit=null;cancel=null;
             if(popup)popup.ButtonEvent();
             if(Shown==this)Shown=null;
@@ -131,7 +131,8 @@ namespace StarlightCabaret
         void Update()
         {
             if(!popup||done)return;
-            if(Current(MenuManager.instance)!=page)return;
+            // Ours while it is the live pop-up (the main menu finishing its intro behind it must not take the keyboard away).
+            if(Current(MenuManager.instance)!=page&&MenuPagePopUp.instance!=popup)return;
             var keys=UnityEngine.InputSystem.Keyboard.current;
             bool esc=Input.GetKeyDown(KeyCode.Escape)||keys!=null&&keys.escapeKey.wasPressedThisFrame;
             bool ret=Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)||keys!=null&&(keys.enterKey.wasPressedThisFrame||keys.numpadEnterKey.wasPressedThisFrame);
@@ -143,7 +144,8 @@ namespace StarlightCabaret
             field.Frame();
         }
         // Closed by anything else (the game's own back, a scene change): the same as «Назад».
-        void OnDestroy(){if(DeskField.Typing!=null)DeskField.Typing.Focus(false);if(!done){done=true;var c=cancel;cancel=null;if(Shown==this)Shown=null;c?.Invoke();}else if(Shown==this)Shown=null;}
+        // Only our own field lets go of the keyboard: the next window (a retry) may already be typing when this one is destroyed.
+        void OnDestroy(){if(field!=null&&DeskField.Typing==field)field.Focus(false);if(!done){done=true;var c=cancel;cancel=null;if(Shown==this)Shown=null;c?.Invoke();}else if(Shown==this)Shown=null;}
         internal static void CloseIfOpen(){if(Shown){var s=Shown;s.cancel=null;s.Finish(null);}}
     }
 }
