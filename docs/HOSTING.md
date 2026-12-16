@@ -21,8 +21,8 @@ server. (Hosting at home behind a router is covered briefly in Appendix A.)
 - `ServerHost/adapter` holds the same adapter sources the production server runs (room passwords, and the queue policy
   described in section 2), built as a Release binary.
 - The server supports **only the latest published mod release**. Keep server and mod in step (see "Updating").
-- **Placeholder:** the mod's server-address settings (section 9) are those of the 2.29 release candidate; mod 2.29 is
-  not released yet. Until it is, players of the published 2.28 mod cannot point the mod at another server.
+- **Placeholder:** section 9 describes the mod's server settings as in the 2.29 release candidate; 2.29 is not released
+  yet. The published 2.28 mod already reads `Host`, `Port` and `Room` from the same `[Native server]` section.
 - Licence: the repository is MIT ([LICENSE](../LICENSE)); third-party parts keep their own licences
   ([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)).
 
@@ -260,7 +260,8 @@ password"). Players already inside are **not** kicked when you set or change it.
 
 > **Placeholder until mod 2.29 is released.** The keys below are those of the 2.29 release candidate (branch
 > `red/thunderstore`); confirm them against the released mod's README before publishing your instructions. The
-> published 2.28 mod cannot be pointed at another server.
+> published 2.28 mod already reads `Host`, `Port` and `Room` from this section; `Display name` and the
+> `StarlightCabaret.server.json` file come with 2.29.
 
 The mod has no server built in (from 2.29). Players set, in
 `BepInEx/config/winterevent.starlightcabaret.cfg` (r2modman: *Config editor*):
