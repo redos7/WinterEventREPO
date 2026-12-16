@@ -20,7 +20,7 @@ namespace StarlightCabaret
         JObject source;
         Vector3 from, to, correction;
         double start;
-        float pivot, duration, yaw, heading, side, yawError;
+        float pivot, duration, yaw, heading, side, yawError, lead, leadRest;
         float blendDuration, angleOffset, spinOffset, redirect;
         Vector3 positionOffset, speedOffset;
         bool rolling, loaded;
@@ -77,7 +77,7 @@ namespace StarlightCabaret
             return p;
         }
 
-        void Read(JObject plan)
+        void Read(JObject plan,StallCatRoute route,double house)
         {
             Vector3 At(string key) => new Vector3((float)plan[key][0],.016f,(float)plan[key][1]);
             float rate=NativeCabaretClient.TickHz;
@@ -91,6 +91,22 @@ namespace StarlightCabaret
             from=At("from"); to=At("to");
             Actor=(int)plan["actor"]; Prop=(int)plan["prop"];
             Mode=System.Enum.Parse<Intent>((string)plan["mode"]);
+            // The room leaves the indoor route part-way through the sniff on
+            // the apron. Continue that stop's clock, so the scoop already in
+            // progress finishes once instead of snapping back and repeating.
+            lead=0;
+            if (route!=null && Mode==Intent.Sniff && from==to)
+            {
+                var stop=route.Sample(start-house);
+                if (stop.Act==Activity.Sniff && stop.Remaining>=0 && (stop.At-from).sqrMagnitude<.000001f)
+                    Continue(stop);
+            }
+        }
+
+        void Continue(Pose stop)
+        {
+            lead=stop.Elapsed;
+            leadRest=stop.Rest;
         }
 
         // Integrate the ease-in and brake ramps used by CatPath.sample. Preserve
@@ -122,10 +138,16 @@ namespace StarlightCabaret
             }
             float elapsed=Mathf.Max(0,age-pivot);
             float remaining=Mathf.Max(0,duration-elapsed);
+            float rest=CanPlay ? Ease(elapsed/.55f)*Ease(remaining/.47f) : 0;
+            if (lead>0)
+            {
+                rest=Mathf.Lerp(leadRest,1,Ease(age/.3f))*Ease(remaining/.47f);
+                elapsed+=lead;
+            }
             return new Pose {
                 At=position, Yaw=angle, Mode=Mode, Side=side,
                 Elapsed=elapsed, Remaining=remaining, Progress=u, PathAge=age,
-                Rest=CanPlay ? Ease(elapsed/.55f)*Ease(remaining/.47f) : 0,
+                Rest=rest,
                 Act=Mode==Intent.Sniff ? Activity.Sniff : Mode==Intent.Rest ? Activity.Greet : Activity.Look
             };
         }
@@ -209,7 +231,7 @@ namespace StarlightCabaret
             if (tick>lastPresented || lastPresented-tick>=History) lastPresented=tick;
         }
 
-        internal bool Prepare(JObject plan)
+        internal bool Prepare(JObject plan,StallCatRoute route=null,double house=0)
         {
             if (plan==source) return false;
             source=plan;
@@ -231,7 +253,7 @@ namespace StarlightCabaret
                 else through=prior>=0 && steps[prior%History]?.Tick==prior ? prior : -1;
             }
             firstTick=first;
-            Read(plan);
+            Read(plan,route,house);
             if (changed) blendDuration=0;
             if (handover)
             {
@@ -250,10 +272,11 @@ namespace StarlightCabaret
             return changed;
         }
 
-        internal Pose Sample(JObject plan, double clock, float dt, Pose previous, bool ready)
+        internal Pose Sample(JObject plan, double clock, float dt, Pose previous, bool ready,
+                             StallCatRoute route=null, double house=0)
         {
             atCounter=false;
-            if (Prepare(plan))
+            if (Prepare(plan,route,house))
             {
                 if (ready && (clock-dt>=start || previous.Gait==null))
                 {

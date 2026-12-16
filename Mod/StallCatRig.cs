@@ -20,7 +20,8 @@ namespace StarlightCabaret
         readonly float lowerSpine, upperSpine, neckLength;
         readonly StallCatEyes eyes;
         readonly Transform[] ears, tail, thighs, shins, hocks, paws;
-        float look, lift, alert, affection, jolt, bellResponse, strokingTime, saleWave, reachBell;
+        float look, lift, alert, affection, jolt, bellResponse, strokingTime, saleWave, reachBell, sitLag;
+        float poise, sniffTime, scoopWeight, curiosity;
         float jawOpen, earFocus, lookSpeed, liftSpeed, lead, trail, cloth, clothSpeed, pendant, pendantSpeed;
         readonly float[] tailPitch = new float[12], tailYaw = new float[12], tailRoll = new float[12];
         bool posed, petting;
@@ -43,6 +44,11 @@ namespace StarlightCabaret
         readonly Vector3[] contactPoint = new Vector3[4];
         readonly Vector3[] recovery = new Vector3[4];
         readonly float[] recoveryTime = new float[4];
+        readonly float[] settled = new float[4], foldAngle = new float[4], begin = new float[4];
+        readonly Step[] shown = new Step[4], leave = new Step[4];
+        readonly Vector3[] print = new Vector3[4];
+        float detour = float.PositiveInfinity, kneading;
+        bool homing, astray;
         Quaternion headOrientation;
         Vector3 neck, neckVelocity;
         StallCatGait lastGait;
@@ -130,6 +136,11 @@ namespace StarlightCabaret
 
         static float Shake(float age) => Accent(age,0,.17f,.59f)*Mathf.Sin(age*28);
 
+        // An exponential ease never arrives. Close the last few percent at
+        // a steady rate, so a pose can end without a cut-off.
+        static float Settle(float value, float goal, float rate, float dt) =>
+            Mathf.MoveTowards(Mathf.Lerp(value,goal,1-Mathf.Exp(-rate*dt)),goal,.25f*dt);
+
         // Animate the response relative to the stroke, independent of when the guest arrived.
         // The route clock can stop in any phase of a stride.
         internal void Animate(Pose p, float t, float dt, Vector3? interest, float pet, float surprise,
@@ -155,14 +166,17 @@ namespace StarlightCabaret
                 if (u>=1 || p.Jumping || p.Gait!=null) houseTurn=false;
             }
             // A respawn or scene change cannot inherit a previous paw pin.
-            bool reset=lastGait!=p.Gait || (p.At-Root.localPosition).sqrMagnitude>.36f;
+            bool moved=(p.At-Root.localPosition).sqrMagnitude>.36f;
+            bool reset=lastGait!=p.Gait || moved;
             if (reset)
             {
                 System.Array.Clear(grounded,0,grounded.Length);
                 System.Array.Clear(recoveryTime,0,recoveryTime.Length);
-                if (p.Gait!=null)
+                // Stepping off the apron swaps the source of the paws, not
+                // the cat. Only a new place drops what the body was doing.
+                if (p.Gait!=null && moved)
                 {
-                    sitWeight=standFrom=0;
+                    sitWeight=standFrom=sitLag=0;
                     foreLoad=hindLoad=chestRise=hipRise=neckRise=noseRise=0;
                     shoulderLead=hipLead=curlBack=0;
                     tailTurn=lead=trail=0;
@@ -211,12 +225,15 @@ namespace StarlightCabaret
             float blinkBack = response.Pulse(Reaction.Visitor,.91f,1.23f,1.8f);
             float shy = response.Pulse(Reaction.Rush,0,.19f,1.02f);
             float listen = response.Pulse(Reaction.Listen,.04f,.33f,1.54f);
-            float scent = response.Pulse(Reaction.Scent,.13f,.57f,1.67f)*p.Rest;
+            // A new plan can end a rest within one frame. Let a reaction
+            // that builds on that rest ease out with it.
+            poise = posed && !moved ? Mathf.Lerp(poise,p.Rest,1-Mathf.Exp(-14*dt)) : p.Rest;
+            float scent = response.Pulse(Reaction.Scent,.13f,.57f,1.67f)*poise;
             float cold = response.Pulse(Reaction.Snow,.32f,.67f,1.32f);
-            float recoil = response.Pulse(Reaction.Scent,.88f,1.09f,1.66f)*p.Rest;
-            float shakePaw = response.Pulse(Reaction.Snow,.66f,1.04f,1.51f)*p.Rest;
-            float startBack = shy*p.Rest;
-            float stalk = response.Pulse(Reaction.Track,.07f,.45f,1.46f)*p.Rest;
+            float recoil = response.Pulse(Reaction.Scent,.88f,1.09f,1.66f)*poise;
+            float shakePaw = response.Pulse(Reaction.Snow,.66f,1.04f,1.51f)*poise;
+            float startBack = shy*poise;
+            float stalk = response.Pulse(Reaction.Track,.07f,.45f,1.46f)*poise;
             float blend = 1-Mathf.Exp(-8*dt);
             alert = Mathf.Lerp(alert, interest.HasValue ? 1 : 0, blend);
             jolt = Mathf.Lerp(jolt, surprise, 1-Mathf.Exp(-19*dt));
@@ -283,8 +300,8 @@ namespace StarlightCabaret
             float sleep=napWeight;
             float yawn = StallCatCues.Yawn(p)*calm;
             float stretchGoal=blanket*Ease((p.Elapsed-7.65f)/.83f);
-            stretchWeight=Mathf.Lerp(stretchWeight,stretchGoal,1-Mathf.Exp(-15*dt));
-            float stretch=stretchWeight<.025f && stretchGoal==0?0:stretchWeight;
+            stretchWeight=Settle(stretchWeight,stretchGoal,15,dt);
+            float stretch=stretchWeight;
             float wash = p.Act == Activity.Wash ? p.Rest*Ease((p.Remaining-1.49f)/.43f)*calm : 0;
             // A quick shake travels from the nose to the ears and then the shoulders.
             float dry = p.Act == Activity.Wash ? p.Elapsed-5.34f : -1;
@@ -299,11 +316,16 @@ namespace StarlightCabaret
             float groom = StallCatCues.Groom(p);
             float lick = wash*Accent(groom,.02f,.22f,.40f);
             float wipe = wash*Accent(groom,.32f,.57f,.93f);
-            float sniffGoal=p.Act==Activity.Sniff ? p.Rest*calm : 0;
+            bool sniffing=p.Act==Activity.Sniff;
+            float sniffGoal=sniffing ? p.Rest*calm : 0;
             sniffWeight=Mathf.Lerp(sniffWeight,sniffGoal,1-Mathf.Exp(-14*dt));
             float sniff=sniffWeight;
-            float scoop = p.Act == Activity.Sniff && !p.Inside ? calm*Accent(p.Elapsed,.61f,.98f,1.33f) : 0;
-            float nose = sniff*(.63f*Mathf.Sin(13*p.Elapsed)+.37f*Mathf.Sin(22*p.Elapsed));
+            // The next plan restarts Elapsed. Let the sway and a scoop it
+            // interrupts run on from the old clock while their weights fade.
+            sniffTime=sniffing ? p.Elapsed : sniffTime+dt;
+            scoopWeight=sniffing && !p.Inside ? calm : Settle(scoopWeight,0,12,dt);
+            float scoop = scoopWeight*Accent(sniffTime,.61f,.98f,1.33f);
+            float nose = sniff*(.63f*Mathf.Sin(13*sniffTime)+.37f*Mathf.Sin(22*sniffTime));
             float sitGoal = p.Act == Activity.Wash || p.Act == Activity.Greet ? p.Rest*(1-play)*(1-.78f*affection)*(1-stalk) : 0;
             if (standFrom>0 && p.Gait!=null && p.Mode!=Intent.Rest)
             {
@@ -312,9 +334,12 @@ namespace StarlightCabaret
                 if (u>=1) standFrom=0;
             }
             else if (p.Mode==Intent.Rest && sitGoal==p.Rest)
-                sitWeight=p.Rest;
-            else sitWeight=Mathf.Lerp(sitWeight,sitGoal,1-Mathf.Exp(-14*dt));
-            float sit=p.Gait==null && sitGoal==0 && sitWeight<.04f ? 0 : sitWeight;
+                // An outdoor sit follows its plan exactly. Ease out whatever
+                // a stroke or the yarn left behind instead of dropping it.
+                sitWeight=p.Rest+sitLag*Mathf.Exp(-14*dt);
+            else sitWeight=Settle(sitWeight,sitGoal,14,dt);
+            sitLag=p.Mode==Intent.Rest ? sitWeight-p.Rest : sitWeight;
+            float sit=sitWeight;
             float bellTime = p.Elapsed-1.46f;
             float investigate = p.Act == Activity.Bell && bell ? p.Rest*(1-affection) : 0;
             float wantTap = investigate*Ease((bellTime+.58f)/.26f)*Ease((.54f-bellTime)/.37f);
@@ -333,7 +358,8 @@ namespace StarlightCabaret
             float rub = affection*nuzzle*(1-.84f*handSniff)*(1+.29f*trust);
             float headBump = affection*trust*Accent(strokingTime,.01f,.39f,.85f);
             float arch = affection*(.63f+.37f*Mathf.Sin(knead-.72f));
-            float curious = p.Act == Activity.Greet ? p.Rest*Accent(p.Elapsed,.62f,1.34f,2.49f)*calm : 0;
+            curiosity = Settle(curiosity,p.Act == Activity.Greet ? p.Rest*Accent(p.Elapsed,.62f,1.34f,2.49f)*calm : 0,16,dt);
+            float curious = curiosity;
 
             // Drive the shoulders and pelvis from the same feet that the leg
             // solver will use, even on short steps and interrupted strides.
@@ -342,6 +368,62 @@ namespace StarlightCabaret
                 ref Step s=ref steps[i];
                 s.Offset=p.Gait!=null ? p.Gait.Offset(i,out s.Twist,out s.Toe)
                     : p.Steps.Offset(i,foot[i],p.Yaw,out s.Twist,out s.Toe);
+            }
+            // A stroke stops the route mid-stride. One diagonal pair steps
+            // home while the other stands, then they swap. When the route
+            // resumes at full pace each paw waits on its print in the snow
+            // and steps out from there, so none slides and two always stand.
+            const float beat=.16f;
+            bool turned=petting!=homing;
+            homing=petting;
+            detour=!posed || moved ? float.PositiveInfinity : turned ? 0 : detour+dt;
+            // The forepaws stand until the others are home, then knead.
+            kneading=Mathf.Lerp(kneading,petting && detour<2*beat ? 0 : 1,1-Mathf.Exp(-20*dt));
+            Quaternion toBody=Quaternion.Inverse(Root.localRotation);
+            if (turned)
+            {
+                // A pair in the air comes home first. On the way out the
+                // pair that the stride has planted goes first.
+                float raised=0, gap=0;
+                for (int i=0;i<4;i++)
+                {
+                    raised+=(i==0 || i==3 ? 1 : -1)*(petting ? shown[i] : steps[i]).Offset.y;
+                    // Where the paw stood a frame ago, as the body sees it now.
+                    leave[i]=shown[i];
+                    leave[i].Offset=toBody*(print[i]-Root.localPosition)/Scale-foot[i];
+                    gap=Mathf.Max(gap,(steps[i].Offset-leave[i].Offset).sqrMagnitude);
+                }
+                // A gait that kept stepping under the stroke already stands
+                // at home. Only a stride that resumes elsewhere needs steps.
+                astray=!petting && gap>.012f*.012f;
+                for (int i=0;i<4;i++)
+                {
+                    if (astray) leave[i].Offset=print[i];
+                    else if (!petting) leave[i].Offset-=steps[i].Offset;
+                    begin[i]=!petting && !astray || (i==0 || i==3)==(raised>=0==petting) ? 0 : float.PositiveInfinity;
+                }
+            }
+            for (int i=0;i<steps.Length;i++)
+            {
+                ref Step s=ref steps[i];
+                if (petting || detour<begin[i]+beat)
+                {
+                    Vector3 from=petting ? leave[i].Offset
+                        : astray ? toBody*(leave[i].Offset-Root.localPosition)/Scale-foot[i] : s.Offset+leave[i].Offset;
+                    // A paw caught in the air is set down while it waits.
+                    if (petting) from.y*=1-Ease(detour/beat);
+                    // The body must not outrun a waiting paw's reach.
+                    if (detour>=beat || !petting && from.x*from.x+from.z*from.z>.125f*.125f)
+                        begin[i]=Mathf.Min(begin[i],detour);
+                    float u=Mathf.Clamp01((detour-begin[i])/beat), across=Ease(u), arc=4*u*(1-u);
+                    Vector3 to=petting ? Vector3.zero : s.Offset;
+                    s.Offset=Vector3.Lerp(from,to,across);
+                    if (petting || astray) s.Offset.y+=Mathf.Min(.022f,.4f*(to-from).magnitude)*arc*arc;
+                    s.Twist=Mathf.Lerp(leave[i].Twist,petting ? 0 : s.Twist,across);
+                    s.Toe=Mathf.Lerp(leave[i].Toe,petting ? 0 : s.Toe,across);
+                }
+                shown[i]=s;
+                print[i]=Root.localRotation*((foot[i]+s.Offset)*Scale)+Root.localPosition;
             }
             float weight=Mathf.Max(walk,.62f*Mathf.Abs(turn));
             float transfer=1-Mathf.Exp(-23*dt);
@@ -463,7 +545,7 @@ namespace StarlightCabaret
             float glance = (12*Accent(scan,.36f,1.08f,2.9f)-19*Accent(scan,4.05f,4.57f,6.25f)
                 +7*Accent(scan,6.45f,7.2f,8.86f))*p.Rest*calm*(1-sleep)*(1-wash)*(1-investigate);
             float nod = affection*(5*Accent(strokingTime,.12f,.52f,1.14f)+6*Accent(strokingTime,1.19f,1.75f,2.31f));
-            var neckOffset = new Vector3(.019f*rub-.023f*wash-.013f*sleep+.012f*sniff*Mathf.Sin(5*p.Elapsed),
+            var neckOffset = new Vector3(.019f*rub-.023f*wash-.013f*sleep+.012f*sniff*Mathf.Sin(5*sniffTime),
                 .098f-.018f*extension-.064f*sleep-.036f*wash-.03f*sniff+.008f*arch+.013f*yawn+.005f*nose-.009f*lick
                 -.74f*chestRise+.004f*flex-.006f*curious,
                 .021f+.013f*tap+.025f*stretch+.028f*sniff+.021f*extension+.003f*flex+.036f*sleep+.013f*curious);
@@ -488,7 +570,7 @@ namespace StarlightCabaret
             Head.localRotation = Quaternion.Euler(13*sleep+7*extension-12*cheek+9*catchSnow+21*scent-18*recoil+13*shy+6*load+6*stalk-6*peer-8*headBump+11*handSniff+29*wash+9*lick-10*wipe+34*sniff+6*nose
                 +19*tap+12*investigate+12*bellResponse-17*stretch-lift-4*affection-nod-8*jolt+10*sit
                 -24*yawn-6*call+3*curious-108*chestRise-3.5f*flex+walking*(108*chestRise+1.5f*flex-500*noseRise)+3*thrust-.55f*p.Pitch,
-                look+18*rubWeight-13*sleep-12*wash+11*wipe+21*shakeHead-13*scoop+glance+14*lead-13*trail-7.5f*shoulderLead+10*rub+10*sniff*Mathf.Sin(5*p.Elapsed),
+                look+18*rubWeight-13*sleep-12*wash+11*wipe+21*shakeHead-13*scoop+glance+14*lead-13*trail-7.5f*shoulderLead+10*rub+10*sniff*Mathf.Sin(5*sniffTime),
                 33*sleep-25*rubWeight+18*rub+21*listen+9*peer-9*shy+6*stalk+14*wipe-13*shakeHead+16*bellResponse+1.6f*breath-7*call-6*sniff-15*curious+6*bank-5.7f*fore);
             // Filter in world space so chest roll and head tracking cannot
             // add up to a single-frame whip during a change of target.
@@ -504,11 +586,6 @@ namespace StarlightCabaret
                 float side = i%2==0 ? -1 : 1;
                 float twist=steps[i].Twist, toe=steps[i].Toe;
                 Vector3 offset=steps[i].Offset;
-                offset *= 1-affection;
-                if (p.Walk>0 || p.Turn!=0)
-                    offset.y += .022f*4*affection*(1-affection);
-                twist *= 1-affection;
-                toe *= 1-affection;
                 // The hind toes push off last and trail behind. Forelegs fold
                 // near the apex, extend for contact and take the landing first.
                 float tuck = Accent(p.Flight,.14f,.48f,.85f);
@@ -531,7 +608,7 @@ namespace StarlightCabaret
                     toe += 28*p.Push+32*tuck-13*p.Hop;
                     offset.x += (-.015f-side*.026f)*sleep;
                     twist -= 22*sleep;
-                    float pressPaw = Mathf.Max(0,side*Mathf.Sin(knead))*affection;
+                    float pressPaw = Mathf.Max(0,side*Mathf.Sin(knead))*affection*kneading;
                     offset.y += .036f*pressPaw;
                     offset.z += .017f*pressPaw;
                     toe -= 12*pressPaw;
@@ -559,15 +636,15 @@ namespace StarlightCabaret
                     }
                 }
                 var target = foot[i]+offset;
-                if (i==0 && scoop>0)
+                if (i==0 && scoopWeight>0)
                 {
                     // Reach forward, touch the snow, pull a little toward the chest.
-                    float liftPaw = Accent(p.Elapsed,.61f,.803f,1.01f);
-                    float drawBack = Accent(p.Elapsed,1.01f,1.205f,1.37f);
-                    target.y += calm*(.055f*liftPaw+.013f*drawBack);
+                    float liftPaw = Accent(sniffTime,.61f,.803f,1.01f);
+                    float drawBack = Accent(sniffTime,1.01f,1.205f,1.37f);
+                    target.y += scoopWeight*(.055f*liftPaw+.013f*drawBack);
                     target.z += .093f*scoop;
                     target.x -= .021f*scoop;
-                    toe -= 22*liftPaw*calm;
+                    toe -= 22*liftPaw*scoopWeight;
                 }
                 if (i==0 && wash>0)
                 {
@@ -615,7 +692,8 @@ namespace StarlightCabaret
                 // Sit, spring and gait offsets are composed above. Preserve the
                 // final contact through the last millimetre of a weight shift,
                 // including when a player interrupts a sit halfway through.
-                bool down=p.Gait!=null && target.y<=foot[i].y+.00055f;
+                float rise=target.y-foot[i].y;
+                bool down=p.Gait!=null && rise<=.00055f;
                 Quaternion inverse=Quaternion.Inverse(Root.localRotation);
                 var local=Root.localRotation*(target*Scale)+Root.localPosition;
                 if (p.Gait==null) recoveryTime[i]=0;
@@ -628,30 +706,44 @@ namespace StarlightCabaret
                     // out of a pin only for a genuine path correction. Blend
                     // small residuals away during the next natural lift.
                     // At toe-off the swing has already started to separate
-                    // the paws. Keep only the error from the loaded stance.
-                    // Otherwise a high frame rate can pin the first swing
-                    // sample and pull the wrist back into the next step.
-                    if (down && steps[i].Offset.y<=.00001f) recovery[i]=error;
+                    // the paws. Keep only the error from the loaded stance,
+                    // measured while the pad is still at its lowest. That
+                    // covers a scoop or a tuck as well as a stride.
+                    if (down && rise<=settled[i])
+                    {
+                        settled[i]=rise;
+                        recovery[i]=error;
+                    }
                     if (down && (reachSquared<.27f*.27f || error.sqrMagnitude<.012f*.012f))
-                        target+=inverse*error/Scale;
-                    else if (recovery[i].sqrMagnitude>.004f*.004f)
+                    {
+                        // Peel the pad off its print as it rises through
+                        // the last half millimetre. Holding it until the
+                        // threshold released the whole swing in one frame.
+                        float peel=Ease((rise-settled[i])/Mathf.Max(.00055f-settled[i],.00001f));
+                        target+=inverse*Vector3.Lerp(error,recovery[i],peel)/Scale;
+                    }
+                    else if (!down || recovery[i].sqrMagnitude>.004f*.004f)
                         recoveryTime[i]=.096f;
                 }
                 if (recoveryTime[i]>0)
                 {
+                    // The stance error fades during the swing. A fast lift
+                    // crosses the peel in one frame, so it cannot end there.
                     recoveryTime[i]=Mathf.Max(0,recoveryTime[i]-dt);
                     float pinWeight=Ease(recoveryTime[i]/.096f);
                     target+=inverse*recovery[i]*(pinWeight/Scale);
-                    target.y=Mathf.Max(target.y,foot[i].y+.022f*4*pinWeight*(1-pinWeight));
+                    if (recovery[i].sqrMagnitude>.004f*.004f)
+                        target.y=Mathf.Max(target.y,foot[i].y+.022f*4*pinWeight*(1-pinWeight));
                     down&=recoveryTime[i]==0;
                 }
                 if (down && !grounded[i])
                 {
                     contactPoint[i]=local;
                     recovery[i]=Vector3.zero;
+                    settled[i]=rise;
                 }
                 grounded[i]=down;
-                Leg(i,anchor,target,toe,twist,travel);
+                Leg(i,anchor,target,toe,twist,travel,dt,reset || !posed);
             }
             Tail(p,t,dt,walk,fore,sleep,sit,rub,Mathf.Clamp01(.51f*load+stalk+play*.85f+.82f*huntWeight+.55f*catchSnow),wiggle);
             posed = true;
@@ -722,7 +814,7 @@ namespace StarlightCabaret
             scarf.localRotation = Quaternion.Euler(cloth,8*trail,-9*sway+5*rub-14*trail);
         }
 
-        void Leg(int i, Vector3 anchor, Vector3 target, float toe, float twist, float travel)
+        void Leg(int i, Vector3 anchor, Vector3 target, float toe, float twist, float travel, float dt, bool snap)
         {
             void Place(Transform part, Vector3 point, Quaternion rotation) =>
                 part.SetPositionAndRotation(Root.TransformPoint(point),Root.rotation*rotation);
@@ -776,13 +868,21 @@ namespace StarlightCabaret
             // When the cat curls up, fold the elbow along the blanket.
             // Move the shoulder with it so neither segment changes length.
             float floor=rear ? .066f : .05f;
-            if (joint.y<floor)
+            float natural=Mathf.Asin(Mathf.Clamp((joint.y-end.y)/lower,-1,1));
+            float resting=Mathf.Asin(Mathf.Clamp((floor-end.y)/lower,-1,1));
+            float wanted=Mathf.Max(0,resting-natural);
+            // A paw lifting straight over a resting elbow frees it within
+            // a few milliseconds, and the shoulder darted after it. Raise
+            // the elbow at once, but let it settle back over a few frames.
+            foldAngle[i]=snap || wanted>=foldAngle[i] ? wanted
+                : Mathf.Min(Settle(foldAngle[i],wanted,22,dt),.5f*Mathf.PI-natural);
+            if (foldAngle[i]>0)
             {
-                float y=Mathf.Clamp(floor-end.y,-lower,lower);
+                float angle=natural+foldAngle[i];
                 var flat=Vector3.ProjectOnPlane(joint-end,Vector3.up).normalized;
-                var folded=end+Vector3.up*y+flat*Mathf.Sqrt(Mathf.Max(0,lower*lower-y*y));
-                anchor+=folded-joint;
-                joint=folded;
+                var bent=end+lower*(Mathf.Sin(angle)*Vector3.up+Mathf.Cos(angle)*flat);
+                anchor+=bent-joint;
+                joint=bent;
             }
             Place(thighs[i],anchor,Quaternion.FromToRotation(knee[i]-shoulder[i],joint-anchor));
             Place(shins[i],joint,Quaternion.FromToRotation((rear?heel[i-2]:foot[i])-knee[i],end-joint));

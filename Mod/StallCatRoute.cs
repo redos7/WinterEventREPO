@@ -53,7 +53,8 @@ namespace StarlightCabaret
 
         static long? Start(JObject cat) => (long?)(cat["roam"] as JObject)?["start"];
 
-        internal double Sample(JObject snapshot, ulong received, double estimate, float hz, StallCatRoam feet=null)
+        internal double Sample(JObject snapshot, ulong received, double estimate, float hz, StallCatRoam feet=null,
+                               StallCatRoute route=null)
         {
             // Before the first motion packet, and in older rooms without
             // server paths, use the original whole-tick clock.
@@ -89,7 +90,7 @@ namespace StarlightCabaret
                 // A burst may replace a whole path before a frame presents it.
                 // The next stride still needs that segment's last footholds.
                 if (Current["roam"] is JObject path && Start(Current)!=Start(next))
-                    feet?.Prepare(path);
+                    feet?.Prepare(path,route,((long?)Current["house"]??0)/(double)hz);
                 Current=next;
             }
             return now;
@@ -170,7 +171,11 @@ namespace StarlightCabaret
         {
             float angle = yaw * Mathf.Deg2Rad;
             float side = Mathf.Sin(angle);
-            return new Vector3(-.10f * Mathf.Abs(side), 0, .188f * Mathf.Max(0,-side) * Mathf.Max(0,-Mathf.Cos(angle)));
+            // Ease into the forward shift from zero. A plain clamp stopped
+            // the body dead as a fast pivot swung through side-on.
+            float back = Mathf.Max(0,-Mathf.Cos(angle));
+            back = 1.1f * back * back / (back + .1f);
+            return new Vector3(-.10f * Mathf.Abs(side), 0, .188f * Mathf.Max(0,-side) * back);
         }
 
         internal Pose Sample(double seconds)
