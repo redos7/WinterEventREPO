@@ -841,7 +841,7 @@ namespace StarlightCabaret
             }
             if(!running||!playing)return;
             var names=hunt["hint"] as JArray;// The mission line holds about two short lines: three places by name, the rest by count.
-            string where=names!=null&&names.Count>0?L.T(" · ищите: ")+string.Join(", ",names.Take(3).Select(n=>(string)n))+(names.Count>3?L.T(" и ещё ")+(names.Count-3):""):"";
+            string where=names!=null&&names.Count>0?L.T(" · ищите: ")+string.Join(", ",names.Take(3).Select(n=>L.T((string)n)))+(names.Count>3?L.T(" и ещё ")+(names.Count-3):""):"";
             SemiFunc.UIFocusText(L.T("Поиск · ")+HuntKinds[kind].name+L.T(" · найдено ")+(found?.Count??0)+L.T(" из ")+count+" · "+Clock((int?)hunt["remaining"]??0)+where,Color.white,new Color(1f,.85f,.3f),1f);
             var pc=PlayerController.instance;if(!pc||!pc.rb)return;
             float reach=((float?)built?["hunt"]?["reach"]??1.9f)-.15f;var centre=body+Vector3.up*.9f;

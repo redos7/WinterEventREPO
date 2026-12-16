@@ -1,0 +1,30 @@
+= Щелкунчик-капельмейстер
+> Nutcracker Bandmaster
+= Пряничный пекарь
+> Gingerbread Baker
+= Звёздная хористка
+> Star Chorister
+= Балерина-драже
+> Sugar Plum Ballerina
+= Заводной игрушечник
+> Clockwork Toymaker
+= Олений глашатай
+> Reindeer Herald
+= Фонарщица сияния
+> Aurora Lamplighter
+= Цветочница
+> Flower Girl
+= Рождественский дед
+> Grandfather Christmas
+= Снегурочка
+> Snow Maiden
+= Гости
+> Guests
+= Гостьи
+> Lady guests
+= <mark=#000000C0> НАДЕТ </mark>
+> <mark=#000000C0> WORN </mark>
+= Шаг
+> Step
+= <mark=#000000C0> НУЖНА РОЛЬ </mark>
+> <mark=#000000C0> ROLE NEEDED </mark>

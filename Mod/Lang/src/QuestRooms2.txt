@@ -1,0 +1,82 @@
+= вы
+> you
+= Шифр: <b>
+> Code: <b>
+= </b>\nВведено 
+> </b>\nEntered 
+= Нужно ровно <b>
+> Needed: exactly <b>
+=  кг</b>\nНа весах 
+>  kg</b>\nOn the scales: 
+= Несите вместе · держат 
+> Carry it together · holding: 
+= \nОтпустите сундук на постаменте
+> \nLet go of the chest on the pedestal
+= Отпустите сундук на постаменте
+> Let go of the chest on the pedestal
+= Разложено 
+> Sorted 
+= Сложите ступени из ящиков\nНажмите кнопку под потолком
+> Stack the crates into steps\nPress the button under the ceiling
+= \nПосле перехода меняемся ролями
+> \nSwap roles after crossing
+= Держим 
+> Holding 
+= \nЗелёная зона: 
+> \nGreen zone: 
+= \nСвои вентили
+> \nEach to their own valve
+= \nПар уходит в соседний котёл
+> \nSteam leaks into the next boiler
+= Пар найдено: 
+> Pairs found: 
+= Луч дошёл · 
+> The beam is through · 
+= займите одну плиту
+> take one plate
+= займите плиты вместе
+> take the plates together
+= Луч прошёл 
+> The beam passed 
+= Уложите доски в пазы\nЗа мостом 
+> Lay the planks in the slots\nAcross the bridge: 
+= Вода пошла · удержите поток
+> The water's flowing · keep it going
+= Воду к фонтану справа\nМокрых секций: 
+> Water to the fountain on the right\nWet sections: 
+= Груз 
+> Load 
+= Сколько человек на плите:\n<b>
+> How many people on the plate:\n<b>
+= </b>\nПотом — рычаг
+> </b>\nThen the lever
+= Бочки по порядку: <b>
+> Barrels in order: <b>
+= </b>\nПопаданий 
+> </b>\nHits 
+= \nКаждый попадает по разу, потом снова
+> \nEveryone hits once, then again
+= \nПопадает каждый раз другой
+> \nA different person hits every time
+= Зачтено · ждите · 
+> Counted · wait · 
+= Подряд 
+> In a row: 
+= Найдено 
+> Found 
+= \nОшибётесь — знаки поменяются местами
+> \nOne mistake and the signs swap places
+= Открыто 
+> Open: 
+= \n<size=70%>Ошибка стоит 
+> \n<size=70%>A mistake costs 
+=  · после каждого модуля у сейфа другой
+>  · after each module someone else goes to the safe
+= Знаки над путями\nВведено 
+> Signs over the tracks\nEntered 
+= \nЗнак — в замок, когда проехали
+> \nEnter a sign once you've passed it
+= \nКаждый знак — до следующего
+> \nEach sign before the next one
+= Поезд отправляется
+> The train is leaving

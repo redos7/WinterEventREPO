@@ -1,0 +1,30 @@
+=  (готово: 
+>  (done: 
+=   •  поднесите к огню
+>   •  hold it to the fire
+=   •  в руке
+>   •  in hand
+= Shift+9  Взять поджаренный\n
+> Shift+9  Take the toasted one\n
+= Сначала завершите полёт
+> Finish flying first
+= Сначала уберите предмет из руки
+> Put away what's in your hand first
+= Дождитесь, пока догорит огонь
+> Wait for the fire to burn out
+= Дождитесь окончания эффекта
+> Wait for the effect to end
+= Маршмеллоу жарится  
+> Marshmallow toasting  
+= %   •   9  Убрать
+> %   •   9  Put away
+=    Поджарить маршмеллоу   •   9  Убрать
+>    Toast a marshmallow   •   9  Put away
+= Дёрнуть хлопушку
+> Pull the cracker
+= Зажечь бенгальский огонь
+> Light the sparkler
+= Съесть поджаренный маршмеллоу
+> Eat the toasted marshmallow
+=   Убрать
+>   Put away

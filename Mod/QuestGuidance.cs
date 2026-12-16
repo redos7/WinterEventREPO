@@ -101,6 +101,7 @@ namespace StarlightCabaret
         {
             var hint=(string)run["hint"];
             if(string.IsNullOrEmpty(hint))return "";
+            hint=L.Id("room."+(string)run["id"]+".hint",hint);
             var s=run["state"];
             switch(v.Type)
             {

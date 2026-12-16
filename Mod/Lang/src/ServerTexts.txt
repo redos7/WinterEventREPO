@@ -1,0 +1,213 @@
+@ room.wardrobe.title
+= Гардеробная
+> Wardrobe
+@ room.wardrobe.hint
+= Снимок на доске порван: найдите в комнате вторую половину и поднесите к раме. Потом наденьте костюмы со снимка (Esc → Skins), каждый свой, и сделайте такое же лицо.
+> The photo on the board is torn: find the other half in the room and hold it to the frame. Then put on the costumes from the photo (Esc → Skins), one each, and pull the same face.
+@ room.telegraph.title
+= Телеграф
+> Telegraph
+@ room.telegraph.hint
+= Шифр видно только с одной стороны стекла. Диктуйте номера по порядку — кнопки нажимает другая сторона.
+> The code shows on one side of the glass only. Call out the numbers in order — the other side presses the buttons.
+@ room.chest.title
+= Сундук
+> Chest
+@ room.chest.hint
+= Сундук слишком тяжёл для одного: беритесь все вместе и несите через барьеры на постамент. Отпустил один — упал у всех.
+> The chest is too heavy for one: grab it all together and carry it over the barriers to the pedestal. One lets go — everyone drops it.
+@ room.warehouse.title
+= Склад
+> Warehouse
+@ room.warehouse.hint
+= Кнопка под самым потолком. С пола не допрыгнуть — сложите из ящиков ступени.
+> The button is right under the ceiling. You can't jump that high — stack the crates into steps.
+@ room.boiler.title
+= Котельная
+> Boiler Room
+@ room.boiler.hint
+= Каждый встаёт к своему вентилю. Давление растёт само — стравливайте понемногу и держите все стрелки в зелёном одновременно.
+> Everyone takes a valve. Pressure builds by itself — bleed a little at a time and keep every needle in the green at once.
+@ room.floor.title
+= Скрипучий пол
+> Creaky Floor
+@ room.floor.hint
+= Карту безопасных плит видно только с галереи. Те, кто наверху, ведут голосом; те, кто внизу, идут по одной плите.
+> The map of safe tiles is visible only from the gallery. Those above guide by voice; those below step one tile at a time.
+@ room.memory.title
+= Кладовая памяти
+> Memory Pantry
+@ room.memory.hint
+= Открывайте ящики по два: одинаковые остаются открытыми. Запоминайте вслух — память у команды общая.
+> Open the drawers two at a time: matching ones stay open. Remember out loud — the team shares one memory.
+@ room.mirrors.title
+= Зеркальная галерея
+> Mirror Gallery
+@ room.mirrors.hint
+= Луч идёт от зеркала к зеркалу и гаснет на первом повёрнутом не так. Поворот одного зеркала поворачивает и следующее. Когда луч дойдёт — встаньте на обе латунные плиты.
+> The beam goes from mirror to mirror and dies at the first one turned wrong. Turning one mirror turns the next one too. When the beam gets through, stand on both brass plates.
+@ room.bridge.title
+= Мост
+> Bridge
+@ room.bridge.hint
+= Доски ложатся в пазы по краям провала и держат человека. Донесите, уложите вдоль и переходите — на той стороне должны оказаться все.
+> Planks fit into slots on both edges of the gap and hold a person. Carry them over, lay them lengthwise and cross — everyone has to make it to the other side.
+@ room.greenhouse.title
+= Оранжерея
+> Greenhouse
+@ room.greenhouse.hint
+= Нажатие поворачивает секцию трубы на четверть. Вода входит слева и должна выйти справа, к фонтану; мокрые секции светятся.
+> A press turns a pipe section a quarter turn. Water comes in on the left and must come out on the right, at the fountain; wet sections glow.
+@ room.kitchen.title
+= Кухня
+> Kitchen
+@ room.kitchen.hint
+= Рецепт на доске. Кладите продукты на стол у плиты строго по порядку и отпускайте. Не тот продукт — блюдо испорчено, всё вернётся на место.
+> The recipe is on the board. Put the ingredients on the table by the stove strictly in order and let go. Wrong one — the dish is ruined and everything goes back.
+@ room.library.title
+= Библиотека
+> Library
+@ room.library.hint
+= Каталог виден только с галереи: какой цвет на какой столик. Наверху читают, внизу раскладывают книги по столикам перед шкафами.
+> The catalogue is visible only from the gallery: which colour goes on which table. Up top they read; down below they sort the books onto the tables in front of the shelves.
+@ room.range.title
+= Тир
+> Shooting Range
+@ room.range.hint
+= Бросайте снежки из-за черты в бочки в том порядке, что на доске. Заступать нельзя; промахнулись — снежок вернётся.
+> Throw snowballs from behind the line into the barrels in the order on the board. No stepping over; miss, and the snowball comes back.
+@ room.photolab.title
+= Фотолаборатория
+> Darkroom
+@ room.photolab.hint
+= На доске за стеклом горит знак и меняется каждые несколько секунд. Назовите его: по ту сторону нужно успеть нажать рамку с этим знаком. Пять подряд.
+> A sign glows on the board behind the glass and changes every few seconds. Call it out: the other side has to press the frame with that sign in time. Five in a row.
+@ room.cellar.title
+= Тёмный погреб
+> Dark Cellar
+@ room.cellar.hint
+= Фонарь один на всех. Знаки на бочках и стеллажах видны только в его свете: найдите знаки с доски и нажмите их по порядку.
+> One lantern for everyone. The signs on the barrels and racks show only in its light: find the signs from the board and press them in order.
+@ room.belfry.title
+= Звонница
+> Belfry
+@ room.belfry.hint
+= Колокола играют мелодию — повторите её в том же порядке, когда они стихнут. С каждым кругом мелодия длиннее на одну ноту.
+> The bells play a tune — play it back in the same order once they fall silent. Every round the tune gets one note longer.
+@ room.voyage.title
+= Ночной рейс
+> Night Run
+@ room.voyage.hint
+= Знаки висят над путями. Вводите их на замке посреди вагона в том порядке, в каком проезжаете, — до возвращения на перрон.
+> Signs hang over the tracks. Enter them on the lock in the middle of the carriage in the order you pass them — before you're back at the platform.
+@ room.mailrush.title
+= Почтовая суматоха
+> Mail Rush
+@ room.mailrush.hint
+= Бирки видны только под лампой у ленты — читайте вслух. Ячейки районов на галерее, транзит и мешки — в вагон. Заказное сначала штампуют на столе (час — по вокзальным часам). Хрупкое не бросать.
+> Tags are readable only under the lamp by the belt — read them out loud. District bins are on the gallery; transit and sacks go into the wagon. Registered mail gets stamped at the desk first (the hour by the station clock). Don't throw fragile items.
+@ room.scales.title
+= Живые весы
+> Living Scales
+@ room.scales.hint
+= Робот весит 60 кг. Встаньте на чаши сами и поставьте гири так, чтобы стрелка встала на отметку. Стрелку видно только с галереи: читающий говорит «легче», «тяжелее», «замри».
+> The robot weighs 60 kg. Stand on the pans yourselves and add weights until the needle sits on the mark. The needle is visible only from the gallery: the reader calls "lighter", "heavier", "freeze".
+@ room.safe.title
+= Сейф
+> Safe
+@ room.safe.hint
+= Тот, кто у сейфа, описывает, что видит: провода, лампы, знаки, номер. Архив читает правила со стен и говорит, что делать.
+> Whoever is at the safe describes what they see: wires, lamps, signs, the serial. The archive reads the rules off the walls and says what to do.
+@ room.snowman.title
+= Снеговик
+> Snowman
+@ room.snowman.hint
+= Лепите снежок (смотрите под ноги и жмите E), катайте его по снегу — растёт. Сравнивайте с чертежом над галереей, ставьте шары друг на друга и наряжайте.
+> Make a snowball (look down and press E) and roll it through the snow — it grows. Compare it with the blueprint over the gallery, stack the balls and dress the snowman.
+@ room.curling.title
+= Кёрлинг
+> Curling
+@ room.curling.hint
+= Возьмите камень, разгонитесь по доскам и отпустите до первой красной линии. Бегите перед камнем — так он скользит дальше.
+> Take a stone, run up along the boards and let go before the first red line. Run ahead of the stone — that makes it slide further.
+@ spot.1
+= Выдвинуть ящик столика
+> Pull out the table drawer
+@ spot.2
+= Заглянуть за зеркало
+> Look behind the mirror
+@ spot.3
+= Заглянуть за картину
+> Look behind the painting
+@ spot.4
+= Заглянуть под кресло
+> Look under the armchair
+@ spot.5
+= Обыскать пальто на вешалке
+> Search the coat on the rack
+@ spot.6
+= Открыть дверцу часов
+> Open the clock door
+@ spot.7
+= Открыть левый шкаф
+> Open the left wardrobe
+@ spot.8
+= Открыть правый шкаф
+> Open the right wardrobe
+@ spot.9
+= Открыть сундук
+> Open the chest
+@ spot.10
+= Пошарить на часах
+> Feel around on top of the clock
+@ spot.11
+= Пошарить на шкафу
+> Feel around on top of the wardrobe
+@ spot.12
+= Приподнять край ковра
+> Lift the edge of the rug
+@ hunt.1
+= Билетная касса
+> Ticket Office
+@ hunt.2
+= Вестибюль
+> Lobby
+@ hunt.3
+= Вокзал
+> Station
+@ hunt.4
+= Двор
+> Yard
+@ hunt.5
+= За залом
+> Behind the hall
+@ hunt.6
+= Зал снежного шара
+> Snow Globe Hall
+@ hunt.7
+= Кабаре-зал
+> Cabaret Hall
+@ hunt.8
+= Каминная
+> Fireplace Room
+@ hunt.9
+= Колокольный переезд
+> Bell Crossing
+@ hunt.10
+= Ледник
+> Glacier
+@ hunt.11
+= Ледяная аркада
+> Ice Arcade
+@ hunt.12
+= Мастерская лент
+> Ribbon Workshop
+@ hunt.13
+= Обсерватория
+> Observatory
+@ hunt.14
+= Почтовый архив
+> Post Archive
+@ hunt.15
+= Снежный навес
+> Snow Shelter
