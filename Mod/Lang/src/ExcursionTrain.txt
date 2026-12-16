@@ -39,6 +39,6 @@
 =    Перевести реверс паровоза
 >    Throw the engine's reverser
 = Вагон полон или готовится
-> The carriage is full or getting ready
+> Carriage full or not ready
 =    Сесть в Ноэль-экспресс
 >    Board the Noël Express

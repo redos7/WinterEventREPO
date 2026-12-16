@@ -25,7 +25,7 @@
 = Выберите от 8 до 60 секунд
 > Choose 8 to 60 seconds
 = Салют уже идёт
-> Fireworks are already going
+> Fireworks already on
 = Нужна роль ведущего
 > Needs the host role
 = Нужна роль оператора

@@ -11,7 +11,7 @@
 = слушайте мелодию
 > listen to the tune
 = Луч дошёл · займите плиты вместе
-> The beam is through · take the plates together
+> Beam through · all plates together
 = Сверьте наряд и направление с чертежом. Отойдите от снеговика.
 > Check the outfit and direction against the blueprint. Step away from the snowman.
 = проверьте распоряжения
@@ -91,7 +91,7 @@
 = красные
 > red
 = Диктуйте размеры и наряд с чертежа
-> Read out the sizes and outfit from the blueprint
+> Read the blueprint: sizes, outfit
 = Этап 
 > Stage 
 = сверьте штамп с часами
@@ -151,11 +151,11 @@
 = Сложите ступени · до зоны нажатия 
 > Stack steps · to the press zone: 
 = Сверьте костюмы и лицо с доской
-> Match the costumes and the face to the board
+> Match costumes and face to the board
 = бросайте из-за черты
 > throw from behind the line
 = Луч дошёл · встаньте на одну плиту
-> The beam is through · stand on one plate
+> Beam through · all on one plate
 = откройте ящик
 > open a drawer
 =  · дошли 

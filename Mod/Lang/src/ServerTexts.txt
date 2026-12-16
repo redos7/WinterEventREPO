@@ -159,10 +159,10 @@
 > Open the chest
 @ spot.10
 = Пошарить на часах
-> Feel around on top of the clock
+> Search the clock top
 @ spot.11
 = Пошарить на шкафу
-> Feel around on top of the wardrobe
+> Search the wardrobe top
 @ spot.12
 = Приподнять край ковра
 > Lift the edge of the rug

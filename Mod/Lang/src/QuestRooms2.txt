@@ -31,7 +31,7 @@
 = Пар найдено: 
 > Pairs found: 
 = Луч дошёл · 
-> The beam is through · 
+> Beam through · 
 = займите одну плиту
 > take one plate
 = займите плиты вместе
@@ -41,7 +41,7 @@
 = Уложите доски в пазы\nЗа мостом 
 > Lay the planks in the slots\nAcross the bridge: 
 = Вода пошла · удержите поток
-> The water's flowing · keep it going
+> Water flowing · keep it going
 = Воду к фонтану справа\nМокрых секций: 
 > Water to the fountain on the right\nWet sections: 
 = Груз 

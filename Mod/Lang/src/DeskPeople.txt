@@ -29,7 +29,7 @@
 = КОМАНДА — нажмите или перетащите строку
 > TEAM — press or drag a row
 = Все в зале
-> Everyone is in the hall
+> All in the hall
 = нажмите строку в списке
 > press a row in the list
 = выгнать 
