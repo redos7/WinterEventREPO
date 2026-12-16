@@ -1,0 +1,18 @@
+[Unit]
+Description=Starlight Cabaret control panel on 127.0.0.1:5090 (reach it with SSH port forwarding or a TLS reverse proxy)
+After=starlight-adapter.service
+[Service]
+Environment=REPOMODS_LUXON_ROOT=/opt/starlight
+# Add --public-origin https://panel.example.org --secure-cookie when a TLS proxy forwards to it (needs a panel password).
+ExecStart=/usr/bin/python3 /opt/starlight/bin/panel.py --host 127.0.0.1 --port 5090
+User=starlight
+Group=starlight
+WorkingDirectory=/opt/starlight
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target
