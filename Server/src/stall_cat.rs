@@ -231,7 +231,7 @@ mod stall_cat_tests_motion {
     fn turning_to_watch_a_cat_does_not_restart_its_approach() {
         let start = cat_point(-1.93, -1.97);
         let mut cat = StallCat::default();
-        cat.roam = Some(CatPath::new(Sniff, 0, start, 125., start, 0., false));
+        cat.roam = Some(CatPath::new(Sniff, 0, start, 125., start, 0., false, &[]));
         cat.memory.home = crate::ticks(60.);
         for i in 1..=16 {
             let guest = CatVisitor {
@@ -251,7 +251,75 @@ mod stall_cat_tests_motion {
     }
 
     #[test]
+    fn scent_walk_keeps_its_tangent_and_respects_both_sides_of_the_path() {
+        let a = cat_point(-1., -3.25);
+        let b = cat_point(1., -3.25);
+        for side in [-1f32, 1.] {
+            let yaw = 90. + (side * 0.6).atan().to_degrees();
+            let walk = |obstacles: &[CatObstacle]| CatPath::new(Explore, 0, a, yaw, b, 2. / 3., false, obstacles);
+            let mut path = walk(&[]);
+            assert_eq!(path.turn, 0);
+            path.scent = 0.5;
+            path.span += crate::ticks(0.56);
+            assert_eq!(path.end(), crate::ticks(4.));
+            let (mid, heading) = path.sample(crate::ticks(2.));
+            assert!(mid.distance(cat_point(0., -3.25 - side * 0.3)) < 0.0001);
+            assert!((heading - 90.).abs() < 0.01);
+            assert!(path.sample(path.end()).0.distance(b) < 0.0001);
+            for tick in 1..path.end() {
+                let delta = path.sample(tick + 1).0 - path.sample(tick - 1).0;
+                assert!(delta.x > 0.);
+                assert!((delta.x.atan2(delta.z).to_degrees() - path.sample(tick).1).abs() < 0.1);
+                if tick == crate::ticks(2.) {
+                    assert!((0.25..0.28).contains(&(delta.length() * TICK_HZ as f32 * 0.5)));
+                }
+            }
+            // The chord clears both boots, but the curve would clip one.
+            let boot = |sign| CatObstacle { at: cat_point(0., -3.25 - sign * 0.5), radius: 0.465 };
+            assert!(walk(&[boot(side)]).bend * side < 0.);
+            assert_eq!(walk(&[boot(side), boot(-side)]).bend, 0.);
+        }
+    }
+
+    #[test]
+    fn open_ground_can_extend_a_stroll_without_braking_or_pivoting() {
+        let mut cat = StallCat::default();
+        let first = CatPath::new(Explore, 0, cat_point(-2., -3.45), 90., cat_point(0., -3.45), 0.7, false, &[]);
+        cat.memory.home = crate::ticks(50.);
+        cat.memory.destination = Some(first.to);
+        cat.roam = Some(first);
+        let time = first.end() - crate::ticks(0.32);
+        let next = cat.decide(time, None, None, &[]).unwrap();
+        assert!(next.rolling && next.turn == 0 && next.bend.abs() > 0.3);
+        let (at, yaw) = first.sample(time);
+        assert_eq!(next.sample(time).0, at);
+        assert!((next.sample(time + 1).1 - yaw).abs() < 1.);
+        let incoming = at - first.sample(time - 1).0;
+        let outgoing = next.sample(time + 1).0 - at;
+        assert!(incoming.distance(outgoing) < 0.0005);
+        cat.roam = Some(next);
+        assert!(cat.decide(next.end() - crate::ticks(0.32), None, None, &[]).is_none());
+    }
+
+    #[test]
+    fn clear_corner_steers_into_the_next_leg_without_a_stop() {
+        let mut cat = StallCat::default();
+        let first = CatPath::new(Explore, 0, cat_point(0.23, -3.35), 154., cat_point(3., -2.47), 0.76, false, &[]);
+        cat.memory.home = crate::ticks(50.);
+        cat.memory.destination = Some([3.3, 0.59]);
+        cat.roam = Some(first);
+        let time = first.end() - crate::ticks(0.32);
+        let next = cat.decide(time, None, None, &[]).unwrap();
+        assert!(next.rolling && next.turn == 0);
+        assert_eq!(Some(next.to), cat.memory.destination);
+        for tick in time..=next.end() {
+            assert!(cat_safe(next.sample(tick).0));
+        }
+    }
+
+    #[test]
     fn roaming_uses_clear_sides_and_returns_to_the_shop() {
+        let trace = std::env::var_os("CABARET_CAT_TRACE").is_some();
         let mut r = room();
         let mut entries = 0;
         let mut outside = false;
@@ -260,6 +328,9 @@ mod stall_cat_tests_motion {
             r.tick = tick;
             r.step_stall_cat();
             if let Some(path) = r.festive.cat.roam {
+                if trace && path.start == tick {
+                    println!("walk {}", serde_json::to_string(&path).unwrap());
+                }
                 let (at, _) = path.sample(tick);
                 assert!(cat_safe(at), "{path:?} crossed a stall fixture");
                 assert!(cat_clear(cat_flat(path.from), cat_flat(path.to)));
@@ -290,7 +361,7 @@ mod stall_cat_tests_motion {
         let gate = cat_point(-0.04, -2.28);
         let boot = [CatObstacle { at: cat_point(-0.41, -2.20), radius: 0.465 }];
         let mut cat = StallCat::default();
-        cat.roam = Some(CatPath::new(Home, 0, from, 90., from, 0., false));
+        cat.roam = Some(CatPath::new(Home, 0, from, 90., from, 0., false, &[]));
         for t in 2..12 {
             assert!(cat.decide(crate::ticks(t as f64), None, None, &boot).is_none());
             assert!(cat.roam.is_some());
@@ -414,7 +485,7 @@ mod stall_cat_tests_motion {
         r.physics.bodies[body].set_translation(frame.centre + frame.right * 2.4 - frame.forward * 4. + Vector::Y * 0.8, true);
         let start = cat_point(2., -4.1);
         r.tick = crate::ticks(21.);
-        r.festive.cat.roam = Some(CatPath::new(Explore, r.tick - 10, start, 75., start + Vector::X, 0.7, false));
+        r.festive.cat.roam = Some(CatPath::new(Explore, r.tick - 10, start, 75., start + Vector::X, 0.7, false, &[]));
         let accepted = r.festive.cat.reachable(r.tick, false).unwrap();
         assert_eq!(r.visit_cat(1, true).unwrap_err(), "out_of_reach");
         r.visit_cat(1, false).unwrap();

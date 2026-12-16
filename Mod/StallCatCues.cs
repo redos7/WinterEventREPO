@@ -47,6 +47,10 @@ namespace StarlightCabaret
                     if (Passed(3.66f)) Play?.Invoke(Sound.Brush,.17f);
                 }
                 if (reaction.Event==StallCatReaction.Kind.Snow && Passed(.42f)) Play?.Invoke(Sound.Brush,.28f);
+                if (reaction.Event==StallCatReaction.Kind.Flakes && Passed(1.13f) && p.Rest>.7f)
+                    Play?.Invoke(Sound.Brush,.13f);
+                if (reaction.Event==StallCatReaction.Kind.Pop && Passed(.29f) && p.Rest>.7f)
+                    Play?.Invoke(Sound.Charm,.12f);
                 bool snow = !p.OnCounter && !p.Inside && p.Act != Activity.Blanket;
                 if (p.Jumping && !last.Jumping) Play?.Invoke(Sound.Charm, .19f);
                 if (!p.Jumping && last.Jumping)
@@ -89,8 +93,9 @@ namespace StarlightCabaret
                         && last.Elapsed < settleTime && p.Elapsed >= settleTime;
                     bool greet = settled || (p.Mode == StallCatRoam.Intent.None && (!guest || waking));
                     if (reaction.Event==StallCatReaction.Kind.Play && Passed(2.22f)) Call(Sound.Chirp,.43f,3,t);
+                    else if (reaction.Event==StallCatReaction.Kind.Nuzzle && Passed(.32f)) Call(Sound.Rub,.34f,3,t);
                     else if (stroke && t < rubUntil) Call(Sound.Rub, .59f, 2.8f, t);
-                    else if (!stroke && (sold && !sale || startled)) Call(Sound.Chirp, .45f, 4, t);
+                    else if (!stroke && (sold && !sale || startled && reaction.Event!=StallCatReaction.Kind.Steam)) Call(Sound.Chirp, .45f, 4, t);
                     else if (visitor && greet && !stroke && t >= nextGreeting)
                     {
                         Call(Sound.Hi, .52f, 1.25f, t);

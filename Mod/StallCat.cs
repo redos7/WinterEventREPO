@@ -24,11 +24,13 @@ namespace StarlightCabaret
         // Some deployed event rooms have no cat in their festive snapshot.
         // Never replace an existing room plan, even during the indoor part.
         static bool RoomCat => NativeCabaretClient.Active && NativeCabaretClient.Festive?["cat"] is JObject;
-        float visitorScore;
+        float visitorScore, guestSpeed, reactionSide, nextNuzzle, nextEffect;
+        ulong? spark;
+        bool greeted;
         int preferred, selected;
         float lastFrame, nearbySince, closest, interestedUntil, startledAt = -10, saleAt = -10, requestUntil;
         double localUntil, localDelay, renderTime;
-        int actor, nearest, lastGuest, candidate, followed = -1;
+        int actor, nearest, lastGuest, candidate = -1, followed = -1;
         float presentedAge, approach, actionAge, eventTime, nextRush, nextProp, propDistance, lastSeen = -10;
         Vector3 propPoint;
         Reaction propReaction, reaction;
@@ -73,6 +75,7 @@ namespace StarlightCabaret
             {
                 closest = d;
                 nearest = id;
+                guestSpeed=velocity.magnitude;
                 approach = Vector3.Dot(velocity,(Root.position-at).normalized);
                 guest = at + Vector3.up * .46f;
             }
@@ -110,18 +113,44 @@ namespace StarlightCabaret
             candidate = index;
             propDistance = distance*(index==followed?.72f:1);
             propPoint = at+.058f*velocity;
-            propReaction = cup ? Reaction.Scent : Reaction.Track;
+            propReaction = cup ? Reaction.Scent : kind=="gift" ? Reaction.Gift : Reaction.Track;
         }
 
         void Attend(Reaction kind, Vector3 at, float t, float duration)
         {
             reaction = kind;
+            reactionSide=Vector3.Dot(at-Root.position,Root.right)<0 ? -1 : 1;
             eventTime = t;
             interestedUntil = t + duration;
             focus = at;
         }
 
-        internal void Notice(Vector3 at, bool sudden = false, bool sale = false, bool snow = false)
+        // The shop reports the actual outlet of a fresh burst and the
+        // moving tip of a lit sparkler. Only the selected tip may steer
+        // this glance. The rest of its burn must not restart the reaction.
+        internal void FestiveEffect(Reaction kind, Vector3 at, ulong id, float t)
+        {
+            if (!ready || paused || pose.Jumping || roam.Hunting || pose.Mode==Intent.Rub || pose.Mode==Intent.Follow) return;
+            bool light=kind==Reaction.Spark;
+            var delta=at-rig.Head.position;
+            float range=light ? 2.1f : kind==Reaction.Pop ? 3.8f : 2.6f;
+            if (delta.sqrMagnitude>range*range) return;
+            if (light && spark==id)
+            {
+                if (reaction==Reaction.Spark && t<interestedUntil) focus=at;
+                return;
+            }
+            if (t<nextEffect || t<interestedUntil && reaction!=Reaction.Visitor && reaction!=Reaction.Nuzzle) return;
+            if (light)
+            {
+                if (Dozing(t) || Vector3.Dot(delta,Root.forward)<-.15f) return;
+                spark=id;
+            }
+            Attend(kind,at,t,light ? 2.6f : 1.9f);
+            nextEffect=t+(light ? 3.6f : 2.2f);
+        }
+
+        internal void Notice(Vector3 at, bool sudden = false, bool sale = false, bool snow = false, bool steam = false)
         {
             if (!ready || paused) return;
             float t = Time.time;
@@ -133,12 +162,17 @@ namespace StarlightCabaret
             }
             else if (t-startledAt<1.2f) return;
             if (sale) saleAt = t;
-            Attend(snow ? Reaction.Snow : sale || sudden ? Reaction.None : Reaction.Listen,
-                at, t, sale ? 2.1f : 1.54f);
+            var kind=steam ? Reaction.Steam : snow ? Reaction.Snow : sale || sudden ? Reaction.None : Reaction.Listen;
+            if (kind==Reaction.Listen && Dozing(t))
+            {
+                if (t<interestedUntil) return;
+                kind=Reaction.Stir;
+            }
+            Attend(kind,at,t,sale ? 2.1f : steam ? 1.85f : 1.54f);
         }
 
         bool Dozing(float t) => pose.Act==StallCatRoute.Activity.Blanket && pose.Elapsed<8.02f
-            && !paused && t>=interestedUntil && candidate<0;
+            && !paused && (t>=interestedUntil || reaction==Reaction.Stir) && candidate<0;
 
         Vector3? Attention(float t)
         {
@@ -162,12 +196,14 @@ namespace StarlightCabaret
             if (Dozing(t))
             {
                 watching=false;
-                Response=default;
+                Response=t<interestedUntil ? new StallCatReaction(Reaction.Stir,t-eventTime,side:reactionSide) : default;
                 return null;
             }
+            if (reaction==Reaction.Stir || reaction==Reaction.Nuzzle && (!guest.HasValue || nearest!=lastGuest || guestSpeed>.42f))
+                interestedUntil=0;
             if (guest.HasValue)
             {
-                if (!watching || nearest!=lastGuest) nearbySince = t;
+                if (!watching || nearest!=lastGuest) { nearbySince=t; greeted=false; }
                 if ((!watching || nearest!=lastGuest) && t>interestedUntil && t-lastSeen>.85f)
                     Attend(Reaction.Visitor,guest.Value,t,1.85f);
                 lastSeen = t;
@@ -179,7 +215,7 @@ namespace StarlightCabaret
                 }
             }
             watching = guest.HasValue;
-            bool following = reaction == Reaction.Scent || reaction == Reaction.Track;
+            bool following = reaction == Reaction.Scent || reaction == Reaction.Track || reaction == Reaction.Gift;
             if (candidate>=0 && (t>=interestedUntil || following || reaction==Reaction.Visitor))
             {
                 if (t>=nextProp)
@@ -190,8 +226,25 @@ namespace StarlightCabaret
                 }
                 else if (following && candidate==followed) focus = propPoint;
             }
+            // A single cheek offer to a visitor who stays nearby. A
+            // bystander must not pull the cat away from a moving target.
+            if (watching && !greeted && t>=nextNuzzle && t>=interestedUntil && t-nearbySince>2.1f &&
+                closest<1.5f*1.5f && guestSpeed<.22f && pose.Rest>.7f && pose.Remaining>1.25f &&
+                pose.Act==StallCatRoute.Activity.Greet && Vector3.Dot(guest.Value-Root.position,Root.forward)>0)
+            {
+                Attend(Reaction.Nuzzle,guest.Value,t,1.68f);
+                greeted=true;
+                nextNuzzle=t+12;
+            }
             bool active = t<interestedUntil;
-            Response = active ? new StallCatReaction(reaction,t-eventTime) : default;
+            Response = active ? new StallCatReaction(reaction,t-eventTime,side:reactionSide) : default;
+            if (active && reaction==Reaction.Nuzzle) return guest;
+            if (active && reaction==Reaction.Flakes)
+            {
+                // Follow the rising fan, then one flake as it drifts down.
+                float u=Mathf.Clamp01((t-eventTime)/1.7f);
+                return focus.Value+Vector3.up*(2.1f*u-3.05f*u*u)+Root.right*(reactionSide*.17f*Mathf.Sin(u*5));
+            }
             if (active && t-saleAt<1.6f && reaction==Reaction.None && focus.HasValue)
             {
                 // Follow the little stars up, then down towards the counter.
@@ -260,6 +313,8 @@ namespace StarlightCabaret
                 playback.Reset();
                 roam.Reset();
                 ready = watching = false;
+                spark=null;
+                nextEffect=nextNuzzle=0;
                 interestedUntil = 0;
                 reaction = Reaction.None;
                 candidate = -1;
@@ -310,9 +365,11 @@ namespace StarlightCabaret
             if (RoomCat)
                 animationTime=(float)(roomTime+(paused ? presentedAge-actionAge : renderTime-clock));
             rig.Animate(pose,animationTime,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
-            Purr = !paused && pose.Mode==Intent.Rub ? .67f :
-                !paused && roam.Hunting ? 0 : stroke ? (familiar ? .85f : .72f) : guest.HasValue && surprise==0 && !pose.Jumping
-                && !playing && Response.Event!=Reaction.Rush && Response.Event!=Reaction.Snow ? .34f : 0;
+            bool uneasy=Response.Event==Reaction.Rush || Response.Event==Reaction.Snow ||
+                Response.Event==Reaction.Pop || Response.Event==Reaction.Steam;
+            Purr = Response.Event==Reaction.Nuzzle ? .63f : !paused && pose.Mode==Intent.Rub ? .67f :
+                !paused && roam.Hunting ? 0 : stroke ? (familiar ? .85f : .72f) :
+                guest.HasValue && surprise==0 && !pose.Jumping && !playing && !uneasy ? .34f : 0;
             bool touch = pose.Act == StallCatRoute.Activity.Bell && pose.Elapsed >= 1.46f && pose.Elapsed < 1.75f;
             bool tap = ready && touch && !tapping && bellHome && !paused;
             tapping = touch;
