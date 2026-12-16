@@ -151,6 +151,8 @@ namespace StarlightCabaret
                     return T("Server \"" + s.Host + "\" was not found (DNS). Check Host in " + CfgName + ".",
                         "Сервер «" + s.Host + "» не найден (DNS). Проверьте Host в " + CfgName + ".");
                 case DisconnectCause.ExceptionOnConnect:
+                // A closed UDP port on a reachable machine (ICMP «port unreachable») surfaces as a plain Exception before entry.
+                case DisconnectCause.Exception:
                 case DisconnectCause.ServerAddressInvalid:
                 case DisconnectCause.ClientTimeout:
                 case DisconnectCause.ServerTimeout:
