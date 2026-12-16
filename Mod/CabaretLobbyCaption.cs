@@ -39,7 +39,7 @@ namespace StarlightCabaret
                 (!Guid.TryParse(roomName, out _) && !ulong.TryParse(roomName, out _))))
                 return roomName;
 
-            return CabaretServerJoin.InEventRoom ? CabaretServerJoin.Host : string.Empty;
+            return CabaretServerJoin.InEventRoom ? CabaretServerJoin.DisplayName : string.Empty;
         }
 
         internal void Show()
