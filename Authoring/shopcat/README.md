@@ -46,6 +46,12 @@ The `festive.cat` snapshot carries the actor, pause end tick, cumulative paused 
 
 `StallCatReaction.cs` supplies timed pulses and ball trajectories. Players approaching quickly trigger a recoil, a calm visitor gets a slow blink, and an approaching mug gets a double sniff and withdrawal. Moving gifts and snow attract the gaze. A snow burst triggers a shake through the ears, neck and forepaw. Shop chimes and bells draw a head tilt, and the sale animation follows the arc of the stars.
 
+## Blanket and attention
+
+The haunches settle before the chest. The front paws fold under the chin one at a time, the back curves sideways and the tail wraps around to the muzzle. The head aims at a point in the body frame so the ribs can rise under a resting cheek. The room and standalone planner let a quiet observer watch. A guest within 0.85 m, an approach faster than 1.6 m/s within 2.8 m, or nearby rolling snow can skip the nap to 8.12 seconds. The rig continues to unfold on animation time. Petting and play still interrupt directly.
+
+The eyes anticipate a turn before the neck settles. The shoulders follow a sustained glance while the hips counterbalance. Between targets, room time varies the duration and direction of glances, ear twitches and tail sweeps. The walking rhythm varies with stride phase, with less variation at speed or in a pivot. The destination, path clock and interaction range stay fixed.
+
 ## Gait and balance
 
 The outdoor gait advances with distance. A hind paw leads the forepaw on its side at walking speed. As speed rises, that hind paw moves into step with the opposite forepaw. A tight pivot starts with the inside forepaw and uses shorter steps. Each swing aims for the middle of the next stance on the current path. The paw spacing correction acts during the swing and commits the corrected footprint as the paw lands.
@@ -61,6 +67,8 @@ The forepaw flexes during the first part of the swing and opens for contact. Sho
 The [slow-motion footage from SloMo Ref](https://www.youtube.com/watch?v=HZB8OlmaNcc) informed wrist and ankle motion. [Overground forelimb measurements](https://physoc.onlinelibrary.wiley.com/doi/full/10.1113/JP287448) informed the timing of the fold. [Cat footfall recordings](https://pmc.ncbi.nlm.nih.gov/articles/PMC4044364/) informed the order of contacts. The sequence of shoulder, head and nose peaks follows [Zubair and colleagues' head motion study](https://pmc.ncbi.nlm.nih.gov/articles/PMC4986613/). The numeric checks below apply to this rig and route.
 
 ## Checks
+
+- `CheckNap` in `CheckMotion.cs` samples a stationary spectator followed by a fast approach at 30, 60 and 120 fps. It checks paw support, muzzle height, tail reach, closed lids, breathing and head speed through the interrupted wake-up. `CheckGaits` also measures the range of instantaneous cadence at steady cruising speed.
 
 - `Proportions` in `CheckMotion.cs` compares 13 bone segments with their bind lengths throughout the indoor route and the outdoor movement check. At 30 fps it also bakes the coat and checks the same vertex pairs for changes in torso depth, width and belly length. This excludes the tail, raised paws and ear tips. Refitting the sculpt requires reviewing these bind landmarks.
 - `CheckGaits` in `CheckMotion.cs` measures the rendered paw bones at 30, 60 and 120 fps through a walk, follow, chase, pounce and two turns. It checks all six paw pairs, grounded support during the walk, diagonal support during pursuit and vertical head movement. The walk test verifies alternating hind and fore contacts on each side, measures the delay from chest rise to head rise and nose tilt between forepaw lifts, and limits peak ankle and paw rotation through pursuit and pivots. The steady part of this walk should take 1.55 to 1.90 stride cycles per second. Every paw must stay within 4 mm of its 30 fps position at matching timestamps throughout this 13-second sequence. `CheckSnowContact` measures the distance from the skinned mesh to a stationary sphere for five radii and three approach distances. The fixture uses `BakeMesh(mesh, true)` and then the root matrix. Check that the baked bind dimensions match the source mesh before changing that convention.

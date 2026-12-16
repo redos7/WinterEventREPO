@@ -270,6 +270,7 @@ namespace StarlightCabaret
                 var roam=new StallCatRoam();
                 StallCatRoute.Pose pose=default;
                 float firstStride=0, cadence=0, disagreement=0;
+                float lastStride=0, slowest=float.PositiveInfinity, fastest=0;
                 float clearance=1, sideGap=1, high=0, low=1;
                 int index=0, paired=0, chase=0, steps=0;
                 var previousRotation=new Quaternion[joints.Length];
@@ -284,6 +285,13 @@ namespace StarlightCabaret
                     double time=frame/(double)fps;
                     if (index+1<paths.Length && frame*50>=(int)paths[index+1]["start"]*fps) index++;
                     pose=roam.Sample(paths[index],time,1f/fps,pose,frame>0);
+                    if (time>1 && time<3)
+                    {
+                        float rate=(pose.Stride-lastStride)*fps;
+                        slowest=Mathf.Min(slowest,rate);
+                        fastest=Mathf.Max(fastest,rate);
+                    }
+                    lastStride=pose.Stride;
                     if (frame==fps) firstStride=pose.Stride;
                     if (frame==3*fps) cadence=(pose.Stride-firstStride)*.5f;
                     rig.Animate(pose,(float)time,1f/fps,roam.Hunting ? ball : (Vector3?)null,0,0,true);
@@ -363,9 +371,11 @@ namespace StarlightCabaret
                       ankleRate<2700 && pivotRate<1550))
                     throw new Exception($"Gait timing at {fps} fps, delays {headMs}/{noseMs} ms, peak ankle and paw speeds {ankleRate}/{pivotRate} deg/s");
                 Debug.Log($"PASS {fps} fps head follows chest by {headMs:F1} ms, nose follows head by {noseMs:F1} ms, peak ankle {ankleRate:F0} and pivot paw {pivotRate:F0} deg/s");
+                if (!(fastest-slowest>.08f && slowest>1.45f && fastest<2))
+                    throw new Exception($"Unexpected walk variation at {fps} fps, {slowest} to {fastest} cycles/sec");
                 if (!(cadence>1.55f && cadence<1.9f && disagreement<.004f))
                     throw new Exception($"Stride at {fps} fps, {cadence} cycles/sec, paw difference from 30 fps {disagreement} m");
-                Debug.Log($"PASS {fps} fps steady walk {cadence:F2} cycles/sec, maximum paw difference from 30 fps {1000*disagreement:F1} mm");
+                Debug.Log($"PASS {fps} fps steady walk {cadence:F2} cycles/sec ({slowest:F2} to {fastest:F2}), maximum paw difference from 30 fps {1000*disagreement:F1} mm");
                 if (!(clearance>.055f && sideGap>.068f && steps>=20 && paired>.72f*chase && high-low<.02f))
                     throw new Exception($"Gait at {fps} fps, paw gaps {clearance}/{sideGap}, steps {steps}, diagonals {paired}/{chase}, head travel {high-low}");
                 Debug.Log($"PASS {fps} fps walk, pivot, pursuit and catch. Minimum paw gap {1000*clearance:F1} mm, same side {1000*sideGap:F1} mm, diagonal trot {paired}/{chase}, head travel {1000*(high-low):F1} mm");
@@ -695,6 +705,49 @@ namespace StarlightCabaret
             Limit($"stroke during an indoor walk, resuming step {skim*1000:F0} mm near the floor against {usual*1000:F0} mm",pops);
         }
 
+        static void CheckNap(Transform scene,List<Object> owned,StallCatRoute route)
+        {
+            foreach (int fps in new[]{30,60,120})
+            {
+                var rig=new StallCatRig(scene,owned);
+                var skin=rig.Root.GetComponent<SkinnedMeshRenderer>();
+                var paws=Array.FindAll(skin.bones,b=>b.name.StartsWith("Paw"));
+                var mouth=Array.Find(skin.bones,b=>b.name=="Mouth");
+                var tail=Array.Find(skin.bones,b=>b.name=="Tail11");
+                var chest=rig.Head.parent;
+                var guest=route.Sample(3).At+Vector3.back*1.5f;
+                var planner=new StallCatRoam();
+                float dt=1f/fps,low=1,high=0,hover=0,peak=0;
+                // A quiet spectator watches the nap, then rushes towards
+                // the blanket. The route skips to waking in a single tick.
+                for(int i=0;i<=6*fps;i++)
+                {
+                    float t=i*dt;
+                    bool rush=i>=5*fps;
+                    var p=planner.Local(route,i/(double)fps,dt,guest,Vector3.forward,
+                        rush ? Vector3.forward*2 : Vector3.zero,true);
+                    if ((!rush && Mathf.Abs(p.Elapsed-t)>.001f) || (i==5*fps && p.Elapsed<8))
+                        throw new Exception($"Incorrect wake time {p.Elapsed} at {t}");
+                    var before=rig.Head.rotation;
+                    rig.Animate(p,t,dt,rush ? guest : (Vector3?)null,0,0,true);
+                    float lowest=1;
+                    foreach (var paw in paws) lowest=Mathf.Min(lowest,paw.position.y-p.At.y);
+                    hover=Mathf.Max(hover,lowest-.026f*StallCatRig.Scale);
+                    if (rush) peak=Mathf.Max(peak,Quaternion.Angle(before,rig.Head.rotation)*fps);
+                    if (t<2.5f || rush) continue;
+                    low=Mathf.Min(low,chest.position.y);
+                    high=Mathf.Max(high,chest.position.y);
+                    float chin=mouth.position.y-p.At.y;
+                    if (!(chin>.025f && chin<.055f && Vector3.Distance(mouth.position,tail.position)<.064f &&
+                          skin.GetBlendShapeWeight(0)>98 && skin.GetBlendShapeWeight(1)>98))
+                        throw new Exception($"Blanket curl lost at {t} s");
+                }
+                if (!(high-low>.004f && hover<.001f && peak<370 && rig.Head.position.y-rig.Root.position.y>.19f))
+                    throw new Exception($"Nap at {fps} fps, breath {high-low}, hover {hover}, wake speed {peak}");
+                Debug.Log($"PASS {fps} fps blanket curl, chest travel {(high-low)*1000:F1} mm, hover {hover*1000:F2} mm, interrupted wake {peak:F0} deg/s");
+            }
+        }
+
         public static void Run()
         {
             CheckPlayback();
@@ -958,6 +1011,7 @@ namespace StarlightCabaret
                 }
                 if (!reachedBoot) throw new Exception("Camera tracking kept switching the target leg");
                 Debug.Log("PASS stationary visitor turns to watch without restarting approach");
+                CheckNap(scene.transform,owned,route);
                 CheckGaits(rig,paws,proportions);
                 proportions.Report();
                 CheckSnowContact(rig,owned);

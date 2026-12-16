@@ -209,6 +209,25 @@ mod stall_cat_tests_motion {
     }
 
     #[test]
+    fn quiet_visitors_can_watch_a_nap_but_a_rush_wakes_the_cat() {
+        let mut r = room();
+        let frame = CatFrame::for_room(&r).unwrap();
+        let body = r.players[&1].body;
+        let bed = frame.centre - frame.right * 1.9 - frame.forward * 0.88;
+        r.physics.bodies[body].set_translation(bed - frame.forward * 1.5 + Vector::Y * 0.8, true);
+        for speed in [0., -2., 0.6, 2.] {
+            r.tick += crate::ticks(1.6);
+            r.physics.bodies[body].set_linvel(frame.forward * speed, true);
+            r.step_stall_cat();
+            if speed < 1.6 {
+                assert_eq!(r.festive.cat.house, 0);
+            } else {
+                assert_eq!(r.tick as i64 - r.festive.cat.house, crate::ticks(8.12) as i64);
+            }
+        }
+    }
+
+    #[test]
     fn turning_to_watch_a_cat_does_not_restart_its_approach() {
         let start = cat_point(-1.93, -1.97);
         let mut cat = StallCat::default();

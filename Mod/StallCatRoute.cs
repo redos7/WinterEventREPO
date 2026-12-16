@@ -155,7 +155,7 @@ namespace StarlightCabaret
         {
             internal Vector3 At;
             internal float Yaw, ExitYaw, Walk, Stride, Hop, Pitch, Crouch, Rest, Elapsed, Remaining;
-            internal float Turn, Flight, Push, Land, Gather, Height;
+            internal float Turn, LookAhead, Flight, Push, Land, Gather, Height;
             internal StallCatFootwork Steps;
             internal StallCatGait Gait;
             internal StallCatRoam.Intent Mode;
@@ -206,6 +206,10 @@ namespace StarlightCabaret
                 float turn = entering ? entry : exit;
                 float fraction = Ease(uTurn);
                 p.Yaw = (entering ? arrival : a.Yaw) + turn*fraction;
+                // Look into the next turn before the paws start to pivot.
+                // Include the end of the entry turn on short stops.
+                float ahead=arrival+entry*Ease((t+.23f)/enterTime)+exit*Ease(1-(left-.23f)/exitTime);
+                p.LookAhead=Mathf.DeltaAngle(p.Yaw,ahead);
                 // Match the server's stop before the pivot shifts the rendered body.
                 p.AtCounterCentre = p.OnCounter && a.At.x == 0;
                 if (uTurn > 0 && uTurn < 1 && Mathf.Abs(turn) > .01f)
