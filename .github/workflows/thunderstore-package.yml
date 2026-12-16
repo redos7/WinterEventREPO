@@ -19,3 +19,11 @@ jobs:
           path: dist/StarlightCabaret-*.zip
           if-no-files-found: error
           compression-level: 0
+      # (2.29 rc) The neutral Thunderstore zip (no server configured). Its artifact name never matches the site's
+      # promotion pattern StarlightCabaret-X.Y.Z, so only the site flavour above reaches download.site.test.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StarlightCabaret-${{ steps.package.outputs.version }}-thunderstore
+          path: dist/thunderstore/StarlightCabaret-*.zip
+          if-no-files-found: error
+          compression-level: 0
