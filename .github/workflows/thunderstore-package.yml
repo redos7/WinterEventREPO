@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # (2.29) Interface strings: every text has Russian and English, no Cyrillic in English, placeholders/tags match.
+      - name: Check interface strings
+        run: python3 ci/loc.py check
       - name: Package mod
         id: package
         run: python3 ci/package.py >> "$GITHUB_OUTPUT"
