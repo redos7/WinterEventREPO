@@ -205,7 +205,7 @@ namespace StarlightCabaret
             if (NativeCabaretClient.Festive?["cat"] is JObject snapshot)
             {
                 double now=playback.Sample(snapshot,NativeCabaretClient.FestiveTick,
-                    NativeProps.CatTickNow(),NativeCabaretClient.TickHz,roam);
+                    NativeProps.CatTickNow(),NativeCabaretClient.TickHz,roam,route);
                 var cat=playback.Current;
                 roomTime=now/NativeCabaretClient.TickHz;
                 ulong until = (ulong)cat["until"];
@@ -273,7 +273,7 @@ namespace StarlightCabaret
             if (!RoomCat)
                 pose=roam.Local(route,renderTime,dt,localGuest,guestFacing,guestPace,NativeCabaretClient.Active,paused,selected);
             else if (playback.Current?["roam"] is JObject plan)
-                pose=roam.Sample(plan,renderTime,dt,pose,ready);
+                pose=roam.Sample(plan,renderTime,dt,pose,ready,route,house);
             else
             {
                 if (roam.Outside) roam.Reset(true);
@@ -330,7 +330,7 @@ namespace StarlightCabaret
             if (!camera || !(AimedAt(camera.transform, rig.Head.position, .17f, pc.rb) ||
                              AimedAt(camera.transform, Root.position+Vector3.up*.19f, .16f, pc.rb))) return false;
             bool waiting = cooling || Time.unscaledTime < requestUntil;
-            bool room = roam.Outside ? roam.CanPlay && pose.Elapsed>=.35f :
+            bool room = roam.Outside ? roam.CanPlay && pose.PathAge>=.35f :
                 pose.Elapsed>=1 && pose.Remaining>=1 && (!pose.OnCounter || pose.AtCounterCentre);
             bool space = canPlay && playKey!=KeyCode.None && playKey!=key && room;
             hint = cooling ? (playing ? "Кот играет…" : "Мур-р-р…") : key + "   Погладить кота"

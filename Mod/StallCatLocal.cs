@@ -86,7 +86,7 @@ namespace StarlightCabaret
             rolling=pace>0 && Outside && (to-from).sqrMagnitude>.01f &&
                 oldAge>.12 && oldAge<duration-.06f && Mathf.Abs(angle)<38;
             pivot=rolling || Mathf.Abs(angle)<4?0:.09f+Mathf.Abs(angle)/300;
-            start=now; from=p.At; to=dest; yaw=p.Yaw; heading=yaw+angle; side=flank;
+            start=now; from=p.At; to=dest; yaw=p.Yaw; heading=yaw+angle; side=flank; lead=0;
             duration=pace>0?Mathf.Max(.36f,d.magnitude/pace+(rolling?.13f:.26f)):hold;
             Prop=kind==Intent.Chase || kind==Intent.Pounce?toyIndex:-1;
             Mode=kind;
@@ -243,6 +243,7 @@ namespace StarlightCabaret
                 if (phase<11.54 || phase>=12.36) return Indoor(route,phase,dt);
                 var step=route.Sample(11.54);
                 Go(Intent.Sniff,step,step.At,now);
+                Continue(route.Sample(phase));
                 if (network) random=new System.Random((int)System.Math.Round(now/5));
                 home=now+32+random.NextDouble()*24;
             }
