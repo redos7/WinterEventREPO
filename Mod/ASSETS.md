@@ -1,0 +1,41 @@
+# Starlight Cabaret — asset provenance and AI disclosure
+
+**AI-generated content.** This mod contains assets made with generative AI tools.
+
+## The author's statement (redos7, 16 Dec 2026)
+
+- **3D models** were generated with **Meshy** and **Tripo**.
+- **Sounds** were generated with **Unity AI** (Unity's generative audio tools).
+
+This is the author's own statement about how the assets were made.
+
+## What the repository's own records show
+
+The repository keeps provenance records for part of the assets. They cover fewer files than the statement above, so the
+numbers here are what the records cover, not more:
+
+- Models: 89 model files (GLB) are embedded in the DLL. `Authoring/README.md` lists 17 Tripo task ids (plus one study),
+  and `Tripo/` holds 22 original Tripo exports. One model (the shop cat) has a Unity AI record that names Meshy
+  (`Mod/Grounds/StallCat.glb.unityai.json`, model `model3d-meshy-7-5-text-to-3d`). The venue, the estate, the quest
+  wings and the costumes are put together by the repository's own Blender/Python scripts (`Authoring/`) around those
+  generated props.
+- Sounds: 122 sound files (WAV) are embedded. 7 have a Unity AI record next to them (`Audio/*.unityai.json`), and
+  65 more Unity AI source takes live under `Authoring/*/`. Unity AI made them with ElevenLabs sound and music models
+  (`elevenlabs-sound-effects-v3`, `elevenlabs-music-v2-5`). The rest of the sounds (footsteps and some effects) have
+  no per-file record.
+- Images: the mechanical stationmaster figure's picture (`Mod/Quest/stationmaster.bin`) was made with Unity AI
+  (`gpt-image-2-6-flare`). The other 69 embedded PNGs (procedural surface textures, fire, sky, loading-screen and
+  menu art, costume portraits) have no provenance records. The author's statement does not cover them.
+- Fonts: eight Google Fonts under the SIL Open Font License 1.1, unmodified. Full texts are in `LICENSES-fonts.txt`.
+- Not embedded: films, film posters and YouTube videos on the stage screen. The event server you connect to fetches
+  those at run time, and its operator is responsible for them.
+
+## Attribution
+
+- Some models were created with [Meshy](https://www.meshy.ai/). Meshy asks free-plan users to credit it, and outputs
+  made on a free plan are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Some models were created with [Tripo](https://www.tripo3d.ai/).
+- Some sounds and one image were created with Unity AI (ElevenLabs and OpenAI image models through Unity).
+
+The terms of those services apply in addition to the MIT licence (see `LICENSE` and `THIRD_PARTY_NOTICES.md`).
+R.E.P.O. and its assets belong to semiwork and are not covered by anything in this package.

@@ -8,8 +8,8 @@ fireworks, drinks and 43 costumes. Everyone in a server room shares one world.
 a dedicated server, not by one of the players. The mod does not come with a server address: you get one from whoever
 hosts the server you want to join, or you host your own.
 
-Interface texts are mostly in Russian; messages about the server connection follow your system language
-(Russian or English).
+Event servers are often open only at announced times; the author's own server runs during the evenings he announces.
+When a server is closed, the button reports that it does not answer. That is expected and does not mean the install is broken.
 
 ## Joining a server
 
@@ -23,7 +23,7 @@ Host = your.server.address
 Port = 27000
 ```
 
-4. In the main menu press **«Сервер событий»** (Event server) and pick a room.
+4. In the main menu press **Event server** and pick a room. A room with a password asks for it in a small window.
 
 Without a `Host` the button only explains how to set one; the mod makes no network connection of its own.
 The settings are read again every time you press the button, so you can change them without restarting the game.
@@ -51,6 +51,20 @@ Which one is used: a non-empty `Host` in the player's cfg wins (with that cfg's 
 `StarlightCabaret.server.json` preset; otherwise no server. `Room` and `Display name` from the cfg, when set,
 also override the preset's.
 
+## Languages
+
+English and Russian. The language follows the game's language setting (Russian if the game is set to Russian,
+otherwise English). To choose it yourself, set it in the same cfg file:
+
+```
+[Interface]
+Language = auto    # auto, en or ru
+```
+
+Menus switch the next time they open. Signs and boards in the venue switch on your next visit, and a few names
+(drinks, costumes) after a game restart. Names that people type (team names, room names, player names) are shown
+exactly as typed. Firecracker packaging labels are Russian decoration.
+
 ## Host your own server
 
 The server (a Rust world plus a Photon-compatible relay) and how to run it are in the repository:
@@ -65,7 +79,13 @@ The server (a Rust world plus a Photon-compatible relay) and how to run it are i
   only while you are in that server's room.
 - No telemetry, analytics, update checks or other connections.
 
-## Licences
+## Credits and licence
 
-Fonts embedded in the DLL are under the SIL Open Font License 1.1 (see `LICENSES-fonts.txt`).
+- Made by redos7. Code and the author's own content: **MIT** (see `LICENSE`). Third-party parts: `THIRD_PARTY_NOTICES.md`.
+- **AI-generated content:** 3D models were generated with **Meshy** and **Tripo**, and sounds with **Unity AI**
+  (author's statement). Some models were created with [Meshy](https://www.meshy.ai/) (CC BY 4.0 for free-plan outputs).
+  Details and what the provenance records cover: `ASSETS.md`.
+- Fonts: eight Google Fonts, SIL Open Font License 1.1 (see `LICENSES-fonts.txt`).
+- R.E.P.O. is by semiwork. Its assets are not part of this package and are not covered by this licence.
+
 See `CHANGELOG.md` for changes.

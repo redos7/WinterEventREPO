@@ -62,7 +62,7 @@ join_art = [*mod.joinpath("StageProps").glob("*.glb"), *mod.joinpath("Drinks").g
 loading_sprites = ('Foreground', 'Midground', 'Background', 'Engine', 'Wagon', 'Wheel', 'CarryingWheel', 'SideRod', 'Steam', 'Track', 'DepotDoor', 'DepotInterior', 'Forest',
                    'ClockHand', 'HallDoor', 'SashLight', 'Glow', 'Firework')
 loading_art = [mod / 'LoadingArt' / (name + '.png') for name in loading_sprites]
-inputs = sorted([project, dll, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), Path('Mod/Quest/stationmaster.bin'), *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
+inputs = sorted([project, dll, bundle, bake_record, letter_bundle, letter_bundle.with_name("build.json"), *mod.joinpath("FestiveSurfaces").glob("*.png"), *mod.joinpath("FireArt").glob("*.png"), *mod.joinpath("FestiveFonts").glob("*.ttf"), mod / "FestiveFonts/LICENSES.txt", *join_art, *loading_art, Path('Map/StarlightCabaret.glb'), Path('Map/QuestWing.glb'), *Path('Map').glob('QuestWing2.glb'), Path('Mod/Quest/wing.json'), Path('Mod/Quest/stationmaster.bin'), mod / 'Lang/strings.json', *Path('Audio').glob('*.wav'), *Path('Players/Christmas').glob('*.glb'), Path('Players/Christmas/SkinPortraits.png'), *sources])
 hashes = {p.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
 if args.build:
     record.write_text(json.dumps(hashes, indent=2) + '\n')
@@ -77,6 +77,10 @@ def package(out, readme, extras):
             archive.write(mod / name, name)
         archive.write(dll, 'plugins/' + dll.name)
         archive.write(mod / 'FestiveFonts/LICENSES.txt', 'LICENSES-fonts.txt')
+        # (2.29) MIT licence and notices from the repository root (identical to main's), asset provenance / AI disclosure.
+        for source, name in ((Path('LICENSE'), 'LICENSE'), (Path('THIRD_PARTY_NOTICES.md'), 'THIRD_PARTY_NOTICES.md'), (mod / 'ASSETS.md', 'ASSETS.md')):
+            if not source.exists(): raise SystemExit(f'{source} missing')
+            archive.write(source, name)
         for source, name in extras:
             archive.write(source, name)
 
