@@ -62,6 +62,9 @@ namespace StarlightCabaret
 
         internal static bool Ru { get { if (!ready) Refresh(); return russian; } }
         internal static string Code => Ru ? "ru" : "en";
+        /// Quote marks around names in the interface: «…» in Russian, "…" in English.
+        internal static string Open => Ru ? "«" : "\"";
+        internal static string Close => Ru ? "»" : "\"";
 
         static bool GameIsRussian()
         {

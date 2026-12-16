@@ -347,7 +347,7 @@ namespace StarlightCabaret
             var sel=teams.FirstOrDefault(z=>(int)z["id"]==team);
             if(sel!=null)
             {
-                string place=(string)sel["place"];string where=place=="hall"?L.T("в зале"):place=="train"?L.T("в поезде"):L.T("в «")+(((JArray)defs["rooms"]).FirstOrDefault(r=>(string)r["id"]==place)?["title"]?.ToString()??place)+"»";
+                string place=(string)sel["place"];string where=place=="hall"?L.T("в зале"):place=="train"?L.T("в поезде"):L.T("в «")+(((JArray)defs["rooms"]).FirstOrDefault(r=>(string)r["id"]==place)?["title"]?.ToString()??place)+L.Close;
                 DeskKit.Say(teamLine,TeamLabel(teams,team)+" · "+((JArray)sel["members"]).Count+L.T(" чел. · ")+where);DeskKit.Tint(teamLine,DeskKit.TeamColour(team));
             }
             else{DeskKit.Say(teamLine,teams.Length==0?"":L.T("выберите команду"));DeskKit.Tint(teamLine,DeskKit.Ink);}

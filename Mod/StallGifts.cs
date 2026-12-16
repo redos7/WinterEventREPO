@@ -51,14 +51,14 @@ namespace StarlightCabaret
             if(Target==To.Player&&!(Players?.Any(p=>(int)p["actor"]==Player)??false))Target=To.All;
         }
         // «команде 2» for a team without a name, «команде «Лисы»» for a named one.
-        static string TeamWord(Func<int,string> teamLabel){string t=teamLabel(Team);string w=L.T("команда ");return t.StartsWith(w)?L.T("команде ")+t.Substring(w.Length):L.T("команде «")+t+(L.Ru?"»":"”");}
+        static string TeamWord(Func<int,string> teamLabel){string t=teamLabel(Team);string w=L.T("команда ");return t.StartsWith(w)?L.T("команде ")+t.Substring(w.Length):L.T("команде «")+t+(L.Ru?L.Close:"”");}
         internal static string Whom(Func<int,string> teamLabel,int n)=>Target==To.All?L.T("всем в зале: ")+People(n):Target==To.Team?TeamWord(teamLabel)+": "+People(n):Name(Player);
         internal static string Amount=>Fill?L.T("сколько влезет, до 3"):L.T("по 1");
         /// The «Точно?» line: what this press will do.
         internal static string Preview(int kind,JObject[] teams,Func<int,string> teamLabel)
         {
             var whom=Recipients(teams);int none=NoRoom(whom);
-            return L.T("выдать «")+FestiveShop.GiftName(kind)+"» "+Amount+" "+(Target==To.Player?L.T("игроку ")+Name(Player):Whom(teamLabel,whom.Length))+(none>0?L.T(" · нет места у ")+none:"");
+            return L.T("выдать «")+FestiveShop.GiftName(kind)+L.Close+" "+Amount+" "+(Target==To.Player?L.T("игроку ")+Name(Player):Whom(teamLabel,whom.Length))+(none>0?L.T(" · нет места у ")+none:"");
         }
         internal static void Give(int kind)
         {
@@ -72,7 +72,7 @@ namespace StarlightCabaret
             var note=(NativeCabaretClient.Festive?["gifts"] as JArray)?.LastOrDefault(n=>(int)n["by"]==CabaretNetwork.Actor);
             if(note==null||(ulong)note["until"]<=NativeCabaretClient.FestiveTick)return null;
             int given=((JArray)note["given"]).Count,full=((JArray)note["full"]).Count,shortOf=(int?)note["short"]??0;
-            return L.T("Выдано «")+FestiveShop.GiftName((int)note["kind"])+"»"+((int)note["count"]>1?L.T(" (до 3)"):"")+": "+People(given)+(shortOf>0?L.T(" (у ")+shortOf+L.T(" — сколько влезло)"):"")+(full>0?L.T(" · нет места у ")+full:"");
+            return L.T("Выдано «")+FestiveShop.GiftName((int)note["kind"])+L.Close+((int)note["count"]>1?L.T(" (до 3)"):"")+": "+People(given)+(shortOf>0?L.T(" (у ")+shortOf+L.T(" — сколько влезло)"):"")+(full>0?L.T(" · нет места у ")+full:"");
         }
         /// The desk rebuilds its rows when this changes: slots filling, a gift's note, the choice.
         internal static string Signature(string extra)=>Target+"|"+Team+"|"+Player+"|"+Fill+"|"+extra+"|"+Supported+"|"+
@@ -112,7 +112,7 @@ namespace StarlightCabaret
             if(picking)
             {
                 // The same search and order as the Players tab: staff first, then by name.
-                lines.Add((filter.Length>0?L.T("Поиск: «")+filter+"»":L.T("Найти игрока по имени"),filter.Length>0?new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();})),(L.T("Сбросить"),()=>{filter="";refresh();})}:new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();}))}));pinned=3;
+                lines.Add((filter.Length>0?L.T("Поиск: «")+filter+L.Close:L.T("Найти игрока по имени"),filter.Length>0?new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();})),(L.T("Сбросить"),()=>{filter="";refresh();})}:new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();}))}));pinned=3;
                 int Rank(JToken p){string k=(string)p["role"]?["kind"]??"guest";return k=="host"?0:k=="operator"?1:k=="dj"?2:3;}
                 var shown=(Players?.Cast<JObject>()??Enumerable.Empty<JObject>()).Where(p=>filter.Length==0||Name((int)p["actor"]).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0)
                     .OrderBy(Rank).ThenBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();

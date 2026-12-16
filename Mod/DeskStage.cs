@@ -101,7 +101,7 @@ namespace StarlightCabaret
                 if(on)
                 {
                     bool queued=(NativeCabaretClient.World?["screen"]?["queue"] as JArray)?.Any(q=>(string)q["id"]==t.Id)==true;
-                    Hint="«"+t.Title.text+"» — "+(queued?L.T("уже в очереди"):L.T("нажмите: в очередь"));
+                    Hint=L.Open+t.Title.text+L.Close+" — "+(queued?L.T("уже в очереди"):L.T("нажмите: в очередь"));
                     if(DeskKit.Pressed&&ScreenConsole.CanControl&&!queued){kit.Click();ScreenDo(new JObject{{"do","film"},{"id",t.Id}});t.Flash=Time.unscaledTime+.6f;}
                 }
             }

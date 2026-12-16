@@ -27,7 +27,7 @@ namespace StarlightCabaret
             var note=(NativeCabaretClient.Festive?["gifts"] as JArray)?.LastOrDefault(n=>(int)n["by"]==CabaretNetwork.Actor);
             if(note==null||(ulong)note["until"]<=NativeCabaretClient.FestiveTick)return null;
             int given=((JArray)note["given"]).Count,full=((JArray)note["full"]).Count,shortOf=(int?)note["short"]??0;bool fill=(int)note["count"]>1;
-            return L.T("Выдано «")+FestiveShop.GiftName((int)note["kind"])+"»"+(fill?L.T(", до 3"):"")+": "+StallGifts.People(given)+(fill&&shortOf>0?L.T(" · меньше 3 — у ")+shortOf+L.T(" (не хватило слотов)"):"")+(full>0?L.T(" · нет места у ")+full:"");
+            return L.T("Выдано «")+FestiveShop.GiftName((int)note["kind"])+L.Close+(fill?L.T(", до 3"):"")+": "+StallGifts.People(given)+(fill&&shortOf>0?L.T(" · меньше 3 — у ")+shortOf+L.T(" (не хватило слотов)"):"")+(full>0?L.T(" · нет места у ")+full:"");
         }
         // ---- the panel
         static int giftKind;

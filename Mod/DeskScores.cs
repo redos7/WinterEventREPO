@@ -92,7 +92,7 @@ namespace StarlightCabaret
                 var ever=quest["alltime"] as JObject;
                 string Line(JObject x)=>(string.IsNullOrWhiteSpace((string)x["name"])?L.T("команда ")+(int?)x["team"]:(string)x["name"])+" · "+Clock((int)x["seconds"])+LevelTag(x["level"])+((int?)x["mistakes"]==0?L.T(" · без ошибок"):"");
                 foreach(var room in rooms){string id=(string)room["id"];if(!(records[id] is JObject r))continue;var all=ever?[id] as JObject;
-                    results.Insert(0,new DeskRows.Item{Text=L.T("Рекорд «")+(string)room["title"]+"»: "+Line(r)+(all!=null&&!JToken.DeepEquals(all,r)?L.T(" (всех времён: ")+Line(all)+")":""),Colour=DeskKit.Gold});}
+                    results.Insert(0,new DeskRows.Item{Text=L.T("Рекорд «")+(string)room["title"]+L.Close+": "+Line(r)+(all!=null&&!JToken.DeepEquals(all,r)?L.T(" (всех времён: ")+Line(all)+")":""),Colour=DeskKit.Gold});}
             }
             resultRows.Empty=L.T("Ещё никто не играл");resultRows.Set(results);
         }

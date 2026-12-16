@@ -37,7 +37,7 @@ namespace StarlightCabaret
             DeskKit.Say(hall,L.T("в зале ")+Players.Length);
             bool onAir=shown==me;string room=RoomTitle(mine?["wing"]);
             DeskKit.Say(airState,onAir?L.T("В ЭФИРЕ"):L.T("НЕ В ЭФИРЕ"));DeskKit.Tint(airState,onAir?DeskKit.Hot:DeskKit.Dim);DeskKit.Tint(airBack,onAir?new Color(1f,.3f,.25f,.16f):DeskKit.Panel);
-            DeskKit.Say(airLine,onAir?L.T("экран сцены показывает вас · ")+(room!=null?"«"+room+L.T("» · зал слышит комнату"):L.T("усадьба")):ScreenConsole.OnScreen?L.T("на экране видео ведущего — эфир после него"):shown>0?L.T("в эфире ")+Short(Name(shown),20):L.T("экран сцены свободен"));
+            DeskKit.Say(airLine,onAir?L.T("экран сцены показывает вас · ")+(room!=null?L.Open+room+L.T("» · зал слышит комнату"):L.T("усадьба")):ScreenConsole.OnScreen?L.T("на экране видео ведущего — эфир после него"):shown>0?L.T("в эфире ")+Short(Name(shown),20):L.T("экран сцены свободен"));
             DeskKit.Enable(air,!(shown>0&&shown!=me)&&!(ScreenConsole.OnScreen&&!onAir));DeskKit.Relabel(air,onAir?L.T("Снять с эфира"):L.T("В эфир"));
             kit.Place(air,262-8-CabaretPauseMenu.Fit(air,kit.Type)*.56f,Top+16);
             DeskKit.Say(followLine,following>0?L.T("слежу за ")+Name(following):L.T("свободна"));DeskKit.Tint(followLine,following>0?DeskKit.Gold:DeskKit.Dim);
@@ -86,7 +86,7 @@ namespace StarlightCabaret
                 string tag=(kind=="host"?L.T("ведущий"):kind=="dj"?L.T("диджей"):kind=="operator"?L.T("оператор"):current>0?TeamLabel(teams,current):L.T("гость"))+" · "+Short(Where(p),10);
                 items.Add(new DeskRows.Item{Text=Name(actor),Tag=tag,Swatch=current>0?DeskKit.TeamColour(current):(Color?)null,Selected=actor==following,Buttons=new (string,UnityAction)[]{(L.T("К нему"),()=>Role("role_goto",actor)),(L.T("Следить"),()=>Role("role_follow",actor))}});
             }
-            cameraRows.Empty=cameraFilter.Length>0?L.T("Никого с именем «")+cameraFilter+"»":L.T("В зале никого, кроме вас");
+            cameraRows.Empty=cameraFilter.Length>0?L.T("Никого с именем «")+cameraFilter+L.Close:L.T("В зале никого, кроме вас");
             cameraRows.Set(items);
         }
     }
