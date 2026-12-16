@@ -75,6 +75,10 @@ namespace StarlightCabaret
         }
         internal static string T(string ru,string en)=>Russian?ru:en;
         internal static RoomPasswordPrompt Shown;
+        /// Windows not yet destroyed. A closing pop-up keeps playing its exit for a moment and then gives the menu back to
+        /// the page under it; a window opened during that moment loses the keyboard and jumps. A retry waits for it.
+        static int alive;static float goneAt=-10,closedAt=-10;
+        internal static bool Settled=>alive==0&&Time.unscaledTime-goneAt>.35f||Time.unscaledTime-closedAt>2.5f;
         internal static bool IsOpen=>Shown&&Shown.isActiveAndEnabled;
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         const float W=460,H=214;
@@ -86,7 +90,7 @@ namespace StarlightCabaret
             if(Shown)Shown.Finish(null);
             MenuManager.instance.PagePopUp(T("Пароль комнаты","Room password"),Color.white,"",T("Назад","Back"),false);
             var popup=MenuPagePopUp.instance;var p=popup.gameObject.AddComponent<RoomPasswordPrompt>();Shown=p;
-            p.popup=popup;p.submit=submit;p.cancel=cancel;p.keep=keep;p.Arrange(room,server,why,bad,prefill);
+            p.popup=popup;p.submit=submit;p.cancel=cancel;p.keep=keep;alive++;p.Arrange(room,server,why,bad,prefill);
         }
         void Arrange(string room,string server,string why,bool bad,string prefill)
         {
@@ -122,7 +126,7 @@ namespace StarlightCabaret
         /// password null = cancelled. The callbacks run after the pop-up is gone (a new pop-up may follow at once).
         void Finish(string password)
         {
-            if(done)return;done=true;if(field!=null&&DeskField.Typing==field)field.Focus(false);
+            if(done)return;done=true;closedAt=Time.unscaledTime;if(field!=null&&DeskField.Typing==field)field.Focus(false);
             var s=submit;var c=cancel;bool k=keep;submit=null;cancel=null;
             if(popup)popup.ButtonEvent();
             if(Shown==this)Shown=null;
@@ -145,7 +149,7 @@ namespace StarlightCabaret
         }
         // Closed by anything else (the game's own back, a scene change): the same as «Назад».
         // Only our own field lets go of the keyboard: the next window (a retry) may already be typing when this one is destroyed.
-        void OnDestroy(){if(field!=null&&DeskField.Typing==field)field.Focus(false);if(!done){done=true;var c=cancel;cancel=null;if(Shown==this)Shown=null;c?.Invoke();}else if(Shown==this)Shown=null;}
+        void OnDestroy(){alive=Mathf.Max(0,alive-1);goneAt=Time.unscaledTime;if(field!=null&&DeskField.Typing==field)field.Focus(false);if(!done){done=true;var c=cancel;cancel=null;if(Shown==this)Shown=null;c?.Invoke();}else if(Shown==this)Shown=null;}
         internal static void CloseIfOpen(){if(Shown){var s=Shown;s.cancel=null;s.Finish(null);}}
     }
 }

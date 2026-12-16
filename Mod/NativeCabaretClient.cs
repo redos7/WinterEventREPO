@@ -189,7 +189,7 @@ namespace StarlightCabaret
         {
             // Only what has come: what goes, goes at the end of the frame (LateUpdate).
             if(client!=null)while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
-            if(passwordRetry.HasValue&&!RoomPasswordPrompt.IsOpen&&!returning){var r=passwordRetry.Value;passwordRetry=null;AskPassword(r.room,r.code,r.message);}
+            if(passwordRetry.HasValue&&!RoomPasswordPrompt.IsOpen&&RoomPasswordPrompt.Settled&&!returning){var r=passwordRetry.Value;passwordRetry=null;AskPassword(r.room,r.code,r.message);}
             if(requested&&!active&&!choosing&&!RoomPasswordPrompt.IsOpen&&!passwordRetry.HasValue&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server));return;}
             if(!Active)return;
             float quiet=Time.unscaledTime-received;
