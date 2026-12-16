@@ -11,7 +11,7 @@ namespace StarlightCabaret
     // Grounds owns the cabin. All lighting, signs and sale effects follow its visibility.
     internal sealed class MarketStallLife : MonoBehaviour
     {
-        internal const string Title = "ЗИМНЯЯ ЛАВКА";
+        internal static string Title => L.T("ЗИМНЯЯ ЛАВКА");
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         FireFx wick;
         Light lantern, inside, canopy; Transform flame; Vector3 flameScale; float seed;

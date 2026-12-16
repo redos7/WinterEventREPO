@@ -56,7 +56,7 @@ namespace StarlightCabaret
             (new Vector3(0f, 3.62f, -6.98f), 0, 2.50f, .92f, false, null, false, .08f),
             (new Vector3(0f, 3.135f, -7.838f), 180, 2.50f, .27f, false, null, false, .05f),
         };
-        const string Unnamed = "ЗВЁЗДНОЕ КАБАРЕ";
+        static string Unnamed => L.T("ЗВЁЗДНОЕ КАБАРЕ");
 
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         readonly List<(TextMeshPro text, bool large, Treatment t)> names = new List<(TextMeshPro, bool, Treatment)>();

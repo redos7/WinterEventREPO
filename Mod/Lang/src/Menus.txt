@@ -48,3 +48,7 @@
 > Server "{0}" was not found (DNS). Check Host in {1}.
 = Нет ответа от {0}. Сервер запущен? Верны ли Host/Port?
 > No answer from {0}. Is the server up, and are Host/Port right?
+= Проверяем сервер…
+> Checking the server…
+= новогодний экспресс
+> New Year express
