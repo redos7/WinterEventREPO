@@ -1,5 +1,5 @@
 [
-  {"at":[-1.9,0.384,-0.88],   "yaw":158, "hold":10,  "travel":0.56, "act":"Blanket"},
+  {"at":[-1.9,0.384,-0.88],   "yaw":119, "hold":10,  "travel":0.56, "act":"Blanket"},
   {"at":[-1.93,0.016,-1.97],  "yaw":125, "hold":1.8, "travel":3.1,  "act":"Sniff"},
   {"at":[-0.04,0.016,-2.28],  "yaw":175, "hold":5,   "travel":0.72, "act":"Greet"},
   {"at":[0,0.75,-1.105],  "yaw":180, "hold":7,   "travel":0.66, "act":"Wash"},

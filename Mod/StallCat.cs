@@ -137,6 +137,9 @@ namespace StarlightCabaret
                 at, t, sale ? 2.1f : 1.54f);
         }
 
+        bool Dozing(float t) => pose.Act==StallCatRoute.Activity.Blanket && pose.Elapsed<8.02f
+            && !paused && t>=interestedUntil && candidate<0;
+
         Vector3? Attention(float t)
         {
             if (paused)
@@ -153,6 +156,14 @@ namespace StarlightCabaret
                 if (roam.Hunting) return quarry ?? (t<interestedUntil ? focus : null);
                 if (pose.Mode==Intent.Rub) return null;
                 return companion ?? guest;
+            }
+            // Let the route decide when to wake. Seeing a still observer
+            // must not sit the cat up or start a greeting in its sleep.
+            if (Dozing(t))
+            {
+                watching=false;
+                Response=default;
+                return null;
             }
             if (guest.HasValue)
             {
@@ -188,7 +199,14 @@ namespace StarlightCabaret
                 return focus.Value+Vector3.up*(.48f*4*u*(1-u))+Root.right*(.18f-.31f*u);
             }
             if (active && reaction!=Reaction.Visitor && reaction!=Reaction.Rush) return focus;
-            bool watch = watching && (t-nearbySince<4 || Mathf.Repeat(t-nearbySince,11)<2.25f);
+            // Renew attention when boots approach. For a stationary guest,
+            // glance back occasionally with a different hold each time.
+            float age=t-nearbySince;
+            float window=Mathf.Floor(age/7);
+            float start=2+3*Mathf.Repeat(window*.618034f+.23f,1);
+            float hold=.8f+1.5f*Mathf.Repeat(window*.414214f+.65f,1);
+            float since=age-window*7-start;
+            bool watch = watching && (approach>.45f || age<3.2f || since>=0 && since<hold);
             return watch ? guest : null;
         }
 
@@ -284,7 +302,7 @@ namespace StarlightCabaret
             float surprise = paused ? 0 : Mathf.Clamp01(1 - (t - startledAt) / .52f);
             float hello = paused ? 0 : Mathf.Clamp01(1 - (t - saleAt) / 1.6f);
             bool stroke = paused && !playing;
-            float call = Cues.Step(pose,renderTime,t,guest.HasValue,target.HasValue || playing,
+            float call = Cues.Step(pose,renderTime,t,guest.HasValue && !Dozing(t),target.HasValue || playing,
                 stroke,hello>0,surprise>.85f,Response);
             // Idle blinks, breathing and tail motion must stay in step on
             // machines launched at different times, including during a pet.

@@ -239,7 +239,20 @@ namespace StarlightCabaret
             if (!Outside)
             {
                 double phase=(now-localHouse)%route.Period;
-                if (visitor.HasValue && phase>1.5 && phase<6.5) {localHouse-=8.88-phase;phase=8.88;}
+                // Match the room's wake distance and closing speed. A quiet
+                // spectator beyond the blanket can stay through a full nap.
+                if (!paused && phase>1.5 && phase<6.5)
+                {
+                    var bed=Ground(route.Sample(phase).At);
+                    var offset=visitor.HasValue ? bed-Ground(visitor.Value) : Vector3.zero;
+                    float range=offset.magnitude;
+                    bool approach=visitor.HasValue && (range<.85f || range<2.8f && Vector3.Dot(velocity,offset)>1.6f*range);
+                    if (approach || Time.time-toyTime<.35f && Vector3.Distance(bed,toy)<4.45f)
+                    {
+                        localHouse-=8.12-phase;
+                        phase=8.12;
+                    }
+                }
                 if (phase<11.54 || phase>=12.36) return Indoor(route,phase,dt);
                 var step=route.Sample(11.54);
                 Go(Intent.Sniff,step,step.At,now);

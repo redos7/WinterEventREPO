@@ -21,14 +21,14 @@ namespace StarlightCabaret
         readonly StallCatEyes eyes;
         readonly Transform[] ears, tail, thighs, shins, hocks, paws;
         float look, lift, alert, affection, jolt, bellResponse, strokingTime, saleWave, reachBell, sitLag;
-        float poise, sniffTime, scoopWeight, curiosity;
+        float poise, sniffTime, scoopWeight, curiosity, lean;
         float jawOpen, earFocus, lookSpeed, liftSpeed, lead, trail, cloth, clothSpeed, pendant, pendantSpeed;
         readonly float[] tailPitch = new float[12], tailYaw = new float[12], tailRoll = new float[12];
         bool posed, petting;
         Intent previousMode;
         float standAt, standFrom;
         float sitWeight, sniffWeight, rubWeight, huntWeight, lastYaw, yawBlend;
-        float napWeight, stretchWeight, pivotTime, pivotDuration;
+        float napWeight, napSpeed, stretchWeight, pivotTime, pivotDuration;
         bool houseTurn;
         struct Step
         {
@@ -133,6 +133,20 @@ namespace StarlightCabaret
 
         static float Accent(float at, float start, float peak, float end) =>
             Ease((at-start)/(peak-start))*Ease((end-at)/(end-peak));
+
+        // Sample a short fixation directly from room time. A glance has
+        // a quick acquisition, a still hold and a slower release. Some
+        // intervals are quiet. A late join sees the same point of interest.
+        static Vector2 Glance(float t)
+        {
+            float window=Mathf.Floor(t/3.9f);
+            float direction=Mathf.Repeat(.27f+window*.618034f,1);
+            float hold=Mathf.Repeat(.68f+window*.414214f,1);
+            float start=.26f+1.26f*Mathf.Repeat(window*.732051f,1);
+            float age=t-window*3.9f-start;
+            float weight=Ease(age/.19f)*Ease((.93f+1.32f*hold-age)/.52f);
+            return new Vector2(52*direction-26,9-17*hold)*weight;
+        }
 
         static float Shake(float age) => Accent(age,0,.17f,.59f)*Mathf.Sin(age*28);
 
@@ -289,17 +303,23 @@ namespace StarlightCabaret
             extension=posed ? Mathf.Lerp(extension,drive,1-Mathf.Exp(-12*dt)) : drive;
             float thrust=Mathf.Clamp(2*(drive-extension),-1,1);
             float cycle = p.Stride*Tau;
-            float breath = Mathf.Sin(t*2.64f+.27f*Mathf.Sin(t*.8f));
+            float phase = t*2.39f+.42f*Mathf.Sin(t*.73f)+.24f*Mathf.Sin(t*1.31f);
+            float breath = .89f*Mathf.Sin(phase)+.11f*Mathf.Sin(2*phase-.7f);
             float turn = p.Turn*(1-affection);
             lead = Mathf.Lerp(lead, turn, 1-Mathf.Exp(-18*dt));
             trail = Mathf.Lerp(trail, lead, 1-Mathf.Exp(-7*dt));
 
+            // Fold the haunches first, then lower the cheek onto the paws.
+            // On a shortened nap the route clock skips ahead to the stretch.
+            // Keep uncoiling on animation time even on that frame.
             float blanket = p.Act == Activity.Blanket ? p.Rest*calm : 0;
-            float napGoal=blanket*Ease((p.Remaining-2.46f)/1.15f);
-            napWeight=posed?Mathf.Lerp(napWeight,napGoal,1-Mathf.Exp(-10*dt)):napGoal;
-            float sleep=napWeight;
+            float napGoal=blanket*Ease((p.Elapsed-.87f)/1.03f)*Ease((p.Remaining-2.86f)/1.14f);
+            if (!posed || moved) { napWeight=napGoal; napSpeed=0; }
+            else napWeight=Mathf.SmoothDamp(napWeight,napGoal,ref napSpeed,play>0?.085f:.195f,5,dt);
+            float sleep=Ease(napWeight/.88f);
+            float tuckHead=Ease((napWeight-.24f)/.76f);
             float yawn = StallCatCues.Yawn(p)*calm;
-            float stretchGoal=blanket*Ease((p.Elapsed-7.65f)/.83f);
+            float stretchGoal=blanket*(1-sleep)*Ease((p.Elapsed-7.65f)/.83f);
             stretchWeight=Settle(stretchWeight,stretchGoal,15,dt);
             float stretch=stretchWeight;
             float wash = p.Act == Activity.Wash ? p.Rest*Ease((p.Remaining-1.49f)/.43f)*calm : 0;
@@ -319,12 +339,14 @@ namespace StarlightCabaret
             bool sniffing=p.Act==Activity.Sniff;
             float sniffGoal=sniffing ? p.Rest*calm : 0;
             sniffWeight=Mathf.Lerp(sniffWeight,sniffGoal,1-Mathf.Exp(-14*dt));
-            float sniff=sniffWeight;
             // The next plan restarts Elapsed. Let the sway and a scoop it
             // interrupts run on from the old clock while their weights fade.
             sniffTime=sniffing ? p.Elapsed : sniffTime+dt;
             scoopWeight=sniffing && !p.Inside ? calm : Settle(scoopWeight,0,12,dt);
             float scoop = scoopWeight*Accent(sniffTime,.61f,.98f,1.33f);
+            // After the first scoop, come up for air between short bouts.
+            float pause=Accent(sniffTime,1.27f,1.83f,2.46f)+Accent(sniffTime,3.04f,3.42f,4.28f);
+            float sniff=sniffWeight*(1-.72f*pause);
             float nose = sniff*(.63f*Mathf.Sin(13*sniffTime)+.37f*Mathf.Sin(22*sniffTime));
             float sitGoal = p.Act == Activity.Wash || p.Act == Activity.Greet ? p.Rest*(1-play)*(1-.78f*affection)*(1-stalk) : 0;
             if (standFrom>0 && p.Gait!=null && p.Mode!=Intent.Rest)
@@ -451,14 +473,15 @@ namespace StarlightCabaret
             float bank=sideways+.55f*lead;
             float strideRoll=.5f*(fore-hind);
             float crouch = p.Gather+p.Crouch+.53f*jolt+.68f*shy+.44f*stalk+.85f*load+.48f*pin;
-            float low = .105f*sleep;
+            float sink=Ease(napWeight/.70f);
+            float low = .110f*sleep;
             float press = .034f*crouch;
             float balance = wash+scoop+shakePaw-reachBell-saleWave-startBack+sideOfBall*(second-first);
             var hips = new Vector3(.014f*hind-.005f*rub-.011f*trail+.008f*sideways,
-                .209f+.003f*breath+hipRise-.012f*thrust-low-.087f*sit+.019f*stretch
+                .209f+.003f*breath+hipRise-.012f*thrust-.110f*sink-.087f*sit+.019f*stretch
                 -press-.017f*p.Gather+.013f*p.Push+.015f*p.Land+.01f*arch,
                 -.093f+.017f*sleep-(p.OnCounter ? .004f : .022f)*p.Gather-.014f*p.Hop);
-            var shoulders = new Vector3(.014f*fore+.018f*balance+.009f*rub-.021f*sleep+.017f*lead+.016f*sideways,
+            var shoulders = new Vector3(.014f*fore+.018f*balance+.009f*rub+.017f*lead+.016f*sideways,
                 .216f+.006f*breath-.01f*extension+chestRise+.013f*thrust-low+.01f*sit-.084f*stretch
                 -.059f*sniff+.013f*arch-press-.015f*p.Crouch+.03f*p.Push-.016f*p.Land-.009f*curious,
                 .094f+.006f*extension-.039f*sit+.043f*stretch+.031f*tap+.01f*call+.018f*p.Hop-.014f*p.Gather+.018f*p.Crouch+.017f*sniff);
@@ -476,6 +499,12 @@ namespace StarlightCabaret
                 -.018f*huntWeight-.012f*impact,-.016f*catchSnow+.021f*bound-.013f*coil-.011f*thrust);
             shoulders.z+=Mathf.Min(reachSnow,.081f)/Scale;
             shoulders.y+=raiseSnow*.28f;
+            // The ribs follow a sustained look after the eyes and neck.
+            // Keep the pads planted and counterbalance over the opposite hip.
+            float shift=poise*(1-sleep)*(1-wash)*(1-play)*(1-affection)*(1-investigate);
+            lean=moved ? 0 : Mathf.Lerp(lean,shift*Mathf.Clamp(look/38,-1,1),1-Mathf.Exp(-6*dt));
+            shoulders.x+=.014f*lean;
+            hips.x-=.005f*lean;
             // Lower the body into the stride. The shoulder blades can slide
             // across the ribs without dragging the chest away from the hips.
             hips.y-=.014f*backStep+.004f*flex+.006f*travel+.008f*run;
@@ -492,13 +521,13 @@ namespace StarlightCabaret
             // The trunk travels further over the supporting foot while low.
             // Counter the forward arc of the neck as the withers rise.
             var transferOffset=walking*new Vector3(0,.39f*neckRise,-.31f*chestRise-.55f*(chestRise-neckRise));
-            // The hip and chest targets define the centre and direction.
-            // Project the bow across the spine, then solve both links at
-            // their bind lengths around the centre.
+            // Bow the back away from the hollow of the curl. Project
+            // across the hip-to-chest axis to preserve both bind lengths.
             Vector3 centre=(hips+shoulders)*.5f+transferOffset;
+            centre.x-=.032f*sleep;
             Vector3 axis=(shoulders-hips).normalized;
             Vector3 bow=Vector3.ProjectOnPlane(new Vector3(
-                -.011f*trail-.005f*(hind+fore),
+                -.011f*trail-.005f*(hind+fore)-.039f*sleep,
                 .007f*flex+.003f*travel+.003f*run-hipRise*.28f+.008f*sit+.019f*arch+.013f*crouch
                 +.022f*cheek-.012f*p.Hop-.018f*stretch+.003f*breath,0),axis);
             bow=Vector3.ClampMagnitude(bow,.45f*Mathf.Min(lowerSpine,upperSpine));
@@ -507,9 +536,9 @@ namespace StarlightCabaret
             hips=centre-axis*(.5f*(back+front));
             shoulders=centre+axis*(.5f*(back+front));
             Vector3 mid=hips+axis*back+bow;
-            var pelvis = Quaternion.Euler(-3*hind-3*flex+5*p.Gather,5*hipLead-9*trail+11*wiggle,6*hind-5*bank);
+            var pelvis = Quaternion.Euler(-3*hind-3*flex+5*p.Gather,5*hipLead-9*trail+11*wiggle-28*sleep,6*hind-5*bank-9*sleep);
             var ribcage = Quaternion.Euler(9*stretch-12*sit+7*load+9*pin+5*stalk+10*sniff-7*p.Push+6*p.Land+3*p.Crouch+2*flex-4*thrust,
-                5*shoulderLead+9*rub+11*rubWeight-19*sleep+12*lead-7*wash+6*shakeChest,6*fore+4*rub-5*balance-8*bank+4*shakeChest);
+                5*shoulderLead+9*rub+11*rubWeight+38*sleep+12*lead-7*wash+6*shakeChest,6*fore-8*sleep+4*rub-5*balance-8*bank+4*shakeChest);
             rump.localPosition = hips;
             rump.localRotation = pelvis;
             chest.localPosition = Quaternion.Inverse(pelvis)*(shoulders-hips);
@@ -534,6 +563,17 @@ namespace StarlightCabaret
             float yaw = Mathf.Clamp(bearing,-56,56);
             if (playing) yaw = Mathf.Atan2(ball.x,.153f)*Mathf.Rad2Deg;
             float pitch = Mathf.Clamp(Mathf.Atan2(gaze.y,new Vector2(gaze.x,gaze.z).magnitude)*Mathf.Rad2Deg,-15,32);
+            if (!interest.HasValue)
+            {
+                // Eyes pick up the path before the neck turns. A slow walk
+                // leaves time to inspect the surroundings between turns.
+                float ahead=Mathf.Clamp(.76f*p.LookAhead,-32,32);
+                float free=Mathf.Max(poise,.53f*walking)*(1-sleep)*(1-wash)*(1-investigate)
+                    *(1-sniff)*(1-huntWeight)*(1-cheek)*(1-affection);
+                var scan=Glance(t)*(free*(1-Mathf.Abs(ahead)/32));
+                yaw=ahead+scan.x;
+                pitch=scan.y;
+            }
             float attention = (1-.83f*p.Hop)*(1-.78f*tap)*(1-.37f*affection);
             if (playing) pitch = Mathf.Clamp((ball.y-.274f)*142,-35,16);
             float hunt=Mathf.Clamp01(play+huntWeight+catchSnow);
@@ -541,20 +581,24 @@ namespace StarlightCabaret
             eyes.Focus(t,dt,yaw*attention,pitch*attention,look,lift,alert,hunt);
             look = Mathf.SmoothDamp(look,yaw*attention,ref lookSpeed,playing?.075f:.136f,playing?380:245,dt);
             lift = Mathf.SmoothDamp(lift,pitch*attention,ref liftSpeed,.148f,168,dt);
-            float scan = Mathf.Repeat(t,9.7f);
-            float glance = (12*Accent(scan,.36f,1.08f,2.9f)-19*Accent(scan,4.05f,4.57f,6.25f)
-                +7*Accent(scan,6.45f,7.2f,8.86f))*p.Rest*calm*(1-sleep)*(1-wash)*(1-investigate);
             float nod = affection*(5*Accent(strokingTime,.12f,.52f,1.14f)+6*Accent(strokingTime,1.19f,1.75f,2.31f));
-            var neckOffset = new Vector3(.019f*rub-.023f*wash-.013f*sleep+.012f*sniff*Mathf.Sin(5*sniffTime),
-                .098f-.018f*extension-.064f*sleep-.036f*wash-.03f*sniff+.008f*arch+.013f*yawn+.005f*nose-.009f*lick
+            // Reach into a relaxed walk below the standing head height.
+            // Let a sideways look draw the neck after the eyes, keeping
+            // the gaze level as the supporting shoulder rolls through.
+            float explore=walking*calm*(1-huntWeight)*(1-cheek);
+            var neckOffset = new Vector3(.00046f*look*explore+.019f*rub-.023f*wash+.012f*sniff*Mathf.Sin(5*sniffTime),
+                .098f-.018f*extension-.009f*explore-.036f*wash-.03f*sniff+.008f*arch+.013f*yawn+.005f*nose-.009f*lick
                 -.74f*chestRise+.004f*flex-.006f*curious,
-                .021f+.013f*tap+.025f*stretch+.028f*sniff+.021f*extension+.003f*flex+.036f*sleep+.013f*curious);
+                .021f+.023f*explore+.013f*tap+.025f*stretch+.028f*sniff+.021f*extension+.003f*flex+.013f*curious);
             neckOffset += new Vector3(.009f*rub+.013f*rubWeight, .004f*scent*Mathf.Sin(19*age)
                 +.01f*cheek-.016f*huntWeight-.017f*catchSnow-.018f*pin-.014f*scent-.021f*shy+.012f*headBump-.009f*handSniff, .014f*scent+.018f*handSniff+.008f*play);
             // Filter the neck relative to the travelling body. This lets the
             // withers roll under the skull without delaying the cat's route.
             var neckBase=shoulders-transferOffset;
             var desiredNeck=neckBase+ribcage*neckOffset;
+            // Aim in body space so breathing lifts the ribs without lifting the chin.
+            var pillow=new Vector3(.064f,.114f,.097f);
+            desiredNeck=Vector3.Lerp(desiredNeck,pillow,tuckHead);
             if (reset || !posed || p.Gait==null)
             {
                 neck=desiredNeck;
@@ -567,14 +611,17 @@ namespace StarlightCabaret
             float nodDelay=walking*(chestRise-neckRise)*595;
             var neckAxis=Quaternion.Euler(nodDelay,0,0)*(neck-neckBase).normalized;
             Head.localPosition=Quaternion.Inverse(ribcage)*neckAxis*neckLength;
-            Head.localRotation = Quaternion.Euler(13*sleep+7*extension-12*cheek+9*catchSnow+21*scent-18*recoil+13*shy+6*load+6*stalk-6*peer-8*headBump+11*handSniff+29*wash+9*lick-10*wipe+34*sniff+6*nose
+            Head.localRotation = Quaternion.Euler(7*extension+4*explore-12*cheek+9*catchSnow+21*scent-18*recoil+13*shy+6*load+6*stalk-6*peer-8*headBump+11*handSniff+29*wash+9*lick-10*wipe+34*sniff+6*nose
                 +19*tap+12*investigate+12*bellResponse-17*stretch-lift-4*affection-nod-8*jolt+10*sit
                 -24*yawn-6*call+3*curious-108*chestRise-3.5f*flex+walking*(108*chestRise+1.5f*flex-500*noseRise)+3*thrust-.55f*p.Pitch,
-                look+18*rubWeight-13*sleep-12*wash+11*wipe+21*shakeHead-13*scoop+glance+14*lead-13*trail-7.5f*shoulderLead+10*rub+10*sniff*Mathf.Sin(5*sniffTime),
-                33*sleep-25*rubWeight+18*rub+21*listen+9*peer-9*shy+6*stalk+14*wipe-13*shakeHead+16*bellResponse+1.6f*breath-7*call-6*sniff-15*curious+6*bank-5.7f*fore);
+                look+18*rubWeight-12*wash+11*wipe+21*shakeHead-13*scoop+9*lead-12*trail-7.5f*shoulderLead+10*rub+10*sniff*Mathf.Sin(5*sniffTime),
+                -25*rubWeight+18*rub+21*listen+9*peer-9*shy+6*stalk+14*wipe-13*shakeHead+16*bellResponse+1.6f*breath-7*call-6*sniff-15*curious+6*bank-5.7f*fore);
+            if (tuckHead>0)
+                Head.localRotation=Quaternion.Slerp(Head.localRotation,
+                    Quaternion.Inverse(ribcage)*Quaternion.Euler(26,72+1.4f*breath,-18),tuckHead);
             // Filter in world space so chest roll and head tracking cannot
             // add up to a single-frame whip during a change of target.
-            if (posed && !reset && p.Gait!=null)
+            if (posed && !reset && (p.Gait!=null || p.Act==Activity.Blanket && !p.Jumping))
                 Head.rotation=Quaternion.RotateTowards(headOrientation,Head.rotation,365*Mathf.Min(dt,.04f));
             headOrientation=Head.rotation;
             Face(t,call,sleep,yawn,lick,wipe,curious,shakeEars,Mathf.Max(cold,Accent(dry,0,.14f,.56f)*calm),
@@ -591,23 +638,28 @@ namespace StarlightCabaret
                 float tuck = Accent(p.Flight,.14f,.48f,.85f);
                 if (rear)
                 {
-                    float fold = Ease((sit+sleep-(i==2 ? 0 : .28f))/.72f);
+                    float seated=Ease((sit-(i==2 ? 0 : .28f))/.72f);
+                    float bed=Ease((napWeight-(i==2 ? 0 : .23f))/.24f);
+                    float fold=Mathf.Max(seated,bed);
                     offset.y += .021f*4*fold*(1-fold);
                     // Finish sliding each hind foot underneath while it's
                     // lifted. The pelvis can then sink onto a stationary pad.
-                    float tucked=p.Gait!=null ? .077f : .077f*sit+.036f*sleep;
-                    offset.z += tucked*fold-.076f*p.Hop+.077f*tuck+.044f*p.Land;
+                    float tucked=p.Gait!=null ? .077f : .077f*sit;
+                    offset.z += tucked*seated+.058f*bed-.076f*p.Hop+.077f*tuck+.044f*p.Land;
+                    offset.x += (i==2 ? -.018f : .009f)*bed;
                     offset.y += .069f*tuck+.049f*p.Land;
                     toe += 49*p.Hop-18*tuck-13*p.Land;
                 }
                 else
                 {
                     float stretchPaw = stretch*Ease((p.Elapsed-7.57f-(i==1?.21f:0))/.6f);
-                    offset.z += .092f*stretchPaw+(.067f-.012f*side)*sleep+.036f*p.Push+.109f*p.Hop-.071f*tuck;
+                    float fold=Ease((napWeight-(i==0 ? .30f : .60f))/.29f);
+                    offset.y+=.018f*4*fold*(1-fold);
+                    offset.z += .092f*stretchPaw+(i==0 ? .036f : -.023f)*fold+.036f*p.Push+.109f*p.Hop-.071f*tuck;
                     offset.y += .069f*p.Push+.061f*tuck+.016f*p.Hop+.02f*stretchPaw*(1-stretchPaw)*4;
                     toe += 28*p.Push+32*tuck-13*p.Hop;
-                    offset.x += (-.015f-side*.026f)*sleep;
-                    twist -= 22*sleep;
+                    offset.x += (i==0 ? .094f : .017f)*fold;
+                    twist += (i==0 ? 47 : 65)*fold;
                     float pressPaw = Mathf.Max(0,side*Mathf.Sin(knead))*affection*kneading;
                     offset.y += .036f*pressPaw;
                     offset.z += .017f*pressPaw;
@@ -779,11 +831,13 @@ namespace StarlightCabaret
             closed = Mathf.Max(closed,Mathf.Max(squeeze,blinkBack));
             closed = Mathf.Max(closed,Mathf.Max(Mathf.Max(yawn,wipe),.55f*lick));
             eyes.Lids(t,dt,closed,play,p.Hop,cheek);
-            earFocus=Mathf.Lerp(earFocus,Mathf.Clamp(look/46,-1,1)*alert,1-Mathf.Exp(-dt*10));
+            earFocus=Mathf.Lerp(earFocus,Mathf.Clamp(look/46,-1,1)*(1-sleep),1-Mathf.Exp(-dt*10));
             for (int i=0; i<2; i++)
             {
                 float side = i==0 ? -1 : 1;
-                float earTime = Mathf.Repeat(t+i*2.75f,6.47f);
+                float interval=i==0 ? 5.63f : 7.13f;
+                float window=Mathf.Floor(t/interval);
+                float earTime=t-window*interval-(interval-1)*Mathf.Repeat(.31f*window+.6f*i,1);
                 float twitch = Accent(earTime,.3f,.405f,.63f)-.38f*Accent(earTime,.53f,.69f,.92f);
                 float flatten = (i==0 ? wipe*20 : curious*13)+shy*25+listen*(i==0?18:-8);
                 twitch *= (1-play)*(1-.65f*sleep);
@@ -892,7 +946,7 @@ namespace StarlightCabaret
 
         void Tail(Pose p, float t, float dt, float walk, float sway, float sleep, float sit, float rub, float hunt, float wiggle)
         {
-            float curl = p.OnCounter ? 0 : Mathf.Max(sleep*Ease((p.Elapsed-.38f)/.45f),sit)*(1-.7f*affection)*(1-legProximity);
+            float curl = p.OnCounter ? 0 : Mathf.Max(sleep,sit)*(1-.7f*affection)*(1-legProximity);
             float tight = p.Act == Activity.Blanket || p.OnCounter ? 1 : 0;
             if (p.Jumping)
             {
@@ -902,16 +956,27 @@ namespace StarlightCabaret
             float high = Mathf.Clamp01(.57f+.25f*legProximity+.32f*walk+.42f*affection+.22f*alert-.49f*p.Hop);
             float free=(1-tight)*(1-legProximity)*(1-curl);
             float relaxed=free*walk*(1-hunt)*(1-p.Run);
+            float bed=p.Act==Activity.Blanket ? p.Rest*(1-affection)*(1-hunt) : 0;
+            // Long periods of stillness between small sweeps and tip flicks.
+            float sweep=.56f+.34f*Mathf.Sin(t*.91f)+.1f*Mathf.Sin(t*1.71f);
+            float beat=2.17f*t+.66f*Mathf.Sin(1.35f*t);
             float tilt = 0;
             for (int i=0; i<tail.Length; i++)
             {
                 float k = i/(float)(tail.Length-1);
-                float wave = Mathf.Sin(t*2.7f-i*.31f);
-                float tip = Accent(Mathf.Repeat(t-.04f*i,4.3f),.8f,1.08f,1.68f);
+                float wave = sweep*Mathf.Sin(beat-i*.31f);
+                float age=t-.036f*i;
+                float window=Mathf.Floor(age/4.7f);
+                age-=window*4.7f+3.2f*Mathf.Repeat(.19f+window*.618034f,1);
+                float tip=Accent(age,0,.19f,.73f)-.31f*Accent(age,.5f,.8f,1.21f);
                 float raised = i==0 ? 28+26*high : i<7 ? 4+4*high : -13+wave*3;
                 tilt += Mathf.Lerp(raised,i==0 ? 79 : i<6 ? 5 : -8+wave*3,tight);
                 float down = i<3 ? -31 : i<6 ? -15 : i<9 ? -4 : 1+wave*8;
                 float around = i<6 ? -47-19*i : -161-6*(i-6)+wave*6;
+                // Descend outside the haunch, then follow the front of
+                // the curled body. Only the very tip stirs in a deep nap.
+                down=Mathf.Lerp(down,i<3 ? -40 : i<5 ? -19 : i<9 ? -2 : 1,sleep);
+                around=Mathf.Lerp(around,i<5 ? -67-15*i : -147-7*(i-5)+4*tip,sleep);
                 float yaw = ((19-8*p.Run)*wave+9*sway+11*rub+(15+19*k)*trail+29*k*k*tip)*(1-.82f*tight);
                 yaw+=rubWeight*(16+44*k*k);
                 tilt+=3.1f*Mathf.Abs(rubWeight)*(i<5?1:-1);
@@ -923,7 +988,11 @@ namespace StarlightCabaret
                 // A walking tail sweeps back from the hips, then hooks up
                 // at the tip. A chase stretches the length out for balance.
                 float hook=Ease((k-.18f)/.69f);
-                pitch+=relaxed*(-28+62*hook+9*wave);
+                pitch+=relaxed*(-35+32*hook+15*wave);
+                // On the narrow blanket keep the base close and let the
+                // tip drape to one side through the yawn and stretch.
+                pitch-=bed*(18+37*hook-9*wave);
+                yaw-=bed*(28+36*k+13*wave);
                 pitch-=free*p.Run*(13-7*wave);
                 yaw+=free*(.24f+.73f*k)*tailTurn;
                 float roll=free*(1-hunt)*(11*wave+15*k*tip-12*sway+14*trail);

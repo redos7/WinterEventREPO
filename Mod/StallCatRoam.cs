@@ -58,7 +58,7 @@ namespace StarlightCabaret
                 if (sharedReturn && p.Act==Activity.Greet && !p.OnCounter && !p.Jumping)
                 {
                     p.Yaw=p.ExitYaw;
-                    p.Rest=p.Turn=0;
+                    p.Rest=p.Turn=p.LookAhead=0;
                     p.Steps=default;
                 }
                 return p;
@@ -72,6 +72,7 @@ namespace StarlightCabaret
             float turn=Mathf.DeltaAngle(arrivalYaw,p.ExitYaw);
             arrivalTime+=dt;
             p.Yaw=arrivalYaw+turn*Ease(arrivalTime/(.22f+Mathf.Abs(turn)/225));
+            p.LookAhead=Mathf.DeltaAngle(p.Yaw,p.ExitYaw);
             p.Rest=0;
             gait.Apply(ref p,dt);
             return p;
@@ -145,7 +146,7 @@ namespace StarlightCabaret
                 elapsed+=lead;
             }
             return new Pose {
-                At=position, Yaw=angle, Mode=Mode, Side=side,
+                At=position, Yaw=angle, LookAhead=Mathf.DeltaAngle(angle,heading), Mode=Mode, Side=side,
                 Elapsed=elapsed, Remaining=remaining, Progress=u, PathAge=age,
                 Rest=rest,
                 Act=Mode==Intent.Sniff ? Activity.Sniff : Mode==Intent.Rest ? Activity.Greet : Activity.Look
@@ -403,7 +404,12 @@ namespace StarlightCabaret
             // Pivot with short diagonal steps. A long stride lets the
             // trailing foot rotate into the path of the one stepping across.
             float cadence=Mathf.Max(speed/Mathf.Lerp(.316f,.43f,run),Mathf.Abs(spin)/72);
-            float frequency=Mathf.Clamp(cadence,1.24f,4.45f);
+            // A relaxed walk alternates longer, reaching steps with shorter
+            // ones. Vary the interval and predicted print together, fading
+            // the variation through pivots, sprints and stops.
+            float stroll=(1-run)*Ease((speed-.22f)/.26f)*(1-Ease(Mathf.Abs(spin)/60));
+            float rhythm=.056f*Mathf.Sin(phase*1.73f+.7f)+.029f*Mathf.Sin(phase*3.52f);
+            float frequency=Mathf.Clamp(cadence*(1+stroll*rhythm),1.24f,4.45f);
             float advance=dt*frequency*Ease(drive/.086f);
             bool pivot=Mathf.Abs(spin)*.00255f>speed;
             // Leave a pivot on the free diagonal. Waiting for the next beat

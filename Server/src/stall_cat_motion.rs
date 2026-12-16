@@ -578,13 +578,17 @@ impl Room {
         if cat.roam.is_none() {
             let phase = (time as i64 - cat.house) as u64 % cat_period();
             let apron = crate::ticks(11.54);
-            // A guest arriving during a long nap wakes the cat early.
+            // A quiet observer can watch the nap. Wake for a close footstep,
+            // a fast approach or a moving ball, leaving time to uncurl.
             if phase > crate::ticks(1.5) && phase < crate::ticks(6.5) {
                 let bed = cat_point(-1.90, -0.88);
-                let awake = self.cat_visitor(&frame, bed, 0, false).is_some_and(|g| g.at.distance(bed) < 2.8)
-                    || self.cat_ball(&frame, bed, -1).is_some();
+                let awake = self.cat_visitor(&frame, bed, 0, false).is_some_and(|g| {
+                    let offset = bed - g.at;
+                    let range = offset.length();
+                    range < 0.85 || (range < 2.8 && g.velocity.dot(offset) > 1.6 * range)
+                }) || self.cat_ball(&frame, bed, -1).is_some();
                 if awake {
-                    self.festive.cat.house -= (crate::ticks(8.88) - phase) as i64;
+                    self.festive.cat.house -= (crate::ticks(8.12) - phase) as i64;
                     self.revision += 1;
                 }
             }

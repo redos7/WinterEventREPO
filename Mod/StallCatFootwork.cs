@@ -28,14 +28,19 @@ namespace StarlightCabaret
             if (cycles == 1) return beat;
             if (cycle == 0) return beat * .66f;
             if (cycle == cycles-1) return span - (1-beat)*.66f;
-            return cycle - .34f + beat;
+            // Vary print spacing within a straight crossing. Both paws on
+            // a side keep the same timing offset and each print stays fixed.
+            float shift=turn==0 ? .047f*Mathf.Sin(1.83f*cycle+distance) : 0;
+            return cycle - .34f + beat + shift;
         }
 
         // Midpoints between lifts are the planted positions. Move only during
         // the return stroke. The landing index also drives the contact sounds.
         float Step(int paw, out float swing, out int landed)
         {
-            float beat = turn != 0 ? (paw == 0 || paw == 3 ? .25f : .75f)
+            // Lead a pivot with the inside forepaw and the opposite hind paw.
+            bool first = turn<0 ? paw==0 || paw==3 : paw==1 || paw==2;
+            float beat = turn != 0 ? (first ? .25f : .75f)
                 : (paw < 2 ? .32f : .18f) + (paw%2)*.5f;
             int k = Mathf.Clamp(Mathf.RoundToInt(Phase-beat), 0, cycles-1);
             // The end cycles compress toward the edges. Choose the closer lift there.
@@ -44,7 +49,10 @@ namespace StarlightCabaret
             float centre = Centre(k,beat);
             float from = k == 0 ? 0 : (Centre(k-1,beat)+centre)*.5f;
             float to = k == cycles-1 ? span : (centre+Centre(k+1,beat))*.5f;
-            float half = turn == 0 ? .24f : .252f;
+            // The first and last cycles are compressed too. Leaving their
+            // swings full length took both diagonals off the floor at once.
+            bool end=cycles>1 && (k==0 || k==cycles-1);
+            float half = turn == 0 ? (end ? .20f : .24f) : (end ? .165f : .25f);
             swing = Mathf.InverseLerp(Mathf.Max(0,centre-half), Mathf.Min(span,centre+half),progress);
             landed = k + (swing >= 1 ? 1 : 0);
             return Mathf.Lerp(from,to,StallCatRoute.Ease(swing));

@@ -587,7 +587,7 @@ namespace StarlightCabaret
                 if (sw == chime && Sound(chimeClip, sw.T.position, .5f)) cat?.Notice(sw.T.position);
             }
         }
-        // Players: one running into the counter rocks it; anybody near wakes the cat.
+        // A runner can rock the counter. The cat also watches how quickly guests approach.
         void People()
         {
             if (Time.unscaledTime < nextPeople) return; float dt = Time.unscaledTime - (nextPeople - .1f); nextPeople = Time.unscaledTime + .1f;
