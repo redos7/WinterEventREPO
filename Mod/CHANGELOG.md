@@ -1,6 +1,6 @@
 # Changelog
 
-## Next release (release candidate, branch red/thunderstore)
+## 2.29.0 (release candidate, branch red/thunderstore — final number chosen at merge)
 
 - The event server is no longer built into the mod. Set it in `BepInEx/config/winterevent.starlightcabaret.cfg`,
   `[Native server] Host` / `Port` (optionally `Room`, `Display name`), or ship a `StarlightCabaret.server.json` preset
