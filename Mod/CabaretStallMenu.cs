@@ -29,7 +29,7 @@ namespace StarlightCabaret
             // A pop-up stands on a page; in the middle of the game there is none, so the pause page is put under it
             // (unseen), and leaving the stall leaves both.
             if (!Current(MenuManager.instance)) MenuManager.instance.PageOpen(MenuPageIndex.Escape);
-            MenuManager.instance.PagePopUp("Лавка", Color.white, "", "Назад", false);
+            MenuManager.instance.PagePopUp(L.T("Лавка"), Color.white, "", L.T("Назад"), false);
             var popup = MenuPagePopUp.instance;
             var menu = popup.gameObject.AddComponent<CabaretStallMenu>();
             menu.drinks = drinks;
@@ -69,7 +69,7 @@ namespace StarlightCabaret
             var back = popup.okButton;
             back.resizeButton = false;
             Place((RectTransform)back.transform, -56f, GridTop - rows * (CardHeight + Gap) - 30f, 112f, 30f);
-            CabaretPauseMenu.SetAction(back, "Назад", Leave);
+            CabaretPauseMenu.SetAction(back, L.T("Назад"), Leave);
             WireNavigation();
             Refresh();
             if (selectionBox) selectionBox.transform.SetAsLastSibling();
@@ -126,7 +126,7 @@ namespace StarlightCabaret
         {
             refreshed = Time.unscaledTime;
             int tokens = NativeCabaretClient.Tokens;
-            purse.text = "В кошельке: " + MapCoins.Count(tokens) + (FestiveShop.PhysicalStock ? "   •   покупки ждут на прилавке" : festiveColumns==4 ? "   •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти" : festiveColumns==3 ? "   •   праздничные вещи: клавиши 6 / 7 / 8" : "");
+            purse.text = L.T("В кошельке: ") + MapCoins.Count(tokens) + (FestiveShop.PhysicalStock ? L.T("   •   покупки ждут на прилавке") : festiveColumns==4 ? L.T("   •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти") : festiveColumns==3 ? L.T("   •   праздничные вещи: клавиши 6 / 7 / 8") : "");
             bool physical=FestiveShop.PhysicalStock,full = !physical && FestiveShop.BagFull;
             for (int kind = 0; kind < kinds; kind++)
             {
@@ -134,11 +134,11 @@ namespace StarlightCabaret
                 int price = kind < Drinks ? FestiveShop.DrinkPrice : FestiveShop.Price(kind - Drinks);
                 if (kind >= Drinks && (kind - Drinks >= FestiveShop.StockKinds || FestiveShop.Disabled(kind - Drinks) || FestiveShop.SoldOut(kind - Drinks)))
                 {
-                    notes[kind].text = FestiveShop.Disabled(kind - Drinks) ? "отключены ведущим" : "нет в продаже";
+                    notes[kind].text = FestiveShop.Disabled(kind - Drinks) ? L.T("отключены ведущим") : L.T("нет в продаже");
                     notes[kind].color = new Color(.72f, .76f, .8f, 1);
                     continue;
                 }
-                notes[kind].text = kind>=Drinks&&full ? "сумка полна (6 / 6)" : away ? "сейчас у другого гостя" : tokens >= price ? price + " мон. " + (kind < Drinks ? "" : physical ? " • на прилавок" : " • с собой: " + FestiveShop.Count(kind-Drinks)) : "нужно " + price + " мон.";
+                notes[kind].text = kind>=Drinks&&full ? L.T("сумка полна (6 / 6)") : away ? L.T("сейчас у другого гостя") : tokens >= price ? price + L.T(" мон. ") + (kind < Drinks ? "" : physical ? L.T(" • на прилавок") : L.T(" • с собой: ") + FestiveShop.Count(kind-Drinks)) : L.T("нужно ") + price + L.T(" мон.");
                 notes[kind].color = kind>=Drinks&&full || away || tokens < price ? new Color(.72f, .76f, .8f, 1) : new Color(1f, .86f, .4f, 1);
             }
         }

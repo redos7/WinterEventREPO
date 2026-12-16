@@ -58,7 +58,7 @@ namespace StarlightCabaret
                     button.gameObject.SetActive(false);
                 }
                 else if (Calls(click, nameof(MenuPageEsc.ButtonEventContinue)))
-                    SetAction(button, "Игроки", () => CabaretRoster.Open(__instance));
+                    SetAction(button, L.T("Игроки"), () => CabaretRoster.Open(__instance));
             }
             if (__instance.customizeHighlightObj) __instance.customizeHighlightObj.gameObject.SetActive(false);
             foreach (var button in buttons.Where(b => b.isActiveAndEnabled))
@@ -81,7 +81,7 @@ namespace StarlightCabaret
                 {
                     var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
                     entry.name = "Quest desk";
-                    SetAction(entry, role == "host" ? "Ведущий" : role == "dj" ? "Пульт диджея" : "Оператор", () => { if (role == "dj") DjDesk.Show(false); else QuestConsole.Open(role); });
+                    SetAction(entry, role == "host" ? L.T("Ведущий") : role == "dj" ? L.T("Пульт диджея") : L.T("Оператор"), () => { if (role == "dj") DjDesk.Show(false); else QuestConsole.Open(role); });
                     var slot = removed.FirstOrDefault(r => r.parent == entry.transform.parent);
                     if (slot) entry.gameObject.AddComponent<MenuPin>().Follow = slot;
                     else Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
@@ -97,7 +97,7 @@ namespace StarlightCabaret
             button.colorHover = Color.white;
             var label = button.GetComponentInChildren<TextMeshProUGUI>();
             label.margin = new Vector4(10, label.margin.y, 10, label.margin.w);
-            SetAction(button, "Костюмы", () => CabaretSkinPicker.Open(wardrobe));
+            SetAction(button, L.T("Костюмы"), () => CabaretSkinPicker.Open(wardrobe));
         }
 
         static bool Calls(UnityEventBase events, string method) =>
@@ -239,7 +239,7 @@ namespace StarlightCabaret
         internal void Bind(int who, MenuSlider volume, MenuButton button, TextMeshProUGUI name, TextMeshProUGUI role)
         { actor=who;slider=volume;template=button;nameText=name;roleText=role; }
         static void Host(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
-        internal static string RoleName(string kind)=>kind=="host"?"Ведущий":kind=="dj"?"DJ":kind=="operator"?"Оператор":"Гость";
+        internal static string RoleName(string kind)=>kind=="host"?L.T("Ведущий"):kind=="dj"?"DJ":kind=="operator"?L.T("Оператор"):L.T("Гость");
         void Update()
         {
             if(!slider)return;
@@ -248,10 +248,10 @@ namespace StarlightCabaret
             if(!me&&Value(slider)!=shown){shown=Value(slider);NativeCabaretVoice.SetLocalGain(actor,shown/100f);}
             var voice=NativeCabaretVoice.Current;slider.ExtraBarSet((voice?voice.LevelOf(actor):0)*5f);
             var p=StageRoles.Player(actor);string kind=(string)p?["role"]?["kind"]??"guest";int all=(int?)p?["gain"]??100;
-            string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name="Игрок "+actor;
+            string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+actor;
             name=name.Replace('\n',' ').Replace('\r',' ').Replace('\t',' ');
             nameText.text=name;slider.elementName=name; // Keep native accessibility/focus naming, without its cramped visual label.
-            roleText.text=RoleName(kind)+(me?" · вы":"")+(all<100?"\n"+(all==0?"Заглушён":"Всем "+all+"%") : "");
+            roleText.text=RoleName(kind)+(me?L.T(" · вы"):"")+(all<100?"\n"+(all==0?L.T("Заглушён"):L.T("Всем ")+all+"%") : "");
             roleText.color=all<100?new Color(1,.65f,.4f):kind=="host"?new Color(1,.82f,.45f):kind=="dj"?new Color(.4f,.88f,.82f):kind=="operator"?new Color(.57f,.76f,1):new Color(.65f,.69f,.73f);
             bool host=(string)StageRoles.Mine?["role"]?["kind"]=="host"&&!me&&NativeCabaretClient.QuestDefs!=null;
             if(host!=hostTools||(host&&tools.Count==0))
@@ -261,8 +261,8 @@ namespace StarlightCabaret
                     foreach(var (text,width,action) in new (string,float,UnityAction)[]{
                         ("−",22,()=>Host(new JObject{{"do","gain"},{"actor",actor},{"gain",Mathf.Max(0,((int?)StageRoles.Player(actor)?["gain"]??100)-20)}})),
                         ("+",22,()=>Host(new JObject{{"do","gain"},{"actor",actor},{"gain",Mathf.Min(100,((int?)StageRoles.Player(actor)?["gain"]??100)+20)}})),
-                        ("В зал",42,()=>Host(new JObject{{"do","home"},{"actor",actor}})),
-                        ("Выгнать",56,()=>Host(new JObject{{"do","remove"},{"actor",actor}}))}){
+                        (L.T("В зал"),42,()=>Host(new JObject{{"do","home"},{"actor",actor}})),
+                        (L.T("Выгнать"),56,()=>Host(new JObject{{"do","remove"},{"actor",actor}}))}){
                         var button=Instantiate(template,transform,false);button.resizeButton=false;CabaretPauseMenu.SetAction(button,text,action);
                         var rect=(RectTransform)button.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);rect.localScale=Vector3.one;rect.sizeDelta=new Vector2(width,22);
                         CabaretPauseMenu.Pin(rect,new Vector3(x+rect.pivot.x*width,(rect.pivot.y-.5f)*22,0));
@@ -290,17 +290,17 @@ namespace StarlightCabaret
         internal static void Open(MenuPageEsc menu)
         {
             bool native = NativeCabaretClient.Active;
-            MenuManager.instance.PagePopUp("Игроки", Color.white, "", "Назад", false);
+            MenuManager.instance.PagePopUp(L.T("Игроки"), Color.white, "", L.T("Назад"), false);
             var popup = MenuPagePopUp.instance;
             var roster = popup.gameObject.AddComponent<CabaretRoster>();
             roster.popup = popup;
             roster.sliderPrefab = menu.playerMicrophoneVolumeSliderPrefab;
             roster.next = Instantiate(popup.okButton, popup.okButton.transform.parent, false);
             roster.previous = Instantiate(popup.okButton, popup.okButton.transform.parent, false);
-            CabaretPauseMenu.SetAction(roster.previous,"Ранее",()=>{roster.page=Mathf.Max(0,roster.page-1);roster.Refresh();});
+            CabaretPauseMenu.SetAction(roster.previous,L.T("Ранее"),()=>{roster.page=Mathf.Max(0,roster.page-1);roster.Refresh();});
             ((RectTransform)roster.previous.transform).anchoredPosition -= Vector2.right * 140f;
             var rect = (RectTransform)roster.next.transform;
-            CabaretPauseMenu.SetAction(roster.next, "Далее", () => { roster.page++; roster.Refresh(); });
+            CabaretPauseMenu.SetAction(roster.next, L.T("Далее"), () => { roster.page++; roster.Refresh(); });
             rect.anchoredPosition += Vector2.right * (((RectTransform)popup.okButton.transform).rect.width + 12f);
             if (native) roster.Arrange();
             roster.Refresh();
@@ -316,7 +316,7 @@ namespace StarlightCabaret
             var area = popup.bodyTextMesh.rectTransform;
             list = new GameObject("Roster list", typeof(RectTransform)).GetComponent<RectTransform>(); list.SetParent(area, false);
             list.anchorMin = list.anchorMax = new Vector2(.5f, 1f); list.pivot = new Vector2(.5f, 1f); list.sizeDelta = new Vector2(620f, ListCapacity * ListRow); list.anchoredPosition = new Vector2(0, 70f);
-            foreach(var (text,x,width) in new (string,float,float)[]{("Игрок",-268,172),("Роль",-91,86),("Громкость у вас",0,120),("Для всех",132,150)}) {
+            foreach(var (text,x,width) in new (string,float,float)[]{(L.T("Игрок"),-268,172),(L.T("Роль"),-91,86),(L.T("Громкость у вас"),0,120),(L.T("Для всех"),132,150)}) {
                 var label=RowText(list,popup.bodyTextMesh,"Column "+text,x,width,10);label.text=text;label.color=new Color(.58f,.64f,.7f);
                 label.rectTransform.anchorMin=label.rectTransform.anchorMax=new Vector2(.5f,1);label.rectTransform.anchoredPosition=new Vector2(x,14);label.rectTransform.sizeDelta=new Vector2(width,20);
                 if(text=="Для всех")hostHeading=label;
@@ -351,7 +351,7 @@ namespace StarlightCabaret
             int capacity = list ? ListCapacity : Mathf.Max(1, Mathf.FloorToInt(area.rect.height / rowHeight));
             int pages = Mathf.Max(1, Mathf.CeilToInt((float)players.Length / capacity));
             page = Mathf.Clamp(page,0,pages-1);
-            body.text=players.Length==0?"Пока никого нет":"";
+            body.text=players.Length==0?L.T("Пока никого нет"):"";
             var backControl = popup.okButton.GetComponent<MenuSelectableElement>();
             var nextControl = next.GetComponent<MenuSelectableElement>();
             nextControl.interactable = page < pages-1;
@@ -366,7 +366,7 @@ namespace StarlightCabaret
             var previousControl=previous.GetComponent<MenuSelectableElement>();var previousNav=previousControl.navigation;previousNav.selectOnRight=backControl;previousControl.navigation=previousNav;
             nextControl.navigation = nextNav;
             var header = popup.GetComponent<MenuPage>();
-            string caption = NativeCabaretClient.Active ? "Игроки · " + players.Length : "Игроки";
+            string caption = NativeCabaretClient.Active ? L.T("Игроки · ") + players.Length : L.T("Игроки");
             header.menuHeader.text = pages == 1 ? caption : $"{caption} ({page + 1}/{pages})";
             var visible = players.Skip(page * capacity).Take(capacity).ToArray();
             foreach (var id in rows.Keys.Where(id => !visible.Any(p => p.ActorNumber == id)).ToArray())

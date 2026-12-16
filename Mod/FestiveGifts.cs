@@ -12,7 +12,7 @@ namespace StarlightCabaret
     {
         internal const int GiftDrink=4,GiftKinds=GiftDrink+6;
         internal static bool GiftSlots=>NativeCabaretClient.Implements("gift_slots");
-        internal static string GiftName(int kind)=>kind>=0&&kind<GiftDrink?Names[kind]:kind>=GiftDrink&&kind<GiftKinds?CabaretDrinks.Russian[kind-GiftDrink]:"подарок";
+        internal static string GiftName(int kind)=>kind>=0&&kind<GiftDrink?Names[kind]:kind>=GiftDrink&&kind<GiftKinds?CabaretDrinks.Russian[kind-GiftDrink]:L.T("подарок");
         internal static Texture2D GiftPicture(int kind)=>kind<GiftDrink?Picture(kind):CabaretDrinks.DrinkPicture(kind-GiftDrink);
         // The gift in one of my slots: its kind and whether it is toasted, or -1.
         internal static int GiftInSlot(int slot,int actor,out bool toasted)
@@ -34,7 +34,7 @@ namespace StarlightCabaret
         internal static void TakeGift(int slot,int kind)
         {
             if(!shop||!GiftSlots||slot<0||slot>=3)return;
-            if(PhysGrabber.instance&&PhysGrabber.instance.grabbed){shop.Notice("Сначала освободите руку");return;}
+            if(PhysGrabber.instance&&PhysGrabber.instance.grabbed){shop.Notice(L.T("Сначала освободите руку"));return;}
             shop.takeGiftSlot=slot;shop.takeGiftAt=Time.unscaledTime;shop.takeGiftTick=NativeCabaretClient.FestiveTick;shop.requestAt=Time.unscaledTime;
             NativeCabaretClient.PropAction(new JObject{{"action","festive_use"},{"mode","take"},{"kind",kind},{"slot",slot}});
         }
@@ -62,16 +62,16 @@ namespace StarlightCabaret
                 if(tick>(ulong)note["tick"]+(ulong)(NativeCabaretClient.TickHz*3))continue;
                 int kind=(int)note["kind"],count=(int)note["count"];if(kind<0||kind>=GiftKinds)continue;
                 bool got=((JArray)note["given"]).Any(a=>(int)a==me),full=((JArray)note["full"]).Any(a=>(int)a==me);
-                string from=(int)note["by"]==me?"Подарок себе":"Ведущий подарил вам";
+                string from=(int)note["by"]==me?L.T("Подарок себе"):L.T("Ведущий подарил вам");
                 bool slots=GiftSlots;
                 if(got)
                 {
                     int mine=0;for(int s=0;s<3;s++)if(GiftInSlot(s,me,out _)==kind)mine++;
                     string text=from+": "+GiftName(kind)+(count>1&&mine>1?" ×"+mine:"");
                     SemiFunc.UIFocusText(text,Color.white,new Color(1f,.85f,.3f),5f);
-                    Notice(text+(slots?" · в инвентаре, клавиши 1–3":" · клавиша "+(kind+6)));
+                    Notice(text+(slots?L.T(" · в инвентаре, клавиши 1–3"):L.T(" · клавиша ")+(kind+6)));
                 }
-                else if(full){string text="Ведущий раздал «"+GiftName(kind)+"», но "+(slots?"в вашем инвентаре нет места (3 из 3)":"ваша сумка полна (6 из 6)");SemiFunc.UIFocusText(text,Color.white,new Color(1f,.6f,.45f),5f);Notice(text);}
+                else if(full){string text=L.T("Ведущий раздал «")+GiftName(kind)+L.T("», но ")+(slots?L.T("в вашем инвентаре нет места (3 из 3)"):L.T("ваша сумка полна (6 из 6)"));SemiFunc.UIFocusText(text,Color.white,new Color(1f,.6f,.45f),5f);Notice(text);}
             }
             if(giftsSeen.Count>256)giftsSeen.Clear();
         }

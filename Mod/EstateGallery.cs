@@ -6,7 +6,7 @@ namespace StarlightCabaret
     internal sealed partial class EstateLife
     {
         static readonly Vector3 dial=V(-2.03f,1.53f,-7.93f);
-        static readonly string[] routes={"Мастерская лент","Почтовый архив","Билетная касса"};
+        static readonly string[] routes={L.T("Мастерская лент"),L.T("Почтовый архив"),L.T("Билетная касса")};
         readonly float[] strikes={-10,-10,-10};
         int route=-1;
         float until;
@@ -20,12 +20,12 @@ namespace StarlightCabaret
                     route=(route+1)%routes.Length;until=Time.time+45;
                     CabaretPlugin.Active?.Foley?.PlayNote(route,.22f);
                 }
-                hint=key+"   Показать путь   •   "+routes[(route+1)%routes.Length];
-                if(Time.time<until)hint="По огонькам → "+routes[route]+"     "+hint;
+                hint=key+L.T("   Показать путь   •   ")+routes[(route+1)%routes.Length];
+                if(Time.time<until)hint=L.T("По огонькам → ")+routes[route]+"     "+hint;
                 return true;
             }
             if((pos-foxAt-Y*.63f).sqrMagnitude<1.7f){
-                hint=key+"   Погладить лисёнка";
+                hint=key+L.T("   Погладить лисёнка");
                 if(pressed && Time.time-foxTime>.48f){
                     foxTime=Time.time;CabaretPlugin.Active?.Foley?.PlayNote(3,.18f);
                 }

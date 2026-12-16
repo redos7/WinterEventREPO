@@ -182,7 +182,7 @@ namespace StarlightCabaret
             var app=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
             app.Server=host;app.Port=chosen.Port;app.UseNameServer=true;app.FixedRegion="europe";app.Protocol=ConnectionProtocol.Udp;app.AuthMode=AuthModeOption.Auth;app.EnableProtocolFallback=false;app.ProxyServer=null;
             app.AppVersion=DataDirector.instance.PhotonVersionGet()+".native1";
-            status="Подключение к серверу…";
+            status=L.T("Подключение к серверу…");
             if(!client.ConnectUsingSettings(app))Fail("Could not start native connection");
         }
         void Update()
@@ -197,7 +197,7 @@ namespace StarlightCabaret
             if(quiet>QuietNotice)
             {
                 if(quietSince<0){quietSince=received;quietSpells++;Debug.LogWarning("[Native Cabaret] the world has gone quiet ("+quiet.ToString("F1")+" s); waiting, not leaving");}
-                if(Time.unscaledTime>=nextQuietNote){nextQuietNote=Time.unscaledTime+1;try{SemiFunc.UIFocusText("Связь с сервером прервалась — ждём ("+Mathf.FloorToInt(quiet)+" с)",Color.white,new Color(1f,.72f,.3f),1.2f);}catch(Exception){}}
+                if(Time.unscaledTime>=nextQuietNote){nextQuietNote=Time.unscaledTime+1;try{SemiFunc.UIFocusText(L.T("Связь с сервером прервалась — ждём (")+Mathf.FloorToInt(quiet)+L.T(" с)"),Color.white,new Color(1f,.72f,.3f),1.2f);}catch(Exception){}}
             }
             else if(quietSince>=0){Debug.Log("[Native Cabaret] the world is back after "+(received-quietSince).ToString("F1")+" s quiet (spell "+quietSpells+")");quietSince=-1;}
             if(!viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated||!PlayerController.instance||!PlayerController.instance.rb)return;
@@ -521,7 +521,7 @@ namespace StarlightCabaret
                 Instance.SendProperty(key,pair.Value,values[key]);return true;
             }
             if(values.Count==1)foreach(var pair in values)if(pair.Key is string key&&key=="StarlightCabaret.loop.direction"){Instance.SendProperty(key,null,pair.Value);return true;}
-            Instance.status="Сервер не знает такого действия";return false;
+            Instance.status=L.T("Сервер не знает такого действия");return false;
         }
         void SendProperty(string key,object expected,object value)=>Send(new JObject{{"op","action"},{"value",new JObject{{"action","property"},{"key",key},{"expected",expected==null?JValue.CreateNull():JToken.FromObject(expected)},{"value",JToken.FromObject(value)}}}});
         void ApplyProperties()
@@ -546,7 +546,7 @@ namespace StarlightCabaret
             GameManager.instance.SetConnectRandom(false);GameManager.instance.SetGameMode(0);GameManager.instance.localTest=true;
             RunManager.instance.ResetProgress();StatsManager.instance.SaveFileCreate("NATIVE_VIEW",true);
             CabaretLevel.Register(RunManager.instance);RunManager.instance.levelCurrent=RunManager.instance.levels.First(l=>l&&l.name=="Level - Starlight Cabaret");
-            viewing=true;status="Загрузка мира…";SceneManager.LoadSceneAsync("Reload");
+            viewing=true;status=L.T("Загрузка мира…");SceneManager.LoadSceneAsync("Reload");
         }
         internal static bool LeaveRequested(){if(!Instance||!Instance.requested)return false;Instance.StartCoroutine(Instance.Leave(null));return true;}
         void Fail(string error){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error));}
@@ -570,17 +570,17 @@ namespace StarlightCabaret
         }
         void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
         void OnGUI(){if(!requested||!enabledSetting.Value)return;
-            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Сервер событий • выберите комнату");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+(Locked(room.Name)?"   ["+RoomPasswordPrompt.T("пароль","password")+"]":"")+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("Открытых комнат нет. Вход открывает администратор.");GUILayout.EndScrollView();if(GUILayout.Button("Назад",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
+            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label(L.T("Сервер событий • выберите комнату"));roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+(Locked(room.Name)?"   ["+RoomPasswordPrompt.T(L.T("пароль"),"password")+"]":"")+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label(L.T("Открытых комнат нет. Вход открывает администратор."));GUILayout.EndScrollView();if(GUILayout.Button(L.T("Назад"),GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
             // Only while it is getting in: once in the room this box stood over the game's own top left all evening (the
             // players and their count are on the pause menu's «Игроки» page).
-            if(!Active)GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"СЕРВЕР СОБЫТИЙ"+(server!=null?" · "+server.Name:"")+" • "+status);
+            if(!Active)GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),L.T("СЕРВЕР СОБЫТИЙ")+(server!=null?" · "+server.Name:"")+" • "+status);
         }
         public void OnConnected(){}
         public void OnConnectedToMaster()
         {
             // Back from a GameServer refusal (Photon returns to the master by itself): a typed password goes straight in.
             if(passwordEnter.HasValue){var e=passwordEnter.Value;passwordEnter=null;EnterRoom(e.room,e.password,e.keep);return;}
-            status="Загрузка списка комнат…";choosing=!PasswordPending;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");
+            status=L.T("Загрузка списка комнат…");choosing=!PasswordPending;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");
         }
         // ---- room passwords (RoomPassword.cs): asked only for a room the server marks native_locked, or that refused us
         (string room,short code,string message)? passwordRetry;(string room,string password,bool keep)? passwordEnter;string joinRoom,joinPassword;bool joinKeep;
@@ -595,17 +595,17 @@ namespace StarlightCabaret
         }
         void AskPassword(string name,short code,string message)
         {
-            choosing=false;status="Пароль комнаты…";var kept=RoomPasswords.Recall(ServerKey,name);
+            choosing=false;status=L.T("Пароль комнаты…");var kept=RoomPasswords.Recall(ServerKey,name);
             RoomPasswordPrompt.Open(name,server!=null?(string.IsNullOrEmpty(server.Name)?server.Address:server.Name):"",RoomPasswords.Reason(code,message),code==RoomPasswords.Wrong||code==RoomPasswords.Throttled,
                 code==RoomPasswords.Wrong?"":kept,kept!=null,
                 (password,keep)=>{if(client==null||returning)return;
                     if(client.State==ClientState.ConnectedToMasterServer||client.State==ClientState.JoinedLobby)EnterRoom(name,password,keep);
-                    else{passwordEnter=(name,password,keep);status="Вход в комнату…";deadline=Time.unscaledTime+20;}},
+                    else{passwordEnter=(name,password,keep);status=L.T("Вход в комнату…");deadline=Time.unscaledTime+20;}},
                 ()=>{if(!returning)StartCoroutine(Leave(null));});
         }
         void EnterRoom(string name,string password,bool keep)
         {
-            choosing=false;deadline=Time.unscaledTime+20;status="Вход в комнату…";joinRoom=name;joinPassword=password;joinKeep=keep;
+            choosing=false;deadline=Time.unscaledTime+20;status=L.T("Вход в комнату…");joinRoom=name;joinPassword=password;joinKeep=keep;
             var props=new Props{{(byte)255,client.NickName}};
             // Photon sends the local player's own properties with JoinGame on the GameServer: the password rides there, once.
             client.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
@@ -626,7 +626,7 @@ namespace StarlightCabaret
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
             if(!(p["native_tick_hz"] is int hz)||hz!=(int)PhysicsTickHz||!(p["native_motor"] is int version)||version!=MotorProfile)
-            {Fail("Несовместимая физика сервера: нужен профиль PhysX 50 Гц версии 2.20 или новее. Обновите мод и сервер вместе.");return;}
+            {Fail(L.T("Несовместимая физика сервера: нужен профиль PhysX 50 Гц версии 2.20 или новее. Обновите мод и сервер вместе."));return;}
             TickHz=PhysicsTickHz;
             predictionSupported=p["native_motion_ack"] is bool supported&&supported;
             prediction.StockMotor=false;prediction.Stock2=true;prediction.Ice=world=>Implements("ice")&&CabaretPlugin.Active&&CabaretPlugin.Active.Icy(world);
@@ -712,7 +712,7 @@ namespace StarlightCabaret
                 if(active)CabaretDrinks.Receive(state["drinks"] as JArray,next["drinks"] as JArray,tick);
                 if(active)StallDressing.ReceiveCat(next["festive"],tick);
                 if(!active||tick>=serverTick)motionTick=tick;
-                if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status="Звёздное кабаре • миром управляет сервер";
+                if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status=L.T("Звёздное кабаре • миром управляет сервер");
                 // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
                 if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber),next["map"]);
                 if(!active){active=true;quietSince=-1;if(predictionSupported){var own=next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber);prediction.Authoritative(client.LocalPlayer.ActorNumber,V(own["position"]),V(own["velocity"]),(bool?)own["crouched"]==true,(ushort)((uint)own["ack"]&0xffff),own["seat"].Type!=JTokenType.Null);}StartCoroutine(Boot(generation));}
@@ -808,7 +808,7 @@ namespace StarlightCabaret
         {
             client?.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
             // A password room: ask (again) once Photon is back at the master, instead of leaving. Not from inside this callback.
-            if(RoomPasswords.IsRefusal(code)&&joinRoom!=null){passwordRetry=(joinRoom,code,error);status="Пароль комнаты…";return;}
+            if(RoomPasswords.IsRefusal(code)&&joinRoom!=null){passwordRetry=(joinRoom,code,error);status=L.T("Пароль комнаты…");return;}
             Fail("Native join failed: "+error);
         }
         public void OnCreateRoomFailed(short code,string error)=>Fail(error);

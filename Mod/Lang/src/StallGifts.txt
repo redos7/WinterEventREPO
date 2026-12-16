@@ -1,0 +1,70 @@
+= Сбросить
+> Reset
+= Отмена
+> Cancel
+= сколько влезет, до 3
+> as many as fit, up to 3
+= Выдать команде
+> Give to a team
+= Напиток: 
+> Drink: 
+= Найти игрока по имени
+> Find a player by name
+= Выдать игроку
+> Give to a player
+= Другой команде
+> Another team
+= Найти…
+> Find…
+= До 3
+> Up to 3
+=  (до 3)
+>  (up to 3)
+=  — сколько влезло)
+>  got as many as fit)
+= Лавка · кому подарить
+> Shop · who gets the gift
+= по 1
+> 1 each
+= игроку 
+> to player 
+= команде «
+> team "
+= игроку|игрокам|игрокам
+> player|players
+=  (у 
+>  (
+= Поиск: «
+> Search: "
+= Сколько: 
+> How many: 
+= выдать «
+> give "
+=  · свободно слотов: 
+>  · free slots: 
+= Найти игрока
+> Find a player
+=  · подарок ложится в свободный слот инвентаря (1–3); у кого все 3 заняты — пропуск
+>  · the gift goes into a free inventory slot (1–3); anyone with all 3 full is skipped
+= команде 
+> team 
+=   Никого с таким именем
+>   Nobody with that name
+= выберите игрока в списке
+> pick a player in the list
+= Лавка · подарки
+> Shop · gifts
+= Этот сервер ещё не умеет выдавать подарки в инвентарь — нужен мир 2.25
+> This server can't put gifts into inventories yet — it needs world 2.25
+=  · в лавке 
+>  · in the shop 
+= Игроку…
+> To a player…
+= Выдать всем
+> Give to everyone
+= Кому: 
+> To: 
+= всем в зале: 
+> everyone in the hall: 
+= Выбрать
+> Select

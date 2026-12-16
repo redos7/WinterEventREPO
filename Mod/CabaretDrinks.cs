@@ -15,7 +15,7 @@ namespace StarlightCabaret
     internal sealed class CabaretDrinks : IDisposable
     {
         internal static readonly string[] Names={"Cocoa with marshmallows","Heart latte","Lemon tea","Mulled wine","Sparkling wine","Cranberry cocktail"};
-        internal static readonly string[] Russian={"Какао с маршмеллоу","Латте","Чай с лимоном","Глинтвейн","Игристое","Клюквенный коктейль"};
+        internal static readonly string[] Russian={L.T("Какао с маршмеллоу"),L.T("Латте"),L.T("Чай с лимоном"),L.T("Глинтвейн"),L.T("Игристое"),L.T("Клюквенный коктейль")};
         // What is in each: its colour, how high it stands in the vessel and how wide (metres, the model's own), and where the vessel's axis is.
         static readonly Color[] Liquid={new Color(.33f,.20f,.13f),new Color(.70f,.53f,.37f),new Color(.74f,.47f,.12f),new Color(.42f,.05f,.10f),new Color(.93f,.84f,.52f),new Color(.72f,.09f,.24f)};
         static readonly Vector3[] Surface={new Vector3(.002f,.136f,.055f),new Vector3(-.021f,.147f,.105f),new Vector3(-.017f,.123f,.080f),new Vector3(-.001f,.134f,.047f),new Vector3(-.001f,.222f,.029f),new Vector3(0,.158f,.054f)};
@@ -285,10 +285,10 @@ namespace StarlightCabaret
             {
                 var gesture=PropThrow.Hand(input,key,sips>0?SipWindow:0);
                 if(gesture==PropThrow.Gesture.Tap&&sips>0)NativeCabaretClient.Drink("drink_sip",mine);
-                hint=Russian[mine%6]+(gesture==PropThrow.Gesture.Gathering?"  •  "+PropThrow.Gathering(key):sips>0?"  •  "+key+": глоток (осталось "+sips+")  •  держать "+key+": бросить":"  •  пусто  •  держать "+key+": бросить");
+                hint=Russian[mine%6]+(gesture==PropThrow.Gesture.Gathering?"  •  "+PropThrow.Gathering(key):sips>0?"  •  "+key+L.T(": глоток (осталось ")+sips+L.T(")  •  держать ")+key+L.T(": бросить"):L.T("  •  пусто  •  держать ")+key+L.T(": бросить"));
                 return true;
             }
-            hint=Russian[mine%6]+(sips>0?"  •  "+key+": глоток (осталось "+sips+")  •  держать "+key+": выплеснуть":"  •  пусто — на столе наполнится снова");
+            hint=Russian[mine%6]+(sips>0?"  •  "+key+L.T(": глоток (осталось ")+sips+L.T(")  •  держать ")+key+L.T(": выплеснуть"):L.T("  •  пусто — на столе наполнится снова"));
             if(sips<=0){held=-1;return true;}
             if(Input.GetKeyDown(key)){held=Time.unscaledTime;thrown=false;}
             if(held>=0&&!thrown&&Input.GetKey(key)&&Time.unscaledTime-held>.45f){thrown=true;NativeCabaretClient.Drink("drink_splash",mine);}
@@ -307,9 +307,9 @@ namespace StarlightCabaret
             // Facing the stall, not walking past with one's back to it.
             var eye=Camera.main.transform;var toward=hut-eye.position;toward.y=0;var looking=eye.forward;looking.y=0;
             if(Vector3.Dot(looking.normalized,toward.normalized)<.45f)return false;
-            if(Time.unscaledTime-boughtAt<6f&&boughtKind>=0){hint=Russian[boughtKind]+" — на прилавке, берите";return true;}
+            if(Time.unscaledTime-boughtAt<6f&&boughtKind>=0){hint=Russian[boughtKind]+L.T(" — на прилавке, берите");return true;}
             int tokens=NativeCabaretClient.Tokens;
-            hint=key+"   Лавка: напитки и праздник   •   у вас "+MapCoins.Count(tokens);
+            hint=key+L.T("   Лавка: напитки и праздник   •   у вас ")+MapCoins.Count(tokens);
             if(pressed&&!CabaretStallMenu.Shown)CabaretStallMenu.Open(this);
             return true;
         }

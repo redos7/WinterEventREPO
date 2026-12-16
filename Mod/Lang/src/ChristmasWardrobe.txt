@@ -1,0 +1,98 @@
+= Ведущая · карнавал
+> Host · carnival
+= Оператор · ретро
+> Operator · retro
+= Полюс
+> Pole
+= Оператор · полевая съёмка
+> Operator · field shoot
+= Северная фея
+> Northern Fairy
+= Ведущий · дирижёр
+> Host · conductor
+= Гала
+> Gala
+= Нуар
+> Noir
+= Конферансье
+> Compère
+= Дива
+> Diva
+= Тюлень на коньках
+> Skating Seal
+= Ведущий · парадный фрак
+> Host · full tailcoat
+= Пряничный домик
+> Gingerbread House
+= Кошка с бубенчиком
+> Cat with a Bell
+= Звездочёт
+> Stargazer
+= Маэстро
+> Maestro
+= DJ · морская дива
+> DJ · sea diva
+= Снежная зайка
+> Snow Bunny
+= Эфир
+> On Air
+= Пикми
+> Pick-Me
+= DJ · панк
+> DJ · punk
+= Маскарад
+> Masquerade
+= Аврора
+> Aurora
+= Миссис Клаус
+> Mrs. Claus
+= Зимняя карусель
+> Winter Carousel
+= Мятное какао
+> Mint Cocoa
+= Оператор · трансляция
+> Operator · broadcast
+= Похититель подарков
+> Gift Thief
+= Винил
+> Vinyl
+= Оператор · радар
+> Operator · radar
+= DJ · ретро-бомбер
+> DJ · retro bomber
+= Лебединая королева
+> Swan Queen
+= DJ · неоновый футуризм
+> DJ · neon future
+= Неоновая e-girl
+> Neon E-girl
+= DJ · светлый свитер
+> DJ · light sweater
+= Сирена
+> Siren
+= Оператор · режиссёр
+> Operator · director
+= Ирис
+> Iris
+= Оператор · экспедиция
+> Operator · expedition
+= Ведущий · белое золото
+> Host · white gold
+= Ня
+> Nya
+= Ведущий · вечерний костюм
+> Host · evening suit
+= Репортёр
+> Reporter
+= Импульс
+> Pulse
+= Искра
+> Spark
+= Ёлочный экспресс
+> Christmas Tree Express
+= Призма
+> Prism
+= Дива кабаре
+> Cabaret Diva
+= Ведущая · джаз
+> Host · jazz

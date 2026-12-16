@@ -59,11 +59,11 @@ namespace StarlightCabaret
             if(store)
             {
                 if(NativeProps.InHand!=prop||StoredItem(slot)!=null)return;
-                if(Burning(NativeCabaretClient.Festive,prop)){shop.Notice("Дождитесь, пока бенгальский огонь догорит");return;}
+                if(Burning(NativeCabaretClient.Festive,prop)){shop.Notice(L.T("Дождитесь, пока бенгальский огонь догорит"));return;}
             }
             else
             {
-                if(PhysGrabber.instance&&PhysGrabber.instance.grabbed){shop.Notice("Сначала освободите руку");return;}
+                if(PhysGrabber.instance&&PhysGrabber.instance.grabbed){shop.Notice(L.T("Сначала освободите руку"));return;}
                 shop.takeProp=prop;shop.takeUntil=Time.unscaledTime+3;
             }
             shop.requestAt=Time.unscaledTime;
@@ -87,33 +87,33 @@ namespace StarlightCabaret
                 // Roasting is held over the fire, nothing to press: say how it is doing; a golden one is the one to eat.
                 bool burning=state["heat"]["roast"] is JArray rs&&rs.Any(r=>(int)r["prop"]==prop&&((bool?)r["burning"]??false));
                 canUse=Toasted(item)&&!burning;
-                action=burning?"Горит! Встряхните, чтобы задуть":"Маршмеллоу "+RoastStage(roastLevel)+(Toasted(item)?"  •  "+key+"  Съесть":"  •  держите над огнём");
+                action=burning?L.T("Горит! Встряхните, чтобы задуть"):L.T("Маршмеллоу ")+RoastStage(roastLevel)+(Toasted(item)?"  •  "+key+L.T("  Съесть"):L.T("  •  держите над огнём"));
             }
             else if(fireWorld&&kind==1&&!lit)
             {
                 var root=NativeProps.Claim(prop,out _);
                 bool near=root&&NearFlame(state,root.position);
-                canUse=near;action=near?key+"  Зажечь от огня":"Поднесите к огню, чтобы зажечь";
+                canUse=near;action=near?key+L.T("  Зажечь от огня"):L.T("Поднесите к огню, чтобы зажечь");
             }
             else if(kind==Marshmallow&&!Toasted(item))
             {
                 var root=NativeProps.Claim(prop,out _);
                 bool near=root&&ClosestFire(state,root.position,out _);
                 canUse=canUse&&near;
-                action=roast.HasValue?"Жарится  "+Mathf.FloorToInt(100*RoastProgress(NativeCabaretClient.FestiveTick,roast.Value))+"%":near?key+"  Поджарить":"Поднесите маршмеллоу к огню";
+                action=roast.HasValue?L.T("Жарится  ")+Mathf.FloorToInt(100*RoastProgress(NativeCabaretClient.FestiveTick,roast.Value))+"%":near?key+L.T("  Поджарить"):L.T("Поднесите маршмеллоу к огню");
             }
             else if(kind==Petard)
             {
                 bool pack=PetardLook(state,prop)==FestiveItemArt.CrackerPack,burning=PetardLit(state,prop);
                 bool flame=!pack&&!burning&&PetardFlameNear(state,prop);
                 lit=burning;canUse=!burning&&(pack||flame);
-                action=pack?key+"  Открыть пачку":burning?"Фитиль горит — бросайте!":flame?key+"  Поджечь фитиль":"Поднесите фитиль к огню";
+                action=pack?key+L.T("  Открыть пачку"):burning?L.T("Фитиль горит — бросайте!"):flame?key+L.T("  Поджечь фитиль"):L.T("Поднесите фитиль к огню");
             }
-            else action=lit?"Горит":key+"  "+(kind==0?"Дёрнуть хлопушку":kind==1?"Зажечь огонь":kind==Confetti?"Рассыпать конфетти":"Съесть маршмеллоу");
+            else action=lit?L.T("Горит"):key+"  "+(kind==0?L.T("Дёрнуть хлопушку"):kind==1?L.T("Зажечь огонь"):kind==Confetti?L.T("Рассыпать конфетти"):L.T("Съесть маршмеллоу"));
             var gesture=PropThrow.Available?PropThrow.Hand(input,key,.45f):PropThrow.Gesture.None;
             if(canUse&&(PropThrow.Available?gesture==PropThrow.Gesture.Tap:pressed))
             {physicalUseFrame=Time.frameCount;physicalUseProp=prop;}
-            hint=gesture==PropThrow.Gesture.Gathering?PropThrow.Gathering(key):action+(PropThrow.Available?"   •   держать "+key+"  Бросить":"")+(lit?"":"   •   клавиша слота  Убрать");
+            hint=gesture==PropThrow.Gesture.Gathering?PropThrow.Gathering(key):action+(PropThrow.Available?L.T("   •   держать ")+key+L.T("  Бросить"):"")+(lit?"":L.T("   •   клавиша слота  Убрать"));
             return true;
         }
         int physicalUseFrame=-1,physicalUseProp=-1;
@@ -127,7 +127,7 @@ namespace StarlightCabaret
         // 2.25: the roast the world reports for each marshmallow (FireWorld fills it from festive.heat).
         internal static readonly Dictionary<int,float> FireRoast=new Dictionary<int,float>();
         internal static Transform ActiveModel(int prop)=>shop?shop.PhysicalFestiveModel(prop):null;
-        static string RoastStage(float r)=>r>=1f?"подгорел":r>=.65f?"румяный":r>=.35f?"золотистый":r>.04f?"теплеет":"белый";
+        static string RoastStage(float r)=>r>=1f?L.T("подгорел"):r>=.65f?L.T("румяный"):r>=.35f?L.T("золотистый"):r>.04f?L.T("теплеет"):L.T("белый");
         // Whether the world can light a sparkler here: a fire's flame, a lit candle or another burning sparkler near it.
         static bool NearFlame(JObject state,Vector3 at)
         {
@@ -193,24 +193,24 @@ namespace StarlightCabaret
             if(orderedKind>=0)
             {
                 if(Time.unscaledTime>orderUntil)orderedKind=-1;
-                else if(NativeCabaretClient.Tokens<beforeOrder){Notice(Names[orderedKind]+" — возьмите с прилавка");orderedKind=-1;}
+                else if(NativeCabaretClient.Tokens<beforeOrder){Notice(Names[orderedKind]+L.T(" — возьмите с прилавка"));orderedKind=-1;}
             }
             float errorAt=NativeCabaretClient.LastErrorAt;
             if(errorAt>=requestAt&&errorAt-requestAt<3&&errorAt>reportedAt&&Time.unscaledTime-errorAt<2)
             {
                 reportedAt=errorAt;
                 string msg=NativeCabaretClient.LastError switch{
-                    "festive_sold_out"=>"Товар пока закончился", "counter_full"=>"Сначала освободите прилавок",
-                    "slot_full"=>"Этот слот уже занят", "slot_changed"=>"Содержимое слота изменилось",
-                    "item_lit"=>"Дождитесь, пока огонь догорит", "drop_blocked"=>"Освободите место перед собой",
-                    "no_aim"=>"Посмотрите на свободное место перед собой", "already_holding"=>"Сначала освободите руку",
-                    "out_of_reach"=>"Подойдите ближе",
-                    "needs_flame"=>"Поднесите фитиль к огню или к бенгальскому огню",
-                    "petards_off"=>"Петарды на этот вечер отключены ведущим", "petards_here"=>"Здесь петарды зажигать нельзя",
-                    "prop_busy"=>"Предмет держит другой игрок", "festive_cooldown"=>"Дождитесь окончания эффекта",
-                    "festive_busy"=>"Слишком много эффектов. Попробуйте ещё раз", "no_tokens"=>"Не хватает монет",
-                    "gift_pool_busy"=>"Таких подарков сейчас слишком много в руках у гостей — попробуйте чуть позже",
-                    "cannot_use"=>"Сейчас нельзя достать предмет", _=>null
+                    "festive_sold_out"=>L.T("Товар пока закончился"), "counter_full"=>L.T("Сначала освободите прилавок"),
+                    "slot_full"=>L.T("Этот слот уже занят"), "slot_changed"=>L.T("Содержимое слота изменилось"),
+                    "item_lit"=>L.T("Дождитесь, пока огонь догорит"), "drop_blocked"=>L.T("Освободите место перед собой"),
+                    "no_aim"=>L.T("Посмотрите на свободное место перед собой"), "already_holding"=>L.T("Сначала освободите руку"),
+                    "out_of_reach"=>L.T("Подойдите ближе"),
+                    "needs_flame"=>L.T("Поднесите фитиль к огню или к бенгальскому огню"),
+                    "petards_off"=>L.T("Петарды на этот вечер отключены ведущим"), "petards_here"=>L.T("Здесь петарды зажигать нельзя"),
+                    "prop_busy"=>L.T("Предмет держит другой игрок"), "festive_cooldown"=>L.T("Дождитесь окончания эффекта"),
+                    "festive_busy"=>L.T("Слишком много эффектов. Попробуйте ещё раз"), "no_tokens"=>L.T("Не хватает монет"),
+                    "gift_pool_busy"=>L.T("Таких подарков сейчас слишком много в руках у гостей — попробуйте чуть позже"),
+                    "cannot_use"=>L.T("Сейчас нельзя достать предмет"), _=>null
                 };
                 if(msg!=null)Notice(msg);
             }

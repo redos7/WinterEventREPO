@@ -253,7 +253,7 @@ namespace StarlightCabaret
         void Fill()
         {
             DeskKit.Say(empty,Count==0?Empty:"");
-            DeskKit.Say(more,Count>visible?(From+1)+"–"+Mathf.Min(Count,From+visible)+" из "+Count+"":"");
+            DeskKit.Say(more,Count>visible?(From+1)+"–"+Mathf.Min(Count,From+visible)+L.T(" из ")+Count+"":"");
             bool rebuilt=false;
             for(int i=0;i<visible;i++)
             {

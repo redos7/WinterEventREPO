@@ -13,7 +13,7 @@ namespace StarlightCabaret
     internal sealed partial class FestiveShop : MonoBehaviour
     {
         // The fifth (2.25) is shown only by a world that sells it (prices has five): a packet of three firecrackers.
-        internal static readonly string[] Names={"Хлопушка","Бенгальский огонь","Снежное конфетти","Маршмеллоу","Петарды"};
+        internal static readonly string[] Names={L.T("Хлопушка"),L.T("Бенгальский огонь"),L.T("Снежное конфетти"),L.T("Маршмеллоу"),L.T("Петарды")};
         static readonly int[] DefaultPrices = { 1, 2, 1, 1, 2 };
         internal const int DrinkPrice = 1;
         // Before joining, show the printed catalogue. A shorter server list describes an older shop.

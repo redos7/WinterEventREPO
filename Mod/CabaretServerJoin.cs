@@ -44,6 +44,8 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(MenuPageMain), "Start"), HarmonyPostfix]
         static void AddMenuButton(MenuPageMain __instance)
         {
+            try{CabaretPlugin.Active?.Config.Reload();}catch(System.Exception){}
+            L.Refresh();
             ResetRedirect();
             if (NativeCabaretClient.Enabled) return;
             var button = CabaretJoinButton.Create(__instance);

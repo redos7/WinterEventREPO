@@ -21,10 +21,10 @@ namespace StarlightCabaret
             AccessTools.FieldRefAccess<MenuManager, RectTransform>("currentMenuIDTransform");
         static readonly string[] Roles =
         {
-            "Щелкунчик-капельмейстер", "Пряничный пекарь", "Звёздная хористка", "Балерина-драже", "Заводной игрушечник",
-            "Олений глашатай", "Фонарщица сияния", "Цветочница", "Рождественский дед", "Снегурочка",
+            L.T("Щелкунчик-капельмейстер"), L.T("Пряничный пекарь"), L.T("Звёздная хористка"), L.T("Балерина-драже"), L.T("Заводной игрушечник"),
+            L.T("Олений глашатай"), L.T("Фонарщица сияния"), L.T("Цветочница"), L.T("Рождественский дед"), L.T("Снегурочка"),
         };
-        static readonly string[] TabNames = { "Гости", "Гостьи", "DJ", "Оператор", "Ведущий" };
+        static readonly string[] TabNames = { L.T("Гости"), L.T("Гостьи"), "DJ", L.T("Оператор"), L.T("Ведущий") };
         static readonly int[][] Pages = Enumerable.Range(0, TabNames.Length).Select(tab =>
             Enumerable.Range(0, ChristmasWardrobe.Options.Count)
                 .Where(i => ChristmasWardrobe.Category(i + 1) == tab).ToArray()).ToArray();
@@ -65,7 +65,7 @@ namespace StarlightCabaret
                 if (!openPicker.Closing && openPicker.isActiveAndEnabled) return;
                 openPicker.ReleasePreview();
             }
-            MenuManager.instance.PagePopUp("Костюмы", Color.white, "", "Назад", false);
+            MenuManager.instance.PagePopUp(L.T("Костюмы"), Color.white, "", L.T("Назад"), false);
             var popup = MenuPagePopUp.instance;
             var picker = popup.gameObject.AddComponent<CabaretSkinPicker>();
             openPicker = picker;
@@ -107,7 +107,7 @@ namespace StarlightCabaret
             var back = popup.okButton;
             back.resizeButton = false;
             Place((RectTransform)back.transform, GridLeft + GridWidth / 2 - 56f, GridTop - GridHeight - Gap - 35f, 112f, 30f);
-            CabaretPauseMenu.SetAction(back, "Назад", popup.ButtonEvent);
+            CabaretPauseMenu.SetAction(back, L.T("Назад"), popup.ButtonEvent);
             BuildPreview(back);
             SwitchCategory(ChristmasWardrobe.Allowed(wardrobe.Selected) ? ChristmasWardrobe.Category(wardrobe.Selected) : 0);
             if (selectionBox) selectionBox.transform.SetAsLastSibling();
@@ -182,7 +182,7 @@ namespace StarlightCabaret
             status.alignment = TextAlignmentOptions.Center;
             status.color = new Color(1f, .86f, .4f, 1);
             status.raycastTarget = false;
-            status.text = "<mark=#000000C0> НАДЕТ </mark>";
+            status.text = L.T("<mark=#000000C0> НАДЕТ </mark>");
         }
 
         void BuildPreview(MenuButton template)
@@ -215,7 +215,7 @@ namespace StarlightCabaret
                 return button;
             }
             turnLeft = Control("Turn costume left", "‹", PreviewLeft, 46, () => preview.Turn(-35));
-            step = Control("Costume step", "Шаг", PreviewLeft + 50, PreviewWidth - 100, preview.Step);
+            step = Control("Costume step", L.T("Шаг"), PreviewLeft + 50, PreviewWidth - 100, preview.Step);
             turnRight = Control("Turn costume right", "›", PreviewLeft + PreviewWidth - 46, 46, () => preview.Turn(35));
         }
 
@@ -287,7 +287,7 @@ namespace StarlightCabaret
                 cards[i].gameObject.SetActive(visible);
                 bool allowed=ChristmasWardrobe.Allowed(i+1);
                 bool selected = i + 1 == wardrobe.Selected && allowed;
-                equipped[i].text=allowed ? "<mark=#000000C0> НАДЕТ </mark>" : "<mark=#000000C0> НУЖНА РОЛЬ </mark>";
+                equipped[i].text=allowed ? L.T("<mark=#000000C0> НАДЕТ </mark>") : L.T("<mark=#000000C0> НУЖНА РОЛЬ </mark>");
                 cards[i].colorNormal = selected ? popup.okButton.colorHover : allowed ? popup.okButton.colorNormal : new Color(.25f,.27f,.30f,1);
                 equipped[i].enabled = selected || !allowed;
                 frames[i].color = selected ? new Color(1f, .8f, .32f, 1) : new Color(1, 1, 1, .12f);

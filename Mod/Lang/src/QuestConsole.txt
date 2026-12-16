@@ -1,0 +1,46 @@
+= Фейерверк
+> Fireworks
+= Время
+> Time
+= Люди
+> People
+= Сцена
+> Stage
+= Очки
+> Points
+= Камеры
+> Cameras
+= ВЕДУЩИЙ · 
+> HOST · 
+= ОПЕРАТОР · 
+> OPERATOR · 
+= Салют · 
+> Fireworks · 
+= Длительность следующего салюта · 8–60 с
+> Length of the next fireworks · 8–60 s
+= Смотрите вверх над сценой · Esc — закрыть
+> Look up above the stage · Esc to close
+= Салют над сценой · 
+> Fireworks over the stage · 
+= Ещё раз «Точно?» — 
+> "Sure?" once more — 
+= Tab — разделы · PgUp/PgDn — страницы · Esc — закрыть
+> Tab: sections · PgUp/PgDn: pages · Esc: close
+= Отпустите над карточкой комнаты или командой
+> Drop it on a room card or a team
+=  или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть
+>  or Tab: sections · wheel, PgUp/PgDn: pages · Esc: close
+= колесо, PgUp/PgDn — список · Esc — закрыть
+> wheel, PgUp/PgDn: list · Esc: close
+= Сервер отказал: 
+> The server refused: 
+= лёгкий
+> easy
+= обычный
+> normal
+= сложный
+> hard
+= Название команды 
+> Team name 
+= Готово
+> Done

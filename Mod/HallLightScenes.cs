@@ -28,8 +28,8 @@ namespace StarlightCabaret
         // The hall's own lamps: what «Яркость зала» turns down. The stage's light and the fixtures of a show are not.
         static readonly bool[] Dimmable = { true, true, true, true, false, true, true, true, false, false, false, false, false, false, true, true, false, false };
         internal static readonly string[] Ids = { "evening", "concert", "cinema", "dance", "slow_dance", "full_light" };
-        internal static readonly string[] Names = { "Вечер", "Концерт", "Кино", "Танцы", "Медленный танец", "Полный свет" };
-        static readonly string[] Hints = { "обычный свет вечера", "сцена в свете, пушка на ведущем", "зал гаснет для экрана", "лучи и зеркальный шар", "полумрак и свечи", "для объявлений и наград" };
+        internal static readonly string[] Names = { L.T("Вечер"), L.T("Концерт"), L.T("Кино"), L.T("Танцы"), L.T("Медленный танец"), L.T("Полный свет") };
+        static readonly string[] Hints = { L.T("обычный свет вечера"), L.T("сцена в свете, пушка на ведущем"), L.T("зал гаснет для экрана"), L.T("лучи и зеркальный шар"), L.T("полумрак и свечи"), L.T("для объявлений и наград") };
         static readonly float[][] Looks =
         {
             //          House Amber Cand  Wash  Key   Garl  Pool  Tree  Star  Amb   Back  Foll  Movr  Ball  Colr  Flood Brth  Chase
@@ -237,23 +237,23 @@ namespace StarlightCabaret
         internal static string Page(List<(string text, (string label, UnityAction action)[] buttons)> lines, Action refresh)
         {
             var none = Array.Empty<(string, UnityAction)>();
-            if (!Supported) { lines.Add(("Этот сервер ещё не умеет менять свет в зале", none)); return "Свет"; }
+            if (!Supported) { lines.Add((L.T("Этот сервер ещё не умеет менять свет в зале"), none)); return L.T("Свет"); }
             string asked = pending.TryGetValue("scene", out var s) ? (string)s : null;
             for (int i = 0; i < Ids.Length; i++)
             {
                 int pick = i; bool on = Ids[i] == Scene;
                 string text = (on ? "▶ " : "") + Names[i] + " — " + Hints[i] + (asked == Ids[i] ? " …" : "");
-                lines.Add((text, on ? none : new (string, UnityAction)[] { ("Включить", () => { Request("scene", Ids[pick]); refresh(); }) }));
+                lines.Add((text, on ? none : new (string, UnityAction)[] { (L.T("Включить"), () => { Request("scene", Ids[pick]); refresh(); }) }));
             }
-            lines.Add(("Свет под экран: авто — " + (ScreenAuto ? "включён" : "выключен") + (Film ? " · идёт фильм, в зале «Кино»" : ""),
-                new (string, UnityAction)[] { (ScreenAuto ? "Выключить" : "Включить", () => { Request("screen_auto", !ScreenAuto); refresh(); }) }));
+            lines.Add((L.T("Свет под экран: авто — ") + (ScreenAuto ? L.T("включён") : L.T("выключен")) + (Film ? L.T(" · идёт фильм, в зале «Кино»") : ""),
+                new (string, UnityAction)[] { (ScreenAuto ? L.T("Выключить") : L.T("Включить"), () => { Request("screen_auto", !ScreenAuto); refresh(); }) }));
             int want = WantedBrightness;
-            lines.Add(("Яркость зала: " + want + "%" + (want != Brightness ? " …" : ""), new (string, UnityAction)[] {
+            lines.Add((L.T("Яркость зала: ") + want + "%" + (want != Brightness ? " …" : ""), new (string, UnityAction)[] {
                 ("−", () => { if (WantedBrightness > 20) Request("brightness", WantedBrightness - 10); refresh(); }),
                 ("+", () => { if (WantedBrightness < 100) Request("brightness", WantedBrightness + 10); refresh(); }) }));
-            return "Свет";
+            return L.T("Свет");
         }
-        internal static string Refusal(string code) => code == "hall_lights_too_fast" ? "Свет меняется не чаще раза в секунду" : code == "invalid_brightness" ? "Такой яркости нет" : null;
+        internal static string Refusal(string code) => code == "hall_lights_too_fast" ? L.T("Свет меняется не чаще раза в секунду") : code == "invalid_brightness" ? L.T("Такой яркости нет") : null;
 
         /// The hall's real-time lights that are on now, and how many of them cast shadows (the probe counts them per scene).
         internal static string Census()

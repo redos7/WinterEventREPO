@@ -126,7 +126,7 @@ namespace StarlightCabaret
                 s.Box("Cranberry", new Vector3(-.02f, MailUp - .2f, 0), new Vector3(.46f, .22f, .15f));
                 crane = Show("Route mail crane", s, transform, post, Yaw(MailS) * Quaternion.Euler(0, MailSide < 0 ? 180 : 0, 0)); yRail = post.y;
                 // «ПОЧТА» on the red plate, both faces, in the estate's enamel lettering (2.25 signs).
-                try { foreach (float f in new[] { 1f, -1f }) FestiveLettering.Plaque(crane.transform, "mail crane " + f, Treatment.Enamel, new Vector3(-.02f, MailUp - .2f, f * .075f), new Vector3(0, 0, f), new Vector2(.42f, .18f), "ПОЧТА", "Route mail crane lettering", deco: Ornament.None); }
+                try { foreach (float f in new[] { 1f, -1f }) FestiveLettering.Plaque(crane.transform, "mail crane " + f, Treatment.Enamel, new Vector3(-.02f, MailUp - .2f, f * .075f), new Vector3(0, 0, f), new Vector2(.42f, .18f), L.T("ПОЧТА"), "Route mail crane lettering", deco: Ornament.None); }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route sights: crane lettering unavailable: " + e.Message); }
                 var col = crane.AddComponent<BoxCollider>(); col.center = new Vector3(0, (MailUp * .5f - .6f), 0); col.size = new Vector3(.16f, MailUp + 1.4f, .16f);
                 // (The bag itself is the world's prop, dressed in DressProps: a hook on the arm holds it.)
@@ -211,7 +211,7 @@ namespace StarlightCabaret
                 foreach (float z in new[] { -.8f, .8f }) { s.Box("Oak", new Vector3(0, .95f, z), new Vector3(.12f, 1.9f, .12f)); s.Box("Fresh snow", new Vector3(0, 1.93f, z), new Vector3(.16f, .06f, .16f)); }
                 s.Box("Oak", new Vector3(.08f, 1.38f, 0), new Vector3(.05f, .56f, 1.9f)); s.Box("Fresh snow", new Vector3(.08f, 1.69f, 0), new Vector3(.12f, .07f, 1.94f));
                 var sign = Show("Route village sign", s, village.transform, at, Quaternion.identity);
-                FestiveLettering.Plaque(sign.transform, "village Ledyanka", Treatment.Carved, new Vector3(.105f, 1.38f, 0), Vector3.right, new Vector2(1.7f, .46f), "ЛЕДЯНКА", "Route village sign lettering");
+                FestiveLettering.Plaque(sign.transform, "village Ledyanka", Treatment.Carved, new Vector3(.105f, 1.38f, 0), Vector3.right, new Vector2(1.7f, .46f), L.T("ЛЕДЯНКА"), "Route village sign lettering");
                 // A lamp over it, warm, so that it reads at night (emissive, no light of its own).
                 var lamp = new Shape();
                 lamp.Box("Iron", new Vector3(.08f, 1.81f, 0), new Vector3(.05f, .40f, .05f));
@@ -500,7 +500,7 @@ namespace StarlightCabaret
             if (whistle != seenWhistle) { if (seenWhistle >= 0 && Age(whistle) < 1.5f && hand && cordClip && firstProp >= 0) { int c = Mathf.Clamp(Aboard(), 0, 4); if (handles[c]) { hand.transform.position = handles[c].position; hand.PlayOneShot(cordClip, .8f); } }
                 if (seenWhistle >= 0 && Age(whistle) < 1.5f) { var sounds = root.GetComponentInChildren<TrainSounds>(); if (sounds) sounds.Blow(); } seenWhistle = whistle; }
             int show = Read("show");
-            if (show != seenShow) { if (seenShow >= 0 && Age(show) < 2 && Aboard() >= 0) SemiFunc.UIFocusText("Ледянка отвечает фейерверком!", Color.white, new Color(1f, .85f, .45f), 3f); seenShow = show; }
+            if (show != seenShow) { if (seenShow >= 0 && Age(show) < 2 && Aboard() >= 0) SemiFunc.UIFocusText(L.T("Ледянка отвечает фейерверком!"), Color.white, new Color(1f, .85f, .45f), 3f); seenShow = show; }
             int mail = Read("mail");
             if (mail != seenMail)
             {
@@ -509,7 +509,7 @@ namespace StarlightCabaret
                     int by = Read("mailBy"), count = Read("mails"); string name = Name(by);
                     var pc = PlayerController.instance; bool about = Aboard() >= 0 || (pc && (root.InverseTransformPoint(pc.transform.position) - crane.transform.localPosition).magnitude < 30);
                     if (hand && mailClip && firstProp >= 0) { var b = NativeProps.Claim(firstProp + 5, out _); if (b) { hand.transform.position = b.position; hand.PlayOneShot(mailClip); } }
-                    if (about) SemiFunc.UIFocusText((by == CabaretNetwork.Actor ? "Мешок с почтой у вас в руках!" : name + " снимает мешок с почтой!") + "   Всего мешков: " + count, Color.white, new Color(1f, .85f, .45f), 3.5f);
+                    if (about) SemiFunc.UIFocusText((by == CabaretNetwork.Actor ? L.T("Мешок с почтой у вас в руках!") : name + L.T(" снимает мешок с почтой!")) + L.T("   Всего мешков: ") + count, Color.white, new Color(1f, .85f, .45f), 3.5f);
                     Debug.Log("[Starlight Cabaret] Route: the mail bag was taken by " + by + " (" + count + " in all)");
                 }
                 seenMail = mail;
@@ -525,7 +525,7 @@ namespace StarlightCabaret
                     if (by == CabaretNetwork.Actor)
                     {
                         ridesCoins++; var me = Camera.main; if (hand && coinClip && me) { hand.transform.position = me.transform.position; hand.PlayOneShot(coinClip, .9f); }
-                        SemiFunc.UIFocusText("+1 монетка за колокол!   (" + Mathf.Min(ridesCoins, CoinsARide) + " из " + CoinsARide + " за поездку)", Color.white, new Color(1f, .82f, .3f), 3f);
+                        SemiFunc.UIFocusText(L.T("+1 монетка за колокол!   (") + Mathf.Min(ridesCoins, CoinsARide) + L.T(" из ") + CoinsARide + L.T(" за поездку)"), Color.white, new Color(1f, .82f, .3f), 3f);
                     }
                     if (sparks && bells[board] && boards[board].activeInHierarchy)
                         for (int q = 0; q < 26; q++) sparks.Emit(new ParticleSystem.EmitParams { position = bells[board].position + Vector3.up * .1f, velocity = Vector3.up * 2.2f + UnityEngine.Random.insideUnitSphere * 1.4f, startSize = .16f, startLifetime = 1.1f, startColor = new Color(1f, .82f, .3f) }, 1);
@@ -553,7 +553,7 @@ namespace StarlightCabaret
         static string Name(int actor)
         {
             var room = PhotonNetwork.CurrentRoom; if (room != null && room.Players.TryGetValue(actor, out var p) && !string.IsNullOrEmpty(p.NickName)) return p.NickName;
-            return "Пассажир";
+            return L.T("Пассажир");
         }
         int Aboard() { var pc = PlayerController.instance; if (!pc || !pc.rb) return -1; return train.OccupiedBy(CabaretNetwork.Actor) ? Mathf.Max(0, CoachOf(pc.rb.position)) : CoachOf(pc.rb.position); }
 
@@ -564,10 +564,10 @@ namespace StarlightCabaret
             if (Mathf.Abs(Speed) < .05f) { if (Time.time - stoppedSince > 3) ridesCoins = 0; } else stoppedSince = Time.time;
             int coach = Aboard(); if (coach < 0 || Speed < .4f) return;
             float cs = CoachS(coach), toCrane = track.Delta(cs, MailS);
-            if (Read("mail") == 0 && toCrane > -3 && toCrane < 12) { Hint = "Мешок с почтой на кране — схватите его (ЛКМ)!"; return; }
+            if (Read("mail") == 0 && toCrane > -3 && toCrane < 12) { Hint = L.T("Мешок с почтой на кране — схватите его (ЛКМ)!"); return; }
             var at = cs; bool near = Targets.Any(t => { float d = track.Delta(at, t.x); return d > -6 && d < 26; });
-            if (near) { Hint = (NativeProps.InHand >= 0 && NativeProps.KindOf(NativeProps.InHand) == "snow_lump" ? "В колокол!" : "Колокола: снежок из ящика (держать E), взять — ЛКМ") + "   •   монетки " + Mathf.Min(ridesCoins, CoinsARide) + "/" + CoinsARide; return; }
-            if (cs > VillageWindow.x - 20 && cs < VillageWindow.y) { Hint = "Ледянка внизу — потяните шнур свистка (ЛКМ)"; return; }
+            if (near) { Hint = (NativeProps.InHand >= 0 && NativeProps.KindOf(NativeProps.InHand) == "snow_lump" ? L.T("В колокол!") : L.T("Колокола: снежок из ящика (держать E), взять — ЛКМ")) + L.T("   •   монетки ") + Mathf.Min(ridesCoins, CoinsARide) + "/" + CoinsARide; return; }
+            if (cs > VillageWindow.x - 20 && cs < VillageWindow.y) { Hint = L.T("Ледянка внизу — потяните шнур свистка (ЛКМ)"); return; }
         }
 
         /// The use key aboard, looking at a coach's snow crate: held a moment, it packs a snowball out of it (route_world.rs).
@@ -580,14 +580,14 @@ namespace StarlightCabaret
             if (Time.unscaledTime - NativeCabaretClient.LastErrorAt < 2.5f)
             {
                 string e = NativeCabaretClient.LastError;
-                if (e == "crate_full") { hint = "На ящике уже три снежка — берите их рукой (ЛКМ)"; return true; }
-                if (e == "no_snow_left") { hint = "Снега на снежок не осталось: возьмите те, что лежат"; return true; }
+                if (e == "crate_full") { hint = L.T("На ящике уже три снежка — берите их рукой (ЛКМ)"); return true; }
+                if (e == "no_snow_left") { hint = L.T("Снега на снежок не осталось: возьмите те, что лежат"); return true; }
             }
-            if (Time.unscaledTime < me.nextMake) { hint = "Снежок на ящике — возьмите его рукой (ЛКМ)"; me.holdFrom = -1; return true; }
-            if (!KeyHeld(key)) { me.holdFrom = -1; hint = "Держать " + key + "   Слепить снежок из ящика"; return true; }
+            if (Time.unscaledTime < me.nextMake) { hint = L.T("Снежок на ящике — возьмите его рукой (ЛКМ)"); me.holdFrom = -1; return true; }
+            if (!KeyHeld(key)) { me.holdFrom = -1; hint = L.T("Держать ") + key + L.T("   Слепить снежок из ящика"); return true; }
             if (me.holdFrom < 0) me.holdFrom = Time.unscaledTime;
             float k = (Time.unscaledTime - me.holdFrom) / HoldToPack;
-            hint = "Лепим снежок " + new string('•', Mathf.Clamp(Mathf.CeilToInt(k * 5), 1, 5));
+            hint = L.T("Лепим снежок ") + new string('•', Mathf.Clamp(Mathf.CeilToInt(k * 5), 1, 5));
             if (k >= 1) me.Pack();
             return true;
         }

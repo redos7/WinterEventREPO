@@ -38,20 +38,20 @@ namespace StarlightCabaret
         // Fixed signs specify the supporting surface. Offset their centres by half the board depth.
         static readonly (Vector3 at, int faces, float width, float height, bool outdoors, string says, bool hangs, float depth)[] Boards =
         {
-            (new Vector3(CanopyX + SideOffset, 2.52f, Noel), 90, 3.70f, .46f, true, "НОЭЛЬ-ЭКСПРЕСС", true, .05f),
-            (new Vector3(CanopyX - SideOffset, 2.52f, Noel), 270, 3.70f, .46f, true, "НОЭЛЬ-ЭКСПРЕСС", true, .05f),
+            (new Vector3(CanopyX + SideOffset, 2.52f, Noel), 90, 3.70f, .46f, true, L.T("НОЭЛЬ-ЭКСПРЕСС"), true, .05f),
+            (new Vector3(CanopyX - SideOffset, 2.52f, Noel), 270, 3.70f, .46f, true, L.T("НОЭЛЬ-ЭКСПРЕСС"), true, .05f),
             (new Vector3(CanopyX, 2.49f, Noel - EndOffset), 180, 2.00f, .52f, true, null, true, .05f),
             (new Vector3(CanopyX, 2.49f, Noel + EndOffset), 0, 2.00f, .52f, true, null, true, .05f),
-            (new Vector3(CanopyX + SideOffset, 2.52f, Halt), 90, 4.30f, .46f, true, "МОРОЗНЫЙ ПОЛУСТАНОК", true, .05f),
-            (new Vector3(CanopyX - SideOffset, 2.52f, Halt), 270, 4.30f, .46f, true, "МОРОЗНЫЙ ПОЛУСТАНОК", true, .05f),
+            (new Vector3(CanopyX + SideOffset, 2.52f, Halt), 90, 4.30f, .46f, true, L.T("МОРОЗНЫЙ ПОЛУСТАНОК"), true, .05f),
+            (new Vector3(CanopyX - SideOffset, 2.52f, Halt), 270, 4.30f, .46f, true, L.T("МОРОЗНЫЙ ПОЛУСТАНОК"), true, .05f),
             (new Vector3(CanopyX, 2.49f, Halt - EndOffset), 180, 2.00f, .52f, true, null, true, .05f),
             (new Vector3(CanopyX, 2.49f, Halt + EndOffset), 0, 2.00f, .52f, true, null, true, .05f),
             // Station wall, two door lintels, ticket office and the platform side of the station wall.
-            (new Vector3(0f, 2.95f, -27.42f), 0, 5.75f, .82f, true, "ЗИМНЕЕ СТЕКЛО", false, .08f),
-            (new Vector3(-9f, 2.756f, -27.36f), 0, 2.57f, .61f, true, "КАССА", false, .05f),
-            (new Vector3(9f, 2.756f, -27.36f), 0, 2.91f, .61f, true, "ЛЕДНИК", false, .05f),
-            (new Vector3(-10.14f, 2.80f, -33.865f), 0, 2.17f, .48f, false, "КАССА", false, .06f),
-            (new Vector3(0f, 2.62f, -27.58f), 180, 4.35f, .66f, false, "ПЛАТФОРМА 3", false, .12f),
+            (new Vector3(0f, 2.95f, -27.42f), 0, 5.75f, .82f, true, L.T("ЗИМНЕЕ СТЕКЛО"), false, .08f),
+            (new Vector3(-9f, 2.756f, -27.36f), 0, 2.57f, .61f, true, L.T("КАССА"), false, .05f),
+            (new Vector3(9f, 2.756f, -27.36f), 0, 2.91f, .61f, true, L.T("ЛЕДНИК"), false, .05f),
+            (new Vector3(-10.14f, 2.80f, -33.865f), 0, 2.17f, .48f, false, L.T("КАССА"), false, .06f),
+            (new Vector3(0f, 2.62f, -27.58f), 180, 4.35f, .66f, false, L.T("ПЛАТФОРМА 3"), false, .12f),
             // Hall marquee on the projecting roof edge, foyer plate on the oak lintel.
             (new Vector3(0f, 3.62f, -6.98f), 0, 2.50f, .92f, false, null, false, .08f),
             (new Vector3(0f, 3.135f, -7.838f), 180, 2.50f, .27f, false, null, false, .05f),
@@ -150,7 +150,7 @@ namespace StarlightCabaret
             {
                 // The script faces write the name as it was typed (capitals in a script look shouted); the others in capitals.
                 string said = t == Treatment.Painted ? FestiveLettering.Cased(t, clean) : clean.ToUpperInvariant();
-                if (text) text.text = large && server ? "<size=30%><cspace=.35em>СЕРВЕР</cspace></size>\n" + said : said;
+                if (text) text.text = large && server ? L.T("<size=30%><cspace=.35em>СЕРВЕР</cspace></size>\n") + said : said;
             }
         }
         void Update()

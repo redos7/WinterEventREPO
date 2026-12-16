@@ -372,7 +372,7 @@ namespace StarlightCabaret
                 text.textWrappingMode = TMPro.TextWrappingModes.NoWrap; text.margin = Vector4.zero;
                 text.color = k < 4 ? new Color(.22f, .14f, .08f) : new Color(.95f, .94f, .88f);
                 if (k < 4) tags[k] = text;
-                else text.text = "КАКАО\n" + FestiveShop.DrinkPrice + " мон.";
+                else text.text = L.T("КАКАО\n") + FestiveShop.DrinkPrice + L.T(" мон.");
                 text.GetComponent<MeshRenderer>().enabled = !body || body.enabled;
             }
         }
@@ -538,7 +538,7 @@ namespace StarlightCabaret
                 if (!on || !tags[k]) continue;
                 int price = FestiveShop.Price(k);
                 if (tagPrices[k] == price && !string.IsNullOrEmpty(tags[k].text)) continue;
-                tags[k].text = price + " мон.";
+                tags[k].text = price + L.T(" мон.");
                 tagPrices[k] = price;
             }
         }
