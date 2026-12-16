@@ -589,6 +589,11 @@ def main(argv=None):
 
         def origin_ok(self):
             origin = (self.headers.get("Origin") or "").rstrip("/")
+            if origin in ("", "null"):
+                # A plain form POST (the login form) can arrive with "Origin: null" or none at all, depending on the
+                # browser and the referrer policy. Sec-Fetch-Site is set by the browser itself and cannot be forged by
+                # a page: "same-origin" proves the request came from this panel's own page.
+                return self.headers.get("Sec-Fetch-Site", "") == "same-origin"
             return origin in origins or origin == "http://" + self.headers.get("Host", "") or \
                 (args.secure_cookie and origin == "https://" + self.headers.get("Host", ""))
 
@@ -616,7 +621,7 @@ def main(argv=None):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Referrer-Policy", "same-origin")
             src = f"'nonce-{nonce}'" if nonce else "'none'"
             self.send_header("Content-Security-Policy", f"default-src 'none'; connect-src 'self'; script-src {src}; style-src {src}; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
             for k, v in extra:
