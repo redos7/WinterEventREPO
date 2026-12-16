@@ -21,6 +21,7 @@ namespace StarlightCabaret
         Vector3 from, to, correction;
         double start;
         float pivot, duration, yaw, heading, side, yawError, lead, leadRest;
+        float bend, scent, entrySlope;
         float blendDuration, angleOffset, spinOffset, redirect;
         Vector3 positionOffset, speedOffset;
         bool rolling, loaded;
@@ -87,6 +88,12 @@ namespace StarlightCabaret
             duration=(float)plan["span"]/rate;
             yaw=(float)plan["yaw"];
             heading=(float)plan["heading"];
+            // Older rooms send only the chord. In a curved plan the
+            // body turns onto its tangent, then turns with each footfall.
+            bend=(float?)plan["bend"]??0;
+            scent=(float?)plan["scent"]??0;
+            entrySlope=Mathf.Atan(bend)*Mathf.Rad2Deg;
+            if (bend!=0) heading=yaw+Mathf.DeltaAngle(yaw,heading+entrySlope);
             side=(float)plan["side"];
             rolling=(bool)plan["rolling"];
             from=At("from"); to=At("to");
@@ -110,6 +117,9 @@ namespace StarlightCabaret
             leadRest=stop.Rest;
         }
 
+        static Vector3 Arc(Vector3 a,Vector3 b,float slope,float t) =>
+            Vector3.Lerp(a,b,t)+new Vector3(b.z-a.z,0,a.x-b.x)*(slope*t*(1-t));
+
         // Integrate the ease-in and brake ramps used by CatPath.sample. Preserve
         // momentum when a moving guest or a rolling ball shifts the destination.
         internal Pose Evaluate(double clock)
@@ -124,7 +134,25 @@ namespace StarlightCabaret
             // that turn over the first steps of the new segment.
             float steer=rolling ? .08f+Mathf.Abs(heading-yaw)/325 : Mathf.Max(pivot,.035f);
             float angle=Mathf.Lerp(yaw,heading,Steer(age,steer,Mathf.Abs(heading-yaw)));
-            Vector3 position=Vector3.Lerp(from,to,distance/area);
+            float fraction=distance/area;
+            float noseDown=0;
+            if (scent>0)
+            {
+                // Match CatPath.sample, including when petting freezes the
+                // clock. Follow the scent without stopping to scoop snow.
+                float seconds=area*duration;
+                float t=Mathf.Clamp01(.5f+(fraction-scent)*seconds/1.44f);
+                fraction=(fraction*seconds-.56f*Ease(t))/(seconds-.56f);
+                noseDown=4*t*(1-t);
+            }
+            Vector3 position=Arc(from,to,bend,fraction);
+            float gaze=heading;
+            if (bend!=0)
+            {
+                float Tangent(float t) => Mathf.Atan(bend*(1-2*t))*Mathf.Rad2Deg-entrySlope;
+                angle+=Tangent(fraction);
+                gaze+=Tangent(Mathf.Min(1,fraction+.44f/(duration*area)));
+            }
             if (age<blendDuration)
             {
                 // Cubic Hermite residual. Enter with the old position and
@@ -146,10 +174,12 @@ namespace StarlightCabaret
                 elapsed+=lead;
             }
             return new Pose {
-                At=position, Yaw=angle, LookAhead=Mathf.DeltaAngle(angle,heading), Mode=Mode, Side=side,
+                At=position, Yaw=angle, LookAhead=Mathf.DeltaAngle(angle,gaze), Mode=Mode, Side=side,
+                TrailSniff=noseDown*noseDown,
                 Elapsed=elapsed, Remaining=remaining, Progress=u, PathAge=age,
                 Rest=rest,
-                Act=Mode==Intent.Sniff ? Activity.Sniff : Mode==Intent.Rest ? Activity.Greet : Activity.Look
+                // Stay on all four paws for a quick look around.
+                Act=Mode==Intent.Sniff ? Activity.Sniff : Mode==Intent.Rest && duration>=1.6f ? Activity.Greet : Activity.Look
             };
         }
 

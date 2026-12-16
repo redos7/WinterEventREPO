@@ -4,6 +4,7 @@ using Newtonsoft.Json.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
+using Reaction = StarlightCabaret.StallCatReaction.Kind;
 
 namespace StarlightCabaret
 {
@@ -244,6 +245,64 @@ namespace StarlightCabaret
         // Exercise the actual paw bones, including the final world-space pin.
         // One long walk, a follow, a tight turn into pursuit, then the catch
         // and a turn in the opposite direction to leave the ball.
+        // Same mirrored four-second walks as the room's scent test.
+        static void CheckCurves(StallCatRig rig,Transform[] paws)
+        {
+            foreach (int fps in new[]{30,60,120})
+            {
+                int contacts=0;
+                float slide=0;
+                foreach (int sign in new[]{-1,1})
+                {
+                    var plan=new JObject {
+                        ["mode"]="Explore",["start"]=0,["span"]=200,["turn"]=0,
+                        ["from"]=new JArray(-1,-3.25),["to"]=new JArray(1,-3.25),
+                        ["yaw"]=90+Mathf.Atan(sign*.6f)*Mathf.Rad2Deg,["heading"]=90,
+                        ["actor"]=0,["prop"]=-1,["side"]=0,["rolling"]=false,["bend"]=sign*.6f,["scent"]=.5f
+                    };
+                    var roam=new StallCatRoam();
+                    var previous=new Vector3[4];
+                    var planted=new bool[4];
+                    StallCatRoute.Pose p=default;
+                    float head=0;
+                    for (int i=0;i<=4*fps;i++)
+                    {
+                        double time=i/(double)fps;
+                        p=roam.Sample(plan,time,1f/fps,p,i>0);
+                        rig.Animate(p,(float)time,1f/fps,null,0,0,true);
+                        if (i==fps) head=rig.Head.position.y;
+                        if (i==2*fps)
+                        {
+                            var mid=new Vector3(0,.016f,-3.25f-sign*.3f);
+                            float speed=Vector3.Distance(roam.Evaluate(2.02).At,roam.Evaluate(1.98).At)*25;
+                            if (Vector3.Distance(mid,p.At)>.0001f || Mathf.Abs(p.Yaw-90)>.01f ||
+                                p.LookAhead*sign>-3 || speed<.25f || speed>.28f || head-rig.Head.position.y<.02f)
+                                throw new Exception($"Curve at {fps} fps, {p.At}, yaw {p.Yaw}, gaze {p.LookAhead}, speed {speed}, head drop {head-rig.Head.position.y}");
+                        }
+                        bool supported=false;
+                        for (int j=0;j<4;j++)
+                        {
+                            var at=paws[j].position;
+                            bool down=Mathf.Abs(at.y-p.At.y-.026f*StallCatRig.Scale)<.00024f;
+                            supported|=down;
+                            if (down && planted[j])
+                            {
+                                contacts++;
+                                slide=Mathf.Max(slide,Vector3.ProjectOnPlane(at-previous[j],Vector3.up).magnitude);
+                            }
+                            previous[j]=at;
+                            planted[j]=down;
+                        }
+                        if (!supported) throw new Exception($"Curve lost ground contact at {time}s");
+                    }
+                    if (Vector3.Distance(p.At,new Vector3(1,.016f,-3.25f))>.0001f || p.TrailSniff!=0)
+                        throw new Exception("Curve missed its endpoint");
+                }
+                if (contacts<fps*8 || slide>.001f) throw new Exception($"Curve contacts {contacts}, slide {slide} m");
+                Debug.Log($"PASS {fps} fps mirrored bends, gaze and moving sniff, {contacts} grounded samples, drift {slide*1000:F3} mm");
+            }
+        }
+
         static void CheckGaits(StallCatRig rig,Transform[] paws,Proportions proportions)
         {
             JObject Path(string mode,int start,int turn,int span,float x,float z,float endX,float endZ,float yaw,float heading) =>
@@ -705,6 +764,72 @@ namespace StarlightCabaret
             Limit($"stroke during an indoor walk, resuming step {skim*1000:F0} mm near the floor against {usual*1000:F0} mm",pops);
         }
 
+        static void CheckGestures(Transform scene,List<Object> owned,StallCatRoute route)
+        {
+            var rig=new StallCatRig(scene,owned);
+            var skin=rig.Root.GetComponent<SkinnedMeshRenderer>();
+            Transform Bone(string name) => Array.Find(skin.bones,b=>b.name==name);
+            var paws=new[]{Bone("Paw0"),Bone("Paw1"),Bone("Paw2"),Bone("Paw3")};
+            var mouth=Bone("Mouth");
+            var sit=route.Sample(17.2);
+            foreach (int fps in new[]{30,60,120})
+            foreach (int side in new[]{-1,1})
+            {
+                float dt=1f/fps;
+                var near=sit.At+Quaternion.Euler(0,sit.Yaw,0)*new Vector3(.08f*side,.13f,.36f);
+                foreach(var kind in new[]{Reaction.Gift,Reaction.Flakes})
+                {
+                    float lift=0, support=0;
+                    int chosen=side<0 ? 0 : 1;
+                    for(int frame=0;frame<=fps*2;frame++)
+                    {
+                        float age=frame*dt;
+                        // Interrupt the gesture near full extension.
+                        var response=age<(kind==Reaction.Gift?.55f:.92f) ?
+                            new StallCatReaction(kind,age,side:side) : default;
+                        rig.Animate(sit,age,dt,near,0,0,true,response:response);
+                        float ground=sit.At.y+.026f*StallCatRig.Scale;
+                        lift=Mathf.Max(lift,paws[chosen].position.y-ground);
+                        support=Mathf.Max(support,Mathf.Abs(paws[1-chosen].position.y-ground));
+                    }
+                    if (!(lift>(kind==Reaction.Gift?.06f:.135f) && support<.001f &&
+                        paws[chosen].position.y-sit.At.y<.023f))
+                        throw new Exception($"{kind} paw on side {side} at {fps} fps, lift {lift}, support error {support}");
+                }
+                var ear=Bone(side<0 ? "Ear0" : "Ear1");
+                var nap=route.Sample(3);
+                // Enter from the blanket landing so the prior gift loses
+                // attention and both eyes close before the chime sounds.
+                for(int frame=0;frame<3*fps;frame++)
+                    rig.Animate(route.Sample(frame*dt),frame*dt,dt,null,0,0,true);
+                var before=ear.localRotation;
+                float swivel=0;
+                for(int frame=0;frame<fps;frame++)
+                {
+                    var stir=new StallCatReaction(Reaction.Stir,frame*dt,side:side);
+                    rig.Animate(nap,3+frame*dt,dt,null,0,0,true,response:stir);
+                    swivel=Mathf.Max(swivel,Quaternion.Angle(before,ear.localRotation));
+                    if (mouth.position.y-nap.At.y>.055f || skin.GetBlendShapeWeight(0)<98 || skin.GetBlendShapeWeight(1)<98)
+                        throw new Exception("Chime woke the curled cat");
+                }
+                if (!(swivel>12)) throw new Exception("Chime did not turn the near ear");
+            }
+            var g=new StallCatGesture();
+            var nearLight=new Vector3(.09f,.31f,.43f);
+            g.Step(new StallCatReaction(Reaction.Gift,.55f),Vector3.forward*2,1,0,.02f,true);
+            if (g.Right!=Vector3.zero) throw new Exception("Reached for a distant gift");
+            g.Step(new StallCatReaction(Reaction.Spark,.54f),nearLight,1,0,.02f,true);
+            if (!(g.Chest.z<-.03f && g.Blink>.55f && g.Right==Vector3.zero)) throw new Exception("Near spark response");
+            g.Step(new StallCatReaction(Reaction.Pop,.12f),nearLight,1,0,.02f,true);
+            if (!(g.Chest.y<-.04f && g.Pin>.8f)) throw new Exception("Missing popper duck");
+            g.Step(new StallCatReaction(Reaction.Nuzzle,.63f),nearLight,1,0,.02f,true);
+            if (!(g.Head.z<-20 && g.Blink>.95f)) throw new Exception("Missing cheek offer");
+            g.Step(new StallCatReaction(Reaction.Steam,.76f),nearLight,1,0,.02f,true);
+            if (!(g.Jaw>.45f && g.Head.x>25 && g.Blink>.8f)) throw new Exception("Missing sneeze");
+            Debug.Log("PASS spark recoil, popper duck, cheek offer, sneeze and distant gift restraint");
+            Debug.Log("PASS mirrored gift and flake reaches, interrupted paw recovery and sleeping ear response at 30/60/120 fps");
+        }
+
         static void CheckNap(Transform scene,List<Object> owned,StallCatRoute route)
         {
             foreach (int fps in new[]{30,60,120})
@@ -1011,7 +1136,9 @@ namespace StarlightCabaret
                 }
                 if (!reachedBoot) throw new Exception("Camera tracking kept switching the target leg");
                 Debug.Log("PASS stationary visitor turns to watch without restarting approach");
+                CheckGestures(scene.transform,owned,route);
                 CheckNap(scene.transform,owned,route);
+                CheckCurves(rig,paws);
                 CheckGaits(rig,paws,proportions);
                 proportions.Report();
                 CheckSnowContact(rig,owned);

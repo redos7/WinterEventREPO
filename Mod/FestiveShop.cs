@@ -122,7 +122,12 @@ namespace StarlightCabaret
                 var mouth=physical>=0?at:s.Root.transform.TransformPoint(Vector3.up*(kind==1?.316f:kind==2?.094f:.140f));
                 s.Sound.transform.position=mouth;
                 StartSound(s,attack,tick);
-                if(kind!=1)effects.Burst(kind,s.Fx,s.Accent,mouth,rot);
+                if(kind!=1)
+                {
+                    effects.Burst(kind,s.Fx,s.Accent,mouth,rot);
+                    if(attack && StallDressing.Instance)
+                        StallDressing.Instance.FestiveEffect(kind==0 ? StallCatReaction.Kind.Pop : StallCatReaction.Kind.Flakes,mouth,id);
+                }
             }
             foreach(var s in slots)
             {
@@ -152,6 +157,7 @@ namespace StarlightCabaret
                     art.SparkHeat(wand,height,true);s.HeatY=height;
                 }
                 effects.Burn(s.Fx,s.Accent,s.Core,s.Burn,tip,burn);
+                if(StallDressing.Instance)StallDressing.Instance.FestiveEffect(StallCatReaction.Kind.Spark,tip,s.Id);
                 s.Sound.transform.position=tip;
                 // Start quietly even when seeking into an active loop, and taper down with the last sparks.
                 float opening=Mathf.Clamp01((Time.unscaledTime-s.SoundStarted)/.10f);

@@ -402,7 +402,8 @@ namespace StarlightCabaret
             }
             if (chime != null && Vector3.Distance(chime.T.position, at) < 1.4f) { if (Sound(chimeClip, chime.T.position, .45f * strength)) Count("chime"); }
             if (bellRoot && Vector3.Distance(bellRoot.position, at) < .45f) RingBell(.7f * strength, "struck");
-            if (Vector3.Distance(transform.TransformPoint(samovarLid), at) < .45f)
+            bool lid=Vector3.Distance(transform.TransformPoint(samovarLid),at)<.45f;
+            if (lid)
             {
                 if (Sound(lidClip, transform.TransformPoint(samovarLid), .7f)) Count("samovar lid");
                 if (steamFx && steamFx.GetComponent<ParticleSystem>() is ParticleSystem steam) steam.Emit(10);
@@ -428,7 +429,7 @@ namespace StarlightCabaret
             }
             // The counter: what stands on the display rocks.
             if (local.y < 1.4f && local.z < -.35f && local.z > -1.9f && Mathf.Abs(local.x) < 1.8f) { wobble = Mathf.Max(wobble, Mathf.Clamp01(strength)); wobbleAt = Time.time; Count("display wobble"); }
-            if (cat != null && Vector3.Distance(cat.Root.position, at) < 2.2f) { cat.Notice(at, sudden: true, snow: cause == "snow"); Count("cat"); }
+            if (cat != null && Vector3.Distance(cat.Root.position, at) < 2.2f) { cat.Notice(at, sudden: true, snow: cause == "snow", steam: lid && cause!="snow"); Count("cat"); }
         }
         void BreakIcicles(int g)
         {
@@ -619,6 +620,11 @@ namespace StarlightCabaret
         {
             hint = "";
             return !culled && body && body.enabled && cat != null && cat.Use(pc, pressed, key, out hint, playKey, playPressed);
+        }
+
+        internal void FestiveEffect(StallCatReaction.Kind kind, Vector3 at, ulong id)
+        {
+            if (!culled && (!body || body.enabled)) cat?.FestiveEffect(kind,at,id,Time.time);
         }
 
         void Cat(float t, float dt)
