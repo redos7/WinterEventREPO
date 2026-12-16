@@ -274,7 +274,7 @@
   "Mod/Grounds/Sleigh.glb": "1fc61158a105bb9818029453f4633db155141c397e8de25b44e5c4833930fffb",
   "Mod/Grounds/SnowmanSmall.glb": "3601ef83577137f94092019ad5fbf7ce2152d025b1821eac0e3aed6e5ac94ccb",
   "Mod/Grounds/SnowmanTall.glb": "692a04dfc23a0e67b2648488ed3187c59e9469548a03f102037a800855904bb2",
-  "Mod/Grounds/StallCat.glb": "ed994f79c3e95f9c2b236935f332794bff3e1c30472d76686300e8a733800ee6",
+  "Mod/Grounds/StallCat.glb": "9b3ac9c5332f1196bb5e910ae6659722861a5f8530f2674d42bbfa36d3b5c490",
   "Mod/Grounds/StallCat.json": "b81289224d495f17458e6d9bca88d94bd6da63337f8b2f303c1e4e35824f1f07",
   "Mod/Grounds/Vixen.glb": "19d2e8b87307f30f6f8aea3e5330bc1e8bcb18af7cc1f7c4a06ed2b098b445bf",
   "Mod/Grounds/layout.json": "bd9ce85344f509377c68aa96ddbe71bcbe3514579a13d979406e68dfdcc8ee6a",
@@ -390,12 +390,12 @@
   "Mod/StallCat.cs": "757ad55f0e642499f16e0109899a0b3d9cd4438b7ce0ad77b41e66a236299d61",
   "Mod/StallCatCues.cs": "d33e730e810c28aecabd7c3eec0ff657626ba5e40a12f57aa6add73f2eb8c62c",
   "Mod/StallCatEyes.cs": "5684b1e7af1be84a69469d57fad304dccc9a518cb0eb2af9cd1b645b9fc63e36",
-  "Mod/StallCatFootwork.cs": "f09022752cc254b5ff1181e442674c85a72d24a404ddaa8db2c3ca4270761016",
-  "Mod/StallCatLocal.cs": "860436fd9982fa37cf6ebc440c2e5e4c2d6fa4a8d2bb39b23810f7e8d4cd77e4",
+  "Mod/StallCatFootwork.cs": "3274819d7850cdf577a57a481326ed6b229856fac63f8f86eb02eecbb92c7d56",
+  "Mod/StallCatLocal.cs": "00b85ea40672158522577cbf16d93ec0b49640b8c7d8f8a54a88a990e92b2fbb",
   "Mod/StallCatReaction.cs": "24c5b92cb20194df60565e743d80d43be88e8b71e89c3d19b6eafb2aafdb7e35",
-  "Mod/StallCatRig.cs": "5046ceeca9d3d0a7da0a107a3adfbc43b4d1d86a9b1fc22d142895e48a7eace2",
-  "Mod/StallCatRoam.cs": "806c5128aa97253abd0b920063579975e4267abfba55520e99a938fd1f3d2b4f",
-  "Mod/StallCatRoute.cs": "fc012f1791b6483cc26e4dec8e1f6b3ee2bf7b607a07a788c72e53e60f9350c6",
+  "Mod/StallCatRig.cs": "0271730aacf7dceb2bcfb098312f4bca049206b9519ac3f84144d845c57941e4",
+  "Mod/StallCatRoam.cs": "9bb95f3f6e135548137e214e2fb59996bf882a844179b9f0ca2d4b3a214f8009",
+  "Mod/StallCatRoute.cs": "e8e1b66b59a628c76fceb03ecd42c25d3e7b52433174c2fdf12fbe158dc89f70",
   "Mod/StallDressing.cs": "094e124423728e8f616b91b4a6a4e5d823d43c42845ccfebc3c2ba9789c9613a",
   "Mod/StallFinishes.cs": "f62a362a9749c818ca5e4fdf8ce16e81f6dbd5d2e4fda6269eabdc532f85b1d2",
   "Mod/StallGifts.cs": "07b058953cf4255832b185c262e538c0f925f5d891b52c799447de8363c64c3f",
@@ -470,5 +470,5 @@
   "Players/Christmas/Vesper.glb": "3a211a71462e78608bb71e6098ba20dd507119512b0f8aaae64dbd7ab896c2bf",
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
-  "ci/plugin/StarlightCabaret.dll": "b64c4c4de06123e074cd1ef9d1f3372ed5eddcdfdabe7df44305d2867427ecb1"
+  "ci/plugin/StarlightCabaret.dll": "a5185b76b9f0f4c1b9c0d9788933572279cf05677bd2163ee21d7cf5f41d97f0"
 }

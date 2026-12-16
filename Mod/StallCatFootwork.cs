@@ -57,6 +57,22 @@ namespace StarlightCabaret
             return count;
         }
 
+        internal static float SwingHeight(bool front,float run) =>
+            front ? .042f+.019f*run : .034f+.009f*run;
+
+        // The wrist folds early, passes under the elbow, then opens for
+        // a soft landing. The hind ankle follows a lower, later arc.
+        internal static Vector3 Swing(int paw,float u,float lift,float run,out float toe)
+        {
+            bool front=paw<2;
+            float open=StallCatRoute.Ease((u-(front?.305f:.245f))/.525f);
+            toe=lift*Mathf.Lerp(front?54:34,front?-15:-10,open)*(1-.41f*run);
+            float height=SwingHeight(front,run);
+            float peak=front ? 1.34f-.68f*u : 1.08f-.16f*u;
+            float outward=(paw%2==0 ? -1 : 1)*(front?.005f:.011f);
+            return new Vector3(outward*lift,height*lift*peak,0);
+        }
+
         internal Vector3 Offset(int paw, Vector3 foot, float yaw, out float twist, out float toe)
         {
             twist = toe = 0;
@@ -67,10 +83,9 @@ namespace StarlightCabaret
             lift *= lift;
             if (turn == 0)
             {
-                // Tuck the toes on the way up, then extend the wrist before contact.
-                toe = (15 - 40*swing)*lift;
-                float height = (paw < 2 ? .053f : .042f)*Mathf.Min(1,distance*4);
-                return new Vector3(0,height*lift*(1.15f-.3f*swing),distance*advance);
+                var offset=Swing(paw,swing,lift*Mathf.Min(1,distance*4),0,out toe);
+                offset.z=distance*advance;
+                return offset;
             }
             twist = turn*advance;
             float amplitude = Mathf.Min(1,Mathf.Abs(turn)/45);

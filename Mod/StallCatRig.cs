@@ -17,21 +17,35 @@ namespace StarlightCabaret
         readonly SkinnedMeshRenderer draw;
         readonly Quaternion[] tailBind;
         readonly Vector3[] shoulder, knee, heel, foot;
+        readonly float lowerSpine, upperSpine, neckLength;
         readonly StallCatEyes eyes;
         readonly Transform[] ears, tail, thighs, shins, hocks, paws;
         float look, lift, alert, affection, jolt, bellResponse, strokingTime, saleWave, reachBell;
         float jawOpen, earFocus, lookSpeed, liftSpeed, lead, trail, cloth, clothSpeed, pendant, pendantSpeed;
-        readonly float[] tailPitch = new float[12], tailYaw = new float[12];
+        readonly float[] tailPitch = new float[12], tailYaw = new float[12], tailRoll = new float[12];
         bool posed, petting;
         Intent previousMode;
+        float standAt, standFrom;
         float sitWeight, sniffWeight, rubWeight, huntWeight, lastYaw, yawBlend;
         float napWeight, stretchWeight, pivotTime, pivotDuration;
         bool houseTurn;
-        float legProximity;
+        struct Step
+        {
+            internal Vector3 Offset;
+            internal float Twist, Toe;
+        }
+        readonly Step[] steps = new Step[4];
+        float legProximity, extension, foreLoad, hindLoad, chestRise, hipRise;
+        float neckRise, noseRise;
+        float curlBack, shoulderLead, hipLead, sideways, backStep, tailTurn;
         internal float LegDistance = float.PositiveInfinity;
         readonly bool[] grounded = new bool[4];
         readonly Vector3[] contactPoint = new Vector3[4];
+        readonly Vector3[] recovery = new Vector3[4];
+        readonly float[] recoveryTime = new float[4];
         Quaternion headOrientation;
+        Vector3 neck, neckVelocity;
+        StallCatGait lastGait;
         internal const float Scale = .84f;
         const float Tau = 2 * Mathf.PI;
 
@@ -65,6 +79,9 @@ namespace StarlightCabaret
                 return parts;
             }
             rump = names["Rump"]; loin = names["Loin"]; chest = names["Chest"]; Head = names["Head"]; charm = names["Charm"];
+            lowerSpine=loin.localPosition.magnitude;
+            upperSpine=(chest.localPosition-loin.localPosition).magnitude;
+            neckLength=Head.localPosition.magnitude;
             scarf = names["Scarf"]; jaw = names["Jaw"]; mouth = names["Mouth"]; tongue = names["Tongue"];
             yarn = names["Yarn"];
             ears = Group("Ear", 2); tail = Group("Tail", 12);
@@ -137,6 +154,31 @@ namespace StarlightCabaret
                 p.Rest*=Ease(u);
                 if (u>=1 || p.Jumping || p.Gait!=null) houseTurn=false;
             }
+            // A respawn or scene change cannot inherit a previous paw pin.
+            bool reset=lastGait!=p.Gait || (p.At-Root.localPosition).sqrMagnitude>.36f;
+            if (reset)
+            {
+                System.Array.Clear(grounded,0,grounded.Length);
+                System.Array.Clear(recoveryTime,0,recoveryTime.Length);
+                if (p.Gait!=null)
+                {
+                    sitWeight=standFrom=0;
+                    foreLoad=hindLoad=chestRise=hipRise=neckRise=noseRise=0;
+                    shoulderLead=hipLead=curlBack=0;
+                    tailTurn=lead=trail=0;
+                }
+                lastGait=p.Gait;
+            }
+            // A nearby visitor can interrupt a sit before the normal exit.
+            // Start getting up on the plan tick, including its stationary pivot.
+            if (previousMode==Intent.Rest && p.Mode!=Intent.Rest && p.Gait!=null)
+            {
+                standAt=t-p.PathAge;
+                standFrom=sitWeight;
+            }
+            // Keep a little of the tail's world heading as the body pivots.
+            float yawDelta=posed && !reset ? Mathf.DeltaAngle(lastYaw,p.Yaw) : 0;
+            tailTurn=Mathf.Clamp(tailTurn-yawDelta,-52,52)*Mathf.Exp(-6*dt);
             lastYaw=p.Yaw;
             previousMode=p.Mode;
             Root.localPosition = p.At;
@@ -187,14 +229,17 @@ namespace StarlightCabaret
             // muzzle following through after the next foot has taken the load.
             float contact=p.Mode==Intent.Rub ? Ease(p.Progress/.32f)*Ease((1-p.Progress)/.43f) : 0;
             rubWeight=Mathf.Lerp(rubWeight,contact*p.Side*(1-affection),1-Mathf.Exp(-13*dt));
-            huntWeight=Mathf.Lerp(huntWeight,p.Mode==Intent.Chase?1:0,1-Mathf.Exp(-10*dt));
+            // Keep sight of the snowball from pursuit through the landing.
+            float pursuit=p.Mode==Intent.Chase ? 1 : p.Mode==Intent.Pounce ? Ease((1.12f-p.Elapsed)/.6f) : 0;
+            huntWeight=Mathf.Lerp(huntWeight,pursuit,1-Mathf.Exp(-10*dt));
             float cheek=Mathf.Abs(rubWeight);
             float besideLeg=p.Gait!=null ? Ease((.83f-LegDistance)/.26f) : 0;
             legProximity=Mathf.Lerp(legProximity,besideLeg,1-Mathf.Exp(-12*dt));
             float bound=p.Mode==Intent.Pounce ? Accent(p.Elapsed,.16f,.394f,.561f) : 0;
             float coil=p.Mode==Intent.Pounce ? Accent(p.Elapsed,0,.15f,.36f) : 0;
+            float impact=p.Mode==Intent.Pounce ? Accent(p.Elapsed,.49f,.605f,.84f) : 0;
             float catchSnow=p.Mode==Intent.Pounce ? Accent(p.Elapsed,.285f,.56f,1.22f)*(1-affection) : 0;
-            float reachSnow=0;
+            float reachSnow=0, raiseSnow=0;
             if (p.Mode==Intent.Pounce && interest.HasValue)
             {
                 // Measure from the near surface of the grounded sphere. The
@@ -202,19 +247,35 @@ namespace StarlightCabaret
                 // paws where the gait planted them.
                 float gap=Vector3.Dot(interest.Value-Root.position,Root.forward);
                 float spring=Ease((p.Elapsed-.18f)/.32f)*Ease((1.17f-p.Elapsed)/.34f);
-                float radius=Mathf.Clamp(interest.Value.y-Root.position.y+.016f,.08f,.29f);
-                reachSnow=Mathf.Clamp(gap-radius-.208f,0,.061f)*spring*(1-affection);
+                float radius=Mathf.Clamp(interest.Value.y-Root.position.y,.08f,.29f);
+                // Land on the near hemisphere, a little below the equator.
+                // Include the pad's forward reach and its offset from centre.
+                float height=Mathf.Min(.157f,.72f*radius);
+                float pad=radius+.0465f;
+                float depth=Mathf.Sqrt(pad*pad-(radius-height)*(radius-height)-.033f*.033f);
+                reachSnow=Mathf.Clamp(gap-depth-(.104f+.13f)*Scale,0,.108f)*spring*(1-affection);
+                raiseSnow=(height-.044f*Scale)*catchSnow;
             }
             float calm = (1-alert)*(1-affection)*(1-play);
             float walk = p.Walk*(1-affection);
             // A pivot needs quick steps, but the cat does not stretch forward
             // into the ball or a visitor until it actually starts travelling.
-            float extension=walk*(1-.74f*Mathf.Abs(p.Turn));
+            float run=p.Run*(1-affection);
+            Vector3 motion=p.Gait!=null ? p.Gait.Travel : Vector3.forward*p.Walk;
+            float travel=walk*Mathf.Clamp01(motion.magnitude/.30f);
+            float backing=Ease(-motion.z/.47f)*travel;
+            backStep=Mathf.Lerp(backStep,backing,1-Mathf.Exp(-13*dt));
+            sideways=Mathf.Lerp(sideways,Mathf.Clamp(motion.x/.82f,-1,1)*travel,1-Mathf.Exp(-12*dt));
+            // Let the shoulders carry through a stop. The forelegs absorb
+            // the brake before the neck returns to its resting height.
+            float drive=travel+.3f*run-.46f*backStep;
+            extension=posed ? Mathf.Lerp(extension,drive,1-Mathf.Exp(-12*dt)) : drive;
+            float thrust=Mathf.Clamp(2*(drive-extension),-1,1);
             float cycle = p.Stride*Tau;
             float breath = Mathf.Sin(t*2.64f+.27f*Mathf.Sin(t*.8f));
             float turn = p.Turn*(1-affection);
-            lead = Mathf.Lerp(lead, turn, 1-Mathf.Exp(-14*dt));
-            trail = Mathf.Lerp(trail, lead, 1-Mathf.Exp(-6*dt));
+            lead = Mathf.Lerp(lead, turn, 1-Mathf.Exp(-18*dt));
+            trail = Mathf.Lerp(trail, lead, 1-Mathf.Exp(-7*dt));
 
             float blanket = p.Act == Activity.Blanket ? p.Rest*calm : 0;
             float napGoal=blanket*Ease((p.Remaining-2.46f)/1.15f);
@@ -244,7 +305,15 @@ namespace StarlightCabaret
             float scoop = p.Act == Activity.Sniff && !p.Inside ? calm*Accent(p.Elapsed,.61f,.98f,1.33f) : 0;
             float nose = sniff*(.63f*Mathf.Sin(13*p.Elapsed)+.37f*Mathf.Sin(22*p.Elapsed));
             float sitGoal = p.Act == Activity.Wash || p.Act == Activity.Greet ? p.Rest*(1-play)*(1-.78f*affection)*(1-stalk) : 0;
-            sitWeight=Mathf.Lerp(sitWeight,sitGoal,1-Mathf.Exp(-14*dt));
+            if (standFrom>0 && p.Gait!=null && p.Mode!=Intent.Rest)
+            {
+                float u=Ease((t-standAt)/.22f);
+                sitWeight=standFrom*(1-u);
+                if (u>=1) standFrom=0;
+            }
+            else if (p.Mode==Intent.Rest && sitGoal==p.Rest)
+                sitWeight=p.Rest;
+            else sitWeight=Mathf.Lerp(sitWeight,sitGoal,1-Mathf.Exp(-14*dt));
             float sit=p.Gait==null && sitGoal==0 && sitWeight<.04f ? 0 : sitWeight;
             float bellTime = p.Elapsed-1.46f;
             float investigate = p.Act == Activity.Bell && bell ? p.Rest*(1-affection) : 0;
@@ -266,47 +335,106 @@ namespace StarlightCabaret
             float arch = affection*(.63f+.37f*Mathf.Sin(knead-.72f));
             float curious = p.Act == Activity.Greet ? p.Rest*Accent(p.Elapsed,.62f,1.34f,2.49f)*calm : 0;
 
-            // Stagger the withers and hips by the hind-to-front foot delay. The chest
-            // rolls over the planted foreleg when the other paw reaches up to groom.
-            float fore = walk*Mathf.Sin(cycle-.74f);
-            float hind = walk*Mathf.Sin(cycle+.58f);
+            // Drive the shoulders and pelvis from the same feet that the leg
+            // solver will use, even on short steps and interrupted strides.
+            for (int i=0;i<steps.Length;i++)
+            {
+                ref Step s=ref steps[i];
+                s.Offset=p.Gait!=null ? p.Gait.Offset(i,out s.Twist,out s.Toe)
+                    : p.Steps.Offset(i,foot[i],p.Yaw,out s.Twist,out s.Toe);
+            }
+            float weight=Mathf.Max(walk,.62f*Mathf.Abs(turn));
+            float transfer=1-Mathf.Exp(-23*dt);
+            void Support(int left,float height,ref float shift,ref float rise,ref float reachSide)
+            {
+                Vector3 a=steps[left].Offset, b=steps[left+1].Offset;
+                // Lean over the supporting leg. At a walk the body passes
+                // high over it. At a trot that leg compresses under load.
+                float liftSide=Mathf.Clamp((a.y-b.y)/height,-1,1);
+                float suspension=Mathf.Clamp01((a.y+b.y)/height)-.47f;
+                shift=Mathf.Lerp(shift,liftSide*weight*(1-.45f*run),transfer);
+                rise=Mathf.Lerp(rise,weight*suspension*(.0215f-.0515f*run),transfer);
+                float length=Mathf.Clamp((a.z-b.z)/.19f,-1,1);
+                reachSide=Mathf.Lerp(reachSide,length*travel,1-Mathf.Exp(-39*dt));
+            }
+            float previousRise=chestRise;
+            Support(0,StallCatFootwork.SwingHeight(true,run),ref foreLoad,ref chestRise,ref shoulderLead);
+            Support(2,StallCatFootwork.SwingHeight(false,run),ref hindLoad,ref hipRise,ref hipLead);
+            float fore=foreLoad, hind=hindLoad;
+            // Shorten and round the back as the limbs pass under the trunk.
+            // Release it into the reach, with the pelvis following the chest.
+            float gathered=1-Mathf.Abs(shoulderLead)-Mathf.Abs(hipLead);
+            curlBack=Mathf.Lerp(curlBack,gathered*travel,transfer);
+            float flex=curlBack*(.64f+.65f*run);
+            float bank=sideways+.55f*lead;
+            float strideRoll=.5f*(fore-hind);
             float crouch = p.Gather+p.Crouch+.53f*jolt+.68f*shy+.44f*stalk+.85f*load+.48f*pin;
             float low = .105f*sleep;
             float press = .034f*crouch;
             float balance = wash+scoop+shakePaw-reachBell-saleWave-startBack+sideOfBall*(second-first);
-            var hips = new Vector3(.014f*hind-.005f*rub-.01f*trail,
-                .209f+.003f*breath-.007f*walk*Mathf.Cos(2*cycle+1.1f)-low-.087f*sit+.019f*stretch
+            var hips = new Vector3(.014f*hind-.005f*rub-.011f*trail+.008f*sideways,
+                .209f+.003f*breath+hipRise-.012f*thrust-low-.087f*sit+.019f*stretch
                 -press-.017f*p.Gather+.013f*p.Push+.015f*p.Land+.01f*arch,
                 -.093f+.017f*sleep-(p.OnCounter ? .004f : .022f)*p.Gather-.014f*p.Hop);
-            var shoulders = new Vector3(.015f*fore+.018f*balance+.009f*rub-.021f*sleep+.014f*lead,
-                .216f+.006f*breath-.011f*walk-.006f*walk*Mathf.Cos(2*cycle-1.48f)-low+.01f*sit-.084f*stretch
+            var shoulders = new Vector3(.014f*fore+.018f*balance+.009f*rub-.021f*sleep+.017f*lead+.016f*sideways,
+                .216f+.006f*breath-.01f*extension+chestRise+.013f*thrust-low+.01f*sit-.084f*stretch
                 -.059f*sniff+.013f*arch-press-.015f*p.Crouch+.03f*p.Push-.016f*p.Land-.009f*curious,
-                .094f+.018f*extension-.039f*sit+.043f*stretch+.031f*tap+.01f*call+.018f*p.Hop-.014f*p.Gather+.018f*p.Crouch+.017f*sniff);
+                .094f+.006f*extension-.039f*sit+.043f*stretch+.031f*tap+.01f*call+.018f*p.Hop-.014f*p.Gather+.018f*p.Crouch+.017f*sniff);
+            // Shift the haunches over the hind toes before jumping away
+            // from the bell. Leave the tail base clear of the samovar.
+            if (p.Act==Activity.Bell)
+                hips.z+=.034f*Ease((.78f-p.Remaining)/.43f)*(1-Ease(p.Flight/.24f));
             hips += new Vector3(.026f*wiggle,.012f*load-.018f*shy,-.023f*load-.034f*shy+.019f*pin);
             shoulders += new Vector3(.024f*rub-.017f*wiggle, -.033f*load-.046f*pin-.019f*stalk
                 -.043f*scent+.022f*recoil-.021f*shy+.011f*peer+.013f*headBump, .028f*reach+.034f*scent-.059f*recoil-.053f*shy-.028f*jolt
                 +.017f*handSniff+.021f*headBump-.014f*load);
-            float run=p.Run*(1-affection);
-            hips+=new Vector3(-.014f*rubWeight,.014f*cheek-.029f*coil+.023f*bound-.012f*catchSnow
-                +.011f*run*Mathf.Cos(2*cycle),-.018f*coil+.028f*catchSnow-.012f*run);
+            hips+=new Vector3(-.014f*rubWeight,.014f*cheek-.029f*coil+.023f*bound-.012f*catchSnow,
+                -.018f*coil+.028f*catchSnow-.008f*thrust+.008f*impact);
             shoulders+=new Vector3(.015f*rubWeight,.009f*cheek-.046f*coil+.035f*bound-.034f*catchSnow
-                -.018f*huntWeight+.011f*run*Mathf.Cos(2*cycle-.9f),-.016f*catchSnow+.021f*bound-.013f*coil+.016f*run);
-            shoulders.z+=reachSnow/Scale;
-            var pelvis = Quaternion.Euler(-3*hind+5*p.Gather,-8*hind-8*trail+11*wiggle,5*hind-4*trail);
-            var ribcage = Quaternion.Euler(9*stretch-12*sit+7*load+9*pin+5*stalk+10*sniff-7*p.Push+6*p.Land+3*p.Crouch,
-                7*fore+9*rub+11*rubWeight-19*sleep+9*lead-7*wash+6*shakeChest,5*fore+4*rub-5*balance-5*lead+4*shakeChest);
+                -.018f*huntWeight-.012f*impact,-.016f*catchSnow+.021f*bound-.013f*coil-.011f*thrust);
+            shoulders.z+=Mathf.Min(reachSnow,.081f)/Scale;
+            shoulders.y+=raiseSnow*.28f;
+            // Lower the body into the stride. The shoulder blades can slide
+            // across the ribs without dragging the chest away from the hips.
+            hips.y-=.014f*backStep+.004f*flex+.006f*travel+.008f*run;
+            shoulders.y-=.010f*travel+.006f*backStep+.008f*run;
+            shoulders.z-=.022f*backStep;
+            // At a walk the head crests after the withers, then the nose
+            // tips up. Drive both delays from the supporting foreleg.
+            float walking=travel*(1-run);
+            // Use the interval means. Sampling only the newest endpoint
+            // shortens both delays on displays with longer frames.
+            float priorNeck=neckRise;
+            neckRise=Mathf.Lerp(neckRise,.5f*(previousRise+chestRise),1-Mathf.Exp(-18*dt));
+            noseRise=Mathf.Lerp(noseRise,.5f*(priorNeck+neckRise),1-Mathf.Exp(-20*dt));
+            // The trunk travels further over the supporting foot while low.
+            // Counter the forward arc of the neck as the withers rise.
+            var transferOffset=walking*new Vector3(0,.39f*neckRise,-.31f*chestRise-.55f*(chestRise-neckRise));
+            // The hip and chest targets define the centre and direction.
+            // Project the bow across the spine, then solve both links at
+            // their bind lengths around the centre.
+            Vector3 centre=(hips+shoulders)*.5f+transferOffset;
+            Vector3 axis=(shoulders-hips).normalized;
+            Vector3 bow=Vector3.ProjectOnPlane(new Vector3(
+                -.011f*trail-.005f*(hind+fore),
+                .007f*flex+.003f*travel+.003f*run-hipRise*.28f+.008f*sit+.019f*arch+.013f*crouch
+                +.022f*cheek-.012f*p.Hop-.018f*stretch+.003f*breath,0),axis);
+            bow=Vector3.ClampMagnitude(bow,.45f*Mathf.Min(lowerSpine,upperSpine));
+            float back=Mathf.Sqrt(lowerSpine*lowerSpine-bow.sqrMagnitude);
+            float front=Mathf.Sqrt(upperSpine*upperSpine-bow.sqrMagnitude);
+            hips=centre-axis*(.5f*(back+front));
+            shoulders=centre+axis*(.5f*(back+front));
+            Vector3 mid=hips+axis*back+bow;
+            var pelvis = Quaternion.Euler(-3*hind-3*flex+5*p.Gather,5*hipLead-9*trail+11*wiggle,6*hind-5*bank);
+            var ribcage = Quaternion.Euler(9*stretch-12*sit+7*load+9*pin+5*stalk+10*sniff-7*p.Push+6*p.Land+3*p.Crouch+2*flex-4*thrust,
+                5*shoulderLead+9*rub+11*rubWeight-19*sleep+12*lead-7*wash+6*shakeChest,6*fore+4*rub-5*balance-8*bank+4*shakeChest);
             rump.localPosition = hips;
             rump.localRotation = pelvis;
             chest.localPosition = Quaternion.Inverse(pelvis)*(shoulders-hips);
             chest.localRotation = Quaternion.Inverse(pelvis)*ribcage;
-            // Bow the back independently of the ribcage. The midline follows the
-            // hips later than the shoulders through a turn and straightens in flight.
-            Vector3 mid = (hips+shoulders)*.5f + new Vector3(
-                .009f*trail-.008f*(hind+fore), .008f*sit+.019f*arch+.013f*crouch+.022f*cheek-.012f*p.Hop
-                -.018f*stretch+.003f*breath,0);
             loin.localPosition = Quaternion.Inverse(pelvis)*(mid-hips);
             float slope = Mathf.Atan2(hips.y-shoulders.y,shoulders.z-hips.z)*Mathf.Rad2Deg;
-            loin.localRotation = Quaternion.Inverse(pelvis)*Quaternion.Euler(.65f*slope,4*lead-5*sleep,2*hind);
+            loin.localRotation = Quaternion.Inverse(pelvis)*Quaternion.Euler(.65f*slope,6*strideRoll+4*lead-5*sleep,2*hind);
             if (playing)
             {
                 yarn.SetPositionAndRotation(Root.TransformPoint(ball),Root.rotation*Quaternion.Euler(
@@ -335,20 +463,36 @@ namespace StarlightCabaret
             float glance = (12*Accent(scan,.36f,1.08f,2.9f)-19*Accent(scan,4.05f,4.57f,6.25f)
                 +7*Accent(scan,6.45f,7.2f,8.86f))*p.Rest*calm*(1-sleep)*(1-wash)*(1-investigate);
             float nod = affection*(5*Accent(strokingTime,.12f,.52f,1.14f)+6*Accent(strokingTime,1.19f,1.75f,2.31f));
-            Head.localPosition = new Vector3(.019f*rub-.023f*wash-.013f*sleep+.012f*sniff*Mathf.Sin(5*p.Elapsed),
-                .098f-.025f*walk-.064f*sleep-.036f*wash-.03f*sniff+.008f*arch+.013f*yawn+.005f*nose-.009f*lick
-                +.004f*walk*Mathf.Cos(2*cycle-1.6f)-.006f*curious,
-                .021f+.013f*tap+.025f*stretch+.028f*sniff+.051f*extension+.036f*sleep+.013f*curious);
-            Head.localPosition += new Vector3(.009f*rub+.013f*rubWeight, .004f*scent*Mathf.Sin(19*age)
+            var neckOffset = new Vector3(.019f*rub-.023f*wash-.013f*sleep+.012f*sniff*Mathf.Sin(5*p.Elapsed),
+                .098f-.018f*extension-.064f*sleep-.036f*wash-.03f*sniff+.008f*arch+.013f*yawn+.005f*nose-.009f*lick
+                -.74f*chestRise+.004f*flex-.006f*curious,
+                .021f+.013f*tap+.025f*stretch+.028f*sniff+.021f*extension+.003f*flex+.036f*sleep+.013f*curious);
+            neckOffset += new Vector3(.009f*rub+.013f*rubWeight, .004f*scent*Mathf.Sin(19*age)
                 +.01f*cheek-.016f*huntWeight-.017f*catchSnow-.018f*pin-.014f*scent-.021f*shy+.012f*headBump-.009f*handSniff, .014f*scent+.018f*handSniff+.008f*play);
-            Head.localRotation = Quaternion.Euler(13*sleep+8*walk-12*cheek+9*catchSnow+21*scent-18*recoil+13*shy+6*load+6*stalk-6*peer-8*headBump+11*handSniff+29*wash+9*lick-10*wipe+34*sniff+6*nose
+            // Filter the neck relative to the travelling body. This lets the
+            // withers roll under the skull without delaying the cat's route.
+            var neckBase=shoulders-transferOffset;
+            var desiredNeck=neckBase+ribcage*neckOffset;
+            if (reset || !posed || p.Gait==null)
+            {
+                neck=desiredNeck;
+                neckVelocity=Vector3.zero;
+            }
+            else
+            {
+                neck=Vector3.SmoothDamp(neck,desiredNeck,ref neckVelocity,.063f,1.4f,dt);
+            }
+            float nodDelay=walking*(chestRise-neckRise)*595;
+            var neckAxis=Quaternion.Euler(nodDelay,0,0)*(neck-neckBase).normalized;
+            Head.localPosition=Quaternion.Inverse(ribcage)*neckAxis*neckLength;
+            Head.localRotation = Quaternion.Euler(13*sleep+7*extension-12*cheek+9*catchSnow+21*scent-18*recoil+13*shy+6*load+6*stalk-6*peer-8*headBump+11*handSniff+29*wash+9*lick-10*wipe+34*sniff+6*nose
                 +19*tap+12*investigate+12*bellResponse-17*stretch-lift-4*affection-nod-8*jolt+10*sit
-                -24*yawn-6*call+3*curious-2*walk*Mathf.Cos(2*cycle-.5f)-.55f*p.Pitch,
-                look+18*rubWeight-13*sleep-12*wash+11*wipe+21*shakeHead-13*scoop+glance+19*turn-10*trail-4*fore+10*rub+10*sniff*Mathf.Sin(5*p.Elapsed),
-                33*sleep-25*rubWeight+18*rub+21*listen+9*peer-9*shy+6*stalk+14*wipe-13*shakeHead+16*bellResponse+1.6f*breath-7*call-6*sniff-15*curious+4*lead-4.6f*fore);
+                -24*yawn-6*call+3*curious-108*chestRise-3.5f*flex+walking*(108*chestRise+1.5f*flex-500*noseRise)+3*thrust-.55f*p.Pitch,
+                look+18*rubWeight-13*sleep-12*wash+11*wipe+21*shakeHead-13*scoop+glance+14*lead-13*trail-7.5f*shoulderLead+10*rub+10*sniff*Mathf.Sin(5*p.Elapsed),
+                33*sleep-25*rubWeight+18*rub+21*listen+9*peer-9*shy+6*stalk+14*wipe-13*shakeHead+16*bellResponse+1.6f*breath-7*call-6*sniff-15*curious+6*bank-5.7f*fore);
             // Filter in world space so chest roll and head tracking cannot
             // add up to a single-frame whip during a change of target.
-            if (posed && p.Gait!=null)
+            if (posed && !reset && p.Gait!=null)
                 Head.rotation=Quaternion.RotateTowards(headOrientation,Head.rotation,365*Mathf.Min(dt,.04f));
             headOrientation=Head.rotation;
             Face(t,call,sleep,yawn,lick,wipe,curious,shakeEars,Mathf.Max(cold,Accent(dry,0,.14f,.56f)*calm),
@@ -358,9 +502,8 @@ namespace StarlightCabaret
             {
                 bool rear = i>=2;
                 float side = i%2==0 ? -1 : 1;
-                float twist,toe;
-                Vector3 offset=p.Gait!=null ? p.Gait.Offset(i,out twist,out toe)
-                    : p.Steps.Offset(i,foot[i],p.Yaw,out twist,out toe);
+                float twist=steps[i].Twist, toe=steps[i].Toe;
+                Vector3 offset=steps[i].Offset;
                 offset *= 1-affection;
                 if (p.Walk>0 || p.Turn!=0)
                     offset.y += .022f*4*affection*(1-affection);
@@ -373,7 +516,10 @@ namespace StarlightCabaret
                 {
                     float fold = Ease((sit+sleep-(i==2 ? 0 : .28f))/.72f);
                     offset.y += .021f*4*fold*(1-fold);
-                    offset.z += (.077f*sit+.036f*sleep)*fold-.076f*p.Hop+.077f*tuck+.044f*p.Land;
+                    // Finish sliding each hind foot underneath while it's
+                    // lifted. The pelvis can then sink onto a stationary pad.
+                    float tucked=p.Gait!=null ? .077f : .077f*sit+.036f*sleep;
+                    offset.z += tucked*fold-.076f*p.Hop+.077f*tuck+.044f*p.Land;
                     offset.y += .069f*tuck+.049f*p.Land;
                     toe += 49*p.Hop-18*tuck-13*p.Land;
                 }
@@ -392,14 +538,26 @@ namespace StarlightCabaret
                     offset.z -= .012f*play;
                     offset.y += .018f*4*play*(1-play);
                 }
-                if (!rear)
+                if (p.Mode==Intent.Pounce)
                 {
-                    offset.z+=.13f*catchSnow+.056f*bound+reachSnow/Scale;
-                    offset.y+=.104f*bound+.018f*catchSnow;
-                    offset.x-=side*.021f*catchSnow;
-                    toe+=29*bound-7*catchSnow;
+                    // Drive off the hind toes after the wrists leave the snow.
+                    // One forepaw arrives a fraction before its partner.
+                    if (rear)
+                    {
+                        float push=Accent(p.Elapsed,.295f,.415f,.51f);
+                        offset.y+=.024f*push;
+                        offset.z-=.021f*push;
+                        toe+=24*push;
+                    }
+                    else
+                    {
+                        float leap=Accent(p.Elapsed-.017f*side,.16f,.385f,.55f);
+                        offset.z+=.13f*catchSnow+.032f*leap+reachSnow/Scale;
+                        offset.y+=.104f*leap+.018f*catchSnow+raiseSnow/Scale;
+                        offset.x-=side*.017f*catchSnow;
+                        toe+=29*leap-7*catchSnow;
+                    }
                 }
-                else offset.y+=.025f*bound;
                 var target = foot[i]+offset;
                 if (i==0 && scoop>0)
                 {
@@ -443,37 +601,57 @@ namespace StarlightCabaret
                     PlayPaw(age,side,sideOfBall,ref target,ref toe,ref twist);
                 Vector3 at = rear ? hips : shoulders;
                 var anchor = at + (rear ? pelvis : ribcage)*(shoulder[i]-(rear ? new Vector3(0,.209f,-.093f) : new Vector3(0,.216f,.094f)));
-                // The scapula slides over the ribs during recovery. The loaded
-                // shoulder rises as the weight moves onto that leg.
-                anchor.z += offset.z*(rear ? .14f : .32f);
+                // The shoulder blade begins recovery before the wrist
+                // passes underneath. The hind thigh follows a shorter arc.
+                float slide=offset.z*(rear ? .135f : .26f)
+                    +weight*(rear ? -.006f*side*hipLead : .14f*offset.y-.008f*side*shoulderLead);
+                float range=rear ? .017f : .034f;
+                anchor.z+=slide*range/Mathf.Sqrt(range*range+slide*slide);
                 if (!rear)
                 {
-                    anchor.y += .009f*fore*side + .22f*offset.y*walk;
+                    anchor.y += .008f*fore*side + .26f*offset.y*walk;
                     anchor.x += .006f*walk*side;
                 }
                 // Sit, spring and gait offsets are composed above. Preserve the
                 // final contact through the last millimetre of a weight shift,
                 // including when a player interrupts a sit halfway through.
-                bool down=p.Gait!=null && target.y<=foot[i].y+.0012f;
+                bool down=p.Gait!=null && target.y<=foot[i].y+.00055f;
+                Quaternion inverse=Quaternion.Inverse(Root.localRotation);
                 var local=Root.localRotation*(target*Scale)+Root.localPosition;
-                if (down && grounded[i])
+                if (p.Gait==null) recoveryTime[i]=0;
+                if (grounded[i] && p.Gait!=null)
                 {
-                    var pinned=Quaternion.Inverse(Root.localRotation)*(contactPoint[i]-Root.localPosition)/Scale;
-                    if ((pinned-foot[i]).sqrMagnitude<.18f*.18f)
-                    {
-                        target.x=pinned.x;
-                        target.z=pinned.z;
-                    }
-                    else
-                    {
-                        // A late correction beyond reach takes a recovery step.
-                        target.y+=.018f;
-                        down=false;
-                    }
+                    var error=contactPoint[i]-local;
+                    error.y=0;
+                    float reachSquared=(contactPoint[i]-Root.localPosition).sqrMagnitude;
+                    // An extended leg can still be exactly on its mark. Step
+                    // out of a pin only for a genuine path correction. Blend
+                    // small residuals away during the next natural lift.
+                    // At toe-off the swing has already started to separate
+                    // the paws. Keep only the error from the loaded stance.
+                    // Otherwise a high frame rate can pin the first swing
+                    // sample and pull the wrist back into the next step.
+                    if (down && steps[i].Offset.y<=.00001f) recovery[i]=error;
+                    if (down && (reachSquared<.27f*.27f || error.sqrMagnitude<.012f*.012f))
+                        target+=inverse*error/Scale;
+                    else if (recovery[i].sqrMagnitude>.004f*.004f)
+                        recoveryTime[i]=.096f;
                 }
-                if (down && !grounded[i]) contactPoint[i]=local;
+                if (recoveryTime[i]>0)
+                {
+                    recoveryTime[i]=Mathf.Max(0,recoveryTime[i]-dt);
+                    float pinWeight=Ease(recoveryTime[i]/.096f);
+                    target+=inverse*recovery[i]*(pinWeight/Scale);
+                    target.y=Mathf.Max(target.y,foot[i].y+.022f*4*pinWeight*(1-pinWeight));
+                    down&=recoveryTime[i]==0;
+                }
+                if (down && !grounded[i])
+                {
+                    contactPoint[i]=local;
+                    recovery[i]=Vector3.zero;
+                }
                 grounded[i]=down;
-                Leg(i,anchor,target,toe,twist);
+                Leg(i,anchor,target,toe,twist,travel);
             }
             Tail(p,t,dt,walk,fore,sleep,sit,rub,Mathf.Clamp01(.51f*load+stalk+play*.85f+.82f*huntWeight+.55f*catchSnow),wiggle);
             posed = true;
@@ -544,11 +722,16 @@ namespace StarlightCabaret
             scarf.localRotation = Quaternion.Euler(cloth,8*trail,-9*sway+5*rub-14*trail);
         }
 
-        void Leg(int i, Vector3 anchor, Vector3 target, float toe, float twist)
+        void Leg(int i, Vector3 anchor, Vector3 target, float toe, float twist, float travel)
         {
             void Place(Transform part, Vector3 point, Quaternion rotation) =>
                 part.SetPositionAndRotation(Root.TransformPoint(point),Root.rotation*rotation);
             bool rear = i>=2;
+            // Use the lengths of the skinned limbs, including the short
+            // metatarsal between the hind paw and hock.
+            float upper=(knee[i]-shoulder[i]).magnitude;
+            float lower=((rear ? heel[i-2] : foot[i])-knee[i]).magnitude;
+            float reach=upper+lower;
             var end = target;
             if (rear)
             {
@@ -557,26 +740,50 @@ namespace StarlightCabaret
                 float compression = Ease((.18f-(anchor.y-target.y))/.094f);
                 float trailing = Mathf.Clamp((anchor.z-target.z)/.105f,-1,1);
                 float angle = Mathf.Clamp(23+40*compression-25*trailing-.54f*toe, -12,77);
-                end += Quaternion.Euler(-angle,0,0)*Vector3.up*.061f;
+                float ankle=(foot[i]-heel[i-2]).magnitude;
+                var desired=Quaternion.Euler(-angle,0,0)*Vector3.up;
+                // As the planted paw trails the pelvis, let the ankle extend
+                // in line with the leg instead of pulling the hip backwards.
+                var toHip=anchor-target;
+                float d=toHip.magnitude;
+                float open=Ease((d-.144f)/.068f);
+                // During a stride the hock rolls with the passing paw.
+                // Using extension alone can flip it forward and back as a
+                // fast leg shortens under the body.
+                float roll=Mathf.Atan2(toHip.z,.175f)*Mathf.Rad2Deg
+                    -21*(1-Ease((toHip.z+.012f)/.19f))-.18f*toe
+                    -11*compression*(1-Ease((toHip.z-.07f)/.12f));
+                var folded=Vector3.Slerp(desired,toHip.normalized,open);
+                end+=Vector3.Slerp(folded,Quaternion.Euler(roll,0,0)*Vector3.up,travel)*ankle;
             }
             var line = end-anchor;
             float length = line.magnitude;
-            float limit = rear ? .157f : .202f;
-            if (length>limit)
-            {
-                anchor += line*(1-limit/length);
-                line = end-anchor;
-                length = limit;
-            }
-            // The stifle points forward, the foreleg elbow back. Bias the pole
-            // below a raised forepaw so it never flips when wiping the face.
-            var pole = rear ? new Vector3(.023f*(i==2?-1:1),line.z,Mathf.Max(.025f,-line.y))
+            var axis=length>.0001f ? line/length : Vector3.down;
+            // Ease into full reach to prevent the elbow snapping straight.
+            // Move the shoulder blade over the chest for any remaining reach.
+            float soft=.12f*reach;
+            if (length>reach-soft)
+                length=reach-soft*Mathf.Exp((reach-soft-length)/soft);
+            length=Mathf.Max(Mathf.Abs(upper-lower)+.002f,length);
+            anchor=end-axis*length;
+            // The stifle points forward and the elbow back. Project the
+            // bend perpendicular to the leg before solving the triangle.
+            var pole=rear ? new Vector3(.019f*(i==2?-1:1),line.z,Mathf.Max(.025f,-line.y))
                 : new Vector3(0,-line.z,Mathf.Min(-.018f,line.y));
-            float segment = rear ? .079f : .091f;
-            float bend = segment*segment-.25f*length*length;
-            float fold = Mathf.Sqrt(.00012f+.5f*(bend+Mathf.Sqrt(bend*bend+.00000019f)));
-            Vector3 joint = Vector3.Lerp(anchor,end,rear?.47f:.54f)+pole.normalized*Mathf.Min(.07f,fold);
-            joint.y = Mathf.Max(rear ? .066f : .047f,joint.y);
+            float along=.5f*(length+(upper*upper-lower*lower)/length);
+            float bend=Mathf.Sqrt(Mathf.Max(0,upper*upper-along*along));
+            Vector3 joint=anchor+axis*along+Vector3.ProjectOnPlane(pole,axis).normalized*bend;
+            // When the cat curls up, fold the elbow along the blanket.
+            // Move the shoulder with it so neither segment changes length.
+            float floor=rear ? .066f : .05f;
+            if (joint.y<floor)
+            {
+                float y=Mathf.Clamp(floor-end.y,-lower,lower);
+                var flat=Vector3.ProjectOnPlane(joint-end,Vector3.up).normalized;
+                var folded=end+Vector3.up*y+flat*Mathf.Sqrt(Mathf.Max(0,lower*lower-y*y));
+                anchor+=folded-joint;
+                joint=folded;
+            }
             Place(thighs[i],anchor,Quaternion.FromToRotation(knee[i]-shoulder[i],joint-anchor));
             Place(shins[i],joint,Quaternion.FromToRotation((rear?heel[i-2]:foot[i])-knee[i],end-joint));
             if (rear) Place(hocks[i-2],end,Quaternion.FromToRotation(foot[i]-heel[i-2],target-end));
@@ -593,6 +800,8 @@ namespace StarlightCabaret
                 if (p.Act == Activity.Bell) tight += Ease(p.Flight*2-1);
             }
             float high = Mathf.Clamp01(.57f+.25f*legProximity+.32f*walk+.42f*affection+.22f*alert-.49f*p.Hop);
+            float free=(1-tight)*(1-legProximity)*(1-curl);
+            float relaxed=free*walk*(1-hunt)*(1-p.Run);
             float tilt = 0;
             for (int i=0; i<tail.Length; i++)
             {
@@ -603,17 +812,26 @@ namespace StarlightCabaret
                 tilt += Mathf.Lerp(raised,i==0 ? 79 : i<6 ? 5 : -8+wave*3,tight);
                 float down = i<3 ? -31 : i<6 ? -15 : i<9 ? -4 : 1+wave*8;
                 float around = i<6 ? -47-19*i : -161-6*(i-6)+wave*6;
-                float yaw = (19*wave+12*sway+11*rub-(12+16*k)*trail+29*k*k*tip)*(1-.82f*tight);
+                float yaw = ((19-8*p.Run)*wave+9*sway+11*rub+(15+19*k)*trail+29*k*k*tip)*(1-.82f*tight);
                 yaw+=rubWeight*(16+44*k*k);
                 tilt+=3.1f*Mathf.Abs(rubWeight)*(i<5?1:-1);
                 float lag = posed ? 1-Mathf.Exp(-dt/(.038f+.109f*k)) : 1;
-                yaw += (32*Mathf.Sin(14*t-i*.42f)*k*k*hunt+11*wiggle)*(1-tight);
-                float pitch = tilt-69*hunt*(1-tight)+(18*tip+10*jolt)*k*k-19*p.Hop-15*p.Gather+11*p.Crouch;
+                yaw += ((32-23*p.Run)*Mathf.Sin(14*t-i*.42f)*k*k*hunt+11*wiggle)*(1-tight);
+                float pitch = tilt-(69*hunt+36*p.Run*(1-hunt))*(1-tight)+(18*tip+10*jolt)*k*k-19*p.Hop-15*p.Gather+11*p.Crouch;
                 // Tuck the tail forward clear of the samovar on the last take-off.
                 if (p.Act == Activity.Bell) pitch += (20+7*k)*Ease((1.23f-p.Remaining)/.6f)*tight;
+                // A walking tail sweeps back from the hips, then hooks up
+                // at the tip. A chase stretches the length out for balance.
+                float hook=Ease((k-.18f)/.69f);
+                pitch+=relaxed*(-28+62*hook+9*wave);
+                pitch-=free*p.Run*(13-7*wave);
+                yaw+=free*(.24f+.73f*k)*tailTurn;
+                float roll=free*(1-hunt)*(11*wave+15*k*tip-12*sway+14*trail);
                 tailPitch[i] = Mathf.Lerp(tailPitch[i],Mathf.Lerp(pitch,down,curl),lag);
                 tailYaw[i] = Mathf.Lerp(tailYaw[i],Mathf.Lerp(yaw,around,curl),lag);
-                tail[i].rotation = Root.rotation*Quaternion.Euler(tailPitch[i],tailYaw[i],0)*tailBind[i];
+                tailRoll[i] = Mathf.Lerp(tailRoll[i],roll,lag);
+                tail[i].rotation = Root.rotation*Quaternion.AngleAxis(tailRoll[i],Vector3.forward)
+                    *Quaternion.Euler(tailPitch[i],tailYaw[i],0)*tailBind[i];
             }
         }
     }

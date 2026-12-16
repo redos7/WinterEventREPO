@@ -158,7 +158,7 @@ namespace StarlightCabaret
             internal StallCatFootwork Steps;
             internal StallCatGait Gait;
             internal StallCatRoam.Intent Mode;
-            internal float Side, Progress, Run;
+            internal float Side, Progress, Run, PathAge;
             internal int Falls;
             internal Activity Act;
             internal bool Jumping, Inside, OnCounter, AtCounterCentre;
