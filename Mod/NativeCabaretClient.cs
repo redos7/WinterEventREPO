@@ -416,7 +416,8 @@ namespace StarlightCabaret
         internal static void DjTrack(string title,int decks,int fader){if(StageRoles.Supported)Instance.Send(new JObject{{"op","action"},{"value",new JObject{{"action","dj_track"},{"title",title},{"decks",decks},{"fader",fader}}}});}
         // The quest evening (see QuestRooms): static room descriptions arrive once as a room property.
         JObject questDefs;string questSource;uint ownWarp;bool ownWarpKnown;
-        internal static JObject QuestDefs{get{var self=Instance;if(!Active)return null;var source=self.client.CurrentRoom.CustomProperties["native_quest"] as string;if(source!=self.questSource){self.questSource=source;try{self.questDefs=string.IsNullOrEmpty(source)?null:JObject.Parse(source);}catch(Exception){self.questDefs=null;}}return self.questDefs;}}
+        internal static JObject QuestDefs{get{var self=Instance;if(!Active)return null;var source=self.client.CurrentRoom.CustomProperties["native_quest"] as string;if(source!=self.questSource||L.Code!=self.questLang){self.questSource=source;self.questLang=L.Code;try{self.questDefs=string.IsNullOrEmpty(source)?null:L.Quest(JObject.Parse(source));}catch(Exception){self.questDefs=null;}}return self.questDefs;}}
+        string questLang;
         // The server's last refusal (event 181), for an interface that has to say why nothing happened.
         internal static string LastError;internal static float LastErrorAt=-100;
         internal static JObject Quest=>Active?Instance.state?["quest"] as JObject:null;

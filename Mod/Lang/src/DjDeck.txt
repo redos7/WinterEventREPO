@@ -1,0 +1,36 @@
+= Папка с музыкой недоступна: 
+> The music folder isn't available: 
+= Не удалось открыть
+> Couldn't open it
+= Не удалось открыть: 
+> Couldn't open: 
+= В эфире: 
+> On air: 
+= Дальше ничего нет: очередь пуста
+> Nothing next: the queue is empty
+= любой из 
+> any from the 
+= очереди
+> queue
+= папки
+> folder
+= Автомикс выкл
+> Automix off
+=  · далее: 
+>  · next: 
+= Автомикс · дальше ничего: трек кончится через 
+> Automix · nothing next: the track ends in 
+= Автомикс вкл · очередь пуста
+> Automix on · queue empty
+= Далее: 
+> Next: 
+=  · автомикс вкл
+>  · automix on
+=  · сведение через 
+>  · mix in 
+=  · сведение идёт
+>  · mixing
+= Музыка на паузе: диджей отошёл от пульта
+> Music paused: the DJ stepped away from the desk
+= Музыка закончилась
+> The music has ended

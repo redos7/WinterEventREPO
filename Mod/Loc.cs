@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using BepInEx.Configuration;
 using HarmonyLib;
@@ -161,6 +162,27 @@ namespace StarlightCabaret
                 case 'С': return 'S'; case 'Т': return 'T'; case 'О': return 'O'; case 'Л': return 'L'; case 'П': return 'P';
                 default: return c;
             }
+        }
+
+        /// The quest definitions the server publishes (room titles and hints, photo spot names, hunt areas) in the interface
+        /// language, by room id; anything the table does not know keeps the server's text.
+        internal static JObject Quest(JObject defs)
+        {
+            if (defs == null || Ru) return defs;
+            if (defs["rooms"] is JArray rooms)
+                foreach (var r in rooms.OfType<JObject>())
+                {
+                    var id = (string)r["id"];
+                    if (r["title"]?.Type == JTokenType.String) r["title"] = Id("room." + id + ".title", (string)r["title"]);
+                    if (r["hint"]?.Type == JTokenType.String) r["hint"] = Id("room." + id + ".hint", (string)r["hint"]);
+                    if (r["puzzle"]?["photo"]?["spots"] is JArray spots)
+                        foreach (var sp in spots.OfType<JObject>())
+                            if (sp["name"]?.Type == JTokenType.String) sp["name"] = T((string)sp["name"]);
+                }
+            if (defs["hunt"] is JArray hunt)
+                foreach (var h in hunt.OfType<JObject>())
+                    if (h["area"]?.Type == JTokenType.String) h["area"] = T((string)h["area"]);
+            return defs;
         }
 
         internal static bool HasCyrillic(string s)

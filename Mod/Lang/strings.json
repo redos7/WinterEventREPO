@@ -1,5 +1,141 @@
 {
  "strings": {
+  "cabaretdrinks.09560f27": {
+   "ru": "Глинтвейн",
+   "en": "Mulled wine"
+  },
+  "cabaretdrinks.322a2294": {
+   "ru": "Какао с маршмеллоу",
+   "en": "Cocoa with marshmallows"
+  },
+  "cabaretdrinks.37a8e297": {
+   "ru": "Латте",
+   "en": "Latte"
+  },
+  "cabaretdrinks.4075435c": {
+   "ru": "Клюквенный коктейль",
+   "en": "Cranberry cocktail"
+  },
+  "cabaretdrinks.49826f9a": {
+   "ru": "  •  пусто — на столе наполнится снова",
+   "en": "  •  empty — it refills on the table"
+  },
+  "cabaretdrinks.5ae591d6": {
+   "ru": "Чай с лимоном",
+   "en": "Lemon tea"
+  },
+  "cabaretdrinks.5bbc140b": {
+   "ru": "  •  пусто  •  держать ",
+   "en": "  •  empty  •  hold "
+  },
+  "cabaretdrinks.81fcffbb": {
+   "ru": "   Лавка: напитки и праздник   •   у вас ",
+   "en": "   Shop: drinks and festive things   •   you have "
+  },
+  "cabaretdrinks.8bca7da0": {
+   "ru": ")  •  держать ",
+   "en": ")  •  hold "
+  },
+  "cabaretdrinks.963d7b09": {
+   "ru": "Игристое",
+   "en": "Sparkling wine"
+  },
+  "cabaretdrinks.994b17d6": {
+   "ru": " — на прилавке, берите",
+   "en": " — on the counter, take it"
+  },
+  "cabaretdrinks.b17350ea": {
+   "ru": ": выплеснуть",
+   "en": ": splash"
+  },
+  "cabaretdrinks.da44b8df": {
+   "ru": ": глоток (осталось ",
+   "en": ": sip (left: "
+  },
+  "cabaretdrinks.e262082b": {
+   "ru": ": бросить",
+   "en": ": throw"
+  },
+  "cabaretpausemenu.16365b55": {
+   "ru": "Костюмы",
+   "en": "Costumes"
+  },
+  "cabaretpausemenu.30dd2881": {
+   "ru": "Игрок ",
+   "en": "Player "
+  },
+  "cabaretpausemenu.6bf2d17f": {
+   "ru": " · вы",
+   "en": " · you"
+  },
+  "cabaretpausemenu.7472571d": {
+   "ru": "Игроки · ",
+   "en": "Players · "
+  },
+  "cabaretpausemenu.75f0b58e": {
+   "ru": "Гость",
+   "en": "Guest"
+  },
+  "cabaretpausemenu.839e5737": {
+   "ru": "Оператор",
+   "en": "Operator"
+  },
+  "cabaretpausemenu.85d0ffd2": {
+   "ru": "Пульт диджея",
+   "en": "DJ desk"
+  },
+  "cabaretpausemenu.8cb4324c": {
+   "ru": "В зал",
+   "en": "To the hall"
+  },
+  "cabaretpausemenu.9c714cf2": {
+   "ru": "Далее",
+   "en": "Next"
+  },
+  "cabaretpausemenu.ab51a3ac": {
+   "ru": "Роль",
+   "en": "Role"
+  },
+  "cabaretpausemenu.ac4ab460": {
+   "ru": "Ранее",
+   "en": "Back"
+  },
+  "cabaretpausemenu.bbaeed56": {
+   "ru": "Для всех",
+   "en": "For everyone"
+  },
+  "cabaretpausemenu.bc4907f6": {
+   "ru": "Выгнать",
+   "en": "Kick"
+  },
+  "cabaretpausemenu.d17bd705": {
+   "ru": "Громкость у вас",
+   "en": "Your volume"
+  },
+  "cabaretpausemenu.d73e431d": {
+   "ru": "Ведущий",
+   "en": "Host"
+  },
+  "cabaretpausemenu.de666642": {
+   "ru": "Игрок",
+   "en": "Player"
+  },
+  "cabaretpausemenu.e10c24a7": {
+   "ru": "Заглушён",
+   "en": "Muted"
+  },
+  "cabaretpausemenu.e191defc": {
+   "ru": "Всем ",
+   "en": "Everyone "
+  },
+  "cabaretpausemenu.e360994d": {
+   "ru": "Игроки",
+   "en": "Players"
+  },
+  "cabaretpausemenu.ef926dd1": {
+   "ru": "Пока никого нет",
+   "en": "Nobody here yet"
+  },
   "cabaretplugin.0c0ca083": {
    "ru": " — журнал депеш",
    "en": " — dispatch log"
@@ -115,6 +251,122 @@
   "cabaretplugin.fc241bdb": {
    "ru": "Звезда настроена  •  Зажгите маяк во дворе",
    "en": "Star tuned  •  Light the beacon in the yard"
+  },
+  "cabaretskinpicker.008e5d7c": {
+   "ru": "Гости",
+   "en": "Guests"
+  },
+  "cabaretskinpicker.0292230f": {
+   "ru": "Пряничный пекарь",
+   "en": "Gingerbread Baker"
+  },
+  "cabaretskinpicker.1a36d482": {
+   "ru": "Звёздная хористка",
+   "en": "Star Chorister"
+  },
+  "cabaretskinpicker.2ed22c03": {
+   "ru": "Цветочница",
+   "en": "Flower Girl"
+  },
+  "cabaretskinpicker.49940621": {
+   "ru": "Заводной игрушечник",
+   "en": "Clockwork Toymaker"
+  },
+  "cabaretskinpicker.931835b3": {
+   "ru": "Олений глашатай",
+   "en": "Reindeer Herald"
+  },
+  "cabaretskinpicker.9d8491b8": {
+   "ru": "<mark=#000000C0> НАДЕТ </mark>",
+   "en": "<mark=#000000C0> WORN </mark>"
+  },
+  "cabaretskinpicker.a12d4505": {
+   "ru": "Щелкунчик-капельмейстер",
+   "en": "Nutcracker Bandmaster"
+  },
+  "cabaretskinpicker.a90203b1": {
+   "ru": "Гостьи",
+   "en": "Lady guests"
+  },
+  "cabaretskinpicker.aaad637a": {
+   "ru": "<mark=#000000C0> НУЖНА РОЛЬ </mark>",
+   "en": "<mark=#000000C0> ROLE NEEDED </mark>"
+  },
+  "cabaretskinpicker.c1331924": {
+   "ru": "Фонарщица сияния",
+   "en": "Aurora Lamplighter"
+  },
+  "cabaretskinpicker.c261219e": {
+   "ru": "Балерина-драже",
+   "en": "Sugar Plum Ballerina"
+  },
+  "cabaretskinpicker.c9109e42": {
+   "ru": "Рождественский дед",
+   "en": "Grandfather Christmas"
+  },
+  "cabaretskinpicker.ee899dd5": {
+   "ru": "Шаг",
+   "en": "Step"
+  },
+  "cabaretskinpicker.f643c9c9": {
+   "ru": "Снегурочка",
+   "en": "Snow Maiden"
+  },
+  "cabaretstallmenu.00351054": {
+   "ru": "нужно ",
+   "en": "need "
+  },
+  "cabaretstallmenu.0a7138fc": {
+   "ru": "сейчас у другого гостя",
+   "en": "another guest has it now"
+  },
+  "cabaretstallmenu.10f56923": {
+   "ru": " • с собой: ",
+   "en": " • carrying: "
+  },
+  "cabaretstallmenu.145aee15": {
+   "ru": "   •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти",
+   "en": "   •   6 / 7 / 9 take or put away, 8 scatters confetti"
+  },
+  "cabaretstallmenu.1660e77f": {
+   "ru": "Лавка",
+   "en": "Shop"
+  },
+  "cabaretstallmenu.5886b175": {
+   "ru": " мон. ",
+   "en": " coins "
+  },
+  "cabaretstallmenu.5abd6926": {
+   "ru": " • на прилавок",
+   "en": " • to the counter"
+  },
+  "cabaretstallmenu.68f903c0": {
+   "ru": " мон.",
+   "en": " coins"
+  },
+  "cabaretstallmenu.8db8d2ab": {
+   "ru": "нет в продаже",
+   "en": "not for sale"
+  },
+  "cabaretstallmenu.95bc78e4": {
+   "ru": "сумка полна (6 / 6)",
+   "en": "bag full (6 / 6)"
+  },
+  "cabaretstallmenu.a01a6c34": {
+   "ru": "В кошельке: ",
+   "en": "In your purse: "
+  },
+  "cabaretstallmenu.ab6882eb": {
+   "ru": "отключены ведущим",
+   "en": "turned off by the host"
+  },
+  "cabaretstallmenu.abb4d8b7": {
+   "ru": "   •   покупки ждут на прилавке",
+   "en": "   •   purchases wait on the counter"
+  },
+  "cabaretstallmenu.d59cc869": {
+   "ru": "   •   праздничные вещи: клавиши 6 / 7 / 8",
+   "en": "   •   festive items: keys 6 / 7 / 8"
   },
   "christmaswardrobe.0189391e": {
    "ru": "Ведущая · карнавал",
@@ -1540,6 +1792,78 @@
    "ru": " — её снимает оператор",
    "en": " — the operator is filming it"
   },
+  "djdeck.1e7eb2e0": {
+   "ru": "Папка с музыкой недоступна: ",
+   "en": "The music folder isn't available: "
+  },
+  "djdeck.3ab7344f": {
+   "ru": "Автомикс вкл · очередь пуста",
+   "en": "Automix on · queue empty"
+  },
+  "djdeck.5cfbc1d5": {
+   "ru": "Дальше ничего нет: очередь пуста",
+   "en": "Nothing next: the queue is empty"
+  },
+  "djdeck.6269ba41": {
+   "ru": " · сведение идёт",
+   "en": " · mixing"
+  },
+  "djdeck.6279eae6": {
+   "ru": "В эфире: ",
+   "en": "On air: "
+  },
+  "djdeck.62bf8a0d": {
+   "ru": "Автомикс · дальше ничего: трек кончится через ",
+   "en": "Automix · nothing next: the track ends in "
+  },
+  "djdeck.90b129c1": {
+   "ru": "папки",
+   "en": "folder"
+  },
+  "djdeck.9fa111cb": {
+   "ru": "очереди",
+   "en": "queue"
+  },
+  "djdeck.a013fb8a": {
+   "ru": "Не удалось открыть",
+   "en": "Couldn't open it"
+  },
+  "djdeck.a6152d79": {
+   "ru": "Автомикс выкл",
+   "en": "Automix off"
+  },
+  "djdeck.ab3ef0a1": {
+   "ru": "Музыка закончилась",
+   "en": "The music has ended"
+  },
+  "djdeck.ac36e9e9": {
+   "ru": " · далее: ",
+   "en": " · next: "
+  },
+  "djdeck.b26b6027": {
+   "ru": " · автомикс вкл",
+   "en": " · automix on"
+  },
+  "djdeck.ca296933": {
+   "ru": "любой из ",
+   "en": "any from the "
+  },
+  "djdeck.d86b707e": {
+   "ru": " · сведение через ",
+   "en": " · mix in "
+  },
+  "djdeck.dca9ad29": {
+   "ru": "Музыка на паузе: диджей отошёл от пульта",
+   "en": "Music paused: the DJ stepped away from the desk"
+  },
+  "djdeck.e28f48b1": {
+   "ru": "Далее: ",
+   "en": "Next: "
+  },
+  "djdeck.e9f35a65": {
+   "ru": "Не удалось открыть: ",
+   "en": "Couldn't open: "
+  },
   "djdesk.06cce0b9": {
    "ru": "Пред.",
    "en": "Prev"
@@ -1804,6 +2128,210 @@
    "ru": "Повтор: нет",
    "en": "Repeat: off"
   },
+  "djhud.11addda1": {
+   "ru": "Пик",
+   "en": "Peak"
+  },
+  "djhud.14c37a8f": {
+   "ru": "Не за пультом",
+   "en": "Not at the desk"
+  },
+  "djhud.3266c188": {
+   "ru": "Ничего не играет — [E] пульт",
+   "en": "Nothing playing — [E] desk"
+  },
+  "djhud.3332f8cd": {
+   "ru": " | ПИК",
+   "en": " | PEAK"
+  },
+  "djhud.40fbb297": {
+   "ru": "За пультом",
+   "en": "At the desk"
+  },
+  "djhud.574080fa": {
+   "ru": "Говорите",
+   "en": "Talking"
+  },
+  "djhud.5cc29fb1": {
+   "ru": "В очереди: ",
+   "en": "Queued: "
+  },
+  "djhud.6718b240": {
+   "ru": "Диджей: [E] у пульта: пульт · [F] за пульт",
+   "en": "DJ: [E] at the desk: desk · [F] step up"
+  },
+  "djhud.6ea8c5ca": {
+   "ru": "Микрофон вкл",
+   "en": "Mic on"
+  },
+  "djhud.900fd64c": {
+   "ru": "Микрофона нет",
+   "en": "No microphone"
+  },
+  "djhud.9ad9cb4d": {
+   "ru": "Микрофон выкл",
+   "en": "Mic off"
+  },
+  "djhud.abd67425": {
+   "ru": " | В ЭФИРЕ",
+   "en": " | ON AIR"
+  },
+  "djhud.c8b981fc": {
+   "ru": "Диджей: [E] пульт · [Пробел] пуск/пауза · [N] далее · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти",
+   "en": "DJ: [E] desk · [Space] play/pause · [N] next · [M] mic · [Arrows] crossfader / music · [F] step away"
+  },
+  "djhud.dd292315": {
+   "ru": "Музыка остановлена — подойдите к пульту",
+   "en": "Music stopped — go to the desk"
+  },
+  "excursiontrain.03124e2e": {
+   "ru": "Поезд отправляется через ",
+   "en": "The train leaves in "
+  },
+  "excursiontrain.05de495f": {
+   "ru": "   Дать звонок к отправлению",
+   "en": "   Ring for departure"
+  },
+  "excursiontrain.110fe7f0": {
+   "ru": "Отправление через ",
+   "en": "Departing in "
+  },
+  "excursiontrain.1989827b": {
+   "ru": " с   •   ",
+   "en": " s   •   "
+  },
+  "excursiontrain.271c1890": {
+   "ru": "Круг по Морозной линии через полустанок",
+   "en": "A loop of the Frost Line via the halt"
+  },
+  "excursiontrain.2e26ab26": {
+   "ru": "Вагон полон или готовится",
+   "en": "The carriage is full or getting ready"
+  },
+  "excursiontrain.3b0a6e70": {
+   "ru": "На перроне нет места",
+   "en": "No room on the platform"
+  },
+  "excursiontrain.4085c5dc": {
+   "ru": "Тормоз включён",
+   "en": "Brake on"
+  },
+  "excursiontrain.4a5ca97f": {
+   "ru": "Отправиться к кабаре",
+   "en": "Head for the cabaret"
+  },
+  "excursiontrain.5f162163": {
+   "ru": "   Дёрнуть тормоз",
+   "en": "   Pull the brake"
+  },
+  "excursiontrain.61f1d984": {
+   "ru": " или Q — сойти",
+   "en": " or Q to get off"
+  },
+  "excursiontrain.71d59b98": {
+   "ru": "   Сесть в Ноэль-экспресс",
+   "en": "   Board the Noël Express"
+  },
+  "excursiontrain.787c9ba1": {
+   "ru": "   Вызвать Ноэль-экспресс",
+   "en": "   Call the Noël Express"
+  },
+  "excursiontrain.7baac292": {
+   "ru": "Отправление на Морозный полустанок",
+   "en": "Departing for Frost Halt"
+  },
+  "excursiontrain.7cf37e29": {
+   "ru": "Тормозим   •   Q — сойти после остановки",
+   "en": "Braking   •   Q to get off once it stops"
+  },
+  "excursiontrain.8427750a": {
+   "ru": "     •     Держать ",
+   "en": "     •     Hold "
+  },
+  "excursiontrain.94b17181": {
+   "ru": "Посадка в вагон…",
+   "en": "Boarding…"
+  },
+  "excursiontrain.b1bd196a": {
+   "ru": "Затормозить",
+   "en": "Brake"
+  },
+  "excursiontrain.c5a0bc0f": {
+   "ru": "Ночной рейс   •   знаки над путями вводятся на замке",
+   "en": "Night Run   •   enter the signs over the tracks on the lock"
+  },
+  "excursiontrain.cefdb63d": {
+   "ru": "Отправление к кабаре",
+   "en": "Departing for the cabaret"
+  },
+  "excursiontrain.d0082e1a": {
+   "ru": "Поехать по Морозной линии",
+   "en": "Ride the Frost Line"
+  },
+  "excursiontrain.f512cb71": {
+   "ru": "   Перевести реверс паровоза",
+   "en": "   Throw the engine's reverser"
+  },
+  "festiveinventory.0103424a": {
+   "ru": "Сначала уберите предмет из руки",
+   "en": "Put away what's in your hand first"
+  },
+  "festiveinventory.07957032": {
+   "ru": "  •  в руке",
+   "en": "  •  in hand"
+  },
+  "festiveinventory.1f1dc74c": {
+   "ru": "  •  поднесите к огню",
+   "en": "  •  hold it to the fire"
+  },
+  "festiveinventory.27458cbe": {
+   "ru": "Съесть поджаренный маршмеллоу",
+   "en": "Eat the toasted marshmallow"
+  },
+  "festiveinventory.4710b3f1": {
+   "ru": "   Поджарить маршмеллоу   •   9  Убрать",
+   "en": "   Toast a marshmallow   •   9  Put away"
+  },
+  "festiveinventory.6a7ebcc1": {
+   "ru": "  Убрать",
+   "en": "  Put away"
+  },
+  "festiveinventory.815e36f7": {
+   "ru": "Маршмеллоу жарится  ",
+   "en": "Marshmallow toasting  "
+  },
+  "festiveinventory.a4962484": {
+   "ru": "%   •   9  Убрать",
+   "en": "%   •   9  Put away"
+  },
+  "festiveinventory.b8088d67": {
+   "ru": "Дождитесь окончания эффекта",
+   "en": "Wait for the effect to end"
+  },
+  "festiveinventory.c26d1c21": {
+   "ru": "Сначала завершите полёт",
+   "en": "Finish flying first"
+  },
+  "festiveinventory.c8869ab7": {
+   "ru": "Shift+9  Взять поджаренный\n",
+   "en": "Shift+9  Take the toasted one\n"
+  },
+  "festiveinventory.d9ea6fa3": {
+   "ru": " (готово: ",
+   "en": " (done: "
+  },
+  "festiveinventory.e404af09": {
+   "ru": "Зажечь бенгальский огонь",
+   "en": "Light the sparkler"
+  },
+  "festiveinventory.e715fe75": {
+   "ru": "Дождитесь, пока догорит огонь",
+   "en": "Wait for the fire to burn out"
+  },
+  "festiveinventory.fe5389b5": {
+   "ru": "Дёрнуть хлопушку",
+   "en": "Pull the cracker"
+  },
   "festivephysicalprops.04b9e911": {
    "ru": "Рассыпать конфетти",
    "en": "Scatter confetti"
@@ -1975,6 +2503,158 @@
   "festivephysicalprops.f234138f": {
    "ru": "румяный",
    "en": "toasty"
+  },
+  "halllightscenes.0b48cc87": {
+   "ru": "выключен",
+   "en": "off"
+  },
+  "halllightscenes.0fd99516": {
+   "ru": "обычный свет вечера",
+   "en": "the usual evening light"
+  },
+  "halllightscenes.193b31e8": {
+   "ru": "сцена в свете, пушка на ведущем",
+   "en": "stage lit, spotlight on the host"
+  },
+  "halllightscenes.247105b9": {
+   "ru": "Кино",
+   "en": "Cinema"
+  },
+  "halllightscenes.26616fe8": {
+   "ru": "лучи и зеркальный шар",
+   "en": "beams and the mirror ball"
+  },
+  "halllightscenes.377dbeca": {
+   "ru": "Яркость зала: ",
+   "en": "Hall brightness: "
+  },
+  "halllightscenes.539f03cb": {
+   "ru": "Медленный танец",
+   "en": "Slow dance"
+  },
+  "halllightscenes.5ee528dc": {
+   "ru": "Выключить",
+   "en": "Turn off"
+  },
+  "halllightscenes.66be7e0c": {
+   "ru": "Включить",
+   "en": "Turn on"
+  },
+  "halllightscenes.722d744b": {
+   "ru": "Свет под экран: авто — ",
+   "en": "Lights for the screen: auto — "
+  },
+  "halllightscenes.726f3e01": {
+   "ru": "Свет",
+   "en": "Lights"
+  },
+  "halllightscenes.7f1b86fc": {
+   "ru": "Этот сервер ещё не умеет менять свет в зале",
+   "en": "This server can't change the hall lights yet"
+  },
+  "halllightscenes.84ebec9b": {
+   "ru": "зал гаснет для экрана",
+   "en": "the hall goes dark for the screen"
+  },
+  "halllightscenes.84fab58e": {
+   "ru": "Концерт",
+   "en": "Concert"
+  },
+  "halllightscenes.862a548e": {
+   "ru": "полумрак и свечи",
+   "en": "dim light and candles"
+  },
+  "halllightscenes.985c62a8": {
+   "ru": " · идёт фильм, в зале «Кино»",
+   "en": " · a film is on, the hall is on \"Cinema\""
+  },
+  "halllightscenes.99188885": {
+   "ru": "Полный свет",
+   "en": "Full light"
+  },
+  "halllightscenes.bbbf3850": {
+   "ru": "включён",
+   "en": "on"
+  },
+  "halllightscenes.c1d2e7ed": {
+   "ru": "Вечер",
+   "en": "Evening"
+  },
+  "halllightscenes.c27149ce": {
+   "ru": "Такой яркости нет",
+   "en": "No such brightness"
+  },
+  "halllightscenes.c957a17c": {
+   "ru": "для объявлений и наград",
+   "en": "for announcements and awards"
+  },
+  "halllightscenes.d448ac08": {
+   "ru": "Свет меняется не чаще раза в секунду",
+   "en": "The lights change at most once a second"
+  },
+  "halllightscenes.fd38d760": {
+   "ru": "Танцы",
+   "en": "Dancing"
+  },
+  "hunt.1": {
+   "ru": "Билетная касса",
+   "en": "Ticket Office"
+  },
+  "hunt.10": {
+   "ru": "Ледник",
+   "en": "Glacier"
+  },
+  "hunt.11": {
+   "ru": "Ледяная аркада",
+   "en": "Ice Arcade"
+  },
+  "hunt.12": {
+   "ru": "Мастерская лент",
+   "en": "Ribbon Workshop"
+  },
+  "hunt.13": {
+   "ru": "Обсерватория",
+   "en": "Observatory"
+  },
+  "hunt.14": {
+   "ru": "Почтовый архив",
+   "en": "Post Archive"
+  },
+  "hunt.15": {
+   "ru": "Снежный навес",
+   "en": "Snow Shelter"
+  },
+  "hunt.2": {
+   "ru": "Вестибюль",
+   "en": "Lobby"
+  },
+  "hunt.3": {
+   "ru": "Вокзал",
+   "en": "Station"
+  },
+  "hunt.4": {
+   "ru": "Двор",
+   "en": "Yard"
+  },
+  "hunt.5": {
+   "ru": "За залом",
+   "en": "Behind the hall"
+  },
+  "hunt.6": {
+   "ru": "Зал снежного шара",
+   "en": "Snow Globe Hall"
+  },
+  "hunt.7": {
+   "ru": "Кабаре-зал",
+   "en": "Cabaret Hall"
+  },
+  "hunt.8": {
+   "ru": "Каминная",
+   "en": "Fireplace Room"
+  },
+  "hunt.9": {
+   "ru": "Колокольный переезд",
+   "en": "Bell Crossing"
   },
   "menus.00c7470b": {
    "ru": "Слишком много попыток. Подождите {0} с и попробуйте снова.",
@@ -2224,6 +2904,114 @@
    "ru": "Не найдено: письмо из архива",
    "en": "Not found: the letter from the archive"
   },
+  "nativecabaretclient.09ea53a4": {
+   "ru": "Несовместимая физика сервера: нужен профиль PhysX 50 Гц версии 2.20 или новее. Обновите мод и сервер вместе.",
+   "en": "Incompatible server physics: needs the PhysX 50 Hz profile, version 2.20 or newer. Update the mod and the server together."
+  },
+  "nativecabaretclient.143ae5c3": {
+   "ru": " с)",
+   "en": " s)"
+  },
+  "nativecabaretclient.31f673e0": {
+   "ru": "Вход в комнату…",
+   "en": "Entering the room…"
+  },
+  "nativecabaretclient.3794125f": {
+   "ru": "Сервер событий • выберите комнату",
+   "en": "Event server • pick a room"
+  },
+  "nativecabaretclient.3ade66e0": {
+   "ru": "Подключение к серверу…",
+   "en": "Connecting to the server…"
+  },
+  "nativecabaretclient.5670b435": {
+   "ru": "пароль",
+   "en": "password"
+  },
+  "nativecabaretclient.676530e8": {
+   "ru": "Загрузка мира…",
+   "en": "Loading the world…"
+  },
+  "nativecabaretclient.84dc709f": {
+   "ru": "Сервер не знает такого действия",
+   "en": "The server doesn't know that action"
+  },
+  "nativecabaretclient.8c4d40f5": {
+   "ru": "Загрузка списка комнат…",
+   "en": "Loading the room list…"
+  },
+  "nativecabaretclient.a19a8a7a": {
+   "ru": "Звёздное кабаре • миром управляет сервер",
+   "en": "Starlight Cabaret • the server runs the world"
+  },
+  "nativecabaretclient.a2c3461a": {
+   "ru": "Пароль комнаты…",
+   "en": "Room password…"
+  },
+  "nativecabaretclient.c140f86d": {
+   "ru": "Открытых комнат нет. Вход открывает администратор.",
+   "en": "No open rooms. The administrator opens entry."
+  },
+  "nativecabaretclient.c78c6cf8": {
+   "ru": "СЕРВЕР СОБЫТИЙ",
+   "en": "EVENT SERVER"
+  },
+  "nativecabaretclient.cf27c8e7": {
+   "ru": "Связь с сервером прервалась — ждём (",
+   "en": "Lost the connection to the server — waiting ("
+  },
+  "place.belfry.note1": {
+   "ru": "Звонить, когда почтовый у поворота.\nТри удара — всё в порядке.\nОдин — беда, идите к сторожке.\n\n— К.",
+   "en": "Ring when the mail train is at the bend.\nThree strokes — all is well.\nOne — trouble, go to the hut.\n\n— K."
+  },
+  "place.belfry.title": {
+   "ru": "Звонница",
+   "en": "Belfry"
+  },
+  "place.greenhouse.note1": {
+   "ru": "Варе.\n\nЛимон поливай по четвергам, тёплой водой из самовара, и лампу на ночь не гаси. Если почтовый опять не придёт — забери его в дом, на окно. Он выдержит, он у нас упрямый.\n\n— Архивариус",
+   "en": "To Varya.\n\nWater the lemon tree on Thursdays, with warm water from the samovar, and leave the lamp on at night. If the mail train fails to come again, take it inside, onto the windowsill. It'll pull through — it's a stubborn one.\n\n— The Archivist"
+  },
+  "place.greenhouse.title": {
+   "ru": "Оранжерея",
+   "en": "Greenhouse"
+  },
+  "place.grotto.note1": {
+   "ru": "Варя — Кузьме.\n\nДепешу со звездой я спрятала во льду, в гроте под мостом: тут она не размокнет и никто её не тронет. Как зазвонит колокол на горке — значит, почтовый пришёл, и я её достану.\n\n— В.",
+   "en": "Varya to Kuzma.\n\nI've hidden the star dispatch in the ice, in the grotto under the bridge: it won't get wet here and nobody will touch it. When the bell on the hill rings, the mail train has come, and I'll fetch it.\n\n— V."
+  },
+  "place.grotto.title": {
+   "ru": "Ледяной грот",
+   "en": "The Ice Grotto"
+  },
+  "place.lodge.note1": {
+   "ru": "Сторожка, 23 декабря.\n\nПоезд опять прошёл без огней. Я помахал фонарём — не ответили. Ночной писарь клянётся, что четвёртой депеши не было. А я её видел: под печатью со звездой.",
+   "en": "The hut, 23 December.\n\nThe train went by without lights again. I waved my lantern — no answer. The night clerk swears there was no fourth dispatch. But I saw it: under the star seal."
+  },
+  "place.lodge.note2": {
+   "ru": "Кузьме, обходчику.\n\nДержи огонь до полуночи, пока не пройдёт почтовый. Если не придёт — фонарь на крюк, и уходи в дом.\n\n— Архивариус",
+   "en": "To Kuzma, the lineman.\n\nKeep the light burning till midnight, until the mail train has passed. If it doesn't come, hang the lantern on the hook and go inside.\n\n— The Archivist"
+  },
+  "place.lodge.note3": {
+   "ru": "Список:\n— керосину две склянки\n— гвоздей\n— письмо отнести\n  на станцию (!)",
+   "en": "List:\n— two jars of kerosene\n— nails\n— take the letter\n  to the station (!)"
+  },
+  "place.lodge.note4": {
+   "ru": "Если кто-то нашёл это — я пошёл навстречу почтовому вагону, на юг, к повороту. Огонь не гасите. Он всё равно его увидит.\n\n— К.",
+   "en": "If anyone finds this — I've gone to meet the mail wagon, south, to the bend. Don't put the light out. He'll see it all the same.\n\n— K."
+  },
+  "place.lodge.title": {
+   "ru": "Сторожка обходчика",
+   "en": "The Lineman's Hut"
+  },
+  "place.wagon.note1": {
+   "ru": "Путевой лист.\nВагон почтовый № 4, полуночный рейс.\n\nГруз: мешков — 3, посылок — 12, депеша — 1 (под печатью со звездой).\n\nДо станции не дошёл. Стрелку перевели не туда.",
+   "en": "Waybill.\nMail wagon no. 4, midnight run.\n\nCargo: sacks — 3, parcels — 12, dispatch — 1 (under the star seal).\n\nNever reached the station. The points were thrown the wrong way."
+  },
+  "place.wagon.title": {
+   "ru": "Почтовый вагон",
+   "en": "The Mail Wagon"
+  },
   "questconsole.0bb7f499": {
    "ru": "колесо, PgUp/PgDn — список · Esc — закрыть",
    "en": "wheel, PgUp/PgDn: list · Esc: close"
@@ -2315,6 +3103,74 @@
   "questconsole.f3920df0": {
    "ru": "Люди",
    "en": "People"
+  },
+  "questconsole2.1e19ec16": {
+   "ru": "Выберите от 8 до 60 секунд",
+   "en": "Choose 8 to 60 seconds"
+  },
+  "questconsole2.2262976f": {
+   "ru": "Салют уже идёт",
+   "en": "Fireworks are already going"
+  },
+  "questconsole2.24d2efd7": {
+   "ru": "Поиск сейчас не идёт",
+   "en": "No search is on right now"
+  },
+  "questconsole2.3a92c3d6": {
+   "ru": "Нужна роль ведущего",
+   "en": "Needs the host role"
+  },
+  "questconsole2.7857b21e": {
+   "ru": "Команда не помещается в эту комнату",
+   "en": "The team doesn't fit in this room"
+  },
+  "questconsole2.7fadc960": {
+   "ru": "Сейчас некуда прятать — попробуйте ещё раз",
+   "en": "Nowhere to hide things right now — try again"
+  },
+  "questconsole2.8bf5fa66": {
+   "ru": "Игрок уже вышел",
+   "en": "The player has already left"
+  },
+  "questconsole2.93b07326": {
+   "ru": "Поиск уже идёт",
+   "en": "A search is already on"
+  },
+  "questconsole2.a57e72f4": {
+   "ru": "В поезде не хватает мест",
+   "en": "Not enough seats on the train"
+  },
+  "questconsole2.a99b98e5": {
+   "ru": "Команда сейчас в комнате",
+   "en": "The team is in a room right now"
+  },
+  "questconsole2.a9e1ddad": {
+   "ru": "Идёт «Ночной рейс» — поезд занят",
+   "en": "The \"Night Run\" is on — the train is busy"
+  },
+  "questconsole2.c231b625": {
+   "ru": "В команде слишком мало игроков для этой комнаты",
+   "en": "The team has too few players for this room"
+  },
+  "questconsole2.c4e26388": {
+   "ru": "Поезд не на перроне — дождитесь его",
+   "en": "The train isn't at the platform — wait for it"
+  },
+  "questconsole2.d0b70321": {
+   "ru": "Комната занята",
+   "en": "The room is taken"
+  },
+  "questconsole2.d984a4a8": {
+   "ru": "Нужна роль оператора",
+   "en": "Needs the operator role"
+  },
+  "questconsole2.dd7f6a21": {
+   "ru": "В этой команде никого нет",
+   "en": "This team is empty"
+  },
+  "questconsole2.fa82f0de": {
+   "ru": "Получается больше восьми команд — увеличьте размер",
+   "en": "That makes more than eight teams — make them bigger"
   },
   "questcurling.045f9c9b": {
    "ru": "<color=#FF5A48>красные</color>",
@@ -2763,6 +3619,98 @@
   "questguidance.fcec02ed": {
    "ru": "найдите второй ящик",
    "en": "find the second drawer"
+  },
+  "questguidance2.031a6c14": {
+   "ru": "Бросайте из-за черты. Прежде чем повторить, дайте попасть каждому.",
+   "en": "Throw from behind the line. Let everyone hit before anyone goes again."
+  },
+  "questguidance2.0508767f": {
+   "ru": "Знаки ",
+   "en": "Signs "
+  },
+  "questguidance2.0693b66d": {
+   "ru": "Вода пошла · не трогайте трубы",
+   "en": "The water's flowing · leave the pipes alone"
+  },
+  "questguidance2.110b4e8f": {
+   "ru": "Диктуйте цифры",
+   "en": "Call out the digits"
+  },
+  "questguidance2.1c643604": {
+   "ru": "Книги на столики по диктовке",
+   "en": "Books onto the tables as they're called"
+  },
+  "questguidance2.1d110f5e": {
+   "ru": "Галерея видит часть пути. Запоминайте ряды, пока горит свет.",
+   "en": "The gallery sees part of the path. Memorise the rows while the light is on."
+  },
+  "questguidance2.2f5265eb": {
+   "ru": "За мостом ",
+   "en": "Across the bridge: "
+  },
+  "questguidance2.30678d8b": {
+   "ru": " · ждите всех за краем провала",
+   "en": " · wait for everyone past the gap"
+  },
+  "questguidance2.310f969a": {
+   "ru": "Слушайте высоту нот. После паузы повторите мелодию каждый на своих колоколах.",
+   "en": "Listen to the pitch. After the pause, play the tune back, each on your own bells."
+  },
+  "questguidance2.33ef87d7": {
+   "ru": "Назовите знак за стеклом. Другая сторона нажимает рамку. Нужно подряд: ",
+   "en": "Call out the sign behind the glass. The other side presses the frame. In a row: "
+  },
+  "questguidance2.3be96a3b": {
+   "ru": "встаньте на одну плиту.",
+   "en": "stand on one plate."
+  },
+  "questguidance2.4194348b": {
+   "ru": "Диктуйте номера и цвета",
+   "en": "Call out the numbers and colours"
+  },
+  "questguidance2.6b36ad6d": {
+   "ru": "Робот весит 60 кг. Смотрите на нижнюю стрелку и меняйте груз на чашах.",
+   "en": "The robot weighs 60 kg. Watch the lower needle and change the load on the pans."
+  },
+  "questguidance2.77559c07": {
+   "ru": "займите плиты вместе.",
+   "en": "take the plates together."
+  },
+  "questguidance2.7ddbe152": {
+   "ru": "Называйте ряд и место вслух. Совпавшие пары остаются открытыми.",
+   "en": "Call the row and the spot out loud. Matched pairs stay open."
+  },
+  "questguidance2.7f9761e4": {
+   "ru": "Перенесите сундук через барьеры и отпустите на постаменте.",
+   "en": "Carry the chest over the barriers and let go on the pedestal."
+  },
+  "questguidance2.810e3688": {
+   "ru": "Кладите по одному продукту по рецепту. При ошибке вернётся только лишний продукт.",
+   "en": "Put the ingredients down one at a time, as the recipe says. A wrong one comes back by itself."
+  },
+  "questguidance2.976affeb": {
+   "ru": "Поворот меняет и следующее зеркало. Когда луч дойдёт до конца, ",
+   "en": "A turn also turns the next mirror. When the beam reaches the end, "
+  },
+  "questguidance2.a0dcd83e": {
+   "ru": " · несите фонарь к меткам",
+   "en": " · carry the lantern to the marks"
+  },
+  "questguidance2.bb083c86": {
+   "ru": "Нажимайте по диктовке",
+   "en": "Press as they call it"
+  },
+  "questguidance2.d591e3e2": {
+   "ru": "Рецепт ",
+   "en": "Recipe "
+  },
+  "questguidance2.e4aa21d1": {
+   "ru": " · по одному на стол и отпустить",
+   "en": " · one at a time onto the table, then let go"
+  },
+  "questguidance2.e514ceb0": {
+   "ru": "При сбросе часть пара уходит в соседний котёл. Договоритесь об очереди.",
+   "en": "Bleeding sends some steam into the next boiler. Agree on who goes when."
   },
   "questmailrush.05bef1fe": {
    "ru": "<color=#6b5a44>адрес размыт · на весы</color>",
@@ -3308,6 +4256,170 @@
    "ru": "ромб",
    "en": "diamond"
   },
+  "questrooms2.07664a39": {
+   "ru": "Открыто ",
+   "en": "Open: "
+  },
+  "questrooms2.0a5d939b": {
+   "ru": "Зачтено · ждите · ",
+   "en": "Counted · wait · "
+  },
+  "questrooms2.0ea155d4": {
+   "ru": "Сколько человек на плите:\n<b>",
+   "en": "How many people on the plate:\n<b>"
+  },
+  "questrooms2.13466b13": {
+   "ru": "</b>\nПопаданий ",
+   "en": "</b>\nHits "
+  },
+  "questrooms2.16c3d1e5": {
+   "ru": "\nЗелёная зона: ",
+   "en": "\nGreen zone: "
+  },
+  "questrooms2.185b4343": {
+   "ru": " кг</b>\nНа весах ",
+   "en": " kg</b>\nOn the scales: "
+  },
+  "questrooms2.222085f6": {
+   "ru": "\nПосле перехода меняемся ролями",
+   "en": "\nSwap roles after crossing"
+  },
+  "questrooms2.27e16780": {
+   "ru": "\nПар уходит в соседний котёл",
+   "en": "\nSteam leaks into the next boiler"
+  },
+  "questrooms2.2c93f1e6": {
+   "ru": "\nЗнак — в замок, когда проехали",
+   "en": "\nEnter a sign once you've passed it"
+  },
+  "questrooms2.2d1a34c6": {
+   "ru": "Подряд ",
+   "en": "In a row: "
+  },
+  "questrooms2.320a0cbe": {
+   "ru": "Шифр: <b>",
+   "en": "Code: <b>"
+  },
+  "questrooms2.322856ac": {
+   "ru": "Воду к фонтану справа\nМокрых секций: ",
+   "en": "Water to the fountain on the right\nWet sections: "
+  },
+  "questrooms2.33cb33bb": {
+   "ru": "\n<size=70%>Ошибка стоит ",
+   "en": "\n<size=70%>A mistake costs "
+  },
+  "questrooms2.4297187c": {
+   "ru": "\nКаждый попадает по разу, потом снова",
+   "en": "\nEveryone hits once, then again"
+  },
+  "questrooms2.4b537367": {
+   "ru": "Отпустите сундук на постаменте",
+   "en": "Let go of the chest on the pedestal"
+  },
+  "questrooms2.4d40ccd8": {
+   "ru": "Луч прошёл ",
+   "en": "The beam passed "
+  },
+  "questrooms2.54600517": {
+   "ru": "\nПопадает каждый раз другой",
+   "en": "\nA different person hits every time"
+  },
+  "questrooms2.65b88fd3": {
+   "ru": "Несите вместе · держат ",
+   "en": "Carry it together · holding: "
+  },
+  "questrooms2.66a37fcf": {
+   "ru": "Поезд отправляется",
+   "en": "The train is leaving"
+  },
+  "questrooms2.66f3acd6": {
+   "ru": " · после каждого модуля у сейфа другой",
+   "en": " · after each module someone else goes to the safe"
+  },
+  "questrooms2.672058a7": {
+   "ru": "Луч дошёл · ",
+   "en": "The beam is through · "
+  },
+  "questrooms2.69dc6928": {
+   "ru": "\nОтпустите сундук на постаменте",
+   "en": "\nLet go of the chest on the pedestal"
+  },
+  "questrooms2.72d60ea2": {
+   "ru": "</b>\nПотом — рычаг",
+   "en": "</b>\nThen the lever"
+  },
+  "questrooms2.863f30c4": {
+   "ru": "Вода пошла · удержите поток",
+   "en": "The water's flowing · keep it going"
+  },
+  "questrooms2.9c4a535d": {
+   "ru": "\nОшибётесь — знаки поменяются местами",
+   "en": "\nOne mistake and the signs swap places"
+  },
+  "questrooms2.9fd4e8c1": {
+   "ru": "Сложите ступени из ящиков\nНажмите кнопку под потолком",
+   "en": "Stack the crates into steps\nPress the button under the ceiling"
+  },
+  "questrooms2.a25eac52": {
+   "ru": "\nКаждый знак — до следующего",
+   "en": "\nEach sign before the next one"
+  },
+  "questrooms2.abe8b667": {
+   "ru": "Груз ",
+   "en": "Load "
+  },
+  "questrooms2.b8d1e226": {
+   "ru": "займите одну плиту",
+   "en": "take one plate"
+  },
+  "questrooms2.bde130c0": {
+   "ru": "</b>\nВведено ",
+   "en": "</b>\nEntered "
+  },
+  "questrooms2.c3346a6c": {
+   "ru": "\nСвои вентили",
+   "en": "\nEach to their own valve"
+  },
+  "questrooms2.c392a17e": {
+   "ru": "Пар найдено: ",
+   "en": "Pairs found: "
+  },
+  "questrooms2.c82eec65": {
+   "ru": "Знаки над путями\nВведено ",
+   "en": "Signs over the tracks\nEntered "
+  },
+  "questrooms2.cc86ef70": {
+   "ru": "вы",
+   "en": "you"
+  },
+  "questrooms2.ce4cf35f": {
+   "ru": "займите плиты вместе",
+   "en": "take the plates together"
+  },
+  "questrooms2.d6107c53": {
+   "ru": "Разложено ",
+   "en": "Sorted "
+  },
+  "questrooms2.d8470f12": {
+   "ru": "Бочки по порядку: <b>",
+   "en": "Barrels in order: <b>"
+  },
+  "questrooms2.d8d4eea7": {
+   "ru": "Нужно ровно <b>",
+   "en": "Needed: exactly <b>"
+  },
+  "questrooms2.ee93efaa": {
+   "ru": "Уложите доски в пазы\nЗа мостом ",
+   "en": "Lay the planks in the slots\nAcross the bridge: "
+  },
+  "questrooms2.fd6185e3": {
+   "ru": "Найдено ",
+   "en": "Found "
+  },
+  "questrooms2.fe30c29c": {
+   "ru": "Держим ",
+   "en": "Holding "
+  },
   "questsafe.003b5b84": {
    "ru": "этот ",
    "en": "the "
@@ -3572,6 +4684,74 @@
    "ru": "\n<i>лист пуст</i>",
    "en": "\n<i>blank page</i>"
   },
+  "questscales.0eceb10a": {
+   "ru": " с, допуск ±",
+   "en": " s, tolerance ±"
+  },
+  "questscales.1231f58d": {
+   "ru": "на отметке",
+   "en": "on the mark"
+  },
+  "questscales.18618ec9": {
+   "ru": "уравновесьте мешок почты",
+   "en": "balance the mail sack"
+  },
+  "questscales.210eb436": {
+   "ru": "справа лишние ",
+   "en": "right side over by "
+  },
+  "questscales.21c34e0b": {
+   "ru": "? кг",
+   "en": "? kg"
+  },
+  "questscales.2a1fc64f": {
+   "ru": "Все этапы пройдены",
+   "en": "All stages done"
+  },
+  "questscales.4359be23": {
+   "ru": "<b>ЖИВЫЕ ВЕСЫ</b>\n<size=55%>робот весит 60 кг · встаньте на чаши, ставьте гири · стрелку видно только с галереи — читающий говорит «легче», «тяжелее», «замри»</size>",
+   "en": "<b>LIVING SCALES</b>\n<size=55%>the robot weighs 60 kg · stand on the pans, add weights · the needle is visible only from the gallery — the reader calls \"lighter\", \"heavier\", \"freeze\"</size>"
+  },
+  "questscales.613041d8": {
+   "ru": " кг</b>",
+   "en": " kg</b>"
+  },
+  "questscales.63dd0ecb": {
+   "ru": "Замрите на ",
+   "en": "Freeze for "
+  },
+  "questscales.6e257317": {
+   "ru": "◄ отметка: +",
+   "en": "◄ mark: +"
+  },
+  "questscales.6f5d2bfd": {
+   "ru": "\nСтрелку читает: ",
+   "en": "\nNeedle reader: "
+  },
+  "questscales.70bf5761": {
+   "ru": "поднимите корзину: правая чаша тяжелее на <b>",
+   "en": "lift the basket: the right pan is heavier by <b>"
+  },
+  "questscales.99854a6f": {
+   "ru": "справа не хватает ",
+   "en": "right side short by "
+  },
+  "questscales.aad4ba1e": {
+   "ru": "Мешок почты: ",
+   "en": "Mail sack: "
+  },
+  "questscales.c6d0eb64": {
+   "ru": "\nЛёд тает",
+   "en": "\nThe ice is melting"
+  },
+  "questscales.cd53bed9": {
+   "ru": "КАЧАЕТ — замрите",
+   "en": "SWAYING — freeze"
+  },
+  "questscales.ff91cbde": {
+   "ru": "уравновесьте тающий лёд",
+   "en": "balance the melting ice"
+  },
   "questsnowman.09fe7e51": {
    "ru": "шарф",
    "en": "scarf"
@@ -3691,6 +4871,430 @@
   "questsnowman.f64d7324": {
    "ru": "<b>ЧЕРТЁЖ СНЕГОВИКА</b>  <size=60%>допуск ±",
    "en": "<b>SNOWMAN BLUEPRINT</b>  <size=60%>tolerance ±"
+  },
+  "room.belfry.hint": {
+   "ru": "Колокола играют мелодию — повторите её в том же порядке, когда они стихнут. С каждым кругом мелодия длиннее на одну ноту.",
+   "en": "The bells play a tune — play it back in the same order once they fall silent. Every round the tune gets one note longer."
+  },
+  "room.belfry.title": {
+   "ru": "Звонница",
+   "en": "Belfry"
+  },
+  "room.boiler.hint": {
+   "ru": "Каждый встаёт к своему вентилю. Давление растёт само — стравливайте понемногу и держите все стрелки в зелёном одновременно.",
+   "en": "Everyone takes a valve. Pressure builds by itself — bleed a little at a time and keep every needle in the green at once."
+  },
+  "room.boiler.title": {
+   "ru": "Котельная",
+   "en": "Boiler Room"
+  },
+  "room.bridge.hint": {
+   "ru": "Доски ложатся в пазы по краям провала и держат человека. Донесите, уложите вдоль и переходите — на той стороне должны оказаться все.",
+   "en": "Planks fit into slots on both edges of the gap and hold a person. Carry them over, lay them lengthwise and cross — everyone has to make it to the other side."
+  },
+  "room.bridge.title": {
+   "ru": "Мост",
+   "en": "Bridge"
+  },
+  "room.cellar.hint": {
+   "ru": "Фонарь один на всех. Знаки на бочках и стеллажах видны только в его свете: найдите знаки с доски и нажмите их по порядку.",
+   "en": "One lantern for everyone. The signs on the barrels and racks show only in its light: find the signs from the board and press them in order."
+  },
+  "room.cellar.title": {
+   "ru": "Тёмный погреб",
+   "en": "Dark Cellar"
+  },
+  "room.chest.hint": {
+   "ru": "Сундук слишком тяжёл для одного: беритесь все вместе и несите через барьеры на постамент. Отпустил один — упал у всех.",
+   "en": "The chest is too heavy for one: grab it all together and carry it over the barriers to the pedestal. One lets go — everyone drops it."
+  },
+  "room.chest.title": {
+   "ru": "Сундук",
+   "en": "Chest"
+  },
+  "room.curling.hint": {
+   "ru": "Возьмите камень, разгонитесь по доскам и отпустите до первой красной линии. Бегите перед камнем — так он скользит дальше.",
+   "en": "Take a stone, run up along the boards and let go before the first red line. Run ahead of the stone — that makes it slide further."
+  },
+  "room.curling.title": {
+   "ru": "Кёрлинг",
+   "en": "Curling"
+  },
+  "room.floor.hint": {
+   "ru": "Карту безопасных плит видно только с галереи. Те, кто наверху, ведут голосом; те, кто внизу, идут по одной плите.",
+   "en": "The map of safe tiles is visible only from the gallery. Those above guide by voice; those below step one tile at a time."
+  },
+  "room.floor.title": {
+   "ru": "Скрипучий пол",
+   "en": "Creaky Floor"
+  },
+  "room.greenhouse.hint": {
+   "ru": "Нажатие поворачивает секцию трубы на четверть. Вода входит слева и должна выйти справа, к фонтану; мокрые секции светятся.",
+   "en": "A press turns a pipe section a quarter turn. Water comes in on the left and must come out on the right, at the fountain; wet sections glow."
+  },
+  "room.greenhouse.title": {
+   "ru": "Оранжерея",
+   "en": "Greenhouse"
+  },
+  "room.kitchen.hint": {
+   "ru": "Рецепт на доске. Кладите продукты на стол у плиты строго по порядку и отпускайте. Не тот продукт — блюдо испорчено, всё вернётся на место.",
+   "en": "The recipe is on the board. Put the ingredients on the table by the stove strictly in order and let go. Wrong one — the dish is ruined and everything goes back."
+  },
+  "room.kitchen.title": {
+   "ru": "Кухня",
+   "en": "Kitchen"
+  },
+  "room.library.hint": {
+   "ru": "Каталог виден только с галереи: какой цвет на какой столик. Наверху читают, внизу раскладывают книги по столикам перед шкафами.",
+   "en": "The catalogue is visible only from the gallery: which colour goes on which table. Up top they read; down below they sort the books onto the tables in front of the shelves."
+  },
+  "room.library.title": {
+   "ru": "Библиотека",
+   "en": "Library"
+  },
+  "room.mailrush.hint": {
+   "ru": "Бирки видны только под лампой у ленты — читайте вслух. Ячейки районов на галерее, транзит и мешки — в вагон. Заказное сначала штампуют на столе (час — по вокзальным часам). Хрупкое не бросать.",
+   "en": "Tags are readable only under the lamp by the belt — read them out loud. District bins are on the gallery; transit and sacks go into the wagon. Registered mail gets stamped at the desk first (the hour by the station clock). Don't throw fragile items."
+  },
+  "room.mailrush.title": {
+   "ru": "Почтовая суматоха",
+   "en": "Mail Rush"
+  },
+  "room.memory.hint": {
+   "ru": "Открывайте ящики по два: одинаковые остаются открытыми. Запоминайте вслух — память у команды общая.",
+   "en": "Open the drawers two at a time: matching ones stay open. Remember out loud — the team shares one memory."
+  },
+  "room.memory.title": {
+   "ru": "Кладовая памяти",
+   "en": "Memory Pantry"
+  },
+  "room.mirrors.hint": {
+   "ru": "Луч идёт от зеркала к зеркалу и гаснет на первом повёрнутом не так. Поворот одного зеркала поворачивает и следующее. Когда луч дойдёт — встаньте на обе латунные плиты.",
+   "en": "The beam goes from mirror to mirror and dies at the first one turned wrong. Turning one mirror turns the next one too. When the beam gets through, stand on both brass plates."
+  },
+  "room.mirrors.title": {
+   "ru": "Зеркальная галерея",
+   "en": "Mirror Gallery"
+  },
+  "room.photolab.hint": {
+   "ru": "На доске за стеклом горит знак и меняется каждые несколько секунд. Назовите его: по ту сторону нужно успеть нажать рамку с этим знаком. Пять подряд.",
+   "en": "A sign glows on the board behind the glass and changes every few seconds. Call it out: the other side has to press the frame with that sign in time. Five in a row."
+  },
+  "room.photolab.title": {
+   "ru": "Фотолаборатория",
+   "en": "Darkroom"
+  },
+  "room.range.hint": {
+   "ru": "Бросайте снежки из-за черты в бочки в том порядке, что на доске. Заступать нельзя; промахнулись — снежок вернётся.",
+   "en": "Throw snowballs from behind the line into the barrels in the order on the board. No stepping over; miss, and the snowball comes back."
+  },
+  "room.range.title": {
+   "ru": "Тир",
+   "en": "Shooting Range"
+  },
+  "room.safe.hint": {
+   "ru": "Тот, кто у сейфа, описывает, что видит: провода, лампы, знаки, номер. Архив читает правила со стен и говорит, что делать.",
+   "en": "Whoever is at the safe describes what they see: wires, lamps, signs, the serial. The archive reads the rules off the walls and says what to do."
+  },
+  "room.safe.title": {
+   "ru": "Сейф",
+   "en": "Safe"
+  },
+  "room.scales.hint": {
+   "ru": "Робот весит 60 кг. Встаньте на чаши сами и поставьте гири так, чтобы стрелка встала на отметку. Стрелку видно только с галереи: читающий говорит «легче», «тяжелее», «замри».",
+   "en": "The robot weighs 60 kg. Stand on the pans yourselves and add weights until the needle sits on the mark. The needle is visible only from the gallery: the reader calls \"lighter\", \"heavier\", \"freeze\"."
+  },
+  "room.scales.title": {
+   "ru": "Живые весы",
+   "en": "Living Scales"
+  },
+  "room.snowman.hint": {
+   "ru": "Лепите снежок (смотрите под ноги и жмите E), катайте его по снегу — растёт. Сравнивайте с чертежом над галереей, ставьте шары друг на друга и наряжайте.",
+   "en": "Make a snowball (look down and press E) and roll it through the snow — it grows. Compare it with the blueprint over the gallery, stack the balls and dress the snowman."
+  },
+  "room.snowman.title": {
+   "ru": "Снеговик",
+   "en": "Snowman"
+  },
+  "room.telegraph.hint": {
+   "ru": "Шифр видно только с одной стороны стекла. Диктуйте номера по порядку — кнопки нажимает другая сторона.",
+   "en": "The code shows on one side of the glass only. Call out the numbers in order — the other side presses the buttons."
+  },
+  "room.telegraph.title": {
+   "ru": "Телеграф",
+   "en": "Telegraph"
+  },
+  "room.voyage.hint": {
+   "ru": "Знаки висят над путями. Вводите их на замке посреди вагона в том порядке, в каком проезжаете, — до возвращения на перрон.",
+   "en": "Signs hang over the tracks. Enter them on the lock in the middle of the carriage in the order you pass them — before you're back at the platform."
+  },
+  "room.voyage.title": {
+   "ru": "Ночной рейс",
+   "en": "Night Run"
+  },
+  "room.wardrobe.hint": {
+   "ru": "Снимок на доске порван: найдите в комнате вторую половину и поднесите к раме. Потом наденьте костюмы со снимка (Esc → Skins), каждый свой, и сделайте такое же лицо.",
+   "en": "The photo on the board is torn: find the other half in the room and hold it to the frame. Then put on the costumes from the photo (Esc → Skins), one each, and pull the same face."
+  },
+  "room.wardrobe.title": {
+   "ru": "Гардеробная",
+   "en": "Wardrobe"
+  },
+  "room.warehouse.hint": {
+   "ru": "Кнопка под самым потолком. С пола не допрыгнуть — сложите из ящиков ступени.",
+   "en": "The button is right under the ceiling. You can't jump that high — stack the crates into steps."
+  },
+  "room.warehouse.title": {
+   "ru": "Склад",
+   "en": "Warehouse"
+  },
+  "routesights.0a1c3f16": {
+   "ru": "+1 монетка за колокол!   (",
+   "en": "+1 coin for the bell!   ("
+  },
+  "routesights.0cb3b1a4": {
+   "ru": "Снега на снежок не осталось: возьмите те, что лежат",
+   "en": "No snow left for a snowball: take the ones lying there"
+  },
+  "routesights.12e09ef8": {
+   "ru": "   •   монетки ",
+   "en": "   •   coins "
+  },
+  "routesights.1aa3afaf": {
+   "ru": "Мешок с почтой у вас в руках!",
+   "en": "You've got the mail sack!"
+  },
+  "routesights.5177cfae": {
+   "ru": " снимает мешок с почтой!",
+   "en": " grabs the mail sack!"
+  },
+  "routesights.5e5cfa5c": {
+   "ru": "Лепим снежок ",
+   "en": "Making a snowball "
+  },
+  "routesights.656e83d5": {
+   "ru": "   Слепить снежок из ящика",
+   "en": "   Make a snowball from the box"
+  },
+  "routesights.75563ae4": {
+   "ru": "Ледянка внизу — потяните шнур свистка (ЛКМ)",
+   "en": "Ice Hill below — pull the whistle cord (LMB)"
+  },
+  "routesights.856ecf65": {
+   "ru": "На ящике уже три снежка — берите их рукой (ЛКМ)",
+   "en": "There are already three snowballs on the box — pick them up (LMB)"
+  },
+  "routesights.9445b4f4": {
+   "ru": "Колокола: снежок из ящика (держать E), взять — ЛКМ",
+   "en": "Bells: a snowball from the box (hold E), pick up with LMB"
+  },
+  "routesights.9b6bb06e": {
+   "ru": "Мешок с почтой на кране — схватите его (ЛКМ)!",
+   "en": "The mail sack is on the crane — grab it (LMB)!"
+  },
+  "routesights.9f01d24d": {
+   "ru": "В колокол!",
+   "en": "Hit the bell!"
+  },
+  "routesights.a054cff3": {
+   "ru": "ЛЕДЯНКА",
+   "en": "ICE HILL"
+  },
+  "routesights.bab2c723": {
+   "ru": "Пассажир",
+   "en": "Passenger"
+  },
+  "routesights.bf220ce3": {
+   "ru": " за поездку)",
+   "en": " this ride)"
+  },
+  "routesights.d571ca9a": {
+   "ru": "Ледянка отвечает фейерверком!",
+   "en": "Ice Hill answers with fireworks!"
+  },
+  "routesights.e5f161cc": {
+   "ru": "ПОЧТА",
+   "en": "POST"
+  },
+  "routesights.e7654335": {
+   "ru": "   Всего мешков: ",
+   "en": "   Sacks so far: "
+  },
+  "routesights.f6248912": {
+   "ru": "Снежок на ящике — возьмите его рукой (ЛКМ)",
+   "en": "The snowball is on the box — pick it up (LMB)"
+  },
+  "screenconsole.04344a9d": {
+   "ru": "Это видео показать нельзя",
+   "en": "That video can't be shown"
+  },
+  "screenconsole.04532fbc": {
+   "ru": "Сервер не принял команду",
+   "en": "The server didn't accept the command"
+  },
+  "screenconsole.0dd09053": {
+   "ru": "недоступно в стране сервера",
+   "en": "not available in the server's country"
+  },
+  "screenconsole.16367880": {
+   "ru": "нет подходящего качества",
+   "en": "no suitable quality"
+  },
+  "screenconsole.1758f50d": {
+   "ru": "не удалось перекодировать",
+   "en": "transcoding failed"
+  },
+  "screenconsole.1f1e46c7": {
+   "ru": "Это не ссылка на видео YouTube",
+   "en": "That's not a YouTube video link"
+  },
+  "screenconsole.265fa75f": {
+   "ru": "Фильм больше не доступен в медиатеке Plex",
+   "en": "The film is no longer in the Plex library"
+  },
+  "screenconsole.2f014094": {
+   "ru": "Перейти к времени",
+   "en": "Go to time"
+  },
+  "screenconsole.2fb7cbe7": {
+   "ru": "Введите время от 0:00 до ",
+   "en": "Enter a time from 0:00 to "
+  },
+  "screenconsole.372cf2f1": {
+   "ru": "В очереди уже 20 видео",
+   "en": "The queue already has 20 videos"
+  },
+  "screenconsole.3f0a336d": {
+   "ru": "видео недоступно или удалено",
+   "en": "the video is unavailable or deleted"
+  },
+  "screenconsole.3f421635": {
+   "ru": "видео скрыто владельцем",
+   "en": "the owner has hidden the video"
+  },
+  "screenconsole.48db038c": {
+   "ru": "Перейти",
+   "en": "Go"
+  },
+  "screenconsole.4c4d1193": {
+   "ru": "длиннее 60 минут",
+   "en": "longer than 60 minutes"
+  },
+  "screenconsole.551f5eae": {
+   "ru": "На экране трансляция оператора — её снимает оператор",
+   "en": "The operator's broadcast is on screen — the operator takes it off"
+  },
+  "screenconsole.6039ca1a": {
+   "ru": "Дальше в очереди ничего нет",
+   "en": "Nothing else in the queue"
+  },
+  "screenconsole.62b5c32e": {
+   "ru": "видео 18+, без входа в аккаунт не открыть",
+   "en": "18+ video, can't open it without signing in"
+  },
+  "screenconsole.7a6d0e1e": {
+   "ru": "только для спонсоров канала",
+   "en": "members-only video"
+  },
+  "screenconsole.7c9c2d51": {
+   "ru": "файл фильма недоступен на NAS",
+   "en": "the film file isn't reachable on the NAS"
+  },
+  "screenconsole.8422dbaf": {
+   "ru": "Этого видео уже нет в очереди",
+   "en": "That video is no longer queued"
+  },
+  "screenconsole.89a8ebb0": {
+   "ru": "трансляция ещё не началась",
+   "en": "the stream hasn't started yet"
+  },
+  "screenconsole.92165ae1": {
+   "ru": "На экране ничего нет",
+   "en": "Nothing is on screen"
+  },
+  "screenconsole.a5192ba6": {
+   "ru": "не удалось скачать",
+   "en": "download failed"
+  },
+  "screenconsole.a75f7057": {
+   "ru": "На экране видео ведущего — его снимает ведущий",
+   "en": "The host's video is on screen — the host takes it off"
+  },
+  "screenconsole.ab2806b2": {
+   "ru": "Это видео уже в очереди",
+   "en": "That video is already queued"
+  },
+  "screenconsole.b00ada6d": {
+   "ru": "Dolby Vision profile 5 пока не поддерживается",
+   "en": "Dolby Vision profile 5 isn't supported yet"
+  },
+  "screenconsole.b4b7035a": {
+   "ru": "прямые трансляции не показываем",
+   "en": "live streams aren't shown"
+  },
+  "screenconsole.b8b582d0": {
+   "ru": "Время: мм:сс или ч:мм:сс (до ",
+   "en": "Time: mm:ss or h:mm:ss (up to "
+  },
+  "screenconsole.dd7a5470": {
+   "ru": "на сервере кончилось место",
+   "en": "the server ran out of space"
+  },
+  "screenconsole.edfbf9f2": {
+   "ru": "не удалось подготовить",
+   "en": "couldn't prepare it"
+  },
+  "screenconsole.fd44f0cd": {
+   "ru": "YouTube не ответил вовремя",
+   "en": "YouTube didn't answer in time"
+  },
+  "spot.1": {
+   "ru": "Выдвинуть ящик столика",
+   "en": "Pull out the table drawer"
+  },
+  "spot.10": {
+   "ru": "Пошарить на часах",
+   "en": "Feel around on top of the clock"
+  },
+  "spot.11": {
+   "ru": "Пошарить на шкафу",
+   "en": "Feel around on top of the wardrobe"
+  },
+  "spot.12": {
+   "ru": "Приподнять край ковра",
+   "en": "Lift the edge of the rug"
+  },
+  "spot.2": {
+   "ru": "Заглянуть за зеркало",
+   "en": "Look behind the mirror"
+  },
+  "spot.3": {
+   "ru": "Заглянуть за картину",
+   "en": "Look behind the painting"
+  },
+  "spot.4": {
+   "ru": "Заглянуть под кресло",
+   "en": "Look under the armchair"
+  },
+  "spot.5": {
+   "ru": "Обыскать пальто на вешалке",
+   "en": "Search the coat on the rack"
+  },
+  "spot.6": {
+   "ru": "Открыть дверцу часов",
+   "en": "Open the clock door"
+  },
+  "spot.7": {
+   "ru": "Открыть левый шкаф",
+   "en": "Open the left wardrobe"
+  },
+  "spot.8": {
+   "ru": "Открыть правый шкаф",
+   "en": "Open the right wardrobe"
+  },
+  "spot.9": {
+   "ru": "Открыть сундук",
+   "en": "Open the chest"
   },
   "stageroles.021545ad": {
    "ru": "попаданий снежками за вечер: ",
@@ -3939,6 +5543,374 @@
   "stallgifts.fe4b0c80": {
    "ru": "Выбрать",
    "en": "Select"
+  },
+  "world.077b44e9": {
+   "ru": "монеты",
+   "en": "coins"
+  },
+  "world.0973f13c": {
+   "ru": "Ведущий раздал «",
+   "en": "The host handed out \""
+  },
+  "world.09d35629": {
+   "ru": "С СОБОЙ",
+   "en": "TO GO"
+  },
+  "world.108781c9": {
+   "ru": "Последний поезд подходит к платформе 3",
+   "en": "The last train is coming in to platform 3"
+  },
+  "world.13b6d34e": {
+   "ru": "ЗВЁЗДНОЕ КАБАРЕ",
+   "en": "STARLIGHT CABARET"
+  },
+  "world.156c0be1": {
+   "ru": "Сигнал отправления не горит   •   Идите за лучом в леднике",
+   "en": "The departure signal is dark   •   Follow the beam in the glacier"
+  },
+  "world.1d1289ac": {
+   "ru": "   Погладить лисёнка",
+   "en": "   Pet the fox cub"
+  },
+  "world.1d4607ce": {
+   "ru": "Петарды",
+   "en": "Firecrackers"
+  },
+  "world.1d4a03d5": {
+   "ru": "Не выдано: у всех получателей сумка полна",
+   "en": "Not given: every recipient's bag is full"
+  },
+  "world.1fd9dbaf": {
+   "ru": "ваша сумка полна (6 из 6)",
+   "en": "your bag is full (6 of 6)"
+  },
+  "world.215f6174": {
+   "ru": "Минутку…",
+   "en": "One moment…"
+  },
+  "world.2376e86f": {
+   "ru": "ПЛАТФОРМА 3",
+   "en": "PLATFORM 3"
+  },
+  "world.23e0413c": {
+   "ru": "Путь к хранителю открыт",
+   "en": "The way to the keeper is open"
+  },
+  "world.23fac72e": {
+   "ru": "Видео загружается…",
+   "en": "The video is loading…"
+  },
+  "world.291c5031": {
+   "ru": "Мастерская лент",
+   "en": "Ribbon Workshop"
+  },
+  "world.2a454702": {
+   "ru": "Снежное конфетти",
+   "en": "Snow confetti"
+  },
+  "world.2a5cb455": {
+   "ru": "<size=30%><cspace=.35em>СЕРВЕР</cspace></size>\n",
+   "en": "<size=30%><cspace=.35em>SERVER</cspace></size>\n"
+  },
+  "world.2ddc3057": {
+   "ru": "   Клубок",
+   "en": "   Yarn ball"
+  },
+  "world.3565c237": {
+   "ru": "   Показать путь   •   ",
+   "en": "   Show the way   •   "
+  },
+  "world.362eb51a": {
+   "ru": "Садимся…",
+   "en": "Sitting down…"
+  },
+  "world.3b266561": {
+   "ru": "Подарки — не чаще раза в секунду",
+   "en": "Gifts — at most one a second"
+  },
+  "world.3f2a7519": {
+   "ru": "ЗИМНЕЕ СТЕКЛО",
+   "en": "WINTERGLASS"
+  },
+  "world.41609871": {
+   "ru": "В эфире",
+   "en": "On air"
+  },
+  "world.46223510": {
+   "ru": " вышел из комнаты",
+   "en": " left the room"
+  },
+  "world.46953d74": {
+   "ru": " кг",
+   "en": " kg"
+  },
+  "world.46ce384c": {
+   "ru": "Этот ряд готов   •   рядов: ",
+   "en": "This row is ready   •   rows: "
+  },
+  "world.4ceec992": {
+   "ru": "Мур-р-р…",
+   "en": "Purr-r-r…"
+  },
+  "world.4df1c9d5": {
+   "ru": "   Повернуть призму   •   Следите за отражением",
+   "en": "   Turn the prism   •   Watch the reflection"
+  },
+  "world.5603117b": {
+   "ru": "У маленького кабаре стоят два фонаря. Здесь кого-то ждали.",
+   "en": "Two lanterns stand by the little cabaret. Someone was waited for here."
+  },
+  "world.57c311fa": {
+   "ru": "Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».",
+   "en": "A photograph: the lineman by his hut, a girl with a lantern beside him. On the back: \"Christmas tree, 19.. Kuzma and Varya.\""
+  },
+  "world.58e3334d": {
+   "ru": " вошёл в комнату",
+   "en": " joined the room"
+  },
+  "world.6370a29b": {
+   "ru": "Держать ",
+   "en": "Hold "
+  },
+  "world.66f7e737": {
+   "ru": "   Бросить",
+   "en": "   Throw"
+  },
+  "world.6871da71": {
+   "ru": "Ведущий подарил вам",
+   "en": "The host gave you"
+  },
+  "world.6879bf40": {
+   "ru": "   Получить копию   •   ",
+   "en": "   Get a copy   •   "
+  },
+  "world.693f6ca0": {
+   "ru": "Бенгальский огонь",
+   "en": "Sparkler"
+  },
+  "world.6a884d22": {
+   "ru": "Проход занят   •   ",
+   "en": "The aisle is blocked   •   "
+  },
+  "world.6eb5caa4": {
+   "ru": "ЗИМНЯЯ ЛАВКА",
+   "en": "WINTER SHOP"
+  },
+  "world.71b7003f": {
+   "ru": "   Погладить кота",
+   "en": "   Pet the cat"
+  },
+  "world.738139e6": {
+   "ru": "Лунный сигнал закреплён",
+   "en": "The moon signal is set"
+  },
+  "world.7c2efa60": {
+   "ru": "Подарок себе",
+   "en": "A gift for yourself"
+  },
+  "world.7d4452f0": {
+   "ru": "Сначала освободите руку",
+   "en": "Free your hand first"
+  },
+  "world.814c88f9": {
+   "ru": "ЛЕДНИК",
+   "en": "GLACIER"
+  },
+  "world.81a6b2f1": {
+   "ru": "<pos=83%><color=#FFB6A3>нет</color>",
+   "en": "<pos=83%><color=#FFB6A3>none</color>"
+  },
+  "world.826f6b7a": {
+   "ru": "скамейку",
+   "en": "the bench"
+  },
+  "world.8372e442": {
+   "ru": " · в инвентаре, клавиши 1–3",
+   "en": " · in your inventory, keys 1–3"
+  },
+  "world.8a31a63c": {
+   "ru": "По огонькам → ",
+   "en": "Follow the lights → "
+  },
+  "world.8c9acc83": {
+   "ru": "   Завести снежный шар смотрителя",
+   "en": "   Wind the keeper's snow globe"
+  },
+  "world.8f459694": {
+   "ru": "Отпустите ",
+   "en": "Release "
+  },
+  "world.9649f391": {
+   "ru": "Монета! +1 в кошелёк",
+   "en": "A coin! +1 to your purse"
+  },
+  "world.97693741": {
+   "ru": " подключается…",
+   "en": " is connecting…"
+  },
+  "world.9ad0254d": {
+   "ru": "<pos=79%>МОН.</b></color>",
+   "en": "<pos=79%>COINS</b></color>"
+  },
+  "world.9ba0c380": {
+   "ru": "НОЭЛЬ-ЭКСПРЕСС  •  МОРОЗНАЯ ЛИНИЯ",
+   "en": "NOËL EXPRESS  •  FROST LINE"
+  },
+  "world.9d2f6595": {
+   "ru": "Такой команды нет",
+   "en": "No such team"
+  },
+  "world.9d6ec402": {
+   "ru": "КАССА",
+   "en": "TICKETS"
+  },
+  "world.a01773ca": {
+   "ru": "   Встать",
+   "en": "   Stand up"
+  },
+  "world.a05ddddc": {
+   "ru": "<b>Мастерская Деда Мороза</b>\n<size=70%>свободно</size>",
+   "en": "<b>Father Frost's Workshop</b>\n<size=70%>free</size>"
+  },
+  "world.a16c5545": {
+   "ru": "   Поднять фонари этого ряда   •   рядов: ",
+   "en": "   Raise this row's lanterns   •   rows: "
+  },
+  "world.a1d4e22b": {
+   "ru": "монет",
+   "en": "coins"
+  },
+  "world.ae8294dc": {
+   "ru": "монета",
+   "en": "coin"
+  },
+  "world.afa22504": {
+   "ru": "Бросить",
+   "en": "Throw"
+  },
+  "world.afff45c1": {
+   "ru": "Почтовый архив",
+   "en": "Post Archive"
+  },
+  "world.b316ff97": {
+   "ru": "Проектор не горит   •   Загляните в кассу",
+   "en": "The projector is dark   •   Look in the ticket office"
+  },
+  "world.b630c562": {
+   "ru": "НАПИТКИ",
+   "en": "DRINKS"
+  },
+  "world.b6819e91": {
+   "ru": "Загрузка…",
+   "en": "Loading…"
+  },
+  "world.b6ebb49b": {
+   "ru": "мягко",
+   "en": "soft"
+  },
+  "world.b9ea675d": {
+   "ru": "Хлопушка",
+   "en": "Party cracker"
+  },
+  "world.ba8daf5d": {
+   "ru": "Занято",
+   "en": "Taken"
+  },
+  "world.bc8d11dd": {
+   "ru": "бревно",
+   "en": "the log"
+  },
+  "world.c29063aa": {
+   "ru": "жёстко",
+   "en": "hard"
+  },
+  "world.c2dbf80d": {
+   "ru": "   Сесть в кресло ",
+   "en": "   Sit in seat "
+  },
+  "world.c3293aa6": {
+   "ru": "подарок",
+   "en": "gift"
+  },
+  "world.c57f45f9": {
+   "ru": "Следуйте за лучом в леднике",
+   "en": "Follow the beam in the glacier"
+  },
+  "world.c88f3b6f": {
+   "ru": "Можно выдать 1 или сколько влезет до 3",
+   "en": "You can give 1, or as many as fit up to 3"
+  },
+  "world.c8be0f35": {
+   "ru": "Такого в лавке нет",
+   "en": "The shop doesn't have that"
+  },
+  "world.cf445860": {
+   "ru": "Билетная касса",
+   "en": "Ticket Office"
+  },
+  "world.d0037fa5": {
+   "ru": "Маршмеллоу",
+   "en": "Marshmallow"
+  },
+  "world.d34f3abd": {
+   "ru": "БЕРЕГИСЬ ПОЕЗДА",
+   "en": "BEWARE OF TRAINS"
+  },
+  "world.d4540457": {
+   "ru": "Бросить изо всех сил",
+   "en": "Throw as hard as you can"
+  },
+  "world.d7de9b07": {
+   "ru": "   Пробить билет последнего пассажира",
+   "en": "   Punch the last passenger's ticket"
+  },
+  "world.dca9ed1d": {
+   "ru": "НОЭЛЬ-ЭКСПРЕСС",
+   "en": "NOËL EXPRESS"
+  },
+  "world.dd10bfd2": {
+   "ru": "», но ",
+   "en": "\", but "
+  },
+  "world.ddb2353f": {
+   "ru": "   Сесть на ",
+   "en": "   Sit on "
+  },
+  "world.df6cd444": {
+   "ru": "Не выдано: у всех получателей заняты все 3 слота инвентаря",
+   "en": "Not given: every recipient's 3 inventory slots are full"
+  },
+  "world.e60d5006": {
+   "ru": "Кот играет…",
+   "en": "The cat is playing…"
+  },
+  "world.ea063f50": {
+   "ru": "КАКАО\n",
+   "en": "COCOA\n"
+  },
+  "world.eb3c9ff6": {
+   "ru": "МОРОЗНЫЙ ПОЛУСТАНОК",
+   "en": "FROST HALT"
+  },
+  "world.eb4bb303": {
+   "ru": " · клавиша ",
+   "en": " · key "
+  },
+  "world.f3eb1065": {
+   "ru": "Бис при свечах",
+   "en": "Candlelight Encore"
+  },
+  "world.f60a5e27": {
+   "ru": " — попробовать ещё раз",
+   "en": " to try again"
+  },
+  "world.f9aeeb1d": {
+   "ru": "в вашем инвентаре нет места (3 из 3)",
+   "en": "your inventory is full (3 of 3)"
+  },
+  "world.facf51ca": {
+   "ru": "   Слепить снежок",
+   "en": "   Make a snowball"
   }
  }
 }

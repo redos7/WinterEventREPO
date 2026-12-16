@@ -319,7 +319,7 @@ namespace StarlightCabaret
             foreach(var (text,x,width) in new (string,float,float)[]{(L.T("Игрок"),-268,172),(L.T("Роль"),-91,86),(L.T("Громкость у вас"),0,120),(L.T("Для всех"),132,150)}) {
                 var label=RowText(list,popup.bodyTextMesh,"Column "+text,x,width,10);label.text=text;label.color=new Color(.58f,.64f,.7f);
                 label.rectTransform.anchorMin=label.rectTransform.anchorMax=new Vector2(.5f,1);label.rectTransform.anchoredPosition=new Vector2(x,14);label.rectTransform.sizeDelta=new Vector2(width,20);
-                if(text=="Для всех")hostHeading=label;
+                if(text==L.T("Для всех"))hostHeading=label;
             }
             var title = popup.GetComponent<MenuPage>().menuHeader; title.rectTransform.anchoredPosition += Vector2.up * 74f; title.enableAutoSizing = false; title.fontSize *= .62f; title.textWrappingMode = TextWrappingModes.NoWrap;
             popup.okButton.transform.localPosition += Vector3.down * 96f; next.transform.localPosition += Vector3.down * 96f; previous.transform.localPosition += Vector3.down * 96f;

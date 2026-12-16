@@ -1,0 +1,40 @@
+= Игроки
+> Players
+= Ведущий
+> Host
+= Пульт диджея
+> DJ desk
+= Оператор
+> Operator
+= Костюмы
+> Costumes
+= Гость
+> Guest
+= Игрок 
+> Player 
+=  · вы
+>  · you
+= Заглушён
+> Muted
+= Всем 
+> Everyone 
+= В зал
+> To the hall
+= Выгнать
+> Kick
+= Ранее
+> Back
+= Далее
+> Next
+= Игрок
+> Player
+= Роль
+> Role
+= Громкость у вас
+> Your volume
+= Для всех
+> For everyone
+= Пока никого нет
+> Nobody here yet
+= Игроки · 
+> Players · 

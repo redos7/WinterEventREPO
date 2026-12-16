@@ -1,0 +1,28 @@
+= Диджей: [E] пульт · [Пробел] пуск/пауза · [N] далее · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти
+> DJ: [E] desk · [Space] play/pause · [N] next · [M] mic · [Arrows] crossfader / music · [F] step away
+= Диджей: [E] у пульта: пульт · [F] за пульт
+> DJ: [E] at the desk: desk · [F] step up
+= За пультом
+> At the desk
+= Не за пультом
+> Not at the desk
+= Ничего не играет — [E] пульт
+> Nothing playing — [E] desk
+= Музыка остановлена — подойдите к пульту
+> Music stopped — go to the desk
+= В очереди: 
+> Queued: 
+= Микрофон выкл
+> Mic off
+= Говорите
+> Talking
+= Микрофон вкл
+> Mic on
+= Микрофона нет
+> No microphone
+= Пик
+> Peak
+=  | В ЭФИРЕ
+>  | ON AIR
+=  | ПИК
+>  | PEAK
