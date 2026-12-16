@@ -2692,6 +2692,10 @@
    "ru": ": укажите только имя или IP сервера, без http:// и пути.",
    "en": ": write only the server's name or IP, without http:// or a path."
   },
+  "menus.5602f27d": {
+   "ru": "Проверяем сервер…",
+   "en": "Checking the server…"
+  },
   "menus.6597cf60": {
    "ru": "Сервер ещё не задан. Starlight Cabaret играется на отдельном сервере событий.\nУкажите его адрес в {0}:\n[{1}] Host = адрес.сервера\nили положите {2} от владельца сервера рядом с DLL мода.\nПерезапуск не нужен.",
    "en": "No server is set yet. Starlight Cabaret is played on a dedicated event server.\nSet its address in {0}:\n[{1}] Host = your.server.address\nor put the {2} from your server's host next to the mod's DLL.\nNo restart needed."
@@ -2715,6 +2719,10 @@
   "menus.94a93eef": {
    "ru": "Исправьте в {0} и нажмите снова.",
    "en": "Fix it in {0} and press again."
+  },
+  "menus.99f5cd32": {
+   "ru": "новогодний экспресс",
+   "en": "New Year express"
   },
   "menus.9adb2098": {
    "ru": "Сервер событий",

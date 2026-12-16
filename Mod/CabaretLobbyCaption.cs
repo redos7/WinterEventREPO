@@ -6,7 +6,7 @@ namespace StarlightCabaret
 {
     internal sealed class CabaretLobbyCaption
     {
-        const string ExpressTitle = "новогодний экспресс";
+        static string ExpressTitle => L.T("новогодний экспресс");
         readonly TextMeshProUGUI title, label;
         bool richText, autoSize, parseEscapes;
         TMP_FontAsset titleFont; Material titleMaterial; float titleSpacing;

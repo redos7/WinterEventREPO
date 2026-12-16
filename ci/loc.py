@@ -61,7 +61,6 @@ def code_part(line):
 def skip_line(code):
     s = code.strip()
     return (not s or s.startswith("//") or s.startswith("*") or s.startswith("///") or LOGLINE.search(code)
-            or re.match(r'(internal |public |private )?(static )?const\b', s) or re.search(r'\bconst\s+string\b', code)
             or s.startswith("[") and "Description" in s)
 
 

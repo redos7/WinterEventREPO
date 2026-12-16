@@ -21,7 +21,7 @@ namespace StarlightCabaret
     internal sealed class DjHud
     {
         internal const float Width=420,Edge=24,KeysBottom=160;
-        const string Cyrillic="АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+        const string Cyrillic="АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"; // loc:keep (glyph set)
         static readonly AccessTools.FieldRef<MenuManager,MenuPage> Page=AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         static readonly Color White=new Color(.96f,.96f,.94f,1),Amber=new Color(1f,.82f,.38f,1),Dim=new Color(.80f,.82f,.86f,1),Red=new Color(.82f,.12f,.10f,1);
         readonly GameObject root;readonly TextMeshProUGUI keys,head,title,time,next,mic,value,peak,lampText,check;readonly Image lamp,progressFill,progressTrack,meterFill,meterHold,meterColour;readonly TMP_FontAsset font;readonly Material material;
