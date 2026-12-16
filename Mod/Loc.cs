@@ -56,7 +56,8 @@ namespace StarlightCabaret
             if (!string.IsNullOrEmpty(env)) v = env.Trim().ToLowerInvariant();
             russian = v == "ru" || (v != "en" && GameIsRussian());
             Debug = (debugEntry?.Value ?? false) || Environment.GetEnvironmentVariable("RED_LOC_DEBUG") == "1";
-            ready = true;
+            var was = ready ? Code : null; ready = true;
+            if (was != Code) UnityEngine.Debug.Log("[Starlight Cabaret] LOC language " + Code + " (setting " + v + ", table " + (en?.Count ?? 0) + (Debug ? ", debug" : "") + ")");
         }
 
         internal static bool Ru { get { if (!ready) Refresh(); return russian; } }
