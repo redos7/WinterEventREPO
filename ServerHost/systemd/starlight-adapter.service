@@ -1,0 +1,17 @@
+[Unit]
+Description=Starlight Cabaret adapter (red-luxon-native): Photon-compatible UDP 27000 name / 27001 master / 27002 game
+After=starlight-world.service network-online.target
+Wants=starlight-world.service network-online.target
+[Service]
+ExecStart=/opt/starlight/bin/red-luxon-native /opt/starlight/world/bridge.sock
+User=starlight
+Group=starlight
+WorkingDirectory=/opt/starlight
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

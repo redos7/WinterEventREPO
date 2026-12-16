@@ -1,0 +1,15 @@
+{
+ "screen_dir": "/opt/starlight/world/screen",
+ "cache": "/opt/starlight/screen-cache",
+ "base_url": "http://203.0.113.10:28090/screen/",
+ "serve": "0.0.0.0:28090",
+ "max_minutes": 120,
+ "cache_gb": 20,
+ "min_free_gb": 10,
+ "threads": 2,
+ "nice": 8,
+ "plex_read_files": false,
+ "plex_sections": [],
+ "yt_dlp": "/usr/local/bin/yt-dlp",
+ "ffmpeg": "/usr/bin/ffmpeg"
+}

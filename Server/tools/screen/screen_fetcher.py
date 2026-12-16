@@ -48,7 +48,7 @@ REFUSALS = [
     (re.compile(r'not (?:made )?available in your country|blocked it in your country', re.I), 'geo_blocked'),
     (re.compile(r'video unavailable|has been removed|this video is unavailable|account associated with this video has been terminated', re.I), 'unavailable'),
 ]
-ENV = {'PATH': '/opt/homebrew/bin:/usr/bin:/bin', 'HOME': os.environ.get('HOME', '/tmp'), 'LANG': 'en_US.UTF-8'}
+ENV = {'PATH': '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin', 'HOME': os.environ.get('HOME', '/tmp'), 'LANG': 'en_US.UTF-8'}
 
 
 def log(*words):
@@ -372,7 +372,7 @@ class Run:
 class Fetcher:
     def __init__(self, a):
         self.a = a
-        self.plex = PlexLibrary(getattr(a, "plex_env", None))
+        self.plex = PlexLibrary(getattr(a, "plex_env", None), getattr(a, "plex_read_files", False), getattr(a, "plex_sections", None))
         self.screen = Path(a.screen_dir)
         self.cache = Path(a.cache)
         for d in (self.screen, self.cache / 'public', self.cache / 'tmp', self.cache / 'src'):
@@ -820,8 +820,13 @@ def main():
     p.add_argument('--plex-env', help='server-only env file containing PLEX_TOKEN and optional PLEX_BASE_URL')
     p.add_argument('--local', help='a folder of test sources (<id>.json, <id>.v, <id>.a) used instead of YouTube for those ids')
     p.add_argument('--yt-dlp-proxy', help='proxy URL for yt-dlp only (e.g. socks5://127.0.0.1:1080)')
-    p.add_argument('--yt-dlp', default='/opt/homebrew/bin/yt-dlp')
-    p.add_argument('--ffmpeg', default='/opt/homebrew/bin/ffmpeg')
+    p.add_argument('--plex-read-files', action='store_true', help='read the file path Plex reports (fetcher on the same disks as Plex); default: read films from Plex over HTTP')
+    p.add_argument('--plex-sections', type=lambda s: [x for x in s.split(',') if x], help='only these Plex movie library ids (comma-separated; config: a list)')
+    def tool(name):
+        # Homebrew first (macOS hosts as before), then the usual Linux places.
+        return next((d + '/' + name for d in ('/opt/homebrew/bin', '/usr/local/bin', '/usr/bin') if os.access(d + '/' + name, os.X_OK)), '/usr/bin/' + name)
+    p.add_argument('--yt-dlp', default=tool('yt-dlp'))
+    p.add_argument('--ffmpeg', default=tool('ffmpeg'))
     a = p.parse_args()
     if a.config:
         for k, v in json.loads(Path(a.config).read_text()).items():
