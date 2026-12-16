@@ -249,7 +249,7 @@ namespace StarlightCabaret
             if (!paused && now>=check) Choose(now,Evaluate(now),visitor,facing,velocity,visitorId);
             if (!Outside) return Indoor(route,now-localHouse,dt);
             Pose pose=Evaluate(now);
-            gait.Apply(ref pose,dt,true);
+            gait.Apply(ref pose,dt,this,now);
             return pose;
         }
     }
