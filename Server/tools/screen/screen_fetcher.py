@@ -91,6 +91,11 @@ def ranges(indices):
 NICE = 5
 
 
+def proxy_args(a):
+    # --yt-dlp-proxy: YouTube refuses data-centre addresses; a rented server sends yt-dlp out through home instead.
+    return ['--proxy', a.yt_dlp_proxy] if getattr(a, 'yt_dlp_proxy', None) else []
+
+
 def spawn(argv, **kw):
     return subprocess.Popen(['/usr/bin/nice', '-n', str(NICE)] + argv, env=ENV, start_new_session=True, **kw)
 
@@ -158,7 +163,7 @@ class Download:
             self.complete = True
             return
         url = 'https://www.youtube.com/watch?v=' + video.id  # built from the checked id only
-        self.processes = [spawn([fetcher.a.yt_dlp, '--ignore-config', '--no-playlist', '--no-warnings', '--no-part', '--no-mtime', '--no-progress',
+        self.processes = [spawn([fetcher.a.yt_dlp, '--ignore-config'] + proxy_args(fetcher.a) + ['--no-playlist', '--no-warnings', '--no-part', '--no-mtime', '--no-progress',
                                  '--socket-timeout', '20', '--retries', '5', '--max-filesize', '3G', '-f', fmt, '-o', str(f), '--', url],
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
                           for fmt, f in zip(video.formats, self.files)]
@@ -480,7 +485,7 @@ class Fetcher:
             facts = json.loads((Path(self.a.local) / (vid + '.json')).read_text())
             return clean_title(facts['title']), float(facts['duration']), nice_fps(facts.get('fps')), ('local', 'local')
         url = 'https://www.youtube.com/watch?v=' + vid  # built from the checked id only
-        p = spawn([self.a.yt_dlp, '--ignore-config', '--no-playlist', '--no-warnings', '--socket-timeout', '20', '-J', '--', url],
+        p = spawn([self.a.yt_dlp, '--ignore-config'] + proxy_args(self.a) + ['--no-playlist', '--no-warnings', '--socket-timeout', '20', '-J', '--', url],
                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             out, err = p.communicate(timeout=90)
@@ -814,6 +819,7 @@ def main():
     p.add_argument('--nice', type=int, default=5, help='how far below normal the downloads and the encoder run')
     p.add_argument('--plex-env', help='server-only env file containing PLEX_TOKEN and optional PLEX_BASE_URL')
     p.add_argument('--local', help='a folder of test sources (<id>.json, <id>.v, <id>.a) used instead of YouTube for those ids')
+    p.add_argument('--yt-dlp-proxy', help='proxy URL for yt-dlp only (e.g. socks5://127.0.0.1:1080)')
     p.add_argument('--yt-dlp', default='/opt/homebrew/bin/yt-dlp')
     p.add_argument('--ffmpeg', default='/opt/homebrew/bin/ffmpeg')
     a = p.parse_args()
