@@ -18,6 +18,7 @@
     <EmbeddedResource Include="StageProps/*.glb" LogicalName="StageProps.%(Filename)%(Extension)" />
     <EmbeddedResource Include="TreeDecor/*.glb" LogicalName="TreeDecor.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Venue/rooms.json" LogicalName="RoomDetail.json" />
+    <EmbeddedResource Include="Lang/strings.json" LogicalName="Lang.strings.json" />
     <EmbeddedResource Include="Venue/extras.json" LogicalName="VenueExtras.json" />
     <EmbeddedResource Include="Grounds/*.glb" LogicalName="Grounds.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Grounds/StallCat.json" LogicalName="Grounds.StallCat.json" />

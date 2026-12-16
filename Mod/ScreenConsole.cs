@@ -20,22 +20,22 @@ namespace StarlightCabaret {
    if((bool?)play["playing"]!=true||(bool?)play["waiting"]==true||ticks<tick)return at;return Math.Min((double?)play["duration"]??0,at+(ticks-tick)/(double)NativeCabaretClient.TickHz);}
   internal static string Why(string error){
    switch(error){
-    case "plex_unavailable":return "файл фильма недоступен на NAS";
-    case "plex_unsupported":return "Dolby Vision profile 5 пока не поддерживается";
-    case "live":return "прямые трансляции не показываем";
-    case "upcoming":return "трансляция ещё не началась";
-    case "age_restricted":return "видео 18+, без входа в аккаунт не открыть";
-    case "private":return "видео скрыто владельцем";
-    case "members_only":return "только для спонсоров канала";
-    case "geo_blocked":return "недоступно в стране сервера";
-    case "unavailable":return "видео недоступно или удалено";
-    case "too_long":return "длиннее 60 минут";
-    case "no_formats":return "нет подходящего качества";
-    case "download_failed":return "не удалось скачать";
-    case "convert_failed":return "не удалось перекодировать";
-    case "no_space":return "на сервере кончилось место";
-    case "timeout":return "YouTube не ответил вовремя";
-    default:return "не удалось подготовить";
+    case "plex_unavailable":return L.T("файл фильма недоступен на NAS");
+    case "plex_unsupported":return L.T("Dolby Vision profile 5 пока не поддерживается");
+    case "live":return L.T("прямые трансляции не показываем");
+    case "upcoming":return L.T("трансляция ещё не началась");
+    case "age_restricted":return L.T("видео 18+, без входа в аккаунт не открыть");
+    case "private":return L.T("видео скрыто владельцем");
+    case "members_only":return L.T("только для спонсоров канала");
+    case "geo_blocked":return L.T("недоступно в стране сервера");
+    case "unavailable":return L.T("видео недоступно или удалено");
+    case "too_long":return L.T("длиннее 60 минут");
+    case "no_formats":return L.T("нет подходящего качества");
+    case "download_failed":return L.T("не удалось скачать");
+    case "convert_failed":return L.T("не удалось перекодировать");
+    case "no_space":return L.T("на сервере кончилось место");
+    case "timeout":return L.T("YouTube не ответил вовремя");
+    default:return L.T("не удалось подготовить");
    }
   }
   internal static void Seek(float seconds){if(CanControl&&OnScreen)Do(new JObject{{"do","seek"},{"seconds",seconds}});}
@@ -47,9 +47,9 @@ namespace StarlightCabaret {
   }
   internal static void PromptTime(){
    var p=Play;if(p==null)return;int item=(int)p["item"];double duration=(double?)p["duration"]??0;
-   MenuManager.instance.PagePopUpTextInput("Перейти к времени",null,Color.white,"Время: мм:сс или ч:мм:сс (до "+Clock(duration)+")",null,Clock(Position(p)),"Перейти",null,false,12,true,text=>{
+   MenuManager.instance.PagePopUpTextInput(L.T("Перейти к времени"),null,Color.white,L.T("Время: мм:сс или ч:мм:сс (до ")+Clock(duration)+")",null,Clock(Position(p)),L.T("Перейти"),null,false,12,true,text=>{
     if(ParseTime(text,out double at)&&at<duration)SeekTo(at,item);
-    else {InputError="Введите время от 0:00 до "+Clock(Math.Max(0,duration-1));InputErrorUntil=Time.unscaledTime+6;}
+    else {InputError=L.T("Введите время от 0:00 до ")+Clock(Math.Max(0,duration-1));InputErrorUntil=Time.unscaledTime+6;}
    },null);
   }
   internal static string InputError;internal static float InputErrorUntil;
@@ -62,17 +62,17 @@ namespace StarlightCabaret {
   /// The server's refusals of the screen's commands, in words; null for anything else.
   internal static string Refusal(string code){
    switch(code){
-    case "invalid_link":return "Это не ссылка на видео YouTube";
-    case "already_queued":return "Это видео уже в очереди";
-    case "queue_full":return "В очереди уже 20 видео";
-    case "video_error":return "Это видео показать нельзя";
-    case "no_video":return "На экране ничего нет";
-    case "no_next_video":return "Дальше в очереди ничего нет";
-    case "unknown_film":return "Фильм больше не доступен в медиатеке Plex";
-    case "unknown_item":return "Этого видео уже нет в очереди";
-    case "screen_operator":return "На экране трансляция оператора — её снимает оператор";
-    case "screen_video":return "На экране видео ведущего — его снимает ведущий";
-    case "invalid_seek":case "invalid_volume":return "Сервер не принял команду";
+    case "invalid_link":return L.T("Это не ссылка на видео YouTube");
+    case "already_queued":return L.T("Это видео уже в очереди");
+    case "queue_full":return L.T("В очереди уже 20 видео");
+    case "video_error":return L.T("Это видео показать нельзя");
+    case "no_video":return L.T("На экране ничего нет");
+    case "no_next_video":return L.T("Дальше в очереди ничего нет");
+    case "unknown_film":return L.T("Фильм больше не доступен в медиатеке Plex");
+    case "unknown_item":return L.T("Этого видео уже нет в очереди");
+    case "screen_operator":return L.T("На экране трансляция оператора — её снимает оператор");
+    case "screen_video":return L.T("На экране видео ведущего — его снимает ведущий");
+    case "invalid_seek":case "invalid_volume":return L.T("Сервер не принял команду");
     default:return null;
    }
   }

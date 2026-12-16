@@ -1,0 +1,76 @@
+= У ролей нет команды: роль даёт хозяин сервера
+> Roles have no team: the server owner gives roles
+= в усадьбе
+> on the estate
+= вне зала
+> outside
+= ВЕДУЩИЙ
+> HOST
+= Никого
+> Nobody
+= Не в зале
+> Outside the hall
+= Команд пока нет — раздайте гостей в «Вечере»
+> No teams yet — split the guests under "Evening"
+= Никто не играет комнату
+> Nobody is playing a room
+= ДИДЖЕЙ
+> DJ
+= В 
+> IN 
+=  с сервера (может зайти снова)
+>  from the server (they can come back)
+= вернуть в зал всех, кто бродит вне зала и не в комнате квеста
+> bring back to the hall everyone who is outside it and not in a quest room
+= Подарить…
+> Give a gift…
+= или тяните строку на команду
+> or drag a row onto a team
+= КОМАНДА — нажмите или перетащите строку
+> TEAM — press or drag a row
+= Все в зале
+> Everyone is in the hall
+= нажмите строку в списке
+> press a row in the list
+= выгнать 
+> kick 
+=  · полоска — цвет команды · нажмите имя, чтобы выбрать
+>  · stripe = team colour · press a name to select
+= Без команды
+> No team
+= Собрать всех в зал
+> Gather everyone in the hall
+= В комнатах
+> In rooms
+= заглушён
+> muted
+=  (колесо)
+>  (wheel)
+=  · игра
+>  · game
+= ВСЕ ИГРОКИ · 
+> ALL PLAYERS · 
+=  · вне зала
+>  · outside
+= без команды
+> no team
+= Голос
+> Voice
+= поезд
+> train
+= Никто не выбран
+> Nobody selected
+= зал
+> hall
+= Все гости в командах
+> All guests are in teams
+=  · голос 
+>  · voice 
+= Весь зал
+> Whole hall
+= ТОЖЕ БЕЗ КОМАНДЫ
+> ALSO WITHOUT A TEAM
+= Все
+> All
+= ВСЕ СРАЗУ
+> EVERYONE AT ONCE

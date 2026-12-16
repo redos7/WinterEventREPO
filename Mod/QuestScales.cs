@@ -119,19 +119,19 @@ namespace StarlightCabaret
             for (int k = 0; k < 2; k++) { var lg = new GameObject("Scales pan lamp"); lg.transform.SetParent(root, false); lg.transform.position = pans[k] + Vector3.up * 3.4f; var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.range = 6.5f; l.intensity = 1.3f; l.color = new Color(1f, .85f, .62f); l.shadows = LightShadows.None; owned.Add(lg); }
             // The hall's big sign over the gate wall.
             var sign = K.Text(root, "Scales hall sign", new Vector3(pivot.x + 2f, 5.6f, north + .5f), Quaternion.LookRotation(Vector3.forward), new Vector2(8f, 1.8f), 6f, new Color(1f, .86f, .5f), font, owned);
-            sign.text = "<b>ЖИВЫЕ ВЕСЫ</b>\n<size=55%>робот весит 60 кг · встаньте на чаши, ставьте гири · стрелку видно только с галереи — читающий говорит «легче», «тяжелее», «замри»</size>";
+            sign.text = L.T("<b>ЖИВЫЕ ВЕСЫ</b>\n<size=55%>робот весит 60 кг · встаньте на чаши, ставьте гири · стрелку видно только с галереи — читающий говорит «легче», «тяжелее», «замри»</size>");
         }
 
         /// The board's and the mission line's words.
         internal static string Status(JObject state, string reader)
         {
             int stage = (int?)state["stage"] ?? 0, stages = (int?)state["stages"] ?? 1, kind = (int?)state["kind"] ?? -1;
-            if (kind < 0) return "Все этапы пройдены";
+            if (kind < 0) return L.T("Все этапы пройдены");
             int target = (int?)state["target"] ?? 0;
-            string what = kind == 0 ? "уравновесьте мешок почты" : kind == 1 ? "поднимите корзину: правая чаша тяжелее на <b>" + target + " кг</b>" : "уравновесьте тающий лёд";
+            string what = kind == 0 ? L.T("уравновесьте мешок почты") : kind == 1 ? L.T("поднимите корзину: правая чаша тяжелее на <b>") + target + L.T(" кг</b>") : L.T("уравновесьте тающий лёд");
             float held = (float?)state["held"] ?? 0; int hold = (int?)state["hold"] ?? 3;
-            return "Этап " + (stage + 1) + " из " + stages + ": " + what + "\n" + (held > 0 ? "Держим " + held.ToString("0.0") + " из " + hold + " с" : "Замрите на " + hold + " с, допуск ±" + ((int?)state["tol"] ?? 5) + " кг") +
-                (string.IsNullOrEmpty(reader) ? "" : "\nСтрелку читает: " + reader);
+            return L.T("Этап ") + (stage + 1) + L.T(" из ") + stages + ": " + what + "\n" + (held > 0 ? L.T("Держим ") + held.ToString("0.0") + L.T(" из ") + hold + L.T(" с") : L.T("Замрите на ") + hold + L.T(" с, допуск ±") + ((int?)state["tol"] ?? 5) + L.T(" кг")) +
+                (string.IsNullOrEmpty(reader) ? "" : L.T("\nСтрелку читает: ") + reader);
         }
 
         internal void Idle()
@@ -185,18 +185,18 @@ namespace StarlightCabaret
             needle.localRotation = Quaternion.Euler(0, 0, -Mathf.Clamp(off / 5f * 13f, -80f, 80f));
             tolerance.localScale = new Vector3(Mathf.Max(.03f, tol / 5f * .085f), .07f, .004f);
             bool up = staff || (inside && gallery.Contains(body + Vector3.up * .9f));
-            string words = kind < 0 ? "" : Mathf.Abs(off) <= tol ? "на отметке" : (off > 0 ? "справа лишние " : "справа не хватает ") + Mathf.Abs(Mathf.RoundToInt(off)) + " кг";
+            string words = kind < 0 ? "" : Mathf.Abs(off) <= tol ? L.T("на отметке") : (off > 0 ? L.T("справа лишние ") : L.T("справа не хватает ")) + Mathf.Abs(Mathf.RoundToInt(off)) + L.T(" кг");
             K.Set(readout, up ? words : "");
             bool shaking = Mathf.Abs((float?)state["v"] ?? 0) > .035f;
-            K.Set(wobble, up && shaking ? "КАЧАЕТ — замрите" : "");
+            K.Set(wobble, up && shaking ? L.T("КАЧАЕТ — замрите") : "");
             K.Set(floorReadout, open && kind >= 0 ? words : "");
             // The mark by the basket (the lift stage's).
-            K.Set(mark, kind == 1 ? "◄ отметка: +" + target + " кг" : "");
+            K.Set(mark, kind == 1 ? L.T("◄ отметка: +") + target + L.T(" кг") : "");
             if (kind == 1) mark.transform.position = basketHome + Vector3.left * .9f + Vector3.up * Mathf.Clamp(target / full * stroke * 8f, -1.4f, 2.6f);
             // What sits on the left pan: the sack (its weight marked on easy only) and the ice.
             int cargo = (int?)state["cargo"] ?? 0; float iceKg = (float?)state["ice"] ?? 0;
             Load(cargo, iceKg);
-            K.Set(cargoSign, kind < 0 ? "" : "Мешок почты: " + (open ? cargo + " кг" : "? кг") + (iceKg > 0 ? "\nЛёд тает" : ""));
+            K.Set(cargoSign, kind < 0 ? "" : L.T("Мешок почты: ") + (open ? cargo + L.T(" кг") : L.T("? кг")) + (iceKg > 0 ? L.T("\nЛёд тает") : ""));
             cargoSign.transform.position = decks[0].position + Vector3.up * 1.9f + Vector3.back * 1.2f;
             cargoSign.transform.rotation = Quaternion.LookRotation(cargoSign.transform.position - eye, Vector3.up);
             // What the weights weigh, cast on them (hard: «?»).
@@ -206,7 +206,7 @@ namespace StarlightCabaret
                 var at = NativeProps.RootOf(props[k]); if (!at) continue;
                 if (!marks.TryGetValue(k, out var t) || !t) { t = K.Text(root, "Scales weight mark", at.position, Quaternion.identity, new Vector2(.5f, .25f), 1.1f, new Color(1f, .88f, .55f), font, owned); marks[k] = t; }
                 int v = values != null && k - 2 < values.Count ? (int)values[k - 2] : 0;
-                K.Set(t, marked && v > 0 ? v + " кг" : "?");
+                K.Set(t, marked && v > 0 ? v + L.T(" кг") : "?");
                 t.transform.position = at.position + Vector3.up * .32f; t.transform.rotation = Quaternion.LookRotation(t.transform.position - eye, Vector3.up);
             }
             // Heard: a stage done (a bell), a slam (a clang).

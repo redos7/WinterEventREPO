@@ -1,0 +1,132 @@
+= Пред.
+> Prev
+= загрузка: 
+> loading: 
+= Пусто
+> Empty
+= Автомикс: нет
+> Automix: off
+= пусто
+> empty
+= Свести сюда
+> Mix to here
+= Выше
+> Up
+= Музыка
+> Music
+= Музыка под голос
+> Music under voice
+= Сведение
+> Mix
+= ПАУЗА
+> PAUSED
+= тишина
+> silence
+= ИГРАЕТ
+> PLAYING
+= В ЗАЛЕ: «
+> IN HALL: "
+= Повтор: трек
+> Repeat: track
+= Наушники
+> Headphones
+= ГОВОРИТЕ · музыка тише
+> TALKING · music ducked
+=  дБ
+>  dB
+=  с
+>  s
+= не тише
+> no quieter than
+= Загрузите трек: кнопка A или B у трека в библиотеке
+> Load a track: button A or B on a track in the library
+=  · в наушниках
+>  · in headphones
+= моно
+> mono
+= Слова из названия трека
+> Words from the track title
+= не за пультом
+> not at the desk
+= БИБЛИОТЕКА · 
+> LIBRARY · 
+= Микрофон: вкл
+> Mic: on
+= Поиск
+> Search
+= Вперемешку
+> Shuffle
+= Повтор: всё
+> Repeat: all
+= микрофон заглушён
+> microphone muted
+= Пусто: «В очередь» у трека в библиотеке
+> Empty: press "Queue" on a track in the library
+= Микрофон: выкл
+> Mic: off
+= Ничего не нашлось
+> Nothing found
+= В ЗАЛ
+> TO HALL
+= В ЗАЛЕ
+> IN HALL
+= стерео
+> stereo
+= ПОИСК «
+> SEARCH "
+= По порядку
+> In order
+= Автомикс: да
+> Automix: on
+= Сброс
+> Reset
+= Очистить
+> Clear
+= Слушаю
+> Cueing
+= Микрофон
+> Microphone
+= выкл
+> off
+= сразу
+> instant
+= Пульт только для диджея
+> The desk is for the DJ only
+= Слушать
+> Cue
+= Вы не за пультом — зал не слышит. Встаньте за пульт: F
+> You're not at the desk — the hall can't hear you. Step up to the desk: F
+= Папка
+> Folder
+= Обновить
+> Refresh
+= Поиск по библиотеке
+> Search the library
+= Кроссфейдер
+> Crossfader
+=  · лимитер 
+>  · limiter 
+= Музыки нет: положите ogg, mp3 или wav в папку
+> No music: put ogg, mp3 or wav files into the folder
+= Наушники 
+> Headphones 
+= Ниже
+> Down
+=  кГц · 
+>  kHz · 
+= Этот сервер не знает ролей
+> This server has no roles
+= микрофона нет
+> no microphone
+= Найти
+> Find
+= В очередь
+> Queue
+= Музыка остановлена
+> Music stopped
+= нет трека
+> no track
+= ПИК
+> PEAK
+= Повтор: нет
+> Repeat: off

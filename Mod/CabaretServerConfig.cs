@@ -51,8 +51,7 @@ namespace StarlightCabaret
                 "Optional: the server's name shown while connecting and in messages. Empty: the sidecar's name, else the host.");
         }
 
-        internal static bool Russian => Application.systemLanguage == SystemLanguage.Russian;
-        internal static string T(string en, string ru) => Russian ? ru : en;
+        internal static bool Russian => L.Ru;
 
         /// The server to join now, or null: with problem == null nothing is configured, otherwise the setting is wrong.
         internal static Server Resolve(out string problem)
@@ -94,7 +93,7 @@ namespace StarlightCabaret
             {
                 var doc = JObject.Parse(File.ReadAllText(path));
                 string h = ((string)doc["host"] ?? string.Empty).Trim();
-                if (h.Length == 0) { problem = SidecarName + ": " + T("\"host\" is empty.", "пустой \"host\"."); return null; }
+                if (h.Length == 0) { problem = SidecarName + ": " + L.T("пустой \"host\"."); return null; }
                 return new Server
                 {
                     Host = h, Port = (int?)doc["port"] ?? DefaultPort, Room = ((string)doc["room"] ?? string.Empty).Trim(),
@@ -103,7 +102,7 @@ namespace StarlightCabaret
             }
             catch (Exception e)
             {
-                problem = SidecarName + ": " + T("cannot read it (", "не читается (") + e.GetType().Name + ").";
+                problem = SidecarName + ": " + L.T("не читается (") + e.GetType().Name + ").";
                 return null;
             }
         }
@@ -112,30 +111,24 @@ namespace StarlightCabaret
         {
             string where = s.Source == "cfg" ? "[" + Section + "] Host" : s.Source;
             if (s.Host.Contains("://") || s.Host.Contains("/"))
-                return T(where + ": write only the server's name or IP, without http:// or a path.", where + ": укажите только имя или IP сервера, без http:// и пути.");
+                return where + L.T(": укажите только имя или IP сервера, без http:// и пути.");
             var kind = Uri.CheckHostName(s.Host);
             if (kind == UriHostNameType.IPv6)
-                return T(where + ": IPv6 addresses are not supported; use a host name or IPv4.", where + ": IPv6 не поддерживается; укажите имя или IPv4.");
+                return where + L.T(": IPv6 не поддерживается; укажите имя или IPv4.");
             if (kind == UriHostNameType.Unknown || kind == UriHostNameType.Basic)
-                return T(where + ": \"" + s.Host + "\" is not a host name or IP address (the port goes in Port).",
-                    where + ": «" + s.Host + "» — не имя сервера и не IP-адрес (порт пишется в Port).");
+                return L.F("{0}: «{1}» — не имя сервера и не IP-адрес (порт пишется в Port).", where, s.Host);
             if (s.Port < 1 || s.Port > 65533)
-                return T("Port " + s.Port + " is out of range (1-65533).", "Порт " + s.Port + " вне диапазона (1-65533).");
+                return L.F("Порт {0} вне диапазона (1-65533).", s.Port);
             return null;
         }
 
         /// Pressing the button with nothing or a wrong value set: say what to do; nothing has touched the network.
         internal static void Explain(string problem)
         {
-            string title = T("Event server", "Сервер событий");
+            string title = L.T("Сервер событий");
             string body = problem == null
-                ? T("No server is set yet. Starlight Cabaret is played on a dedicated event server.\n" +
-                    "Set its address in " + CfgName + ":\n[" + Section + "] Host = your.server.address\n" +
-                    "or put the " + SidecarName + " from your server's host next to the mod's DLL.\nNo restart needed.",
-                    "Сервер ещё не задан. Starlight Cabaret играется на отдельном сервере событий.\n" +
-                    "Укажите его адрес в " + CfgName + ":\n[" + Section + "] Host = адрес.сервера\n" +
-                    "или положите " + SidecarName + " от владельца сервера рядом с DLL мода.\nПерезапуск не нужен.")
-                : problem + "\n" + T("Fix it in " + CfgName + " and press again.", "Исправьте в " + CfgName + " и нажмите снова.");
+                ? L.F("Сервер ещё не задан. Starlight Cabaret играется на отдельном сервере событий.\nУкажите его адрес в {0}:\n[{1}] Host = адрес.сервера\nили положите {2} от владельца сервера рядом с DLL мода.\nПерезапуск не нужен.", CfgName, Section, SidecarName)
+                : problem + "\n" + L.F("Исправьте в {0} и нажмите снова.", CfgName);
             Debug.Log("[Starlight Cabaret] event server not used: " + (problem ?? "no server configured"));
             try { MenuManager.instance.PagePopUp(title, problem == null ? Color.white : new Color(1f, .55f, .35f), body, "OK", false); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] " + body.Replace('\n', ' ') + " (" + e.GetType().Name + ")"); }
@@ -148,8 +141,7 @@ namespace StarlightCabaret
             switch (cause)
             {
                 case DisconnectCause.DnsExceptionOnConnect:
-                    return T("Server \"" + s.Host + "\" was not found (DNS). Check Host in " + CfgName + ".",
-                        "Сервер «" + s.Host + "» не найден (DNS). Проверьте Host в " + CfgName + ".");
+                    return L.F("Сервер «{0}» не найден (DNS). Проверьте Host в {1}.", s.Host, CfgName);
                 case DisconnectCause.ExceptionOnConnect:
                 // A closed UDP port on a reachable machine (ICMP «port unreachable») surfaces as a plain Exception before entry.
                 case DisconnectCause.Exception:
@@ -162,7 +154,6 @@ namespace StarlightCabaret
         }
 
         internal static string NoAnswer(Server s) => s == null ? "Native handshake timed out" :
-            T("No answer from " + s.Address + ". Is the server up, and are Host/Port right?",
-              "Нет ответа от " + s.Address + ". Сервер запущен? Верны ли Host/Port?");
+            L.F("Нет ответа от {0}. Сервер запущен? Верны ли Host/Port?", s.Address);
     }
 }

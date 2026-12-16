@@ -156,27 +156,27 @@ namespace StarlightCabaret
             if(check.gameObject.activeSelf&&Time.unscaledTime>checkUntil)check.gameObject.SetActive(false);
             var m=DjMixer.Live;bool desk=DjDeck.KeysActive,playing=m!=null&&m.Playing;int live=DjDeck.Live;var deck=m!=null?m[live]:null;var side=DjDeck.Sides[live];var voice=NativeCabaretVoice.Current;
             // The keys' line names the role once; the head says where the DJ is (no line says the same twice).
-            Set(keys,desk?"Диджей: [E] пульт · [Пробел] пуск/пауза · [N] далее · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти":"Диджей: [E] у пульта: пульт · [F] за пульт",true);
+            Set(keys,desk?L.T("Диджей: [E] пульт · [Пробел] пуск/пауза · [N] далее · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти"):L.T("Диджей: [E] у пульта: пульт · [F] за пульт"),true);
             // The HUD stands on the keys' lines, however many they take.
             float tall=keys.preferredHeight;if(Mathf.Abs(tall-keysHeight)>.5f){keysHeight=tall;((RectTransform)root.transform).anchoredPosition=new Vector2(-Edge,KeysBottom+tall+6);}
-            Set(head,desk?"За пультом":"Не за пультом");
-            string titleSays=playing?DjDeck.Name(live)+" · "+DjDeck.OnAir:desk?(deck!=null&&deck.Clip&&side.Track!=null?DjDeck.Name(live)+" · "+side.Track.Title+" · пауза":"Ничего не играет — [E] пульт"):"Музыка остановлена — подойдите к пульту";
+            Set(head,desk?L.T("За пультом"):L.T("Не за пультом"));
+            string titleSays=playing?DjDeck.Name(live)+" · "+DjDeck.OnAir:desk?(deck!=null&&deck.Clip&&side.Track!=null?DjDeck.Name(live)+" · "+side.Track.Title+L.T(" · пауза"):L.T("Ничего не играет — [E] пульт")):L.T("Музыка остановлена — подойдите к пульту");
             Set(title,titleSays);title.color=playing?White:Amber;
             bool clock=deck!=null&&deck.Clip&&deck.Length>0&&(playing||desk);float at=clock?(float)deck.Seconds:0;
             Set(time,clock?Clock(at)+" / "+Clock(deck.Length)+"   −"+Clock(deck.Length-at):"");
             progressTrack.enabled=progressFill.enabled=clock;if(clock)((RectTransform)progressFill.transform).sizeDelta=new Vector2(Width*Mathf.Clamp01(at/deck.Length),3);
-            Set(next,desk||playing?DjDeck.NextLine():DjDeck.Queue.Count>0?"В очереди: "+DjDeck.Queue.Count:"");
-            Set(mic,desk&&m!=null?(!m.MicOn?"Микрофон выкл":m.Talking?"Говорите":m.HasMicrophone?"Микрофон вкл":"Микрофона нет"):voice&&voice.HasMicrophone?"Микрофон":"Микрофона нет");
+            Set(next,desk||playing?DjDeck.NextLine():DjDeck.Queue.Count>0?L.T("В очереди: ")+DjDeck.Queue.Count:"");
+            Set(mic,desk&&m!=null?(!m.MicOn?L.T("Микрофон выкл"):m.Talking?L.T("Говорите"):m.HasMicrophone?L.T("Микрофон вкл"):L.T("Микрофона нет")):voice&&voice.HasMicrophone?L.T("Микрофон"):L.T("Микрофона нет"));
             bool air=voice&&voice.Transmitting;if(lamp.gameObject.activeSelf!=air)lamp.gameObject.SetActive(air);
-            if(!lampSized){lampSized=true;lampText.text=Fit("В эфире");float w=lampText.preferredWidth+small;var lr=(RectTransform)lamp.transform;lr.sizeDelta=new Vector2(w,lr.sizeDelta.y);lr.anchoredPosition=new Vector2(Width-w,lr.anchoredPosition.y);lampText.rectTransform.sizeDelta=new Vector2(w,lampText.rectTransform.sizeDelta.y);}
+            if(!lampSized){lampSized=true;lampText.text=Fit(L.T("В эфире"));float w=lampText.preferredWidth+small;var lr=(RectTransform)lamp.transform;lr.sizeDelta=new Vector2(w,lr.sizeDelta.y);lr.anchoredPosition=new Vector2(Width-w,lr.anchoredPosition.y);lampText.rectTransform.sizeDelta=new Vector2(w,lampText.rectTransform.sizeDelta.y);}
             // The level: at the desk what the desk sends (after its limiter); away, the DJ's own voice. -54 dB to 0 dB.
             float level=desk&&m!=null?(m.Busy&&voice&&voice.Live?m.OutPeak:0):NativeVoicePresentation.LocalLevel,db=level>1e-4f?20*Mathf.Log10(level):-80,now=Mathf.InverseLerp(-54,0,db);
             shown=Mathf.Max(now,shown-Time.unscaledDeltaTime*.8f);if(shown>=held||Time.unscaledTime-heldAt>1.2f){held=shown;heldAt=Time.unscaledTime;}StageRoles.MeterShown=shown;
             ((RectTransform)meterFill.transform).sizeDelta=new Vector2(meterWidth*shown,8);var hold=(RectTransform)meterHold.transform;hold.anchoredPosition=new Vector2(meterAt+meterWidth*held-1,hold.anchoredPosition.y);
             meterColour.color=shown>.85f?new Color(1f,.28f,.2f):shown>.62f?new Color(1f,.8f,.25f):new Color(.35f,.9f,.45f);
-            Set(value,db<-70?"":Mathf.RoundToInt(db)+" дБ");
-            bool clipped=m!=null&&Time.unscaledTime-m.ClippedAt<1.5f;Set(peak,"Пик");peak.color=clipped?Red:new Color(.4f,.4f,.42f,.6f);
-            Says=title.text+" | "+time.text+" | "+next.text+" | "+mic.text+(air?" | В ЭФИРЕ":"")+(clipped?" | ПИК":"")+" | "+value.text;
+            Set(value,db<-70?"":Mathf.RoundToInt(db)+L.T(" дБ"));
+            bool clipped=m!=null&&Time.unscaledTime-m.ClippedAt<1.5f;Set(peak,L.T("Пик"));peak.color=clipped?Red:new Color(.4f,.4f,.42f,.6f);
+            Says=title.text+" | "+time.text+" | "+next.text+" | "+mic.text+(air?L.T(" | В ЭФИРЕ"):"")+(clipped?L.T(" | ПИК"):"")+" | "+value.text;
         }
     }
 }

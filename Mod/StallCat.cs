@@ -408,8 +408,8 @@ namespace StarlightCabaret
             bool room = roam.Outside ? roam.CanPlay && pose.PathAge>=.35f :
                 pose.Elapsed>=1 && pose.Remaining>=1 && (!pose.OnCounter || pose.AtCounterCentre);
             bool space = canPlay && playKey!=KeyCode.None && playKey!=key && room;
-            hint = cooling ? (playing ? "Кот играет…" : "Мур-р-р…") : key + "   Погладить кота"
-                + (space ? "    •    " + playKey + "   Клубок" : "");
+            hint = cooling ? (playing ? L.T("Кот играет…") : L.T("Мур-р-р…")) : key + L.T("   Погладить кота")
+                + (space ? "    •    " + playKey + L.T("   Клубок") : "");
             bool play = space && playPressed && !pressed;
             if ((pressed || play) && !waiting)
             {

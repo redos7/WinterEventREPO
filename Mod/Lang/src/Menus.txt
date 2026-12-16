@@ -1,0 +1,50 @@
+= Неверный пароль. Попробуйте ещё раз.
+> Wrong password. Try again.
+= Эта комната закрыта паролем.
+> This room is password protected.
+= Пароль комнаты
+> Room password
+= Назад
+> Back
+= ПАРОЛЬ КОМНАТЫ
+> ROOM PASSWORD
+= введите пароль
+> type the password
+= Показать
+> Show
+= Сохраняется в конфиге мода открытым текстом. Без галочки не сохраняется.
+> Kept in the mod's config file as plain text. Not kept unless ticked.
+= Войти
+> Enter
+= Запомнить
+> Remember
+= Показать
+> Show
+= Скрыть
+> Hide
+= Введите пароль.
+> Type the password.
+= пустой \"host\".
+> \"host\" is empty.
+= не читается (
+> cannot read it (
+= Сервер событий
+> Event server
+= Слишком много попыток. Подождите {0} с и попробуйте снова.
+> Too many attempts. Wait {0} s and try again.
+= : укажите только имя или IP сервера, без http:// и пути.
+> : write only the server's name or IP, without http:// or a path.
+= : IPv6 не поддерживается; укажите имя или IPv4.
+> : IPv6 addresses are not supported; use a host name or IPv4.
+= {0}: «{1}» — не имя сервера и не IP-адрес (порт пишется в Port).
+> {0}: "{1}" is not a host name or IP address (the port goes in Port).
+= Порт {0} вне диапазона (1-65533).
+> Port {0} is out of range (1-65533).
+= Сервер ещё не задан. Starlight Cabaret играется на отдельном сервере событий.\nУкажите его адрес в {0}:\n[{1}] Host = адрес.сервера\nили положите {2} от владельца сервера рядом с DLL мода.\nПерезапуск не нужен.
+> No server is set yet. Starlight Cabaret is played on a dedicated event server.\nSet its address in {0}:\n[{1}] Host = your.server.address\nor put the {2} from your server's host next to the mod's DLL.\nNo restart needed.
+= Исправьте в {0} и нажмите снова.
+> Fix it in {0} and press again.
+= Сервер «{0}» не найден (DNS). Проверьте Host в {1}.
+> Server "{0}" was not found (DNS). Check Host in {1}.
+= Нет ответа от {0}. Сервер запущен? Верны ли Host/Port?
+> No answer from {0}. Is the server up, and are Host/Port right?

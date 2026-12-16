@@ -13,9 +13,9 @@ namespace StarlightCabaret
     // props; a gust of wind seen and heard on hard; the snowman lit up in gold when it is done.
     internal sealed class QuestSnowman
     {
-        internal static readonly string[] Pieces={"шляпа","морковка","шарф","угольки","метла"};
-        static readonly string[] FaceNames={"к окну","к печке","к часам","к галерее"};
-        static readonly string[] FacePlates={"ОКНО","ПЕЧКА","ЧАСЫ","ГАЛЕРЕЯ"};
+        internal static readonly string[] Pieces={L.T("шляпа"),L.T("морковка"),L.T("шарф"),L.T("угольки"),L.T("метла")};
+        static readonly string[] FaceNames={L.T("к окну"),L.T("к печке"),L.T("к часам"),L.T("к галерее")};
+        static readonly string[] FacePlates={L.T("ОКНО"),L.T("ПЕЧКА"),L.T("ЧАСЫ"),L.T("ГАЛЕРЕЯ")};
         readonly List<UnityEngine.Object> owned;readonly Transform root;readonly TMP_FontAsset font;
         readonly Vector3 ring,boardAt,boardNormal;readonly float gallery;readonly Vector3[] faces;
         readonly TextMeshPro sheet,ringLabel;readonly LineRenderer[] balls=new LineRenderer[3];readonly LineRenderer rope,arrow;readonly Light glow;
@@ -43,7 +43,7 @@ namespace StarlightCabaret
             faces=((JArray)p["faces"]).Select(V).ToArray();
             // The ring: a blue rope laid on the snow.
             rope=Loop("Snowman ring",Line(new Color(.25f,.45f,.95f,.9f)),.05f,48);for(int i=0;i<48;i++){float a=i*Mathf.PI*2/48;rope.SetPosition(i,ring+new Vector3(Mathf.Cos(a)*.9f,.02f,Mathf.Sin(a)*.9f));}
-            ringLabel=Text(ring+Vector3.up*.03f,Vector3.up,new Vector2(1.6f,.3f),1.2f,new Color(.25f,.45f,.95f,.85f),"Snowman ring label");ringLabel.transform.rotation=Quaternion.Euler(90,0,0);ringLabel.transform.position=ring+new Vector3(0,.03f,-1.15f);ringLabel.text="СНЕГОВИК — ЗДЕСЬ";
+            ringLabel=Text(ring+Vector3.up*.03f,Vector3.up,new Vector2(1.6f,.3f),1.2f,new Color(.25f,.45f,.95f,.85f),"Snowman ring label");ringLabel.transform.rotation=Quaternion.Euler(90,0,0);ringLabel.transform.position=ring+new Vector3(0,.03f,-1.15f);ringLabel.text=L.T("СНЕГОВИК — ЗДЕСЬ");
             // Name plates on what it may look toward.
             for(int i=0;i<faces.Length&&i<FacePlates.Length;i++){var toward=new Vector3(ring.x-faces[i].x,0,ring.z-faces[i].z).normalized;var t=Text(faces[i]+Vector3.up*.75f,toward,new Vector2(1.2f,.3f),1.4f,new Color(.95f,.9f,.75f),"Snowman face plate");t.text=FacePlates[i];}
             // The blueprint: on the gallery's back wall, beside the notice board, facing the yard.
@@ -108,7 +108,7 @@ namespace StarlightCabaret
         }
         AudioClip Clip(string name,float seconds,Func<float,float> wave){const int hz=22050;var d=new float[(int)(hz*seconds)];for(int i=0;i<d.Length;i++){float t=i/(float)hz;d[i]=wave(t)*Mathf.Min(1,t*200)*Mathf.Min(1,(d.Length-i)/(hz*.03f));}var c=AudioClip.Create("Quest snowman "+name,d.Length,1,hz,false);c.SetData(d,0);owned.Add(c);return c;}
         void Play(AudioClip c,float v=1f){if(!voice||!c)return;if(!voice.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)voice.outputAudioMixerGroup=m.outputAudioMixerGroup;}voice.PlayOneShot(c,v);}
-        internal void Idle(){Weather(false);sheet.text="<b>ЧЕРТЁЖ СНЕГОВИКА</b>\n<size=60%>Появится, когда команда войдёт.</size>";foreach(var l in balls)l.enabled=false;arrow.enabled=false;gusts=-1;lastWorn=-1;glow.intensity=Time.time-doneAt<4?glow.intensity:0;wasDone=false;}
+        internal void Idle(){Weather(false);sheet.text=L.T("<b>ЧЕРТЁЖ СНЕГОВИКА</b>\n<size=60%>Появится, когда команда войдёт.</size>");foreach(var l in balls)l.enabled=false;arrow.enabled=false;gusts=-1;lastWorn=-1;glow.intensity=Time.time-doneAt<4?glow.intensity:0;wasDone=false;}
         /// What the room wants and how far it is, for the board and the mission line.
         internal static string Status(JObject s,bool sees)
         {
@@ -119,9 +119,9 @@ namespace StarlightCabaret
                 string have=i<man.Length?Mathf.RoundToInt(man[i]*100)+"":"—";if(!sees)return have;
                 bool ok=i<man.Length&&Mathf.Abs(man[i]-sizes[i])<=tol+.001f;return (ok?"<color=#6CF07A>":"")+have+"/"+Mathf.RoundToInt(sizes[i]*100)+(ok?"</color>":"");
             }
-            string line="Шары, см: "+string.Join(" · ",Enumerable.Range(0,sizes.Length).Select(Ball))+"\nНаряд: "+wants.Count(w=>worn.Contains(w))+" из "+wants.Length;
-            if(s["face"]!=null&&s["face"].Type==JTokenType.Integer&&sees)line+=" · смотрит "+FaceNames[(int)s["face"]%FaceNames.Length];
-            if((int?)s["held"]>0)line+="\n<color=#FFD25A>Стоит! "+(int)s["held"]+" с</color>";
+            string line=L.T("Шары, см: ")+string.Join(" · ",Enumerable.Range(0,sizes.Length).Select(Ball))+L.T("\nНаряд: ")+wants.Count(w=>worn.Contains(w))+L.T(" из ")+wants.Length;
+            if(s["face"]!=null&&s["face"].Type==JTokenType.Integer&&sees)line+=L.T(" · смотрит ")+FaceNames[(int)s["face"]%FaceNames.Length];
+            if((int?)s["held"]>0)line+=L.T("\n<color=#FFD25A>Стоит! ")+(int)s["held"]+L.T(" с</color>");
             return line;
         }
         // A tall stack in the yard is not the gallery. Its front edge is
@@ -134,11 +134,11 @@ namespace StarlightCabaret
             var sizes=((JArray)s["sizes"]).Select(x=>(float)x).ToArray();var wants=((JArray)s["wants"]).Select(x=>(int)x).ToArray();var worn=((JArray)s["worn"]).Select(x=>(int)x).ToList();
             int face=s["face"]!=null&&s["face"].Type==JTokenType.Integer?(int)s["face"]:-1;
             // The blueprint, or (hard, from the yard) a note that it is read from the gallery.
-            string text=sees?"<b>ЧЕРТЁЖ СНЕГОВИКА</b>  <size=60%>допуск ±"+Mathf.RoundToInt((float)s["tol"]*100)+" см</size>\n"
-                +"<size=80%>Низ <b>"+Mathf.RoundToInt(sizes[0]*100)+"</b> · середина <b>"+Mathf.RoundToInt(sizes[1]*100)+"</b> · голова <b>"+Mathf.RoundToInt(sizes[2]*100)+"</b> см</size>\n"
-                +"<size=70%>Наряд: "+string.Join(", ",wants.Select(w=>(worn.Contains(w)?"<color=#2E8B3A>":"")+Pieces[w%Pieces.Length]+(worn.Contains(w)?" ✓</color>":"")))+"</size>"
-                +(face>=0?"\n<size=70%>Смотрит "+FaceNames[face%FaceNames.Length]+" (куда морковка)</size>":"")
-                :"<b>ЧЕРТЁЖ</b>\n<size=70%>Сегодня его видно только с галереи: спросите тех, кто наверху.</size>";
+            string text=sees?L.T("<b>ЧЕРТЁЖ СНЕГОВИКА</b>  <size=60%>допуск ±")+Mathf.RoundToInt((float)s["tol"]*100)+L.T(" см</size>\n")
+                +L.T("<size=80%>Низ <b>")+Mathf.RoundToInt(sizes[0]*100)+L.T("</b> · середина <b>")+Mathf.RoundToInt(sizes[1]*100)+L.T("</b> · голова <b>")+Mathf.RoundToInt(sizes[2]*100)+L.T("</b> см</size>\n")
+                +L.T("<size=70%>Наряд: ")+string.Join(", ",wants.Select(w=>(worn.Contains(w)?"<color=#2E8B3A>":"")+Pieces[w%Pieces.Length]+(worn.Contains(w)?" ✓</color>":"")))+"</size>"
+                +(face>=0?L.T("\n<size=70%>Смотрит ")+FaceNames[face%FaceNames.Length]+L.T(" (куда морковка)</size>"):"")
+                :L.T("<b>ЧЕРТЁЖ</b>\n<size=70%>Сегодня его видно только с галереи: спросите тех, кто наверху.</size>");
             if(sheet.text!=text)sheet.text=text;
             // Three balls to scale (a metre of snow is half a metre of paper), on the right of the sheet.
             var right=Quaternion.LookRotation(-boardNormal,Vector3.up)*Vector3.right;var basePoint=boardAt+right*.75f+Vector3.down*.65f-boardNormal*.0f+boardNormal*.02f;float y=0;

@@ -44,11 +44,11 @@ namespace StarlightCabaret
                 int count=Units(bag,k);
                 if(count==0)continue;
                 text.Append(k+6).Append("  ").Append(Names[k]).Append(" ×").Append(count);
-                if(k==Marshmallow&&Cooked(bag)>0)text.Append(" (готово: ").Append(Cooked(bag)).Append(')');
-                if(Held(bag)==k)text.Append(k==Marshmallow&&!Toasted(bag)&&!RoastStart(bag).HasValue?"  •  поднесите к огню":"  •  в руке");
+                if(k==Marshmallow&&Cooked(bag)>0)text.Append(L.T(" (готово: ")).Append(Cooked(bag)).Append(')');
+                if(Held(bag)==k)text.Append(k==Marshmallow&&!Toasted(bag)&&!RoastStart(bag).HasValue?L.T("  •  поднесите к огню"):L.T("  •  в руке"));
                 text.Append('\n');
                 if(k==Marshmallow&&Cooked(bag)>0&&Cooked(bag)<count&&!Toasted(bag))
-                    text.Append("Shift+9  Взять поджаренный\n");
+                    text.Append(L.T("Shift+9  Взять поджаренный\n"));
             }
             if(Time.unscaledTime<noticeUntil)text.Append(bagNotice);
             return text.ToString();
@@ -67,12 +67,12 @@ namespace StarlightCabaret
                     (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
                 bool stow=Held(bag)==k&&!pickCooked;
                 if(stock<=Marshmallow)NativeCabaretClient.FestiveAction("festive_use",k);
-                else if(!stow&&StageRoles.Flying)Notice("Сначала завершите полёт");
-                else if(k==Confetti&&Held(bag)>=0)Notice("Сначала уберите предмет из руки");
-                else if(!stow && (NativeProps.InHand>=0 || PhysGrabber.instance&&PhysGrabber.instance.grabbed))Notice("Сначала освободите руку");
+                else if(!stow&&StageRoles.Flying)Notice(L.T("Сначала завершите полёт"));
+                else if(k==Confetti&&Held(bag)>=0)Notice(L.T("Сначала уберите предмет из руки"));
+                else if(!stow && (NativeProps.InHand>=0 || PhysGrabber.instance&&PhysGrabber.instance.grabbed))Notice(L.T("Сначала освободите руку"));
                 else if(k==Confetti)Activate(k);
                 else if(!stow&&state["events"] is JArray events&&events.Any(e=>(int)e["actor"]==CabaretNetwork.Actor&&(int)e["kind"]==1&&(ulong)e["until"]>NativeCabaretClient.FestiveTick))
-                    Notice("Дождитесь, пока догорит огонь");
+                    Notice(L.T("Дождитесь, пока догорит огонь"));
                 else NativeCabaretClient.FestiveAction("festive_use",k,stow?"stow":pickCooked?"equip_cooked":"equip");
                 nextKey=Time.unscaledTime+.25f;
                 break;
@@ -83,7 +83,7 @@ namespace StarlightCabaret
             if(kind!=Marshmallow&&NativeCabaretClient.Festive?["events"] is JArray events)
             {
                 var cooling=events.FirstOrDefault(e=>(int)e["actor"]==CabaretNetwork.Actor&&(ulong)e["until"]>NativeCabaretClient.FestiveTick);
-                if(cooling!=null){Notice("Дождитесь окончания эффекта");return;}
+                if(cooling!=null){Notice(L.T("Дождитесь окончания эффекта"));return;}
             }
             NativeCabaretClient.FestiveAction("festive_use",kind,"use");
         }
@@ -109,13 +109,13 @@ namespace StarlightCabaret
             if(held==Marshmallow&&!Toasted(bag))
             {
                 ulong? start=RoastStart(bag);
-                if(start.HasValue){int pct=Mathf.FloorToInt(100*RoastProgress(NativeCabaretClient.FestiveTick,start.Value));hint="Маршмеллоу жарится  "+pct+"%   •   9  Убрать";return true;}
+                if(start.HasValue){int pct=Mathf.FloorToInt(100*RoastProgress(NativeCabaretClient.FestiveTick,start.Value));hint=L.T("Маршмеллоу жарится  ")+pct+L.T("%   •   9  Убрать");return true;}
                 // The server measures reach from its capsule centre in world space.
                 var own=NativeCabaretClient.FestivePlayers?.FirstOrDefault(p=>(int)p["actor"]==CabaretNetwork.Actor);
                 if(!(own?["position"] is JArray pos)||!ClosestFire(state,Vec(pos),out _))return false;
-                hint=key+"   Поджарить маршмеллоу   •   9  Убрать";
+                hint=key+L.T("   Поджарить маршмеллоу   •   9  Убрать");
             }
-            else hint=key+"   "+(held==0?"Дёрнуть хлопушку":held==1?"Зажечь бенгальский огонь":"Съесть поджаренный маршмеллоу")+"   •   "+(held+6)+"  Убрать";
+            else hint=key+"   "+(held==0?L.T("Дёрнуть хлопушку"):held==1?L.T("Зажечь бенгальский огонь"):L.T("Съесть поджаренный маршмеллоу"))+"   •   "+(held+6)+L.T("  Убрать");
             if(pressed&&Time.unscaledTime>=nextKey){useFrame=Time.frameCount;useKind=held;}
             return true;
         }

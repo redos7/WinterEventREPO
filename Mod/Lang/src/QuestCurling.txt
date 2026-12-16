@@ -1,0 +1,58 @@
+= ОТПУСТИТЬ ДО ЛИНИИ
+> RELEASE BEFORE THE LINE
+= КРАСНЫЕ
+> RED
+= ОЧКИ
+> POINTS
+= СИНИЕ
+> BLUE
+= ЦЕЛЬ
+> TARGET
+= ЭНД 
+> END 
+= <color=#FF5A48>красные</color>
+> <color=#FF5A48>red</color>
+= <color=#6A90FF>синие</color>
+> <color=#6A90FF>blue</color>
+= \nХод: 
+> \nTurn: 
+=  · камень 
+>  · stone 
+= <color=#FF5A48>Красные 
+> <color=#FF5A48>Red 
+=  Синие</color> · энд 
+>  Blue</color> · end 
+= Очки 
+> Points 
+=  · только центр и середина
+>  · only the centre and the middle count
+=  · энд 
+>  · end 
+= <color=#FF5A48>КРАСНЫЕ 
+> <color=#FF5A48>RED 
+=  СИНИЕ</color>
+>  BLUE</color>
+= ОЧКИ 
+> POINTS 
+= Можно сыграть матч: ведущий запускает сюда вторую команду
+> You can play a match: the host sends a second team in here
+= МИМО!
+> MISSED!
+= Энд: красные +
+> End: red +
+= Энд: синие +
+> End: blue +
+= Энд: никому
+> End: no score
+= Энд: +
+> End: +
+= ПОБЕДА КРАСНЫХ
+> RED WINS
+= ПОБЕДА СИНИХ
+> BLUE WINS
+= НИЧЬЯ
+> DRAW
+= ЕСТЬ!
+> GOT IT!
+= НЕ ХВАТИЛО
+> NOT ENOUGH

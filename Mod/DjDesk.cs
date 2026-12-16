@@ -37,7 +37,7 @@ namespace StarlightCabaret
             // A pop-up stands on a page; in the middle of the game there is none, so the pause page goes under it
             // (unseen), and Esc or Back leaves both (as the market stall does).
             if(!Current(MenuManager.instance))MenuManager.instance.PageOpen(MenuPageIndex.Escape);
-            MenuManager.instance.PagePopUp("Пульт диджея",Color.white,"","Назад",false);
+            MenuManager.instance.PagePopUp(L.T("Пульт диджея"),Color.white,"",L.T("Назад"),false);
             var popup=MenuPagePopUp.instance;var desk=popup.gameObject.AddComponent<DjDesk>();desk.FromBooth=fromBooth;desk.Build(popup);
             DjDeck.Scan(true);
         }
@@ -65,8 +65,8 @@ namespace StarlightCabaret
             // The bottom: Back (the page's own button) and what moves the evening on.
             template.resizeButton=true;template.transform.SetParent(layer,false);
             bottom=Line("bottom",0,-H/2+20,.74f,Strip.Align.Centre);
-            bottom.Use(template,"Назад",Close);
-            bottom.Add("Пред.",()=>DjDeck.Prev());bottom.Add("Далее",()=>DjDeck.Next());bottom.Add("Стоп",()=>DjDeck.Stop("Музыка остановлена"));bottom.Add("",()=>{DjDeck.AutoMix=!DjDeck.AutoMix;DjDeck.Changed();});
+            bottom.Use(template,L.T("Назад"),Close);
+            bottom.Add(L.T("Пред."),()=>DjDeck.Prev());bottom.Add(L.T("Далее"),()=>DjDeck.Next());bottom.Add(L.T("Стоп"),()=>DjDeck.Stop(L.T("Музыка остановлена")));bottom.Add("",()=>{DjDeck.AutoMix=!DjDeck.AutoMix;DjDeck.Changed();});
             Labels();
             Wire();built=Time.unscaledTime;
         }
@@ -219,8 +219,8 @@ namespace StarlightCabaret
             // The position: the deck's whole width, the stock slider's own track and fill.
             v.Seek=new SeekBar(this,d,x,top-42,Col,18);
             v.Keys=Line("deck "+DjDeck.Name(d),x,top-66,.56f,Strip.Align.Left);
-            v.Keys.Add("Пуск",()=>DjDeck.Toggle(d));v.Keys.Add("CUE",()=>DjDeck.Cue(d));v.Keys.Add("Слушать",()=>DjDeck.Listen(d));v.Keys.Add("Свести сюда",()=>DjDeck.MixTo(d));
-            Slider("Наушники "+DjDeck.Name(d),x,top-84,Col,14,100,()=>DjDeck.Sides[d].Headphones,f=>{DjDeck.Sides[d].Headphones=f;DjDeck.Changed();},()=>Mathf.RoundToInt(DjDeck.Sides[d].Headphones*100)+"%");
+            v.Keys.Add(L.T("Пуск"),()=>DjDeck.Toggle(d));v.Keys.Add("CUE",()=>DjDeck.Cue(d));v.Keys.Add(L.T("Слушать"),()=>DjDeck.Listen(d));v.Keys.Add(L.T("Свести сюда"),()=>DjDeck.MixTo(d));
+            Slider(L.T("Наушники ")+DjDeck.Name(d),x,top-84,Col,14,100,()=>DjDeck.Sides[d].Headphones,f=>{DjDeck.Sides[d].Headphones=f;DjDeck.Changed();},()=>Mathf.RoundToInt(DjDeck.Sides[d].Headphones*100)+"%");
         }
         static string Clock(float seconds){int s=Mathf.Max(0,Mathf.RoundToInt(seconds));return s/60+":"+(s%60).ToString("00");}
 
@@ -272,7 +272,7 @@ namespace StarlightCabaret
                 }
                 else if(pointer.gameObject.activeSelf)pointer.gameObject.SetActive(false);
                 fillMask.sizeDelta=new Vector2(width*at,Area.rect.height);
-                string elapsed=length>0?Clock(at*length)+" / "+Clock(length):"нет трека",left=length>0?"−"+Clock(length-at*length):"";
+                string elapsed=length>0?Clock(at*length)+" / "+Clock(length):L.T("нет трека"),left=length>0?"−"+Clock(length-at*length):"";
                 for(int i=0;i<4;i++)DjDesk.Set(times[i],i%2==0?elapsed:left);
             }
         }
@@ -284,16 +284,16 @@ namespace StarlightCabaret
         void BuildMixer()
         {
             float left=-W/2+20,right=Gap/2,top=34;
-            music=Slider("Музыка",left,top,Col,17,100,()=>DjDeck.Mixer.MusicLevel,f=>{DjDeck.Mixer.MusicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MusicGain(DjDeck.Mixer.MusicLevel)));
-            mic=Slider("Микрофон",left,top-18,Col,17,100,()=>DjDeck.Mixer.MicLevel,f=>{DjDeck.Mixer.MicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MicGain(DjDeck.Mixer.MicLevel)));
-            duck=Slider("Музыка под голос",left,top-36,Col,17,24,()=>DjDeck.Mixer.DuckDb/24f,f=>{DjDeck.Mixer.DuckDb=Mathf.Round(f*24);DjDeck.Changed();},()=>DjDeck.Mixer.DuckDb<.5f?"не тише":"−"+DjDeck.Mixer.DuckDb.ToString("F0")+" дБ");
-            fader=Slider("Кроссфейдер",right,top,Col,17,100,()=>DjDeck.Mixer.Fader,f=>DjDeck.SetFader(f),()=>{int b=Mathf.RoundToInt(DjDeck.Mixer.Fader*100);return b==0?"A":b==100?"B":"A"+(100-b)+" B"+b;});
-            fade=Slider("Сведение",right,top-18,Col,17,20,()=>DjDeck.FadeSeconds/20f,f=>{DjDeck.FadeSeconds=Mathf.Round(f*20);DjDeck.Changed();},()=>DjDeck.FadeSeconds<.5f?"сразу":DjDeck.FadeSeconds.ToString("F0")+" с");
-            monitor=Slider("Наушники",right,top-36,Col,17,100,()=>DjDeck.Monitor,f=>{DjDeck.Monitor=f;DjDeck.Changed();},()=>Mathf.RoundToInt(DjDeck.Monitor*100)+"%");
+            music=Slider(L.T("Музыка"),left,top,Col,17,100,()=>DjDeck.Mixer.MusicLevel,f=>{DjDeck.Mixer.MusicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MusicGain(DjDeck.Mixer.MusicLevel)));
+            mic=Slider(L.T("Микрофон"),left,top-18,Col,17,100,()=>DjDeck.Mixer.MicLevel,f=>{DjDeck.Mixer.MicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MicGain(DjDeck.Mixer.MicLevel)));
+            duck=Slider(L.T("Музыка под голос"),left,top-36,Col,17,24,()=>DjDeck.Mixer.DuckDb/24f,f=>{DjDeck.Mixer.DuckDb=Mathf.Round(f*24);DjDeck.Changed();},()=>DjDeck.Mixer.DuckDb<.5f?L.T("не тише"):"−"+DjDeck.Mixer.DuckDb.ToString("F0")+L.T(" дБ"));
+            fader=Slider(L.T("Кроссфейдер"),right,top,Col,17,100,()=>DjDeck.Mixer.Fader,f=>DjDeck.SetFader(f),()=>{int b=Mathf.RoundToInt(DjDeck.Mixer.Fader*100);return b==0?"A":b==100?"B":"A"+(100-b)+" B"+b;});
+            fade=Slider(L.T("Сведение"),right,top-18,Col,17,20,()=>DjDeck.FadeSeconds/20f,f=>{DjDeck.FadeSeconds=Mathf.Round(f*20);DjDeck.Changed();},()=>DjDeck.FadeSeconds<.5f?L.T("сразу"):DjDeck.FadeSeconds.ToString("F0")+L.T(" с"));
+            monitor=Slider(L.T("Наушники"),right,top-36,Col,17,100,()=>DjDeck.Monitor,f=>{DjDeck.Monitor=f;DjDeck.Changed();},()=>Mathf.RoundToInt(DjDeck.Monitor*100)+"%");
             // What goes out, as the hall gets it (after the limiter): the level, its peak, and when the mix went over
             // full scale before the limiter caught it.
             float y=top-54;
-            var outLabel=Text("Out",left,y,64,12,11,Amber,TextAlignmentOptions.MidlineLeft);outLabel.text="В ЗАЛ";
+            var outLabel=Text("Out",left,y,64,12,11,Amber,TextAlignmentOptions.MidlineLeft);outLabel.text=L.T("В ЗАЛ");
             Box("Meter track",left+64,y-6,MeterW,12,new Color(.16f,.16f,.18f,1));
             Box("Meter loud",left+64+MeterW*.85f,y-6,MeterW*.15f,12,new Color(.35f,.1f,.08f,1));
             meterFill=Box("Meter fill",left+64,y-6,0,12,Go);meterColour=meterFill;meterPeak=Box("Meter peak",left+64,y-8,3,16,new Color(1f,.95f,.8f,1));
@@ -303,7 +303,7 @@ namespace StarlightCabaret
             talk=Text("Talk",right+130,y,Col-130,12,11,Go,TextAlignmentOptions.MidlineLeft);
             mixKeys.Texts.AddRange(new[]{outLabel,meterValue,talk});
         }
-        static string Db(float gain)=>gain<1e-4f?"выкл":(20*Mathf.Log10(gain)>=0?"+":"−")+Mathf.Abs(20*Mathf.Log10(gain)).ToString("F0")+" дБ";
+        static string Db(float gain)=>gain<1e-4f?L.T("выкл"):(20*Mathf.Log10(gain)>=0?"+":"−")+Mathf.Abs(20*Mathf.Log10(gain)).ToString("F0")+L.T(" дБ");
 
         // ---- the library and the queue: a window of rows each, the wheel moves it
         TextMeshProUGUI libraryTitle,queueTitle;Strip libraryKeys,queueKeys;RectTransform libraryArea,queueArea;int libraryFrom,queueFrom;
@@ -313,10 +313,10 @@ namespace StarlightCabaret
             float left=-W/2+20,right=Gap/2,top=-38;
             libraryTitle=Text("Library",left,top,150,13,12,Amber,TextAlignmentOptions.MidlineLeft);
             libraryKeys=Line("library header",left+Col,top,.5f,Strip.Align.Right);libraryKeys.Texts.Add(libraryTitle);
-            libraryKeys.Add("Поиск",Search);libraryKeys.Add("Сброс",()=>{DjDeck.Filter="";libraryFrom=0;});libraryKeys.Add("Обновить",()=>DjDeck.Scan(true));libraryKeys.Add("Папка",DjDeck.OpenFolder);
+            libraryKeys.Add(L.T("Поиск"),Search);libraryKeys.Add(L.T("Сброс"),()=>{DjDeck.Filter="";libraryFrom=0;});libraryKeys.Add(L.T("Обновить"),()=>DjDeck.Scan(true));libraryKeys.Add(L.T("Папка"),DjDeck.OpenFolder);
             queueTitle=Text("Queue",right,top,120,13,12,Amber,TextAlignmentOptions.MidlineLeft);
             queueKeys=Line("queue header",right+Col,top,.5f,Strip.Align.Right);queueKeys.Texts.Add(queueTitle);
-            queueKeys.Add("",()=>{DjDeck.Shuffle=!DjDeck.Shuffle;DjDeck.Changed();});queueKeys.Add("",()=>{DjDeck.Repeat=(DjDeck.Repeat+1)%3;DjDeck.Changed();});queueKeys.Add("Очистить",DjDeck.ClearQueue);
+            queueKeys.Add("",()=>{DjDeck.Shuffle=!DjDeck.Shuffle;DjDeck.Changed();});queueKeys.Add("",()=>{DjDeck.Repeat=(DjDeck.Repeat+1)%3;DjDeck.Changed();});queueKeys.Add(L.T("Очистить"),DjDeck.ClearQueue);
             libraryArea=Area("Library rows",left,top-10,Col);queueArea=Area("Queue rows",right,top-10,Col);
         }
         RectTransform Area(string name,float x,float top,float width)
@@ -326,10 +326,10 @@ namespace StarlightCabaret
         }
         void Search()
         {
-            MenuManager.instance.PagePopUpTextInput("Поиск по библиотеке",null,Color.white,"Слова из названия трека",null,DjDeck.Filter??"","Найти",null,false,40,true,text=>{DjDeck.Filter=(text??"").Trim();libraryFrom=0;listSignature=null;},null);
+            MenuManager.instance.PagePopUpTextInput(L.T("Поиск по библиотеке"),null,Color.white,L.T("Слова из названия трека"),null,DjDeck.Filter??"",L.T("Найти"),null,false,40,true,text=>{DjDeck.Filter=(text??"").Trim();libraryFrom=0;listSignature=null;},null);
             var prompt=MenuPagePopUpTextInput.instance;if(!prompt||!prompt.backButton)return;
             foreach(var localizer in prompt.backButton.GetComponentsInChildren<LocalizationChangedEvent>(true))DestroyImmediate(localizer);
-            prompt.backButton.buttonTextString="Назад";prompt.backButton.GetComponentInChildren<TextMeshProUGUI>(true).text="Назад";
+            prompt.backButton.buttonTextString=L.T("Назад");prompt.backButton.GetComponentInChildren<TextMeshProUGUI>(true).text=L.T("Назад");
         }
         void Lists()
         {
@@ -339,22 +339,22 @@ namespace StarlightCabaret
                 +"|"+DjDeck.Sides[0].Track?.Path+"|"+DjDeck.Sides[1].Track?.Path;
             if(now==listSignature)return;listSignature=now;
             foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}rows.Clear();rowStrips.Clear();
-            libraryTitle.text=DjDeck.Filter.Length>0?"ПОИСК «"+DjDeck.Filter+"» · "+shown.Count+" из "+DjDeck.Tracks.Count:"БИБЛИОТЕКА · "+DjDeck.Tracks.Count;
+            libraryTitle.text=DjDeck.Filter.Length>0?L.T("ПОИСК «")+DjDeck.Filter+"» · "+shown.Count+L.T(" из ")+DjDeck.Tracks.Count:L.T("БИБЛИОТЕКА · ")+DjDeck.Tracks.Count;
             libraryKeys.Show(1,DjDeck.Filter.Length>0);libraryKeys.Snap();
-            if(DjDeck.Tracks.Count==0){Row(libraryArea,0,"Музыки нет: положите ogg, mp3 или wav в папку",null);Row(libraryArea,1,DjDeck.Folder,null);}
-            else if(shown.Count==0)Row(libraryArea,0,"Ничего не нашлось",null);
+            if(DjDeck.Tracks.Count==0){Row(libraryArea,0,L.T("Музыки нет: положите ogg, mp3 или wav в папку"),null);Row(libraryArea,1,DjDeck.Folder,null);}
+            else if(shown.Count==0)Row(libraryArea,0,L.T("Ничего не нашлось"),null);
             for(int i=0;i<Rows&&libraryFrom+i<shown.Count;i++)
             {
                 var t=shown[libraryFrom+i];string on=DjDeck.Sides[0].Track==t?" [A]":DjDeck.Sides[1].Track==t?" [B]":"";
-                Row(libraryArea,i,t.Title+(t.Seconds>0?" · "+Clock(t.Seconds):"")+on,new (string,UnityAction)[]{("A",()=>DjDeck.Load(0,t)),("B",()=>DjDeck.Load(1,t)),("В очередь",()=>DjDeck.Enqueue(t))});
+                Row(libraryArea,i,t.Title+(t.Seconds>0?" · "+Clock(t.Seconds):"")+on,new (string,UnityAction)[]{("A",()=>DjDeck.Load(0,t)),("B",()=>DjDeck.Load(1,t)),(L.T("В очередь"),()=>DjDeck.Enqueue(t))});
             }
             if(libraryFrom+Rows<shown.Count||libraryFrom>0)libraryTitle.text+="  ("+(libraryFrom+1)+"–"+Mathf.Min(shown.Count,libraryFrom+Rows)+")";libraryKeys.Snap();
-            queueTitle.text="ОЧЕРЕДЬ · "+queue.Count;queueKeys.Snap();
-            if(queue.Count==0)Row(queueArea,0,DjDeck.Tracks.Count>0?"Пусто: «В очередь» у трека в библиотеке":"Пусто",null);
+            queueTitle.text=L.T("ОЧЕРЕДЬ · ")+queue.Count;queueKeys.Snap();
+            if(queue.Count==0)Row(queueArea,0,DjDeck.Tracks.Count>0?L.T("Пусто: «В очередь» у трека в библиотеке"):L.T("Пусто"),null);
             for(int i=0;i<Rows&&queueFrom+i<queue.Count;i++)
             {
                 int at=queueFrom+i;var t=queue[at];
-                Row(queueArea,i,(at+1)+". "+t.Title+(t.Seconds>0?" · "+Clock(t.Seconds):""),new (string,UnityAction)[]{("Выше",()=>DjDeck.Move(at,-1)),("Ниже",()=>DjDeck.Move(at,1)),("Убрать",()=>DjDeck.Unqueue(at))});
+                Row(queueArea,i,(at+1)+". "+t.Title+(t.Seconds>0?" · "+Clock(t.Seconds):""),new (string,UnityAction)[]{(L.T("Выше"),()=>DjDeck.Move(at,-1)),(L.T("Ниже"),()=>DjDeck.Move(at,1)),(L.T("Убрать"),()=>DjDeck.Unqueue(at))});
             }
             Wire();
         }
@@ -415,30 +415,30 @@ namespace StarlightCabaret
             for(int d=0;d<2;d++)
             {
                 var v=decks[d];var deck=m[d];var side=DjDeck.Sides[d];
-                string title=DjDeck.Name(d)+" · "+(side.Loading?"загрузка: "+side.Coming?.Title:side.Track!=null?side.Track.Title:side.Error??"пусто");
+                string title=DjDeck.Name(d)+" · "+(side.Loading?L.T("загрузка: ")+side.Coming?.Title:side.Track!=null?side.Track.Title:side.Error??L.T("пусто"));
                 Set(v.Title,title);v.Title.color=deck.Playing?Amber:Ink;
                 bool live=deck.Playing&&DjDeck.Live==d;
-                Set(v.State,side.Loading?"…":deck.Playing?(live?"В ЗАЛЕ":"ИГРАЕТ"):deck.Clip?"ПАУЗА":"");v.State.color=live?Go:deck.Playing?Amber:Dim;
+                Set(v.State,side.Loading?"…":deck.Playing?(live?L.T("В ЗАЛЕ"):L.T("ИГРАЕТ")):deck.Clip?L.T("ПАУЗА"):"");v.State.color=live?Go:deck.Playing?Amber:Dim;
                 // (Elapsed, length and what is left are on the position slider.)
-                Set(v.Time,deck.Clip?(deck.Clip.frequency/1000f).ToString("0.#")+" кГц · "+(deck.Clip.channels>1?"стерео":"моно")+" · cue "+Clock((float)(deck.CuePoint/deck.Clip.frequency))+(side.Listen?" · в наушниках":""):"Загрузите трек: кнопка A или B у трека в библиотеке");
-                v.Keys.Say(0,deck.Playing?"Пауза":"Пуск");v.Keys.Say(2,side.Listen?"Слушаю":"Слушать");v.Keys.Show(3,deck.Clip&&!live);
+                Set(v.Time,deck.Clip?(deck.Clip.frequency/1000f).ToString("0.#")+L.T(" кГц · ")+(deck.Clip.channels>1?L.T("стерео"):L.T("моно"))+" · cue "+Clock((float)(deck.CuePoint/deck.Clip.frequency))+(side.Listen?L.T(" · в наушниках"):""):L.T("Загрузите трек: кнопка A или B у трека в библиотеке"));
+                v.Keys.Say(0,deck.Playing?L.T("Пауза"):L.T("Пуск"));v.Keys.Say(2,side.Listen?L.T("Слушаю"):L.T("Слушать"));v.Keys.Show(3,deck.Clip&&!live);
             }
             // The meter: decibels below full scale, -54 at the left end, 0 at the right.
             float level=m.OutPeak,db=level>1e-4f?20*Mathf.Log10(level):-80,now=Mathf.InverseLerp(-54,0,db);
             meterShown=Mathf.Max(now,meterShown-Time.unscaledDeltaTime*.8f);if(meterShown>=meterHeld||Time.unscaledTime-meterHeldAt>1.2f){meterHeld=meterShown;meterHeldAt=Time.unscaledTime;}
             ((RectTransform)meterFill.transform).sizeDelta=new Vector2(MeterW*meterShown,12);var peak=(RectTransform)meterPeak.transform;peak.anchoredPosition=new Vector2(-W/2+20+64+MeterW*meterHeld-1.5f,peak.anchoredPosition.y);
             meterColour.color=meterShown>.85f?new Color(1f,.28f,.2f):meterShown>.62f?new Color(1f,.8f,.25f):new Color(.35f,.9f,.45f);
-            Set(meterValue,!desk?"не за пультом":db<-70?"тишина":Mathf.RoundToInt(db)+" дБ"+(m.Reduction<.97f?" · лимитер "+(20*Mathf.Log10(Mathf.Max(m.Reduction,1e-4f))).ToString("F0"):""));
-            Set(clip,Time.unscaledTime-m.ClippedAt<1.5f?"ПИК":"");
-            mixKeys.Say(0,m.MicOn?"Микрофон: вкл":"Микрофон: выкл");
-            Set(talk,!m.MicOn?"":!m.HasMicrophone?"микрофона нет":!m.MicAllowed?"микрофон заглушён":m.Talking?"ГОВОРИТЕ · музыка тише":"");talk.color=m.Talking?Go:Dim;
-            bottom.Say(4,DjDeck.AutoMix?"Автомикс: да":"Автомикс: нет");
-            queueKeys.Say(0,DjDeck.Shuffle?"Вперемешку":"По порядку");queueKeys.Say(1,DjDeck.Repeat==0?"Повтор: нет":DjDeck.Repeat==1?"Повтор: трек":"Повтор: всё");
-            string say=!StageRoles.Supported?"Этот сервер не знает ролей":(string)StageRoles.Mine?["role"]?["kind"]!="dj"?"Пульт только для диджея":!desk?"Вы не за пультом — зал не слышит. Встаньте за пульт: F":DjDeck.Status;
-            string onAir=DjDeck.OnAir;Set(status,onAir.Length>0&&desk?"В ЗАЛЕ: «"+onAir+"»"+(say.Length>0&&!say.StartsWith("В эфире")?"  ·  "+say:""):say);
+            Set(meterValue,!desk?L.T("не за пультом"):db<-70?L.T("тишина"):Mathf.RoundToInt(db)+L.T(" дБ")+(m.Reduction<.97f?L.T(" · лимитер ")+(20*Mathf.Log10(Mathf.Max(m.Reduction,1e-4f))).ToString("F0"):""));
+            Set(clip,Time.unscaledTime-m.ClippedAt<1.5f?L.T("ПИК"):"");
+            mixKeys.Say(0,m.MicOn?L.T("Микрофон: вкл"):L.T("Микрофон: выкл"));
+            Set(talk,!m.MicOn?"":!m.HasMicrophone?L.T("микрофона нет"):!m.MicAllowed?L.T("микрофон заглушён"):m.Talking?L.T("ГОВОРИТЕ · музыка тише"):"");talk.color=m.Talking?Go:Dim;
+            bottom.Say(4,DjDeck.AutoMix?L.T("Автомикс: да"):L.T("Автомикс: нет"));
+            queueKeys.Say(0,DjDeck.Shuffle?L.T("Вперемешку"):L.T("По порядку"));queueKeys.Say(1,DjDeck.Repeat==0?L.T("Повтор: нет"):DjDeck.Repeat==1?L.T("Повтор: трек"):L.T("Повтор: всё"));
+            string say=!StageRoles.Supported?L.T("Этот сервер не знает ролей"):(string)StageRoles.Mine?["role"]?["kind"]!="dj"?L.T("Пульт только для диджея"):!desk?L.T("Вы не за пультом — зал не слышит. Встаньте за пульт: F"):DjDeck.Status;
+            string onAir=DjDeck.OnAir;Set(status,onAir.Length>0&&desk?L.T("В ЗАЛЕ: «")+onAir+"»"+(say.Length>0&&!say.StartsWith(L.T("В эфире"))?"  ·  "+say:""):say);
         }
         static void Set(TextMeshProUGUI t,string text){if(t&&t.text!=text)t.text=text;}
-        void Labels(){bottom.Say(4,DjDeck.AutoMix?"Автомикс: да":"Автомикс: нет");queueKeys.Say(0,DjDeck.Shuffle?"Вперемешку":"По порядку");queueKeys.Say(1,"Повтор: всё");mixKeys.Say(0,"Микрофон: вкл");}
+        void Labels(){bottom.Say(4,DjDeck.AutoMix?L.T("Автомикс: да"):L.T("Автомикс: нет"));queueKeys.Say(0,DjDeck.Shuffle?L.T("Вперемешку"):L.T("По порядку"));queueKeys.Say(1,L.T("Повтор: всё"));mixKeys.Say(0,L.T("Микрофон: вкл"));}
         TextMeshProUGUI status;
         void OnDestroy()
         {
@@ -479,7 +479,7 @@ namespace StarlightCabaret
             }
             foreach(var c in columns)Note("column",Spread(c.Value),c.Key);
             // The mixer's slider rows: left and right on one line, the rows evenly apart.
-            var rows=d.knobs.Where(k=>k.S&&k.S.elementNameText&&!k.S.name.StartsWith("DJ slider Наушники ")).Select(k=>{k.S.elementNameText.ForceMeshUpdate();return Line(k.S.elementNameText);}).OrderByDescending(y=>y).ToArray();
+            var rows=d.knobs.Where(k=>k.S&&k.S.elementNameText&&!k.S.name.StartsWith("DJ slider "+L.T("Наушники "))).Select(k=>{k.S.elementNameText.ForceMeshUpdate();return Line(k.S.elementNameText);}).OrderByDescending(y=>y).ToArray();
             var pairs=new List<float>();for(int k=0;k+1<rows.Length;k+=2){Note("baseline",Mathf.Abs(rows[k]-rows[k+1]),"mixer sliders row "+(k/2+1));pairs.Add((rows[k]+rows[k+1])/2);}
             if(pairs.Count>2)Note("gap",Spread(Enumerable.Range(1,pairs.Count-1).Select(k=>pairs[k-1]-pairs[k])),"mixer sliders");
             return "lines "+lines+" | "+string.Join(" | ",new[]{"baseline","centre","rect","gap","text","column"}.Where(worst.ContainsKey).Select(k=>k+" "+worst[k].value.ToString("F2")+" px ("+worst[k].line+")"));

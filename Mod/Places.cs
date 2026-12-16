@@ -335,7 +335,7 @@ namespace StarlightCabaret
                 t.font = font; t.rectTransform.sizeDelta = new Vector2(w * 100 * .86f, h * 100 * .88f); t.enableAutoSizing = true; t.fontSizeMin = .5f; t.fontSizeMax = 2.4f;
                 t.alignment = TMPro.TextAlignmentOptions.TopLeft; t.color = new Color(.16f, .12f, .1f, .92f); t.text = text; t.enableWordWrapping = true;
             }
-            site.Notes.Add(new Note { At = at, Along = along, Text = photo ? "Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя»." : text, Shown = sheet.transform });
+            site.Notes.Add(new Note { At = at, Along = along, Text = photo ? L.T("Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».") : text, Shown = sheet.transform });
             Notes++;
             return sheet;
         }

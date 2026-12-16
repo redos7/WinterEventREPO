@@ -1,0 +1,68 @@
+= В эфир
+> Go live
+= КАМЕРА
+> CAMERA
+= Отпустить
+> Release
+= ОПЕРАТОР
+> OPERATOR
+= Взлететь
+> Fly
+= Скрыться
+> Hide
+= В ЭФИРЕ
+> ON AIR
+= НЕ В ЭФИРЕ
+> OFF AIR
+= экран сцены показывает вас · 
+> the stage screen shows you · 
+= » · зал слышит комнату
+> " · the hall hears the room
+= усадьба
+> estate
+= на экране видео ведущего — эфир после него
+> the host's video is on screen — you go live after it
+= в эфире 
+> on air 
+= экран сцены свободен
+> the stage screen is free
+= Снять с эфира
+> Take off air
+= слежу за 
+> following 
+= свободна
+> free
+= Приземлиться
+> Land
+= Показаться
+> Show myself
+= летаю
+> flying
+= на ногах
+> on foot
+= меня не видно
+> I'm hidden
+= меня видно
+> I'm visible
+= Найти по имени — просто начните печатать
+> Find by name — just start typing
+= сначала комнаты в игре — там картинка · «Следить» ведёт камеру за игроком
+> rooms in play first — that's where the picture is · "Follow" keeps the camera on a player
+= Идёт: 
+> Playing: 
+= К команде
+> To the team
+= Следить
+> Follow
+= ведущий
+> host
+= диджей
+> DJ
+= оператор
+> operator
+= К нему
+> Go there
+= Никого с именем «
+> Nobody named "
+= В зале никого, кроме вас
+> Nobody in the hall but you

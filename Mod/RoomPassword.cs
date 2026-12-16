@@ -40,13 +40,13 @@ namespace StarlightCabaret
         /// What the window says for a refusal (the server's own text is bilingual; the window speaks the game's language).
         internal static string Reason(short code,string message)
         {
-            if(code==Wrong)return RoomPasswordPrompt.T("Неверный пароль. Попробуйте ещё раз.","Wrong password. Try again.");
+            if(code==Wrong)return L.T("Неверный пароль. Попробуйте ещё раз.");
             if(code==Throttled)
             {
                 var m=Regex.Match(message??"",@"(\d+) s");string s=m.Success?m.Groups[1].Value:"…";
-                return RoomPasswordPrompt.T("Слишком много попыток. Подождите "+s+" с и попробуйте снова.","Too many attempts. Wait "+s+" s and try again.");
+                return L.F("Слишком много попыток. Подождите {0} с и попробуйте снова.",s);
             }
-            return RoomPasswordPrompt.T("Эта комната закрыта паролем.","This room is password protected.");
+            return L.T("Эта комната закрыта паролем.");
         }
     }
 
@@ -54,25 +54,9 @@ namespace StarlightCabaret
     /// opt-in «remember» (kept in the plugin's cfg, plain text: the window says so).
     internal sealed class RoomPasswordPrompt:MonoBehaviour
     {
-        static bool? russian;
         /// The game's own language (Unity Localization's selected locale), else the system's.
-        internal static bool Russian
-        {
-            get
-            {
-                if(russian.HasValue)return russian.Value;
-                try
-                {
-                    var settings=Type.GetType("UnityEngine.Localization.Settings.LocalizationSettings, Unity.Localization");
-                    var locale=settings?.GetProperty("SelectedLocale")?.GetValue(null);
-                    var id=locale?.GetType().GetProperty("Identifier")?.GetValue(locale);
-                    var code=id?.GetType().GetProperty("Code")?.GetValue(id) as string;
-                    if(!string.IsNullOrEmpty(code))return (russian=code.StartsWith("ru")||code.StartsWith("uk")||code.StartsWith("be")).Value;
-                }
-                catch(Exception){}
-                var l=Application.systemLanguage;return (russian=l==SystemLanguage.Russian||l==SystemLanguage.Ukrainian||l==SystemLanguage.Belarusian).Value;
-            }
-        }
+        /// The interface language (L: [Interface] Language, auto = the game's, else the system's).
+        internal static bool Russian=>L.Ru;
         internal static string T(string ru,string en)=>Russian?ru:en;
         internal static RoomPasswordPrompt Shown;
         /// Windows not yet destroyed. A closing pop-up keeps playing its exit for a moment and then gives the menu back to
@@ -88,7 +72,7 @@ namespace StarlightCabaret
         internal static void Open(string room,string server,string why,bool bad,string prefill,bool keep,Action<string,bool> submit,Action cancel)
         {
             if(Shown)Shown.Finish(null);
-            MenuManager.instance.PagePopUp(T("Пароль комнаты","Room password"),Color.white,"",T("Назад","Back"),false);
+            MenuManager.instance.PagePopUp(L.T("Пароль комнаты"),Color.white,"",L.T("Назад"),false);
             var popup=MenuPagePopUp.instance;var p=popup.gameObject.AddComponent<RoomPasswordPrompt>();Shown=p;
             p.popup=popup;p.submit=submit;p.cancel=cancel;p.keep=keep;alive++;p.Arrange(room,server,why,bad,prefill);
         }
@@ -102,25 +86,25 @@ namespace StarlightCabaret
             var header=page.menuHeader;header.transform.localScale=Vector3.zero;
             layer=new GameObject("Room password",typeof(RectTransform)).GetComponent<RectTransform>();layer.SetParent(popup.transform,false);
             layer.anchorMin=layer.anchorMax=new Vector2(.5f,.5f);layer.pivot=new Vector2(0,1);layer.sizeDelta=new Vector2(W,H);layer.anchoredPosition=new Vector2(-W/2,H/2);
-            var title=kit.Text("Password title",layer,16,18,W-32,20,20,Color.white);title.font=header.font;title.text=T("ПАРОЛЬ КОМНАТЫ","ROOM PASSWORD");
+            var title=kit.Text("Password title",layer,16,18,W-32,20,20,Color.white);title.font=header.font;title.text=L.T("ПАРОЛЬ КОМНАТЫ");
             kit.Text("Password room",layer,16,46,W-32,15,13,DeskKit.Ink).text="«"+room+"» · "+server;
             reason=kit.Text("Password reason",layer,16,68,W-32,15,12.5f,bad?DeskKit.Hot:DeskKit.Dim);reason.text=why;
-            field=new DeskField(kit,layer,"Password field",T("введите пароль","type the password"),16,84,W-32-104,26,128,_=>{});field.Masked=true;field.Set(prefill??"");
-            show=kit.Button(layer,T("Показать","Show"),ToggleShow,.56f);kit.Place(show,W-16-96,97);
+            field=new DeskField(kit,layer,"Password field",L.T("введите пароль"),16,84,W-32-104,26,128,_=>{});field.Masked=true;field.Set(prefill??"");
+            show=kit.Button(layer,L.T("Показать"),ToggleShow,.56f);kit.Place(show,W-16-96,97);
             remember=kit.Button(layer,Tick(),ToggleKeep,.56f);kit.Place(remember,16,134);
-            kit.Text("Password note",layer,16,156,W-32,13,10.5f,DeskKit.Dim).text=T("Сохраняется в конфиге мода открытым текстом. Без галочки не сохраняется.","Kept in the mod's config file as plain text. Not kept unless ticked.");
+            kit.Text("Password note",layer,16,156,W-32,13,10.5f,DeskKit.Dim).text=L.T("Сохраняется в конфиге мода открытым текстом. Без галочки не сохраняется.");
             back=popup.okButton;back.transform.SetParent(layer,false);back.maxWidth=float.PositiveInfinity;back.transform.localScale=Vector3.one*.66f;kit.Place(back,16,H-22);
             DeskKit.Rebind(back,()=>Finish(null));
-            enter=kit.Button(layer,T("Войти","Enter"),Submit,.66f);float ew=CabaretPauseMenu.Fit(enter,kit.Type)*.66f;kit.Place(enter,W-16-ew,H-22);
+            enter=kit.Button(layer,L.T("Войти"),Submit,.66f);float ew=CabaretPauseMenu.Fit(enter,kit.Type)*.66f;kit.Place(enter,W-16-ew,H-22);
             page.WireVerticalNavigation();var box=page.GetComponentInChildren<MenuSelectionBox>(true);if(box)box.transform.SetAsLastSibling();
             field.Focus(true);opened=Time.unscaledTime;
         }
-        string Tick()=>(keep?"[x] ":"[  ] ")+T("Запомнить","Remember");
+        string Tick()=>(keep?"[x] ":"[  ] ")+L.T("Запомнить");
         void ToggleKeep(){keep=!keep;DeskKit.Relabel(remember,Tick());}
-        void ToggleShow(){field.Masked=!field.Masked;field.Set(field.Value);DeskKit.Relabel(show,field.Masked?T("Показать","Show"):T("Скрыть","Hide"));}
+        void ToggleShow(){field.Masked=!field.Masked;field.Set(field.Value);DeskKit.Relabel(show,field.Masked?L.T("Показать"):L.T("Скрыть"));}
         void Submit()
         {
-            if(string.IsNullOrEmpty(field.Value)){DeskKit.Say(reason,T("Введите пароль.","Type the password."));DeskKit.Tint(reason,DeskKit.Hot);field.Focus(true);return;}
+            if(string.IsNullOrEmpty(field.Value)){DeskKit.Say(reason,L.T("Введите пароль."));DeskKit.Tint(reason,DeskKit.Hot);field.Focus(true);return;}
             Finish(field.Value);
         }
         /// password null = cancelled. The callbacks run after the pop-up is gone (a new pop-up may follow at once).

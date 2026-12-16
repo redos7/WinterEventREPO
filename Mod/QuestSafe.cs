@@ -14,13 +14,13 @@ namespace StarlightCabaret
     // between them is solid as well. When every module is open the door swings back on a gold-lit inside.
     internal sealed class QuestSafe
     {
-        static readonly string[] WireNames={"красный","синий","жёлтый","белый","чёрный"};
+        static readonly string[] WireNames={L.T("красный"),L.T("синий"),L.T("жёлтый"),L.T("белый"),L.T("чёрный")};
         static readonly string[] WireHex={"#E0412F","#4A78E8","#F2CC3A","#F2F0EA","#3A3A3A"};
         static readonly Color[] WireColors={new Color(.78f,.12f,.08f),new Color(.12f,.28f,.8f),new Color(.9f,.72f,.1f),new Color(.9f,.9f,.86f),new Color(.06f,.06f,.06f)};
-        static readonly string[] LampNames={"КРАСНАЯ","СИНЯЯ","ЖЁЛТАЯ","ЗЕЛЁНАЯ"};
+        static readonly string[] LampNames={L.T("КРАСНАЯ"),L.T("СИНЯЯ"),L.T("ЖЁЛТАЯ"),L.T("ЗЕЛЁНАЯ")};
         static readonly string[] LampHex={"#FF5040","#5A8CFF","#FFD84A","#55E070"};
         static readonly Color[] LampColors={new Color(1f,.18f,.1f),new Color(.2f,.45f,1f),new Color(1f,.8f,.15f),new Color(.2f,.95f,.3f)};
-        static readonly string[] Captions={"ПРОВОДА","ЛАМПЫ","ЗНАКИ","РЫЧАГИ","ДИСК"};
+        static readonly string[] Captions={L.T("ПРОВОДА"),L.T("ЛАМПЫ"),L.T("ЗНАКИ"),L.T("РЫЧАГИ"),L.T("ДИСК")};
         static readonly string[] Kinds={"wires","lamps","symbols","levers","tumbler"};
         readonly List<UnityEngine.Object> owned;readonly Transform root,door;readonly TMP_FontAsset font;readonly Sprite[] signs;readonly Material signMaterial;
         readonly Vector3[] points;readonly Vector3 normal,across,vaultMin,vaultMax;
@@ -178,10 +178,10 @@ namespace StarlightCabaret
             // Signs that say what this side is for, readable from where one arrives.
             var floorY=points[19].y-.5f;
             vaultSign=Text(root,new Vector3(faceX,floorY+2.64f,midZ)+normal*.09f,normal,new Vector2(2.6f,.6f),2.2f,new Color(.95f,.88f,.66f),"Safe vault sign");
-            vaultSign.text="<b>СЕЙФ</b>\n<size=55%>Правил здесь нет — они в архиве за стеной.\nОписывайте вслух всё, что видите.</size>";
+            vaultSign.text=L.T("<b>СЕЙФ</b>\n<size=55%>Правил здесь нет — они в архиве за стеной.\nОписывайте вслух всё, что видите.</size>");
             var gauge=(JArray)puzzle["gauge"];var gaugeAt=new Vector3((float)gauge[0],(float)gauge[1],(float)gauge[2]);float gy=(float)gauge[3]*Mathf.Deg2Rad;var gaugeNormal=new Vector3(Mathf.Sin(gy),0,Mathf.Cos(gy));
             archiveSign=Text(root,gaugeAt+Vector3.up*.95f,gaugeNormal,new Vector2(2.8f,.55f),2f,new Color(.95f,.88f,.66f),"Safe archive sign");
-            archiveSign.text="<b>ЗА ЭТОЙ СТЕНОЙ — СЕЙФ</b>\n<size=55%>Слушайте, что там видят. Правила — на стенах. Манометр показывает диск.</size>";
+            archiveSign.text=L.T("<b>ЗА ЭТОЙ СТЕНОЙ — СЕЙФ</b>\n<size=55%>Слушайте, что там видят. Правила — на стенах. Манометр показывает диск.</size>");
             // The gauge: a dial of twenty marks over the painted one, and its needle; easy marks the number to stop at.
             gaugeRoot=new GameObject("Safe gauge").transform;gaugeRoot.SetParent(root,false);gaugeRoot.position=gaugeAt+gaugeNormal*.08f;gaugeRoot.rotation=Quaternion.LookRotation(gaugeNormal,Vector3.up);
             Part(PrimitiveType.Cylinder,gaugeRoot,Vector3.zero,new Vector3(.62f,.01f,.62f),dial,"Gauge dial").transform.localRotation=Quaternion.Euler(90,0,0);
@@ -270,7 +270,7 @@ namespace StarlightCabaret
             bangLight.intensity=Mathf.Max(0,4f*(1-(Time.time-bangAt)/.35f));
         }
         /// What pressing a part of the safe is called in the prompt.
-        internal string What(int b)=>b<5?"Перерезать провод "+(b+1):b<9?"Нажать лампу":b<13?"Нажать клавишу":b<16?"Перекинуть рычаг "+(b-12):b==16?"Потянуть ручку":b==17?"Повернуть диск вправо":b==18?"Повернуть диск влево":"Задвинуть засов";
+        internal string What(int b)=>b<5?L.T("Перерезать провод ")+(b+1):b<9?L.T("Нажать лампу"):b<13?L.T("Нажать клавишу"):b<16?L.T("Перекинуть рычаг ")+(b-12):b==16?L.T("Потянуть ручку"):b==17?L.T("Повернуть диск вправо"):b==18?L.T("Повернуть диск влево"):L.T("Задвинуть засов");
         internal void Present(JObject state,bool staff,bool inRoom,Vector3 body,bool[] off)
         {
             // A new run: a new manual object (a snapshot that changed nothing of it keeps its own, so compare by text only then).
@@ -282,7 +282,7 @@ namespace StarlightCabaret
             var modules=(JArray)state["modules"];int opened=(int?)state["opened"]??0,total=(int?)state["total"]??modules.Count;
             bool allOpen=total>0&&opened>=total;if(allOpen)closeAfter=Time.time+4.5f;
             if(lastOpened>=0&&opened>lastOpened)Play(voice,clunk,.7f);lastOpened=opened;
-            serial.text=seeSafe?"№ "+(string)state["serial"]:"";
+            serial.text=seeSafe?"№ "+L.Letters((string)state["serial"]):"";
             for(int i=0;i<off.Length;i++)off[i]=true;
             for(int m=0;m<5;m++)
             {
@@ -346,7 +346,7 @@ namespace StarlightCabaret
                         wheel.localRotation=Quaternion.Slerp(wheel.localRotation,Quaternion.Euler(0,0,-pos*18f),Time.deltaTime*14);
                         needle.localRotation=Quaternion.Slerp(needle.localRotation,Quaternion.Euler(0,0,-Angle(pos)),Time.deltaTime*10);
                         if(lastPos!=-999&&pos!=lastPos){Play(voice,click);if(archive)Play(gaugeVoice,click,.6f);}lastPos=pos;
-                        gaugeText.text=archive?(done?"<color=#55E070>ДИСК ЗАКРЫТ</color>":"ДИСК: <b>"+pos+"</b>"):"";
+                        gaugeText.text=archive?(done?L.T("<color=#55E070>ДИСК ЗАКРЫТ</color>"):L.T("ДИСК: <b>")+pos+"</b>"):"";
                         var mark=state["manual"]?["tumbler"]?["marked"];bool marked=mark!=null&&mark.Type==JTokenType.Integer;
                         if(target.gameObject.activeSelf!=marked)target.gameObject.SetActive(marked);
                         if(marked){float a=Angle((int)mark)*Mathf.Deg2Rad;target.localPosition=new Vector3(Mathf.Sin(a)*.17f,Mathf.Cos(a)*.17f,.022f);target.localRotation=Quaternion.Euler(0,0,-Angle((int)mark));}
@@ -373,7 +373,7 @@ namespace StarlightCabaret
             {
                 if(!archive){pages[i].text="";continue;}
                 string kind=i<kinds.Count&&kinds[i].Type==JTokenType.String?(string)kinds[i]:null;
-                pages[i].text="<size=60%>Инструкция к сейфу · лист "+(i+1)+"</size>\n"+(kind==null?"\n<i>лист пуст</i>":Page(kind,manual,i));
+                pages[i].text=L.T("<size=60%>Инструкция к сейфу · лист ")+(i+1)+"</size>\n"+(kind==null?L.T("\n<i>лист пуст</i>"):Page(kind,manual,i));
             }
         }
         string Page(string kind,JObject manual,int page)
@@ -382,15 +382,15 @@ namespace StarlightCabaret
             {
                 case "wires":
                 {
-                    var rules=(JArray)manual["wires"]["rules"];var lines=new List<string>{"<b>ПРОВОДА</b>","<size=70%>Провода считают слева направо. Читайте правила по порядку — первое подходящее, и режьте один провод.</size>"};
-                    int n=1;foreach(var r in rules){int when=(int)r[0],c=(int)r[1],cut=(int)r[2];lines.Add(n+++". "+Condition(when,c)+" — режьте "+Cut(cut,c)+".");}
-                    lines.Add("Иначе режьте "+((int)manual["wires"]["else"]+1)+"-й.");
+                    var rules=(JArray)manual["wires"]["rules"];var lines=new List<string>{L.T("<b>ПРОВОДА</b>"),L.T("<size=70%>Провода считают слева направо. Читайте правила по порядку — первое подходящее, и режьте один провод.</size>")};
+                    int n=1;foreach(var r in rules){int when=(int)r[0],c=(int)r[1],cut=(int)r[2];lines.Add(n+++". "+Condition(when,c)+L.T(" — режьте ")+Cut(cut,c)+".");}
+                    lines.Add(L.T("Иначе режьте ")+((int)manual["wires"]["else"]+1)+L.T("-й."));
                     return string.Join("\n",lines);
                 }
                 case "lamps":
                 {
-                    var rows=(JArray)manual["lamps"];var lines=new List<string>{"<b>ЛАМПЫ</b>","<size=70%>Лампы мигают по очереди. На каждую вспышку нажимайте лампу по таблице, по порядку вспышек.</size>"};
-                    if(rows.Count>1)lines.Add("<size=70%>Если в номере есть гласная (А или Е) — правый столбец.</size>");
+                    var rows=(JArray)manual["lamps"];var lines=new List<string>{L.T("<b>ЛАМПЫ</b>"),L.T("<size=70%>Лампы мигают по очереди. На каждую вспышку нажимайте лампу по таблице, по порядку вспышек.</size>")};
+                    if(rows.Count>1)lines.Add(L.T("<size=70%>Если в номере есть гласная (А или Е) — правый столбец.</size>"));
                     for(int c=0;c<4;c++)lines.Add("<color="+LampHex[c]+">"+LampNames[c]+"</color> → "+string.Join("   |   ",rows.Select(r=>"<color="+LampHex[(int)r[c]]+">"+LampNames[(int)r[c]]+"</color>")));
                     return string.Join("\n",lines);
                 }
@@ -404,28 +404,28 @@ namespace StarlightCabaret
                         int k=c*6+r;if(k>=grid.Length)break;var s=grid[k];s.sprite=signs[(int)cols[c][r]%signs.Length];
                         s.transform.position=tr.TransformPoint(new Vector3((c-(nc-1)/2f)*w/Mathf.Max(nc,3),top-r*.13f,0))-tr.forward*.01f;s.transform.rotation=tr.rotation;s.transform.localScale=Vector3.one*.1f;s.enabled=true;
                     }
-                    return "<b>ЗНАКИ</b>\n<size=70%>Все четыре знака сейфа есть только в одном столбце. Нажимайте их в порядке этого столбца, сверху вниз.</size>";
+                    return L.T("<b>ЗНАКИ</b>\n<size=70%>Все четыре знака сейфа есть только в одном столбце. Нажимайте их в порядке этого столбца, сверху вниз.</size>");
                 }
                 case "levers":
                 {
-                    var rows=(JArray)manual["levers"]["rows"];var lines=new List<string>{"<b>РЫЧАГИ</b>","<size=70%>Посмотрите, какого цвета лампа над рычагами. Поставьте рычаги слева направо, потом потяните ручку.</size>"};
-                    for(int c=0;c<rows.Count&&c<4;c++)lines.Add("<color="+LampHex[c]+">"+LampNames[c]+"</color>: "+string.Join(" · ",rows[c].Select(u=>(int)u==1?"вверх":"вниз")));
-                    if((bool?)manual["levers"]["flip"]==true)lines.Add("<size=70%>Если последняя цифра номера чётная — всё наоборот.</size>");
+                    var rows=(JArray)manual["levers"]["rows"];var lines=new List<string>{L.T("<b>РЫЧАГИ</b>"),L.T("<size=70%>Посмотрите, какого цвета лампа над рычагами. Поставьте рычаги слева направо, потом потяните ручку.</size>")};
+                    for(int c=0;c<rows.Count&&c<4;c++)lines.Add("<color="+LampHex[c]+">"+LampNames[c]+"</color>: "+string.Join(" · ",rows[c].Select(u=>(int)u==1?L.T("вверх"):L.T("вниз"))));
+                    if((bool?)manual["levers"]["flip"]==true)lines.Add(L.T("<size=70%>Если последняя цифра номера чётная — всё наоборот.</size>"));
                     return string.Join("\n",lines);
                 }
                 default:
                 {
                     var rows=(JArray)manual["tumbler"]["rows"];var mark=manual["tumbler"]["marked"];
-                    var lines=new List<string>{"<b>ДИСК</b>","<size=70%>Диск у сейфа крутят на ощупь, а где он — видно на манометре здесь, на стене. Скажите, куда и сколько крутить; на нужном числе — засов.</size>"};
-                    if(mark!=null&&mark.Type==JTokenType.Integer)lines.Add("Остановите стрелку на <color=#FF5040>красной метке</color>.");
-                    else{lines.Add("<size=70%>Число — по первой букве номера сейфа:</size>");lines.Add(string.Join("   ",rows.Select(r=>(string)r[0]+" — <b>"+(int)r[1]+"</b>")));}
+                    var lines=new List<string>{L.T("<b>ДИСК</b>"),L.T("<size=70%>Диск у сейфа крутят на ощупь, а где он — видно на манометре здесь, на стене. Скажите, куда и сколько крутить; на нужном числе — засов.</size>")};
+                    if(mark!=null&&mark.Type==JTokenType.Integer)lines.Add(L.T("Остановите стрелку на <color=#FF5040>красной метке</color>."));
+                    else{lines.Add(L.T("<size=70%>Число — по первой букве номера сейфа:</size>"));lines.Add(string.Join("   ",rows.Select(r=>L.Letters((string)r[0])+" — <b>"+(int)r[1]+"</b>")));}
                     return string.Join("\n",lines);
                 }
             }
         }
         static string Wire(int c)=>"<color="+WireHex[c%5]+">"+WireNames[c%5]+"</color>";
-        static string Plural(int c)=>new[]{"красных","синих","жёлтых","белых","чёрных"}[c%5];
-        static string Condition(int when,int c)=>when==0?"Если нет ни одного "+Wire(c).Replace(WireNames[c%5],new[]{"красного","синего","жёлтого","белого","чёрного"}[c%5]):when==1?"Если последний провод "+Wire(c):when==2?"Если <color="+WireHex[c%5]+">"+Plural(c)+"</color> больше одного":when==3?"Если "+Wire(c)+" ровно один":"Если последняя цифра номера нечётная";
-        static string Cut(int cut,int c)=>cut==10?"последний":cut==11?"последний "+Wire(c):cut==12?"этот "+Wire(c):(cut+1)+"-й";
+        static string Plural(int c)=>new[]{L.T("красных"),L.T("синих"),L.T("жёлтых"),L.T("белых"),L.T("чёрных")}[c%5];
+        static string Condition(int when,int c)=>when==0?L.T("Если нет ни одного ")+Wire(c).Replace(WireNames[c%5],new[]{L.T("красного"),L.T("синего"),L.T("жёлтого"),L.T("белого"),L.T("чёрного")}[c%5]):when==1?L.T("Если последний провод ")+Wire(c):when==2?L.T("Если <color=")+WireHex[c%5]+">"+Plural(c)+L.T("</color> больше одного"):when==3?L.T("Если ")+Wire(c)+L.T(" ровно один"):L.T("Если последняя цифра номера нечётная");
+        static string Cut(int cut,int c)=>cut==10?L.T("последний"):cut==11?L.T("последний ")+Wire(c):cut==12?L.T("этот ")+Wire(c):L.Ru?(cut+1)+"-й":"wire "+(cut+1); // loc:keep (Russian ordinal)
     }
 }

@@ -47,7 +47,7 @@ namespace StarlightCabaret
                 if(pendingQueue!=null){foreach(var n in pendingQueue){var t=Tracks.FirstOrDefault(x=>x.Name==n);if(t!=null)Queue.Add(t);}pendingQueue=null;}
                 dirty=true;
             }
-            catch(Exception e){Status="Папка с музыкой недоступна: "+e.GetType().Name;}
+            catch(Exception e){Status=L.T("Папка с музыкой недоступна: ")+e.GetType().Name;}
         }
         internal static List<Track> Shown()
         {
@@ -84,7 +84,7 @@ namespace StarlightCabaret
             var side=Sides[deck];
             if(side.Generation!=generation){if(loaded)UnityEngine.Object.Destroy(loaded);yield break;}
             side.Loading=false;
-            if(!loaded||loaded.length<.5f||loaded.loadState!=AudioDataLoadState.Loaded){side.Error="Не удалось открыть";Status="Не удалось открыть: "+track.Title;if(loaded)UnityEngine.Object.Destroy(loaded);yield break;}
+            if(!loaded||loaded.length<.5f||loaded.loadState!=AudioDataLoadState.Loaded){side.Error=L.T("Не удалось открыть");Status=L.T("Не удалось открыть: ")+track.Title;if(loaded)UnityEngine.Object.Destroy(loaded);yield break;}
             loaded.name=track.Title;
             if(Math.Abs(track.Seconds-loaded.length)>.5f){track.Seconds=loaded.length;lengths[track.Name+"|"+track.Size]=loaded.length;dirty=true;}
             var d=Mixer[deck];host.Silence(deck);var old=d.Clip;
@@ -98,7 +98,7 @@ namespace StarlightCabaret
             var m=Mixer;var d=m[deck];if(!d.Clip)return;if(d.Ended){d.Position=0;d.Ended=false;}
             if(!(m.A.Playing||m.B.Playing))m.Fader=deck==0?0:1;
             d.Playing=true;var side=Sides[deck];if(side.Fresh){side.Fresh=false;Played(side.Track);}
-            if(Sides[deck].Track!=null)Status="В эфире: "+Sides[deck].Track.Title;
+            if(Sides[deck].Track!=null)Status=L.T("В эфире: ")+Sides[deck].Track.Title;
         }
         static void Played(Track t){if(t==null)return;History.Remove(t);History.Add(t);if(History.Count>50)History.RemoveAt(0);}
         internal static void Toggle(int deck){var d=Mixer[deck];if(d.Playing)d.Playing=false;else Start(deck);}
@@ -155,7 +155,7 @@ namespace StarlightCabaret
             if(seconds<0)seconds=FadeSeconds;int live=Live,other=1-live;var side=Sides[other];var m=Mixer;
             if(side.Loading){Taken(side.Coming);pendingStart=(other,seconds);return;}
             if(side.Fresh&&m[other].Clip){Taken(side.Track);m[other].Position=m[other].CuePoint;Start(other);FadeTo(other,m[live].Playing?seconds:0);return;}
-            planned=null;var t=Upcoming(true);if(t==null){Status="Дальше ничего нет: очередь пуста";return;}
+            planned=null;var t=Upcoming(true);if(t==null){Status=L.T("Дальше ничего нет: очередь пуста");return;}
             pendingStart=(other,seconds);Load(other,t);
         }
         static (int deck,float seconds)? pendingStart;
@@ -188,10 +188,10 @@ namespace StarlightCabaret
         internal static float MixIn{get{var m=DjMixer.Live;if(m==null||!AutoMix)return float.NaN;var d=m[Live];if(!d.Playing||!d.Clip)return float.NaN;return d.Length-(float)d.Seconds-Mathf.Max(Mathf.Min(FadeSeconds,d.Length/3),.05f);}}
         internal static string NextLine()
         {
-            var next=NextTitle(out bool random);string what=random?"любой из "+(Queue.Count>0?"очереди":"папки"):next;var m=DjMixer.Live;
-            if(!AutoMix)return "Автомикс выкл"+(what!=null?" · далее: "+what:"");
-            if(what==null)return m!=null&&m[Live].Playing?"Автомикс · дальше ничего: трек кончится через "+Clock(m[Live].Length-(float)m[Live].Seconds):"Автомикс вкл · очередь пуста";
-            float mix=MixIn;return "Далее: "+what+(float.IsNaN(mix)?" · автомикс вкл":mix>0?" · сведение через "+Clock(mix):" · сведение идёт");
+            var next=NextTitle(out bool random);string what=random?L.T("любой из ")+(Queue.Count>0?L.T("очереди"):L.T("папки")):next;var m=DjMixer.Live;
+            if(!AutoMix)return L.T("Автомикс выкл")+(what!=null?L.T(" · далее: ")+what:"");
+            if(what==null)return m!=null&&m[Live].Playing?L.T("Автомикс · дальше ничего: трек кончится через ")+Clock(m[Live].Length-(float)m[Live].Seconds):L.T("Автомикс вкл · очередь пуста");
+            float mix=MixIn;return L.T("Далее: ")+what+(float.IsNaN(mix)?L.T(" · автомикс вкл"):mix>0?L.T(" · сведение через ")+Clock(mix):L.T(" · сведение идёт"));
         }
 
         // ---- what the hall hears, by name
@@ -206,7 +206,7 @@ namespace StarlightCabaret
             if(m==null)return;
             if(!atDesk)
             {
-                if(m.A.Playing||m.B.Playing||Sides.Any(s=>s.Loading))Stop(wasAtDesk?"Музыка на паузе: диджей отошёл от пульта":"");
+                if(m.A.Playing||m.B.Playing||Sides.Any(s=>s.Loading))Stop(wasAtDesk?L.T("Музыка на паузе: диджей отошёл от пульта"):"");
                 // The hall's display is taken down by the DJ who walked away (stepping off by F the server does it).
                 Report(false);
                 wasAtDesk=false;KeysActive=false;SaveSoon();return;
@@ -226,7 +226,7 @@ namespace StarlightCabaret
                 if(left<=Mathf.Max(fade,.05f)&&(side.Fresh||side.Loading))Next(fade);
             }
             // A deck that ran out: with nothing to follow the hall hears the microphone alone.
-            for(int i=0;i<2;i++)if(m[i].Ended&&!m[i].Playing){m[i].Ended=false;m[i].Position=0;Sides[i].Fresh=false;if(i==live&&!m[other].Playing&&!pendingStart.HasValue){if(AutoMix&&Upcoming(false)!=null)Next(0);else Status="Музыка закончилась";}}
+            for(int i=0;i<2;i++)if(m[i].Ended&&!m[i].Playing){m[i].Ended=false;m[i].Position=0;Sides[i].Fresh=false;if(i==live&&!m[other].Playing&&!pendingStart.HasValue){if(AutoMix&&Upcoming(false)!=null)Next(0);else Status=L.T("Музыка закончилась");}}
             Keys();Report();SaveSoon();
         }
 

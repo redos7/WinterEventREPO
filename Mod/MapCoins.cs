@@ -190,7 +190,7 @@ namespace StarlightCabaret
                 var mixed = PlayerAvatar.instance ? PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true) : null; if (mixed) voice.outputAudioMixerGroup = mixed.outputAudioMixerGroup;
                 voice.Play(); Destroy(voice.gameObject, ding.length + .2f);
             }
-            if (mine) SemiFunc.UIFocusText("Монета! +1 в кошелёк", Color.white, new Color(1f, .85f, .3f), 3f);
+            if (mine) SemiFunc.UIFocusText(L.T("Монета! +1 в кошелёк"), Color.white, new Color(1f, .85f, .3f), 3f);
         }
 
         // ---- what one has, as the game shows its money
@@ -198,7 +198,7 @@ namespace StarlightCabaret
         static string Coins(int n)
         {
             int a = Math.Abs(n) % 100, b = a % 10;
-            return n + " " + (a >= 11 && a <= 14 ? "монет" : b == 1 ? "монета" : b >= 2 && b <= 4 ? "монеты" : "монет");
+            return n + " " + (a >= 11 && a <= 14 ? L.T("монет") : b == 1 ? L.T("монета") : b >= 2 && b <= 4 ? L.T("монеты") : L.T("монет"));
         }
         // The coins one has are a stack of the game's own tokens: the column the shop shows for the cosmetic boxes found
         // (CosmeticTokenUI), copied with its token prefab and sounds and driven by CoinStackUI, one token a coin, each
