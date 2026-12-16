@@ -161,6 +161,256 @@ namespace StarlightCabaret
             Debug.Log("PASS stroke rewinds a tick without dropping the previous path's stride");
         }
 
+        // A constant root scale can still hide stretching in the animated
+        // skeleton or in coat vertices shared by opposing legs.
+        sealed class Proportions
+        {
+            readonly SkinnedMeshRenderer skin;
+            readonly Mesh mesh=new Mesh();
+            readonly List<Vector3> coat=new List<Vector3>();
+            readonly List<(Transform a,Transform b,float length)> links=new List<(Transform,Transform,float)>();
+            readonly List<(int a,int b,float length,float tolerance)> spans=new List<(int,int,float,float)>();
+            float worstLink, worstSkin;
+
+            internal Proportions(StallCatRig rig,List<Object> owned)
+            {
+                owned.Add(mesh);
+                skin=rig.Root.GetComponent<SkinnedMeshRenderer>();
+                var bones=skin.bones;
+                void Link(string from,string to)
+                {
+                    var a=Array.Find(bones,b=>b.name==from);
+                    var b=Array.Find(bones,j=>j.name==to);
+                    links.Add((a,b,Vector3.Distance(a.position,b.position)));
+                }
+                Link("Rump","Loin");
+                Link("Loin","Chest");
+                Link("Chest","Head");
+                for (int i=0;i<4;i++)
+                {
+                    Link("Thigh"+i,"Shin"+i);
+                    Link("Shin"+i,(i<2 ? "Paw" : "Hock")+i);
+                    if (i>=2) Link("Hock"+i,"Paw"+i);
+                }
+                // Locate landmarks once in the bind pose and follow the same
+                // vertices. A bounding box would include the tail and feet.
+                Bake();
+                int Nearest(Vector3 point)
+                {
+                    int id=0;
+                    for(int i=1;i<coat.Count;i++)
+                        if ((coat[i]-point).sqrMagnitude<(coat[id]-point).sqrMagnitude) id=i;
+                    return id;
+                }
+                void Span(Vector3 a,Vector3 b,float tolerance)
+                {
+                    int i=Nearest(a), j=Nearest(b);
+                    spans.Add((i,j,Distance(i,j),tolerance));
+                }
+                Span(new Vector3(0,.120f,0),new Vector3(0,.288f,0),.008f);
+                Span(new Vector3(-.068f,.211f,0),new Vector3(.070f,.211f,0),.006f);
+                Span(new Vector3(0,.135f,-.069f),new Vector3(0,.124f,.067f),.012f);
+            }
+
+            void Bake()
+            {
+                skin.BakeMesh(mesh,true);
+                mesh.GetVertices(coat);
+            }
+
+            float Distance(int a,int b) => skin.transform.TransformVector(coat[a]-coat[b]).magnitude;
+
+            internal void Check(bool checkCoat=false)
+            {
+                foreach(var link in links)
+                {
+                    float error=Mathf.Abs(Vector3.Distance(link.a.position,link.b.position)-link.length);
+                    if (!(error<.0001f)) throw new Exception($"Changed length of {link.a.name} to {link.b.name} by {error} m");
+                    worstLink=Mathf.Max(worstLink,error);
+                }
+                if (!checkCoat) return;
+                Bake();
+                foreach(var span in spans)
+                {
+                    float error=Mathf.Abs(Distance(span.a,span.b)-span.length);
+                    if (!(error<span.tolerance)) throw new Exception($"Coat stretched by {error} m between {span.a} and {span.b}");
+                    worstSkin=Mathf.Max(worstSkin,error);
+                }
+            }
+
+            internal void Report() => Debug.Log($"PASS body proportions, {links.Count} links within {1000*worstLink:F3} mm of bind length, maximum coat deviation {1000*worstSkin:F1} mm");
+        }
+
+        // Exercise the actual paw bones, including the final world-space pin.
+        // One long walk, a follow, a tight turn into pursuit, then the catch
+        // and a turn in the opposite direction to leave the ball.
+        static void CheckGaits(StallCatRig rig,Transform[] paws,Proportions proportions)
+        {
+            JObject Path(string mode,int start,int turn,int span,float x,float z,float endX,float endZ,float yaw,float heading) =>
+                new JObject {
+                    ["mode"]=mode,["start"]=start,["turn"]=turn,["span"]=span,
+                    ["from"]=new JArray(x,z),["to"]=new JArray(endX,endZ),["yaw"]=yaw,["heading"]=heading,
+                    ["actor"]=1,["prop"]=2,["side"]=0,["rolling"]=false
+                };
+            var paths=new[] {
+                Path("Explore",0,0,210,-2.15f,-2.72f,.01f,-2.72f,90,90),
+                Path("Follow",210,7,98,.01f,-2.72f,1.92f,-3.32f,90,107.44f),
+                Path("Chase",315,32,119,1.92f,-3.32f,-1.99f,-3.32f,107.44f,270),
+                Path("Pounce",466,0,69,-1.99f,-3.32f,-1.99f,-3.32f,270,270),
+                Path("Explore",535,22,115,-1.99f,-3.32f,-.88f,-4.74f,270,142)
+            };
+            var ball=new Vector3(-2.377f,.126f,-3.32f);
+            var baseline=new Vector3[13*30,4];
+            var bones=rig.Root.GetComponent<SkinnedMeshRenderer>().bones;
+            var chest=Array.Find(bones,b=>b.name=="Chest");
+            var joints=new[]{paws[0],paws[1],paws[2],paws[3],
+                Array.Find(bones,b=>b.name=="Hock2"),Array.Find(bones,b=>b.name=="Hock3")};
+            foreach(int fps in new[]{30,60,120})
+            {
+                var roam=new StallCatRoam();
+                StallCatRoute.Pose pose=default;
+                float firstStride=0, cadence=0, disagreement=0;
+                float clearance=1, sideGap=1, high=0, low=1;
+                int index=0, paired=0, chase=0, steps=0;
+                var previousRotation=new Quaternion[joints.Length];
+                float pivotRate=0, ankleRate=0;
+                bool forepawUp=false;
+                int swings=0, headDelay=0, noseDelay=0;
+                int nextPaw=-1;
+                Vector3 peaks=Vector3.zero;
+                Vector3Int peakFrame=Vector3Int.zero;
+                for(int frame=0;frame<13*fps;frame++)
+                {
+                    double time=frame/(double)fps;
+                    if (index+1<paths.Length && frame*50>=(int)paths[index+1]["start"]*fps) index++;
+                    pose=roam.Sample(paths[index],time,1f/fps,pose,frame>0);
+                    if (frame==fps) firstStride=pose.Stride;
+                    if (frame==3*fps) cadence=(pose.Stride-firstStride)*.5f;
+                    rig.Animate(pose,(float)time,1f/fps,roam.Hunting ? ball : (Vector3?)null,0,0,true);
+                    proportions.Check(fps==30);
+                    for(int j=0;j<joints.Length;j++)
+                    {
+                        var now=joints[j].rotation;
+                        float rate=frame==0 ? 0 : fps*Quaternion.Angle(previousRotation[j],now);
+                        previousRotation[j]=now;
+                        if (j>=4 && pose.Run>.8f) ankleRate=Mathf.Max(ankleRate,rate);
+                        if (j<4 && Mathf.Abs(pose.Turn)>.65f) pivotRate=Mathf.Max(pivotRate,rate);
+                    }
+                    int raised=0;
+                    for(int i=0;i<4;i++)
+                    {
+                        var at=paws[i].position;
+                        // Compare rendered bones at the same room times, including
+                        // the release of each planted paw and the catch.
+                        if (frame%(fps/30)==0)
+                        {
+                            int sample=frame/(fps/30);
+                            if (fps==30) baseline[sample,i]=at;
+                            else disagreement=Mathf.Max(disagreement,Vector3.Distance(baseline[sample,i],at));
+                        }
+                        if (at.y>pose.At.y+.026f*StallCatRig.Scale+.002f) raised|=1<<i;
+                        for(int j=0;j<i;j++)
+                        {
+                            float gap=Vector3.Distance(at,paws[j].position);
+                            clearance=Mathf.Min(clearance,gap);
+                            if (i==j+2) sideGap=Mathf.Min(sideGap,gap);
+                        }
+                    }
+                    if (time>.45 && time<3.9)
+                    {
+                        if (raised==15) throw new Exception($"Walk lost ground contact at {time}s");
+                        for(int i=0;i<4;i++) if ((pose.Falls & (1<<i))!=0)
+                        {
+                            // A hind paw lands before its own forepaw, then
+                            // the other side repeats the pair.
+                            if (nextPaw>=0 && i!=nextPaw)
+                                throw new Exception($"Walk at {time}s expected paw {nextPaw}, got {i}");
+                            nextPaw=i>=2 ? i-2 : 3-i;
+                            steps++;
+                        }
+                        // Compare peaks between consecutive forepaw lifts.
+                        // Average complete steps to allow for frame rounding.
+                        bool lifting=(raised&3)!=0;
+                        if (lifting && !forepawUp)
+                        {
+                            if (swings>0)
+                            {
+                                headDelay+=peakFrame.y-peakFrame.x;
+                                noseDelay+=peakFrame.z-peakFrame.y;
+                            }
+                            swings++;
+                            peaks=Vector3.negativeInfinity;
+                        }
+                        forepawUp=lifting;
+                        var sample=new Vector3(chest.position.y,rig.Head.position.y,rig.Head.forward.y);
+                        for(int j=0;j<3;j++) if (sample[j]>peaks[j])
+                        {
+                            peaks[j]=sample[j];
+                            peakFrame[j]=frame;
+                        }
+                    }
+                    if (time>7.6 && time<9)
+                    {
+                        chase++;
+                        if (raised==6 || raised==9) paired++;
+                        high=Mathf.Max(high,rig.Head.position.y);
+                        low=Mathf.Min(low,rig.Head.position.y);
+                    }
+                }
+                float ms=1000f/(fps*(swings-1));
+                float headMs=headDelay*ms, noseMs=noseDelay*ms;
+                if (!(swings>=10 && headMs>8 && headMs<80 && noseMs>12 && noseMs<100 &&
+                      ankleRate<2700 && pivotRate<1550))
+                    throw new Exception($"Gait timing at {fps} fps, delays {headMs}/{noseMs} ms, peak ankle and paw speeds {ankleRate}/{pivotRate} deg/s");
+                Debug.Log($"PASS {fps} fps head follows chest by {headMs:F1} ms, nose follows head by {noseMs:F1} ms, peak ankle {ankleRate:F0} and pivot paw {pivotRate:F0} deg/s");
+                if (!(cadence>1.55f && cadence<1.9f && disagreement<.004f))
+                    throw new Exception($"Stride at {fps} fps, {cadence} cycles/sec, paw difference from 30 fps {disagreement} m");
+                Debug.Log($"PASS {fps} fps steady walk {cadence:F2} cycles/sec, maximum paw difference from 30 fps {1000*disagreement:F1} mm");
+                if (!(clearance>.055f && sideGap>.068f && steps>=20 && paired>.72f*chase && high-low<.02f))
+                    throw new Exception($"Gait at {fps} fps, paw gaps {clearance}/{sideGap}, steps {steps}, diagonals {paired}/{chase}, head travel {high-low}");
+                Debug.Log($"PASS {fps} fps walk, pivot, pursuit and catch. Minimum paw gap {1000*clearance:F1} mm, same side {1000*sideGap:F1} mm, diagonal trot {paired}/{chase}, head travel {1000*(high-low):F1} mm");
+            }
+        }
+
+        // Bone pivots sit behind the toes. Sample the deformed coat against
+        // the actual sphere, including a low ball and a much larger lump.
+        static void CheckSnowContact(StallCatRig rig,List<Object> owned)
+        {
+            var skin=rig.Root.GetComponent<SkinnedMeshRenderer>();
+            var baked=new Mesh();
+            owned.Add(baked);
+            var points=new List<Vector3>();
+            float worst=0;
+            foreach (float radius in new[]{.085f,.11f,.145f,.21f,.28f})
+            foreach (float gap in new[]{.26f,.277f,.318f})
+            {
+                var feet=new StallCatGait();
+                var ball=new Vector3(0,radius+.016f,radius+gap);
+                float closest=float.PositiveInfinity;
+                for(int n=-10;n<=35;n++)
+                {
+                    float t=n*.02f;
+                    var p=new StallCatRoute.Pose {
+                        At=new Vector3(0,.016f,0), Elapsed=t,
+                        Mode=n<0 ? StallCatRoam.Intent.Chase : StallCatRoam.Intent.Pounce
+                    };
+                    feet.Apply(ref p,.02f);
+                    rig.Animate(p,t,.02f,ball,0,0,true);
+                    if (n<18) continue;
+                    skin.BakeMesh(baked,true);
+                    baked.GetVertices(points);
+                    var world=rig.Root.localToWorldMatrix;
+                    foreach (var point in points)
+                        closest=Mathf.Min(closest,(world.MultiplyPoint3x4(point)-ball).sqrMagnitude);
+                }
+                float error=Mathf.Sqrt(closest)-radius;
+                if (!(Mathf.Abs(error)<.006f))
+                    throw new Exception($"Pounce on radius {radius} at {gap} m missed by {error} m");
+                worst=Mathf.Max(worst,Mathf.Abs(error));
+            }
+            Debug.Log($"PASS 15 snowball sizes and approach distances, worst contact error {1000*worst:F1} mm");
+        }
+
         public static void Run()
         {
             CheckPlayback();
@@ -170,6 +420,7 @@ namespace StarlightCabaret
             try
             {
                 var rig = new StallCatRig(scene.transform, owned);
+                var proportions=new Proportions(rig,owned);
                 var route = new StallCatRoute();
                 if (!route.Sample(23).AtCounterCentre || !route.Sample(40).AtCounterCentre ||
                     route.Sample(43).AtCounterCentre || route.Sample(47).AtCounterCentre)
@@ -194,6 +445,7 @@ namespace StarlightCabaret
                     float time = frame / (float)hz;
                     var p = route.Sample(time);
                     rig.Animate(p, time, 1f/hz, null, 0, 0, true);
+                    proportions.Check();
                     int mode = p.Walk > .003f ? 1 : Mathf.Abs(p.Turn) > .003f ? 2 : 0;
                     float ground = p.At.y + .026f * StallCatRig.Scale;
                     for (int i = 0; i < paws.Length; i++)
@@ -422,6 +674,9 @@ namespace StarlightCabaret
                 }
                 if (!reachedBoot) throw new Exception("Camera tracking kept switching the target leg");
                 Debug.Log("PASS stationary visitor turns to watch without restarting approach");
+                CheckGaits(rig,paws,proportions);
+                proportions.Report();
+                CheckSnowContact(rig,owned);
             }
             finally
             {
