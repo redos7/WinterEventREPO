@@ -14,7 +14,67 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
+/// The longest single request line (its newline not counted). One longer line, or an unfinished one already longer,
+/// is refused and ends the session: that is a broken or hostile peer, not a busy one.
 const MAX_FRAME: usize = 65536;
+/// Unread input the world takes into memory at most. More stays in the socket, and behind it in the adapter's queue,
+/// which is the back-pressure; the world never holds an unbounded backlog. Sixty players' inputs are ~570 KB/s, so
+/// this is about half a second of them.
+const READ_AHEAD: usize = 262144;
+/// Time a pass may spend answering requests before it goes back to the tick. A backlog after a pause is worked off
+/// over a few passes without starving the simulation; at ~2 µs a request this is still thousands per pass.
+const ANSWER_BUDGET: Duration = Duration::from_millis(8);
+/// Splits the adapter's byte stream into request lines. The limit applies to one line, never to how many whole lines
+/// wait behind each other: a burst of small requests (sixty players' inputs after the world was held up for a
+/// moment) is a backlog to work off, not an oversized frame.
+struct Inbox {
+    buffer: Vec<u8>,
+    /// Start of the first unanswered line.
+    start: usize,
+    /// Everything from `start` to here is known to hold no newline.
+    scanned: usize,
+}
+#[derive(Debug, PartialEq)]
+struct FrameTooLarge;
+impl Inbox {
+    fn new() -> Self {
+        Inbox { buffer: Vec::new(), start: 0, scanned: 0 }
+    }
+    /// Bytes taken in and not yet answered.
+    fn unread(&self) -> usize {
+        self.buffer.len() - self.start
+    }
+    fn push(&mut self, bytes: &[u8]) {
+        if self.start > 0 && self.start >= self.buffer.len() / 2 {
+            self.buffer.drain(..self.start);
+            self.scanned -= self.start;
+            self.start = 0;
+        }
+        self.buffer.extend_from_slice(bytes);
+    }
+    /// The next whole line (newline included), None if only part of one has arrived.
+    fn next_line(&mut self) -> Result<Option<&[u8]>, FrameTooLarge> {
+        match self.buffer[self.scanned..].iter().position(|b| *b == b'\n') {
+            Some(at) => {
+                let end = self.scanned + at;
+                if end - self.start > MAX_FRAME {
+                    return Err(FrameTooLarge);
+                }
+                let line = &self.buffer[self.start..=end];
+                self.start = end + 1;
+                self.scanned = end + 1;
+                Ok(Some(line))
+            }
+            None => {
+                self.scanned = self.buffer.len();
+                if self.buffer.len() - self.start > MAX_FRAME {
+                    return Err(FrameTooLarge);
+                }
+                Ok(None)
+            }
+        }
+    }
+}
 /// A full room of sixty is some fifty kilobytes of state, more with long names: replies get room to spare.
 const MAX_REPLY: usize = 524288;
 static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -73,7 +133,7 @@ fn session(
             );
         }
     }
-    let mut buffer = Vec::new();
+    let mut inbox = Inbox::new();
     let mut outgoing = Vec::new();
     let mut offset = 0;
     let mut incoming = [0u8; 65536];
@@ -81,8 +141,30 @@ fn session(
     let mut next = Instant::now();
     let mut saved = Instant::now();
     let mut last_write = Instant::now();
+    // A pass held up this long (the machine busy, a slow save) is told on stderr, at most every ten seconds:
+    // what the world was doing when sixty players' inputs piled up.
+    let mut last_pass = Instant::now();
+    let mut last_told = Instant::now() - Duration::from_secs(10);
+    let mut save_took = Duration::ZERO;
+    let mut held_up = 0u32;
     while !STOP.load(std::sync::atomic::Ordering::Relaxed) {
         let now = Instant::now();
+        let gap = now - last_pass;
+        last_pass = now;
+        if gap > Duration::from_millis(100) {
+            held_up += 1;
+            if last_told.elapsed() >= Duration::from_secs(10) {
+                eprintln!(
+                    "ipc_pass_held_up ms={} last_save_ms={} unread={} unsent={} times={held_up}",
+                    gap.as_millis(),
+                    save_took.as_millis(),
+                    inbox.unread(),
+                    outgoing.len() - offset
+                );
+                last_told = Instant::now();
+                held_up = 0;
+            }
+        }
         let mut catchup = 0;
         while now >= next && catchup < 3 {
             engine.step();
@@ -93,38 +175,41 @@ fn session(
             next = now + step;
         }
         if saved.elapsed() >= Duration::from_secs(2) {
+            let saving = Instant::now();
             engine.save(state)?;
+            save_took = saving.elapsed();
             saved = Instant::now();
         }
         let mut progress = false;
-        match stream.read(&mut incoming) {
-            Ok(0) => break,
-            Ok(n) => {
-                progress = true;
-                buffer.extend_from_slice(&incoming[..n]);
-                if buffer.len() > MAX_FRAME {
-                    return Err("ipc_frame_too_large".into());
+        // Take in what has arrived, up to READ_AHEAD unanswered bytes; the rest waits in the socket.
+        while inbox.unread() < READ_AHEAD {
+            match stream.read(&mut incoming) {
+                Ok(0) => return Ok(()),
+                Ok(n) => {
+                    progress = true;
+                    inbox.push(&incoming[..n]);
                 }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) => return Err(e.into()),
             }
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
-                ) => {}
-            Err(e) => return Err(e.into()),
         }
         if offset > 65536 {
             outgoing.drain(..offset);
             offset = 0;
         }
-        for _ in 0..256 {
-            let Some(end) = buffer.iter().position(|b| *b == b'\n') else {
-                break;
+        // Answer every whole request that is here, in order (each one is waited for by the adapter), for at most
+        // ANSWER_BUDGET; what is left is answered on the next pass, right after the tick.
+        let answering = Instant::now();
+        loop {
+            let line = match inbox.next_line() {
+                Ok(Some(line)) => line,
+                Ok(None) => break,
+                Err(FrameTooLarge) => return Err("ipc_frame_too_large".into()),
             };
-            let line = buffer.drain(..=end).collect::<Vec<_>>();
             // Undecodable or oversized exchanges are answered under their own
             // id; they never end the shared session (see Engine::reply).
-            let bytes = engine.reply(&line, MAX_REPLY);
+            let bytes = engine.reply(line, MAX_REPLY);
             if outgoing.len() == offset {
                 outgoing.clear();
                 offset = 0;
@@ -136,8 +221,11 @@ fn session(
             outgoing.extend_from_slice(&bytes);
             outgoing.push(b'\n');
             progress = true;
+            if answering.elapsed() >= ANSWER_BUDGET {
+                break;
+            }
         }
-        if offset < outgoing.len() {
+        while offset < outgoing.len() {
             match stream.write(&outgoing[offset..]) {
                 Ok(0) => return Err("ipc_write_closed".into()),
                 Ok(n) => {
@@ -145,13 +233,12 @@ fn session(
                     progress = true;
                     last_write = Instant::now();
                 }
-                Err(e)
-                    if matches!(
-                        e.kind(),
-                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
-                    ) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
                 Err(e) => return Err(e.into()),
             }
+        }
+        if offset < outgoing.len() {
             if last_write.elapsed() > Duration::from_secs(5) {
                 return Err("ipc_reader_stalled".into());
             }
@@ -247,5 +334,52 @@ fn main() {
     if let Err(e) = run() {
         eprintln!("native_failed: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn lines(inbox: &mut Inbox) -> Result<Vec<Vec<u8>>, FrameTooLarge> {
+        let mut out = Vec::new();
+        while let Some(line) = inbox.next_line()? {
+            out.push(line.to_vec());
+        }
+        Ok(out)
+    }
+    #[test]
+    fn a_backlog_of_small_lines_far_past_one_frame_is_all_read() {
+        let mut inbox = Inbox::new();
+        let one = format!("{{\"v\":1,\"id\":1,\"command\":{{\"op\":\"input\",\"pad\":\"{}\"}}}}\n", "x".repeat(150));
+        let burst = one.repeat(4000); // ~770 KB: twelve times the frame limit
+        // Arrives in arbitrary slices, cut mid-line, as a socket hands it over.
+        let mut got = 0;
+        for chunk in burst.as_bytes().chunks(65536) {
+            inbox.push(chunk);
+            got += lines(&mut inbox).unwrap().len();
+        }
+        assert_eq!(got, 4000);
+        assert_eq!(inbox.unread(), 0);
+        assert!(inbox.buffer.len() < 2 * 65536, "consumed input is released");
+    }
+    #[test]
+    fn one_line_longer_than_a_frame_is_refused() {
+        let mut inbox = Inbox::new();
+        inbox.push(b"{\"ok\":1}\n");
+        inbox.push(&vec![b'a'; MAX_FRAME + 1]);
+        assert_eq!(inbox.next_line().unwrap().unwrap(), b"{\"ok\":1}\n");
+        // Unfinished and already too long: refused before its end arrives.
+        assert_eq!(inbox.next_line(), Err(FrameTooLarge));
+        let mut inbox = Inbox::new();
+        let mut big = vec![b'a'; MAX_FRAME + 1];
+        big.push(b'\n');
+        inbox.push(&big);
+        assert_eq!(inbox.next_line(), Err(FrameTooLarge));
+        // Exactly the limit is still one frame.
+        let mut inbox = Inbox::new();
+        let mut edge = vec![b'a'; MAX_FRAME];
+        edge.push(b'\n');
+        inbox.push(&edge);
+        assert_eq!(inbox.next_line().unwrap().unwrap().len(), MAX_FRAME + 1);
     }
 }

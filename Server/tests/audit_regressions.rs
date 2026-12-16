@@ -354,3 +354,124 @@ fn real_process_answers_an_oversized_status_instead_of_dropping_everyone() {
     let reply = ask(json!({"op":"snapshot","room":"room-4"}));
     assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 60);
 }
+
+/// Sixty players in one room over the real socket; returns the next free request id.
+fn full_room(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>) -> u64 {
+    let mut id = 0u64;
+    let mut ask = |command: Value| {
+        id += 1;
+        let line = serde_json::to_string(&json!({"v":1,"id":id,"command":command})).unwrap();
+        call(stream, reader, &line)
+    };
+    assert_eq!(ask(json!({"op":"create","room":"r"}))["ok"], true);
+    assert_eq!(ask(json!({"op":"open","room":"r","open":true}))["ok"], true);
+    for actor in 1..=60 {
+        assert_eq!(ask(json!({"op":"join","room":"r","actor":actor,"name":format!("p{actor}")}))["ok"], true);
+    }
+    id + 1
+}
+/// `count` inputs, sixty players' worth in turn, as the adapter forwards them (~110 bytes each).
+fn inputs(first_id: u64, count: u64) -> Vec<u8> {
+    let mut out = Vec::new();
+    for k in 0..count {
+        let actor = k % 60 + 1;
+        let line = json!({"v":1,"id":first_id + k,"command":{"op":"input","room":"r","actor":actor,
+            "input":{"seq":k / 60 + 1,"direction":[0.6,0.8],"yaw":(k % 360) as f64,"sprint":k % 3 == 0}}});
+        out.extend_from_slice(serde_json::to_string(&line).unwrap().as_bytes());
+        out.push(b'\n');
+    }
+    out
+}
+/// Sends `bytes` from a thread (a held-up world cannot take them all at once) and reads `count` replies in order.
+fn burst(stream: &UnixStream, reader: &mut BufReader<UnixStream>, bytes: Vec<u8>, first_id: u64, count: u64, hold: Option<u32>) {
+    // Like the adapter (native_wire.hpp): 2 MB socket buffers. With the macOS default of 8 KB a sender can never
+    // get more than 8 KB ahead of the world, and the backlog this is about cannot form.
+    use std::os::unix::io::AsRawFd;
+    for option in [libc::SO_SNDBUF, libc::SO_RCVBUF] {
+        let size: libc::c_int = 2 * 1024 * 1024;
+        let set = unsafe {
+            libc::setsockopt(stream.as_raw_fd(), libc::SOL_SOCKET, option,
+                &size as *const libc::c_int as *const libc::c_void, std::mem::size_of::<libc::c_int>() as libc::socklen_t)
+        };
+        assert_eq!(set, 0);
+    }
+    let mut writer = stream.try_clone().unwrap();
+    let sender = std::thread::spawn(move || writer.write_all(&bytes).unwrap());
+    if let Some(pid) = hold {
+        // The world held up as by a long save or a busy machine, while the inputs keep coming.
+        std::thread::sleep(Duration::from_millis(400));
+        unsafe { libc::kill(pid as i32, libc::SIGCONT) };
+    }
+    for k in 0..count {
+        let mut reply = String::new();
+        assert!(reader.read_line(&mut reply).unwrap() > 0, "session closed after {k} of {count} replies");
+        let reply: Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(reply["id"], first_id + k, "{reply}");
+        assert_eq!(reply["ok"], true, "{reply}");
+    }
+    sender.join().unwrap();
+}
+
+#[test]
+fn real_process_works_off_a_burst_of_inputs_far_past_one_frame() {
+    let (_server, mut stream) = server("burst");
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let first = full_room(&mut stream, &mut reader);
+    // 6000 inputs (two seconds of sixty players) in one write: ~10 x the 64 KB frame limit.
+    let bytes = inputs(first, 6000);
+    assert!(bytes.len() > 10 * 65536, "{}", bytes.len());
+    burst(&stream, &mut reader, bytes, first, 6000, None);
+    let reply = call(&mut stream, &mut reader, &format!(r#"{{"v":1,"id":{},"command":{{"op":"snapshot","room":"r"}}}}"#, first + 6000));
+    assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 60, "nobody was dropped");
+}
+
+#[test]
+fn real_process_keeps_the_session_through_a_pause_with_inputs_piling_up() {
+    let (server, mut stream) = server("pause");
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let first = full_room(&mut stream, &mut reader);
+    let pid = server.child.id();
+    unsafe { libc::kill(pid as i32, libc::SIGSTOP) };
+    // 1500 inputs (half a second of sixty players, ~170 KB) arrive while the world is stopped.
+    let bytes = inputs(first, 1500);
+    assert!(bytes.len() > 2 * 65536);
+    burst(&stream, &mut reader, bytes, first, 1500, Some(pid));
+    let reply = call(&mut stream, &mut reader, &format!(r#"{{"v":1,"id":{},"command":{{"op":"snapshot","room":"r"}}}}"#, first + 1500));
+    assert_eq!(reply["data"]["players"].as_array().unwrap().len(), 60, "nobody was dropped");
+    // The next ordinary request is answered at once: the backlog is gone.
+    let asked = Instant::now();
+    let reply = call(&mut stream, &mut reader, &format!(r#"{{"v":1,"id":{},"command":{{"op":"ping"}}}}"#, first + 1501));
+    assert_eq!(reply["ok"], true);
+    assert!(asked.elapsed() < Duration::from_millis(500), "{:?}", asked.elapsed());
+}
+
+#[test]
+fn real_process_refuses_one_oversized_frame_and_takes_the_adapter_back() {
+    let (server, mut stream) = server("huge");
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    assert_eq!(call(&mut stream, &mut reader, r#"{"v":1,"id":1,"command":{"op":"ping"}}"#)["ok"], true);
+    // One request line longer than the 64 KB a frame may be: a broken peer, the session ends.
+    let big = format!(r#"{{"v":1,"id":2,"command":{{"op":"ping","pad":"{}"}}}}"#, "x".repeat(70000));
+    let mut writer = stream.try_clone().unwrap();
+    let sender = std::thread::spawn(move || {
+        let _ = writer.write_all(big.as_bytes());
+        let _ = writer.write_all(b"\n");
+    });
+    let mut reply = String::new();
+    let n = reader.read_line(&mut reply).unwrap_or(0);
+    assert_eq!(n, 0, "an oversized frame was answered: {reply}");
+    let _ = sender.join();
+    // The world itself stays up and serves the adapter's next connection.
+    let socket = server.dir.join("state/bridge.sock");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut again = loop {
+        if let Ok(s) = UnixStream::connect(&socket) {
+            s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            break s;
+        }
+        assert!(Instant::now() < deadline, "world did not take a new session");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let mut reader = BufReader::new(again.try_clone().unwrap());
+    assert_eq!(call(&mut again, &mut reader, r#"{"v":1,"id":3,"command":{"op":"ping"}}"#)["ok"], true);
+}
