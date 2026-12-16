@@ -39,8 +39,7 @@ namespace StarlightCabaret
         internal static float TickHz=PhysicsTickHz;
         internal static int Timestamp => Active ? unchecked((int)(Instance.serverTick * (1000.0 / TickHz) + Mathf.Min(.25f, Time.unscaledTime - Instance.received) * 1000)) : 0;
         ConfigEntry<bool> enabledSetting;
-        ConfigEntry<string> hostSetting,roomSetting;
-        ConfigEntry<int> portSetting;
+        CabaretServerConfig.Server server;
         LoadBalancingClient client;
         ConnectionHandler keepAlive;
         NativeCabaretVoice voice;
@@ -130,10 +129,8 @@ namespace StarlightCabaret
         internal static void Install(CabaretPlugin plugin)
         {
             Instance=plugin.gameObject.AddComponent<NativeCabaretClient>();
-            Instance.enabledSetting=plugin.Config.Bind("Native server","Enabled",true,"Use the server-authoritative Event Server connection.");
-            Instance.hostSetting=plugin.Config.Bind("Native server","Host","event.srv.test","Event Server NameServer host.");
-            Instance.portSetting=plugin.Config.Bind("Native server","Port",27000,"Event Server UDP NameServer port.");
-            Instance.roomSetting=plugin.Config.Bind("Native server","Room","","Native server-managed room.");
+            // (2.29 rc) No server is built in: see CabaretServerConfig (cfg Host > sidecar > none).
+            CabaretServerConfig.Bind(plugin.Config);Instance.enabledSetting=CabaretServerConfig.Enabled;
             // (2.25 reg) The foresight of other riders' bodies aboard the express (2.25 c) is off by default: in game it made the
             // own corrections worse near another rider (content225/motion.md, rides at 0 and 120 ms), not better.
             NativeMotionPrediction.ForeseeRiders=plugin.Config.Bind("Motion","Foresee riders aboard",false,"Experimental: predict bumping into other riders on the express. Off by default (measured worse).").Value;
@@ -164,7 +161,9 @@ namespace StarlightCabaret
         void Begin(CabaretJoinButton button)
         {
             if (requested || !button.Control.IsInteractable() || !SemiFunc.IsMainMenu() || !enabledSetting.Value) return;
-            if(portSetting.Value<1||portSetting.Value>65533||string.IsNullOrWhiteSpace(hostSetting.Value)){status="Неверный адрес сервера";return;}
+            var chosen=CabaretServerConfig.Resolve(out var problem);
+            if(chosen==null){CabaretServerConfig.Explain(problem);return;}
+            server=chosen;var host=chosen.Host;
             var menu=Object.FindFirstObjectByType<MenuPageMain>();if(menu){foreach(var b in menu.GetComponentsInChildren<Button>(false))if(b.interactable){blockedButtons.Add(b);b.interactable=false;}foreach(var e in menu.GetComponentsInChildren<MenuSelectableElement>(false))if(e.interactable){blockedOptions.Add(e);e.interactable=false;}}
             button.PlayChime();
             checkingButton = button;
@@ -178,9 +177,9 @@ namespace StarlightCabaret
             var platform=PlatformManager.instance;
             client.NickName=platform&&platform.IsInitialised()?platform.GetUsername():Environment.MachineName;
             client.AuthValues=new AuthenticationValues();
-            client.AddressRewriter=(address,server)=>server==ServerConnection.NameServer?address:hostSetting.Value+address.Substring(address.LastIndexOf(':'));
+            client.AddressRewriter=(address,kind)=>kind==ServerConnection.NameServer?address:host+address.Substring(address.LastIndexOf(':'));
             var app=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
-            app.Server=hostSetting.Value;app.Port=portSetting.Value;app.UseNameServer=true;app.FixedRegion="europe";app.Protocol=ConnectionProtocol.Udp;app.AuthMode=AuthModeOption.Auth;app.EnableProtocolFallback=false;app.ProxyServer=null;
+            app.Server=host;app.Port=chosen.Port;app.UseNameServer=true;app.FixedRegion="europe";app.Protocol=ConnectionProtocol.Udp;app.AuthMode=AuthModeOption.Auth;app.EnableProtocolFallback=false;app.ProxyServer=null;
             app.AppVersion=DataDirector.instance.PhotonVersionGet()+".native1";
             status="Подключение к серверу…";
             if(!client.ConnectUsingSettings(app))Fail("Could not start native connection");
@@ -189,7 +188,7 @@ namespace StarlightCabaret
         {
             // Only what has come: what goes, goes at the end of the frame (LateUpdate).
             if(client!=null)while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
-            if(requested&&!active&&!choosing&&Time.unscaledTime>deadline){Fail("Native handshake timed out");return;}
+            if(requested&&!active&&!choosing&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server));return;}
             if(!Active)return;
             float quiet=Time.unscaledTime-received;
             if(quiet>QuietGiveUp){Fail("Native world state stopped arriving");return;}
@@ -565,14 +564,14 @@ namespace StarlightCabaret
             if(StatsManager.instance&&oldSave!=null)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").SetValue(StatsManager.instance,oldSave);
             yield return null;
             if(closing!=null){closing.RemoveCallbackTarget(this);closing.Disconnect();closing.Service();closing.LoadBalancingPeer.StopThread();}
-            if(RunManager.instance){GameManager.instance.SetGameMode(0);RunManager.instance.levelCurrent=RunManager.instance.levelMainMenu;if(error!=null)MenuManager.instance.PagePopUpScheduled("Native Event Server",Color.red,error,"OK",false);SceneManager.LoadSceneAsync("Reload");}
+            if(RunManager.instance){GameManager.instance.SetGameMode(0);RunManager.instance.levelCurrent=RunManager.instance.levelMainMenu;if(error!=null)MenuManager.instance.PagePopUpScheduled(server?.Name??"Event server",Color.red,error,"OK",false);SceneManager.LoadSceneAsync("Reload");}
         }
         void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
         void OnGUI(){if(!requested||!enabledSetting.Value)return;
             if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Сервер событий • выберите комнату");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("Открытых комнат нет. Вход открывает администратор.");GUILayout.EndScrollView();if(GUILayout.Button("Назад",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
             // Only while it is getting in: once in the room this box stood over the game's own top left all evening (the
             // players and their count are on the pause menu's «Игроки» page).
-            if(!Active)GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"СЕРВЕР СОБЫТИЙ • "+status);
+            if(!Active)GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"СЕРВЕР СОБЫТИЙ"+(server!=null?" · "+server.Name:"")+" • "+status);
         }
         public void OnConnected(){}
         public void OnConnectedToMaster(){status="Загрузка списка комнат…";choosing=true;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");}
@@ -580,7 +579,7 @@ namespace StarlightCabaret
         public void OnJoinedLobby(){}
         public void OnLeftLobby(){}
         public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> stats){}
-        public void OnRoomListUpdate(List<RoomInfo> updates){foreach(var room in updates){if(room.RemovedFromList)rooms.Remove(room.Name);else if(room.CustomProperties["native_protocol"] is int p&&p==1)rooms[room.Name]=room;}if(choosing&&!string.IsNullOrWhiteSpace(roomSetting.Value)&&rooms.TryGetValue(roomSetting.Value,out var preferred)&&preferred.IsOpen)JoinNativeRoom(preferred.Name);}
+        public void OnRoomListUpdate(List<RoomInfo> updates){foreach(var room in updates){if(room.RemovedFromList)rooms.Remove(room.Name);else if(room.CustomProperties["native_protocol"] is int p&&p==1)rooms[room.Name]=room;}if(choosing&&!string.IsNullOrWhiteSpace(server?.Room)&&rooms.TryGetValue(server.Room,out var preferred)&&preferred.IsOpen)JoinNativeRoom(preferred.Name);}
 
         public void OnJoinedRoom()
         {
@@ -610,7 +609,7 @@ namespace StarlightCabaret
             if(data.Sender!=0)return;
             if(data.Code==191){if(active&&data.CustomData is string presence)NativePresence.Observe(presence,client.LocalPlayer.ActorNumber);return;}
             if((data.Code==183||data.Code==185)&&data.CustomData is byte[] motion){ApplyMotion(motion);return;}
-            if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,hostSetting.Value,portSetting.Value,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
+            if(data.Code==184&&active&&data.CustomData is string capability){try{var grant=JObject.Parse(capability);if((int)grant["actor"]!=client.LocalPlayer.ActorNumber||(string)grant["room"]!=client.CurrentRoom.Name+"_voice_")return;if(voice)voice.Close();voice=NativeCabaretVoice.Connect(gameObject,server.Host,server.Port,(string)grant["room"],(string)grant["ticket"]);}catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice setup failed: "+e.GetType().Name);}return;}
             if(data.Code==188){if(active&&data.CustomData is byte[] props)NativeProps.Observe(props,epoch);return;}
             if((data.Code==189||data.Code==190)&&data.CustomData is byte[] packed)
             {
@@ -765,7 +764,7 @@ namespace StarlightCabaret
             client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
             if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
         }
-        public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail("Native transport disconnected: "+cause);}
+        public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail((active?null:CabaretServerConfig.Unreachable(cause,server))??"Native transport disconnected: "+cause);}
         public void OnJoinRoomFailed(short code,string error)=>Fail("Native join failed: "+error);
         public void OnCreateRoomFailed(short code,string error)=>Fail(error);
         public void OnJoinRandomFailed(short code,string error)=>Fail(error);
