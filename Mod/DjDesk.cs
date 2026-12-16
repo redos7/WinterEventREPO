@@ -339,7 +339,7 @@ namespace StarlightCabaret
                 +"|"+DjDeck.Sides[0].Track?.Path+"|"+DjDeck.Sides[1].Track?.Path;
             if(now==listSignature)return;listSignature=now;
             foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}rows.Clear();rowStrips.Clear();
-            libraryTitle.text=DjDeck.Filter.Length>0?L.T("ПОИСК «")+DjDeck.Filter+"» · "+shown.Count+L.T(" из ")+DjDeck.Tracks.Count:L.T("БИБЛИОТЕКА · ")+DjDeck.Tracks.Count;
+            libraryTitle.text=DjDeck.Filter.Length>0?L.T("ПОИСК «")+DjDeck.Filter+L.Close+" · "+shown.Count+L.T(" из ")+DjDeck.Tracks.Count:L.T("БИБЛИОТЕКА · ")+DjDeck.Tracks.Count;
             libraryKeys.Show(1,DjDeck.Filter.Length>0);libraryKeys.Snap();
             if(DjDeck.Tracks.Count==0){Row(libraryArea,0,L.T("Музыки нет: положите ogg, mp3 или wav в папку"),null);Row(libraryArea,1,DjDeck.Folder,null);}
             else if(shown.Count==0)Row(libraryArea,0,L.T("Ничего не нашлось"),null);
@@ -435,7 +435,7 @@ namespace StarlightCabaret
             bottom.Say(4,DjDeck.AutoMix?L.T("Автомикс: да"):L.T("Автомикс: нет"));
             queueKeys.Say(0,DjDeck.Shuffle?L.T("Вперемешку"):L.T("По порядку"));queueKeys.Say(1,DjDeck.Repeat==0?L.T("Повтор: нет"):DjDeck.Repeat==1?L.T("Повтор: трек"):L.T("Повтор: всё"));
             string say=!StageRoles.Supported?L.T("Этот сервер не знает ролей"):(string)StageRoles.Mine?["role"]?["kind"]!="dj"?L.T("Пульт только для диджея"):!desk?L.T("Вы не за пультом — зал не слышит. Встаньте за пульт: F"):DjDeck.Status;
-            string onAir=DjDeck.OnAir;Set(status,onAir.Length>0&&desk?L.T("В ЗАЛЕ: «")+onAir+"»"+(say.Length>0&&!say.StartsWith(L.T("В эфире"))?"  ·  "+say:""):say);
+            string onAir=DjDeck.OnAir;Set(status,onAir.Length>0&&desk?L.T("В ЗАЛЕ: «")+onAir+L.Close+(say.Length>0&&!say.StartsWith(L.T("В эфире"))?"  ·  "+say:""):say);
         }
         static void Set(TextMeshProUGUI t,string text){if(t&&t.text!=text)t.text=text;}
         void Labels(){bottom.Say(4,DjDeck.AutoMix?L.T("Автомикс: да"):L.T("Автомикс: нет"));queueKeys.Say(0,DjDeck.Shuffle?L.T("Вперемешку"):L.T("По порядку"));queueKeys.Say(1,L.T("Повтор: всё"));mixKeys.Say(0,L.T("Микрофон: вкл"));}

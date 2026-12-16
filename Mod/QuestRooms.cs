@@ -410,7 +410,7 @@ namespace StarlightCabaret
         internal static string ResultLine(JObject quest,int team,string title,JObject fin)
         {
             var t=quest["teams"]?.FirstOrDefault(x=>(int)x["id"]==team);string name=(string)t?["name"];
-            string who=string.IsNullOrEmpty(name)?L.T("Команда ")+team:L.T("Команда «")+name.Replace("<","‹")+"»";int seconds=(int?)fin["seconds"]??0,mistakes=(int?)fin["mistakes"]??0;
+            string who=string.IsNullOrEmpty(name)?L.T("Команда ")+team:L.T("Команда «")+name.Replace("<","‹")+L.Close;int seconds=(int?)fin["seconds"]??0,mistakes=(int?)fin["mistakes"]??0;
             if((string)fin["outcome"]!="solved")return who+(title!=null?" · "+title:"")+L.T(" · <color=#FF8A6A>время вышло</color>");
             return who+(title!=null?" · "+title:"")+" · "+seconds/60+":"+(seconds%60).ToString("00")+" · "+(mistakes==0?L.T("без ошибок"):L.T("ошибок ")+mistakes)+" · <color=#FFD15A>+"+(int?)fin["points"]+"</color>"
                 +((bool?)fin["record"]==true?L.T("\n<color=#FFD15A>Рекорд комнаты")+((bool?)fin["alltime"]==true?L.T(" за всё время"):L.T(" вечера"))+"!</color>":"");
