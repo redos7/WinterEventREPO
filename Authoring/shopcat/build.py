@@ -116,6 +116,13 @@ def fit(p, tris):
     skull = np.column_stack((.315*(x+.52), .342+.292*(y-.428), .140+.299*(z-.39)))
     rest = stand+(skull-stand)*head[:, None]
     rest[tail] = np.column_stack((.275*(x[tail]+.28), .253*(y[tail]+.891), .282*(z[tail]+.052)))
+    # The inner thighs blend into a continuous belly on this sculpt.
+    # Keep those vertices on the spine instead of averaging the two
+    # opposing strides. Below the armpits the legs keep their full weight.
+    lateral = ramp(abs(rest[:, 0]), .012, .058)
+    limb = lateral * ramp(abs(rest[:, 2]), .022, .068)
+    leg *= 1 - ramp(rest[:, 1], .081, .123) * (1-limb)
+    leg *= 1 - .6*ramp(rest[:, 1], .115, .2)
     bone('Rump', (0,.209,-.093))
     bone('Loin', (0,.213,0), 'Rump')
     bone('Chest', (0,.216,.094), 'Rump')
