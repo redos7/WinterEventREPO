@@ -1186,7 +1186,7 @@
   },
   "deskpeople.57ec5d95": {
    "ru": "Все в зале",
-   "en": "Everyone is in the hall"
+   "en": "All in the hall"
   },
   "deskpeople.5e1dd3ee": {
    "ru": "нажмите строку в списке",
@@ -2206,7 +2206,7 @@
   },
   "excursiontrain.2e26ab26": {
    "ru": "Вагон полон или готовится",
-   "en": "The carriage is full or getting ready"
+   "en": "Carriage full or not ready"
   },
   "excursiontrain.3b0a6e70": {
    "ru": "На перроне нет места",
@@ -3110,7 +3110,7 @@
   },
   "questconsole2.2262976f": {
    "ru": "Салют уже идёт",
-   "en": "Fireworks are already going"
+   "en": "Fireworks already on"
   },
   "questconsole2.24d2efd7": {
    "ru": "Поиск сейчас не идёт",
@@ -3238,7 +3238,7 @@
   },
   "questcurling.910cf55a": {
    "ru": " · только центр и середина",
-   "en": " · only the centre and the middle count"
+   "en": " · centre and middle only"
   },
   "questcurling.92ca438b": {
    "ru": "Энд: никому",
@@ -3314,7 +3314,7 @@
   },
   "questguidance.1630012b": {
    "ru": "Луч дошёл · займите плиты вместе",
-   "en": "The beam is through · take the plates together"
+   "en": "Beam through · all plates together"
   },
   "questguidance.1f21f44b": {
    "ru": "Сверьте наряд и направление с чертежом. Отойдите от снеговика.",
@@ -3474,7 +3474,7 @@
   },
   "questguidance.aaed5660": {
    "ru": "Диктуйте размеры и наряд с чертежа",
-   "en": "Read out the sizes and outfit from the blueprint"
+   "en": "Read the blueprint: sizes, outfit"
   },
   "questguidance.acdabd44": {
    "ru": "Этап ",
@@ -3594,7 +3594,7 @@
   },
   "questguidance.f08c2cf1": {
    "ru": "Сверьте костюмы и лицо с доской",
-   "en": "Match the costumes and the face to the board"
+   "en": "Match costumes and face to the board"
   },
   "questguidance.f1cd0977": {
    "ru": "бросайте из-за черты",
@@ -3602,7 +3602,7 @@
   },
   "questguidance.f3a63614": {
    "ru": "Луч дошёл · встаньте на одну плиту",
-   "en": "The beam is through · stand on one plate"
+   "en": "Beam through · all on one plate"
   },
   "questguidance.f6a0e9f3": {
    "ru": "откройте ящик",
@@ -3630,7 +3630,7 @@
   },
   "questguidance2.0693b66d": {
    "ru": "Вода пошла · не трогайте трубы",
-   "en": "The water's flowing · leave the pipes alone"
+   "en": "Water flowing · hands off the pipes"
   },
   "questguidance2.110b4e8f": {
    "ru": "Диктуйте цифры",
@@ -4210,7 +4210,7 @@
   },
   "questrooms.e394a7ee": {
    "ru": "\n<size=70%>Каталог читают с галереи</size>",
-   "en": "\n<size=70%>The catalogue is read from the gallery</size>"
+   "en": "\n<size=70%>The gallery reads the catalogue</size>"
   },
   "questrooms.ea5674c4": {
    "ru": "Латунная шестерня",
@@ -4338,7 +4338,7 @@
   },
   "questrooms2.672058a7": {
    "ru": "Луч дошёл · ",
-   "en": "The beam is through · "
+   "en": "Beam through · "
   },
   "questrooms2.69dc6928": {
    "ru": "\nОтпустите сундук на постаменте",
@@ -4350,7 +4350,7 @@
   },
   "questrooms2.863f30c4": {
    "ru": "Вода пошла · удержите поток",
-   "en": "The water's flowing · keep it going"
+   "en": "Water flowing · keep it going"
   },
   "questrooms2.9c4a535d": {
    "ru": "\nОшибётесь — знаки поменяются местами",
@@ -5254,11 +5254,11 @@
   },
   "spot.10": {
    "ru": "Пошарить на часах",
-   "en": "Feel around on top of the clock"
+   "en": "Search the clock top"
   },
   "spot.11": {
    "ru": "Пошарить на шкафу",
-   "en": "Feel around on top of the wardrobe"
+   "en": "Search the wardrobe top"
   },
   "spot.12": {
    "ru": "Приподнять край ковра",

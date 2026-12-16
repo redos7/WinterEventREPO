@@ -169,7 +169,7 @@
 = ваш
 > yours
 = \n<size=70%>Каталог читают с галереи</size>
-> \n<size=70%>The catalogue is read from the gallery</size>
+> \n<size=70%>The gallery reads the catalogue</size>
 = Латунная шестерня
 > Brass gear
 = \n<size=80%>Подсказка: 
