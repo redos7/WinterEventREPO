@@ -131,6 +131,7 @@ namespace StarlightCabaret
             Instance=plugin.gameObject.AddComponent<NativeCabaretClient>();
             // (2.29 rc) No server is built in: see CabaretServerConfig (cfg Host > sidecar > none).
             CabaretServerConfig.Bind(plugin.Config);Instance.enabledSetting=CabaretServerConfig.Enabled;
+            RoomPasswords.Init(plugin.Config);
             // (2.25 reg) The foresight of other riders' bodies aboard the express (2.25 c) is off by default: in game it made the
             // own corrections worse near another rider (content225/motion.md, rides at 0 and 120 ms), not better.
             NativeMotionPrediction.ForeseeRiders=plugin.Config.Bind("Motion","Foresee riders aboard",false,"Experimental: predict bumping into other riders on the express. Off by default (measured worse).").Value;
@@ -188,7 +189,8 @@ namespace StarlightCabaret
         {
             // Only what has come: what goes, goes at the end of the frame (LateUpdate).
             if(client!=null)while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
-            if(requested&&!active&&!choosing&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server));return;}
+            if(passwordRetry.HasValue&&!RoomPasswordPrompt.IsOpen&&!returning){var r=passwordRetry.Value;passwordRetry=null;AskPassword(r.room,r.code,r.message);}
+            if(requested&&!active&&!choosing&&!RoomPasswordPrompt.IsOpen&&!passwordRetry.HasValue&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server));return;}
             if(!Active)return;
             float quiet=Time.unscaledTime-received;
             if(quiet>QuietGiveUp){Fail("Native world state stopped arriving");return;}
@@ -550,7 +552,7 @@ namespace StarlightCabaret
         void Fail(string error){if(returning)return;status=error;Debug.LogWarning("[Native Cabaret] "+error);StartCoroutine(Leave(error));}
         IEnumerator Leave(string error)
         {
-            if(returning)yield break;NativePresence.Clear();returning=true;foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;choosing=false;rooms.Clear();
+            if(returning)yield break;NativePresence.Clear();returning=true;passwordRetry=null;passwordEnter=null;joinPassword=null;joinRoom=null;RoomPasswordPrompt.CloseIfOpen();foreach(var b in blockedButtons)if(b)b.interactable=true;blockedButtons.Clear();foreach(var e in blockedOptions)if(e)e.interactable=true;blockedOptions.Clear();generation++;active=false;requested=false;viewing=false;choosing=false;rooms.Clear();
             if (checkingButton) checkingButton.SetChecking(false);
             checkingButton = null;
             if(voice){voice.Close();voice=null;}
@@ -568,14 +570,48 @@ namespace StarlightCabaret
         }
         void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
         void OnGUI(){if(!requested||!enabledSetting.Value)return;
-            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Сервер событий • выберите комнату");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("Открытых комнат нет. Вход открывает администратор.");GUILayout.EndScrollView();if(GUILayout.Button("Назад",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
+            if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label("Сервер событий • выберите комнату");roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+(Locked(room.Name)?"   ["+RoomPasswordPrompt.T("пароль","password")+"]":"")+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label("Открытых комнат нет. Вход открывает администратор.");GUILayout.EndScrollView();if(GUILayout.Button("Назад",GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
             // Only while it is getting in: once in the room this box stood over the game's own top left all evening (the
             // players and their count are on the pause menu's «Игроки» page).
             if(!Active)GUI.Box(new Rect(12,12,Mathf.Min(Screen.width-24,580),48),"СЕРВЕР СОБЫТИЙ"+(server!=null?" · "+server.Name:"")+" • "+status);
         }
         public void OnConnected(){}
-        public void OnConnectedToMaster(){status="Загрузка списка комнат…";choosing=true;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");}
-        void JoinNativeRoom(string name){choosing=false;deadline=Time.unscaledTime+20;status="Вход в комнату…";if(!client.OpJoinRoom(new EnterRoomParams{RoomName=name,PlayerProperties=new Props{{(byte)255,client.NickName}}}))Fail("Could not request native room");}
+        public void OnConnectedToMaster()
+        {
+            // Back from a GameServer refusal (Photon returns to the master by itself): a typed password goes straight in.
+            if(passwordEnter.HasValue){var e=passwordEnter.Value;passwordEnter=null;EnterRoom(e.room,e.password,e.keep);return;}
+            status="Загрузка списка комнат…";choosing=!PasswordPending;if(!client.OpJoinLobby(TypedLobby.Default))Fail("Could not load native room list");
+        }
+        // ---- room passwords (RoomPassword.cs): asked only for a room the server marks native_locked, or that refused us
+        (string room,short code,string message)? passwordRetry;(string room,string password,bool keep)? passwordEnter;string joinRoom,joinPassword;bool joinKeep;
+        bool PasswordPending=>RoomPasswordPrompt.IsOpen||passwordRetry.HasValue||passwordEnter.HasValue;
+        string ServerKey=>server!=null?server.Address:"";
+        bool Locked(string name)=>rooms.TryGetValue(name,out var info)&&info.CustomProperties["native_locked"] is bool locked&&locked;
+        void JoinNativeRoom(string name)
+        {
+            if(!Locked(name)){EnterRoom(name,null,false);return;}
+            var kept=RoomPasswords.Recall(ServerKey,name);
+            if(kept!=null)EnterRoom(name,kept,true);else AskPassword(name,0,null);
+        }
+        void AskPassword(string name,short code,string message)
+        {
+            choosing=false;status="Пароль комнаты…";var kept=RoomPasswords.Recall(ServerKey,name);
+            RoomPasswordPrompt.Open(name,server!=null?(string.IsNullOrEmpty(server.Name)?server.Address:server.Name):"",RoomPasswords.Reason(code,message),code==RoomPasswords.Wrong||code==RoomPasswords.Throttled,
+                code==RoomPasswords.Wrong?"":kept,kept!=null,
+                (password,keep)=>{if(client==null||returning)return;
+                    if(client.State==ClientState.ConnectedToMasterServer||client.State==ClientState.JoinedLobby)EnterRoom(name,password,keep);
+                    else{passwordEnter=(name,password,keep);status="Вход в комнату…";deadline=Time.unscaledTime+20;}},
+                ()=>{if(!returning)StartCoroutine(Leave(null));});
+        }
+        void EnterRoom(string name,string password,bool keep)
+        {
+            choosing=false;deadline=Time.unscaledTime+20;status="Вход в комнату…";joinRoom=name;joinPassword=password;joinKeep=keep;
+            var props=new Props{{(byte)255,client.NickName}};
+            // Photon sends the local player's own properties with JoinGame on the GameServer: the password rides there, once.
+            client.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
+            if(!string.IsNullOrEmpty(password)){props[RoomPasswords.Key]=password;client.LocalPlayer.CustomProperties[RoomPasswords.Key]=password;}
+            if(!client.OpJoinRoom(new EnterRoomParams{RoomName=name,PlayerProperties=props}))Fail("Could not request native room");
+        }
         public void OnJoinedLobby(){}
         public void OnLeftLobby(){}
         public void OnLobbyStatisticsUpdate(List<TypedLobbyInfo> stats){}
@@ -583,6 +619,9 @@ namespace StarlightCabaret
 
         public void OnJoinedRoom()
         {
+            client.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
+            if(joinPassword!=null){if(joinKeep)RoomPasswords.Remember(ServerKey,joinRoom,joinPassword);else RoomPasswords.Forget(ServerKey,joinRoom);}
+            joinPassword=null;
             NativePresence.Clear();
             var p=client.CurrentRoom.CustomProperties;
             if(!(p["native_protocol"] is int protocol)||protocol!=1||(p["native_map_sha256"] as string)!=mapHash){Fail("Native protocol/map mismatch; no fallback to client-hosted play");return;}
@@ -765,7 +804,13 @@ namespace StarlightCabaret
             if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
         }
         public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail((active?null:CabaretServerConfig.Unreachable(cause,server))??"Native transport disconnected: "+cause);}
-        public void OnJoinRoomFailed(short code,string error)=>Fail("Native join failed: "+error);
+        public void OnJoinRoomFailed(short code,string error)
+        {
+            client?.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
+            // A password room: ask (again) once Photon is back at the master, instead of leaving. Not from inside this callback.
+            if(RoomPasswords.IsRefusal(code)&&joinRoom!=null){passwordRetry=(joinRoom,code,error);status="Пароль комнаты…";return;}
+            Fail("Native join failed: "+error);
+        }
         public void OnCreateRoomFailed(short code,string error)=>Fail(error);
         public void OnJoinRandomFailed(short code,string error)=>Fail(error);
         public void OnCreatedRoom()=>Fail("Unexpected client-created room");

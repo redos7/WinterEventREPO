@@ -175,6 +175,8 @@ namespace StarlightCabaret
     {
         internal RectTransform Area;readonly TextMeshProUGUI text;readonly Image back,edge;readonly DeskKit kit;readonly string hint;readonly Action<string> changed;readonly int most;
         internal string Value{get;private set;}="";internal bool Focused{get;private set;}bool hovering;float blink;
+        /// Shown as asterisks (the room password window).
+        internal bool Masked;
         internal static DeskField Typing;
         /// The frame a field let go of the keyboard: the Esc that did it must not also close the desk.
         internal static int ReleasedFrame=-10;
@@ -197,7 +199,7 @@ namespace StarlightCabaret
         void Paint()
         {
             string caret=Focused&&(Time.unscaledTime*2%2)<1.2f?"|":" ";
-            DeskKit.Say(text,Value.Length==0&&!Focused?hint:Value+(Focused?caret:""));DeskKit.Tint(text,Value.Length==0&&!Focused?DeskKit.Dim:DeskKit.Ink);
+            DeskKit.Say(text,Value.Length==0&&!Focused?hint:(Masked?new string('*',Value.Length):Value)+(Focused?caret:""));DeskKit.Tint(text,Value.Length==0&&!Focused?DeskKit.Dim:DeskKit.Ink);
             DeskKit.Tint(edge,Focused?DeskKit.Gold:hovering?new Color(1,1,1,.35f):DeskKit.Line);
         }
         internal void Frame()
