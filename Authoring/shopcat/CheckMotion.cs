@@ -411,6 +411,290 @@ namespace StarlightCabaret
             Debug.Log($"PASS 15 snowball sizes and approach distances, worst contact error {1000*worst:F1} mm");
         }
 
+        // A teleport moves a joint and leaves its velocity unchanged, which
+        // shows as two opposite second differences in a row. A push-off or
+        // a landing changes the velocity once and is not counted.
+        sealed class Teleports
+        {
+            readonly Transform[] joints;
+            readonly Vector3[] earlier, last, bend;
+            int frames;
+            internal float Worst;
+            internal string Where="";
+
+            internal Teleports(StallCatRig rig)
+            {
+                joints=Array.FindAll(rig.Root.GetComponent<SkinnedMeshRenderer>().bones,b=>b.name!="Yarn");
+                earlier=new Vector3[joints.Length];
+                last=new Vector3[joints.Length];
+                bend=new Vector3[joints.Length];
+            }
+
+            internal void Sample(double time)
+            {
+                for (int i=0;i<joints.Length;i++)
+                {
+                    Vector3 at=joints[i].position;
+                    if (frames>=2)
+                    {
+                        Vector3 now=at-2*last[i]+earlier[i];
+                        float a=bend[i].magnitude, b=now.magnitude;
+                        if (frames>=3 && Vector3.Dot(bend[i],now)<-.6f*a*b && Mathf.Min(a,b)>Worst)
+                        {
+                            Worst=Mathf.Min(a,b);
+                            Where=$"{joints[i].name} at {time:F3} s";
+                        }
+                        bend[i]=now;
+                    }
+                    earlier[i]=last[i];
+                    last[i]=at;
+                }
+                frames++;
+            }
+        }
+
+        // Sample at 600 Hz, where a pose that snaps stands out from one
+        // that moves quickly. Cover each handover between two sources of
+        // the pose and every posture that used to end at a cut-off.
+        static void CheckContinuity(Transform scene,List<Object> owned,StallCatRoute route)
+        {
+            const int hz=600;
+            const float dt=1f/hz;
+            Transform[] Paws(StallCatRig rig)
+            {
+                var bones=rig.Root.GetComponent<SkinnedMeshRenderer>().bones;
+                return Array.ConvertAll(new[]{"Paw0","Paw1","Paw2","Paw3"},name=>Array.Find(bones,b=>b.name==name));
+            }
+            float Lowest(Transform[] paws,StallCatRoute.Pose p)
+            {
+                float low=float.PositiveInfinity;
+                foreach (var paw in paws) low=Mathf.Min(low,paw.position.y-p.At.y-.026f*StallCatRig.Scale);
+                return low;
+            }
+            void Limit(string name,Teleports pops)
+            {
+                if (!(pops.Worst<.0005f)) throw new Exception($"{name}: {pops.Where} jumped {pops.Worst*1000:F2} mm");
+                Debug.Log($"PASS {name}, largest single-frame jump {pops.Worst*1000:F2} mm");
+            }
+            JObject Still(string mode,int start,int span,float x,float z,float yaw) => new JObject {
+                ["mode"]=mode,["start"]=start,["span"]=span,["turn"]=0,["from"]=new JArray(x,z),["to"]=new JArray(x,z),
+                ["yaw"]=yaw,["heading"]=yaw,["actor"]=0,["prop"]=-1,["side"]=0,["rolling"]=false
+            };
+
+            var rig=new StallCatRig(scene,owned);
+            var pops=new Teleports(rig);
+            for (int frame=0;frame<=route.Period*hz;frame++)
+            {
+                float time=frame*dt;
+                rig.Animate(route.Sample(time),time,dt,null,0,0,true);
+                pops.Sample(time);
+            }
+            Limit("indoor route at 600 Hz",pops);
+
+            // The planner and the room both start roaming part-way through
+            // the indoor sniff, at its paw's furthest reach.
+            rig=new StallCatRig(scene,owned);
+            pops=new Teleports(rig);
+            var local=new StallCatRoam();
+            for (int frame=0;frame<2040;frame++)
+            {
+                double time=10.8+frame/(double)hz;
+                var p=local.Local(route,time,dt,null,Vector3.forward,Vector3.zero,true);
+                rig.Animate(p,(float)time,dt,null,0,0,true);
+                pops.Sample(time);
+            }
+            Limit("planner leaves the apron sniff",pops);
+
+            rig=new StallCatRig(scene,owned);
+            pops=new Teleports(rig);
+            var shared=new StallCatRoam();
+            var opening=Still("Sniff",729,100,-1.93f,-1.97f,125);
+            const double house=3;
+            StallCatRoute.Pose pose=default;
+            for (int frame=0;frame<1500;frame++)
+            {
+                double time=13.9+frame/(double)hz;
+                bool indoors=time*50<729;
+                float before=pose.Elapsed;
+                pose=indoors ? shared.Indoor(route,time-house,dt,true) : shared.Sample(opening,time,dt,pose,true,route,house);
+                if (frame>0 && Mathf.Abs(pose.Elapsed-before-dt)>.5f*dt)
+                    throw new Exception($"Apron sniff restarted at {time} s, from {before} to {pose.Elapsed}");
+                if (!indoors && pose.PathAge<.35f && pose.Elapsed<.98f) throw new Exception("Opening plan lost the indoor sniff");
+                rig.Animate(pose,(float)time,dt,null,0,0,true);
+                pops.Sample(time);
+            }
+            Limit("room plan leaves the apron sniff",pops);
+
+            // Yarn and strokes on open snow, where a sit follows its plan.
+            var sit=Still("Rest",0,400,-.88f,-4.74f,142);
+            foreach (bool yarn in new[]{true,false})
+            {
+                rig=new StallCatRig(scene,owned);
+                pops=new Teleports(rig);
+                var paws=Paws(rig);
+                var roam=new StallCatRoam();
+                float length=yarn ? StallCatReaction.Duration : 2.4f, hover=0;
+                pose=default;
+                for (int frame=0;frame<(3.4f+length)*hz;frame++)
+                {
+                    float time=frame*dt;
+                    bool busy=time>=2 && time<2+length;
+                    pose=roam.Sample(sit,Math.Min(time,2)+Math.Max(0,time-2-length),dt,pose,frame>0);
+                    var response=busy ? new StallCatReaction(yarn ? StallCatReaction.Kind.Play : StallCatReaction.Kind.Stroke,time-2,false) : default;
+                    rig.Animate(pose,time,dt,null,busy && !yarn ? 1 : 0,0,true,0,0,response);
+                    pops.Sample(time);
+                    if (time>=2) hover=Mathf.Max(hover,Lowest(paws,pose));
+                }
+                if (!yarn && hover>.001f) throw new Exception($"A stroke lifted all four paws {hover*1000:F1} mm off the snow");
+                Limit(yarn ? "yarn during an outdoor sit" : "stroke during an outdoor sit",pops);
+            }
+
+            // A visitor calls the cat away at the height of a scoop, and
+            // rushes a sitting cat just before its plan changes.
+            foreach (string mode in new[]{"Sniff","Rest"})
+            {
+                rig=new StallCatRig(scene,owned);
+                pops=new Teleports(rig);
+                var roam=new StallCatRoam();
+                var idle=Still(mode,0,200,-.88f,-4.74f,142);
+                int cut=mode=="Sniff" ? 49 : 67;
+                var away=new JObject {
+                    ["mode"]="Follow",["start"]=cut,["span"]=118,["turn"]=19,["from"]=new JArray(-.88f,-4.74f),
+                    ["to"]=new JArray(.3f,-3.9f),["yaw"]=142,["heading"]=54.55f,["actor"]=1,["prop"]=-1,["side"]=0,["rolling"]=false
+                };
+                pose=default;
+                for (int frame=0;frame<3*hz;frame++)
+                {
+                    float time=frame*dt;
+                    pose=roam.Sample(time*50<cut ? idle : away,time,dt,pose,frame>0);
+                    var startled=mode=="Rest" && time>=1.1f ? new StallCatReaction(StallCatReaction.Kind.Rush,time-1.1f) : default;
+                    rig.Animate(pose,time,dt,null,0,0,true,0,0,startled);
+                    pops.Sample(time);
+                }
+                Limit($"visitor interrupts an outdoor {mode.ToLower()}",pops);
+            }
+
+            // A stroke part-way through an outdoor walk. The gait finishes
+            // the stride and steps the paws home, one at a time.
+            rig=new StallCatRig(scene,owned);
+            pops=new Teleports(rig);
+            var feet=Paws(rig);
+            var held=new Vector3[4];
+            var trail=new Vector3[4];
+            float lifted=0, slid=0, raised=0;
+            {
+                var roam=new StallCatRoam();
+                var walk=new JObject {
+                    ["mode"]="Explore",["start"]=0,["span"]=210,["turn"]=0,["from"]=new JArray(-2.15f,-2.72f),
+                    ["to"]=new JArray(.01f,-2.72f),["yaw"]=90,["heading"]=90,["actor"]=0,["prop"]=-1,["side"]=0,["rolling"]=false
+                };
+                pose=default;
+                for (int frame=0;frame<5.6f*hz;frame++)
+                {
+                    float time=frame*dt;
+                    bool stroke=time>=1.7f && time<=4.1f;
+                    pose=roam.Sample(walk,Math.Min(time,1.7f)+Math.Max(0,time-4.1f),dt,pose,frame>0);
+                    rig.Animate(pose,time,dt,null,stroke ? 1 : 0,0,true,0,0,
+                        stroke ? new StallCatReaction(StallCatReaction.Kind.Stroke,time-1.7f,false) : default);
+                    pops.Sample(time);
+                    if (time>=1.7f) lifted=Mathf.Max(lifted,Lowest(feet,pose));
+                    if (time>=2.5f && stroke)
+                        for (int i=2;i<4;i++) raised=Mathf.Max(raised,feet[i].position.y-pose.At.y-.026f*StallCatRig.Scale);
+                    for (int i=0;i<4;i++)
+                    {
+                        Vector3 at=feet[i].position;
+                        bool down=Mathf.Abs(at.y-pose.At.y-.026f*StallCatRig.Scale)<.00008f;
+                        if (stroke && down) slid=Mathf.Max(slid,Vector3.ProjectOnPlane(at-held[i],Vector3.up).magnitude);
+                        if (!stroke || !down) held[i]=at;
+                    }
+                }
+                if (lifted>.002f || slid>.001f)
+                    throw new Exception($"Stroke on a walk outdoors lifted every paw {lifted*1000:F1} mm, slid a planted paw {slid*1000:F1} mm");
+                if (raised>.001f) throw new Exception($"A hind paw stayed {raised*1000:F1} mm in the air through a stroke outdoors");
+                Limit("stroke during an outdoor walk",pops);
+            }
+
+            // The planner's own gait keeps stepping under a stroke and has
+            // the paws home before the walk resumes.
+            // At 60 Hz the body covers a centimetre between two frames.
+            foreach (int rate in new[]{hz,60})
+            {
+                rig=new StallCatRig(scene,owned);
+                pops=new Teleports(rig);
+                feet=Paws(rig);
+                lifted=0;
+                var planner=new StallCatRoam();
+                var visitor=new Vector3(-1.25f,.8f,-3.17f);
+                float at=0, step=1f/rate;
+                bool walking=false;
+                pose=default;
+                for (int frame=0;frame<5*rate;frame++)
+                {
+                    float time=frame*step;
+                    bool stroke=time>=1.2f && time<=3.6f;
+                    planner.BeginWalkers();
+                    planner.Walker(visitor);
+                    pose=planner.Local(route,11.2+Math.Min(time,1.2f)+Math.Max(0,time-3.6f),step,visitor,Vector3.right,Vector3.zero,true,stroke,3);
+                    if (!stroke && time<1.2f) walking=pose.Walk>.5f;
+                    rig.Animate(pose,time,step,visitor+Vector3.up*.3f,stroke ? 1 : 0,0,true,0,0,
+                        stroke ? new StallCatReaction(StallCatReaction.Kind.Stroke,time-1.2f,false) : default);
+                    pops.Sample(time);
+                    // A trot has its own short flight later on.
+                    if (time>=1.2f && time<4.2f && Lowest(feet,pose)>lifted)
+                    {
+                        lifted=Lowest(feet,pose);
+                        at=time;
+                    }
+                }
+                if (!walking) throw new Exception("The planner's cat was not walking when stroked");
+                if (lifted>.002f)
+                    throw new Exception($"Stroke on the planner's walk at {rate} Hz lifted every paw {lifted*1000:F1} mm at {at:F2} s");
+                if (rate==hz) Limit("stroke while the planner walks",pops);
+                else Debug.Log($"PASS stroke while the planner walks at {rate} Hz, a paw down throughout");
+            }
+
+            // A stroke part-way through an indoor walk.
+            rig=new StallCatRig(scene,owned);
+            pops=new Teleports(rig);
+            feet=Paws(rig);
+            lifted=slid=raised=0;
+            var low=new float[4];
+            float usual=0, skim=0;
+            for (int frame=0;frame<4.6f*hz;frame++)
+            {
+                float time=frame*dt;
+                bool stroke=time>=1 && time<=3.4f;
+                var p=route.Sample(12.6+Math.Min(time,1)+Math.Max(0,time-3.4f));
+                rig.Animate(p,time,dt,null,stroke ? 1 : 0,0,true,0,0,
+                    stroke ? new StallCatReaction(StallCatReaction.Kind.Stroke,time-1,false) : default);
+                pops.Sample(time);
+                if (time>=1) lifted=Mathf.Max(lifted,Lowest(feet,p));
+                if (time>=1.8f && stroke)
+                    for (int i=2;i<4;i++) raised=Mathf.Max(raised,feet[i].position.y-p.At.y-.026f*StallCatRig.Scale);
+                for (int i=0;i<4;i++)
+                {
+                    Vector3 at=feet[i].position;
+                    bool down=Mathf.Abs(at.y-p.At.y-.026f*StallCatRig.Scale)<.00024f;
+                    if (stroke && time>1.5f && down) slid=Mathf.Max(slid,Vector3.ProjectOnPlane(at-held[i],Vector3.up).magnitude);
+                    if (!stroke || time<=1.5f || !down) held[i]=at;
+                    // Distance covered within 3 mm of the floor, in an
+                    // ordinary step and in the one that resumes the walk.
+                    bool near=at.y-p.At.y-.026f*StallCatRig.Scale<.003f;
+                    low[i]=near && frame>0 && !stroke ? low[i]+Vector3.ProjectOnPlane(at-trail[i],Vector3.up).magnitude : 0;
+                    if (time<1) usual=Mathf.Max(usual,low[i]);
+                    else skim=Mathf.Max(skim,low[i]);
+                    trail[i]=at;
+                }
+            }
+            // A landing paw and a lifting one cross about 1 mm up.
+            if (lifted>.002f || slid>.001f)
+                throw new Exception($"Stroke mid-walk lifted every paw {lifted*1000:F1} mm, slid a planted paw {slid*1000:F1} mm");
+            if (raised>.001f) throw new Exception($"A hind paw stayed {raised*1000:F1} mm in the air through a stroke indoors");
+            if (skim>2*usual)
+                throw new Exception($"A paw skimmed {skim*1000:F0} mm of floor after a stroke, against {usual*1000:F0} mm in a step");
+            Limit($"stroke during an indoor walk, resuming step {skim*1000:F0} mm near the floor against {usual*1000:F0} mm",pops);
+        }
+
         public static void Run()
         {
             CheckPlayback();
@@ -677,6 +961,7 @@ namespace StarlightCabaret
                 CheckGaits(rig,paws,proportions);
                 proportions.Report();
                 CheckSnowContact(rig,owned);
+                CheckContinuity(scene.transform,owned,route);
             }
             finally
             {
