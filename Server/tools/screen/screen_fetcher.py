@@ -135,7 +135,9 @@ class Download:
         self.dir.mkdir(parents=True, exist_ok=True)
         self.files = [self.dir / 'v.src', self.dir / 'a.src']
         if video.formats == ('plex', 'plex'):
-            self.files = [Path(video.plex_file), Path(video.plex_file)]
+            # A local NAS path, or an http URL of the file on Plex (kept a string: Path() would fold its '//').
+            src = video.plex_file if str(video.plex_file).startswith('http') else Path(video.plex_file)
+            self.files = [src, src]
             self.processes = [None, None]
             self.complete, self.failed = True, False
             return
@@ -222,9 +224,10 @@ class Run:
             # The sound is seeked a second early and cut exactly on its output: an input seek of a sound lands up to
             # a frame late (measured on the sync source: -ss 6 put every click 16 ms early and lost the first one).
             v_src, a_src = dl.files
-            argv += (['-ss', '%.3f' % start] if start > 0 else []) + getattr(video, 'plex_hw', []) + ['-i', str(v_src)]
+            plex_in = getattr(video, 'plex_in', [])
+            argv += (['-ss', '%.3f' % start] if start > 0 else []) + getattr(video, 'plex_hw', []) + plex_in + ['-i', str(v_src)]
             pre = max(0., start - 1.)
-            argv += (['-ss', '%.3f' % pre] if pre > 0 else []) + ['-i', str(a_src)]
+            argv += (['-ss', '%.3f' % pre] if pre > 0 else []) + plex_in + ['-i', str(a_src)]
             sound_skip = ['-ss', '%.3f' % (start - pre)] if start > 0 else []
         until = ['-t', '%.3f' % (limit * seg)] if limit else []
         gop = 'expr:gte(t,n_forced*%g)' % seg
@@ -448,6 +451,7 @@ class Fetcher:
                 except ValueError as e:
                     raise Refused('plex_unsupported' if 'Dolby Vision' in str(e) else 'plex_unavailable')
                 v.plex_hw, v.plex_filter = self.plex.video_options(v.id)
+                v.plex_in = self.plex.input_options()
                 facts = (clean_title(self.plex.catalog()[v.id]), duration, 24, ('plex', 'plex'))
             else:
                 facts = self.facts(v.id)
