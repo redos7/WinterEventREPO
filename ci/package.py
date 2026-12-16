@@ -11,6 +11,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build', action='store_true')
+# (2.29 rc) One packaging path, two flavours of the same DLL:
+#   site         dist/StarlightCabaret-<ver>.zip — as before, plus plugins/StarlightCabaret.server.json (ci/site-server.json),
+#                so the operator's own download joins his server with no cfg edits;
+#   thunderstore dist/thunderstore/StarlightCabaret-<ver>.zip — neutral: no server, English README, CHANGELOG, no sidecar.
+parser.add_argument('--flavour', choices=('site', 'thunderstore', 'all'), default='all')
 args = parser.parse_args()
 mod = Path('Mod')
 project = mod / 'StarlightCabaret.csproj'
@@ -64,11 +69,23 @@ if args.build:
 elif json.loads(record.read_text()) != hashes:
     raise SystemExit('Build inputs changed. Run python3 ci/package.py --build and commit ci/plugin.')
 
-out = Path('dist')
-out.mkdir(exist_ok=True)
-with ZipFile(out / f'StarlightCabaret-{version}.zip', 'w', ZIP_DEFLATED) as archive:
-    for name in ('README.md', 'manifest.json', 'icon.png'):
-        archive.write(mod / name, name)
-    archive.write(dll, 'plugins/' + dll.name)
-    archive.write(mod / 'FestiveFonts/LICENSES.txt', 'LICENSES-fonts.txt')
+def package(out, readme, extras):
+    out.mkdir(parents=True, exist_ok=True)
+    with ZipFile(out / f'StarlightCabaret-{version}.zip', 'w', ZIP_DEFLATED) as archive:
+        archive.write(readme, 'README.md')
+        for name in ('manifest.json', 'icon.png'):
+            archive.write(mod / name, name)
+        archive.write(dll, 'plugins/' + dll.name)
+        archive.write(mod / 'FestiveFonts/LICENSES.txt', 'LICENSES-fonts.txt')
+        for source, name in extras:
+            archive.write(source, name)
+
+if args.flavour in ('site', 'all'):
+    sidecar = Path('ci/site-server.json')
+    server = json.loads(sidecar.read_text())
+    if not server.get('host') or not 1 <= int(server.get('port', 27000)) <= 65533:
+        raise SystemExit('ci/site-server.json needs "host" and a port 1-65533')
+    package(Path('dist'), mod / 'README.md', [(sidecar, 'plugins/StarlightCabaret.server.json')])
+if args.flavour in ('thunderstore', 'all'):
+    package(Path('dist/thunderstore'), mod / 'THUNDERSTORE_README.md', [(mod / 'CHANGELOG.md', 'CHANGELOG.md')])
 print(f'version={version}')
