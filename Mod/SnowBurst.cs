@@ -118,7 +118,7 @@ namespace StarlightCabaret
             }
             // The dusting left lying, flat on the ground, fading: a square facing up, turned about (a flat billboard
             // was lit from underneath).
-            lying = System("Snow lying", root, 24, Paint("Snow lying", patch, true, 3001), ParticleSystemRenderMode.Mesh);
+            lying = System("Snow lying", root, 64, Paint("Snow lying", patch, true, 3001), ParticleSystemRenderMode.Mesh);
             { var drawn = lying.GetComponent<ParticleSystemRenderer>(); drawn.mesh = Flat(owned); drawn.alignment = ParticleSystemRenderSpace.World; var main = lying.main; main.startRotation3D = true; }
             Fade(lying, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(.95f, .03f), new GradientAlphaKey(.8f, .6f), new GradientAlphaKey(0, 1) });
             Grow(lying, new AnimationCurve(new Keyframe(0, .6f), new Keyframe(.05f, 1), new Keyframe(1, 1.06f)));
@@ -207,6 +207,21 @@ namespace StarlightCabaret
             return ground = mask;
         }
         // The ground under a point (nothing that moves), or null.
+        // What a snowball hit (2.30): the nearest face round where it burst, along the way it came, down, or to the side.
+        static readonly Vector3[] Ways = { Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back, Vector3.up };
+        bool Hit(Vector3 at, float reach, Vector3 v, out Vector3 point, out Vector3 normal)
+        {
+            point = at; normal = Vector3.up; float best = float.MaxValue;
+            for (int k = -1; k < Ways.Length; k++)
+            {
+                var way = k < 0 ? (v.sqrMagnitude > .01f ? v.normalized : Vector3.down) : Ways[k];
+                var from = k < 0 ? at - way * reach : at; float far = k < 0 ? reach * 2 : reach;
+                if (!Physics.Raycast(from, way, out var hit, far, Ground(), QueryTriggerInteraction.Ignore)) continue;
+                float d = k < 0 ? Mathf.Abs(hit.distance - reach) : hit.distance;
+                if (d < best) { best = d; point = hit.point; normal = hit.normal; }
+            }
+            return best < float.MaxValue;
+        }
         bool Under(Vector3 at, float down, out Vector3 point, out Vector3 normal)
         {
             point = at; normal = Vector3.up; float best = float.MaxValue;
@@ -281,6 +296,40 @@ namespace StarlightCabaret
                 emit.position = at + way * size * R(.2f, 1.3f); emit.velocity = way * R(.3f, 1.4f) * (.7f + big) + drift * .3f;
                 emit.startSize = R(.012f, .03f); emit.startLifetime = R(.8f, 2.2f); emit.startColor = new Color(.86f, .92f, 1f, R(.7f, 1f)); emit.randomSeed = Seed32();
                 glints.Emit(emit, 1);
+            }
+            // (2.30, RED: «сделай чтобы снежки полностью разбивались») A snowball shatters: its own snow in chunks of a few
+            // centimetres thrown off what it hit, out of it and on along it the way the ball came (a ball that skims a wall
+            // sprays along the wall), that fall, tumble and melt away within a second or two; and a splat of it left on what
+            // it hit, flat on it whatever way that faces (a wall, the floor, the ice), fading in two or three seconds. On
+            // somebody (no collider of theirs here) the chunks fly on the ball's way (SnowHits adds its own splash).
+            if (size < .17f && pieces == 0)
+            {
+                bool struck = Hit(at, size + .35f, velocity, out var on, out var face);
+                var v = velocity.sqrMagnitude > .01f ? velocity : -face; float pace = Mathf.Clamp(v.magnitude, 2, 14);
+                var along = struck ? v - face * Vector3.Dot(v, face) : Vector3.zero; if (along.magnitude > 1) along.Normalize(); else along = Vector3.zero;
+                int chunks = Mathf.RoundToInt((level == 0 ? 6 : 8 + 3 * level) * share);
+                emit = new ParticleSystem.EmitParams();
+                for (int i = 0; i < chunks; i++)
+                {
+                    var way = struck ? face * R(.45f, 1.1f) + along * R(.2f, 1.1f) + Round() * .45f : v.normalized * R(.3f, .9f) + Round() * .7f + Vector3.up * .3f;
+                    way.Normalize(); float piece = R(.22f, .45f);
+                    emit.position = (struck ? on + face * (size * .5f) : at) + Round() * size * .35f;
+                    emit.velocity = way * (pace * R(.1f, .26f) + .5f) * (1.2f - piece);
+                    emit.startSize = size * piece; emit.rotation3D = new Vector3(R(0, 360), R(0, 360), R(0, 360));
+                    emit.startLifetime = R(.9f, 1.7f); emit.randomSeed = Seed32(); emit.meshIndex = (int)(R() * clodShapes.Length) % clodShapes.Length;
+                    clods.Emit(emit, 1);
+                }
+                if (struck)
+                {
+                    emit = new ParticleSystem.EmitParams();
+                    emit.position = on + face * .015f; emit.velocity = Vector3.zero;
+                    emit.rotation3D = (Quaternion.FromToRotation(Vector3.up, face) * Quaternion.Euler(0, R(0, 360), 0)).eulerAngles;
+                    emit.startSize = size * R(2.4f, 3.2f) + .06f; emit.startLifetime = R(2.2f, 3.2f);
+                    emit.startColor = new Color(.95f * tint, .97f * tint, tint, 1); emit.randomSeed = Seed32();
+                    lying.Emit(emit, 1);
+                }
+                LastGround = struck ? "struck a face " + face.ToString("F2") + " " + (at - on).magnitude.ToString("F2") + " m off, " + chunks + " chunks" : "struck nothing (a person or the air), " + chunks + " chunks";
+                return true;
             }
             // The clods, flung out and up from where it burst, a little on the way it went; crumbs only, fewer, round the
             // real pieces of one the server broke into lumps.
