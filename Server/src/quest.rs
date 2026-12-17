@@ -410,6 +410,10 @@ fn default_fireworks_seconds() -> u8 { 16 }
 pub enum QuestCommand {
     /// Put a player in a team (1..=8) or take them out (0).
     Assign { actor: i32, team: u8 },
+    /// (2.30) The host walks into a quest room to look in on it, and back (host_visit.rs). A quest command rather
+    /// than an action of its own: the installed adapter passes on only the actions it knows.
+    Visit { room: String },
+    Back,
     /// Split everybody without a stage role into teams of `size`, in join order.
     Deal { size: u8 },
     Rename { team: u8, name: String },
@@ -833,6 +837,10 @@ impl Room {
         p.crouched = false;
         p.crawling = false;
         p.wing = room;
+        // A host's visit (host_visit.rs) ends with any other move; role_visit sets it again after its own.
+        if p.role.visit.take().is_some() {
+            p.role.return_position = None;
+        }
         p.warp = p.warp.wrapping_add(1);
         p.role.follow = 0;
         let flying = p.role.flying;
@@ -1004,6 +1012,8 @@ impl Room {
         }
         let team_ok = |t: u8| (1..=MAX_TEAMS as u8).contains(&t);
         match command {
+            QuestCommand::Visit { room } => return self.role_visit(actor, &room),
+            QuestCommand::Back => return self.role_back(actor),
             QuestCommand::Assign { actor: who, team } => {
                 if !self.players.contains_key(&who) {
                     return Err("not_joined".into());

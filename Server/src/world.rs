@@ -1168,6 +1168,9 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
         if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
+        if self.visit_refuses(actor, &action) {
+            return Err("visiting".into());
+        }
         match action {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
@@ -2169,6 +2172,8 @@ impl Room {
         state["players"] = Value::Array(players);
         state["host_hall"] = self.host_hall_snapshot();
         state["props"] = Value::Array(props);
+        // 2.30: the host may look in on a quest room («Туда», host_visit.rs); older worlds leave this out.
+        state["host_visit"] = json!(true);
         state
     }
 }
@@ -3112,6 +3117,7 @@ include!("parity.rs");
 include!("tidy.rs");
 include!("quest.rs");
 include!("screen_video.rs");
+include!("host_visit.rs");
 
 #[cfg(test)]
 mod grounds_survey {
