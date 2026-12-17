@@ -144,18 +144,27 @@ namespace StarlightCabaret
                     float line=desk.Baseline(Label(b));if(float.IsNaN(line))continue;if(float.IsNaN(target)){target=line;continue;}
                     var r=(RectTransform)b.transform;if(Mathf.Abs(target-line)>.01f)CabaretPauseMenu.Pin(r,r.localPosition+Vector3.up*(target-line));
                 }
-                // The keys' names under their buttons: in the middle of each button's label as drawn.
-                foreach(var h in hints)
-                {
-                    bool on=h.button.gameObject.activeSelf;DeskKit.Show(h.text,on);if(!on)continue;
-                    var label=Label(h.button);label.ForceMeshUpdate();var bounds=label.textBounds;var c=new Vector3[4];((RectTransform)h.button.transform).GetWorldCorners(c);
-                    float mid=desk.layer.InverseTransformPoint(label.rectTransform.TransformPoint(bounds.center)).x,bottom=desk.layer.InverseTransformPoint(c[0]).y;
-                    Place(h.text.rectTransform,mid-30,bottom-2-16,60,22);
-                }
                 if(float.IsNaN(target))return;
                 foreach(var t in Texts){if(!t||!t.isActiveAndEnabled)continue;float line=desk.Baseline(t);if(!float.IsNaN(line)&&Mathf.Abs(target-line)>.01f)t.rectTransform.anchoredPosition+=Vector2.up*(target-line);}
             }
             internal static TextMeshProUGUI Label(MenuButton b)=>b.GetComponentInChildren<TextMeshProUGUI>(true);
+            /// The keys' names under their buttons, in the middle of each label as drawn (every frame: the stock button
+            /// sizes itself to its words in its own Update, after the line was laid). Returns the worst miss, in menu units.
+            internal float PlaceHints()
+            {
+                float worst=0;var c=new Vector3[4];
+                foreach(var h in hints)
+                {
+                    bool on=h.button.gameObject.activeInHierarchy;DeskKit.Show(h.text,on);if(!on)continue;
+                    var label=Label(h.button);if(!label||label.textInfo==null||label.textInfo.characterCount==0)continue;var bounds=label.textBounds;
+                    ((RectTransform)h.button.transform).GetWorldCorners(c);
+                    float mid=desk.layer.InverseTransformPoint(label.rectTransform.TransformPoint(bounds.center)).x,bottom=desk.layer.InverseTransformPoint(c[0]).y;
+                    var r=h.text.rectTransform;var want=new Vector2(mid-30,bottom-2-16);if((r.anchoredPosition-want).sqrMagnitude>.04f)Place(r,want.x,want.y,60,22);
+                    float rectMid=(desk.layer.InverseTransformPoint(c[0]).x+desk.layer.InverseTransformPoint(c[2]).x)/2;
+                    worst=Mathf.Max(worst,Mathf.Max(Mathf.Abs(desk.layer.InverseTransformPoint(r.TransformPoint(r.rect.center)).x-mid),Mathf.Abs(rectMid-mid)));
+                }
+                return worst;
+            }
         }
         /// A text's first baseline in the desk's layer (its mesh made now).
         float Baseline(TextMeshProUGUI t)
@@ -450,6 +459,7 @@ namespace StarlightCabaret
         {
             if(!popup)return;var m=DjDeck.Mixer;bool desk=DjDeck.KeysActive;
             foreach(var k in knobs)Paint(k);
+            HintMiss=Mathf.Max(mixKeys.PlaceHints(),bottom.PlaceHints());
             for(int d=0;d<2;d++)
             {
                 var v=decks[d];var deck=m[d];var side=DjDeck.Sides[d];
@@ -493,6 +503,7 @@ namespace StarlightCabaret
             Set(nowNext,say.Length>0&&next.Length>0?say+"  ·  "+next:say+next);nowNext.color=warn?Hot:Dim;
         }
         static void Set(TextMeshProUGUI t,string text){if(t&&t.text!=text)t.text=text;}
+        float HintMiss;
         void Labels(){bottom.Say(3,DjDeck.AutoMix?L.T("Автомикс: да"):L.T("Автомикс: нет"));bottom.Say(1,L.T("Пауза")+" A");queueKeys.Say(0,DjDeck.Shuffle?L.T("Вперемешку"):L.T("По порядку"));queueKeys.Say(1,L.T("Повтор: всё"));mixKeys.Say(0,L.T("Микрофон: вкл"));}
         void OnDestroy()
         {
@@ -550,7 +561,7 @@ namespace StarlightCabaret
             int overlaps=0;var said=new List<string>();
             for(int i=0;i<boxes.Count;i++)for(int j=i+1;j<boxes.Count;j++){var a=boxes[i].rect;var b=boxes[j].rect;var o=Rect.MinMaxRect(Mathf.Max(a.xMin,b.xMin),Mathf.Max(a.yMin,b.yMin),Mathf.Min(a.xMax,b.xMax),Mathf.Min(a.yMax,b.yMax));
                 if(o.width>1&&o.height>1){overlaps++;if(said.Count<4)said.Add(boxes[i].name+"×"+boxes[j].name);}}
-            return "texts "+texts.Length+" buttons "+buttons.Length+" sliders "+d.knobs.Count(k=>k.S)+" seekbars "+d.decks.Count(v=>v?.Seek!=null)+" overlaps "+overlaps+(said.Count>0?" ("+string.Join(", ",said)+")":"")+" | "+LastLayout;
+            return "texts "+texts.Length+" buttons "+buttons.Length+" sliders "+d.knobs.Count(k=>k.S)+" seekbars "+d.decks.Count(v=>v?.Seek!=null)+" overlaps "+overlaps+(said.Count>0?" ("+string.Join(", ",said)+")":"")+" | "+LastLayout+" | key hints off their labels by "+d.HintMiss.ToString("F1");
         }
     }
 }
