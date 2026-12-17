@@ -33,6 +33,9 @@ def collision_mesh(doc,binary,node,omit=()):
   triangles += [[indices[i],indices[i+2],indices[i+1]] for i in range(0,len(indices),3)]
  return dict(name=name,vertices=vertices,triangles=triangles)
 
+# (2.30) Third chairs: (table index in the GLB's order, angle round it in degrees), see dress().
+THIRD_CHAIRS=[(1,13.0),(2,173.5),(4,55.0),(7,287.5),(9,29.0),(10,156.0)]
+
 def furniture():
  """Solid furniture and posts added by the client or missing from the original GLB."""
  def block(name,x,z,w,d,height,base=0):
@@ -217,6 +220,21 @@ def dress(m):
    turn=math.radians(item['face']+180)
    seat=dict(index=len(m['seats']),position=[round(item['at'][0]+fz*side*k+fx*.04,3),round(floor+height*k-.5,3),round(item['at'][1]-fx*side*k+fz*.04,3)],rotation=[0,round(math.sin(turn/2),6),0,round(math.cos(turn/2),6)])
    m['seats'].append(seat);outdoor.append(dict(seat,face=item['face'],on=item['model']))
+ # (2.30) A third chair at each of the hall's six tables that had two (Authoring/build_hall.py lays out the first
+ # thirty): the same chair, 1.04 m out from the table's centre, put into the widest gap but kept 0.6 m off the stage
+ # outline and 0.62 m off the middle of the central aisle (chair corners). They follow the seats out of doors so that
+ # no seat a 2.29 client knows changes its number; the client draws them from Mod/Venue/extras.json (on='Chair').
+ # Angles are the build_hall convention (0 = map +x, 90 = map +z towards the stage); the sitter faces the table.
+ m['colliders']=[c for c in m['colliders'] if not c.get('name','').startswith('Third chair ')]
+ for table,degrees in THIRD_CHAIRS:
+  x,_,z=m['tables'][table];t=math.radians(degrees);ux,uz=math.cos(t),math.sin(t);yaw=round(90-degrees,3)
+  half=math.radians(yaw)/2;px,pz=round(x+1.04*ux,4),round(z+1.04*uz,4)
+  seat=dict(index=len(m['seats']),position=[px,0,pz],rotation=[0,round(math.sin(half),6),0,round(math.cos(half),6)])
+  m['seats'].append(seat);outdoor.append(dict(seat,face=round((270-degrees)%360,3),on='Chair'))
+  n=seat['index']+1
+  for box in (dict(name=f'Third chair seat {n}',center=[px,.25,pz],size=[.51,.5,.49],yaw=yaw),
+              dict(name=f'Third chair back {n}',center=[round(x+1.24*ux,4),.68,round(z+1.24*uz,4)],size=[.48,.42,.105],yaw=yaw)):
+   m['colliders'].append(box);added.append(box)
  m['snowmen']=snowmen
  # Snow lying about the grounds, the embankment the line runs on and the gallery under the ice arcade
  # (Authoring/snow_grounds.py; Mod/Grounds.cs draws Mod/Grounds/terrain.json and collides with it): the very same
