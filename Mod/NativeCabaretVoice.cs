@@ -106,7 +106,7 @@ namespace StarlightCabaret
                 var view=NativeCabaretClient.FindGuest(actor);var source=entry.Key.GetComponent<AudioSource>();
                 source.mute=!view||!NativeCabaretClient.Viewing||!LevelGenerator.Instance||!LevelGenerator.Instance.Generated;
                 var pa=entry.Key.GetComponent<StagePA>();if(!pa){pa=entry.Key.gameObject.AddComponent<StagePA>();pa.Bind(actor,source);}
-                if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;pa.Trim=LocalGain(actor)*HostGain(actor);pa.Frame(actor);
+                if(view)entry.Key.transform.position=view.position+Vector3.up*1.2f;pa.Trim=LocalGain(actor)*HostGain(actor)*HostHall.VoiceGain(actor);pa.Frame(actor);
                 // The server sends a voice only to its zone. Somebody who becomes audible again after a silence (walked into
                 // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.
                 bool audible=Audible(actor);if(audible&&(!heard.TryGetValue(entry.Value,out bool was)||!was))Resync(entry.Value);heard[entry.Value]=audible;

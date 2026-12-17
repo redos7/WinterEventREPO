@@ -2596,6 +2596,46 @@
    "ru": "Танцы",
    "en": "Dancing"
   },
+  "hosthall.11a90f58": {
+   "ru": "тихо",
+   "en": "mute"
+  },
+  "hosthall.1259571a": {
+   "ru": "Открыть",
+   "en": "Open"
+  },
+  "hosthall.1bea9dd6": {
+   "ru": "ГОЛОСА В ЗАЛЕ",
+   "en": "HALL VOICES"
+  },
+  "hosthall.24698533": {
+   "ru": "Сцена закрыта ведущим — вас проводили в зал",
+   "en": "The host has closed the stage — you were shown back into the hall"
+  },
+  "hosthall.4ae50d30": {
+   "ru": "Закрыть",
+   "en": "Close"
+  },
+  "hosthall.b858f739": {
+   "ru": "Сцена закрыта ведущим",
+   "en": "The stage is closed by the host"
+  },
+  "hosthall.c9e9b18a": {
+   "ru": "Ведущий выключил голоса в зале",
+   "en": "The host has muted the voices in the hall"
+  },
+  "hosthall.eaa4a844": {
+   "ru": "СЦЕНА ЗАКРЫТА",
+   "en": "STAGE CLOSED"
+  },
+  "hosthall.f40519a2": {
+   "ru": "СЦЕНА ОТКРЫТА",
+   "en": "STAGE OPEN"
+  },
+  "hosthall.f7bef473": {
+   "ru": "Ведущий сделал зал тише: голоса {0}%",
+   "en": "The host turned the hall down: voices at {0}%"
+  },
   "hunt.1": {
    "ru": "Билетная касса",
    "en": "Ticket Office"
