@@ -40,6 +40,19 @@ impl HallLights {
     pub fn is_default(&self) -> bool { *self == Self::default() }
 }
 pub const HALL_BRIGHTNESS_MIN: u8 = 20;
+/// Who may choose the hall's scene and how its lights follow the music (2.30: the DJ too, owner's decision of 17 Dec).
+/// The screen switch and the brightness stay the host's.
+pub const HALL_SCENE_ROLES: [StageRole; 2] = [StageRole::Host, StageRole::Dj];
+/// How the hall's lights follow the music (2.30). Kept by the world for everybody, not saved: a restart is calm again,
+/// so a save still loads on a world that has no such thing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HallMusic {
+    #[default]
+    Calm,
+    Lively,
+    Off,
+}
 /// One change a second (the client keeps a host's quicker presses and sends the last of them when the second is up).
 const HALL_LIGHTS_EVERY: u64 = crate::TICK_HZ as u64;
 /// The hall's light in a room, and the tick of its last change (for the rate limit; not kept over a restart).
@@ -47,11 +60,16 @@ const HALL_LIGHTS_EVERY: u64 = crate::TICK_HZ as u64;
 pub struct HallLightState {
     pub now: HallLights,
     changed: Option<u64>,
+    pub music: HallMusic,
+    music_changed: Option<u64>,
 }
 impl Room {
-    /// Host only. Any of the three may be given; what is not given stays as it is.
+    /// The host, or the DJ for the scene alone (HALL_SCENE_ROLES). Any of the three may be given; what is not given stays
+    /// as it is.
     fn hall_lights(&mut self, actor: i32, scene: Option<HallScene>, screen_auto: Option<bool>, brightness: Option<u8>) -> Result<()> {
-        if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
+        let role = self.players.get(&actor).ok_or("not_joined")?.role.kind;
+        let host_only = screen_auto.is_some() || brightness.is_some();
+        if if host_only { role != StageRole::Host } else { !HALL_SCENE_ROLES.contains(&role) } {
             return Err("host_required".into());
         }
         if scene.is_none() && screen_auto.is_none() && brightness.is_none() {
@@ -70,9 +88,29 @@ impl Room {
         if self.hall.changed.is_some_and(|t| self.tick < t + HALL_LIGHTS_EVERY) {
             return Err("hall_lights_too_fast".into());
         }
-        self.hall = HallLightState { now: next, changed: Some(self.tick) };
+        self.hall.now = next;
+        self.hall.changed = Some(self.tick);
         self.revision += 1;
         Ok(())
+    }
+    /// The host or the DJ: how the hall's lights follow the music. One change a second.
+    fn hall_music(&mut self, actor: i32, mode: HallMusic) -> Result<()> {
+        if !HALL_SCENE_ROLES.contains(&self.players.get(&actor).ok_or("not_joined")?.role.kind) {
+            return Err("host_required".into());
+        }
+        if mode == self.hall.music {
+            return Ok(());
+        }
+        if self.hall.music_changed.is_some_and(|t| self.tick < t + HALL_LIGHTS_EVERY) {
+            return Err("hall_lights_too_fast".into());
+        }
+        self.hall.music = mode;
+        self.hall.music_changed = Some(self.tick);
+        self.revision += 1;
+        Ok(())
+    }
+    fn hall_music_snapshot(&self) -> Value {
+        serde_json::to_value(self.hall.music).unwrap_or(Value::Null)
     }
     fn hall_lights_snapshot(&self) -> Value {
         serde_json::to_value(self.hall.now).unwrap_or(Value::Null)
@@ -83,7 +121,7 @@ impl Room {
         if !(HALL_BRIGHTNESS_MIN..=100).contains(&saved.brightness) {
             return Err("invalid_saved_hall_lights".into());
         }
-        self.hall = HallLightState { now: saved, changed: None };
+        self.hall = HallLightState { now: saved, ..HallLightState::default() };
         Ok(())
     }
 }

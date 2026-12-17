@@ -1,0 +1,8 @@
+= Спокойно
+> Calm
+= Живо
+> Lively
+= Выкл
+> Off
+= Свет под музыку
+> Lights to the music

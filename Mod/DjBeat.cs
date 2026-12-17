@@ -13,6 +13,14 @@ namespace StarlightCabaret
         internal volatile float Rms;
         internal volatile int Hits;
         internal volatile int Spectrum, Windows;
+        // 2.30: per 20 ms window, the onset strength (rise of the log bass and broadband power) and the level, for the
+        // hall's tempo (HallTempo). Window w is at [w & 255]; Windows is bumped after it is written.
+        internal readonly float[] OnsetRing = new float[256], LevelRing = new float[256];
+        float logBass, logWide;
+        readonly float[] logBand = new float[7];
+        // Onset weights per band (63 Hz .. 4 kHz): the snare's body and crack (500 Hz .. 1 kHz) most, the kick a little less (a
+        // break's syncopated kicks must not outvote its backbeat), the hi-hats least.
+        static readonly float[] BandWeight = { .6f, .7f, .8f, 1f, 1f, .8f, .4f };
 
         // Octave-spaced constant-Q bandpasses for the seven columns on Prism.
         // Each biquad keeps its own delay state across arbitrary DSP block boundaries.
@@ -37,6 +45,7 @@ namespace StarlightCabaret
                 sum += y * y;
             }
 
+            internal float Power(int samples) => sum / samples;
             internal int Level(int samples)
             {
                 // Map -50 to -14 dBFS onto 15 steps, with a floor for room noise.
@@ -82,12 +91,25 @@ namespace StarlightCabaret
 
                 // Compare 20 ms of bass to both the previous window and the
                 // trailing programme. A sustained note only has one attack.
+                // 2.30: the onset strength of the window, a weighted rise of the log energy band by band (a "spectral flux"),
+                // so a snare or a break's ghost notes count as well as a kick. Read before Level() empties the bands.
+                float flux = 0;
+                for (int k = 0; k < bands.Length; k++)
+                {
+                    float lv = (float)Math.Log(1 + 2e4 * bands[k].Power(count));
+                    flux += BandWeight[k] * Math.Max(0, lv - logBand[k]);
+                    logBand[k] = lv;
+                }
                 int spectrum = 0;
                 for (int k = 0; k < bands.Length; k++) spectrum |= bands[k].Level(count) << (4 * k);
                 Rms = (float)Math.Sqrt((broadband + sideEnergy) / count);
                 Spectrum = spectrum;
-                ++Windows;
                 float power = energy / count;
+                float lb = (float)Math.Log(1 + 4000 * power), lw = (float)Math.Log(1 + 400 * broadband / count);
+                OnsetRing[Windows & 255] = .3f * Math.Max(0, lb - logBass) + .2f * Math.Max(0, lw - logWide) + .4f * flux;
+                LevelRing[Windows & 255] = Rms;
+                logBass = lb; logWide = lw;
+                ++Windows;
                 if (lockout > 0) --lockout;
                 if (lockout == 0 && energy > .015f * broadband && power > .000045f && power > average * 2.1f && power > previous * 1.45f)
                 {

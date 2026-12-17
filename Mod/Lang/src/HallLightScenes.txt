@@ -44,3 +44,5 @@
 > The lights change at most once a second
 = Такой яркости нет
 > No such brightness
+= Этот сервер ещё не даёт диджею менять свет
+> This server does not let the DJ change the lights yet
