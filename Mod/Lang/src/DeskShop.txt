@@ -1,0 +1,58 @@
+= Сейчас все подарки этого вида в руках у гостей — подождите, пока их используют
+> Guests are holding every gift of this kind right now — wait until they use them
+= Выдано «
+> Given "
+= , до 3
+> , up to 3
+=  · меньше 3 — у 
+>  · fewer than 3 for 
+=  (не хватило слотов)
+>  (not enough slots)
+=  · нет места у 
+>  · no room for 
+= ЧТО ПОДАРИТЬ — БЕСПЛАТНО, ИЗ ЛАВКИ
+> WHAT TO GIVE — FREE, FROM THE SHOP
+= Подарок ложится в свободный слот инвентаря (клавиши 1–3), монеты не тратятся.
+> The gift goes into a free inventory slot (keys 1–3); no coins are spent.
+= КОМУ
+> TO WHOM
+= Всем
+> Everyone
+= Команде
+> A team
+= Игроку
+> A player
+= Выбрать в «Людях»
+> Pick under "People"
+= СКОЛЬКО КАЖДОМУ
+> HOW MANY EACH
+= По 1
+> 1 each
+= Сколько влезет, до 3
+> As many as fit, up to 3
+= СВОБОДНЫЕ СЛОТЫ У ПОЛУЧАТЕЛЕЙ
+> RECIPIENTS' FREE SLOTS
+= Выдать
+> Give
+= напиток
+> drink
+= все в зале — 
+> everyone in the hall — 
+= никто не выбран
+> nobody selected
+= выбран в «Людях» · свободных слотов: 
+> selected under "People" · free slots: 
+=  из 3
+>  of 3
+= выберите игрока в «Людях» — он появится здесь
+> pick a player under "People" — they'll show up here
+= все 3
+> all 3
+= нет места — 
+> no room — 
+= Сначала выберите игрока
+> Pick a player first
+= Некому выдать: в команде сейчас никого нет
+> Nobody to give to: the team is empty right now
+= Некуда класть: у всех заняты все 3 слота
+> Nowhere to put it: everyone's 3 slots are full

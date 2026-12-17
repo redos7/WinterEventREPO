@@ -18,9 +18,9 @@ namespace StarlightCabaret
     internal sealed class QuestMailRush
     {
         internal static readonly string[] District = { "1", "2", "3", "4" };
-        internal static readonly string[] Street = { "Липовая", "Соборная", "Мельничная", "Вокзальная" };
+        internal static readonly string[] Street = { L.T("Липовая"), L.T("Соборная"), L.T("Мельничная"), L.T("Вокзальная") };
         internal static readonly Color[] Colour = { new Color(.86f, .2f, .16f), new Color(.24f, .45f, .92f), new Color(.2f, .66f, .32f), new Color(.95f, .76f, .2f) };
-        static readonly string[] KindName = { "письма", "посылка", "хрупкое", "шар", "мешок" };
+        static readonly string[] KindName = { L.T("письма"), L.T("посылка"), L.T("хрупкое"), L.T("шар"), L.T("мешок") };
         readonly Transform root;
         readonly JObject puzzle;
         readonly List<UnityEngine.Object> owned;
@@ -65,17 +65,17 @@ namespace StarlightCabaret
             var buttons = ((JArray)puzzle["buttons"]).Select(V).ToArray();
             var deskFacing = Quaternion.LookRotation(-noticeNormal);
             dial = K.Text(root, "Mail stamp hour", (buttons[0] + buttons[1]) / 2 + Vector3.up * .32f, deskFacing, new Vector2(.9f, .3f), 1.2f, new Color(1f, .86f, .5f), font, owned);
-            K.Text(root, "Mail stamp keys", (buttons[0] + buttons[1]) / 2 + Vector3.up * .1f, deskFacing, new Vector2(.9f, .16f), .6f, new Color(.9f, .85f, .7f), font, owned).text = "◀ час        час ▶";
-            K.Text(root, "Mail stamp key", buttons[2] + Vector3.up * .14f, deskFacing, new Vector2(.6f, .16f), .6f, new Color(.95f, .5f, .9f), font, owned).text = "ШТАМП";
+            K.Text(root, "Mail stamp keys", (buttons[0] + buttons[1]) / 2 + Vector3.up * .1f, deskFacing, new Vector2(.9f, .16f), .6f, new Color(.9f, .85f, .7f), font, owned).text = L.T("◀ час        час ▶");
+            K.Text(root, "Mail stamp key", buttons[2] + Vector3.up * .14f, deskFacing, new Vector2(.6f, .16f), .6f, new Color(.95f, .5f, .9f), font, owned).text = L.T("ШТАМП");
             padText = K.Text(root, "Mail scale slip", pad.center + Vector3.up * .55f, deskFacing, new Vector2(1.0f, .45f), .9f, new Color(1f, .9f, .7f), font, owned);
             deskClock = K.Text(root, "Mail desk clock", noticeAt + Vector3.up * .82f + noticeNormal * .05f, Quaternion.LookRotation(-noticeNormal), new Vector2(1.2f, .25f), 1f, new Color(1f, .85f, .5f), font, owned);
             wagonSign = K.Text(root, "Mail wagon sign", new Vector3(wagon.center.x, wagon.max.y + .45f, wagon.min.z - .51f), Quaternion.LookRotation(Vector3.forward), new Vector2(3.6f, .5f), 3f, new Color(1f, .88f, .55f), font, owned);
-            wagonSign.text = "ПОЧТОВЫЙ ВАГОН · транзит и мешки";
+            wagonSign.text = L.T("ПОЧТОВЫЙ ВАГОН · транзит и мешки");
             // The hall's big sign over the belt, readable from the door of every part of the hall.
             var sign = K.Text(root, "Mail hall sign", new Vector3(lamp.center.x, 4.7f, lamp.center.z + 6.9f), Quaternion.LookRotation(Vector3.forward), new Vector2(7.5f, 1.6f), 6f, new Color(1f, .86f, .5f), font, owned);
-            sign.text = "<b>НОЧНАЯ ПОЧТА</b>\n<size=55%>экспресс не ждёт · бирки читают под лампой у ленты · ячейки районов — на галерее · хрупкое не бросать</size>";
+            sign.text = L.T("<b>НОЧНАЯ ПОЧТА</b>\n<size=55%>экспресс не ждёт · бирки читают под лампой у ленты · ячейки районов — на галерее · хрупкое не бросать</size>");
             var deskSign = K.Text(root, "Mail desk sign", noticeAt + Vector3.up * 1.0f + noticeNormal * .05f, Quaternion.LookRotation(-noticeNormal), new Vector2(2.4f, .35f), 1.6f, new Color(1f, .86f, .5f), font, owned);
-            deskSign.text = "ЗАКАЗНОЕ — ШТАМП · час по вокзальным часам";
+            deskSign.text = L.T("ЗАКАЗНОЕ — ШТАМП · час по вокзальным часам");
             // The station clock, facing the gallery.
             var c = V(puzzle["clock"]); var n = Normal(puzzle["clock"]);
             var clock = new GameObject("Mail station clock").transform; clock.SetParent(root, false); clock.position = c; clock.rotation = Quaternion.LookRotation(n);
@@ -110,26 +110,26 @@ namespace StarlightCabaret
         {
             int done = (int?)state["delivered"] ?? 0, total = (int?)state["total"] ?? 0;
             bool orders = (state["orders"] as JArray)?.Count > 0;
-            return "Отправлено <b>" + done + " из " + total + "</b>" + (orders ? "\nНовое распоряжение — у стола" : "") + ((bool?)state["fast"] == true ? "\nЧасы спешат" : "");
+            return L.T("Отправлено <b>") + done + L.T(" из ") + total + "</b>" + (orders ? L.T("\nНовое распоряжение — у стола") : "") + ((bool?)state["fast"] == true ? L.T("\nЧасы спешат") : "");
         }
         static string Orders(JArray orders, bool shown)
         {
-            if (!shown || orders == null || orders.Count == 0) return "<b>РАСПОРЯЖЕНИЯ</b>\n<size=70%>на эту ночь пока нет</size>";
+            if (!shown || orders == null || orders.Count == 0) return L.T("<b>РАСПОРЯЖЕНИЯ</b>\n<size=70%>на эту ночь пока нет</size>");
             var lines = new List<string>();
             foreach (var o in orders)
             {
-                if (o["wagon"] != null) lines.Add("Район <b>" + District[(int)o["wagon"]] + "</b> сегодня — в вагон");
-                if (o["from"] != null) lines.Add("Ячейка района <b>" + District[(int)o["from"]] + "</b> закрыта: его почта — в ячейку <b>" + District[(int)o["into"]] + "</b>");
+                if (o["wagon"] != null) lines.Add(L.T("Район <b>") + District[(int)o["wagon"]] + L.T("</b> сегодня — в вагон"));
+                if (o["from"] != null) lines.Add(L.T("Ячейка района <b>") + District[(int)o["from"]] + L.T("</b> закрыта: его почта — в ячейку <b>") + District[(int)o["into"]] + "</b>");
             }
-            return "<b>РАСПОРЯЖЕНИЕ НА ЭТУ НОЧЬ</b>\n<size=80%>" + string.Join("\n", lines) + "</size>";
+            return L.T("<b>РАСПОРЯЖЕНИЕ НА ЭТУ НОЧЬ</b>\n<size=80%>") + string.Join("\n", lines) + "</size>";
         }
         static string Tag(JObject p)
         {
             int to = (int)p["to"]; bool smudged = (bool)p["smudge"] && !(bool)p["weighed"];
-            string head = smudged ? "<color=#6b5a44>адрес размыт · на весы</color>" : to >= 4 ? "<b>ТРАНЗИТ</b> · в вагон" : "<b><color=#" + ColorUtility.ToHtmlStringRGB(Colour[to]) + ">РАЙОН " + District[to] + "</color></b> · " + Street[to];
-            if ((int)p["kind"] == 4) head = "<b>МЕШОК</b> · в вагон · вдвоём";
-            string extra = (int)p["kind"] == 2 ? "\n<color=#b02020>ХРУПКОЕ — не бросать</color>" : "";
-            if ((bool)p["reg"]) extra += (bool)p["stamp"] ? "\n<color=#7a2a8a>заказное ✓ штамп</color>" : "\n<color=#7a2a8a>ЗАКАЗНОЕ — на штамп</color>";
+            string head = smudged ? L.T("<color=#6b5a44>адрес размыт · на весы</color>") : to >= 4 ? L.T("<b>ТРАНЗИТ</b> · в вагон") : "<b><color=#" + ColorUtility.ToHtmlStringRGB(Colour[to]) + L.T(">РАЙОН ") + District[to] + "</color></b> · " + Street[to];
+            if ((int)p["kind"] == 4) head = L.T("<b>МЕШОК</b> · в вагон · вдвоём");
+            string extra = (int)p["kind"] == 2 ? L.T("\n<color=#b02020>ХРУПКОЕ — не бросать</color>") : "";
+            if ((bool)p["reg"]) extra += (bool)p["stamp"] ? L.T("\n<color=#7a2a8a>заказное ✓ штамп</color>") : L.T("\n<color=#7a2a8a>ЗАКАЗНОЕ — на штамп</color>");
             return head + extra;
         }
 
@@ -161,8 +161,8 @@ namespace StarlightCabaret
             clockHour.localRotation = Quaternion.Euler(0, 0, -(hour + minute / 60f) * 30f); clockMinute.localRotation = Quaternion.Euler(0, 0, -minute * 6f);
             if (minute != lastMinute) { if (lastMinute >= 0 && inside) K.Play(atGallery, K.Tick, .5f, clockHour.position); lastMinute = minute; }
             int dialHour = (int?)state["dial"] ?? 0;
-            K.Set(dial, "Штамп: <b>" + (dialHour == 0 ? 12 : dialHour) + " ч</b>");
-            K.Set(deskClock, open ? "На часах " + (hour == 0 ? 12 : hour) + ":" + minute.ToString("00") : "");
+            K.Set(dial, L.T("Штамп: <b>") + (dialHour == 0 ? 12 : dialHour) + L.T(" ч</b>"));
+            K.Set(deskClock, open ? L.T("На часах ") + (hour == 0 ? 12 : hour) + ":" + minute.ToString("00") : "");
             // Tags on the parcels in the hall.
             var parcels = state["parcels"] as JArray ?? new JArray();
             int onPad = (int?)state["pad"] ?? -1;
@@ -191,9 +191,9 @@ namespace StarlightCabaret
             {
                 var p = (JObject)parcels[onPad];
                 string w = (int)p["kind"] switch { 0 => "0,4", 1 => "0,9", 2 => "0,7", 3 => "0,6", _ => "5" };
-                K.Set(padText, "Весы: " + w + " кг · " + KindName[Mathf.Clamp((int)p["kind"], 0, 4)] + ((bool)p["smudge"] ? "\nпо весу — <b>район " + District[Mathf.Clamp((int)p["to"], 0, 3)] + "</b>" : "") + ((bool)p["reg"] ? ((bool)p["stamp"] ? "\nштамп стоит" : "\nзаказное: ставьте штамп") : ""));
+                K.Set(padText, L.T("Весы: ") + w + L.T(" кг · ") + KindName[Mathf.Clamp((int)p["kind"], 0, 4)] + ((bool)p["smudge"] ? L.T("\nпо весу — <b>район ") + District[Mathf.Clamp((int)p["to"], 0, 3)] + "</b>" : "") + ((bool)p["reg"] ? ((bool)p["stamp"] ? L.T("\nштамп стоит") : L.T("\nзаказное: ставьте штамп")) : ""));
             }
-            else K.Set(padText, "<size=70%>весы · штамп</size>");
+            else K.Set(padText, L.T("<size=70%>весы · штамп</size>"));
             // What happened since last time: heard and lit.
             var events = state["events"] as JArray;
             if (events != null)

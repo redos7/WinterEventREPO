@@ -1,0 +1,44 @@
+= Круг по Морозной линии через полустанок
+> A loop of the Frost Line via the halt
+= Отправление на Морозный полустанок
+> Departing for Frost Halt
+= Отправление к кабаре
+> Departing for the cabaret
+= Тормоз включён
+> Brake on
+= Поезд отправляется через 
+> The train leaves in 
+= Посадка в вагон…
+> Boarding…
+= Ночной рейс   •   знаки над путями вводятся на замке
+> Night Run   •   enter the signs over the tracks on the lock
+= Затормозить
+> Brake
+= Поехать по Морозной линии
+> Ride the Frost Line
+= Отправиться к кабаре
+> Head for the cabaret
+=      •     Держать 
+>      •     Hold 
+=  или Q — сойти
+>  or Q to get off
+= Отправление через 
+> Departing in 
+=  с   •   
+>  s   •   
+= Тормозим   •   Q — сойти после остановки
+> Braking   •   Q to get off once it stops
+= На перроне нет места
+> No room on the platform
+=    Дать звонок к отправлению
+>    Ring for departure
+=    Вызвать Ноэль-экспресс
+>    Call the Noël Express
+=    Дёрнуть тормоз
+>    Pull the brake
+=    Перевести реверс паровоза
+>    Throw the engine's reverser
+= Вагон полон или готовится
+> Carriage full or not ready
+=    Сесть в Ноэль-экспресс
+>    Board the Noël Express

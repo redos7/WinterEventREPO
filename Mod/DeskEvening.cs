@@ -18,25 +18,25 @@ namespace StarlightCabaret
             DeskKit.Box("Top bar",layer,12,Top,W-24,Bar,new Color(.55f,.68f,.9f,.10f));
             DeskKit.Box("Top bar line",layer,12,Top+Bar,W-24,1.5f,new Color(1f,.84f,.42f,.35f));
             barRoomsArea=DeskKit.Node("Bar rooms",layer,12,Top,226,Bar);
-            kit.Text("Caption",barRoomsArea,10,10,100,12,11.5f,DeskKit.Dim).text="КОМНАТЫ";
+            kit.Text("Caption",barRoomsArea,10,10,100,12,11.5f,DeskKit.Dim).text=L.T("КОМНАТЫ");
             barRooms=kit.Text("Rooms",barRoomsArea,10,26,212,15,15,DeskKit.Ink);barRooms.fontStyle=FontStyles.Bold;
             barRoomsSmall=kit.Text("Rooms small",barRoomsArea,10,41,212,12,12,DeskKit.Dim);
             DeskKit.Box("Split",layer,242,Top+6,1,Bar-12,DeskKit.Line);
             var screen=DeskKit.Node("Bar screen",layer,246,Top,330,Bar);
-            kit.Text("Caption",screen,8,10,44,12,11.5f,DeskKit.Dim).text="ЭКРАН";
+            kit.Text("Caption",screen,8,10,44,12,11.5f,DeskKit.Dim).text=L.T("ЭКРАН");
             barScreen=kit.Text("Screen",screen,52,10,214,13,13,DeskKit.Ink);
-            barPlay=kit.Button(screen,"Пауза",()=>PlayPause(),.5f);
+            barPlay=kit.Button(screen,L.T("Пауза"),()=>PlayPause(),.5f);
             barTimeline=new DeskFader(kit,screen,"Bar timeline","",8,26,196,12,0,0,()=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return d>0?(float)(ScreenConsole.Position(p)/d):0;},
                 f=>{var p=ScreenConsole.Play;if(p==null)return;double d=(double?)p["duration"]??0;ScreenConsole.SeekTo(f*Math.Max(0,d-1),(int)p["item"]);},
                 f=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return p==null?"":ScreenConsole.Clock(f*d)+" / "+ScreenConsole.Clock(d);},null,72);
             barTimeline.Live=()=>ScreenConsole.CanControl&&ScreenConsole.Play!=null;
             // The hall's volume: a slider like every other level (never buttons), its value beside it.
             barQueue=kit.Text("Queue",screen,8,32,196,12,11.5f,DeskKit.Dim);
-            barVolume=new DeskFader(kit,screen,"Bar volume","звук",212,26,114,12,30,20,()=>Volume/100f,f=>SetVolume(f),f=>Mathf.RoundToInt(f*100)+"%",null,34);
+            barVolume=new DeskFader(kit,screen,"Bar volume",L.T("звук"),212,26,114,12,30,20,()=>Volume/100f,f=>SetVolume(f),f=>Mathf.RoundToInt(f*100)+"%",null,34);
             barVolume.Live=()=>ScreenConsole.CanControl&&NativeCabaretClient.World?["screen"]!=null;
             DeskKit.Box("Split",layer,580,Top+6,1,Bar-12,DeskKit.Line);
             barLightArea=DeskKit.Node("Bar light",layer,584,Top,104,Bar);
-            kit.Text("Caption",barLightArea,8,10,90,12,11.5f,DeskKit.Dim).text="СВЕТ";
+            kit.Text("Caption",barLightArea,8,10,90,12,11.5f,DeskKit.Dim).text=L.T("СВЕТ");
             barLight=kit.Text("Light",barLightArea,8,26,94,15,15,DeskKit.Ink);barLight.fontStyle=FontStyles.Bold;
             barLightSmall=kit.Text("Light small",barLightArea,8,41,94,12,12,DeskKit.Dim);
         }
@@ -61,38 +61,38 @@ namespace StarlightCabaret
             var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;var world=NativeCabaretClient.World;
             var players=Players;var teams=Teams;
             int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest"),loose=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest"&&TeamOf(teams,(int)p["actor"])==0);
-            DeskKit.Say(hall,"в зале "+players.Length+(teams.Length>0&&loose>0?" · без команды "+loose:"")+(guests!=players.Length?" · гостей "+guests:""));
+            DeskKit.Say(hall,L.T("в зале ")+players.Length+(teams.Length>0&&loose>0?L.T(" · без команды ")+loose:"")+(guests!=players.Length?L.T(" · гостей ")+guests:""));
             if(quest!=null&&defs!=null)
             {
                 var running=((JArray)quest["rooms"]).Where(r=>((int?)r["team"]??0)>0).ToArray();
                 int nearest=running.Length>0?running.Min(r=>(int?)r["remaining"]??0):0;
-                DeskKit.Say(barRooms,running.Length>0?"идут "+running.Length+" · ближайшая "+Clock(nearest):"все свободны");
+                DeskKit.Say(barRooms,running.Length>0?L.T("идут ")+running.Length+L.T(" · ближайшая ")+Clock(nearest):L.T("все свободны"));
                 DeskKit.Tint(barRooms,running.Length>0?(nearest<30?DeskKit.Late:DeskKit.Gold):DeskKit.Ink);
-                string hunt=quest["hunt"] is JObject h&&(bool?)h["running"]==true?" · поиск "+((JArray)h["found"]).Count+"/"+(int)h["count"]:"";
-                DeskKit.Say(barRoomsSmall,(quest["solved"]!=null?"решено ":"часы ")+Solved(quest)+" из "+Goal(quest,defs)+(quest["difficulty"]!=null?" · "+LevelWords[LevelOf(quest["difficulty"])]:"")+hunt);
+                string hunt=quest["hunt"] is JObject h&&(bool?)h["running"]==true?L.T(" · поиск ")+((JArray)h["found"]).Count+"/"+(int)h["count"]:"";
+                DeskKit.Say(barRoomsSmall,(quest["solved"]!=null?L.T("решено "):L.T("часы "))+Solved(quest)+L.T(" из ")+Goal(quest,defs)+(quest["difficulty"]!=null?" · "+LevelWords[LevelOf(quest["difficulty"])]:"")+hunt);
             }
-            else{DeskKit.Say(barRooms,"квест недоступен");DeskKit.Say(barRoomsSmall,"этот сервер не ведёт вечер");}
+            else{DeskKit.Say(barRooms,L.T("квест недоступен"));DeskKit.Say(barRoomsSmall,L.T("этот сервер не ведёт вечер"));}
             var play=ScreenConsole.Play;int shown=(int?)world?["stage_roles"]?["broadcast"]??0;
             if(play!=null)
             {
                 bool run=(bool?)play["playing"]==true,wait=(bool?)play["waiting"]==true;string t=(string)play["title"];
-                DeskKit.Say(barScreen,(string.IsNullOrWhiteSpace(t)?"видео":t)+(!run?" · пауза":wait?" · загрузка":""));DeskKit.Tint(barScreen,run?DeskKit.Gold:DeskKit.Ink);
-                DeskKit.Enable(barPlay,true);DeskKit.Relabel(barPlay,run?"Пауза":"Пуск");
+                DeskKit.Say(barScreen,(string.IsNullOrWhiteSpace(t)?L.T("видео"):t)+(!run?L.T(" · пауза"):wait?L.T(" · загрузка"):""));DeskKit.Tint(barScreen,run?DeskKit.Gold:DeskKit.Ink);
+                DeskKit.Enable(barPlay,true);DeskKit.Relabel(barPlay,run?L.T("Пауза"):L.T("Пуск"));
             }
             else
             {
                 bool queued=ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true);
-                DeskKit.Say(barScreen,shown>0?"эфир оператора: "+Short(Name(shown),22):queued?"свободен · в очереди есть":"свободен");DeskKit.Tint(barScreen,shown>0?DeskKit.Hot:DeskKit.Dim);
-                DeskKit.Enable(barPlay,queued&&shown==0&&ScreenConsole.CanControl);DeskKit.Relabel(barPlay,"Показать");
+                DeskKit.Say(barScreen,shown>0?L.T("эфир оператора: ")+Short(Name(shown),22):queued?L.T("свободен · в очереди есть"):L.T("свободен"));DeskKit.Tint(barScreen,shown>0?DeskKit.Hot:DeskKit.Dim);
+                DeskKit.Enable(barPlay,queued&&shown==0&&ScreenConsole.CanControl);DeskKit.Relabel(barPlay,L.T("Показать"));
             }
             kit.Place(barPlay,326-CabaretPauseMenu.Fit(barPlay,kit.Type)*.5f,10);barTimeline.Visible(play!=null);DeskKit.Show(barQueue,play==null);
-            if(play==null){int waiting=((NativeCabaretClient.World?["screen"]?["queue"]) as JArray)?.Count??0;DeskKit.Say(barQueue,waiting>0?"в очереди "+waiting+" — «Показать» запустит":"очередь пуста — видео и фильмы в «Сцене»");}
+            if(play==null){int waiting=((NativeCabaretClient.World?["screen"]?["queue"]) as JArray)?.Count??0;DeskKit.Say(barQueue,waiting>0?L.T("в очереди ")+waiting+L.T(" — «Показать» запустит"):L.T("очередь пуста — видео и фильмы в «Сцене»"));}
             if(HallLightScenes.Supported)
             {
                 int at=Array.IndexOf(HallLightScenes.Ids,HallLightScenes.Scene);
-                DeskKit.Say(barLight,at>=0?HallLightScenes.Names[at]:"—");DeskKit.Say(barLightSmall,"яркость "+HallLightScenes.Brightness+"%"+(HallLightScenes.ScreenAuto?" · авто":""));
+                DeskKit.Say(barLight,at>=0?HallLightScenes.Names[at]:"—");DeskKit.Say(barLightSmall,L.T("яркость ")+HallLightScenes.Brightness+"%"+(HallLightScenes.ScreenAuto?L.T(" · авто"):""));
             }
-            else{DeskKit.Say(barLight,"—");DeskKit.Say(barLightSmall,"не управляется");}
+            else{DeskKit.Say(barLight,"—");DeskKit.Say(barLightSmall,L.T("не управляется"));}
         }
 
         // ======== «Вечер»: the rooms as cards, the teams as chips
@@ -119,31 +119,31 @@ namespace StarlightCabaret
             float x=GridX+GridW+12,w=W-12-x;
             DeskKit.Box("Teams panel",root,x,Main,w,Foot-Main-6,DeskKit.Panel);
             teamCaption=kit.Text("Teams caption",root,x+8,Main+9,w-16,11,10.5f,DeskKit.Dim);
-            noTeams=kit.Text("No teams",root,x+8,Main+44,w-16,16,15f,DeskKit.Ink,TextAlignmentOptions.Center);noTeams.text="Команд пока нет";
+            noTeams=kit.Text("No teams",root,x+8,Main+44,w-16,16,15f,DeskKit.Ink,TextAlignmentOptions.Center);noTeams.text=L.T("Команд пока нет");
             noTeamsHint=kit.Text("No teams hint",root,x+8,Main+66,w-16,12,11f,DeskKit.Dim,TextAlignmentOptions.Center);
             teamLegend=kit.Text("Team legend",root,x+8,Main+104,w-16,10,9.5f,DeskKit.Dim);
             teamLine=kit.Text("Team line",root,x+8,Main+117,w-16,12,11.5f,DeskKit.Ink);
-            teamName=kit.Button(root,"Имя…",()=>{var t=Teams.FirstOrDefault(z=>(int)z["id"]==team);if(t!=null)Rename(team,(string)t["name"]);},.46f);
-            teamHall=kit.Button(root,"В зал",()=>Do(new JObject{{"do","send"},{"team",team},{"place","hall"}}),.46f);
-            teamTrain=kit.Button(root,"На поезд",()=>Do(new JObject{{"do","send"},{"team",team},{"place","train"}}),.46f);
+            teamName=kit.Button(root,L.T("Имя…"),()=>{var t=Teams.FirstOrDefault(z=>(int)z["id"]==team);if(t!=null)Rename(team,(string)t["name"]);},.46f);
+            teamHall=kit.Button(root,L.T("В зал"),()=>Do(new JObject{{"do","send"},{"team",team},{"place","hall"}}),.46f);
+            teamTrain=kit.Button(root,L.T("На поезд"),()=>Do(new JObject{{"do","send"},{"team",team},{"place","train"}}),.46f);
             float bx=x+8;bx+=kit.Place(teamName,bx,Main+132)+10;bx+=kit.Place(teamHall,bx,Main+132)+10;kit.Place(teamTrain,bx,Main+132);
             DeskKit.Box("Split",root,x+8,Main+143,w-16,1,DeskKit.Line);
-            dealCaption=kit.Text("Deal caption",root,x+8,Main+152,w-16,11,10.5f,DeskKit.Dim);dealCaption.text="РАЗДАТЬ ГОСТЕЙ ПО КОМАНДАМ";
-            dealSize=new DeskFader(kit,root,"Deal size","",x+8,Main+161,w-16,12,0,7,()=>(size-1)/7f,f=>{size=1+Mathf.RoundToInt(f*7);sizeTouched=true;Refresh(true);},f=>"по "+(1+Mathf.RoundToInt(f*7))+" чел.",null,58);
-            deal=kit.Button(root,"Раздать",()=>Confirmed("deal","раздать всех гостей заново по "+size+(Teams.Length>0?" (нынешние команды распадутся)":""),()=>Do(new JObject{{"do","deal"},{"size",size}})),.5f);
+            dealCaption=kit.Text("Deal caption",root,x+8,Main+152,w-16,11,10.5f,DeskKit.Dim);dealCaption.text=L.T("РАЗДАТЬ ГОСТЕЙ ПО КОМАНДАМ");
+            dealSize=new DeskFader(kit,root,"Deal size","",x+8,Main+161,w-16,12,0,7,()=>(size-1)/7f,f=>{size=1+Mathf.RoundToInt(f*7);sizeTouched=true;Refresh(true);},f=>L.T("по ")+(1+Mathf.RoundToInt(f*7))+L.T(" чел."),null,58);
+            deal=kit.Button(root,L.T("Раздать"),()=>Confirmed("deal",L.T("раздать всех гостей заново по ")+size+(Teams.Length>0?L.T(" (нынешние команды распадутся)"):""),()=>Do(new JObject{{"do","deal"},{"size",size}})),.5f);
             dealLine=kit.Text("Deal line",root,x+8,Main+186,w-80,11,10.5f,DeskKit.Dim);
-            kit.Text("Level caption",root,x+8,Main+204,62,11,10.5f,DeskKit.Dim).text="СЛОЖНОСТЬ";
+            kit.Text("Level caption",root,x+8,Main+204,62,11,10.5f,DeskKit.Dim).text=L.T("СЛОЖНОСТЬ");
             float lx=x+72;
             for(int i=0;i<3;i++){int l=i;levels[i]=kit.Button(root,LevelWords[i],()=>Do(new JObject{{"do","difficulty"},{"level",Levels[l]}}),.46f);lx+=kit.Place(levels[i],lx,Main+204)+9;}
             // What ends or clears the evening, apart from everything pressed every minute, in a red frame.
             DeskKit.Box("Danger",root,x+6,Main+216,w-12,Foot-Main-224,new Color(1f,.35f,.3f,.09f));
             DeskKit.Box("Danger edge",root,x+6,Main+216,2,Foot-Main-224,new Color(1f,.4f,.35f,.6f));
-            goalCaption=kit.Text("Danger caption",root,x+14,Main+225,w-70,10,9.5f,new Color(1f,.66f,.56f,1));goalCaption.text="ВЕСЬ ВЕЧЕР";
-            goalFader=new DeskFader(kit,root,"Midnight goal","",x+14,Main+234,w-28,11,0,59,()=>(goalWanted-1)/59f,f=>SetGoal(1+Mathf.RoundToInt(f*59)),f=>"после "+(1+Mathf.RoundToInt(f*59)),null,58);
+            goalCaption=kit.Text("Danger caption",root,x+14,Main+225,w-70,10,9.5f,new Color(1f,.66f,.56f,1));goalCaption.text=L.T("ВЕСЬ ВЕЧЕР");
+            goalFader=new DeskFader(kit,root,"Midnight goal","",x+14,Main+234,w-28,11,0,59,()=>(goalWanted-1)/59f,f=>SetGoal(1+Mathf.RoundToInt(f*59)),f=>L.T("после ")+(1+Mathf.RoundToInt(f*59)),null,58);
             goalFader.Live=()=>GoalOpen;
             goalSure=kit.Button(root,"= 12",()=>{},.42f);
-            midnight=kit.Button(root,"Полночь",()=>Confirmed("finale","пробить полночь — финал вечера для всех",()=>Do(new JObject{{"do","finale"}})),.5f);
-            reset=kit.Button(root,"Сброс вечера",()=>Confirmed("reset","сбросить вечер: комнаты остановятся, команды и часы обнулятся, все вернутся в зал",()=>Do(new JObject{{"do","reset"}})),.5f);
+            midnight=kit.Button(root,L.T("Полночь"),()=>Confirmed("finale",L.T("пробить полночь — финал вечера для всех"),()=>Do(new JObject{{"do","finale"}})),.5f);
+            reset=kit.Button(root,L.T("Сброс вечера"),()=>Confirmed("reset",L.T("сбросить вечер: комнаты остановятся, команды и часы обнулятся, все вернутся в зал"),()=>Do(new JObject{{"do","reset"}})),.5f);
             float dx=x+14;dx+=kit.Place(midnight,dx,Main+258)+16;kit.Place(reset,dx,Main+258);
         }
         // ---- the midnight goal (2.25 world: «goal», «goal_suggested», «struck»): a slider; a goal at or under what is
@@ -153,7 +153,7 @@ namespace StarlightCabaret
         void SetGoal(int rooms)
         {
             var quest=NativeCabaretClient.Quest;if(quest==null)return;rooms=Mathf.Clamp(rooms,1,60);goalWanted=rooms;
-            if(rooms<=Solved(quest)){goalPending=rooms;confirming="goal";confirmWhat="полночь сразу: решено уже "+Solved(quest)+", цель "+rooms;confirmUntil=Time.unscaledTime+4;Refresh(true);}
+            if(rooms<=Solved(quest)){goalPending=rooms;confirming="goal";confirmWhat=L.T("полночь сразу: решено уже ")+Solved(quest)+L.T(", цель ")+rooms;confirmUntil=Time.unscaledTime+4;Refresh(true);}
             else{goalPending=0;Do(new JObject{{"do","goal"},{"rooms",rooms}});}
         }
         void TurnRooms(int step){int pages=RoomPages;if(pages<2)return;roomPage=(roomPage+step+pages)%pages;gridShape=null;Refresh(true);}
@@ -183,18 +183,18 @@ namespace StarlightCabaret
         static int Members(int team)=>((Teams.FirstOrDefault(t=>(int)t["id"]==team)?["members"]) as JArray)?.Count??0;
         static bool Fits(int index,int team){var d=NativeCabaretClient.QuestDefs?["rooms"]?[index];if(d==null)return false;int n=Members(team),least=(int?)d["min"]??1,most=(int?)d["max"]??0;return n>0&&n>=least&&(most==0||n<=most);}
         /// Why the picked team cannot go into a free room, said on its card ("" when it can).
-        static string Misfits(int sending,int least,int most,bool playing)=>playing?"выбранная команда в комнате":sending==0?"":most>0&&sending>most?sending+" чел. — мест "+most:sending<least?sending+" чел. — нужно "+least:"";
-        static string Seats(int least,int most)=>(most>0?(least>1?least+"–"+most:"до "+most):"от "+least)+" игроков";
+        static string Misfits(int sending,int least,int most,bool playing)=>playing?L.T("выбранная команда в комнате"):sending==0?"":most>0&&sending>most?sending+L.T(" чел. — мест ")+most:sending<least?sending+L.T(" чел. — нужно ")+least:"";
+        static string Seats(int least,int most)=>(most>0?(least>1?least+"–"+most:L.T("до ")+most):L.T("от ")+least)+L.T(" игроков");
         void RefreshEvening(bool force)
         {
             var quest=NativeCabaretClient.Quest;var defs=NativeCabaretClient.QuestDefs;
-            if(quest==null||defs==null){DeskKit.Say(gridCaption,"Квест недоступен на этом сервере");return;}
+            if(quest==null||defs==null){DeskKit.Say(gridCaption,L.T("Квест недоступен на этом сервере"));return;}
             var teams=Teams;var players=Players;
             if(teams.Length>0&&teams.All(t=>(int)t["id"]!=team))team=(int)teams[0]["id"];if(teams.Length==0)team=0;lastTeam=team;
             var roomDefs=(JArray)defs["rooms"];var runs=(JArray)quest["rooms"];int pages=RoomPages;roomPage=Mathf.Clamp(roomPage,0,pages-1);
             int per=Columns*CardRows,first=roomPage*per,count=Math.Min(per,Math.Min(roomDefs.Count,runs.Count)-first);
             int busy=runs.Count(r=>((int?)r["team"]??0)>0);
-            DeskKit.Say(gridCaption,"КОМНАТЫ · "+roomDefs.Count+" · идут "+busy+(pages>1?" · страница "+(roomPage+1)+" из "+pages:""));
+            DeskKit.Say(gridCaption,L.T("КОМНАТЫ · ")+roomDefs.Count+L.T(" · идут ")+busy+(pages>1?L.T(" · страница ")+(roomPage+1)+L.T(" из ")+pages:""));
             DeskKit.Enable(pagePrev,pages>1);DeskKit.Enable(pageNext,pages>1);
             string shape=first+"|"+count;
             if(force||shape!=gridShape)
@@ -216,21 +216,21 @@ namespace StarlightCabaret
                 if(playing!=0&&run["finale"] is JObject fin)
                 {
                     bool won=(string)fin["outcome"]=="solved";Color tone=won?DeskKit.Go:DeskKit.Late;
-                    DeskKit.Say(c.State,won?"ФИНАЛ · РЕШЕНО":"ФИНАЛ · ВРЕМЯ");DeskKit.Tint(c.State,tone);DeskKit.Tint(c.Bar,DeskKit.TeamColour(playing));
+                    DeskKit.Say(c.State,won?L.T("ФИНАЛ · РЕШЕНО"):L.T("ФИНАЛ · ВРЕМЯ"));DeskKit.Tint(c.State,tone);DeskKit.Tint(c.Bar,DeskKit.TeamColour(playing));
                     DeskKit.Say(c.Line,TeamLabel(teams,playing));DeskKit.Tint(c.Line,DeskKit.TeamColour(playing));
-                    DeskKit.Say(c.Sub,won?"+"+(int?)fin["points"]+" очк."+((bool?)fin["record"]==true?" · рекорд!":""):"время вышло");DeskKit.Tint(c.Sub,won?DeskKit.Gold:DeskKit.Dim);
+                    DeskKit.Say(c.Sub,won?"+"+(int?)fin["points"]+L.T(" очк.")+((bool?)fin["record"]==true?L.T(" · рекорд!"):""):L.T("время вышло"));DeskKit.Tint(c.Sub,won?DeskKit.Gold:DeskKit.Dim);
                     c.Tone=won?CardWon:CardLate;Progress(c,0,tone);
                     DeskKit.Enable(c.Start,false);DeskKit.Enable(c.Hint,false);DeskKit.Enable(c.Skip,true);DeskKit.Enable(c.Rival,false);
-                    DeskKit.Relabel(c.Skip,Sure("skip"+id,"Пропуск"));
-                    DeskKit.Rebind(c.Skip,()=>Confirmed("skip"+id,"закончить финал «"+name+"» сейчас",()=>Do(new JObject{{"do","skip"},{"room",id}})));
+                    DeskKit.Relabel(c.Skip,Sure("skip"+id,L.T("Пропуск")));
+                    DeskKit.Rebind(c.Skip,()=>Confirmed("skip"+id,L.T("закончить финал «")+name+L.T("» сейчас"),()=>Do(new JObject{{"do","skip"},{"room",id}})));
                 }
                 else if(playing!=0)
                 {
                     int left=(int?)run["remaining"]??0,limit=(int?)run["limit"]??0;Color tone=left<30?DeskKit.Late:DeskKit.Busy;
-                    DeskKit.Say(c.State,"ИДЁТ "+Clock(left));DeskKit.Tint(c.State,tone);DeskKit.Tint(c.Bar,DeskKit.TeamColour(playing));
+                    DeskKit.Say(c.State,L.T("ИДЁТ ")+Clock(left));DeskKit.Tint(c.State,tone);DeskKit.Tint(c.Bar,DeskKit.TeamColour(playing));
                     int rival=(int?)run["state"]?["rival"]??0;
                     int mistakes=(int?)run["mistakes"]??0;
-                    DeskKit.Say(c.Line,rival!=0?Short(TeamLabel(teams,playing),9)+" vs "+Short(TeamLabel(teams,rival),9):Short(TeamLabel(teams,playing),11)+" · "+(mistakes>0?"ош. "+mistakes:Members(playing)+" чел.")+(!string.IsNullOrEmpty((string)run["hint"])?" · подск.":""));DeskKit.Tint(c.Line,DeskKit.TeamColour(playing));
+                    DeskKit.Say(c.Line,rival!=0?Short(TeamLabel(teams,playing),9)+" vs "+Short(TeamLabel(teams,rival),9):Short(TeamLabel(teams,playing),11)+" · "+(mistakes>0?L.T("ош. ")+mistakes:Members(playing)+L.T(" чел."))+(!string.IsNullOrEmpty((string)run["hint"])?L.T(" · подск."):""));DeskKit.Tint(c.Line,DeskKit.TeamColour(playing));
                     DeskKit.Say(c.Sub,"");
                     c.Tone=left<30?CardLate:CardBusy;Progress(c,limit>0?Mathf.Clamp01(left/(float)limit):0,tone);
                     // Кёрлинг (2.25 new rooms): before the first stone a second team can be started into it as the rival.
@@ -238,17 +238,17 @@ namespace StarlightCabaret
                     DeskKit.Enable(c.Rival,versus);if(versus){int send=team;DeskKit.Rebind(c.Rival,()=>Do(new JObject{{"do","start"},{"team",send},{"room",id}}));}
                     DeskKit.Enable(c.Start,false);DeskKit.Enable(c.Hint,!versus);DeskKit.Enable(c.Skip,true);
                     DeskKit.Rebind(c.Hint,()=>Do(new JObject{{"do","hint"},{"room",id}}));
-                    DeskKit.Relabel(c.Skip,Sure("skip"+id,"Пропуск"));
-                    DeskKit.Rebind(c.Skip,()=>Confirmed("skip"+id,"пропустить «"+name+"» для "+TeamLabel(teams,playing)+" — команда выйдет без решения",()=>Do(new JObject{{"do","skip"},{"room",id}})));
+                    DeskKit.Relabel(c.Skip,Sure("skip"+id,L.T("Пропуск")));
+                    DeskKit.Rebind(c.Skip,()=>Confirmed("skip"+id,L.T("пропустить «")+name+L.T("» для ")+TeamLabel(teams,playing)+L.T(" — команда выйдет без решения"),()=>Do(new JObject{{"do","skip"},{"room",id}})));
                 }
                 else
                 {
                     // Whether the picked team fits, said on the card before the press rather than refused after it.
                     string why=teams.Length==0?"":Misfits(sending,least,most,pickedPlaying);bool can=teams.Length>0&&sending>0&&why.Length==0;
-                    DeskKit.Say(c.State,"СВОБОДНА");DeskKit.Tint(c.State,can?FreeWord:DeskKit.Dim);DeskKit.Tint(c.Bar,can?DeskKit.Go:DeskKit.Free);
+                    DeskKit.Say(c.State,L.T("СВОБОДНА"));DeskKit.Tint(c.State,can?FreeWord:DeskKit.Dim);DeskKit.Tint(c.Bar,can?DeskKit.Go:DeskKit.Free);
                     DeskKit.Say(c.Line,why.Length>0?why:Seats(least,most));DeskKit.Tint(c.Line,why.Length>0&&!pickedPlaying?Misfit:DeskKit.Dim);
                     var last=results.LastOrDefault(r=>(string)r["room"]==id);
-                    DeskKit.Say(c.Sub,last!=null?Short(TeamLabel(teams,(int)last["team"]),10)+": "+((string)last["outcome"]=="solved"?"решили":(string)last["outcome"]=="timeout"?"время":"пропуск")+" "+Clock((int)last["seconds"]):"");
+                    DeskKit.Say(c.Sub,last!=null?Short(TeamLabel(teams,(int)last["team"]),10)+": "+((string)last["outcome"]=="solved"?L.T("решили"):(string)last["outcome"]=="timeout"?L.T("время"):L.T("пропуск"))+" "+Clock((int)last["seconds"]):"");
                     DeskKit.Tint(c.Sub,DeskKit.Dim);
                     c.Tone=teams.Length==0?CardFree:can?CardFits:CardShut;Progress(c,-1,DeskKit.Free);
                     DeskKit.Enable(c.Start,can);DeskKit.Enable(c.Hint,false);DeskKit.Enable(c.Skip,false);DeskKit.Enable(c.Rival,false);
@@ -259,29 +259,29 @@ namespace StarlightCabaret
             }
             RefreshChips(teams,players,defs);
             int fitting=cards.Count(c=>Free(c.Index)&&Fits(c.Index,team));
-            if(sending>0&&!pickedPlaying&&fitting==0&&cards.Any(c=>Free(c.Index))){DeskKit.Say(teamLegend,"в "+sending+" чел. — ни одна свободная комната на странице");DeskKit.Tint(teamLegend,Misfit);}
+            if(sending>0&&!pickedPlaying&&fitting==0&&cards.Any(c=>Free(c.Index))){DeskKit.Say(teamLegend,L.T("в ")+sending+L.T(" чел. — ни одна свободная комната на странице"));DeskKit.Tint(teamLegend,Misfit);}
             else DeskKit.Tint(teamLegend,DeskKit.Dim);
             int guests=players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest");
             // Until the host moves the slider, it offers the smallest size that makes no more than eight teams.
             if(!sizeTouched&&!dealSize.Dragging)size=Mathf.Clamp(Math.Max(4,(guests+7)/8),1,8);
             int made=(guests+size-1)/Math.Max(1,size);
             int roomMost=roomDefs.Select(r=>(int?)r["max"]??0).Where(m=>m>0).DefaultIfEmpty(0).Min();
-            DeskKit.Say(dealLine,Num(guests,"гость","гостя","гостей")+" → "+Num(made,"команда","команды","команд")+(made>8?" · больше 8!":roomMost>0&&size>roomMost?" · есть комнаты до "+roomMost:""));
+            DeskKit.Say(dealLine,Num(guests,L.T("гость"),L.T("гостя"),L.T("гостей"))+" → "+Num(made,L.T("команда"),L.T("команды"),L.T("команд"))+(made>8?L.T(" · больше 8!"):roomMost>0&&size>roomMost?L.T(" · есть комнаты до ")+roomMost:""));
             DeskKit.Tint(dealLine,made>8||roomMost>0&&size>roomMost?Misfit:DeskKit.Dim);
-            DeskKit.Relabel(deal,Sure("deal","Раздать"));kit.Place(deal,W-12-8-CabaretPauseMenu.Fit(deal,kit.Type)*.5f,Main+186);
+            DeskKit.Relabel(deal,Sure("deal",L.T("Раздать")));kit.Place(deal,W-12-8-CabaretPauseMenu.Fit(deal,kit.Type)*.5f,Main+186);
             int level=LevelOf(quest["difficulty"]);bool levelled=quest["difficulty"]!=null;
             for(int i=0;i<3;i++){DeskKit.Enable(levels[i],levelled);DeskKit.Colour(levels[i],i==level?DeskKit.Gold:new Color(.7f,.76f,.82f));}
             bool goalOpen=GoalOpen;goalFader.Visible(goalOpen);DeskKit.Enable(goalSure,goalOpen);
-            DeskKit.Say(goalCaption,goalOpen?"ВЕСЬ ВЕЧЕР · ПОЛНОЧЬ — РЕШЕНО "+Solved(quest)+" ИЗ":"ВЕСЬ ВЕЧЕР");
+            DeskKit.Say(goalCaption,goalOpen?L.T("ВЕСЬ ВЕЧЕР · ПОЛНОЧЬ — РЕШЕНО ")+Solved(quest)+L.T(" ИЗ"):L.T("ВЕСЬ ВЕЧЕР"));
             if(goalOpen)
             {
                 if(!goalFader.Dragging&&confirming!="goal")goalWanted=Goal(quest,defs);
                 int suggested=(int?)quest["goal_suggested"]??goalWanted;
-                if(confirming=="goal"){DeskKit.Relabel(goalSure,"Точно?");int g=goalPending;DeskKit.Rebind(goalSure,()=>{confirming=null;Do(new JObject{{"do","goal"},{"rooms",g}});});}
-                else{DeskKit.Relabel(goalSure,"совет "+suggested);DeskKit.Enable(goalSure,suggested!=goalWanted);DeskKit.Rebind(goalSure,()=>SetGoal(suggested));}
+                if(confirming=="goal"){DeskKit.Relabel(goalSure,L.T("Точно?"));int g=goalPending;DeskKit.Rebind(goalSure,()=>{confirming=null;Do(new JObject{{"do","goal"},{"rooms",g}});});}
+                else{DeskKit.Relabel(goalSure,L.T("совет ")+suggested);DeskKit.Enable(goalSure,suggested!=goalWanted);DeskKit.Rebind(goalSure,()=>SetGoal(suggested));}
                 kit.Place(goalSure,W-12-10-CabaretPauseMenu.Fit(goalSure,kit.Type)*.42f,Main+225);
             }
-            DeskKit.Relabel(midnight,Sure("finale","Полночь"));DeskKit.Relabel(reset,Sure("reset","Сброс вечера"));
+            DeskKit.Relabel(midnight,Sure("finale",L.T("Полночь")));DeskKit.Relabel(reset,Sure("reset",L.T("Сброс вечера")));
             float dx=GridX+GridW+26;dx+=kit.Place(midnight,dx,Main+258)+16;kit.Place(reset,dx,Main+258);
         }
         /// The bar of time left along the card's foot (-1: none).
@@ -300,7 +300,7 @@ namespace StarlightCabaret
             c.Line=kit.Text("Line",c.Rect,8,38,w-12,11,10f,DeskKit.Dim);
             c.Sub=kit.Text("Sub",c.Rect,8,50,w-12,10,9.5f,DeskKit.Dim);
             c.Track=DeskKit.Box("Time track",c.Rect,4,CardH-4,w-8,3,new Color(1,1,1,.08f));c.Progress=DeskKit.Box("Time left",c.Rect,4,CardH-4,w-8,3,DeskKit.Busy);
-            c.Start=kit.Button(c.Rect,"Старт",()=>{},.5f);c.Hint=kit.Button(c.Rect,"Подсказка",()=>{},.44f);c.Skip=kit.Button(c.Rect,"Пропуск",()=>{},.44f);c.Rival=kit.Button(c.Rect,"Соперник",()=>{},.5f);DeskKit.Colour(c.Rival,DeskKit.Gold);
+            c.Start=kit.Button(c.Rect,L.T("Старт"),()=>{},.5f);c.Hint=kit.Button(c.Rect,L.T("Подсказка"),()=>{},.44f);c.Skip=kit.Button(c.Rect,L.T("Пропуск"),()=>{},.44f);c.Rival=kit.Button(c.Rect,L.T("Соперник"),()=>{},.5f);DeskKit.Colour(c.Rival,DeskKit.Gold);
             int at=index;Target(c.Rect,o=>o is TeamDrag d&&(Free(at)&&Fits(at,d.Team)||RivalOpen(at)&&RunTeam(at)!=d.Team&&Members(d.Team)>0),o=>{var d=(TeamDrag)o;team=d.Team;lastTeam=team;var defs=NativeCabaretClient.QuestDefs;Do(new JObject{{"do","start"},{"team",d.Team},{"room",(string)defs["rooms"][at]["id"]}});});
             return c;
         }
@@ -328,15 +328,15 @@ namespace StarlightCabaret
                 {
                     int id=(int)teams[i]["id"];var c=new Chip{Team=id};c.Rect=DeskKit.Node("Team chip",roots[Section.Evening],x+8+(i%2)*(cw+6),Main+18+(i/2)*21,cw,18);
                     c.Back=DeskKit.Box("Chip",c.Rect,0,0,cw,18,DeskKit.PanelHi);c.Swatch=DeskKit.Box("Team colour",c.Rect,0,0,4,18,DeskKit.TeamColour(id));
-                    c.Button=kit.Button(c.Rect,"команда "+id,()=>{team=id;lastTeam=id;Refresh(true);},.46f);
+                    c.Button=kit.Button(c.Rect,L.T("команда ")+id,()=>{team=id;lastTeam=id;Refresh(true);},.46f);
                     chips.Add(c);
                 }
                 Wire();
             }
-            DeskKit.Say(teamCaption,teams.Length==0?"КОМАНДЫ":"КОМАНДЫ — выберите или тяните на комнату");
+            DeskKit.Say(teamCaption,teams.Length==0?L.T("КОМАНДЫ"):L.T("КОМАНДЫ — выберите или тяните на комнату"));
             DeskKit.Show(noTeams,teams.Length==0);DeskKit.Show(noTeamsHint,teams.Length==0);
-            if(teams.Length==0){int guests=Players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest");DeskKit.Say(noTeamsHint,guests>0?"гостей в зале: "+guests+" — раздайте их ниже ↓":"гостей в зале нет");}
-            DeskKit.Say(teamLegend,teams.Length==0?"":"белые — в зале · голубые — в поезде · жёлтые — в комнате");
+            if(teams.Length==0){int guests=Players.Count(p=>((string)p["role"]?["kind"]??"guest")=="guest");DeskKit.Say(noTeamsHint,guests>0?L.T("гостей в зале: ")+guests+L.T(" — раздайте их ниже ↓"):L.T("гостей в зале нет"));}
+            DeskKit.Say(teamLegend,teams.Length==0?"":L.T("белые — в зале · голубые — в поезде · жёлтые — в комнате"));
             foreach(var c in chips)
             {
                 var t=teams.FirstOrDefault(z=>(int)z["id"]==c.Team);if(t==null)continue;string place=(string)t["place"];
@@ -347,10 +347,10 @@ namespace StarlightCabaret
             var sel=teams.FirstOrDefault(z=>(int)z["id"]==team);
             if(sel!=null)
             {
-                string place=(string)sel["place"];string where=place=="hall"?"в зале":place=="train"?"в поезде":"в «"+(((JArray)defs["rooms"]).FirstOrDefault(r=>(string)r["id"]==place)?["title"]?.ToString()??place)+"»";
-                DeskKit.Say(teamLine,TeamLabel(teams,team)+" · "+((JArray)sel["members"]).Count+" чел. · "+where);DeskKit.Tint(teamLine,DeskKit.TeamColour(team));
+                string place=(string)sel["place"];string where=place=="hall"?L.T("в зале"):place=="train"?L.T("в поезде"):L.T("в «")+(((JArray)defs["rooms"]).FirstOrDefault(r=>(string)r["id"]==place)?["title"]?.ToString()??place)+L.Close;
+                DeskKit.Say(teamLine,TeamLabel(teams,team)+" · "+((JArray)sel["members"]).Count+L.T(" чел. · ")+where);DeskKit.Tint(teamLine,DeskKit.TeamColour(team));
             }
-            else{DeskKit.Say(teamLine,teams.Length==0?"":"выберите команду");DeskKit.Tint(teamLine,DeskKit.Ink);}
+            else{DeskKit.Say(teamLine,teams.Length==0?"":L.T("выберите команду"));DeskKit.Tint(teamLine,DeskKit.Ink);}
             foreach(var b in new[]{teamName,teamHall,teamTrain})DeskKit.Enable(b,sel!=null);
         }
     }

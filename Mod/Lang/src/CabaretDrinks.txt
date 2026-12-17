@@ -1,0 +1,28 @@
+= Какао с маршмеллоу
+> Cocoa with marshmallows
+= Латте
+> Latte
+= Чай с лимоном
+> Lemon tea
+= Глинтвейн
+> Mulled wine
+= Игристое
+> Sparkling wine
+= Клюквенный коктейль
+> Cranberry cocktail
+= : глоток (осталось 
+> : sip (left: 
+= )  •  держать 
+> )  •  hold 
+= : бросить
+> : throw
+=   •  пусто  •  держать 
+>   •  empty  •  hold 
+= : выплеснуть
+> : splash
+=   •  пусто — на столе наполнится снова
+>   •  empty — it refills on the table
+=  — на прилавке, берите
+>  — on the counter, take it
+=    Лавка: напитки и праздник   •   у вас
+>    Shop: drinks and festive things   •   you have

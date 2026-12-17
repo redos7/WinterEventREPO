@@ -37,7 +37,7 @@ namespace StarlightCabaret
         internal static void Open(string role)
         {
             bool host=role=="host";
-            MenuManager.instance.PagePopUp(host?"Ведущий":"Оператор",Color.white,"","Назад",false);
+            MenuManager.instance.PagePopUp(host?L.T("Ведущий"):L.T("Оператор"),Color.white,"",L.T("Назад"),false);
             var popup=MenuPagePopUp.instance;var desk=popup.gameObject.AddComponent<QuestConsole>();Shown=desk;
             desk.host=host;desk.popup=popup;desk.section=host?lastHost:Section.Camera;
             desk.Arrange();desk.Show(desk.section);
@@ -59,7 +59,7 @@ namespace StarlightCabaret
             layer.anchorMin=layer.anchorMax=layer.pivot=new Vector2(.5f,.5f);layer.sizeDelta=new Vector2(W,H);layer.anchoredPosition=Vector2.zero;
             // Children are placed from the top-left corner: the layer's pivot is moved there.
             layer.pivot=new Vector2(0,1);layer.anchoredPosition=new Vector2(-W/2,H/2);
-            title=kit.Text("Desk title",layer,16,17,130,20,21,Color.white);title.font=header.font;title.text=host?"ВЕДУЩИЙ":"ОПЕРАТОР";
+            title=kit.Text("Desk title",layer,16,17,130,20,21,Color.white);title.font=header.font;title.text=host?L.T("ВЕДУЩИЙ"):L.T("ОПЕРАТОР");
             hall=kit.Text("Hall count",layer,W-250,17,234,15,13.5f,DeskKit.Ink,TextAlignmentOptions.Right);
             BuildTabs();
             if(host)BuildHostBar();else BuildOperatorBar();
@@ -67,13 +67,13 @@ namespace StarlightCabaret
             float left=110;
             if(host&&HallFireworks.Supported)
             {
-                fireworks=kit.Button(layer,"Фейерверк",LaunchFireworks,.63f);
+                fireworks=kit.Button(layer,L.T("Фейерверк"),LaunchFireworks,.63f);
                 left+=kit.Place(fireworks,left,Foot+14)+30;
                 if(HallFireworks.Adjustable)
                 {
-                    duration=new DeskFader(kit,layer,"Firework duration","Время",left,Foot+7,184,14,47,DurationSteps,
+                    duration=new DeskFader(kit,layer,"Firework duration",L.T("Время"),left,Foot+7,184,14,47,DurationSteps,
                         ()=>(showSeconds-HallFireworks.MinSeconds)/(float)DurationSteps,
-                        f=>showSeconds=SecondsAt(f),f=>SecondsAt(f)+" с",readout:48);
+                        f=>showSeconds=SecondsAt(f),f=>SecondsAt(f)+L.T(" с"),readout:48);
                     left+=194;
                 }
             }
@@ -90,8 +90,8 @@ namespace StarlightCabaret
         }
         void BuildTabs()
         {
-            var choices=host?new List<(Section,string)>{(Section.Evening,"Вечер"),(Section.People,"Люди"),(Section.Stage,"Сцена"),(Section.Scores,"Очки")}:new List<(Section,string)>{(Section.Camera,"Камеры")};
-            if(host&&ShopSupported)choices.Add((Section.Shop,"Лавка"));
+            var choices=host?new List<(Section,string)>{(Section.Evening,L.T("Вечер")),(Section.People,L.T("Люди")),(Section.Stage,L.T("Сцена")),(Section.Scores,L.T("Очки"))}:new List<(Section,string)>{(Section.Camera,L.T("Камеры"))};
+            if(host&&ShopSupported)choices.Add((Section.Shop,L.T("Лавка")));
             float x=150;
             foreach(var (s,label) in choices)
             {
@@ -114,7 +114,7 @@ namespace StarlightCabaret
             }
             return r;
         }
-        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,"Вечер"},{Section.People,"Люди"},{Section.Stage,"Сцена"},{Section.Scores,"Очки"},{Section.Shop,"Лавка"},{Section.Camera,"Камеры"}};
+        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,L.T("Вечер")},{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")}};
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
@@ -124,7 +124,7 @@ namespace StarlightCabaret
             foreach(var (t,b) in tabs)DeskKit.Colour(b,t==s?DeskKit.Gold:new Color(.7f,.76f,.82f));
             // The section's name underlined in gold: which one is open, read at a glance.
             if(tabX.TryGetValue(s,out var at)&&tabs.Count>1){if(!tabMark)tabMark=DeskKit.Box("Tab mark",layer,0,27,10,2,DeskKit.Gold);DeskKit.Put(tabMark.rectTransform,at.x,27.5f,at.w,2);}
-            page.menuHeader.text=(host?"ВЕДУЩИЙ · ":"ОПЕРАТОР · ")+Names[s];
+            page.menuHeader.text=(host?L.T("ВЕДУЩИЙ · "):L.T("ОПЕРАТОР · "))+Names[s];
             Refresh(true);Wire();
         }
         void Wire()
@@ -190,7 +190,7 @@ namespace StarlightCabaret
             if(fireworks)
             {
                 int seconds=Mathf.CeilToInt(HallFireworks.Remaining);
-                DeskKit.Relabel(fireworks,seconds>0?"Салют · "+seconds+" с":"Фейерверк");
+                DeskKit.Relabel(fireworks,seconds>0?L.T("Салют · ")+seconds+L.T(" с"):L.T("Фейерверк"));
                 DeskKit.Colour(fireworks,seconds>0?DeskKit.Dim:DeskKit.Gold);
                 kit.Place(fireworks,110,Foot+14);
             }
@@ -213,7 +213,7 @@ namespace StarlightCabaret
             else{confirming=key;confirmWhat=what;confirmUntil=Time.unscaledTime+4;}
             Refresh(true);
         }
-        string Sure(string key,string label)=>confirming==key?"Точно?":label;
+        string Sure(string key,string label)=>confirming==key?L.T("Точно?"):label;
         void Notice()
         {
             float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
@@ -221,22 +221,22 @@ namespace StarlightCabaret
             if(say.Length==0&&Time.unscaledTime<ScreenConsole.InputErrorUntil)say=ScreenConsole.InputError;
             if(say.Length==0&&confirming==null&&duration!=null&&(duration.Dragging||DeskKit.Over(duration.Area)))
             {
-                DeskKit.Say(notice,"Длительность следующего салюта · 8–60 с");
+                DeskKit.Say(notice,L.T("Длительность следующего салюта · 8–60 с"));
                 DeskKit.Tint(notice,DeskKit.Gold);
                 return;
             }
             if(say.Length==0&&confirming==null&&fireworks&&(HallFireworks.Remaining>0||DeskKit.Over((RectTransform)fireworks.transform)))
             {
-                DeskKit.Say(notice,HallFireworks.Remaining>0?"Смотрите вверх над сценой · Esc — закрыть":"Салют над сценой · "+(duration!=null?showSeconds:HallFireworks.DefaultSeconds)+" с");
+                DeskKit.Say(notice,HallFireworks.Remaining>0?L.T("Смотрите вверх над сценой · Esc — закрыть"):L.T("Салют над сценой · ")+(duration!=null?showSeconds:HallFireworks.DefaultSeconds)+L.T(" с"));
                 DeskKit.Tint(notice,DeskKit.Gold);
                 return;
             }
             Color tone=DeskKit.Hot;
-            if(say.Length==0&&confirming!=null&&Time.unscaledTime<confirmUntil){say="Ещё раз «Точно?» — "+confirmWhat+" ("+Mathf.CeilToInt(confirmUntil-Time.unscaledTime)+" с)";tone=DeskKit.Gold;}
+            if(say.Length==0&&confirming!=null&&Time.unscaledTime<confirmUntil){say=L.T("Ещё раз «Точно?» — ")+confirmWhat+" ("+Mathf.CeilToInt(confirmUntil-Time.unscaledTime)+L.T(" с)");tone=DeskKit.Gold;}
             else if(say.Length==0){say=Hint.Length>0?Hint:Idle();tone=DeskKit.Dim;}
             DeskKit.Say(notice,say);DeskKit.Tint(notice,tone);
         }
-        string Idle()=>duration!=null&&!dragLive?"Tab — разделы · PgUp/PgDn — страницы · Esc — закрыть":dragLive?"Отпустите над карточкой комнаты или командой":tabs.Count>1?"1–"+tabs.Count+" или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть":"колесо, PgUp/PgDn — список · Esc — закрыть";
+        string Idle()=>duration!=null&&!dragLive?L.T("Tab — разделы · PgUp/PgDn — страницы · Esc — закрыть"):dragLive?L.T("Отпустите над карточкой комнаты или командой"):tabs.Count>1?"1–"+tabs.Count+L.T(" или Tab — разделы · колесо, PgUp/PgDn — страницы · Esc — закрыть"):L.T("колесо, PgUp/PgDn — список · Esc — закрыть");
         // ---- dragging a team chip onto a room, a player onto a team
         object dragged;string dragLabel;Vector2 dragFrom;bool dragLive;TextMeshProUGUI ghost;
         readonly List<(RectTransform rect,Func<object,bool> accepts,Action<object> drop)> targets=new List<(RectTransform,Func<object,bool>,Action<object>)>();
@@ -269,51 +269,52 @@ namespace StarlightCabaret
         {
             switch(code)
             {
-                case "team_too_small":return "В команде слишком мало игроков для этой комнаты";
-                case "team_too_large":return "Команда не помещается в эту комнату";
-                case "empty_team":return "В этой команде никого нет";
-                case "room_busy":return "Комната занята";
-                case "team_is_playing":return "Команда сейчас в комнате";
-                case "train_full":return "В поезде не хватает мест";
-                case "train_away":return "Поезд не на перроне — дождитесь его";
-                case "voyage_running":return "Идёт «Ночной рейс» — поезд занят";
-                case "hunt_running":return "Поиск уже идёт";
-                case "hunt_idle":return "Поиск сейчас не идёт";
-                case "no_hiding_places":return "Сейчас некуда прятать — попробуйте ещё раз";
-                case "too_many_teams":return "Получается больше восьми команд — увеличьте размер";
-                case "fireworks_duration":return "Выберите от 8 до 60 секунд";
-                case "fireworks_running":return "Салют уже идёт";
-                case "host_required":return "Нужна роль ведущего";
-                case "operator_required":return "Нужна роль оператора";
-                case "target_not_joined":case "not_joined":return "Игрок уже вышел";
-                default:return HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??"Сервер отказал: "+code;
+                case "team_too_small":return L.T("В команде слишком мало игроков для этой комнаты");
+                case "team_too_large":return L.T("Команда не помещается в эту комнату");
+                case "empty_team":return L.T("В этой команде никого нет");
+                case "room_busy":return L.T("Комната занята");
+                case "team_is_playing":return L.T("Команда сейчас в комнате");
+                case "train_full":return L.T("В поезде не хватает мест");
+                case "train_away":return L.T("Поезд не на перроне — дождитесь его");
+                case "voyage_running":return L.T("Идёт «Ночной рейс» — поезд занят");
+                case "hunt_running":return L.T("Поиск уже идёт");
+                case "hunt_idle":return L.T("Поиск сейчас не идёт");
+                case "no_hiding_places":return L.T("Сейчас некуда прятать — попробуйте ещё раз");
+                case "too_many_teams":return L.T("Получается больше восьми команд — увеличьте размер");
+                case "fireworks_duration":return L.T("Выберите от 8 до 60 секунд");
+                case "fireworks_running":return L.T("Салют уже идёт");
+                case "host_required":return L.T("Нужна роль ведущего");
+                case "operator_required":return L.T("Нужна роль оператора");
+                case "target_not_joined":case "not_joined":return L.T("Игрок уже вышел");
+                default:return HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??L.T("Сервер отказал: ")+code;
             }
         }
         static string Clock(int seconds)=>(Math.Max(0,seconds)/60)+":"+(Math.Max(0,seconds)%60).ToString("00");
-        static string Name(int actor){string name=NativeCabaretClient.NameFor(actor);name=string.IsNullOrWhiteSpace(name)?"Игрок "+actor:name;return name.Replace('\n',' ').Replace('\r',' ').Replace('\t',' ');}
+        static string Name(int actor){string name=NativeCabaretClient.NameFor(actor);name=string.IsNullOrWhiteSpace(name)?L.T("Игрок ")+actor:name;return name.Replace('\n',' ').Replace('\r',' ').Replace('\t',' ');}
         /// «1 гость», «3 гостя», «43 гостя», «11 гостей»: n and the word in the form Russian wants after it.
         static string Num(int n,string one,string few,string many){int t=Math.Abs(n)%100,u=t%10;return n+" "+(t>10&&t<20?many:u==1?one:u>=2&&u<=4?few:many);}
         static string Short(string text,int most)=>text==null?"":text.Length<=most?text:text.Substring(0,most-1)+"…";
         static bool Matches(string name,string filter)=>filter.Length==0||(name??"").IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0;
         // The evening's level, in the order the segments show it; a server without levels says nothing of it.
         static readonly string[] Levels={"easy","normal","hard"};
-        static readonly string[] LevelWords={"лёгкий","обычный","сложный"};
+        static readonly string[] LevelWords={L.T("лёгкий"),L.T("обычный"),L.T("сложный")};
         static int LevelOf(JToken level){int at=Array.IndexOf(Levels,(string)level);return at<0?1:at;}
         static string LevelTag(JToken level)=>level==null||LevelOf(level)==1?"":" · "+LevelWords[LevelOf(level)];
         static JObject[] Teams=>(NativeCabaretClient.Quest?["teams"] as JArray)?.Cast<JObject>().ToArray()??new JObject[0];
         static JObject[] Players=>(NativeCabaretClient.World?["players"] as JArray)?.Cast<JObject>().ToArray()??new JObject[0];
         static int TeamOf(JObject[] teams,int actor){foreach(var t in teams)if(((JArray)t["members"]).Any(m=>(int)m==actor))return (int)t["id"];return 0;}
-        static string TeamLabel(JObject[] teams,int id){string name=(string)teams.FirstOrDefault(t=>(int)t["id"]==id)?["name"];return string.IsNullOrEmpty(name)?"команда "+id:name;}
+        static string TeamLabel(JObject[] teams,int id){string name=(string)teams.FirstOrDefault(t=>(int)t["id"]==id)?["name"];return string.IsNullOrEmpty(name)?L.T("команда ")+id:name;}
         static string RoomTitle(JToken wing){var defs=NativeCabaretClient.QuestDefs;var rooms=defs?["rooms"] as JArray;return rooms!=null&&wing!=null&&wing.Type==JTokenType.Integer&&(int)wing>=0&&(int)wing<rooms.Count?(string)rooms[(int)wing]["title"]:null;}
         // The game's own text prompt, on top of this page; confirming returns here (a team's name, an exact time).
-        internal static void Ask(string title,string current,Action<string> done,string confirm="Найти",int most=40)
+        internal static void Ask(string title,string current,Action<string> done,string confirm=null,int most=40)
         {
+            confirm??=L.T("Найти");
             MenuManager.instance.PagePopUpTextInput(title,null,Color.white,title,null,current??"",confirm,null,false,most,true,text=>done((text??"").Trim()),null);
             var prompt=MenuPagePopUpTextInput.instance;if(!prompt||!prompt.backButton)return;
             foreach(var localizer in prompt.backButton.GetComponentsInChildren<LocalizationChangedEvent>(true))DestroyImmediate(localizer);
-            prompt.backButton.buttonTextString="Назад";prompt.backButton.GetComponentInChildren<TextMeshProUGUI>(true).text="Назад";
+            prompt.backButton.buttonTextString=L.T("Назад");prompt.backButton.GetComponentInChildren<TextMeshProUGUI>(true).text=L.T("Назад");
         }
-        static void Rename(int team,string current)=>Ask("Название команды "+team,current,text=>Do(new JObject{{"do","rename"},{"team",team},{"name",text}}),"Готово",24);
+        static void Rename(int team,string current)=>Ask(L.T("Название команды ")+team,current,text=>Do(new JObject{{"do","rename"},{"team",team},{"name",text}}),L.T("Готово"),24);
         /// For the probe: the section, its texts and buttons, and any two buttons that overlap.
         internal static string Describe()
         {

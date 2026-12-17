@@ -92,7 +92,7 @@ namespace StarlightCabaret
                 post.Box("Iron", new Vector3(0, 2.5f, 0), new Vector3(.05f, .5f, .05f));
                 var p = sights.Show("Route crossing post", post, crossing.transform, at, Quaternion.identity);
                 // «БЕРЕГИСЬ ПОЕЗДА» facing the road traffic coming at the line, in the estate's enamel lettering (2.25 signs).
-                try { float face = k == 0 ? 1 : -1; FestiveLettering.Plaque(p.transform, "crossing sign " + k, Treatment.Enamel, new Vector3(face * .025f, 2.55f, 0), new Vector3(face, 0, 0), new Vector2(1.05f, .3f), "БЕРЕГИСЬ ПОЕЗДА", "Route crossing sign lettering"); }
+                try { float face = k == 0 ? 1 : -1; FestiveLettering.Plaque(p.transform, "crossing sign " + k, Treatment.Enamel, new Vector3(face * .025f, 2.55f, 0), new Vector3(face, 0, 0), new Vector2(1.05f, .3f), L.T("БЕРЕГИСЬ ПОЕЗДА"), "Route crossing sign lettering"); }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route: crossing lettering unavailable: " + e.Message); }
                 foreach (float x in new[] { -.23f, .23f })
                 {

@@ -143,7 +143,7 @@ namespace StarlightCabaret
             go.transform.localPosition = new Vector3(side * (HalfWidth + BoardDepth + .004f), Eave + .035f, 0);
             go.transform.localRotation = Quaternion.LookRotation(new Vector3(-side, 0, 0));
             if (font) text.font = font;
-            text.text = "НОЭЛЬ-ЭКСПРЕСС  •  МОРОЗНАЯ ЛИНИЯ"; text.alignment = TextAlignmentOptions.Center; text.enableAutoSizing = true; text.fontSizeMin = .3f; text.fontSizeMax = 1.3f;
+            text.text = L.T("НОЭЛЬ-ЭКСПРЕСС  •  МОРОЗНАЯ ЛИНИЯ"); text.alignment = TextAlignmentOptions.Center; text.enableAutoSizing = true; text.fontSizeMin = .3f; text.fontSizeMax = 1.3f;
             text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Truncate; text.margin = Vector4.zero; text.characterSpacing = 4f;
             text.rectTransform.sizeDelta = new Vector2(3.9f, .13f); text.color = new Color(1f, .86f, .55f); text.fontStyle = FontStyles.Bold;
             var r = go.GetComponent<MeshRenderer>(); if (r) r.shadowCastingMode = ShadowCastingMode.Off;

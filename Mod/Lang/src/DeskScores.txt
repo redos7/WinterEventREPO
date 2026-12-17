@@ -1,0 +1,116 @@
+= Петарды: разрешены
+> Firecrackers: allowed
+=  (всех времён: 
+>  (all time: 
+= = на строке, затем число
+> = on a row, then a number
+= редко
+> rare
+= Сбросить очки
+> Reset points
+=  · без ошибок
+>  · no mistakes
+= Запретить
+> Forbid
+= остановить поиск предметов
+> stop the scavenger hunt
+=  · бросали 
+>  · throwers 
+= Снежки сбивают:
+> Snowballs knock down:
+= обнулить очки и все рекорды комнат, вечера и за всё время
+> reset points and all room, evening and all-time records
+=  попадание
+>  hit
+= Снежки: нет на сервере
+> Snowballs: not on this server
+=  попадания
+>  hits
+= Петарды: нет на этом сервере
+> Firecrackers: not on this server
+= не идёт
+> not running
+= ПОИСК ПРЕДМЕТОВ ПО УСАДЬБЕ
+> SCAVENGER HUNT AROUND THE ESTATE
+= Петарды: запрещены на этот вечер
+> Firecrackers: forbidden tonight
+= обнулить очки всех игроков (рекорды останутся)
+> reset every player's points (records stay)
+= часто
+> often
+= Разрешить
+> Allow
+= находок 
+> finds 
+= Стоп
+> Stop
+= ЗАБАВЫ ВЕЧЕРА
+> EVENING FUN
+=  · всего попаданий 
+>  · total hits 
+= ждут, пока идёт видео
+> waiting for the video to end
+= Ещё никто не играл
+> Nobody has played yet
+=  · комнат 
+>  · rooms 
+= : введите 0–9999 и «Задать»
+> : type 0–9999 and press "Set"
+= Очки на экране сцены: 
+> Points on the stage screen: 
+= не поддерживается
+> not supported
+=  · с ног 
+>  · knocked down 
+= Этот сервер ещё не умеет вести очки
+> This server can't keep points yet
+=  · найдено 
+>  · found 
+= Убрать
+> Remove
+= РЕКОРДЫ И ПОСЛЕДНИЕ КОМНАТЫ
+> RECORDS AND RECENT ROOMS
+=  · вышел
+>  · left
+= ОЧКИ · задать 
+> POINTS · set 
+=  игроков · «+»/«−» — поправить вручную
+>  players · "+"/"−" to adjust by hand
+= Очки и рекорды
+> Points and records
+= Рекорд «
+> Record "
+= Спрятать
+> Hide
+= решено
+> solved
+= показаны
+> shown
+= ОЧКИ · 
+> POINTS · 
+=  · на табло сцены — своей страницей
+>  · on the stage board — its own page
+= МЕТКИЙ СТРЕЛОК
+> SHARPSHOOTER
+= нет
+> off
+= обычно
+> normal
+= пока никто ни в кого не попал
+> nobody has hit anyone yet
+=  шт.
+>  pcs
+= Очков пока нет — их дают комнаты и находки
+> No points yet — rooms and finds give them
+= Задать
+> Set
+= сбросить только рекорды за всё время (очки и рекорды вечера останутся)
+> reset only the all-time records (points and evening records stay)
+= нет данных: этот сервер не считает попадания снежками
+> no data: this server doesn't count snowball hits
+= Очков пока нет
+> No points yet
+= Рекорды за всё время
+> All-time records
+=  попаданий
+>  hits

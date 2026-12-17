@@ -1,0 +1,19 @@
+[Unit]
+Description=Starlight Cabaret stage film fetcher (optional): YouTube / your own Plex to video segments on TCP 28090
+After=starlight-world.service network-online.target
+[Service]
+# Your own Plex (optional): PLEX_BASE_URL / PLEX_TOKEN in a root-only file; systemd reads it before dropping to the service user.
+EnvironmentFile=-/etc/starlight/plex.env
+ExecStart=/usr/bin/python3 /opt/starlight/bin/screen_fetcher.py --config /opt/starlight/screen.json
+Nice=8
+User=starlight
+Group=starlight
+WorkingDirectory=/opt/starlight
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

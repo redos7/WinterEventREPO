@@ -1,5 +1,15 @@
-"""Server-only Plex access. Credentials and NAS paths never enter the room snapshot."""
+"""Server-only Plex access: the HOSTER'S OWN Plex. Credentials and file paths never enter the room snapshot.
+
+Configuration (film side only; the game server has none of it):
+  PLEX_TOKEN, PLEX_BASE_URL (default http://localhost:32400): secrets, from the process environment (e.g. a root-only
+      systemd EnvironmentFile) or from the env file named by screen.json "plex_env". No Plex configured = no Plex films;
+      YouTube and the rest of the server work as before.
+  screen.json "plex_read_files": false (default) = ffmpeg reads each film from Plex over HTTP (works wherever Plex is);
+      true = read the file path Plex reports, for a fetcher on the same disks as Plex.
+  screen.json "plex_sections": [ids] = only these movie libraries (default: every movie library).
+"""
 import json
+import os
 import sys
 import threading
 import time
@@ -8,16 +18,26 @@ import urllib.request
 from pathlib import Path
 
 class PlexLibrary:
-    def __init__(self, env_file):
+    def __init__(self, env_file, read_files=False, sections=None):
         self.env_file = env_file
+        self.read_files = bool(read_files)
+        self.sections = {str(x) for x in sections} if sections else None
         self.titles = {}
         self.sources = {}
         self.lock = threading.Lock()
-        if env_file:
+        if self.configured():
             threading.Thread(target=self.refresh, daemon=True).start()
 
+    def configured(self):
+        try:
+            return bool(self.env().get('PLEX_TOKEN'))
+        except OSError:
+            return False
+
     def env(self):
-        env = {}
+        env = {k: os.environ[k] for k in ('PLEX_TOKEN', 'PLEX_BASE_URL', 'PLEX_STREAM_FILES') if os.environ.get(k)}
+        if not self.env_file:
+            return env
         for line in Path(self.env_file).read_text().splitlines():
             if '=' in line and not line.lstrip().startswith('#'):
                 k, v = line.split('=', 1)
@@ -25,9 +45,10 @@ class PlexLibrary:
         return env
 
     def remote(self):
-        # PLEX_STREAM_FILES=1: this machine cannot see the NAS (a rented server reaching home Plex through a
-        # tunnel): ffmpeg reads the film's original file from Plex over HTTP (seekable by Range) instead.
-        return bool(self.env_file) and self.env().get('PLEX_STREAM_FILES') == '1'
+        # Default: ffmpeg reads the film's original file from Plex over HTTP (seekable by Range), so the fetcher needs no
+        # access to Plex's disks. plex_read_files (same machine/disks as Plex) reads the reported path; an env file's
+        # PLEX_STREAM_FILES=1 forces HTTP either way (older deployments).
+        return self.env().get('PLEX_STREAM_FILES') == '1' or not self.read_files
 
     def input_options(self):
         """ffmpeg options before each -i of a Plex source (none when the file is local)."""
@@ -50,7 +71,7 @@ class PlexLibrary:
                     if section.get('type') != 'movie':
                         continue
                     key = str(section['key'])
-                    if not key.isdigit():
+                    if not key.isdigit() or (self.sections is not None and key not in self.sections):
                         continue
                     for film in self.request('/library/sections/' + key + '/all').get('Metadata', []):
                         rk = str(film.get('ratingKey', ''))

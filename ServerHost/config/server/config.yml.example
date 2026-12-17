@@ -1,0 +1,25 @@
+# Luxon Server configuration for red-luxon-native. Copy to /opt/starlight/config.yml and replace 203.0.113.10 with the
+# address PLAYERS reach (your public IPv4, or the address your router forwards). The adapter tells clients to come back on
+# these addresses: a wrong one = players see the room list but cannot get in.
+Servers:
+  NameServer:            # first contact (the mod's [Native server] Port, default 27000)
+    - port: 27000
+      external_address: 203.0.113.10:27000
+  MasterServer:          # room list (lobby)
+    - port: 27001
+      external_address: 203.0.113.10:27001
+  GameServer:            # the room itself (and, through the adapter, voice)
+    - port: 27002
+      external_address: 203.0.113.10:27002
+EnableIPv6: false
+MaxConnections: 260      # 60 players: game + master + voice connections each, with headroom
+MaxGamePeers: 61         # room capacity 60 + 1
+TickTimeBudget: 5000
+Regions:
+  - europe               # the mod asks for region "europe"; keep it whatever your real region is
+SettingsDatabase: settings.sqlite3
+HTTP:                    # Luxon's own read-only monitor page: keep it on loopback (or set enabled: false)
+  enabled: true
+  address: 127.0.0.1
+  port: 5088
+NoBanner: true

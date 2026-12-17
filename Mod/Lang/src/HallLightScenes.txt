@@ -1,0 +1,46 @@
+= Вечер
+> Evening
+= Концерт
+> Concert
+= Кино
+> Cinema
+= Танцы
+> Dancing
+= Медленный танец
+> Slow dance
+= Полный свет
+> Full light
+= обычный свет вечера
+> the usual evening light
+= сцена в свете, пушка на ведущем
+> stage lit, spotlight on the host
+= зал гаснет для экрана
+> the hall goes dark for the screen
+= лучи и зеркальный шар
+> beams and the mirror ball
+= полумрак и свечи
+> dim light and candles
+= для объявлений и наград
+> for announcements and awards
+= Этот сервер ещё не умеет менять свет в зале
+> This server can't change the hall lights yet
+= Свет
+> Lights
+= Включить
+> Turn on
+= Свет под экран: авто — 
+> Lights for the screen: auto — 
+= включён
+> on
+= выключен
+> off
+=  · идёт фильм, в зале «Кино»
+>  · a film is on, the hall is on "Cinema"
+= Выключить
+> Turn off
+= Яркость зала: 
+> Hall brightness: 
+= Свет меняется не чаще раза в секунду
+> The lights change at most once a second
+= Такой яркости нет
+> No such brightness

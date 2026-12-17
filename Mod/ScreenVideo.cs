@@ -259,7 +259,7 @@ namespace StarlightCabaret {
    bool full=OnScreen&&Picture==null;bool shown=full||corner&&OnScreen;
    if(card.activeSelf!=shown)card.SetActive(shown);if(!shown)return;
    var panelRenderer=card.transform.Find("Panel").gameObject;if(panelRenderer.activeSelf!=full)panelRenderer.SetActive(full);
-   string text=full?"Видео загружается…":"Загрузка…";if(cardText.text!=text)cardText.text=text;
+   string text=full?L.T("Видео загружается…"):L.T("Загрузка…");if(cardText.text!=text)cardText.text=text;
    cardText.transform.localPosition=full?new Vector3(0,.25f,-.02f):new Vector3(-2.3f,-1.55f,-.02f);cardText.rectTransform.sizeDelta=full?new Vector2(6,.6f):new Vector2(1.6f,.3f);
    string note=full?title??"":"";if(cardNote.text!=note)cardNote.text=note;cardNote.gameObject.SetActive(full);
   }

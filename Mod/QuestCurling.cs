@@ -55,7 +55,7 @@ namespace StarlightCabaret
             Stripe(tee,w,new Color(.1f,.1f,.15f,.8f),"Tee line");Stripe((float)p["back"],w,new Color(.1f,.1f,.15f,.8f),"Back line");
             var centre=GameObject.CreatePrimitive(PrimitiveType.Quad);UnityEngine.Object.Destroy(centre.GetComponent<Collider>());centre.transform.SetParent(root,false);centre.transform.position=new Vector3(x,floor+.007f,((float)p["hog_near"]+(float)p["back"])/2);centre.transform.rotation=Quaternion.Euler(90,0,0);
             centre.transform.localScale=new Vector3(.03f,(float)p["back"]-(float)p["hog_near"],1);centre.GetComponent<Renderer>().sharedMaterial=Flat(new Color(.1f,.1f,.15f,.5f));
-            var near=Text(new Vector3(x-w*.25f,floor+.02f,(float)p["hog_near"]-.35f),Vector3.up,new Vector2(1.6f,.3f),1.2f,new Color(.85f,.12f,.1f,.9f),"Near hog label");near.transform.rotation=Quaternion.Euler(90,0,0);near.text="ОТПУСТИТЬ ДО ЛИНИИ";
+            var near=Text(new Vector3(x-w*.25f,floor+.02f,(float)p["hog_near"]-.35f),Vector3.up,new Vector2(1.6f,.3f),1.2f,new Color(.85f,.12f,.1f,.9f),"Near hog label");near.transform.rotation=Quaternion.Euler(90,0,0);near.text=L.T("ОТПУСТИТЬ ДО ЛИНИИ");
             // The score, big over the house on the end wall; a shout over the house for what just happened.
             var b=(JArray)room["board"];var boardAt=new Vector3((float)b[0],(float)b[1],(float)b[2]);float yaw=(float)b[3]*Mathf.Deg2Rad;var n=new Vector3(Mathf.Sin(yaw),0,Mathf.Cos(yaw));
             score=Text(boardAt+Vector3.down*1.25f,n,new Vector2(5f,.8f),3f,Color.white,"Curling score");
@@ -108,10 +108,10 @@ namespace StarlightCabaret
         }
         void Board(int red,int blue,bool match,int end,int endsTotal,int target)
         {
-            heads[0].text=match?"КРАСНЫЕ":"ОЧКИ";heads[1].text=match?"СИНИЕ":"ЦЕЛЬ";
+            heads[0].text=match?L.T("КРАСНЫЕ"):L.T("ОЧКИ");heads[1].text=match?L.T("СИНИЕ"):L.T("ЦЕЛЬ");
             int b=match?blue:target;
             Flip(0,(red/10)>0?(red/10).ToString():"");Flip(1,(red%10).ToString());Flip(2,(b/10)>0?(b/10).ToString():"");Flip(3,(b%10).ToString());
-            endLine.text=end<0?"":"ЭНД "+Mathf.Min(end+1,endsTotal)+" / "+endsTotal;
+            endLine.text=end<0?"":L.T("ЭНД ")+Mathf.Min(end+1,endsTotal)+" / "+endsTotal;
         }
         void ClearMarks(){for(int i=0;i<trails.Length;i++){paths[i].Clear();trails[i].positionCount=0;last[i]=new Vector3(float.NaN,0,0);speed[i]=0;}swept.Clear();sweep.positionCount=0;}
         /// Marks, rumble and clacks from where the stones are drawn.
@@ -140,22 +140,22 @@ namespace StarlightCabaret
             if(ends>=0)ClearMarks();if(rumble.isPlaying)rumble.Stop();Board(0,0,false,-1,1,0);
             if(Time.time>shoutUntil&&shout.text!="")shout.text="";glow.intensity=Time.time<shoutUntil?glow.intensity:0;ends=stonesOut=next=-1;wasOver=false;
         }
-        static string Side(int s)=>s==0?"<color=#FF5A48>красные</color>":"<color=#6A90FF>синие</color>";
+        static string Side(int s)=>s==0?L.T("<color=#FF5A48>красные</color>"):L.T("<color=#6A90FF>синие</color>");
         internal static string Status(JObject s)
         {
             var sc=(JArray)s["score"];int rival=(int?)s["rival"]??0,end=(int?)s["end"]??0,endsTotal=(int?)s["ends"]??1;
             var order=(JArray)s["order"];int next=(int?)s["next"]??0;
-            string turn=s["up_side"]!=null&&s["up_side"].Type==JTokenType.Integer?"\nХод: "+Side((int)s["up_side"])+" · камень "+Mathf.Min(next+1,order.Count)+" из "+order.Count:"";
-            if(rival!=0)return "<color=#FF5A48>Красные "+(int)sc[0]+"</color> : <color=#6A90FF>"+(int)sc[1]+" Синие</color> · энд "+Mathf.Min(end+1,endsTotal)+"/"+endsTotal+turn;
-            return "Очки "+(int)sc[0]+" из "+(int)s["target"]+((bool?)s["tight"]==true?" · только центр и середина":"")+" · энд "+Mathf.Min(end+1,endsTotal)+"/"+endsTotal+turn;
+            string turn=s["up_side"]!=null&&s["up_side"].Type==JTokenType.Integer?L.T("\nХод: ")+Side((int)s["up_side"])+L.T(" · камень ")+Mathf.Min(next+1,order.Count)+L.T(" из ")+order.Count:"";
+            if(rival!=0)return L.T("<color=#FF5A48>Красные ")+(int)sc[0]+"</color> : <color=#6A90FF>"+(int)sc[1]+L.T(" Синие</color> · энд ")+Mathf.Min(end+1,endsTotal)+"/"+endsTotal+turn;
+            return L.T("Очки ")+(int)sc[0]+L.T(" из ")+(int)s["target"]+((bool?)s["tight"]==true?L.T(" · только центр и середина"):"")+L.T(" · энд ")+Mathf.Min(end+1,endsTotal)+"/"+endsTotal+turn;
         }
         internal void Present(JObject run,JObject quest,bool staff,bool inside,Vector3 body)
         {
             var s=(JObject)run["state"];var sc=(JArray)s["score"];int rival=(int?)s["rival"]??0;
-            score.text=rival!=0?"<color=#FF5A48>КРАСНЫЕ "+(int)sc[0]+"</color>  —  <color=#6A90FF>"+(int)sc[1]+" СИНИЕ</color>":"ОЧКИ "+(int)sc[0]+" / "+(int)s["target"];
+            score.text=rival!=0?L.T("<color=#FF5A48>КРАСНЫЕ ")+(int)sc[0]+"</color>  —  <color=#6A90FF>"+(int)sc[1]+L.T(" СИНИЕ</color>"):L.T("ОЧКИ ")+(int)sc[0]+" / "+(int)s["target"];
             // While nobody has thrown, a second team may still be started in by the host.
             bool open=rival==0&&((int?)s["delivered"]??0)==0&&run["finale"]?.Type!=JTokenType.Object
-                && NativeCabaretClient.FestiveTick<((ulong?)s["lobby"]??ulong.MaxValue);lobby.text=open?"Можно сыграть матч: ведущий запускает сюда вторую команду":"";
+                && NativeCabaretClient.FestiveTick<((ulong?)s["lobby"]??ulong.MaxValue);lobby.text=open?L.T("Можно сыграть матч: ведущий запускает сюда вторую команду"):"";
             // The stone whose turn it is wears a gold ring.
             int up=s["up"]!=null&&s["up"].Type==JTokenType.Integer?(int)s["up"]:-1;
             upRing.enabled=false;
@@ -170,17 +170,17 @@ namespace StarlightCabaret
             if(swept&&up>=0&&up<props.Length&&NativeProps.Where(props[up],out var sweptAt))brush.transform.position=sweptAt;
             // A stone out (missed, past the back line, burned): a falling whistle and a word over the house.
             var stones=(JArray)s["stones"];int outNow=stones.Count(v=>(int)v==3);
-            if(stonesOut>=0&&outNow>stonesOut&&inside){Play(voice,miss);Say("МИМО!",new Color(1f,.5f,.35f),1.6f);}
+            if(stonesOut>=0&&outNow>stonesOut&&inside){Play(voice,miss);Say(L.T("МИМО!"),new Color(1f,.5f,.35f),1.6f);}
             stonesOut=outNow;
             // An end counted.
             var counted=(JArray)s["ends_scored"];
             if(ends>=0&&counted.Count>ends){var e=counted[counted.Count-1];int r0=(int)e[0],r1=(int)e[1];Play(voice,knock,.8f);
-                Say(rival!=0?(r0>r1?"Энд: красные +"+r0:r1>r0?"Энд: синие +"+r1:"Энд: никому"):"Энд: +"+r0+" очк.",Color.white,3.5f);}
+                Say(rival!=0?(r0>r1?L.T("Энд: красные +")+r0:r1>r0?L.T("Энд: синие +")+r1:L.T("Энд: никому")):L.T("Энд: +")+r0+L.T(" очк."),Color.white,3.5f);}
             if(ends>=0&&counted.Count>ends)clearAt=Time.time+5f;if(clearAt>0&&Time.time>clearAt){ClearMarks();clearAt=0;}
             ends=counted.Count;
             Board((int)sc[0],(int)sc[1],rival!=0,(int?)s["end"]??0,(int?)s["ends"]??1,(int?)s["target"]??0);
             Ice(up,swept,inside||staff);
-            bool over=(bool?)s["over"]==true;if(over&&!wasOver){Play(voice,fanfare);Say(rival!=0?((int)sc[0]>(int)sc[1]?"ПОБЕДА КРАСНЫХ":(int)sc[1]>(int)sc[0]?"ПОБЕДА СИНИХ":"НИЧЬЯ"):((int)sc[0]>=(int)s["target"]?"ЕСТЬ!":"НЕ ХВАТИЛО"),new Color(1f,.85f,.35f),4.5f);}
+            bool over=(bool?)s["over"]==true;if(over&&!wasOver){Play(voice,fanfare);Say(rival!=0?((int)sc[0]>(int)sc[1]?L.T("ПОБЕДА КРАСНЫХ"):(int)sc[1]>(int)sc[0]?L.T("ПОБЕДА СИНИХ"):L.T("НИЧЬЯ")):((int)sc[0]>=(int)s["target"]?L.T("ЕСТЬ!"):L.T("НЕ ХВАТИЛО")),new Color(1f,.85f,.35f),4.5f);}
             wasOver=over;glow.intensity=Time.time<shoutUntil&&over?2.4f+.5f*Mathf.Sin(Time.time*7):Mathf.Max(0,glow.intensity-Time.deltaTime*2);
             if(Time.time>shoutUntil&&shout.text!="")shout.text="";
         }

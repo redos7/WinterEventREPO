@@ -565,8 +565,8 @@ namespace StarlightCabaret
             var grabber = PhysGrabber.instance; if ((grabber && grabber.grabbed) || NativeProps.InHand >= 0) return false;
             if (Time.unscaledTime < self.nextMake) return false;
             // (When every lump is out the server takes the one that has lain longest with nobody by; it says so when there is none.)
-            if (NativeCabaretClient.LastError == "no_snow_left" && Time.unscaledTime - NativeCabaretClient.LastErrorAt < 5f) { hint = "Снега на снежок не осталось: возьмите те, что лежат"; return true; }
-            hint = key + "   Слепить снежок";
+            if (NativeCabaretClient.LastError == "no_snow_left" && Time.unscaledTime - NativeCabaretClient.LastErrorAt < 5f) { hint = L.T("Снега на снежок не осталось: возьмите те, что лежат"); return true; }
+            hint = key + L.T("   Слепить снежок");
             if (pressed) { NativeCabaretClient.PropAction(new JObject { { "action", "snow_make" } }); self.nextMake = Time.unscaledTime + 1.6f; }
             return true;
         }

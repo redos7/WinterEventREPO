@@ -1,0 +1,1222 @@
+// Native transport adapter: the Rust simulation is NOT a Photon peer.
+// This isolated executable is not the production red-luxon-host binary.
+#include "json.hpp"
+#include "luxon/server/apps.hpp"
+#include "luxon/server/game.hpp"
+#include "luxon/server/handler_gameserver.hpp"
+#include "luxon/server/handler_masterserver.hpp"
+#include "luxon/server/peer_persistence.hpp"
+#include "luxon/server/server_manager.hpp"
+#include "native_wire.hpp"
+#include "platform.hpp"
+#include <bit>
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <chrono>
+#include <ctime>
+#include <deque>
+#include <fcntl.h>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <set>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#include "native_password.hpp"
+using J = nlohmann::json;
+using Clock = std::chrono::steady_clock;
+class NativeModule : public std::enable_shared_from_this<NativeModule> {
+  server::ServerManager &manager;
+  std::shared_ptr<server::Game> game;
+  std::string socket_path, room = "RED Native Test",
+                           app = "99515094-45b7-4c98-ab70-a448c548c83d",
+                           version = "v0.5.4.net3.native1", map_hash;
+  std::shared_ptr<NativeWire> wire;
+  bool ready = false, initializing = false, wantOpen = true;
+  uint64_t full_revision = 0;
+  // The world's newest tick that went out to clients, and whether a snapshot is on its way from the world: the world
+  // ticks fifty times a second and every tick goes out once, as soon as it is asked for after it (2.19).
+  uint64_t sent_tick = 0;
+  bool querying = false;
+  J lastWorld = J::object();
+  Clock::time_point last_full{}, last_query{}, last_legacy_pose{},
+      last_prop_key{};
+  std::string legacy_pose;
+  std::vector<uint32_t> prop_sent;
+  // What clients that take patches were last told (see patch()), and when they last had it whole.
+  J told = nullptr;
+  Clock::time_point last_key{}, last_tally = Clock::now();
+  uint64_t sent_whole = 0, sent_patch = 0, sent_motion = 0, sent_own = 0;
+  // A physical result (a snowball broken, a lump stuck, a cup spilt, somebody knocked down) goes out with the
+  // next tick instead of waiting out the 200 ms between states (2.24). What that may add is a byte budget per
+  // receiver: Urgent bytes a second, Burst at once; spent, the state waits its 200 ms as before.
+  static constexpr double Urgent = 6000, Burst = 12000;
+  double urgent_budget = Burst;
+  Clock::time_point urgent_at = Clock::now();
+  uint64_t sent_urgent = 0, urgent_count = 0, urgent_held = 0;
+  static constexpr int Capacity = 60;
+  struct Session {
+    std::weak_ptr<server::Peer> peer;
+    bool ready = false, joining = false, motion_ack = false,
+         camera_pose = false, props = false, compact = false, patch = false,
+         outgrown = false;
+    Clock::time_point since = Clock::now(), window = Clock::now(), outgrown_at{}, last_input = Clock::now();
+    // Rate limits as buckets: a PhysX client sends 50 inputs a second, but a path that stalls for a few seconds
+    // (a home uplink, a Wi-Fi hiccup) lets them all out at once; a one-second window refused that burst and
+    // the player's own walk was lost and corrected. Sustained floods are still refused.
+    double input_tokens = InputBurst, action_tokens = ActionBurst;
+    int denied = 0;
+    std::string name;
+  };
+  static constexpr int PhysicsTickHz = 50, MotorProfile = 3;
+  static constexpr double InputRate = PhysicsTickHz * 1.5, InputBurst = 180, ActionRate = 10, ActionBurst = 40;
+  // Wall clock for the logs: the evening's trouble is matched against players' own logs by time.
+  static std::string stamp() {
+    auto now = std::chrono::system_clock::now();
+    std::time_t t = std::chrono::system_clock::to_time_t(now);
+    char text[32];
+    std::strftime(text, sizeof text, "%H:%M:%S", std::localtime(&t));
+    return text;
+  }
+  std::map<int32_t, Session> sessions;
+  bool belongs(const std::shared_ptr<server::Peer> &p) const {
+    return p && p->persistent && p->persistent->app == game->lobby->app;
+  }
+  void event_to(const J &data, std::unordered_set<int32_t> receivers,
+                uint8_t code = 182, bool unreliable = false) {
+    if (receivers.empty())
+      return;
+    server::Event e{.code = code, .sender_actor_id = 0, .data = data.dump()};
+    if(unreliable){e.delivery_mode=luxon::enet::EnetDeliveryMode::Unreliable;e.channel=1;}
+    e.receivers = std::move(receivers);
+    game->broadcast_event(e);
+  }
+  void event(const J &data, int32_t actor = 0, uint8_t code = 182, bool unreliable = false) {
+    std::unordered_set<int32_t> receivers;
+    if (actor)
+      receivers.insert(actor);
+    else
+      for (auto &[id, s] : sessions)
+        if (s.ready)
+          receivers.insert(id);
+    event_to(data, std::move(receivers), code, unreliable);
+  }
+  // Ephemeral lifecycle notices; never reconstructed from a snapshot. Code191 is
+  // server-owned (client RaiseEvent is restricted to command180 below).
+  uint64_t presence_sequence = 0;
+  double presence_tokens = 12;
+  Clock::time_point presence_window = Clock::now();
+  void presence(int32_t actor, const Session &s, const char *phase) {
+    auto now = Clock::now();
+    presence_tokens = std::min(12.0, presence_tokens +
+      std::chrono::duration<double>(now-presence_window).count()*4.0);
+    presence_window = now;
+    if (presence_tokens < 1) return;
+    presence_tokens -= 1;
+    event({{"seq", ++presence_sequence}, {"actor", actor},
+           {"name", s.name.substr(0,192)}, {"phase", phase}}, 0, 191);
+  }
+  // Reliable JSON as bytes: a Photon string ends at 32767 bytes, a byte array does not. Whole
+  // snapshots (event 190) and patches (event 189) for clients of the compact protocol go this way.
+  void event_bytes(const std::string &text, std::unordered_set<int32_t> receivers, uint8_t code) {
+    if (receivers.empty())
+      return;
+    server::Event e{.code = code, .sender_actor_id = 0, .data = server::ser::ByteArray(text.begin(), text.end())};
+    e.receivers = std::move(receivers);
+    game->broadcast_event(e);
+  }
+  // The host has shown somebody the door (QuestCommand::Remove): they are told so, and the
+  // connection is closed a moment later, like an outgrown one.
+  void removed(const J &data) {
+    for (const auto &p : data.at("players")) {
+      if (!p.value("removed", false))
+        continue;
+      auto found = sessions.find(p.at("actor").get<int>());
+      if (found == sessions.end() || found->second.outgrown)
+        continue;
+      found->second.outgrown = true;
+      found->second.outgrown_at = Clock::now();
+      std::cerr << "NATIVE removed actor=" << found->first << std::endl;
+      event({{"error", "The host has removed you from the room."}}, found->first, 181);
+    }
+  }
+  // A room too large for a Photon string cannot be told to a client of the first protocol at all:
+  // it is told why, once, and let go, rather than left looking at a room that no longer changes.
+  void outgrown(int32_t actor) {
+    auto found = sessions.find(actor);
+    if (found == sessions.end() || found->second.outgrown)
+      return;
+    found->second.outgrown = true;
+    found->second.outgrown_at = Clock::now();
+    std::cerr << "NATIVE outgrown actor=" << actor << std::endl;
+    // The connection is closed a moment later (see tick), so that these words arrive first.
+    event({{"error", "This room has grown past what Starlight Cabaret 2.13 can show. Update the mod to 2.14 or newer."}}, actor, 181);
+  }
+  // A client that predicts its own walking by the first motor would fight the server at every
+  // step now that the world moves as the stock game does. It is told to update, and let go.
+  void outdated(int32_t actor) {
+    auto found = sessions.find(actor);
+    if (found == sessions.end() || found->second.outgrown)
+      return;
+    found->second.outgrown = true;
+    found->second.outgrown_at = Clock::now();
+    std::cerr << "NATIVE outdated actor=" << actor << std::endl;
+    event({{"error", "This server uses the 50 Hz PhysX motor profile. Update Starlight Cabaret to 2.20 or newer. / Обновите мод Starlight Cabaret до 2.20 или новее."}}, actor, 181);
+  }
+  // Projector camera pitch/FOV. The operator's look direction is not a world
+  // revision: negotiated clients get this ~90-byte unreliable event187 with
+  // every motion sample; position and yaw already travel in NC01/NC02. Clients
+  // that did not negotiate it keep the previous behaviour, a full snapshot at
+  // most five times per second while the pose changes, sent to them only.
+  void camera(const J &data, bool full_sent) {
+    auto roles = data.find("stage_roles");
+    int actor = roles == data.end() ? 0 : roles->value("broadcast", 0);
+    if (actor <= 0) {
+      legacy_pose.clear();
+      return;
+    }
+    for (const auto &p : data.at("players")) {
+      if (p.at("actor").get<int>() != actor)
+        continue;
+      J pose = {{"epoch", data.at("epoch")},
+                {"tick", data.at("tick")},
+                {"actor", actor},
+                {"pitch", p.value("pitch", 0.0)},
+                {"fov", p.value("fov", 75.0)}};
+      std::unordered_set<int32_t> negotiated, legacy;
+      for (auto &[id, s] : sessions)
+        if (s.ready)
+          (s.camera_pose ? negotiated : legacy).insert(id);
+      event_to(pose, std::move(negotiated), 187, true);
+      auto key = pose.at("pitch").dump() + "/" + pose.at("fov").dump();
+      if (full_sent) {
+        legacy_pose = std::move(key);
+        last_legacy_pose = Clock::now();
+      } else if (key != legacy_pose && Clock::now() - last_legacy_pose >
+                                           std::chrono::milliseconds(200)) {
+        legacy_pose = std::move(key);
+        last_legacy_pose = Clock::now();
+        event_to(data, std::move(legacy));
+      }
+      return;
+    }
+  }
+  // Events 183/185 "NC01"/"NC02" for clients of the first protocol: 37-byte header + 36 bytes per
+  // human, <=1117 bytes for 30. Motion is independently sequenced/unreliable; lost frames never
+  // block controls.
+  void motion(const J &data, bool acknowledged) {
+    std::unordered_set<int32_t> receivers;
+    for (auto &[id, session] : sessions)
+      if (session.ready && !session.compact && session.motion_ack==acknowledged)
+        receivers.insert(id);
+    if (receivers.empty())
+      return;
+    const auto &players = data.at("players");
+    // These clients take thirty players to a datagram and merge by actor: a fuller room reaches
+    // them as two.
+    for (size_t first = 0; first < players.size() || first == 0; first += 30) {
+      size_t count = std::min<size_t>(30, players.size() - first);
+      server::ser::ByteArray bytes;
+      auto number = [&](uint64_t n, int width) {
+        for (int i = 0; i < width; i++)
+          bytes.push_back(static_cast<uint8_t>(n >> (8 * i)));
+      };
+      number(acknowledged ? 0x3230434e : 0x3130434e, 4);
+      number(data.at("epoch").get<uint64_t>(), 8);
+      number(data.at("tick").get<uint64_t>(), 8);
+      for (const auto &x :
+           data.at("properties").at("StarlightCabaret.loop.motion"))
+        number(x.get<int32_t>(), 4);
+      number(count, 1);
+      for (size_t k = 0; k < count; k++) {
+        const auto &p = players.at(first + k);
+        number(p.at("actor").get<int32_t>(), 4);
+        for (const auto *key : {"position", "velocity"})
+          for (const auto &x : p.at(key))
+            number(std::bit_cast<uint32_t>(x.get<float>()), 4);
+        number(std::bit_cast<uint32_t>(p.at("yaw").get<float>()), 4);
+        if (acknowledged) {
+          number(p.at("seat").is_null() ? 255 : p.at("seat").get<uint32_t>(), 1);
+          number((p.value("crouched", false) ? 1 : 0) | (p.value("riding", false) ? 2 : 0) | (p.value("tumbling", false) ? 4 : 0), 1);
+          number(p.at("ack").get<uint32_t>() & 0xffff, 2);
+        } else
+          number(p.at("seat").is_null() ? uint32_t(-1) : p.at("seat").get<uint32_t>(), 4);
+      }
+      server::Event e{.code = uint8_t(acknowledged ? 185 : 183),
+                      .sender_actor_id = 0,
+                      .delivery_mode = luxon::enet::EnetDeliveryMode::Unreliable,
+                      .channel = 1,
+                      .data = std::move(bytes)};
+      e.receivers = receivers;
+      game->broadcast_event(e);
+      if (players.empty())
+        break;
+    }
+  }
+  // Event 186: a player's own authoritative state (motor, acknowledged input), to that player
+  // alone, with every motion sample. Clients of the compact protocol get only what prediction and
+  // their own role read; the rest of a player reaches everybody through snapshots and patches.
+  void own(const J &data) {
+    for (const auto &p : data.at("players")) {
+      int owner = p.at("actor").get<int>();
+      auto session = sessions.find(owner);
+      if (session == sessions.end() || !session->second.ready || !session->second.motion_ack)
+        continue;
+      J packet = {{"epoch", data.at("epoch")}, {"tick", data.at("tick")}};
+      if (session->second.compact) {
+        J mine = J::object();
+        for (const auto *key : {"actor", "position", "velocity", "yaw", "ack", "motor", "crouched", "tumbling", "spin", "riding", "seat", "wing", "warp", "role", "grab"})
+          if (auto found = p.find(key); found != p.end())
+            mine[key] = *found;
+        packet["player"] = std::move(mine);
+      } else
+        packet["player"] = p;
+      sent_own += packet.dump().size();
+      event(packet, owner, 186, true);
+    }
+  }
+  // Event 185 "NC03" for clients that asked for motion 3. The 37-byte header of NC02, then 15
+  // bytes a player: actor u16; position x, y, z as i16 centimetres from the map origin; velocity
+  // x, y, z as i8 quarter metres a second; yaw u16 (65536 to the turn: the operator's picture on
+  // the stage screen pans by it, and a 256th of a turn showed as steps); seat u8 (255 none); flags
+  // u8 (1 crouched, 2 riding, 4 tumbling). Seventy-six players to a datagram (1177 bytes): sixty travel in
+  // one (937), and a fuller room would go out in several, which the client merges by actor.
+  void compact(const J &data) {
+    std::unordered_set<int32_t> receivers;
+    for (auto &[id, session] : sessions)
+      if (session.ready && session.compact)
+        receivers.insert(id);
+    if (receivers.empty())
+      return;
+    const auto &players = data.at("players");
+    const auto &origin = data.at("map").at("origin");
+    static const char *axes[] = {"position", "velocity"};
+    for (size_t first = 0; first < players.size(); first += 76) {
+      size_t count = std::min<size_t>(76, players.size() - first);
+      server::ser::ByteArray bytes;
+      auto number = [&](uint64_t n, int width) {
+        for (int i = 0; i < width; i++)
+          bytes.push_back(static_cast<uint8_t>(n >> (8 * i)));
+      };
+      number(0x3330434e, 4);
+      number(data.at("epoch").get<uint64_t>(), 8);
+      number(data.at("tick").get<uint64_t>(), 8);
+      for (const auto &x : data.at("properties").at("StarlightCabaret.loop.motion"))
+        number(x.get<int32_t>(), 4);
+      number(count, 1);
+      for (size_t k = 0; k < count; k++) {
+        const auto &p = players.at(first + k);
+        number(uint16_t(p.at("actor").get<int32_t>()), 2);
+        for (int axis = 0; axis < 3; axis++)
+          number(uint16_t(int16_t(std::lround(std::clamp(
+                     (p.at(axes[0]).at(axis).get<double>() - origin.at(axis).get<double>()) * 100.0, -32767.0, 32767.0)))), 2);
+        for (int axis = 0; axis < 3; axis++)
+          number(uint8_t(int8_t(std::lround(std::clamp(p.at(axes[1]).at(axis).get<double>() * 4.0, -127.0, 127.0)))), 1);
+        double turn = std::fmod(p.at("yaw").get<double>(), 360.0);
+        if (turn < 0)
+          turn += 360.0;
+        number(uint16_t(std::lround(turn * 65536.0 / 360.0) & 65535), 2);
+        number(p.at("seat").is_null() ? 255 : p.at("seat").get<uint32_t>(), 1);
+        number((p.value("crouched", false) ? 1 : 0) | (p.value("riding", false) ? 2 : 0) | (p.value("tumbling", false) ? 4 : 0), 1);
+      }
+      sent_motion += bytes.size() * receivers.size();
+      server::Event e{.code = 185,
+                      .sender_actor_id = 0,
+                      .delivery_mode = luxon::enet::EnetDeliveryMode::Unreliable,
+                      .channel = 1,
+                      .data = std::move(bytes)};
+      e.receivers = receivers;
+      game->broadcast_event(e);
+    }
+  }
+  // Event 189: what changed since the last one, for clients that said patch:true in hello. Every
+  // value is the new value itself (never a difference), so a patch may be applied twice or on top
+  // of a newer whole snapshot without harm; that is what lets one stream serve a client who has
+  // just joined. "set" replaces top-level keys; "players" lists changed fields by actor (a new
+  // actor comes whole); "left" lists actors gone. What moves every tick is not here: positions,
+  // velocity and yaw travel in event 185, a player's own motor in 186, camera pitch in 187, prop
+  // poses in 188 and the train clock in the motion header.
+  // Whether the state differs from what was last told in a physical result: a puff of snow, a lump's state
+  // or snowman, a snowman made or taken apart (not a lump grown a centimetre, which rolling does all the
+  // time), a cup, a festive item, a knock-down, a player starting or ending a tumble or taking or letting go
+  // of something. Unknown or missing keys (an older world) are simply not physical.
+  static bool physical(const J &now, const J &then) {
+    auto differs = [&](const char *key) {
+      auto a = now.find(key), b = then.find(key);
+      if (a == now.end())
+        return false;
+      return b == then.end() || *a != *b;
+    };
+    if (differs("drinks") || differs("festive") || differs("tumble_hits"))
+      return true;
+    auto snow = now.find("snow"), was = then.find("snow");
+    if (snow != now.end() && snow->is_object()) {
+      if (was == then.end() || !was->is_object())
+        return true;
+      for (const char *key : {"serial", "men"})
+        if (snow->value(key, J()) != was->value(key, J()))
+          return true;
+      auto lumps = snow->find("lumps"), before = was->find("lumps");
+      if (lumps != snow->end() && lumps->is_array()) {
+        if (before == was->end() || !before->is_array() || before->size() != lumps->size())
+          return true;
+        for (size_t i = 0; i < lumps->size(); i++) {
+          const J &l = (*lumps)[i], &o = (*before)[i];
+          if (!l.is_array() || !o.is_array() || l.size() != o.size())
+            return true;
+          for (size_t k = 1; k < l.size(); k++)
+            if (l[k] != o[k])
+              return true;
+        }
+      }
+    }
+    auto players = now.find("players"), known = then.find("players");
+    if (players != now.end() && known != then.end() && players->is_array() && known->is_array()) {
+      std::map<int, const J *> by;
+      for (const auto &p : *known)
+        by[p.value("actor", 0)] = &p;
+      for (const auto &p : *players) {
+        auto found = by.find(p.value("actor", 0));
+        if (found == by.end())
+          continue;
+        for (const char *key : {"tumbling", "grab"})
+          if (p.value(key, J()) != found->second->value(key, J()))
+            return true;
+      }
+    }
+    return false;
+  }
+  J patch(const J &data) {
+    static const std::set<std::string> moving = {"position", "velocity", "yaw", "ack", "motor", "pitch", "fov"};
+    J out = {{"epoch", data.at("epoch")}, {"tick", data.at("tick")}, {"revision", data.at("revision")}};
+    J set = J::object();
+    for (const auto &[key, value] : data.items()) {
+      if (key == "players" || key == "tick" || key == "revision" || key == "epoch" || key == "props")
+        continue;
+      auto before = told.find(key);
+      if (key == "properties" && before != told.end() && before->is_object() && value.is_object()) {
+        J now = value, then = *before;
+        now.erase("StarlightCabaret.loop.motion");
+        then.erase("StarlightCabaret.loop.motion");
+        if (now != then)
+          set[key] = value;
+        continue;
+      }
+      if (before == told.end() || *before != value)
+        set[key] = value;
+    }
+    if (!set.empty())
+      out["set"] = std::move(set);
+    std::map<int, const J *> known;
+    if (auto previous = told.find("players"); previous != told.end())
+      for (const auto &p : *previous)
+        known[p.at("actor").get<int>()] = &p;
+    J changed = J::array(), left = J::array();
+    for (const auto &p : data.at("players")) {
+      int actor = p.at("actor").get<int>();
+      auto found = known.find(actor);
+      if (found == known.end()) {
+        changed.push_back(p);
+        continue;
+      }
+      J delta = {{"actor", actor}};
+      for (const auto &[key, value] : p.items())
+        if (!moving.contains(key)) {
+          auto was = found->second->find(key);
+          if (was == found->second->end() || *was != value)
+            delta[key] = value;
+        }
+      if (delta.size() > 1)
+        changed.push_back(std::move(delta));
+      known.erase(found);
+    }
+    for (const auto &[actor, gone] : known)
+      left.push_back(actor);
+    if (!changed.empty())
+      out["players"] = std::move(changed);
+    if (!left.empty())
+      out["left"] = std::move(left);
+    return out;
+  }
+  // The state of the room, to everybody ready: whole to clients of the first protocol, as a patch
+  // to the rest, who get it whole when they join and once in twenty seconds to be sure.
+  // Returns the most bytes any one receiver got. An urgent state goes to patch clients only: a client of the
+  // first protocol would get the whole room (16 kB and more) each time; it keeps its five a second.
+  size_t state(const J &data, bool urgent = false) {
+    size_t most = 0;
+    std::unordered_set<int32_t> whole, patched;
+    for (auto &[id, s] : sessions)
+      if (s.ready && (s.patch || !urgent))
+        (s.patch ? patched : whole).insert(id);
+    std::string text;
+    if (!whole.empty()) {
+      text = data.dump();
+      if (text.size() > 32767) {
+        for (int32_t actor : whole)
+          outgrown(actor);
+      } else {
+        sent_whole += text.size() * whole.size();
+        most = text.size();
+        event_to(data, std::move(whole));
+      }
+    }
+    if (!patched.empty()) {
+      if (told.is_null() || Clock::now() - last_key > std::chrono::seconds(20)) {
+        last_key = Clock::now();
+        if (text.empty())
+          text = data.dump();
+        sent_whole += text.size() * patched.size();
+        most = std::max(most, text.size());
+        event_bytes(text, std::move(patched), 190);
+      } else {
+        std::string change = patch(data).dump();
+        sent_patch += change.size() * patched.size();
+        most = std::max(most, change.size());
+        event_bytes(change, std::move(patched), 189);
+      }
+    }
+    told = data;
+    if (Clock::now() - last_tally > std::chrono::seconds(60)) {
+      double seconds = std::chrono::duration<double>(Clock::now() - last_tally).count();
+      std::cerr << "NATIVE net players=" << data.at("players").size() << " kbit/s whole=" << sent_whole * 8 / 1000 / seconds
+                << " patch=" << sent_patch * 8 / 1000 / seconds << " compact_motion=" << sent_motion * 8 / 1000 / seconds
+                << " own=" << sent_own * 8 / 1000 / seconds << " urgent_each=" << sent_urgent * 8 / 1000 / seconds
+                << " urgent_states=" << urgent_count << " urgent_held_ticks=" << urgent_held << std::endl;
+      sent_whole = sent_patch = sent_motion = sent_own = sent_urgent = urgent_count = urgent_held = 0;
+      last_tally = Clock::now();
+    }
+    return most;
+  }
+  // Server-simulated props, event188 "NP01", unreliable, to clients that sent
+  // props:true in hello. 22-byte header (magic, epoch, tick, props in world,
+  // entries here) then 24 bytes per prop: index, flags (bit0 asleep, bits1..
+  // holders), holder actor (low 16 bits), position 3xf32, rotation 4xi16/32767.
+  // Moving props and props whose holder/sleep state just changed go out with
+  // every motion sample; everything is repeated once a second so a lost
+  // datagram or a late capability cannot leave a stale pose. At most 40 props
+  // per event (982 bytes).
+  void props(const J &data) {
+    auto found = data.find("props");
+    if (found == data.end() || !found->is_array() || found->empty() ||
+        found->size() > 255)  // (an index is one byte in the stream)
+      return;
+    std::unordered_set<int32_t> receivers;
+    for (auto &[id, s] : sessions)
+      if (s.ready && s.props)
+        receivers.insert(id);
+    if (receivers.empty())
+      return;
+    bool key = Clock::now() - last_prop_key > std::chrono::seconds(1);
+    if (key)
+      last_prop_key = Clock::now();
+    if (prop_sent.size() != found->size())
+      prop_sent.assign(found->size(), 0xffffffffu), key = true;
+    std::vector<uint8_t> chosen;
+    for (size_t i = 0; i < found->size(); i++) {
+      const auto &p = found->at(i);
+      uint32_t state = (p.at(8).get<uint32_t>() & 0xffff) |
+                       (uint32_t(p.at(7).get<int32_t>() & 0xffff) << 16);
+      if (key || !(state & 1) || state != prop_sent[i])
+        chosen.push_back(uint8_t(i));
+      prop_sent[i] = state;
+    }
+    for (size_t first = 0; first < chosen.size(); first += 40) {
+      size_t count = std::min<size_t>(40, chosen.size() - first);
+      server::ser::ByteArray bytes;
+      auto number = [&](uint64_t n, int width) {
+        for (int i = 0; i < width; i++)
+          bytes.push_back(static_cast<uint8_t>(n >> (8 * i)));
+      };
+      number(0x3130504e, 4);
+      number(data.at("epoch").get<uint64_t>(), 8);
+      number(data.at("tick").get<uint64_t>(), 8);
+      number(found->size(), 1);
+      number(count, 1);
+      for (size_t k = 0; k < count; k++) {
+        const auto &p = found->at(chosen[first + k]);
+        number(chosen[first + k], 1);
+        number(p.at(8).get<uint32_t>() & 0xff, 1);
+        number(uint32_t(p.at(7).get<int32_t>()) & 0xffff, 2);
+        for (int axis = 0; axis < 3; axis++)
+          number(std::bit_cast<uint32_t>(p.at(axis).get<float>()), 4);
+        for (int axis = 3; axis < 7; axis++)
+          number(uint16_t(int16_t(std::lround(
+                     std::clamp(p.at(axis).get<double>(), -1.0, 1.0) * 32767.0))),
+                 2);
+      }
+      server::Event e{.code = 188,
+                      .sender_actor_id = 0,
+                      .delivery_mode = luxon::enet::EnetDeliveryMode::Unreliable,
+                      .channel = 1,
+                      .data = std::move(bytes)};
+      e.receivers = receivers;
+      game->broadcast_event(e);
+    }
+  }
+  void request(J command, std::string kind,
+               std::weak_ptr<server::Peer> peer = {}) {
+    auto self = weak_from_this();
+    wire->request(std::move(command),
+                  [self, kind = std::move(kind), peer](J j) {
+                    if (auto owner = self.lock())
+                      owner->response(std::move(j), kind, peer);
+                  });
+  }
+  void lost() {
+    ready = false;
+    initializing = false;
+    querying = false;
+    sent_tick = 0;
+    told = nullptr;
+    sessions.clear();
+    std::vector<std::shared_ptr<server::Peer>> peers;
+    for (auto &p : game->peers)
+      if (auto peer = p.peer.lock())
+        peers.push_back(peer);
+    for (auto &peer : peers)
+      peer->disconnect();
+    set_visible(false);
+  }
+  void set_visible(bool open) {
+    if (game->is_open == open && game->is_visible == open)
+      return;
+    if (!open && game->is_visible)
+      for (auto &handler : game->lobby->game_list_update_handlers)
+        handler.game_delete(game.get());
+    game->is_open = open;
+    game->is_visible = open;
+    game->trigger_lobby_update();
+  }
+  void response(J j, const std::string &kind,
+                std::weak_ptr<server::Peer> callbackPeer) {
+    bool ok = j.value("ok", false);
+    auto data = j.value("data", J::object());
+    if (ok && data.contains("players"))
+      lastWorld = data;
+    if (kind == "create") {
+      if (!ok && j.value("error", "") != "room_exists") {
+        lost();
+        return;
+      }
+      request({{"op", "open"}, {"room", room}, {"open", wantOpen}}, "open");
+    } else if (kind == "open") {
+      if (!ok) {
+        lost();
+        return;
+      }
+      map_hash = data.at("map").at("sha256");
+      // Profile 3 describes the fixed 50 Hz PhysX predictor; never advertise it with a legacy worker.
+      if (!data.contains("tick_hz") || !data.at("tick_hz").is_number_integer() || data.at("tick_hz").get<int>() != PhysicsTickHz) {
+        std::cerr << "NATIVE incompatible worker tick rate; the PhysX profile requires 50 Hz" << std::endl;
+        lost();
+        return;
+      }
+      game->custom_props[std::string("native_tick_hz")] = int32_t(PhysicsTickHz);
+      game->custom_props[std::string("native_map_sha256")] = map_hash;
+      // Static prop descriptions (kind, shape, mass) for clients that draw them.
+      if (data.contains("prop_defs") && !data.at("prop_defs").empty())
+        game->custom_props[std::string("native_prop_defs")] =
+            data.at("prop_defs").dump();
+      // The quest wing: rooms, buttons and zones, for clients that draw them.
+      // Who may run the evening is decided in Rust from the admin-assigned role.
+      if (data.contains("quest_defs") && data.at("quest_defs").is_object())
+        game->custom_props[std::string("native_quest")] =
+            data.at("quest_defs").dump();
+      ready = true;
+      initializing = false;
+      set_visible(wantOpen);
+    } else if (kind == "snapshot") {
+      querying = false;
+      if (ok) {
+        // A tick already sent (asked again before the world stepped): nothing has moved since.
+        auto tick = data.at("tick").get<uint64_t>();
+        bool fresh = tick != sent_tick;
+        sent_tick = tick;
+        if (fresh) {
+          motion(data,false);
+          motion(data,true);
+          compact(data);
+          own(data);
+        }
+        removed(data);
+        auto revision = data.at("revision").get<uint64_t>();
+        auto now = Clock::now();
+        urgent_budget = std::min(Burst, urgent_budget + Urgent * std::chrono::duration<double>(now - urgent_at).count());
+        urgent_at = now;
+        bool changed = revision != full_revision;
+        bool full = (changed && now - last_full > std::chrono::milliseconds(200)) ||
+                    now - last_full > std::chrono::seconds(1);
+        bool urgent = false;
+        if (!full && changed && !told.is_null() && physical(data, told)) {
+          if (urgent_budget > 0)
+            full = urgent = true;
+          else
+            urgent_held++;
+        }
+        if (full) {
+          size_t bytes = state(data, urgent);
+          if (urgent) {
+            urgent_budget -= bytes;
+            sent_urgent += bytes;
+            urgent_count++;
+          } else {
+            // (After an urgent one the regular state still comes when due: clients of the first protocol had none.)
+            full_revision = revision;
+            last_full = Clock::now();
+          }
+        }
+        if (fresh || full) {
+          camera(data, full && !urgent);
+          props(data);
+        }
+      } else
+        lost();
+    } else if (kind == "join" || kind == "action" || kind == "input") {
+      auto peer = callbackPeer.lock();
+      if (!peer)
+        return;
+      auto member = game->find_peer(peer);
+      if (!member)
+        return;
+      auto s = sessions.find(member->actor_id);
+      if (s == sessions.end() || s->second.peer.lock() != peer)
+        return;
+      if (kind == "join") {
+        s->second.joining = false;
+        s->second.ready = ok;
+        std::cerr << "NATIVE " << stamp() << " join actor=" << member->actor_id << (ok ? " in" : " refused " + j.value("error", std::string("?"))) << std::endl;
+        if (ok) {
+          presence(member->actor_id, s->second, "joined");
+          std::string text = data.dump();
+          if (s->second.patch)
+            event_bytes(text, {member->actor_id}, 190);
+          else if (text.size() > 32767)
+            outgrown(member->actor_id);
+          else
+            event(data, member->actor_id);
+        } else {
+          event({{"error", j.value("error", "native_rejected")}},
+                member->actor_id, 181);
+          peer->disconnect();
+        }
+      } else if (!ok)
+        event({{"error", j.value("error", "native_rejected")}},
+              member->actor_id, 181);
+      // Successful actions are batched into the next canonical state update,
+      // never one whole reliable snapshot per clicking participant.
+    }
+  }
+  bool reject(server::HandlerBase &handler, const server::ser::Message &msg,
+              const server::ser::OperationRequestMessage &req,
+              std::string reason) {
+    std::cerr << "NATIVE DENIED op=" << int(req.operation_code)
+              << " reason=" << reason << std::endl;
+    server::ser::OperationResponseMessage r{.operation_code =
+                                                req.operation_code,
+                                            .return_code = -3,
+                                            .debug_message = std::move(reason)};
+    handler.send(handler.get_peer()->protocol->Serialize(r, msg.encrypted));
+    return true;
+  }
+
+public:
+  NativeModule(server::ServerManager &m, std::shared_ptr<NativeWire> connection,
+               std::string name = "RED Native Test", bool open = true)
+      : manager(m), wire(std::move(connection)), wantOpen(open) {
+    room = std::move(name);
+    auto a = server::App::get(manager, app, version);
+    auto lobby = a->get_lobby({"custom", 0});
+    auto result = lobby->create_game(
+        room,
+        manager.get_random_server_base_address(server::ServerType::GameServer));
+    if (!result)
+      throw std::runtime_error("Native room creation failed");
+    game = *result;
+    game->is_created = true;
+    game->is_open = false;
+    game->is_visible = false;
+    game->max_peers = Capacity;
+    game->master_actor = -1;
+    game->custom_props[std::string("server_name")] = room;
+    game->custom_props[std::string("native_protocol")] = int32_t(1);
+    game->custom_props[std::string("native_motion_ack")] = true;
+    // 3: PhysX authority and the matching 50 Hz client predictor (mod 2.20).
+    game->custom_props[std::string("native_motor")] = int32_t(MotorProfile);
+    game->custom_props[std::string("native_crouch")] = true;
+    game->custom_props[std::string("native_camera_pose")] = true;
+    game->custom_props[std::string("native_props")] = true;
+    game->custom_props[std::string("native_motion")] = int32_t(3);
+    game->custom_props[std::string("native_patch")] = true;
+    game->custom_props[std::string("native_capacity")] = int32_t(Capacity);
+    game->custom_props[std::string("native_costume_max")] = int32_t(43);
+    game->lobby_props = {"server_name", "native_protocol", "native_map_sha256", "native_locked"};
+    apply_lock();
+  }
+  // A password room says so in the room list (never the password): the client asks before it tries.
+  void apply_lock() {
+    if (RoomPasswords::instance().locked(room))
+      game->custom_props[std::string("native_locked")] = true;
+    else
+      game->custom_props.erase(server::ser::Value(std::string("native_locked")));
+    if (game->is_visible)
+      game->trigger_lobby_update();
+  }
+  void bridge_lost() { lost(); }
+  const std::string &name() const { return room; }
+  bool owns(const std::shared_ptr<server::Game> &g) const { return game == g; }
+  void tick() {
+    if (!wire->connected())
+      return;
+    if (!ready && !initializing) {
+      initializing = true;
+      request({{"op", "create"}, {"room", room}}, "create");
+    }
+    game->master_actor = -1;
+    game->max_peers = Capacity;
+    if (!ready)
+      return;
+    std::set<int32_t> live;
+    std::vector<std::shared_ptr<server::Peer>> closing;
+    for (auto &p : game->peers)
+      if (auto peer = p.peer.lock()) {
+        live.insert(p.actor_id);
+        auto found = sessions.find(p.actor_id);
+        if (found != sessions.end() && found->second.peer.lock() != peer) {
+          request({{"op", "leave"}, {"room", room}, {"actor", p.actor_id}},
+                  "leave");
+          if (found->second.ready) presence(p.actor_id, found->second, "left");
+          sessions.erase(found);
+        }
+        auto [it, added] =
+            sessions.try_emplace(p.actor_id, Session{.peer = peer});
+        // Closing a connection takes its peer out of game->peers: never from inside this loop.
+        if (it->second.outgrown && Clock::now() - it->second.outgrown_at > std::chrono::milliseconds(1500))
+          closing.push_back(peer);
+        else if (!it->second.ready && !it->second.joining &&
+            Clock::now() - it->second.since > std::chrono::seconds(5)) {
+          std::cerr << "NATIVE no-hello actor=" << p.actor_id << std::endl;
+          closing.push_back(peer);
+        }
+      }
+    for (auto &peer : closing)
+      peer->disconnect();
+    for (auto it = sessions.begin(); it != sessions.end();) {
+      if (!live.contains(it->first)) {
+        auto stayed = std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - it->second.since).count();
+        auto quiet = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - it->second.last_input).count();
+        std::cerr << "NATIVE " << stamp() << " leave actor=" << it->first << " after " << stayed << " s, last input " << quiet << " ms before" << std::endl;
+        if (it->second.ready || it->second.joining)
+          request({{"op", "leave"}, {"room", room}, {"actor", it->first}},
+                  "leave");
+        if (it->second.ready) presence(it->first, it->second, "left");
+        it = sessions.erase(it);
+      } else
+        ++it;
+    }
+    // Asked a little more often than the world ticks (fifty a second), one question at a time, so that each tick goes out
+    // within a few milliseconds of being taken and once only (2.18 asked every 45 ms: some twenty a second).
+    // (A question unanswered for a second is given up: the wire may have dropped it.)
+    if ((!querying || Clock::now() - last_query > std::chrono::seconds(1)) &&
+        Clock::now() - last_query > std::chrono::milliseconds(14)) {
+      last_query = Clock::now();
+      querying = true;
+      request({{"op", "snapshot"}, {"room", room}}, "snapshot");
+    }
+  }
+  std::shared_ptr<server::Game> game_ref() const { return game; }
+  // Voice zones, decided here and not by clients (see NativeVoiceGate). The estate is zone 1 and
+  // each quest room its own (2 + room): a team in a room talks among itself, with whoever else is
+  // in that room, and the hall does not overhear the answer. Zone 0 is nobody's.
+  uint8_t voice_zone(int actor) const {
+    auto players = lastWorld.find("players");
+    if (players == lastWorld.end())
+      return 1;
+    for (const auto &p : *players)
+      if (p.value("actor", 0) == actor) {
+        auto wing = p.find("wing");
+        return wing != p.end() && wing->is_number_integer() ? uint8_t(std::min(2 + wing->get<int>(), 250)) : 1;
+      }
+    return 1;
+  }
+  // The host's mute (QuestCommand::Gain 0) holds here too: the sound is not relayed at all.
+  bool voice_muted(int actor) const {
+    auto players = lastWorld.find("players");
+    if (players == lastWorld.end())
+      return false;
+    for (const auto &p : *players)
+      if (p.value("actor", 0) == actor)
+        return p.value("gain", 100) == 0;
+    return false;
+  }
+  // What somebody hears: their own zone; in the estate also the room the operator is showing on
+  // the stage screen, which the client plays through the hall's speakers.
+  std::vector<uint8_t> voice_hears(int actor) const {
+    std::vector<uint8_t> zones{voice_zone(actor)};
+    auto roles = lastWorld.find("stage_roles");
+    int shown = roles == lastWorld.end() ? 0 : roles->value("broadcast", 0);
+    if (zones[0] == 1 && shown > 0) {
+      uint8_t there = voice_zone(shown);
+      if (there != 1)
+        zones.push_back(there);
+    }
+    return zones;
+  }
+  std::vector<std::pair<std::shared_ptr<server::Peer>, int>>
+  ready_members() const {
+    std::vector<std::pair<std::shared_ptr<server::Peer>, int>> result;
+    for (const auto &[actor, s] : sessions)
+      if (s.ready)
+        if (auto peer = s.peer.lock())
+          if (peer->persistent && game->find_peer(peer))
+            result.emplace_back(peer, actor);
+    return result;
+  }
+  J definition() const {
+    return {{"room", room}, {"requested_open", wantOpen}};
+  }
+  J snapshot() const {
+    J players = J::array();
+    for (const auto &p : game->peers)
+      if (auto peer = p.peer.lock())
+        if (peer->persistent) {
+          std::string name;
+          auto it = p.actor_props.find(uint8_t(255));
+          if (it != p.actor_props.end() && it->second.is<std::string>())
+            name = it->second.get<std::string>();
+          players.push_back(
+              {{"actor", p.actor_id}, {"name", name}, {"server", false}});
+        }
+    return {{"app", app},
+            {"version", version},
+            {"room", room},
+            {"backend", "rust_native"},
+            {"persistent", true},
+            {"open", game->is_open},
+            {"visible", game->is_visible},
+            {"capacity", Capacity},
+            {"master_actor", -1},
+            {"worker_connected", ready},
+            {"password", RoomPasswords::instance().locked(room)},
+            {"players", players},
+            {"native_world", lastWorld}};
+  }
+  void admin(const J &req, std::function<void(J)> done) {
+    std::string action = req.at("action");
+    if (action == "kick") {
+      int actor = req.at("actor");
+      auto p = game->find_peer(actor);
+      if (!p) {
+        done({{"ok", false}, {"error", "Player not found"}});
+        return;
+      }
+      p->disconnect();
+      done({{"ok", true}});
+      return;
+    }
+    if (!wire->connected() || !ready) {
+      done({{"ok", false}, {"error", "Native simulation is not ready"}});
+      return;
+    }
+    J command = {{"room", room}};
+    if (action == "open" || action == "close") {
+      wantOpen = action == "open";
+      if (!wantOpen)
+        set_visible(false);
+      command["op"] = "open";
+      command["open"] = wantOpen;
+    } else if (action == "role") {
+      command["op"]="role"; command["actor"]=req.at("actor"); command["role"]=req.at("role");
+    } else if (action == "props_reset") {
+      command["op"] = "props_reset";
+    } else if (action == "delete" || action == "reset") {
+      set_visible(false);
+      command["op"] = action;
+    } else {
+      done({{"ok", false}, {"error", "Unsupported native command"}});
+      return;
+    }
+    auto self = weak_from_this();
+    wire->request(command, [self, action, done = std::move(done)](J reply) {
+      auto owner = self.lock();
+      if (!owner) {
+        done({{"ok", false}, {"error", "Room was removed"}});
+        return;
+      }
+      if (reply.value("ok", false)) {
+        if (action == "delete" || action == "reset")
+          owner->lost();
+        if (action != "delete") {
+          owner->lastWorld = reply.at("data");
+          owner->ready = true;
+          owner->initializing = false;
+          owner->set_visible(owner->wantOpen);
+        }
+      }
+      done({{"ok", reply.value("ok", false)},
+            {"error", reply.value("error", "")}});
+    });
+  }
+  bool on_message(server::HandlerBase &handler, server::ser::Message &msg) {
+    auto reqptr = msg.get_if<server::ser::OperationRequestMessage>();
+    if (!reqptr)
+      return false;
+    auto peer = handler.get_peer();
+    if (!peer)
+      return false;
+    peer->enet_peer->set_disconnect_grace(30000, 12);
+    auto &req = *reqptr;
+    auto code = req.operation_code;
+    if (!peer->is_authenticated() &&
+        dynamic_cast<server::GameServerHandler *>(&handler) &&
+        (code == 230 || code == 231)) {
+      // A local SDK can reach GameServer before MasterServer's zero-delay
+      // handler destruction has stored the ticket. Transfer the already-issued
+      // invitation exactly once; never accept a claimed user id/name as
+      // authority.
+      auto token = req.parameters.find(221);
+      if (token != req.parameters.end() && token->second.is<std::string>()) {
+        for (auto &connection : manager.get_connections()) {
+          if (!dynamic_cast<server::MasterServerHandler *>(connection.get()))
+            continue;
+          auto source = connection->get_peer();
+          if (!source->persistent ||
+              source->persistent->token != token->second.get<std::string>() ||
+              !belongs(source) || !source->persistent->has_invitation() ||
+              !game->matches_game_info(source->persistent->get_invitation()))
+            continue;
+          server::store_persistent_peer(manager, std::move(source->persistent));
+          std::cerr << "NATIVE invitation handed from live Master to Game "
+                       "authentication"
+                    << std::endl;
+          break;
+        }
+      }
+    }
+    if (!peer->is_authenticated())
+      return false;
+    if (auto master = dynamic_cast<server::MasterServerHandler *>(&handler)) {
+      if (code == 227)
+        return reject(handler, msg, req, "Native rooms are server-created");
+      if (code == 226) {
+        auto id = req.parameters.find(255);
+        if (!belongs(peer) || id == req.parameters.end() ||
+            !id->second.is<std::string>() ||
+            id->second.get<std::string>() != room || !ready)
+          return reject(handler, msg, req, "Native room not available");
+        req.parameters[215] = uint8_t(0);
+      }
+      if (code == 225)
+        req.parameters[215] = uint8_t(0);
+      if (code == 229 && belongs(peer)) {
+        req.parameters[213] = std::string("custom");
+        req.parameters[212] = uint8_t(0);
+      }
+      return false;
+    }
+    auto gs = dynamic_cast<server::GameServerHandler *>(&handler);
+    if (!gs)
+      return false;
+    if (!belongs(peer))
+      return reject(handler, msg, req, "Wrong native application");
+    if (code == 226 || code == 227) {
+      if (!ready || gs->get_current_game() != game)
+        return reject(handler, msg, req, "Native world unavailable");
+      // Native Luxon treats the first peer as creator for settings application.
+      // The module removes ALL creation/settings overrides; no player becomes
+      // authority.
+      std::string nickname;
+      auto props = req.parameters.find(249);
+      if (props != req.parameters.end() &&
+          props->second.is<server::ser::HashtablePtr>()) {
+        auto &t = *props->second.get<server::ser::HashtablePtr>();
+        auto nick = t.find(uint8_t(255));
+        if (nick != t.end() && nick->second.is<std::string>() &&
+            nick->second.get<std::string>().size() <= 192)
+          nickname = nick->second.get<std::string>();
+      }
+      if (RoomPasswords::instance().locked(room)) {
+        std::optional<std::string> given;
+        auto pp = req.parameters.find(249);
+        if (pp != req.parameters.end() && pp->second.is<server::ser::HashtablePtr>() &&
+            pp->second.get<server::ser::HashtablePtr>()) {
+          auto &t = *pp->second.get<server::ser::HashtablePtr>();
+          auto pw = t.find(server::ser::Value(std::string("native_password")));
+          if (pw != t.end() && pw->second.is<std::string>())
+            given = pw->second.get<std::string>();
+        }
+        // The asker: address + nickname (Luxon gives anonymous peers a fresh user id per connection, so that would be
+        // per connection). A nickname is claimed, so the real brake against guessing is the per-address ceiling.
+        std::string ip = "?", user = nickname.substr(0, 64);
+        if (peer->enet_peer && peer->enet_peer->remote_endpoint())
+          ip = peer->enet_peer->remote_endpoint()->get_ip();
+        auto verdict = RoomPasswords::instance().check(room, ip, user, given);
+        if (verdict.verdict != RoomPasswords::Verdict::Pass) {
+          // Never the password itself: only what was decided, for whom.
+          std::cerr << "NATIVE " << stamp() << " password " << (verdict.verdict == RoomPasswords::Verdict::Required ? "required" : verdict.verdict == RoomPasswords::Verdict::Wrong ? "wrong" : "throttled")
+                    << " from " << ip << std::endl;
+          server::ser::OperationResponseMessage r{
+              .operation_code = req.operation_code,
+              .return_code = RoomPasswords::code(verdict.verdict),
+              .debug_message = RoomPasswords::message(verdict.verdict, verdict.retry_after)};
+          handler.send(peer->protocol->Serialize(r, msg.encrypted));
+          // The MasterServer reserved a place for this user when it sent them here (expected_users), and Luxon frees it
+          // only when they enter: without this every refused guess would hold a place until the room is reset and
+          // thirty wrong passwords would fill the room (seen in password_test.py's flood phase).
+          if (peer->persistent)
+            game->expected_users.erase(peer->persistent->user_id);
+          return true;
+        }
+      }
+      for (uint8_t key : {248, 249, 250, 251, 215, 218, 217, 233, 234, 235, 236,
+                          237, 238, 239, 240, 247})
+        req.parameters.erase(key);
+      if (!nickname.empty()) {
+        auto p = std::make_shared<server::ser::Hashtable>();
+        (*p)[uint8_t(255)] = nickname;
+        req.parameters[249] = p;
+      }
+      return false;
+    }
+    if (code == 252) {
+      auto target = req.parameters.find(254),
+           properties = req.parameters.find(251);
+      auto self = game->find_peer(peer);
+      if (self && target != req.parameters.end() &&
+          target->second.is<int32_t>() &&
+          target->second.get<int32_t>() == self->actor_id &&
+          properties != req.parameters.end() &&
+          properties->second.is<server::ser::HashtablePtr>()) {
+        const auto &p = *properties->second.get<server::ser::HashtablePtr>();
+        if (p.size() == 1) {
+          const auto &[key, value] = *p.begin();
+          if (key.is<uint8_t>() && key.get<uint8_t>() == 255 &&
+              value.is<std::string>() && value.get<std::string>().size() <= 192)
+            return false;
+        }
+      }
+      return reject(handler, msg, req,
+                    "Native world properties are server-owned");
+    }
+    if (code == 253) {
+      auto member = game->find_peer(peer);
+      if (!member || !ready)
+        return reject(handler, msg, req, "Native handshake required");
+      auto ci = req.parameters.find(244), di = req.parameters.find(245);
+      if (ci == req.parameters.end() || !ci->second.is<uint8_t>() ||
+          ci->second.get<uint8_t>() != 180 || di == req.parameters.end() ||
+          !di->second.is<std::string>() ||
+          di->second.get<std::string>().size() > 4096)
+        return reject(handler, msg, req,
+                      "Only native protocol commands are allowed");
+      try {
+        auto payload = J::parse(di->second.get<std::string>());
+        std::string op = payload.at("op");
+        auto [it, added] =
+            sessions.try_emplace(member->actor_id, Session{.peer = peer});
+        auto &session = it->second;
+        {
+          double elapsed = std::chrono::duration<double>(Clock::now() - session.window).count();
+          session.window = Clock::now();
+          session.input_tokens = std::min(InputBurst, session.input_tokens + elapsed * InputRate);
+          session.action_tokens = std::min(ActionBurst, session.action_tokens + elapsed * ActionRate);
+        }
+        if (op == "hello") {
+          session.motion_ack=payload.value("motion_ack",false);
+          session.camera_pose=payload.value("camera_pose",false);
+          session.props=payload.value("props",false);
+          session.compact=payload.value("motion",0)>=3;
+          session.patch=payload.value("patch",false);
+          if (payload.value("protocol", 0) != 1 ||
+              payload.value("map_sha256", "") != map_hash)
+            return reject(handler, msg, req,
+                          "Native client/map protocol mismatch");
+          if (payload.value("motor", 1) != MotorProfile) {
+            outdated(member->actor_id);
+            return true;
+          }
+          if (!session.ready && !session.joining) {
+            session.joining = true;
+            std::string name = "Player";
+            auto ni = member->actor_props.find(uint8_t(255));
+            if (ni != member->actor_props.end() && ni->second.is<std::string>())
+              name = ni->second.get<std::string>();
+            session.name = name;
+            presence(member->actor_id, session, "joining");
+            request({{"op", "join"},
+                     {"room", room},
+                     {"actor", member->actor_id},
+                     {"name", name}},
+                    "join", peer);
+          }
+          return true;
+        }
+        if (!session.ready)
+          return reject(handler, msg, req, "Native hello required");
+        if (op == "input") {
+          if (session.input_tokens < 1) {
+            if (session.denied++ % 50 == 0)
+              std::cerr << "NATIVE " << stamp() << " rate actor=" << member->actor_id << " inputs refused " << session.denied << std::endl;
+            return true; // dropped quietly: a refusal for every packet of a flood is a flood back
+          }
+          session.input_tokens -= 1;
+          session.last_input = Clock::now();
+          request({{"op", "input"},
+                   {"room", room},
+                   {"actor", member->actor_id},
+                   {"input", payload.at("input")}},
+                  "input", peer);
+          return true;
+        }
+        if (op == "action") {
+          const auto action = payload.at("value").value("action", "");
+          if (action != "sit" && action != "stand" && action != "property" &&
+              action != "board" && action != "disembark" && action != "costume" && action != "colors" && action != "expression" && action != "drink_sip" && action != "drink_splash" && action != "drink_buy" && action != "festive_buy" && action != "festive_use" && action != "snow_make" && action != "prop_throw" && action != "role_primary" && action != "role_flight" && action != "role_broadcast" && action != "dj_track" && action != "screen" && action != "hall_lights" && action != "prop_grab" && action != "prop_release" && action != "prop_distance" && action != "quest" && action != "quest_press" && action != "role_goto" && action != "role_follow")
+            return reject(handler, msg, req,
+                          "Use the canonical native interaction API");
+          if (session.action_tokens < 1)
+            return reject(handler, msg, req, "Action rate exceeded");
+          session.action_tokens -= 1;
+          request({{"op", "action"},
+                   {"room", room},
+                   {"actor", member->actor_id},
+                   {"action", payload.at("value")}},
+                  "action", peer);
+          return true;
+        }
+      } catch (const std::exception &) {
+        return reject(handler, msg, req, "Invalid native command");
+      }
+      return reject(handler, msg, req, "Unknown native command");
+    }
+    return false;
+  }
+};
+#include "native_control.hpp"
+#include "native_voice.hpp"
+int main(int argc, char **argv) {
+  if (argc != 2) {
+    std::cerr << "Usage: red-luxon-native <private-rust-unix-socket>\n";
+    return 2;
+  }
+  Platform platform;
+  server::ServerManager manager("config.yml");
+  auto wire = std::make_shared<NativeWire>(argv[1]);
+  NativeControl control(manager, wire);
+  std::function<void()> tick = [&] {
+    try {
+      control.tick();
+    } catch (const std::exception &e) {
+      std::cerr << "native adapter: " << e.what() << std::endl;
+      wire->reset();
+    }
+    manager.add_scheduled_task(5, std::function<void()>(tick));
+  };
+  manager.add_scheduled_task(1, std::function<void()>(tick));
+  manager.hookpoints.HandlerBase_HandleENetCommand_OnMessage =
+      [&](server::HandlerBase &h, server::ser::Message &m,
+          luxon::enet::EnetCommandHeader &) { return control.message(h, m); };
+  manager.run();
+}

@@ -40,23 +40,23 @@ namespace StarlightCabaret
         internal static QuestFloor FloorView=>Instance?.views.FirstOrDefault(v=>v.Floor!=null)?.Floor;
         internal static QuestPhoto PhotoView=>Instance?.views.FirstOrDefault(v=>v.Photo!=null)?.Photo;
         // Signs are drawn, not typed: the game's font has no such glyphs, and a picture reads from across a room.
-        static readonly string[] SignNames={"круг","треугольник","квадрат","крест","звезда","ромб","месяц","сердце"};
-        static readonly Dictionary<string,string> Food=new Dictionary<string,string>{{"food_cheese","СЫР"},{"food_bread","ХЛЕБ"},{"food_pumpkin","ТЫКВА"},{"food_fish","РЫБА"},{"food_flour","МУКА"}};
+        static readonly string[] SignNames={L.T("круг"),L.T("треугольник"),L.T("квадрат"),L.T("крест"),L.T("звезда"),L.T("ромб"),L.T("месяц"),L.T("сердце")};
+        static readonly Dictionary<string,string> Food=new Dictionary<string,string>{{"food_cheese",L.T("СЫР")},{"food_bread",L.T("ХЛЕБ")},{"food_pumpkin",L.T("ТЫКВА")},{"food_fish",L.T("РЫБА")},{"food_flour",L.T("МУКА")}};
         // A bell per note: A major pentatonic, so any tune the server draws sounds like one.
         static readonly float[] BellHz={440f,493.9f,554.4f,659.3f,740f,880f,987.8f,1108.7f};
         static readonly string[] Letters={"A","B","C","D","E","F","G","H","J","K","L","M"};
         static readonly Dictionary<string,(string name,Color color)> Kinds=new Dictionary<string,(string,Color)>
         {
-            {"parcel_red",("КРАСНЫЕ",new Color(1f,.44f,.37f))},{"parcel_green",("ЗЕЛЁНЫЕ",new Color(.43f,.92f,.51f))},{"parcel_blue",("СИНИЕ",new Color(.46f,.73f,1f))},{"parcel_gold",("ЗОЛОТЫЕ",new Color(.92f,.74f,.25f))},
-            {"book_red",("КРАСНЫЕ",new Color(1f,.44f,.37f))},{"book_green",("ЗЕЛЁНЫЕ",new Color(.43f,.92f,.51f))},{"book_blue",("СИНИЕ",new Color(.46f,.73f,1f))},{"book_gold",("ЗОЛОТЫЕ",new Color(.92f,.74f,.25f))},
-            {"gear_1",("САМАЯ МАЛАЯ",new Color(.9f,.75f,.4f))},{"gear_2",("МАЛАЯ",new Color(.9f,.75f,.4f))},{"gear_3",("БОЛЬШАЯ",new Color(.9f,.75f,.4f))},{"gear_4",("САМАЯ БОЛЬШАЯ",new Color(.9f,.75f,.4f))},
+            {"parcel_red",(L.T("КРАСНЫЕ"),new Color(1f,.44f,.37f))},{"parcel_green",(L.T("ЗЕЛЁНЫЕ"),new Color(.43f,.92f,.51f))},{"parcel_blue",(L.T("СИНИЕ"),new Color(.46f,.73f,1f))},{"parcel_gold",(L.T("ЗОЛОТЫЕ"),new Color(.92f,.74f,.25f))},
+            {"book_red",(L.T("КРАСНЫЕ"),new Color(1f,.44f,.37f))},{"book_green",(L.T("ЗЕЛЁНЫЕ"),new Color(.43f,.92f,.51f))},{"book_blue",(L.T("СИНИЕ"),new Color(.46f,.73f,1f))},{"book_gold",(L.T("ЗОЛОТЫЕ"),new Color(.92f,.74f,.25f))},
+            {"gear_1",(L.T("САМАЯ МАЛАЯ"),new Color(.9f,.75f,.4f))},{"gear_2",(L.T("МАЛАЯ"),new Color(.9f,.75f,.4f))},{"gear_3",(L.T("БОЛЬШАЯ"),new Color(.9f,.75f,.4f))},{"gear_4",(L.T("САМАЯ БОЛЬШАЯ"),new Color(.9f,.75f,.4f))},
         };
         // What the host's hunt may be for: the model it is drawn with, its tint, and how it is named ("ищем …", "… найден").
         internal static readonly (string asset,Color tint,string what,string name)[] HuntKinds=
         {
-            ("gift_parcel",new Color(1f,.8f,.3f),"золотой подарок","Золотой подарок"),("brass_gear",Color.white,"латунную шестерню","Латунная шестерня"),
-            ("storm_lantern",Color.white,"старый фонарь","Старый фонарь"),("travel_trunk",Color.white,"потерянный саквояж","Потерянный саквояж"),
-            ("book_stack",new Color(1f,.6f,.5f),"стопку книг","Стопка книг"),("pumpkin",Color.white,"тыкву","Тыква"),
+            ("gift_parcel",new Color(1f,.8f,.3f),L.T("золотой подарок"),L.T("Золотой подарок")),("brass_gear",Color.white,L.T("латунную шестерню"),L.T("Латунная шестерня")),
+            ("storm_lantern",Color.white,L.T("старый фонарь"),L.T("Старый фонарь")),("travel_trunk",Color.white,L.T("потерянный саквояж"),L.T("Потерянный саквояж")),
+            ("book_stack",new Color(1f,.6f,.5f),L.T("стопку книг"),L.T("Стопка книг")),("pumpkin",Color.white,L.T("тыкву"),L.T("Тыква")),
         };
         internal static (string asset,Color tint,string what,string name) HuntKind(JToken hunt)=>HuntKinds[Mathf.Clamp((int?)hunt?["kind"]??0,0,HuntKinds.Length-1)];
         sealed class Stash{internal GameObject Root;internal Vector3 At;internal bool Modelled;internal int Kind;}
@@ -342,7 +342,7 @@ namespace StarlightCabaret
             ulong started=(ulong?)run["started"]??0;if(tick==0)tick=started;int elapsed=(int)((tick>started?tick-started:0)/(ulong)NativeCabaretClient.TickHz);return Mathf.Max(0,view.Limit-elapsed);
         }
         // How a room is told it is not played at normal: on its board and in the mission line.
-        static string LevelWords(JObject run)=>(string)run?["level"]=="hard"?"сложно":(string)run?["level"]=="easy"?"легко":"";
+        static string LevelWords(JObject run)=>(string)run?["level"]=="hard"?L.T("сложно"):(string)run?["level"]=="easy"?L.T("легко"):"";
         static bool Hard(JObject run)=>(string)run?["level"]=="hard";
         // Chimes follow confirmed team progress. Joining mid-run should be silent.
         string notice;float noticeUntil;int lastHalf,lastFall;
@@ -380,8 +380,8 @@ namespace StarlightCabaret
             int half=(int?)state["half"]??0, falls=(int?)state["fell"]?[1]??0;
             void Notify(string text){notice=text;noticeUntil=Time.unscaledTime+2.4f;}
             if(cueRun!=id)noticeUntil=0;
-            else if(half!=lastHalf)Notify("Смена ролей · новый путь");
-            else if(falls>lastFall)Notify("Путь изменился · сверьтесь с галереей");
+            else if(half!=lastHalf)Notify(L.T("Смена ролей · новый путь"));
+            else if(falls>lastFall)Notify(L.T("Путь изменился · сверьтесь с галереей"));
             lastHalf=half;lastFall=falls;
             if(cueRun==id&&!settling)
             {
@@ -392,7 +392,7 @@ namespace StarlightCabaret
             }
             // The range (2.25): the right tub by the same hand again is not counted.
             int refused=(int?)state["refused"]??0;
-            if(cueRun==id&&refused>cueRefused){Chime(false);Flash(view,new Color(1f,.7f,.3f));Notify("Не в счёт · передайте ход другому");}
+            if(cueRun==id&&refused>cueRefused){Chime(false);Flash(view,new Color(1f,.7f,.3f));Notify(L.T("Не в счёт · передайте ход другому"));}
             cueRun=id;cueStep=step;cueSlips=slips;cueRefused=refused;
             // Back to the board's own colour after the flash.
             if(flashView!=null&&flashView.Board?.Text){float t=(Time.time-flashAt)/.6f;flashView.Board.Text.color=t>=1?flashBase:Color.Lerp(flashColor,flashBase,t*t);if(t>=1)flashView=null;}
@@ -404,16 +404,16 @@ namespace StarlightCabaret
             if(flashView!=view){if(flashView!=null&&flashView.Board?.Text)flashView.Board.Text.color=flashBase;flashBase=view.Board.Text.color;}
             flashView=view;flashColor=color;flashAt=Time.time;
         }
-        static string OwnerName(int actor){string name=NativeCabaretClient.NameFor(actor);return string.IsNullOrWhiteSpace(name)?"Игрок "+actor:name.Length>14?name.Substring(0,13)+"…":name;}
-        static string OwnerTag(JArray owners,int i){if(owners==null||i>=owners.Count)return "";int a=(int)owners[i];if(a==0)return "";return "\n<size=45%>"+(a==CabaretNetwork.Actor?"ваш":OwnerName(a).Replace("<","‹"))+"</size>";}
+        static string OwnerName(int actor){string name=NativeCabaretClient.NameFor(actor);return string.IsNullOrWhiteSpace(name)?L.T("Игрок ")+actor:name.Length>14?name.Substring(0,13)+"…":name;}
+        static string OwnerTag(JArray owners,int i){if(owners==null||i>=owners.Count)return "";int a=(int)owners[i];if(a==0)return "";return "\n<size=45%>"+(a==CabaretNetwork.Actor?L.T("ваш"):OwnerName(a).Replace("<","‹"))+"</size>";}
         /// «Команда «Лисы» · Сундук · 0:47 · без ошибок · +10» (the title left out on the room's own board).
         internal static string ResultLine(JObject quest,int team,string title,JObject fin)
         {
             var t=quest["teams"]?.FirstOrDefault(x=>(int)x["id"]==team);string name=(string)t?["name"];
-            string who=string.IsNullOrEmpty(name)?"Команда "+team:"Команда «"+name.Replace("<","‹")+"»";int seconds=(int?)fin["seconds"]??0,mistakes=(int?)fin["mistakes"]??0;
-            if((string)fin["outcome"]!="solved")return who+(title!=null?" · "+title:"")+" · <color=#FF8A6A>время вышло</color>";
-            return who+(title!=null?" · "+title:"")+" · "+seconds/60+":"+(seconds%60).ToString("00")+" · "+(mistakes==0?"без ошибок":"ошибок "+mistakes)+" · <color=#FFD15A>+"+(int?)fin["points"]+"</color>"
-                +((bool?)fin["record"]==true?"\n<color=#FFD15A>Рекорд комнаты"+((bool?)fin["alltime"]==true?" за всё время":" вечера")+"!</color>":"");
+            string who=string.IsNullOrEmpty(name)?L.T("Команда ")+team:L.T("Команда «")+name.Replace("<","‹")+L.Close;int seconds=(int?)fin["seconds"]??0,mistakes=(int?)fin["mistakes"]??0;
+            if((string)fin["outcome"]!="solved")return who+(title!=null?" · "+title:"")+L.T(" · <color=#FF8A6A>время вышло</color>");
+            return who+(title!=null?" · "+title:"")+" · "+seconds/60+":"+(seconds%60).ToString("00")+" · "+(mistakes==0?L.T("без ошибок"):L.T("ошибок ")+mistakes)+" · <color=#FFD15A>+"+(int?)fin["points"]+"</color>"
+                +((bool?)fin["record"]==true?L.T("\n<color=#FFD15A>Рекорд комнаты")+((bool?)fin["alltime"]==true?L.T(" за всё время"):L.T(" вечера"))+"!</color>":"");
         }
         /// The room's payoff, for whoever is near enough to see it (the team inside, the stage's camera, passers-by).
         void Payoff(View view,JObject fin,bool inside,Vector3 body)
@@ -450,7 +450,7 @@ namespace StarlightCabaret
             if(solved&&view.Type=="simon")for(int i=0;i<view.Bells.Length;i++)Ring(view,i);
             if(view.Type=="voyage"&&solved)NightSky.Surge(1);
         }
-        static string TeamName(JObject quest,int team){var t=quest["teams"]?.FirstOrDefault(x=>(int)x["id"]==team);string name=(string)t?["name"];return string.IsNullOrEmpty(name)?"Команда "+team:name;}
+        static string TeamName(JObject quest,int team){var t=quest["teams"]?.FirstOrDefault(x=>(int)x["id"]==team);string name=(string)t?["name"];return string.IsNullOrEmpty(name)?L.T("Команда ")+team:name;}
         // Short line under the room title: what the puzzle's public state says right now. A level's own numbers
         // (`hold`, `band`, `pairs`, `length`, `rounds`, ...) come with the state; from a server without levels, from the room.
         string Status(View view,JObject state,JObject run=null)
@@ -458,49 +458,49 @@ namespace StarlightCabaret
             switch(view.Type)
             {
                 case "mailrush":return QuestMailRush.Status(state);
-                case "scales":{int reader=(int?)state["reader"]??0;return QuestScales.Status(state,reader==0?"":reader==CabaretNetwork.Actor?"вы":OwnerName(reader));}
+                case "scales":{int reader=(int?)state["reader"]??0;return QuestScales.Status(state,reader==0?"":reader==CabaretNetwork.Actor?L.T("вы"):OwnerName(reader));}
                 case "wardrobe":
                 {
                     int hold=(int?)state["hold"]??1;
                     // The torn photograph says what to wear and which face to make; the board only says what to do.
                     if(state["photo"] is JObject photo)
                     {
-                        if((bool)photo["placed"])return "Повторите фотографию\nНаденьте костюмы со снимка и сделайте то же лицо"+(hold>1?" — держите "+hold+" с":"");
-                        if((bool)photo["found"])return "Повторите фотографию\nВторая половина найдена — поднесите её к раме";
+                        if((bool)photo["placed"])return L.T("Повторите фотографию\nНаденьте костюмы со снимка и сделайте то же лицо")+(hold>1?L.T(" — держите ")+hold+L.T(" с"):"");
+                        if((bool)photo["found"])return L.T("Повторите фотографию\nВторая половина найдена — поднесите её к раме");
                         int clue=photo["clue"]?.Type==JTokenType.Integer?(int)photo["clue"]:-1;
-                        return "Повторите фотографию\nСнимок порван: вторая половина где-то в комнате"+(clue>=0&&clue<view.Names.Length?"\n<size=80%>Подсказка: "+view.Names[clue].ToLowerInvariant()+"</size>":"");
+                        return L.T("Повторите фотографию\nСнимок порван: вторая половина где-то в комнате")+(clue>=0&&clue<view.Names.Length?L.T("\n<size=80%>Подсказка: ")+view.Names[clue].ToLowerInvariant()+"</size>":"");
                     }
-                    return "Костюмы: "+string.Join(", ",state["costumes"].Select(c=>ChristmasWardrobe.Options[Mathf.Clamp((int)c-1,0,ChristmasWardrobe.Options.Count-1)].Name))+"\nВсе вместе — эмоция № "+(int)state["face"]+(hold>1?", держите "+hold+" с":"");
+                    return L.T("Костюмы: ")+string.Join(", ",state["costumes"].Select(c=>ChristmasWardrobe.Options[Mathf.Clamp((int)c-1,0,ChristmasWardrobe.Options.Count-1)].Name))+L.T("\nВсе вместе — эмоция № ")+(int)state["face"]+(hold>1?L.T(", держите ")+hold+L.T(" с"):"");
                 }
-                case "sequence":return "Шифр: <b>"+string.Join(" ",state["code"].Select(c=>((int)c+1).ToString()))+"</b>\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count;
-                case "scale":return "Нужно ровно <b>"+((float)state["target"]).ToString("0.0")+" кг</b>\nНа весах "+((float)state["current"]).ToString("0.0")+" кг";
-                case "deliver":return (int?)state["carriers"]>1?"Несите вместе · держат "+state["hands"]+"/"+state["carriers"]+"\nОтпустите сундук на постаменте":"Отпустите сундук на постаменте";
-                case "sort":return "Разложено "+(int)state["placed"]+" из "+(int)state["total"];
-                case "reach":return "Сложите ступени из ящиков\nНажмите кнопку под потолком";
-                case "floor":return "Переход "+(1+((int?)state["half"]??0))+" · дошли "+CountOf((int)state["arrived"],state["walkers"])+"\nПосле перехода меняемся ролями";
-                case "boiler":{var band=state["band"]??view.Def["puzzle"]["band"];return "Держим "+(int)state["steady"]+" из "+((int?)state["hold"]??(int?)view.Def["puzzle"]["hold"]??15)+" с"+(LevelWords(run).Length>0?"\nЗелёная зона: "+(int)(float)band[0]+"–"+(int)(float)band[1]:"")+(state["owners"]!=null?"\nСвои вентили":"")+((float?)state["coupled"]>0?"\nПар уходит в соседний котёл":"");}
-                case "memory":return "Пар найдено: "+(int)state["matched"]/2+" из "+((int?)state["pairs"]??view.Points.Length/2);
-                case "mirrors":return (int)state["lit"]==view.Points.Length ? "Луч дошёл · "+((int?)state["plates_needed"]==1?"займите одну плиту":"займите плиты вместе"):"Луч прошёл "+(int)state["lit"]+" из "+view.Points.Length;
-                case "gather":return "Уложите доски в пазы\nЗа мостом "+CountOf((int)state["inside"],state["total"]);
-                case "pipes":return (bool?)state["flowing"]==true?"Вода пошла · удержите поток":"Воду к фонтану справа\nМокрых секций: "+state["wet"].Count(w=>(int)w==1);
+                case "sequence":return L.T("Шифр: <b>")+string.Join(" ",state["code"].Select(c=>((int)c+1).ToString()))+L.T("</b>\nВведено ")+(int)state["entered"]+L.T(" из ")+((JArray)state["code"]).Count;
+                case "scale":return L.T("Нужно ровно <b>")+((float)state["target"]).ToString("0.0")+L.T(" кг</b>\nНа весах ")+((float)state["current"]).ToString("0.0")+L.T(" кг");
+                case "deliver":return (int?)state["carriers"]>1?L.T("Несите вместе · держат ")+state["hands"]+"/"+state["carriers"]+L.T("\nОтпустите сундук на постаменте"):L.T("Отпустите сундук на постаменте");
+                case "sort":return L.T("Разложено ")+(int)state["placed"]+L.T(" из ")+(int)state["total"];
+                case "reach":return L.T("Сложите ступени из ящиков\nНажмите кнопку под потолком");
+                case "floor":return L.T("Переход ")+(1+((int?)state["half"]??0))+L.T(" · дошли ")+CountOf((int)state["arrived"],state["walkers"])+L.T("\nПосле перехода меняемся ролями");
+                case "boiler":{var band=state["band"]??view.Def["puzzle"]["band"];return L.T("Держим ")+(int)state["steady"]+L.T(" из ")+((int?)state["hold"]??(int?)view.Def["puzzle"]["hold"]??15)+L.T(" с")+(LevelWords(run).Length>0?L.T("\nЗелёная зона: ")+(int)(float)band[0]+"–"+(int)(float)band[1]:"")+(state["owners"]!=null?L.T("\nСвои вентили"):"")+((float?)state["coupled"]>0?L.T("\nПар уходит в соседний котёл"):"");}
+                case "memory":return L.T("Пар найдено: ")+(int)state["matched"]/2+L.T(" из ")+((int?)state["pairs"]??view.Points.Length/2);
+                case "mirrors":return (int)state["lit"]==view.Points.Length ? L.T("Луч дошёл · ")+((int?)state["plates_needed"]==1?L.T("займите одну плиту"):L.T("займите плиты вместе")):L.T("Луч прошёл ")+(int)state["lit"]+L.T(" из ")+view.Points.Length;
+                case "gather":return L.T("Уложите доски в пазы\nЗа мостом ")+CountOf((int)state["inside"],state["total"]);
+                case "pipes":return (bool?)state["flowing"]==true?L.T("Вода пошла · удержите поток"):L.T("Воду к фонтану справа\nМокрых секций: ")+state["wet"].Count(w=>(int)w==1);
                 case "order":
                 {
                     var kinds=(JArray)view.Def["puzzle"]["kinds"];int done=(int)state["done"];
-                    return "Рецепт, по порядку:\n"+string.Join(" · ",state["recipe"].Select((k,i)=>{string name=Food.TryGetValue((string)kinds[(int)k],out var n)?n:(string)kinds[(int)k];return (i<done?"<color=#66FF80>":i==done?"<color=#FFD966>":"<color=#EDE6CC>")+(i+1)+" "+name+"</color>";}));
+                    return L.T("Рецепт, по порядку:\n")+string.Join(" · ",state["recipe"].Select((k,i)=>{string name=Food.TryGetValue((string)kinds[(int)k],out var n)?n:(string)kinds[(int)k];return (i<done?"<color=#66FF80>":i==done?"<color=#FFD966>":"<color=#EDE6CC>")+(i+1)+" "+name+"</color>";}));
                 }
-                case "plates":{int rounds=(int?)state["rounds"]??1;return (rounds>1?"Груз "+(((int?)state["round"]??0)+1)+" из "+rounds+". ":"")+"Сколько человек на плите:\n<b>"+string.Join("  ·  ",state["need"].Select(n=>((int)n).ToString()))+"</b>\nПотом — рычаг";}
-                case "toss":return "Бочки по порядку: <b>"+string.Join("  ",state["order"].Select(o=>((int)o+1).ToString()))+"</b>\nПопаданий "+(int)state["hit"]+" из "+((JArray)state["order"]).Count+((int?)state["throwers"]>1?((string)run?["level"]=="hard"?"\nКаждый попадает по разу, потом снова":"\nПопадает каждый раз другой"):"");
-                case "relay":return ((bool?)state["accepted"]==true?"Зачтено · ждите · ":"Подряд ")+(int)state["streak"]+" из "+((int?)state["length"]??(int)view.Def["puzzle"]["length"]);
-                case "cellar":return "Найдено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count+(Hard(run)?"\nОшибётесь — знаки поменяются местами":"");
+                case "plates":{int rounds=(int?)state["rounds"]??1;return (rounds>1?L.T("Груз ")+(((int?)state["round"]??0)+1)+L.T(" из ")+rounds+". ":"")+L.T("Сколько человек на плите:\n<b>")+string.Join("  ·  ",state["need"].Select(n=>((int)n).ToString()))+L.T("</b>\nПотом — рычаг");}
+                case "toss":return L.T("Бочки по порядку: <b>")+string.Join("  ",state["order"].Select(o=>((int)o+1).ToString()))+L.T("</b>\nПопаданий ")+(int)state["hit"]+L.T(" из ")+((JArray)state["order"]).Count+((int?)state["throwers"]>1?((string)run?["level"]=="hard"?L.T("\nКаждый попадает по разу, потом снова"):L.T("\nПопадает каждый раз другой")):"");
+                case "relay":return ((bool?)state["accepted"]==true?L.T("Зачтено · ждите · "):L.T("Подряд "))+(int)state["streak"]+L.T(" из ")+((int?)state["length"]??(int)view.Def["puzzle"]["length"]);
+                case "cellar":return L.T("Найдено ")+(int)state["entered"]+L.T(" из ")+((JArray)state["code"]).Count+(Hard(run)?L.T("\nОшибётесь — знаки поменяются местами"):"");
                 case "simon":
                 {
                     int rounds=(int?)state["rounds"]??(int)view.Def["puzzle"]["rounds"],first=(int?)state["first"]??(int)view.Def["puzzle"]["first"],round=(int)state["round"];
-                    return "Круг "+Mathf.Min(round+1,rounds)+" из "+rounds+"\n"+((bool)state["listening"]?"Повторите: "+(int)state["entered"]+" из "+(first+round):(bool?)state["by_ear"]==true?"Слушайте — колокола не светятся":"Слушайте колокола")+(state["owners"]!=null?"\nУ каждого свои":"");
+                    return L.T("Круг ")+Mathf.Min(round+1,rounds)+L.T(" из ")+rounds+"\n"+((bool)state["listening"]?L.T("Повторите: ")+(int)state["entered"]+L.T(" из ")+(first+round):(bool?)state["by_ear"]==true?L.T("Слушайте — колокола не светятся"):L.T("Слушайте колокола"))+(state["owners"]!=null?L.T("\nУ каждого свои"):"");
                 }
                 case "snowman":return QuestSnowman.Status(state,(bool?)state["secret"]!=true);
                 case "curling":return QuestCurling.Status(state);
-                case "safe":return "Открыто "+(int)state["opened"]+" из "+(int)state["total"]+"\n<size=70%>Ошибка стоит "+(int)state["fine"]+" с"+((bool?)state["rotate"]==true?" · после каждого модуля у сейфа другой":"")+"</size>";
-                case "voyage":return (bool)state["departed"]?"Знаки над путями\nВведено "+(int)state["entered"]+" из "+((JArray)state["code"]).Count+(state["near"]!=null?"\nЗнак — в замок, когда проехали":"")+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":""):"Поезд отправляется"+((bool?)state["in_time"]==true?"\nКаждый знак — до следующего":"");
+                case "safe":return L.T("Открыто ")+(int)state["opened"]+L.T(" из ")+(int)state["total"]+L.T("\n<size=70%>Ошибка стоит ")+(int)state["fine"]+L.T(" с")+((bool?)state["rotate"]==true?L.T(" · после каждого модуля у сейфа другой"):"")+"</size>";
+                case "voyage":return (bool)state["departed"]?L.T("Знаки над путями\nВведено ")+(int)state["entered"]+L.T(" из ")+((JArray)state["code"]).Count+(state["near"]!=null?L.T("\nЗнак — в замок, когда проехали"):"")+((bool?)state["in_time"]==true?L.T("\nКаждый знак — до следующего"):""):L.T("Поезд отправляется")+((bool?)state["in_time"]==true?L.T("\nКаждый знак — до следующего"):"");
             }
             return "";
         }
@@ -525,7 +525,7 @@ namespace StarlightCabaret
                 view.Running=false;view.Rail.Hide();
                 if(flashView==view){view.Board.Text.color=flashBase;flashView=null;}
                 view.Finale=null;
-                Set(view.Board,"<b>"+view.Title+"</b>\n<size=70%>свободно</size>");
+                Set(view.Board,"<b>"+view.Title+L.T("</b>\n<size=70%>свободно</size>"));
                 if(justEnded)view.Board.Text.GetComponent<FestiveLettering.LetteringHand>()?.RevealNow();
                 foreach(var m in view.Marks)if(view.Type!="sequence"&&view.Type!="toss"&&view.Type!="simon")Set(m,"");
                 if(view.Beam)view.Beam.positionCount=0;foreach(var t in view.Tiles)t.sharedMaterial=tilePlain;
@@ -542,7 +542,7 @@ namespace StarlightCabaret
             // The telegraph's code is for the board's side of the glass only, as the photolab's called sign: the one at the
             // buttons has to be told it (through clear glass it read from the buttons too, and one player did it alone).
             if(view.Type=="sequence"&&!staff&&!(inside&&ReadsGlass(view,body)))
-            {int cut=status.IndexOf('\n');status="Шифр виден только с той стороны стекла"+(cut<0?"":status.Substring(cut));}
+            {int cut=status.IndexOf('\n');status=L.T("Шифр виден только с той стороны стекла")+(cut<0?"":status.Substring(cut));}
             bool secret=view.Type=="sort"&&(bool?)view.Def["puzzle"]["secret"]==true;
             // Hard: the bins carry their numbers only, and the board says which wants what.
             bool strict=view.Type=="sort"&&(bool?)state["strict"]==true;
@@ -551,7 +551,7 @@ namespace StarlightCabaret
                 // The catalogue is this room's secret: it is written out only for someone standing on the gallery.
                 var names=(JArray)view.Def["puzzle"]["kinds"];var where=(JArray)state["wants"];
                 string catalogue=string.Join(" · ",where.Select((w,i)=>(i+1)+" "+(Kinds.TryGetValue((string)names[(int)w],out var k)?k.name:(string)names[(int)w])));
-                status+=privileged||!secret?"\n"+catalogue:"\n<size=70%>Каталог читают с галереи</size>";
+                status+=privileged||!secret?"\n"+catalogue:L.T("\n<size=70%>Каталог читают с галереи</size>");
             }
             if(view.Type=="snowman")status=QuestSnowman.Status(state,staff||(bool?)state["secret"]!=true||(inside&&view.Snowman.OnGallery(body)));
             // Clock and progress are a single fitted instrument; the travelling
@@ -596,7 +596,7 @@ namespace StarlightCabaret
             {
                 view.Finale=null;
                 string line=TeamName(quest,team).Replace("<","‹")+" · "+Urgent(Remaining(view,run))+
-                    (level.Length>0?" · "+level:"")+(fined>0?" · −"+fined+" с":"");
+                    (level.Length>0?" · "+level:"")+(fined>0?" · −"+fined+L.T(" с"):"");
                 string header="<color=#FFD68A><b>"+view.Title+"</b></color>\n<size=72%><color=#94EDD9>"+line+"</color></size>";
                 Set(view.Board,header+"\n"+status+(string.IsNullOrEmpty(hint)?"":"\n<size=70%><i>"+hint+"</i></size>"));
             }
@@ -631,7 +631,7 @@ namespace StarlightCabaret
                     var need=(JArray)state["need"];var stand=(JArray)state["stand"];
                     for(int i=0;i<view.Marks.Length&&i<need.Count;i++)
                     {
-                        int n=(int)need[i],s=(int)stand[i];Set(view.Marks[i],"<b>"+n+"</b>\n<size=34%>стоит "+s+"</size>",s==n?Green:Color.white);
+                        int n=(int)need[i],s=(int)stand[i];Set(view.Marks[i],"<b>"+n+L.T("</b>\n<size=34%>стоит ")+s+"</size>",s==n?Green:Color.white);
                         if(eye){var away=view.Marks[i].Text.transform.position-eye.position;away.y=0;if(away.sqrMagnitude>.01f)view.Marks[i].Text.transform.rotation=Quaternion.LookRotation(away,Vector3.up);}
                     }
                     break;
@@ -757,7 +757,7 @@ namespace StarlightCabaret
                     for(int i=0;i<view.Points.Length;i++)
                     {
                         bool empty=searched!=null&&i<searched.Count&&(int)searched[i]==1;view.Off[i]=found||empty;
-                        if(i<view.Marks.Length)Set(view.Marks[i],empty&&!found?"пусто":i==clue?"?":"",i==clue?Gold:new Color(.75f,.72f,.66f));
+                        if(i<view.Marks.Length)Set(view.Marks[i],empty&&!found?L.T("пусто"):i==clue?"?":"",i==clue?Gold:new Color(.75f,.72f,.66f));
                     }
                     break;
                 }
@@ -793,8 +793,8 @@ namespace StarlightCabaret
             Cue(view,run);
             var state=(JObject)run["state"];
             string instruction=Time.unscaledTime<noticeUntil?notice:Direction(view,state,run,body);
-            string tip=run["hint"]?.Type==JTokenType.String&&view.Type!="voyage"?" · см. доску":"";
-            string level=Hard(run)?" · сложно":(string)run["level"]=="easy"?" · легко":"";
+            string tip=run["hint"]?.Type==JTokenType.String&&view.Type!="voyage"?L.T(" · см. доску"):"";
+            string level=Hard(run)?L.T(" · сложно"):(string)run["level"]=="easy"?L.T(" · легко"):"";
             SemiFunc.UIFocusText(view.Title+" · "+Urgent(Remaining(view,run))+level+" · "+instruction+tip,Color.white,Gold,1f);
             Press(view,state);
         }
@@ -828,25 +828,25 @@ namespace StarlightCabaret
             else
             {
                 var info=HuntKinds[kind];
-                if(running&&(round!=huntRound||!huntRunning))Banner("ИЩЕМ: "+info.what.ToUpperInvariant(),new Color(1f,.85f,.35f),5);
+                if(running&&(round!=huntRound||!huntRunning))Banner(L.T("ИЩЕМ: ")+info.what.ToUpperInvariant(),new Color(1f,.85f,.35f),5);
                 else if(found!=null&&found.Count>huntFound&&round==huntRound)
                 {
                     var last=found[found.Count-1];bool mine=(int)last["actor"]==CabaretNetwork.Actor;
                     NightSky.Surge(.6f);
-                    if(mine)Banner("НАЙДЕНО! +"+((int?)built?["hunt"]?["points"]??10),new Color(.4f,1f,.5f),3);
-                    else SemiFunc.UIFocusText(((string)last["name"]??"Игрок")+" — находка "+found.Count+" из "+count,Color.white,new Color(1f,.85f,.3f),4f);
+                    if(mine)Banner(L.T("НАЙДЕНО! +")+((int?)built?["hunt"]?["points"]??10),new Color(.4f,1f,.5f),3);
+                    else SemiFunc.UIFocusText(((string)last["name"]??L.T("Игрок"))+L.T(" — находка ")+found.Count+L.T(" из ")+count,Color.white,new Color(1f,.85f,.3f),4f);
                 }
-                else if(!running&&huntRunning&&round==huntRound&&(found?.Count??0)<count)SemiFunc.UIFocusText("Поиск окончен: найдено "+(found?.Count??0)+" из "+count,Color.white,new Color(1f,.85f,.3f),5f);
+                else if(!running&&huntRunning&&round==huntRound&&(found?.Count??0)<count)SemiFunc.UIFocusText(L.T("Поиск окончен: найдено ")+(found?.Count??0)+L.T(" из ")+count,Color.white,new Color(1f,.85f,.3f),5f);
                 huntRound=round;huntFound=found?.Count??0;huntRunning=running;
             }
             if(!running||!playing)return;
             var names=hunt["hint"] as JArray;// The mission line holds about two short lines: three places by name, the rest by count.
-            string where=names!=null&&names.Count>0?" · ищите: "+string.Join(", ",names.Take(3).Select(n=>(string)n))+(names.Count>3?" и ещё "+(names.Count-3):""):"";
-            SemiFunc.UIFocusText("Поиск · "+HuntKinds[kind].name+" · найдено "+(found?.Count??0)+" из "+count+" · "+Clock((int?)hunt["remaining"]??0)+where,Color.white,new Color(1f,.85f,.3f),1f);
+            string where=names!=null&&names.Count>0?L.T(" · ищите: ")+string.Join(", ",names.Take(3).Select(n=>L.T((string)n)))+(names.Count>3?L.T(" и ещё ")+(names.Count-3):""):"";
+            SemiFunc.UIFocusText(L.T("Поиск · ")+HuntKinds[kind].name+L.T(" · найдено ")+(found?.Count??0)+L.T(" из ")+count+" · "+Clock((int?)hunt["remaining"]??0)+where,Color.white,new Color(1f,.85f,.3f),1f);
             var pc=PlayerController.instance;if(!pc||!pc.rb)return;
             float reach=((float?)built?["hunt"]?["reach"]??1.9f)-.15f;var centre=body+Vector3.up*.9f;
             if(!hidden.Any(h=>Vector3.Distance(centre,h.At)<=reach))return;
-            var key=CabaretPlugin.UseKey;PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+"]  Забрать: "+HuntKinds[kind].what);
+            var key=CabaretPlugin.UseKey;PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+L.T("]  Забрать: ")+HuntKinds[kind].what);
             if(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&Input.GetKeyDown(key))NativeCabaretClient.QuestAction(new JObject{{"action","quest_press"},{"button",0}});
         }
         static bool Member(JObject quest,int team)=>team!=0&&quest["teams"]?.Any(t=>(int)t["id"]==team&&t["members"].Any(m=>(int)m==CabaretNetwork.Actor))==true;
@@ -897,10 +897,10 @@ namespace StarlightCabaret
             int best=Target(view,state,pc.rb.position+Vector3.up*.9f,look);
             if(best<0)return;
             var key=CabaretPlugin.UseKey;
-            string what=view.Type=="mailrush"?(best==0?"Штамп: час назад":best==1?"Штамп: час вперёд":"Поставить штамп"):view.Type=="safe"&&view.Safe!=null?view.Safe.What(best):view.Type=="wardrobe"&&best<view.Names.Length?view.Names[best]:view.Type=="sequence"?"Нажать кнопку "+(best+1):view.Type=="boiler"?"Стравить давление":view.Type=="memory"?"Открыть ящик":view.Type=="mirrors"?"Повернуть зеркало":view.Type=="pipes"?"Повернуть трубу":view.Type=="plates"?"Потянуть рычаг":view.Type=="relay"?"Нажать рамку":view.Type=="cellar"?"Нажать знак":view.Type=="simon"?"Ударить в колокол "+(best+1):view.Type=="voyage"?"Ввести знак: "+SignNames[best%SignNames.Length]:"Нажать";
+            string what=view.Type=="mailrush"?(best==0?L.T("Штамп: час назад"):best==1?L.T("Штамп: час вперёд"):L.T("Поставить штамп")):view.Type=="safe"&&view.Safe!=null?view.Safe.What(best):view.Type=="wardrobe"&&best<view.Names.Length?view.Names[best]:view.Type=="sequence"?L.T("Нажать кнопку ")+(best+1):view.Type=="boiler"?L.T("Стравить давление"):view.Type=="memory"?L.T("Открыть ящик"):view.Type=="mirrors"?L.T("Повернуть зеркало"):view.Type=="pipes"?L.T("Повернуть трубу"):view.Type=="plates"?L.T("Потянуть рычаг"):view.Type=="relay"?L.T("Нажать рамку"):view.Type=="cellar"?L.T("Нажать знак"):view.Type=="simon"?L.T("Ударить в колокол ")+(best+1):view.Type=="voyage"?L.T("Ввести знак: ")+SignNames[best%SignNames.Length]:L.T("Нажать");
             // Somebody else's valve or bell (2.25): named, and the key does nothing.
             if(view.Owners!=null&&best<view.Owners.Count&&(int)view.Owners[best]!=0&&(int)view.Owners[best]!=CabaretNetwork.Actor)
-            {PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,(view.Type=="boiler"?"Вентиль":"Колокол")+" — "+OwnerName((int)view.Owners[best]));return;}
+            {PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,(view.Type=="boiler"?L.T("Вентиль"):L.T("Колокол"))+" — "+OwnerName((int)view.Owners[best]));return;}
             MarkTarget(view,best,look);
             PromptFrame=Time.frameCount;SemiFunc.UIItemInfoText(null,"["+key+"]  "+what);
             bool accepting=Application.isFocused&&Cursor.lockState==CursorLockMode.Locked;
@@ -913,7 +913,7 @@ namespace StarlightCabaret
             int now=(int?)quest["solved"]??(int?)quest["minutes"]??0;var list=quest["results"] as JArray;int count=list?.Count??0;ulong strike=(ulong?)quest["struck"]??0;
             int offset=(int?)quest["result_offset"]??0;
             if(minutes<0){minutes=now;results=offset+count;struck=strike;return;}
-            if(strike!=0&&struck==0){Banner("ПОЛНОЧЬ!",new Color(1f,.85f,.35f),7);NightSky.Surge(1);NightSky.Fall(true);}
+            if(strike!=0&&struck==0){Banner(L.T("ПОЛНОЧЬ!"),new Color(1f,.85f,.35f),7);NightSky.Surge(1);NightSky.Fall(true);}
             else if(count>0&&offset+count>results&&list!=null)
             {
                 // A single snapshot may settle several rooms, or both sides of a curling match.
@@ -934,10 +934,10 @@ namespace StarlightCabaret
                 if(ours)
                 {
                     bool match=room?["state"] is JObject state&&(int?)state["rival"]>0;
-                    Banner(outcome=="solved"?"РЕШЕНО":outcome=="timeout"?(match?"МАТЧ ЗАВЕРШЁН":"ВРЕМЯ ВЫШЛО"):"КОМНАТА ЗАКРЫТА",outcome=="solved"?new Color(.4f,1f,.5f):new Color(1f,.5f,.35f),4);
+                    Banner(outcome=="solved"?L.T("РЕШЕНО"):outcome=="timeout"?(match?L.T("МАТЧ ЗАВЕРШЁН"):L.T("ВРЕМЯ ВЫШЛО")):L.T("КОМНАТА ЗАКРЫТА"),outcome=="solved"?new Color(.4f,1f,.5f):new Color(1f,.5f,.35f),4);
                     if(beat&&outcome=="solved")SemiFunc.UIFocusText(ResultLine(quest,(int)last["team"],title,fin),Color.white,new Color(1f,.85f,.3f),4f);
                 }
-                else if(outcome=="solved")SemiFunc.UIFocusText(beat?ResultLine(quest,(int)last["team"],title,fin).Replace("\n"," · ")+" — решено "+now+" из "+goal:TeamName(quest,(int)last["team"])+" прошла «"+title+"» — на часах "+now+" из "+goal,Color.white,new Color(1f,.85f,.3f),5f);
+                else if(outcome=="solved")SemiFunc.UIFocusText(beat?ResultLine(quest,(int)last["team"],title,fin).Replace("\n"," · ")+L.T(" — решено ")+now+L.T(" из ")+goal:TeamName(quest,(int)last["team"])+L.T(" прошла «")+title+L.T("» — на часах ")+now+L.T(" из ")+goal,Color.white,new Color(1f,.85f,.3f),5f);
             }
             minutes=now;results=offset+count;struck=strike;
             if(Time.unscaledTime<bannerUntil)SemiFunc.UIBigMessage(banner,"{!}",28f,bannerColor,Color.white);

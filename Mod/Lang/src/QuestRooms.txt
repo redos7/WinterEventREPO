@@ -1,0 +1,194 @@
+= Нажать знак
+> Press the sign
+= Команда 
+> Team 
+= СЫР
+> CHEESE
+= Слушайте колокола
+> Listen to the bells
+=  — держите 
+>  — hold it 
+= Нажать
+> Press
+= Потянуть рычаг
+> Pull the lever
+= Ввести знак: 
+> Enter sign: 
+= Слушайте — колокола не светятся
+> Listen — the bells don't light up
+= </b>\n<size=34%>стоит 
+> </b>\n<size=34%>on it: 
+= Шифр виден только с той стороны стекла
+> The code is visible only from the other side of the glass
+= Повторите фотографию\nВторая половина найдена — поднесите её к раме
+> Recreate the photo\nThe other half is found — bring it to the frame
+= ИЩЕМ: 
+> FIND: 
+= </b>\n<size=70%>свободно</size>
+> </b>\n<size=70%>free</size>
+= круг
+> circle
+=  за всё время
+>  of all time
+= Тыква
+> Pumpkin
+=  · <color=#FF8A6A>время вышло</color>
+>  · <color=#FF8A6A>out of time</color>
+= РЕШЕНО
+> SOLVED
+= Старый фонарь
+> Old lantern
+= ЗОЛОТЫЕ
+> GOLD
+= ЗЕЛЁНЫЕ
+> GREEN
+= Золотой подарок
+> Golden gift
+= Ударить в колокол 
+> Ring bell 
+= потерянный саквояж
+> a lost travel bag
+= Повернуть зеркало
+> Turn the mirror
+= звезда
+> star
+= Стопка книг
+> Stack of books
+= Смена ролей · новый путь
+> Swap roles · new path
+= Поиск окончен: найдено 
+> Search over: found 
+= МУКА
+> FLOUR
+=  — находка 
+>  — find 
+=  прошла «
+>  cleared "
+= НАЙДЕНО! +
+> FOUND! +
+= старый фонарь
+> an old lantern
+= стопку книг
+> a stack of books
+= » — на часах 
+> " — on the clock: 
+= Команда «
+> Team "
+= латунную шестерню
+> a brass gear
+= Не в счёт · передайте ход другому
+> Doesn't count · let someone else go
+= Поставить штамп
+> Stamp it
+= \n<color=#FFD15A>Рекорд комнаты
+> \n<color=#FFD15A>Room record
+= Повернуть трубу
+> Turn the pipe
+= Колокол
+> Bell
+= месяц
+> crescent
+= легко
+> easy
+= Штамп: час вперёд
+> Stamp: an hour ahead
+=  · см. доску
+>  · see the board
+= ]  Забрать: 
+> ]  Take: 
+= \nВсе вместе — эмоция № 
+> \nAll together — emote no. 
+=  — решено 
+>  — solved 
+= ПОЛНОЧЬ!
+> MIDNIGHT!
+= Стравить давление
+> Release pressure
+= \nУ каждого свои
+> \nEveryone has their own
+= ошибок 
+> mistakes: 
+= ТЫКВА
+> PUMPKIN
+= ВРЕМЯ ВЫШЛО
+> TIME'S UP
+= Путь изменился · сверьтесь с галереей
+> The path changed · check with the gallery
+= ХЛЕБ
+> BREAD
+= Нажать кнопку 
+> Press button 
+=  и ещё 
+>  and 
+= БОЛЬШАЯ
+> LARGE
+=  вечера
+>  of the evening
+= РЫБА
+> FISH
+= САМАЯ БОЛЬШАЯ
+> LARGEST
+= Повторите фотографию\nНаденьте костюмы со снимка и сделайте то же лицо
+> Recreate the photo\nPut on the costumes from the picture and pull the same face
+=  · сложно
+>  · hard
+= Вентиль
+> Valve
+=  · ищите: 
+>  · look in: 
+= Рецепт, по порядку:\n
+> Recipe, in order:\n
+= квадрат
+> square
+= МАЛАЯ
+> SMALL
+=  · легко
+>  · easy
+= Поиск · 
+> Search · 
+= САМАЯ МАЛАЯ
+> SMALLEST
+= Штамп: час назад
+> Stamp: an hour back
+= сердце
+> heart
+= МАТЧ ЗАВЕРШЁН
+> MATCH OVER
+= Повторите фотографию\nСнимок порван: вторая половина где-то в комнате
+> Recreate the photo\nThe picture is torn: the other half is somewhere in the room
+= крест
+> cross
+= сложно
+> hard
+= КОМНАТА ЗАКРЫТА
+> ROOM CLOSED
+= Потерянный саквояж
+> Lost travel bag
+= Нажать рамку
+> Press the frame
+= ваш
+> yours
+= \n<size=70%>Каталог читают с галереи</size>
+> \n<size=70%>The gallery reads the catalogue</size>
+= Латунная шестерня
+> Brass gear
+= \n<size=80%>Подсказка: 
+> \n<size=80%>Hint: 
+= тыкву
+> a pumpkin
+= Костюмы: 
+> Costumes: 
+= , держите 
+> , hold 
+= Открыть ящик
+> Open the drawer
+= без ошибок
+> no mistakes
+= треугольник
+> triangle
+= Повторите: 
+> Repeat: 
+= золотой подарок
+> a golden gift
+= ромб
+> diamond

@@ -1,0 +1,184 @@
+=    Получить копию   •   
+>    Get a copy   •   
+= Путь к хранителю открыт
+> The way to the keeper is open
+= Следуйте за лучом в леднике
+> Follow the beam in the glacier
+=    Пробить билет последнего пассажира
+>    Punch the last passenger's ticket
+= Лунный сигнал закреплён
+> The moon signal is set
+=    Повернуть призму   •   Следите за отражением
+>    Turn the prism   •   Watch the reflection
+= Проектор не горит   •   Загляните в кассу
+> The projector is dark   •   Look in the ticket office
+= Сигнал отправления не горит   •   Идите за лучом в леднике
+> The departure signal is dark   •   Follow the beam in the glacier
+= Последний поезд подходит к платформе 3
+> The last train is coming in to platform 3
+= У маленького кабаре стоят два фонаря. Здесь кого-то ждали.
+> Two lanterns stand by the little cabaret. Someone was waited for here.
+=    Завести снежный шар смотрителя
+>    Wind the keeper's snow globe
+= подарок
+> gift
+= Сначала освободите руку
+> Free your hand first
+= Подарок себе
+> A gift for yourself
+= Ведущий подарил вам
+> The host gave you
+=  · в инвентаре, клавиши 1–3
+>  · in your inventory, keys 1–3
+=  · клавиша 
+>  · key 
+= Ведущий раздал «
+> The host handed out "
+= », но 
+> ", but 
+= в вашем инвентаре нет места (3 из 3)
+> your inventory is full (3 of 3)
+= ваша сумка полна (6 из 6)
+> your bag is full (6 of 6)
+= бревно
+> the log
+= скамейку
+> the bench
+= Минутку…
+> One moment…
+= Занято
+> Taken
+=    Сесть на 
+>    Sit on 
+=    Сесть в кресло 
+>    Sit in seat 
+= Садимся…
+> Sitting down…
+=    Встать
+>    Stand up
+= Проход занят   •   
+> The aisle is blocked   •   
+=  — попробовать ещё раз
+>  to try again
+= НОЭЛЬ-ЭКСПРЕСС
+> NOËL EXPRESS
+= МОРОЗНЫЙ ПОЛУСТАНОК
+> FROST HALT
+= КАССА
+> TICKETS
+= ЗИМНЕЕ СТЕКЛО
+> WINTERGLASS
+= ЛЕДНИК
+> GLACIER
+= ЗВЁЗДНОЕ КАБАРЕ
+> STARLIGHT CABARET
+= <b>Мастерская Деда Мороза</b>\n<size=70%>свободно</size>
+> <b>Father Frost's Workshop</b>\n<size=70%>free</size>
+= ЗИМНЯЯ ЛАВКА
+> WINTER SHOP
+= Подарки — не чаще раза в секунду
+> Gifts — at most one a second
+= Не выдано: у всех получателей заняты все 3 слота инвентаря
+> Not given: every recipient's 3 inventory slots are full
+= Не выдано: у всех получателей сумка полна
+> Not given: every recipient's bag is full
+= Можно выдать 1 или сколько влезет до 3
+> You can give 1, or as many as fit up to 3
+= Такого в лавке нет
+> The shop doesn't have that
+= Такой команды нет
+> No such team
+= Мастерская лент
+> Ribbon Workshop
+= Почтовый архив
+> Post Archive
+= Билетная касса
+> Ticket Office
+=    Показать путь   •   
+>    Show the way   •   
+= По огонькам → 
+> Follow the lights → 
+=    Погладить лисёнка
+>    Pet the fox cub
+= Держать 
+> Hold 
+=    Бросить
+>    Throw
+= Отпустите 
+> Release 
+= Бросить изо всех сил
+> Throw as hard as you can
+= Бросить
+> Throw
+= Хлопушка
+> Party cracker
+= Бенгальский огонь
+> Sparkler
+= Снежное конфетти
+> Snow confetti
+= Маршмеллоу
+> Marshmallow
+= Петарды
+> Firecrackers
+= Кот играет…
+> The cat is playing…
+= Мур-р-р…
+> Purr-r-r…
+=    Погладить кота
+>    Pet the cat
+=    Клубок
+>    Yarn ball
+= <pos=79%>МОН.</b></color>
+> <pos=79%>COINS</b></color>
+= <pos=83%><color=#FFB6A3>нет</color>
+> <pos=83%><color=#FFB6A3>none</color>
+= НАПИТКИ
+> DRINKS
+= С СОБОЙ
+> TO GO
+= Монета! +1 в кошелёк
+> A coin! +1 to your purse
+= монет
+> coins
+= монета
+> coin
+= монеты
+> coins
+=  подключается…
+>  is connecting…
+=  вошёл в комнату
+>  joined the room
+=  вышел из комнаты
+>  left the room
+= Бис при свечах
+> Candlelight Encore
+= Этот ряд готов   •   рядов: 
+> This row is ready   •   rows: 
+=    Поднять фонари этого ряда   •   рядов: 
+>    Raise this row's lanterns   •   rows: 
+= мягко
+> soft
+= жёстко
+> hard
+= ПЛАТФОРМА 3
+> PLATFORM 3
+= <size=30%><cspace=.35em>СЕРВЕР</cspace></size>\n
+> <size=30%><cspace=.35em>SERVER</cspace></size>\n
+= Видео загружается…
+> The video is loading…
+= Загрузка…
+> Loading…
+= НОЭЛЬ-ЭКСПРЕСС  •  МОРОЗНАЯ ЛИНИЯ
+> NOËL EXPRESS  •  FROST LINE
+= КАКАО\n
+> COCOA\n
+=    Слепить снежок
+>    Make a snowball
+= БЕРЕГИСЬ ПОЕЗДА
+> BEWARE OF TRAINS
+= Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».
+> A photograph: the lineman by his hut, a girl with a lantern beside him. On the back: "Christmas tree, 19.. Kuzma and Varya."
+=  кг
+>  kg
+= В эфире
+> On air

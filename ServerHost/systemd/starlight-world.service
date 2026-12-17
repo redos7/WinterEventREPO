@@ -1,0 +1,17 @@
+[Unit]
+Description=Starlight Cabaret world (red-native-world): the simulation and the save (world/worlds.json)
+After=network-online.target
+Wants=network-online.target
+[Service]
+ExecStart=/opt/starlight/bin/red-native-world /opt/starlight/world /opt/starlight/cabaret.json
+User=starlight
+Group=starlight
+WorkingDirectory=/opt/starlight
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

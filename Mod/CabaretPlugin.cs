@@ -64,8 +64,10 @@ namespace StarlightCabaret
             }
             catPlay=Config.Bind("Controls","Play with cat",KeyCode.H,"Offer a yarn ball while aiming at the stall cat with empty hands.");
             journal=Config.Bind("Controls","Dispatch journal",KeyCode.J,"Read the clues found by your group.");
+            L.Bind(Config);
             Active=this;NativeCabaretClient.Install(this);patches=new Harmony("winterevent.starlightcabaret.level");patches.PatchAll(typeof(CabaretLevel));patches.PatchAll(typeof(CabaretFootfalls));
             patches.PatchAll(typeof(SnowPrints));
+            if(L.Debug)patches.PatchAll(typeof(LocTextWatch));
             patches.PatchAll(typeof(CabaretServerJoin));patches.PatchAll(typeof(NativePropImpacts));patches.PatchAll(typeof(FestiveStockSlots));patches.PatchAll(typeof(CabaretSocialMode));
             patches.PatchAll(typeof(CabaretPauseMenu));patches.PatchAll(typeof(CabaretUiAudio));patches.PatchAll(typeof(NativeVoicePresentation));patches.PatchAll(typeof(NativeExpressionSync));
             patches.PatchAll(typeof(ChristmasWardrobe));patches.PatchAll(typeof(CabaretMenuPointer));patches.PatchAll(typeof(CabaretMenuSliderPointer));
@@ -272,8 +274,8 @@ namespace StarlightCabaret
             var stations=hall.FestivalStations;
             if(Vector3.Distance(pos,stations[0])<2f)
             {
-                hint=state==0?use.Value+"   Собрать латунную звезду":state==5?use.Value+"   Начать церемонию фонарей заново":
-                    state<4?"Звезда собрана  •  В звоннице: низкий, высокий, средний":"Звезда настроена  •  Зажгите маяк во дворе";
+                hint=state==0?use.Value+L.T("   Собрать латунную звезду"):state==5?use.Value+L.T("   Начать церемонию фонарей заново"):
+                    state<4?L.T("Звезда собрана  •  В звоннице: низкий, высокий, средний"):L.T("Звезда настроена  •  Зажгите маяк во дворе");
                 if(pressed && (state==0 || state==5))ChangeFestival(state,state==0?1:0);
                 return true;
             }
@@ -286,11 +288,11 @@ namespace StarlightCabaret
             }
             if(closest>=0)
             {
-                string[] labels={"низкий","средний","высокий"};
+                string[] labels={L.T("низкий"),L.T("средний"),L.T("высокий")};
                 if(state>=1 && state<=3)
                 {
                     int target=state==1?0:state==2?2:1;
-                    hint=use.Value+"   Ударить: "+labels[closest]+"   •   Следующая нота: "+labels[target];
+                    hint=use.Value+L.T("   Ударить: ")+labels[closest]+L.T("   •   Следующая нота: ")+labels[target];
                     if(pressed)
                     {
                         if(closest==target)ChangeFestival(state,state+1);
@@ -299,15 +301,15 @@ namespace StarlightCabaret
                 }
                 else
                 {
-                    hint=use.Value+"   Колокол: "+labels[closest]+(state==0?"   •   Начните с упаковочного стола":"");
+                    hint=use.Value+L.T("   Колокол: ")+labels[closest]+(state==0?L.T("   •   Начните с упаковочного стола"):"");
                     if(pressed){estate.Strike(closest);Foley.PlayNote(closest,.28f);}
                 }
                 return true;
             }
             if(Vector3.Distance(pos,stations[2])<2.3f)
             {
-                hint=state==4?use.Value+"   Зажечь звезду во дворе":state==5?"Звезда во дворе горит":
-                    state==0?"Звезда не горит  •  Загляните к упаковочному столу":"Звезда не горит  •  Доиграйте мелодию на колоколах";
+                hint=state==4?use.Value+L.T("   Зажечь звезду во дворе"):state==5?L.T("Звезда во дворе горит"):
+                    state==0?L.T("Звезда не горит  •  Загляните к упаковочному столу"):L.T("Звезда не горит  •  Доиграйте мелодию на колоколах");
                 if(pressed && state==4)ChangeFestival(4,5);
                 return true;
             }
@@ -349,7 +351,7 @@ namespace StarlightCabaret
             {
                 if(!input || !RunManager.instance || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated || !CabaretLevel.Host)return;
                 if(!SemiFunc.RunIsLobby() && !SemiFunc.RunIsLobbyMenu())return;
-                hint=visit.Value+"   Отвезти группу в Звёздное кабаре";
+                hint=visit.Value+L.T("   Отвезти группу в Звёздное кабаре");
                 if(Input.GetKeyDown(visit.Value))CabaretLevel.Switch(true);
                 return;
             }
@@ -386,7 +388,7 @@ namespace StarlightCabaret
             if(festivities&&festivities.Use(input,pressed,use.Value,out var itemHint))
             {
                 // E belongs to the held item. Continue servicing seat claims, stand-up inputs and train berths.
-                if(chairs.Tick(pc,false,use.Value,out _))hint=itemHint+"   •   Прыжок — встать";
+                if(chairs.Tick(pc,false,use.Value,out _))hint=itemHint+L.T("   •   Прыжок — встать");
                 else {train.Use(pc,input,false,use.Value,out _);hint=itemHint;}
                 return;
             }
@@ -402,9 +404,9 @@ namespace StarlightCabaret
             if(chairs.Tick(pc,pressed,use.Value,out var seatHint)){hint=seatHint+(drinkHint.Length>0?"  •  "+drinkHint:"");return;}
             if(drinkHint.Length>0)hint=drinkHint;
             if(train.Use(pc,input,pressed,use.Value,out var trainHint)){hint=trainHint;return;}
-            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+"   Вернуть группу в лобби":(NativeCabaretClient.Active?"Миром управляют с панели сервера":"Вернуть группу в лобби может хозяин");if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
+            if(Vector3.Distance(pos,hall.Exit)<2.0f){hint=CabaretLevel.Host?use.Value+L.T("   Вернуть группу в лобби"):(NativeCabaretClient.Active?L.T("Миром управляют с панели сервера"):L.T("Вернуть группу в лобби может хозяин"));if(pressed && CabaretLevel.Host)CabaretLevel.Switch(false);return;}
             if(DjBooth(pc,pressed,out var boothHint)){hint=boothHint;return;}
-            if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?"   Погасить сцену":"   Осветить сцену");if(pressed)Cue();return;}
+            if(Vector3.Distance(pos,hall.Mic)<1.75f){hint=use.Value+(Show?L.T("   Погасить сцену"):L.T("   Осветить сцену"));if(pressed)Cue();return;}
             if(estate.Use(pos,pressed,use.Value,out var localHint)){hint=localHint;return;}
             if(UseFestival(pos,pressed,festival))return;
             if(line.Use(pos,pressed,use.Value,out var railHint)){hint=railHint;return;}
@@ -413,14 +415,14 @@ namespace StarlightCabaret
             if(carried>=0)
             {
                 for(int i=0;i<hall.Tables.Count;i++)if(Vector3.Distance(pos,hall.Tables[i].localPosition+Vector3.up*.7f)<1.55f)
-                {hint=use.Value+"   Оставить подарок на этом столе";if(pressed)WriteGift(carried,-Actor,i+1);return;}
-                hint=use.Value+"   Вернуть подарок под ёлку";if(pressed)WriteGift(carried,-Actor,0);return;
+                {hint=use.Value+L.T("   Оставить подарок на этом столе");if(pressed)WriteGift(carried,-Actor,i+1);return;}
+                hint=use.Value+L.T("   Вернуть подарок под ёлку");if(pressed)WriteGift(carried,-Actor,0);return;
             }
             for(int i=0;i<4;i++)if(ReadGift(i)>=0 && Vector3.Distance(pc.rb.position,hall.Gifts[i].position+Vector3.up*.22f)<1.45f)
-            {hint=use.Value+"   Взять подарок";if(pressed)WriteGift(i,ReadGift(i),-Actor);return;}
+            {hint=use.Value+L.T("   Взять подарок");if(pressed)WriteGift(i,ReadGift(i),-Actor);return;}
             if(encore.Use(pos,pressed,use.Value,out var tableHint)){hint=tableHint;return;}
             if(input&&Snowmen.Use(pc,pressed,use.Value,out var snowHint)){hint=snowHint;return;}
-            if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint="Сцена впереди   •   Esc — костюмы   •   "+journal.Value+" — журнал депеш";
+            if(hint.Length==0&&Time.unscaledTime<arrivalHintUntil)hint=L.T("Сцена впереди   •   Esc — костюмы   •   ")+journal.Value+L.T(" — журнал депеш");
         }
         // The DJ's booth (2.19): E opens the desk and steps the DJ behind it (F's move); a guest at the booth is told
         // what is playing. The booth stands a metre in front of where the server puts the DJ (StageProps.Frame).
@@ -432,13 +434,13 @@ namespace StarlightCabaret
             if((string)StageRoles.Mine?["role"]?["kind"]=="dj")
             {
                 if(to.magnitude>2.4f)return false;
-                say=use.Value+"   Пульт диджея";
+                say=use.Value+L.T("   Пульт диджея");
                 if(pressed&&!DjDesk.Shown){if((bool?)StageRoles.Mine?["role"]?["at_desk"]!=true)NativeCabaretClient.RoleAction("role_primary");DjDesk.Show(true);}
                 return true;
             }
             string title=(string)(NativeCabaretClient.World?["stage_roles"]?["dj_track"] as Newtonsoft.Json.Linq.JObject)?["title"];
             if(string.IsNullOrEmpty(title)||to.magnitude>2.6f)return false;
-            say="Играет: "+title;return true;
+            say=L.T("Играет: ")+title;return true;
         }
         void PlayMusicNote(int pitch) => Foley.PlayNote(pitch,.24f);
         // The prompt is shown where the game itself says what one is looking at, in its own type (ItemInfoUI): asked
@@ -465,7 +467,7 @@ namespace StarlightCabaret
                         if(c==' '||font==null||font.HasCharacter(c)){set.Append(c);continue;}
                         // (It has no small з, for one: the line is set in capitals, so a capital it has does as well.)
                         char upper=char.ToUpperInvariant(c);if(upper!=c&&font.HasCharacter(upper)){set.Append(upper);continue;}
-                        set.Append(c=='•'?"|":c=='—'||c=='–'?"-":c=='…'?"...":c=='«'||c=='»'?"\"":c=='ё'?"е":c=='Ё'?"Е":"");
+                        set.Append(c=='•'?"|":c=='—'||c=='–'?"-":c=='…'?"...":c=='«'||c=='»'||c=='“'||c=='”'?"\"":c=='ё'?"е":c=='Ё'?"Е":c=='ë'?"e":c=='Ë'?"E":""); // loc:keep (glyph fallback)
                     }
                     promptSet=set.ToString();
                 }
