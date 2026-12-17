@@ -26,6 +26,21 @@ namespace StarlightCabaret
         public readonly Dictionary<int,int> ThirdChairNumber = new Dictionary<int,int>();
         readonly List<GameObject> thirdChairs = new List<GameObject>();
         bool thirdChairsShown = true;
+        /// (2.30) A seated body's pose: the seat's surface as measured from the meshes (the hall's chair 0.455 m over its mark
+        /// on the floor; out of doors a seat's mark is half a metre under the nominal height export_map.py gives, the
+        /// bench measures 0.465 of its 0.47 and the log about 0.56 of its 0.56), how far forward of the mark the body's
+        /// middle sits (clear of the chair's backrest, 0.42 m deep cushion; the bench's slats; a log has no back), and the
+        /// way the seat faces.
+        public bool SeatPose(int seat,out Vector3 at,out Quaternion facing,out float surface)
+        {
+            at=default;facing=default;surface=0;
+            if(seat<0||seat>=Seats.Length||!Seats[seat])return false;
+            var t=Seats[seat];string kind=SeatKinds.TryGetValue(seat,out var k)?k:"Chair";
+            facing=Quaternion.LookRotation(-t.forward,Vector3.up);
+            float forward=kind=="Bench"?.06f:kind=="LogSeat"?0f:.12f;
+            surface=t.position.y+(kind=="Bench"?.495f:kind=="LogSeat"?.5f:.455f);
+            at=t.position+facing*Vector3.forward*forward;return true;
+        }
         /// Seats the hall's chairs: the thirty of the GLB and the third chairs.
         public bool HallChair(int seat)=>seat<Chairs||ThirdChairNumber.ContainsKey(seat);
         /// The third chairs stand only where the world has them too (an Event Server before 2.30 does not: neither
@@ -423,7 +438,7 @@ namespace StarlightCabaret
                                 drawn.sharedMaterials=model.sharedMaterials;drawn.lightProbeUsage=model.lightProbeUsage;drawn.reflectionProbeUsage=model.reflectionProbeUsage;
                                 drawn.shadowCastingMode=model.shadowCastingMode;var block=new MaterialPropertyBlock();model.GetPropertyBlock(block);drawn.SetPropertyBlock(block);
                             }
-                            thirdChairs.Add(o);ThirdChairNumber[index]=Chairs+thirdChairs.Count;
+                            thirdChairs.Add(o);ThirdChairNumber[index]=Chairs+ThirdChairNumber.Count+1;
                             foreach(var item in solid)if(item.label=="Third chair seat "+(index+1)||item.label=="Third chair back "+(index+1)){SeatHits[item.box]=index;thirdChairs.Add(item.box.gameObject);}
                         }
                         BoxCollider nearest=null;float best=float.MaxValue;
