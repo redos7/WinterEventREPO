@@ -156,7 +156,7 @@ namespace StarlightCabaret
             if(check.gameObject.activeSelf&&Time.unscaledTime>checkUntil)check.gameObject.SetActive(false);
             var m=DjMixer.Live;bool desk=DjDeck.KeysActive,playing=m!=null&&m.Playing;int live=DjDeck.Live;var deck=m!=null?m[live]:null;var side=DjDeck.Sides[live];var voice=NativeCabaretVoice.Current;
             // The keys' line names the role once; the head says where the DJ is (no line says the same twice).
-            Set(keys,desk?L.T("Диджей: [E] пульт · [Пробел] пуск/пауза · [N] далее · [M] микрофон · [Стрелки] кроссфейдер / музыка · [F] отойти"):L.T("Диджей: [E] у пульта: пульт · [F] за пульт"),true);
+            Set(keys,desk?L.T("Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее · [M] микрофон\n[Стрелки] кроссфейдер / музыка"):L.T("Диджей: [E] у пульта: пульт · [F] за пульт"),true);
             // The HUD stands on the keys' lines, however many they take.
             float tall=keys.preferredHeight;if(Mathf.Abs(tall-keysHeight)>.5f){keysHeight=tall;((RectTransform)root.transform).anchoredPosition=new Vector2(-Edge,KeysBottom+tall+6);}
             Set(head,desk?L.T("За пультом"):L.T("Не за пультом"));

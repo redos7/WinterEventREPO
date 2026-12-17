@@ -130,3 +130,5 @@
 > PEAK
 = Повтор: нет
 > Repeat: off
+= Пробел
+> Space
