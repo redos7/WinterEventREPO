@@ -16,7 +16,7 @@ namespace StarlightCabaret
         sealed class RoomView{internal int Index=-1;internal RectTransform Rect;internal Image Edge,Bar;internal RawImage Picture;internal TextMeshProUGUI Title,State,Count,Blank;}
         const int ViewColumns=6,ViewRows=4;const float ViewGap=6,ViewW=105,ViewH=59,ViewsX=12+(W-24-(ViewColumns*ViewW+(ViewColumns-1)*ViewGap))/2;
         readonly List<RoomView> roomViews=new List<RoomView>();RectTransform viewGrid,roomDetail;TextMeshProUGUI viewsCaption;MenuButton viewsPrev,viewsNext;int viewPage;string viewShape;static int roomPicked=-1;RoomView hoveredView;
-        RawImage bigPicture;Image bigEdge;TextMeshProUGUI bigBlank,dTitle,dState,dTeam,dPeople,dTime,dMore,dLast,dView;MenuButton dBack,dPrev,dNext,dStart,dHint,dSkip,dGo,dHome;TextMeshProUGUI dVisit;string dLaid,dVisitLaid;
+        RawImage bigPicture;Image bigEdge;TextMeshProUGUI bigBlank,dTitle,dState,dTeam,dPeople,dTime,dMore,dLast,dView;MenuButton dBack,dPrev,dNext,dStart,dHint,dSkip,dGo,dHome;readonly Dictionary<MenuButton,DeskPlate> dPlates=new Dictionary<MenuButton,DeskPlate>();TextMeshProUGUI dVisit;string dLaid,dVisitLaid;
         RoomPreviews previews;
         int RoomCount=>((NativeCabaretClient.QuestDefs?["rooms"]) as JArray)?.Count??0;
         int ViewPages=>Math.Max(1,(RoomCount+ViewColumns*ViewRows-1)/(ViewColumns*ViewRows));
@@ -49,9 +49,12 @@ namespace StarlightCabaret
             DeskKit.Box("Split",roomDetail,x+8,Main+204,w-16,1,DeskKit.Line);
             // «Туда» (2.30): only here, on the enlarged room, never on the grid where a stray click could take the host away.
             DeskKit.Box("Visit split",roomDetail,x+8,Main+234,w-16,1,DeskKit.Line);
-            dVisit=kit.Text("Visit note",roomDetail,x+8,Main+244,w-16,10,9.5f,DeskKit.Dim);
+            dVisit=kit.Text("Visit note",roomDetail,x+8,Main+239,w-16,10,9.5f,DeskKit.Dim);
             dGo=kit.Button(roomDetail,L.T("Туда"),()=>{},.5f);dHome=kit.Button(roomDetail,L.T("Назад в зал"),GoHome,.5f);DeskKit.Colour(dGo,DeskKit.Gold);
             dStart=kit.Button(roomDetail,L.T("Старт"),()=>{},.5f);dHint=kit.Button(roomDetail,L.T("Подсказка"),()=>{},.5f);dSkip=kit.Button(roomDetail,L.T("Пропуск"),()=>{},.5f);
+            // The room's commands stand on plates, as on the DJ desk (DeskKit.DeskPlate): «Туда» is the primary one.
+            foreach(var (b,look) in new[]{(dGo,DeskPlate.Kind.Primary),(dHome,DeskPlate.Kind.Plain),(dStart,DeskPlate.Kind.Plain),(dHint,DeskPlate.Kind.Plain),(dSkip,DeskPlate.Kind.Danger)})
+                dPlates[b]=new DeskPlate(b,kit.Font,null,look){Height=16};
             DeskKit.Show(roomDetail,false);
         }
         RawImage Picture(string name,Transform parent,float x,float y,float w,float h)
@@ -72,7 +75,7 @@ namespace StarlightCabaret
             DeskKit.Say(dVisit,!can?L.T("этот сервер не пускает ведущего в комнаты"):voyage?L.T("ночной рейс — это поезд: туда не перенести"):here==i?L.T("вы здесь · команда вас видит, но вы не в её составе"):here>=0?L.T("вы сейчас в другой комнате"):L.T("пройти в комнату и посмотреть · очки, время и места не тронет"));
             DeskKit.Tint(dVisit,here==i?DeskKit.Gold:DeskKit.Dim);
             string laid=DeskKit.Label(dGo)+dGo.gameObject.activeSelf+dHome.gameObject.activeSelf;
-            if(laid!=dVisitLaid){dVisitLaid=laid;float x=456+8;foreach(var b in new[]{dGo,dHome})if(b.gameObject.activeSelf)x+=kit.Place(b,x,Main+262)+12;Wire();}
+            if(laid!=dVisitLaid){dVisitLaid=laid;float x=456+8;foreach(var b in new[]{dGo,dHome})if(b.gameObject.activeSelf)x+=OnPlate(b,x,Main+259)+8;Wire();}
         }
         void GoHome(){homeWanted=true;visitWanted=-1;visitAsked=Time.unscaledTime;Do(new JObject{{"do","back"}});}
         /// The world has moved the host (into the asked room, or back): the desk gets out of the way, and in a room the
@@ -110,9 +113,12 @@ namespace StarlightCabaret
         void StepRoom(int step){int n=RoomCount;if(n==0)return;PickRoom(((roomPicked<0?0:roomPicked)+step+n)%n);}
         /// The pictures stop (camera destroyed, textures freed): the section left, the desk closed or covered.
         void StopPreviews(){previews?.Release();previews=null;foreach(var t in roomViews)if(t.Picture){t.Picture.texture=null;t.Picture.enabled=false;}if(bigPicture){bigPicture.texture=null;bigPicture.enabled=false;}}
+        /// A command on its plate: the word sits one padding in, the plate round it; returns the plate's width.
+        float OnPlate(MenuButton b,float x,float y){var p=dPlates[b];float w=kit.Place(b,x+p.Pad,y);p.Fit(12f,-y);return w+2*p.Pad;}
         void FrameRooms()
         {
             FrameVisit();
+            if(roomPicked>=0)foreach(var p in dPlates.Values)p.Frame();
             var defs=NativeCabaretClient.QuestDefs;var roomDefs=defs?["rooms"] as JArray;
             if(roomDefs==null){StopPreviews();return;}
             previews??=new RoomPreviews{Selected=roomPicked};
@@ -243,7 +249,7 @@ namespace StarlightCabaret
             }
             if(playing==0&&!canStart&&picked!=null&&quest!=null){string why=Misfits(sending,least,most,pickedPlaying);if(why.Length>0)DeskKit.Say(dMore,why);}
             string laid=string.Join("|",new[]{dStart,dHint,dSkip}.Where(b=>b.gameObject.activeSelf).Select(DeskKit.Label));
-            if(laid!=dLaid){dLaid=laid;float x=456+8;foreach(var b in new[]{dStart,dHint,dSkip})if(b.gameObject.activeSelf)x+=kit.Place(b,x,Main+220)+10;Wire();}
+            if(laid!=dLaid){dLaid=laid;float x=456+8;foreach(var b in new[]{dStart,dHint,dSkip})if(b.gameObject.activeSelf)x+=OnPlate(b,x,Main+220)+8;Wire();}
             RefreshVisit(i,d);
         }
     }
