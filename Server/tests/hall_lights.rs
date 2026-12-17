@@ -26,19 +26,62 @@ fn the_evening_light_until_the_host_says_otherwise() {
 }
 
 #[test]
-fn only_the_host_changes_the_light() {
+fn the_host_and_the_dj_choose_the_scene_nobody_else() {
     let mut r = room();
     r.set_role(2, StageRole::Dj).unwrap();
     r.set_role(3, StageRole::Operator).unwrap();
-    for actor in [2, 3, 4] {
+    for actor in [3, 4] {
         assert_eq!(r.action(actor, scene(HallScene::Dance)).unwrap_err(), "host_required", "actor {actor}");
         assert_eq!(r.action(actor, Action::HallLights { scene: None, screen_auto: Some(true), brightness: None }).unwrap_err(), "host_required");
     }
     assert_eq!(r.action(9, scene(HallScene::Dance)).unwrap_err(), "not_joined");
     assert_eq!(r.snapshot()["hall_lights"]["scene"], "evening");
-    // A host made a guest again has no say either.
+    // 2.30: the DJ chooses the scene; the screen switch and the brightness stay the host's (also within one request).
+    assert_eq!(r.action(2, Action::HallLights { scene: None, screen_auto: Some(true), brightness: None }).unwrap_err(), "host_required");
+    assert_eq!(r.action(2, Action::HallLights { scene: None, screen_auto: None, brightness: Some(50) }).unwrap_err(), "host_required");
+    assert_eq!(r.action(2, Action::HallLights { scene: Some(HallScene::Dance), screen_auto: None, brightness: Some(50) }).unwrap_err(), "host_required");
+    assert_eq!(r.snapshot()["hall_lights"], json!({"scene":"evening","screen_auto":false,"brightness":100}));
+    r.action(2, scene(HallScene::Dance)).unwrap();
+    assert_eq!(r.snapshot()["hall_lights"]["scene"], "dance");
+    // Host and DJ share the one-a-second limit; after it the last one wins.
+    assert_eq!(r.action(1, scene(HallScene::Concert)).unwrap_err(), "hall_lights_too_fast");
+    wait_a_second(&mut r);
+    r.action(1, scene(HallScene::Concert)).unwrap();
+    assert_eq!(r.snapshot()["hall_lights"]["scene"], "concert");
+    // A host or a DJ made a guest again has no say.
     r.set_role(1, StageRole::Guest).unwrap();
+    r.set_role(2, StageRole::Guest).unwrap();
+    wait_a_second(&mut r);
     assert_eq!(r.action(1, scene(HallScene::Dance)).unwrap_err(), "host_required");
+    assert_eq!(r.action(2, scene(HallScene::Dance)).unwrap_err(), "host_required");
+    assert!(red_native_world::world::HALL_SCENE_ROLES.contains(&StageRole::Dj) && red_native_world::world::HALL_SCENE_ROLES.len() == 2);
+}
+
+#[test]
+fn the_world_says_it_lets_the_dj_and_keeps_the_music_mode() {
+    let mut r = room();
+    assert!(r.snapshot()["implemented"].as_array().unwrap().iter().any(|v| v == "hall_lights_dj"));
+    assert_eq!(r.snapshot()["hall_music"], "calm");
+    r.set_role(2, StageRole::Dj).unwrap();
+    r.set_role(3, StageRole::Operator).unwrap();
+    let music = |m: &str| -> Action { serde_json::from_value(json!({"action":"hall_music","mode":m})).unwrap() };
+    for actor in [3, 4] { assert_eq!(r.action(actor, music("off")).unwrap_err(), "host_required"); }
+    assert!(serde_json::from_value::<Action>(json!({"action":"hall_music","mode":"disco"})).is_err());
+    let rev = r.snapshot()["revision"].as_u64().unwrap();
+    r.action(2, music("lively")).unwrap();
+    assert_eq!(r.snapshot()["hall_music"], "lively");
+    assert!(r.snapshot()["revision"].as_u64().unwrap() > rev);
+    assert_eq!(r.action(1, music("off")).unwrap_err(), "hall_lights_too_fast");
+    // The mode's limit is its own: a scene can follow at once.
+    r.action(2, scene(HallScene::Dance)).unwrap();
+    wait_a_second(&mut r);
+    r.action(1, music("off")).unwrap();
+    assert_eq!(r.snapshot()["hall_music"], "off");
+    // Not saved: the save is what a 2.29 world reads, and a restart is calm again.
+    let saved = serde_json::to_value(r.saved()).unwrap();
+    assert!(!saved.to_string().contains("hall_music") && !saved.to_string().contains("lively"), "{saved}");
+    let back: SavedRoom = serde_json::from_value(saved).unwrap();
+    assert_eq!(Room::restore(back, Arc::new(map()), 2).unwrap().snapshot()["hall_music"], "calm");
 }
 
 #[test]
