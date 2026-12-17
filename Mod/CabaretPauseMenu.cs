@@ -96,8 +96,16 @@ namespace StarlightCabaret
                     var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
                     entry.name = "Karaoke";
                     SetAction(entry, L.T("Караоке"), KaraokeCard.Open);
-                    var lowest = shown.Concat(entry.transform.parent.GetComponentsInChildren<MenuPin>().Select(p => p.GetComponent<MenuButton>()).Where(m => m && m != entry)).Min(m => m.transform.localPosition.y);
-                    Pin((RectTransform)entry.transform, new Vector3(shown[0].transform.localPosition.x, lowest, 0) + Vector3.down * 32f);
+                    // The slot the event menu freed (the stock self-destruct entry) if the desk has not taken it; else under the
+                    // lowest button there is (the stock quit included).
+                    var used = entry.transform.parent.GetComponentsInChildren<MenuPin>(true).Select(p => p.Follow).ToList();
+                    var slot = removed.FirstOrDefault(r => r.parent == entry.transform.parent && !used.Contains(r));
+                    if (slot) entry.gameObject.AddComponent<MenuPin>().Follow = slot;
+                    else
+                    {
+                        float lowest = entry.transform.parent.GetComponentsInChildren<MenuButton>(false).Where(m => m != entry).Min(m => m.transform.localPosition.y);
+                        Pin((RectTransform)entry.transform, new Vector3(shown[0].transform.localPosition.x, lowest, 0) + Vector3.down * 32f);
+                    }
                 }
             }
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();

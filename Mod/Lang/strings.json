@@ -3308,6 +3308,10 @@
    "ru": "ведущий пустил",
    "en": "the host let you on"
   },
+  "karaoke.eddb8c77": {
+   "ru": "ИТОГИ",
+   "en": "RESULTS"
+  },
   "karaoke.ef006927": {
    "ru": "название (можно пусто)",
    "en": "title (may be empty)"
@@ -3323,6 +3327,10 @@
   "karaoke.f5aa0812": {
    "ru": "На сцену",
    "en": "To the stage"
+  },
+  "karaoke.f6cb28ed": {
+   "ru": "Караоке: зал тише, голоса {0}%",
+   "en": "Karaoke: the hall is quieter, voices at {0}%"
   },
   "karaoke.f82a8219": {
    "ru": "Нет",

@@ -32,7 +32,7 @@ namespace StarlightCabaret
             mine=kit.Text("Card mine",layer,16,Top+30,W-150,14,12.5f,new Color(1f,.92f,.75f));
             withdraw=kit.Button(layer,L.T("Передумал"),()=>Karaoke.Send(new JObject{{"op","withdraw"}}),.46f);kit.Place(withdraw,W-110,Top+30);
             DeskKit.Box("Split",layer,16,Top+44,W-32,1,DeskKit.Line);
-            songs=new DeskRows(kit,layer,"Karaoke card songs",14,Top+52,W-28,10,19,11,.46f){Empty=L.T("Ведущий ещё не составил список песен")};
+            songs=new DeskRows(kit,layer,"Karaoke card songs",14,Top+52,W-28,10,19,11,.46f,110){Empty=L.T("Ведущий ещё не составил список песен")};
             keys=kit.Text("Card keys",layer,16,Foot-12,W-32,12,10.5f,DeskKit.Dim);keys.text=L.T("Пока кто-то поёт: B — аплодисменты, V — «браво!». После песни: 1–5 — оценка. Поют в наушниках.");
             back=popup.okButton;back.transform.SetParent(layer,false);back.maxWidth=float.PositiveInfinity;back.transform.localScale=Vector3.one*.74f;kit.Place(back,16,Foot+14);
         }
@@ -48,14 +48,14 @@ namespace StarlightCabaret
             var asks=(k["asks"] as JArray)?.OfType<JObject>().ToList()??new List<JObject>();int me=Karaoke.Me;
             int at=asks.FindIndex(a=>(int?)a["actor"]==me);var my=at>=0?asks[at]:null;
             var run=Karaoke.Run;string phase=Karaoke.Phase;
-            DeskKit.Say(now,run==null?L.T("Сейчас никто не поёт"):(Karaoke.IAmSinger?L.T("Ваша очередь: "):"<color=#ffd76a>"+(string)run["name"]+"</color> · ")+"«"+Karaoke.Title(Karaoke.RunSong)+"» · "+(phase=="called"?L.T("на сцену"):phase=="singing"?L.T("поёт"):phase=="voting"?L.T("голосование"):L.T("итог")));
+            DeskKit.Say(now,run==null?L.T("Сейчас никто не поёт"):(Karaoke.IAmSinger?L.T("Ваша очередь: "):(string)run["name"]+" · ")+"«"+Karaoke.Title(Karaoke.RunSong)+"» · "+(phase=="called"?L.T("на сцену"):phase=="singing"?L.T("поёт"):phase=="voting"?L.T("голосование"):L.T("итог")));
             DeskKit.Say(mine,my==null?L.T("Выберите песню — ведущий решит, кто поёт"):L.T("Вы записаны: «")+Karaoke.Title(Karaoke.Song((int?)my["song"]??0))+L.T("» · ")+(at+1)+L.T("-й в очереди · ")+((bool?)my["ok"]==true?L.T("ведущий пустил"):L.T("ждём ответа ведущего")));
             DeskKit.Show(withdraw,my!=null);
             var rows=new List<DeskRows.Item>();int n=0;
             foreach(var s in (k["songs"] as JArray)?.OfType<JObject>()??Enumerable.Empty<JObject>())
             {
                 int id=(int)s["id"];n++;bool chosen=(int?)my?["song"]==id;bool notes=s["notes"] is JObject;
-                rows.Add(new DeskRows.Item{Key="s"+id,Text=n+". "+Karaoke.Title(s)+"  <color=#aab4c4><size=85%>"+((string)s["source"]=="vk"?"VK":"YouTube")+(notes?L.T(" · по нотам"):"")+"</size></color>",Selected=chosen,
+                rows.Add(new DeskRows.Item{Key="s"+id,Text=n+". "+Karaoke.Title(s),Tag=((string)s["source"]=="vk"?"VK":"YouTube")+(notes?L.T(" · по нотам"):""),Selected=chosen,
                     Buttons=new(string,UnityEngine.Events.UnityAction)[]{(chosen?L.T("Записан"):L.T("Хочу спеть"),()=>{if(!chosen)Karaoke.Send(new JObject{{"op","ask"},{"song",id}});})}});
             }
             songs.Set(rows);
