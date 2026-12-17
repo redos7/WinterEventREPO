@@ -166,7 +166,7 @@ namespace StarlightCabaret
             Set(time,clock?Clock(at)+" / "+Clock(deck.Length)+"   −"+Clock(deck.Length-at):"");
             progressTrack.enabled=progressFill.enabled=clock;if(clock)((RectTransform)progressFill.transform).sizeDelta=new Vector2(Width*Mathf.Clamp01(at/deck.Length),3);
             Set(next,desk||playing?DjDeck.NextLine():DjDeck.Queue.Count>0?L.T("В очереди: ")+DjDeck.Queue.Count:"");
-            Set(mic,desk&&m!=null?(!m.MicOn?L.T("Микрофон выкл"):m.Talking?L.T("Говорите"):m.HasMicrophone?L.T("Микрофон вкл"):L.T("Микрофона нет")):voice&&voice.HasMicrophone?L.T("Микрофон"):L.T("Микрофона нет"));
+            Set(mic,desk&&m!=null?(m.HostDucking&&!m.Talking?L.T("Ведущий говорит"):!m.MicOn?L.T("Микрофон выкл"):m.Talking?L.T("Говорите"):m.HasMicrophone?L.T("Микрофон вкл"):L.T("Микрофона нет")):voice&&voice.HasMicrophone?L.T("Микрофон"):L.T("Микрофона нет"));
             bool air=voice&&voice.Transmitting;if(lamp.gameObject.activeSelf!=air)lamp.gameObject.SetActive(air);
             if(!lampSized){lampSized=true;lampText.text=Fit(L.T("В эфире"));float w=lampText.preferredWidth+small;var lr=(RectTransform)lamp.transform;lr.sizeDelta=new Vector2(w,lr.sizeDelta.y);lr.anchoredPosition=new Vector2(Width-w,lr.anchoredPosition.y);lampText.rectTransform.sizeDelta=new Vector2(w,lampText.rectTransform.sizeDelta.y);}
             // The level: at the desk what the desk sends (after its limiter); away, the DJ's own voice. -54 dB to 0 dB.
