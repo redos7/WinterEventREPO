@@ -1276,9 +1276,17 @@
    "ru": "ВСЕ СРАЗУ",
    "en": "EVERYONE AT ONCE"
   },
+  "deskrooms.02715b13": {
+   "ru": "Вы в гостях у команды: трогать комнату нельзя",
+   "en": "You are visiting the team: the room can't be touched"
+  },
   "deskrooms.02c14036": {
    "ru": "без подсказки",
    "en": "no hint taken"
+  },
+  "deskrooms.03b5144f": {
+   "ru": "вы здесь · команда вас видит, но вы не в её составе",
+   "en": "you are here · the team sees you, but you are not on it"
   },
   "deskrooms.04b51f8d": {
    "ru": " · соперник: ",
@@ -1287,6 +1295,10 @@
   "deskrooms.067dc1ac": {
    "ru": "подсказка взята",
    "en": "hint taken"
+  },
+  "deskrooms.0e2d4b47": {
+   "ru": "пройти в комнату и посмотреть · очки, время и места не тронет",
+   "en": "walk in and look · points, time and places stay as they are"
   },
   "deskrooms.0eec119d": {
    "ru": "живая картинка · клик по ней — все комнаты · ←/→ — соседние",
@@ -1320,6 +1332,10 @@
    "ru": "клик по комнате — крупно · картинки идут, только пока открыт этот раздел",
    "en": "click a room to enlarge it · pictures run only while this page is open"
   },
+  "deskrooms.712b197d": {
+   "ru": "вы сейчас в другой комнате",
+   "en": "you are in another room now"
+  },
   "deskrooms.7c5c81a4": {
    "ru": "НЕ УСПЕЛИ",
    "en": "TIME'S UP"
@@ -1332,9 +1348,21 @@
    "ru": "нет вида",
    "en": "no view"
   },
+  "deskrooms.ab867312": {
+   "ru": "В комнате сейчас нет свободного места у входа",
+   "en": "No free spot by the room's entrance right now"
+  },
   "deskrooms.b0cfd862": {
    "ru": "камера едет с командой · клик по картинке — все комнаты · ←/→ — соседние",
    "en": "the camera rides with the team · click it for all rooms · ←/→ — next rooms"
+  },
+  "deskrooms.bb8983c8": {
+   "ru": "ночной рейс — это поезд: туда не перенести",
+   "en": "the night run is the train: the host can't be moved there"
+  },
+  "deskrooms.bf6526d9": {
+   "ru": "Туда",
+   "en": "Go there"
   },
   "deskrooms.cd75a930": {
    "ru": "снимаю…",
@@ -1348,13 +1376,25 @@
    "ru": "Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты",
    "en": "Esc — close · PgUp/PgDn or ←/→ — next rooms"
   },
+  "deskrooms.d1fb5b33": {
+   "ru": "этот сервер не пускает ведущего в комнаты",
+   "en": "this server can't take the host into rooms"
+  },
   "deskrooms.d93af8fe": {
    "ru": "РЕШЕНА",
    "en": "SOLVED"
   },
+  "deskrooms.d94bef08": {
+   "ru": "Назад в зал",
+   "en": "Back to the hall"
+  },
   "deskrooms.e3549cab": {
    "ru": "Старт · ",
    "en": "Start · "
+  },
+  "deskrooms.e9bb5d80": {
+   "ru": "Ночной рейс — это поезд: туда не перенести",
+   "en": "The night run is the train: the host can't be moved there"
   },
   "deskrooms.f0042802": {
    "ru": "на комнату ",
@@ -1363,6 +1403,10 @@
   "deskrooms.f2cf4a51": {
    "ru": "Все комнаты",
    "en": "All rooms"
+  },
+  "deskrooms.f9fb594e": {
+   "ru": "Вы и так не в комнате",
+   "en": "You are not in a room"
   },
   "deskscores.04596e51": {
    "ru": "Петарды: разрешены",
