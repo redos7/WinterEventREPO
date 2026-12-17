@@ -172,7 +172,8 @@ namespace StarlightCabaret
             var m=Mixer;int live=Live;
             if(m[live].Clip&&m[live].Seconds>4){m[live].Position=0;return;}
             var current=Sides[live].Track;var before=History.LastOrDefault(t=>t!=current);if(before==null){m[live].Position=0;return;}
-            History.Remove(before);pendingStart=(1-live,1f);Load(1-live,before);
+            // (2.30) The track left goes out of the history too: kept, a second «previous» came back to it (ping-pong).
+            History.Remove(before);History.Remove(current);pendingStart=(1-live,1f);Load(1-live,before);
         }
         internal static void Stop(string why="")
         {
