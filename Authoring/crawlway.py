@@ -90,7 +90,11 @@ def shell():
             facing_out(p, grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], want)
             facing_out(p, grid[j][i], grid[j + 1][i + 1], grid[j + 1][i], want)
     # The tunnel's skin, turned in towards its middle.
-    ring = [[(lambda uy: p.v(uy[0], max(uy[1], LIFT if k in (0, NA) else uy[1]), -(LB - IN) + 2 * (LB - IN) * j / NV))(arch(k / NA)) for k in range(NA + 1)] for j in range(NV + 1)]
+    # Only the decorative patches need LIFT. Bury the edges of the arch slightly
+    # so there is no strip of daylight between the walls and the plain.
+    section = [arch(k / NA) for k in range(NA + 1)]
+    ring = [[p.v(u, -.02 if k in (0, NA) else y, -(LB - IN) + 2 * (LB - IN) * j / NV)
+             for k, (u, y) in enumerate(section)] for j in range(NV + 1)]
     for j in range(NV):
         for k in range(NA):
             u, y = arch((k + .5) / NA)

@@ -387,6 +387,30 @@ for k in range(NX*NZ):
 for k in range(NX*NZ):
     if court[k]>0:height[k]=max(height[k],court[k])
 
+# Cut clearings once, before baking the triangles, lighting normals and wind mask.
+# Fade through the plain rather than leaving two snow surfaces at exactly -0.31.
+clearings=json.loads((ROOT/'Mod/Places/places.json').read_text())['flat']
+def clearance(x,z):
+    blend=1.
+    for f in clearings:
+        cx,cz=f['centre'];hx,hz=f['half']
+        a=math.radians(f['facing']);c,s=math.cos(a),math.sin(a)
+        u=(x-cx)*c+(z-cz)*s;v=-(x-cx)*s+(z-cz)*c
+        blend*=smooth(0,f['band'],max(abs(u)-hx,abs(v)-hz))
+    return blend
+
+for k,x,z in cells(X0,Z0,X1,Z1):
+    if height[k]:
+        edge_distance=min(x-X0,z-Z0,X0+(NX-1)*G-x,Z0+(NZ-1)*G-z)
+        height[k]*=smooth(0,1.2,edge_distance)*clearance(x,z)
+# A hard exclusion (doorway, tree, rail bed) can shear off nearly a metre
+# of snow in one cell. Trim just the steep shoulders, never fill a clear path.
+rise=G*.72
+for _ in range(math.ceil(max(height)/rise)):
+    for k,h in enumerate(height):
+        if h>rise:
+            height[k]=min(h,rise+min(height[k-1],height[k+1],height[k-NX],height[k+NX]))
+
 # ---- meshes
 def drift_y(k):
     h=height[k];return PLAIN-SINK+h if h>.004 else PLAIN-.05
@@ -467,8 +491,39 @@ def up(verts,tris):
         a,b,c=[verts[k] for k in t];n=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])
         out.append(t if n>=0 else [t[0],t[2],t[1]])
     return out
+def bank_angles():
+    """Spread tight turns over nearby sections so the inside slopes don't fold back.
+
+    At radius r the inside of a bend loses r*sin(turn) of forward travel.
+    Limit the turn at both ends of each span, preserving the track centres.
+    """
+    angles={i:math.atan2(frame(i)[4],frame(i)[3]) for i,h in enumerate(tops) if h is not None}
+    spans=[]
+    for i in angles:
+        j=(i+1)%N
+        if j not in angles:continue
+        x,z,_=POINTS[i];xx,zz,_=POINTS[j]
+        radii=[max(shoulder[p][s]+reach[p][s] for p in (i,j)) for s in (0,1)]
+        spans.append((i,j,xx-x,zz-z,radii))
+    for _ in range(1000):
+        worst=0.
+        for i,j,dx,dz,radii in spans:
+            a,b=angles[i],angles[j];turn=math.remainder(b-a,math.tau)
+            travel=min(dx*math.sin(q)-dz*math.cos(q) for q in (a,b))
+            excess=abs(turn)-(travel-.07)/radii[turn>0]
+            if excess>0:
+                adjust=math.copysign(excess*.5,turn)
+                angles[i]+=adjust;angles[j]-=adjust
+                worst=max(worst,excess)
+        if worst<1e-5:return angles
+    raise ValueError("Rail embankment still folds over itself")
+
 def bank_mesh():
     K=6;verts=[];tris=[];rows={}
+    angles=bank_angles()
+    def bank_point(i,offset,y):
+        x,z,_=POINTS[i];a=angles[i]
+        return x+math.cos(a)*offset,y,z+math.sin(a)*offset
     def profile(t):return 1-t*t*(3-2*t)
     for i in range(N):
         top=tops[i]
@@ -476,10 +531,10 @@ def bank_mesh():
         row=[]
         sl,sr=shoulder[i]
         for k in range(K,0,-1):
-            t=k/K;row.append(at(i,-(sl+reach[i][0]*t),PLAIN-.04+(top-PLAIN+.04)*profile(t)))
-        row+=[at(i,-sl,top),at(i,ROAD[0],top),at(i,ROAD[1],top),at(i,sr,top)]
+            t=k/K;row.append(bank_point(i,-(sl+reach[i][0]*t),PLAIN-.04+(top-PLAIN+.04)*profile(t)))
+        row+=[bank_point(i,off,top) for off in (-sl,*ROAD,sr)]
         for k in range(1,K+1):
-            t=k/K;row.append(at(i,sr+reach[i][1]*t,PLAIN-.04+(top-PLAIN+.04)*profile(t)))
+            t=k/K;row.append(bank_point(i,sr+reach[i][1]*t,PLAIN-.04+(top-PLAIN+.04)*profile(t)))
         rows[i]=len(verts);verts+=[[round(c,3) for c in p] for p in row]
     W=2*K+4
     for i in rows:
@@ -508,6 +563,9 @@ def bank_mesh():
                     if sign>0:tris+=[[prev+k,cur+k,cur+k+1],[prev+k,cur+k+1,prev+k+1]]
                     else:tris+=[[cur+k,prev+k,prev+k+1],[cur+k,prev+k+1,cur+k+1]]
                 prev=cur
+    for p in verts:
+        x,y,z=p
+        if y>PLAIN-SINK:p[1]=round(PLAIN-SINK+(y-PLAIN+SINK)*clearance(x,z),4)
     return verts,up(verts,tris)
 def box_beam(verts,tris,a,b,half):
     """A square bar from a to b."""
@@ -615,7 +673,7 @@ out=dict(cut=[dict(part='Trestle towers and windbreaks',material='Mountain')],pa
 print('drifts',len(drifts[0]),'vertices',len(drifts[1]),'triangles;',trees,'trees,',smalls,'small things,',mounds,'cells of swell,',len(walls),'walls')
 print('embankment',len(bank[0]),'vertices',len(bank[1]),'triangles; gallery',len(deck[1]),'+',len(fascia[1]),'+',len(timber[1]),'triangles')
 print('highest drift',round(max(height),2),'m; bank reaches',round(min(min(r) for r,t in zip(reach,tops) if t is not None),2),'..',round(max(max(r) for r in reach),2),'m')
-for w in warnings:print('NOTE: the bank buries something: sample',w[0],'side',w[1],'height',w[2],'clear from the road',w[3])
+for w in warnings:print('Check bank clearance near sample',w[0],'side',w[1],'height',w[2],'clear from the road',w[3])
 if '--plan' in sys.argv:
     prefix=sys.argv[sys.argv.index('--plan')+1]
     with open(prefix+'-drifts.pgm','wb') as f:

@@ -146,7 +146,7 @@ def lodge():
     P = Place('lodge', 'Сторожка обходчика', (-40.6, 17.2), 16.0)
     P.ground = ((-45.0, 13.0), (-36.0, 21.5))
     # The lodge stands on the plain: the grounds' drifts are let down to it under the hut and before its door, and eased
-    # back up over a metre and a half round it (Places.Flatten on the client, export_map.py for the server: the same sum).
+    # back up over a metre and a half round it. Rebuild snow_grounds.py after changing a clearing.
     P.flat = dict(centre=[-40.6, 17.2], facing=16.0, half=[3.5, 2.75], band=1.5, ground=GROUND)
     S, F = P.shape, P.F
     R = .15                      # log radius
@@ -720,7 +720,7 @@ def belfry():
         P.notes.append(dict(at=r3(F.p([x, y, z])), along=r3(rot), size=list(size), text=text, kind='letter', normal=r3(F.d(normal))))
     page(.13, KT + 1.25, 1.0, 0, 'Звонить, когда почтовый у поворота.\nТри удара — всё в порядке.\nОдин — беда, идите к сторожке.\n\n— К.', (.2, .26), [1, 0, 0])
     P.sounds = []
-    P.layout = [('Signpost', [-20.5, 0, -58.6], 200, 1)]
+    P.layout = [('Signpost', [-19.7, 0, -63.25], 270, 1)]
     return P
 
 

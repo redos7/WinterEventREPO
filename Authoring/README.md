@@ -142,3 +142,17 @@ The pond sits in the clearing beyond the trees at local (-43.6, -0.205, 36.4).
 Watch all three skaters for a full ten-second lap and check the lanterns from
 both banks. The train fox and the hand-painted courtyard toy have separate
 animation controllers. Use the interaction key by the sleigh to greet the toy.
+
+## Winter scenes in 2.29.2 and terrain in 2.29.0
+
+See the [ground audit](GROUND_AUDIT.md) for measured seams, the export order and regression checks.
+
+`Mod/WinterNight.cs` provides the room-clock schedule. Channels 1 and 3 run once per 65.536 s window. Channels 2, 4, 5, 6 and 8 run once per 131.072 s window. Channel 7 rotates the four outdoor events every 32.768 s, with a randomized start inside each slot.
+
+`Mod/EstateWinter.cs` schedules the five encounters and handles positional audio. `EstateFlight.cs` animates a shared feather mesh on a pair of eight-section wings per bird. Both wings use positive scale. Mirror the sweep and elevation in local space. Check a full beat from the front and a bank from the side, including the glide and the return stroke. `EstateFrost.cs` controls the vortex, geodes and foyer mobile. `EstateCourier.cs` loads the flying carriage and animates the bells, stag and reins. Their geometry uses `EstateCraft.cs` for curved sections and a shared colour atlas. The powder and ribbon buffers in `EstateDrift.cs` are also used by the pond, lanterns, archive and wells. The effects have no gameplay colliders or server state.
+
+Run `python3 Authoring/winter_coach.py` to rebuild `Mod/Grounds/MidwinterCoach.glb`. Its three material slots are lacquer and fabric, brass, then luminous glass. The model uses the estate frame and includes the parcels, runners and lanterns. The moving bells, stag and reins are separate. Check the hardware from below as well as from the side.
+
+Run `python3 Authoring/winter_cues.py` to rebuild the five embedded mono PCM16 cues at 32 kHz. Keep the flock score aligned with the wing phase and glide envelope in `EstateFlight.cs`, the ice and music box scores aligned with the strikes in `EstateFrost.cs` and the bells aligned with the 0.69 s stride in `EstateCourier.cs`. Use `python3 ci/package.py --build` to refresh the packaged client after changes.
+
+For a visual check, watch from the north campfire, the east snowmen, the grotto approach, the station apron and the foyer doorway. Look for a clear doorway below the pendant, a powder crest near 9 s and the expanding ring on the last ice chord. Seek to the middle of a visit and compare with continuous playback. The same clock should give the same poses and trails. The foyer tune can overlap the outdoor channel, with its own nine-metre listening radius.

@@ -296,6 +296,9 @@ namespace StarlightCabaret
                 if(stone&&(node=="31 | Winterglass station walls"||node=="18 | Snow court and lantern walks"))return palette.Select(x=>x==iceBlue?stone:x).ToArray();
                 return palette;
             }
+            JObject beyond;
+            using(var more=typeof(VenueModel).Assembly.GetManifestResourceStream("VenueExtras.json"))
+            using(var reader=new StreamReader(more)) beyond=JObject.Parse(reader.ReadToEnd());
             foreach(var n in doc["nodes"])
             {
                 string name=(string)n["name"];
@@ -305,6 +308,14 @@ namespace StarlightCabaret
                 if (n["mesh"]!=null)
                 {
                     int i=(int)n["mesh"];var q=n["rotation"];go.transform.localRotation=new Quaternion(-(float)q[0],-(float)q[1],(float)q[2],(float)q[3]);
+                    // Fit both copies of each seam before cooking the deck collider.
+                    if(name=="Frostline road deck" && beyond["deck"] is JArray edits)
+                    {
+                        var points=meshes[i].vertices;
+                        foreach(var edit in edits)points[(int)edit[0]]=V(edit[1]);
+                        meshes[i].vertices=points;
+                        meshes[i].RecalculateNormals();
+                    }
                     go.AddComponent<MeshFilter>().sharedMesh=meshes[i];
                     if(name.StartsWith("Walk ramp ",StringComparison.Ordinal))
                     {
@@ -370,10 +381,8 @@ namespace StarlightCabaret
             // What the server's map has beyond the GLB (Server/export_map.py writes both from one list): the plain
             // between the buildings, tree trunks, the wider box of the hall's tree. Without them the local motor
             // would walk where the server does not, and the two would pull against each other.
-            using(var more=typeof(VenueModel).Assembly.GetManifestResourceStream("VenueExtras.json"))
-            if(more!=null)using(var reader=new StreamReader(more))
             {
-                var beyond=JObject.Parse(reader.ReadToEnd());var solid=new List<(string label,BoxCollider box)>();
+                var solid=new List<(string label,BoxCollider box)>();
                 foreach(var g in beyond["colliders"])
                 {
                     string label=(string)g["name"];

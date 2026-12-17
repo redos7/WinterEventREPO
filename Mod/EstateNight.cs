@@ -52,7 +52,7 @@ namespace StarlightCabaret
         static readonly Color Glacier = new Color(.46f,1,.91f), SnowLight = new Color(.67f,.88f,1), Candle = new Color(1,.74f,.32f);
         readonly Transform[] lanterns = new Transform[7];
         ParticleSystem glints;
-        readonly ParticleSystem.Particle[] flecks = new ParticleSystem.Particle[320];
+        readonly ParticleSystem.Particle[] flecks = new ParticleSystem.Particle[640];
         int used;
 
         void Start()
@@ -70,6 +70,7 @@ namespace StarlightCabaret
                 else if (light.name.StartsWith("Archive shelf ",StringComparison.Ordinal)) shelves.Add(new NightLamp(light));
             }
             shore.Sort((a,b) => Bearing(a.At).CompareTo(Bearing(b.At)));
+            MakeWinterScenes();
             MakeLanterns();
             var shader = Shader.Find("Sprites/Default");
             if (!shader || !shader.isSupported) return;
@@ -84,13 +85,23 @@ namespace StarlightCabaret
             mask.Apply(false,true);
             var finish = new Material(shader) { name = "Winter glints", mainTexture = mask };
             owned.Add(finish);
-            glints = Child(transform,"Estate night glints",O).gameObject.AddComponent<ParticleSystem>();
-            glints.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = glints.main; main.playOnAwake = false; main.maxParticles = flecks.Length;
-            var emission = glints.emission; emission.enabled = false;
-            var renderer = glints.GetComponent<ParticleSystemRenderer>();
+            glints = MakeParticles("Estate night glints",finish,flecks.Length);
+            MakeDrift(shader);
+        }
+        ParticleSystem MakeParticles(string name,Material finish,int capacity)
+        {
+            var system = Child(transform,name,O).gameObject.AddComponent<ParticleSystem>();
+            system.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = system.main; main.playOnAwake = false; main.maxParticles = capacity;
+            var emission = system.emission; emission.enabled = false;
+            var renderer = system.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = finish; renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
+            // Initialise the paused system before the first SetParticles. The
+            // shared emitter stays at the hall while a burst can be 70 m away.
+            system.Simulate(0,false,true,false);
+            renderer.localBounds = new Bounds(V(0,10,-18),V(108,32,112));
             renderer.enabled = hall.Visible;
+            return system;
         }
         static readonly Vector3 PondCentre = new Vector3(2,0,-49.8f);
         static float Bearing(Vector3 at) => Mathf.Atan2(at.z-PondCentre.z,at.x-PondCentre.x);
@@ -100,15 +111,19 @@ namespace StarlightCabaret
         void Update()
         {
             if (hall != null && hall.Visible) Night(WinterNight.Clock);
+            else StopWinterSounds();
         }
         void Night(int clock)
         {
             int last = used; used = 0;
             PondDance(new WinterNight(clock,2));
-            PathLights(new WinterNight(clock,3,32768));
+            PathLights(new WinterNight(clock,3,WinterNight.Short));
             GardenFlight(new WinterNight(clock,4));
             IceWells(new WinterNight(clock,5));
             Ledger(new WinterNight(clock,6));
+            WinterScenes(WinterNight.Outdoors(clock));
+            FoyerFrost(new WinterNight(clock,8));
+            FinishDrift();
             if (glints && (used > 0 || last > 0)) glints.SetParticles(flecks,used);
         }
 
@@ -128,6 +143,7 @@ namespace StarlightCabaret
             float t = e.Age, hold = 2.8f + 2*e.Sample(2);
             float dark = Window(t,hold,.34f,.75f) - .36f * Window(t-.48f,.48f,.23f,.25f);
             for (int i=0; i<paths.Count; i++) paths[i].Set(i == pick ? 1-dark : 1);
+            if(pick<paths.Count)Puff(paths[pick].At,1.89f,Candle,.48f*Pulse(t-hold+.44f,.98f));
         }
 
         // A wave of darkness travels around the shore. The returning light runs out
@@ -147,36 +163,61 @@ namespace StarlightCabaret
             for (int arm=0; arm<6; arm++)
             {
                 float angle = turn+arm*Tau/6;
-                for (int k=1; k<=22; k++)
+                for (int twig=-1; twig<=1; twig++)
                 {
-                    int twig = k <= 12 ? 0 : k <= 17 ? -1 : 1;
-                    int step = twig == 0 ? k : 8+(k-13)%5;
-                    float age = t-3-.19f*step, rise = Mathf.Clamp01((age-4)*.48f);
-                    var p = Orbit(angle)*(twig==0 ? .26f*k : 1.82f);
-                    if (twig!=0) p += Orbit(angle + twig*.86f)*(.24f*(step-7));
-                    p += V(1.2f*rise,.28f+rise*rise*2+.08f*Mathf.Sin(age*3+arm),0);
-                    Glint(PondCentre+p,.43f,k%3==0 ? Glacier : SnowLight,Window(age,6.3f,.5f,1.7f));
+                    int steps=twig==0 ? 12 : 5;
+                    var ray=Orbit(angle+twig*.86f);
+                    var branch=twig==0 ? O : Orbit(angle)*1.82f;
+                    for (int k=0; k<=steps; k++)
+                    {
+                        float age=t-3-.19f*(twig==0 ? k : 7+k);
+                        float rise=Mathf.Clamp01((age-4)*.48f);
+                        var p=PondCentre+branch+ray*((twig==0?.26f:.24f)*k);
+                        p+=V(1.2f*rise,.28f+rise*rise*2+.08f*Mathf.Sin(age*3+arm),0);
+                        float glow=Window(age,6.3f,.5f,1.7f);
+                        Ribbon(p,Vector3.Cross(ray,Y)*.115f,Glacier,glow*(1-rise),k/(float)steps);
+                        if(k==0)continue;
+                        Glint(p,.39f,k%3==0 ? Glacier : SnowLight,glow);
+                        if(k==steps)Puff(p,1.15f,Glacier,.5f*glow);
+                    }
                 }
             }
         }
 
         void MakeLanterns()
         {
-            // Folded paper over eight ribs, a brass foot ring and a red tassel.
+            // Curved silk panels, gold star inlays and three strands per tassel.
             var s = new Shape();
-            Rod(s,Lit,O,Y*.39f,.164f,.24f,8);
-            Rod(s,Lit,Y*.39f,Y*.49f,.24f,.173f,8);
-            for (int i=0; i<8; i++)
+            Vector3 Rim(int i,int j)
             {
-                var d = Orbit(Tau*i/8);
-                Rod(s,Amber,d*.165f,Y*.39f+d*.241f,.008f,-1,5);
+                float h=j/8f;
+                return Orbit(i*Tau/20)*(.145f+.111f*Mathf.Sin(Mathf.PI*h))+Y*(h*.5f);
             }
-            Rod(s,Gold,-Y*.025f,O,.169f,.169f,8);
-            Rod(s,Red,-Y*.17f,O,.029f,.013f,6);
-            Gem(s,Gold,-Y*.06f,.035f);
-            lanterns[0] = Mount(transform,"Wishing lantern",O,s);
-            for (int i=1; i<lanterns.Length; i++) lanterns[i] = Instantiate(lanterns[0],transform,false);
-            foreach (var lantern in lanterns) Show(lantern,false);
+            for(int i=0;i<20;i++)
+            {
+                for(int j=0;j<8;j++)
+                {
+                    var p=Rim(i,j); var q=Rim(i,j+1);
+                    s.Quad(j==0||j==7?Red:Lit,p,q,Rim(i+1,j+1),Rim(i+1,j));
+                    if(i%2==0)Rod(s,Gold,p,q,.007f,-1,4);
+                }
+                if(i%4==1)
+                {
+                    var at=Rim(i,4);
+                    var axis=Orbit(i*Tau/20+Tau/4);
+                    Sweep(s,Red,at-Y*.117f,O,at+Y*.117f,axis,.026f,.009f);
+                    Sweep(s,Red,at-axis*.082f,O,at+axis*.082f,Y,.024f,.011f);
+                    Gem(s,Gold,at,.022f);
+                }
+            }
+            Rod(s,Gold,-Y*.024f,O,.159f,.15f,20);
+            Rod(s,Gold,Y*.5f,Y*.526f,.15f,.159f,20);
+            for(int j=-1;j<=1;j++)
+                Rod(s,Red,V(j*.05f,-.2f+.036f*Mathf.Abs(j),0),O,.023f,.01f,7);
+            Gem(s,Gold,-Y*.064f,.035f);
+            lanterns[0]=Carve(transform,"Wishing lantern",O,s,-.24f,.4f);
+            for(int i=1;i<lanterns.Length;i++)lanterns[i]=Instantiate(lanterns[0],transform,false);
+            foreach(var lantern in lanterns)Show(lantern,false);
         }
         void GardenFlight(WinterNight e)
         {
@@ -189,6 +230,8 @@ namespace StarlightCabaret
                 float phase = i*2.4f+age*.74f;
                 var at = V((i-3)*1.14f+Mathf.Sin(phase)*.46f+wind*age*.38f,
                     2.8f+age*(.54f+age*.096f),-20.4f+1.35f*Mathf.Cos(i*2.4f)+age*.34f);
+                Puff(at+Y*.24f,1.4f,Candle,scale*(.19f+.045f*Mathf.Sin(age*9)));
+                Glint(at-Y*.18f,.16f,Candle,scale*Wave(4*age+i));
                 lamp.localPosition = at;
                 lamp.localScale = Vector3.one * scale;
                 lamp.localRotation = Quaternion.Euler(6*Mathf.Sin(phase),i*51+age*15,7*Mathf.Cos(phase));
@@ -209,6 +252,14 @@ namespace StarlightCabaret
                 float glow = Window(t,5,1.6f,2);
                 well.Set(1+glow*1.1f,glow);
                 if (glow<=0) continue;
+                Puff(well.At-Y*1.92f,2.5f,Glacier,glow*.22f);
+                for(int j=0;j<2;j++)
+                for(int k=0;k<=28;k++)
+                {
+                    float f=k/28f, a=Tau*1.5f*f+t+j*Mathf.PI;
+                    var p=well.At+Orbit(a)*(.19f+.34f*f)-Y*(2.24f-2*f);
+                    Ribbon(p,Orbit(a)*(.069f+.13f*f),Glacier,.48f*glow*Pulse(f,1),f);
+                }
                 for (int k=0; k<18; k++)
                 {
                     float f = Mathf.Repeat(t*.34f+k/18f,1);
@@ -229,11 +280,13 @@ namespace StarlightCabaret
                 if (t < 0 || t > 6) continue;
                 for (int k=0; k<28; k++)
                 {
-                    float f = (t-k*.07f)/4;
-                    if (f<=0 || f>=1) continue;
+                    float f = Mathf.Clamp01((t-k*.07f)/4);
                     var p = Vector3.Lerp(V(-24.44f,1.88f,-12.8f),shelf.At,f);
                     p += Pulse(f,1)*(Y*.54f+Orbit(f*Tau*1.4f+e.Sample(1)*Tau)*.28f);
-                    Glint(p,.13f,Candle,Pulse(f,1)*(1-k*.024f));
+                    float writing=Pulse(f,1)*(1-k*.024f);
+                    Ribbon(p,Y*.047f,Candle,writing,k/27f);
+                    Glint(p,k==0?.27f:.12f,Candle,writing);
+                    if(k==0)Puff(p,.56f,Candle,.4f*writing);
                 }
             }
         }

@@ -2,6 +2,14 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## Зимние встречи в 2.29.2
+
+В северной роще снегири летят клином над костром. Прислушайтесь, как на повороте затихают взмахи крыльев и птицы переходят в планирование. У снеговиков на восточном поле поднимается снежный вихрь. Перед входом в грот семь кристаллов играют мелодию, а над ними разворачивается северное сияние. С рынка и пруда видны сани с подарками. Белый олень с золотыми рогами везёт резные сани. Из подарков выглядывает медвежонок, а снизу между полозьями видна золотая звезда.
+
+В прихожей рядом с подвесным фонарём появляется снежинка в двух латунных кольцах. Подойдите ближе, чтобы услышать музыкальную шкатулку.
+
+Прежние случайные события по-прежнему происходят вдвое реже, чем в 2.28. Управление телескопом, поездом и фейерверком осталось прежним. В версии 2.29.2 достаточно обновить мод, если на сервере уже установлен файл мира `Server/data/cabaret.json` из 2.29.0.
+
 ## Фейерверк над сценой
 
 Откройте **Esc → Ведущий**. Внизу пульта выберите длительность ползунком **Время** и нажмите **Фейерверк**. Салют длится от 8 до 60 секунд, по умолчанию 16. Перетащите ползунок или прокрутите над ним колёсико мыши. Во время показа изменения применятся к следующему запуску. На кнопке виден обратный отсчёт.
@@ -234,9 +242,13 @@ Use **E** at the brass telescope until it points at the comet. Look north throug
 
 ## After dark on the estate
 
+Watch for bullfinches over the north fire, a snow devil in the eastern snowman field, and seven chiming ice spires outside the southwest grotto. A white stag draws a gilded sleigh over the market towards the pond. Look for a little bear among the parcels and the compass star underneath. Indoors, a ring of snowflakes opens above the foyer. The four outdoor scenes take turns and each has its own spatial sound.
+
 Watch the lamps around the frozen pond. When they wink out in sequence, a snowflake forms above the ice and drifts away. Elsewhere, a path lamp may sputter and relight, paper lanterns rise above the courtyard, ice crystals spiral up from the wells, and trails of gold ink travel from the archive ledger to the shelves.
 
-These events are cosmetic and use the room clock. Everyone with the updated mod can watch together, including guests arriving mid-event. No server update is needed for these effects.
+The room clock keeps these scenes in sync for guests arriving mid-event. Spontaneous sky flights and path lamp flickers now average once every 66 seconds each. The other four original events average once every 131 seconds each. Player-triggered shows keep their original timing.
+
+For the terrain fixes, use the matching `Server/data/cabaret.json` on the Event Server and update every player's mod. The changes cover snowbank edges, the west crawl tunnel, the belfry sign and the rail bend south of Frost Halt. The bridge puzzle still has its intended opening.
 
 ## Candlelight encore
 

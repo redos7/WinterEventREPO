@@ -2218,8 +2218,7 @@ mod snow_ground {
     }
     fn vertex(part: &Value, k: &Value) -> [f32; 3] {
         let p = &part["vertices"][k.as_u64().unwrap() as usize];
-        // (as drawn: let down under the places off the paths, 2.25)
-        places_flat([0, 1, 2].map(|i| p[i].as_f64().unwrap() as f32))
+        [0, 1, 2].map(|i| p[i].as_f64().unwrap() as f32)
     }
     #[test]
     fn what_is_drawn_is_what_is_stood_on() {
