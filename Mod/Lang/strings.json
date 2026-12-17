@@ -1928,6 +1928,10 @@
    "ru": "ИГРАЕТ",
    "en": "PLAYING"
   },
+  "djdesk.28c920dd": {
+   "ru": "Музыка под голоса",
+   "en": "Music under voices"
+  },
   "djdesk.33fd8a8e": {
    "ru": "В ЗАЛЕ: «",
    "en": "IN HALL: \""
@@ -1952,6 +1956,10 @@
    "ru": " с",
    "en": " s"
   },
+  "djdesk.4a0edcd1": {
+   "ru": "Пробел",
+   "en": "Space"
+  },
   "djdesk.4c8ca2b6": {
    "ru": "не тише",
    "en": "no quieter than"
@@ -1975,6 +1983,10 @@
   "djdesk.584c0649": {
    "ru": "не за пультом",
    "en": "not at the desk"
+  },
+  "djdesk.5c9d69ec": {
+   "ru": "ВЕДУЩИЙ ГОВОРИТ · музыка тише",
+   "en": "HOST TALKING · music ducked"
   },
   "djdesk.5dbbb643": {
    "ru": "БИБЛИОТЕКА · ",
@@ -2040,13 +2052,17 @@
    "ru": "Сброс",
    "en": "Reset"
   },
+  "djdesk.9381e321": {
+   "ru": "Лимитер",
+   "en": "Limiter"
+  },
   "djdesk.98b2073e": {
    "ru": "Очистить",
    "en": "Clear"
   },
   "djdesk.994cca22": {
    "ru": "Слушаю",
-   "en": "Cueing"
+   "en": "Listening"
   },
   "djdesk.9c46a3fc": {
    "ru": "Микрофон",
@@ -2066,7 +2082,7 @@
   },
   "djdesk.b09bf87f": {
    "ru": "Слушать",
-   "en": "Cue"
+   "en": "Listen"
   },
   "djdesk.b68b4e2b": {
    "ru": "Вы не за пультом — зал не слышит. Встаньте за пульт: F",
@@ -2112,6 +2128,10 @@
    "ru": "Этот сервер не знает ролей",
    "en": "This server has no roles"
   },
+  "djdesk.e66d86be": {
+   "ru": "Свет у ведущего: этот сервер не даёт его диджею",
+   "en": "Lights are the host's: this server doesn't give them to the DJ"
+  },
   "djdesk.eaa7509a": {
    "ru": "микрофона нет",
    "en": "no microphone"
@@ -2148,6 +2168,10 @@
    "ru": "Не за пультом",
    "en": "Not at the desk"
   },
+  "djhud.1b194a63": {
+   "ru": "Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее\n[M] микрофон\n[Стрелки] кроссфейдер / музыка",
+   "en": "DJ: [E] desk · [F] step away\n[Space] play/pause · [N] next\n[M] mic\n[Arrows] crossfader / music"
+  },
   "djhud.3266c188": {
    "ru": "Ничего не играет — [E] пульт",
    "en": "Nothing playing — [E] desk"
@@ -2175,6 +2199,14 @@
   "djhud.6ea8c5ca": {
    "ru": "Микрофон вкл",
    "en": "Mic on"
+  },
+  "djhud.7159f22a": {
+   "ru": "Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее · [M] микрофон\n[Стрелки] кроссфейдер / музыка",
+   "en": "DJ: [E] desk · [F] step away\n[Space] play/pause · [N] next · [M] mic\n[Arrows] crossfader / music"
+  },
+  "djhud.7e30ed40": {
+   "ru": "Ведущий говорит",
+   "en": "Host talking"
   },
   "djhud.900fd64c": {
    "ru": "Микрофона нет",
@@ -2584,6 +2616,10 @@
    "ru": "Полный свет",
    "en": "Full light"
   },
+  "halllightscenes.b7a84950": {
+   "ru": "Этот сервер ещё не даёт диджею менять свет",
+   "en": "This server does not let the DJ change the lights yet"
+  },
   "halllightscenes.bbbf3850": {
    "ru": "включён",
    "en": "on"
@@ -2607,6 +2643,22 @@
   "halllightscenes.fd38d760": {
    "ru": "Танцы",
    "en": "Dancing"
+  },
+  "hallmusic.622574d5": {
+   "ru": "Выкл",
+   "en": "Off"
+  },
+  "hallmusic.9a64547e": {
+   "ru": "Спокойно",
+   "en": "Calm"
+  },
+  "hallmusic.a766a10d": {
+   "ru": "Живо",
+   "en": "Lively"
+  },
+  "hallmusic.e3c97795": {
+   "ru": "Свет под музыку",
+   "en": "Lights to the music"
   },
   "hosthall.11a90f58": {
    "ru": "тихо",
