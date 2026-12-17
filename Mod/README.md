@@ -2,6 +2,29 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.29.0: английский язык, пароли комнат, адрес сервера в настройках
+
+**Что нового.** Весь мод теперь есть на английском и русском: меню, пульт ведущего, 22 квест-комнаты, вывески, подсказки.
+Язык выбирается сам по языку игры. Чтобы выбрать вручную, откройте `BepInEx/config/winterevent.starlightcabaret.cfg`
+и укажите `[Interface] Language = ru` (или `en`, или `auto`). Меню переключится при следующем открытии, вывески —
+при следующем входе на сервер, названия напитков и костюмов — после перезапуска игры.
+
+Если у комнаты есть пароль, мод спросит его в маленьком окне. Неверный пароль можно ввести заново. Открытые комнаты —
+как раньше. Лицензия мода — MIT.
+
+**Что делать.** Ничего: архив с этого сайта уже настроен на наш сервер (`event.srv.test:27000`, файл
+`StarlightCabaret.server.json` рядом с DLL). Адрес, сохранённый у вас в cfg, после обновления тоже остаётся.
+
+**Известное.** Надписи на упаковке петард остаются русскими. Имена команд, комнат и игроков показываются так, как их
+ввели. Игроки в одной комнате могут играть на разных языках, но договариваться им нужно на общем: в «Сейфе» русский
+видит «Р», английский — «R» (это одна и та же буква и одно решение). На 2.28.x в комнату с паролем не войти — обновите мод.
+
+**What's new (English).** The whole mod is now in English and Russian; the language follows the game, or set
+`[Interface] Language = en|ru|auto` in the cfg. Password-protected rooms ask for the password in a small window; open
+rooms work as before. Licence: MIT. This site's download already points at the author's server — nothing to set up;
+a server address already in your cfg is kept. Known: firecracker packaging labels stay Russian; names people type are
+shown as typed; players on 2.28.x cannot enter a password room.
+
 ## Фейерверк над сценой
 
 Откройте **Esc → Ведущий**. Внизу пульта выберите длительность ползунком **Время** и нажмите **Фейерверк**. Салют длится от 8 до 60 секунд, по умолчанию 16. Перетащите ползунок или прокрутите над ним колёсико мыши. Во время показа изменения применятся к следующему запуску. На кнопке виден обратный отсчёт.
