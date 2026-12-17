@@ -238,7 +238,8 @@ namespace StarlightCabaret
             bool octave = Math.Abs(ratio - 2) < .12f || Math.Abs(ratio - .5f) < .03f;
             if (candidate > 0 && Math.Abs(found / candidate - 1) < .04f) { if (octave) octaveVotes++; else votes++; }
             else { candidate = found; votes = octaveVotes = 0; }
-            if (octaveVotes >= 16 || votes >= 8) { Retime(found); agree = 0; votes = octaveVotes = 0; phased = false; }
+            // A new track (the old tempo no longer finds its beats): 3 looks are enough.
+            if (octaveVotes >= 16 || votes >= (periodic ? 8 : 3)) { Retime(found); agree = 0; votes = octaveVotes = 0; phased = false; }
         }
         // A new period keeps the beat count where it is now (no jump of the beat clock).
         void Retime(float next)
@@ -311,7 +312,7 @@ namespace StarlightCabaret
             // Measured on synthetic tracks (ci/tempo): a beat gives conf .24-1 (an amen break .24) and regular 6-30; talking, noise and a pad with a
             // voice give conf .08-.14 and regular 2-5.
             // A groove held on the beat (locked, its onsets on the predicted beats) may have a modest autocorrelation (jungle .15).
-            if ((conf > .2f && predicted >= 2.6f || conf > .1f && Locked && predicted >= 2.3f) && regular > 5.5f) periodic = true;
+            if ((conf > .2f && predicted >= 2.6f || conf > .1f && Locked && predicted >= 2.3f) && (regular > 5.5f || Locked && regular > 4.5f)) periodic = true;
             else if (conf < .07f || regular < 4f) periodic = false;
             // On the predicted beats less than 1.7 times the average for three looks running (0.75 s; a dense break sits near 2,
             // talk near 1.5 and never gets in: its regularity is under 4): not a beat any more.
