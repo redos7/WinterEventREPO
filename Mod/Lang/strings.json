@@ -2572,6 +2572,10 @@
    "ru": "Полный свет",
    "en": "Full light"
   },
+  "halllightscenes.b7a84950": {
+   "ru": "Этот сервер ещё не даёт диджею менять свет",
+   "en": "This server does not let the DJ change the lights yet"
+  },
   "halllightscenes.bbbf3850": {
    "ru": "включён",
    "en": "on"
@@ -2595,6 +2599,22 @@
   "halllightscenes.fd38d760": {
    "ru": "Танцы",
    "en": "Dancing"
+  },
+  "hallmusic.622574d5": {
+   "ru": "Выкл",
+   "en": "Off"
+  },
+  "hallmusic.9a64547e": {
+   "ru": "Спокойно",
+   "en": "Calm"
+  },
+  "hallmusic.a766a10d": {
+   "ru": "Живо",
+   "en": "Lively"
+  },
+  "hallmusic.e3c97795": {
+   "ru": "Свет под музыку",
+   "en": "Lights to the music"
   },
   "hunt.1": {
    "ru": "Билетная касса",
