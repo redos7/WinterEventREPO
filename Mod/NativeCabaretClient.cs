@@ -590,6 +590,8 @@ namespace StarlightCabaret
         (string room,short code,string message)? passwordRetry;(string room,string password,bool keep)? passwordEnter;string joinRoom,joinPassword;bool joinKeep;
         bool PasswordPending=>RoomPasswordPrompt.IsOpen||passwordRetry.HasValue||passwordEnter.HasValue;
         string ServerKey=>server!=null?server.Address:"";
+        /// (2.30) This server and room, for the kick's short block (PlayerList).
+        internal static string RoomKey=>Instance?Instance.ServerKey+"\n"+(Instance.client?.CurrentRoom?.Name??""):"";
         bool Locked(string name)=>rooms.TryGetValue(name,out var info)&&info.CustomProperties["native_locked"] is bool locked&&locked;
         void JoinNativeRoom(string name)
         {
@@ -807,7 +809,7 @@ namespace StarlightCabaret
             client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
             if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
         }
-        public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail(PlayerList.KickMessage()??(active?null:CabaretServerConfig.Unreachable(cause,server))??"Native transport disconnected: "+cause);}
+        public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail(PlayerList.KickMessage(!active)??(active?null:CabaretServerConfig.Unreachable(cause,server))??"Native transport disconnected: "+cause);}
         public void OnJoinRoomFailed(short code,string error)
         {
             client?.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);

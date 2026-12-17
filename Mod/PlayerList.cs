@@ -74,7 +74,8 @@ namespace StarlightCabaret
         {
             if(error!=null&&error.StartsWith("The host has removed you",StringComparison.Ordinal)&&removedAt<Time.unscaledTime-30){removedAt=Time.unscaledTime;removedReason=null;removedBlock=NativeCabaretClient.Implements("kick");}
         }
-        internal static string KickMessage()
+        static float blockedUntil=-1;static string blockedRoom;
+        internal static string KickMessage(bool joining)
         {
             string error=NativeCabaretClient.LastError;
             if(error!=null&&error.StartsWith("removed_recently:",StringComparison.Ordinal)&&NativeCabaretClient.LastErrorAt>Time.unscaledTime-30)
@@ -82,8 +83,11 @@ namespace StarlightCabaret
                 int.TryParse(error.Substring(17),out int minutes);
                 return L.T("Ведущий недавно удалил вас из этой комнаты. Вернуться можно через ")+Math.Max(1,minutes)+L.T(" мин.");
             }
+            // The adapter lets a refused join go at once: its words may not arrive. Kicked here a moment ago, it is that.
+            if(joining&&Time.unscaledTime<blockedUntil&&blockedRoom==NativeCabaretClient.RoomKey)
+                return L.T("Ведущий недавно удалил вас из этой комнаты. Вернуться можно через ")+Mathf.CeilToInt((blockedUntil-Time.unscaledTime)/60f)+L.T(" мин.");
             if(removedAt<Time.unscaledTime-30)return null;
-            removedAt=-100;
+            removedAt=-100;if(removedBlock){blockedUntil=Time.unscaledTime+300;blockedRoom=NativeCabaretClient.RoomKey;}
             return L.T("Ведущий удалил вас из комнаты")+(removedBlock?L.T(". Причина: ")+ReasonText(removedReason):"")+
                 (removedBlock?L.T(". Вернуться можно через 5 минут."):".");
         }
