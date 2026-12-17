@@ -495,7 +495,9 @@ namespace StarlightCabaret
             var shown=DjDeck.Shown();var queue=DjDeck.Queue;
             libraryFrom=Mathf.Clamp(libraryFrom,0,Mathf.Max(0,shown.Count-Rows));queueFrom=Mathf.Clamp(queueFrom,0,Mathf.Max(0,queue.Count-Rows));
             string now=libraryFrom+"|"+queueFrom+"|"+DjDeck.Filter+"|"+string.Join("/",shown.Skip(libraryFrom).Take(Rows).Select(t=>t.Title+t.Seconds.ToString("F0")))+"|"+string.Join("/",queue.Skip(queueFrom).Take(Rows).Select(t=>t.Title))+"|"+queue.Count+"|"+DjDeck.Tracks.Count
-                +"|"+DjDeck.Sides[0].Track?.Path+"|"+DjDeck.Sides[1].Track?.Path;
+                +"|"+DjDeck.Sides[0].Track?.Path+"|"+DjDeck.Sides[1].Track?.Path
+                // (2.30) and which deck is on the air: a row's deck mark is green for it, and stayed as it was drawn.
+                +"|"+DjDeck.Live+(DjMixer.Live!=null&&DjMixer.Live.A.Playing?"a":"")+(DjMixer.Live!=null&&DjMixer.Live.B.Playing?"b":"");
             if(now==listSignature)return;listSignature=now;
             foreach(var row in rows)if(row){row.SetActive(false);Destroy(row);}rows.Clear();rowStrips.Clear();rowBacks.Clear();
             libraryTitle.text=DjDeck.Filter.Length>0?L.T("ПОИСК «")+DjDeck.Filter+L.Close+" · "+shown.Count+L.T(" из ")+DjDeck.Tracks.Count:L.T("БИБЛИОТЕКА · ")+DjDeck.Tracks.Count;
