@@ -29,7 +29,7 @@ namespace StarlightCabaret
         static readonly bool[] Dimmable = { true, true, true, true, false, true, true, true, false, false, false, false, false, false, true, true, false, false };
         internal static readonly string[] Ids = { "evening", "concert", "cinema", "dance", "slow_dance", "full_light" };
         internal static readonly string[] Names = { L.T("Вечер"), L.T("Концерт"), L.T("Кино"), L.T("Танцы"), L.T("Медленный танец"), L.T("Полный свет") };
-        static readonly string[] Hints = { L.T("обычный свет вечера"), L.T("сцена в свете, пушка на ведущем"), L.T("зал гаснет для экрана"), L.T("лучи и зеркальный шар"), L.T("полумрак и свечи"), L.T("для объявлений и наград") };
+        internal static readonly string[] Hints = { L.T("обычный свет вечера"), L.T("сцена в свете, пушка на ведущем"), L.T("зал гаснет для экрана"), L.T("лучи и зеркальный шар"), L.T("полумрак и свечи"), L.T("для объявлений и наград") };
         static readonly float[][] Looks =
         {
             //          House Amber Cand  Wash  Key   Garl  Pool  Tree  Star  Amb   Back  Foll  Movr  Ball  Colr  Flood Brth  Chase
@@ -51,7 +51,7 @@ namespace StarlightCabaret
         internal static float FadeStartedAt = -100, FadeLength;
         internal static int FollowActor;
         internal static Vector3 FollowAim;
-        static float music, chaseClock;
+        static float chaseClock;
 
         VenueModel hall;
         readonly float[] level = new float[Channels], from = new float[Channels], target = new float[Channels];
@@ -118,10 +118,10 @@ namespace StarlightCabaret
             float now = Time.unscaledTime, k = Mathf.Clamp01((now - fadeAt) / fadeFor);
             Fading = k < 1; k = k * k * (3 - 2 * k);
             for (int c = 0; c < Channels; c++) level[c] = Mathf.Lerp(from[c], target[c], k);
-            // The garlands' beat, as FestiveLights hears it: fast up, slow down.
-            float beat = FestiveLights.Beat;
-            music = beat > music ? Mathf.Lerp(music, beat, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 25)) : Mathf.Lerp(music, beat, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 3));
-            chaseClock += Time.unscaledDeltaTime * (.42f + 1.3f * music);
+            // The music's beat (HallMusic, 2.30): the chase runs at its own pace, a bar a turn while a beat is held. Before 2.30 it
+            // ran faster the louder the speakers were, and so raced with every syllable.
+            HallMusic.Tick();
+            chaseClock += Time.unscaledDeltaTime * HallMusic.Moves.Chase;
             bool visible = hall == null || hall.Visible;
             // Settled in the evening's light at full brightness, there is nothing to scale: after one pass that put every
             // lamp back to its own, the lamps and the fixtures are left alone.
@@ -217,6 +217,18 @@ namespace StarlightCabaret
         /// A change the host asked for. The world takes one a second: quicker presses wait and go together, a little more
         /// than a second apart; one the world still found too quick (the network bunched them) is sent once more.
         internal static void Request(string key, JToken value) { pending[key] = value; Flush(); }
+
+        // ---- the DJ's scenes (2.30): the DJ chooses the hall's scene too, on a world that says so (`hall_lights_dj`); the screen
+        // switch and the brightness stay the host's. Host and DJ: the last change wins, both desks show Scene.
+        /// The world lets the DJ choose the scene (and the music mode, HallMusic).
+        internal static bool DjAllowed => NativeCabaretClient.Implements("hall_lights_dj");
+        /// I may change the scene now: the host, or the DJ where the world allows it.
+        internal static bool CanSetScene { get { string role = HallMusic.Role; return Supported && (role == "host" || role == "dj" && DjAllowed); } }
+        internal static readonly string DjUnavailable = L.T("Этот сервер ещё не даёт диджею менять свет");
+        /// Ask the world for a scene (one of Ids).
+        internal static void RequestScene(string id) { if (CanSetScene && Array.IndexOf(Ids, id) >= 0) Request("scene", id); }
+        /// The scene asked for and not yet confirmed by the world, else null.
+        internal static string AskedScene => pending.TryGetValue("scene", out var s) ? (string)s : lastChange?["scene"] != null && Time.unscaledTime - lastSent < 3 && (string)lastChange["scene"] != Scene ? (string)lastChange["scene"] : null;
         static void Flush()
         {
             if (lastChange != null && NativeCabaretClient.LastError == "hall_lights_too_fast" && NativeCabaretClient.LastErrorAt >= lastSent)
@@ -232,19 +244,34 @@ namespace StarlightCabaret
         }
         // What the host asked for last, until the world says it (a press counts from it, not from the world's older value).
         static int WantedBrightness => pending.TryGetValue("brightness", out var b) ? (int)b : lastChange?["brightness"] != null && Time.unscaledTime - lastSent < 3 && (int)lastChange["brightness"] != Brightness ? (int)lastChange["brightness"] : Brightness;
-        internal static string Signature => Scene + "|" + ScreenAuto + "|" + Brightness + "|" + Film + "|" + string.Join(",", pending.Select(kv => kv.Key + "=" + kv.Value));
+        internal static string Signature => Scene + "|" + HallMusic.Mode + "|" + HallMusic.AskedMode + "|" + ScreenAuto + "|" + Brightness + "|" + Film + "|" + string.Join(",", pending.Select(kv => kv.Key + "=" + kv.Value));
         /// The «Свет» page of the host's console: the six scenes (the one on now marked), the screen switch, the brightness.
         internal static string Page(List<(string text, (string label, UnityAction action)[] buttons)> lines, Action refresh)
         {
             var none = Array.Empty<(string, UnityAction)>();
             if (!Supported) { lines.Add((L.T("Этот сервер ещё не умеет менять свет в зале"), none)); return L.T("Свет"); }
-            string asked = pending.TryGetValue("scene", out var s) ? (string)s : null;
+            bool host = HallMusic.Role == "host";
+            if (!host && !CanSetScene) { lines.Add((DjUnavailable, none)); return L.T("Свет"); }
+            string asked = AskedScene;
             for (int i = 0; i < Ids.Length; i++)
             {
                 int pick = i; bool on = Ids[i] == Scene;
                 string text = (on ? "▶ " : "") + Names[i] + " — " + Hints[i] + (asked == Ids[i] ? " …" : "");
-                lines.Add((text, on ? none : new (string, UnityAction)[] { (L.T("Включить"), () => { Request("scene", Ids[pick]); refresh(); }) }));
+                lines.Add((text, on ? none : new (string, UnityAction)[] { (L.T("Включить"), () => { RequestScene(Ids[pick]); refresh(); }) }));
             }
+            // «Свет под музыку»: calm, lively, off (HallMusic), on a world that keeps it.
+            if (HallMusic.ModeSupported)
+            {
+                string askedMode = HallMusic.AskedMode;
+                var modes = new List<(string, UnityAction)>();
+                for (int i = 0; i < HallMusic.ModeIds.Length; i++)
+                {
+                    int pick = i; if (HallMusic.ModeIds[i] == HallMusic.Mode) continue;
+                    modes.Add((HallMusic.ModeNames[i], () => { HallMusic.RequestMode(HallMusic.ModeIds[pick]); refresh(); }));
+                }
+                lines.Add((HallMusic.ModeLabel + ": " + HallMusic.ModeNames[HallMusic.ModeIndex] + (askedMode != null ? " …" : ""), modes.ToArray()));
+            }
+            if (!host) return L.T("Свет");
             lines.Add((L.T("Свет под экран: авто — ") + (ScreenAuto ? L.T("включён") : L.T("выключен")) + (Film ? L.T(" · идёт фильм, в зале «Кино»") : ""),
                 new (string, UnityAction)[] { (ScreenAuto ? L.T("Выключить") : L.T("Включить"), () => { Request("screen_auto", !ScreenAuto); refresh(); }) }));
             int want = WantedBrightness;
@@ -274,7 +301,7 @@ namespace StarlightCabaret
             internal Renderer[] BallParts;
             internal Mesh Facets; internal Vector3[] FacetNormals; internal Color32[] FacetColours;
             internal Mesh Beams; internal Vector3[] BeamAt; internal Color32[] BeamColour; internal MeshRenderer BeamRenderer;
-            internal Vector3 followAim, followSpeed; internal bool aimed;
+            internal Vector3 followAim, followSpeed; internal bool aimed, moversAimed;
         }
         Rig rigs;
         int Rigs => rigs == null ? 0 : 6 + rigs.Movers.Length + rigs.Washes.Length;
@@ -419,16 +446,24 @@ namespace StarlightCabaret
             FollowAim = r.followAim;
             r.FollowSpot.transform.LookAt(r.followAim);
             Set(r.FollowSpot, 12f * level[Follow] * (FollowActor > 0 ? 1 : .6f));
-            // Dancing: four coloured spots sweeping the floor, faster with the music, and the mirror ball down from the vault.
-            float sweep = t * (.32f + .25f * music);
+            // Dancing: four coloured spots sweeping the floor and the mirror ball down from the vault. With the music (HallMoves,
+            // 2.30) the spots move on at the beats, one change a bar (calm) or per two beats (lively), eased; the colours pass
+            // round the movers, cross-faded. Up to 2.29 the sweep was t x (a speed that rose with the loudness): every change
+            // of loudness threw the spots by the evening's whole time, hundreds of metres a second half an hour in.
+            var moves = HallMusic.Moves;
             for (int i = 0; i < r.Movers.Length; i++)
             {
                 var m = r.Movers[i];
-                var spot = DanceFloor + new Vector3(4.2f * Mathf.Sin(sweep * (1 + .17f * i) + i * 1.9f), 0, 3.6f * Mathf.Sin(sweep * (.73f + .11f * i) + i * 2.7f) - .6f);
-                m.transform.LookAt(transform.TransformPoint(spot));
-                m.color = Color.HSVToRGB(Mathf.Repeat(MoverHue[i] + .05f * Mathf.Sin(t * .11f + i), 1), .82f, 1);
-                Set(m, 10f * level[Movers] * (.8f + .35f * music));
+                moves.Spot(i, out float sx, out float sz);
+                // Turned toward its spot at most 120 degrees a second, whatever the frame rate.
+                var want = Quaternion.LookRotation(transform.TransformPoint(DanceFloor + new Vector3(sx, 0, sz)) - m.transform.position);
+                m.transform.rotation = level[Movers] > .003f && r.moversAimed ? Quaternion.RotateTowards(m.transform.rotation, want, 120f * Mathf.Max(dt, 1e-4f)) : want;
+                int h = moves.HueStep;
+                Color was = Color.HSVToRGB(MoverHue[((i + h - 1) % 4 + 4) % 4], moves.Saturation, 1), now = Color.HSVToRGB(MoverHue[((i + h) % 4 + 4) % 4], moves.Saturation, 1);
+                m.color = Color.Lerp(was, now, moves.HueBlend);
+                Set(m, 10f * level[Movers] * moves.Intensity);
             }
+            r.moversAimed = level[Movers] > .003f;
             float ball = level[Ball];
             r.Ball.localPosition = Vector3.Lerp(BallUp, BallAt, Mathf.SmoothStep(0, 1, ball));
             r.Ball.localRotation = Quaternion.Euler(0, t * 22f % 360f, 0);

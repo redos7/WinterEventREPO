@@ -104,6 +104,65 @@ namespace StarlightCabaret
         }
     }
 
+    /// (2.30) A shape for the game's button: a plate in the desks' palette behind its word, with even padding, that
+    /// tells apart normal, pointed, pressed, on and unavailable (the stock button only recolours its word, grey on
+    /// black). Two images under the button (an edge and its fill), drawn before its word. Optionally the name of the
+    /// key that does the same, small, inside the plate after the word. The button keeps its own hover, click, sound and
+    /// gamepad focus; Frame() only paints.
+    internal sealed class DeskPlate
+    {
+        internal enum Kind{Plain,Primary,Danger}
+        static readonly HarmonyLib.AccessTools.FieldRef<MenuButton,bool> Hovering=HarmonyLib.AccessTools.FieldRefAccess<MenuButton,bool>("hovering");
+        static readonly Color Fill=new Color(.10f,.13f,.19f,1),FillHi=new Color(.17f,.22f,.31f,1),Edge=new Color(.30f,.37f,.50f,1),Off=new Color(.07f,.08f,.10f,1);
+        internal readonly MenuButton Button;readonly Image edge,fill;internal readonly TextMeshProUGUI Key;
+        internal Kind Look;internal Func<bool> On;internal Func<bool> Enabled;
+        /// Menu units: padding each side, the key's room, the plate's height.
+        internal float Pad=5,KeyWidth,Height=18;
+        /// `keyParent`: the button's own parent (the key's name stands beside the word, outside the button: the stock code
+        /// takes a button's first text as its word).
+        internal DeskPlate(MenuButton button,TMP_FontAsset font,string key=null,Kind look=Kind.Plain)
+        {
+            Button=button;Look=look;var parent=button.transform;
+            edge=DeskKit.Box("Plate edge",parent,0,0,1,1,Edge);fill=DeskKit.Box("Plate",edge.transform,0,0,1,1,Fill);
+            foreach(var r in new[]{edge.rectTransform,fill.rectTransform}){r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.pivot=new Vector2(.5f,.5f);}
+            edge.transform.SetAsFirstSibling();
+            if(!string.IsNullOrEmpty(key))
+            {
+                Key=new GameObject("Key "+key,typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();Key.transform.SetParent(parent.parent,false);
+                Key.font=font;Key.raycastTarget=false;Key.richText=false;Key.textWrappingMode=TextWrappingModes.NoWrap;Key.alignment=TextAlignmentOptions.Center;Key.text=key;Key.color=DeskKit.Dim;
+                var r=Key.rectTransform;r.anchorMin=r.anchorMax=Vector2.zero;r.pivot=new Vector2(0,.5f);
+            }
+            DeskKit.Colour(button,DeskKit.Ink);
+        }
+        /// Fits the plate round the button's word (call after the button was laid; the button's scale is its own).
+        /// `middle`: where the line's middle is, in the button's parent (the plate stays on it whatever small move the
+        /// word's baseline asked of the button).
+        internal void Fit(float keySize,float middle)
+        {
+            var r=(RectTransform)Button.transform;float s=Mathf.Max(.01f,r.localScale.x),h=r.rect.height,w=r.rect.width;
+            float extra=Key?KeyWidth:0,centre=r.localPosition.y+(.5f-r.pivot.y)*h*s,right=r.localPosition.x+(1-r.pivot.x)*w*s;
+            edge.rectTransform.sizeDelta=new Vector2((2*Pad+extra)/s,Height/s-h);edge.rectTransform.anchoredPosition=new Vector2(extra/2/s,(middle-centre)/s);
+            fill.rectTransform.sizeDelta=new Vector2(-2/s,-2/s);fill.rectTransform.anchoredPosition=Vector2.zero;
+            if(Key){Key.fontSize=keySize;var k=Key.rectTransform;k.sizeDelta=new Vector2(KeyWidth,Height);k.anchoredPosition=new Vector2(right+1,middle);DeskKit.Show(Key,Button.gameObject.activeSelf);}
+        }
+        /// The plate's state, painted (cheap: only what changed is written).
+        internal void Frame()
+        {
+            if(!Button||!Button.gameObject.activeInHierarchy)return;
+            bool enabled=Enabled==null||Enabled(),on=On!=null&&On(),hover=enabled&&Hovering(Button),down=hover&&Input.GetMouseButton(0);
+            Color f,e,word;
+            if(!enabled&&on){f=new Color(.08f,.15f,.10f,1);e=new Color(.30f,.55f,.36f,1);word=new Color(.62f,.80f,.66f,1);}
+            else if(!enabled){f=Off;e=new Color(.18f,.20f,.24f,1);word=new Color(.45f,.48f,.52f,1);}
+            else if(Look==Kind.Danger){f=down?new Color(.45f,.12f,.10f,1):hover?new Color(.32f,.10f,.09f,1):new Color(.20f,.07f,.07f,1);e=DeskKit.Hot;word=hover?Color.white:DeskKit.Hot;}
+            else if(Look==Kind.Primary){f=down?new Color(.55f,.42f,.14f,1):hover?new Color(.42f,.33f,.12f,1):new Color(.30f,.24f,.10f,1);e=DeskKit.Gold;word=hover?Color.white:new Color(1f,.93f,.75f,1);}
+            else if(on){f=down?new Color(.16f,.40f,.20f,1):hover?new Color(.14f,.33f,.18f,1):new Color(.10f,.25f,.14f,1);e=DeskKit.Go;word=hover?Color.white:new Color(.80f,1f,.84f,1);}
+            else{f=down?new Color(.40f,.33f,.14f,1):hover?FillHi:Fill;e=down?DeskKit.Gold:hover?new Color(.62f,.70f,.84f,1):Edge;word=DeskKit.Ink;}
+            DeskKit.Tint(fill,f);DeskKit.Tint(edge,e);
+            if(Button.colorNormal!=word){Button.colorNormal=word;if(!hover){var t=Button.GetComponentInChildren<TextMeshProUGUI>(true);if(t)t.color=word;}}
+            if(Key)DeskKit.Tint(Key,!enabled?new Color(.40f,.43f,.47f,1):on||Look!=Kind.Plain?new Color(word.r,word.g,word.b,.75f):DeskKit.Dim);
+        }
+    }
+
     /// A level the host drags: the stock slider's track and fill, its value written OUTSIDE the track (to its right, in
     /// plain ink: never dark letters on the orange fill), a preview while held and ONE command on release (a seek, a
     /// volume), as the video timeline always did. Pointing shows where a press would put it; the wheel steps it.

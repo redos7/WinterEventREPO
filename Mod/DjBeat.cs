@@ -13,6 +13,10 @@ namespace StarlightCabaret
         internal volatile float Rms;
         internal volatile int Hits;
         internal volatile int Spectrum, Windows;
+        // 2.30: per 20 ms window, the onset strength (rise of the log bass and broadband power) and the level, for the
+        // hall's tempo (HallTempo). Window w is at [w & 255]; Windows is bumped after it is written.
+        internal readonly float[] OnsetRing = new float[256], LevelRing = new float[256];
+        float logBass, logWide;
 
         // Octave-spaced constant-Q bandpasses for the seven columns on Prism.
         // Each biquad keeps its own delay state across arbitrary DSP block boundaries.
@@ -86,8 +90,12 @@ namespace StarlightCabaret
                 for (int k = 0; k < bands.Length; k++) spectrum |= bands[k].Level(count) << (4 * k);
                 Rms = (float)Math.Sqrt((broadband + sideEnergy) / count);
                 Spectrum = spectrum;
-                ++Windows;
                 float power = energy / count;
+                float lb = (float)Math.Log(1 + 4000 * power), lw = (float)Math.Log(1 + 400 * broadband / count);
+                OnsetRing[Windows & 255] = Math.Max(0, lb - logBass) + .5f * Math.Max(0, lw - logWide);
+                LevelRing[Windows & 255] = Rms;
+                logBass = lb; logWide = lw;
+                ++Windows;
                 if (lockout > 0) --lockout;
                 if (lockout == 0 && energy > .015f * broadband && power > .000045f && power > average * 2.1f && power > previous * 1.45f)
                 {
