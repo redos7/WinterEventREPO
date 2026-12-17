@@ -60,3 +60,13 @@
 > The host's video is on screen — the host takes it off
 = Сервер не принял команду
 > The server didn't accept the command
+= сайт видео не ответил вовремя
+> the video site didn't answer in time
+= VK показывает его только вошедшим в аккаунт
+> VK shows it to signed-in accounts only
+= сервер не может связаться с сайтом видео
+> the server can't reach the video site
+= Это не ссылка на видео YouTube или VK Video
+> That's not a YouTube or VK Video link
+= Этот сервер принимает только ссылки YouTube
+> This server takes YouTube links only

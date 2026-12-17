@@ -1636,6 +1636,10 @@
    "ru": "загружается",
    "en": "loading"
   },
+  "deskstage.1035a400": {
+   "ru": "Очередь пуста — ссылка YouTube, VK Video или постер справа",
+   "en": "Queue empty — a YouTube or VK Video link, or a poster on the right"
+  },
   "deskstage.14dd6522": {
    "ru": "Авто: вкл",
    "en": "Auto: on"
@@ -1732,9 +1736,17 @@
    "ru": " · не грузится у ",
    "en": " · not loading for "
   },
+  "deskstage.7a875ff2": {
+   "ru": "Вставить ссылку YouTube / VK",
+   "en": "Paste a YouTube / VK link"
+  },
   "deskstage.7b4e6ccb": {
    "ru": "Следующее",
    "en": "Next"
+  },
+  "deskstage.7c252281": {
+   "ru": "добавьте ссылку YouTube, VK Video или фильм справа",
+   "en": "add a YouTube or VK Video link, or a film on the right"
   },
   "deskstage.88790b27": {
    "ru": "Снять с экрана",
@@ -5156,6 +5168,10 @@
    "ru": "Это не ссылка на видео YouTube",
    "en": "That's not a YouTube video link"
   },
+  "screenconsole.264c6ed0": {
+   "ru": "VK показывает его только вошедшим в аккаунт",
+   "en": "VK shows it to signed-in accounts only"
+  },
   "screenconsole.265fa75f": {
    "ru": "Фильм больше не доступен в медиатеке Plex",
    "en": "The film is no longer in the Plex library"
@@ -5192,6 +5208,10 @@
    "ru": "На экране трансляция оператора — её снимает оператор",
    "en": "The operator's broadcast is on screen — the operator takes it off"
   },
+  "screenconsole.5d5b53d4": {
+   "ru": "Этот сервер принимает только ссылки YouTube",
+   "en": "This server takes YouTube links only"
+  },
   "screenconsole.6039ca1a": {
    "ru": "Дальше в очереди ничего нет",
    "en": "Nothing else in the queue"
@@ -5211,6 +5231,10 @@
   "screenconsole.8422dbaf": {
    "ru": "Этого видео уже нет в очереди",
    "en": "That video is no longer queued"
+  },
+  "screenconsole.87eee7b2": {
+   "ru": "Это не ссылка на видео YouTube или VK Video",
+   "en": "That's not a YouTube or VK Video link"
   },
   "screenconsole.89a8ebb0": {
    "ru": "трансляция ещё не началась",
@@ -5232,6 +5256,10 @@
    "ru": "Это видео уже в очереди",
    "en": "That video is already queued"
   },
+  "screenconsole.acbfcee2": {
+   "ru": "сайт видео не ответил вовремя",
+   "en": "the video site didn't answer in time"
+  },
   "screenconsole.b00ada6d": {
    "ru": "Dolby Vision profile 5 пока не поддерживается",
    "en": "Dolby Vision profile 5 isn't supported yet"
@@ -5247,6 +5275,10 @@
   "screenconsole.dd7a5470": {
    "ru": "на сервере кончилось место",
    "en": "the server ran out of space"
+  },
+  "screenconsole.e52c1656": {
+   "ru": "сервер не может связаться с сайтом видео",
+   "en": "the server can't reach the video site"
   },
   "screenconsole.edfbf9f2": {
    "ru": "не удалось подготовить",
