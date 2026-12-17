@@ -316,6 +316,9 @@ namespace StarlightCabaret
             return false;
         }
         internal bool Icy(Vector3 world)=>hall!=null&&hall.Icy(world);
+        /// (2.30) Where one seated on seat `seat` is drawn sitting (NativeGuestView.Seat): over the seat, a little forward
+        /// towards the backrest's clearance, facing the way the seat faces, and the height of what one sits on.
+        internal bool SeatPose(int seat,out Vector3 at,out Quaternion facing,out float surface){at=default;facing=default;surface=0;return hall!=null&&hall.SeatPose(seat,out at,out facing,out surface);}
         internal bool NativeRiderCenter(int actor,out Vector3 center){center=default;return train!=null&&train.NativeRiderCenter(actor,out center);}
         void FixedUpdate()=>train?.FixedStep();
         void Tick()
@@ -383,6 +386,7 @@ namespace StarlightCabaret
             post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);
             estate.Tick(pos,festival);
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
+            hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
             string drinkHint="";
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
             if(festivities&&festivities.Use(input,pressed,use.Value,out var itemHint))

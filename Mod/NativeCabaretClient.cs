@@ -314,6 +314,8 @@ namespace StarlightCabaret
                     if(ownTumbling)tumbleAt=pos;
                     if(anchored){pos=riderCenter;velocity=Vector3.zero;}
                     Vector3 target=ownTumbling?pos+Vector3.down*.30f:pos-bodyOffset+Vector3.up*(crouched&&!seated?.35f:0);
+                    // (2.30) In a chair, on a bench or a log the eye comes down with the body the others see (NativeGuestView.Seat).
+                    if(seated&&!riding&&!ownTumbling&&player["seat"].Type==JTokenType.Integer)target+=Vector3.down*NativeGuestView.OwnSeatedDrop;
                     var current=pc.rb.position;var final=predictionSupported?target:Vector3.Lerp(current,target,1-Mathf.Exp(-22*Time.unscaledDeltaTime));
                     var facing=Quaternion.Euler(0,inputYaw,0);pc.rb.rotation=facing;pc.transform.rotation=facing;
                     pc.rb.position=final;pc.transform.position=final;pc.Velocity=pc.transform.InverseTransformDirection(velocity);pc.VelocityRelative=velocity;pc.moving=velocity.x*velocity.x+velocity.z*velocity.z>.02f;
@@ -349,6 +351,8 @@ namespace StarlightCabaret
                     guest.Crawl(guestCrouched,V(player["position"])+Vector3.down*.50f);
                     if(anchored){pos=riderCenter;velocity=Vector3.zero;}
                     guest.Set(fallen?pos:pos-bodyOffset+guestLift,(float)player["yaw"],velocity,(string)player["name"],guestCrouched||seated,fallen,seated,anchored);
+                    {var plugin=CabaretPlugin.Active;int seatIndex=player["seat"].Type==JTokenType.Integer?(int)player["seat"]:-1;
+                     if(!riding&&!fallen&&seatIndex>=0&&plugin&&plugin.SeatPose(seatIndex,out var sitAt,out var sitFacing,out float sitSurface))guest.Seat(true,sitAt,sitFacing,sitSurface);else guest.Seat(false);}
                     guest.Hold(player["grab"]!=null&&player["grab"].Type!=JTokenType.Null);
                     // On foot (not seated, riding, flying or fallen): drawn where the world has them by now (NativeGuestView.Afoot).
                     guest.Afoot(!fallen&&!seated&&(bool?)player["role"]?["flying"]!=true,V(player["position"])-bodyOffset+guestLift,velocity,motionTick);
@@ -919,6 +923,8 @@ namespace StarlightCabaret
             if(leftArm)leftArm.localEulerAngles=leftRest;if(rightParent)rightParent.localRotation=Quaternion.identity;
             view.claw=claw;if(rightArm){rightArm.localEulerAngles=rightRest;view.rightArm=rightArm;view.armRest=Quaternion.Euler(rightRest);view.armHold=Quaternion.Euler(rightHold);}
             view.ArmsAtRest=leftArm&&rightArm;
+            // (2.30) For the seated pose: the part that rests on a seat (the stock rig's own name).
+            view.sitParts=visual.GetComponentsInChildren<Renderer>(true).Where(r=>r.name=="mesh_body_bot").ToArray();
             visual.SetActive(true);root.SetActive(true);
             var shown=visual.GetComponentsInChildren<Renderer>(false);if(shown.Length<5&&reported++<5)Debug.LogWarning("[Native Cabaret] a guest drawn from «"+template.name+"» shows only "+shown.Length+" renderers");
             return view;
@@ -937,6 +943,19 @@ namespace StarlightCabaret
         internal DjBeat MusicBeat;
         Transform rig;int preset=-1;float outfitRetry;GameObject[] outfit=Array.Empty<GameObject>();
         Transform rightArm;Quaternion armRest,armHold;float holding;bool holds;GameObject claw;
+        // (2.30) Seated on a chair, a bench or a log: the stock crouch the seated were drawn in hung 0.36 m over the seat (the
+        // body's bottom 0.28 m up, the legs down behind it). Now the body is set down until its bottom (mesh_body_bot) is
+        // on the seat's surface, measured from the furniture's meshes (VenueModel.SeatSurface); the short legs go under it.
+        // It sits a little forward of the seat's mark, clear of the backrest, turned the way the seat faces whatever way
+        // the sitter looks, and eases in and out in a quarter of a second. (Folding the legs forward was tried: the stock
+        // rig's leg meshes do not follow its hip bones' turn.)
+        internal Renderer[] sitParts;bool sitting;Vector3 sitAt;Quaternion sitFacing;float sitSurface,sitBlend;
+        internal void Seat(bool on,Vector3 at=default,Quaternion facing=default,float surface=0){sitting=on&&sitParts!=null&&sitParts.Length>0;if(on){sitAt=at;sitFacing=facing;sitSurface=surface;}}
+        /// How far the seated pose lowers the body below the stock crouch (measured on the last seated guest; 0 until then).
+        internal static float SeatedDrop;
+        /// The same for the sitter's own view: their eye comes down with the body the others see (0.36 m, measured on the
+        /// stand: the crouched root 0.095 m over a chair's seat, set down to 0.262 m under it).
+        internal const float OwnSeatedDrop=.357f;
         internal bool ArmsAtRest{get;private set;}
         internal void Hold(bool something){holds=something;}
         int festiveGripFrame=-10;
@@ -1050,7 +1069,22 @@ namespace StarlightCabaret
                 transform.position=shown=at+offset;carried=true;
             }
             else{carried=false;transform.position=Vector3.Lerp(transform.position,target,1-Mathf.Exp(-18*dt));}
-            transform.rotation=Quaternion.Slerp(transform.rotation,rotation,1-Mathf.Exp(-18*dt));
+            transform.rotation=Quaternion.Slerp(transform.rotation,sitting?sitFacing:rotation,1-Mathf.Exp(-18*dt));
+            sitBlend=Mathf.MoveTowards(sitBlend,sitting?1:0,dt*4f);
+            if(sitBlend>0)
+            {
+                float k=Mathf.SmoothStep(0,1,sitBlend);
+                if(sitting)
+                {
+                    float lowest=float.MaxValue;foreach(var r in sitParts)if(r&&r.enabled)lowest=Mathf.Min(lowest,r.bounds.min.y);
+                    if(lowest<float.MaxValue)
+                    {
+                        float drop=lowest-sitSurface;SeatedDrop=drop;
+                        var seated=new Vector3(sitAt.x,transform.position.y-drop,sitAt.z);
+                        transform.position=Vector3.Lerp(transform.position,seated,k);
+                    }
+                }
+            }
         }
         // On foot (2.18): drawn where the world has them by now, all but the last 20 ms. Eased toward the newest place the
         // server sent (as before, and as everybody in a chair, flying or fallen still is), a walker was drawn that

@@ -495,7 +495,9 @@ mod drinks_regression {
                 r.step();
             }
             let stood = r.physics.bodies[r.players[&1].body].translation();
-            assert!((stood.y - 0.85 - r.map.point([0., -0.31, 0.]).y).abs() < 0.1, "from seat {seat} one stood up at {stood:?}");
+            // (2.30: the hall's third chairs follow the seats out of doors; one gets up on the hall's floor there.)
+            let floor = if at[1] == 0. && at[0].abs() < 7.5 && at[2].abs() < 7.5 { 0. } else { -0.31 };
+            assert!((stood.y - 0.85 - r.map.point([0., floor, 0.]).y).abs() < 0.1, "from seat {seat} one stood up at {stood:?}");
         }
     }
     #[test]
