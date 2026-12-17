@@ -419,9 +419,11 @@ pub enum Action {
         screen_auto: Option<bool>,
         #[serde(default)]
         brightness: Option<u8>,
+        /// 2.30, the host or the DJ: how the lights follow the music. In this action because the adapter passes only the
+        /// actions it knows; a client sends it only to a world that lists `hall_lights_dj`.
+        #[serde(default)]
+        music: Option<HallMusic>,
     },
-    /// The host or the DJ (2.30): how the hall's lights follow the music (hall_lights.rs).
-    HallMusic { mode: HallMusic },
     /// Host only (2.25): how hard snowballs knock people down, 0 off, 1 mild, 2 normal, 3 wild (snow.rs SNOW_FELL_FIGHT).
     SnowFight { level: u8 },
 }
@@ -1172,8 +1174,9 @@ impl Room {
             Action::DjTrack { title, decks, fader } => return self.dj_track(actor, title, decks, fader),
             Action::RoleGoto { actor: target } => return self.role_goto(actor, target),
             Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
-            Action::HallLights { scene, screen_auto, brightness } => return self.hall_lights(actor, scene, screen_auto, brightness),
-            Action::HallMusic { mode } => return self.hall_music(actor, mode),
+            Action::HallLights { scene, screen_auto, brightness, music: None } => return self.hall_lights(actor, scene, screen_auto, brightness),
+            Action::HallLights { scene: None, screen_auto: None, brightness: None, music: Some(mode) } => return self.hall_music(actor, mode),
+            Action::HallLights { .. } => return Err("invalid_hall_lights".into()),
             Action::SnowFight { level } => return self.snow_fight(actor, level),
             Action::Quest { command } => return self.quest_command(actor, command),
             Action::Screen { command } => return self.screen_command(actor, command),

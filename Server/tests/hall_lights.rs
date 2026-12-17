@@ -12,7 +12,7 @@ fn room() -> Room {
     r.set_role(1, StageRole::Host).unwrap();
     r
 }
-fn scene(s: HallScene) -> Action { Action::HallLights { scene: Some(s), screen_auto: None, brightness: None } }
+fn scene(s: HallScene) -> Action { Action::HallLights { scene: Some(s), screen_auto: None, brightness: None, music: None } }
 fn wait_a_second(r: &mut Room) { for _ in 0..red_native_world::TICK_HZ { r.step(); } }
 const ALL: [(HallScene, &str); 6] = [
     (HallScene::Evening, "evening"), (HallScene::Concert, "concert"), (HallScene::Cinema, "cinema"),
@@ -32,14 +32,14 @@ fn the_host_and_the_dj_choose_the_scene_nobody_else() {
     r.set_role(3, StageRole::Operator).unwrap();
     for actor in [3, 4] {
         assert_eq!(r.action(actor, scene(HallScene::Dance)).unwrap_err(), "host_required", "actor {actor}");
-        assert_eq!(r.action(actor, Action::HallLights { scene: None, screen_auto: Some(true), brightness: None }).unwrap_err(), "host_required");
+        assert_eq!(r.action(actor, Action::HallLights { scene: None, screen_auto: Some(true), brightness: None, music: None }).unwrap_err(), "host_required");
     }
     assert_eq!(r.action(9, scene(HallScene::Dance)).unwrap_err(), "not_joined");
     assert_eq!(r.snapshot()["hall_lights"]["scene"], "evening");
     // 2.30: the DJ chooses the scene; the screen switch and the brightness stay the host's (also within one request).
-    assert_eq!(r.action(2, Action::HallLights { scene: None, screen_auto: Some(true), brightness: None }).unwrap_err(), "host_required");
-    assert_eq!(r.action(2, Action::HallLights { scene: None, screen_auto: None, brightness: Some(50) }).unwrap_err(), "host_required");
-    assert_eq!(r.action(2, Action::HallLights { scene: Some(HallScene::Dance), screen_auto: None, brightness: Some(50) }).unwrap_err(), "host_required");
+    assert_eq!(r.action(2, Action::HallLights { scene: None, screen_auto: Some(true), brightness: None, music: None }).unwrap_err(), "host_required");
+    assert_eq!(r.action(2, Action::HallLights { scene: None, screen_auto: None, brightness: Some(50), music: None }).unwrap_err(), "host_required");
+    assert_eq!(r.action(2, Action::HallLights { scene: Some(HallScene::Dance), screen_auto: None, brightness: Some(50), music: None }).unwrap_err(), "host_required");
     assert_eq!(r.snapshot()["hall_lights"], json!({"scene":"evening","screen_auto":false,"brightness":100}));
     r.action(2, scene(HallScene::Dance)).unwrap();
     assert_eq!(r.snapshot()["hall_lights"]["scene"], "dance");
@@ -64,9 +64,11 @@ fn the_world_says_it_lets_the_dj_and_keeps_the_music_mode() {
     assert_eq!(r.snapshot()["hall_music"], "calm");
     r.set_role(2, StageRole::Dj).unwrap();
     r.set_role(3, StageRole::Operator).unwrap();
-    let music = |m: &str| -> Action { serde_json::from_value(json!({"action":"hall_music","mode":m})).unwrap() };
+    let music = |m: &str| -> Action { serde_json::from_value(json!({"action":"hall_lights","music":m})).unwrap() };
     for actor in [3, 4] { assert_eq!(r.action(actor, music("off")).unwrap_err(), "host_required"); }
-    assert!(serde_json::from_value::<Action>(json!({"action":"hall_music","mode":"disco"})).is_err());
+    assert!(serde_json::from_value::<Action>(json!({"action":"hall_lights","music":"disco"})).is_err());
+    // Only on its own: with a scene or the screen in the same request it is refused.
+    assert_eq!(r.action(1, serde_json::from_value(json!({"action":"hall_lights","music":"off","scene":"dance"})).unwrap()).unwrap_err(), "invalid_hall_lights");
     let rev = r.snapshot()["revision"].as_u64().unwrap();
     r.action(2, music("lively")).unwrap();
     assert_eq!(r.snapshot()["hall_music"], "lively");
@@ -102,7 +104,7 @@ fn one_change_a_second() {
     r.action(1, scene(HallScene::Concert)).unwrap();
     for _ in 1..red_native_world::TICK_HZ { r.step(); }
     assert_eq!(r.action(1, scene(HallScene::Dance)).unwrap_err(), "hall_lights_too_fast");
-    assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: Some(50) }).unwrap_err(), "hall_lights_too_fast");
+    assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: Some(50), music: None }).unwrap_err(), "hall_lights_too_fast");
     // Asking for what is already so is no change, and no refusal.
     let revision = r.revision;
     r.action(1, scene(HallScene::Concert)).unwrap();
@@ -115,10 +117,10 @@ fn one_change_a_second() {
 #[test]
 fn brightness_and_the_screen_switch() {
     let mut r = room();
-    assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: Some(19) }).unwrap_err(), "invalid_brightness");
-    assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: Some(101) }).unwrap_err(), "invalid_brightness");
-    assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: None }).unwrap_err(), "invalid_hall_lights");
-    r.action(1, Action::HallLights { scene: None, screen_auto: Some(true), brightness: Some(60) }).unwrap();
+    assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: Some(19), music: None }).unwrap_err(), "invalid_brightness");
+    assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: Some(101), music: None }).unwrap_err(), "invalid_brightness");
+    assert_eq!(r.action(1, Action::HallLights { scene: None, screen_auto: None, brightness: None, music: None }).unwrap_err(), "invalid_hall_lights");
+    r.action(1, Action::HallLights { scene: None, screen_auto: Some(true), brightness: Some(60), music: None }).unwrap();
     wait_a_second(&mut r);
     r.action(1, scene(HallScene::Concert)).unwrap();
     // A scene keeps the switch and the brightness.
@@ -128,7 +130,7 @@ fn brightness_and_the_screen_switch() {
 #[test]
 fn late_arrivals_see_the_same_light() {
     let mut r = room();
-    r.action(1, Action::HallLights { scene: Some(HallScene::SlowDance), screen_auto: Some(true), brightness: Some(70) }).unwrap();
+    r.action(1, Action::HallLights { scene: Some(HallScene::SlowDance), screen_auto: Some(true), brightness: Some(70), music: None }).unwrap();
     for _ in 0..10 { r.step(); }
     r.join(7, "late".into()).unwrap();
     assert_eq!(r.snapshot()["hall_lights"], json!({"scene":"slow_dance","screen_auto":true,"brightness":70}));
@@ -140,7 +142,7 @@ fn late_arrivals_see_the_same_light() {
 #[test]
 fn the_light_survives_a_restart() {
     let mut r = room();
-    r.action(1, Action::HallLights { scene: Some(HallScene::Cinema), screen_auto: Some(true), brightness: Some(40) }).unwrap();
+    r.action(1, Action::HallLights { scene: Some(HallScene::Cinema), screen_auto: Some(true), brightness: Some(40), music: None }).unwrap();
     let text = serde_json::to_string(&r.saved()).unwrap();
     let back: SavedRoom = serde_json::from_str(&text).unwrap();
     let mut again = Room::restore(back, Arc::new(map()), 2).unwrap();
