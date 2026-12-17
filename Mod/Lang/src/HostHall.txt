@@ -1,0 +1,44 @@
+= Ведущий выключил голоса в зале
+> The host has muted the voices in the hall
+= Ведущий сделал зал тише: голоса {0}%
+> The host turned the hall down: voices at {0}%
+= Сцена закрыта ведущим — вас проводили в зал
+> The host has closed the stage — you were shown back into the hall
+= Сцена закрыта ведущим
+> The stage is closed by the host
+= ГОЛОСА В ЗАЛЕ
+> HALL VOICES
+= тихо
+> mute
+= Закрыть
+> Close
+= Открыть
+> Open
+= СЦЕНА ЗАКРЫТА
+> STAGE CLOSED
+= СЦЕНА ОТКРЫТА
+> STAGE OPEN
+= Голоса в зале снова как обычно
+> Voices in the hall are back to normal
+= Зал без голосов — так решил ведущий
+> The host has muted the hall's voices
+= Ведущий приглушил зал: голоса {0}%
+> The host turned the hall down: voices {0}%
+= ЗАЛ
+> HALL
+= Голоса гостей
+> Guests' voices
+= Тихо
+> Mute
+= кроме ведущего, диджея и тех, кто на сцене
+> not the host, the DJ or anyone on stage
+= Сцена
+> Stage
+= Закрыть сцену
+> Close stage
+= Открыть сцену
+> Open stage
+= Закрыта — только ведущий и диджей
+> Closed — host and DJ only
+= Открыта — заходят все
+> Open — anyone may go up
