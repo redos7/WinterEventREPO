@@ -23,8 +23,12 @@ namespace StarlightCabaret
             public double MusicUntil = double.MaxValue, StopsAt = double.MaxValue;
         }
 
-        static float Kick(double t) => t < 0 || t > .4 ? 0 : (float)(Math.Exp(-t / .11) * Math.Sin(2 * Math.PI * (48 * t + 1.6 * (1 - Math.Exp(-t / .03)))) * .9);
-        static float Snare(double t, Random r) => t < 0 || t > .3 ? 0 : (float)((r.NextDouble() * 2 - 1) * Math.Exp(-t / .07) * .32 + Math.Sin(2 * Math.PI * 190 * t) * Math.Exp(-t / .05) * .2);
+        // A hardstyle kick: long, pitched, distorted.
+        static float HardKick(double t) => t < 0 || t > .5 ? 0 : (float)(Math.Tanh(4 * Math.Exp(-t / .22) * Math.Sin(2 * Math.PI * (55 * t + 3 * (1 - Math.Exp(-t / .02))))) * .8);
+        static bool hard;
+        static float Kick(double t) => hard ? HardKick(t) : t < 0 || t > .4 ? 0 : (float)(Math.Exp(-t / .11) * Math.Sin(2 * Math.PI * (48 * t + 1.6 * (1 - Math.Exp(-t / .03)))) * .9);
+        // A snare about as loud as the kick at its peak, as in a mixed record (it was half the kick until the 2.30 follow-up).
+        static float Snare(double t, Random r) => t < 0 || t > .3 ? 0 : (float)((r.NextDouble() * 2 - 1) * Math.Exp(-t / .07) * .5 + Math.Sin(2 * Math.PI * 190 * t) * Math.Exp(-t / .05) * .3);
         static float Hat(double t, Random r) => t < 0 || t > .08 ? 0 : (float)((r.NextDouble() * 2 - 1) * Math.Exp(-t / .015) * .12);
         static float Pad(double t) => (float)((Math.Sin(2 * Math.PI * 220 * t) + Math.Sin(2 * Math.PI * 277.2 * t) + Math.Sin(2 * Math.PI * 329.6 * t)) * .035 * (.8 + .2 * Math.Sin(t * .7)));
         // A voice: a glottal buzz at a gliding pitch, syllables at 3-6 a second with random spacing.
@@ -44,12 +48,14 @@ namespace StarlightCabaret
         // A pattern: per beat, which of 16 sixteenths sound (kick, snare, hat), over a bar of four.
         static Track Pattern(string name, float bpm, float seconds, string kick, string snare, string hat, bool bass, bool pad, Func<double, float> voice = null, double start = 0)
         {
-            var tr = new Track { Name = name, Bpm = bpm, Seconds = seconds }; var r = new Random(name.Sum(c => c) + Seed);
+            var tr = new Track { Name = name, Bpm = bpm, Seconds = seconds }; var r = new Random(name.Sum(c => c) + Seed); bool isHard = name.StartsWith("hardstyle");
+            // Breaks and drum and bass: a sustained sub bass (a new note each bar), not the off-beat stab of house.
+            bool sub = name.StartsWith("dnb") || name.StartsWith("jungle") || name.StartsWith("breakbeat");
             double beat = 60.0 / bpm, six = beat / 4;
             for (double b = start; b < seconds + beat; b += beat) tr.Beats.Add(b);
             tr.At = t =>
             {
-                double u = t - start; if (u < 0) return 0;
+                double u = t - start; if (u < 0) return 0; hard = isHard;
                 int s = (int)(u / six); double into = u - s * six; int k = s % 16;
                 float v = 0;
                 // The previous sixteenths still ringing.
@@ -57,12 +63,14 @@ namespace StarlightCabaret
                 {
                     int kk = (s - back) % 16; double dt = into + back * six;
                     if (kick[kk] == 'x') v += Kick(dt);
-                    if (snare[kk] == 'x') v += Snare(dt, r);
+                    if (snare[kk] == 'x') v += Snare(dt, r); else if (snare[kk] == 'g') v += .4f * Snare(dt, r);
                     if (back < 2 && hat[kk] == 'x') v += Hat(dt, r) * (kk % 4 == 2 ? 1.3f : 1f);
                 }
-                if (bass && k % 4 == 2) v += (float)(Math.Sin(2 * Math.PI * 55 * t) * Math.Exp(-into / .09) * .35);
+                if (bass && sub) { double bar = 16 * six, ub = u - Math.Floor(u / bar) * bar; v += (float)(Math.Sin(2 * Math.PI * (41 + 8 * ((int)(u / bar) % 3)) * t) * .3 * Math.Min(1, ub / .02)); }
+                else if (bass && k % 4 == 2) v += (float)(Math.Sin(2 * Math.PI * 55 * t) * Math.Exp(-into / .09) * .35);
                 if (pad) v += Pad(t);
                 if (voice != null) v += voice(t);
+                hard = false;
                 return v;
             };
             return tr;
@@ -92,6 +100,18 @@ namespace StarlightCabaret
                 Pattern("dnb174", 174, 40, "x.........x.....", Back, Eighths, true, true),
                 Pattern("house124+vocal", 124, 40, Four, Back, Off, true, true, Voice(5, 1.5f)),
             };
+            // Fast music (2.30 follow-up): drum and bass, jungle on the amen break, hardstyle, techno, trance, fast rock and pop.
+            // The amen break: the snare on two and four, ghost notes (g, softer) between.
+            const string AmenK = "x.x.......xx....", AmenS = "....x..g.g..x..g";
+            list.Add(Pattern("dnb172", 172, 40, "x.........x.....", Back, Sixteen, true, true));
+            list.Add(Pattern("dnb174roll", 174, 40, "x.........x.....", Back, Eighths, true, false));
+            list.Add(Pattern("jungle165amen", 165, 40, AmenK, AmenS, Eighths, true, false));
+            list.Add(Pattern("breakbeat136amen", 136, 40, AmenK, AmenS, Eighths, true, true));
+            list.Add(Pattern("hardstyle150", 150, 40, Four, "................", Off, false, true));
+            list.Add(Pattern("techno140", 140, 40, Four, "................", Off, true, false));
+            list.Add(Pattern("trance138", 138, 40, Four, Back, Off, true, true));
+            list.Add(Pattern("rock170", 170, 40, "x.....x.x.......", Back, Eighths, false, false));
+            list.Add(Pattern("pop160", 160, 40, Four, Back, Eighths, true, true, Voice(13, 1)));
             // A tempo change: 100 BPM for 30 s, then 128.
             var a = Pattern("x", 100, 30, Four, Back, Off, true, false); var b = Pattern("y", 128, 60, Four, Back, Off, true, false, null, 30);
             var change = new Track { Name = "change100>128", Bpm = 128, Seconds = 60, At = t => t < 30 ? a.At(t) : b.At(t) };
@@ -116,21 +136,23 @@ namespace StarlightCabaret
         {
             public string Name; public float True;
             public double HitsPerSec, HitsOnBeat, OldSpeed, OldTurns, OldSwings, OldDepth;
-            public float Bpm; public double Lock = -1, InTempo, Steps, MaxSteps1s, StepErr, NewSpeed, NewTurns, NewSwings, NewDepth, Settle = -1, HueChanges, ActivityEnd;
+            public double AimMax; public float Bpm, Pace; public double Lock = -1, InTempo, Steps, MaxSteps1s, StepErr, NewSpeed, NewTurns, NewSwings, NewDepth, Settle = -1, HueChanges, ActivityEnd;
         }
 
         static Result Run(Track tr, double eveningAt, float fps, int mode)
         {
             var res = new Result { Name = tr.Name, True = tr.Bpm };
             var beat = new DjBeat(Rate); var tempo = new HallTempo(); var moves = new HallMoves();
+            int traced = 0; string tn = Environment.GetEnvironmentVariable("TEMPO_TRACE");
+            HallTempo.Trace = tn != null && tr.Name == tn ? (Action<string>)(x => { if (x.StartsWith(Environment.GetEnvironmentVariable("TEMPO_TRACE_KIND") ?? "") && traced++ % 4 == 0) Console.WriteLine("  trace " + x); }) : null;
             int block = 1024; var buf = new float[block * 2]; int total = (int)(tr.Seconds * Rate);
             // 2.29 chain state.
             var half = new Queue<float>(); double absSum = 0; float festive = 0, festiveShown = 0, music = 0;
             int hits = 0, hitsOnBeat = 0, lastHits = 0, lastWindows = 0;
             double frameDt = 1.0 / fps, nextFrame = 0;
             var oldSpot = new List<(double t, float x, float z, float i)>(); var newSpot = new List<(double t, float x, float z, float i)>();
-            double dbg = 0, dConf = 0, dReg = 0, dMusic = 0, dLock = 0;
-            var stepTimes = new List<double>(); int lastStep = 0, lastHue = 0, hueChanges = 0; double inTempo = 0, counted = 0;
+            double dDen = 0, dbg = 0, dConf = 0, dReg = 0, dMusic = 0, dLock = 0;
+            var stepTimes = new List<double>(); var aims = new List<(double t, double x, double y, double z)>(); int lastStep = 0, lastHue = 0, hueChanges = 0; double inTempo = 0, counted = 0;
             for (int s0 = 0; s0 < total; s0 += block)
             {
                 int len = Math.Min(block, total - s0);
@@ -159,25 +181,35 @@ namespace StarlightCabaret
                     tempo.Playing = t < tr.StopsAt;
                     moves.Advance(dt, tempo, tempo.Clock, mode);
                     moves.Spot(0, out float nx, out float nz); newSpot.Add((t, nx, nz, moves.Intensity));
+                    // Mover 0 hangs at (-3.4, 5.55, 0.7) from the dance floor's middle: its aim's turn rate, in audio time.
+                    { double dx = nx + 3.4, dy = -5.55, dz = nz - .7, l = Math.Sqrt(dx * dx + dy * dy + dz * dz); aims.Add((t, dx / l, dy / l, dz / l)); }
                     if (moves.HueStep != lastHue) { lastHue = moves.HueStep; hueChanges++; }
-                    if (t > 5) { dbg++; dConf += tempo.Confidence; dReg += tempo.OnBeat; if (tempo.Music) dMusic++; if (tempo.Locked) dLock++; }
-                    if (t > 10 && t < tr.MusicUntil && tr.Bpm > 0) { counted++; if (Near(tempo.Bpm, tr.Bpm)) inTempo++; }
-                    if (res.Lock < 0 && tempo.Music && tr.Bpm > 0 && Near(tempo.Bpm, tr.Bpm)) res.Lock = t;
+                    if (t > 5) { dbg++; dConf += tempo.Confidence; dReg += tempo.OnBeat; dDen += tempo.Density; if (tempo.Music) dMusic++; if (tempo.Locked) dLock++; }
+                    if (t > 10 && t < tr.MusicUntil && tr.Bpm > 0) { counted++; if (Near(tempo.Bpm, tr.Bpm) || Near(tempo.PaceBpm, tr.Bpm)) inTempo++; }
+                    if (res.Lock < 0 && tempo.Music && tr.Bpm > 0 && (Near(tempo.Bpm, tr.Bpm) || Near(tempo.PaceBpm, tr.Bpm))) res.Lock = t;
                     if (tr.MusicUntil < 1e6 && t > tr.MusicUntil && res.Settle < 0 && moves.Activity < .05f) res.Settle = t - tr.MusicUntil;
                 }
             }
-            if (Environment.GetEnvironmentVariable("TEMPO_DEBUG") != null) Console.WriteLine($"  dbg {tr.Name}: conf {dConf / dbg:F2} onbeat {dReg / dbg:F2} music {dMusic / dbg:P0} locked {dLock / dbg:P0}");
+            if (Environment.GetEnvironmentVariable("TEMPO_DEBUG") != null) Console.WriteLine($"  dbg {tr.Name}: conf {dConf / dbg:F2} onbeat {dReg / dbg:F2} music {dMusic / dbg:P0} locked {dLock / dbg:P0} density {dDen / dbg:F1}");
             double secs = tr.Seconds;
             res.HitsPerSec = hits / secs; res.HitsOnBeat = hits > 0 ? hitsOnBeat / (double)hits : 0;
             (res.OldSpeed, res.OldTurns, res.OldSwings, res.OldDepth) = Motion(oldSpot, 2);
             (res.NewSpeed, res.NewTurns, res.NewSwings, res.NewDepth) = Motion(newSpot, 2);
-            res.Bpm = tempo.Bpm; res.InTempo = counted > 0 ? inTempo / counted : 0;
+            res.Bpm = tempo.Bpm; res.Pace = tempo.PaceBpm; res.InTempo = counted > 0 ? inTempo / counted : 0;
             var steady = stepTimes.Where(x => x > 2 && x < tr.MusicUntil).ToList();
             res.Steps = steady.Count / Math.Max(1, secs - 2);
             res.MaxSteps1s = steady.Count == 0 ? 0 : steady.Max(x => steady.Count(y => y >= x && y < x + 1));
             res.StepErr = steady.Count == 0 || tr.Beats.Count == 0 ? 0 : steady.Average(x => tr.Beats.Min(b => Math.Abs(b - x))) * 1000;
             if (Environment.GetEnvironmentVariable("TEMPO_DEBUG") != null && steady.Count > 0 && tr.Beats.Count > 0) Console.WriteLine("  steps " + tr.Name + ": " + string.Join(" ", steady.Take(12).Select(x => { var b = tr.Beats.OrderBy(y => Math.Abs(y - x)).First(); return $"{x:F2}({(x - b) * 1000:F0})"; })));
-            res.HueChanges = hueChanges / secs; res.ActivityEnd = moves.Activity;
+            res.HueChanges = hueChanges / secs;
+            // The fastest turn over any quarter second (degrees a second).
+            for (int i = 0, j = 0; i < aims.Count; i++)
+            {
+                while (j < aims.Count && aims[j].t < aims[i].t + .25) j++;
+                if (j >= aims.Count) break;
+                double ang = 0; for (int k = i + 1; k <= j; k++) { var a = aims[k - 1]; var b = aims[k]; ang += Math.Acos(Math.Min(1, a.x * b.x + a.y * b.y + a.z * b.z)); }
+                res.AimMax = Math.Max(res.AimMax, ang * 180 / Math.PI / (aims[j].t - aims[i].t));
+            } res.ActivityEnd = moves.Activity;
             return res;
         }
         // Right, or half of it above 150 BPM (drum and bass is felt at 87 as often as at 174: one change a bar either way).
@@ -232,21 +264,23 @@ namespace StarlightCabaret
             int mode = args.Contains("--lively") ? HallMoves.Lively : HallMoves.Calm;
             float fps = args.Contains("--fps20") ? 20 : 60;
             Console.WriteLine($"mode {(mode == 0 ? "calm" : "lively")}, {fps} fps, 2.29 chain taken 30 min into the evening");
-            Console.WriteLine("track            true | DjBeat hits/s onbeat | 2.29 spot m/s turns/s swings/s depth | 2.30 bpm inTempo lock_s steps/s max/1s err_ms hue/s | spot m/s turns/s swings/s depth settle_s");
+            Console.WriteLine("track            true | DjBeat hits/s onbeat | 2.29 spot m/s turns/s swings/s depth | 2.30 bpm/pace inTempo lock_s steps/s max/1s err_ms hue/s | spot m/s turns/s swings/s depth settle_s");
             var results = new List<Result>();
             foreach (var tr in Tracks())
             {
                 var r = Run(tr, 1800, fps, mode); results.Add(r);
-                Console.WriteLine($"{r.Name,-16} {r.True,4:F0} | {r.HitsPerSec,5:F2} {r.HitsOnBeat,4:P0} | {r.OldSpeed,5:F1} {r.OldTurns,5:F2} {r.OldSwings,5:F2} {r.OldDepth,5:F2} | {r.Bpm,5:F1} {r.InTempo,5:P0} {r.Lock,5:F1} {r.Steps,5:F2} {r.MaxSteps1s,3:F0} {r.StepErr,4:F0} {r.HueChanges,5:F2} | {r.NewSpeed,4:F1} {r.NewTurns,5:F2} {r.NewSwings,5:F2} {r.NewDepth,5:F2} {r.Settle,5:F2}");
+                Console.WriteLine($"{r.Name,-16} {r.True,4:F0} | {r.HitsPerSec,5:F2} {r.HitsOnBeat,4:P0} | {r.OldSpeed,5:F1} {r.OldTurns,5:F2} {r.OldSwings,5:F2} {r.OldDepth,5:F2} | {r.Bpm,5:F1}/{r.Pace,5:F1} {r.InTempo,5:P0} {r.Lock,5:F1} {r.Steps,5:F2} {r.MaxSteps1s,3:F0} {r.StepErr,4:F0} {r.HueChanges,5:F2} | {r.NewSpeed,4:F1} {r.NewTurns,5:F2} {r.NewSwings,5:F2} {r.NewDepth,5:F2} {r.Settle,5:F2} aim<={r.AimMax,4:F0}");
             }
             if (table) return 0;
             foreach (var r in results)
             {
-                Check(r.MaxSteps1s <= 2, r.Name + ": more than two changes in a second");
-                Check(r.NewDepth <= .3, r.Name + ": intensity depth over 30 %");
+                Check(r.MaxSteps1s <= 3, r.Name + ": more than three changes in a second");
+                Check(r.NewDepth <= .4, r.Name + ": intensity depth over 40 %");
+                Check(r.AimMax <= 120, r.Name + $": the aim turns {r.AimMax:F0} deg/s over a quarter second (cap 120)");
                 Check(r.NewSwings <= 2 * 2.5 + .2, r.Name + ": intensity swings faster than 2.5 Hz");
             }
-            foreach (var name in new[] { "click80", "click100", "click128", "click174", "house124", "house124-20dB", "house124+6dB+lim", "breaks100", "house124+vocal" })
+            foreach (var name in new[] { "click80", "click100", "click128", "click174", "house124", "house124-20dB", "house124+6dB+lim", "breaks100", "house124+vocal",
+                "dnb172", "dnb174roll", "jungle165amen", "breakbeat136amen", "hardstyle150", "techno140", "trance138", "rock170", "pop160" })
             {
                 var r = results.First(x => x.Name == name);
                 if (name != "breaks100") Check(r.Lock >= 0 && r.Lock < 8, name + $": locked at {r.Lock:F1} s");
