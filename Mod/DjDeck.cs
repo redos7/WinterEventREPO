@@ -60,7 +60,9 @@ namespace StarlightCabaret
         // ---- the decks
         internal sealed class Side{internal Track Track,Coming;internal bool Loading,Fresh,Listen;internal float Headphones=1f;internal int Generation;internal string Error;}
         internal static readonly Side[] Sides={new Side(),new Side()};
-        internal static DjMixer Mixer{get{if(DjMixer.Live==null){DjMixer.Live=new DjMixer();Settings();Apply();}return DjMixer.Live;}}
+        // (2.30) The host that pumps the mix is made with it: made only by a track's load, a DJ at the desk with no track
+        // yet had a dead microphone (no block was mixed, none sent).
+        internal static DjMixer Mixer{get{if(DjMixer.Live==null){DjMixer.Live=new DjMixer();Settings();Apply();}if(!host){var _=Host;}return DjMixer.Live;}}
         static DjDeskHost Host{get{if(!host){var go=new GameObject("Starlight Cabaret DJ desk");UnityEngine.Object.DontDestroyOnLoad(go);host=go.AddComponent<DjDeskHost>();}return host;}}
         static DjDeskHost host;
         internal static string Name(int deck)=>deck==0?"A":"B";
