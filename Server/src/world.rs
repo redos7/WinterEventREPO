@@ -535,6 +535,10 @@ pub(crate) struct Player {
     // whether the adapter is to close their connection.
     gain: u8,
     removed: bool,
+    /// (2.30, players_kick.rs) The host's reason, said to the one removed; the smoothed ping they report and when.
+    removed_reason: String,
+    ping: Option<f32>,
+    ping_at: u64,
 }
 /// A player who has thrown themselves down (the stock game's tumble): a loose body that rolls where
 /// it was going until they get up.
@@ -765,6 +769,8 @@ pub struct Room {
     fireworks_seconds: u8,
     /// (2.30) The host's hall hush and stage lock (host_hall.rs); not checkpointed.
     host_hall: HostHall,
+    /// (2.30, players_kick.rs) Names the host removed, and the tick until which they may not come back; not checkpointed.
+    kicked: BTreeMap<String, u64>,
     dj_track: Option<DjTrack>,
     /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
     dj_track_at: Option<u64>,
@@ -915,6 +921,7 @@ impl Room {
             fireworks_until: 0,
             fireworks_seconds: default_fireworks_seconds(),
             host_hall: HostHall::default(),
+            kicked: BTreeMap::new(),
             dj_track: None,
             dj_track_at: None,
             hall: HallLightState::default(),
@@ -990,6 +997,7 @@ impl Room {
         if self.players.contains_key(&actor) {
             return Err("actor_already_joined".into());
         }
+        self.kick_blocked(&name)?;
         if self.players.len() >= HUMAN_LIMIT {
             // Who is taking the room when somebody is turned away (rare; a full house is worth one line).
             let mut held: Vec<(i32, &str)> = self.players.iter().map(|(a, p)| (*a, p.name.as_str())).collect();
@@ -1077,6 +1085,9 @@ impl Room {
                 envelope_logged: 0,
                 gain: 100,
                 removed: false,
+                removed_reason: String::new(),
+                ping: None,
+                ping_at: 0,
                 grab: None,
                 hand_prop: None,
                 thrown: None,
@@ -1123,6 +1134,10 @@ impl Room {
             return Err("invalid_input".into());
         }
         let p = self.players.get_mut(&actor).ok_or("not_joined")?;
+        // (2.30) Removed by the host: the adapter is closing the connection; nothing they send moves them meanwhile.
+        if p.removed {
+            return Ok(());
+        }
         if (input.seq.wrapping_sub(p.last_seq) as i32) <= 0 {
             return Err("stale_input".into());
         }
@@ -1164,6 +1179,9 @@ impl Room {
     }
     pub fn action(&mut self, actor: i32, action: Action) -> Result<()> {
         let p = self.players.get(&actor).ok_or("not_joined")?;
+        if p.removed {
+            return Err("removed".into());
+        }
         let position = self.physics.bodies[p.body].translation();
         if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
         match action {
@@ -2134,6 +2152,11 @@ impl Room {
             if let Some(hand) = self.hand_prop_sample(p, &props) {
                 row["hand_prop"] = hand;
             }
+            // (2.30, players_kick.rs) The ping each player reports (null until the first report), and the host's reason.
+            row["ping"] = p.ping.map_or(Value::Null, |ms| json!(ms.round() as u32));
+            if p.removed {
+                row["removed_reason"] = json!(p.removed_reason);
+            }
             // Ground contact alone does not imply a jump surface. Keep the existing motor layout.
             if p.grounded && !p.launch {
                 row["launch"] = json!(false);
@@ -2162,7 +2185,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","kick"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["host_hall"] = self.host_hall_snapshot();
         state["props"] = Value::Array(props);
@@ -3090,6 +3113,7 @@ mod envelope_regression {
 include!("stage_roles.rs");
 include!("hall_lights.rs");
 include!("host_hall.rs");
+include!("players_kick.rs");
 include!("props.rs");
 include!("hinge.rs");
 include!("drinks.rs");
@@ -3397,3 +3421,6 @@ mod fence_tests;
 #[cfg(test)]
 #[path = "host_hall_tests.rs"]
 mod host_hall_tests;
+#[cfg(test)]
+#[path = "players_kick_tests.rs"]
+mod players_kick_tests;

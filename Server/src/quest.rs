@@ -461,7 +461,14 @@ pub enum QuestCommand {
     /// (nor riding for one) is brought back to the hall. Stage roles stay where they are.
     Gather,
     /// Have a player's connection closed. They may come back; this is for the one who will not stop.
-    Remove { actor: i32 },
+    Remove {
+        actor: i32,
+        /// (2.30) Said to the one removed (a world that announces "kick").
+        #[serde(default)]
+        reason: String,
+    },
+    /// (2.30, players_kick.rs) Any player's own round trip in ms; not a host command (checked before the host test).
+    Ping { ms: u32 },
     /// How hard the rooms started from now on are (a running room keeps its own).
     Difficulty { level: Difficulty },
     /// The snow fight (2.25), 0 off .. 3 wild, as `Action::SnowFight`; here too because the Luxon adapter forwards
@@ -999,6 +1006,9 @@ impl Room {
         }
     }
     pub fn quest_command(&mut self, actor: i32, command: QuestCommand) -> Result<()> {
+        if let QuestCommand::Ping { ms } = command {
+            return self.ping_report(actor, ms);
+        }
         if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
             return Err("host_required".into());
         }
@@ -1259,12 +1269,8 @@ impl Room {
                     self.quest_to_hall(who);
                 }
             }
-            QuestCommand::Remove { actor: who } => {
-                if who == actor {
-                    return Err("invalid_target".into());
-                }
-                self.players.get_mut(&who).ok_or("not_joined")?.removed = true;
-            }
+            QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
+            QuestCommand::Ping { ms } => return self.ping_report(actor, ms),
             QuestCommand::Difficulty { level } => {
                 self.quest_def()?;
                 self.quest.difficulty = level;
