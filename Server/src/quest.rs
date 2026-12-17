@@ -467,6 +467,10 @@ pub enum QuestCommand {
     /// The snow fight (2.25), 0 off .. 3 wild, as `Action::SnowFight`; here too because the Luxon adapter forwards
     /// only the action names it knows, and `quest` is one of them.
     SnowFight { level: u8 },
+    /// (2.30) How loud the main hall's voices are heard, percent (host_hall.rs): 100 as they are, 0 silent.
+    HallHush { level: u8 },
+    /// (2.30) Only the host and the DJ on the stage (host_hall.rs STAGE_ALLOWED) while on.
+    StageLock { on: bool },
 }
 /// The evening as it is checkpointed (see `Room::saved`): the clock, team names, results, and people by
 /// name with their team and score. Actor numbers do not survive a restart, or even a reconnect; a name
@@ -1266,6 +1270,8 @@ impl Room {
                 self.quest.difficulty = level;
             }
             QuestCommand::SnowFight { level } => return self.snow_fight(actor, level),
+            QuestCommand::HallHush { level } => return self.hall_hush(actor, level),
+            QuestCommand::StageLock { on } => return self.stage_lock(actor, on),
         }
         self.revision += 1;
         Ok(())
