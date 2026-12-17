@@ -72,7 +72,7 @@ namespace StarlightCabaret
             // Back (the page's own button) at the top right; the live transport under what plays now: the microphone at
             // the left, previous / play-pause of the deck on air / next / automix in the middle, stop alone at the right.
             template.resizeButton=true;template.transform.SetParent(layer,false);
-            back=Line("back",W/2-20,H/2-26,.6f,Strip.Align.Right);back.Use(template,L.T("Назад"),Close);
+            back=Line("back",W/2-20,H/2-26,.66f,Strip.Align.Right);back.Use(template,L.T("Назад"),Close);
             mixKeys=Line("mixer",Left,TransportY,.66f,Strip.Align.Left);mixKeys.Add("",()=>DjDeck.MicToggle());mixKeys.Hint(0,"M");
             talk=Text("Talk",Left+100,TransportY,130,12,10,Go,TextAlignmentOptions.MidlineLeft);mixKeys.Texts.Add(talk);
             bottom=Line("bottom",12,TransportY,.66f,Strip.Align.Centre);
@@ -111,7 +111,7 @@ namespace StarlightCabaret
             internal float Width{get;private set;}
             /// A key's name, small under its button (the key does the same as the press).
             readonly List<(MenuButton button,TextMeshProUGUI text)> hints=new List<(MenuButton,TextMeshProUGUI)>();
-            internal void Hint(int i,string key){var t=desk.Text("Key "+key,0,0,60,9,8,DeskKit.Dim,TextAlignmentOptions.Center,parent);t.text=key;hints.Add((Buttons[i],t));Lay();}
+            internal void Hint(int i,string key){var t=desk.Text("Key "+key,0,0,60,10,9.5f,DeskKit.Dim,TextAlignmentOptions.Center,parent);t.text=key;hints.Add((Buttons[i],t));Lay();}
             internal Strip(DjDesk desk,string name,float x,float y,float scale,Align align,Transform parent=null){this.desk=desk;Name=name;this.x=x;this.y=y;this.scale=scale;this.align=align;this.parent=parent?parent:desk.layer;}
             internal MenuButton Add(string label,UnityAction action){var b=Instantiate(desk.template,parent,false);b.name="DJ "+label;return Use(b,label,action);}
             internal MenuButton Use(MenuButton b,string label,UnityAction action)
@@ -130,10 +130,8 @@ namespace StarlightCabaret
                 {
                     var r=(RectTransform)shown[i].transform;
                     CabaretPauseMenu.Pin(r,new Vector3(at+r.pivot.x*widths[i],y+(r.pivot.y-.5f)*r.sizeDelta.y*scale,0));
-                    foreach(var h in hints)if(h.button==shown[i])Place(h.text.rectTransform,at+widths[i]/2-30,y-15-10.5f,60,21);
                     at+=widths[i]+gap*scale;
                 }
-                foreach(var h in hints)DeskKit.Show(h.text,h.button.gameObject.activeSelf);
                 Snap();
             }
             /// One baseline for the line: each label's own (a word whose letters come from another font sits otherwise
@@ -145,6 +143,14 @@ namespace StarlightCabaret
                 {
                     float line=desk.Baseline(Label(b));if(float.IsNaN(line))continue;if(float.IsNaN(target)){target=line;continue;}
                     var r=(RectTransform)b.transform;if(Mathf.Abs(target-line)>.01f)CabaretPauseMenu.Pin(r,r.localPosition+Vector3.up*(target-line));
+                }
+                // The keys' names under their buttons: in the middle of each button's label as drawn.
+                foreach(var h in hints)
+                {
+                    bool on=h.button.gameObject.activeSelf;DeskKit.Show(h.text,on);if(!on)continue;
+                    var label=Label(h.button);label.ForceMeshUpdate();var bounds=label.textBounds;var c=new Vector3[4];((RectTransform)h.button.transform).GetWorldCorners(c);
+                    float mid=desk.layer.InverseTransformPoint(label.rectTransform.TransformPoint(bounds.center)).x,bottom=desk.layer.InverseTransformPoint(c[0]).y;
+                    Place(h.text.rectTransform,mid-30,bottom-2-16,60,22);
                 }
                 if(float.IsNaN(target))return;
                 foreach(var t in Texts){if(!t||!t.isActiveAndEnabled)continue;float line=desk.Baseline(t);if(!float.IsNaN(line)&&Mathf.Abs(target-line)>.01f)t.rectTransform.anchoredPosition+=Vector2.up*(target-line);}

@@ -2046,7 +2046,7 @@
   },
   "djdesk.994cca22": {
    "ru": "Слушаю",
-   "en": "Cueing"
+   "en": "Listening"
   },
   "djdesk.9c46a3fc": {
    "ru": "Микрофон",
@@ -2066,7 +2066,7 @@
   },
   "djdesk.b09bf87f": {
    "ru": "Слушать",
-   "en": "Cue"
+   "en": "Listen"
   },
   "djdesk.b68b4e2b": {
    "ru": "Вы не за пультом — зал не слышит. Встаньте за пульт: F",
@@ -2147,6 +2147,10 @@
   "djhud.14c37a8f": {
    "ru": "Не за пультом",
    "en": "Not at the desk"
+  },
+  "djhud.1b194a63": {
+   "ru": "Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее\n[M] микрофон\n[Стрелки] кроссфейдер / музыка",
+   "en": "DJ: [E] desk · [F] step away\n[Space] play/pause · [N] next\n[M] mic\n[Arrows] crossfader / music"
   },
   "djhud.3266c188": {
    "ru": "Ничего не играет — [E] пульт",

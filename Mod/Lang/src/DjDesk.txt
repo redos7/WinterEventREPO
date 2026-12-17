@@ -83,7 +83,7 @@
 = Очистить
 > Clear
 = Слушаю
-> Cueing
+> Listening
 = Микрофон
 > Microphone
 = выкл
@@ -93,7 +93,7 @@
 = Пульт только для диджея
 > The desk is for the DJ only
 = Слушать
-> Cue
+> Listen
 = Вы не за пультом — зал не слышит. Встаньте за пульт: F
 > You're not at the desk — the hall can't hear you. Step up to the desk: F
 = Папка
