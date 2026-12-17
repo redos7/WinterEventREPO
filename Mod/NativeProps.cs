@@ -635,7 +635,7 @@ namespace StarlightCabaret
             struct Step{internal int K;internal Vector3 P,V,W,F,T,Pull,Kick,Fling,Eye,PinAt;internal Quaternion Q,Turn;internal bool Held,Pulling,Standing,Flings,Pinned;}
             internal int Index=-1;internal bool Confirmed;
             Item item;Vector3 p,v,w,force,torque,local,inertia,size,pull,kick,flung,before;Quaternion q=Quaternion.identity,turn=Quaternion.identity,beforeTurn=Quaternion.identity;
-            bool held,pulling,rolls,curling,contact,throwing,touched;float flungAt,mass,acc,loose,lift;int k,first,mismatch;
+            bool held,pulling,rolls,curling,contact,throwing,touched,thrownBall,flungKnown;float flungAt,mass,acc,loose,lift;int k,first,mismatch;
             readonly Step[] steps=new Step[128];
             readonly uint[] sentSeq=new uint[256];readonly int[] sentStep=new int[256];int sentNext,sentCount;
             readonly ulong[] ackTick=new ulong[64];readonly uint[] ackSeq=new uint[64];int ackNext,ackCount;
@@ -701,7 +701,7 @@ namespace StarlightCabaret
                 // (A throw counts for the release that follows it at once; a refused one's hand opens later, as a stock release.)
                 if(throwing&&Time.unscaledTime-flungAt>.5f)throwing=false;
                 if(!throwing)kick+=Vector3.ClampMagnitude(puller-point,GrabForceMax)*Mathf.Max(mass*1.5f,1)*.5f/mass;
-                held=false;loose=0;touched=false;
+                held=false;loose=0;touched=false;thrownBall=false;flungKnown=false;
             }
             internal void End(NativeProps owner,bool smooth)
             {
@@ -743,11 +743,15 @@ namespace StarlightCabaret
                     Simulate(owner,ref s,p,q,v,w,force,torque);
                     before=p;beforeTurn=q;p=s.P;q=s.Q;v=s.V;w=s.W;force=s.F;torque=s.T;steps[k%steps.Length]=s;k++;
                     if(!held)loose+=Tick;
+                    // (2.30, snow.rs snow_thrown) A snowball that left the hand at a throw's pace, not along the ground, is thrown: it
+                    // bursts on the first thing it meets. Told by the first step out of the hand, a little over the server's line
+                    // (2.5 m/s) so that a near thing is left to the server; only against a world that does so (Implements).
+                    if(snow&&radius>0&&!held&&!flungKnown){flungKnown=true;thrownBall=radius<.17f&&s.V.magnitude>=2.8f&&!owner.Grounded(item,p,radius,s.V)&&NativeCabaretClient.Implements("snow_shatter");}
                     // (2.25) Flying at somebody: drawn guests have no body here, so the server's test of whom it touched is made
                     // here too (SnowHits.Touch); one that comes at them hard enough to break breaks on them, as the server has it.
                     if(snow&&radius>0&&!held&&!s.Pinned&&!touched&&loose>=Tick*1.5f&&SnowHits.Touch(before,s.P,lastV,radius,out var direct)){touched=true;
                         float needed=5.5f*Mathf.Sqrt(.17f/Mathf.Max(radius,.17f)),pace=lastV.magnitude;
-                        if(direct&&pace>needed*1.06f){Snowmen.EarlyBreak(item.Index,s.P,lastV*.4f,radius,1+(pace>needed*4/3f?1:0)+(pace>needed*5/3f?1:0),true);broke=true;break;}}
+                        if(direct&&(pace>needed*1.06f||thrownBall)){Snowmen.EarlyBreak(item.Index,s.P,lastV*.4f,radius,1+(pace>needed*4/3f?1:0)+(pace>needed*5/3f?1:0),true);broke=true;break;}}
                     if(snow&&radius>0&&!held&&!s.Pinned&&Breaks(owner,lastV,s)){broke=true;break;}
                 }
                 // Broken: what is drawn of it now is its burst (Snowmen); the server's word on it is taken as it comes.
@@ -766,8 +770,10 @@ namespace StarlightCabaret
                 bool below=blow.y>.7f*blow.magnitude,soft=below&&(Snowmen.Snowy(s.P+Vector3.down*r)||owner.LumpBelow(item,s.P,r));
                 float needed=(soft?9f:5.5f)*Mathf.Sqrt(.17f/Mathf.Max(r,.17f));
                 bool rolled=!aloft&&before<6,stopped=speed<before*.75f||!soft&&blow.magnitude>before*.45f;
+                // (2.30) Thrown, a snowball bursts on whatever it meets, however slowly (snow.rs SNOW_FLUNG_BLOW .6 m/s; here .8).
+                bool hit=thrownBall&&loose>=Tick*1.5f&&(blow.magnitude>.8f||aloft&&grounded);
                 // (A little over the server's line: a near thing is left to the server rather than drawn broken and back.)
-                if(rolled||!stopped||before<needed*1.06f||loose<Tick*1.5f)return false;
+                if(!hit&&(rolled||!stopped||before<needed*1.06f||loose<Tick*1.5f))return false;
                 int level=1+(before>needed*4/3f?1:0)+(before>needed*5/3f?1:0);
                 Snowmen.EarlyBreak(item.Index,s.P,s.V,r,level,true);
                 return true;
