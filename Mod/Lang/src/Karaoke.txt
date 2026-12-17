@@ -198,3 +198,7 @@
 > remove the song from the list
 = файлов нет
 > no files
+= ИТОГИ
+> RESULTS
+= Караоке: зал тише, голоса {0}%
+> Karaoke: the hall is quieter, voices at {0}%

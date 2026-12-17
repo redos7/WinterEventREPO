@@ -157,34 +157,34 @@ namespace StarlightCabaret
             canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=6;
             var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
             // The singer: at the top in the middle, clear of the purse (top right), the health (top left) and the slots.
-            hud=Plate("Karaoke singer",new Vector2(.5f,1),new Vector2(0,-16),new Vector2(LaneW+40,186));
-            hudTitle=Text("Title",hud,new Vector2(-150,74),new Vector2(LaneW-300,22),15,new Color(1f,.92f,.75f),TextAlignmentOptions.Left);
-            hudScore=Text("Score",hud,new Vector2(LaneW/2-90,72),new Vector2(200,28),24,new Color(1f,.84f,.42f),TextAlignmentOptions.Right);
-            hudRating=Text("Rating",hud,new Vector2(LaneW/2-90,50),new Vector2(200,18),13,new Color(.75f,.95f,.75f),TextAlignmentOptions.Right);
-            laneBack=Box("Lane",hud,new Vector2(0,6),new Vector2(LaneW,LaneH),new Color(.12f,.14f,.2f,.75f));lane=(RectTransform)laneBack.transform;
+            hud=Plate("Karaoke singer",new Vector2(.5f,1),new Vector2(0,-12),new Vector2(LaneW+40,222));
+            hudTitle=Text("Title",hud,new Vector2(-130,90),new Vector2(LaneW-260,26),19,new Color(1f,.92f,.75f),TextAlignmentOptions.Left);
+            hudScore=Text("Score",hud,new Vector2(LaneW/2-100,90),new Vector2(220,32),30,new Color(1f,.84f,.42f),TextAlignmentOptions.Right);
+            hudRating=Text("Rating",hud,new Vector2(-LaneW/2+130,-12+LaneH/2+12),new Vector2(240,20),16,new Color(.75f,.95f,.75f),TextAlignmentOptions.Left);
+            laneBack=Box("Lane",hud,new Vector2(0,14),new Vector2(LaneW,LaneH),new Color(.12f,.14f,.2f,.75f));lane=(RectTransform)laneBack.transform;
             for(int i=1;i<4;i++)Box("Lane line",lane,new Vector2(0,-LaneH/2+i*LaneH/4),new Vector2(LaneW,1),new Color(1,1,1,.06f));
             for(int i=0;i<BarCount;i++){var b=Box("Note",lane,Vector2.zero,new Vector2(10,9),Color.white,new Vector2(0,.5f));b.gameObject.SetActive(false);bars.Add(b);}
             for(int i=0;i<DotCount;i++){var d=Box("Voice",lane,Vector2.zero,new Vector2(5,5),new Color(.55f,1f,.6f),new Vector2(0,.5f));d.gameObject.SetActive(false);dots.Add(d);}
             cursor=Box("Now",lane,Vector2.zero,new Vector2(2,LaneH),new Color(1f,.84f,.42f,.8f),new Vector2(0,.5f));
-            lyric=Text("Lyric",hud,new Vector2(0,-58),new Vector2(LaneW,26),21,Color.white);
-            lyricNext=Text("Next lyric",hud,new Vector2(0,-80),new Vector2(LaneW,18),14,new Color(.72f,.76f,.84f));
-            calledText=Text("Called",hud,new Vector2(0,6),new Vector2(LaneW,60),19,new Color(1f,.92f,.75f));calledText.textWrappingMode=TextWrappingModes.Normal;
+            lyric=Text("Lyric",hud,new Vector2(0,-60),new Vector2(LaneW,34),29,Color.white);
+            lyricNext=Text("Next lyric",hud,new Vector2(0,-90),new Vector2(LaneW,24),19,new Color(.72f,.76f,.84f));
+            calledText=Text("Called",hud,new Vector2(0,10),new Vector2(LaneW,90),22,new Color(1f,.92f,.75f));calledText.textWrappingMode=TextWrappingModes.Normal;
             // The listeners: a line at the bottom right, over the slots' height.
-            listen=Plate("Karaoke listen",new Vector2(1,0),new Vector2(-18,150),new Vector2(560,34));
-            listenText=Text("Text",listen,new Vector2(0,-1),new Vector2(540,26),15,new Color(1f,.95f,.85f));
+            listen=Plate("Karaoke listen",new Vector2(1,0),new Vector2(-18,150),new Vector2(640,42));
+            listenText=Text("Text",listen,new Vector2(0,-1),new Vector2(620,34),19,new Color(1f,.95f,.85f));listenText.enableAutoSizing=true;listenText.fontSizeMin=12;listenText.fontSizeMax=19;
             // The vote and the result: in the middle, a little high.
-            vote=Plate("Karaoke vote",new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(520,110));
-            voteText=Text("Text",vote,new Vector2(0,30),new Vector2(500,24),18,new Color(1f,.95f,.85f));
+            vote=Plate("Karaoke vote",new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(600,136));
+            voteText=Text("Text",vote,new Vector2(0,40),new Vector2(580,30),23,new Color(1f,.95f,.85f));
             voteStars=new Image[5];var star=StarTexture();
             for(int i=0;i<5;i++)
             {
-                var s=new GameObject("Star "+(i+1),typeof(RectTransform),typeof(RawImage));s.layer=5;s.transform.SetParent(vote,false);var r=(RectTransform)s.transform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2(-120+i*60,-8);r.sizeDelta=new Vector2(40,40);
+                var s=new GameObject("Star "+(i+1),typeof(RectTransform),typeof(RawImage));s.layer=5;s.transform.SetParent(vote,false);var r=(RectTransform)s.transform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2(-140+i*70,-4);r.sizeDelta=new Vector2(48,48);
                 var raw=s.GetComponent<RawImage>();raw.texture=star;raw.raycastTarget=false;
-                voteStars[i]=Box("Key",r,new Vector2(0,-28),new Vector2(1,1),Color.clear);Text("Digit",r,new Vector2(0,-30),new Vector2(40,16),13,new Color(.8f,.84f,.9f)).text=(i+1).ToString();
+                voteStars[i]=Box("Key",r,new Vector2(0,-28),new Vector2(1,1),Color.clear);Text("Digit",r,new Vector2(0,-34),new Vector2(40,18),16,new Color(.8f,.84f,.9f)).text=(i+1).ToString();
             }
-            voteTime=Text("Time",vote,new Vector2(0,-44),new Vector2(500,16),12.5f,new Color(.72f,.76f,.84f));
-            result=Plate("Karaoke result",new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(620,84));
-            resultText=Text("Text",result,new Vector2(0,-2),new Vector2(600,70),17,new Color(1f,.95f,.85f));resultText.textWrappingMode=TextWrappingModes.Normal;
+            voteTime=Text("Time",vote,new Vector2(0,-56),new Vector2(580,20),16,new Color(.72f,.76f,.84f));
+            result=Plate("Karaoke result",new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(720,104));
+            resultText=Text("Text",result,new Vector2(0,-2),new Vector2(700,90),22,new Color(1f,.95f,.85f));resultText.textWrappingMode=TextWrappingModes.Normal;
             foreach(var r in new[]{hud,listen,vote,result})r.gameObject.SetActive(false);
         }
         static Texture2D star;
@@ -205,7 +205,7 @@ namespace StarlightCabaret
         int lastLine=-2;readonly Queue<(double beat,double tone,bool hit)> trail=new Queue<(double,double,bool)>();
         void Hud(string phase,JObject song,KSong notes,double t)
         {
-            DeskKit.Say(hudTitle,"<color=#ffd76a>♪</color> "+Karaoke.Title(song));
+            DeskKit.Say(hudTitle,Karaoke.Title(song));
             bool called=phase=="called";DeskKit.Show(calledText,called||notes==null);DeskKit.Show(lane,!called&&notes!=null);DeskKit.Show(lyric,!called&&notes!=null);DeskKit.Show(lyricNext,!called&&notes!=null);
             DeskKit.Show(hudScore,notes!=null&&!called);DeskKit.Show(hudRating,notes!=null&&!called);
             if(called){DeskKit.Say(calledText,L.T("Ваша очередь! Подойдите к микрофону на сцене — ведущий запустит песню.\nПойте в наушниках: так зал не услышит музыку дважды."));return;}
@@ -307,13 +307,13 @@ namespace StarlightCabaret
             if(!on){if(band&&band.activeSelf)band.SetActive(false);return;}
             if(!band)
             {
-                band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,.98f,7.15f);
-                var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(6.6f,.7f,1);
+                band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,3.86f,7.15f);
+                var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(6.6f,.78f,1);
                 var r=panel.GetComponent<Renderer>();r.sharedMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,.72f),renderQueue=3000};r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(band.transform,false);go.transform.localPosition=at;var t2=go.AddComponent<TextMeshPro>();if(font)t2.font=font;t2.rectTransform.sizeDelta=size;t2.enableAutoSizing=true;t2.fontSizeMin=.5f;t2.fontSizeMax=points;t2.color=colour;t2.alignment=TextAlignmentOptions.Center;t2.textWrappingMode=TextWrappingModes.NoWrap;t2.overflowMode=TextOverflowModes.Ellipsis;t2.richText=true;return t2;}
-                bandLine=Line("Line",new Vector3(0,.1f,-.02f),new Vector2(5.4f,.4f),3.4f,Color.white);
-                bandNext=Line("Next",new Vector3(0,-.2f,-.02f),new Vector2(5.4f,.24f),2f,new Color(.72f,.76f,.84f));
-                bandMeter=Line("Meter",new Vector3(2.95f,0,-.02f),new Vector2(.6f,.5f),2f,new Color(1f,.84f,.42f));
+                bandLine=Line("Line",new Vector3(-.25f,.12f,-.02f),new Vector2(5.4f,.44f),4f,Color.white);
+                bandNext=Line("Next",new Vector3(-.25f,-.24f,-.02f),new Vector2(5.4f,.26f),2.4f,new Color(.72f,.76f,.84f));
+                bandMeter=Line("Meter",new Vector3(2.85f,0,-.02f),new Vector2(.8f,.6f),2.4f,new Color(1f,.84f,.42f));bandMeter.textWrappingMode=TextWrappingModes.Normal;
             }
             if(!band.activeSelf)band.SetActive(true);
             double beat=notes.BeatAt(t);int line=notes.LineAt(beat);

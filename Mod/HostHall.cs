@@ -109,7 +109,7 @@ namespace StarlightCabaret
                 if(mine<100)Notice(mine<=0?L.T("Ведущий выключил голоса в зале"):L.F("Ведущий сделал зал тише: голоса {0}%",mine),4);
                 else if(shownHush<100)Notice(L.T("Голоса в зале снова как обычно"),3);
                 shownHush=mine;
-                badgeText.text=mine<=0?L.T("Зал без голосов — так решил ведущий"):L.F("Ведущий приглушил зал: голоса {0}%",mine);
+                badgeText.text=Karaoke.Phase=="singing"&&HostHall.Hush>=mine&&((int?)NativeCabaretClient.World?["host_hall"]?["host_hush"]??100)>mine?L.F("Караоке: зал тише, голоса {0}%",mine):mine<=0?L.T("Зал без голосов — так решил ведущий"):L.F("Ведущий приглушил зал: голоса {0}%",mine);
                 badge.sizeDelta=new Vector2(badgeText.GetPreferredValues(badgeText.text).x+58,36);
             }
             badgeAlpha=Mathf.MoveTowards(badgeAlpha,mine<100&&!QuestConsole.DeskOpen?1:0,Time.unscaledDeltaTime*4);

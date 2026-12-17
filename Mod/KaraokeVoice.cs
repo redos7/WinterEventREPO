@@ -29,6 +29,8 @@ namespace StarlightCabaret
         static readonly Queue<(int line,int points)> outbox=new Queue<(int,int)>();static float nextSend;
         /// For the HUD: the tone last heard (MIDI, folded onto the note), at which beat, whether it hit, the score.
         internal static double Folded=double.NaN,HeardBeat;internal static float HeardAt=-10;internal static bool Hit;internal static int Score;internal static string Rating="";
+        /// The moment of the video the block being made belongs to (NaN when the song's video is not on).
+        internal static double BlockTime=double.NaN;
         /// Cost: the detector's time per block (ms), the blocks analysed, the most.
         internal static double DetectMs,DetectMaxMs;internal static int Detects;internal static int Sent,Underruns;
 
@@ -49,9 +51,13 @@ namespace StarlightCabaret
             double due=clock.ElapsedTicks*(double)Rate/Stopwatch.Frequency;
             if(due-produced>Rate/2)produced=due-Block;
             Scorer();
+            // A slow frame makes several blocks at once: each is its own 20 ms of the song, the oldest first (the
+            // microphone's queue gives the oldest samples first), so each is scored at its own moment of the video.
+            int count=(int)((due-produced)/Block),index=0;double now=Karaoke.VideoTime;
             while(due-produced>=Block)
             {
                 produced+=Block;
+                BlockTime=double.IsNaN(now)?double.NaN:now-(count-1-index)*(Block/(double)Rate);index++;
                 if(!Input(block)){Array.Clear(block,0,Block);Underruns++;}
                 if(sink!=null)
                 {
@@ -75,7 +81,7 @@ namespace StarlightCabaret
             DetectMs+=ms;Detects++;if(ms>DetectMaxMs)DetectMaxMs=ms;
             double midi=hz>0?KPitch.Midi(hz):double.NaN;
             if(scorer==null)return;
-            double t=Karaoke.VideoTime;if(double.IsNaN(t))return;
+            double t=BlockTime;if(double.IsNaN(t))return;
             double at=t-Lag;
             foreach(var (line,points) in scorer.Frame(at,Block/(double)Rate,midi))Done(line,points);
             HeardAt=Time.unscaledTime;HeardBeat=scorerNotes.BeatAt(at);Hit=scorer.Hit;Folded=scorer.Note!=null?scorer.Folded:double.NaN;Score=scorer.Score;
