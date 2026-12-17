@@ -14,8 +14,8 @@
 > Up
 = Музыка
 > Music
-= Музыка под голос
-> Music under voice
+= Музыка под голоса
+> Music under voices
 = Сведение
 > Mix
 = ПАУЗА
@@ -132,3 +132,5 @@
 > Repeat: off
 = Пробел
 > Space
+= ВЕДУЩИЙ ГОВОРИТ · музыка тише
+> HOST TALKING · music ducked

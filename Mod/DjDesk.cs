@@ -328,7 +328,7 @@ namespace StarlightCabaret
             Box("Split",Left,top+9,NowW,1,DeskKit.Line);
             music=Slider(L.T("Музыка"),left,top,Col,16,100,()=>DjDeck.Mixer.MusicLevel,f=>{DjDeck.Mixer.MusicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MusicGain(DjDeck.Mixer.MusicLevel)));
             mic=Slider(L.T("Микрофон"),left,top-17,Col,16,100,()=>DjDeck.Mixer.MicLevel,f=>{DjDeck.Mixer.MicLevel=f;DjDeck.Changed();},()=>Db(DjMixer.MicGain(DjDeck.Mixer.MicLevel)));
-            duck=Slider(L.T("Музыка под голос"),left,top-34,Col,16,24,()=>DjDeck.Mixer.DuckDb/24f,f=>{DjDeck.Mixer.DuckDb=Mathf.Round(f*24);DjDeck.Changed();},()=>DjDeck.Mixer.DuckDb<.5f?L.T("не тише"):"−"+DjDeck.Mixer.DuckDb.ToString("F0")+L.T(" дБ"));
+            duck=Slider(L.T("Музыка под голоса"),left,top-34,Col,16,24,()=>DjDeck.Mixer.DuckDb/24f,f=>{DjDeck.Mixer.DuckDb=Mathf.Round(f*24);DjDeck.Changed();},()=>DjDeck.Mixer.DuckDb<.5f?L.T("не тише"):"−"+DjDeck.Mixer.DuckDb.ToString("F0")+L.T(" дБ"));
             fader=Slider(L.T("Кроссфейдер"),right,top,Col,16,100,()=>DjDeck.Mixer.Fader,f=>DjDeck.SetFader(f),()=>{int b=Mathf.RoundToInt(DjDeck.Mixer.Fader*100);return b==0?"A":b==100?"B":"A"+(100-b)+" B"+b;});
             fade=Slider(L.T("Сведение"),right,top-17,Col,16,20,()=>DjDeck.FadeSeconds/20f,f=>{DjDeck.FadeSeconds=Mathf.Round(f*20);DjDeck.Changed();},()=>DjDeck.FadeSeconds<.5f?L.T("сразу"):DjDeck.FadeSeconds.ToString("F0")+L.T(" с"));
             monitor=Slider(L.T("Наушники"),right,top-34,Col,16,100,()=>DjDeck.Monitor,f=>{DjDeck.Monitor=f;DjDeck.Changed();},()=>Mathf.RoundToInt(DjDeck.Monitor*100)+"%");
@@ -467,7 +467,7 @@ namespace StarlightCabaret
             Set(clip,Time.unscaledTime-m.ClippedAt<1.5f?L.T("ПИК"):"");DeskKit.Show(outLabel,clip.text.Length==0);
             mixKeys.Say(0,m.MicOn?L.T("Микрофон: вкл"):L.T("Микрофон: выкл"));
             {var mr=talk.rectTransform;float tx=Left+mixKeys.Width+8;if(Mathf.Abs(mr.anchoredPosition.x-tx)>.5f)mr.anchoredPosition=new Vector2(tx,mr.anchoredPosition.y);}
-            Set(talk,!m.MicOn?"":!m.HasMicrophone?L.T("микрофона нет"):!m.MicAllowed?L.T("микрофон заглушён"):m.Talking?L.T("ГОВОРИТЕ · музыка тише"):"");talk.color=m.Talking?Go:Dim;
+            Set(talk,m.HostDucking&&!m.Talking?L.T("ВЕДУЩИЙ ГОВОРИТ · музыка тише"):!m.MicOn?"":!m.HasMicrophone?L.T("микрофона нет"):!m.MicAllowed?L.T("микрофон заглушён"):m.Talking?L.T("ГОВОРИТЕ · музыка тише"):"");talk.color=m.Talking||m.HostDucking?Go:Dim;
             bottom.Say(3,DjDeck.AutoMix?L.T("Автомикс: да"):L.T("Автомикс: нет"));bottom.Say(1,(m[DjDeck.Live].Playing?L.T("Пауза"):L.T("Пуск"))+" "+DjDeck.Name(DjDeck.Live));
             queueKeys.Say(0,DjDeck.Shuffle?L.T("Вперемешку"):L.T("По порядку"));queueKeys.Say(1,DjDeck.Repeat==0?L.T("Повтор: нет"):DjDeck.Repeat==1?L.T("Повтор: трек"):L.T("Повтор: всё"));
         }

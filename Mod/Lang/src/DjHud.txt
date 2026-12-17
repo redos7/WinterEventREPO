@@ -26,3 +26,5 @@
 >  | ON AIR
 =  | ПИК
 >  | PEAK
+= Ведущий говорит
+> Host talking

@@ -1916,6 +1916,10 @@
    "ru": "ИГРАЕТ",
    "en": "PLAYING"
   },
+  "djdesk.28c920dd": {
+   "ru": "Музыка под голоса",
+   "en": "Music under voices"
+  },
   "djdesk.33fd8a8e": {
    "ru": "В ЗАЛЕ: «",
    "en": "IN HALL: \""
@@ -1967,6 +1971,10 @@
   "djdesk.584c0649": {
    "ru": "не за пультом",
    "en": "not at the desk"
+  },
+  "djdesk.5c9d69ec": {
+   "ru": "ВЕДУЩИЙ ГОВОРИТ · музыка тише",
+   "en": "HOST TALKING · music ducked"
   },
   "djdesk.5dbbb643": {
    "ru": "БИБЛИОТЕКА · ",
@@ -2171,6 +2179,10 @@
   "djhud.7159f22a": {
    "ru": "Диджей: [E] пульт · [F] отойти\n[Пробел] пуск/пауза · [N] далее · [M] микрофон\n[Стрелки] кроссфейдер / музыка",
    "en": "DJ: [E] desk · [F] step away\n[Space] play/pause · [N] next · [M] mic\n[Arrows] crossfader / music"
+  },
+  "djhud.7e30ed40": {
+   "ru": "Ведущий говорит",
+   "en": "Host talking"
   },
   "djhud.900fd64c": {
    "ru": "Микрофона нет",

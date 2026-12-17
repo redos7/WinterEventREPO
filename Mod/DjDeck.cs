@@ -186,6 +186,20 @@ namespace StarlightCabaret
         }
         /// Seconds until automix starts its crossfade (below 0: under way; NaN: none is coming).
         internal static float MixIn{get{var m=DjMixer.Live;if(m==null||!AutoMix)return float.NaN;var d=m[Live];if(!d.Playing||!d.Clip)return float.NaN;return d.Length-(float)d.Seconds-Mathf.Max(Mathf.Min(FadeSeconds,d.Length/3),.05f);}}
+        /// (2.30) Whether a host is speaking over the hall's speakers now, as this client hears them: a host holding the stage
+        /// microphone or standing at it (StageRoles.Amplified), whose voice plays here above a speech level. A host's
+        /// voice is sent only while it speaks (the voice gate), so an open microphone in silence does not count.
+        internal const float HostSpeech=.012f;
+        static bool HostSpeaking()
+        {
+            var voice=NativeCabaretVoice.Current;if(!voice||!(NativeCabaretClient.World?["players"] is JArray players))return false;
+            foreach(var p in players)
+            {
+                int actor=(int?)p["actor"]??0;if(actor<=0||actor==CabaretNetwork.Actor||(string)p["role"]?["kind"]!="host")continue;
+                if(StageRoles.Amplified(actor)&&voice.LevelOf(actor)>HostSpeech)return true;
+            }
+            return false;
+        }
         internal static string NextLine()
         {
             var next=NextTitle(out bool random);string what=random?L.T("любой из ")+(Queue.Count>0?L.T("очереди"):L.T("папки")):next;var m=DjMixer.Live;
@@ -204,6 +218,7 @@ namespace StarlightCabaret
             var m=DjMixer.Live;
             if(atDesk&&m==null)m=Mixer;
             if(m==null)return;
+            m.HostTalking=atDesk&&HostSpeaking();
             if(!atDesk)
             {
                 if(m.A.Playing||m.B.Playing||Sides.Any(s=>s.Loading))Stop(wasAtDesk?L.T("Музыка на паузе: диджей отошёл от пульта"):"");
