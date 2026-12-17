@@ -106,7 +106,7 @@ namespace StarlightCabaret
             t.Bar=DeskKit.Box("Team",t.Rect,0,0,3,ViewH,DeskKit.Free);
             t.Title=kit.Text("Title",t.Rect,6,6.5f,ViewW-9,11,9.5f,DeskKit.Ink);
             t.State=kit.Text("State",t.Rect,6,ViewH-6.5f,ViewW-40,11,9.5f,DeskKit.Dim);t.State.fontStyle=FontStyles.Bold;
-            t.Count=kit.Text("People",t.Rect,ViewW-40,ViewH-6.5f,37,11,9.5f,DeskKit.Ink,TextAlignmentOptions.Right);
+            t.Count=kit.Text("People",t.Rect,ViewW-44,ViewH-6.5f,41,11,9.5f,DeskKit.Ink,TextAlignmentOptions.Right);
             return t;
         }
         /// A room's state in a word or two and its colour (the card's words on «Вечер», shortened for a tile).
@@ -142,7 +142,9 @@ namespace StarlightCabaret
                 int people=players.Count(p=>WingOf(p)==t.Index);
                 DeskKit.Say(t.Title,(string)d["title"]);
                 var (word,tone)=RoomWord(run,true);DeskKit.Say(t.State,word);DeskKit.Tint(t.State,tone);
-                DeskKit.Say(t.Count,people>0?people+L.T(" чел."):"");DeskKit.Tint(t.Count,playing!=0?DeskKit.TeamColour(playing):DeskKit.Ink);
+                DeskKit.Say(t.Count,people>0?people+L.T(" чел."):"");
+                // The state takes the whole foot when nobody is inside (a «RUNNING 12:34» is wider than «ИДЁТ»).
+                float stateW=people>0?ViewW-48:ViewW-9;if(Mathf.Abs(t.State.rectTransform.sizeDelta.x-stateW)>.5f)t.State.rectTransform.sizeDelta=new Vector2(stateW,t.State.rectTransform.sizeDelta.y);DeskKit.Tint(t.Count,playing!=0?DeskKit.TeamColour(playing):DeskKit.Ink);
                 DeskKit.Tint(t.Bar,playing!=0?DeskKit.TeamColour(playing):new Color(0,0,0,0));
                 DeskKit.Say(t.Blank,t.Picture.enabled?"":RoomPreviews.HasView(d)?L.T("снимаю…"):L.T("нет вида"));
             }
