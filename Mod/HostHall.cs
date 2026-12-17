@@ -23,19 +23,22 @@ namespace StarlightCabaret
         internal static bool KeptOut=>Supported&&Locked&&!Allowed(CabaretNetwork.Actor);
         // From the full row (snapshots and patches), not StageRoles.Mine: the adapter's own-state event 186 carries only a
         // fixed list of keys to compact clients, and `hushed` is not among them.
-        internal static int MyHush=>(int?)StageRoles.Player(CabaretNetwork.Actor)?["hushed"]??100;
+        // A row's `hushed` counts only while the hall is turned down: patches never remove a key, so a stale value stays
+        // on the row after the host puts the hall back to 100 (the world then leaves the key out).
+        internal static int HushOf(int actor)=>Hush>=100?100:(int?)StageRoles.Player(actor)?["hushed"]??100;
+        internal static int MyHush=>HushOf(CabaretNetwork.Actor);
         internal static void Set(int level){if(!Supported)return;NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","hall_hush"},{"level",Mathf.Clamp(level,0,100)}}}});}
         internal static void Lock(bool on){if(!Supported)return;NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","stage_lock"},{"on",on}}}});}
 
         // ---- the voices: how loud a speaker is heard, gliding over a quarter of a second
-        static readonly Dictionary<int,float> heard=new Dictionary<int,float>();static float last;
+        static readonly Dictionary<int,(float gain,float at)> heard=new Dictionary<int,(float,float)>();static float last;
         /// 1 as they are; the world's percent for somebody it has hushed (amplitude: 50 is -6 dB, 25 is -12 dB, 0 silent).
+        /// Glides by the time since this speaker was last asked (a silent speaker is not asked every frame).
         internal static float VoiceGain(int actor)
         {
-            int percent=(int?)StageRoles.Player(actor)?["hushed"]??100;float want=Mathf.Clamp01(percent*.01f);
-            if(!heard.TryGetValue(actor,out float now))now=want;
-            now=Mathf.MoveTowards(now,want,Time.unscaledDeltaTime*4f);heard[actor]=now;
-            if(Time.unscaledTime-last>30){last=Time.unscaledTime;foreach(var k in heard.Keys.ToArray())if(StageRoles.Player(k)==null)heard.Remove(k);}
+            float want=Mathf.Clamp01(HushOf(actor)*.01f),t=Time.unscaledTime;
+            float now=heard.TryGetValue(actor,out var was)?Mathf.MoveTowards(was.gain,want,Mathf.Min(t-was.at,1f)*4f):want;heard[actor]=(now,t);
+            if(t-last>30){last=t;foreach(var k in heard.Keys.ToArray())if(StageRoles.Player(k)==null)heard.Remove(k);}
             return now;
         }
 
@@ -71,51 +74,102 @@ namespace StarlightCabaret
         }
     }
 
-    /// What the two switches look like: the rope round a locked stage, the small sign for the hushed, the word at the
-    /// rope. On the hall's root (map space). Two draw calls for the rope (brass posts, velvet), one canvas, two lines.
+    /// What the two switches look like: the barrier round a locked stage (brass posts, red velvet rope, on the line where
+    /// the world stops people), the badge for the hushed, and the game's own prompt line for the words at the rope.
+    /// On the hall's root (map space). Two draw calls for the barrier, one small canvas for the badge.
     [DefaultExecutionOrder(16100)]
     internal sealed class HostHallView:MonoBehaviour
     {
-        GameObject rope;readonly List<Object> owned=new List<Object>();TextMeshProUGUI sign,word;float wordUntil;string wordText="";int lastWarp=-1;bool wasNear;
+        GameObject rope;readonly List<Object> owned=new List<Object>();float raised;Material brass,velvet;
+        RectTransform badge;TextMeshProUGUI badgeText;CanvasGroup badgeFade;float badgeAlpha;int shownHush=100;
+        int lastWarp=-1;bool wasNear;float nextPushWord;
+        /// The last word said on the prompt line and when (the release probe reads them).
+        internal static string LastNotice="";internal static float NoticeAt=-10;
+        static readonly Color BrassGlow=new Color(.16f,.10f,.035f),VelvetGlow=new Color(.20f,.012f,.03f);
         void Update()
         {
             bool live=NativeCabaretClient.Viewing&&HostHall.Supported;
             bool locked=live&&HostHall.Locked;
+            // The barrier rises out of the floor (0.45 s, eased) and sinks back.
             if(locked&&!rope)rope=BuildRope();
-            if(rope&&rope.activeSelf!=locked)rope.SetActive(locked);
-            if(!live){if(sign)sign.enabled=false;if(word)word.enabled=false;return;}
-            if(!sign)BuildHud();
-            // The sign: only for somebody the world has turned down, so nobody thinks their microphone broke.
+            if(rope)
+            {
+                raised=Mathf.MoveTowards(raised,locked?1:0,Time.unscaledDeltaTime/.45f);float e=raised*raised*(3-2*raised);
+                if(rope.activeSelf!=(raised>0))rope.SetActive(raised>0);
+                rope.transform.localScale=new Vector3(1,Mathf.Max(.001f,e),1);
+                if(brass)brass.SetColor("_EmissionColor",BrassGlow*e);if(velvet)velvet.SetColor("_EmissionColor",VelvetGlow*e);
+            }
+            if(!live){if(badge)badge.gameObject.SetActive(false);shownHush=100;return;}
+            if(!badge)BuildBadge();
+            // The badge: only for somebody the world has turned down, so nobody thinks their microphone broke. A change is
+            // also said once on the game's prompt line.
             int mine=HostHall.MyHush;
-            sign.text=mine>=100?"":mine<=0?L.T("Ведущий выключил голоса в зале"):L.F("Ведущий сделал зал тише: голоса {0}%",mine);
-            sign.enabled=mine<100&&!QuestConsole.DeskOpen;
-            // The word at the rope: pushing against it, or set down from the stage when it locked (or the role went).
+            if(mine!=shownHush)
+            {
+                if(mine<100)Notice(mine<=0?L.T("Ведущий выключил голоса в зале"):L.F("Ведущий сделал зал тише: голоса {0}%",mine),4);
+                else if(shownHush<100)Notice(L.T("Голоса в зале снова как обычно"),3);
+                shownHush=mine;
+                badgeText.text=mine<=0?L.T("Зал без голосов — так решил ведущий"):L.F("Ведущий приглушил зал: голоса {0}%",mine);
+                badge.sizeDelta=new Vector2(badgeText.GetPreferredValues(badgeText.text).x+58,36);
+            }
+            badgeAlpha=Mathf.MoveTowards(badgeAlpha,mine<100&&!QuestConsole.DeskOpen?1:0,Time.unscaledDeltaTime*4);
+            badgeFade.alpha=badgeAlpha;if(badge.gameObject.activeSelf!=(badgeAlpha>0))badge.gameObject.SetActive(badgeAlpha>0);
+            // The words at the rope: pushing against it, or set down from the stage when it locked (or the role went).
             // (Whatever my role was a frame ago: the role and the set-down can come in one state.)
             var me=StageRoles.Mine;var at=StageRoles.V(me?["position"])-CabaretPlugin.Origin;var flat=new Vector2(at.x,at.z);var probe=flat;var still=Vector2.zero;
             int warp=(int?)me?["warp"]??-1;
-            if(warp!=lastWarp){if(lastWarp>=0&&HostHall.KeptOut&&wasNear)Say(L.T("Сцена закрыта ведущим — вас проводили в зал"),4);lastWarp=warp;}
+            if(warp!=lastWarp){if(lastWarp>=0&&HostHall.KeptOut&&wasNear){Notice(L.T("Сцена закрыта ведущим — вас проводили в зал"),4);nextPushWord=Time.unscaledTime+4;}lastWarp=warp;}
             wasNear=me!=null&&Mathf.Abs(at.x)<7.5f&&Mathf.Abs(at.z)<7.5f&&(HostHall.OnStage(flat)||HostHall.Fence(ref probe,ref still));
-            if(HostHall.KeptOut&&Time.unscaledTime-HostHall.PushedAt<.3f&&Time.unscaledTime>wordUntil-1.2f)Say(L.T("Сцена закрыта ведущим"),2);
-            word.text=wordText;word.enabled=Time.unscaledTime<wordUntil&&!QuestConsole.DeskOpen;
+            if(HostHall.KeptOut&&Time.unscaledTime-HostHall.PushedAt<.3f&&Time.unscaledTime>nextPushWord){Notice(L.T("Сцена закрыта ведущим"),2);nextPushWord=Time.unscaledTime+1.6f;}
         }
-        void Say(string text,float seconds){wordText=text;wordUntil=Time.unscaledTime+seconds;}
-        void BuildHud()
+        /// The game's own prompt line (the yellow line above the item slots), as the train and the coins use it.
+        static void Notice(string text,float seconds)
+        {
+            LastNotice=text;NoticeAt=Time.unscaledTime;
+            try{SemiFunc.UIFocusText(text,Color.white,new Color(1f,.85f,.3f),seconds);}catch(System.Exception){}
+        }
+        /// Top right, clear of the purse, the item slots and the prompt line: a dark plate, a speaker, one line.
+        void BuildBadge()
         {
             var go=new GameObject("Host hall signs",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);
             var canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=5;
             var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
-            var font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t.font)?.font;
-            sign=Label(go.transform,"Hall hushed",font,15,new Color(.9f,.83f,.65f,.85f),new Vector2(1,0),new Vector2(-24,116),TextAlignmentOptions.BottomRight);// above the purse's coins (bottom right, up to ~100)
-            word=Label(go.transform,"Stage closed",font,20,new Color(1f,.86f,.62f),new Vector2(.5f,0),new Vector2(0,150),TextAlignmentOptions.Bottom);
+            var plate=new GameObject("Hall hushed",typeof(RectTransform),typeof(Image),typeof(CanvasGroup));plate.layer=5;plate.transform.SetParent(go.transform,false);
+            badge=(RectTransform)plate.transform;badge.anchorMin=badge.anchorMax=badge.pivot=new Vector2(1,1);badge.anchoredPosition=new Vector2(-18,-18);badge.sizeDelta=new Vector2(300,36);
+            var back=plate.GetComponent<Image>();back.color=new Color(.07f,.05f,.09f,.78f);back.raycastTarget=false;
+            badgeFade=plate.GetComponent<CanvasGroup>();badgeFade.alpha=0;badgeFade.blocksRaycasts=false;badgeFade.interactable=false;
+            var edge=new GameObject("Edge",typeof(RectTransform),typeof(Image));edge.transform.SetParent(badge,false);var er=(RectTransform)edge.transform;
+            er.anchorMin=new Vector2(0,0);er.anchorMax=new Vector2(0,1);er.pivot=new Vector2(0,.5f);er.sizeDelta=new Vector2(3,0);er.anchoredPosition=Vector2.zero;
+            var ei=edge.GetComponent<Image>();ei.color=new Color(1f,.80f,.38f,.95f);ei.raycastTarget=false;
+            var icon=new GameObject("Speaker",typeof(RectTransform),typeof(RawImage));icon.transform.SetParent(badge,false);var ir=(RectTransform)icon.transform;
+            ir.anchorMin=ir.anchorMax=ir.pivot=new Vector2(0,.5f);ir.anchoredPosition=new Vector2(12,0);ir.sizeDelta=new Vector2(24,24);
+            var raw=icon.GetComponent<RawImage>();raw.texture=SpeakerIcon();raw.color=new Color(1f,.86f,.5f);raw.raycastTarget=false;
+            var text=new GameObject("Hall hushed text",typeof(RectTransform),typeof(TextMeshProUGUI));text.transform.SetParent(badge,false);var tr=(RectTransform)text.transform;
+            tr.anchorMin=new Vector2(0,0);tr.anchorMax=new Vector2(1,1);tr.offsetMin=new Vector2(44,0);tr.offsetMax=new Vector2(-12,0);
+            badgeText=text.GetComponent<TextMeshProUGUI>();var font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t.font)?.font;if(font)badgeText.font=font;
+            badgeText.fontSize=19;badgeText.color=new Color(1f,.95f,.85f);badgeText.raycastTarget=false;badgeText.alignment=TextAlignmentOptions.MidlineLeft;
+            badgeText.textWrappingMode=TextWrappingModes.NoWrap;badgeText.overflowMode=TextOverflowModes.Overflow;
+            plate.SetActive(false);
         }
-        static TextMeshProUGUI Label(Transform parent,string name,TMP_FontAsset font,float size,Color colour,Vector2 anchor,Vector2 at,TextAlignmentOptions align)
+        /// A 32 px speaker with a slash, drawn once (the only texture the switches make).
+        Texture2D SpeakerIcon()
         {
-            var go=new GameObject(name,typeof(RectTransform),typeof(TextMeshProUGUI));go.layer=5;go.transform.SetParent(parent,false);var t=go.GetComponent<TextMeshProUGUI>();
-            if(font)t.font=font;t.fontSize=size;t.color=colour;t.raycastTarget=false;t.alignment=align;t.textWrappingMode=TextWrappingModes.NoWrap;t.overflowMode=TextOverflowModes.Overflow;
-            t.outlineWidth=.18f;t.outlineColor=new Color32(0,0,0,200);
-            var r=t.rectTransform;r.anchorMin=r.anchorMax=r.pivot=anchor;r.anchoredPosition=at;r.sizeDelta=new Vector2(900,30);t.enabled=false;return t;
+            const int n=32;var tex=new Texture2D(n,n,TextureFormat.RGBA32,false){name="Hall hushed speaker",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};owned.Add(tex);
+            var px=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++)
+            {
+                float u=x+.5f,v=y+.5f;bool on=false;
+                if(u>=4&&u<=10&&v>=11&&v<=21)on=true;// the box
+                if(u>=10&&u<=18&&Mathf.Abs(v-16)<=5+(u-10)*.85f)on=true;// the cone
+                float r=Mathf.Sqrt((u-16)*(u-16)+(v-16)*(v-16));if(u>20&&r>=9&&r<=11.2f&&Mathf.Abs(v-16)<u-16)on=true;// one wave
+                if(Mathf.Abs((u-3)-(v-3))<1.5f&&u>3&&u<29)on=true;// the slash
+                px[y*n+x]=on?new Color32(255,255,255,255):new Color32(255,255,255,0);
+            }
+            tex.SetPixels32(px);tex.Apply(false,true);return tex;
         }
-        /// Brass posts and a sagging red velvet rope 15 cm outside the stage's lowest step, round its front and sides.
+        /// Brass posts and a red velvet rope at waist height round the stage's front and sides, on the line where the
+        /// world stops a body: the posts' centres 8 cm out from the lowest step, so a body held at the fence (centre 30 cm
+        /// out, 20 cm wide) stands against them. A post at each end, at every bend of the steps' curve, ~1.2 m apart.
         GameObject BuildRope()
         {
             var root=new GameObject("Stage lock rope");root.transform.SetParent(transform,false);
@@ -123,43 +177,47 @@ namespace StarlightCabaret
             for(int i=0;i<o.Length;i++)
             {
                 Vector2 n=i==0?Side(o[0],o[1]):i==o.Length-1?Side(o[i-1],o[i]):(Side(o[i-1],o[i])+Side(o[i],o[i+1])).normalized;
-                var p=o[i]+n*.15f;if(i==0||i==o.Length-1)p.y=7.2f;line.Add(new Vector3(p.x,0,p.y));
+                var p=o[i]+n*.08f;if(i==0||i==o.Length-1)p.y=7.15f;line.Add(new Vector3(p.x,0,p.y));
             }
-            // Posts about every 1.3 m along the edge, the ends included.
             float total=0;for(int i=1;i<line.Count;i++)total+=Vector3.Distance(line[i-1],line[i]);
-            int spans=Mathf.Max(2,Mathf.RoundToInt(total/1.3f));var posts=new List<Vector3>();
+            int spans=Mathf.Max(2,Mathf.RoundToInt(total/1.2f));var posts=new List<Vector3>();
             for(int k=0;k<=spans;k++)posts.Add(Along(line,total*k/spans));
             var postParts=new List<CombineInstance>();var ropeParts=new List<CombineInstance>();
             var cylinder=Primitive(PrimitiveType.Cylinder);var sphere=Primitive(PrimitiveType.Sphere);
             foreach(var p in posts)
             {
-                postParts.Add(Part(cylinder,p+Vector3.up*.45f,Quaternion.identity,new Vector3(.05f,.45f,.05f)));
-                postParts.Add(Part(cylinder,p+Vector3.up*.015f,Quaternion.identity,new Vector3(.2f,.015f,.2f)));
-                postParts.Add(Part(sphere,p+Vector3.up*.93f,Quaternion.identity,Vector3.one*.085f));
+                postParts.Add(Part(cylinder,p+Vector3.up*.02f,Quaternion.identity,new Vector3(.26f,.02f,.26f)));// foot
+                postParts.Add(Part(cylinder,p+Vector3.up*.07f,Quaternion.identity,new Vector3(.13f,.035f,.13f)));// collar
+                postParts.Add(Part(cylinder,p+Vector3.up*.52f,Quaternion.identity,new Vector3(.065f,.45f,.065f)));// shaft
+                postParts.Add(Part(cylinder,p+Vector3.up*.93f,Quaternion.identity,new Vector3(.11f,.03f,.11f)));// cup
+                postParts.Add(Part(sphere,p+Vector3.up*1.0f,Quaternion.identity,Vector3.one*.12f));// knob
             }
             for(int k=0;k<spans;k++)
             {
-                const int pieces=6;
+                const int pieces=8;
                 for(int j=0;j<pieces;j++)
                 {
-                    Vector3 Rope(float t){var q=Vector3.Lerp(posts[k],posts[k+1],t);q.y=.84f-.2f*4*t*(1-t);return q;}
+                    Vector3 Rope(float t){var q=Vector3.Lerp(posts[k],posts[k+1],t);q.y=.9f-.13f*4*t*(1-t);return q;}
                     var a=Rope(j/(float)pieces);var b=Rope((j+1)/(float)pieces);var mid=(a+b)*.5f;var d=b-a;
-                    ropeParts.Add(Part(cylinder,mid,Quaternion.FromToRotation(Vector3.up,d.normalized),new Vector3(.035f,d.magnitude*.5f+.006f,.035f)));
+                    ropeParts.Add(Part(cylinder,mid,Quaternion.FromToRotation(Vector3.up,d.normalized),new Vector3(.055f,d.magnitude*.5f+.008f,.055f)));
                 }
             }
-            Merge(root.transform,"Posts",postParts,QuestReplaceKit.Lit(new Color(.78f,.6f,.3f),.8f,.55f,Color.black,owned));
-            Merge(root.transform,"Velvet",ropeParts,QuestReplaceKit.Lit(new Color(.42f,.04f,.07f),0,.18f,new Color(.05f,0,.005f),owned));
-            return root;
+            brass=QuestReplaceKit.Lit(new Color(.86f,.64f,.30f),.75f,.62f,BrassGlow,owned);
+            velvet=QuestReplaceKit.Lit(new Color(.70f,.07f,.11f),0,.32f,VelvetGlow,owned);
+            int tris=Merge(root.transform,"Posts",postParts,brass)+Merge(root.transform,"Velvet",ropeParts,velvet);
+            Debug.Log("[Starlight Cabaret] Stage lock barrier: "+posts.Count+" posts, "+total.ToString("F1")+" m of rope, "+tris+" triangles, 2 draw calls");
+            root.SetActive(false);return root;
         }
         static Vector2 Side(Vector2 a,Vector2 b){var d=b-a;return new Vector2(d.y,-d.x).normalized;}
         static Vector3 Along(List<Vector3> line,float at){for(int i=1;i<line.Count;i++){float l=Vector3.Distance(line[i-1],line[i]);if(at<=l||i==line.Count-1)return Vector3.Lerp(line[i-1],line[i],l>0?Mathf.Clamp01(at/l):0);at-=l;}return line[line.Count-1];}
         Mesh Primitive(PrimitiveType type){var go=GameObject.CreatePrimitive(type);var mesh=go.GetComponent<MeshFilter>().sharedMesh;Destroy(go);return mesh;}
         static CombineInstance Part(Mesh mesh,Vector3 at,Quaternion turn,Vector3 scale)=>new CombineInstance{mesh=mesh,transform=Matrix4x4.TRS(at,turn,scale)};
-        void Merge(Transform parent,string name,List<CombineInstance> parts,Material material)
+        int Merge(Transform parent,string name,List<CombineInstance> parts,Material material)
         {
             var mesh=new Mesh{name="Stage lock "+name,indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};mesh.CombineMeshes(parts.ToArray(),true,true);mesh.RecalculateBounds();owned.Add(mesh);
             var go=new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));go.transform.SetParent(parent,false);go.GetComponent<MeshFilter>().sharedMesh=mesh;
             var r=go.GetComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=true;
+            return mesh.triangles.Length/3;
         }
         void OnDestroy(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
     }

@@ -2143,8 +2143,11 @@ impl Room {
             if p.low {
                 row["low"] = json!(true);
             }
-            if let Some(level) = self.hushed(*actor) {
-                row["hushed"] = json!(level);
+            // While the hall is turned down every row says how loud it is heard (100: not covered). The adapter's patches
+            // never remove a key, so a row that stopped being hushed must say 100 rather than drop it; back at 100 for
+            // everybody the key is left out and clients go by host_hall.hush (100: nobody hushed).
+            if self.host_hall.hush < 100 {
+                row["hushed"] = json!(self.hushed(*actor).unwrap_or(100));
             }
             // On the express: where in it (motion.rs). Absent elsewhere and on older worlds.
             let deck = self.deck_row(p);
