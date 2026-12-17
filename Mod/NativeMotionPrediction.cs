@@ -508,8 +508,8 @@ namespace StarlightCabaret
         }
         void Body(float h)
         {
-            if(!flyingTick){TickMove(h);return;}
-            Position+=Velocity*h;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));
+            if(!flyingTick){TickMove(h);HostHall.Fence(ref Position,ref Velocity,false);return;}
+            Position+=Velocity*h;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));HostHall.Fence(ref Position,ref Velocity,true);
         }
         static bool After(uint a,uint b)=>(int)(a-b)>0;
         uint Expand(uint low)
@@ -564,8 +564,8 @@ namespace StarlightCabaret
         }
         void Step(Sample s)
         {
-            if(Stock2&&!s.Fly){StockStep(s);return;}
-            if(s.Fly){Crouched=false;Velocity=Vector3.ClampMagnitude(new Vector3(s.Move.x,s.Vertical,s.Move.y),1)*6;Position+=Velocity*s.Dt;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));return;}
+            if(Stock2&&!s.Fly){StockStep(s);HostHall.Fence(ref Position,ref Velocity,false);return;}
+            if(s.Fly){Crouched=false;Velocity=Vector3.ClampMagnitude(new Vector3(s.Move.x,s.Vertical,s.Move.y),1)*6;Position+=Velocity*s.Dt;Position=new Vector3(Mathf.Clamp(Position.x,FlightMin.x,FlightMax.x),Mathf.Clamp(Position.y,FlightMin.y,FlightMax.y),Mathf.Clamp(Position.z,FlightMin.z,FlightMax.z));HostHall.Fence(ref Position,ref Velocity,true);return;}
             if(s.Crouch!=Crouched)
             {
                 // Check only the newly occupied head space when expanding, not the floor.
@@ -590,6 +590,7 @@ namespace StarlightCabaret
                 remaining=Vector3.ProjectOnPlane(remaining*(1-Mathf.Min(1,allowed/distance)),hit.normal);
                 Velocity=Vector3.ProjectOnPlane(Velocity,hit.normal);
             }
+            HostHall.Fence(ref Position,ref Velocity,false);
         }
         internal void Advance(uint seq,Vector2 move,float dt,bool jump,bool crouch,bool sprint,bool fly=false,float vertical=0,Vector2 keys=default,float yaw=0)
         {
