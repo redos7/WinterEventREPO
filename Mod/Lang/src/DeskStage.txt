@@ -82,3 +82,9 @@
 > bright
 =  — её снимает оператор
 >  — the operator is filming it
+= добавьте ссылку YouTube, VK Video или фильм справа
+> add a YouTube or VK Video link, or a film on the right
+= Очередь пуста — ссылка YouTube, VK Video или постер справа
+> Queue empty — a YouTube or VK Video link, or a poster on the right
+= Вставить ссылку YouTube / VK
+> Paste a YouTube / VK link

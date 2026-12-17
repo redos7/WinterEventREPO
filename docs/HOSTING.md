@@ -40,7 +40,7 @@ server. (Hosting at home behind a router is covered briefly in Appendix A.)
  red-native-world  — the world: Rust + PhysX, 50 ticks a second, the save (world/worlds.json)
 
  panel.py          — web control panel (rooms, entry, passwords, roles, kick), talks to the adapter through files in control/
- screen_fetcher.py — optional: turns YouTube / your own Plex films into video segments for the stage screen (TCP 28090)
+ screen_fetcher.py — optional: turns YouTube / VK Video / your own Plex films into video segments for the stage screen (TCP 28090)
 ```
 
 | Piece | Language | Source | Runs as |
@@ -316,6 +316,10 @@ Its configuration is separate from the game server's:
   addresses ("Sign in to confirm you're not a bot"); that film then shows an error and everything else carries on. Keep
   yt-dlp updated (`sudo /usr/local/bin/yt-dlp -U`). `yt_dlp_proxy` in screen.json can point yt-dlp at an HTTP/SOCKS
   proxy you control, if you have one.
+- **VK Video** (2.30) links (vk.com, vk.ru, vkvideo.ru) go out *directly*: `yt_dlp_proxy` is used for YouTube only, and
+  `vk_proxy` in screen.json sends VK through a proxy of its own if you need one. Only public videos play (no account,
+  no cookies); yt-dlp reads vk.com and then fetches from whatever media hosts VK names (HTTPS, port 443). Where
+  VK is blocked (for example in Ukraine) the host sees «сервер не может связаться с сайтом видео».
 - **Plex** is your own server. Put its URL and token in `/etc/starlight/plex.env`; systemd reads that root-only file and
   passes the values to the fetcher. By default the fetcher reads each film from Plex over HTTP (Plex can be on this
   machine or elsewhere; while encoding it pulls roughly 3× the film's bitrate from Plex). If the fetcher runs on the same
