@@ -2008,6 +2008,10 @@
    "ru": "Микрофон: выкл",
    "en": "Mic: off"
   },
+  "djdesk.7b53ed33": {
+   "ru": "Автомикс",
+   "en": "Automix"
+  },
   "djdesk.84f85ce5": {
    "ru": "Ничего не нашлось",
    "en": "Nothing found"
@@ -2143,6 +2147,10 @@
   "djdesk.f560a84b": {
    "ru": "ПИК",
    "en": "PEAK"
+  },
+  "djdesk.f6d219b0": {
+   "ru": "вкл",
+   "en": "on"
   },
   "djdesk.f8c0040a": {
    "ru": "Повтор: нет",
