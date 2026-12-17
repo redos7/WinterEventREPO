@@ -2,6 +2,50 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.30.0: пульт ведущего, VK Видео, новый пульт диджея, третьи стулья — ОБНОВЛЕНИЕ ОБЯЗАТЕЛЬНО
+
+**Обновитесь до 2.30 обязательно.** На сервере 2.30 игрок со старым 2.29 натыкается на невидимые новые стулья
+(шесть третьих стульев у столов), видит сидящих людей висящими над стульями и не видит ограждение сцены, когда ведущий её
+закрыл. Скачайте 2.30.0 и замените DLL — больше ничего делать не нужно, адрес сервера в cfg сохраняется.
+
+**Что нового.**
+- **Ведущий:** на странице «Люди» плашка «ЗАЛ»: «Голоса гостей» 100% / 50% / 25% / Тихо (кроме ведущего, диджея и тех, кто
+  на сцене; у приглушённых гостей справа вверху значок) и «Закрыть сцену» — подниматься на сцену могут только ведущий и
+  диджей, вокруг неё из пола поднимается бархатный канат на латунных столбиках.
+- **Комнаты:** новая вкладка «Комнаты» на пульте ведущего: живые картинки всех 22 квест-комнат с состоянием, временем и
+  людьми; по щелчку — большая картинка и команды комнаты, «Туда» (ведущий заходит в комнату, игре не мешает) и «Назад в зал».
+- **VK Видео** на экране зала рядом с YouTube (ссылки vk.com / vkvideo.ru) — там, где сервер это поддерживает; если нет,
+  кнопка и подсказки говорят только про YouTube.
+- **Пульт диджея** переделан: крупное время до конца трека, индикатор уровня, кнопки-плашки. Диджей может менять сцены света
+  в зале и режим «Свет под музыку: спокойно / живо / выкл». Музыка становится тише, только когда ведущий говорит в
+  микрофон на сцене; звук фильмов и YouTube не приглушается.
+- **Свет в зале** идёт за темпом музыки спокойно, без метаний, а под быструю музыку живее; на разговоре и тишине стоит.
+- **Список игроков** (пауза → «Игроки»): очки, пинг, где человек, полоска команды. Ведущий может выгнать игрока с
+  причиной; вернуться можно через 5 минут.
+- **Снежки** разбиваются там, где упали или попали — брошенные и уроненные. Ком, который катят, оставляет колею.
+- **Стулья:** у всех 12 столов по три стула; сидящий сидит на сиденье, а не висит над ним.
+- **Оператор в невидимости** больше не видит свою тень.
+
+**Известное / не проверено.** Свет проверен только на синтетической музыке; брейкбит (джангл) он ловит не всё время.
+Приглушение зала делает клиент каждого слушателя. Пинг — это задержка до сервера-ретранслятора. Запрет на возвращение
+выгнанного — по имени и до перезапуска сервера. Следы на снегу у каждого свои (не синхронизируются). Картинки комнат
+обновляются примерно раз в секунду, тёмные комнаты остаются тёмными. VK: видео только для вошедших, приватные и
+трансляции не проверены. Сидящий, который садится сразу после появления, может смотреть в старую сторону.
+
+**What's new (English) — UPDATE REQUIRED.** Update to 2.30: on a 2.30 server a 2.29 player bumps into the new third
+chairs without seeing them, sees seated players floating above their seats and does not see the stage barrier. Just
+replace the DLL; your server address is kept. New: the host can turn the hall's voices down (100/50/25 %/mute; host, DJ
+and the stage excepted) and close the stage to everyone but the host and DJ (a velvet rope rises around it); a «Rooms»
+tab shows live pictures of all 22 quest rooms, with «Go there» / «Back to the hall»; VK Video links play on the hall
+screen where the server supports them; the DJ desk is redesigned and the DJ may set the hall's light scenes and «Lights
+to the music: calm / lively / off»; music ducks only for the host at the stage microphone, film and YouTube sound never
+ducks; the hall lights follow the tempo calmly (livelier on fast music); the pause list shows points, ping, place and
+team, and the host can kick with a reason (5-minute block); snowballs break where they land, thrown or dropped, and
+rolled lumps leave a trough; every hall table has three chairs and seated players sit on the seat; an invisible
+operator no longer sees their own shadow. Known: lights checked on synthetic music only; the hall hush is applied by
+each listener's client; the kick block is by name and forgotten on a server restart; footprints are local; room
+pictures refresh about once a second; private/login-only/live VK videos not tried.
+
 ## Зимние встречи в 2.29.2
 
 В северной роще снегири летят клином над костром. Прислушайтесь, как на повороте затихают взмахи крыльев и птицы переходят в планирование. У снеговиков на восточном поле поднимается снежный вихрь. Перед входом в грот семь кристаллов играют мелодию, а над ними разворачивается северное сияние. С рынка и пруда видны сани с подарками. Белый олень с золотыми рогами везёт резные сани. Из подарков выглядывает медвежонок, а снизу между полозьями видна золотая звезда.

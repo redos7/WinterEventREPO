@@ -1,5 +1,59 @@
 # Changelog
 
+## 2.30.0
+
+**UPDATE REQUIRED.** A 2.29 client on a 2.30 server bumps into the six new third chairs without seeing them, sees seated
+players floating above their seats and does not see the stage barrier. Replace the DLL; the server address in your cfg
+is kept. On an older (2.29) server a 2.30 client works: the new controls are hidden or say the server does not support them.
+
+- **Host desk, «People»:** a «HALL» plate. Guests' voices 100 % / 50 % / 25 % / mute (host, DJ and people on stage are
+  not affected; a hushed guest sees a badge top right). «Close the stage»: only the host and the DJ may step on it, a
+  brass-and-velvet rope rises round it, a guest pushing against it is told so and someone on it is set down in the hall.
+- **Host desk, «Rooms»:** live pictures of all 22 quest rooms (state, time, people, team); click one for a large picture,
+  the room's commands and «Go there» (the host walks in, on foot and visible, without taking part in the run) /
+  «Back to the hall». One preview camera at 256×144, about one picture a second, freed when the tab closes.
+- **VK Video** on the hall screen next to YouTube (vk.com, vk.ru, vkvideo.ru, m.vk.com links), one shared queue. Offered
+  only when the server's video fetcher reports VK support; otherwise the console names YouTube only.
+- **DJ desk redesigned:** state plate, large time left, progress line, level meter with limiter and peak lamps, buttons
+  on plates, clearer decks and lists. The DJ may set hall light scenes and «Lights to the music: calm / lively / off».
+  Music ducks (−12 dB) only for the host speaking at the stage microphone; film and YouTube sound never ducks.
+- **Hall lights follow the tempo:** beat tracking (56–200 BPM), changes once a bar (calm) or every two beats (lively),
+  livelier on fast music (at most 3 changes a second, movers ≤120°/s, no flashing); rest on talking, pauses and silence.
+- **Player list** (pause → «Players»): points, ping, place (hall / room / outside / train), team stripe, staff first.
+  The host can kick with a reason (shown to the kicked player in their language); the name is blocked for 5 minutes.
+  On an older server the kick button works as in 2.29 (no reason, no block).
+- **Snowballs** break where they first land or hit, thrown or dropped from the hand (set down gently or rolled, they
+  stay whole). Rolled lumps leave a trough; footprints read as pressed holes.
+- **Third chair** at the six hall tables that had two (seats 42–47); seated players sit on the seat instead of floating.
+- **Invisible operator** no longer sees their own shadow.
+
+**Known issues / not verified.**
+- Lights: checked on synthetic music only (no real tracks); jungle/amen breaks keep the music look only part of the time.
+- The hall hush is applied by each listener's client. Ping is the round trip to the relay, not to the world.
+- The kick block is by name and is forgotten on a server restart.
+- Footprints and troughs are local to each player; bursts are synced.
+- Room pictures refresh about once a second; dark rooms stay dark; a visiting host can still bump loose props.
+- VK: private, login-only and live videos were not tried against real VK.
+- A player who sits down within seconds of spawning, without moving, may keep the old view direction (as in 2.29).
+- The lodge's broken chair is a prop, not a seat.
+
+### По-русски
+
+**ОБНОВЛЕНИЕ ОБЯЗАТЕЛЬНО.** Игрок со старым 2.29 на сервере 2.30 натыкается на невидимые новые стулья, видит сидящих
+висящими над стульями и не видит ограждения сцены. Замените DLL, адрес сервера в cfg сохраняется.
+
+- Ведущий: «Голоса гостей» 100/50/25 %/тихо и «Закрыть сцену» (только ведущий и диджей, бархатный канат); вкладка «Комнаты»
+  с живыми картинками всех 22 комнат, «Туда» и «Назад в зал».
+- VK Видео на экране зала рядом с YouTube — где сервер это поддерживает.
+- Новый пульт диджея; диджей меняет сцены света и «Свет под музыку». Музыка тише только при ведущем у микрофона на сцене,
+  фильмы и YouTube не приглушаются.
+- Свет идёт за темпом спокойно, под быструю музыку живее.
+- Список игроков: очки, пинг, где человек; ведущий может выгнать с причиной (вернуться — через 5 минут).
+- Снежки разбиваются там, где упали; ком оставляет колею. Третий стул у шести столов, сидящие сидят на сиденье.
+- Оператор в невидимости не видит своей тени.
+- Известное: свет проверен на синтетической музыке; приглушение делает клиент слушателя; запрет на вход — по имени, до
+  перезапуска сервера; следы на снегу у каждого свои; закрытые VK-видео не проверены.
+
 ## 2.29.2
 
 - Added five synchronized winter encounters with spatial audio, including a flock of bullfinches and a stag-drawn sleigh. Older ambient events occur less often.
