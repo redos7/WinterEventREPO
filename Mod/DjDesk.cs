@@ -150,7 +150,7 @@ namespace StarlightCabaret
             internal void Show(int i,bool on){var b=Buttons[i];if(b.gameObject.activeSelf==on)return;b.gameObject.SetActive(on);var e=b.GetComponent<MenuSelectableElement>();if(e)e.interactable=on;Lay();}
             internal void Lay()
             {
-                var shown=Enumerable.Range(0,Buttons.Count).Where(i=>Buttons[i].gameObject.activeSelf).ToArray();
+                var shown=Enumerable.Range(0,Buttons.Count).Where(i=>Buttons[i].gameObject.activeSelf).ToArray();lifts.Clear();
                 var words=shown.Select(i=>CabaretPauseMenu.Fit(Buttons[i],desk.type)*scale).ToArray();
                 Even();for(int k=0;k<shown.Length;k++)if(evened.ContainsKey(Buttons[shown[k]])){var b=Buttons[shown[k]];float w=Label(b).GetPreferredValues(Label(b).text).x;var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w,rt.sizeDelta.y);words[k]=w*scale;}
                 for(int k=0;k<shown.Length;k++)
@@ -158,7 +158,10 @@ namespace StarlightCabaret
                     int i=shown[k];float plateW=WidthOf(i);if(plateW<=0)continue;var b=Buttons[i];var t=Label(b);float extra=Plates[i].Key?Plates[i].KeyWidth:0,room=plateW-2*MinPad-extra;
                     if(words[k]>room)
                     {
-                        t.enableAutoSizing=false;t.fontSize*=Mathf.Max(MinScale,room/words[k]);float w=t.GetPreferredValues(t.text).x*scale;
+                        float before=Cap(t);
+                        t.enableAutoSizing=false;t.fontSize*=Mathf.Max(MinScale,room/words[k]);
+                        // Smaller capitals on the same baseline sit lower: lifted by half the difference (Snap keeps it).
+                        float after=Cap(t);if(before>0&&after>0)lifts[b]=(before-after)/2*scale;float w=t.GetPreferredValues(t.text).x*scale;
                         if(w>room){t.overflowMode=TextOverflowModes.Ellipsis;w=room;}
                         var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w/scale,rt.sizeDelta.y);words[k]=w;
                     }
@@ -210,7 +213,7 @@ namespace StarlightCabaret
                 float target=float.NaN;
                 foreach(var b in Buttons.Where(b=>b.gameObject.activeSelf))
                 {
-                    float line=desk.Baseline(Label(b));if(float.IsNaN(line))continue;if(float.IsNaN(target)){target=line;continue;}
+                    float line=desk.Baseline(Label(b));if(float.IsNaN(line))continue;if(lifts.TryGetValue(b,out float lift))line-=lift;if(float.IsNaN(target)){target=line;if(lift==0)continue;}
                     var r=(RectTransform)b.transform;if(Mathf.Abs(target-line)>.01f){CabaretPauseMenu.Pin(r,r.localPosition+Vector3.up*(target-line));}
                 }
                 // The plates stay on the line's middle whatever the word's baseline asked of its button.
@@ -220,6 +223,7 @@ namespace StarlightCabaret
             }
             internal void Frame(){foreach(var p in Plates)p.Frame();}
             const float MinPad=3;
+            readonly Dictionary<MenuButton,float> lifts=new Dictionary<MenuButton,float>();
             internal static TextMeshProUGUI Label(MenuButton b)=>b.GetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault(t=>t.name!="Key");
         }
         /// A text's first baseline in the desk's layer (its mesh made now).
@@ -233,7 +237,7 @@ namespace StarlightCabaret
         Strip bottom,back,stop;Image talkPlate;Strip.Chip micChip,autoChip,modeChip;
         // (2.30 c) The desk's button classes, plate widths in menu units: primary transport, secondary transport, toggles
         // (name + state chip), deck actions, section actions (a list's header), row actions, light scenes; the chip.
-        const float PrimaryW=112,SecondW=56,ToggleW=112,ChipW=34,DeckW=74,SectionW=58,RowW=44,ModeW=158;
+        const float PrimaryW=112,SecondW=56,ToggleW=112,ChipW=34,DeckW=74,SectionW=66,RowW=44,ModeW=158;
 
         // ---- the settings' slider, made the desk's: no game setting behind it, the desk reads and sets it
         sealed class Knob
@@ -379,7 +383,7 @@ namespace StarlightCabaret
             v.Keys=Line("deck "+DjDeck.Name(d),x,top-56,.58f,Strip.Align.Left);v.Keys.PlateHeight=16;v.Keys.Gap=5;v.Keys.Fixed=DeckW;
             v.Keys.Add(L.T("Пуск"),()=>DjDeck.Toggle(d));v.Keys.Add("CUE",()=>DjDeck.Cue(d));v.Keys.Add(L.T("Слушать"),()=>DjDeck.Listen(d));v.Keys.Add(L.T("Свести сюда"),()=>DjDeck.MixTo(d));
             v.Keys.Plate(2).On=()=>DjDeck.Sides[d].Listen;
-            Slider(L.T("Наушники ")+DjDeck.Name(d),x,top-72,Col,11,100,()=>DjDeck.Sides[d].Headphones,f=>{DjDeck.Sides[d].Headphones=f;DjDeck.Changed();},()=>Mathf.RoundToInt(DjDeck.Sides[d].Headphones*100)+"%");
+            Slider(L.T("Наушники ")+DjDeck.Name(d),x,top-74,Col,11,100,()=>DjDeck.Sides[d].Headphones,f=>{DjDeck.Sides[d].Headphones=f;DjDeck.Changed();},()=>Mathf.RoundToInt(DjDeck.Sides[d].Headphones*100)+"%");
         }
         static string Clock(float seconds){int s=Mathf.Max(0,Mathf.RoundToInt(seconds));return s/60+":"+(s%60).ToString("00");}
 
@@ -498,10 +502,10 @@ namespace StarlightCabaret
         {
             float left=Left,right=Right,top=ListTop;
             libraryTitle=Text("Library",left,top,170,15,13.5f,Amber,TextAlignmentOptions.MidlineLeft);
-            libraryKeys=Line("library header",left+Col,top,.54f,Strip.Align.Right);libraryKeys.PlateHeight=16;libraryKeys.Gap=5;libraryKeys.Fixed=SectionW;libraryKeys.Texts.Add(libraryTitle);
+            libraryKeys=Line("library header",left+Col,top,.54f,Strip.Align.Right);libraryKeys.PlateHeight=16;libraryKeys.Gap=5;libraryKeys.Fixed=SectionW;libraryKeys.MinScale=.6f;libraryKeys.Texts.Add(libraryTitle);
             libraryKeys.Add(L.T("Поиск"),Search);libraryKeys.Add(L.T("Сброс"),()=>{DjDeck.Filter="";libraryFrom=0;});libraryKeys.Add(L.T("Обновить"),()=>DjDeck.Scan(true));libraryKeys.Add(L.T("Папка"),DjDeck.OpenFolder);
             queueTitle=Text("Queue",right,top,120,15,13.5f,Amber,TextAlignmentOptions.MidlineLeft);
-            queueKeys=Line("queue header",right+Col,top,.54f,Strip.Align.Right);queueKeys.PlateHeight=16;queueKeys.Gap=5;queueKeys.Fixed=SectionW;queueKeys.Texts.Add(queueTitle);
+            queueKeys=Line("queue header",right+Col,top,.54f,Strip.Align.Right);queueKeys.PlateHeight=16;queueKeys.Gap=5;queueKeys.Fixed=SectionW;queueKeys.MinScale=.6f;queueKeys.Texts.Add(queueTitle);
             queueKeys.Add("",()=>{DjDeck.Shuffle=!DjDeck.Shuffle;DjDeck.Changed();});queueKeys.Add("",()=>{DjDeck.Repeat=(DjDeck.Repeat+1)%3;DjDeck.Changed();});queueKeys.Add(L.T("Очистить"),DjDeck.ClearQueue);
             queueKeys.Plate(0).On=()=>DjDeck.Shuffle;queueKeys.Plate(1).On=()=>DjDeck.Repeat!=0;
             libraryArea=Area("Library rows",left,top-11,Col);queueArea=Area("Queue rows",right,top-11,Col);
