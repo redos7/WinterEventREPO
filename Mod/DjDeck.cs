@@ -367,7 +367,11 @@ namespace StarlightCabaret
         internal void Silence(int deck){if(monitor[deck]){monitor[deck].Stop();monitor[deck].clip=null;}}
         void Update()
         {
-            var m=DjMixer.Live;if(m==null)return;m.Pump();
+            var m=DjMixer.Live;if(m==null)return;
+            // (2.30) Out of the evening (left it, or lost the connection) nobody drives the desk any more (DjDeck.Tick is the
+            // voice connection's): the decks stop, or the DJ went on hearing the set in the main menu, and came back to it.
+            if(!NativeCabaretVoice.Current&&(m.Playing||DjDeck.Sides.Any(s=>s.Loading)))DjDeck.Stop("");
+            m.Pump();
             for(int i=0;i<2;i++)
             {
                 var d=m[i];var side=DjDeck.Sides[i];
