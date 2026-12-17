@@ -388,9 +388,6 @@ pub enum Action {
     QuestPress { button: usize },
     /// Operator only: fly to a player, or keep station behind one (0 stops).
     RoleGoto { actor: i32 },
-    /// Host (2.30): into a quest room to look in on it, and back (host_visit.rs).
-    RoleVisit { room: String },
-    RoleBack,
     RoleFollow { actor: i32 },
     /// The stage screen's video (screen_video.rs): the host's commands, and anybody's word that the files are ready.
     Screen { command: ScreenCommand },
@@ -1175,8 +1172,6 @@ impl Room {
             Action::RoleBroadcast => return self.role_broadcast(actor),
             Action::DjTrack { title, decks, fader } => return self.dj_track(actor, title, decks, fader),
             Action::RoleGoto { actor: target } => return self.role_goto(actor, target),
-            Action::RoleVisit { room } => return self.role_visit(actor, &room),
-            Action::RoleBack => return self.role_back(actor),
             Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
             Action::HallLights { scene, screen_auto, brightness } => return self.hall_lights(actor, scene, screen_auto, brightness),
             Action::SnowFight { level } => return self.snow_fight(actor, level),

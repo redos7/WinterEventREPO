@@ -68,13 +68,13 @@ namespace StarlightCabaret
         {
             bool can=VisitSupported,voyage=(string)d["puzzle"]?["type"]=="voyage";int here=Visiting;
             DeskKit.Enable(dGo,can&&!voyage&&here!=i);DeskKit.Enable(dHome,can&&here>=0);
-            if(can&&!voyage&&here!=i){string id=(string)d["id"];int at=i;DeskKit.Rebind(dGo,()=>{visitWanted=at;visitAsked=Time.unscaledTime;homeWanted=false;NativeCabaretClient.QuestAction(new JObject{{"action","role_visit"},{"room",id}});});}
+            if(can&&!voyage&&here!=i){string id=(string)d["id"];int at=i;DeskKit.Rebind(dGo,()=>{visitWanted=at;visitAsked=Time.unscaledTime;homeWanted=false;Do(new JObject{{"do","visit"},{"room",id}});});}
             DeskKit.Say(dVisit,!can?L.T("этот сервер не пускает ведущего в комнаты"):voyage?L.T("ночной рейс — это поезд: туда не перенести"):here==i?L.T("вы здесь · команда вас видит, но вы не в её составе"):here>=0?L.T("вы сейчас в другой комнате"):L.T("пройти в комнату и посмотреть · очки, время и места не тронет"));
             DeskKit.Tint(dVisit,here==i?DeskKit.Gold:DeskKit.Dim);
             string laid=DeskKit.Label(dGo)+dGo.gameObject.activeSelf+dHome.gameObject.activeSelf;
             if(laid!=dVisitLaid){dVisitLaid=laid;float x=456+8;foreach(var b in new[]{dGo,dHome})if(b.gameObject.activeSelf)x+=kit.Place(b,x,Main+262)+12;Wire();}
         }
-        void GoHome(){homeWanted=true;visitWanted=-1;visitAsked=Time.unscaledTime;NativeCabaretClient.QuestAction(new JObject{{"action","role_back"}});}
+        void GoHome(){homeWanted=true;visitWanted=-1;visitAsked=Time.unscaledTime;Do(new JObject{{"do","back"}});}
         /// The world has moved the host (into the asked room, or back): the desk gets out of the way, and in a room the
         /// view turns to its board. Esc opens the desk again on this room, with «Назад в зал» at hand.
         void FrameVisit()
