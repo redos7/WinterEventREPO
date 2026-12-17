@@ -20,7 +20,7 @@ namespace StarlightCabaret
         internal static bool Locked=>(bool?)State?["stage_locked"]==true;
         /// May I be on a locked stage (the world's STAGE_ALLOWED, sent along: host and DJ)?
         internal static bool Allowed(int actor){var roles=State?["stage_roles"] as JArray;string role=(string)StageRoles.Player(actor)?["role"]?["kind"]??"guest";return roles!=null&&roles.Any(r=>(string)r==role);}
-        internal static bool KeptOut=>Supported&&Locked&&!Allowed(CabaretNetwork.Actor);
+        internal static bool KeptOut=>Supported&&Locked&&!Allowed(CabaretNetwork.Actor)&&!Karaoke.OnStageMe;
         // From the full row (snapshots and patches), not StageRoles.Mine: the adapter's own-state event 186 carries only a
         // fixed list of keys to compact clients, and `hushed` is not among them.
         // A row's `hushed` counts only while the hall is turned down: patches never remove a key, so a stale value stays

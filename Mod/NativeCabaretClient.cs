@@ -204,7 +204,7 @@ namespace StarlightCabaret
             var pc=PlayerController.instance;
             if(controlled!=pc.rb){controlled=pc.rb;bodyOffset=pc.col?pc.col.bounds.center-pc.rb.position:Vector3.up*.4f;controlled.isKinematic=true;controlled.interpolation=RigidbodyInterpolation.None;if(pc.col is CapsuleCollider capsule){standColliderHeight=capsule.height;standColliderCenter=capsule.center;}else if(pc.col is BoxCollider box){standColliderSize=box.size;standColliderCenter=box.center;}}
             bool accepting=(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible)||UnattendedInput;
-            StageRoles.Keys(accepting);
+            StageRoles.Keys(accepting);Karaoke.Keys(accepting);
             bool flying=StageRoles.Flying;
             float vertical=flying&&accepting?((Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftControl)?1:0)):0;
             bool jumped=!flying&&accepting&&!DjDeck.KeysActive&&SemiFunc.InputDown(InputKey.Jump);// (At the DJ desk the space bar is play/pause, not a jump.) (A jump goes out in the frame it is pressed, not at the next tick: the server leaves the ground that much sooner after the picture does.)
