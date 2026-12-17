@@ -72,6 +72,9 @@ pub struct FetchStatus {
     pub alive: f64,
     #[serde(default)]
     pub videos: BTreeMap<String, FetchVideo>,
+    /// The link sources this fetcher handles (2.30: "vk"); an older fetcher says nothing and takes YouTube only.
+    #[serde(default)]
+    pub sources: Vec<String>,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct FetchVideo {
@@ -97,7 +100,9 @@ pub struct FetchVideo {
 /// Why a video cannot be played, as the fetcher says it; anything else reads "failed".
 /// (2.30: login_required — VK shows it only to a signed-in account; unreachable — the server cannot reach the site.)
 const SCREEN_ERRORS: [&str; 18] = ["live", "upcoming", "age_restricted", "private", "members_only", "unavailable", "too_long", "download_failed", "convert_failed", "no_space", "timeout", "failed", "no_formats", "geo_blocked", "plex_unavailable", "plex_unsupported", "login_required", "unreachable"];
-/// The sources this world takes, in the screen's snapshot: a client offers VK links only where "vk" is listed.
+/// The sources this world takes, in the screen's snapshot: a client offers VK links only where "vk" is listed, and
+/// the world lists (and takes) it only once its fetcher has said it handles VK: a 2.29 fetcher would drop VK ids and
+/// leave them «preparing» for ever.
 const SCREEN_SOURCES: [&str; 3] = ["youtube", "vk", "plex"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -172,10 +177,12 @@ pub(crate) struct Screen {
     volume: u8,
     base: String,
     fetcher_seen: bool,
+    /// The fetcher has said it handles VK (kept while it is quiet for a moment).
+    vk: bool,
 }
 impl Default for Screen {
     fn default() -> Self {
-        Self { queue: Vec::new(), films: BTreeMap::new(), serial: 0, current: None, volume: SCREEN_DEFAULT_VOLUME, base: String::new(), fetcher_seen: false }
+        Self { queue: Vec::new(), films: BTreeMap::new(), serial: 0, current: None, volume: SCREEN_DEFAULT_VOLUME, base: String::new(), fetcher_seen: false, vk: false }
     }
 }
 
@@ -340,7 +347,7 @@ impl Room {
             ScreenCommand::Add { link } | ScreenCommand::Film { id: link } => {
                 let (source, id) = if source == ScreenSource::Plex {
                     if !self.screen.films.contains_key(&link) { return Err("unknown_film".into()); } (source, link)
-                } else if let Some(id) = youtube_id(&link) { (ScreenSource::Youtube, id) } else { (ScreenSource::Vk, vk_id(&link).ok_or("invalid_link")?) };
+                } else if let Some(id) = youtube_id(&link) { (ScreenSource::Youtube, id) } else if self.screen.vk { (ScreenSource::Vk, vk_id(&link).ok_or("invalid_link")?) } else { return Err("invalid_link".into()) };
                 if self.screen.queue.iter().any(|i| i.id == id) { return Err("already_queued".into()); }
                 if self.screen.queue.len() >= SCREEN_QUEUE { return Err("queue_full".into()); }
                 self.screen.serial += 1;
@@ -461,6 +468,8 @@ impl Room {
         let base = if screen_base_ok(&status.base) { status.base.clone() } else { String::new() };
         if base != self.screen.base { self.screen.base = base; changed = true; }
         if alive != self.screen.fetcher_seen { self.screen.fetcher_seen = alive; changed = true; }
+        let vk = status.sources.iter().any(|s| s == "vk");
+        if alive && vk != self.screen.vk { self.screen.vk = vk; changed = true; }
         for entry in &mut self.screen.queue {
             let Some(v) = status.videos.get(&entry.id) else { continue };
             let title = screen_title(&v.title);
@@ -490,8 +499,9 @@ impl Room {
     /// The queue (changes rarely: a key of its own).
     fn screen_snapshot(&self) -> Value {
         let s = &self.screen;
+        let s_vk = s.vk;
         json!({
-            "poster_base": s.base, "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume, "sources": SCREEN_SOURCES,
+            "poster_base": s.base, "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume, "sources": SCREEN_SOURCES.iter().filter(|s| **s != "vk" || s_vk).collect::<Vec<_>>(),
             "queue": s.queue.iter().map(|i| json!({"item": i.item, "source": i.source, "id": i.id, "title": i.title, "duration": i.duration, "state": i.state, "error": i.error, "made": i.made()})).collect::<Vec<_>>(),
         })
     }
