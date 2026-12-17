@@ -189,6 +189,7 @@ namespace StarlightCabaret
         {
             // Only what has come: what goes, goes at the end of the frame (LateUpdate).
             if(client!=null)while(client.LoadBalancingPeer.DispatchIncomingCommands()){}
+            if(client!=null)PlayerList.Tick(client.LoadBalancingPeer.RoundTripTime);
             if(passwordRetry.HasValue&&!RoomPasswordPrompt.IsOpen&&RoomPasswordPrompt.Settled&&!returning){var r=passwordRetry.Value;passwordRetry=null;AskPassword(r.room,r.code,r.message);}
             if(requested&&!active&&!choosing&&!RoomPasswordPrompt.IsOpen&&!passwordRetry.HasValue&&Time.unscaledTime>deadline){Fail(CabaretServerConfig.NoAnswer(server));return;}
             if(!Active)return;
@@ -422,6 +423,8 @@ namespace StarlightCabaret
         internal static string LastError;internal static float LastErrorAt=-100;
         internal static JObject Quest=>Active?Instance.state?["quest"] as JObject:null;
         internal static void QuestAction(JObject value){if(Active&&QuestDefs!=null)Instance.Send(new JObject{{"op","action"},{"value",value}});}
+        /// (2.30) An action any player sends whatever the world's quest (the own ping, PlayerList).
+        internal static void AnyAction(JObject value){if(Active)Instance.Send(new JObject{{"op","action"},{"value",value}});}
         internal static void PropAction(JObject value)
         {
             if(!Active||!Instance.propsSupported)return;
@@ -659,7 +662,7 @@ namespace StarlightCabaret
                 return;
             }
             if(!(data.CustomData is string text)||text.Length>262144)return;
-            if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];LastError=status;LastErrorAt=Time.unscaledTime;}catch{}return;}
+            if(data.Code==181){try{status=(string)JObject.Parse(text)["error"];LastError=status;LastErrorAt=Time.unscaledTime;PlayerList.Refused(status);}catch{}return;}
             if(data.Code==186&&active&&(prediction.StockMotor||prediction.Stock2)){
                 try{var packet=JObject.Parse(text);ulong tick=(ulong)packet["tick"];var own=packet["player"];
                     if((ulong)packet["epoch"]!=epoch||tick<=lastMotorTick||(int)own["actor"]!=client.LocalPlayer.ActorNumber)return;
@@ -804,7 +807,7 @@ namespace StarlightCabaret
             client.CurrentRoom.CustomProperties["StarlightCabaret.loop.motion"]=new[]{BitConverter.ToInt32(frame,20),BitConverter.ToInt32(frame,24),BitConverter.ToInt32(frame,28),BitConverter.ToInt32(frame,32)};
             if(tick>serverTick)received=Time.unscaledTime;serverTick=tick;
         }
-        public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail((active?null:CabaretServerConfig.Unreachable(cause,server))??"Native transport disconnected: "+cause);}
+        public void OnDisconnected(DisconnectCause cause){if(requested&&!returning)Fail(PlayerList.KickMessage()??(active?null:CabaretServerConfig.Unreachable(cause,server))??"Native transport disconnected: "+cause);}
         public void OnJoinRoomFailed(short code,string error)
         {
             client?.LocalPlayer.CustomProperties.Remove(RoomPasswords.Key);
