@@ -2040,6 +2040,10 @@
    "ru": "Сброс",
    "en": "Reset"
   },
+  "djdesk.9381e321": {
+   "ru": "Лимитер",
+   "en": "Limiter"
+  },
   "djdesk.98b2073e": {
    "ru": "Очистить",
    "en": "Clear"
@@ -2111,6 +2115,10 @@
   "djdesk.e584155a": {
    "ru": "Этот сервер не знает ролей",
    "en": "This server has no roles"
+  },
+  "djdesk.e66d86be": {
+   "ru": "Свет у ведущего: этот сервер не даёт его диджею",
+   "en": "Lights are the host's: this server doesn't give them to the DJ"
   },
   "djdesk.eaa7509a": {
    "ru": "микрофона нет",
