@@ -829,6 +829,10 @@ impl Room {
         p.crouched = false;
         p.crawling = false;
         p.wing = room;
+        // A host's visit (host_visit.rs) ends with any other move; role_visit sets it again after its own.
+        if p.role.visit.take().is_some() {
+            p.role.return_position = None;
+        }
         p.warp = p.warp.wrapping_add(1);
         p.role.follow = 0;
         let flying = p.role.flying;
