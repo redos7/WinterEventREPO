@@ -95,7 +95,7 @@ namespace StarlightCabaret
                 for(int i=1;i<=5;i++)
                     if(Down(KeyCode.Alpha0+i,UnityEngine.InputSystem.Key.Digit1+i-1)||Down(KeyCode.Keypad0+i,UnityEngine.InputSystem.Key.Numpad1+i-1)){Vote(i);break;}
         }
-        internal static void Vote(int stars){int run=RunN;if(run<=0)return;MyVote=stars;myVoteRun=run;Send(new JObject{{"op","vote"},{"run",run},{"stars",stars}});}
+        internal static void Vote(int stars){int run=RunN;if(run<=0||IAmSinger)return;MyVote=stars;myVoteRun=run;Send(new JObject{{"op","vote"},{"run",run},{"stars",stars}});}
         internal static string Stars(int x100)=>(x100/100f).ToString("0.0");
     }
 
@@ -252,7 +252,7 @@ namespace StarlightCabaret
         {
             var run=Karaoke.Run;string name=(string)run?["name"]??"";int mine=Karaoke.VoteFor(Karaoke.RunN);
             DeskKit.Say(voteText,singer?L.T("Зрители ставят оценку…"):L.T("Оцените выступление: ")+"<color=#ffd76a>"+name+"</color>"+L.T(" — клавиши 1–5"));
-            for(int i=0;i<5;i++){var raw=voteStars[i].transform.parent.GetComponent<RawImage>();var c=mine>i?new Color(1f,.82f,.3f):new Color(.45f,.48f,.55f,.8f);if(raw.color!=c)raw.color=c;}
+            for(int i=0;i<5;i++){DeskKit.Show(voteStars[i].transform.parent,!singer);var raw=voteStars[i].transform.parent.GetComponent<RawImage>();var c=mine>i?new Color(1f,.82f,.3f):new Color(.45f,.48f,.55f,.8f);if(raw.color!=c)raw.color=c;}
             ulong until=(ulong?)run?["vote_until"]??0;double left=until>0?(until-NativeProps.TickNow())/(double)NativeCabaretClient.TickHz:0;
             DeskKit.Say(voteTime,(mine>0?L.T("ваша оценка: ")+mine+" · ":"")+L.T("голосов: ")+(int?)run?["votes"]+(left>0?" · "+Mathf.CeilToInt((float)left)+L.T(" с"):""));
         }
@@ -296,7 +296,7 @@ namespace StarlightCabaret
             r.material=new Material(signMaterial){color=kind==2?new Color(1f,.82f,.3f,.95f):new Color(.8f,.9f,1f,.95f)};
             q.transform.position=at;signs.Add((q.transform,Time.time,at));
         }
-        // ---- the lyrics under the hall's screen (a song with notes), for everybody, at their own (delayed) time
+        // ---- the lyrics across the top of the hall's screen, just under the curtain's valance (which hides the top fifth) (a song with notes), for everybody, at their own (delayed) time
         StageRoles stageRoles;float stageLook;
         GameObject band;TextMeshPro bandLine,bandNext,bandMeter;
         void Hall(KSong notes,double t)
@@ -307,13 +307,13 @@ namespace StarlightCabaret
             if(!on){if(band&&band.activeSelf)band.SetActive(false);return;}
             if(!band)
             {
-                band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,3.86f,7.15f);
-                var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(6.6f,.78f,1);
+                band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,3.47f,7.15f);
+                var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(6.6f,.56f,1);
                 var r=panel.GetComponent<Renderer>();r.sharedMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,.72f),renderQueue=3000};r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(band.transform,false);go.transform.localPosition=at;var t2=go.AddComponent<TextMeshPro>();if(font)t2.font=font;t2.rectTransform.sizeDelta=size;t2.enableAutoSizing=true;t2.fontSizeMin=.5f;t2.fontSizeMax=points;t2.color=colour;t2.alignment=TextAlignmentOptions.Center;t2.textWrappingMode=TextWrappingModes.NoWrap;t2.overflowMode=TextOverflowModes.Ellipsis;t2.richText=true;return t2;}
-                bandLine=Line("Line",new Vector3(-.25f,.12f,-.02f),new Vector2(5.4f,.44f),4f,Color.white);
-                bandNext=Line("Next",new Vector3(-.25f,-.24f,-.02f),new Vector2(5.4f,.26f),2.4f,new Color(.72f,.76f,.84f));
-                bandMeter=Line("Meter",new Vector3(2.85f,0,-.02f),new Vector2(.8f,.6f),2.4f,new Color(1f,.84f,.42f));bandMeter.textWrappingMode=TextWrappingModes.Normal;
+                bandLine=Line("Line",new Vector3(-.3f,.08f,-.02f),new Vector2(5.3f,.34f),3.4f,Color.white);
+                bandNext=Line("Next",new Vector3(-.3f,-.19f,-.02f),new Vector2(5.3f,.17f),1.9f,new Color(.72f,.76f,.84f));
+                bandMeter=Line("Meter",new Vector3(2.85f,0,-.02f),new Vector2(.8f,.5f),2.2f,new Color(1f,.84f,.42f));bandMeter.textWrappingMode=TextWrappingModes.Normal;
             }
             if(!band.activeSelf)band.SetActive(true);
             double beat=notes.BeatAt(t);int line=notes.LineAt(beat);
