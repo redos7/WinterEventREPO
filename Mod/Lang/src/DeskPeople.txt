@@ -74,3 +74,5 @@
 > All
 = ВСЕ СРАЗУ
 > EVERYONE AT ONCE
+=  с сервера (вернуться сможет через 5 минут)
+>  from the server (can come back in 5 minutes)

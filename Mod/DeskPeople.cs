@@ -47,7 +47,7 @@ namespace StarlightCabaret
             pickGain=new DeskFader(kit,root,"Voice gain",L.T("Голос"),px+8,Main+150,pw-16,12,44,20,()=>Gain(picked)/100f,f=>{if(picked!=0)Do(new JObject{{"do","gain"},{"actor",picked},{"gain",Mathf.RoundToInt(f*100)}});},f=>{int g=Mathf.RoundToInt(f*100);return g==0?L.T("заглушён"):g==100?"100%":g+"%";},null,70);
             pickGain.Live=()=>picked!=0&&Players.Any(p=>(int)p["actor"]==picked)&&picked!=CabaretNetwork.Actor;
             pickHome=kit.Button(root,L.T("В зал"),()=>{if(picked!=0)Do(new JObject{{"do","home"},{"actor",picked}});},.5f);
-            pickRemove=kit.Button(root,L.T("Выгнать"),()=>{int a=picked;Confirmed("remove"+a,L.T("выгнать ")+Name(a)+L.T(" с сервера (может зайти снова)"),()=>Do(new JObject{{"do","remove"},{"actor",a}}));},.5f);
+            pickRemove=kit.Button(root,L.T("Выгнать"),()=>{int a=picked;Confirmed("remove"+a,L.T("выгнать ")+Name(a)+(NativeCabaretClient.Implements("kick")?L.T(" с сервера (вернуться сможет через 5 минут)"):L.T(" с сервера (может зайти снова)")),()=>Do(new JObject{{"do","remove"},{"actor",a}}));},.5f);
             // «Подарить…»: the «Лавка» with this player as the one to give to (2.25 gifts).
             pickGift=kit.Button(root,L.T("Подарить…"),()=>{if(picked==0)return;StallGifts.Target=StallGifts.To.Player;StallGifts.Player=picked;Show(Section.Shop);},.5f);
             kit.Place(pickHome,px+8,Main+176);kit.Place(pickGift,px+8+CabaretPauseMenu.Fit(pickHome,kit.Type)*.5f+18,Main+176);kit.Place(pickRemove,px+pw-60,Main+176);
@@ -98,6 +98,8 @@ namespace StarlightCabaret
                 string place=(string)teams.FirstOrDefault(t=>(int)t["id"]==current)?["place"];string room=RoomTitle(p["wing"]);
                 string where=room!=null?L.Open+Short(room,9)+L.Close:place=="train"?L.T("поезд"):Away(p)?L.T("вне зала"):L.T("зал");
                 string tag=role!="guest"?(role=="host"?L.T("ВЕДУЩИЙ"):role=="operator"?L.T("ОПЕРАТОР"):L.T("ДИДЖЕЙ")):(current==0?L.T("без команды"):Short(TeamLabel(teams,current),10))+" · "+where;
+                // (2.30) The evening's points beside the place (the same number as «Очки» and the pause list).
+                if(PlayerList.Points(actor) is int pts&&(role=="guest"||pts>0))tag+=" · "+pts;
                 roster.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=role=="guest"?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:DeskKit.Gold,
                     Select=()=>{picked=a;seekPicked=true;Refresh(true);},Drag=role=="guest"?new PlayerDrag{Actor=a}:null});
             }

@@ -60,9 +60,21 @@
    "ru": "Костюмы",
    "en": "Costumes"
   },
+  "cabaretpausemenu.220afdba": {
+   "ru": "Пинг",
+   "en": "Ping"
+  },
   "cabaretpausemenu.30dd2881": {
    "ru": "Игрок ",
    "en": "Player "
+  },
+  "cabaretpausemenu.44a51756": {
+   "ru": "Ведущему",
+   "en": "Host tools"
+  },
+  "cabaretpausemenu.5defe2d5": {
+   "ru": " · полоска — цвет команды · точка — говорит",
+   "en": " · stripe — team colour · dot — speaking"
   },
   "cabaretpausemenu.6bf2d17f": {
    "ru": " · вы",
@@ -75,6 +87,10 @@
   "cabaretpausemenu.75f0b58e": {
    "ru": "Гость",
    "en": "Guest"
+  },
+  "cabaretpausemenu.7669d3b1": {
+   "ru": "вернуться сможет через 5 мин",
+   "en": "can come back in 5 min"
   },
   "cabaretpausemenu.839e5737": {
    "ru": "Оператор",
@@ -92,6 +108,14 @@
    "ru": "Далее",
    "en": "Next"
   },
+  "cabaretpausemenu.a4ad3d04": {
+   "ru": "пинг: до ",
+   "en": "ping: under "
+  },
+  "cabaretpausemenu.a9ff493e": {
+   "ru": "Точно выгнать ",
+   "en": "Really kick "
+  },
   "cabaretpausemenu.ab51a3ac": {
    "ru": "Роль",
    "en": "Role"
@@ -108,6 +132,10 @@
    "ru": "Выгнать",
    "en": "Kick"
   },
+  "cabaretpausemenu.bf61b7e0": {
+   "ru": "сможет сразу вернуться",
+   "en": "can come back at once"
+  },
   "cabaretpausemenu.d17bd705": {
    "ru": "Громкость у вас",
    "en": "Your volume"
@@ -115,6 +143,10 @@
   "cabaretpausemenu.d73e431d": {
    "ru": "Ведущий",
    "en": "Host"
+  },
+  "cabaretpausemenu.dde77aab": {
+   "ru": "пинг: этот сервер его не показывает",
+   "en": "ping: this server does not show it"
   },
   "cabaretpausemenu.de666642": {
    "ru": "Игрок",
@@ -135,6 +167,14 @@
   "cabaretpausemenu.ef926dd1": {
    "ru": "Пока никого нет",
    "en": "Nobody here yet"
+  },
+  "cabaretpausemenu.f852b70d": {
+   "ru": " терпимо · выше — плохо",
+   "en": " fair · above — poor"
+  },
+  "cabaretpausemenu.fc5a9895": {
+   "ru": " мс хорошо · до ",
+   "en": " ms good · under "
   },
   "cabaretplugin.0c0ca083": {
    "ru": " — журнал депеш",
@@ -1179,6 +1219,10 @@
   "deskpeople.509d13b5": {
    "ru": "или тяните строку на команду",
    "en": "or drag a row onto a team"
+  },
+  "deskpeople.5343052a": {
+   "ru": " с сервера (вернуться сможет через 5 минут)",
+   "en": " from the server (can come back in 5 minutes)"
   },
   "deskpeople.579c6dfa": {
    "ru": "КОМАНДА — нажмите или перетащите строку",
@@ -3103,6 +3147,46 @@
   "place.wagon.title": {
    "ru": "Почтовый вагон",
    "en": "The Mail Wagon"
+  },
+  "playerlist.09be4c9f": {
+   "ru": ". Причина: ",
+   "en": ". Reason: "
+  },
+  "playerlist.1d89e230": {
+   "ru": "без причины",
+   "en": "no reason"
+  },
+  "playerlist.2190bd44": {
+   "ru": " мин.",
+   "en": " min."
+  },
+  "playerlist.277ece03": {
+   "ru": ". Вернуться можно через 5 минут.",
+   "en": ". You can come back in 5 minutes."
+  },
+  "playerlist.3bc783f3": {
+   "ru": "оскорбления",
+   "en": "insults"
+  },
+  "playerlist.48d04cea": {
+   "ru": "шумит в микрофон",
+   "en": "noise on the mic"
+  },
+  "playerlist.5160aea6": {
+   "ru": " мс",
+   "en": " ms"
+  },
+  "playerlist.8b6664f7": {
+   "ru": "Ведущий удалил вас из комнаты",
+   "en": "The host removed you from the room"
+  },
+  "playerlist.a64c57a3": {
+   "ru": "Ведущий недавно удалил вас из этой комнаты. Вернуться можно через ",
+   "en": "The host removed you from this room a moment ago. You can come back in "
+  },
+  "playerlist.ff14de6b": {
+   "ru": "мешает другим",
+   "en": "disturbing others"
   },
   "questconsole.0bb7f499": {
    "ru": "колесо, PgUp/PgDn — список · Esc — закрыть",
