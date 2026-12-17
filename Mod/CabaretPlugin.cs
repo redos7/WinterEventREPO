@@ -383,6 +383,7 @@ namespace StarlightCabaret
             post.Tick(input && Input.GetKeyDown(journal.Value),PlayMusicNote);
             estate.Tick(pos,festival);
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
+            hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
             string drinkHint="";
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
             if(festivities&&festivities.Use(input,pressed,use.Value,out var itemHint))

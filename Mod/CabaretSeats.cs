@@ -75,13 +75,15 @@ namespace StarlightCabaret
                 if(index<0)return false;
             }
             else return false;
-            bool outdoors=index>=VenueModel.Chairs;
+            bool outdoors=!hall.HallChair(index);
             // Out of doors one sits on the Event Server of 2.16 and later only (it keeps the places).
-            if(outdoors&&!NativeCabaretClient.Implements("outdoor_seats"))return false;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?L.T("бревно"):L.T("скамейку");
+            if(outdoors&&!NativeCabaretClient.Implements("outdoor_seats"))return false;
+            // The third chairs (2.30) only where the world has them (VenueModel.ShowThirdChairs hides them elsewhere).
+            if(index>=VenueModel.Chairs&&!outdoors&&NativeCabaretClient.Active&&!NativeCabaretClient.Implements("third_chairs"))return false;string thing=outdoors&&hall.SeatKinds.TryGetValue(index,out var kind)&&kind=="LogSeat"?L.T("бревно"):L.T("скамейку");
             object owner=network?.CustomProperties[Keys[index]];
             if(network!=null && !(owner is int)){hint=L.T("Минутку…");return true;}
             if(owner is int held && held!=0){hint=L.T("Занято");return true;}
-            hint=outdoors?key+L.T("   Сесть на ")+thing:key+L.T("   Сесть в кресло ")+(index+1);
+            hint=outdoors?key+L.T("   Сесть на ")+thing:key+L.T("   Сесть в кресло ")+(hall.ThirdChairNumber.TryGetValue(index,out int number)?number:index+1);
             if(!pressed)return true;
             int mine=network==null?1:CabaretNetwork.Actor;
             if(network!=null && !Change(network,Keys[index],0,mine))return true;
@@ -166,7 +168,7 @@ namespace StarlightCabaret
         bool ClearFloor(Vector3 floor,PlayerController pc)
         {
             Vector3 local=floor-hall.Root.transform.position;
-            if(selected<VenueModel.Chairs && (Mathf.Abs(local.x)>7.12f || Mathf.Abs(local.z)>7.12f))return false;
+            if(hall.HallChair(selected) && (Mathf.Abs(local.x)>7.12f || Mathf.Abs(local.z)>7.12f))return false;
             var avatar=PlayerAvatar.instance.transform;
             foreach(var c in Physics.OverlapCapsule(floor+Vector3.up*.34f,floor+Vector3.up*1.48f,
                                                     .30f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
