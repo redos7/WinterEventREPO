@@ -122,8 +122,10 @@ namespace StarlightCabaret
             bool atDesk=(string)StageRoles.Mine?["role"]?["kind"]=="dj"&&StageRoles.Amplified(CabaretNetwork.Actor);
             DjDeck.Tick(atDesk);
             var mixer=atDesk?DjMixer.Live:null;
-            // A DJ with no microphone can still play music: the recorder is made for the desk.
-            if(mixer!=null&&!recorder){MakeRecorder();if(recorder)Source(true);}
+            // (2.31) The karaoke's singer: the microphone through KaraokeMic (no gate, the pitch detector) for the song.
+            bool singing=mixer==null&&Karaoke.SingingMe;KaraokeMic.Pump();
+            // A DJ with no microphone can still play music: the recorder is made for the desk (and for a singer).
+            if((mixer!=null||singing)&&!recorder){MakeRecorder();if(recorder)Source(true);}
             if(!recorder)return;
             // At the desk the DJ's own lights follow the decks' mix before the microphone (HallMusic).
             if(mixer!=null)HallMusic.Hear(mixer.Beat,3);
@@ -132,7 +134,9 @@ namespace StarlightCabaret
             // Music is not the microphone: muting oneself or letting go of push-to-talk silences the desk's microphone,
             // not the track. With nothing playing and the microphone shut the desk sends nothing.
             if(mixer!=null){mixer.MicAllowed=allow;allow=NativeCabaretClient.Viewing&&mixer.Busy;}
-            Source(mixer!=null);if(!recorder)return;
+            // A singer sings with both hands free: push-to-talk does not hold the song back (muting oneself still does).
+            if(singing)allow=NativeCabaretClient.Viewing&&!(DataDirector.instance&&Muted(DataDirector.instance));
+            Source(mixer!=null||singing);if(!recorder)return;
             recorder.TransmitEnabled=allow;
             // The DJ's microphone carries music. The speech gate would chop its quiet passages and tails and a
             // speech bitrate would smear it, so for that role the capture goes out as it is: no voice detection
@@ -172,24 +176,26 @@ namespace StarlightCabaret
             recorder=gameObject.AddComponent<Recorder>();recorder.RecordWhenJoined=true;recorder.VoiceDetection=true;recorder.VoiceDetectionThreshold=.005f;recorder.TransmitEnabled=false;recorder.SamplingRate=POpusCodec.Enums.SamplingRate.Sampling48000;recorder.SourceType=Recorder.InputSourceType.Microphone;recorder.MicrophoneType=Recorder.MicType.Unity;recorder.StopRecordingWhenPaused=false;
             PrimaryRecorder=recorder;if(!AddRecorder(recorder)){Debug.LogWarning("[Native Cabaret] Cannot initialize microphone recorder");Destroy(recorder);recorder=null;}else{recorder.RecordingEnabled=Client.InRoom;Debug.Log("[Native Cabaret] Microphone recorder initialized at48kHz");}
         }
-        float mixSince;
+        float mixSince;bool karaokeSource;
         /// The recorder's source: the desk's mix at the desk, else the microphone. A change restarts the recording once.
         void Source(bool mixing)
         {
             var mixer=DjMixer.Live;
             if(mixing)
             {
-                if(recorder.SourceType!=Recorder.InputSourceType.Factory)
+                bool karaoke=Karaoke.SingingMe&&!((string)StageRoles.Mine?["role"]?["kind"]=="dj"&&StageRoles.Amplified(CabaretNetwork.Actor));
+                if(recorder.SourceType!=Recorder.InputSourceType.Factory||karaoke!=karaokeSource)
                 {
-                    mixer?.MicStop();recorder.InputFactory=()=>new DjVoiceSource();recorder.SourceType=Recorder.InputSourceType.Factory;recorder.RecordingEnabled=Client.InRoom;mixSince=Time.unscaledTime;
-                    Debug.Log("[Native Cabaret] DJ desk: the desk's mix goes out (decks and microphone)");
+                    mixer?.MicStop();KaraokeMic.Stop();karaokeSource=karaoke;
+                    recorder.InputFactory=karaoke?(Func<IAudioDesc>)(()=>new KaraokeVoiceSource()):()=>new DjVoiceSource();recorder.SourceType=Recorder.InputSourceType.Factory;recorder.RecordingEnabled=Client.InRoom;mixSince=Time.unscaledTime;
+                    Debug.Log(karaoke?"[Native Cabaret] Karaoke: the singer's microphone goes out (no gate)":"[Native Cabaret] DJ desk: the desk's mix goes out (decks and microphone)");
                 }
-                // The desk's microphone opens once the recorder has let its own go.
-                if(mixer!=null&&Time.unscaledTime-mixSince>.5f&&Microphone.devices.Length>0)mixer.MicDevice(selectedDevice);
+                // The desk's (or the singer's) microphone opens once the recorder has let its own go.
+                if(Time.unscaledTime-mixSince>.5f&&Microphone.devices.Length>0){if(karaoke)KaraokeMic.MicDevice(selectedDevice);else mixer?.MicDevice(selectedDevice);}
                 return;
             }
             if(recorder.SourceType!=Recorder.InputSourceType.Factory)return;
-            mixer?.MicStop();
+            mixer?.MicStop();KaraokeMic.Stop();karaokeSource=false;
             if(Microphone.devices.Length>0){recorder.SourceType=Recorder.InputSourceType.Microphone;Debug.Log("[Native Cabaret] DJ desk: back to the microphone");return;}
             // No microphone to go back to: the recorder that was made for the desk goes with it.
             recorder.TransmitEnabled=false;recorder.RecordingEnabled=false;RemoveRecorder(recorder);if(PrimaryRecorder==recorder)PrimaryRecorder=null;Destroy(recorder);recorder=null;
@@ -220,7 +226,7 @@ namespace StarlightCabaret
             catch(Exception e){Debug.LogWarning("[Native Cabaret] Voice resync unavailable: "+e.GetType().Name);}
         }
         /// How the microphone is captured for a stage role: whether quiet input is gated out, and the Opus bitrate.
-        internal static (bool gate,int bitrate) Profile(string role)=>role=="dj"?(false,128000):(true,30000);
+        internal static (bool gate,int bitrate) Profile(string role)=>role=="dj"?(false,128000):Karaoke.SingingMe?(false,64000):(true,30000);
         /// The microphone exists, and what it hears is being sent right now.
         internal bool HasMicrophone=>recorder;
         internal bool Live=>recorder&&recorder.RecordingEnabled&&recorder.TransmitEnabled;

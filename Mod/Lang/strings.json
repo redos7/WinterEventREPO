@@ -2936,6 +2936,406 @@
    "ru": "Колокольный переезд",
    "en": "Bell Crossing"
   },
+  "karaoke.0653e714": {
+   "ru": "на сцену",
+   "en": "to the stage"
+  },
+  "karaoke.10fa88b6": {
+   "ru": " очков",
+   "en": " points"
+  },
+  "karaoke.11a7e208": {
+   "ru": " ч.",
+   "en": " parts"
+  },
+  "karaoke.1385d545": {
+   "ru": "Хочу спеть",
+   "en": "I want to sing"
+  },
+  "karaoke.155bab37": {
+   "ru": " · отправка…",
+   "en": " · sending…"
+  },
+  "karaoke.1b017e4e": {
+   "ru": "Неплохо",
+   "en": "Not bad"
+  },
+  "karaoke.20b679b9": {
+   "ru": "Вставьте ссылку на видео (Ctrl+V в поле)",
+   "en": "Paste a video link (Ctrl+V in the field)"
+  },
+  "karaoke.21e6788d": {
+   "ru": "без голосов",
+   "en": "no votes"
+  },
+  "karaoke.23e3f5a3": {
+   "ru": " · без нот",
+   "en": " · no notes"
+  },
+  "karaoke.2453e775": {
+   "ru": "Файл слишком большой",
+   "en": "The file is too big"
+  },
+  "karaoke.28c6fd8f": {
+   "ru": "» · ",
+   "en": "» · "
+  },
+  "karaoke.2af00685": {
+   "ru": "голосов: ",
+   "en": "votes: "
+  },
+  "karaoke.2bd1ce3a": {
+   "ru": "Сначала выберите песню в списке",
+   "en": "Pick a song in the list first"
+  },
+  "karaoke.2c90d6fc": {
+   "ru": "Зрители ставят оценку…",
+   "en": "The audience is rating…"
+  },
+  "karaoke.2d4f5400": {
+   "ru": "зрители голосуют",
+   "en": "the audience votes"
+  },
+  "karaoke.2e07e00a": {
+   "ru": "Отлично!",
+   "en": "Excellent!"
+  },
+  "karaoke.2f31538b": {
+   "ru": " · очков +",
+   "en": " · points +"
+  },
+  "karaoke.2fd9b598": {
+   "ru": "голосование",
+   "en": "voting"
+  },
+  "karaoke.32ff9d15": {
+   "ru": "Никто не записался (гости: Esc → «Караоке»)",
+   "en": "Nobody signed up (guests: Esc → «Karaoke»)"
+  },
+  "karaoke.37fa150e": {
+   "ru": "Пока кто-то поёт: B — аплодисменты, V — «браво!». После песни: 1–5 — оценка. Поют в наушниках.",
+   "en": "While someone sings: B — applause, V — «bravo!». After the song: 1–5 — your rating. Singers use headphones."
+  },
+  "karaoke.3915e6c3": {
+   "ru": "Вы записаны: «",
+   "en": "You are signed up: «"
+  },
+  "karaoke.395b21c0": {
+   "ru": "Голосование",
+   "en": "Voting"
+  },
+  "karaoke.3a024920": {
+   "ru": "убрать песню из списка",
+   "en": "remove the song from the list"
+  },
+  "karaoke.3e6fb630": {
+   "ru": " стр.",
+   "en": " lines"
+  },
+  "karaoke.44cb8d62": {
+   "ru": " очков, строк ",
+   "en": " points, lines "
+  },
+  "karaoke.465fc9a0": {
+   "ru": "Мимо нот",
+   "en": "Off the notes"
+  },
+  "karaoke.471ef2a2": {
+   "ru": "итог",
+   "en": "result"
+  },
+  "karaoke.4a9643be": {
+   "ru": "ПЕСНИ ВЕЧЕРА · ",
+   "en": "SONGS OF THE EVENING · "
+  },
+  "karaoke.4cbf68a8": {
+   "ru": "пущен",
+   "en": "let on"
+  },
+  "karaoke.4cf97495": {
+   "ru": " · ноты: ",
+   "en": " · notes: "
+  },
+  "karaoke.4d2d8a92": {
+   "ru": "» · B — аплодисменты · V — «браво!»",
+   "en": "» · B — applause · V — «bravo!»"
+  },
+  "karaoke.4e895fd7": {
+   "ru": "Конец",
+   "en": "End"
+  },
+  "karaoke.51047961": {
+   "ru": "Ведущий ещё не составил список песен",
+   "en": "The host has not made the song list yet"
+  },
+  "karaoke.5160aea6": {
+   "ru": " мс",
+   "en": " ms"
+  },
+  "karaoke.52db0594": {
+   "ru": " · ноты загружаются…",
+   "en": " · notes uploading…"
+  },
+  "karaoke.559a87f7": {
+   "ru": "Добавить",
+   "en": "Add"
+  },
+  "karaoke.561a5573": {
+   "ru": "файлов нет",
+   "en": "no files"
+  },
+  "karaoke.562050c2": {
+   "ru": " · по нотам",
+   "en": " · scored by notes"
+  },
+  "karaoke.5b2fdecc": {
+   "ru": " · готовится",
+   "en": " · preparing"
+  },
+  "karaoke.5c44cb2f": {
+   "ru": "Сейчас никто не поёт",
+   "en": "Nobody is singing now"
+  },
+  "karaoke.5f72d89e": {
+   "ru": "зрители ",
+   "en": "audience "
+  },
+  "karaoke.5fd12e7e": {
+   "ru": "Снять",
+   "en": "Remove"
+  },
+  "karaoke.6189587f": {
+   "ru": "Строка песни — выбрать для нот · гости записываются через Esc → «Караоке»",
+   "en": "A song row picks it for notes · guests sign up with Esc → «Karaoke»"
+  },
+  "karaoke.62362d91": {
+   "ru": "папка: BepInEx/config/StarlightCabaret/Karaoke · смещение нот: − / + на строке песни",
+   "en": "folder: BepInEx/config/StarlightCabaret/Karaoke · notes offset: − / + on the song row"
+  },
+  "karaoke.643678e4": {
+   "ru": "-й в очереди · ",
+   "en": " in the queue · "
+  },
+  "karaoke.65418767": {
+   "ru": " поёт «",
+   "en": " sings «"
+  },
+  "karaoke.66540c06": {
+   "ru": "итог ",
+   "en": "total "
+  },
+  "karaoke.673e2c78": {
+   "ru": "поёт",
+   "en": "sings"
+  },
+  "karaoke.67b671bb": {
+   "ru": "Вы поёте. Слова — на экране зала. Оценку дадут зрители.",
+   "en": "You are singing. The words are on the hall's screen. The audience will rate you."
+  },
+  "karaoke.69e5535d": {
+   "ru": "Результатов пока нет",
+   "en": "No results yet"
+  },
+  "karaoke.6eb4ff0a": {
+   "ru": "Зал, пока поют",
+   "en": "Hall while singing"
+  },
+  "karaoke.78ef61d1": {
+   "ru": "«На сцену» — первого пущенного из очереди",
+   "en": "«To the stage» calls the first one let on"
+  },
+  "karaoke.793748ab": {
+   "ru": "ссылка YouTube / VK (Ctrl+V)",
+   "en": "YouTube / VK link (Ctrl+V)"
+  },
+  "karaoke.79cb7968": {
+   "ru": "В папке нет файлов .txt",
+   "en": "No .txt files in the folder"
+  },
+  "karaoke.7a9bd5ed": {
+   "ru": "Ваша очередь: ",
+   "en": "Your turn: "
+  },
+  "karaoke.7b9754b5": {
+   "ru": "КАРАОКЕ",
+   "en": "KARAOKE"
+  },
+  "karaoke.84484eea": {
+   "ru": "Список пуст: вставьте ссылку на караоке-видео YouTube или VK",
+   "en": "The list is empty: paste a link to a YouTube or VK karaoke video"
+  },
+  "karaoke.84a46ac1": {
+   "ru": "ваша оценка: ",
+   "en": "your rating: "
+  },
+  "karaoke.84cb2c4d": {
+   "ru": "Караоке",
+   "en": "Karaoke"
+  },
+  "karaoke.876f668e": {
+   "ru": " · ноты ",
+   "en": " · notes "
+  },
+  "karaoke.882366fe": {
+   "ru": "ноты: ",
+   "en": "notes: "
+  },
+  "karaoke.8db08205": {
+   "ru": "Ваша очередь! Подойдите к микрофону на сцене — ведущий запустит песню.\nПойте в наушниках: так зал не услышит музыку дважды.",
+   "en": "Your turn! Go to the microphone on the stage — the host will start the song.\nSing with headphones, so the hall does not hear the music twice."
+  },
+  "karaoke.8ec578ad": {
+   "ru": "Файл не читается: ",
+   "en": "The file cannot be read: "
+  },
+  "karaoke.8ed4d672": {
+   "ru": " · ноты не прочитаны: ",
+   "en": " · notes not read: "
+  },
+  "karaoke.942b5942": {
+   "ru": "ждёт ответа",
+   "en": "waiting"
+  },
+  "karaoke.955f19f6": {
+   "ru": "Голосование: нет",
+   "en": "Voting: off"
+  },
+  "karaoke.9adbb166": {
+   "ru": " · ошибка видео",
+   "en": " · video error"
+  },
+  "karaoke.9b9cb0ad": {
+   "ru": "НОТЫ ДЛЯ ВЫБРАННОЙ ПЕСНИ (файл UltraStar .txt из папки ведущего)",
+   "en": "NOTES FOR THE PICKED SONG (UltraStar .txt from the host's folder)"
+  },
+  "karaoke.9d228b71": {
+   "ru": "песня ",
+   "en": "song "
+  },
+  "karaoke.a385ef3f": {
+   "ru": "Старт песни",
+   "en": "Start song"
+  },
+  "karaoke.a54e09ac": {
+   "ru": "На сцене никого",
+   "en": "Nobody on the stage"
+  },
+  "karaoke.a8cd139a": {
+   "ru": "Оцените выступление: ",
+   "en": "Rate the performance: "
+  },
+  "karaoke.af521357": {
+   "ru": "Голосование: да",
+   "en": "Voting: on"
+  },
+  "karaoke.afbaf7be": {
+   "ru": "Передумал",
+   "en": "Changed my mind"
+  },
+  "karaoke.b0167b7c": {
+   "ru": " · нет в очереди экрана",
+   "en": " · not in the screen queue"
+  },
+  "karaoke.b3690313": {
+   "ru": "Доля нот в итоге",
+   "en": "Notes' share of total"
+  },
+  "karaoke.ba857aa1": {
+   "ru": "Экран для зала позже",
+   "en": "Hall screen later by"
+  },
+  "karaoke.bb664356": {
+   "ru": "ждём ответа ведущего",
+   "en": "waiting for the host"
+  },
+  "karaoke.bbe42739": {
+   "ru": "Ещё раз",
+   "en": "Once more"
+  },
+  "karaoke.bbe5e9b8": {
+   "ru": "Этот сервер ещё не умеет караоке",
+   "en": "This server has no karaoke yet"
+  },
+  "karaoke.be40cd95": {
+   "ru": "Пустить",
+   "en": "Let on"
+  },
+  "karaoke.be98be1b": {
+   "ru": "Файл нот слишком длинный",
+   "en": "The note file is too long"
+  },
+  "karaoke.c00f08ae": {
+   "ru": " · итог ",
+   "en": " · total "
+  },
+  "karaoke.cc68eab2": {
+   "ru": "Записан",
+   "en": "Signed up"
+  },
+  "karaoke.cde1e6ba": {
+   "ru": "Убрать ноты",
+   "en": "Remove notes"
+  },
+  "karaoke.ce1222dc": {
+   "ru": " · зрители ",
+   "en": " · audience "
+  },
+  "karaoke.d3d1b9a6": {
+   "ru": "Ноты отправляются: ",
+   "en": "Sending notes: "
+  },
+  "karaoke.d59f2396": {
+   "ru": "Пустите кого-нибудь из очереди",
+   "en": "Let someone on from the queue"
+  },
+  "karaoke.d9619a60": {
+   "ru": " — клавиши 1–5",
+   "en": " — keys 1–5"
+  },
+  "karaoke.de665302": {
+   "ru": "Хорошо",
+   "en": "Good"
+  },
+  "karaoke.df1b5adc": {
+   "ru": "идёт к микрофону",
+   "en": "going to the microphone"
+  },
+  "karaoke.e7f8d0d8": {
+   "ru": "«Старт песни» включит видео на экране",
+   "en": "«Start song» puts the video on the screen"
+  },
+  "karaoke.edd363a6": {
+   "ru": "ведущий пустил",
+   "en": "the host let you on"
+  },
+  "karaoke.ef006927": {
+   "ru": "название (можно пусто)",
+   "en": "title (may be empty)"
+  },
+  "karaoke.f0fe6835": {
+   "ru": "Выберите песню — ведущий решит, кто поёт",
+   "en": "Pick a song — the host decides who sings"
+  },
+  "karaoke.f3967825": {
+   "ru": "снять певца без оценки",
+   "en": "remove the singer without a rating"
+  },
+  "karaoke.f5aa0812": {
+   "ru": "На сцену",
+   "en": "To the stage"
+  },
+  "karaoke.f82a8219": {
+   "ru": "Нет",
+   "en": "No"
+  },
+  "karaoke.f909c7e1": {
+   "ru": "Загрузить",
+   "en": "Upload"
+  },
+  "karaoke.fffd9d99": {
+   "ru": " из 16 · строка — выбрать",
+   "en": " of 16 · click a row to pick"
+  },
   "menus.00c7470b": {
    "ru": "Слишком много попыток. Подождите {0} с и попробуйте снова.",
    "en": "Too many attempts. Wait {0} s and try again."

@@ -87,6 +87,19 @@ namespace StarlightCabaret
                     else Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
                 }
             }
+            // 2.31: everybody's «Караоке» (the song list and the queue) on a world with karaoke, under the last button.
+            if (Karaoke.Supported)
+            {
+                var shown = buttons.Where(b => b.isActiveAndEnabled).OrderByDescending(b => b.transform.localPosition.y).ToArray();
+                if (shown.Length > 0)
+                {
+                    var entry = UnityEngine.Object.Instantiate(shown[0], shown[0].transform.parent, false);
+                    entry.name = "Karaoke";
+                    SetAction(entry, L.T("Караоке"), KaraokeCard.Open);
+                    var lowest = shown.Concat(entry.transform.parent.GetComponentsInChildren<MenuPin>().Select(p => p.GetComponent<MenuButton>()).Where(m => m && m != entry)).Min(m => m.transform.localPosition.y);
+                    Pin((RectTransform)entry.transform, new Vector3(shown[0].transform.localPosition.x, lowest, 0) + Vector3.down * 32f);
+                }
+            }
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();
         }
 
