@@ -1,5 +1,6 @@
 // «Туда» (2.30): the host walks into a quest room to look in on it from the host desk's «Комнаты», and back.
 //
+// Sent as the quest command {"do":"visit","room":id} / {"do":"back"} (the adapter forwards `quest`).
 // The visit reuses the operator's jump (stage_roles.rs role_goto: a server warp, the point to come back to remembered
 // in `role.return_position`) but the host arrives ON FOOT and visible, so that the team sees who came in. A visitor is
 // not a member of the room's run: the quest counts only the run's own slots (quest_owner, the members present, the
@@ -159,23 +160,25 @@ mod visit_tests {
     fn only_the_host_may_visit() {
         let mut r = room(1);
         for actor in [1, 8, 7] {
-            assert_eq!(r.action(actor, Action::RoleVisit { room: "wardrobe".into() }).unwrap_err().to_string(), "host_required", "actor {actor}");
+            assert_eq!(r.quest_command(actor, QuestCommand::Visit { room: "wardrobe".into() }).unwrap_err().to_string(), "host_required", "actor {actor}");
         }
-        r.action(9, Action::RoleVisit { room: "wardrobe".into() }).unwrap();
+        r.quest_command(9, QuestCommand::Visit { room: "wardrobe".into() }).unwrap();
         assert_eq!(r.players[&9].wing, Some(r.quest_room("wardrobe").unwrap()));
         assert_eq!(r.players[&9].role.visit, r.players[&9].wing);
-        assert_eq!(r.action(1, Action::RoleBack).unwrap_err().to_string(), "not_visiting");
-        assert_eq!(r.action(9, Action::RoleVisit { room: "nowhere".into() }).unwrap_err().to_string(), "unknown_room");
+        assert_eq!(r.quest_command(1, QuestCommand::Back).unwrap_err().to_string(), "host_required");
+        r.quest_command(9, QuestCommand::Back).unwrap();
+        assert_eq!(r.quest_command(9, QuestCommand::Back).unwrap_err().to_string(), "not_visiting");
+        assert_eq!(r.quest_command(9, QuestCommand::Visit { room: "nowhere".into() }).unwrap_err().to_string(), "unknown_room");
     }
     #[test]
     fn every_room_has_a_spot_by_its_entrance_and_the_night_run_is_refused() {
         let mut r = room(0);
         for (index, id, voyage) in rooms(&r) {
             if voyage {
-                assert_eq!(r.action(9, Action::RoleVisit { room: id.clone() }).unwrap_err().to_string(), "visit_voyage");
+                assert_eq!(r.quest_command(9, QuestCommand::Visit { room: id.clone() }).unwrap_err().to_string(), "visit_voyage");
                 continue;
             }
-            r.action(9, Action::RoleVisit { room: id.clone() }).unwrap_or_else(|e| panic!("{id}: {e}"));
+            r.quest_command(9, QuestCommand::Visit { room: id.clone() }).unwrap_or_else(|e| panic!("{id}: {e}"));
             for _ in 0..crate::ticks(1.) {
                 r.step();
             }
@@ -205,7 +208,7 @@ mod visit_tests {
         let (mut alone, _) = make();
         let most = seen.map.quest.as_ref().unwrap().rooms[index].spawns.len();
         assert_eq!(seen.quest.runs[index].as_ref().unwrap().slots.len(), most, "the room is full");
-        seen.action(9, Action::RoleVisit { room: id.into() }).unwrap();
+        seen.quest_command(9, QuestCommand::Visit { room: id.into() }).unwrap();
         let me = at(&seen, 9);
         for a in 1..=4 {
             let b = at(&seen, a);
@@ -226,7 +229,7 @@ mod visit_tests {
         assert_eq!(seen.quest_owner(index, seen.quest.runs[index].as_ref().unwrap(), 0), alone.quest_owner(index, alone.quest.runs[index].as_ref().unwrap(), 0));
         // A visit to an idle room starts nothing either; a team can still be started into a room the host stands in.
         let idle = seen.quest_room("kitchen").unwrap();
-        seen.action(9, Action::RoleVisit { room: "kitchen".into() }).unwrap();
+        seen.quest_command(9, QuestCommand::Visit { room: "kitchen".into() }).unwrap();
         for _ in 0..crate::ticks(2.) {
             seen.step();
         }
@@ -236,18 +239,18 @@ mod visit_tests {
     fn back_to_where_the_host_stood_or_to_the_hall_when_that_is_taken() {
         let mut r = room(1);
         let before = at(&r, 9);
-        r.action(9, Action::RoleVisit { room: "boiler".into() }).unwrap();
-        r.action(9, Action::RoleVisit { room: "library".into() }).unwrap();
+        r.quest_command(9, QuestCommand::Visit { room: "boiler".into() }).unwrap();
+        r.quest_command(9, QuestCommand::Visit { room: "library".into() }).unwrap();
         assert_eq!(r.players[&9].role.visit, Some(r.quest_room("library").unwrap()), "room to room");
-        r.action(9, Action::RoleBack).unwrap();
+        r.quest_command(9, QuestCommand::Back).unwrap();
         let back = at(&r, 9);
         assert!((back - before).length() < 0.05, "back where the host stood: {back:?} vs {before:?}");
         assert!(r.players[&9].wing.is_none() && r.players[&9].role.visit.is_none());
         // Somebody stands on the spot meanwhile: the host comes back to a free arrival of the hall.
-        r.action(9, Action::RoleVisit { room: "boiler".into() }).unwrap();
+        r.quest_command(9, QuestCommand::Visit { room: "boiler".into() }).unwrap();
         let guest = r.players[&1].body;
         r.physics.bodies[guest].set_translation(before, true);
-        r.action(9, Action::RoleBack).unwrap();
+        r.quest_command(9, QuestCommand::Back).unwrap();
         let back = at(&r, 9);
         assert!((back.x - before.x).hypot(back.z - before.z) >= 0.7, "not into the guest");
         assert!(r.players[&9].wing.is_none());
@@ -255,10 +258,10 @@ mod visit_tests {
     #[test]
     fn a_reset_or_losing_the_role_ends_the_visit_in_the_hall() {
         let mut r = room(0);
-        r.action(9, Action::RoleVisit { room: "boiler".into() }).unwrap();
+        r.quest_command(9, QuestCommand::Visit { room: "boiler".into() }).unwrap();
         r.quest_command(9, QuestCommand::Reset).unwrap();
         assert!(r.players[&9].wing.is_none() && r.players[&9].role.visit.is_none(), "a reset brings everybody back");
-        r.action(9, Action::RoleVisit { room: "boiler".into() }).unwrap();
+        r.quest_command(9, QuestCommand::Visit { room: "boiler".into() }).unwrap();
         r.set_role(9, StageRole::Guest).unwrap();
         assert!(r.players[&9].wing.is_none() && r.players[&9].role.visit.is_none(), "a former host is not left in a room");
         assert!(r.quest_snapshot()["rooms"].as_array().unwrap().iter().all(|x| x["team"].as_u64().unwrap_or(0) == 0));
