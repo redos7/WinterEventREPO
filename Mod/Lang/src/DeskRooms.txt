@@ -1,0 +1,66 @@
+= Комнаты
+> Rooms
+= Все комнаты
+> All rooms
+= РЕШЕНА
+> SOLVED
+= НЕ УСПЕЛИ
+> TIME'S UP
+=  · в комнатах 
+>  · in rooms 
+=  · осталось 
+>  · left 
+=  · соперник: 
+>  · rival: 
+= Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты
+> Esc — close · PgUp/PgDn or ←/→ — next rooms
+= Старт · 
+> Start · 
+= без подсказки
+> no hint taken
+= подсказка взята
+> hint taken
+= внутри никого
+> nobody inside
+= внутри: 
+> inside: 
+= живая картинка · клик по ней — все комнаты · ←/→ — соседние
+> live picture · click it for all rooms · ←/→ — next rooms
+= камера едет с командой · клик по картинке — все комнаты · ←/→ — соседние
+> the camera rides with the team · click it for all rooms · ←/→ — next rooms
+= клик по комнате — крупно · картинки идут, только пока открыт этот раздел
+> click a room to enlarge it · pictures run only while this page is open
+= на комнату 
+> time for the room 
+= нет вида
+> no view
+= ошибок: 
+> mistakes: 
+= последний раз: 
+> last time: 
+= прошло 
+> spent 
+= снимаю…
+> filming…
+= Туда
+> Go there
+= Назад в зал
+> Back to the hall
+= этот сервер не пускает ведущего в комнаты
+> this server can't take the host into rooms
+= ночной рейс — это поезд: туда не перенести
+> the night run is the train: the host can't be moved there
+= вы здесь · команда вас видит, но вы не в её составе
+> you are here · the team sees you, but you are not on it
+= вы сейчас в другой комнате
+> you are in another room now
+= пройти в комнату и посмотреть · очки, время и места не тронет
+> walk in and look · points, time and places stay as they are
+= Ночной рейс — это поезд: туда не перенести
+> The night run is the train: the host can't be moved there
+= В комнате сейчас нет свободного места у входа
+> No free spot by the room's entrance right now
+= Вы и так не в комнате
+> You are not in a room
+= Вы в гостях у команды: трогать комнату нельзя
+> You are visiting the team: the room can't be touched
