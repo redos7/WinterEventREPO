@@ -138,5 +138,3 @@
 > Limiter
 = СВЕТ
 > LIGHTS
-= Свет у ведущего: этот сервер не даёт его диджею
-> Lights are the host's: this server doesn't give them to the DJ

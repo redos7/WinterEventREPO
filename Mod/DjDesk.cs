@@ -35,7 +35,7 @@ namespace StarlightCabaret
         const float W=700,H=396,Col=320,Gap=20,RowH=19f,Left=-W/2+20,Right=Gap/2;const int Rows=4;
         // From the top: the header, what plays now, the transport, the decks, the mixer, the lists.
         // (2.30 b) One grid: every block spans Left..W/2-20; no word under 12.5 units (the meter's numbers 11).
-        const float NowTop=H/2-38,NowH=68,TransportY=NowTop-NowH-13,DeckTop=TransportY-15,DeckH=80,MixTop=DeckTop-DeckH-12,LightY=MixTop-50,ListTop=LightY-22;
+        const float NowTop=H/2-38,NowH=68,TransportY=NowTop-NowH-16,DeckTop=TransportY-15,DeckH=80,MixTop=DeckTop-DeckH-12,LightY=MixTop-50,ListTop=LightY-22;
         static readonly Color Ink=DeskKit.Ink,Amber=DeskKit.Gold,Dim=DeskKit.Dim,Hot=DeskKit.Hot,Go=DeskKit.Go;
 
         MenuPagePopUp popup;MenuPage page;MenuButton template;float type;CanvasGroup beneath;float beneathAlpha;RectTransform layer;TMP_FontAsset font;
@@ -76,10 +76,10 @@ namespace StarlightCabaret
             // next / automix; stop alone at the right, in red. Each with its key inside its plate.
             template.resizeButton=true;template.transform.SetParent(layer,false);
             back=Line("back",W/2-20,H/2-24,.6f,Strip.Align.Right);back.PlateHeight=16;back.Use(template,L.T("Назад"),Close,"Esc");
-            mixKeys=Line("mixer",Left,TransportY,.66f,Strip.Align.Left);mixKeys.PlateHeight=21;mixKeys.Add("",()=>DjDeck.MicToggle(),"M");mixKeys.Plate(0).On=()=>DjDeck.Mixer.MicOn;
+            mixKeys=Line("mixer",Left,TransportY,.66f,Strip.Align.Left);mixKeys.PlateHeight=20;mixKeys.Add("",()=>DjDeck.MicToggle(),"M");mixKeys.Plate(0).On=()=>DjDeck.Mixer.MicOn;
             talkPlate=Box("Talk plate",Left+110,TransportY-9.5f,180,19,Go);talk=Text("Talk",Left+110,TransportY,180,15,13,OnPlate,TextAlignmentOptions.Midline);
-            stop=Line("stop",W/2-20,TransportY,.66f,Strip.Align.Right);stop.PlateHeight=21;stop.Add(L.T("Стоп"),()=>DjDeck.Stop(L.T("Музыка остановлена")),null,DeskPlate.Kind.Danger);
-            bottom=Line("bottom",W/2-20-62,TransportY,.66f,Strip.Align.Right);bottom.PlateHeight=21;
+            stop=Line("stop",W/2-20,TransportY,.66f,Strip.Align.Right);stop.PlateHeight=20;stop.Add(L.T("Стоп"),()=>DjDeck.Stop(L.T("Музыка остановлена")),null,DeskPlate.Kind.Danger);
+            bottom=Line("bottom",W/2-20-62,TransportY,.66f,Strip.Align.Right);bottom.PlateHeight=20;
             bottom.Add(L.T("Пред."),()=>DjDeck.Prev());bottom.Add("",()=>DjDeck.Toggle(DjDeck.Live),L.T("Пробел"),DeskPlate.Kind.Primary);bottom.Add(L.T("Далее"),()=>DjDeck.Next(),"N");bottom.Add("",()=>{DjDeck.AutoMix=!DjDeck.AutoMix;DjDeck.Changed();});
             bottom.Plate(3).On=()=>DjDeck.AutoMix;
             Labels();
@@ -431,7 +431,7 @@ namespace StarlightCabaret
             lightsTitle=Text("Lights title",Left+2,LightY,60,15,13.5f,Amber,TextAlignmentOptions.MidlineLeft);lightsTitle.text=L.T("СВЕТ");
             lights=Line("lights",Left+58,LightY,.54f,Strip.Align.Left);lights.PlateHeight=16;lights.Gap=5;
             var ids=DjLights.Ids;var names=DjLights.Names;
-            for(int i=0;i<ids.Length;i++){string id=ids[i];lights.Add(names[i],()=>DjLights.Request(id));int k=i;lights.Plate(i).On=()=>DjLights.Active==DjLights.Ids[k];lights.Plate(i).Enabled=()=>DjLights.CanSet;}
+            for(int i=0;i<ids.Length;i++){string id=ids[i];lights.Add(names[i],()=>DjLights.Request(id));int k=i;lights.Plate(i).On=()=>(DjLights.Asked??DjLights.Active)==DjLights.Ids[k];lights.Plate(i).Enabled=()=>DjLights.CanSet;}
             lights.Add("",()=>DjLights.NextMode());lights.Plate(ids.Length).Enabled=()=>DjLights.CanSetMode;
             lightsNote=Text("Lights note",Left+64,LightY,NowW-70,15,12.5f,Dim,TextAlignmentOptions.MidlineRight);
         }
@@ -534,7 +534,7 @@ namespace StarlightCabaret
             float right=0;Strip strip=null;
             if(buttons!=null)
             {
-                strip=Line((area==libraryArea?"library":"queue")+" row "+(index+1),area.rect.width-3,RowH/2,.52f,Strip.Align.Right,row.transform);strip.PlateHeight=15;strip.Gap=4;
+                strip=Line((area==libraryArea?"library":"queue")+" row "+(index+1),area.rect.width-3,RowH/2,.52f,Strip.Align.Right,row.transform);strip.PlateHeight=15;strip.Gap=6;
                 foreach(var b in buttons)strip.Add(b.label,b.action);right=strip.Width+6;
             }
             float indent=area==libraryArea?24:6;var label=Text("Text",indent,RowH/2,area.rect.width-right-indent-4,RowH-2,14,marked?Amber:Ink,TextAlignmentOptions.MidlineLeft,row.transform);label.text=text;
