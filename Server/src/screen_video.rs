@@ -1,7 +1,7 @@
 // The stage screen (2.19): streamed video on the hall's screen for everybody. The world keeps what is on the screen
 // and one playhead for the whole room (a position at a tick), so every client and everybody who comes in later
-// computes the same moment of the video. One thing at a time has the screen: the host's video (YouTube, from the
-// host's queue), the host's Plex film (another source on the same layer), or the operator's camera; whoever
+// computes the same moment of the video. One thing at a time has the screen: the host's video (YouTube or VK Video
+// (2.30), from the host's queue), the host's Plex film (another source on the same layer), or the operator's camera; whoever
 // put it on takes it off, and the others are refused with a reason.
 //
 // The pictures and the sound are made outside the world by the screen fetcher (tools/screen/screen_fetcher.py): it
@@ -11,8 +11,8 @@
 // segments exist. Both files are handled on a thread of their own (ScreenLink): the tick never waits on a disk, a
 // download or an encoder, and a fetcher that is missing, slow or dead only leaves the screen waiting for it.
 //
-// The world accepts an eleven-character YouTube id or an host-selected id from the trusted Plex catalog;
-// no player-provided URL or filesystem path is handed to a process.
+// The world accepts an eleven-character YouTube id, a VK Video id it rebuilds itself (vk<owner>_<video>, digits only), or
+// a host-selected id from the trusted Plex catalog; no player-provided URL or filesystem path is handed to a process.
 // It waits for everybody (`waiting`) when the playhead would pass what has been made, and starts again once enough
 // is ready ahead: all the clients stop and start together instead of each running dry on its own.
 
@@ -35,7 +35,8 @@ const SCREEN_SEGMENT: std::ops::RangeInclusive<f64> = 0.5..=10.;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ScreenCommand {
-    /// Host: queue a YouTube link (youtube.com/watch?v=, youtu.be/, youtube.com/shorts/, m.youtube.com).
+    /// Host: queue a YouTube link (youtube.com/watch?v=, youtu.be/, youtube.com/shorts/, m.youtube.com) or a VK Video
+    /// link (vk.com, vk.ru, vkvideo.ru: /video<owner>_<id>, /clip.., ?z=video.., video_ext.php?oid=&id=).
     Add { link: String },
     Film { id: String },
     /// Host: put a queued video on the screen, from its beginning (it starts as soon as its first segments exist).
@@ -94,18 +95,23 @@ pub struct FetchVideo {
     pub have: Vec<[u32; 2]>,
 }
 /// Why a video cannot be played, as the fetcher says it; anything else reads "failed".
-const SCREEN_ERRORS: [&str; 16] = ["live", "upcoming", "age_restricted", "private", "members_only", "unavailable", "too_long", "download_failed", "convert_failed", "no_space", "timeout", "failed", "no_formats", "geo_blocked", "plex_unavailable", "plex_unsupported"];
+/// (2.30: login_required — VK shows it only to a signed-in account; unreachable — the server cannot reach the site.)
+const SCREEN_ERRORS: [&str; 18] = ["live", "upcoming", "age_restricted", "private", "members_only", "unavailable", "too_long", "download_failed", "convert_failed", "no_space", "timeout", "failed", "no_formats", "geo_blocked", "plex_unavailable", "plex_unsupported", "login_required", "unreachable"];
+/// The sources this world takes, in the screen's snapshot: a client offers VK links only where "vk" is listed.
+const SCREEN_SOURCES: [&str; 3] = ["youtube", "vk", "plex"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum ScreenState { Preparing, Ready, Error }
-/// Where a video comes from; who may run it follows from it (YouTube: the host; a film: the host).
+/// Where a video comes from; who may run it follows from it (YouTube, VK: the host; a film: the host).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum ScreenSource { Youtube, Plex }
+enum ScreenSource { Youtube, Vk, Plex }
 impl ScreenSource {
     fn role(self) -> StageRole { StageRole::Host }
     fn refusal(self) -> &'static str { "host_required" }
+    /// «Следующее» and the end of a video go on within one lane: links (YouTube and VK together) or films.
+    fn film(self) -> bool { self == ScreenSource::Plex }
 }
 #[derive(Clone, Debug)]
 struct ScreenItem {
@@ -205,6 +211,59 @@ pub fn youtube_id(link: &str) -> Option<String> {
         _ => None,
     }
 }
+/// The VK Video in a link as "vk<owner>_<video>" (owner negative for a community), or None. Only vk.com, vk.ru and
+/// vkvideo.ru (www., m., new., vksport.vkvideo.ru), over http(s) or without a scheme, and only these shapes:
+/// /video<owner>_<id> and /clip<owner>_<id> as the last part of the path (also /playlist/../video..), ?z=video<owner>_<id>
+/// or ?z=clip.. on any page, and video_ext.php?oid=<owner>&id=<id>. Both numbers are digits only (1-15, not zero) and
+/// come back without leading zeros: the fetcher rebuilds the address from them, nothing else of the link is used
+/// (a list= or hash= is dropped: only videos anybody may watch play).
+pub fn vk_id(link: &str) -> Option<String> {
+    let link = link.trim();
+    if link.is_empty() || link.len() > 300 || !link.bytes().all(|b| b.is_ascii_graphic()) {
+        return None;
+    }
+    let rest = link.strip_prefix("https://").or_else(|| link.strip_prefix("http://")).unwrap_or(link);
+    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let host = rest[..host_end].to_ascii_lowercase();
+    if !matches!(host.as_str(), "vk.com" | "www.vk.com" | "m.vk.com" | "new.vk.com" | "vk.ru" | "www.vk.ru" | "m.vk.ru"
+        | "vkvideo.ru" | "www.vkvideo.ru" | "m.vkvideo.ru" | "vksport.vkvideo.ru") {
+        return None;
+    }
+    let path_and_query = &rest[host_end..];
+    let (path, query) = match path_and_query.find('?') {
+        Some(q) => (&path_and_query[..q], path_and_query[q + 1..].split('#').next().unwrap_or("")),
+        None => (path_and_query.split('#').next().unwrap_or(""), ""),
+    };
+    fn number(digits: &str) -> Option<u64> {
+        (!digits.is_empty() && digits.len() <= 15 && digits.bytes().all(|b| b.is_ascii_digit())).then(|| digits.parse().ok()).flatten().filter(|n| *n > 0)
+    }
+    fn make(owner: &str, id: &str) -> Option<String> {
+        let (minus, digits) = match owner.strip_prefix('-') { Some(d) => ("-", d), None => ("", owner) };
+        Some(format!("vk{minus}{}_{}", number(digits)?, number(id)?))
+    }
+    /// video<owner>_<id> or clip<owner>_<id>, all of `part`.
+    fn pair(part: &str) -> Option<String> {
+        let rest = part.strip_prefix("video").or_else(|| part.strip_prefix("clip"))?;
+        let (owner, id) = rest.split_once('_')?;
+        make(owner, id)
+    }
+    let param = |name: &str| query.split('&').find_map(|kv| kv.strip_prefix(name)?.strip_prefix('='));
+    if path == "/video_ext.php" {
+        return make(param("oid")?, param("id")?);
+    }
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    if !path.is_empty() && !path.starts_with('/') || path.contains("//") || parts.len() > 4
+        || !parts.iter().all(|p| p.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'@' | b'.'))) {
+        return None;
+    }
+    if let Some(found) = parts.last().and_then(|last| pair(last)) {
+        return Some(found);
+    }
+    // ?z=video-77521_162222515%2Fclub77521: the video up to its first / (or %2F).
+    let z = param("z")?;
+    let end = z.find(['/', '%']).unwrap_or(z.len());
+    pair(&z[..end])
+}
 fn screen_title(title: &str) -> String {
     let clean: String = title.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ");
     clean.chars().take(100).collect()
@@ -264,6 +323,7 @@ impl Room {
         // Each queue item and the active screen are controlled by their source's role.
         let source = match &command {
             ScreenCommand::Film { .. } => ScreenSource::Plex,
+            // (Youtube here stands for both link sources: same role, same lane; the link decides which below.)
             ScreenCommand::Add { .. } => ScreenSource::Youtube,
             ScreenCommand::Show { item } | ScreenCommand::Remove { item } => self.screen.queue[self.screen_item(*item)?].source,
             _ => self.screen.current.and_then(|c| self.screen.queue.iter().find(|i| i.item == c.item)).map(|i| i.source).unwrap_or(if kind == StageRole::Operator { ScreenSource::Plex } else { ScreenSource::Youtube }),
@@ -278,9 +338,9 @@ impl Room {
         match command {
             ScreenCommand::Ready { .. } => unreachable!(),
             ScreenCommand::Add { link } | ScreenCommand::Film { id: link } => {
-                let id = if source == ScreenSource::Plex {
-                    if !self.screen.films.contains_key(&link) { return Err("unknown_film".into()); } link
-                } else { youtube_id(&link).ok_or("invalid_link")? };
+                let (source, id) = if source == ScreenSource::Plex {
+                    if !self.screen.films.contains_key(&link) { return Err("unknown_film".into()); } (source, link)
+                } else if let Some(id) = youtube_id(&link) { (ScreenSource::Youtube, id) } else { (ScreenSource::Vk, vk_id(&link).ok_or("invalid_link")?) };
                 if self.screen.queue.iter().any(|i| i.id == id) { return Err("already_queued".into()); }
                 if self.screen.queue.len() >= SCREEN_QUEUE { return Err("queue_full".into()); }
                 self.screen.serial += 1;
@@ -319,7 +379,7 @@ impl Room {
             }
             ScreenCommand::Next => {
                 let from = self.screen.current.and_then(|c| self.screen.queue.iter().position(|i| i.item == c.item));
-                let next = self.screen.queue.iter().enumerate().skip(from.map_or(0, |f| f + 1)).find(|(_, i)| i.state != ScreenState::Error && i.source == source).map(|(n, _)| n);
+                let next = self.screen.queue.iter().enumerate().skip(from.map_or(0, |f| f + 1)).find(|(_, i)| i.state != ScreenState::Error && i.source.film() == source.film()).map(|(n, _)| n);
                 match next {
                     Some(n) => self.screen_put(n)?,
                     None => return Err("no_next_video".into()),
@@ -373,7 +433,7 @@ impl Room {
         let duration = self.screen.queue[index].duration;
         if c.running() && duration > 0. && c.position(self.tick) >= duration {
             self.screen.current = None;
-            if let Some(next) = self.screen.queue.iter().enumerate().skip(index + 1).find(|(_, i)| i.state != ScreenState::Error && i.source == self.screen.queue[index].source).map(|(n, _)| n) {
+            if let Some(next) = self.screen.queue.iter().enumerate().skip(index + 1).find(|(_, i)| i.state != ScreenState::Error && i.source.film() == self.screen.queue[index].source.film()).map(|(n, _)| n) {
                 let _ = self.screen_put(next);
             }
             self.revision += 1;
@@ -431,7 +491,7 @@ impl Room {
     fn screen_snapshot(&self) -> Value {
         let s = &self.screen;
         json!({
-            "poster_base": s.base, "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume,
+            "poster_base": s.base, "films": s.films, "fetcher": s.fetcher_seen, "volume": s.volume, "sources": SCREEN_SOURCES,
             "queue": s.queue.iter().map(|i| json!({"item": i.item, "source": i.source, "id": i.id, "title": i.title, "duration": i.duration, "state": i.state, "error": i.error, "made": i.made()})).collect::<Vec<_>>(),
         })
     }
