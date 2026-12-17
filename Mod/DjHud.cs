@@ -23,7 +23,7 @@ namespace StarlightCabaret
     // the title and the small lines in the stock menu face the desk uses, which has small letters.
     internal sealed class DjHud
     {
-        internal const float Width=300,Edge=20,Bottom=150,Pad=8;
+        internal const float Width=300,Edge=20,Bottom=150,Pad=8,Scale=1.3f;
         const string Cyrillic="АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"; // loc:keep (glyph set)
         static readonly AccessTools.FieldRef<MenuManager,MenuPage> Page=AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         static readonly Color Ink=DeskKit.Ink,Dim=DeskKit.Dim,Gold=DeskKit.Gold,Hot=DeskKit.Hot,Go=DeskKit.Go,OnPlate=new Color(.06f,.07f,.10f,1),
@@ -53,6 +53,8 @@ namespace StarlightCabaret
             Debug.Log("[Starlight Cabaret] DJ HUD: "+Sizes+" | "+Fonts);
             root=new GameObject("DJ level",typeof(RectTransform));root.layer=5;root.transform.SetParent(help.transform.parent,false);
             rootRect=(RectTransform)root.transform;rootRect.anchorMin=rootRect.anchorMax=rootRect.pivot=new Vector2(1,0);rootRect.anchoredPosition=new Vector2(-Edge,Bottom);
+            // Laid in its own units, drawn 1.3 times larger (readable at 960x540: the small lines' capitals ~9 px there).
+            rootRect.localScale=Vector3.one*Scale;rootRect.sizeDelta=new Vector2(Width,10);
             edge=Box("Edge",0,0,Width,10,Edged);back=Box("Backing",1,1,Width-2,8,Backing);
             statePlate=Box("State plate",Pad,0,96,18,Unlit);onAir=Box("On air",Pad,0,96,18,Go);
             state=Text("State",Pad,0,96,18,TinySize+.5f,OnPlate,TextAlignmentOptions.Center,font);
@@ -163,7 +165,7 @@ namespace StarlightCabaret
             if(track){At(time,y);y+=14+1;At(progressTrack,y);At(progressFill,y);y+=3+4;At(title,y);y+=20+2;}
             At(statePlate,y+4);At(onAir,y+4);At(state,y+4);At(left,y);y+=26+Pad-2;
             At(check,y+4);
-            edge.rectTransform.sizeDelta=new Vector2(Width,y);back.rectTransform.sizeDelta=new Vector2(Width-2,y-2);
+            rootRect.sizeDelta=new Vector2(Width,y);edge.rectTransform.sizeDelta=new Vector2(Width,y);back.rectTransform.sizeDelta=new Vector2(Width-2,y-2);
         }
 
         /// Draws `line` in the HUD's type above the head for a few seconds and says which characters did not draw: those
