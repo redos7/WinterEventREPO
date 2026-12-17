@@ -23,7 +23,7 @@ namespace StarlightCabaret
     // the title and the small lines in the stock menu face the desk uses, which has small letters.
     internal sealed class DjHud
     {
-        internal const float Width=300,Edge=20,Bottom=150,Pad=8,Scale=1.3f;
+        internal const float Width=300,Edge=20,Bottom=150,Pad=8,Scale=1.45f;
         const string Cyrillic="АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"; // loc:keep (glyph set)
         static readonly AccessTools.FieldRef<MenuManager,MenuPage> Page=AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         static readonly Color Ink=DeskKit.Ink,Dim=DeskKit.Dim,Gold=DeskKit.Gold,Hot=DeskKit.Hot,Go=DeskKit.Go,OnPlate=new Color(.06f,.07f,.10f,1),
@@ -53,7 +53,7 @@ namespace StarlightCabaret
             Debug.Log("[Starlight Cabaret] DJ HUD: "+Sizes+" | "+Fonts);
             root=new GameObject("DJ level",typeof(RectTransform));root.layer=5;root.transform.SetParent(help.transform.parent,false);
             rootRect=(RectTransform)root.transform;rootRect.anchorMin=rootRect.anchorMax=rootRect.pivot=new Vector2(1,0);rootRect.anchoredPosition=new Vector2(-Edge,Bottom);
-            // Laid in its own units, drawn 1.3 times larger (readable at 960x540: the small lines' capitals ~9 px there).
+            // Laid in its own units, drawn 1.45 times larger (readable at 960x540).
             rootRect.localScale=Vector3.one*Scale;rootRect.sizeDelta=new Vector2(Width,10);
             edge=Box("Edge",0,0,Width,10,Edged);back=Box("Backing",1,1,Width-2,8,Backing);
             statePlate=Box("State plate",Pad,0,96,18,Unlit);onAir=Box("On air",Pad,0,96,18,Go);
