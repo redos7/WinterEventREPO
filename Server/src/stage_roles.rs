@@ -16,6 +16,9 @@ struct StageRoleState {
     follow_warp: u32,
     #[serde(skip)]
     return_position: Option<Vector>,
+    // Host (2.30, host_visit.rs): the quest room the host is looking in on, if any.
+    #[serde(skip_serializing_if="Option::is_none")]
+    visit: Option<usize>,
 }
 // What the DJ at the desk is playing, for the hall to see (Action::DjTrack). The DJ's client says it; the music
 // itself goes by voice. Kept bounded: the title is shown on everybody's booth, and each change is a revision.
@@ -69,6 +72,8 @@ impl Room {
     pub fn set_role(&mut self,actor:i32,role:StageRole)->Result<()> {
         let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.kind==role{return Ok(());}
+        if p.role.visit.is_some(){self.role_back(actor)?;}
+        let p=self.players.get(&actor).ok_or("not_joined")?;
         if p.role.flying||p.role.at_desk {
             let pos=self.role_return_point(actor)?;self.role_move(actor,pos,false);
         }

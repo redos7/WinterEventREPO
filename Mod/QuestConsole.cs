@@ -16,7 +16,7 @@ namespace StarlightCabaret
     // by a player who has the role; the server checks the role again on every command.
     internal sealed partial class QuestConsole : MonoBehaviour
     {
-        internal enum Section{Evening,People,Stage,Scores,Shop,Camera}
+        internal enum Section{Evening,People,Stage,Scores,Shop,Camera,Rooms}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         // Menu units: the panel takes nearly all of the menu canvas (about 720 by 405).
@@ -92,11 +92,15 @@ namespace StarlightCabaret
         {
             var choices=host?new List<(Section,string)>{(Section.Evening,L.T("Вечер")),(Section.People,L.T("Люди")),(Section.Stage,L.T("Сцена")),(Section.Scores,L.T("Очки"))}:new List<(Section,string)>{(Section.Camera,L.T("Камеры"))};
             if(host&&ShopSupported)choices.Add((Section.Shop,L.T("Лавка")));
+            // 2.30: every quest room's live picture, for the host only (after the others: their number keys stay).
+            if(host)choices.Add((Section.Rooms,L.T("Комнаты")));
             float x=150;
             foreach(var (s,label) in choices)
             {
                 var b=kit.Button(layer,label,()=>Show(s),.62f);float bw=kit.Place(b,x,17);tabX[s]=(x,bw);x+=bw+18;tabs.Add((s,b));
             }
+            // The hall count at the right starts after the last section name.
+            if(hall&&x-6>W-250)DeskKit.Put(hall.rectTransform,x-6,17-7.5f-6,W-16-(x-6),27);
         }
         readonly Dictionary<Section,(float x,float w)> tabX=new Dictionary<Section,(float,float)>();Image tabMark;
         RectTransform Root(Section s)
@@ -110,15 +114,17 @@ namespace StarlightCabaret
                 case Section.Stage:BuildStage(r);break;
                 case Section.Scores:BuildScores(r);break;
                 case Section.Shop:BuildShop(r);break;
+                case Section.Rooms:BuildRooms(r);break;
                 default:BuildCamera(r);break;
             }
             return r;
         }
-        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,L.T("Вечер")},{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")}};
+        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,L.T("Вечер")},{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")},{Section.Rooms,L.T("Комнаты")}};
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
             section=s;if(host)lastHost=s;confirming=null;Hint="";
+            if(s!=Section.Rooms)StopPreviews();
             foreach(var kv in roots)if(kv.Value)DeskKit.Show(kv.Value,kv.Key==s);
             var root=Root(s);DeskKit.Show(root,true);
             foreach(var (t,b) in tabs)DeskKit.Colour(b,t==s?DeskKit.Gold:new Color(.7f,.76f,.82f));
@@ -133,14 +139,17 @@ namespace StarlightCabaret
             var box=page.GetComponentInChildren<MenuSelectionBox>(true);if(box)box.transform.SetAsLastSibling();
             if(ghost)ghost.transform.SetAsLastSibling();
         }
-        void OnDestroy(){if(beneath)beneath.alpha=beneathAlpha;if(DeskField.Typing!=null)DeskField.Typing.Focus(false);if(Shown==this)Shown=null;}
+        // A page that is only hidden (not destroyed) must not keep the room pictures' camera and textures either.
+        void OnDisable()=>StopPreviews();
+        void OnDestroy(){StopPreviews();if(beneath)beneath.alpha=beneathAlpha;if(DeskField.Typing!=null)DeskField.Typing.Focus(false);if(Shown==this)Shown=null;}
         // ---- every frame
         float nextRefresh;readonly System.Diagnostics.Stopwatch clock=new System.Diagnostics.Stopwatch();
         /// What the four-a-second rewrite costs (for the probe): count, total and worst, in milliseconds.
         internal static int RefreshCount;internal static float RefreshTotalMs,RefreshMaxMs;
         void Update()
         {
-            if(!popup||Current(MenuManager.instance)!=page)return;
+            // Covered by another page (a prompt) or no longer shown: the room pictures stop and free their textures.
+            if(!popup||Current(MenuManager.instance)!=page){if(previews!=null)StopPreviews();return;}
             Keys();
             duration?.Frame();
             if(host)FrameHostBar();else FrameOperatorBar();
@@ -151,6 +160,7 @@ namespace StarlightCabaret
                 case Section.Stage:FrameStage();break;
                 case Section.Scores:FrameScores();break;
                 case Section.Shop:FrameShop();break;
+                case Section.Rooms:FrameRooms();break;
                 default:FrameCamera();break;
             }
             FrameDrag();
@@ -177,6 +187,7 @@ namespace StarlightCabaret
                 case Section.Stage:TurnFilms(turn);break;
                 case Section.Scores:scoreRows.Scroll(turn*12);break;
                 case Section.Camera:cameraRows.Scroll(turn*12);break;
+                case Section.Rooms:if(roomPicked>=0)StepRoom(turn);else TurnViews(turn);break;
             }
             if(tabs.Count>1&&Down(KeyCode.Tab,UnityEngine.InputSystem.Key.Tab))
             {
@@ -201,6 +212,7 @@ namespace StarlightCabaret
                 case Section.Stage:RefreshStage(force);break;
                 case Section.Scores:RefreshScores(force);break;
                 case Section.Shop:RefreshShop(force);break;
+                case Section.Rooms:RefreshRooms(force);break;
                 default:RefreshCamera(force);break;
             }
         }
@@ -286,7 +298,7 @@ namespace StarlightCabaret
                 case "host_required":return L.T("Нужна роль ведущего");
                 case "operator_required":return L.T("Нужна роль оператора");
                 case "target_not_joined":case "not_joined":return L.T("Игрок уже вышел");
-                default:return HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??L.T("Сервер отказал: ")+code;
+                default:return VisitRefusal(code)??HallLightScenes.Refusal(code)??ScreenConsole.Refusal(code)??ShopRefusal(code)??L.T("Сервер отказал: ")+code;
             }
         }
         static string Clock(int seconds)=>(Math.Max(0,seconds)/60)+":"+(Math.Max(0,seconds)%60).ToString("00");
