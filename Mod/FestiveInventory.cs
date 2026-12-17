@@ -158,7 +158,7 @@ namespace StarlightCabaret
                     RemoveHand(actor);view=null;
                 }
                 if(kind!=0&&kind!=1&&kind!=Marshmallow)continue;
-                if(view==null)hands[actor]=view=new HandView{Kind=kind,Model=art.Model(kind,transform),Toasted=Toasted(bag)};
+                if(view==null){hands[actor]=view=new HandView{Kind=kind,Model=art.Model(kind,transform),Toasted=Toasted(bag)};if(actor==CabaretNetwork.Actor)OwnShadow.Carry(view.Model);}
                 view.Seen=Time.frameCount;
                 bool shown=TryHandPose(actor,out var grip,out var rotation);
                 view.Model.SetActive(shown);
