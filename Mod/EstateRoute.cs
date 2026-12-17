@@ -71,9 +71,7 @@ namespace StarlightCabaret
             return arm;
         }
 
-        // One pair of runners and shafts, four planted hooves. The neck and
-        // head pivot together at the shoulders; the harness stays on the chest.
-        internal Transform Sleigh(Transform parent)
+        static Shape SleighBody()
         {
             var s=new Shape();
             s.Box(Oak,V(0,.46f,-1.23f),V(1.1f,.15f,1.64f));
@@ -97,6 +95,16 @@ namespace StarlightCabaret
                 for(int j=0;j<5;j++)Gem(s,Gold,V(0,.69f,-.6f-.28f*j)+X*.599f*side,.023f,.051f,.051f);
                 Rod(s,Gold,V(.54f*side,.89f,-2),V(.54f*side,.89f,-.41f),.044f);
                 Lantern(s,V(.54f*side,.924f,-.57f),.33f);
+            }
+            return s;
+        }
+
+        // One pair of runners and shafts, four planted hooves. The neck and
+        // head pivot together at the shoulders; the harness stays on the chest.
+        internal Transform Sleigh(Transform parent)
+        {
+            var s=SleighBody();
+            for(int side=-1;side<=1;side+=2){
                 Rod(s,Oak,V(.46f*side,.58f,-.51f),V(.38f*side,.91f,1.35f),.041f);
                 Rod(s,Ink,V(.38f*side,.91f,1.35f),V(.246f*side,1.37f,1.29f),.041f);
                 for(int j=-1;j<=1;j+=2){

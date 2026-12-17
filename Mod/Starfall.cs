@@ -202,7 +202,7 @@ namespace StarlightCabaret
             if (now - express < 1.2f) Meteor(new Arc(154,62,184,35),(now-express)/1.2f,false);
             if (now - midnight < 2.6f) Meteor(new Arc(28,68,-24,32),(now-midnight)/2.6f,true);
 
-            var flight = new WinterNight(clock,1,32768);
+            var flight = new WinterNight(clock,1,WinterNight.Short);
             float kind = flight.Sample(1);
             bool comet = kind < .20f, large = kind < .49f;
             float t = flight.Age / (comet ? 11 : large ? 2.8f : 1.35f);

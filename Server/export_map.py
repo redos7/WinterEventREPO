@@ -80,6 +80,22 @@ def dress(m):
  # Trees one can walk up to stand in the way, like the five in the courtyard that always did.
  glb=(pathlib.Path(__file__).resolve().parents[1]/'Map/StarlightCabaret.glb').read_bytes()
  size=struct.unpack_from('<I',glb,12)[0];doc=json.loads(glb[20:20+size]);nodes=doc['nodes'];b=m['bounds']
+ # The inside edge turns back on itself just south of Frost Halt. Fair the
+ # walkway between samples 39 and 48, keeping the rail bed and grade fixed.
+ # The exported ribbon duplicates both ends of every span for flat shading.
+ deck=next(mesh for mesh in m['meshes'] if mesh['name']=='Frostline road deck')
+ # --props-only may start from an already fitted map.
+ node=next(n for n in nodes if n.get('name')==deck['name'])
+ deck.update(collision_mesh(doc,glb[28+size:],node))
+ vertices=deck['vertices'];edits=[]
+ start,end=39,48
+ for i in range(start+1,end):
+  t=(i-start)/(end-start)
+  assert vertices[4*i]==vertices[4*i-3] and abs(vertices[4*i][0]-28)<.2
+  for index in (4*i,4*i-3):
+   for dim,control in [(0,28.12),(2,-52.87)]:
+    vertices[index][dim]=round((1-t)**2*vertices[4*start][dim]+2*t*(1-t)*control+t*t*vertices[4*end][dim],6)
+   edits.append([index,vertices[index]])
  # Keep the supports and cross braces. The retired mountain skirts would
  # put a vertical wall across both ends of the walk beneath the railway.
  surfaces={'Trestle towers and windbreaks':{'Mountain'}, 'Glasswater creek and moraine':set()}
@@ -223,24 +239,9 @@ def dress(m):
  # triangles to stand on, slide down and throw at. The drifts and the embankment are snow one packs a snowball on.
  m['meshes']=[x for x in m['meshes'] if not x['name'].startswith('Grounds ')]
  terrain=json.loads((grounds/'terrain.json').read_text())
- # Under the places off the paths the drifts are let down to the plain (Mod/Places.cs Places.Flatten draws the same).
- def flatten(vertices):
-  flat=[]
-  for f in offpath.get('flat',[]):
-   a=math.radians(f['facing']);flat.append((f['centre'][0],f['centre'][1],math.cos(a),math.sin(a),f['half'][0],f['half'][1],f['band'],f['ground']))
-  out=[]
-  for v in vertices:
-   x,y,z=v
-   for cx,cz,c,s_,hx,hz,band,g in flat:
-    if y<=g:continue
-    lx=(x-cx)*c+(z-cz)*s_;lz=-(x-cx)*s_+(z-cz)*c
-    d=max(abs(lx)-hx,abs(lz)-hz,0.)
-    if d>=band:continue
-    k=d/band;k=k*k*(3-2*k);y=round(g+(y-g)*k,4)
-   out.append([x,y,z])
-  return out
+ # Snow has already been fitted around the buildings before baking its normals.
  for part in terrain['parts']:
-  if part.get('collide'):m['meshes'].append(dict(name=part['name'],vertices=flatten(part['vertices']),triangles=part['triangles'],snow=bool(part.get('snow'))))
+  if part.get('collide'):m['meshes'].append(dict(name=part['name'],vertices=part['vertices'],triangles=part['triangles'],snow=bool(part.get('snow'))))
  # (2.25) and the crawlway's snow bank in the west field (Authoring/crawlway.py), the same triangles the client draws.
  for part in json.loads((grounds/'crawlway.json').read_text())['parts']:
   if part.get('collide'):m['meshes'].append(dict(name=part['name'],vertices=part['vertices'],triangles=part['triangles'],snow=bool(part.get('snow'))))
@@ -248,7 +249,7 @@ def dress(m):
  # buildings, the fields beyond it and the courtyard.
  m['snow']=[dict(min=[round(c['center'][0]-c['size'][0]/2,3),round(c['center'][2]-c['size'][2]/2,3)],max=[round(c['center'][0]+c['size'][0]/2,3),round(c['center'][2]+c['size'][2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
- out.write_text(json.dumps(dict(colliders=added,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow']),separators=(',',':'))+'\n')
+ out.write_text(json.dumps(dict(colliders=added,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits),separators=(',',':'))+'\n')
  print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')
  print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name']=='Tree gap'),'gaps between them closed,',sum(1 for c in added if c['name'].startswith('Grounds ')),'on the grounds, plain',plain['center'],plain['size'])
 if a.props_only:

@@ -86,6 +86,7 @@ namespace StarlightCabaret
             return true;
         }
         internal AudioClip Firework(string cue) => clips.TryGetValue("fireworks_"+cue, out var clip) ? clip : null;
+        internal AudioClip WinterCue(string name) => clips.TryGetValue(name, out var clip) ? clip : null;
         internal void PlayNote(int index,float volume)
         {
             if(clips.TryGetValue("note-"+index,out var note))chimes.PlayOneShot(note,volume);

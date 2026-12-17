@@ -69,37 +69,6 @@ namespace StarlightCabaret
         sealed class Icicle { internal Vector3 Top; internal float Length, Radius, Grow = 1, BrokenAt = -999; }
 
         internal void Bind(VenueModel venue) { estate = venue; }
-        // Where the grounds' drifts are let down to the plain: under each place and before its door, eased back up round it.
-        // The very sum Server/export_map.py does for the server's copy of the drifts, from the same file.
-        static List<(Vector2 c, float cos, float sin, Vector2 half, float band, float ground)> flats;
-        internal static void Flatten(Vector3[] v)
-        {
-            if (flats == null)
-            {
-                flats = new List<(Vector2, float, float, Vector2, float, float)>();
-                try
-                {
-                    using var stream = typeof(Places).Assembly.GetManifestResourceStream("Places.json"); using var reader = new StreamReader(stream ?? throw new InvalidDataException("no places"));
-                    var doc = JObject.Parse(reader.ReadToEnd());
-                    if (doc["flat"] is JArray all) foreach (JObject f in all)
-                        {
-                            double a = (double)f["facing"] * Math.PI / 180;
-                            flats.Add((new Vector2((float)f["centre"][0], (float)f["centre"][1]), (float)Math.Cos(a), (float)Math.Sin(a), new Vector2((float)f["half"][0], (float)f["half"][1]), (float)f["band"], (float)f["ground"]));
-                        }
-                }
-                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Places: no flat ground: " + e.Message); }
-            }
-            if (flats.Count == 0) return;
-            for (int i = 0; i < v.Length; i++)
-                foreach (var f in flats)
-                {
-                    var p = v[i]; if (p.y <= f.ground) continue;
-                    float lx = (p.x - f.c.x) * f.cos + (p.z - f.c.y) * f.sin, lz = -(p.x - f.c.x) * f.sin + (p.z - f.c.y) * f.cos;
-                    float d = Mathf.Max(Mathf.Abs(lx) - f.half.x, Mathf.Abs(lz) - f.half.y, 0);
-                    if (d >= f.band) continue;
-                    float k = d / f.band; k = k * k * (3 - 2 * k); v[i].y = f.ground + (p.y - f.ground) * k;
-                }
-        }
         void Awake() { instance = this; }
         void Start()
         {

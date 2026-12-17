@@ -164,35 +164,6 @@ impl Room {
     }
 }
 
-/// (For the checks of the drifts.) The drifts as the client draws them and the server's map has them: let down to the plain
-/// under the places off the paths (Mod/Places/places.json "flat"; Server/export_map.py, Mod/Places.cs Places.Flatten).
-#[cfg(test)]
-pub(crate) fn places_flat(v: [f32; 3]) -> [f32; 3] {
-    static FLAT: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
-    let flat = FLAT.get_or_init(|| serde_json::from_slice::<Value>(include_bytes!("../../Mod/Places/places.json")).unwrap()["flat"].clone());
-    let mut out = v;
-    for f in flat.as_array().into_iter().flatten() {
-        let g = f["ground"].as_f64().unwrap() as f32;
-        if out[1] <= g {
-            continue;
-        }
-        let a = (f["facing"].as_f64().unwrap() as f32).to_radians();
-        let (c, s) = (a.cos(), a.sin());
-        let (cx, cz) = (f["centre"][0].as_f64().unwrap() as f32, f["centre"][1].as_f64().unwrap() as f32);
-        let (hx, hz, band) = (f["half"][0].as_f64().unwrap() as f32, f["half"][1].as_f64().unwrap() as f32, f["band"].as_f64().unwrap() as f32);
-        let lx = (out[0] - cx) * c + (out[2] - cz) * s;
-        let lz = -(out[0] - cx) * s + (out[2] - cz) * c;
-        let d = (lx.abs() - hx).max(lz.abs() - hz).max(0.);
-        if d >= band {
-            continue;
-        }
-        let k = d / band;
-        let k = k * k * (3. - 2. * k);
-        out[1] = g + (out[1] - g) * k;
-    }
-    out
-}
-
 #[cfg(test)]
 mod hinge_tests {
     use super::*;
