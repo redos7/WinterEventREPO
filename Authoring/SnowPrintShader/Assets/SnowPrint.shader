@@ -18,7 +18,7 @@ Shader "StarlightCabaret/SnowPrint"
     {
         _MainTex ("Mark atlas (R pressed, G heaped, B trodden, A mark)", 2D) = "black" {}
         [NoScaleOffset] _BumpMap ("Mark relief (normal)", 2D) = "bump" {}
-        _Press ("Relief strength", Range(0,4)) = 2.4
+        _Press ("Relief strength", Range(0,4)) = 3
         _Far ("Distance where a trail is drawn for the far eye (m: from, full)", Vector) = (6,18,0,0)
         _AtlasSize ("Atlas size (texels)", Vector) = (1024,512,0,0)
         _Cutoff ("Cut-out", Range(0,1)) = .5
@@ -92,12 +92,14 @@ Shader "StarlightCabaret/SnowPrint"
         void surf(Input i, inout SurfaceOutputPrint o)
         {
             // Another mark is drawn here: this one is not.
-            float2 su = i.screenPos.xy / max(i.screenPos.w, 1e-5); su.y = lerp(su.y, 1 - su.y, _PrintFlip);
-            if (_PrintResolve > .5) clip(i.markId - tex2D(_PrintWinner, su).r + .5);
             // (2.30) New snow fills a mark in smoothly: between its stage of the atlas and the next, by how far it is between
             // them (the last stage is level snow: when a mark is taken away nothing is left of it to pop).
             float2 nextRow=float2(0,1./8); // (the atlas has 8 stages, one above the other: Mod/SnowPrints.cs Stages)
             half4 m=lerp(tex2D(_MainTex,i.uv_MainTex),tex2D(_MainTex,i.uv_MainTex+nextRow),i.markFill);
+            // Another mark is drawn here: this one is not (SnowPrintId: a hard mark's rim and margin rank below any floor).
+            float tierId=i.markId-((i.markId>=2097152&&!(m.r>m.g&&m.r>.03))?1048576:0);
+            float2 su = i.screenPos.xy / max(i.screenPos.w, 1e-5); su.y = lerp(su.y, 1 - su.y, _PrintFlip);
+            if (_PrintResolve > .5) clip(tierId - tex2D(_PrintWinner, su).r + .5);
             // Far off, the atlas is read from its small mips, where a mark's cover is averaged with the level snow round it:
             // cut out at the same threshold the marks would shrink and vanish beyond ten metres. Their cover is raised by
             // the mip level (so a mark keeps its size at any distance), and a trail is drawn for the far eye: the trodden
@@ -176,7 +178,8 @@ Shader "StarlightCabaret/SnowPrint"
             // paler than the rippled crust round it; it keeps the crust's mean brightness)
             snow*=1-.14*still;
             // packed at the bottom (darker, duller), loose and bright on the lip
-            snow*=lerp(1,.6,saturate(pressed*1.25))*(1+.16*heaped);
+            // (2.30: pressed snow goes cold blue and a little darker, as a hole in real snow, not grey-black; the lip brighter)
+            snow*=lerp(half3(1,1,1),half3(.84,.91,1.04),saturate(pressed*1.4))*(1+.3*heaped);
             // soot: the floor of a bang's dish blackened, thinning out to its rim
             snow=lerp(snow,half3(.075,.07,.068),saturate(soot*1.1)*.9);
             o.Albedo=snow;
@@ -184,12 +187,12 @@ Shader "StarlightCabaret/SnowPrint"
             // grains do not scatter it back), so it reads a little darker and as cold as the shade round it, not paler
             o.Packed=saturate(flat*.8+soot*.4);
             // the sky's light does not reach the bottom of a hole
-            o.Occlusion=lerp(.55,1,contact)*lerp(1,.42,saturate(pressed*1.4));
+            o.Occlusion=lerp(.55,1,contact)*lerp(1,.8,saturate(pressed*1.4));
             o.Hollow=saturate(pressed*1.6);
             o.Smoothness=_Glossiness*lerp(1,.6,trod)*lerp(1,.5,pressed);
             o.Metallic=0;
             o.Alpha=1;
-            o.Emission=_EmissionColor.rgb*lerp(.5,1,contact)*(1-.3*trod)*lerp(1,.55,saturate(pressed*1.4));
+            o.Emission=_EmissionColor.rgb*lerp(.5,1,contact)*(1-.3*trod)*lerp(1,.8,saturate(pressed*1.4))*(1+.25*heaped);
             o.Rim=_Rim*(.35+.65*crest)*(1-still);
 
             float3 cell=floor(local/_SparkleCell);
@@ -215,7 +218,7 @@ Shader "StarlightCabaret/SnowPrint"
         {
             half3 L=gi.light.dir;
             // a low light leaves the bottom of a hole in the shade of its near wall
-            gi.light.color*=(1-s.Hollow*.75*saturate(1-L.y*1.3))*(1-.3*s.Packed);
+            gi.light.color*=(1-s.Hollow*.45*saturate(1-L.y*1.3))*(1-.2*s.Packed);
             SurfaceOutputStandard st=(SurfaceOutputStandard)0;
             st.Albedo=s.Albedo; st.Normal=s.Bent; st.Metallic=0; st.Smoothness=s.Smoothness; st.Occlusion=s.Occlusion; st.Alpha=1;
             half4 c=LightingStandard(st,viewDir,gi);

@@ -76,7 +76,8 @@ Shader "StarlightCabaret/SnowPrintId"
                     clip(density-grain*.97-.015);
                 }
                 else clip(m.a*lerp(1,.8,trodden)-_Cutoff+(grain-.5)*.22);
-                return float4(i.id.x,0,0,0);
+                // (a hard mark's rim and margin rank below any mark's floor: SnowPrint makes the same test)
+                return float4(i.id.x-((i.id.x>=2097152&&!(m.r>m.g&&m.r>.03))?1048576:0),0,0,0);
             }
             ENDCG
         }

@@ -270,14 +270,16 @@ namespace StarlightCabaret
                     // grooves in its floor, a quarter of a metre apart.
                     float ends = Mathf.SmoothStep(0, 1, (1 - Mathf.Abs(v)) / .6f);
                     float across = Mathf.Abs(u) + (Mathf.PerlinNoise(u * 5.1f + (int)kind, 3.7f) - .5f) * .04f;
-                    float trough = kind == Kind.Roll ? Mathf.Sqrt(Mathf.Clamp01(1 - across * across / .4f)) : Mathf.SmoothStep(0, 1, (.68f - across) / .45f);
-                    float depth = kind == Kind.Slide ? .024f : kind == Kind.Body ? .034f : .02f;
+                    // (2.30) A rolled lump presses a real trough: a flat packed floor as wide as the lump sits on the snow, walls
+                    // that stand off it, and the snow it shoves aside heaped in two lit rims (it read as a faint pale strip).
+                    float trough = kind == Kind.Roll ? Mathf.SmoothStep(0, 1, (.66f - across) / .2f) : Mathf.SmoothStep(0, 1, (.68f - across) / .45f);
+                    float depth = kind == Kind.Slide ? .024f : kind == Kind.Body ? .034f : .045f;
                     h = -depth * deep * trough;
-                    if (kind == Kind.Roll) h += .002f * deep * (Mathf.PerlinNoise(u * 9, 1.3f) - .5f) * trough;
-                    // (a rolled lump picks up the snow it rolls over: it leaves a packed strip with hardly any rim)
-                    h += (kind == Kind.Roll ? .003f : .011f) * rim * Mathf.Exp(-Mathf.Pow((across - .79f) / .09f, 2));
+                    if (kind == Kind.Roll) h += .003f * deep * (Mathf.PerlinNoise(u * 9, v * 2 + 1.3f) - .5f) * trough;
+                    h += (kind == Kind.Roll ? .016f : .011f) * rim * Mathf.Exp(-Mathf.Pow((across - (kind == Kind.Roll ? .8f : .79f)) / (kind == Kind.Roll ? .11f : .09f), 2))
+                        * (kind == Kind.Roll ? .75f + .5f * Mathf.PerlinNoise(v * 3.1f + (u > 0 ? 7 : 0), 2.2f) : 1);
                     h *= ends;
-                    if (kind == Kind.Roll) tread = .6f * trough * ends * (1 - fill);
+                    if (kind == Kind.Roll) tread = .85f * trough * ends * (1 - fill);
                     cover = Mathf.Clamp01((1.08f - across) / .3f) * (Mathf.Abs(v) < 1 ? 1 : 0);
                     break;
                 }
@@ -435,7 +437,7 @@ namespace StarlightCabaret
                         {
                             // Loose powder around a single footprint or behind a ball is
                             // much less compacted than the path left by a crowd.
-                            float packing = kind == Kind.Trod ? .2f : kind == Kind.Roll ? .4f : 1f;
+                            float packing = kind == Kind.Trod ? .2f : kind == Kind.Roll ? .75f : 1f;
                             facts[px] = new Color(kind == Kind.Blast ? Mathf.Clamp01(burnt) : Mathf.Clamp01(Mathf.Max(-h / .1f, burnt * .9f)), Mathf.Clamp01(h / .02f), treads[y * Cell + x] * packing, edge ? 0 : covers[y * Cell + x]);
                         }
                         if (bumps != null)
@@ -1074,8 +1076,13 @@ namespace StarlightCabaret
         // step does not cover the hole of the step before). The newest one wins: the later track cuts through the earlier.
         // Cost: one more draw of each drawn chunk (<= MaxChunks) into an RFloat target of the view's size (4 bytes a pixel).
         // Where the target cannot be blended (no float blending), the old way: depth written, as before 2.30.
-        const float SoftIds = 0, HardIds = 1 << 22;
-        static float MarkId(Kind kind, int serial) => (Soft(kind) || kind == Kind.Tread || kind == Kind.Trod || kind == Kind.Blast || kind == Kind.Scuff ? SoftIds : HardIds) + (serial & ((1 << 22) - 1));
+        // (v2) Three tiers, exact in a float: halos and patches (serial), a mark's rim and margin (2^20 + serial), a mark's pressed
+        // floor (2^21 + serial). A hard mark carries 2^21 + serial; SnowPrintId and SnowPrint take 2^20 off it where the pixel is its
+        // rim rather than its floor (the same test in both): so a later trough cuts through an earlier one's floor and rims, but
+        // its own rims never cover the earlier floor. (Serials count on past 2^20 by wrapping: for the ~2 minutes a mark lives
+        // after a wrap an older mark may sit on top of a newer one; no flicker either way.)
+        const float SoftIds = 0, HardIds = 1 << 21;
+        static float MarkId(Kind kind, int serial) => (Soft(kind) || kind == Kind.Tread || kind == Kind.Trod || kind == Kind.Blast || kind == Kind.Scuff ? SoftIds : HardIds) + (serial & ((1 << 20) - 1));
         static Shader idShader; Material idLook; CommandBuffer idPass, idDone; Camera idCam; RenderTexture winners; int idCopied = -1000;
         static readonly int WinnerTex = Shader.PropertyToID("_PrintWinner"), ResolveOn = Shader.PropertyToID("_PrintResolve");
         internal static bool Resolving { get; private set; }
@@ -1442,7 +1449,9 @@ namespace StarlightCabaret
             l.Air = false; l.Fall = 0;
             // Accumulate slow drags until there is enough motion to establish a heading.
             var d = at - l.Rolled; d.y = 0;
-            if (r > .06f) Plough(l.Trail, Kind.Roll, point, normal, d, r * 1.8f, Mathf.Max(.1f, r * .5f));
+            // (2.30: the trough, its walls and rims: twice and a half the lump's radius across, wider as it grows; pieces every
+            // third of a radius, so a curve is smooth)
+            if (r > .06f) Plough(l.Trail, Kind.Roll, point, normal, d, r * 2.6f, Mathf.Max(.06f, r * .33f));
             else End(l.Trail);
             if (l.Trail.On) l.Rolled = at;
         }
