@@ -161,6 +161,9 @@ namespace StarlightCabaret
         internal static void Next(float seconds=-1)
         {
             if(seconds<0)seconds=FadeSeconds;int live=Live,other=1-live;var side=Sides[other];var m=Mixer;
+            // (2.30) During a crossfade «next» hurries it (a second): it put the track after on the deck coming in, cut
+            // short at once, so the one coming in was skipped with a click.
+            if(Fading){FadeTo(fadeTo>.5f?1:0,Mathf.Min(1,seconds),fadeStopping>=0);return;}
             if(side.Loading){Taken(side.Coming);pendingStart=(other,seconds);return;}
             if(side.Fresh&&m[other].Clip){Taken(side.Track);m[other].Position=m[other].CuePoint;Start(other);FadeTo(other,m[live].Playing?seconds:0);return;}
             planned=null;var t=Upcoming(true);if(t==null){Status=L.T("Дальше ничего нет: очередь пуста");return;}
