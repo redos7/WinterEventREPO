@@ -1,9 +1,10 @@
 {
   "editor": "6000.3.28f1",
   "target": "StandaloneWindows64/D3D11",
-  "bundle": "52fbaa59bfabd30ac387dae312cc6af72535df793a110f30080bae2823074ad0",
+  "bundle": "0ca20fd3fd0686b8ea3dc23de65cff2d7bef268d7d28c6298ce56551b4ed65cd",
   "sources": {
-    "Assets/Editor/SnowPrintBundle.cs": "4f828d308aed9ea03ee6f95c4788ad5e0c870061908ba27262a7c4c53b479167",
-    "Assets/SnowPrint.shader": "0d65edf10160aeb654a720d4f9b167438bbfd1e492c803c826246ab9740ad562"
+    "Assets/Editor/SnowPrintBundle.cs": "df70b727ed007fc3b174be4c2e2201ffb7f03b446fc98e7205cb388dcc6ba977",
+    "Assets/SnowPrint.shader": "2da53f277ec2e1d74f328117362e177cbb50a6921594afcedc94a2b529b59213",
+    "Assets/SnowPrintId.shader": "f74a9bc25ac844a085a1adc8aafa29621c9d4f318a2795a82e6a343da03f2437"
   }
 }
