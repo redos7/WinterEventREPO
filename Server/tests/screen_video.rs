@@ -2,7 +2,7 @@
 // segments are being made, the screen held by one at a time, readiness, the fetcher's word checked, and the two files
 // the world and the fetcher talk through.
 use red_native_world::engine::Engine;
-use red_native_world::world::{Action, FetchStatus, FetchVideo, Map, Room, ScreenCommand, StageRole, youtube_id};
+use red_native_world::world::{Action, FetchStatus, FetchVideo, Map, Room, ScreenCommand, StageRole, vk_id, youtube_id};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -445,3 +445,132 @@ fn absolute_seek_is_item_bound_role_checked_and_preserves_pause() {
     by(&mut r, "show", 1).unwrap();
     assert_eq!(cmd(&mut r, 1, json!({"do":"seek_to","at":10,"item":first})).unwrap_err(), "unknown_item");
 }
+
+const VK: &str = "vk-77521_162222515";
+#[test]
+fn vk_links_give_only_the_owner_and_the_video() {
+    for link in [
+        "https://vk.com/video-77521_162222515",
+        "http://vk.com/video-77521_162222515?list=ln-cBjJ7S4jYYx3ADnmDT",
+        "vk.com/video-77521_162222515/",
+        "https://www.vk.com/video-77521_162222515#t=10",
+        "https://m.vk.com/video-77521_162222515",
+        "https://new.vk.com/video-77521_162222515",
+        "https://vk.ru/video-77521_162222515",
+        "https://m.vk.ru/video-77521_162222515",
+        "https://vkvideo.ru/video-77521_162222515",
+        "https://VKVIDEO.RU/video-77521_162222515",
+        "https://m.vkvideo.ru/video-77521_162222515",
+        "https://vksport.vkvideo.ru/video-77521_162222515",
+        "https://vkvideo.ru/playlist/-77521_2/video-77521_162222515",
+        "https://vk.com/video/playlist/-77521_2/video-77521_162222515",
+        "https://vk.com/videos-77521?z=video-77521_162222515%2Fclub77521",
+        "https://vk.com/video?z=video-77521_162222515/pl_cat_trends",
+        "http://vk.com/feed?z=video-77521_162222515%2Fbb50cacd3177146d7a",
+        "https://vk.com/video_ext.php?oid=-77521&id=162222515&hash=87b046504ccd8bfa",
+        "https://vkvideo.ru/video_ext.php?oid=-77521&id=162222515",
+        "https://vk.com/video-077521_0162222515",
+        "  https://vk.com/video-77521_162222515\n",
+    ] {
+        assert_eq!(vk_id(link).as_deref(), Some(VK), "{link}");
+        assert_eq!(youtube_id(link), None, "{link}");
+    }
+    assert_eq!(vk_id("https://vk.com/video205387401_165548505").as_deref(), Some("vk205387401_165548505"));
+    assert_eq!(vk_id("https://vk.com/clip-74006511_456247211").as_deref(), Some("vk-74006511_456247211"));
+    assert_eq!(vk_id("https://vk.com/clips-74006511?z=clip-74006511_456247211").as_deref(), Some("vk-74006511_456247211"));
+    assert_eq!(vk_id("https://vk.com/clip30014565_456240946").as_deref(), Some("vk30014565_456240946"));
+    for link in [
+        String::new(),
+        "video-77521_162222515".to_string(),
+        "https://vk.com.evil.example/video-77521_162222515".to_string(),
+        "https://evilvk.com/video-77521_162222515".to_string(),
+        "https://vk.co/video-77521_162222515".to_string(),
+        "https://vk.com./video-77521_162222515".to_string(),
+        "https://vk.com:8080/video-77521_162222515".to_string(),
+        "https://user@vk.com/video-77521_162222515".to_string(),
+        "https://vk.com@evil.example/video-77521_162222515".to_string(),
+        "https://evil.example/?z=video-77521_162222515&u=vk.com".to_string(),
+        "https://evil.example/vk.com/video-77521_162222515".to_string(),
+        "https://live.vkvideo.ru/panterka".to_string(),
+        "https://vkplay.live/zitsmann/record/f5e6e3b5".to_string(),
+        "ftp://vk.com/video-77521_162222515".to_string(),
+        "https://vk.com/video-77521_162222515x".to_string(),
+        "https://vk.com/video-77521_".to_string(),
+        "https://vk.com/video_162222515".to_string(),
+        "https://vk.com/video--77521_162222515".to_string(),
+        "https://vk.com/video-0_162222515".to_string(),
+        "https://vk.com/video-77521_0".to_string(),
+        "https://vk.com/video-a7521_162222515".to_string(),
+        "https://vk.com/video+77521_162222515".to_string(),
+        "https://vk.com/video-77521_1622225e5".to_string(),
+        "https://vk.com/video-1234567890123456_162222515".to_string(),
+        "https://vk.com/videos-77521".to_string(),
+        "https://vk.com/wall-23538238_35".to_string(),
+        "https://vk.com/video/@mobidevices".to_string(),
+        "https://vkvideo.ru/playlist/-204353299_426".to_string(),
+        "https://vk.com/video_ext.php?oid=-77521".to_string(),
+        "https://vk.com/video_ext.php?oid=-77521&id=abc".to_string(),
+        "https://vk.com/video_ext.php?oid=x&id=162222515".to_string(),
+        "https://vk.com/video?z=video-77521_162222515x".to_string(),
+        "https://vk.com/a/b/c/d/video-77521_162222515".to_string(),
+        "https://vk.com//video-77521_162222515".to_string(),
+        "https://vk.com/%2e%2e/video-77521_162222515".to_string(),
+        "https://vk.com/video-77521_162222515 ; rm -rf ~".to_string(),
+        "https://vk.com/video-77521_$(touch x)162222515".to_string(),
+        format!("https://vk.com/video-77521_162222515?x={}", "a".repeat(400)),
+        "javascript:alert(1)".to_string(),
+    ] {
+        assert_eq!(vk_id(&link), None, "{link}");
+    }
+}
+
+#[test]
+fn a_vk_video_queues_plays_and_goes_on_with_youtube_in_one_lane() {
+    let mut r = room();
+    assert_eq!(r.snapshot()["screen"]["sources"], json!(["youtube", "vk", "plex"]));
+    cmd(&mut r, 1, json!({"do": "add", "link": "https://vkvideo.ru/video-77521_162222515"})).unwrap();
+    assert_eq!(cmd(&mut r, 1, json!({"do": "add", "link": "https://vk.com/video_ext.php?oid=-77521&id=162222515"})).unwrap_err(), "already_queued");
+    assert_eq!(cmd(&mut r, 1, json!({"do": "add", "link": "https://vk.com.evil.example/video-77521_162222515"})).unwrap_err(), "invalid_link");
+    assert_eq!(cmd(&mut r, 2, json!({"do": "add", "link": "https://vk.com/video-1_2"})).unwrap_err(), "host_required");
+    cmd(&mut r, 1, json!({"do": "add", "link": format!("https://youtu.be/{ID}")})).unwrap();
+    assert_eq!(queue(&r)[0]["source"], "vk");
+    assert_eq!(queue(&r)[0]["id"], VK);
+    assert_eq!(queue(&r)[1]["source"], "youtube");
+    assert!(r.screen_wanted().iter().any(|w| w.id == VK));
+    r.screen_status(&status(&[(VK, resolved(VK, 8., &[[0, 4]])), (ID, resolved(ID, 60., &[[0, 30]]))]), now());
+    assert_eq!(queue(&r)[0]["state"], "ready");
+    assert_eq!(queue(&r)[0]["title"], format!("Video {VK}"));
+    by(&mut r, "show", 0).unwrap();
+    assert_eq!(play(&r)["source"], "vk");
+    assert_eq!(play(&r)["key"], format!("{VK}-v1"));
+    let start = play(&r)["tick"].as_u64().unwrap();
+    while r.tick < start { r.step(); }
+    cmd(&mut r, 1, json!({"do": "pause"})).unwrap();
+    cmd(&mut r, 1, json!({"do": "seek", "seconds": 3.0})).unwrap();
+    cmd(&mut r, 1, json!({"do": "resume"})).unwrap();
+    // It plays to its end and the YouTube video after it takes the screen (one lane for links).
+    steps(&mut r, 12 * HZ);
+    assert_eq!(play(&r)["source"], "youtube");
+    // «Следующее» from YouTube back to VK goes the same way; films stay in their own lane.
+    cmd(&mut r, 1, json!({"do": "add", "link": "https://vk.com/clip-74006511_456247211"})).unwrap();
+    cmd(&mut r, 1, json!({"do": "next"})).unwrap();
+    assert_eq!(play(&r)["source"], "vk");
+    // The fetcher's VK refusals reach the console as they are; an unknown word reads "failed".
+    let mut refused = resolved("vk-74006511_456247211", 0., &[]);
+    refused.state = "error".into();
+    refused.error = "login_required".into();
+    let mut gone = resolved(VK, 0., &[]);
+    gone.state = "error".into();
+    gone.error = "vk_says_no".into();
+    r.screen_status(&status(&[("vk-74006511_456247211", refused), (VK, gone)]), now());
+    let q = queue(&r);
+    assert_eq!(q.as_array().unwrap().iter().find(|i| i["id"] == "vk-74006511_456247211").unwrap()["error"], "login_required");
+    assert_eq!(q.as_array().unwrap().iter().find(|i| i["id"] == VK).unwrap()["error"], "failed");
+    // A key that is not the VK id's own is refused like any other.
+    let mut wrong = resolved(ID2, 60., &[[0, 30]]);
+    wrong.key = format!("{ID2}-v1");
+    cmd(&mut r, 1, json!({"do": "add", "link": "https://vk.com/video5_6"})).unwrap();
+    r.screen_status(&status(&[("vk5_6", wrong)]), now());
+    assert_eq!(q_error(&r, "vk5_6"), "failed");
+}
+fn q_error(r: &Room, id: &str) -> String { queue(r).as_array().unwrap().iter().find(|i| i["id"] == id).unwrap()["error"].as_str().unwrap().to_string() }

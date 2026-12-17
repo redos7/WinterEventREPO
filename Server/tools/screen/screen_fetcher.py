@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The stage screen's fetcher (2.19): streams the host's YouTube videos to the hall's screen, in short segments.
+"""The stage screen's fetcher (2.19): streams the host's YouTube and VK Video videos to the hall's screen, in short segments.
 
 The world (screen_video.rs) lists what it needs in <screen-dir>/requests.json: every queued video's id, and for the
 one on the screen the segment its playhead is at. This process says what it has made in <screen-dir>/status.json
@@ -24,21 +24,30 @@ starts the encoder again at the seek point (from the cached source). One encoder
 the video on the screen first, then the start of the next queued ones. The cache keeps at most --cache-gb; the
 least recently wanted videos that no room needs go first.
 
-Only the 11-character id from requests.json is used, checked again here, and every program runs from an absolute
-path with an argument list, never through a shell. --serve serves public/ over HTTP (the stand; in production the
+Only the id from requests.json is used (an 11-character YouTube id, vk<owner>_<video> in digits, plex<10 digits>),
+checked again here; the address yt-dlp gets is built here from it, and every program runs from an absolute path with
+an argument list, never through a shell.
+
+VK Video (2.30): yt-dlp runs with its VK extractor only (a VK page that hands over to another site is refused, so a
+link never makes this process fetch anything but VK and VK's own media hosts), without cookies or an account, so
+only videos anybody may watch play; it goes out directly (--yt-dlp-proxy is YouTube's; VK has --vk-proxy). VK gives
+the picture and the sound together: one download feeds both halves of the encoder. HLS and DASH are written as they
+come (the encoder starts at once); a plain MP4 is encoded only once it is whole (its index may be at its end). --serve serves public/ over HTTP (the stand; in production the
 edge's nginx caches it, see the 2.19 notes).
 """
 import argparse, http.server, json, os, random, re, shutil, signal, struct, subprocess, sys, threading, time
 from pathlib import Path
 from plex_library import PlexLibrary
 
-ID = re.compile(r'^(?:[A-Za-z0-9_-]{11}|plex[0-9]{10})$')
+VK_ID = r'vk-?[1-9][0-9]{0,14}_[1-9][0-9]{0,14}'
+IDS = r'(?:[A-Za-z0-9_-]{11}|plex[0-9]{10}|%s)' % VK_ID
+ID = re.compile(r'^%s\Z' % IDS)  # \Z: no newline after it either
 PROFILE = 'v1'  # in every segment folder's name: a new encoding gets new folders, and nothing stale is served
 SEG = 2.0
 RATE, PACKET = 48000, 960  # Opus at 48 kHz, 20 ms packets
 PREFETCH = 4  # segments made ahead of time for queued videos
-SERVED = re.compile(r'^/screen/((?:[A-Za-z0-9_-]{11}|plex[0-9]{10})-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$')
-ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked', 'plex_unavailable', 'plex_unsupported'}
+SERVED = re.compile(r'^/screen/(%s-[a-z0-9]{1,16})/([va]\d{5}\.(?:webm|opk))$' % IDS)
+ERRORS = {'live', 'upcoming', 'age_restricted', 'private', 'members_only', 'unavailable', 'too_long', 'download_failed', 'convert_failed', 'no_space', 'timeout', 'failed', 'no_formats', 'geo_blocked', 'plex_unavailable', 'plex_unsupported', 'login_required', 'unreachable'}
 # yt-dlp's words for the refusals the host should read as such.
 REFUSALS = [
     (re.compile(r'private video', re.I), 'private'),
@@ -48,6 +57,60 @@ REFUSALS = [
     (re.compile(r'not (?:made )?available in your country|blocked it in your country', re.I), 'geo_blocked'),
     (re.compile(r'video unavailable|has been removed|this video is unavailable|account associated with this video has been terminated', re.I), 'unavailable'),
 ]
+# VK's words (yt-dlp's VK extractor, English pages): checked before the shared ones above.
+VK_REFUSALS = [
+    (re.compile(r'only available for registered users|login required|log ?in to|sign in|account credentials|--cookies', re.I), 'login_required'),
+    (re.compile(r'access denied|private|restricted by (?:its|the) (?:owner|privacy)|hidden by', re.I), 'private'),
+    (re.compile(r'not available in your (?:region|country)', re.I), 'geo_blocked'),
+    (re.compile(r'does not exist|has been deleted|was deleted|been removed|removed from public access|no longer available|temporarily unavailable|not found|unsupported url|no suitable extractor', re.I), 'unavailable'),
+    (re.compile(r'unable to download|timed out|connection (?:refused|reset)|name or service not known|nodename nor servname|ssl|network is unreachable|no route to host|proxy', re.I), 'unreachable'),
+]
+
+
+def is_vk(vid):
+    return vid.startswith('vk')
+
+
+def source_url(vid):
+    """The address yt-dlp gets, built from the checked id only."""
+    if is_vk(vid):
+        owner, video = vid[2:].split('_')
+        return 'https://vk.com/video%d_%d' % (int(owner), int(video))
+    return 'https://www.youtube.com/watch?v=' + vid
+
+
+def yt_dlp_args(a, vid):
+    """Per source: YouTube through --yt-dlp-proxy (if any); VK with its extractor only, through --vk-proxy (if any)."""
+    if is_vk(vid):
+        return ['--use-extractors', 'vk', '--fixup', 'never', '--hls-use-mpegts'] + (['--proxy', a.vk_proxy] if getattr(a, 'vk_proxy', None) else [])
+    return proxy_args(a)
+
+
+def vk_pick(formats, height_cap=720):
+    """VK's formats -> (picture, sound, streamable). Separate DASH/HTTPS picture+sound first (the YouTube way), then a
+    combined HLS stream (one download for both halves), then a combined plain MP4 (encoded once it is whole)."""
+    def tall(f):
+        h = f.get('height') or 0
+        return 0 < h <= height_cap
+    def none(c):
+        return c == 'none'
+    streams = [f for f in formats if f.get('format_id') and f.get('protocol') in ('https', 'http_dash_segments', 'm3u8_native')]
+    pictures = [f for f in streams if not none(f.get('vcodec')) and f.get('vcodec') and none(f.get('acodec')) and tall(f)
+                and str(f.get('vcodec')).startswith(('avc1', 'vp09', 'vp9', 'hvc1', 'hev1', 'av01'))]
+    sounds = [f for f in streams if none(f.get('vcodec')) and f.get('acodec') and not none(f.get('acodec'))]
+    if pictures and sounds:
+        picture = max(pictures, key=lambda f: (f.get('height') or 0, (f.get('fps') or 30) <= 31, str(f.get('vcodec')).startswith('avc1'), f.get('tbr') or 0))
+        sound = max(sounds, key=lambda f: (f.get('acodec') == 'opus', f.get('abr') or f.get('tbr') or 0))
+        return picture, sound, True
+    both = [f for f in streams if not none(f.get('vcodec')) and not none(f.get('acodec')) and tall(f)]
+    for protocol, streamable in (('m3u8_native', True), ('https', False)):
+        found = [f for f in both if f.get('protocol') == protocol]
+        if found:
+            f = max(found, key=lambda f: (f.get('height') or 0, f.get('tbr') or 0))
+            return f, f, streamable
+    raise Refused('no_formats')
+
+
 ENV = {'PATH': '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin', 'HOME': os.environ.get('HOME', '/tmp'), 'LANG': 'en_US.UTF-8'}
 
 
@@ -131,6 +194,7 @@ class Video:
         self.download = None
         self.failures = 0
         self.ended = False  # an encoder reached the end: `duration` is what it made
+        self.streamable = True  # False: a source that is encoded only once it is whole (VK's plain MP4)
 
 
 class Download:
@@ -149,6 +213,8 @@ class Download:
         done = self.dir / 'complete'
         self.processes = [None, None]
         self.failed = False
+        if video.formats[0] == video.formats[1] and video.formats[0] not in ('local', 'plex'):
+            self.files = [self.files[0], self.files[0]]
         if done.exists() and all(f.exists() for f in self.files):
             self.complete = True
             return
@@ -162,16 +228,23 @@ class Download:
             done.write_text('ok')
             self.complete = True
             return
-        url = 'https://www.youtube.com/watch?v=' + video.id  # built from the checked id only
-        self.processes = [spawn([fetcher.a.yt_dlp, '--ignore-config'] + proxy_args(fetcher.a) + ['--no-playlist', '--no-warnings', '--no-part', '--no-mtime', '--no-progress',
+        url = source_url(video.id)  # built from the checked id only
+        pairs = list(zip(video.formats, self.files))
+        if video.formats[0] == video.formats[1]:
+            # Picture and sound in one stream (VK): one download, read twice.
+            self.files = [self.files[0], self.files[0]]
+            pairs = pairs[:1]
+        self.processes = [spawn([fetcher.a.yt_dlp, '--ignore-config'] + yt_dlp_args(fetcher.a, video.id) + ['--no-playlist', '--no-warnings', '--no-part', '--no-mtime', '--no-progress',
                                  '--socket-timeout', '20', '--retries', '5', '--max-filesize', '3G', '-f', fmt, '-o', str(f), '--', url],
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-                          for fmt, f in zip(video.formats, self.files)]
+                          for fmt, f in pairs]
+        if len(self.processes) == 1:
+            self.processes = self.processes * 2
         threading.Thread(target=self.watch, args=(done, video.id), daemon=True).start()
 
     def watch(self, done, vid):
         codes = []
-        for p in self.processes:
+        for p in dict.fromkeys(self.processes):  # one download read twice is waited for once
             tail = p.stderr.read()[-400:].decode('utf-8', 'replace')
             codes.append(p.wait())
             if codes[-1] != 0:
@@ -389,6 +462,7 @@ class Fetcher:
         self.changed = True
         self.last_written = 0.
         self.times = {}  # id -> when it went on the screen, for the log's time to first segments
+        self.streamable = {}  # id -> False for a source encoded only once it is whole
 
     # ---- the world's side
     def read_requests(self):
@@ -462,6 +536,7 @@ class Fetcher:
                 facts = self.facts(v.id)
             with self.lock:
                 v.title, v.duration, v.fps, v.formats = facts
+                v.streamable = self.streamable.pop(v.id, True)
                 v.state = 'ready'
                 self.changed = True
             log(v.id, 'facts: %r, %.0f s, formats %s, %d fps' % (v.title, v.duration, '+'.join(v.formats), v.fps))
@@ -484,8 +559,8 @@ class Fetcher:
             # A test source: <local>/<id>.json (title, duration, fps), <id>.v and <id>.a.
             facts = json.loads((Path(self.a.local) / (vid + '.json')).read_text())
             return clean_title(facts['title']), float(facts['duration']), nice_fps(facts.get('fps')), ('local', 'local')
-        url = 'https://www.youtube.com/watch?v=' + vid  # built from the checked id only
-        p = spawn([self.a.yt_dlp, '--ignore-config'] + proxy_args(self.a) + ['--no-playlist', '--no-warnings', '--socket-timeout', '20', '-J', '--', url],
+        url = source_url(vid)  # built from the checked id only
+        p = spawn([self.a.yt_dlp, '--ignore-config'] + yt_dlp_args(self.a, vid) + ['--no-playlist', '--no-warnings', '--socket-timeout', '20', '-J', '--', url],
                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             out, err = p.communicate(timeout=90)
@@ -494,12 +569,18 @@ class Fetcher:
             raise Refused('timeout')
         text = err.decode('utf-8', 'replace')
         if p.returncode != 0:
-            for pattern, reason in REFUSALS:
+            for pattern, reason in (VK_REFUSALS if is_vk(vid) else []) + REFUSALS:
                 if pattern.search(text):
                     raise Refused(reason, text[-300:])
             raise Refused('unavailable' if 'ERROR' in text else 'download_failed', text[-300:])
         info = json.loads(out)
+        return self.judge(vid, info)
+
+    def judge(self, vid, info):
+        """yt-dlp's facts of a video -> (title, duration, fps, (picture, sound)), or Refused."""
         title = clean_title(info.get('title'))
+        if is_vk(vid) and ((info.get('extractor_key') or 'VK') != 'VK' or info.get('_type') in ('url', 'url_transparent', 'playlist')):
+            raise Refused('unavailable', 'not a VK video: %s' % info.get('extractor_key'))
         live = info.get('live_status')
         if info.get('is_live') or live in ('is_live', 'post_live'):
             raise Refused('live')
@@ -517,6 +598,10 @@ class Fetcher:
             raise Refused('unavailable')
         if duration > self.a.max_minutes * 60:
             raise Refused('too_long')
+        if is_vk(vid):
+            picture, sound, streamable = vk_pick(info.get('formats') or [])
+            self.streamable[vid] = streamable
+            return title, duration, nice_fps(picture.get('fps')), (str(picture['format_id']), str(sound['format_id']))
         formats = [f for f in info.get('formats') or [] if f.get('protocol') == 'https' and f.get('format_id') and not str(f['format_id']).endswith('-drc')]
         pictures = [f for f in formats if f.get('vcodec') not in (None, 'none') and f.get('acodec') in (None, 'none')
                     and 0 < (f.get('height') or 0) <= 720 and str(f.get('vcodec', '')).startswith(('avc1', 'vp09', 'vp9'))]
@@ -630,6 +715,11 @@ class Fetcher:
                             return
                     run.stop()
                     return
+                if not v.streamable and not v.download.complete:
+                    if v.download.failed:
+                        v.state, v.error = 'error', 'download_failed'
+                        self.changed = True
+                    return  # a plain MP4: encoded once it is whole
                 if frontier > 0 and not v.download.complete:
                     if v.download.failed:
                         v.state, v.error = 'error', 'download_failed'
@@ -656,8 +746,11 @@ class Fetcher:
                 if all(k in v.have for k in range(n)):
                     continue
                 self.ensure_download(v)
-                if v.download and not v.download.failed:
+                if v.download and not v.download.failed and (v.streamable or v.download.complete):
                     self.run = Run(self, v, 0, limit=n)
+                    return
+                if v.download and not v.streamable and not v.download.complete:
+                    continue  # still coming whole: the next one meanwhile
                 return
 
     def ensure_download(self, v):
@@ -683,7 +776,7 @@ class Fetcher:
             busy = {self.run.v.id} if self.run else set()
         known = {}
         for folder in (self.cache / 'public').iterdir():
-            match = re.match(r'^([A-Za-z0-9_-]{11}|plex[0-9]{10})-[a-z0-9]{1,16}$', folder.name)
+            match = re.match(r'^(%s)-[a-z0-9]{1,16}$' % IDS, folder.name)
             if folder.is_dir() and match:
                 known.setdefault(match.group(1), []).append(folder)
         for folder in (self.cache / 'src').iterdir():
@@ -819,7 +912,8 @@ def main():
     p.add_argument('--nice', type=int, default=5, help='how far below normal the downloads and the encoder run')
     p.add_argument('--plex-env', help='server-only env file containing PLEX_TOKEN and optional PLEX_BASE_URL')
     p.add_argument('--local', help='a folder of test sources (<id>.json, <id>.v, <id>.a) used instead of YouTube for those ids')
-    p.add_argument('--yt-dlp-proxy', help='proxy URL for yt-dlp only (e.g. socks5://127.0.0.1:1080)')
+    p.add_argument('--yt-dlp-proxy', help='proxy URL for YouTube downloads only (e.g. socks5://127.0.0.1:1080)')
+    p.add_argument('--vk-proxy', help='proxy URL for VK Video downloads only (default: direct)')
     p.add_argument('--plex-read-files', action='store_true', help='read the file path Plex reports (fetcher on the same disks as Plex); default: read films from Plex over HTTP')
     p.add_argument('--plex-sections', type=lambda s: [x for x in s.split(',') if x], help='only these Plex movie library ids (comma-separated; config: a list)')
     def tool(name):
