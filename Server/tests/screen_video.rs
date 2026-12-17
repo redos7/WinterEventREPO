@@ -25,7 +25,7 @@ fn resolved(id: &str, duration: f64, have: &[[u32; 2]]) -> FetchVideo {
 }
 fn now() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() }
 fn status(videos: &[(&str, FetchVideo)]) -> FetchStatus {
-    FetchStatus { films: Default::default(), base: "https://event.srv.test/screen/".into(), alive: now(), videos: videos.iter().map(|(k, v)| (k.to_string(), v.clone())).collect() }
+    FetchStatus { films: Default::default(), base: "https://event.srv.test/screen/".into(), alive: now(), videos: videos.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(), sources: vec!["youtube".into(), "vk".into()] }
 }
 fn queue(r: &Room) -> Value { r.snapshot()["screen"]["queue"].clone() }
 fn play(r: &Room) -> Value { r.snapshot()["screen_play"].clone() }
@@ -527,6 +527,20 @@ fn vk_links_give_only_the_owner_and_the_video() {
 #[test]
 fn a_vk_video_queues_plays_and_goes_on_with_youtube_in_one_lane() {
     let mut r = room();
+    // Until the fetcher says it handles VK (a 2.29 fetcher never does), VK links are refused and not listed.
+    assert_eq!(r.snapshot()["screen"]["sources"], json!(["youtube", "plex"]));
+    assert_eq!(cmd(&mut r, 1, json!({"do": "add", "link": "https://vkvideo.ru/video-77521_162222515"})).unwrap_err(), "invalid_link");
+    let mut old = status(&[]);
+    old.sources.clear();
+    r.screen_status(&old, now());
+    assert_eq!(cmd(&mut r, 1, json!({"do": "add", "link": "https://vkvideo.ru/video-77521_162222515"})).unwrap_err(), "invalid_link");
+    r.screen_status(&status(&[]), now());
+    assert_eq!(r.snapshot()["screen"]["sources"], json!(["youtube", "vk", "plex"]));
+    // A fetcher gone quiet keeps its word.
+    let mut quiet = status(&[]);
+    quiet.alive -= 600.;
+    quiet.sources.clear();
+    r.screen_status(&quiet, now());
     assert_eq!(r.snapshot()["screen"]["sources"], json!(["youtube", "vk", "plex"]));
     cmd(&mut r, 1, json!({"do": "add", "link": "https://vkvideo.ru/video-77521_162222515"})).unwrap();
     assert_eq!(cmd(&mut r, 1, json!({"do": "add", "link": "https://vk.com/video_ext.php?oid=-77521&id=162222515"})).unwrap_err(), "already_queued");

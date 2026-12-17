@@ -516,7 +516,7 @@ class Fetcher:
                 elif v.state == 'ready':
                     entry.update(duration=v.duration, key=v.key, seg=v.seg, have=ranges(v.have)[:64])
                 videos[vid] = entry
-            body = {'films': self.plex.catalog(), 'schema': 2, 'alive': now, 'base': self.a.base_url, 'videos': videos}
+            body = {'films': self.plex.catalog(), 'schema': 2, 'alive': now, 'base': self.a.base_url, 'videos': videos, 'sources': ['youtube', 'vk']}
             self.changed = False
             self.last_written = now
         write_json(self.screen / 'status.json', body)
