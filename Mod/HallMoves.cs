@@ -16,7 +16,8 @@ namespace StarlightCabaret
     {
         internal const int Calm = 0, Lively = 1, Off = 2, Movers = 4;
         internal const float RestRate = .32f, RestIntensity = .8f;
-        /// The breathing's depth on the movers' intensity (fraction of the light), calm and lively; the garlands' glow at most.
+        /// The breathing's depth on the movers' intensity (fraction of the light), calm and lively, up to 1.5 times it for fast
+        /// loud music (HallTempo.Drive): at most ±20 % at under 2.5 Hz; the garlands' glow at most GlowMax.
         internal static readonly float[] PulseDepth = { .07f, .13f, 0 };
         internal const float GlowMax = .45f;
         static readonly float[] StepAngle = { .85f, 1.25f, 0 }, SpotSpeed = { 4f, 6f, 4f };
@@ -40,7 +41,8 @@ namespace StarlightCabaret
             if (dt > .25f) dt = .25f;
             mode = mode < 0 || mode > Off ? Calm : mode;
             activity = mode == Off || tempo == null ? Math.Max(0, activity - dt / .6f) : tempo.Activity;
-            float energy = tempo?.Energy ?? 0, a = activity;
+            float energy = tempo?.Energy ?? 0, a = activity, drive = mode == Off || tempo == null ? 0 : tempo.Drive;
+            bool busy = tempo != null && tempo.Busy && mode != Off;
             if (tempo != null) tempo.StepBeats = mode == Lively ? 2 : 4;
             drift += dt * RestRate * (1 - .55f * a);
             if (tempo != null && mode != Off && tempo.Step != seenStep)
@@ -48,23 +50,23 @@ namespace StarlightCabaret
                 bool first = seenStep < 0; seenStep = tempo.Step;
                 if (!first && a > .05f)
                 {
-                    offsetFrom = offset; offsetTo = offset + StepAngle[mode] * (.5f + .5f * energy) * a;
+                    offsetFrom = offset; offsetTo = offset + StepAngle[mode] * (.5f + .5f * energy) * (1 + .6f * drive) * a;
                     steps++;
-                    if (mode == Lively || steps % 2 == 0) HueStep++;
+                    if (mode == Lively || busy || steps % 2 == 0) HueStep++;
                 }
             }
             float k = tempo != null ? tempo.StepBlend(at) : 1;
             offset = offsetFrom + (offsetTo - offsetFrom) * k;
             HueBlend = k;
-            float spread = mode == Lively ? .2f : .15f;
+            float spread = (mode == Lively ? .2f : .15f) * (1 + .5f * drive);
             Widen = 1 + a * (-spread + 2 * spread * energy);
             Saturation = .82f + a * (energy - .5f) * (mode == Lively ? .3f : .2f);
-            float pulse = tempo != null ? tempo.Pulse(at) : 0, depth = PulseDepth[mode];
+            float pulse = tempo != null ? tempo.Pulse(at) : 0, depth = PulseDepth[mode] * (1 + .5f * drive);
             Intensity = RestIntensity * (1 + a * (.1f * energy + depth * (pulse - .5f) * 2));
             Glow = Math.Min(GlowMax, a * (.25f * energy + 1.6f * depth * pulse));
-            float bars = tempo != null && tempo.Bpm > 0 ? Math.Min(.6f, tempo.Bpm / 240f) : .42f;
+            float bars = tempo != null && tempo.Bpm > 0 ? Math.Min(.6f + .3f * drive, tempo.PaceBpm / 240f) : .42f;
             Chase = .42f + a * (bars - .42f);
-            float sweep = drift + offset, limit = SpotSpeed[mode] * dt;
+            float sweep = drift + offset, limit = SpotSpeed[mode] * (1 + .5f * drive) * dt;
             for (int i = 0; i < Movers; i++)
             {
                 float x = 4.2f * Widen * (float)Math.Sin(sweep * (1 + .17f * i) + i * 1.9f), z = 3.6f * Widen * (float)Math.Sin(sweep * (.73f + .11f * i) + i * 2.7f) - .6f;

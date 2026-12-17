@@ -51,7 +51,9 @@ namespace StarlightCabaret
         internal static float FadeStartedAt = -100, FadeLength;
         internal static int FollowActor;
         internal static Vector3 FollowAim;
-        static float chaseClock;
+        static float chaseClock, aimTurned, aimTime;
+        /// The movers' fastest turn (mover 0, degrees a second over a quarter second of game time) since the probe last reset it.
+        internal static float AimRateMax;
 
         VenueModel hall;
         readonly float[] level = new float[Channels], from = new float[Channels], target = new float[Channels];
@@ -457,7 +459,9 @@ namespace StarlightCabaret
                 moves.Spot(i, out float sx, out float sz);
                 // Turned toward its spot at most 120 degrees a second, whatever the frame rate.
                 var want = Quaternion.LookRotation(transform.TransformPoint(DanceFloor + new Vector3(sx, 0, sz)) - m.transform.position);
+                var before = m.transform.rotation;
                 m.transform.rotation = level[Movers] > .003f && r.moversAimed ? Quaternion.RotateTowards(m.transform.rotation, want, 120f * Mathf.Max(dt, 1e-4f)) : want;
+                if (i == 0 && r.moversAimed) { aimTurned += Quaternion.Angle(before, m.transform.rotation); aimTime += dt; if (aimTime >= .25f) { AimRateMax = Mathf.Max(AimRateMax, aimTurned / aimTime); aimTurned = aimTime = 0; } }
                 int h = moves.HueStep;
                 Color was = Color.HSVToRGB(MoverHue[((i + h - 1) % 4 + 4) % 4], moves.Saturation, 1), now = Color.HSVToRGB(MoverHue[((i + h) % 4 + 4) % 4], moves.Saturation, 1);
                 m.color = Color.Lerp(was, now, moves.HueBlend);
