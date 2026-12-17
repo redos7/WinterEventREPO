@@ -411,7 +411,7 @@ pub enum Action {
         #[serde(default)]
         fader: u8,
     },
-    /// Host only: the main hall's lighting (hall_lights.rs).
+    /// The host (the DJ too for the scene, 2.30): the main hall's lighting (hall_lights.rs).
     HallLights {
         #[serde(default)]
         scene: Option<HallScene>,
@@ -419,6 +419,10 @@ pub enum Action {
         screen_auto: Option<bool>,
         #[serde(default)]
         brightness: Option<u8>,
+        /// 2.30, the host or the DJ: how the lights follow the music. In this action because the adapter passes only the
+        /// actions it knows; a client sends it only to a world that lists `hall_lights_dj`.
+        #[serde(default)]
+        music: Option<HallMusic>,
     },
     /// Host only (2.25): how hard snowballs knock people down, 0 off, 1 mild, 2 normal, 3 wild (snow.rs SNOW_FELL_FIGHT).
     SnowFight { level: u8 },
@@ -1194,7 +1198,9 @@ impl Room {
             Action::DjTrack { title, decks, fader } => return self.dj_track(actor, title, decks, fader),
             Action::RoleGoto { actor: target } => return self.role_goto(actor, target),
             Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
-            Action::HallLights { scene, screen_auto, brightness } => return self.hall_lights(actor, scene, screen_auto, brightness),
+            Action::HallLights { scene, screen_auto, brightness, music: None } => return self.hall_lights(actor, scene, screen_auto, brightness),
+            Action::HallLights { scene: None, screen_auto: None, brightness: None, music: Some(mode) } => return self.hall_music(actor, mode),
+            Action::HallLights { .. } => return Err("invalid_hall_lights".into()),
             Action::SnowFight { level } => return self.snow_fight(actor, level),
             Action::Quest { command } => return self.quest_command(actor, command),
             Action::Screen { command } => return self.screen_command(actor, command),
@@ -2188,7 +2194,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","kick"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","kick","hall_lights_dj"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["host_hall"] = self.host_hall_snapshot();
         state["props"] = Value::Array(props);
