@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The hall lights' beat tracking outside the game (2.30): dotnet run (Release, project ci/tempo) feeds synthetic
+       tracks through DjBeat -> HallTempo -> HallMoves and checks tempo, lock time and the change-rate cap. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>StarlightCabaret</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Mod/DjBeat.cs" />
+    <Compile Include="../../Mod/HallTempo.cs" />
+    <Compile Include="../../Mod/HallMoves.cs" />
+  </ItemGroup>
+</Project>
