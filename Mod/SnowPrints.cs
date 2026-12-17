@@ -58,11 +58,13 @@ namespace StarlightCabaret
             internal readonly Vector3[] N = new Vector3[PerChunk * 4];
             internal readonly Vector4[] T = new Vector4[PerChunk * 4];
             internal readonly Vector2[] UV = new Vector2[PerChunk * 4];
+            // (2.30) each mark's number for SnowPrintId (MarkId), in the second UV set
+            internal readonly Vector2[] ID = new Vector2[PerChunk * 4];
             internal readonly float[] Fill = new float[PerChunk], Rate = new float[PerChunk];
             internal readonly byte[] Of = new byte[PerChunk], Stage = new byte[PerChunk];
             internal readonly bool[] Mirror = new bool[PerChunk];
             internal readonly byte[] Part = new byte[PerChunk]; internal readonly int[] Serial = new int[PerChunk];
-            internal int Cursor, Live; internal float Used, Low = float.MaxValue, High = float.MinValue; internal bool Dirty, UvDirty;
+            internal int Cursor, Live; internal float Used, Low = float.MaxValue, High = float.MinValue; internal bool Dirty, UvDirty, IdDirty;
         }
         readonly Dictionary<long, Chunk> chunks = new Dictionary<long, Chunk>();
         readonly List<Chunk> all = new List<Chunk>();
@@ -172,6 +174,7 @@ namespace StarlightCabaret
                 bundle = AssetBundle.LoadFromMemory(copy.ToArray());
                 if (!bundle) return;
                 var s = bundle.LoadAsset<Shader>("Assets/SnowPrint.shader"); if (s && s.isSupported) printShader = s;
+                var id = bundle.LoadAsset<Shader>("Assets/SnowPrintId.shader"); if (id && id.isSupported) idShader = id;
             }
             catch (Exception error) { Debug.LogWarning("[Starlight Cabaret] snow prints shader: " + error.Message); }
             finally { if (bundle) bundle.Unload(false); }
@@ -381,7 +384,8 @@ namespace StarlightCabaret
                 var kind = (Kind)k; var size = CellSize(kind);
                 for (int s = 0; s < Stages; s++)
                 {
-                    float fill = s / (float)Stages;
+                    // (2.30: the last stage is filled to the top, level snow; the shader goes smoothly from one stage to the next)
+                    float fill = s / (float)(Stages - 1);
                     for (int y = -1; y <= Cell; y++)
                     for (int x = -1; x <= Cell; x++)
                     {
@@ -821,6 +825,7 @@ namespace StarlightCabaret
                 chunk.Low = Mathf.Min(chunk.Low, v[j].y - .1f); chunk.High = Mathf.Max(chunk.High, v[j].y + .1f);
             }
             chunk.Of[i] = (byte)kind; chunk.Mirror[i] = mirror; chunk.Part[i] = part; chunk.Serial[i] = ++serial;
+            var id = new Vector2(MarkId(kind, serial), 0); for (int j = 0; j < 4; j++) chunk.ID[q + j] = id;
             chunk.Fill[i] = 0; chunk.Rate[i] = 1 / Life[(int)kind]; chunk.Stage[i] = 0;
             Rows(chunk, i);
             chunk.Dirty = true; chunk.Used = Time.time; Stamped++; made[(int)kind]++;
@@ -936,7 +941,7 @@ namespace StarlightCabaret
                 // (not under the venue: its vertices are world points, whatever the venue's own scale)
                 chunk.Go = new GameObject("Snow prints chunk");
                 chunk.Mesh = new Mesh { name = "Snow prints" }; chunk.Mesh.MarkDynamic();
-                chunk.Mesh.vertices = chunk.V; chunk.Mesh.normals = chunk.N; chunk.Mesh.tangents = chunk.T; chunk.Mesh.uv = chunk.UV;
+                chunk.Mesh.vertices = chunk.V; chunk.Mesh.normals = chunk.N; chunk.Mesh.tangents = chunk.T; chunk.Mesh.uv = chunk.UV; chunk.Mesh.uv2 = chunk.ID;
                 chunk.Go.AddComponent<MeshFilter>().sharedMesh = chunk.Mesh;
                 chunk.Renderer = chunk.Go.AddComponent<MeshRenderer>();
                 chunk.Renderer.shadowCastingMode = ShadowCastingMode.Off; chunk.Renderer.receiveShadows = lit;
@@ -960,14 +965,18 @@ namespace StarlightCabaret
         {
             if (c.Dirty)
             {
-                c.Mesh.vertices = c.V; c.Mesh.normals = c.N; c.Mesh.tangents = c.T; c.Mesh.uv = c.UV;
+                c.Mesh.vertices = c.V; c.Mesh.normals = c.N; c.Mesh.tangents = c.T; c.Mesh.uv = c.UV; c.Mesh.uv2 = c.ID;
                 IndexMarks(c);
                 var lo = new Vector3((float)(int)(c.Key >> 32) * ChunkSize, c.Low, (int)(uint)c.Key * ChunkSize);
                 var b = new Bounds(); b.SetMinMax(lo - Vector3.one, lo + new Vector3(ChunkSize + 1, c.High - c.Low + 1, ChunkSize + 1));
                 c.Mesh.bounds = b;
             }
-            else if (c.UvDirty) c.Mesh.uv = c.UV;
-            c.Dirty = c.UvDirty = false;
+            else
+            {
+                if (c.UvDirty) c.Mesh.uv = c.UV;
+                if (c.IdDirty) c.Mesh.uv2 = c.ID;
+            }
+            c.Dirty = c.UvDirty = c.IdDirty = false;
         }
         // New snow fills the marks in: a stage of the atlas at a time; a mark filled to the top is taken away.
         void FillIn(float now)
@@ -987,8 +996,11 @@ namespace StarlightCabaret
                             c.Rate[i] = 0; c.Live--; int q = i * 4;
                             c.V[q + 1] = c.V[q + 2] = c.V[q + 3] = c.V[q]; c.Dirty = true; continue;
                         }
-                        byte stage = (byte)Mathf.Min(Stages - 1, (int)(fill * Stages));
+                        float at = fill * (Stages - 1); byte stage = (byte)Mathf.Min(Stages - 2, (int)at);
                         if (stage != c.Stage[i]) { c.Stage[i] = stage; Rows(c, i); c.UvDirty = true; }
+                        // (how far it is on to the next stage: SnowPrint blends the two)
+                        float between = Mathf.Clamp01(at - stage); int q4 = i * 4;
+                        if (Mathf.Abs(c.ID[q4].y - between) > .02f) { for (int j = 0; j < 4; j++) c.ID[q4 + j].y = between; c.IdDirty = true; }
                     }
                 // far chunks are not drawn at all
                 var centre = new Vector3(((int)(c.Key >> 32) + .5f) * ChunkSize, eye.y, ((int)(uint)c.Key + .5f) * ChunkSize);
@@ -1044,7 +1056,79 @@ namespace StarlightCabaret
                 try { Walkers(now); Lumps(now); }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] snow prints: " + e.GetType().Name + " " + e.Message); nextSample = now + 2; }
             }
-            foreach (var c in all) if (c.Dirty || c.UvDirty) Upload(c);
+            foreach (var c in all) if (c.Dirty || c.UvDirty || c.IdDirty) Upload(c);
+            Resolve();
+        }
+
+        // ---------------------------------------------------------------- crossing marks (2.30)
+        // RED: «когда катишь снежный ком и линии на снегу пересекаются то получается z-fighting». Marks are quads a few
+        // millimetres off the snow; two that lie over each other (lump tracks crossing, a track over its own loop or over a
+        // line of steps) stood at nearly the same depth, and which of them the depth buffer kept changed from frame to frame
+        // and with every step of the camera. Now marks drawn as the snow (SnowPrint) write no depth. Before the world is
+        // drawn (after the camera's depth texture: the moon's screen-space shadows need it anyway), SnowPrintId draws every
+        // live chunk once more into a float target the size of the camera's view, keeping the larger number at each pixel and
+        // hidden where the depth texture has something in front (a tree, a player, a bank); SnowPrint, still among the opaque
+        // ones (so it is shadowed as the snow is), draws a pixel only for the mark whose number was kept. So exactly one mark is drawn
+        // at a pixel, the same one in every frame and in every light's pass (the lamps light it once), and none fights.
+        // A mark's number: its serial, every hole, trough and dent above every halo and bang dish (a fresh halo round a
+        // step does not cover the hole of the step before). The newest one wins: the later track cuts through the earlier.
+        // Cost: one more draw of each drawn chunk (<= MaxChunks) into an RFloat target of the view's size (4 bytes a pixel).
+        // Where the target cannot be blended (no float blending), the old way: depth written, as before 2.30.
+        const float SoftIds = 0, HardIds = 1 << 22;
+        static float MarkId(Kind kind, int serial) => (Soft(kind) || kind == Kind.Tread || kind == Kind.Trod || kind == Kind.Blast || kind == Kind.Scuff ? SoftIds : HardIds) + (serial & ((1 << 22) - 1));
+        static Shader idShader; Material idLook; CommandBuffer idPass, idDone; Camera idCam; RenderTexture winners; int idCopied = -1000;
+        static readonly int WinnerTex = Shader.PropertyToID("_PrintWinner"), ResolveOn = Shader.PropertyToID("_PrintResolve");
+        internal static bool Resolving { get; private set; }
+        internal static string ResolveNote { get; private set; } = "";
+        void Resolve()
+        {
+            bool want = snowLook && material == snowLook && idShader && SystemInfo.SupportsBlendingOnRenderTextureFormat(RenderTextureFormat.RFloat);
+            if (snowLook)
+            {
+                // (no resolve: the marks write depth again, and are drawn among the opaque ones, as before)
+                float z = want ? 0 : 1; if (snowLook.GetFloat("_PrintZWrite") != z) snowLook.SetFloat("_PrintZWrite", z);
+            }
+            var cam = want ? Camera.main : null;
+            if (cam != idCam) Unhook();
+            if (!cam) { Resolving = false; return; }
+            if (idCam == null)
+            {
+                idCam = cam;
+                idPass = new CommandBuffer { name = "Snow prints: which mark is on top" }; idDone = new CommandBuffer { name = "Snow prints: resolved" };
+                idDone.SetGlobalFloat(ResolveOn, 0);
+                // (the depth texture: the game's moon shadows make the camera draw it already; asked for in case they are off)
+                var had = cam.depthTextureMode; cam.depthTextureMode |= DepthTextureMode.Depth;
+                Shader.SetGlobalFloat("_PrintFlip", Environment.GetEnvironmentVariable("RED_PRINT_FLIP") == "1" ? 1 : 0);
+                Debug.Log("[Starlight Cabaret] snow prints: resolving on " + cam.name + " (its depth texture mode was " + had + ", " + cam.actualRenderingPath + ")");
+                cam.AddCommandBuffer(CameraEvent.BeforeForwardOpaque, idPass); cam.AddCommandBuffer(CameraEvent.AfterEverything, idDone);
+            }
+            if (!idLook) idLook = new Material(idShader) { name = "Snow prints (which on top)" };
+            if (Time.frameCount - idCopied > 30) { idCopied = Time.frameCount; idLook.CopyPropertiesFromMaterial(snowLook); }
+            int w = Mathf.Max(1, cam.pixelWidth), h = Mathf.Max(1, cam.pixelHeight);
+            if (!winners || winners.width != w || winners.height != h)
+            {
+                if (winners) { winners.Release(); Destroy(winners); }
+                winners = new RenderTexture(w, h, 0, RenderTextureFormat.RFloat) { name = "Snow prints on top", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, useMipMap = false, antiAliasing = 1 };
+                winners.Create();
+                ResolveNote = w + "x" + h + " RFloat, camera target " + (cam.targetTexture ? cam.targetTexture.width + "x" + cam.targetTexture.height + " " + cam.targetTexture.format + " aa" + cam.targetTexture.antiAliasing : "screen");
+                Debug.Log("[Starlight Cabaret] snow prints: crossing marks resolved per pixel (" + ResolveNote + ")");
+            }
+            idPass.Clear();
+            idPass.SetRenderTarget(winners);
+            idPass.ClearRenderTarget(false, true, Color.clear);
+            int drawn = 0;
+            foreach (var c in all) if (c.Live > 0 && c.Renderer && c.Renderer.enabled && !c.Yard) { idPass.DrawRenderer(c.Renderer, idLook, 0, 0); drawn++; }
+            idPass.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+            idPass.SetGlobalTexture(WinnerTex, winners);
+            idPass.SetGlobalFloat(ResolveOn, 1);
+            ResolveDrawn = drawn; Resolving = true;
+        }
+        internal static int ResolveDrawn { get; private set; }
+        void Unhook()
+        {
+            if (idCam) { if (idPass != null) idCam.RemoveCommandBuffer(CameraEvent.BeforeForwardOpaque, idPass); if (idDone != null) idCam.RemoveCommandBuffer(CameraEvent.AfterEverything, idDone); }
+            idPass?.Release(); idDone?.Release(); idPass = idDone = null; idCam = null; Resolving = false;
+            Shader.SetGlobalFloat(ResolveOn, 0);
         }
 
         void Walkers(float now)
@@ -1287,7 +1371,7 @@ namespace StarlightCabaret
             lastChunk = null;
             Stamp(Kind.Foot, point, normal, forward, FootWidth, FootLength * stretch, left);
             // (steps-e: .4 left the patch freckled with ringed holes seen from above; .62 = a soft shallow dimple in the packed snow)
-            if (packed && lastChunk != null) { lastChunk.Fill[lastIndex] = .62f; lastChunk.Stage[lastIndex] = (byte)(.62f * Stages); Rows(lastChunk, lastIndex); lastChunk.UvDirty = true; }
+            if (packed && lastChunk != null) { lastChunk.Fill[lastIndex] = .62f; lastChunk.Stage[lastIndex] = (byte)(.62f * (Stages - 1)); Rows(lastChunk, lastIndex); lastChunk.UvDirty = true; }
         }
 
         internal static int Calls, Unknown;
@@ -1376,6 +1460,7 @@ namespace StarlightCabaret
             foreach (var c in all) { if (c.Mesh) Destroy(c.Mesh); if (c.Go) Destroy(c.Go); }
             if (standardLook) Destroy(standardLook); else if (material) Destroy(material);
             if (snowLook) Destroy(snowLook);
+            Unhook(); if (idLook) Destroy(idLook); if (winners) { winners.Release(); Destroy(winners); }
             if (yardLook) Destroy(yardLook);
             if (shading) Destroy(shading);
             if (albedo) Destroy(albedo);
