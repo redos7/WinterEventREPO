@@ -763,6 +763,8 @@ pub struct Room {
     // A live stage cue only. A new world or a restored save starts with a quiet sky.
     fireworks_until: u64,
     fireworks_seconds: u8,
+    /// (2.30) The host's hall hush and stage lock (host_hall.rs); not checkpointed.
+    host_hall: HostHall,
     dj_track: Option<DjTrack>,
     /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
     dj_track_at: Option<u64>,
@@ -912,6 +914,7 @@ impl Room {
             microphone_owner: 0,
             fireworks_until: 0,
             fireworks_seconds: default_fireworks_seconds(),
+            host_hall: HostHall::default(),
             dj_track: None,
             dj_track_at: None,
             hall: HallLightState::default(),
@@ -2086,6 +2089,7 @@ impl Room {
                 eprintln!("PLAYERTRACE T {:.1} {tick} {actor} {:.4} {:.4} {:.4} {:.3} {:.3} {:.3} {}", wall_ms(), pos.x, pos.y, pos.z, v.x, v.y, v.z, p.applied_seq);
             }
         }
+        self.stage_fence_step();
         self.step_stall_cat();
         self.festive_step(); // Check the final corrected positions, including seated bodies.
         self.fire_step();
@@ -2139,6 +2143,9 @@ impl Room {
             if p.low {
                 row["low"] = json!(true);
             }
+            if let Some(level) = self.hushed(*actor) {
+                row["hushed"] = json!(level);
+            }
             // On the express: where in it (motion.rs). Absent elsewhere and on older worlds.
             let deck = self.deck_row(p);
             if p.commands.active && p.input.as_ref().is_some_and(|i| i.deck) {
@@ -2154,6 +2161,7 @@ impl Room {
         }).collect();
         let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
+        state["host_hall"] = self.host_hall_snapshot();
         state["props"] = Value::Array(props);
         state
     }
@@ -3078,6 +3086,7 @@ mod envelope_regression {
 
 include!("stage_roles.rs");
 include!("hall_lights.rs");
+include!("host_hall.rs");
 include!("props.rs");
 include!("hinge.rs");
 include!("drinks.rs");
@@ -3382,3 +3391,6 @@ mod crawl_tests;
 #[cfg(test)]
 #[path = "fence_tests.rs"]
 mod fence_tests;
+#[cfg(test)]
+#[path = "host_hall_tests.rs"]
+mod host_hall_tests;
