@@ -13,7 +13,7 @@ namespace StarlightCabaret
     static class Program
     {
         const int Rate = 48000;
-        static int Seed = 0;
+        static int Seed = 0; static double Vib = .006;
         static int failures;
         static void Check(bool ok, string what) { if (!ok) { failures++; Console.WriteLine("FAIL " + what); } }
 
@@ -30,6 +30,39 @@ namespace StarlightCabaret
         // A snare about as loud as the kick at its peak, as in a mixed record (it was half the kick until the 2.30 follow-up).
         static float Snare(double t, Random r) => t < 0 || t > .3 ? 0 : (float)((r.NextDouble() * 2 - 1) * Math.Exp(-t / .07) * .5 + Math.Sin(2 * Math.PI * 190 * t) * Math.Exp(-t / .05) * .3);
         static float Hat(double t, Random r) => t < 0 || t > .08 ? 0 : (float)((r.NextDouble() * 2 - 1) * Math.Exp(-t / .015) * .12);
+        // The in-game probe's voice (LightMusicViewChecks): syllables at 3.7 a second, wobbling.
+        static float ProbeVoice(double t) { double s = t * 3.7 + Math.Sin(t * 1.3) * 1.5, ph = s - Math.Floor(s); if (ph > .6) return 0; double env = Math.Sin(Math.PI * ph / .6), phase = 140 * t - 30 / 2.1 * Math.Cos(t * 2.1), v = 0; for (int h = 1; h <= 8; h++) v += Math.Sin(2 * Math.PI * phase * h) / h; return (float)(v * env * .24); }
+        // A sung line: legato notes of one or two beats from a little melody, vibrato, a breath between phrases (bar 4 of 4).
+        static Func<double, float> Sung(float bpm, float gain, int seed)
+        {
+            var r = new Random(seed); int[] steps = { 0, 2, 4, 5, 7, 9, 7, 5, 4, 2 }; double beat = 60.0 / bpm;
+            return t =>
+            {
+                double b = t / beat; int bar = (int)(b / 4), inBar = (int)(b - bar * 4);
+                if (bar % 4 == 3 && inBar >= 2) return 0;
+                int note = ((int)(b / (inBar % 2 == 0 ? 2 : 1)) * 7 + bar * 3) % steps.Length; double f0 = 196 * Math.Pow(2, steps[note] / 12.0), phase = f0 * t - f0 * Vib * Math.Cos(2 * Math.PI * 5.5 * t) / (2 * Math.PI * 5.5);
+                double into = b - Math.Floor(b / (inBar % 2 == 0 ? 2 : 1)) * (inBar % 2 == 0 ? 2 : 1), env = Math.Min(1, into * beat / .06) * (.75 + .25 * Math.Exp(-into));
+                double v = 0; for (int h = 1; h <= 8; h++) v += Math.Sin(2 * Math.PI * phase * h) / h * (h == 3 || h == 4 ? 1.5 : 1);
+                return (float)(v * env * .12 * gain);
+            };
+        }
+        // A piano chord struck on each beat (or eighth), decaying; a bass note on each bar.
+        static float Piano(double t, float bpm, bool eighths)
+        {
+            double unit = 60.0 / bpm / (eighths ? 2 : 1); double into = t - Math.Floor(t / unit) * unit; int bar = (int)(t / (60.0 / bpm * 4));
+            double root = new[] { 130.8, 110, 87.3, 98 }[bar % 4], env = Math.Exp(-into / .35) * Math.Min(1, into / .004) * (eighths && ((int)(t / unit)) % 2 == 1 ? .6 : 1), v = 0;
+            foreach (var m in new[] { 1, 1.26, 1.5, 2 }) v += Math.Sin(2 * Math.PI * root * 2 * m * t) + .3 * Math.Sin(4 * Math.PI * root * 2 * m * t);
+            double intoBar = t - bar * (60.0 / bpm * 4); v = v * env * .05 + Math.Sin(2 * Math.PI * root / 2 * t) * Math.Exp(-intoBar / 1.2) * .2;
+            return (float)v;
+        }
+        // Strummed guitar: eighths, the down strokes on the beat louder.
+        static float Guitar(double t, float bpm, Random r)
+        {
+            double unit = 60.0 / bpm / 2, into = t - Math.Floor(t / unit) * unit; bool down = ((int)(t / unit)) % 2 == 0;
+            double env = Math.Exp(-into / .12) * Math.Min(1, into / .01) * (down ? 1 : .55), v = 0;
+            foreach (var f in new[] { 98, 147, 196, 247, 294, 392 }) v += Math.Sin(2 * Math.PI * f * t);
+            return (float)(v * env * .045 + (r.NextDouble() * 2 - 1) * env * .02);
+        }
         static float Pad(double t) => (float)((Math.Sin(2 * Math.PI * 220 * t) + Math.Sin(2 * Math.PI * 277.2 * t) + Math.Sin(2 * Math.PI * 329.6 * t)) * .035 * (.8 + .2 * Math.Sin(t * .7)));
         // A voice: a glottal buzz at a gliding pitch, syllables at 3-6 a second with random spacing.
         static Func<double, float> Voice(int seed, float gain)
@@ -40,8 +73,9 @@ namespace StarlightCabaret
             {
                 int i = starts.BinarySearch((t, 0), Comparer<(double, double)>.Create((p, q) => p.Item1.CompareTo(q.Item1))); if (i < 0) i = ~i - 1; if (i < 0) return 0;
                 var (s, len) = starts[i]; double u = t - s; if (u > len) return 0;
-                double env = Math.Sin(Math.PI * u / len), f0 = 140 + 30 * Math.Sin(t * 2.1);
-                double v = 0; for (int h = 1; h <= 8; h++) v += Math.Sin(2 * Math.PI * f0 * h * t) / h * (h == 3 || h == 4 ? 1.6 : 1);
+                // The pitch glides 140 +- 30 Hz; its phase is the integral of the frequency (sin(2 pi f(t) t) would sweep by f'(t) t).
+                double env = Math.Sin(Math.PI * u / len), ph = 140 * t - 30 / 2.1 * Math.Cos(t * 2.1);
+                double v = 0; for (int h = 1; h <= 8; h++) v += Math.Sin(2 * Math.PI * ph * h) / h * (h == 3 || h == 4 ? 1.6 : 1);
                 return (float)(v * env * .12 * gain);
             };
         }
@@ -101,6 +135,17 @@ namespace StarlightCabaret
                 Pattern("dnb174", 174, 40, "x.........x.....", Back, Eighths, true, true),
                 Pattern("house124+vocal", 124, 40, Four, Back, Off, true, true, Voice(5, 1.5f)),
             };
+            // Slow songs with a dominant voice (2.30, second follow-up): what a DJ plays for the slow dance.
+            { var pa = Pattern("x", 76, 40, "x.......x.......", Back, Eighths, false, true); list.Add(new Track { Name = "probeBallad76", Bpm = 76, Seconds = 40, At = t => pa.At(t) + ProbeVoice(t), Beats = pa.Beats }); }
+            { var sv = Sung(72, 2.2f, 1); var pb = Pattern("x", 72, 40, "................", "................", "................", false, false); list.Add(new Track { Name = "piano72+voice", Bpm = 72, Seconds = 40, At = t => Piano(t, 72, false) + sv(t), Beats = pb.Beats }); }
+            { var sv = Sung(85, 2.2f, 2); var gr = new Random(5); var pb = Pattern("x", 85, 40, "................", "....g.......g...", "................", false, false); list.Add(new Track { Name = "guitar85+brush+voice", Bpm = 85, Seconds = 40, At = t => Guitar(t, 85, gr) + .5f * pb.At(t) + sv(t), Beats = pb.Beats }); }
+            { var sv = Sung(95, 2f, 3); var pb = Pattern("x", 95, 40, "x.......x.......", "....g.......g...", "................", false, false); list.Add(new Track { Name = "soft95+piano+voice", Bpm = 95, Seconds = 40, At = t => .5f * pb.At(t) + Piano(t, 95, true) + sv(t), Beats = pb.Beats }); }
+            { var sv = Sung(70, 3f, 4); var pb = Pattern("x", 70, 40, "................", "................", "................", false, false); list.Add(new Track { Name = "voice70+quietpiano", Bpm = 70, Seconds = 40, At = t => .4f * Piano(t, 70, false) + sv(t), Beats = pb.Beats }); }
+            { var sv = Sung(80, 2.2f, 6); var pb = Pattern("x", 80, 40, "................", "................", "................", false, false); list.Add(new Track { Name = "piano80arp+voice", Bpm = 80, Seconds = 40, At = t => Piano(t, 80, true) + sv(t), Beats = pb.Beats }); }
+            // The DJ goes from a dance track to the slow dance (as the in-game probe does): the ballad must take over.
+            { var h = Pattern("house", 124, 24, Four, Back, Sixteen, true, true); var pb = Pattern("x", 76, 60, "x.......x.......", Back, Eighths, false, true, null, 24);
+              var sv = Sung(76, 2.2f, 9); var tr = new Track { Name = "house>ballad76", Bpm = 76, Seconds = 60, At = t => t < 24 ? h.At(t) : pb.At(t) + .7f * Piano(t, 76, false) + sv(t) };
+              tr.Beats.AddRange(pb.Beats.Where(x => x >= 24)); list.Add(tr); }
             // Fast music (2.30 follow-up): drum and bass, jungle on the amen break, hardstyle, techno, trance, fast rock and pop.
             // The amen break: the snare on two and four, ghost notes (g, softer) between.
             const string AmenK = "x.x.......xx....", AmenS = "....x..g.g..x..g";
@@ -280,7 +325,7 @@ namespace StarlightCabaret
                 Check(r.AimMax <= 120, r.Name + $": the aim turns {r.AimMax:F0} deg/s over a quarter second (cap 120)");
                 Check(r.NewSwings <= 2 * 2.5 + .2, r.Name + ": intensity swings faster than 2.5 Hz");
             }
-            foreach (var name in new[] { "click80", "click100", "click128", "click174", "house124", "house124-20dB", "house124+6dB+lim", "breaks100", "house124+vocal", "ballad76+loudvoice",
+            foreach (var name in new[] { "click80", "click100", "click128", "click174", "house124", "house124-20dB", "house124+6dB+lim", "breaks100", "house124+vocal", "ballad76+loudvoice", "probeBallad76", "piano72+voice", "guitar85+brush+voice", "soft95+piano+voice", "voice70+quietpiano", "piano80arp+voice",
                 "dnb172", "dnb174roll", "jungle165amen", "breakbeat136amen", "hardstyle150", "techno140", "trance138", "rock170", "pop160" })
             {
                 var r = results.First(x => x.Name == name);
