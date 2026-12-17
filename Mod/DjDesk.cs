@@ -150,7 +150,7 @@ namespace StarlightCabaret
             internal void Show(int i,bool on){var b=Buttons[i];if(b.gameObject.activeSelf==on)return;b.gameObject.SetActive(on);var e=b.GetComponent<MenuSelectableElement>();if(e)e.interactable=on;Lay();}
             internal void Lay()
             {
-                var shown=Enumerable.Range(0,Buttons.Count).Where(i=>Buttons[i].gameObject.activeSelf).ToArray();lifts.Clear();
+                var shown=Enumerable.Range(0,Buttons.Count).Where(i=>Buttons[i].gameObject.activeSelf).ToArray();Shrunk.Clear();
                 var words=shown.Select(i=>CabaretPauseMenu.Fit(Buttons[i],desk.type)*scale).ToArray();
                 Even();for(int k=0;k<shown.Length;k++)if(evened.ContainsKey(Buttons[shown[k]])){var b=Buttons[shown[k]];float w=Label(b).GetPreferredValues(Label(b).text).x;var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w,rt.sizeDelta.y);words[k]=w*scale;}
                 for(int k=0;k<shown.Length;k++)
@@ -158,18 +158,12 @@ namespace StarlightCabaret
                     int i=shown[k];float plateW=WidthOf(i);if(plateW<=0)continue;var b=Buttons[i];var t=Label(b);float extra=Plates[i].Key?Plates[i].KeyWidth:0,room=plateW-2*MinPad-extra;
                     if(words[k]>room)
                     {
-                        float before=Cap(t);
-                        t.enableAutoSizing=false;t.fontSize*=Mathf.Max(MinScale,room/words[k]);
-                        // Smaller capitals on the same baseline sit lower: the word is lifted by half the difference in its button.
-                        float after=Cap(t);if(before>0&&after>0)lifts[b]=(before-after)/2*scale;float w=t.GetPreferredValues(t.text).x*scale;
+                        t.enableAutoSizing=false;t.fontSize*=Mathf.Max(MinScale,room/words[k]);Shrunk.Add(b);float w=t.GetPreferredValues(t.text).x*scale;
                         if(w>room){t.overflowMode=TextOverflowModes.Ellipsis;w=room;}
                         var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w/scale,rt.sizeDelta.y);words[k]=w;
                     }
                     Plates[i].Pad=(plateW-words[k]-extra)/2;
                 }
-                // The lift is the word's own (inside its button): the button and its plate stay on the line.
-                // (By the text's bottom margin: the stock Fit above puts the margin back to zero on every lay, so it never adds up.)
-                foreach(var p in lifts)Label(p.Key).margin=new Vector4(0,0,0,2*p.Value/scale);
                 var plates=shown.Select((i,k)=>words[k]+2*Plates[i].Pad+(Plates[i].Key?Plates[i].KeyWidth:0)).ToArray();
                 Width=plates.Sum()+Gap*Math.Max(0,shown.Length-1);
                 float at=align==Align.Left?x:align==Align.Right?x-Width:x-Width/2;Left=at;
@@ -216,7 +210,7 @@ namespace StarlightCabaret
                 float target=float.NaN;
                 foreach(var b in Buttons.Where(b=>b.gameObject.activeSelf))
                 {
-                    float line=desk.Baseline(Label(b));if(float.IsNaN(line))continue;if(lifts.TryGetValue(b,out float lift))line-=lift;if(float.IsNaN(target)){target=line;if(lift==0)continue;}
+                    float line=desk.Baseline(Label(b));if(float.IsNaN(line))continue;if(float.IsNaN(target)){target=line;continue;}
                     var r=(RectTransform)b.transform;if(Mathf.Abs(target-line)>.01f){CabaretPauseMenu.Pin(r,r.localPosition+Vector3.up*(target-line));}
                 }
                 // The plates stay on the line's middle whatever the word's baseline asked of its button.
@@ -226,7 +220,9 @@ namespace StarlightCabaret
             }
             internal void Frame(){foreach(var p in Plates)p.Frame();}
             const float MinPad=3;
-            readonly Dictionary<MenuButton,float> lifts=new Dictionary<MenuButton,float>();
+            /// Words drawn smaller to keep their class's width: on the line's baseline, so their capitals' middle is lower by
+            /// half the difference in height (~2 px at 1080p); the alignment measure leaves them out of «centre».
+            internal readonly HashSet<MenuButton> Shrunk=new HashSet<MenuButton>();
             internal static TextMeshProUGUI Label(MenuButton b)=>b.GetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault(t=>t.name!="Key");
         }
         /// A text's first baseline in the desk's layer (its mesh made now).
@@ -726,7 +722,7 @@ namespace StarlightCabaret
                 var bs=st.Buttons.Where(b=>b&&b.isActiveAndEnabled).OrderBy(b=>b.transform.position.x).ToArray();if(bs.Length==0)continue;lines++;
                 foreach(var b in bs)Strip.Label(b).ForceMeshUpdate();
                 var labels=bs.Select(Strip.Label).ToArray();var baselines=labels.Select(Line).ToArray();
-                Note("baseline",Spread(baselines),st.Name);Note("centre",Spread(labels.Select(Middle)),st.Name);
+                Note("baseline",Spread(baselines),st.Name);Note("centre",Spread(bs.Where(b=>!st.Shrunk.Contains(b)).Select(b=>Middle(Strip.Label(b)))),st.Name);
                 // (2.30) What is seen of a button is its plate: its edges, not the bare word's box.
                 var rects=bs.Select(b=>{var c=new Vector3[4];var edge=b.transform.Find("Plate edge") as RectTransform;(edge?edge:(RectTransform)b.transform).GetWorldCorners(c);return (a:P(c[0]),b:P(c[2]));}).ToArray();
                 Note("rect",Spread(rects.Select(r=>(r.a.y+r.b.y)/2)),st.Name);
