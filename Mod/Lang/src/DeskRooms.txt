@@ -1,0 +1,44 @@
+= Комнаты
+> Rooms
+= Все комнаты
+> All rooms
+= РЕШЕНА
+> SOLVED
+= НЕ УСПЕЛИ
+> TIME'S UP
+=  · в комнатах 
+>  · in rooms 
+=  · осталось 
+>  · left 
+=  · соперник: 
+>  · rival: 
+= Esc — закрыть · PgUp/PgDn или ←/→ — соседние комнаты
+> Esc — close · PgUp/PgDn or ←/→ — next rooms
+= Старт · 
+> Start · 
+= без подсказки
+> no hint taken
+= подсказка взята
+> hint taken
+= внутри никого
+> nobody inside
+= внутри: 
+> inside: 
+= живая картинка · клик по ней — все комнаты · ←/→ — соседние
+> live picture · click it for all rooms · ←/→ — next rooms
+= камера едет с командой · клик по картинке — все комнаты · ←/→ — соседние
+> the camera rides with the team · click it for all rooms · ←/→ — next rooms
+= клик по комнате — крупно · картинки идут, только пока открыт этот раздел
+> click a room to enlarge it · pictures run only while this page is open
+= на комнату 
+> time for the room 
+= нет вида
+> no view
+= ошибок: 
+> mistakes: 
+= последний раз: 
+> last time: 
+= прошло 
+> spent 
+= снимаю…
+> filming…
