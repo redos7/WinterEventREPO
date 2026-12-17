@@ -6,7 +6,7 @@ namespace StarlightCabaret
 {
     // The music on the hall's speakers as the hall's lights hear it (2.30): which stream, its beat (HallTempo), the motion it
     // gives the lights (HallMoves), and the DJ's or the host's «Свет под музыку: спокойно / живо / выкл», which the world keeps
-    // for everybody (Server/src/hall_lights.rs `hall_music`; a world before 2.30 has none: calm, and nobody can change it).
+    // for everybody (Server/src/hall_lights.rs: snapshot key `hall_music`, set by the `hall_lights` action's `music`; a world before 2.30 has none: calm, and nobody can change it).
     //
     // Every client hears the same stream (the DJ's mix as it reaches the speakers, or the DJ's own deck mix at the desk) and
     // works the beat out of it by itself: the tempo, the changes on the beats and their count agree to within the voice's
@@ -48,7 +48,8 @@ namespace StarlightCabaret
             if (asked == null || asked == Mode || Time.unscaledTime - lastSent < 1.25f || Time.unscaledTime - askedAt > 3) return;
             if (NativeCabaretClient.LastError == "hall_lights_too_fast" && NativeCabaretClient.LastErrorAt >= lastSent && Time.unscaledTime - lastSent < 2.5f) return;
             lastSent = Time.unscaledTime;
-            NativeCabaretClient.QuestAction(new JObject { { "action", "hall_music" }, { "mode", asked } });
+            // In the hall lights' action (the adapter passes only the actions it knows), on its own.
+            NativeCabaretClient.QuestAction(new JObject { { "action", "hall_lights" }, { "music", asked } });
         }
 
         // ---- the stream
