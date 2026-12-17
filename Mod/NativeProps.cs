@@ -771,7 +771,8 @@ namespace StarlightCabaret
                 float needed=(soft?9f:5.5f)*Mathf.Sqrt(.17f/Mathf.Max(r,.17f));
                 bool rolled=!aloft&&before<6,stopped=speed<before*.75f||!soft&&blow.magnitude>before*.45f;
                 // (2.30) Thrown, a snowball bursts on whatever it meets, however slowly (snow.rs SNOW_FLUNG_BLOW .6 m/s; here .8).
-                bool hit=thrownBall&&loose>=Tick*1.5f&&(blow.magnitude>.8f||aloft&&grounded);
+                // (owner 20:16) and any snowball let go that comes down on something hard enough: snow.rs SNOW_LOOSE_BLOW 1.7 m/s; here 1.9.
+                bool hit=loose>=Tick*1.5f&&(thrownBall&&(blow.magnitude>.8f||aloft&&grounded)||r<.17f&&aloft&&below&&blow.magnitude>1.9f&&NativeCabaretClient.Implements("snow_shatter"));
                 // (A little over the server's line: a near thing is left to the server rather than drawn broken and back.)
                 if(!hit&&(rolled||!stopped||before<needed*1.06f||loose<Tick*1.5f))return false;
                 int level=1+(before>needed*4/3f?1:0)+(before>needed*5/3f?1:0);
