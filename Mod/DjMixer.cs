@@ -64,6 +64,10 @@ namespace StarlightCabaret
         internal static float FaderGain(int deck,float fader)=>deck==0?Mathf.Cos(fader*Mathf.PI/2):Mathf.Sin(fader*Mathf.PI/2);
         // ---- meters (of the last block), for the desk and the booth
         internal float OutPeak,OutRms,MicPeak,MusicPeak,Reduction=1,Ducked=1;internal float ClippedAt=-100;internal bool Talking;
+        /// (2.30) A host is speaking over the hall's speakers (set every frame by DjDeck.Tick from what this client hears):
+        /// the music goes down as for the DJ's own microphone, by the same depth, with the same hold and return. One envelope
+        /// for both, so the DJ and a host speaking together duck it once. HostDucking: the music is down for a host now.
+        internal volatile bool HostTalking;internal bool HostDucking;
         internal long Blocks,Sent,MicUnderruns;
         /// Something to send: a deck playing or the microphone open.
         internal bool Busy=>A.Playing||B.Playing||MicOn&&MicAllowed&&mic.Running;
@@ -93,7 +97,7 @@ namespace StarlightCabaret
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         internal static bool MicInput(DjMixer mixer,float[] into)=>mixer.mic.Take(into);
 
-        float micEnv,micGainNow,holdLeft,limitGain=1;
+        float micEnv,micGainNow,holdLeft,hostHold,limitGain=1;
         readonly float[] want=new float[Block+LookAhead+1];readonly float[] delayL=new float[LookAhead],delayR=new float[LookAhead];
         const int LookAhead=48; // 1 ms: the limiter sees a peak coming
         void RenderBlock()
@@ -104,7 +108,7 @@ namespace StarlightCabaret
             if(!A.Playing&&!B.Playing&&!open&&micGainNow<1e-4f&&limitGain>.9999f)
             {
                 Array.Clear(outBlock,0,outBlock.Length);Array.Clear(delayL,0,LookAhead);Array.Clear(delayR,0,LookAhead);for(int i=0;i<want.Length;i++)want[i]=1;
-                A.Peak=B.Peak=0;OutPeak=OutRms=MicPeak=MusicPeak=0;Reduction=1;Ducked=1;holdLeft=0;micEnv=0;Talking=false;micGainNow=0;Blocks++;Send();return;
+                A.Peak=B.Peak=0;OutPeak=OutRms=MicPeak=MusicPeak=0;Reduction=1;Ducked=1;holdLeft=0;hostHold=0;micEnv=0;Talking=false;HostDucking=false;micGainNow=0;Blocks++;Send();return;
             }
             Array.Clear(mix,0,mix.Length);
             A.Render(mix,Block,FaderGain(0,Fader));B.Render(mix,Block,FaderGain(1,Fader));
@@ -117,19 +121,20 @@ namespace StarlightCabaret
             // the music goes down in 40 ms when the DJ starts to speak and comes back over 400 ms, 350 ms after they stop.
             const float micRamp=1-0.99792f,envUp=1-.99584f,envDown=1-.99983f,duckDown=1-.99948f,duckUp=1-.99995f,hold=.35f*Rate;
             const float threshold=.02f; // -34 dBFS after the microphone's gain: speech, not breath or a far room
-            float peakIn=0,peakOut=0,peakMic=0,lowest=1;double squares=0;bool talking=false;
+            float peakIn=0,peakOut=0,peakMic=0,lowest=1;double squares=0;bool talking=false,host=HostTalking;
             for(int i=0;i<Block;i++)
             {
                 micGainNow+=(micTarget-micGainNow)*micRamp;
                 float m=micBlock[i]*micGainNow,am=m<0?-m:m;if(am>peakMic)peakMic=am;
                 micEnv+=(am-micEnv)*(am>micEnv?envUp:envDown);
                 if(micEnv>threshold){holdLeft=hold;talking=true;}else if(holdLeft>0)holdLeft--;
-                float duckTarget=holdLeft>0?duckTo:1;Ducked+=(duckTarget-Ducked)*(duckTarget<Ducked?duckDown:duckUp);
+                if(host)hostHold=hold;else if(hostHold>0)hostHold--;
+                float duckTarget=holdLeft>0||hostHold>0?duckTo:1;Ducked+=(duckTarget-Ducked)*(duckTarget<Ducked?duckDown:duckUp);
                 float g=music*Ducked,l=mix[i*2]*g+m,r=mix[i*2+1]*g+m;mix[i*2]=l;mix[i*2+1]=r;
                 float al=l<0?-l:l,ar=r<0?-r:r,pk=al>ar?al:ar;if(pk>peakIn)peakIn=pk;
                 want[LookAhead+i]=pk>Ceiling?Ceiling/pk:1;
             }
-            Talking=talking||holdLeft>0;
+            Talking=talking||holdLeft>0;HostDucking=host||hostHold>0;
             // The limiter: a peak is seen a millisecond before it goes out (the signal is delayed by that much), the gain
             // is down within it (0.2 ms), and comes back over 150 ms. A hard stop at the ceiling catches what is left.
             const float atk=.099f,rel=1-.99986f;
