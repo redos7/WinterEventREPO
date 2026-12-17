@@ -239,13 +239,27 @@ namespace StarlightCabaret
             {
                 float left=d.Length-(float)d.Seconds,fade=Mathf.Min(FadeSeconds,d.Length/3);
                 var side=Sides[other];
+                // (2.30) A deck that «mix here» left playing, faded out to nothing and not in the headphones, is free:
+                // it kept automix from putting the next track on it, and the hall went silent at the end.
+                if(left<fade+10&&!side.Loading&&!side.Fresh&&m[other].Playing&&Unheard(other))m[other].Playing=false;
                 if(left<fade+10&&!side.Loading&&!side.Fresh&&!m[other].Playing){planned=Upcoming(false);if(planned!=null)Load(other,planned);}
                 if(left<=Mathf.Max(fade,.05f)&&(side.Fresh||side.Loading))Next(fade);
             }
             // A deck that ran out: with nothing to follow the hall hears the microphone alone.
-            for(int i=0;i<2;i++)if(m[i].Ended&&!m[i].Playing){m[i].Ended=false;m[i].Position=0;Sides[i].Fresh=false;if(i==live&&!m[other].Playing&&!pendingStart.HasValue){if(AutoMix&&Upcoming(false)!=null)Next(0);else Status=L.T("Музыка закончилась");}}
+            for(int i=0;i<2;i++)if(m[i].Ended&&!m[i].Playing)
+            {
+                m[i].Ended=false;m[i].Position=0;Sides[i].Fresh=false;int o=1-i;
+                // (2.30) The deck the hall heard ran out while the other plays to nobody (faded out, not listened to):
+                // with automix that one is stopped and what comes next follows.
+                bool hall=DjMixer.FaderGain(i,m.Fader)>=DjMixer.FaderGain(o,m.Fader);
+                if(AutoMix&&hall&&m[o].Playing&&Unheard(o)&&!pendingStart.HasValue)m[o].Playing=false;
+                if((i==live||hall)&&!m[o].Playing&&!pendingStart.HasValue){if(AutoMix&&Upcoming(false)!=null)Next(0);else Status=L.T("Музыка закончилась");}
+            }
             Keys();Report();SaveSoon();
         }
+
+        /// A deck playing that nobody hears: the crossfader all the way from it and not in the DJ's headphones.
+        static bool Unheard(int deck)=>!Sides[deck].Listen&&DjMixer.FaderGain(deck,Mixer.Fader)<.01f;
 
         // ---- the desk's keys (while the DJ stands at it): space play/pause, N next, M microphone, the arrows for the
         // crossfader (left/right) and the music level (up/down). Not while a text is being typed.
