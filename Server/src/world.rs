@@ -388,6 +388,9 @@ pub enum Action {
     QuestPress { button: usize },
     /// Operator only: fly to a player, or keep station behind one (0 stops).
     RoleGoto { actor: i32 },
+    /// Host (2.30): into a quest room to look in on it, and back (host_visit.rs).
+    RoleVisit { room: String },
+    RoleBack,
     RoleFollow { actor: i32 },
     /// The stage screen's video (screen_video.rs): the host's commands, and anybody's word that the files are ready.
     Screen { command: ScreenCommand },
@@ -1163,12 +1166,17 @@ impl Room {
         let p = self.players.get(&actor).ok_or("not_joined")?;
         let position = self.physics.bodies[p.body].translation();
         if p.role.flying && !matches!(action,Action::FestiveUse { mode: Some(FestiveMode::Stow), .. }|Action::RolePrimary|Action::RoleFlight|Action::RoleBroadcast|Action::RoleGoto{..}|Action::RoleFollow{..}|Action::Quest{..}|Action::Screen{..}|Action::Expression{..}|Action::Costume{..}|Action::Colors{..}) {return Err("land_before_interaction".into());}
+        if self.visit_refuses(actor, &action) {
+            return Err("visiting".into());
+        }
         match action {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
             Action::RoleBroadcast => return self.role_broadcast(actor),
             Action::DjTrack { title, decks, fader } => return self.dj_track(actor, title, decks, fader),
             Action::RoleGoto { actor: target } => return self.role_goto(actor, target),
+            Action::RoleVisit { room } => return self.role_visit(actor, &room),
+            Action::RoleBack => return self.role_back(actor),
             Action::RoleFollow { actor: target } => return self.role_follow(actor, target),
             Action::HallLights { scene, screen_auto, brightness } => return self.hall_lights(actor, scene, screen_auto, brightness),
             Action::SnowFight { level } => return self.snow_fight(actor, level),
@@ -2155,6 +2163,8 @@ impl Room {
         let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["props"] = Value::Array(props);
+        // 2.30: the host may look in on a quest room («Туда», host_visit.rs); older worlds leave this out.
+        state["host_visit"] = json!(true);
         state
     }
 }
@@ -3098,6 +3108,7 @@ include!("parity.rs");
 include!("tidy.rs");
 include!("quest.rs");
 include!("screen_video.rs");
+include!("host_visit.rs");
 
 #[cfg(test)]
 mod grounds_survey {
