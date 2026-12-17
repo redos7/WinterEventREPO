@@ -168,7 +168,8 @@ namespace StarlightCabaret
                     Plates[i].Pad=(plateW-words[k]-extra)/2;
                 }
                 // The lift is the word's own (inside its button): the button and its plate stay on the line.
-                foreach(var b in Buttons){float want=lifts.TryGetValue(b,out float l)?l:0,had=applied.TryGetValue(b,out float h)?h:0;if(Mathf.Abs(want-had)>.001f){Label(b).rectTransform.anchoredPosition+=Vector2.up*(want-had)/scale;applied[b]=want;}}
+                // (By the text's bottom margin: the stock Fit above puts the margin back to zero on every lay, so it never adds up.)
+                foreach(var p in lifts)Label(p.Key).margin=new Vector4(0,0,0,2*p.Value/scale);
                 var plates=shown.Select((i,k)=>words[k]+2*Plates[i].Pad+(Plates[i].Key?Plates[i].KeyWidth:0)).ToArray();
                 Width=plates.Sum()+Gap*Math.Max(0,shown.Length-1);
                 float at=align==Align.Left?x:align==Align.Right?x-Width:x-Width/2;Left=at;
@@ -225,7 +226,7 @@ namespace StarlightCabaret
             }
             internal void Frame(){foreach(var p in Plates)p.Frame();}
             const float MinPad=3;
-            readonly Dictionary<MenuButton,float> lifts=new Dictionary<MenuButton,float>(),applied=new Dictionary<MenuButton,float>();
+            readonly Dictionary<MenuButton,float> lifts=new Dictionary<MenuButton,float>();
             internal static TextMeshProUGUI Label(MenuButton b)=>b.GetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault(t=>t.name!="Key");
         }
         /// A text's first baseline in the desk's layer (its mesh made now).
