@@ -307,24 +307,40 @@ namespace StarlightCabaret
                 bool struck = Hit(at, size + .35f, velocity, out var on, out var face);
                 var v = velocity.sqrMagnitude > .01f ? velocity : -face; float pace = Mathf.Clamp(v.magnitude, 2, 14);
                 var along = struck ? v - face * Vector3.Dot(v, face) : Vector3.zero; if (along.magnitude > 1) along.Normalize(); else along = Vector3.zero;
-                int chunks = Mathf.RoundToInt((level == 0 ? 6 : 8 + 3 * level) * share);
+                // (v2, after the frames: 2-4 cm crumbs read as dots at 3 m) The ball breaks in two or three big pieces (half to a
+                // third of it) and a dozen fist-sized chunks, the snow's own lit material; a spray of powder off the face along
+                // the way it glances off (the ball's way mirrored in the face), and a puff where it struck.
+                int chunks = Mathf.RoundToInt((level == 0 ? 12 : 16 + 2 * level) * share);
+                var off = struck ? Vector3.Reflect(v.normalized, face) : -v.normalized; off = (off + face * .6f).normalized;
                 emit = new ParticleSystem.EmitParams();
                 for (int i = 0; i < chunks; i++)
                 {
-                    var way = struck ? face * R(.45f, 1.1f) + along * R(.2f, 1.1f) + Round() * .45f : v.normalized * R(.3f, .9f) + Round() * .7f + Vector3.up * .3f;
-                    way.Normalize(); float piece = R(.22f, .45f);
-                    emit.position = (struck ? on + face * (size * .5f) : at) + Round() * size * .35f;
-                    emit.velocity = way * (pace * R(.1f, .26f) + .5f) * (1.2f - piece);
-                    emit.startSize = size * piece; emit.rotation3D = new Vector3(R(0, 360), R(0, 360), R(0, 360));
-                    emit.startLifetime = R(.9f, 1.7f); emit.randomSeed = Seed32(); emit.meshIndex = (int)(R() * clodShapes.Length) % clodShapes.Length;
+                    bool large = i < 3;
+                    var way = struck ? off * R(.5f, 1.1f) + along * R(0, .8f) + Round() * (large ? .35f : .6f) : v.normalized * R(.3f, .9f) + Round() * .7f + Vector3.up * .3f;
+                    way.Normalize(); float piece = large ? R(.8f, 1.1f) : R(.35f, .6f);
+                    emit.position = (struck ? on + face * (size * .6f) : at) + Round() * size * .3f;
+                    emit.velocity = way * (pace * R(.12f, .3f) + .6f) * (large ? .7f : 1.1f) + Vector3.up * R(.3f, 1.2f);
+                    emit.startSize = size * 2 * piece; emit.rotation3D = new Vector3(R(0, 360), R(0, 360), R(0, 360));
+                    emit.startLifetime = large ? R(1.4f, 2.0f) : R(.9f, 1.6f); emit.randomSeed = Seed32(); emit.meshIndex = (int)(R() * clodShapes.Length) % clodShapes.Length;
                     clods.Emit(emit, 1);
+                }
+                emit = new ParticleSystem.EmitParams();
+                int sprays = Mathf.RoundToInt(16 * share);
+                for (int i = 0; i < sprays; i++)
+                {
+                    var way = (off * R(.6f, 1.2f) + Round() * .5f).normalized;
+                    emit.position = (struck ? on + face * .05f : at) + Round() * size * .4f;
+                    emit.velocity = way * R(1.2f, 3.4f) * (.5f + pace / 14f) + Vector3.up * R(.1f, .5f);
+                    emit.startSize = R(.18f, .4f); emit.startLifetime = R(.6f, 1.3f); emit.rotation = R(0, 360);
+                    emit.startColor = new Color(.95f * tint, .97f * tint, tint, R(.75f, 1)); emit.randomSeed = Seed32();
+                    powder.Emit(emit, 1);
                 }
                 if (struck)
                 {
                     emit = new ParticleSystem.EmitParams();
                     emit.position = on + face * .015f; emit.velocity = Vector3.zero;
                     emit.rotation3D = (Quaternion.FromToRotation(Vector3.up, face) * Quaternion.Euler(0, R(0, 360), 0)).eulerAngles;
-                    emit.startSize = size * R(2.4f, 3.2f) + .06f; emit.startLifetime = R(2.2f, 3.2f);
+                    emit.startSize = size * R(4.2f, 5.2f) + .1f; emit.startLifetime = R(3.5f, 4.5f);
                     emit.startColor = new Color(.95f * tint, .97f * tint, tint, 1); emit.randomSeed = Seed32();
                     lying.Emit(emit, 1);
                 }
