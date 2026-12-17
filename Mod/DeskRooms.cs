@@ -15,8 +15,8 @@ namespace StarlightCabaret
         // open: leaving it, or closing the desk, destroys the camera and frees every texture (RoomPreviews).
         sealed class RoomView{internal int Index=-1;internal RectTransform Rect;internal Image Edge,Bar;internal RawImage Picture;internal TextMeshProUGUI Title,State,Count,Blank;}
         const int ViewColumns=6,ViewRows=4;const float ViewGap=6,ViewW=105,ViewH=59,ViewsX=12+(W-24-(ViewColumns*ViewW+(ViewColumns-1)*ViewGap))/2;
-        readonly List<RoomView> roomViews=new List<RoomView>();RectTransform viewGrid,roomDetail;TextMeshProUGUI viewsCaption;MenuButton viewsPrev,viewsNext;int viewPage;string viewShape;int roomPicked=-1;RoomView hoveredView;
-        RawImage bigPicture;Image bigEdge;TextMeshProUGUI bigBlank,dTitle,dState,dTeam,dPeople,dTime,dMore,dLast,dView;MenuButton dBack,dPrev,dNext,dStart,dHint,dSkip;string dLaid;
+        readonly List<RoomView> roomViews=new List<RoomView>();RectTransform viewGrid,roomDetail;TextMeshProUGUI viewsCaption;MenuButton viewsPrev,viewsNext;int viewPage;string viewShape;static int roomPicked=-1;RoomView hoveredView;
+        RawImage bigPicture;Image bigEdge;TextMeshProUGUI bigBlank,dTitle,dState,dTeam,dPeople,dTime,dMore,dLast,dView;MenuButton dBack,dPrev,dNext,dStart,dHint,dSkip,dGo,dHome;TextMeshProUGUI dVisit;string dLaid,dVisitLaid;
         RoomPreviews previews;
         int RoomCount=>((NativeCabaretClient.QuestDefs?["rooms"]) as JArray)?.Count??0;
         int ViewPages=>Math.Max(1,(RoomCount+ViewColumns*ViewRows-1)/(ViewColumns*ViewRows));
@@ -47,6 +47,10 @@ namespace StarlightCabaret
             dPeople=kit.Text("Room people",roomDetail,x+8,Main+148,w-16,64,10.5f,DeskKit.Ink);dPeople.textWrappingMode=TextWrappingModes.Normal;dPeople.verticalAlignment=VerticalAlignmentOptions.Top;
             dLast=kit.Text("Room last",roomDetail,x+8,Main+192,w-16,11,10,DeskKit.Dim);
             DeskKit.Box("Split",roomDetail,x+8,Main+204,w-16,1,DeskKit.Line);
+            // «Туда» (2.30): only here, on the enlarged room, never on the grid where a stray click could take the host away.
+            DeskKit.Box("Visit split",roomDetail,x+8,Main+234,w-16,1,DeskKit.Line);
+            dVisit=kit.Text("Visit note",roomDetail,x+8,Main+244,w-16,10,9.5f,DeskKit.Dim);
+            dGo=kit.Button(roomDetail,L.T("Туда"),()=>{},.5f);dHome=kit.Button(roomDetail,L.T("Назад в зал"),GoHome,.5f);DeskKit.Colour(dGo,DeskKit.Gold);
             dStart=kit.Button(roomDetail,L.T("Старт"),()=>{},.5f);dHint=kit.Button(roomDetail,L.T("Подсказка"),()=>{},.5f);dSkip=kit.Button(roomDetail,L.T("Пропуск"),()=>{},.5f);
             DeskKit.Show(roomDetail,false);
         }
@@ -55,6 +59,52 @@ namespace StarlightCabaret
             var go=new GameObject(name,typeof(RectTransform),typeof(RawImage));go.transform.SetParent(parent,false);DeskKit.Put((RectTransform)go.transform,x,y,w,h);
             var picture=go.GetComponent<RawImage>();picture.raycastTarget=false;picture.color=Color.white;picture.enabled=false;return picture;
         }
+        // ---- «Туда»: the host walks into the room (on foot, seen by the team; no part of its run) and back (host_visit.rs)
+        static bool VisitSupported=>NativeCabaretClient.World?["host_visit"]!=null;
+        static int Visiting{get{var v=StageRoles.Mine?["role"]?["visit"];return v!=null&&v.Type==JTokenType.Integer?(int)v:-1;}}
+        /// The room asked for and when (the desk closes once the world has the host there, the view turned to the board).
+        static int visitWanted=-1;static float visitAsked;static bool homeWanted;
+        void RefreshVisit(int i,JObject d)
+        {
+            bool can=VisitSupported,voyage=(string)d["puzzle"]?["type"]=="voyage";int here=Visiting;
+            DeskKit.Enable(dGo,can&&!voyage&&here!=i);DeskKit.Enable(dHome,can&&here>=0);
+            if(can&&!voyage&&here!=i){string id=(string)d["id"];int at=i;DeskKit.Rebind(dGo,()=>{visitWanted=at;visitAsked=Time.unscaledTime;homeWanted=false;NativeCabaretClient.QuestAction(new JObject{{"action","role_visit"},{"room",id}});});}
+            DeskKit.Say(dVisit,!can?L.T("этот сервер не пускает ведущего в комнаты"):voyage?L.T("ночной рейс — это поезд: туда не перенести"):here==i?L.T("вы здесь · команда вас видит, но вы не в её составе"):here>=0?L.T("вы сейчас в другой комнате"):L.T("пройти в комнату и посмотреть · очки, время и места не тронет"));
+            DeskKit.Tint(dVisit,here==i?DeskKit.Gold:DeskKit.Dim);
+            string laid=DeskKit.Label(dGo)+dGo.gameObject.activeSelf+dHome.gameObject.activeSelf;
+            if(laid!=dVisitLaid){dVisitLaid=laid;float x=456+8;foreach(var b in new[]{dGo,dHome})if(b.gameObject.activeSelf)x+=kit.Place(b,x,Main+262)+12;Wire();}
+        }
+        void GoHome(){homeWanted=true;visitWanted=-1;visitAsked=Time.unscaledTime;NativeCabaretClient.QuestAction(new JObject{{"action","role_back"}});}
+        /// The world has moved the host (into the asked room, or back): the desk gets out of the way, and in a room the
+        /// view turns to its board. Esc opens the desk again on this room, with «Назад в зал» at hand.
+        void FrameVisit()
+        {
+            if(visitWanted<0&&!homeWanted)return;
+            if(Time.unscaledTime-visitAsked>6){visitWanted=-1;homeWanted=false;return;}
+            int here=Visiting;
+            if(homeWanted&&here<0){homeWanted=false;MenuManager.instance.PageCloseAll();return;}
+            if(visitWanted>=0&&here==visitWanted)
+            {
+                var d=NativeCabaretClient.QuestDefs?["rooms"]?[visitWanted];visitWanted=-1;
+                if(d?["board"] is JArray b&&b.Count>=3&&StageRoles.Mine?["position"] is JArray p&&p.Count==3&&CameraAim.Instance)
+                {
+                    var to=new Vector3((float)b[0]-(float)p[0],0,(float)b[2]-(float)p[2]);
+                    if(to.sqrMagnitude>.01f)CameraAim.Instance.SetPlayerAim(Quaternion.LookRotation(to.normalized,Vector3.up),true);
+                }
+                MenuManager.instance.PageCloseAll();
+            }
+        }
+        internal static string VisitRefusal(string code)
+        {
+            switch(code)
+            {
+                case "visit_voyage":return L.T("Ночной рейс — это поезд: туда не перенести");
+                case "visit_no_room":return L.T("В комнате сейчас нет свободного места у входа");
+                case "not_visiting":return L.T("Вы и так не в комнате");
+                case "visiting":return L.T("Вы в гостях у команды: трогать комнату нельзя");
+                default:return null;
+            }
+        }
         void TurnViews(int step){int pages=ViewPages;if(pages<2)return;viewPage=(viewPage+step+pages)%pages;viewShape=null;Refresh(true);}
         void PickRoom(int index){roomPicked=index;if(previews!=null)previews.Selected=index;dLaid=null;kit.Click();Refresh(true);Wire();}
         void StepRoom(int step){int n=RoomCount;if(n==0)return;PickRoom(((roomPicked<0?0:roomPicked)+step+n)%n);}
@@ -62,6 +112,7 @@ namespace StarlightCabaret
         void StopPreviews(){previews?.Release();previews=null;foreach(var t in roomViews)if(t.Picture){t.Picture.texture=null;t.Picture.enabled=false;}if(bigPicture){bigPicture.texture=null;bigPicture.enabled=false;}}
         void FrameRooms()
         {
+            FrameVisit();
             var defs=NativeCabaretClient.QuestDefs;var roomDefs=defs?["rooms"] as JArray;
             if(roomDefs==null){StopPreviews();return;}
             previews??=new RoomPreviews{Selected=roomPicked};
@@ -193,6 +244,7 @@ namespace StarlightCabaret
             if(playing==0&&!canStart&&picked!=null&&quest!=null){string why=Misfits(sending,least,most,pickedPlaying);if(why.Length>0)DeskKit.Say(dMore,why);}
             string laid=string.Join("|",new[]{dStart,dHint,dSkip}.Where(b=>b.gameObject.activeSelf).Select(DeskKit.Label));
             if(laid!=dLaid){dLaid=laid;float x=456+8;foreach(var b in new[]{dStart,dHint,dSkip})if(b.gameObject.activeSelf)x+=kit.Place(b,x,Main+220)+10;Wire();}
+            RefreshVisit(i,d);
         }
     }
 
