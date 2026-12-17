@@ -5,8 +5,8 @@ using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Events;
 namespace StarlightCabaret {
- // The stage screen's commands for the host's desk (QuestConsole «Сцена», 2.25): YouTube links from the clipboard into
- // the queue, the video on the stage screen (show, pause, seek, next, take off), the hall's volume. The server checks
+ // The stage screen's commands for the host's desk (QuestConsole «Сцена», 2.25): YouTube and VK Video links (2.30, where the
+ // world lists "vk" in screen.sources) from the clipboard into the queue, the video on the stage screen (show, pause, seek, next, take off), the hall's volume. The server checks
  // the role and every value again.
  internal static class ScreenConsole {
   static void Do(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","screen"},{"command",command}});
@@ -34,7 +34,9 @@ namespace StarlightCabaret {
     case "download_failed":return L.T("не удалось скачать");
     case "convert_failed":return L.T("не удалось перекодировать");
     case "no_space":return L.T("на сервере кончилось место");
-    case "timeout":return L.T("YouTube не ответил вовремя");
+    case "timeout":return L.T("сайт видео не ответил вовремя");
+    case "login_required":return L.T("VK показывает его только вошедшим в аккаунт");
+    case "unreachable":return L.T("сервер не может связаться с сайтом видео");
     default:return L.T("не удалось подготовить");
    }
   }
@@ -56,13 +58,21 @@ namespace StarlightCabaret {
   internal static bool OnScreen=>Play!=null;
   /// Something in the queue that «Показать первое» could put on (not refused, of this page's kind).
   internal static bool HasShowable(bool film){var queue=NativeCabaretClient.World?["screen"]?["queue"] as JArray;return queue!=null&&queue.Any(q=>(string)q["state"]!="error"&&(((string)q["source"]=="plex")==film));}
+  /// This world takes VK Video links (2.30 lists its sources; an older world has none and takes YouTube only).
+  internal static bool TakesVk=>(NativeCabaretClient.World?["screen"]?["sources"] as JArray)?.Any(s=>(string)s=="vk")==true;
+  /// The link sources in words, for the paste button and the hints.
+  internal static string Sources=>TakesVk?"YouTube / VK Video":"YouTube";
+  /// What a queued link is: its tag and a stand-in title while its facts are not known yet.
+  internal static string SourceTag(string source)=>source=="plex"?"Plex":source=="vk"?"VK":"YouTube";
+  internal static string LinkTitle(string source,string id)=>source=="vk"&&id!=null&&id.StartsWith("vk")?"vk.com/video"+id.Substring(2):"youtu.be/"+id;
+  static bool LooksVk(string link){link=(link??"").ToLowerInvariant();return link.Contains("vk.com/")||link.Contains("vk.ru/")||link.Contains("vkvideo.ru/");}
   internal static bool CanControl=>(string)StageRoles.Mine?["role"]?["kind"]=="host";
   internal static void Next()=>Do(new JObject{{"do","next"}});
   internal static void Stop()=>Do(new JObject{{"do","stop"}});
   /// The server's refusals of the screen's commands, in words; null for anything else.
   internal static string Refusal(string code){
    switch(code){
-    case "invalid_link":return L.T("Это не ссылка на видео YouTube");
+    case "invalid_link":return TakesVk?L.T("Это не ссылка на видео YouTube или VK Video"):LooksVk(LastPaste)?L.T("Этот сервер принимает только ссылки YouTube"):L.T("Это не ссылка на видео YouTube");
     case "already_queued":return L.T("Это видео уже в очереди");
     case "queue_full":return L.T("В очереди уже 20 видео");
     case "video_error":return L.T("Это видео показать нельзя");

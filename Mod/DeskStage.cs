@@ -83,7 +83,7 @@ namespace StarlightCabaret
             if(id==null||id.Length!=14||!id.StartsWith("plex")||!id.Skip(4).All(char.IsDigit)||string.IsNullOrEmpty(root))return null;
             return root+id+"-v1/poster.jpg";
         }
-        float filmWheelAt;
+        float filmWheelAt;bool pasteVk;
         void FrameStage()
         {
             timeline.Frame();volume.Frame();brightness.Frame();filmSearch.Frame();queueRows.Frame();
@@ -127,7 +127,7 @@ namespace StarlightCabaret
             else
             {
                 DeskKit.Say(nowTitle,shown>0?L.T("Трансляция оператора"):L.T("Экран свободен"));DeskKit.Tint(nowTitle,shown>0?DeskKit.Hot:DeskKit.Dim);
-                DeskKit.Say(nowState,shown>0?L.T("снимает ")+Name(shown)+L.T(" — её снимает оператор"):ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true)?L.T("«Показать» у видео в очереди — или «Следующее»"):L.T("добавьте ссылку YouTube или фильм справа"));
+                DeskKit.Say(nowState,shown>0?L.T("снимает ")+Name(shown)+L.T(" — её снимает оператор"):ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true)?L.T("«Показать» у видео в очереди — или «Следующее»"):ScreenConsole.TakesVk?L.T("добавьте ссылку YouTube, VK Video или фильм справа"):L.T("добавьте ссылку YouTube или фильм справа"));
             }
             bool playing=play!=null&&(bool?)play["playing"]==true;
             DeskKit.Relabel(pause,play==null?L.T("Пуск"):playing?L.T("Пауза"):L.T("Продолжить"));
@@ -136,22 +136,23 @@ namespace StarlightCabaret
             DeskKit.Enable(next,own&&shown==0&&(play!=null||ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true)));
             float x=20;foreach(var b in new[]{backTen,pause,forwardTen,toTime,next,takeOff})if(b.gameObject.activeSelf)x+=kit.Place(b,x,Main+77)+12;
             DeskKit.Enable(paste,own&&screen!=null);
+            if(pasteVk!=ScreenConsole.TakesVk){pasteVk=!pasteVk;DeskKit.Relabel(paste,pasteVk?L.T("Вставить ссылку YouTube / VK"):L.T("Вставить ссылку YouTube"));kit.Place(paste,12+LeftW-CabaretPauseMenu.Fit(paste,kit.Type)*.46f-2,Main+124);}
             // One queue for both: a source tag tells a link from a film.
             var items=new List<DeskRows.Item>();
             var queue=screen?["queue"] as JArray;int current=(int?)play?["item"]??0;
             if(queue!=null)for(int i=0;i<queue.Count;i++)
             {
                 var q=(JObject)queue[i];int item=(int)q["item"];string state=(string)q["state"];bool film=(string)q["source"]=="plex";string title=(string)q["title"];
-                if(string.IsNullOrWhiteSpace(title))title=film?((string)screen["films"]?[(string)q["id"]]??L.T("Фильм Plex")):"youtu.be/"+(string)q["id"];
+                if(string.IsNullOrWhiteSpace(title))title=film?((string)screen["films"]?[(string)q["id"]]??L.T("Фильм Plex")):ScreenConsole.LinkTitle((string)q["source"],(string)q["id"]);
                 double duration=(double?)q["duration"]??0;int made=(int?)q["made"]??0;
-                string tag=(film?"Plex":"YouTube")+" · "+(state=="error"?L.T("нельзя"):state=="preparing"?L.T("узнаю…"):film?L.T("поток"):made>=100?L.T("готово"):made+"%");
+                string tag=ScreenConsole.SourceTag((string)q["source"])+" · "+(state=="error"?L.T("нельзя"):state=="preparing"?L.T("узнаю…"):film?L.T("поток"):made>=100?L.T("готово"):made+"%");
                 var buttons=new List<(string,UnityAction)>();
                 if(own&&state!="error"&&item!=current&&shown==0)buttons.Add((L.T("Показать"),()=>ScreenDo(new JObject{{"do","show"},{"item",item}})));
                 if(own)buttons.Add((L.T("Убрать"),()=>ScreenDo(new JObject{{"do","remove"},{"item",item}})));
                 items.Add(new DeskRows.Item{Key=item.ToString(),Text=(item==current?"▶ ":(i+1)+". ")+title+(duration>0?" · "+ScreenConsole.Clock(duration):"")+(state=="error"?" — "+ScreenConsole.Why((string)q["error"]):""),
                     Tag=tag,Colour=item==current?DeskKit.Gold:state=="error"?new Color(1f,.6f,.5f,1):(Color?)null,Buttons=buttons.ToArray(),Poster=film?PosterFor((string)q["id"])??"":null});
             }
-            queueRows.Empty=screen!=null&&(bool?)screen["fetcher"]!=true?L.T("Сервер видео не отвечает — ссылки подождут его"):L.T("Очередь пуста — ссылка YouTube или постер справа");
+            queueRows.Empty=screen!=null&&(bool?)screen["fetcher"]!=true?L.T("Сервер видео не отвечает — ссылки подождут его"):ScreenConsole.TakesVk?L.T("Очередь пуста — ссылка YouTube, VK Video или постер справа"):L.T("Очередь пуста — ссылка YouTube или постер справа");
             queueRows.Set(items);
             DeskKit.Say(queueCaption,L.T("ОЧЕРЕДЬ · ")+(queue?.Count??0));
             var films=Films();int pages=Math.Max(1,(films.Length+TileCols*TileRows-1)/(TileCols*TileRows));filmAt=Mathf.Clamp(filmAt,0,pages-1);
