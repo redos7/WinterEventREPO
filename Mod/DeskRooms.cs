@@ -271,7 +271,8 @@ namespace StarlightCabaret
             {
                 var at=centre+corner;float d=new Vector2(at.x-board.x,at.z-board.z).sqrMagnitude;if(d>far){far=d;best=at;}
             }
-            best.y=centre.y+Mathf.Clamp(size.y-.4f,2f,3.6f);
+            // Under the ceiling beams (a 4 m room's beams hang at about 3.5 m), above the heads.
+            best.y=centre.y+Mathf.Clamp(size.y-.9f,2f,3.1f);
             var look=Vector3.Lerp(new Vector3(centre.x,centre.y+1f,centre.z),new Vector3(board.x,centre.y+Mathf.Min(board.y-centre.y,1.6f),board.z),.4f);
             return new View{At=best,Turn=Quaternion.LookRotation(look-best),Far=size.magnitude+2f,Fov=size.x>14||size.z>14?82:76,Roofed=QuestWing.Contains(best)};
         }
