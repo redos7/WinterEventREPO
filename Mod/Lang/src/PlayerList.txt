@@ -1,0 +1,20 @@
+=  мс
+>  ms
+= шумит в микрофон
+> noise on the mic
+= мешает другим
+> disturbing others
+= оскорбления
+> insults
+= без причины
+> no reason
+= Ведущий недавно удалил вас из этой комнаты. Вернуться можно через 
+> The host removed you from this room a moment ago. You can come back in 
+=  мин.
+>  min.
+= Ведущий удалил вас из комнаты
+> The host removed you from the room
+= . Причина: 
+> . Reason: 
+= . Вернуться можно через 5 минут.
+> . You can come back in 5 minutes.

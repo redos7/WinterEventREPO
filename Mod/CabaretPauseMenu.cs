@@ -229,49 +229,66 @@ namespace StarlightCabaret
         }
     }
 
-    // One player in the list on the Event Server: the stock slider row, driven from the native voice.
+    // One player in the list on the Event Server (2.30 look, owner 17 Dec): a stripe in the team's colour (gold/teal/blue for
+    // staff), the costume portrait with a speaking dot, the name (the own row in gold) over a line with the role and where
+    // they are, the evening's points, the ping, then the stock slider row («тише для себя», its loudness bar shows who
+    // speaks) and, for the host, voice −/+, «В зал», «Выгнать». Built once; texts are set four times a second, only
+    // when they change (DeskKit.Say), the speaking dot and the loudness bar every frame.
     internal sealed class NativeRosterRow : MonoBehaviour
     {
         static readonly AccessTools.FieldRef<MenuSlider, float> Setting = AccessTools.FieldRefAccess<MenuSlider, float>("settingsValue");
         static readonly AccessTools.FieldRef<MenuSlider, int> Value = AccessTools.FieldRefAccess<MenuSlider, int>("currentValue");
-        int actor, shown=-1; MenuSlider slider; MenuButton template; TextMeshProUGUI nameText, roleText;
-        readonly List<GameObject> tools=new List<GameObject>(); bool hostTools, placed;
-        internal void Bind(int who, MenuSlider volume, MenuButton button, TextMeshProUGUI name, TextMeshProUGUI role)
-        { actor=who;slider=volume;template=button;nameText=name;roleText=role; }
+        internal const float NameX=-280,NameW=126,ScoreX=-150,ScoreW=40,PingX=-102,PingW=60,VolumeX=-24,ToolsX=132;
+        int actor, shown=-1; MenuSlider slider; MenuButton template; TextMeshProUGUI nameText, roleText, scoreText, pingText; Image stripe, band, talk;
+        CabaretRoster roster; readonly List<GameObject> tools=new List<GameObject>(); bool hostTools, placed; float nextText; internal int Index;
+        internal int Actor=>actor;
+        internal void Bind(int who, MenuSlider volume, MenuButton button, TextMeshProUGUI name, TextMeshProUGUI role, TextMeshProUGUI score, TextMeshProUGUI ping, Image stripe, Image band, Image talk, CabaretRoster owner)
+        { actor=who;slider=volume;template=button;nameText=name;roleText=role;scoreText=score;pingText=ping;this.stripe=stripe;this.band=band;this.talk=talk;roster=owner; }
         static void Host(JObject command)=>NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",command}});
         internal static string RoleName(string kind)=>kind=="host"?L.T("Ведущий"):kind=="dj"?"DJ":kind=="operator"?L.T("Оператор"):L.T("Гость");
+        internal static Color RoleColour(string kind)=>kind=="host"?DeskKit.Gold:kind=="dj"?new Color(.4f,.88f,.82f):kind=="operator"?new Color(.57f,.76f,1):DeskKit.Dim;
         void Update()
         {
             if(!slider)return;
             bool me=actor==CabaretNetwork.Actor;
             if(!placed){float gain=me?1:NativeCabaretVoice.LocalGain(actor);Setting(slider)=gain/2;Value(slider)=Mathf.RoundToInt(gain*100);slider.SetBar(Setting(slider));slider.SetBarScaleInstant();shown=Value(slider);placed=true;}
             if(!me&&Value(slider)!=shown){shown=Value(slider);NativeCabaretVoice.SetLocalGain(actor,shown/100f);}
-            var voice=NativeCabaretVoice.Current;slider.ExtraBarSet((voice?voice.LevelOf(actor):0)*5f);
-            var p=StageRoles.Player(actor);string kind=(string)p?["role"]?["kind"]??"guest";int all=(int?)p?["gain"]??100;
+            var voice=NativeCabaretVoice.Current;float level=voice?voice.LevelOf(actor):0;slider.ExtraBarSet(level*5f);
+            if(talk){bool speaking=level>.02f;if(talk.enabled!=speaking)talk.enabled=speaking;}
+            if(Time.unscaledTime<nextText&&hostTools==Hosting(me))return;
+            nextText=Time.unscaledTime+.25f;
+            var p=StageRoles.Player(actor);string kind=PlayerList.Role(p);int all=(int?)p?["gain"]??100;var teams=PlayerList.Teams;int team=PlayerList.TeamOf(teams,actor);
             string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+actor;
             name=name.Replace('\n',' ').Replace('\r',' ').Replace('\t',' ');
-            nameText.text=name;slider.elementName=name; // Keep native accessibility/focus naming, without its cramped visual label.
-            roleText.text=RoleName(kind)+(me?L.T(" · вы"):"")+(all<100?"\n"+(all==0?L.T("Заглушён"):L.T("Всем ")+all+"%") : "");
-            roleText.color=all<100?new Color(1,.65f,.4f):kind=="host"?new Color(1,.82f,.45f):kind=="dj"?new Color(.4f,.88f,.82f):kind=="operator"?new Color(.57f,.76f,1):new Color(.65f,.69f,.73f);
-            bool host=(string)StageRoles.Mine?["role"]?["kind"]=="host"&&!me&&NativeCabaretClient.QuestDefs!=null;
+            slider.elementName=name; // Keep native accessibility/focus naming, without its cramped visual label.
+            DeskKit.Say(nameText,name);DeskKit.Tint(nameText,me?DeskKit.Gold:DeskKit.Ink);
+            string where=PlayerList.Where(p);
+            string line=(kind=="guest"?(team==0?L.T("Гость"):PlayerList.Short(PlayerList.TeamLabel(teams,team),14)):RoleName(kind))+(me?L.T(" · вы"):"")+(where.Length>0?" · "+where:"")+(all<100?" · "+(all==0?L.T("Заглушён"):L.T("Всем ")+all+"%"):"");
+            DeskKit.Say(roleText,line);DeskKit.Tint(roleText,all<100?new Color(1,.65f,.4f):RoleColour(kind));
+            DeskKit.Tint(stripe,kind=="guest"?DeskKit.TeamColour(team):RoleColour(kind));
+            DeskKit.Tint(band,me?DeskKit.Faded(DeskKit.Gold,.10f):Index%2==0?DeskKit.Panel:new Color(0,0,0,0));
+            int? points=PlayerList.Points(actor);
+            DeskKit.Say(scoreText,points!=null?points.ToString():NativeCabaretClient.Quest!=null&&kind!="guest"?"":"—");DeskKit.Tint(scoreText,points>0?DeskKit.Gold:DeskKit.Dim);
+            DeskKit.Say(pingText,PlayerList.PingText(p));DeskKit.Tint(pingText,PlayerList.PingColour(p));
+            bool host=Hosting(me);
             if(host!=hostTools||(host&&tools.Count==0))
             {
                 hostTools=host;foreach(var t in tools)if(t)Destroy(t);tools.Clear();
-                if(host&&template){float x=132;
-                    foreach(var (text,width,action) in new (string,float,UnityAction)[]{
-                        ("−",22,()=>Host(new JObject{{"do","gain"},{"actor",actor},{"gain",Mathf.Max(0,((int?)StageRoles.Player(actor)?["gain"]??100)-20)}})),
-                        ("+",22,()=>Host(new JObject{{"do","gain"},{"actor",actor},{"gain",Mathf.Min(100,((int?)StageRoles.Player(actor)?["gain"]??100)+20)}})),
-                        (L.T("В зал"),42,()=>Host(new JObject{{"do","home"},{"actor",actor}})),
-                        (L.T("Выгнать"),56,()=>Host(new JObject{{"do","remove"},{"actor",actor}}))}){
-                        var button=Instantiate(template,transform,false);button.resizeButton=false;CabaretPauseMenu.SetAction(button,text,action);
-                        var rect=(RectTransform)button.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);rect.localScale=Vector3.one;rect.sizeDelta=new Vector2(width,22);
-                        CabaretPauseMenu.Pin(rect,new Vector3(x+rect.pivot.x*width,(rect.pivot.y-.5f)*22,0));
-                        var label=button.GetComponentInChildren<TextMeshProUGUI>(true);label.enableAutoSizing=false;label.fontSize=11;label.margin=Vector4.zero;label.textWrappingMode=TextWrappingModes.NoWrap;label.alignment=TextAlignmentOptions.Center;label.raycastTarget=false;label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=label.rectTransform.offsetMax=Vector2.zero;
+                if(host&&template){float x=ToolsX;
+                    foreach(var (text,width,action,danger) in new (string,float,UnityAction,bool)[]{
+                        ("−",22,()=>Host(new JObject{{"do","gain"},{"actor",actor},{"gain",Mathf.Max(0,((int?)StageRoles.Player(actor)?["gain"]??100)-20)}}),false),
+                        ("+",22,()=>Host(new JObject{{"do","gain"},{"actor",actor},{"gain",Mathf.Min(100,((int?)StageRoles.Player(actor)?["gain"]??100)+20)}}),false),
+                        (L.T("В зал"),44,()=>Host(new JObject{{"do","home"},{"actor",actor}}),false),
+                        (L.T("Выгнать"),62,()=>{if(roster)roster.AskKick(actor);},true)}){
+                        var button=CabaretRoster.SmallButton(template,transform,text,width,x,0,action);if(danger)button.colorNormal=DeskKit.Hot;
                         x+=width+4;tools.Add(button.gameObject);
                     }
                 }
             }
+            // A host: nothing to remove (the world refuses it).
+            if(tools.Count==4&&tools[3]&&tools[3].activeSelf!=(kind!="host"))tools[3].SetActive(kind!="host");
         }
+        static bool Hosting(bool me)=>!me&&(string)StageRoles.Mine?["role"]?["kind"]=="host"&&NativeCabaretClient.QuestDefs!=null;
     }
 
     internal sealed class CabaretRoster : MonoBehaviourPunCallbacks
@@ -309,18 +326,21 @@ namespace StarlightCabaret
         // The pop-up page is laid out for one sentence, and its body holds two rows. A room of sixty needs a list:
         // the header goes up and gets smaller, the buttons go down, and seven rows take the middle of the screen
         // (the same arrangement as the quest console).
-        TextMeshProUGUI hostHeading;
-        RectTransform list; const float ListRow = 32f; const int ListCapacity = 8;
+        TextMeshProUGUI hostHeading,legend;
+        RectTransform list; const float ListRow = 32f; const int ListCapacity = 8; const float VolumeScale = .7f;
         void Arrange()
         {
             var area = popup.bodyTextMesh.rectTransform;
             list = new GameObject("Roster list", typeof(RectTransform)).GetComponent<RectTransform>(); list.SetParent(area, false);
             list.anchorMin = list.anchorMax = new Vector2(.5f, 1f); list.pivot = new Vector2(.5f, 1f); list.sizeDelta = new Vector2(620f, ListCapacity * ListRow); list.anchoredPosition = new Vector2(0, 70f);
-            foreach(var (text,x,width) in new (string,float,float)[]{(L.T("Игрок"),-268,172),(L.T("Роль"),-91,86),(L.T("Громкость у вас"),0,120),(L.T("Для всех"),132,150)}) {
-                var label=RowText(list,popup.bodyTextMesh,"Column "+text,x,width,10);label.text=text;label.color=new Color(.58f,.64f,.7f);
+            foreach(var (text,x,width,right) in new (string,float,float,bool)[]{(L.T("Игрок"),NativeRosterRow.NameX,NativeRosterRow.NameW,false),(L.T("Очки"),NativeRosterRow.ScoreX,NativeRosterRow.ScoreW,true),(L.T("Пинг"),NativeRosterRow.PingX,NativeRosterRow.PingW,true),(L.T("Громкость у вас"),NativeRosterRow.VolumeX,160,false),(L.T("Ведущему"),NativeRosterRow.ToolsX,150,false)}) {
+                var label=RowText(list,popup.bodyTextMesh,"Column "+text,x,width,10);label.text=text.ToUpper();label.color=new Color(.58f,.64f,.7f);label.characterSpacing=4;if(right)label.alignment=TextAlignmentOptions.MidlineRight;
                 label.rectTransform.anchorMin=label.rectTransform.anchorMax=new Vector2(.5f,1);label.rectTransform.anchoredPosition=new Vector2(x,14);label.rectTransform.sizeDelta=new Vector2(width,20);
-                if(text==L.T("Для всех"))hostHeading=label;
+                if(text==L.T("Ведущему"))hostHeading=label;
             }
+            var rule=DeskKit.Box("Header rule",list,0,0,620,1,DeskKit.Line).rectTransform;rule.anchorMin=rule.anchorMax=new Vector2(.5f,1);rule.pivot=new Vector2(.5f,.5f);rule.anchoredPosition=new Vector2(0,3);
+            legend=RowText(list,popup.bodyTextMesh,"Legend",-310,620,10.5f);legend.color=new Color(.55f,.6f,.66f);legend.alignment=TextAlignmentOptions.MidlineRight;
+            legend.rectTransform.anchorMin=legend.rectTransform.anchorMax=new Vector2(.5f,1);legend.rectTransform.anchoredPosition=new Vector2(-310,-ListCapacity*ListRow-10);legend.rectTransform.sizeDelta=new Vector2(620,16);
             var title = popup.GetComponent<MenuPage>().menuHeader; title.rectTransform.anchoredPosition += Vector2.up * 74f; title.enableAutoSizing = false; title.fontSize *= .62f; title.textWrappingMode = TextWrappingModes.NoWrap;
             popup.okButton.transform.localPosition += Vector3.down * 96f; next.transform.localPosition += Vector3.down * 96f; previous.transform.localPosition += Vector3.down * 96f;
         }
@@ -339,12 +359,62 @@ namespace StarlightCabaret
             return label;
         }
 
+        static Image Centred(Image image,float x,float y){var r=image.rectTransform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2(x+(x<0&&r.sizeDelta.x<20?r.sizeDelta.x/2:0),y);return image;}
+        /// A small stock button (the pop-up's own OK button, unscaled, its label at 11) for the rows and the kick bar.
+        internal static MenuButton SmallButton(MenuButton template,Transform parent,string text,float width,float x,float y,UnityAction action)
+        {
+            var button=Instantiate(template,parent,false);button.resizeButton=false;CabaretPauseMenu.SetAction(button,text,action);
+            var rect=(RectTransform)button.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);rect.localScale=Vector3.one;rect.sizeDelta=new Vector2(width,22);
+            CabaretPauseMenu.Pin(rect,new Vector3(x+rect.pivot.x*width,y+(rect.pivot.y-.5f)*22,0));
+            var label=button.GetComponentInChildren<TextMeshProUGUI>(true);label.enableAutoSizing=false;label.fontSize=11;label.margin=Vector4.zero;label.textWrappingMode=TextWrappingModes.NoWrap;label.alignment=TextAlignmentOptions.Center;label.raycastTarget=false;label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=label.rectTransform.offsetMax=Vector2.zero;
+            return button;
+        }
+        // ---- «Выгнать» (2.30): a bar over the list's last two rows asks «Точно выгнать <имя>?», with a reason to pick
+        // (optional; sent as a code, the one removed reads it in their own language) and «Выгнать» / «Отмена».
+        int kickActor;string kickReason="";RectTransform kickBar;TextMeshProUGUI kickLine,kickNote;readonly List<(MenuButton button,string code)> kickChips=new List<(MenuButton,string)>();
+        internal void AskKick(int actor)
+        {
+            if(!list)return;kickActor=actor;kickReason="";
+            if(!kickBar)
+            {
+                kickBar=DeskKit.Node("Kick bar",list,0,0,624,2*ListRow+6);kickBar.anchorMin=kickBar.anchorMax=new Vector2(.5f,1);kickBar.pivot=new Vector2(.5f,.5f);kickBar.anchoredPosition=new Vector2(0,-ListCapacity*ListRow+ListRow+3);
+                Centred(DeskKit.Box("Back",kickBar,0,0,624,2*ListRow+6,new Color(.07f,.06f,.07f,.97f)),0,0).raycastTarget=true;
+                Centred(DeskKit.Box("Edge",kickBar,0,0,624,1,DeskKit.Hot),0,ListRow+3);
+                kickLine=RowText(kickBar,popup.bodyTextMesh,"Kick question",-300,600,14);kickLine.rectTransform.anchoredPosition=new Vector2(-300,18);kickLine.color=DeskKit.Ink;
+                kickNote=RowText(kickBar,popup.bodyTextMesh,"Kick note",-300,600,9.5f);kickNote.rectTransform.anchoredPosition=new Vector2(-300,-16);kickNote.alignment=TextAlignmentOptions.MidlineRight;kickNote.color=DeskKit.Dim;
+                var go=SmallButton(popup.okButton,kickBar,L.T("Выгнать"),70,150,18,()=>{int a=kickActor;CloseKick();if(a!=0)PlayerList.Kick(a,kickReason);});go.colorNormal=DeskKit.Hot;
+                SmallButton(popup.okButton,kickBar,L.T("Отмена"),64,226,18,CloseKick);
+            }
+            foreach(var c in kickChips)if(c.button)Destroy(c.button.gameObject);kickChips.Clear();
+            if(NativeCabaretClient.Implements("kick"))
+            {
+                float x=-300;foreach(var code in PlayerList.Reasons){string label=PlayerList.ReasonText(code);float w=Mathf.Max(54,label.Length*6.2f+12);string c=code;
+                    var chip=SmallButton(popup.okButton,kickBar,label,w,x,-16,()=>{kickReason=c;Paint();});kickChips.Add((chip,code));x+=w+4;}
+            }
+            kickBar.gameObject.SetActive(true);kickBar.SetAsLastSibling();Paint();
+            string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+actor;
+            DeskKit.Say(kickLine,L.T("Точно выгнать ")+PlayerList.Short(name.Replace('\n',' '),24)+"?");
+            kickLine.rectTransform.sizeDelta=new Vector2(440,kickLine.rectTransform.sizeDelta.y);
+            DeskKit.Say(kickNote,NativeCabaretClient.Implements("kick")?L.T("вернуться сможет через 5 мин"):L.T("сможет сразу вернуться"));
+            Wire();
+        }
+        void Paint(){foreach(var c in kickChips)if(c.button)c.button.colorNormal=c.code==kickReason?DeskKit.Gold:new Color(.7f,.76f,.82f);}
+        void CloseKick(){kickActor=0;if(kickBar)kickBar.gameObject.SetActive(false);Wire();}
+        void Wire(){if(popup)popup.GetComponent<MenuPage>().WireVerticalNavigation();}
+
         void Refresh()
         {
             if (!popup) return;
-            var players = CabaretNetwork.Players.OrderBy(p => p.ActorNumber).ToArray();
+            // On the Event Server (2.30): the stage staff first (host, DJ, operator: whom to look for), then the guests by the
+            // evening's points (the list doubles as the table), then by name. Elsewhere: as they came.
+            var players = NativeCabaretClient.Active
+                ? CabaretNetwork.Players.OrderBy(p => PlayerList.Rank(PlayerList.Role(StageRoles.Player(p.ActorNumber)))).ThenByDescending(p => PlayerList.Points(p.ActorNumber) ?? 0)
+                    .ThenBy(p => NativeCabaretClient.NameFor(p.ActorNumber) ?? "", StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.ActorNumber).ToArray()
+                : CabaretNetwork.Players.OrderBy(p => p.ActorNumber).ToArray();
             bool hosting = (string)StageRoles.Mine?["role"]?["kind"] == "host";
             if(hostHeading)hostHeading.gameObject.SetActive(hosting);
+            if(legend)DeskKit.Say(legend,(NativeCabaretClient.Implements("ping")?L.T("пинг: до ")+PlayerList.PingGood+L.T(" мс хорошо · до ")+PlayerList.PingFair+L.T(" терпимо · выше — плохо"):L.T("пинг: этот сервер его не показывает"))+L.T(" · полоска — цвет команды · точка — говорит"));
+            if(kickActor!=0&&!players.Any(p=>p.ActorNumber==kickActor))CloseKick();
             var body = popup.bodyTextMesh;
             var area = list ? list : body.rectTransform;
             float rowHeight = list ? ListRow : 36f;
@@ -392,18 +462,27 @@ namespace StarlightCabaret
                         var stock=volume.GetComponent<MenuSliderPlayerMicGain>();if(stock)DestroyImmediate(stock);
                         foreach(var kick in volume.GetComponentsInChildren<MenuButtonKick>(true))kick.gameObject.SetActive(false);
                         var slider=volume.GetComponent<MenuSlider>();var vr=(RectTransform)volume.transform;
-                        vr.anchorMin=vr.anchorMax=new Vector2(.5f,.5f);vr.localScale=Vector3.one*.8f;
+                        vr.anchorMin=vr.anchorMax=new Vector2(.5f,.5f);vr.localScale=Vector3.one*VolumeScale;
                         // Align the real native volume bar after its name slot; names and roles have their own stable columns.
                         var corners=new Vector3[4];slider.elementNameText.rectTransform.GetWorldCorners(corners);
                         float nameRight=volume.transform.InverseTransformPoint(corners[2]).x;
                         float nameCenterY=volume.transform.InverseTransformPoint((corners[0]+corners[2])*.5f).y;
-                        vr.anchoredPosition=new Vector2(-nameRight*.8f,-nameCenterY*.8f);slider.elementNameText.enabled=false;
+                        // (2.30) Smaller, its «<» arrow at the «Громкость у вас» column: the points and the ping sit left of it.
+                        float arrow=slider.GetComponentsInChildren<RectTransform>(true).Where(r=>r!=vr).Select(r=>{r.GetWorldCorners(corners);return volume.transform.InverseTransformPoint(corners[0]).x;}).DefaultIfEmpty(nameRight).Where(x=>x>=nameRight-1).Min();
+                        vr.anchoredPosition=new Vector2(NativeRosterRow.VolumeX-arrow*VolumeScale,-nameCenterY*VolumeScale);slider.elementNameText.enabled=false;
+                        // The stock frame round the name slot and the bar would run over the points and the ping: not drawn (the DJ desk does the same).
+                        foreach(var g in volume.GetComponentsInChildren<Graphic>(true)){if(g is TextMeshProUGUI)continue;g.rectTransform.GetWorldCorners(corners);if(volume.transform.InverseTransformPoint(corners[0]).x<nameRight-1)g.enabled=false;}
                         if(player.IsLocal)volume.SetActive(false);
+                        var band=Centred(DeskKit.Box("Band",row.transform,0,0,624,ListRow-2,new Color(0,0,0,0)),0,0);band.transform.SetAsFirstSibling();
+                        var stripe=Centred(DeskKit.Box("Team stripe",row.transform,0,0,3,ListRow-8,DeskKit.Dim),-310,0);
                         var face=new GameObject("Avatar",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();face.transform.SetParent(row.transform,false);face.texture=Portraits();face.raycastTarget=false;
-                        face.rectTransform.anchorMin=face.rectTransform.anchorMax=new Vector2(.5f,.5f);face.rectTransform.sizeDelta=new Vector2(22,22);face.rectTransform.anchoredPosition=new Vector2(-288,0);
-                        var nameText=RowText(row.transform,body,"Player name",-268,172,14);
-                        var roleText=RowText(row.transform,body,"Player role",-91,86,10);
-                        row.AddComponent<NativeRosterRow>().Bind(player.ActorNumber,slider,popup.okButton,nameText,roleText);
+                        face.rectTransform.anchorMin=face.rectTransform.anchorMax=new Vector2(.5f,.5f);face.rectTransform.sizeDelta=new Vector2(22,22);face.rectTransform.anchoredPosition=new Vector2(-293,0);
+                        var talk=Centred(DeskKit.Box("Speaking",row.transform,0,0,7,7,DeskKit.Go),-284,-8);talk.enabled=false;
+                        var nameText=RowText(row.transform,body,"Player name",NativeRosterRow.NameX,NativeRosterRow.NameW,13.5f);nameText.rectTransform.anchoredPosition=new Vector2(NativeRosterRow.NameX,6);
+                        var roleText=RowText(row.transform,body,"Player role",NativeRosterRow.NameX,NativeRosterRow.NameW,10);roleText.rectTransform.anchoredPosition=new Vector2(NativeRosterRow.NameX,-8);
+                        var scoreText=RowText(row.transform,body,"Player score",NativeRosterRow.ScoreX,NativeRosterRow.ScoreW,16);scoreText.alignment=TextAlignmentOptions.MidlineRight;
+                        var pingText=RowText(row.transform,body,"Player ping",NativeRosterRow.PingX,NativeRosterRow.PingW,11);pingText.alignment=TextAlignmentOptions.MidlineRight;
+                        row.AddComponent<NativeRosterRow>().Bind(player.ActorNumber,slider,popup.okButton,nameText,roleText,scoreText,pingText,stripe,band,talk,this);
                     }
                     else if (player.IsLocal)
                     {
@@ -424,6 +503,7 @@ namespace StarlightCabaret
                 }
                 var nameLabel=player.IsLocal&&!NativeCabaretClient.Active?row.GetComponentInChildren<TextMeshProUGUI>():null;
                 if(nameLabel){string name=NativeCabaretClient.Active?NativeCabaretClient.NameFor(player.ActorNumber):player.NickName;if(string.IsNullOrWhiteSpace(name))name=string.IsNullOrWhiteSpace(player.NickName)?$"Player {player.ActorNumber}":player.NickName;nameLabel.text=name+(player.IsLocal?" (you)":"");}
+                var nativeRow=row.GetComponent<NativeRosterRow>();if(nativeRow)nativeRow.Index=i;
                 var avatarImage=row.transform.Find("Avatar")?.GetComponent<RawImage>();
                 if(avatarImage){int preset=NativeCabaretClient.Active?NativeCabaretClient.CostumeFor(player.ActorNumber):0;if(player.IsLocal&&preset==0){int selected=CabaretPlugin.Active?.Wardrobe?.Selected??1;preset=ChristmasWardrobe.Allowed(selected)?selected:1;}int index=Mathf.Clamp(preset-1,0,ChristmasWardrobe.Options.Count-1);avatarImage.uvRect=new Rect((float)index/ChristmasWardrobe.Options.Count,0,1f/ChristmasWardrobe.Options.Count,1);}
                 var rect = (RectTransform)row.transform;
