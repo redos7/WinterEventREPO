@@ -767,6 +767,8 @@ pub struct Room {
     fireworks_seconds: u8,
     /// (2.30) The host's hall hush and stage lock (host_hall.rs); not checkpointed.
     host_hall: HostHall,
+    /// (2.31) The karaoke evening (karaoke.rs); not checkpointed.
+    karaoke: Karaoke,
     dj_track: Option<DjTrack>,
     /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
     dj_track_at: Option<u64>,
@@ -917,6 +919,7 @@ impl Room {
             fireworks_until: 0,
             fireworks_seconds: default_fireworks_seconds(),
             host_hall: HostHall::default(),
+            karaoke: Karaoke::default(),
             dj_track: None,
             dj_track_at: None,
             hall: HallLightState::default(),
@@ -1105,6 +1108,7 @@ impl Room {
         self.activities.detach(actor);
         self.quest_leave(actor, &p.name);
         self.screen_leave(actor);
+        self.karaoke_leave(actor);
         self.physics.remove_body(p.body);
         self.revision += 1;
         Ok(())
@@ -1540,6 +1544,7 @@ impl Room {
                 p.hand_prop = Some((grab.prop, self.tick));
             }
         }
+        self.karaoke_step();
         self.screen_step();
         self.activities.step(&self.map, self.tick);
         self.train_timetable();
@@ -2152,7 +2157,7 @@ impl Room {
             // While the hall is turned down every row says how loud it is heard (100: not covered). The adapter's patches
             // never remove a key, so a row that stopped being hushed must say 100 rather than drop it; back at 100 for
             // everybody the key is left out and clients go by host_hall.hush (100: nobody hushed).
-            if self.host_hall.hush < 100 {
+            if self.effective_hush() < 100 {
                 row["hushed"] = json!(self.hushed(*actor).unwrap_or(100));
             }
             // On the express: where in it (motion.rs). Absent elsewhere and on older worlds.
@@ -2171,6 +2176,9 @@ impl Room {
         let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","throw","throw_aim","colors","screen","tick_input","deck","crawl","hall_lights_dj"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         state["host_hall"] = self.host_hall_snapshot();
+        // 2.31: the karaoke evening (karaoke.rs); older worlds leave both out (the client then hides karaoke).
+        state["karaoke"] = self.karaoke_snapshot();
+        state["karaoke_notes"] = self.karaoke_notes_snapshot();
         state["props"] = Value::Array(props);
         // 2.30: the host may look in on a quest room («Туда», host_visit.rs); older worlds leave this out.
         state["host_visit"] = json!(true);
@@ -3118,6 +3126,7 @@ include!("tidy.rs");
 include!("quest.rs");
 include!("screen_video.rs");
 include!("host_visit.rs");
+include!("karaoke.rs");
 
 #[cfg(test)]
 mod grounds_survey {
@@ -3405,3 +3414,6 @@ mod fence_tests;
 #[cfg(test)]
 #[path = "host_hall_tests.rs"]
 mod host_hall_tests;
+#[cfg(test)]
+#[path = "karaoke_tests.rs"]
+mod karaoke_tests;

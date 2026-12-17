@@ -475,6 +475,8 @@ pub enum QuestCommand {
     HallHush { level: u8 },
     /// (2.30) Only the host and the DJ on the stage (host_hall.rs STAGE_ALLOWED) while on.
     StageLock { on: bool },
+    /// (2.31) The karaoke evening (karaoke.rs): `{"do":"karaoke","k":{"op":...}}`, from anybody (each op checks its own role).
+    Karaoke { k: KaraokeCommand },
 }
 /// The evening as it is checkpointed (see `Room::saved`): the clock, team names, results, and people by
 /// name with their team and score. Actor numbers do not survive a restart, or even a reconnect; a name
@@ -1007,6 +1009,8 @@ impl Room {
         }
     }
     pub fn quest_command(&mut self, actor: i32, command: QuestCommand) -> Result<()> {
+        // (2.31) Karaoke: guests ask, vote and react too; its own permissions (karaoke.rs).
+        let command = match command { QuestCommand::Karaoke { k } => return self.karaoke_command(actor, k), c => c };
         if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
             return Err("host_required".into());
         }
@@ -1282,6 +1286,7 @@ impl Room {
             QuestCommand::SnowFight { level } => return self.snow_fight(actor, level),
             QuestCommand::HallHush { level } => return self.hall_hush(actor, level),
             QuestCommand::StageLock { on } => return self.stage_lock(actor, on),
+            QuestCommand::Karaoke { .. } => unreachable!("handled above"),
         }
         self.revision += 1;
         Ok(())
