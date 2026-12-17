@@ -119,11 +119,12 @@ fn the_hush_covers_the_hall_on_foot_and_seated_not_the_stage_staff_or_the_outsid
     let hushed: Vec<i32> = (1..=7).filter(|a| h.r.hushed(*a).is_some()).collect();
     assert_eq!(hushed, vec![2, 6, 7], "the hall's floor only: not the host, the DJ, the stage, the outside");
     assert_eq!(h.row(2)["hushed"], 25);
+    assert!([1, 3, 4, 5].iter().all(|a| h.row(*a)["hushed"] == 100), "the others' rows say 100 while the hall is down");
     assert_eq!(h.r.snapshot()["host_hall"]["hush"], 25);
     // Walking out of the hall and back: the next snapshot says so.
     h.put(2, 0., 0.9, -8.5);
     h.tick(&[]);
-    assert!(h.row(2).get("hushed").is_none(), "left the hall");
+    assert_eq!(h.row(2)["hushed"], 100, "left the hall: said, not dropped (patches never remove a key)");
     h.put(2, 0., 0.9, -7.0);
     h.tick(&[]);
     assert_eq!(h.row(2)["hushed"], 25, "back in");
@@ -140,7 +141,7 @@ fn the_hush_covers_the_hall_on_foot_and_seated_not_the_stage_staff_or_the_outsid
     h.hush(0);
     assert_eq!(h.r.hushed(2), Some(0));
     h.hush(100);
-    assert!((1..=7).all(|a| h.r.hushed(a).is_none()));
+    assert!((1..=7).all(|a| h.r.hushed(a).is_none() && h.row(a).get("hushed").is_none()), "back to normal: host_hall.hush 100 says it");
     let guest: QuestCommand = serde_json::from_value(json!({"do":"hall_hush","level":0})).unwrap();
     assert!(h.r.quest_command(2, guest).is_err() && h.r.host_hall.hush == 100);
     assert!(h.r.hall_hush(1, 101).is_err());

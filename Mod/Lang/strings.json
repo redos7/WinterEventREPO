@@ -2612,13 +2612,49 @@
    "ru": "Сцена закрыта ведущим — вас проводили в зал",
    "en": "The host has closed the stage — you were shown back into the hall"
   },
+  "hosthall.2e53ebb5": {
+   "ru": "Ведущий приглушил зал: голоса {0}%",
+   "en": "The host turned the hall down: voices {0}%"
+  },
+  "hosthall.31523a40": {
+   "ru": "Закрыть сцену",
+   "en": "Close stage"
+  },
+  "hosthall.45ecf847": {
+   "ru": "Голоса в зале снова как обычно",
+   "en": "Voices in the hall are back to normal"
+  },
   "hosthall.4ae50d30": {
    "ru": "Закрыть",
    "en": "Close"
   },
+  "hosthall.60c18a03": {
+   "ru": "кроме ведущего, диджея и тех, кто на сцене",
+   "en": "not the host, the DJ or anyone on stage"
+  },
+  "hosthall.66409902": {
+   "ru": "Зал без голосов — так решил ведущий",
+   "en": "The host has muted the hall's voices"
+  },
+  "hosthall.6baba196": {
+   "ru": "Тихо",
+   "en": "Mute"
+  },
+  "hosthall.7175812e": {
+   "ru": "Открыть сцену",
+   "en": "Open stage"
+  },
+  "hosthall.91acce23": {
+   "ru": "Открыта — заходят все",
+   "en": "Open — anyone may go up"
+  },
   "hosthall.b858f739": {
    "ru": "Сцена закрыта ведущим",
    "en": "The stage is closed by the host"
+  },
+  "hosthall.c3c1ba06": {
+   "ru": "ЗАЛ",
+   "en": "HALL"
   },
   "hosthall.c9e9b18a": {
    "ru": "Ведущий выключил голоса в зале",
@@ -2627,6 +2663,14 @@
   "hosthall.eaa4a844": {
    "ru": "СЦЕНА ЗАКРЫТА",
    "en": "STAGE CLOSED"
+  },
+  "hosthall.ecc37f53": {
+   "ru": "Закрыта — только ведущий и диджей",
+   "en": "Closed — host and DJ only"
+  },
+  "hosthall.edcabdd2": {
+   "ru": "Голоса гостей",
+   "en": "Guests' voices"
   },
   "hosthall.f40519a2": {
    "ru": "СЦЕНА ОТКРЫТА",
