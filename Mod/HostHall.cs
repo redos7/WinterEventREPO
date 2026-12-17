@@ -74,7 +74,7 @@ namespace StarlightCabaret
     [DefaultExecutionOrder(16100)]
     internal sealed class HostHallView:MonoBehaviour
     {
-        GameObject rope;readonly List<Object> owned=new List<Object>();TextMeshProUGUI sign,word;float wordUntil;string wordText="";int lastWarp=-1;float nearAt=-10;
+        GameObject rope;readonly List<Object> owned=new List<Object>();TextMeshProUGUI sign,word;float wordUntil;string wordText="";int lastWarp=-1;bool wasNear;
         void Update()
         {
             bool live=NativeCabaretClient.Viewing&&HostHall.Supported;
@@ -88,10 +88,11 @@ namespace StarlightCabaret
             sign.text=mine>=100?"":mine<=0?L.T("Ведущий выключил голоса в зале"):L.F("Ведущий сделал зал тише: голоса {0}%",mine);
             sign.enabled=mine<100&&!QuestConsole.DeskOpen;
             // The word at the rope: pushing against it, or set down from the stage when it locked (or the role went).
+            // (Whatever my role was a frame ago: the role and the set-down can come in one state.)
             var me=StageRoles.Mine;var at=StageRoles.V(me?["position"])-CabaretPlugin.Origin;var flat=new Vector2(at.x,at.z);var probe=flat;var still=Vector2.zero;
-            if(HostHall.KeptOut&&(HostHall.OnStage(flat)||HostHall.Fence(ref probe,ref still)))nearAt=Time.unscaledTime;
             int warp=(int?)me?["warp"]??-1;
-            if(warp!=lastWarp){if(lastWarp>=0&&HostHall.KeptOut&&Time.unscaledTime-nearAt<1.5f)Say(L.T("Сцена закрыта ведущим — вас проводили в зал"),4);lastWarp=warp;}
+            if(warp!=lastWarp){if(lastWarp>=0&&HostHall.KeptOut&&wasNear)Say(L.T("Сцена закрыта ведущим — вас проводили в зал"),4);lastWarp=warp;}
+            wasNear=me!=null&&Mathf.Abs(at.x)<7.5f&&Mathf.Abs(at.z)<7.5f&&(HostHall.OnStage(flat)||HostHall.Fence(ref probe,ref still));
             if(HostHall.KeptOut&&Time.unscaledTime-HostHall.PushedAt<.3f&&Time.unscaledTime>wordUntil-1.2f)Say(L.T("Сцена закрыта ведущим"),2);
             word.text=wordText;word.enabled=Time.unscaledTime<wordUntil&&!QuestConsole.DeskOpen;
         }
