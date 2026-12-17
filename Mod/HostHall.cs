@@ -21,7 +21,9 @@ namespace StarlightCabaret
         /// May I be on a locked stage (the world's STAGE_ALLOWED, sent along: host and DJ)?
         internal static bool Allowed(int actor){var roles=State?["stage_roles"] as JArray;string role=(string)StageRoles.Player(actor)?["role"]?["kind"]??"guest";return roles!=null&&roles.Any(r=>(string)r==role);}
         internal static bool KeptOut=>Supported&&Locked&&!Allowed(CabaretNetwork.Actor);
-        internal static int MyHush=>(int?)StageRoles.Mine?["hushed"]??100;
+        // From the full row (snapshots and patches), not StageRoles.Mine: the adapter's own-state event 186 carries only a
+        // fixed list of keys to compact clients, and `hushed` is not among them.
+        internal static int MyHush=>(int?)StageRoles.Player(CabaretNetwork.Actor)?["hushed"]??100;
         internal static void Set(int level){if(!Supported)return;NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","hall_hush"},{"level",Mathf.Clamp(level,0,100)}}}});}
         internal static void Lock(bool on){if(!Supported)return;NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","stage_lock"},{"on",on}}}});}
 
@@ -103,7 +105,7 @@ namespace StarlightCabaret
             var canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=5;
             var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
             var font=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t.font)?.font;
-            sign=Label(go.transform,"Hall hushed",font,15,new Color(.9f,.83f,.65f,.85f),new Vector2(1,0),new Vector2(-24,64),TextAlignmentOptions.BottomRight);
+            sign=Label(go.transform,"Hall hushed",font,15,new Color(.9f,.83f,.65f,.85f),new Vector2(1,0),new Vector2(-24,116),TextAlignmentOptions.BottomRight);// above the purse's coins (bottom right, up to ~100)
             word=Label(go.transform,"Stage closed",font,20,new Color(1f,.86f,.62f),new Vector2(.5f,0),new Vector2(0,150),TextAlignmentOptions.Bottom);
         }
         static TextMeshProUGUI Label(Transform parent,string name,TMP_FontAsset font,float size,Color colour,Vector2 anchor,Vector2 at,TextAlignmentOptions align)
