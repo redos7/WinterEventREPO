@@ -1,0 +1,132 @@
+= этот 
+> the 
+= Иначе режьте 
+> Otherwise cut wire 
+= чёрный
+> black
+= <size=70%>Лампы мигают по очереди. На каждую вспышку нажимайте лампу по таблице, по порядку вспышек.</size>
+> <size=70%>The lamps flash one after another. For each flash press the lamp the table gives, in the order of the flashes.</size>
+= Если 
+> If there is exactly one 
+= последний
+> the last one
+= Нажать лампу
+> Press the lamp
+= <size=70%>Посмотрите, какого цвета лампа над рычагами. Поставьте рычаги слева направо, потом потяните ручку.</size>
+> <size=70%>Check the colour of the lamp above the levers. Set the levers left to right, then pull the handle.</size>
+= жёлтых
+> yellow
+= Перекинуть рычаг 
+> Flip lever 
+= Повернуть диск вправо
+> Turn the dial right
+= последний 
+> the last 
+= ДИСК: <b>
+> DIAL: <b>
+= синий
+> blue
+= ЖЁЛТАЯ
+> YELLOW
+= красного
+> red wire
+= <b>ДИСК</b>
+> <b>DIAL</b>
+= <b>РЫЧАГИ</b>
+> <b>LEVERS</b>
+= ПРОВОДА
+> WIRES
+= <color=#55E070>ДИСК ЗАКРЫТ</color>
+> <color=#55E070>DIAL LOCKED</color>
+= Нажать клавишу
+> Press the key
+= белого
+> white wire
+= красных
+> red
+= <b>ЛАМПЫ</b>
+> <b>LAMPS</b>
+= СИНЯЯ
+> BLUE
+= Остановите стрелку на <color=#FF5040>красной метке</color>.
+> Stop the needle on the <color=#FF5040>red mark</color>.
+= чёрных
+> black
+= ЛАМПЫ
+> LAMPS
+= жёлтого
+> yellow wire
+= Если <color=
+> If there is more than one <color=
+= КРАСНАЯ
+> RED
+= Если последняя цифра номера нечётная
+> If the serial's last digit is odd
+= -й
+> th
+= красный
+> red
+= чёрного
+> black wire
+= РЫЧАГИ
+> LEVERS
+= жёлтый
+> yellow
+= Если последний провод 
+> If the last wire is 
+=  ровно один
+>  wire
+= Перерезать провод 
+> Cut wire 
+= </color> больше одного
+> </color> wire
+= <size=60%>Инструкция к сейфу · лист 
+> <size=60%>Safe manual · page 
+= <size=70%>Провода считают слева направо. Читайте правила по порядку — первое подходящее, и режьте один провод.</size>
+> <size=70%>Wires count from left to right. Read the rules in order — the first one that fits says which single wire to cut.</size>
+= Если нет ни одного 
+> If there is no 
+= ЗНАКИ
+> SIGNS
+= -й.
+> .
+= <b>ЗНАКИ</b>\n<size=70%>Все четыре знака сейфа есть только в одном столбце. Нажимайте их в порядке этого столбца, сверху вниз.</size>
+> <b>SIGNS</b>\n<size=70%>Only one column has all four of the safe's signs. Press them in that column's order, top to bottom.</size>
+= белых
+> white
+= <size=70%>Если в номере есть гласная (А или Е) — правый столбец.</size>
+> <size=70%>If the serial has a vowel (A or E), use the right column.</size>
+= Потянуть ручку
+> Pull the handle
+= <size=70%>Диск у сейфа крутят на ощупь, а где он — видно на манометре здесь, на стене. Скажите, куда и сколько крутить; на нужном числе — засов.</size>
+> <size=70%>The dial at the safe is turned blind; where it points shows on the gauge here on the wall. Say which way and how far to turn; on the right number, the bolt.</size>
+= <size=70%>Если последняя цифра номера чётная — всё наоборот.</size>
+> <size=70%>If the serial's last digit is even, flip them all.</size>
+= <b>СЕЙФ</b>\n<size=55%>Правил здесь нет — они в архиве за стеной.\nОписывайте вслух всё, что видите.</size>
+> <b>SAFE</b>\n<size=55%>The rules aren't here — they're in the archive behind the wall.\nDescribe out loud everything you see.</size>
+= вниз
+> down
+= <size=70%>Число — по первой букве номера сейфа:</size>
+> <size=70%>The number goes by the first letter of the serial:</size>
+= <b>ЗА ЭТОЙ СТЕНОЙ — СЕЙФ</b>\n<size=55%>Слушайте, что там видят. Правила — на стенах. Манометр показывает диск.</size>
+> <b>THE SAFE IS BEHIND THIS WALL</b>\n<size=55%>Listen to what they see. The rules are on the walls. The gauge shows the dial.</size>
+= синих
+> blue
+=  — режьте 
+>  — cut 
+= ДИСК
+> DIAL
+= ЗЕЛЁНАЯ
+> GREEN
+= вверх
+> up
+= Задвинуть засов
+> Slide the bolt
+= синего
+> blue wire
+= Повернуть диск влево
+> Turn the dial left
+= <b>ПРОВОДА</b>
+> <b>WIRES</b>
+= \n<i>лист пуст</i>
+> \n<i>blank page</i>

@@ -470,7 +470,7 @@ namespace StarlightCabaret
     /// in the state (snow.fight) like everything else.
     internal static class SnowFight
     {
-        internal static readonly string[] Words = { "выкл", "мягко", "обычно", "жёстко" };
+        internal static readonly string[] Words = { L.T("выкл"), L.T("мягко"), L.T("обычно"), L.T("жёстко") };
         internal static int Level => NativeCabaretClient.Active && (NativeCabaretClient.World?["snow"] as JObject)?["fight"] is JValue v && v.Type == JTokenType.Integer ? (int)v : -1;
         internal static void Set(int level)
         {

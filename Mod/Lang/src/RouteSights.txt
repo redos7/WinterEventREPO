@@ -1,0 +1,38 @@
+= ПОЧТА
+> POST
+= ЛЕДЯНКА
+> ICE HILL
+= Ледянка отвечает фейерверком!
+> Ice Hill answers with fireworks!
+= Мешок с почтой у вас в руках!
+> You've got the mail sack!
+=  снимает мешок с почтой!
+>  grabs the mail sack!
+=    Всего мешков: 
+>    Sacks so far: 
+= +1 монетка за колокол!   (
+> +1 coin for the bell!   (
+=  за поездку)
+>  this ride)
+= Пассажир
+> Passenger
+= Мешок с почтой на кране — схватите его (ЛКМ)!
+> The mail sack is on the crane — grab it (LMB)!
+= В колокол!
+> Hit the bell!
+= Колокола: снежок из ящика (держать E), взять — ЛКМ
+> Bells: a snowball from the box (hold E), pick up with LMB
+=    •   монетки 
+>    •   coins 
+= Ледянка внизу — потяните шнур свистка (ЛКМ)
+> Ice Hill below — pull the whistle cord (LMB)
+= На ящике уже три снежка — берите их рукой (ЛКМ)
+> There are already three snowballs on the box — pick them up (LMB)
+= Снега на снежок не осталось: возьмите те, что лежат
+> No snow left for a snowball: take the ones lying there
+= Снежок на ящике — возьмите его рукой (ЛКМ)
+> The snowball is on the box — pick it up (LMB)
+=    Слепить снежок из ящика
+>    Make a snowball from the box
+= Лепим снежок 
+> Making a snowball 

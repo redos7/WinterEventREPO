@@ -1,0 +1,46 @@
+= Диктуйте цифры
+> Call out the digits
+= Нажимайте по диктовке
+> Press as they call it
+= За мостом 
+> Across the bridge: 
+=  · ждите всех за краем провала
+>  · wait for everyone past the gap
+= Вода пошла · не трогайте трубы
+> Water flowing · hands off the pipes
+= Рецепт 
+> Recipe 
+=  · по одному на стол и отпустить
+>  · one at a time onto the table, then let go
+= Диктуйте номера и цвета
+> Call out the numbers and colours
+= Книги на столики по диктовке
+> Books onto the tables as they're called
+= Знаки 
+> Signs 
+=  · несите фонарь к меткам
+>  · carry the lantern to the marks
+= Галерея видит часть пути. Запоминайте ряды, пока горит свет.
+> The gallery sees part of the path. Memorise the rows while the light is on.
+= При сбросе часть пара уходит в соседний котёл. Договоритесь об очереди.
+> Bleeding sends some steam into the next boiler. Agree on who goes when.
+= Называйте ряд и место вслух. Совпавшие пары остаются открытыми.
+> Call the row and the spot out loud. Matched pairs stay open.
+= Бросайте из-за черты. Прежде чем повторить, дайте попасть каждому.
+> Throw from behind the line. Let everyone hit before anyone goes again.
+= Назовите знак за стеклом. Другая сторона нажимает рамку. Нужно подряд: 
+> Call out the sign behind the glass. The other side presses the frame. In a row: 
+= Поворот меняет и следующее зеркало. Когда луч дойдёт до конца, 
+> A turn also turns the next mirror. When the beam reaches the end, 
+= встаньте на одну плиту.
+> stand on one plate.
+= займите плиты вместе.
+> take the plates together.
+= Перенесите сундук через барьеры и отпустите на постаменте.
+> Carry the chest over the barriers and let go on the pedestal.
+= Кладите по одному продукту по рецепту. При ошибке вернётся только лишний продукт.
+> Put the ingredients down one at a time, as the recipe says. A wrong one comes back by itself.
+= Робот весит 60 кг. Смотрите на нижнюю стрелку и меняйте груз на чашах.
+> The robot weighs 60 kg. Watch the lower needle and change the load on the pans.
+= Слушайте высоту нот. После паузы повторите мелодию каждый на своих колоколах.
+> Listen to the pitch. After the pause, play the tune back, each on your own bells.

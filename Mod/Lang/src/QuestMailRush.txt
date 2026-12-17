@@ -1,0 +1,78 @@
+= <color=#6b5a44>адрес размыт · на весы</color>
+> <color=#6b5a44>address smudged · to the scales</color>
+= Отправлено <b>
+> Sent <b>
+= <b>РАСПОРЯЖЕНИЕ НА ЭТУ НОЧЬ</b>\n<size=80%>
+> <b>ORDERS FOR TONIGHT</b>\n<size=80%>
+= Мельничная
+> Mill
+= мешок
+> sack
+= </b> сегодня — в вагон
+> </b> goes into the wagon tonight
+=  ч</b>
+>  h</b>
+= \nЧасы спешат
+> \nThe clock is fast
+= ШТАМП
+> STAMP
+= <size=70%>весы · штамп</size>
+> <size=70%>scales · stamp</size>
+= \n<color=#7a2a8a>ЗАКАЗНОЕ — на штамп</color>
+> \n<color=#7a2a8a>REGISTERED — needs a stamp</color>
+= \nНовое распоряжение — у стола
+> \nNew orders — at the desk
+= Ячейка района <b>
+> The <b>
+= </b> закрыта: его почта — в ячейку <b>
+> </b> bin is closed: its mail goes into the <b>
+= Штамп: <b>
+> Stamp: <b>
+= Весы: 
+> Scales: 
+= <b>НОЧНАЯ ПОЧТА</b>\n<size=55%>экспресс не ждёт · бирки читают под лампой у ленты · ячейки районов — на галерее · хрупкое не бросать</size>
+> <b>NIGHT POST</b>\n<size=55%>the express won't wait · read the tags under the lamp by the belt · district bins are on the gallery · don't throw fragile items</size>
+= письма
+> letters
+= \nштамп стоит
+> \nstamped
+= >РАЙОН 
+> >DISTRICT 
+= ЗАКАЗНОЕ — ШТАМП · час по вокзальным часам
+> REGISTERED — STAMP · the hour by the station clock
+= хрупкое
+> fragile
+= ПОЧТОВЫЙ ВАГОН · транзит и мешки
+> MAIL WAGON · transit and sacks
+= Липовая
+> Linden
+= шар
+> bauble
+= <b>РАСПОРЯЖЕНИЯ</b>\n<size=70%>на эту ночь пока нет</size>
+> <b>ORDERS</b>\n<size=70%>none for tonight yet</size>
+= На часах 
+> Clock: 
+= <b>МЕШОК</b> · в вагон · вдвоём
+> <b>SACK</b> · into the wagon · two people
+= посылка
+> parcel
+= Район <b>
+> District <b>
+=  кг · 
+>  kg · 
+= \nзаказное: ставьте штамп
+> \nregistered: stamp it
+= ◀ час        час ▶
+> ◀ hour      hour ▶
+= \n<color=#7a2a8a>заказное ✓ штамп</color>
+> \n<color=#7a2a8a>registered ✓ stamped</color>
+= \nпо весу — <b>район 
+> \nby weight — <b>district 
+= Вокзальная
+> Station
+= Соборная
+> Cathedral
+= <b>ТРАНЗИТ</b> · в вагон
+> <b>TRANSIT</b> · into the wagon
+= \n<color=#b02020>ХРУПКОЕ — не бросать</color>
+> \n<color=#b02020>FRAGILE — don't throw</color>

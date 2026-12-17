@@ -102,7 +102,7 @@ namespace StarlightCabaret
 
         Site Make(JObject place, Dictionary<string, JObject> meshes)
         {
-            var site = new Site { Id = (string)place["id"], Title = (string)place["title"], Centre = V(place["centre"]), Radius = (float)place["radius"] };
+            var site = new Site { Id = (string)place["id"], Title = L.T((string)place["title"]), Centre = V(place["centre"]), Radius = (float)place["radius"] };
             site.Root = new GameObject("Place " + site.Id); site.Root.transform.SetParent(transform, false);
             // ---- the building: one mesh, one part per material of the estate
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var subs = new List<List<int>>(); var paints = new List<Material>();
@@ -296,7 +296,7 @@ namespace StarlightCabaret
             else sheet.transform.localRotation = Quaternion.LookRotation(Vector3.down, along);
             sheet.transform.localScale = new Vector3(w, h, 1);
             var r = sheet.GetComponent<MeshRenderer>(); r.sharedMaterial = photo ? PhotoPaint() : PaperPaint(); r.shadowCastingMode = ShadowCastingMode.Off;
-            string text = (string)note["text"];
+            string text = L.T((string)note["text"]);
             if (!photo && !string.IsNullOrEmpty(text) && font)
             {
                 var t = new GameObject("Writing").AddComponent<TMPro.TextMeshPro>(); t.transform.SetParent(sheet.transform, false); t.transform.localPosition = new Vector3(0, 0, -.002f);
@@ -304,7 +304,7 @@ namespace StarlightCabaret
                 t.font = font; t.rectTransform.sizeDelta = new Vector2(w * 100 * .86f, h * 100 * .88f); t.enableAutoSizing = true; t.fontSizeMin = .5f; t.fontSizeMax = 2.4f;
                 t.alignment = TMPro.TextAlignmentOptions.TopLeft; t.color = new Color(.16f, .12f, .1f, .92f); t.text = text; t.enableWordWrapping = true;
             }
-            site.Notes.Add(new Note { At = at, Along = along, Text = photo ? "Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя»." : text, Shown = sheet.transform });
+            site.Notes.Add(new Note { At = at, Along = along, Text = photo ? L.T("Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».") : text, Shown = sheet.transform });
             Notes++;
             return sheet;
         }

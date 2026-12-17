@@ -2,7 +2,7 @@
   "name": "StarlightCabaret",
   "version_number": "2.29.2",
   "website_url": "https://github.com/redos7/WinterEventREPO",
-  "description": "Christmas social world with 30 guests, server-owned native physics, persistent rooms, 22 quest rooms with a host desk, a rideable train on the Frost Line, snowball fights, fires and 43 costumes including 25 guest looks.",
+  "description": "Christmas social world for R.E.P.O. on a dedicated event server (set its address in the config): cabaret stage, 22 quest rooms with a host desk, a rideable train, snowball fights, fires and 43 costumes.",
   "dependencies": [
     "BepInEx-BepInExPack-5.4.2305"
   ]

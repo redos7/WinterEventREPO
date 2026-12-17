@@ -1,0 +1,34 @@
+= <b>ЖИВЫЕ ВЕСЫ</b>\n<size=55%>робот весит 60 кг · встаньте на чаши, ставьте гири · стрелку видно только с галереи — читающий говорит «легче», «тяжелее», «замри»</size>
+> <b>LIVING SCALES</b>\n<size=55%>the robot weighs 60 kg · stand on the pans, add weights · the needle is visible only from the gallery — the reader calls "lighter", "heavier", "freeze"</size>
+= Все этапы пройдены
+> All stages done
+= уравновесьте мешок почты
+> balance the mail sack
+= поднимите корзину: правая чаша тяжелее на <b>
+> lift the basket: the right pan is heavier by <b>
+=  кг</b>
+>  kg</b>
+= уравновесьте тающий лёд
+> balance the melting ice
+= Замрите на 
+> Freeze for 
+=  с, допуск ±
+>  s, tolerance ±
+= \nСтрелку читает: 
+> \nNeedle reader: 
+= на отметке
+> on the mark
+= справа лишние 
+> right side over by 
+= справа не хватает 
+> right side short by 
+= КАЧАЕТ — замрите
+> SWAYING — freeze
+= ◄ отметка: +
+> ◄ mark: +
+= Мешок почты: 
+> Mail sack: 
+= ? кг
+> ? kg
+= \nЛёд тает
+> \nThe ice is melting

@@ -101,16 +101,16 @@ namespace StarlightCabaret {
   static string Help(string role){
    var r=Mine?["role"];int me=CabaretNetwork.Actor;var stage=NativeCabaretClient.World?["stage_roles"];string line;
    if(role=="operator"){int shown=(int?)stage?["broadcast"]??0,following=(int?)r?["follow"]??0;bool flying=(bool?)r?["flying"]==true,hidden=(bool?)r?["hidden"]==true;
-    line="Оператор"+(shown==me?" · <color=#FF6A5A>В ЭФИРЕ</color>":"")+(following>0?" · слежу за "+Clean(NativeCabaretClient.NameFor(following)??("игроком "+following)):"")
-     +" · [F] "+(hidden?"показаться":"невидимость")+" · [Q] "+(flying?"приземлиться":"полёт")+" · [R] "+(shown==me?"снять с эфира":"в эфир")+(flying?" · [Пробел/Ctrl] выше/ниже":"")+" · [Esc] → Оператор";}
-   else if(role=="host")line="Ведущий"+((int?)stage?["microphone"]==me?" · микрофон у вас · [F] вернуть микрофон":" · [F] взять микрофон")+" · [Esc] → «Ведущий»";
+    line=L.T("Оператор")+(shown==me?L.T(" · <color=#FF6A5A>В ЭФИРЕ</color>"):"")+(following>0?L.T(" · слежу за ")+Clean(NativeCabaretClient.NameFor(following)??(L.T("игроком ")+following)):"")
+     +" · [F] "+(hidden?L.T("показаться"):L.T("невидимость"))+" · [Q] "+(flying?L.T("приземлиться"):L.T("полёт"))+" · [R] "+(shown==me?L.T("снять с эфира"):L.T("в эфир"))+(flying?L.T(" · [Пробел/Ctrl] выше/ниже"):"")+L.T(" · [Esc] → Оператор");}
+   else if(role=="host")line=L.T("Ведущий")+((int?)stage?["microphone"]==me?L.T(" · микрофон у вас · [F] вернуть микрофон"):L.T(" · [F] взять микрофон"))+L.T(" · [Esc] → «Ведущий»");
    else return "";
    float since=Time.unscaledTime-NativeCabaretClient.LastErrorAt;
    if(NativeCabaretClient.LastErrorAt>=KeyAt&&NativeCabaretClient.LastErrorAt-KeyAt<3&&since<4)line+="\n<color=#FF8C66>"+Clean(QuestConsole.Refusal(NativeCabaretClient.LastError))+"</color>";
    return line;}
   float nextHelp;string help="";
   void Update(){string role=NativeCabaretClient.Viewing&&Supported?(string)Mine?["role"]?["kind"]:"guest";
-   if(role!="dj"&&Time.unscaledTime>=nextHelp){nextHelp=Time.unscaledTime+.2f;help=Help(role);}else if(role=="dj")help="Диджей";
+   if(role!="dj"&&Time.unscaledTime>=nextHelp){nextHelp=Time.unscaledTime+.2f;help=Help(role);}else if(role=="dj")help=L.T("Диджей");
    if(!helpLabel&&(help.Length>0||role=="dj")){var go=new GameObject("Stage role controls",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler));go.layer=5;go.transform.SetParent(transform,false);go.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;go.GetComponent<Canvas>().sortingOrder=5;var scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;var text=new GameObject("Controls",typeof(RectTransform),typeof(TextMeshProUGUI));text.layer=5;text.transform.SetParent(go.transform,false);helpLabel=text.GetComponent<TextMeshProUGUI>();var template=Resources.FindObjectsOfTypeAll<TextMeshProUGUI>().FirstOrDefault(t=>t!=helpLabel&&t.font);if(template)helpLabel.font=template.font;helpLabel.fontSize=18;helpLabel.color=new Color(.9f,.83f,.65f);helpLabel.raycastTarget=false;var rect=helpLabel.rectTransform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(24,64);rect.sizeDelta=new Vector2(1000,32);helpLabel.alignment=TextAlignmentOptions.BottomLeft;helpLabel.textWrappingMode=TextWrappingModes.NoWrap;helpLabel.overflowMode=TextOverflowModes.Overflow;}
    // The DJ's help line and level are their HUD's (DjHud); the other roles keep the line here.
    bool dj=role=="dj";
@@ -144,12 +144,12 @@ namespace StarlightCabaret {
    if(wanted&&!board)BuildBoard();if(!board)return false;if(board.activeSelf!=wanted)board.SetActive(wanted);
    if(!wanted||Time.unscaledTime<boardNext)return wanted;boardNext=Time.unscaledTime+.5f;
    var rows=((JArray)quest["scores"]).Where(e=>(bool?)e["here"]!=false||(int)e["points"]!=0).Take(16).ToArray();
-   string Row(int i){var e=rows[i];string name=(string)e["name"];if(string.IsNullOrWhiteSpace(name))name="Игрок "+(int)e["actor"];if(name.Length>17)name=name.Substring(0,16)+"…";
+   string Row(int i){var e=rows[i];string name=(string)e["name"];if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+(int)e["actor"];if(name.Length>17)name=name.Substring(0,16)+"…";
     return "<color=#8FA3C8>"+(i+1)+".</color><pos=11%>"+name.Replace("<","‹")+"<pos=84%><color=#FFD15A>"+(int)e["points"]+"</color>";}
-   string title="ОЧКИ ВЕЧЕРА",left=string.Join("\n",Enumerable.Range(0,Mathf.Min(8,rows.Length)).Select(Row)),right=string.Join("\n",Enumerable.Range(8,Mathf.Max(0,rows.Length-8)).Select(Row));
+   string title=L.T("ОЧКИ ВЕЧЕРА"),left=string.Join("\n",Enumerable.Range(0,Mathf.Min(8,rows.Length)).Select(Row)),right=string.Join("\n",Enumerable.Range(8,Mathf.Max(0,rows.Length-8)).Select(Row));
    var hunt=quest["hunt"] as JObject;int goal=(int?)NativeCabaretClient.QuestDefs?["goal"]??12;
-   string note=hunt!=null&&(bool?)hunt["running"]==true?"Поиск: "+QuestRooms.HuntKind(hunt).name+" · найдено "+((JArray)hunt["found"]).Count+" из "+(int)hunt["count"]+" · "+((int?)hunt["remaining"]??0)/60+":"+(((int?)hunt["remaining"]??0)%60).ToString("00"):quest["solved"]!=null?((ulong?)quest["struck"]??0)!=0?"Полночь пробила":"До полуночи: решено "+(int)quest["solved"]+" комнат из "+((int?)quest["goal"]??goal):"Часы усадьбы: "+((int?)quest["minutes"]??0)+" из "+goal;
-   if(rows.Length==0)left="<color=#8FA3C8>Пока никто не заработал очков</color>";
+   string note=hunt!=null&&(bool?)hunt["running"]==true?L.T("Поиск: ")+QuestRooms.HuntKind(hunt).name+L.T(" · найдено ")+((JArray)hunt["found"]).Count+L.T(" из ")+(int)hunt["count"]+" · "+((int?)hunt["remaining"]??0)/60+":"+(((int?)hunt["remaining"]??0)%60).ToString("00"):quest["solved"]!=null?((ulong?)quest["struck"]??0)!=0?L.T("Полночь пробила"):L.T("До полуночи: решено ")+(int)quest["solved"]+L.T(" комнат из ")+((int?)quest["goal"]??goal):L.T("Часы усадьбы: ")+((int?)quest["minutes"]??0)+L.T(" из ")+goal;
+   if(rows.Length==0)left=L.T("<color=#8FA3C8>Пока никто не заработал очков</color>");
    // Room records (2.25): every other eight seconds the board shows the best solve of each room this evening.
    // The board turns its pages every eight seconds: the scores, the room records (2.25), «Меткий стрелок» (2.25 hits).
    // (Not while a hunt runs: then the board is the hunt's.)
@@ -158,19 +158,19 @@ namespace StarlightCabaret {
    int pages=1+(hasRecords?1:0)+(hasMarks?1:0),page=((int)(Time.unscaledTime/8f))%pages;
    if(hasMarks&&page==pages-1)
    {
-    string Mark(int i){var (actor,hits)=marks[i];string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name="Игрок "+actor;if(name.Length>17)name=name.Substring(0,16)+"…";
+    string Mark(int i){var (actor,hits)=marks[i];string name=NativeCabaretClient.NameFor(actor);if(string.IsNullOrWhiteSpace(name))name=L.T("Игрок ")+actor;if(name.Length>17)name=name.Substring(0,16)+"…";
      return (i+1)+". "+name.Replace("<","‹")+"<pos=80%><color=#FFD15A>"+hits+"</color>";}
-    title="МЕТКИЙ СТРЕЛОК";left=string.Join("\n",Enumerable.Range(0,Mathf.Min(8,marks.Count)).Select(Mark));right=string.Join("\n",Enumerable.Range(8,Mathf.Max(0,Mathf.Min(16,marks.Count)-8)).Select(Mark));
-    note="попаданий снежками за вечер: "+marks.Sum(m=>m.hits);
+    title=L.T("МЕТКИЙ СТРЕЛОК");left=string.Join("\n",Enumerable.Range(0,Mathf.Min(8,marks.Count)).Select(Mark));right=string.Join("\n",Enumerable.Range(8,Mathf.Max(0,Mathf.Min(16,marks.Count)-8)).Select(Mark));
+    note=L.T("попаданий снежками за вечер: ")+marks.Sum(m=>m.hits);
    }
    else if(hasRecords&&page==1&&quest["records"] is JObject records)
    {
     var defs=NativeCabaretClient.QuestDefs?["rooms"] as JArray;var all=quest["alltime"] as JObject;
-    var recs=(defs??new JArray()).Where(d=>records[(string)d["id"]] is JObject).Select(d=>{var r=(JObject)records[(string)d["id"]];string team=(string)r["name"];if(string.IsNullOrWhiteSpace(team))team="Команда "+(int)r["team"];if(team.Length>12)team=team.Substring(0,11)+"…";
-     int sec=(int)r["seconds"];string lvl=(string)r["level"]=="hard"?" <color=#FF8A6A>сл</color>":(string)r["level"]=="easy"?" <color=#8FA3C8>лг</color>":"";bool ever=all!=null&&JToken.DeepEquals(all[(string)d["id"]],r);
+    var recs=(defs??new JArray()).Where(d=>records[(string)d["id"]] is JObject).Select(d=>{var r=(JObject)records[(string)d["id"]];string team=(string)r["name"];if(string.IsNullOrWhiteSpace(team))team=L.T("Команда ")+(int)r["team"];if(team.Length>12)team=team.Substring(0,11)+"…";
+     int sec=(int)r["seconds"];string lvl=(string)r["level"]=="hard"?L.T(" <color=#FF8A6A>сл</color>"):(string)r["level"]=="easy"?L.T(" <color=#8FA3C8>лг</color>"):"";bool ever=all!=null&&JToken.DeepEquals(all[(string)d["id"]],r);
      return (string)d["title"]+"<pos=46%>"+team.Replace("<","‹")+"<pos=82%><color=#FFD15A>"+sec/60+":"+(sec%60).ToString("00")+"</color>"+lvl+(ever?" <color=#FFD15A>*</color>":"");}).ToArray();
-    title="РЕКОРДЫ КОМНАТ";left=string.Join("\n",recs.Take(8));right=string.Join("\n",recs.Skip(8).Take(8));
-    note="сл — на сложном · лг — на лёгком · * — рекорд за всё время";
+    title=L.T("РЕКОРДЫ КОМНАТ");left=string.Join("\n",recs.Take(8));right=string.Join("\n",recs.Skip(8).Take(8));
+    note=L.T("сл — на сложном · лг — на лёгком · * — рекорд за всё время");
    }
    if(boardTitle.text!=title)boardTitle.text=title;if(boardNote.text!=note)boardNote.text=note;if(boardLeft.text!=left)boardLeft.text=left;if(boardRight.text!=right)boardRight.text=right;
    BoardText=title+" | "+note+" | "+left.Replace("\n"," / ")+" | "+right.Replace("\n"," / ");

@@ -72,9 +72,9 @@ namespace StarlightCabaret
             }
             if(closest<0)return false;
             int now=Now,show=Read(3),row=closest/4;
-            if(PostRules.Age(now,show)<9){hint="Бис при свечах";return true;}
+            if(PostRules.Age(now,show)<9){hint=L.T("Бис при свечах");return true;}
             int lit=0;foreach(int stamp in touched)if(Fresh(now,stamp,show))lit++;
-            hint=Fresh(now,touched[row],show)?"Этот ряд готов   •   рядов: "+lit+"/3":key+"   Поднять фонари этого ряда   •   рядов: "+lit+"/3";
+            hint=Fresh(now,touched[row],show)?L.T("Этот ряд готов   •   рядов: ")+lit+"/3":key+L.T("   Поднять фонари этого ряда   •   рядов: ")+lit+"/3";
             if(pressed)Write(row,now,touched[row]);
             return true;
         }

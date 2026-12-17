@@ -1,0 +1,86 @@
+= Рассыпать конфетти
+> Scatter confetti
+= Горит
+> Burning
+= Подойдите ближе
+> Come closer
+= белый
+> white
+=    •   клавиша слота  Убрать
+>    •   slot key  Put away
+= Маршмеллоу 
+> Marshmallow 
+= Предмет держит другой игрок
+> Another player is holding it
+=   •  держите над огнём
+>   •  hold it over the fire
+= Товар пока закончился
+> Sold out for now
+= Таких подарков сейчас слишком много в руках у гостей — попробуйте чуть позже
+> Guests are holding too many of these gifts right now — try again a bit later
+=    •   держать 
+>    •   hold 
+=   Зажечь от огня
+>   Light it at the fire
+= Поднесите фитиль к огню
+> Hold the fuse to the fire
+= Поднесите к огню, чтобы зажечь
+> Hold it to the fire to light it
+= Дождитесь, пока огонь догорит
+> Wait for the fire to burn out
+= Освободите место перед собой
+> Make some room in front of you
+= золотистый
+> golden
+= Дождитесь, пока бенгальский огонь догорит
+> Wait for the sparkler to burn out
+= Не хватает монет
+> Not enough coins
+=   Бросить
+>   Throw
+= Сейчас нельзя достать предмет
+> You can't take an item out right now
+= Съесть маршмеллоу
+> Eat the marshmallow
+= теплеет
+> warming
+= Здесь петарды зажигать нельзя
+> No firecrackers here
+= Сначала освободите прилавок
+> Clear the counter first
+= Зажечь огонь
+> Light the fire
+=  — возьмите с прилавка
+>  — take it from the counter
+= Горит! Встряхните, чтобы задуть
+> It's burning! Shake it to blow it out
+=   Открыть пачку
+>   Open the pack
+=   Поджарить
+>   Toast
+= Посмотрите на свободное место перед собой
+> Look at a free spot in front of you
+= Поднесите маршмеллоу к огню
+> Hold the marshmallow to the fire
+=   Поджечь фитиль
+>   Light the fuse
+= подгорел
+> burnt
+= Жарится  
+> Toasting  
+= Этот слот уже занят
+> That slot is taken
+=   Съесть
+>   Eat
+= Фитиль горит — бросайте!
+> The fuse is lit — throw it!
+= Поднесите фитиль к огню или к бенгальскому огню
+> Hold the fuse to a fire or a sparkler
+= Слишком много эффектов. Попробуйте ещё раз
+> Too many effects. Try again
+= Петарды на этот вечер отключены ведущим
+> The host has turned firecrackers off tonight
+= Содержимое слота изменилось
+> The slot's contents changed
+= румяный
+> toasty

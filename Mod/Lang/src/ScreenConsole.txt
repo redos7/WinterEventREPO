@@ -1,0 +1,62 @@
+= файл фильма недоступен на NAS
+> the film file isn't reachable on the NAS
+= Dolby Vision profile 5 пока не поддерживается
+> Dolby Vision profile 5 isn't supported yet
+= прямые трансляции не показываем
+> live streams aren't shown
+= трансляция ещё не началась
+> the stream hasn't started yet
+= видео 18+, без входа в аккаунт не открыть
+> 18+ video, can't open it without signing in
+= видео скрыто владельцем
+> the owner has hidden the video
+= только для спонсоров канала
+> members-only video
+= недоступно в стране сервера
+> not available in the server's country
+= видео недоступно или удалено
+> the video is unavailable or deleted
+= длиннее 60 минут
+> longer than 60 minutes
+= нет подходящего качества
+> no suitable quality
+= не удалось скачать
+> download failed
+= не удалось перекодировать
+> transcoding failed
+= на сервере кончилось место
+> the server ran out of space
+= YouTube не ответил вовремя
+> YouTube didn't answer in time
+= не удалось подготовить
+> couldn't prepare it
+= Перейти к времени
+> Go to time
+= Время: мм:сс или ч:мм:сс (до 
+> Time: mm:ss or h:mm:ss (up to 
+= Перейти
+> Go
+= Введите время от 0:00 до 
+> Enter a time from 0:00 to 
+= Это не ссылка на видео YouTube
+> That's not a YouTube video link
+= Это видео уже в очереди
+> That video is already queued
+= В очереди уже 20 видео
+> The queue already has 20 videos
+= Это видео показать нельзя
+> That video can't be shown
+= На экране ничего нет
+> Nothing is on screen
+= Дальше в очереди ничего нет
+> Nothing else in the queue
+= Фильм больше не доступен в медиатеке Plex
+> The film is no longer in the Plex library
+= Этого видео уже нет в очереди
+> That video is no longer queued
+= На экране трансляция оператора — её снимает оператор
+> The operator's broadcast is on screen — the operator takes it off
+= На экране видео ведущего — его снимает ведущий
+> The host's video is on screen — the host takes it off
+= Сервер не принял команду
+> The server didn't accept the command

@@ -1,0 +1,54 @@
+=  · <color=#FF6A5A>В ЭФИРЕ</color>
+>  · <color=#FF6A5A>ON AIR</color>
+=  · слежу за 
+>  · following 
+= игроком 
+> player 
+= показаться
+> show
+= невидимость
+> invisible
+= приземлиться
+> land
+= полёт
+> fly
+= снять с эфира
+> off air
+= в эфир
+> go live
+=  · [Пробел/Ctrl] выше/ниже
+>  · [Space/Ctrl] up/down
+=  · [Esc] → Оператор
+>  · [Esc] → Operator
+=  · микрофон у вас · [F] вернуть микрофон
+>  · you have the mic · [F] hand it back
+=  · [F] взять микрофон
+>  · [F] take the mic
+=  · [Esc] → «Ведущий»
+>  · [Esc] → "Host"
+= Диджей
+> DJ
+= ОЧКИ ВЕЧЕРА
+> EVENING POINTS
+= Поиск: 
+> Search: 
+= Полночь пробила
+> Midnight has struck
+= До полуночи: решено 
+> Until midnight: solved 
+=  комнат из 
+>  rooms of 
+= Часы усадьбы: 
+> Estate clock: 
+= <color=#8FA3C8>Пока никто не заработал очков</color>
+> <color=#8FA3C8>Nobody has scored yet</color>
+= попаданий снежками за вечер: 
+> snowball hits this evening: 
+=  <color=#FF8A6A>сл</color>
+>  <color=#FF8A6A>H</color>
+=  <color=#8FA3C8>лг</color>
+>  <color=#8FA3C8>E</color>
+= РЕКОРДЫ КОМНАТ
+> ROOM RECORDS
+= сл — на сложном · лг — на лёгком · * — рекорд за всё время
+> H — on hard · E — on easy · * — all-time record

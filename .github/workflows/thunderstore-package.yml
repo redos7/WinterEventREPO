@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # (2.29) Interface strings: every text has Russian and English, no Cyrillic in English, placeholders/tags match.
+      - name: Check interface strings
+        run: python3 ci/loc.py check
       - name: Package mod
         id: package
         run: python3 ci/package.py >> "$GITHUB_OUTPUT"
@@ -17,5 +20,13 @@ jobs:
         with:
           name: StarlightCabaret-${{ steps.package.outputs.version }}
           path: dist/StarlightCabaret-*.zip
+          if-no-files-found: error
+          compression-level: 0
+      # (2.29 rc) The neutral Thunderstore zip (no server configured). Its artifact name never matches the site's
+      # promotion pattern StarlightCabaret-X.Y.Z, so only the site flavour above reaches download.site.test.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StarlightCabaret-${{ steps.package.outputs.version }}-thunderstore
+          path: dist/thunderstore/StarlightCabaret-*.zip
           if-no-files-found: error
           compression-level: 0

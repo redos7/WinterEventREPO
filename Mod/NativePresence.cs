@@ -31,7 +31,7 @@ namespace StarlightCabaret
         static string Clean(string raw)
         {
             var b=new StringBuilder();foreach(char c in raw??"") {if(b.Length>=32)break;if(!char.IsControl(c)&&char.GetUnicodeCategory(c)!=System.Globalization.UnicodeCategory.Format)b.Append(c);}
-            return b.Length==0?"Игрок":b.ToString();
+            return b.Length==0?L.T("Игрок"):b.ToString();
         }
         void Show(int actor,string name,string phase)
         {
@@ -50,7 +50,7 @@ namespace StarlightCabaret
                 n=new Notice{label=label,group=root.GetComponent<CanvasGroup>()};n.group.blocksRaycasts=false;n.group.interactable=false;notices.Add(n);
             }
             n.actor=actor;n.name=name;n.phase=phase;n.at=Time.unscaledTime;
-            n.label.text=name+(phase=="joining"?" подключается…":phase=="joined"?" вошёл в комнату":" вышел из комнаты");
+            n.label.text=name+(phase=="joining"?L.T(" подключается…"):phase=="joined"?L.T(" вошёл в комнату"):L.T(" вышел из комнаты"));
             n.label.color=phase=="joined"?new Color(.69f,.9f,.78f):phase=="left"?new Color(.76f,.8f,.85f):new Color(.86f,.83f,.69f);
         }
         void Update(){for(int i=notices.Count-1;i>=0;i--){var n=notices[i];float age=Time.unscaledTime-n.at;if(age>5.5f){Destroy(n.label.transform.parent.gameObject);notices.RemoveAt(i);continue;}n.group.alpha=Mathf.Min(Mathf.Clamp01(age/.18f),Mathf.Clamp01((5.5f-age)/.8f));}for(int i=0;i<notices.Count;i++)((RectTransform)notices[i].label.transform.parent).anchoredPosition=new Vector2(-24,-100-i*44);}

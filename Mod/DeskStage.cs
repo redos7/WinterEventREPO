@@ -20,7 +20,7 @@ namespace StarlightCabaret
         void BuildStage(RectTransform root)
         {
             DeskKit.Box("Now panel",root,12,Main,LeftW,112,DeskKit.Panel);
-            kit.Text("Now caption",root,20,Main+9,200,11,10.5f,DeskKit.Dim).text="НА ЭКРАНЕ СЦЕНЫ";
+            kit.Text("Now caption",root,20,Main+9,200,11,10.5f,DeskKit.Dim).text=L.T("НА ЭКРАНЕ СЦЕНЫ");
             nowTitle=kit.Text("Now title",root,20,Main+24,LeftW-16,15,15,DeskKit.Ink);nowTitle.fontStyle=FontStyles.Bold;
             nowState=kit.Text("Now state",root,20,Main+39,LeftW-16,11,10.5f,DeskKit.Dim);
             // «Video timeline»: the release probe drags it with the real pointer.
@@ -29,17 +29,17 @@ namespace StarlightCabaret
                 f=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return p==null?"—":ScreenConsole.Clock(f*d)+" / "+ScreenConsole.Clock(d);},
                 f=>{var p=ScreenConsole.Play;double d=(double?)p?["duration"]??0;return p==null?"":"−"+ScreenConsole.Clock(d-f*d);},116);
             timeline.Live=()=>ScreenConsole.CanControl&&ScreenConsole.Play!=null;
-            backTen=kit.Button(root,"−10 с",()=>ScreenConsole.Seek(-10),.48f);pause=kit.Button(root,"Пауза",PlayPause,.48f);forwardTen=kit.Button(root,"+10 с",()=>ScreenConsole.Seek(10),.48f);
-            toTime=kit.Button(root,"К времени…",ScreenConsole.PromptTime,.48f);next=kit.Button(root,"Следующее",ScreenConsole.Next,.48f);
-            takeOff=kit.Button(root,"Снять с экрана",()=>Confirmed("screenoff","снять видео с экрана сцены (оно останется в очереди)",ScreenConsole.Stop),.48f);
-            volume=new DeskFader(kit,root,"Hall volume","Звук в зале",20,Main+92,LeftW-16,14,74,20,()=>Volume/100f,f=>SetVolume(f),f=>Mathf.RoundToInt(f*100)+"%",null,40);
+            backTen=kit.Button(root,L.T("−10 с"),()=>ScreenConsole.Seek(-10),.48f);pause=kit.Button(root,L.T("Пауза"),PlayPause,.48f);forwardTen=kit.Button(root,L.T("+10 с"),()=>ScreenConsole.Seek(10),.48f);
+            toTime=kit.Button(root,L.T("К времени…"),ScreenConsole.PromptTime,.48f);next=kit.Button(root,L.T("Следующее"),ScreenConsole.Next,.48f);
+            takeOff=kit.Button(root,L.T("Снять с экрана"),()=>Confirmed("screenoff",L.T("снять видео с экрана сцены (оно останется в очереди)"),ScreenConsole.Stop),.48f);
+            volume=new DeskFader(kit,root,"Hall volume",L.T("Звук в зале"),20,Main+92,LeftW-16,14,74,20,()=>Volume/100f,f=>SetVolume(f),f=>Mathf.RoundToInt(f*100)+"%",null,40);
             volume.Live=()=>ScreenConsole.CanControl&&NativeCabaretClient.World?["screen"]!=null;
             queueCaption=kit.Text("Queue caption",root,14,Main+124,180,11,10.5f,DeskKit.Dim);
-            paste=kit.Button(root,"Вставить ссылку YouTube",ScreenConsole.Paste,.46f);kit.Place(paste,12+LeftW-CabaretPauseMenu.Fit(paste,kit.Type)*.46f-2,Main+124);
+            paste=kit.Button(root,L.T("Вставить ссылку YouTube"),ScreenConsole.Paste,.46f);kit.Place(paste,12+LeftW-CabaretPauseMenu.Fit(paste,kit.Type)*.46f-2,Main+124);
             queueRows=new DeskRows(kit,root,"Queue",12,Main+132,LeftW,6,17,11,.44f,78){Changed=Wire};
             // The films: a search typed in place, a page of posters; a press puts the film in the queue.
             filmCaption=kit.Text("Film caption",root,FilmX+2,Main+9,FilmW-4,11,10.5f,DeskKit.Dim);
-            filmSearch=new DeskField(kit,root,"Film search","Название фильма…",FilmX,Main+16,180,18,100,s=>{filmFilter=s;filmAt=0;Refresh(true);});filmSearch.Set(filmFilter);
+            filmSearch=new DeskField(kit,root,"Film search",L.T("Название фильма…"),FilmX,Main+16,180,18,100,s=>{filmFilter=s;filmAt=0;Refresh(true);});filmSearch.Set(filmFilter);
             filmPrev=kit.Button(root,"←",()=>TurnFilms(-1),.5f);filmNext=kit.Button(root,"→",()=>TurnFilms(1),.5f);
             kit.Place(filmPrev,FilmX+190,Main+25);kit.Place(filmNext,FilmX+FilmW-14,Main+25);
             filmPage=kit.Text("Film page",root,FilmX+204,Main+25,FilmW-222,11,10,DeskKit.Dim,TextAlignmentOptions.Center);
@@ -57,7 +57,7 @@ namespace StarlightCabaret
             // The light: the six scenes as one row of tiles, the brightness, the screen's own switch.
             float ly=Main+252;
             DeskKit.Box("Light panel",root,12,ly-12,W-24,26,DeskKit.Panel);
-            kit.Text("Light caption",root,20,ly,40,11,10.5f,DeskKit.Dim).text="СВЕТ";
+            kit.Text("Light caption",root,20,ly,40,11,10.5f,DeskKit.Dim).text=L.T("СВЕТ");
             float x=54;
             for(int i=0;i<HallLightScenes.Ids.Length;i++)
             {
@@ -65,9 +65,9 @@ namespace StarlightCabaret
                 float bw=CabaretPauseMenu.Fit(b,kit.Type)*.46f;var back=DeskKit.Box("Scene",root,x-4,ly-9,bw+8,18,DeskKit.PanelHi);back.transform.SetSiblingIndex(b.transform.GetSiblingIndex());
                 kit.Place(b,x,ly);x+=bw+14;scenes.Add((b,back,id));
             }
-            brightness=new DeskFader(kit,root,"Hall brightness","ярко",x+4,ly-6,150,12,34,8,()=>(HallLightScenes.Brightness-20)/80f,f=>HallLightScenes.Request("brightness",20+Mathf.RoundToInt(f*8)*10),f=>(20+Mathf.RoundToInt(f*8)*10)+"%",null,46);
+            brightness=new DeskFader(kit,root,"Hall brightness",L.T("ярко"),x+4,ly-6,150,12,34,8,()=>(HallLightScenes.Brightness-20)/80f,f=>HallLightScenes.Request("brightness",20+Mathf.RoundToInt(f*8)*10),f=>(20+Mathf.RoundToInt(f*8)*10)+"%",null,46);
             brightness.Live=()=>HallLightScenes.Supported;
-            auto=kit.Button(root,"Авто: вкл",()=>HallLightScenes.Request("screen_auto",!HallLightScenes.ScreenAuto),.46f);kit.Place(auto,x+166,ly);
+            auto=kit.Button(root,L.T("Авто: вкл"),()=>HallLightScenes.Request("screen_auto",!HallLightScenes.ScreenAuto),.46f);kit.Place(auto,x+166,ly);
         }
         void TurnFilms(int step){int pages=FilmPages();if(pages<2)return;filmAt=(filmAt+step+pages)%pages;Refresh(true);}
         static KeyValuePair<string,string>[] Films()
@@ -101,7 +101,7 @@ namespace StarlightCabaret
                 if(on)
                 {
                     bool queued=(NativeCabaretClient.World?["screen"]?["queue"] as JArray)?.Any(q=>(string)q["id"]==t.Id)==true;
-                    Hint="«"+t.Title.text+"» — "+(queued?"уже в очереди":"нажмите: в очередь");
+                    Hint=L.Open+t.Title.text+L.Close+" — "+(queued?L.T("уже в очереди"):L.T("нажмите: в очередь"));
                     if(DeskKit.Pressed&&ScreenConsole.CanControl&&!queued){kit.Click();ScreenDo(new JObject{{"do","film"},{"id",t.Id}});t.Flash=Time.unscaledTime+.6f;}
                 }
             }
@@ -116,22 +116,22 @@ namespace StarlightCabaret
         {
             var world=NativeCabaretClient.World;var screen=world?["screen"] as JObject;var play=ScreenConsole.Play;var ready=world?["screen_ready"] as JObject;int shown=(int?)world?["stage_roles"]?["broadcast"]??0;
             bool own=ScreenConsole.CanControl;
-            if(screen==null){DeskKit.Say(nowTitle,"Этот сервер ещё не умеет показывать видео");DeskKit.Say(nowState,"");}
+            if(screen==null){DeskKit.Say(nowTitle,L.T("Этот сервер ещё не умеет показывать видео"));DeskKit.Say(nowState,"");}
             else if(play!=null)
             {
                 bool run=(bool?)play["playing"]==true,wait=(bool?)play["waiting"]==true;string t=(string)play["title"];
-                DeskKit.Say(nowTitle,string.IsNullOrWhiteSpace(t)?"видео":t);DeskKit.Tint(nowTitle,run?DeskKit.Gold:DeskKit.Ink);
+                DeskKit.Say(nowTitle,string.IsNullOrWhiteSpace(t)?L.T("видео"):t);DeskKit.Tint(nowTitle,run?DeskKit.Gold:DeskKit.Ink);
                 int n=(int?)ready?["ready"]??0,m=(int?)ready?["players"]??0,failed=(int?)ready?["failed"]??0;
-                DeskKit.Say(nowState,(!run?"пауза":wait?(ScreenConsole.Position(play)<.01?"загружается":"ждём загрузку"):"идёт")+" · готово у "+n+" из "+m+(failed>0?" · не грузится у "+failed:""));
+                DeskKit.Say(nowState,(!run?L.T("пауза"):wait?(ScreenConsole.Position(play)<.01?L.T("загружается"):L.T("ждём загрузку")):L.T("идёт"))+L.T(" · готово у ")+n+L.T(" из ")+m+(failed>0?L.T(" · не грузится у ")+failed:""));
             }
             else
             {
-                DeskKit.Say(nowTitle,shown>0?"Трансляция оператора":"Экран свободен");DeskKit.Tint(nowTitle,shown>0?DeskKit.Hot:DeskKit.Dim);
-                DeskKit.Say(nowState,shown>0?"снимает "+Name(shown)+" — её снимает оператор":ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true)?"«Показать» у видео в очереди — или «Следующее»":"добавьте ссылку YouTube или фильм справа");
+                DeskKit.Say(nowTitle,shown>0?L.T("Трансляция оператора"):L.T("Экран свободен"));DeskKit.Tint(nowTitle,shown>0?DeskKit.Hot:DeskKit.Dim);
+                DeskKit.Say(nowState,shown>0?L.T("снимает ")+Name(shown)+L.T(" — её снимает оператор"):ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true)?L.T("«Показать» у видео в очереди — или «Следующее»"):L.T("добавьте ссылку YouTube или фильм справа"));
             }
             bool playing=play!=null&&(bool?)play["playing"]==true;
-            DeskKit.Relabel(pause,play==null?"Пуск":playing?"Пауза":"Продолжить");
-            DeskKit.Relabel(takeOff,Sure("screenoff","Снять с экрана"));
+            DeskKit.Relabel(pause,play==null?L.T("Пуск"):playing?L.T("Пауза"):L.T("Продолжить"));
+            DeskKit.Relabel(takeOff,Sure("screenoff",L.T("Снять с экрана")));
             foreach(var b in new[]{backTen,pause,forwardTen,toTime,takeOff})DeskKit.Enable(b,own&&play!=null);
             DeskKit.Enable(next,own&&shown==0&&(play!=null||ScreenConsole.HasShowable(false)||ScreenConsole.HasShowable(true)));
             float x=20;foreach(var b in new[]{backTen,pause,forwardTen,toTime,next,takeOff})if(b.gameObject.activeSelf)x+=kit.Place(b,x,Main+77)+12;
@@ -142,22 +142,22 @@ namespace StarlightCabaret
             if(queue!=null)for(int i=0;i<queue.Count;i++)
             {
                 var q=(JObject)queue[i];int item=(int)q["item"];string state=(string)q["state"];bool film=(string)q["source"]=="plex";string title=(string)q["title"];
-                if(string.IsNullOrWhiteSpace(title))title=film?((string)screen["films"]?[(string)q["id"]]??"Фильм Plex"):"youtu.be/"+(string)q["id"];
+                if(string.IsNullOrWhiteSpace(title))title=film?((string)screen["films"]?[(string)q["id"]]??L.T("Фильм Plex")):"youtu.be/"+(string)q["id"];
                 double duration=(double?)q["duration"]??0;int made=(int?)q["made"]??0;
-                string tag=(film?"Plex":"YouTube")+" · "+(state=="error"?"нельзя":state=="preparing"?"узнаю…":film?"поток":made>=100?"готово":made+"%");
+                string tag=(film?"Plex":"YouTube")+" · "+(state=="error"?L.T("нельзя"):state=="preparing"?L.T("узнаю…"):film?L.T("поток"):made>=100?L.T("готово"):made+"%");
                 var buttons=new List<(string,UnityAction)>();
-                if(own&&state!="error"&&item!=current&&shown==0)buttons.Add(("Показать",()=>ScreenDo(new JObject{{"do","show"},{"item",item}})));
-                if(own)buttons.Add(("Убрать",()=>ScreenDo(new JObject{{"do","remove"},{"item",item}})));
+                if(own&&state!="error"&&item!=current&&shown==0)buttons.Add((L.T("Показать"),()=>ScreenDo(new JObject{{"do","show"},{"item",item}})));
+                if(own)buttons.Add((L.T("Убрать"),()=>ScreenDo(new JObject{{"do","remove"},{"item",item}})));
                 items.Add(new DeskRows.Item{Key=item.ToString(),Text=(item==current?"▶ ":(i+1)+". ")+title+(duration>0?" · "+ScreenConsole.Clock(duration):"")+(state=="error"?" — "+ScreenConsole.Why((string)q["error"]):""),
                     Tag=tag,Colour=item==current?DeskKit.Gold:state=="error"?new Color(1f,.6f,.5f,1):(Color?)null,Buttons=buttons.ToArray(),Poster=film?PosterFor((string)q["id"])??"":null});
             }
-            queueRows.Empty=screen!=null&&(bool?)screen["fetcher"]!=true?"Сервер видео не отвечает — ссылки подождут его":"Очередь пуста — ссылка YouTube или постер справа";
+            queueRows.Empty=screen!=null&&(bool?)screen["fetcher"]!=true?L.T("Сервер видео не отвечает — ссылки подождут его"):L.T("Очередь пуста — ссылка YouTube или постер справа");
             queueRows.Set(items);
-            DeskKit.Say(queueCaption,"ОЧЕРЕДЬ · "+(queue?.Count??0));
+            DeskKit.Say(queueCaption,L.T("ОЧЕРЕДЬ · ")+(queue?.Count??0));
             var films=Films();int pages=Math.Max(1,(films.Length+TileCols*TileRows-1)/(TileCols*TileRows));filmAt=Mathf.Clamp(filmAt,0,pages-1);
             var all=screen?["films"] as JObject;
-            DeskKit.Say(filmCaption,"ФИЛЬМЫ PLEX · "+(all==null||!all.HasValues?"медиатека недоступна":filmFilter.Length>0?films.Length+" из "+all.Count:all.Count+" · по алфавиту"));
-            DeskKit.Say(filmPage,films.Length==0?(all!=null&&all.HasValues?"нет такого":""):(filmAt+1)+" / "+pages);
+            DeskKit.Say(filmCaption,L.T("ФИЛЬМЫ PLEX · ")+(all==null||!all.HasValues?L.T("медиатека недоступна"):filmFilter.Length>0?films.Length+L.T(" из ")+all.Count:all.Count+L.T(" · по алфавиту")));
+            DeskKit.Say(filmPage,films.Length==0?(all!=null&&all.HasValues?L.T("нет такого"):""):(filmAt+1)+" / "+pages);
             DeskKit.Enable(filmPrev,pages>1);DeskKit.Enable(filmNext,pages>1);
             for(int i=0;i<tiles.Count;i++)
             {
@@ -168,7 +168,7 @@ namespace StarlightCabaret
             }
             bool lights=HallLightScenes.Supported;
             foreach(var (b,back,id) in scenes){DeskKit.Enable(b,lights);DeskKit.Show(back,lights);bool on=id==HallLightScenes.Scene;DeskKit.Colour(b,on?DeskKit.Gold:new Color(.7f,.76f,.82f));DeskKit.Tint(back,on?new Color(1f,.84f,.42f,.22f):DeskKit.PanelHi);}
-            DeskKit.Enable(auto,lights);DeskKit.Relabel(auto,"Свет под экран: "+(HallLightScenes.ScreenAuto?"авто":"нет"));
+            DeskKit.Enable(auto,lights);DeskKit.Relabel(auto,L.T("Свет под экран: ")+(HallLightScenes.ScreenAuto?L.T("авто"):L.T("нет")));
         }
     }
 }

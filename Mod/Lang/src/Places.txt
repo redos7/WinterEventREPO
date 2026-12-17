@@ -1,0 +1,39 @@
+@ place.lodge.title
+= Сторожка обходчика
+> The Lineman's Hut
+@ place.lodge.note1
+= Сторожка, 23 декабря.\n\nПоезд опять прошёл без огней. Я помахал фонарём — не ответили. Ночной писарь клянётся, что четвёртой депеши не было. А я её видел: под печатью со звездой.
+> The hut, 23 December.\n\nThe train went by without lights again. I waved my lantern — no answer. The night clerk swears there was no fourth dispatch. But I saw it: under the star seal.
+@ place.lodge.note2
+= Кузьме, обходчику.\n\nДержи огонь до полуночи, пока не пройдёт почтовый. Если не придёт — фонарь на крюк, и уходи в дом.\n\n— Архивариус
+> To Kuzma, the lineman.\n\nKeep the light burning till midnight, until the mail train has passed. If it doesn't come, hang the lantern on the hook and go inside.\n\n— The Archivist
+@ place.lodge.note3
+= Список:\n— керосину две склянки\n— гвоздей\n— письмо отнести\n  на станцию (!)
+> List:\n— two jars of kerosene\n— nails\n— take the letter\n  to the station (!)
+@ place.lodge.note4
+= Если кто-то нашёл это — я пошёл навстречу почтовому вагону, на юг, к повороту. Огонь не гасите. Он всё равно его увидит.\n\n— К.
+> If anyone finds this — I've gone to meet the mail wagon, south, to the bend. Don't put the light out. He'll see it all the same.\n\n— K.
+@ place.wagon.title
+= Почтовый вагон
+> The Mail Wagon
+@ place.wagon.note1
+= Путевой лист.\nВагон почтовый № 4, полуночный рейс.\n\nГруз: мешков — 3, посылок — 12, депеша — 1 (под печатью со звездой).\n\nДо станции не дошёл. Стрелку перевели не туда.
+> Waybill.\nMail wagon no. 4, midnight run.\n\nCargo: sacks — 3, parcels — 12, dispatch — 1 (under the star seal).\n\nNever reached the station. The points were thrown the wrong way.
+@ place.grotto.title
+= Ледяной грот
+> The Ice Grotto
+@ place.grotto.note1
+= Варя — Кузьме.\n\nДепешу со звездой я спрятала во льду, в гроте под мостом: тут она не размокнет и никто её не тронет. Как зазвонит колокол на горке — значит, почтовый пришёл, и я её достану.\n\n— В.
+> Varya to Kuzma.\n\nI've hidden the star dispatch in the ice, in the grotto under the bridge: it won't get wet here and nobody will touch it. When the bell on the hill rings, the mail train has come, and I'll fetch it.\n\n— V.
+@ place.belfry.title
+= Звонница
+> Belfry
+@ place.belfry.note1
+= Звонить, когда почтовый у поворота.\nТри удара — всё в порядке.\nОдин — беда, идите к сторожке.\n\n— К.
+> Ring when the mail train is at the bend.\nThree strokes — all is well.\nOne — trouble, go to the hut.\n\n— K.
+@ place.greenhouse.title
+= Оранжерея
+> Greenhouse
+@ place.greenhouse.note1
+= Варе.\n\nЛимон поливай по четвергам, тёплой водой из самовара, и лампу на ночь не гаси. Если почтовый опять не придёт — забери его в дом, на окно. Он выдержит, он у нас упрямый.\n\n— Архивариус
+> To Varya.\n\nWater the lemon tree on Thursdays, with warm water from the samovar, and leave the lamp on at night. If the mail train fails to come again, take it inside, onto the windowsill. It'll pull through — it's a stubborn one.\n\n— The Archivist

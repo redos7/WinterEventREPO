@@ -166,7 +166,7 @@ namespace StarlightCabaret
             {
                 var tag=new GameObject("Mass").AddComponent<TMPro.TextMeshPro>();tag.transform.SetParent(root.transform,false);tag.transform.localPosition=Vector3.up*(item.Size.y/2+.16f);
                 var font=Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(font)tag.font=font;
-                tag.rectTransform.sizeDelta=new Vector2(.7f,.22f);tag.alignment=TMPro.TextAlignmentOptions.Center;tag.enableAutoSizing=true;tag.fontSizeMin=.3f;tag.fontSizeMax=2.2f;tag.color=new Color(1f,.9f,.6f);tag.text=((float?)def["mass"]??1).ToString("0.0")+" кг";item.Tag=tag.transform;
+                tag.rectTransform.sizeDelta=new Vector2(.7f,.22f);tag.alignment=TMPro.TextAlignmentOptions.Center;tag.enableAutoSizing=true;tag.fontSizeMin=.3f;tag.fontSizeMax=2.2f;tag.color=new Color(1f,.9f,.6f);tag.text=((float?)def["mass"]??1).ToString("0.0")+L.T(" кг");item.Tag=tag.transform;
             }
             // The cellar's one lantern is the room's light: it is carried, set down and fought over.
             if(kind=="lantern")

@@ -11,7 +11,7 @@ namespace StarlightCabaret
     // Grounds owns the cabin. All lighting, signs and sale effects follow its visibility.
     internal sealed class MarketStallLife : MonoBehaviour
     {
-        internal const string Title = "ЗИМНЯЯ ЛАВКА";
+        internal static string Title => L.T("ЗИМНЯЯ ЛАВКА");
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         FireFx wick;
         Light lantern, inside, canopy; Transform flame; Vector3 flameScale; float seed;
@@ -175,19 +175,19 @@ namespace StarlightCabaret
             if (!changed) return;
             boardKinds = count;
             var text = new StringBuilder();
-            void Heading(string title) => text.Append("<color=#FFD17C><b>").Append(title).Append("<pos=79%>МОН.</b></color>");
+            void Heading(string title) => text.Append("<color=#FFD17C><b>").Append(title).Append(L.T("<pos=79%>МОН.</b></color>"));
             void Row(string name, int price)
             {
                 text.Append('\n').Append(name);
-                if (price < 0) text.Append("<pos=83%><color=#FFB6A3>нет</color>");
+                if (price < 0) text.Append(L.T("<pos=83%><color=#FFB6A3>нет</color>"));
                 else text.Append("<pos=88%><color=#FFDF98><b>").Append(price).Append("</b></color>");
             }
-            Heading("НАПИТКИ");
+            Heading(L.T("НАПИТКИ"));
             foreach (string name in CabaretDrinks.Russian) Row(name, FestiveShop.DrinkPrice);
             if (count > 0)
             {
                 text.Append('\n');
-                Heading("С СОБОЙ");
+                Heading(L.T("С СОБОЙ"));
                 for (int k = 0; k < count; k++) Row(FestiveShop.Names[k], boardPrices[k]);
             }
             menu.text = text.ToString();

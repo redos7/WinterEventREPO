@@ -17,8 +17,11 @@ namespace StarlightCabaret
     [HarmonyPatch]
     internal sealed class CabaretServerJoin : MonoBehaviourPunCallbacks
     {
-        internal const string Host = "event.srv.test";
-        const int Port = 27000;
+        // (2.29 rc) The address is the player's/operator's setting (CabaretServerConfig), read when the button is pressed.
+        static CabaretServerConfig.Server server;
+        internal static string Host => server?.Host ?? string.Empty;
+        internal static string DisplayName => server?.Name ?? Host;
+        static int Port => server?.Port ?? CabaretServerConfig.DefaultPort;
         const float TimeoutSeconds = 12f;
         const float DisconnectGraceSeconds = 1f;
 
@@ -41,6 +44,8 @@ namespace StarlightCabaret
         [HarmonyPatch(typeof(MenuPageMain), "Start"), HarmonyPostfix]
         static void AddMenuButton(MenuPageMain __instance)
         {
+            try{CabaretPlugin.Active?.Config.Reload();}catch(System.Exception){}
+            L.Refresh();
             ResetRedirect();
             if (NativeCabaretClient.Enabled) return;
             var button = CabaretJoinButton.Create(__instance);
@@ -70,6 +75,13 @@ namespace StarlightCabaret
         {
             if (checkingServer || requested || !button.Control.IsInteractable() || !SemiFunc.IsMainMenu())
                 return;
+            var chosen = CabaretServerConfig.Resolve(out string problem);
+            if (chosen == null)
+            {
+                CabaretServerConfig.Explain(problem);
+                return;
+            }
+            server = chosen;
 
             button.PlayChime();
             CabaretPlugin.Active.StartCoroutine(CheckServer(menu, button));

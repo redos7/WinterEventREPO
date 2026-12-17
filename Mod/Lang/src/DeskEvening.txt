@@ -1,0 +1,212 @@
+=  очк.
+>  pts
+= Пауза
+> Pause
+=  · пауза
+>  · paused
+= » для 
+> " for 
+= сбросить вечер: комнаты остановятся, команды и часы обнулятся, все вернутся в зал
+> reset the evening: rooms stop, teams and the clock reset, everyone returns to the hall
+=  · подск.
+>  · hint
+= Команд пока нет
+> No teams yet
+= Подсказка
+> Hint
+=  (нынешние команды распадутся)
+>  (current teams will break up)
+= ЭКРАН
+> SCREEN
+=  — команда выйдет без решения
+>  — the team leaves without solving it
+= команда 
+> team 
+=  · есть комнаты до 
+>  · some rooms take only 
+=  · гостей 
+>  · guests 
+= Точно?
+> Sure?
+= звук
+> sound
+=  · авто
+>  · auto
+= Имя…
+> Name…
+= Пуск
+> Play
+= свободен
+> idle
+=  чел. — нужно 
+>  ppl — needs 
+= свободен · в очереди есть
+> idle · queue waiting
+=  · идут 
+>  · running 
+= до 
+> up to 
+= СЛОЖНОСТЬ
+> DIFFICULTY
+= решили
+> solved
+=  ИЗ
+>  OF
+= Квест недоступен на этом сервере
+> The quest isn't available on this server
+=  · без команды 
+>  · no team 
+= белые — в зале · голубые — в поезде · жёлтые — в комнате
+> white — in the hall · blue — on the train · yellow — in a room
+= СВОБОДНА
+> FREE
+= в поезде
+> on the train
+= Пропуск
+> Skip
+= » сейчас
+> " now
+= Соперник
+> Rival
+= полночь сразу: решено уже 
+> midnight now: already solved 
+=  · страница 
+>  · page 
+= в зале
+> in the hall
+= идут 
+> running 
+= очередь пуста — видео и фильмы в «Сцене»
+> queue empty — videos and films are under "Stage"
+=  чел.
+>  ppl
+=  из 
+>  of 
+= гостей
+> guests
+= СВЕТ
+> LIGHTS
+= КОМАНДЫ
+> TEAMS
+=  чел. — мест 
+>  ppl — places 
+= по 
+> teams of 
+= Показать
+> Show
+= РАЗДАТЬ ГОСТЕЙ ПО КОМАНДАМ
+> SPLIT GUESTS INTO TEAMS
+= ИДЁТ 
+> RUNNING 
+=  · ближайшая 
+>  · next 
+= выбранная команда в комнате
+> the selected team is in a room
+=  чел. · 
+>  ppl · 
+= решено 
+> solved 
+= этот сервер не ведёт вечер
+> this server doesn't run the evening
+=  — «Показать» запустит
+>  — "Show" starts it
+= команды
+> teams
+= выберите команду
+> pick a team
+= ош. 
+> err 
+= гостя
+> guests
+= Полночь
+> Midnight
+= время вышло
+> out of time
+= в зале 
+> in the hall 
+= в очереди 
+> queued 
+= ФИНАЛ · ВРЕМЯ
+> FINAL · TIME
+=  чел. — ни одна свободная комната на странице
+>  ppl — no free room on this page fits
+= от 
+> from 
+= На поезд
+> To the train
+= КОМНАТЫ
+> ROOMS
+= закончить финал «
+> end the final "
+= КОМАНДЫ — выберите или тяните на комнату
+> TEAMS — pick one or drag it onto a room
+= гостей в зале: 
+> guests in the hall: 
+= время
+> time
+= пропуск
+> skipped
+= эфир оператора: 
+> operator on air: 
+= совет 
+> tip 
+= яркость 
+> brightness 
+=  · загрузка
+>  · loading
+= видео
+> video
+= Раздать
+> Split
+= КОМНАТЫ · 
+> ROOMS · 
+= ФИНАЛ · РЕШЕНО
+> FINAL · SOLVED
+=  игроков
+>  players
+= квест недоступен
+> quest unavailable
+= Старт
+> Start
+= Сброс вечера
+> Reset evening
+= команд
+> teams
+= не управляется
+> not controllable
+= гостей в зале нет
+> no guests in the hall
+=  · больше 8!
+>  · more than 8!
+=  · рекорд!
+>  · record!
+= , цель 
+> , goal 
+=  · поиск 
+>  · search 
+= ВЕСЬ ВЕЧЕР
+> WHOLE EVENING
+= пробить полночь — финал вечера для всех
+> strike midnight — the evening's finale for everyone
+= гость
+> guest
+=  — раздайте их ниже ↓
+>  — put them in teams below ↓
+= ВЕСЬ ВЕЧЕР · ПОЛНОЧЬ — РЕШЕНО 
+> WHOLE EVENING · MIDNIGHT — SOLVED 
+= все свободны
+> all free
+= раздать всех гостей заново по 
+> re-split all guests into teams of 
+= в «
+> in "
+= команда
+> team
+= часы 
+> clock 
+= в 
+> teams of 
+= после 
+> after 
+= пропустить «
+> skip "

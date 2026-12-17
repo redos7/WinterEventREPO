@@ -1,0 +1,58 @@
+=    Собрать латунную звезду
+>    Assemble the brass star
+=    Начать церемонию фонарей заново
+>    Restart the lantern ceremony
+= Звезда собрана  •  В звоннице: низкий, высокий, средний
+> Star assembled  •  In the belfry: low, high, middle
+= Звезда настроена  •  Зажгите маяк во дворе
+> Star tuned  •  Light the beacon in the yard
+= низкий
+> low
+= средний
+> middle
+= высокий
+> high
+=    Ударить: 
+>    Strike: 
+=    •   Следующая нота: 
+>    •   Next note: 
+=    Колокол: 
+>    Bell: 
+=    •   Начните с упаковочного стола
+>    •   Start at the packing table
+=    Зажечь звезду во дворе
+>    Light the star in the yard
+= Звезда во дворе горит
+> The star in the yard is lit
+= Звезда не горит  •  Загляните к упаковочному столу
+> The star isn't lit  •  Check the packing table
+= Звезда не горит  •  Доиграйте мелодию на колоколах
+> The star isn't lit  •  Finish the tune on the bells
+=    Отвезти группу в Звёздное кабаре
+>    Take the group to the Starlight Cabaret
+=    •   Прыжок — встать
+>    •   Jump to stand up
+=    Вернуть группу в лобби
+>    Return the group to the lobby
+= Миром управляют с панели сервера
+> The world is run from the server panel
+= Вернуть группу в лобби может хозяин
+> Only the host can return the group to the lobby
+=    Погасить сцену
+>    Darken the stage
+=    Осветить сцену
+>    Light the stage
+=    Оставить подарок на этом столе
+>    Leave the gift on this table
+=    Вернуть подарок под ёлку
+>    Put the gift back under the tree
+=    Взять подарок
+>    Take the gift
+= Сцена впереди   •   Esc — костюмы   •   
+> The stage is ahead   •   Esc for costumes   •   
+=  — журнал депеш
+>  — dispatch log
+=    Пульт диджея
+>    DJ desk
+= Играет: 
+> Playing: 

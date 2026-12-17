@@ -1,0 +1,60 @@
+= шляпа
+> hat
+= морковка
+> carrot
+= шарф
+> scarf
+= угольки
+> coals
+= метла
+> broom
+= к окну
+> to the window
+= к печке
+> to the stove
+= к часам
+> to the clock
+= к галерее
+> to the gallery
+= ОКНО
+> WINDOW
+= ПЕЧКА
+> STOVE
+= ЧАСЫ
+> CLOCK
+= ГАЛЕРЕЯ
+> GALLERY
+= СНЕГОВИК — ЗДЕСЬ
+> SNOWMAN GOES HERE
+= <b>ЧЕРТЁЖ СНЕГОВИКА</b>\n<size=60%>Появится, когда команда войдёт.</size>
+> <b>SNOWMAN BLUEPRINT</b>\n<size=60%>Appears when the team comes in.</size>
+= Шары, см: 
+> Balls, cm: 
+= \nНаряд: 
+> \nOutfit: 
+=  · смотрит 
+>  · faces 
+= \n<color=#FFD25A>Стоит! 
+> \n<color=#FFD25A>It stands! 
+=  с</color>
+>  s</color>
+= <b>ЧЕРТЁЖ СНЕГОВИКА</b>  <size=60%>допуск ±
+> <b>SNOWMAN BLUEPRINT</b>  <size=60%>tolerance ±
+=  см</size>\n
+>  cm</size>\n
+= <size=80%>Низ <b>
+> <size=80%>Bottom <b>
+= </b> · середина <b>
+> </b> · middle <b>
+= </b> · голова <b>
+> </b> · head <b>
+= </b> см</size>\n
+> </b> cm</size>\n
+= <size=70%>Наряд: 
+> <size=70%>Outfit: 
+= \n<size=70%>Смотрит 
+> \n<size=70%>Faces 
+=  (куда морковка)</size>
+>  (where the carrot points)</size>
+= <b>ЧЕРТЁЖ</b>\n<size=70%>Сегодня его видно только с галереи: спросите тех, кто наверху.</size>
+> <b>BLUEPRINT</b>\n<size=70%>Tonight it's visible only from the gallery: ask the people up there.</size>

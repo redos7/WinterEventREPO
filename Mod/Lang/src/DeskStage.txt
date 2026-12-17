@@ -1,0 +1,84 @@
+= Звук в зале
+> Hall sound
+= Вставить ссылку YouTube
+> Paste a YouTube link
+= загружается
+> loading
+= Авто: вкл
+> Auto: on
+= готово
+> ready
+= К времени…
+> Go to time…
+= снять видео с экрана сцены (оно останется в очереди)
+> take the video off the stage screen (it stays in the queue)
+= идёт
+> playing
+= авто
+> auto
+= Название фильма…
+> Film title…
+= медиатека недоступна
+> library unavailable
+= Очередь пуста — ссылка YouTube или постер справа
+> Queue empty — a YouTube link or a poster on the right
+= НА ЭКРАНЕ СЦЕНЫ
+> ON THE STAGE SCREEN
+= Продолжить
+> Resume
+= уже в очереди
+> already queued
+= ждём загрузку
+> waiting for loading
+= +10 с
+> +10 s
+= поток
+> stream
+= Фильм Plex
+> Plex film
+= добавьте ссылку YouTube или фильм справа
+> add a YouTube link or a film on the right
+= Трансляция оператора
+> Operator's broadcast
+= −10 с
+> −10 s
+= Экран свободен
+> Screen is free
+= нажмите: в очередь
+> press to queue
+= снимает 
+> filming: 
+=  · по алфавиту
+>  · A–Z
+=  · не грузится у 
+>  · not loading for 
+= Следующее
+> Next
+= Снять с экрана
+> Take off screen
+= нельзя
+> unavailable
+= узнаю…
+> checking…
+= Свет под экран: 
+> Lights for the screen: 
+= пауза
+> paused
+= Этот сервер ещё не умеет показывать видео
+> This server can't show videos yet
+= «Показать» у видео в очереди — или «Следующее»
+> "Show" on a queued video — or "Next"
+= Сервер видео не отвечает — ссылки подождут его
+> The video server isn't answering — links will wait for it
+= нет такого
+> no such film
+= ФИЛЬМЫ PLEX · 
+> PLEX FILMS · 
+=  · готово у 
+>  · ready for 
+= ОЧЕРЕДЬ · 
+> QUEUE · 
+= ярко
+> bright
+=  — её снимает оператор
+>  — the operator is filming it

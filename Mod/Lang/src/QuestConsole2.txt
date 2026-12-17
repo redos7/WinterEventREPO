@@ -1,0 +1,34 @@
+= В команде слишком мало игроков для этой комнаты
+> The team has too few players for this room
+= Команда не помещается в эту комнату
+> The team doesn't fit in this room
+= В этой команде никого нет
+> This team is empty
+= Комната занята
+> The room is taken
+= Команда сейчас в комнате
+> The team is in a room right now
+= В поезде не хватает мест
+> Not enough seats on the train
+= Поезд не на перроне — дождитесь его
+> The train isn't at the platform — wait for it
+= Идёт «Ночной рейс» — поезд занят
+> The "Night Run" is on — the train is busy
+= Поиск уже идёт
+> A search is already on
+= Поиск сейчас не идёт
+> No search is on right now
+= Сейчас некуда прятать — попробуйте ещё раз
+> Nowhere to hide things right now — try again
+= Получается больше восьми команд — увеличьте размер
+> That makes more than eight teams — make them bigger
+= Выберите от 8 до 60 секунд
+> Choose 8 to 60 seconds
+= Салют уже идёт
+> Fireworks already on
+= Нужна роль ведущего
+> Needs the host role
+= Нужна роль оператора
+> Needs the operator role
+= Игрок уже вышел
+> The player has already left

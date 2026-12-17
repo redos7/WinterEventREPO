@@ -30,8 +30,8 @@ namespace StarlightCabaret
             return list.ToArray();
         }
         static JArray Players=>NativeCabaretClient.World?["players"] as JArray;
-        internal static string Name(int actor){string name=NativeCabaretClient.NameFor(actor);return string.IsNullOrWhiteSpace(name)?"Игрок "+actor:name;}
-        internal static string People(int n)=>n+" "+(n%10==1&&n%100!=11?"игроку":"игрокам");
+        internal static string Name(int actor){string name=NativeCabaretClient.NameFor(actor);return string.IsNullOrWhiteSpace(name)?L.T("Игрок ")+actor:name;}
+        internal static string People(int n)=>L.N(n,L.T("игроку|игрокам|игрокам"));
         internal static int FreeSlots(int actor)=>FestiveShop.FreeSlots(NativeCabaretClient.Festive,actor);
         /// Who a press gives to right now (the world decides again when it arrives).
         internal static int[] Recipients(JObject[] teams)
@@ -51,14 +51,14 @@ namespace StarlightCabaret
             if(Target==To.Player&&!(Players?.Any(p=>(int)p["actor"]==Player)??false))Target=To.All;
         }
         // «команде 2» for a team without a name, «команде «Лисы»» for a named one.
-        static string TeamWord(Func<int,string> teamLabel){string t=teamLabel(Team);return t.StartsWith("команда ")?"команде "+t.Substring(8):"команде «"+t+"»";}
-        internal static string Whom(Func<int,string> teamLabel,int n)=>Target==To.All?"всем в зале: "+People(n):Target==To.Team?TeamWord(teamLabel)+": "+People(n):Name(Player);
-        internal static string Amount=>Fill?"сколько влезет, до 3":"по 1";
+        static string TeamWord(Func<int,string> teamLabel){string t=teamLabel(Team);string w=L.T("команда ");return t.StartsWith(w)?L.T("команде ")+t.Substring(w.Length):L.T("команде «")+t+(L.Ru?L.Close:"”");}
+        internal static string Whom(Func<int,string> teamLabel,int n)=>Target==To.All?L.T("всем в зале: ")+People(n):Target==To.Team?TeamWord(teamLabel)+": "+People(n):Name(Player);
+        internal static string Amount=>Fill?L.T("сколько влезет, до 3"):L.T("по 1");
         /// The «Точно?» line: what this press will do.
         internal static string Preview(int kind,JObject[] teams,Func<int,string> teamLabel)
         {
             var whom=Recipients(teams);int none=NoRoom(whom);
-            return "выдать «"+FestiveShop.GiftName(kind)+"» "+Amount+" "+(Target==To.Player?"игроку "+Name(Player):Whom(teamLabel,whom.Length))+(none>0?" · нет места у "+none:"");
+            return L.T("выдать «")+FestiveShop.GiftName(kind)+L.Close+" "+Amount+" "+(Target==To.Player?L.T("игроку ")+Name(Player):Whom(teamLabel,whom.Length))+(none>0?L.T(" · нет места у ")+none:"");
         }
         internal static void Give(int kind)
         {
@@ -72,7 +72,7 @@ namespace StarlightCabaret
             var note=(NativeCabaretClient.Festive?["gifts"] as JArray)?.LastOrDefault(n=>(int)n["by"]==CabaretNetwork.Actor);
             if(note==null||(ulong)note["until"]<=NativeCabaretClient.FestiveTick)return null;
             int given=((JArray)note["given"]).Count,full=((JArray)note["full"]).Count,shortOf=(int?)note["short"]??0;
-            return "Выдано «"+FestiveShop.GiftName((int)note["kind"])+"»"+((int)note["count"]>1?" (до 3)":"")+": "+People(given)+(shortOf>0?" (у "+shortOf+" — сколько влезло)":"")+(full>0?" · нет места у "+full:"");
+            return L.T("Выдано «")+FestiveShop.GiftName((int)note["kind"])+L.Close+((int)note["count"]>1?L.T(" (до 3)"):"")+": "+People(given)+(shortOf>0?L.T(" (у ")+shortOf+L.T(" — сколько влезло)"):"")+(full>0?L.T(" · нет места у ")+full:"");
         }
         /// The desk rebuilds its rows when this changes: slots filling, a gift's note, the choice.
         internal static string Signature(string extra)=>Target+"|"+Team+"|"+Player+"|"+Fill+"|"+extra+"|"+Supported+"|"+
@@ -82,13 +82,13 @@ namespace StarlightCabaret
         {
             switch(code)
             {
-                case "gift_too_soon":return "Подарки — не чаще раза в секунду";
-                case "nobody_to_gift":return "Некому выдать: в команде сейчас никого нет";
-                case "gift_slots_full":return "Не выдано: у всех получателей заняты все 3 слота инвентаря";
-                case "gift_bags_full":return "Не выдано: у всех получателей сумка полна";
-                case "invalid_count":return "Можно выдать 1 или сколько влезет до 3";
-                case "invalid_festive":return "Такого в лавке нет";
-                case "invalid_team":return "Такой команды нет";
+                case "gift_too_soon":return L.T("Подарки — не чаще раза в секунду");
+                case "nobody_to_gift":return L.T("Некому выдать: в команде сейчас никого нет");
+                case "gift_slots_full":return L.T("Не выдано: у всех получателей заняты все 3 слота инвентаря");
+                case "gift_bags_full":return L.T("Не выдано: у всех получателей сумка полна");
+                case "invalid_count":return L.T("Можно выдать 1 или сколько влезет до 3");
+                case "invalid_festive":return L.T("Такого в лавке нет");
+                case "invalid_team":return L.T("Такой команды нет");
                 default:return null;
             }
         }
@@ -99,34 +99,34 @@ namespace StarlightCabaret
         internal static string Page(List<(string text,(string label,UnityAction action)[] buttons)> lines,JObject[] teams,Func<int,string> teamLabel,string confirming,Action<string,string,Action> confirmed,Action refresh,Action<string,string,Action<string>> ask,ref int pinned)
         {
             var none=Array.Empty<(string,UnityAction)>();
-            if(!Supported){lines.Add(("Этот сервер ещё не умеет выдавать подарки в инвентарь — нужен мир 2.25",none));return "Лавка";}
+            if(!Supported){lines.Add((L.T("Этот сервер ещё не умеет выдавать подарки в инвентарь — нужен мир 2.25"),none));return L.T("Лавка");}
             Settle(teams);if(Target==To.All&&!(Players?.Any()??false))picking=false;
             var whom=Recipients(teams);int full=NoRoom(whom);
-            var targets=new List<(string,UnityAction)>{("Всем",()=>{Target=To.All;picking=false;refresh();})};
-            if(teams.Length>0)targets.Add((Target==To.Team?"Другой команде":"Команде",()=>{if(Target==To.Team){var ids=teams.Select(t=>(int)t["id"]).OrderBy(x=>x).ToArray();Team=ids[(Array.IndexOf(ids,Team)+1)%ids.Length];}else{Target=To.Team;Team=Team==0?(int)teams[0]["id"]:Team;}picking=false;refresh();}));
-            targets.Add((picking?"Отмена":"Игроку…",()=>{picking=!picking;refresh();}));
-            lines.Add(("Кому: "+(picking?"выберите игрока в списке":Whom(teamLabel,whom.Length))+(full>0&&!picking?" · нет места у "+full:""),targets.ToArray()));
-            lines.Add(("Сколько: "+(Fill?"сколько влезет, до 3":"по 1")+" · подарок ложится в свободный слот инвентаря (1–3); у кого все 3 заняты — пропуск",
-                new (string,UnityAction)[]{("×1",()=>{Fill=false;refresh();}),("До 3",()=>{Fill=true;refresh();})}));
+            var targets=new List<(string,UnityAction)>{(L.T("Всем"),()=>{Target=To.All;picking=false;refresh();})};
+            if(teams.Length>0)targets.Add((Target==To.Team?L.T("Другой команде"):L.T("Команде"),()=>{if(Target==To.Team){var ids=teams.Select(t=>(int)t["id"]).OrderBy(x=>x).ToArray();Team=ids[(Array.IndexOf(ids,Team)+1)%ids.Length];}else{Target=To.Team;Team=Team==0?(int)teams[0]["id"]:Team;}picking=false;refresh();}));
+            targets.Add((picking?L.T("Отмена"):L.T("Игроку…"),()=>{picking=!picking;refresh();}));
+            lines.Add((L.T("Кому: ")+(picking?L.T("выберите игрока в списке"):Whom(teamLabel,whom.Length))+(full>0&&!picking?L.T(" · нет места у ")+full:""),targets.ToArray()));
+            lines.Add((L.T("Сколько: ")+(Fill?L.T("сколько влезет, до 3"):L.T("по 1"))+L.T(" · подарок ложится в свободный слот инвентаря (1–3); у кого все 3 заняты — пропуск"),
+                new (string,UnityAction)[]{("×1",()=>{Fill=false;refresh();}),(L.T("До 3"),()=>{Fill=true;refresh();})}));
             pinned=2;
             if(picking)
             {
                 // The same search and order as the Players tab: staff first, then by name.
-                lines.Add((filter.Length>0?"Поиск: «"+filter+"»":"Найти игрока по имени",filter.Length>0?new (string,UnityAction)[]{("Найти…",()=>ask("Найти игрока",filter,s=>{filter=s;refresh();})),("Сбросить",()=>{filter="";refresh();})}:new (string,UnityAction)[]{("Найти…",()=>ask("Найти игрока",filter,s=>{filter=s;refresh();}))}));pinned=3;
+                lines.Add((filter.Length>0?L.T("Поиск: «")+filter+L.Close:L.T("Найти игрока по имени"),filter.Length>0?new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();})),(L.T("Сбросить"),()=>{filter="";refresh();})}:new (string,UnityAction)[]{(L.T("Найти…"),()=>ask(L.T("Найти игрока"),filter,s=>{filter=s;refresh();}))}));pinned=3;
                 int Rank(JToken p){string k=(string)p["role"]?["kind"]??"guest";return k=="host"?0:k=="operator"?1:k=="dj"?2:3;}
                 var shown=(Players?.Cast<JObject>()??Enumerable.Empty<JObject>()).Where(p=>filter.Length==0||Name((int)p["actor"]).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0)
                     .OrderBy(Rank).ThenBy(p=>Name((int)p["actor"]),StringComparer.CurrentCultureIgnoreCase).ToArray();
-                if(shown.Length==0)lines.Add(("  Никого с таким именем",none));
-                foreach(var p in shown){int actor=(int)p["actor"];lines.Add((Name(actor)+" · свободно слотов: "+FreeSlots(actor)+" из 3",new (string,UnityAction)[]{("Выбрать",()=>{Target=To.Player;Player=actor;picking=false;refresh();})}));}
-                return "Лавка · кому подарить";
+                if(shown.Length==0)lines.Add((L.T("  Никого с таким именем"),none));
+                foreach(var p in shown){int actor=(int)p["actor"];lines.Add((Name(actor)+L.T(" · свободно слотов: ")+FreeSlots(actor)+L.T(" из 3"),new (string,UnityAction)[]{(L.T("Выбрать"),()=>{Target=To.Player;Player=actor;picking=false;refresh();})}));}
+                return L.T("Лавка · кому подарить");
             }
-            string verb=Target==To.All?"Выдать всем":Target==To.Team?"Выдать команде":"Выдать игроку";
+            string verb=Target==To.All?L.T("Выдать всем"):Target==To.Team?L.T("Выдать команде"):L.T("Выдать игроку");
             foreach(var g in Catalog())
             {
                 int kind=g.Kind;string key="gift"+kind+"|"+Target+"|"+Team+"|"+Player+"|"+Fill;
-                lines.Add(((g.Drink?"Напиток: ":"")+g.Name+" · в лавке "+g.Price+" мон.",new (string,UnityAction)[]{(confirming==key?"Точно?":verb,()=>confirmed(key,Preview(kind,teams,teamLabel),()=>Give(kind)))}));
+                lines.Add(((g.Drink?L.T("Напиток: "):"")+g.Name+L.T(" · в лавке ")+g.Price+L.T(" мон."),new (string,UnityAction)[]{(confirming==key?L.T("Точно?"):verb,()=>confirmed(key,Preview(kind,teams,teamLabel),()=>Give(kind)))}));
             }
-            return "Лавка · подарки";
+            return L.T("Лавка · подарки");
         }
     }
 }

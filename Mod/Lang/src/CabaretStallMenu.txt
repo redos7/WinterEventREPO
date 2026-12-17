@@ -1,0 +1,28 @@
+= Лавка
+> Shop
+= В кошельке: 
+> In your purse: 
+=    •   покупки ждут на прилавке
+>    •   purchases wait on the counter
+=    •   6 / 7 / 9 — взять или убрать, 8 — рассыпать конфетти
+>    •   6 / 7 / 9 take or put away, 8 scatters confetti
+=    •   праздничные вещи: клавиши 6 / 7 / 8
+>    •   festive items: keys 6 / 7 / 8
+= отключены ведущим
+> turned off by the host
+= нет в продаже
+> not for sale
+= сумка полна (6 / 6)
+> bag full (6 / 6)
+= сейчас у другого гостя
+> another guest has it now
+=  мон. 
+>  coins 
+=  • на прилавок
+>  • to the counter
+=  • с собой: 
+>  • carrying: 
+= нужно 
+> need 
+=  мон.
+>  coins

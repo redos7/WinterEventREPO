@@ -1,0 +1,166 @@
+=  · отпустите на постаменте
+>  · let go on the pedestal
+= запомните разные буквы
+> remember the different letters
+= . Катайте шар до нужного размера.
+> . Roll the ball to the right size.
+= введите до следующего знака
+> enter it before the next sign
+= ваш ответ 
+> your answer 
+= слушайте мелодию
+> listen to the tune
+= Луч дошёл · займите плиты вместе
+> Beam through · all plates together
+= Сверьте наряд и направление с чертежом. Отойдите от снеговика.
+> Check the outfit and direction against the blueprint. Step away from the snowman.
+= проверьте распоряжения
+> check the orders
+=  м
+>  m
+= Соедините вход с выходом справа · мокрых секций 
+> Connect the inlet to the outlet on the right · wet sections: 
+= Сначала сверьтесь с распоряжениями у стола. Хрупкое не бросайте.
+> Check the orders at the desk first. Don't throw anything fragile.
+= натираете лёд
+> you're sweeping
+= Робот весит 60 кг. Читающий на галерее командует «легче», «тяжелее», «замри».
+> The robot weighs 60 kg. The reader on the gallery calls "lighter", "heavier", "freeze".
+= /2 с
+> /2 s
+= поднимите корзину
+> lift the basket
+=  · поворот меняет и соседа
+>  · a turn also turns the next one
+= Шары 
+> Balls: 
+= синие
+> blue
+= Назовите номера по порядку. Дождитесь паузы перед ответом.
+> Call the numbers in order. Wait for the pause before answering.
+= Поднесите снимок к раме под доской.
+> Hold the photo up to the frame under the board.
+= Держат 
+> Holding: 
+= Повторите костюмы и лицо · держите 
+> Copy the costumes and the face · hold 
+= Сверяйте каждый шаг с галереей. После падения маршрут меняется.
+> Check every step with the gallery. After a fall the route changes.
+= Переход 
+> Crossing: 
+= Луч 
+> Beam: 
+= проверьте размеры и поворот
+> check the sizes and the turn
+=  · беритесь вместе
+>  · grab it together
+= Давление растёт само. Стравливайте понемногу, когда стрелка вверху.
+> Pressure builds by itself. Bleed a little when the needle is high.
+= Попадания 
+> Hits: 
+= Донесите сундук до постамента и отпустите
+> Carry the chest to the pedestal and let go
+= Назовите знак
+> Call out the sign
+= Esc → Skins. Каждому свой костюм. Повторите лицо вместе.
+> Esc → Skins. A costume each. Pull the face together.
+= Отправлено 
+> Sent: 
+= замрите 
+> freeze 
+= Смотрите на знаки над путями
+> Watch the signs over the tracks
+= Модули 
+> Modules: 
+= опишите сейф архиву
+> describe the safe to the archive
+= передайте ход
+> pass the turn
+= Пары 
+> Pairs: 
+= Замок 
+> Lock: 
+= дождитесь проезда под знаком
+> wait to pass under a sign
+= Нажмите названную рамку
+> Press the frame that was called
+= Не трогайте снеговика · 
+> Don't touch the snowman · 
+= читайте бирки под лампой
+> read the tags under the lamp
+= красные
+> red
+= Диктуйте размеры и наряд с чертежа
+> Read the blueprint: sizes, outfit
+= Этап 
+> Stage 
+= сверьте штамп с часами
+> check the stamp against the clock
+= Круг 
+> Round 
+= ведите по карте
+> guide them by the map
+= направляйте с галереи
+> direct from the gallery
+= Сверьте час на штампе с вокзальными часами. Затем поставьте штамп.
+> Check the hour on the stamp against the station clock. Then stamp it.
+= Сверьте номер бочки. Бросайте из-за черты. Снежок вернётся сам.
+> Check the barrel number. Throw from behind the line. The snowball comes back by itself.
+= уравновесьте лёд
+> balance the ice
+= камень 
+> stone 
+= Наряд 
+> Outfit: 
+= /3 · катайте и складывайте в кольце
+> /3 · roll them and stack them in the ring
+= введите пройденный знак
+> enter the sign you passed
+= сверьте с чертежом
+> check against the blueprint
+= Ищите снимок · осмотрено 
+> Find the photo · searched 
+= подсчёт
+> scoring
+= слушайте без огней
+> listen, no lights
+= Отнесите половинку к раме
+> Take the half to the frame
+= Посмотрите под ноги и нажмите 
+> Look down at your feet and press 
+= слушайте галерею
+> listen to the gallery
+= Читайте бирки под лампой. Районы — на галерею, транзит и мешки — в вагон.
+> Read the tags under the lamp. Districts go to the gallery, transit and sacks into the wagon.
+= Зачтено · ждите
+> Counted · wait
+= прочитайте правило вслух
+> read the rule out loud
+= В норме 
+> In the green: 
+= Кнопка в пределах досягаемости
+> The button is within reach
+= Замрите · 
+> Freeze · 
+= Осмотрите тайники в комнате. Найдите вторую половину снимка.
+> Search the hiding spots in the room. Find the other half of the photo.
+= уравновесьте груз
+> balance the load
+=  · наведите на знак в вагоне и нажмите 
+>  · aim at a sign in the carriage and press 
+= Сложите ступени · до зоны нажатия 
+> Stack steps · to the press zone: 
+= Сверьте костюмы и лицо с доской
+> Match costumes and face to the board
+= бросайте из-за черты
+> throw from behind the line
+= Луч дошёл · встаньте на одну плиту
+> Beam through · all on one plate
+= откройте ящик
+> open a drawer
+=  · дошли 
+>  · across: 
+= Энд 
+> End 
+= найдите второй ящик
+> find the second drawer

@@ -78,10 +78,10 @@ namespace StarlightCabaret
             hint = ""; if (!instance) return false;
             var gesture = Hand(input, key, 0);
             if (!input || NativeProps.InHand < 0 || !Available) return false;
-            hint = gesture == Gesture.Gathering ? Gathering(key) : "Держать " + key + "   Бросить";
+            hint = gesture == Gesture.Gathering ? Gathering(key) : L.T("Держать ") + key + L.T("   Бросить");
             return true;
         }
-        internal static string Gathering(KeyCode key) => "Отпустите " + key + "   " + (instance && instance.full ? "Бросить изо всех сил" : "Бросить");
+        internal static string Gathering(KeyCode key) => L.T("Отпустите ") + key + "   " + (instance && instance.full ? L.T("Бросить изо всех сил") : L.T("Бросить"));
         void Cancel() { pressedAt = -1; prop = -1; charge = 0; }
 
         // ---- gathering: the beam strains and the ring fills

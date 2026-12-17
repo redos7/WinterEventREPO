@@ -10,8 +10,8 @@ namespace StarlightCabaret
 {
     internal sealed class CabaretJoinButton : MonoBehaviour
     {
-        internal const string Title = "Сервер событий";
-        const string CheckingTitle = "Проверяем сервер…";
+        internal static string Title => L.T("Сервер событий");
+        static string CheckingTitle => L.T("Проверяем сервер…");
         const float SideWidth = 36f;
         static readonly Color IdleText = new Color32(207, 214, 216, 255);
         static readonly Color IdleAmber = new Color32(250, 173, 78, 255);
