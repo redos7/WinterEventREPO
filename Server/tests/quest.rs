@@ -2429,7 +2429,7 @@ fn the_host_turns_a_player_down_sends_them_home_and_shows_them_the_door() {
     assert_eq!(g.player(1)["gain"], 100);
     assert_eq!(g.player(1)["removed"], false);
     // Only the host may.
-    for command in [QuestCommand::Gain { actor: 2, gain: 0 }, QuestCommand::Home { actor: 2 }, QuestCommand::Remove { actor: 2 }] {
+    for command in [QuestCommand::Gain { actor: 2, gain: 0 }, QuestCommand::Home { actor: 2 }, QuestCommand::Remove { actor: 2, reason: String::new() }] {
         assert_eq!(g.r.action(1, Action::Quest { command }).unwrap_err(), "host_required");
     }
     g.host(QuestCommand::Gain { actor: 2, gain: 40 }).unwrap();
@@ -2447,8 +2447,8 @@ fn the_host_turns_a_player_down_sends_them_home_and_shows_them_the_door() {
     assert!(g.player(2)["wing"].is_null(), "the player sent home is in the estate");
     assert!(g.player(3)["wing"].is_number(), "the rest of the team is still in the room");
     // The door: a mark for the adapter, never on oneself.
-    assert_eq!(g.host(QuestCommand::Remove { actor: HOST }).unwrap_err(), "invalid_target");
-    g.host(QuestCommand::Remove { actor: 4 }).unwrap();
+    assert_eq!(g.host(QuestCommand::Remove { actor: HOST, reason: String::new() }).unwrap_err(), "invalid_target");
+    g.host(QuestCommand::Remove { actor: 4, reason: String::new() }).unwrap();
     assert_eq!(g.player(4)["removed"], true);
     assert_eq!(g.player(3)["removed"], false);
     // Whoever takes that actor number next is a new guest.

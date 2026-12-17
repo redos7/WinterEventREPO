@@ -461,12 +461,23 @@ pub enum QuestCommand {
     /// (nor riding for one) is brought back to the hall. Stage roles stay where they are.
     Gather,
     /// Have a player's connection closed. They may come back; this is for the one who will not stop.
-    Remove { actor: i32 },
+    Remove {
+        actor: i32,
+        /// (2.30) Said to the one removed (a world that announces "kick").
+        #[serde(default)]
+        reason: String,
+    },
+    /// (2.30, players_kick.rs) Any player's own round trip in ms; not a host command (checked before the host test).
+    Ping { ms: u32 },
     /// How hard the rooms started from now on are (a running room keeps its own).
     Difficulty { level: Difficulty },
     /// The snow fight (2.25), 0 off .. 3 wild, as `Action::SnowFight`; here too because the Luxon adapter forwards
     /// only the action names it knows, and `quest` is one of them.
     SnowFight { level: u8 },
+    /// (2.30) How loud the main hall's voices are heard, percent (host_hall.rs): 100 as they are, 0 silent.
+    HallHush { level: u8 },
+    /// (2.30) Only the host and the DJ on the stage (host_hall.rs STAGE_ALLOWED) while on.
+    StageLock { on: bool },
 }
 /// The evening as it is checkpointed (see `Room::saved`): the clock, team names, results, and people by
 /// name with their team and score. Actor numbers do not survive a restart, or even a reconnect; a name
@@ -995,6 +1006,9 @@ impl Room {
         }
     }
     pub fn quest_command(&mut self, actor: i32, command: QuestCommand) -> Result<()> {
+        if let QuestCommand::Ping { ms } = command {
+            return self.ping_report(actor, ms);
+        }
         if self.players.get(&actor).ok_or("not_joined")?.role.kind != StageRole::Host {
             return Err("host_required".into());
         }
@@ -1255,17 +1269,15 @@ impl Room {
                     self.quest_to_hall(who);
                 }
             }
-            QuestCommand::Remove { actor: who } => {
-                if who == actor {
-                    return Err("invalid_target".into());
-                }
-                self.players.get_mut(&who).ok_or("not_joined")?.removed = true;
-            }
+            QuestCommand::Remove { actor: who, reason } => self.kick(actor, who, &reason)?,
+            QuestCommand::Ping { ms } => return self.ping_report(actor, ms),
             QuestCommand::Difficulty { level } => {
                 self.quest_def()?;
                 self.quest.difficulty = level;
             }
             QuestCommand::SnowFight { level } => return self.snow_fight(actor, level),
+            QuestCommand::HallHush { level } => return self.hall_hush(actor, level),
+            QuestCommand::StageLock { on } => return self.stage_lock(actor, on),
         }
         self.revision += 1;
         Ok(())

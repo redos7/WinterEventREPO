@@ -60,9 +60,21 @@
    "ru": "Костюмы",
    "en": "Costumes"
   },
+  "cabaretpausemenu.220afdba": {
+   "ru": "Пинг",
+   "en": "Ping"
+  },
   "cabaretpausemenu.30dd2881": {
    "ru": "Игрок ",
    "en": "Player "
+  },
+  "cabaretpausemenu.44a51756": {
+   "ru": "Ведущему",
+   "en": "Host tools"
+  },
+  "cabaretpausemenu.5defe2d5": {
+   "ru": " · полоска — цвет команды · точка — говорит",
+   "en": " · stripe — team colour · dot — speaking"
   },
   "cabaretpausemenu.6bf2d17f": {
    "ru": " · вы",
@@ -75,6 +87,10 @@
   "cabaretpausemenu.75f0b58e": {
    "ru": "Гость",
    "en": "Guest"
+  },
+  "cabaretpausemenu.7669d3b1": {
+   "ru": "вернуться сможет через 5 мин",
+   "en": "can come back in 5 min"
   },
   "cabaretpausemenu.839e5737": {
    "ru": "Оператор",
@@ -92,6 +108,14 @@
    "ru": "Далее",
    "en": "Next"
   },
+  "cabaretpausemenu.a4ad3d04": {
+   "ru": "пинг: до ",
+   "en": "ping: under "
+  },
+  "cabaretpausemenu.a9ff493e": {
+   "ru": "Точно выгнать ",
+   "en": "Really kick "
+  },
   "cabaretpausemenu.ab51a3ac": {
    "ru": "Роль",
    "en": "Role"
@@ -108,6 +132,10 @@
    "ru": "Выгнать",
    "en": "Kick"
   },
+  "cabaretpausemenu.bf61b7e0": {
+   "ru": "сможет сразу вернуться",
+   "en": "can come back at once"
+  },
   "cabaretpausemenu.d17bd705": {
    "ru": "Громкость у вас",
    "en": "Your volume"
@@ -115,6 +143,10 @@
   "cabaretpausemenu.d73e431d": {
    "ru": "Ведущий",
    "en": "Host"
+  },
+  "cabaretpausemenu.dde77aab": {
+   "ru": "пинг: этот сервер его не показывает",
+   "en": "ping: this server does not show it"
   },
   "cabaretpausemenu.de666642": {
    "ru": "Игрок",
@@ -135,6 +167,14 @@
   "cabaretpausemenu.ef926dd1": {
    "ru": "Пока никого нет",
    "en": "Nobody here yet"
+  },
+  "cabaretpausemenu.f852b70d": {
+   "ru": " терпимо · выше — плохо",
+   "en": " fair · above — poor"
+  },
+  "cabaretpausemenu.fc5a9895": {
+   "ru": " мс хорошо · до ",
+   "en": " ms good · under "
   },
   "cabaretplugin.0c0ca083": {
    "ru": " — журнал депеш",
@@ -1179,6 +1219,10 @@
   "deskpeople.509d13b5": {
    "ru": "или тяните строку на команду",
    "en": "or drag a row onto a team"
+  },
+  "deskpeople.5343052a": {
+   "ru": " с сервера (вернуться сможет через 5 минут)",
+   "en": " from the server (can come back in 5 minutes)"
   },
   "deskpeople.579c6dfa": {
    "ru": "КОМАНДА — нажмите или перетащите строку",
@@ -2596,6 +2640,90 @@
    "ru": "Танцы",
    "en": "Dancing"
   },
+  "hosthall.11a90f58": {
+   "ru": "тихо",
+   "en": "mute"
+  },
+  "hosthall.1259571a": {
+   "ru": "Открыть",
+   "en": "Open"
+  },
+  "hosthall.1bea9dd6": {
+   "ru": "ГОЛОСА В ЗАЛЕ",
+   "en": "HALL VOICES"
+  },
+  "hosthall.24698533": {
+   "ru": "Сцена закрыта ведущим — вас проводили в зал",
+   "en": "The host has closed the stage — you were shown back into the hall"
+  },
+  "hosthall.2e53ebb5": {
+   "ru": "Ведущий приглушил зал: голоса {0}%",
+   "en": "The host turned the hall down: voices {0}%"
+  },
+  "hosthall.31523a40": {
+   "ru": "Закрыть сцену",
+   "en": "Close stage"
+  },
+  "hosthall.45ecf847": {
+   "ru": "Голоса в зале снова как обычно",
+   "en": "Voices in the hall are back to normal"
+  },
+  "hosthall.4ae50d30": {
+   "ru": "Закрыть",
+   "en": "Close"
+  },
+  "hosthall.60c18a03": {
+   "ru": "кроме ведущего, диджея и тех, кто на сцене",
+   "en": "not the host, the DJ or anyone on stage"
+  },
+  "hosthall.66409902": {
+   "ru": "Зал без голосов — так решил ведущий",
+   "en": "The host has muted the hall's voices"
+  },
+  "hosthall.6baba196": {
+   "ru": "Тихо",
+   "en": "Mute"
+  },
+  "hosthall.7175812e": {
+   "ru": "Открыть сцену",
+   "en": "Open stage"
+  },
+  "hosthall.91acce23": {
+   "ru": "Открыта — заходят все",
+   "en": "Open — anyone may go up"
+  },
+  "hosthall.b858f739": {
+   "ru": "Сцена закрыта ведущим",
+   "en": "The stage is closed by the host"
+  },
+  "hosthall.c3c1ba06": {
+   "ru": "ЗАЛ",
+   "en": "HALL"
+  },
+  "hosthall.c9e9b18a": {
+   "ru": "Ведущий выключил голоса в зале",
+   "en": "The host has muted the voices in the hall"
+  },
+  "hosthall.eaa4a844": {
+   "ru": "СЦЕНА ЗАКРЫТА",
+   "en": "STAGE CLOSED"
+  },
+  "hosthall.ecc37f53": {
+   "ru": "Закрыта — только ведущий и диджей",
+   "en": "Closed — host and DJ only"
+  },
+  "hosthall.edcabdd2": {
+   "ru": "Голоса гостей",
+   "en": "Guests' voices"
+  },
+  "hosthall.f40519a2": {
+   "ru": "СЦЕНА ОТКРЫТА",
+   "en": "STAGE OPEN"
+  },
+  "hosthall.f7bef473": {
+   "ru": "Ведущий сделал зал тише: голоса {0}%",
+   "en": "The host turned the hall down: voices at {0}%"
+  },
   "hunt.1": {
    "ru": "Билетная касса",
    "en": "Ticket Office"
@@ -3019,6 +3147,46 @@
   "place.wagon.title": {
    "ru": "Почтовый вагон",
    "en": "The Mail Wagon"
+  },
+  "playerlist.09be4c9f": {
+   "ru": ". Причина: ",
+   "en": ". Reason: "
+  },
+  "playerlist.1d89e230": {
+   "ru": "без причины",
+   "en": "no reason"
+  },
+  "playerlist.2190bd44": {
+   "ru": " мин.",
+   "en": " min."
+  },
+  "playerlist.277ece03": {
+   "ru": ". Вернуться можно через 5 минут.",
+   "en": ". You can come back in 5 minutes."
+  },
+  "playerlist.3bc783f3": {
+   "ru": "оскорбления",
+   "en": "insults"
+  },
+  "playerlist.48d04cea": {
+   "ru": "шумит в микрофон",
+   "en": "noise on the mic"
+  },
+  "playerlist.5160aea6": {
+   "ru": " мс",
+   "en": " ms"
+  },
+  "playerlist.8b6664f7": {
+   "ru": "Ведущий удалил вас из комнаты",
+   "en": "The host removed you from the room"
+  },
+  "playerlist.a64c57a3": {
+   "ru": "Ведущий недавно удалил вас из этой комнаты. Вернуться можно через ",
+   "en": "The host removed you from this room a moment ago. You can come back in "
+  },
+  "playerlist.ff14de6b": {
+   "ru": "мешает другим",
+   "en": "disturbing others"
   },
   "questconsole.0bb7f499": {
    "ru": "колесо, PgUp/PgDn — список · Esc — закрыть",

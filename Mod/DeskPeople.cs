@@ -24,20 +24,21 @@ namespace StarlightCabaret
             for(int i=0;i<4;i++){var w=(Who)i;whoButtons[i]=kit.Button(root,words[i],()=>{who=w;peopleRows.From=0;Refresh(true);},.46f);x+=kit.Place(whoButtons[i],x,Main+9)+10;}
             // Nobody picked: everybody at once, a dense grid (team colour, where they are, the role); a press picks one.
             rosterCaption=kit.Text("Roster caption",root,14,Main+30,W-28,11,10.5f,DeskKit.Dim);
-            rosterRows=new DeskRows(kit,root,"Roster",12,Main+38,W-24,13,17.5f,11,.46f,118,3){Empty=L.T("Никого"),Changed=Wire};
+            rosterRows=new DeskRows(kit,root,"Roster",12,Main+38,W-24,10,17.5f,11,.46f,118,3){Empty=L.T("Никого"),Changed=Wire};
             rosterRows.BeginDrag=(o,label)=>BeginDrag(o,label);
             // Somebody picked: the list beside the picked one's panel.
             pickRoot=DeskKit.Node("Pick",root,0,0,W,H);
             peopleRows=new DeskRows(kit,pickRoot,"Players",12,Main+24,PeopleW,6,19,11,.46f,150){Empty=L.T("Никого"),Changed=Wire};
             // Under the list: the picked one's team (or everybody without a team), a press picks another.
             mateCaption=kit.Text("Mates caption",pickRoot,14,Main+156,PeopleW,11,10.5f,DeskKit.Dim);
-            mateRows=new DeskRows(kit,pickRoot,"Teammates",12,Main+164,PeopleW,6,17.5f,10.5f,.46f,60,2){Empty="",Changed=Wire};
+            mateRows=new DeskRows(kit,pickRoot,"Teammates",12,Main+164,PeopleW,3,17.5f,10.5f,.46f,60,2){Empty="",Changed=Wire};
             mateRows.BeginDrag=(o,label)=>BeginDrag(o,label);
             peopleRows.BeginDrag=(o,label)=>BeginDrag(o,label);
+            BuildHall(root);
             root=pickRoot;
             // The one picked: where they are, their team (a chip each: one press puts them in), their voice, the hall.
             float px=12+PeopleW+10,pw=W-12-px;
-            pickPanel=DeskKit.Box("Pick panel",root,px,Main,pw,Foot-Main-6,DeskKit.Panel).rectTransform;
+            pickPanel=DeskKit.Box("Pick panel",root,px,Main,pw,HallY-Main-6,DeskKit.Panel).rectTransform;
             pickName=kit.Text("Pick name",root,px+8,Main+12,pw-70,15,15,DeskKit.Ink);pickName.fontStyle=FontStyles.Bold;
             pickClose=kit.Button(root,L.T("Весь зал"),()=>{picked=0;Refresh(true);},.46f);kit.Place(pickClose,px+pw-8-CabaretPauseMenu.Fit(pickClose,kit.Type)*.46f,Main+12);
             pickLine=kit.Text("Pick line",root,px+8,Main+29,pw-16,11,11,DeskKit.Dim);
@@ -46,14 +47,14 @@ namespace StarlightCabaret
             pickGain=new DeskFader(kit,root,"Voice gain",L.T("Голос"),px+8,Main+150,pw-16,12,44,20,()=>Gain(picked)/100f,f=>{if(picked!=0)Do(new JObject{{"do","gain"},{"actor",picked},{"gain",Mathf.RoundToInt(f*100)}});},f=>{int g=Mathf.RoundToInt(f*100);return g==0?L.T("заглушён"):g==100?"100%":g+"%";},null,70);
             pickGain.Live=()=>picked!=0&&Players.Any(p=>(int)p["actor"]==picked)&&picked!=CabaretNetwork.Actor;
             pickHome=kit.Button(root,L.T("В зал"),()=>{if(picked!=0)Do(new JObject{{"do","home"},{"actor",picked}});},.5f);
-            pickRemove=kit.Button(root,L.T("Выгнать"),()=>{int a=picked;Confirmed("remove"+a,L.T("выгнать ")+Name(a)+L.T(" с сервера (может зайти снова)"),()=>Do(new JObject{{"do","remove"},{"actor",a}}));},.5f);
+            pickRemove=kit.Button(root,L.T("Выгнать"),()=>{int a=picked;Confirmed("remove"+a,L.T("выгнать ")+Name(a)+(NativeCabaretClient.Implements("kick")?L.T(" с сервера (вернуться сможет через 5 минут)"):L.T(" с сервера (может зайти снова)")),()=>Do(new JObject{{"do","remove"},{"actor",a}}));},.5f);
             // «Подарить…»: the «Лавка» with this player as the one to give to (2.25 gifts).
             pickGift=kit.Button(root,L.T("Подарить…"),()=>{if(picked==0)return;StallGifts.Target=StallGifts.To.Player;StallGifts.Player=picked;Show(Section.Shop);},.5f);
             kit.Place(pickHome,px+8,Main+176);kit.Place(pickGift,px+8+CabaretPauseMenu.Fit(pickHome,kit.Type)*.5f+18,Main+176);kit.Place(pickRemove,px+pw-60,Main+176);
-            DeskKit.Box("Split",root,px+8,Main+196,pw-16,1,DeskKit.Line);
-            kit.Text("All caption",root,px+8,Main+208,pw-16,11,10,DeskKit.Dim).text=L.T("ВСЕ СРАЗУ");
+            DeskKit.Box("Split",root,px+8,Main+190,pw-16,1,DeskKit.Line);
+            kit.Text("All caption",root,px+8,Main+202,pw-16,11,10,DeskKit.Dim).text=L.T("ВСЕ СРАЗУ");
             gather=kit.Button(root,L.T("Собрать всех в зал"),()=>Confirmed("gather",L.T("вернуть в зал всех, кто бродит вне зала и не в комнате квеста"),()=>Do(new JObject{{"do","gather"}})),.5f);
-            kit.Place(gather,px+8,Main+226);
+            kit.Place(gather,px+pw-8-CabaretPauseMenu.Fit(gather,kit.Type)*.5f,Main+202);
         }
         static int Gain(int actor)=>(int?)StageRoles.Player(actor)?["gain"]??100;
         void FramePeople()
@@ -97,6 +98,8 @@ namespace StarlightCabaret
                 string place=(string)teams.FirstOrDefault(t=>(int)t["id"]==current)?["place"];string room=RoomTitle(p["wing"]);
                 string where=room!=null?L.Open+Short(room,9)+L.Close:place=="train"?L.T("поезд"):Away(p)?L.T("вне зала"):L.T("зал");
                 string tag=role!="guest"?(role=="host"?L.T("ВЕДУЩИЙ"):role=="operator"?L.T("ОПЕРАТОР"):L.T("ДИДЖЕЙ")):(current==0?L.T("без команды"):Short(TeamLabel(teams,current),10))+" · "+where;
+                // (2.30) The evening's points beside the place (the same number as «Очки» and the pause list).
+                if(PlayerList.Points(actor) is int pts&&(role=="guest"||pts>0))tag+=" · "+pts;
                 roster.Add(new DeskRows.Item{Key=actor.ToString(),Text=Name(actor),Tag=tag,Swatch=role=="guest"?DeskKit.TeamColour(current):DeskKit.Gold,Colour=role=="guest"?(Color?)null:DeskKit.Gold,
                     Select=()=>{picked=a;seekPicked=true;Refresh(true);},Drag=role=="guest"?new PlayerDrag{Actor=a}:null});
             }
@@ -152,7 +155,8 @@ namespace StarlightCabaret
             DeskKit.Relabel(gather,Sure("gather",L.T("Собрать всех в зал")));
             // «Собрать всех»: in the picked one's panel, or at the right of the search line over the grid.
             var home=grid?roots[Section.People]:pickRoot;if(gather.transform.parent!=home){gather.transform.SetParent(home,false);Wire();}
-            if(grid)kit.Place(gather,W-12-CabaretPauseMenu.Fit(gather,kit.Type)*.5f,Main+9);else kit.Place(gather,px+8,Main+226);
+            if(grid)kit.Place(gather,W-12-CabaretPauseMenu.Fit(gather,kit.Type)*.5f,Main+9);else kit.Place(gather,px+pw-8-CabaretPauseMenu.Fit(gather,kit.Type)*.5f,Main+202);
+            RefreshHall();
         }
         /// The hall's floor, roughly (the venue's main room around the origin): a guest outside it is «не в зале».
         /// (The world's own test for «Собрать всех»: within 7.5 m of the map's origin across and along.)

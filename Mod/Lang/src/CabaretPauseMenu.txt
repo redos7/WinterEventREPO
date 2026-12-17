@@ -38,3 +38,23 @@
 > Nobody here yet
 = Игроки · 
 > Players · 
+= Пинг
+> Ping
+= Ведущему
+> Host tools
+= Точно выгнать 
+> Really kick 
+= вернуться сможет через 5 мин
+> can come back in 5 min
+= сможет сразу вернуться
+> can come back at once
+= пинг: до 
+> ping: under 
+=  мс хорошо · до 
+>  ms good · under 
+=  терпимо · выше — плохо
+>  fair · above — poor
+= пинг: этот сервер его не показывает
+> ping: this server does not show it
+=  · полоска — цвет команды · точка — говорит
+>  · stripe — team colour · dot — speaking
