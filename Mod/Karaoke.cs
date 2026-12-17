@@ -296,7 +296,7 @@ namespace StarlightCabaret
             r.material=new Material(signMaterial){color=kind==2?new Color(1f,.82f,.3f,.95f):new Color(.8f,.9f,1f,.95f)};
             q.transform.position=at;signs.Add((q.transform,Time.time,at));
         }
-        // ---- the lyrics across the top of the hall's screen, just under the curtain's valance (which hides the top fifth) (a song with notes), for everybody, at their own (delayed) time
+        // ---- the lyrics across the top of the hall's screen, in its upper part (the curtain valance, nearer the hall, hides the top fifth from the floor) (a song with notes), for everybody, at their own (delayed) time
         StageRoles stageRoles;float stageLook;
         GameObject band;TextMeshPro bandLine,bandNext,bandMeter;
         void Hall(KSong notes,double t)
@@ -307,7 +307,7 @@ namespace StarlightCabaret
             if(!on){if(band&&band.activeSelf)band.SetActive(false);return;}
             if(!band)
             {
-                band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,3.47f,7.15f);
+                band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,2.95f,7.15f);
                 var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(6.6f,.56f,1);
                 var r=panel.GetComponent<Renderer>();r.sharedMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,.72f),renderQueue=3000};r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(band.transform,false);go.transform.localPosition=at;var t2=go.AddComponent<TextMeshPro>();if(font)t2.font=font;t2.rectTransform.sizeDelta=size;t2.enableAutoSizing=true;t2.fontSizeMin=.5f;t2.fontSizeMax=points;t2.color=colour;t2.alignment=TextAlignmentOptions.Center;t2.textWrappingMode=TextWrappingModes.NoWrap;t2.overflowMode=TextOverflowModes.Ellipsis;t2.richText=true;return t2;}
