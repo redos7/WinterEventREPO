@@ -15,10 +15,10 @@
 pub(crate) const VISIT_ROLE: StageRole = StageRole::Host;
 /// How close to a spot a team arrives at, to the board (the puzzle's working wall), to a prop of the room and to
 /// another body the host may be set down (metres, across the floor).
-const VISIT_SPAWN_GAP: f32 = 1.0;
+const VISIT_SPAWN_GAP: f32 = 1.4;
 const VISIT_BOARD_GAP: f32 = 2.0;
 const VISIT_PROP_GAP: f32 = 1.2;
-const VISIT_BODY_GAP: f32 = 0.9;
+const VISIT_BODY_GAP: f32 = 1.2;
 /// A standing body's centre above the floor (the authored spawns stand at 0.9).
 const VISIT_STAND: f32 = 0.9;
 impl Room {
