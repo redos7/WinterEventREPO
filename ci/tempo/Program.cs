@@ -217,6 +217,17 @@ namespace StarlightCabaret
         static int Main(string[] args)
         {
             bool table = args.Contains("--table");
+            if (args.Contains("--cost"))
+            {
+                // 10 minutes of windows (a 124 BPM onset pattern) through HallTempo, and 36000 frames of HallMoves.
+                var tp = new HallTempo(); var mv = new HallMoves(); var sw = System.Diagnostics.Stopwatch.StartNew(); int windows = 50 * 600;
+                for (int w = 0; w < windows; w++) { tp.Window(w % 24 == 0 ? 3f : .05f, .1f); }
+                double tempoMs = sw.Elapsed.TotalMilliseconds; sw.Restart();
+                for (int f = 0; f < 36000; f++) mv.Advance(1 / 60f, tp, tp.Clock, 0);
+                double movesMs = sw.Elapsed.TotalMilliseconds;
+                Console.WriteLine($"cost: HallTempo {tempoMs / 600:F3} ms per second of audio ({tempoMs / windows * 1000:F1} us/window avg); HallMoves {movesMs / 36000 * 1000:F2} us/frame");
+                return 0;
+            }
             int si = Array.IndexOf(args, "--seed"); if (si >= 0) Seed = int.Parse(args[si + 1]);
             int mode = args.Contains("--lively") ? HallMoves.Lively : HallMoves.Calm;
             float fps = args.Contains("--fps20") ? 20 : 60;
