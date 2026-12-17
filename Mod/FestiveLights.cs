@@ -44,7 +44,10 @@ namespace StarlightCabaret
         // Which of the hall's lighting groups each sprite is in (HallLightScenes.Group: 0 elsewhere on the estate).
         byte[] scene = Array.Empty<byte>();
         /// How loud the stage is right now (0..1): the garlands answer the DJ. Set by the voice code.
-        internal static float Beat; float beat;
+        /// 0..1, how much the music lifts the lights now (2.30: HallMusic's glow, smooth and on the beat; it was the loudness
+        /// of whoever was on the speakers, frame by frame).
+        internal static float Beat => HallMusic.Glow / HallMoves.GlowMax;
+        float beat;
         internal static int PoolCount => instance ? instance.pools.Length : 0;
         internal static int StrandProgramme => Mathf.FloorToInt(Time.time / StrandEach) % 5;
         const float StrandEach = 22f;
@@ -399,8 +402,8 @@ namespace StarlightCabaret
             var cam = Camera.main; if (!cam || !glowRenderer.enabled) return;
             float t = Time.time; Vector3 eye = cam.transform.position, right = cam.transform.right, up = cam.transform.up, home = transform.position;
             float starPulse = .86f + .14f * Mathf.Sin(t * 1.7f) + .05f * Mathf.Sin(t * 4.3f);
-            // Fast up, slow down: a beat reads as a flash that settles.
-            beat = Beat > beat ? Mathf.Lerp(beat, Beat, 1 - Mathf.Exp(-Time.deltaTime * 30)) : Mathf.Lerp(beat, Beat, 1 - Mathf.Exp(-Time.deltaTime * 4)); Beat = Mathf.Max(0, Beat - Time.deltaTime * 2.5f);
+            // The music's lift, already eased (HallMusic): no flash.
+            HallMusic.Tick(); beat = Beat;
             for (int k = 0; k < poolSum.Length; k++) poolSum[k] = Vector4.zero;
             for (int i = 0; i < lamps.Length; i++)
             {

@@ -111,8 +111,9 @@ namespace StarlightCabaret
                 // my room, or their room went on the stage screen) would otherwise be mute for up to 2.5 s: see Resync.
                 bool audible=Audible(actor);if(audible&&(!heard.TryGetValue(entry.Value,out bool was)||!was))Resync(entry.Value);heard[entry.Value]=audible;
                 if(view){var guest=view.GetComponent<NativeGuestView>();if(guest){guest.MusicBeat=pa.Beat;guest.Talk(source.mute?0:entry.Key.CurrentAvgAmp*source.volume);}}
-                // Whoever is on the hall's speakers drives the garlands.
-                if(!source.mute&&StageRoles.Amplified(actor))FestiveLights.Beat=Mathf.Max(FestiveLights.Beat,Mathf.Clamp01(entry.Key.CurrentAvgAmp*source.volume*6));
+                // The DJ's music on the hall's speakers drives the hall's lights by its beat (HallMusic, 2.30; pa.Beat is there
+                // only while the DJ's track plays). Speech, the host's included, does not move them.
+                if(!source.mute&&StageRoles.Amplified(actor))HallMusic.Hear(pa.Beat,2);
             }
             if(!recorder&&Time.unscaledTime>=nextDeviceCheck){nextDeviceCheck=Time.unscaledTime+2;
                 if(!Environment.GetCommandLineArgs().Contains("--red-native-view-probe")&&Microphone.devices.Length>0)MakeRecorder();}
@@ -124,7 +125,8 @@ namespace StarlightCabaret
             // A DJ with no microphone can still play music: the recorder is made for the desk.
             if(mixer!=null&&!recorder){MakeRecorder();if(recorder)Source(true);}
             if(!recorder)return;
-            if(StageRoles.Amplified(CabaretNetwork.Actor))FestiveLights.Beat=Mathf.Max(FestiveLights.Beat,Mathf.Clamp01(LocalLevel*6));
+            // At the desk the DJ's own lights follow the decks' mix before the microphone (HallMusic).
+            if(mixer!=null)HallMusic.Hear(mixer.Beat,3);
             bool allow=NativeCabaretClient.Viewing&&LevelGenerator.Instance&&LevelGenerator.Instance.Generated&&DataDirector.instance&&!Muted(DataDirector.instance);
             if(DataDirector.instance&&DataDirector.instance.SettingValueFetch(DataDirector.Setting.PushToTalk)==1)allow&=SemiFunc.InputHold(InputKey.PushToTalk);
             // Music is not the microphone: muting oneself or letting go of push-to-talk silences the desk's microphone,
