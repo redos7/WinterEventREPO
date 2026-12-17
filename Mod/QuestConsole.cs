@@ -139,6 +139,8 @@ namespace StarlightCabaret
             var box=page.GetComponentInChildren<MenuSelectionBox>(true);if(box)box.transform.SetAsLastSibling();
             if(ghost)ghost.transform.SetAsLastSibling();
         }
+        // A page that is only hidden (not destroyed) must not keep the room pictures' camera and textures either.
+        void OnDisable()=>StopPreviews();
         void OnDestroy(){StopPreviews();if(beneath)beneath.alpha=beneathAlpha;if(DeskField.Typing!=null)DeskField.Typing.Focus(false);if(Shown==this)Shown=null;}
         // ---- every frame
         float nextRefresh;readonly System.Diagnostics.Stopwatch clock=new System.Diagnostics.Stopwatch();
