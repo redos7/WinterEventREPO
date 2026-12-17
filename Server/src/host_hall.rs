@@ -108,7 +108,8 @@ impl Room {
     /// How loud this player is heard while the host has the hall turned down, or None when it does not cover them:
     /// in the hall's room, on foot (or seated), not on the stage, not the host or the DJ.
     pub(crate) fn hushed(&self, actor: i32) -> Option<u8> {
-        if self.host_hall.hush >= 100 {
+        let hush = self.effective_hush();
+        if hush >= 100 {
             return None;
         }
         let p = self.players.get(&actor)?;
@@ -116,7 +117,7 @@ impl Room {
             return None;
         }
         let at = self.hall_local(p)?;
-        (!on_stage([at.x, at.z])).then_some(self.host_hall.hush)
+        (!on_stage([at.x, at.z])).then_some(hush)
     }
     fn kept_off_stage(&self, p: &Player) -> bool {
         self.host_hall.locked && !STAGE_ALLOWED.contains(&p.role.kind)
@@ -155,7 +156,7 @@ impl Room {
         let origin = Vector::from_array(self.map.origin);
         let (mut evict, mut fenced) = (Vec::new(), Vec::new());
         for (actor, p) in &self.players {
-            if !self.kept_off_stage(p) || p.seat.is_some() || self.activities.berths.contains(actor) {
+            if !self.kept_off_stage(p) || self.karaoke_on_stage(*actor) || p.seat.is_some() || self.activities.berths.contains(actor) {
                 continue;
             }
             let Some(at) = self.hall_local(p) else { continue };
@@ -220,6 +221,6 @@ impl Room {
     }
     /// For clients: the two switches (their presence says this world has them) and the stage's allowed roles.
     fn host_hall_snapshot(&self) -> Value {
-        json!({"hush": self.host_hall.hush, "stage_locked": self.host_hall.locked, "stage_roles": STAGE_ALLOWED})
+        json!({"hush": self.effective_hush(), "host_hush": self.host_hall.hush, "stage_locked": self.host_hall.locked, "stage_roles": STAGE_ALLOWED})
     }
 }
