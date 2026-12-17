@@ -79,7 +79,7 @@ namespace StarlightCabaret
             // (2.30 c) Sizes by role, not by word (the same in RU and EN): the two toggles at the left (a name and a state
             // chip), the voice's state beside them as a badge (no plate: it is not a button); in the right deck's column
             // previous / play-pause of the deck on air (the widest, gold) / next, and stop apart at the column's end.
-            mixKeys=Line("mixer",Left,TransportY,.66f,Strip.Align.Left);mixKeys.PlateHeight=20;mixKeys.Fixed=ToggleW;
+            mixKeys=Line("mixer",Left,TransportY,.66f,Strip.Align.Left);mixKeys.PlateHeight=20;mixKeys.Fixed=ToggleW;mixKeys.MinScale=.6f;
             mixKeys.Add(L.T("Микрофон"),()=>DjDeck.MicToggle(),"M");mixKeys.Plate(0).On=()=>DjDeck.Mixer.MicOn;micChip=mixKeys.AddChip(0,ChipW);
             mixKeys.Add(L.T("Автомикс"),()=>{DjDeck.AutoMix=!DjDeck.AutoMix;DjDeck.Changed();}," ");mixKeys.Plate(1).On=()=>DjDeck.AutoMix;autoChip=mixKeys.AddChip(1,ChipW);
             talkPlate=Box("Talk plate",Left+110,TransportY-8f,180,16,Go);talk=Text("Talk",Left+110,TransportY,180,15,12.5f,OnPlate,TextAlignmentOptions.Midline);talk.enableAutoSizing=true;talk.fontSizeMin=10;talk.fontSizeMax=12.5f;
@@ -160,13 +160,15 @@ namespace StarlightCabaret
                     {
                         float before=Cap(t);
                         t.enableAutoSizing=false;t.fontSize*=Mathf.Max(MinScale,room/words[k]);
-                        // Smaller capitals on the same baseline sit lower: lifted by half the difference (Snap keeps it).
+                        // Smaller capitals on the same baseline sit lower: the word is lifted by half the difference in its button.
                         float after=Cap(t);if(before>0&&after>0)lifts[b]=(before-after)/2*scale;float w=t.GetPreferredValues(t.text).x*scale;
                         if(w>room){t.overflowMode=TextOverflowModes.Ellipsis;w=room;}
                         var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w/scale,rt.sizeDelta.y);words[k]=w;
                     }
                     Plates[i].Pad=(plateW-words[k]-extra)/2;
                 }
+                // The lift is the word's own (inside its button): the button and its plate stay on the line.
+                foreach(var b in Buttons){float want=lifts.TryGetValue(b,out float l)?l:0,had=applied.TryGetValue(b,out float h)?h:0;if(Mathf.Abs(want-had)>.001f){Label(b).rectTransform.anchoredPosition+=Vector2.up*(want-had)/scale;applied[b]=want;}}
                 var plates=shown.Select((i,k)=>words[k]+2*Plates[i].Pad+(Plates[i].Key?Plates[i].KeyWidth:0)).ToArray();
                 Width=plates.Sum()+Gap*Math.Max(0,shown.Length-1);
                 float at=align==Align.Left?x:align==Align.Right?x-Width:x-Width/2;Left=at;
@@ -223,7 +225,7 @@ namespace StarlightCabaret
             }
             internal void Frame(){foreach(var p in Plates)p.Frame();}
             const float MinPad=3;
-            readonly Dictionary<MenuButton,float> lifts=new Dictionary<MenuButton,float>();
+            readonly Dictionary<MenuButton,float> lifts=new Dictionary<MenuButton,float>(),applied=new Dictionary<MenuButton,float>();
             internal static TextMeshProUGUI Label(MenuButton b)=>b.GetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault(t=>t.name!="Key");
         }
         /// A text's first baseline in the desk's layer (its mesh made now).
@@ -237,7 +239,7 @@ namespace StarlightCabaret
         Strip bottom,back,stop;Image talkPlate;Strip.Chip micChip,autoChip,modeChip;
         // (2.30 c) The desk's button classes, plate widths in menu units: primary transport, secondary transport, toggles
         // (name + state chip), deck actions, section actions (a list's header), row actions, light scenes; the chip.
-        const float PrimaryW=112,SecondW=56,ToggleW=112,ChipW=34,DeckW=74,SectionW=66,RowW=44,ModeW=158;
+        const float PrimaryW=112,SecondW=56,ToggleW=126,ChipW=34,DeckW=74,SectionW=66,RowW=44,ModeW=158;
 
         // ---- the settings' slider, made the desk's: no game setting behind it, the desk reads and sets it
         sealed class Knob
