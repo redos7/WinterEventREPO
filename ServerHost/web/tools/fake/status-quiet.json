@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "server": {
+  "name": "Winter Estate · Example",
+  "address": "event.example.org",
+  "port": 27000,
+  "online": true,
+  "capacity": 60,
+  "password_protected": false
+ },
+ "players": {
+  "count": 3,
+  "names_public": true,
+  "list": [
+   {
+    "name": "Petya"
+   },
+   {
+    "name": "Snegurka"
+   },
+   {
+    "name": "Marina_K"
+   }
+  ]
+ },
+ "evening": {
+  "running": false
+ },
+ "generated_at": "2026-12-18T21:40:00Z"
+}
