@@ -138,6 +138,7 @@ fn karaoke_list_queue_and_permissions() {
     k.k(2, json!({"op": "ask", "song": 2})).unwrap();
     assert_eq!(k.r.karaoke.asks.len(), 2);
     assert_eq!(k.r.karaoke.asks[0].song, 2);
+    assert_eq!(k.snap()["karaoke"]["delay_ms"], 300, "the measured default (2.31)");
     // Only the host lets on, moves and calls; nobody let on yet.
     assert_eq!(k.err(3, json!({"op": "admit", "actor": 3, "yes": true})), "host_required");
     assert_eq!(k.err(2, json!({"op": "call"})), "host_required");

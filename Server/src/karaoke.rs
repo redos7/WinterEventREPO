@@ -26,7 +26,12 @@ const KARAOKE_REACT_GAP_TICKS: u64 = crate::ticks(0.4);
 const KARAOKE_REACT_KEEP_TICKS: u64 = crate::ticks(3.);
 const KARAOKE_REACT_KEEP: usize = 24;
 pub(crate) const KARAOKE_DELAY_MAX_MS: u16 = 1000;
-pub(crate) const KARAOKE_DEFAULT_DELAY_MS: u16 = 250;
+/// How late the listeners play the screen by default. Measured on the stand (2.31, 3 runs, 9 bursts, localhost): the singer's
+/// microphone block reaches the listener's played audio in 213-234 ms (median 223; the voice's 200 ms jitter buffer is most of
+/// it); with each client's screen sound offset (singer -31..-41 ms, listener -4..-16 ms) the music and the voice meet at 249 ms.
+/// A real microphone adds its queue (30-80 ms, DjMic) and a real server the singer's and listener's one-way network times,
+/// so the default is 300; the host's slider moves it.
+pub(crate) const KARAOKE_DEFAULT_DELAY_MS: u16 = 300;
 pub(crate) const KARAOKE_DEFAULT_HUSH: u8 = 25;
 /// The pitch's share of the result, percent (the rest is the stars).
 pub(crate) const KARAOKE_DEFAULT_WEIGHT: u8 = 50;

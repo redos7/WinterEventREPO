@@ -51,7 +51,7 @@ namespace StarlightCabaret
             kAgain=kit.Button(root,L.T("Ещё раз"),()=>Karaoke.Send(new JObject{{"op","again"}}),.46f);
             bx=KRight+8;foreach(var b in new[]{kCall,kStart,kFinish,kCancel,kAgain})bx+=kit.Place(b,bx,y+47)+8;
             y+=70;
-            kDelay=new DeskFader(kit,root,"Karaoke delay",L.T("Экран для зала позже"),KRight,y,KRightW,13,128,40,()=>KSetting("delay_ms",250)/1000f,f=>Karaoke.Send(new JObject{{"op","settings"},{"delay_ms",Mathf.RoundToInt(f*40)*25}}),f=>Mathf.RoundToInt(f*40)*25+L.T(" мс"),null,56);
+            kDelay=new DeskFader(kit,root,"Karaoke delay",L.T("Экран для зала позже"),KRight,y,KRightW,13,128,40,()=>KSetting("delay_ms",300)/1000f,f=>Karaoke.Send(new JObject{{"op","settings"},{"delay_ms",Mathf.RoundToInt(f*40)*25}}),f=>Mathf.RoundToInt(f*40)*25+L.T(" мс"),null,56);
             y+=17;kWeight=new DeskFader(kit,root,"Karaoke weight",L.T("Доля нот в итоге"),KRight,y,KRightW,13,128,10,()=>KSetting("weight",50)/100f,f=>Karaoke.Send(new JObject{{"op","settings"},{"weight",Mathf.RoundToInt(f*10)*10}}),f=>Mathf.RoundToInt(f*10)*10+" %",null,56);
             y+=17;kHush=new DeskFader(kit,root,"Karaoke hush",L.T("Зал, пока поют"),KRight,y,KRightW,13,128,4,()=>KSetting("hush",25)/100f,f=>Karaoke.Send(new JObject{{"op","settings"},{"hush",Mathf.RoundToInt(f*4)*25}}),f=>Mathf.RoundToInt(f*4)*25+" %",null,56);
             y+=19;kit.Text("Karaoke results caption",root,KRight+2,y+6,KRightW-100,11,10.5f,DeskKit.Dim).text=L.T("ИТОГИ");
