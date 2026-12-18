@@ -18,7 +18,7 @@ namespace StarlightCabaret
     // way the scene's movers do (HallMusic.Moves: the beat-locked spots, the colour steps, the calm breathing), so every
     // listener sees the same picture within the voice latency. Caps as for the movers: heads turn at most 120 degrees a
     // second (slower in the calm scenes), colours cross-fade, the intensity breathes under 2.5 Hz; the blinders are one swell
-    // (0.35 s up, 1.8 s down) at a drop, at most one every 12 s: nothing flashes.
+    // (0.5 s up, 1.8 s down) at a drop, at most one every 12 s: nothing flashes.
     [DefaultExecutionOrder(16310)]
     internal sealed class HallShowRig : MonoBehaviour
     {
@@ -78,8 +78,8 @@ namespace StarlightCabaret
         readonly Quaternion[] aim = new Quaternion[HeadAt.Length];
         readonly Color[] colour = new Color[HeadAt.Length], upColour = new Color[UpZ.Length * 2];
         Color footColour = new Color(1f, .78f, .48f), crowdColour = new Color(1f, .8f, .55f);
-        bool aimed; float lowCheck = -10, swellAt = -100, peak, armPeak, armedAt = -1, musicAt = -100;
-        const float MinSwellGap = 12f, SwellUp = .35f, SwellHold = .25f, SwellDown = 1.8f;
+        bool aimed, spent; float lowCheck = -10, swellAt = -100, peak, armPeak, armedAt = -1, musicAt = -100;
+        const float MinSwellGap = 12f, SwellUp = .5f, SwellHold = .25f, SwellDown = 1.8f;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         // the heads' mesh (built once, moved each frame) and the glow's (rebuilt each frame)
         Vector3[] headLocal, headNormal, headVerts, headNorms;
@@ -261,9 +261,10 @@ namespace StarlightCabaret
             if (HallMusic.Locked) musicAt = now;
             peak = Mathf.Max(energy, peak - realDt * .01f);
             bool playing = HallMusic.Tempo.Playing;
-            if (armedAt < 0) { if (playing && peak > .45f && peak - energy > .2f && now - musicAt < 8) { armedAt = now; armPeak = peak; } }
+            if (spent && peak - energy < .1f) spent = false;
+            if (armedAt < 0) { if (!spent && playing && peak > .45f && peak - energy > .2f && now - musicAt < 8) { armedAt = now; armPeak = peak; } }
             else if (!playing || now - armedAt > 30) armedAt = -1;
-            else if (now - armedAt > 1.5f && HallMusic.Tempo.Loud >= armPeak - .05f) { armedAt = -1; if (blindL > .05f) Fire(); }
+            else if (now - armedAt > 1.5f && HallMusic.Tempo.Loud >= armPeak - .05f) { armedAt = -1; spent = true; if (blindL > .05f) Fire(); }
             Drop = "energy " + energy.ToString("F2") + " loud " + HallMusic.Tempo.Loud.ToString("F2") + " peak " + peak.ToString("F2") + (armedAt >= 0 ? " armed" : "") + (HallMusic.Locked ? " locked" : "") + (playing ? " deck" : "");
             Swelling = SwellAt(now - swellAt) * Mathf.Clamp01(blindL);
             var cam = Camera.main;
