@@ -30,8 +30,7 @@ an argument list, never through a shell.
 
 VK Video (2.30): yt-dlp runs with its VK extractor only (a VK page that hands over to another site is refused, so a
 link never makes this process fetch anything but VK and VK's own media hosts), without cookies or an account, so
-only videos anybody may watch play; it goes out directly (--yt-dlp-proxy is YouTube's; VK has --vk-proxy; with --vk-dns doh
-the fetcher resolves VK's names itself and reaches an address-only proxy such as Cloudflare WARP's, see VkRelay). VK gives
+only videos anybody may watch play; it goes out directly (--yt-dlp-proxy is YouTube's; VK has --vk-proxy). VK gives
 the picture and the sound together: one download feeds both halves of the encoder. HLS and DASH are written as they
 come (the encoder starts at once); a plain MP4 is encoded only once it is whole (its index may be at its end). --serve serves public/ over HTTP (the stand; in production the
 edge's nginx caches it, see the 2.19 notes).
@@ -80,254 +79,11 @@ def source_url(vid):
     return 'https://www.youtube.com/watch?v=' + vid
 
 
-def vk_proxy_url(a):
-    """What yt-dlp gets as --proxy for VK: --vk-proxy as given, or with --vk-dns doh the fetcher's own relay (below)."""
-    if getattr(a, 'vk_dns', None) == 'doh':
-        with RELAY_LOCK:
-            relay = getattr(a, '_vk_relay', None)
-            if relay is None:
-                relay = a._vk_relay = VkRelay(getattr(a, 'vk_proxy', None))
-        return relay.url
-    return getattr(a, 'vk_proxy', None)
-
-
 def yt_dlp_args(a, vid):
     """Per source: YouTube through --yt-dlp-proxy (if any); VK with its extractor only, through --vk-proxy (if any)."""
     if is_vk(vid):
-        proxy = vk_proxy_url(a)
-        return ['--use-extractors', 'vk', '--fixup', 'never', '--hls-use-mpegts'] + (['--proxy', proxy] if proxy else [])
+        return ['--use-extractors', 'vk', '--fixup', 'never', '--hls-use-mpegts'] + (['--proxy', a.vk_proxy] if getattr(a, 'vk_proxy', None) else [])
     return proxy_args(a)
-
-
-# ---- VK through a proxy that cannot resolve names (2.30, the server: Cloudflare WARP's local proxy).
-# WARP's SOCKS port only works with addresses (socks5h is dropped), and the home DNS answers vk.com with a block page.
-# With --vk-dns doh the fetcher runs a tiny SOCKS5 relay on 127.0.0.1 (a random port and a random login made per
-# process, so no other program can use it). yt-dlp talks socks5h to it for every request it makes (pages, API,
-# manifests, media hosts: one --proxy covers them all); the relay takes VK's own names only, resolves them with
-# DNS-over-HTTPS at 1.1.1.1 (asked through the upstream proxy, so the local DNS is never used) and dials the upstream
-# proxy with the address. TLS stays end to end between yt-dlp and VK, so SNI, Host and the certificate check are the
-# real name's. Anything else is refused: other names, address literals, ports other than 443/80, private answers.
-VK_HOSTS = ('vk.com', 'vk.ru', 'vkvideo.ru', 'vk.me', 'vkontakte.ru', 'userapi.com', 'vkuser.net', 'vkuservideo.net',
-            'vkuseraudio.net', 'vkuserlive.net', 'vk-cdn.net', 'vk-portal.net', 'okcdn.ru', 'mycdn.me')
-DOH = ('1.1.1.1', '1.0.0.1')
-RELAY_LOCK = threading.Lock()
-HOSTNAME = re.compile(r'^(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\Z')
-
-
-def vk_host(name):
-    """True for VK's own names (the domains above and their subdomains), nothing else."""
-    name = name.lower().rstrip('.') if isinstance(name, str) else ''
-    return bool(HOSTNAME.match(name)) and any(name == d or name.endswith('.' + d) for d in VK_HOSTS)
-
-
-def doh_answer(body, name):
-    """A DoH JSON answer -> ([public IPv4 addresses], ttl). Raises OSError when there is no usable address."""
-    import ipaddress
-    try:
-        data = json.loads(body)
-    except ValueError:
-        raise OSError('dns: not a DoH answer for ' + name)
-    if not isinstance(data, dict) or data.get('Status') != 0:
-        raise OSError('dns: %s not found (status %s)' % (name, data.get('Status') if isinstance(data, dict) else '?'))
-    ips, ttl = [], 3600
-    for r in data.get('Answer') or []:
-        if not isinstance(r, dict) or r.get('type') != 1:
-            continue  # CNAMEs: the A records that follow them are what counts
-        try:
-            ip = ipaddress.IPv4Address(str(r.get('data')))
-        except ValueError:
-            continue
-        if ip.is_global:  # never a loopback/private/link-local answer: the relay must not reach into this machine's networks
-            ips.append(str(ip))
-            ttl = min(ttl, int(r.get('TTL') or 0) if str(r.get('TTL', '')).isdigit() else 60)
-    if not ips:
-        raise OSError('dns: no public address for ' + name)
-    return ips, max(60, ttl)
-
-
-def socks_connect(proxy, host, port, timeout=20):
-    """A TCP connection to host (an IPv4 address) through a socks5:// proxy, or direct when proxy is None."""
-    import socket, urllib.parse
-    if not proxy:
-        return socket.create_connection((host, port), timeout=timeout)
-    u = urllib.parse.urlsplit(proxy)
-    if u.scheme != 'socks5' or not u.hostname or not u.port:
-        raise OSError('vk relay: the upstream must be socks5://host:port')
-    s = socket.create_connection((u.hostname, u.port), timeout=timeout)
-    try:
-        def take(n):
-            b = b''
-            while len(b) < n:
-                c = s.recv(n - len(b))
-                if not c:
-                    raise OSError('proxy closed the connection')
-                b += c
-            return b
-        user, pw = urllib.parse.unquote(u.username or ''), urllib.parse.unquote(u.password or '')
-        s.sendall(b'\x05\x01' + (b'\x02' if user else b'\x00'))
-        if take(2) != b'\x05' + (b'\x02' if user else b'\x00'):
-            raise OSError('proxy refused the login method')
-        if user:
-            s.sendall(b'\x01' + bytes([len(user)]) + user.encode() + bytes([len(pw)]) + pw.encode())
-            if take(2)[1] != 0:
-                raise OSError('proxy refused the login')
-        s.sendall(b'\x05\x01\x00\x01' + socket.inet_aton(host) + struct.pack('>H', port))
-        head = take(4)
-        if head[1] != 0:
-            raise OSError('proxy could not reach %s:%d (socks reply %d)' % (host, port, head[1]))
-        take({1: 4, 4: 16}.get(head[3], 0) + 2 if head[3] != 3 else take(1)[0] + 2)
-        s.settimeout(None)
-        return s
-    except BaseException:
-        s.close()
-        raise
-
-
-class VkRelay:
-    def __init__(self, upstream, resolver=None):
-        import secrets, socket
-        self.upstream = upstream
-        self.resolver = resolver or self.doh
-        self.cache = {}  # name -> (ips, until)
-        self.user, self.password = secrets.token_hex(8), secrets.token_hex(16)
-        self.server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.server.bind(('127.0.0.1', 0))
-        self.server.listen(64)
-        self.url = 'socks5h://%s:%s@127.0.0.1:%d' % (self.user, self.password, self.server.getsockname()[1])
-        threading.Thread(target=self.accept, daemon=True).start()
-        log('vk relay: names over DoH (%s), out through %s' % (DOH[0], upstream or 'direct'))
-
-    def doh(self, name):
-        import ssl
-        last = None
-        for server in DOH:
-            try:
-                s = ssl.create_default_context().wrap_socket(socks_connect(self.upstream, server, 443), server_hostname=server)
-                with s:
-                    s.settimeout(15)
-                    s.sendall(('GET /dns-query?name=%s&type=A HTTP/1.1\r\nHost: %s\r\nAccept: application/dns-json\r\nConnection: close\r\n\r\n' % (name, server)).encode())
-                    raw = b''
-                    while len(raw) < 1 << 16:
-                        c = s.recv(1 << 14)
-                        if not c:
-                            break
-                        raw += c
-                head, _, body = raw.partition(b'\r\n\r\n')
-                if not head.startswith(b'HTTP/1.1 200'):
-                    raise OSError('dns: %s answered %r' % (server, head[:40]))
-                if b'chunked' in head.lower():
-                    out, rest = b'', body
-                    while rest:
-                        size, _, rest = rest.partition(b'\r\n')
-                        n = int(size.split(b';')[0] or b'0', 16)
-                        if not n:
-                            break
-                        out, rest = out + rest[:n], rest[n + 2:]
-                    body = out
-                return doh_answer(body.decode('utf-8', 'replace'), name)
-            except (OSError, ValueError) as e:
-                last = e
-        raise OSError(str(last))
-
-    def resolve(self, name):
-        hit = self.cache.get(name)
-        if hit and hit[1] > time.time():
-            return hit[0]
-        ips, ttl = self.resolver(name)
-        self.cache[name] = (ips, time.time() + ttl)
-        return ips
-
-    def accept(self):
-        while True:
-            try:
-                c, _ = self.server.accept()
-            except OSError:
-                return
-            threading.Thread(target=self.handle, args=(c,), daemon=True).start()
-
-    def handle(self, c):
-        import hmac
-        up = None
-        try:
-            c.settimeout(30)
-            def take(n):
-                b = b''
-                while len(b) < n:
-                    x = c.recv(n - len(b))
-                    if not x:
-                        raise OSError('closed')
-                    b += x
-                return b
-            ver, n = take(2)
-            if ver != 5 or 2 not in take(n):
-                c.sendall(b'\x05\xff')
-                return
-            c.sendall(b'\x05\x02')
-            take(1)
-            user = take(take(1)[0])
-            pw = take(take(1)[0])
-            if not (hmac.compare_digest(user, self.user.encode()) & hmac.compare_digest(pw, self.password.encode())):
-                c.sendall(b'\x01\x01')
-                return
-            c.sendall(b'\x01\x00')
-            ver, cmd, _, atyp = take(4)
-            if atyp != 3:  # names only: an address would skip the allowlist
-                take({1: 4, 4: 16}.get(atyp, 0) + 2)
-                c.sendall(b'\x05\x08\x00\x01' + bytes(6))
-                return
-            name = take(take(1)[0]).decode('ascii', 'replace').lower().rstrip('.')
-            port = struct.unpack('>H', take(2))[0]
-            if cmd != 1 or port not in (443, 80) or not vk_host(name):
-                log('vk relay: refused', name[:80], port)
-                c.sendall(b'\x05\x02\x00\x01' + bytes(6))
-                return
-            try:
-                ips = self.resolve(name)
-            except OSError as e:
-                log('vk relay: cannot resolve', name, '-', str(e)[:120])
-                c.sendall(b'\x05\x04\x00\x01' + bytes(6))
-                return
-            for ip in ips[:3]:
-                try:
-                    up = socks_connect(self.upstream, ip, port)
-                    break
-                except OSError as e:
-                    log('vk relay:', name, ip, '-', str(e)[:120])
-            if up is None:
-                c.sendall(b'\x05\x04\x00\x01' + bytes(6))
-                return
-            c.sendall(b'\x05\x00\x00\x01' + bytes(6))
-            c.settimeout(None)
-            t = threading.Thread(target=self.pipe, args=(up, c), daemon=True)
-            t.start()
-            self.pipe(c, up)
-            t.join(60)
-        except (OSError, ValueError):
-            pass
-        finally:
-            for s in (c, up):
-                if s is not None:
-                    try:
-                        s.close()
-                    except OSError:
-                        pass
-
-    @staticmethod
-    def pipe(src, dst):
-        import socket
-        try:
-            while True:
-                b = src.recv(1 << 16)
-                if not b:
-                    break
-                dst.sendall(b)
-        except OSError:
-            pass
-        try:
-            dst.shutdown(socket.SHUT_WR)
-        except OSError:
-            pass
 
 
 def vk_pick(formats, height_cap=720):
@@ -1158,7 +914,6 @@ def main():
     p.add_argument('--local', help='a folder of test sources (<id>.json, <id>.v, <id>.a) used instead of YouTube for those ids')
     p.add_argument('--yt-dlp-proxy', help='proxy URL for YouTube downloads only (e.g. socks5://127.0.0.1:1080)')
     p.add_argument('--vk-proxy', help='proxy URL for VK Video downloads only (default: direct)')
-    p.add_argument('--vk-dns', choices=['doh'], help="doh: VK's names are resolved over DNS-over-HTTPS (1.1.1.1) by the fetcher's own local relay and --vk-proxy (socks5://, e.g. Cloudflare WARP's 127.0.0.1:40000) is dialled by address")
     p.add_argument('--plex-read-files', action='store_true', help='read the file path Plex reports (fetcher on the same disks as Plex); default: read films from Plex over HTTP')
     p.add_argument('--plex-sections', type=lambda s: [x for x in s.split(',') if x], help='only these Plex movie library ids (comma-separated; config: a list)')
     def tool(name):
@@ -1181,10 +936,6 @@ def main():
     for tool in (a.yt_dlp, a.ffmpeg):
         if not os.path.isabs(tool) or not os.access(tool, os.X_OK):
             raise SystemExit('not an absolute executable: ' + tool)
-    if a.vk_dns not in (None, 'doh'):
-        raise SystemExit('--vk-dns must be doh')
-    if a.vk_dns and a.vk_proxy and not re.match(r'^socks5://(?:[^@/\s]+@)?[^/@\s:]+:[0-9]+/?$', a.vk_proxy):
-        raise SystemExit('with --vk-dns doh, --vk-proxy must be socks5://host:port (the relay asks it by address)')
     global NICE
     NICE = max(0, min(19, a.nice))
     Fetcher(a).main()
