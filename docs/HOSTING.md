@@ -16,13 +16,17 @@ server. (Hosting at home behind a router is covered briefly in Appendix A.)
   been run end to end on a clean machine yet**. If a step fails, the troubleshooting section lists every failure seen
   this week.
 - `ServerHost/adapter` was built from scratch (fresh download of Luxon Server, patches applied) on macOS and passed the
-  adapter test suite. It has not been built from scratch on Linux with this exact CMake file (the production deployment script builds the
-  same sources from a local copy of Luxon Server).
+  adapter test suite, and on Linux by `build-linux.sh` in the full install below (19 Dec 2026).
 - `ServerHost/adapter` holds the same adapter sources the production server runs (room passwords, and the queue policy
   described in section 2), built as a Release binary.
-- The web server (section 7a: landing page, `/admin/` login, Caddy, self-signed HTTPS on the IP, ufw) was tested on
-  18 Dec 2026 in an Ubuntu 24.04 amd64 container with a fake world (`ServerHost/webserver/tests/docker-web-test.sh`);
-  a real certificate for a domain and a full install on a fresh rented server are still to be done.
+- The web server (section 7a: landing page, `/admin/` login, Caddy, self-signed HTTPS on the IP, ufw) is tested in an
+  Ubuntu 24.04 container with a fake world (`ServerHost/webserver/tests/docker-web-test.sh`). On 19 Dec 2026 the whole
+  procedure of this guide ran on a fresh rented Ubuntu 24.04 x86_64 server (2 dedicated vCPU, 8 GB):
+  `sudo ServerHost/build-linux.sh --public-ip <IP> --room "Test"` from a copy of the repository built the world and the
+  adapter (under 30 min including the toolchain) and started everything; from outside, the landing showed live status, a game
+  client that joined appeared in its player list within ~3 s, the `/admin/` login, lockout, `reset-password` and
+  `regen-cert` worked, and only 22, 80, 443, 27000-27002/udp and 28090 were reachable. A real certificate for a domain
+  is still to be tried.
 - The server supports **only the latest published mod release**. Keep server and mod in step (see "Updating").
 - **Placeholder:** section 9 describes the mod's server settings as in the 2.29 release candidate; 2.29 is not released
   yet. The published 2.28 mod already reads `Host`, `Port` and `Room` from the same `[Native server]` section.
