@@ -185,7 +185,7 @@ fn the_wire_and_the_disk() {
     let act = |actor: i32, a: Value| json!({"op":"action","room":"r","actor":actor,"action":a});
     assert_eq!(call(act(1, json!({"action":"hall_lights","scene":"dance"})))["error"], "host_required");
     call(json!({"op":"role","room":"r","actor":1,"role":"host"}));
-    for bad in [json!({"action":"hall_lights","scene":"disco"}), json!({"action":"hall_lights","scene":"dance","colour":"red"}), json!({"action":"hall_lights","brightness":300})] {
+    for bad in [json!({"action":"hall_lights","scene":"strobe"}), json!({"action":"hall_lights","scene":"dance","colour":"red"}), json!({"action":"hall_lights","brightness":300})] {
         assert_eq!(call(act(1, bad.clone()))["error"], "invalid_request", "{bad}");
     }
     // No tick passes between these: the evening is no change, the concert is one, the rest come too soon after it.
@@ -211,4 +211,71 @@ fn the_wire_and_the_disk() {
     let reply: Value = serde_json::from_slice(&again.reply(&line(json!({"op":"snapshot","room":"r"})), 1 << 20)).unwrap();
     assert_eq!(reply["data"]["hall_lights"], json!({"scene":"slow_dance","screen_auto":false,"brightness":80}));
     std::fs::remove_dir_all(&dir).ok();
+}
+
+// ---- 2.30.2: four more scenes (disco, club, romance, show)
+const MORE: [(HallScene, &str, &str); 4] = [
+    (HallScene::Disco, "disco", "dance"), (HallScene::Club, "club", "dance"),
+    (HallScene::Romance, "romance", "slow_dance"), (HallScene::Show, "show", "concert"),
+];
+/// The hall light as a 2.30.1 world reads a save (its HallLights: six scenes, no unknown fields).
+#[derive(serde::Deserialize, Debug)]
+#[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
+enum OldScene { Evening, Concert, Cinema, Dance, SlowDance, FullLight }
+#[derive(serde::Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code)]
+struct OldHallLights { #[serde(default)] scene: Option<OldScene>, #[serde(default)] screen_auto: bool, #[serde(default)] brightness: Option<u8> }
+
+#[test]
+fn the_new_scenes_reach_a_new_client_and_an_old_one_sees_the_nearest_known() {
+    let mut r = room();
+    assert!(r.snapshot()["implemented"].as_array().unwrap().iter().any(|v| v == "hall_scenes_more"));
+    r.set_role(2, StageRole::Dj).unwrap();
+    for (i, (s, name, classic)) in MORE.iter().enumerate() {
+        // The host and the DJ alike (HALL_SCENE_ROLES), by the wire's own words.
+        let who = if i % 2 == 0 { 1 } else { 2 };
+        let before = r.revision;
+        r.action(who, serde_json::from_value(json!({"action":"hall_lights","scene":name})).unwrap()).unwrap();
+        assert_eq!(r.revision, before + 1);
+        let lights = r.snapshot()["hall_lights"].clone();
+        // A client before 2.30.2 reads `scene` (one of the six it knows) and ignores `look`.
+        assert_eq!(lights, json!({"scene":classic,"look":name,"screen_auto":false,"brightness":100}), "{name}");
+        assert_eq!(s.classic(), serde_json::from_value::<HallScene>(json!(classic)).unwrap());
+        wait_a_second(&mut r);
+    }
+    // Back to a classic scene: no `look` key, exactly the 2.30.1 state.
+    r.action(1, scene(HallScene::Dance)).unwrap();
+    assert_eq!(r.snapshot()["hall_lights"], json!({"scene":"dance","screen_auto":false,"brightness":100}));
+}
+
+#[test]
+fn guests_and_operators_cannot_set_the_new_scenes() {
+    let mut r = room();
+    r.set_role(3, StageRole::Operator).unwrap();
+    for (s, _, _) in MORE {
+        assert_eq!(r.action(3, scene(s)).unwrap_err(), "host_required");
+        assert_eq!(r.action(4, scene(s)).unwrap_err(), "host_required");
+    }
+    assert_eq!(r.snapshot()["hall_lights"]["scene"], "evening");
+    assert!(r.snapshot()["hall_lights"].get("look").is_none());
+    // Not a scene at all: the action does not even parse (as before).
+    assert!(serde_json::from_value::<Action>(json!({"action":"hall_lights","scene":"strobe"})).is_err());
+}
+
+#[test]
+fn a_new_scene_saves_as_the_nearest_known_one_the_installed_world_can_read() {
+    for (s, _, classic) in MORE {
+        let mut r = room();
+        r.action(1, Action::HallLights { scene: Some(s), screen_auto: Some(true), brightness: Some(60), music: None }).unwrap();
+        let saved = serde_json::to_value(r.saved()).unwrap();
+        let hall = saved["hall_lights"].clone();
+        assert_eq!(hall, json!({"scene":classic,"screen_auto":true,"brightness":60}));
+        // What the 2.30.1 world (the installed one) does with it: reads it.
+        serde_json::from_value::<OldHallLights>(hall).unwrap();
+        let back: SavedRoom = serde_json::from_value(saved).unwrap();
+        let again = Room::restore(back, Arc::new(map()), 2).unwrap();
+        assert_eq!(again.snapshot()["hall_lights"], json!({"scene":classic,"screen_auto":true,"brightness":60}));
+    }
 }
