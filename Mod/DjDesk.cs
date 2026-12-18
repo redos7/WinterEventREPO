@@ -244,7 +244,7 @@ namespace StarlightCabaret
         Strip bottom,back,stop;Image talkPlate;Strip.Chip micChip,autoChip,modeChip;
         // (2.30 c) The desk's button classes, plate widths in menu units: primary transport, secondary transport, toggles
         // (name + state chip), deck actions, section actions (a list's header), row actions, light scenes; the chip.
-        const float PrimaryW=112,SecondW=56,ToggleW=126,ChipW=42,DeckW=74,SectionW=66,RowW=44,ModeW=200;
+        const float PrimaryW=112,SecondW=56,ToggleW=132,ChipW=36,DeckW=74,SectionW=66,RowW=44,ModeW=200;
 
         // ---- the settings' slider, made the desk's: no game setting behind it, the desk reads and sets it
         sealed class Knob
