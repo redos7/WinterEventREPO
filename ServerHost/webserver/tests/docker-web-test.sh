@@ -60,6 +60,10 @@ s mkdir -p /opt/starlight/web/emptydir
 check "no directory listing"                     bash -c "test \"\$(c $K -o /dev/null -w '%{http_code}' $U/emptydir/)\" = 404"
 check "error pages carry no Server header"       bash -c "! c $K -D - -o /dev/null $U/nope.html | grep -qi '^server:'"
 check "landing files published, tools/ and dotfiles not" bash -c "s test -f /opt/starlight/web/index.html && ! s test -e /opt/starlight/web/tools"
+check "the real landing (not the fallback page)"   bash -c "c $K $U/ | grep -q 'assets/js/site.js' && c $K $U/ | grep -q 'id=\"liveBox\"'"
+check "landing assets: hero webp/jpg, manifest, strings, font" bash -c "for f in assets/art/hero-wide.webp:image/webp assets/art/hero-portrait.jpg:image/jpeg assets/art/manifest.json:application/json assets/i18n/ru.json:application/json assets/fonts/EstateDisplay.woff2:font/woff2 assets/js/site.js:text/javascript; do c $K -o /dev/null -w '%{http_code} %{content_type}\n' $U/\${f%%:*} | grep -q \"^200 \${f#*:}\" || { echo bad \$f; exit 1; }; done"
+check "every image in the art manifest is served"  bash -c "c $K $U/assets/art/manifest.json | python3 -c 'import json,sys; m=json.load(sys.stdin); es=[m[\"hero\"],m[\"hero_portrait\"],m[\"skins_strip\"]]+m[\"features\"]+m[\"screens\"]+m[\"skins\"]; print(\"\\n\".join(f for e in es for f in (e[\"file\"],e[\"fallback\"])))' >$LOG/art.txt && test \$(wc -l <$LOG/art.txt) -ge 80 && while read f; do test \"\$(c $K -o /dev/null -w '%{http_code}' $U/assets/art/\$f)\" = 200 || { echo missing \$f; exit 1; }; done <$LOG/art.txt"
+check "no Markdown/README published"            bash -c "test \"\$(c $K -o /dev/null -w '%{http_code}' $U/README.md)\" = 404 && test \"\$(c $K -o /dev/null -w '%{http_code}' $U/assets/art/LICENSE.md)\" = 404"
 c $K "$U/api/public/status" >"$LOG/status.json"
 check "public status shape (contract v1)"        python3 - "$LOG/status.json" <<'EOF'
 import json, sys
