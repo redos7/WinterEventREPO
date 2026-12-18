@@ -98,14 +98,11 @@ namespace StarlightCabaret
                     SetAction(entry, L.T("Караоке"), KaraokeCard.Open);
                     // The slot the event menu freed (the stock self-destruct entry) if the desk has not taken it; else under the
                     // lowest button there is (the stock quit included).
-                    var used = entry.transform.parent.GetComponentsInChildren<MenuPin>(true).Select(p => p.Follow).ToList();
-                    var slot = removed.FirstOrDefault(r => r.parent == entry.transform.parent && !used.Contains(r));
-                    if (slot) entry.gameObject.AddComponent<MenuPin>().Follow = slot;
-                    else
-                    {
-                        float lowest = entry.transform.parent.GetComponentsInChildren<MenuButton>(false).Where(m => m != entry).Min(m => m.transform.localPosition.y);
-                        Pin((RectTransform)entry.transform, new Vector3(shown[0].transform.localPosition.x, lowest, 0) + Vector3.down * 32f);
-                    }
+                    // (2.30.1) Always under the lowest button: a second freed slot (customize, when there is no wardrobe) is where
+                    // the buttons below it were moved up to, so the entry stood over «Quit». A pinned button counts where it follows.
+                    float lowest = entry.transform.parent.GetComponentsInChildren<MenuButton>(false).Where(m => m != entry)
+                        .Min(m => { var p = m.GetComponent<MenuPin>(); return p && p.Follow ? p.Follow.localPosition.y : p ? p.Local.y : m.transform.localPosition.y; });
+                    Pin((RectTransform)entry.transform, new Vector3(shown[0].transform.localPosition.x, lowest, 0) + Vector3.down * 32f);
                 }
             }
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();
