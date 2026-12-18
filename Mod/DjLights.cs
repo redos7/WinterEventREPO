@@ -25,6 +25,9 @@ namespace StarlightCabaret
         internal static bool CanSetMode=>HallMusic.CanSetMode;
         static string ModeNow=>HallMusic.AskedMode??HallMusic.Mode;
         internal static string ModeLabel=>HallMusic.ModeLabel+": "+HallMusic.ModeNames[Math.Max(0,Array.IndexOf(HallMusic.ModeIds,ModeNow))].ToLowerInvariant();
+        /// (2.30 c) The mode alone, for the toggle's state chip; lit unless the reaction is off.
+        internal static string ModeName=>HallMusic.ModeNames[Math.Max(0,Array.IndexOf(HallMusic.ModeIds,ModeNow))];
+        internal static bool ModeOn=>ModeNow!="off";
         internal static void NextMode(){if(!CanSetMode)return;int i=Array.IndexOf(HallMusic.ModeIds,ModeNow);HallMusic.RequestMode(HallMusic.ModeIds[(i+1+HallMusic.ModeIds.Length)%HallMusic.ModeIds.Length]);}
     }
 }
