@@ -98,11 +98,10 @@ namespace StarlightCabaret
                     SetAction(entry, L.T("Караоке"), KaraokeCard.Open);
                     // The slot the event menu freed (the stock self-destruct entry) if the desk has not taken it; else under the
                     // lowest button there is (the stock quit included).
-                    // (2.30.1) Always under the lowest button: a second freed slot (customize, when there is no wardrobe) is where
-                    // the buttons below it were moved up to, so the entry stood over «Quit». A pinned button counts where it follows.
-                    float lowest = entry.transform.parent.GetComponentsInChildren<MenuButton>(false).Where(m => m != entry)
-                        .Min(m => { var p = m.GetComponent<MenuPin>(); return p && p.Follow ? p.Follow.localPosition.y : p ? p.Local.y : m.transform.localPosition.y; });
-                    Pin((RectTransform)entry.transform, new Vector3(shown[0].transform.localPosition.x, lowest, 0) + Vector3.down * 32f);
+                    // (2.30.1) Its place is found once the menu has settled (the game lays its own buttons out again after this,
+                    // so a place worked out here stood over «Quit»): the first hole in the column, else under the lowest button.
+                    Pin((RectTransform)entry.transform, shown[shown.Length - 1].transform.localPosition + Vector3.down * 32f);
+                    entry.gameObject.AddComponent<MenuFreeSlot>();
                 }
             }
             __instance.GetComponent<MenuPage>().WireVerticalNavigation();
@@ -234,6 +233,24 @@ namespace StarlightCabaret
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] own colours could not be put on «" + rig.name + "»: " + e.GetType().Name); }
             }
             if (said != null && said != painted) { painted = said; Debug.Log("[Starlight Cabaret] own rigs wear " + (own ? "the chosen colours " : "the event's base colour ") + said); }
+        }
+    }
+
+    /// (2.30.1) Keeps a button of ours in the first free row of its menu column (rows 32 apart): a hole of two rows or more
+    /// takes it just under the button above the hole, else it goes under the lowest one. Pinned buttons count where they are held.
+    internal sealed class MenuFreeSlot : MonoBehaviour
+    {
+        const float Step = 32f;
+        void LateUpdate()
+        {
+            var pin = GetComponent<MenuPin>(); if (!pin || !transform.parent) return;
+            var ys = transform.parent.GetComponentsInChildren<MenuButton>(false).Where(m => m.transform != transform)
+                .Select(m => { var p = m.GetComponent<MenuPin>(); return p ? (p.Follow ? p.Follow.localPosition.y : p.Local.y) : m.transform.localPosition.y; })
+                .OrderByDescending(y => y).ToList();
+            if (ys.Count == 0) return;
+            float want = ys[ys.Count - 1] - Step;
+            for (int i = 1; i < ys.Count; i++) if (ys[i - 1] - ys[i] >= 2 * Step - 2) { want = ys[i - 1] - Step; break; }
+            if (Mathf.Abs(pin.Local.y - want) > .5f) pin.Local = new Vector3(pin.Local.x, want, pin.Local.z);
         }
     }
 
