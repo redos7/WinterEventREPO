@@ -107,7 +107,8 @@ namespace StarlightCabaret
     internal sealed class KaraokeView:MonoBehaviour
     {
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> CurrentPage=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
-        Canvas canvas;RectTransform hud,lane,listen,vote,result;TextMeshProUGUI hudTitle,hudScore,hudRating,lyric,lyricNext,listenText,voteText,voteTime,resultText,calledText;
+        Canvas canvas;RectTransform hud,lane,listen,vote,result;TextMeshProUGUI hudTitle,hudScore,hudRating,lyric,lyricNext,listenText,voteText,voteWho,voteTime,resultText,calledText;
+        TextMeshProUGUI resultCaption,resultWho,resultSong,resultTotal,resultNotes,resultStars,resultPoints;Image resultPointsBack,voteBar,voteBarBack;Image[] voteCaps;TextMeshProUGUI[] voteDigits;
         readonly List<Image> bars=new List<Image>(),dots=new List<Image>();Image cursor,laneBack;Image[] voteStars;
         TMP_FontAsset font;
         const float LaneW=720,LaneH=72;const int DotCount=90,BarCount=24;
@@ -175,19 +176,33 @@ namespace StarlightCabaret
             // The listeners: a line at the bottom right, over the slots' height.
             listen=Plate("Karaoke listen",new Vector2(1,0),new Vector2(-18,150),new Vector2(640,42));
             listenText=Text("Text",listen,new Vector2(0,-1),new Vector2(620,34),19,new Color(1f,.95f,.85f));listenText.enableAutoSizing=true;listenText.fontSizeMin=12;listenText.fontSizeMax=19;
-            // The vote and the result: in the middle, a little high.
-            vote=Plate("Karaoke vote",new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(600,136));
-            voteText=Text("Text",vote,new Vector2(0,40),new Vector2(580,30),23,new Color(1f,.95f,.85f));
-            voteStars=new Image[5];var star=StarTexture();
+            // (2.30.3) The vote: a card sized to its words (RU and EN), who sings what, five big stars with their key cap
+            // under each, the chosen ones lit, and a short countdown bar. The result: a card of its own (below).
+            vote=Plate("Karaoke vote",new Vector2(.5f,.5f),new Vector2(0,VoteY),new Vector2(600,VoteH));
+            voteText=Text("Text",vote,new Vector2(0,78),new Vector2(1000,34),26,new Color(1f,.95f,.85f));voteText.fontStyle=FontStyles.Bold;voteText.overflowMode=TextOverflowModes.Overflow;
+            voteWho=Text("Who",vote,new Vector2(0,45),new Vector2(1000,26),20,new Color(.88f,.90f,.94f));voteWho.overflowMode=TextOverflowModes.Overflow;
+            voteStars=new Image[5];voteCaps=new Image[5];voteDigits=new TextMeshProUGUI[5];var star=StarTexture();
             for(int i=0;i<5;i++)
             {
-                var s=new GameObject("Star "+(i+1),typeof(RectTransform),typeof(RawImage));s.layer=5;s.transform.SetParent(vote,false);var r=(RectTransform)s.transform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2(-140+i*70,-4);r.sizeDelta=new Vector2(48,48);
+                var s=new GameObject("Star "+(i+1),typeof(RectTransform),typeof(RawImage));s.layer=5;s.transform.SetParent(vote,false);var r=(RectTransform)s.transform;r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,.5f);r.anchoredPosition=new Vector2(-176+i*88,-4);r.sizeDelta=new Vector2(62,62);
                 var raw=s.GetComponent<RawImage>();raw.texture=star;raw.raycastTarget=false;
-                voteStars[i]=Box("Key",r,new Vector2(0,-28),new Vector2(1,1),Color.clear);Text("Digit",r,new Vector2(0,-34),new Vector2(40,18),16,new Color(.8f,.84f,.9f)).text=(i+1).ToString();
+                voteStars[i]=Box("Key",r,new Vector2(0,-46),new Vector2(30,26),new Color(.62f,.66f,.74f,1));voteCaps[i]=Box("Fill",voteStars[i].transform,Vector2.zero,new Vector2(28,24),new Color(.13f,.14f,.18f,1));
+                voteDigits[i]=Text("Digit",voteStars[i].transform,new Vector2(0,0),new Vector2(28,24),17,new Color(.9f,.92f,.95f));voteDigits[i].fontStyle=FontStyles.Bold;voteDigits[i].overflowMode=TextOverflowModes.Overflow;voteDigits[i].text=(i+1).ToString();
             }
-            voteTime=Text("Time",vote,new Vector2(0,-56),new Vector2(580,20),16,new Color(.72f,.76f,.84f));
-            result=Plate("Karaoke result",new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(720,104));
-            resultText=Text("Text",result,new Vector2(0,-2),new Vector2(700,90),22,new Color(1f,.95f,.85f));resultText.textWrappingMode=TextWrappingModes.Normal;
+            voteTime=Text("Time",vote,new Vector2(0,-79),new Vector2(1000,24),18,new Color(.80f,.83f,.90f));voteTime.overflowMode=TextOverflowModes.Overflow;
+            voteBarBack=Box("Countdown",vote,new Vector2(0,-98),new Vector2(360,5),new Color(1,1,1,.12f));voteBar=Box("Left",voteBarBack.transform,new Vector2(-180,0),new Vector2(360,5),new Color(1f,.80f,.38f,.9f),new Vector2(0,.5f));
+            ((RectTransform)voteBar.transform).anchorMin=((RectTransform)voteBar.transform).anchorMax=new Vector2(0,.5f);((RectTransform)voteBar.transform).anchoredPosition=Vector2.zero;
+            // The result card: whose, which song, the final score big, its two parts and the points it adds.
+            result=Plate("Karaoke result",new Vector2(.5f,.5f),new Vector2(0,VoteY),new Vector2(620,ResultH));
+            resultCaption=Text("Caption",result,new Vector2(0,94),new Vector2(1000,22),16,new Color(.72f,.76f,.84f));resultCaption.fontStyle=FontStyles.Bold;resultCaption.overflowMode=TextOverflowModes.Overflow;
+            resultWho=Text("Who",result,new Vector2(0,66),new Vector2(1000,32),27,new Color(1f,.84f,.42f));resultWho.fontStyle=FontStyles.Bold;resultWho.overflowMode=TextOverflowModes.Overflow;
+            resultSong=Text("Song",result,new Vector2(0,37),new Vector2(1000,26),19,new Color(.90f,.92f,.96f));resultSong.overflowMode=TextOverflowModes.Overflow;
+            resultTotal=Text("Total",result,new Vector2(0,-6),new Vector2(600,62),60,new Color(1f,.90f,.55f));resultTotal.fontStyle=FontStyles.Bold;resultTotal.overflowMode=TextOverflowModes.Overflow;
+            resultNotes=Text("Notes",result,new Vector2(-125,-56),new Vector2(240,28),23,Color.white,TextAlignmentOptions.Center);resultNotes.overflowMode=TextOverflowModes.Overflow;
+            resultStars=Text("Stars",result,new Vector2(125,-56),new Vector2(240,28),23,Color.white,TextAlignmentOptions.Center);resultStars.overflowMode=TextOverflowModes.Overflow;
+            resultPointsBack=Box("Points",result,new Vector2(0,-94),new Vector2(200,28),new Color(.20f,.50f,.27f,.55f));
+            resultPoints=Text("Text",resultPointsBack.transform,Vector2.zero,new Vector2(400,26),19,new Color(.80f,1f,.84f));resultPoints.fontStyle=FontStyles.Bold;resultPoints.overflowMode=TextOverflowModes.Overflow;
+            resultText=resultWho;
             foreach(var r in new[]{hud,listen,vote,result})r.gameObject.SetActive(false);
         }
         static Texture2D star;
@@ -251,21 +266,44 @@ namespace StarlightCabaret
             if(open)sb.Append("</color>");return sb.ToString().Trim();
         }
         // ---- the vote and the result
+        const float VoteY=100,VoteH=210,ResultH=232;
+        /// A plate made as wide as its widest words (never narrower than `least`), its gold edge with it.
+        static void Widen(RectTransform plate,float least,params TextMeshProUGUI[] texts)
+        {
+            float w=least;foreach(var t in texts)if(t&&t.gameObject.activeSelf&&!string.IsNullOrEmpty(t.text))w=Mathf.Max(w,t.GetPreferredValues(t.text).x+72);
+            w=Mathf.Min(Mathf.Ceil(w),1180);if(Mathf.Abs(plate.sizeDelta.x-w)<.5f)return;plate.sizeDelta=new Vector2(w,plate.sizeDelta.y);
+            var edge=plate.Find("Edge") as RectTransform;if(edge)edge.sizeDelta=new Vector2(w,edge.sizeDelta.y);
+        }
         void Vote(bool singer)
         {
             var run=Karaoke.Run;string name=(string)run?["name"]??"";int mine=Karaoke.VoteFor(Karaoke.RunN);
-            DeskKit.Say(voteText,singer?L.T("Зрители ставят оценку…"):L.T("Оцените выступление: ")+"<color=#ffd76a>"+name+"</color>"+L.T(" — клавиши 1–5"));
-            for(int i=0;i<5;i++){DeskKit.Show(voteStars[i].transform.parent,!singer);var raw=voteStars[i].transform.parent.GetComponent<RawImage>();var c=mine>i?new Color(1f,.82f,.3f):new Color(.45f,.48f,.55f,.8f);if(raw.color!=c)raw.color=c;}
+            DeskKit.Say(voteText,singer?L.T("Зрители ставят оценку"):L.T("Оцените выступление"));
+            DeskKit.Say(voteWho,"<color=#ffd76a>"+name+"</color> — «"+Karaoke.Title(Karaoke.RunSong)+"»");
+            for(int i=0;i<5;i++)
+            {
+                var holder=voteStars[i].transform.parent;DeskKit.Show(holder,!singer);var raw=holder.GetComponent<RawImage>();
+                bool lit=mine>i;var c=lit?new Color(1f,.82f,.3f):new Color(.40f,.43f,.50f,.85f);if(raw.color!=c)raw.color=c;
+                bool chosen=mine==i+1;DeskKit.Tint(voteStars[i],chosen?new Color(1f,.84f,.42f,1):new Color(.62f,.66f,.74f,1));DeskKit.Tint(voteCaps[i],chosen?new Color(.42f,.32f,.10f,1):new Color(.13f,.14f,.18f,1));
+            }
             ulong until=(ulong?)run?["vote_until"]??0;double left=until>0?(until-NativeProps.TickNow())/(double)NativeCabaretClient.TickHz:0;
-            DeskKit.Say(voteTime,(mine>0?L.T("ваша оценка: ")+mine+" · ":"")+L.T("голосов: ")+(int?)run?["votes"]+(left>0?" · "+Mathf.CeilToInt((float)left)+L.T(" с"):""));
+            int votes=(int?)run?["votes"]??0;
+            DeskKit.Say(voteTime,(singer?"":mine>0?L.T("ваша оценка: ")+mine+"★ · ":L.T("клавиши 1–5 · "))+L.T("голосов: ")+votes+(left>0?" · "+Mathf.CeilToInt((float)left)+L.T(" с"):""));
+            float part=Mathf.Clamp01((float)left/20f);var bar=(RectTransform)voteBar.transform;bar.sizeDelta=new Vector2(360*part,5);
+            Widen(vote,singer?520:560,voteText,voteWho,voteTime);
         }
         void Result()
         {
-            var r=Karaoke.Run?["result"];if(r==null){DeskKit.Say(resultText,"");return;}
-            int votes=(int?)r["votes"]??0;var pitch=r["pitch"];
-            string text="<color=#ffd76a>"+(string)r["name"]+"</color> — «"+(string)r["title"]+"»\n"+(votes>0?L.T("зрители ")+Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":L.T("без голосов"))
-                +(pitch!=null&&pitch.Type==JTokenType.Integer?L.T(" · ноты ")+(int)pitch:"")+L.T(" · итог ")+"<b>"+(int?)r["total"]+"</b>"+L.T(" · очков +")+(int?)r["points"];
-            DeskKit.Say(resultText,text);
+            var r=Karaoke.Run?["result"];if(r==null){foreach(var t in new[]{resultWho,resultSong,resultTotal,resultNotes,resultStars,resultPoints})DeskKit.Say(t,"");return;}
+            int votes=(int?)r["votes"]??0;var pitch=r["pitch"];bool notes=pitch!=null&&pitch.Type==JTokenType.Integer;
+            DeskKit.Say(resultCaption,L.T("ИТОГ ВЫСТУПЛЕНИЯ"));
+            DeskKit.Say(resultWho,(string)r["name"]);DeskKit.Say(resultSong,"«"+(string)r["title"]+"»");
+            DeskKit.Say(resultTotal,((int?)r["total"]??0).ToString("N0").Replace(',',' '));
+            const string dim="<color=#a9b1c0><size=78%>";
+            DeskKit.Say(resultNotes,dim+L.T("ноты")+"</size></color>  "+(notes?((int)pitch).ToString("N0").Replace(',',' '):"—"));
+            DeskKit.Say(resultStars,dim+L.T("зрители")+"</size></color>  "+(votes>0?Karaoke.Stars((int?)r["stars"]??0)+"★ ("+votes+")":"—"));
+            DeskKit.Say(resultPoints,"+"+(int?)r["points"]+L.T(" очков"));
+            var pb=(RectTransform)resultPointsBack.transform;float pw=Mathf.Ceil(resultPoints.GetPreferredValues(resultPoints.text).x)+28;if(Mathf.Abs(pb.sizeDelta.x-pw)>.5f)pb.sizeDelta=new Vector2(pw,28);
+            Widen(result,620,resultWho,resultSong);
         }
         // ---- reactions: a short sound where the person is, a sign over their head
         ulong lastReaction;readonly List<(Transform sign,float born,Vector3 from)> signs=new List<(Transform,float,Vector3)>();
