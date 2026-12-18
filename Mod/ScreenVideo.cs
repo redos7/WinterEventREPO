@@ -43,7 +43,9 @@ namespace StarlightCabaret {
    bool playing=(bool?)play["playing"]==true,waiting=(bool?)play["waiting"]==true;ulong tick=(ulong?)play["tick"]??0;double at=(double?)play["at"]??0;
    double ticks=NativeProps.TickNow();
    running=playing&&!waiting&&ticks>=0&&ticks>=tick;
-   double target=running?at+(ticks-tick)/(double)NativeCabaretClient.TickHz:at;if(duration>0)target=Math.Min(target,duration);Target=target;
+   double target=running?at+(ticks-tick)/(double)NativeCabaretClient.TickHz:at;if(duration>0)target=Math.Min(target,duration);
+   // (2.31) Karaoke: everybody but the singer plays the song this much later (the singer's voice path), picture and sound.
+   target=Math.Max(0,target-Karaoke.ScreenDelay(it));Target=target;
    State=!playing?"paused":waiting?"waiting":!running?"starting":"playing";
    // Fetch from the playhead on: 10 s ahead (5 segments), the pictures only where the screen can be seen.
    var have=((JArray)play["have"]).Select(r=>new[]{(int)r[0],(int)r[1]}).ToArray();int k=(int)Math.Floor(target/seg);
