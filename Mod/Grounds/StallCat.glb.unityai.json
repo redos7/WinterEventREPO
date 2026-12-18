@@ -21,7 +21,7 @@
   },
   "output": {
     "format": "glb",
-    "sha256": "ed994f79c3e95f9c2b236935f332794bff3e1c30472d76686300e8a733800ee6",
+    "sha256": "d7efec3c95881d82691376b22d8a57170c6ad1d5f4857f161a07205a4473aecf",
     "generationId": "01a27ad8-21f3-7af6-abf6-dcb8a811475b"
   },
   "edits": [
@@ -40,6 +40,17 @@
       "kind": "custom-rig",
       "at": "2026-12-15T20:03:37.813298+00:00",
       "detail": "Fitted upper and lower eyelids, stable nose bridge, adjusted eye highlights and jaw, reshaped mouth and tongue.",
+      "from": [
+        {
+          "file": "Kitten.glb",
+          "sha256": "642fabd3a83137017aa176298531f2e8ee6ce9d008a10e984a1b9cc47dc106b4"
+        }
+      ]
+    },
+    {
+      "kind": "custom-rig",
+      "at": "2026-12-18T14:56:58.910037+00:00",
+      "detail": "Separated and closed the knitted end, extended its fringe, added an ivory and gold diamond border, fitted three scarf joints and two whisker joints, and adjusted the bell and neck weights.",
       "from": [
         {
           "file": "Kitten.glb",
