@@ -42,6 +42,11 @@ summary at the end.*
 Коротко: одна машина с публичным адресом, Ubuntu 24.04 x86_64, `ServerHost/build-linux.sh` собирает мир (Rust) и адаптер
 (C++), ставит службы systemd и панель управления. Игра на сервере не нужна.
 
+Заодно он поднимает веб-сервер (Caddy): на `https://<ваш домен или IP>/` — красивая страница о моде и вашем сервере (кто
+сейчас играет, идёт ли вечер, как подключиться), кнопка «Войти» ведёт в панель за паролем. Пароль администратора
+придумывает установщик и показывает один раз; с `--domain` сертификат настоящий, без домена — самоподписанный на IP.
+Подробно: раздел 7a в `docs/HOSTING.md`.
+
 ## Что где лежит
 
 | Папка | Что |
@@ -102,7 +107,10 @@ cargo build --release     # target/release/red-native-world
 player and the server must run the same version; what changed is in `Mod/README.md` and `Mod/CHANGELOG.md`.
 
 **Hosting:** see `docs/HOSTING.md` (Ubuntu 24.04, one public machine; `ServerHost/build-linux.sh` builds and installs the
-Rust world, the C++ adapter, the panel and systemd units).
+Rust world, the C++ adapter, the panel and systemd units). It also sets up a web server (Caddy): a public landing page at
+`https://<your domain or IP>/` with live server status and a «Log in» button to the panel at `/admin/`, protected by an
+admin password the installer generates and prints once (`--domain` for a real certificate, otherwise self-signed on the
+IP; section 7a of the guide).
 
 **Building:** mod — `dotnet build Mod/StarlightCabaret.csproj -c Release` with `GameManaged` and `BepInExCore` pointing at
 your game and BepInEx; world — `cd Server && cargo test --release && cargo build --release`; strings — `python3 ci/loc.py
