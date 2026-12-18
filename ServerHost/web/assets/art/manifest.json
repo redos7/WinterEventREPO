@@ -1,0 +1,641 @@
+{
+ "version": 1,
+ "note": "file = WebP, fallback = JPEG. Alt texts are per language; the page picks alt[lang]. No text is baked into any image.",
+ "hero": {
+  "key": "hero",
+  "file": "hero-wide.webp",
+  "fallback": "hero-wide.jpg",
+  "width": 1920,
+  "height": 900,
+  "kind": "generated",
+  "alt": {
+   "en": "A glowing timber-and-glass cabaret hall on a snowy estate at night, aurora and moon above, a festive train beside it and three costumed robots walking towards the doors.",
+   "ru": "Светящийся деревянно-стеклянный зал кабаре в заснеженной усадьбе ночью, над ним северное сияние и луна, рядом праздничный поезд, к дверям идут три робота в костюмах."
+  }
+ },
+ "hero_portrait": {
+  "key": "hero-portrait",
+  "file": "hero-portrait.webp",
+  "fallback": "hero-portrait.jpg",
+  "width": 1080,
+  "height": 1350,
+  "kind": "generated",
+  "alt": {
+   "en": "Portrait version of the key art: the glowing cabaret hall under the aurora with three costumed robots walking towards it.",
+   "ru": "Вертикальная версия: светящийся зал кабаре под северным сиянием и три робота в костюмах, идущие к нему."
+  }
+ },
+ "features": [
+  {
+   "key": "stage-dj",
+   "file": "feature-stage-dj.webp",
+   "fallback": "feature-stage-dj.jpg",
+   "width": 1200,
+   "height": 675,
+   "kind": "generated",
+   "alt": {
+    "en": "Robots dance by the red velvet stage while a DJ in a nutcracker costume spins records under a brass star.",
+    "ru": "Роботы танцуют у сцены с красным бархатом, диджей в костюме Щелкунчика крутит пластинки под латунной звездой."
+   }
+  },
+  {
+   "key": "karaoke",
+   "file": "feature-karaoke.webp",
+   "fallback": "feature-karaoke.jpg",
+   "width": 1200,
+   "height": 675,
+   "kind": "generated",
+   "alt": {
+    "en": "A robot in a Father Christmas costume sings karaoke on stage as the audience cheers from lamp-lit tables.",
+    "ru": "Робот в костюме Деда Мороза поёт караоке на сцене, зрители аплодируют за столиками с лампами."
+   }
+  },
+  {
+   "key": "quests",
+   "file": "feature-quests.webp",
+   "fallback": "feature-quests.jpg",
+   "width": 1200,
+   "height": 675,
+   "kind": "generated",
+   "alt": {
+    "en": "A robot with a lantern peeks through a half-open door into a secret quest room full of brass gears.",
+    "ru": "Робот с фонарём заглядывает в приоткрытую дверь тайной квест-комнаты с латунными шестерёнками."
+   }
+  },
+  {
+   "key": "train",
+   "file": "feature-train.webp",
+   "fallback": "feature-train.jpg",
+   "width": 1200,
+   "height": 675,
+   "kind": "generated",
+   "alt": {
+    "en": "The festive steam train rolls through the snowy pines at night under the aurora, robots waving from a carriage.",
+    "ru": "Праздничный паровоз едет ночью сквозь заснеженный лес под северным сиянием, роботы машут из вагона."
+   }
+  },
+  {
+   "key": "lights",
+   "file": "feature-lights.webp",
+   "fallback": "feature-lights.jpg",
+   "width": 1200,
+   "height": 675,
+   "kind": "generated",
+   "alt": {
+    "en": "The cabaret hall turns into a club: coloured beams, a mirror ball and robots dancing on a glowing floor.",
+    "ru": "Зал кабаре превращается в клуб: цветные лучи, зеркальный шар и роботы на светящемся танцполе."
+   }
+  },
+  {
+   "key": "snow",
+   "file": "feature-snow.webp",
+   "fallback": "feature-snow.jpg",
+   "width": 1200,
+   "height": 675,
+   "kind": "generated",
+   "alt": {
+    "en": "Robots in scarves have a snowball fight behind a snow wall next to a cheerful snowman.",
+    "ru": "Роботы в шарфах играют в снежки за снежной стеной рядом с весёлым снеговиком."
+   }
+  }
+ ],
+ "screens": [
+  {
+   "key": "hall-stage",
+   "file": "screen-hall-stage.webp",
+   "fallback": "screen-hall-stage.jpg",
+   "width": 1600,
+   "height": 900,
+   "kind": "screenshot",
+   "alt": {
+    "en": "In-game: the cabaret stage with red velvet curtains, a brass star and a Christmas tree.",
+    "ru": "Кадр из игры: сцена кабаре с бархатным занавесом, латунной звездой и ёлкой."
+   }
+  },
+  {
+   "key": "hall-door",
+   "file": "screen-hall-door.webp",
+   "fallback": "screen-hall-door.jpg",
+   "width": 1600,
+   "height": 900,
+   "kind": "screenshot",
+   "alt": {
+    "en": "In-game: the glass-roofed cabaret hall from the entrance, with aurora above the garlands.",
+    "ru": "Кадр из игры: зал кабаре со стеклянной крышей от входа, над гирляндами — северное сияние."
+   }
+  },
+  {
+   "key": "hall-exterior",
+   "file": "screen-hall-exterior.webp",
+   "fallback": "screen-hall-exterior.jpg",
+   "width": 1600,
+   "height": 900,
+   "kind": "screenshot",
+   "alt": {
+    "en": "In-game: the glowing cabaret hall seen from the snowy square at night, aurora overhead.",
+    "ru": "Кадр из игры: светящийся зал кабаре со снежной площади ночью, над ним северное сияние."
+   }
+  },
+  {
+   "key": "station-court",
+   "file": "screen-station-court.webp",
+   "fallback": "screen-station-court.jpg",
+   "width": 1600,
+   "height": 900,
+   "kind": "screenshot",
+   "alt": {
+    "en": "In-game: the station square with its clock tower and lanterns in falling snow.",
+    "ru": "Кадр из игры: привокзальная площадь с часовой башней и фонарями под снегопадом."
+   }
+  },
+  {
+   "key": "train-ride",
+   "file": "screen-train-ride.webp",
+   "fallback": "screen-train-ride.jpg",
+   "width": 1600,
+   "height": 900,
+   "kind": "screenshot",
+   "alt": {
+    "en": "In-game: riding the train past snowy pines and the lights of the estate.",
+    "ru": "Кадр из игры: поездка на поезде мимо заснеженных елей и огней усадьбы."
+   }
+  },
+  {
+   "key": "karaoke-hall",
+   "file": "screen-karaoke-hall.webp",
+   "fallback": "screen-karaoke-hall.jpg",
+   "width": 1600,
+   "height": 900,
+   "kind": "screenshot",
+   "alt": {
+    "en": "In-game: karaoke night in the cabaret hall, the song on the big screen above the stage.",
+    "ru": "Кадр из игры: вечер караоке в зале кабаре, песня на большом экране над сценой."
+   }
+  },
+  {
+   "key": "skating-pond",
+   "file": "screen-skating-pond.webp",
+   "fallback": "screen-skating-pond.jpg",
+   "width": 1600,
+   "height": 900,
+   "kind": "screenshot",
+   "alt": {
+    "en": "In-game: a frozen pond under a lamp post and festoon lights.",
+    "ru": "Кадр из игры: замёрзший пруд под фонарём и гирляндами."
+   }
+  }
+ ],
+ "skins_strip": {
+  "key": "skins-strip",
+  "file": "skins-strip.webp",
+  "fallback": "skins-strip.jpg",
+  "width": 3600,
+  "height": 420,
+  "kind": "render",
+  "alt": {
+   "en": "A row of twelve robots in the mod's festive costumes, from a nutcracker bandmaster to a cabaret diva.",
+   "ru": "Двенадцать роботов в праздничных костюмах мода — от Щелкунчика до дивы кабаре."
+  },
+  "order": [
+   "kaspar",
+   "sylvie",
+   "finn",
+   "lumi",
+   "noel",
+   "yelena",
+   "spruce",
+   "cocoa",
+   "odette",
+   "vesper",
+   "belle",
+   "ruby"
+  ]
+ },
+ "skins": [
+  {
+   "key": "kaspar",
+   "file": "skin-kaspar.webp",
+   "fallback": "skin-kaspar.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Kaspar — Nutcracker bandmaster costume",
+    "ru": "Kaspar — костюм «Щелкунчик-капельмейстер»"
+   },
+   "name": "Kaspar",
+   "role": {
+    "en": "Nutcracker bandmaster",
+    "ru": "Щелкунчик-капельмейстер"
+   }
+  },
+  {
+   "key": "bram",
+   "file": "skin-bram.webp",
+   "fallback": "skin-bram.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Bram — Gingerbread baker costume",
+    "ru": "Bram — костюм «Пряничный пекарь»"
+   },
+   "name": "Bram",
+   "role": {
+    "en": "Gingerbread baker",
+    "ru": "Пряничный пекарь"
+   }
+  },
+  {
+   "key": "lucia",
+   "file": "skin-lucia.webp",
+   "fallback": "skin-lucia.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Lucía — Star chorister costume",
+    "ru": "Lucía — костюм «Звёздная хористка»"
+   },
+   "name": "Lucía",
+   "role": {
+    "en": "Star chorister",
+    "ru": "Звёздная хористка"
+   }
+  },
+  {
+   "key": "sylvie",
+   "file": "skin-sylvie.webp",
+   "fallback": "skin-sylvie.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Sylvie — Sugar-plum ballerina costume",
+    "ru": "Sylvie — костюм «Балерина Феи Драже»"
+   },
+   "name": "Sylvie",
+   "role": {
+    "en": "Sugar-plum ballerina",
+    "ru": "Балерина Феи Драже"
+   }
+  },
+  {
+   "key": "otto",
+   "file": "skin-otto.webp",
+   "fallback": "skin-otto.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Otto — Clockwork toymaker costume",
+    "ru": "Otto — костюм «Заводной игрушечник»"
+   },
+   "name": "Otto",
+   "role": {
+    "en": "Clockwork toymaker",
+    "ru": "Заводной игрушечник"
+   }
+  },
+  {
+   "key": "finn",
+   "file": "skin-finn.webp",
+   "fallback": "skin-finn.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Finn — Yule stag herald costume",
+    "ru": "Finn — костюм «Святочный олень-глашатай»"
+   },
+   "name": "Finn",
+   "role": {
+    "en": "Yule stag herald",
+    "ru": "Святочный олень-глашатай"
+   }
+  },
+  {
+   "key": "lumi",
+   "file": "skin-lumi.webp",
+   "fallback": "skin-lumi.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Lumi — Aurora lamplighter costume",
+    "ru": "Lumi — костюм «Фонарщица сияния»"
+   },
+   "name": "Lumi",
+   "role": {
+    "en": "Aurora lamplighter",
+    "ru": "Фонарщица сияния"
+   }
+  },
+  {
+   "key": "alba",
+   "file": "skin-alba.webp",
+   "fallback": "skin-alba.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Alba — Poinsettia florist costume",
+    "ru": "Alba — костюм «Цветочница пуансеттий»"
+   },
+   "name": "Alba",
+   "role": {
+    "en": "Poinsettia florist",
+    "ru": "Цветочница пуансеттий"
+   }
+  },
+  {
+   "key": "noel",
+   "file": "skin-noel.webp",
+   "fallback": "skin-noel.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Noël — Father Christmas costume",
+    "ru": "Noël — костюм «Дед Мороз»"
+   },
+   "name": "Noël",
+   "role": {
+    "en": "Father Christmas",
+    "ru": "Дед Мороз"
+   }
+  },
+  {
+   "key": "yelena",
+   "file": "skin-yelena.webp",
+   "fallback": "skin-yelena.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Yelena — Snow Maiden costume",
+    "ru": "Yelena — костюм «Снегурочка»"
+   },
+   "name": "Yelena",
+   "role": {
+    "en": "Snow Maiden",
+    "ru": "Снегурочка"
+   }
+  },
+  {
+   "key": "mochi",
+   "file": "skin-mochi.webp",
+   "fallback": "skin-mochi.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Mochi — Seal on skates costume",
+    "ru": "Mochi — костюм «Тюлень на коньках»"
+   },
+   "name": "Mochi",
+   "role": {
+    "en": "Seal on skates",
+    "ru": "Тюлень на коньках"
+   }
+  },
+  {
+   "key": "gingersnap",
+   "file": "skin-gingersnap.webp",
+   "fallback": "skin-gingersnap.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "GingerSnap — Gingerbread house costume",
+    "ru": "GingerSnap — костюм «Пряничный домик»"
+   },
+   "name": "GingerSnap",
+   "role": {
+    "en": "Gingerbread house",
+    "ru": "Пряничный домик"
+   }
+  },
+  {
+   "key": "spruce",
+   "file": "skin-spruce.webp",
+   "fallback": "skin-spruce.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Spruce — Christmas-tree express costume",
+    "ru": "Spruce — костюм «Ёлочный экспресс»"
+   },
+   "name": "Spruce",
+   "role": {
+    "en": "Christmas-tree express",
+    "ru": "Ёлочный экспресс"
+   }
+  },
+  {
+   "key": "cocoa",
+   "file": "skin-cocoa.webp",
+   "fallback": "skin-cocoa.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Cocoa — Peppermint cocoa costume",
+    "ru": "Cocoa — костюм «Мятное какао»"
+   },
+   "name": "Cocoa",
+   "role": {
+    "en": "Peppermint cocoa",
+    "ru": "Мятное какао"
+   }
+  },
+  {
+   "key": "bandit",
+   "file": "skin-bandit.webp",
+   "fallback": "skin-bandit.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Bandit — Gift thief costume",
+    "ru": "Bandit — костюм «Похититель подарков»"
+   },
+   "name": "Bandit",
+   "role": {
+    "en": "Gift thief",
+    "ru": "Похититель подарков"
+   }
+  },
+  {
+   "key": "pippa",
+   "file": "skin-pippa.webp",
+   "fallback": "skin-pippa.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Pippa — Snow bunny costume",
+    "ru": "Pippa — костюм «Снежная зайка»"
+   },
+   "name": "Pippa",
+   "role": {
+    "en": "Snow bunny",
+    "ru": "Снежная зайка"
+   }
+  },
+  {
+   "key": "odette",
+   "file": "skin-odette.webp",
+   "fallback": "skin-odette.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Odette — Swan queen costume",
+    "ru": "Odette — костюм «Лебединая королева»"
+   },
+   "name": "Odette",
+   "role": {
+    "en": "Swan queen",
+    "ru": "Лебединая королева"
+   }
+  },
+  {
+   "key": "marta",
+   "file": "skin-marta.webp",
+   "fallback": "skin-marta.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Marta — Mrs Claus costume",
+    "ru": "Marta — костюм «Миссис Клаус»"
+   },
+   "name": "Marta",
+   "role": {
+    "en": "Mrs Claus",
+    "ru": "Миссис Клаус"
+   }
+  },
+  {
+   "key": "vesper",
+   "file": "skin-vesper.webp",
+   "fallback": "skin-vesper.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Vesper — Northern fairy costume",
+    "ru": "Vesper — костюм «Северная фея»"
+   },
+   "name": "Vesper",
+   "role": {
+    "en": "Northern fairy",
+    "ru": "Северная фея"
+   }
+  },
+  {
+   "key": "belle",
+   "file": "skin-belle.webp",
+   "fallback": "skin-belle.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Belle — Winter carousel costume",
+    "ru": "Belle — костюм «Зимняя карусель»"
+   },
+   "name": "Belle",
+   "role": {
+    "en": "Winter carousel",
+    "ru": "Зимняя карусель"
+   }
+  },
+  {
+   "key": "kitty",
+   "file": "skin-kitty.webp",
+   "fallback": "skin-kitty.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Kitty — Jingle-bell cat costume",
+    "ru": "Kitty — костюм «Кошка с бубенчиком»"
+   },
+   "name": "Kitty",
+   "role": {
+    "en": "Jingle-bell cat",
+    "ru": "Кошка с бубенчиком"
+   }
+  },
+  {
+   "key": "pixie",
+   "file": "skin-pixie.webp",
+   "fallback": "skin-pixie.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Pixie — Pick-me costume",
+    "ru": "Pixie — костюм «Пикми»"
+   },
+   "name": "Pixie",
+   "role": {
+    "en": "Pick-me",
+    "ru": "Пикми"
+   }
+  },
+  {
+   "key": "ruby",
+   "file": "skin-ruby.webp",
+   "fallback": "skin-ruby.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Ruby — Cabaret diva costume",
+    "ru": "Ruby — костюм «Дива кабаре»"
+   },
+   "name": "Ruby",
+   "role": {
+    "en": "Cabaret diva",
+    "ru": "Дива кабаре"
+   }
+  },
+  {
+   "key": "cleo",
+   "file": "skin-cleo.webp",
+   "fallback": "skin-cleo.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Cleo — Clean girl costume",
+    "ru": "Cleo — костюм «Clean girl»"
+   },
+   "name": "Cleo",
+   "role": {
+    "en": "Clean girl",
+    "ru": "Clean girl"
+   }
+  },
+  {
+   "key": "nyx",
+   "file": "skin-nyx.webp",
+   "fallback": "skin-nyx.jpg",
+   "width": 360,
+   "height": 480,
+   "kind": "render",
+   "alt": {
+    "en": "Nyx — Neon e-girl costume",
+    "ru": "Nyx — костюм «Неоновая e-girl»"
+   },
+   "name": "Nyx",
+   "role": {
+    "en": "Neon e-girl",
+    "ru": "Неоновая e-girl"
+   }
+  }
+ ]
+}
