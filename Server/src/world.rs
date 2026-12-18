@@ -732,6 +732,24 @@ const ENVELOPE_SPEED: f32 = 10.;
 /// something on its way up (a snowman, the back of a bench) and is pressed again there builds on the
 /// first in the same way; two such brushes in a row have been seen to take a guest 2.5 m.
 const ENVELOPE_RISE: f32 = 3.0;
+/// (2.30.4) The legs' own pace: a sprint is 5 m/s and crouching out of one is a slide that peaks at 5.4
+/// for a moment. A body on foot that touched only the still world in a step covers no more ground than
+/// this, or than its own velocity carries it (going into the step or coming out of it).
+pub(crate) const FOOT_SPEED: f32 = 5.5;
+/// The ground one step on foot covers when nothing that moves touched the body (see FOOT_SPEED). The solver
+/// also moves a body without giving it any velocity, to push it out of what it has gone into: a capsule
+/// coming down on the 10 cm edge of a chair back was put 13 cm sideways in one step (6.4 m/s) on x86_64,
+/// and where exactly a body meets an edge goes by the last bits of the platform's sin/cos and SIMD. That
+/// correction is spread over the next steps instead (it is asked again each step until the body is out).
+pub fn foot_stride(before: Vector, after: Vector, carried: f32) -> (Vector, bool) {
+    let flat = Vector::new(after.x - before.x, 0., after.z - before.z);
+    let limit = FOOT_SPEED.max(carried) / TICK_HZ as f32;
+    if flat.length() <= limit || !flat.is_finite() || !carried.is_finite() {
+        return (after, false);
+    }
+    let kept = flat * (limit / flat.length());
+    (Vector::new(before.x + kept.x, after.y, before.z + kept.z), true)
+}
 /// The part of one step's movement the envelope lets through.
 pub fn envelope_stride(before: Vector, after: Vector) -> (Vector, bool) {
     let limit = ENVELOPE_SPEED / TICK_HZ as f32;
@@ -753,6 +771,8 @@ pub struct Room {
     /// How many times the movement envelope had to hold a player back since the room was made:
     /// a step longer than ENVELOPE_SPEED allows, and feet higher than ENVELOPE_RISE above their footing.
     pub envelope_trips: [u64; 2],
+    /// How many steps on foot the solver's push out of the still world was spread over (foot_stride).
+    pub foot_clamps: u64,
     #[cfg(test)]
     envelope_shove: Option<Vector>,
     players: BTreeMap<i32, Player>,
@@ -911,6 +931,7 @@ impl Room {
             map,
             physics,
             envelope_trips: [0; 2],
+            foot_clamps: 0,
             #[cfg(test)]
             envelope_shove: None,
             players: BTreeMap::new(),
@@ -1972,6 +1993,17 @@ impl Room {
                 self.physics.bodies[p.body].set_linvel(v, true);
             }
         }
+        // The pace each body on foot goes into the step with: its velocity, or the legs' when their impulse is still to
+        // be added (foot_stride).
+        let paces: Vec<(i32, f32)> = self
+            .players
+            .iter()
+            .map(|(actor, p)| {
+                let v = self.physics.bodies[p.body].linvel();
+                let legs = Vector::new(p.motor.state[4], 0., p.motor.state[5]).length();
+                (*actor, Vector::new(v.x, 0., v.z).length().max(legs))
+            })
+            .collect();
         self.physics.step();
         self.props_hinge();
         // A body that is down: how it is turned and how fast it turns go out five times a second (state goes out when
@@ -2019,6 +2051,29 @@ impl Room {
                         tripped = Some("speed");
                     }
                     let half = p.half();
+                    // On foot, not thrown down, not on the express, and nothing that moves (a player, a prop, a
+                    // carriage, the gate) anywhere near: the legs' pace (foot_stride).
+                    let mut clamped = false;
+                    if !fast && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
+                        let v = self.physics.bodies[p.body].linvel();
+                        let pace = paces.iter().find(|(a, _)| a == actor).map_or(0., |(_, pace)| *pace);
+                        let (foot, over) = foot_stride(before, after, Vector::new(v.x, 0., v.z).length().max(pace));
+                        if over {
+                            let reach = SharedShape::ball(half + 0.4);
+                            let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+                            let bodies = &self.physics.bodies;
+                            let moving = [before, after].into_iter().any(|at| {
+                                self.physics
+                                    .intersect_shape(Pose::from_translation(at), &reach, filter)
+                                    .any(|(_, c)| c.parent().is_some_and(|b| !bodies[b].is_fixed()))
+                            });
+                            if !moving {
+                                kept = foot;
+                                clamped = true;
+                                self.foot_clamps += 1;
+                            }
+                        }
+                    }
                     let feet = kept.y - half;
                     // The stock footing (PlayerCollisionGrounded): a ball of 0.15 round the feet.
                     let probe = SharedShape::ball(0.15);
@@ -2077,7 +2132,7 @@ impl Room {
                         // Standing on something, just teleported, or first step on foot: this is the new footing.
                         _ => p.footing = Some((feet, p.warp)),
                     }
-                    if tripped.is_some() {
+                    if tripped.is_some() || clamped {
                         self.physics.bodies[p.body].set_translation(kept, true);
                     }
                 }
