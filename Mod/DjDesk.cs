@@ -600,6 +600,13 @@ namespace StarlightCabaret
             if(libraryArea.rect.Contains(CabaretMenuPointer.Local(libraryArea)))libraryFrom+=step*2;
             else if(queueArea.rect.Contains(CabaretMenuPointer.Local(queueArea)))queueFrom+=step*2;
         }
+        /// The menu's own selection frame (one for the whole menu, not the page's) is drawn round whatever the pointer is
+        /// over, a slider included: off while the desk is up, given back when it closes.
+        readonly List<Graphic> hiddenSelection=new List<Graphic>();float selectionAt;
+        void HideSelection()
+        {
+            foreach(var box in FindObjectsOfType<MenuSelectionBox>())foreach(var g in box.GetComponentsInChildren<Graphic>(true))if(g.enabled){g.enabled=false;if(!hiddenSelection.Contains(g))hiddenSelection.Add(g);}
+        }
         void Wire()
         {
             page.WireVerticalNavigation();
@@ -607,6 +614,7 @@ namespace StarlightCabaret
             // (2.30 d) Its blue frame is not drawn here: every plate lights itself under the pointer, and around a slider
             // the frame stood as a stray box.
             if(box)foreach(var g in box.GetComponentsInChildren<Graphic>(true))g.enabled=false;
+            HideSelection();
         }
 
         // ---- every frame
@@ -636,6 +644,7 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             if(!popup)return;var m=DjDeck.Mixer;bool desk=DjDeck.KeysActive;
+            if(Time.unscaledTime>=selectionAt){selectionAt=Time.unscaledTime+.2f;HideSelection();}
             foreach(var k in knobs)Paint(k);
             foreach(var st in strips)st.Frame();foreach(var st in rowStrips)st.Frame();
             LightsFrame();
@@ -709,6 +718,7 @@ namespace StarlightCabaret
         void OnDestroy()
         {
             if(beneath)beneath.alpha=beneathAlpha;if(shown==this)shown=null;DjDeck.Save();
+            foreach(var g in hiddenSelection)if(g)g.enabled=true;
             // Put behind the desk while the page was up (E), the DJ still faces where they came from: the desk faces the hall.
             // (On the Event Server the camera's aim is the player's facing, as a seat sets it.)
             if((bool?)StageRoles.Mine?["role"]?["at_desk"]==true&&CameraAim.Instance)CameraAim.Instance.SetPlayerAim(Quaternion.Euler(0,180,0),true);
