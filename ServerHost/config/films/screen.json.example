@@ -10,6 +10,8 @@
  "nice": 8,
  "plex_read_files": false,
  "plex_sections": [],
+ "youtube_proxy": "",
+ "vk_proxy": "",
  "yt_dlp": "/usr/local/bin/yt-dlp",
  "ffmpeg": "/usr/bin/ffmpeg"
 }
