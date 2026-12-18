@@ -67,9 +67,15 @@ class Ids(unittest.TestCase):
         vk = sf.yt_dlp_args(a, VK)
         self.assertIn('--use-extractors', vk)
         self.assertEqual(vk[vk.index('--use-extractors') + 1], 'vk')
-        self.assertNotIn('--proxy', vk)  # YouTube's way out (home) cannot reach VK
+        self.assertEqual(vk[-2:], ['--proxy', 'socks5://127.0.0.1:1080'])  # one proxy for every yt-dlp call
         a.vk_proxy = 'socks5://127.0.0.1:1090'
-        self.assertEqual(sf.yt_dlp_args(a, VK)[-2:], ['--proxy', 'socks5://127.0.0.1:1090'])
+        self.assertEqual(sf.yt_dlp_args(a, VK)[-2:], ['--proxy', 'socks5://127.0.0.1:1090'])  # VK's own override
+        self.assertEqual(sf.yt_dlp_args(a, 'mN0zPOpADL4'), ['--proxy', 'socks5://127.0.0.1:1080'])
+        a.vk_proxy = 'direct'
+        self.assertNotIn('--proxy', sf.yt_dlp_args(a, VK))
+        a.yt_dlp_proxy, a.vk_proxy = None, None
+        self.assertNotIn('--proxy', sf.yt_dlp_args(a, VK))
+        self.assertEqual(sf.yt_dlp_args(a, 'mN0zPOpADL4'), [])
 
 
 def fmt(fid, protocol, height, vcodec=None, acodec=None, **kw):
@@ -126,7 +132,7 @@ class Facts(unittest.TestCase):
         argv = json.loads((self.d / 'argv.log').read_text().splitlines()[-1])
         self.assertEqual(argv[-2:], ['--', 'https://vk.com/video-77521_162222515'])
         self.assertIn('vk', argv)
-        self.assertNotIn('--proxy', argv)
+        self.assertEqual(argv[argv.index('--proxy') + 1], 'socks5://127.0.0.1:1080')  # the one yt-dlp proxy
         self.info(is_live=True, duration=None)
         self.assertEqual(self.refused(), 'live')
         self.info(duration=3 * 3600)
