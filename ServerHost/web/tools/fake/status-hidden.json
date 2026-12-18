@@ -4,16 +4,49 @@
   "name": "Winter Estate · Example",
   "address": "event.example.org",
   "port": 27000,
+  "room": "Starlight Hall",
+  "version": {
+   "mod": "2.30.3",
+   "world": "b1590fc"
+  },
   "online": true,
+  "uptime_s": 12300,
   "capacity": 60,
-  "password_protected": true
+  "password_protected": false
  },
  "players": {
   "count": 20,
   "names_public": false
  },
  "evening": {
-  "running": true
+  "running": true,
+  "started_at": "2026-12-18T19:05:00Z",
+  "teams": [
+   {
+    "name": "Северное сияние",
+    "color": "#4fd8bd",
+    "score": 12
+   },
+   {
+    "name": "Gingerbread",
+    "color": "#f0a04b",
+    "score": 24
+   },
+   {
+    "name": "Красный бархат",
+    "color": "#e0566f",
+    "score": 28
+   },
+   {
+    "name": "Snowflakes",
+    "color": "#8fb3ff",
+    "score": 26
+   }
+  ],
+  "screen": {
+   "source": "youtube",
+   "title": "Frank Sinatra — Let It Snow! Let It Snow! Let It Snow!"
+  }
  },
- "generated_at": "2026-12-18T21:40:00Z"
+ "generated_at": "2026-12-18T21:30:00Z"
 }

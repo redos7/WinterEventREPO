@@ -107,8 +107,14 @@
     var main = e.webp || e.file || e.src || null, fb = e.jpg || e.fallback || null;
     if (main && !/\.webp$/i.test(main) && !fb) { fb = main; main = null; }
     return { webp: main, jpg: fb, w: num(e.w || e.width), h: num(e.h || e.height),
-      alt: e['alt_' + lang] || e.alt || '', caption: e['caption_' + lang] || e.caption || e['alt_' + lang] || '',
+      alt: e['alt_' + lang] || byLang(e.alt) || '', caption: e['caption_' + lang] || byLang(e.caption) || e['alt_' + lang] || byLang(e.alt) || '',
       thumb: e.thumb || null, key: e.key || null };
+  }
+  // A manifest text is a plain string or {"en": "...", "ru": "..."}.
+  function byLang(v) {
+    if (typeof v === 'string') return v;
+    if (v && typeof v === 'object') return typeof v[lang] === 'string' ? v[lang] : (typeof v.en === 'string' ? v.en : '');
+    return '';
   }
   function cleanPath(p) { return typeof p === 'string' && /^[\w./-]+$/.test(p) && p.indexOf('..') < 0 ? ART + p : null; }
   function picture(entry, alt, lazy, sizes) {
@@ -134,29 +140,15 @@
       if (m && typeof m === 'object') art = m;
     }).catch(function () { art = null; });
   }
-  function renderHero() {
-    var holder = $('heroPic');
-    if (!art || !art.hero) return;
-    var pic = picture(art.hero, '', false);
-    if (!pic) return;
-    var img = pic.querySelector('img');
-    img.fetchPriority = 'high';
-    img.addEventListener('load', function () { holder.hidden = false; requestAnimationFrame(function () { holder.classList.add('is-in'); }); });
-    clear(holder);
-    while (pic.firstChild) holder.appendChild(pic.firstChild);
-  }
-
   // ---------------------------------------------------------------- features
+  // The six cards (keys = the art manifest's feature keys). Short copy on purpose: the estate is for discovering.
   var FEATURES = [
-    ['stage', 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-6 8a6 6 0 0 0 12 0M12 17v4M8 21h8'],
+    ['stage-dj', 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-6 8a6 6 0 0 0 12 0M12 17v4M8 21h8'],
     ['karaoke', 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'],
     ['quests', 'M4 21V8l8-5 8 5v13H4zm5 0v-6h6v6M9 10h.01M15 10h.01'],
     ['train', 'M6 3h12a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2zm-2 8h16M8 21l2-3m6 3-2-3M8 14.5h.01M16 14.5h.01'],
-    ['snow', 'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2'],
-    ['shop', 'M3 10l2-6h14l2 6M4 10v10h16V10M3 10h18M10 20v-5h4v5'],
     ['lights', 'M12 2l1.8 5.4H19l-4.4 3.3 1.7 5.3L12 12.8 7.7 16l1.7-5.3L5 7.4h5.2zM5 21h14'],
-    ['screen', 'M3 4h18v12H3zM8 20h8M12 16v4M10 8l4 2-4 2z'],
-    ['costumes', 'M8 3l4 3 4-3 5 4-3 3v11H6V10L3 7z']
+    ['snow', 'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2']
   ];
   function featureArt(key) {
     if (!art || !Array.isArray(art.features)) return null;
@@ -175,12 +167,12 @@
       var li = el('li', 'card card--' + f[0]);
       var media = el('div', 'card__media');
       var fa = featureArt(f[0]);
-      var pic = fa ? picture(fa.file ? fa : fa, '', true, '(max-width: 700px) 100vw, 400px') : null;
+      var pic = fa ? picture(fa, artEntry(fa).alt, true, '(max-width: 700px) 100vw, 400px') : null;
       if (pic) { media.appendChild(pic); media.classList.add('has-art'); }
       else { media.classList.add('card__media--ph', 'ph-' + (i % 3)); media.appendChild(svgIcon(f[1])); }
       li.appendChild(media);
       var body = el('div', 'card__body');
-      var h = el('h3', 'card__title'); if (pic) h.appendChild(svgIcon(f[1])); h.appendChild(doc.createTextNode(t('f.' + f[0] + '.t')));
+      var h = el('h3', 'card__title'); h.appendChild(doc.createTextNode(t('f.' + f[0] + '.t')));
       body.appendChild(h);
       body.appendChild(el('p', 'card__text', t('f.' + f[0] + '.d')));
       li.appendChild(body);
@@ -189,57 +181,64 @@
   }
 
   // ---------------------------------------------------------------- costumes
-  var SKINS = ['grandfather', 'snowmaiden', 'lamplighter', 'nutcracker', 'ballerina', 'baker', 'chorister', 'toymaker', 'herald', 'flower'];
-  var SKIN_HUES = ['velvet', 'snow', 'aurora', 'velvet', 'rose', 'brass', 'aurora', 'brass', 'snow', 'rose'];
+  var SKINS_TOTAL = 43;   // costumes in the mod; the page shows the portraits it has art for
   function renderSkins() {
+    var line = $('lineup');
+    clear(line);
+    if (art && art.skins_strip) {
+      var sp = picture(art.skins_strip, artEntry(art.skins_strip).alt, true, '100vw');
+      if (sp) line.appendChild(sp);
+    }
+    line.hidden = !line.firstChild;
     var ul = $('skinStrip');
     clear(ul);
-    var list = art && Array.isArray(art.skins) && art.skins.length ? art.skins : null;
-    var items = list ? list.map(function (s) { return { art: s, name: (s && (s['name_' + lang] || s.name)) || '' }; })
-      : SKINS.map(function (k, i) { return { key: k, hue: SKIN_HUES[i], name: t('skin.' + k) }; });
-    items.forEach(function (it) {
+    var list = art && Array.isArray(art.skins) ? art.skins : [];
+    list.forEach(function (s) {
+      if (!s) return;
+      var name = str(s['name_' + lang] || byLang(s.name), 40), role = str(byLang(s.role), 60);
       var li = el('li', 'skin');
       var fig = el('figure', 'skin__fig');
       var media = el('div', 'skin__media');
-      var pic = it.art ? picture(it.art, it.name, true) : null;
-      if (pic) media.appendChild(pic);
-      else {
-        media.classList.add('skin__media--ph', 'hue-' + it.hue);
-        media.appendChild(el('span', 'skin__mono'));
-        media.appendChild(el('span', 'skin__spark'));
-      }
+      var pic = picture(s, name + (role ? ' — ' + role : ''), true);
+      if (pic) media.appendChild(pic); else media.classList.add('skin__media--ph', 'hue-velvet');
       fig.appendChild(media);
-      fig.appendChild(el('figcaption', 'skin__name', it.name));
+      var cap = el('figcaption', 'skin__name', name);
+      if (role) cap.appendChild(el('span', 'skin__role', role));
+      fig.appendChild(cap);
       li.appendChild(fig);
       ul.appendChild(li);
     });
-    var more = el('li', 'skin skin--more');
-    var mf = el('div', 'skin__fig');
-    mf.appendChild(el('div', 'skin__media skin__media--more', t('skin.more')));
-    mf.appendChild(el('p', 'skin__name', t('skin.moreSub')));
-    more.appendChild(mf);
-    ul.appendChild(more);
+    var rest = SKINS_TOTAL - list.length;
+    if (rest > 0) {
+      var more = el('li', 'skin skin--more');
+      var mf = el('div', 'skin__fig');
+      mf.appendChild(el('div', 'skin__media skin__media--more', t('skin.more', { n: rest })));
+      mf.appendChild(el('p', 'skin__name', t('skin.moreSub')));
+      more.appendChild(mf);
+      ul.appendChild(more);
+    }
   }
 
   // ---------------------------------------------------------------- gallery + lightbox
-  var SHOTS = ['hall', 'stage', 'estate', 'train', 'quest', 'rink'];
+  var SHOTS = ['hall-stage', 'hall-door', 'hall-exterior', 'station-court', 'train-ride', 'karaoke-hall', 'skating-pond'];
   var shots = [];
   function renderGallery() {
     var ul = $('gallery-grid');
     clear(ul);
     var list = art && Array.isArray(art.screens) && art.screens.length ? art.screens : null;
     shots = list ? list.map(function (s, i) {
-      var a = artEntry(s) || {};
-      return { art: s, cap: a.caption || a.alt || t('gallery.shot', { n: i + 1 }) };
+      var a = artEntry(s) || {}, k = s && s.key ? 'shot.' + s.key : '';
+      var short = k && Object.prototype.hasOwnProperty.call(S, k) ? S[k] : '';
+      return { art: s, cap: short || a.caption || t('gallery.shot', { n: i + 1 }), alt: a.alt || short };
     }) : SHOTS.map(function (k) { return { art: null, cap: t('shot.' + k) }; });
     shots.forEach(function (s, i) {
-      var li = el('li', 'shot' + (i === 0 ? ' shot--wide' : ''));
+      var li = el('li', 'shot' + (i === 0 ? ' shot--wide' : (i >= 5 ? ' shot--half' : '')));
       if (s.art) {
         var b = el('button', 'shot__btn');
         b.type = 'button';
         b.setAttribute('aria-label', t('gallery.open', { name: s.cap }));
         var thumbEntry = s.art && s.art.thumb ? { file: s.art.thumb, w: s.art.w, h: s.art.h } : s.art;
-        var pic = picture(thumbEntry, '', true, '(max-width: 700px) 100vw, 50vw');
+        var pic = picture(thumbEntry, '', true, i === 0 ? '(max-width: 700px) 100vw, 50vw' : '(max-width: 700px) 50vw, 25vw');
         if (pic) b.appendChild(pic);
         b.appendChild(el('span', 'shot__cap', s.cap));
         b.addEventListener('click', function () { openLb(i, b); });
@@ -258,7 +257,7 @@
     lbIdx = (i + shots.length) % shots.length;
     var s = shots[lbIdx], box = $('lbImg');
     clear(box);
-    var pic = picture(s.art, s.cap, false);
+    var pic = picture(s.art, s.alt || s.cap, false);
     if (pic) box.appendChild(pic);
     $('lbCap').textContent = s.cap + '  ·  ' + (lbIdx + 1) + ' / ' + shots.length;
   }
@@ -340,19 +339,41 @@
     $('liveBadgeText').removeAttribute('data-i18n');
     top.querySelector('.chip__text').removeAttribute('data-i18n');
   }
+  function fmtUptime(sec) {
+    sec = num(sec);
+    if (sec == null || sec < 0) return '—';
+    var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    if (d) return t('up.dh', { d: d, h: h });
+    if (h) return t('up.hm', { h: h, m: m });
+    return t('up.m', { m: Math.max(1, m) });
+  }
+  function fmtVersion(v) {
+    if (!v || typeof v !== 'object') return '—';
+    var mod = str(v.mod, 32), world = str(v.world, 16);
+    return mod ? (world ? mod + ' · ' + world : mod) : (world || '—');
+  }
+  var ROLE_KEYS = { host: 'role.host', dj: 'role.dj', operator: 'role.operator', guest: 'role.guest' };
+  var WHERE_KEYS = { hall: 'where.hall', room: 'where.room', outside: 'where.outside', train: 'where.train' };
+  var SRC = { youtube: 'YouTube', vk: 'VK Video', plex: 'Plex' };
+
   function renderStatus(s, at) {
     var srv = s.server || {}, online = srv.online === true;
     var players = s.players || {}, count = online ? (num(players.count) || 0) : 0, cap = num(srv.capacity);
     var name = serverName(s);
-    var evening = online && s.evening && s.evening.running === true;
+    var ev = online && s.evening && typeof s.evening === 'object' ? s.evening : null;
+    var evening = !!(ev && ev.running === true);
 
     setBadge(online ? 'online' : 'offline', online ? t('status.online') : t('status.offline'));
     $('liveBox').setAttribute('data-state', online ? 'online' : 'offline');
+    $('liveBox').setAttribute('data-evening', evening ? '1' : '0');
     $('sName').textContent = name;
     $('sCount').textContent = String(count);
     $('sCap').textContent = cap ? ' / ' + cap : '';
-    $('sCountK').textContent = t(online ? 'live.players' : 'live.playersOff');
+    $('sCountK').textContent = t('live.players');
     $('sMeter').style.setProperty('--fill', cap ? Math.min(1, count / cap).toFixed(3) : '0');
+    $('sRoom').textContent = online ? (str(srv.room, 80) || '—') : '—';
+    $('sUptime').textContent = online ? fmtUptime(srv.uptime_s) : '—';
+    $('sVersion').textContent = fmtVersion(srv.version);
 
     var te = $('teaser');
     te.textContent = evening ? t('live.evening') : (online ? t('live.calm') : t('live.closed'));
@@ -366,23 +387,102 @@
     hs.hidden = false;
 
     renderJoin(s);
-    renderPlayers(online, players, count);
+    renderEvening(evening ? ev : null, online && ev ? ev.screen : null);
+    renderPlayers(online, players, count, evening);
     $('liveFoot').textContent = t('live.updated', { time: fmtTime(new Date(at)) });
   }
-  function renderPlayers(online, p, count) {
+
+  function renderEvening(ev, screen) {
+    var box = $('evening'), teamsBox = $('evTeamsBox'), ol = $('teams');
+    clear(ol);
+    var teams = ev && Array.isArray(ev.teams) ? ev.teams.filter(function (x) { return x && typeof x === 'object'; }) : [];
+    teams = teams.map(function (x) { return { name: str(x.name, 40) || '—', color: safeColor(x.color) || '#a3b0d0', score: num(x.score) || 0 }; })
+      .sort(function (a, b) { return b.score - a.score; });
+    var max = teams.reduce(function (m, x) { return Math.max(m, x.score); }, 0) || 1;
+    teams.forEach(function (x, i) {
+      var li = el('li', 'team' + (i === 0 && x.score > 0 ? ' team--lead' : ''));
+      li.style.setProperty('--team', x.color);
+      li.style.setProperty('--share', (x.score / max).toFixed(3));
+      li.appendChild(el('span', 'team__place', String(i + 1)));
+      li.appendChild(el('span', 'team__name', x.name));
+      li.appendChild(el('span', 'team__score', String(x.score)));
+      li.appendChild(el('span', 'team__bar'));
+      ol.appendChild(li);
+    });
+    var since = ev && ev.started_at ? new Date(ev.started_at) : null;
+    $('evSince').textContent = since && !isNaN(since) ? t('live.evSince', { time: fmtTime(since) }) : t('live.evOn');
+    if (!teams.length && ev) ol.appendChild(el('li', 'team team--none', t('live.noTeams')));
+    teamsBox.hidden = !ev;
+
+    var sc = screen && typeof screen === 'object' && str(screen.title) ? screen : null;
+    $('screenNow').hidden = !sc;
+    if (sc) {
+      $('screenTitle').textContent = str(sc.title, 120);
+      var src = SRC[sc.source] || '';
+      $('screenSrc').textContent = src;
+      $('screenSrc').hidden = !src;
+    }
+    box.hidden = !ev && !sc;
+    $('liveGrid').setAttribute('data-side', box.hidden ? '0' : '1');
+  }
+
+  function renderPlayers(online, p, count, evening) {
     var box = $('players');
     clear(box);
-    if (!online) { box.appendChild(el('p', 'muted', t('live.offlineWho'))); return; }
-    if (count === 0) { box.appendChild(el('p', 'muted', t('live.nobody'))); return; }
+    box.className = 'roster' + (online && count && Array.isArray(p.list) && p.names_public !== false ? '' : ' roster--empty');
+    if (!online) { box.appendChild(el('p', 'roster__empty muted', t('live.offlineWho'))); return; }
+    if (count === 0) { box.appendChild(el('p', 'roster__empty muted', t('live.nobody'))); return; }
     var list = Array.isArray(p.list) ? p.list : null;
-    if (p.names_public === false || !list) { box.appendChild(el('p', 'muted', t('live.hidden'))); return; }
-    var names = list.map(function (x) { return str(x && x.name, 32); }).filter(Boolean);
-    var MAX = 40;
-    var ul = el('ul', 'names');
-    ul.setAttribute('aria-label', t('live.who'));
-    names.slice(0, MAX).forEach(function (n) { ul.appendChild(el('li', 'name', n)); });
-    if (names.length > MAX) ul.appendChild(el('li', 'name name--more', t('live.more', { n: names.length - MAX })));
-    box.appendChild(ul);
+    if (p.names_public === false || !list) {
+      box.appendChild(el('p', 'roster__empty muted', t('live.hidden', { n: count })));
+      return;
+    }
+    var rows = list.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
+      var team = x.team && typeof x.team === 'object' ? { name: str(x.team.name, 40), color: safeColor(x.team.color) } : null;
+      return { name: str(x.name, 32) || '?', role: ROLE_KEYS[x.role] ? x.role : 'guest', team: team,
+        where: WHERE_KEYS[x.where] ? x.where : null, score: num(x.score) || 0 };
+    });
+    var rank = { host: 0, dj: 1, operator: 2, guest: 3 };
+    rows.sort(function (a, b) {
+      return (rank[a.role] - rank[b.role]) || (b.score - a.score) || a.name.localeCompare(b.name);
+    });
+    var showScore = evening || rows.some(function (r) { return r.score > 0; });
+    var showTeam = rows.some(function (r) { return r.team; });
+
+    var head = el('div', 'roster__head');
+    head.appendChild(el('h3', 'roster__title', t('live.who')));
+    head.appendChild(el('span', 'roster__n', String(rows.length)));
+    box.appendChild(head);
+
+    var wrap = el('div', 'roster__scroll');
+    var table = el('table', 'roster__t' + (showScore ? '' : ' no-score') + (showTeam ? '' : ' no-team'));
+    var thead = el('thead'), hr = el('tr');
+    [['name', 'live.colName'], ['team', 'live.colTeam'], ['where', 'live.colWhere'], ['score', 'live.colScore']].forEach(function (c) {
+      var th = el('th', 'c-' + c[0], t(c[1])); th.scope = 'col'; hr.appendChild(th);
+    });
+    thead.appendChild(hr); table.appendChild(thead);
+    var tb = el('tbody');
+    rows.forEach(function (r) {
+      var tr = el('tr', 'p p--' + r.role);
+      var tdn = el('td', 'c-name');
+      tdn.appendChild(el('span', 'p__name', r.name));
+      if (r.role !== 'guest') tdn.appendChild(el('span', 'badge badge--' + r.role, t(ROLE_KEYS[r.role])));
+      tr.appendChild(tdn);
+      var tdt = el('td', 'c-team');
+      if (r.team && r.team.name) {
+        var sw = el('span', 'swatch'); sw.style.setProperty('--team', r.team.color || '#a3b0d0');
+        tdt.appendChild(sw); tdt.appendChild(el('span', 'p__team', r.team.name));
+      } else tdt.appendChild(el('span', 'p__none', '—'));
+      tr.appendChild(tdt);
+      var tdw = el('td', 'c-where');
+      if (r.where) { tdw.appendChild(el('span', 'where where--' + r.where, t(WHERE_KEYS[r.where]))); }
+      tr.appendChild(tdw);
+      tr.appendChild(el('td', 'c-score', String(r.score)));
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    wrap.appendChild(table);
+    box.appendChild(wrap);
   }
   var lastDelayS = 5;
   function renderFailure(delayS) {
@@ -393,13 +493,16 @@
     } else {
       setBadge('unknown', t('status.unknown'));
       $('liveFoot').textContent = t('live.unreachable', { s: delayS });
-      var pb = $('players'); clear(pb); pb.appendChild(el('p', 'muted', t('live.waiting')));
+      var pb = $('players'); clear(pb); pb.className = 'roster roster--empty'; pb.appendChild(el('p', 'roster__empty muted', t('live.waiting')));
       $('teaser').hidden = true;
       $('sCount').textContent = '?'; $('sCap').textContent = '';
       $('sCountK').textContent = t('live.playersUnknown');
+      ['sRoom', 'sUptime', 'sVersion'].forEach(function (k) { $(k).textContent = '—'; });
       $('liveBox').setAttribute('data-state', 'unknown');
       $('sMeter').style.setProperty('--fill', '0');
       $('heroServer').hidden = true;
+      $('evening').hidden = true;
+      $('liveGrid').setAttribute('data-side', '0');
       renderJoin(null);
     }
   }
@@ -494,7 +597,6 @@
   // ---------------------------------------------------------------- start
   var infoP = getJSON('/api/public/info', 4000).then(function (j) { if (j && typeof j === 'object') info = j; }).catch(function () {});
   Promise.all([loadArt(), infoP]).then(function () {
-    renderHero();
     return loadLang(lang);
   });
   // Show the baked-in English placeholders right away if strings are slow; loadLang re-renders.
