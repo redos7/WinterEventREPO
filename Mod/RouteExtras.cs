@@ -9,14 +9,14 @@ namespace StarlightCabaret
 {
     // More of the Frost Line (2.25 route pass 2), on the stretches a passenger found empty, all driven by where the train is
     // (every client the same moment, nothing sent):
-    // - The south yard (s 52): a level crossing. As the engine comes near, its striped gates come down, its bell rings and
-    //   its red lamps blink; a horse sleigh waits on the road, its driver waving, the horse tossing its head; they go up again
-    //   behind the last coach.
+    // - The south yard (s 52): a level crossing (RouteCrossing.cs). As the engine comes near, its red lamps blink and its bell
+    //   rings, its striped gates come down across the road; a horse sleigh going to and fro over the line waits at them, its
+    //   driver waving, the horse tossing its head; they go up again behind the last coach.
     // - Under the western trestle (s 168), below the bank the village lies beyond: a frozen stream with lamps on its banks and
     //   skaters going round on the ice.
     // - Before the trestle (s 178-214): a fox runs beside the first coach, leaping through the snow, and dives into a drift.
     // Drawn only within 90 m of the eye; models from Grounds/RouteModels.glb where it has them, plain shapes otherwise.
-    internal sealed class RouteExtras : MonoBehaviour
+    internal sealed partial class RouteExtras : MonoBehaviour
     {
         const float CrossingS = 52, StreamS = 168, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
         EstateLife craft; Action<float> stride;
@@ -28,7 +28,7 @@ namespace StarlightCabaret
             internal float phase;
         }
         readonly List<Skater> skaters = new List<Skater>();
-        AudioSource bell, jingle; AudioClip bellClip, jingleClip; float nextBell, armAngle = 88, foxSeen = -1; readonly float[] foxGround = new float[48];
+        AudioSource bell, jingle; AudioClip bellClip, jingleClip; float nextBell, foxSeen = -1; readonly float[] foxGround = new float[48];
         readonly RaycastHit[] foxHits = new RaycastHit[12];
         float nextSpray; ParticleSystem snow; AudioSource yip; AudioClip yipClip; bool foxYipped;
 
@@ -54,88 +54,6 @@ namespace StarlightCabaret
             var m = new Material(WardrobeModels.LitShader()) { name = name }; sights.owned.Add(m);
             if (m.HasProperty("_Color")) m.SetColor("_Color", c); if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             m.EnableKeyword("_EMISSION"); if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", c * 2.2f); return m;
-        }
-
-        void Crossing()
-        {
-            crossing = Holder("Route level crossing", CrossingS);
-            // The road across the line: packed snow, with sleigh tracks.
-            // Laid on the ground metre by metre across (3 rows along), a hand's breadth of packed snow, with a skirt down
-            // its edges: where the ground falls away from the line it follows it down instead of floating over it.
-            var road = new Shape(); const int N = 22; var g = new float[N + 1, 3];
-            for (int i = 0; i <= N; i++) for (int j = 0; j < 3; j++) g[i, j] = Spot(crossing, -(i - N / 2f), -(j - 1) * 1.6f).y + .035f;
-            float roadLow = float.MaxValue, roadHigh = float.MinValue;
-            for (int i = 0; i < N; i++)
-            {
-                float x0 = i - N / 2f, x1 = x0 + 1;
-                for (int j = 0; j < 2; j++)
-                {
-                    float z0 = (j - 1) * 1.6f, z1 = z0 + 1.6f;
-                    road.Quad("Fresh snow", new Vector3(x0, g[i, j], z0), new Vector3(x0, g[i, j + 1], z1), new Vector3(x1, g[i + 1, j + 1], z1), new Vector3(x1, g[i + 1, j], z0));
-                }
-                road.Quad("Fresh snow", new Vector3(x0, g[i, 0] - .25f, -1.6f), new Vector3(x0, g[i, 0], -1.6f), new Vector3(x1, g[i + 1, 0], -1.6f), new Vector3(x1, g[i + 1, 0] - .25f, -1.6f));
-                road.Quad("Fresh snow", new Vector3(x1, g[i + 1, 2] - .25f, 1.6f), new Vector3(x1, g[i + 1, 2], 1.6f), new Vector3(x0, g[i, 2], 1.6f), new Vector3(x0, g[i, 2] - .25f, 1.6f));
-                for (int j = 0; j < 3; j++) { roadLow = Mathf.Min(roadLow, g[i, j]); roadHigh = Mathf.Max(roadHigh, g[i, j]); }
-            }
-            sights.Show("Route crossing road", road, crossing.transform, Vector3.zero, Quaternion.identity)
-                .GetComponent<MeshRenderer>().sharedMaterial=craft.PackedSnow;
-            Debug.Log("[Starlight Cabaret] Route: extras, crossing road laid on the ground from " + roadLow.ToString("F2") + " to " + roadHigh.ToString("F2") + " m over the rail");
-            var red = Lamp(new Color(1f, .16f, .1f), "Route crossing lamp"); var lampList = new List<Light>();
-            for (int k = 0; k < 2; k++)
-            {
-                float side = k == 0 ? -3.0f : 3.0f; var at = Spot(crossing, side, k == 0 ? 2.2f : -2.2f);
-                var post = new Shape();
-                post.Box("Iron", new Vector3(0, 1.06f, 0), new Vector3(.14f, 2.12f, .14f));
-                post.Box("Cranberry", new Vector3(0, 1.95f, 0), new Vector3(.62f, .16f, .05f)); post.Box("Fresh snow", new Vector3(0, 1.95f, 0), new Vector3(.66f, .06f, .055f));
-                post.Box("Iron", new Vector3(0, 1.55f, 0), new Vector3(.5f, .05f, .05f));
-                post.Block("Brass", new Vector3(0, 0, 0), new Vector2(.2f, .2f), new Vector2(.06f, .06f), 2.1f, 2.28f);
-                post.Box("Iron", new Vector3(0, 2.5f, 0), new Vector3(.05f, .5f, .05f));
-                var p = sights.Show("Route crossing post", post, crossing.transform, at, Quaternion.identity);
-                // «БЕРЕГИСЬ ПОЕЗДА» facing the road traffic coming at the line, in the estate's enamel lettering (2.25 signs).
-                try { float face = k == 0 ? 1 : -1; FestiveLettering.Plaque(p.transform, "crossing sign " + k, Treatment.Enamel, new Vector3(face * .025f, 2.55f, 0), new Vector3(face, 0, 0), new Vector2(1.05f, .3f), L.T("БЕРЕГИСЬ ПОЕЗДА"), "Route crossing sign lettering"); }
-                catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route: crossing lettering unavailable: " + e.Message); }
-                foreach (float x in new[] { -.23f, .23f })
-                {
-                    var lampGo = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(lampGo.GetComponent<Collider>()); lampGo.name = "Route crossing lamp";
-                    lampGo.transform.SetParent(p.transform, false); lampGo.transform.localPosition = new Vector3(x, 1.55f, k == 0 ? .05f : -.05f); lampGo.transform.localScale = Vector3.one * .13f;
-                    lampGo.GetComponent<MeshRenderer>().sharedMaterial = red; lampGo.SetActive(false);
-                    var l = lampGo.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, .2f, .12f); l.range = 5; l.intensity = 1.6f; l.shadows = LightShadows.None; lampList.Add(l);
-                }
-                // The gate: a striped arm over the road, pivoting at the post.
-                var pivot = new GameObject("Route crossing gate pivot").transform; pivot.SetParent(p.transform, false); pivot.localPosition = new Vector3(0, 1.0f, 0);
-                pivot.localRotation = Quaternion.Euler(0, 0, 0);
-                var arm = new Shape(); float dir = k == 0 ? 1 : -1;
-                for (int seg = 0; seg < 6; seg++) arm.Box(seg % 2 == 0 ? "Cranberry" : "Fresh snow", new Vector3(0, 0, dir * (.25f + seg * .5f) * -1), new Vector3(.08f, .1f, .5f));
-                sights.Show("Route crossing gate", arm, pivot, Vector3.zero, Quaternion.identity);
-                arms[k] = pivot;
-            }
-            lamps = lampList.ToArray();
-            // The sleigh waiting on the road to the left, its horse toward the line.
-            var sleighAt = Spot(crossing, -8.5f, 0);
-            var waits = new GameObject("Route sleigh"); waits.transform.SetParent(crossing.transform, false); waits.transform.localPosition = sleighAt; waits.transform.localRotation = Quaternion.Euler(0, -90, 0);
-            waits.transform.localPosition+=Vector3.up*.04f;
-            horseHead=craft.Sleigh(waits.transform);
-            var lantern=new GameObject("Sleigh lantern light").AddComponent<Light>();
-            lantern.transform.SetParent(waits.transform,false);
-            lantern.transform.localPosition=new Vector3(.95f,1.92f,-.25f);
-            lantern.type=LightType.Point;lantern.color=new Color(1,.74f,.45f);
-            lantern.intensity=2.5f;lantern.range=4.4f;lantern.shadows=LightShadows.None;
-            if(sights.models!=null && sights.models.Has("route_villager")){
-                var driver=sights.models.Place("route_villager",waits.transform,new Vector3(0,.59f,-1.2f),Quaternion.identity,Vector3.one*.95f);
-                driverArm=craft.Sleeve(driver.transform,2);driverNeck=driver.transform.Find("Neck");
-            }
-            // A warm lamp on a post by the waiting sleigh, and its light on the snow of the road (and the sleigh's lantern's).
-            {
-                var lampAt = Spot(crossing, -5.2f, 2.4f); var lp = new Shape(); lp.Box("Iron", new Vector3(0, 1.3f, 0), new Vector3(.1f, 2.6f, .1f)); lp.Box("Iron", new Vector3(0, 2.62f, 0), new Vector3(.3f, .05f, .3f));
-                var post = sights.Show("Route crossing lamp post", lp, crossing.transform, lampAt, Quaternion.identity);
-                var bulb = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(bulb.GetComponent<Collider>()); bulb.name = "Route crossing warm lamp"; bulb.transform.SetParent(post.transform, false);
-                bulb.transform.localPosition = new Vector3(0, 2.45f, 0); bulb.transform.localScale = new Vector3(.22f, .3f, .22f); bulb.GetComponent<MeshRenderer>().sharedMaterial = sights.Warm();
-                sights.Pools(crossing.transform, "Route crossing light on the snow", new List<(Vector3, float, float)> { (new Vector3(lampAt.x, 0, lampAt.z), 3.6f, .42f), (new Vector3(sleighAt.x, 0, sleighAt.z), 2.2f, .25f), (new Vector3(0, 0, 0), 2.6f, .18f) });
-            }
-            // The estate's own crossing bell (Audio/crossing.wav, as at the station), and the sleigh's bells (Unity AI).
-            bell = sights.Voice(crossing.transform, Vector3.up * 2, 4, 60, .5f); bellClip = sights.Clip("crossing"); if (!bellClip) { bellClip = CrossingBell(); sights.owned.Add(bellClip); }
-            jingle = sights.Voice(waits.transform, Vector3.up * 1.5f, 3, 35, .45f); jingleClip = sights.Clip("route-sleigh-bells"); if (!jingleClip) { jingleClip = Jingle(); sights.owned.Add(jingleClip); }
-            yip = sights.Voice(transform, Vector3.zero, 3, 40, .5f); yipClip = sights.Clip("route-fox-bark");
         }
 
         // The pond is outside the playable paths. Its edge previously followed
@@ -252,22 +170,8 @@ namespace StarlightCabaret
             if (!sights || sights.train == null || crossing == null) return;
             var cam = Camera.main; var eye = cam ? root.InverseTransformPoint(cam.transform.position) : Vector3.zero; float s = sights.train.TravelDistance, v = sights.Speed, t = Time.time;
             bool nearX = RouteSights.ProbeShowAll || (eye - crossing.transform.localPosition).sqrMagnitude < 90 * 90, nearS = RouteSights.ProbeShowAll || (eye - stream.transform.localPosition).sqrMagnitude < 90 * 90;
-            if (crossing.activeSelf != nearX) crossing.SetActive(nearX); if (stream.activeSelf != nearS) stream.SetActive(nearS);
-            if (nearX)
-            {
-                // Down from when the engine is 35 m off until the last coach (25 m behind it) is 6 m past.
-                float toEngine = track.Delta(s, CrossingS); bool closed = Mathf.Abs(v) > .05f && toEngine < 35 && toEngine > -31;
-                armAngle = Mathf.MoveTowards(armAngle, closed ? 0 : 84, Time.deltaTime * 55);
-                for (int k = 0; k < 2; k++) if (arms[k]) arms[k].localRotation = Quaternion.Euler(k == 0 ? -armAngle : armAngle, 0, 0);
-                bool on = closed && (int)(t * 2.2f) % 2 == 0;
-                for (int i = 0; i < lamps.Length; i++) { bool lit = closed && ((int)(t * 2.2f) + i / 2) % 2 == i % 2; if (lamps[i].gameObject.activeSelf != lit) lamps[i].gameObject.SetActive(lit); }
-                if (closed && t >= nextBell && bell) { nextBell = t + (bellClip.length > 1 ? bellClip.length - .05f : .55f); bell.PlayOneShot(bellClip); }
-                bool passing = closed && Mathf.Abs(toEngine) < 30;
-                if (driverNeck) driverNeck.localRotation=Quaternion.Euler(2*Mathf.Sin(t*1.52f),passing ? 29 : 9*Mathf.Sin(t*.74f),0);
-                if (horseHead) horseHead.localRotation = Quaternion.Euler(passing ? -18 + 14 * Mathf.Sin(t * 5) : 4 * Mathf.Sin(t * .8f), 0, 0);
-                if (driverArm) { float z = passing ? 132 + 24 * Mathf.Sin(t * 7) : 8; var e = driverArm.localEulerAngles; driverArm.localRotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(e.z, z, 1 - Mathf.Exp(-6 * Time.deltaTime))); }
-                if (passing && jingle && !jingle.isPlaying) jingle.PlayOneShot(jingleClip);
-            }
+            if (crossing.activeSelf != nearX) { crossing.SetActive(nearX); armPhase = -1; sleighPlaced = false; lastS = float.NaN; } if (stream.activeSelf != nearS) stream.SetActive(nearS);
+            if (nearX) CrossingUpdate(t, Time.deltaTime);
             if (nearS)
                 foreach(var sk in skaters)
                 {

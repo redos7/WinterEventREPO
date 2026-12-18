@@ -76,11 +76,11 @@ namespace StarlightCabaret
             return root;
         }
         // One shared material per finish, one mesh per moving part or static assembly.
-        Transform Mount(Transform parent,string name,Vector3 at,Shape s)
+        Transform Mount(Transform parent,string name,Vector3 at,Shape s,bool frozen=true)
         {
             var part=Child(parent,name,at);
             var order=s.T.Keys.ToList();
-            var mesh=s.Bake(name,order);owned.Add(mesh);mesh.UploadMeshData(true);
+            var mesh=s.Bake(name,order);owned.Add(mesh);if(frozen)mesh.UploadMeshData(true);
             part.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
             var r=part.gameObject.AddComponent<MeshRenderer>();
             r.sharedMaterials=order.Select(key=>paints[key]).ToArray();
