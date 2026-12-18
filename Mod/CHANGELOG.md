@@ -1,5 +1,39 @@
 # Changelog
 
+## 2.30.1
+
+**UPDATE REQUIRED** (as for 2.30.0). Replace the DLL; the server address in your cfg is kept.
+
+- **Karaoke.** Host desk tab «Karaoke»: song list by YouTube or VK link + title (queued on the screen at once), optional
+  UltraStar note file from BepInEx/config/StarlightCabaret/Karaoke («Upload», −/+ 50 ms offset). Guests sign up from
+  Esc → «Karaoke» («I want to sing» / «Changed my mind»); the host lets them on, calls them to the stage, starts, ends,
+  removes or repeats a song. The singer passes the closed stage, is the hall's voice at the stand, the hall is hushed
+  during the song; big lyrics and a note lane for the singer, a lyrics strip on the hall screen. Score = pitch of the
+  sung notes and the audience's 1–5 stars, 50/50 by default (host's slider); stars only without a note file; a hundredth
+  goes into the points list. B applause, V «bravo». Listeners play the screen 300 ms late by default (0–1000 ms slider).
+- **DJ desk fixes:** mic works with no track loaded; automix goes on after «mix here»; a broken/deleted file is skipped
+  and leaves the queue; leaving mid-track stops the decks; «previous» twice goes two back; «next» during a crossfade
+  finishes it; the deck mark turns green on air; desk keys ignored while typing in chat. Buttons sized by role, one frame
+  each, toggles with lamps, no blue box round the hovered slider.
+- **DJ HUD** at the right edge: state, time left, title, progress, next track or why silent, level, mic, lights, keys.
+- **VK at home** through Cloudflare WARP: the server's video fetcher relays VK only, names over DoH (server side only).
+
+**Known issues / not verified.** Karaoke: no real microphone or internet latency measured (the host's delay slider
+covers it); note scores trust the singer's client (the audience's stars are the check). DJ: chat keys and a listener
+joining mid-track not verified in game.
+
+### По-русски
+
+**ОБНОВЛЕНИЕ ОБЯЗАТЕЛЬНО** (как и 2.30.0). Замените DLL.
+
+- Караоке: вкладка «Караоке» у ведущего (песни ссылкой YouTube/VK, файл нот UltraStar по желанию, сдвиг ±50 мс); гости
+  записываются через Esc → «Караоке»; голосование зала 1–5 звёзд и оценка нот, по умолчанию 50/50; экран у слушателей
+  на 300 мс позже, чтобы музыка совпала с голосом певца.
+- Пульт диджея: исправлены микрофон без трека, автомикс, битые файлы, уход посреди трека, «назад»/«дальше», клавиши
+  при чате; кнопки одного вида одной ширины, одна рамка, нет синей рамки у ползунка. Новая панель диджея справа.
+- VK на сервере через WARP (только сервер).
+- Не проверено: настоящий микрофон и задержка через интернет; клавиши пульта при открытом чате.
+
 ## 2.30.0
 
 **UPDATE REQUIRED.** A 2.29 client on a 2.30 server bumps into the six new third chairs without seeing them, sees seated
