@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "server": {
+  "name": "Winter Estate · Example",
+  "address": "event.example.org",
+  "port": 27000,
+  "online": false,
+  "capacity": 60,
+  "password_protected": false
+ },
+ "players": {
+  "count": 0,
+  "names_public": true
+ },
+ "evening": null,
+ "generated_at": "2026-12-18T21:40:00Z"
+}
