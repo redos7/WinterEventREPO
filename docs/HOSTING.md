@@ -314,16 +314,28 @@ Its configuration is separate from the game server's:
 
 - **YouTube** works out of the box *if your server's address is not blocked*: YouTube often refuses data-centre
   addresses ("Sign in to confirm you're not a bot"); that film then shows an error and everything else carries on. Keep
-  yt-dlp updated (`sudo /usr/local/bin/yt-dlp -U`). `yt_dlp_proxy` in screen.json can point yt-dlp at an HTTP/SOCKS
-  proxy you control, if you have one.
-- **VK Video** (2.30) links (vk.com, vk.ru, vkvideo.ru) go out *directly*: `yt_dlp_proxy` is used for YouTube only, and
-  `vk_proxy` in screen.json sends VK through a proxy of its own if you need one. Only public videos play (no account,
+  yt-dlp updated (`sudo /usr/local/bin/yt-dlp -U`).
+- **VK Video** (2.30) links (vk.com, vk.ru, vkvideo.ru) are fetched by yt-dlp like YouTube. Only public videos play (no account,
   no cookies); yt-dlp reads vk.com and then fetches from whatever media hosts VK names (HTTPS, port 443). Where
-  VK is blocked (for example in Ukraine) the host sees «сервер не может связаться с сайтом видео». A proxy that only
-  takes addresses (Cloudflare WARP's local proxy mode, where the local DNS also lies about vk.com) works with
-  `"vk_proxy": "socks5://127.0.0.1:40000", "vk_dns": "doh"`: the fetcher then resolves VK's own names (vk.com,
-  vkvideo.ru, okcdn.ru, userapi.com, ...) over DNS-over-HTTPS at 1.1.1.1 itself and gives yt-dlp a localhost relay
-  that refuses every other name.
+  VK is blocked (for example in Ukraine) the host sees «сервер не может связаться с сайтом видео».
+- **The way out, per source** (screen.json; the fetcher logs the route of each source at start-up):
+
+  | Key | What |
+  |---|---|
+  | `"youtube_proxy"` | how yt-dlp reaches YouTube |
+  | `"vk_proxy"` | how yt-dlp reaches VK Video (the pages and every media host VK names) |
+
+  `""` (or no key) = direct from this machine. Otherwise a proxy URL with host and port: `socks5h://` (the proxy resolves
+  the names: usually what you want), `socks5://`, `socks4://`, `socks4a://`, `http://`, `https://`, optionally `user:pass@`.
+  Nothing else in the fetcher goes out (Plex is read from your Plex, the encoder reads local files only). A value that is not
+  such a URL is reported at start-up (`vk_proxy is not a proxy URL …`); that source's videos are then refused with
+  «сервер не может связаться с сайтом видео» and everything else works. Examples:
+  - direct: `"youtube_proxy": "", "vk_proxy": ""`
+  - a SOCKS proxy on the same machine (any SOCKS server you run there, listening on 127.0.0.1:1081): `"vk_proxy": "socks5h://127.0.0.1:1081"`
+  - out through another machine of yours over ssh (that machine opens the tunnel; port 1080 on the server becomes a SOCKS
+    proxy leaving from the other machine): there `ssh -N -R 127.0.0.1:1080 root@YOUR.SERVER`, here
+    `"youtube_proxy": "socks5h://127.0.0.1:1080"`. To use a SOCKS proxy running on the other machine instead:
+    `ssh -N -R 127.0.0.1:1081:127.0.0.1:<its port> root@YOUR.SERVER` and `"vk_proxy": "socks5h://127.0.0.1:1081"`.
 - **Plex** is your own server. Put its URL and token in `/etc/starlight/plex.env`; systemd reads that root-only file and
   passes the values to the fetcher. By default the fetcher reads each film from Plex over HTTP (Plex can be on this
   machine or elsewhere; while encoding it pulls roughly 3× the film's bitrate from Plex). If the fetcher runs on the same
@@ -349,7 +361,7 @@ Its configuration is separate from the game server's:
 | Players see «Обновите мод» / "update the mod" / physics or map mismatch | mod and server versions differ | everyone on the latest release, server built from that release |
 | Old mod: "This room has a password. Update Starlight Cabaret…" | password room + old mod | players update, or remove the password |
 | "Too many password attempts; try again in N s" | rate limit (possibly someone else on the same NAT guessing) | wait; use a stronger password; check `journalctl -u starlight-adapter | grep password` |
-| Film: "Sign in to confirm you're not a bot" | YouTube blocks data-centre IPs | use your own Plex, or `yt_dlp_proxy` with a proxy you control |
+| Film: "Sign in to confirm you're not a bot" | YouTube blocks data-centre IPs | use your own Plex, or `youtube_proxy` with a proxy you control |
 | Panel: "Refusing a public/wildcard bind without a panel password" | binding 0.0.0.0 / a public IP without a password | bind 127.0.0.1 + SSH port forwarding, or `panel.py set-password` + TLS proxy |
 | Panel: 403 "Trusted LAN access only" | wrong Host / not loopback or LAN | use `http://127.0.0.1:5090/` through SSH port forwarding, or `--public-origin` behind a proxy |
 | Two world tests fail on x86_64 (curling Hard, snowman seed 17) | PhysX differs slightly from Apple silicon | known; not a build problem |
