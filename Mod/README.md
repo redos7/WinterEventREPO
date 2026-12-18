@@ -2,6 +2,39 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.30.3: новый вид караоке, переезд для саней, видео через прокси по источнику для хостов — обновиться рекомендуется
+
+**Обновиться рекомендуется** (не обязательно). Это изменения только в клиенте: сервер и протокол те же, клиенты 2.30.x
+работают как раньше. Замените DLL — адрес сервера в cfg сохраняется.
+
+**Что нового.**
+- **Караоке, пульт ведущего** разложен по сетке: слева список песен (номер, название, значки источника YouTube/VK,
+  длительность или «готовится», «ноты · N стр.» / «без нот»), под ним строка добавления и управление нотами; справа
+  очередь, карточка «НА СЦЕНЕ» (кто поёт, время, счёт), ползунки и итоги. Все команды — на табличках, как остальной пульт.
+- **Караоке у гостя:** карточка в стиле поместья со значками источника, статусом «Вы записаны · 1-й в очереди» и одной
+  кнопкой «Хочу спеть» / «Передумал». Новые карточки оценки (5 звёзд с клавишами 1–5 и обратным отсчётом) и итога
+  выступления. Команды серверу те же.
+- **Переезд у станции саней:** дорога одной лентой по снегу, шлагбаумы у столбов справа поперёк дороги, мигающие
+  фонари и звонок за 14 с до поезда, шлагбаумы опускаются за 8,5 с и поднимаются за последним вагоном. Сани ездят по
+  общим часам комнаты (у всех одинаково), ждут у стоп-линии и не выезжают на путь перед поездом.
+- **Для тех, кто держит свой сервер:** у загрузчика видео отдельный прокси для YouTube и для VK («youtube_proxy»,
+  «vk_proxy» в screen.json; пусто = напрямую). Подробности — docs/HOSTING.ru.md.
+
+**Известное / не проверено.** Навигация геймпадом по новым табличкам караоке не проверялась. Остановка саней перед
+игроком на дороге и два рисующих клиента рядом в игре не проверялись.
+
+**What's new (English) — update recommended.** 2.30.3 is client-only (same server and protocol; 2.30.x clients keep
+working). Karaoke: the host desk is laid out on a grid (songs with YouTube/VK badges, length and notes status on the left,
+the add line and note controls under it; queue, the «ON STAGE» card, sliders and results on the right), every command on
+a plate like the rest of the desk; the guest card has source badges, a status badge and one «Want to sing» / «Changed my
+mind» button; new vote (5 stars, keys 1–5, countdown) and result cards. Same world commands. Level crossing at the sleigh
+station: one snow road, gates on the right-hand posts across the road, blinking lamps and a bell 14 s before the train,
+arms down 8.5 s before and up behind the last coach; the sleigh drives on the room clock (same for everyone) and waits at
+its stop line. For people hosting their own server: the video fetcher takes a separate proxy for YouTube and for VK
+(«youtube_proxy», «vk_proxy» in screen.json; empty = direct) — see docs/HOSTING.md §12. Replace the DLL; your server
+address is kept. Known: gamepad navigation over the new karaoke plates not exercised; the sleigh stopping for a player on
+the road and two rendering clients side by side not verified in game.
+
 ## 2.30.2: новый свет в зале, сцены «Дискотека», «Клуб», «Романтика», «Шоу», кнопка света у диджея — обновиться рекомендуется
 
 **Обновиться рекомендуется.** Клиенты 2.30.0 и 2.30.1 продолжают работать на новом сервере: вместо четырёх новых сцен
