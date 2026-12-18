@@ -20,6 +20,9 @@ server. (Hosting at home behind a router is covered briefly in Appendix A.)
   same sources from a local copy of Luxon Server).
 - `ServerHost/adapter` holds the same adapter sources the production server runs (room passwords, and the queue policy
   described in section 2), built as a Release binary.
+- The web server (section 7a: landing page, `/admin/` login, Caddy, self-signed HTTPS on the IP, ufw) was tested on
+  18 Dec 2026 in an Ubuntu 24.04 amd64 container with a fake world (`ServerHost/webserver/tests/docker-web-test.sh`);
+  a real certificate for a domain and a full install on a fresh rented server are still to be done.
 - The server supports **only the latest published mod release**. Keep server and mod in step (see "Updating").
 - **Placeholder:** section 9 describes the mod's server settings as in the 2.29 release candidate; 2.29 is not released
   yet. The published 2.28 mod already reads `Host`, `Port` and `Room` from the same `[Native server]` section.
@@ -99,11 +102,26 @@ The game itself is **not** needed on the server.
 
 ```sh
 sudo ServerHost/build-linux.sh --public-ip 203.0.113.10 --capacity 60 --room "My Winter Room"   # --no-films: no film fetcher
+# with a domain that points at the server (real HTTPS certificate):  ... --domain play.example.org
 ```
 
 It installs the toolchain, builds the world (~5 min on 2 vCPU) and the adapter (~2 min, Release), installs everything
 to `/opt/starlight` (user `starlight`), creates `config.yml` with your address, lets Luxon create `settings.sqlite3`,
-sets the capacity, and starts the systemd units. Re-running it rebuilds and keeps your config, save and passwords.
+sets the capacity, and starts the systemd units. It also installs the **web server** (section 7a): a public landing page
+at `https://<your domain or IP>/` and the panel behind a password at `/admin/`; the admin password is generated and
+printed **once** at the end. And it sets up the firewall (ufw, section 5). Re-running it rebuilds and keeps your
+config, save, passwords and web settings.
+
+| Flag | Default | What |
+|---|---|---|
+| `--public-ip <ip>` | guessed | the address players and browsers use |
+| `--domain <name>` | none | real HTTPS (Let's Encrypt, automatic) for that name; without it: HTTPS on the IP, self-signed |
+| `--email <addr>` | none | ACME account e-mail for the domain certificate (optional) |
+| `--hostname <name>` | none | extra name in the self-signed certificate (repeatable) |
+| `--public-names yes\|no` | yes | player names on the landing page, or only the count |
+| `--no-web` | web on | no web server: panel on loopback only (SSH tunnel), as before |
+| `--web-only` | | install/refresh only the panel and the web parts (no toolchain, no world/adapter build) |
+| `--no-firewall` | firewall on | leave ufw alone |
 
 ### The same by hand
 
@@ -171,11 +189,17 @@ separate from the (optional) film source, which has its own files (section 12).
 | 27001 | UDP | MasterServer: room list | yes |
 | 27002 | UDP | GameServer: the room, game traffic and voice | yes |
 | 28090 | TCP | film segments for the stage screen (only with the film fetcher) | yes, if you show films |
-| 5090 | TCP | control panel | **no** — loopback only; use SSH port forwarding or a TLS proxy |
+| 80, 443 | TCP (+443 UDP) | web server: landing page, `/admin/` (section 7a); 80 only redirects to HTTPS | yes, with the web server |
+| 5090 | TCP | control panel | **no** — loopback only; reached through the web server at `/admin/` or SSH port forwarding |
 | 5088 | TCP | Luxon's monitor page | no (loopback, or `enabled: false`) |
+| 2019 | TCP | Caddy's admin API | no (loopback) |
+
+`build-linux.sh` adds these ufw rules and enables ufw (existing rules are kept; SSH: 22 and the port `sshd` really
+listens on); `--no-firewall` skips it. By hand:
 
 ```sh
-sudo ufw allow 22/tcp && sudo ufw allow 27000:27002/udp && sudo ufw allow 28090/tcp && sudo ufw enable
+sudo ufw allow 22/tcp && sudo ufw allow 27000:27002/udp && sudo ufw allow 28090/tcp \
+  && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw allow 443/udp && sudo ufw enable
 ```
 
 ### `/opt/starlight/config.yml`
@@ -223,7 +247,10 @@ Then the panel shows a login page; sessions are HttpOnly, SameSite=Strict cookie
 address lock that address for 15 minutes, 30 from anywhere lock all logins for 15 minutes. `panel.py clear-password`
 removes it.
 
-**Reverse proxy with TLS** (e.g. to use it from a phone). Keep the panel on 127.0.0.1 and let nginx terminate TLS:
+**From the internet: use the web server (section 7a)** — `build-linux.sh` already puts the panel behind Caddy at
+`https://<your server>/admin/` with a generated password. The rest of this section is for running your own proxy instead.
+
+**Your own reverse proxy with TLS** (instead of the bundled Caddy, `--no-web`). Keep the panel on 127.0.0.1 and let nginx terminate TLS:
 
 ```nginx
 server {
@@ -237,6 +264,69 @@ server {
 
 and start the panel with `--public-origin https://panel.example.org --secure-cookie --trust-proxy` (edit
 `ExecStart` in `starlight-panel.service`). A panel password is required for this; never expose the panel without one.
+
+## 7a. Web: landing page and admin login
+
+`build-linux.sh` (unless `--no-web`) installs **Caddy** from its official apt repository and serves, on ports 80/443:
+
+| Path | What |
+|---|---|
+| `/` | the public **landing page** (static files from `ServerHost/web/`, installed to `/opt/starlight/web/`): the mod, how to join this server, live status |
+| `/api/public/status` | read-only JSON for the landing (below) |
+| `/api/public/info` | the operator's texts from `/etc/starlight/web.json` |
+| `/admin/` | the **control panel** (section 7) behind its password login; its API is `/admin/api/…` |
+
+The panel itself still listens only on 127.0.0.1:5090 and serves both the panel (under the `/admin` prefix) and the
+public API (one process: it already reads the world state; no second service to keep running). Caddy adds the security
+headers (CSP, nosniff, referrer policy, no framing; HSTS only with a domain), zstd/gzip, no directory listings, and an
+access log at `/var/log/caddy/starlight-access.log` (rolled at 10 MB, 10 files, 30 days).
+
+**HTTPS, always.**
+- **With `--domain play.example.org`** (an A record pointing at the server, ports 80/443 open): Caddy gets and renews a
+  free Let's Encrypt certificate by itself. Browsers show no warning. This is the recommended setup; a free real
+  certificate needs a domain (any cheap or free domain/subdomain works).
+- **Without a domain**: HTTPS on the IP with a **self-signed certificate** made by the installer (P-256, valid 825
+  days, for the IP and every `--hostname`; key in `/etc/starlight/tls/`, readable by root and Caddy only). Port 80
+  redirects to HTTPS. Browsers warn **once** ("not private"/"potential risk"): compare the SHA-256 fingerprint the
+  installer printed (`sudo starlight-admin show-url` shows it again) with the one in the browser's certificate details,
+  then continue. No HSTS here, so a later certificate change never locks browsers out. `sudo starlight-admin
+  regen-cert` makes a new certificate (the fingerprint changes; browsers warn once more).
+
+**The admin password** is generated by the installer: 4 groups of 5 characters from a 32-symbol alphabet without
+`i l o u` (e.g. `k7m2q-x9vbn-3hd8w-pt4ac`, exactly 100 bits), shown once at the end of the install and written to
+`/etc/starlight/admin-password.txt` (root, 0600) — put it in your password manager and **delete that file**. The panel
+keeps only a salted PBKDF2-SHA256 record (`/opt/starlight/panel-password.json`, the same format as `panel.py
+set-password`). Case, spaces and dashes do not matter when typing it. Login: 5 wrong tries from one address lock it for
+15 minutes (30 from anywhere lock all logins), session cookie `HttpOnly; Secure; SameSite=Strict; Path=/admin/` for 12 h,
+every action CSRF-protected. The panel takes the client address from Caddy's `X-Forwarded-For` only when the connection
+comes from 127.0.0.1, and accepts only the configured site names in `Host`/`Origin`.
+
+**`starlight-admin`** (in `/usr/local/sbin`, run with sudo):
+
+```sh
+sudo starlight-admin show-url               # landing and admin URLs (+ certificate fingerprint without a domain)
+sudo starlight-admin reset-password         # new admin password, printed once; everyone logged in is logged out
+sudo starlight-admin public-names no        # landing shows only the number of players, not their names (yes = names)
+sudo starlight-admin regen-cert             # new self-signed certificate (no-domain mode)
+sudo starlight-admin apply                  # after editing /etc/starlight/web.env (DOMAIN, ADDRESS, HOSTNAMES, EMAIL)
+```
+
+**Landing texts**: `/etc/starlight/web.json` (created once by the installer, safe to edit, read within seconds):
+`display_name` (default: the `--room` name), `description_ru`, `description_en`, `public_names`, `discord`, `site`
+(https links only), `address`/`port` (the join address shown on the page; the installer sets the domain or IP).
+
+**Public status** (`GET /api/public/status`, schema 1, `Cache-Control: public, max-age=2`, computed at most every 2 s,
+about 1 request/s per address with bursts of 20, then 429): server name, join address and port, room, mod version and
+world commit, online, uptime, capacity, whether the room has a password; players now — with names, role, team, where
+(hall/room/train) and score only when `public_names` is on; the evening (running, start, teams with colours and scores,
+what is on the screen). Never player addresses, ids, file paths or secrets; offline gives `online: false`.
+
+**Without the web server** (`--no-web`) the panel is loopback-only at `/`, reached with an SSH tunnel (section 7).
+
+**Updating only the web parts** (new landing page, panel): `sudo ServerHost/build-linux.sh --web-only` — no rebuild of
+the world or adapter, the password and settings are kept. Tests: `python3 ServerHost/panel/test_panel.py` (login,
+prefix, cookies, public status) and `ServerHost/webserver/tests/docker-web-test.sh` (the whole web install in an Ubuntu
+24.04 container with a fake world; on Apple Silicon run it with `PLATFORM=linux/arm64`).
 
 ## 8. Room passwords
 
@@ -295,6 +385,8 @@ The whole persistent state is:
   rename) when something changed and on shutdown, so copying it at any time gives a consistent file.
 - `/opt/starlight/control/rooms.json` (rooms and whether entry is open), `control/room-passwords.json` (hashes),
   `config.yml`, `settings.sqlite3`, and the panel's `panel-password.json`.
+- Web: `/etc/starlight/web.json` (landing texts), `/etc/starlight/web.env` (domain/IP); the self-signed certificate
+  can simply be regenerated, a domain certificate is fetched again by Caddy.
 
 ```sh
 sudo tar czf starlight-$(date +%F).tgz -C /opt/starlight world/worlds.json control/rooms.json control/room-passwords.json config.yml settings.sqlite3
@@ -372,6 +464,8 @@ Its configuration is separate from the game server's:
    in THIRD_PARTY_NOTICES.md must ship with them.
 2. **Config keys** in section 9: confirm against the released 2.29 README (they come from the release candidate).
 3. `ServerHost/build-linux.sh` has not yet been run end to end on a clean Ubuntu machine.
+4. The web server's real Let's Encrypt certificate (`--domain`) has not been issued in a test yet (the container test
+   checks the domain Caddyfile only); the self-signed IP mode was tested end to end in a container.
 
 ## Appendix A. Hosting at home / behind NAT
 
