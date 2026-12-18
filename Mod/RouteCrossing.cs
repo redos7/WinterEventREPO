@@ -306,7 +306,9 @@ namespace StarlightCabaret
             PlaceSleigh(at, sleighV);
             // The horse's trot: diagonal pairs together, a stride of 1.5 m, the swing growing with the pace.
             gait += sleighV * dt / 1.5f * 2 * Mathf.PI; float swing = 24 * Mathf.Clamp01(sleighV / 1.4f);
-            if (legs.Count > 0 && (swing > .1f || legNow[legs[0].From] != legBase[legs[0].From]))
+            // (The legs are vertices of the carriage's 11k-vertex mesh, re-sent each frame they move: only within 45 m of the eye.)
+            var cam = Camera.main; bool close = !cam || (cam.transform.position - sleighT.position).sqrMagnitude < 45 * 45;
+            if (legs.Count > 0 && close && (swing > .1f || legNow[legs[0].From] != legBase[legs[0].From]))
             {
                 foreach (var leg in legs)
                 {
