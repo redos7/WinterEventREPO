@@ -97,7 +97,61 @@ def tail_mask(p, tris):
     return mask[ids]
 
 
-def fit(p, tris):
+def separate_scarf(p, n, uv, tris):
+    # Edge loops on Kitten.glb, in scarf winding. The first follows the fold
+    # under the neck wrap. Three much smaller bridges weld tassels to fur.
+    # Cut on the welded topology so that every UV copy gets the same treatment.
+    loops = [
+        [8759,9158,9219,9665,9921,10246,10524,10820,11253,11624,11494,
+         11176,10895,10626,9996,9618,9524,9222,8958,8864,8403,8456,8642],
+        [9067,9402,9562,9844,9412], [10000,10502,9958], [10650,10589,10493],
+    ]
+    _, vertex = np.unique(p.round(5), axis=0, return_inverse=True)
+    welded = vertex[tris]
+    edges = np.stack((welded, np.roll(welded, -1, axis=1)), axis=2).reshape(-1, 2)
+    def key(a, b):
+        return np.minimum(a,b)*len(p)+np.maximum(a,b)
+    seams = np.concatenate([key(vertex[loop], np.roll(vertex[loop], 1)) for loop in loops])
+    keys = key(*edges.T)
+    order = np.argsort(keys).reshape(-1, 2)
+    assert np.array_equal(keys[order[:,0]], keys[order[:,1]])
+    a,b = (order[~np.isin(keys[order[:,0]], seams)]//3).T
+    adjacent = coo_matrix((np.ones(len(a)), (a,b)), shape=(len(tris),)*2)
+    _, group = connected_components(adjacent, directed=False)
+    cloth = group == group[np.where(tris == 8620)[0][0]]  # innermost tassel
+    assert cloth.sum() == 378
+
+    # Close both sides. Zip across the long, curved fold instead of spanning
+    # its concave outline with a fan. The cap faces are inside the collar.
+    rim = loops[0]
+    caps = []
+    for i in range(10):
+        caps.extend([(rim[i-2], rim[i-1], rim[20-i]), (rim[i-1], rim[19-i], rim[20-i])])
+    caps.append((rim[8],rim[9],rim[10]))
+    for loop in loops[1:]:
+        caps.extend((loop[0],loop[i],loop[i+1]) for i in range(1,len(loop)-1))
+    # The ends of a cap can be on different UV charts. Give the new
+    # triangles their own swatches instead of sampling across the atlas.
+    def close(surface, patch, fur):
+        used, body = np.unique(surface, return_inverse=True)
+        border, end = np.unique(patch, return_inverse=True)
+        index = np.r_[used,border]
+        textile = np.tile([264/2048,2032/2016], (len(border),1))
+        if fur:
+            textile[~np.isin(border,rim),0] = 1992/2048
+        mesh = np.vstack((body,end+len(used)))
+        # Every cut edge must be sealed on each surface independently.
+        verts = vertex[index[mesh]]
+        links = np.stack((verts, np.roll(verts,-1,1)),axis=2).reshape(-1,2)
+        assert np.all(np.unique(key(*links.T), return_counts=True)[1] == 2)
+        return index, np.vstack((uv[used],textile)), mesh
+    coat, back_uv, back = close(tris[~cloth],np.array(caps),True)
+    scarf, front_uv, front = close(tris[cloth],np.array(caps)[:,::-1],False)
+    index = np.r_[coat,scarf]
+    return p[index], n[index], np.vstack((back_uv,front_uv)), np.vstack((back,front+len(coat))), len(coat)
+
+
+def fit(p, tris, scarf_start):
     x, y, z = p.T
     tail = tail_mask(p, tris)
     # Square the stance. The generated body stands at a slight angle to the face.
@@ -127,12 +181,15 @@ def fit(p, tris):
     bone('Loin', (0,.213,0), 'Rump')
     bone('Chest', (0,.216,.094), 'Rump')
     bone('Head', (0,.314,.115), 'Chest')
-    bone('Charm', (0,.246,.172), 'Chest')
-    bone('Scarf', (.061,.253,.155), 'Chest')
+    bone('Charm', (.003,.244,.177), 'Chest')
+    bone('Scarf', (.052,.234,.149), 'Chest')
+    bone('ScarfHem', (.061,.210,.162), 'Scarf')
+    bone('Fringe', (.066,.190,.171), 'ScarfHem')
     for i, side in enumerate([-1, 1]):
         bone('Ear'+str(i), (side*.071,.393,.136), 'Head')
         bone('Eye'+str(i), (side*.041,.342,.205), 'Head')
         bone('Iris'+str(i), (side*.042-.0015,.343,.205), 'Head')
+        bone('Whiskers'+str(i), (side*.033,.304,.224), 'Head')
     bone('Jaw', (0,.297,.184), 'Head')
     bone('Mouth', (0,.297,.227), 'Head')
     bone('Tongue', (0,.297,.227), 'Head')
@@ -159,12 +216,16 @@ def fit(p, tris):
     w = {key:np.zeros(len(p)) for key in bones}
 
     # Assign each vertex a partition of unity, with local blends at every hinge.
-    pendant = ramp(abs(x+.52), .088, .046)*ramp(z, .472, .538)*ramp(y,.104,.025)
-    scarf = ramp(x, -.414,-.344)*ramp(z,.419,.512)*ramp(y,.132,-.072)
-    charm = np.clip(pendant+scarf,0,1)
+    # Keep the front of the wrap on the chest under a lowered chin. The
+    # little brass shell used to inherit both jaw and foreleg deformation.
+    throat = ramp(rest[:,2],.095,.155)*ramp(abs(rest[:,0]),.10,.065)
+    head *= 1-throat*ramp(rest[:,1],.289,.254)
+    pendant = ramp(abs(rest[:,0]-.003),.021,.016)*ramp(rest[:,2],.162,.169)
+    pendant *= ramp(rest[:,1],.244,.240)*ramp(rest[:,1],.202,.216)
+    leg *= 1-pendant
+    rest += pendant[:,None]*[0,-.006,.006]
     w['Charm'] = pendant*(1-head)*(1-leg)
-    w['Scarf'] = scarf*(1-head)*(1-leg)
-    spine = (1-head)*(1-leg)*(1-charm)*(1-tail)
+    spine = (1-head)*(1-leg)*(1-pendant)*(1-tail)
     chest = ramp(z, -.324, .26)
     mid_back = 2.7*chest*(1-chest)
     w['Loin'] = spine*mid_back
@@ -183,6 +244,13 @@ def fit(p, tris):
         pupil = ramp(dx*dx+dy*dy,1.07,.19)*ramp(rest[:,2],.18,.20)*w['Head']
         w['Iris'+str(i)] = pupil
         w['Head'] -= pupil
+        # Only the fine strands project this far beyond the cheek. Keep
+        # the whisker pad in place and flex the outer two thirds of the fan.
+        lateral = side*rest[:,0]
+        fan = ramp(lateral,.037,.068)*ramp(rest[:,2]+.40*lateral,.231,.236)
+        fan *= ramp(rest[:,1],.325,.316)*w['Head']
+        w['Whiskers'+str(i)] = fan
+        w['Head'] -= fan
         for rear in (False,True):
             j = str(i + (2 if rear else 0))
             amount = leg*side_weight*(1-front if rear else front)
@@ -199,6 +267,17 @@ def fit(p, tris):
     for i in range(12):
         w['Tail'+str(i)] = np.maximum(0,1-abs(along-i))*tail
     weights = np.stack(list(w.values()), axis=1)
+    # Ease out from under the wrap, then drape straight down. Only the
+    # scarf chain influences this island, including the backs of the knots.
+    cloth = rest[scarf_start:]
+    drop = np.maximum(0, .233-cloth[:,1])
+    cloth += ramp(drop,0,.032)[:,None]*[.013,0,.026]
+    cloth[:,1] -= .59*drop
+    root = ramp(cloth[:,1],.193,.225)
+    fringe = ramp(cloth[:,1],.200,.173)
+    weights[scarf_start:] = 0
+    for name,amount in [('Scarf',root),('ScarfHem',1-root-fringe),('Fringe',fringe)]:
+        weights[scarf_start:,list(bones).index(name)] = amount
     assert np.allclose(weights.sum(axis=1), 1, atol=1e-4) and weights.min() >= -1e-6
     joints = np.argsort(-weights, axis=1)[:,:4]
     weights = np.take_along_axis(weights, joints, axis=1)
@@ -218,6 +297,35 @@ def fit(p, tris):
     if not bridge.any() or np.any(closure[bridge]):
         raise ValueError("Blink deforms the nose bridge or the landmarks have moved")
     return rest, joints, weights, closure
+
+
+def embroidery(atlas, uv, rest, tris):
+    # A narrow Fair Isle border in the original yarn. Project the repeat
+    # across UV seams in millimetres, retaining the painted stitch shading.
+    pixels = np.array(atlas)
+    for tri in tris:
+        xy = uv[tri]*[2048,2016]-.5
+        a,b,c = xy
+        basis = np.array([a-c,b-c])
+        if abs(np.linalg.det(basis)) < .01:
+            continue
+        left, top = np.maximum(0, np.floor(xy.min(0)).astype(int))
+        right, bottom = np.minimum([2047,2015], np.ceil(xy.max(0)).astype(int))
+        v,u = np.mgrid[top:bottom+1,left:right+1]
+        s,t = (np.stack([u.ravel(),v.ravel()],1)-c).dot(np.linalg.inv(basis)).T
+        keep = (s>=-.04)&(t>=-.04)&(s+t<=1.04)
+        x,y,z = (np.stack((s,t,1-s-t),1)[keep] @ rest[tri]*1000).T
+        across = .85*x-.53*z+32
+        row = y-209-.14*across
+        diamond = abs((across+7)%14-7)+abs(row)
+        ivory = ramp(diamond,6.5,4.8)
+        gold = ramp(abs(abs(row)-9),2.0,.7)
+        ix = v.ravel()[keep],u.ravel()[keep]
+        base = pixels[ix].astype(float)
+        tone = np.clip(base[:,0:1]/162,.56,1.13)
+        yarn = ivory[:,None]*[255,235,192]+gold[:,None]*[255,180,68]
+        pixels[ix] = np.clip(base*(1-ivory-gold)[:,None]+tone*yarn,0,255)
+    atlas.paste(Image.fromarray(pixels))
 
 
 def fold(x, y):
@@ -329,6 +437,7 @@ def details():
     # Small UV swatches in the hem of the coat atlas. All details share the skin.
     swatches = ['#fffdf5','#592032','#28132a','#ed6977','#ffa89b','#b51238','#fa3942','#ffd666']
     draw = ImageDraw.Draw(atlas)
+    draw.rectangle((1968,2016,2015,2047), fill='#d79657')
     for i, col in enumerate(swatches):
         draw.rectangle((i*48,2016,i*48+47,2047), fill=col)
 
@@ -448,9 +557,11 @@ def write():
 if __name__ == '__main__':
     positions, normals, uv, triangles, source = load()
     positions, normals, uv, triangles = refine(positions, normals, uv, triangles)
-    rest, indices, values, closure = fit(positions, triangles)
+    positions, normals, uv, triangles, scarf_start = separate_scarf(positions, normals, uv, triangles)
+    rest, indices, values, closure = fit(positions, triangles, scarf_start)
     atlas = Image.new('RGB', (2048, 2048))
     atlas.paste(source.resize((2048,2016), Image.Resampling.LANCZOS))
+    embroidery(atlas, uv, rest, triangles[triangles[:,0]>=scarf_start])
     points, norms, tex = list(rest), list(normals), list(uv*[1,2016/2048])
     faces, joints, weights = list(triangles[:,::-1]), list(indices), list(values)
     blink = list(closure)
