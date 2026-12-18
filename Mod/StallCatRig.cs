@@ -13,17 +13,21 @@ namespace StarlightCabaret
     internal sealed class StallCatRig
     {
         internal readonly Transform Root, Head;
-        readonly Transform rump, loin, chest, charm, scarf, jaw, mouth, tongue, yarn;
+        internal Vector3 PawAt(int i) => paws[i].position;
+        internal Vector3 YarnAt => yarn.position;
+        readonly Transform rump, loin, chest, charm, scarf, hem, fringe, jaw, mouth, tongue, yarn;
         readonly SkinnedMeshRenderer draw;
         readonly Quaternion[] tailBind;
         readonly Vector3[] shoulder, knee, heel, foot;
         readonly float lowerSpine, upperSpine, neckLength;
         readonly StallCatEyes eyes;
         StallCatGesture gesture;
-        readonly Transform[] ears, tail, thighs, shins, hocks, paws;
+        readonly Transform[] ears, whiskers, tail, thighs, shins, hocks, paws;
         float look, lift, alert, affection, jolt, bellResponse, strokingTime, saleWave, reachBell, sitLag;
         float poise, sniffTime, scoopWeight, curiosity, lean;
-        float jawOpen, earFocus, lookSpeed, liftSpeed, lead, trail, cloth, clothSpeed, pendant, pendantSpeed;
+        float jawOpen, earFocus, lookSpeed, liftSpeed, lead, trail, pendant, pendantSpeed;
+        Vector2 clothSwing, hemSwing, tipSwing;
+        float whiskerSweep;
         readonly float[] tailPitch = new float[12], tailYaw = new float[12], tailRoll = new float[12];
         bool posed, petting;
         Intent previousMode;
@@ -89,9 +93,10 @@ namespace StarlightCabaret
             lowerSpine=loin.localPosition.magnitude;
             upperSpine=(chest.localPosition-loin.localPosition).magnitude;
             neckLength=Head.localPosition.magnitude;
-            scarf = names["Scarf"]; jaw = names["Jaw"]; mouth = names["Mouth"]; tongue = names["Tongue"];
+            scarf = names["Scarf"]; hem = names["ScarfHem"]; fringe = names["Fringe"];
+            jaw = names["Jaw"]; mouth = names["Mouth"]; tongue = names["Tongue"];
             yarn = names["Yarn"];
-            ears = Group("Ear", 2); tail = Group("Tail", 12);
+            ears = Group("Ear", 2); whiskers = Group("Whiskers", 2); tail = Group("Tail", 12);
             tailBind = new Quaternion[tail.Length];
             for (int i = 0; i < tail.Length; i++)
                 tailBind[i] = Quaternion.FromToRotation(tail[Mathf.Min(i+1, tail.Length-1)].localPosition, Vector3.back);
@@ -558,8 +563,6 @@ namespace StarlightCabaret
                     ball.z*Mathf.Rad2Deg/.041f,17,roll));
                 yarn.localScale = Vector3.one*Mathf.Max(.001f,size);
             }
-            Accessories(p,dt,walk,cycle,fore,breath,stretch,rub,turn);
-
             // Head leads the turn. Stabilise the horizon in flight and keep the
             // muzzle over the lifting paw during the lick and the cheek wipe.
             Vector3 gaze = interest.HasValue ? Root.InverseTransformPoint(interest.Value)-new Vector3(0,.32f,.14f) : Vector3.forward;
@@ -811,6 +814,7 @@ namespace StarlightCabaret
                 grounded[i]=down;
                 Leg(i,anchor,target,toe,twist,travel,dt,reset || !posed);
             }
+            Accessories(p,dt,walk,cycle,fore,breath,stretch,rub,turn,thrust,shakeChest,impact,moved);
             Tail(p,t,dt,walk,fore,sleep,sit,rub,Mathf.Clamp01(.51f*load+stalk+play*.85f+.82f*huntWeight+.55f*catchSnow),wiggle);
             posed = true;
         }
@@ -846,6 +850,10 @@ namespace StarlightCabaret
             closed = Mathf.Max(closed,Mathf.Max(Mathf.Max(yawn,wipe),.55f*lick));
             eyes.Lids(t,dt,Mathf.Max(closed,gesture.Blink),play,p.Hop,cheek);
             earFocus=Mathf.Lerp(earFocus,Mathf.Clamp(look/46,-1,1)*(1-sleep),1-Mathf.Exp(-dt*10));
+            // Protract the whiskers to investigate, fold them back for a
+            // cheek rub. A head shake reaches the fine ends after the ears.
+            float explore=13*play+8*handSniff+6*curious-10*cheek-7*affection-9*sleep-15*shy;
+            whiskerSweep=Mathf.Lerp(whiskerSweep,explore,1-Mathf.Exp(-14*dt));
             for (int i=0; i<2; i++)
             {
                 float side = i==0 ? -1 : 1;
@@ -861,6 +869,9 @@ namespace StarlightCabaret
                 float swivel=side*25*stir+12*earFocus+side*(6*cheek+4*blinkBack-7*play);
                 ears[i].localRotation = Quaternion.Euler(-10*sleep-32*jolt-29*shy+10*play-twitch*18-15*p.Hop+8*p.Crouch,
                     swivel+8*lead-side*call*10+14*shake, -11*shake-side*(twitch*16+sleep*11+16*affection+jolt*26+10*yawn+flatten));
+                float quiver=(1-sleep)*Mathf.Sin(4.8f*t+.4f*side)*(1+2*handSniff);
+                whiskers[i].localRotation=Quaternion.Euler(0,-side*whiskerSweep-3*earFocus,
+                    side*(quiver+5*call+4*yawn-5*sleep)+7*shake);
             }
             // Follow the voice with a soft jaw release. The mouth opens
             // down from the lip seam, with the tongue following the jaw.
@@ -873,16 +884,44 @@ namespace StarlightCabaret
             tongue.localRotation = Quaternion.Euler(-44*lick+7*yawn,0,0);
         }
 
+        // The fold runs diagonally across the right shoulder. Swing about
+        // its seam to lift away from the coat, and about its normal to sway.
+        static readonly Vector3 Seam = new Vector3(.85f,0,-.53f).normalized;
+        static readonly Vector3 Outward = Vector3.Cross(Seam,Vector3.up);
+        static Quaternion Drape(Vector2 angles) =>
+            Quaternion.AngleAxis(-angles.x,Seam)*Quaternion.AngleAxis(angles.y,Outward);
+
         void Accessories(Pose p, float dt, float walk, float cycle, float sway, float breath,
-                         float stretch, float rub, float turn)
+                         float stretch, float rub, float turn, float thrust, float shake, float impact, bool moved)
         {
             float recoil = 21*p.Push-19*p.Land+16*p.Crouch;
             float swing = 15*Mathf.Sin(cycle-.5f)*walk-17*stretch+recoil;
-            float fringe = 16*Mathf.Sin(cycle-1.1f)*walk+8*p.Gather-23*p.Hop+12*p.Crouch;
             pendant = Mathf.SmoothDamp(pendant,swing,ref pendantSpeed,.072f,520,dt);
-            cloth = Mathf.SmoothDamp(cloth,fringe,ref clothSpeed,.107f,420,dt);
             charm.localRotation = Quaternion.Euler(pendant,0,12*sway+4*breath+17*(turn-trail));
-            scarf.localRotation = Quaternion.Euler(cloth,8*trail,-9*sway+5*rub-14*trail);
+
+            // Gravity in the ribcage frame, with a little lift as the
+            // right foreleg comes forward. Never fold back through the bib.
+            Vector3 down=chest.InverseTransformDirection(Vector3.down);
+            Vector3 elbow=chest.InverseTransformPoint(shins[1].position)-scarf.localPosition;
+            float clearance=Ease((Vector3.Dot(elbow,Outward)+.055f)/.065f);
+            // Sweep the tassels over the outside of the wrist as the cat
+            // tucks its paws underneath or raises one to bat at a toy.
+            Vector3 wrist=chest.InverseTransformPoint(paws[1].position)-scarf.localPosition;
+            float fold=Mathf.Max(Ease((napWeight-.09f)/.42f),Ease((wrist.y+.17f)/.058f));
+            float lift=34*Vector3.Dot(down,Outward)+12*clearance+3.5f*breath
+                +walk*(11+21*Mathf.Sin(cycle-.65f))-13*thrust+19*p.Hop+23*p.Land+16*impact+9*shake;
+            float side=39*Vector3.Dot(down,Seam)-13*sway+8*rub+.48f*tailTurn+16*shake;
+            var target=new Vector2(Mathf.Clamp(lift+25*fold,-6,48),Mathf.Clamp(side+38*fold,-27,53));
+            if (!posed || moved || dt>.2f) clothSwing=hemSwing=tipSwing=target;
+            // Cascade absolute angles, then subtract the parent. In a
+            // steady pose the fringe hangs straight rather than curling up.
+            Vector2 prev=clothSwing, lastHem=hemSwing;
+            clothSwing=Vector2.Lerp(prev,target,1-Mathf.Exp(-23*dt));
+            hemSwing=Vector2.Lerp(lastHem,(prev+clothSwing)*.5f,1-Mathf.Exp(-16*dt));
+            tipSwing=Vector2.Lerp(tipSwing,(lastHem+hemSwing)*.5f,1-Mathf.Exp(-12*dt));
+            scarf.localRotation=Drape(clothSwing);
+            hem.localRotation=Drape(hemSwing-clothSwing);
+            fringe.localRotation=Drape(tipSwing-hemSwing+new Vector2(-8+2*breath,3*rub));
         }
 
         void Leg(int i, Vector3 anchor, Vector3 target, float toe, float twist, float travel, float dt, bool snap)

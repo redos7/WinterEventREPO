@@ -10,6 +10,10 @@ namespace StarlightCabaret
     {
         internal enum Sound { Snow1, Snow2, Wood1, Wood2, LandSnow, LandWood, Charm, Brush, Hi, Rub, Chirp, Yawn }
         internal System.Action<Sound, float> Play;
+        // Consume after posing the rig, so effects use this frame's contacts.
+        internal int SnowPaws { get; private set; }
+        internal bool Heart { get; private set; }
+        internal bool YarnHit { get; private set; }
         internal static string Resource(Sound s) => "stall-cat-" + (s switch
         {
             Sound.LandSnow => "land-snow",
@@ -33,6 +37,8 @@ namespace StarlightCabaret
                             StallCatReaction reaction = default)
         {
             // Never catch up on missed sounds after a join, a clock correction or a hidden shop.
+            SnowPaws=0;
+            Heart=YarnHit=false;
             if (ready && clock >= previous && clock - previous < .25)
             {
                 // One soft impact per change of direction. An age discontinuity
@@ -41,11 +47,15 @@ namespace StarlightCabaret
                     && reaction.Age-prior.Age<.17f;
                 if (reaction.Event==StallCatReaction.Kind.Play)
                 {
-                    if (Passed(.367f) || Passed(StallCatReaction.First) || Passed(StallCatReaction.Second))
-                        Play?.Invoke(Sound.Brush,.23f);
-                    if (Passed(StallCatReaction.Catch)) Play?.Invoke(Sound.Charm,.24f);
+                    bool bat=Passed(StallCatReaction.First) || Passed(StallCatReaction.Second);
+                    bool caught=Passed(StallCatReaction.Catch);
+                    YarnHit=bat || caught;
+                    if (Passed(.367f) || bat) Play?.Invoke(Sound.Brush,.23f);
+                    if (caught) Play?.Invoke(Sound.Charm,.24f);
                     if (Passed(3.66f)) Play?.Invoke(Sound.Brush,.17f);
                 }
+                Heart=(stroke && reaction.Event==StallCatReaction.Kind.Stroke && Passed(.39f))
+                    || (reaction.Event==StallCatReaction.Kind.Nuzzle && Passed(.42f));
                 if (reaction.Event==StallCatReaction.Kind.Snow && Passed(.42f)) Play?.Invoke(Sound.Brush,.28f);
                 if (reaction.Event==StallCatReaction.Kind.Flakes && Passed(1.13f) && p.Rest>.7f)
                     Play?.Invoke(Sound.Brush,.13f);
@@ -55,6 +65,7 @@ namespace StarlightCabaret
                 if (p.Jumping && !last.Jumping) Play?.Invoke(Sound.Charm, .19f);
                 if (!p.Jumping && last.Jumping)
                 {
+                    if (snow) SnowPaws=3;
                     if (p.Act == Activity.Blanket) Play?.Invoke(Sound.Brush, .26f);
                     else Play?.Invoke(snow ? Sound.LandSnow : Sound.LandWood, .38f);
                 }
@@ -65,6 +76,7 @@ namespace StarlightCabaret
                     {
                         if (p.Gait!=null ? (p.Falls & (1<<i))==0 : p.Steps.Contacts(i)<=last.Steps.Contacts(i)) continue;
                         bool second = i%2 == 1;
+                        if (snow) SnowPaws |= 1<<i;
                         var sound = snow ? (second ? Sound.Snow2 : Sound.Snow1) : (second ? Sound.Wood2 : Sound.Wood1);
                         Play?.Invoke(sound, (i<2 ? .175f : .076f) * p.Walk);
                         nextFoot = t+.04f;
@@ -74,9 +86,16 @@ namespace StarlightCabaret
                 if (p.Mode==StallCatRoam.Intent.Rub && last.Mode==p.Mode && p.Progress>=.26f && last.Progress<.26f)
                     Play?.Invoke(Sound.Brush,.26f);
                 if (p.Mode==StallCatRoam.Intent.Pounce && last.Mode==p.Mode && p.Elapsed>=.55f && last.Elapsed<.55f)
+                {
+                    if (snow) SnowPaws=3;
                     Play?.Invoke(Sound.LandSnow,.32f);
+                }
                 if (!attentive && !stroke && p.Act == Activity.Sniff && !p.Inside &&
-                    last.Elapsed < 1.01f && p.Elapsed >= 1.01f) Play?.Invoke(Sound.Snow2, .14f);
+                    last.Elapsed < 1.01f && p.Elapsed >= 1.01f)
+                {
+                    if (snow) SnowPaws |= 1;
+                    Play?.Invoke(Sound.Snow2, .14f);
+                }
                 if (!attentive && !stroke && p.Act == Activity.Wash &&
                     p.Remaining > 1.65f && Groom(last) < .56f && Groom(p) >= .56f)
                     Play?.Invoke(Sound.Brush, .1f);
