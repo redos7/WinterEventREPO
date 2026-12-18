@@ -127,16 +127,20 @@ namespace StarlightCabaret
             internal float Fixed,MinScale=.72f;internal readonly Dictionary<int,float> Widths=new Dictionary<int,float>();
             float WidthOf(int i)=>Widths.TryGetValue(i,out float w)?w:Fixed;
             /// A toggle's state chip: a small lit field of fixed width at the plate's right (before its key).
-            internal sealed class Chip{internal Image Back;internal TextMeshProUGUI Text;internal float Width;}
+            internal sealed class Chip{internal Image Back;internal TextMeshProUGUI Text;internal float Width,Key;}
             internal readonly Dictionary<int,Chip> Chips=new Dictionary<int,Chip>();
             internal Chip AddChip(int i,float width)
             {
                 var c=new Chip{Width=width};c.Back=desk.Box("Chip",0,0,width-4,PlateHeight-6,new Color(.07f,.08f,.10f,1),parent);
                 c.Text=desk.Text("Chip text",0,0,width-4,PlateHeight-6,11.5f,DeskKit.Ink,TextAlignmentOptions.Midline,parent);
-                var p=Plates[i];p.KeyWidth+=width;if(p.Key)p.Key.alignment=TextAlignmentOptions.Right;Chips[i]=c;Lay();return c;
+                var p=Plates[i];c.Key=p.Key&&p.Key.text.Trim().Length>0?p.KeyWidth:0;p.KeyWidth+=width;if(p.Key)p.Key.alignment=TextAlignmentOptions.Right;Chips[i]=c;Lay();return c;
             }
             internal Strip(DjDesk desk,string name,float x,float y,float scale,Align align,Transform parent=null){this.desk=desk;Name=name;this.x=x;this.y=y;this.scale=scale;this.align=align;this.parent=parent?parent:desk.layer;}
-            internal MenuButton Add(string label,UnityAction action,string key=null,DeskPlate.Kind look=DeskPlate.Kind.Plain){var b=Instantiate(desk.template,parent,false);b.name="DJ "+label;return Use(b,label,action,key,look);}
+            internal MenuButton Add(string label,UnityAction action,string key=null,DeskPlate.Kind look=DeskPlate.Kind.Plain){var b=Instantiate(desk.template,parent,false);b.name="DJ "+label;
+                // (2.30 d) The template is the back button, which has its plate already: a clone carried a copy of it, a
+                // second frame that stood off the real one once plates had fixed widths.
+                foreach(Transform c in b.transform.Cast<Transform>().ToArray())if(c.name=="Plate edge")DestroyImmediate(c.gameObject);
+                return Use(b,label,action,key,look);}
             internal MenuButton Use(MenuButton b,string label,UnityAction action,string key=null,DeskPlate.Kind look=DeskPlate.Kind.Plain)
             {
                 b.maxWidth=float.PositiveInfinity;CabaretPauseMenu.SetAction(b,label,action);b.transform.localScale=Vector3.one*scale;Buttons.Add(b);
@@ -155,14 +159,18 @@ namespace StarlightCabaret
                 Even();for(int k=0;k<shown.Length;k++)if(evened.ContainsKey(Buttons[shown[k]])){var b=Buttons[shown[k]];float w=Label(b).GetPreferredValues(Label(b).text).x;var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w,rt.sizeDelta.y);words[k]=w*scale;}
                 for(int k=0;k<shown.Length;k++)
                 {
-                    int i=shown[k];float plateW=WidthOf(i);if(plateW<=0)continue;var b=Buttons[i];var t=Label(b);float extra=Plates[i].Key?Plates[i].KeyWidth:0,room=plateW-2*MinPad-extra;
+                    int i=shown[k];float plateW=WidthOf(i);if(plateW<=0)continue;var b=Buttons[i];var t=Label(b);
+                    // A toggle: its word at the left, its key at the right end, the chip just before the key.
+                    bool toggle=Chips.TryGetValue(i,out var tc);if(toggle)Plates[i].KeyWidth=tc.Width+tc.Key+4;
+                    float extra=Plates[i].Key?Plates[i].KeyWidth:0,room=plateW-2*(toggle?ToggleRim:MinPad)-extra;
                     if(words[k]>room)
                     {
                         t.enableAutoSizing=false;t.fontSize*=Mathf.Max(MinScale,room/words[k]);Shrunk.Add(b);float w=t.GetPreferredValues(t.text).x*scale;
                         if(w>room){t.overflowMode=TextOverflowModes.Ellipsis;w=room;}
                         var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w/scale,rt.sizeDelta.y);words[k]=w;
                     }
-                    Plates[i].Pad=(plateW-words[k]-extra)/2;
+                    if(toggle){Plates[i].Pad=ToggleRim;Plates[i].KeyWidth=plateW-2*ToggleRim-words[k];}
+                    else Plates[i].Pad=(plateW-words[k]-extra)/2;
                 }
                 var plates=shown.Select((i,k)=>words[k]+2*Plates[i].Pad+(Plates[i].Key?Plates[i].KeyWidth:0)).ToArray();
                 Width=plates.Sum()+Gap*Math.Max(0,shown.Length-1);
@@ -172,7 +180,7 @@ namespace StarlightCabaret
                     var b=Buttons[shown[k]];var r=(RectTransform)b.transform;var plate=Plates[shown[k]];
                     CabaretPauseMenu.Pin(r,new Vector3(at+plate.Pad+r.pivot.x*words[k],y+(r.pivot.y-.5f)*r.sizeDelta.y*scale,0));
                     plate.Height=PlateHeight;plate.Fit(KeySize,y);
-                    if(Chips.TryGetValue(shown[k],out var chip)){float cx=at+plate.Pad+words[k]+3;
+                    if(Chips.TryGetValue(shown[k],out var chip)){float cx=at+plates[k]-plate.Pad-chip.Key-chip.Width;
                         Place(chip.Back.rectTransform,cx,y-(PlateHeight-6)/2,chip.Width-4,PlateHeight-6);var ct=chip.Text.rectTransform;ct.anchoredPosition=new Vector2(cx,y-(PlateHeight-6)/2-6);ct.sizeDelta=new Vector2(chip.Width-4,PlateHeight+6);}
                     at+=plates[k]+Gap;
                 }
@@ -219,7 +227,7 @@ namespace StarlightCabaret
                 foreach(var t in Texts){if(!t||!t.isActiveAndEnabled)continue;float line=desk.Baseline(t);if(!float.IsNaN(line)&&Mathf.Abs(target-line)>.01f)t.rectTransform.anchoredPosition+=Vector2.up*(target-line);}
             }
             internal void Frame(){foreach(var p in Plates)p.Frame();}
-            const float MinPad=3;
+            const float MinPad=3,ToggleRim=6;
             /// Words drawn smaller to keep their class's width: on the line's baseline, so their capitals' middle is lower by
             /// half the difference in height (~2 px at 1080p); the alignment measure leaves them out of «centre».
             internal readonly HashSet<MenuButton> Shrunk=new HashSet<MenuButton>();
@@ -236,13 +244,13 @@ namespace StarlightCabaret
         Strip bottom,back,stop;Image talkPlate;Strip.Chip micChip,autoChip,modeChip;
         // (2.30 c) The desk's button classes, plate widths in menu units: primary transport, secondary transport, toggles
         // (name + state chip), deck actions, section actions (a list's header), row actions, light scenes; the chip.
-        const float PrimaryW=112,SecondW=56,ToggleW=126,ChipW=34,DeckW=74,SectionW=66,RowW=44,ModeW=158;
+        const float PrimaryW=112,SecondW=56,ToggleW=126,ChipW=42,DeckW=74,SectionW=66,RowW=44,ModeW=200;
 
         // ---- the settings' slider, made the desk's: no game setting behind it, the desk reads and sets it
         sealed class Knob
         {
             internal MenuSlider S;internal int Steps,Written=int.MinValue;internal float Hold;internal Func<float> Get;internal Action<float> Set;internal Func<string> Name,Shows;
-            internal TextMeshProUGUI Value,Label;internal Image Thumb;internal RectTransform Fill;
+            internal TextMeshProUGUI Value,Label;internal Image Thumb;internal RectTransform Fill;internal RawImage[] Frame;
         }
         readonly List<Knob> knobs=new List<Knob>();
         static GameObject sliderSource;
@@ -291,7 +299,7 @@ namespace StarlightCabaret
             if(s.elementNameText){s.elementNameText.richText=false;s.elementNameText.text=name;}
             // The stock labels are centred by their letters' shapes: two rows' words would then sit on two baselines.
             foreach(var t in new[]{s.elementNameText,s.segmentText,s.segmentMaskText})if(t)t.verticalAlignment=VerticalAlignmentOptions.Middle;
-            var knob=new Knob{S=s,Steps=steps,Get=get,Set=set,Shows=shows,Name=label??(()=>name)};knobs.Add(knob);
+            var knob=new Knob{S=s,Steps=steps,Get=get,Set=set,Shows=shows,Name=label??(()=>name),Frame=frame?frame.GetComponentsInChildren<RawImage>(true):new RawImage[0]};knobs.Add(knob);
             knob.Label=Text("Slider name",x+2,y,NameW-8,15,12.5f,Ink,TextAlignmentOptions.MidlineLeft);knob.Label.text=name;
             knob.Value=Text("Value",x+width-ValueW+6,y,ValueW-6,15,13,Ink,TextAlignmentOptions.MidlineLeft);
             var bar=go.transform.Find("Bar");knob.Fill=bar?bar.GetComponentsInChildren<RawImage>(true).Select(i=>i.rectTransform).FirstOrDefault():null;
@@ -321,6 +329,8 @@ namespace StarlightCabaret
         void Paint(Knob k)
         {
             var s=k?.S;if(!s)return;string value=k.Shows(),name=k.Name();
+            // (2.30 d) The stock slider lights its blue frame again on hover: kept off.
+            foreach(var f in k.Frame)if(f&&f.enabled)f.enabled=false;
             if(s.segmentText&&s.segmentText.text!=value)s.segmentText.text=value;
             // (The copy drawn over the bar's filled part follows the text only in the slider's next frame.)
             if(s.segmentMaskText&&s.segmentMaskText.text!=value)s.segmentMaskText.text=value;
@@ -337,7 +347,7 @@ namespace StarlightCabaret
         // hears nothing); at the right the level going out with its scale, the limiter's and the peak's lamps.
         Image nowStripe,nowFill,nowPlate,limitPlate,clipPlate;TextMeshProUGUI nowState,nowTitle,nowLeft,nowNext,nowGone,nowLength,outLabel,limitText;float meterX;
         const float NowW=W-40,MeterW=160,NowLeftW=466;
-        static readonly Color OnPlate=new Color(.06f,.07f,.10f,1);
+        static readonly Color OnPlate=new Color(.06f,.07f,.10f,1),LampOff=new Color(.30f,.33f,.40f,1);
         void BuildNow()
         {
             float x=Left,line1=NowTop-19,line2=NowTop-40,line3=NowTop-57;
@@ -361,10 +371,11 @@ namespace StarlightCabaret
             meterFill=Box("Meter fill",meterX,my-5,0,10,Go);meterColour=meterFill;meterPeak=Box("Meter peak",meterX,my-7,2,14,new Color(1f,.95f,.8f,1));
             Box("Meter ceiling",meterX+MeterW*Scale(-1)-1,my-7,2,14,Hot);
             foreach(var db in new[]{-36,-24,-12,-6,0}){float at=meterX+MeterW*Scale(db);Box("Meter tick",at-.5f,my-8,1,3,Dim);var t=Text("Meter scale",at-14,my-15,28,12,11,Dim,TextAlignmentOptions.Midline);t.text=db==0?"0":db.ToString();}
-            limitPlate=Box("Limiter lamp",meterX,line3-9,92,18,new Color(.12f,.13f,.16f,1));limitText=Text("Limiter",meterX,line3,92,14,12.5f,Dim,TextAlignmentOptions.Midline);
-            clipPlate=Box("Peak lamp",meterX+MeterW-60,line3-9,60,18,new Color(.12f,.13f,.16f,1));
-            clip=Text("Clip",meterX+MeterW-60,line3,60,14,12.5f,OnPlate,TextAlignmentOptions.Midline);
-            var peakOff=Text("Peak off",meterX+MeterW-60,line3,60,14,12.5f,new Color(.42f,.45f,.5f,1),TextAlignmentOptions.Midline);peakOff.text=L.T("ПИК");peakOff.transform.SetSiblingIndex(clip.transform.GetSiblingIndex());peakLabel=peakOff;
+            // (2.30 d) Lamps, not plates: a dot and its word (they are states, not buttons).
+            limitPlate=Box("Limiter lamp",meterX,line3-4,8,8,LampOff);limitText=Text("Limiter",meterX+12,line3,84,14,12.5f,Dim,TextAlignmentOptions.MidlineLeft);
+            clipPlate=Box("Peak lamp",meterX+MeterW-52,line3-4,8,8,LampOff);
+            clip=Text("Clip",meterX+MeterW-40,line3,40,14,12.5f,Hot,TextAlignmentOptions.MidlineLeft);
+            var peakOff=Text("Peak off",meterX+MeterW-40,line3,40,14,12.5f,Dim,TextAlignmentOptions.MidlineLeft);peakOff.text=L.T("ПИК");peakOff.transform.SetSiblingIndex(clip.transform.GetSiblingIndex());peakLabel=peakOff;
         }
         TextMeshProUGUI peakLabel;
 
@@ -466,7 +477,7 @@ namespace StarlightCabaret
         {
             lightsBack=Box("Lights",Left-6,LightY-11,NowW+12,22,DeskKit.Panel);
             lightsTitle=Text("Lights title",Left+2,LightY,60,15,13.5f,Amber,TextAlignmentOptions.MidlineLeft);lightsTitle.text=L.T("СВЕТ");
-            lights=Line("lights",Left+58,LightY,.54f,Strip.Align.Left);lights.PlateHeight=16;lights.Gap=5;lights.Fixed=70;
+            lights=Line("lights",Left+58,LightY,.54f,Strip.Align.Left);lights.PlateHeight=16;lights.Gap=5;lights.Fixed=62;lights.MinScale=.58f;
             var ids=DjLights.Ids;var names=DjLights.Names;
             for(int i=0;i<ids.Length;i++){string id=ids[i];lights.Add(names[i],()=>DjLights.Request(id));int k=i;lights.Plate(i).On=()=>(DjLights.Asked??DjLights.Active)==DjLights.Ids[k];lights.Plate(i).Enabled=()=>DjLights.CanSet;}
             lights.Widths[ids.Length]=ModeW;lights.Add(HallMusic.ModeLabel,()=>DjLights.NextMode()," ");lights.Plate(ids.Length).Enabled=()=>DjLights.CanSetMode;modeChip=lights.AddChip(ids.Length,62);
@@ -484,7 +495,7 @@ namespace StarlightCabaret
             }
             // Six equal scene segments and the music-reaction toggle fill the row; on a world without it the scenes are
             // narrower and the reason stands beside them.
-            float sceneW=DjLights.ModeShown?70:56;if(lights.Fixed!=sceneW){lights.Fixed=sceneW;lights.Lay();}
+            float sceneW=DjLights.ModeShown?62:56;if(lights.Fixed!=sceneW){lights.Fixed=sceneW;lights.Lay();}
             PaintChip(modeChip,DjLights.ModeName,DjLights.ModeShown&&DjLights.ModeOn,shown&&DjLights.ModeShown);
             Set(lightsNote,shown&&!DjLights.CanSet?DjLights.Unavailable:"");
             var r=lightsNote.rectTransform;float x=Left+58+lights.Width+10;if(Mathf.Abs(r.anchoredPosition.x-x)>.5f){r.anchoredPosition=new Vector2(x,r.anchoredPosition.y);r.sizeDelta=new Vector2(W/2-20-x,r.sizeDelta.y);}
@@ -593,6 +604,9 @@ namespace StarlightCabaret
         {
             page.WireVerticalNavigation();
             var box=page.GetComponentInChildren<MenuSelectionBox>(true);if(box)box.transform.SetAsLastSibling();
+            // (2.30 d) Its blue frame is not drawn here: every plate lights itself under the pointer, and around a slider
+            // the frame stood as a stray box.
+            if(box)foreach(var g in box.GetComponentsInChildren<Graphic>(true))g.enabled=false;
         }
 
         // ---- every frame
@@ -652,9 +666,9 @@ namespace StarlightCabaret
             Set(meterValue,!desk?"—":db<-70?L.T("тишина"):Mathf.RoundToInt(db)+L.T(" дБ"));
             // The lamps: the limiter at work (its gain in dB), the mix over full scale before it caught it.
             bool limiting=desk&&m.Reduction<.97f,clipped=Time.unscaledTime-m.ClippedAt<1.5f;
-            Set(limitText,limiting?L.T("Лимитер")+" "+(20*Mathf.Log10(Mathf.Max(m.Reduction,1e-4f))).ToString("F0"):L.T("Лимитер"));limitText.color=limiting?OnPlate:new Color(.42f,.45f,.5f,1);
-            DeskKit.Tint(limitPlate,limiting?Amber:new Color(.12f,.13f,.16f,1));
-            Set(clip,clipped?L.T("ПИК"):"");DeskKit.Show(peakLabel,!clipped);DeskKit.Tint(clipPlate,clipped?Hot:new Color(.12f,.13f,.16f,1));
+            Set(limitText,limiting?L.T("Лимитер")+" "+(20*Mathf.Log10(Mathf.Max(m.Reduction,1e-4f))).ToString("F0"):L.T("Лимитер"));limitText.color=limiting?Amber:Dim;
+            DeskKit.Tint(limitPlate,limiting?Amber:LampOff);
+            Set(clip,clipped?L.T("ПИК"):"");DeskKit.Show(peakLabel,!clipped);DeskKit.Tint(clipPlate,clipped?Hot:LampOff);
             PaintChip(micChip,m.MicOn?L.T("вкл"):L.T("выкл"),m.MicOn);PaintChip(autoChip,DjDeck.AutoMix?L.T("вкл"):L.T("выкл"),DjDeck.AutoMix);
             // The voice's state beside the microphone, a lit badge: the DJ talking or a host talking (the music is down)
             // green; no microphone or muted grey; nothing to say: no badge.
@@ -689,7 +703,7 @@ namespace StarlightCabaret
         void PaintChip(Strip.Chip c,string text,bool lit,bool shown=true)
         {
             if(c==null)return;DeskKit.Show(c.Back,shown);DeskKit.Show(c.Text,shown);if(!shown)return;
-            Set(c.Text,text);DeskKit.Tint(c.Back,lit?Go:new Color(.07f,.08f,.10f,1));DeskKit.Tint(c.Text,lit?OnPlate:Dim);
+            Set(c.Text,text);DeskKit.Tint(c.Back,lit?Go:new Color(.24f,.27f,.33f,1));DeskKit.Tint(c.Text,lit?OnPlate:new Color(.82f,.85f,.89f,1));
         }
         void Labels(){bottom.Say(1,L.T("Пауза")+" A");queueKeys.Say(0,DjDeck.Shuffle?L.T("Вперемешку"):L.T("По порядку"));queueKeys.Say(1,L.T("Повтор: всё"));}
         void OnDestroy()
