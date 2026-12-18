@@ -215,6 +215,163 @@ def room_password_record(password):
     return {"kdf": "pbkdf2-sha256", "iterations": ROOM_KDF_ROUNDS, "salt": salt.hex(), "hash": digest.hex()}
 
 
+# ---------------------------------------------------------------- public, read-only status for the landing page
+# Contract v1 (docs/HOSTING.md, «Web»): GET /api/public/status and /api/public/info. Built from the same state.json the
+# panel reads; never secrets, player addresses, actor ids or file paths. One copy per 2 s for everyone, so a crowd of
+# visitors costs one state.json parse every two seconds.
+WEB_DEFAULTS = {"display_name": "Starlight Cabaret", "description_ru": "", "description_en": "", "public_names": True,
+                "discord": "", "site": "", "address": "", "port": 27000}
+
+
+def iso(t=None):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if t is None else t))
+
+
+def clean_text(value, limit=64):
+    """A player-/operator-supplied string, made safe to hand to anyone: no control characters, bounded length."""
+    if not isinstance(value, str):
+        return ""
+    return "".join(c for c in value if c >= " " and c != "\x7f").strip()[:limit]
+
+
+def web_settings(path):
+    def make():
+        out = dict(WEB_DEFAULTS)
+        try:
+            raw = json.loads(Path(path).read_text()) if path else {}
+        except (OSError, ValueError):
+            raw = {}
+        if isinstance(raw, dict):
+            for key, default in WEB_DEFAULTS.items():
+                value = raw.get(key, default)
+                if isinstance(default, bool):
+                    out[key] = value if isinstance(value, bool) else default
+                elif isinstance(default, int):
+                    out[key] = value if isinstance(value, int) and not isinstance(value, bool) and 0 < value < 65536 else default
+                else:
+                    value = clean_text(value, 600 if key.startswith("description") else 200)
+                    if key in ("discord", "site") and value and not re.match(r"https://[^\s\"'<>]+$", value):
+                        value = ""          # links on the landing: https only, nothing a page could turn into script
+                    out[key] = value
+        return out
+    return cached("web:" + str(path), 5, make)
+
+
+def public_info(path):
+    w = web_settings(path)
+    return {"schema": 1, **{k: w[k] for k in ("display_name", "description_ru", "description_en", "public_names", "discord", "site")}}
+
+
+TEAM_COLORS = ("#e3b55b", "#6fb7ff", "#ff7a8a", "#7fd99a", "#c49bff", "#ffb36b", "#5fd6d0", "#f2f2f2")
+_evening_since = {}       # room -> when the panel first saw its evening running (the world keeps no wall clock for it)
+
+
+def mod_version():
+    """version.json next to the binaries, written by build-linux.sh: the mod version and the world's commit."""
+    def make():
+        try:
+            v = json.loads((ROOT / "version.json").read_text())
+            return {"mod": clean_text(v.get("mod"), 32) or None, "world": clean_text(v.get("world"), 16) or None}
+        except (OSError, ValueError, AttributeError):
+            return {"mod": None, "world": None}
+    return cached("version", 60, make)
+
+
+def team_color(team, index):
+    number = team.get("id") if isinstance(team.get("id"), int) else index + 1
+    return TEAM_COLORS[(number - 1) % len(TEAM_COLORS)]
+
+
+def int_or(value, default=0):
+    return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+
+def public_status(settings_path, now=None):
+    """Contract v1. Player names (and with them roles, teams, places, scores) only when public_names allows it."""
+    now = time.time() if now is None else now
+    web = web_settings(settings_path)
+    names = bool(web["public_names"])
+    server = {"name": web["display_name"], "address": web["address"], "port": web["port"], "room": None,
+              "version": mod_version(), "online": False, "uptime_s": None, "capacity": None, "password_protected": False}
+    result = {"schema": 1, "server": server, "players": {"count": 0, "names_public": names}, "evening": None,
+              "generated_at": iso(now)}
+    try:
+        state = snapshot()
+        rooms = [r for r in state.get("rooms") or [] if isinstance(r, dict)]
+        fresh = now - float(state.get("timestamp") or 0) <= 15
+    except (OSError, ValueError, TypeError, AttributeError):
+        return result
+    if not rooms or not fresh:
+        return result                    # no fresh state: the adapter (or the world behind it) is not running
+    # The room shown: the first one with entry open (that is where a newcomer lands), else the first one.
+    room = next((r for r in rooms if r.get("open")), rooms[0])
+    w = room.get("native_world") if isinstance(room.get("native_world"), dict) else {}
+    quest = w.get("quest") if isinstance(w.get("quest"), dict) else {}
+    teams = [t for t in quest.get("teams") or [] if isinstance(t, dict)]
+    points = {s.get("actor"): int_or(s.get("points")) for s in quest.get("scores") or [] if isinstance(s, dict)}
+    team_of = {}
+    for i, t in enumerate(teams):
+        for actor in t.get("members") or []:
+            team_of[actor] = ({"name": clean_text(t.get("name"), 40), "color": team_color(t, i)}, t.get("place"))
+    world_players = {p.get("actor"): p for p in w.get("players") or [] if isinstance(p, dict)}
+    people = []
+    for p in room.get("players") or []:
+        if not isinstance(p, dict) or p.get("server"):
+            continue
+        wp = world_players.get(p.get("actor")) or {}
+        role = wp.get("role").get("kind") if isinstance(wp.get("role"), dict) else None
+        team, place = team_of.get(p.get("actor"), (None, None))
+        # "outside" is in the contract, but the world does not label the grounds yet: hall covers everything else.
+        where = "train" if place == "train" else "room" if isinstance(wp.get("wing"), int) else "hall"
+        people.append({"name": clean_text(p.get("name"), 32) or "?", "role": role if role in ROLES else "guest",
+                       "team": team, "where": where, "score": points.get(p.get("actor"), 0)})
+    hunt = quest.get("hunt") if isinstance(quest.get("hunt"), dict) else {}
+    running = bool(teams) or bool(hunt.get("running"))
+    name = clean_text(room.get("room"), 80)
+    if running:
+        _evening_since.setdefault(name, iso(now))
+    else:
+        _evening_since.pop(name, None)
+    play = w.get("screen_play") if isinstance(w.get("screen_play"), dict) else None
+    screen = None
+    if play and play.get("title"):
+        source = play.get("source") if play.get("source") in ("youtube", "vk", "plex") else "none"
+        screen = {"source": source, "title": clean_text(play.get("title"), 120)}
+    procs = processes()
+    capacity = room.get("capacity") or w.get("capacity")
+    server.update({"room": name, "online": bool(room.get("worker_connected")),
+                   "uptime_s": procs.get("red-native-world") or procs.get("red-luxon-native"),
+                   "capacity": capacity if isinstance(capacity, int) else None,
+                   "password_protected": bool(room.get("password"))})
+    result["players"]["count"] = len(people)
+    if names:
+        result["players"]["list"] = people
+    result["evening"] = {"running": running, "started_at": _evening_since.get(name),
+                         "teams": [{"name": clean_text(t.get("name"), 40), "color": team_color(t, i),
+                                    "score": sum(points.get(a, 0) for a in t.get("members") or [])} for i, t in enumerate(teams)],
+                         "screen": screen}
+    return result
+
+
+class RateLimit:
+    """Per-address token bucket for the public endpoints: `rate` requests per second sustained, `burst` at once."""
+    def __init__(self, rate=1.0, burst=20):
+        self.rate, self.burst, self.buckets, self.lock = rate, burst, {}, threading.Lock()
+
+    def allow(self, who, now=None):
+        now = time.time() if now is None else now
+        with self.lock:
+            if len(self.buckets) > 20000:          # bounded memory under a spray of addresses
+                self.buckets = {k: v for k, v in self.buckets.items() if now - v[1] < 60}
+            tokens, last = self.buckets.get(who, (self.burst, now))
+            tokens = min(self.burst, tokens + (now - last) * self.rate)
+            if tokens < 1:
+                self.buckets[who] = (tokens, now)
+                return False
+            self.buckets[who] = (tokens - 1, now)
+            return True
+
+
 # ---------------------------------------------------------------- the panel's own login
 def read_panel_password(path):
     if not path or not Path(path).is_file():
@@ -227,7 +384,41 @@ def read_panel_password(path):
     return record
 
 
+# Installer-made passwords: 4 groups of 5 from a 32-symbol alphabet without i, l, o, u (Crockford base32, lower case):
+# exactly 100 bits. People retype them, so the login ignores case, spaces and dashes for such a record ("grouped").
+PASSWORD_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz"
+
+
+def generate_password(groups=4, size=5):
+    return "-".join("".join(secrets.choice(PASSWORD_ALPHABET) for _ in range(size)) for _ in range(groups))
+
+
+def normalize_grouped(text):
+    text = re.sub(r"[\s\-]", "", text).lower()
+    return text.translate(str.maketrans("ilo", "110"))      # Crockford: misread letters map to the digits
+
+
+def password_record(password, grouped=False):
+    salt = secrets.token_bytes(16)
+    secret = normalize_grouped(password) if grouped else password
+    record = {"kdf": "pbkdf2-sha256", "iterations": PANEL_KDF_ROUNDS, "salt": salt.hex(),
+              "hash": hashlib.pbkdf2_hmac("sha256", secret.encode(), salt, PANEL_KDF_ROUNDS, 32).hex()}
+    if grouped:
+        record["normalize"] = "grouped"
+    return record
+
+
+def write_record(path, record):
+    tmp = Path(str(path) + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(record, f)
+    tmp.replace(path)
+
+
 def check_panel_password(record, given):
+    if record.get("normalize") == "grouped":
+        given = normalize_grouped(given)
     digest = hashlib.pbkdf2_hmac("sha256", given.encode(), bytes.fromhex(record["salt"]), int(record["iterations"]), 32)
     return hmac.compare_digest(digest, bytes.fromhex(record["hash"]))
 
@@ -238,14 +429,7 @@ def set_panel_password(path):
         raise SystemExit("Too short: use at least 12 characters")
     if getpass.getpass("Again: ") != first:
         raise SystemExit("The two entries differ")
-    salt = secrets.token_bytes(16)
-    record = {"kdf": "pbkdf2-sha256", "iterations": PANEL_KDF_ROUNDS, "salt": salt.hex(),
-              "hash": hashlib.pbkdf2_hmac("sha256", first.encode(), salt, PANEL_KDF_ROUNDS, 32).hex()}
-    tmp = Path(str(path) + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump(record, f)
-    tmp.replace(path)
+    write_record(path, password_record(first))
     print("Panel password stored (salted PBKDF2-SHA256) in", path, "- restart the panel to apply.")
 
 
@@ -374,7 +558,7 @@ __LOGOUT__</div></header>
 <dialog id="confirm"><h3 id="confirm-h"></h3><p id="confirm-t"></p><div class="row"><button type="button" id="confirm-no"></button><button type="button" class="danger" id="confirm-yes"></button></div></dialog>
 <script nonce="__NONCE__">
 "use strict";
-const CSRF='__CSRF__';
+const CSRF='__CSRF__';const BASE='__BASE__';
 const T={ru:{
  title:'Starlight Cabaret · управление сервером',live:'на связи',stale:'нет свежих данных',offline:'нет связи',
  staleText:s=>'Нет свежих данных от сервера уже '+s+' с. Показано последнее известное состояние; действия недоступны.',
@@ -430,7 +614,7 @@ let data=null,selected=localStorage.getItem('panel-room'),failures=0,lastOk=0,ke
 const STAT={};
 function status(el,kind,text){el.className='status '+kind;el.textContent=text;if(el.dataset.key)STAT[el.dataset.key]={kind,text,at:Date.now()}}
 function sbox(key,extra){const e=h('div',{class:'status'+(extra?' '+extra:''),role:'status','aria-live':'polite','data-key':key});const s=STAT[key];if(s&&(s.kind!=='ok'||Date.now()-s.at<15000)&&Date.now()-s.at<60000){e.className+=' '+s.kind;e.textContent=s.text}return e}
-async function post(body,el){if(el)status(el,'busy',L.busy);try{const r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':CSRF},body:JSON.stringify(body)});if(r.status===401){location.reload();return false}let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw Error(j.error||('HTTP '+r.status));if(el)status(el,'ok','✓ '+L.done);refresh(true);return true}catch(e){if(el)status(el,'bad',L.failed+e.message);return false}}
+async function post(body,el){if(el)status(el,'busy',L.busy);try{const r=await fetch(BASE+'/api/command',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':CSRF},body:JSON.stringify(body)});if(r.status===401){location.reload();return false}let j={};try{j=await r.json()}catch(e){}if(!r.ok||!j.ok)throw Error(j.error||('HTTP '+r.status));if(el)status(el,'ok','✓ '+L.done);refresh(true);return true}catch(e){if(el)status(el,'bad',L.failed+e.message);return false}}
 function ask(title,text,yes){return new Promise(res=>{const d=$('confirm');$('confirm-h').textContent=title;$('confirm-t').textContent=text;$('confirm-yes').textContent=yes||L.yes;$('confirm-no').textContent=L.cancel;const done=v=>{d.close();$('confirm-yes').onclick=$('confirm-no').onclick=null;res(v)};$('confirm-yes').onclick=()=>done(true);$('confirm-no').onclick=()=>done(false);d.oncancel=()=>done(false);d.showModal();$('confirm-no').focus()})}
 function ident(r){return {app:r.app,version:r.version,room:r.room}}
 function swap(id,key,make){const box=$(id);if(keys[id]===key)return;const a=document.activeElement;if(a&&box.contains(a)&&(a.tagName==='SELECT'||a.tagName==='INPUT'))return;keys[id]=key;box.replaceChildren(...[].concat(make()))}
@@ -502,19 +686,46 @@ function texts(){document.documentElement.lang=lang;document.title=L.title;$('ti
  for(const b of document.querySelectorAll('[data-lang]'))b.setAttribute('aria-pressed',String(b.dataset.lang===lang));const lo=$('logout');if(lo)lo.textContent=L.logout}
 function render(){texts();renderConn();if(!data)return;renderCards();renderTabs();renderRoom()}
 let inflight=false;
-async function refresh(force){if(inflight&&!force)return;inflight=true;try{const r=await fetch('/api/summary',{cache:'no-store'});if(r.status===401){location.reload();return}const j=await r.json();if(!r.ok)throw Error(j.error||r.status);data=j;failures=0;lastOk=Date.now()}catch(e){failures++}finally{inflight=false;render()}}
+async function refresh(force){if(inflight&&!force)return;inflight=true;try{const r=await fetch(BASE+'/api/summary',{cache:'no-store'});if(r.status===401){location.reload();return}const j=await r.json();if(!r.ok)throw Error(j.error||r.status);data=j;failures=0;lastOk=Date.now()}catch(e){failures++}finally{inflight=false;render()}}
 for(const b of document.querySelectorAll('[data-lang]'))b.onclick=()=>{lang=b.dataset.lang;L=T[lang];localStorage.setItem('panel-lang',lang);keys={};render()};
 $('create').onsubmit=async e=>{e.preventDefault();const n=$('create-name').value.trim();if(!n)return;if(await post({action:'create',room:n,app:'__APP__',version:'__VERSION__'},$('create-status'))){$('create-name').value='';selected=n;localStorage.setItem('panel-room',n)}};
-const lo=$('logout');if(lo)lo.onclick=async()=>{await fetch('/logout',{method:'POST',headers:{'X-Admin-Token':CSRF}});location.reload()};
+const lo=$('logout');if(lo)lo.onclick=async()=>{await fetch(BASE+'/logout',{method:'POST',headers:{'X-Admin-Token':CSRF}});location.reload()};
 render();refresh();setInterval(refresh,2500);
 </script></body></html>'''
 
+# The login page alone is styled like the public landing (ServerHost/web): the estate's night navy and gold.
+# Only the colours below need to change to follow a new landing palette; the panel page keeps its own look.
+LOGIN_STYLE = r'''
+:root{--night:#0b1326;--night2:#121d38;--line:#2b3a5e;--gold:#e3b55b;--gold2:#f6d58e;--text:#f3ecdc;--muted:#b9b3a3;--bad:#ff9d91;--focus:#ffe6a8}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--text);
+ font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ background:radial-gradient(1200px 600px at 50% -10%,#24345f 0%,transparent 60%),radial-gradient(900px 500px at 50% 110%,#3a2a12 0%,transparent 55%),var(--night)}
+main{width:min(420px,92vw);padding:24px 0}
+.crest{text-align:center;margin-bottom:18px}
+.crest .star{font-size:34px;color:var(--gold);text-shadow:0 0 18px rgba(227,181,91,.55)}
+h1{margin:4px 0 2px;font:600 30px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.02em;color:var(--gold2)}
+.sub{margin:0;color:var(--muted);font-size:15px}
+form{background:linear-gradient(180deg,rgba(18,29,56,.92),rgba(11,19,38,.92));border:1px solid var(--line);border-radius:16px;
+ padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(246,213,142,.12)}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}
+input{width:100%;font:inherit;font-size:18px;letter-spacing:.06em;color:var(--text);background:#081022;border:1px solid #3b4c74;border-radius:10px;padding:12px 14px;min-height:50px}
+button{width:100%;margin-top:16px;font:inherit;font-weight:650;color:#1b1406;background:linear-gradient(180deg,var(--gold2),var(--gold));
+ border:1px solid #f0c977;border-radius:10px;min-height:50px;cursor:pointer}
+button:hover{filter:brightness(1.06)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.err{min-height:1.5em;margin:12px 0 0;color:var(--bad);font-size:15px}
+.back{display:block;text-align:center;margin-top:16px;color:var(--gold);font-size:15px}
+.note{text-align:center;color:var(--muted);font-size:13px;margin-top:10px}
+'''
+
 LOGIN = r'''<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
-<title>Starlight Cabaret · вход в панель</title><style nonce="__NONCE__">__STYLE__</style></head><body><main class="login">
-<h1>Starlight Cabaret</h1><p class="muted">Вход в панель управления сервером · Server panel login</p>
-<form method="post" action="/login" class="box"><label for="pw">Пароль панели · Panel password</label>
-<input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
-<p><button class="primary">Войти · Log in</button></p><p class="status bad" role="alert">__ERROR__</p></form></main></body></html>'''
+<meta name="robots" content="noindex"><title>Starlight Cabaret · вход · log in</title><style nonce="__NONCE__">__STYLE__</style></head><body><main>
+<div class="crest"><div class="star" aria-hidden="true">✦</div><h1>Starlight Cabaret</h1><p class="sub">Вход администратора · Administrator login</p></div>
+<form method="post" action="__BASE__/login"><label for="pw">Пароль · Password</label>
+<input id="pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required autofocus>
+<button>Войти · Log in</button><p class="err" role="alert">__ERROR__</p></form>
+__BACK__<p class="note">5 ошибок — пауза 15 мин · 5 wrong tries lock this address for 15 min</p></main></body></html>'''
 
 
 def esc(text):
@@ -524,7 +735,7 @@ def esc(text):
 # ---------------------------------------------------------------- server
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Starlight Cabaret server panel")
-    parser.add_argument("command", nargs="?", choices=("serve", "set-password", "clear-password"), default="serve")
+    parser.add_argument("command", nargs="?", choices=("serve", "set-password", "generate-password", "clear-password"), default="serve")
     parser.add_argument("--host", default="127.0.0.1", help="bind address: 127.0.0.1 (default; reach it through SSH port forwarding), a private LAN address of this machine, or a public one with a panel password")
     parser.add_argument("--port", type=int, default=5090)
     parser.add_argument("--password-file", default=os.environ.get("REPOMODS_PANEL_PASSWORD_FILE", str(ROOT / "panel-password.json")),
@@ -533,9 +744,21 @@ def main(argv=None):
     parser.add_argument("--public-origin", action="append", default=[], help="origin of a reverse proxy, e.g. https://panel.example.org")
     parser.add_argument("--trust-proxy", action="store_true", help="take the client address from X-Forwarded-For (only behind your own proxy)")
     parser.add_argument("--secure-cookie", action="store_true", help="mark the session cookie Secure (the browser reaches the panel over https)")
+    parser.add_argument("--base-path", default="", help="serve the panel under this path, e.g. /admin (behind the web server)")
+    parser.add_argument("--public-api", action="store_true", help="also answer GET /api/public/status and /api/public/info (read-only, for the landing page)")
+    parser.add_argument("--web-config", default="/etc/starlight/web.json", help="landing settings: display name, descriptions, public_names")
     args = parser.parse_args(argv)
+    base = "/" + args.base_path.strip("/") if args.base_path.strip("/") else ""
+    if not re.match(r"^(/[A-Za-z0-9._-]+)*$", base):
+        raise SystemExit("--base-path: letters, digits, . _ - and / only")
     if args.command == "set-password":
         return set_panel_password(Path(args.password_file))
+    if args.command == "generate-password":
+        # For the installer and `starlight-admin reset-password`: the only place the password exists is this stdout.
+        password = generate_password()
+        write_record(Path(args.password_file), password_record(password, grouped=True))
+        print(password)
+        return
     if args.command == "clear-password":
         Path(args.password_file).unlink(missing_ok=True)
         print("Panel password removed; the panel is LAN-only again after a restart.")
@@ -557,16 +780,41 @@ def main(argv=None):
     origins = set(o.rstrip("/") for o in args.public_origin)
     public_hosts = {o.split("://", 1)[1] for o in origins}
     logins = Logins()
+    limiter = RateLimit()
     style = STYLE
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "panel"
         sys_version = ""
 
+        def proxied(self):
+            # X-Forwarded-* count only when the TCP peer is this machine (the web server); anyone else could forge them.
+            try:
+                return args.trust_proxy and ipaddress.ip_address(self.client_address[0]).is_loopback
+            except ValueError:
+                return False
+
         def client(self):
-            if args.trust_proxy and self.headers.get("X-Forwarded-For"):
+            if self.proxied() and self.headers.get("X-Forwarded-For"):
                 return self.headers["X-Forwarded-For"].split(",")[-1].strip()
             return self.client_address[0]
+
+        def public(self, path):
+            if not self.client_ok_public():
+                return
+            if not limiter.allow(self.client()):
+                return self.respond(429, {"error": "Too many requests"}, extra=(("Retry-After", "5"),))
+            try:
+                if path == "/api/public/status":
+                    body = cached("public-status", 2, lambda: json.dumps(public_status(args.web_config)).encode())
+                else:
+                    body = cached("public-info", 2, lambda: json.dumps(public_info(args.web_config)).encode())
+            except Exception:          # noqa: BLE001 - a public endpoint never shows a traceback or a path
+                return self.respond(503, {"error": "Status unavailable"})
+            self.respond(200, body, public=True)
+
+        def client_ok_public(self):
+            return True
 
         def host_ok(self):
             host = self.headers.get("Host", "")
@@ -613,12 +861,12 @@ def main(argv=None):
                     return v
             return None
 
-        def respond(self, status, body, kind="application/json", nonce=None, extra=()):
+        def respond(self, status, body, kind="application/json", nonce=None, extra=(), public=False):
             data = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body).encode()
             self.send_response(status)
             self.send_header("Content-Type", kind + "; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", "public, max-age=2" if public else "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Referrer-Policy", "same-origin")
@@ -637,20 +885,46 @@ def main(argv=None):
 
         def login_page(self, error="", status=200):
             nonce = secrets.token_urlsafe(16)
-            page = LOGIN.replace("__STYLE__", style).replace("__NONCE__", nonce).replace("__ERROR__", esc(error))
+            back = '<a class="back" href="/">← На главную · Back to the server page</a>' if args.public_api else ""
+            page = (LOGIN.replace("__STYLE__", LOGIN_STYLE).replace("__NONCE__", nonce).replace("__ERROR__", esc(error))
+                    .replace("__BASE__", base).replace("__BACK__", back))
             self.respond(status, page, "text/html", nonce)
 
+        def route(self):
+            """The path inside the panel, or None (already answered). With --base-path everything lives below it."""
+            path = self.path.split("?", 1)[0]
+            if not base:
+                return path
+            if path == base or (path == "/" and self.command == "GET"):
+                self.send_response(308)
+                self.send_header("Location", base + "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return None
+            if path.startswith(base + "/"):
+                return path[len(base):]
+            self.respond(404, {"error": "Not found"})
+            return None
+
+        def do_HEAD(self):
+            self.respond(405, {"error": "Method not allowed"}, extra=(("Allow", "GET, POST"),))
+
         def do_GET(self):
+            raw = self.path.split("?", 1)[0]
+            if args.public_api and raw in ("/api/public/status", "/api/public/info"):
+                return self.public(raw)
             if not self.gate():
                 return
-            path = self.path.split("?", 1)[0]
+            path = self.route()
+            if path is None:
+                return
             csrf = self.session()
             if path == "/":
                 if csrf is None:
                     return self.login_page()
                 nonce = secrets.token_urlsafe(16)
                 logout = '<button type="button" id="logout">Выйти</button>' if record is not None else ''
-                page = (PAGE.replace("__STYLE__", style).replace("__NONCE__", nonce).replace("__CSRF__", csrf)
+                page = (PAGE.replace("__STYLE__", style).replace("__NONCE__", nonce).replace("__CSRF__", csrf).replace("__BASE__", base)
                         .replace("__LOGOUT__", logout).replace("__APP__", NATIVE_APP).replace("__VERSION__", NATIVE_VERSION))
                 return self.respond(200, page, "text/html", nonce)
             if path in ("/api/state", "/api/summary"):
@@ -671,7 +945,9 @@ def main(argv=None):
         def do_POST(self):
             if not self.gate() or not self.origin_ok():
                 return self.respond(403, {"error": "Same-origin admin request required"})
-            path = self.path.split("?", 1)[0]
+            path = self.route()
+            if path is None:
+                return
             if path == "/login" and record is not None:
                 who = self.client()
                 wait = logins.locked(who)
@@ -684,9 +960,9 @@ def main(argv=None):
                 if given and check_panel_password(record, given):
                     token, _ = logins.open(who)
                     print(time.strftime("%Y-%m-%d %H:%M:%S"), "panel login from", who, flush=True)
-                    cookie = "panel_session=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200%s" % (token, "; Secure" if args.secure_cookie else "")
+                    cookie = "panel_session=%s; Path=%s/; HttpOnly; SameSite=Strict; Max-Age=43200%s" % (token, base, "; Secure" if args.secure_cookie else "")
                     self.send_response(303)
-                    self.send_header("Location", "/")
+                    self.send_header("Location", base + "/")
                     self.send_header("Set-Cookie", cookie)
                     self.send_header("Content-Length", "0")
                     self.send_header("Cache-Control", "no-store")
@@ -703,7 +979,7 @@ def main(argv=None):
             if path == "/logout":
                 logins.close(self.token())
                 self.send_response(204)
-                self.send_header("Set-Cookie", "panel_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
+                self.send_header("Set-Cookie", "panel_session=; Path=%s/; HttpOnly; SameSite=Strict; Max-Age=0%s" % (base, "; Secure" if args.secure_cookie else ""))
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -738,7 +1014,8 @@ def main(argv=None):
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
-    print("panel on http://%s/ (%s)" % (hostport, "password login" if record else "LAN-only, no login"), flush=True)
+    print("panel on http://%s%s/ (%s%s)" % (hostport, base, "password login" if record else "LAN-only, no login",
+                                             ", public status API" if args.public_api else ""), flush=True)
     server.serve_forever()
 
 
