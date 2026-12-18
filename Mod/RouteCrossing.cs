@@ -38,7 +38,19 @@ namespace StarlightCabaret
         float Walked(GameObject holder, float x, float z)
         {
             var world = holder.transform.TransformPoint(new Vector3(x, 0, z));
-            if (Grounds.SnowTop(world, out float top) || !float.IsNaN(top)) return holder.transform.InverseTransformPoint(new Vector3(world.x, top, world.z)).y;
+            if (Grounds.SnowTop(world, out float top) || !float.IsNaN(top))
+            {
+                // The map's own snowy mounds with colliders of their own (the creek's moraine runs up to the embankment's foot
+                // west of the line, up to 0.2 m over the plain there): the road goes over them too, not under.
+                foreach (var hit in Physics.RaycastAll(new Vector3(world.x, top + 2f, world.z), Vector3.down, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.point.y <= top || hit.point.y > top + .6f || !(hit.collider is MeshCollider) || hit.collider.GetComponentInParent<Rigidbody>()) continue;
+                    var r = hit.collider.GetComponent<MeshRenderer>(); bool snowy = false;
+                    if (r) foreach (var m in r.sharedMaterials) if (m && m.name.IndexOf("snow", StringComparison.OrdinalIgnoreCase) >= 0) snowy = true;
+                    if (snowy) top = hit.point.y;
+                }
+                return holder.transform.InverseTransformPoint(new Vector3(world.x, top, world.z)).y;
+            }
             var local = root.InverseTransformPoint(world); float g = sights.Ground(local, local.y - .5f);
             return holder.transform.InverseTransformPoint(root.TransformPoint(new Vector3(local.x, g, local.z))).y;
         }
