@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Shape = StarlightCabaret.ClockTower.Shape;
 
@@ -101,13 +102,22 @@ namespace StarlightCabaret
 
         // One pair of runners and shafts, four planted hooves. The neck and
         // head pivot together at the shoulders; the harness stays on the chest.
-        internal Transform Sleigh(Transform parent)
+        // (2.30.3) The horse's four legs as vertex ranges of the carriage mesh, with the hip each swings from: the
+        // crossing's sleigh drives, and RouteExtras turns the legs in a trot (the mesh is kept writable for it).
+        internal readonly struct HorseLeg
+        {
+            internal readonly int From, To; internal readonly Vector3 Hip; internal readonly bool Front, Left;
+            internal HorseLeg(int from,int to,Vector3 hip,bool front,bool left){From=from;To=to;Hip=hip;Front=front;Left=left;}
+        }
+        internal Transform Sleigh(Transform parent)=>Sleigh(parent,null,out _);
+        internal Transform Sleigh(Transform parent,List<HorseLeg> legs,out Mesh carriage)
         {
             var s=SleighBody();
             for(int side=-1;side<=1;side+=2){
                 Rod(s,Oak,V(.46f*side,.58f,-.51f),V(.38f*side,.91f,1.35f),.041f);
                 Rod(s,Ink,V(.38f*side,.91f,1.35f),V(.246f*side,1.37f,1.29f),.041f);
                 for(int j=-1;j<=1;j+=2){
+                    int legFrom=s.V.Count;
                     var hip=V(side*.181f,1.01f,.85f+j*.445f+side*.045f);
                     var knee=hip+V(0,-.456f,j==1?.036f:-.133f);
                     var fetlock=hip+V(0,-.892f,j==1?-.043f:-.068f);
@@ -117,6 +127,7 @@ namespace StarlightCabaret
                     Rod(s,Oak,knee,fetlock,.072f,.057f);
                     Rod(s,Cream,fetlock+Y*.142f,fetlock,.081f,.07f);
                     Rod(s,Ink,fetlock,fetlock+V(0,-.119f,.028f),.079f,.105f);
+                    legs?.Add(new HorseLeg(legFrom,s.V.Count,hip,j==1,side<0));
                 }
             }
             Gem(s,Oak,V(0,1.059f,.87f),.357f,.398f,.827f,16);
@@ -133,7 +144,8 @@ namespace StarlightCabaret
                     for(int j=-1;j<=1;j+=2)Rod(s,Gold,p,p+V(0,j*.074f,.08f),.012f);
                 }
             }
-            Mount(parent,"Carriage and horse",O,s);
+            carriage=Mount(parent,"Carriage and horse",O,s,legs==null).GetComponent<MeshFilter>().sharedMesh;
+            if(legs!=null)carriage.MarkDynamic();
             var horse=new Shape();
             Rod(horse,Oak,O,V(0,.605f,.211f),.291f,.175f,14);
             Rod(horse,Red,Y*.146f+Z*.05f,V(0,.24f,.081f),.274f,.259f,14);
