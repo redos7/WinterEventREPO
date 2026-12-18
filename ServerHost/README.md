@@ -7,7 +7,7 @@ anyone else's Plex. This directory holds:
 |---|---|
 | `adapter/` | `red-luxon-native`, the Photon-compatible adapter (C++23). `CMakeLists.txt` fetches Luxon Server at the commit production runs and applies `patches/`. Same sources the production server is built from; `tests/` has the queue-policy test. |
 | `panel/panel.py` | The control panel (one Python file, no dependencies), also the public status API behind the web server. `panel/test_panel.py`: its login/prefix/cookie/status tests. |
-| `webserver/` | The web server: `Caddyfile.template` (landing, `/admin/`, `/api/public/*`, headers, TLS), `starlight-admin` (show-url, reset-password, regen-cert, public-names, apply → `/usr/local/sbin`), a placeholder landing, and `tests/docker-web-test.sh` (the web install in Docker). |
+| `webserver/` | The web server: `Caddyfile.template` (landing, `/admin/`, `/api/public/*`, headers, TLS), `starlight-admin` (show-url, reset-password, regen-cert, public-names, apply → `/usr/local/sbin`), a fallback page (used only if `web/` is missing), and `tests/docker-web-test.sh` (the web install in Docker). |
 | `web/` | The public landing page (static HTML/CSS/JS), installed to `/opt/starlight/web/`. |
 | `systemd/` | Unit files: world, adapter, panel, optional film fetcher. Paths assume `/opt/starlight` and a `starlight` user. |
 | `config/server/` | Game server: `config.yml.example` (Luxon: public address, ports, capacity). First room: `build-linux.sh --room`. |
