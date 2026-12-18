@@ -36,7 +36,7 @@ namespace StarlightCabaret
             volume.Live=()=>ScreenConsole.CanControl&&NativeCabaretClient.World?["screen"]!=null;
             queueCaption=kit.Text("Queue caption",root,14,Main+124,180,11,10.5f,DeskKit.Dim);
             paste=kit.Button(root,L.T("Вставить ссылку YouTube"),ScreenConsole.Paste,.46f);kit.Place(paste,12+LeftW-CabaretPauseMenu.Fit(paste,kit.Type)*.46f-2,Main+124);
-            queueRows=new DeskRows(kit,root,"Queue",12,Main+132,LeftW,6,17,11,.44f,78){Changed=Wire};
+            queueRows=new DeskRows(kit,root,"Queue",12,Main+132,LeftW,5,17,11,.44f,78){Changed=Wire};
             // The films: a search typed in place, a page of posters; a press puts the film in the queue.
             filmCaption=kit.Text("Film caption",root,FilmX+2,Main+9,FilmW-4,11,10.5f,DeskKit.Dim);
             filmSearch=new DeskField(kit,root,"Film search",L.T("Название фильма…"),FilmX,Main+16,180,18,100,s=>{filmFilter=s;filmAt=0;Refresh(true);});filmSearch.Set(filmFilter);
@@ -54,15 +54,17 @@ namespace StarlightCabaret
                 t.Title=kit.Text("Film title",t.Rect,0,ph+9,tw,16,8.5f,DeskKit.Ink,TextAlignmentOptions.Center);t.Title.textWrappingMode=TextWrappingModes.Normal;t.Title.verticalAlignment=VerticalAlignmentOptions.Top;DeskKit.Put(t.Title.rectTransform,0,ph+2,tw,22);
                 tiles.Add(t);
             }
-            // The light: the six scenes as one row of tiles, the brightness, the screen's own switch.
-            float ly=Main+252;
-            DeskKit.Box("Light panel",root,12,ly-12,W-24,26,DeskKit.Panel);
+            // The light: the six scenes in a row of tiles; under them (2.30.2) the four new ones, the brightness, the screen's own
+            // switch. (The queue above shows five rows, not six, to make room.)
+            float ly=Main+239,ly2=Main+257;
+            DeskKit.Box("Light panel",root,12,ly-10,W-24,ly2-ly+20,DeskKit.Panel);
             kit.Text("Light caption",root,20,ly,40,11,10.5f,DeskKit.Dim).text=L.T("СВЕТ");
             float x=54;
             for(int i=0;i<HallLightScenes.Ids.Length;i++)
             {
-                string id=HallLightScenes.Ids[i];var b=kit.Button(root,HallLightScenes.Names[i],()=>HallLightScenes.Request("scene",id),.46f);
-                float bw=CabaretPauseMenu.Fit(b,kit.Type)*.46f;var back=DeskKit.Box("Scene",root,x-4,ly-9,bw+8,18,DeskKit.PanelHi);back.transform.SetSiblingIndex(b.transform.GetSiblingIndex());
+                if(i==HallLightScenes.Classic){x=54;ly=ly2;}
+                string id=HallLightScenes.Ids[i];var b=kit.Button(root,HallLightScenes.Names[i],()=>HallLightScenes.RequestScene(id),.46f);
+                float bw=CabaretPauseMenu.Fit(b,kit.Type)*.46f;var back=DeskKit.Box("Scene",root,x-4,ly-8,bw+8,16,DeskKit.PanelHi);back.transform.SetSiblingIndex(b.transform.GetSiblingIndex());
                 kit.Place(b,x,ly);x+=bw+14;scenes.Add((b,back,id));
             }
             brightness=new DeskFader(kit,root,"Hall brightness",L.T("ярко"),x+4,ly-6,150,12,34,8,()=>(HallLightScenes.Brightness-20)/80f,f=>HallLightScenes.Request("brightness",20+Mathf.RoundToInt(f*8)*10),f=>(20+Mathf.RoundToInt(f*8)*10)+"%",null,46);
@@ -168,7 +170,7 @@ namespace StarlightCabaret
                 string url=PosterFor(f.Key);if(url!=null)t.Poster.gameObject.AddComponent<FilmPoster>().Load(url);
             }
             bool lights=HallLightScenes.Supported;
-            foreach(var (b,back,id) in scenes){DeskKit.Enable(b,lights);DeskKit.Show(back,lights);bool on=id==HallLightScenes.Scene;DeskKit.Colour(b,on?DeskKit.Gold:new Color(.7f,.76f,.82f));DeskKit.Tint(back,on?new Color(1f,.84f,.42f,.22f):DeskKit.PanelHi);}
+            foreach(var (b,back,id) in scenes){bool can=lights&&HallLightScenes.Available(id);DeskKit.Enable(b,can);DeskKit.Show(back,can);bool on=id==HallLightScenes.Scene;DeskKit.Colour(b,on?DeskKit.Gold:new Color(.7f,.76f,.82f));DeskKit.Tint(back,on?new Color(1f,.84f,.42f,.22f):DeskKit.PanelHi);}
             DeskKit.Enable(auto,lights);DeskKit.Relabel(auto,L.T("Свет под экран: ")+(HallLightScenes.ScreenAuto?L.T("авто"):L.T("нет")));
         }
     }

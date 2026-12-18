@@ -32,10 +32,10 @@ namespace StarlightCabaret
         internal static string LastLayout="";
 
         // Menu units (the menu canvas is about 720 by 405): the panel takes nearly all of it.
-        const float W=700,H=396,Col=320,Gap=20,RowH=19f,Left=-W/2+20,Right=Gap/2;const int Rows=4;
+        const float W=700,H=396,Col=320,Gap=20,RowH=19f,Left=-W/2+20,Right=Gap/2;const int Rows=3;
         // From the top: the header, what plays now, the transport, the decks, the mixer, the lists.
         // (2.30 b) One grid: every block spans Left..W/2-20; no word under 12.5 units (the meter's numbers 11).
-        const float NowTop=H/2-38,NowH=68,TransportY=NowTop-NowH-16,DeckTop=TransportY-15,DeckH=80,MixTop=DeckTop-DeckH-12,LightY=MixTop-50,ListTop=LightY-22;
+        const float NowTop=H/2-38,NowH=68,TransportY=NowTop-NowH-16,DeckTop=TransportY-15,DeckH=80,MixTop=DeckTop-DeckH-12,LightY=MixTop-50,LightY2=LightY-19,ListTop=LightY2-22;
         static readonly Color Ink=DeskKit.Ink,Amber=DeskKit.Gold,Dim=DeskKit.Dim,Hot=DeskKit.Hot,Go=DeskKit.Go;
 
         MenuPagePopUp popup;MenuPage page;MenuButton template;float type;CanvasGroup beneath;float beneathAlpha;RectTransform layer;TMP_FontAsset font;
@@ -473,33 +473,36 @@ namespace StarlightCabaret
         // ---- the lights (2.30, owner: «давать»): the hall's scenes in a row of their own, apart from the sound, the one on
         // now lit; the music reaction beside them. Everything through DjLights; where the DJ may not choose, the row is
         // shown unavailable and says why.
-        Strip lights;TextMeshProUGUI lightsTitle,lightsNote;Image lightsBack;
+        // (2.30.2) Ten scenes: two rows of five equal plates (one size class, SceneW), the music reaction at the end of the first.
+        // The lists below show three rows instead of four to make room.
+        Strip lights,lights2;TextMeshProUGUI lightsTitle,lightsNote;Image lightsBack;
+        const int ScenesPerRow=5;const float SceneW=74;
         void BuildLights()
         {
-            lightsBack=Box("Lights",Left-6,LightY-11,NowW+12,22,DeskKit.Panel);
+            lightsBack=Box("Lights",Left-6,LightY2-11,NowW+12,LightY-LightY2+22,DeskKit.Panel);
             lightsTitle=Text("Lights title",Left+2,LightY,60,15,13.5f,Amber,TextAlignmentOptions.MidlineLeft);lightsTitle.text=L.T("СВЕТ");
-            lights=Line("lights",Left+58,LightY,.54f,Strip.Align.Left);lights.PlateHeight=16;lights.Gap=5;lights.Fixed=62;lights.MinScale=.58f;
-            var ids=DjLights.Ids;var names=DjLights.Names;
-            for(int i=0;i<ids.Length;i++){string id=ids[i];lights.Add(names[i],()=>DjLights.Request(id));int k=i;lights.Plate(i).On=()=>(DjLights.Asked??DjLights.Active)==DjLights.Ids[k];lights.Plate(i).Enabled=()=>DjLights.CanSet;}
-            lights.Widths[ids.Length]=ModeW;lights.Add(HallMusic.ModeLabel,()=>DjLights.NextMode()," ");lights.Plate(ids.Length).Enabled=()=>DjLights.CanSetMode;modeChip=lights.AddChip(ids.Length,62);
-            lightsNote=Text("Lights note",Left+64,LightY,NowW-70,15,12.5f,Dim,TextAlignmentOptions.MidlineRight);
+            lights=Line("lights",Left+58,LightY,.54f,Strip.Align.Left);lights.PlateHeight=16;lights.Gap=5;lights.Fixed=SceneW;lights.MinScale=.58f;
+            lights2=Line("lights 2",Left+58,LightY2,.54f,Strip.Align.Left);lights2.PlateHeight=16;lights2.Gap=5;lights2.Fixed=SceneW;lights2.MinScale=.58f;
+            var ids=DjLights.Ids;
+            for(int i=0;i<ids.Length;i++){string id=ids[i];var row=i<ScenesPerRow?lights:lights2;int at=row.Buttons.Count;row.Add(DjLights.Label(i),()=>DjLights.Request(id));int k=i;row.Plate(at).On=()=>(DjLights.Asked??DjLights.Active)==DjLights.Ids[k];row.Plate(at).Enabled=()=>DjLights.CanSet&&DjLights.Available(k);}
+            lights.Widths[ScenesPerRow]=ModeW;lights.Add(HallMusic.ModeLabel,()=>DjLights.NextMode()," ");lights.Plate(ScenesPerRow).Enabled=()=>DjLights.CanSetMode;modeChip=lights.AddChip(ScenesPerRow,62);
+            lightsNote=Text("Lights note",Left+64,LightY2,NowW-70,15,12.5f,Dim,TextAlignmentOptions.MidlineRight);
         }
         void LightsFrame()
         {
             bool shown=DjLights.Shown;DeskKit.Show(lightsBack,shown);DeskKit.Show(lightsTitle,shown);
-            for(int i=0;i<lights.Buttons.Count;i++)
+            foreach(var row in new[]{lights,lights2})for(int i=0;i<row.Buttons.Count;i++)
             {
-                bool mode=i==DjLights.Ids.Length,on=shown&&(!mode||DjLights.ModeShown);
-                if(lights.Buttons[i].gameObject.activeSelf!=on)lights.Show(i,on);
+                bool mode=row==lights&&i==ScenesPerRow,on=shown&&(!mode||DjLights.ModeShown);int scene=row==lights?i:ScenesPerRow+i;
+                if(row.Buttons[i].gameObject.activeSelf!=on)row.Show(i,on);
                 // Unavailable here: the press does nothing (DjLights asks only where the world lets the DJ).
-                var e=lights.Buttons[i].GetComponent<MenuSelectableElement>();bool can=mode?DjLights.CanSetMode:DjLights.CanSet;if(e&&e.interactable!=(on&&can))e.interactable=on&&can;
+                var e=row.Buttons[i].GetComponent<MenuSelectableElement>();bool can=mode?DjLights.CanSetMode:DjLights.CanSet&&DjLights.Available(scene);if(e&&e.interactable!=(on&&can))e.interactable=on&&can;
             }
-            // Six equal scene segments and the music-reaction toggle fill the row; on a world without it the scenes are
-            // narrower and the reason stands beside them.
-            float sceneW=DjLights.ModeShown?62:56;if(lights.Fixed!=sceneW){lights.Fixed=sceneW;lights.Lay();}
+            // Ten equal scene plates in two rows, the music-reaction toggle at the end of the first; the reason, where the DJ may
+            // not choose (or the world has no 2.30.2 scenes), stands at the end of the second.
             PaintChip(modeChip,DjLights.ModeName,DjLights.ModeShown&&DjLights.ModeOn,shown&&DjLights.ModeShown);
-            Set(lightsNote,shown&&!DjLights.CanSet?DjLights.Unavailable:"");
-            var r=lightsNote.rectTransform;float x=Left+58+lights.Width+10;if(Mathf.Abs(r.anchoredPosition.x-x)>.5f){r.anchoredPosition=new Vector2(x,r.anchoredPosition.y);r.sizeDelta=new Vector2(W/2-20-x,r.sizeDelta.y);}
+            Set(lightsNote,shown&&!DjLights.CanSet?DjLights.Unavailable:shown&&!DjLights.MoreShown?DjLights.MoreUnavailable:"");
+            var r=lightsNote.rectTransform;float x=Left+58+lights2.Width+10;if(Mathf.Abs(r.anchoredPosition.x-x)>.5f){r.anchoredPosition=new Vector2(x,r.anchoredPosition.y);r.sizeDelta=new Vector2(W/2-20-x,r.sizeDelta.y);}
         }
 
         // ---- the library and the queue: a window of rows each, the wheel moves it. (2.30 b) Rows as tall as the type
