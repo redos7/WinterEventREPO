@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.30.2
+
+**Update recommended.** 2.30.0/2.30.1 clients keep working on a 2.30.2 server (they see the nearest classic scene
+instead of a new one); 2.29 or older must update (see 2.30.0). Replace the DLL; the server address in your cfg is kept.
+
+- **Hall show rig:** 9 moving heads (brass bar before the proscenium, ring round the mirror ball), 9 footlights, 6
+  uplights on the glass walls, 2 blinders on the PA stacks, 2 audience washes; beat-locked heads and colour steps in the
+  scene's palette; blinders swell once on the first loud beats after a break (≤ 1 per 12 s, no strobe). Emissive
+  geometry only: 3 renderers, ~2 draw calls, no realtime lights, no shadows, no colliders; lenses only on the lowest
+  graphics.
+- **Four new scenes** Disco / Club / Romance / Show for the host and the DJ — **need the 2.30.2 server** (greyed with
+  «needs a 2.30.2 server» on an older one). The world sends old clients the nearest classic scene; the save keeps the
+  classic scene, so the format is unchanged.
+- **Host desk:** classic 6 scenes on row 1; the 4 new ones + brightness + screen switch on row 2; queue 5 rows.
+- **DJ desk:** a header button «Lights: <scene>» left of Back (key L) opens a panel with the 10 scenes and Calm / Lively /
+  Off; library and queue 5 rows.
+
+**Known issues / not verified.** Gamepad navigation and Esc/L inside the lights panel not exercised in game; cost on a
+real weak PC not measured.
+
+### По-русски
+
+**Обновиться рекомендуется.** 2.30.0/2.30.1 работают на сервере 2.30.2 (видят ближайшую классическую сцену); 2.29 и
+старше — обновиться обязательно. Новый световой риг в зале (головы, рампы, подсветка стен, блайндеры, заливка зала);
+четыре новые сцены «Дискотека», «Клуб», «Романтика», «Шоу» для ведущего и диджея (нужен сервер 2.30.2); у диджея свет —
+кнопка «Свет: <сцена>» в шапке (клавиша L) с панелью сцен; в списках по 5 строк. Не проверено: геймпад и Esc/L в панели.
+
 ## 2.30.1
 
 **UPDATE REQUIRED** (as for 2.30.0). Replace the DLL; the server address in your cfg is kept.
