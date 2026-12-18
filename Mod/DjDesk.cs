@@ -331,6 +331,7 @@ namespace StarlightCabaret
             var s=k?.S;if(!s)return;string value=k.Shows(),name=k.Name();
             // (2.30 d) The stock slider lights its blue frame again on hover: kept off.
             foreach(var f in k.Frame)if(f&&f.enabled)f.enabled=false;
+            if(k.Frame.Length>0&&k.Frame[0]&&k.Frame[0].transform.parent.gameObject.activeSelf)k.Frame[0].transform.parent.gameObject.SetActive(false);
             if(s.segmentText&&s.segmentText.text!=value)s.segmentText.text=value;
             // (The copy drawn over the bar's filled part follows the text only in the slider's next frame.)
             if(s.segmentMaskText&&s.segmentMaskText.text!=value)s.segmentMaskText.text=value;
