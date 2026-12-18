@@ -32,10 +32,10 @@ namespace StarlightCabaret
         internal static string LastLayout="";
 
         // Menu units (the menu canvas is about 720 by 405): the panel takes nearly all of it.
-        const float W=700,H=396,Col=320,Gap=20,RowH=19f,Left=-W/2+20,Right=Gap/2;const int Rows=3;
+        const float W=700,H=396,Col=320,Gap=20,RowH=19f,Left=-W/2+20,Right=Gap/2;const int Rows=5;
         // From the top: the header, what plays now, the transport, the decks, the mixer, the lists.
         // (2.30 b) One grid: every block spans Left..W/2-20; no word under 12.5 units (the meter's numbers 11).
-        const float NowTop=H/2-38,NowH=68,TransportY=NowTop-NowH-16,DeckTop=TransportY-15,DeckH=80,MixTop=DeckTop-DeckH-12,LightY=MixTop-50,LightY2=LightY-19,ListTop=LightY2-22;
+        const float NowTop=H/2-38,NowH=68,TransportY=NowTop-NowH-16,DeckTop=TransportY-15,DeckH=80,MixTop=DeckTop-DeckH-12,ListTop=MixTop-50;
         static readonly Color Ink=DeskKit.Ink,Amber=DeskKit.Gold,Dim=DeskKit.Dim,Hot=DeskKit.Hot,Go=DeskKit.Go;
 
         MenuPagePopUp popup;MenuPage page;MenuButton template;float type;CanvasGroup beneath;float beneathAlpha;RectTransform layer;TMP_FontAsset font;
@@ -69,13 +69,13 @@ namespace StarlightCabaret
             BuildNow();
             for(int d=0;d<2;d++)BuildDeck(d);
             BuildMixer();
-            BuildLights();
             BuildLists();
             // Back (the page's own button) at the top right; the live transport under what plays now: the microphone and
             // whether the voice ducks the music at the left; previous / play-pause of the deck on air (the main button) /
             // next / automix; stop alone at the right, in red. Each with its key inside its plate.
             template.resizeButton=true;template.transform.SetParent(layer,false);
             back=Line("back",W/2-20,H/2-24,.6f,Strip.Align.Right);back.PlateHeight=16;back.Use(template,L.T("Назад"),Close,"Esc");
+            BuildLights();
             // (2.30 c) Sizes by role, not by word (the same in RU and EN): the two toggles at the left (a name and a state
             // chip), the voice's state beside them as a badge (no plate: it is not a button); in the right deck's column
             // previous / play-pause of the deck on air (the widest, gold) / next, and stop apart at the column's end.
@@ -250,7 +250,7 @@ namespace StarlightCabaret
         }
         readonly List<Strip> strips=new List<Strip>(),rowStrips=new List<Strip>();
         Strip Line(string name,float x,float y,float scale,Strip.Align align,Transform parent=null){var st=new Strip(this,name,x,y,scale,align,parent);(parent?rowStrips:strips).Add(st);return st;}
-        Strip bottom,back,stop;Image talkPlate;Strip.Chip micChip,autoChip,modeChip;
+        Strip bottom,back,stop;Image talkPlate;Strip.Chip micChip,autoChip;
         // (2.30 c) The desk's button classes, plate widths in menu units: primary transport, secondary transport, toggles
         // (name + state chip), deck actions, section actions (a list's header), row actions, light scenes; the chip.
         const float PrimaryW=112,SecondW=56,ToggleW=132,ChipW=36,DeckW=74,SectionW=66,RowW=44,ModeW=200;
@@ -479,39 +479,83 @@ namespace StarlightCabaret
         const float DefaultMusic=.8f;
         static string Db(float gain)=>gain<1e-4f?L.T("выкл"):(20*Mathf.Log10(gain)>=0?"+":"−")+Mathf.Abs(20*Mathf.Log10(gain)).ToString("F0")+L.T(" дБ");
 
-        // ---- the lights (2.30, owner: «давать»): the hall's scenes in a row of their own, apart from the sound, the one on
-        // now lit; the music reaction beside them. Everything through DjLights; where the DJ may not choose, the row is
-        // shown unavailable and says why.
-        // (2.30.2) Ten scenes: two rows of five equal plates (one size class, SceneW), the music reaction at the end of the first.
-        // The lists below show three rows instead of four to make room.
-        Strip lights,lights2;TextMeshProUGUI lightsTitle,lightsNote;Image lightsBack;
-        const int ScenesPerRow=5;const float SceneW=74;
+        // ---- the lights (2.30.2, owner 18 Dec: «свет уберем в какой-то аналог подменю … в кнопке рядом с назад»). One
+        // button in the header, left of Back, says what the hall is lit as («Свет: Концерт ▾», key L); it opens a panel under
+        // it, over the desk: the ten scenes as a grid of equal plates (the one on lit), and the music reaction as three
+        // segments. A scene closes the panel; the mode does not. Esc, a click outside, L or the button again close it.
+        // Where the DJ may not choose, the panel opens with everything unavailable and one line why.
+        Strip lightsKey;readonly List<Strip> lightRows=new List<Strip>();Strip modeRow;
+        RectTransform lightsPanel;TextMeshProUGUI lightsNote,modeTitle;bool lightsOpen;float lightsOpenedAt;
+        readonly List<Behaviour> lightsMuted=new List<Behaviour>();
+        const float LightsW=150,PanelItemW=112,PanelGap=6,PanelPad=9,PanelRowH=21,ModeSegW=73;const int PanelCols=2;
+        internal bool LightsOpen=>lightsOpen;
         void BuildLights()
         {
-            lightsBack=Box("Lights",Left-6,LightY2-11,NowW+12,LightY-LightY2+22,DeskKit.Panel);
-            lightsTitle=Text("Lights title",Left+2,LightY,60,15,13.5f,Amber,TextAlignmentOptions.MidlineLeft);lightsTitle.text=L.T("СВЕТ");
-            lights=Line("lights",Left+58,LightY,.54f,Strip.Align.Left);lights.PlateHeight=16;lights.Gap=5;lights.Fixed=SceneW;lights.MinScale=.58f;lights.Uniform=true;
-            lights2=Line("lights 2",Left+58,LightY2,.54f,Strip.Align.Left);lights2.PlateHeight=16;lights2.Gap=5;lights2.Fixed=SceneW;lights2.MinScale=.58f;lights2.Uniform=true;
-            var ids=DjLights.Ids;
-            for(int i=0;i<ids.Length;i++){string id=ids[i];var row=i<ScenesPerRow?lights:lights2;int at=row.Buttons.Count;row.Add(DjLights.Label(i),()=>DjLights.Request(id));int k=i;row.Plate(at).On=()=>(DjLights.Asked??DjLights.Active)==DjLights.Ids[k];row.Plate(at).Enabled=()=>DjLights.CanSet&&DjLights.Available(k);}
-            lights.Widths[ScenesPerRow]=ModeW;lights.Add(HallMusic.ModeLabel,()=>DjLights.NextMode()," ");lights.Plate(ScenesPerRow).Enabled=()=>DjLights.CanSetMode;modeChip=lights.AddChip(ScenesPerRow,62);
-            lightsNote=Text("Lights note",Left+64,LightY2,NowW-70,15,12.5f,Dim,TextAlignmentOptions.MidlineRight);
+            float right=W/2-20-back.Width-back.Gap;
+            lightsKey=Line("lights",right,H/2-24,.6f,Strip.Align.Right);lightsKey.PlateHeight=16;lightsKey.Fixed=LightsW;lightsKey.MinScale=.75f;
+            lightsKey.Add(LightsLabel(),ToggleLights,"L");lightsKey.Plate(0).On=()=>lightsOpen;
+            int n=DjLights.Ids.Length,rows=(n+PanelCols-1)/PanelCols;
+            float pw=PanelCols*PanelItemW+(PanelCols-1)*PanelGap+2*PanelPad,ph=PanelPad+rows*PanelRowH+10+16+PanelRowH+16+PanelPad;
+            float px=right-pw,top=H/2-24-8-4;
+            lightsPanel=new GameObject("Lights panel",typeof(RectTransform)).GetComponent<RectTransform>();lightsPanel.SetParent(layer,false);Place(lightsPanel,px,top-ph,pw,ph);
+            Box("Panel edge",-1,-1,pw+2,ph+2,new Color(.30f,.37f,.50f,1),lightsPanel);Box("Panel",0,0,pw,ph,new Color(.06f,.07f,.10f,.98f),lightsPanel);
+            float y=ph-PanelPad-PanelRowH/2;
+            for(int r=0;r<rows;r++,y-=PanelRowH)
+            {
+                var row=Line("lights panel "+(r+1),PanelPad,y,.54f,Strip.Align.Left,lightsPanel);row.PlateHeight=16;row.Gap=PanelGap;row.Fixed=PanelItemW;row.MinScale=.6f;row.Uniform=true;Keep(row);
+                for(int c=0;c<PanelCols&&r*PanelCols+c<n;c++){int k=r*PanelCols+c;string id=DjLights.Ids[k];row.Add(DjLights.Label(k),()=>PickScene(id));int at=row.Buttons.Count-1;row.Plate(at).On=()=>(DjLights.Asked??DjLights.Active)==DjLights.Ids[k];row.Plate(at).Enabled=()=>DjLights.CanSet&&DjLights.Available(k);}
+                lightRows.Add(row);
+            }
+            y+=PanelRowH/2-6;Box("Panel line",PanelPad,y,pw-2*PanelPad,1,new Color(.30f,.37f,.50f,.7f),lightsPanel);
+            y-=4+8;modeTitle=Text("Mode title",PanelPad,y,pw-2*PanelPad,14,12.5f,Dim,TextAlignmentOptions.MidlineLeft,lightsPanel);modeTitle.text=HallMusic.ModeLabel;
+            y-=8+PanelRowH/2;
+            modeRow=Line("lights mode",PanelPad,y,.54f,Strip.Align.Left,lightsPanel);modeRow.PlateHeight=16;modeRow.Gap=4;modeRow.Fixed=ModeSegW;modeRow.MinScale=.7f;modeRow.Uniform=true;Keep(modeRow);
+            for(int i=0;i<HallMusic.ModeIds.Length;i++){string id=HallMusic.ModeIds[i];modeRow.Add(HallMusic.ModeNames[i],()=>HallMusic.RequestMode(id));modeRow.Plate(i).On=()=>(HallMusic.AskedMode??HallMusic.Mode)==id;modeRow.Plate(i).Enabled=()=>DjLights.CanSetMode;}
+            y-=PanelRowH/2+8;lightsNote=Text("Lights note",PanelPad,y,pw-2*PanelPad,14,12.5f,Dim,TextAlignmentOptions.MidlineLeft,lightsPanel);lightsNote.enableAutoSizing=true;lightsNote.fontSizeMin=10.5f;lightsNote.fontSizeMax=12.5f;
+            lightsPanel.gameObject.SetActive(false);
         }
+        // The panel's rows live under it, not on the layer, yet are not list rows: the lists' refresh must not drop them.
+        void Keep(Strip st){rowStrips.Remove(st);strips.Add(st);}
+        string LightsLabel(){int i=System.Array.IndexOf(DjLights.Ids,DjLights.Asked??DjLights.Active);return L.T("Свет")+": "+(i>=0?DjLights.Label(i):"—");}
+        void PickScene(string id){int k=System.Array.IndexOf(DjLights.Ids,id);if(!DjLights.CanSet||k<0||!DjLights.Available(k))return;DjLights.Request(id);SetLights(false);}
+        void ToggleLights()=>SetLights(!lightsOpen);
+        void SetLights(bool open)
+        {
+            if(open==lightsOpen||!lightsPanel)return;
+            if(open&&!DjLights.Shown)return;
+            lightsOpen=open;lightsOpenedAt=Time.unscaledTime;lightsPanel.gameObject.SetActive(open);
+            if(open)
+            {
+                // Over everything; what lies under it takes no pointer while it is open (the stock controls read the mouse
+                // themselves, not through raycasts, so they are switched off, and on again on closing).
+                lightsPanel.SetAsLastSibling();
+                var own=new HashSet<MenuButton>(lightRows.SelectMany(r=>r.Buttons).Concat(modeRow.Buttons).Concat(lightsKey.Buttons));
+                foreach(var b in layer.GetComponentsInChildren<MenuButton>(false))if(!own.Contains(b)&&b.enabled){b.enabled=false;lightsMuted.Add(b);var ui=b.GetComponent<Button>();if(ui&&ui.enabled){ui.enabled=false;lightsMuted.Add(ui);}}
+                foreach(var s in layer.GetComponentsInChildren<MenuSlider>(false))if(s.enabled){s.enabled=false;lightsMuted.Add(s);}
+            }
+            else{foreach(var b in lightsMuted)if(b)b.enabled=true;lightsMuted.Clear();}
+            foreach(var row in lightRows)row.Lay();modeRow.Lay();
+        }
+        // Esc, L, or a click outside the panel and its button: closed. Answers true when it used the key.
+        bool LightsKeys()
+        {
+            if(Typing)return false;
+            if(Input.GetKeyDown(KeyCode.L)&&DjLights.Shown){ToggleLights();return true;}
+            if(!lightsOpen)return false;
+            if(SemiFunc.InputDown(InputKey.Back)){SetLights(false);return true;}
+            if(Input.GetMouseButtonDown(0)&&Time.unscaledTime-lightsOpenedAt>.15f&&!DeskKit.Over(lightsPanel)&&!DeskKit.Over((RectTransform)lightsKey.Buttons[0].transform)){SetLights(false);return true;}
+            return false;
+        }
+        string lightsSaid;
         void LightsFrame()
         {
-            bool shown=DjLights.Shown;DeskKit.Show(lightsBack,shown);DeskKit.Show(lightsTitle,shown);
-            foreach(var row in new[]{lights,lights2})for(int i=0;i<row.Buttons.Count;i++)
-            {
-                bool mode=row==lights&&i==ScenesPerRow,on=shown&&(!mode||DjLights.ModeShown);int scene=row==lights?i:ScenesPerRow+i;
-                if(row.Buttons[i].gameObject.activeSelf!=on)row.Show(i,on);
-                // Unavailable here: the press does nothing (DjLights asks only where the world lets the DJ).
-                var e=row.Buttons[i].GetComponent<MenuSelectableElement>();bool can=mode?DjLights.CanSetMode:DjLights.CanSet&&DjLights.Available(scene);if(e&&e.interactable!=(on&&can))e.interactable=on&&can;
-            }
-            // Ten equal scene plates in two rows, the music-reaction toggle at the end of the first; the reason, where the DJ may
-            // not choose (or the world has no 2.30.2 scenes), stands at the end of the second.
-            PaintChip(modeChip,DjLights.ModeName,DjLights.ModeShown&&DjLights.ModeOn,shown&&DjLights.ModeShown);
-            Set(lightsNote,shown&&!DjLights.CanSet?DjLights.Unavailable:shown&&!DjLights.MoreShown?DjLights.MoreUnavailable:"");
-            var r=lightsNote.rectTransform;float x=Left+58+lights2.Width+10;if(Mathf.Abs(r.anchoredPosition.x-x)>.5f){r.anchoredPosition=new Vector2(x,r.anchoredPosition.y);r.sizeDelta=new Vector2(W/2-20-x,r.sizeDelta.y);}
+            bool shown=DjLights.Shown;if(lightsKey.Buttons[0].gameObject.activeSelf!=shown)lightsKey.Show(0,shown);
+            if(!shown&&lightsOpen)SetLights(false);
+            string label=LightsLabel();if(label!=lightsSaid){lightsSaid=label;CabaretPauseMenu.SetAction(lightsKey.Buttons[0],label,ToggleLights);lightsKey.Lay();}
+            if(!lightsOpen)return;
+            foreach(var row in lightRows)for(int i=0;i<row.Buttons.Count;i++){var e=row.Buttons[i].GetComponent<MenuSelectableElement>();bool can=row.Plate(i).Enabled();if(e&&e.interactable!=can)e.interactable=can;}
+            bool modes=DjLights.ModeShown;DeskKit.Show(modeTitle,modes);for(int i=0;i<modeRow.Buttons.Count;i++)if(modeRow.Buttons[i].gameObject.activeSelf!=modes)modeRow.Show(i,modes);
+            Set(lightsNote,!DjLights.CanSet?DjLights.Unavailable:!DjLights.MoreShown?string.Join(", ",DjLights.Names.Skip(HallLightScenes.Classic))+": "+DjLights.MoreUnavailable:"");
         }
 
         // ---- the library and the queue: a window of rows each, the wheel moves it. (2.30 b) Rows as tall as the type
@@ -639,7 +683,10 @@ namespace StarlightCabaret
         {
             if(!popup||Current(MenuManager.instance)!=page)return;
             // Esc: the game's own pop-ups do not close by it; this one does (from the pause menu, back to it).
+            // (2.30.2) The lights panel takes Esc first, and while it is open nothing under it moves.
+            if(LightsKeys())return;
             if(Current(MenuManager.instance)==page&&!Typing&&SemiFunc.InputDown(InputKey.Back)){Close();return;}
+            if(lightsOpen){LightsFrame();return;}
             var m=DjDeck.Mixer;
             foreach(var k in knobs)Drive(k);
             // The stock labels size themselves to their words (a long name shrinks): once they have, all six take the
