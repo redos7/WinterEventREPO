@@ -16,6 +16,10 @@ jobs:
       - name: Package mod
         id: package
         run: python3 ci/package.py >> "$GITHUB_OUTPUT"
+        env:
+          # The site's server address lives in the repository variable, not in the repository.
+          SITE_SERVER_HOST: ${{ vars.SITE_SERVER_HOST }}
+          SITE_SERVER_PORT: ${{ vars.SITE_SERVER_PORT }}
       - uses: actions/upload-artifact@v4
         with:
           name: StarlightCabaret-${{ steps.package.outputs.version }}
@@ -23,7 +27,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       # (2.29 rc) The neutral Thunderstore zip (no server configured). Its artifact name never matches the site's
-      # promotion pattern StarlightCabaret-X.Y.Z, so only the site flavour above reaches download.site.test.
+      # promotion pattern StarlightCabaret-X.Y.Z, so only the site flavour above reaches the site.
       - uses: actions/upload-artifact@v4
         with:
           name: StarlightCabaret-${{ steps.package.outputs.version }}-thunderstore

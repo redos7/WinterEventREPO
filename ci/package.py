@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--build', action='store_true')
 # (2.29 rc) One packaging path, two flavours of the same DLL:
-#   site         dist/StarlightCabaret-<ver>.zip — as before, plus plugins/StarlightCabaret.server.json (ci/site-server.json),
+#   site         dist/StarlightCabaret-<ver>.zip — as before, plus plugins/StarlightCabaret.server.json (host from SITE_SERVER_HOST),
 #                so the operator's own download joins his server with no cfg edits;
 #   thunderstore dist/thunderstore/StarlightCabaret-<ver>.zip — neutral: no server, English README, CHANGELOG, no sidecar.
 parser.add_argument('--flavour', choices=('site', 'thunderstore', 'all'), default='all')
@@ -87,10 +87,20 @@ def package(out, readme, extras):
             archive.write(source, name)
 
 if args.flavour in ('site', 'all'):
-    sidecar = Path('ci/site-server.json')
-    server = json.loads(sidecar.read_text())
-    if not server.get('host') or not 1 <= int(server.get('port', 27000)) <= 65533:
-        raise SystemExit('ci/site-server.json needs "host" and a port 1-65533')
+    # The site's server address is not kept in the repository: CI passes it as the repository variable
+    # SITE_SERVER_HOST (and optional SITE_SERVER_PORT); locally SITE_SERVER_FILE may name a JSON file outside the repo
+    # with the shape of ci/site-server.example.json. Placeholder hosts are refused so a neutral build never ships as "site".
+    import os
+    if os.environ.get('SITE_SERVER_FILE'):
+        server = json.loads(Path(os.environ['SITE_SERVER_FILE']).read_text())
+    else:
+        server = dict(json.loads(Path('ci/site-server.example.json').read_text()), host=os.environ.get('SITE_SERVER_HOST', ''))
+        if os.environ.get('SITE_SERVER_PORT'): server['port'] = int(os.environ['SITE_SERVER_PORT'])
+    host = str(server.get('host', '')).strip().lower().rstrip('.')
+    if not host or host.split('.')[-1] in ('example', 'test', 'invalid', 'localhost') or not 1 <= int(server.get('port', 27000)) <= 65533:
+        raise SystemExit('site flavour: set SITE_SERVER_HOST (CI: repository variable) or SITE_SERVER_FILE; a real host and a port 1-65533')
+    sidecar = Path('dist/site-server.json'); sidecar.parent.mkdir(parents=True, exist_ok=True)
+    sidecar.write_text(json.dumps(server, indent=2) + '\n')
     package(Path('dist'), mod / 'README.md', [(sidecar, 'plugins/StarlightCabaret.server.json')])
 if args.flavour in ('thunderstore', 'all'):
     package(Path('dist/thunderstore'), mod / 'THUNDERSTORE_README.md', [(mod / 'CHANGELOG.md', 'CHANGELOG.md')])

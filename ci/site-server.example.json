@@ -1,5 +1,5 @@
 {
-  "host": "event.srv.test",
+  "host": "your-server.example",
   "port": 27000,
   "room": "",
   "name": ""
