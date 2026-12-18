@@ -96,7 +96,7 @@ check "command cross-origin -> 403"              bash -c "test \"\$(c $K -b $J -
 check "command with token reaches the panel"     bash -c "test \"\$(c $K -b $J -o /dev/null -w '%{http_code}' -H 'Origin: $U' -H 'X-Admin-Token: $CSRF' -d '{\"action\":\"bogus\"}' $U/admin/api/command)\" = 400"
 check "wrong Host is refused"                    bash -c "test \"\$(c $K -o /dev/null -w '%{http_code}' -H 'Host: evil.example' $U/admin/)\" = 403"
 check "hostname from --hostname is accepted"     bash -c "test \"\$(c $K --resolve starlight.test:443:$IP -o /dev/null -w '%{http_code}' https://starlight.test/admin/)\" = 200"
-for i in 1 2 3 4 5; do c $K -o /dev/null -H "Origin: $U" -H "X-Forwarded-For: 10.9.9.$i" --data-urlencode password=nope "$U/admin/login"; done
+for i in 1 2 3 4 5; do c $K -o /dev/null -H "Origin: $U" -H "X-Forwarded-For: 198.51.100.20$i" --data-urlencode password=nope "$U/admin/login"; done
 check "5 wrong tries (forged X-Forwarded-For) -> lockout, right password too" bash -c "test \"\$(c $K -o /dev/null -w '%{http_code}' -H 'Origin: $U' --data-urlencode 'password=$PW' $U/admin/login)\" = 429"
 check "ports 5090/5088/2019 closed from outside" bash -c "for p in 5090 5088 2019 5089; do if c curl -s --max-time 3 -o /dev/null http://$IP:\$p/; then echo open \$p; exit 1; fi; done"
 check "panel listens on 127.0.0.1:5090 only"     bash -c "s ss -ltnH | grep ':5090 ' | grep -q '127.0.0.1:5090' && ! s ss -ltnH | grep ':5090 ' | grep -vq '127.0.0.1'"
