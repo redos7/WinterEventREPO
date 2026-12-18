@@ -24,21 +24,32 @@ namespace StarlightCabaret
     {
         // What a scene sets, channel by channel.
         internal const int House = 0, Amber = 1, Candles = 2, Wash = 3, Key = 4, Garland = 5, Pools = 6, Tree = 7, Star = 8, Ambient = 9,
-            Back = 10, Follow = 11, Movers = 12, Ball = 13, Colour = 14, Flood = 15, Breathe = 16, Chase = 17, Channels = 18;
+            Back = 10, Follow = 11, Movers = 12, Ball = 13, Colour = 14, Flood = 15, Breathe = 16, Chase = 17,
+            // 2.30.2, the show rig (HallShowRig): moving heads over the stage and the dance floor, footlights, uplights on the
+            // walls' ribs, the blinders' swell on a drop, the audience washes. Emissive fittings and beam meshes, no real lights.
+            Heads = 18, Foot = 19, Up = 20, Blinder = 21, Crowd = 22, Channels = 23;
         // The hall's own lamps: what «Яркость зала» turns down. The stage's light and the fixtures of a show are not.
-        static readonly bool[] Dimmable = { true, true, true, true, false, true, true, true, false, false, false, false, false, false, true, true, false, false };
-        internal static readonly string[] Ids = { "evening", "concert", "cinema", "dance", "slow_dance", "full_light" };
-        internal static readonly string[] Names = { L.T("Вечер"), L.T("Концерт"), L.T("Кино"), L.T("Танцы"), L.T("Медленный танец"), L.T("Полный свет") };
-        internal static readonly string[] Hints = { L.T("обычный свет вечера"), L.T("сцена в свете, пушка на ведущем"), L.T("зал гаснет для экрана"), L.T("лучи и зеркальный шар"), L.T("полумрак и свечи"), L.T("для объявлений и наград") };
+        static readonly bool[] Dimmable = { true, true, true, true, false, true, true, true, false, false, false, false, false, false, true, true, false, false, false, false, true, false, true };
+        internal static readonly string[] Ids = { "evening", "concert", "cinema", "dance", "slow_dance", "full_light", "disco", "club", "romance", "show" };
+        internal static readonly string[] Names = { L.T("Вечер"), L.T("Концерт"), L.T("Кино"), L.T("Танцы"), L.T("Медленный танец"), L.T("Полный свет"), L.T("Дискотека"), L.T("Клуб"), L.T("Романтика"), L.T("Шоу") };
+        internal static readonly string[] Hints = { L.T("обычный свет вечера"), L.T("сцена в свете, пушка на ведущем"), L.T("зал гаснет для экрана"), L.T("лучи и зеркальный шар"), L.T("полумрак и свечи"), L.T("для объявлений и наград"),
+            L.T("шар и цветные лучи, весело"), L.T("темно, яркие лучи, вспышка на дропе"), L.T("тёплый полумрак, свечи, медленные лучи"), L.T("сцена ярко, зал в темноте, пушка на микрофоне") };
+        /// The first six are what every world and every client since 2.19 knows; the rest only a world listing `hall_scenes_more`.
+        internal const int Classic = 6;
         static readonly float[][] Looks =
         {
-            //          House Amber Cand  Wash  Key   Garl  Pool  Tree  Star  Amb   Back  Foll  Movr  Ball  Colr  Flood Brth  Chase
-            new float[]{ 1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    0,    0,    0,    0,    0,    0,    0,    0 },   // evening
-            new float[]{ .06f, 0,    .60f, 1.6f, 1.8f, .45f, .28f, .45f, 1,    .55f, 1,    1,    0,    0,    0,    0,    1,    0 },   // concert
-            new float[]{ .02f, 0,    .55f, 0,    0,    .08f, .08f, .18f, .05f, .40f, 0,    0,    0,    0,    0,    0,    0,    0 },   // cinema
-            new float[]{ .03f, 0,    .45f, .30f, .20f, 1,    .35f, .40f, .50f, .50f, 0,    0,    1,    1,    0,    0,    0,    1 },   // dance
-            new float[]{ .22f, .15f, 1.5f, .35f, .30f, .55f, .35f, .70f, .60f, .65f, 0,    0,    0,    0,    1,    0,    .6f,  0 },   // slow dance
-            new float[]{ 2.2f, 2.6f, 1,    1.3f, 1.1f, 1,    1.25f, 1,   1,    1.35f, 0,   0,    0,    0,    0,    1,    0,    0 },   // full light
+            //          House Amber Cand  Wash  Key   Garl  Pool  Tree  Star  Amb   Back  Foll  Movr  Ball  Colr  Flood Brth  Chase  Heads Foot  Up    Blind Crowd
+            new float[]{ 1,    1,    1,    1,    1,    1,    1,    1,    1,    1,    0,    0,    0,    0,    0,    0,    0,    0,     0,    .40f, .35f, 0,    0 },     // evening
+            new float[]{ .06f, 0,    .60f, 1.6f, 1.8f, .45f, .28f, .45f, 1,    .55f, 1,    1,    0,    0,    0,    0,    1,    0,     .55f, 1,    .45f, 0,    .15f },  // concert
+            new float[]{ .02f, 0,    .55f, 0,    0,    .08f, .08f, .18f, .05f, .40f, 0,    0,    0,    0,    0,    0,    0,    0,     0,    0,    0,    0,    0 },     // cinema
+            new float[]{ .03f, 0,    .45f, .30f, .20f, 1,    .35f, .40f, .50f, .50f, 0,    0,    1,    1,    0,    0,    0,    1,     .70f, .35f, .70f, 0,    .30f },  // dance
+            new float[]{ .22f, .15f, 1.5f, .35f, .30f, .55f, .35f, .70f, .60f, .65f, 0,    0,    0,    0,    1,    0,    .6f,  0,     .25f, .40f, .50f, 0,    .20f },  // slow dance
+            new float[]{ 2.2f, 2.6f, 1,    1.3f, 1.1f, 1,    1.25f, 1,   1,    1.35f, 0,   0,    0,    0,    0,    1,    0,    0,     0,    .60f, .80f, 0,    .40f },  // full light
+            // 2.30.2
+            new float[]{ .02f, 0,    .40f, .25f, .25f, 1,    .30f, .45f, .60f, .50f, 0,    0,    1,    1,    0,    0,    0,    1,     1,    .50f, 1,    .35f, .55f },  // disco
+            new float[]{ 0,    0,    .22f, .08f, .10f, .25f, .08f, .22f, .30f, .32f, 0,    0,    1,    0,    0,    0,    0,    .5f,   1,    0,    .70f, 1,    0 },     // club
+            new float[]{ .10f, .08f, 1.8f, .30f, .25f, .50f, .40f, .80f, .70f, .60f, 0,    0,    0,    0,    .80f, 0,    .40f, 0,     1,    .60f, 1,    0,    .55f },  // romance
+            new float[]{ .02f, 0,    .35f, 1.9f, 2.1f, .30f, .12f, .35f, 1,    .45f, 1,    1,    0,    0,    0,    0,    0,    0,     .60f, 1,    .35f, 0,    0 },     // show
         };
         internal const float FadeSeconds = 2.5f, BrightnessSeconds = 1f, FilmHold = 4f;
 
@@ -109,9 +120,11 @@ namespace StarlightCabaret
             }
             try { Fixtures(); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Hall light fixtures unavailable: " + e.GetType().Name + " " + e.Message); }
+            try { gameObject.AddComponent<HallShowRig>(); }
+            catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Hall show rig unavailable: " + e.GetType().Name + " " + e.Message); }
             Debug.Log("[Starlight Cabaret] Hall light scenes: " + lamps.Count + " hall lamps (" + string.Join(", ", lamps.GroupBy(x => x.Channel).Select(g => g.Count() + " " + ChannelName(g.Key))) + "), " + Rigs + " scene fixtures");
         }
-        static string ChannelName(int c) => new[] { "house", "amber", "candles", "wash", "key", "garland", "pools", "tree", "star", "ambient", "back", "follow", "movers", "ball", "colour", "flood", "breathe", "chase" }[c];
+        static string ChannelName(int c) => new[] { "house", "amber", "candles", "wash", "key", "garland", "pools", "tree", "star", "ambient", "back", "follow", "movers", "ball", "colour", "flood", "breathe", "chase", "heads", "foot", "up", "blinder", "crowd" }[c];
 
         void LateUpdate()
         {
@@ -161,6 +174,10 @@ namespace StarlightCabaret
             var lights = world["hall_lights"] as JObject;
             Supported = lights != null;
             string scene = (string)lights?["scene"];
+            // 2.30.2: a scene of the four new ones comes as `look` (the world's `scene` is then the nearest of the six, for clients
+            // before 2.30.2, which fall back to that; one that knew no scene at all would take the evening's).
+            string look = (string)lights?["look"];
+            if (look != null && Array.IndexOf(Ids, look) >= 0) scene = look;
             if (Array.IndexOf(Ids, scene) < 0) scene = "evening";
             Scene = scene; ScreenAuto = (bool?)lights?["screen_auto"] == true;
             Brightness = Mathf.Clamp((int?)lights?["brightness"] ?? 100, 20, 100);
@@ -191,6 +208,8 @@ namespace StarlightCabaret
         /// The players' ambient under the hall's roof, for the scene (CabaretPlugin sets the game's ambient with it).
         internal static Color Indoors(Color c) => instance ? c * instance.ambient : c;
         internal static float Level(int channel) => instance ? instance.level[channel] : Looks[0][channel];
+        /// The hall is drawn (the venue is not hidden).
+        internal static bool Visible => !instance || instance.hall == null || instance.hall.Visible;
         /// FestiveLights' sprites, by where they are: 1 a garland of the hall, 2 the tree, 3 the star over the stage, 4 a
         /// chandelier's glow; 0 the rest of the estate (left alone).
         internal static byte Group(int kind, Vector3 at, bool chandelier)
@@ -228,7 +247,11 @@ namespace StarlightCabaret
         internal static bool CanSetScene { get { string role = HallMusic.Role; return Supported && (role == "host" || role == "dj" && DjAllowed); } }
         internal static readonly string DjUnavailable = L.T("Этот сервер ещё не даёт диджею менять свет");
         /// Ask the world for a scene (one of Ids).
-        internal static void RequestScene(string id) { if (CanSetScene && Array.IndexOf(Ids, id) >= 0) Request("scene", id); }
+        internal static void RequestScene(string id) { if (CanSetScene && Available(id)) Request("scene", id); }
+        /// 2.30.2: the world takes the four new scenes (it lists `hall_scenes_more`); on an older world they stand unavailable.
+        internal static bool MoreScenes => NativeCabaretClient.Implements("hall_scenes_more");
+        internal static bool Available(string id) { int i = Array.IndexOf(Ids, id); return i >= 0 && (i < Classic || MoreScenes); }
+        internal static readonly string MoreUnavailable = L.T("нужен сервер 2.30.2");
         /// The scene asked for and not yet confirmed by the world, else null.
         internal static string AskedScene => pending.TryGetValue("scene", out var s) ? (string)s : lastChange?["scene"] != null && Time.unscaledTime - lastSent < 3 && (string)lastChange["scene"] != Scene ? (string)lastChange["scene"] : null;
         static void Flush()
@@ -257,9 +280,9 @@ namespace StarlightCabaret
             string asked = AskedScene;
             for (int i = 0; i < Ids.Length; i++)
             {
-                int pick = i; bool on = Ids[i] == Scene;
-                string text = (on ? "▶ " : "") + Names[i] + " — " + Hints[i] + (asked == Ids[i] ? " …" : "");
-                lines.Add((text, on ? none : new (string, UnityAction)[] { (L.T("Включить"), () => { RequestScene(Ids[pick]); refresh(); }) }));
+                int pick = i; bool on = Ids[i] == Scene, can = Available(Ids[i]);
+                string text = (on ? "▶ " : "") + Names[i] + " — " + (can ? Hints[i] : MoreUnavailable) + (asked == Ids[i] ? " …" : "");
+                lines.Add((text, on || !can ? none : new (string, UnityAction)[] { (L.T("Включить"), () => { RequestScene(Ids[pick]); refresh(); }) }));
             }
             // «Свет под музыку»: calm, lively, off (HallMusic), on a world that keeps it.
             if (HallMusic.ModeSupported)

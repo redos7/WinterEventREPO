@@ -2344,6 +2344,10 @@
    "ru": "Повтор: нет",
    "en": "Repeat: off"
   },
+  "djdesk.fecbc83c": {
+   "ru": "Медл. танец",
+   "en": "Slow dance"
+  },
   "djhud.11addda1": {
    "ru": "Пик",
    "en": "Peak"
@@ -2732,6 +2736,10 @@
    "ru": "румяный",
    "en": "toasty"
   },
+  "halllightscenes.0a7c9dbb": {
+   "ru": "шар и цветные лучи, весело",
+   "en": "mirror ball and coloured beams, lively"
+  },
   "halllightscenes.0b48cc87": {
    "ru": "выключен",
    "en": "off"
@@ -2752,9 +2760,17 @@
    "ru": "лучи и зеркальный шар",
    "en": "beams and the mirror ball"
   },
+  "halllightscenes.2bcb6b1a": {
+   "ru": "сцена ярко, зал в темноте, пушка на микрофоне",
+   "en": "stage bright, hall dark, follow spot on the microphone"
+  },
   "halllightscenes.377dbeca": {
    "ru": "Яркость зала: ",
    "en": "Hall brightness: "
+  },
+  "halllightscenes.4af02c4b": {
+   "ru": "Шоу",
+   "en": "Show"
   },
   "halllightscenes.539f03cb": {
    "ru": "Медленный танец",
@@ -2780,6 +2796,10 @@
    "ru": "Этот сервер ещё не умеет менять свет в зале",
    "en": "This server can't change the hall lights yet"
   },
+  "halllightscenes.8258a5c6": {
+   "ru": "темно, яркие лучи, вспышка на дропе",
+   "en": "dark, vivid beams, a blinder swell on the drop"
+  },
   "halllightscenes.84ebec9b": {
    "ru": "зал гаснет для экрана",
    "en": "the hall goes dark for the screen"
@@ -2800,13 +2820,25 @@
    "ru": "Полный свет",
    "en": "Full light"
   },
+  "halllightscenes.b1d01562": {
+   "ru": "Дискотека",
+   "en": "Disco"
+  },
   "halllightscenes.b7a84950": {
    "ru": "Этот сервер ещё не даёт диджею менять свет",
    "en": "This server does not let the DJ change the lights yet"
   },
+  "halllightscenes.bb22f754": {
+   "ru": "нужен сервер 2.30.2",
+   "en": "needs a 2.30.2 server"
+  },
   "halllightscenes.bbbf3850": {
    "ru": "включён",
    "en": "on"
+  },
+  "halllightscenes.bfa8195b": {
+   "ru": "Романтика",
+   "en": "Romance"
   },
   "halllightscenes.c1d2e7ed": {
    "ru": "Вечер",
@@ -2823,6 +2855,14 @@
   "halllightscenes.d448ac08": {
    "ru": "Свет меняется не чаще раза в секунду",
    "en": "The lights change at most once a second"
+  },
+  "halllightscenes.e23cb682": {
+   "ru": "Клуб",
+   "en": "Club"
+  },
+  "halllightscenes.e65f5dfa": {
+   "ru": "тёплый полумрак, свечи, медленные лучи",
+   "en": "warm half-light, candles, slow beams"
   },
   "halllightscenes.fd38d760": {
    "ru": "Танцы",

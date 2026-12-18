@@ -45,6 +45,8 @@ namespace StarlightCabaret
         internal bool Music { get; private set; }
         /// 0..1, how loud the programme has been over the last seconds (-42 to -14 dBFS).
         internal float Energy { get; private set; }
+        /// (2.30.2) The loudness over ~0.16 s on Energy's scale: the show rig's blinders hear a drop with it.
+        internal float Loud => Clamp01((fastDb + 42f) / 28f);
         /// 0..1, how much the lights follow the music now: up over 1.5 s once a beat is found, down within 0.6 s.
         internal float Activity { get; private set; }
         /// Counts the look's changes; StepAt is when the last one began (Clock seconds).
