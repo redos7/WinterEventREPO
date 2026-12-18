@@ -46,3 +46,21 @@
 > No such brightness
 = Этот сервер ещё не даёт диджею менять свет
 > This server does not let the DJ change the lights yet
+= Дискотека
+> Disco
+= Клуб
+> Club
+= Романтика
+> Romance
+= Шоу
+> Show
+= шар и цветные лучи, весело
+> mirror ball and coloured beams, lively
+= темно, яркие лучи, вспышка на дропе
+> dark, vivid beams, a blinder swell on the drop
+= тёплый полумрак, свечи, медленные лучи
+> warm half-light, candles, slow beams
+= сцена ярко, зал в темноте, пушка на микрофоне
+> stage bright, hall dark, follow spot on the microphone
+= нужен сервер 2.30.2
+> needs a 2.30.2 server
