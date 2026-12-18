@@ -607,6 +607,9 @@ namespace StarlightCabaret
         void HideSelection()
         {
             foreach(var box in FindObjectsOfType<MenuSelectionBox>())foreach(var g in box.GetComponentsInChildren<Graphic>(true))if(g.enabled){g.enabled=false;if(!hiddenSelection.Contains(g))hiddenSelection.Add(g);}
+            // (2.30.1) The menu draws a second copy of that frame on top (it follows the active box's place and colour):
+            // the blue box that stayed round the hovered slider. Off as well, given back with the rest.
+            foreach(var top in FindObjectsOfType<MenuSelectionBoxTop>())foreach(var g in top.GetComponentsInChildren<Graphic>(true))if(g.enabled){g.enabled=false;if(!hiddenSelection.Contains(g))hiddenSelection.Add(g);}
         }
         void Wire()
         {
