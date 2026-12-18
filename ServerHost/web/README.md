@@ -12,25 +12,28 @@ endpoints the page reads. Everything else on the page is static.
 | `assets/js/site.js` | strings, art manifest, operator info, live status polling, copy buttons, lightbox, snowfall |
 | `assets/i18n/ru.json`, `en.json` | every string of the page, one file per language (same keys) |
 | `assets/fonts/` | WOFF2 subsets of the mod's OFL fonts, renamed (OFL 1.1), licences in `OFL.txt` |
-| `assets/img/` | favicon, copy icon, the placeholder hero drawing |
-| `assets/art/` | art and screenshots + `manifest.json` (delivered separately; the page works without it) |
+| `assets/img/` | favicon, copy icon |
+| `assets/art/` | art and screenshots (WebP + JPEG fallback) + `manifest.json`; the hero is linked from `index.html` directly |
 | `tools/dev-server.py` | local preview with a fake API |
 | `tools/make-fonts.py` | rebuilds `assets/fonts/` from `Mod/FestiveFonts/` |
 
 ## Data the page reads (all relative URLs, same origin)
 
-- `GET /api/public/status` — schema 1 (documented with the web server that serves it). The page shows only: online/offline,
-  players now / capacity, the names as chips when `players.names_public` is true, «an evening is on» from
-  `evening.running`, and the join address (`server.address`, `server.port`, `server.room` if present). Other fields are
-  ignored. Polled every 5 s while visible and online, 15 s while the world is offline, 60 s while the tab is hidden;
-  on errors 5 → 10 → 20 → 40 → 60 s. If it never answers, the page says so and keeps the rest readable.
+- `GET /api/public/status` — schema 1 (documented with the web server that serves it). The live block shows online/offline,
+  server name and join address, players now / capacity, room, uptime, version; when `players.names_public` is true, a
+  table of players (name, role badge for host/DJ/operator, team colour, where, score — phones get compact rows); during an
+  evening, the team scoreboard and the time it started; and what is on the hall screen when something plays. Missing
+  values show as «—». Polled every 5 s while visible and online, 15 s while the world is offline, 60 s while the tab is
+  hidden; on errors (and 429) 5 → 10 → 20 → 40 → 60 s, keeping the last good state. If it never answers, the page says so.
 - `GET /api/public/info` — operator text from `/etc/starlight/web.json`: `display_name`, `description_ru`,
   `description_en`, `site`, `discord` (and optionally `thunderstore`, a direct package link). Missing → defaults.
-- `assets/art/manifest.json` — optional:
-  `{"hero": E, "features": [{"key": "stage|karaoke|quests|train|snow|shop|lights|screen|costumes", ...E}], "screens": [E...], "skins": [E + "name_ru"/"name_en"]}`
-  where `E` is `"file.webp"` or `{"webp"|"file": "...", "jpg"|"fallback": "...", "w": 1600, "h": 900, "alt_ru", "alt_en",
-  "caption_ru", "caption_en", "thumb"}`; paths are relative to `assets/art/`. Without a manifest the page shows drawn
-  placeholders of the same size, so nothing moves when art arrives.
+- `assets/art/manifest.json` (v1, see `assets/art/LICENSE.md`): `features[]` by key (`stage-dj`, `karaoke`, `quests`, `train`,
+  `lights`, `snow` — the six cards), `screens[]` (gallery + lightbox; short captions come from the strings `shot.<key>`),
+  `skins_strip` (the line-up banner) and `skins[]` (portraits with `name` and `role {en, ru}`). Each entry: `file` (WebP),
+  `fallback` (JPEG), `width`, `height`, `alt {en, ru}`. All images below the hero load lazily.
+
+On purpose the page says little about the map: six feature cards with one-line copy, hand-picked screenshots without
+aerial views, no list of places or quests — the estate is for discovering in game.
 
 Server data always goes into the page as text (never HTML); team/colour values are validated; links from `info` must be
 `http(s)://`. A strict Content-Security-Policy (`'self'` only) is set in the page; the web server should add the usual
@@ -41,7 +44,7 @@ headers (HSTS when on HTTPS, `X-Frame-Options: DENY`, `X-Content-Type-Options: n
 ```sh
 python3 ServerHost/web/tools/dev-server.py                 # http://127.0.0.1:8099/  — an evening, 20 players
 python3 ServerHost/web/tools/dev-server.py --mode offline   # world not running
-# modes: evening | quiet | hidden (names private, password) | offline | error (503) | down (no answer)
+# modes: evening (teams, screen) | quiet (4 players) | hidden (names private) | offline | error (503) | down (no answer)
 # switch while running: http://127.0.0.1:8099/__dev/mode?set=hidden ;  --no-info: no operator info
 # --art <folder>: serve assets/art/ from another folder (e.g. art in progress)
 ```
@@ -50,6 +53,6 @@ Language: browser language (ru/uk/be/kk → Russian, otherwise English), the RU/
 
 ## Budget
 
-First load without art ≈ 140 KB (HTML + CSS + JS + one strings file + three fonts ≈ 50 KB + the placeholder SVG).
-Images below the hero are lazy. Layout shift measured 0 at 390×844 and 1440×900. With `prefers-reduced-motion` there is
+First load ≈ 0.7 MB at 1440×900 and ≈ 0.45 MB at 390×844 (HTML + CSS + JS + strings + three fonts ≈ 140 KB, the hero WebP,
+and the lazy images the browser fetches near the first screen); the whole page with every image ≈ 1.5 MB. Images below the hero are lazy. Layout shift measured 0 at 390×844 and 1440×900. With `prefers-reduced-motion` there is
 no snowfall, no parallax and no transitions; the snowfall also stops when the hero is off screen or the tab is hidden.

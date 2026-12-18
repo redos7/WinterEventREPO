@@ -4,7 +4,13 @@
   "name": "Winter Estate · Example",
   "address": "event.example.org",
   "port": 27000,
+  "room": "Starlight Hall",
+  "version": {
+   "mod": "2.30.3",
+   "world": "b1590fc"
+  },
   "online": true,
+  "uptime_s": 12300,
   "capacity": 60,
   "password_protected": false
  },
@@ -13,69 +19,227 @@
   "names_public": true,
   "list": [
    {
-    "name": "Petya"
+    "name": "Petya",
+    "role": "guest",
+    "team": {
+     "name": "Северное сияние",
+     "color": "#4fd8bd"
+    },
+    "where": "room",
+    "score": 4
    },
    {
-    "name": "Snegurka"
+    "name": "Snegurka",
+    "role": "guest",
+    "team": {
+     "name": "Gingerbread",
+     "color": "#f0a04b"
+    },
+    "where": "room",
+    "score": 0
    },
    {
-    "name": "Marina_K"
+    "name": "Marina_K",
+    "role": "guest",
+    "team": {
+     "name": "Красный бархат",
+     "color": "#e0566f"
+    },
+    "where": "hall",
+    "score": 2
    },
    {
-    "name": "Ded Moroz"
+    "name": "Ded Moroz",
+    "role": "host",
+    "team": null,
+    "where": "hall",
+    "score": 0
    },
    {
-    "name": "Lumi"
+    "name": "Lumi",
+    "role": "guest",
+    "team": {
+     "name": "Северное сияние",
+     "color": "#4fd8bd"
+    },
+    "where": "room",
+    "score": 0
    },
    {
-    "name": "Kaspar"
+    "name": "Kaspar",
+    "role": "dj",
+    "team": null,
+    "where": "hall",
+    "score": 0
    },
    {
-    "name": "Olya ❄"
+    "name": "Olya ❄",
+    "role": "guest",
+    "team": {
+     "name": "Красный бархат",
+     "color": "#e0566f"
+    },
+    "where": "train",
+    "score": 6
    },
    {
-    "name": "night_owl"
+    "name": "night_owl",
+    "role": "operator",
+    "team": null,
+    "where": "hall",
+    "score": 0
    },
    {
-    "name": "Тимофей"
+    "name": "Тимофей",
+    "role": "guest",
+    "team": {
+     "name": "Северное сияние",
+     "color": "#4fd8bd"
+    },
+    "where": "hall",
+    "score": 2
    },
    {
-    "name": "Alba"
+    "name": "Alba",
+    "role": "guest",
+    "team": {
+     "name": "Gingerbread",
+     "color": "#f0a04b"
+    },
+    "where": "room",
+    "score": 12
    },
    {
-    "name": "Vanya"
+    "name": "Vanya",
+    "role": "guest",
+    "team": {
+     "name": "Красный бархат",
+     "color": "#e0566f"
+    },
+    "where": "hall",
+    "score": 6
    },
    {
-    "name": "Ksyu"
+    "name": "Ksyu",
+    "role": "guest",
+    "team": {
+     "name": "Snowflakes",
+     "color": "#8fb3ff"
+    },
+    "where": "hall",
+    "score": 12
    },
    {
-    "name": "Bram the Baker"
+    "name": "Gingersnap",
+    "role": "guest",
+    "team": {
+     "name": "Северное сияние",
+     "color": "#4fd8bd"
+    },
+    "where": "hall",
+    "score": 2
    },
    {
-    "name": "Frosty"
+    "name": "Dasha",
+    "role": "guest",
+    "team": {
+     "name": "Gingerbread",
+     "color": "#f0a04b"
+    },
+    "where": "hall",
+    "score": 0
    },
    {
-    "name": "Ира"
+    "name": "frosty_fox",
+    "role": "guest",
+    "team": {
+     "name": "Красный бархат",
+     "color": "#e0566f"
+    },
+    "where": "train",
+    "score": 12
    },
    {
-    "name": "Sasha"
+    "name": "Lev",
+    "role": "guest",
+    "team": {
+     "name": "Snowflakes",
+     "color": "#8fb3ff"
+    },
+    "where": "hall",
+    "score": 6
    },
    {
-    "name": "otto-wind"
+    "name": "Mochi",
+    "role": "guest",
+    "team": {
+     "name": "Северное сияние",
+     "color": "#4fd8bd"
+    },
+    "where": "hall",
+    "score": 4
    },
    {
-    "name": "Polina"
+    "name": "Sasha B.",
+    "role": "guest",
+    "team": {
+     "name": "Gingerbread",
+     "color": "#f0a04b"
+    },
+    "where": "room",
+    "score": 12
    },
    {
-    "name": "Glasswater"
+    "name": "Ira",
+    "role": "guest",
+    "team": {
+     "name": "Красный бархат",
+     "color": "#e0566f"
+    },
+    "where": "hall",
+    "score": 2
    },
    {
-    "name": "Mike"
+    "name": "Noël",
+    "role": "guest",
+    "team": {
+     "name": "Snowflakes",
+     "color": "#8fb3ff"
+    },
+    "where": "train",
+    "score": 8
    }
   ]
  },
  "evening": {
-  "running": true
+  "running": true,
+  "started_at": "2026-12-18T19:05:00Z",
+  "teams": [
+   {
+    "name": "Северное сияние",
+    "color": "#4fd8bd",
+    "score": 12
+   },
+   {
+    "name": "Gingerbread",
+    "color": "#f0a04b",
+    "score": 24
+   },
+   {
+    "name": "Красный бархат",
+    "color": "#e0566f",
+    "score": 28
+   },
+   {
+    "name": "Snowflakes",
+    "color": "#8fb3ff",
+    "score": 26
+   }
+  ],
+  "screen": {
+   "source": "youtube",
+   "title": "Frank Sinatra — Let It Snow! Let It Snow! Let It Snow!"
+  }
  },
- "generated_at": "2026-12-18T21:40:00Z"
+ "generated_at": "2026-12-18T21:30:00Z"
 }
