@@ -2,6 +2,41 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.30.2: новый свет в зале, сцены «Дискотека», «Клуб», «Романтика», «Шоу», кнопка света у диджея — обновиться рекомендуется
+
+**Обновиться рекомендуется.** Клиенты 2.30.0 и 2.30.1 продолжают работать на новом сервере: вместо четырёх новых сцен
+они видят ближайшую классическую («Дискотека» и «Клуб» — как «Танцы», «Романтика» — как «Медленный танец», «Шоу» — как
+«Концерт»). Клиенты 2.29 и старше по-прежнему должны обновиться (см. 2.30.0). Замените DLL — адрес сервера в cfg сохраняется.
+
+**Что нового.**
+- **Световой риг в зале** в латунной оправе, в цветах поместья: 9 вращающихся голов (5 на латунной штанге перед порталом
+  сцены, 4 на кольце вокруг зеркального шара), 9 рамп по краю сцены, 6 подсветок у подножия стеклянных стен, 2 блайндера
+  на колонках, 2 заливки зала у входа. Головы ходят в такт музыке, цвета — по сцене; блайндеры один раз мягко вспыхивают
+  на первом громком такте после паузы (не чаще раза в 12 с, без стробоскопа). Это не настоящие источники света, а
+  светящаяся геометрия: 3 объекта, около 2 вызовов отрисовки, без теней. На минимальной графике — только линзы.
+- **Четыре новые сцены:** «Дискотека» (шар, радужные головы), «Клуб» (темно, насыщенные веера лучей над залом, вспышки на
+  дропах), «Романтика» (тёплые медленные проводки, свечи), «Шоу» (сцена ярко, зал темный, пушка на микрофоне). Ставят
+  ведущий и диджей. **Нужен сервер 2.30.2** — на старом сервере эти кнопки серые с подписью «нужен сервер 2.30.2».
+- **Пульт ведущего:** классические 6 сцен в первом ряду, новые 4 + яркость + экран во втором; в очереди 5 строк.
+- **Пульт диджея:** свет переехал в кнопку «Свет: <сцена>» в шапке слева от «Назад» (клавиша L). Она открывает панель с
+  10 сценами (активная горит зелёным) и «Свет под музыку»: Спокойно / Живо / Выкл. Сцена применяется и закрывает панель;
+  закрывают её также Esc, щелчок мимо, L или та же кнопка. В библиотеке и очереди теперь по 5 строк.
+
+**Известное / не проверено.** Навигация геймпадом внутри панели света и клавиши Esc/L в панели в игре не нажимались
+(проверено щелчками). Стоимость на слабом ПК не измерена (на стенде риг добавляет около 2 вызовов отрисовки).
+
+**What's new (English) — update recommended.** 2.30.2: a show rig in the hall (9 moving heads on brass bars, footlights,
+uplights on the glass walls, 2 blinders, audience washes) beat-locked to the music, in the scene's colours; emissive
+geometry, not real lights (3 renderers, ~2 draw calls, no shadows; lenses only on the lowest graphics); the blinders swell
+once on the first loud beats after a break, at most every 12 s, no strobe. Four new hall scenes — Disco, Club, Romance,
+Show — for the host and the DJ; they **need the 2.30.2 server** (on an older server the buttons are greyed with «needs a
+2.30.2 server»). The DJ's lights moved into a header button «Lights: <scene>» left of Back (key L) that opens a panel with
+the 10 scenes and the music reaction (Calm / Lively / Off); library and queue show 5 rows. 2.30.0/2.30.1 clients keep
+working on the new server and see the nearest classic scene instead of a new one (Disco/Club → Dancing, Romance → Slow
+dance, Show → Concert); 2.29 or older must still update (see 2.30.0). Replace the DLL; your server address is kept.
+Known: gamepad navigation and the Esc/L keys inside the lights panel not exercised in game (clicked through); cost on a
+weak PC not measured.
+
 ## 2.30.1: караоке, исправленный пульт диджея, VK на сервере — ОБНОВЛЕНИЕ ОБЯЗАТЕЛЬНО
 
 **Обновитесь до 2.30.1 обязательно** (как и для 2.30.0: со старым 2.29 на новом сервере не видно третьих стульев, сидящие
