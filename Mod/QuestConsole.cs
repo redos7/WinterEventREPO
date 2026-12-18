@@ -16,7 +16,7 @@ namespace StarlightCabaret
     // by a player who has the role; the server checks the role again on every command.
     internal sealed partial class QuestConsole : MonoBehaviour
     {
-        internal enum Section{Evening,People,Stage,Scores,Shop,Camera,Rooms}
+        internal enum Section{Evening,People,Stage,Scores,Shop,Camera,Rooms,Karaoke}
         static readonly HarmonyLib.AccessTools.FieldRef<MenuPage,MenuPage> Under=HarmonyLib.AccessTools.FieldRefAccess<MenuPage,MenuPage>("pageUnderThisPage");
         static readonly HarmonyLib.AccessTools.FieldRef<MenuManager,MenuPage> Current=HarmonyLib.AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
         // Menu units: the panel takes nearly all of the menu canvas (about 720 by 405).
@@ -94,6 +94,8 @@ namespace StarlightCabaret
             if(host&&ShopSupported)choices.Add((Section.Shop,L.T("Лавка")));
             // 2.30: every quest room's live picture, for the host only (after the others: their number keys stay).
             if(host)choices.Add((Section.Rooms,L.T("Комнаты")));
+            // 2.31: the karaoke evening, on a world that has it.
+            if(host&&Karaoke.Supported)choices.Add((Section.Karaoke,L.T("Караоке")));
             float x=150;
             foreach(var (s,label) in choices)
             {
@@ -115,11 +117,12 @@ namespace StarlightCabaret
                 case Section.Scores:BuildScores(r);break;
                 case Section.Shop:BuildShop(r);break;
                 case Section.Rooms:BuildRooms(r);break;
+                case Section.Karaoke:BuildKaraoke(r);break;
                 default:BuildCamera(r);break;
             }
             return r;
         }
-        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,L.T("Вечер")},{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")},{Section.Rooms,L.T("Комнаты")}};
+        static readonly Dictionary<Section,string> Names=new Dictionary<Section,string>{{Section.Evening,L.T("Вечер")},{Section.People,L.T("Люди")},{Section.Stage,L.T("Сцена")},{Section.Scores,L.T("Очки")},{Section.Shop,L.T("Лавка")},{Section.Camera,L.T("Камеры")},{Section.Karaoke,L.T("Караоке")},{Section.Rooms,L.T("Комнаты")}};
         internal void Show(Section s)
         {
             if(DeskField.Typing!=null)DeskField.Typing.Focus(false);
@@ -161,6 +164,7 @@ namespace StarlightCabaret
                 case Section.Scores:FrameScores();break;
                 case Section.Shop:FrameShop();break;
                 case Section.Rooms:FrameRooms();break;
+                case Section.Karaoke:FrameKaraoke();break;
                 default:FrameCamera();break;
             }
             FrameDrag();
@@ -213,6 +217,7 @@ namespace StarlightCabaret
                 case Section.Scores:RefreshScores(force);break;
                 case Section.Shop:RefreshShop(force);break;
                 case Section.Rooms:RefreshRooms(force);break;
+                case Section.Karaoke:RefreshKaraoke(force);break;
                 default:RefreshCamera(force);break;
             }
         }

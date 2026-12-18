@@ -38,7 +38,7 @@ namespace StarlightCabaret {
   internal static bool OnAir(int actor){var stage=NativeCabaretClient.World?["stage_roles"];int shown=(int?)stage?["broadcast"]??0;if(shown<=0||actor<=0)return false;
    var camera=Player(shown);var p=Player(actor);if(camera==null||p==null)return false;var there=camera["wing"];var here=p["wing"];
    return there!=null&&here!=null&&there.Type==JTokenType.Integer&&here.Type==JTokenType.Integer&&(int)there==(int)here;}
-  internal static bool Amplified(int actor){var p=Player(actor);if(p==null)return false;string role=(string)p["role"]?["kind"];Vector3 pos=V(p["position"]);var stage=NativeCabaretClient.World?["stage_roles"];
+  internal static bool Amplified(int actor){if(Karaoke.Amplified(actor))return true;var p=Player(actor);if(p==null)return false;string role=(string)p["role"]?["kind"];Vector3 pos=V(p["position"]);var stage=NativeCabaretClient.World?["stage_roles"];
    if(role=="dj")return Vector3.Distance(pos,V(stage?["dj_position"]))<1.5f;
    if(role!="host")return false;if((int?)stage?["microphone"]==actor)return true;
    if((int?)stage?["microphone"]>0)return false;return Vector3.Distance(pos,CabaretPlugin.Origin+new Vector3(0,1.98f,4.95f))<1.4f;

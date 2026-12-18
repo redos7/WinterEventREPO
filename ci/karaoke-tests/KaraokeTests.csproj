@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- (2.31) Offline tests of the karaoke's arithmetic (Mod/KaraokeCore.cs, no Unity): dotnet run -c Release -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>StarlightCabaret</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Mod/KaraokeCore.cs" Link="KaraokeCore.cs" />
+  </ItemGroup>
+</Project>
