@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""Tests for the panel's login, path prefix, cookies, CSRF and the public status API (stdlib only).
+
+    python3 ServerHost/panel/test_panel.py
+
+The HTTP tests start panel.py on a free loopback port against a fake installation (a temporary REPOMODS_LUXON_ROOT
+with control/state.json), the way the web server runs it: --base-path /admin --public-api --trust-proxy --secure-cookie.
+"""
+import http.client
+import importlib.util
+import json
+import math
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("panel", HERE / "panel.py")
+panel = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(panel)
+
+ORIGIN = "https://203.0.113.10"
+
+
+def fake_state(open_=True, players=("Petya", "Masha"), teams=True, timestamp=None):
+    actors = [{"actor": i + 1, "name": n, "server": False} for i, n in enumerate(players)]
+    return {"backend": "rust_native", "timestamp": time.time() if timestamp is None else timestamp, "connections": 3,
+            "rooms": [{"room": "Closed one", "open": False, "worker_connected": True, "players": [], "capacity": 60},
+                      {"room": "Starlight Cabaret", "open": open_, "worker_connected": True, "password": False, "capacity": 60,
+                       "players": actors + [{"actor": 99, "name": "server", "server": True}],
+                       "native_world": {"capacity": 60, "players": [{"actor": 1, "role": {"kind": "host"}, "wing": 2}],
+                                        "quest": {"teams": [{"id": 1, "name": "Owls", "members": [1, 2], "place": "train"}] if teams else [],
+                                                  "scores": [{"actor": 1, "name": "Petya", "points": 12}]},
+                                        "screen_play": {"title": "secret film", "source": "plex"}}}]}
+
+
+class Passwords(unittest.TestCase):
+    def test_generated_format_and_strength(self):
+        seen = set()
+        for _ in range(200):
+            pw = panel.generate_password()
+            self.assertRegex(pw, r"^[0-9a-hjkmnp-tv-z]{5}(-[0-9a-hjkmnp-tv-z]{5}){3}$")
+            seen.add(pw)
+        self.assertEqual(len(seen), 200)
+        self.assertEqual(len(set(panel.PASSWORD_ALPHABET)), 32)
+        self.assertGreaterEqual(20 * math.log2(len(panel.PASSWORD_ALPHABET)), 100)
+        self.assertFalse(set("ilou") & set(panel.PASSWORD_ALPHABET))
+
+    def test_grouped_record_is_forgiving_but_exact(self):
+        pw = panel.generate_password()
+        record = panel.password_record(pw, grouped=True)
+        self.assertEqual(record["kdf"], "pbkdf2-sha256")
+        self.assertEqual(record["iterations"], panel.PANEL_KDF_ROUNDS)
+        self.assertEqual(record["normalize"], "grouped")
+        self.assertNotIn(pw.replace("-", ""), json.dumps(record))
+        self.assertTrue(panel.check_panel_password(record, pw))
+        self.assertTrue(panel.check_panel_password(record, " " + pw.upper().replace("-", " ") + " "))
+        self.assertTrue(panel.check_panel_password(record, pw.replace("-", "")))
+        wrong = ("1" if pw[0] != "1" else "2") + pw[1:]
+        self.assertFalse(panel.check_panel_password(record, wrong))
+        self.assertFalse(panel.check_panel_password(record, ""))
+
+    def test_crockford_misreadings(self):
+        record = panel.password_record("0a1b1-c0000-00000-00000", grouped=True)
+        self.assertTrue(panel.check_panel_password(record, "OA1BL-C0000-00000-0000o"))
+
+    def test_typed_record_stays_exact(self):
+        record = panel.password_record("Correct Horse 1", grouped=False)
+        self.assertNotIn("normalize", record)
+        self.assertTrue(panel.check_panel_password(record, "Correct Horse 1"))
+        self.assertFalse(panel.check_panel_password(record, "correcthorse1"))
+
+    def test_record_file_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pw.json"
+            panel.write_record(path, panel.password_record("x" * 12))
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertIsNotNone(panel.read_panel_password(path))
+
+
+class RateLimits(unittest.TestCase):
+    def test_bucket(self):
+        r = panel.RateLimit(rate=1.0, burst=3)
+        self.assertEqual([r.allow("a", 100) for _ in range(4)], [True, True, True, False])
+        self.assertTrue(r.allow("b", 100))
+        self.assertTrue(r.allow("a", 101.1))
+        self.assertFalse(r.allow("a", 101.2))
+
+
+class PublicStatus(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        (root / "control").mkdir()
+        panel.CONTROL = root / "control"
+        panel._cache.clear()
+        self.web = root / "web.json"
+        self.web.write_text(json.dumps({"display_name": "Night", "address": "203.0.113.10", "public_names": True,
+                                        "site": "javascript:alert(1)", "discord": "https://discord.gg/example"}))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, state):
+        (panel.CONTROL / "state.json").write_text(json.dumps(state))
+        panel._cache.clear()
+
+    def test_online_shape_is_the_contract(self):
+        self.write(fake_state())
+        s = panel.public_status(self.web)
+        self.assertEqual(set(s), {"schema", "server", "players", "evening", "generated_at"})
+        self.assertEqual(set(s["server"]), {"name", "address", "port", "room", "version", "online", "uptime_s", "capacity",
+                                            "password_protected"})
+        self.assertEqual(set(s["server"]["version"]), {"mod", "world"})
+        sv = {k: v for k, v in s["server"].items() if k not in ("version", "uptime_s")}
+        self.assertEqual(sv, {"name": "Night", "address": "203.0.113.10", "port": 27000, "room": "Starlight Cabaret",
+                              "online": True, "capacity": 60, "password_protected": False})
+        owls = {"name": "Owls", "color": "#e3b55b"}
+        self.assertEqual(s["players"], {"count": 2, "names_public": True, "list": [
+            {"name": "Petya", "role": "host", "team": owls, "where": "train", "score": 12},
+            {"name": "Masha", "role": "guest", "team": owls, "where": "train", "score": 0}]})
+        self.assertEqual(s["evening"]["running"], True)
+        self.assertRegex(s["evening"]["started_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(s["evening"]["teams"], [{"name": "Owls", "color": "#e3b55b", "score": 12}])
+        self.assertEqual(s["evening"]["screen"], {"source": "plex", "title": "secret film"})
+        self.assertRegex(s["generated_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        text = json.dumps(s)
+        for leak in ("actor", "Closed one", "members", "/tmp", "/opt", "server\"}"):
+            self.assertNotIn(leak, text, leak)
+
+    def test_where(self):
+        state = fake_state()
+        state["rooms"][1]["native_world"]["quest"]["teams"][0]["place"] = None
+        self.write(state)
+        where = [p["where"] for p in panel.public_status(self.web)["players"]["list"]]
+        self.assertEqual(where, ["room", "hall"])
+
+    def test_names_hidden(self):
+        self.write(fake_state())
+        self.web.write_text(json.dumps({"public_names": False}))
+        panel._cache.clear()
+        s = panel.public_status(self.web)
+        self.assertEqual(s["players"], {"count": 2, "names_public": False})
+        self.assertNotIn("Petya", json.dumps(s))
+        self.assertNotIn("Masha", json.dumps(s))
+
+    def test_offline_when_stale_or_missing(self):
+        s = panel.public_status(self.web)
+        self.assertFalse(s["server"]["online"])
+        self.assertIsNone(s["evening"])
+        self.assertEqual(s["players"]["count"], 0)
+        self.write(fake_state(timestamp=time.time() - 60))
+        self.assertFalse(panel.public_status(self.web)["server"]["online"])
+        (panel.CONTROL / "state.json").write_text("{broken")
+        panel._cache.clear()
+        self.assertFalse(panel.public_status(self.web)["server"]["online"])
+
+    def test_no_evening_and_closed_rooms(self):
+        self.write(fake_state(open_=False, teams=False, players=()))
+        s = panel.public_status(self.web)
+        self.assertEqual(s["evening"]["running"], False)
+        self.assertIsNone(s["evening"]["started_at"])
+        self.assertEqual(s["players"], {"count": 0, "names_public": True, "list": []})
+
+    def test_names_are_cleaned(self):
+        self.write(fake_state(players=("A\x00\x1b[31mB" + "x" * 80,)))
+        name = panel.public_status(self.web)["players"]["list"][0]["name"]
+        self.assertNotIn("\x00", name)
+        self.assertNotIn("\x1b", name)
+        self.assertLessEqual(len(name), 32)
+
+    def test_info_sanitises_links(self):
+        info = panel.public_info(self.web)
+        self.assertEqual(info["site"], "")
+        self.assertEqual(info["discord"], "https://discord.gg/example")
+        self.assertEqual(info["display_name"], "Night")
+        self.assertEqual(set(info), {"schema", "display_name", "description_ru", "description_en", "public_names", "discord", "site"})
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Http(unittest.TestCase):
+    """The panel as the web server runs it, spoken to like Caddy does (Host, X-Forwarded-For, https Origin)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        (root / "control" / "inbox").mkdir(parents=True)
+        (root / "control" / "outbox").mkdir()
+        (root / "control" / "state.json").write_text(json.dumps(fake_state()))
+        (root / "web.json").write_text(json.dumps({"display_name": "Night", "address": "203.0.113.10"}))
+        env = dict(os.environ, REPOMODS_LUXON_ROOT=str(root))
+        pwfile = root / "panel-password.json"
+        cls.password = subprocess.run([sys.executable, str(HERE / "panel.py"), "generate-password", "--password-file", str(pwfile)],
+                                      env=env, capture_output=True, text=True, check=True).stdout.strip()
+        cls.port = free_port()
+        cls.proc = subprocess.Popen([sys.executable, str(HERE / "panel.py"), "--port", str(cls.port), "--password-file", str(pwfile),
+                                     "--base-path", "/admin", "--public-api", "--trust-proxy", "--secure-cookie",
+                                     "--web-config", str(root / "web.json"), "--public-origin", ORIGIN],
+                                    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            try:
+                socket.create_connection(("127.0.0.1", cls.port), timeout=.2).close()
+                break
+            except OSError:
+                time.sleep(.05)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.proc.terminate()
+        cls.proc.wait()
+        cls.tmp.cleanup()
+
+    def req(self, method, path, body=None, headers=None, client="198.51.100.7", host="203.0.113.10"):
+        h = {"Host": host, "X-Forwarded-For": client}
+        h.update(headers or {})
+        if isinstance(body, str):
+            body = body.encode()
+            h.setdefault("Content-Type", "application/x-www-form-urlencoded")
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        conn.request(method, path, body=body, headers=h)
+        r = conn.getresponse()
+        data = r.read()
+        conn.close()
+        return r, data
+
+    def login(self, password, client):
+        return self.req("POST", "/admin/login", "password=" + password, {"Origin": ORIGIN}, client=client)
+
+    def test_prefix_and_login_page(self):
+        r, _ = self.req("GET", "/admin")
+        self.assertEqual((r.status, r.getheader("Location")), (308, "/admin/"))
+        r, body = self.req("GET", "/admin/")
+        self.assertEqual(r.status, 200)
+        self.assertIn(b'action="/admin/login"', body)
+        self.assertIn(b"Starlight Cabaret", body)
+        self.assertIn("frame-ancestors 'none'", r.getheader("Content-Security-Policy"))
+        r, _ = self.req("GET", "/admin/api/summary")
+        self.assertEqual(r.status, 401)
+        r, _ = self.req("GET", "/elsewhere")
+        self.assertEqual(r.status, 404)
+
+    def test_host_check(self):
+        r, _ = self.req("GET", "/admin/", host="evil.example")
+        self.assertEqual(r.status, 403)
+        r, _ = self.req("POST", "/admin/login", "password=x", {"Origin": "https://evil.example"})
+        self.assertEqual(r.status, 403)
+
+    def test_wrong_then_lockout_per_client(self):
+        for i in range(5):
+            r, body = self.login("wrong-password", "198.51.100.20")
+            self.assertEqual(r.status, 401, i)
+        r, body = self.login(self.password, "198.51.100.20")
+        self.assertEqual(r.status, 429, "the right password does not help while locked")
+        r, _ = self.login(self.password, "198.51.100.21")
+        self.assertEqual(r.status, 303, "another address is not locked")
+
+    def test_login_cookie_csrf_logout(self):
+        r, _ = self.login(self.password.upper().replace("-", " "), "198.51.100.30")
+        self.assertEqual(r.status, 303)
+        self.assertEqual(r.getheader("Location"), "/admin/")
+        cookie = r.getheader("Set-Cookie")
+        for attr in ("Path=/admin/", "HttpOnly", "SameSite=Strict", "Secure", "Max-Age=43200"):
+            self.assertIn(attr, cookie)
+        jar = {"Cookie": cookie.split(";", 1)[0]}
+        r, page = self.req("GET", "/admin/", headers=jar, client="198.51.100.30")
+        self.assertEqual(r.status, 200)
+        self.assertIn(b"const BASE='/admin'", page)
+        csrf = re.search(rb"const CSRF='([^']+)'", page).group(1).decode()
+        r, data = self.req("GET", "/admin/api/summary", headers=jar)
+        self.assertEqual(r.status, 200)
+        self.assertTrue(json.loads(data)["ok"])
+        cmd = json.dumps({"action": "open", "room": "x"})
+        r, _ = self.req("POST", "/admin/api/command", cmd, dict(jar, Origin=ORIGIN, **{"Content-Type": "application/json"}))
+        self.assertEqual(r.status, 403, "no CSRF token")
+        r, _ = self.req("POST", "/admin/api/command", cmd, dict(jar, Origin=ORIGIN, **{"X-Admin-Token": "nope", "Content-Type": "application/json"}))
+        self.assertEqual(r.status, 403, "wrong CSRF token")
+        r, _ = self.req("POST", "/admin/api/command", cmd, dict(jar, Origin="https://evil.example", **{"X-Admin-Token": csrf}))
+        self.assertEqual(r.status, 403, "cross-origin")
+        r, _ = self.req("POST", "/admin/api/command", json.dumps({"action": "rm -rf"}), dict(jar, Origin=ORIGIN, **{"X-Admin-Token": csrf}))
+        self.assertEqual(r.status, 400, "token accepted, unknown command refused")
+        r, _ = self.req("POST", "/admin/logout", "", dict(jar, Origin=ORIGIN, **{"X-Admin-Token": csrf}))
+        self.assertEqual(r.status, 204)
+        self.assertIn("Max-Age=0", r.getheader("Set-Cookie"))
+        r, _ = self.req("GET", "/admin/api/summary", headers=jar)
+        self.assertEqual(r.status, 401, "session closed")
+
+    def test_public_status(self):
+        r, data = self.req("GET", "/api/public/status", client="198.51.100.40", host="anything.example")
+        self.assertEqual(r.status, 200)
+        self.assertEqual(r.getheader("Cache-Control"), "public, max-age=2")
+        self.assertEqual(r.getheader("Content-Type"), "application/json; charset=utf-8")
+        s = json.loads(data)
+        self.assertEqual(s["server"]["online"], True)
+        self.assertEqual(s["players"]["count"], 2)
+        r, data = self.req("GET", "/api/public/info", client="198.51.100.40")
+        self.assertEqual(json.loads(data)["display_name"], "Night")
+        r, _ = self.req("GET", "/api/public/nope", client="198.51.100.40")
+        self.assertEqual(r.status, 404)
+
+    def test_public_rate_limit(self):
+        codes = [self.req("GET", "/api/public/status", client="198.51.100.50")[0].status for _ in range(25)]
+        self.assertEqual(codes[0], 200)
+        self.assertIn(429, codes)
+        self.assertEqual(self.req("GET", "/api/public/status", client="198.51.100.51")[0].status, 200)
+
+
+class LanModeUnchanged(unittest.TestCase):
+    """No password, no prefix, no public API: the panel behaves as before (loopback, SSH tunnel)."""
+
+    def test_root_page_and_no_public_api(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "control").mkdir()
+            (Path(tmp) / "control" / "state.json").write_text(json.dumps(fake_state()))
+            port = free_port()
+            proc = subprocess.Popen([sys.executable, str(HERE / "panel.py"), "--port", str(port), "--password-file", str(Path(tmp) / "none.json")],
+                                    env=dict(os.environ, REPOMODS_LUXON_ROOT=tmp), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                for _ in range(100):
+                    try:
+                        socket.create_connection(("127.0.0.1", port), timeout=.2).close()
+                        break
+                    except OSError:
+                        time.sleep(.05)
+                def get(path, host="127.0.0.1:%d" % port):
+                    c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                    c.request("GET", path, headers={"Host": host})
+                    r = c.getresponse()
+                    return r.status, r.read()
+                status, page = get("/")
+                self.assertEqual(status, 200)
+                self.assertIn(b"const BASE='';", page)
+                self.assertEqual(get("/api/summary")[0], 200)
+                self.assertEqual(get("/api/public/status")[0], 404)
+                self.assertEqual(get("/", host="rebind.example")[0], 403)
+            finally:
+                proc.terminate()
+                proc.wait()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)
