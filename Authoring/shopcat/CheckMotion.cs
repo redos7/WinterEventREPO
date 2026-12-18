@@ -873,6 +873,88 @@ namespace StarlightCabaret
             }
         }
 
+        static void CheckScarf(Transform scene,List<Object> owned,StallCatRoute route)
+        {
+            var rig=new StallCatRig(scene,owned);
+            var skin=rig.Root.GetComponent<SkinnedMeshRenderer>();
+            var bones=skin.bones;
+            var scarf=Array.Find(bones,b=>b.name=="Scarf");
+            var hem=Array.Find(bones,b=>b.name=="ScarfHem");
+            var fringe=Array.Find(bones,b=>b.name=="Fringe");
+            var chest=scarf.parent;
+            var mesh=new Mesh();
+            owned.Add(mesh);
+            var points=new List<Vector3>();
+            skin.BakeMesh(mesh,true);
+            mesh.GetVertices(points);
+            var src=new StaticGltf("Grounds.StallCat.glb");
+            var weights=src.SkinWeights(src.Document["meshes"][0]["primitives"][0]["attributes"]);
+            var coat=new List<int>();
+            int tip=-1;
+            bool Cloth(int i) => bones[i]==fringe || bones[i]==hem || bones[i]==scarf;
+            for (int i=0;i<weights.Length;i++)
+            {
+                var w=weights[i];
+                bool cloth=Cloth(w.boneIndex0);
+                if (w.weight1>0 && Cloth(w.boneIndex1)!=cloth || w.weight2>0 && Cloth(w.boneIndex2)!=cloth
+                    || w.weight3>0 && Cloth(w.boneIndex3)!=cloth)
+                    throw new Exception($"Scarf and coat share weights at vertex {i}");
+                if (!cloth) coat.Add(i);
+                else if (tip<0 || points[i].y<points[tip].y) tip=i;
+            }
+            if (tip<0 || bones[weights[tip].boneIndex0]!=fringe) throw new Exception("Missing scarf tassels");
+            float gap=1, lag=0, travel=0;
+            Vector3 start=default;
+            for (int frame=0;frame<=300;frame++)
+            {
+                float time=11+frame/60f;
+                rig.Animate(route.Sample(time),time,1/60f,null,0,0,true);
+                if (frame%6!=0) continue;
+                skin.BakeMesh(mesh,true);
+                mesh.GetVertices(points);
+                Vector3 end=chest.InverseTransformPoint(rig.Root.TransformPoint(points[tip]));
+                if (frame==0) start=end;
+                travel=Mathf.Max(travel,Vector3.Distance(end,start)*StallCatRig.Scale);
+                lag=Mathf.Max(lag,Quaternion.Angle(hem.localRotation,Quaternion.identity));
+                foreach (int i in coat) gap=Mathf.Min(gap,(points[i]-points[tip]).sqrMagnitude);
+            }
+            gap=Mathf.Sqrt(gap)*StallCatRig.Scale;
+            if (!(gap>.01f && travel>.012f && lag>3))
+                throw new Exception($"Scarf tip gap {gap}, travel {travel}, hem bend {lag}");
+            Debug.Log($"PASS free scarf, walking tip to nearest coat vertex {gap*1000:F1} mm, relative travel {travel*1000:F1} mm, hem bend {lag:F1} degrees");
+        }
+
+        static void CheckEffects(StallCatRoute route)
+        {
+            var cues=new StallCatCues();
+            int prints=0, hearts=0, hits=0;
+            for (int frame=0;frame<route.Period*60;frame++)
+            {
+                double t=frame/60.0;
+                var p=route.Sample(t);
+                cues.Step(p,t,(float)t,false,false,false,false,false);
+                if (cues.SnowPaws==0) continue;
+                if (p.Jumping || p.Inside || p.OnCounter || p.Act==StallCatRoute.Activity.Blanket)
+                    throw new Exception($"Snow on the wrong surface at {t}");
+                prints++;
+            }
+            var stop=route.Sample(17);
+            cues.Hide();
+            foreach (var kind in new[]{Reaction.Stroke,Reaction.Play,Reaction.Nuzzle})
+            for (int frame=0;frame<252;frame++)
+            {
+                float age=frame/60f;
+                cues.Step(stop,17,age,true,true,kind==Reaction.Stroke,false,false,new StallCatReaction(kind,age));
+                if (cues.Heart) hearts++;
+                if (cues.YarnHit) hits++;
+            }
+            cues.Hide();
+            cues.Step(stop,17,1,true,true,false,false,false,new StallCatReaction(Reaction.Play,1));
+            if (prints<8 || hearts!=2 || hits!=3 || cues.YarnHit || cues.Heart || cues.SnowPaws!=0)
+                throw new Exception($"Unexpected effect counts {prints}/{hearts}/{hits} or stale cue on rejoin");
+            Debug.Log($"PASS {prints} snow contacts, one heart per stroke and nuzzle, three yarn hits and no replay on rejoin");
+        }
+
         public static void Run()
         {
             CheckPlayback();
@@ -1138,6 +1220,8 @@ namespace StarlightCabaret
                 Debug.Log("PASS stationary visitor turns to watch without restarting approach");
                 CheckGestures(scene.transform,owned,route);
                 CheckNap(scene.transform,owned,route);
+                CheckScarf(scene.transform,owned,route);
+                CheckEffects(route);
                 CheckCurves(rig,paws);
                 CheckGaits(rig,paws,proportions);
                 proportions.Report();

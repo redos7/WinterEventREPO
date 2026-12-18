@@ -18,6 +18,7 @@ namespace StarlightCabaret
         Vector3 guestFacing,guestPace;
         double house;
         internal readonly StallCatCues Cues = new StallCatCues();
+        internal StallCatEffects Effects;
         readonly RaycastHit[] sight = new RaycastHit[12];
         StallCatRoute.Pose pose;
         Vector3? guest, petter, focus;
@@ -309,6 +310,7 @@ namespace StarlightCabaret
         {
             if (!visible)
             {
+                if (ready) Effects?.Hide();
                 Cues.Hide();
                 playback.Reset();
                 roam.Reset();
@@ -365,6 +367,7 @@ namespace StarlightCabaret
             if (RoomCat)
                 animationTime=(float)(roomTime+(paused ? presentedAge-actionAge : renderTime-clock));
             rig.Animate(pose,animationTime,dt,target,stroke ? 1 : 0,surprise,bellHome,hello,call,Response);
+            Effects?.Emit(rig,Cues);
             bool uneasy=Response.Event==Reaction.Rush || Response.Event==Reaction.Snow ||
                 Response.Event==Reaction.Pop || Response.Event==Reaction.Steam;
             Purr = Response.Event==Reaction.Nuzzle ? .63f : !paused && pose.Mode==Intent.Rub ? .67f :

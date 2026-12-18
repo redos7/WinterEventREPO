@@ -238,6 +238,9 @@ namespace StarlightCabaret
             if (frost) { var main = frost.main; main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.2f); main.startSpeed = new ParticleSystem.MinMaxCurve(.05f, .3f); main.startSize = new ParticleSystem.MinMaxCurve(.025f, .05f); main.gravityModifier = -.03f; var fade = frost.colorOverLifetime; fade.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(.7f, .85f, 1f), 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .2f), new GradientAlphaKey(0, 1) }); fade.color = g; }
             foreach (var effect in new[] { glints, frost, confetti })
                 if (effect) effect.GetComponent<ParticleSystemRenderer>().sharedMaterial.mainTexture = star;
+            if (cat != null)
+                cat.Effects = new StallCatEffects(System("Paw powder", 40, new Color(.82f,.92f,1f,.78f)),
+                    System("Tabby affection", 4, new Color(1f,.78f,.72f)), glints, owned);
             // DrinkLiquid controls steam at the moving liquid surface and bubbles in cold glasses.
         }
         // Warm light from the stall lying on the snow: before the counter and under each window, added over the snow (no light).
