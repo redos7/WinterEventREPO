@@ -319,11 +319,7 @@ Its configuration is separate from the game server's:
 - **VK Video** (2.30) links (vk.com, vk.ru, vkvideo.ru) go out *directly*: `yt_dlp_proxy` is used for YouTube only, and
   `vk_proxy` in screen.json sends VK through a proxy of its own if you need one. Only public videos play (no account,
   no cookies); yt-dlp reads vk.com and then fetches from whatever media hosts VK names (HTTPS, port 443). Where
-  VK is blocked (for example in Ukraine) the host sees «сервер не может связаться с сайтом видео». A proxy that only
-  takes addresses (Cloudflare WARP's local proxy mode, where the local DNS also lies about vk.com) works with
-  `"vk_proxy": "socks5://127.0.0.1:40000", "vk_dns": "doh"`: the fetcher then resolves VK's own names (vk.com,
-  vkvideo.ru, okcdn.ru, userapi.com, ...) over DNS-over-HTTPS at 1.1.1.1 itself and gives yt-dlp a localhost relay
-  that refuses every other name.
+  VK is blocked (for example in Ukraine) the host sees «сервер не может связаться с сайтом видео».
 - **Plex** is your own server. Put its URL and token in `/etc/starlight/plex.env`; systemd reads that root-only file and
   passes the values to the fetcher. By default the fetcher reads each film from Plex over HTTP (Plex can be on this
   machine or elsewhere; while encoding it pulls roughly 3× the film's bitrate from Plex). If the fetcher runs on the same
