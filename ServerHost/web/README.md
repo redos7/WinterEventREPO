@@ -54,5 +54,5 @@ Language: browser language (ru/uk/be/kk → Russian, otherwise English), the RU/
 ## Budget
 
 First load ≈ 0.7 MB at 1440×900 and ≈ 0.45 MB at 390×844 (HTML + CSS + JS + strings + three fonts ≈ 140 KB, the hero WebP,
-and the lazy images the browser fetches near the first screen); the whole page with every image ≈ 1.5 MB. Images below the hero are lazy. Layout shift measured 0 at 390×844 and 1440×900. With `prefers-reduced-motion` there is
+and the lazy images the browser fetches near the first screen); the whole page with every image ≈ 1.5 MB. Images below the hero are lazy and carry their width and height. With `prefers-reduced-motion` there is
 no snowfall, no parallax and no transitions; the snowfall also stops when the hero is off screen or the tab is hidden.
