@@ -43,7 +43,7 @@ namespace StarlightCabaret
         {
             if(!Supported||Phase!="singing"||IAmSinger)return 0;
             var song=RunSong;if(song==null||(int?)song["item"]!=item)return 0;
-            return Mathf.Clamp((int?)State["delay_ms"]??250,0,1000)/1000.0;
+            return Mathf.Clamp((int?)State["delay_ms"]??300,0,1000)/1000.0;
         }
         /// The screen's time of the karaoke video for this client (the delay above included), or NaN when it is not on.
         internal static double VideoTime
@@ -309,10 +309,14 @@ namespace StarlightCabaret
             {
                 band=new GameObject("Karaoke lyrics");band.transform.SetParent(stage,false);band.transform.localPosition=new Vector3(0,2.95f,7.15f);
                 var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);panel.name="Band";Destroy(panel.GetComponent<Collider>());panel.transform.SetParent(band.transform,false);panel.transform.localScale=new Vector3(6.6f,.56f,1);
-                var r=panel.GetComponent<Renderer>();r.sharedMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,.72f),renderQueue=3000};r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-                TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(band.transform,false);go.transform.localPosition=at;var t2=go.AddComponent<TextMeshPro>();if(font)t2.font=font;t2.rectTransform.sizeDelta=size;t2.enableAutoSizing=true;t2.fontSizeMin=.5f;t2.fontSizeMax=points;t2.color=colour;t2.alignment=TextAlignmentOptions.Center;t2.textWrappingMode=TextWrappingModes.NoWrap;t2.overflowMode=TextOverflowModes.Ellipsis;t2.richText=true;return t2;}
-                bandLine=Line("Line",new Vector3(-.3f,.08f,-.02f),new Vector2(5.3f,.34f),3.4f,Color.white);
-                bandNext=Line("Next",new Vector3(-.3f,-.19f,-.02f),new Vector2(5.3f,.17f),1.9f,new Color(.72f,.76f,.84f));
+                var r=panel.GetComponent<Renderer>();r.sharedMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(.02f,.03f,.07f,.9f),renderQueue=3000};r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                // The screen's picture is a transparent material too (queue 3000), and transparent things are drawn far to
+                // near by their centres: from the hall floor this strip's centre, above the screen's, is the farther one, so
+                // the picture was drawn over it (2.31 frames). A sorting order puts the strip after the screen at any height.
+                r.sortingOrder=10;
+                TextMeshPro Line(string name,Vector3 at,Vector2 size,float points,Color colour){var go=new GameObject(name);go.transform.SetParent(band.transform,false);go.transform.localPosition=at;var t2=go.AddComponent<TextMeshPro>();if(font)t2.font=font;t2.rectTransform.sizeDelta=size;t2.enableAutoSizing=true;t2.fontSizeMin=.5f;t2.fontSizeMax=points;t2.color=colour;t2.alignment=TextAlignmentOptions.Center;t2.textWrappingMode=TextWrappingModes.NoWrap;t2.overflowMode=TextOverflowModes.Ellipsis;t2.richText=true;t2.sortingOrder=11;return t2;}
+                bandLine=Line("Line",new Vector3(-.3f,.07f,-.02f),new Vector2(5.3f,.38f),4f,Color.white);
+                bandNext=Line("Next",new Vector3(-.3f,-.2f,-.02f),new Vector2(5.3f,.16f),2.1f,new Color(.78f,.82f,.9f));
                 bandMeter=Line("Meter",new Vector3(2.85f,0,-.02f),new Vector2(.8f,.5f),2.2f,new Color(1f,.84f,.42f));bandMeter.textWrappingMode=TextWrappingModes.Normal;
             }
             if(!band.activeSelf)band.SetActive(true);
