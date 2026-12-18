@@ -2,6 +2,55 @@
 
 Starlight Cabaret is a dedicated Christmas social level for R.E.P.O. Thirty guests can sit at twelve tables facing a stand-up stage. The moon hangs low above the main entrance approach. Stars twinkle against drifting aurora curtains; polished ice reflects the night sky. Eight light circuits travel around the Nordmann fir. The surrounding estate has an archive gallery, an octagonal observatory, an icehouse, a wrapping workshop and an outdoor passenger railway.
 
+## 2.30.1: караоке, исправленный пульт диджея, VK на сервере — ОБНОВЛЕНИЕ ОБЯЗАТЕЛЬНО
+
+**Обновитесь до 2.30.1 обязательно** (как и для 2.30.0: со старым 2.29 на новом сервере не видно третьих стульев, сидящие
+висят над стульями, не видно ограждения сцены). Замените DLL — адрес сервера в cfg сохраняется.
+
+**Что нового.**
+- **Караоке.** Ведущий: на пульте вкладка «Караоке» — добавляет песни ссылкой YouTube или VK с названием (песня сразу
+  встаёт в очередь экрана, чтобы скачалась заранее), по желанию загружает файл нот UltraStar (.txt из
+  BepInEx/config/StarlightCabaret/Karaoke, кнопка «Загрузить») и сдвигает его кнопками −/+ по 50 мс. Гости: Esc →
+  «Караоке» → «Хочу спеть» / «Передумал», видно место в очереди. Ведущий: «Пустить» / «Нет», «На сцену», «Старт песни»,
+  «Конец», «Снять», «Ещё раз». Вызванный певец проходит на закрытую сцену, у стойки его голос — голос зала, зал на время
+  песни сам становится тише. У певца на экране — крупный текст с пропетыми слогами и дорожка нот, на экране зала —
+  полоса текста. После песни зрители 20 секунд голосуют 1–5 звёзд (певец не голосует), B — аплодисменты, V — «браво».
+  Итог = доля нот (оценка высоты голоса у певца) и доля звёзд, по умолчанию 50/50 (ползунок у ведущего); без файла нот —
+  только звёзды. Итог (сотая часть) идёт очками в общий список очков. Слушатели видят и слышат экран на 300 мс позже (по умолчанию,
+  ползунок 0–1000 мс), чтобы музыка совпала с голосом певца.
+- **Пульт диджея:** исправлено — микрофон работает без загруженного трека; автомикс продолжает после «свести сюда»;
+  битый или удалённый файл пропускается и уходит из очереди; уход диджея посреди трека останавливает деки; «назад» дважды
+  идёт на два трека назад; «дальше» во время сведения его доводит; метка деки зеленеет в эфире; клавиши пульта не
+  срабатывают, пока пишешь в чат. Кнопки одного вида — одной ширины, одна рамка на кнопку, переключатели с лампой,
+  синей рамки вокруг ползунка под мышью больше нет.
+- **Панель диджея (HUD)** справа над слотами: что играет и сколько осталось, следующий трек или почему тихо, уровень,
+  микрофон, свет и клавиши.
+- **VK на сервере** через Cloudflare WARP (только на стороне сервера; игрокам ничего делать не нужно).
+
+**Известное / не проверено.** Караоке: настоящий микрофон и интернет-задержка не измерены (на стенде — синтетический
+голос и localhost; на удалённом сервере задержку подстраивает ведущий ползунком); честность нот держится на звёздах
+зала (изменённый клиент может приписать себе ноты). Пульт: клавиши при открытом чате и сдвиг у слушателя, зашедшего
+посреди трека, в игре не проверены.
+
+**What's new (English) — UPDATE REQUIRED.** Update to 2.30.1 (as for 2.30.0, a 2.29 client on the new server misses the
+third chairs, the seated players and the stage rope). Just replace the DLL; your server address is kept.
+Karaoke: the host's desk has a «Karaoke» tab — add songs by YouTube or VK link and title (queued on the screen at once so
+they download early), optionally «Upload» an UltraStar note file (.txt from BepInEx/config/StarlightCabaret/Karaoke) and
+shift it −/+ 50 ms. Guests: Esc → «Karaoke» → «I want to sing» / «Changed my mind», with their place in the queue. The
+host: «Let on» / «No», «To the stage», «Start song», «End», «Remove», «Once more». The called singer passes the closed
+stage, is the hall's voice at the stand, and the hall is hushed by itself during the song. The singer sees big lyrics with
+sung syllables and a note lane; the hall screen shows a lyrics strip. Afterwards listeners vote 1–5 stars for 20 s (not the
+singer); B applauds, V shouts «bravo». Score = notes (the singer's pitch) and stars, 50/50 by default (host's slider);
+without a note file, stars only. A hundredth of the score goes into the points list. Listeners see and hear the screen 300 ms late by default
+(slider 0–1000 ms) so the music meets the singer's voice. DJ desk fixes: the mic works with no track loaded, automix goes
+on after «mix here», a broken or deleted file is skipped and leaves the queue, leaving mid-track stops the decks,
+«previous» twice goes two tracks back, «next» during a crossfade finishes it, the deck mark turns green on air, desk keys
+are ignored while typing in chat; buttons sized by role with one frame each, toggles with lamps, no blue box round the
+hovered slider. New DJ HUD at the right edge: what plays and time left, next track or why it is silent, level, mic,
+lights, keys. VK works on the server through Cloudflare WARP (server side only). Known: karaoke not measured with
+a real microphone or over the internet (the host's delay slider covers it); note scores trust the singer's client (the
+audience's stars are the check); DJ chat keys and a listener joining mid-track not verified in game.
+
 ## 2.30.0: пульт ведущего, VK Видео, новый пульт диджея, третьи стулья — ОБНОВЛЕНИЕ ОБЯЗАТЕЛЬНО
 
 **Обновитесь до 2.30 обязательно.** На сервере 2.30 игрок со старым 2.29 натыкается на невидимые новые стулья
