@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "server": {
+  "name": "Winter Estate · Example",
+  "address": "event.example.org",
+  "port": 27000,
+  "online": true,
+  "capacity": 60,
+  "password_protected": false
+ },
+ "players": {
+  "count": 20,
+  "names_public": true,
+  "list": [
+   {
+    "name": "Petya"
+   },
+   {
+    "name": "Snegurka"
+   },
+   {
+    "name": "Marina_K"
+   },
+   {
+    "name": "Ded Moroz"
+   },
+   {
+    "name": "Lumi"
+   },
+   {
+    "name": "Kaspar"
+   },
+   {
+    "name": "Olya ❄"
+   },
+   {
+    "name": "night_owl"
+   },
+   {
+    "name": "Тимофей"
+   },
+   {
+    "name": "Alba"
+   },
+   {
+    "name": "Vanya"
+   },
+   {
+    "name": "Ksyu"
+   },
+   {
+    "name": "Bram the Baker"
+   },
+   {
+    "name": "Frosty"
+   },
+   {
+    "name": "Ира"
+   },
+   {
+    "name": "Sasha"
+   },
+   {
+    "name": "otto-wind"
+   },
+   {
+    "name": "Polina"
+   },
+   {
+    "name": "Glasswater"
+   },
+   {
+    "name": "Mike"
+   }
+  ]
+ },
+ "evening": {
+  "running": true
+ },
+ "generated_at": "2026-12-18T21:40:00Z"
+}
