@@ -14,6 +14,12 @@ namespace StarlightCabaret
         internal static bool CanSet=>HallLightScenes.CanSetScene;
         internal static string[] Ids=>HallLightScenes.Ids;
         internal static string[] Names=>HallLightScenes.Names;
+        /// (2.30.2) The desk's plate words: one type size for every scene, so the longest is said shorter.
+        internal static string Label(int i)=>HallLightScenes.Ids[i]=="slow_dance"?L.T("Медл. танец"):HallLightScenes.Names[i];
+        /// (2.30.2) The four new scenes need a world that lists `hall_scenes_more`; elsewhere they stand unavailable.
+        internal static bool Available(int i)=>HallLightScenes.Available(HallLightScenes.Ids[i]);
+        internal static bool MoreShown=>HallLightScenes.MoreScenes;
+        internal static string MoreUnavailable=>HallLightScenes.MoreUnavailable;
         /// The scene the world has now, and one asked for that the world has not said yet.
         internal static string Active=>HallLightScenes.Scene;
         internal static string Asked=>HallLightScenes.AskedScene;
