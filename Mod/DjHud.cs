@@ -26,7 +26,7 @@ namespace StarlightCabaret
         internal const float Width=300,Edge=20,Bottom=150,Pad=8,Scale=1.45f;
         const string Cyrillic="АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"; // loc:keep (glyph set)
         static readonly AccessTools.FieldRef<MenuManager,MenuPage> Page=AccessTools.FieldRefAccess<MenuManager,MenuPage>("currentMenuPage");
-        static readonly Color Ink=DeskKit.Ink,Dim=DeskKit.Dim,Gold=DeskKit.Gold,Hot=DeskKit.Hot,Go=DeskKit.Go,OnPlate=new Color(.06f,.07f,.10f,1),
+        static readonly Color Ink=DeskKit.Ink,Dim=DeskKit.Dim,Gold=DeskKit.Gold,Hot=DeskKit.Hot,Go=DeskKit.Go,OnPlate=new Color(.06f,.07f,.10f,1),LampOff=new Color(.30f,.33f,.40f,1),LampWord=new Color(.45f,.48f,.53f,1),
             Backing=new Color(.04f,.05f,.08f,.80f),BackingIdle=new Color(.04f,.05f,.08f,.62f),Edged=new Color(.55f,.68f,.9f,.28f),Unlit=new Color(.16f,.18f,.23f,1),Track=new Color(.20f,.23f,.30f,1);
         readonly GameObject root;readonly RectTransform rootRect;readonly TMP_FontAsset font,words;readonly Material material;
         readonly TextMeshProUGUI keys,state,left,title,time,next,lights,mic,limitText,peakText,check;
@@ -65,8 +65,9 @@ namespace StarlightCabaret
             next=Text("Next",Pad,0,Width-2*Pad,16,SmallSize,Dim,TextAlignmentOptions.Left,words);
             meterTrack=Box("Level track",Pad,0,MeterW,6,Track);meterLoud=Box("Level loud",Pad+MeterW*Mathf.InverseLerp(-54,0,-6),0,MeterW*(1-Mathf.InverseLerp(-54,0,-6)),6,new Color(.38f,.10f,.08f,1));
             meterFill=Box("Level",Pad,0,0,6,Go);meterHold=Box("Level peak",Pad,0,2,10,new Color(1f,.95f,.8f,1));
-            limitPlate=Box("Limiter lamp",Pad+MeterW+6,0,52,14,Unlit);limitText=Text("Limiter",Pad+MeterW+6,0,52,14,TinySize-1,Dim,TextAlignmentOptions.Center,font);
-            peakPlate=Box("Peak lamp",Pad+MeterW+62,0,34,14,Unlit);peakText=Text("Peak",Pad+MeterW+62,0,34,14,TinySize-1,Dim,TextAlignmentOptions.Center,font);
+            // (2.30.1, owner) Lamps as on the desk, not plates: a small dot and its word, lit amber (limiter) / red (peak).
+            limitPlate=Box("Limiter lamp",Pad+MeterW+6,0,8,8,LampOff);limitText=Text("Limiter",Pad+MeterW+17,0,44,14,TinySize-1,LampWord,TextAlignmentOptions.MidlineLeft,font);
+            peakPlate=Box("Peak lamp",Pad+MeterW+66,0,8,8,LampOff);peakText=Text("Peak",Pad+MeterW+77,0,30,14,TinySize-1,LampWord,TextAlignmentOptions.MidlineLeft,font);
             micPlate=Box("Mic plate",Width-Pad-80,0,80,16,Unlit);mic=Text("Mic",Width-Pad-80,0,80,16,TinySize,Ink,TextAlignmentOptions.Center,font);
             lights=Text("Lights",Pad,0,Width-2*Pad,14,TinySize,Dim,TextAlignmentOptions.Left,words);
             // The alphabet line the probe has drawn (above the panel while it is asked for).
@@ -159,7 +160,7 @@ namespace StarlightCabaret
             float y=Pad;
             foreach(var c in caps){At(c.cap,y);At(c.key,y);At(c.word,y);}if(caps.Count>0)y+=14+6;
             Show(lights,lit);if(lit){At(lights,y);y+=14+3;}
-            foreach(var g in new Graphic[]{meterTrack,meterLoud,meterFill})At(g,y+5);At(meterHold,y+3);At(limitPlate,y+1);At(limitText,y+1);At(peakPlate,y+1);At(peakText,y+1);At(micPlate,y);At(mic,y);y+=16+4;
+            foreach(var g in new Graphic[]{meterTrack,meterLoud,meterFill})At(g,y+5);At(meterHold,y+3);At(limitPlate,y+4);At(limitText,y+1);At(peakPlate,y+4);At(peakText,y+1);At(micPlate,y);At(mic,y);y+=16+4;
             At(next,y);y+=16+2;
             foreach(var g in new Component[]{title,time,progressTrack,progressFill})Show(g,track);
             if(track){At(time,y);y+=14+1;At(progressTrack,y);At(progressFill,y);y+=3+4;At(title,y);y+=20+2;}
@@ -226,8 +227,11 @@ namespace StarlightCabaret
             ((RectTransform)meterFill.transform).sizeDelta=new Vector2(MeterW*shown,6);var hold=(RectTransform)meterHold.transform;hold.anchoredPosition=new Vector2(Pad+MeterW*held-1,hold.anchoredPosition.y);
             DeskKit.Tint(meterFill,shown>.85f?new Color(1f,.28f,.2f):shown>.62f?new Color(1f,.8f,.25f):new Color(.35f,.9f,.45f));
             bool limiting=desk&&m!=null&&m.Reduction<.97f,clipped=m!=null&&Time.unscaledTime-m.ClippedAt<1.5f;
-            Set(limitText,Caps(L.T("Лимитер")));DeskKit.Tint(limitPlate,limiting?Gold:Unlit);limitText.color=limiting?OnPlate:new Color(.45f,.48f,.53f,1);
-            Set(peakText,Caps(L.T("Пик")));DeskKit.Tint(peakPlate,clipped?Hot:Unlit);peakText.color=clipped?OnPlate:new Color(.45f,.48f,.53f,1);
+            Set(limitText,Caps(L.T("Лимитер")));DeskKit.Tint(limitPlate,limiting?Gold:LampOff);limitText.color=limiting?Gold:LampWord;
+            Set(peakText,Caps(L.T("Пик")));DeskKit.Tint(peakPlate,clipped?Hot:LampOff);peakText.color=clipped?Hot:LampWord;
+            // The peak lamp just after the limiter's word, whatever its length in this language.
+            {float lw=Mathf.Ceil(limitText.GetPreferredValues(limitText.text).x),px=Pad+MeterW+17+lw+7;var pr=peakPlate.rectTransform;
+             if(Mathf.Abs(pr.anchoredPosition.x-px)>.5f){var lr=limitText.rectTransform;lr.sizeDelta=new Vector2(lw+2,lr.sizeDelta.y);pr.anchoredPosition=new Vector2(px,pr.anchoredPosition.y);var tr=peakText.rectTransform;tr.anchoredPosition=new Vector2(px+11,tr.anchoredPosition.y);tr.sizeDelta=new Vector2(Mathf.Ceil(peakText.GetPreferredValues(peakText.text).x)+2,tr.sizeDelta.y);}}
             if(lit){int i=System.Array.IndexOf(HallLightScenes.Ids,DjLights.Asked??DjLights.Active);Set(lights,L.T("СВЕТ")+"  "+(i>=0?HallLightScenes.Names[i]:"")+(DjLights.ModeShown?"  ·  "+DjLights.ModeLabel:""));}
             Says=title.text+" | "+time.text+" | "+next.text+" | "+mic.text+(air?L.T(" | В ЭФИРЕ"):"")+(clipped?L.T(" | ПИК"):"")+" | "+(db<-70?"":Mathf.RoundToInt(db)+L.T(" дБ"))+" | "+state.text;
         }

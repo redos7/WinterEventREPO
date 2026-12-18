@@ -125,6 +125,8 @@ namespace StarlightCabaret
             /// (2.30 c) The size system: a plate's width is its class's (menu units), not its word's; a word too long for it
             /// is drawn smaller (down to MinScale), then cut with «…». 0: sized by the word (the back button).
             internal float Fixed,MinScale=.72f;internal readonly Dictionary<int,float> Widths=new Dictionary<int,float>();
+            /// (2.30.1, owner) One type size for the whole line: the word that needs the most shrinking sets it for all (toggles apart).
+            internal bool Uniform;
             float WidthOf(int i)=>Widths.TryGetValue(i,out float w)?w:Fixed;
             /// A toggle's state chip: a small lit field of fixed width at the plate's right (before its key).
             internal sealed class Chip{internal Image Back;internal TextMeshProUGUI Text;internal float Width,Key;}
@@ -157,6 +159,13 @@ namespace StarlightCabaret
                 var shown=Enumerable.Range(0,Buttons.Count).Where(i=>Buttons[i].gameObject.activeSelf).ToArray();Shrunk.Clear();
                 var words=shown.Select(i=>CabaretPauseMenu.Fit(Buttons[i],desk.type)*scale).ToArray();
                 Even();for(int k=0;k<shown.Length;k++)if(evened.ContainsKey(Buttons[shown[k]])){var b=Buttons[shown[k]];float w=Label(b).GetPreferredValues(Label(b).text).x;var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w,rt.sizeDelta.y);words[k]=w*scale;}
+                if(Uniform)
+                {
+                    float f=1;
+                    for(int k=0;k<shown.Length;k++){int i=shown[k];float plateW=WidthOf(i);if(plateW<=0||Chips.ContainsKey(i))continue;float extra=Plates[i].Key?Plates[i].KeyWidth:0,room=plateW-2*MinPad-extra;if(words[k]>room)f=Mathf.Min(f,room/words[k]);}
+                    f=Mathf.Max(MinScale,f*.995f);
+                    if(f<1)for(int k=0;k<shown.Length;k++){int i=shown[k];if(WidthOf(i)<=0||Chips.ContainsKey(i))continue;var b=Buttons[i];var t=Label(b);t.enableAutoSizing=false;t.fontSize*=f;if(f<.995f)Shrunk.Add(b);float w=t.GetPreferredValues(t.text).x*scale;var rt=(RectTransform)b.transform;rt.sizeDelta=new Vector2(w/scale,rt.sizeDelta.y);words[k]=w;}
+                }
                 for(int k=0;k<shown.Length;k++)
                 {
                     int i=shown[k];float plateW=WidthOf(i);if(plateW<=0)continue;var b=Buttons[i];var t=Label(b);
@@ -481,8 +490,8 @@ namespace StarlightCabaret
         {
             lightsBack=Box("Lights",Left-6,LightY2-11,NowW+12,LightY-LightY2+22,DeskKit.Panel);
             lightsTitle=Text("Lights title",Left+2,LightY,60,15,13.5f,Amber,TextAlignmentOptions.MidlineLeft);lightsTitle.text=L.T("СВЕТ");
-            lights=Line("lights",Left+58,LightY,.54f,Strip.Align.Left);lights.PlateHeight=16;lights.Gap=5;lights.Fixed=SceneW;lights.MinScale=.58f;
-            lights2=Line("lights 2",Left+58,LightY2,.54f,Strip.Align.Left);lights2.PlateHeight=16;lights2.Gap=5;lights2.Fixed=SceneW;lights2.MinScale=.58f;
+            lights=Line("lights",Left+58,LightY,.54f,Strip.Align.Left);lights.PlateHeight=16;lights.Gap=5;lights.Fixed=SceneW;lights.MinScale=.58f;lights.Uniform=true;
+            lights2=Line("lights 2",Left+58,LightY2,.54f,Strip.Align.Left);lights2.PlateHeight=16;lights2.Gap=5;lights2.Fixed=SceneW;lights2.MinScale=.58f;lights2.Uniform=true;
             var ids=DjLights.Ids;
             for(int i=0;i<ids.Length;i++){string id=ids[i];var row=i<ScenesPerRow?lights:lights2;int at=row.Buttons.Count;row.Add(DjLights.Label(i),()=>DjLights.Request(id));int k=i;row.Plate(at).On=()=>(DjLights.Asked??DjLights.Active)==DjLights.Ids[k];row.Plate(at).Enabled=()=>DjLights.CanSet&&DjLights.Available(k);}
             lights.Widths[ScenesPerRow]=ModeW;lights.Add(HallMusic.ModeLabel,()=>DjLights.NextMode()," ");lights.Plate(ScenesPerRow).Enabled=()=>DjLights.CanSetMode;modeChip=lights.AddChip(ScenesPerRow,62);
@@ -591,7 +600,7 @@ namespace StarlightCabaret
             float right=0;Strip strip=null;
             if(buttons!=null)
             {
-                strip=Line((area==libraryArea?"library":"queue")+" row "+(index+1),area.rect.width-3,RowH/2,.52f,Strip.Align.Right,row.transform);strip.PlateHeight=15;strip.Gap=6;strip.Fixed=RowW;
+                strip=Line((area==libraryArea?"library":"queue")+" row "+(index+1),area.rect.width-3,RowH/2,.52f,Strip.Align.Right,row.transform);strip.PlateHeight=15;strip.Gap=6;strip.Fixed=RowW;strip.Uniform=true;if(area==libraryArea&&buttons.Length==3)strip.Widths[2]=DeckW; // (2.30.1, owner) «В очередь» readable: the deck-action width
                 foreach(var b in buttons)strip.Add(b.label,b.action);right=strip.Width+6;
             }
             float indent=area==libraryArea?24:6;var label=Text("Text",indent,RowH/2,area.rect.width-right-indent-4,RowH-2,14,marked?Amber:Ink,TextAlignmentOptions.MidlineLeft,row.transform);label.text=text;
