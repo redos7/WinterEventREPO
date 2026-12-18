@@ -30,7 +30,8 @@ an argument list, never through a shell.
 
 VK Video (2.30): yt-dlp runs with its VK extractor only (a VK page that hands over to another site is refused, so a
 link never makes this process fetch anything but VK and VK's own media hosts), without cookies or an account, so
-only videos anybody may watch play; it goes out directly (--yt-dlp-proxy is YouTube's; VK has --vk-proxy). VK gives
+only videos anybody may watch play; it goes out like YouTube: through --yt-dlp-proxy if set (every yt-dlp call uses it), or --vk-proxy when VK needs another way
+out ("direct" = none). VK gives
 the picture and the sound together: one download feeds both halves of the encoder. HLS and DASH are written as they
 come (the encoder starts at once); a plain MP4 is encoded only once it is whole (its index may be at its end). --serve serves public/ over HTTP (the stand; in production the
 edge's nginx caches it, see the 2.19 notes).
@@ -80,9 +81,13 @@ def source_url(vid):
 
 
 def yt_dlp_args(a, vid):
-    """Per source: YouTube through --yt-dlp-proxy (if any); VK with its extractor only, through --vk-proxy (if any)."""
+    """Per source: every yt-dlp call goes through --yt-dlp-proxy (if any); VK runs with its extractor only, and --vk-proxy
+    (if given) overrides the proxy for VK ("direct" = no proxy for VK)."""
     if is_vk(vid):
-        return ['--use-extractors', 'vk', '--fixup', 'never', '--hls-use-mpegts'] + (['--proxy', a.vk_proxy] if getattr(a, 'vk_proxy', None) else [])
+        vk = getattr(a, 'vk_proxy', None)
+        if vk is None:
+            return ['--use-extractors', 'vk', '--fixup', 'never', '--hls-use-mpegts'] + proxy_args(a)
+        return ['--use-extractors', 'vk', '--fixup', 'never', '--hls-use-mpegts'] + ([] if vk == 'direct' else ['--proxy', vk])
     return proxy_args(a)
 
 
@@ -155,7 +160,8 @@ NICE = 5
 
 
 def proxy_args(a):
-    # --yt-dlp-proxy: YouTube refuses data-centre addresses; a rented server sends yt-dlp out through home instead.
+    # --yt-dlp-proxy: the way out for every yt-dlp call (YouTube refuses data-centre addresses, VK is blocked in some
+    # countries); e.g. a rented server sends yt-dlp out through a SOCKS proxy at home.
     return ['--proxy', a.yt_dlp_proxy] if getattr(a, 'yt_dlp_proxy', None) else []
 
 
@@ -912,8 +918,8 @@ def main():
     p.add_argument('--nice', type=int, default=5, help='how far below normal the downloads and the encoder run')
     p.add_argument('--plex-env', help='server-only env file containing PLEX_TOKEN and optional PLEX_BASE_URL')
     p.add_argument('--local', help='a folder of test sources (<id>.json, <id>.v, <id>.a) used instead of YouTube for those ids')
-    p.add_argument('--yt-dlp-proxy', help='proxy URL for YouTube downloads only (e.g. socks5://127.0.0.1:1080)')
-    p.add_argument('--vk-proxy', help='proxy URL for VK Video downloads only (default: direct)')
+    p.add_argument('--yt-dlp-proxy', help='proxy URL for every yt-dlp call, YouTube and VK (e.g. socks5h://127.0.0.1:1080)')
+    p.add_argument('--vk-proxy', help='proxy URL for VK Video only, overriding --yt-dlp-proxy ("direct" = no proxy for VK)')
     p.add_argument('--plex-read-files', action='store_true', help='read the file path Plex reports (fetcher on the same disks as Plex); default: read films from Plex over HTTP')
     p.add_argument('--plex-sections', type=lambda s: [x for x in s.split(',') if x], help='only these Plex movie library ids (comma-separated; config: a list)')
     def tool(name):
