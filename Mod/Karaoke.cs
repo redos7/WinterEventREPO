@@ -198,8 +198,8 @@ namespace StarlightCabaret
             resultWho=Text("Who",result,new Vector2(0,66),new Vector2(1000,32),27,new Color(1f,.84f,.42f));resultWho.fontStyle=FontStyles.Bold;resultWho.overflowMode=TextOverflowModes.Overflow;
             resultSong=Text("Song",result,new Vector2(0,37),new Vector2(1000,26),19,new Color(.90f,.92f,.96f));resultSong.overflowMode=TextOverflowModes.Overflow;
             resultTotal=Text("Total",result,new Vector2(0,-6),new Vector2(600,62),60,new Color(1f,.90f,.55f));resultTotal.fontStyle=FontStyles.Bold;resultTotal.overflowMode=TextOverflowModes.Overflow;
-            resultNotes=Text("Notes",result,new Vector2(-125,-56),new Vector2(240,28),23,Color.white,TextAlignmentOptions.Center);resultNotes.overflowMode=TextOverflowModes.Overflow;
-            resultStars=Text("Stars",result,new Vector2(125,-56),new Vector2(240,28),23,Color.white,TextAlignmentOptions.Center);resultStars.overflowMode=TextOverflowModes.Overflow;
+            resultNotes=Text("Notes",result,new Vector2(-112,-56),new Vector2(220,30),24,Color.white,TextAlignmentOptions.Center);resultNotes.overflowMode=TextOverflowModes.Overflow;
+            resultStars=Text("Stars",result,new Vector2(112,-56),new Vector2(220,30),24,Color.white,TextAlignmentOptions.Center);resultStars.overflowMode=TextOverflowModes.Overflow;
             resultPointsBack=Box("Points",result,new Vector2(0,-94),new Vector2(200,28),new Color(.20f,.50f,.27f,.55f));
             resultPoints=Text("Text",resultPointsBack.transform,Vector2.zero,new Vector2(400,26),19,new Color(.80f,1f,.84f));resultPoints.fontStyle=FontStyles.Bold;resultPoints.overflowMode=TextOverflowModes.Overflow;
             resultText=resultWho;
@@ -289,6 +289,13 @@ namespace StarlightCabaret
             int votes=(int?)run?["votes"]??0;
             DeskKit.Say(voteTime,(singer?"":mine>0?L.T("ваша оценка: ")+mine+"★ · ":L.T("клавиши 1–5 · "))+L.T("голосов: ")+votes+(left>0?" · "+Mathf.CeilToInt((float)left)+L.T(" с"):""));
             float part=Mathf.Clamp01((float)left/20f);var bar=(RectTransform)voteBar.transform;bar.sizeDelta=new Vector2(360*part,5);
+            // The singer has no stars to press: a shorter card, the count and the countdown under the names.
+            float h=singer?132:VoteH;if(Mathf.Abs(vote.sizeDelta.y-h)>.5f)
+            {
+                vote.sizeDelta=new Vector2(vote.sizeDelta.x,h);var edge=vote.Find("Edge") as RectTransform;if(edge)edge.anchoredPosition=new Vector2(0,h/2-1.5f);
+                float top=h/2;((RectTransform)voteText.transform).anchoredPosition=new Vector2(0,top-27);((RectTransform)voteWho.transform).anchoredPosition=new Vector2(0,top-60);
+                ((RectTransform)voteTime.transform).anchoredPosition=new Vector2(0,-top+26);((RectTransform)voteBarBack.transform).anchoredPosition=new Vector2(0,-top+7);
+            }
             Widen(vote,singer?520:560,voteText,voteWho,voteTime);
         }
         void Result()
