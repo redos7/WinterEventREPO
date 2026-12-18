@@ -138,3 +138,9 @@
 > Limiter
 = СВЕТ
 > LIGHTS
+= Автомикс
+> Automix
+= вкл
+> on
+= выкл
+> off

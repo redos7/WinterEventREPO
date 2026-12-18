@@ -16,7 +16,9 @@ namespace StarlightCabaret
     internal static class DjDeck
     {
         // ---- the library
-        internal sealed class Track{internal string Path,Title,Name;internal float Seconds;internal long Size,Stamp;}
+        // (2.30) Broken: it would not open (a damaged or unsupported file, or gone since the folder was read); the desk's own
+        // choices pass it by until the file changes. The DJ may still load it by hand.
+        internal sealed class Track{internal string Path,Title,Name;internal float Seconds;internal long Size,Stamp;internal bool Broken;}
         internal static readonly List<Track> Tracks=new List<Track>();
         internal static string Folder=>Path.Combine(BepInEx.Paths.ConfigPath,"StarlightCabaret","Music");
         static string SettingsFile=>Path.Combine(BepInEx.Paths.ConfigPath,"StarlightCabaret","dj-desk.json");
@@ -60,7 +62,9 @@ namespace StarlightCabaret
         // ---- the decks
         internal sealed class Side{internal Track Track,Coming;internal bool Loading,Fresh,Listen;internal float Headphones=1f;internal int Generation;internal string Error;}
         internal static readonly Side[] Sides={new Side(),new Side()};
-        internal static DjMixer Mixer{get{if(DjMixer.Live==null){DjMixer.Live=new DjMixer();Settings();Apply();}return DjMixer.Live;}}
+        // (2.30) The host that pumps the mix is made with it: made only by a track's load, a DJ at the desk with no track
+        // yet had a dead microphone (no block was mixed, none sent).
+        internal static DjMixer Mixer{get{if(DjMixer.Live==null){DjMixer.Live=new DjMixer();Settings();Apply();}if(!host){var _=Host;}return DjMixer.Live;}}
         static DjDeskHost Host{get{if(!host){var go=new GameObject("Starlight Cabaret DJ desk");UnityEngine.Object.DontDestroyOnLoad(go);host=go.AddComponent<DjDeskHost>();}return host;}}
         static DjDeskHost host;
         internal static string Name(int deck)=>deck==0?"A":"B";
@@ -84,7 +88,7 @@ namespace StarlightCabaret
             var side=Sides[deck];
             if(side.Generation!=generation){if(loaded)UnityEngine.Object.Destroy(loaded);yield break;}
             side.Loading=false;
-            if(!loaded||loaded.length<.5f||loaded.loadState!=AudioDataLoadState.Loaded){side.Error=L.T("Не удалось открыть");Status=L.T("Не удалось открыть: ")+track.Title;if(loaded)UnityEngine.Object.Destroy(loaded);yield break;}
+            if(!loaded||loaded.length<.5f||loaded.loadState!=AudioDataLoadState.Loaded){side.Error=L.T("Не удалось открыть");track.Broken=true;if(Queue.RemoveAll(t=>t==track)>0)dirty=true;Status=L.T("Не удалось открыть: ")+track.Title;if(loaded)UnityEngine.Object.Destroy(loaded);yield break;}
             loaded.name=track.Title;
             if(Math.Abs(track.Seconds-loaded.length)>.5f){track.Seconds=loaded.length;lengths[track.Name+"|"+track.Size]=loaded.length;dirty=true;}
             var d=Mixer[deck];host.Silence(deck);var old=d.Clip;
@@ -140,10 +144,14 @@ namespace StarlightCabaret
         {
             var current=Sides[Live].Track;
             if(Repeat==1&&current!=null)return current;
-            if(Queue.Count>0){int i=Shuffle?dice.Next(Queue.Count):0;var t=Queue[i];if(take){Queue.RemoveAt(i);dirty=true;}return t;}
-            if(Repeat!=2||Tracks.Count==0)return null;
-            if(Shuffle){if(Tracks.Count==1)return Tracks[0];Track pick;do pick=Tracks[dice.Next(Tracks.Count)];while(pick==current);return pick;}
-            int at=current==null?-1:Tracks.FindIndex(t=>t.Path==current.Path);return Tracks[(at+1)%Tracks.Count];
+            var queued=Enumerable.Range(0,Queue.Count).Where(k=>!Queue[k].Broken).ToArray();
+            if(queued.Length>0){int i=queued[Shuffle?dice.Next(queued.Length):0];var t=Queue[i];if(take){Queue.RemoveAt(i);dirty=true;}return t;}
+            var good=Tracks.Where(t=>!t.Broken).ToList();
+            if(Repeat!=2||good.Count==0)return null;
+            if(Shuffle){if(good.Count==1)return good[0];Track pick;do pick=good[dice.Next(good.Count)];while(pick==current);return pick;}
+            int at=current==null?-1:Tracks.FindIndex(t=>t.Path==current.Path);
+            for(int k=1;k<=Tracks.Count;k++){var t=Tracks[(at+k+Tracks.Count)%Tracks.Count];if(!t.Broken)return t;}
+            return null;
         }
         static Track planned;
         // A track the desk put on a deck by itself leaves the queue when it is played, not when it is loaded.
@@ -153,6 +161,9 @@ namespace StarlightCabaret
         internal static void Next(float seconds=-1)
         {
             if(seconds<0)seconds=FadeSeconds;int live=Live,other=1-live;var side=Sides[other];var m=Mixer;
+            // (2.30) During a crossfade «next» hurries it (a second): it put the track after on the deck coming in, cut
+            // short at once, so the one coming in was skipped with a click.
+            if(Fading){FadeTo(fadeTo>.5f?1:0,Mathf.Min(1,seconds),fadeStopping>=0);return;}
             if(side.Loading){Taken(side.Coming);pendingStart=(other,seconds);return;}
             if(side.Fresh&&m[other].Clip){Taken(side.Track);m[other].Position=m[other].CuePoint;Start(other);FadeTo(other,m[live].Playing?seconds:0);return;}
             planned=null;var t=Upcoming(true);if(t==null){Status=L.T("Дальше ничего нет: очередь пуста");return;}
@@ -164,7 +175,8 @@ namespace StarlightCabaret
             var m=Mixer;int live=Live;
             if(m[live].Clip&&m[live].Seconds>4){m[live].Position=0;return;}
             var current=Sides[live].Track;var before=History.LastOrDefault(t=>t!=current);if(before==null){m[live].Position=0;return;}
-            History.Remove(before);pendingStart=(1-live,1f);Load(1-live,before);
+            // (2.30) The track left goes out of the history too: kept, a second «previous» came back to it (ping-pong).
+            History.Remove(before);History.Remove(current);pendingStart=(1-live,1f);Load(1-live,before);
         }
         internal static void Stop(string why="")
         {
@@ -180,9 +192,10 @@ namespace StarlightCabaret
             random=false;var m=DjMixer.Live;int other=1-Live;var side=Sides[other];
             if(side.Loading)return side.Coming?.Title;if(m!=null&&side.Fresh&&m[other].Clip)return side.Track?.Title;
             if(Repeat==1&&Sides[Live].Track!=null)return Sides[Live].Track.Title;
-            if(Queue.Count>0){if(Shuffle&&Queue.Count>1){random=true;return null;}return Queue[0].Title;}
-            if(Repeat!=2||Tracks.Count==0)return null;if(Shuffle){random=true;return null;}
-            var current=Sides[Live].Track;int at=current==null?-1:Tracks.FindIndex(t=>t.Path==current.Path);return Tracks[(at+1)%Tracks.Count].Title;
+            // (2.30) As Upcoming chooses (broken files passed by); the dice are not thrown: shuffle says so instead.
+            int queued=Queue.Count(t=>!t.Broken);
+            if(Shuffle&&(queued>1||queued==0&&Repeat==2&&Tracks.Count(t=>!t.Broken)>1)){random=true;return null;}
+            return Upcoming(false)?.Title;
         }
         /// Seconds until automix starts its crossfade (below 0: under way; NaN: none is coming).
         internal static float MixIn{get{var m=DjMixer.Live;if(m==null||!AutoMix)return float.NaN;var d=m[Live];if(!d.Playing||!d.Clip)return float.NaN;return d.Length-(float)d.Seconds-Mathf.Max(Mathf.Min(FadeSeconds,d.Length/3),.05f);}}
@@ -230,20 +243,36 @@ namespace StarlightCabaret
             // The crossfader's own move.
             if(fadeLength>0){float k=Mathf.Clamp01((Time.unscaledTime-fadeStart)/fadeLength);m.Fader=Mathf.Lerp(fadeFrom,fadeTo,k);if(k>=1){fadeLength=0;if(fadeStopping>=0){m[fadeStopping].Playing=false;}fadeStopping=-1;}}
             // A deck loaded to start (Next/Prev) starts when its track is in.
-            if(pendingStart.HasValue){var (deck,seconds)=pendingStart.Value;var s=Sides[deck];if(!s.Loading){pendingStart=null;if(m[deck].Clip&&s.Error==null){m[deck].Position=m[deck].CuePoint;Start(deck);FadeTo(deck,m[1-deck].Playing?seconds:0);}}}
+            if(pendingStart.HasValue){var (deck,seconds)=pendingStart.Value;var s=Sides[deck];if(!s.Loading){pendingStart=null;if(m[deck].Clip&&s.Error==null){m[deck].Position=m[deck].CuePoint;Start(deck);FadeTo(deck,m[1-deck].Playing?seconds:0);}
+                // (2.30) It would not open: the one after it (Upcoming passes broken files by; none left, the status says so).
+                else if(s.Error!=null&&s.Coming!=null&&s.Coming.Broken&&Upcoming(false)!=null)Next(seconds);}}
             // Automix: the next track is put on the other deck ten seconds before it is needed, and starts with the fade.
             int live=Live,other=1-live;var d=m[live];
             if(AutoMix&&d.Playing&&d.Clip&&!Fading&&!pendingStart.HasValue)
             {
                 float left=d.Length-(float)d.Seconds,fade=Mathf.Min(FadeSeconds,d.Length/3);
                 var side=Sides[other];
+                // (2.30) A deck that «mix here» left playing, faded out to nothing and not in the headphones, is free:
+                // it kept automix from putting the next track on it, and the hall went silent at the end.
+                if(left<fade+10&&!side.Loading&&!side.Fresh&&m[other].Playing&&Unheard(other))m[other].Playing=false;
                 if(left<fade+10&&!side.Loading&&!side.Fresh&&!m[other].Playing){planned=Upcoming(false);if(planned!=null)Load(other,planned);}
                 if(left<=Mathf.Max(fade,.05f)&&(side.Fresh||side.Loading))Next(fade);
             }
             // A deck that ran out: with nothing to follow the hall hears the microphone alone.
-            for(int i=0;i<2;i++)if(m[i].Ended&&!m[i].Playing){m[i].Ended=false;m[i].Position=0;Sides[i].Fresh=false;if(i==live&&!m[other].Playing&&!pendingStart.HasValue){if(AutoMix&&Upcoming(false)!=null)Next(0);else Status=L.T("Музыка закончилась");}}
+            for(int i=0;i<2;i++)if(m[i].Ended&&!m[i].Playing)
+            {
+                m[i].Ended=false;m[i].Position=0;Sides[i].Fresh=false;int o=1-i;
+                // (2.30) The deck the hall heard ran out while the other plays to nobody (faded out, not listened to):
+                // with automix that one is stopped and what comes next follows.
+                bool hall=DjMixer.FaderGain(i,m.Fader)>=DjMixer.FaderGain(o,m.Fader);
+                if(AutoMix&&hall&&m[o].Playing&&Unheard(o)&&!pendingStart.HasValue)m[o].Playing=false;
+                if((i==live||hall)&&!m[o].Playing&&!pendingStart.HasValue){if(AutoMix&&Upcoming(false)!=null)Next(0);else Status=L.T("Музыка закончилась");}
+            }
             Keys();Report();SaveSoon();
         }
+
+        /// A deck playing that nobody hears: the crossfader all the way from it and not in the DJ's headphones.
+        static bool Unheard(int deck)=>!Sides[deck].Listen&&DjMixer.FaderGain(deck,Mixer.Fader)<.01f;
 
         // ---- the desk's keys (while the DJ stands at it): space play/pause, N next, M microphone, the arrows for the
         // crossfader (left/right) and the music level (up/down). Not while a text is being typed.
@@ -251,7 +280,9 @@ namespace StarlightCabaret
         static void Keys()
         {
             KeysActive=StageRoles.Supported&&(string)StageRoles.Mine?["role"]?["kind"]=="dj";
-            if(!KeysActive||DjDesk.Typing)return;
+            // (2.30) Nor while the game's chat (or any of its text fields) takes the letters: «m», «n» and the space bar were
+            // the microphone, next and pause there.
+            if(!KeysActive||DjDesk.Typing||!SemiFunc.NoTextInputsActive())return;
             bool free=Cursor.lockState==CursorLockMode.Locked||DjDesk.Shown;if(!free)return;
             if(Input.GetKeyDown(KeyCode.Space))Toggle(Live);
             if(Input.GetKeyDown(KeyCode.N))Next();
@@ -336,7 +367,11 @@ namespace StarlightCabaret
         internal void Silence(int deck){if(monitor[deck]){monitor[deck].Stop();monitor[deck].clip=null;}}
         void Update()
         {
-            var m=DjMixer.Live;if(m==null)return;m.Pump();
+            var m=DjMixer.Live;if(m==null)return;
+            // (2.30) Out of the evening (left it, or lost the connection) nobody drives the desk any more (DjDeck.Tick is the
+            // voice connection's): the decks stop, or the DJ went on hearing the set in the main menu, and came back to it.
+            if((!NativeCabaretClient.Viewing||!NativeCabaretVoice.Current)&&(m.Playing||DjDeck.Sides.Any(s=>s.Loading)))DjDeck.Stop("");
+            m.Pump();
             for(int i=0;i<2;i++)
             {
                 var d=m[i];var side=DjDeck.Sides[i];
