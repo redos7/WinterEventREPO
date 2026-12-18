@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.30.3
+
+**Update recommended.** Client-only: same server and protocol; 2.30.x clients keep working. Replace the DLL; the server
+address in your cfg is kept.
+
+- **Karaoke UI:** host desk on a grid — songs (source badges, length / «preparing», notes status) with the add line and
+  note controls under it; queue, «ON STAGE» card, sliders, results on the right; every command on a desk plate. Guest
+  card with source badges, a status badge and one fixed button. New vote card (5 stars, keys 1–5, countdown; compact for
+  the singer) and result card. Same world commands.
+- **Level crossing** at the sleigh station: one packed-snow road, gate arms across the road from the right-hand posts,
+  lamps and bell from 14 s before the train, arms down 8.5 s before, up behind the last coach; the sleigh runs on the room
+  clock, waits at its stop line and never enters the rail clearance. +2 draw calls.
+- **Hosting:** the video fetcher takes a per-source proxy («youtube_proxy», «vk_proxy»; empty = direct), checked at
+  start-up with one log line per source; a bad value refuses only that source. docs/HOSTING.md §12.
+
+**Known issues / not verified.** Gamepad navigation over the new karaoke plates; the sleigh stopping for a player on the
+road; two rendering clients side by side.
+
+### По-русски
+
+**Обновиться рекомендуется.** Только клиент, сервер тот же. Новый вид караоке (пульт ведущего по сетке, карточка гостя,
+оценка и итог); переезд у станции саней со шлагбаумами, фонарями и звонком, сани ездят по общим часам комнаты; для хостов —
+отдельный прокси для YouTube и VK у загрузчика видео (docs/HOSTING.ru.md). Не проверено: геймпад на новых табличках.
+
 ## 2.30.2
 
 **Update recommended.** 2.30.0/2.30.1 clients keep working on a 2.30.2 server (they see the nearest classic scene
