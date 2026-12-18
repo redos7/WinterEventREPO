@@ -17,6 +17,25 @@ pub enum HallScene {
     Dance,
     SlowDance,
     FullLight,
+    /// 2.30.2: four more scenes. A client before 2.30.2 knows only the six above, so the world shows them each as the nearest
+    /// of the six in `scene` and the scene itself in `look` (HallLights::snapshot), and saves the nearest of the six (a save
+    /// the installed world can read; a restart brings the hall back in that scene). Only a world listing
+    /// `hall_scenes_more` takes them.
+    Disco,
+    Club,
+    Romance,
+    Show,
+}
+impl HallScene {
+    /// What a client that does not know this scene is told it is (and what is saved): the nearest of the first six.
+    pub fn classic(self) -> HallScene {
+        match self {
+            HallScene::Disco | HallScene::Club => HallScene::Dance,
+            HallScene::Romance => HallScene::SlowDance,
+            HallScene::Show => HallScene::Concert,
+            s => s,
+        }
+    }
 }
 /// The hall's light as the host has set it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +57,17 @@ impl HallLights {
     fn full() -> u8 { 100 }
     /// Left out of a save when nothing was changed, so the save still loads on a world that has no hall lights.
     pub fn is_default(&self) -> bool { *self == Self::default() }
+    /// As saved and as a client before 2.30.2 reads it: the scene as the nearest of the first six.
+    pub fn classic(&self) -> HallLights { HallLights { scene: self.scene.classic(), ..*self } }
+    /// The world's state key: `scene` one of the first six (what every client knows), `look` the 2.30.2 scene when it is one
+    /// of the new ones (a 2.30.2 client draws that; an older one ignores the key).
+    pub fn snapshot(&self) -> Value {
+        let mut v = serde_json::to_value(self.classic()).unwrap_or(Value::Null);
+        if self.scene.classic() != self.scene {
+            v["look"] = serde_json::to_value(self.scene).unwrap_or(Value::Null);
+        }
+        v
+    }
 }
 pub const HALL_BRIGHTNESS_MIN: u8 = 20;
 /// Who may choose the hall's scene and how its lights follow the music (2.30: the DJ too, owner's decision of 17 Dec).
@@ -113,7 +143,7 @@ impl Room {
         serde_json::to_value(self.hall.music).unwrap_or(Value::Null)
     }
     fn hall_lights_snapshot(&self) -> Value {
-        serde_json::to_value(self.hall.now).unwrap_or(Value::Null)
+        self.hall.now.snapshot()
     }
 }
 impl Room {
@@ -121,7 +151,7 @@ impl Room {
         if !(HALL_BRIGHTNESS_MIN..=100).contains(&saved.brightness) {
             return Err("invalid_saved_hall_lights".into());
         }
-        self.hall = HallLightState { now: saved, ..HallLightState::default() };
+        self.hall = HallLightState { now: saved.classic(), ..HallLightState::default() };
         Ok(())
     }
 }
