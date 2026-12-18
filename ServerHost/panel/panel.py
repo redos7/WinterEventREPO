@@ -693,20 +693,20 @@ const lo=$('logout');if(lo)lo.onclick=async()=>{await fetch(BASE+'/logout',{meth
 render();refresh();setInterval(refresh,2500);
 </script></body></html>'''
 
-# The login page alone is styled like the public landing (ServerHost/web): the estate's night navy and gold.
+# The login page alone is styled like the public landing (ServerHost/web: --night-0/2/3, --gold/--gold-2, --ink).
 # Only the colours below need to change to follow a new landing palette; the panel page keeps its own look.
 LOGIN_STYLE = r'''
-:root{--night:#0b1326;--night2:#121d38;--line:#2b3a5e;--gold:#e3b55b;--gold2:#f6d58e;--text:#f3ecdc;--muted:#b9b3a3;--bad:#ff9d91;--focus:#ffe6a8}
+:root{--night:#060b1e;--night2:#101c44;--line:#18275a;--gold:#d9a441;--gold2:#f0c96b;--text:#eef2fb;--muted:#a3b0d0;--bad:#ff9d91;--focus:#f6d27d}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--text);
  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
- background:radial-gradient(1200px 600px at 50% -10%,#24345f 0%,transparent 60%),radial-gradient(900px 500px at 50% 110%,#3a2a12 0%,transparent 55%),var(--night)}
+ background:radial-gradient(1200px 600px at 50% -10%,#18275a 0%,transparent 60%),radial-gradient(900px 500px at 50% 110%,#3a2a12 0%,transparent 55%),var(--night)}
 main{width:min(420px,92vw);padding:24px 0}
 .crest{text-align:center;margin-bottom:18px}
 .crest .star{font-size:34px;color:var(--gold);text-shadow:0 0 18px rgba(227,181,91,.55)}
 h1{margin:4px 0 2px;font:600 30px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.02em;color:var(--gold2)}
 .sub{margin:0;color:var(--muted);font-size:15px}
-form{background:linear-gradient(180deg,rgba(18,29,56,.92),rgba(11,19,38,.92));border:1px solid var(--line);border-radius:16px;
+form{background:linear-gradient(180deg,rgba(16,28,68,.92),rgba(6,11,30,.92));border:1px solid var(--line);border-radius:16px;
  padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(246,213,142,.12)}
 label{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}
 input{width:100%;font:inherit;font-size:18px;letter-spacing:.06em;color:var(--text);background:#081022;border:1px solid #3b4c74;border-radius:10px;padding:12px 14px;min-height:50px}
