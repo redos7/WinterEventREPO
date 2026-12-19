@@ -24,6 +24,7 @@ namespace StarlightCabaret
             /// A glass: its bowl (outer surface between these heights, and the inside) is clear and the drink seen through it.
             internal bool Glass;internal float ClearFrom,ClearTo;
             internal float Damping;
+            internal bool LatteArt;
             /// 0 still, 1 steaming, 2 sparkling.
             internal int Air;
         }
@@ -32,7 +33,7 @@ namespace StarlightCabaret
         {
             new Kind{Name="Cocoa",Axis=.0024f,Level=.1340f,Seam=.1345f,Lip=.1440f,Garnish=.1370f,Damping=.16f,Air=1,
                 Wall=new[]{.0160f,0f,.0160f,.0466f,.0171f,.0506f,.0200f,.0534f,.0240f,.0546f,.0300f,.0547f,.0600f,.0552f,.1000f,.0551f,.1250f,.0552f,.1345f,.0549f,.1380f,.0552f,.1420f,.0568f,.1440f,.0576f}},
-            new Kind{Name="Latte",Axis=-.0210f,Level=.1445f,Seam=.1455f,Lip=.1500f,Garnish=.1470f,Damping=.22f,Air=1,
+            new Kind{Name="Latte",Axis=-.0210f,Level=.1445f,Seam=.1455f,Lip=.1500f,Garnish=.1470f,Damping=.22f,Air=1,LatteArt=true,
                 Wall=new[]{.0095f,0f,.0095f,.0520f,.0110f,.0560f,.0140f,.0600f,.0180f,.0640f,.0220f,.0700f,.0300f,.0760f,.0400f,.0818f,.0500f,.0870f,.0600f,.0910f,.0700f,.0944f,.0800f,.0972f,.0900f,.0996f,.1000f,.1010f,.1100f,.1024f,.1200f,.1033f,.1300f,.1035f,.1350f,.1025f,.1400f,.1005f,.1455f,.0987f,.1500f,.0998f}},
             new Kind{Name="Tea",Axis=-.0177f,Level=.1200f,Seam=.1225f,Lip=.1420f,Garnish=.1220f,Damping=.09f,Air=1,
                 Wall=new[]{.0200f,0f,.0200f,.0240f,.0215f,.0290f,.0250f,.0340f,.0300f,.0420f,.0320f,.0467f,.0360f,.0507f,.0420f,.0546f,.0460f,.0568f,.0520f,.0604f,.0580f,.0635f,.0640f,.0662f,.0700f,.0678f,.0760f,.0700f,.0820f,.0717f,.0880f,.0728f,.0940f,.0736f,.1000f,.0744f,.1060f,.0748f,.1120f,.0742f,.1180f,.0725f,.1225f,.0712f,.1260f,.0721f,.1300f,.0731f,.1340f,.0752f,.1380f,.0774f,.1420f,.0790f}},
@@ -52,7 +53,7 @@ namespace StarlightCabaret
         // The cut vessel: the model's own vertices, the fills and the inner wall after them; opaque and clear triangles.
         internal Vector3[] Vertices,Normals;internal Vector2[] Uv;internal int[] Opaque,Clear;
         internal Floater Raft;
-        /// Garnish triangles left with the vessel because they reach over its rim (or are crumbs).
+        /// Garnish triangles left with the vessel because they reach over its rim.
         internal int Rim;
         /// The painted drink seen from above, Paint×Paint texels over ±PaintRadius about the axis.
         internal const int Paint=128;internal Color32[] Painted;internal float PaintRadius;
@@ -164,17 +165,20 @@ namespace StarlightCabaret
         internal void Volume(float tuck,out Vector3[] v,out Vector3[] nr,out int[] t)
         {
             const int S=40,H=28;v=new Vector3[S*(H+1)+1+S];nr=new Vector3[v.Length];var tri=new List<int>();
+            // The cap is shaded on the far wall and floor. A coplanar ceramic floor
+            // wins alternating depth tests and cuts bright wedges out of a low drink.
+            float floor=R(Bottom)>.002f?Bottom+.0006f:Bottom;
             for(int j=0;j<=H;j++)
             {
-                float y=Bottom+(K.Lip-Bottom)*j/H,r=Mathf.Max(R(y)+tuck,.001f);
+                float y=floor+(K.Lip-floor)*j/H,r=Mathf.Max(R(y)+tuck,.001f);
                 // The wall's slope over height turns its normal up or down (a flute narrows to its lip).
                 float y0=Mathf.Max(Bottom,y-.002f),y1=Mathf.Min(K.Lip,y+.002f),dr=(R(y1)-R(y0))/Mathf.Max(y1-y0,1e-5f);
                 for(int s=0;s<S;s++){float a=s*Mathf.PI*2/S,c=Mathf.Cos(a),z=Mathf.Sin(a);v[j*S+s]=new Vector3(K.Axis+c*r,y,z*r);nr[j*S+s]=new Vector3(c,-dr,z).normalized;}
             }
             for(int j=0;j<H;j++)for(int s=0;s<S;s++){int a=j*S+s,b=a+S,c=j*S+(s+1)%S,d=c+S;tri.Add(a);tri.Add(b);tri.Add(c);tri.Add(b);tri.Add(d);tri.Add(c);}
             // The floor, its own vertices (its normal is down).
-            int o=S*(H+1);float rb=Mathf.Max(R(Bottom)+tuck,.001f);v[o]=new Vector3(K.Axis,Bottom,0);nr[o]=Vector3.down;
-            for(int s=0;s<S;s++){float a=s*Mathf.PI*2/S;v[o+1+s]=new Vector3(K.Axis+Mathf.Cos(a)*rb,Bottom,Mathf.Sin(a)*rb);nr[o+1+s]=Vector3.down;}
+            int o=S*(H+1);v[o]=new Vector3(K.Axis,floor,0);nr[o]=Vector3.down;
+            for(int s=0;s<S;s++){v[o+1+s]=v[s];nr[o+1+s]=Vector3.down;}
             for(int s=0;s<S;s++){tri.Add(o);tri.Add(o+1+s);tri.Add(o+1+(s+1)%S);}
             t=tri.ToArray();
         }
@@ -243,43 +247,81 @@ namespace StarlightCabaret
             for(int b=0;b<=Bands;b++){float t=(float)b/Bands;bandAt[b]=t*t*(3-2*t)*.15f+t*.85f;}
         }
         Vector3 Point(Vector3 n,float d,float x,float z)=>new Vector3(x+K.Axis,Mathf.Clamp((d-n.x*x-n.z*z)/n.y,Bottom,K.Lip),z);
-        /// Where the garnish rides the surface n·p = d (in the vessel's frame): where it lay on the painted drink, drawn
-        /// in as a narrowing vessel narrows, pulled off the wall by its outermost points and made smaller only if it cannot
-        /// fit at all. With no drink it lies at the bottom, where the vessel is wide enough for it.
-        internal Vector3 RaftAt(Vector3 n,float d,bool any,out float scale)
+        // A ripple can lower the garnish this far after fitting (DrinkLiquid).
+        internal const float GarnishDip=.00035f;
+        // Test the actual tilted garnish against the bowl at each point's own height.
+        // Leave a millimetre for the facets between samples and the cup's uneven walls.
+        bool Fits(ReadOnlySpan<Vector3> hull,Vector3 at)
+        {
+            foreach(var q in hull)
+            {
+                var p=at+q;
+                if(p.y<Bottom+.001f)return false;
+                float room=R(p.y-GarnishDip)-.001f;
+                if(room<0||p.x*p.x+p.z*p.z>room*room)return false;
+            }
+            return true;
+        }
+        // Move from a known fit as far toward the preferred pose as the walls allow.
+        Vector3 Slide(ReadOnlySpan<Vector3> hull,Vector3 from,Vector3 to)
+        {
+            if(Fits(hull,to))return to;
+            for(int i=0;i<8;i++)
+            {
+                var mid=(from+to)*.5f;
+                if(Fits(hull,mid))from=mid;else to=mid;
+            }
+            return from;
+        }
+        /// Float at the original painted position when possible. In shallow liquid, slide toward
+        /// the deep side or rest against the bowl instead of shrinking as the last sip drains.
+        internal Vector3 RaftAt(Vector3 n,float d,bool any,Quaternion rotation,out float scale)
         {
             var f=Raft;scale=1;
-            if(!any)
+            if(!any){n=Vector3.up;d=Bottom;}
+            Span<Vector3> hull=stackalloc Vector3[f.Hull.Length];
+            for(int i=0;i<hull.Length;i++)hull[i]=rotation*f.Hull[i];
+            float level=d/n.y-.0005f;
+            var at=f.Anchor*(R(Mathf.Max(Bottom,level))/R(K.Level));
+            var target=new Vector3(at.x,level-(n.x*at.x+n.z*at.y)/n.y,at.y);
+            var axis=new Vector3(K.Axis,0,0);
+            if(any&&Fits(hull,target))return axis+target;
+
+            // Centre the rotated footprint, which can be quite asymmetric (the cranberry sticks).
+            var min=hull[0];var max=min;
+            foreach(var q in hull){min=Vector3.Min(min,q);max=Vector3.Max(max,q);}
+            var centre=-(min+max)*.5f;
+            float surface=level-(n.x*centre.x+n.z*centre.z)/n.y;
+            centre.y=surface;
+            const float cushion=.003f;
+            if(!Fits(hull,centre-Vector3.up*cushion))
             {
-                float y=Bottom;while(y<K.Level&&R(y)<f.Reach*.75f)y+=.002f;
-                float room=R(y+.004f)-.001f;if(f.Reach>room)scale=Mathf.Clamp(room/f.Reach,.3f,1f);
-                return new Vector3(K.Axis,y+.002f,0);
-            }
-            // Laid out about the surface's middle (the axis, unless the cup is tipped far enough to bare its bottom).
-            if(!Middle(n,d,out float cx,out float cz))return RaftAt(n,d,false,out scale);
-            var middle=new Vector2(cx,cz);
-            float level=Mathf.Clamp((d-n.x*cx-n.z*cz)/n.y,Bottom,K.Lip),wide=R(level),full=Mathf.Max(R(K.Level),.001f);
-            var at=middle+f.Anchor*(wide/full);
-            for(int pass=0;pass<4;pass++)
-            {
-                float worst=0;Vector2 way=Vector2.zero;
-                foreach(var q in f.Hull)
+                // Find where the whole garnish would come to rest. Scale only if the rotated
+                // piece is wider than the bowl even at the full mark.
+                float lo=Mathf.Max(Bottom,surface-cushion),hi=Mathf.Max(surface,K.Level);
+                centre.y=hi;
+                while(!Fits(hull,centre)&&scale>.3f)
                 {
-                    float y=level+q.y;if(y>=K.Lip)continue;
-                    var p=at+new Vector2(q.x,q.z);float r=p.magnitude,over=r-(R(y)-.001f);
-                    if(over>worst){worst=over;way=r>1e-5f?p/r:Vector2.zero;}
+                    scale*=.95f;centre.x*=.95f;centre.z*=.95f;
+                    for(int i=0;i<hull.Length;i++)hull[i]*=.95f;
                 }
-                if(worst<=1e-5f)break;
-                at-=way*worst;
-                if(pass==3)
+                for(int i=0;i<11;i++)
                 {
-                    // Still against the wall: smaller, about the surface's middle.
-                    at=middle;float most=0,room=float.MaxValue;
-                    foreach(var q in f.Hull){float y=level+q.y;if(y>=K.Lip)continue;float r=(middle+new Vector2(q.x,q.z)).magnitude;if(r>most){most=r;room=R(y)-.001f;}}
-                    if(most>room)scale=Mathf.Clamp(room/most,.3f,1f);
+                    centre.y=(lo+hi)*.5f;
+                    if(Fits(hull,centre))hi=centre.y;else lo=centre.y;
                 }
+                centre.y=hi;
+                if(!any)return axis+centre;
+
+                // A little clearance here lets the garnish slide continuously when one corner
+                // touches down. Move sideways to meet the surface, easing back as it drains.
+                var across=new Vector3(n.x,0,n.z);
+                float slope=across.sqrMagnitude,depth=Mathf.Max(0,surface-Bottom);
+                centre.y=Mathf.Max(surface,hi+cushion*Mathf.Clamp01(Mathf.Min(depth/.01f,slope/.1f)));
+                float travel=(centre.y-surface)*n.y/Mathf.Max(slope,.01f);
+                centre=Slide(hull,centre,centre-across*Mathf.Min(travel,depth*2));
             }
-            return new Vector3(K.Axis+at.x,Mathf.Clamp((d-n.x*at.x-n.z*at.y)/n.y,Bottom,K.Lip)-.0005f,at.y);
+            return axis+Slide(hull,centre,target);
         }
         // The drink's side against the glass under one boundary point, down to the bottom.
         void Column(int j,Vector3 top,float tuck,Vector3[] side,Vector3[] normals)
@@ -343,14 +385,14 @@ namespace StarlightCabaret
                 role[t]=r<inside?(m.y>K.Garnish?(byte)2:(byte)1):(byte)0;
             }
             // Garnish grown out of the lid falls apart into pieces once the lid is gone. A piece that reaches over the lip
-            // (an orange slice on the rim) stays with the vessel; a crumb stays too.
+            // (an orange slice on the rim) stays with the vessel.
             var parent=new int[ids.Count];for(int i=0;i<parent.Length;i++)parent[i]=i;
             int Find(int i){while(parent[i]!=i){parent[i]=parent[parent[i]];i=parent[i];}return i;}
             for(int t=0;t<count;t++)if(role[t]==2){int a=Find(weld[triangles[t*3]]);parent[Find(weld[triangles[t*3+1]])]=a;parent[Find(weld[triangles[t*3+2]])]=a;}
             var pieces=new Dictionary<int,List<int>>();
             for(int t=0;t<count;t++)if(role[t]==2){int p=Find(weld[triangles[t*3]]);if(!pieces.TryGetValue(p,out var list))pieces[p]=list=new List<int>();list.Add(t);}
             // What floats, floats together: one raft (so pieces that touched stay touching). A piece leant on the lip
-            // (cinnamon sticks against the rim) stays with the vessel, as do crumbs.
+            // (cinnamon sticks against the rim) stays with the vessel.
             var leant=new HashSet<int>();
             for(int t=0;t<count;t++)if(role[t]==0&&Centre(vertices,triangles,t).y>K.Garnish)for(int k=0;k<3;k++)leant.Add(weld[triangles[t*3+k]]);
             var raft=new List<int>();float top=0;
@@ -358,7 +400,9 @@ namespace StarlightCabaret
             {
                 bool over=false;float high=0;
                 foreach(int t in piece)for(int k=0;k<3;k++){var p=vertices[triangles[t*3+k]];float x=p.x-K.Axis;if(Mathf.Sqrt(x*x+p.z*p.z)>R(Mathf.Min(p.y,K.Lip))+.0015f||leant.Contains(weld[triangles[t*3+k]]))over=true;high=Mathf.Max(high,p.y);}
-                if(over||piece.Count<8){foreach(int t in piece)role[t]=0;Rim+=piece.Count;continue;}
+                if(over){foreach(int t in piece)role[t]=0;Rim+=piece.Count;continue;}
+                // Tiny islands of lid (notably beside the lemon) must drain with the tea.
+                if(piece.Count<8){foreach(int t in piece)role[t]=1;continue;}
                 raft.AddRange(piece);top=Mathf.Max(top,high);
             }
             if(raft.Count>0)Raft=Float(raft,vertices,normals,uv,triangles,top);
@@ -409,19 +453,24 @@ namespace StarlightCabaret
                 f.Reach=Mathf.Max(f.Reach,new Vector2(f.Vertices[dst].x,f.Vertices[dst].z).magnitude);
             }
             f.Height=top-K.Garnish;f.Upright=f.Height>.03f&&f.Height>f.Reach;
-            // Its outermost points in eight directions, low, middle and high: enough to keep it off the wall.
+            // Sample the outermost points from around the sides and diagonally underneath.
+            // The low corners can hit the curved foot long before the widest points touch a wall.
             var hull=new List<Vector3>();
-            for(int band=0;band<3;band++)for(int d=0;d<8;d++)
+            var lowest=f.Vertices[0];
+            foreach(var q in f.Vertices)if(q.y<lowest.y)lowest=q;
+            hull.Add(lowest);
+            foreach(float slope in new[]{-4f,-1f,0f,1f})for(int d=0;d<16;d++)
             {
-                float a=d*Mathf.PI/4,cx=Mathf.Cos(a),cz=Mathf.Sin(a),best=float.MinValue;Vector3 pick=Vector3.zero;bool got=false;
-                foreach(var q in f.Vertices){int b=q.y<.005f?0:q.y<.02f?1:2;if(b!=band)continue;float s=q.x*cx+q.z*cz;if(s>best){best=s;pick=q;got=true;}}
-                if(got&&!hull.Contains(pick))hull.Add(pick);
+                float a=d*Mathf.PI/8;
+                var way=new Vector3(Mathf.Cos(a),slope,Mathf.Sin(a));
+                float best=float.MinValue;Vector3 pick=Vector3.zero;
+                foreach(var q in f.Vertices){float s=Vector3.Dot(q,way);if(s>best){best=s;pick=q;}}
+                if(!hull.Contains(pick))hull.Add(pick);
             }
             f.Hull=hull.ToArray();
             return f;
         }
-        // The painted drink, seen from above with its garnish gone: rasterised from the lid's own triangles, then grown
-        // over the holes the garnish leaves and out to the square's corners.
+        // Rasterise the lid's paint from above, leaving the garnish on its own moving mesh.
         void PaintLid(Vector3[] vertices,Vector3[] normals,Vector2[] uv,int[] triangles,byte[] role,Func<Vector2,Color> atlas)
         {
             PaintRadius=R(K.Level)*1.02f;var colour=new Color[Paint*Paint];var height=new float[Paint*Paint];var got=new bool[Paint*Paint];
@@ -444,20 +493,32 @@ namespace StarlightCabaret
                     got[i]=true;height[i]=hy;colour[i]=atlas(q[0]*w0+q[1]*w1+q[2]*w2);
                 }
             }
-            // Grow into the holes: each pass takes the average of the painted neighbours.
-            for(int pass=0;pass<Paint;pass++)
+            // Sample the liquid itself, excluding the painted rim. A median ignores the
+            // stray lemon, orange and marshmallow colours left around the cut-outs.
+            var red=new List<float>();var green=new List<float>();var blue=new List<float>();
+            for(int y=2;y<Paint;y+=4)for(int x=2;x<Paint;x+=4)
             {
-                var next=(bool[])got.Clone();bool any=false;
-                for(int y=0;y<Paint;y++)for(int x=0;x<Paint;x++)
-                {
-                    int i=y*Paint+x;if(got[i])continue;Color sum=Color.clear;int n=0;
-                    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){int xx=x+dx,yy=y+dy;if((dx|dy)==0||xx<0||yy<0||xx>=Paint||yy>=Paint||!got[yy*Paint+xx])continue;sum+=colour[yy*Paint+xx];n++;}
-                    if(n>0){colour[i]=sum/n;next[i]=true;}else any=true;
-                }
-                got=next;if(!any)break;
+                int i=y*Paint+x;float dx=x-Paint*.5f,dy=y-Paint*.5f;
+                if(!got[i]||dx*dx+dy*dy>Paint*Paint*.16f)continue;
+                var c=colour[i];red.Add(c.r);green.Add(c.g);blue.Add(c.b);
             }
+            var baseColour=red.Count>0?new Color(Median(red),Median(green),Median(blue)):colour[colour.Length/2+Paint/2];
+            // Under tilt UVs extend past the painted disk. Blend to a clean edge
+            // before texture clamping can stretch a rim texel into a long stripe.
             Painted=new Color32[Paint*Paint];Color total=Color.clear;
-            for(int i=0;i<Painted.Length;i++){Painted[i]=colour[i];total+=colour[i];}
+            for(int y=0;y<Paint;y++)for(int x=0;x<Paint;x++)
+            {
+                int i=y*Paint+x;float dx=(2*x+1f)/Paint-1,dy=(2*y+1f)/Paint-1;
+                float edge=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.65f,.92f,dx*dx+dy*dy));
+                var c=got[i]?colour[i]:baseColour;
+                if(!K.LatteArt)
+                {
+                    var delta=c-baseColour;
+                    float difference=delta.r*delta.r+delta.g*delta.g+delta.b*delta.b;
+                    c=Color.Lerp(c,baseColour,Mathf.InverseLerp(.012f,.065f,difference));
+                }
+                c=Color.Lerp(c,baseColour,edge);Painted[i]=c;total+=c;
+            }
             total/=Painted.Length;Dregs=new Color(total.r*.55f,total.g*.5f,total.b*.5f,1);
         }
         // Where in the atlas the vessel's inside is painted: a texel of the model's own wall above the drink, of its
