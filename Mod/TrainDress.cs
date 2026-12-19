@@ -18,7 +18,8 @@ namespace StarlightCabaret
     // triangles); the lantern's swing is a few multiplications a frame per coach.
     internal sealed class TrainDress : MonoBehaviour
     {
-        internal const float Eave = 3.55f, Crown = 3.85f, HalfWidth = 1.02f, HalfLength = 2.34f;
+        // Keep the corners just beyond the posts so adjacent eaves can pass on the Frost Halt bend.
+        internal const float Eave = 3.55f, Crown = 3.85f, HalfWidth = 1.02f, HalfLength = 2.17f;
         // Snow overhangs the fascia by up to 25 mm. Keep the plate proud of it.
         const float BoardDepth = .034f;
         // Instantiate remaps serialized references to each trailing coach's own children.
@@ -111,8 +112,8 @@ namespace StarlightCabaret
             var renderer = go.AddComponent<MeshRenderer>(); renderer.sharedMaterials = order.Select(n => Paint(n, n == "Fresh snow" ? "Ice blue" : "Oak")).ToArray();
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             Triangles = order.Sum(n => s.T[n].Count) / 3;
-            // The coupling to the coach behind (its front buffer is 4.9 m back): a link between the buffers.
-            var link = new Shape(); link.Box("Iron", new Vector3(0, .80f, 2.45f), new Vector3(.07f, .07f, .55f)); link.Box("Iron", new Vector3(0, .80f, 2.45f), new Vector3(.16f, .12f, .08f));
+            // Each coach carries a drawbar to the vehicle ahead. TrainVisuals fits its ends to the two buffers.
+            var link = new Shape(); link.Box("Iron", Vector3.zero, new Vector3(.07f, .07f, 1)); link.Box("Iron", Vector3.zero, new Vector3(.16f, .12f, .15f));
             var lmesh = link.Bake("Coach coupling", link.T.Keys.ToList()); var lgo = new GameObject("Coach coupling"); lgo.transform.SetParent(coach, false);
             lgo.AddComponent<MeshFilter>().sharedMesh = lmesh; var lr = lgo.AddComponent<MeshRenderer>(); lr.sharedMaterial = Paint("Iron"); lr.shadowCastingMode = ShadowCastingMode.Off;
             Board(coach, -1); Board(coach, 1);

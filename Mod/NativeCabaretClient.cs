@@ -38,7 +38,10 @@ namespace StarlightCabaret
         internal const int MotorProfile=3;
         internal const float PhysicsTickHz=50f;
         internal static float TickHz=PhysicsTickHz;
-        internal static int Timestamp => Active ? unchecked((int)(Instance.serverTick * (1000.0 / TickHz) + Mathf.Min(.25f, Time.unscaledTime - Instance.received) * 1000)) : 0;
+        internal const float ClockLimit=.25f;
+        // Wrap integer milliseconds like Activities::clock, including on long-running servers.
+        internal static int Timestamp => Active ? unchecked((int)(long)(Instance.serverTick * (1000.0 / TickHz)) +
+            (int)(Mathf.Min(ClockLimit,Time.unscaledTime-Instance.received)*1000)) : 0;
         ConfigEntry<bool> enabledSetting;
         CabaretServerConfig.Server server;
         LoadBalancingClient client;
@@ -574,10 +577,35 @@ namespace StarlightCabaret
             foreach(var guest in guests.Values)if(guest)Object.Destroy(guest.gameObject);guests.Clear();controlled=null;state=null;ResetFrame();
             if(StatsManager.instance&&oldSave!=null)AccessTools.Field(typeof(StatsManager),"saveFileCurrent").SetValue(StatsManager.instance,oldSave);
             yield return null;
-            if(closing!=null){closing.RemoveCallbackTarget(this);closing.Disconnect();closing.Service();closing.LoadBalancingPeer.StopThread();}
+            if(closing!=null)
+            {
+                closing.RemoveCallbackTarget(this);
+                yield return CloseRoom(closing);
+            }
             if(RunManager.instance){GameManager.instance.SetGameMode(0);RunManager.instance.levelCurrent=RunManager.instance.levelMainMenu;if(error!=null)MenuManager.instance.PagePopUpScheduled(server?.Name??"Event server",Color.red,error,"OK",false);SceneManager.LoadSceneAsync("Reload");}
         }
-        void OnApplicationQuit(){returning=true;if(keepAlive)keepAlive.StopFallbackSendAckThread();client?.Disconnect();client?.Service();}
+        // A bare UDP disconnect can be lost. Let Photon deliver its reliable
+        // room leave before closing, with a short bound for a dead connection.
+        static IEnumerator CloseRoom(LoadBalancingClient closing)
+        {
+            if(closing.InRoom&&closing.OpLeaveRoom(false))
+            {
+                float until=Time.realtimeSinceStartup+1.5f;
+                while(closing.State==ClientState.Leaving&&Time.realtimeSinceStartup<until)
+                {
+                    closing.Service();
+                    yield return null;
+                }
+            }
+            closing.Disconnect();closing.Service();closing.LoadBalancingPeer.StopThread();
+        }
+        void OnApplicationQuit()
+        {
+            returning=true;
+            if(keepAlive)keepAlive.StopFallbackSendAckThread();
+            if(client?.InRoom==true&&client.OpLeaveRoom(false))client.LoadBalancingPeer.SendOutgoingCommands();
+            client?.Disconnect();client?.Service();
+        }
         void OnGUI(){if(!requested||!enabledSetting.Value)return;
             if(choosing){float width=Mathf.Min(500,Screen.width-32),height=Mathf.Min(420,Screen.height-32);GUILayout.BeginArea(new Rect((Screen.width-width)/2,(Screen.height-height)/2,width,height),GUI.skin.box);GUILayout.Label(L.T("Сервер событий • выберите комнату"));roomScroll=GUILayout.BeginScrollView(roomScroll);foreach(var room in rooms.Values.OrderBy(r=>r.Name)){int places=room.MaxPlayers>0?room.MaxPlayers:60;GUI.enabled=room.IsOpen&&room.PlayerCount<places;if(GUILayout.Button(room.Name+(Locked(room.Name)?"   ["+RoomPasswordPrompt.T(L.T("пароль"),"password")+"]":"")+"   "+room.PlayerCount+"/"+places,GUILayout.Height(42)))JoinNativeRoom(room.Name);}GUI.enabled=true;if(rooms.Count==0)GUILayout.Label(L.T("Открытых комнат нет. Вход открывает администратор."));GUILayout.EndScrollView();if(GUILayout.Button(L.T("Назад"),GUILayout.Height(36)))StartCoroutine(Leave(null));GUILayout.EndArea();return;}
             // Only while it is getting in: once in the room this box stood over the game's own top left all evening (the
@@ -706,6 +734,13 @@ namespace StarlightCabaret
             if(own?["wing"]!=null&&own["wing"].Type==JTokenType.Integer&&QuestDefs?["bounds"] is JArray wing){prediction.FlightMin=new Vector3((float)wing[0]+.3f,.9f,(float)wing[1]+.3f);prediction.FlightMax=new Vector3((float)wing[2]-.3f,65,(float)wing[3]-.3f);}
             else if(map?["bounds"] is JArray estate&&map["origin"] is JArray mo){var o=V(mo);prediction.FlightMin=o+new Vector3((float)estate[0]+.3f,.9f,(float)estate[1]+.3f);prediction.FlightMax=o+new Vector3((float)estate[2]-.3f,65,(float)estate[3]-.3f);}
         }
+        // A reliable update can arrive after a newer motion frame. Preserve the
+        // rider flags with the pose they describe, including on a seat change.
+        // Older protocols carry fewer fields in motion and need the reliable copy.
+        bool FromMotion(string key) => key=="position"||key=="velocity"||key=="yaw"||key=="seat"||
+            ((compactMotion||predictionSupported)&&(key=="crouched"||key=="riding"))||
+            (compactMotion&&key=="tumbling");
+
         // The whole state of the room: event 182 as text from a server of the first protocol, event 190 as bytes
         // from one that also sends patches (a Photon string ends at 32767 bytes; a full room is longer).
         void ApplyWhole(string text)
@@ -718,11 +753,16 @@ namespace StarlightCabaret
                 if(active&&tick<lastFullTick)return;lastFullTick=tick;
                 // (The props in it are as of this tick, whatever patches do to the room's tick afterwards: NativeProps.)
                 next["props_tick"]=tick;
-                if(active&&tick<serverTick)foreach(JObject player in next["players"]){var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]);if(current!=null)foreach(string field in new[]{"position","velocity","yaw","seat","crouched"})if(current[field]!=null)player[field]=current[field].DeepClone();}
+                if(active&&tick<motionTick)foreach(JObject player in next["players"])
+                {
+                    var current=state["players"].FirstOrDefault(p=>(int)p["actor"]==(int)player["actor"]) as JObject;
+                    if(current==null)continue;
+                    foreach(var field in current)if(FromMotion(field.Key))player[field.Key]=field.Value.DeepClone();
+                }
                 if(!next["players"].Any(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber))return;
                 if(active)CabaretDrinks.Receive(state["drinks"] as JArray,next["drinks"] as JArray,tick);
                 if(active)StallDressing.ReceiveCat(next["festive"],tick);
-                if(!active||tick>=serverTick)motionTick=tick;
+                if(!active||tick>=motionTick)motionTick=tick;
                 if(!active||tick>serverTick)received=Time.unscaledTime;state=next;serverTick=Math.Max(serverTick,tick);epoch=nextEpoch;ApplyProperties();status=L.T("Звёздное кабаре • миром управляет сервер");
                 // (Not from a snapshot older than the newest own frame: that one knows better where the operator is.)
                 if(lastMotorTick==0||tick>=lastMotorTick)FlightBounds(next["players"].First(p=>(int)p["actor"]==client.LocalPlayer.ActorNumber),next["map"]);
@@ -750,7 +790,8 @@ namespace StarlightCabaret
                 if(!(item is JObject delta))continue;int actor=(int)delta["actor"];
                 var player=players.FirstOrDefault(p=>(int)p["actor"]==actor) as JObject;
                 if(player==null){if(delta["position"]!=null&&delta["name"]!=null)players.Add(delta);continue;}
-                foreach(var field in delta)if(field.Key!="actor")player[field.Key]=field.Value;
+                foreach(var field in delta)
+                    if(field.Key!="actor" && (tick>=motionTick||!FromMotion(field.Key)))player[field.Key]=field.Value;
             }
             state["tick"]=Math.Max(tick,serverTick);state["revision"]=patch["revision"];
             if(tick>serverTick){received=Time.unscaledTime;serverTick=tick;}

@@ -312,8 +312,8 @@ impl Room {
         for car in 0..crate::activities::TRAIN_CARS {
             let prop = first + car;
             let s = crate::activities::Activities::car_at(progress, car);
-            let q = track.frame(s);
-            let rest = origin + crate::route::in_coach(&track, progress, car, crate::route::CORD);
+            let (center, q) = track.coach(s);
+            let rest = origin + center + q * Vector::from_array(crate::route::CORD);
             let holder = self.prop_holders(prop).next();
             let mut off = q * Vector::from_array(self.activities.route.cord[car]);
             if let Some(actor) = holder {
