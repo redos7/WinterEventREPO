@@ -312,6 +312,16 @@ fn train_coach_canopies_clear_one_another_for_a_full_lap() {
             .map(|axis| (b - a).dot(axis).abs() - extent(qa, axis) - extent(qb, axis))
             .fold(f32::NEG_INFINITY, f32::max);
         assert!(gap > 0.05, "coach canopy gap {gap:.3} m at {s:.2} m");
+
+        // Inside a bend the decks can pinch a jumping player and launch them
+        // upward. Allow the 40 cm capsule and two 1 cm contact offsets per side.
+        let delta = Vector::new(b.x - a.x, 0., b.z - a.z);
+        let axis = delta.normalize();
+        let deck = |q: Rotation| {
+            0.81 * (q * Vector::X).dot(axis).abs() + 2.21 * (q * Vector::Z).dot(axis).abs()
+        };
+        let clearance = delta.length() - deck(qa) - deck(qb);
+        assert!(clearance > 0.44, "coach deck gap {clearance:.3} m at {s:.2} m");
     }
 }
 #[test]
