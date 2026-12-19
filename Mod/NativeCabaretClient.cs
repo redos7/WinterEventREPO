@@ -1106,6 +1106,7 @@ namespace StarlightCabaret
         // made here for somebody else as the stock game makes it for its own player and sends the Crawling it gives; five
         // times a second, as the stock crawl trigger looks.
         bool crawl;float crawlLooked;static readonly Collider[] headroom=new Collider[8];
+        internal bool Crawling=>crawl; // (2.41) read by SnowPrints: a crawler leaves knee grooves, not footprints
         internal void Crawl(bool crouched,Vector3 feet)
         {
             if(!crouched){crawl=false;return;}
