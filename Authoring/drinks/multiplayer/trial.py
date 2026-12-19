@@ -1,8 +1,18 @@
 from pathlib import Path
-import time,json,socket,subprocess,itertools,tempfile,sys,math,heapq
+from argparse import ArgumentParser
+import time,json,socket,subprocess,itertools,tempfile,math,heapq
 qa=Path.cwd()
-world=Path(sys.argv[1]).resolve()
-jitter='--jitter' in sys.argv
+parser=ArgumentParser()
+parser.add_argument('world',type=Path)
+parser.add_argument('--jitter',action='store_true')
+inputs=parser.add_mutually_exclusive_group()
+inputs.add_argument('--cadence-ms',type=int,help='Send idle inputs and suppress B for N ms each second')
+inputs.add_argument('--follow-b',action='store_true',help='Drive B input from completed player frames')
+args=parser.parse_args()
+world=args.world.resolve()
+jitter=args.jitter
+if args.cadence_ms is not None and not 0<=args.cadence_ms<=980:
+    parser.error('--cadence-ms must be between 0 and 980')
 for client in 'AB':
     assert (qa/client/'events.txt').exists() and not (qa/client/'msg0').exists()
 
@@ -29,11 +39,18 @@ with tempfile.TemporaryDirectory(dir='/private/tmp') as tmp:
         call('create');call('open',open=True)
         for actor in [1,2]:call('join',actor=actor,name='Guest'+str(actor))
         seq=itertools.count(1)
+        seq_b=itertools.count(1)
+        gap_ticks=((args.cadence_ms or 0)+19)//20
+        if args.cadence_ms is not None:
+            print('idle inputs 50 Hz, B suppresses last',gap_ticks,'ticks per second,',gap_ticks*20,'ms',flush=True)
+        def idle(actor,counter):
+            call('input',actor=actor,input=dict(seq=next(counter),direction=[0,0],yaw=0))
         def look(yaw=0,pitch=0,turn=0):
             k=math.radians(turn)/2
             call('input',actor=1,input=dict(seq=next(seq),direction=[0,0],yaw=yaw,pitch=pitch,pull=[(i-2.5)*.34,1.1,-73.4],turn=[0,0,math.sin(k),math.cos(k)]))
         def act(kind,**kw):call('action',actor=1,action=dict(action=kind,**kw))
         old=None;last=-1;queue=[];order=itertools.count();nums={'A':0,'B':0}
+        reliable={'A':0,'B':0}
         def pump():
             global old,last,sc
             sc=call('snapshot')
@@ -42,28 +59,61 @@ with tempfile.TemporaryDirectory(dir='/private/tmp') as tmp:
                 last=tick
                 d=sc['drinks']
                 spill=old is not None and any(a['spilt']>b['spilt'] for a,b in zip(d,old))
-                if spill:print('spill',tick,[i for i,a in enumerate(d) if a['spilt']],flush=True)
+                if spill:
+                    for cup,(current,previous) in enumerate(zip(d,old)):
+                        if current['spilt']>previous['spilt']:
+                            due=current.get('spill_at')
+                            print('spill',tick,'cup',cup,'spill_at',due,'delta_ticks',due-tick if due is not None else None,flush=True)
                 packet=dict(tick=tick,epoch=sc['epoch'],revision=sc['revision'],poses=[sc['props'][r['prop']][:7] for r in d[:6]],spill=spill)
                 if d!=old or tick%10==0:packet['set']=dict(drinks=d)
                 old=d
                 for client,ms in [('A',10),('B',85)]:
-                    # Jitter stays below a tick so reliable drink updates retain their order.
                     if jitter and 'set' not in packet and (tick+ms)%7==0:continue
                     extra=(tick*13+ms*7)%19 if jitter else 0
-                    heapq.heappush(queue,(time.monotonic()+(ms+extra)/1000,next(order),client,dict(packet,rtt=ms*2)))
+                    due=time.monotonic()+(ms+extra)/1000
+                    if 'set' in packet:
+                        # Two snapshots can arrive back-to-back after a server hitch.
+                        # Preserve reliable delivery order even when jitter reverses them.
+                        due=reliable[client]=max(reliable[client],due)
+                    heapq.heappush(queue,(due,next(order),client,dict(packet,rtt=ms*2)))
             while queue and queue[0][0]<=time.monotonic():
                 _,_,client,p=heapq.heappop(queue)
                 file=qa/client/'tmp-msg'
                 file.write_text(json.dumps(p,separators=(',',':')))
                 file.replace(qa/client/('msg'+str(nums[client])))
                 nums[client]+=1
+        last_input=-1
+        paused=False
+        pulse=qa/'B'/'pulse'
+        previous_pulse=0
+        last_b=None
         def run(t,repeat=None):
+            global last_input,paused,previous_pulse,last_b
             end=time.monotonic()+t;prev=-1
             while time.monotonic()<end:
                 pump()
                 if repeat and prev!=last:repeat();prev=last
+                if (args.cadence_ms is not None or args.follow_b) and last_input!=last:
+                    last_input=last
+                    if repeat is None:idle(1,seq)
+                    if args.follow_b:
+                        stamp=pulse.stat().st_mtime_ns if pulse.exists() else 0
+                        if stamp!=previous_pulse:
+                            previous_pulse=stamp
+                            if last_b is not None and last-last_b>=6:
+                                print('B frame input gap',last_b,last,(last-last_b)*20,'ms',flush=True)
+                            idle(2,seq_b)
+                            last_b=last
+                        time.sleep(.002)
+                        continue
+                    suppress=last%50>=50-gap_ticks
+                    if suppress!=paused:
+                        print('B idle inputs','paused' if suppress else 'resumed','tick',last,flush=True)
+                        paused=suppress
+                    if not suppress:idle(2,seq_b)
                 time.sleep(.002)
         run(1)
+        if args.follow_b and last_b is None:raise RuntimeError('B did not send frame pulses, check -spillPulse')
         print('initial',sc['players'][0]['position'],[sc['props'][r['prop']][:3] for r in old[:6]],[r['sips'] for r in old[:6]],flush=True)
         for i in [5,0,1,2,3,4]:
             k=old[i]['prop']

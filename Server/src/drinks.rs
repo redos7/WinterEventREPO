@@ -9,6 +9,68 @@ pub const CUP_KINDS: [&str; 6] = ["drink_cocoa", "drink_latte", "drink_tea", "dr
 /// Half the height and the radius of each vessel as a cylinder.
 const CUP_SHAPE: [(f32, f32); 6] = [(0.08, 0.064), (0.075, 0.10), (0.0725, 0.085), (0.09, 0.052), (0.13, 0.038), (0.105, 0.058)];
 const CUP_SIPS: u8 = 3;
+// Put a single presentation tick on the confirmed spill. Input normally arrives
+// at 50 Hz, even while standing still. A pause in that stream is visible here
+// before the next ping report. Never change the physics or wait for a client.
+const SPILL_LEAD: u64 = crate::ticks(0.12);
+const SPILL_STALL_LEAD: u64 = crate::ticks(0.56);
+const SPILL_CATCHUP: u64 = crate::ticks(0.08);
+const SPILL_MAX_LEAD: u64 = crate::ticks(0.64);
+const SPILL_PING_FRESH: u64 = crate::ticks(9.);
+
+#[derive(Default)]
+struct SpillCadence {
+    last: Option<u64>,
+    // Decreasing lead times with increasing expiry ticks. Only a player who
+    // misses six or more ticks ever allocates, at most one entry per lead.
+    recent: std::collections::VecDeque<(u64, u64)>,
+}
+impl SpillCadence {
+    fn observe(&mut self, tick: u64) {
+        // A player loading the level hasn't started sending input yet.
+        let Some(previous) = self.last.replace(tick) else { return };
+        let gap = tick.saturating_sub(previous);
+        if gap >= crate::ticks(2.) { self.recent.clear(); return; }
+        while self.recent.front().is_some_and(|&(_, until)| until <= tick) { self.recent.pop_front(); }
+        if gap < crate::ticks(0.12) { return; }
+        // A slightly shorter stall must still count when the largest expires.
+        let lead = (SPILL_LEAD + gap + SPILL_CATCHUP).min(SPILL_STALL_LEAD);
+        while self.recent.back().is_some_and(|&(prior, _)| prior <= lead) { self.recent.pop_back(); }
+        self.recent.push_back((lead, tick + crate::ticks(4.)));
+    }
+    fn lead(&self, tick: u64) -> u64 {
+        let Some(last) = self.last else { return SPILL_LEAD };
+        let gap = tick.saturating_sub(last);
+        if gap >= crate::ticks(2.) { return SPILL_LEAD; }
+        if gap >= crate::ticks(0.12) {
+            // Still in a stall. Its length isn't known yet.
+            SPILL_STALL_LEAD
+        } else {
+            self.recent.iter().find(|&&(_, until)| tick < until).map_or(SPILL_LEAD, |&(lead, _)| lead)
+        }
+    }
+}
+fn spill_presentation(players: &BTreeMap<i32, Player>, tick: u64) -> u64 {
+    let mut present = 0;
+    let mut lead = SPILL_LEAD;
+    for p in players.values().filter(|p| !p.removed) {
+        present += 1;
+        let recovery = p.spill_cadence.lead(tick);
+        lead = lead.max(recovery);
+        // A steady stream of inputs can still travel a long way. Use the
+        // player list's smoothed RTT only while the player is sending input.
+        let Some(ms) = p.ping else { continue };
+        if p.ping_at == 0 || tick.saturating_sub(p.ping_at) >= SPILL_PING_FRESH { continue; }
+        if !p.spill_cadence.last.is_some_and(|last| tick.saturating_sub(last) < crate::ticks(2.)) { continue; }
+        // Round one-way transit up to a whole tick and allow for jitter and
+        // reliable delivery. Recovery already budgets SPILL_LEAD for transit.
+        // Add only the excess for this player, never another guest's latency.
+        let transit = (ms * TICK_HZ as f32 / 2000.).ceil() as u64;
+        let delivery = transit.min(crate::ticks(0.30)) + crate::ticks(0.06);
+        lead = lead.max((recovery + delivery.saturating_sub(SPILL_LEAD)).min(SPILL_MAX_LEAD));
+    }
+    tick + if present > 1 { lead } else { SPILL_LEAD }
+}
 /// A splash carries this far, and this wide of where its thrower looks.
 const SPLASH_REACH: f32 = 3.;
 const SPLASH_HALF_ANGLE_COS: f32 = 0.906;
@@ -61,6 +123,8 @@ struct Drink {
     /// How many times it has been emptied on the floor, and the last of them: where (world), which
     /// way, whether it was thrown, and who was in the way.
     spilt: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spill_at: Option<u64>,
     spill: [f32; 6],
     thrown: bool,
     hit: Vec<i32>,
@@ -128,7 +192,7 @@ impl Room {
         }
         // The host's gift cups follow the stall's (festive_gifts.rs): drink `cups() + j` is of kind `j % 6`.
         (0..map.cups()).map(|i| map.first_cup + i).chain(map.gift_pool.cups.iter().copied())
-            .map(|prop| Drink { prop, owner: 0, sips: CUP_SIPS, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill: [0.; 6], thrown: false, hit: vec![], bought: 0, idle: 0, flight: None })
+            .map(|prop| Drink { prop, owner: 0, sips: CUP_SIPS, spilled_empty: false, sip_tick: 0, serial: 0, spilt: 0, spill_at: None, spill: [0.; 6], thrown: false, hit: vec![], bought: 0, idle: 0, flight: None })
             .collect()
     }
     fn drink_held(&self, actor: i32, drink: usize) -> Result<usize> {
@@ -224,6 +288,7 @@ impl Room {
         d.sips = 0;
         d.spilled_empty = true;
         d.spilt += 1;
+        d.spill_at = Some(spill_presentation(&self.players, self.tick));
         d.spill = [from.x, from.y, from.z, way.x, way.y, way.z];
         d.thrown = true;
         d.hit = hit;
@@ -285,6 +350,7 @@ impl Room {
                 d.sips = 0;
                 d.spilled_empty = true;
                 d.spilt += 1;
+                d.spill_at = Some(spill_presentation(&self.players, self.tick));
                 d.spill = [mouth.x, mouth.y, mouth.z, way.x, way.y, way.z];
                 d.thrown = thrower.is_some();
                 d.hit.clear();
@@ -330,6 +396,103 @@ impl Room {
 #[cfg(test)]
 mod drinks_regression {
     use super::*;
+
+    #[test]
+    fn presentation_follows_recent_stalls_and_recovers() {
+        let mut cadence = SpillCadence::default();
+        assert_eq!(cadence.lead(10), SPILL_LEAD);
+        for tick in [11, 12, 15, 16] {
+            cadence.observe(tick);
+            assert_eq!(cadence.lead(tick), SPILL_LEAD);
+        }
+        assert_eq!(cadence.lead(24), SPILL_STALL_LEAD);
+        cadence.observe(34); // a 360 ms pause
+        assert_eq!(cadence.lead(34), SPILL_STALL_LEAD);
+        cadence.observe(40);
+        assert_eq!(cadence.lead(40), SPILL_STALL_LEAD);
+        for tick in 41..=234 { cadence.observe(tick); }
+        assert_eq!(cadence.lead(234), SPILL_LEAD + 10);
+        for tick in 235..=240 { cadence.observe(tick); }
+        assert_eq!(cadence.lead(240), SPILL_LEAD);
+        assert_eq!(cadence.lead(1000), SPILL_LEAD);
+        cadence.observe(1000);
+        assert_eq!(cadence.lead(1000), SPILL_LEAD);
+    }
+
+    #[test]
+    fn shorter_repeated_stalls_keep_the_reserve_when_the_peak_expires() {
+        let mut cadence = SpillCadence::default();
+        let mut previous = 0;
+        for (start, end) in [(81, 102), (134, 154), (211, 230), (262, 281)] {
+            for tick in previous..=start { cadence.observe(tick); }
+            cadence.observe(end);
+            previous = end + 1;
+        }
+        for tick in previous..=334 { cadence.observe(tick); }
+        assert_eq!(cadence.lead(334), SPILL_STALL_LEAD);
+        assert_eq!(cadence.recent.len(), 1);
+    }
+
+    #[test]
+    fn spill_delivery_uses_fresh_ping_only_after_input() {
+        let (mut r, _) = room(2);
+        look(&mut r, 1, 1, Vector::ZERO);
+        let now = r.tick;
+        r.ping_report(2, 281).unwrap();
+        assert_eq!(spill_presentation(&r.players, now), now + SPILL_LEAD);
+        look(&mut r, 2, 1, Vector::ZERO);
+        // 140.5 ms of travel rounds up to eight ticks, plus three for delivery.
+        assert_eq!(spill_presentation(&r.players, now), now + 11);
+        assert_eq!(spill_presentation(&r.players, now + crate::ticks(2.)), now + crate::ticks(2.) + SPILL_LEAD);
+        let stale = now + SPILL_PING_FRESH;
+        for tick in now + 1..stale {
+            for p in r.players.values_mut() { p.spill_cadence.observe(tick); }
+        }
+        assert_eq!(spill_presentation(&r.players, stale - 1), stale - 1 + 11);
+        assert_eq!(spill_presentation(&r.players, stale), stale + SPILL_LEAD);
+    }
+
+    #[test]
+    fn spill_delivery_and_stalls_are_bounded_per_guest() {
+        let (mut r, _) = room(2);
+        let now = r.tick;
+        for actor in 1..=2 { look(&mut r, actor, 1, Vector::ZERO); }
+        assert_eq!(spill_presentation(&r.players, now), now + SPILL_LEAD);
+        r.ping_report(1, 120).unwrap();
+        assert_eq!(spill_presentation(&r.players, now), now + SPILL_LEAD);
+        r.ping_report(2, 9999).unwrap();
+        assert_eq!(spill_presentation(&r.players, now), now + crate::ticks(0.36));
+        let short = now + crate::ticks(0.12);
+        r.players.get_mut(&1).unwrap().spill_cadence.observe(short);
+        for t in now + 1..=short { r.players.get_mut(&2).unwrap().spill_cadence.observe(t); }
+        assert_eq!(spill_presentation(&r.players, short), short + crate::ticks(0.36));
+        r.players.get_mut(&2).unwrap().spill_cadence.last = Some(now);
+        r.players.get_mut(&2).unwrap().spill_cadence.observe(short);
+        assert_eq!(spill_presentation(&r.players, short), short + crate::ticks(0.56));
+        let after = short + crate::ticks(0.36);
+        for p in r.players.values_mut() { p.spill_cadence.observe(after); }
+        assert_eq!(spill_presentation(&r.players, after), after + SPILL_MAX_LEAD);
+        r.players.get_mut(&1).unwrap().removed = true;
+        assert_eq!(spill_presentation(&r.players, after), after + SPILL_LEAD);
+        r.leave(1).unwrap();
+        assert_eq!(spill_presentation(&r.players, after), after + SPILL_LEAD);
+    }
+
+    #[test]
+    fn reliable_repeats_keep_the_original_spill_deadline() {
+        let (mut r, first) = room(2);
+        let mut seq = 0;
+        look(&mut r, 2, 1, Vector::ZERO);
+        take(&mut r, 1, &mut seq, first);
+        assert!(r.snapshot()["drinks"][0].get("spill_at").is_none());
+        r.action(1, Action::DrinkSplash { drink: 0 }).unwrap();
+        let due = r.tick + SPILL_STALL_LEAD;
+        assert_eq!(r.snapshot()["drinks"][0]["spill_at"], due);
+        for _ in 0..30 { r.step(); }
+        assert_eq!(r.snapshot()["drinks"][0]["spill_at"], due);
+        r.leave(2).unwrap();
+        assert_eq!(spill_presentation(&r.players, r.tick), r.tick + SPILL_LEAD);
+    }
     /// A room with player 1 standing by the first table, looking at its first cup.
     fn room(guests: i32) -> (Room, usize) {
         let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();

@@ -5,6 +5,8 @@ using System.Linq;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Text;
+using System.Threading;
 using BepInEx;
 using BepInEx.Bootstrap;
 using HarmonyLib;
@@ -34,7 +36,18 @@ public class SpillCheck : BaseUnityPlugin
         dir=Paths.GameRootPath+Path.DirectorySeparatorChar;
         expires=Time.realtimeSinceStartup+180;
     }
-    void Log(string line)=>File.AppendAllText(dir+"events.txt",Now()+" "+line+"\n");
+    // Keep filesystem operations out of the measured dispatch and render path.
+    readonly StringBuilder events=new StringBuilder(8192);
+    void Log(string line)=>events.Append(Now()).Append(' ').AppendLine(line);
+    static int StallMs()
+    {
+        var args=Environment.GetCommandLineArgs();
+        int i=Array.IndexOf(args,"-spillStallMs");
+        if(i<0)return 0;
+        if(i+1>=args.Length||!int.TryParse(args[i+1],out var ms)||ms<0||ms>1000)
+            throw new ArgumentException("Expected -spillStallMs followed by 0 to 1000 milliseconds");
+        return ms;
+    }
     IEnumerator Start()
     {
         var it=Test();
@@ -44,6 +57,7 @@ public class SpillCheck : BaseUnityPlugin
             catch(Exception e){Log("ERROR "+e);break;}
             yield return null;
         }
+        File.AppendAllText(dir+"events.txt",events.ToString());
         done=true;Application.Quit();
     }
     IEnumerator Test()
@@ -106,15 +120,34 @@ public class SpillCheck : BaseUnityPlugin
         }
 
         var shown=new System.Collections.Generic.HashSet<object>();
-        Log("READY "+plugin.Metadata.Version);
+        int stallMs=StallMs();
+        bool pulse=Environment.GetCommandLineArgs().Contains("-spillPulse"),primed=false;
+        File.WriteAllText(dir+"events.txt",Now()+" READY "+plugin.Metadata.Version+"\n");
+        long previous=Now();
         while(Time.realtimeSinceStartup<expires&&!File.Exists(dir+"stop"))
         {
+            long start=Now();
+            if(start-previous>25)Log("frame_gap "+(start-previous));
+            previous=start;
             Time.timeScale=1;
             instance.SetValue(null,client);
             while(File.Exists(dir+"msg"+seq))
             {
                 var packet=JObject.Parse(File.ReadAllText(dir+"msg"+seq++));
                 ulong tick=(ulong)packet["tick"],epoch=(ulong)packet["epoch"];
+                bool spill=(bool)packet["spill"];
+                if(spill)
+                {
+                    // Stop this player's main thread before either part of the packet
+                    // reaches the mod. Later updates stay queued in their original order.
+                    Log("captured "+tick+" "+stallMs);
+                    if(stallMs>0)
+                    {
+                        long began=Now();
+                        Thread.Sleep(stallMs);
+                        Log("stall "+tick+" "+(Now()-began));
+                    }
+                }
                 rtt=(int)packet["rtt"];Set(client,"epoch",epoch);
                 var frame=new byte[37];
                 BitConverter.GetBytes(epoch).CopyTo(frame,4);BitConverter.GetBytes(tick).CopyTo(frame,12);
@@ -122,7 +155,7 @@ public class SpillCheck : BaseUnityPlugin
                 if(packet["set"]!=null)
                 {
                     Call(client,"ApplyPatch",packet);
-                    if((bool)packet["spill"])Log("received "+tick+" "+watch.Invoke(null,null));
+                    if(spill)Log("received "+tick+" "+watch.Invoke(null,null));
                 }
                 var pos=(JArray)packet["poses"];
                 for(int i=0;i<pos.Count;i++)
@@ -144,6 +177,19 @@ public class SpillCheck : BaseUnityPlugin
                 foreach(var s in spills)if(!shown.Contains(s)&&((Vector3[])Get(s,"at")).Any(v=>v!=Vector3.zero))
                 {
                     shown.Add(s);Log("visible "+shown.Count+" "+watch.Invoke(null,null));
+                }
+                if(pulse)
+                {
+                    // The relay may only send an idle input if this client actually
+                    // finished another frame. Include one hitch before the first throw.
+                    File.WriteAllText(dir+"pulse","");
+                    if(!primed&&seq>=10&&stallMs>0)
+                    {
+                        primed=true;
+                        long began=Now();
+                        Thread.Sleep(stallMs);
+                        Log("warmup_stall "+(Now()-began));
+                    }
                 }
             }
             instance.SetValue(null,original);
