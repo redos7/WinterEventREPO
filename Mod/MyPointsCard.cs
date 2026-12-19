@@ -40,7 +40,10 @@ namespace StarlightCabaret
             if(!popup||!MenuManager.instance||CurrentPage(MenuManager.instance)!=page)return;
             rows.Frame();
             string me=Me;
-            if(me.Length>0&&ScoreLedger.Supported&&(!asked||rows.Count>0&&rows.From+Visible>=rows.Count&&ScoreLedger.MoreOf(me)&&!ScoreLedger.Waiting(me))){asked=true;ScoreLedger.Older(me);}
+            // An empty list is also at the end. If the first page never arrived,
+            // Waiting releases the request after three seconds so we can retry.
+            if(me.Length>0&&ScoreLedger.Supported&&(!asked||rows.From+Visible>=rows.Count&&ScoreLedger.MoreOf(me))&&!ScoreLedger.Waiting(me))
+            {asked=true;ScoreLedger.Older(me);}
             if(!DeskKit.Held&&Time.unscaledTime>=nextRefresh){nextRefresh=Time.unscaledTime+.3f;Refresh();}
         }
         void Refresh()

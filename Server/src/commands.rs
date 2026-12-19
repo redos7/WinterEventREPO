@@ -6,13 +6,9 @@
 //! frames after the client had already shown it, and every answer during the jump pulled the picture back by
 //! that much: up to 60 cm at 20 frames a second.)
 //!
-//! The commands wait in a short queue (a jitter buffer): when the next one is late the step runs once more with
-//! what was asked last and no tick (a stall: the queue grows by a tick). The queue is kept as short as the arrival
-//! jitter allows: when for a second there have always been two to spare (`SPARE`), it gives one back: at a
-//! standstill by dropping an idle tick, and while walking by running two equal ticks in one step (`merged`: the
-//! world carries the body one tick further on before the step, as the client's own simulation of that tick did, so
-//! nobody's picture moves). Never a tick with a press, a change of posture, in the air or on a slope. A press in a
-//! dropped command is kept for the next one.
+//! Late commands are guessed, then confirmed or replayed. Spare idle ticks can be dropped and equal walking
+//! ticks can be merged on clear ground. If a queue stays deep while turning or on a moving surface, skip
+//! superseded steering samples without advancing physics. The owner reconciles to the new command number.
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -44,6 +40,17 @@ impl Command {
     fn idle(&self) -> bool {
         self.direction == [0., 0.] && self.vertical == 0. && !self.jump && !self.sprint
     }
+    /// Preserve a press, a change of locomotion or a switch of train reference frame.
+    fn continuous_after(&self, previous: &Self) -> bool {
+        // Movement is already rotated into world/deck coordinates. Permit smooth turns, but
+        // keep starts, stops and sudden changes such as a one-tick sidestep.
+        let [x, z] = self.direction;
+        let [px, pz] = previous.direction;
+        !self.jump && self.deck == previous.deck && self.crouch == previous.crouch
+            && self.sprint == previous.sprint && self.vertical == previous.vertical
+            && (self.direction == [0., 0.]) == (previous.direction == [0., 0.])
+            && (x - px).powi(2) + (z - pz).powi(2) <= 0.25
+    }
 }
 
 /// No more than this many commands in one packet (a quarter-second frame is 13 ticks; a few lost packets more).
@@ -51,6 +58,9 @@ pub const MAX_COMMANDS: u32 = 64;
 /// More than this waiting (a hitch, a burst after a stall): all but `KEEP` are dropped at once.
 const FLOOD: usize = 16;
 const KEEP: usize = 3;
+/// Allow brief bursts and late landings to play out in full. After 600 ms with at least three ticks
+/// left over on every step, recover one tick per step until at most two remain.
+const RECOVER_AFTER: u32 = crate::ticks(0.6) as u32;
 /// The queue is shrunk by one when it never held fewer than `SPARE` for this many steps (a lost packet or a
 /// late one is then still in time). (2.24 int: three seconds and at a standstill only kept a walking player up to
 /// 100 ms further behind than before for everyone who watched; one second while walking too keeps one to spare.)
@@ -72,6 +82,7 @@ pub struct Queue {
     pub starved: u32,
     shallowest: usize,
     window: u32,
+    backed_up: u32,
     carry_jump: bool,
     // The last command really run, and presses taken from commands that came too late (each once: they are
     // sent again until acknowledged).
@@ -96,6 +107,7 @@ pub struct Queue {
     pub merges: u32,
     /// Waiting after this step's take (for the trace).
     pub depth: usize,
+    pub peak_depth: usize,
 }
 
 /// Two ticks the body does the same in: same keys, posture and look (within half a degree), no press.
@@ -182,7 +194,7 @@ impl Queue {
             }
         }
         while self.pending.len() > 2 * MAX_COMMANDS as usize {
-            self.pending.pop_front();
+            self.drop_front();
         }
     }
     fn drop_front(&mut self) {
@@ -192,10 +204,14 @@ impl Queue {
             self.drops += 1;
         }
     }
-    /// Preview the command that could be combined with its successor. Avoid a motor step and
-    /// collision queries on every ordinary tick. A flood drops commands before choosing a pair.
+    fn equal_pair(&self) -> bool {
+        !self.carry_jump && !self.last.jump && self.pending.len() >= 2
+            && self.last == self.pending[0].1 && self.last == self.pending[1].1
+    }
+    /// Preview only genuine merge candidates. A turn can skip the motor and both collision queries.
     pub fn merge_candidate(&self) -> Option<Command> {
-        if (self.shrink == 0 && self.window + 1 < WINDOW) || self.pending.len() > FLOOD {
+        if (self.shrink == 0 && self.window + 1 < WINDOW && self.backed_up + 1 < RECOVER_AFTER)
+            || self.pending.len() > FLOOD || !self.equal_pair() {
             return None;
         }
         self.pending.front().map(|&(_, c)| c)
@@ -218,7 +234,9 @@ impl Queue {
                 self.drop_front();
             }
             self.window = 0;
+            self.shrink = 0;
         }
+        self.backed_up = if self.pending.len() > KEEP { (self.backed_up + 1).min(RECOVER_AFTER) } else { 0 };
         if self.window == 0 {
             self.shallowest = usize::MAX;
         }
@@ -229,16 +247,25 @@ impl Queue {
             self.shrink = self.shallowest.saturating_sub(SPARE);
             self.window = 0;
         }
-        let crouched = self.last.crouch;
-        if at_rest && self.shrink > 0 && self.pending.len() >= 2 && self.pending.front().is_some_and(|(_, c)| c.idle() && c.crouch == crouched) {
-            self.shrink -= 1;
-            self.drop_front();
-        } else if steady && self.shrink > 0 && self.pending.len() >= 2 && !self.carry_jump && same(&self.last, &self.pending[0].1) && same(&self.pending[0].1, &self.pending[1].1) {
-            self.shrink -= 1;
-            let (index, command) = self.pending.pop_front().unwrap();
-            self.next = Some(index.wrapping_add(1));
-            self.merged = Some(command);
-            self.merges += 1;
+        let recover = self.backed_up >= RECOVER_AFTER;
+        if steady && self.equal_pair() {
+            // A backlog must never buy an extra stride. Equal walks keep the normal merge budget.
+            if self.shrink > 0 {
+                self.shrink -= 1;
+                let (index, command) = self.pending.pop_front().unwrap();
+                self.next = Some(index.wrapping_add(1));
+                self.merged = Some(command);
+                self.merges += 1;
+            }
+        } else if (recover || (at_rest && self.shrink > 0)) && self.pending.len() >= 2 && !self.carry_jump {
+            let first = self.pending[0].1;
+            let steering = recover && self.pending[1].1.continuous_after(&first);
+            if first.continuous_after(&self.last) && (steering || (at_rest && self.shrink > 0 && first.idle())) {
+                // Unlike a stride merge, dropping a steering sample runs only the newer input through
+                // the normal motor and collision checks. Repeated packets cannot replay the skipped tick.
+                self.drop_front();
+                self.shrink = self.shrink.saturating_sub(1);
+            }
         }
         match self.pending.front().copied() {
             Some((index, command)) => {
@@ -253,6 +280,7 @@ impl Queue {
                 command.jump |= std::mem::take(&mut self.carry_jump);
                 self.last = command;
                 self.depth = self.pending.len();
+                self.peak_depth = self.peak_depth.max(self.depth);
                 Some(command)
             }
             None => {
@@ -423,6 +451,71 @@ mod tests {
         q.receive(&run(3, 1, 16)).unwrap();
         assert_eq!(q.undo, Some(3));
         assert_eq!(q.take(false, false).unwrap().deck, 2);
+    }
+    #[test]
+    fn persistent_turns_recover_after_loss_without_losing_presses_or_reference_changes() {
+        for missed in [3u32, 7, 15] {
+            let mut q = Queue::default();
+            let resume = 75 + missed;
+            // The late packets change heading and force a rollback. Press jump, crouch, change
+            // reference frame and start sprinting while old steering samples are being trimmed.
+            let change = resume + 29 - missed.min(9);
+            let command = |i: u32| {
+                let flags = u8::from(i == change)
+                    + 2 * u8::from(i == change + 1)
+                    + 16 * u8::from(i == change + 2)
+                    + 4 * u8::from(i == change + 3);
+                let sidestep = i == change + 6;
+                let stop = i == change + 8;
+                let x = if sidestep { 1. } else { 0. };
+                let z = if sidestep || stop { 0. } else { 1. };
+                [x, z, (2 * i) as f32, 0., f32::from(flags), 1.]
+            };
+            let mut edges = vec![];
+            let mut key_changes = vec![];
+            for i in 1..=resume + 100 {
+                if !(75..resume).contains(&i) {
+                    let first = i.saturating_sub(9).max(1);
+                    q.receive(&Commands { first, runs: (first..=i).map(command).collect() }).unwrap();
+                }
+                let c = q.take(false, false).unwrap();
+                if c.jump || c.crouch || c.deck != 0 || c.sprint {
+                    assert!(q.real);
+                    edges.push((q.executed, c.jump, c.crouch, c.deck, c.sprint));
+                }
+                if q.real && c.direction != [0., 1.] {
+                    key_changes.push((q.executed, c.direction));
+                }
+                if i >= resume + crate::TICK_HZ {
+                    assert!(q.real && q.depth <= 2 && i - q.executed <= 2, "{missed} lost: {q:?}");
+                    assert_eq!(q.wire(), [q.executed as f32, 1.]);
+                }
+            }
+            assert_eq!(edges, [
+                (change, true, false, 0, false),
+                (change + 1, false, true, 0, false),
+                (change + 2, false, false, 2, false),
+                (change + 3, false, false, 0, true),
+            ]);
+            assert_eq!(key_changes, [(change + 6, [1., 0.]), (change + 8, [0., 0.])]);
+            assert!(q.peak_depth >= missed.min(9) as usize && q.drops > 0 && q.rollbacks > 0);
+            assert_eq!(q.merges, 0);
+        }
+    }
+    #[test]
+    fn falling_or_riding_does_not_need_a_stride_to_catch_up() {
+        for flags in [0, 16] {
+            let mut q = Queue::default();
+            q.receive(&run(1, 15, flags)).unwrap();
+            for i in 16..66 {
+                q.receive(&run(i, 1, flags)).unwrap();
+                let c = q.take(false, false).unwrap();
+                assert_eq!(c.deck as u32, flags >> 3);
+                assert!(q.merged.is_none());
+            }
+            assert_eq!(q.depth, 2);
+            assert_eq!(q.drops, 13);
+        }
     }
     #[test]
     fn refuses_nonsense() {

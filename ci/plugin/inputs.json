@@ -505,11 +505,11 @@
   "Mod/MidnightSpecial.cs": "cd82fdd6318634d3c09de5d1cac1ae0fba690c3ebd332c3194df7658d2977e23",
   "Mod/MoonLight.cs": "efa7e60f5058d122a21c9b70a1bf5ed3f4be8b6f9c37c64dabb622b70f7e385b",
   "Mod/MoonLine.cs": "c002021d61f21bb71433ee5e41e4fe5b73384cc4bfdfd6d1ab6756f5b4c14914",
-  "Mod/MyPointsCard.cs": "97b45e77c5ef94635b525cfbe9879fd2963cbc7818356d66fefc0abe13b5422a",
-  "Mod/NativeCabaretClient.cs": "f2f8f93dff890c0b0a9af6e27a633f2d97773a33bd1c3197128bedfaa27145b8",
+  "Mod/MyPointsCard.cs": "1f154634ce0ce4e23fb8fca819865ef097d6c9ff0ee925cc23fc12d17d293e02",
+  "Mod/NativeCabaretClient.cs": "cd95fa2e03679e6fcbc5ba2f507f3b244f8947c189898af079b4002a35b2b2e4",
   "Mod/NativeCabaretVoice.cs": "1a7eb34bc21d10b0a540c4b673c87010db3b14e04abb056ccf62e67027c3a634",
   "Mod/NativeExpressionSync.cs": "2e0c450a17f6dc9ccbbe2b66b04e464b730c0da248e42521e7c824b41bc8c5af",
-  "Mod/NativeMotionPrediction.cs": "8938e57dce73f826e34d2d70e56638e03fb9aecbb0ec6eae7fc302d15dd23069",
+  "Mod/NativeMotionPrediction.cs": "758f4cc750d7322d0f30d7688ce9820c99e31e3f90580c3076d75e99cb8838d0",
   "Mod/NativeMovementMotor.cs": "68c76a7d6e07abf520c52615054d31abd8d15e4672f689a3a173a61156281e2f",
   "Mod/NativePresence.cs": "502f67a2c13a05d1a962c1f8f540d90f23959611677fe398684836052e01e8f9",
   "Mod/NativeProps.cs": "78767134dcde2f7b9b93a2c527b20416c03716879f591587dca637448c360c49",
@@ -694,5 +694,5 @@
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
   "Server/data/snow_roofs.json": "abb7b395bbb281e1266f5c89b0415d5088e8c028d1040ddf8cc3b2555ef7c81f",
-  "ci/plugin/StarlightCabaret.dll": "742670a5a1c5f2ee19a2a8ff205ffebcb3d055d09b39d2f02c837ff1af518c3c"
+  "ci/plugin/StarlightCabaret.dll": "eb159879cb79f9b4e7648ef4ea610ed483d245c73345d43292c6edfaaaa31492"
 }

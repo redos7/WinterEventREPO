@@ -3,6 +3,7 @@
  "cache": "/opt/starlight/screen-cache",
  "base_url": "http://203.0.113.10:28090/screen/",
  "serve": "0.0.0.0:28090",
+ "serve_mbps": 0,
  "max_minutes": 120,
  "cache_gb": 20,
  "min_free_gb": 10,

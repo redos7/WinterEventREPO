@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """Starlight Cabaret server panel: one dependency-free Python service, server-rendered page + small JS.
 
-It talks to the adapter (red-luxon-native) only through files: control/state.json (the adapter writes it four times a
-second) and the inbox/outbox RPC. No shell commands are accepted by this API.
+The adapter publishes control/summary.json four times a second and control/state.json about once a second.
+Commands go through the inbox/outbox RPC. No shell commands are accepted by this API.
 
 Access
 - No panel password configured (default): LAN/loopback only, as before. Binding to a public or wildcard address is
@@ -70,12 +70,19 @@ def rpc(request):
         raise TimeoutError("Luxon did not acknowledge the command. Refresh state before retrying.")
 
 
-def snapshot():
-    # (The pre-native Unity "game worker" backend and its controls were removed in panel 2: native rooms only.)
+def snapshot(compact=False):
+    if compact:
+        try:
+            path = CONTROL / "summary.json"
+            if time.time() - path.stat().st_mtime < 2:
+                return json.loads(path.read_text())
+        except (OSError, ValueError):
+            pass  # An older adapter only publishes the full file.
     return json.loads((CONTROL / "state.json").read_text())
 
 
-_ticks = {}        # room -> [(wall, tick), ...] for the measured tick rate
+_ticks = {}        # room -> (world epoch, [(sample time, tick), ...])
+_tick_lock = threading.Lock()
 _cache = {}
 
 
@@ -230,22 +237,44 @@ def ledger_csv(query):
     return "\ufeff" + out.getvalue()
 
 
+def tick_health(room, tick, *, epoch=None, connected=True, paused=False, captured_ms=None, tick_age_ms=None):
+    """Use adapter observation time when available. Older adapters rely on panel polling."""
+    with _tick_lock:
+        now = time.time()
+        if not connected or paused or not isinstance(tick, int):
+            _ticks.pop(room, None)
+            return ("offline" if not connected else "paused" if paused else "sampling"), None, None
+        captured = min(now, captured_ms / 1000) if isinstance(captured_ms, int) else now
+        previous_epoch, samples = _ticks.get(room, (epoch, []))
+        if previous_epoch != epoch or (samples and (tick < samples[-1][1] or captured < samples[-1][0])):
+            samples = []
+        _ticks[room] = (epoch, samples)
+        if not samples or samples[-1][1] != tick:
+            if samples and captured - samples[-1][0] > 6:
+                samples.clear()
+            samples.append((captured, tick))
+        # The adapter samples every 250 ms, even with no browser open.
+        # Add the age of the file itself so a frozen writer cannot report 50 Hz.
+        age = max(0, round((now - samples[-1][0]) * 1000))
+        if isinstance(tick_age_ms, int):
+            age = max(age, tick_age_ms + round((now - captured) * 1000))
+        if age >= 2000:
+            return "stalled", 0.0, age
+        while len(samples) > 2 and captured - samples[1][0] > 6:
+            samples.pop(0)
+        (t0, k0), (t1, k1) = samples[0], samples[-1]
+        if t1 - t0 < 1:
+            return "sampling", None, age
+        return "running", round((k1 - k0) / (t1 - t0), 1), age
+
+
 def tick_rate(room, tick):
-    now = time.time()
-    samples = _ticks.setdefault(room, [])
-    if not samples or samples[-1][1] != tick:
-        samples.append((now, tick))
-    while len(samples) > 2 and now - samples[1][0] > 6:
-        samples.pop(0)
-    if len(samples) < 2 or samples[-1][0] - samples[0][0] < 1:
-        return None
-    (t0, k0), (t1, k1) = samples[0], samples[-1]
-    return round((k1 - k0) / (t1 - t0), 1) if k1 >= k0 else None
+    return tick_health(room, tick)[1]
 
 
 def summary():
     """A compact view of state.json for the page (state.json itself is ~100 KB of world state)."""
-    state = snapshot()
+    state = snapshot(compact=True)
     age = max(0, int(time.time() - state.get("timestamp", 0)))
     procs, bins = processes(), binaries()
     rooms = []
@@ -273,12 +302,15 @@ def summary():
         stage = w.get("stage_roles") or {}
         lights = w.get("hall_lights") or {}
         track = stage.get("dj_track")
+        tick_status, rate, tick_age = tick_health(
+            r["room"], w.get("tick"), epoch=w.get("epoch"), connected=r.get("worker_connected"),
+            paused=w.get("paused_empty"), captured_ms=state.get("timestamp_ms"), tick_age_ms=r.get("tick_age_ms"))
         rooms.append({
             "room": r["room"], "app": r.get("app"), "version": r.get("version"), "backend": r.get("backend"),
             "open": bool(r.get("open")), "ready": bool(r.get("worker_connected")), "persistent": bool(r.get("persistent")),
             "password": r.get("password"),           # None: this adapter has no room passwords
             "capacity": r.get("capacity") or w.get("capacity"), "count": len([p for p in players if not p["server"]]),
-            "tick": w.get("tick"), "tick_rate": tick_rate(r["room"], w.get("tick")) if isinstance(w.get("tick"), int) else None,
+            "tick": w.get("tick"), "tick_rate": rate, "tick_status": tick_status, "tick_age_ms": tick_age,
             "paused_empty": w.get("paused_empty"), "map_commit": (w.get("map") or {}).get("source_commit"),
             "players": players,
             "evening": {"difficulty": quest.get("difficulty"), "solved": quest.get("solved"), "goal": quest.get("goal"),
@@ -389,7 +421,7 @@ def public_status(settings_path, now=None):
     result = {"schema": 1, "server": server, "players": {"count": 0, "names_public": names}, "evening": None,
               "generated_at": iso(now)}
     try:
-        state = snapshot()
+        state = snapshot(compact=True)
         rooms = [r for r in state.get("rooms") or [] if isinstance(r, dict)]
         fresh = now - float(state.get("timestamp") or 0) <= 15
     except (OSError, ValueError, TypeError, AttributeError):
@@ -789,7 +821,7 @@ const T={ru:{
  title:'Starlight Cabaret · управление сервером',live:'на связи',stale:'нет свежих данных',offline:'нет связи',
  staleText:s=>'Нет свежих данных от сервера уже '+s+' с. Показано последнее известное состояние; действия недоступны.',
  offlineText:'Панель не получает ответ. Проверьте сервер и туннель; страница переподключится сама.',
- server:'Сервер',up:'работает',down:'не отвечает',tick:'Тик мира',tickNote:'норма 50/с',players:'Игроки',conns:'соединений',
+ server:'Сервер',up:'работает',down:'не отвечает',tick:'Тик мира',tickNote:'норма 50/с',stalled:'нет тиков',lastTick:'Последний тик',players:'Игроки',conns:'соединений',
  uptime:'Работает',worldAdapter:'мир / адаптер',checkpoint:'Сохранение',ago:' назад',never:'нет файла',version:'Версия',map:'карта',
  rooms:'Комнаты',noRooms:'Комнат нет. Создайте комнату ниже.',open:'Вход открыт',closed:'Вход закрыт',locked:'Пароль',notReady:'Мир не готов',
  openBtn:'Открыть вход',closeBtn:'Закрыть вход',closeQ:'Закрыть вход?',closeT:r=>'В «'+r+'» больше никто не сможет войти. Те, кто уже внутри, остаются.',
@@ -816,7 +848,7 @@ const T={ru:{
  title:'Starlight Cabaret · server control',live:'live',stale:'stale',offline:'offline',
  staleText:s=>'No fresh data from the server for '+s+' s. Showing the last known state; actions are disabled.',
  offlineText:'The panel gets no answer. Check the server and the tunnel; the page reconnects by itself.',
- server:'Server',up:'running',down:'not answering',tick:'World tick',tickNote:'normal 50/s',players:'Players',conns:'connections',
+ server:'Server',up:'running',down:'not answering',tick:'World tick',tickNote:'normal 50/s',stalled:'stalled',lastTick:'Last tick',players:'Players',conns:'connections',
  uptime:'Uptime',worldAdapter:'world / adapter',checkpoint:'Save',ago:' ago',never:'no file',version:'Version',map:'map',
  rooms:'Rooms',noRooms:'No rooms. Create one below.',open:'Entry open',closed:'Entry closed',locked:'Password',notReady:'World not ready',
  openBtn:'Open entry',closeBtn:'Close entry',closeQ:'Close entry?',closeT:r=>'Nobody else can enter “'+r+'”. Players already inside stay.',
@@ -853,11 +885,11 @@ function ask(title,text,yes){return new Promise(res=>{const d=$('confirm');$('co
 function ident(r){return {app:r.app,version:r.version,room:r.room}}
 function swap(id,key,make){const box=$(id);if(keys[id]===key)return;const a=document.activeElement;if(a&&box.contains(a)&&(a.tagName==='SELECT'||a.tagName==='INPUT'))return;keys[id]=key;box.replaceChildren(...[].concat(make()))}
 function card(k,v,s,cls){return h('div',{class:'card'},h('div',{class:'k',text:k}),h('div',{class:'v '+(cls||''),text:v}),s?h('div',{class:'s',text:s}):null)}
-function renderCards(){const d=data;const rooms=d.rooms;const live=d.age<=10;const up=live&&rooms.some(r=>r.ready);const rate=rooms.map(r=>r.tick_rate).filter(x=>x!=null);const tr=rate.length?Math.min(...rate):null;const count=rooms.reduce((a,r)=>a+r.count,0),cap=rooms.reduce((a,r)=>a+(r.capacity||0),0);
+function renderCards(){const d=data;const rooms=d.rooms;const live=d.age<=10;const up=live&&rooms.some(r=>r.ready);const rate=rooms.map(r=>r.tick_rate).filter(x=>x!=null);const tr=rate.length?Math.min(...rate):null;const paused=up&&rooms.filter(r=>r.ready).every(r=>r.tick_status==='paused');const count=rooms.reduce((a,r)=>a+r.count,0),cap=rooms.reduce((a,r)=>a+(r.capacity||0),0);
  const b=d.binaries||{};const ver=[b['red-native-world']?'world '+b['red-native-world'].slice(0,7):null,b['red-luxon-native']?'adapter '+b['red-luxon-native'].slice(0,7):null].filter(Boolean).join(' · ');const mc=rooms.find(r=>r.map_commit)?.map_commit;
- swap('cards',JSON.stringify([lang,live,up,tr,count,cap,d.connections,Math.round((d.world_up||0)/60),Math.round((d.adapter_up||0)/60),Math.round((d.checkpoint_age||0)/30),ver,mc]),()=>[
+ swap('cards',JSON.stringify([lang,live,up,tr,paused,count,cap,d.connections,Math.round((d.world_up||0)/60),Math.round((d.adapter_up||0)/60),Math.round((d.checkpoint_age||0)/30),ver,mc]),()=>[
   card(L.server,up?L.up:L.down,null,up?'ok':'bad'),
-  card(L.tick,tr==null?'—':tr+'/'+L.sec,L.tickNote,tr==null?'':tr>=45?'ok':tr>=30?'warn':'bad'),
+  card(L.tick,paused?L.paused:tr===0?L.stalled:tr==null?'—':tr+'/'+L.sec,L.tickNote,tr==null?'':tr>=45?'ok':tr>=30?'warn':'bad'),
   card(L.players,count+' / '+cap,(d.connections??'—')+' '+L.conns),
   card(L.uptime,dur(d.world_up),L.worldAdapter+': '+dur(d.world_up)+' / '+dur(d.adapter_up)),
   card(L.checkpoint,d.checkpoint_age==null?L.never:dur(d.checkpoint_age)+L.ago,null,d.checkpoint_age!=null&&d.checkpoint_age>900?'warn':''),
@@ -868,6 +900,8 @@ function renderRoom(){const r=data.rooms.find(x=>x.room===selected);const box=$(
  swap('room',JSON.stringify([lang,live,r]),()=>{
   const out=[];
   // entry + password
+  if(r.tick_status==='paused')out.push(h('p',{class:'muted',text:L.tick+' · '+L.paused}));
+  if(r.tick_age_ms!=null)out.push(h('p',{class:r.tick_status==='stalled'?'bad':'muted',text:L.lastTick+' · '+(r.tick_age_ms/1000).toFixed(1)+' '+L.sec+L.ago}));
   const st=sbox('access:'+r.room);
   const access=h('section',{class:'box'},h('h3',{text:L.access}),h('div',{class:'row'},
     h('span',{class:'badge '+(r.open?'ok':'bad'),text:r.open?L.open:L.closed}),r.password?h('span',{class:'badge warn',text:'🔒 '+L.locked}):null,
