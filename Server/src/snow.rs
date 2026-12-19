@@ -446,8 +446,12 @@ impl Map {
     /// Whether a point with its foot at this height (in the world) is on snow one can pack or roll on:
     /// the flat of a field, or the top of a drift or of the embankment over it.
     pub fn snowy(&self, x: f32, foot: f32, z: f32) -> bool {
+        let [ox, oy, oz] = self.origin;
+        let drift = self.drifts.top(x - ox, z - oz).is_some_and(|top| (foot - oy - top).abs() < 0.2);
+        self.snow_at(x, foot, z, drift)
+    }
+    fn snow_at(&self, x: f32, foot: f32, z: f32, drift: bool) -> bool {
         let (lx, ly, lz) = (x - self.origin[0], foot - self.origin[1], z - self.origin[2]);
-        let drift = self.drifts.top(lx, lz).is_some_and(|top| (ly - top).abs() < 0.2);
         self.snow.iter().any(|g| lx >= g.min[0] && lx <= g.max[0] && lz >= g.min[1] && lz <= g.max[1] && ((ly - g.top).abs() < 0.14 || drift)) && !self.icy(x, foot, z)
     }
     /// The tops of the meshes that are snow, drawn onto a grid seen from above (the highest where they overlap).
@@ -946,6 +950,31 @@ impl Room {
         }
         placed.len() as u8
     }
+    /// A player's lower capsule can touch a steep bank uphill of its centre. For that
+    /// case measure the distance to the first surface along its normal. Rolling lumps
+    /// still use the point test, independent of the player's radius.
+    fn snow_underfoot(&self, p: &Player) -> bool {
+        if !p.grounded {
+            return false;
+        }
+        let at = self.physics.bodies[p.body].translation();
+        let feet = at.y - p.half();
+        if self.map.snow_at(at.x, feet, at.z, false) {
+            return true;
+        }
+        // Only the first hit can support the player. In particular the snow
+        // ramp extends a little way *under* the solid gravel apron.
+        let cap = Vector::new(at.x, feet + PLAYER_RADIUS, at.z);
+        let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+        self.physics.cast_ray_and_get_normal(&Ray::new(cap, Vector::NEG_Y), 0.8, true, filter).is_some_and(|(handle, hit)| {
+            self.snow_surfaces.contains(&handle)
+                // Distance from the feet to the slope along its normal.
+                // Match the radius of the stock footing ball in Room::step.
+                && hit.normal.y > 0.
+                && (hit.time_of_impact - PLAYER_RADIUS).abs() * hit.normal.y <= 0.15
+                && self.map.snow_at(at.x, feet, at.z, true)
+        })
+    }
     /// A snowball out of the snow at one's feet.
     fn snow_make(&mut self, actor: i32) -> Result<()> {
         // Aboard the train, out of the coach's snow crate (2.25, route_world.rs).
@@ -958,7 +987,7 @@ impl Room {
         }
         let at = self.physics.bodies[p.body].translation();
         let feet = at.y - p.half();
-        if !p.grounded || !self.map.snowy(at.x, feet, at.z) {
+        if !self.snow_underfoot(p) {
             return Err("no_snow_here".into());
         }
         if self.snow.made.get(&actor).is_some_and(|t| self.tick.saturating_sub(*t) < SNOW_MAKE_TICKS) {
@@ -1538,6 +1567,39 @@ mod snow_regression {
     }
     // An open place on the snow, away from everything that stands on the grounds.
     const OPEN: [f32; 2] = [-30., -30.];
+    #[test]
+    fn packing_follows_the_players_footing_on_the_campfire_bank_and_snowy_places() {
+        let mut r = field(1, OPEN);
+        let body = r.players[&1].body;
+        for [x, y, z] in [
+            [-6.656, 1.127, 22.281], [-6.6, 0.8, 22.4], [-6.6, 0.8, 22.5],
+            [-22.5, 0.478, -63.25], // belfry knoll
+            [-39.5, 3.09, -63.6],   // grotto shell
+            [-39.1938, 0.19, 19.0076], // lodge drift
+        ] {
+            r.players.get_mut(&1).unwrap().footing = None;
+            r.physics.bodies[body].set_translation(r.map.point([x, y + 1., z]), true);
+            r.physics.bodies[body].set_linvel(Vector::ZERO, true);
+            for _ in 0..crate::ticks(3.) {
+                r.step();
+            }
+            assert!(r.players[&1].grounded, "no footing at {x}, {z}");
+            let at = r.physics.bodies[body].translation();
+            assert!((at.x - r.map.origin[0] - x).abs() < 0.1 && (at.z - r.map.origin[2] - z).abs() < 0.1);
+            r.players.get_mut(&1).unwrap().grounded = false;
+            assert_eq!(r.action(1, Action::SnowMake).unwrap_err(), "no_snow_here");
+            r.players.get_mut(&1).unwrap().grounded = true;
+            r.action(1, Action::SnowMake).unwrap_or_else(|e| panic!("packing at {x}, {z}: {e}"));
+        }
+    }
+    #[test]
+    fn packing_stays_off_the_rink_and_station_apron() {
+        for point in [[2., -50.], [17., -29.], [33.4, -50.]] {
+            let mut r = field(1, point);
+            assert!(r.players[&1].grounded);
+            assert_eq!(r.action(1, Action::SnowMake).unwrap_err(), "no_snow_here", "{point:?}");
+        }
+    }
     #[test]
     fn the_estates_snowmen_stand_built_of_lumps() {
         let r = field(1, OPEN);

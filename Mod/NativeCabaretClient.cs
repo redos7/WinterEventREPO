@@ -31,6 +31,7 @@ namespace StarlightCabaret
         internal static bool Active => Instance && Instance.active && Instance.client?.InRoom == true;
         internal static bool Viewing => Instance && Instance.viewing;
         internal static bool StockMovement => Instance && Instance.prediction.Stock2;
+        internal static bool Grounded => !StockMovement || Instance.prediction.Grounded;
         internal static bool Enabled => Instance&&Instance.enabledSetting.Value;
         internal static bool ProtectSaves => Instance && Instance.protectSaves;
         // The fixed PhysX profile's rate; validated against the room before prediction starts.

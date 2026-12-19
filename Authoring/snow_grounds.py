@@ -306,15 +306,6 @@ def behind(x,z,dx,dz,length,height,seed):
         end=sstep((length/2+.8-abs(s))/1.)
         h=height*(.8+.4*wobble(s+seed,seed))*sstep((d-.35)/.25)*(1-sstep((d-.6)/1.1))
         add(k,h*end)
-def yard_edge():
-    x0,z0,x1,z1=YARD;rise=-PLAIN-.02+SINK
-    for k,x,z in cells(x0-3,z0-3,x1+3,z1+3):
-        out=max(x0-x,x-x1,z0-z,z-z1)
-        if out<=0 or out>3:continue
-        s=x+z;w=.9+.9*wobble(s/2.3,331)
-        edge[k]=max(edge[k],rise*(1-sstep(out/w))**1.3)
-edge=[0.]*(NX*NZ);yard_edge()
-# (No ploughed bank along the yard's north edge: between the wing and the line there is no room for one, 2.25.)
 # Benches facing the pond and the one by the shed: snow against their backs (north, the windward side).
 for p in layout['props']:
     if p['model']=='Bench' and (p.get('face',0)+layout['fronts']['Bench'])%360==0:behind(p['at'][0],p['at'][1],0,1,2.,.20,7300+int(p['at'][0]))
@@ -335,11 +326,11 @@ def path(pts,width,bank,seed):
             # the banks: thrown up a little off the edge, rounded, their crests wandering
             hb=bank*wander(s_+(d>off)*37,seed+5);bw=.55+.25*wobble(s_/1.7,seed+7)
             add(k,hb*end*math.exp(-((dd-w-.55)/bw)**2*2.))
-PATHS=[([(2.,-42.6),(2.,-44.9)],1.4,.0),                                         # the station's south door to the pond
+PATHS=[([(2.,-42.6),(2.,-44.9)],1.4,.0),                                         # the station's south wall to the pond
        ([(-13.6,-36.),(-17.5,-42.),(-21.8,-45.2)],1.3,.34),                        # round the station's west to the far bench
-       ([(-1.5,8.2),(-3.5,15.),(-6.6,22.2)],1.4,.38),                              # the hall's north door to the campfire
+       ([(-3.3,8.2),(-3.5,15.),(-6.8,24.9)],1.4,.38),                              # north of the hall through the handrail opening to the campfire
        ([(8.3,1.2),(10.2,1.0)],1.2,.0),                                            # the hall's east side to its bench
-       ([(-8.3,8.),(-10.6,6.),(-12.2,3.)],1.2,.30)]                                # the hall's west corner to the sleigh
+       ([(-8.3,6.4),(-10.6,6.),(-12.2,3.)],1.2,.30)]                               # the hall's west side to the sleigh
 for n,(pts,width,bank) in enumerate(PATHS):path(pts,width,bank,9100+n*13)
 # the pond's promenade: a ring of trodden snow outside the lamps
 for k,x,z in cells(POND['at'][0]-15,POND['at'][1]-10,POND['at'][0]+15,POND['at'][1]+10):
@@ -379,13 +370,52 @@ for k,x,z in cells(X0,Z0,X1,Z1):
     if h>.004 and track[k][0]>foot_at(k)+2.5:add(k,h);mounds+=1
 height=[0.]*(NX*NZ)
 for k in range(NX*NZ):
-    if (acc[k]>0 or edge[k]>0) and not indoors[k]:
+    if acc[k]>0 and not indoors[k]:
         i=track[k][1];d=track[k][0]
         # nothing lies on the bank or under the trestle: drifts end where the bank's foot does
         foot=max(shoulder[i][q]+reach[i][q] for q in (0,1)) if tops[i] is not None else 5.5
-        height[k]=((acc[k]*mask[k]**4+edge[k]**4)**.25)*smooth(foot+.3,foot+2.,d)   # (merged softly: no crease where they meet)
+        height[k]=(acc[k]*mask[k]**4)**.25*smooth(foot+.3,foot+2.,d)
 for k in range(NX*NZ):
     if court[k]>0:height[k]=max(height[k],court[k])
+
+# Fit the ramp after the rail mask. The line passes close to the open
+# approaches but its embankment stops short of the raised gravel slab.
+def yard_edge():
+    x0,z0,x1,z1=YARD
+    rise=-PLAIN-.02+SINK  # keep the crest below the gravel and the road deck
+    west,east=sorted(rect(c) for c in cab['colliders'] if c.get('name')=='Express yard fence')
+    for k,x,z in cells(x0-2,z0-2,x1+2,z1+2):
+        out=max(x0-x,x-x1,z0-z,z-z1)
+        if out<=-3*G or out>=2:continue
+        width=1.2+.45*wobble((x+z)/2.3,331)
+        # Carry the crest just under the slab so the last exterior
+        # triangle cannot slope back down into a ditch at the edge.
+        ramp=max(0.,rise+.70*min(0.,out+G/2))*(1-sstep(out/width))
+        # Keep the snowfield alongside the east fence flat, and the west
+        # pavement clear where the yard joins the courtyard and observatory.
+        if x>x1-3*G:ramp*=1-smooth(east[1],east[1]+1.5,z)*smooth(east[3],east[3]-1.5,z)
+        if x<x0+3*G:ramp*=smooth(west[1]+1.5,west[1],z)
+        if z>z1-3*G:ramp*=smooth(20.,21.5,x)
+        height[k]=max(height[k],ramp)
+yard_edge()
+
+# The swept-up rim belongs to the same mesh as the rest of the snow. Use the
+# exported ice polygon, keeping a flat strip for skates, the path and the sled.
+def pond_bank():
+    shore=cab['ice'][0]['outline']
+    edges=list(zip(shore,shore[1:]+shore[:1]))
+    xs,zs=zip(*shore)
+    benches=[p['at'] for p in layout['props'] if p['model']=='Bench' and pond_f(*p['at'])<1.5]
+    for k,x,z in cells(min(xs)-2,min(zs)-2,max(xs)+2,max(zs)+2):
+        if sum(1 for (a,b),(c,d) in edges if (b>z)!=(d>z) and x<a+(z-b)*(c-a)/(d-b))%2:continue
+        dist=min(seg_dist(x,z,a,b)[0] for a,b in edges)
+        if not .25<dist<1.8:continue
+        clear=min(smooth(r,r+.65,math.hypot(x-u,z-v)) for u,v,r in bank_clear)
+        # Leave the entire walk between the two rink benches level.
+        clear*=smooth(.6,1.25,seg_dist(x,z,*benches)[0])
+        crest=(.16+.15*noise2(x*.65,z*.65,88))*smooth(.25,.9,dist)*smooth(1.8,.9,dist)
+        height[k]=max(height[k],crest*clear*(1-trodden[k]))
+pond_bank()
 
 # Cut clearings once, before baking the triangles, lighting normals and wind mask.
 # Fade through the plain rather than leaving two snow surfaces at exactly -0.31.
