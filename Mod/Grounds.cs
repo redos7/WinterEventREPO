@@ -26,7 +26,8 @@ namespace StarlightCabaret
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         readonly Dictionary<string, Material> palette = new Dictionary<string, Material>();
         readonly Dictionary<string, (Mesh mesh, Material paint)> models = new Dictionary<string, (Mesh, Material)>();
-        readonly List<(Light light, float level, float seed)> fires = new List<(Light, float, float)>();
+        readonly List<(Light light, float level, float seed, Renderer fuel)> fires = new List<(Light, float, float, Renderer)>();
+        readonly MaterialPropertyBlock fireTint = new MaterialPropertyBlock();
         MeshRenderer like; MaterialPropertyBlock bounce; float ground; VenueModel estate;
         internal static MaterialPropertyBlock SnowLighting => Instance ? Instance.bounce : null;
         // The estate's own paints, for those no part of the model wears (Awake comes later: the venue is built switched off).
@@ -487,7 +488,7 @@ namespace StarlightCabaret
             renderer.reflectionProbeUsage = file == "MarketStall" ? ReflectionProbeUsage.BlendProbes : ReflectionProbeUsage.Off;
             if (!bounce.isEmpty) renderer.SetPropertyBlock(bounce);
             // (2.25 int: a place's own fire — the lodge's — is named apart at once, so FireWorld never binds it to the glade's.)
-            if (file == "Campfire") Fire(at + Vector3.up * .55f, new Color(1f, .52f, .20f), 3.0f, 10f, name: place != null ? "Places firelight" : "Grounds firelight");
+            if (file == "Campfire") Fire(at + Vector3.up * .55f, new Color(1f, .52f, .20f), 3.0f, 10f, renderer, name: place != null ? "Places firelight" : "Grounds firelight");
             // The stall (2.17) brings its own lantern, steam and lettering.
             else if (file == "MarketStall") go.AddComponent<MarketStallLife>();
             else if (file == "LuggageCart")
@@ -501,17 +502,25 @@ namespace StarlightCabaret
                 axle.localPosition = Vector3.up * model.mesh.bounds.min.y;
             }
         }
-        void Fire(Vector3 at, Color colour, float level, float range, float waver = .22f, string name = "Grounds firelight")
+        void Fire(Vector3 at, Color colour, float level, float range, Renderer fuel, float waver = .22f, string name = "Grounds firelight")
         {
             var lamp = new GameObject(name).AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = at;
-            lamp.type = LightType.Point; lamp.color = colour; lamp.intensity = level; lamp.range = range; lamp.shadows = LightShadows.None; fires.Add((lamp, level, waver));
+            lamp.type = LightType.Point; lamp.color = colour; lamp.intensity = level; lamp.range = range; lamp.shadows = LightShadows.None; fires.Add((lamp, level, waver, fuel));
         }
         void Update()
         {
             float t = Time.time;
             SnowSurface.Follow(transform);
-            foreach (var f in fires) if (f.light) f.light.intensity = f.level * (1 - f.seed + f.seed * (.55f + .45f * Mathf.PerlinNoise(t * 3.1f, f.level * 7)) + f.seed * .25f * Mathf.Sin(t * 11.3f + f.level))
-                * FireWorld.LevelNear(f.light.transform.position); // 2.25: as the fire burns (damped, fed)
+            foreach (var f in fires) if (f.light)
+            {
+                float heat = FireWorld.LevelNear(f.light.transform.position);
+                float pulse = 1 + f.seed * (.9f * Mathf.PerlinNoise(t * 3.1f, f.level * 7) - .55f + .25f * Mathf.Sin(t * 11.3f + f.level));
+                f.light.intensity = f.level * pulse * heat;
+                if (!f.fuel) continue;
+                f.fuel.GetPropertyBlock(fireTint);
+                fireTint.SetColor("_EmissionColor", new Color(.035f,.04f,.055f)*NightLevels.Glow + new Color(.55f,.18f,.049f)*(pulse*heat));
+                f.fuel.SetPropertyBlock(fireTint);
+            }
         }
 
         // ---- trees of the estate model that the line's embankment would bury

@@ -1,0 +1,58 @@
+{
+ "schema": 1,
+ "server": {
+  "name": "Winter Estate · Example",
+  "address": "event.example.org",
+  "port": 27000,
+  "room": "Starlight Hall",
+  "version": {
+   "mod": "2.30.3",
+   "world": "b1590fc"
+  },
+  "online": true,
+  "uptime_s": 94320,
+  "capacity": 60,
+  "password_protected": false
+ },
+ "players": {
+  "count": 4,
+  "names_public": true,
+  "list": [
+   {
+    "name": "Petya",
+    "role": "guest",
+    "team": null,
+    "where": "hall",
+    "score": 0
+   },
+   {
+    "name": "Snegurka",
+    "role": "guest",
+    "team": null,
+    "where": "hall",
+    "score": 0
+   },
+   {
+    "name": "Marina_K",
+    "role": "guest",
+    "team": null,
+    "where": "hall",
+    "score": 0
+   },
+   {
+    "name": "Ded Moroz",
+    "role": "host",
+    "team": null,
+    "where": "hall",
+    "score": 0
+   }
+  ]
+ },
+ "evening": {
+  "running": false,
+  "started_at": null,
+  "teams": [],
+  "screen": null
+ },
+ "generated_at": "2026-12-18T21:30:00Z"
+}

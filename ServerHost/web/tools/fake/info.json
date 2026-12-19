@@ -1,0 +1,8 @@
+{
+ "display_name": "Winter Estate · Example",
+ "description_ru": "Открытые вечера по пятницам с 20:00 (МСК). Заходите в зал — ведущий встретит.",
+ "description_en": "Open evenings on Fridays from 20:00 Moscow time. Come into the hall — the host will meet you.",
+ "public_names": true,
+ "discord": "https://discord.example.org/invite",
+ "site": "https://example.org/"
+}

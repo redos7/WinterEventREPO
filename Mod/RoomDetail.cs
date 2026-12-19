@@ -90,18 +90,31 @@ namespace StarlightCabaret
         {
             // The wing is hidden for cameras on the estate. Keep the estate's fixtures
             // with their buildings so that their supports stay visible from the yard.
+            var parlours = new ParlourFinishes(owned);
             var onEstate = new HashSet<string>(data["estate"].ToObject<string[]>());
             foreach (var room in ((JObject)data["rooms"]).Properties())
             {
                 var batch = new Batch();
+                var ice = room.Name == "icehouse" ? estate.GetComponent<EstateLife>() : null;
                 foreach (JArray part in room.Value)
                 {
+                    // The original brick hood and sun plaque share the room batch
+                    // with the organ pipes. Only the clock recess replaces them.
+                    if (room.Name == "hearth" && (float)part[1] is >= 10.12f and <= 12.18f &&
+                        (float)part[2] > 2.1f && (float)part[3] is > -8.84f and < -8.22f) continue;
                     batch.Select(Finish((string)part[0]));
                     if (part.Count == 7) batch.Box(Triple(part, 1), Triple(part, 4));
-                    else if (part.Count == 13) batch.Panel(Triple(part, 1), Triple(part, 4), Triple(part, 7), Triple(part, 10));
+                    else if (part.Count == 13)
+                    {
+                        var a = Triple(part, 1); var b = Triple(part, 4);
+                        var c = Triple(part, 7); var d = Triple(part, 10);
+                        batch.Panel(a, b, c, d);
+                        if (ice && c == d) ice.IceFacet(a, b, c);
+                    }
                     else batch.Rod(Triple(part, 1), Triple(part, 4), (float)part[7], (float)part[8], (int)part[9]);
                 }
-                var mesh = batch.Make("Detail • " + room.Name);
+                var simple = onEstate.Contains(room.Name) && room.Name != "conservatory";
+                var mesh = batch.Make("Detail • " + room.Name, simple ? parlours : null);
                 owned.Add(mesh);
                 var child = new GameObject(mesh.name);
                 child.transform.SetParent(onEstate.Contains(room.Name) ? estate : wing, false);
@@ -184,7 +197,7 @@ namespace StarlightCabaret
                 }
             }
 
-            internal Mesh Make(string name)
+            internal Mesh Make(string name, ParlourFinishes finishes)
             {
                 var mesh = new Mesh { name = name };
                 mesh.SetVertices(points);
@@ -192,6 +205,7 @@ namespace StarlightCabaret
                 for (int i=0; i<faces.Count; ++i) mesh.SetTriangles(faces[i], i, false);
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
+                finishes?.Dress(mesh, Materials);
                 mesh.UploadMeshData(true);
                 return mesh;
             }

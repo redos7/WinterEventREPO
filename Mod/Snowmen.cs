@@ -184,7 +184,7 @@ namespace StarlightCabaret
                     var drawn = go.GetComponent<ParticleSystemRenderer>(); drawn.sharedMaterial = paint; drawn.renderMode = ParticleSystemRenderMode.Billboard; drawn.shadowCastingMode = ShadowCastingMode.Off;
                     puffs.Play();
                 }
-                thump = Thump();
+                thump = EventFoley.Effect("snow",owned);
                 for (int i = 0; i < voices.Length; i++)
                 {
                     var voice = new GameObject("Snow thump").AddComponent<AudioSource>(); voice.transform.SetParent(transform, false); voice.playOnAwake = false;
@@ -238,18 +238,7 @@ namespace StarlightCabaret
         }
 
         // Snow falling apart: a soft thud with a hiss after it.
-        AudioClip Thump()
-        {
-            const int Rate = 44100; int n = (int)(Rate * .5f); var data = new float[n]; var random = new System.Random(2171); float low = 0, lower = 0;
-            for (int i = 0; i < n; i++)
-            {
-                float time = i / (float)Rate, white = (float)random.NextDouble() * 2 - 1;
-                low += (white - low) * Mathf.Lerp(.32f, .05f, Mathf.Clamp01(time / .3f)); lower += (low - lower) * .08f;
-                float body = Mathf.Sin(2 * Mathf.PI * (95f - 60f * time) * time) * Mathf.Exp(-time * 26f) * .7f;
-                data[i] = Mathf.Clamp((low * 1.5f + lower * 2.2f) * Mathf.Clamp01(time / .004f) * Mathf.Exp(-time * 11f) + body, -1, 1);
-            }
-            var clip = AudioClip.Create("Snow thump", n, 1, Rate, false); clip.SetData(data, 0); owned.Add(clip); return clip;
-        }
+
 
         // ---- every frame
         void Update()

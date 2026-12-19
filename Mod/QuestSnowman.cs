@@ -65,8 +65,8 @@ namespace StarlightCabaret
             fade.color=opacity;
             var gr=gust.GetComponent<ParticleSystemRenderer>();gr.sharedMaterial=QuestKit.Particles(Color.white,owned);gr.renderMode=ParticleSystemRenderMode.Stretch;gr.velocityScale=.05f;gr.lengthScale=2f;
             voice=new GameObject("Snowman voice").AddComponent<AudioSource>();voice.transform.SetParent(root,false);voice.transform.position=ring+Vector3.up;voice.spatialBlend=1;voice.rolloffMode=AudioRolloffMode.Linear;voice.minDistance=2;voice.maxDistance=16;voice.playOnAwake=false;
-            whoosh=Clip("whoosh",1.4f,t=>Mathf.Sin(Mathf.PI*t/1.4f)*(Mathf.PerlinNoise(t*800,.3f)*2-1)*.7f);
-            cheer=Clip("done",1.4f,t=>Mathf.Exp(-t*2f)*.45f*(Mathf.Sin(2*Mathf.PI*659*t)+Mathf.Sin(2*Mathf.PI*784*t)*(t>.12f?1:0)+Mathf.Sin(2*Mathf.PI*988*t)*(t>.24f?1:0)));
+            whoosh=EventFoley.Effect("gust",owned);
+            cheer=EventFoley.Effect("snowman",owned);
             // Snow falling through the glass roof over the yard: slow, drifting, a few hundred flakes at most.
             yardMin=V(p["yard"]["min"]);yardMax=V(p["yard"]["max"]);
             fall=new GameObject("Snowman snowfall").AddComponent<ParticleSystem>();fall.transform.SetParent(root,false);fall.transform.position=new Vector3((yardMin.x+yardMax.x)/2,4.7f,(yardMin.z+yardMax.z)/2-.6f);
@@ -106,7 +106,6 @@ namespace StarlightCabaret
                 stoveLight.intensity=on?1.2f+.35f*Mathf.PerlinNoise(Time.time*5f,.3f)+.15f*Mathf.Sin(Time.time*23f):0;}
             stoveLight.enabled=on;
         }
-        AudioClip Clip(string name,float seconds,Func<float,float> wave){const int hz=22050;var d=new float[(int)(hz*seconds)];for(int i=0;i<d.Length;i++){float t=i/(float)hz;d[i]=wave(t)*Mathf.Min(1,t*200)*Mathf.Min(1,(d.Length-i)/(hz*.03f));}var c=AudioClip.Create("Quest snowman "+name,d.Length,1,hz,false);c.SetData(d,0);owned.Add(c);return c;}
         void Play(AudioClip c,float v=1f){if(!voice||!c)return;if(!voice.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)voice.outputAudioMixerGroup=m.outputAudioMixerGroup;}voice.PlayOneShot(c,v);}
         internal void Idle(){Weather(false);sheet.text=L.T("<b>ЧЕРТЁЖ СНЕГОВИКА</b>\n<size=60%>Появится, когда команда войдёт.</size>");foreach(var l in balls)l.enabled=false;arrow.enabled=false;gusts=-1;lastWorn=-1;glow.intensity=Time.time-doneAt<4?glow.intensity:0;wasDone=false;}
         /// What the room wants and how far it is, for the board and the mission line.

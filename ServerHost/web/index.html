@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Starlight Cabaret · Winter Event for R.E.P.O.</title>
+<meta name="description" content="Starlight Cabaret — a winter event mod for R.E.P.O. with its own world server: a cabaret stage, a snowy estate, 22 quest rooms, a train, karaoke and 43 costumes.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a1330">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/EstateDisplay.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/EstateCaps.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" type="image/webp" href="assets/art/hero-portrait.webp" media="(max-width: 700px)" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" href="assets/art/hero-wide.webp" media="(min-width: 701px)" fetchpriority="high">
+<link rel="stylesheet" href="assets/css/site.css">
+<script src="assets/js/boot.js"></script>
+<script src="assets/js/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="topbar" id="top">
+  <div class="topbar__in">
+    <a class="brand" href="#top" aria-label="Starlight Cabaret">
+      <svg class="brand__star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 7.1 7.4.3-5.8 4.6 2 7.2L12 16.6 5.8 20.7l2-7.2L2 8.9l7.4-.3z"/></svg>
+      <span class="brand__name">Starlight Cabaret</span>
+    </a>
+    <nav class="topnav" aria-label="Sections" data-i18n-attr="aria-label:nav.label">
+      <a href="#about" data-i18n="nav.about">The mod</a>
+      <a href="#gallery" data-i18n="nav.gallery">Screens</a>
+      <a href="#photos" id="photosLink" data-i18n="nav.photos" hidden>Photos</a>
+      <a href="#install" data-i18n="nav.install">How to join</a>
+      <a href="#live" data-i18n="nav.live">Server</a>
+    </nav>
+    <div class="topbar__tools">
+      <a class="chip chip--status" href="#live" id="topStatus" data-state="unknown">
+        <span class="dot" aria-hidden="true"></span><span class="chip__text" data-i18n="status.checking">Checking…</span>
+      </a>
+      <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label">
+        <button type="button" class="lang__btn" data-lang="ru" lang="ru" aria-pressed="false">RU</button>
+        <button type="button" class="lang__btn" data-lang="en" lang="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="btn btn--ghost btn--sm" href="/admin/" data-i18n="login">Log in</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- 1. HERO -->
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="hero__art" aria-hidden="true">
+      <picture class="hero__pic">
+        <source media="(max-width: 700px)" type="image/webp" srcset="assets/art/hero-portrait.webp" width="1080" height="1350">
+        <source media="(max-width: 700px)" srcset="assets/art/hero-portrait.jpg" width="1080" height="1350">
+        <source type="image/webp" srcset="assets/art/hero-wide.webp">
+        <img src="assets/art/hero-wide.jpg" alt="" width="1920" height="900" fetchpriority="high" decoding="async">
+      </picture>
+      <div class="hero__veil"></div>
+    </div>
+    <canvas class="snow" id="snow" aria-hidden="true"></canvas>
+    <div class="hero__in">
+      <div class="hero__top">
+      <p class="hero__kicker" data-i18n="hero.kicker">A winter event for R.E.P.O.</p>
+      <h1 class="hero__title" id="heroTitle"><span>Starlight</span> <span>Cabaret</span></h1>
+      <p class="hero__script" data-i18n="hero.script">an evening at the winter estate</p>
+      </div>
+      <div class="hero__bottom">
+      <p class="hero__pitch" data-i18n="hero.pitch">A cabaret with a stage and a DJ, karaoke, hidden quest rooms and a night train — up to 60 guests in one shared world on a dedicated server.</p>
+      <div class="hero__cta">
+        <a class="btn btn--gold" href="#install" data-i18n="hero.get">Get the mod</a>
+        <a class="btn btn--velvet" href="#join" data-i18n="hero.join">How to join</a>
+      </div>
+      <p class="hero__server" id="heroServer" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. ABOUT -->
+  <section class="sec sec--about" id="about" aria-labelledby="aboutTitle">
+    <div class="wrap">
+      <header class="sec__head">
+        <p class="eyebrow" data-i18n="about.eyebrow">The mod</p>
+        <h2 id="aboutTitle" data-i18n="about.title">A Christmas social world</h2>
+        <p class="lead" data-i18n="about.lead">Starlight Cabaret is a client mod (BepInEx) and a world server of its own.</p>
+      </header>
+      <ul class="cards" id="featureCards" role="list"></ul>
+    </div>
+  </section>
+
+  <!-- 3. COSTUMES -->
+  <section class="sec sec--wardrobe" id="wardrobe" aria-labelledby="wardrobeTitle">
+    <div class="wrap">
+      <header class="sec__head sec__head--row">
+        <div>
+          <p class="eyebrow" data-i18n="wardrobe.eyebrow">Wardrobe</p>
+          <h2 id="wardrobeTitle" data-i18n="wardrobe.title">43 costumes</h2>
+        </div>
+        <p class="lead" data-i18n="wardrobe.lead"></p>
+      </header>
+    </div>
+    <div class="lineup" id="lineup"></div>
+    <div class="strip" tabindex="0" role="region" aria-labelledby="wardrobeTitle">
+      <ul class="strip__list" id="skinStrip" role="list"></ul>
+    </div>
+  </section>
+
+  <!-- 4. GALLERY -->
+  <section class="sec sec--gallery" id="gallery" aria-labelledby="galleryTitle">
+    <div class="wrap">
+      <header class="sec__head">
+        <p class="eyebrow" data-i18n="gallery.eyebrow">Screenshots</p>
+        <h2 id="galleryTitle" data-i18n="gallery.title">Inside the estate</h2>
+      </header>
+      <ul class="gallery" id="gallery-grid" role="list"></ul>
+    </div>
+  </section>
+
+  <section class="sec sec--photos" id="photos" aria-labelledby="photosTitle" hidden>
+    <div class="wrap">
+      <header class="sec__head sec__head--row">
+        <div>
+          <p class="eyebrow" data-i18n="photos.eyebrow">The market photo booth</p>
+          <h2 id="photosTitle" data-i18n="photos.title">Guest album</h2>
+        </div>
+        <p class="lead" data-i18n="photos.lead">Find the brass camera next to the winter market stall. Stand on the rug and press E to pose, then E again to share your photo here.</p>
+      </header>
+      <ul class="portraits" id="portraits" role="list"></ul>
+      <div class="album__foot">
+        <p id="photosNotice" role="status"></p>
+        <button type="button" id="olderPhotos" aria-controls="portraits" class="btn btn--ghost" data-i18n="photos.older" hidden>Earlier photos</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. INSTALL + JOIN -->
+  <section class="sec sec--install" id="install" aria-labelledby="installTitle">
+    <div class="wrap">
+      <header class="sec__head">
+        <p class="eyebrow" data-i18n="install.eyebrow">Install</p>
+        <h2 id="installTitle" data-i18n="install.title">How to install the mod</h2>
+        <p class="lead" data-i18n="install.lead"></p>
+      </header>
+      <ol class="steps" role="list">
+        <li class="step">
+          <h3 data-i18n="install.mm.title">r2modman / Thunderstore Mod Manager</h3>
+          <p data-i18n="install.mm.text"></p>
+          <p class="step__links">
+            <a class="btn btn--gold btn--sm" id="lnkThunderstore" href="https://thunderstore.io/c/repo/?q=StarlightCabaret" rel="noopener" data-i18n="install.mm.link">Thunderstore</a>
+          </p>
+        </li>
+        <li class="step">
+          <h3 data-i18n="install.zip.title">ZIP from GitHub</h3>
+          <p data-i18n="install.zip.text"></p>
+          <p class="step__links">
+            <a class="btn btn--ghost btn--sm" id="lnkReleases" href="https://github.com/redos7/WinterEventREPO/releases" rel="noopener" data-i18n="install.zip.link">GitHub releases</a>
+            <a class="btn btn--ghost btn--sm" id="lnkSite" href="#" rel="noopener" hidden data-i18n="install.site">Server's site</a>
+          </p>
+        </li>
+        <li class="step">
+          <h3 data-i18n="install.manual.title">By hand</h3>
+          <p data-i18n="install.manual.text"></p>
+        </li>
+      </ol>
+
+      <div class="join" id="join" aria-labelledby="joinTitle">
+        <div class="join__text">
+          <p class="eyebrow" data-i18n="join.eyebrow">This server</p>
+          <h3 class="join__title" id="joinTitle" data-i18n="join.title">How to join this server</h3>
+          <p class="join__desc" id="joinDesc" hidden></p>
+          <ol class="join__steps" data-i18n-html="join.steps"></ol>
+          <p class="join__note" id="joinPw" hidden data-i18n="join.password">The rooms are password-protected — ask the host for the password.</p>
+          <p class="join__links">
+            <a class="btn btn--velvet btn--sm" id="lnkDiscord" href="#" rel="noopener" hidden data-i18n="join.discord">Discord</a>
+          </p>
+        </div>
+        <div class="join__card">
+          <dl class="kv" id="joinKv">
+            <div class="kv__row"><dt data-i18n="join.host">Host</dt><dd><code id="jHost">—</code><button type="button" class="copy" data-copy="jHost" data-i18n-attr="aria-label:copy.host"><span data-i18n="copy">Copy</span></button></dd></div>
+            <div class="kv__row"><dt data-i18n="join.port">Port</dt><dd><code id="jPort">27000</code><button type="button" class="copy" data-copy="jPort" data-i18n-attr="aria-label:copy.port"><span data-i18n="copy">Copy</span></button></dd></div>
+            <div class="kv__row" id="jRoomRow" hidden><dt data-i18n="join.room">Room</dt><dd><code id="jRoom">—</code><button type="button" class="copy" data-copy="jRoom" data-i18n-attr="aria-label:copy.room"><span data-i18n="copy">Copy</span></button></dd></div>
+          </dl>
+          <div class="cfg">
+            <p class="cfg__label"><code>BepInEx/config/winterevent.starlightcabaret.cfg</code></p>
+            <pre class="cfg__code" id="cfgCode">[Native server]
+Host = 
+Port = 27000</pre>
+            <button type="button" class="copy copy--block" data-copy="cfgCode" data-i18n-attr="aria-label:copy.cfg"><span data-i18n="copy.cfgBtn">Copy the settings</span></button>
+          </div>
+          <p class="copied" id="copied" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. LIVE -->
+  <section class="sec sec--live" id="live" aria-labelledby="liveTitle">
+    <div class="wrap">
+      <div class="live" id="liveBox" data-state="unknown">
+        <div class="live__glow" aria-hidden="true"></div>
+        <div class="live__top">
+          <div class="live__head">
+            <p class="eyebrow" data-i18n="live.eyebrow">Tonight at the estate</p>
+            <h2 id="liveTitle" class="live__name"><span id="sName">Starlight Cabaret</span></h2>
+            <p class="live__badge" id="liveBadge" data-state="unknown" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="liveBadgeText" data-i18n="status.checking">Checking…</span></p>
+          </div>
+          <div class="live__join">
+            <span class="live__addr-k" data-i18n="live.address">Address</span>
+            <code class="live__addr" id="sAddr">—</code>
+            <button type="button" class="copy" data-copy="sAddr" data-i18n-attr="aria-label:copy.addr"><span data-i18n="copy">Copy</span></button>
+            <a class="btn btn--gold btn--sm" href="#join" data-i18n="live.how">How to join</a>
+          </div>
+        </div>
+        <dl class="stats">
+          <div class="stat stat--players">
+            <dt id="sCountK" data-i18n="live.players">Players now</dt>
+            <dd><span class="count"><span class="count__n" id="sCount">—</span><span class="count__cap" id="sCap"></span></span>
+              <span class="meter" aria-hidden="true"><span class="meter__fill" id="sMeter"></span></span></dd>
+          </div>
+          <div class="stat"><dt data-i18n="live.room">Room</dt><dd id="sRoom">—</dd></div>
+          <div class="stat"><dt data-i18n="live.uptime">Up for</dt><dd id="sUptime">—</dd></div>
+          <div class="stat"><dt data-i18n="live.version">Version</dt><dd id="sVersion">—</dd></div>
+        </dl>
+        <p class="live__teaser" id="teaser" hidden></p>
+        <div class="live__grid" id="liveGrid">
+          <aside class="evening" id="evening" hidden aria-labelledby="evTitle">
+            <div class="evening__block" id="evTeamsBox">
+              <h3 class="evening__title" id="evTitle" data-i18n="live.evTitle">Tonight's evening</h3>
+              <p class="evening__since" id="evSince"></p>
+              <ol class="teams" id="teams"></ol>
+            </div>
+            <div class="screen-now" id="screenNow" hidden>
+              <p class="screen-now__k" data-i18n="live.screen">On the hall screen</p>
+              <p class="screen-now__t" id="screenTitle"></p>
+              <p class="screen-now__src" id="screenSrc"></p>
+            </div>
+          </aside>
+          <div class="roster" id="players"><p class="muted" data-i18n="live.waiting">Waiting for the server…</p></div>
+        </div>
+        <p class="live__foot" id="liveFoot"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 7. FOOTER -->
+<footer class="foot">
+  <div class="wrap foot__in">
+    <div class="foot__brand">
+      <span class="foot__name">Starlight Cabaret</span>
+      <p class="muted" data-i18n="foot.about">A fan-made winter event mod for R.E.P.O. Not affiliated with the game's developers.</p>
+    </div>
+    <ul class="foot__links" role="list">
+      <li><a href="https://github.com/redos7/WinterEventREPO" rel="noopener" data-i18n="foot.github">Source on GitHub</a></li>
+      <li><a href="https://github.com/redos7/WinterEventREPO/blob/main/docs/HOSTING.md" rel="noopener" data-i18n="foot.host">Host your own server</a></li>
+      <li><a href="https://github.com/redos7/WinterEventREPO/blob/main/LICENSE" rel="noopener" data-i18n="foot.license">MIT licence</a></li>
+      <li><a href="assets/fonts/OFL.txt" data-i18n="foot.fonts">Fonts: SIL OFL 1.1</a></li>
+    </ul>
+    <a class="btn btn--ghost" href="/admin/" data-i18n="foot.login">Administrator log in</a>
+  </div>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-labelledby="lbCap">
+  <figure class="lightbox__fig">
+    <div class="lightbox__img" id="lbImg"></div>
+    <figcaption id="lbCap"></figcaption>
+  </figure>
+  <button type="button" class="lightbox__nav lightbox__nav--prev" id="lbPrev" data-i18n-attr="aria-label:lb.prev" aria-label="Previous">‹</button>
+  <button type="button" class="lightbox__nav lightbox__nav--next" id="lbNext" data-i18n-attr="aria-label:lb.next" aria-label="Next">›</button>
+  <button type="button" class="lightbox__close" id="lbClose" data-i18n-attr="aria-label:lb.close" aria-label="Close">×</button>
+</dialog>
+<noscript><p class="noscript">This page needs JavaScript for the live server status. Everything else is readable without it.</p></noscript>
+</body>
+</html>

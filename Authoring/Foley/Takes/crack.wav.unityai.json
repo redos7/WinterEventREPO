@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a28e69-7df2-7e6b-acb9-22b4f663177c",
+  "assetId": "01a28e69-9d9e-7f0a-a427-258131f1da7a",
+  "approval": "yes",
+  "prompt": "Wooden plank suddenly snaps and splinters with a deep splintery crunch. Isolated high fidelity game sound effect. No background score or speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Wooden plank suddenly snaps and splinters with a deep splintery crunch. Isolated high fidelity game sound effect. No background score or speech.",
+    "duration": 1.3,
+    "output_format": "wav"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a28e69-7df2-7e6b-acb9-22b4f663177c",
+    "format": "wav",
+    "sha256": "637d10da5013281bb58192ca045e63f179985b3d32edee4676400036abae6c27"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-19T13:06:58.2447190+00:00"
+}

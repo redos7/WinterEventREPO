@@ -1,0 +1,12 @@
+= Очередь снимков на сервер заполнена
+> Photo upload queue is full
+= Не удалось отправить снимок на сервер
+> Could not upload the photo
+= Снимок сохранён на сервере
+> Photo saved on the server
+= Сервер не подтвердил сохранение снимка
+> The server did not confirm the save
+= Ждём подтверждения сервера…
+> Waiting for server confirmation…
+= Отправка снимка на сервер • {0}%
+> Uploading photo • {0}%

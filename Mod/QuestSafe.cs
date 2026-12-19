@@ -56,11 +56,6 @@ namespace StarlightCabaret
         }
         // A point on the door, in its own frame: `dz` across (toward +z of the map), `y` up, `out` toward the vault.
         Vector3 Door(Vector3 world)=>door.InverseTransformPoint(world);
-        static float[] Tone(int hz,float seconds,Func<float,float> wave)
-        {
-            var data=new float[(int)(hz*seconds)];for(int i=0;i<data.Length;i++){float t=i/(float)hz;data[i]=wave(t)*Mathf.Min(1,t*300)*Mathf.Min(1,(data.Length-i)/(hz*.02f));}return data;
-        }
-        AudioClip Clip(string name,float seconds,Func<float,float> wave){const int hz=22050;var data=Tone(hz,seconds,wave);var c=AudioClip.Create("Quest safe "+name,data.Length,1,hz,false);c.SetData(data,0);owned.Add(c);return c;}
         AudioSource Voice(Vector3 at,float range)
         {
             var a=new GameObject("Quest safe voice").AddComponent<AudioSource>();a.transform.SetParent(root,true);a.transform.position=at;a.playOnAwake=false;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=1.2f;a.maxDistance=range;a.dopplerLevel=0;return a;
@@ -214,12 +209,12 @@ namespace StarlightCabaret
             for(int i=0;i<grid.Length;i++){var s=new GameObject("Safe manual sign").AddComponent<SpriteRenderer>();s.transform.SetParent(root,false);s.sharedMaterial=signMaterial;s.color=new Color(.12f,.1f,.08f);s.enabled=false;s.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;grid[i]=s;}
             // Sounds: generated, small; heard at the safe, and the wheel's clicks faintly through the wall too.
             voice=Voice(new Vector3(faceX,1.0f,midZ)+normal*.3f,9);gaugeVoice=Voice(gaugeAt,7);
-            click=Clip("click",.05f,t=>Mathf.Exp(-t*160)*(Mathf.PerlinNoise(t*3000,.3f)*2-1)*.9f);
-            clunk=Clip("clunk",.18f,t=>Mathf.Exp(-t*30)*Mathf.Sin(2*Mathf.PI*95*t)*.9f+Mathf.Exp(-t*90)*(Mathf.PerlinNoise(t*2000,.7f)*2-1)*.5f);
-            snip=Clip("snip",.12f,t=>Mathf.Exp(-t*60)*(Mathf.PerlinNoise(t*6000,.1f)*2-1)*.8f+Mathf.Exp(-t*120)*Mathf.Sin(2*Mathf.PI*2400*t)*.3f);
-            bang=Clip("bang",.9f,t=>Mathf.Exp(-t*5)*(Mathf.PerlinNoise(t*900,.5f)*2-1)+Mathf.Exp(-t*9)*Mathf.Sin(2*Mathf.PI*55*t)*.8f);
-            open=Clip("open",1.6f,t=>Mathf.Exp(-t*2.5f)*.5f*(Mathf.Sin(2*Mathf.PI*523*t)+Mathf.Sin(2*Mathf.PI*659*t)*(t>.15f?1:0)+Mathf.Sin(2*Mathf.PI*784*t)*(t>.3f?1:0))+Mathf.Exp(-t*14)*(Mathf.PerlinNoise(t*1200,.2f)*2-1)*.4f);
-            float[] hz={523f,659f,784f,1046f};for(int i=0;i<4;i++){float f=hz[i];beeps[i]=Clip("beep "+i,.35f,t=>Mathf.Exp(-t*7)*Mathf.Sin(2*Mathf.PI*f*t)*.6f);}
+            click=EventFoley.Effect("safe",owned);
+            clunk=EventFoley.Effect("bolt",owned);
+            snip=EventFoley.Effect("snip",owned);
+            bang=EventFoley.Effect("bang",owned);
+            open=EventFoley.Effect("open",owned);
+            for(int i=0;i<beeps.Length;i++)beeps[i]=EventFoley.Effect("beep"+i,owned);
             // Sparks for a cut wire or a wrong one going off; dust drifting in the lamp light of the vault.
             sparks=new GameObject("Safe sparks").AddComponent<ParticleSystem>();sparks.transform.SetParent(root,false);
             {var m=sparks.main;m.playOnAwake=false;m.loop=false;m.startLifetime=new ParticleSystem.MinMaxCurve(.25f,.6f);m.startSpeed=new ParticleSystem.MinMaxCurve(1.2f,3.2f);m.startSize=new ParticleSystem.MinMaxCurve(.012f,.03f);
@@ -231,7 +226,7 @@ namespace StarlightCabaret
              var nz=dust.noise;nz.enabled=true;nz.strength=.05f;nz.frequency=.3f;var r=dust.GetComponent<ParticleSystemRenderer>();r.sharedMaterial=QuestKit.Particles(new Color(1f,.9f,.75f,.5f),owned);dust.Stop();}
             // The vault's clockwork: a dry tick-tock while a run is on (the room's pulse), quiet enough to talk over.
             ticker=Voice(new Vector3(faceX,1.2f,midZ)+normal*.2f,7);ticker.loop=true;ticker.volume=.22f;
-            ticker.clip=Clip("tick",1f,t=>{float a=t<.5f?t:t-.5f;return Mathf.Exp(-a*260)*(Mathf.PerlinNoise(t*5200,.2f)*2-1)*(t<.5f?.9f:.6f)+Mathf.Exp(-a*120)*Mathf.Sin(2*Mathf.PI*(t<.5f?1800:1500)*a)*.25f;});
+            ticker.clip=EventFoley.Effect("tick",owned);
             Idle();
         }
         void Spark(Vector3 at,int count){sparks.transform.position=at;sparks.Emit(count);}

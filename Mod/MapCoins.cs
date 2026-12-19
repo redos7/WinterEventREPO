@@ -97,7 +97,7 @@ namespace StarlightCabaret
                 float wide = thin == 0 ? Mathf.Max(size.y, size.z) : thin == 1 ? Mathf.Max(size.x, size.z) : Mathf.Max(size.x, size.y);
                 scale = Across / Mathf.Max(wide, 1e-4f);
                 chink = Chink();
-                if (chink == null) ding = Ding();
+                if (chink == null) ding = EventFoley.Effect("coin",owned);
                 Debug.Log("[Native Cabaret] Map coin drawn as " + model + " (" + size.ToString("F3") + " -> " + Across + " m across), sounds " + Voice);
             }
             catch (Exception e) { Debug.LogWarning("[Native Cabaret] Map coin look unavailable: " + e.GetType().Name + " " + e.Message); }
@@ -125,12 +125,7 @@ namespace StarlightCabaret
             return null;
         }
         // Two bright partials dying away: what is heard if the game has no chink loaded.
-        AudioClip Ding()
-        {
-            const int rate = 44100; var data = new float[(int)(rate * .55f)];
-            for (int i = 0; i < data.Length; i++) { float t = i / (float)rate; data[i] = (Mathf.Sin(2 * Mathf.PI * 1568f * t) * .55f + Mathf.Sin(2 * Mathf.PI * 2349f * t) * .35f) * Mathf.Exp(-t * 7f) * .5f; }
-            var clip = AudioClip.Create("Map coin chime", data.Length, 1, rate, false); clip.SetData(data, 0); owned.Add(clip); return clip;
-        }
+
         static Texture2D Disc(string name, int n, Func<float, float, Color> colour, List<UnityEngine.Object> owned)
         {
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = name, wrapMode = TextureWrapMode.Clamp }; owned.Add(t);

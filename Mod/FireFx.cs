@@ -61,6 +61,18 @@ namespace StarlightCabaret
         internal static Material Tongues => tongues; internal static Material Embers => embers; internal static Material Smoke => smoke;
         internal static Material Ring => ring; internal static Material Candle => candle; internal static Material Sparks => sparks; internal static Material Soot => soot;
         internal static Material Glow => glow;
+        static Material charcoal;
+        internal static Material Charcoal
+        {
+            get {
+                if (charcoal) return charcoal;
+                charcoal = new Material(WardrobeModels.LitShader()) { name = "Banked coal" };
+                charcoal.color = new Color(.118f,.088f,.088f);
+                if (charcoal.HasProperty("_Glossiness")) charcoal.SetFloat("_Glossiness",.28f);
+                owned.Add(charcoal);
+                return charcoal;
+            }
+        }
         internal static AudioClip Clip(string key) => Clips.TryGetValue(key, out var c) ? c : null;
         internal static void Configure(AudioSource s, float near, float far)
         {
@@ -88,7 +100,7 @@ namespace StarlightCabaret
             mesh.SetUVs(1, card);
             // The cards are expanded on the GPU: give the culling a box that holds them at full height and lean.
             var b = mesh.bounds; b.Expand(new Vector3(reach * 2.5f, reach * 4f, reach * 2.5f)); mesh.bounds = b;
-            owned.Add(mesh); return mesh;
+            return mesh;
         }
         internal static void Own(Object o) => owned.Add(o);
     }
@@ -102,8 +114,26 @@ namespace StarlightCabaret
         /// An existing light of this fire to drive (none is created).
         internal Light Pool;
         internal FireLook Look;
-        float shown = 1, poolBase, radius, flameHeight, seed, nextSmoke, wet, nextTint;
+        float shown = 1, poolBase, radius, flameHeight, seed, wet, nextTint;
         Color poolTint;
+        readonly List<(Renderer renderer, int slot, MaterialPropertyBlock block, Color emission)> fuel =
+            new List<(Renderer, int, MaterialPropertyBlock, Color)>();
+        static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        internal void BindFuel(Renderer shell)
+        {
+            if (!shell) return;
+            var paints = shell.sharedMaterials;
+            for (int i = 0; i < paints.Length; i++) {
+                var paint = paints[i];
+                if (!paint || (paint.name != "Charred firewood" && paint.name != "Ember skin") || !paint.HasProperty(EmissionId)) continue;
+                var lighting = new MaterialPropertyBlock();
+                shell.GetPropertyBlock(lighting);
+                fuel.Add((shell, i, lighting, paint.GetColor(EmissionId)));
+            }
+        }
+
+        internal float Heat => shown;
+        FireRibbons ribbons;
         MeshRenderer tongueRenderer, emberRenderer, ringRenderer;
         ParticleSystem sparkPs, smokePs;
         AudioSource loop;
@@ -127,29 +157,23 @@ namespace StarlightCabaret
         void Build(FireLook look, float r, int s, bool ring, Light pool)
         {
             Look = look; radius = r; seed = s * 1.37f; block = new MaterialPropertyBlock();
-            flameHeight = look switch { FireLook.Hearth => .62f, FireLook.Brazier => .55f, FireLook.Campfire => .62f, FireLook.Stove => .26f, _ => .3f };
-            int count = look switch { FireLook.Hearth => 9, FireLook.Campfire => 8, FireLook.Brazier => 7, FireLook.Stove => 4, _ => 3 };
-            var cards = new List<(Vector3, float, float, float)>();
-            var rng = new System.Random(s * 7919 + 13);
-            float F() => (float)rng.NextDouble();
-            // A tall middle, then tongues round it, lower towards the edge of the bed; two low wide licks at the foot.
-            cards.Add((Vector3.zero, r * .62f, flameHeight * 1.08f, seed));
-            for (int i = 1; i < count; i++)
+            flameHeight = look switch
             {
-                float a = i * 2.39996f + F() * .6f, d = r * (.25f + .42f * F());
-                var at = new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d);
-                float tall = flameHeight * (1f - .55f * d / r) * (.75f + .35f * F());
-                cards.Add((at, r * (.32f + .2f * F()), tall, seed + i * 1.91f));
-            }
-            if (look != FireLook.Torch)
-                for (int i = 0; i < 2; i++) cards.Add((new Vector3((i - .5f) * r * .5f, 0, 0), r * .9f, flameHeight * .38f, seed + 20 + i));
+                FireLook.Hearth => Mathf.Min(.92f, 2.55f*r),
+                FireLook.Brazier => .79f, FireLook.Campfire => .94f,
+                FireLook.Stove => r*2.16f, _ => r*4.45f
+            };
             var t = new GameObject("Tongues"); t.transform.SetParent(transform, false);
-            t.AddComponent<MeshFilter>().sharedMesh = FireKit.Cards(cards, flameHeight + r);
+            ribbons = new FireRibbons(t, look, r, flameHeight, s);
             tongueRenderer = t.AddComponent<MeshRenderer>(); Plain(tongueRenderer, FireKit.Tongues);
             if (look != FireLook.Torch)
             {
                 var e = new GameObject("Embers"); e.transform.SetParent(transform, false); e.transform.localPosition = Vector3.up * .01f;
-                e.AddComponent<MeshFilter>().sharedMesh = Disc(r * (look == FireLook.Stove ? .8f : 1.05f), 10, seed, null);
+                if (look == FireLook.Hearth) {
+                    e.transform.localScale = new Vector3(1.36f, 1, .82f);
+                    e.transform.localPosition = Vector3.up * .032f;
+                }
+                FireMesh.Attach(e, Disc(r * (look == FireLook.Stove ? .8f : 1.05f), 10, seed, null));
                 emberRenderer = e.AddComponent<MeshRenderer>(); Plain(emberRenderer, FireKit.Embers);
             }
             if (ring) { MeltRing(r); SnowPrints.Melt(transform.position, r * 3.4f * .85f); } // (2.25 int, steps-c API: no prints in the melt)
@@ -184,6 +208,7 @@ namespace StarlightCabaret
                 {
                     float a = j * Mathf.PI * 2 / sectors, d = r * k / rings;
                     var p = new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d);
+                    if (lay == null) p.y = .106f*r*(1-d/r)*(.6f+.4f*Mathf.Cos(j*13+k*3));
                     if (lay != null) { float y = lay(transform.TransformPoint(p)); p.y = float.IsNaN(y) ? 0 : transform.InverseTransformPoint(new Vector3(0, y, 0)).y + .015f; }
                     v.Add(p); uv.Add(new Vector2(.5f + .5f * p.x / r, .5f + .5f * p.z / r));
                 }
@@ -198,7 +223,7 @@ namespace StarlightCabaret
             var mesh = new Mesh { name = "Fire disc" }; mesh.SetVertices(v); mesh.SetUVs(0, uv);
             var card = new Vector4[v.Count]; for (int i = 0; i < card.Length; i++) card[i] = new Vector4(s, 0, 0, 0);
             mesh.SetUVs(1, card); var c32 = new Color32[v.Count]; for (int i = 0; i < c32.Length; i++) c32[i] = new Color32(255, 255, 255, 255);
-            mesh.colors32 = c32; mesh.SetTriangles(tri, 0); mesh.RecalculateBounds(); FireKit.Own(mesh); return mesh;
+            mesh.colors32 = c32; mesh.SetTriangles(tri, 0); mesh.RecalculateBounds(); return mesh;
         }
 
         void MeltRing(float r)
@@ -218,7 +243,7 @@ namespace StarlightCabaret
             }
             var g = new GameObject("Melt ring"); g.transform.SetParent(transform, false);
             g.transform.localPosition = Vector3.zero;
-            g.AddComponent<MeshFilter>().sharedMesh = Disc(r * 3.4f, 7, seed, Ground);
+            FireMesh.Attach(g, Disc(r * 3.4f, 7, seed, Ground));
             ringRenderer = g.AddComponent<MeshRenderer>(); Plain(ringRenderer, FireKit.Ring);
         }
 
@@ -238,21 +263,25 @@ namespace StarlightCabaret
                 uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }, colors32 = new[] { new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255) },
                 triangles = new[] { 0, 2, 1, 1, 2, 3 } };
             mesh.SetUVs(1, new List<Vector4> { new Vector4(seed, 0, 0, 0), new Vector4(seed, 0, 0, 0), new Vector4(seed, 0, 0, 0), new Vector4(seed, 0, 0, 0) });
-            mesh.RecalculateBounds(); FireKit.Own(mesh);
-            g.AddComponent<MeshFilter>().sharedMesh = mesh; var mr = g.AddComponent<MeshRenderer>(); Plain(mr, FireKit.Soot);
+            mesh.RecalculateBounds();
+            FireMesh.Attach(g, mesh); var mr = g.AddComponent<MeshRenderer>(); Plain(mr, FireKit.Soot);
         }
 
         ParticleSystem Sparks(int limit)
         {
             if (!FireKit.Sparks) return null;
             var ps = FestiveEffects.Layer(transform, "Sparks", limit);
-            var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(.7f, 1.7f); m.startSpeed = new ParticleSystem.MinMaxCurve(.8f, 2.4f);
-            m.startSize = new ParticleSystem.MinMaxCurve(.010f, .022f); m.gravityModifier = -.05f; m.cullingMode = ParticleSystemCullingMode.Pause;
-            var shape = ps.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = radius * .55f;
-            shape.rotation = new Vector3(-90, 0, 0); shape.position = Vector3.up * flameHeight * .25f;
-            var noise = ps.noise; noise.enabled = true; noise.strength = .6f; noise.frequency = 1.1f; noise.scrollSpeed = .6f; noise.quality = ParticleSystemNoiseQuality.Low;
+            var m = ps.main; m.loop = true;
+            bool small = Look == FireLook.Torch || Look == FireLook.Stove;
+            bool indoor = small || Look == FireLook.Hearth;
+            m.startLifetime = indoor ? new ParticleSystem.MinMaxCurve(.36f,.91f) : new ParticleSystem.MinMaxCurve(.62f,1.74f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(flameHeight*.63f, flameHeight*(indoor ? 1.21f : 1.85f));
+            m.startSize = small ? new ParticleSystem.MinMaxCurve(.004f,.009f) : new ParticleSystem.MinMaxCurve(.009f,.023f); m.gravityModifier = 0; m.cullingMode = ParticleSystemCullingMode.Pause;
+            var shape = ps.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = indoor ? 9 : 15; shape.radius = radius * .62f;
+            shape.rotation = new Vector3(-90, 0, 0); shape.position = Vector3.up * flameHeight * .29f;
+            var noise = ps.noise; noise.enabled = true; noise.strength = flameHeight*.245f; noise.frequency = 1.1f; noise.scrollSpeed = .6f; noise.quality = ParticleSystemNoiseQuality.Low;
             var r = ps.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = FireKit.Sparks; r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = .045f; r.lengthScale = 1.4f;
+            r.velocityScale = .023f; r.lengthScale = 1.4f;
             r.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color,
                 ParticleSystemVertexStream.UV, ParticleSystemVertexStream.AgePercent });
             var em = ps.emission; em.enabled = true; em.rateOverTime = 0;
@@ -262,13 +291,15 @@ namespace StarlightCabaret
         ParticleSystem SmokeLayer(int limit)
         {
             var ps = FestiveEffects.Layer(transform, "Smoke", limit);
-            var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(2.4f, 3.8f);
+            var m = ps.main; m.loop = true;
+            m.startLifetime = Look == FireLook.Hearth ? new ParticleSystem.MinMaxCurve(.57f,1.02f)
+                : Look == FireLook.Torch ? new ParticleSystem.MinMaxCurve(.32f,.81f) : new ParticleSystem.MinMaxCurve(1.7f,3.2f);
             // Wood smoke (green 0..0.12: hardly steam), lit from below (red, fading with age), each its own seed (blue).
             m.startColor = new ParticleSystem.MinMaxGradient(new Color(1, 0, 0, 1), new Color(1, .12f, 1, 1)); m.startSpeed = new ParticleSystem.MinMaxCurve(.35f, .7f);
             m.startSize = new ParticleSystem.MinMaxCurve(radius * .9f, radius * 1.4f); m.gravityModifier = -.02f; m.cullingMode = ParticleSystemCullingMode.Pause;
             m.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
-            var shape = ps.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = radius * .4f;
-            shape.rotation = new Vector3(-90, 0, 0); shape.position = Vector3.up * flameHeight * .8f;
+            var shape = ps.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 7; shape.radius = radius * .41f;
+            shape.rotation = new Vector3(-90, 0, 0); shape.position = Vector3.up * flameHeight * .52f;
             var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .5f), new Keyframe(1, 2.6f)));
             var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-.4f, .4f);
             var col = ps.colorOverLifetime; col.enabled = true;
@@ -281,18 +312,38 @@ namespace StarlightCabaret
             ps.Play(); return ps;
         }
 
+        void OnEnable()
+        {
+            if (sparkPs) sparkPs.Play();
+            if (smokePs) smokePs.Play();
+            if (loop) loop.Play();
+        }
+
         void Update()
         {
             float dt = Time.deltaTime, t = Time.time;
             // Ease to the server's strength: flaring up is quick, dying down slower.
-            shown = Mathf.MoveTowards(shown, Level, dt * (Level > shown ? 1.2f : .5f));
+            shown = Mathf.MoveTowards(shown, Mathf.Clamp(Level,0,1.6f), dt * (Level > shown ? 2.6f : 1.12f));
+            var wind = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(Wind,Vector3.up), Look==FireLook.Torch ? 1.5f : 2.4f);
             float flicker = .82f + .18f * Mathf.PerlinNoise(t * 3.3f, seed) + .08f * Mathf.PerlinNoise(t * 9.1f, seed + 4);
-            var lean = Wind * .12f + new Vector3(Mathf.PerlinNoise(t * .9f, seed + 9) - .5f, 0, Mathf.PerlinNoise(t * .8f, seed + 11) - .5f) * .08f;
+            var lean = flameHeight * (wind * .19f + new Vector3(Mathf.PerlinNoise(t * .9f, seed + 9) - .5f, 0, Mathf.PerlinNoise(t * .8f, seed + 11) - .5f) * .14f);
             block.SetFloat(LevelId, shown * (.9f + .1f * flicker)); block.SetVector(LeanId, lean); block.SetColor(GlowId, Firelight * Mathf.Clamp01(shown));
-            if (tongueRenderer) { tongueRenderer.enabled = shown > .06f; tongueRenderer.SetPropertyBlock(block); }
-            if (emberRenderer) emberRenderer.SetPropertyBlock(block);
+            if (tongueRenderer) {
+                // Leave visibility to the venue and prop cullers.
+                tongueRenderer.forceRenderingOff = shown <= .06f;
+                tongueRenderer.SetPropertyBlock(block);
+            }
+            if (tongueRenderer && tongueRenderer.enabled && tongueRenderer.isVisible) ribbons.Sample(t,shown);
+            if (emberRenderer) {
+                emberRenderer.forceRenderingOff = shown <= .02f;
+                emberRenderer.SetPropertyBlock(block);
+            }
             if (ringRenderer) ringRenderer.SetPropertyBlock(block);
-            if (sparkPs) { var em = sparkPs.emission; em.rateOverTime = shown < .15f ? 0 : (Look == FireLook.Hearth ? 5 : 8) * shown * shown; var f = sparkPs.forceOverLifetime; f.enabled = true; f.x = Wind.x * .5f; f.z = Wind.z * .5f; }
+            foreach (var part in fuel) {
+                part.block.SetColor(EmissionId, part.emission * (shown * flicker));
+                part.renderer.SetPropertyBlock(part.block, part.slot);
+            }
+            if (sparkPs) { var em = sparkPs.emission; em.rateOverTime = shown < .15f ? 0 : (Look == FireLook.Torch ? 1 : Look == FireLook.Stove ? 3 : Look == FireLook.Hearth ? 13 : 10) * shown * shown; var f = sparkPs.forceOverLifetime; f.enabled = true; f.x = wind.x * .5f; f.z = wind.z * .5f; }
             if (smokePs)
             {
                 // A dying fire smokes more; a fed one less (it burns clean). Damped by snow it smokes thick and grey, and
@@ -301,22 +352,23 @@ namespace StarlightCabaret
                 wet = Mathf.Max(0, wet - dt);
                 float steaming = Mathf.Clamp01(wet / 6f);
                 var em = smokePs.emission;
-                em.rateOverTime = Look == FireLook.Torch ? (shown < .15f ? 3.5f : 1.6f)
-                    : (shown < .06f && wet <= 0 ? 1.2f : Mathf.Lerp(2.8f, 1.4f, Mathf.Clamp01(shown - .4f)) + damp * 9f + steaming * 6f);
+                em.rateOverTime = Look == FireLook.Torch ? (shown < .06f ? 0 : 1.6f)
+                    : (shown < .06f && wet <= 0 ? 0f : Mathf.Lerp(2.8f, 1.4f, Mathf.Clamp01(shown - .4f)) + damp * 9f + steaming * 6f);
                 if (t > nextTint)
                 {
                     nextTint = t + .25f;
                     var main = smokePs.main;
                     float lit = Mathf.Clamp01(shown);
                     main.startColor = new ParticleSystem.MinMaxGradient(new Color(lit, steaming * .5f, 0, 1), new Color(lit, .12f + steaming * .85f, 1, 1));
-                    main.startSize = new ParticleSystem.MinMaxCurve(radius * .9f * (1 + .7f * damp), radius * 1.4f * (1 + .7f * damp));
+                    float width = radius*(1 + .5f*damp)*(Look == FireLook.Hearth ? .58f : 1);
+                    main.startSize = new ParticleSystem.MinMaxCurve(width*.88f, width*1.36f);
                     main.startSpeed = new ParticleSystem.MinMaxCurve(.35f + .25f * damp, .7f + .4f * damp);
                 }
                 var v = smokePs.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World;
-                v.x = new ParticleSystem.MinMaxCurve(Wind.x * .55f); v.y = new ParticleSystem.MinMaxCurve(0); v.z = new ParticleSystem.MinMaxCurve(Wind.z * .55f);
+                v.x = new ParticleSystem.MinMaxCurve(wind.x * .55f); v.y = new ParticleSystem.MinMaxCurve(0); v.z = new ParticleSystem.MinMaxCurve(wind.z * .55f);
             }
-            if (Pool) { Pool.intensity = poolBase * Mathf.Clamp(shown, .08f, 1.5f) * flicker; var c = poolTint; c.g *= .9f + .12f * flicker; Pool.color = c; }
-            if (loop) loop.volume = .32f * Mathf.Clamp(shown, .12f, 1.4f);
+            if (Pool) { Pool.intensity = poolBase * Mathf.Clamp(shown, 0, 1.5f) * flicker; var c = poolTint; c.g *= .9f + .12f * flicker; Pool.color = c; }
+            if (loop) loop.volume = .32f * Mathf.Clamp(shown, 0, 1.4f);
         }
 
         /// A one-off at `at` (world): sparks fly from a fed fire, steam hisses from snow, smoke puffs from a snuffed flame.
@@ -339,7 +391,7 @@ namespace StarlightCabaret
             {
                 p.velocity = new Vector3(Random.Range(-.3f, .3f), Random.Range(.5f, 1.1f) * speed, Random.Range(-.3f, .3f));
                 p.startColor = new Color(.2f, steam, Random.value, 1); p.startSize = Random.Range(.18f, .35f) * (1 + steam);
-                p.startLifetime = Random.Range(1.2f, 2.2f); smokePs.Emit(p, 1);
+                p.startLifetime = Look == FireLook.Hearth ? Random.Range(.45f,.97f) : Random.Range(1.2f, 2.2f); smokePs.Emit(p, 1);
             }
         }
         internal void Sound(string key, Vector3 at, float volume)
@@ -355,37 +407,49 @@ namespace StarlightCabaret
         /// A row of candles drawn as one mesh (one draw call); `SetLit` puts one out or lights it.
         internal sealed class Candles
         {
-            readonly Mesh mesh; readonly Color32[] colours; readonly Light[] glows; readonly float[] glowBase; readonly MeshRenderer renderer;
+            readonly Mesh mesh; readonly Color32[] colours; readonly Light[] glows; readonly Vector3[] points, rest;
             internal readonly Vector3[] Wicks;
             internal Candles(Transform parent, Vector3[] wicks, Light[] glow)
             {
                 Wicks = wicks;
-                var go = new GameObject("Fire • candles"); go.transform.SetParent(parent, false); go.transform.position = Vector3.zero; go.transform.rotation = Quaternion.identity;
+                var go = new GameObject("Fire • candles"); go.transform.SetParent(parent, true); go.transform.position = wicks[0]; go.transform.rotation = Quaternion.identity;
                 var cards = new List<(Vector3, float, float, float)>();
                 // (2.25 pass 2: each card 3.4 times the flame's width and 1.55 its height: the flame in its lower middle, a soft halo
                 // of its light round it and a glowing wick tip; the flame's foot where it was, 4 mm under the wick's top.)
                 for (int i = 0; i < wicks.Length; i++) cards.Add((go.transform.InverseTransformPoint(wicks[i]) - Vector3.up * .0082f, .0425f, .0806f, i * 2.17f + .93f));
-                mesh = FireKit.Cards(cards, .1f);
+                mesh = FireKit.Cards(cards, .1f); rest = mesh.vertices; points = mesh.vertices;
                 var b = mesh.bounds; b.Expand(.2f); mesh.bounds = b;
-                go.AddComponent<MeshFilter>().sharedMesh = mesh; renderer = go.AddComponent<MeshRenderer>(); Plain(renderer, FireKit.Candle);
-                colours = mesh.colors32; glows = glow; glowBase = new float[glow.Length];
-                for (int i = 0; i < glow.Length; i++) glowBase[i] = glow[i] ? glow[i].intensity : 0;
+                FireMesh.Attach(go, mesh); Plain(go.AddComponent<MeshRenderer>(), FireKit.Candle);
+                colours = mesh.colors32; glows = glow;
             }
             internal bool Lit(int i) => colours[i * 4].a > 0;
-            readonly MaterialPropertyBlock lean = new MaterialPropertyBlock();
-            /// The flames lean away from someone moving by (world m/s of the nearest mover, how near 0..1).
-            internal void Lean(Vector3 velocity, float near)
+            int bent = -1;
+            internal void Lean(Vector3 position, Vector3 velocity)
             {
-                var v = Vector3.ClampMagnitude(-velocity * .004f * near, .02f); v.y = 0;
-                lean.SetVector("_Lean", v); renderer.SetPropertyBlock(lean);
+                float near = 0;
+                int index = -1;
+                for (int i = 0; i < Wicks.Length; i++) {
+                    float weight = 1.23f - (Wicks[i] - position).magnitude;
+                    if (weight > near && Lit(i)) { near = weight; index = i; }
+                }
+                if (index < 0 && bent < 0) return;
+                if (bent >= 0) for (int i = bent*4+2; i < bent*4+4; i++) points[i] = rest[i];
+                bent = index;
+                if (index >= 0) {
+                    var v = Vector3.ClampMagnitude(-velocity * .008f * near,.024f); v.y = 0;
+                    for (int i = index*4+2; i < index*4+4; i++) points[i] = rest[i]+v;
+                }
+                mesh.vertices = points;
             }
             internal void SetLit(int i, bool lit)
             {
-                if (i < 0 || i >= Wicks.Length || Lit(i) == lit) return;
+                if (i < 0 || i >= Wicks.Length) return;
+                // Re-apply snuff after a visibility sweep, but don't turn hidden
+                // table lights on while the venue itself is hidden.
+                if (i < glows.Length && glows[i] && (!lit || !Lit(i))) glows[i].enabled = lit;
+                if (Lit(i) == lit) return;
                 for (int k = 0; k < 4; k++) colours[i * 4 + k].a = (byte)(lit ? 255 : 0);
                 mesh.colors32 = colours;
-                // (The light is switched, not dimmed: the encore show keeps writing its intensity.)
-                if (i < glows.Length && glows[i]) glows[i].enabled = lit;
             }
         }
     }
@@ -430,7 +494,7 @@ namespace StarlightCabaret
             internal Mesh Mesh()
             {
                 var m = new Mesh { name = "Closed fire glow" }; m.SetVertices(V); m.SetUVs(0, Uv); m.SetColors(C);
-                m.SetUVs(1, new List<Vector4>(new Vector4[V.Count])); m.SetTriangles(T, 0); m.RecalculateBounds(); FireKit.Own(m); return m;
+                m.SetUVs(1, new List<Vector4>(new Vector4[V.Count])); m.SetTriangles(T, 0); m.RecalculateBounds(); return m;
             }
         }
 
@@ -456,34 +520,37 @@ namespace StarlightCabaret
             var pts = Points(stove); if (pts.Count == 0) return null;
             var b = stove.bounds; float floor = b.min.y;
             var front = FacingRoom(b, stove.transform);
-            var right = Vector3.Cross(Vector3.up, -front); // the right hand of somebody facing the stove
+            // The kitchen and snow yard share a casting, at 1.70 m and 1.40 m.
+            float scale = b.size.y/1.7f;
+            var right = Vector3.Cross(Vector3.up, -front);
             // The doors' plane: nine in ten of the door band's points lie behind it.
             var depth = new List<float>();
-            foreach (var p in pts) { var q = p - b.center; float h = p.y - floor, x = Vector3.Dot(q, right); if (h > .38f && h < .86f && x > -.42f && x < .12f) depth.Add(Vector3.Dot(q, front)); }
+            foreach (var p in pts) { var q = p - b.center; float h = (p.y - floor)/scale, x = Vector3.Dot(q, right)/scale; if (h > .38f && h < .86f && x > -.42f && x < .12f) depth.Add(Vector3.Dot(q, front)); }
             if (depth.Count < 8) return null;
             depth.Sort(); float face = depth[(int)(depth.Count * .9f)] + .006f;
-            Vector3 On(float x, float h) => new Vector3(b.center.x, floor + h, b.center.z) + right * x + front * face;
+            right *= scale;
+            var up = Vector3.up * scale;
+            Vector3 On(float x, float h) => new Vector3(b.center.x, floor, b.center.z) + up * h + right * x + front * face;
             var go = Holder(parent, "Fire • stove glow"); var g = go.AddComponent<ClosedGlow>(); g.seed = (b.center.x * 7.3f + b.center.z) % 10f;
             var quads = new Quads();
-            // (Door places measured on the model: firebox upper left, ash door under it; their seams glow, the firebox's more.)
-            quads.Add(On(-.295f, .73f), right * .118f, Vector3.up * .118f, 1f, .8f, .13f);
-            quads.Add(On(-.315f, .47f), right * .098f, Vector3.up * .092f, 1f, .55f, .41f);
-            // The ash door's foot: a glowing slit of the grate under it.
-            quads.Add(On(-.315f, .395f), right * .11f, Vector3.up * .03f, .5f, 1.2f, .77f);
-            // Heat through the iron round the firebox (soft, dim).
-            quads.Add(On(-.3f, .66f) + front * .002f, right * .3f, Vector3.up * .3f, 0f, .32f, .29f);
+            // Firebox at upper left, with an ash door below.
+            quads.Add(On(-.304f, .724f), right * .117f, up * .113f, 1f, 1.29f, .13f);
+            quads.Add(On(-.304f, .459f), right * .117f, up * .101f, 1f, .739f, .41f);
+            quads.Add(On(-.304f, .366f), right * .119f, up * .034f, .5f, 1.16f, .77f);
+            quads.Add(On(-.304f, .624f), right * .105f, up * .031f, .5f, .78f, .23f);
+            quads.Add(On(-.307f, .668f) + front * .002f, right * .36f, up * .37f, 0f, .51f, .29f);
             // Firelight breathing on the floor in front (laid 6 mm over it).
             var pool = new Vector3(b.center.x, floor + .006f, b.center.z) + front * (face + .5f) + right * -.22f;
             quads.Add(pool, right * .75f, front * .55f, 0f, .95f, .63f);
-            g.Build(go, quads.Mesh(), stove.transform);
+            g.Build(go, quads.Mesh());
             // The kettle on the top: a thin wisp of steam.
-            g.steam = g.Wisp(new Vector3(b.center.x, b.max.y - .2f, b.center.z) + front * .12f);
+            g.steam = g.Wisp(new Vector3(b.center.x, b.max.y + .004f, b.center.z) + front * .031f);
             var clip = FireKit.Clip("fire_stove_loop");
             if (clip)
             {
                 var ear = new GameObject("Stove hum"); ear.transform.SetParent(go.transform, false); ear.transform.position = On(-.3f, .6f);
                 g.hum = ear.AddComponent<AudioSource>(); FireKit.Configure(g.hum, 1f, 7f);
-                g.hum.clip = clip; g.hum.loop = true; g.hum.volume = .16f; g.hum.time = g.seed % 1f * clip.length; g.hum.Play();
+                g.hum.clip = clip; g.hum.loop = true; g.hum.volume = .16f; g.hum.time = Mathf.Repeat(g.seed,1f) * clip.length; g.hum.Play();
             }
             return g;
         }
@@ -492,10 +559,10 @@ namespace StarlightCabaret
         {
             if (!FireKit.Supported || !FireKit.Embers) return null;
             var b = bin.bounds;
-            // A few live coals on the heap inside, just under the rim (measured on the model: the heap's top at 0.95-0.99 of
-            // its height, the rim's inner radius 0.39 of its width).
+            // The raised hood sets bounds.max. The flat fill surface is at
+            // 0.57 of the 0.951 m asset, just below the rim and poker.
             float r = Mathf.Min(b.size.x, b.size.z) * .33f;
-            var at = new Vector3(b.center.x, b.min.y + b.size.y * .965f, b.center.z);
+            var at = new Vector3(b.center.x, b.min.y + b.size.y * .608f, b.center.z);
             var go = Holder(parent, "Fire • coal glow"); var g = go.AddComponent<ClosedGlow>(); g.seed = (b.center.x * 3.1f + b.center.z * 1.7f) % 10f;
             var v = new List<Vector3> { at }; var uv = new List<Vector2> { new Vector2(.5f, .5f) }; var tri = new List<int>();
             const int sectors = 16, rings = 4;
@@ -518,11 +585,57 @@ namespace StarlightCabaret
             var mesh = new Mesh { name = "Coal glow" }; mesh.SetVertices(v); mesh.SetUVs(0, uv);
             var card = new Vector4[v.Count]; for (int i = 0; i < card.Length; i++) card[i] = new Vector4(g.seed, 0, 0, 0);
             mesh.SetUVs(1, card); var c = new Color[v.Count]; for (int i = 0; i < c.Length; i++) c[i] = new Color(1, 1, 1, .8f);
-            mesh.SetColors(c); mesh.SetTriangles(tri, 0); mesh.RecalculateBounds(); FireKit.Own(mesh);
+            mesh.SetColors(c); mesh.SetTriangles(tri, 0); mesh.RecalculateBounds();
             var e = new GameObject("Live coals"); e.transform.SetParent(go.transform, false);
-            e.AddComponent<MeshFilter>().sharedMesh = mesh; var mr = e.AddComponent<MeshRenderer>(); Bare(mr, FireKit.Embers);
-            g.block = new MaterialPropertyBlock(); g.drawn = new Renderer[] { mr };
+            FireMesh.Attach(e, mesh); var mr = e.AddComponent<MeshRenderer>(); Bare(mr, FireKit.Embers);
+            var fuel = new GameObject("Anthracite"); fuel.transform.SetParent(go.transform, false);
+            FireMesh.Attach(fuel, CoalPile(at,r,rng));
+            Bare(fuel.AddComponent<MeshRenderer>(),FireKit.Charcoal);
+            // Light leaks through the gaps between the charred crowns.
+            var glow = new Quads();
+            for (int j = 0; j < 6; j++) {
+                float a = j * Mathf.PI / 3;
+                var pos = at + new Vector3(.46f*r*Mathf.Cos(a),.023f,.46f*r*Mathf.Sin(a));
+                glow.Add(pos,Vector3.right*(.71f*r),Vector3.forward*(.63f*r),0f,.93f,.07f+.142f*j);
+            }
+            FireMesh.Attach(go,glow.Mesh());
+            var spill = go.AddComponent<MeshRenderer>(); Bare(spill, FireKit.Glow);
+            g.block = new MaterialPropertyBlock(); g.drawn = new Renderer[] { mr, spill };
             return g;
+        }
+
+        // Irregular planar cuts, packed in three rings below the bucket rim.
+        static Mesh CoalPile(Vector3 centre,float r,System.Random random)
+        {
+            var vertices = new List<Vector3>();
+            var faces = new List<int>();
+            float F() => (float)random.NextDouble();
+            void Face(Vector3 a,Vector3 b,Vector3 c)
+            {
+                int i = vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c);
+                faces.Add(i); faces.Add(i+1); faces.Add(i+2);
+            }
+            Vector3 Around(float angle) => new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+            for (int row=0; row<=3; row++) {
+                int count = Mathf.Max(1,row*6);
+                for (int j=0; j<count; j++) {
+                    var baseAt = centre + Around((j+.18f*F())*Mathf.PI*2/count + row)*(.263f*r*row);
+                    var peak = baseAt + Vector3.up*(r*(.157f+.087f*F()-.026f*row)) + Around(6*F())*.024f*r;
+                    float phase = F()*6.28f;
+                    var sides = new Vector3[6];
+                    for (int k=0;k<6;k++) sides[k] = baseAt + Around(phase+k*Mathf.PI/3)*r*(.104f+.042f*F())
+                        + Vector3.up*(.043f-.008f*row+.012f*F());
+                    for (int k=0;k<6;k++) {
+                        var a=sides[k]; var b=sides[(k+1)%6];
+                        Face(peak,b,a);
+                        Face(a,b,baseAt-Vector3.up*.043f);
+                    }
+                }
+            }
+            var mesh = new Mesh { name="Banked coal" };
+            mesh.SetVertices(vertices); mesh.SetTriangles(faces,0); mesh.RecalculateNormals();
+            return mesh;
         }
 
         static void Bare(Renderer r, Material m)
@@ -530,19 +643,19 @@ namespace StarlightCabaret
             r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
-        void Build(GameObject go, Mesh mesh, Transform near)
+        void Build(GameObject go, Mesh mesh)
         {
-            go.AddComponent<MeshFilter>().sharedMesh = mesh; var mr = go.AddComponent<MeshRenderer>(); Bare(mr, FireKit.Glow);
+            FireMesh.Attach(go, mesh); var mr = go.AddComponent<MeshRenderer>(); Bare(mr, FireKit.Glow);
             block = new MaterialPropertyBlock(); drawn = new Renderer[] { mr };
         }
         ParticleSystem Wisp(Vector3 at)
         {
             if (!FireKit.Smoke) return null;
             var ps = FestiveEffects.Layer(transform, "Kettle steam", 8); ps.transform.position = at;
-            var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.2f); m.startSpeed = new ParticleSystem.MinMaxCurve(.12f, .22f);
+            var m = ps.main; m.loop = true; m.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.2f); m.startSpeed = new ParticleSystem.MinMaxCurve(.12f, .22f);
             m.startSize = new ParticleSystem.MinMaxCurve(.07f, .12f); m.gravityModifier = -.01f; m.cullingMode = ParticleSystemCullingMode.Pause;
             m.startColor = new ParticleSystem.MinMaxGradient(new Color(0, 1, 0, .5f), new Color(0, 1, 1, .7f));
-            var shape = ps.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = .02f; shape.rotation = new Vector3(-90, 0, 0);
+            var shape = ps.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 8; shape.radius = .02f; shape.rotation = new Vector3(-90, 0, 0);
             var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .6f), new Keyframe(1, 2.4f)));
             var col = ps.colorOverLifetime; col.enabled = true; var grad = new Gradient();
             grad.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
@@ -551,11 +664,17 @@ namespace StarlightCabaret
             var r = ps.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = FireKit.Smoke; r.maxParticleSize = .5f;
             var em = ps.emission; em.enabled = true; em.rateOverTime = 2.2f; ps.Play(); return ps;
         }
+        void OnEnable()
+        {
+            if (steam) steam.Play();
+            if (hum) hum.Play();
+        }
         void Update()
         {
             if (block == null || drawn == null) return;
             // A banked fire: steady, now and then drawing up a little.
-            float t = Time.time; float level = .85f + .12f * Mathf.PerlinNoise(t * .4f, seed) + .05f * Mathf.PerlinNoise(t * 2.7f, seed + 3);
+            float t = Time.time; float level = .65f + .28f * Mathf.PerlinNoise(t * .47f, seed) + .17f * Mathf.PerlinNoise(t * 3.7f, seed + 3);
+            level += .11f * Mathf.Pow(Mathf.Max(0,Mathf.Sin(1.67f*t + seed)),6);
             block.SetFloat(LevelId, level);
             foreach (var r in drawn) if (r) r.SetPropertyBlock(block);
         }

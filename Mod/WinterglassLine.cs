@@ -10,6 +10,7 @@ namespace StarlightCabaret
     {
         const string Prefix="StarlightCabaret.rail.";
         static readonly string[] Keys={"ticket","west","north","east","trip","firstArrival","globe"};
+        static readonly string[] RoomKeys=Keys.Select(key=>Prefix+key).ToArray();
         readonly int[] solo=new int[7];
         readonly Vector3[] stations;
         readonly Transform engine,screen,village;
@@ -19,8 +20,13 @@ namespace StarlightCabaret
         internal Transform Engine=>engine;
         internal Transform Village=>village;
         internal int Illuminated {get;private set;}
-        internal float LastPrint {get;private set;}=-10;
+        readonly EstateCue[] turns={new EstateCue("rail0"),new EstateCue("rail1"),new EstateCue("rail2"),new EstateCue("rail3")};
+        internal float PrintAge=>turns[0].Age;
+        internal float SemaphoreAngle {get;private set;}
         int sounded;
+        // Only the server-accepted winding changes the shared clock. Tapping
+        // the glass stirs a second, local eddy without restarting the tune.
+        internal float LastTap {get;private set;}=-20;
         static bool Online=>CabaretNetwork.Online;
         static int Clock=>Online?CabaretNetwork.Timestamp:Environment.TickCount;
         public WinterglassLine(VenueModel hall)
@@ -41,16 +47,24 @@ namespace StarlightCabaret
             foreach(string key in Keys)if(!current.ContainsKey(Prefix+key))pending[Prefix+key]=0;
         }
         internal float Age(int id)=>PostRules.Age(Clock,Read(id));
-        internal int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[Prefix+Keys[id]] as int? ?? 0):solo[id];
+        internal int Read(int id)=>Online?(CabaretNetwork.Room.CustomProperties[RoomKeys[id]] as int? ?? 0):solo[id];
         void Write(int id,int expected,int value,bool first=false)
         {
             if(!Online)
             {
                 if(solo[id]!=expected)return;
+                if(id<4)turns[id].Mark(null,Clock);
                 solo[id]=value;if(first)solo[5]=value;return;
             }
             string key=Prefix+Keys[id];
             var edit=new Props{{key,value}};
+            if(NativeCabaretClient.Active){
+                // A first departure also edits firstArrival on Photon. The native
+                // server derives this timestamp and accepts only the trip intent.
+                CabaretNetwork.Room.SetCustomProperties(edit,new Props{{key,expected}});
+                return;
+            }
+            if(id<4)turns[id].Mark(edit,Clock);
             var previous=new Props{{key,expected}};
             // Check signal state at the server as the bell and the mirrors can be used simultaneously.
             if(id>=1 && id<=3)previous[Prefix+Keys[5]]=0;
@@ -75,6 +89,8 @@ namespace StarlightCabaret
             bool powered=Read(0)!=0;
             Illuminated=powered?0:-1;
             bool lit=powered;
+            float lastTurn=float.PositiveInfinity;
+            int correctCount=0;
             for(int i=0;i<4;i++)
             {
                 // An incorrectly angled mirror sends real light to a dead end.
@@ -89,13 +105,20 @@ namespace StarlightCabaret
                 float face=i==3?45:-45;
                 var target=Quaternion.Euler(0,correct?face:face+90,0);
                 var mirror=mirrors[i-1];
-                mirror.localRotation=Quaternion.RotateTowards(mirror.localRotation,target,315*Time.deltaTime);
+                var from=Quaternion.Euler(0,correct?face+90:face,0);
+                float turnAge=turns[i].Age;
+                lastTurn=Mathf.Min(lastTurn,turnAge);
+                if(correct)correctCount++;
+                mirror.localRotation=Quaternion.RotateTowards(from,target,315*Mathf.Min(1,turnAge));
                 bool settled=Quaternion.Angle(mirror.localRotation,target)<.1f;
                 beamRenderers[i].enabled=lit && settled;
                 if(lit)Illuminated=i;
                 lit=lit&&correct&&settled;
             }
             if(lit)Illuminated=4;
+            // A newly lined-up signal waits for its last mirror to seat.
+            SemaphoreAngle=first!=0?50:correctCount==3 && powered?
+                Mathf.Clamp((lastTurn-90f/315)*120,0,50):0;
             float age=PostRules.Age(now,trip);
             float distance=0;
             if(trip!=0)
@@ -107,16 +130,20 @@ namespace StarlightCabaret
             }
             engine.localPosition=engineHome+Vector3.right*distance;
             int wind=Read(6);float elapsed=PostRules.Age(now,wind);
-            if(first!=0 && wind!=0)village.localRotation=Quaternion.Euler(0,Mathf.Min(12,elapsed)*30,0);
+            if(first!=0 && wind!=0){
+                float u=Mathf.Clamp01(elapsed/12);
+                village.localRotation=Quaternion.Euler(0,360*Mathf.SmoothStep(0,1,u),0);
+            }
         }
         public bool Use(Vector3 pos,bool pressed,KeyCode key,out string hint)
         {
             hint="";
-            int closest=-1;float best=1.85f;
+            int closest=-1;float best=float.PositiveInfinity;
             for(int i=0;i<stations.Length;i++)
             {
                 float d=Vector3.Distance(pos,stations[i]);
-                if(d<best){closest=i;best=d;}
+                // The bowl and pedestal are wider than the other machines.
+                if(d<best && d<(i==5 ? 2.25f : 1.85f)){closest=i;best=d;}
             }
             if(closest<0)return false;
             int now=Clock;if(now==0)now=1;
@@ -124,7 +151,7 @@ namespace StarlightCabaret
             {
                 bool punched=Read(0)!=0;
                 hint=punched?key+L.T("   Получить копию   •   ")+(Read(5)!=0?L.T("Путь к хранителю открыт"):L.T("Следуйте за лучом в леднике")):key+L.T("   Пробить билет последнего пассажира");
-                if(pressed){if(!punched)Write(0,0,1);else LastPrint=Time.time;}
+                if(pressed)Write(0,punched?1:0,1);
             }
             else if(closest<=3)
             {
@@ -145,7 +172,11 @@ namespace StarlightCabaret
                 if(Read(5)==0)return false;
                 int last=Read(6);bool winding=last!=0 && PostRules.Age(now,last)<12;
                 hint=winding?L.T("У маленького кабаре стоят два фонаря. Здесь кого-то ждали."):key+L.T("   Завести снежный шар смотрителя");
-                if(pressed && !winding)Write(6,last,now);
+                if(winding && PostRules.Age(now,last)<10.3f){
+                    hint=key+L.T("   Встряхнуть снег")+"  •  "+hint;
+                    if(pressed && Time.time-LastTap>.65f)LastTap=Time.time;
+                }
+                else if(pressed && !winding)Write(6,last,now);
             }
             return true;
         }

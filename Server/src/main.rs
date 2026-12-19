@@ -288,6 +288,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = engine.attach_screen(dir.join("screen")) {
         eprintln!("screen_link_unavailable: {e}");
     }
+    if let Err(e) = engine.attach_photos(dir.join("photos")) {
+        eprintln!("photo_archive_unavailable: {e}");
+    }
     let path = dir.join("bridge.sock");
     if let Ok(meta) = fs::symlink_metadata(&path) {
         if !meta.file_type().is_socket() || meta.uid() != unsafe { libc::geteuid() } {

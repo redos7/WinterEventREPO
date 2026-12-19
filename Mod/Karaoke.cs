@@ -342,29 +342,11 @@ namespace StarlightCabaret
     internal static class KaraokeSounds
     {
         static AudioClip applause,cheer;
-        static AudioClip Make(string name,float seconds,Func<int,float[],float> fill)
-        {
-            int n=(int)(48000*seconds);var data=new float[n];var rng=new System.Random(name.Length*7919);
-            for(int i=0;i<n;i++)data[i]=fill(i,data);var clip=AudioClip.Create(name,n,1,48000,false);clip.SetData(data,0);return clip;
-        }
-        static AudioClip Applause()
-        {
-            if(applause)return applause;var rng=new System.Random(11);var claps=new List<(int at,float gain)>();
-            for(int c=0;c<26;c++)claps.Add(((int)(rng.NextDouble()*48000*1.1),(float)(.5+.5*rng.NextDouble())));
-            float lp=0;
-            applause=Make("Karaoke applause",1.3f,(i,d)=>{float s=0;foreach(var (at,g) in claps){int k=i-at;if(k>=0&&k<1400)s+=g*(float)(rng.NextDouble()*2-1)*Mathf.Exp(-k/260f);}lp+=(s-lp)*.55f;float fade=i>48000*1.0f?1-(i-48000)/(48000*.3f):1;return Mathf.Clamp(lp*.35f*fade,-1,1);});
-            return applause;
-        }
-        static AudioClip Cheer()
-        {
-            if(cheer)return cheer;var rng=new System.Random(5);double phase=0;
-            cheer=Make("Karaoke cheer",.9f,(i,d)=>{float t=i/48000f;float hz=520+380*Mathf.SmoothStep(0,1,t/.35f)+18*Mathf.Sin(2*Mathf.PI*6*t);phase+=hz/48000.0;float env=Mathf.Clamp01(t/.06f)*Mathf.Clamp01((.9f-t)/.35f);
-                return env*(.22f*(float)Math.Sin(2*Math.PI*phase)+.06f*(float)Math.Sin(4*Math.PI*phase)+.05f*(float)(rng.NextDouble()*2-1));});
-            return cheer;
-        }
         internal static void Play(int kind,Vector3 at,bool mine)
         {
-            var clip=kind==2?Cheer():Applause();
+            if(kind==2 && !cheer)cheer=EventFoley.Effect("cheer");
+            if(kind!=2 && !applause)applause=EventFoley.Effect("applause");
+            var clip=kind==2?cheer:applause;
             var go=new GameObject("Karaoke reaction sound");go.transform.position=at;var src=go.AddComponent<AudioSource>();src.clip=clip;src.volume=mine?.35f:.55f;src.spatialBlend=mine?0:1;src.minDistance=2;src.maxDistance=30;src.rolloffMode=AudioRolloffMode.Linear;src.Play();UnityEngine.Object.Destroy(go,clip.length+.1f);
         }
     }

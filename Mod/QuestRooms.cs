@@ -148,18 +148,7 @@ namespace StarlightCabaret
             go.transform.localRotation=Quaternion.FromToRotation(Vector3.up,along);go.transform.localScale=new Vector3(radius*2,length/2,radius*2);
             var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=pipeDry;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;return go;
         }
-        // A struck bell: the hum, the note and the bright partials above it, each dying at its own rate.
-        AudioClip Bell(int index)
-        {
-            const int hz=22050;float f=BellHz[index%BellHz.Length];var samples=new float[(int)(hz*1.8f)];
-            var partial=new (float ratio,float gain,float decay)[]{(.5f,.22f,1.4f),(1f,.5f,2.2f),(1.19f,.2f,3.2f),(2f,.3f,3.0f),(2.76f,.16f,4.5f),(4.07f,.08f,7f)};
-            for(int i=0;i<samples.Length;i++)
-            {
-                float t=i/(float)hz,v=0;foreach(var p in partial)v+=p.gain*Mathf.Exp(-t*p.decay)*Mathf.Sin(2*Mathf.PI*f*p.ratio*t);
-                samples[i]=v*Mathf.Min(1,t*400)*Mathf.Min(1,(samples.Length-i)/(hz*.08f))*.7f;
-            }
-            var clip=AudioClip.Create("Quest bell "+index,samples.Length,1,hz,false);clip.SetData(samples,0);owned.Add(clip);return clip;
-        }
+        AudioClip Bell(int index)=>EventFoley.Effect("belfry"+(index%BellHz.Length),owned);
         void Build(JObject defs)
         {
             Clear();built=defs;

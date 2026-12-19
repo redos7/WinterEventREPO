@@ -89,6 +89,7 @@ pub struct Engine {
     steps: u64,
     /// The stage screen's fetcher (screen_video.rs), when the world has a state directory for it.
     screen: Option<crate::world::ScreenLink>,
+    photos: Option<Arc<crate::world::photo_archive::Writer>>,
 }
 impl Engine {
     pub fn new(map: Map) -> Self {
@@ -104,6 +105,7 @@ impl Engine {
             timings: Vec::new(),
             steps: 0,
             screen: None,
+            photos: None,
         }
     }
     pub fn load(&mut self, path: &Path) -> Result<()> {
@@ -129,10 +131,9 @@ impl Engine {
             if self.rooms.contains_key(&saved.room) {
                 return Err("duplicate_saved_room".into());
             }
-            self.rooms.insert(
-                saved.room.clone(),
-                Room::restore(saved, self.map.clone(), self.epoch)?,
-            );
+            let mut room = Room::restore(saved, self.map.clone(), self.epoch)?;
+            room.photos.writer = self.photos.clone();
+            self.rooms.insert(room.room.clone(), room);
         }
         Ok(())
     }
@@ -193,6 +194,13 @@ impl Engine {
         if self.steps % 15 == 0 {
             self.screen_sync();
         }
+    }
+    pub fn attach_photos(&mut self, dir: std::path::PathBuf) -> std::io::Result<()> {
+        self.photos = Some(crate::world::photo_archive::Writer::start(dir)?);
+        for room in self.rooms.values_mut() {
+            room.photos.writer = self.photos.clone();
+        }
+        Ok(())
     }
     /// Hand the stage screen's queue to the fetcher through files in `dir` (see screen_video.rs).
     pub fn attach_screen(&mut self, dir: std::path::PathBuf) -> std::io::Result<()> {
@@ -263,7 +271,8 @@ impl Engine {
                 if self.rooms.contains_key(&room) {
                     return Err("room_exists".into());
                 }
-                let r = Room::new(room.clone(), self.map.clone(), self.epoch)?;
+                let mut r = Room::new(room.clone(), self.map.clone(), self.epoch)?;
+                r.photos.writer = self.photos.clone();
                 let state = r.snapshot();
                 self.rooms.insert(room, r);
                 self.dirty = true;
@@ -288,6 +297,7 @@ impl Engine {
                 self.epoch = self.epoch.wrapping_add(1);
                 let mut fresh = Room::new(room.clone(), self.map.clone(), self.epoch)?;
                 fresh.open = open;
+                fresh.photos.writer = self.photos.clone();
                 let state = fresh.snapshot();
                 self.rooms.insert(room, fresh);
                 self.dirty = true;

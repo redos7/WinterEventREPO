@@ -377,6 +377,16 @@ From Cabaret, the first leg follows the station road to Frost Halt. The train pa
 
 On the native Event Server, Rust controls the rail-guided train; in ordinary hosted games the room host drives one rigidbody with longitudinal traction and braking. The train body, benches and buffers have physical collision. A whistle sounds on departure and the rolling steam and rail recording changes pitch and volume with speed. Eight spoked wheels and two coupling rods follow distance traveled. Steam rises from the chimney under power, and the coach carries lit lanterns.
 
+## Фотобудка / Photo booth
+
+Ищите «Фотобудку» рядом с «Зимней лавкой» у станции. Освободите руки, встаньте на красный ковёр лицом к выходу и нажмите **E**. Через три секунды будка сделает общий снимок. Пока идёт шестисекундный просмотр, нажмите **E** ещё раз, чтобы сохранить PNG в `BepInEx/config/StarlightCabaret/Photos`. Чтобы отказаться от сохранения, сойдите с ковра.
+
+Когда игра предлагает отправить фото на сайт, второе нажатие **E** также сохраняет JPEG на сервере. На снимке над головой каждого гостя виден его ник. Игра учитывает высоту корон, шляп и рогов. На сайте ники появляются в тех же местах. Владелец сервера может скрыть ники или весь альбом. Любой участник может поделиться общим снимком. После сохранения можно сойти с ковра, но оставайтесь на сервере до подтверждения отправки. В одиночной игре и комнатах без серверного архива доступна только локальная копия.
+
+Look for the brass camera next to the winter market stall by the station. With empty hands, stand on the red rug facing the entrance and press **E**. The shutter fires after three seconds. Press **E** again during the six-second preview to save a 1600 × 1200 PNG in `BepInEx/config/StarlightCabaret/Photos`. Walk off the rug to discard the preview.
+
+When the prompt offers to share the photo, the second press also sends a full-resolution JPEG to the dedicated server. Both the local PNG and the guest album show nicknames directly over each guest’s head or hat. The server keeps the clean JPEG and the nickname positions separately so the site can respect the host’s privacy settings. The server owner can hide names or the entire album. Anyone in the group can share the portrait. After saving, you can leave the rug. Stay connected until the server confirms receipt. Offline visits and rooms without an archive save locally only. Update the native world, clients and website together.
+
 ## The Winterglass Line
 
 Follow the courtyard lanterns to the snow-covered clock tower. The ticket parlour and glassy blue icehouse have separate garden entrances. Both routes lead to Platform 03 and its working miniature steam railway.
@@ -654,8 +664,8 @@ the list).
   belongs to the lock.
 
 Signs are drawn pictures (circle, triangle, square, cross, star, diamond,
-crescent, heart), each also named in the prompt. Bells are synthesised and
-sound from where they hang.
+crescent, heart), each also named in the prompt. Each bell plays a tuned recording
+from where it hangs.
 
 Needs the 2.12.0 backend (new rooms, and a train that now stops exactly at the
 station it is sent to). Against an older backend the new rooms simply are not

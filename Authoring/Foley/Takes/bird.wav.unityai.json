@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a28e68-be3a-7b1a-a8c0-0bbfa5f2af6c",
+  "assetId": "01a28e68-de3b-73f5-91d1-3ae952b9eb4b",
+  "approval": "yes",
+  "prompt": "One clear playful pair of rising robin chirps, winter songbird. Isolated high fidelity game sound effect. No background score or speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "One clear playful pair of rising robin chirps, winter songbird. Isolated high fidelity game sound effect. No background score or speech.",
+    "duration": 1.16,
+    "output_format": "wav"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a28e68-be3a-7b1a-a8c0-0bbfa5f2af6c",
+    "format": "wav",
+    "sha256": "a69c828ff054bd715598965c2609771f0111d0009a59ce136e7d75de49756e94"
+  },
+  "pointsCost": 2,
+  "createdAt": "2026-12-19T13:06:08.5159270+00:00"
+}

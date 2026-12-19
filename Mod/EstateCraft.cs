@@ -40,6 +40,9 @@ namespace StarlightCabaret
             Row(Blue,0x79c6ff,0xebffff,1); Row(Mint,0x2fb299,0xbcfff6,.64f);
             Row(GlacierFace,0x103781,0x75ffe6,.64f); Row(GlacierEdge,0x2e8ad6,0xd6fffe,.85f);
             Row(GlacierShade,0x1b1355,0x4fbcdf,.49f); Row(Moonstone,0x2161a7,0xb3fbff,.56f);
+            Row("Fir shade",0x092a2f,0x156254,.16f); Row("Fir tips",0x0e5146,0x49ac79,.26f);
+            Row("Caramel",0x632838,0xdd8342,.27f); Row("Marzipan",0xbc5b38,0xffc577,.37f);
+            Row("Plum",0x170f39,0x683670,.17f); Row("Peacock",0x082041,0x22647b,.21f);
             dye.Apply(false,true); light.Apply(false,true);
             Paint(Inlay,0xffffff,.08f);
             var m=paints[Inlay];

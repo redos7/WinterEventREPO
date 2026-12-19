@@ -62,9 +62,11 @@ namespace StarlightCabaret
         internal void Tick(Vector3 pos,int state)
         {
             visitor=pos;festival=state;
+            TickParlours(pos);
+            TickGallery();
             float t=Time.time;
             foreach(var scene in scenes){
-                bool near=(pos-scene.root.localPosition).sqrMagnitude<14*14 || (scene.root==wayfinder && t<until);
+                bool near=(pos-scene.root.localPosition).sqrMagnitude<14*14 || (scene.root==wayfinder && guideAge<45);
                 Show(scene.root,near);
                 if(near)scene.animate(t);
             }
@@ -80,7 +82,9 @@ namespace StarlightCabaret
         {
             var part=Child(parent,name,at);
             var order=s.T.Keys.ToList();
-            var mesh=s.Bake(name,order);owned.Add(mesh);mesh.UploadMeshData(true);
+            var mesh=s.Bake(name,order);owned.Add(mesh);
+            if(order.Contains(ToyPaint))mesh.RecalculateTangents();
+            mesh.UploadMeshData(true);
             part.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
             var r=part.gameObject.AddComponent<MeshRenderer>();
             r.sharedMaterials=order.Select(key=>paints[key]).ToArray();
@@ -158,7 +162,7 @@ namespace StarlightCabaret
             }
         }
         // Small pinpoints on a common rotating axis. Kept off the physics and lighting lists.
-        Transform Flurry(Transform root,Vector3 at,float radius,float height,string color,int count)
+        Transform Flurry(Transform root,Vector3 at,float radius,float height,string color,int count,bool enamel=false)
         {
             var s=new Shape();
             for(int i=1;i<=count;i++){
@@ -166,7 +170,7 @@ namespace StarlightCabaret
                 var p=Orbit(i*2.4f)*(radius*Mathf.Sqrt(i*.3723f%1)*(1-h*h))+Y*(height*h);
                 Star(s,color,p,radius*(.009f+.013f*(i%3)),4);
             }
-            return Mount(root,"Drifting lights",at,s);
+            return enamel?EnamelToy(root,"Drifting lights",at,s):Mount(root,"Drifting lights",at,s);
         }
     }
 }

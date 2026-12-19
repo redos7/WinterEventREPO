@@ -1,5 +1,9 @@
 //! Server-owned Cabaret mechanisms. Clients submit bounded CAS intentions;
 //! proximity, transitions, ownership and clocks are decided here, never by PUN.
+#[path = "parlour.rs"]
+pub(crate) mod parlour;
+#[path = "photobooth.rs"]
+pub(crate) mod photobooth;
 use crate::world::Map;
 use crate::physics::*;
 use serde::{Deserialize, Serialize};
@@ -38,6 +42,10 @@ pub struct NightRide {
 #[derive(Clone, Default, Serialize, Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Activities {
+    #[serde(skip)]
+    pub parlours: parlour::Parlours,
+    #[serde(skip)]
+    pub photobooth: photobooth::PhotoBooth,
     #[serde(default)]
     pub night: NightRide,
     /// Each address can be sealed once. Flights are timed by the room, including on restore.
@@ -235,6 +243,8 @@ impl Activities {
         }
     }
     pub fn restore(&mut self) {
+        self.parlours = Default::default();
+        self.photobooth = Default::default();
         self.sky = None;
         for g in &mut self.gifts {
             if *g < 0 {
@@ -322,6 +332,7 @@ impl Activities {
         {
             put(&format!("rail.{key}"), json!(v));
         }
+        self.parlours.properties(&mut put);
         put("loop.direction", json!(self.direction));
         // When the train sets off by itself, on the same clock as the motion sample (0: not due).
         put(
@@ -340,6 +351,7 @@ impl Activities {
         for (i, b) in self.berths.iter().enumerate() {
             put(&format!("loop.seat{i}"), json!(b));
         }
+        p.insert(photobooth::KEY.into(), json!(self.photobooth.stamp(tick)));
         crate::route::put_all(&self.route, &mut p);
         p
     }
@@ -377,6 +389,16 @@ impl Activities {
             return Err("state_changed".into());
         }
         let i = value.as_i64().and_then(|x| i32::try_from(x).ok());
+        if key == photobooth::KEY {
+            if expected.as_i64() != Some(0) || i != Some(1) || self.riding(&actor) {
+                return Err("invalid_photobooth_action".into());
+            }
+            return self.photobooth.start(pos, tick);
+        }
+        if let Some(id) = key.strip_prefix("StarlightCabaret.parlour.") {
+            if expected.is_null() || self.riding(&actor) { return Err("invalid_toy_action".into()); }
+            return self.parlours.press(id, pos, tick, i);
+        }
         if let Some(field) = key.strip_prefix("StarlightCabaret.owl.") {
             let track = map.midnight_track().ok_or("unsupported_property")?;
             if expected.is_null() || self.riding(&actor) || self.night.seats.contains(&actor) {
@@ -598,10 +620,11 @@ impl Activities {
         }
         if key == "StarlightCabaret.v1.festival" {
             let old = self.festival;
-            let next = if old == 0 || old == 5 {
+            let mut strike = None;
+            let next = if matches!(old, 0 | 5) && i != Some(old as i32) {
                 Self::near(pos, map.festival_stations[0], 2.7)?;
                 if old == 0 { 1 } else { 0 }
-            } else if old == 4 {
+            } else if old == 4 && i != Some(4) {
                 Self::near(pos, map.festival_stations[2], 3.)?;
                 5
             } else {
@@ -612,7 +635,10 @@ impl Activities {
                     (center + Vector::X * 0.92).to_array(),
                 ];
                 let bell = Self::near_any(pos, &points, 2.2)?;
-                if bell == [0, 2, 1][old as usize - 1] {
+                strike = Some(bell);
+                if !(1..=3).contains(&old) {
+                    old // free play before and after the melody
+                } else if bell == [0, 2, 1][old as usize - 1] {
                     old + 1
                 } else {
                     1
@@ -620,6 +646,11 @@ impl Activities {
             };
             if i != Some(next as i32) {
                 return Err("invalid_transition".into());
+            }
+            if let Some(bell) = strike {
+                self.parlours.bells[bell] = now;
+            } else if next == 1 {
+                self.parlours.workshop = now;
             }
             self.festival = next;
             return Ok(());
@@ -638,8 +669,11 @@ impl Activities {
                         map.post_clues[id]
                     };
                     Self::near(pos, target, 2.3)?;
-                    if self.post[id] != 0 || i != Some(1) {
+                    if (id != 0 && self.post[id] != 0) || i != Some(1) {
                         return Err("invalid_transition".into());
+                    }
+                    if id == 0 {
+                        self.parlours.letter = now;
                     }
                     self.post[id] = 1;
                 }
@@ -657,6 +691,7 @@ impl Activities {
                     if i != Some(next) {
                         return Err("invalid_transition".into());
                     }
+                    self.parlours.seals[button] = now;
                     self.post[3] = next;
                     if next == 3 {
                         self.post[4] = now;
@@ -678,6 +713,7 @@ impl Activities {
                     if i != Some(next) {
                         return Err("invalid_transition".into());
                     }
+                    self.parlours.scope = now;
                     self.post[5] = next;
                     if next == 2 {
                         self.post[6] = now;
@@ -725,15 +761,17 @@ impl Activities {
             Self::near(pos, map.rail_stations[if id == 6 { 5 } else { id }], 2.6)?;
             match id {
                 0 => {
-                    if self.rail[0] != 0 || i != Some(1) {
+                    if i != Some(1) {
                         return Err("invalid_transition".into());
                     }
+                    self.parlours.rail[0] = now;
                     self.rail[0] = 1;
                 }
                 1..=3 => {
                     if self.rail[0] != 1 || self.rail[5] != 0 || i != Some(1 - self.rail[id]) {
                         return Err("signal_locked".into());
                     }
+                    self.parlours.rail[id] = now;
                     self.rail[id] = 1 - self.rail[id];
                 }
                 4 => {

@@ -39,7 +39,6 @@ namespace StarlightCabaret
             var go=new GameObject(name);go.transform.SetParent(root,true);go.transform.position=at+facing*.02f;go.transform.rotation=Quaternion.LookRotation(-facing,Vector3.up);
             var t=go.AddComponent<TextMeshPro>();if(font)t.font=font;t.rectTransform.sizeDelta=size;t.alignment=TextAlignmentOptions.Center;t.enableAutoSizing=true;t.fontSizeMin=.3f;t.fontSizeMax=max;t.color=color;t.richText=true;t.textWrappingMode=TextWrappingModes.Normal;t.text="";return t;
         }
-        AudioClip Clip(string name,float seconds,Func<float,float> wave){const int hz=22050;var d=new float[(int)(hz*seconds)];for(int i=0;i<d.Length;i++){float t=i/(float)hz;d[i]=wave(t)*Mathf.Min(1,t*300)*Mathf.Min(1,(d.Length-i)/(hz*.03f));}var c=AudioClip.Create("Quest curling "+name,d.Length,1,hz,false);c.SetData(d,0);owned.Add(c);return c;}
         AudioSource Voice(Vector3 at,float range,bool loop=false){var a=new GameObject("Curling voice").AddComponent<AudioSource>();a.transform.SetParent(root,false);a.transform.position=at;a.spatialBlend=1;a.rolloffMode=AudioRolloffMode.Linear;a.minDistance=2;a.maxDistance=range;a.playOnAwake=false;a.loop=loop;return a;}
         void Play(AudioSource a,AudioClip c,float v=1f){if(!a||!c)return;if(!a.outputAudioMixerGroup&&PlayerAvatar.instance){var m=PlayerAvatar.instance.GetComponentInChildren<AudioSource>(true);if(m)a.outputAudioMixerGroup=m.outputAudioMixerGroup;}a.PlayOneShot(c,v);}
         internal QuestCurling(Transform holder,JObject room,List<UnityEngine.Object> owned,TMP_FontAsset font)
@@ -64,10 +63,10 @@ namespace StarlightCabaret
             upRing=new GameObject("Curling up ring").AddComponent<LineRenderer>();upRing.transform.SetParent(root,false);upRing.useWorldSpace=true;upRing.loop=true;upRing.positionCount=32;upRing.startWidth=upRing.endWidth=.04f;upRing.sharedMaterial=Flat(new Color(1f,.85f,.3f,.9f));upRing.enabled=false;
             glow=new GameObject("Curling glow").AddComponent<Light>();glow.transform.SetParent(root,false);glow.transform.position=new Vector3(x,floor+2.5f,tee);glow.type=LightType.Point;glow.color=new Color(1f,.82f,.4f);glow.range=6;glow.intensity=0;glow.shadows=LightShadows.None;
             voice=Voice(new Vector3(x,floor+1,tee),30);brush=Voice(new Vector3(x,floor+.3f,tee),12,true);
-            brush.clip=Clip("brush",1f,t=>(Mathf.PerlinNoise(t*3000,.1f)*2-1)*(.5f+.5f*Mathf.Abs(Mathf.Sin(t*Mathf.PI*4)))*.6f);owned.Add(brush.clip);
-            knock=Clip("knock",.25f,t=>Mathf.Exp(-t*25)*(Mathf.Sin(2*Mathf.PI*180*t)+.5f*(Mathf.PerlinNoise(t*4000,.5f)*2-1)));
-            fanfare=Clip("win",1.6f,t=>Mathf.Exp(-t*1.6f)*.4f*(Mathf.Sin(2*Mathf.PI*523*t)+Mathf.Sin(2*Mathf.PI*659*t)*(t>.15f?1:0)+Mathf.Sin(2*Mathf.PI*784*t)*(t>.3f?1:0)+Mathf.Sin(2*Mathf.PI*1046*t)*(t>.45f?1:0)));
-            miss=Clip("miss",.7f,t=>Mathf.Exp(-t*4)*Mathf.Sin(2*Mathf.PI*(330-200*t)*t)*.6f);
+            brush.clip=EventFoley.Effect("brush",owned);
+            knock=EventFoley.Effect("knock",owned);
+            fanfare=EventFoley.Effect("win",owned);
+            miss=EventFoley.Effect("miss",owned);
             sheetMin=V(p["sheet"]["min"]);sheetMax=V(p["sheet"]["max"]);
             // The scoreboard on the west wall by the house (its frame is in the wing's model): red and blue, two cards each.
             float wallX=sheetMin.x+.115f,sz=tee-3f,sy=2.55f;
@@ -86,13 +85,13 @@ namespace StarlightCabaret
                 }
             }
             endLine=Text(new Vector3(wallX-.0f,sy-.58f,sz),Vector3.right,new Vector2(1.5f,.14f),.6f,new Color(1f,.85f,.4f),"Curling scoreboard end");
-            flap=Clip("flap",.12f,t=>Mathf.Exp(-t*50)*(Mathf.PerlinNoise(t*2500,.4f)*2-1)*.8f+Mathf.Exp(-t*80)*Mathf.Sin(2*Mathf.PI*300*t)*.4f);
-            clack=Clip("clack",.3f,t=>Mathf.Exp(-t*38)*(Mathf.Sin(2*Mathf.PI*1350*t)*.6f+Mathf.Sin(2*Mathf.PI*2210*t)*.3f)+Mathf.Exp(-t*90)*(Mathf.PerlinNoise(t*7000,.2f)*2-1)*.6f);
+            flap=EventFoley.Effect("flap",owned);
+            clack=EventFoley.Effect("clack",owned);
             // The ice's marks: one frosty line per stone, one scrubbed band for the sweeping.
             var frost=QuestKit.Particles(new Color(.92f,.96f,1f,.22f),owned);trails=new LineRenderer[props.Length];paths=new List<Vector3>[props.Length];last=new Vector3[props.Length];speed=new float[props.Length];
             for(int i=0;i<props.Length;i++){var l=new GameObject("Curling stone path").AddComponent<LineRenderer>();l.transform.SetParent(root,false);l.useWorldSpace=true;l.positionCount=0;l.startWidth=l.endWidth=.26f;l.sharedMaterial=frost;l.alignment=LineAlignment.TransformZ;l.transform.rotation=Quaternion.Euler(90,0,0);l.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;l.receiveShadows=false;trails[i]=l;paths[i]=new List<Vector3>();last[i]=new Vector3(float.NaN,0,0);}
             sweep=new GameObject("Curling sweep marks").AddComponent<LineRenderer>();sweep.transform.SetParent(root,false);sweep.useWorldSpace=true;sweep.positionCount=0;sweep.startWidth=sweep.endWidth=.5f;sweep.sharedMaterial=QuestKit.Particles(new Color(1f,1f,1f,.3f),owned);sweep.alignment=LineAlignment.TransformZ;sweep.transform.rotation=Quaternion.Euler(90,0,0);sweep.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            rumble=Voice(new Vector3(x,floor+.2f,tee),14,true);rumble.clip=Clip("rumble",2f,t=>(Mathf.PerlinNoise(t*180,.2f)*2-1)*.7f+(Mathf.PerlinNoise(t*1100,.8f)*2-1)*.25f);owned.Add(rumble.clip);
+            rumble=Voice(new Vector3(x,floor+.2f,tee),14,true);rumble.clip=EventFoley.Effect("slide",owned);
             clackVoice=Voice(new Vector3(x,floor+.2f,tee),20);
             spray=new GameObject("Curling ice spray").AddComponent<ParticleSystem>();spray.transform.SetParent(root,false);
             {var m=spray.main;m.playOnAwake=false;m.loop=false;m.startLifetime=new ParticleSystem.MinMaxCurve(.3f,.7f);m.startSpeed=new ParticleSystem.MinMaxCurve(.6f,1.8f);m.startSize=new ParticleSystem.MinMaxCurve(.015f,.04f);m.maxParticles=60;m.gravityModifier=.9f;m.simulationSpace=ParticleSystemSimulationSpace.World;m.startColor=new Color(.95f,.98f,1f,.8f);

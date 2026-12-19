@@ -51,7 +51,7 @@ namespace StarlightCabaret
             trace = Environment.GetCommandLineArgs().Contains("--red-native-view-probe");
             self.domes = Enumerable.Range(0, 3).Select(i => Dome(i)).ToArray(); owned.AddRange(self.domes);
             self.splats = Enumerable.Range(0, 3).Select(i => Splat(i)).ToArray(); owned.AddRange(self.splats);
-            self.pok = Pok(); owned.Add(self.pok);
+            self.pok = EventFoley.Effect("pok"); owned.Add(self.pok);
             self.pokVoice = go.AddComponent<AudioSource>(); self.pokVoice.playOnAwake = false; self.pokVoice.spatialBlend = 0; self.pokVoice.clip = self.pok;
             Debug.Log("[Starlight Cabaret] Snow hits: splats, patches and the thrower's hit sound ready");
         }
@@ -451,17 +451,7 @@ namespace StarlightCabaret
         }
 
         /// The thrower's hit: a short soft "pok" (a packed ball on a body), not the snow's crunch on the ground.
-        static AudioClip Pok()
-        {
-            const int rate = 44100; int count = (int)(rate * .16f); var data = new float[count]; var random = new System.Random(5); float low = 0;
-            for (int i = 0; i < count; i++)
-            {
-                float time = i / (float)rate, env = Mathf.Exp(-time * 38f), body = Mathf.Sin(2 * Mathf.PI * (210f - 600f * time) * time);
-                float white = (float)random.NextDouble() * 2 - 1; low += (white - low) * .25f;
-                data[i] = (body * .75f + low * .6f * Mathf.Exp(-time * 70f)) * env;
-            }
-            var clip = AudioClip.Create("Snow hit pok", count, 1, rate, false); clip.SetData(data, 0); return clip;
-        }
+
     }
     /// The host's snow fight (2.25), for the host desk: how likely a snow hit knocks somebody down. 0 off (never),
     /// 1 mild (x0.5), 2 normal (as an evening begins), 3 wild (x2). Level is -1 when the world has no such setting

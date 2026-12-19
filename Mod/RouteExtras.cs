@@ -141,8 +141,8 @@ namespace StarlightCabaret
                 sights.Pools(crossing.transform, "Route crossing light on the snow", new List<(Vector3, float, float)> { (new Vector3(lampAt.x, 0, lampAt.z), 3.6f, .42f), (new Vector3(sleighAt.x, 0, sleighAt.z), 2.2f, .25f), (new Vector3(0, 0, 0), 2.6f, .18f) });
             }
             // The estate's own crossing bell (Audio/crossing.wav, as at the station), and the sleigh's bells (Unity AI).
-            bell = sights.Voice(crossing.transform, Vector3.up * 2, 4, 60, .5f); bellClip = sights.Clip("crossing"); if (!bellClip) { bellClip = CrossingBell(); sights.owned.Add(bellClip); }
-            jingle = sights.Voice(waits.transform, Vector3.up * 1.5f, 3, 35, .45f); jingleClip = sights.Clip("route-sleigh-bells"); if (!jingleClip) { jingleClip = Jingle(); sights.owned.Add(jingleClip); }
+            bell = sights.Voice(crossing.transform, Vector3.up * 2, 4, 60, .5f); bellClip = sights.Clip("crossing");
+            jingle = sights.Voice(waits.transform, Vector3.up * 1.5f, 3, 35, .45f); jingleClip = sights.Clip("route-sleigh-bells");
             yip = sights.Voice(transform, Vector3.zero, 3, 40, .5f); yipClip = sights.Clip("route-fox-bark");
         }
 
@@ -277,7 +277,7 @@ namespace StarlightCabaret
                 if (driverNeck) driverNeck.localRotation=Quaternion.Euler(2*Mathf.Sin(t*1.52f),passing ? 29 : 9*Mathf.Sin(t*.74f),0);
                 if (horseHead) horseHead.localRotation = Quaternion.Euler(passing ? -18 + 14 * Mathf.Sin(t * 5) : 4 * Mathf.Sin(t * .8f), 0, 0);
                 if (driverArm) { float z = passing ? 132 + 24 * Mathf.Sin(t * 7) : 8; var e = driverArm.localEulerAngles; driverArm.localRotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(e.z, z, 1 - Mathf.Exp(-6 * Time.deltaTime))); }
-                if (passing && jingle && !jingle.isPlaying) jingle.PlayOneShot(jingleClip);
+                if (passing && jingle && jingleClip && !jingle.isPlaying) jingle.PlayOneShot(jingleClip);
             }
             if (nearS)
                 foreach(var sk in skaters)
@@ -341,22 +341,5 @@ namespace StarlightCabaret
             return list;
         }
 
-        // The crossing's bell: a bright strike with a long brass tail; the sleigh's bells: a jingle of small ones.
-        static AudioClip CrossingBell()
-        {
-            const int hz = 22050; int n = hz / 2; var x = new float[n];
-            for (int i = 0; i < n; i++) { float t = (float)i / hz; x[i] = (.5f * Mathf.Sin(2 * Mathf.PI * 1180 * t) + .3f * Mathf.Sin(2 * Mathf.PI * 2710 * t) + .12f * Mathf.Sin(2 * Mathf.PI * 4430 * t)) * Mathf.Exp(-t * 7f) * Mathf.Min(1, t * 3000); }
-            var clip = AudioClip.Create("Route crossing bell", n, 1, hz, false); clip.SetData(x, 0); return clip;
-        }
-        static AudioClip Jingle()
-        {
-            const int hz = 22050; int n = hz * 2; var x = new float[n]; var rnd = new System.Random(77);
-            for (int k = 0; k < 18; k++)
-            {
-                int at = (int)(rnd.NextDouble() * (n - hz / 3)); float f = 2400 + (float)rnd.NextDouble() * 1800;
-                for (int i = 0; i < hz / 3; i++) { float t = (float)i / hz; x[at + i] += .18f * Mathf.Sin(2 * Mathf.PI * f * t) * Mathf.Exp(-t * 14) * Mathf.Min(1, t * 4000); }
-            }
-            var clip = AudioClip.Create("Route sleigh bells", n, 1, hz, false); clip.SetData(x, 0); return clip;
-        }
     }
 }

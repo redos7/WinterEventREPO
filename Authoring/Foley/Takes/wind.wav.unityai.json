@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "unity-ai",
+    "version": "0.4.0-beta.1"
+  },
+  "digitalSourceType": "trainedAlgorithmicMedia",
+  "modelId": "elevenlabs-sound-effects-v3",
+  "orgId": "10170500054293",
+  "jobId": "01a28e68-0ea6-7312-9997-e6ab9fffcb32",
+  "assetId": "01a28e68-2cf0-796e-aadd-eb77d93542e7",
+  "approval": "yes",
+  "prompt": "Seamless winter field ambience loop gentle soft wind blowing through tall spruce branches with a distant low whistle, steady level. Isolated high fidelity game sound effect. No background score or speech.",
+  "modelName": "ElevenLabs Sound Effects V3",
+  "modality": "Sound",
+  "params": {
+    "prompt": "Seamless winter field ambience loop gentle soft wind blowing through tall spruce branches with a distant low whistle, steady level. Isolated high fidelity game sound effect. No background score or speech.",
+    "duration": 10.5,
+    "output_format": "wav"
+  },
+  "output": {
+    "index": 1,
+    "count": 1,
+    "generationId": "01a28e68-0ea6-7312-9997-e6ab9fffcb32",
+    "format": "wav",
+    "sha256": "c37fe15039d70972af6e327074fe40d8391023468c97e7c4144fadef3d0d6a7c"
+  },
+  "pointsCost": 6,
+  "createdAt": "2026-12-19T13:05:24.0787450+00:00"
+}

@@ -60,8 +60,8 @@ namespace StarlightCabaret
             try
             {
                 SpillPaint();
-                splashSound=Noise("Drink splash",.55f,.55f,.004f);
-                pourSound=Noise("Drink pour",.8f,.22f,.05f);
+                splashSound=EventFoley.Effect("splash",owned);
+                pourSound=EventFoley.Effect("pour",owned);
             }
             catch(Exception e){Debug.LogWarning("[Starlight Cabaret] Drink effects: "+e.Message);}
         }
@@ -367,18 +367,7 @@ namespace StarlightCabaret
             owned.Add(spillPaint);return spillPaint;
         }
         // A splash and a pour, made here: a burst of noise through a closing filter, and a thinner trickle.
-        AudioClip Noise(string name,float seconds,float bright,float attack)
-        {
-            int rate=44100,n=(int)(rate*seconds);var data=new float[n];var random=new System.Random(name.GetHashCode());float low=0,band=0;
-            for(int i=0;i<n;i++)
-            {
-                float t=i/(float)rate,white=(float)random.NextDouble()*2-1;
-                float cutoff=Mathf.Lerp(bright,.03f,Mathf.Clamp01(t/seconds*1.4f));low+=(white-low)*cutoff;band+=(low-band)*.5f;
-                float envelope=Mathf.Clamp01(t/attack)*Mathf.Exp(-t*(4.2f/seconds));
-                data[i]=Mathf.Clamp((low-band*.35f)*envelope*2.6f,-1,1);
-            }
-            var clip=AudioClip.Create(name,n,1,rate,false);clip.SetData(data,0);owned.Add(clip);return clip;
-        }
+
         Spill Prepare(int kind,JArray where,bool flung,int seed,float amount,double due)
         {
             try
