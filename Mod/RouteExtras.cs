@@ -19,6 +19,7 @@ namespace StarlightCabaret
     internal sealed class RouteExtras : MonoBehaviour
     {
         const float CrossingS = 52, StreamS = 168, FoxFrom = 180, FoxTo = 214, FoxSide = 4.6f;
+        const float RoadHalfWidth = 1.6f, GateOffset = RoadHalfWidth + .6f, GateOpen = 84;
         EstateLife craft; Action<float> stride;
         RouteSights sights; ScenicTrack track; Transform root;
         GameObject crossing, stream, fox; readonly Transform[] arms = new Transform[2]; Light[] lamps; Transform horseHead, driverArm, driverNeck;
@@ -28,7 +29,7 @@ namespace StarlightCabaret
             internal float phase;
         }
         readonly List<Skater> skaters = new List<Skater>();
-        AudioSource bell, jingle; AudioClip bellClip, jingleClip; float nextBell, armAngle = 88, foxSeen = -1; readonly float[] foxGround = new float[48];
+        AudioSource bell, jingle; AudioClip bellClip, jingleClip; float nextBell, armAngle = GateOpen, foxSeen = -1; readonly float[] foxGround = new float[48];
         readonly RaycastHit[] foxHits = new RaycastHit[12];
         float nextSpray; ParticleSystem snow; AudioSource yip; AudioClip yipClip; bool foxYipped;
 
@@ -60,21 +61,23 @@ namespace StarlightCabaret
         {
             crossing = Holder("Route level crossing", CrossingS);
             // The road across the line: packed snow, with sleigh tracks.
-            // Laid on the ground metre by metre across (3 rows along), a hand's breadth of packed snow, with a skirt down
-            // its edges: where the ground falls away from the line it follows it down instead of floating over it.
-            var road = new Shape(); const int N = 22; var g = new float[N + 1, 3];
-            for (int i = 0; i <= N; i++) for (int j = 0; j < 3; j++) g[i, j] = Spot(crossing, -(i - N / 2f), -(j - 1) * 1.6f).y + .035f;
+            // Follow the crest of each embankment closely enough that the snowbank
+            // cannot cut a hole through the road on the approach to the gates.
+            const float Step = .25f;
+            const int N = (int)(22 / Step);
+            var road = new Shape(); var g = new float[N + 1, 3];
+            for (int i = 0; i <= N; i++) for (int j = 0; j < 3; j++) g[i, j] = Spot(crossing, -(i - N / 2f) * Step, -(j - 1) * RoadHalfWidth).y + .045f;
             float roadLow = float.MaxValue, roadHigh = float.MinValue;
             for (int i = 0; i < N; i++)
             {
-                float x0 = i - N / 2f, x1 = x0 + 1;
+                float x0 = (i - N / 2f) * Step, x1 = x0 + Step;
                 for (int j = 0; j < 2; j++)
                 {
-                    float z0 = (j - 1) * 1.6f, z1 = z0 + 1.6f;
+                    float z0 = (j - 1) * RoadHalfWidth, z1 = z0 + RoadHalfWidth;
                     road.Quad("Fresh snow", new Vector3(x0, g[i, j], z0), new Vector3(x0, g[i, j + 1], z1), new Vector3(x1, g[i + 1, j + 1], z1), new Vector3(x1, g[i + 1, j], z0));
                 }
-                road.Quad("Fresh snow", new Vector3(x0, g[i, 0] - .25f, -1.6f), new Vector3(x0, g[i, 0], -1.6f), new Vector3(x1, g[i + 1, 0], -1.6f), new Vector3(x1, g[i + 1, 0] - .25f, -1.6f));
-                road.Quad("Fresh snow", new Vector3(x1, g[i + 1, 2] - .25f, 1.6f), new Vector3(x1, g[i + 1, 2], 1.6f), new Vector3(x0, g[i, 2], 1.6f), new Vector3(x0, g[i, 2] - .25f, 1.6f));
+                road.Quad("Fresh snow", new Vector3(x0, g[i, 0] - .25f, -RoadHalfWidth), new Vector3(x0, g[i, 0], -RoadHalfWidth), new Vector3(x1, g[i + 1, 0], -RoadHalfWidth), new Vector3(x1, g[i + 1, 0] - .25f, -RoadHalfWidth));
+                road.Quad("Fresh snow", new Vector3(x1, g[i + 1, 2] - .25f, RoadHalfWidth), new Vector3(x1, g[i + 1, 2], RoadHalfWidth), new Vector3(x0, g[i, 2], RoadHalfWidth), new Vector3(x0, g[i, 2] - .25f, RoadHalfWidth));
                 for (int j = 0; j < 3; j++) { roadLow = Mathf.Min(roadLow, g[i, j]); roadHigh = Mathf.Max(roadHigh, g[i, j]); }
             }
             sights.Show("Route crossing road", road, crossing.transform, Vector3.zero, Quaternion.identity)
@@ -83,29 +86,34 @@ namespace StarlightCabaret
             var red = Lamp(new Color(1f, .16f, .1f), "Route crossing lamp"); var lampList = new List<Light>();
             for (int k = 0; k < 2; k++)
             {
-                float side = k == 0 ? -3.0f : 3.0f; var at = Spot(crossing, side, k == 0 ? 2.2f : -2.2f);
+                // Road traffic approaches along X. The two arms reach inward along ±Z.
+                float dir = k == 0 ? 1 : -1;
+                var at = Spot(crossing, -3f * dir, GateOffset * dir);
                 var post = new Shape();
                 post.Box("Iron", new Vector3(0, 1.06f, 0), new Vector3(.14f, 2.12f, .14f));
-                post.Box("Cranberry", new Vector3(0, 1.95f, 0), new Vector3(.62f, .16f, .05f)); post.Box("Fresh snow", new Vector3(0, 1.95f, 0), new Vector3(.66f, .06f, .055f));
-                post.Box("Iron", new Vector3(0, 1.55f, 0), new Vector3(.5f, .05f, .05f));
+                post.Box("Cranberry", new Vector3(0, 1.95f, 0), new Vector3(.05f, .16f, .62f)); post.Box("Fresh snow", new Vector3(0, 1.95f, 0), new Vector3(.055f, .06f, .66f));
+                post.Box("Iron", new Vector3(0, 1.55f, 0), new Vector3(.05f, .05f, .5f));
+                post.Box("Brass", new Vector3(-dir * .1f, 1, 0), new Vector3(.12f, .14f, .14f));
                 post.Block("Brass", new Vector3(0, 0, 0), new Vector2(.2f, .2f), new Vector2(.06f, .06f), 2.1f, 2.28f);
                 post.Box("Iron", new Vector3(0, 2.5f, 0), new Vector3(.05f, .5f, .05f));
                 var p = sights.Show("Route crossing post", post, crossing.transform, at, Quaternion.identity);
                 // «БЕРЕГИСЬ ПОЕЗДА» facing the road traffic coming at the line, in the estate's enamel lettering (2.25 signs).
-                try { float face = k == 0 ? 1 : -1; FestiveLettering.Plaque(p.transform, "crossing sign " + k, Treatment.Enamel, new Vector3(face * .025f, 2.55f, 0), new Vector3(face, 0, 0), new Vector2(1.05f, .3f), L.T("БЕРЕГИСЬ ПОЕЗДА"), "Route crossing sign lettering"); }
+                try { FestiveLettering.Plaque(p.transform, "crossing sign " + k, Treatment.Enamel, new Vector3(dir * .025f, 2.55f, 0), new Vector3(dir, 0, 0), new Vector2(1.05f, .3f), L.T("БЕРЕГИСЬ ПОЕЗДА"), "Route crossing sign lettering"); }
                 catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Route: crossing lettering unavailable: " + e.Message); }
-                foreach (float x in new[] { -.23f, .23f })
+                foreach (float z in new[] { -.23f, .23f })
                 {
                     var lampGo = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(lampGo.GetComponent<Collider>()); lampGo.name = "Route crossing lamp";
-                    lampGo.transform.SetParent(p.transform, false); lampGo.transform.localPosition = new Vector3(x, 1.55f, k == 0 ? .05f : -.05f); lampGo.transform.localScale = Vector3.one * .13f;
+                    lampGo.transform.SetParent(p.transform, false); lampGo.transform.localPosition = new Vector3(dir * .05f, 1.55f, z); lampGo.transform.localScale = Vector3.one * .13f;
                     lampGo.GetComponent<MeshRenderer>().sharedMaterial = red; lampGo.SetActive(false);
                     var l = lampGo.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, .2f, .12f); l.range = 5; l.intensity = 1.6f; l.shadows = LightShadows.None; lampList.Add(l);
                 }
                 // The gate: a striped arm over the road, pivoting at the post.
-                var pivot = new GameObject("Route crossing gate pivot").transform; pivot.SetParent(p.transform, false); pivot.localPosition = new Vector3(0, 1.0f, 0);
-                pivot.localRotation = Quaternion.Euler(0, 0, 0);
-                var arm = new Shape(); float dir = k == 0 ? 1 : -1;
-                for (int seg = 0; seg < 6; seg++) arm.Box(seg % 2 == 0 ? "Cranberry" : "Fresh snow", new Vector3(0, 0, dir * (.25f + seg * .5f) * -1), new Vector3(.08f, .1f, .5f));
+                var pivot = new GameObject("Route crossing gate pivot").transform; pivot.SetParent(p.transform, false); pivot.localPosition = new Vector3(-dir * .12f, 1, 0);
+                pivot.localRotation = Quaternion.Euler(-dir * GateOpen, 0, 0);
+                var arm = new Shape();
+                const int Stripes = 8;
+                const float Stripe = (GateOffset + RoadHalfWidth + .2f) / Stripes;
+                for (int seg = 0; seg < Stripes; seg++) arm.Box(seg % 2 == 0 ? "Cranberry" : "Fresh snow", new Vector3(0, 0, dir * (seg + .5f) * Stripe), new Vector3(.08f, .1f, Stripe));
                 sights.Show("Route crossing gate", arm, pivot, Vector3.zero, Quaternion.identity);
                 arms[k] = pivot;
             }
@@ -252,17 +260,20 @@ namespace StarlightCabaret
             if (!sights || sights.train == null || crossing == null) return;
             var cam = Camera.main; var eye = cam ? root.InverseTransformPoint(cam.transform.position) : Vector3.zero; float s = sights.train.TravelDistance, v = sights.Speed, t = Time.time;
             bool nearX = RouteSights.ProbeShowAll || (eye - crossing.transform.localPosition).sqrMagnitude < 90 * 90, nearS = RouteSights.ProbeShowAll || (eye - stream.transform.localPosition).sqrMagnitude < 90 * 90;
+            // Start after Frost Halt. Keep the gate moving off camera, and hold it through a stop
+            // until the last carriage clears the road. A mid-crossing join must start fully down.
+            float toCrossing = track.Delta(s, CrossingS);
+            bool moving = v > .05f;
+            bool closed = toCrossing <= (moving ? 20f : 8f) && toCrossing >= -sights.train.TailDistance - RoadHalfWidth - .9f;
+            armAngle = closed && toCrossing <= 5f ? 0 : Mathf.MoveTowards(armAngle, closed ? 0 : GateOpen, Time.deltaTime * 55);
             if (crossing.activeSelf != nearX) crossing.SetActive(nearX); if (stream.activeSelf != nearS) stream.SetActive(nearS);
             if (nearX)
             {
-                // Down from when the engine is 35 m off until the last coach (25 m behind it) is 6 m past.
-                float toEngine = track.Delta(s, CrossingS); bool closed = Mathf.Abs(v) > .05f && toEngine < 35 && toEngine > -31;
-                armAngle = Mathf.MoveTowards(armAngle, closed ? 0 : 84, Time.deltaTime * 55);
                 for (int k = 0; k < 2; k++) if (arms[k]) arms[k].localRotation = Quaternion.Euler(k == 0 ? -armAngle : armAngle, 0, 0);
-                bool on = closed && (int)(t * 2.2f) % 2 == 0;
-                for (int i = 0; i < lamps.Length; i++) { bool lit = closed && ((int)(t * 2.2f) + i / 2) % 2 == i % 2; if (lamps[i].gameObject.activeSelf != lit) lamps[i].gameObject.SetActive(lit); }
-                if (closed && t >= nextBell && bell) { nextBell = t + (bellClip.length > 1 ? bellClip.length - .05f : .55f); bell.PlayOneShot(bellClip); }
-                bool passing = closed && Mathf.Abs(toEngine) < 30;
+                bool warning = closed || armAngle < GateOpen;
+                for (int i = 0; i < lamps.Length; i++) { bool lit = warning && ((int)(t * 2.2f) + i / 2) % 2 == i % 2; if (lamps[i].gameObject.activeSelf != lit) lamps[i].gameObject.SetActive(lit); }
+                bool passing = closed && moving;
+                if (passing && t >= nextBell && bell && bellClip) { nextBell = t + (bellClip.length > 1 ? bellClip.length - .05f : .55f); bell.PlayOneShot(bellClip); }
                 if (driverNeck) driverNeck.localRotation=Quaternion.Euler(2*Mathf.Sin(t*1.52f),passing ? 29 : 9*Mathf.Sin(t*.74f),0);
                 if (horseHead) horseHead.localRotation = Quaternion.Euler(passing ? -18 + 14 * Mathf.Sin(t * 5) : 4 * Mathf.Sin(t * .8f), 0, 0);
                 if (driverArm) { float z = passing ? 132 + 24 * Mathf.Sin(t * 7) : 8; var e = driverArm.localEulerAngles; driverArm.localRotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(e.z, z, 1 - Mathf.Exp(-6 * Time.deltaTime))); }

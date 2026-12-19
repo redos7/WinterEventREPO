@@ -45,6 +45,12 @@ pub enum Command {
         room: String,
         actor: i32,
     },
+    /// Private transport notification. A silent passenger can still reconnect
+    /// to the same session after the express has reclaimed their place.
+    TrainTimeout {
+        room: String,
+        actor: i32,
+    },
     Input {
         room: String,
         actor: i32,
@@ -305,6 +311,11 @@ impl Engine {
                 let ack = json!({"left":actor,"tick":r.tick,"revision":r.revision});
                 self.dirty = true;
                 Ok(ack)
+            }
+            Command::TrainTimeout { room, actor } => {
+                let released = self.room(&room)?.release_silent_rider(actor);
+                self.dirty |= released;
+                Ok(json!({"released":released}))
             }
             Command::Input { room, actor, input } => {
                 let r = self.room(&room)?;

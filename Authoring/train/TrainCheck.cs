@@ -54,7 +54,9 @@ public sealed class TrainCheck : BaseUnityPlugin
             track=Read(train,"track");
             Attach("TrainVisuals",train);
             Attach("TrainRoute",train,hall);
+            Model("RouteSights").GetField("ProbeShowAll",BindingFlags.Static|BindingFlags.NonPublic).SetValue(null,true);
             Attach("RouteSights",train,hall);
+            Attach("Grounds",hall);
             Attach("EstateLife",hall,Create("WinterglassLine",hall),Create("MidnightPost",hall));
             root.SetActive(true);
             Call(hall,"SetVisible",false);
@@ -91,7 +93,7 @@ public sealed class TrainCheck : BaseUnityPlugin
     }
 
     // Same platform framing across builds, plus a view from the other side in low light.
-    void Photograph(Transform engine)
+    void Photograph(Transform engine,string view=null)
     {
         var light=new GameObject("Inspection light").AddComponent<Light>();
         light.type=LightType.Directional;
@@ -103,7 +105,7 @@ public sealed class TrainCheck : BaseUnityPlugin
         var cam=new GameObject("Inspection camera").AddComponent<Camera>();
         cam.enabled=false;
         cam.nearClipPlane=.06f;
-        cam.farClipPlane=30;
+        cam.farClipPlane=100;
         cam.fieldOfView=38;
         cam.transform.position=engine.TransformPoint(-5.6f,2.35f,-4.65f);
         cam.transform.LookAt(engine.TransformPoint(0,1.55f,0));
@@ -115,13 +117,14 @@ public sealed class TrainCheck : BaseUnityPlugin
             cam.targetTexture=target;
             void Capture(string file)
             {
+                cam.Render(); // Warm the materials before reading the inspection frame.
                 cam.Render();
                 RenderTexture.active=target;
                 shot.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
                 shot.Apply();
                 File.WriteAllBytes(file,shot.EncodeToJPG(94));
             }
-            Capture("TrainCheck.jpg");
+            if(view==null)Capture("TrainCheck.jpg");
             light.intensity=.3f;
             light.color=new Color(.58f,.71f,1f);
             light.transform.rotation=Quaternion.Euler(33,-36,0);
@@ -130,7 +133,18 @@ public sealed class TrainCheck : BaseUnityPlugin
             cam.backgroundColor=new Color(.026f,.057f,.12f);
             cam.transform.position=engine.TransformPoint(5.7f,2.1f,-4.9f);
             cam.transform.LookAt(engine.TransformPoint(0,1.60f,0));
-            Capture("TrainDusk.jpg");
+            if(view==null)Capture("TrainDusk.jpg");
+            else
+            {
+                light.intensity=.68f;
+                RenderSettings.ambientLight=new Color(.32f,.38f,.55f);
+                cam.fieldOfView=48;
+                Vector3 eye=view=="Crossing"?new Vector3(12,4.2f,8):new Vector3(39,13,-63);
+                Vector3 aim=view=="Crossing"?new Vector3(3.5f,1.25f,0):new Vector3(26.8f,1.4f,-52);
+                cam.transform.position=engine.TransformPoint(eye);
+                cam.transform.LookAt(engine.TransformPoint(aim));
+                Capture(view+".jpg");
+            }
         }
         finally
         {
@@ -174,7 +188,8 @@ public sealed class TrainCheck : BaseUnityPlugin
         var engine=(Rigidbody)Read(train,"body");
         float south=(float)Read(track,"South");
         float length=Bind<Func<float>>(track,"get_Length")();
-        float travel=0;
+        float travel=0,frost=0,home=0,cruise=0,peak=0;
+        var speed=Bind<Func<float>>(train,"get_Speed");
         foreach(int order in new[]{-1,1})
         {
             Write(train,"soloDirection",order);
@@ -186,11 +201,19 @@ public sealed class TrainCheck : BaseUnityPlugin
                 step();
                 Physics.Simulate(Time.fixedDeltaTime);
                 travel+=delta(before,progress());
+                float s=progress(),pace=speed();
+                peak=Mathf.Max(peak,pace);
+                if(s>30 && s<37)frost=Mathf.Max(frost,pace);
+                if(s>260 && s<271)home=Mathf.Max(home,pace);
+                if(s>80 && s<100)cruise=Mathf.Max(cruise,pace);
                 settled=Mathf.Abs(delta(progress(),target))<.055f && engine.linearVelocity.magnitude<.01f?settled+1:0;
             }
             Require(settled==hz && Mathf.Abs(travel-(order<0?south:length))<.15f,$"{hz} Hz missed stop {target} after {travel} m");
             results.Add($"{hz} Hz stop {target:F2} m, error {Mathf.Abs(delta(progress(),target)):F3} m, trip {travel:F2} m");
         }
+        results.Add($"{hz} Hz peak speeds in m/s, Frost {frost:F2}, open line {cruise:F2}, home bend {home:F2}, whole lap {peak:F2}");
+        Require(peak<4.7f,"unexpected surge during lap");
+        Require(Mathf.Abs(frost-2.65f)<.06f && Mathf.Abs(home-3.1f)<.06f && Mathf.Abs(cruise-4.6f)<.06f,"unexpected line speeds");
     }
 
     // Synthetic room state only. No transport or service connection is started.
@@ -209,34 +232,143 @@ public sealed class TrainCheck : BaseUnityPlugin
         Write(native,"active",true);
         try
         {
-            const float start=121;
             Write(native,"received",Time.unscaledTime);
-            room.CustomProperties["StarlightCabaret.loop.motion"]=new[]{1,(int)(start*1000),4600,1};
             room.CustomProperties["StarlightCabaret.loop.seat19"]=7;
-            step();
-            Physics.Simulate(.02f);
-            Call(root.GetComponent(train.GetType().Assembly.GetType("StarlightCabaret.TrainVisuals")),"LateUpdate");
+            var visuals=root.GetComponent(train.GetType().Assembly.GetType("StarlightCabaret.TrainVisuals"));
+            var extras=root.GetComponent(train.GetType().Assembly.GetType("StarlightCabaret.RouteExtras"));
             var decks=Bind<Func<int,Rigidbody>>(train,"CarBody");
-            float maxRise=0;
-            for(int c=0;c<5;c++)
+            var frame=Bind<Func<float,Quaternion>>(track,"Frame");
+            var drivers=(Transform[,])Read(visuals,"wheels");
+            var axleOffsets=(float[])Read(visuals,"driverZ");
+            float maxRise=0,worst=0;
+            // Reproduce a first packet at either station, on each sharp bend, on
+            // the grade, and while the rear of a braked train occupies the road.
+            foreach(float start in new[]{25.6f,31.1f,39.3f,73f,270f,0f,121f})
             {
-                var car=decks(c);
-                float s=start-5.3f-c*4.9f;
-                var expected=root.transform.position+at(s);
-                Require(car.gameObject.activeInHierarchy && Vector3.Distance(car.position,expected)<.002f,"wrong car "+c);
-                Require(car.linearVelocity.magnitude<.01f && (car.rotation*Vector3.up-Vector3.up).sqrMagnitude<1e-6f,"late join swept or tipped car "+c);
-                float rise=at(s+1.52f).y-at(s-1.52f).y;
-                maxRise=Mathf.Max(maxRise,Mathf.Abs(rise));
-                var gear=car.transform.Find("Running gear");
-                float tilt=gear.Find("Coach wheel 0").position.y-gear.Find("Coach wheel 2").position.y;
-                Require(Mathf.Abs(tilt-rise)<.002f,"wheels off grade on coach "+c);
+                Write(train,"netStamp",0);
+                room.CustomProperties["StarlightCabaret.loop.motion"]=new[]{1,Mathf.RoundToInt(start*1000),start==121?4600:0,1};
+                step();
+                Physics.Simulate(.02f);
+                Call(visuals,"LateUpdate");
+                Call(extras,"Update");
+                if(start==39.3f)Photograph(root.transform,"Bend");
+                if(start==73f)Photograph(root.transform.Find("Route level crossing"),"Crossing");
+                if(start==25.6f || start==73f)
+                {
+                    var gates=(Transform[])Read(extras,"arms");
+                    for(int k=0;k<2;k++)
+                    {
+                        var tip=gates[k].TransformPoint(0,0,k==0?4:-4);
+                        var local=gates[k].parent.parent.InverseTransformPoint(tip);
+                        Require(start==73f ? (k==0?local.z:-local.z)>1.6f : tip.y-gates[k].position.y>3.9f,"gate "+k+" at "+start);
+                    }
+                }
+                for(int i=0;i<4;i++)
+                {
+                    float ax=start-axleOffsets[i];
+                    for(int side=0;side<2;side++)
+                    {
+                        var wanted=at(ax)+frame(ax)*new Vector3(side==0?-.59f:.59f,.615f,0);
+                        worst=Mathf.Max(worst,Vector3.Distance(drivers[side,i].position,root.transform.TransformPoint(wanted)));
+                    }
+                }
+                for(int c=0;c<5;c++)
+                {
+                    var car=decks(c);
+                    float s=start-5.3f-c*5.5f;
+                    var front=at(s+1.52f);var rear=at(s-1.52f);
+                    var expected=(front+rear)*.5f;expected.y=at(s).y;
+                    Require(car.gameObject.activeInHierarchy && Vector3.Distance(car.position,root.transform.TransformPoint(expected))<.002f,"wrong car "+c+" at "+start);
+                    Require(car.linearVelocity.magnitude<.01f && (car.rotation*Vector3.up-Vector3.up).sqrMagnitude<1e-6f,"late join swept or tipped car "+c);
+                    maxRise=Mathf.Max(maxRise,Mathf.Abs(front.y-rear.y));
+                    var gear=car.transform.Find("Running gear");
+                    for(int i=0;i<4;i++)
+                    {
+                        float ax=s+(i<2?1.52f:-1.52f);
+                        var wheel=gear.Find("Coach wheel "+i);
+                        var wanted=at(ax)+frame(ax)*new Vector3(i%2==0?-.59f:.59f,.511f,0);
+                        worst=Mathf.Max(worst,Vector3.Distance(wheel.position,root.transform.TransformPoint(wanted)));
+                    }
+                }
             }
+            Require(worst<.002f,"wheel offset "+worst);
+            results.Add($"Seven join positions, 28 wheels within {worst*1000:F2} mm of their targets, both crossing gates checked");
             Require(maxRise>.02f,"expected a slope on the test section");
             var args=new object[]{7,Vector3.zero};
             Require((bool)Call(train,"NativeRiderCenter",args),"last rider missing");
             var last=decks(4).transform;
             Require(Vector3.Distance((Vector3)args[1],last.TransformPoint(.48f,2.15f,1.03f))<.002f,"last berth misaligned");
             results.Add($"Mid-lap join, five level coaches, axle rise up to {maxRise:F3} m, rear passenger in berth 19");
+
+            // Before the room clock has been established, the cold fallback
+            // must stop extrapolating at the shared clock's 250 ms limit.
+            var speed=Bind<Func<float>>(train,"get_Speed");
+            var controlSpeed=Bind<Func<float>>(train,"get_ControlSpeed");
+            room.CustomProperties["StarlightCabaret.loop.direction"]=1;
+            Write(native,"serverTick",200UL);
+            Write(native,"received",Time.unscaledTime-1);
+            room.CustomProperties["StarlightCabaret.loop.motion"]=new[]{4000,70000,4600,1};
+            step();Physics.Simulate(.02f);
+            Require(speed()==0 && Mathf.Abs(progress()-71.15f)<.003f,"stale train kept moving");
+            Require(controlSpeed()>4.59f,"frozen display offered boarding instead of the brake");
+            Require((float)Read(train,"projectedSpeed")>4.59f,"outage lost the takeover speed");
+            // A late sample describes a position behind the one already drawn.
+            // The correction must slow the coach without reversing it.
+            float before=progress();
+            Write(native,"serverTick",210UL);
+            Write(native,"received",Time.unscaledTime);
+            room.CustomProperties["StarlightCabaret.loop.motion"]=new[]{4200,70920,4600,1};
+            step();Physics.Simulate(.02f);
+            float advance=delta(before,progress());
+            Require(advance>=.0735f && advance<=.0921f,"late sample pulled the carriage backwards");
+            // A short blackout left the guest about 1.8 m behind the host
+            // in the live trial. Recover without a single-frame jump.
+            before=progress();
+            Write(native,"serverTick",233UL);
+            room.CustomProperties["StarlightCabaret.loop.motion"]=new[]{4660,73036,4600,1};
+            step();Physics.Simulate(.02f);
+            float catchUp=delta(before,progress());
+            Require(catchUp>.092f&&catchUp<=.129f,"short loss caused a jump instead of bounded catch-up");
+            Write(native,"serverTick",250UL);
+            Write(native,"received",Time.unscaledTime);
+            room.CustomProperties["StarlightCabaret.loop.motion"]=new[]{5000,74600,4600,1};
+            step();Physics.Simulate(.02f);
+            Require(Mathf.Abs(speed()-4.6f)<.001f && Mathf.Abs(progress()-74.6f)<.003f,"train failed to resume");
+            Require(decks(0).linearVelocity.magnitude<.01f,"recovery swept the coach through the gap");
+            results.Add($"Outage preserves braking and takeover speed, late step {advance:F4} m, catch-up step {catchUp:F4} m, long gap without sweep");
+
+            // The general clock has already stopped advancing during a 320 ms
+            // gap. The filtered motion clock still knows the age of the sample.
+            var props=train.GetType().Assembly.GetType("StarlightCabaret.NativeProps",true);
+            const BindingFlags statics=BindingFlags.Static|BindingFlags.NonPublic;
+            var reset=props.GetMethod("ClockReset",statics);
+            var observe=props.GetMethod("Clock",statics);
+            try
+            {
+                Write(native,"received",Time.unscaledTime-.32f);
+                reset.Invoke(null,null);
+                observe.Invoke(null,new object[]{266UL});
+                before=progress();
+                step();Physics.Simulate(.02f);
+                Require(speed()>4.59f&&delta(before,progress())>.07f,"320 ms gap froze the express");
+                reset.Invoke(null,null);
+                observe.Invoke(null,new object[]{300UL});
+                step();Physics.Simulate(.02f);
+                before=progress();
+                step();Physics.Simulate(.02f);
+                Require(speed()==0&&Mathf.Abs(delta(before,progress()))<.001f,"expired motion kept drifting");
+                results.Add("A 320 ms gap keeps the express moving, a one-second outage holds position");
+            }
+            finally { reset.Invoke(null,null); }
+
+            // Half a second of constant-speed projection would put this train
+            // beyond Frost Halt. Follow the braking curve into the platform.
+            var approach=new object[]{25.50f,.57f,.50f,-2,5.30f};
+            float stop=(float)Call(train,"ProjectMotion",approach);
+            Require(stop>=25.54f&&stop<=25.60f&&(float)approach[1]<.001f,"late sample overshot Frost Halt");
+            var stopped=new object[]{stop,0f,.50f,1,5.30f};
+            Require((float)Call(train,"ProjectMotion",stopped)==stop,"old stationary packet started moving");
+            results.Add("Delayed approach stops at "+stop.ToString("F3")+" m and waits for motion before departing");
         }
         finally { Write(native,"active",false);Write(native,"client",null); }
     }

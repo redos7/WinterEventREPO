@@ -64,7 +64,7 @@ mod route_regression {
         for _ in 0..crate::ticks(1.) {
             r.step();
         }
-        let car = r.map.point((track.at(r.activities.progress - 5.30) + Vector::Y * 1.3).to_array());
+        let car = r.map.point((track.coach(Activities::car_at(r.activities.progress, 0)).0 + Vector::Y * 1.3).to_array());
         let body = r.players[&1].body;
         r.physics.bodies[body].set_translation(car + Vector::new(0., 0.2, 0.), true);
         r.action(1, Action::Board { berth: 1 }).unwrap();
@@ -214,7 +214,7 @@ mod route_regression {
         for _ in 0..crate::ticks(4.) {
             seq += 1;
             // Reached for, then drawn into the coach.
-            let at = if taken { r.map.point((track.at(r.activities.progress - 5.30) + Vector::Y * 1.9).to_array()) } else { prop_at(&r, bag) };
+            let at = if taken { r.map.point((track.coach(Activities::car_at(r.activities.progress, 0)).0 + Vector::Y * 1.9).to_array()) } else { prop_at(&r, bag) };
             look(&mut r, 1, seq, at);
             if !taken && r.action(1, Action::PropGrab { prop: bag, point: None }).is_ok() {
                 taken = true;
@@ -296,7 +296,7 @@ mod route_aim {
         r.activities.speed = 0.;
         r.activities.direction = 0;
         r.step();
-        let car = r.map.point((track.at(r.activities.progress - 5.30) + Vector::Y * 1.3).to_array());
+        let car = r.map.point((track.coach(Activities::car_at(r.activities.progress, 0)).0 + Vector::Y * 1.3).to_array());
         let body = r.players[&1].body;
         r.physics.bodies[body].set_translation(car + Vector::new(0., 0.2, 0.), true);
         r.action(1, Action::Board { berth }).unwrap();
@@ -393,9 +393,9 @@ mod route_aim {
                         }
                         miss = nearest(from, way * pace + carry, board).0;
                         if std::env::var("RED_AIM_LOCAL").is_ok() {
-                            let cs = r.activities.progress - 5.30;
-                            let q = track.frame(cs).inverse();
-                            let o = r.map.point(track.at(cs).to_array());
+                            let (center, turn) = track.coach(Activities::car_at(r.activities.progress, 0));
+                            let q = turn.inverse();
+                            let o = r.map.point(center.to_array());
                             eprintln!("THROW t {t} ball coach-local {:.2?} eye {:.2?} way {:.2?}", (q * (from - o)).to_array(), (q * (r.eye(&r.players[&1]) - o)).to_array(), (q * way).to_array());
                         }
                         r.action(1, Action::PropThrow { strength: 1., aim: None }).unwrap();
@@ -410,8 +410,8 @@ mod route_aim {
                 let at = r.physics.bodies[r.props[ball].body].translation();
                 let v = r.physics.bodies[r.props[ball].body].linvel();
                 if std::env::var("RED_AIM_LOCAL").is_ok() {
-                    let cs = r.activities.progress - 5.30;
-                    let local = track.frame(cs).inverse() * (at - r.map.point(track.at(cs).to_array()));
+                    let (center, turn) = track.coach(Activities::car_at(r.activities.progress, 0));
+                    let local = turn.inverse() * (at - r.map.point(center.to_array()));
                     eprintln!("LOCAL t {t} coach-local {:.2?} speed {:.1}", local.to_array(), v.length());
                 }
                 if at.distance(board) < 1.5 {
@@ -451,8 +451,8 @@ mod route_aim {
         let floor = 0.94 + 0.15;
         let things = [("mail bag", first, [-0.1, floor + 0.27, 0.9]), ("snowball", ball, [0.15, floor + 0.12, -0.6])];
         let frame = |r: &Room| {
-            let cs = r.activities.progress - 5.30;
-            (r.map.point(track.at(cs).to_array()), track.frame(cs))
+            let (center, turn) = track.coach(Activities::car_at(r.activities.progress, 0));
+            (r.map.point(center.to_array()), turn)
         };
         let (o, q) = frame(&r);
         for (_, prop, local) in things {

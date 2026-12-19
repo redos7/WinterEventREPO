@@ -64,6 +64,8 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
          camera_pose = false, props = false, compact = false, patch = false,
          outgrown = false;
     Clock::time_point since = Clock::now(), window = Clock::now(), outgrown_at{}, last_input = Clock::now();
+    uint64_t received_bytes = 0;
+    Clock::time_point last_contact = Clock::now();
     // Rate limits as buckets: a PhysX client sends 50 inputs a second, but a path that stalls for a few seconds
     // (a home uplink, a Wi-Fi hiccup) lets them all out at once; a one-second window refused that burst and
     // the player's own walk was lost and corrected. Sustained floods are still refused.
@@ -792,6 +794,28 @@ public:
         }
         auto [it, added] =
             sessions.try_emplace(p.actor_id, Session{.peer = peer});
+        // An idle passenger still acknowledges traffic, including during a
+        // scene load. A lost UDP disconnect otherwise holds the seat for the
+        // whole connection grace period. Leave that grace intact for rejoining.
+        auto &session = it->second;
+        if (session.ready && peer->enet_peer) {
+          auto received = peer->enet_peer->bytes_in();
+          if (received != session.received_bytes) {
+            session.received_bytes = received;
+            session.last_contact = Clock::now();
+          } else if (Clock::now() - session.last_contact >= std::chrono::seconds(5)) {
+            session.last_contact = Clock::now();
+            auto props = lastWorld.find("properties");
+            if (props != lastWorld.end()) {
+              for (const auto &[key, owner] : props->items()) {
+                if (key.starts_with("StarlightCabaret.loop.seat") && owner == p.actor_id) {
+                  request({{"op", "train_timeout"}, {"room", room}, {"actor", p.actor_id}}, "train_timeout");
+                  break;
+                }
+              }
+            }
+          }
+        }
         // Closing a connection takes its peer out of game->peers: never from inside this loop.
         if (it->second.outgrown && Clock::now() - it->second.outgrown_at > std::chrono::milliseconds(1500))
           closing.push_back(peer);

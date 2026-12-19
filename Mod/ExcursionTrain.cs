@@ -19,21 +19,15 @@ namespace StarlightCabaret
         const float Wheelbase=5.30f;
         // On the Event Server the train has five carriages (twenty places): the first is boarded from the platform,
         // the host seats waiting quest teams in the rest. Player-hosted visits keep the single carriage.
-        const int Cars=5;const float CarSpacing=4.9f;
+        const int Cars=5;const float CarSpacing=5.5f;
         readonly Rigidbody[] trailing=new Rigidbody[Cars-1];
         readonly GameObject firstCar;readonly Transform venue;
         readonly Transform music;
         static int Slots=>NativeCabaretClient.Active?Cars*4:Berths.Length;
-        float CarPosition(int car)=>track.Wrap(progress-Wheelbase-car*CarSpacing);
-        Quaternion Frame(float s)=>NativeCabaretClient.Active?track.Frame(s):track.GradedFrame(s);
-        // Native decks stay level. Tilt just the running gear to the rail between its outer axles.
-        internal Quaternion WheelPitch(int deck)
-        {
-            float s=deck==0?progress:CarPosition(deck-1);
-            float half=deck==0?1.68f:1.52f;
-            float rise=track.At(s+half).y-track.At(s-half).y;
-            return Quaternion.AngleAxis(Mathf.Asin(Mathf.Clamp(rise/(2*half),-1,1))*Mathf.Rad2Deg,Vector3.right);
-        }
+        internal static float CarOffset(int car)=>Wheelbase+car*CarSpacing;
+        internal float CarPosition(int car)=>track.Wrap(progress-CarOffset(car));
+        internal float TailDistance=>CarOffset(NativeCabaretClient.Active?Cars-1:0)+2.48f;
+        Pose CarPose(float s)=>track.Coach(s,!NativeCabaretClient.Active);
         // The trailing carriages are copies of the first, made once it is fully dressed
         // (TrainVisuals hangs its lantern, fairy lights and wheels on it), so each copy has them too.
         internal Transform[] Couple()
@@ -41,7 +35,9 @@ namespace StarlightCabaret
             var made=new Transform[trailing.Length];
             for(int i=0;i<trailing.Length;i++)
             {
-                var copy=UnityEngine.Object.Instantiate(firstCar,venue,false);copy.name="Guided passenger carriage "+(i+2);copy.transform.localPosition=track.At(-Wheelbase-(i+1)*CarSpacing);
+                var copy=UnityEngine.Object.Instantiate(firstCar,venue,false);copy.name="Guided passenger carriage "+(i+2);
+                var pose=CarPose(CarPosition(i+1));
+                copy.transform.SetLocalPositionAndRotation(pose.position,pose.rotation);
                 trailing[i]=copy.GetComponent<Rigidbody>();copy.SetActive(false);made[i]=copy.transform;
             }
             return made;
@@ -71,10 +67,11 @@ namespace StarlightCabaret
             for(int i=0;i<=Cars;i++)
             {
                 if(!DeckBody(i))continue;
-                float s=i==0?p:train.track.Wrap(p-Wheelbase-(i-1)*CarSpacing);
-                var turn=Quaternion.Inverse(train.track.Frame(s));var l=turn*(at-train.origin-train.track.At(s));
+                float s=i==0?p:train.track.Wrap(p-CarOffset(i-1));
+                var pose=train.track.Deck(s,i==0);
+                var turn=Quaternion.Inverse(pose.rotation);var l=turn*(at-train.origin-pose.position);
                 if(Mathf.Abs(l.x)>1.0f||Mathf.Abs(l.z)>(i==0?3.0f:2.4f)||l.y<-.3f||l.y>3.6f)continue;
-                local=l;over=turn*(speed-train.track.FloorVelocity(s,pace,l,NativeCabaretClient.TickHz));return i;
+                local=l;over=turn*(speed-train.track.FloorVelocity(s,pace,l,NativeCabaretClient.TickHz,i==0,pose));return i;
             }
             return -1;
         }
@@ -83,8 +80,9 @@ namespace StarlightCabaret
         {
             var train=current;if(train==null||index<0||index>Cars)return Vector3.zero;
             float s=index==0?train.progress:train.CarPosition(index-1);
-            var local=Quaternion.Inverse(train.track.Frame(s))*(at-train.origin-train.track.At(s));
-            var v=train.track.FloorVelocity(s,train.Speed,local,NativeCabaretClient.TickHz);v.y=0;return v;
+            var pose=train.track.Deck(s,index==0);
+            var local=Quaternion.Inverse(pose.rotation)*(at-train.origin-pose.position);
+            var v=train.track.FloorVelocity(s,train.Speed,local,NativeCabaretClient.TickHz,index==0,pose);v.y=0;return v;
         }
         static ExcursionTrain current;
         /// The carriage a point is in (or closest to): the quest's night-run lock hangs in the rider's own carriage.
@@ -94,11 +92,17 @@ namespace StarlightCabaret
             for(int car=0;car<Cars;car++){var body=train.CarBody(car);if(!body||!body.gameObject.activeInHierarchy)continue;float d=(body.position-point).sqrMagnitude;if(d<least){least=d;best=body.transform;}}
             return best;
         }
-        readonly ScenicTrack track;
+        internal readonly ScenicTrack track;
         readonly Rigidbody coachBody;
-        float progress;
+        float progress,stepTravel;
         public float TravelDistance=>progress;
-        public float DistanceSince(float previous)=>track.Delta(previous,progress);
+        // Interpolated rigidbodies draw between the last two fixed ticks. Use the
+        // same fraction for the wheels, including when crossing the lap seam.
+        internal float DrawnDistance=>track.Wrap(progress-stepTravel*(1-Mathf.Clamp01(
+            (float)((Time.timeAsDouble-Time.fixedTimeAsDouble)/Time.fixedDeltaTime))));
+        // A hosted locomotive advances under force during the tick that guides
+        // the coach. Its interpolated body can be one tick ahead of the coach.
+        internal float DrawnEngine(float s)=>simulating?track.Project(body.transform.position-origin,s):s;
         // Opposing oak benches, with two places on each side of the open aisle.
         static readonly Vector3[] Berths={
             new Vector3(-.48f,1.25f,-1.03f),new Vector3(-.48f,1.25f,1.03f),
@@ -113,11 +117,11 @@ namespace StarlightCabaret
         string order="";
         static readonly int[] Ends={1,-1};
         readonly Action<Vector3,Quaternion> travel;
-        bool simulating, riding, pendingThrottle;
+        bool simulating, riding, pendingThrottle, sentMoving;
         float throttlePressed;
-        float publishTime,lastSent=float.NaN,footHeight,claimUntil,remoteSpeed;
+        float publishTime,lastSent=float.NaN,footHeight,claimUntil,remoteSpeed,projectedSpeed;
         int soloDirection,berth=-1,actor,netStamp;
-        Room claimRoom;
+        Room claimRoom,sampleRoom;
         PlayerController rider;
         static Room Current=>CabaretNetwork.Online ? CabaretNetwork.Room : null;
         // Native rooms use every carriage. Hosted rooms use the first four keys.
@@ -125,10 +129,13 @@ namespace StarlightCabaret
         static string Slot(int index)=>BerthKeys[index];
         public static bool NeedsHost=>!NativeCabaretClient.Active && Current!=null && PhotonNetwork.IsMasterClient &&
             (Current.CustomProperties.ContainsKey(Snapshot) || (Current.CustomProperties[Command] as int? ?? 0)!=0);
-        float CoachPosition=>track.Wrap(progress-Wheelbase);
         int NextStop=>track.Ahead(progress,track.South) < track.Ahead(progress,0) ? -1:1;
         int Departure=>Mathf.Abs(track.Delta(progress,0))<.35f?-1:Mathf.Abs(track.Delta(progress,track.South))<.35f?1:NextStop;
         float Speed=>body.isKinematic?remoteSpeed:Vector3.Dot(body.linearVelocity,track.Heading(progress));
+        // A frozen display is not confirmation that the train stopped. Keep
+        // offering the brake until the server reports a safe boarding speed.
+        float ControlSpeed=>body.isKinematic&&Current?.CustomProperties[Snapshot] is int[] p&&p.Length==4
+            ?Mathf.Abs(p[2]*.001f):Mathf.Abs(Speed);
         static bool Change(Room room,string key,int oldValue,int newValue)=>
             room.SetCustomProperties(new Props{{key,newValue}},new Props{{key,oldValue}});
 
@@ -172,7 +179,8 @@ namespace StarlightCabaret
             firstCar=coach;venue=root;current=this;
             // One music box for the whole train, carried in the middle of it.
             var box=new GameObject("Carriage music");box.transform.SetParent(root,false);box.AddComponent<TrainMusic>();music=box.transform;
-            AddBox(go,0,.45f,2.85f,.16f,.19f,.65f);
+            // The articulated drawbar is visual, as on the server. A rigid box
+            // here hits the guided coach on the return curve and shoves the cab.
             // This is a guided rail vehicle. Constrain it to the running line so a loaded
             // coach cannot bottom out on its deck or fight undriven tyre contacts.
             body.centerOfMass=new Vector3(0,.96f,2.12f);
@@ -238,20 +246,43 @@ namespace StarlightCabaret
         }
         void Guide(Rigidbody vehicle,float s,bool snap)
         {
-            var at=origin+track.At(s);
-            var turn=Frame(s);
+            var pose=vehicle==body?track.Deck(s,true):CarPose(s);
+            var at=origin+pose.position;
+            var turn=pose.rotation;
             // Joining mid-ride must not sweep the kinematic colliders across the map.
             if(snap){vehicle.position=at;vehicle.rotation=turn;}
             else {vehicle.MovePosition(at);vehicle.MoveRotation(turn);}
+        }
+        float DistanceToStop(float s,int command)
+        {
+            float stop=command<0?track.South:0;
+            return Mathf.Abs(track.Delta(s,stop))<.055f?0:track.Ahead(s,stop);
+        }
+        // Follow the authority's braking curve between packets. Extrapolating
+        // at constant speed overshoots both platforms. Never start a stationary
+        // train on the strength of a command alone.
+        float ProjectMotion(float s,ref float velocity,float age,int command,float lastCoach)
+        {
+            while(age>0&&velocity>0)
+            {
+                float dt=Mathf.Min(.02f,age);
+                float left=command==0?0:DistanceToStop(s,command);
+                float desired=TrainMotion.TargetSpeed(track,s,lastCoach,left);
+                velocity+=Mathf.Clamp(desired-velocity,-TrainMotion.Brake*dt,TrainMotion.Traction*dt);
+                s=track.Wrap(s+velocity*dt);
+                age-=dt;
+            }
+            return s;
         }
         public void FixedStep()
         {
             Timetable();
             var room=Current;
+            if(room!=sampleRoom){sampleRoom=room;netStamp=0;remoteSpeed=projectedSpeed=0;}
             bool authority=!NativeCabaretClient.Active && (room==null || PhotonNetwork.IsMasterClient);
             int[] packet=room?.CustomProperties[Snapshot] as int[];
             bool hasSample=packet!=null && packet.Length==4;
-            float dt=Time.fixedDeltaTime;
+            float dt=Time.fixedDeltaTime,previous=progress;
             bool snap=false;
             if(authority)
             {
@@ -260,31 +291,37 @@ namespace StarlightCabaret
                     body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
                     if(hasSample)
                     {
-                        progress=track.Wrap(packet[1]*.001f);
+                        // A newly elected host has already advanced this sample
+                        // on its own clock. Reapplying the old position would
+                        // pull the occupied coach backwards for one tick.
+                        snap=netStamp==0;
+                        if(snap)progress=track.Wrap(packet[1]*.001f);
                         body.position=origin+track.At(progress);
-                        body.linearVelocity=track.Heading(progress)*(packet[2]*.001f);
+                        // The floor may have frozen while the election ran.
+                        body.linearVelocity=track.Heading(progress)*(snap?packet[2]*.001f:projectedSpeed);
                     }
-                    lastSent=float.NaN;
+                    netStamp=0;lastSent=float.NaN;publishTime=0;
                 }
                 progress=track.Project(body.position-origin,progress);
                 var heading=track.Heading(progress);float velocity=Speed;
                 int command=room==null?soloDirection:room.CustomProperties[Command] as int? ?? 0;
-                float target=command<0?track.South:0;
-                float left=track.Ahead(progress,target);
-                if(Mathf.Abs(track.Delta(progress,target))<.055f)left=0;
+                float left=DistanceToStop(progress,command);
                 PlatformDwell(room,command,left,velocity);
-                float desired=command==0?0:Mathf.Min(TrainMotion.Cruise,Mathf.Sqrt(2*TrainMotion.Approach*left));
+                if(command==0)left=0;
+                float desired=TrainMotion.TargetSpeed(track,progress,Wheelbase,left);
                 float drive=Mathf.Clamp((desired-velocity)/dt,-TrainMotion.Brake,TrainMotion.Traction);
                 var error=origin+track.At(progress)-body.position;
                 var sideVelocity=body.linearVelocity-heading*velocity;
                 body.AddForce(heading*drive+error*125f-sideVelocity*19f,ForceMode.Acceleration);
                 body.MoveRotation(track.GradedFrame(progress));
+                // Confirm the stop even if the last millimetre rounds away.
+                bool moving=Mathf.Abs(velocity)>.004f;
                 if(room!=null && Time.unscaledTime>=publishTime &&
-                    (float.IsNaN(lastSent)||Mathf.Abs(velocity)>.004f||Mathf.Abs(track.Delta(progress,lastSent))>.001f))
+                    (float.IsNaN(lastSent)||moving||sentMoving||Mathf.Abs(track.Delta(progress,lastSent))>.001f))
                 {
                     room.SetCustomProperties(new Props{{Snapshot,new[]{CabaretNetwork.Timestamp,
                         Mathf.RoundToInt(progress*1000),Mathf.RoundToInt(velocity*1000),1}}});
-                    lastSent=progress;publishTime=Time.unscaledTime+.15f;
+                    sentMoving=moving;lastSent=progress;publishTime=Time.unscaledTime+.15f;
                 }
             }
             else
@@ -292,21 +329,58 @@ namespace StarlightCabaret
                 if(simulating){body.collisionDetectionMode=CollisionDetectionMode.Discrete;body.isKinematic=true;}
                 if(hasSample)
                 {
-                    float age=Mathf.Clamp(PostRules.Age(CabaretNetwork.Timestamp,packet[0]),0,.30f);
-                    remoteSpeed=age<.30f?packet[2]*.001f:0;
-                    float target=track.Wrap((packet[1]+age*packet[2])*.001f);
-                    // (2.25) Carried on at the pace sent, and only what is left eased out: eased alone the drawn train ran
-                    // the pace over 18 behind where the world has it now (26 cm at full speed), and props and players
-                    // drawn where the world has them were drawn off its floor by that much.
-                    if(netStamp!=0&&CarryDrawnTrain)progress=track.Wrap(progress+remoteSpeed*dt);
+                    bool native=NativeCabaretClient.Active;
+                    int? directionSent=room.CustomProperties[Command] as int?;
+                    // The general receipt clock clamps at 250 ms. A confirmed
+                    // route can coast through a longer gap because we know its
+                    // braking curve. Measure both travel and expiry on the same
+                    // filtered clock, keeping the short fallback for cold joins.
+                    int now=CabaretNetwork.Timestamp;
+                    float horizon=native?NativeCabaretClient.ClockLimit:.75f;
+                    if(native&&netStamp!=0&&directionSent.HasValue)
+                    {
+                        double tick=NativeProps.MotionTickNow();
+                        if(tick>=0)
+                        {
+                            now=unchecked((int)(long)(tick*(1000.0/NativeCabaretClient.TickHz)));
+                            horizon=.75f;
+                        }
+                    }
+                    float age=Mathf.Min(horizon,PostRules.Age(now,packet[0]));
+                    bool expired=age>=horizon;
+                    float s=packet[1]*.001f,velocity=packet[2]*.001f;
+                    float target=directionSent.HasValue
+                        ?ProjectMotion(s,ref velocity,age,directionSent.Value,native?CarOffset(Cars-1):Wheelbase)
+                        :track.Wrap(s+age*velocity);
+                    projectedSpeed=velocity;
+                    remoteSpeed=expired?0:velocity;
+                    bool carry=netStamp!=0&&CarryDrawnTrain;
+                    if(carry&&!expired)progress=track.Wrap(progress+remoteSpeed*dt);
                     float delta=track.Delta(progress,target);
-                    snap=netStamp==0||Mathf.Abs(delta)>.9f;
-                    progress=snap?target:track.Wrap(progress+delta*(1-Mathf.Exp(-18*dt)));
+                    bool running=carry&&velocity>.1f;
+                    // Recover up to half a second of missed travel at cruise.
+                    // A join or a larger gap still needs a direct placement
+                    // so the kinematic colliders never sweep across the map.
+                    snap=netStamp==0||delta<-.9f||delta>(running ? .5f*TrainMotion.Cruise : .9f);
+                    if(snap)progress=target;
+                    else if(running)
+                    {
+                        // Limit ordinary corrections to 20% of the pace.
+                        // Catch up faster after loss and never roll back when
+                        // the clock reaches the end of its prediction window.
+                        float trim=.2f*velocity;
+                        float catchUp=Mathf.Clamp(2*delta,trim,.4f*TrainMotion.Cruise);
+                        float correction=delta*(1-Mathf.Exp(-6*dt));
+                        if(!expired||netStamp!=packet[0])
+                            progress=track.Wrap(progress+Mathf.Clamp(correction,expired?0:-trim*dt,catchUp*dt));
+                    }
+                    else progress=track.Wrap(progress+delta*(1-Mathf.Exp(-18*dt)));
                     Guide(body,progress,snap);
                     netStamp=packet[0];
                 }
             }
-            Guide(coachBody,CoachPosition,snap);
+            stepTravel=snap?0:track.Delta(previous,progress);
+            Guide(coachBody,CarPosition(0),snap);
             for(int i=0;i<trailing.Length;i++)
             {
                 if(!trailing[i])continue;
@@ -343,7 +417,11 @@ namespace StarlightCabaret
             }
             return false;
         }
-        Vector3 RiderPoint()=>origin+track.At(CarPosition(berth/4))+Frame(CarPosition(berth/4))*(Vector3.up*footHeight+Berths[berth%4]);
+        Vector3 RiderPoint()
+        {
+            var pose=CarPose(CarPosition(berth/4));
+            return origin+pose.position+pose.rotation*(Vector3.up*footHeight+Berths[berth%4]);
+        }
         public bool OccupiedBy(int id)
         {
             var session=Current;
@@ -373,8 +451,9 @@ namespace StarlightCabaret
             if(berth<0&&NativeCabaretClient.Active&&room!=null)
                 for(int i=0;i<Slots;i++)if(room.CustomProperties[Slot(i)] is int seated&&seated==CabaretNetwork.Actor){berth=i;actor=seated;claimRoom=room;claimUntil=Time.unscaledTime+3;riding=false;break;}
             float carAt=CarPosition(berth>=0?berth/4:0);
-            var coach=track.At(carAt);
-            var frame=Frame(carAt);
+            var car=CarPose(carAt);
+            var coach=car.position;
+            var frame=car.rotation;
             var offsetInCoach=Quaternion.Inverse(frame)*(local-coach);
             if(berth>=0)
             {
@@ -388,7 +467,7 @@ namespace StarlightCabaret
                     // left to the claim's tests (standing train, body by the berth) such a seat was given up, the client
                     // asked to get off again and again while the train ran, and a rider let off was not aboard for the lock.
                     bool given=NativeCabaretClient.Active&&owner==actor;
-                    if((owner!=0 && owner!=actor)||(!given&&(Mathf.Abs(Speed)>.12f||Time.unscaledTime>claimUntil||
+                    if((owner!=0 && owner!=actor)||(!given&&(ControlSpeed>.12f||Time.unscaledTime>claimUntil||
                        Mathf.Abs(offsetInCoach.z)>2.9f || Mathf.Abs(offsetInCoach.x)>2.8f))){Release();return true;}
                     if(owner!=actor)return true;
                     footHeight=pc.col && pc.col.enabled?Mathf.Clamp(pc.rb.position.y-pc.col.bounds.min.y,0,1.1f):.10f;
@@ -408,7 +487,7 @@ namespace StarlightCabaret
                     else if(Input.GetKeyDown(KeyCode.W))Request(-1);
                     else if(Input.GetKeyDown(KeyCode.S))Request(1);
                 }
-                bool moving=Mathf.Abs(Speed)>.10f;
+                bool moving=ControlSpeed>.10f;
                 int departure=Departure;
                 string action=moving?L.T("Затормозить"):departure<0?L.T("Поехать по Морозной линии"):L.T("Отправиться к кабаре");
                 hint=key+"   "+action+L.T("     •     Держать ")+key+L.T(" или Q — сойти");
@@ -434,12 +513,17 @@ namespace StarlightCabaret
                     pendingThrottle=false;
                     if(moving){Request(0);hint=L.T("Тормозим   •   Q — сойти после остановки");return true;}
                     if(NativeCabaretClient.Active){Change(room,Slot(berth),actor,0);return true;}
-                    float berthZ=Berths[berth%4].z;
-                    foreach(float offset in new[]{0f,.82f,-.82f,1.60f,-1.60f})
+                    float beside=carAt-Berths[berth%4].z;
+                    Vector3 Landing(float s)=>origin+track.At(s)+track.Frame(s)*new Vector3(-1.88f,.10f,0);
+                    var nearest=Landing(beside);
+                    // On the inside of a bend these points bunch up. Match the
+                    // server's search along the path while staying near the seat.
+                    foreach(float offset in new[]{0f,.82f,-.82f,1.60f,-1.60f,2f,-2f,2.4f,-2.4f,2.8f,-2.8f})
                     {
-                        var floor=origin+coach+frame*new Vector3(-1.88f,.10f,berthZ+offset);
-                        if(!ClearAisle(pc,floor))continue;
-                        Release();travel(floor+Vector3.up*(footHeight+.025f),Quaternion.LookRotation(frame*Vector3.left));return true;
+                        float exit=beside+offset;
+                        var floor=Landing(exit);
+                        if(Vector3.Distance(nearest,floor)>1.75f||!ClearAisle(pc,floor))continue;
+                        Release();travel(floor+Vector3.up*(footHeight+.025f),Quaternion.LookRotation(track.Frame(exit)*Vector3.left));return true;
                     }
                     hint=L.T("На перроне нет места");
                 }
@@ -451,7 +535,7 @@ namespace StarlightCabaret
                 float station=end>0?0:track.South;
                 var stop=track.At(station-Wheelbase);
                 if(Mathf.Abs(local.x-(stop.x-3.23f))>1.1f || Mathf.Abs(local.z-stop.z)>1.2f || Mathf.Abs(local.y-stop.y)>3f)continue;
-                bool docked=Mathf.Abs(track.Delta(progress,station))<.38f && Mathf.Abs(Speed)<.10f;
+                bool docked=Mathf.Abs(track.Delta(progress,station))<.38f && ControlSpeed<.10f;
                 hint=key+(docked?L.T("   Дать звонок к отправлению"):L.T("   Вызвать Ноэль-экспресс"));
                 if(pressed)
                 {
@@ -464,12 +548,12 @@ namespace StarlightCabaret
             var lever=controller.position;
             if(Vector3.Distance(pc.rb.position,lever)<1.55f)
             {
-                bool moving=Mathf.Abs(Speed)>.10f;
+                bool moving=ControlSpeed>.10f;
                 hint=key+(moving?L.T("   Дёрнуть тормоз"):L.T("   Перевести реверс паровоза"));
                 if(pressed){if(moving)Request(0);else DepartFor(Departure);}
                 return true;
             }
-            if(Mathf.Abs(offsetInCoach.x)<2.5f && Mathf.Abs(offsetInCoach.z)<2.38f && Mathf.Abs(offsetInCoach.y)<3.5f && Mathf.Abs(Speed)<.10f)
+            if(Mathf.Abs(offsetInCoach.x)<2.5f && Mathf.Abs(offsetInCoach.z)<2.38f && Mathf.Abs(offsetInCoach.y)<3.5f && ControlSpeed<.10f)
             {
                 int best=-1;float distance=float.MaxValue;
                 for(int i=0;i<Berths.Length;i++)
