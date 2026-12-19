@@ -316,12 +316,38 @@ namespace StarlightCabaret
         static double screenClock,screenClockAt,screenLow=double.MaxValue,screenLowSince;static bool screenClocked;
         // One-shot effects need actual packet dispatch times. A long frame can put
         // unscaledTime (frame start) tens of milliseconds before the packet arrived.
-        static double eventClock,eventSample;
+        static double eventClock,eventSample,eventLow,eventLowSince;
+        // Props cap extrapolation at 100 ms of transit. A scheduled effect
+        // must instead account for the trip the confirmation actually took.
+        static double EventTransit(int roundTripMs)=>Math.Min(.30,Math.Max(0,roundTripMs)*.0005);
+        static void ObserveEventClock(double arrival,double offset)
+        {
+            if(!clocked||arrival-eventSample>2)
+            {
+                eventClock=eventLow=offset;eventLowSince=arrival;
+            }
+            else
+            {
+                // Hold the fastest sample through a burst of queued frames. The
+                // window below handles larger changes in the world's tick rate.
+                eventClock=Math.Min(offset,eventClock+(arrival-eventSample)*.0005);
+                eventLow=Math.Min(eventLow,offset);
+                // When the world drops ticks, recover from a sustained shift.
+                // A single queued batch after a local hitch cannot move the clock.
+                if(arrival-eventLowSince>=2)
+                {
+                    if(eventLow>eventClock+.03)eventClock=eventLow;
+                    eventLow=double.MaxValue;eventLowSince=arrival;
+                }
+            }
+            eventSample=arrival;
+        }
         internal static double PresentationTime(ulong tick,double buffer)
         {
             double now=Time.realtimeSinceStartupAsDouble;
             if(!clocked||now-eventSample>2)return now;
-            return Math.Min(now,eventClock+tick/(double)NativeCabaretClient.TickHz-Transit())+buffer;
+            double transit=EventTransit(NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0);
+            return Math.Min(now,eventClock+tick/(double)NativeCabaretClient.TickHz-transit)+buffer;
         }
         static readonly StallCatClock catClock=new StallCatClock();
         internal static double CatTickNow()=>catClock.Now(Time.realtimeSinceStartupAsDouble,NativeCabaretClient.TickHz);
@@ -332,8 +358,7 @@ namespace StarlightCabaret
             if(!clocked)catClock.Reset();
             catClock.Observe(tick,arrival,NativeCabaretClient.TickHz,NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0);
             double offset=arrival-tick/(double)NativeCabaretClient.TickHz;
-            eventClock=!clocked||arrival-eventSample>2?offset:Math.Min(offset,eventClock+(arrival-eventSample)*.003);
-            eventSample=arrival;
+            ObserveEventClock(arrival,offset);
             double now=Time.unscaledTimeAsDouble,seen=now-tick/(double)NativeCabaretClient.TickHz,crept=clock+(now-clockAt)*.003;
             if(!clocked){low=double.MaxValue;lowSince=now;}
             clock=!clocked||seen<crept?seen:crept;clockAt=now;clocked=true;
