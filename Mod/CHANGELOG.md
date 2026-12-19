@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **No room list:** «Сервер событий / Event Server» connects and walks straight into the hall — the first room that is
+  open and has places, in the server's order (the cfg's `[Native server] Room` first when it is). A small window in the
+  mod's look says «Connecting to <server>…» → «Joining…» with Cancel; when it cannot get in it says why with Retry:
+  the server isn't answering (address shown), «Full — try again later» (no hall open yet / every place taken), wrong
+  version or physics (the same check as before). A password room shows its password window directly. A parked or
+  closed server now ends in «The server isn't answering» within the usual 20 s instead of waiting on «Loading the room
+  list…». Client-only, same server. Servers that still hold several rooms: the client joins the first available one;
+  to send players to another room, close the others in the panel or set `Room` in the cfg.
+
 ## 2.30.3
 
 **Update recommended.** Client-only: same server and protocol; 2.30.x clients keep working. Replace the DLL; the server

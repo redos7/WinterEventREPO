@@ -18,7 +18,7 @@ summary at the end.*
 - вручную: распакуйте архив и скопируйте **всё** из папки `plugins/` (DLL и `StarlightCabaret.server.json`) в
   `BepInEx/plugins/` вашего профиля. Нужен BepInExPack 5.4.2305.
 
-**Вход:** в главном меню игры — кнопка **«Сервер событий»** по центру, затем выберите комнату. Адрес сервера уже
+**Вход:** в главном меню игры — кнопка **«Сервер событий»** по центру: мод сам подключается и входит в зал (первая открытая комната со свободными местами). Адрес сервера уже
 прописан в `StarlightCabaret.server.json`; поменять его можно в конфиге BepInEx `winterevent.starlightcabaret.cfg`,
 раздел `[Native server]` (Host / Port / Room).
 
@@ -103,7 +103,7 @@ cargo build --release     # target/release/red-native-world
 
 **Players:** install from https://download.site.test/mods/winterevent/ (one-click installer, or import
 `StarlightCabaret-<version>.zip` into r2modman / Thunderstore Mod Manager, or copy everything from `plugins/` into
-`BepInEx/plugins/`; needs BepInExPack 5.4.2305). In the game: **Event Server** button in the main menu → pick a room. Every
+`BepInEx/plugins/`; needs BepInExPack 5.4.2305). In the game: **Event Server** button in the main menu → straight into the hall (the first open room with places). Every
 player and the server must run the same version; what changed is in `Mod/README.md` and `Mod/CHANGELOG.md`.
 
 **Hosting:** see `docs/HOSTING.md` (Ubuntu 24.04, one public machine; `ServerHost/build-linux.sh` builds and installs the

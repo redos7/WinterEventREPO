@@ -46,7 +46,7 @@ namespace StarlightCabaret
                 "Event server base UDP port (its name server), 1-65533. The server announces its other ports itself; voice uses Port+1. " +
                 "Used only together with Host above.");
             room = config.Bind(Section, "Room", "",
-                "Optional: the room to enter straight away while it is open. Empty: pick one from the server's room list.");
+                "Optional: the room to prefer while it is open and has places. Empty, closed or full: the first open room with places is entered by itself (there is no room list).");
             name = config.Bind(Section, "Display name", "",
                 "Optional: the server's name shown while connecting and in messages. Empty: the sidecar's name, else the host.");
         }
