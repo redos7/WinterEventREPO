@@ -33,51 +33,67 @@ namespace StarlightCabaret
         internal const float Duration = 4.2f;
         internal const float First = .98f, Second = 1.92f, Catch = 3.02f;
 
-        // A soft, striped ball. Free fall followed by small dissipating bounces
-        // on each change of direction. Horizontal speed decays between paw hits.
-        internal Vector3 Ball(out float roll, out float size)
+        internal const float Release = 3.66f;
+
+        // Accumulate the roll along the path, including the arcs between
+        // paws. Derive it from action age so a new observer sees the same
+        // threads on top even when joining midway through a game.
+        internal Vector3 Ball(out Quaternion roll, out float size)
         {
-            float t = Age;
-            float side = Familiar ? -1 : 1;
-            float x, z, y = 0;
-            float Coast(float u) => u*(1.65f-.65f*u);
-            float Bounce(float time, float span)
+            float t=Age, side=Familiar ? -1 : 1;
+            Vector3 at=new Vector3(-side*.10f,0,.38f);
+            Quaternion spin=Quaternion.Euler(0,17,0);
+            void RollTo(float x,float z)
             {
-                float dt = Mathf.Clamp(time,0,span);
+                var next=new Vector3(side*x,0,z);
+                var delta=next-at;
+                if (delta.sqrMagnitude>1e-12f)
+                    spin=Quaternion.AngleAxis(delta.magnitude*Mathf.Rad2Deg/.041f,Vector3.Cross(Vector3.up,delta))*spin;
+                at=next;
+            }
+            float Coast(float start,float end)
+            {
+                float u=Mathf.Clamp01((t-start)/(end-start));
+                return u*(1.65f-.65f*u);
+            }
+            void Across(float u,float x0,float x1,float bow)
+            {
+                for (int i=1;i<=6;i++)
+                {
+                    float v=Mathf.Min(u,i/6f);
+                    RollTo(Mathf.Lerp(x0,x1,v),.205f+bow*4*v*(1-v));
+                    if (v>=u) break;
+                }
+            }
+            float approach=Coast(0,First);
+            RollTo(Mathf.Lerp(-.10f,.091f,approach),Mathf.Lerp(.38f,.205f,approach));
+            if (t>First) Across(Coast(First,Second),.091f,-.091f,.041f);
+            if (t>Second) Across(Coast(Second,Catch),-.091f,.031f,.034f);
+            if (t>Catch)
+            {
+                float draw=Ease((t-Catch)/.25f);
+                RollTo(.031f-.027f*draw,.205f-.023f*draw);
+            }
+            if (t>Release)
+            {
+                float away=Coast(Release,Duration);
+                RollTo(.004f-.107f*away,.182f+.245f*away);
+            }
+            roll=spin;
+            size=Ease(t/.125f)*Ease((Duration-t)/.16f);
+            // Successive impacts shed height. Keep the shrinking toy in
+            // contact with the floor as it rolls out from under the paw.
+            float Bounce(float time,float span)
+            {
+                float dt=Mathf.Clamp(time,0,span);
                 return .5f*9.81f/StallCatRig.Scale*dt*(span-dt);
             }
-            if (t < First)
-            {
-                float u = Coast(t/First);
-                x = Mathf.Lerp(-.10f,.091f,u);
-                z = Mathf.Lerp(.38f,.205f,u);
-                y = .30f*(1-Mathf.Pow(Mathf.Clamp01((t-.14f)/.227f),2))
-                    + Bounce(t-.367f,.197f)+Bounce(t-.564f,.085f);
-            }
-            else if (t < Second)
-            {
-                float u = Coast((t-First)/(Second-First));
-                x = Mathf.Lerp(.091f,-.091f,u);
-                z = .205f+.041f*4*u*(1-u);
-                y = Bounce(t-First,.238f)+Bounce(t-First-.238f,.103f);
-            }
-            else if (t < Catch)
-            {
-                float u = Coast((t-Second)/(Catch-Second));
-                x = Mathf.Lerp(-.091f,.031f,u);
-                z = .205f+.034f*4*u*(1-u);
-                y = Bounce(t-Second,.173f)+Bounce(t-Second-.173f,.075f);
-            }
-            else
-            {
-                float release = Mathf.Clamp01((t-3.66f)/.54f);
-                x = .031f-.027f*Ease((t-Catch)/.25f)-.107f*release;
-                z = .205f-.023f*Ease((t-Catch)/.25f)+.245f*release;
-                y = Bounce(t-3.66f,.15f);
-            }
-            size = Ease(t/.125f)*Ease((Duration-t)/.16f);
-            roll = -side*x* Mathf.Rad2Deg/.041f;
-            return new Vector3(x*side,.042f+y,z);
+            at.y=.042f*size+.30f*(1-Mathf.Pow(Mathf.Clamp01((t-.14f)/.227f),2))
+                +Bounce(t-.367f,.197f)+Bounce(t-.564f,.085f)
+                +Bounce(t-First,.238f)+Bounce(t-First-.238f,.103f)
+                +Bounce(t-Second,.173f)+Bounce(t-Second-.173f,.075f)
+                +Bounce(t-Release,.15f);
+            return at;
         }
     }
 

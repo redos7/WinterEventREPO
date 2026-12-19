@@ -560,6 +560,62 @@ namespace StarlightCabaret
             }
             Limit("indoor route at 600 Hz",pops);
 
+            // A stroke takes over immediately, even at the peak of a
+            // flinch, sniff or shake. Check both the muzzle and the paws.
+            rig=new StallCatRig(scene,owned);
+            foreach (var (kind,cut) in new[] {
+                (Reaction.Rush,.19f), (Reaction.Snow,.46f), (Reaction.Snow,1.04f),
+                (Reaction.Visitor,.46f), (Reaction.Scent,.57f), (Reaction.Scent,1.09f), (Reaction.Track,.45f)
+            })
+            {
+                var stop=route.Sample(17.2);
+                var guest=stop.At+Quaternion.Euler(0,stop.Yaw,0)*new Vector3(.14f,.43f,.64f);
+                int contact=Mathf.RoundToInt(cut*hz);
+                int raisedPaw=kind==Reaction.Rush ? 1 : kind==Reaction.Snow && cut>1 ? 0 : -1;
+                pops=new Teleports(rig);
+                for (int frame=-hz;frame<=contact+hz/5;frame++)
+                {
+                    float time=frame*dt;
+                    bool stroke=frame>=contact;
+                    var response=stroke ? new StallCatReaction(Reaction.Stroke,time-cut) :
+                        frame>=0 ? new StallCatReaction(kind,time) : default;
+                    rig.Animate(stop,time+2,dt,guest,stroke ? 1 : 0,0,true,response:response);
+                    if (frame>=0) pops.Sample(time);
+                    if (raisedPaw<0) continue;
+                    float height=rig.PawAt(raisedPaw).y-stop.At.y-.026f*StallCatRig.Scale;
+                    if (frame==contact-1 && height<.05f || frame==contact+hz/5 && height>.001f)
+                        throw new Exception($"{kind} paw at {time:F3} s, height {height:F4} m");
+                }
+                Limit($"stroke interrupts {kind} at {cut:F2} s",pops);
+            }
+
+            // A visitor pets the kitten at the apex of a pounce. Attention
+            // changes from the ball to the face as the room pauses the path.
+            rig=new StallCatRig(scene,owned);
+            pops=new Teleports(rig);
+            var snowFeet=new StallCatGait();
+            var springPaws=Paws(rig);
+            for (int frame=0;frame<4*hz;frame++)
+            {
+                float time=frame*dt;
+                float age=time-.395f;
+                bool stroke=age>=0 && age<2.4f;
+                var p=new StallCatRoute.Pose {
+                    Act=StallCatRoute.Activity.Look,At=Vector3.up*.016f,
+                    Elapsed=time-Mathf.Clamp(age,0,2.4f),Mode=StallCatRoam.Intent.Pounce
+                };
+                snowFeet.Apply(ref p,dt);
+                Vector3 target=stroke ? new Vector3(-.5f,.64f,.62f) : new Vector3(0,.126f,.402f);
+                rig.Animate(p,time,dt,target,stroke ? 1 : 0,0,true,
+                    response:stroke ? new StallCatReaction(Reaction.Stroke,age) : default);
+                pops.Sample(time);
+                if (frame==236 && Lowest(springPaws,p)<.01f) throw new Exception("Pounce never left the snow");
+                if (age>.18f && Lowest(springPaws,p)>.001f) throw new Exception($"Pounce hovered or repeated at {time}");
+                if (age>1 && age<2 && Vector3.Dot(rig.Head.forward,Vector3.up)<.08f)
+                    throw new Exception("Pounce kept watching the snow through a stroke");
+            }
+            Limit("stroke at the apex of a snowball pounce",pops);
+
             // The planner and the room both start roaming part-way through
             // the indoor sniff, at its paw's furthest reach.
             rig=new StallCatRig(scene,owned);
@@ -593,6 +649,19 @@ namespace StarlightCabaret
                 pops.Sample(time);
             }
             Limit("room plan leaves the apron sniff",pops);
+
+            // First visible frame midway through a stroke, then a change
+            // of location. There is no earlier stride to step home from.
+            rig=new StallCatRig(scene,owned);
+            foreach (var stop in new[]{route.Sample(17),route.Sample(40)})
+            {
+                var stroke=new StallCatReaction(Reaction.Stroke,1.3f);
+                rig.Animate(stop,1.3f,1/60f,null,1,0,true,response:stroke);
+                float floor=Lowest(Paws(rig),stop);
+                if (!(Mathf.Abs(floor)<.001f && rig.Head.position.y-stop.At.y>.17f))
+                    throw new Exception($"Invalid pose on joining a stroke at {stop.At}");
+            }
+            Debug.Log("PASS first pose during a stroke and relocation without prior paw contacts");
 
             // Yarn and strokes on open snow, where a sit follows its plan.
             var sit=Still("Rest",0,400,-.88f,-4.74f,142);
@@ -636,7 +705,7 @@ namespace StarlightCabaret
                 {
                     float time=frame*dt;
                     pose=roam.Sample(time*50<cut ? idle : away,time,dt,pose,frame>0);
-                    var startled=mode=="Rest" && time>=1.1f ? new StallCatReaction(StallCatReaction.Kind.Rush,time-1.1f) : default;
+                    var startled=mode=="Rest" && time>=1.1f && time*50<cut ? new StallCatReaction(StallCatReaction.Kind.Rush,time-1.1f) : default;
                     rig.Animate(pose,time,dt,null,0,0,true,0,0,startled);
                     pops.Sample(time);
                 }
@@ -830,6 +899,16 @@ namespace StarlightCabaret
                     if (frame>fps/2) release=Mathf.Max(release,side*(right-left));
                 }
                 if (release<3) throw new Exception($"Cheek release {release} on side {side} at {fps} fps");
+                // The guest moves across the muzzle after contact. The
+                // kitten should finish the original lean before swapping.
+                for (int frame=0;frame<=fps;frame++)
+                {
+                    float age=frame*dt;
+                    var hand=sit.At+Quaternion.Euler(0,sit.Yaw,0)*new Vector3((age<.25f?.3f:-.3f)*side,.55f,.78f);
+                    rig.Animate(sit,5+age,dt,hand,1,0,true,response:new StallCatReaction(Reaction.Stroke,age,true));
+                    if (frame==fps/2 && -side*Mathf.DeltaAngle(0,rig.Head.localEulerAngles.z)<21)
+                        throw new Exception($"Changed cheeks during the stroke on side {side} at {fps} fps");
+                }
                 var nap=route.Sample(3);
                 // Enter from the blanket landing so the prior gift loses
                 // attention and both eyes close before the chime sounds.
@@ -860,7 +939,7 @@ namespace StarlightCabaret
             g.Step(new StallCatReaction(Reaction.Steam,.76f),nearLight,1,0,.02f,true);
             if (!(g.Jaw>.45f && g.Head.x>25 && g.Blink>.8f)) throw new Exception("Missing sneeze");
             Debug.Log("PASS spark recoil, popper duck, cheek offer, sneeze and distant gift restraint");
-            Debug.Log("PASS mirrored gift and flake reaches, interrupted paw recovery, directional chimes, cheek release and sleeping ear response at 30/60/120 fps");
+            Debug.Log("PASS mirrored gift and flake reaches, interrupted paw recovery, directional chimes, cheek release, strokes and sleeping ear response at 30/60/120 fps");
         }
 
         static void CheckNap(Transform scene,List<Object> owned,StallCatRoute route)
@@ -955,6 +1034,38 @@ namespace StarlightCabaret
             if (!(gap>.01f && travel>.012f && lag>3))
                 throw new Exception($"Scarf tip gap {gap}, travel {travel}, hem bend {lag}");
             Debug.Log($"PASS free scarf, walking tip to nearest coat vertex {gap*1000:F1} mm, relative travel {travel*1000:F1} mm, hem bend {lag:F1} degrees");
+        }
+
+        static void CheckTracks(Transform scene,List<Object> owned,StallCatRoute route)
+        {
+            var rig=new StallCatRig(scene,owned);
+            var cues=new StallCatCues();
+            var tracks=new StallCatTracks(scene,Shader.Find("Sprites/Default"),owned);
+            var layer=scene.Find("Tabby tracks").gameObject;
+            var mesh=layer.GetComponent<MeshFilter>().sharedMesh;
+            void Step(double clock)
+            {
+                var p=route.Sample(clock);
+                cues.Step(p,clock,(float)clock,false,false,false,false,false);
+                rig.Animate(p,(float)clock,1/60f,null,0,0,true);
+                tracks.Step(rig,cues);
+            }
+            Step(3);
+            if (layer.activeSelf) throw new Exception("Tracks on the blanket");
+            for (int i=0;i<120;i++) Step(12.5+i/60.0);
+            var print=mesh.vertices[0];
+            byte alpha=mesh.colors32[0].a;
+            if (!layer.activeSelf || alpha==0 || Mathf.Abs(print.y-.018f)>.0001f)
+                throw new Exception("Missing track on the apron");
+            for (int i=0;i<60;i++) Step(14.5+i/60.0);
+            if (mesh.vertices[0]!=print || mesh.colors32[0].a>=alpha)
+                throw new Exception("A print followed the cat or failed to fade");
+            Step(22);
+            if (layer.activeSelf) throw new Exception("Stale tracks under the counter");
+            Step(13);
+            tracks.Clear();
+            if (layer.activeSelf) throw new Exception("Hidden stall left a shadow");
+            Debug.Log("PASS stationary prints, fading and clearing, no tracks on blanket or counter");
         }
 
         static void CheckEffects(StallCatRoute route)
@@ -1110,6 +1221,20 @@ namespace StarlightCabaret
                     Contact(StallCatReaction.First,first);
                     Contact(StallCatReaction.Second,1-first);
                     Contact(StallCatReaction.Catch,first);
+                    // The strand at the bottom rolls up off the ground.
+                    // Measure only its horizontal slip over this short arc.
+                    var a=new StallCatReaction(Reaction.Play,0,mirrored).Ball(out var spin,out _);
+                    for (int frame=1;frame<=hz*4;frame++)
+                    {
+                        float age=frame/(float)hz;
+                        var b=new StallCatReaction(Reaction.Play,age,mirrored).Ball(out var next,out _);
+                        var shift=b-a;
+                        var slip=Vector3.ProjectOnPlane(shift+(next*Quaternion.Inverse(spin)*Vector3.down)*.041f,Vector3.up);
+                        if (slip.magnitude>.0001f || age>3.3f && age<StallCatReaction.Release && shift.magnitude>.00001f)
+                            throw new Exception($"Yarn skidded or slipped from under a paw at {age}s");
+                        a=b;
+                        spin=next;
+                    }
                 }
                 rig.Animate(route.Sample(18),18,1f/hz,null,0,0,true);
                 if (yarn.localScale.x>.002f) throw new Exception("Yarn still visible after play");
@@ -1299,6 +1424,7 @@ namespace StarlightCabaret
                 CheckNap(scene.transform,owned,route);
                 CheckScarf(scene.transform,owned,route);
                 CheckEffects(route);
+                CheckTracks(scene.transform,owned,route);
                 CheckCurves(rig,paws);
                 CheckGaits(rig,paws,proportions);
                 proportions.Report();
