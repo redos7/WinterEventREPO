@@ -561,7 +561,7 @@ namespace StarlightCabaret
         {
             hint = ""; var self = instance;
             if (!self || !self.ready || self.hall == null || !pc || !pc.rb || !Camera.main || !NativeCabaretClient.Implements("snow")) return false;
-            if (Camera.main.transform.forward.y > -.5f || !self.hall.Snowy(pc.rb.position)) return false;
+            if (Camera.main.transform.forward.y > -.5f || !NativeCabaretClient.Grounded || !self.hall.SnowAt(pc.rb.position, packing: true)) return false;
             var grabber = PhysGrabber.instance; if ((grabber && grabber.grabbed) || NativeProps.InHand >= 0) return false;
             if (Time.unscaledTime < self.nextMake) return false;
             // (When every lump is out the server takes the one that has lain longest with nobody by; it says so when there is none.)

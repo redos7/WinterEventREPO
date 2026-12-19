@@ -1,9 +1,10 @@
 """Audit the playable estate and quest floors from the shipped assets, without an Editor."""
+from bisect import bisect_left, bisect_right
 from collections import Counter
 import json
 from math import degrees, hypot, atan2, isfinite
 from pathlib import Path
-from snow_world import accessor, estate, read_glb
+from snow_world import accessor, estate, placed_prop, read_glb
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -147,14 +148,32 @@ def surface(mesh, plain, rail_samples):
 
 
 def check_clearances(world, meshes, layout):
-    probes = [(x,z,layout['ground'], 'pond rim') for x,z in world['ice'][0]['outline']]
+    plain = layout['ground']
+    probes = [(x,z,plain, 'pond rim') for x,z in world['ice'][0]['outline']]
+    lamps = {tuple(b['center'][::2]) for b in world['colliders'] if b['name']=='Grounds lamp post'}
+    assert lamps == set(map(tuple,layout['lamps'])), 'stale lamp colliders'
+    for x,z in lamps:
+        probes.extend((x+i*.05,z+j*.05,plain,'lamp') for i in range(-3,4) for j in range(-3,4))
+    pond = layout['pond']
     for prop in layout['props']:
+        if prop['model']=='Sled' and hypot(*(a-b for a,b in zip(prop['at'],pond['at']))) < pond['rx']+3:
+            # Place beds the runners 2 cm into the plain.
+            probes.extend({(x,z,y+.02,'rink sled') for tri in placed_prop(prop,layout) for x,y,z in tri})
         if prop['model']!='Signpost':
             continue
         x,z = prop['at']
         box, = [b for b in world['colliders'] if b['name']=='Grounds Signpost' and b['center'][::2]==[x,z]]
         probes.append((x,z,box['center'][1]-box['size'][1]/2,'signpost'))
-    for name in ('Grounds drifts','Grounds embankment','Glasswater creek and moraine','Places belfry knoll'):
+    trunks = [b['center'][::2] for b in world['colliders'] if b['name'] in ('Garden spruce','Grounds spruce','Tree trunk')]
+    closest = min(hypot(x-a,z-b) for i,(x,z) in enumerate(trunks) for a,b in trunks[:i])
+    assert closest >= .38, ('overlapping trunks',closest)
+    for name in ('Grounds drifts','Grounds embankment','Grounds gallery deck','Glasswater creek and moraine','Places belfry knoll'):
+        tests = probes
+        if name in ('Grounds embankment','Grounds gallery deck'):
+            # The tree placement tool allows 5 cm of railway bank at a trunk.
+            tests = probes + [(x,z,plain+.04,'trunk') for x,z in trunks]
+        tests = sorted(tests)
+        xs = [p[0] for p in tests]
         mesh = meshes[name]
         for face in mesh['triangles']:
             (a,h,b),(c,k,d),(e,l,f) = (mesh['vertices'][i] for i in face)
@@ -162,14 +181,15 @@ def check_clearances(world, meshes, layout):
             if not det:
                 continue
             left,right = min(a,c,e),max(a,c,e)
-            for x,z,limit,feature in probes:
-                if not left <= x <= right:
+            for x,z,limit,feature in tests[bisect_left(xs,left):bisect_right(xs,right)]:
+                if not min(b,d,f) <= z <= max(b,d,f):
                     continue
                 u = ((x-a)*(f-b)-(z-b)*(e-a))/det
                 w = ((z-b)*(c-a)-(x-a)*(d-b))/det
                 if min(u,w,1-u-w)>=-1e-6:
                     assert h+(k-h)*u+(l-h)*w<=limit+.01, ('buried',feature,x,z,name)
-    print('All signpost bases and pond rim samples clear of raised banks.')
+    print(f'Signposts, {len(lamps)} lamp bases, rink sled and pond outline clear. '
+          f'{len(trunks)} trunks clear of the railway bank, nearest pair {closest:.3f} m apart.')
 
 
 def check_boiler(world):
