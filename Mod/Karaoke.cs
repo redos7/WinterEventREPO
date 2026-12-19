@@ -629,7 +629,8 @@ namespace StarlightCabaret
             if(resultMode)
             {
                 // The result: who and the total on the line, the new best or the song and the stars under it.
-                bandResult=true;bandLineRef=null;bandWipe.Reset();string Num(int v)=>v.ToString("N0").Replace(',',' ');
+                // The screen is drawn up after the song: the strip steps forward off its plane (else the drop behind it hides it).
+                bandResult=true;bandLineRef=null;bandWipe.Reset();band.transform.localPosition=new Vector3(0,2.95f,6.75f);string Num(int v)=>v.ToString("N0").Replace(',',' ');
                 bool record=KaraokeFx.BestRun==Karaoke.RunN;int votes=(int?)result["votes"]??0;
                 string line="<color=#ffd76a>"+(string)result["name"]+"</color>  "+Num((int?)result["total"]??0);
                 string under=record?"<color=#ffd76a>★ "+L.T("НОВЫЙ РЕКОРД ВЕЧЕРА")+" ★</color>":"«"+(string)result["title"]+"»"+(votes>0?"  ·  "+Karaoke.Stars((int?)result["stars"]??0)+"★":"");
@@ -639,7 +640,7 @@ namespace StarlightCabaret
                 if(bandMic)bandMic.localRotation=Quaternion.identity;
                 return;
             }
-            if(bandResult){bandResult=false;bandLine.text="";}
+            if(bandResult){bandResult=false;bandLine.text="";band.transform.localPosition=new Vector3(0,2.95f,7.15f);}
             double beat=notes.BeatAt(t);int line2=notes.LineAt(beat);
             string next=line2==0&&beat<notes.Lines[0].Start?"♪ "+Karaoke.Title(Karaoke.RunSong):line2>=0&&line2+1<notes.Lines.Length?Lyric(notes.Lines[line2+1],-1e9,false):"";
             if(line2>=0)

@@ -109,13 +109,15 @@ namespace StarlightCabaret
         void Awake(){instance=this;}
         void OnEnable(){Camera.onPreCull+=PreCull;}
         void OnDisable(){Camera.onPreCull-=PreCull;}
-        void OnDestroy(){if(instance==this)instance=null;count=0;Alive=0;if(mesh)Destroy(mesh);}
+        GameObject viewGo;
+        void OnDestroy(){if(instance==this)instance=null;count=0;Alive=0;if(mesh)Destroy(mesh);if(viewGo)Destroy(viewGo);}
         void Build()
         {
             built=true;mesh=new Mesh{name="Karaoke particles"};mesh.MarkDynamic();verts=new Vector3[Max*4];cols=new Color[Max*4];uvs=new Vector2[Max*4];var tris=new int[Max*6];
             for(int i=0;i<Max;i++){int v=i*4,t=i*6;tris[t]=v;tris[t+1]=v+1;tris[t+2]=v+2;tris[t+3]=v;tris[t+4]=v+2;tris[t+5]=v+3;}
             mesh.vertices=verts;mesh.colors=cols;mesh.uv=uvs;mesh.triangles=tris;mesh.bounds=new Bounds(Vector3.zero,Vector3.one*1e4f);
-            var go=new GameObject("Karaoke particles view");go.transform.SetParent(transform,false);go.AddComponent<MeshFilter>().sharedMesh=mesh;view=go.AddComponent<MeshRenderer>();
+            // World-space vertices: the view stands at the world's origin, not under the venue (whose transform would move them again).
+            var go=new GameObject("Karaoke particles view");viewGo=go;go.AddComponent<MeshFilter>().sharedMesh=mesh;view=go.AddComponent<MeshRenderer>();
             view.sharedMaterial=new Material(Shader.Find("Sprites/Default")){name="Karaoke particles",mainTexture=Atlas(),renderQueue=3100};
             view.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;view.receiveShadows=false;view.sortingOrder=12;view.enabled=false;
         }
@@ -126,7 +128,9 @@ namespace StarlightCabaret
             int oldest=-1;float born=float.MaxValue;for(int i=0;i<count;i++)if(all[i].Floater==floater&&all[i].Born<born){born=all[i].Born;oldest=i;}
             return oldest;
         }
-        static void Add(P p){int k=Take(p.Floater);if(k<0)return;p.Born=Time.time;all[k]=p;Spawned++;}
+        /// Where the newest floater started (world), for the release probe's view.
+        internal static Vector3 NewestFloater;
+        static void Add(P p){int k=Take(p.Floater);if(k<0)return;p.Born=Time.time;all[k]=p;Spawned++;if(p.Floater)NewestFloater=p.Pos;}
         /// A reaction over somebody's head: applause (kind 1) claps, «браво» (2) a heart and stars.
         internal static void Reaction(int kind,Vector3 head)
         {
@@ -241,7 +245,7 @@ namespace StarlightCabaret
             mesh=new Mesh{name="Karaoke spot"};mesh.MarkDynamic();mesh.vertices=verts;mesh.colors=cols;
             mesh.uv=new[]{new Vector2(0,0),new Vector2(0,1),new Vector2(.5f,1),new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(.5f,1),new Vector2(1,1),new Vector2(1,0)};
             mesh.triangles=new[]{0,1,2,0,2,3,4,5,6,4,6,7};mesh.bounds=new Bounds(Vector3.zero,Vector3.one*1e4f);
-            var go=new GameObject("Karaoke spot view");go.transform.SetParent(transform,false);go.AddComponent<MeshFilter>().sharedMesh=mesh;view=go.AddComponent<MeshRenderer>();
+            var go=new GameObject("Karaoke spot view");viewGo=go;go.AddComponent<MeshFilter>().sharedMesh=mesh;view=go.AddComponent<MeshRenderer>();
             view.sharedMaterial=Additive();view.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;view.receiveShadows=false;view.enabled=false;
         }
         static Material Additive()
@@ -289,7 +293,8 @@ namespace StarlightCabaret
             mesh.vertices=verts;mesh.colors=cols;if(!view.enabled)view.enabled=true;
             KaraokeFx.End();
         }
-        void OnDestroy(){if(mesh)Destroy(mesh);}
+        GameObject viewGo;
+        void OnDestroy(){if(mesh)Destroy(mesh);if(viewGo)Destroy(viewGo);}
     }
 
     /// The karaoke wipe: the line's words with the sung part gold, the syllable being sung filled from left to right in
