@@ -29,6 +29,15 @@ namespace StarlightCabaret
         static readonly Queue<(int line,int points)> outbox=new Queue<(int,int)>();static float nextSend;
         /// For the HUD: the tone last heard (MIDI, folded onto the note), at which beat, whether it hit, the score.
         internal static double Folded=double.NaN,HeardBeat;internal static float HeardAt=-10;internal static bool Hit;internal static int Score;internal static string Rating="";
+        /// (2.41) For the show: the note sung now, how much of each note sung so far was hit (0..1), the streak of notes hit
+        /// (at least half of each), a serial that moves when a line is rated (and its share of its most).
+        internal static KNote Note;internal static readonly Dictionary<KNote,float> NoteHit=new Dictionary<KNote,float>();internal static int Combo,BestCombo,ComboSerial,RatingSerial;internal static float RatingPart;
+        static KNote noteOn;static int noteBlocks,noteHits;
+        /// Every analysed block (its beat, the tone folded onto the note or NaN, hit, golden), newest at Heard[(HeardCount-1)%Ring]:
+        /// the HUD draws them all, so the trail is as dense at 5 fps as at 60.
+        internal struct Sample{internal double Beat,Tone;internal bool Hit,Gold;}
+        internal const int HeardRing=128;internal static readonly Sample[] Heard=new Sample[HeardRing];internal static int HeardCount;
+        static void NoteDone(){if(noteOn!=null&&noteOn.Scored&&noteBlocks>0){float f=noteHits/(float)noteBlocks;NoteHit[noteOn]=f;if(f>=.5f){Combo++;if(Combo>BestCombo)BestCombo=Combo;}else Combo=0;ComboSerial++;}noteOn=null;noteBlocks=noteHits=0;}
         /// The moment of the video the block being made belongs to (NaN when the song's video is not on).
         internal static double BlockTime=double.NaN;
         /// Cost: the detector's time per block (ms), the blocks analysed, the most.
@@ -72,7 +81,7 @@ namespace StarlightCabaret
         {
             var notes=Karaoke.Notes;int run=Karaoke.RunN,song=(int?)Karaoke.Run?["song"]??0;
             if(notes==null){scorer=null;scorerNotes=null;return;}
-            if(scorer==null||run!=scorerRun||song!=scorerSong||!ReferenceEquals(notes,scorerNotes)){scorer=new KScorer(notes);scorerRun=run;scorerSong=song;scorerNotes=notes;Score=0;Rating="";outbox.Clear();}
+            if(scorer==null||run!=scorerRun||song!=scorerSong||!ReferenceEquals(notes,scorerNotes)){scorer=new KScorer(notes);scorerRun=run;scorerSong=song;scorerNotes=notes;Score=0;Rating="";outbox.Clear();NoteHit.Clear();Combo=BestCombo=0;noteOn=null;noteBlocks=noteHits=0;Note=null;}
         }
         static void Analyse()
         {
@@ -85,12 +94,15 @@ namespace StarlightCabaret
             double at=t-Lag;
             foreach(var (line,points) in scorer.Frame(at,Block/(double)Rate,midi))Done(line,points);
             HeardAt=Time.unscaledTime;HeardBeat=scorerNotes.BeatAt(at);Hit=scorer.Hit;Folded=scorer.Note!=null?scorer.Folded:double.NaN;Score=scorer.Score;
+            if(scorer.Note!=noteOn){NoteDone();noteOn=scorer.Note;}
+            Note=scorer.Note;if(noteOn!=null&&noteOn.Scored){noteBlocks++;if(scorer.Hit)noteHits++;}
+            Heard[HeardCount%HeardRing]=new Sample{Beat=HeardBeat,Tone=double.IsNaN(Folded)?double.NaN:Folded-60,Hit=Hit,Gold=Note!=null&&Note.Golden};HeardCount++;
         }
         static void Done(int line,int points)
         {
             outbox.Enqueue((line,points));Score=scorer.Score;
             int most=scorerNotes.Lines[line].Max;if(most<=0)return;float part=points/(float)most;
-            Rating=part>=.85f?L.T("Отлично!"):part>=.6f?L.T("Хорошо"):part>=.3f?L.T("Неплохо"):L.T("Мимо нот");
+            Rating=part>=.85f?L.T("Отлично!"):part>=.6f?L.T("Хорошо"):part>=.3f?L.T("Неплохо"):L.T("Мимо нот");RatingPart=part;RatingSerial++;
         }
         /// The finished lines go to the world, one every 0.15 s (each is one small action).
         static void Flush()
@@ -102,7 +114,7 @@ namespace StarlightCabaret
         /// The song is over for me: what is left of the lines goes too (the world takes them for a few seconds more).
         static void End()
         {
-            running=false;
+            running=false;NoteDone();Note=null;
             if(scorer!=null){foreach(var (line,points) in scorer.Finish())if(scorer.LinePoints[line]>=0)Done(line,points);}
             while(outbox.Count>0){var (line,points)=outbox.Dequeue();Karaoke.Send(new JObject{{"op","pitch"},{"run",scorerRun},{"line",line},{"points",points}});}
             Debug.Log("[Starlight Cabaret] Karaoke: song over; score "+Score+", detector "+(Detects>0?DetectMs/Detects:0).ToString("F3")+" ms avg, "+DetectMaxMs.ToString("F2")+" ms max over "+Detects+" blocks; sent "+Sent+", silent blocks "+Underruns);
