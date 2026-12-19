@@ -112,7 +112,7 @@ impl Room {
         let item = self.festive.items.get(&prop).ok_or("no_item")?;
         if item.kind != kind { return Err("invalid_festive".into()); }
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.tumble.is_some() || p.role.flying || self.activities.berths.contains(&actor) { return Err("cannot_use".into()); }
+        if p.tumble.is_some() || p.role.flying || self.activities.riding(&actor) { return Err("cannot_use".into()); }
         let holding = p.grab.as_ref().is_some_and(|g| g.prop == prop);
         if !matches!(mode, FestiveMode::Take) && (!holding || item.owner != 0) { return Err("not_holding_item".into()); }
         if self.festive.events.iter().any(|e| e.kind == SPARKLER && e.prop == Some(prop) && self.tick < e.until) || self.petard_lit_prop(prop) {

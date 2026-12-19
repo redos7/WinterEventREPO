@@ -8,8 +8,8 @@ using UnityEngine.Rendering;
 
 namespace StarlightCabaret
 {
-    // Places off the paths (2.25). Small places of their own out in the grounds, found rather than shown: nothing is
-    // pressed and nothing is timed, one goes in, looks about, reads, pushes things over, and goes back.
+    // Places off the paths. The post, rooftop and hidden passages use the
+    // same estate frame as the original lodges and the native walking map.
     //
     // The first is the lineman's lodge in the north-west grove, beyond the trestle: a log hut whose north roof has come
     // down and let the snow in, with a fire burning on its earth floor (the grounds' own campfire, Grounds/layout.json, so
@@ -22,7 +22,7 @@ namespace StarlightCabaret
     // Everything is in Places/places.json (Authoring/places.py), in the venue's own measure; the server collides with the
     // same boxes (Venue/extras.json, which VenueModel stands up) and triangles (built here).
     [DefaultExecutionOrder(15597)]
-    internal sealed class Places : MonoBehaviour
+    internal sealed partial class Places : MonoBehaviour
     {
         static Places instance;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
@@ -51,6 +51,8 @@ namespace StarlightCabaret
         sealed class Glow { internal Transform T; internal Renderer R; internal float Level; internal Color Colour; internal float Seed; internal bool Lamp, Door; }
         sealed class Site
         {
+            internal OwlPost Post;
+            internal ServiceRoute Route;
             internal bool Fire; // a fire burns there: the hung lantern is only a warm point beside it
             internal string Id, Title; internal Vector3 Centre; internal float Radius; internal GameObject Root;
             internal readonly List<Glow> Glows = new List<Glow>(); internal readonly List<Note> Notes = new List<Note>();
@@ -76,7 +78,7 @@ namespace StarlightCabaret
             catch (Exception e) { Error = e.GetType().Name + ": " + e.Message; Debug.LogWarning("[Starlight Cabaret] Places: " + Error); }
             SnowBurst.Struck += Struck;
         }
-        void OnDestroy() { SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
+        void OnDestroy() { UnbindFlight(); SnowBurst.Struck -= Struck; if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); if (readingPanel) Destroy(readingPanel); }
 
         Material Paint(string name) => palette.TryGetValue(name, out var m) ? m : palette.TryGetValue("Oak", out m) ? m : null;
         static Vector3 V(JToken t) => new Vector3((float)t[0], (float)t[1], (float)t[2]);
@@ -88,38 +90,52 @@ namespace StarlightCabaret
             MakePaints();
             JObject doc;
             using (var stream = typeof(Places).Assembly.GetManifestResourceStream("Places.json")) using (var reader = new StreamReader(stream ?? throw new InvalidDataException("no places"))) doc = JObject.Parse(reader.ReadToEnd());
-            foreach (var name in new[] { "places-wind-boards", "places-door-creak-1", "places-door-creak-2", "places-lantern-squeak", "places-wagon-groan", "fire", "wood-03", "wood-06", "places-bell", "ice-01", "ice-02", "ice-03", "ice-04", "ice-05", "ice-06" })
+            foreach (var name in new[] { "places-pin", "places-teabell", "places-bronze", "places-listen", "places-carousel", "places-catch", "places-leap", "places-starfall", "places-toss", "places-north", "places-dawn", "places-wings", "places-starpost", "stall-paper-rustle", "places-wind-boards", "places-door-creak-1", "places-door-creak-2", "places-lantern-squeak", "places-wagon-groan", "fire", "wood-03", "wood-06", "places-bell", "places-owl", "places-valve", "places-midnight", "places-bird", "places-foxes", "places-punch", "places-twelve", "places-railbeat", "places-points", "places-departure", "places-arrival", "places-dial", "places-whistle", "places-stars", "ice-01", "ice-02", "ice-03", "ice-04", "ice-05", "ice-06" })
             {
                 using var s = typeof(Places).Assembly.GetManifestResourceStream("CabaretAudio." + name + ".wav"); if (s == null) continue;
                 using var r = new BinaryReader(s); var clip = EventFoley.ReadPcm(r, name); if (clip) { owned.Add(clip); clips[name] = clip; }
             }
             font = Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t => t.font).FirstOrDefault(f => f);
             var meshes = ((JArray)doc["meshes"]).ToDictionary(m => (string)m["name"], m => (JObject)m);
+            LoadPlaceArt("songbird");
+            LoadPlaceArt("winterplaces");
             foreach (JObject place in doc["places"]) sites.Add(Make(place, meshes));
+            if (mail!=null && special!=null)
+            {
+                var site=doc["places"].First(place=>place["owl"]!=null);
+                BuildVillagePost(special.Cavern,site["owl"]["delivery"]);
+            }
             Colliders = ((JArray)doc["colliders"]).Count;
             Debug.Log("[Starlight Cabaret] Places: " + sites.Count + " (" + string.Join(", ", sites.Select(s => s.Id)) + "), " + Triangles + " triangles in " + Materials + " materials, " + Colliders + " boxes, " + Notes + " letters, sounds " + clips.Count);
         }
 
-        Site Make(JObject place, Dictionary<string, JObject> meshes)
+        Transform DrawParts(Transform parent, string label, JToken parts)
         {
-            var site = new Site { Id = (string)place["id"], Title = L.T((string)place["title"]), Centre = V(place["centre"]), Radius = (float)place["radius"] };
-            site.Root = new GameObject("Place " + site.Id); site.Root.transform.SetParent(transform, false);
+            if (parts.Type == JTokenType.String) return ArtPart(parent, label, (string)parts);
             // ---- the building: one mesh, one part per material of the estate
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var subs = new List<List<int>>(); var paints = new List<Material>();
-            foreach (JObject part in place["parts"])
+            foreach (JObject part in parts)
             {
                 var paint = Paint((string)part["material"]); if (!paint) continue;
                 int b = v.Count; foreach (var q in part["vertices"]) v.Add(V(q)); foreach (var q in part["normals"]) n.Add(V(q)); foreach (var q in part["uv"]) uv.Add(new Vector2((float)q[0], (float)q[1]));
                 var t = new List<int>(); foreach (var q in part["triangles"]) { t.Add(b + (int)q[0]); t.Add(b + (int)q[1]); t.Add(b + (int)q[2]); }
                 subs.Add(t); paints.Add(paint); Triangles += t.Count / 3;
             }
-            var mesh = new Mesh { name = "Place " + site.Id, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
+            var mesh = new Mesh { name = label, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; owned.Add(mesh);
             mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.subMeshCount = subs.Count;
             for (int i = 0; i < subs.Count; i++) mesh.SetTriangles(subs[i], i, false);
             mesh.RecalculateBounds(); Materials += subs.Count;
-            var go = new GameObject("Place " + site.Id + " building"); go.transform.SetParent(site.Root.transform, false);
+            var go = new GameObject(label); go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh; var drawn = go.AddComponent<MeshRenderer>(); drawn.sharedMaterials = paints.ToArray();
             drawn.shadowCastingMode = ShadowCastingMode.On; drawn.receiveShadows = true;
+            return go.transform;
+        }
+
+        Site Make(JObject place, Dictionary<string, JObject> meshes)
+        {
+            var site = new Site { Id = (string)place["id"], Title = L.T((string)place["title"]), Centre = V(place["centre"]), Radius = (float)place["radius"] };
+            site.Root = new GameObject("Place " + site.Id); site.Root.transform.SetParent(transform, false);
+            DrawParts(site.Root.transform, "Place " + site.Id + " building", place["parts"]);
             // ---- what the server collides with as triangles (roof, gables, blown-in snow)
             foreach (var name in place["meshes"].Select(x => (string)x))
             {
@@ -130,10 +146,11 @@ namespace StarlightCabaret
                 solid.SetTriangles(t, 0); solid.RecalculateBounds();
                 var c = new GameObject(name + " collision"); c.transform.SetParent(site.Root.transform, false); c.layer = gameObject.layer;
                 var collider = c.AddComponent<MeshCollider>(); collider.sharedMesh = solid;
+                if (site.Id == "owlpost" || site.Id == "boiler" || site.Id == "rooftops") CabaretGround.Mark(collider, transform, global::Materials.Type.Wood);
                 if ((bool?)m["snow"] == true) CabaretGround.Mark(collider, transform, global::Materials.Type.Snow);
             }
             // The floor boards, the loft and the bench sound of wood underfoot (VenueModel stood their boxes).
-            foreach (var label in new[] { "floor", "loft", "bench" })
+            foreach (var label in new[] { "floor", "loft", "bench", "watch", "south turn", "east turn" })
             {
                 var box = transform.Find("Places " + site.Id + " " + label + " collision"); var col = box ? box.GetComponent<Collider>() : null;
                 if (col) CabaretGround.Mark(col, transform, global::Materials.Type.Wood);
@@ -200,7 +217,9 @@ namespace StarlightCabaret
             {
                 var a = Emitter(site.Root.transform, V(place["fire"]) + Vector3.up * .4f, 1.5f, 13); a.clip = crackle; a.loop = true; a.volume = .38f; a.time = crackle.length * .71f; a.Play();
             }
-            site.Voice = Emitter(site.Root.transform, site.DoorAt, 1.5f, 16); site.Voice.loop = false;
+            if (place["owl"] is JObject owl) site.Post = BuildOwlPost(site, owl);
+            else if (place["route"] is JObject route) site.Route = BuildRoute(site, route);
+            else site.Voice = Emitter(site.Root.transform, site.DoorAt, 1.5f, 16);
             return site;
         }
 
@@ -301,7 +320,7 @@ namespace StarlightCabaret
             {
                 var t = new GameObject("Writing").AddComponent<TMPro.TextMeshPro>(); t.transform.SetParent(sheet.transform, false); t.transform.localPosition = new Vector3(0, 0, -.002f);
                 t.transform.localScale = new Vector3(1 / w, 1 / h, 1) * .01f;
-                t.font = font; t.rectTransform.sizeDelta = new Vector2(w * 100 * .86f, h * 100 * .88f); t.enableAutoSizing = true; t.fontSizeMin = .5f; t.fontSizeMax = 2.4f;
+                t.font = font; t.rectTransform.sizeDelta = new Vector2(w * 100 * .86f, h * 100 * .88f); t.enableAutoSizing = true; t.fontSizeMin = .5f; t.fontSizeMax = (site.Id == "owlpost" || site.Id == "boiler" || site.Id == "rooftops") ? 16f : 2.4f;
                 t.alignment = TMPro.TextAlignmentOptions.TopLeft; t.color = new Color(.16f, .12f, .1f, .92f); t.text = text; t.enableWordWrapping = true;
             }
             site.Notes.Add(new Note { At = at, Along = along, Text = photo ? L.T("Фотография: обходчик у сторожки, рядом — девочка с фонарём. На обороте: «Ёлка, 19.. Кузьма и Варя».") : text, Shown = sheet.transform });
@@ -415,6 +434,46 @@ namespace StarlightCabaret
             Make("Places frost", new Color(.80f, .86f, .90f), .45f, new Color(.035f, .04f, .05f), .62f);
             Make("Leaf", new Color(.10f, .26f, .09f), .38f, new Color(.004f, .012f, .004f));
             Make("Pot", new Color(.52f, .25f, .13f), .16f, Color.clear);
+            Make("Post blue", new Color(.057f,.27f,.50f), .4f, new Color(.021f,.08f,.171f));
+            Make("Post green", new Color(.062f,.24f,.208f), .21f, new Color(.005f,.028f,.026f));
+            Make("Spruce shadow", new Color(.033f,.128f,.128f), .14f, new Color(.003f,.008f,.008f));
+            Make("Bark", new Color(.33f,.184f,.108f), .19f, new Color(.014f,.008f,.004f));
+            Make("Tunnel slate", new Color(.187f,.231f,.311f), .22f, new Color(.011f,.016f,.028f));
+            Make("Slate tile", new Color(.331f,.369f,.403f), .39f, new Color(.026f,.031f,.044f));
+            Make("Stove brick", new Color(.47f,.198f,.142f), .12f, new Color(.033f,.013f,.011f));
+            Make("Warm copper", new Color(.724f,.31f,.155f), .56f, new Color(.064f,.025f,.009f));
+            Make("Post brass", new Color(.89f,.55f,.144f), .61f, new Color(.146f,.061f,.009f));
+            Make("Post iron", new Color(.113f,.16f,.18f), .41f, new Color(.012f,.016f,.017f));
+            Make("Sealing wax", new Color(.64f,.057f,.07f), .33f, new Color(.071f,.004f,.007f));
+            Make("Post lamp", new Color(1,.77f,.33f), .31f, new Color(2.4f,1.12f,.26f));
+            Make("Coals", new Color(1,.33f,.038f), .32f, new Color(2.2f,.41f,.048f));
+            Make("Hemp", new Color(.69f,.49f,.285f), .16f, new Color(.046f,.029f,.014f));
+            Make("Vellum", new Color(.994f,.848f,.606f), .17f, new Color(.129f,.088f,.041f));
+            Make("Down", new Color(.76f,.81f,.884f), .14f, new Color(.117f,.143f,.174f));
+            Make("Snow face", new Color(1,.973f,.874f), .18f, new Color(.25f,.204f,.18f));
+            Make("Quill", new Color(.284f,.322f,.371f), .19f, new Color(.022f,.024f,.035f));
+            Make("Owl pupil", new Color(.021f,.014f,.012f), .64f, Color.clear);
+            Make("Village snow", new Color(.61f,.76f,.96f), .12f, new Color(.32f,.469f,.711f));
+            Make("Frost flagstone", new Color(.353f,.53f,.74f), .35f, new Color(.167f,.291f,.452f));
+            Make("Spring enamel", new Color(.101f,.72f,.43f), .6f, new Color(.020f,.42f,.191f));
+            Make("Porcelain cream", new Color(.96f,.827f,.69f), .26f, new Color(.65f,.52f,.424f));
+            Make("Fox fur", new Color(.979f,.374f,.132f), .25f, new Color(.733f,.154f,.034f));
+            Make("Moon snow", new Color(.75f,.86f,1f), .24f, new Color(.478f,.645f,.92f));
+            Make("Moonlit ice", new Color(.33f,.55f,.85f), .69f, new Color(.171f,.389f,.84f));
+            Make("Crystal glass", new Color(.26f,.75f,.94f), .73f, new Color(.203f,.689f,1.1f));
+            Make("Wine velvet", new Color(.86f,.138f,.25f), .11f, new Color(.357f,.023f,.066f));
+            Make("Star glass", new Color(1f,.8f,.52f), .45f, new Color(1.8f,.766f,.239f));
+            Make("Night lake",new Color(.08f,.26f,.44f),.85f,new Color(.025f,.143f,.249f));
+            Make("Cave sky",new Color(.019f,.033f,.088f),.21f,new Color(.006f,.015f,.057f));
+            Make("Aurora blue",new Color(.08f,.68f,.847f),.45f,new Color(.039f,.32f,.62f));
+            Make("Aurora violet",new Color(.387f,.18f,.7f),.44f,new Color(.18f,.046f,.39f));
+            Make("Signal green", new Color(.09f,.85f,.42f), .47f, new Color(.04f,1.54f,.47f));
+            Make("Polar blue", new Color(.06f,.641f,.97f), .63f, new Color(.012f,.52f,1.18f));
+            Make("Planet vermilion", new Color(.91f,.19f,.081f), .36f, new Color(.98f,.077f,.014f));
+            Make("Moon enamel", new Color(.95f,.94f,1), .61f, new Color(.74f,.814f,.991f));
+            Make("Moon shadow", new Color(.32f,.238f,.48f), .33f, new Color(.126f,.148f,.34f));
+            Make("Night enamel", new Color(.037f,.112f,.237f), .46f, new Color(.006f,.027f,.074f));
+            Make("Orbit brass", new Color(.794f,.59f,.201f), .61f, new Color(.43f,.224f,.078f));
             Make("Soil", new Color(.10f, .07f, .05f), .05f, Color.clear);
         }
         static void Clear(Material m)
@@ -599,10 +658,13 @@ namespace StarlightCabaret
         void Update()
         {
             var eye = Camera.main ? Camera.main.transform : null; float t = Time.time;
+            UpdateClockwork();
             Note looked = null;
             foreach (var site in sites)
             {
-                Dress(site);
+                if (site.Route != null) VisitRoute(site.Route, eye, t);
+                else if (site.Post == null) Dress(site);
+                else VisitPost(site.Post, eye, t);
                 float far = eye ? Vector3.Distance(eye.position, transform.TransformPoint(site.Centre)) : 0;
                 bool near = far < 45; if (near != site.Near) { site.Near = near; foreach (var d in site.Detail) if (d) d.SetActive(near); }
                 if (near && site.IcicleMesh) Icicles(site, t);
@@ -655,7 +717,7 @@ namespace StarlightCabaret
                         if (Vector3.Angle(eye.forward, to) < 11) { looked = note; break; }
                     }
             }
-            Read(looked);
+            Read(mail!=null && mail.Reading ? mail.Reply : looked);
         }
 
         void Read(Note note)

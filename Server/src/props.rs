@@ -357,7 +357,7 @@ impl Room {
             if self.prop_holders(prop).next().is_some() { return Err("prop_busy".into()); }
         }
         // (Seated in the train one may take a ball of snow, the whistle cord or the mail bag: route_world.rs.)
-        if (p.seat.is_some() && festive.is_none()) || (self.activities.berths.contains(&actor) && !self.route_holdable(prop)) {
+        if (p.seat.is_some() && festive.is_none()) || (self.activities.riding(&actor) && !self.route_holdable(prop)) {
             return Err("already_seated".into());
         }
         if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) {
@@ -534,7 +534,7 @@ impl Room {
                 || p.input.is_none()
                 || p.role.flying
                 || (p.seat.is_some() && !self.festive.items.contains_key(&g.prop))
-                || (self.activities.berths.contains(&actor) && !self.route_holdable(g.prop))
+                || (self.activities.riding(&actor) && !self.route_holdable(g.prop))
                 || point.distance(eye) > GRAB_RELEASE_DISTANCE
             {
                 dropped.push(actor);

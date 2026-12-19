@@ -156,3 +156,51 @@ Run `python3 Authoring/winter_coach.py` to rebuild `Mod/Grounds/MidwinterCoach.g
 Run `python3 Authoring/winter_cues.py` to rebuild the five embedded mono PCM16 cues at 32 kHz. Keep the flock score aligned with the wing phase and glide envelope in `EstateFlight.cs`, the ice and music box scores aligned with the strikes in `EstateFrost.cs` and the bells aligned with the 0.69 s stride in `EstateCourier.cs`. Use `python3 ci/package.py --build` to refresh the packaged client after changes.
 
 For a visual check, watch from the north campfire, the east snowmen, the grotto approach, the station apron and the foyer doorway. Look for a clear doorway below the pendant, a powder crest near 9 s and the expanding ring on the last ice chord. Seek to the middle of a visit and compare with continuous playback. The same clock should give the same poses and trails. The foyer tune can overlap the outdoor channel, with its own nine-metre listening radius.
+
+### Aurora Bells
+
+`bell_score.py` supplies the casting pitches, six-note phrase and listening
+tempo for both the model layout and the synthesizer. Run
+`python3 Authoring/owl_music.py` to regenerate the mono PCM sounds, then
+`python3 Authoring/paint_routes.py` for the meshes and pivots. The hanging
+instruments reuse the tea bell casting. Shutters, carousel, reindeer and pearls
+have individual pivots. All mounts sit on existing structures.
+
+Run `python3 Authoring/verify_routes.py` to check the packed meshes, pitches
+and agreement with the native reach checks. If a hook moves, update the
+matching anchor in `Server/src/activities.rs`. Measure 0.48 m down the rope,
+scaled by the casting size. The Rust room test in `Server/src/hinge.rs`
+exercises the full sequence, shared progress, restore and timed replay.
+
+### Starfall Sleigh
+
+`starfall.py` builds the three reliefs, sliding rods, velvet shelf, owl pilot,
+sleigh and village panorama. Rebuild with the Aurora Bells commands above.
+`Mod/StarfallSleigh.cs` reads the same room clock as the music window.
+Pole 0 carries the star, 1 the sun and 2 the crescent. The front pole pauses
+for 1.46 seconds of each two-second interval starting at 1.12 seconds.
+The server accepts an additional 300 ms for delivery during the transition.
+The player can carry a partially assembled team into another winding.
+
+`owl.deer` stores the number of accepted stops. `owl.sleigh` dates the most
+recent stop and, when the team is complete, starts the flight. A replay
+updates just the clock. The native room owns both values. The regular
+Photon room writes the two changes together. The harness leap stays local.
+
+### Northern Flight
+
+`sky_ride.py` builds the open-air setting, the three chimney seals, parcels
+and the Stag of the North. The sleigh and team reuse the cabinet figures.
+The village uses the existing `town` mesh, drawn only for the pilot in a
+second layer 40 m higher, clear of the underground station's ceiling.
+No new ground collisions are needed. Rebuild art with
+`python3 Authoring/paint_routes.py` and sounds with `python3 Authoring/owl_music.py`.
+Run `python3 Authoring/verify_routes.py` to compare the baked targets, game
+and server route knots and new audio. The route loops every 32 seconds.
+The bakery, clockmaker and post office are at knots 1, 3 and 5.
+
+`Mod/SkyDelivery.cs` covers inputs and timing. `Mod/SkyRouteArt.cs` draws
+the sleigh, team, falling parcels, delivery lights and finale. Its render
+callbacks borrow the pilot's camera for one render and restore the original
+pose and lens afterwards. Keep `Server/src/sky_ride.rs` in step with the
+client when adjusting flight timing.

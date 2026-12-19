@@ -35,8 +35,9 @@ assert sorted(capacity)==[2]*6+[3]*6,capacity
 # Include the fitted fixtures and relocated trees. Match boxes by value, since
 # the client keeps the original order for seats and the server groups by type.
 server=json.loads((root/'Server/data/cabaret.json').read_text())
-client=list(extra['colliders'])
-for box in json.loads((root/'Mod/Venue/extras.json').read_text())['colliders']:
+beyond=json.loads((root/'Mod/Venue/extras.json').read_text())
+client=[c for c in extra['colliders'] if c['name'] not in beyond['replaced']]
+for box in beyond['colliders']:
     if box.get('resize'):
         index,=[i for i,item in enumerate(client) if item['name']==box['name']]
         client[index]=dict(client[index],size=box['size'])
@@ -47,6 +48,15 @@ assert Counter(map(signature,client))==Counter(map(signature,server['colliders']
 surfaces={m['name'] for m in server['meshes']}
 assert {'Grounds gallery timber','Glasswater creek and moraine','Trestle towers and windbreaks'}<=surfaces
 assert len(server['meshes'])<=16
+# Clients keep separate roofs. Verify the export preserves every oriented face
+# and its surface flag after joining them into the last free mesh slots.
+places=json.loads((root/'Mod/Places/places.json').read_text())
+def faces(meshes):
+    return Counter((mesh['snow'], *(tuple(mesh['vertices'][i]) for i in tri))
+                   for mesh in meshes for tri in mesh['triangles'])
+assert faces(places['meshes'])==faces(m for m in server['meshes'] if m['name'].startswith('Places '))
+assert not any(c['name']=='Canopy overhead' for c in client)
+print('Place triangle winding, snow flags and fitted station roofs match on client and server.')
 blockers=[]
 for c in client:
     x,z,y=c['center'];w,h,d=c['size']

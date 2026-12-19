@@ -904,11 +904,14 @@
   {"node": "Winter spruce 038", "at": [-16.13, 8.89]},
   {"node": "Winter spruce 066", "at": [15.72, 13.53]},
   {"node": "Winter spruce 073", "at": [15.83, 12.51]},
+  {"node": "Winter spruce 087", "at": [-21.67, -27.57]},
+  {"node": "Winter spruce 088", "at": [-17.32, -28.37]},
   {"node": "Winter spruce 126", "at": [18.62, 12.37]},
   {"node": "Winter spruce 146", "at": [10.63, 10.52]},
   {"node": "Winter spruce 170", "at": [0.37, 9.67]},
   {"node": "Winter spruce 171", "at": [-9.18, 7.36]},
   {"node": "Winter spruce 221", "at": [16.48, 11.77]},
+  {"node": "Winter spruce 226", "at": [-16.8, -20.91]},
   {"node": "Winter spruce 240", "at": [6.51, 11.31]},
   {"node": "Winter spruce 250", "at": [27.82, 8.84]}
  ]

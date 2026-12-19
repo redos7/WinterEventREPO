@@ -46,7 +46,49 @@ pub struct MeshDef {
     pub snow: bool,
 }
 #[derive(Clone, Deserialize)]
+pub struct MoonLine {
+    #[serde(default)]
+    pub ride: Option<MidnightTrack>,
+    pub lever: [f32; 3],
+    pub bell: [f32; 3],
+    pub wall: [f32; 3],
+    pub size: [f32; 3],
+    pub travel: f32,
+}
+#[derive(Clone, Deserialize)]
+pub struct Orrery {
+    #[serde(default)]
+    pub line: Option<MoonLine>,
+    pub lens: [f32; 3],
+    pub centre: [f32; 3],
+    pub start: [u8; 3],
+    pub target: [u8; 3],
+    pub wall: [f32; 3],
+    pub size: [f32; 3],
+    pub travel: f32,
+}
+
+impl Orrery {
+    /// Three clockwise eight-stop dials in one compare-and-set property.
+    /// Zero is reserved for a room that hasn't recorded the sky yet.
+    pub fn code(stops: [u8; 3]) -> u16 {
+        1 + stops[0] as u16 + 8 * stops[1] as u16 + 64 * stops[2] as u16
+    }
+}
+
+#[derive(Clone, Deserialize)]
+pub struct Boiler {
+    #[serde(default)]
+    pub stars: Option<Orrery>,
+    pub valves: [[f32; 3]; 2],
+    pub wall: [f32; 3],
+    pub size: [f32; 3],
+    pub travel: f32,
+}
+#[derive(Clone, Deserialize)]
 pub struct Map {
+    #[serde(default)]
+    pub boiler: Option<Boiler>,
     pub schema: u16,
     pub name: String,
     pub source_commit: String,
@@ -109,6 +151,15 @@ pub struct Map {
     pub express_south_index: usize,
 }
 impl Map {
+    pub fn orrery(&self) -> Option<&Orrery> {
+        self.boiler.as_ref()?.stars.as_ref()
+    }
+    pub fn midnight_track(&self) -> Option<&MidnightTrack> {
+        self.moon_line()?.ride.as_ref()
+    }
+    pub fn moon_line(&self) -> Option<&MoonLine> {
+        self.orrery()?.line.as_ref()
+    }
     /// Whether feet at this place in the world stand on ice.
     pub fn icy(&self, x: f32, feet: f32, z: f32) -> bool {
         let (x, y, z) = (x - self.origin[0], feet - self.origin[1], z - self.origin[2]);
@@ -217,6 +268,35 @@ impl Map {
                     .any(|i| *i as usize >= mesh.vertices.len())
             {
                 return Err("invalid_collision_mesh".into());
+            }
+        }
+        if m.midnight_track().is_some_and(|t| !t.valid()) {
+            return Err("invalid_midnight_track".into());
+        }
+        if let Some(line) = m.moon_line() {
+            if !line.wall.iter().chain(&line.lever).chain(&line.bell).all(|v| v.is_finite())
+                || !line.size.iter().all(|v| v.is_finite() && *v > 0.)
+                || !line.travel.is_finite() || line.travel < line.size[1]
+            {
+                return Err("invalid_station_geometry".into());
+            }
+        }
+        if let Some(stars) = m.orrery() {
+            if !stars.wall.iter().chain(&stars.lens).chain(&stars.centre).all(|v| v.is_finite())
+                || !stars.size.iter().all(|v| v.is_finite() && *v > 0.)
+                || !stars.travel.is_finite() || stars.travel < stars.size[1]
+                || stars.start.iter().chain(&stars.target).any(|&v| v >= 8)
+                || stars.start == stars.target
+            {
+                return Err("invalid_orrery_geometry".into());
+            }
+        }
+        if let Some(b) = &m.boiler {
+            if !b.wall.iter().chain(b.valves.iter().flatten()).all(|v| v.is_finite())
+                || !b.size.iter().all(|s| s.is_finite() && *s > 0.)
+                || !b.travel.is_finite() || b.travel < b.size[2]
+            {
+                return Err("invalid_boiler_geometry".into());
             }
         }
         for c in &m.colliders {
@@ -785,6 +865,9 @@ pub struct Room {
     stamp: u8,
     activities: Activities,
     gate_body: RigidBodyHandle,
+    boiler_wall: Option<RigidBodyHandle>,
+    star_door: Option<RigidBodyHandle>,
+    station_door: Option<RigidBodyHandle>,
     engine_body: RigidBodyHandle,
     coach_body: RigidBodyHandle,
     // The trailing carriages (see activities::TRAIN_CARS).
@@ -840,6 +923,19 @@ impl Room {
             gate_body,
             &mut physics.bodies,
         );
+        let mut panel = |at, size: [f32; 3]| {
+            let wall = physics.bodies.insert(
+                RigidBodyBuilder::kinematic_position_based().translation(map.point(at)).build(),
+            );
+            let [x, y, z] = size.map(|side| side * 0.5);
+            physics.colliders.insert_with_parent(
+                ColliderBuilder::cuboid(x, y, z).build(), wall, &mut physics.bodies,
+            );
+            wall
+        };
+        let boiler_wall = map.boiler.as_ref().map(|b| panel(b.wall, b.size));
+        let station_door = map.moon_line().map(|b| panel(b.wall, b.size));
+        let star_door = map.orrery().map(|b| panel(b.wall, b.size));
         let engine_body = physics
             .bodies
             .insert(RigidBodyBuilder::kinematic_position_based().build());
@@ -937,6 +1033,9 @@ impl Room {
             activities: Activities::default(),
             train_every: crate::activities::timetable_every(),
             gate_body,
+            boiler_wall,
+            star_door,
+            station_door,
             engine_body,
             coach_body,
             car_bodies,
@@ -955,6 +1054,21 @@ impl Room {
         r.open = s.open;
         r.stamp = s.stamp;
         s.activities.validate(&r.map)?;
+        if s.activities.valves.iter().flatten().any(|&at| at > s.tick) {
+            return Err("invalid_valve_time".into());
+        }
+        if s.activities.star_open.is_some_and(|tick| tick > s.tick) {
+            return Err("invalid_star_time".into());
+        }
+        if s.activities.mini_run.is_some_and(|d| d > s.tick.saturating_add(crate::ticks(12.8))) {
+            return Err("invalid_miniature_time".into());
+        }
+        if [s.activities.owl_sent, s.activities.owl_reply, s.activities.owl_wind, s.activities.owl_carousel, s.activities.owl_sleigh].into_iter().flatten().any(|d| d > s.tick) {
+            return Err("invalid_saved_owl".into());
+        }
+        if s.activities.night.called.is_some_and(|d| d > s.tick) {
+            return Err("invalid_midnight_time".into());
+        }
         r.activities = s.activities;
         r.activities.restore();
         r.activities.post[3] = r.stamp as i32;
@@ -1119,6 +1233,17 @@ impl Room {
             self.seats[s] = 0;
         }
         self.activities.detach(actor);
+        // Cancel an empty boarding countdown. An empty train already in motion
+        // completes its circuit for the people watching from the platform.
+        let night = &mut self.activities.night;
+        if self.players.is_empty() {
+            night.trip = None;
+            night.route = NightRoute::Loop;
+        } else if !night.route.empty() && night.seats == [0; 2] && night.trip.zip(self.map.midnight_track()).is_some_and(|(start, track)| {
+            self.tick < start + crate::ticks(track.boarding as f64)
+        }) {
+            night.trip = None;
+        }
         self.quest_leave(actor, &p.name);
         self.screen_leave(actor);
         self.karaoke_leave(actor);
@@ -1195,6 +1320,18 @@ impl Room {
         if self.visit_refuses(actor, &action) {
             return Err("visiting".into());
         }
+        if let Action::Property {key,expected,value} = &action {
+            if let Some(k) = key.strip_prefix("StarlightCabaret.skyRide.") {
+                self.sky_intent(actor, k, expected, value)?;
+                self.revision += 1;
+                return Ok(());
+            }
+            if let Some(k) = key.strip_prefix("StarlightCabaret.nightRide.") {
+                self.night_intent(actor,k,expected,value)?;
+                self.revision += 1;
+                return Ok(());
+            }
+        }
         match action {
             Action::RolePrimary => return self.role_primary(actor),
             Action::RoleFlight => return self.role_flight(actor),
@@ -1262,7 +1399,7 @@ impl Room {
                 if seat >= self.seats.len() {
                     return Err("invalid_seat".into());
                 }
-                if p.seat.is_some() || self.activities.berths.contains(&actor) {
+                if p.seat.is_some() || self.activities.riding(&actor) {
                     return Err("already_seated".into());
                 }
                 if self.seats[seat] != 0 {
@@ -1402,7 +1539,7 @@ impl Room {
             })
             .collect();
         self.players.iter().any(|(actor, p)| {
-            if p.wing.is_some() || p.role.flying || p.seat.is_some() || a.berths.contains(actor) {
+            if p.wing.is_some() || p.role.flying || p.seat.is_some() || a.riding(actor) {
                 return false;
             }
             let at = self.physics.bodies[p.body].translation();
@@ -1463,6 +1600,8 @@ impl Room {
             return;
         }
         self.tick += 1;
+        self.midnight_arrival();
+        self.sky_arrival();
         // A client that sends its ticks: this step is the next of them (crate::commands), whatever its latest
         // packet said.
         let dt = 1. / TICK_HZ as f32;
@@ -1484,7 +1623,7 @@ impl Room {
                     && p.deck.is_none()
                     && m.deck == 0
                     && !p.role.flying
-                    && !self.activities.berths.contains(actor)
+                    && !self.activities.riding(actor)
                     && !p.jump_pending
                     && p.jump_buffer <= 0.
                     && !p.tumble_pending
@@ -1592,7 +1731,7 @@ impl Room {
                     p.crouched,
                     p.body,
                     p.collider,
-                    p.role.flying || p.seat.is_some() || p.tumble.is_some() || self.activities.berths.contains(actor),
+                    p.role.flying || p.seat.is_some() || p.tumble.is_some() || self.activities.riding(actor),
                 )
             })
             .collect();
@@ -1654,7 +1793,7 @@ impl Room {
             // flying cannot fire later.
             let jump = std::mem::take(&mut p.jump_pending);
             p.stride = None;
-            if p.role.flying || p.seat.is_some() || self.activities.berths.contains(actor) {
+            if p.role.flying || p.seat.is_some() || self.activities.riding(actor) {
                 p.jump_buffer = 0.;
                 p.tumble_pending = false;
             }
@@ -1682,6 +1821,19 @@ impl Room {
                 pos.y = pos.y.clamp(self.map.origin[1]+0.9,self.map.origin[1]+65.);
                 rb.set_next_kinematic_translation(pos);
                 p.motor = Default::default();
+                continue;
+            }
+            if let Some(sky) = self.activities.sky.filter(|s| s.actor == *actor) {
+                p.motor = Default::default();
+                let local = sky.seat(self.tick, self.activities.owl_parcels);
+                self.physics.bodies[p.body].set_next_kinematic_translation(self.map.point(local));
+                continue;
+            }
+            if let Some(slot) = self.activities.night.seats.iter().position(|a| a == actor) {
+                p.motor = Default::default();
+                let elapsed = (self.tick - self.activities.night.trip.unwrap()) as f32 / TICK_HZ as f32;
+                let local = self.map.midnight_track().unwrap().passenger(elapsed,slot,self.activities.night.route);
+                self.physics.bodies[p.body].set_next_kinematic_translation(self.map.point(local.to_array()));
                 continue;
             }
             if let Some(berth) = self.activities.berths.iter().position(|a| a == actor) {
@@ -2160,7 +2312,7 @@ impl Room {
     pub fn snapshot(&self) -> Value {
         let props = self.props_snapshot();
         let players = self.players.iter().map(|(actor,p)| {
-            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.berths.contains(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
+            let mut row = json!({"actor":actor,"name":p.name,"costume":p.costume,"colors":p.colors,"role":p.role,"pitch":p.input.as_ref().map_or(0.,|i|i.pitch),"fov":p.input.as_ref().map_or(75.,|i|if i.fov==0.{75.}else{i.fov}),"expressions":p.expressions,"position":(self.physics.bodies[p.body].translation() + Vector::Y * p.lift()).to_array(),"velocity":self.physics.bodies[p.body].linvel().to_array(),"yaw":p.input.as_ref().map_or(0.,|i|i.yaw),"ack":p.applied_seq,"motor":p.wire(),"crouched":p.crouched,"tumbling":p.tumble.is_some(),"spin":p.tumble.map(|_|rounded(self.physics.bodies[p.body].rotation().to_array(),1e4)),"whirl":p.tumble.map(|_|rounded(self.physics.bodies[p.body].angvel().to_array(),100.)),"riding":self.activities.riding(actor),"grab":p.grab.as_ref().map(|g|g.prop),"wing":p.wing,"warp":p.warp,"gain":p.gain,"removed":p.removed,"tokens":self.tokens(*actor),"seat":p.seat});
             // The adapter includes this player's row with its tick and applied input in event 186.
             // Absent on idle rows and on older worlds. The shared NP01 prop layout does not change.
             if let Some(hand) = self.hand_prop_sample(p, &props) {
@@ -3134,6 +3286,8 @@ include!("host_hall.rs");
 include!("players_kick.rs");
 include!("props.rs");
 include!("hinge.rs");
+include!("night_ride.rs");
+include!("sky_ride.rs");
 include!("drinks.rs");
 include!("festive.rs");
 include!("stall_cat.rs");

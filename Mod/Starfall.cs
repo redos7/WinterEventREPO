@@ -185,6 +185,16 @@ namespace StarlightCabaret
             return unchecked(clock+Mathf.RoundToInt(correction));
         }
 
+        // A local glimpse down the south roof spyglass, independent of the shared
+        // northern telescope and its event clock.
+        float roof = -10;
+        internal static void RoofMeteor()
+        {
+            if (!instance) return;
+            instance.roof = Time.unscaledTime;
+            Fallen++;
+        }
+
         float express = -10, midnight = -10;
         uint? lastFlight;
         internal static void Fall(bool bolide = false)
@@ -199,6 +209,7 @@ namespace StarlightCabaret
             points.Clear(); colours.Clear(); coords.Clear(); indices.Clear();
             if (shower < MidnightPost.ShowerDuration) Shower(shower);
             float now = Time.unscaledTime;
+            if (now - roof < 2.7f) Meteor(new Arc(181,37,222,16),(now-roof)/2.7f,true);
             if (now - express < 1.2f) Meteor(new Arc(154,62,184,35),(now-express)/1.2f,false);
             if (now - midnight < 2.6f) Meteor(new Arc(28,68,-24,32),(now-midnight)/2.6f,true);
 

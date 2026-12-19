@@ -39,11 +39,36 @@ def check_floors(world, extras, plain):
     scene = doc['scenes'][0]['extras']
     assert scene['accessibleBounds'] == world['bounds']
     x0,z0,x1,z1 = world['bounds']
+    # Accept a cut only where two connected faces span it at walking grade.
+    cuts = extras['cuts']
+    stairs = next(m for m in world['meshes'] if m['name']=='Places boiler stairs')
+    assert stairs == next(m for m in read('Mod/Places/places.json')['meshes'] if m['name']==stairs['name'])
+    def spans(cut, face, other):
+        diagonal = set(face) & set(other)
+        if len(diagonal)!=2: return False
+        if any(len({stairs['vertices'][i][axis] for i in diagonal})!=2 for axis in (0,2)): return False
+        verts=[stairs['vertices'][i] for i in set(face+other)]
+        xs,ys,zs=zip(*verts)
+        if max(ys)!=plain or min(ys)>plain-3: return False
+        if set(zip(xs,zs))!={(a,b) for a in (min(xs),max(xs)) for b in (min(zs),max(zs))}:return False
+        a,b,c,d=cut
+        return min(xs)<=a<c<=max(xs) and min(zs)<=b<d<=max(zs) and (max(ys)-min(ys))<=.45*max(max(xs)-min(xs),max(zs)-min(zs))
+    faces=stairs['triangles']
+    for cut in cuts:
+        assert any(spans(cut,f,g) for f,g in zip(faces[::2],faces[1::2])), ('unsupported stairwell',cut)
+    drifts = next(m for m in world['meshes'] if m['name']=='Grounds drifts')
+    for face in drifts['triangles']:
+        xs,_,zs = zip(*(drifts['vertices'][i] for i in face))
+        assert all(min(xs)>=c or max(xs)<=a or min(zs)>=d or max(zs)<=b for a,b,c,d in cuts), 'drift over stairwell'
+    def continuous(rects,bounds):
+        for a,b,c,d in cuts:
+            assert all(x>=c or u<=a or z>=d or v<=b for x,z,u,v in rects), 'covered stairs'
+        gaps=list(uncovered(bounds,rects+cuts))
+        assert not gaps, ('missing snowfield support',gaps)
     for boxes in (scene['colliders'] + extras['colliders'], world['colliders']):
         fields = [c for c in boxes if c['name'] in ('Outer snowfield','Inner snowfield')]
         assert all(top(c) == plain for c in fields)
-        gaps = list(uncovered(world['bounds'], [floor_rect(c) for c in fields]))
-        assert not gaps, ('missing snowfield support', gaps)
+        continuous([floor_rect(c) for c in fields], world['bounds'])
     # Verify the actual visible base spans the same rectangle.
     name = '19 | Winter horizon'
     base = [tri for material,tri in estate(lambda n:n == name)[name]
@@ -53,9 +78,10 @@ def check_floors(world, extras, plain):
     xs,zs = zip(*corners)
     assert len(set(xs)) == len(set(zs)) == 2
     assert min(xs) <= x0 < x1 <= max(xs) and min(zs) <= z0 < z1 <= max(zs)
+    continuous(extras['surface'], (min(xs),min(zs),max(xs),max(zs)))
     diagonal = set(base[0]).intersection(base[1])
     assert len(diagonal)==2 and all(len({p[i] for p in diagonal})==2 for i in (0,2))
-    print(f'{(x1-x0)*(z1-z0):,} m² estate base covered on client and server at {plain} m.')
+    print(f'{(x1-x0)*(z1-z0):,} m² base and {len(cuts)} stairways covered on client and server.')
 
     quest = world['quest']
     assert quest['colliders'] == read('Mod/Quest/wing.json')['colliders']
@@ -146,6 +172,67 @@ def check_clearances(world, meshes, layout):
     print('All signpost bases and pond rim samples clear of raised banks.')
 
 
+def check_boiler(world):
+    # A walking capsule can bridge a gap under a sliding panel. Check every
+    # floor seam across its full width, including the recess below the door.
+    places = read('Mod/Places/places.json')
+    boiler, = [site for site in places['places'] if site['id']=='boiler']
+    lock = boiler['route']['lock']
+    assert lock == world['boiler'] and lock['travel'] >= lock['size'][2]
+    _,_,z = lock['wall']
+    half = lock['size'][2]/2
+    rects = [floor_rect(box) for box in world['colliders']
+             if box['name'].startswith('Places boiler ') and top(box)==-3.65]
+    gaps = list(uncovered((-5.8,round(z-half,5),6.8,round(z+half,5)),rects))
+    assert not gaps, ('gap in the secret passage',gaps)
+    stars = lock['stars']
+    roof, = [site for site in places['places'] if site['id']=='rooftops']
+    assert stars['lens'] == roof['route']['eyepiece']
+    assert len(boiler['route']['planets']) == len(stars['start']) == len(stars['target']) == 3
+    assert all(0 <= i < 8 for i in stars['start']+stars['target'])
+    assert stars['start'] != stars['target']
+    assert stars['travel'] >= stars['size'][1]
+    x,_,z = stars['wall']
+    half = stars['size'][0]/2
+    gaps = list(uncovered((round(x-half,5),z-1,round(x+half,5),z+2.4),rects))
+    assert not gaps, ('gap in the star door threshold',gaps)
+    line = stars['line']
+    x,_,z = line['wall']
+    half = line['size'][2]/2
+    assert line['travel'] >= line['size'][1]
+    gaps = list(uncovered((-3.1,round(z-half,5),x+1.32,round(z+half,5)),rects))
+    assert not gaps, ('gap through the moon shutter or ticket hall',gaps)
+    for key in ['lever','bell']:
+        a,h,b = line[key]
+        assert not list(uncovered((a-.29,b-1.02,a+.29,b-.5),rects)), ('unreachable console',key)
+    # Geometry must allow the fixed twelve-second timetable to decelerate
+    # to the stop and leave enough space for the outside wheel flange.
+    from math import pi
+    paths = boiler['route']['miniature']
+    r,curve,lead = (paths[k] for k in ('radius','curve','lead'))
+    distance = lead + curve*pi/2 + r - curve
+    assert 0 < curve < r and 2.4 < distance/(r*pi/6) < 4.8
+    assert abs(lead+curve+boiler['route']['railCentre'][2]-paths['platform'][2]+.491) < .001
+    ride = line['ride']
+    assert paths['clockAt'] == ride['clock']
+    assert len(paths['tickets']) == 2 and all(paths['night'][k] for k in
+        ('engine','coach','route','hour','rod','blind','seal'))
+    x,y,z = ride['platform']
+    assert not list(uncovered((x-1.1,z-1.1,x+1.1,z+.35),rects)), 'boarding platform floor'
+    assert abs(y+2.8)<.001 and ride['spacing']>.4
+    assert ride['dock'][0]==x and ride['dock'][2]-z>2.
+    assert 0 < ride['approach'] < ride['duration'] and ride['boarding']>0
+    stop = ride['village']
+    assert len(stop['birds']) == len(paths['village']['birds']) == 3
+    assert all(paths['village'][part] for part in ('bell','shade','dance','town'))
+    assert not list(uncovered((-9.95,-9.24,7.36,4.08),rects)), 'gaps in village floor'
+    gx,gy,gz = stop['platform']
+    assert gx == x and gy == y and 2.4<ride['dock'][2]+2*ride['radius']-gz<2.9
+    for a,h,b in stop['birds']:
+        assert not list(uncovered((a-.42,b+.5,a+.42,b+4),rects)), 'gap between square and workbench'
+    print('Valve anchors, sky chart, rails, thresholds, both platforms, village floor and three songbird houses verified.')
+
+
 if __name__=='__main__':
     world = read('Server/data/cabaret.json')
     layout = read('Mod/Grounds/layout.json')
@@ -158,3 +245,4 @@ if __name__=='__main__':
         if part.get('snow') or part is deck:
             surface(part,layout['ground'],len(world['express_path']))
     check_clearances(world,meshes,layout)
+    check_boiler(world)

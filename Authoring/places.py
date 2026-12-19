@@ -1,6 +1,8 @@
 """Places to find off the paths (2.25): the lineman's lodge in the north-west grove, and what goes with it.
 
     python3 Authoring/places.py
+    python3 Authoring/paint_routes.py   # also rebuilds Owl Post, rooftop and underground artwork
+    python3 Authoring/paint_village.py  # also rebuilds the train and village artwork
 
 Writes Mod/Places/places.json. Everything in it is in the map's own measure (Server/data/cabaret.json, the venue's local
 space on the client: x east, y up, z north) so that the client draws and collides with exactly what the server collides
@@ -929,13 +931,20 @@ def write_layout(places):
     json.loads(s); path.write_text(s)
 
 
-def main():
+def draw_parts(shape):
+    return [dict(material=m, vertices=p['v'], normals=p['n'], uv=p['uv'], triangles=p['t'])
+            for m, p in sorted(shape.parts.items())]
+
+
+def main(bake=None, bake_routes=None):
+    from owlpost import owlpost
+    from routes import boiler, rooftops
+    from passage import CUTS
     places = [lodge(), wagon(), grotto(), belfry(), greenhouse()]
     out = dict(note='Authoring/places.py writes this; Server/export_map.py and Mod/Places.cs read it.', places=[], colliders=[], meshes=[], flat=[])
-    for P in places:
-        parts = []
-        for m, p in sorted(P.shape.parts.items()):
-            parts.append(dict(material=m, vertices=p['v'], normals=p['n'], uv=p['uv'], triangles=p['t']))
+    out['cuts'] = CUTS
+    for P in places + [owlpost(), boiler(), rooftops()]:
+        parts = draw_parts(P.shape)
         tris = sum(len(p['triangles']) for p in parts)
         allv = [v for p in parts for v in p['vertices']]
         lo = [min(v[i] for v in allv) for i in range(3)]; hi = [max(v[i] for v in allv) for i in range(3)]
@@ -944,6 +953,14 @@ def main():
                                   sounds=P.sounds, notes=P.notes, fire=P.fire, door=P.door, lantern=P.lantern,
                                   meshes=[m['name'] for m in P.meshes], icicles=P.icicles, reverb=P.reverb, bell=P.bell,
                                   lamp=P.lamp, models=P.models))
+        # Keep the authored interaction centres independent of the roof bounds.
+        site = out['places'][-1]
+        if P.id == 'lodge': site['centre'] = [-40.5833, 1.485, 17.1158]
+        if P.id == 'wagon': site['centre'] = [36.7955, .9568, -59.1947]
+        if P.id == 'owlpost':
+            site['owl'] = dict(pivot=r3(P.F.p(P.perch)), head=draw_parts(P.head), delivery=P.delivery, lamps=P.lamps, signs=P.signs)
+        if hasattr(P, 'route'):
+            site['route'] = P.route
         out['colliders'] += P.colliders; out['meshes'] += P.meshes
         if P.flat: out['flat'].append(P.flat)
         print(P.id, len(parts), 'materials', tris, 'triangles', len(P.colliders), 'boxes', len(P.meshes), 'meshes', 'bounds', r3(lo), r3(hi))
@@ -951,6 +968,30 @@ def main():
         F = P.F
         for kind, at, size, mass, turn in P.loose:
             print('  loose', kind, r3(F.p([at[0], at[1] or 0, at[2]])), size, mass, turn)
+    routes = {site['id']: site['route'] for site in out['places'] if 'route' in site}
+    routes['boiler']['lock']['stars']['lens'] = routes['rooftops']['eyepiece']
+    # The atlas bundles already contain these meshes. Keep the counts here
+    # for map checks without asking the game to parse the same art a second time.
+    line = routes['boiler']['miniature']
+    from surface_overlap import trim_parts
+    for site in out['places']:
+        if site['id'] not in routes and 'owl' not in site:
+            trim_parts(site['parts'], site['id'], inline=True)
+    for group, keys in [('night', ('route','engine','coach','rod')), ('village', ('town','bell','dance','shade'))]:
+        for key in keys:
+            trim_parts(line[group][key], key)
+    for parts in line['village']['birds']:
+        trim_parts(parts, 'songbird')
+    if bake:
+        bake(line)
+    def count(parts):
+        return sum(len(p['triangles']) for p in parts)
+    for group,keys in [('night', ('route','engine','coach','rod')), ('village', ('town','bell','dance','shade'))]:
+        for key in keys:
+            line[group][key] = count(line[group][key])
+    line['village']['birds'] = [count(parts) for parts in line['village']['birds']]
+    from route_art import collect
+    collect(out['places'], bake_routes)
     write_props(places)
     write_layout(places)
     OUT.parent.mkdir(exist_ok=True)

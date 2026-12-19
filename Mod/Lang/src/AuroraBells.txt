@@ -1,0 +1,30 @@
+=    Послушать шесть нот   •   Повторите их на пяти колоколах
+>    Hear six notes   •   Play them on five bells
+= Чай на крыше
+> Rooftop tea
+= Часы на крыше
+> Rooftop clock
+= Снежная лавка
+> Snow Shop
+= Крыльцо Совиной почты
+> Owl Post porch
+= Арка у лестницы почты
+> Owl Post stair arch
+=    Слушать
+>    Listen
+=    Позвонить   •   Разбудите Сову рассвета
+>    Ring   •   Wake the Dawn Owl
+= Тайна открыта   •   Загляните под окно лавки
+> Secret found   •   Look below the shop window
+= Другая нота   •   Сыграйте\u0020
+> Wrong note   •   Try\u0020
+=    Звон   •\u0020\u0020\u0020
+>    Ring   •\u0020\u0020\u0020
+= Сыграйте мелодию Совы на колоколах\u0020\u0020\u0020
+> Play the owl’s song on the bells\u0020\u0020\u0020
+= На ставнях сова. Найдите ключ у подзорной трубы
+> An owl on the shutters. Find the key by the telescope
+= Тайна открыта   •   Карусель северного сияния
+> Secret found   •   Aurora Carousel
+=    Завести карусель северного сияния
+>    Wind the Aurora Carousel

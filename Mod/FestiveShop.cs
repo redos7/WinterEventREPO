@@ -295,6 +295,7 @@ namespace StarlightCabaret
                     if(kind==0)goods.transform.localRotation=Quaternion.Euler(0,0,180);
                     goods.transform.localScale=Vector3.one*DisplayScale;
                     goods.transform.localPosition=DisplayFeet[row,kind]-Vector3.up*(bottom*DisplayScale);
+                    StallJoinery.DressSample(goods.transform,kind,bottom);
                     displayGoods[row,kind]=goods;
                 }
                 BuildSockets(rack);
