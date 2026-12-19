@@ -1231,6 +1231,15 @@ impl Room {
         self.revision += 1;
         Ok(())
     }
+    /// A transport timeout is not a request to step off a moving train.
+    /// Return only the current owner to safe ground, keeping the session alive.
+    pub(crate) fn release_silent_rider(&mut self, actor: i32) -> bool {
+        if actor <= 0 || !self.activities.berths.contains(&actor) || !self.players.contains_key(&actor) {
+            return false;
+        }
+        self.quest_to_hall(actor);
+        true
+    }
     pub fn leave(&mut self, actor: i32) -> Result<()> {
         self.festive_leave(actor);
         let p = self.players.remove(&actor).ok_or("not_joined")?;
@@ -1543,8 +1552,8 @@ impl Room {
         let origin = Vector::from_array(self.map.origin);
         let cars: Vec<_> = (0..crate::activities::TRAIN_CARS)
             .map(|car| {
-                let s = Activities::car_at(a.progress, car);
-                (track.at(s) + origin, track.frame(s))
+                let (center, turn) = track.coach(Activities::car_at(a.progress, car));
+                (center + origin, turn)
             })
             .collect();
         self.players.iter().any(|(actor, p)| {
@@ -3485,8 +3494,8 @@ mod train_timetable {
     }
     fn by_carriage(r: &Room, car: usize) -> Vector {
         let track = Track::new(&r.map);
-        let s = Activities::car_at(r.activities.progress, car);
-        track.at(s) + Vector::from_array(r.map.origin) + track.frame(s) * Vector::new(-2.6, 1.2, 0.)
+        let (center, turn) = track.coach(Activities::car_at(r.activities.progress, car));
+        center + Vector::from_array(r.map.origin) + turn * Vector::new(-2.6, 1.2, 0.)
     }
     fn home(r: &Room) -> bool {
         r.activities.speed == 0. && r.activities.idle(&r.map) && Track::new(&r.map).delta(r.activities.progress, 0.).abs() < 0.06
@@ -3611,8 +3620,8 @@ mod train_timetable {
         assert!(home(&r), "the lap was made");
         assert!(fastest <= ENVELOPE_SPEED + 0.01 && highest < 4.5, "the one on the line was shoved ({fastest:.2} m/s, {highest:.2} m up), not run over");
         r.action(1, Action::Disembark).unwrap();
-        let s = Activities::car_at(r.activities.progress, 0);
-        let deck = track.at(s) + origin + track.frame(s) * Vector::new(0., 1.95, 1.6);
+        let (center, turn) = track.coach(Activities::car_at(r.activities.progress, 0));
+        let deck = center + origin + turn * Vector::new(0., 1.95, 1.6);
         let due = r.activities.depart_at;
         assert!(due != 0);
         while r.tick + 1 < due {

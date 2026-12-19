@@ -30,8 +30,7 @@ namespace StarlightCabaret
             return Vector3.Lerp(Point(i),Point(i+1),(s-distance[i])/(distance[i+1]-distance[i]));
         }
         public Vector3 Heading(float s)=>(At(s+.55f)-At(s-.55f)).normalized;
-        // The Event Server raises each carriage with the track but keeps its floor
-        // horizontal (Track::frame). The hosted rigidbody also follows the grade.
+        // Short tangent for the engine, axles and fixed fixtures beside the line.
         public Quaternion Frame(float s)
         {
             var forward=At(s-.55f)-At(s+.55f);
@@ -39,13 +38,27 @@ namespace StarlightCabaret
             return Quaternion.LookRotation(forward,Vector3.up);
         }
         public Quaternion GradedFrame(float s)=>Quaternion.LookRotation(-Heading(s),Vector3.up);
+        // Span the two axles instead of pivoting the whole coach on a short
+        // tangent. Match Track::coach on the server, including its level floor.
+        internal const float CoachAxle=1.52f;
+        internal Pose Coach(float s,bool graded=false)
+        {
+            var front=At(s+CoachAxle);
+            var rear=At(s-CoachAxle);
+            var centre=(front+rear)*.5f;
+            centre.y=At(s).y;
+            var back=rear-front;
+            if(!graded)back.y=0;
+            return new Pose(centre,Quaternion.LookRotation(back,Vector3.up));
+        }
+        internal Pose Deck(float s,bool engine)=>engine?new Pose(At(s),Frame(s)):Coach(s);
         // Velocity of this point on the floor, including its turn over the last
         // physics tick. At the ends of the coach this differs from the centre.
-        public Vector3 FloorVelocity(float s,float pace,Vector3 local,float hz)
+        public Vector3 FloorVelocity(float s,float pace,Vector3 local,float hz,bool engine,Pose now)
         {
             if(pace==0)return Vector3.zero;
-            float before=s-pace/hz;
-            return ((At(s)-At(before))+(Frame(s)*local-Frame(before)*local))*hz;
+            var before=Deck(s-pace/hz,engine);
+            return ((now.position-before.position)+(now.rotation*local-before.rotation*local))*hz;
         }
         public float Project(Vector3 position,float previous)
         {

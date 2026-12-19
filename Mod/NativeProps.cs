@@ -349,14 +349,16 @@ namespace StarlightCabaret
             double transit=EventTransit(NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0);
             return Math.Min(now,eventClock+tick/(double)NativeCabaretClient.TickHz-transit)+buffer;
         }
-        static readonly StallCatClock catClock=new StallCatClock();
-        internal static double CatTickNow()=>catClock.Now(Time.realtimeSinceStartupAsDouble,NativeCabaretClient.TickHz);
-        internal static void ClockReset(){clocked=false;screenClocked=false;catClock.Reset();if(instance)instance.hand.Reset();}
+        // Shared by the train and the stall cat. Filter arrival jitter once per
+        // motion frame and include the estimated travel time to this client.
+        static readonly StallCatClock motionClock=new StallCatClock();
+        internal static double MotionTickNow()=>motionClock.Now(Time.realtimeSinceStartupAsDouble,NativeCabaretClient.TickHz);
+        internal static void ClockReset(){clocked=false;screenClocked=false;motionClock.Reset();if(instance)instance.hand.Reset();}
         internal static void Clock(ulong tick)
         {
             double arrival=Time.realtimeSinceStartupAsDouble;
-            if(!clocked)catClock.Reset();
-            catClock.Observe(tick,arrival,NativeCabaretClient.TickHz,NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0);
+            if(!clocked)motionClock.Reset();
+            motionClock.Observe(tick,arrival,NativeCabaretClient.TickHz,NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0);
             double offset=arrival-tick/(double)NativeCabaretClient.TickHz;
             ObserveEventClock(arrival,offset);
             double now=Time.unscaledTimeAsDouble,seen=now-tick/(double)NativeCabaretClient.TickHz,crept=clock+(now-clockAt)*.003;

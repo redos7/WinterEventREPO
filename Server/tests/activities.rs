@@ -1,6 +1,6 @@
 use red_native_world::physics::*;
 use red_native_world::{
-    activities::{Activities, Track},
+    activities::{Activities, Track, TRAIN_CARS},
     world::Map,
 };
 use serde_json::{Value, json};
@@ -283,13 +283,74 @@ fn train_motion_occupancy_and_restore_are_native() {
     assert!(a.board(&m, 2, Vector::ZERO, 0).is_err());
     a.direction = 0;
     a.speed = 0.;
-    let p = t.at(a.progress - 5.3) + Vector::Y * 1.3;
+    let p = t.coach(Activities::car_at(a.progress, 0)).0 + Vector::Y * 1.3;
     a.board(&m, 2, p, 0).unwrap();
     assert!(a.board(&m, 3, p, 0).is_err());
     a.speed = 1.;
     assert_eq!(a.release(2).unwrap_err(), "train_moving");
     a.restore();
     assert_eq!(a.berths, [0; 20]);
+}
+#[test]
+fn train_coach_canopies_clear_one_another_for_a_full_lap() {
+    let m = map();
+    let track = Track::new(&m);
+    // The full canopy envelope including the trim. The projected half-extent of a
+    // rectangle along a separating axis is the sum of the two projected edges.
+    let extent = |turn: Rotation, axis: Vector| {
+        1.055 * (turn * Vector::X).dot(axis).abs() + 2.20 * (turn * Vector::Z).dot(axis).abs()
+    };
+    // Every adjacent pair follows the same line. Sweep at 2 cm intervals, including the seam.
+    for i in 0..=(track.length / 0.02).ceil() as usize {
+        let progress = i as f32 * 0.02;
+        let s = Activities::car_at(progress, 0);
+        let (a, qa) = track.coach(s);
+        let (b, qb) = track.coach(Activities::car_at(progress, 1));
+        assert!((a.y - track.at(s).y).abs() < 1e-5 && (qa * Vector::Y).distance(Vector::Y) < 1e-5);
+        let gap = [qa * Vector::X, qa * Vector::Z, qb * Vector::X, qb * Vector::Z]
+            .into_iter()
+            .map(|axis| (b - a).dot(axis).abs() - extent(qa, axis) - extent(qb, axis))
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(gap > 0.05, "coach canopy gap {gap:.3} m at {s:.2} m");
+
+        // Inside a bend the decks can pinch a jumping player and launch them
+        // upward. Allow the 40 cm capsule and two 1 cm contact offsets per side.
+        let delta = Vector::new(b.x - a.x, 0., b.z - a.z);
+        let axis = delta.normalize();
+        let deck = |q: Rotation| {
+            0.81 * (q * Vector::X).dot(axis).abs() + 2.21 * (q * Vector::Z).dot(axis).abs()
+        };
+        let clearance = delta.length() - deck(qa) - deck(qb);
+        assert!(clearance > 0.44, "coach deck gap {clearance:.3} m at {s:.2} m");
+    }
+}
+#[test]
+fn express_holds_the_bend_limit_until_the_last_coach_clears_frost() {
+    let m = map();
+    let t = Track::new(&m);
+    let mut a = Activities { direction: 1, progress: t.south, ..Default::default() };
+    let mut cleared = [false; TRAIN_CARS + 1];
+    let (mut cruised, mut returned) = (false, false);
+    for tick in 1..red_native_world::ticks(100.) {
+        let before = a.speed;
+        a.step(&m, tick);
+        let acceleration = (a.speed - before) * red_native_world::TICK_HZ as f32;
+        assert!((-2.351..=1.251).contains(&acceleration));
+        for (deck, seen) in cleared.iter_mut().enumerate() {
+            let s = if deck == 0 { a.progress } else { Activities::car_at(a.progress, deck - 1) };
+            if (30.0..32.5).contains(&s) {
+                assert!(a.speed <= 2.66, "deck {deck} at {s} m, speed {}", a.speed);
+                *seen = true;
+            }
+        }
+        cruised |= (80.0..100.0).contains(&a.progress) && a.speed > 4.59;
+        if (260.0..271.0).contains(&a.progress) {
+            assert!(a.speed <= 3.11);
+            returned = true;
+        }
+        if a.idle(&m) { break; }
+    }
+    assert!(cleared.into_iter().all(|seen| seen) && cruised && returned && a.idle(&m));
 }
 #[test]
 fn express_reverser_is_operable_from_beside_the_handle() {

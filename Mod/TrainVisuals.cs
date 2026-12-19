@@ -5,15 +5,27 @@ namespace StarlightCabaret
     internal sealed class TrainVisuals : MonoBehaviour
     {
         const float WheelRadius=.441f, CrankRadius=.201f;
+        // Keep the clappers above the snow on the canopies, even where the line falls away.
+        internal const float BellScale=.60f;
         // Lip of the flue relative to the engine body, including the .174 m rail offset.
         internal static readonly Vector3 Chimney=new Vector3(0,3.415f,-1.449f);
         readonly Transform[,] wheels=new Transform[2,4];
-        readonly System.Collections.Generic.List<Transform> runningGear=new System.Collections.Generic.List<Transform>();
-        readonly Transform[] coachWheels=new Transform[4];
-        readonly System.Collections.Generic.List<Transform> trailingWheels=new System.Collections.Generic.List<Transform>();
+        readonly System.Collections.Generic.List<Coach> coaches=new System.Collections.Generic.List<Coach>();
+        sealed class Coach
+        {
+            internal readonly Transform body,link;
+            internal readonly Transform[] wheels=new Transform[4];
+            internal Coach(Transform car)
+            {
+                body=car;link=car.Find("Coach coupling");
+                var gear=car.Find("Running gear");
+                for(int i=0;i<4;i++)wheels[i]=gear.Find("Coach wheel "+i);
+            }
+        }
         float coachAngle;
-        readonly Transform[] rods=new Transform[2];
-        readonly Vector3[] centres=new Vector3[2];
+        readonly Transform[,] rods=new Transform[2,3];
+        readonly float[] driverZ=new float[4];
+        Mesh rodMesh,middleMesh;
         readonly Transform[] bells=new Transform[3];
         readonly float[] ringStart={-10,-10,-10};
         readonly bool[] approaching=new bool[3];
@@ -30,7 +42,6 @@ namespace StarlightCabaret
             var gear=new GameObject("Running gear").transform;
             gear.SetParent(parent,false);
             gear.localPosition=Vector3.up*height;
-            runningGear.Add(gear);
             return gear;
         }
         public void Bind(ExcursionTrain locomotive)
@@ -55,6 +66,16 @@ namespace StarlightCabaret
                 fixture.localPosition=Vector3.up*(name=="Express carriage lantern"?1.98f:.171f);
             }
             var drivers=Gear(engine,.174f+WheelRadius);
+            // Three pivoting links per side. The two outer links carry all four
+            // pin heads. The slimmer middle link slips underneath at each joint.
+            var rod=new ClockTower.Shape();
+            rod.Box("Bronze",Vector3.zero,new Vector3(.065f,.08f,1));
+            foreach(float end in new[]{-.5f,.5f})
+                rod.Ring("Brass",new Vector3(-.042f,0,end),Vector3.right,0,.066f,.084f,12);
+            rodMesh=rod.Bake("Express connecting rod",new[]{"Brass","Bronze"});
+            var middle=new ClockTower.Shape();
+            middle.Box("Bronze",Vector3.zero,new Vector3(.055f,.075f,1));
+            middleMesh=middle.Bake("Express middle link",new[]{"Bronze"});
             for(int s=0;s<2;s++)
             {
                 int side=2*s-1;
@@ -62,32 +83,33 @@ namespace StarlightCabaret
                 {
                     wheels[s,i]=transform.Find("Express wheel "+side+" "+i);
                     wheels[s,i].SetParent(drivers,true);
+                    driverZ[i]=wheels[s,i].localPosition.z;
                 }
-                rods[s]=transform.Find("Express side rod "+side);
-                rods[s].SetParent(drivers,true);
-                centres[s]=rods[s].localPosition;
+                var link=transform.Find("Express side rod "+side);
+                link.SetParent(drivers,false);
+                link.GetComponent<MeshFilter>().sharedMesh=rodMesh;
+                rods[s,0]=link;
+                for(int i=1;i<3;i++)rods[s,i]=Instantiate(link,drivers,false);
+                rods[s,1].GetComponent<MeshFilter>().sharedMesh=middleMesh;
+                rods[s,1].GetComponent<MeshRenderer>().sharedMaterials=new[]{link.GetComponent<MeshRenderer>().sharedMaterials[1]};
             }
             var axles=Gear(coach,.511f);
             for(int i=0;i<4;i++)
             {
                 var wheel=transform.Find("Coach wheel "+i);
                 wheel.SetParent(axles,false);
-                wheel.localPosition=new Vector3(i%2==0?-.59f:.59f,0,i<2?-1.52f:1.52f);
-                coachWheels[i]=wheel;
+                wheel.localPosition=new Vector3(i%2==0?-.59f:.59f,0,i<2?-ScenicTrack.CoachAxle:ScenicTrack.CoachAxle);
             }
             // The canopy, lantern, boards and coupling (2.25) go on before the copies are made, so every coach has them.
             try{TrainDress.Dress(coach,transform,true);}catch(System.Exception e){Debug.LogWarning("[Starlight Cabaret] Train dress unavailable: "+e.GetType().Name+" "+e.Message);}
             // Every further carriage is a copy of this dressed one; its wheels turn with the first's.
-            foreach(var car in train.Couple())
-            {
-                var gear=car.Find("Running gear");
-                runningGear.Add(gear);
-                for(int i=0;i<4;i++)trailingWheels.Add(gear.Find("Coach wheel "+i));
-            }
+            coaches.Add(new Coach(coach));
+            foreach(var car in train.Couple())coaches.Add(new Coach(car));
             int index=0;
             foreach(int marker in new[]{239,247,256})
             {
                 var bell=transform.Find("Crossing bell "+marker);
+                bell.localScale=Vector3.one*BellScale;
                 bells[index]=bell;
                 var voice=bell.gameObject.AddComponent<AudioSource>();
                 voice.playOnAwake=false;voice.spatialBlend=1;voice.minDistance=3;voice.maxDistance=25;
@@ -96,7 +118,7 @@ namespace StarlightCabaret
             }
             CreateExhaust();
             previous=train.TravelDistance;
-            SetGear();
+            SetGear(previous);
         }
         void CreateExhaust()
         {
@@ -145,29 +167,65 @@ namespace StarlightCabaret
         {
             if(steam && !steam.isPlaying)steam.Play();
         }
-        void SetGear()
+        static void Span(Transform link,Vector3 a,Vector3 b)
         {
+            var delta=b-a;
+            if(delta.sqrMagnitude<.000001f)return;
+            link.SetPositionAndRotation((a+b)*.5f,Quaternion.LookRotation(delta));
+            link.localScale=new Vector3(1,1,delta.magnitude);
+        }
+        // Sample the rails at each axle rather than extending the tangent of the
+        // deck. On the inside of the tightest turn that misses by half a metre.
+        void Axle(float s,float height,Transform left,Transform right,Quaternion spinLeft,Quaternion spinRight)
+        {
+            var yaw=transform.rotation*train.track.Frame(s);
+            var centre=transform.TransformPoint(train.track.At(s)+Vector3.up*height);
+            var halfGauge=yaw*Vector3.right*.59f;
+            left.SetPositionAndRotation(centre-halfGauge,yaw*spinLeft);
+            right.SetPositionAndRotation(centre+halfGauge,yaw*spinRight);
+        }
+        void SetGear(float progress)
+        {
+            var left=Quaternion.AngleAxis(-angle*Mathf.Rad2Deg,Vector3.right);
+            var right=Quaternion.AngleAxis(-angle*Mathf.Rad2Deg-90,Vector3.right);
+            float loco=train.DrawnEngine(progress);
+            for(int i=0;i<4;i++)
+                Axle(loco-driverZ[i],.174f+WheelRadius,wheels[0,i],wheels[1,i],left,right);
             for(int s=0;s<2;s++)
             {
-                float theta=angle+s*Mathf.PI*.5f;
-                var spin=Quaternion.AngleAxis(-theta*Mathf.Rad2Deg,Vector3.right);
-                for(int i=0;i<4;i++)wheels[s,i].localRotation=spin;
-                rods[s].localPosition=centres[s]+new Vector3(0,Mathf.Sin(theta),Mathf.Cos(theta))*CrankRadius;
+                var pin=new Vector3((2*s-1)*.137f,0,CrankRadius);
+                var a=wheels[s,0].TransformPoint(pin);
+                for(int i=1;i<4;i++)
+                {
+                    var b=wheels[s,i].TransformPoint(pin);
+                    // Face the brass caps outward on both sides.
+                    if(s==0)Span(rods[s,i-1],b,a);
+                    else Span(rods[s,i-1],a,b);
+                    a=b;
+                }
+            }
+            var turn=Quaternion.AngleAxis(coachAngle*Mathf.Rad2Deg,Vector3.right);
+            var buffer=engine.TransformPoint(0,.77f,2.55f);
+            for(int i=0;i<coaches.Count;i++)
+            {
+                var car=coaches[i];
+                if(!car.body.gameObject.activeSelf)continue;
+                float s=progress-ExcursionTrain.CarOffset(i);
+                Axle(s+ScenicTrack.CoachAxle,.511f,car.wheels[0],car.wheels[1],turn,turn);
+                Axle(s-ScenicTrack.CoachAxle,.511f,car.wheels[2],car.wheels[3],turn,turn);
+                if(car.link)Span(car.link,buffer,car.body.TransformPoint(0,.77f,-2.36f));
+                buffer=car.body.TransformPoint(0,.77f,2.36f);
             }
         }
         void LateUpdate()
         {
             if(train==null)return;
-            float distance=train.DistanceSince(previous);
-            previous=train.TravelDistance;
-            if(NativeCabaretClient.Active)
-                for(int i=0;i<runningGear.Count;i++)runningGear[i].localRotation=train.WheelPitch(i);
+            float progress=train.DrawnDistance;
+            float distance=train.track.Delta(previous,progress);
+            previous=progress;
             coachAngle=Mathf.Repeat(coachAngle-distance/.34f,Mathf.PI*2);
-            var turn=Quaternion.AngleAxis(coachAngle*Mathf.Rad2Deg,Vector3.right);
-            foreach(var wheel in coachWheels)wheel.localRotation=turn;
-            foreach(var wheel in trailingWheels)if(wheel)wheel.localRotation=turn;
             angle=Mathf.Repeat(angle+distance/WheelRadius,Mathf.PI*2);
-            SetGear();
+            SetGear(progress);
             if(Mathf.Abs(distance)<1.4f)
             {
                 // A beat of steam each 0.61 m of the drivers' travel; at rest the engine simmers (a slow wisp). The puffs
@@ -182,7 +240,7 @@ namespace StarlightCabaret
             for(int i=0;i<bells.Length;i++)
             {
                 bool near=(engine.position-bells[i].position).sqrMagnitude<75;
-                if(near && !approaching[i] && Mathf.Abs(distance)>.001f)
+                if(near && !approaching[i] && distance>0 && distance<1.4f)
                 {ringStart[i]=Time.time;if(CrossingBell)voices[i].PlayOneShot(CrossingBell);}
                 approaching[i]=near;
                 float age=Time.time-ringStart[i];
@@ -191,6 +249,8 @@ namespace StarlightCabaret
         }
         void OnDestroy()
         {
+            if(rodMesh)Destroy(rodMesh);
+            if(middleMesh)Destroy(middleMesh);
             if(steamMaterial)Destroy(steamMaterial);
             if(steamTexture)Destroy(steamTexture);
         }
