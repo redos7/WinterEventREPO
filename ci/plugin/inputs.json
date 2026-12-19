@@ -158,7 +158,7 @@
   "Mod/AuroraBells.cs": "a9aa40b987f3bc12635ff673b006357ac30e7263b829f42d87bcc00ab62cfd9e",
   "Mod/CabaretArrivalTrain.cs": "0898655fc11c447602be3d74ae9f60c38d5e531089d1c1ee51e9863d60b82307",
   "Mod/CabaretCartography.cs": "2185e4a2f62a5b61d829f7acbae25a3bafc7405da04fde135c35e133dd2baf65",
-  "Mod/CabaretDrinks.cs": "791b0c8db70184628b0e823d7ef28196501c71ff466c02c7cd800aa9f21fb9e5",
+  "Mod/CabaretDrinks.cs": "8793805b7606f2d05ccbede249254947fb24a260c4eb0a20deb3542626efe026",
   "Mod/CabaretFittingPreview.cs": "e4887350a17bab7a13a19f54599499912342e18dc655576467fdd29987258b28",
   "Mod/CabaretFootfalls.cs": "de0ad09751282cf63e6bad1a8404043302cab3a923b4036fd0be6e31b636ba81",
   "Mod/CabaretJoinButton.cs": "1b7a4c9e489e92aee7c1306217abb1918d6429959105266eb0d41502c6dfad25",
@@ -197,9 +197,9 @@
   "Mod/DjLampPalette.cs": "9742b59f6988b8f4e93eda6ee21697737eaf49ef3dc8e5791b8df690c9cb945d",
   "Mod/DjLights.cs": "d80058459c525e15a8f591c575fb87f08d8d2b7c2bb90d4225057f8f4672bcfd",
   "Mod/DjMixer.cs": "49adf2518d74da9f7c1ac9761eaa418ad09d3d32bbe916092cf4a83912fab913",
-  "Mod/DrinkLiquid.cs": "ebe99b5c90bb6b7c9e055034755d2b980bd2d4f9666b6e74c6fe6b87184ad64f",
-  "Mod/DrinkLiquidShape.cs": "3a1e995a2504c08780dbc6c53b6b4d6af6a25ee8f9094c45630c03d8fd0c2f5f",
-  "Mod/DrinkModels.cs": "226520563ed3981168ec97c6a6d396b6790b7da8d5c94e0469b4f9d195848106",
+  "Mod/DrinkLiquid.cs": "f81a06c968446d5fec8e7799e4b38aadc9f9985dc04490d769338c48ffb2349f",
+  "Mod/DrinkLiquidShape.cs": "04ec9dbd68d1ee83378e7c9c7cffb9c00fe6def4d49c7a0a5722ef04744d6504",
+  "Mod/DrinkModels.cs": "d47a0b0f95d844f1007134ba7df625e0f3cc3f1fbb39880acfb7e0473334fa2b",
   "Mod/Drinks/Berry.glb": "5bb577f3d305616942b554f2a9fb2bf0cab4220c3463a7984f8c3f2c94c1ca09",
   "Mod/Drinks/Cocoa.glb": "f3aedb0122478a700dd2c35edced1affbb169b3a8307faa5fd426c6f99fed5a2",
   "Mod/Drinks/Latte.glb": "24f5280a83021aeea067193a45743875abbb001600223329544b0fcaab70ae9a",
@@ -397,7 +397,7 @@
   "Mod/NativeMotionPrediction.cs": "8938e57dce73f826e34d2d70e56638e03fb9aecbb0ec6eae7fc302d15dd23069",
   "Mod/NativeMovementMotor.cs": "68c76a7d6e07abf520c52615054d31abd8d15e4672f689a3a173a61156281e2f",
   "Mod/NativePresence.cs": "502f67a2c13a05d1a962c1f8f540d90f23959611677fe398684836052e01e8f9",
-  "Mod/NativeProps.cs": "56c2090b4143385673f57e6067806b645cdb3b975396a8d4c7534643664ffcf3",
+  "Mod/NativeProps.cs": "6e666065638d2a7aae772c3c8476782e8d824cd2bc1a3d4cb127feb91640e63d",
   "Mod/NativeSpeechMeter.cs": "932b08c121573eec254552169f9f1c4728c1151661e8b7e47c6970a2f1576a92",
   "Mod/NativeStockMotor.cs": "4354a0b2c588950de84f117ceaf8e932fd6c9e5acf650ffefcd4e4920a5c8f56",
   "Mod/NativeVoicePresentation.cs": "cf4dc9b6a78288a71f8116df611440b656a60fae1c78191b0df782a6ac5f5e80",
@@ -568,5 +568,5 @@
   "Players/Christmas/Vesper.glb": "3a211a71462e78608bb71e6098ba20dd507119512b0f8aaae64dbd7ab896c2bf",
   "Players/Christmas/VinylDJ.glb": "7fb54bdffe3e7934a6bfca82d4728316427afbfc24cd581efd2f64fcc81b2fca",
   "Players/Christmas/Yelena.glb": "54494302892fdf4da6ea80f987a2fc27ba0433e137bdf890171a2ef28062c9fc",
-  "ci/plugin/StarlightCabaret.dll": "4c1d38abe5274d07c99687768d97a66d43324cbe767ed3f13d172df93d4fe1d0"
+  "ci/plugin/StarlightCabaret.dll": "79ca4e6543f9970479499a59ee3ec46593b57fcd76cea31e28fe4a14a0151f56"
 }
