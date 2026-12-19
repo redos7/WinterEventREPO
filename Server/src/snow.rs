@@ -417,6 +417,13 @@ struct Snow {
     pushes: BTreeMap<i32, (Vector, u32)>,
 }
 
+/// (2.41) Snow under a roof: half-metre cells of the map (x and z times 2, floored), each with its snow's height(s).
+#[derive(Clone, Default)]
+pub struct SnowRoofs {
+    pub cells: std::collections::HashMap<(i32, i32), Vec<f32>>,
+}
+/// How far above or below a roofed cell's snow a foot still counts as on it (the client's SnowPrints.RoofReach).
+pub const SNOW_ROOF_REACH: f32 = 0.75;
 impl Map {
     /// The lumps as props, after the cups.
     fn lay_snow(&mut self) {
@@ -444,11 +451,33 @@ impl Map {
         self.props.iter().skip(self.first_lump).take_while(|p| p.kind == "snow_lump").count()
     }
     /// Whether a point with its foot at this height (in the world) is on snow one can pack or roll on:
-    /// the flat of a field, or the top of a drift or of the embankment over it.
+    /// the flat of a field, or the top of a drift or of the embankment over it; not under a roof (2.41).
     pub fn snowy(&self, x: f32, foot: f32, z: f32) -> bool {
+        self.snow_ground(x, foot, z) && !self.roofed(x, foot, z)
+    }
+    /// The ground that is snow, roofed over or not.
+    pub fn snow_ground(&self, x: f32, foot: f32, z: f32) -> bool {
         let (lx, ly, lz) = (x - self.origin[0], foot - self.origin[1], z - self.origin[2]);
         let drift = self.drifts.top(lx, lz).is_some_and(|top| (ly - top).abs() < 0.2);
         self.snow.iter().any(|g| lx >= g.min[0] && lx <= g.max[0] && lz >= g.min[1] && lz <= g.max[1] && ((ly - g.top).abs() < 0.14 || drift)) && !self.icy(x, foot, z)
+    }
+    /// (2.41) Whether a point is on snow under a roof (the snow shed over the line, the south wing's eaves, the bridges
+    /// over the creek, the station canopy's edge, the lodge, the greenhouse, the wrecked boxcar): no snow falls there, so
+    /// none is packed or grows there. The same cells and the same reach as the client's SnowPrints.Covered, which
+    /// leaves no mark there and offers no snowball (Server/data/snow_roofs.json).
+    pub fn roofed(&self, x: f32, foot: f32, z: f32) -> bool {
+        let (lx, ly, lz) = (x - self.origin[0], foot - self.origin[1], z - self.origin[2]);
+        self.roofs.cells.get(&((lx * 2.).floor() as i32, (lz * 2.).floor() as i32)).is_some_and(|ys| ys.iter().any(|y| (ly - y).abs() < SNOW_ROOF_REACH))
+    }
+    pub(crate) fn lay_roofs(&mut self) {
+        let data: Value = serde_json::from_slice(include_bytes!("../data/snow_roofs.json")).unwrap_or(Value::Null);
+        let mut roofs = SnowRoofs::default();
+        for c in data["cells"].as_array().into_iter().flatten() {
+            if let (Some(x), Some(z), Some(y)) = (c[0].as_i64(), c[1].as_i64(), c[2].as_f64()) {
+                roofs.cells.entry((x as i32, z as i32)).or_default().push(y as f32);
+            }
+        }
+        self.roofs = roofs;
     }
     /// The tops of the meshes that are snow, drawn onto a grid seen from above (the highest where they overlap).
     pub(crate) fn lay_drifts(&mut self) {
@@ -1564,6 +1593,81 @@ mod snow_regression {
         assert_eq!(s["snow"]["lumps"][SNOW_LUMPS - 1], json!([25, 0, -1]), "in stock");
         assert_eq!(s["snow"]["men"].as_array().unwrap().iter().filter(|m| !m.is_null()).count(), men.len());
         assert_eq!(r.prop_defs()[r.map.first_lump]["kind"], "snow_lump");
+    }
+    /// (2.41) The client's verdict (SnowPrints.Covered, from the data it ships with) for every snow cell of the probe's
+    /// half-metre audit grid that it calls roofed: `ix,iz,y` (tests/data/snow_roofs_client.txt, written by the steps audit).
+    fn client_roofed() -> Vec<(i32, i32, f32)> {
+        include_str!("../tests/data/snow_roofs_client.txt").lines().filter_map(|l| {
+            let mut f = l.split(',').map(str::trim);
+            Some((f.next()?.parse().ok()?, f.next()?.parse().ok()?, f.next()?.parse().ok()?))
+        }).collect()
+    }
+    #[test]
+    fn the_world_packs_no_snow_where_the_client_says_it_lies_under_a_roof_and_vice_versa() {
+        let m = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let client = client_roofed();
+        let cells: std::collections::HashSet<(i32, i32)> = client.iter().map(|c| (c.0, c.1)).collect();
+        assert!(client.len() > 400, "the client calls {} cells roofed", client.len());
+        // Every cell the client calls roofed: the world refuses it (and it is a cell of the shared data).
+        for &(ix, iz, y) in &client {
+            let at = m.point([(ix as f32 + 0.5) * 0.5, y, (iz as f32 + 0.5) * 0.5]);
+            assert!(m.roofed(at.x, at.y, at.z) && !m.snowy(at.x, at.y, at.z), "client roofed, world not: {ix},{iz} at {y}");
+        }
+        // Every cell the world calls roofed is one the client calls roofed.
+        for (&(ix, iz), ys) in &m.roofs.cells {
+            assert!(cells.contains(&(ix, iz)), "world roofed, client not: {ix},{iz} at {ys:?}");
+        }
+        // And on a half-metre grid over the whole estate, at the height of each snow there: the open snow stays snow.
+        let (mut open, mut roofed) = (0, 0);
+        for ix in (m.bounds[0] * 2.) as i32..(m.bounds[2] * 2.) as i32 {
+            for iz in (m.bounds[1] * 2.) as i32..(m.bounds[3] * 2.) as i32 {
+                let (lx, lz) = ((ix as f32 + 0.5) * 0.5, (iz as f32 + 0.5) * 0.5);
+                let tops: Vec<f32> = m.drifts.top(lx, lz).into_iter().chain(m.snow.iter().filter(|g| lx >= g.min[0] && lx <= g.max[0] && lz >= g.min[1] && lz <= g.max[1]).map(|g| g.top)).collect();
+                for y in tops {
+                    let at = m.point([lx, y, lz]);
+                    if !m.snow_ground(at.x, at.y, at.z) { continue; }
+                    let world_no = !m.snowy(at.x, at.y, at.z);
+                    assert_eq!(world_no, cells.contains(&(ix, iz)) && m.roofed(at.x, at.y, at.z), "cell {ix},{iz} at {y}");
+                    if world_no { roofed += 1 } else { open += 1 }
+                }
+            }
+        }
+        eprintln!("ROOFS client {} cells, world {} cells; grid: open snow {open}, roofed {roofed}", client.len(), m.roofs.cells.len());
+        assert!(roofed > 200 && open > 20000, "open {open} roofed {roofed}");
+    }
+    /// A room with one guest stood at a map point.
+    fn stood(at: [f32; 3]) -> Room {
+        let mut map: Value = serde_json::from_slice(include_bytes!("../data/cabaret.json")).unwrap();
+        map["arrivals"][0] = json!(at);
+        let mut r = Room::new("snow".into(), Arc::new(Map::read(&serde_json::to_vec(&map).unwrap()).unwrap()), 1).unwrap();
+        r.open = true;
+        r.join(1, "guest".into()).unwrap();
+        for _ in 0..crate::ticks(2.) {
+            r.step();
+        }
+        r
+    }
+    #[test]
+    fn no_snowball_is_packed_under_the_snow_shed_or_the_eaves_but_one_is_just_outside() {
+        let m = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let mut cells: Vec<(i32, i32, f32)> = client_roofed();
+        // (under the snow shed: the drift over the line, a metre and more up; under the south wing's eaves: the courtyard)
+        cells.sort_by(|a, b| b.2.total_cmp(&a.2));
+        let shed = cells.iter().find(|c| c.2 > 1.).copied().expect("a shed cell");
+        let eaves = cells.iter().filter(|c| c.2.abs() < 0.05 && c.1 > -32 && c.1 < -26).min_by_key(|c| c.0.abs()).copied().expect("an eaves cell");
+        for (name, (ix, iz, y)) in [("shed", shed), ("eaves", eaves)] {
+            let at = [(ix as f32 + 0.5) * 0.5, y + 0.9, (iz as f32 + 0.5) * 0.5];
+            let mut r = stood(at);
+            let p = &r.players[&1];
+            let feet = r.physics.bodies[p.body].translation().y - p.half();
+            assert!(p.grounded && (feet - m.point([0., y, 0.]).y).abs() < 0.3, "{name}: stood on the roofed snow at {y} (feet {feet})");
+            assert_eq!(r.action(1, Action::SnowMake).unwrap_err(), "no_snow_here", "{name} {ix},{iz}");
+        }
+        // Out from under the eaves, on the courtyard's open snow: packed as ever.
+        let open = (eaves.0, eaves.1 - 8);
+        assert!(!cells.iter().any(|c| c.0 == open.0 && c.1 == open.1));
+        let mut r = stood([(open.0 as f32 + 0.5) * 0.5, 0.6, (open.1 as f32 + 0.5) * 0.5]);
+        r.action(1, Action::SnowMake).expect("open snow beside the eaves");
     }
     #[test]
     fn a_snowball_is_packed_out_of_doors_and_grows_as_it_rolls() {
