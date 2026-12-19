@@ -180,6 +180,8 @@ namespace StarlightCabaret
         {
             if(t<nextFrame)return;
             nextFrame=t+1/36f;
+            // Keep scheduling local so a clock reset never stalls updates.
+            if(CabaretNetwork.Online)t=EstateCue.LightSeconds;
             moon.localRotation=VenueSky.MoonPose;
             // Capture only after the venue is visible, above its roof; amortize six faces.
             if(Time.unscaledTime>=nextReflection&&(reflectionRender<0||reflection.IsFinishedRendering(reflectionRender))){reflectionRender=reflection.RenderProbe();nextReflection=Time.unscaledTime+20f;}

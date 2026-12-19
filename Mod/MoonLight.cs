@@ -126,7 +126,7 @@ namespace StarlightCabaret
             if (mesh == null || !beamRenderer) return;
             beamRenderer.enabled = wanted;
             if (!wanted) return;
-            float t = Time.time; var eye = transform.InverseTransformPoint(cam.transform.position);
+            float t = EstateCue.LightSeconds; var eye = transform.InverseTransformPoint(cam.transform.position);
             for (int i = 0; i < beams.Length; i++)
             {
                 var beam = beams[i]; Vector3 from = beam.From, to = beam.To, axis = (to - from).normalized;

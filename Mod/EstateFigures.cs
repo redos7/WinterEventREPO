@@ -83,18 +83,18 @@ namespace StarlightCabaret
             return (t,alert)=>{
                 // The miniature has its own clock. Petting the courtyard fox
                 // must not change its tail, and a late join needs the full pose.
-                float age=greet?t-foxTime:t;
+                float age=greet?foxAge:t;
                 float pleased=greet?Pulse(age,1.65f):alert;
                 float blink=Mathf.Max(Pulse(t%3.8f,.18f),greet?Pulse(age,.76f):0);
                 bones[4].localScale=V(1,1-.84f*blink,1);
                 float look=12*Mathf.Sin(t*1.4f);
-                if(greet){
+                if(greet && !CabaretNetwork.Online){
                     var delta=Quaternion.Inverse(fox.localRotation)*(visitor-foxAt);
                     float toward=Mathf.Clamp(Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,-32,32);
                     look=Mathf.Lerp(look,toward,alert);
                 }
                 var target=Quaternion.Euler(3*Mathf.Sin(t*2)-9*alert-5*pleased,look,pleased*11);
-                head.localRotation=greet || !CabaretNetwork.Online?
+                head.localRotation=!CabaretNetwork.Online?
                     Quaternion.Slerp(head.localRotation,target,1-Mathf.Exp(-10*Time.deltaTime)):target;
                 paw.localRotation=Quaternion.Euler(-24*pleased,0,3*pleased);
                 paw.localPosition=SitJoints[3]+Y*(.048f*pleased);
@@ -102,7 +102,6 @@ namespace StarlightCabaret
             };
         }
         readonly Vector3 foxAt=V(6.66f,0,-19.12f);
-        float foxTime=-10;
         void Courtyard()
         {
             var court=Room("Sleigh",foxAt);
@@ -117,10 +116,12 @@ namespace StarlightCabaret
                 Lantern(stakes,p+Y*2.84f,.33f);
             }
             Mount(court,"Festoon end posts",O,stakes);
-            scenes.Add((court,t=>{
-                float delighted=Pulse(t-foxTime,2.8f);
-                fox(t,Mathf.Max(Mathf.Clamp01(3-Vector3.Distance(foxAt,visitor)),delighted));
-                Show(wink,delighted>0);wink.localScale=Vector3.one*delighted;wink.localRotation=Quaternion.Euler(0,t*87,0);
+            scenes.Add((court,_=>{
+                float delighted=Pulse(foxAge,2.8f);
+                // Only a solo visitor can be used as an unambiguous gaze target.
+                float alert=CabaretNetwork.Online?delighted:Mathf.Max(Mathf.Clamp01(3-Vector3.Distance(foxAt,visitor)),delighted);
+                fox(RoomSeconds,alert);
+                Show(wink,delighted>0);wink.localScale=Vector3.one*delighted;wink.localRotation=Quaternion.Euler(0,foxAge*87,0);
             }));
         }
     }

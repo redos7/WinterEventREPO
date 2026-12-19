@@ -51,7 +51,7 @@ namespace StarlightCabaret
         internal static float Beat => HallMusic.Glow / HallMoves.GlowMax;
         float beat;
         internal static int PoolCount => instance ? instance.pools.Length : 0;
-        internal static int StrandProgramme => Mathf.FloorToInt(Time.time / StrandEach) % 5;
+        internal static int StrandProgramme => Mathf.FloorToInt(EstateCue.LightSeconds / StrandEach) % 5;
         const float StrandEach = 22f;
         internal static int Count => instance ? instance.lamps.Length : 0;
         static FestiveLights instance;
@@ -433,7 +433,7 @@ namespace StarlightCabaret
                 foreach (var (paint, emission) in treePaints)
                     if (paint) paint.SetColor("_EmissionColor", emission * Mathf.Lerp(.12f, 1, treeLevel));
             }
-            float t = Time.time; Vector3 eye = cam.transform.position, right = cam.transform.right, up = cam.transform.up, home = transform.position;
+            float t = EstateCue.LightSeconds; Vector3 eye = cam.transform.position, right = cam.transform.right, up = cam.transform.up, home = transform.position;
             float starPulse = .86f + .14f * Mathf.Sin(t * 1.7f) + .05f * Mathf.Sin(t * 4.3f);
             // The music's lift, already eased (HallMusic): no flash.
             HallMusic.Tick(); beat = Beat;

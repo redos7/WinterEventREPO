@@ -60,12 +60,17 @@ namespace StarlightCabaret
         void Project(Reflections r,Vector3 source,Vector3 target,Color tint,float power,float cone,float roll=0)
         {
             var l=r.projector;
-            float distance=(visitor-target).magnitude;
+            float distance=(r.eye-target).magnitude;
             l.enabled=distance<7.8f;
             if(!l.enabled)return;
             var ray=target-source;
             l.transform.localPosition=source;
-            l.transform.localRotation=Quaternion.LookRotation(ray,Mathf.Abs(ray.y)>ray.magnitude*.95f?Z:Y)*Quaternion.AngleAxis(roll,Z);
+            // Fix the cookie's zero angle explicitly. The steep icehouse ray
+            // gave different roll bases on two players (about 21.6 degrees).
+            float horizontal=Mathf.Sqrt(ray.x*ray.x+ray.z*ray.z);
+            float yaw=horizontal<.0001f?0:Mathf.Atan2(ray.x,ray.z)*Mathf.Rad2Deg;
+            float pitch=-Mathf.Atan2(ray.y,horizontal)*Mathf.Rad2Deg;
+            l.transform.localRotation=Quaternion.Euler(pitch,yaw,roll);
             l.color=tint;
             l.spotAngle=cone;
             l.range=ray.magnitude*1.45f;

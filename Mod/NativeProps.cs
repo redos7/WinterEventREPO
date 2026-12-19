@@ -353,13 +353,37 @@ namespace StarlightCabaret
         // motion frame and include the estimated travel time to this client.
         static readonly StallCatClock motionClock=new StallCatClock();
         internal static double MotionTickNow()=>motionClock.Now(Time.realtimeSinceStartupAsDouble,NativeCabaretClient.TickHz);
+        // The transport averages ping over many seconds. A change of link
+        // would first shift the whole light show, then slide it back. Filter
+        // fresh transit samples together with their arrivals for room effects.
+        static double roomOffset,roomSample,roomJoined;
+        internal static double RoomTickNow()=>clocked?(Time.realtimeSinceStartupAsDouble-roomOffset)*NativeCabaretClient.TickHz:-1;
+        static void ObserveRoomClock(double now,double offset,int transitMs)
+        {
+            double target=offset-EventTransit(transitMs);
+            double elapsed=now-roomSample, error=target-roomOffset;
+            if(!clocked || elapsed>1 || Math.Abs(error)>.3){
+                roomOffset=target;
+                roomJoined=now;
+            }else{
+                // A new ping can trail a change in packet delay by a few frames.
+                // Settle quickly on join, then correct at most 8 ms per second.
+                double limit=elapsed*(now-roomJoined<1?.15:.008);
+                roomOffset+=Math.Max(-limit,Math.Min(limit,error*(1-Math.Exp(-elapsed*3))));
+            }
+            roomSample=now;
+        }
         internal static void ClockReset(){clocked=false;screenClocked=false;motionClock.Reset();if(instance)instance.hand.Reset();}
         internal static void Clock(ulong tick)
         {
             double arrival=Time.realtimeSinceStartupAsDouble;
             if(!clocked)motionClock.Reset();
-            motionClock.Observe(tick,arrival,NativeCabaretClient.TickHz,NativeCabaretClient.Client?.LoadBalancingPeer?.RoundTripTime??0);
+            var peer=NativeCabaretClient.Client?.LoadBalancingPeer;
+            int average=peer?.RoundTripTime??0, latest=peer?.LastRoundTripTime??0;
+            motionClock.Observe(tick,arrival,NativeCabaretClient.TickHz,average);
             double offset=arrival-tick/(double)NativeCabaretClient.TickHz;
+            // Zero is a valid measurement on a local network.
+            ObserveRoomClock(arrival,offset,latest);
             ObserveEventClock(arrival,offset);
             double now=Time.unscaledTimeAsDouble,seen=now-tick/(double)NativeCabaretClient.TickHz,crept=clock+(now-clockAt)*.003;
             if(!clocked){low=double.MaxValue;lowSince=now;}

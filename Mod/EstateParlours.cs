@@ -29,6 +29,7 @@ namespace StarlightCabaret
             internal Transform[] Buttons;
             internal Light Lamp;
             internal AudioSource Voice;
+            internal AudioSource[] Pipes;
             internal Action<float,int> Animate;
             internal int Heard;
             internal int Mode;
@@ -106,6 +107,16 @@ namespace StarlightCabaret
                 p.Lamp.transform.localPosition=Y*.64f+Z*.74f;
                 p.Voice=WinterSource("Parlour • "+id,stage.localPosition,.36f);
                 p.Voice.maxDistance=7;
+                // Give each pipe its own playhead so transit time never decides
+                // whether another note's release is allowed to finish.
+                if(id==Toy.Organ){
+                    p.Pipes=new AudioSource[p.Buttons.Length];
+                    p.Pipes[0]=p.Voice;
+                    for(int k=1;k<p.Pipes.Length;k++){
+                        p.Pipes[k]=WinterSource("Pipe "+(k+1),stage.localPosition,.36f);
+                        p.Pipes[k].maxDistance=7;
+                    }
+                }
                 DressRoom(stage,id);
                 if(id!=Toy.Wheel)p.Animate=LightCabinet(p);
                 p.Animate+=ReflectedLight(p);
@@ -180,16 +191,21 @@ namespace StarlightCabaret
             }
             return false;
         }
+        Vector3 lightEye;
         void TickParlours(Vector3 pos)
         {
             int now=roomTick=EstateCue.Clock;
+            var camera=Camera.main;
+            lightEye=camera?transform.InverseTransformPoint(camera.transform.position):pos;
             foreach(var p in parlours)
             {
                 float d=(pos-p.Stage.localPosition).sqrMagnitude;
                 bool near=hall.Visible && d<15*15;
                 Show(p.Stage,near);
                 if(!near){
-                    if(p.Voice.isPlaying)p.Voice.Stop();
+                    if(p.Pipes!=null){
+                        foreach(var pipe in p.Pipes)if(pipe.isPlaying)pipe.Stop();
+                    }else if(p.Voice.isPlaying)p.Voice.Stop();
                     p.Heard=0;
                     continue;
                 }
@@ -201,7 +217,8 @@ namespace StarlightCabaret
                 if(p.Heard!=state[1])
                 {
                     p.Heard=state[1];
-                    if(mode>0 && age<(p.Id==Toy.Wheel?.85f:6.2f) && CabaretPlugin.Active && p.Voice.isActiveAndEnabled)
+                    if(p.Pipes!=null)p.Voice=p.Pipes[active];
+                    if(mode>0 && age<60 && CabaretPlugin.Active && p.Voice.isActiveAndEnabled)
                     {
                         string cue=sounds[(int)p.Id];
                         if(p.Id==Toy.Mantel && mode>1)cue="pipe"+(mode==2?5:mode==3?4:2);
@@ -212,10 +229,9 @@ namespace StarlightCabaret
                         {
                             if(AudioManager.instance)p.Voice.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
                             p.Voice.transform.position=source;
-                            // Preserve chord tails on consecutive notes. A returning
-                            // listener joins the current recording at its playhead.
-                            if(p.Id==Toy.Organ && age<.14f)p.Voice.PlayOneShot(clip);
-                            else {p.Voice.clip=clip;p.Voice.time=age;p.Voice.Play();}
+                            p.Voice.clip=clip;
+                            p.Voice.time=age;
+                            p.Voice.Play();
                         }
                     }
                 }
@@ -225,10 +241,13 @@ namespace StarlightCabaret
                     p.Buttons[k].localScale=Vector3.one*(1+.09f*Wave(RoomPhase(4)+k)+.47f*push);
                     p.Buttons[k].localRotation=Quaternion.Euler(0,0,60*Mathf.SmoothStep(0,1,age/.4f));
                 }
-                p.Lamp.enabled=d<54;
                 p.Lamp.transform.position=source+p.Stage.forward*.74f+Y*.64f;
                 p.Lamp.intensity=.14f+Pulse(age,.63f)*.50f+.14f*Window(age,4,.3f,.9f);
                 p.Animate(age,mode);
+                // Follow the animated lamp, including the second drum across the gallery.
+                float distance=(lightEye-transform.InverseTransformPoint(p.Lamp.transform.position)).magnitude;
+                p.Lamp.enabled=distance<8.45f;
+                p.Lamp.intensity*=Mathf.SmoothStep(0,1,(8.45f-distance)*.75f);
             }
         }
     }
