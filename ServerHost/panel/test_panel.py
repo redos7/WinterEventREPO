@@ -376,6 +376,18 @@ class Http(unittest.TestCase):
         self.assertEqual(len(data.decode("utf-8-sig").strip().split("\r\n")), 3)
         r, page = self.req("GET", "/admin/", headers=jar)
         self.assertIn(b'id="ledger-box"', page)
+        # The page's script must parse (a stray bracket once left the whole page without its script).
+        import shutil
+        node = shutil.which("node")
+        if node:
+            script = re.findall(rb"<script[^>]*>(.*?)</script>", page, re.S)[-1]
+            with tempfile.NamedTemporaryFile("wb", suffix=".js", delete=False) as f:
+                f.write(script)
+            try:
+                check = subprocess.run([node, "--check", f.name], capture_output=True, text=True)
+                self.assertEqual(check.returncode, 0, check.stderr[-400:])
+            finally:
+                os.unlink(f.name)
 
     def test_public_status(self):
         r, data = self.req("GET", "/api/public/status", client="198.51.100.40", host="anything.example")
