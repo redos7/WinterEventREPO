@@ -12,6 +12,28 @@ namespace StarlightCabaret
         static readonly string[] Files={"DjBooth","Microphone","Speaker"};
         readonly Mesh[] meshes=new Mesh[3];readonly Material[][] finishes=new Material[3][];readonly StaticGltf[] sources=new StaticGltf[3];
         readonly List<Object> assets=new List<Object>();
+        readonly Dictionary<string,Mesh> fittings=new Dictionary<string,Mesh>();
+
+        // Authoring/stage_finishes.py supplies the matching cabinets, stand and
+        // lamp housings. Keep the existing speaker object names and mount points.
+        internal void Fitting(string name, Transform mount)
+        {
+            if (!meshes[2]) Load(2);
+            if (!fittings.TryGetValue(name, out var mesh))
+            {
+                mesh = KitNodes.Mesh(sources[2], name);
+                if (!mesh) throw new InvalidDataException("Missing stage fitting " + name);
+                assets.Add(mesh);
+                fittings.Add(name, mesh);
+            }
+            var go = new GameObject(name);
+            go.transform.SetParent(mount, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = finishes[2][0];
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
         internal GameObject Create(int index,Transform parent)
         {
             if(!meshes[index])Load(index);
@@ -24,7 +46,7 @@ namespace StarlightCabaret
         }
         void Load(int index)
         {
-            var source=sources[index]=new StaticGltf("StageProps."+Files[index]+".glb");var doc=source.Document;
+            var source=sources[index]=new StaticGltf("StageProps."+(index==2?"CabaretPA":Files[index])+".glb");var doc=source.Document;
             var mesh=new Mesh();assets.Add(mesh);source.FillMesh(mesh,0,false);mesh.UploadMeshData(true);meshes[index]=mesh;
             var materials=new List<Material>();
             foreach(var primitive in doc["meshes"][0]["primitives"])
@@ -32,9 +54,17 @@ namespace StarlightCabaret
                 var definition=doc["materials"][(int)primitive["material"]];var pbr=definition["pbrMetallicRoughness"];
                 var mat=new Material(WardrobeModels.LitShader()){name=Files[index]+" finish",enableInstancing=true};assets.Add(mat);materials.Add(mat);
                 var image=doc["images"][(int)doc["textures"][(int)pbr["baseColorTexture"]["index"]]["source"]];
-                var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name=Files[index]+" Tripo atlas",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp};assets.Add(tex);
+                var tex=new Texture2D(2,2,TextureFormat.RGBA32,true){name=Files[index]+" atlas",filterMode=FilterMode.Trilinear,anisoLevel=2,wrapMode=TextureWrapMode.Clamp};assets.Add(tex);
                 if(!ImageConversion.LoadImage(tex,source.ImageBytes(image),false))throw new InvalidDataException("Invalid stage prop atlas");
                 if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",tex);if(mat.HasProperty("_BaseMap"))mat.SetTexture("_BaseMap",tex);
+                // A small amount of reflected warmth keeps the dark veneers
+                // and the mixer readable between cues. All PA parts share it.
+                if(index!=1 && mat.HasProperty("_EmissionMap"))
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetTexture("_EmissionMap",tex);
+                    mat.SetColor("_EmissionColor",Color.white*(index==2?.43f:.15f));
+                }
                 if(mat.HasProperty("_Color"))mat.SetColor("_Color",Color.white);if(mat.HasProperty("_BaseColor"))mat.SetColor("_BaseColor",Color.white);
                 if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",index==1?.7f:.12f);
                 if(mat.HasProperty("_Glossiness"))mat.SetFloat("_Glossiness",index==1?.7f:.45f);if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",index==1?.7f:.45f);
