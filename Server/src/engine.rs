@@ -6,12 +6,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
-    fs::{self, OpenOptions},
-    io::Write,
+    fs,
     path::Path,
     sync::Arc,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
+mod checkpoint;
+pub use checkpoint::CheckpointWriter;
+
 type Result<T> = std::result::Result<T, String>;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -60,6 +62,9 @@ pub enum Command {
         room: String,
         actor: i32,
         action: Action,
+        /// Negotiated by the local adapter. Old adapters still need pages in snapshots.
+        #[serde(default)]
+        direct: bool,
     },
     Role { room: String, actor: i32, role: crate::world::StageRole },
     /// Trusted control only: every prop back to its authored place.
@@ -68,6 +73,8 @@ pub enum Command {
     },
     Snapshot {
         room: String,
+        #[serde(default)]
+        known: Option<[u64; 3]>,
     },
     Status,
     Ping,
@@ -84,9 +91,7 @@ pub struct Engine {
     pub rooms: BTreeMap<String, Room>,
     epoch: u64,
     dirty: bool,
-    evening: Vec<u64>,
-    /// (2.31) Each room's last score-ledger seq when the side file was written.
-    ledger: Vec<u64>,
+    saved: checkpoint::Marks,
     timings: Vec<u64>,
     steps: u64,
     /// The stage screen's fetcher (screen_video.rs), when the world has a state directory for it.
@@ -103,8 +108,7 @@ impl Engine {
                 .unwrap()
                 .as_millis() as u64,
             dirty: false,
-            evening: Vec::new(),
-            ledger: Vec::new(),
+            saved: checkpoint::Marks::default(),
             timings: Vec::new(),
             steps: 0,
             screen: None,
@@ -145,47 +149,7 @@ impl Engine {
             room.ledger_restore(ledgers.remove(name));
         }
         // Left unrecorded, so the first save writes the side file (with any `restore` lines booked just now).
-        self.ledger.clear();
-        Ok(())
-    }
-    pub fn save(&mut self, path: &Path) -> Result<()> {
-        use std::os::unix::fs::OpenOptionsExt;
-        let evening: Vec<u64> = self.rooms.values().map(Room::evening_mark).collect();
-        let ledger: Vec<u64> = self.rooms.values().map(|r| r.ledger.seq()).collect();
-        if ledger != self.ledger {
-            // Never fatal: the checkpoint is what counts; the history is tried again on the next save.
-            match write_ledger(&ledger_path(path), &self.rooms, self.steps) {
-                Ok(()) => self.ledger = ledger,
-                Err(e) => eprintln!("ledger_save_failed: {e}"),
-            }
-        }
-        if !self.dirty && evening == self.evening {
-            return Ok(());
-        }
-        self.evening = evening;
-        let data = serde_json::to_vec(&Store {
-            schema: 1,
-            map_sha256: self.map.glb_sha256.clone(),
-            rooms: self.rooms.values().map(Room::saved).collect(),
-        })
-        .map_err(|e| e.to_string())?;
-        let temp = path.with_extension(format!("{}-{}.tmp", std::process::id(), self.steps));
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&temp)
-            .map_err(|e| e.to_string())?;
-        file.write_all(&data)
-            .and_then(|_| file.sync_all())
-            .map_err(|e| e.to_string())?;
-        fs::rename(&temp, path).map_err(|e| e.to_string())?;
-        if let Some(parent) = path.parent() {
-            fs::File::open(parent)
-                .and_then(|f| f.sync_all())
-                .map_err(|e| e.to_string())?;
-        }
-        self.dirty = false;
+        self.saved = checkpoint::Marks::default();
         Ok(())
     }
     pub fn detach_all(&mut self) {
@@ -308,6 +272,7 @@ impl Engine {
                 s["quest_defs"] = r.quest_defs();
                 // The world's rate (ticks a second): clients count the ticks they are told of by it.
                 s["tick_hz"] = json!(crate::TICK_HZ);
+                s["bridge_delta"] = json!(1);
                 self.dirty = true;
                 Ok(s)
             }
@@ -359,10 +324,30 @@ impl Engine {
                 room,
                 actor,
                 action,
+                direct,
             } => {
                 let r = self.room(&room)?;
+                let ledger = direct && matches!(&action, Action::Quest {
+                    command: crate::world::QuestCommand::Ledger { .. }
+                });
+                // The owner can see an accepted change before the next public batch.
+                // Only these simple assignments have a wire value determined by the request.
+                let personal = if direct {
+                    match &action {
+                        Action::Expression { weights } => Some(json!({"actor":actor,"expressions":weights})),
+                        Action::Costume { preset } => Some(json!({"actor":actor,"costume":preset})),
+                        Action::Colors { colors } => Some(json!({"actor":actor,"colors":colors.to_ascii_lowercase()})),
+                        _ => None,
+                    }
+                } else { None };
                 r.action(actor, action)?;
-                let ack = json!({"accepted":true,"tick":r.tick,"revision":r.revision});
+                let mut ack = json!({"accepted":true,"tick":r.tick,"revision":r.revision,"epoch":r.epoch});
+                if ledger {
+                    ack["ledger"] = r.take_private_ledger();
+                }
+                if let Some(player) = personal {
+                    ack["player"] = player;
+                }
                 self.dirty = true;
                 Ok(ack)
             }
@@ -372,8 +357,11 @@ impl Engine {
                 r.props_reset();
                 Ok(r.snapshot())
             }
-            Command::Snapshot { room } => {
+            Command::Snapshot { room, known } => {
                 let r = self.room(&room)?;
+                if known == Some([r.epoch, r.tick, r.revision]) {
+                    return Ok(json!({"unchanged":true}));
+                }
                 if crate::world::player_trace() {
                     eprintln!("PLAYERTRACE Q {:.1} {}", crate::world::wall_ms(), r.tick);
                 }
@@ -426,13 +414,4 @@ pub fn read_ledger(path: &Path) -> LedgerFile {
         eprintln!("ledger_unreadable: {e} (starting with no history)");
         LedgerFile::default()
     })
-}
-fn write_ledger(path: &Path, rooms: &BTreeMap<String, Room>, steps: u64) -> Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
-    let file = LedgerFile { schema: 1, rooms: rooms.iter().map(|(n, r)| (n.clone(), r.ledger.saved())).collect() };
-    let data = serde_json::to_vec(&file).map_err(|e| e.to_string())?;
-    let temp = path.with_extension(format!("ledger.{}-{}.tmp", std::process::id(), steps));
-    let mut out = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temp).map_err(|e| e.to_string())?;
-    out.write_all(&data).and_then(|_| out.sync_all()).map_err(|e| e.to_string())?;
-    fs::rename(&temp, path).map_err(|e| e.to_string())
 }

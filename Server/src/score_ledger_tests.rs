@@ -216,6 +216,58 @@ fn ledger_page_the_host_anybody_a_guest_only_their_own() {
     assert!(r.snapshot()["ledger"]["page"].is_null());
 }
 
+#[test]
+fn bridge_replies_are_private_and_conditional_samples_track_changes() {
+    let mut e = Engine::new(Map::read(include_bytes!("../data/cabaret.json")).unwrap());
+    let mut r = room();
+    for actor in 1..=2 {
+        quest(&mut r, HOST, json!({"do":"score","actor":actor,"delta":actor})).unwrap();
+    }
+    e.rooms.insert("ledger".into(), r);
+    let mut call = |command: Value| -> Value {
+        let request = json!({"id":1, "v":crate::PROTOCOL, "command":command});
+        serde_json::from_slice(&e.reply(&serde_json::to_vec(&request).unwrap(), 1_000_000)).unwrap()
+    };
+    let snapshot = json!({"op":"snapshot","room":"ledger"});
+    let first = call(snapshot.clone());
+    let data = &first["data"];
+    let mut check = snapshot.clone();
+    check["known"] = json!([data["epoch"], data["tick"], data["revision"]]);
+    assert_eq!(call(check.clone())["data"], json!({"unchanged":true}));
+    let mut stale = check.clone();
+    stale["known"][0] = json!(data["epoch"].as_u64().unwrap() + 1);
+    assert!(call(stale)["data"]["players"].is_array());
+    let mut request = json!({"op":"action", "room":"ledger", "actor":1, "direct":true,
+                            "action":{"action":"quest","command":{"do":"ledger"}}});
+    // Two requests arrive within one tick, without an intervening broadcast.
+    let one = call(request.clone());
+    request["actor"] = json!(2);
+    let two = call(request.clone());
+    for (actor, reply) in [(1, one), (2, two)] {
+        let page = &reply["data"]["ledger"]["page"];
+        assert_eq!(page["for"], actor);
+        assert_eq!(page["rows"].as_array().unwrap().len(), 1);
+        assert_eq!(page["rows"][0][4], format!("guest{actor}"));
+    }
+    assert!(call(snapshot.clone())["data"]["ledger"]["page"].is_null());
+    request["action"]["command"]["name"] = json!("guest1");
+    assert_eq!(call(request.clone())["error"], "ledger_own_only");
+    request["action"] = json!({"action":"colors","colors":"AB05"});
+    let ack = call(request.clone());
+    assert_eq!(ack["data"]["player"], json!({"actor":2,"colors":"ab05"}));
+    let changed = call(check);
+    assert!(changed["data"]["players"].as_array().unwrap().iter()
+        .any(|p| p["actor"] == 2 && p["colors"] == "ab05"));
+    request["action"]["colors"] = json!("bad");
+    let refused = call(request.clone());
+    assert_eq!(refused["error"], "invalid_colors");
+    assert!(refused.get("data").is_none());
+    request.as_object_mut().unwrap().remove("direct");
+    request["action"] = json!({"action":"quest","command":{"do":"ledger"}});
+    assert!(call(request)["data"].get("ledger").is_none());
+    assert_eq!(call(snapshot)["data"]["ledger"]["page"]["for"], 2);
+}
+
 /// The checkpoint as an older world writes and reads it: SavedRoom without any ledger (the struct denies unknown
 /// fields), so the side file is the only place the history may live.
 #[test]

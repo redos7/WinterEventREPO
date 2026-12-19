@@ -67,6 +67,14 @@ server. (Hosting at home behind a router is covered briefly in Appendix A.)
 | Upload | ~1 Mbit/s **per player** (0.8-1.3) | 60 players: 50-80 Mbit/s out of the server; download per player is ~0.1 Mbit/s |
 | Films (optional) | +1 core while encoding | 4K/HDR is re-encoded in software: prefer 1080p SDR sources on 2 vCPU |
 
+Reserve upload capacity for voice and transport overhead in addition to gameplay.
+Film delivery shares that link when the fetcher serves viewers directly. Set
+`serve_mbps` in `/opt/starlight/screen.json` to the available film budget in decimal
+Mbit/s, or pass `--serve-mbps` to the fetcher. The default of 0 leaves delivery
+unlimited. The budget covers HTTP response bodies across all viewers, including
+posters. If it falls below the combined playback rate, viewers can run out of
+buffer. In that case reduce encoding bitrate or serve the files on a separate link.
+
 - **The adapter MUST be a Release (optimised) build.** An unoptimised adapter ran one core at 94-98 % at 60 players and
   players got 14-22 world updates a second instead of 50 (movement looked jerky). `ServerHost/adapter/CMakeLists.txt`
   defaults to Release; never pass `-DCMAKE_BUILD_TYPE=Debug` for a real server.

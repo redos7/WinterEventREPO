@@ -8,6 +8,7 @@
 #include "luxon/server/peer_persistence.hpp"
 #include "luxon/server/server_manager.hpp"
 #include "native_wire.hpp"
+#include "replication.hpp"
 #include "platform.hpp"
 #include <bit>
 #include <algorithm>
@@ -41,14 +42,21 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
   // ticks fifty times a second and every tick goes out once, as soon as it is asked for after it (2.19).
   uint64_t sent_tick = 0;
   bool querying = false;
-  J lastWorld = J::object();
+  std::shared_ptr<const J> lastWorld = std::make_shared<const J>(J::object());
+  bool delta_worker = false, wake = true, interaction = false;
+  uint64_t sampled_epoch = 0, sampled_revision = 0;
+  replication::Refresh refresh;
+  Clock::time_point last_sample{}, last_force{}, last_fast{};
+  uint64_t sent_props = 0, sent_direct = 0, samples = 0, unchanged = 0, skipped = 0;
+  uint64_t max_gap_us = 0, max_reply_us = 0;
+  double fast_credit = 12000;
   Clock::time_point last_full{}, last_query{}, last_legacy_pose{},
       last_prop_key{};
   std::string legacy_pose;
   std::vector<uint32_t> prop_sent;
   // What clients that take patches were last told (see patch()), and when they last had it whole.
-  J told = nullptr;
-  Clock::time_point last_key{}, last_tally = Clock::now();
+  std::shared_ptr<const J> baseline;
+  Clock::time_point last_tally = Clock::now();
   uint64_t sent_whole = 0, sent_patch = 0, sent_motion = 0, sent_own = 0;
   // A physical result (a snowball broken, a lump stuck, a cup spilt, somebody knocked down) goes out with the
   // next tick instead of waiting out the 200 ms between states (2.24). What that may add is a byte budget per
@@ -62,7 +70,11 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     std::weak_ptr<server::Peer> peer;
     bool ready = false, joining = false, motion_ack = false,
          camera_pose = false, props = false, compact = false, patch = false,
-         outgrown = false;
+         outgrown = false, sparse = false;
+    Clock::time_point refresh{};
+    // Until the first shared patch a joiner knows its own 190, which can
+    // contain values that change back before the next room-wide diff.
+    std::shared_ptr<const J> joined;
     Clock::time_point since = Clock::now(), window = Clock::now(), outgrown_at{}, last_input = Clock::now();
     uint64_t received_bytes = 0;
     Clock::time_point last_contact = Clock::now();
@@ -267,17 +279,13 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       auto session = sessions.find(owner);
       if (session == sessions.end() || !session->second.ready || !session->second.motion_ack)
         continue;
-      J packet = {{"epoch", data.at("epoch")}, {"tick", data.at("tick")}};
-      if (session->second.compact) {
-        J mine = J::object();
-        for (const auto *key : {"actor", "position", "velocity", "yaw", "ack", "motor", "crouched", "tumbling", "spin", "riding", "seat", "wing", "warp", "role", "grab"})
-          if (auto found = p.find(key); found != p.end())
-            mine[key] = *found;
-        packet["player"] = std::move(mine);
-      } else
-        packet["player"] = p;
-      sent_own += packet.dump().size();
-      event(packet, owner, 186, true);
+      auto bytes = replication::owner_frame(data, p, session->second.compact);
+      sent_own += bytes.size();
+      server::Event e{.code = 186, .sender_actor_id = 0,
+                      .delivery_mode = luxon::enet::EnetDeliveryMode::Unreliable,
+                      .channel = 1, .data = std::move(bytes)};
+      e.receivers = std::unordered_set<int32_t>{owner};
+      game->broadcast_event(e);
     }
   }
   // Event 185 "NC03" for clients that asked for motion 3. The 37-byte header of NC02, then 15
@@ -391,8 +399,8 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     }
     return false;
   }
-  J patch(const J &data) {
-    static const std::set<std::string> moving = {"position", "velocity", "yaw", "ack", "motor", "pitch", "fov"};
+  J patch(const J &data, const J &told) const {
+    static const std::set<std::string> moving = {"position", "velocity", "yaw", "ack", "motor", "pitch", "fov", "hand_prop", "launch"};
     J out = {{"epoch", data.at("epoch")}, {"tick", data.at("tick")}, {"revision", data.at("revision")}};
     J set = J::object();
     for (const auto &[key, value] : data.items()) {
@@ -443,54 +451,82 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       out["left"] = std::move(left);
     return out;
   }
-  // The state of the room, to everybody ready: whole to clients of the first protocol, as a patch
-  // to the rest, who get it whole when they join and once in twenty seconds to be sure.
-  // Returns the most bytes any one receiver got. An urgent state goes to patch clients only: a client of the
-  // first protocol would get the whole room (16 kB and more) each time; it keeps its five a second.
-  size_t state(const J &data, bool urgent = false) {
+  // All patch clients advance to the same baseline, including the one
+  // receiving a refresh instead of this patch. Never send an isolated newer
+  // baseline and then diff everyone against an older one (A -> B -> A).
+  size_t state(const J &data, bool urgent, int refresh_actor) {
     size_t most = 0;
-    std::unordered_set<int32_t> whole, patched;
-    for (auto &[id, s] : sessions)
-      if (s.ready && (s.patch || !urgent))
-        (s.patch ? patched : whole).insert(id);
-    std::string text;
-    if (!whole.empty()) {
-      text = data.dump();
-      if (text.size() > 32767) {
-        for (int32_t actor : whole)
-          outgrown(actor);
+    std::unordered_set<int32_t> whole, patched, sparse, key;
+    auto deliver = [&](const J &delta, std::unordered_set<int32_t> ids) {
+      // Motion already carries the current tick. Skip empty reliable updates.
+      if (ids.empty() || delta.size() <= 3) return;
+      auto change = delta.dump();
+      sent_patch += change.size() * ids.size();
+      most = std::max(most, change.size());
+      event_bytes(change, std::move(ids), 189);
+    };
+    for (auto &[id, s] : sessions) {
+      if (!s.ready || s.outgrown) continue;
+      if (!s.patch) {
+        if (!urgent) whole.insert(id);
+      } else if (id == refresh_actor || !baseline) {
+        key.insert(id);
+        s.joined.reset();
+      } else if (s.joined) {
+        auto delta = patch(data, *s.joined);
+        if (s.sparse) replication::sparse(delta, *s.joined);
+        deliver(delta, {id});
+        s.joined.reset();
       } else {
-        sent_whole += text.size() * whole.size();
-        most = text.size();
-        event_to(data, std::move(whole));
+        (s.sparse ? sparse : patched).insert(id);
       }
     }
-    if (!patched.empty()) {
-      if (told.is_null() || Clock::now() - last_key > std::chrono::seconds(20)) {
-        last_key = Clock::now();
-        if (text.empty())
-          text = data.dump();
-        sent_whole += text.size() * patched.size();
-        most = std::max(most, text.size());
-        event_bytes(text, std::move(patched), 190);
-      } else {
-        std::string change = patch(data).dump();
-        sent_patch += change.size() * patched.size();
-        most = std::max(most, change.size());
-        event_bytes(change, std::move(patched), 189);
+    if (!whole.empty() || !key.empty()) {
+      auto text = data.dump();
+      if (!whole.empty()) {
+        if (text.size() > 32767) {
+          for (int32_t actor : whole) outgrown(actor);
+        } else {
+          sent_whole += text.size() * whole.size();
+          event_to(data, std::move(whole));
+        }
+      }
+      if (!key.empty()) {
+        auto now = Clock::now();
+        for (auto actor : key) sessions.at(actor).refresh = now + std::chrono::seconds(20);
+        refresh.sent(now, text.size() * key.size());
+        sent_whole += text.size() * key.size();
+        event_bytes(text, std::move(key), 190);
       }
     }
-    told = data;
-    if (Clock::now() - last_tally > std::chrono::seconds(60)) {
-      double seconds = std::chrono::duration<double>(Clock::now() - last_tally).count();
-      std::cerr << "NATIVE net players=" << data.at("players").size() << " kbit/s whole=" << sent_whole * 8 / 1000 / seconds
-                << " patch=" << sent_patch * 8 / 1000 / seconds << " compact_motion=" << sent_motion * 8 / 1000 / seconds
-                << " own=" << sent_own * 8 / 1000 / seconds << " urgent_each=" << sent_urgent * 8 / 1000 / seconds
-                << " urgent_states=" << urgent_count << " urgent_held_ticks=" << urgent_held << std::endl;
-      sent_whole = sent_patch = sent_motion = sent_own = sent_urgent = urgent_count = urgent_held = 0;
-      last_tally = Clock::now();
+    if (!patched.empty() || !sparse.empty()) {
+      auto delta = patch(data, *baseline);
+      deliver(delta, std::move(patched));
+      if (!sparse.empty()) {
+        replication::sparse(delta, *baseline);
+        deliver(delta, std::move(sparse));
+      }
     }
+    baseline = lastWorld;
     return most;
+  }
+
+  void log_network(Clock::time_point now) {
+    if (now - last_tally < std::chrono::seconds(10)) return;
+    double seconds = std::chrono::duration<double>(now - last_tally).count();
+    std::cerr << "NATIVE net players=" << lastWorld->at("players").size()
+              << " kbit/s whole=" << sent_whole * 8 / 1000 / seconds
+              << " patch=" << sent_patch * 8 / 1000 / seconds << " compact_motion=" << sent_motion * 8 / 1000 / seconds
+              << " own=" << sent_own * 8 / 1000 / seconds << " props=" << sent_props * 8 / 1000 / seconds
+              << " direct=" << sent_direct * 8 / 1000 / seconds << " urgent_each=" << sent_urgent * 8 / 1000 / seconds
+              << " urgent_states=" << urgent_count << " urgent_held_ticks=" << urgent_held
+              << " polls=" << samples << " unchanged=" << unchanged << " missed_ticks=" << skipped
+              << " max_gap_us=" << max_gap_us << " max_reply_us=" << max_reply_us
+              << " pending=" << wire->debugPending() << " shed=" << wire->debugShed()
+              << " room=" << J(room).dump() << std::endl;
+    last_tally = now;
+    sent_whole = sent_patch = sent_motion = sent_own = sent_props = sent_direct = 0;
+    sent_urgent = urgent_count = urgent_held = samples = unchanged = skipped = max_gap_us = max_reply_us = 0;
   }
   // Server-simulated props, event188 "NP01", unreliable, to clients that sent
   // props:true in hello. 22-byte header (magic, epoch, tick, props in world,
@@ -549,6 +585,7 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
                      std::clamp(p.at(axis).get<double>(), -1.0, 1.0) * 32767.0))),
                  2);
       }
+      sent_props += bytes.size() * receivers.size();
       server::Event e{.code = 188,
                       .sender_actor_id = 0,
                       .delivery_mode = luxon::enet::EnetDeliveryMode::Unreliable,
@@ -559,12 +596,12 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     }
   }
   void request(J command, std::string kind,
-               std::weak_ptr<server::Peer> peer = {}) {
+               std::weak_ptr<server::Peer> peer = {}, uint32_t receipt = 0) {
     auto self = weak_from_this();
     wire->request(std::move(command),
-                  [self, kind = std::move(kind), peer](J j) {
+                  [self, kind = std::move(kind), peer, receipt](J j) {
                     if (auto owner = self.lock())
-                      owner->response(std::move(j), kind, peer);
+                      owner->response(std::move(j), kind, peer, receipt);
                   });
   }
   void lost() {
@@ -572,7 +609,15 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     initializing = false;
     querying = false;
     sent_tick = 0;
-    told = nullptr;
+    baseline.reset();
+    lastWorld = std::make_shared<const J>(J::object());
+    // An admin reset reuses this worker and its negotiated bridge features.
+    // A reconnect negotiates again in the open response.
+    interaction = false;
+    wake = true;
+    full_revision = sampled_epoch = sampled_revision = 0;
+    refresh = {};
+    last_sample = {};
     sessions.clear();
     std::vector<std::shared_ptr<server::Peer>> peers;
     for (auto &p : game->peers)
@@ -593,11 +638,79 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
     game->trigger_lobby_update();
   }
   void response(J j, const std::string &kind,
-                std::weak_ptr<server::Peer> callbackPeer) {
+                std::weak_ptr<server::Peer> callbackPeer, uint32_t receipt) {
     bool ok = j.value("ok", false);
-    auto data = j.value("data", J::object());
-    if (ok && data.contains("players"))
-      lastWorld = data;
+    J &data = j["data"];
+    if (kind == "snapshot") {
+      querying = false;
+      if (!ok) { lost(); return; }
+      auto now = Clock::now();
+      ++samples;
+      max_reply_us = std::max<uint64_t>(max_reply_us,
+          std::chrono::duration_cast<std::chrono::microseconds>(now - last_query).count());
+      if (data.value("unchanged", false)) {
+        ++unchanged;
+        log_network(now);
+        return;
+      }
+      auto tick = data.at("tick").get<uint64_t>();
+      bool fresh = tick != sent_tick;
+      if (fresh) {
+        if (last_sample != Clock::time_point{}) {
+          max_gap_us = std::max<uint64_t>(max_gap_us,
+              std::chrono::duration_cast<std::chrono::microseconds>(now - last_sample).count());
+          if (tick > sent_tick + 1) skipped += tick - sent_tick - 1;
+        }
+        last_sample = now;
+        motion(data,false);
+        motion(data,true);
+        compact(data);
+        own(data);
+      }
+      sent_tick = tick;
+      sampled_epoch = data.at("epoch").get<uint64_t>();
+      sampled_revision = data.at("revision").get<uint64_t>();
+      if (data.at("players").empty()) last_sample = {};
+      removed(data);
+      publish(std::move(data));
+      auto &snapshot = *lastWorld;
+      auto elapsed = std::chrono::duration<double>(now - urgent_at).count();
+      urgent_budget = std::min(Burst, urgent_budget + Urgent * elapsed);
+      fast_credit = std::min(Burst, fast_credit + 12000 * elapsed);
+      urgent_at = now;
+      bool regular = (sampled_revision != full_revision && now - last_full >= std::chrono::milliseconds(200)) ||
+                     now - last_full >= std::chrono::seconds(1);
+      bool changed = baseline && sampled_revision != baseline->at("revision").get<uint64_t>();
+      bool physical_change = !regular && changed && physical(snapshot, *baseline);
+      bool urgent = physical_change && urgent_budget > 0;
+      if (physical_change && !urgent) ++urgent_held;
+      // Action traffic has its own byte bucket so it cannot exhaust the
+      // next-tick allowance reserved for physical results.
+      bool fast = interaction && changed && fast_credit > 0 &&
+                  now - last_fast >= std::chrono::milliseconds(40);
+      auto due = refresh.due(sessions, now);
+      if (regular || urgent || fast || due) {
+        auto bytes = state(snapshot, !regular, due);
+        interaction = false;
+        if (regular) {
+          full_revision = sampled_revision;
+          last_full = now;
+        } else if (urgent) {
+          urgent_budget -= bytes;
+          sent_urgent += bytes;
+          ++urgent_count;
+        } else if (fast) {
+          last_fast = now;
+          fast_credit -= bytes;
+        }
+      }
+      if (fresh || regular || urgent) {
+        camera(snapshot, regular);
+        props(snapshot);
+      }
+      log_network(now);
+      return;
+    }
     if (kind == "create") {
       if (!ok && j.value("error", "") != "room_exists") {
         lost();
@@ -609,6 +722,8 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
         lost();
         return;
       }
+      delta_worker = data.value("bridge_delta", 0) == 1;
+      game->custom_props[std::string("native_direct")] = delta_worker;
       map_hash = data.at("map").at("sha256");
       // Profile 3 describes the fixed 50 Hz PhysX predictor; never advertise it with a legacy worker.
       if (!data.contains("tick_hz") || !data.at("tick_hz").is_number_integer() || data.at("tick_hz").get<int>() != PhysicsTickHz) {
@@ -630,52 +745,10 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
       ready = true;
       initializing = false;
       set_visible(wantOpen);
-    } else if (kind == "snapshot") {
-      querying = false;
-      if (ok) {
-        // A tick already sent (asked again before the world stepped): nothing has moved since.
-        auto tick = data.at("tick").get<uint64_t>();
-        bool fresh = tick != sent_tick;
-        sent_tick = tick;
-        if (fresh) {
-          motion(data,false);
-          motion(data,true);
-          compact(data);
-          own(data);
-        }
-        removed(data);
-        auto revision = data.at("revision").get<uint64_t>();
-        auto now = Clock::now();
-        urgent_budget = std::min(Burst, urgent_budget + Urgent * std::chrono::duration<double>(now - urgent_at).count());
-        urgent_at = now;
-        bool changed = revision != full_revision;
-        bool full = (changed && now - last_full > std::chrono::milliseconds(200)) ||
-                    now - last_full > std::chrono::seconds(1);
-        bool urgent = false;
-        if (!full && changed && !told.is_null() && physical(data, told)) {
-          if (urgent_budget > 0)
-            full = urgent = true;
-          else
-            urgent_held++;
-        }
-        if (full) {
-          size_t bytes = state(data, urgent);
-          if (urgent) {
-            urgent_budget -= bytes;
-            sent_urgent += bytes;
-            urgent_count++;
-          } else {
-            // (After an urgent one the regular state still comes when due: clients of the first protocol had none.)
-            full_revision = revision;
-            last_full = Clock::now();
-          }
-        }
-        if (fresh || full) {
-          camera(data, full && !urgent);
-          props(data);
-        }
-      } else
-        lost();
+      publish(std::move(data));
+      wake = true;
+    } else if (kind == "leave") {
+      wake = true;
     } else if (kind == "join" || kind == "action" || kind == "input") {
       auto peer = callbackPeer.lock();
       if (!peer)
@@ -692,24 +765,64 @@ class NativeModule : public std::enable_shared_from_this<NativeModule> {
         std::cerr << "NATIVE " << stamp() << " join actor=" << member->actor_id << (ok ? " in" : " refused " + j.value("error", std::string("?"))) << std::endl;
         if (ok) {
           presence(member->actor_id, s->second, "joined");
-          std::string text = data.dump();
+          wake = true;
+          publish(std::move(data));
+          s->second.refresh = Clock::now() + std::chrono::seconds(20);
+          if (!baseline) baseline = lastWorld;
+          else if (s->second.patch) s->second.joined = lastWorld;
+          std::string text = lastWorld->dump();
+          sent_whole += text.size();
           if (s->second.patch)
             event_bytes(text, {member->actor_id}, 190);
           else if (text.size() > 32767)
             outgrown(member->actor_id);
           else
-            event(data, member->actor_id);
+            event(*lastWorld, member->actor_id);
         } else {
           event({{"error", j.value("error", "native_rejected")}},
                 member->actor_id, 181);
           peer->disconnect();
         }
-      } else if (!ok)
-        event({{"error", j.value("error", "native_rejected")}},
+      } else if (!ok) {
+        event({{"error", j.value("error", "native_rejected")}, {"receipt", receipt}},
               member->actor_id, 181);
-      // Successful actions are batched into the next canonical state update,
-      // never one whole reliable snapshot per clicking participant.
+      } else if (kind == "action") {
+        // Room state stays authoritative. Send accepted values directly only
+        // to the requester. Cosmetics still coalesce for everyone else.
+        if (!data.contains("player") && !data.contains("ledger") &&
+            (!baseline || data.at("revision") != baseline->at("revision")))
+          interaction = true;
+        if (s->second.patch && data.contains("epoch") &&
+            (receipt || data.contains("player") || data.contains("ledger"))) {
+          J ack = {{"epoch",data.at("epoch")},{"tick",data.at("tick")},{"revision",data.at("revision")}};
+          if (receipt) ack["receipt"] = receipt;
+          if (data.contains("player")) ack["players"] = J::array({std::move(data["player"])});
+          if (data.contains("ledger")) ack["set"]["ledger"] = std::move(data["ledger"]);
+          auto text = ack.dump();
+          sent_direct += text.size();
+          event_bytes(text, {member->actor_id}, 189);
+        } else if (!s->second.patch && data.contains("ledger")) {
+          // Even a legacy full-state peer must never put a requested page
+          // in the room baseline. Keep its event 182 within the string limit.
+          J personal = *lastWorld;
+          personal["ledger"] = std::move(data["ledger"]);
+          auto bytes = personal.dump().size();
+          if (bytes <= 32767) {
+            sent_direct += bytes;
+            event(personal, member->actor_id);
+          } else {
+            event({{"error","ledger_requires_patch_client"}}, member->actor_id, 181);
+          }
+        }
+      }
     }
+  }
+  // Published snapshots are immutable. The panel worker and the diff baseline
+  // share ownership without a deep JSON copy on every wire completion.
+  void publish(J data) {
+    if (auto ps = data.find("players"); ps != data.end())
+      for (auto &p : *ps) p.erase("hand_prop");
+    lastWorld = std::make_shared<const J>(std::move(data));
   }
   bool reject(server::HandlerBase &handler, const server::ser::Message &msg,
               const server::ser::OperationRequestMessage &req,
@@ -805,8 +918,8 @@ public:
             session.last_contact = Clock::now();
           } else if (Clock::now() - session.last_contact >= std::chrono::seconds(5)) {
             session.last_contact = Clock::now();
-            auto props = lastWorld.find("properties");
-            if (props != lastWorld.end()) {
+            auto props = lastWorld->find("properties");
+            if (props != lastWorld->end()) {
               for (const auto &[key, owner] : props->items()) {
                 if (key.starts_with("StarlightCabaret.loop.seat") && owner == p.actor_id) {
                   request({{"op", "train_timeout"}, {"room", room}, {"actor", p.actor_id}}, "train_timeout");
@@ -840,14 +953,20 @@ public:
       } else
         ++it;
     }
-    // Asked a little more often than the world ticks (fifty a second), one question at a time, so that each tick goes out
-    // within a few milliseconds of being taken and once only (2.18 asked every 45 ms: some twenty a second).
-    // (A question unanswered for a second is given up: the wire may have dropped it.)
-    if ((!querying || Clock::now() - last_query > std::chrono::seconds(1)) &&
-        Clock::now() - last_query > std::chrono::milliseconds(14)) {
-      last_query = Clock::now();
+    auto now = Clock::now();
+    if (!ready) return;
+    bool occupied = !sessions.empty() || !lastWorld->at("players").empty();
+    if (replication::poll_due(occupied, querying, wake, now - last_query)) {
+      J query = {{"op","snapshot"},{"room",room}};
+      // Unconditional periodic samples cover non-revision state (e.g. clock
+      // and service status). A join, leave or admin mutation also forces one.
+      if (delta_worker && sampled_epoch && !wake && now - last_force < std::chrono::seconds(5))
+        query["known"] = {sampled_epoch, sent_tick, sampled_revision};
+      else last_force = now;
+      wake = false;
       querying = true;
-      request({{"op", "snapshot"}, {"room", room}}, "snapshot");
+      last_query = now;
+      request(std::move(query), "snapshot");
     }
   }
   std::shared_ptr<server::Game> game_ref() const { return game; }
@@ -855,8 +974,8 @@ public:
   // each quest room its own (2 + room): a team in a room talks among itself, with whoever else is
   // in that room, and the hall does not overhear the answer. Zone 0 is nobody's.
   uint8_t voice_zone(int actor) const {
-    auto players = lastWorld.find("players");
-    if (players == lastWorld.end())
+    auto players = lastWorld->find("players");
+    if (players == lastWorld->end())
       return 1;
     for (const auto &p : *players)
       if (p.value("actor", 0) == actor) {
@@ -867,8 +986,8 @@ public:
   }
   // The host's mute (QuestCommand::Gain 0) holds here too: the sound is not relayed at all.
   bool voice_muted(int actor) const {
-    auto players = lastWorld.find("players");
-    if (players == lastWorld.end())
+    auto players = lastWorld->find("players");
+    if (players == lastWorld->end())
       return false;
     for (const auto &p : *players)
       if (p.value("actor", 0) == actor)
@@ -879,8 +998,8 @@ public:
   // the stage screen, which the client plays through the hall's speakers.
   std::vector<uint8_t> voice_hears(int actor) const {
     std::vector<uint8_t> zones{voice_zone(actor)};
-    auto roles = lastWorld.find("stage_roles");
-    int shown = roles == lastWorld.end() ? 0 : roles->value("broadcast", 0);
+    auto roles = lastWorld->find("stage_roles");
+    int shown = roles == lastWorld->end() ? 0 : roles->value("broadcast", 0);
     if (zones[0] == 1 && shown > 0) {
       uint8_t there = voice_zone(shown);
       if (there != 1)
@@ -901,7 +1020,8 @@ public:
   J definition() const {
     return {{"room", room}, {"requested_open", wantOpen}};
   }
-  J snapshot() const {
+  std::shared_ptr<const J> panel_world() const { return lastWorld; }
+  J snapshot(bool include_world = true) const {
     J players = J::array();
     for (const auto &p : game->peers)
       if (auto peer = p.peer.lock())
@@ -925,7 +1045,7 @@ public:
             {"worker_connected", ready},
             {"password", RoomPasswords::instance().locked(room)},
             {"players", players},
-            {"native_world", lastWorld}};
+            {"native_world", include_world ? *lastWorld : J(nullptr)}};
   }
   void admin(const J &req, std::function<void(J)> done) {
     std::string action = req.at("action");
@@ -973,7 +1093,8 @@ public:
         if (action == "delete" || action == "reset")
           owner->lost();
         if (action != "delete") {
-          owner->lastWorld = reply.at("data");
+          owner->publish(std::move(reply.at("data")));
+          owner->wake = true;
           owner->ready = true;
           owner->initializing = false;
           owner->set_visible(owner->wantOpen);
@@ -1153,6 +1274,7 @@ public:
           session.props=payload.value("props",false);
           session.compact=payload.value("motion",0)>=3;
           session.patch=payload.value("patch",false);
+          session.sparse=session.patch && payload.value("sparse",false);
           if (payload.value("protocol", 0) != 1 ||
               payload.value("map_sha256", "") != map_hash)
             return reject(handler, msg, req,
@@ -1203,11 +1325,11 @@ public:
           if (session.action_tokens < 1)
             return reject(handler, msg, req, "Action rate exceeded");
           session.action_tokens -= 1;
-          request({{"op", "action"},
-                   {"room", room},
-                   {"actor", member->actor_id},
-                   {"action", payload.at("value")}},
-                  "action", peer);
+          J command = {{"op","action"}, {"room",room}, {"actor",member->actor_id},
+                       {"action", std::move(payload.at("value"))}};
+          if (delta_worker) command["direct"] = true;
+          auto receipt = payload.value("receipt", uint32_t(0));
+          request(std::move(command), "action", peer, receipt);
           return true;
         }
       } catch (const std::exception &) {
