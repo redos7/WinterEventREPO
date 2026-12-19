@@ -23,7 +23,7 @@ Host = your.server.address
 Port = 27000
 ```
 
-4. In the main menu press **Event server** and pick a room. A room with a password asks for it in a small window.
+4. In the main menu press **Event server**: the mod connects and walks into the hall by itself (the first open room with places). A room with a password asks for it in a small window.
 
 Without a `Host` the button only explains how to set one; the mod makes no network connection of its own.
 The settings are read again every time you press the button, so you can change them without restarting the game.
@@ -35,7 +35,7 @@ The settings are read again every time you press the button, so you can change t
 | `Enabled` | `true` | Show the event server button in the main menu. |
 | `Host` | *(empty)* | Server host name or IPv4 address, without port or `http://`. |
 | `Port` | `27000` | The server's base UDP port. The server announces its other ports itself; voice uses `Port + 1`. |
-| `Room` | *(empty)* | Optional room to enter straight away when it is open; empty shows the room list. |
+| `Room` | *(empty)* | Optional room to prefer while it is open and has places; empty, closed or full: the first open room with places. |
 | `Display name` | *(empty)* | Optional name for the server shown while connecting; empty uses the host. |
 
 ### For server operators: a ready-made preset

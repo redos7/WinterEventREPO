@@ -364,11 +364,11 @@ The mod has no server built in (from 2.29). Players set, in
 [Native server]
 Host = your.server.address      ; host name or IPv4, no port, no http://
 Port = 27000                    ; the NameServer port from config.yml
-Room =                          ; optional: a room name to join straight away (empty = room list)
+Room =                          ; optional: a room to prefer (empty = the first open room with places)
 Display name =                  ; optional: shown while connecting
 ```
 
-Then «Сервер событий» (Event server) in the main menu, pick a room. Instead of editing the cfg you can hand players a
+Then «Сервер событий» (Event server) in the main menu: the client joins the first open room with places by itself (no room list). Instead of editing the cfg you can hand players a
 `StarlightCabaret.server.json` to put next to `StarlightCabaret.dll`:
 `{ "host": "your.server.address", "port": 27000, "room": "", "name": "My Winter Server" }` (a non-empty cfg `Host` wins).
 
