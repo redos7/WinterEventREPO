@@ -50,7 +50,7 @@ namespace StarlightCabaret
             if(version==ScoreLedger.Version)return;version=ScoreLedger.Version;
             var mine=ScoreLedger.Newest(l=>l.Name==me).ToList();
             var items=mine.Select(l=>new DeskRows.Item{Key=l.Seq.ToString(),Text=ScoreLedger.When(l.At)+"   "+ScoreLedger.Delta(l.Delta)+"   "+L.T("стало ")+l.Total,
-                Tag=ScoreLedger.KindName(l.Kind)+" · "+ScoreLedger.Source(l),Colour=ScoreLedger.DeltaColour(l.Delta),Swatch=ScoreLedger.KindColour(l.Kind)}).ToList();
+                Tag=ScoreLedger.Source(l),Colour=ScoreLedger.DeltaColour(l.Delta),Swatch=ScoreLedger.KindColour(l.Kind)}).ToList();
             rows.Set(items);
             var own=(NativeCabaretClient.Quest?["scores"] as Newtonsoft.Json.Linq.JArray)?.FirstOrDefault(e=>(int?)e["actor"]==Karaoke.Me);
             int points=(int?)own?["points"]??(mine.Count>0?mine[0].Total:0);

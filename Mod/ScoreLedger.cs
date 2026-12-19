@@ -69,7 +69,6 @@ namespace StarlightCabaret
             asked[name]=(before,true,-Time.unscaledTime);
             NativeCabaretClient.QuestAction(new JObject{{"action","quest"},{"command",new JObject{{"do","ledger"},{"before",before},{"name",name}}}});
         }
-        internal static string KindName(string kind)=>kind=="quest"?L.T("Комната"):kind=="hunt"?L.T("Находка"):kind=="karaoke"?L.T("Караоке"):kind=="host"?L.T("Ведущий"):kind=="reset"?L.T("Сброс"):kind=="restore"?L.T("Перенос"):kind;
         /// The source's mark: a colour for each kind (the rows' swatch).
         internal static Color KindColour(string kind)=>kind=="quest"?new Color(.45f,.78f,1f):kind=="hunt"?new Color(.55f,.9f,.55f):kind=="karaoke"?new Color(.95f,.55f,.9f):kind=="host"?DeskKit.Gold:kind=="reset"?new Color(1f,.42f,.36f):new Color(.62f,.64f,.68f);
         internal static readonly string[] Kinds={"quest","hunt","karaoke","host","reset"};
