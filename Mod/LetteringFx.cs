@@ -212,6 +212,10 @@ namespace StarlightCabaret
                     float wind = .55f * Mathf.Sin(Now * .37f + s.Seed * 9f) + .3f * Mathf.Sin(Now * 1.13f + s.Seed * 17f) + .15f * Mathf.Sin(Now * 2.3f + s.Seed * 5f);
                     if (near)
                     {
+                        // On exposed boards the gust pushes across the face. Keep a little
+                        // local flutter so adjacent chains do not move in lockstep.
+                        if (s.Snow)
+                            wind = .3f * wind + .7f * Vector3.Dot(Grounds.Wind.World, s.Space.TransformDirection(s.Normal));
                         if (s.Hangs)
                         {
                             float w2 = 9.81f / s.Length;

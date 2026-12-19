@@ -113,22 +113,16 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             if (!key) return;
-            var cam = Camera.main; bool viewing = NativeCabaretClient.Viewing && cam;
-            // No sky over the quest wing: a room there keeps the light it was baked with.
-            bool wing = false;
-            if (viewing && NativeCabaretClient.QuestDefs?["bounds"] is Newtonsoft.Json.Linq.JArray b && NativeCabaretClient.World?["map"]?["origin"] is Newtonsoft.Json.Linq.JArray o && b.Count == 4)
-            {
-                var p = cam.transform.position; float x = p.x - (float)o[0], z = p.z - (float)o[2];
-                wing = x > (float)b[0] - 3 && x < (float)b[2] + 3 && z > (float)b[1] - 3 && z < (float)b[3] + 3;
-            }
-            wanted = viewing && !wing; if (key.enabled != wanted) key.enabled = wanted;
+            var cam = Camera.main;
+            wanted = Grounds.HasSky(cam);
+            if (key.enabled != wanted) key.enabled = wanted;
             // Out of doors is where no roof (Snowfall's plan of them, the glass vault included) is over the camera;
             // until that plan is drawn, or without it, everywhere counts as under a roof (the light on faces of 2.17).
             bool open = wanted && Snowfall.Ready;
             if (open) { var here = transform.InverseTransformPoint(cam.transform.position); open = Snowfall.TopAt(here.x, here.z) < here.y; }
             outdoors = Mathf.MoveTowards(outdoors, open ? 1 : 0, Time.unscaledDeltaTime * 1.5f);
             foreach (var spot in spots) if (spot && spot.intensity != 0) spot.intensity = 0;
-            if (Time.unscaledTime >= nextCheck) { nextCheck = Time.unscaledTime + 1; if (viewing) Widen(); else Narrow(); }
+            if (Time.unscaledTime >= nextCheck) { nextCheck = Time.unscaledTime + 1; if (wanted) Widen(); else Narrow(); }
             if (mesh == null || !beamRenderer) return;
             beamRenderer.enabled = wanted;
             if (!wanted) return;
