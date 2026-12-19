@@ -37,6 +37,9 @@ namespace StarlightCabaret
         static readonly Vector3[] BlinderAt = { new Vector3(-4.26f, 2.12f, 4.15f), new Vector3(4.26f, 2.12f, 4.15f) };
         static readonly Vector3[] CrowdAt = { new Vector3(-3.2f, 4.35f, -7.1f), new Vector3(3.2f, 4.35f, -7.1f) };
         static readonly Vector3[] CrowdAim = { new Vector3(-2.6f, 0, -2.4f), new Vector3(2.6f, 0, -2.4f) };
+        // Leave the two fill speakers at ±1.60 clear. Same sockets as
+        // lights() in Authoring/stage_finishes.py.
+        static readonly float[] FootX = { -3.2f, -2.4f, -1.32f, -.66f, 0, .66f, 1.32f, 2.4f, 3.2f };
         // The stage's front edge (from the map's stage mesh): z at |x|.
         static float Edge(float x) { x = Mathf.Abs(x); return x < 2 ? 3.56f + .035f * x * x : x < 3 ? 3.70f + .39f * (x - 2) : 4.09f + .32f * (x - 3); }
 
@@ -74,6 +77,8 @@ namespace StarlightCabaret
         internal static void Swell() { if (Instance) Instance.Fire(); }
         internal static string Census() => Instance ? "rig " + Quads + " quads" + (Low ? " (low: lenses only)" : "") + ", renderers " + Instance.Renderers() + ", swells " + Swells : "rig none";
 
+        Material stageFinish;
+        float stageWarmth = -1;
         Mesh frame, heads, glow; MeshRenderer frameR, headsR, glowR;
         readonly Quaternion[] aim = new Quaternion[HeadAt.Length];
         readonly Color[] colour = new Color[HeadAt.Length], upColour = new Color[UpZ.Length * 2];
@@ -94,6 +99,10 @@ namespace StarlightCabaret
             foreach (var key in new[] { "_Color", "_BaseColor" }) if (brass.HasProperty(key)) brass.SetColor(key, new Color(.50f, .36f, .17f, 1));
             foreach (var key in new[] { "_Glossiness", "_Smoothness" }) if (brass.HasProperty(key)) brass.SetFloat(key, .55f);
             if (brass.HasProperty("_Metallic")) brass.SetFloat("_Metallic", .75f);
+            // StageProps owns the single shared enamel used on the lamps,
+            // proscenium details, mic stand, speaker cabinets and subwoofers.
+            var housings = transform.Find("Stage lamps");
+            if (housings) stageFinish = housings.GetComponent<MeshRenderer>().sharedMaterial;
             frame = Frame(); owned.Add(frame);
             frameR = Part("Show rig fittings", frame, brass);
             heads = HeadsMesh(); owned.Add(heads);
@@ -192,12 +201,10 @@ namespace StarlightCabaret
             for (int s = 0; s < 3; s++) { float a = Mathf.PI * 2 * s / 3 + .5f; var p = RingAt + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * RingR; Tube(v, n, t, p, new Vector3(p.x, 7.2f, p.z), .012f, 6, false); }
             // The heads' yokes: a short stem from the bar or the ring.
             for (int i = 0; i < HeadAt.Length; i++) { var p = HeadAt[i]; float top = i < StageHeads ? BarY : RingY; Tube(v, n, t, new Vector3(p.x, top, p.z), p + Vector3.up * .1f, .02f, 6, false); Box(v, n, t, p + Vector3.up * .1f, new Vector3(.26f, .03f, .08f), Quaternion.identity); }
-            // Footlights: small brass hoods along the edge, opening upstage.
-            for (int i = 0; i < 9; i++) { float x = -3.2f + .8f * i; var p = new Vector3(x, StageTop + .045f, Edge(x) + .12f); Box(v, n, t, p, new Vector3(.26f, .09f, .11f), Quaternion.Euler(0, Mathf.Atan2(.07f * x, 1) * Mathf.Rad2Deg, 0)); }
+            // Footlights and the blinders on the PA are part of Stage lamps.
             // Uplights: brass cans on the floor at the foot of the glass walls.
             foreach (float side in new[] { -1f, 1f }) foreach (float z in UpZ) Tube(v, n, t, new Vector3(side * UpX, 0, z), new Vector3(side * UpX, .24f, z), .09f);
-            // The blinders: a brass housing of two lamps on each speaker stack, and the audience washes over the entrance.
-            foreach (var p in BlinderAt) { Box(v, n, t, p, new Vector3(.56f, .28f, .14f), Quaternion.identity); Box(v, n, t, p + new Vector3(0, -.17f, .02f), new Vector3(.08f, .06f, .08f), Quaternion.identity); }
+            // Audience washes above the entrance.
             foreach (var p in CrowdAt) { Box(v, n, t, p, new Vector3(.30f, .22f, .30f), Quaternion.identity); Tube(v, n, t, p + Vector3.up * .11f, new Vector3(p.x, 7.2f, p.z), .012f, 6, false); }
             var mesh = new Mesh { name = "Show rig fittings" }; mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetTriangles(t, 0); mesh.RecalculateBounds(); return mesh;
         }
@@ -252,6 +259,12 @@ namespace StarlightCabaret
             if (now - lowCheck > 2) { lowCheck = now; Low = DataDirector.instance && DataDirector.instance.SettingValueFetch(DataDirector.Setting.ShadowQuality) == 0; }
             float L(int c) => HallLightScenes.Level(c);
             float headsL = L(HallLightScenes.Heads), footL = L(HallLightScenes.Foot), upL = L(HallLightScenes.Up), blindL = L(HallLightScenes.Blinder), crowdL = L(HallLightScenes.Crowd);
+            float warmth = .08f + .35f * Mathf.Clamp01(L(HallLightScenes.Star));
+            if (stageFinish && stageWarmth != warmth)
+            {
+                stageWarmth = warmth;
+                stageFinish.SetColor("_EmissionColor", Color.white * warmth);
+            }
             // A drop: music with a held beat breaks down (its energy, the loudness over ~3 s on a 28 dB scale, falls 0.2 = ~6 dB
             // under its recent peak) and its loudness over the last ~0.16 s is back within ~1.5 dB of that peak (the first beats
             // of the drop) within 30 s, while a deck still plays. Each
@@ -378,10 +391,10 @@ namespace StarlightCabaret
             }
             if (footL > .003f)
             {
-                for (int i = 0; i < 9; i++)
+                foreach (float x in FootX)
                 {
-                    float x = -3.2f + .8f * i; var p = new Vector3(x, StageTop + .06f, Edge(x) + .06f);
-                    Spot(p, .07f, footColour, footL * .9f, right, up);
+                    var p = new Vector3(x, StageTop + .063f, Edge(x) + .043f);
+                    Spot(p, .125f, footColour, footL * .97f, right, up);
                     if (full) Pool(new Vector3(x, StageTop + .008f, Edge(x) + .55f), .55f, .45f, footColour, .22f * footL);
                 }
                 // The glow they throw up the performers and the curtain: a soft band standing on the stage's edge.
@@ -408,7 +421,7 @@ namespace StarlightCabaret
                 foreach (var p in BlinderAt)
                 {
                     var warm = new Color(1f, .86f, .62f);
-                    Spot(p + new Vector3(-.13f, 0, -.08f), .11f, warm, s, right, up); Spot(p + new Vector3(.13f, 0, -.08f), .11f, warm, s, right, up);
+                    Spot(p + new Vector3(-.13f, 0, -.102f), .11f, warm, s, right, up); Spot(p + new Vector3(.13f, 0, -.102f), .11f, warm, s, right, up);
                     if (full) { Spot(p + new Vector3(0, 0, -.1f), 1.2f, warm, .45f * s, right, up); Pool(new Vector3(p.x * .6f, .012f, -1.5f), 3.2f, 3.6f, warm, .18f * s); }
                 }
             }
