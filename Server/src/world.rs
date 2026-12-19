@@ -1125,6 +1125,9 @@ impl Room {
         r.gift_slots_restore(s.gift_slots);
         Ok(r)
     }
+    pub fn estate(&self) -> crate::activities::EstateSave {
+        self.activities.estate()
+    }
     pub fn saved(&self) -> SavedRoom {
         SavedRoom {
             room: self.room.clone(),
@@ -3808,3 +3811,6 @@ mod karaoke_tests;
 #[cfg(test)]
 #[path = "score_ledger_tests.rs"]
 mod score_ledger_tests;
+#[cfg(test)]
+#[path = "estate_save_tests.rs"]
+mod estate_save_tests;

@@ -1,6 +1,6 @@
 // One writer serves all adapter sessions for the lifetime of the world. Only immutable
 // game data crosses the thread boundary. No file or serialization work holds the mutex.
-use super::{Engine, LedgerFile, Result, Room, Store, ledger_path};
+use super::{Engine, EstateFile, LedgerFile, Result, Room, Store, estate_path, ledger_path};
 use crate::world::Ledger;
 use serde::Serialize;
 use std::{
@@ -26,6 +26,8 @@ pub(super) struct Marks {
 
 struct Checkpoint {
     state: Store,
+    // (2.32) Written right after the main save, so a crash between the renames leaves it older, never newer.
+    estate: EstateFile,
     history: Option<BTreeMap<String, Ledger>>,
 }
 
@@ -59,7 +61,11 @@ impl Engine {
                 .map(|(name, r)| (name.clone(), r.ledger.checkpoint()))
                 .collect()
         });
-        Some((Checkpoint { state, history }, marks))
+        let estate = EstateFile {
+            schema: 1,
+            rooms: self.rooms.iter().map(|(name, r)| (name.clone(), r.estate())).collect(),
+        };
+        Some((Checkpoint { state, estate, history }, marks))
     }
 
     /// Synchronous API for one-shot callers. The running server uses CheckpointWriter.
@@ -68,6 +74,7 @@ impl Engine {
             return Ok(());
         };
         atomic_write(path, &job.state)?;
+        atomic_write(&estate_path(path), &job.estate)?;
         self.dirty = false;
         self.saved.evening = marks.evening;
         // The checkpoint remains usable even when its optional history cannot be saved.
@@ -98,6 +105,7 @@ impl Checkpoint {
     // ledger_restore reconciles an older side file to the canonical score totals.
     fn write(&self, path: &Path) -> Result<()> {
         atomic_write(path, &self.state).map_err(|e| format!("checkpoint: {e}"))?;
+        atomic_write(&estate_path(path), &self.estate).map_err(|e| format!("estate: {e}"))?;
         self.write_history(path).map_err(|e| format!("ledger: {e}"))
     }
 
@@ -384,9 +392,11 @@ mod tests {
         let state: Store = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(state.rooms[0].tick, 100);
         assert_eq!(read_ledger(&history).rooms["hall"].entries.len(), 1);
+        // The checkpoint, its ledger and (2.32) its estate side file; no temporary file.
+        assert!(estate_path(&path).is_file());
         assert_eq!(
             fs::read_dir(&dir).unwrap().count(),
-            2,
+            3,
             "temporary file left behind"
         );
         fs::remove_dir_all(dir).unwrap();
