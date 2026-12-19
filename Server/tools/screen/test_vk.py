@@ -35,7 +35,7 @@ with open(a[a.index('-o') + 1], 'wb') as out:
 def args(root, **kw):
     a = SimpleNamespace(screen_dir=str(root / 'state'), cache=str(root / 'cache'), base_url='http://127.0.0.1:1/screen/', serve=None,
                         max_minutes=60, cache_gb=8, min_free_gb=0, threads=2, cpu_used=8, video_kbps=900, audio_kbps=96, nice=5,
-                        plex_env=None, local=None, yt_dlp_proxy='socks5://127.0.0.1:1080', vk_proxy=None, plex_read_files=False,
+                        plex_env=None, local=None, youtube_proxy=None, yt_dlp_proxy='socks5://127.0.0.1:1080', vk_proxy=None, plex_read_files=False,
                         plex_sections=None, yt_dlp=str(root / 'bin' / 'yt-dlp'), ffmpeg=FFMPEG)
     a.__dict__.update(kw)
     return a
@@ -62,14 +62,50 @@ class Ids(unittest.TestCase):
         self.assertEqual(sf.source_url(VK), 'https://vk.com/video-77521_162222515')
         self.assertEqual(sf.source_url('vk5_6'), 'https://vk.com/video5_6')
         self.assertEqual(sf.source_url('mN0zPOpADL4'), 'https://www.youtube.com/watch?v=mN0zPOpADL4')
-        a = SimpleNamespace(yt_dlp_proxy='socks5://127.0.0.1:1080', vk_proxy=None)
-        self.assertEqual(sf.yt_dlp_args(a, 'mN0zPOpADL4'), ['--proxy', 'socks5://127.0.0.1:1080'])
+        YT = 'mN0zPOpADL4'
+        a = SimpleNamespace(yt_dlp_proxy='socks5://127.0.0.1:1080', vk_proxy=None)  # a pre-2.30.3 config: the old key only
+        self.assertEqual(sf.yt_dlp_args(a, YT), ['--proxy', 'socks5://127.0.0.1:1080'])
         vk = sf.yt_dlp_args(a, VK)
         self.assertIn('--use-extractors', vk)
         self.assertEqual(vk[vk.index('--use-extractors') + 1], 'vk')
-        self.assertNotIn('--proxy', vk)  # YouTube's way out (home) cannot reach VK
-        a.vk_proxy = 'socks5://127.0.0.1:1090'
-        self.assertEqual(sf.yt_dlp_args(a, VK)[-2:], ['--proxy', 'socks5://127.0.0.1:1090'])
+        self.assertEqual(vk[-2:], ['--proxy', 'socks5://127.0.0.1:1080'])  # the fallback covers both sources
+
+    def test_proxy_per_source(self):
+        YT = 'mN0zPOpADL4'
+        def args(**kw):
+            a = SimpleNamespace(**kw)
+            return sf.yt_dlp_args(a, YT), sf.yt_dlp_args(a, VK)
+        # both keys
+        yt, vk = args(youtube_proxy='socks5h://127.0.0.1:1080', vk_proxy='socks5h://127.0.0.1:1081')
+        self.assertEqual(yt, ['--proxy', 'socks5h://127.0.0.1:1080'])
+        self.assertEqual(vk[-2:], ['--proxy', 'socks5h://127.0.0.1:1081'])
+        # empty = direct, even with the old key present
+        yt, vk = args(youtube_proxy='', vk_proxy='socks5h://127.0.0.1:1081', yt_dlp_proxy='socks5://127.0.0.1:1080')
+        self.assertEqual(yt, [])
+        self.assertEqual(vk[-2:], ['--proxy', 'socks5h://127.0.0.1:1081'])
+        yt, vk = args(youtube_proxy='', vk_proxy='')
+        self.assertEqual(yt, [])
+        self.assertNotIn('--proxy', vk)
+        # nothing set: direct
+        yt, vk = args()
+        self.assertEqual(yt, [])
+        self.assertNotIn('--proxy', vk)
+        # fallback only for the source whose own key is absent
+        yt, vk = args(vk_proxy='http://proxy.example:3128', yt_dlp_proxy='socks5://127.0.0.1:1080')
+        self.assertEqual(yt, ['--proxy', 'socks5://127.0.0.1:1080'])
+        self.assertEqual(vk[-2:], ['--proxy', 'http://proxy.example:3128'])
+        for ok in ('socks5://u:p@10.0.0.1:1080', 'socks4a://h:1', 'https://p.example:443/', 'socks5h://[::1]:1080'):
+            self.assertEqual(sf.source_proxy(SimpleNamespace(vk_proxy=ok), 'vk'), (ok, None), ok)
+        # a bad value: that source alone is refused as unreachable, the other keeps working
+        for bad in ('127.0.0.1:1080', 'ftp://h:21', 'socks5://h', 'socks5://h:99999', 'socks5://h:1 x', 5, 'direct'):
+            a = SimpleNamespace(youtube_proxy='', vk_proxy=bad)
+            self.assertEqual(sf.source_proxy(a, 'vk')[0], None)
+            self.assertIn('vk_proxy', sf.source_proxy(a, 'vk')[1])
+            with self.assertRaises(sf.Refused) as c:
+                sf.yt_dlp_args(a, VK)
+            self.assertEqual(c.exception.args[0], 'unreachable')
+            self.assertEqual(sf.yt_dlp_args(a, YT), [])
+        sf.check_proxies(SimpleNamespace(youtube_proxy='socks5://u:secret@h:1', vk_proxy='nope'))  # logs, never raises
 
 
 def fmt(fid, protocol, height, vcodec=None, acodec=None, **kw):
@@ -126,7 +162,7 @@ class Facts(unittest.TestCase):
         argv = json.loads((self.d / 'argv.log').read_text().splitlines()[-1])
         self.assertEqual(argv[-2:], ['--', 'https://vk.com/video-77521_162222515'])
         self.assertIn('vk', argv)
-        self.assertNotIn('--proxy', argv)
+        self.assertEqual(argv[argv.index('--proxy') + 1], 'socks5://127.0.0.1:1080')  # the one yt-dlp proxy
         self.info(is_live=True, duration=None)
         self.assertEqual(self.refused(), 'live')
         self.info(duration=3 * 3600)

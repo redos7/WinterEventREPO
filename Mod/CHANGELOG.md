@@ -1,5 +1,76 @@
 # Changelog
 
+## 2.31.0
+
+**Update recommended.** 2.30.x clients keep working on a 2.31.0 server; they just do not get what is new: no score
+history (desk «Score history», Esc → «My points»), the old room list instead of the auto-join, no karaoke show effects,
+the old footprints, and under a roof the «make a snowball» prompt still shows but the server refuses it. A 2.31.0 client
+on an older server hides the score-history controls and works as before. Replace the DLL; your cfg is kept.
+
+- **No room list:** «Сервер событий / Event Server» connects and walks straight into the hall — the first room that is
+  open and has places, in the server's order (the cfg's `[Native server] Room` first when it is). A small window in the
+  mod's look says «Connecting to <server>…» → «Joining…» with Cancel; when it cannot get in it says why with Retry:
+  the server isn't answering (address shown), «Full — try again later» (no hall open yet / every place taken), wrong
+  version or physics (the same check as before). A password room shows its password window directly. A parked or
+  closed server now ends in «The server isn't answering» within the usual 20 s instead of waiting on «Loading the room
+  list…». Client-only, same server. Servers that still hold several rooms: the client joins the first available one;
+  to send players to another room, close the others in the panel or set `Room` in the cfg.
+- **Score history:** every point given or taken is written down with where it came from — room solved, find, karaoke
+  result, host ±/«=», resets. Host desk «Points» → «Score history» (newest first, filters by source/team/player, older
+  pages); a click on a player's line shows theirs. Players: Esc → «My points» (only their own). Admin panel: a history
+  table and «Download CSV». The server keeps it in a side file next to the save (`worlds.ledger.json`), the save itself is
+  unchanged. Note: the newest lines travel in the room snapshot, so a modified client could read them; the game only shows
+  a guest their own.
+- **Karaoke show effects:** a scrolling note lane with the voice as a gold trail, streaks, line ratings, count-in and
+  «Bravo!»; the hall strip wipes syllables in time; the hall goes to a karaoke look with a follow spot on the singer;
+  applause floats, confetti by score, a fanfare on a new best of the evening; animated vote and result cards; the host
+  desk shows the singer's mic level and line progress. New option `[Karaoke] Effects = full | reduced | off` (reduced: no
+  bouncing/flying/sweeps, a third of the particles; off: the 2.30 look). Client-only.
+- **Footprints by gait:** sprint, crouch, jump take-off and landing (with a splash from a high fall), crawl channels,
+  the body's shape where a tumble ends, skid marks between snow and ice. **No snow under roofs:** no marks and no
+  snowballs or lumps under the snow shed, eaves, station canopy, lodge, greenhouse, boxcar and bridges — the server
+  refuses them too (one shared list, Server/data/snow_roofs.json).
+- **Server fix:** a body on foot could be thrown out of a thin board (a chair back) faster than it can run (seen only on
+  Linux servers); the push-out is now spread over a few steps.
+
+**Known issues / not verified.** Gamepad navigation of the join window; the «server not found» and «hall not open yet»
+texts were not staged; a second human seeing another's crawl; karaoke effects with a real microphone and a real second
+singer.
+
+### По-русски
+
+**Обновиться рекомендуется.** Клиенты 2.30.x на сервере 2.31.0 работают, но без нового: нет истории очков, остаётся
+старый список комнат, нет эффектов караоке, старые следы; под крышей подсказка «слепить снежок» видна, но сервер
+откажет. Клиент 2.31.0 на старом сервере прячет кнопки истории очков. Новое: нет списка комнат — «Сервер событий»
+сразу входит в первую открытую комнату с местами (если комнат несколько — закройте лишние в панели или задайте Room
+в cfg); история очков у ведущего, у игрока (Esc → «Мои очки») и в панели администратора; эффекты караоке и настройка
+`[Karaoke] Effects = full | reduced | off`; следы по походке и никакого снега под крышами; исправлен выброс игрока
+из тонкой доски на Linux-сервере.
+
+## 2.30.3
+
+**Update recommended.** Client-only: same server and protocol; 2.30.x clients keep working. Replace the DLL; the server
+address in your cfg is kept.
+
+- **Karaoke UI:** host desk on a grid — songs (source badges, length / «preparing», notes status) with the add line and
+  note controls under it; queue, «ON STAGE» card, sliders, results on the right; every command on a desk plate. Guest
+  card with source badges, a status badge and one fixed button. New vote card (5 stars, keys 1–5, countdown; compact for
+  the singer) and result card. Same world commands.
+- **Level crossing** at the sleigh station: one packed-snow road, gate arms across the road from the right-hand posts,
+  lamps and bell from 14 s before the train, arms down 8.5 s before, up behind the last coach; the sleigh runs on the room
+  clock, waits at its stop line and never enters the rail clearance. +2 draw calls.
+- **Hosting:** the video fetcher takes a per-source proxy («youtube_proxy», «vk_proxy»; empty = direct), checked at
+  start-up with one log line per source; a bad value refuses only that source. docs/HOSTING.md §12.
+
+**Known issues / not verified.** Gamepad navigation over the new karaoke plates; the sleigh stopping for a player on the
+road; two rendering clients side by side.
+
+### По-русски
+
+**Обновиться рекомендуется.** Только клиент, сервер тот же. Новый вид караоке (пульт ведущего по сетке, карточка гостя,
+оценка и итог); переезд у станции саней со шлагбаумами, фонарями и звонком, сани ездят по общим часам комнаты; для хостов —
+отдельный прокси для YouTube и VK у загрузчика видео (docs/HOSTING.ru.md). Не проверено: геймпад на новых табличках.
+
 ## 2.30.2
 
 **Update recommended.** 2.30.0/2.30.1 clients keep working on a 2.30.2 server (they see the nearest classic scene

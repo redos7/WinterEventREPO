@@ -1,0 +1,70 @@
+=  · голосов 
+>  · votes 
+=  · игрок 
+>  · player 
+=  · начислений 
+>  · entries 
+=  · новые сверху
+>  · newest first
+=  записей
+>  entries
+= Ведущий 
+> Host 
+= Все игроки
+> All players
+= Загрузить старые
+> Load older
+= ИСТОРИЯ ОЧКОВ · 
+> SCORE HISTORY · 
+= История очков
+> Score history
+= Караоке «
+> Karaoke “
+= Команда: все
+> Team: all
+= Комната «
+> Room “
+= МОИ ОЧКИ
+> MY POINTS
+= Мои очки
+> My points
+= Находка на усадьбе
+> A find on the estate
+= Находки
+> Finds
+= Очки из сохранения вечера
+> Points from the evening's save
+= Пока ни одного начисления
+> No points given yet
+= Пока ни одного начисления — их дают комнаты, находки и караоке
+> No points yet — rooms, finds and karaoke give them
+= Сброс мира
+> World restarted
+= Сброс очков
+> Points reset
+= Сброс очков и рекордов
+> Points and records reset
+= Сбросы
+> Resets
+= Сейчас у вас 
+> You have 
+= У этого игрока пока нет начислений
+> This player has no points history yet
+= Этот сервер не ведёт историю очков
+> This server keeps no score history
+= видны только ваши начисления
+> only your own entries are shown
+= вся история вечера здесь · щелчок по строке — только этот игрок
+> the whole evening is here · click a line for that player only
+= есть старые записи — прокрутите вниз
+> older entries exist — scroll down
+= загружаю старые записи…
+> loading older entries…
+= задал 
+> set to 
+= стало 
+> now 
+= ← К очкам
+> ← Back to points
+= Команда: 
+> Team: 

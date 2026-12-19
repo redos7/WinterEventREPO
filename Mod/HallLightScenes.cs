@@ -200,14 +200,15 @@ namespace StarlightCabaret
             else if (film) { filmShown = true; filmEnded = -1; }
             else if (filmShown) { if (filmEnded < 0) filmEnded = Time.unscaledTime; if (Time.unscaledTime - filmEnded > FilmHold) filmShown = false; }
             Film = filmShown;
-            string shown = filmShown ? "cinema" : scene;
+            // (2.41) A karaoke song: the hall's karaoke look (KaraokeFx.Look; this client's own, from the world's run), over a film too.
+            string shown = KaraokeFx.StageLook ? "karaoke" : filmShown ? "cinema" : scene;
             // Arriving, the hall is already lit so: no fade.
             if (!seeded) { seeded = true; Begin(shown, 0); return; }
             if (shown != Shown || Brightness != brightnessShown) Begin(shown, shown != Shown ? FadeSeconds : BrightnessSeconds);
         }
         void Begin(string shown, float seconds)
         {
-            var look = Looks[Mathf.Max(0, Array.IndexOf(Ids, shown))];
+            var look = shown == "karaoke" ? KaraokeFx.Look : Looks[Mathf.Max(0, Array.IndexOf(Ids, shown))];
             for (int c = 0; c < Channels; c++) { from[c] = level[c]; target[c] = look[c] * (Dimmable[c] ? Brightness / 100f : 1); }
             if (seconds <= 0) for (int c = 0; c < Channels; c++) level[c] = from[c] = target[c];
             fadeAt = Time.unscaledTime; fadeFor = Mathf.Max(.01f, seconds);
@@ -476,11 +477,14 @@ namespace StarlightCabaret
             {
                 var world = NativeCabaretClient.World; int mic = (int?)world?["stage_roles"]?["microphone"] ?? 0;
                 int dj = mic > 0 ? 0 : (int?)(world?["players"] as JArray)?.FirstOrDefault(p => (string)p["role"]?["kind"] == "dj" && (bool?)p["role"]?["at_desk"] == true)?["actor"] ?? 0;
-                int who = mic > 0 ? mic : dj; var body = Body(who);
+                int who = Shown == "karaoke" && KaraokeFx.Singer > 0 ? KaraokeFx.Singer : mic > 0 ? mic : dj; var body = Body(who);
                 if (body.HasValue) { aim = body.Value + Vector3.up * 1.05f; FollowActor = who; }
             }
             if (!r.aimed) { r.followAim = aim; r.aimed = true; }
-            r.followAim = Vector3.SmoothDamp(r.followAim, aim, ref r.followSpeed, .2f, 40, Mathf.Max(dt, 1e-4f));
+            // (2.41) A song starts: the spot sweeps in from over the audience's left onto the singer (about 1.5 s).
+            if (KaraokeFx.TakeSweep()) { r.followAim = transform.TransformPoint(new Vector3(-5.2f, 1.2f, -2.5f)); r.followSpeed = Vector3.zero; }
+            bool sweeping = Shown == "karaoke" && t - KaraokeFx.LookSince < 2.2f;
+            r.followAim = Vector3.SmoothDamp(r.followAim, aim, ref r.followSpeed, sweeping ? .55f : .2f, sweeping ? 9 : 40, Mathf.Max(dt, 1e-4f));
             FollowAim = r.followAim;
             r.FollowSpot.transform.LookAt(r.followAim);
             Set(r.FollowSpot, 12f * level[Follow] * (FollowActor > 0 ? 1 : .6f));

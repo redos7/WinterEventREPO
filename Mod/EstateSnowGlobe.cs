@@ -199,7 +199,7 @@ namespace StarlightCabaret
                 }
                 for(int i=0;i<points.Length;i++){
                     var p=points[i];
-                    float brightness=Wave(i*1.73f+phase*3);
+                    float brightness=Wave(i*1.73f+phase*10);
                     var pos=village.localRotation*V(p.x,p.y,p.z)+Y*1.2f;
                     float size=p.w*(.96f+.13f*brightness+.62f*surge);
                     Place(ref glows[i],pos,size,new Color(1,.68f,.19f,.57f+.22f*brightness));
@@ -207,10 +207,12 @@ namespace StarlightCabaret
                 Place(ref glows[points.Length],express.localRotation*V(.143f,.109f,.852f)+Y*1.342f,
                       .177f+.084f*steam,new Color(1,.81f,.42f,.93f));
                 glints.SetParticles(glows,glows.Length);
+                float stack=CabaretNetwork.Online?RoomPhase(2*Math.PI*1.63)/Tau:Time.time*1.63f;
+                float chimney=CabaretNetwork.Online?RoomPhase(2*Math.PI*.47)/Tau:Time.time*.47f;
                 for(int i=0;i<smoke.Length;i++){
                     bool engine=i<18;
-                    float f=Mathf.Repeat(phase*(engine?1.63f:.47f)+i*(engine?1/18f:1/10f),1);
-                    float drift=f*Mathf.Sin(i*2.4f+phase*2.7f);
+                    float f=Mathf.Repeat((engine?stack:chimney)+i*(engine?1/18f:1/10f),1);
+                    float drift=f*Mathf.Sin(i*2.4f+phase*9);
                     Vector3 p;
                     if(engine){
                         // Keep exhaust where the stack was at the time of emission.
@@ -306,20 +308,18 @@ namespace StarlightCabaret
             light.enabled=false;
             light.transform.localPosition=V(0,2.22f,.42f);
             var sound=WinterSource("Snow globe",root.localPosition+Y*1.54f,.42f);
-            sound.maxDistance=8;
-            int heard=0;
-            float tap=-20,origin=0;
-            bool wasPlaying=false;
+            var chime=WinterSource("Snow globe tap",root.localPosition+Y*1.54f,.42f*.63f);
+            sound.maxDistance=chime.maxDistance=8;
+            int heard=0,heardTap=0;
             return age=>{
-                float since=Time.time-rail.LastTap;
+                int tap=rail.TapStamp;
+                float since=rail.TapAge;
                 int winding=rail.Read(6);
                 bool playing=age<12 && winding!=0;
                 float surge=playing?Window(since,1.7f,.27f,1.43f):0;
-                // Preserve the phase of the chimney and fairy lights when
-                // winding. Use the railway clock to advance the running scene.
-                if(playing && !wasPlaying)origin=Time.time-age;
-                wasPlaying=playing;
-                float phase=playing?origin+age:Time.time;
+                // All three periodic effects are harmonics of 0.3 radians/sec.
+                // Avoid a phase reset when winding, joining or re-entering.
+                float phase=CabaretNetwork.Online?RoomPhase(.3):Time.time*.3f;
                 animate(age,surge,phase);
                 // Small caustic glints follow the tilt of the bowl. The wave
                 // of light runs from the winding key to the crown on each tap.
@@ -327,7 +327,7 @@ namespace StarlightCabaret
                 for(int i=0;i<sparklePoints.Length;i++){
                     var p=seeds[i];
                     float a=-.31f+1.71f*p.z;
-                    float intensity=Wave(phase*1.8f+i*2.39f);
+                    float intensity=Wave(phase*6+i*2.39f);
                     intensity*=intensity;
                     intensity*=intensity;
                     intensity*=intensity;
@@ -349,10 +349,13 @@ namespace StarlightCabaret
                         sound.clip=clip;sound.time=age;sound.Play();
                     }
                 }
-                if(tap!=rail.LastTap && foley!=null){
-                    tap=rail.LastTap;
+                if(tap!=0 && tap!=heardTap && foley!=null){
+                    heardTap=tap;
                     var ring=foley.WinterCue("winter-room-pipe4");
-                    if(since<.2f && ring)sound.PlayOneShot(ring,.63f);
+                    if(ring && since<ring.length && since<1.7f){
+                        if(AudioManager.instance)chime.outputAudioMixerGroup=AudioManager.instance.SoundMasterGroup;
+                        chime.clip=ring;chime.time=since;chime.Play();
+                    }
                 }
                 light.intensity=.18f*Window(age,12,1.3f,3)+.26f*surge;
                 // The first plume climbs at the outer wall and drifts inwards

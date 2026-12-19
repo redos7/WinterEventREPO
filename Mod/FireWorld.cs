@@ -70,7 +70,9 @@ namespace StarlightCabaret
                 var foot = new Vector3(b.center.x, b.min.y, b.center.z);
                 float radius = Mathf.Clamp(Mathf.Max(b.extents.x, b.extents.z) * .85f, .2f, .5f);
                 var pool = lights.FirstOrDefault(l => l.name == light);
-                var fx = FireFx.Create(hall.transform, foot, look, radius, sources.Count + 3, false, null);
+                // The lodge can register before or after the hall on different
+                // clients. The two authored fires must keep the same ribbons.
+                var fx = FireFx.Create(hall.transform, foot, look, radius, look == FireLook.Hearth ? 3 : 4, false, null);
                 if (!fx) continue;
                 // Fuel in the hall mesh shares paints with the other fire.
                 // Dim only this renderer's material slots when the bed cools.
@@ -169,7 +171,7 @@ namespace StarlightCabaret
             if (!hallDone && hall) BindHall();
             if (!groundsDone && t > nextLook) { nextLook = t + 2; BindGrounds(); }
             if (!wingDone && QuestWing.Instance && QuestWing.Instance.Ready) BindWing();
-            float wind = .22f + .84f * Mathf.PerlinNoise(t * .63f, 31.31f);
+            float wind = .22f + .84f * FireTime.Noise(FireTime.Seconds, .63, 31.31f);
             foreach (var s in sources) if (s.Fx && s.Outdoor) s.Fx.Wind = new Vector3(.94f, 0, .34f) * (wind * 1.4f);
             if (candles != null && PlayerController.instance && PlayerController.instance.rb)
             {
@@ -314,7 +316,7 @@ namespace StarlightCabaret
                     }
                     // Charring darkens the bark; burning, its cracks glow and breathe.
                     var c = Color.Lerp(Color.white, new Color(.16f, .13f, .12f), Mathf.Clamp01(burn * 1.6f));
-                    float glow = burning ? (.6f + .4f * Mathf.PerlinNoise(Time.time * 2.1f, prop)) * Mathf.Clamp01(burn * 4f) : 0;
+                    float glow = burning ? (.6f + .4f * FireTime.Noise(FireTime.Seconds, 2.1, prop)) * Mathf.Clamp01(burn * 4f) : 0;
                     view.b.SetColor("_Color", c); view.b.SetColor("_EmissionColor", new Color(1f, .32f, .06f) * glow * 1.8f);
                     view.r.SetPropertyBlock(view.b);
                 }

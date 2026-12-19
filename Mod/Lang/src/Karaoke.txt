@@ -202,3 +202,89 @@
 > RESULTS
 = Караоке: зал тише, голоса {0}%
 > Karaoke: the hall is quieter, voices at {0}%
+= Смещение нот
+> Notes offset
+= шаг 50 мс · позже/раньше слов
+> 50 ms a step · words later/earlier
+= Папка нот: BepInEx/config/StarlightCabaret/Karaoke
+> Notes folder: BepInEx/config/StarlightCabaret/Karaoke
+= НА СЦЕНЕ
+> ON STAGE
+= готовится
+> preparing
+= ошибка видео
+> video error
+= нет в очереди
+> not queued
+= ноты · 
+> notes · 
+= ноты…
+> notes…
+= ноты: ошибка
+> notes: error
+= без нот
+> no notes
+= НОТЫ · сначала выберите песню
+> NOTES · pick a song first
+= НОТЫ ДЛЯ: 
+> NOTES FOR: 
+= ждёт
+> waiting
+= · ещё 
+> · left 
+= итог · +
+> total · +
+= голосов
+> votes
+= по нотам · строк 
+> notes · lines 
+= «Старт песни» включит видео
+> «Start song» plays the video
+= да
+> on
+= ноты 
+> notes 
+= Зрители ставят оценку
+> The audience is rating
+= Оцените выступление
+> Rate the performance
+= клавиши 1–5 · 
+> keys 1–5 · 
+= ИТОГ ВЫСТУПЛЕНИЯ
+> PERFORMANCE RESULT
+= ноты
+> notes
+= зрители
+> audience
+= аплодисменты
+> applause
+= «браво!»
+> «bravo!»
+= оценка после песни
+> rate after the song
+= Поют в наушниках
+> Sing with headphones
+= сейчас никто не поёт
+> nobody is singing
+= Выберите песню и нажмите «Хочу спеть» — ведущий позовёт на сцену
+> Pick a song and press «I want to sing» — the host calls you to the stage
+= Вы не записаны
+> You are not signed up
+= Вы записаны · 
+> You are signed up · 
+= по нотам
+> with notes
+= серия
+> streak
+= Браво!
+> Bravo!
+= Поём!
+> Sing!
+=  · всего 
+>  · total 
+= НОВЫЙ РЕКОРД ВЕЧЕРА
+> NEW BEST OF THE EVENING
+=  (было 
+>  (was 
+= строка 
+> line 

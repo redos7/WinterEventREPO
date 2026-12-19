@@ -113,6 +113,7 @@ impl Room {
         }
         let Some(def) = self.map.quest.as_ref().map(|q| &q.rooms[index]) else { return };
         let room = def.id.clone();
+        let title = def.title.clone();
         let (team, level, mistakes, limit, penalty, started) = (run.team, run.level, run.mistakes, run.limit, run.penalty, run.started);
         let seconds = (tick.saturating_sub(started) / TICK_HZ as u64) as u32;
         let (team, outcome) = self.curling_book_rival(index, team, outcome);
@@ -129,8 +130,9 @@ impl Room {
             if let Some(last) = self.quest.results.last_mut() {
                 last.points = points;
             }
+            let by = self.team_name(team);
             for who in self.quest.members(team) {
-                self.quest_award(who, points, false);
+                self.quest_award(who, points, false, PointSource::new("quest", title.clone(), by.clone()));
             }
             let record = RoomRecord { room: room.clone(), team, name: self.quest.names[team as usize - 1].clone(), seconds, mistakes, level };
             ended.record = self.quest.records.get(&room).is_none_or(|r| record.beats(r));

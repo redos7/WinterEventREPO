@@ -9,9 +9,9 @@ namespace StarlightCabaret
     internal sealed class WinterglassLine
     {
         const string Prefix="StarlightCabaret.rail.";
-        static readonly string[] Keys={"ticket","west","north","east","trip","firstArrival","globe"};
+        static readonly string[] Keys={"ticket","west","north","east","trip","firstArrival","globe","tap"};
         static readonly string[] RoomKeys=Keys.Select(key=>Prefix+key).ToArray();
-        readonly int[] solo=new int[7];
+        readonly int[] solo=new int[Keys.Length];
         readonly Vector3[] stations;
         readonly Transform engine,screen,village;
         readonly Transform[] mirrors,beams;
@@ -24,11 +24,11 @@ namespace StarlightCabaret
         internal float PrintAge=>turns[0].Age;
         internal float SemaphoreAngle {get;private set;}
         int sounded;
-        // Only the server-accepted winding changes the shared clock. Tapping
-        // the glass stirs a second, local eddy without restarting the tune.
-        internal float LastTap {get;private set;}=-20;
+        // The eddy has its own clock. A new winding clears it atomically.
+        internal int TapStamp=>Read(7);
+        internal float TapAge=>PostRules.Age(Clock,TapStamp);
         static bool Online=>CabaretNetwork.Online;
-        static int Clock=>Online?CabaretNetwork.Timestamp:Environment.TickCount;
+        static int Clock=>EstateCue.Clock;
         public WinterglassLine(VenueModel hall)
         {
             stations=hall.RailStations;
@@ -54,6 +54,7 @@ namespace StarlightCabaret
             {
                 if(solo[id]!=expected)return;
                 if(id<4)turns[id].Mark(null,Clock);
+                if(id==6)solo[7]=0;
                 solo[id]=value;if(first)solo[5]=value;return;
             }
             string key=Prefix+Keys[id];
@@ -65,6 +66,7 @@ namespace StarlightCabaret
                 return;
             }
             if(id<4)turns[id].Mark(edit,Clock);
+            if(id==6)edit[RoomKeys[7]]=0;
             var previous=new Props{{key,expected}};
             // Check signal state at the server as the bell and the mirrors can be used simultaneously.
             if(id>=1 && id<=3)previous[Prefix+Keys[5]]=0;
@@ -75,6 +77,18 @@ namespace StarlightCabaret
                 for(int i=0;i<=3;i++)previous[Prefix+Keys[i]]=1;
             }
             CabaretNetwork.Room.SetCustomProperties(edit,previous);
+        }
+        void Tap(int winding,int now)
+        {
+            int old=TapStamp;
+            if(PostRules.Age(now,old)<.65f)return;
+            if(!Online){solo[7]=now;return;}
+            string key=RoomKeys[7];
+            // Native accepts only an intent for this winding. In Photon,
+            // compare both clocks so a delayed tap cannot cross a rewind.
+            var expected=new Props{{key,old}};
+            if(!NativeCabaretClient.Active)expected[RoomKeys[6]]=winding;
+            CabaretNetwork.Room.SetCustomProperties(new Props{{key,NativeCabaretClient.Active?winding:now}},expected);
         }
         public void RefreshGate()
         {
@@ -174,7 +188,7 @@ namespace StarlightCabaret
                 hint=winding?L.T("У маленького кабаре стоят два фонаря. Здесь кого-то ждали."):key+L.T("   Завести снежный шар смотрителя");
                 if(winding && PostRules.Age(now,last)<10.3f){
                     hint=key+L.T("   Встряхнуть снег")+"  •  "+hint;
-                    if(pressed && Time.time-LastTap>.65f)LastTap=Time.time;
+                    if(pressed)Tap(last,now);
                 }
                 else if(pressed && !winding)Write(6,last,now);
             }

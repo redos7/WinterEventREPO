@@ -8,6 +8,7 @@ namespace StarlightCabaret
     internal sealed class StallCatEffects
     {
         readonly ParticleSystem powder, hearts, stars;
+        readonly StallCatTracks tracks;
         static readonly Color Gold = new Color(1f,.79f,.39f);
 
         internal StallCatEffects(ParticleSystem snow, ParticleSystem affection, ParticleSystem glints, List<Object> owned)
@@ -15,7 +16,12 @@ namespace StarlightCabaret
             powder=snow;
             hearts=affection;
             stars=glints;
-            if (powder) Configure(powder,false,owned);
+            if (powder)
+            {
+                Configure(powder,false,owned);
+                var shader=Shader.Find("Sprites/Default");
+                if (shader && shader.isSupported) tracks=new StallCatTracks(powder.transform,shader,owned);
+            }
             if (hearts) Configure(hearts,true,owned);
         }
 
@@ -65,15 +71,17 @@ namespace StarlightCabaret
 
         internal void Hide()
         {
+            tracks?.Clear();
             if (powder) powder.Clear();
             if (hearts) hearts.Clear();
         }
 
         internal void Emit(StallCatRig rig, StallCatCues cues)
         {
+            tracks?.Step(rig,cues);
             if (powder && cues.SnowPaws!=0)
             {
-                bool landing=cues.SnowPaws==3;
+                bool landing=cues.SnowLanding;
                 for (int i=0;i<4;i++)
                 {
                     if ((cues.SnowPaws & (1<<i))==0) continue;

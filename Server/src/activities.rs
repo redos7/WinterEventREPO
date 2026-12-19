@@ -751,6 +751,7 @@ impl Activities {
                 "trip",
                 "firstArrival",
                 "globe",
+                "tap",
             ]
             .iter()
             .position(|s| *s == name)
@@ -758,7 +759,7 @@ impl Activities {
             if id == 5 {
                 return Err("server_clock_only".into());
             }
-            Self::near(pos, map.rail_stations[if id == 6 { 5 } else { id }], 2.6)?;
+            Self::near(pos, map.rail_stations[id.min(5)], 2.6)?;
             match id {
                 0 => {
                     if i != Some(1) {
@@ -790,6 +791,21 @@ impl Activities {
                         return Err("mechanism_busy".into());
                     }
                     self.rail[6] = now;
+                    self.parlours.globe_tap = 0;
+                }
+                7 => {
+                    // Compare the previous tap and the winding it belongs to.
+                    // The server alone dates the splash, leaving the tune running.
+                    if expected.is_null() || i != Some(self.rail[6]) || self.riding(&actor) {
+                        return Err("invalid_globe_tap".into());
+                    }
+                    if self.rail[5] == 0
+                        || !(0.0..10.3).contains(&Self::age(now, self.rail[6]))
+                        || Self::age(now, self.parlours.globe_tap) < 0.65
+                    {
+                        return Err("mechanism_busy".into());
+                    }
+                    self.parlours.globe_tap = now;
                 }
                 _ => unreachable!(),
             }

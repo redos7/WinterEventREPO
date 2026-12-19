@@ -15,6 +15,7 @@ pub struct Parlours {
     pub(super) seals: [i32; 3],
     pub(super) scope: i32,
     pub(super) rail: [i32; 4],
+    pub(super) globe_tap: i32,
 }
 
 // Contact centres in estate metres. A wall-mounted toy can only be used
@@ -69,6 +70,7 @@ impl Parlours {
         put("cue.workshop", json!(self.workshop));
         put("cue.letter", json!(self.letter));
         put("cue.scope", json!(self.scope));
+        put("rail.tap", json!(self.globe_tap));
         for i in 0..3 {
             put(&format!("cue.bell{i}"), json!(self.bells[i]));
             put(&format!("cue.seal{i}"), json!(self.seals[i]));
@@ -166,7 +168,63 @@ impl Parlours {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::Map;
+    use crate::world::{Action, Map, Room};
+    use std::sync::Arc;
+
+    #[test]
+    fn native_globe_taps_share_one_cooldown_and_keep_the_winding() {
+        const WIND: &str = "StarlightCabaret.rail.globe";
+        const TAP: &str = "StarlightCabaret.rail.tap";
+        let mut map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();
+        let [x, y, z] = map.rail_stations[5];
+        map.arrivals[0] = [x - 1.5, y - 0.4, z];
+        map.arrivals[1] = [x + 1.5, y - 0.4, z];
+        map.arrivals[2] = [x, y - 0.4, z + 3.5];
+        let map = Arc::new(map);
+        let mut save = Room::new("globe".into(), map.clone(), 1).unwrap().saved();
+        save.open = true;
+        save.tick = 1000;
+        save.activities.rail = [1, 1, 1, 1, 1000, 1000, 0];
+        let mut room = Room::restore(save, map, 2).unwrap();
+        room.join(1, "keeper".into()).unwrap();
+        // Decode exactly what the native property adapter receives.
+        let property = |key: &str, expected: Value, value: i32| -> Action {
+            serde_json::from_value(json!({
+                "action":"property", "key":key, "expected":expected, "value":value
+            })).unwrap()
+        };
+        assert!(room.action(1, property(TAP, json!(0), 0)).is_err());
+        room.action(1, property(WIND, json!(0), 123)).unwrap();
+        let winding = Activities::clock(room.tick);
+        room.tick += 10;
+        let tap = |expected| property(TAP, expected, winding);
+        assert!(room.action(1, tap(Value::Null)).is_err());
+        assert!(room.action(1, property(TAP, json!(0), 123)).is_err());
+        let revision = room.revision;
+        room.action(1, tap(json!(0))).unwrap();
+        assert!(room.revision > revision);
+        let stamp = Activities::clock(room.tick);
+        room.join(2, "visitor".into()).unwrap();
+        room.join(3, "distant".into()).unwrap();
+        let joined = room.snapshot();
+        assert_eq!(joined["properties"][WIND], winding);
+        assert_eq!(joined["properties"][TAP], stamp);
+        assert_eq!(room.action(2, tap(json!(0))).unwrap_err(), "state_changed");
+        room.tick += crate::ticks(0.65) - 1;
+        assert_eq!(room.action(2, tap(json!(stamp))).unwrap_err(), "mechanism_busy");
+        room.tick += 1;
+        assert_eq!(room.action(3, tap(json!(stamp))).unwrap_err(), "out_of_reach");
+        room.action(2, tap(json!(stamp))).unwrap();
+        let next = Activities::clock(room.tick);
+        assert_eq!(room.snapshot()["properties"][TAP], next);
+        room.tick = 1000 + crate::ticks(10.3);
+        assert!(room.action(1, tap(json!(next))).is_err());
+        room.tick = 1000 + crate::ticks(12.);
+        room.action(1, property(WIND, json!(winding), 1)).unwrap();
+        assert_eq!(room.snapshot()["properties"][TAP], 0);
+        assert!(room.action(2, tap(json!(0))).is_err());
+    }
+
     #[test]
     fn nine_toys_check_reach_replay_and_leave_saves_alone() {
         let map = Map::read(include_bytes!("../data/cabaret.json")).unwrap();

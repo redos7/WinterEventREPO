@@ -229,6 +229,8 @@ namespace StarlightCabaret
         // Line round. Half a minute before, the station bell rings at the engine and whoever is about the train (or in
         // it) is told; one who comes in later is told the seconds that are left. Riders see the count in their hint.
         int announced;float departureLeft=-1;
+        /// Seconds until the timetable sends the train off by itself (-1: none due); the level crossing closes ahead of it.
+        internal float DepartureLeft=>departureLeft;
         internal const float NoticeSeconds=30,NoticeRange=60;
         void Timetable()
         {
