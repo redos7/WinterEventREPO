@@ -350,6 +350,7 @@ namespace StarlightCabaret
             Count("windows lit");
         }
         // Shelf cards move with their stock. The cocoa slate stays on the counter.
+        static string PriceLabel(int price) => L.Ru ? price + L.T(" мон.") : MapCoins.Count(price);
         void Tags()
         {
             var font = FestiveLettering.Face(Treatment.Chalk);
@@ -375,7 +376,7 @@ namespace StarlightCabaret
                 text.textWrappingMode = TMPro.TextWrappingModes.NoWrap; text.margin = Vector4.zero;
                 text.color = k < 4 ? new Color(.22f, .14f, .08f) : new Color(.95f, .94f, .88f);
                 if (k < 4) tags[k] = text;
-                else text.text = L.T("КАКАО\n") + FestiveShop.DrinkPrice + L.T(" мон.");
+                else text.text = L.T("КАКАО\n") + PriceLabel(FestiveShop.DrinkPrice);
                 text.GetComponent<MeshRenderer>().enabled = !body || body.enabled;
             }
         }
@@ -541,7 +542,7 @@ namespace StarlightCabaret
                 if (!on || !tags[k]) continue;
                 int price = FestiveShop.Price(k);
                 if (tagPrices[k] == price && !string.IsNullOrEmpty(tags[k].text)) continue;
-                tags[k].text = price + L.T(" мон.");
+                tags[k].text = PriceLabel(price);
                 tagPrices[k] = price;
             }
         }

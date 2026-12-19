@@ -206,6 +206,22 @@ namespace StarlightCabaret
             var materials = like.sharedMaterials; int cut = 0;
             for (int sub = 0; sub < horizon.subMeshCount && sub < materials.Length; sub++)
                 if (materials[sub] && (materials[sub].name == "Mountain" || materials[sub].name == "Frost ridge")) { cut += (int)horizon.GetIndexCount(sub) / 3; horizon.SetTriangles(Array.Empty<int>(), sub, false); }
+            // Keep the horizon material and snow shading on the fitted plain. Its openings
+            // match the pieces of the inner snowfield on both sides of prediction.
+            if (estate?.SnowSurface != null)
+            {
+                int ice = Array.FindIndex(materials, m => m && m.name == "Ice blue");
+                if (ice < 0) throw new InvalidDataException("missing snowfield");
+                var field = new ClockTower.Shape();
+                foreach (var rect in estate.SnowSurface)
+                {
+                    float a=(float)rect[0], b=(float)rect[1], c=(float)rect[2], d=(float)rect[3];
+                    field.Quad("Ice blue", new Vector3(a,ground,b), new Vector3(a,ground,d),
+                              new Vector3(c,ground,d), new Vector3(c,ground,b));
+                }
+                Show("Grounds snowfield", field, false);
+                horizon.SetTriangles(Array.Empty<int>(), ice, false);
+            }
             if (cut == 0) throw new InvalidDataException("the horizon has no cones to replace");
             const int Around = 132, Across = 7; var shape = new ClockTower.Shape();
             // Fourteen summits stand out of the ridge; between them it sags into saddles.
@@ -322,7 +338,7 @@ namespace StarlightCabaret
                 float span = Vector3.Distance(a, b); if (span > 14f) continue; int steps = Mathf.Max(6, Mathf.RoundToInt(span / .46f)); Vector3 last = a;
                 for (int s = 1; s <= steps; s++)
                 {
-                    float u = s / (float)steps; var p = Vector3.Lerp(a, b, u) + Vector3.down * (span * .085f * 4 * u * (1 - u));
+                    float u = s / (float)steps; var p = Vector3.Lerp(a, b, u) + Vector3.down * (Mathf.Min(.32f, span * .085f) * 4 * u * (1 - u));
                     Rod(festoon, "Iron", last, p, .009f);
                     if (s < steps)
                     {

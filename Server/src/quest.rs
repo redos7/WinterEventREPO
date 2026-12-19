@@ -1275,7 +1275,7 @@ impl Room {
                         let at = self.physics.bodies[p.body].translation() - hall;
                         // Guests only: the host, the DJ and the operator are where their part of the evening has
                         // them, landed or not; one of them is sent with `Home` when that is meant.
-                        p.role.kind == StageRole::Guest && p.wing.is_none() && !p.role.flying && !self.activities.berths.contains(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
+                        p.role.kind == StageRole::Guest && p.wing.is_none() && !p.role.flying && !self.activities.riding(who) && (at.x.abs() > 7.5 || at.z.abs() > 7.5)
                     })
                     .map(|(who, _)| *who)
                     .collect();
@@ -1667,7 +1667,7 @@ impl Room {
                 .players
                 .iter()
                 // Walked into: not reached from a chair or the train going by.
-                .filter(|(actor, p)| p.wing.is_none() && !p.role.flying && p.seat.is_none() && !self.activities.berths.contains(actor) && !matches!(p.role.kind, StageRole::Host | StageRole::Operator))
+                .filter(|(actor, p)| p.wing.is_none() && !p.role.flying && p.seat.is_none() && !self.activities.riding(actor) && !matches!(p.role.kind, StageRole::Host | StageRole::Operator))
                 .map(|(actor, p)| (*actor, self.physics.bodies[p.body].translation().distance(at)))
                 .filter(|(_, d)| *d <= COIN_REACH)
                 .min_by(|a, b| a.1.total_cmp(&b.1))

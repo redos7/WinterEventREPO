@@ -113,7 +113,7 @@ impl Room {
             return None;
         }
         let p = self.players.get(&actor)?;
-        if matches!(p.role.kind, StageRole::Host | StageRole::Dj) || self.activities.berths.contains(&actor) {
+        if matches!(p.role.kind, StageRole::Host | StageRole::Dj) || self.activities.riding(&actor) {
             return None;
         }
         let at = self.hall_local(p)?;
@@ -156,7 +156,7 @@ impl Room {
         let origin = Vector::from_array(self.map.origin);
         let (mut evict, mut fenced) = (Vec::new(), Vec::new());
         for (actor, p) in &self.players {
-            if !self.kept_off_stage(p) || self.karaoke_on_stage(*actor) || p.seat.is_some() || self.activities.berths.contains(actor) {
+            if !self.kept_off_stage(p) || self.karaoke_on_stage(*actor) || p.seat.is_some() || self.activities.riding(actor) {
                 continue;
             }
             let Some(at) = self.hall_local(p) else { continue };

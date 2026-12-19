@@ -51,6 +51,7 @@ namespace StarlightCabaret
             foreach(var o in thirdChairs)if(o)o.SetActive(shown);
         }
         // The market stall: where one stands at its counter, and the hut itself (both in the venue's own measure).
+        internal JArray SnowSurface { get; private set; }
         public Vector3? Stall;public Vector3 StallHut;
         // Ice, as the server has it (Server/export_map.py writes one list for both): outlines seen from above, at a height.
         readonly List<(Vector2[] outline,float low,float high)> ice = new List<(Vector2[],float,float)>();
@@ -270,6 +271,34 @@ namespace StarlightCabaret
         {
             var go=new GameObject(name);go.transform.SetParent(Root.transform,false);return go;
         }
+        // The GLB also contains individual decorative drifts with buried skirts.
+        // Remove the entire connected drift across a stairwell, including the split
+        // vertices on its flat-shaded edges, without cutting the neighbouring banks.
+        static void ClearStairwells(Mesh banks, JArray cuts)
+        {
+            var v = banks.vertices;
+            var triangles = banks.triangles;
+            var buried = new HashSet<Vector3>();
+            foreach (var cut in cuts)
+            {
+                float x0=(float)cut[0], z0=(float)cut[1], x1=(float)cut[2], z1=(float)cut[3];
+                foreach (var q in v)
+                    if (q.x>=x0 && q.x<=x1 && q.z>=z0 && q.z<=z1) buried.Add(q);
+            }
+            int count;
+            do
+            {
+                count = buried.Count;
+                for (int i=0; i<triangles.Length; i+=3)
+                {
+                    var a=v[triangles[i]]; var b=v[triangles[i+1]]; var c=v[triangles[i+2]];
+                    if (!buried.Contains(a) && !buried.Contains(b) && !buried.Contains(c)) continue;
+                    buried.Add(a); buried.Add(b); buried.Add(c);
+                }
+            } while (count != buried.Count);
+            banks.SetTriangles(triangles.Where(i => !buried.Contains(v[i])).ToArray(), 0, false);
+        }
+
         void BuildRoom()
         {
             var extra=doc["scenes"][0]["extras"];Exit=V(extra["exit"]);Mic=V(extra["microphone"]);
@@ -336,6 +365,8 @@ namespace StarlightCabaret
                 if (n["mesh"]!=null)
                 {
                     int i=(int)n["mesh"];var q=n["rotation"];go.transform.localRotation=new Quaternion(-(float)q[0],-(float)q[1],(float)q[2],(float)q[3]);
+                    if (name=="20 | Wind-carved snowbanks" && beyond["cuts"] is JArray cuts)
+                        ClearStairwells(meshes[i], cuts);
                     // Fit both copies of each seam before cooking the deck collider.
                     if(name=="Frostline road deck" && beyond["deck"] is JArray edits)
                     {
@@ -396,8 +427,11 @@ namespace StarlightCabaret
             }
             if(Seats.Any(t=>!t))throw new InvalidDataException("Missing cabaret chair");
             SetGiftPlaces();
+            SnowSurface = (JArray)beyond["surface"];
+            var replaced = new HashSet<string>(beyond["replaced"].Values<string>());
             foreach(var g in extra["colliders"])
             {
+                if(replaced.Contains((string)g["name"])) continue;
                 var o=Child((string)g["name"]+" collision");o.transform.localPosition=V(g["center"]);
                 o.transform.localRotation=Quaternion.Euler(0,(float)g["yaw"],0);var collider=o.AddComponent<BoxCollider>();collider.size=V(g["size"]);
                 string label=(string)g["name"];

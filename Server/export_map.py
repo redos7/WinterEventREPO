@@ -73,13 +73,32 @@ def dress(m):
  # The GLB floors the buildings and a ring of open snow round the estate, and nothing between them: in the
  # gardens beside the hall, west of the courtyard and south of the station one walked off the edge and
  # fell through the snow. The visible plain lies at -0.31 everywhere; this is the same plain to stand on.
+ offpath=json.loads((pathlib.Path(__file__).resolve().parents[1]/'Mod/Places/places.json').read_text())
+ m['boiler']=next(site['route']['lock'] for site in offpath['places'] if site['id']=='boiler')
+ cuts=offpath['cuts']
+ replaced=['Canopy overhead']
+ m['colliders']=[c for c in m['colliders'] if c.get('name') not in replaced]
+ def subtract(rect):
+  tiles=[rect]
+  for l,s,r,n in cuts:
+   rest=[]
+   for a,b,c,d in tiles:
+    if c<=l or a>=r or d<=s or b>=n:
+     rest.append((a,b,c,d));continue
+    for x,z,u,v in [(a,b,l,d),(r,b,c,d),(max(a,l),b,min(c,r),s),(max(a,l),n,min(c,r),d)]:
+     if x<u and z<v:rest.append((x,z,u,v))
+   tiles=rest
+  return tiles
+ surface=subtract((-87.5,-100.5,87.5,82.5))
  ring=[c for c in m['colliders'] if c.get('name')=='Outer snowfield']
  x0=max(c['center'][0]+c['size'][0]/2 for c in ring if c['center'][0]<-20 and c['size'][2]>50)
  x1=min(c['center'][0]-c['size'][0]/2 for c in ring if c['center'][0]>20 and c['size'][2]>50)
  z0=max(c['center'][2]+c['size'][2]/2 for c in ring if c['center'][2]<-40 and c['size'][0]>100)
  z1=min(c['center'][2]-c['size'][2]/2 for c in ring if c['center'][2]>10 and c['size'][0]>100)
- like=ring[0];plain=dict(name='Inner snowfield',center=[(x0+x1)/2,like['center'][1],(z0+z1)/2],size=[x1-x0,like['size'][1],z1-z0],yaw=0.0)
- m['colliders'].append(plain);added.append(plain)
+ like=ring[0]
+ for a,b,c,d in subtract((x0,z0,x1,z1)):
+  plain=dict(name='Inner snowfield',center=[(a+c)/2,like['center'][1],(b+d)/2],size=[c-a,like['size'][1],d-b],yaw=0.0)
+  m['colliders'].append(plain);added.append(plain)
  # Trees one can walk up to stand in the way, like the five in the courtyard that always did.
  glb=(pathlib.Path(__file__).resolve().parents[1]/'Map/StarlightCabaret.glb').read_bytes()
  size=struct.unpack_from('<I',glb,12)[0];doc=json.loads(glb[20:20+size]);nodes=doc['nodes'];b=m['bounds']
@@ -217,9 +236,19 @@ def dress(m):
  # loft and bench as boxes, their roofs and blown-in snow as triangles, and the pins the doors and lanterns turn on.
  m['colliders']=[c for c in m['colliders'] if not c.get('name','').startswith('Places ')]
  m['meshes']=[x for x in m['meshes'] if not x['name'].startswith('Places ')]
- offpath=json.loads((pathlib.Path(__file__).resolve().parents[1]/'Mod/Places/places.json').read_text())
  for box in offpath['colliders']:m['colliders'].append(box);added.append(box)
- for mesh in offpath['meshes']:m['meshes'].append(dict(name=mesh['name'],vertices=mesh['vertices'],triangles=mesh['triangles'],snow=mesh['snow']))
+ # The live map accepts 16 triangle meshes. Batch the static roofs,
+ # preserving every face, winding and snow flag. Clients keep the individual meshes for surface sounds.
+ batches={}
+ for mesh in offpath['meshes']:
+  name=mesh['name']
+  if name.endswith(' roof'):name='Places roofs'
+  batch=batches.setdefault(name,dict(name=name,vertices=[],triangles=[],snow=mesh['snow']))
+  assert batch['snow']==mesh['snow']
+  offset=len(batch['vertices'])
+  batch['vertices'].extend(mesh['vertices'])
+  batch['triangles'].extend([[i+offset for i in tri] for tri in mesh['triangles']])
+ m['meshes'].extend(batches.values())
  m['hinges']=hinges
  # Ice: the pond, by the very outline the client draws its shore with (sixty-four radii in the layout). On it
  # the walk is slow to start and slow to stop (Server/src/motor.rs), and things and fallen bodies slide.
@@ -267,9 +296,9 @@ def dress(m):
  # buildings, the fields beyond it and the courtyard.
  m['snow']=[dict(min=[round(c['center'][0]-c['size'][0]/2,3),round(c['center'][2]-c['size'][2]/2,3)],max=[round(c['center'][0]+c['size'][0]/2,3),round(c['center'][2]+c['size'][2]/2,3)],top=round(c['center'][1]+c['size'][1]/2,3)) for c in m['colliders'] if c.get('name') in ('Inner snowfield','Outer snowfield','Courtyard floor') and not c.get('yaw')]
  out=pathlib.Path(__file__).resolve().parents[1]/'Mod/Venue/extras.json';out.parent.mkdir(exist_ok=True)
- out.write_text(json.dumps(dict(colliders=added,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits),separators=(',',':'))+'\n')
+ out.write_text(json.dumps(dict(colliders=added,replaced=replaced,surface=surface,cuts=cuts,ice=m['ice'],seats=outdoor,stall=stall,snow=m['snow'],deck=edits),separators=(',',':'))+'\n')
  print(len(m['ice']),'sheet of ice,',len(outdoor),'seats out of doors,',len(snowmen),'snowmen on',len(m['snow']),'fields of snow')
- print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name']=='Tree gap'),'gaps between them closed,',sum(1 for c in added if c['name'].startswith('Grounds ')),'on the grounds, plain',plain['center'],plain['size'])
+ print(len(added),'colliders beyond the GLB:',sum(1 for c in added if c['name']=='Tree trunk'),'tree trunks,',sum(1 for c in added if c['name']=='Tree gap'),'gaps between them closed,',sum(1 for c in added if c['name'].startswith('Grounds ')) ,'on the grounds, stairwells',cuts)
 if a.props_only:
  path=pathlib.Path(__file__).parent/'data/cabaret.json';previous=json.loads(path.read_text());previous['props']=props
  if quest:previous['quest']=quest

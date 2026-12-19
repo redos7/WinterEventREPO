@@ -1,0 +1,22 @@
+= Луна
+> Moon
+= Звезда
+> Star
+= Солнце
+> Sun
+= Тайна открыта   •   Звёздные сани
+> Secret found   •   Starfall Sleigh
+=    Взлететь выше   •   Звёздные сани
+>    Fly higher   •   Starfall Sleigh
+=    Карусель     •\u0020\u0020\u0020\u0020\u0020
+>    Carousel     •\u0020\u0020\u0020\u0020\u0020
+=    Звёздные сани
+>    Starfall Sleigh
+= Карусель северного сияния
+> Aurora Carousel
+= Сверьтесь с узором   •\u0020\u0020\u0020
+> Check the crest   •   Try\u0020
+= Слева направо   •   Луна, звезда, солнце
+> Left to right   •   Moon, star, sun
+=    Остановить   •\u0020\u0020\u0020
+>    Stop   •\u0020\u0020\u0020

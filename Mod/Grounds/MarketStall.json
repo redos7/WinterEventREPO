@@ -1,8 +1,8 @@
 {
   "source": "Procedural, Authoring/stall225/build_stall.py (Blender; lantern glass and flame kept from the 2.21 model)",
   "body": "MarketStall",
-  "runtime_triangles": 12493,
-  "body_triangles": 10726,
+  "runtime_triangles": 14187,
+  "body_triangles": 12420,
   "size": [
     4.658,
     3.529,
@@ -52,7 +52,8 @@
       "yaw": -28.002718880926103
     }
   },
-  "runtime_sha256": "cb60088fd9638afadca10a50c2a1d5b3bea4bef41157a23214a9fde9adc3c6e0",
-  "bytes": 3417480,
-  "refit": "Authoring/lavka/refit.py"
+  "runtime_sha256": "0508691a800136d703629fb302a9e837d5538545db1579073e1e500298888472",
+  "bytes": 3514268,
+  "refit": "Authoring/lavka/refit.py",
+  "polish": "Authoring/polish_stall.py"
 }

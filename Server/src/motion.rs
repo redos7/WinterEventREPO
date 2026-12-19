@@ -44,7 +44,36 @@ impl Room {
         let t = ((age - 4.5) / 1.4).clamp(0., 1.);
         let shift = 3.05 * t * t * (3. - 2. * t);
         let gate = Pose::from_parts(self.map.point([GATE_SHUT[0] + shift, GATE_SHUT[1], GATE_SHUT[2]]), *self.physics.bodies[self.gate_body].rotation());
-        for (handle, pose) in std::iter::once((self.gate_body, gate)).chain(self.deck_targets()) {
+        let boiler = self.boiler_wall.zip(self.map.boiler.as_ref()).map(|(body, b)| {
+            let progress = match self.activities.valves {
+                [Some(a), Some(c)] => {
+                    let elapsed = self.tick.saturating_sub(a.max(c)) as f32 / crate::TICK_HZ as f32;
+                    ((elapsed - 0.6) / 1.6).clamp(0., 1.)
+                }
+                _ => 0.,
+            };
+            let shift = b.travel * progress * progress * (3. - 2. * progress);
+            (body, Pose::from_translation(self.map.point(b.wall) - Vector::Z * shift))
+        });
+        let stars = self.star_door.zip(self.map.orrery()).map(|(body, o)| {
+            let elapsed = self.activities.star_open.map_or(0., |start| {
+                self.tick.saturating_sub(start) as f32 / crate::TICK_HZ as f32
+            });
+            let t = ((elapsed - 0.55) / 1.9).clamp(0., 1.);
+            let drop = o.travel * t * t * (3. - 2. * t);
+            (body, Pose::from_translation(self.map.point(o.wall) - Vector::Y * drop))
+        });
+        let station = self.station_door.zip(self.map.moon_line()).map(|(body, line)| {
+            let elapsed = self.activities.first_run.map_or(0., |start| {
+                self.tick.saturating_sub(start) as f32 / crate::TICK_HZ as f32
+            });
+            let t = ((elapsed - 4.8) / 1.8).clamp(0., 1.);
+            let drop = line.travel * t * t * (3. - 2. * t);
+            (body, Pose::from_translation(self.map.point(line.wall) - Vector::Y * drop))
+        });
+        for (handle, pose) in std::iter::once((self.gate_body, gate))
+            .chain(boiler).chain(stars).chain(station).chain(self.deck_targets())
+        {
             let rb = &mut self.physics.bodies[handle];
             if teleport {
                 rb.set_position(pose, false);

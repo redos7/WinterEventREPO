@@ -231,6 +231,14 @@ namespace StarlightCabaret
                 lampFade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FadeFrom, FadeTo, d));
                 on = lampFade > 0 && GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(cam), new Bounds(centre, StallLamps.LitSize * transform.lossyScale.x));
             }
+            // SetVisible only visits active children. When the stall was
+            // hidden during setup, its culled holder missed the first reveal.
+            if (on)
+            {
+                if (lantern && !lantern.enabled) lantern.enabled = true;
+                if (inside && !inside.enabled) inside.enabled = true;
+                if (canopy && !canopy.enabled) canopy.enabled = true;
+            }
             if (lamps.gameObject.activeSelf != on) lamps.gameObject.SetActive(on);
         }
 

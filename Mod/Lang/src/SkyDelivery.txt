@@ -1,0 +1,24 @@
+=    Сани   •   Подарок сверху — полёт
+>    Sleigh   •   Gift on top to fly
+=    Карусель   •\u0020\u0020\u0020
+>    Carousel   •\u0020\u0020\u0020
+=    Лететь над деревней   •   Звёздные сани
+>    Ride the Starfall Sleigh over the village
+= Сани уже в полёте
+> The sleigh is out on delivery
+=    Вернуться
+>    Land
+= Возвращаемся к лавке
+> Returning to the Snow Shop
+= Тайна открыта   •   Северный олень
+> Secret found   •   Stag of the North
+= Подарок в пути
+> Present away
+= Мимо   •   Совместите подарок и знак на трубе
+> Missed   •   Match the parcel to the chimney
+=    Сменить   •\u0020\u0020\u0020
+>    Gift   •\u0020\u0020\u0020
+=    Бросить   •\u0020\u0020\u0020
+>    Drop   •\u0020\u0020\u0020
+=    Ищите золотое кольцо
+>    Watch for gold

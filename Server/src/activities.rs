@@ -6,15 +6,88 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 type Result<T> = std::result::Result<T, String>;
+// Wire values are mirrored by MidnightSpecial.cs. Only the three birds persist.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum NightRoute {
+    #[default]
+    Loop = 0,
+    Stop = 1,
+    Return = 2,
+    FetchVillage = 3,
+    FetchHall = 4,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize, Debug)]
+pub struct NightRide {
+    pub step: u8,
+    pub called: Option<u64>,
+    #[serde(default)]
+    pub birds: u8,
+    #[serde(skip)]
+    pub route: NightRoute,
+    #[serde(skip)]
+    pub music: Option<u64>,
+    // Guests detach on save/restore like express riders. A solved train stays at the platform.
+    #[serde(skip)]
+    pub seats: [i32; 2],
+    #[serde(skip)]
+    pub trip: Option<u64>,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Activities {
+    #[serde(default)]
+    pub night: NightRide,
+    /// Each address can be sealed once. Flights are timed by the room, including on restore.
+    #[serde(default)]
+    pub owl_sorted: u8,
+    #[serde(default)]
+    pub owl_sent: Option<u64>,
+    #[serde(default)]
+    pub owl_reply: Option<u64>,
+    /// Pins 1–8 run clockwise from the tail. Pin 1 closes the outline.
+    #[serde(default)]
+    pub owl_trace: u8,
+    #[serde(default)]
+    pub owl_wind: Option<u64>,
+    /// Shared prefix of the six ringing actions. The final ring starts the carousel.
+    #[serde(default)]
+    pub owl_notes: u8,
+    #[serde(default)]
+    pub owl_carousel: Option<u64>,
+    /// Length of the stopped team and tick of the last stop or sleigh encore.
+    #[serde(default)]
+    pub owl_deer: u8,
+    #[serde(default)]
+    pub owl_sleigh: Option<u64>,
+    /// Delivered chimneys persist. A live pilot and their flight clock never do.
+    #[serde(default)]
+    pub owl_parcels: u8,
+    #[serde(skip)]
+    pub sky: Option<SkyFlight>,
     pub dim: bool,
     pub gifts: [i32; 4],
     pub festival: u8,
     pub post: [i32; 7],
     pub encore: [i32; 4],
     pub rail: [i32; 7],
+    /// Latching, independent switches. A restored room retains even a partial solve.
+    #[serde(default)]
+    pub valves: [Option<u64>; 2],
+    #[serde(default)]
+    pub chart: u16,
+    #[serde(default)]
+    pub star_open: Option<u64>,
+    #[serde(default)]
+    pub moon_points: bool,
+    /// Scheduled front axle crossing, plus the first trip that unlocks the wall.
+    /// Retain both so running another service never shuts the station again.
+    #[serde(default)]
+    pub mini_run: Option<u64>,
+    #[serde(default)]
+    pub first_run: Option<u64>,
     pub direction: i8,
     pub progress: f32,
     pub speed: f32,
@@ -65,8 +138,65 @@ pub(crate) const BERTHS: [[f32; 3]; 4] = [
     [0.48, 1.30, -1.03],
     [0.48, 1.30, 1.03],
 ];
+// Same order as the casts in Authoring/aurora_bells.py. Tea, clock, shop,
+// Owl Post porch, arch, then the shop again.
+const BELL_CENTERS: [[f32; 3]; 5] = [
+    [-9.896, 6.007, -30.325],
+    [1.56, 6.329, -30.19],
+    [20.25, 1.678, -23.02],
+    [41.008, 6.806, -22.62],
+    [36.154, 1.536, -31.73],
+];
+const BELL_SONG: [usize; 6] = [0, 1, 2, 3, 4, 2];
+const CAROUSEL: [f32; 3] = [21.16, 0.82, -23.20];
+// Rider IDs are the three poles at 0, 120 and 240 degrees. The crest
+// reads Moon, Star, Sun. The wheel passes Star, Moon, Sun twice.
+const TEAM: [i32; 3] = [2, 0, 1];
+
+#[derive(Clone, Copy, Debug)]
+pub struct SkyFlight {
+    pub actor: i32,
+    pub start: u64,
+    pub finish: Option<u64>,
+}
+
 impl Activities {
     pub fn validate(&self, map: &Map) -> Result<()> {
+        if self.owl_trace > 9 || (self.owl_trace > 0 && (self.owl_reply.is_none() || map.orrery().is_none()))
+            || (self.owl_wind.is_some() && self.owl_trace != 9)
+            || self.owl_notes > 6 || (self.owl_notes > 0 && self.owl_wind.is_none())
+            || (self.owl_notes == 6) != self.owl_carousel.is_some()
+            || self.owl_deer > 3 || (self.owl_deer > 0) != self.owl_sleigh.is_some()
+            || (self.owl_deer > 0 && self.owl_carousel.is_none())
+            || self.owl_parcels > 7 || (self.owl_parcels > 0 && self.owl_deer != 3)
+            || self.owl_sorted > 7 || (self.owl_sent.is_some() && self.owl_sorted != 7)
+            || (self.owl_sorted != 0 && map.midnight_track().is_none())
+            || self.owl_reply.is_some_and(|at| self.night.step != 5 || self.owl_sent.is_none_or(
+                |start| at < start.saturating_add(crate::ticks(15.))))
+        {
+            return Err("invalid_saved_owl".into());
+        }
+        if self.night.birds > 7 || (self.night.birds > 0 && self.night.step != 5)
+            || self.night.step > 5 || (self.night.step == 5) != self.night.called.is_some()
+            || (self.night.step != 0 && (map.midnight_track().is_none() || self.first_run.is_none()))
+        {
+            return Err("invalid_saved_midnight".into());
+        }
+        if (self.moon_points || self.mini_run.is_some()) && (self.star_open.is_none() || map.moon_line().is_none())
+            || self.mini_run.is_some() != self.first_run.is_some()
+            || self.first_run.zip(self.mini_run).is_some_and(|(first, last)| {
+                first > last || first < self.star_open.unwrap_or(0).saturating_add(crate::ticks(9.))
+            })
+        {
+            return Err("invalid_saved_miniature".into());
+        }
+        if self.chart > 512
+            || (self.chart != 0 && map.orrery().is_none())
+            || self.star_open.is_some() != map.orrery().is_some_and(|o| self.chart == crate::world::Orrery::code(o.target))
+            || (self.star_open.is_some() && self.valves.contains(&None))
+        {
+            return Err("invalid_saved_alignment".into());
+        }
         if self.festival > 5
             || self.post[..3].iter().any(|v| ![0, 1].contains(v))
             || !(0..=3).contains(&self.post[3])
@@ -84,7 +214,15 @@ impl Activities {
         }
         Ok(())
     }
+    pub fn riding(&self, actor: &i32) -> bool {
+        self.berths.contains(actor) || self.night.seats.contains(actor)
+            || self.sky.is_some_and(|s| s.actor == *actor)
+    }
     pub fn detach(&mut self, actor: i32) {
+        if self.sky.is_some_and(|s| s.actor == actor) { self.sky = None; }
+        for owner in &mut self.night.seats {
+            if *owner == actor { *owner = 0; }
+        }
         for g in &mut self.gifts {
             if *g == -actor {
                 *g = 0;
@@ -97,12 +235,17 @@ impl Activities {
         }
     }
     pub fn restore(&mut self) {
+        self.sky = None;
         for g in &mut self.gifts {
             if *g < 0 {
                 *g = 0;
             }
         }
         self.berths = [0; BERTH_COUNT];
+        self.night.route = NightRoute::Loop;
+        self.night.music = None;
+        self.night.seats = [0;2];
+        self.night.trip = None;
     }
     pub fn clock(tick: u64) -> i32 {
         {
@@ -122,7 +265,36 @@ impl Activities {
         let mut put = |k: &str, v: Value| {
             p.insert(format!("StarlightCabaret.{k}"), v);
         };
+        put("skyRide.pilot", json!(self.sky.map_or(0, |s| s.actor)));
+        put("skyRide.start", json!(self.sky.map_or(0, |s| Self::clock(s.start))));
+        put("skyRide.finish", json!(self.sky.and_then(|s| s.finish).map(Self::clock).unwrap_or(0)));
+        put("skyRide.gifts", json!(self.owl_parcels));
+        put("owl.trace", json!(self.owl_trace));
+        put("owl.notes", json!(self.owl_notes));
+        put("owl.deer", json!(self.owl_deer));
+        put("owl.sleigh", json!(self.owl_sleigh.map(Self::clock).unwrap_or(0)));
+        put("owl.carousel", json!(self.owl_carousel.map(Self::clock).unwrap_or(0)));
+        put("owl.wind", json!(self.owl_wind.map(Self::clock).unwrap_or(0)));
+        put("owl.sorted", json!(self.owl_sorted));
+        put("owl.sent", json!(self.owl_sent.map(Self::clock).unwrap_or(0)));
+        put("owl.reply", json!(self.owl_reply.map(Self::clock).unwrap_or(0)));
+        put("nightRide.route", json!(self.night.route as u8));
+        put("nightRide.birds", json!(self.night.birds));
+        put("nightRide.music", json!(self.night.music.map(Self::clock).unwrap_or(0)));
+        put("nightRide.step", json!(self.night.step));
+        put("nightRide.call", json!(self.night.called.map(Self::clock).unwrap_or(0)));
+        put("nightRide.start", json!(self.night.trip.map(Self::clock).unwrap_or(0)));
+        put("nightRide.left", json!(self.night.seats[0]));
+        put("nightRide.right", json!(self.night.seats[1]));
+        put("moonPoints", json!(i32::from(self.moon_points)));
+        put("miniRun", json!(self.mini_run.map(Self::clock).unwrap_or(0)));
+        put("firstRun", json!(self.first_run.map(Self::clock).unwrap_or(0)));
+        put("orrery", json!(self.chart));
+        put("starOpen", json!(self.star_open.map(Self::clock).unwrap_or(0)));
         put("v1.light", json!(!self.dim));
+        for (name, at) in ["left", "right"].iter().zip(self.valves) {
+            put(&format!("boiler.{name}"), json!(at.map(Self::clock).unwrap_or(0)));
+        }
         put("v1.festival", json!(self.festival));
         for (i, g) in self.gifts.iter().enumerate() {
             put(&format!("v1.gift{i}"), json!(g));
@@ -205,6 +377,183 @@ impl Activities {
             return Err("state_changed".into());
         }
         let i = value.as_i64().and_then(|x| i32::try_from(x).ok());
+        if let Some(field) = key.strip_prefix("StarlightCabaret.owl.") {
+            let track = map.midnight_track().ok_or("unsupported_property")?;
+            if expected.is_null() || self.riding(&actor) || self.night.seats.contains(&actor) {
+                return Err("invalid_owl_action".into());
+            }
+            if field == "trace" {
+                Self::near(pos, map.orrery().ok_or("unsupported_property")?.lens, 2.1)?;
+                let pin = 1 + i32::from(self.owl_trace % 8);
+                if self.owl_reply.is_none() || self.owl_trace >= 9 || i != Some(pin) {
+                    return Err("wrong_owl_star".into());
+                }
+                self.owl_trace += 1;
+            } else if field == "wind" {
+                Self::near(pos, [0.045, 5.44, -39.64], 1.95)?;
+                if self.owl_trace != 9 || i != Some(1)
+                    || self.owl_wind.is_some_and(|at| tick < at.saturating_add(crate::ticks(10.)))
+                {
+                    return Err("owl_case_locked".into());
+                }
+                self.owl_wind = Some(tick);
+            } else if field == "notes" {
+                // Request a physical bell ID, never a new count or playback time.
+                let bell = *BELL_SONG.get(self.owl_notes as usize).ok_or("song_complete")?;
+                if self.owl_wind.is_none() || i != Some(bell as i32) {
+                    return Err("wrong_owl_bell".into());
+                }
+                Self::near(pos, BELL_CENTERS[bell], 2.1)?;
+                self.owl_notes += 1;
+                if self.owl_notes == 6 {
+                    self.owl_carousel = Some(tick);
+                }
+            } else if matches!(field, "carousel" | "deer" | "sleigh") {
+                Self::near(pos, CAROUSEL, 2.1)?;
+                let start = self.owl_carousel.ok_or("carousel_locked")?;
+                let elapsed = tick.saturating_sub(start);
+                if pos.z < -23.37 || self.owl_notes != 6 || (self.owl_deer == 3 &&
+                    self.owl_sleigh.is_some_and(|t| tick < t.saturating_add(crate::ticks(18.)))) {
+                    return Err("carousel_locked".into());
+                }
+                if field == "deer" {
+                    // Each two-second turn has a 1.46 s stop. Allow 300 ms of
+                    // delivery latency in the transition, never the next pole.
+                    let phase = elapsed.checked_sub(crate::ticks(1.12)).ok_or("wheel_turning")?;
+                    let slot = phase / crate::ticks(2.);
+                    let rider = *TEAM.get(self.owl_deer as usize).ok_or("team_complete")?;
+                    if slot >= 6 || phase % crate::ticks(2.) >= crate::ticks(1.76)
+                        || i != Some(rider) || rider != [0,2,1][slot as usize % 3] {
+                        return Err("wrong_reindeer".into());
+                    }
+                    self.owl_deer += 1;
+                    self.owl_sleigh = Some(tick);
+                } else if elapsed < crate::ticks(15.) || i != Some(1) {
+                    return Err("carousel_locked".into());
+                } else if field == "carousel" {
+                    self.owl_carousel = Some(tick);
+                } else if self.owl_deer == 3 {
+                    self.owl_sleigh = Some(tick);
+                } else {
+                    return Err("sleigh_locked".into());
+                }
+            } else if field == "reply" {
+                let sent = self.owl_sent.ok_or("mail_not_sent")?;
+                let gate = track.village.platform;
+                Self::near(pos, [gate[0]+2.735, -2.463, gate[2]+0.725], 1.95)?;
+                if pos.z > 4.48 || self.night.step != 5 || i != Some(1)
+                    || tick < sent.saturating_add(crate::ticks(15.))
+                    || self.owl_reply.is_some_and(|last| tick < last.saturating_add(crate::ticks(9.)))
+                {
+                    return Err("reply_locked".into());
+                }
+                self.owl_reply = Some(tick);
+            } else {
+                // Only the visitor side of the cabin counter is playable.
+                if !(36.76..=40.94).contains(&pos.x) || pos.z > -19.47 || pos.y < 5.05 {
+                    return Err("out_of_reach".into());
+                }
+                if field == "sorted" {
+                    // Tens identify the tray, units the slot. An envelope cannot be filed
+                    // under the wrong sign, removed by a stale edit or credited twice.
+                    let slot = match i {
+                        Some(12) => 2, Some(20) => 0, Some(31) => 1,
+                        _ => return Err("wrong_pigeonhole".into()),
+                    };
+                    Self::near(pos, [39.498+slot as f32*0.46, 6.624, -19.087], 2.32)?;
+                    if self.owl_sorted & (1<<slot) != 0 {
+                        return Err("letter_already_sorted".into());
+                    }
+                    self.owl_sorted |= 1<<slot;
+                } else if field == "sent" {
+                    Self::near(pos, [39.013,6.579,-19.482], 2.32)?;
+                    if i != Some(1) || self.owl_sorted != 7 || self.owl_sent.is_some() {
+                        return Err("dispatch_locked".into());
+                    }
+                    self.owl_sent = Some(tick);
+                } else {
+                    return Err("unsupported_property".into());
+                }
+            }
+            return Ok(());
+        }
+        if key == "StarlightCabaret.moonPoints" || key == "StarlightCabaret.miniRun" {
+            let line = map.moon_line().ok_or("unsupported_property")?;
+            let opened = self.star_open.ok_or("observatory_locked")?;
+            let points = key == "StarlightCabaret.moonPoints";
+            let at = if points { line.lever } else { line.bell };
+            Self::near(pos, at, 1.85)?;
+            if pos.z > at[2] + 0.42 || tick < opened + crate::ticks(2.45) {
+                return Err("out_of_reach".into());
+            }
+            if expected.is_null() || self.mini_run.is_some_and(|d| tick < d + crate::ticks(15.)) {
+                return Err("turnout_locked".into());
+            }
+            if points {
+                if i != Some(i32::from(!self.moon_points)) {
+                    return Err("invalid_switch".into());
+                }
+                self.moon_points = !self.moon_points;
+            } else {
+                if !self.moon_points || i != Some(1) {
+                    return Err("invalid_dispatch".into());
+                }
+                // Only the server schedules crossings. A regular lap takes
+                // 12 seconds, the siding adds six including the platform stop.
+                let base = self.mini_run.map_or(opened + crate::ticks(9.), |d| d + crate::ticks(18.));
+                let lap = crate::ticks(12.);
+                let wait = (tick + crate::ticks(0.8)).saturating_sub(base);
+                let departure = base + wait.div_ceil(lap) * lap;
+                self.mini_run = Some(departure);
+                self.first_run.get_or_insert(departure);
+            }
+            return Ok(());
+        }
+        if key == "StarlightCabaret.orrery" {
+            use crate::world::Orrery;
+            let o = map.orrery().ok_or("unsupported_property")?;
+            let proposed = i.and_then(|v| u16::try_from(v).ok()).ok_or("invalid_alignment")?;
+            if expected.is_null() || self.star_open.is_some() {
+                return Err("invalid_alignment".into());
+            }
+            if self.chart == 0 {
+                Self::near(pos, o.lens, 2.1)?;
+                if proposed != Orrery::code(o.start) {
+                    return Err("invalid_observation".into());
+                }
+            } else {
+                Self::near(pos, o.centre, 2.42)?;
+                if self.valves.contains(&None) || pos.z >= o.wall[2] {
+                    return Err("observatory_locked".into());
+                }
+                let stops = self.chart - 1;
+                let single_step = [1, 8, 64].iter().any(|&unit| {
+                    let next = if stops / unit % 8 == 7 { stops - 7 * unit } else { stops + unit };
+                    proposed == next + 1
+                });
+                if !single_step { return Err("invalid_alignment".into()); }
+                if proposed == Orrery::code(o.target) { self.star_open = Some(tick); }
+            }
+            self.chart = proposed;
+            return Ok(());
+        }
+        if let Some(side) = key.strip_prefix("StarlightCabaret.boiler.") {
+            let boiler = map.boiler.as_ref().ok_or("unsupported_property")?;
+            let id = match side {
+                "left" => 0,
+                "right" => 1,
+                _ => return Err("unsupported_property".into()),
+            };
+            Self::near(pos, boiler.valves[id], 2.05)?;
+            if pos.z > boiler.valves[id][2] + 0.1 || self.valves[id].is_some()
+                || expected.as_i64() != Some(0) || !matches!(i, Some(v) if v != 0)
+            {
+                return Err("invalid_valve_turn".into());
+            }
+            // A client requests a turn. Only the room can choose the time or move the wall.
+            self.valves[id] = Some(tick);
+            return Ok(());
+        }
         if key == "StarlightCabaret.v1.light" {
             Self::near(pos, map.microphone, 2.6)?;
             if value.as_bool() != Some(self.dim) {
@@ -524,7 +873,7 @@ impl Activities {
         )
     }
     pub fn board(&mut self, map: &Map, actor: i32, pos: Vector, berth: usize) -> Result<()> {
-        if berth >= BERTH_COUNT || self.berths[berth] != 0 || self.berths.contains(&actor) {
+        if berth >= BERTH_COUNT || self.berths[berth] != 0 || self.riding(&actor) {
             return Err("berth_unavailable".into());
         }
         if self.speed > 0.12 {
