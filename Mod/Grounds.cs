@@ -30,6 +30,32 @@ namespace StarlightCabaret
         readonly MaterialPropertyBlock fireTint = new MaterialPropertyBlock();
         MeshRenderer like; MaterialPropertyBlock bounce; float ground; VenueModel estate;
         internal static MaterialPropertyBlock SnowLighting => Instance ? Instance.bounce : null;
+        static EstateWind wind;
+        static int windFrame = -1;
+        internal static EstateWind Wind
+        {
+            get
+            {
+                if (windFrame != Time.frameCount)
+                {
+                    windFrame = Time.frameCount;
+                    int clock = CabaretNetwork.Online ? EstateCue.Clock : unchecked((int)(long)(Time.timeAsDouble * 1000));
+                    wind = new EstateWind(clock, Instance ? Instance.transform.rotation : Quaternion.identity, Spindrift.Gust);
+                }
+                return wind;
+            }
+        }
+
+        // A local visit has a visible venue too. Quest bounds from the server
+        // already include the map origin and must be tested against a world point.
+        internal static bool HasSky(Camera cam)
+        {
+            if (!cam || !Instance || Instance.estate?.Visible != true) return false;
+            if (!(NativeCabaretClient.QuestDefs?["bounds"] is JArray b) || b.Count != 4) return true;
+            var p = cam.transform.position;
+            return p.x <= (float)b[0] - 20 || p.x >= (float)b[2] + 20 ||
+                   p.z <= (float)b[1] - 20 || p.z >= (float)b[3] + 20;
+        }
         // The estate's own paints, for those no part of the model wears (Awake comes later: the venue is built switched off).
         internal void Bind(VenueModel venue) { estate = venue; }
         // Ground the estate model lays higher than the plain (the station's stone apron): what stands there stands on it,
@@ -89,7 +115,7 @@ namespace StarlightCabaret
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Grounds: no drifts or embankment: " + e.GetType().Name + " " + e.Message); }
             SeatTrees();
             // (2.25 drifts-b: the snow's own shader on the paints of the lying snow, and the map's snow mask under it)
-            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, Snowfall.PrevailingWind, crests);
+            SnowSurface.Apply(transform, new[] { "Ice blue", "Fresh snow", "Snow", "Frost tips" }.Select(n => palette.TryGetValue(n, out var m) ? m : null).ToArray(), snowMask, ground, EstateWind.Prevailing, crests, owned);
             Debug.Log("[Starlight Cabaret] Grounds: a range of " + RangeTriangles + " triangles, " + Props + " props, " + Lamps + " lamp posts, " + Trees + " more spruces, " + MovedTrees + " trees of the estate off the bank, " + TerrainTriangles + " triangles of drifts, embankment and gallery");
         }
 

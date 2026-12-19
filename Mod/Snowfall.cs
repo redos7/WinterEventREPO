@@ -32,23 +32,20 @@ namespace StarlightCabaret
         const float Cell = .5f, MinX = -62f, MinZ = -84f; const int Wide = 249, Deep = 265; const float Open = -.31f;
         internal static bool Ready => instance && instance.ready; internal static int Falling { get; private set; }
         internal static float TopAt(float x, float z) => instance ? instance.Top(x, z) : Open;
+        internal static Vector3 WindAt(Vector3 world)
+        {
+            if (!Ready) return Vector3.zero;
+            var p = instance.transform.InverseTransformPoint(world);
+            if (p.x < MinX || p.x >= MinX + Wide * Cell || p.z < MinZ || p.z >= MinZ + Deep * Cell)
+                return Vector3.zero;
+            return p.y > instance.Top(p.x, p.z) ? Grounds.Wind.World : Vector3.zero;
+        }
         static readonly string[] SkyLayers = { "Moon and aurora sky", "Lunar mare", "Winter star field", "Passing cirrus", "Auroral curtains" };
         static Snowfall instance;
         readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         float[] top; bool ready;
         struct Flake { internal Vector3 Home; internal float Fall, Size, Sway, Rate, Wind, Seed; internal int Depth; }
-        Flake[] flakes; Mesh mesh; Vector3[] at; Color32[] tint; MeshRenderer flakeRenderer; Vector3 blown; bool told;
-
-        // The drifts and ripples face the prevailing wind. Both layers of moving snow
-        // veer a little either side of it and accelerate together.
-        internal static readonly Vector2 PrevailingWind = new Vector2(.8f, -.6f);
-        internal static Vector3 Wind(float time, out float gust)
-        {
-            gust = Spindrift.Gust >= 0 ? Mathf.Clamp01(Spindrift.Gust) :
-                Mathf.Clamp01(Mathf.PerlinNoise(time * .21f, 3.7f) * 1.6f - .45f) * (.6f + .4f * Mathf.PerlinNoise(time * 1.3f, 9.1f));
-            float turn = 14 * Mathf.Sin(time * .19f) + 5 * Mathf.Sin(time * .53f);
-            return Quaternion.AngleAxis(turn, Vector3.up) * new Vector3(PrevailingWind.x, 0, PrevailingWind.y);
-        }
+        Flake[] flakes; Mesh mesh; Vector3[] at; Color32[] tint; MeshRenderer flakeRenderer; bool told;
 
         void Awake()
         {
@@ -56,6 +53,7 @@ namespace StarlightCabaret
             try { Build(); StartCoroutine(Plan()); }
             catch (Exception e) { Debug.LogWarning("[Starlight Cabaret] Snowfall unavailable: " + e.GetType().Name + " " + e.Message); }
         }
+        void OnDisable() { if (instance == this) Falling = 0; }
         void OnDestroy() { if (instance == this) instance = null; foreach (var o in owned) if (o) Destroy(o); owned.Clear(); }
 
         void Build()
@@ -100,7 +98,8 @@ namespace StarlightCabaret
             var toVenue = transform.worldToLocalMatrix; int done = 0, triangles = 0; float slice = Time.realtimeSinceStartup, began = slice;
             foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
             {
-                var source = filter.sharedMesh; if (!source || !source.isReadable || !filter) continue;
+                if (!filter) continue;
+                var source = filter.sharedMesh; if (!source || !source.isReadable) continue;
                 string name = filter.name; if (name == "Snowfall" || name == "Festive glow" || name == "Moon shafts") continue;
                 // The sky is not a roof.
                 bool sky = false; for (var up = filter.transform; up && up != transform; up = up.parent) if (Array.IndexOf(SkyLayers, up.name) >= 0) { sky = true; break; }
@@ -164,17 +163,12 @@ namespace StarlightCabaret
         void LateUpdate()
         {
             if (mesh == null || !flakeRenderer) return;
-            var cam = Camera.main; bool show = ready && cam && NativeCabaretClient.Viewing;
+            var cam = Camera.main; bool show = ready && Grounds.HasSky(cam);
             if (flakeRenderer.enabled != show) flakeRenderer.enabled = show;
-            if (!show) return;
+            if (!show) { Falling = 0; return; }
             float t = Time.time, dt = Time.deltaTime;
-            var wind = Wind(t, out float gust);
-            blown += wind * ((.22f + .95f * gust) * dt);
+            var wind = Grounds.Wind;
             var eye = transform.InverseTransformPoint(cam.transform.position);
-            // In the quest wing there is no sky. Its bounds are world coordinates (the map's origin added), so the camera is
-            // taken in the world too: against the venue's own frame, 68 m off along z, it snowed in the wing's northern rooms.
-            var seen = cam.transform.position;
-            if (NativeCabaretClient.QuestDefs?["bounds"] is Newtonsoft.Json.Linq.JArray b && b.Count == 4 && seen.x > (float)b[0] - 20 && seen.x < (float)b[2] + 20 && seen.z > (float)b[1] - 20 && seen.z < (float)b[3] + 20) { flakeRenderer.enabled = false; Falling = 0; return; }
             Vector3 right = transform.InverseTransformDirection(cam.transform.right), up = transform.InverseTransformDirection(cam.transform.up), forward = transform.InverseTransformDirection(cam.transform.forward);
             float rows = cam.targetTexture ? cam.targetTexture.height : cam.pixelHeight;
             float least = Mathf.Clamp(LeastRows * .5f * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad) / Mathf.Max(60f, rows * .5f), .0012f, .014f);
@@ -182,11 +176,15 @@ namespace StarlightCabaret
             int falling = 0;
             for (int i = 0; i < Count; i++)
             {
-                var f = flakes[i]; var depth = Depths[f.Depth]; var half = depth.Half; var corner = eye - half; int v = i * 4;
-                var p = f.Home + blown * f.Wind; p.y -= t * f.Fall;
-                p.x += f.Sway * Mathf.Sin(t * f.Rate + f.Seed); p.z += f.Sway * Mathf.Cos(t * f.Rate * .83f + f.Seed * 1.7f);
-                // Its own place in the world, taken into the box round the eye.
+                ref var f = ref flakes[i]; var depth = Depths[f.Depth]; var half = depth.Half; var corner = eye - half; int v = i * 4;
+                // Keep the integrated position small even after hours in the same room.
+                // Sway is a displacement from that position, never part of the next step.
+                var velocity = wind.Local * f.Wind - Vector3.up * f.Fall;
+                var sway = new Vector3(f.Sway * Mathf.Sin(t * f.Rate + f.Seed), 0,
+                    f.Sway * Mathf.Cos(t * f.Rate * .83f + f.Seed * 1.7f));
+                var p = f.Home + velocity * dt + sway;
                 p.x = corner.x + Mathf.Repeat(p.x - corner.x, half.x * 2); p.y = corner.y + Mathf.Repeat(p.y - corner.y, half.y * 2); p.z = corner.z + Mathf.Repeat(p.z - corner.z, half.z * 2);
+                f.Home = p - sway;
                 var away = p - eye; float ahead = Vector3.Dot(away, forward);
                 if (ahead < .25f || p.y < Top(p.x, p.z) + .03f) { at[v] = at[v + 1] = at[v + 2] = at[v + 3] = Vector3.zero; continue; }
                 // Each depth thins toward the eye (the nearer depth takes over there; nothing lands on the lens) and
@@ -195,6 +193,16 @@ namespace StarlightCabaret
                 float alpha = Mathf.Clamp01((far - depth.From) / depth.Rise) * Mathf.Clamp01((half.x - round) / (half.x * .3f)) * depth.Alpha;
                 if (alpha < .02f) { at[v] = at[v + 1] = at[v + 2] = at[v + 3] = Vector3.zero; continue; }
                 float size = Mathf.Max(f.Size, far * least * (.8f + f.Wind * .35f)); Vector3 r = right * size, u = up * size;
+                // Stretch only along projected travel. Flakes remain round in a lull
+                // or when coming straight at the lens, independent of frame rate.
+                if (wind.Gust > .15f)
+                {
+                    float x = Vector3.Dot(velocity, right), y = Vector3.Dot(velocity, up);
+                    float stretch = (wind.Gust - .15f) * .24f;
+                    var trail = (r * x + u * y) * stretch;
+                    r += trail * x; u += trail * y;
+                    alpha /= 1 + .5f * stretch * (x * x + y * y);
+                }
                 at[v] = p - r - u; at[v + 1] = p + r - u; at[v + 2] = p + r + u; at[v + 3] = p - r + u;
                 Color32 c = new Color(.90f, .94f, 1f, alpha); tint[v] = tint[v + 1] = tint[v + 2] = tint[v + 3] = c; falling++;
             }
