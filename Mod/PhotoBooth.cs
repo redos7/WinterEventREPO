@@ -13,7 +13,7 @@ namespace StarlightCabaret
         internal const string Key="StarlightCabaret.photobooth.market";
         internal static readonly Vector3 Centre=new Vector3(17.2f,0,-31.6f);
         const float Shutter=3, End=9;
-        static int Clock=>CabaretNetwork.Online?CabaretNetwork.Timestamp:Environment.TickCount;
+        static int Clock=>EstateCue.Clock;
         static bool OnRug(Vector3 pos){
             var p=pos-Centre;
             return Mathf.Abs(p.x)<=1.58f && p.z>=-1.06f && p.z<=.85f && p.y>=.1f && p.y<=2.35f;
