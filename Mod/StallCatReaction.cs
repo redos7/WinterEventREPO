@@ -150,6 +150,12 @@ namespace StarlightCabaret
                     pin=.8f*sneeze;
                     tail=side*28*sneeze;
                     break;
+                case Reaction.Listen:
+                    // The nearer ear catches the chime first. Tilt towards
+                    // that side as the ear relaxes, even if the bell moves.
+                    ear=.88f*r.Pulse(0,.12f,.59f)-.23f*r.Pulse(.46f,.63f,.92f);
+                    head.z=-side*21*r.Pulse(.07f,.36f,1.54f);
+                    break;
                 case Reaction.Stir:
                     // A single ear turns towards a quiet chime. Keep the
                     // cheek on the blanket and the lids closed.

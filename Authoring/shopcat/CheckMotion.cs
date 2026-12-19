@@ -797,6 +797,39 @@ namespace StarlightCabaret
                         throw new Exception($"{kind} paw on side {side} at {fps} fps, lift {lift}, support error {support}");
                 }
                 var ear=Bone(side<0 ? "Ear0" : "Ear1");
+                // Hold the gaze fixed and sample between idle twitches. The
+                // near ear leads the head, which then tilts towards the sound.
+                var farEar=Bone(side<0 ? "Ear1" : "Ear0");
+                var nearStart=ear.localRotation;
+                var farStart=farEar.localRotation;
+                for(int frame=0;frame<=fps/2;frame++)
+                {
+                    float age=frame*dt;
+                    var listen=new StallCatReaction(Reaction.Listen,age,side:side);
+                    rig.Animate(sit,1+age,dt,near,0,0,true,response:listen);
+                    float tilt=-side*Mathf.DeltaAngle(0,rig.Head.localEulerAngles.z);
+                    if (frame==fps/6 && (Quaternion.Angle(nearStart,ear.localRotation)<16 ||
+                        Quaternion.Angle(farStart,farEar.localRotation)>6 || Mathf.Abs(tilt)>9))
+                        throw new Exception($"Chime ear lead on side {side} at {fps} fps");
+                    if (frame==fps*2/5 && tilt<15)
+                        throw new Exception($"Chime tilt {tilt} on side {side} at {fps} fps");
+                }
+                // Both eyes close against a boot. As the cheek passes it,
+                // the eyelid away from the contact opens first.
+                var rub=sit;
+                rub.Mode=StallCatRoam.Intent.Rub;
+                rub.Side=side;
+                float release=0;
+                for(int frame=0;frame<=fps;frame++)
+                {
+                    rub.Progress=frame*dt;
+                    rig.Animate(rub,4+rub.Progress,dt,null,0,0,true);
+                    float left=skin.GetBlendShapeWeight(0), right=skin.GetBlendShapeWeight(1);
+                    if (frame==fps/2 && Mathf.Min(left,right)<98)
+                        throw new Exception($"Cheek contact left an eye open at {fps} fps");
+                    if (frame>fps/2) release=Mathf.Max(release,side*(right-left));
+                }
+                if (release<3) throw new Exception($"Cheek release {release} on side {side} at {fps} fps");
                 var nap=route.Sample(3);
                 // Enter from the blanket landing so the prior gift loses
                 // attention and both eyes close before the chime sounds.
@@ -827,7 +860,7 @@ namespace StarlightCabaret
             g.Step(new StallCatReaction(Reaction.Steam,.76f),nearLight,1,0,.02f,true);
             if (!(g.Jaw>.45f && g.Head.x>25 && g.Blink>.8f)) throw new Exception("Missing sneeze");
             Debug.Log("PASS spark recoil, popper duck, cheek offer, sneeze and distant gift restraint");
-            Debug.Log("PASS mirrored gift and flake reaches, interrupted paw recovery and sleeping ear response at 30/60/120 fps");
+            Debug.Log("PASS mirrored gift and flake reaches, interrupted paw recovery, directional chimes, cheek release and sleeping ear response at 30/60/120 fps");
         }
 
         static void CheckNap(Transform scene,List<Object> owned,StallCatRoute route)
@@ -953,6 +986,50 @@ namespace StarlightCabaret
             if (prints<8 || hearts!=2 || hits!=3 || cues.YarnHit || cues.Heart || cues.SnowPaws!=0)
                 throw new Exception($"Unexpected effect counts {prints}/{hearts}/{hits} or stale cue on rejoin");
             Debug.Log($"PASS {prints} snow contacts, one heart per stroke and nuzzle, three yarn hits and no replay on rejoin");
+
+            // Both paws on a diagonal leave prints. Only the audio shares a cooldown.
+            var steps=new StallCatCues();
+            int sounds=0;
+            steps.Play=(sound,gain)=>sounds++;
+            var trot=new StallCatRoute.Pose {
+                Act=StallCatRoute.Activity.Look, Gait=new StallCatGait(), Walk=1
+            };
+            void Land(int mask,float t)
+            {
+                trot.Stride+=.1f;
+                trot.Falls=mask;
+                steps.Step(trot,t,t,false,false,false,false,false);
+            }
+            Land(0,0);
+            Land(9,.02f);
+            if (steps.SnowPaws!=9 || steps.SnowLanding || sounds!=1)
+                throw new Exception("Diagonal footfalls must share one sound and keep both prints");
+            Land(4,.04f);
+            if (steps.SnowPaws!=4 || sounds!=1) throw new Exception("A quiet footfall lost its print");
+            Land(3,.10f);
+            if (steps.SnowPaws!=3 || steps.SnowLanding || sounds!=2)
+                throw new Exception("A pair of front prints counted as a jump");
+            trot.Jumping=true;
+            Land(0,.12f);
+            trot.Jumping=false;
+            Land(0,.14f);
+            if (!steps.SnowLanding || steps.SnowPaws!=3) throw new Exception("Missing landing powder");
+            Land(0,.16f);
+            if (steps.SnowLanding || steps.SnowPaws!=0) throw new Exception("Landing powder repeated");
+
+            var play=new StallCatCues();
+            int greetings=0, chirps=0;
+            play.Play=(sound,gain)=>{
+                if (sound==StallCatCues.Sound.Hi) greetings++;
+                if (sound==StallCatCues.Sound.Chirp) chirps++;
+            };
+            for (int frame=0;frame<252;frame++)
+            {
+                float age=frame/60f;
+                play.Step(stop,17,age,age>=1.5f,true,false,false,false,new StallCatReaction(Reaction.Play,age));
+            }
+            if (greetings!=0 || chirps!=1) throw new Exception("A visitor interrupted the yarn chirp");
+            Debug.Log("PASS paired prints, landing powder and uninterrupted yarn chirp");
         }
 
         public static void Run()

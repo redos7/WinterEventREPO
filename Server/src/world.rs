@@ -135,6 +135,9 @@ pub struct Map {
     /// The tops of the meshes that are snow, seen from above (laid by lay_drifts in snow.rs).
     #[serde(skip)]
     pub drifts: SnowGrid,
+    /// (2.41) Snow under a roof, where none falls (Server/data/snow_roofs.json, shared with the client; snow.rs).
+    #[serde(skip)]
+    pub roofs: SnowRoofs,
     /// The host's gift pool among the props (festive_gifts.rs).
     #[serde(skip)]
     pub gift_pool: GiftPool,
@@ -218,6 +221,7 @@ impl Map {
         if m.fire_sources.is_empty() { m.fire_sources = m.fire_defs(); }
         m.lay_firewood();
         m.lay_drifts();
+        m.lay_roofs();
         m.lay_petards();
         if m.schema != 1
             || m.arrivals.len() != MAP_SEATS
@@ -813,6 +817,24 @@ const ENVELOPE_SPEED: f32 = 10.;
 /// something on its way up (a snowman, the back of a bench) and is pressed again there builds on the
 /// first in the same way; two such brushes in a row have been seen to take a guest 2.5 m.
 const ENVELOPE_RISE: f32 = 3.0;
+/// (2.30.4) The legs' own pace: a sprint is 5 m/s and crouching out of one is a slide that peaks at 5.4
+/// for a moment. A body on foot that touched only the still world in a step covers no more ground than
+/// this, or than its own velocity carries it (going into the step or coming out of it).
+pub(crate) const FOOT_SPEED: f32 = 5.5;
+/// The ground one step on foot covers when nothing that moves touched the body (see FOOT_SPEED). The solver
+/// also moves a body without giving it any velocity, to push it out of what it has gone into: a capsule
+/// coming down on the 10 cm edge of a chair back was put 13 cm sideways in one step (6.4 m/s) on x86_64,
+/// and where exactly a body meets an edge goes by the last bits of the platform's sin/cos and SIMD. That
+/// correction is spread over the next steps instead (it is asked again each step until the body is out).
+pub fn foot_stride(before: Vector, after: Vector, carried: f32) -> (Vector, bool) {
+    let flat = Vector::new(after.x - before.x, 0., after.z - before.z);
+    let limit = FOOT_SPEED.max(carried) / TICK_HZ as f32;
+    if flat.length() <= limit || !flat.is_finite() || !carried.is_finite() {
+        return (after, false);
+    }
+    let kept = flat * (limit / flat.length());
+    (Vector::new(before.x + kept.x, after.y, before.z + kept.z), true)
+}
 /// The part of one step's movement the envelope lets through.
 pub fn envelope_stride(before: Vector, after: Vector) -> (Vector, bool) {
     let limit = ENVELOPE_SPEED / TICK_HZ as f32;
@@ -838,6 +860,8 @@ pub struct Room {
     /// How many times the movement envelope had to hold a player back since the room was made:
     /// a step longer than ENVELOPE_SPEED allows, and feet higher than ENVELOPE_RISE above their footing.
     pub envelope_trips: [u64; 2],
+    /// How many steps on foot the solver's push out of the still world was spread over (foot_stride).
+    pub foot_clamps: u64,
     #[cfg(test)]
     envelope_shove: Option<Vector>,
     players: BTreeMap<i32, Player>,
@@ -862,6 +886,8 @@ pub struct Room {
     kicked: BTreeMap<String, u64>,
     /// (2.31) The karaoke evening (karaoke.rs); not checkpointed.
     karaoke: Karaoke,
+    /// (2.31) Every change of points and where it came from (score_ledger.rs); kept in a side file next to the checkpoint.
+    pub(crate) ledger: Ledger,
     dj_track: Option<DjTrack>,
     /// The tick of the last title or crossfader the hall was shown (the rate limit outlives a stop).
     dj_track_at: Option<u64>,
@@ -1021,6 +1047,7 @@ impl Room {
             physics,
             snow_surfaces,
             envelope_trips: [0; 2],
+            foot_clamps: 0,
             #[cfg(test)]
             envelope_shove: None,
             players: BTreeMap::new(),
@@ -1039,6 +1066,7 @@ impl Room {
             host_hall: HostHall::default(),
             kicked: BTreeMap::new(),
             karaoke: Karaoke::default(),
+            ledger: Ledger::default(),
             dj_track: None,
             dj_track_at: None,
             hall: HallLightState::default(),
@@ -1747,6 +1775,7 @@ impl Room {
             }
         }
         self.karaoke_step();
+        self.ledger_step();
         self.screen_step();
         self.activities.step(&self.map, self.tick);
         self.train_timetable();
@@ -2166,6 +2195,17 @@ impl Room {
                 self.physics.bodies[p.body].set_linvel(v, true);
             }
         }
+        // The pace each body on foot goes into the step with: its velocity, or the legs' when their impulse is still to
+        // be added (foot_stride).
+        let paces: Vec<(i32, f32)> = self
+            .players
+            .iter()
+            .map(|(actor, p)| {
+                let v = self.physics.bodies[p.body].linvel();
+                let legs = Vector::new(p.motor.state[4], 0., p.motor.state[5]).length();
+                (*actor, Vector::new(v.x, 0., v.z).length().max(legs))
+            })
+            .collect();
         self.physics.step();
         self.props_hinge();
         // A body that is down: how it is turned and how fast it turns go out five times a second (state goes out when
@@ -2213,6 +2253,29 @@ impl Room {
                         tripped = Some("speed");
                     }
                     let half = p.half();
+                    // On foot, not thrown down, not on the express, and nothing that moves (a player, a prop, a
+                    // carriage, the gate) anywhere near: the legs' pace (foot_stride).
+                    let mut clamped = false;
+                    if !fast && p.tumble.is_none() && p.deck.is_none() && p.deck_carry == Vector::ZERO {
+                        let v = self.physics.bodies[p.body].linvel();
+                        let pace = paces.iter().find(|(a, _)| a == actor).map_or(0., |(_, pace)| *pace);
+                        let (foot, over) = foot_stride(before, after, Vector::new(v.x, 0., v.z).length().max(pace));
+                        if over {
+                            let reach = SharedShape::ball(half + 0.4);
+                            let filter = QueryFilter::default().exclude_collider(p.collider).exclude_sensors();
+                            let bodies = &self.physics.bodies;
+                            let moving = [before, after].into_iter().any(|at| {
+                                self.physics
+                                    .intersect_shape(Pose::from_translation(at), &reach, filter)
+                                    .any(|(_, c)| c.parent().is_some_and(|b| !bodies[b].is_fixed()))
+                            });
+                            if !moving {
+                                kept = foot;
+                                clamped = true;
+                                self.foot_clamps += 1;
+                            }
+                        }
+                    }
                     let feet = kept.y - half;
                     // The stock footing (PlayerCollisionGrounded): a ball of 0.15 round the feet.
                     let probe = SharedShape::ball(0.15);
@@ -2271,7 +2334,7 @@ impl Room {
                         // Standing on something, just teleported, or first step on foot: this is the new footing.
                         _ => p.footing = Some((feet, p.warp)),
                     }
-                    if tripped.is_some() {
+                    if tripped.is_some() || clamped {
                         self.physics.bodies[p.body].set_translation(kept, true);
                     }
                 }
@@ -2396,7 +2459,7 @@ impl Room {
             }
             row
         }).collect();
-        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","third_chairs","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","kick","hall_lights_dj","hall_scenes_more"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
+        let mut state = json!({"protocol":PROTOCOL,"authority":"native_server","room":self.room,"epoch":self.epoch,"tick":self.tick,"revision":self.revision,"open":self.open,"capacity":HUMAN_LIMIT,"paused_empty":self.players.is_empty(),"map":{"name":self.map.name,"sha256":self.map.glb_sha256,"source_commit":self.map.source_commit,"origin":self.map.origin,"bounds":self.map.bounds},"players":[],"stage_roles":{"broadcast":self.broadcast,"microphone":self.microphone_owner,"fireworks_until":self.fireworks_until,"fireworks_seconds":self.fireworks_seconds,"dj_position":self.map.point(DJ_POSITION).to_array(),"dj_track":self.dj_track},"hall_lights":self.hall_lights_snapshot(),"hall_music":self.hall_music_snapshot(),"festive":self.festive_snapshot(),"drinks":&self.drinks,"snow":&self.snow,"tumble_hits":&self.tumble_hits,"props":[],"quest":self.quest_snapshot(),"screen":self.screen_snapshot(),"screen_play":self.screen_play_snapshot(),"screen_ready":self.screen_ready_snapshot(),"seats":&self.seats[..],"stamp":self.stamp,"properties":self.activities.properties(self.tick),"implemented":["native_capsule_physics","movement","seats","post_stamp","gifts","festival","midnight_post","encore","winterglass_line","train","ice","outdoor_seats","third_chairs","stall","festive","festive_props","festive_petards","stall_gifts","gift_slots","snow","snow_shatter","throw","throw_aim","colors","screen","tick_input","deck","crawl","ping","kick","hall_lights_dj","hall_scenes_more","ledger"],"unsupported":["base_repo_campaign","ragdoll","enemies","item_grabbing"]});
         state["players"] = Value::Array(players);
         if let Some(archive) = self.photos.snapshot() {
             state["photo_archive"] = archive;
@@ -2405,6 +2468,8 @@ impl Room {
         // 2.31: the karaoke evening (karaoke.rs); older worlds leave both out (the client then hides karaoke).
         state["karaoke"] = self.karaoke_snapshot();
         state["karaoke_notes"] = self.karaoke_notes_snapshot();
+        // 2.31: the score ledger's newest lines and a requested page (score_ledger.rs); older worlds leave it out.
+        state["ledger"] = self.ledger_snapshot();
         state["props"] = Value::Array(props);
         // 2.30: the host may look in on a quest room («Туда», host_visit.rs); older worlds leave this out.
         state["host_visit"] = json!(true);
@@ -3356,6 +3421,7 @@ include!("quest.rs");
 include!("screen_video.rs");
 include!("host_visit.rs");
 include!("karaoke.rs");
+include!("score_ledger.rs");
 
 #[cfg(test)]
 mod grounds_survey {
@@ -3688,3 +3754,6 @@ mod players_kick_tests;
 mod chairs_tests;
 #[path = "karaoke_tests.rs"]
 mod karaoke_tests;
+#[cfg(test)]
+#[path = "score_ledger_tests.rs"]
+mod score_ledger_tests;

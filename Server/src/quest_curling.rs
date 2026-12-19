@@ -443,8 +443,10 @@ impl Room {
         let points = if other_outcome == Outcome::Solved { room_points(level, limit, seconds + penalty, mistakes).0 } else { 0 };
         self.quest.results.push(QuestResult { team: other_team, room: index, outcome: other_outcome, seconds, mistakes, level, points });
         if other_outcome == Outcome::Solved {
+            let title = self.map.quest.as_ref().map_or_else(String::new, |q| q.rooms[index].title.clone());
+            let by = self.team_name(other_team);
             for who in self.quest.members(other_team) {
-                self.quest_award(who, points, false);
+                self.quest_award(who, points, false, PointSource::new("quest", title.clone(), by.clone()));
             }
         }
         main

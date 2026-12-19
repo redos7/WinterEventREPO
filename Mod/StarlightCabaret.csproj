@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>StarlightCabaret</AssemblyName>
-    <Version>2.30.2</Version>
+    <Version>2.31.0</Version>
     <Deterministic>true</Deterministic>
     <!-- The debug file is named in the DLL by its path: keep the builder's own folders out of what is published. -->
     <PathMap>$(MSBuildProjectDirectory)=/StarlightCabaret</PathMap>
@@ -33,6 +33,7 @@
     <EmbeddedResource Include="SnowShaders/starlight-snow-d3d11" LogicalName="CabaretShaders.snow" />
     <EmbeddedResource Include="SnowPrints/starlight-snowprint-d3d11" LogicalName="CabaretShaders.snowprint" />
     <EmbeddedResource Include="Grounds/snowmask.png" LogicalName="GroundsSnowMask.png" />
+    <EmbeddedResource Include="../Server/data/snow_roofs.json" LogicalName="SnowRoofs.json" />
     <EmbeddedResource Include="LiquidShaders/starlight-liquid-d3d11" LogicalName="CabaretShaders.liquid" />
     <EmbeddedResource Include="FestiveSurfaces/*.png" LogicalName="FestiveSurfaces.%(Filename)%(Extension)" />
     <EmbeddedResource Include="FestiveFonts/*.ttf" LogicalName="FestiveFonts.%(Filename)%(Extension)" />

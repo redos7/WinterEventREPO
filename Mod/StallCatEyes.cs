@@ -48,7 +48,7 @@ namespace StarlightCabaret
             widen=Mathf.Lerp(widen,pupil,1-Mathf.Exp(-dt*(pupil>widen?7:2.8f)));
         }
 
-        internal void Lids(float t,float dt,float close,float hunt,float airborne,float ease)
+        internal void Lids(float t,float dt,float close,float hunt,float airborne,float rub)
         {
             // Stagger the two lids by a few milliseconds. In each interval use
             // a different latency and reopening speed, with occasional doubles.
@@ -64,7 +64,7 @@ namespace StarlightCabaret
                 if (seed<.27f) reflex=Mathf.Max(reflex,.87f*Blink(b-.38f,.063f,.022f,.135f));
                 float target=Mathf.Max(Mathf.Max(soft,close),reflex*(1-.94f*airborne)*(1-.88f*hunt));
                 // Both eyes close on cheek contact. Release the far lid first.
-                float brush=Ease((ease-.025f)/(.88f+side*.04f));
+                float brush=Ease((Mathf.Abs(rub)-.025f)/(.88f-side*Mathf.Sign(rub)*.04f));
                 target=Mathf.Clamp01(Mathf.Max(target,brush));
                 float old=i==0?lidLeft:lidRight;
                 float lid=started?Mathf.Lerp(old,target,1-Mathf.Exp(-dt*(target>old?55:26))):target;

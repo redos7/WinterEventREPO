@@ -116,6 +116,18 @@
    "ru": ": бросить",
    "en": ": throw"
   },
+  "cabaretjoinoverlay.05f3b0f7": {
+   "ru": "Подключаемся к {0}…",
+   "en": "Connecting to {0}…"
+  },
+  "cabaretjoinoverlay.795b5a9f": {
+   "ru": "Входим в зал…",
+   "en": "Joining…"
+  },
+  "cabaretjoinoverlay.9e506acb": {
+   "ru": "Повторить",
+   "en": "Retry"
+  },
   "cabaretpausemenu.16365b55": {
    "ru": "Костюмы",
    "en": "Costumes"
@@ -3088,13 +3100,25 @@
    "ru": "Колокольный переезд",
    "en": "Bell Crossing"
   },
+  "karaoke.05da9e29": {
+   "ru": " · ещё ",
+   "en": " · left "
+  },
   "karaoke.0653e714": {
    "ru": "на сцену",
    "en": "to the stage"
   },
+  "karaoke.0b20692a": {
+   "ru": "итог · +",
+   "en": "total · +"
+  },
   "karaoke.10fa88b6": {
    "ru": " очков",
    "en": " points"
+  },
+  "karaoke.112501cb": {
+   "ru": "Вы записаны · ",
+   "en": "You are signed up · "
   },
   "karaoke.11a7e208": {
    "ru": " ч.",
@@ -3108,6 +3132,18 @@
    "ru": " · отправка…",
    "en": " · sending…"
   },
+  "karaoke.174ab634": {
+   "ru": "ошибка видео",
+   "en": "video error"
+  },
+  "karaoke.1abb52c5": {
+   "ru": "аплодисменты",
+   "en": "applause"
+  },
+  "karaoke.1acbac43": {
+   "ru": "Зрители ставят оценку",
+   "en": "The audience is rating"
+  },
   "karaoke.1b017e4e": {
    "ru": "Неплохо",
    "en": "Not bad"
@@ -3120,6 +3156,10 @@
    "ru": "без голосов",
    "en": "no votes"
   },
+  "karaoke.22bea0d0": {
+   "ru": "ноты…",
+   "en": "notes…"
+  },
   "karaoke.23e3f5a3": {
    "ru": " · без нот",
    "en": " · no notes"
@@ -3131,6 +3171,10 @@
   "karaoke.28c6fd8f": {
    "ru": "» · ",
    "en": "» · "
+  },
+  "karaoke.2ad2ea29": {
+   "ru": "НА СЦЕНЕ",
+   "en": "ON STAGE"
   },
   "karaoke.2af00685": {
    "ru": "голосов: ",
@@ -3184,6 +3228,10 @@
    "ru": " стр.",
    "en": " lines"
   },
+  "karaoke.4462f008": {
+   "ru": "Оцените выступление",
+   "en": "Rate the performance"
+  },
   "karaoke.44cb8d62": {
    "ru": " очков, строк ",
    "en": " points, lines "
@@ -3196,6 +3244,10 @@
    "ru": "итог",
    "en": "result"
   },
+  "karaoke.48fc570b": {
+   "ru": "Поём!",
+   "en": "Sing!"
+  },
   "karaoke.4a9643be": {
    "ru": "ПЕСНИ ВЕЧЕРА · ",
    "en": "SONGS OF THE EVENING · "
@@ -3203,6 +3255,10 @@
   "karaoke.4cbf68a8": {
    "ru": "пущен",
    "en": "let on"
+  },
+  "karaoke.4cc847b8": {
+   "ru": " · всего ",
+   "en": " · total "
   },
   "karaoke.4cf97495": {
    "ru": " · ноты: ",
@@ -3220,9 +3276,17 @@
    "ru": "Ведущий ещё не составил список песен",
    "en": "The host has not made the song list yet"
   },
+  "karaoke.511b3a11": {
+   "ru": "готовится",
+   "en": "preparing"
+  },
   "karaoke.5160aea6": {
    "ru": " мс",
    "en": " ms"
+  },
+  "karaoke.519da015": {
+   "ru": "серия",
+   "en": "streak"
   },
   "karaoke.52db0594": {
    "ru": " · ноты загружаются…",
@@ -3248,6 +3312,10 @@
    "ru": "Сейчас никто не поёт",
    "en": "Nobody is singing now"
   },
+  "karaoke.5d0ac358": {
+   "ru": "сейчас никто не поёт",
+   "en": "nobody is singing"
+  },
   "karaoke.5f72d89e": {
    "ru": "зрители ",
    "en": "audience "
@@ -3267,6 +3335,14 @@
   "karaoke.643678e4": {
    "ru": "-й в очереди · ",
    "en": " in the queue · "
+  },
+  "karaoke.64658173": {
+   "ru": "по нотам",
+   "en": "with notes"
+  },
+  "karaoke.6466a989": {
+   "ru": "ИТОГ ВЫСТУПЛЕНИЯ",
+   "en": "PERFORMANCE RESULT"
   },
   "karaoke.65418767": {
    "ru": " поёт «",
@@ -3292,6 +3368,18 @@
    "ru": "Зал, пока поют",
    "en": "Hall while singing"
   },
+  "karaoke.736074e8": {
+   "ru": "НОТЫ · сначала выберите песню",
+   "en": "NOTES · pick a song first"
+  },
+  "karaoke.75680675": {
+   "ru": "зрители",
+   "en": "audience"
+  },
+  "karaoke.78ec2c31": {
+   "ru": "голосов",
+   "en": "votes"
+  },
   "karaoke.78ef61d1": {
    "ru": "«На сцену» — первого пущенного из очереди",
    "en": "«To the stage» calls the first one let on"
@@ -3299,6 +3387,10 @@
   "karaoke.793748ab": {
    "ru": "ссылка YouTube / VK (Ctrl+V)",
    "en": "YouTube / VK link (Ctrl+V)"
+  },
+  "karaoke.798ed9d9": {
+   "ru": "НОВЫЙ РЕКОРД ВЕЧЕРА",
+   "en": "NEW BEST OF THE EVENING"
   },
   "karaoke.79cb7968": {
    "ru": "В папке нет файлов .txt",
@@ -3311,6 +3403,10 @@
   "karaoke.7b9754b5": {
    "ru": "КАРАОКЕ",
    "en": "KARAOKE"
+  },
+  "karaoke.81405213": {
+   "ru": "ноты · ",
+   "en": "notes · "
   },
   "karaoke.84484eea": {
    "ru": "Список пуст: вставьте ссылку на караоке-видео YouTube или VK",
@@ -3344,6 +3440,10 @@
    "ru": " · ноты не прочитаны: ",
    "en": " · notes not read: "
   },
+  "karaoke.8f924b57": {
+   "ru": "ноты",
+   "en": "notes"
+  },
   "karaoke.942b5942": {
    "ru": "ждёт ответа",
    "en": "waiting"
@@ -3351,6 +3451,14 @@
   "karaoke.955f19f6": {
    "ru": "Голосование: нет",
    "en": "Voting: off"
+  },
+  "karaoke.97c2300b": {
+   "ru": "ноты: ошибка",
+   "en": "notes: error"
+  },
+  "karaoke.98287086": {
+   "ru": "Браво!",
+   "en": "Bravo!"
   },
   "karaoke.9adbb166": {
    "ru": " · ошибка видео",
@@ -3364,21 +3472,49 @@
    "ru": "песня ",
    "en": "song "
   },
+  "karaoke.9ff06e58": {
+   "ru": "клавиши 1–5 · ",
+   "en": "keys 1–5 · "
+  },
+  "karaoke.a3012015": {
+   "ru": "Поют в наушниках",
+   "en": "Sing with headphones"
+  },
   "karaoke.a385ef3f": {
    "ru": "Старт песни",
    "en": "Start song"
+  },
+  "karaoke.a507237a": {
+   "ru": "Выберите песню и нажмите «Хочу спеть» — ведущий позовёт на сцену",
+   "en": "Pick a song and press «I want to sing» — the host calls you to the stage"
   },
   "karaoke.a54e09ac": {
    "ru": "На сцене никого",
    "en": "Nobody on the stage"
   },
+  "karaoke.a5788e07": {
+   "ru": "ноты ",
+   "en": "notes "
+  },
+  "karaoke.a6308c06": {
+   "ru": "строка ",
+   "en": "line "
+  },
   "karaoke.a8cd139a": {
    "ru": "Оцените выступление: ",
    "en": "Rate the performance: "
   },
+  "karaoke.ae66dae5": {
+   "ru": "«браво!»",
+   "en": "«bravo!»"
+  },
   "karaoke.af521357": {
    "ru": "Голосование: да",
    "en": "Voting: on"
+  },
+  "karaoke.afb7470e": {
+   "ru": "«Старт песни» включит видео",
+   "en": "«Start song» plays the video"
   },
   "karaoke.afbaf7be": {
    "ru": "Передумал",
@@ -3391,6 +3527,18 @@
   "karaoke.b3690313": {
    "ru": "Доля нот в итоге",
    "en": "Notes' share of total"
+  },
+  "karaoke.b4fd6dd7": {
+   "ru": "оценка после песни",
+   "en": "rate after the song"
+  },
+  "karaoke.b708a309": {
+   "ru": "шаг 50 мс · позже/раньше слов",
+   "en": "50 ms a step · words later/earlier"
+  },
+  "karaoke.b8c67870": {
+   "ru": "по нотам · строк ",
+   "en": "notes · lines "
   },
   "karaoke.ba857aa1": {
    "ru": "Экран для зала позже",
@@ -3408,6 +3556,10 @@
    "ru": "Этот сервер ещё не умеет караоке",
    "en": "This server has no karaoke yet"
   },
+  "karaoke.bd832257": {
+   "ru": "Вы не записаны",
+   "en": "You are not signed up"
+  },
   "karaoke.be40cd95": {
    "ru": "Пустить",
    "en": "Let on"
@@ -3419,6 +3571,14 @@
   "karaoke.c00f08ae": {
    "ru": " · итог ",
    "en": " · total "
+  },
+  "karaoke.c048317c": {
+   "ru": "нет в очереди",
+   "en": "not queued"
+  },
+  "karaoke.c219db39": {
+   "ru": "ждёт",
+   "en": "waiting"
   },
   "karaoke.cc68eab2": {
    "ru": "Записан",
@@ -3436,9 +3596,17 @@
    "ru": "Ноты отправляются: ",
    "en": "Sending notes: "
   },
+  "karaoke.d4f57dba": {
+   "ru": "да",
+   "en": "on"
+  },
   "karaoke.d59f2396": {
    "ru": "Пустите кого-нибудь из очереди",
    "en": "Let someone on from the queue"
+  },
+  "karaoke.d5f6fd74": {
+   "ru": " (было ",
+   "en": " (was "
   },
   "karaoke.d9619a60": {
    "ru": " — клавиши 1–5",
@@ -3448,6 +3616,10 @@
    "ru": "Хорошо",
    "en": "Good"
   },
+  "karaoke.debb6ae8": {
+   "ru": "Смещение нот",
+   "en": "Notes offset"
+  },
   "karaoke.df1b5adc": {
    "ru": "идёт к микрофону",
    "en": "going to the microphone"
@@ -3455,6 +3627,10 @@
   "karaoke.e7f8d0d8": {
    "ru": "«Старт песни» включит видео на экране",
    "en": "«Start song» puts the video on the screen"
+  },
+  "karaoke.e8766297": {
+   "ru": "Папка нот: BepInEx/config/StarlightCabaret/Karaoke",
+   "en": "Notes folder: BepInEx/config/StarlightCabaret/Karaoke"
   },
   "karaoke.edd363a6": {
    "ru": "ведущий пустил",
@@ -3476,6 +3652,10 @@
    "ru": "снять певца без оценки",
    "en": "remove the singer without a rating"
   },
+  "karaoke.f5793299": {
+   "ru": "НОТЫ ДЛЯ: ",
+   "en": "NOTES FOR: "
+  },
   "karaoke.f5aa0812": {
    "ru": "На сцену",
    "en": "To the stage"
@@ -3491,6 +3671,10 @@
   "karaoke.f909c7e1": {
    "ru": "Загрузить",
    "en": "Upload"
+  },
+  "karaoke.fb745e79": {
+   "ru": "без нот",
+   "en": "no notes"
   },
   "karaoke.fffd9d99": {
    "ru": " из 16 · строка — выбрать",
@@ -3760,33 +3944,45 @@
    "ru": " с)",
    "en": " s)"
   },
+  "nativecabaretclient.1489bd54": {
+   "ru": "Зал ещё не открыт — вход открывает администратор.",
+   "en": "The hall isn't open yet — the administrator opens entry."
+  },
   "nativecabaretclient.31f673e0": {
    "ru": "Вход в комнату…",
    "en": "Entering the room…"
-  },
-  "nativecabaretclient.3794125f": {
-   "ru": "Сервер событий • выберите комнату",
-   "en": "Event server • pick a room"
   },
   "nativecabaretclient.3ade66e0": {
    "ru": "Подключение к серверу…",
    "en": "Connecting to the server…"
   },
-  "nativecabaretclient.5670b435": {
-   "ru": "пароль",
-   "en": "password"
+  "nativecabaretclient.631e9669": {
+   "ru": "Все места в зале заняты.",
+   "en": "Every place in the hall is taken."
+  },
+  "nativecabaretclient.651e5305": {
+   "ru": "Мест нет — попробуйте позже",
+   "en": "Full — try again later"
   },
   "nativecabaretclient.676530e8": {
    "ru": "Загрузка мира…",
    "en": "Loading the world…"
   },
+  "nativecabaretclient.7cf8ad91": {
+   "ru": "Сервер не отвечает",
+   "en": "The server isn't answering"
+  },
+  "nativecabaretclient.82e1317e": {
+   "ru": "Сервер не найден",
+   "en": "Server not found"
+  },
   "nativecabaretclient.84dc709f": {
    "ru": "Сервер не знает такого действия",
    "en": "The server doesn't know that action"
   },
-  "nativecabaretclient.8c4d40f5": {
-   "ru": "Загрузка списка комнат…",
-   "en": "Loading the room list…"
+  "nativecabaretclient.9cc5725b": {
+   "ru": "Не удалось войти",
+   "en": "Couldn't get in"
   },
   "nativecabaretclient.a19a8a7a": {
    "ru": "Звёздное кабаре • миром управляет сервер",
@@ -3795,10 +3991,6 @@
   "nativecabaretclient.a2c3461a": {
    "ru": "Пароль комнаты…",
    "en": "Room password…"
-  },
-  "nativecabaretclient.c140f86d": {
-   "ru": "Открытых комнат нет. Вход открывает администратор.",
-   "en": "No open rooms. The administrator opens entry."
   },
   "nativecabaretclient.c78c6cf8": {
    "ru": "СЕРВЕР СОБЫТИЙ",
@@ -6587,6 +6779,158 @@
   "routesights.f6248912": {
    "ru": "Снежок на ящике — возьмите его рукой (ЛКМ)",
    "en": "The snowball is on the box — pick it up (LMB)"
+  },
+  "scoreledger.07ec2991": {
+   "ru": "Перенос",
+   "en": "Carried over"
+  },
+  "scoreledger.0e488402": {
+   "ru": "Сброс мира",
+   "en": "World restarted"
+  },
+  "scoreledger.215bac63": {
+   "ru": "Ведущий ",
+   "en": "Host "
+  },
+  "scoreledger.23f46058": {
+   "ru": "Очки из сохранения вечера",
+   "en": "Points from the evening's save"
+  },
+  "scoreledger.2a83451a": {
+   "ru": "Пока ни одного начисления — их дают комнаты, находки и караоке",
+   "en": "No points yet — rooms, finds and karaoke give them"
+  },
+  "scoreledger.2aead0ee": {
+   "ru": "задал ",
+   "en": "set to "
+  },
+  "scoreledger.2c6033bd": {
+   "ru": "Команда: все",
+   "en": "Team: all"
+  },
+  "scoreledger.2fa3a1a4": {
+   "ru": "Сейчас у вас ",
+   "en": "You have "
+  },
+  "scoreledger.321ae26d": {
+   "ru": "загружаю старые записи…",
+   "en": "loading older entries…"
+  },
+  "scoreledger.3b64a69f": {
+   "ru": " · игрок ",
+   "en": " · player "
+  },
+  "scoreledger.43cc68bd": {
+   "ru": "Сброс очков",
+   "en": "Points reset"
+  },
+  "scoreledger.467db1ff": {
+   "ru": "Находка",
+   "en": "Find"
+  },
+  "scoreledger.469243fe": {
+   "ru": "Загрузить старые",
+   "en": "Load older"
+  },
+  "scoreledger.5079e019": {
+   "ru": "ИСТОРИЯ ОЧКОВ · ",
+   "en": "SCORE HISTORY · "
+  },
+  "scoreledger.55c7c486": {
+   "ru": "вся история вечера здесь · щелчок по строке — только этот игрок",
+   "en": "the whole evening is here · click a line for that player only"
+  },
+  "scoreledger.5d1f35b6": {
+   "ru": "Комната «",
+   "en": "Room “"
+  },
+  "scoreledger.60b72004": {
+   "ru": "← К очкам",
+   "en": "← Back to points"
+  },
+  "scoreledger.6bbc0e34": {
+   "ru": "Мои очки",
+   "en": "My points"
+  },
+  "scoreledger.6eba3c66": {
+   "ru": "Сбросы",
+   "en": "Resets"
+  },
+  "scoreledger.75f70c9b": {
+   "ru": " · начислений ",
+   "en": " · entries "
+  },
+  "scoreledger.7abb851f": {
+   "ru": "Этот сервер не ведёт историю очков",
+   "en": "This server keeps no score history"
+  },
+  "scoreledger.7b6d95ec": {
+   "ru": "Все игроки",
+   "en": "All players"
+  },
+  "scoreledger.7f404c23": {
+   "ru": "Комната",
+   "en": "Room"
+  },
+  "scoreledger.8ba0e408": {
+   "ru": "Команда: ",
+   "en": "Team: "
+  },
+  "scoreledger.8c5d47f5": {
+   "ru": " · голосов ",
+   "en": " · votes "
+  },
+  "scoreledger.a46cee2c": {
+   "ru": "Сброс очков и рекордов",
+   "en": "Points and records reset"
+  },
+  "scoreledger.a520f883": {
+   "ru": " · новые сверху",
+   "en": " · newest first"
+  },
+  "scoreledger.bcb1a30d": {
+   "ru": "Находка на усадьбе",
+   "en": "A find on the estate"
+  },
+  "scoreledger.c09b4eb1": {
+   "ru": "У этого игрока пока нет начислений",
+   "en": "This player has no points history yet"
+  },
+  "scoreledger.c11bfe19": {
+   "ru": "Пока ни одного начисления",
+   "en": "No points given yet"
+  },
+  "scoreledger.c938461e": {
+   "ru": "есть старые записи — прокрутите вниз",
+   "en": "older entries exist — scroll down"
+  },
+  "scoreledger.cb211d14": {
+   "ru": " записей",
+   "en": " entries"
+  },
+  "scoreledger.d8f7cf66": {
+   "ru": "История очков",
+   "en": "Score history"
+  },
+  "scoreledger.e45bd8bf": {
+   "ru": "Караоке «",
+   "en": "Karaoke “"
+  },
+  "scoreledger.ec364fe7": {
+   "ru": "видны только ваши начисления",
+   "en": "only your own entries are shown"
+  },
+  "scoreledger.ed71ead9": {
+   "ru": "МОИ ОЧКИ",
+   "en": "MY POINTS"
+  },
+  "scoreledger.f0127750": {
+   "ru": "стало ",
+   "en": "now "
+  },
+  "scoreledger.fa3a994d": {
+   "ru": "Находки",
+   "en": "Finds"
   },
   "screenconsole.04344a9d": {
    "ru": "Это видео показать нельзя",

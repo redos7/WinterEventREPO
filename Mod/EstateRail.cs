@@ -40,7 +40,11 @@ namespace StarlightCabaret
                 Show(paper,punched!=0);
                 paper.localPosition=V(.39f*fly,.15f+.37f*Pulse(age,1.45f)-.13f*fly,.28f+.043f*fly);
                 paper.localRotation=Quaternion.Euler(-90+83*Pulse(age,1.45f),12*fly,0);
-                clerk(RoomSeconds,age<2?Pulse(age,2):.42f*Mathf.Clamp01(3-(visitor-root.localPosition).magnitude));
+                // In a shared room the clerk greets the whole queue. A ticket
+                // always takes precedence over the slow idle greeting.
+                float greeting=CabaretNetwork.Online?Mathf.Pow(Wave(RoomPhase(.94)),5):
+                    Mathf.Clamp01(3-(visitor-root.localPosition).magnitude);
+                clerk(RoomSeconds,age<2?Pulse(age,2):.42f*greeting);
             }));
         }
 
@@ -182,9 +186,10 @@ namespace StarlightCabaret
             var globe=SnowGlobe(root,village);
             scenes.Add((root,t=>{
                 float age=Mathf.Min(12,rail.Age(6));
-                keeper(t,age<12?1:0);fox(t,age<12?1:0);
+                float phase=CabaretNetwork.Online?RoomSeconds:t;
+                keeper(phase,age<12?1:0);fox(phase,age<12?1:0);
                 float spin=Mathf.SmoothStep(0,1,age/2);
-                key.localRotation=Quaternion.Euler(0,0,-360*spin+18*Pulse(t-rail.LastTap,.45f));
+                key.localRotation=Quaternion.Euler(0,0,-360*spin+18*Pulse(rail.TapAge,.45f));
                 globe(age);
             }));
         }

@@ -518,7 +518,8 @@ impl Room {
         let (who, add) = (r.actor, points as i32);
         // TODO(2.30 players): when red/230-players is merged, its per-player score list shows these points as they are
         // (quest.scores keyed by actor is the same path); nothing to switch here unless it adds a karaoke column.
-        if add > 0 { let _ = self.quest_score(who, |was| was + add, true); }
+        // (2.31 score ledger) The ONE call where karaoke points are added (merge note: keep it the only one).
+        if add > 0 { let _ = self.points_book(who, |was| (was + add).clamp(0, 9999), PointSource::new("karaoke", result.title.clone(), format!("{votes}"))); }
         self.karaoke.results.insert(0, result);
         self.karaoke.results.truncate(KARAOKE_RESULTS);
         self.revision += 1;

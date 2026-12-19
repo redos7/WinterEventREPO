@@ -12,6 +12,9 @@ namespace StarlightCabaret
         internal System.Action<Sound, float> Play;
         // Consume after posing the rig, so effects use this frame's contacts.
         internal int SnowPaws { get; private set; }
+        internal bool SnowLanding { get; private set; }
+        internal bool OnSnow { get; private set; }
+        internal float Time { get; private set; }
         internal bool Heart { get; private set; }
         internal bool YarnHit { get; private set; }
         internal static string Resource(Sound s) => "stall-cat-" + (s switch
@@ -38,7 +41,9 @@ namespace StarlightCabaret
         {
             // Never catch up on missed sounds after a join, a clock correction or a hidden shop.
             SnowPaws=0;
-            Heart=YarnHit=false;
+            SnowLanding=Heart=YarnHit=false;
+            Time=t;
+            OnSnow=!p.Jumping && !p.OnCounter && !p.Inside && p.Act!=Activity.Blanket;
             if (ready && clock >= previous && clock - previous < .25)
             {
                 // One soft impact per change of direction. An age discontinuity
@@ -61,33 +66,34 @@ namespace StarlightCabaret
                     Play?.Invoke(Sound.Brush,.13f);
                 if (reaction.Event==StallCatReaction.Kind.Pop && Passed(.29f) && p.Rest>.7f)
                     Play?.Invoke(Sound.Charm,.12f);
-                bool snow = !p.OnCounter && !p.Inside && p.Act != Activity.Blanket;
+                bool snow = OnSnow;
                 if (p.Jumping && !last.Jumping) Play?.Invoke(Sound.Charm, .19f);
                 if (!p.Jumping && last.Jumping)
                 {
-                    if (snow) SnowPaws=3;
+                    if (snow) { SnowPaws=3; SnowLanding=true; }
                     if (p.Act == Activity.Blanket) Play?.Invoke(Sound.Brush, .26f);
                     else Play?.Invoke(snow ? Sound.LandSnow : Sound.LandWood, .38f);
                 }
-                // The motion solver supplies the touchdown, even during short first and last steps.
-                if (!stroke && p.Walk > .3f && p.Stride > last.Stride && t >= nextFoot)
+                // A trot can land both diagonal paws on one beat. Give each
+                // pad its own puff of snow, even during the sound cooldown.
+                if (!stroke && p.Walk > .3f && p.Stride > last.Stride)
                 {
                     for (int i=0; i<4; i++)
                     {
                         if (p.Gait!=null ? (p.Falls & (1<<i))==0 : p.Steps.Contacts(i)<=last.Steps.Contacts(i)) continue;
-                        bool second = i%2 == 1;
                         if (snow) SnowPaws |= 1<<i;
+                        if (t < nextFoot) continue;
+                        bool second = i%2 == 1;
                         var sound = snow ? (second ? Sound.Snow2 : Sound.Snow1) : (second ? Sound.Wood2 : Sound.Wood1);
                         Play?.Invoke(sound, (i<2 ? .175f : .076f) * p.Walk);
                         nextFoot = t+.04f;
-                        break;
                     }
                 }
                 if (p.Mode==StallCatRoam.Intent.Rub && last.Mode==p.Mode && p.Progress>=.26f && last.Progress<.26f)
                     Play?.Invoke(Sound.Brush,.26f);
                 if (p.Mode==StallCatRoam.Intent.Pounce && last.Mode==p.Mode && p.Elapsed>=.55f && last.Elapsed<.55f)
                 {
-                    if (snow) SnowPaws=3;
+                    if (snow) { SnowPaws=3; SnowLanding=true; }
                     Play?.Invoke(Sound.LandSnow,.32f);
                 }
                 if (!attentive && !stroke && p.Act == Activity.Sniff && !p.Inside &&
@@ -115,7 +121,7 @@ namespace StarlightCabaret
                     else if (reaction.Event==StallCatReaction.Kind.Nuzzle && Passed(.32f)) Call(Sound.Rub,.34f,3,t);
                     else if (stroke && t < rubUntil) Call(Sound.Rub, .59f, 2.8f, t);
                     else if (!stroke && (sold && !sale || startled && reaction.Event!=StallCatReaction.Kind.Steam)) Call(Sound.Chirp, .45f, 4, t);
-                    else if (visitor && greet && !stroke && t >= nextGreeting)
+                    else if (visitor && greet && !stroke && reaction.Event!=StallCatReaction.Kind.Play && t >= nextGreeting)
                     {
                         Call(Sound.Hi, .52f, 1.25f, t);
                         nextGreeting = t + 19;

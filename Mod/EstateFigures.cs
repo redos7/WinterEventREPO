@@ -81,7 +81,9 @@ namespace StarlightCabaret
             if(greet)ContactShadow(fox,V(.065f,.014f,0),.53f,.42f);
             var head=bones[1];var tail=bones[2];var paw=bones[3];
             return (t,alert)=>{
-                float age=t-foxTime;
+                // The miniature has its own clock. Petting the courtyard fox
+                // must not change its tail, and a late join needs the full pose.
+                float age=greet?t-foxTime:t;
                 float pleased=greet?Pulse(age,1.65f):alert;
                 float blink=Mathf.Max(Pulse(t%3.8f,.18f),greet?Pulse(age,.76f):0);
                 bones[4].localScale=V(1,1-.84f*blink,1);
@@ -91,8 +93,9 @@ namespace StarlightCabaret
                     float toward=Mathf.Clamp(Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,-32,32);
                     look=Mathf.Lerp(look,toward,alert);
                 }
-                head.localRotation=Quaternion.Slerp(head.localRotation,
-                    Quaternion.Euler(3*Mathf.Sin(t*2)-9*alert-5*pleased,look,pleased*11),1-Mathf.Exp(-10*Time.deltaTime));
+                var target=Quaternion.Euler(3*Mathf.Sin(t*2)-9*alert-5*pleased,look,pleased*11);
+                head.localRotation=greet || !CabaretNetwork.Online?
+                    Quaternion.Slerp(head.localRotation,target,1-Mathf.Exp(-10*Time.deltaTime)):target;
                 paw.localRotation=Quaternion.Euler(-24*pleased,0,3*pleased);
                 paw.localPosition=SitJoints[3]+Y*(.048f*pleased);
                 tail.localRotation=Quaternion.Euler(0,Mathf.Sin(t*3)*(5+3*alert)+Mathf.Sin(age*10)*10*pleased,3*alert);

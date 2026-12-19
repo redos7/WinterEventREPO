@@ -41,7 +41,11 @@ namespace StarlightCabaret
             if (tried) return; tried = true;
             shader = FestiveShaders.Find("StarlightCabaret/Flame", null);
             if (!shader) return;
-            tongues = Make("Fire • tongues", 0, false); candle = Make("Fire • candle", 1, false);
+            tongues = Make("Fire • tongues", 0, false);
+            // At exactly .5 Flame.shader selects the candle fragment (>= .5)
+            // but skips its client-time vertex sway (> .5). Candles.Sway
+            // supplies the bend and gutter on room time instead.
+            candle = Make("Fire • candle", .5f, false);
             embers = Make("Fire • embers", 2, false); smoke = Make("Fire • smoke", 3, true); ring = Make("Fire • melt ring", 4, true);
             ring.renderQueue = 2460; // over the ground, under everything that stands on it
             soot = Make("Fire • soot", 5, true); soot.renderQueue = 2470;
@@ -81,9 +85,9 @@ namespace StarlightCabaret
             if (AudioManager.instance) s.outputAudioMixerGroup = AudioManager.instance.SoundMasterGroup;
         }
         /// A mesh of camera-turned cards: each four corners at its centre, uv the corner, uv2 (seed, width, height, phase).
-        internal static Mesh Cards(IList<(Vector3 at, float width, float height, float seed)> cards, float reach)
+        internal static Mesh Cards(IList<(Vector3 at, float width, float height, float seed)> cards, float reach, out Vector4[] card)
         {
-            var v = new Vector3[cards.Count * 4]; var uv = new Vector2[v.Length]; var card = new Vector4[v.Length]; var c = new Color32[v.Length];
+            var v = new Vector3[cards.Count * 4]; var uv = new Vector2[v.Length]; card = new Vector4[v.Length]; var c = new Color32[v.Length];
             var tri = new int[cards.Count * 6];
             for (int i = 0; i < cards.Count; i++)
             {
@@ -173,7 +177,8 @@ namespace StarlightCabaret
                     e.transform.localScale = new Vector3(1.36f, 1, .82f);
                     e.transform.localPosition = Vector3.up * .032f;
                 }
-                FireMesh.Attach(e, Disc(r * (look == FireLook.Stove ? .8f : 1.05f), 10, seed, null));
+                var coals = Disc(r * (look == FireLook.Stove ? .8f : 1.05f), 10, seed, null, out var card);
+                FireMesh.Attach(e, coals, card);
                 emberRenderer = e.AddComponent<MeshRenderer>(); Plain(emberRenderer, FireKit.Embers);
             }
             if (ring) { MeltRing(r); SnowPrints.Melt(transform.position, r * 3.4f * .85f); } // (2.25 int, steps-c API: no prints in the melt)
@@ -198,7 +203,7 @@ namespace StarlightCabaret
         }
 
         /// A flat disc (local), its rim optionally laid on whatever is under it (`lay`: world ray-down height or NaN).
-        Mesh Disc(float r, int rings, float s, System.Func<Vector3, float> lay)
+        Mesh Disc(float r, int rings, float s, System.Func<Vector3, float> lay, out Vector4[] card)
         {
             int sectors = 24;
             var v = new List<Vector3> { Vector3.zero }; var uv = new List<Vector2> { new Vector2(.5f, .5f) };
@@ -221,7 +226,7 @@ namespace StarlightCabaret
                     tri.Add(a); tri.Add(b); tri.Add(c); tri.Add(b); tri.Add(d); tri.Add(c);
                 }
             var mesh = new Mesh { name = "Fire disc" }; mesh.SetVertices(v); mesh.SetUVs(0, uv);
-            var card = new Vector4[v.Count]; for (int i = 0; i < card.Length; i++) card[i] = new Vector4(s, 0, 0, 0);
+            card = new Vector4[v.Count]; for (int i = 0; i < card.Length; i++) card[i] = new Vector4(s, 0, 0, 0);
             mesh.SetUVs(1, card); var c32 = new Color32[v.Count]; for (int i = 0; i < c32.Length; i++) c32[i] = new Color32(255, 255, 255, 255);
             mesh.colors32 = c32; mesh.SetTriangles(tri, 0); mesh.RecalculateBounds(); return mesh;
         }
@@ -243,7 +248,7 @@ namespace StarlightCabaret
             }
             var g = new GameObject("Melt ring"); g.transform.SetParent(transform, false);
             g.transform.localPosition = Vector3.zero;
-            FireMesh.Attach(g, Disc(r * 3.4f, 7, seed, Ground));
+            FireMesh.Attach(g, Disc(r * 3.4f, 7, seed, Ground, out _));
             ringRenderer = g.AddComponent<MeshRenderer>(); Plain(ringRenderer, FireKit.Ring);
         }
 
@@ -321,12 +326,13 @@ namespace StarlightCabaret
 
         void Update()
         {
-            float dt = Time.deltaTime, t = Time.time;
+            float dt = Time.deltaTime;
+            double t = FireTime.Seconds;
             // Ease to the server's strength: flaring up is quick, dying down slower.
             shown = Mathf.MoveTowards(shown, Mathf.Clamp(Level,0,1.6f), dt * (Level > shown ? 2.6f : 1.12f));
             var wind = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(Wind,Vector3.up), Look==FireLook.Torch ? 1.5f : 2.4f);
-            float flicker = .82f + .18f * Mathf.PerlinNoise(t * 3.3f, seed) + .08f * Mathf.PerlinNoise(t * 9.1f, seed + 4);
-            var lean = flameHeight * (wind * .19f + new Vector3(Mathf.PerlinNoise(t * .9f, seed + 9) - .5f, 0, Mathf.PerlinNoise(t * .8f, seed + 11) - .5f) * .14f);
+            float flicker = .82f + .18f * FireTime.Noise(t, 3.3, seed) + .08f * FireTime.Noise(t, 9.1, seed + 4);
+            var lean = flameHeight * (wind * .19f + new Vector3(FireTime.Noise(t, .9, seed + 9) - .5f, 0, FireTime.Noise(t, .8, seed + 11) - .5f) * .14f);
             block.SetFloat(LevelId, shown * (.9f + .1f * flicker)); block.SetVector(LeanId, lean); block.SetColor(GlowId, Firelight * Mathf.Clamp01(shown));
             if (tongueRenderer) {
                 // Leave visibility to the venue and prop cullers.
@@ -354,9 +360,9 @@ namespace StarlightCabaret
                 var em = smokePs.emission;
                 em.rateOverTime = Look == FireLook.Torch ? (shown < .06f ? 0 : 1.6f)
                     : (shown < .06f && wet <= 0 ? 0f : Mathf.Lerp(2.8f, 1.4f, Mathf.Clamp01(shown - .4f)) + damp * 9f + steaming * 6f);
-                if (t > nextTint)
+                if (Time.time > nextTint)
                 {
-                    nextTint = t + .25f;
+                    nextTint = Time.time + .25f;
                     var main = smokePs.main;
                     float lit = Mathf.Clamp01(shown);
                     main.startColor = new ParticleSystem.MinMaxGradient(new Color(lit, steaming * .5f, 0, 1), new Color(lit, .12f + steaming * .85f, 1, 1));
@@ -407,6 +413,7 @@ namespace StarlightCabaret
         /// A row of candles drawn as one mesh (one draw call); `SetLit` puts one out or lights it.
         internal sealed class Candles
         {
+            const float Height = .0806f;
             readonly Mesh mesh; readonly Color32[] colours; readonly Light[] glows; readonly Vector3[] points, rest;
             internal readonly Vector3[] Wicks;
             internal Candles(Transform parent, Vector3[] wicks, Light[] glow)
@@ -416,14 +423,22 @@ namespace StarlightCabaret
                 var cards = new List<(Vector3, float, float, float)>();
                 // (2.25 pass 2: each card 3.4 times the flame's width and 1.55 its height: the flame in its lower middle, a soft halo
                 // of its light round it and a glowing wick tip; the flame's foot where it was, 4 mm under the wick's top.)
-                for (int i = 0; i < wicks.Length; i++) cards.Add((go.transform.InverseTransformPoint(wicks[i]) - Vector3.up * .0082f, .0425f, .0806f, i * 2.17f + .93f));
-                mesh = FireKit.Cards(cards, .1f); rest = mesh.vertices; points = mesh.vertices;
+                for (int i = 0; i < wicks.Length; i++) {
+                    var at = wicks[i];
+                    // The same wick keeps its phase across room culling, asset
+                    // loading order and independently created one-candle rows.
+                    int key = unchecked(Mathf.RoundToInt(at.x*100)*73856093 ^ Mathf.RoundToInt(at.y*100)*19349663 ^ Mathf.RoundToInt(at.z*100)*83492791);
+                    float phase = .93f + (key & 65535) * (26f / 65536);
+                    cards.Add((go.transform.InverseTransformPoint(at) - Vector3.up * .0082f, .0425f, Height, phase));
+                }
+                mesh = FireKit.Cards(cards, .1f, out var data); rest = mesh.vertices; points = mesh.vertices;
                 var b = mesh.bounds; b.Expand(.2f); mesh.bounds = b;
-                FireMesh.Attach(go, mesh); Plain(go.AddComponent<MeshRenderer>(), FireKit.Candle);
                 colours = mesh.colors32; glows = glow;
+                FireMesh.Attach(go, mesh, data, this); Plain(go.AddComponent<MeshRenderer>(), FireKit.Candle);
             }
             internal bool Lit(int i) => colours[i * 4].a > 0;
-            int bent = -1;
+            int bent = -1, lastSample = -1;
+            Vector3 draft;
             internal void Lean(Vector3 position, Vector3 velocity)
             {
                 float near = 0;
@@ -432,14 +447,29 @@ namespace StarlightCabaret
                     float weight = 1.23f - (Wicks[i] - position).magnitude;
                     if (weight > near && Lit(i)) { near = weight; index = i; }
                 }
-                if (index < 0 && bent < 0) return;
-                if (bent >= 0) for (int i = bent*4+2; i < bent*4+4; i++) points[i] = rest[i];
                 bent = index;
-                if (index >= 0) {
-                    var v = Vector3.ClampMagnitude(-velocity * .008f * near,.024f); v.y = 0;
-                    for (int i = index*4+2; i < index*4+4; i++) points[i] = rest[i]+v;
+                draft = Vector3.ClampMagnitude(-velocity * .008f * near,.024f);
+                draft.y = 0;
+            }
+            internal bool Sway(double time, Vector4[] cards)
+            {
+                int sample = (int)(time * 30);
+                if (sample == lastSample) return false;
+                lastSample = sample;
+                for (int i = 0; i < Wicks.Length; i++) {
+                    int k = i*4;
+                    float seed = cards[k].x;
+                    double t = sample / 30.0 + seed * 7.1;
+                    float dip = Mathf.InverseLerp(.69f, .89f, FireTime.Noise(t, 1.3, seed + 9));
+                    float h = Height * (1 - .35f * Mathf.SmoothStep(0, 1, dip));
+                    for (int j = 0; j < 4; j++) cards[k+j].z = h;
+                    var bend = new Vector3(FireTime.Noise(t, .7, seed) - .5f, 0, FireTime.Noise(t, .6, seed + 5) - .5f) * (.5f*h);
+                    if (bent == i) bend += draft;
+                    points[k+2] = rest[k+2] + bend;
+                    points[k+3] = rest[k+3] + bend;
                 }
-                mesh.vertices = points;
+                mesh.SetVertices(points, 0, points.Length, MeshUpdateFlags.DontRecalculateBounds);
+                return true;
             }
             internal void SetLit(int i, bool lit)
             {
