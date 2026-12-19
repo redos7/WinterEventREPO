@@ -476,6 +476,7 @@ def details():
     # each with a different axis, and put gold thread between the cream wraps.
     center = np.array([0,.208,0])
     oval('Yarn', center, (.038,)*3, 5, 24, 14)
+    wraps = len(faces)
     for group, spin in enumerate([.28,2.1]):
         axis = unit(np.array([np.cos(spin),np.sin(spin),.42-group*.7]))
         side = unit(np.cross(axis,[0,0,1]))
@@ -499,7 +500,12 @@ def details():
                     blink.append([0,0,0])
                     def v(u,t):
                         return start+(u%24)*5+t%5
-                    faces.extend([(v(j,k),v(j+1,k),v(j,k+1)),(v(j,k+1),v(j+1,k),v(j+1,k+1))])
+                    # The exporter reflects Z. Wind the strands like the core
+                    # so the outside of the wool survives back-face culling.
+                    faces.extend([(v(j,k),v(j,k+1),v(j+1,k)),(v(j,k+1),v(j+1,k+1),v(j+1,k))])
+    winding = np.asarray(faces[wraps:])
+    a, b, c = np.asarray(points)[winding].transpose(1, 0, 2)
+    assert np.all(np.sum(np.cross(b-a, c-a)*np.asarray(norms)[winding].mean(axis=1), axis=1) < 0)
 
 
 def write():

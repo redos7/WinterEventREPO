@@ -21,7 +21,7 @@
   },
   "output": {
     "format": "glb",
-    "sha256": "d7efec3c95881d82691376b22d8a57170c6ad1d5f4857f161a07205a4473aecf",
+    "sha256": "8c64c22c93ce6acd204c08ced47cf64aeea89a1e935dc72c1275dba8f84f26e4",
     "generationId": "01a27ad8-21f3-7af6-abf6-dcb8a811475b"
   },
   "edits": [
@@ -51,6 +51,17 @@
       "kind": "custom-rig",
       "at": "2026-12-18T14:56:58.910037+00:00",
       "detail": "Separated and closed the knitted end, extended its fringe, added an ivory and gold diamond border, fitted three scarf joints and two whisker joints, and adjusted the bell and neck weights.",
+      "from": [
+        {
+          "file": "Kitten.glb",
+          "sha256": "642fabd3a83137017aa176298531f2e8ee6ce9d008a10e984a1b9cc47dc106b4"
+        }
+      ]
+    },
+    {
+      "kind": "custom-rig",
+      "at": "2026-12-19T16:10:47.227838+00:00",
+      "detail": "Corrected the winding of both yarn wraps so the outer surface of each strand faces out after export.",
       "from": [
         {
           "file": "Kitten.glb",
