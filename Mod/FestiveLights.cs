@@ -37,6 +37,8 @@ namespace StarlightCabaret
         Mesh mesh; Vector3[] vertices; Color32[] colours; MeshRenderer glowRenderer;
         // The tree, measured from its own lamps: foot, height of the star, canopy radius at the foot.
         bool hasTree; Vector3 treeFoot, starAt; float treeRadius;
+        readonly List<(Material paint, Color emission)> treePaints = new List<(Material, Color)>();
+        float treeLevel = 1;
         Light crown; Light[] ring = Array.Empty<Light>(); float crownPower;
         // The hall's garlands also light the hall: one soft lamp for every cluster of bulbs, taking the colour and
         // the level of the bulbs around it, so the programme running along the strings plays over walls and tables.
@@ -94,15 +96,18 @@ namespace StarlightCabaret
             scene = lamps.Select(l => HallLightScenes.Group((int)l.Kind, l.Parent ? transform.InverseTransformPoint(l.Parent.TransformPoint(l.Local)) : l.Local, l.Parent && l.Parent.name.StartsWith("Chandelier", StringComparison.Ordinal))).ToArray();
             if (lamps.Length == 0) return;
 
-            var sprite = new Texture2D(64, 64, TextureFormat.RGBA32, true) { name = "Lamp glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(sprite);
-            var pixels = new Color32[64 * 64];
+            // Keep the garlands soft and give the fir a smaller, brighter
+            // filament on the right half of the same sprite sheet.
+            var sprite = new Texture2D(128, 64, TextureFormat.RGBA32, true) { name = "Lamp glow", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear }; owned.Add(sprite);
+            var pixels = new Color32[128 * 64];
             for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
             {
                 float d = Mathf.Sqrt((x - 31.5f) * (x - 31.5f) + (y - 31.5f) * (y - 31.5f)) / 31.5f;
-                // A hot centre and a long soft skirt, zero at the edge of the quad.
                 // A long soft skirt and a small hot centre; nothing at the edge of the quad.
                 float skirt = Mathf.Pow(Mathf.Clamp01(1 - d), 2.3f), core = Mathf.Exp(-(d / .17f) * (d / .17f));
-                pixels[y * 64 + x] = new Color(1, 1, 1, Mathf.Clamp01(.50f * skirt + .50f * core));
+                pixels[y * 128 + x] = new Color(1, 1, 1, Mathf.Clamp01(.50f * skirt + .50f * core));
+                float filament = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.135f, .07f, d));
+                pixels[y * 128 + x + 64] = new Color(1, 1, 1, Mathf.Clamp01(.26f * skirt + .38f * core + filament));
             }
             sprite.SetPixels32(pixels); sprite.Apply(true, true);
             var shader = Shader.Find("Sprites/Default"); if (!shader || !shader.isSupported) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
@@ -114,7 +119,9 @@ namespace StarlightCabaret
             var uv = new Vector2[n * 4]; var triangles = new int[n * 6];
             for (int i = 0; i < n; i++)
             {
-                uv[i * 4] = new Vector2(0, 0); uv[i * 4 + 1] = new Vector2(1, 0); uv[i * 4 + 2] = new Vector2(1, 1); uv[i * 4 + 3] = new Vector2(0, 1);
+                float u = lamps[i].Kind == Kind.Tree ? .5f : 0;
+                uv[i * 4] = new Vector2(u, 0); uv[i * 4 + 1] = new Vector2(u+.5f, 0);
+                uv[i * 4 + 2] = new Vector2(u+.5f, 1); uv[i * 4 + 3] = new Vector2(u, 1);
                 triangles[i * 6] = i * 4; triangles[i * 6 + 1] = i * 4 + 2; triangles[i * 6 + 2] = i * 4 + 1; triangles[i * 6 + 3] = i * 4; triangles[i * 6 + 4] = i * 4 + 3; triangles[i * 6 + 5] = i * 4 + 2;
             }
             mesh.vertices = vertices; mesh.uv = uv; mesh.colors32 = colours; mesh.triangles = triangles; mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2000);
@@ -224,12 +231,18 @@ namespace StarlightCabaret
             if (grown)
             {
                 treeFoot = grown.localPosition; starAt = treeFoot + HallTree.Star; treeRadius = HallTree.Radius; hasTree = true;
+                foreach (var paint in grown.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.sharedMaterial).Distinct())
+                    if (paint && paint.HasProperty("_EmissionColor"))
+                        treePaints.Add((paint, paint.GetColor("_EmissionColor")));
                 // Seats are dealt out at random, or each colour of lamp would take a band of the tree.
                 var seat = Enumerable.Range(0, body.Length).ToArray();
                 for (int k = seat.Length - 1; k > 0; k--) { int j = random.Next(k + 1); (seat[k], seat[j]) = (seat[j], seat[k]); }
                 for (int k = 0; k < body.Length; k++)
                 {
                     var l = found[tree[body[k]]]; var where = HallTree.LampSeat(seat[k], body.Length);
+                    // Keep the points of light distinct against the dark needles.
+                    l.Size *= .62f;
+                    l.Tint = Color.Lerp(l.Tint, Hex(0xffedbb), .36f);
                     l.Parent = transform; l.Local = treeFoot + where; l.Order = Mathf.Clamp01(where.y / Tall); found[tree[body[k]]] = l;
                 }
                 foreach (int k in star) { var l = found[tree[k]]; l.Size = 0; found[tree[k]] = l; }
@@ -400,6 +413,15 @@ namespace StarlightCabaret
         {
             if (lamps.Length == 0 || !glowRenderer) return;
             var cam = Camera.main; if (!cam || !glowRenderer.enabled) return;
+            // The tree uses the same scene dimmer for the lamps and the light
+            // reflected in its ornaments. Avoid any material writes at rest.
+            float levelTree = HallLightScenes.Level(HallLightScenes.Tree);
+            if (levelTree != treeLevel)
+            {
+                treeLevel = levelTree;
+                foreach (var (paint, emission) in treePaints)
+                    if (paint) paint.SetColor("_EmissionColor", emission * Mathf.Lerp(.12f, 1, treeLevel));
+            }
             float t = Time.time; Vector3 eye = cam.transform.position, right = cam.transform.right, up = cam.transform.up, home = transform.position;
             float starPulse = .86f + .14f * Mathf.Sin(t * 1.7f) + .05f * Mathf.Sin(t * 4.3f);
             // The music's lift, already eased (HallMusic): no flash.
@@ -432,7 +454,7 @@ namespace StarlightCabaret
                         length = .055f; light = .78f * starPulse * (.8f + .2f * Mathf.Sin(t * .9f + lamp.Seed * 1.7f)); size *= .9f + .1f * starPulse;
                         break;
                     case Kind.Tree:
-                        at = lamp.Parent.TransformPoint(lamp.Local); light = Programme(t, lamp.Order, lamp.Seed);
+                        at = lamp.Parent.TransformPoint(lamp.Local); light = 1.22f * Programme(t, lamp.Order, lamp.Seed);
                         break;
                     case Kind.Lantern:
                         // A post goes dark with its glass and the snow underneath it.
@@ -457,7 +479,7 @@ namespace StarlightCabaret
                 at += (eye - at) * Mathf.Min(.5f, (lamp.Kind == Kind.Lantern ? .34f : .07f) / Mathf.Max(.2f, far)); at -= home;
                 Vector3 a = across * size, b = along * size * length;
                 vertices[v] = at - a - b; vertices[v + 1] = at + a - b; vertices[v + 2] = at + a + b; vertices[v + 3] = at - a + b;
-                var tint = lamp.Tint; float alpha = Mathf.Clamp01(light) * (lamp.Kind == Kind.String || lamp.Kind == Kind.Tree ? .78f : 1f);
+                var tint = lamp.Tint; float alpha = Mathf.Clamp01(light) * (lamp.Kind == Kind.String ? .78f : 1f);
                 var colour = new Color32((byte)(tint.r * 255), (byte)(tint.g * 255), (byte)(tint.b * 255), (byte)(alpha * 255));
                 colours[v] = colours[v + 1] = colours[v + 2] = colours[v + 3] = colour;
             }

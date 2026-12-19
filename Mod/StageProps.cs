@@ -12,16 +12,7 @@ namespace StarlightCabaret {
   static readonly Vector3 BoothHome=new Vector3(-2.2f,.47f,4.85f);
   Light Lamp(string name,Vector3 local,Color colour,float power,float range){var g=new GameObject(name);g.transform.SetParent(booth,false);g.transform.localPosition=local;var l=g.AddComponent<Light>();l.type=LightType.Point;l.color=colour;l.intensity=power;l.range=range;l.shadows=LightShadows.None;return l;}
   Transform Mount(string name,Vector3 pos){var g=new GameObject(name);g.transform.SetParent(root,false);g.transform.localPosition=pos;return g.transform;}
-  // A subwoofer box in the stage cabinet's manner: dark lacquered wood, black cloth over the front, a brass frame round
-  // the cloth and a brass ring where the cone is.
-  internal const float SubHeight=.52f;Material wood,cloth;
-  void Subwoofer(Transform at){const float w=.56f,d=.5f,h=SubHeight;
-   Part("Subwoofer cabinet",PrimitiveType.Cube,new Vector3(0,h/2,.02f),new Vector3(w,h,d),at,wood);
-   Part("Subwoofer cloth",PrimitiveType.Cube,new Vector3(0,h/2,-d/2+.012f),new Vector3(w-.05f,h-.05f,.012f),at,cloth);
-   foreach(var y in new[]{.02f,h-.02f})Metal("Subwoofer trim",PrimitiveType.Cube,new Vector3(0,y,-d/2+.005f),new Vector3(w,.018f,.014f),at);
-   foreach(var x in new[]{-w/2+.01f,w/2-.01f})Metal("Subwoofer trim",PrimitiveType.Cube,new Vector3(x,h/2,-d/2+.005f),new Vector3(.018f,h,.014f),at);
-   Metal("Subwoofer ring",PrimitiveType.Cylinder,new Vector3(0,h/2,-d/2+.001f),new Vector3(.36f,.004f,.36f),at).transform.localRotation=Quaternion.Euler(90,0,0);
-}
+  internal const float SubHeight=.52f;
   GameObject Part(string name,PrimitiveType type,Vector3 pos,Vector3 size,Transform parent,Material material){var g=Metal(name,type,pos,size,parent);g.GetComponent<Renderer>().sharedMaterial=material;return g;}
   GameObject Metal(string name,PrimitiveType type,Vector3 pos,Vector3 size,Transform parent){var g=GameObject.CreatePrimitive(type);g.name=name;UnityEngine.Object.Destroy(g.GetComponent<Collider>());g.transform.SetParent(parent,false);g.transform.localPosition=pos;g.transform.localScale=size;g.GetComponent<Renderer>().sharedMaterial=brass;return g;}
   internal StageProps(Transform root){this.root=root;
@@ -37,11 +28,12 @@ namespace StarlightCabaret {
    boothKey=Lamp("DJ booth key light",new Vector3(0,2.15f,.75f),new Color(1f,.86f,.66f),1.5f,2.9f);
    boothWash=Lamp("DJ booth wash",new Vector3(0,.5f,-1.0f),new Color(1f,.36f,.58f),1.0f,2.6f);
    // 2.18: the mains stand on their subwoofers, a ground stack either side of the stage (StagePA.SubAt).
-   wood=new Material(WardrobeModels.LitShader()){color=new Color(.16f,.09f,.055f)};wood.SetFloat("_Glossiness",.55f);cloth=new Material(WardrobeModels.LitShader()){color=new Color(.035f,.03f,.035f)};cloth.SetFloat("_Glossiness",.05f);
+   models.Fitting("Proscenium trim",root);
+   models.Fitting("Stage lamps",root);
    foreach(var channel in StagePA.Hall){
     if(!channel.name.StartsWith("front"))continue;
     var foot=new Vector3(channel.at.x,0,channel.at.z);
-    Subwoofer(Mount("Cabaret subwoofer",foot));
+    models.Fitting("Subwoofer",Mount("Cabaret subwoofer",foot));
     models.Create(2,Mount("Cabaret loudspeaker",foot+Vector3.up*SubHeight));
    }
    // The front fills: the stage's cabinet made small, on the stage lip, tipped down to the front tables.
@@ -57,8 +49,7 @@ namespace StarlightCabaret {
     var cabinet=new GameObject("Wall loudspeaker cabinet").transform;cabinet.SetParent(bracket,false);cabinet.localPosition=new Vector3(0,0,-wall);cabinet.localRotation=Quaternion.Euler(-12,0,0);cabinet.localScale=Vector3.one*.42f;
     var pivot=new GameObject("Cabinet pivot").transform;pivot.SetParent(cabinet,false);pivot.localPosition=new Vector3(0,-.725f,0);models.Create(2,pivot);}
    var baseMount=Mount("Portable microphone dock",new Vector3(0,.476f,4.95f));stand=baseMount.gameObject;
-   Metal("Microphone stand base",PrimitiveType.Cylinder,Vector3.up*.025f,new Vector3(.32f,.025f,.32f),baseMount);
-   Metal("Microphone stand pole",PrimitiveType.Cylinder,Vector3.up*.60f,new Vector3(.025f,.60f,.025f),baseMount);
+   models.Fitting("Microphone stand",baseMount);
    mic=Mount("Host handheld microphone",new Vector3(0,1.70f,4.95f));models.Create(1,mic);mic.localRotation=Quaternion.Euler(12,180,0);
    var cable=Mount("Microphone trailing cable",Vector3.zero);wire=cable.gameObject.AddComponent<LineRenderer>();cableMat=new Material(Shader.Find("Sprites/Default")){color=new Color(.035f,.028f,.032f)};wire.sharedMaterial=cableMat;wire.startWidth=wire.endWidth=.012f;wire.positionCount=rope.Length;wire.useWorldSpace=true;wire.numCornerVertices=2;wire.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
   }
@@ -97,7 +88,7 @@ namespace StarlightCabaret {
    Part("Display glass",PrimitiveType.Cube,new Vector3(0,.80f,-.504f),new Vector3(.47f,.082f,.004f),body,glass);
    display=FestiveLettering.WorldText(body,"Now playing");display.transform.localPosition=new Vector3(0,.80f,-.508f);
    var font=Resources.FindObjectsOfTypeAll<TMPro.TextMeshProUGUI>().Select(t=>t.font).FirstOrDefault(f=>f);if(font)display.font=font;
-   display.rectTransform.sizeDelta=new Vector2(.45f,.07f);display.enableAutoSizing=true;display.fontSizeMin=.12f;display.fontSizeMax=.38f;display.alignment=TMPro.TextAlignmentOptions.Center;
+   display.rectTransform.sizeDelta=new Vector2(.45f,.07f);display.enableAutoSizing=true;display.fontSizeMin=.12f;display.fontSizeMax=.64f;display.alignment=TMPro.TextAlignmentOptions.Center;
    display.textWrappingMode=TMPro.TextWrappingModes.NoWrap;display.overflowMode=TMPro.TextOverflowModes.Truncate;display.richText=false;display.text="";
   }
   /// What the booth shows now (for the probe): the title on its display, the decks turning, the crossfader.
@@ -115,8 +106,8 @@ namespace StarlightCabaret {
    // The crossfader's knob slides to the deck the hall hears (a fade over seconds is seen moving).
    knob=Mathf.Lerp(knob,fader,1-Mathf.Exp(-dt*12));if(faderKnob)faderKnob.localPosition=new Vector3(Mathf.Lerp(-.05f,.05f,knob),.977f,.13f);
    // The display: the title, sliding along when it is longer than the glass.
-   string text=title.Length==0?"· · ·":title.Length<=20?title:(title+"   ·   "+title).Substring((int)(Time.time*4)%(title.Length+7),20);
-   if(display&&text!=displayed){displayed=text;display.text=text;display.color=title.Length==0?new Color(.35f,.3f,.22f):new Color(1f,.74f,.32f);}
+   string text=title.Length==0?"S T A R L I G H T":title.Length<=20?title:(title+"   ·   "+title).Substring((int)(Time.time*4)%(title.Length+7),20);
+   if(display&&text!=displayed){displayed=text;display.text=text;display.color=title.Length==0?new Color(.90f,.66f,.32f):new Color(1f,.74f,.32f);}
    Shown=(title.Length==0?"-":title)+" | decks "+decks+" | fader "+fader.ToString("F2")+" | spin "+spin[0].ToString("F0")+"/"+spin[1].ToString("F0")+" | knob x "+(faderKnob?faderKnob.localPosition.x.ToString("F3"):"none");
    // The meters read the DJ as everybody hears them (the same measure as the DJ's own level on the screen):
    // quick to rise, slow to fall, the right a hair behind the left. At rest the needles lie to the hall's left.
@@ -125,6 +116,6 @@ namespace StarlightCabaret {
    for(int i=0;i<2;i++){float want=now*(i==0?1f:.93f+.07f*Mathf.Sin(Time.time*5.3f));swing[i]=Mathf.Lerp(swing[i],want,1-Mathf.Exp(-dt*(want>swing[i]?(i==0?20f:16f):3.2f)));if(needles[i])needles[i].localRotation=Quaternion.Euler(0,0,Mathf.Lerp(48f,-48f,swing[i]));}
    if(deskLamp)deskLamp.intensity=playing?.85f:.55f;
   }
-  public void Dispose(){models.Dispose();if(glass)UnityEngine.Object.Destroy(glass);if(ivory)UnityEngine.Object.Destroy(ivory);if(brass)UnityEngine.Object.Destroy(brass);if(wood)UnityEngine.Object.Destroy(wood);if(cloth)UnityEngine.Object.Destroy(cloth);if(cableMat)UnityEngine.Object.Destroy(cableMat);}
+  public void Dispose(){models.Dispose();if(glass)UnityEngine.Object.Destroy(glass);if(ivory)UnityEngine.Object.Destroy(ivory);if(brass)UnityEngine.Object.Destroy(brass);if(cableMat)UnityEngine.Object.Destroy(cableMat);}
  }
 }

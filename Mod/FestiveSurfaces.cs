@@ -52,7 +52,7 @@ namespace StarlightCabaret
             mesh.RecalculateTangents();mesh.RecalculateBounds();
         }
 
-        Texture2D Map(string key,bool linear)
+        internal Texture2D Map(string key,bool linear)
         {
             if(maps.TryGetValue(key,out var tex))return tex;
             using var stream=typeof(FestiveSurfaces).Assembly.GetManifestResourceStream("FestiveSurfaces."+key+".png");
