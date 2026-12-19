@@ -22,24 +22,18 @@
 > Karaoke “
 = Команда: все
 > Team: all
-= Комната
-> Room
 = Комната «
 > Room “
 = МОИ ОЧКИ
 > MY POINTS
 = Мои очки
 > My points
-= Находка
-> Find
 = Находка на усадьбе
 > A find on the estate
 = Находки
 > Finds
 = Очки из сохранения вечера
 > Points from the evening's save
-= Перенос
-> Carried over
 = Пока ни одного начисления
 > No points given yet
 = Пока ни одного начисления — их дают комнаты, находки и караоке

@@ -55,7 +55,7 @@ namespace StarlightCabaret
                 {
                     string who=string.IsNullOrWhiteSpace(l.Name)?L.T("Игрок ")+l.Actor:l.Name.Replace('\n',' ');string name=l.Name;
                     items.Add(new DeskRows.Item{Key=l.Seq.ToString(),Text=ScoreLedger.When(l.At)+"   "+ScoreLedger.Delta(l.Delta)+" → "+l.Total+"   "+PlayerList.Short(who,22),
-                        Tag=ScoreLedger.KindName(l.Kind)+" · "+ScoreLedger.Source(l)+(l.Team>0&&l.Kind!="quest"?" · "+TeamLabel(teams,l.Team):""),
+                        Tag=ScoreLedger.Source(l)+(l.Team>0&&l.Kind!="quest"?" · "+TeamLabel(teams,l.Team):""),
                         Colour=ScoreLedger.DeltaColour(l.Delta),Swatch=ScoreLedger.KindColour(l.Kind),Selected=historyName.Length>0,
                         Select=()=>{historyName=historyName==name?"":name;RefreshHistory(true);}});
                 }
