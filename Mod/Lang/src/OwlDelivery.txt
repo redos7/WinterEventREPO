@@ -1,0 +1,88 @@
+= Пекарня
+> Bakery
+= Часовщик
+> Clockmaker
+= Почта
+> Post office
+= Кузьма,\nВсе три письма дошли. На твоём я написала «Домой». В подзорную трубу на крыше посмотри выше и правее планет. Начни с золотого хвоста совы. Обведи левое крыло, оба ушка, правое крыло и вернись к хвосту. Поверни ключ у трубы.\nВаря
+> Kuzma,\nAll three letters arrived. I marked yours “Home”. Through the rooftop telescope, look up and right from the planets. Start at the golden tail. Trace the left wing, both ears, then the right wing and back to the tail. Turn the key beside the telescope.\nVarya
+= Пусто. Отправьте три письма с Совиной почты.
+> Empty. Send three letters from Owl Post.
+= Сова уже в пути
+> The owl is on the way
+= Тайна открыта   •   Хранительница писем
+> Secret unlocked   •   The Keeper of Letters
+=    Открыть звёздный ящик
+>    Open the star postbox
+=    Снова зажечь созвездие
+>    Light the constellation again
+=    Отправить сову в деревню
+>    Send the owl to the village
+=    Следить за совой
+>    Follow the owl
+= Хранительница писем   •   Все письма доставлены
+> The Keeper of Letters   •   All letters delivered
+= Ответ в ящике справа от перрона в снежной деревне
+> Village reply   •   Face the tracks and look right
+= Разложите письма по знакам на ячейках справа
+> Match each seal to the slots on the right
+=    Положить обратно
+>    Put back
+=    Взять письмо
+>    Pick up letter
+= Возьмите письмо с подставки под ячейками
+> Take a letter from the stands below
+=    Опустить письмо
+>    Post letter
+= Нужна другая ячейка
+> Try another slot
+= Сова летит в снежную деревню
+> Flying to the snowy village
+= Все письма на месте   •   Посмотрите на сову
+> All letters sorted   •   Look at the owl
+=    Поставить совиную печать
+>    Press the owl stamp
+=    Потянуть за ленту колокольчика
+>    Pull the bell ribbon
+=    Закрутить звёздную сову
+>    Spin the star owl
+= На замке знак Совиной почты. Найдите ответ Вари.
+> The lock bears the Owl Post seal. Find Varya’s reply.
+= В подзорной трубе ищите сову выше и правее планет
+> Look up and right from the planets in the telescope
+= Тайна открыта   •   Сова рассвета
+> Secret unlocked   •   The Dawn Owl
+=    Завести ключ на звёздной карте
+>    Wind the key on the star chart
+=    Снова завести Сову рассвета
+>    Wind the Dawn Owl again
+= Левое крыло
+> Left wing
+= Левое плечо
+> Left shoulder
+= Левое ушко
+> Left ear
+= Макушка
+> Crown
+= Правое ушко
+> Right ear
+= Правое плечо
+> Right shoulder
+= Правое крыло
+> Right wing
+= Золотой хвост
+> Golden tail
+= Сова зажглась! Заведите ключ у трубы
+> Owl complete! Turn the key by the telescope
+= Варя   •   От планет выше и правее
+> Varya   •   Up and right from the planets
+= Попробуйте снова
+> Try again
+= Замкните контур
+> Return to the tail
+= Наведите перекрестие на звезду
+> Aim the crosshairs at a star
+=      Esc — отойти
+>      Esc — leave
+=  — соединить
+>  — connect

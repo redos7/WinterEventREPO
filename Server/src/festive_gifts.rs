@@ -238,7 +238,7 @@ impl Room {
         let slot = slot.filter(|s| *s < FESTIVE_SLOTS).ok_or("invalid_slot")?;
         let unit = self.gift_in_slot(actor, slot).filter(|u| usize::from(u.kind) == kind).ok_or("slot_changed")?;
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.tumble.is_some() || p.role.flying || self.activities.berths.contains(&actor) { return Err("cannot_use".into()); }
+        if p.tumble.is_some() || p.role.flying || self.activities.riding(&actor) { return Err("cannot_use".into()); }
         if p.grab.is_some() || self.festive.hand_busy(actor, self.tick) { return Err("already_holding".into()); }
         let prop = if kind < GIFT_DRINK {
             self.map.gift_pool.goods.iter().skip(kind * GIFT_POOL_GOODS).take(GIFT_POOL_GOODS).copied()

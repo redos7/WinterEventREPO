@@ -10,9 +10,9 @@ namespace StarlightCabaret
     {
         internal const string Ridge = "Stall ridge lamp", Canopy = "Stall canopy lamp";
         internal static readonly Color Warm2800 = new Color(1f, .69f, .42f);
-        // under the ridge beam, a little behind the hut's middle: the shelves on the back wall, both side walls, the ceiling
-        internal static readonly Vector3 RidgeAt = new Vector3(0, 2.50f, .50f);
-        internal const float RidgeLevel = 1.6f, RidgeRange = 3.3f;
+        // below the ridge, in front of the top shelf: the shelves on the back wall, both side walls, the ceiling
+        internal static readonly Vector3 RidgeAt = new Vector3(0, 2.07f, .13f);
+        internal const float RidgeLevel = 2.14f, RidgeRange = 3.51f;
         // under the canopy, over the counter's front edge: the counter top, the canopy's underside, a customer's front, the snow
         internal static readonly Vector3 CanopyAt = new Vector3(0, 1.86f, -1.42f);
         internal const float CanopyLevel = 1.75f, CanopyRange = 4.6f;

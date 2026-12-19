@@ -111,6 +111,57 @@ are never restored as phantom players. Backend loss fails closed; no human
 becomes host. Bounded queues/watchdogs remain enabled. The scheduler patch uses
 minimum1ms: SockSelector.run(0) means infinite blocking, NOT nonblocking polling.
 
+## Owl Post
+
+Use the Northern Flight client and world build together. The native room stores
+the three accepted seals, a dispatch tick and the last reply tick. A visitor
+can hold a letter locally. Filing it checks the desk range, tray and matching
+slot against current shared progress. A second visitor can finish the batch.
+
+Dispatch is independent of the train. After 15 seconds the reply can be
+opened at the village platform if Moon Halt is unlocked. Taking the train
+there still requires the usual tickets, clock and request bell. Opening the
+postbox again after nine seconds replays the constellation and music. The
+songbird music box keeps its own progress.
+
+Varya’s reply enables the second sky pattern. The room checks the rooftop
+eyepiece range and accepts only the next star in the owl outline. Each player
+aims independently. Everyone sees the same progress, which survives leaving
+the eyepiece and restoring the room. After the tail is joined again, winding
+the key on the chart stand starts a shared ten-second performance. The desk
+stamp and spinning village constellation react locally.
+
+Winding the Dawn Owl enables five bells. The room checks the expected
+progress, instrument ID and player position for every note. Any visitor can
+continue the melody, with no time limit or penalty for a wrong bell. The last
+note starts the Snow Shop carousel in the same update. The show lasts 15
+seconds and can be restarted there. The shared note count and show tick
+survive room restores. Older saves begin with zero notes. Listening to the
+clue and trying the bells before winding the owl are local actions.
+
+During the carousel performance, the room accepts the front reindeer in
+the order engraved above the shutters. There are six stops per winding.
+Each pole rests for 1.46 seconds. Native validation allows 300 ms for the
+request to arrive before the next pole. Players can take turns. A wrong
+stop or a rewind preserves the team. Older saves start with no reindeer.
+The third stop starts the shared 18-second Starfall Sleigh show. Once it
+ends, players can wind either performance. The little leap during flight
+is local and leaves the shared clock alone.
+
+Once the team is complete, the blue present on top of the cabinet offers
+a ride for one visitor. The native room owns the seat, route, clock and
+delivery results. Each circuit takes 32 seconds. Match a parcel to the
+bakery, clockmaker or post office and release it inside the three-second
+window centred on that roof. The server accepts 300 ms of extra transit
+time at the end. A miss leaves the parcel available for the next lap.
+Q lands at the shop. If the first landing spot is busy the room looks
+for clear ground alongside it.
+
+The room saves the three receipts in `owl_parcels`. Earlier saves start
+at zero. Landing, a disconnect or restoring the room frees the seat.
+A rider has two laps per outing. Completing the set starts the 17-second
+finale. Subsequent rides replay it after a tour of the three roofs.
+
 ## Scope / verification
 
 Implemented: capsule movement/collision, server-authoritative crouch/stand with
