@@ -65,9 +65,9 @@ namespace StarlightCabaret
                     new Vector2((u-dx)/w,(y-dy)/h).magnitude;
                 float pad=Mathf.Min(Oval(.21f,-.34f,.275f,.245f),Oval(0,-.21f,.32f,.31f));
                 float toes=Mathf.Min(Oval(.18f,.49f,.14f,.21f),Oval(.53f,.235f,.14f,.19f));
-                float d=Mathf.Min(pad,toes);
-                var ink=Color.Lerp(new Color(.13f,.21f,.35f),new Color(.85f,.94f,1),Mathf.SmoothStep(0,1,(d-.78f)/.32f));
-                ink.a=.64f*Mathf.Clamp01((1.34f-d)*3.4f);
+                float d=Mathf.Min(pad,toes)+.046f*Mathf.Sin(36*x)*Mathf.Sin(21*y+7*x);
+                var ink=Color.Lerp(new Color(.16f,.24f,.38f),new Color(.78f,.87f,1),Mathf.SmoothStep(0,1,(d-.64f)/.58f));
+                ink.a=.43f*Mathf.Clamp01((1.45f-d)*1.8f);
                 tex.SetPixel(i,j,ink);
                 float falloff=Mathf.Clamp01(1-x*x-y*y);
                 tex.SetPixel(i+size,j,new Color(.065f,.095f,.18f,falloff*falloff*falloff));
@@ -122,7 +122,7 @@ namespace StarlightCabaret
                     toe.Normalize();
                     if ((cues.SnowPaws & (1<<i))!=0 && lift<.012f)
                     {
-                        float radius=i<2 ? .047f : .043f;
+                        float radius=i<2 ? .043f : .039f;
                         Quad(next,at,toe,radius,radius);
                         expires[next]=t+Life;
                         next=(next+1)%Capacity;
