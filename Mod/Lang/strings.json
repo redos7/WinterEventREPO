@@ -1,5 +1,65 @@
 {
  "strings": {
+  "aurorabells.1aa5bb33": {
+   "ru": "Часы на крыше",
+   "en": "Rooftop clock"
+  },
+  "aurorabells.1ce00d5f": {
+   "ru": "   Позвонить   •   Разбудите Сову рассвета",
+   "en": "   Ring   •   Wake the Dawn Owl"
+  },
+  "aurorabells.3067c62c": {
+   "ru": "   Послушать шесть нот   •   Повторите их на пяти колоколах",
+   "en": "   Hear six notes   •   Play them on five bells"
+  },
+  "aurorabells.3dc48c84": {
+   "ru": "Арка у лестницы почты",
+   "en": "Owl Post stair arch"
+  },
+  "aurorabells.474437f8": {
+   "ru": "Чай на крыше",
+   "en": "Rooftop tea"
+  },
+  "aurorabells.503c8eee": {
+   "ru": "Тайна открыта   •   Загляните под окно лавки",
+   "en": "Secret found   •   Look below the shop window"
+  },
+  "aurorabells.62a1ffed": {
+   "ru": "Снежная лавка",
+   "en": "Snow Shop"
+  },
+  "aurorabells.6409fd04": {
+   "ru": "На ставнях сова. Найдите ключ у подзорной трубы",
+   "en": "An owl on the shutters. Find the key by the telescope"
+  },
+  "aurorabells.7df728aa": {
+   "ru": "Крыльцо Совиной почты",
+   "en": "Owl Post porch"
+  },
+  "aurorabells.97f3bb71": {
+   "ru": "Сыграйте мелодию Совы на колоколах   ",
+   "en": "Play the owl’s song on the bells   "
+  },
+  "aurorabells.a0bd3f53": {
+   "ru": "   Слушать",
+   "en": "   Listen"
+  },
+  "aurorabells.c1e514d5": {
+   "ru": "Другая нота   •   Сыграйте ",
+   "en": "Wrong note   •   Try "
+  },
+  "aurorabells.d0ca652f": {
+   "ru": "Тайна открыта   •   Карусель северного сияния",
+   "en": "Secret found   •   Aurora Carousel"
+  },
+  "aurorabells.e8bdc408": {
+   "ru": "   Завести карусель северного сияния",
+   "en": "   Wind the Aurora Carousel"
+  },
+  "aurorabells.fb6bbb19": {
+   "ru": "   Звон   •   ",
+   "en": "   Ring   •   "
+  },
   "cabaretdrinks.09560f27": {
    "ru": "Глинтвейн",
    "en": "Mulled wine"
@@ -3748,6 +3808,182 @@
    "ru": "Связь с сервером прервалась — ждём (",
    "en": "Lost the connection to the server — waiting ("
   },
+  "owldelivery.01e4705e": {
+   "ru": "   Поставить совиную печать",
+   "en": "   Press the owl stamp"
+  },
+  "owldelivery.070b318d": {
+   "ru": "Кузьма,\nВсе три письма дошли. На твоём я написала «Домой». В подзорную трубу на крыше посмотри выше и правее планет. Начни с золотого хвоста совы. Обведи левое крыло, оба ушка, правое крыло и вернись к хвосту. Поверни ключ у трубы.\nВаря",
+   "en": "Kuzma,\nAll three letters arrived. I marked yours “Home”. Through the rooftop telescope, look up and right from the planets. Start at the golden tail. Trace the left wing, both ears, then the right wing and back to the tail. Turn the key beside the telescope.\nVarya"
+  },
+  "owldelivery.078974cb": {
+   "ru": "На замке знак Совиной почты. Найдите ответ Вари.",
+   "en": "The lock bears the Owl Post seal. Find Varya’s reply."
+  },
+  "owldelivery.0ece20bb": {
+   "ru": " — соединить",
+   "en": " — connect"
+  },
+  "owldelivery.108aa219": {
+   "ru": "Почта",
+   "en": "Post office"
+  },
+  "owldelivery.19aa517e": {
+   "ru": "В подзорной трубе ищите сову выше и правее планет",
+   "en": "Look up and right from the planets in the telescope"
+  },
+  "owldelivery.1e14e8c2": {
+   "ru": "Замкните контур",
+   "en": "Return to the tail"
+  },
+  "owldelivery.20d622a1": {
+   "ru": "   Открыть звёздный ящик",
+   "en": "   Open the star postbox"
+  },
+  "owldelivery.27225406": {
+   "ru": "   Потянуть за ленту колокольчика",
+   "en": "   Pull the bell ribbon"
+  },
+  "owldelivery.2957d732": {
+   "ru": "Наведите перекрестие на звезду",
+   "en": "Aim the crosshairs at a star"
+  },
+  "owldelivery.40bef9e0": {
+   "ru": "Варя   •   От планет выше и правее",
+   "en": "Varya   •   Up and right from the planets"
+  },
+  "owldelivery.55a0ee37": {
+   "ru": "Хранительница писем   •   Все письма доставлены",
+   "en": "The Keeper of Letters   •   All letters delivered"
+  },
+  "owldelivery.55d9c0d5": {
+   "ru": "Золотой хвост",
+   "en": "Golden tail"
+  },
+  "owldelivery.5fcf0860": {
+   "ru": "Попробуйте снова",
+   "en": "Try again"
+  },
+  "owldelivery.6678ae4c": {
+   "ru": "   Опустить письмо",
+   "en": "   Post letter"
+  },
+  "owldelivery.6b05e74f": {
+   "ru": "     Esc — отойти",
+   "en": "     Esc — leave"
+  },
+  "owldelivery.6c946033": {
+   "ru": "Правое крыло",
+   "en": "Right wing"
+  },
+  "owldelivery.70f251b8": {
+   "ru": "Пекарня",
+   "en": "Bakery"
+  },
+  "owldelivery.79da947b": {
+   "ru": "Ответ в ящике справа от перрона в снежной деревне",
+   "en": "Village reply   •   Face the tracks and look right"
+  },
+  "owldelivery.88fbba80": {
+   "ru": "   Закрутить звёздную сову",
+   "en": "   Spin the star owl"
+  },
+  "owldelivery.895fbf81": {
+   "ru": "Возьмите письмо с подставки под ячейками",
+   "en": "Take a letter from the stands below"
+  },
+  "owldelivery.89b1afc9": {
+   "ru": "Тайна открыта   •   Хранительница писем",
+   "en": "Secret unlocked   •   The Keeper of Letters"
+  },
+  "owldelivery.8d292088": {
+   "ru": "Макушка",
+   "en": "Crown"
+  },
+  "owldelivery.8fd0b13d": {
+   "ru": "   Следить за совой",
+   "en": "   Follow the owl"
+  },
+  "owldelivery.9db44858": {
+   "ru": "Сова зажглась! Заведите ключ у трубы",
+   "en": "Owl complete! Turn the key by the telescope"
+  },
+  "owldelivery.a2934f10": {
+   "ru": "Сова уже в пути",
+   "en": "The owl is on the way"
+  },
+  "owldelivery.a3b70524": {
+   "ru": "   Снова зажечь созвездие",
+   "en": "   Light the constellation again"
+  },
+  "owldelivery.a50f454d": {
+   "ru": "Часовщик",
+   "en": "Clockmaker"
+  },
+  "owldelivery.b09df82b": {
+   "ru": "Левое крыло",
+   "en": "Left wing"
+  },
+  "owldelivery.b1610334": {
+   "ru": "   Положить обратно",
+   "en": "   Put back"
+  },
+  "owldelivery.b2860f9e": {
+   "ru": "Нужна другая ячейка",
+   "en": "Try another slot"
+  },
+  "owldelivery.b59f271d": {
+   "ru": "Правое ушко",
+   "en": "Right ear"
+  },
+  "owldelivery.ba0e5bb6": {
+   "ru": "Пусто. Отправьте три письма с Совиной почты.",
+   "en": "Empty. Send three letters from Owl Post."
+  },
+  "owldelivery.c037222d": {
+   "ru": "Левое ушко",
+   "en": "Left ear"
+  },
+  "owldelivery.c4406d7e": {
+   "ru": "Все письма на месте   •   Посмотрите на сову",
+   "en": "All letters sorted   •   Look at the owl"
+  },
+  "owldelivery.caaafea4": {
+   "ru": "   Отправить сову в деревню",
+   "en": "   Send the owl to the village"
+  },
+  "owldelivery.ced35a16": {
+   "ru": "Сова летит в снежную деревню",
+   "en": "Flying to the snowy village"
+  },
+  "owldelivery.d329331f": {
+   "ru": "Тайна открыта   •   Сова рассвета",
+   "en": "Secret unlocked   •   The Dawn Owl"
+  },
+  "owldelivery.d4bbd18c": {
+   "ru": "   Завести ключ на звёздной карте",
+   "en": "   Wind the key on the star chart"
+  },
+  "owldelivery.d6defdd0": {
+   "ru": "Правое плечо",
+   "en": "Right shoulder"
+  },
+  "owldelivery.e0aac596": {
+   "ru": "   Взять письмо",
+   "en": "   Pick up letter"
+  },
+  "owldelivery.e0d1afc7": {
+   "ru": "Разложите письма по знакам на ячейках справа",
+   "en": "Match each seal to the slots on the right"
+  },
+  "owldelivery.e27571ba": {
+   "ru": "   Снова завести Сову рассвета",
+   "en": "   Wind the Dawn Owl again"
+  },
+  "owldelivery.ee332bed": {
+   "ru": "Левое плечо",
+   "en": "Left shoulder"
+  },
   "place.belfry.note1": {
    "ru": "Звонить, когда почтовый у поворота.\nТри удара — всё в порядке.\nОдин — беда, идите к сторожке.\n\n— К.",
    "en": "Ring when the mail train is at the bend.\nThree strokes — all is well.\nOne — trouble, go to the hut.\n\n— K."
@@ -3755,6 +3991,34 @@
   "place.belfry.title": {
    "ru": "Звонница",
    "en": "Belfry"
+  },
+  "place.boiler.first": {
+   "ru": "   Повернуть вентиль",
+   "en": "   Turn valve"
+  },
+  "place.boiler.next": {
+   "ru": "Первый вентиль открыт. Поверните второй.",
+   "en": "One valve open. Turn the other one."
+  },
+  "place.boiler.note1": {
+   "ru": "Варя,\n\nВ полночь из трубы снова послышались три удара. Я поднялся по красным перилам за ледником. За часами никого. А на крыше у трубы стоят две кружки.\n\nКузьма",
+   "en": "Varya,\n\nThree knocks came up the pipe again at midnight. I followed the red railings up behind the icehouse. Nobody behind the clock. But there were two mugs by the chimney.\n\nKuzma"
+  },
+  "place.boiler.note2": {
+   "ru": "Варя,\n\nТеперь у нас две луны. Одна ходит вокруг лампы, другая — над станцией. Поднимись к подзорной трубе над катком. Я оставил её наведённой на место, где упала звезда.\n\nКузьма",
+   "en": "Varya,\n\nNow we have two moons. One circles the lamp, the other crosses the sky above the station. Go up to the telescope above the rink. I left it pointing to the spot where the star fell.\n\nKuzma"
+  },
+  "place.boiler.open": {
+   "ru": "Потайной ход открыт",
+   "en": "Secret passage open"
+  },
+  "place.boiler.second": {
+   "ru": "   Повернуть второй вентиль",
+   "en": "   Turn the second valve"
+  },
+  "place.boiler.title": {
+   "ru": "Старая котельная",
+   "en": "Old Boiler Room"
   },
   "place.greenhouse.note1": {
    "ru": "Варе.\n\nЛимон поливай по четвергам, тёплой водой из самовара, и лампу на ночь не гаси. Если почтовый опять не придёт — забери его в дом, на окно. Он выдержит, он у нас упрямый.\n\n— Архивариус",
@@ -3791,6 +4055,230 @@
   "place.lodge.title": {
    "ru": "Сторожка обходчика",
    "en": "The Lineman's Hut"
+  },
+  "place.midnight.approach": {
+   "ru": "Подходит полуночный поезд",
+   "en": "The Midnight Special is arriving"
+  },
+  "place.midnight.away": {
+   "ru": "Поезд в пути. Дождитесь возвращения.",
+   "en": "Train en route. Wait for it to return."
+  },
+  "place.midnight.board": {
+   "ru": "   Сесть на полуночный поезд",
+   "en": "   Board the Midnight Special"
+  },
+  "place.midnight.clock": {
+   "ru": "Билеты готовы. Переведите часы на полночь.",
+   "en": "Both tickets punched. Set the clock to midnight."
+  },
+  "place.midnight.exit": {
+   "ru": "   Сойти",
+   "en": "   Step off"
+  },
+  "place.midnight.first": {
+   "ru": "Сначала пробейте оба билета на стойке",
+   "en": "Punch both tickets at the counter first"
+  },
+  "place.midnight.full": {
+   "ru": "Оба места заняты",
+   "en": "Both seats are taken"
+  },
+  "place.midnight.gate": {
+   "ru": "Нужны два билета и полночь на часах",
+   "en": "Two punched tickets and a clock set to midnight"
+  },
+  "place.midnight.midnight": {
+   "ru": "Полночь. Посадка справа от часов.",
+   "en": "Midnight. Board to the right of the clock."
+  },
+  "place.midnight.one": {
+   "ru": "   Пробить первый билет",
+   "en": "   Punch the first ticket"
+  },
+  "place.midnight.trip": {
+   "ru": "Полуночный поезд    •    До станции, с",
+   "en": "Midnight Special    •    Seconds to station"
+  },
+  "place.midnight.turn": {
+   "ru": "   Перевести часы на пять минут",
+   "en": "   Advance the clock five minutes"
+  },
+  "place.midnight.two": {
+   "ru": "   Пробить второй билет",
+   "en": "   Punch the second ticket"
+  },
+  "place.midnight.wait": {
+   "ru": "До отправления, с",
+   "en": "Seconds to departure"
+  },
+  "place.moonline.first": {
+   "ru": "Сначала переведите стрелку слева к Луне",
+   "en": "First pull the lever on the left for Moon Halt"
+  },
+  "place.moonline.loop": {
+   "ru": "   Вернуть стрелку на круг    Звонок справа",
+   "en": "   Switch back to loop    Bell on the right"
+  },
+  "place.moonline.open": {
+   "ru": "    Проход с луной открыт",
+   "en": "    Moon passage open"
+  },
+  "place.moonline.postcard": {
+   "ru": "Кузьма,\n\nТы говорил, что у игрушечного поезда не бывает настоящих пассажиров. А я сохранила оба билета до Луны.\n\nОдин твой. Второй оставь у окна. Я приду, когда часы пробьют двенадцать.\n\nВаря",
+   "en": "Kuzma,\n\nYou said a toy train could never carry real passengers. I kept both tickets to the Moon.\n\nOne is yours. Leave the other at the window. I’ll be there when the clock strikes twelve.\n\nVarya"
+  },
+  "place.moonline.ring": {
+   "ru": "   Позвонить и отправить поезд к Луне",
+   "en": "   Ring the bell for Moon Halt"
+  },
+  "place.moonline.secret": {
+   "ru": "За панно с луной открылся тайный зал",
+   "en": "A secret hall has opened behind the moon mural"
+  },
+  "place.moonline.switch": {
+   "ru": "   Перевести стрелку к Луне",
+   "en": "   Switch tracks to Moon Halt"
+  },
+  "place.moonline.time": {
+   "ru": "До стрелки, с",
+   "en": "Seconds to the switch"
+  },
+  "place.moonline.travel": {
+   "ru": "Поезд идёт к Лунной станции",
+   "en": "Next stop, Moon Halt"
+  },
+  "place.moonline.watch": {
+   "ru": "   Следить за поездом",
+   "en": "   Follow the train"
+  },
+  "place.orrery.align": {
+   "ru": "Совместите планеты с картой неба",
+   "en": "Match the planets to the star chart"
+  },
+  "place.orrery.centre": {
+   "ru": "Верните планеты в центр и уменьшите зум",
+   "en": "Centre the planets and zoom out"
+  },
+  "place.orrery.chart": {
+   "ru": "Карта неба     4 — вернуться к модели",
+   "en": "Star chart     4 — return to the orrery"
+  },
+  "place.orrery.charted": {
+   "ru": "Карта неба сохранена для всех",
+   "en": "Star chart saved for everyone"
+  },
+  "place.orrery.door": {
+   "ru": "Звёздная дверь открыта",
+   "en": "The star door is open"
+  },
+  "place.orrery.keys": {
+   "ru": "1 Лёд    2 Кольцо    3 Луна    4 Карта    ",
+   "en": "1 Ice    2 Rings    3 Moon    4 Chart    "
+  },
+  "place.orrery.look": {
+   "ru": "Зарисуйте небо в подзорную трубу на крыше",
+   "en": "Chart the sky through the rooftop telescope"
+  },
+  "place.orrery.note": {
+   "ru": "Кузьма,\n\nПомнишь наш первый поезд из спичечных коробков? Теперь он обходит весь город за двенадцать секунд. Я зажгла в нашем доме свет. Когда поезд скрывается за ёлкой, в окошке виден твой маленький месяц.\n\nВаря",
+   "en": "Kuzma,\n\nRemember our first train made of matchboxes? Now it circles the whole town in twelve seconds. I left the light on at home. When the train slips behind the fir tree, you can see your little crescent moon in the window.\n\nVarya"
+  },
+  "place.orrery.steady": {
+   "ru": "Удерживайте планеты в поле зрения",
+   "en": "Keep the planets in view"
+  },
+  "place.orrery.use": {
+   "ru": "   Настроить планетарий",
+   "en": "   Adjust the orrery"
+  },
+  "place.owlpost.note1": {
+   "ru": "Письма наверху.\n\nНе бойся скрипа. Это сосны разговаривают.\n\nВ.",
+   "en": "Letters upstairs.\n\nDon’t mind the creaking. It’s just the pines talking.\n\nV."
+  },
+  "place.owlpost.note2": {
+   "ru": "Кузьма,\n\nСова всё сделала правильно. Я вернулась ночным поездом. Окно светилось даже в метель.\n\nКлюч оставила тебе. Постучи три раза, как раньше.\n\nВаря",
+   "en": "Kuzma,\n\nThe owl got it right. I came back on the night train. I could see the light in the window even through the blizzard.\n\nI left the key for you. Knock three times, like you used to.\n\nVarya"
+  },
+  "place.owlpost.note3": {
+   "ru": "Варя,\n\nКлюч в синей коробке под мостом, у лесенки. Сова опять принесла твоё письмо обратно. На конверте стоит «Домой», и, кажется, она знает дорогу лучше нас.\n\nЕсли поезд задержится, зажги лампу у окна. С моста я её увижу.\n\nКузьма",
+   "en": "Varya,\n\nThe key is in the blue box under the bridge, by the stairs. The owl brought your letter back again. You wrote “Home” on the envelope. I think she knows the way better than we do.\n\nIf the train runs late, light the lamp in the window. I’ll see it from the bridge.\n\nKuzma"
+  },
+  "place.owlpost.title": {
+   "ru": "Совиная почта",
+   "en": "Owl Post"
+  },
+  "place.rooftops.aim": {
+   "ru": "Мышь — обзор     Колесо — зум     ",
+   "en": "Mouse to pan     Scroll to zoom     "
+  },
+  "place.rooftops.exit": {
+   "ru": " — отойти",
+   "en": " to step away"
+  },
+  "place.rooftops.note1": {
+   "ru": "Кузьма,\n\nПо звуку ты почти угадал. Попробуй постучать по этой трубе. Внизу слышно даже ложечку! Я у подзорной трубы над катком. Чай ещё горячий.\n\nВаря",
+   "en": "Kuzma,\n\nYou almost guessed it from the sound. Tap this pipe. Downstairs you can even hear the little spoon! I’m by the telescope above the rink. The tea’s still hot.\n\nVarya"
+  },
+  "place.rooftops.title": {
+   "ru": "Крыши Винтергласса",
+   "en": "Winterglass Rooftops"
+  },
+  "place.rooftops.use": {
+   "ru": "   Посмотреть в подзорную трубу",
+   "en": "   Look through the telescope"
+  },
+  "place.village.awake": {
+   "ru": "Птичка уже поёт",
+   "en": "This bird is singing"
+  },
+  "place.village.call": {
+   "ru": "   Вызвать поезд к платформе",
+   "en": "   Call the train to this platform"
+  },
+  "place.village.clue": {
+   "ru": "Заведите по одной птичке в каждом из трёх домиков",
+   "en": "Wind the songbird in each of the three houses"
+  },
+  "place.village.found": {
+   "ru": "Все три птицы поют. Откройте шкатулку на площади!",
+   "en": "All three birds are singing. Open the music box in the square!"
+  },
+  "place.village.moving": {
+   "ru": "Поезд в пути. Дождитесь прибытия.",
+   "en": "Train en route. Wait for it to arrive."
+  },
+  "place.village.open": {
+   "ru": "   Открыть музыкальную шкатулку",
+   "en": "   Open the music box"
+  },
+  "place.village.play": {
+   "ru": "   Сыграть лисий вальс",
+   "en": "   Play the Foxes’ Waltz"
+  },
+  "place.village.return": {
+   "ru": "   Вернуться на станцию",
+   "en": "   Ride back to Moon Halt"
+  },
+  "place.village.ring": {
+   "ru": "   Позвонить для остановки в деревне",
+   "en": "   Ring the bell to stop at the village"
+  },
+  "place.village.secret": {
+   "ru": "Секрет открыт   •   Лисий вальс",
+   "en": "Secret unlocked   •   The Foxes’ Waltz"
+  },
+  "place.village.station": {
+   "ru": "Для посадки повернитесь к путям",
+   "en": "Face the tracks to board"
+  },
+  "place.village.stop": {
+   "ru": "Остановка заказана   •   До деревни, с",
+   "en": "Stop requested   •   Seconds to village"
+  },
+  "place.village.wind": {
+   "ru": "   Завести певчую птичку",
+   "en": "   Wind the songbird"
   },
   "place.wagon.note1": {
    "ru": "Путевой лист.\nВагон почтовый № 4, полуночный рейс.\n\nГруз: мешков — 3, посылок — 12, депеша — 1 (под печатью со звездой).\n\nДо станции не дошёл. Стрелку перевели не туда.",
@@ -6096,6 +6584,54 @@
    "ru": "YouTube не ответил вовремя",
    "en": "YouTube didn't answer in time"
   },
+  "skydelivery.30f77417": {
+   "ru": "   Бросить   •   ",
+   "en": "   Drop   •   "
+  },
+  "skydelivery.347238ca": {
+   "ru": "Подарок в пути",
+   "en": "Present away"
+  },
+  "skydelivery.7079abc7": {
+   "ru": "   Сани   •   Подарок сверху — полёт",
+   "en": "   Sleigh   •   Gift on top to fly"
+  },
+  "skydelivery.8217e6be": {
+   "ru": "   Ищите золотое кольцо",
+   "en": "   Watch for gold"
+  },
+  "skydelivery.8f9e5b8c": {
+   "ru": "Сани уже в полёте",
+   "en": "The sleigh is out on delivery"
+  },
+  "skydelivery.b4338278": {
+   "ru": "   Лететь над деревней   •   Звёздные сани",
+   "en": "   Ride the Starfall Sleigh over the village"
+  },
+  "skydelivery.b99c3d70": {
+   "ru": "Мимо   •   Совместите подарок и знак на трубе",
+   "en": "Missed   •   Match the parcel to the chimney"
+  },
+  "skydelivery.be984c76": {
+   "ru": "Тайна открыта   •   Северный олень",
+   "en": "Secret found   •   Stag of the North"
+  },
+  "skydelivery.cbb7d3c6": {
+   "ru": "Возвращаемся к лавке",
+   "en": "Returning to the Snow Shop"
+  },
+  "skydelivery.cea45d80": {
+   "ru": "   Сменить   •   ",
+   "en": "   Gift   •   "
+  },
+  "skydelivery.d1cb5f41": {
+   "ru": "   Вернуться",
+   "en": "   Land"
+  },
+  "skydelivery.ddfe235d": {
+   "ru": "   Карусель   •   ",
+   "en": "   Carousel   •   "
+  },
   "spot.1": {
    "ru": "Выдвинуть ящик столика",
    "en": "Pull out the table drawer"
@@ -6391,6 +6927,50 @@
   "stallgifts.fe4b0c80": {
    "ru": "Выбрать",
    "en": "Select"
+  },
+  "starfall.073e2cb0": {
+   "ru": "Слева направо   •   Луна, звезда, солнце",
+   "en": "Left to right   •   Moon, star, sun"
+  },
+  "starfall.229bd0be": {
+   "ru": "Карусель северного сияния",
+   "en": "Aurora Carousel"
+  },
+  "starfall.240fb199": {
+   "ru": "Звезда",
+   "en": "Star"
+  },
+  "starfall.52b3f5dc": {
+   "ru": "   Остановить   •   ",
+   "en": "   Stop   •   "
+  },
+  "starfall.6a5ccb19": {
+   "ru": "   Карусель     •     ",
+   "en": "   Carousel     •     "
+  },
+  "starfall.7fff48c4": {
+   "ru": "Тайна открыта   •   Звёздные сани",
+   "en": "Secret found   •   Starfall Sleigh"
+  },
+  "starfall.c260b2fc": {
+   "ru": "Сверьтесь с узором   •   ",
+   "en": "Check the crest   •   Try "
+  },
+  "starfall.d355c76d": {
+   "ru": "   Звёздные сани",
+   "en": "   Starfall Sleigh"
+  },
+  "starfall.da780d28": {
+   "ru": "   Взлететь выше   •   Звёздные сани",
+   "en": "   Fly higher   •   Starfall Sleigh"
+  },
+  "starfall.dbf39690": {
+   "ru": "Солнце",
+   "en": "Sun"
+  },
+  "starfall.eafee527": {
+   "ru": "Луна",
+   "en": "Moon"
   },
   "world.077b44e9": {
    "ru": "монеты",

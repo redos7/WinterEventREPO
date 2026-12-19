@@ -671,7 +671,7 @@ impl Room {
                 *self.snow.marks.entry(by).or_default() += 1;
             }
             if knocked.iter().any(|(a, _)| *a == actor)
-                || self.activities.berths.contains(&actor)
+                || self.activities.riding(&actor)
                 || self.quest.teams.contains_key(&actor)
                 || self.snow.nudged.get(&actor).is_some_and(|t| tick.saturating_sub(*t) < SNOW_NUDGE_EVERY)
             {
@@ -718,7 +718,7 @@ impl Room {
         if fight <= 0.
             || self.snow.downed.get(&actor).is_some_and(|t| tick.saturating_sub(*t) < SNOW_FELL_CALM)
             || (by != 0 && self.snow.felled.get(&by).is_some_and(|t| tick.saturating_sub(*t) < SNOW_FELL_THROWER_EVERY))
-            || self.activities.berths.contains(&actor)
+            || self.activities.riding(&actor)
             || self.quest.teams.contains_key(&actor)
         {
             return None;
@@ -787,7 +787,7 @@ impl Room {
         let pushes = std::mem::take(&mut self.snow.pushes);
         for (actor, (push, left)) in pushes {
             let Some(p) = self.players.get(&actor) else { continue };
-            if left == 0 || p.tumble.is_some() || p.seat.is_some() || p.wing.is_some() || self.activities.berths.contains(&actor) {
+            if left == 0 || p.tumble.is_some() || p.seat.is_some() || p.wing.is_some() || self.activities.riding(&actor) {
                 continue;
             }
             let b = &mut self.physics.bodies[p.body];
@@ -953,7 +953,7 @@ impl Room {
             return Ok(());
         }
         let p = self.players.get(&actor).ok_or("not_joined")?;
-        if p.seat.is_some() || p.tumble.is_some() || p.role.flying || p.wing.is_some_and(|w| !self.quest_snow_room(w)) || p.grab.is_some() || self.activities.berths.contains(&actor) {
+        if p.seat.is_some() || p.tumble.is_some() || p.role.flying || p.wing.is_some_and(|w| !self.quest_snow_room(w)) || p.grab.is_some() || self.activities.riding(&actor) {
             return Err("busy".into());
         }
         let at = self.physics.bodies[p.body].translation();

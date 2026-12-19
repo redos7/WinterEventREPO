@@ -31,7 +31,7 @@ namespace StarlightCabaret
         internal bool Seated(PlayerAvatar avatar)
         {
             int id=NativeCabaretClient.Active&&avatar==PlayerAvatar.instance?CabaretNetwork.Actor:Online && avatar.photonView && avatar.photonView.Owner!=null?avatar.photonView.Owner.ActorNumber:1;
-            return chairs!=null && chairs.OccupiedBy(id) || train!=null && train.OccupiedBy(id);
+            return Places.OnSpecial(id) || chairs!=null && chairs.OccupiedBy(id) || train!=null && train.OccupiedBy(id);
         }
         CabaretDrinks drinks;
         FestiveShop festivities;
@@ -214,6 +214,7 @@ namespace StarlightCabaret
             ExcursionTrain.Maintain(room,p);
             CabaretSeats.Maintain(room,p);
             MidnightPost.Defaults(p,room.CustomProperties);
+            Places.ValveDefaults(p,room.CustomProperties);
             CandlelightEncore.Defaults(p,room.CustomProperties);
             WinterglassLine.Defaults(p,room.CustomProperties);
             if(p.Count>0)room.SetCustomProperties(p);
@@ -319,8 +320,8 @@ namespace StarlightCabaret
         /// (2.30) Where one seated on seat `seat` is drawn sitting (NativeGuestView.Seat): over the seat, a little forward
         /// towards the backrest's clearance, facing the way the seat faces, and the height of what one sits on.
         internal bool SeatPose(int seat,out Vector3 at,out Quaternion facing,out float surface){at=default;facing=default;surface=0;return hall!=null&&hall.SeatPose(seat,out at,out facing,out surface);}
-        internal bool NativeRiderCenter(int actor,out Vector3 center){center=default;return train!=null&&train.NativeRiderCenter(actor,out center);}
-        void FixedUpdate()=>train?.FixedStep();
+        internal bool NativeRiderCenter(int actor,out Vector3 center){return Places.NightCenter(actor,out center) || train!=null&&train.NativeRiderCenter(actor,out center);}
+        void FixedUpdate(){train?.FixedStep();if(inside)Places.CarrySpecial();}
         void Tick()
         {
             if (!inside) return;
@@ -363,6 +364,7 @@ namespace StarlightCabaret
             var pos=pc.rb.position-Origin;
             bool pressed=input && Input.GetKeyDown(use.Value) && Time.unscaledTime>=nextAction;
             if(pressed)nextAction=Time.unscaledTime+.35f;
+            if(Places.RideSky(pc,input,pressed,use.Value,Travel,out var flightHint)){hint=flightHint;return;}
             if(pos.y < -4f || pos.y > 11f || !hall.WalkBounds.Contains(new Vector2(pos.x,pos.z)))
             {
                 // The quest wing stands far east of the estate, outside its walk bounds, and is reached only by the server's
@@ -387,6 +389,8 @@ namespace StarlightCabaret
             estate.Tick(pos,festival);
             if(input && Input.GetKeyDown(visit.Value) && CabaretLevel.Host){CabaretLevel.Switch(false);return;}
             hall.ShowThirdChairs(!NativeCabaretClient.Active||NativeCabaretClient.Implements("third_chairs"));
+            if(Places.RideSpecial(pc,pressed,use.Value,Travel,out var specialHint)){hint=specialHint;return;}
+            if(input && carried<0 && Places.UseRoute(pos,pressed,use.Value,out var routeHint)){hint=routeHint;return;}
             string drinkHint="";
             if(drinks!=null&&drinks.Use(pc,input,pressed,use.Value,out drinkHint)){hint=drinkHint;return;}
             if(festivities&&festivities.Use(input,pressed,use.Value,out var itemHint))

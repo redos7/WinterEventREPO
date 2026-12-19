@@ -305,7 +305,7 @@ impl Room {
     /// Whether it knocked the holder down (not when seated, riding, flying, in a quest team, down already or calm).
     fn petard_hand(&mut self, actor: i32, at: Vector) -> bool {
         let tick = self.tick;
-        let barred = self.activities.berths.contains(&actor) || self.quest.teams.contains_key(&actor)
+        let barred = self.activities.riding(&actor) || self.quest.teams.contains_key(&actor)
             || self.festive.petards.downed.get(&actor).is_some_and(|t| tick.saturating_sub(*t) < crate::ticks(PETARD_DOWN_CALM));
         let Some(p) = self.players.get_mut(&actor) else { return false };
         p.grab = None;
@@ -382,7 +382,7 @@ impl Room {
         let (mut shoved, mut downed) = (Vec::new(), Vec::new());
         let tick = self.tick;
         let who: Vec<i32> = self.players.iter().filter(|(a, p)| **a != hand && p.seat.is_none() && p.tumble.is_none() && p.knocked.is_none()
-            && !p.role.flying && p.wing.is_none() && !self.activities.berths.contains(a) && !self.quest.teams.contains_key(a)).map(|(a, _)| *a).collect();
+            && !p.role.flying && p.wing.is_none() && !self.activities.riding(a) && !self.quest.teams.contains_key(a)).map(|(a, _)| *a).collect();
         for actor in who {
             let p = &self.players[&actor];
             let middle = self.physics.bodies[p.body].translation();

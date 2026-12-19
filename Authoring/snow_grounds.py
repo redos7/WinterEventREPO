@@ -618,6 +618,8 @@ parts=[dict(name='Grounds drifts',material='Ice blue',collide=True,snow=True,ver
        dict(name='Grounds gallery deck',material='Fresh snow',collide=True,snow=True,vertices=deck[0],triangles=deck[1]),
        dict(name='Grounds gallery fascia',material='Oak',collide=False,vertices=fascia[0],triangles=fascia[1]),
        dict(name='Grounds gallery timber',material='Walnut',collide=True,vertices=timber[0],triangles=timber[1])]
+from passage import cut_drifts
+cut_drifts(parts[0])
 # ---- the snow's mask (drifts-b), read by the Snow shader in the grounds' frame, a texel per grid point:
 # R contact shade (dark where snow meets a wall, a rail, a trunk, a post), G trodden, B exposed to the wind (windward
 # faces rippled, lee faces smooth), A crest (convex: a soft rim of light). Mod/Grounds/snowmask.png.

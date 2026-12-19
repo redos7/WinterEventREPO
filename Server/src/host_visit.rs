@@ -100,7 +100,7 @@ impl Room {
         // The way back: where the host stood in the estate (a first visit), kept from room to room.
         let back = match p.role.visit {
             Some(_) => p.role.return_position,
-            None => (p.seat.is_none() && !self.activities.berths.contains(&actor)).then(|| self.physics.bodies[p.body].translation()),
+            None => (p.seat.is_none() && !self.activities.riding(&actor)).then(|| self.physics.bodies[p.body].translation()),
         };
         self.warp(actor, pos, Some(index));
         let p = self.players.get_mut(&actor).unwrap();

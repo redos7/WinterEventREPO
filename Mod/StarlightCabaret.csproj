@@ -25,6 +25,8 @@
     <EmbeddedResource Include="Grounds/layout.json" LogicalName="GroundsLayout.json" />
     <EmbeddedResource Include="Grounds/terrain.json" LogicalName="GroundsTerrain.json" />
     <EmbeddedResource Include="Grounds/crawlway.json" LogicalName="GroundsCrawlway.json" />
+    <EmbeddedResource Include="Places/winterplaces.bin" LogicalName="Places.winterplaces" />
+    <EmbeddedResource Include="Places/songbird.bin" LogicalName="Places.songbird" />
     <EmbeddedResource Include="Places/places.json" LogicalName="Places.json" />
     <EmbeddedResource Include="FestiveShaders/starlight-festive-d3d11" LogicalName="CabaretShaders.festive" />
     <EmbeddedResource Include="LetteringShaders/starlight-lettering-d3d11" LogicalName="CabaretShaders.lettering" />
