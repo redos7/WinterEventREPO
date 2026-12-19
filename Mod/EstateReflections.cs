@@ -123,19 +123,14 @@ namespace StarlightCabaret
             var light=new Reflections(p.Stage,mesh,FireKit.Sparks);
             PrepareProjector(light,p.Id);
             return (age,mode)=>{
-                var delta=visitor-pools[(int)p.Id];
+                var delta=lightEye-pools[(int)p.Id];
                 light.fade=Mathf.SmoothStep(0,1,(8.44f-delta.magnitude)*.48f);
                 if(light.fade<=0){
                     if(light.projector)light.projector.enabled=false;
                     light.Draw();
                     return;
                 }
-                light.eye=visitor;
-                var camera=Camera.main;
-                if(camera){
-                    var eye=transform.InverseTransformPoint(camera.transform.position);
-                    if((eye-visitor).sqrMagnitude<16)light.eye=eye;
-                }
+                light.eye=lightEye;
                 switch(p.Id){
                     case Toy.Drums: ParadeLight(light,p,age,mode);break;
                     case Toy.Parcel: SilkLight(light,p,age,mode);break;

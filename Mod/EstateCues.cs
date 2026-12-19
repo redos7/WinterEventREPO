@@ -11,7 +11,29 @@ namespace StarlightCabaret
         readonly string key;
         int solo;
         internal EstateCue(string name) => key="StarlightCabaret.cue."+name;
-        internal static int Clock => CabaretNetwork.Online ? CabaretNetwork.Timestamp : Environment.TickCount;
+        // Cache one phase for every animation, light and effect in a frame.
+        static int frame=-1, sample;
+        internal static int Clock
+        {
+            get
+            {
+                if(!NativeCabaretClient.Active)
+                    return CabaretNetwork.Online ? CabaretNetwork.Timestamp : Environment.TickCount;
+                int current=UnityEngine.Time.frameCount;
+                if(frame==current)return sample;
+                int received=CabaretNetwork.Timestamp;
+                double tick=NativeProps.RoomTickNow();
+                if(tick<0)return received;
+                int estimate=unchecked((int)(long)(tick*1000/NativeCabaretClient.TickHz));
+                // Respect the world's extrapolation limit during a packet gap.
+                int lead=unchecked(estimate-received);
+                sample=unchecked(received+Math.Max(-80,Math.Min(250,lead)));
+                frame=current;
+                return sample;
+            }
+        }
+        internal static float LightSeconds => CabaretNetwork.Online
+            ? unchecked((uint)Clock)%3520000u*.001f : UnityEngine.Time.time;
         internal static int Stamp(int now) => now==0?1:now;
         internal int Start => CabaretNetwork.Online ? CabaretNetwork.Room.CustomProperties[key] as int? ?? 0 : solo;
         internal float Age => PostRules.Age(Clock,Start);
@@ -39,9 +61,9 @@ namespace StarlightCabaret
         }
         internal static void Defaults(Props pending,Props current,int count)
         {
-            for(int i=0;i<=count;i++)
+            for(int i=0;i<count+2;i++)
             {
-                string key=Prefix+(i==count?"dial":i.ToString());
+                string key=Prefix+(i==count?"dial":i==count+1?"fox":i.ToString());
                 var state=current?[key] as int[];
                 if(state==null || state.Length!=2){
                     pending[key]=new int[2];

@@ -11,7 +11,7 @@ namespace StarlightCabaret
         internal readonly float Age;
         internal const uint Short = 65536;
         internal const uint Long = 131072;
-        internal static int Clock => CabaretNetwork.Online ? CabaretNetwork.Timestamp : Environment.TickCount;
+        internal static int Clock => EstateCue.Clock;
 
         static uint Mix(uint x)
         {

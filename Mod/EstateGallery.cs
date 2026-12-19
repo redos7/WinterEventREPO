@@ -10,9 +10,10 @@ namespace StarlightCabaret
         internal readonly EstateCue[] Bells={new EstateCue("bell0"),new EstateCue("bell1"),new EstateCue("bell2")};
         internal readonly EstateCue WorkshopCue=new EstateCue("workshop");
         readonly EstateAction guide=new EstateAction("dial",3);
+        readonly EstateAction foxPet=new EstateAction("fox",1);
         readonly int[] heardBells=new int[3];
-        int route=-1,heardGuide;
-        float guideAge=60;
+        int route=-1,heardGuide,heardFox;
+        float guideAge=60,foxAge=3;
 
         void TickGallery()
         {
@@ -23,6 +24,14 @@ namespace StarlightCabaret
                 heardGuide=state[1];
                 if(route>=0 && guideAge<.5f && (visitor-dial).sqrMagnitude<49)
                     CabaretPlugin.Active?.Foley?.PlayNote(route,.22f);
+            }
+            int pet=foxPet.State[1];
+            // The idle clock returns infinity. Keep the tail's angle finite.
+            foxAge=Mathf.Min(3,PostRules.Age(roomTick,pet));
+            if(heardFox!=pet){
+                heardFox=pet;
+                if(foxAge<.5f && (visitor-foxAt).sqrMagnitude<49)
+                    CabaretPlugin.Active?.Foley?.PlayNote(3,.18f);
             }
             for(int i=0;i<3;i++){
                 int start=Bells[i].Start;
@@ -42,11 +51,21 @@ namespace StarlightCabaret
                 if(route>=0 && guideAge<45)hint=L.T("По огонькам → ")+routes[route]+"     "+hint;
                 return true;
             }
-            if((pos-foxAt-Y*.63f).sqrMagnitude<1.7f){
-                hint=key+L.T("   Погладить лисёнка");
-                if(pressed && Time.time-foxTime>.48f){
-                    foxTime=Time.time;CabaretPlugin.Active?.Foley?.PlayNote(3,.18f);
+            if((pos-foxAt-Y*.63f).sqrMagnitude<1.7f && foxPet.Available){
+                // The sleigh tag and fox overlap. Let the player choose by
+                // looking at the tag even when the fox is closer behind them.
+                var tag=hall.PostClues[1];
+                if((pos-tag).sqrMagnitude<=1.6f*1.6f){
+                    var camera=Camera.main;
+                    if(camera){
+                        var eye=camera.transform;
+                        var toTag=transform.TransformPoint(tag)-eye.position;
+                        var toFox=transform.TransformPoint(foxAt+Y*.63f)-eye.position;
+                        if(Vector3.Dot(eye.forward,toTag.normalized-toFox.normalized)>0)return false;
+                    }
                 }
+                hint=key+L.T("   Погладить лисёнка");
+                if(pressed && foxAge>=.48f)foxPet.Press(1);
                 return true;
             }
             hint="";return false;

@@ -703,7 +703,7 @@ namespace StarlightCabaret
         {
             if (block == null || drawn == null) return;
             // A banked fire: steady, now and then drawing up a little.
-            float t = Time.time; float level = .65f + .28f * Mathf.PerlinNoise(t * .47f, seed) + .17f * Mathf.PerlinNoise(t * 3.7f, seed + 3);
+            float t = EstateCue.LightSeconds; float level = .65f + .28f * Mathf.PerlinNoise(t * .47f, seed) + .17f * Mathf.PerlinNoise(t * 3.7f, seed + 3);
             level += .11f * Mathf.Pow(Mathf.Max(0,Mathf.Sin(1.67f*t + seed)),6);
             block.SetFloat(LevelId, level);
             foreach (var r in drawn) if (r) r.SetPropertyBlock(block);
